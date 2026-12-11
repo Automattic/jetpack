@@ -11,7 +11,7 @@ return [
     // # Issue statistics:
     // PhanTypeMismatchReturn : 5 occurrences
     // PhanRedefineFunction : 4 occurrences
-    // PhanTypeMismatchArgument : 3 occurrences
+    // PhanTypeMismatchArgument : 2 occurrences
     // PhanStaticCallToNonStatic : 2 occurrences
     // PhanTypeArraySuspiciousNullable : 2 occurrences
     // PhanTypeMismatchArgumentNullable : 2 occurrences
@@ -20,14 +20,13 @@ return [
     // PhanTypeComparisonToArray : 1 occurrence
     // PhanTypeInvalidDimOffset : 1 occurrence
     // PhanTypeMismatchArgumentNullableInternal : 1 occurrence
-    // PhanTypeMismatchDefault : 1 occurrence
     // PhanTypeMismatchProperty : 1 occurrence
     // PhanTypeMismatchReturnProbablyReal : 1 occurrence
     // PhanUndeclaredConstant : 1 occurrence
 
     // Currently, file_suppressions and directory_suppressions are the only supported suppressions
     'file_suppressions' => [
-        'src/brute-force-protection/class-math-fallback.php' => ['PhanTypeMismatchArgument', 'PhanTypeMismatchDefault', 'PhanTypeMismatchProperty', 'PhanTypeMismatchReturnProbablyReal'],
+        'src/brute-force-protection/class-math-fallback.php' => ['PhanTypeMismatchProperty', 'PhanTypeMismatchReturnProbablyReal'],
         'src/brute-force-protection/class-shared-functions.php' => ['PhanTypeComparisonToArray'],
         'src/class-brute-force-protection.php' => ['PhanStaticCallToNonStatic', 'PhanTypeMismatchArgumentNullable', 'PhanTypeMismatchReturn'],
         'src/class-compatibility.php' => ['PhanTypeMismatchArgument', 'PhanTypeMismatchArgumentNullableInternal'],
