@@ -70,16 +70,16 @@
         },
         {
             "name": "automattic/custom-fonts",
-            "version": "v3.0.7",
+            "version": "v3.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/custom-fonts.git",
-                "reference": "0c178a2751be66183cf78447f3a7b9ec14e7ac33"
+                "reference": "f0d0ac9ca12c3a0bc34a5ecfc80b16ff6e3de7e6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/custom-fonts/zipball/0c178a2751be66183cf78447f3a7b9ec14e7ac33",
-                "reference": "0c178a2751be66183cf78447f3a7b9ec14e7ac33",
+                "url": "https://api.github.com/repos/Automattic/custom-fonts/zipball/f0d0ac9ca12c3a0bc34a5ecfc80b16ff6e3de7e6",
+                "reference": "f0d0ac9ca12c3a0bc34a5ecfc80b16ff6e3de7e6",
                 "shasum": ""
             },
             "require-dev": {
@@ -91,7 +91,7 @@
                 "GPL-2.0-or-later"
             ],
             "description": "A provider-agnostic WordPress plugin for changing theme fonts.",
-            "time": "2025-11-06T18:09:27+00:00"
+            "time": "2026-12-10T22:13:13+00:00"
         },
         {
             "name": "automattic/custom-fonts-typekit",
