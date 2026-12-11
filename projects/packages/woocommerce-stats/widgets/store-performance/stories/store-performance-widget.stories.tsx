@@ -73,7 +73,7 @@ const storyControlArgTypes = {
  * Story `beforeEach` that offers the Bookings metric as a plugin does, on the widget's metrics
  * filter. A control or toolbar change runs it again, hence the guard.
  *
- * @return Cleanup removing the filter.
+ * @return {Function} Cleanup removing the filter.
  */
 function withBookingsMetric() {
 	if ( ! hasFilter( STORE_PERFORMANCE_METRICS_FILTER, STORY_PLUGIN_NAMESPACE ) ) {
@@ -88,11 +88,8 @@ function withBookingsMetric() {
 /**
  * Renders the widget close-up with the story controls as its attributes.
  *
- * @param controls                - The story controls.
- * @param controls.withComparison - Whether the report params carry a comparison window.
- * @param controls.chartType      - How the selected metric is drawn.
- * @param controls.days           - How many days the report params ask for.
- * @return The widget.
+ * @param {StorePerformanceStoryControls} controls - The story controls.
+ * @return {JSX.Element} The widget.
  */
 function renderStorePerformanceWidget( {
 	withComparison,
@@ -109,11 +106,8 @@ function renderStorePerformanceWidget( {
 /**
  * Mounts the real widget dashboard around the widget, with the story controls as its attributes.
  *
- * @param props                - The dashboard controls plus the story controls.
- * @param props.withComparison - Whether the report params carry a comparison window.
- * @param props.chartType      - How the selected metric is drawn.
- * @param props.days           - How many days the report params ask for.
- * @return The dashboard.
+ * @param {StorePerformanceDashboardStoryProps} props - The dashboard controls plus the story controls.
+ * @return {JSX.Element} The dashboard.
  */
 function StorePerformanceDashboardStory( {
 	withComparison,

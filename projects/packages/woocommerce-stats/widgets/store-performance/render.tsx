@@ -13,7 +13,6 @@ import {
 	WidgetRoot,
 	WidgetState,
 	type ReportParamsFieldAttributes,
-	type ReportResult,
 } from '@automattic/jetpack-premium-analytics-sdk';
 import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -25,10 +24,15 @@ import styles from './store-performance.module.css';
 import { useStorePerformanceMetrics } from './use-store-performance-metrics';
 import type { StorePerformanceAttributes } from './widget';
 import type { ReportParams } from '../../src/reports';
-import type { StorePerformanceMetric } from '../../src/store-performance/metric';
+import type {
+	StorePerformanceMetric,
+	StorePerformanceReport,
+} from '../../src/store-performance/metric';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 
-/** Chart format for the metrics that set none. */
+/**
+ * Chart format for the metrics that set none.
+ */
 const DEFAULT_DATA_FORMAT = {
 	type: 'number' as const,
 	options: { useMultipliers: true, decimals: 0 },
@@ -37,19 +41,12 @@ const DEFAULT_DATA_FORMAT = {
 type StorePerformanceRenderAttributes = StorePerformanceAttributes &
 	Partial< ReportParamsFieldAttributes >;
 
-/** What the chart reads of a metric's report. */
-type MetricReportState = {
+/**
+ * What the chart reads of a metric's report: its fields, with each period reduced to its data.
+ */
+type MetricReportState = Omit< StorePerformanceReport, 'primary' | 'comparison' > & {
 	primary: unknown;
 	comparison: unknown;
-	hasComparison: boolean;
-	periodStarts?: ReportResult< unknown >[ 'periodStarts' ];
-	timezone: string;
-	isLoading: boolean;
-	isFetching: boolean;
-	isError: boolean;
-	error: unknown;
-	hasData: boolean;
-	refetch: () => Promise< unknown >;
 };
 
 const isLockedByPlan = ( report: MetricReportState ) =>
@@ -125,9 +122,14 @@ function MetricReport( { metric, params, onChange }: MetricReportProps ) {
 }
 
 type StorePerformanceProps = {
-	/** The metrics switched off, by id. */
+	/**
+	 * The metrics switched off, by id.
+	 */
 	hiddenMetricIds?: string[];
-	/** How the selected metric is drawn. */
+
+	/**
+	 * How the selected metric is drawn.
+	 */
 	chartType?: ChartDisplayChartType;
 };
 
