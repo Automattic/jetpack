@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Podcast Episode block: Match the editor preview markup to the front end, including the linked title, author link, player classes, soundbites, alternate files, people, and metadata links.

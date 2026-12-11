@@ -447,6 +447,14 @@ class Podcast_Episode_Block {
 		$alternate_enclosures = isset( $attributes['alternateEnclosures'] ) && is_array( $attributes['alternateEnclosures'] ) ? $attributes['alternateEnclosures'] : array();
 
 		// Drop incomplete rows up front so an all-empty list doesn't enqueue the seek script or emit a bare <ul>.
+		$people               = array_values(
+			array_filter(
+				$people,
+				static function ( $person ) {
+					return is_array( $person ) && isset( $person['name'] ) && '' !== trim( (string) $person['name'] );
+				}
+			)
+		);
 		$soundbites           = array_values(
 			array_filter(
 				$soundbites,
