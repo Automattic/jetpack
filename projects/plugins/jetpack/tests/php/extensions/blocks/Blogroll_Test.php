@@ -236,7 +236,7 @@ class Blogroll_Test extends \WP_UnitTestCase {
 	 * @dataProvider provide_gated_posts
 	 *
 	 * @param string $access   Newsletter access level, or an empty string for none.
-	 * @param string $content  Post content.
+	 * @param string $content  Post content, where PATTERN_ID stands for a synced pattern holding a blogroll and a Paywall.
 	 * @param array  $expected Feed URL keys in the OPML.
 	 */
 	#[DataProvider( 'provide_gated_posts' )]
@@ -244,7 +244,13 @@ class Blogroll_Test extends \WP_UnitTestCase {
 		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
 		add_filter( 'the_content', 'Automattic\Jetpack\Extensions\Subscriptions\add_paywall', 8 );
 
-		$post = self::factory()->post->create_and_get( array( 'post_content' => wp_slash( $content ) ) );
+		$pattern_id = self::factory()->post->create(
+			array(
+				'post_type'    => 'wp_block',
+				'post_content' => wp_slash( self::blogroll( self::item( array( 'feed_url' => 'https://pattern.example/feed' ) ) ) . '<!-- wp:jetpack/paywall /-->' ),
+			)
+		);
+		$post       = self::factory()->post->create_and_get( array( 'post_content' => wp_slash( str_replace( 'PATTERN_ID', (string) $pattern_id, $content ) ) ) );
 		if ( $access ) {
 			update_post_meta( $post->ID, \Automattic\Jetpack\Extensions\Subscriptions\META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, $access );
 		}
@@ -266,6 +272,7 @@ class Blogroll_Test extends \WP_UnitTestCase {
 			'subscribers'       => array( 'subscribers', $public, array() ),
 			'paid subscribers'  => array( 'paid_subscribers', $public, array() ),
 			'below the paywall' => array( '', $public . '<!-- wp:jetpack/paywall /-->' . $gated, array( 'https://public.example/feed' ) ),
+			'below a paywall in a synced pattern, with another in the post' => array( '', $public . '<!-- wp:block {"ref":PATTERN_ID} /-->' . $gated . '<!-- wp:jetpack/paywall /-->', array( 'https://public.example/feed' ) ),
 			'subscriber view'   => array(
 				'',
 				'<!-- wp:premium-content/container --><div><!-- wp:premium-content/subscriber-view --><div>' . $gated . '</div><!-- /wp:premium-content/subscriber-view --><!-- wp:premium-content/logged-out-view --><div>' . $public . '</div><!-- /wp:premium-content/logged-out-view --></div><!-- /wp:premium-content/container -->',

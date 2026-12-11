@@ -38,6 +38,8 @@ class Transcript_Index_Test extends BaseTestCase {
 	 * Enable the index for English with no remote tracks by default.
 	 */
 	protected function set_up() {
+		// Transcript access asks the player's access check, which needs the GUID helpers.
+		require_once __DIR__ . '/../../src/utility-functions.php';
 		Caption_Tracks::register_post_type();
 		kses_remove_filters();
 		// WorDBless has no SQL, so the caption track query is answered from the posts made here.
@@ -92,17 +94,22 @@ class Transcript_Index_Test extends BaseTestCase {
 		remove_all_filters( 'pre_http_request' );
 		remove_all_filters( 'posts_pre_query' );
 		remove_all_filters( 'videopress_channel_videos' );
+		remove_all_filters( 'videopress_is_current_user_authed_for_video' );
+		remove_action( 'rest_api_init', array( Transcript_Index::class, 'register_rest_routes' ) );
+		$GLOBALS['wp_rest_server'] = null;
 		wp_set_current_user( 0 );
 		Channel_Data::reset();
+		\WorDBless\Posts::init()->clear_all_posts();
+		\WorDBless\Options::init()->clear_options();
 	}
 
 	/**
-	 * A public and a private video that both say "acquisition", and a member who may read both.
+	 * A public and a private video that both say "acquisition", and a subscriber.
 	 *
-	 * @return int[] Public ID, private ID and member user ID.
+	 * @return int[] Public ID, private ID and subscriber user ID.
 	 */
 	private function public_and_private_transcripts() {
-		$ids = array( $this->video(), $this->video() );
+		$ids = array( $this->video( 'public01' ), $this->video( 'private1' ) );
 		wp_update_attachment_metadata( $ids[1], array( 'videopress' => array( 'privacy_setting' => 1 ) ) );
 		foreach ( $ids as $id ) {
 			update_post_meta( $id, Transcript_Index::META_TEXT, 'The acquisition price is 42 million.' );
@@ -126,22 +133,34 @@ class Transcript_Index_Test extends BaseTestCase {
 			10,
 			2
 		);
-		$ids[] = wp_insert_user(
+		$ids[] = $this->user( 'subscriber' );
+		return $ids;
+	}
+
+	/**
+	 * A user with a role.
+	 *
+	 * @param string $role Role, also the login.
+	 * @return int User ID.
+	 */
+	private function user( $role ) {
+		$user = get_user_by( 'login', $role );
+		return $user ? $user->ID : wp_insert_user(
 			array(
-				'user_login' => 'member',
+				'user_login' => $role,
 				'user_pass'  => 'pass',
-				'role'       => 'subscriber',
+				'role'       => $role,
 			)
 		);
-		return $ids;
 	}
 
 	/**
 	 * A VideoPress attachment.
 	 *
+	 * @param string $guid VideoPress GUID.
 	 * @return int Attachment ID.
 	 */
-	private function video() {
+	private function video( $guid = 'abcd1234' ) {
 		$id = wp_insert_post(
 			array(
 				'post_type'      => 'attachment',
@@ -149,7 +168,10 @@ class Transcript_Index_Test extends BaseTestCase {
 				'post_mime_type' => Channel::MIME_TYPE,
 			)
 		);
-		update_post_meta( $id, 'videopress_guid', 'abcd1234' );
+		update_post_meta( $id, 'videopress_guid', $guid );
+		// WorDBless has no meta queries, so seed the GUID lookup the player's access check uses.
+		set_transient( 'videopress_get_post_id_by_guid_' . $guid, $id, HOUR_IN_SECONDS );
+		wp_cache_delete( 'get_post_by_guid_' . $guid, 'videopress' );
 		return $id;
 	}
 
@@ -317,20 +339,23 @@ class Transcript_Index_Test extends BaseTestCase {
 		$this->assertStringContainsString( ') AND (', $sql );
 	}
 
-	public function test_search_sql_matches_private_transcripts_only_for_members() {
-		list( , $private, $member ) = $this->public_and_private_transcripts();
-		$query                      = new \WP_Query();
+	public function test_search_sql_matches_private_transcripts_only_for_uploaders() {
+		list( , $private, $subscriber ) = $this->public_and_private_transcripts();
+		$query                          = new \WP_Query();
 		$query->set( 'search_terms', array( 'acquisition' ) );
 		$query->set( 'videopress_transcript_search', true );
 
 		$this->assertStringContainsString( "vpt.post_id NOT IN ({$private})", Transcript_Index::search_sql( ' AND (core) ', $query ) );
 
-		wp_set_current_user( $member );
+		wp_set_current_user( $subscriber );
+		$this->assertStringContainsString( "vpt.post_id NOT IN ({$private})", Transcript_Index::search_sql( ' AND (core) ', $query ), 'A subscriber may not watch the private video.' );
+
+		wp_set_current_user( $this->user( 'author' ) );
 		$this->assertStringNotContainsString( 'NOT IN', Transcript_Index::search_sql( ' AND (core) ', $query ) );
 	}
 
-	public function test_browse_quotes_private_transcripts_only_for_members() {
-		list( $public, $private, $member ) = $this->public_and_private_transcripts();
+	public function test_browse_quotes_private_transcripts_only_for_uploaders() {
+		list( $public, $private, $subscriber ) = $this->public_and_private_transcripts();
 		add_filter(
 			'videopress_channel_videos',
 			function () use ( $public, $private ) {
@@ -358,8 +383,92 @@ class Transcript_Index_Test extends BaseTestCase {
 		};
 
 		$this->assertSame( array( 'public01' ), array_keys( $snippets() ), 'Visitors see no passage from a private video.' );
-		wp_set_current_user( $member );
+		wp_set_current_user( $subscriber );
+		$this->assertSame( array( 'public01' ), array_keys( $snippets() ), 'Subscribers see no passage from a private video.' );
+		wp_set_current_user( $this->user( 'author' ) );
 		$this->assertSame( array( 'public01', 'private1' ), array_keys( $snippets() ) );
+	}
+
+	/**
+	 * Who may GET a video's transcript.
+	 *
+	 * @return array[]
+	 */
+	public static function transcript_readers() {
+		return array(
+			'visitor, public video'                        => array( 'public', '', array(), true ),
+			'visitor, private video'                       => array( 'private', '', array(), false ),
+			'subscriber, private video'                    => array( 'private', 'subscriber', array(), false ),
+			'author, private video'                        => array( 'private', 'author', array(), true ),
+			'subscriber, site default on a private-video site' => array( 'default', 'subscriber', array( 'videopress_private_enabled_for_site' => true ), false ),
+			'visitor, site default on a public-video site' => array( 'default', '', array(), true ),
+			'visitor, public video on a private site'      => array( 'public', '', array( 'blog_public' => '-1' ), false ),
+			'subscriber, public video on a private site'   => array( 'public', 'subscriber', array( 'blog_public' => '-1' ), true ),
+			'visitor, public video a site filter refuses'  => array( 'public', '', array( 'filter' => false ), false ),
+			'subscriber, private video a site filter allows' => array( 'private', 'subscriber', array( 'filter' => true ), true ),
+		);
+	}
+
+	/**
+	 * The transcript route lets in whoever the player lets watch the video.
+	 *
+	 * @param string $privacy  public, private or default.
+	 * @param string $role     Role of the current user, or '' for a visitor.
+	 * @param array  $site     Options to set, and 'filter' for the player's access filter.
+	 * @param bool   $expected Whether the transcript is readable.
+	 * @dataProvider transcript_readers
+	 */
+	#[DataProvider( 'transcript_readers' )]
+	public function test_transcript_route_follows_the_players_access_check( $privacy, $role, $site, $expected ) {
+		$settings = array(
+			'public'  => 0,
+			'private' => 1,
+			'default' => 2,
+		);
+		$id       = $this->video( 'gUiD1234' );
+		wp_update_attachment_metadata( $id, array( 'videopress' => array( 'privacy_setting' => $settings[ $privacy ] ) ) );
+		if ( array_key_exists( 'filter', $site ) ) {
+			$filter = $site['filter'] ? '__return_true' : '__return_false';
+			add_filter( 'videopress_is_current_user_authed_for_video', $filter );
+			unset( $site['filter'] );
+		}
+		foreach ( $site as $option => $value ) {
+			update_option( $option, $value );
+		}
+		if ( $role ) {
+			wp_set_current_user( $this->user( $role ) );
+		}
+
+		$request = new \WP_REST_Request( 'GET', '/jetpack/v4/videopress/videos/gUiD1234/transcript' );
+		$request->set_url_params( array( 'guid' => 'gUiD1234' ) );
+		$this->assertSame( $expected, Transcript_Index::rest_can_read_transcript( $request ) );
+
+		if ( '-1' !== ( $site['blog_public'] ?? '' ) ) {
+			$this->assertSame(
+				\Automattic\Jetpack\VideoPress\Access_Control::instance()->is_current_user_authed_for_video( 'gUiD1234', 0 ),
+				Transcript_Index::can_read_transcript( $id ),
+				'Transcript access matches playback access.'
+			);
+		}
+	}
+
+	public function test_transcript_route_refuses_a_subscriber_and_serves_an_uploader() {
+		list( , $private, $subscriber ) = $this->public_and_private_transcripts();
+		$GLOBALS['wp_rest_server']      = new \WP_REST_Server();
+		add_action( 'rest_api_init', array( Transcript_Index::class, 'register_rest_routes' ) );
+		do_action( 'rest_api_init' );
+		$get = function () {
+			return rest_do_request( new \WP_REST_Request( 'GET', '/' . \Automattic\Jetpack\VideoPress\Rest_Controller::REST_NAMESPACE . '/videos/private1/transcript' ) );
+		};
+
+		wp_set_current_user( $subscriber );
+		$this->assertSame( 403, $get()->get_status() );
+
+		wp_set_current_user( $this->user( 'author' ) );
+		$response = $get();
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'The acquisition price is 42 million.', $response->get_data()['cues'][0]['text'] );
+		$this->assertSame( $private, Channel::attachment_id( 'private1' ) );
 	}
 
 	public function test_match_prefers_the_spoken_phrase() {

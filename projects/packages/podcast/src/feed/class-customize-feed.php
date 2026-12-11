@@ -12,6 +12,7 @@ namespace Automattic\Jetpack\Podcast\Feed;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Podcast\Settings;
+use Automattic\Jetpack\SEO\Content_Gate;
 use WP_Post;
 
 /**
@@ -467,7 +468,37 @@ class Customize_Feed {
 			'enclosure'
 		);
 
-		return $where;
+		return $where . self::ungated_episodes_clause();
+	}
+
+	/**
+	 * SQL keeping out the episodes Content_Gate::is_gated() withholds, so they don't count toward the page either.
+	 *
+	 * @return string
+	 */
+	private static function ungated_episodes_clause() {
+		if ( ! class_exists( Content_Gate::class ) ) {
+			return '';
+		}
+
+		global $wpdb;
+
+		// Table names come from `$wpdb`; every value runs through `prepare()`.
+		return $wpdb->prepare(
+			" AND {$wpdb->posts}.post_password = ''
+			AND {$wpdb->posts}.post_content NOT LIKE %s
+			AND {$wpdb->posts}.post_content NOT LIKE %s
+			AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} WHERE {$wpdb->postmeta}.post_id = {$wpdb->posts}.ID AND (
+				( {$wpdb->postmeta}.meta_key = %s AND {$wpdb->postmeta}.meta_value NOT IN ( '', %s ) )
+				OR ( {$wpdb->postmeta}.meta_key IN ( %s, %s ) AND {$wpdb->postmeta}.meta_value NOT IN ( '', '0' ) )
+			) )",
+			'%' . $wpdb->esc_like( '<!-- wp:' . Content_Gate::BLOCK_PAYWALL . ' ' ) . '%',
+			'%' . $wpdb->esc_like( '<!-- wp:' . Content_Gate::BLOCK_PREMIUM_CONTENT . ' ' ) . '%',
+			Content_Gate::META_NEWSLETTER_ACCESS,
+			Content_Gate::ACCESS_LEVEL_EVERYBODY,
+			Content_Gate::META_CONTAINS_PAID_CONTENT,
+			Content_Gate::META_CONTAINS_PAYWALLED_CONTENT
+		);
 	}
 
 	/**
@@ -498,7 +529,9 @@ class Customize_Feed {
 				$posts,
 				static function ( $post ) {
 					return $post instanceof WP_Post
-						&& ! empty( get_post_meta( $post->ID, 'enclosure', false ) );
+						&& ! empty( get_post_meta( $post->ID, 'enclosure', false ) )
+						// A gated episode's audio is withheld, which would leave it without an enclosure.
+						&& ! ( class_exists( Content_Gate::class ) && Content_Gate::is_gated( $post ) );
 				}
 			)
 		);

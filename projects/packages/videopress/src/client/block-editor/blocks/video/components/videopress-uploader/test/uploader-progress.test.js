@@ -45,7 +45,7 @@ jest.mock( '../../../edit', () => ( {
 describe( 'usePosterAndTitleUpdate', () => {
 	let setAttributes;
 	let onDone;
-	const videoData = { id: 1, guid: 'abc123', src: 'https://example.com/video.mp4' };
+	const videoData = { id: 1, guid: 'abcd1234', src: 'https://example.com/video.mp4' };
 
 	beforeEach( () => {
 		jest.clearAllMocks();

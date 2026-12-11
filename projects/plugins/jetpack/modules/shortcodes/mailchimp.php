@@ -13,6 +13,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
+require_once __DIR__ . '/embed-code-utils.php';
+
 // phpcs:disable Universal.Files.SeparateFunctionsFromOO.Mixed -- TODO: Move classes to appropriately-named class files.
 
 /**
@@ -60,9 +62,9 @@ class MailChimp_Subscriber_Popup {
 	 */
 	private static $reversal_regexes = array(
 		/* raw examplejs */
-		'/<script type="text\/javascript" src="(https?:)?\/\/downloads\.mailchimp\.com\/js\/signup-forms\/popup\/unique-methods\/embed\.js" data-dojo-config="([^"]*?)"><\/script><script type="text\/javascript">window.dojoRequire\(\["mojo\/signup-forms\/Loader"\]\, function\(L\) { L\.start\({([^}]*?)}\) }\)<\/script>/s', //phpcs:ignore
+		'/<script type="text\/javascript" src="(https?:)?\/\/downloads\.mailchimp\.com\/js\/signup-forms\/popup\/unique-methods\/embed\.js" data-dojo-config="([^"]*+)"><\/script><script type="text\/javascript">window.dojoRequire\(\["mojo\/signup-forms\/Loader"\]\, function\(L\) { L\.start\({((?:(?!<script)[^}])*+)}\) }\)<\/script>/s', //phpcs:ignore
 		/* visual editor */
-		'/&lt;script type="text\/javascript" src="(https?:)?\/\/downloads\.mailchimp\.com\/js\/signup-forms\/popup\/unique-methods\/embed\.js" data-dojo-config="([^"]*?)"&gt;&lt;\/script&gt;&lt;script type="text\/javascript"&gt;window.dojoRequire\(\["mojo\/signup-forms\/Loader"]\, function\(L\) { L\.start\({([^}]*?)}\) }\)&lt;\/script&gt;/s',
+		'/&lt;script type="text\/javascript" src="(https?:)?\/\/downloads\.mailchimp\.com\/js\/signup-forms\/popup\/unique-methods\/embed\.js" data-dojo-config="([^"]*+)"&gt;&lt;\/script&gt;&lt;script type="text\/javascript"&gt;window.dojoRequire\(\["mojo\/signup-forms\/Loader"]\, function\(L\) { L\.start\({((?:(?!&lt;script)[^}])*+)}\) }\)&lt;\/script&gt;/s',
 	);
 
 	/**
@@ -87,6 +89,13 @@ class MailChimp_Subscriber_Popup {
 	);
 
 	/**
+	 * Whether the form was already displayed on this page load.
+	 *
+	 * @var bool
+	 */
+	private static $displayed_once = false;
+
+	/**
 	 * Runs the whole reversal.
 	 *
 	 * @since 4.5.0
@@ -109,9 +118,6 @@ class MailChimp_Subscriber_Popup {
 			}
 
 			foreach ( $matches[3] as $index => $js_vars ) {
-				// the regex rule for a specific embed.
-				$replace_regex = sprintf( '#\s*%s\s*#', preg_quote( $matches[0][ $index ], '#' ) );
-
 				$attrs = json_decode( '{' . $js_vars . '}' );
 				// If JSON is garbage, skip.
 				if ( ! $attrs ) {
@@ -120,7 +126,7 @@ class MailChimp_Subscriber_Popup {
 
 				$shortcode = self::build_shortcode_from_reversal_attrs( $attrs );
 
-				$content = preg_replace( $replace_regex, "\n\n$shortcode\n\n", $content );
+				$content = jetpack_replace_embed_code( $content, $matches[0][ $index ], $shortcode );
 
 				/** This action is documented in modules/widgets/social-media-icons.php */
 				do_action( 'jetpack_bump_stats_extras', 'html_to_shortcode', 'mailchimp_subscriber_popup' );
@@ -158,6 +164,24 @@ class MailChimp_Subscriber_Popup {
 	}
 
 	/**
+	 * Returns a config value as a JavaScript boolean, or the default if it isn't a boolean.
+	 *
+	 * @param string $key   Name from self::$allowed_config.
+	 * @param string $value Shortcode attribute value.
+	 *
+	 * @return string Either 'true' or 'false'.
+	 */
+	private static function get_config_literal( $key, $value ) {
+		$bool = filter_var( $value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE );
+
+		if ( null === $bool ) {
+			return self::$allowed_config[ $key ];
+		}
+
+		return $bool ? 'true' : 'false';
+	}
+
+	/**
 	 * Parses the shortcode back out to embedded information.
 	 *
 	 * @since 4.5.0
@@ -167,10 +191,8 @@ class MailChimp_Subscriber_Popup {
 	 * @return string
 	 */
 	public static function shortcode( $lcase_attrs ) {
-		static $displayed_once = false;
-
 		// Limit to one form per page load.
-		if ( $displayed_once ) {
+		if ( self::$displayed_once ) {
 			return '';
 		}
 
@@ -204,10 +226,14 @@ class MailChimp_Subscriber_Popup {
 				return '<!-- Invalid MailChimp baseUrl -->';
 			}
 
+			if ( in_array( $key, array( 'uuid', 'lid' ), true ) && ! preg_match( '/^[\w-]+\z/', $value ) ) {
+				return '<!-- Invalid MailChimp uuid or lid -->';
+			}
+
 			if ( in_array( $key, self::$allowed_js_vars, true ) ) {
 				$js_vars[ $key ] = $value;
 			} else {
-				$config_vars[] = "$key: $value";
+				$config_vars[] = "$key: " . self::get_config_literal( $key, $value );
 			}
 		}
 
@@ -222,7 +248,7 @@ class MailChimp_Subscriber_Popup {
 		/** This action is already documented in modules/widgets/gravatar-profile.php */
 		do_action( 'jetpack_stats_extra', 'mailchimp_subscriber_popup', 'view' );
 
-		$displayed_once = true;
+		self::$displayed_once = true;
 
 		return "\n\n" . '<script type="text/javascript" data-dojo-config="' . esc_attr( implode( ', ', $config_vars ) ) . '">jQuery.getScript( "//downloads.mailchimp.com/js/signup-forms/popup/unique-methods/embed.js", function( data, textStatus, jqxhr ) { window.dojoRequire(["mojo/signup-forms/Loader"], function(L) { L.start(' . wp_json_encode( $js_vars, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ) . ') });} );</script>' . "\n\n";
 	}

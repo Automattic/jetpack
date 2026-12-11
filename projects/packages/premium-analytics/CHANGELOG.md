@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.1] - 2026-12-10
+### Added
+- Post page: Add the Requests by source widget for the post, behind the AI tab feature flag. [#55937]
+
+### Changed
+- AI tab: Explain in the Top AI companies, Requests by source and company Summary help that company totals include search crawlers such as Googlebot. [#55944]
+
+### Fixed
+- AI tab: Fold the companies a short Top AI companies tile has no room for into Other companies. [#55828]
+- AI tab: Show hourly requests at the right hours for sites outside UTC, and keep today's requests on sites ahead of UTC. [#55936]
+- Date picker: Fix the custom date range calendar crashing the dashboard in older browsers on sites set to a UTC offset. [#55894]
+- Date picker: Keep the dashboard working when the custom range calendar fails to load, and show a message in its place. [#55895]
+- Error reporting: Stop logging failed requests that a browser extension reports a second time, and tag reports that have a browser extension in the stack. [#55970]
+
 ## [0.21.0] - 2026-12-07
 ### Security
 - Data proxy: Hide subscriber email addresses from users who can view Stats but are not admins, and commenter email addresses from those who also cannot moderate comments. [#55559]
@@ -926,6 +940,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VideoPress: Add a video detail page with plays leaderboard, video highlights, and embed locations. [#50311] [#50536]
 - WordAds: Add widgets for ads served, average CPM and revenue over time, all-time earnings highlights, and earnings, sponsored content and adjustments history. [#50314] [#50490]
 
+[0.21.1]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.21.0...0.21.1
 [0.21.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.20.0...0.21.0
 [0.20.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.19.0...0.20.0
 [0.19.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.18.0...0.19.0

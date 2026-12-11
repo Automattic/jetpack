@@ -29,6 +29,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once dirname( __DIR__ ) . '/class-jetpack-ai-feature-flags.php';
 require_once dirname( __DIR__ ) . '/class-jetpack-ai-settings.php';
+require_once dirname( __DIR__ ) . '/class-jetpack-ai-skills-catalog.php';
 require_once __DIR__ . '/class-jetpack-wp-build-page.php';
 
 /**
@@ -115,7 +116,7 @@ class Jetpack_AI_Page {
 			'title'        => 'Jetpack AI',
 			'header'       => array(
 				'title'    => 'Jetpack AI',
-				'subtitle' => __( 'Create, connect, and automate with Jetpack AI.', 'jetpack' ),
+				'subtitle' => __( 'Connect your AI agent, give it skills, and decide what it can do.', 'jetpack' ),
 			),
 			'capability'   => 'manage_options',
 			'handles'      => array( 'jetpack-ai-admin', 'jetpack-script-data', 'jp-tracks-functions', 'wp-jp-i18n-loader' ),
@@ -374,8 +375,9 @@ class Jetpack_AI_Page {
 		$config = apply_filters(
 			'jetpack_ai_admin_config',
 			array(
-				// The Overview and Features views launch on self-hosted sites first.
-				// Keep this filterable so hosts can close them independently.
+				// The Overview tab and the MCP tab's AI features section launch on
+				// self-hosted sites first. Keep this filterable so hosts can close
+				// them independently.
 				'showGatedViews'    => ! $host->is_wpcom_platform() || ( $host->is_woa_site() && $is_internal_test ),
 				'showA12sBadge'     => $host->is_woa_site() && $is_internal_test,
 				// The same verdicts the feature-settings endpoint reports. That call
@@ -442,6 +444,8 @@ class Jetpack_AI_Page {
 			'seoSettingsUrl'      => $seo_settings_url,
 			'searchSettingsUrl'   => self::get_search_settings_url(),
 			'siteAdminUrl'        => admin_url(),
+			// The address the skill prompts name; admin_url() follows siteurl, not home.
+			'siteHomeUrl'         => home_url(),
 			'userConnectionUrl'   => esc_url_raw( $config['userConnectionUrl'] ?? '' ),
 			'manageUrl'           => esc_url_raw( $config['manageUrl'] ?? '' ),
 			'hasMyJetpack'        => ! empty( $config['hasMyJetpack'] ),
@@ -474,7 +478,7 @@ class Jetpack_AI_Page {
 			'planName'            => $plan_info['name'],
 			'showFeaturesView'    => $show_gated_views,
 			'showA12sBadge'       => ! empty( $config['showA12sBadge'] ),
-			// The tab and its Agents Manager sidebar ship disabled by default.
+			// The Scheduled tasks tab ships disabled by default.
 			'featureFlags'        => array(
 				Jetpack_AI_Feature_Flags::SCHEDULED_TASKS => $show_scheduled_tasks_view,
 			),
@@ -492,6 +496,8 @@ class Jetpack_AI_Page {
 			'mcpSettingsApi'      => $config['mcpSettingsApi'] ?? array(),
 			'isSelfHosted'        => true === ( $config['isSelfHosted'] ?? false ),
 			'showSiteAbilities'   => true === ( $config['showSiteAbilities'] ?? false ),
+			// Only what is already cached, so the catalog never holds up the page; the client loads it otherwise.
+			'skills'              => Jetpack_AI_Skills_Catalog::get_cached_index(),
 		);
 
 		wp_add_inline_script(

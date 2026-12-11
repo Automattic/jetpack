@@ -6,6 +6,8 @@
  * @package automattic/jetpack
  */
 
+use Automattic\Jetpack\Constants;
+
 /**
  * REST API Compatibility: bbPress.
  */
@@ -102,6 +104,7 @@ class Jetpack_BbPress_REST_API {
 		}
 
 		// $args[0] could be a post ID or a post_type string.
+		$_post = null;
 		if ( is_int( $args[0] ) ) {
 			$_post = get_post( $args[0] );
 			if ( ! empty( $_post ) ) {
@@ -116,20 +119,21 @@ class Jetpack_BbPress_REST_API {
 			return $caps;
 		}
 
-		// reset the needed caps.
-		$caps = array();
-
 		// Add 'do_not_allow' cap if user is spam or deleted.
 		if ( bbp_is_user_inactive( $user_id ) ) {
-			$caps[] = 'do_not_allow';
+			$caps = array( 'do_not_allow' );
 
 			// Moderators can always edit meta.
 		} elseif ( user_can( $user_id, 'moderate' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown
-			$caps[] = 'moderate';
+			$caps = array( 'moderate' );
 
-			// Unknown so map to edit_posts.
+			// Per-post check, so other users' private meta (e.g. `_bbp_author_ip`) stays hidden.
+		} elseif ( $_post ) {
+			$caps = map_meta_cap( $post_type->cap->edit_post, $user_id, $_post->ID );
+
+			// A post-type check (the meta_key query filter) spans other users' posts.
 		} else {
-			$caps[] = $post_type->cap->edit_posts;
+			$caps = array( $post_type->cap->edit_others_posts );
 		}
 
 		return $caps;
@@ -147,7 +151,7 @@ class Jetpack_BbPress_REST_API {
 	 */
 	private function should_adjust_meta_caps_return_early( $caps, $cap, $user_id, $args ) {
 		// only run for REST API requests.
-		if ( ! defined( 'REST_API_REQUEST' ) || ! REST_API_REQUEST ) {
+		if ( ! Constants::is_true( 'REST_API_REQUEST' ) ) {
 			return true;
 		}
 

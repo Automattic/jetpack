@@ -53,6 +53,13 @@ class iCalendarReader {
 	public $last_keyword;
 
 	/**
+	 * Largest supported RRULE INTERVAL value.
+	 *
+	 * @var int
+	 */
+	private const MAX_INTERVAL = 10000;
+
+	/**
 	 * Class constructor
 	 *
 	 * @return void
@@ -150,15 +157,20 @@ class iCalendarReader {
 		foreach ( $events as $event ) {
 			// Don't handle all-day events.
 			if ( 8 < strlen( $event['DTSTART'] ) ) {
-				$start_time = preg_replace( '/Z$/', '', $event['DTSTART'] );
-				$start_time = new DateTime( $start_time, $this->timezone );
-				$start_time->setTimeZone( $timezone );
-				$event['DTSTART'] = $start_time->format( 'YmdHis\Z' );
-				if ( isset( $event['DTEND'] ) ) {
-					$end_time = preg_replace( '/Z$/', '', $event['DTEND'] );
-					$end_time = new DateTime( $end_time, $this->timezone );
-					$end_time->setTimeZone( $timezone );
-					$event['DTEND'] = $end_time->format( 'YmdHis\Z' );
+				try {
+					$start_time = preg_replace( '/Z$/', '', $event['DTSTART'] );
+					$start_time = new DateTime( $start_time, $this->timezone );
+					$start_time->setTimeZone( $timezone );
+					$event['DTSTART'] = $start_time->format( 'YmdHis\Z' );
+					if ( isset( $event['DTEND'] ) ) {
+						$end_time = preg_replace( '/Z$/', '', $event['DTEND'] );
+						$end_time = new DateTime( $end_time, $this->timezone );
+						$end_time->setTimeZone( $timezone );
+						$event['DTEND'] = $end_time->format( 'YmdHis\Z' );
+					}
+				} catch ( Exception $e ) {
+					// Invalid argument to DateTime.
+					continue;
 				}
 			}
 
@@ -166,6 +178,67 @@ class iCalendarReader {
 		}
 
 		return $offsetted_events;
+	}
+
+	/**
+	 * Parse a feed date, accepting only years 1 through 9999.
+	 *
+	 * @param string $date Date from the feed.
+	 *
+	 * @return int|false Timestamp, or false if the date isn't supported.
+	 */
+	private function parse_date( $date ) {
+		$timestamp = strtotime( $date );
+
+		// The bounds are 0001-01-01 and 9999-12-31 in UTC.
+		if ( false === $timestamp || $timestamp < -62135596800 || $timestamp > 253402300799 ) {
+			return false;
+		}
+
+		return $timestamp;
+	}
+
+	/**
+	 * Break down an RRULE into its parts.
+	 *
+	 * @param string $rrule RRULE value from the feed.
+	 *
+	 * @return array|false Rule parts with integer INTERVAL and COUNT values, or false if either is invalid.
+	 */
+	private function parse_rrule( $rrule ) {
+		$parts = array();
+
+		// Unfold content lines per RFC 5545.
+		foreach ( explode( ';', preg_replace( '/\n[ \t]/', '', $rrule ) ) as $part ) {
+			if ( str_contains( $part, '=' ) ) {
+				list( $key, $value )   = explode( '=', $part, 2 );
+				$parts[ trim( $key ) ] = trim( $value );
+			}
+		}
+
+		$parts += array(
+			'FREQ'     => '',
+			'INTERVAL' => '1',
+		);
+
+		// An empty COUNT has always meant no limit.
+		if ( ! isset( $parts['COUNT'] ) || '' === $parts['COUNT'] ) {
+			$parts['COUNT'] = '0';
+		}
+
+		if ( ! ctype_digit( $parts['INTERVAL'] ) || ! ctype_digit( $parts['COUNT'] ) ) {
+			return false;
+		}
+
+		// Casting a longer digit string gives PHP_INT_MAX.
+		$parts['INTERVAL'] = (int) $parts['INTERVAL'];
+		$parts['COUNT']    = (int) $parts['COUNT'];
+
+		if ( $parts['INTERVAL'] < 1 || $parts['INTERVAL'] > self::MAX_INTERVAL ) {
+			return false;
+		}
+
+		return $parts;
 	}
 
 	/**
@@ -190,13 +263,18 @@ class iCalendarReader {
 		$current = apply_filters( 'ical_get_current_time', time() );
 
 		foreach ( $events as $event ) {
-
-			$date_from_ics = strtotime( $event['DTSTART'] );
-			if ( isset( $event['DTEND'] ) ) {
-				$duration = strtotime( $event['DTEND'] ) - strtotime( $event['DTSTART'] );
-			} else {
-				$duration = 0;
+			$date_from_ics = isset( $event['DTSTART'] ) ? $this->parse_date( $event['DTSTART'] ) : false;
+			if ( false === $date_from_ics ) {
+				continue;
 			}
+
+			// Treat an unreadable end date as missing.
+			$date_end = isset( $event['DTEND'] ) ? $this->parse_date( $event['DTEND'] ) : false;
+			if ( false === $date_end ) {
+				unset( $event['DTEND'] );
+				$date_end = $date_from_ics;
+			}
+			$duration = $date_end - $date_from_ics;
 
 			if ( isset( $event['RRULE'] ) && $this->timezone->getName() && 8 !== strlen( $event['DTSTART'] ) ) {
 				try {
@@ -208,6 +286,12 @@ class iCalendarReader {
 					$event['DTEND'] = date( 'Ymd\THis', strtotime( $event['DTSTART'] ) + $duration );
 				} catch ( Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
 					// Invalid argument to DateTime.
+				}
+
+				// The time zone change can move a date past year 9999.
+				$date_from_ics = $this->parse_date( $event['DTSTART'] );
+				if ( false === $date_from_ics ) {
+					continue;
 				}
 
 				if ( isset( $event['EXDATE'] ) ) {
@@ -241,16 +325,14 @@ class iCalendarReader {
 
 			if ( $rrule && $uid && ! in_array( $uid, $set_recurring_events, true ) ) {
 
-				// Break down the RRULE into digestible chunks.
-				$rrule_array = array();
-
-				foreach ( explode( ';', $event['RRULE'] ) as $rline ) {
-					list( $rkey, $rvalue ) = explode( '=', $rline, 2 );
-					$rrule_array[ $rkey ]  = $rvalue;
+				// Skip events with an invalid rule, as with an unknown FREQ.
+				$rrule_array = $this->parse_rrule( $rrule );
+				if ( false === $rrule_array ) {
+					continue;
 				}
 
-				$interval    = $rrule_array['INTERVAL'] ?? 1;
-				$rrule_count = $rrule_array['COUNT'] ?? 0;
+				$interval    = $rrule_array['INTERVAL'];
+				$rrule_count = $rrule_array['COUNT'];
 				$until       = ( isset( $rrule_array['UNTIL'] ) ) ? strtotime( $rrule_array['UNTIL'] ) : strtotime( '+1 year', $current );
 
 				// Used to bound event checks.
@@ -382,9 +464,12 @@ class iCalendarReader {
 
 							// Interval only.
 							if ( $interval > 1 ) {
-								$catchup = 0;
-								$maybe   = strtotime( $event['DTSTART'] );
-								while ( $maybe < $current ) {
+								$maybe          = strtotime( $event['DTSTART'] );
+								$elapsed_months = 12 * ( (int) date( 'Y', $current ) - (int) date( 'Y', $maybe ) ) + (int) date( 'n', $current ) - (int) date( 'n', $maybe );
+
+								// Start early enough to allow for dates that overflow into the next month.
+								$catchup = max( 0, intdiv( $elapsed_months - 2, $interval ) );
+								while ( false !== $maybe && $maybe < $current ) {
 									$maybe = strtotime( '+ ' . ( $interval * $catchup ) . ' months', strtotime( $event['DTSTART'] ) );
 									++$catchup;
 								}
@@ -717,8 +802,13 @@ class iCalendarReader {
 	 */
 	private function timezone_from_string( $text ) {
 		try {
-			$timezone = new DateTimeZone( $text );
+			// PHP 8 throws a ValueError, not an Exception, for a NUL byte.
+			$timezone = str_contains( (string) $text, "\0" ) ? null : new DateTimeZone( $text );
 		} catch ( Exception $e ) {
+			$timezone = null;
+		}
+
+		if ( ! $timezone ) {
 			$blog_timezone = get_option( 'timezone_string' );
 			if ( ! $blog_timezone ) {
 				$blog_timezone = 'Etc/UTC';

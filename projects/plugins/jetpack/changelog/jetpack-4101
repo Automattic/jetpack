@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Editor: Prevent duplicate revisions when saving an unchanged post or page.

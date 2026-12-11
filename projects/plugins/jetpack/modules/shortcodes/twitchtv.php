@@ -78,8 +78,8 @@ function wpcom_twitchtv_shortcode( $atts ) {
 	return sprintf(
 		'<iframe src="%s" width="%d" height="%d" frameborder="0" scrolling="no" allowfullscreen sandbox="allow-popups allow-scripts allow-same-origin allow-presentation"></iframe>',
 		esc_url( $url ),
-		esc_attr( $width ),
-		esc_attr( $height )
+		$width,
+		$height
 	);
 }
 add_shortcode( 'twitch', 'wpcom_twitchtv_shortcode' );

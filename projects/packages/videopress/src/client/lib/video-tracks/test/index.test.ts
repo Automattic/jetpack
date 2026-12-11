@@ -23,6 +23,17 @@ const getMediaTokenMock = async () =>
 const getFetchVideoItemMock = async () =>
 	( await import( '../../fetch-video-item' ) ).fetchVideoItem as jest.Mock;
 
+const OWN_FILE_URL = 'https://videos.files.wordpress.com/abc123/track.vtt';
+
+// Each URL differs from OWN_FILE_URL in one way that must keep the playback token off the request.
+const FOREIGN_FILE_URLS = [
+	[ 'another video directory', 'https://videos.files.wordpress.com/zzzz9999/track.vtt' ],
+	[ 'plain http', 'http://videos.files.wordpress.com/abc123/track.vtt' ],
+	[ 'another host', 'https://example.com/abc123/track.vtt' ],
+	[ 'a userinfo look-alike', 'https://videos.files.wordpress.com@other.example/abc123/track.vtt' ],
+	[ 'a subdomain look-alike', 'https://videos.files.wordpress.com.other.example/abc123/track.vtt' ],
+];
+
 describe( 'video-tracks', () => {
 	beforeEach( () => {
 		jest.resetModules();
@@ -104,7 +115,7 @@ describe( 'video-tracks', () => {
 					label: 'English',
 					tmpFile: file,
 				},
-				'abc123'
+				'abcd1234'
 			)
 		).resolves.toBe( 'video_captions_en.vtt' );
 
@@ -119,7 +130,7 @@ describe( 'video-tracks', () => {
 				],
 				global: true,
 				method: 'POST',
-				path: '/videos/abc123/tracks',
+				path: '/videos/abcd1234/tracks',
 				parse: false,
 			} )
 		);
@@ -144,7 +155,7 @@ describe( 'video-tracks', () => {
 					label: 'English',
 					tmpFile: new File( [ 'WEBVTT' ], 'english.vtt', { type: 'text/vtt' } ),
 				},
-				'abc123'
+				'abcd1234'
 			)
 		).rejects.toThrow( 'Invalid track file.' );
 	} );
@@ -168,7 +179,7 @@ describe( 'video-tracks', () => {
 					label: 'English',
 					tmpFile: new File( [ 'WEBVTT' ], 'english.vtt', { type: 'text/vtt' } ),
 				},
-				'abc123'
+				'abcd1234'
 			)
 		).rejects.toThrow( 'Track upload failed with status 500' );
 	} );
@@ -253,7 +264,7 @@ describe( 'video-tracks', () => {
 				kind: 'captions',
 				srcLang: 'en',
 			},
-			'abc123'
+			'abcd1234'
 		);
 
 		expect( apiFetch ).toHaveBeenCalledWith(
@@ -265,7 +276,7 @@ describe( 'video-tracks', () => {
 				],
 				global: true,
 				method: 'POST',
-				path: '/videos/abc123/tracks/delete',
+				path: '/videos/abcd1234/tracks/delete',
 				parse: false,
 			} )
 		);
@@ -283,7 +294,7 @@ describe( 'video-tracks', () => {
 		const { deleteTrackForGuid } = await getVideoTracksModule( 'jetpack' );
 
 		await expect(
-			deleteTrackForGuid( { kind: 'captions', srcLang: 'en' }, 'abc123' )
+			deleteTrackForGuid( { kind: 'captions', srcLang: 'en' }, 'abcd1234' )
 		).rejects.toThrow( 'No such track.' );
 	} );
 
@@ -299,9 +310,38 @@ describe( 'video-tracks', () => {
 		const { deleteTrackForGuid } = await getVideoTracksModule( 'jetpack' );
 
 		await expect(
-			deleteTrackForGuid( { kind: 'captions', srcLang: 'en' }, 'abc123' )
+			deleteTrackForGuid( { kind: 'captions', srcLang: 'en' }, 'abcd1234' )
 		).rejects.toThrow( 'Track delete failed with status 500' );
 	} );
+
+	it.each( [
+		[ 'uploadTrackForGuid', 'simple' ],
+		[ 'uploadTrackForGuid', 'jetpack' ],
+		[ 'deleteTrackForGuid', 'simple' ],
+		[ 'deleteTrackForGuid', 'jetpack' ],
+	] as const )(
+		'%s refuses a malformed GUID on a %s site without a request',
+		async ( name, siteType ) => {
+			const apiFetch = await getApiFetchMock();
+			const getMediaToken = await getMediaTokenMock();
+			const fetchMock = jest.fn();
+			global.fetch = fetchMock;
+			const tracks = await getVideoTracksModule( siteType );
+			const track = {
+				kind: 'captions' as const,
+				srcLang: 'en',
+				label: 'English',
+				tmpFile: new File( [ 'WEBVTT' ], 'english.vtt', { type: 'text/vtt' } ),
+			};
+
+			await expect( tracks[ name ]( track, 'abcd1234/..' ) ).rejects.toThrow(
+				'Invalid VideoPress GUID.'
+			);
+			expect( apiFetch ).not.toHaveBeenCalled();
+			expect( getMediaToken ).not.toHaveBeenCalled();
+			expect( fetchMock ).not.toHaveBeenCalled();
+		}
+	);
 
 	describe( 'fetchTrackContentForGuid', () => {
 		it( 'resolves a filename against the video file_url_base and fetches it', async () => {
@@ -394,21 +434,36 @@ describe( 'video-tracks', () => {
 
 			await expect(
 				fetchTrackContentForGuid(
-					{
-						kind: 'captions',
-						srcLang: 'en',
-						label: 'English',
-						src: 'https://example.com/english.vtt',
-					},
+					{ kind: 'captions', srcLang: 'en', label: 'English', src: OWN_FILE_URL },
 					'abc123'
 				)
 			).resolves.toBe( 'WEBVTT' );
 
 			expect( getMediaToken ).toHaveBeenCalledWith( 'playback', { guid: 'abc123' } );
-			expect( fetchMock ).toHaveBeenLastCalledWith(
-				'https://example.com/english.vtt?metadata_token=tok'
-			);
+			expect( fetchMock ).toHaveBeenLastCalledWith( `${ OWN_FILE_URL }?metadata_token=tok` );
 		} );
+
+		it.each( FOREIGN_FILE_URLS )(
+			'does not send the playback token to %s',
+			async ( _label, url ) => {
+				const getMediaToken = await getMediaTokenMock();
+				getMediaToken.mockResolvedValue( { token: 'tok', blogId: 1 } );
+				const fetchMock = jest.fn().mockResolvedValue( { ok: false, status: 403 } );
+				global.fetch = fetchMock;
+				const { fetchTrackContentForGuid } = await getVideoTracksModule();
+
+				await expect(
+					fetchTrackContentForGuid(
+						{ kind: 'captions', srcLang: 'en', label: 'English', src: url },
+						'abc123'
+					)
+				).resolves.toBe( '' );
+
+				expect( getMediaToken ).not.toHaveBeenCalled();
+				expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+				expect( fetchMock ).toHaveBeenCalledWith( url );
+			}
+		);
 
 		it( 'returns an empty string when the track has no src', async () => {
 			const { fetchTrackContentForGuid } = await getVideoTracksModule();
@@ -486,16 +541,11 @@ describe( 'video-tracks', () => {
 			const { isAutogeneratedChapterFile } = await getVideoTracksModule();
 
 			await expect(
-				isAutogeneratedChapterFile( 'https://example.com/chapters.vtt', {
-					guid: 'abc123',
-					isPrivate: true,
-				} )
+				isAutogeneratedChapterFile( OWN_FILE_URL, { guid: 'abc123', isPrivate: true } )
 			).resolves.toBe( true );
 
 			expect( getMediaToken ).toHaveBeenCalledWith( 'playback', { guid: 'abc123' } );
-			expect( fetchMock ).toHaveBeenCalledWith(
-				'https://example.com/chapters.vtt?metadata_token=tok'
-			);
+			expect( fetchMock ).toHaveBeenCalledWith( `${ OWN_FILE_URL }?metadata_token=tok` );
 		} );
 
 		it( 'retries with a token when a public request is forbidden', async () => {
@@ -508,15 +558,32 @@ describe( 'video-tracks', () => {
 			global.fetch = fetchMock;
 			const { isAutogeneratedChapterFile } = await getVideoTracksModule();
 
-			await expect(
-				isAutogeneratedChapterFile( 'https://example.com/chapters.vtt', { guid: 'abc123' } )
-			).resolves.toBe( true );
+			await expect( isAutogeneratedChapterFile( OWN_FILE_URL, { guid: 'abc123' } ) ).resolves.toBe(
+				true
+			);
 
 			expect( fetchMock ).toHaveBeenCalledTimes( 2 );
-			expect( fetchMock ).toHaveBeenLastCalledWith(
-				'https://example.com/chapters.vtt?metadata_token=tok'
-			);
+			expect( fetchMock ).toHaveBeenLastCalledWith( `${ OWN_FILE_URL }?metadata_token=tok` );
 		} );
+
+		it.each( FOREIGN_FILE_URLS )(
+			'does not send the playback token to %s',
+			async ( _label, url ) => {
+				const getMediaToken = await getMediaTokenMock();
+				getMediaToken.mockResolvedValue( { token: 'tok', blogId: 1 } );
+				const fetchMock = jest.fn().mockResolvedValue( { ok: false, status: 403 } );
+				global.fetch = fetchMock;
+				const { isAutogeneratedChapterFile } = await getVideoTracksModule();
+
+				await expect(
+					isAutogeneratedChapterFile( url, { guid: 'abc123', isPrivate: true } )
+				).resolves.toBe( false );
+
+				expect( getMediaToken ).not.toHaveBeenCalled();
+				expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+				expect( fetchMock ).toHaveBeenCalledWith( url );
+			}
+		);
 
 		it( 'returns false when the request fails', async () => {
 			const fetchMock = jest.fn().mockResolvedValue( { ok: false, status: 500 } );

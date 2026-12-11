@@ -730,12 +730,15 @@ describe( 'video stage', () => {
 		expect( console ).toHaveErrored();
 	} );
 
-	it( 'renders a missing temporary upload as not found without requesting an attachment', async () => {
-		mockVideoId = 'upload-missing';
-		render( <Stage /> );
-		expect( screen.getByText( "We couldn't find that video." ) ).toBeInTheDocument();
-		expect( apiFetch ).not.toHaveBeenCalled();
-	} );
+	it.each( [ 'upload-missing', '42/..', '42?a=b' ] )(
+		'renders %p as not found without requesting an attachment',
+		async id => {
+			mockVideoId = id;
+			render( <Stage /> );
+			expect( screen.getByText( "We couldn't find that video." ) ).toBeInTheDocument();
+			expect( apiFetch ).not.toHaveBeenCalled();
+		}
+	);
 
 	it( 'keeps the player out of the settings panel', async () => {
 		await renderReadyStage();

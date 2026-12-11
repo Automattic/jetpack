@@ -40,9 +40,11 @@ class Publicize_Setup {
 	/**
 	 * Whether to load the Publicize module.
 	 *
+	 * @since $$next-version$$ Made public for the Social dashboard availability check.
+	 *
 	 * @return bool
 	 */
-	private static function should_load() {
+	public static function should_load() {
 
 		/**
 		 * We do not want to load Publicize on WPCOM private sites.

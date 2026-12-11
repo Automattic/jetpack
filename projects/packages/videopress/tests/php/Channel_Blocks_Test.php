@@ -341,6 +341,176 @@ class Channel_Blocks_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Cache what WordPress.com's videopress_get_video_details() returns for a
+	 * video a logged-out visitor may not see: the full details, plus the flag
+	 * or rating that should keep them off the page.
+	 *
+	 * @param string $guid  VideoPress GUID.
+	 * @param array  $extra Extra details, e.g. `is_private` or `rating`.
+	 */
+	private function withhold( $guid, array $extra ) {
+		set_transient(
+			'jetpack_videopress_' . $guid,
+			(object) array_merge(
+				array(
+					'guid'        => $guid,
+					'title'       => 'Secret ' . $guid,
+					'description' => 'Secret description of ' . $guid . '.',
+					'poster'      => 'https://videos.files.wordpress.com/' . $guid . '/secret.jpg',
+					'blog_id'     => 42,
+				),
+				$extra
+			),
+			HOUR_IN_SECONDS
+		);
+	}
+
+	/**
+	 * Details that would keep a video's title, description and poster off the page.
+	 *
+	 * @return array
+	 */
+	public static function withheld_details_provider() {
+		return array(
+			'private'        => array( array( 'is_private' => true ) ),
+			'rated R-17'     => array( array( 'rating' => 'R-17' ) ),
+			'rated X-18'     => array( array( 'rating' => 'X-18' ) ),
+			'not served'     => array( array( 'is_private' => false ) ),
+			'private, PG-13' => array(
+				array(
+					'is_private' => true,
+					'rating'     => 'PG-13',
+				),
+			),
+		);
+	}
+
+	/**
+	 * A withheld video shows no title, description or poster in any channel
+	 * block, and its attachment's title is no fallback.
+	 *
+	 * @dataProvider withheld_details_provider
+	 *
+	 * @param array $extra What marks the video as withheld.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'withheld_details_provider' )]
+	public function test_withheld_videos_show_no_details( array $extra ) {
+		require_once __DIR__ . '/stubs/wpcom-video-lookups.php';
+		$GLOBALS['vp_channel_test_unserved'] = array_key_exists( 'is_private', $extra ) && false === $extra['is_private'] ? array( 'bbbbbbb2', 'ccccccc3' ) : array();
+		$this->withhold( 'bbbbbbb2', $extra );
+		$this->withhold( 'ccccccc3', $extra );
+
+		// The video page, the newest upload, the playlist cover and the episode links.
+		$this->view_video( 'ccccccc3', 'dungeons' );
+		$page = Channel_Blocks::render_video_details( array() );
+		$nav  = Channel_Blocks::render_episode_navigation();
+		set_query_var( Channel::QUERY_VAR, 0 );
+		$latest = Channel_Blocks::render_video_details( array( 'source' => 'latest' ) );
+		set_query_var( Channel::PLAYLIST_QUERY_VAR, 1 );
+		set_query_var( Channel::LIST_VAR, 'dungeons' );
+		$cover = Channel_Blocks::render_playlist_details( array() );
+
+		foreach ( array( $page, $nav, $latest, $cover ) as $markup ) {
+			$this->assertStringNotContainsString( 'Secret', $markup );
+			$this->assertStringNotContainsString( 'secret.jpg', $markup );
+			$this->assertStringNotContainsString( 'Goldshire', $markup );
+			$this->assertStringNotContainsString( 'Deadmines', $markup );
+		}
+		$this->assertStringContainsString( 'Episode 2 · Classic dungeons', $page );
+		$this->assertStringNotContainsString( '__title', $page );
+		$this->assertStringNotContainsString( '__description', $page );
+		$this->assertStringNotContainsString( '__title', $latest );
+		$this->assertStringContainsString( '<span class="videopress-episode-navigation__title"></span>', $nav );
+		$this->assertStringNotContainsString( '__poster', $cover );
+		$this->assertStringContainsString( '<h1 class="videopress-playlist-details__title">Classic dungeons</h1>', $cover );
+
+		// Other videos are unaffected.
+		$this->view_video( 'aaaaaaa1' );
+		$this->assertStringContainsString( '<h1 class="videopress-video-details__title">Northshire episode</h1>', Channel_Blocks::render_video_details( array() ) );
+	}
+
+	/**
+	 * A playlist entry that is not one of this site's videos gets no cover, even
+	 * when VideoPress knows the GUID and its post ID matches one of the site's posts.
+	 */
+	public function test_playlist_cover_skips_other_sites_videos() {
+		set_transient( 'videopress_get_post_id_by_guid_remoteG1', $this->videos['aaaaaaa1'], HOUR_IN_SECONDS );
+		set_transient(
+			'jetpack_videopress_remoteG1',
+			(object) array(
+				'guid'   => 'remoteG1',
+				'title'  => 'Another site',
+				'poster' => 'https://videos.files.wordpress.com/remoteG1/poster.jpg',
+			),
+			HOUR_IN_SECONDS
+		);
+		$index           = get_option( 'videopress_playlist_index' );
+		$index['remote'] = array(
+			'title'       => 'Borrowed',
+			'description' => '',
+			'videos'      => array( array( 'guid' => 'remoteG1' ) ),
+			'post_id'     => $index['dungeons']['post_id'],
+		);
+		update_option( 'videopress_playlist_index', $index );
+		$GLOBALS['post'] = get_post( $this->videos['bbbbbbb2'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+		set_query_var( Channel::PLAYLIST_QUERY_VAR, 1 );
+		set_query_var( Channel::LIST_VAR, 'remote' );
+		$markup = Channel_Blocks::render_playlist_details( array() );
+
+		$this->assertStringContainsString( '<h1 class="videopress-playlist-details__title">Borrowed</h1>', $markup );
+		$this->assertStringNotContainsString( 'remoteG1/poster.jpg', $markup );
+		$this->assertStringNotContainsString( 'bbbbbbb2/poster.jpg', $markup );
+		$this->assertSame(
+			array(
+				'title'       => '',
+				'description' => '',
+				'poster'      => '',
+			),
+			Channel_Data::video_details( 'remoteG1' )
+		);
+	}
+
+	/**
+	 * Public details pass through; withheld ones read as false, missing ones as null.
+	 */
+	public function test_public_video_details() {
+		require_once __DIR__ . '/stubs/wpcom-video-lookups.php';
+		$this->assertSame( 'Northshire episode', Channel_Data::public_video_details( 'aaaaaaa1' )->title );
+		$this->assertNull( Channel_Data::public_video_details( '' ) );
+		$this->assertNull( Channel_Data::public_video_details( 'bad guid' ) );
+
+		$this->withhold( 'bbbbbbb2', array( 'rating' => 'PG-13' ) );
+		$this->assertSame( 'Secret bbbbbbb2', Channel_Data::public_video_details( 'bbbbbbb2' )->title );
+		$this->assertSame( 'Secret bbbbbbb2', Channel_Data::video_details( 'bbbbbbb2' )['title'] );
+		$this->withhold( 'bbbbbbb2', array( 'rating' => ' r-17 ' ) );
+		$this->assertFalse( Channel_Data::public_video_details( 'bbbbbbb2' ) );
+		$this->withhold( 'bbbbbbb2', array( 'is_private' => true ) );
+		$this->assertFalse( Channel_Data::public_video_details( 'bbbbbbb2' ) );
+		// The public API refuses a 17+ video asked for without a birthdate.
+		set_transient(
+			'jetpack_videopress_bbbbbbb2',
+			(object) array(
+				'error'   => 'invalid_input',
+				'message' => 'Please supply the birthdate parameters.',
+			),
+			HOUR_IN_SECONDS
+		);
+		$this->assertFalse( Channel_Data::public_video_details( 'bbbbbbb2' ) );
+		$this->assertSame(
+			array(
+				'title'       => '',
+				'description' => '',
+				'poster'      => '',
+			),
+			Channel_Data::video_details( 'bbbbbbb2' )
+		);
+		$this->withhold( 'bbbbbbb2', array() );
+		$GLOBALS['vp_channel_test_unserved'] = array( 'bbbbbbb2' );
+		$this->assertFalse( Channel_Data::public_video_details( 'bbbbbbb2' ) );
+	}
+
+	/**
 	 * The editor gets the playlists ( key, title and videos ) for the pickers and the canvas
 	 * previews, before the playlist block's script.
 	 */

@@ -4,6 +4,10 @@
 import { isSimpleSite } from '@automattic/jetpack-script-data';
 import apiFetch from '@wordpress/api-fetch';
 /**
+ * Internal dependencies
+ */
+import { getGuidPathSegment } from '../url';
+/**
  * Types
  */
 import type { VideoGUID } from '../../block-editor/blocks/video/types';
@@ -17,10 +21,11 @@ export type WPComV2VideopressPostPosterProps = {
 	};
 };
 
-export const requestUpdatePosterByVideoFrame = function (
+export const requestUpdatePosterByVideoFrame = async function (
 	guid: VideoGUID,
 	atTime: number
 ): Promise< WPComV2VideopressPostPosterProps > {
+	const guidSegment = getGuidPathSegment( guid );
 	const requestBody = {
 		at_time: atTime,
 		is_millisec: true,
@@ -28,7 +33,7 @@ export const requestUpdatePosterByVideoFrame = function (
 
 	if ( isSimpleSite() ) {
 		return apiFetch( {
-			path: `/videos/${ guid }/poster`,
+			path: `/videos/${ guidSegment }/poster`,
 			apiNamespace: 'rest/v1.1',
 			method: 'POST',
 			global: true,
@@ -37,17 +42,17 @@ export const requestUpdatePosterByVideoFrame = function (
 	}
 
 	return apiFetch( {
-		path: `/wpcom/v2/videopress/${ guid }/poster`,
+		path: `/wpcom/v2/videopress/${ guidSegment }/poster`,
 		method: 'POST',
 		data: requestBody,
 	} );
 };
 
-export const requestVideoPoster = function (
+export const requestVideoPoster = async function (
 	guid: VideoGUID
 ): Promise< WPComV2VideopressPostPosterProps > {
 	return apiFetch( {
-		path: `/wpcom/v2/videopress/${ guid }/poster`,
+		path: `/wpcom/v2/videopress/${ getGuidPathSegment( guid ) }/poster`,
 		method: 'GET',
 	} );
 };

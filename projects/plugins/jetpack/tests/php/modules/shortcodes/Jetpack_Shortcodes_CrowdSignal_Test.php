@@ -1,6 +1,8 @@
 <?php
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversFunction;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once __DIR__ . '/trait.http-request-cache.php';
 
@@ -8,8 +10,10 @@ require_once __DIR__ . '/trait.http-request-cache.php';
  * Test class for CrowdsignalShortcode
  *
  * @covers CrowdsignalShortcode
+ * @covers ::crowdsignal_link
  */
 #[CoversClass( CrowdsignalShortcode::class )]
+#[CoversFunction( 'crowdsignal_link' )]
 class Jetpack_Shortcodes_CrowdSignal_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 	use Automattic\Jetpack\Tests\HttpRequestCacheTrait;
@@ -296,5 +300,30 @@ class Jetpack_Shortcodes_CrowdSignal_Test extends WP_UnitTestCase {
 		// The URLs inside HTML attributes should remain unchanged
 		$this->assertStringContainsString( 'title=\'', $processed_content );
 		$this->assertStringContainsString( 'data-title="abc', $processed_content );
+	}
+
+	/**
+	 * Gets content with survey.fm links, and the expected result.
+	 *
+	 * @return array[] The test data.
+	 */
+	public static function get_survey_links() {
+		return array(
+			'link on its own line'       => array( "a\nhttps://7iger.survey.fm/test-embed\nb", 'a[crowdsignal type="iframe" survey="true" height="auto" domain="7iger" id="test-embed"]b' ),
+			'domain across a line break' => array( "https://a\nb.survey.fm/x", "https://a\nb.survey.fm/x" ),
+		);
+	}
+
+	/**
+	 * Test that survey.fm links on their own line become shortcodes, and the domain stays on that line.
+	 *
+	 * @dataProvider get_survey_links
+	 *
+	 * @param string $content  The content.
+	 * @param string $expected The expected content.
+	 */
+	#[DataProvider( 'get_survey_links' )]
+	public function test_crowdsignal_link_survey( $content, $expected ) {
+		$this->assertSame( $expected, crowdsignal_link( $content ) );
 	}
 }

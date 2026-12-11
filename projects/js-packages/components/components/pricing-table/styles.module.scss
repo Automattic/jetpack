@@ -124,6 +124,12 @@
 	flex-direction: column;
 	justify-content: space-between;
 	flex-basis: 100%;
+
+	// space-between puts a single child at the top; this moves it to the bottom,
+	// where a header with a price puts its button.
+	> :only-child {
+		margin-block-start: auto;
+	}
 }
 
 .title {

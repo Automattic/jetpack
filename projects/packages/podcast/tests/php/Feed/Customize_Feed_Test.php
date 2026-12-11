@@ -529,6 +529,50 @@ class Customize_Feed_Test extends BaseTestCase {
 		delete_post_meta( 100, 'enclosure' );
 	}
 
+	/**
+	 * Feed items have no access check, so a gated episode is left out rather than listed with its audio.
+	 *
+	 * @dataProvider provide_gated_episodes
+	 *
+	 * @param string $content Episode content.
+	 * @param string $access  Newsletter access level.
+	 */
+	#[DataProvider( 'provide_gated_episodes' )]
+	public function test_filter_posts_with_enclosure_drops_gated_episodes( $content, $access ) {
+		$this->seed_category_term( 17 );
+		update_option( 'podcasting_category_id', 17 );
+
+		$posts = array();
+		foreach ( array( '', $content ) as $post_content ) {
+			$post_id = wp_insert_post(
+				array(
+					'post_title'   => 'Episode',
+					'post_status'  => 'publish',
+					'post_content' => $post_content,
+				)
+			);
+			add_post_meta( $post_id, 'enclosure', "https://example.com/ep-$post_id.mp3\n12345\naudio/mpeg" );
+			$posts[] = get_post( $post_id );
+		}
+		update_post_meta( $posts[1]->ID, '_jetpack_newsletter_access', $access );
+
+		$result = Customize_Feed::filter_posts_with_enclosure( $posts, $this->build_podcast_feed_query_mock( 17 ) );
+
+		$this->assertSame( array( $posts[0]->ID ), wp_list_pluck( $result, 'ID' ) );
+	}
+
+	/**
+	 * Data provider for test_filter_posts_with_enclosure_drops_gated_episodes().
+	 *
+	 * @return array
+	 */
+	public static function provide_gated_episodes() {
+		return array(
+			'subscribers access' => array( '', 'subscribers' ),
+			'paywall block'      => array( '<!-- wp:jetpack/paywall /-->', 'everybody' ),
+		);
+	}
+
 	public function test_constrain_feed_query_leaves_where_untouched_for_non_podcast_query() {
 		$where = ' AND 1=1';
 		$query = $this->build_podcast_feed_query_mock( 17, array( 'is_feed' => false ) );

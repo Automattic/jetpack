@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Show a character counter and an error for Product ID and customer note labels instead of cutting off or allowing text over PayPal's limits.

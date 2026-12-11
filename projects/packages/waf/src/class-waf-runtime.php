@@ -734,26 +734,89 @@ class Waf_Runtime {
 	 * @return bool
 	 */
 	public function is_ip_in_array( $array ) {
-		$real_ip      = $this->request->get_real_user_ip_address();
-		$array_length = count( $array );
+		return self::list_contains_ip( $this->request->get_real_user_ip_address(), $array );
+	}
 
-		for ( $i = 0; $i < $array_length; $i++ ) {
+	/**
+	 * Verifies if an IP is in a list of addresses, CIDR blocks and hyphenated ranges.
+	 *
+	 * An IPv4-mapped IPv6 address (::ffff:0:0/96) matches entries for either form.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param mixed    $ip   The IP address to look for. A value that isn't a string matches nothing.
+	 * @param string[] $list Addresses, CIDR blocks and hyphenated ranges.
+	 * @return bool
+	 */
+	public static function is_ip_in_list( $ip, $list ) {
+		return is_string( $ip ) && self::list_contains_ip( $ip, $list );
+	}
+
+	/**
+	 * Matches an IP against a list, for `is_ip_in_array()` and `is_ip_in_list()`.
+	 *
+	 * @param string|null $ip   The IP address to look for.
+	 * @param string[]    $list Addresses, CIDR blocks and hyphenated ranges.
+	 * @return bool
+	 */
+	private static function list_contains_ip( $ip, $list ) {
+		$ipv4 = self::get_mapped_ipv4( $ip );
+
+		foreach ( $list as $entry ) {
 			// Check if the IP matches a provided range or CIDR notation.
-			$range = strpos( $array[ $i ], '/' ) !== false ? array( $array[ $i ], null ) : explode( '-', $array[ $i ] );
+			$range = strpos( $entry, '/' ) !== false ? array( $entry, null ) : explode( '-', $entry );
 			if ( count( $range ) === 2 ) {
-				if ( IP_Utils::ip_address_is_in_range( $real_ip, $range[0], $range[1] ) ) {
+				if ( IP_Utils::ip_address_is_in_range( $ip, $range[0], $range[1] ) ) {
+					return true;
+				}
+
+				// Only IPv4 ranges: the IPv4 form must not be compared with IPv6 bounds.
+				if (
+					null !== $ipv4
+					&& ( null === $range[1] || ( self::is_ipv4( $range[0] ) && self::is_ipv4( $range[1] ) ) )
+					&& IP_Utils::ip_address_is_in_range( $ipv4, $range[0], $range[1] )
+				) {
 					return true;
 				}
 				continue;
 			}
 
-			// Check if the IP is an exact match.
-			if ( $real_ip === $array[ $i ] ) {
+			// Check if the IP is an exact match, in either form.
+			if ( $ip === $entry || ( null !== $ipv4 && ( $ipv4 === $entry || self::get_mapped_ipv4( $entry ) === $ipv4 ) ) ) {
 				return true;
 			}
 		}
 
 		return false;
+	}
+
+	/**
+	 * Gets the IPv4 address in an IPv4-mapped IPv6 address, however it is spelled.
+	 *
+	 * @param string|null $ip IP address.
+	 * @return string|null The IPv4 address, or null if the address isn't IPv4-mapped.
+	 */
+	private static function get_mapped_ipv4( $ip ) {
+		if ( ! is_string( $ip ) || ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) ) {
+			return null;
+		}
+
+		$packed = (string) inet_pton( $ip );
+		if ( "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff" !== substr( $packed, 0, 12 ) ) {
+			return null;
+		}
+
+		return (string) inet_ntop( substr( $packed, 12 ) );
+	}
+
+	/**
+	 * Checks whether a string is an IPv4 address.
+	 *
+	 * @param string $ip IP address.
+	 * @return bool
+	 */
+	private static function is_ipv4( $ip ) {
+		return false !== filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 );
 	}
 
 	/**

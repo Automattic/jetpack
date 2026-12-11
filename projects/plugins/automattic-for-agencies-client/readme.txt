@@ -4,7 +4,7 @@ Tags: agency, dashboard, management, sites, monitoring
 Requires at least: 7.1
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 0.10.0
+Stable tag: 0.11.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,20 +44,36 @@ Once connected, your site will display within Automattic for Agencies.
 1. Manage your connection to the agency dashboard from the Settings screen in your WordPress dashboard.
 
 == Changelog ==
-### 0.10.0 - 2026-10-14
+### 0.11.0 - 2026-12-10
 #### Added
-- Connection: Add a Connected view to the Users page listing users with a linked WordPress.com account.
+- Connection: Show connection errors on the Connectors card, and keep showing the connection owner when their account connection breaks.
+- Connection: Transfer connection ownership to another connected administrator from the Connectors page.
+- Site Health: Add Jetpack connection details to the Info tab and the copied site info report.
 
 #### Changed
-- General: Update minimum WordPress version to 7.0.
-- Tested up to WordPress 7.1.
+- Connection: Ask for confirmation before disconnecting your user account, and offer to transfer ownership first when you own the connection.
+- Connection: Link the connection owner's name on the Connectors card to their profile, and update the card without reloading the page when a non-owner disconnects their account.
+- Connection: Offer to transfer ownership when deleting the connection owner from the Users screen.
+- Connection: Show a clear message when connecting the site to WordPress.com from the Connectors card fails, instead of WordPress.com's raw error text.
+- Connection: Use one wording on the Connectors screen for the consent notice shown before connecting, for Offline Mode, and for the ownership lock.
+- Connection: When disconnecting the site from the Connectors card, list the plugins that will stop working and link to help.
+- General: Update minimum WordPress version to 7.1, tested up to 7.2.
+- Safe Mode: Show the Jetpack Safe Mode admin bar item while the choice is still pending, and style it on the front end of the site too.
+- Show the Automattic symbol without blue: in white on the settings page, and in black on the Connectors screen and in the Users list.
 - Update package dependencies.
-
-#### Removed
-- Updated PHP version requirements to PHP 7.4 or newer.
+- Update TOS links
 
 #### Fixed
-- Connection: Fix a stale connection error state that could persist on healthy sites.
-- Connection: Translate the Connectors card's text on sites that don't use English.
-- Status: Detect a site served on any 127.0.0.0/8 loopback address, or on 0.0.0.0, as a local site.
+- Connection: Explain why connecting the site failed instead of showing a raw or generic error.
+- Connection: Keep a Safe Mode screen left open, for example in another tab, from disconnecting a site that is no longer in Safe Mode.
+- Connection: Keep the progress indicator on screen after clicking Restore Connection until the redirect to WordPress.com.
+- Connection: Keep the site's https URLs when they are reported to WordPress.com during command-line cron or WP-CLI runs.
+- Connection: Restore the connect button and explain what went wrong when the connection to WordPress.com fails to start.
+- Connection: Say a firewall or security plugin may be blocking the connect request when it answers with its own page, instead of suggesting to deactivate plugins.
+- Connection: Show clearer messages when the connect request to your site fails, for example because its REST API is disabled or a PHP error broke the response.
+- Connection: Show connection owner names containing characters like & correctly.
+- Safe Mode: Check again whether the site still needs Safe Mode when an admin reopens it from the admin bar, and don't treat a later Safe Mode as already confirmed after an earlier one ended.
+- Safe Mode: Don't end Safe Mode during a WP-CLI run that can't tell the site's address, on sites that build their address from the requested host name.
+- Safe Mode: Show the WordPress.com address correctly instead of reversed after Safe Mode checks the connection again.
+- Safe Mode: Stop showing the Safe Mode screen to non-admins once an admin has chosen to stay in Safe Mode.
 
