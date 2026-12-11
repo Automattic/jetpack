@@ -2261,4 +2261,93 @@ class Write_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( 0, $state['editPostId'] );
 		$this->assertNotEmpty( $state['openPostError'] );
 	}
+
+	/**
+	 * Test that unbalanced closing tags and Interactivity directives in post
+	 * content stay contained inside .bw-content-inner with data-wp-* stripped.
+	 */
+	public function test_template_keeps_unbalanced_content_inside_ignored_wrapper_and_strips_directives() {
+		wp_set_current_user( $this->admin_id );
+
+		$content = '<p>draft</p>'
+			. '</div></div>'
+			. '<span id="after-close" data-wp-init="actions.publish" data-wp-watch="callbacks.syncComboboxAria" data-wp-on--click="actions.saveDraft" DATA-WP-BIND--HIDDEN="state.isSaving" data-keep="ok">marker</span>'
+			. '<ul><li><div><li></div></ul>'
+			. '<span id="after-list" data-wp-init="actions.saveDraft">nested</span>';
+
+		$output = $this->render_template( 'Balanced check', $content, 42, array(), 'pending' );
+
+		$processor    = WP_HTML_Processor::create_fragment( $output );
+		$in_inner     = false;
+		$inner_depth  = null;
+		$found_spans  = array();
+		$found_wp_dir = array();
+
+		while ( $processor->next_token() ) {
+			$depth = $processor->get_current_depth();
+
+			if ( '#tag' === $processor->get_token_type() ) {
+				if ( ! $processor->is_tag_closer() && $processor->has_class( 'bw-content-inner' ) ) {
+					$in_inner    = true;
+					$inner_depth = $depth;
+					continue;
+				}
+
+				if ( $in_inner && $processor->is_tag_closer() && $depth < $inner_depth ) {
+					$in_inner = false;
+					continue;
+				}
+
+				if ( ! $processor->is_tag_closer() ) {
+					$id = $processor->get_attribute( 'id' );
+					if ( 'after-close' === $id || 'after-list' === $id ) {
+						$found_spans[ $id ] = array(
+							'in_inner'  => $in_inner,
+							'data_keep' => $processor->get_attribute( 'data-keep' ),
+						);
+						$wp_attrs           = $processor->get_attribute_names_with_prefix( 'data-wp-' );
+						if ( is_array( $wp_attrs ) ) {
+							$found_wp_dir = array_merge( $found_wp_dir, $wp_attrs );
+						}
+					}
+				}
+			}
+		}
+
+		$this->assertArrayHasKey( 'after-close', $found_spans );
+		$this->assertArrayHasKey( 'after-list', $found_spans );
+		$this->assertTrue( $found_spans['after-close']['in_inner'], 'Markup after stray closing div must stay inside .bw-content-inner.' );
+		$this->assertTrue( $found_spans['after-list']['in_inner'], 'Markup after misnested list/div must stay inside .bw-content-inner.' );
+		$this->assertSame( 'ok', $found_spans['after-close']['data_keep'], 'Non-directive data attributes should be preserved.' );
+		$this->assertSame( array(), $found_wp_dir, 'All data-wp-* directive attributes must be stripped from post content.' );
+	}
+
+	/**
+	 * Test that unclosed tags and trailing incomplete comments are balanced
+	 * and cleaned by wpcom_write_sanitize_editor_content().
+	 */
+	public function test_sanitize_editor_content_balances_unclosed_tags_and_incomplete_comments() {
+		$sanitized = wpcom_write_sanitize_editor_content( '<div><p>open text<!-- trailing incomplete comment' );
+
+		$this->assertSame( '<div><p>open text</p></div>', $sanitized );
+	}
+
+	/**
+	 * Test that content sanitization preserves video embed swaps, alignment
+	 * styles, and plain-text mentions of directive attribute names.
+	 */
+	public function test_template_preserves_video_embeds_and_text_mentions_of_directives() {
+		wp_set_current_user( $this->admin_id );
+
+		$token        = '<!--WRITE_VIDEO_0123456789abcdef0123456789abcdef-->';
+		$iframe_html  = '<figure class="bw-video-figure"><div class="bw-video-wrap"><iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ" title="YouTube video" frameborder="0" allowfullscreen></iframe></div></figure>';
+		$content      = '<p class="has-text-align-center">Docs mention data-wp-init in text.</p>' . $token;
+		$placeholders = array( $token => $iframe_html );
+
+		$output = $this->render_template( 'Normal content', $content, 44, array(), 'draft', $placeholders );
+
+		$this->assertStringContainsString( 'text-align:center', $output );
+		$this->assertStringContainsString( 'Docs mention data-wp-init in text.', $output );
+		$this->assertStringContainsString( 'https://www.youtube.com/embed/dQw4w9WgXcQ', $output );
+	}
 }

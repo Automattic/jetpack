@@ -786,6 +786,45 @@ function wpcom_write_inline_color_marks_to_spans( $html ) {
 }
 
 /**
+ * Sanitize, balance, and strip Interactivity API directives from editor content.
+ *
+ * Runs rendered post content through wp_kses_post(), balances tags with the
+ * HTML5 processor (falling back to force_balance_tags()) so unbalanced markup
+ * cannot close the enclosing data-wp-ignore container, and strips any
+ * data-wp-* attributes so post content can never bind to store directives.
+ *
+ * @since $$next-version$$
+ *
+ * @param string $html Rendered post content HTML (may include video placeholder comments).
+ * @return string Balanced, directive-free HTML safe to echo inside .bw-content-inner.
+ */
+function wpcom_write_sanitize_editor_content( $html ) {
+	$sanitized = wp_kses_post( $html );
+
+	if ( class_exists( 'WP_HTML_Processor' ) && method_exists( 'WP_HTML_Processor', 'normalize' ) ) {
+		$normalized = WP_HTML_Processor::normalize( $sanitized );
+		$sanitized  = null !== $normalized ? $normalized : force_balance_tags( $sanitized );
+	} else {
+		$sanitized = force_balance_tags( $sanitized );
+	}
+
+	if ( class_exists( 'WP_HTML_Tag_Processor' ) ) {
+		$tags = new WP_HTML_Tag_Processor( $sanitized );
+		while ( $tags->next_tag() ) {
+			$attr_names = $tags->get_attribute_names_with_prefix( 'data-wp-' );
+			if ( is_array( $attr_names ) ) {
+				foreach ( $attr_names as $attr_name ) {
+					$tags->remove_attribute( $attr_name );
+				}
+			}
+		}
+		$sanitized = $tags->get_updated_html();
+	}
+
+	return $sanitized;
+}
+
+/**
  * Build the seed content for a post that answers a daily writing prompt.
  *
  * Write can't hold the jetpack/blogging-prompt block — it round-trips only a
@@ -1329,13 +1368,13 @@ function wpcom_write_template( $edit_title = '', $edit_content = '', $edit_post_
 						<?php echo 'publish' === $post_status ? 'hidden' : ''; ?>
 					><?php esc_html_e( 'Save draft', 'jetpack-mu-wpcom' ); ?></button>
 					<button
-						class="bw-more-menu-item"
+						class="bw-more-menu-item bw-more-open-block-editor"
 						role="menuitem"
 						tabindex="-1"
 						data-wp-on--click="actions.openInBlockEditor"
 					><?php esc_html_e( 'Open in Block editor', 'jetpack-mu-wpcom' ); ?></button>
 					<button
-						class="bw-more-menu-item"
+						class="bw-more-menu-item bw-more-preview"
 						role="menuitem"
 						tabindex="-1"
 						data-wp-on--click="actions.previewPost"
@@ -1563,14 +1602,15 @@ function wpcom_write_template( $edit_title = '', $edit_content = '', $edit_post_
 				// existing colors.  Done before kses so the simpler span+hex
 				// format passes through without needing a custom kses filter.
 				$edit_content = wpcom_write_inline_color_marks_to_spans( $edit_content );
-				// Sanitize through wp_kses_post — video embed tokens (HTML comments)
+				// Sanitize through wp_kses_post, balance markup, and strip
+				// data-wp-* attributes — video embed tokens (HTML comments)
 				// pass through untouched, then we swap them for the real iframe HTML.
 				// This avoids the pre_kses filter that converts iframes to shortcodes.
-				$sanitized = wp_kses_post( $edit_content );
+				$sanitized = wpcom_write_sanitize_editor_content( $edit_content );
 				if ( $video_placeholders ) {
 					$sanitized = str_replace( array_keys( $video_placeholders ), array_values( $video_placeholders ), $sanitized );
 				}
-				echo $sanitized; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized by wp_kses_post; iframe HTML is self-constructed with esc_url/esc_attr.
+				echo $sanitized; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized, balanced, and stripped of data-wp-* directives by wpcom_write_sanitize_editor_content(); iframe HTML is self-constructed with esc_url/esc_attr.
 			} else {
 				echo '<p><br></p>';
 			}

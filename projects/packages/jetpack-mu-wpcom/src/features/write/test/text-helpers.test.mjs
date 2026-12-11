@@ -10,6 +10,7 @@ import {
 	parseMarkdownListShortcut,
 	parseMarkdownQuoteShortcut,
 	describeSaveError,
+	isTrustedControlEvent,
 } from '../text-helpers.js';
 
 describe( 'parsePostId', () => {
@@ -262,5 +263,63 @@ describe( 'describeSaveError', () => {
 	it( 'coerces a non-numeric status to null', () => {
 		const err = { code: 'boom', message: 'x', data: { status: 'nope' } };
 		assert.equal( describeSaveError( err ).status, null );
+	} );
+} );
+
+describe( 'isTrustedControlEvent', () => {
+	const PUBLISH_SELECTOR = 'header.bw-topbar .bw-topbar-actions > button.bw-btn-publish';
+
+	function makeElement( { matchesSelector = false, inContent = false } = {} ) {
+		return {
+			matches: selector => matchesSelector && selector === PUBLISH_SELECTOR,
+			closest: selector => ( selector === '.bw-content' && inContent ? {} : null ),
+		};
+	}
+
+	it( 'accepts a trusted event of the expected type on the matching control', () => {
+		const event = {
+			isTrusted: true,
+			type: 'click',
+			currentTarget: makeElement( { matchesSelector: true } ),
+		};
+		assert.equal( isTrustedControlEvent( event, PUBLISH_SELECTOR, 'click' ), true );
+	} );
+
+	it( 'rejects missing or untrusted events', () => {
+		const target = makeElement( { matchesSelector: true } );
+		assert.equal( isTrustedControlEvent( undefined, PUBLISH_SELECTOR, 'click' ), false );
+		assert.equal( isTrustedControlEvent( null, PUBLISH_SELECTOR, 'click' ), false );
+		assert.equal(
+			isTrustedControlEvent(
+				{ isTrusted: false, type: 'click', currentTarget: target },
+				PUBLISH_SELECTOR,
+				'click'
+			),
+			false
+		);
+	} );
+
+	it( 'rejects events with an unexpected event type', () => {
+		const event = {
+			isTrusted: true,
+			type: 'focus',
+			currentTarget: makeElement( { matchesSelector: true } ),
+		};
+		assert.equal( isTrustedControlEvent( event, PUBLISH_SELECTOR, 'click' ), false );
+	} );
+
+	it( 'rejects trusted events from non-matching elements or inside .bw-content', () => {
+		const wrongControl = {
+			isTrusted: true,
+			type: 'click',
+			currentTarget: makeElement( { matchesSelector: false } ),
+		};
+		const insideContent = {
+			isTrusted: true,
+			type: 'click',
+			currentTarget: makeElement( { matchesSelector: true, inContent: true } ),
+		};
+		assert.equal( isTrustedControlEvent( wrongControl, PUBLISH_SELECTOR, 'click' ), false );
+		assert.equal( isTrustedControlEvent( insideContent, PUBLISH_SELECTOR, 'click' ), false );
 	} );
 } );
