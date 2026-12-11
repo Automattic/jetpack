@@ -17,9 +17,9 @@ return [
     // PhanPluginUnreachableCode : 5 occurrences
     // PhanTypeArraySuspiciousNullable : 5 occurrences
     // PhanTypeMismatchArgumentProbablyReal : 5 occurrences
+    // PhanDeprecatedFunction : 3 occurrences
     // PhanTypeMismatchDimFetch : 3 occurrences
     // PhanUndeclaredFunction : 3 occurrences
-    // PhanDeprecatedFunction : 2 occurrences
     // PhanPluginNeverReturnMethod : 2 occurrences
     // PhanRedefineFunction : 2 occurrences
     // PhanTypeExpectedObjectPropAccessButGotNull : 2 occurrences
