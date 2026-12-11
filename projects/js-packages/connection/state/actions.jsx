@@ -13,6 +13,7 @@ const REGISTER_SITE = 'REGISTER_SITE';
 const SET_AUTHORIZATION_URL = 'SET_AUTHORIZATION_URL';
 const CONNECT_USER = 'CONNECT_USER';
 const DISCONNECT_USER_SUCCESS = 'DISCONNECT_USER_SUCCESS';
+const DISCONNECT_SITE_SUCCESS = 'DISCONNECT_SITE_SUCCESS';
 const FETCH_AUTHORIZATION_URL = 'FETCH_AUTHORIZATION_URL';
 const SET_CONNECTED_PLUGINS = 'SET_CONNECTED_PLUGINS';
 const REFRESH_CONNECTED_PLUGINS = 'REFRESH_CONNECTED_PLUGINS';
@@ -88,6 +89,18 @@ const setUserIsConnecting = isConnecting => {
  */
 const disconnectUserSuccess = ( { wasConnectionOwner = false } = {} ) => {
 	return { type: DISCONNECT_USER_SUCCESS, wasConnectionOwner };
+};
+
+/**
+ * Record that the site is no longer connected to WordPress.com.
+ *
+ * @param {object}  [options]            - Options.
+ * @param {boolean} [options.canConnect] - Whether the viewer can connect the site, which decides
+ *                                       whether they can take the owner slot it leaves empty.
+ * @return {object} The action.
+ */
+const disconnectSiteSuccess = ( { canConnect = false } = {} ) => {
+	return { type: DISCONNECT_SITE_SUCCESS, canConnect };
 };
 
 const setRegistrationError = registrationError => {
@@ -239,6 +252,25 @@ const unlinkUser =
 		dispatch( disconnectUserSuccess( { wasConnectionOwner } ) );
 	};
 
+/**
+ * Disconnect the site from WordPress.com and record it in the store.
+ *
+ * Disconnect through this rather than the REST API, so the store reflects it. Rejects with the
+ * API's error so the caller can word the failure for its own audience.
+ *
+ * @return {Function} Thunk.
+ */
+const disconnectSite =
+	() =>
+	async ( { dispatch, select } ) => {
+		const canConnect = Boolean( select.getUserConnectionData()?.currentUser?.permissions?.connect );
+
+		await restApi.disconnectSite();
+		dispatch( disconnectSiteSuccess( { canConnect } ) );
+		// The cached URL authorizes against the registration that was just deleted.
+		dispatch.invalidateResolutionForStoreSelector( 'getAuthorizationUrl' );
+	};
+
 const actions = {
 	setConnectionOwner,
 	setIdentityCrisisDisconnected,
@@ -258,6 +290,8 @@ const actions = {
 	connectUser,
 	disconnectUserSuccess,
 	unlinkUser,
+	disconnectSiteSuccess,
+	disconnectSite,
 	setConnectedPlugins,
 	refreshConnectedPlugins,
 	refreshConnectionStatus,
@@ -280,6 +314,7 @@ export {
 	SET_AUTHORIZATION_URL,
 	CONNECT_USER,
 	DISCONNECT_USER_SUCCESS,
+	DISCONNECT_SITE_SUCCESS,
 	SET_CONNECTED_PLUGINS,
 	REFRESH_CONNECTED_PLUGINS,
 	SET_CONNECTION_ERRORS,

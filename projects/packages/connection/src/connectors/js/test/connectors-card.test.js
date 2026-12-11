@@ -486,6 +486,20 @@ describe( 'Connectors card', () => {
 			expect( console ).not.toHaveErrored();
 		} );
 
+		it( 'keeps the disconnect-site dialog open once the store records the disconnect', async () => {
+			const { user, connection } = renderCard( { search: '?connector=wordpress_com' } );
+			await user.click( screen.getByRole( 'button', { name: 'Disconnect site' } ) );
+
+			const { dispatch } = require( '@wordpress/data' );
+			act( () => {
+				dispatch( connection.CONNECTION_STORE_ID ).disconnectSiteSuccess();
+			} );
+
+			expect( screen.getByTestId( 'disconnect-dialog' ) ).toBeInTheDocument();
+			act( () => connection.DisconnectDialog.mock.lastCall[ 0 ].onDisconnected() );
+			await expectNavigation();
+		} );
+
 		it( 'reloads after a transfer only once the dialog closes', async () => {
 			const { user, connection } = renderCard( {
 				search: '?connector=wordpress_com',
@@ -687,7 +701,7 @@ describe( 'Connectors card', () => {
 		} );
 
 		it( 'asks before disconnecting the site', async () => {
-			const { user } = renderCard( { state: safeMode, data: { apiRoot: '/wp-json/' } } );
+			const { user } = renderCard( { state: { ...safeMode, apiRoot: '/wp-json/' } } );
 			await user.click( screen.getByRole( 'button', { name: 'Resolve' } ) );
 
 			await user.click( screen.getByRole( 'button', { name: 'Disconnect site' } ) );
@@ -704,6 +718,20 @@ describe( 'Connectors card', () => {
 				expect.objectContaining( { body: JSON.stringify( { isActive: false } ) } )
 			);
 			await expectNavigation();
+		} );
+
+		it( "shows the server's message when the disconnect fails", async () => {
+			const { user } = renderCard( { state: { ...safeMode, apiRoot: '/wp-json/' } } );
+			await user.click( screen.getByRole( 'button', { name: 'Resolve' } ) );
+			await user.click( screen.getByRole( 'button', { name: 'Disconnect site' } ) );
+			respondWith( { message: 'The site is already disconnected.' }, false );
+
+			await user.click( screen.getByRole( 'button', { name: 'Disconnect' } ) );
+
+			await expect(
+				screen.findByText( 'The site is already disconnected.' )
+			).resolves.toBeInTheDocument();
+			expect( screen.getByRole( 'button', { name: 'Disconnect site' } ) ).toBeEnabled();
 		} );
 
 		it.each( [

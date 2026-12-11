@@ -50,11 +50,13 @@ import * as components from '@wordpress/components';
 // Namespace import: a missing named export would fail the whole module before the fallbacks run.
 // eslint-disable-next-line import/no-unresolved -- resolved via WP import map at runtime.
 import * as connectors from '@wordpress/connectors';
-import { useSelect } from '@wordpress/data';
+import { useDispatch, useSelect } from '@wordpress/data';
 import {
+	createContext,
 	createElement,
 	createInterpolateElement,
-	Fragment,
+	useCallback,
+	useContext,
 	useState,
 	useEffect,
 	useMemo,
@@ -189,6 +191,9 @@ function useCardConnection() {
 
 const TRACKING_CONTEXT = 'connectors';
 
+// Opens the card's one disconnect dialog, which sits outside the connected layout so the store recording the disconnect cannot unmount it.
+const OpenDisconnectDialog = createContext( () => {} );
+
 /**
  * Tracks recording for the card, silent in offline mode where every action is disabled.
  *
@@ -256,24 +261,6 @@ async function apiRequest( endpoint, { method = 'GET', body = null, fallbackErro
 	// an unparseable body as a successful no-content response rather than a
 	// failure.
 	return response.json().catch( () => null );
-}
-
-/**
- * Disconnect this site from WordPress.com.
- *
- * During an identity crisis this only clears the local tokens — the
- * Identity_Crisis filter blocks the remote deregister call — so the original
- * site keeps its registration.
- *
- * @param {string} [fallbackError] - Message used when the server provides none.
- * @return {Promise<object|string|null>} Parsed JSON response.
- */
-function disconnectSite( fallbackError ) {
-	return apiRequest( 'jetpack/v4/connection', {
-		method: 'POST',
-		body: { isActive: false },
-		fallbackError,
-	} );
 }
 
 /**
@@ -1096,6 +1083,7 @@ function IDCPanel() {
 	const { hasJetpackPlugin, subjectNoun, isOfflineMode, viewerConnectionType } =
 		useCardConnection();
 	const { track, trackingContext } = useTracking( { isOfflineMode, viewerConnectionType } );
+	const { disconnectSite } = useDispatch( CONNECTION_STORE_ID );
 	// Also bumps the `jetpack-idc` MC stat the Identity Crisis screen bumps, when the site allows tracking.
 	const trackIdc = ( event, stat ) => {
 		track( event, idcTrackingProps );
@@ -1166,22 +1154,28 @@ function IDCPanel() {
 		finishIdentityCrisisAction( { action: 'confirm-safe-mode' } );
 	};
 
+	// During an identity crisis this only clears the local tokens: the Identity_Crisis filter
+	// blocks the remote deregister call, so the original site keeps its registration.
 	const executeDisconnect = async () => {
 		trackIdc( 'jetpack_idc_disconnect_site' );
 		setPendingConfirm( null );
 		setBusyAction( 'disconnect' );
 		setError( null );
 		try {
-			await disconnectSite(
-				sprintf(
-					// translators: %s: "site" or "store".
-					__( 'Failed to disconnect the %s. Please try again.', 'jetpack-connection' ),
-					subjectNoun
-				)
-			);
+			// Optional: an older shared connection bundle has no such action.
+			await ( disconnectSite?.() ??
+				apiRequest( 'jetpack/v4/connection', { method: 'POST', body: { isActive: false } } ) );
 			window.location.reload();
 		} catch ( err ) {
-			setError( err.message );
+			// Not err.message: the store's API client appends the HTTP status to it.
+			setError(
+				err?.response?.message ||
+					sprintf(
+						// translators: %s: "site" or "store".
+						__( 'Failed to disconnect the %s. Please try again.', 'jetpack-connection' ),
+						subjectNoun
+					)
+			);
 			setBusyAction( null );
 		}
 	};
@@ -1499,66 +1493,68 @@ function IDCPanel() {
 }
 
 /**
- * Disconnect site, and the dialog it opens. In Safe Mode the server only clears this site's tokens.
+ * The Disconnect site button, which opens the card's disconnect dialog.
  *
  * @param {object}  props            - Component props.
  * @param {boolean} props.isSafeMode - On the Safe Mode screen, where Disconnect records Safe Mode's events.
  * @return {object} React element.
  */
 function DisconnectSite( { isSafeMode = false } ) {
-	const [ isDialogOpen, setIsDialogOpen ] = useState( false );
-	const { isOfflineMode, tracksIdentity, connectedPlugins, viewerConnectionType } =
-		useCardConnection();
+	const { isOfflineMode, viewerConnectionType } = useCardConnection();
 	const { track } = useTracking( { isOfflineMode, viewerConnectionType } );
 	const buttonRef = useRef( null );
+	const openDisconnectDialog = useContext( OpenDisconnectDialog );
 
 	return createElement(
-		Fragment,
-		null,
-		createElement(
-			Button,
-			{
-				ref: buttonRef,
-				variant: 'secondary',
-				isDestructive: true,
-				size: 'compact',
-				disabled: isOfflineMode,
-				onClick: () => {
-					track( CONNECTION_EVENTS?.cardActionClick, {
-						action: isSafeMode ? 'safe_mode_disconnect_site' : 'disconnect_site',
-					} );
-					setIsDialogOpen( true );
-				},
-				className: 'jetpack-connector__disconnect-site',
+		Button,
+		{
+			ref: buttonRef,
+			variant: 'secondary',
+			isDestructive: true,
+			size: 'compact',
+			disabled: isOfflineMode,
+			onClick: () => {
+				track( CONNECTION_EVENTS?.cardActionClick, {
+					action: isSafeMode ? 'safe_mode_disconnect_site' : 'disconnect_site',
+				} );
+				openDisconnectDialog( { isSafeMode, returnFocusTo: buttonRef } );
 			},
-			__( 'Disconnect site', 'jetpack-connection' )
-		),
-		// Mounted only while open, so a reopened dialog starts again at its first step.
-		isDialogOpen
-			? createElement( DisconnectDialog, {
-					apiRoot,
-					apiNonce,
-					connectedPlugins,
-					// No connectedSiteId: without it the dialog skips the disconnect survey.
-					connectedUser: tracksIdentity,
-					context: TRACKING_CONTEXT,
-					isOpen: true,
-					// The dialog disconnects on its first step; the reload waits for its closing steps.
-					onDisconnected: () => {
-						if ( isSafeMode && typeof trackIdentityCrisisEvent === 'function' ) {
-							trackIdentityCrisisEvent( CONNECTION_EVENTS.idcDisconnectSite, TRACKING_CONTEXT, {
-								use_beacon: true,
-							} );
-						}
-						window.location.reload();
-					},
-					onClose: () => {
-						setIsDialogOpen( false );
-						focusWhenReady( buttonRef.current );
-					},
-				} )
-			: null
+			className: 'jetpack-connector__disconnect-site',
+		},
+		__( 'Disconnect site', 'jetpack-connection' )
 	);
+}
+
+/**
+ * The site disconnect dialog, opened from either Disconnect site button.
+ *
+ * @param {object}   props                  - Component props.
+ * @param {boolean}  props.isSafeMode       - Opened from the Safe Mode screen, so its success records Safe Mode's event.
+ * @param {object}   props.connectedUser    - The viewer's Tracks identity when the dialog opened.
+ * @param {Array}    props.connectedPlugins - The connected plugins when the dialog opened.
+ * @param {Function} props.onClose          - Called when the dialog closes.
+ * @return {object} React element.
+ */
+function SiteDisconnectDialog( { isSafeMode, connectedUser, connectedPlugins, onClose } ) {
+	return createElement( DisconnectDialog, {
+		apiRoot,
+		apiNonce,
+		connectedPlugins,
+		// No connectedSiteId: without it the dialog skips the disconnect survey.
+		connectedUser,
+		context: TRACKING_CONTEXT,
+		isOpen: true,
+		// The dialog disconnects on its first step; the reload waits for its closing steps.
+		onDisconnected: () => {
+			if ( isSafeMode && typeof trackIdentityCrisisEvent === 'function' ) {
+				trackIdentityCrisisEvent( CONNECTION_EVENTS.idcDisconnectSite, TRACKING_CONTEXT, {
+					use_beacon: true,
+				} );
+			}
+			window.location.reload();
+		},
+		onClose,
+	} );
 }
 
 /**
@@ -1890,10 +1886,23 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 		viewer,
 		currentUser,
 		tracksIdentity,
+		connectedPlugins,
 		viewerConnectionType,
 	} = useCardConnection();
 	const { track } = useTracking( { isOfflineMode, viewerConnectionType } );
 	const [ isConnecting, setIsConnecting ] = useState( false );
+	// Holds what the dialog was opened with, since the disconnect clears the viewer's identity mid-flow.
+	const [ disconnectDialog, setDisconnectDialog ] = useState( null );
+	const openDisconnectDialog = useCallback(
+		( { isSafeMode, returnFocusTo } ) =>
+			setDisconnectDialog( {
+				isSafeMode,
+				returnFocusTo,
+				connectedUser: tracksIdentity,
+				connectedPlugins,
+			} ),
+		[ tracksIdentity, connectedPlugins ]
+	);
 	// Identify the viewer once here, so every dialog the card opens records events under them.
 	useEffect( () => {
 		initializeTracksIdentity( currentUser );
@@ -2083,30 +2092,46 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 		: createElement( 'span', { className: 'jetpack-connector__description-padded' }, description );
 
 	return createElement(
-		ConnectorItem,
-		{
-			// ConnectorItem uses name/logo (core) or label/icon (Gutenberg).
-			logo: connectorLogo,
-			icon: connectorLogo,
-			name: connectorName,
-			label: connectorName,
-			description: styledDescription,
-			actionArea,
-		},
-		expandedContent,
-		connectError
-			? createElement( ErrorNotice, {
-					message: connectError.message,
-					detail: connectError.detail,
-					onDismiss: () => setConnectError( null ),
-				} )
-			: null,
-		isOfflineMode && ! isConnected && ! isSiteRegistered ? createElement( OfflineNotice ) : null,
-		isFirstConnection && ! isOfflineMode && ! isConnected && ! isSiteRegistered
-			? createElement( TermsOfService, {
-					agreeButtonLabel: connectLabel,
-					variant: 'body-sm',
-					className: 'jetpack-connector__tos-notice',
+		OpenDisconnectDialog.Provider,
+		{ value: openDisconnectDialog },
+		createElement(
+			ConnectorItem,
+			{
+				// ConnectorItem uses name/logo (core) or label/icon (Gutenberg).
+				logo: connectorLogo,
+				icon: connectorLogo,
+				name: connectorName,
+				label: connectorName,
+				description: styledDescription,
+				actionArea,
+			},
+			expandedContent,
+			connectError
+				? createElement( ErrorNotice, {
+						message: connectError.message,
+						detail: connectError.detail,
+						onDismiss: () => setConnectError( null ),
+					} )
+				: null,
+			isOfflineMode && ! isConnected && ! isSiteRegistered ? createElement( OfflineNotice ) : null,
+			isFirstConnection && ! isOfflineMode && ! isConnected && ! isSiteRegistered
+				? createElement( TermsOfService, {
+						agreeButtonLabel: connectLabel,
+						variant: 'body-sm',
+						className: 'jetpack-connector__tos-notice',
+					} )
+				: null
+		),
+		// Mounted only while open, so a reopened dialog starts again at its first step.
+		disconnectDialog
+			? createElement( SiteDisconnectDialog, {
+					isSafeMode: disconnectDialog.isSafeMode,
+					connectedUser: disconnectDialog.connectedUser,
+					connectedPlugins: disconnectDialog.connectedPlugins,
+					onClose: () => {
+						setDisconnectDialog( null );
+						focusWhenReady( disconnectDialog.returnFocusTo.current );
+					},
 				} )
 			: null
 	);

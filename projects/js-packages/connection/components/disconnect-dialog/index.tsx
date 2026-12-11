@@ -2,10 +2,12 @@ import jetpackAnalytics from '@automattic/jetpack-analytics';
 import restApi from '@automattic/jetpack-api';
 import { jetpackConfigHas, jetpackConfigGet } from '@automattic/jetpack-config';
 import { Modal } from '@wordpress/components';
+import { useDispatch } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { useMemo, useEffect, useCallback, useState } from 'react';
 import { placementProps } from '../../helpers/connection-tracking.ts';
 import useRestApiInit from '../../hooks/use-rest-api-init';
+import { STORE_ID } from '../../state/store';
 import './style.scss';
 import StepDisconnect from './steps/step-disconnect';
 import StepDisconnectConfirm from './steps/step-disconnect-confirm';
@@ -192,13 +194,13 @@ const DisconnectDialog = ( {
 		}
 	}, [ isOpen, isDisconnected, isProvidingFeedback, isFeedbackProvided, defaultTracksArgs ] );
 
+	const { disconnectSite } = useDispatch( STORE_ID );
+
 	/**
-	 * Disconnect the site.
-	 * Uses the rest API to remove the Jetpack connection.
+	 * Disconnect the site, through the store so it records the result.
 	 */
 	const _disconnect = useCallback( () => {
-		restApi
-			.disconnectSite()
+		disconnectSite()
 			.then( () => {
 				setIsDisconnecting( false );
 				setIsDisconnected( true );
@@ -223,7 +225,7 @@ const DisconnectDialog = ( {
 					onError( error );
 				}
 			} );
-	}, [ setIsDisconnecting, setIsDisconnected, setDisconnectError, onError ] );
+	}, [ disconnectSite, setIsDisconnecting, setIsDisconnected, setDisconnectError, onError ] );
 
 	/**
 	 * Send a survey response and record the outcome in Tracks.

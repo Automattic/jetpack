@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { select } from '@wordpress/data';
 
 // ESM test: static jest.mock does not work under --experimental-vm-modules, so mock the modules
 // with unstable_mockModule (must run before the dynamic import of the component below).
@@ -28,6 +29,7 @@ jest.unstable_mockModule( '@automattic/jetpack-analytics', () => ( {
 } ) );
 
 const { default: DisconnectDialog } = await import( '../index' );
+const { STORE_ID } = await import( '../../../state/store' );
 
 describe( 'DisconnectDialog', () => {
 	const testProps = {
@@ -127,7 +129,7 @@ describe( 'DisconnectDialog', () => {
 	} );
 
 	describe( 'when disconnecting succeeds', () => {
-		it( 'advances to the confirm step', async () => {
+		it( 'advances to the confirm step, and records the disconnect in the store', async () => {
 			mockDisconnectSite.mockResolvedValueOnce( undefined );
 			const user = userEvent.setup();
 			render( <DisconnectDialog { ...testProps } /> );
@@ -137,6 +139,7 @@ describe( 'DisconnectDialog', () => {
 			await expect(
 				screen.findByText( /Jetpack has been successfully disconnected/i )
 			).resolves.toBeInTheDocument();
+			expect( select( STORE_ID ).getConnectionStatus().isRegistered ).toBe( false );
 		} );
 	} );
 

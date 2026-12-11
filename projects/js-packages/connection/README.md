@@ -173,6 +173,8 @@ If a parent consumer for example, were to update their connection status using t
 Because we made this design decision, and to ensure a non-breaking UX, the `Modal` (see `wordpress/components/modal`) used by the `DisconnectDialog` will not close (as usual) using either ESC key or clicking outside of the Dialog.
 This way we ensure that `onDisconnected` will always be called via clicking the "Return to WordPress" button, after successfully disconnecting the site.
 
+The disconnect itself runs through the store's `disconnectSite` action, which records the result as soon as the request succeeds, before `onDisconnected`. A host that reads connection state from the store must therefore not unmount the dialog when the site stops being registered, or the success step and `onDisconnected` are lost with it.
+
 
 ### Basic Usage
 ```jsx
