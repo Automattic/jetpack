@@ -180,8 +180,29 @@ describe( 'convertToBlocks escaping and DOM serialization', () => {
 		const saved = convertToBlocks( content, helpers );
 
 		assert.equal( content.innerHTML, beforeHtml );
-		assert.equal( saved.includes( '<img' ), false );
-		assert.ok( saved.includes( '&lt;img src="x" data-probe="1"&gt;' ) );
+		assert.equal(
+			saved,
+			'<!-- wp:paragraph -->\n<p>x</p>\n<!-- /wp:paragraph -->\n\n' +
+				'<!-- wp:paragraph -->\n<p>&lt;img src="x" data-probe="1"&gt;</p>\n<!-- /wp:paragraph -->'
+		);
+	} );
+
+	it( 'serializes block children of container elements as separate valid blocks', () => {
+		const content = render(
+			'<div style="text-align: center;"><p>first</p><p>second</p></div>' +
+				'<section><p>inside section</p></section>'
+		);
+		cleanupAlignmentDivsIn( content );
+		wrapOrphanNodes( content );
+
+		const saved = convertToBlocks( content, helpers );
+
+		assert.equal(
+			saved,
+			'<!-- wp:paragraph {"align":"center"} -->\n<p style="text-align:center">first</p>\n<!-- /wp:paragraph -->\n\n' +
+				'<!-- wp:paragraph {"align":"center"} -->\n<p style="text-align:center">second</p>\n<!-- /wp:paragraph -->\n\n' +
+				'<!-- wp:paragraph -->\n<p>inside section</p>\n<!-- /wp:paragraph -->'
+		);
 	} );
 
 	it( 'drops rawtext and non-content elements instead of emitting unescaped innerHTML', () => {
@@ -190,7 +211,8 @@ describe( 'convertToBlocks escaping and DOM serialization', () => {
 		style.textContent = '<img src="x" data-probe="1">';
 		const xmp = document.createElement( 'xmp' );
 		xmp.textContent = '<img src="x" data-probe="2">';
-		content.append( style, xmp );
+		content.firstElementChild.appendChild( xmp );
+		content.append( style );
 
 		const saved = convertToBlocks( content, helpers );
 

@@ -482,7 +482,7 @@ function wpcom_write_convert_video_embeds( $content ) {
  * Return the per-block-type attribute allowlist for Write.
  *
  * Attributes listed here are safe for Write to handle — either preserved by
- * convertToBlocks() in view.js or metadata that doesn't affect visible
+ * convertToBlocks() in block-serializer.js or metadata that doesn't affect visible
  * content.  Keep this in sync with convertToBlocks(); a PHPUnit test
  * cross-checks that both sides list the same block types.
  *
@@ -512,7 +512,7 @@ function wpcom_write_allowed_block_attrs() {
  * Detect whether a post contains features the Write editor cannot preserve.
  *
  * Uses parse_blocks() to inspect block types and attributes against an
- * allowlist derived from what convertToBlocks() in view.js can round-trip.
+ * allowlist derived from what convertToBlocks() in block-serializer.js can round-trip.
  * Any block type or attribute not in the allowlist will trigger a warning.
  *
  * @param string $content Raw post_content (block markup).
@@ -797,7 +797,7 @@ function wpcom_write_inline_color_marks_to_spans( $html ) {
  *
  * Write can't hold the jetpack/blogging-prompt block — it round-trips only a
  * fixed block vocabulary (see wpcom_write_allowed_block_attrs()), so the prompt
- * is seeded as a quote block. convertToBlocks() in view.js turns a top-level
+ * is seeded as a quote block. convertToBlocks() in block-serializer.js turns a top-level
  * <blockquote class="wp-block-quote"> back into a wp:quote block on save, and
  * preserves a <cite> as the quote's citation. When a responses link is
  * available it becomes the citation, so the published quote points readers at
