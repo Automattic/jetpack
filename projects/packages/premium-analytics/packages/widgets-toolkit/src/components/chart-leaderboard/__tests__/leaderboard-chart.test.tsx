@@ -8,8 +8,7 @@ import userEvent from '@testing-library/user-event';
 /**
  * Internal dependencies
  */
-import { DashboardSectionProvider } from '../../../hooks/use-dashboard-origin-search';
-import { TrackedWidgetProvider } from '../../../hooks/use-widget-tracking';
+import { TrackedWidgetProvider, TrackingPageProvider } from '../../../hooks/use-widget-tracking';
 import { LeaderboardChart, type LeaderboardChartData } from '../leaderboard-chart';
 import { buildLeaderboardRow } from '../leaderboard-row';
 import type { ComponentProps } from 'react';
@@ -68,11 +67,11 @@ describe( 'LeaderboardChart', () => {
 		];
 		render(
 			<GlobalChartsProvider>
-				<DashboardSectionProvider section="traffic">
+				<TrackingPageProvider surface="dashboard" section="traffic">
 					<TrackedWidgetProvider widgetType="jpa/referrers">
 						<LeaderboardChart data={ data } dataFormat={ COMPACT } />
 					</TrackedWidgetProvider>
-				</DashboardSectionProvider>
+				</TrackingPageProvider>
 			</GlobalChartsProvider>
 		);
 

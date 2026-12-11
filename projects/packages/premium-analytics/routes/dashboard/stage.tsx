@@ -33,6 +33,7 @@ import {
 	PromoCard,
 	StatsOptionsMenu,
 	ResetLayoutAction,
+	TrackingPageProvider,
 	useHostLinkSearch,
 	usePromoSlot,
 	joinLayoutTypes,
@@ -678,7 +679,9 @@ function Dashboard(): JSX.Element {
 
 														{ ! isSectionLocked && <WidgetDashboard.NoWidgetsState /> }
 														<div ref={ setWidgetsFrame }>
-															<WidgetDashboard.Widgets className={ styles.widgets } />
+															<TrackingPageProvider surface="dashboard" section={ section.slug }>
+																<WidgetDashboard.Widgets className={ styles.widgets } />
+															</TrackingPageProvider>
 														</div>
 														{ isSectionLocked && <LockedSection section={ section.slug } /> }
 														{ ! editMode && ! isSectionLocked && (

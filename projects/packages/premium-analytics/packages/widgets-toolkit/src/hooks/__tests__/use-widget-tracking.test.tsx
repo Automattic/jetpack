@@ -47,6 +47,17 @@ describe( 'use-widget-tracking', () => {
 		} );
 	} );
 
+	it( 'records nothing from a widget no page names', () => {
+		const wrapper = ( { children }: { children: ReactNode } ) => (
+			<DashboardSectionProvider section="ai">{ children }</DashboardSectionProvider>
+		);
+		const { result } = renderHook( () => useTrackWidgetEvent(), { wrapper } );
+
+		result.current( 'jetpack_premium_analytics_widget_drill_down' );
+
+		expect( recordEvent ).not.toHaveBeenCalled();
+	} );
+
 	it.each( [
 		[
 			'/wp-admin/admin.php?page=jetpack-premium-analytics-wp-admin&p=%2Fai-company%2Fopenai',

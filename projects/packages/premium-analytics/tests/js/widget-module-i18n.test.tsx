@@ -7,7 +7,10 @@ import { render, renderHook, waitFor } from '@testing-library/react';
 import { useEffect, useState } from '@wordpress/element';
 import { useWidgetTypes } from '@wordpress/widget-primitives';
 import { reportError } from '@jetpack-premium-analytics/error-reporting';
-import { useTrackWidgetEvent } from '@jetpack-premium-analytics/widgets-toolkit';
+import {
+	TrackingPageProvider,
+	useTrackWidgetEvent,
+} from '@jetpack-premium-analytics/widgets-toolkit';
 import { LOCKED_RENDER_MODULE_PREFIX } from '../../routes/plan-locked-widgets';
 import { parseTrackedRenderModule, withTrackedRenderModules } from '../../routes/tracked-widgets';
 import {
@@ -275,14 +278,21 @@ describe( 'createWidgetModuleResolver', () => {
 			RECORDS,
 			importModule
 		)( variant.renderModule );
-		render( <Render attributes={ {} } /> );
+		render(
+			<TrackingPageProvider surface="dashboard">
+				<Render attributes={ {} } />
+			</TrackingPageProvider>
+		);
 
 		expect( importModule ).toHaveBeenCalledWith( 'jetpack-premium-analytics/widgets/a/render' );
 		expect( loadCatalogMock ).toHaveBeenCalledWith(
 			'jetpack-premium-analytics-pkg',
 			'build/widgets/a/render.js'
 		);
-		expect( recordEvent ).toHaveBeenCalledWith( 'probe', { widget_type: 'jpa/a--post' } );
+		expect( recordEvent ).toHaveBeenCalledWith( 'probe', {
+			widget_type: 'jpa/a--post',
+			surface: 'dashboard',
+		} );
 		expect( locked.renderModule ).toBe( `${ LOCKED_RENDER_MODULE_PREFIX }jpa/b` );
 		recordEvent.mockRestore();
 	} );

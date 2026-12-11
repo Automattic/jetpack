@@ -198,6 +198,9 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 	joinLayoutTypes: jest.requireActual(
 		'../../packages/widgets-toolkit/src/hooks/use-widget-tracking'
 	).joinLayoutTypes,
+	TrackingPageProvider: jest.requireActual(
+		'../../packages/widgets-toolkit/src/hooks/use-widget-tracking'
+	).TrackingPageProvider,
 	canSendFeedback: () => mockCanSendFeedback,
 	StatsOptionsMenu: ( {
 		isSiteConnected,

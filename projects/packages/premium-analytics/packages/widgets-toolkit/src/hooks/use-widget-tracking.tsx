@@ -6,7 +6,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef } fr
 /**
  * Internal dependencies
  */
-import { useDashboardSection } from './use-dashboard-origin-search';
 import { useTrackEvent, type TrackingSurface } from './use-track-event';
 import type { DashboardWidget } from '@wordpress/widget-dashboard';
 import type { ReactNode } from 'react';
@@ -23,7 +22,7 @@ const TrackingPageContext = createContext< TrackingPage | undefined >( undefined
 const TrackedWidgetContext = createContext< string | undefined >( undefined );
 
 /**
- * Name the page a widget's Tracks events come from. The dashboard needs none: its tab names it.
+ * Name the page a widget's Tracks events come from. Widgets outside one record nothing.
  *
  * @param props          - Provider props.
  * @param props.surface  - The page.
@@ -62,7 +61,8 @@ export function TrackedWidgetProvider( {
 }
 
 /**
- * Returns a callback recording a Tracks event with the widget type, page and tab it came from.
+ * Returns a callback recording a Tracks event with the widget type, page and tab it came from,
+ * or doing nothing when no page names itself.
  *
  * @return Callback recording a Tracks event by name, with optional properties.
  */
@@ -70,19 +70,20 @@ export function useTrackWidgetEvent() {
 	const trackEvent = useTrackEvent();
 	const widgetType = useContext( TrackedWidgetContext );
 	const page = useContext( TrackingPageContext );
-	const dashboardSection = useDashboardSection();
-	const surface = page?.surface ?? ( dashboardSection ? 'dashboard' : undefined );
-	const section = page ? page.section : dashboardSection;
 
 	return useCallback(
-		( eventName: string, properties?: Record< string, unknown > ) =>
+		( eventName: string, properties?: Record< string, unknown > ) => {
+			if ( ! page ) {
+				return;
+			}
 			trackEvent( eventName, {
 				...( widgetType ? { widget_type: widgetType } : {} ),
-				...( surface ? { surface } : {} ),
-				...( section ? { section } : {} ),
+				surface: page.surface,
+				...( page.section ? { section: page.section } : {} ),
 				...properties,
-			} ),
-		[ trackEvent, widgetType, surface, section ]
+			} );
+		},
+		[ trackEvent, widgetType, page ]
 	);
 }
 
