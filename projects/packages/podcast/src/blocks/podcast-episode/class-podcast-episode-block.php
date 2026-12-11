@@ -451,7 +451,7 @@ class Podcast_Episode_Block {
 			array_filter(
 				$people,
 				static function ( $person ) {
-					return is_array( $person ) && isset( $person['name'] ) && '' !== trim( (string) $person['name'] );
+					return is_array( $person ) && isset( $person['name'] ) && is_string( $person['name'] ) && '' !== trim( $person['name'] );
 				}
 			)
 		);
@@ -752,10 +752,7 @@ class Podcast_Episode_Block {
 						<ul class="jetpack-podcast-episode__people">
 							<?php
 							foreach ( $people as $person ) :
-								if ( ! is_array( $person ) || empty( $person['name'] ) ) {
-									continue;
-								}
-								$person_name = (string) $person['name'];
+								$person_name = $person['name'];
 								$person_role = isset( $person['role'] ) ? (string) $person['role'] : '';
 								$person_href = isset( $person['href'] ) ? esc_url_raw( $person['href'] ) : '';
 								$person_img  = isset( $person['img'] ) ? esc_url_raw( $person['img'] ) : '';

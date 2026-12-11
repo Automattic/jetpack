@@ -111,12 +111,15 @@ const getSafeHttpUrl = ( value?: string ): string => {
 		return '';
 	}
 	const trimmed = value.trim();
-	if ( ! trimmed ) {
+	if ( ! /^https?:\/\//i.test( trimmed ) ) {
 		return '';
 	}
 	try {
 		const parsed = new URL( trimmed );
-		return ( parsed.protocol === 'http:' || parsed.protocol === 'https:' ) && parsed.hostname
+		return ( parsed.protocol === 'http:' || parsed.protocol === 'https:' ) &&
+			parsed.hostname &&
+			! parsed.username &&
+			! parsed.password
 			? trimmed
 			: '';
 	} catch {
@@ -972,7 +975,10 @@ export default function PodcastEpisodeEdit( { attributes, setAttributes, context
 								</span>
 							) }
 							{ postDate && (
-								<time className="jetpack-podcast-episode__date" dateTime={ postDate }>
+								<time
+									className="jetpack-podcast-episode__date"
+									dateTime={ dateI18n( 'c', postDate ) }
+								>
 									{ dateI18n( dateSettings.formats.date, postDate ) }
 								</time>
 							) }
@@ -1017,14 +1023,18 @@ export default function PodcastEpisodeEdit( { attributes, setAttributes, context
 											type="button"
 											className="jetpack-podcast-episode__soundbite-button"
 											data-start-time={ String( startSeconds ) }
+											tabIndex={ -1 }
 										>
 											<time className="jetpack-podcast-episode__soundbite-time">
 												{ startLabel }
 											</time>
 											{ soundbiteTitle !== '' && (
-												<span className="jetpack-podcast-episode__soundbite-title">
-													{ soundbiteTitle }
-												</span>
+												<>
+													{ ' ' }
+													<span className="jetpack-podcast-episode__soundbite-title">
+														{ soundbiteTitle }
+													</span>
+												</>
 											) }
 										</button>
 									</li>

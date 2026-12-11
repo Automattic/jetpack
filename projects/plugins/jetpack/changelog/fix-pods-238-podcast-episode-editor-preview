@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-Podcast: Match the Podcast Episode block editor preview markup to the front end.
+Podcast: Show all front-end Podcast Episode block elements in the editor preview and omit empty people lists.
