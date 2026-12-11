@@ -1,4 +1,5 @@
 import {
+	importMap,
 	isolateRouters,
 	preloadModules,
 	renameBootStore,
@@ -204,5 +205,17 @@ describe( 'preloadModules', () => {
 		links[ 1 ].dispatchEvent( new Event( 'error' ) );
 		await preloading;
 		expect( document.head.querySelector( 'link' ) ).toBeNull();
+	} );
+} );
+
+describe( 'importMap', () => {
+	it( 'merges the import maps, first one first, and skips one that does not parse', () => {
+		document.head.innerHTML = [
+			'<script type="importmap">{ "imports": { "a": "/a1.js" } }</script>',
+			'<script type="importmap">{ not json</script>',
+			'<script type="importmap">{ "imports": { "a": "/a2.js", "b": "/b.js" } }</script>',
+		].join( '' );
+
+		expect( importMap() ).toEqual( { a: '/a1.js', b: '/b.js' } );
 	} );
 } );

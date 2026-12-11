@@ -4,7 +4,7 @@
  */
 import {
 	bootFor,
-	importMapUrl,
+	importMap,
 	isolateRouters,
 	loadPage,
 	notifyRouters,
@@ -412,6 +412,9 @@ const start = ( {
 	};
 
 	let noticesOf = null;
+	const ownerOf = moduleOwners( members, importMap() );
+	// Started late if the page had no notices store yet: a guest's assets can bring it.
+	const trackedNotices = () => ( noticesOf ??= trackNotices( () => visible, ownerOf ) );
 	let switches = 0;
 	const show = async ( url, { push, via } ) => {
 		const slug = pageOf( url );
@@ -468,7 +471,7 @@ const start = ( {
 		hiddenAt[ previous ] ??= Date.now();
 		const dialogsClosed = closeDialogsOf( previous );
 		showOverlaysOf( slug );
-		noticesOf?.hide( previous );
+		trackedNotices()?.hide( previous );
 		if ( ! leavesPanel ) {
 			emit( 'page-hidden', {
 				page: previous,
@@ -547,7 +550,7 @@ const start = ( {
 					announcePage( members[ slug ].adminTitle );
 				}
 				// Not before: the check may put the turned-off panel up instead.
-				noticesOf?.show( slug );
+				trackedNotices()?.show( slug );
 				const hiddenFor = app ? Math.max( 0, Date.now() - ( hiddenAt[ slug ] ?? Date.now() ) ) : 0;
 				delete hiddenAt[ slug ];
 				emit( 'page-shown', {
@@ -694,7 +697,7 @@ const start = ( {
 
 	// The host boots on DOMContentLoaded, after this module runs, so its routers are tagged too.
 	trackOverlays( () => visible );
-	noticesOf = trackNotices( () => visible, moduleOwners( members, importMapUrl ) );
+	trackedNotices();
 	const hostApp = createApp( host, hostEl );
 	apps.set( host, hostApp );
 	const removeHostStandIn = showStandIn( host, hostEl, location.href );
@@ -712,6 +715,8 @@ const start = ( {
 			removeHostStandIn();
 			markReady( hostApp );
 			if ( onScreen( host ) ) {
+				// The user may have left and come back before it rendered.
+				trackedNotices()?.show( host );
 				emit( 'page-shown', {
 					page: host,
 					previous: null,

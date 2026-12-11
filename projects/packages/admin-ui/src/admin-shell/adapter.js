@@ -151,15 +151,27 @@ export function loadPage( url, { replace = false } = {} ) {
 }
 
 /**
- * The URL the page's import map gives a module ID.
+ * The page's import maps, merged: the first to name a module ID wins. One that can't be parsed is skipped.
  *
- * @param {string} id - Module ID.
- * @return {string|undefined} The URL, or undefined when no import map has it.
+ * @return {object} URL by module ID.
  */
-export const importMapUrl = id =>
-	[ ...document.querySelectorAll( 'script[type="importmap"]' ) ]
-		.map( el => JSON.parse( el.textContent ).imports?.[ id ] )
-		.find( Boolean );
+export function importMap() {
+	const imports = {};
+	for ( const el of document.querySelectorAll( 'script[type="importmap"]' ) ) {
+		let map;
+		try {
+			map = JSON.parse( el.textContent ).imports;
+		} catch {
+			continue;
+		}
+		for ( const [ id, url ] of Object.entries( map ?? {} ) ) {
+			imports[ id ] ??= url;
+		}
+	}
+	return imports;
+}
+
+const importMapUrl = id => importMap()[ id ];
 
 /**
  * Download and parse modules without evaluating them, so a later import only has to evaluate.
