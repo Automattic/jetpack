@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Full Sync and checksums: Include users that are hidden from user queries or have no user level.
+Full Sync and checksums: Include users hidden from user queries, and contributors or above that have no user level.
