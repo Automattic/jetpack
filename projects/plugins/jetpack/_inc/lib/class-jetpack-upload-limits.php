@@ -19,8 +19,7 @@ class Jetpack_Upload_Limits {
 	/**
 	 * Determine if a file exceeds the network's size limit or the site's space quota.
 	 *
-	 * Adapted from core's check_upload_size(); keep in sync with
-	 * WP_REST_Attachments_Controller::check_upload_size().
+	 * Like core's check_upload_size(), reports quota errors first, then size, then space.
 	 *
 	 * @since $$next-version$$
 	 *
@@ -28,6 +27,14 @@ class Jetpack_Upload_Limits {
 	 * @return true|WP_Error
 	 */
 	public static function check_upload_allowed( $file_size ) {
+		if ( ! is_multisite() || get_site_option( 'upload_space_check_disabled' ) ) {
+			return true;
+		}
+
+		if ( ! function_exists( 'upload_is_user_over_quota' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/ms.php';
+		}
+
 		if ( upload_is_user_over_quota( false ) ) {
 			return new WP_Error( 'rest_upload_user_quota_exceeded', __( 'You have used your space quota. Please delete files before uploading.', 'default' ) ); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
 		}

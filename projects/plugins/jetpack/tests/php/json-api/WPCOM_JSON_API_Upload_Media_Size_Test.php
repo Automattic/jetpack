@@ -26,19 +26,6 @@ class WPCOM_JSON_API_Upload_Media_Size_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
 	/**
-	 * Prepare the environment for the test.
-	 */
-	public function set_up() {
-		parent::set_up();
-
-		if ( ! is_multisite() ) {
-			$this->markTestSkipped( 'Upload limits only exist on multisite.' );
-		}
-
-		require_once ABSPATH . 'wp-admin/includes/ms.php';
-	}
-
-	/**
 	 * Network limits, and the error they cause for a 15 KB file.
 	 *
 	 * @return array[]
@@ -65,6 +52,10 @@ class WPCOM_JSON_API_Upload_Media_Size_Test extends WP_UnitTestCase {
 	 */
 	#[DataProvider( 'provide_limits' )]
 	public function test_check_upload_size( $max_kb, $used_mb, $turned_off, $error ) {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Upload limits only exist on multisite.' );
+		}
+
 		update_site_option( 'upload_space_check_disabled', $turned_off );
 		update_site_option( 'blog_upload_space', 1 );
 		update_site_option( 'fileupload_maxk', $max_kb );
@@ -86,5 +77,16 @@ class WPCOM_JSON_API_Upload_Media_Size_Test extends WP_UnitTestCase {
 		$file     = $endpoint->check_upload_size( array( 'tmp_name' => __DIR__ . '/../files/jetpack.jpg' ) );
 
 		$this->assertSame( $error, $file['error'] ?? null );
+	}
+
+	/**
+	 * Single sites, and networks that turned the limits off, allow files of any size.
+	 */
+	public function test_allows_any_size_without_limits() {
+		if ( is_multisite() ) {
+			update_site_option( 'upload_space_check_disabled', 1 );
+		}
+
+		$this->assertTrue( Jetpack_Upload_Limits::check_upload_allowed( PHP_INT_MAX ) );
 	}
 }
