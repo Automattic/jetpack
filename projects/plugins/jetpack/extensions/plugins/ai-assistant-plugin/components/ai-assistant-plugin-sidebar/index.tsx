@@ -197,7 +197,6 @@ const ImproveWithAiContent = ( {
 
 	return (
 		<div className="jetpack-ai-sidebar">
-			{ placement === PLACEMENT_JETPACK_SIDEBAR && <PreviewSiteSwitcher /> }
 			<ConnectAgentBox variant="external" placement={ placement } />
 			{ showFairUsageNotice && ! hasAgent && <FairUsageNotice variant="muted" /> }
 			<ul className="jetpack-ai-sidebar__tasks">
@@ -345,6 +344,7 @@ export default function AiAssistantPluginSidebar() {
 	return (
 		<>
 			{ isBreveAvailable && <Highlight /> }
+			<PreviewSiteSwitcher />
 			<JetpackPluginSidebar>
 				<PanelBody
 					title={ title }
