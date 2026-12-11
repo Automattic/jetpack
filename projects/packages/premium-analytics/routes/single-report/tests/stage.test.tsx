@@ -1,3 +1,4 @@
+import analytics from '@automattic/jetpack-analytics';
 import { TZDate } from '@date-fns/tz';
 import { useReportScope, useStatsEmailClicksBreakdown } from '@jetpack-premium-analytics/data';
 import { PRESET_ALL_TIME, computePrimaryRange } from '@jetpack-premium-analytics/datetime';
@@ -5,6 +6,7 @@ import { useStoredDetailLayout } from '@jetpack-premium-analytics/widgets-toolki
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useCallback } from '@wordpress/element';
+import { resetTrackedViewForTesting } from '../../../packages/widgets-toolkit/src/hooks/use-widget-tracking';
 import { getNoticeAnnouncement, getNoticeText } from '../../../tests/js/notice-test-utils';
 import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../../widget-module-i18n';
 import { stage } from '../stage';
@@ -666,6 +668,26 @@ describe( 'single-report stage', () => {
 		rerender( stage() );
 
 		expect( screen.getByText( 'Page widgets' ) ).toBeInTheDocument();
+	} );
+
+	it( 'records the page view once the widgets show, with the ones shown', () => {
+		const recordEvent = jest.spyOn( analytics.tracks, 'recordEvent' ).mockImplementation();
+		resetTrackedViewForTesting();
+		mockSearch = { ...mockSearch, ref: 'videos', ds: 'traffic' };
+		mockSummary( { isLoading: true } );
+
+		const { rerender } = render( stage() );
+		expect( recordEvent ).not.toHaveBeenCalled();
+
+		mockSummary( { title: 'Launch recap' } );
+		rerender( stage() );
+		rerender( stage() );
+
+		expect( recordEvent ).toHaveBeenCalledTimes( 1 );
+		expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_premium_analytics_page_view', {
+			surface: 'video_detail',
+			widget_types: 'jpa/video-detail-views-performance,jpa/video-detail-embeds',
+		} );
 	} );
 
 	it( 'offers Customize in a Stats options menu once the summary resolves', async () => {

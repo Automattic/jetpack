@@ -36,6 +36,7 @@ import {
 import { stage as Dashboard } from './stage';
 import type { LockedSectionGate, Promo } from '@jetpack-premium-analytics/data';
 import type { SyncStatus } from '@jetpack-premium-analytics/site-sync';
+import type { DashboardWidget } from '@wordpress/widget-dashboard';
 import type { ForwardedRef, ReactNode } from 'react';
 
 // Read inside the mocked functions, never at factory time — the factories run
@@ -71,6 +72,7 @@ let mockDateFiltersPanelProps: {
 	zoomOut?: { onZoomOut: () => void };
 };
 const mockTriggerSync = jest.fn( () => Promise.resolve() );
+const mockUseTrackView = jest.fn();
 const mockUseTrackedDateRangeApply = jest.fn<
 	{ trackedOnChange: () => void; trackedOnApply: () => void },
 	unknown[]
@@ -192,6 +194,13 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 		<div data-testid="promo-card">{ promo.slug }</div>
 	),
 	useTrackCustomize: () => mockTrackCustomize,
+	useTrackView: ( ...args: unknown[] ) => mockUseTrackView( ...args ),
+	joinLayoutTypes: jest.requireActual(
+		'../../packages/widgets-toolkit/src/hooks/use-widget-tracking'
+	).joinLayoutTypes,
+	TrackingPageProvider: jest.requireActual(
+		'../../packages/widgets-toolkit/src/hooks/use-widget-tracking'
+	).TrackingPageProvider,
 	canSendFeedback: () => mockCanSendFeedback,
 	StatsOptionsMenu: ( {
 		isSiteConnected,
@@ -748,6 +757,41 @@ describe( 'Dashboard report scope', () => {
 		mockActiveSectionSlug = 'insights';
 		rerender( <Dashboard /> );
 		expect( screen.getByText( 'origin: insights' ) ).toBeInTheDocument();
+	} );
+
+	it( 'records the tab view once the switch lands, with the widgets the tab shows', () => {
+		mockSection( { slug: 'traffic', date_filter: DATE_FILTER_RANGE } );
+		mockActiveSectionSlug = 'traffic';
+		useDashboardSectionLayoutMock.mockImplementation( () => [
+			[
+				{ uuid: 'a', type: 'ai-traffic/top-ai-companies' },
+				{ uuid: 'b', type: 'jpa/top-posts' },
+				{ uuid: 'c', type: 'ai-traffic/top-ai-companies' },
+			] as DashboardWidget[],
+			jest.fn(),
+			mockResetLayout,
+		] );
+		useActiveSectionMock.mockReturnValue( [ 'traffic', jest.fn(), false ] );
+		const { rerender } = render( <Dashboard /> );
+
+		expect( mockUseTrackView ).toHaveBeenLastCalledWith(
+			'jetpack_premium_analytics_section_view',
+			null,
+			expect.anything()
+		);
+
+		useActiveSectionMock.mockReturnValue( [ 'traffic', jest.fn(), true ] );
+		rerender( <Dashboard /> );
+
+		expect( mockUseTrackView ).toHaveBeenLastCalledWith(
+			'jetpack_premium_analytics_section_view',
+			'traffic',
+			{
+				surface: 'dashboard',
+				section: 'traffic',
+				widget_types: 'ai-traffic/top-ai-companies,jpa/top-posts',
+			}
+		);
 	} );
 } );
 
