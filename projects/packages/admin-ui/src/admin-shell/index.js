@@ -508,13 +508,15 @@ const start = ( {
 			await checked;
 			const current = isCurrent();
 			if ( current && offPanels.has( slug ) ) {
+				const heading = offPanels.get( slug ).querySelector( 'h1' );
 				// eslint-disable-next-line @wordpress/no-global-active-element -- The shell owns the whole document.
 				const at = document.activeElement;
-				// Not away from wherever the user took focus while the check was out.
-				if ( ! focused || at === document.body || apps.get( slug )?.el.contains( at ) ) {
-					offPanels.get( slug ).querySelector( 'h1' )?.focus( { preventScroll: true } );
+				// Not away from the admin menu or admin bar if the user went there while the check was out.
+				if ( ! focused || ! at?.closest?.( '#adminmenu, #wpadminbar' ) ) {
+					heading?.focus( { preventScroll: true } );
 				}
-				announcePage( members[ slug ].adminTitle );
+				// The page's title was already spoken, so say what replaced it.
+				announcePage( ( focused && heading?.textContent.trim() ) || members[ slug ].adminTitle );
 			} else if ( current && apps.get( slug )?.state === 'visible' ) {
 				log(
 					'switch',
