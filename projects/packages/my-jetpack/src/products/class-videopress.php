@@ -71,6 +71,13 @@ class Videopress extends Hybrid_Product {
 	public static $requires_user_connection = true;
 
 	/**
+	 * The videopress module runs without an owner
+	 *
+	 * @var bool
+	 */
+	public static $works_without_user_connection = true;
+
+	/**
 	 * VideoPress has a standalone plugin
 	 *
 	 * @var bool

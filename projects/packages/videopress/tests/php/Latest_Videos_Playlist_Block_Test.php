@@ -55,6 +55,8 @@ class Latest_Videos_Playlist_Block_Test extends BaseTestCase {
 	 * for the posts table.
 	 */
 	protected function set_up() {
+		// Transcript access asks the player's access check, which needs the GUID helpers.
+		require_once __DIR__ . '/../../src/utility-functions.php';
 		\WP_Block_Supports::$block_to_render = array(
 			'blockName' => 'videopress/latest-videos-playlist',
 			'attrs'     => array(),
@@ -215,7 +217,10 @@ class Latest_Videos_Playlist_Block_Test extends BaseTestCase {
 	 * @return int Attachment ID.
 	 */
 	private function create_video( $guid, $date, $duration = 0, $height = 0 ) {
-		return $this->create_attachment( 'video/videopress', $date, $guid, $duration, $height );
+		$id = $this->create_attachment( 'video/videopress', $date, $guid, $duration, $height );
+		// Transcript snippets follow the player's access check, which looks the GUID up first.
+		set_transient( 'videopress_get_post_id_by_guid_' . $guid, $id, HOUR_IN_SECONDS );
+		return $id;
 	}
 
 	/**

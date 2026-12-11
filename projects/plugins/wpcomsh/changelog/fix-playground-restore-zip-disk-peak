@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Playground restores: extract ZIP archives while consuming them, so restoring a large site needs about one copy of its size in disk space.

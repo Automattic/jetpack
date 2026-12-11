@@ -99,6 +99,21 @@ function verify_on_branch {
 	return 0
 }
 
+function verify_clean_tree {
+	if [[ -n "$(git status --porcelain)" ]]; then
+		die "Working directory not clean. Make sure you're working from a clean checkout and try again."
+	fi
+}
+
+# With -R, list the commits in a range and confirm before pushing a branch.
+function confirm_push {
+	$FROM_RELEASE_BRANCH || return 0
+	yellow "The following commits are ready to be pushed to $1:"
+	git --no-pager log --reverse --format='  %h %s' "$2"
+	echo
+	proceed_p "" "Push $1?" Y || die "Aborted before pushing $1."
+}
+
 # Find the existing release branch on which to base the new release.
 # On a normal run, it'll return `trunk`.
 # On a -R run, it'll return the highest release branch below VERSION. For example:
@@ -178,9 +193,7 @@ function wait_for_no_stray_untracked_files {
 
 # Create the prerelease branch from the local release branch with -R, else from origin/trunk.
 function do_prerelease_branch_prep() {
-	if [[ -n "$(git status --porcelain)" ]]; then
-		die "Working directory not clean, make sure you're working from a clean checkout and try again."
-	fi
+	verify_clean_tree
 
 	yellow "Checking out prerelease branch."
 	# Is there an upstream prerelease branch already?
@@ -230,9 +243,7 @@ function do_prerelease_branch_prep() {
 }
 
 function do_create_release_branch_from_release_branch {
-	if [[ -n "$(git status --porcelain)" ]]; then
-		die "Working directory not clean, make sure you're working from a clean checkout and try again."
-	fi
+	verify_clean_tree
 	if [[ -n "$(git ls-remote --heads origin "$RELEASE_BRANCH")" ]]; then
 		die "Release branch $RELEASE_BRANCH already exists on GitHub."
 	fi
@@ -336,6 +347,7 @@ function do_readme {
 
 function do_push_and_build {
 	verify_on_branch prerelease
+	confirm_push prerelease "origin/$BASE_BRANCH..HEAD"
 	HEADSHA=$(git rev-parse HEAD)
 	yellow "Pushing changes."
 	git push -u origin prerelease
@@ -386,11 +398,25 @@ function do_packagist_check {
 }
 
 function do_push_release_branch {
+	verify_clean_tree
+
+	# The do_changelogs step can't pin the plugin to the packages it just pushed, as they weren't on Packagist yet.
+	# So we need to do that here.
+	git checkout "$RELEASE_BRANCH"
+	yellow "Updating $PLUGIN to the released package versions."
+	tools/check-intra-monorepo-deps.sh -aU "$PLUGIN"
+	if ! git diff --quiet; then
+		git commit -am "Update package versions for $PLUGIN"
+	fi
+
+	confirm_push "$RELEASE_BRANCH" "origin/$BASE_BRANCH..$RELEASE_BRANCH"
 	yellow "Pushing release branch $RELEASE_BRANCH."
 	git push -u origin "$RELEASE_BRANCH"
 }
 
 function do_create_release_branch {
+	verify_clean_tree
+
 	git checkout prerelease
 	yellow "Creating release branch for $PLUGIN $VERSION"
 	tools/create-release-branch.sh "$PLUGIN" "$VERSION"
@@ -398,6 +424,8 @@ function do_create_release_branch {
 }
 
 function do_create_prerelease_PR {
+	verify_clean_tree
+
 	yellow "Creating a PR to merge the prerelease branch into trunk."
 	git checkout prerelease
 
@@ -405,7 +433,7 @@ function do_create_prerelease_PR {
 	git fetch
 	git merge origin/trunk
 	tools/fixup-project-versions.sh
-	if [[ -n "$(git status --porcelain)" ]]; then
+	if ! git diff --quiet; then
 		git commit -am 'Version bumps'
 	fi
 	git push
@@ -418,7 +446,7 @@ function do_create_prerelease_PR {
 		rm -f "$README_FILE.bak"
 	fi
 
-	if [[ -n "$(git status --porcelain)" ]]; then
+	if ! git diff --quiet; then
 		git commit -am 'Update stable tag in readme.txt'
 	fi
 	git push
@@ -428,9 +456,10 @@ function do_create_prerelease_PR {
 
 # Rebuild prerelease from trunk with the release branch's patches and changelogs, then open a PR.
 function do_create_backport_PR {
+	verify_clean_tree
+
 	changelog_commit=$(git log -n1 --format=%H --grep="^$CHANGELOG_COMMIT_MSG\$" "origin/$BASE_BRANCH..$RELEASE_BRANCH")
 	[[ -n $changelog_commit ]] || die "No changelog commit found on $RELEASE_BRANCH."
-	patch_range="origin/$BASE_BRANCH..$changelog_commit^"
 
 	yellow "Recreating prerelease branch from trunk."
 	git fetch origin trunk
@@ -440,9 +469,11 @@ function do_create_backport_PR {
 	wait_for_no_stray_untracked_files
 	pnpm jetpack install --root
 
-	if [[ $(git rev-list --count "$patch_range") -gt 0 ]]; then
+	# Skip patches already on trunk so their released change files don't come back.
+	patches=$(git rev-list --reverse --right-only --cherry-pick --no-merges "HEAD...$changelog_commit^" "^origin/$BASE_BRANCH")
+	if [[ -n $patches ]]; then
 		yellow "Cherry-picking patches from $RELEASE_BRANCH."
-		if ! git cherry-pick --empty=drop "$patch_range"; then
+		if ! git cherry-pick --empty=drop --stdin <<<"$patches"; then
 			warn "Merge conflict during cherry-pick!"
 			echo "In another terminal, resolve the conflicts."
 			while git rev-parse -q --verify CHERRY_PICK_HEAD &>/dev/null; do
@@ -462,7 +493,9 @@ function do_create_backport_PR {
 	# Backport each released project's changelogs, skipping four-point package releases.
 	while read -r file; do
 		dir=${file%/CHANGELOG.md}
-		ver=$(git show "$RELEASE_BRANCH:$file" | sed -n -E -e 's/^## \[?([0-9.]+(-[a-zA-Z0-9.+-]*)?)\]? - .*$/\1/p' -e 'tq' -e 'd' -e ':q' -e 'q')
+		# Note that `sed` reads to the end, as quitting early would SIGPIPE `git show`.
+		ver=$(git show "$RELEASE_BRANCH:$file" | sed -n -E -e 's/^## \[?([0-9.]+(-[a-zA-Z0-9.+-]*)?)\]? - .*$/\1/p' -e 'tq' -e 'd' -e ':q' -e 'n' -e 'bq')
+		[[ -n $ver ]] || die "No version found in $RELEASE_BRANCH:$file."
 		if [[ $dir == projects/packages/* && $ver =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then
 			echo "Skipping $dir; released as four-point version $ver."
 			continue
@@ -496,6 +529,7 @@ function do_create_backport_PR {
 	fi
 
 	# Replaces the prerelease branch pushed from the release branch.
+	confirm_push prerelease origin/trunk..HEAD
 	git push -u --force-with-lease origin prerelease
 	RELEASED_PLUGIN="$(basename "$PLUGIN") $VERSION"
 	sed "s/%RELEASED_PLUGIN%/$RELEASED_PLUGIN/g" .github/files/BACKPORT_RELEASE_CHANGES.md | gh pr create --title "Backport $RELEASED_PLUGIN changes" --body-file - --label "[Status] Needs Review" --label "[Type] Janitorial" --head prerelease
@@ -546,7 +580,7 @@ while [[ $# -gt 0 ]]; do
 			shift
 			;;
 		-s|--step)
-			[[ $2 =~ ^[0-9]$ ]] || usage
+			[[ $2 =~ ^[0-9]+$ ]] || usage
 			CUR_STEP=$2
 			shift 2
 			;;

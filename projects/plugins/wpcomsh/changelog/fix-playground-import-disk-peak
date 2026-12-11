@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Imports: Use about half the disk space during a backup restore by moving extracted files and deleting the archive once it is extracted.

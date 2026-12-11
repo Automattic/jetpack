@@ -515,7 +515,6 @@ class WPCOM_JSON_API_Endpoint_Rest_Callback_Test extends WP_UnitTestCase {
 
 		// Set up request environment.
 		$_SERVER['HTTP_HOST']      = 'example.org';
-		$_SERVER['REQUEST_URI']    = '/jetpack/v4/test?qstest=yep';
 		$_SERVER['REQUEST_METHOD'] = 'GET';
 
 		// Set up authentication tokens.
@@ -523,28 +522,11 @@ class WPCOM_JSON_API_Endpoint_Rest_Callback_Test extends WP_UnitTestCase {
 		$_GET['timestamp'] = (string) time();
 		$_GET['nonce']     = 'testing123';
 
-		// Generate valid signature.
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					array(
-						$_GET['token'],
-						$_GET['timestamp'],
-						$_GET['nonce'],
-						'',
-						'GET',
-						'example.org',
-						'80',
-						'/jetpack/v4/test',
-						'qstest=yep',
-					)
-				) . "\n",
-				'secret',
-				true
-			)
-		);
+		// The signed URL carries the auth parameters, as it does from WordPress.com.
+		$query                  = http_build_query( array( 'qstest' => 'yep' ) + array_intersect_key( $_GET, array_flip( array( 'token', 'timestamp', 'nonce' ) ) ) );
+		$signer                 = new \Jetpack_Signature( 'pretend_this_is_valid.secret', 0 );
+		$_GET['signature']      = $signer->sign_request( $_GET['token'], (int) $_GET['timestamp'], $_GET['nonce'], '', 'GET', 'http://example.org/jetpack/v4/test?' . $query, null, false );
+		$_SERVER['REQUEST_URI'] = '/jetpack/v4/test?' . $query . '&signature=' . rawurlencode( $_GET['signature'] );
 	}
 
 	/**

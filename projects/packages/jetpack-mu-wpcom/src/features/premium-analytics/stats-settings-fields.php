@@ -9,7 +9,7 @@
  * Keep only `admin_bar`: Simple's Stats ignores `roles`, never counts the logged-in views `count_roles` picks,
  * and does not ask the WP Consent API, which Simple sites cannot install anyway.
  *
- * @since $$next-version$$
+ * @since 6.12.0
  *
  * @param string[] $fields The settings the package offers.
  * @return string[]
