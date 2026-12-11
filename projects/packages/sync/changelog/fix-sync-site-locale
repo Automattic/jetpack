@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Sync the site's configured language as its locale, not the language a multilingual plugin picks for the current request.
+Sync the site's configured language as its locale, not the language a multilingual plugin picks for the current request, and compare user locales against it.

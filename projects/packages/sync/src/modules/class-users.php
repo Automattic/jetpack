@@ -11,6 +11,7 @@ use Automattic\Jetpack\Connection\Manager;
 use Automattic\Jetpack\Constants as Jetpack_Constants;
 use Automattic\Jetpack\Password_Checker;
 use Automattic\Jetpack\Sync\Defaults;
+use Automattic\Jetpack\Sync\Functions;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -249,9 +250,10 @@ class Users extends Module {
 		$user->allowed_mime_types = get_allowed_mime_types( $user );
 		$user->allcaps            = $this->get_real_user_capabilities( $user );
 
-		// Only set the user locale if it is different from the site locale.
-		if ( get_locale() !== get_user_locale( $user->ID ) ) {
-			$user->locale = get_user_locale( $user->ID );
+		// Only set the user locale if the user picked one that differs from the site locale.
+		$user_locale = get_user_meta( $user->ID, 'locale', true );
+		if ( $user_locale && Functions::get_site_locale() !== $user_locale ) {
+			$user->locale = $user_locale;
 		}
 
 		$user->is_connected = ( new Manager( 'jetpack' ) )->is_user_connected( $user->ID );
