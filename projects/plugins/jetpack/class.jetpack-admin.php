@@ -381,13 +381,13 @@ class Jetpack_Admin {
 
 		/*
 		 * WooCommerce Analytics should only be available
-		 * when running WooCommerce 3+
+		 * when running WooCommerce 7.5+
 		 */
 		if (
 			'woocommerce-analytics' === $module['module']
 			&& (
 				! class_exists( 'WooCommerce' )
-				|| version_compare( WC_VERSION, '3.0', '<' )
+				|| version_compare( WC_VERSION, '7.5', '<' )
 			)
 		) {
 			return false;
@@ -443,16 +443,16 @@ class Jetpack_Admin {
 
 		/*
 		 * WooCommerce Analytics should only be available
-		 * when running WooCommerce 3+
+		 * when running WooCommerce 7.5+
 		 */
 		if (
 			'woocommerce-analytics' === $module['module']
 			&& (
 					! class_exists( 'WooCommerce' )
-					|| version_compare( WC_VERSION, '3.0', '<' )
+					|| version_compare( WC_VERSION, '7.5', '<' )
 				)
 			) {
-			return __( 'Requires WooCommerce 3+ plugin', 'jetpack' );
+			return __( 'Requires WooCommerce 7.5+ plugin', 'jetpack' );
 		}
 
 		/*
