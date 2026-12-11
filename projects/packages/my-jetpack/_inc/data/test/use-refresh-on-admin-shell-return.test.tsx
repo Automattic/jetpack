@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
 import { dispatch, resolveSelect, select } from '@wordpress/data';
 import { QUERY_KEY as MAIN_FEATURES_KEY } from '../../components/my-jetpack-tab-panel/features/use-main-features';
+import { QUERY_PRODUCT_BY_OWNERSHIP_KEY, QUERY_PRODUCT_KEY } from '../constants';
 import { queueActivationRequest } from '../queue-activation-request';
 import { useRefreshOnAdminShellReturn } from '../use-refresh-on-admin-shell-return';
 import type { FC, ReactNode } from 'react';
@@ -38,6 +39,8 @@ describe( 'useRefreshOnAdminShellReturn', () => {
 	const render = () => {
 		const client = new QueryClient();
 		client.setQueryData( MAIN_FEATURES_KEY, { jetpack: 'active', features: [] } );
+		client.setQueryData( [ QUERY_PRODUCT_KEY ], {} );
+		client.setQueryData( [ QUERY_PRODUCT_BY_OWNERSHIP_KEY ], {} );
 		const wrapper: FC< { children: ReactNode } > = ( { children } ) => (
 			<QueryClientProvider client={ client }>{ children }</QueryClientProvider>
 		);
@@ -53,11 +56,17 @@ describe( 'useRefreshOnAdminShellReturn', () => {
 		await waitFor( () =>
 			expect( select( modulesStore ).getJetpackModules().search.activated ).toBe( false )
 		);
-		expect( client.getQueryState( MAIN_FEATURES_KEY )?.isInvalidated ).toBe( true );
+		for ( const key of [
+			MAIN_FEATURES_KEY,
+			[ QUERY_PRODUCT_KEY ],
+			[ QUERY_PRODUCT_BY_OWNERSHIP_KEY ],
+		] ) {
+			expect( client.getQueryState( key )?.isInvalidated ).toBe( true );
+		}
 		unmount();
 	} );
 
-	it( 'waits for a switch still saving before reading', async () => {
+	it( 'reads once, after a switch still saving, however many returns come meanwhile', async () => {
 		siteModules = searchModule( true );
 		await dispatch( modulesStore ).fetchModules();
 		const { unmount } = render();
@@ -68,6 +77,7 @@ describe( 'useRefreshOnAdminShellReturn', () => {
 		fetched.length = 0;
 
 		returnToMyJetpack();
+		returnToMyJetpack();
 		await act( () => Promise.resolve() );
 		expect( fetched ).toEqual( [] );
 
@@ -76,6 +86,8 @@ describe( 'useRefreshOnAdminShellReturn', () => {
 		await waitFor( () =>
 			expect( fetched ).toContainEqual( expect.stringMatching( MODULES_PATH ) )
 		);
+		await act( () => queueActivationRequest( () => Promise.resolve() ) );
+		expect( fetched.filter( path => path.startsWith( MODULES_PATH ) ) ).toHaveLength( 1 );
 		unmount();
 	} );
 } );
