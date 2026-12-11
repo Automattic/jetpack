@@ -1,4 +1,3 @@
 Significance: patch
 Type: fixed
-
-Retry failed purchase lookups in the shared WordPress.com features helper.
+Comment: Sync the Simple-site purchases helper. Atomic sites read purchases from synced data.
