@@ -196,6 +196,7 @@ function register_block() {
 	}
 
 	add_action( 'init', __NAMESPACE__ . '\maybe_prevent_super_cache_caching' );
+	add_action( 'template_redirect', __NAMESPACE__ . '\maybe_prevent_caching_author_paywall_view' );
 
 	add_action( 'wp_head', __NAMESPACE__ . '\print_silent_subscriber_check_cleanup', 1 );
 
@@ -832,10 +833,13 @@ function render_block( $attributes ) {
 	// We want to disencourage including social count as it's misleading.
 	$include_social_followers = isset( $attributes['includeSocialFollowers'] ) ? (bool) get_attribute( $attributes, 'includeSocialFollowers' ) : true;
 
+	$is_paywall_author_preview = ! empty( $attributes['isPaywallAuthorPreview'] ) && should_show_author_paywall_preview();
+
 	$data = array(
 		'widget_id'                         => Jetpack_Subscriptions_Widget::$instance_count,
-		'subscribe_email'                   => $subscribe_email,
+		'subscribe_email'                   => $is_paywall_author_preview ? '' : $subscribe_email,
 		'is_paid_subscriber'                => get_attribute( $attributes, 'isPaidSubscriber', false ),
+		'is_paywall_author_preview'         => $is_paywall_author_preview,
 		'wrapper_attributes'                => get_block_wrapper_attributes(
 			array(
 				'class' => $classes['block_wrapper'],
@@ -917,11 +921,12 @@ function render_for_website( $data, $classes, $styles ) {
 		$post_id = get_option( 'page_on_front' );
 	}
 
-	$subscribe_field_id    = apply_filters( 'subscribe_field_id', 'subscribe-field' . $widget_id_suffix, $data['widget_id'] );
-	$tier_id               = get_post_meta( $post_id, META_NAME_FOR_POST_TIER_ID_SETTINGS, true );
-	$is_subscribed         = Jetpack_Memberships::is_current_user_subscribed();
-	$button_text           = get_submit_button_text( $data );
-	$show_subscriber_count = $data['show_subscribers_total'] && $data['subscribers_total'] && ! $is_subscribed;
+	$is_paywall_author_preview = ! empty( $data['is_paywall_author_preview'] );
+	$subscribe_field_id        = apply_filters( 'subscribe_field_id', 'subscribe-field' . $widget_id_suffix, $data['widget_id'] );
+	$tier_id                   = get_post_meta( $post_id, META_NAME_FOR_POST_TIER_ID_SETTINGS, true );
+	$is_subscribed             = $is_paywall_author_preview ? false : Jetpack_Memberships::is_current_user_subscribed();
+	$button_text               = $is_paywall_author_preview ? $data['submit_button_text'] : get_submit_button_text( $data );
+	$show_subscriber_count     = $data['show_subscribers_total'] && $data['subscribers_total'] && ! $is_subscribed;
 
 	ob_start();
 
@@ -933,7 +938,7 @@ function render_for_website( $data, $classes, $styles ) {
 	?>
 	<div <?php echo wp_kses_data( $data['wrapper_attributes'] ); ?>>
 		<div class="wp-block-jetpack-subscriptions__container<?php echo ! $is_subscribed ? ' is-not-subscriber' : ''; ?>">
-			<?php if ( is_top_subscription() ) : ?>
+			<?php if ( ! $is_paywall_author_preview && is_top_subscription() ) : ?>
 				<p id="subscribe-submit" class="is-link"
 					<?php if ( ! empty( $styles['submit_button_wrapper'] ) ) : ?>
 						style="<?php echo esc_attr( $styles['submit_button_wrapper'] ); ?>"
@@ -1136,6 +1141,43 @@ function render_email( $block_content, array $parsed_block, $rendering_context )
 }
 
 /**
+ * Resolve the target post ID for paywall helpers.
+ *
+ * @since $$next-version$$
+ *
+ * @param int|null $post_id Optional post ID. Defaults to the current loop post.
+ *
+ * @return int
+ */
+function resolve_paywall_post_id( $post_id = null ): int {
+	return null === $post_id ? (int) get_the_ID() : (int) $post_id;
+}
+
+/**
+ * Whether a post access level gates content behind a paywall.
+ *
+ * Matches Abstract_Token_Subscription_Service::user_has_access(), which treats
+ * unknown or empty values as public.
+ *
+ * @since $$next-version$$
+ *
+ * @param string $access_level Post access level.
+ *
+ * @return bool
+ */
+function is_gated_post_access_level( $access_level ): bool {
+	return in_array(
+		$access_level,
+		array(
+			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS,
+			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS,
+			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS_ALL_TIERS,
+		),
+		true
+	);
+}
+
+/**
  * Whether the current user can bypass the paywall for the given post.
  *
  * @since $$next-version$$
@@ -1145,7 +1187,7 @@ function render_email( $block_content, array $parsed_block, $rendering_context )
  * @return bool
  */
 function can_current_user_bypass_paywall( $post_id = null ): bool {
-	$post_id = null === $post_id ? (int) get_the_ID() : (int) $post_id;
+	$post_id = resolve_paywall_post_id( $post_id );
 	if ( $post_id <= 0 || ! is_user_logged_in() || \Automattic\Jetpack\Extensions\Premium_Content\is_rendering_for_activitypub() ) {
 		return false;
 	}
@@ -1163,13 +1205,14 @@ function can_current_user_bypass_paywall( $post_id = null ): bool {
  * @return bool
  */
 function is_author_paywall_preview_context( $post_id = null ): bool {
-	$post_id = null === $post_id ? (int) get_the_ID() : (int) $post_id;
+	$post_id = resolve_paywall_post_id( $post_id );
 
 	return Request::is_frontend( false )
 		&& ! wp_doing_cron()
 		&& ! Constants::is_true( 'WPCOM_JOBS' )
 		&& ! Constants::is_true( 'WPCOM_SENDING_POST_TO_SUBSCRIBERS' )
 		&& ! doing_filter( 'get_the_excerpt' )
+		&& ! is_embed()
 		&& is_singular()
 		&& $post_id > 0
 		&& $post_id === (int) get_queried_object_id();
@@ -1203,6 +1246,40 @@ function should_show_author_paywall_preview( $post_id = null ): bool {
 }
 
 /**
+ * Prevent page caches from storing an author's paywall preview or bypassed gated content.
+ *
+ * Runs on `template_redirect` so cache flags and `nocache_headers()` apply before output starts,
+ * including for non-admin editors and authors whom `is_user_auth()` does not cover on self-hosted sites.
+ *
+ * @since $$next-version$$
+ *
+ * @return bool Whether caching was disabled for this request.
+ */
+function maybe_prevent_caching_author_paywall_view(): bool {
+	$post_id = (int) get_queried_object_id();
+	if ( ! is_author_paywall_preview_context( $post_id ) || ! can_current_user_bypass_paywall( $post_id ) ) {
+		return false;
+	}
+
+	require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+	if ( ! is_gated_post_access_level( Jetpack_Memberships::get_post_access_level( $post_id ) ) ) {
+		return false;
+	}
+
+	if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+		define( 'DONOTCACHEPAGE', true );
+	}
+	if ( function_exists( 'batcache_cancel' ) ) {
+		batcache_cancel();
+	}
+	if ( ! headers_sent() ) {
+		nocache_headers();
+	}
+
+	return true;
+}
+
+/**
  * Build the URL that bypasses the paywall preview for an author or administrator.
  *
  * @since $$next-version$$
@@ -1212,12 +1289,21 @@ function should_show_author_paywall_preview( $post_id = null ): bool {
  * @return string
  */
 function get_paywall_author_bypass_url( $post_id = null ): string {
-	$post_id = null === $post_id ? (int) get_the_ID() : (int) $post_id;
+	$post_id = resolve_paywall_post_id( $post_id );
 	if ( $post_id <= 0 ) {
 		return '';
 	}
 
-	$base_url = is_preview() ? get_preview_post_link( $post_id ) : '';
+	$base_url = '';
+	if ( is_preview() ) {
+		$preview_args = array();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Preserves autosave preview mode for an authorized editor; fresh nonce is minted below.
+		if ( isset( $_GET['preview_id'] ) && (int) $_GET['preview_id'] === $post_id ) {
+			$preview_args['preview_id']    = $post_id;
+			$preview_args['preview_nonce'] = wp_create_nonce( 'post_preview_' . $post_id );
+		}
+		$base_url = get_preview_post_link( $post_id, $preview_args );
+	}
 	if ( ! is_string( $base_url ) || '' === $base_url ) {
 		$base_url = get_permalink( $post_id );
 	}
@@ -1272,13 +1358,12 @@ function add_paywall( $the_content ) {
 
 	$post_access_level = Jetpack_Memberships::get_post_access_level();
 
-	if ( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === $post_access_level ) {
+	if ( ! is_gated_post_access_level( $post_access_level ) ) {
 		return $the_content;
 	}
 
+	$is_author_preview = false;
 	if ( is_author_paywall_preview_context() && can_current_user_bypass_paywall() ) {
-		do_action( 'jetpack_earn_remove_cache_headers' );
-
 		if ( is_author_paywall_bypass_requested() ) {
 			do_action(
 				'earn_track_paywalled_post_view',
@@ -1288,6 +1373,7 @@ function add_paywall( $the_content ) {
 			);
 			return $the_content;
 		}
+		$is_author_preview = true;
 	} elseif ( Jetpack_Memberships::user_can_view_post() ) {
 		do_action(
 			'earn_track_paywalled_post_view',
@@ -1304,12 +1390,12 @@ function add_paywall( $the_content ) {
 	if ( $current_page > 1 && is_array( $post_pages ) && ! doing_filter( 'get_the_excerpt' ) ) {
 		foreach ( array_slice( $post_pages, 0, $current_page - 1 ) as $earlier_page ) {
 			if ( Jetpack_Memberships::content_has_block( \Automattic\Jetpack\Extensions\Paywall\BLOCK_NAME, $earlier_page ) ) {
-				return get_paywall_content();
+				return get_paywall_content( $is_author_preview );
 			}
 		}
 	}
 
-	return apply_paywall( $the_content, get_paywall_content() );
+	return apply_paywall( $the_content, get_paywall_content( $is_author_preview ) );
 }
 
 /**
@@ -1804,13 +1890,16 @@ function maybe_prevent_super_cache_caching() {
 }
 
 /**
- * Returns paywall content blocks
+ * Returns paywall content blocks.
+ *
+ * @param bool|null $is_author_preview Optional flag when caller already determined author preview state.
  *
  * @return string
  */
-function get_paywall_content() {
-	if ( should_show_author_paywall_preview() ) {
-		return get_paywall_blocks();
+function get_paywall_content( $is_author_preview = null ) {
+	$is_author_preview = null === $is_author_preview ? should_show_author_paywall_preview() : (bool) $is_author_preview;
+	if ( $is_author_preview ) {
+		return get_paywall_blocks( true );
 	}
 	if ( Jetpack_Memberships::user_is_pending_subscriber() ) {
 		return get_paywall_blocks_subscribe_pending();
@@ -1818,7 +1907,7 @@ function get_paywall_content() {
 	if ( doing_filter( 'get_the_excerpt' ) ) {
 		return '';
 	}
-	return get_paywall_blocks();
+	return get_paywall_blocks( false );
 }
 
 /**
@@ -1900,12 +1989,14 @@ function sanitize_submit_text( $text ) {
 }
 
 /**
- * Returns paywall content blocks if user is not authenticated
+ * Returns paywall content blocks.
+ *
+ * @param bool|null $is_author_preview Optional flag when caller already determined author preview state.
  *
  * @return string
  */
-function get_paywall_blocks() {
-	$is_author_preview = should_show_author_paywall_preview();
+function get_paywall_blocks( $is_author_preview = null ) {
+	$is_author_preview = null === $is_author_preview ? should_show_author_paywall_preview() : (bool) $is_author_preview;
 	$custom_paywall    = apply_filters( 'jetpack_custom_paywall_blocks', false );
 	if ( ! empty( $custom_paywall ) ) {
 		if ( $is_author_preview && is_string( $custom_paywall ) ) {
@@ -1968,7 +2059,8 @@ function get_paywall_blocks() {
 <!-- /wp:group -->';
 	}
 
-	$lock_svg = plugins_url( 'images/lock-paywall.svg', JETPACK__PLUGIN_FILE );
+	$lock_svg                   = plugins_url( 'images/lock-paywall.svg', JETPACK__PLUGIN_FILE );
+	$subscriptions_preview_attr = $is_author_preview ? ',"isPaywallAuthorPreview":true' : '';
 
 	return '
 <!-- wp:group {"style":{"border":{"width":"1px","radius":"4px"},"spacing":{"padding":{"top":"32px","bottom":"32px","left":"32px","right":"32px"}}},"borderColor":"primary","className":"jetpack-subscribe-paywall","layout":{"type":"constrained","contentSize":"400px"}} -->
@@ -1985,7 +2077,7 @@ function get_paywall_blocks() {
 <p class="has-text-align-center" style="margin-top:10px;margin-bottom:10px;font-size:14px">' . $subscribe_text . '</p>
 <!-- /wp:paragraph -->
 
-<!-- wp:jetpack/subscriptions {"borderRadius":50,"borderColor":"primary","className":"is-style-compact","isPaidSubscriber":' . ( $is_paid_subscriber ? 'true' : 'false' ) . '} /-->
+<!-- wp:jetpack/subscriptions {"borderRadius":50,"borderColor":"primary","className":"is-style-compact","isPaidSubscriber":' . ( $is_paid_subscriber ? 'true' : 'false' ) . $subscriptions_preview_attr . '} /-->
 ' . $login_block . '
 </div>
 <!-- /wp:group -->

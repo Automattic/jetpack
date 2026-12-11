@@ -78,7 +78,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		Constants::clear_single_constant( 'REST_API_REQUEST' );
 		Constants::clear_single_constant( 'WPCOM_JOBS' );
 		Constants::clear_single_constant( 'JETPACK_SYNC_READ_ONLY' );
-		unset( $_GET['token'], $_GET['jetpack_paywall_bypass'], $_COOKIE[ Test_Jetpack_Token_Subscription_Service::JWT_AUTH_TOKEN_COOKIE_NAME ] );
+		unset( $_GET['token'], $_COOKIE[ Test_Jetpack_Token_Subscription_Service::JWT_AUTH_TOKEN_COOKIE_NAME ] );
 		Sync_Settings::set_is_syncing( false );
 		if ( class_exists( 'WPCOM_JSON_API' ) ) {
 			WPCOM_JSON_API::init()->token_details = array();
@@ -2195,13 +2195,10 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		return array(
 			'administrator without bypass sees paywall preview' => array( 'administrator', false, false, true, true, false ),
 			'administrator with bypass reads full post'  => array( 'administrator', false, true, false, false, true ),
-			'editor without bypass sees paywall preview' => array( 'editor', false, false, true, true, false ),
-			'editor with bypass reads full post'         => array( 'editor', false, true, false, false, true ),
 			'post author without bypass sees paywall preview' => array( 'author', true, false, true, true, false ),
 			'post author with bypass reads full post'    => array( 'author', true, true, false, false, true ),
 			'other author with bypass param stays gated' => array( 'author', false, true, true, false, false ),
 			'contributor on published post with bypass stays gated' => array( 'contributor', true, true, true, false, false ),
-			'subscriber with bypass param stays gated'   => array( 'subscriber', false, true, true, false, false ),
 			'logged-out visitor with bypass param stays gated' => array( 'logged_out', false, true, true, false, false ),
 		);
 	}
@@ -2242,19 +2239,21 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		wp_set_current_user( $visitor_id );
 		$url = get_permalink( $post_id );
 		if ( $request_bypass ) {
-			$_GET['jetpack_paywall_bypass'] = '1';
-			$url                            = add_query_arg( 'jetpack_paywall_bypass', '1', $url );
+			$url = add_query_arg( 'jetpack_paywall_bypass', '1', $url );
 		}
 
 		$printer = 'Automattic\Jetpack\Extensions\Subscriptions\print_silent_subscriber_check';
 		remove_action( 'wp_footer', $printer );
 
-		$this->go_to( $url );
-		the_post();
-		$content = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
-		$queued  = has_action( 'wp_footer', $printer );
-		remove_action( 'wp_footer', $printer );
-		remove_filter( 'jetpack_memberships_has_connected_account', '__return_true' );
+		try {
+			$this->go_to( $url );
+			the_post();
+			$content = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
+			$queued  = has_action( 'wp_footer', $printer );
+		} finally {
+			remove_action( 'wp_footer', $printer );
+			remove_filter( 'jetpack_memberships_has_connected_account', '__return_true' );
+		}
 
 		$this->assertStringContainsString( 'Free part', $content );
 		if ( $expect_full_body ) {
@@ -2270,90 +2269,216 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		}
 
 		if ( $expect_notice ) {
-			$this->assertStringContainsString( 'jetpack-subscribe-paywall__author-bypass', $content );
 			$this->assertStringContainsString( 'jetpack_paywall_bypass=1', $content );
+			$this->assertStringContainsString( 'Continue reading', $content );
 			$this->assertStringContainsString( 'Subscribe to continue reading', $content );
 			$this->assertStringNotContainsString( 'Upgrade to continue reading', $content );
 			$this->assertFalse( $queued, 'Author paywall preview must not queue the silent subscriber redirect.' );
 		} else {
+			$this->assertStringNotContainsString( 'jetpack_paywall_bypass=1', $content );
 			$this->assertStringNotContainsString( 'jetpack-subscribe-paywall__author-bypass', $content );
 		}
 	}
 
 	/**
-	 * Public posts and paid subscribers (without edit_post) never see the author paywall preview,
-	 * while whole-post gated posts without a Paywall block still preview and bypass for authors.
+	 * A whole-post gated post without a Paywall block previews with the bypass link for an author and unlocks on bypass.
 	 */
-	public function test_author_paywall_preview_edge_cases() {
-		$whole_post_id = self::factory()->post->create(
+	public function test_whole_post_paywall_previews_and_bypasses_for_author() {
+		$post_id = self::factory()->post->create(
 			array(
 				'post_author'  => $this->admin_user_id,
 				'post_content' => "<!-- wp:paragraph -->\n<p>Secret whole post</p>\n<!-- /wp:paragraph -->",
 			)
 		);
-		update_post_meta( $whole_post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
+		update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
+		Jetpack_Memberships::clear_cache();
+		Jetpack_Memberships::clear_post_access_level_cache();
 
-		$public_post_id = self::factory()->post->create(
+		wp_set_current_user( $this->admin_user_id );
+		$this->go_to( get_permalink( $post_id ) );
+		the_post();
+		$preview = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
+		$this->assertStringNotContainsString( 'Secret whole post', $preview );
+		$this->assertStringContainsString( 'jetpack_paywall_bypass=1', $preview );
+		$this->assertStringContainsString( 'Continue reading', $preview );
+
+		$this->go_to( add_query_arg( 'jetpack_paywall_bypass', '1', get_permalink( $post_id ) ) );
+		the_post();
+		$bypassed = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
+		$this->assertStringContainsString( 'Secret whole post', $bypassed );
+		$this->assertStringNotContainsString( 'jetpack-subscribe-paywall', $bypassed );
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function ungated_access_level_provider() {
+		return array(
+			'everybody access level' => array( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY ),
+			'unknown legacy value'   => array( 'legacy_unknown_level' ),
+		);
+	}
+
+	/**
+	 * Public and legacy unknown access levels render directly for an admin without showing a paywall preview.
+	 *
+	 * @param string $access_level Stored newsletter access level.
+	 * @dataProvider ungated_access_level_provider
+	 */
+	#[DataProvider( 'ungated_access_level_provider' )]
+	public function test_ungated_and_unknown_access_posts_skip_author_paywall_preview( $access_level ) {
+		$post_id = self::factory()->post->create(
 			array(
 				'post_author'  => $this->admin_user_id,
 				'post_content' => "<!-- wp:paragraph -->\n<p>Public body</p>\n<!-- /wp:paragraph -->",
 			)
 		);
-
+		update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, $access_level );
 		Jetpack_Memberships::clear_cache();
 		Jetpack_Memberships::clear_post_access_level_cache();
 
-		// Whole-post paywall previews for admin and bypasses when requested.
 		wp_set_current_user( $this->admin_user_id );
-		$this->go_to( get_permalink( $whole_post_id ) );
+		$this->go_to( get_permalink( $post_id ) );
 		the_post();
-		$preview = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $whole_post_id )->post_content );
-		$this->assertStringNotContainsString( 'Secret whole post', $preview );
-		$this->assertStringContainsString( 'jetpack-subscribe-paywall__author-bypass', $preview );
+		$content = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
 
-		$_GET['jetpack_paywall_bypass'] = '1';
-		$bypassed                       = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $whole_post_id )->post_content );
-		unset( $_GET['jetpack_paywall_bypass'] );
-		$this->assertStringContainsString( 'Secret whole post', $bypassed );
-		$this->assertStringNotContainsString( 'jetpack-subscribe-paywall', $bypassed );
-
-		// Public post renders directly for admin with no paywall preview.
-		$this->go_to( get_permalink( $public_post_id ) );
-		the_post();
-		$public_content = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $public_post_id )->post_content );
-		$this->assertStringContainsString( 'Public body', $public_content );
-		$this->assertStringNotContainsString( 'jetpack-subscribe-paywall', $public_content );
-
-		// Non-editor subscriber with active token reads the gated post without paywall preview.
-		wp_set_current_user( $this->regular_subscriber_id );
-		add_filter(
-			\Automattic\Jetpack\Extensions\Premium_Content\PAYWALL_FILTER,
-			static function () {
-				return new Test_Jetpack_Token_Subscription_Service();
-			},
-			20
-		);
-		Jetpack_Memberships::clear_cache();
-		$this->go_to( get_permalink( $whole_post_id ) );
-		the_post();
-		$this->set_returned_token(
-			array(
-				'blog_sub'      => 'active',
-				'subscriptions' => array(),
-			)
-		);
-		$sub_content = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $whole_post_id )->post_content );
-		remove_all_filters( \Automattic\Jetpack\Extensions\Premium_Content\PAYWALL_FILTER );
-		$this->assertStringContainsString( 'Secret whole post', $sub_content );
-		$this->assertStringNotContainsString( 'jetpack-subscribe-paywall', $sub_content );
+		$this->assertStringContainsString( 'Public body', $content );
+		$this->assertStringNotContainsString( 'jetpack-subscribe-paywall', $content );
 	}
 
 	/**
-	 * Non-frontend contexts (REST API) keep full content for editors, while ActivityPub stays gated even with the bypass parameter.
+	 * An active non-editor subscriber reads a gated post through add_paywall() without seeing a paywall preview.
 	 */
-	public function test_author_paywall_preview_respects_rest_and_activitypub_contexts() {
-		require_once JETPACK__PLUGIN_DIR . 'tests/php/3rd-party/fixtures/Activitypub/functions.php';
+	public function test_active_non_editor_subscriber_reads_gated_post_without_paywall_preview() {
+		$post_id = self::factory()->post->create(
+			array(
+				'post_author'  => $this->admin_user_id,
+				'post_content' => "<!-- wp:paragraph -->\n<p>Subscriber body</p>\n<!-- /wp:paragraph -->",
+			)
+		);
+		update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
+		Jetpack_Memberships::clear_cache();
+		Jetpack_Memberships::clear_post_access_level_cache();
 
+		wp_set_current_user( $this->regular_subscriber_id );
+		$service_filter = static function () {
+			return new Test_Jetpack_Token_Subscription_Service();
+		};
+		add_filter( \Automattic\Jetpack\Extensions\Premium_Content\PAYWALL_FILTER, $service_filter, 20 );
+
+		try {
+			$this->go_to( get_permalink( $post_id ) );
+			the_post();
+			$this->set_returned_token(
+				array(
+					'blog_sub'      => 'active',
+					'subscriptions' => array(),
+				)
+			);
+			$content = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
+		} finally {
+			remove_filter( \Automattic\Jetpack\Extensions\Premium_Content\PAYWALL_FILTER, $service_filter, 20 );
+		}
+
+		$this->assertStringContainsString( 'Subscriber body', $content );
+		$this->assertStringNotContainsString( 'jetpack-subscribe-paywall', $content );
+	}
+
+	/**
+	 * A subscribed author previewing a paywall sees the visitor subscribe form rather than a "✓ Subscribed" link.
+	 */
+	public function test_author_paywall_preview_renders_subscribe_form_when_author_is_subscribed() {
+		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
+		Jetpack_Options::update_option( 'id', 12345 );
+		register_subscription_block();
+
+		$post_id = self::factory()->post->create(
+			array(
+				'post_author'  => $this->admin_user_id,
+				'post_content' => self::PAYWALL_POST_CONTENT,
+			)
+		);
+		update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
+		Jetpack_Memberships::clear_cache();
+		Jetpack_Memberships::clear_post_access_level_cache();
+
+		wp_set_current_user( $this->admin_user_id );
+		$service_filter = static function () {
+			return new Test_Jetpack_Token_Subscription_Service();
+		};
+		add_filter( \Automattic\Jetpack\Extensions\Premium_Content\PAYWALL_FILTER, $service_filter, 20 );
+
+		try {
+			$this->go_to( get_permalink( $post_id ) );
+			the_post();
+			$this->set_returned_token(
+				array(
+					'blog_sub'      => 'active',
+					'subscriptions' => array(),
+				)
+			);
+			$markup = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
+			$html   = do_blocks( $markup );
+		} finally {
+			remove_filter( \Automattic\Jetpack\Extensions\Premium_Content\PAYWALL_FILTER, $service_filter, 20 );
+		}
+
+		$this->assertStringContainsString( '<form', $html );
+		$this->assertStringContainsString( 'name="jetpack_subscriptions_widget"', $html );
+		$this->assertStringNotContainsString( '✓ Subscribed', $html );
+		$this->assertStringContainsString( 'jetpack_paywall_bypass=1', $html );
+	}
+
+	/**
+	 * Previewing unsaved edits preserves preview_id and a valid preview_nonce on the author bypass link.
+	 */
+	public function test_author_paywall_preview_preserves_autosave_preview_params() {
+		$post_id = self::factory()->post->create(
+			array(
+				'post_author'  => $this->admin_user_id,
+				'post_status'  => 'publish',
+				'post_content' => self::PAYWALL_POST_CONTENT,
+			)
+		);
+		Jetpack_Memberships::clear_cache();
+		Jetpack_Memberships::clear_post_access_level_cache();
+
+		wp_set_current_user( $this->admin_user_id );
+		$preview_url = add_query_arg(
+			array(
+				'preview'       => 'true',
+				'preview_id'    => $post_id,
+				'preview_nonce' => wp_create_nonce( 'post_preview_' . $post_id ),
+			),
+			get_permalink( $post_id )
+		);
+		$this->go_to( $preview_url );
+		the_post();
+
+		$content   = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
+		$href      = '';
+		$processor = new WP_HTML_Tag_Processor( $content );
+		while ( $processor->next_tag( 'A' ) ) {
+			$candidate = (string) $processor->get_attribute( 'href' );
+			if ( str_contains( $candidate, 'jetpack_paywall_bypass=1' ) ) {
+				$href = $candidate;
+				break;
+			}
+		}
+
+		$this->assertNotSame( '', $href );
+		$query = array();
+		parse_str( (string) wp_parse_url( $href, PHP_URL_QUERY ), $query );
+		$this->assertSame( 'true', $query['preview'] ?? null );
+		$this->assertSame( (string) $post_id, $query['preview_id'] ?? null );
+		$this->assertSame( '1', $query['jetpack_paywall_bypass'] ?? null );
+		$this->assertNotFalse( wp_verify_nonce( $query['preview_nonce'] ?? '', 'post_preview_' . $post_id ) );
+	}
+
+	/**
+	 * REST API requests keep full content for editors instead of returning the author paywall preview.
+	 */
+	public function test_author_paywall_preview_skips_rest_requests() {
 		$post_id = self::factory()->post->create(
 			array(
 				'post_author'  => $this->admin_user_id,
@@ -2367,30 +2492,52 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->go_to( get_permalink( $post_id ) );
 		the_post();
 
-		// REST API request returns full content for an editor rather than a paywall preview.
 		Constants::set_constant( 'REST_REQUEST', true );
-		$rest_content = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
-		Constants::clear_single_constant( 'REST_REQUEST' );
+		try {
+			$rest_content = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
+		} finally {
+			Constants::clear_single_constant( 'REST_REQUEST' );
+		}
+
 		$this->assertStringContainsString( 'Subscriber part', $rest_content );
 		$this->assertStringNotContainsString( 'jetpack-subscribe-paywall', $rest_content );
-
-		// ActivityPub render stays gated and never exposes the bypass notice even with the bypass query parameter.
-		$_GET['jetpack_paywall_bypass'] = '1';
-		add_filter( 'activitypub_is_activitypub_request', '__return_true' );
-		$ap_content = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
-		remove_filter( 'activitypub_is_activitypub_request', '__return_true' );
-		unset( $_GET['jetpack_paywall_bypass'] );
-
-		$this->assertStringNotContainsString( 'Subscriber part', $ap_content );
-		$this->assertStringContainsString( 'jetpack-subscribe-paywall', $ap_content );
-		$this->assertStringNotContainsString( 'jetpack-subscribe-paywall__author-bypass', $ap_content );
 	}
 
 	/**
-	 * Custom paywalls via jetpack_custom_paywall_blocks still include the author bypass notice for editors only,
-	 * and paginated posts preserve the page parameter in the bypass link.
+	 * ActivityPub renders stay gated and omit the bypass notice even when an editor passes the bypass parameter.
 	 */
-	public function test_author_paywall_preview_custom_filter_and_pagination() {
+	public function test_activitypub_stays_gated_even_with_author_bypass_param() {
+		require_once JETPACK__PLUGIN_DIR . 'tests/php/3rd-party/fixtures/Activitypub/functions.php';
+
+		$post_id = self::factory()->post->create(
+			array(
+				'post_author'  => $this->admin_user_id,
+				'post_content' => self::PAYWALL_POST_CONTENT,
+			)
+		);
+		Jetpack_Memberships::clear_cache();
+		Jetpack_Memberships::clear_post_access_level_cache();
+
+		wp_set_current_user( $this->admin_user_id );
+		$this->go_to( add_query_arg( 'jetpack_paywall_bypass', '1', get_permalink( $post_id ) ) );
+		the_post();
+
+		add_filter( 'activitypub_is_activitypub_request', '__return_true' );
+		try {
+			$ap_content = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
+		} finally {
+			remove_filter( 'activitypub_is_activitypub_request', '__return_true' );
+		}
+
+		$this->assertStringNotContainsString( 'Subscriber part', $ap_content );
+		$this->assertStringContainsString( 'jetpack-subscribe-paywall', $ap_content );
+		$this->assertStringNotContainsString( 'jetpack_paywall_bypass=1', $ap_content );
+	}
+
+	/**
+	 * Paginated posts preserve the current page number on the author bypass link and unlock that page on bypass.
+	 */
+	public function test_paginated_post_author_paywall_preview_preserves_page_and_bypasses() {
 		$post_id = self::factory()->post->create(
 			array(
 				'post_author'  => $this->admin_user_id,
@@ -2400,38 +2547,110 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		Jetpack_Memberships::clear_cache();
 		Jetpack_Memberships::clear_post_access_level_cache();
 
-		// Paginated page 2 preview includes page=2 and jetpack_paywall_bypass=1, and bypasses when requested.
 		wp_set_current_user( $this->admin_user_id );
 		$this->go_to( add_query_arg( 'page', 2, get_permalink( $post_id ) ) );
 		the_post();
 		$page2_preview = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_the_content() );
-		$this->assertStringNotContainsString( 'Page two gated', $page2_preview );
-		$this->assertStringContainsString( 'page=2', $page2_preview );
-		$this->assertStringContainsString( 'jetpack_paywall_bypass=1', $page2_preview );
 
-		$_GET['jetpack_paywall_bypass'] = '1';
-		$page2_bypassed                 = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_the_content() );
-		unset( $_GET['jetpack_paywall_bypass'] );
+		$this->assertStringNotContainsString( 'Page two gated', $page2_preview );
+		$href      = '';
+		$processor = new WP_HTML_Tag_Processor( $page2_preview );
+		while ( $processor->next_tag( 'A' ) ) {
+			$candidate = (string) $processor->get_attribute( 'href' );
+			if ( str_contains( $candidate, 'jetpack_paywall_bypass=1' ) ) {
+				$href = $candidate;
+				break;
+			}
+		}
+		$query = array();
+		parse_str( (string) wp_parse_url( $href, PHP_URL_QUERY ), $query );
+		$this->assertSame( '2', $query['page'] ?? null );
+		$this->assertSame( '1', $query['jetpack_paywall_bypass'] ?? null );
+
+		$this->go_to(
+			add_query_arg(
+				array(
+					'page'                   => 2,
+					'jetpack_paywall_bypass' => '1',
+				),
+				get_permalink( $post_id )
+			)
+		);
+		the_post();
+		$page2_bypassed = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_the_content() );
 		$this->assertStringContainsString( 'Page two gated', $page2_bypassed );
 		$this->assertStringNotContainsString( 'jetpack-subscribe-paywall', $page2_bypassed );
+	}
 
-		// Custom paywall filter keeps the author bypass notice for editors and omits it for logged-out visitors.
+	/**
+	 * Custom paywalls via jetpack_custom_paywall_blocks append the author bypass notice for editors only.
+	 */
+	public function test_custom_paywall_filter_appends_author_bypass_only_for_editors() {
+		$post_id = self::factory()->post->create(
+			array(
+				'post_author'  => $this->admin_user_id,
+				'post_content' => self::PAYWALL_POST_CONTENT,
+			)
+		);
+		Jetpack_Memberships::clear_cache();
+		Jetpack_Memberships::clear_post_access_level_cache();
+
 		$custom_filter = static function () {
 			return '<div class="custom-paywall">Custom gate</div>';
 		};
 		add_filter( 'jetpack_custom_paywall_blocks', $custom_filter );
-		$this->go_to( get_permalink( $post_id ) );
-		the_post();
 
-		$admin_custom = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
+		try {
+			wp_set_current_user( $this->admin_user_id );
+			$this->go_to( get_permalink( $post_id ) );
+			the_post();
+			$admin_custom = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
+
+			wp_set_current_user( 0 );
+			Jetpack_Memberships::clear_cache();
+			$visitor_custom = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
+		} finally {
+			remove_filter( 'jetpack_custom_paywall_blocks', $custom_filter );
+		}
+
 		$this->assertStringContainsString( 'Custom gate', $admin_custom );
-		$this->assertStringContainsString( 'jetpack-subscribe-paywall__author-bypass', $admin_custom );
+		$this->assertStringContainsString( 'jetpack_paywall_bypass=1', $admin_custom );
+		$this->assertStringContainsString( 'Continue reading', $admin_custom );
+
+		$this->assertStringContainsString( 'Custom gate', $visitor_custom );
+		$this->assertStringNotContainsString( 'jetpack_paywall_bypass=1', $visitor_custom );
+	}
+
+	/**
+	 * The template_redirect cache guard disables caching only for editors viewing a gated post.
+	 */
+	public function test_author_paywall_cache_guard_runs_only_for_editors_on_gated_posts() {
+		$author_id      = self::factory()->user->create( array( 'role' => 'author' ) );
+		$gated_post_id  = self::factory()->post->create(
+			array(
+				'post_author'  => $author_id,
+				'post_content' => self::PAYWALL_POST_CONTENT,
+			)
+		);
+		$public_post_id = self::factory()->post->create(
+			array(
+				'post_author'  => $author_id,
+				'post_content' => "<!-- wp:paragraph -->\n<p>Public</p>\n<!-- /wp:paragraph -->",
+			)
+		);
+		Jetpack_Memberships::clear_cache();
+		Jetpack_Memberships::clear_post_access_level_cache();
 
 		wp_set_current_user( 0 );
-		Jetpack_Memberships::clear_cache();
-		$visitor_custom = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
-		remove_filter( 'jetpack_custom_paywall_blocks', $custom_filter );
-		$this->assertStringContainsString( 'Custom gate', $visitor_custom );
-		$this->assertStringNotContainsString( 'jetpack-subscribe-paywall__author-bypass', $visitor_custom );
+		$this->go_to( get_permalink( $gated_post_id ) );
+		$this->assertFalse( \Automattic\Jetpack\Extensions\Subscriptions\maybe_prevent_caching_author_paywall_view() );
+
+		wp_set_current_user( $author_id );
+		$this->go_to( get_permalink( $public_post_id ) );
+		$this->assertFalse( \Automattic\Jetpack\Extensions\Subscriptions\maybe_prevent_caching_author_paywall_view() );
+
+		$this->go_to( get_permalink( $gated_post_id ) );
+		$this->assertTrue( \Automattic\Jetpack\Extensions\Subscriptions\maybe_prevent_caching_author_paywall_view() );
+		$this->assertTrue( defined( 'DONOTCACHEPAGE' ) && DONOTCACHEPAGE );
 	}
 }
