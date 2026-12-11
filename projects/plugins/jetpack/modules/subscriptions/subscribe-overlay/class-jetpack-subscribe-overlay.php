@@ -22,6 +22,13 @@ class Jetpack_Subscribe_Overlay {
 	private static $instance;
 
 	/**
+	 * Pre-rendered HTML for the overlay template part.
+	 *
+	 * @var string|null
+	 */
+	private $rendered_template_part = null;
+
+	/**
 	 * Jetpack_Subscribe_Overlay instance init.
 	 */
 	public static function init() {
@@ -39,7 +46,8 @@ class Jetpack_Subscribe_Overlay {
 	 */
 	public function __construct() {
 		if ( get_option( 'jetpack_subscribe_overlay_enabled', false ) ) {
-			add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+			// Render before stored block styles flush (wp_enqueue_scripts priority 10 on block themes, wp_footer priority 1 on classic).
+			add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ), 5 );
 			add_action( 'wp_footer', array( $this, 'add_subscribe_overlay_to_frontend' ) );
 		}
 
@@ -142,15 +150,37 @@ HTML;
 	}
 
 	/**
-	 * Enqueues JS to load overlay.
+	 * Enqueues overlay assets and pre-renders the template part before stored block styles flush.
 	 *
 	 * @return void
 	 */
 	public function enqueue_assets() {
+		$this->rendered_template_part = null;
+
 		if ( $this->should_user_see_overlay() ) {
 			wp_enqueue_style( 'subscribe-overlay-css', plugins_url( 'subscribe-overlay.css', __FILE__ ), array(), JETPACK__VERSION );
+			if ( current_theme_supports( 'disable-layout-styles' ) ) {
+				wp_add_inline_style( 'subscribe-overlay-css', '.jetpack-subscribe-overlay__content { max-width: 400px; }' );
+			}
 			wp_enqueue_script( 'subscribe-overlay-js', plugins_url( 'subscribe-overlay.js', __FILE__ ), array( 'wp-dom-ready' ), JETPACK__VERSION, true );
+			$this->rendered_template_part = $this->render_template_part();
 		}
+	}
+
+	/**
+	 * Renders the overlay block template part to a string.
+	 *
+	 * @return string
+	 */
+	private function render_template_part() {
+		ob_start();
+		try {
+			block_template_part( self::BLOCK_TEMPLATE_PART_SLUG );
+		} finally {
+			$content = ob_get_clean();
+		}
+
+		return is_string( $content ) ? $content : '';
 	}
 
 	/**
@@ -159,7 +189,11 @@ HTML;
 	 * @return void
 	 */
 	public function add_subscribe_overlay_to_frontend() {
-		if ( $this->should_user_see_overlay() ) { ?>
+		$content                      = $this->rendered_template_part;
+		$this->rendered_template_part = null;
+
+		if ( $this->should_user_see_overlay() ) {
+			?>
 					<div class="jetpack-subscribe-overlay">
 						<div class="jetpack-subscribe-overlay__close">
 							<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
@@ -167,7 +201,14 @@ HTML;
 							</svg>
 						</div>
 						<div class="jetpack-subscribe-overlay__content">
-							<?php block_template_part( self::BLOCK_TEMPLATE_PART_SLUG ); ?>
+							<?php
+							if ( null !== $content ) {
+								// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Rendered by block_template_part().
+								echo $content;
+							} else {
+								block_template_part( self::BLOCK_TEMPLATE_PART_SLUG );
+							}
+							?>
 						</div>
 					</div>
 			<?php
