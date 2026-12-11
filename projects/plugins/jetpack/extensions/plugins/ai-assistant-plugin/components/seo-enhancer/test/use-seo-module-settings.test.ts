@@ -37,6 +37,12 @@ describe( 'useSeoModuleSettings', () => {
 			expect.objectContaining( { path, data: { ai_seo_enhancer_enabled: true } } )
 		);
 		expect( result.current.isEnabled ).toBe( true );
+		expect( select( noticesStore ).getNotices() ).toEqual( [
+			expect.objectContaining( {
+				status: 'success',
+				content: 'Auto Generate is on for every post.',
+			} ),
+		] );
 	} );
 
 	it.each( [

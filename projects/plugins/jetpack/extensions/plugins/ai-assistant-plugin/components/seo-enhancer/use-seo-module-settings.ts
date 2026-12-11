@@ -24,7 +24,7 @@ export const useSeoModuleSettings = () => {
 	const isToggling = useSelect( select => select( store ).isTogglingAutoEnhance(), [] );
 	const setIsToggling = useDispatch( store ).setIsTogglingAutoEnhance;
 	const setIsEnabled = useDispatch( store ).setIsAutoEnhanceEnabled;
-	const { createErrorNotice } = useDispatch( noticesStore );
+	const { createErrorNotice, createSuccessNotice } = useDispatch( noticesStore );
 
 	const toggleEnhancer = useCallback(
 		async ( { placement }: { placement: string } ) => {
@@ -47,11 +47,18 @@ export const useSeoModuleSettings = () => {
 					toggled: ! isEnabled ? 'on' : 'off',
 					placement,
 				} );
+				createSuccessNotice(
+					! isEnabled
+						? __( 'Auto Generate is on for every post.', 'jetpack' )
+						: __( 'Auto Generate is off for every post.', 'jetpack' ),
+					{ type: 'snackbar', id: 'jetpack-seo-auto-generate' }
+				);
 				return true;
 			} catch ( error ) {
 				setIsEnabled( isEnabled );
 				createErrorNotice( __( 'Couldn’t change Auto Generate. Please try again.', 'jetpack' ), {
 					type: 'snackbar',
+					id: 'jetpack-seo-auto-generate',
 				} );
 				debug( 'Error toggling SEO enhancer', error );
 				tracks.recordEvent( 'jetpack_seo_enhancer_toggle_error', {
@@ -64,7 +71,7 @@ export const useSeoModuleSettings = () => {
 				setIsToggling( false );
 			}
 		},
-		[ isEnabled, setIsEnabled, setIsToggling, tracks, createErrorNotice ]
+		[ isEnabled, setIsEnabled, setIsToggling, tracks, createErrorNotice, createSuccessNotice ]
 	);
 
 	return {
