@@ -1255,6 +1255,33 @@ describe( 'admin shell turned-off features', () => {
 		}
 	} );
 
+	it( 'titles the tab after the panel heading while a page is off', async () => {
+		const data = document.getElementById( 'wp-script-module-data-@automattic/jetpack-admin-shell' );
+		const config = JSON.parse( data.textContent );
+		config.members[ 'guest-b' ] = {
+			...config.members[ 'guest-b' ],
+			title: 'B',
+			adminTitle: 'B ‹ Site — WordPress',
+		};
+		data.textContent = JSON.stringify( config );
+		for ( const args of document.addEventListener.mock.calls ) {
+			document.removeEventListener( ...args );
+		}
+		// The shell reads the host's title from the document it boots on.
+		document.title = 'Host ‹ Site — WordPress';
+		jest.resetModules();
+		require( '../../../src/admin-shell/index' );
+		mockFeature.on = false;
+
+		open( 'guest-b' );
+		await settle();
+		expect( document.title ).toBe( 'B is turned off ‹ Site — WordPress' );
+		open( 'host' );
+		await settle();
+		expect( document.title ).toBe( 'Host ‹ Site — WordPress' );
+		document.title = '';
+	} );
+
 	// Reloads the shell on a page load that found the host's feature off.
 	const loadHostOff = () => {
 		const data = document.getElementById( 'wp-script-module-data-@automattic/jetpack-admin-shell' );
