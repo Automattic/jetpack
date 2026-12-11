@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Admin shell: Open checkout from Getting Started and return to Settings only once Boost is back on screen, and link back to Boost's own Settings.
+Admin shell: Wait for Boost to be back on screen before opening checkout from Getting Started or returning to Settings.
