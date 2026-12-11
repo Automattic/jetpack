@@ -2187,4 +2187,116 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->assertSame( $should_queue, ! is_wp_error( $result ) );
 		$this->assertSame( $should_queue, ! empty( XMLRPC_Async_Call::$clients ) );
 	}
+
+	/**
+	 * Data provider for pending-verification subscriber paywall rendering.
+	 *
+	 * @return array
+	 */
+	public static function pending_subscriber_paywall_provider() {
+		return array(
+			'paid post with Stripe connected'    => array( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, true, true ),
+			'subscribers-only post'              => array( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS, true, false ),
+			'paid post without Stripe connected' => array( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, false, false ),
+		);
+	}
+
+	/**
+	 * A pending-verification subscriber on a paid post sees the upgrade button alongside the verify reminder,
+	 * while free subscriber-only posts and sites without Stripe keep only the verification wall.
+	 *
+	 * @param string $access_level     Post access level meta value.
+	 * @param bool   $stripe_connected Whether the site has a connected Stripe account.
+	 * @param bool   $expects_upgrade  Whether the upgrade button should render.
+	 * @dataProvider pending_subscriber_paywall_provider
+	 */
+	#[DataProvider( 'pending_subscriber_paywall_provider' )]
+	public function test_pending_subscriber_paywall_offers_upgrade_only_on_paid_posts( $access_level, $stripe_connected, $expects_upgrade ) {
+		$this->setup_jetpack_paid_newsletters();
+		update_option( Jetpack_Memberships::$has_connected_account_option_name, $stripe_connected );
+		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
+		Jetpack_Options::update_option( 'blog_token', 'key.secret' );
+		Jetpack_Options::update_option( 'id', 12345 );
+		if ( ! WP_Block_Type_Registry::get_instance()->is_registered( 'jetpack/subscriptions' ) ) {
+			register_subscription_block();
+		}
+
+		$post_id = self::factory()->post->create(
+			array(
+				'post_content' => self::PAYWALL_POST_CONTENT,
+			)
+		);
+		update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, $access_level );
+		Jetpack_Memberships::clear_cache();
+		Jetpack_Memberships::clear_post_access_level_cache();
+
+		wp_set_current_user( 0 );
+		$_COOKIE[ Jetpack_Token_Subscription_Service::JWT_AUTH_TOKEN_COOKIE_NAME ] = JWT::encode(
+			array(
+				'blog_sub'        => Abstract_Token_Subscription_Service::BLOG_SUB_PENDING,
+				'blog_subscriber' => 'pending@example.com',
+				'subscriptions'   => array(),
+			),
+			'key.secret'
+		);
+
+		$this->go_to( get_permalink( $post_id ) );
+		the_post();
+
+		$rendered = do_blocks( \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content ) );
+
+		$this->assertStringContainsString( 'Free part', $rendered );
+		$this->assertStringNotContainsString( 'Subscriber part', $rendered );
+		$this->assertStringContainsString( 'Head to your inbox and confirm your email address pending@example.com.', $rendered );
+
+		if ( $expects_upgrade ) {
+			$this->assertStringContainsString( 'Upgrade to continue reading', $rendered );
+			$this->assertStringContainsString( 'Upgrade subscription', $rendered );
+			$this->assertStringContainsString( 'data-subscriber_email="pending@example.com"', $rendered );
+			$this->assertStringNotContainsString( 'type="email"', $rendered );
+			$this->assertStringNotContainsString( 'is-not-subscriber', $rendered );
+		} else {
+			$this->assertStringContainsString( 'Confirm your subscription to continue reading', $rendered );
+			$this->assertStringNotContainsString( 'Upgrade subscription', $rendered );
+			$this->assertStringNotContainsString( 'wp-block-jetpack-subscriptions', $rendered );
+		}
+	}
+
+	/**
+	 * Excerpts of gated posts omit the pending-verification paywall instead of leaking it into archives.
+	 */
+	public function test_pending_subscriber_excerpt_omits_paywall() {
+		$this->setup_jetpack_paid_newsletters();
+		Jetpack_Options::update_option( 'blog_token', 'key.secret' );
+		Jetpack_Options::update_option( 'id', 12345 );
+
+		$post_id = self::factory()->post->create(
+			array(
+				'post_content' => "<!-- wp:paragraph -->\n<p>Paid body</p>\n<!-- /wp:paragraph -->",
+				'post_excerpt' => '',
+			)
+		);
+		update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS );
+		Jetpack_Memberships::clear_cache();
+		Jetpack_Memberships::clear_post_access_level_cache();
+
+		wp_set_current_user( 0 );
+		$_COOKIE[ Jetpack_Token_Subscription_Service::JWT_AUTH_TOKEN_COOKIE_NAME ] = JWT::encode(
+			array(
+				'blog_sub'        => Abstract_Token_Subscription_Service::BLOG_SUB_PENDING,
+				'blog_subscriber' => 'pending@example.com',
+				'subscriptions'   => array(),
+			),
+			'key.secret'
+		);
+
+		$this->go_to( get_permalink( $post_id ) );
+		the_post();
+		add_filter( 'the_content', '\\Automattic\\Jetpack\\Extensions\\Subscriptions\\add_paywall', 8 );
+		try {
+			$this->assertSame( '', get_the_excerpt() );
+		} finally {
+			remove_filter( 'the_content', '\\Automattic\\Jetpack\\Extensions\\Subscriptions\\add_paywall', 8 );
+		}
+	}
 }
