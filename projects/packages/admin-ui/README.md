@@ -223,7 +223,7 @@ useEffect( () => {
 
 A hidden dashboard isn't remounted when it's shown again, so data it fetched before it was hidden stays on screen. On `page-shown` for its own page with `stale` set, a dashboard refetches its queries, such as with `queryClient.invalidateQueries()`, rather than remounting.
 
-Every dashboard renders the snackbars of the one `core/notices` store, so the shell keeps a dashboard's snackbars off the others. It tells whose a snackbar is from the dashboard route module that created it, which also catches a save that finishes after the switch. A hidden dashboard's success and info snackbars are dropped; its errors, and snackbars created with `explicitDismiss`, show again when it does. Snackbars created from code outside a route module, such as a classic script, stay with the dashboard on screen.
+Every dashboard renders the snackbars of the one `core/notices` store, so the shell keeps a dashboard's snackbars off the others. It tells whose a snackbar is from the dashboard route module that created it, which also catches a save that finishes after the switch. A hidden dashboard's errors, and snackbars created with `explicitDismiss`, show again when it does; its other snackbars are dropped. Snackbars created from code outside a route module, such as a classic script, stay with the dashboard on screen.
 
 A page whose feature was switched off since the menu was drawn opens to a panel that offers to turn it back on. The panel dispatches neither event, since the dashboard isn't on screen: its next `page-shown` comes once the dashboard is, and its `hiddenFor` counts the time behind the panel.
 

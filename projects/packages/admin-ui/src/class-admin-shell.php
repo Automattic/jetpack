@@ -270,7 +270,7 @@ class Admin_Shell {
 		add_filter(
 			'script_module_data_' . self::CLIENT_MODULE,
 			static function () use ( $config, &$script_data, $host, $members ) {
-				// Its page init registers them after setup, on the same hook. The client reads them to tell whose code is running.
+				// Its page init registers them after setup, on the same hook.
 				$config['members'][ $host ]['routes'] = self::host_routes( $members[ $host ] );
 				// Read as the client config prints, after the page has added its script data.
 				$config['printed'] = array(

@@ -1295,11 +1295,9 @@ describe( 'admin shell notices', () => {
 			.select( notices.store )
 			.getNotices()
 			.map( n => n.content );
-	const fromGuestA = content =>
+	const fromGuestA = ( { status, text, ...options } ) =>
 		fromModule( 'test-guest-a/route', () =>
-			data.dispatch( notices.store ).createNotice( content.status, content.text, {
-				type: 'snackbar',
-			} )
+			data.dispatch( notices.store ).createNotice( status, text, { type: 'snackbar', ...options } )
 		);
 
 	beforeEach( async () => {
@@ -1337,10 +1335,14 @@ describe( 'admin shell notices', () => {
 		await settle();
 		fromGuestA( { status: 'error', text: 'Failed after' } );
 		fromGuestA( { status: 'success', text: 'Saved after' } );
+		fromGuestA( { status: 'info', text: 'Dismiss me', explicitDismiss: true } );
+		fromGuestA( { status: 'error', text: 'Job failed', id: 'job' } );
+		fromGuestA( { status: 'success', text: 'Job retried', id: 'job' } );
 
 		open( 'guest-a' );
 		await settle();
 
-		expect( snackbars() ).toEqual( [ 'Failed before', 'Failed after' ] );
+		expect( snackbars() ).toEqual( [ 'Failed before', 'Failed after', 'Dismiss me' ] );
+		expect( data.select( notices.store ).getNotices().at( -1 ).explicitDismiss ).toBe( true );
 	} );
 } );

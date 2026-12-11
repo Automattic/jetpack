@@ -1,7 +1,6 @@
 /*
- * Every dashboard renders the snackbars of the one `core/notices` store, so a message from one
- * shows on whichever is on screen. A hidden dashboard's snackbars are taken out of the store, and
- * its errors and messages that wait to be dismissed come back when it shows again.
+ * Keep a hidden dashboard's snackbars out of the `core/notices` store every dashboard renders.
+ * See "Admin shell" in the README.
  */
 import { log } from './debug';
 
@@ -39,9 +38,13 @@ export function trackNotices( getVisible, owners ) {
 	// The page whose module made the change being dispatched: its frames are on the stack.
 	const ownerOnStack = () => {
 		const limit = Error.stackTraceLimit;
-		Error.stackTraceLimit = 100; // V8 keeps 10 frames, fewer than wp.data puts between us and the caller.
-		const { stack = '' } = new Error();
-		Error.stackTraceLimit = limit;
+		let stack;
+		try {
+			Error.stackTraceLimit = 100; // V8 keeps 10 frames, fewer than wp.data puts between us and the caller.
+			stack = new Error().stack ?? '';
+		} finally {
+			Error.stackTraceLimit = limit;
+		}
 		for ( const [ url ] of stack.matchAll( FRAME_URL ) ) {
 			const owner = owners.get( withoutQuery( url ) );
 			if ( owner ) {
@@ -53,12 +56,14 @@ export function trackNotices( getVisible, owners ) {
 
 	const park = ( slug, notice ) => {
 		dispatch().removeNotice( notice.id );
+		// A notice replaces the one with its ID, as in the store.
+		const list = ( parked.get( slug ) ?? [] ).filter( n => n.id !== notice.id );
 		if ( ! keeps( notice ) ) {
 			log( 'notices', `dropped ${ slug }'s "${ notice.content }"` );
+			parked.set( slug, list );
 			return;
 		}
 		log( 'notices', `kept ${ slug }'s "${ notice.content }" for when it shows again` );
-		const list = ( parked.get( slug ) ?? [] ).filter( n => n.id !== notice.id );
 		parked.set( slug, [ ...list, notice ] );
 	};
 
