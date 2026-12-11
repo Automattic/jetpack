@@ -204,6 +204,7 @@ class Post_Access_Test extends StatsBaseTestCase {
 				),
 			),
 			'top_posts' => array( 'newsletter' => $rows( 'id' ) ),
+			'utm'       => array( 'top_posts' => array( '0' => $rows( 'id' ) ) ),
 			'plays'     => $rows( 'post_id' ),
 			'posts'     => 3,
 			'comments'  => array(
@@ -230,6 +231,7 @@ class Post_Access_Test extends StatsBaseTestCase {
 					),
 				),
 				'top_posts' => array( 'newsletter' => $kept( 'id' ) ),
+				'utm'       => array( 'top_posts' => array( '0' => $kept( 'id' ) ) ),
 				'plays'     => $kept( 'post_id' ),
 				'posts'     => 3,
 				'comments'  => array( 'most_commented_post' => null ),

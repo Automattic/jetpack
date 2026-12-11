@@ -173,18 +173,41 @@ class Post_Access {
 		}
 
 		$ids = array();
-		foreach ( $rows as $row ) {
-			$ids[] = (int) ( is_object( $row ) ? $row->$id_field ?? 0 : $row[ $id_field ] ?? 0 );
+		foreach ( $rows as $index => $row ) {
+			if ( ! self::is_row_list( $row ) ) {
+				$ids[ $index ] = (int) ( is_object( $row ) ? $row->$id_field ?? 0 : $row[ $id_field ] ?? 0 );
+			}
 		}
 		_prime_post_caches( array_filter( $ids ), false, false );
 
 		$kept = array();
 		foreach ( $rows as $index => $row ) {
-			if ( self::can_view_post_stats( $ids[ $index ] ) ) {
+			if ( ! isset( $ids[ $index ] ) ) {
+				// A map keyed by UTM values "0", "1"... decodes to a list, so its lists arrive here as rows.
+				$kept[] = self::filter_post_list( $row, $id_field );
+			} elseif ( self::can_view_post_stats( $ids[ $index ] ) ) {
 				$kept[] = $row;
 			}
 		}
 
 		return $kept;
+	}
+
+	/**
+	 * Whether a value is a list of rows rather than one row.
+	 *
+	 * @param mixed $value The value.
+	 * @return bool
+	 */
+	private static function is_row_list( $value ): bool {
+		if ( ! is_array( $value ) || array_values( $value ) !== $value ) {
+			return false;
+		}
+		foreach ( $value as $item ) {
+			if ( ! is_array( $item ) && ! is_object( $item ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 }
