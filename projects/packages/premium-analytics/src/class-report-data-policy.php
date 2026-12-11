@@ -43,7 +43,8 @@ class Report_Data_Policy {
 	/**
 	 * The policy the client reads, with its period resolved into windows of site days.
 	 *
-	 * A dimension that cannot be read stays declared and allows nothing, so the limit fails closed.
+	 * A dimension that cannot be read stays declared and allows nothing, and one it does not know
+	 * closes the period, so the limit fails closed.
 	 *
 	 * @since $$next-version$$
 	 *
@@ -91,6 +92,8 @@ class Report_Data_Policy {
 					implode( ', ', $unknown )
 				)
 			);
+
+			$resolved['period'] = array();
 		}
 
 		return $resolved ? $resolved : null;

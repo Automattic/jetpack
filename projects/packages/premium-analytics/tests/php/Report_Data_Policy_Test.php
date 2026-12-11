@@ -173,7 +173,15 @@ class Report_Data_Policy_Test extends BaseTestCase {
 			'an allowed comparison'         => array( array( 'comparison' => true ), null, 0 ),
 			'a withheld comparison'         => array( array( 'comparison' => false ), array( 'comparison' => false ), 0 ),
 			'a comparison of another type'  => array( array( 'comparison' => 'no' ), array( 'comparison' => false ), 1 ),
-			'a dimension it does not know'  => array( array( 'periods' => 'P30D' ), null, 1 ),
+			'a dimension it does not know'  => array( array( 'periods' => 'P30D' ), $closed, 1 ),
+			'period beside an unknown one'  => array(
+				array(
+					'period' => 'P30D',
+					'colour' => 'red',
+				),
+				$closed,
+				1,
+			),
 			'a policy that is not an array' => array( 'P30D', $closed, 1 ),
 		);
 	}

@@ -77,7 +77,7 @@ register_single_report_page(
 
 Each argument is a value, or a callable that returns it and receives the section or the page. `null` sets no limit, and so does a policy with no key.
 
-`Report_Data_Policy::resolve()` reads the policy on each request and resolves `period` into the windows the client reads. A value it cannot read is a `_doing_it_wrong()`, and it is left out rather than opened: a `period` with no readable value allows no day, and the date control then offers today alone.
+`Report_Data_Policy::resolve()` reads the policy on each request and resolves `period` into the windows the client reads. A value it cannot read is a `_doing_it_wrong()`, and it is left out rather than opened: a `period` with no readable value allows no day, and the date control then offers today alone. A key it does not know is reported too, and it closes the `period` whatever else the policy declares.
 
 | Declared on                            | Published as                                                                    |
 | -------------------------------------- | ------------------------------------------------------------------------------- |
