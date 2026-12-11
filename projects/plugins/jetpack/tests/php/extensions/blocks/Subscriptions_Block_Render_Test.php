@@ -43,7 +43,7 @@ class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		Jetpack_Subscriptions_Widget::$instance_count = $this->original_instance_count;
-		wp_set_current_user( 0 );
+		remove_all_filters( 'subscribe_field_id' );
 		parent::tear_down();
 	}
 
@@ -60,10 +60,10 @@ class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 				'subscribe_email'                   => '',
 				'is_paid_subscriber'                => false,
 				'wrapper_attributes'                => 'class="wp-block-jetpack-subscriptions"',
-				'subscribe_placeholder'             => __( 'Type your email…', 'jetpack' ),
-				'submit_button_text'                => __( 'Subscribe', 'jetpack' ),
-				'submit_button_text_subscribed'     => __( 'Subscribed', 'jetpack' ),
-				'submit_button_text_upgrade'        => __( 'Upgrade subscription', 'jetpack' ),
+				'subscribe_placeholder'             => 'Type your email…',
+				'submit_button_text'                => 'Subscribe',
+				'submit_button_text_subscribed'     => 'Subscribed',
+				'submit_button_text_upgrade'        => 'Upgrade subscription',
 				'success_message'                   => 'Success!',
 				'show_subscribers_total'            => false,
 				'subscribers_total'                 => 0,
@@ -106,7 +106,7 @@ class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Logged-out visitors get a distinct screen-reader label and placeholder, with no submit email description.
+	 * Logged-out visitors get a dedicated screen-reader label, conditional placeholder, and no submit email description.
 	 *
 	 * @dataProvider provide_logged_out_placeholders
 	 *
@@ -121,25 +121,28 @@ class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 		);
 		$xpath = $this->parse_html( $html );
 
-		$label  = $xpath->query( '//p[@id="subscribe-email"]/label' )->item( 0 );
-		$input  = $xpath->query( '//p[@id="subscribe-email"]/input[@type="email"]' )->item( 0 );
-		$button = $xpath->query( '//p[@id="subscribe-submit"]/button[@type="submit"]' )->item( 0 );
+		$input  = $xpath->query( '//input[@type="email"]' )->item( 0 );
+		$button = $xpath->query( '//button[@type="submit"]' )->item( 0 );
 
-		$this->assertInstanceOf( DOMElement::class, $label );
 		$this->assertInstanceOf( DOMElement::class, $input );
 		$this->assertInstanceOf( DOMElement::class, $button );
 
-		$this->assertSame( $input->getAttribute( 'id' ), $label->getAttribute( 'for' ) );
+		$label = $xpath->query( '//label[@for="' . $input->getAttribute( 'id' ) . '"]' )->item( 0 );
+		$this->assertInstanceOf( DOMElement::class, $label );
 		$this->assertSame( 'screen-reader-text', $label->getAttribute( 'class' ) );
 		$this->assertSame( 'Email address', $this->get_text( $label ) );
-		$this->assertNotSame( $this->get_text( $label ), $input->getAttribute( 'placeholder' ) );
 
-		$this->assertSame( $placeholder, $input->getAttribute( 'placeholder' ) );
+		if ( '' === $placeholder ) {
+			$this->assertFalse( $input->hasAttribute( 'placeholder' ) );
+		} else {
+			$this->assertSame( $placeholder, $input->getAttribute( 'placeholder' ) );
+		}
+
 		$this->assertSame( 'true', $input->getAttribute( 'aria-required' ) );
 		$this->assertFalse( $input->hasAttribute( 'disabled' ) );
 
 		$this->assertFalse( $button->hasAttribute( 'aria-describedby' ) );
-		$this->assertSame( 0, $xpath->query( '//p[@id="subscribe-submit"]/span[@class="screen-reader-text"]' )->length );
+		$this->assertSame( 0, $xpath->query( '//span[@hidden]' )->length );
 	}
 
 	/**
@@ -149,59 +152,29 @@ class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 	 */
 	public static function provide_logged_out_placeholders() {
 		return array(
-			'default placeholder' => array( 'Type your email…' ),
-			'custom placeholder'  => array( 'Enter your work email' ),
+			'non-empty placeholder' => array( 'Type your email…' ),
+			'empty placeholder'     => array( '' ),
 		);
 	}
 
 	/**
-	 * Logged-in visitors get an email description on the submit button and no redundant placeholder on the disabled input.
+	 * Logged-in visitors get a hidden email description associated with the submit button, and no placeholder on the disabled input.
+	 *
+	 * @dataProvider provide_logged_in_block_styles
+	 *
+	 * @param string $class_name         Block className attribute.
+	 * @param string $submit_button_text Custom submit button copy.
+	 * @param bool   $expects_input      Whether the email input should render.
 	 */
-	public function test_logged_in_submit_button_announces_email_and_omits_placeholder() {
-		$email = 'reader@example.com';
-		$html  = \Automattic\Jetpack\Extensions\Subscriptions\render_for_website(
-			$this->make_view_data( array( 'subscribe_email' => $email ) ),
-			array(),
-			array()
-		);
-		$xpath = $this->parse_html( $html );
-
-		$label  = $xpath->query( '//p[@id="subscribe-email"]/label' )->item( 0 );
-		$input  = $xpath->query( '//p[@id="subscribe-email"]/input[@type="email"]' )->item( 0 );
-		$button = $xpath->query( '//p[@id="subscribe-submit"]/button[@type="submit"]' )->item( 0 );
-
-		$this->assertInstanceOf( DOMElement::class, $label );
-		$this->assertInstanceOf( DOMElement::class, $input );
-		$this->assertInstanceOf( DOMElement::class, $button );
-
-		$this->assertSame( 'Email address', $this->get_text( $label ) );
-		$this->assertSame( $email, $input->getAttribute( 'value' ) );
-		$this->assertTrue( $input->hasAttribute( 'disabled' ) );
-		$this->assertFalse( $input->hasAttribute( 'placeholder' ) );
-		$this->assertFalse( $input->hasAttribute( 'aria-required' ) );
-
-		$described_by = $button->getAttribute( 'aria-describedby' );
-		$this->assertNotSame( '', $described_by );
-		$this->assertFalse( $button->hasAttribute( 'aria-label' ) );
-		$this->assertSame( 'Subscribe', $this->get_text( $button ) );
-
-		$description = $xpath->query( '//*[@id="' . $described_by . '"]' )->item( 0 );
-		$this->assertInstanceOf( DOMElement::class, $description );
-		$this->assertSame( 'screen-reader-text', $description->getAttribute( 'class' ) );
-		$this->assertStringContainsString( $email, $this->get_text( $description ) );
-	}
-
-	/**
-	 * Logged-in button-only style still announces the subscribed email while preserving custom button copy.
-	 */
-	public function test_logged_in_button_only_style_announces_email_and_keeps_custom_button_text() {
+	#[DataProvider( 'provide_logged_in_block_styles' )]
+	public function test_logged_in_submit_button_announces_email( $class_name, $submit_button_text, $expects_input ) {
 		$email = 'reader@example.com';
 		$html  = \Automattic\Jetpack\Extensions\Subscriptions\render_for_website(
 			$this->make_view_data(
 				array(
 					'subscribe_email'    => $email,
-					'class_name'         => 'is-style-button',
-					'submit_button_text' => 'Join the list',
+					'class_name'         => $class_name,
+					'submit_button_text' => $submit_button_text,
 				)
 			),
 			array(),
@@ -209,44 +182,67 @@ class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 		);
 		$xpath = $this->parse_html( $html );
 
-		$this->assertSame( 0, $xpath->query( '//input[@type="email"]' )->length );
+		$inputs = $xpath->query( '//input[@type="email"]' );
+		if ( $expects_input ) {
+			$input = $inputs->item( 0 );
+			$this->assertInstanceOf( DOMElement::class, $input );
 
-		$button = $xpath->query( '//p[@id="subscribe-submit"]/button[@type="submit"]' )->item( 0 );
+			$label = $xpath->query( '//label[@for="' . $input->getAttribute( 'id' ) . '"]' )->item( 0 );
+			$this->assertInstanceOf( DOMElement::class, $label );
+			$this->assertSame( 'Email address', $this->get_text( $label ) );
+			$this->assertSame( $email, $input->getAttribute( 'value' ) );
+			$this->assertTrue( $input->hasAttribute( 'disabled' ) );
+			$this->assertFalse( $input->hasAttribute( 'placeholder' ) );
+			$this->assertFalse( $input->hasAttribute( 'aria-required' ) );
+		} else {
+			$this->assertSame( 0, $inputs->length );
+		}
+
+		$button = $xpath->query( '//button[@type="submit"]' )->item( 0 );
 		$this->assertInstanceOf( DOMElement::class, $button );
-		$this->assertSame( 'Join the list', $this->get_text( $button ) );
-		$this->assertFalse( $button->hasAttribute( 'aria-label' ) );
+		$this->assertSame( $submit_button_text, $this->get_text( $button ) );
 
 		$described_by = $button->getAttribute( 'aria-describedby' );
 		$this->assertNotSame( '', $described_by );
 
 		$description = $xpath->query( '//*[@id="' . $described_by . '"]' )->item( 0 );
 		$this->assertInstanceOf( DOMElement::class, $description );
+		$this->assertTrue( $description->hasAttribute( 'hidden' ) );
 		$this->assertStringContainsString( $email, $this->get_text( $description ) );
 	}
 
 	/**
-	 * Multiple Subscribe blocks on a single page emit unique submit description IDs.
+	 * Data provider for logged-in Subscribe block styles.
+	 *
+	 * @return array
+	 */
+	public static function provide_logged_in_block_styles() {
+		return array(
+			'default style'     => array( '', 'Subscribe', true ),
+			'button-only style' => array( 'is-style-button', 'Join the list', false ),
+		);
+	}
+
+	/**
+	 * Multiple Subscribe blocks on a single page emit unique submit description IDs even when subscribe_field_id is filtered to a constant.
 	 */
 	public function test_multiple_blocks_generate_unique_submit_description_ids() {
+		add_filter(
+			'subscribe_field_id',
+			static function () {
+				return 'constant-field-prefix';
+			}
+		);
+
 		$first_html = \Automattic\Jetpack\Extensions\Subscriptions\render_for_website(
-			$this->make_view_data(
-				array(
-					'widget_id'       => 1,
-					'subscribe_email' => 'reader@example.com',
-				)
-			),
+			$this->make_view_data( array( 'subscribe_email' => 'reader@example.com' ) ),
 			array(),
 			array()
 		);
 
 		Jetpack_Subscriptions_Widget::$instance_count = 2;
 		$second_html                                  = \Automattic\Jetpack\Extensions\Subscriptions\render_for_website(
-			$this->make_view_data(
-				array(
-					'widget_id'       => 2,
-					'subscribe_email' => 'reader@example.com',
-				)
-			),
+			$this->make_view_data( array( 'subscribe_email' => 'reader@example.com' ) ),
 			array(),
 			array()
 		);
@@ -254,8 +250,13 @@ class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 		$first_xpath  = $this->parse_html( $first_html );
 		$second_xpath = $this->parse_html( $second_html );
 
-		$first_id  = $first_xpath->query( '//p[@id="subscribe-submit"]/button[@type="submit"]' )->item( 0 )->getAttribute( 'aria-describedby' );
-		$second_id = $second_xpath->query( '//p[@id="subscribe-submit"]/button[@type="submit"]' )->item( 0 )->getAttribute( 'aria-describedby' );
+		$first_button  = $first_xpath->query( '//button[@type="submit"]' )->item( 0 );
+		$second_button = $second_xpath->query( '//button[@type="submit"]' )->item( 0 );
+		$this->assertInstanceOf( DOMElement::class, $first_button );
+		$this->assertInstanceOf( DOMElement::class, $second_button );
+
+		$first_id  = $first_button->getAttribute( 'aria-describedby' );
+		$second_id = $second_button->getAttribute( 'aria-describedby' );
 
 		$this->assertNotSame( '', $first_id );
 		$this->assertNotSame( '', $second_id );

@@ -922,7 +922,7 @@ function render_for_website( $data, $classes, $styles ) {
 	$button_text           = get_submit_button_text( $data );
 	$show_subscriber_count = $data['show_subscribers_total'] && $data['subscribers_total'] && ! $is_subscribed;
 	$has_logged_in_email   = ! $is_subscribed && ! empty( $data['subscribe_email'] );
-	$submit_description_id = $subscribe_field_id . '-submit-description';
+	$submit_description_id = $form_id . '-submit-description';
 
 	ob_start();
 
@@ -1051,11 +1051,11 @@ function render_for_website( $data, $classes, $styles ) {
 								<?php echo sanitize_submit_text( $button_text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 							</button>
 							<?php if ( $has_logged_in_email ) : ?>
-								<span id="<?php echo esc_attr( $submit_description_id ); ?>" class="screen-reader-text">
+								<span id="<?php echo esc_attr( $submit_description_id ); ?>" hidden>
 									<?php
 									printf(
 										/* translators: %s: logged-in user's email address. */
-										esc_html__( 'Subscribes with your logged-in email: %s', 'jetpack' ),
+										esc_html__( "You'll subscribe with %s, the email you're logged in with.", 'jetpack' ),
 										esc_html( $data['subscribe_email'] )
 									);
 									?>
