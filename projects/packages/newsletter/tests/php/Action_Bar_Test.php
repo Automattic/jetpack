@@ -231,4 +231,43 @@ class Action_Bar_Test extends BaseTestCase {
 			$received_args
 		);
 	}
+
+	/**
+	 * Logged-out subscribe form carries post_id on singular views and omits it elsewhere.
+	 */
+	public function test_logged_out_subscribe_form_includes_post_id_on_singular_post() {
+		$this->published = 2;
+		$post_id         = wp_insert_post(
+			array(
+				'post_title'  => 'Subscribe target post',
+				'post_status' => 'publish',
+			)
+		);
+
+		global $wp_query, $post;
+		$original_query = $wp_query;
+		$original_post  = $post;
+		try {
+			$wp_query              = new \WP_Query();
+			$wp_query->is_singular = true;
+			$wp_query->is_single   = true;
+			$post                  = get_post( $post_id );
+
+			$singular_html = $this->render();
+
+			$wp_query = new \WP_Query();
+			$post     = null;
+
+			$archive_html = $this->render();
+		} finally {
+			$wp_query = $original_query;
+			$post     = $original_post;
+		}
+
+		$this->assertStringContainsString(
+			'<input type="hidden" name="post_id" value="' . $post_id . '" />',
+			$singular_html
+		);
+		$this->assertStringNotContainsString( 'name="post_id"', $archive_html );
+	}
 }

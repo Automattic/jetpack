@@ -873,6 +873,13 @@ class Action_Bar {
 											<input type="hidden" name="blog_id" value="<?php echo esc_attr( (string) $site_id ); ?>" />
 											<input type="hidden" name="source" value="<?php echo esc_url( $referer ); ?>" />
 											<input type="hidden" name="sub-type" value="actionbar-follow" />
+											<?php
+											if ( $post_id > 0 ) {
+												?>
+												<input type="hidden" name="post_id" value="<?php echo esc_attr( (string) $post_id ); ?>" />
+												<?php
+											}
+											?>
 											<?php wp_nonce_field( 'blogsub_subscribe_' . $site_id, '_wpnonce', false, true ); ?>
 											<button type="submit" class="actnbr-button"><?php esc_html_e( 'Sign me up', 'jetpack-newsletter' ); ?></button>
 										</form>
