@@ -32,3 +32,167 @@ function render_implementation( $attr, $content ) {
 
 	return $content;
 }
+
+/**
+ * Render Blogging Prompt block for email.
+ *
+ * Displays the prompt label (when shown) as a heading followed by the prompt
+ * text in a quote block, omitting gravatars and response links that break in
+ * email clients.
+ *
+ * @since $$next-version$$
+ *
+ * @param string $block_content     The original block HTML content.
+ * @param array  $parsed_block      The parsed block data including attributes.
+ * @param object $rendering_context Email rendering context.
+ *
+ * @return string
+ */
+function render_email_implementation( $block_content, array $parsed_block, $rendering_context ) {
+	if (
+		! class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Text' ) ||
+		! class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Quote' )
+	) {
+		return '';
+	}
+
+	$attrs      = is_array( $parsed_block['attrs'] ?? null ) ? $parsed_block['attrs'] : array();
+	$show_label = false !== ( $attrs['showLabel'] ?? true );
+
+	$extracted    = extract_email_prompt_fields( (string) $block_content );
+	$prompt_label = $show_label ? sanitize_email_prompt_text( $extracted['label'] ?? ( $attrs['promptLabel'] ?? '' ) ) : '';
+	$prompt_text  = sanitize_email_prompt_text( $extracted['text'] ?? ( $attrs['promptText'] ?? '' ) );
+
+	if ( '' === $prompt_text ) {
+		return '';
+	}
+
+	$text_renderer  = new \Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Text();
+	$quote_renderer = new \Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Quote();
+
+	$outer_email_attrs = is_array( $parsed_block['email_attrs'] ?? null ) ? $parsed_block['email_attrs'] : array();
+	$inner_email_attrs = array_diff_key( $outer_email_attrs, array_flip( array( 'margin-top' ) ) );
+
+	$output = '';
+
+	if ( '' !== $prompt_label ) {
+		$heading_html  = sprintf( '<h4 class="wp-block-heading">%s</h4>', esc_html( $prompt_label ) );
+		$heading_block = array(
+			'blockName'   => 'core/heading',
+			'attrs'       => array( 'level' => 4 ),
+			'email_attrs' => $outer_email_attrs,
+		);
+		$output       .= $text_renderer->render( $heading_html, $heading_block, $rendering_context );
+	}
+
+	$paragraph_html     = sprintf( '<p>%s</p>', esc_html( $prompt_text ) );
+	$paragraph_block    = array(
+		'blockName'   => 'core/paragraph',
+		'attrs'       => array(),
+		'email_attrs' => $inner_email_attrs,
+	);
+	$rendered_paragraph = $text_renderer->render( $paragraph_html, $paragraph_block, $rendering_context );
+
+	if ( '' === $prompt_label ) {
+		$quote_email_attrs = $outer_email_attrs;
+	} else {
+		$quote_email_attrs = $inner_email_attrs;
+		$theme_styles      = is_object( $rendering_context ) && method_exists( $rendering_context, 'get_theme_styles' )
+			? (array) $rendering_context->get_theme_styles()
+			: array();
+		$block_gap         = $theme_styles['spacing']['blockGap'] ?? '';
+		if ( is_string( $block_gap ) && '' !== trim( $block_gap ) ) {
+			$quote_email_attrs['margin-top'] = $block_gap;
+		}
+	}
+
+	$quote_html  = '<blockquote class="wp-block-quote">' . $rendered_paragraph . '</blockquote>';
+	$quote_block = array(
+		'blockName'   => 'core/quote',
+		'attrs'       => array(),
+		'email_attrs' => $quote_email_attrs,
+	);
+	$output     .= $quote_renderer->render( $quote_html, $quote_block, $rendering_context );
+
+	return $output;
+}
+
+/**
+ * Extract the saved prompt label and text HTML from block markup.
+ *
+ * Both attributes use `source: "html"` in block.json, so parse_blocks() leaves
+ * them in the saved markup rather than in $parsed_block['attrs'].
+ *
+ * @since $$next-version$$
+ *
+ * @param string $block_content Saved block HTML.
+ * @return array{label: ?string, text: ?string}
+ */
+function extract_email_prompt_fields( $block_content ) {
+	$fields = array(
+		'label' => null,
+		'text'  => null,
+	);
+
+	if ( '' === trim( $block_content ) || ! class_exists( '\DOMDocument' ) ) {
+		return $fields;
+	}
+
+	$previous_libxml_state = libxml_use_internal_errors( true );
+	$dom                   = new \DOMDocument();
+	$loaded                = $dom->loadHTML( '<?xml encoding="UTF-8"><div>' . $block_content . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD );
+	libxml_clear_errors();
+	libxml_use_internal_errors( $previous_libxml_state );
+
+	if ( ! $loaded ) {
+		return $fields;
+	}
+
+	$xpath = new \DOMXPath( $dom );
+	$map   = array(
+		'label' => 'jetpack-blogging-prompt__label',
+		'text'  => 'jetpack-blogging-prompt__text',
+	);
+
+	foreach ( $map as $key => $class_name ) {
+		$nodes = $xpath->query( "//*[contains(concat(' ', normalize-space(@class), ' '), ' {$class_name} ')]" );
+		if ( $nodes && $nodes->length > 0 ) {
+			$element = $nodes->item( 0 );
+			if ( $element instanceof \DOMElement ) {
+				$inner_html = '';
+				foreach ( $element->childNodes as $child ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+					$saved = $dom->saveHTML( $child );
+					if ( is_string( $saved ) ) {
+						$inner_html .= $saved;
+					}
+				}
+				$fields[ $key ] = $inner_html;
+			}
+		}
+	}
+
+	return $fields;
+}
+
+/**
+ * Convert extracted prompt markup or attribute text into trimmed plain text.
+ *
+ * Strips tags before decoding entities so escaped angle brackets (such as
+ * `1 &lt; 2`) survive without being mistaken for HTML tags.
+ *
+ * @since $$next-version$$
+ *
+ * @param mixed $value Raw HTML or string value.
+ * @return string
+ */
+function sanitize_email_prompt_text( $value ) {
+	if ( ! is_string( $value ) ) {
+		return '';
+	}
+
+	$plain = wp_strip_all_tags( $value );
+	$plain = html_entity_decode( $plain, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	$plain = trim( str_replace( "\xc2\xa0", ' ', $plain ) );
+
+	return $plain;
+}

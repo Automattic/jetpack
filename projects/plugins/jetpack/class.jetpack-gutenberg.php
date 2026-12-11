@@ -134,7 +134,6 @@ class Jetpack_Gutenberg {
 	 */
 	private static $lazy_blocks = array(
 		'blog-stats',
-		'blogging-prompt',
 		'business-hours',
 		'eventbrite',
 		'gif',
