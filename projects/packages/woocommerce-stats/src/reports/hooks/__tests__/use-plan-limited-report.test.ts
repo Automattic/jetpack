@@ -43,7 +43,6 @@ describe( 'usePlanLimitedReport', () => {
 
 		expect( result.current.message ).toEqual( {
 			icon: 'jpa/lock',
-			title: 'Locked',
 			badge: 'Unlock',
 			description,
 			action: { label: 'Upgrade', onClick: expect.any( Function ) },

@@ -57,7 +57,6 @@ export function planRefusalMessage( error: unknown ): ReportMessage | undefined 
 
 	return {
 		icon: 'jpa/lock',
-		title: __( 'Locked', 'jetpack-woocommerce-stats-pkg' ),
 		badge: __( 'Unlock', 'jetpack-woocommerce-stats-pkg' ),
 		description: describePlanRefusal( error ),
 		// Leads nowhere for now: the upgrade URL has no source yet.
