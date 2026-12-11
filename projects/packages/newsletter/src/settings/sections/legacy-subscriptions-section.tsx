@@ -14,6 +14,7 @@ import { Card, Text } from '@wordpress/ui';
 import { SUBSCRIPTIONS_SECTION_ID } from '../anchors';
 import { Toggle, ToggleWithEditorLink } from '../components/toggle';
 import { getNewsletterScriptData } from '../script-data';
+import { shouldShowCommentModalSetting } from './subscriptions-section';
 import type { NewsletterSettings } from '../types';
 import type { JSX } from 'react';
 
@@ -265,8 +266,7 @@ export function LegacySubscriptionsSection( {
 									children: [
 										'stb_enabled',
 										'stc_enabled',
-										// Simple sites omit module activation keys; Comments is always on there.
-										...( isSimpleSite() || Boolean( data.comments )
+										...( shouldShowCommentModalSetting( data )
 											? [ 'jetpack_verbum_subscription_modal' ]
 											: [] ),
 									],

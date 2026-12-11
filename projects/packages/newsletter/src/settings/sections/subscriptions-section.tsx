@@ -3,7 +3,7 @@
  */
 import analytics from '@automattic/jetpack-analytics';
 import CheckboxCard, { CheckboxCardGrid } from '@automattic/jetpack-components/checkbox-card';
-import { getAdminUrl, getSiteType, isSimpleSite } from '@automattic/jetpack-script-data';
+import { getAdminUrl, getSiteType, isSimpleSite, isWoASite } from '@automattic/jetpack-script-data';
 import { ToggleControl } from '@wordpress/components';
 import { useCallback } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
@@ -41,6 +41,23 @@ const PLACEMENT_SLUG_BY_KEY: Record< string, string > = {
 // The Action Bar is a WordPress.com Simple feature, so its documentation only
 // exists on the WordPress.com support site.
 const ACTION_BAR_SUPPORT_URL = 'https://wordpress.com/support/action-bar/';
+
+/**
+ * Whether the post-comment subscription modal setting applies to this site.
+ *
+ * The modal only runs on WordPress.com Simple (when Verbum commenting is on)
+ * and WordPress.com Atomic (WoA) sites (when the Comments module is active).
+ * Self-hosted Jetpack sites do not read `jetpack_verbum_subscription_modal`.
+ *
+ * @param {NewsletterSettings} data - Current newsletter settings payload.
+ * @return {boolean} True when the post-comment modal toggle should be shown.
+ */
+export function shouldShowCommentModalSetting( data: NewsletterSettings ): boolean {
+	if ( isSimpleSite() ) {
+		return data.enable_verbum_commenting !== false;
+	}
+	return isWoASite() && Boolean( data.comments );
+}
 
 interface SubscriptionsSectionProps {
 	data: NewsletterSettings;
@@ -213,8 +230,7 @@ export function SubscriptionsSection( {
 		( next: boolean ) => onChange( { jetpack_verbum_subscription_modal: next } ),
 		[ onChange ]
 	);
-	// Simple sites omit module activation keys from v1.4 settings; Comments is always on there.
-	const isCommentsActive = isSimpleSite() || Boolean( data.comments );
+	const showCommentModalSetting = shouldShowCommentModalSetting( data );
 	// The label reads positively, the option stores "hidden" — hence the negation.
 	const handleActionBarToggle = useCallback(
 		( next: boolean ) => onChange( { wpcom_hide_action_bar: ! next } ),
@@ -369,7 +385,7 @@ export function SubscriptionsSection( {
 											'jetpack-newsletter'
 										) }
 									/>
-									{ isCommentsActive && (
+									{ showCommentModalSetting && (
 										<ToggleControl
 											__nextHasNoMarginBottom
 											checked={ Boolean( data.jetpack_verbum_subscription_modal ) }

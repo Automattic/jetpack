@@ -8,6 +8,7 @@
 export interface NewsletterSettings {
 	subscriptions: boolean;
 	comments?: boolean;
+	enable_verbum_commenting?: boolean;
 	stb_enabled: boolean;
 	stc_enabled: boolean;
 	jetpack_verbum_subscription_modal?: boolean;
