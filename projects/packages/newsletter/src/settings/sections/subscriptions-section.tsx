@@ -44,10 +44,7 @@ const ACTION_BAR_SUPPORT_URL = 'https://wordpress.com/support/action-bar/';
 
 /**
  * Whether the post-comment subscription modal setting applies to this site.
- *
- * The modal only runs on WordPress.com Simple (when Verbum commenting is on)
- * and WordPress.com Atomic (WoA) sites (when the Comments module is active).
- * Self-hosted Jetpack sites do not read `jetpack_verbum_subscription_modal`.
+ * Only Simple and WoA read `jetpack_verbum_subscription_modal`; self-hosted sites do not.
  *
  * @param {NewsletterSettings} data - Current newsletter settings payload.
  * @return {boolean} True when the post-comment modal toggle should be shown.
