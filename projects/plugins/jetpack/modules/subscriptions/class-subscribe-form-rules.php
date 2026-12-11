@@ -1,6 +1,6 @@
 <?php
 /**
- * Rules for the subscribe forms that show by themselves: when they open and how long they stay away once closed.
+ * Rules for the subscribe forms that show by themselves: when they open, on which posts, and how long they stay away once closed.
  *
  * @package automattic/jetpack-subscriptions
  */
@@ -12,6 +12,7 @@ use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Status\Host;
 use WP_Error;
+use WP_Term;
 
 /**
  * Each form keeps its rules in one array option. The defaults reproduce the form's fixed behaviour.
@@ -33,16 +34,43 @@ class Subscribe_Form_Rules {
 	const MAX_DELAY = 3600;
 
 	/**
+	 * `include` limits a form to posts with one of the chosen terms; `exclude` keeps it off them.
+	 */
+	const TERM_MODES = array( 'include', 'exclude' );
+
+	/**
+	 * The rule groups a form can take, by the fields that make them up. A form has a group when its defaults hold its fields.
+	 */
+	const GROUPS = array(
+		'timing'  => array( 'delay', 'scroll' ),
+		'dismiss' => array( 'dismiss_wait' ),
+		'where'   => array( 'terms' ),
+	);
+
+	/**
+	 * Where a form shows with no term rules: everywhere. `terms` holds at most one rule per taxonomy,
+	 * each with `taxonomy`, `mode` and `ids`.
+	 */
+	const WHERE_DEFAULTS = array(
+		'terms' => array(),
+	);
+
+	/**
 	 * The forms that take rules, with their option and the rules they follow today.
 	 */
 	const FORMS = array(
-		'overlay' => array(
+		'overlay'         => array(
 			'option'   => 'jetpack_subscribe_overlay_rules',
 			'defaults' => array(
 				'delay'        => 0,
 				'scroll'       => null,
 				'dismiss_wait' => 'session',
 			),
+		),
+		// Always on screen with no close control, so only "where" applies.
+		'floating_button' => array(
+			'option'   => 'jetpack_subscribe_floating_button_rules',
+			'defaults' => self::WHERE_DEFAULTS,
 		),
 	);
 
@@ -132,6 +160,74 @@ class Subscribe_Form_Rules {
 	}
 
 	/**
+	 * Whether a form takes a group of rules.
+	 *
+	 * @param string $form  Form key.
+	 * @param string $group Key of GROUPS.
+	 * @return bool
+	 */
+	public static function has_group( $form, $group ) {
+		return array_key_exists( self::GROUPS[ $group ][0], self::get_defaults( $form ) );
+	}
+
+	/**
+	 * Whether the form's category and tag rules let it show on the page being viewed.
+	 *
+	 * @param string $form Form key.
+	 * @return bool
+	 */
+	public static function shows_on_current_page( $form ) {
+		if ( ! self::has_group( $form, 'where' ) ) {
+			return true;
+		}
+
+		$post_id = is_singular( 'post' ) ? (int) get_queried_object_id() : 0;
+
+		return self::post_matches( self::get_effective( $form ), $post_id );
+	}
+
+	/**
+	 * Whether a post passes the term rules. When several are set, it must pass each.
+	 *
+	 * @param array $rules   Rules with the `where` fields.
+	 * @param int   $post_id Post, or 0 for a page that is not a single post, which no `include` rule matches.
+	 * @return bool
+	 */
+	public static function post_matches( array $rules, $post_id ) {
+		foreach ( $rules['terms'] as $rule ) {
+			// A rule on a taxonomy that is no longer registered, say after its plugin was switched off, sets no limit.
+			if ( ! taxonomy_exists( $rule['taxonomy'] ) ) {
+				continue;
+			}
+
+			// Deleted terms drop out, so an Include rule whose terms are all gone sets no limit rather than matching nothing.
+			$ids = self::existing_term_ids( $rule['taxonomy'], $rule['ids'] );
+			if ( ! $ids ) {
+				continue;
+			}
+
+			$has_term = $post_id && has_term( self::with_children( $rule['taxonomy'], $ids ), $rule['taxonomy'], $post_id );
+			if ( ( 'include' === $rule['mode'] ) !== $has_term ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Whether rules can use a taxonomy: a public one on posts, which the dialog can list over REST.
+	 *
+	 * @param string $taxonomy Taxonomy name.
+	 * @return bool
+	 */
+	public static function is_usable_taxonomy( $taxonomy ) {
+		$object = get_taxonomy( $taxonomy );
+
+		return $object && $object->public && $object->show_in_rest && is_object_in_taxonomy( 'post', $taxonomy );
+	}
+
+	/**
 	 * Merge a change into the saved rules and validate the result, ready to save.
 	 *
 	 * @param string $form  Form key.
@@ -144,8 +240,26 @@ class Subscribe_Form_Rules {
 		}
 
 		$known = array_intersect_key( $value, self::get_defaults( $form ) );
+		$saved = self::get_saved( $form );
+		$rules = self::normalize( array_merge( $saved, $known ) );
 
-		return self::normalize( array_merge( self::get_saved( $form ), $known ) );
+		// Only taxonomies new to the rules are checked, so a saved rule on a taxonomy that has since gone never blocks saving.
+		if ( ! is_wp_error( $rules ) && isset( $known['terms'] ) ) {
+			$saved_taxonomies = is_array( $saved['terms'] ?? null ) ? array_column( $saved['terms'], 'taxonomy' ) : array();
+			foreach ( $rules['terms'] as $i => $rule ) {
+				if ( ! in_array( $rule['taxonomy'], $saved_taxonomies, true ) && ! self::is_usable_taxonomy( $rule['taxonomy'] ) ) {
+					/* translators: %s is a taxonomy name, such as post_tag. */
+					return new WP_Error( 'invalid_param', esc_html( sprintf( __( 'The rules cannot use the taxonomy %s: it must be public and used by posts.', 'jetpack' ), $rule['taxonomy'] ) ) );
+				}
+
+				// Deleted terms are dropped; a taxonomy that is gone keeps its IDs, since they cannot be checked.
+				if ( taxonomy_exists( $rule['taxonomy'] ) ) {
+					$rules['terms'][ $i ]['ids'] = self::existing_term_ids( $rule['taxonomy'], $rule['ids'] );
+				}
+			}
+		}
+
+		return $rules;
 	}
 
 	/**
@@ -222,40 +336,144 @@ class Subscribe_Form_Rules {
 			return self::get_defaults( $form );
 		}
 
-		$rules = self::normalize( array_merge( self::get_defaults( $form ), $saved ) );
+		$rules = self::normalize( array_merge( self::get_defaults( $form ), array_intersect_key( $saved, self::get_defaults( $form ) ) ) );
 
 		return is_wp_error( $rules ) ? self::get_defaults( $form ) : $rules;
 	}
 
 	/**
-	 * Validate a complete set of rules.
+	 * Validate a complete set of rules, group by group.
 	 *
-	 * @param array $rules Every rule of the form.
+	 * @param array $rules Every rule of the form, and nothing else.
 	 * @return array|WP_Error
 	 */
 	private static function normalize( array $rules ) {
-		$delay  = self::to_optional_int( $rules['delay'], 0, self::MAX_DELAY );
-		$scroll = self::to_optional_int( $rules['scroll'], 0, 100 );
+		if ( array_key_exists( 'delay', $rules ) ) {
+			$delay  = self::to_optional_int( $rules['delay'], 0, self::MAX_DELAY );
+			$scroll = self::to_optional_int( $rules['scroll'], 0, 100 );
 
-		if ( false === $delay ) {
-			/* translators: %d is the longest delay allowed, in seconds. */
-			return new WP_Error( 'invalid_param', esc_html( sprintf( __( 'The delay must be a whole number of seconds from 0 to %d.', 'jetpack' ), self::MAX_DELAY ) ) );
+			if ( false === $delay ) {
+				/* translators: %d is the longest delay allowed, in seconds. */
+				return new WP_Error( 'invalid_param', esc_html( sprintf( __( 'The delay must be a whole number of seconds from 0 to %d.', 'jetpack' ), self::MAX_DELAY ) ) );
+			}
+			if ( false === $scroll ) {
+				return new WP_Error( 'invalid_param', esc_html__( 'The scroll depth must be a whole percentage from 0 to 100.', 'jetpack' ) );
+			}
+			if ( null === $delay && null === $scroll ) {
+				return new WP_Error( 'invalid_param', esc_html__( 'Set a delay, a scroll depth or both, so the form can open.', 'jetpack' ) );
+			}
+			$rules['delay']  = $delay;
+			$rules['scroll'] = $scroll;
 		}
-		if ( false === $scroll ) {
-			return new WP_Error( 'invalid_param', esc_html__( 'The scroll depth must be a whole percentage from 0 to 100.', 'jetpack' ) );
-		}
-		if ( null === $delay && null === $scroll ) {
-			return new WP_Error( 'invalid_param', esc_html__( 'Set a delay, a scroll depth or both, so the form can open.', 'jetpack' ) );
-		}
-		if ( ! in_array( $rules['dismiss_wait'], self::DISMISS_WAITS, true ) ) {
+
+		if ( array_key_exists( 'dismiss_wait', $rules ) && ! in_array( $rules['dismiss_wait'], self::DISMISS_WAITS, true ) ) {
 			return new WP_Error( 'invalid_param', esc_html__( 'The wait after closing must be session, day, week, month or forever.', 'jetpack' ) );
 		}
 
-		return array(
-			'delay'        => $delay,
-			'scroll'       => $scroll,
-			'dismiss_wait' => $rules['dismiss_wait'],
+		if ( array_key_exists( 'terms', $rules ) ) {
+			$terms = self::to_term_rules( $rules['terms'] );
+			if ( false === $terms ) {
+				return new WP_Error( 'invalid_param', esc_html__( 'Each term rule needs a taxonomy, a mode of include or exclude, and a list of term IDs, with one rule per taxonomy.', 'jetpack' ) );
+			}
+			$rules['terms'] = $terms;
+		}
+
+		return $rules;
+	}
+
+	/**
+	 * Read the list of term rules.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return array|false The rules, or false when invalid.
+	 */
+	private static function to_term_rules( $value ) {
+		if ( ! is_array( $value ) || array_values( $value ) !== $value ) {
+			return false;
+		}
+
+		$rules = array();
+		foreach ( $value as $rule ) {
+			if ( ! is_array( $rule ) || array_diff( array( 'taxonomy', 'mode', 'ids' ), array_keys( $rule ) ) ) {
+				return false;
+			}
+			$taxonomy = $rule['taxonomy'];
+			$ids      = self::to_term_ids( $rule['ids'] );
+			if ( ! is_string( $taxonomy ) || '' === $taxonomy || sanitize_key( $taxonomy ) !== $taxonomy || isset( $rules[ $taxonomy ] )
+				|| ! in_array( $rule['mode'], self::TERM_MODES, true ) || false === $ids ) {
+				return false;
+			}
+			$rules[ $taxonomy ] = array(
+				'taxonomy' => $taxonomy,
+				'mode'     => $rule['mode'],
+				'ids'      => $ids,
+			);
+		}
+
+		return array_values( $rules );
+	}
+
+	/**
+	 * Read a list of term IDs. Deleted terms are kept: they match no post, and the dialog shows them for removal.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return int[]|false The unique IDs, or false when invalid.
+	 */
+	private static function to_term_ids( $value ) {
+		if ( ! is_array( $value ) ) {
+			return false;
+		}
+
+		$ids = array();
+		foreach ( $value as $id ) {
+			$id = filter_var( $id, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
+			if ( false === $id ) {
+				return false;
+			}
+			$ids[] = $id;
+		}
+
+		return array_values( array_unique( $ids ) );
+	}
+
+	/**
+	 * The term IDs that still exist in a taxonomy.
+	 *
+	 * @param string $taxonomy Taxonomy name.
+	 * @param int[]  $term_ids Term IDs.
+	 * @return int[]
+	 */
+	private static function existing_term_ids( $taxonomy, array $term_ids ) {
+		return array_values(
+			array_filter(
+				$term_ids,
+				function ( $term_id ) use ( $taxonomy ) {
+					return get_term( $term_id, $taxonomy ) instanceof WP_Term;
+				}
+			)
 		);
+	}
+
+	/**
+	 * Add the sub-terms of hierarchical terms, so a rule on a category covers its sub-categories.
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 * @param int[]  $term_ids Chosen terms.
+	 * @return int[]
+	 */
+	private static function with_children( $taxonomy, array $term_ids ) {
+		if ( ! is_taxonomy_hierarchical( $taxonomy ) ) {
+			return $term_ids;
+		}
+
+		foreach ( $term_ids as $term_id ) {
+			$children = get_term_children( $term_id, $taxonomy );
+			if ( is_array( $children ) ) {
+				$term_ids = array_merge( $term_ids, $children );
+			}
+		}
+
+		return array_map( 'intval', $term_ids );
 	}
 
 	/**

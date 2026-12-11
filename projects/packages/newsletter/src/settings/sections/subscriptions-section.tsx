@@ -21,8 +21,10 @@ import {
 	FloatingIllustration,
 } from './placement-illustrations';
 import PlacementPreviewLink from './placement-preview-link';
+import { RULES_SETTING_BY_PLACEMENT } from './placement-rules';
 import PlacementRulesDialog from './placement-rules-dialog';
-import type { RulesPlacement, SubscribeFormRules } from './placement-rules';
+import { useRuleTaxonomies } from './term-rules-field';
+import type { RulesPlacement, RulesSetting, SubscribeFormRules } from './placement-rules';
 import type { NewsletterSettings } from '../types';
 import type { JSX, MouseEvent, ReactNode } from 'react';
 
@@ -41,18 +43,15 @@ const PLACEMENT_SLUG_BY_KEY: Record< string, string > = {
 };
 
 // The forms with an "Edit rules" link, and the setting that holds their rules.
-const RULES_BY_KEY: Record<
-	string,
-	{ placement: RulesPlacement; setting: 'jetpack_subscribe_overlay_rules' }
-> = {
+const RULES_BY_KEY: Record< string, { placement: RulesPlacement; setting: RulesSetting } > = {
 	jetpack_subscribe_overlay_enabled: {
 		placement: 'overlay',
 		setting: 'jetpack_subscribe_overlay_rules',
 	},
-};
-
-const RULES_SETTING_BY_PLACEMENT: Record< RulesPlacement, 'jetpack_subscribe_overlay_rules' > = {
-	overlay: 'jetpack_subscribe_overlay_rules',
+	jetpack_subscribe_floating_button_enabled: {
+		placement: 'floating_button',
+		setting: 'jetpack_subscribe_floating_button_rules',
+	},
 };
 
 // The Action Bar is a WordPress.com Simple feature, so its documentation only
@@ -66,7 +65,7 @@ interface SubscriptionsSectionProps {
 	 */
 	savedData: NewsletterSettings | null;
 	onChange: ( updates: Partial< NewsletterSettings > ) => void;
-	/** Saves a form's rules at once, apart from the section's staged changes. */
+	/** Saves a form's rules at once, together with the section's staged changes. */
 	onSaveRules: ( updates: Partial< NewsletterSettings > ) => void;
 	onSave: () => void;
 	isSaving: boolean;
@@ -103,6 +102,7 @@ export function SubscriptionsSection( {
 	// Missing data means a Jetpack plugin that can't tell, so fail closed like the server does.
 	const rulesReadOnly = ! newsletterScriptData?.subscribeFormRulesSupported;
 	const showRules = Boolean( newsletterScriptData?.formRulesEnabled );
+	const ruleTaxonomies = useRuleTaxonomies( showRules );
 	const [ editingRules, setEditingRules ] = useState< RulesPlacement | null >( null );
 	const closeRules = useCallback( () => setEditingRules( null ), [] );
 	const handleEditRulesClick = useCallback( ( event: MouseEvent< HTMLAnchorElement > ) => {
@@ -461,11 +461,12 @@ export function SubscriptionsSection( {
 						{ saveText }
 					</Button>
 				</div>
-				{ editingRules && editingRulesValue && (
+				{ editingRules && editingRulesValue && ruleTaxonomies && (
 					<PlacementRulesDialog
 						key={ editingRules }
 						placement={ editingRules }
 						rules={ editingRulesValue }
+						taxonomies={ ruleTaxonomies }
 						onSave={ saveRules }
 						onClose={ closeRules }
 						readOnly={ rulesReadOnly }

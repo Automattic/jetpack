@@ -12,6 +12,10 @@
 			storageKey: 'jetpack_post_subscribe_overlay_dismissed',
 			source: 'subscribe-overlay',
 		},
+		// No storage key: it cannot be closed.
+		floating_button: {
+			source: 'subscribe-floating-button',
+		},
 	};
 
 	let tracksLoading = false;
@@ -156,6 +160,10 @@
 		 */
 		recordDismissed( method ) {
 			this.recordEvent( 'jetpack_subscribe_form_dismissed', { method } );
+		}
+
+		recordClicked() {
+			this.recordEvent( 'jetpack_subscribe_form_clicked', {} );
 		}
 
 		recordSubscribed() {

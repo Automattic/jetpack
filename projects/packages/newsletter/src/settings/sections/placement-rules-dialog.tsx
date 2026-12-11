@@ -1,5 +1,5 @@
 /**
- * "Edit rules" dialog for the subscribe forms that show by themselves, starting with the homepage overlay.
+ * "Edit rules" dialog for the subscribe forms that show by themselves, with the rule groups each form takes.
  * On plans without rules it is read-only with an upgrade note.
  */
 import { useCallback, useState } from '@wordpress/element';
@@ -7,13 +7,19 @@ import { __ } from '@wordpress/i18n';
 import { Button, Dialog, InputControl, Notice, SelectControl, Stack } from '@wordpress/ui';
 import {
 	MAX_DELAY,
+	RULE_GROUPS,
 	fromDraft,
 	getDraftError,
+	getTermRule,
+	setTermRule,
 	toDraft,
 	type DismissWait,
 	type RulesPlacement,
 	type SubscribeFormRules,
+	type TermMode,
 } from './placement-rules';
+import TermRulesField from './term-rules-field';
+import type { RuleTaxonomy } from '../api';
 import type { JSX } from 'react';
 
 const COPY: Record<
@@ -21,8 +27,9 @@ const COPY: Record<
 	{
 		title: string;
 		description: string;
-		secondsLabel: string;
-		scrollLabel: string;
+		/** For forms with timing rules. */
+		secondsLabel?: string;
+		scrollLabel?: string;
 		upgradeNote: string;
 	}
 > = {
@@ -36,6 +43,17 @@ const COPY: Record<
 		scrollLabel: __( 'Scroll depth (%)', 'jetpack-newsletter' ),
 		upgradeNote: __(
 			'Your overlay keeps its standard timing until you upgrade.',
+			'jetpack-newsletter'
+		),
+	},
+	floating_button: {
+		title: __( 'Floating button rules', 'jetpack-newsletter' ),
+		description: __(
+			"The Subscribe button in the bottom corner. Subscribers don't see it when they're logged in.",
+			'jetpack-newsletter'
+		),
+		upgradeNote: __(
+			'Your floating button shows on every page until you upgrade.',
 			'jetpack-newsletter'
 		),
 	},
@@ -81,6 +99,8 @@ function openPlans(): void {
 type Props = {
 	placement: RulesPlacement;
 	rules: SubscribeFormRules;
+	/** The taxonomies the "where it shows" rules offer. */
+	taxonomies: RuleTaxonomy[];
 	onSave: ( rules: SubscribeFormRules ) => void;
 	onClose: () => void;
 	/** Shows the dialog read-only with an upgrade note, for plans without rules. */
@@ -96,13 +116,15 @@ type Props = {
 export default function PlacementRulesDialog( {
 	placement,
 	rules,
+	taxonomies,
 	onSave,
 	onClose,
 	readOnly = false,
 }: Props ): JSX.Element {
 	const [ draft, setDraft ] = useState( () => toDraft( rules ) );
 	const copy = COPY[ placement ];
-	const error = getDraftError( draft );
+	const groups = RULE_GROUPS[ placement ];
+	const error = getDraftError( draft, groups );
 
 	const handleOpenChange = useCallback(
 		( open: boolean ) => {
@@ -112,7 +134,10 @@ export default function PlacementRulesDialog( {
 		},
 		[ onClose ]
 	);
-	const handleSave = useCallback( () => onSave( fromDraft( draft ) ), [ draft, onSave ] );
+	const handleSave = useCallback(
+		() => onSave( fromDraft( draft, groups ) ),
+		[ draft, groups, onSave ]
+	);
 	const handleSecondsChange = useCallback(
 		( value: string ) => setDraft( current => ( { ...current, seconds: value } ) ),
 		[]
@@ -124,6 +149,15 @@ export default function PlacementRulesDialog( {
 	const handleDismissWaitChange = useCallback(
 		( item: { value: string } | null ) =>
 			item && setDraft( current => ( { ...current, dismissWait: item.value as DismissWait } ) ),
+		[]
+	);
+
+	const handleTermsChange = useCallback(
+		( taxonomy: string, patch: { mode?: TermMode; ids?: number[] } ) =>
+			setDraft( current => ( {
+				...current,
+				terms: setTermRule( current.terms, taxonomy, patch ),
+			} ) ),
 		[]
 	);
 
@@ -165,41 +199,65 @@ export default function PlacementRulesDialog( {
 							</Notice.Root>
 						) }
 
-						<div role="group" aria-label={ __( 'When it appears', 'jetpack-newsletter' ) }>
-							<Stack direction="row" gap="md">
-								<div style={ { flex: 1 } }>
-									<InputControl
-										type="number"
-										min={ 0 }
-										max={ MAX_DELAY }
-										label={ copy.secondsLabel }
-										value={ draft.seconds }
-										disabled={ readOnly }
-										onValueChange={ handleSecondsChange }
-									/>
-								</div>
-								<div style={ { flex: 1 } }>
-									<InputControl
-										type="number"
-										min={ 0 }
-										max={ 100 }
-										label={ copy.scrollLabel }
-										value={ draft.scroll }
-										disabled={ readOnly }
-										onValueChange={ handleScrollChange }
-									/>
-								</div>
-							</Stack>
-							<p style={ error && ! readOnly ? ERROR_STYLE : HELP_STYLE }>{ timingHelp }</p>
-						</div>
+						{ groups.includes( 'timing' ) && (
+							<div role="group" aria-label={ __( 'When it appears', 'jetpack-newsletter' ) }>
+								<Stack direction="row" gap="md">
+									<div style={ { flex: 1 } }>
+										<InputControl
+											type="number"
+											min={ 0 }
+											max={ MAX_DELAY }
+											label={ copy.secondsLabel }
+											value={ draft.seconds }
+											disabled={ readOnly }
+											onValueChange={ handleSecondsChange }
+										/>
+									</div>
+									<div style={ { flex: 1 } }>
+										<InputControl
+											type="number"
+											min={ 0 }
+											max={ 100 }
+											label={ copy.scrollLabel }
+											value={ draft.scroll }
+											disabled={ readOnly }
+											onValueChange={ handleScrollChange }
+										/>
+									</div>
+								</Stack>
+								<p style={ error && ! readOnly ? ERROR_STYLE : HELP_STYLE }>{ timingHelp }</p>
+							</div>
+						) }
 
-						<SelectControl
-							label={ __( 'After a reader closes it', 'jetpack-newsletter' ) }
-							items={ DISMISS_WAIT_ITEMS }
-							value={ dismissWaitItem }
-							disabled={ readOnly }
-							onValueChange={ handleDismissWaitChange }
-						/>
+						{ groups.includes( 'where' ) && (
+							<div role="group" aria-label={ __( 'Where it shows', 'jetpack-newsletter' ) }>
+								<Stack direction="column" gap="lg">
+									{ taxonomies.map( taxonomy => {
+										const rule = getTermRule( draft.terms, taxonomy.slug );
+										return (
+											<TermRulesField
+												key={ taxonomy.slug }
+												taxonomy={ taxonomy }
+												mode={ rule.mode }
+												ids={ rule.ids }
+												readOnly={ readOnly }
+												onChange={ handleTermsChange }
+											/>
+										);
+									} ) }
+								</Stack>
+							</div>
+						) }
+
+						{ groups.includes( 'dismiss' ) && (
+							<SelectControl
+								label={ __( 'After a reader closes it', 'jetpack-newsletter' ) }
+								items={ DISMISS_WAIT_ITEMS }
+								value={ dismissWaitItem }
+								disabled={ readOnly }
+								onValueChange={ handleDismissWaitChange }
+							/>
+						) }
 					</Stack>
 				</Dialog.Content>
 				<Dialog.Footer>

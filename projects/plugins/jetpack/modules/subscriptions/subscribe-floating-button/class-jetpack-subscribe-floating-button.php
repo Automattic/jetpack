@@ -10,6 +10,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
+use Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules;
+
+require_once __DIR__ . '/../class-subscribe-form-rules.php';
+
 /**
  * Jetpack_Subscribe_Floating_Button class.
  */
@@ -119,13 +123,18 @@ class Jetpack_Subscribe_Floating_Button {
 	}
 
 	/**
-	 * Enqueues styles.
+	 * Enqueues styles, and the script that records clicks where the site allows reader events.
 	 *
 	 * @return void
 	 */
 	public function enqueue_assets() {
 		if ( $this->should_user_see_floating_button() ) {
 			wp_enqueue_style( 'subscribe-floating-button-css', plugins_url( 'subscribe-floating-button.css', __FILE__ ), array(), JETPACK__VERSION );
+
+			if ( null !== Subscribe_Form_Rules::get_tracks_properties() ) {
+				wp_enqueue_script( 'subscribe-floating-button-js', plugins_url( 'subscribe-floating-button.js', __FILE__ ), array( 'jetpack-subscribe-form-rules' ), JETPACK__VERSION, true );
+				Subscribe_Form_Rules::enqueue_script_data( 'floating_button', 'subscribe-floating-button-js', 'JetpackSubscribeFloatingButton' );
+			}
 
 			// Disables WP.com action bar as the features collide/overlap
 			add_filter( 'wpcom_disable_logged_out_follow', '__return_true', 10, 1 );
@@ -160,6 +169,10 @@ class Jetpack_Subscribe_Floating_Button {
 
 		// No content to subscribe to on 404 pages.
 		if ( is_404() ) {
+			return false;
+		}
+
+		if ( ! Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ) ) {
 			return false;
 		}
 
