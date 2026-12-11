@@ -12,7 +12,7 @@ import { render, renderHook, screen } from '@testing-library/react';
  * Internal dependencies
  */
 import { useDateWindowNotice } from '../date-window-notice';
-import { useStatsDateLimits } from '../use-stats-date-limits';
+import { useDateLimits } from '../use-date-limits';
 import { stage as ReportStage } from './stage';
 import { useReportParams } from './use-report-params';
 import type { ReactNode } from 'react';
@@ -30,8 +30,8 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 	),
 } ) );
 
-jest.mock( '../use-stats-date-limits', () => ( {
-	useStatsDateLimits: jest.fn( () => ( { offersComparison: true } ) ),
+jest.mock( '../use-date-limits', () => ( {
+	useDateLimits: jest.fn( () => ( { offersComparison: true } ) ),
 } ) );
 
 jest.mock( '../date-window-notice', () => ( {
@@ -88,10 +88,9 @@ jest.mock( './report-pages', () => ( {
 describe( 'Report stage report scope', () => {
 	afterEach( () => {
 		jest.mocked( isStatsFeatureLocked ).mockReturnValue( false );
-		jest.mocked( useStatsDateLimits ).mockReturnValue( { offersComparison: true } );
+		jest.mocked( useDateLimits ).mockReturnValue( { offersComparison: true } );
 		mockGetReportDefinition.mockReturnValue( { id: 'mock' } );
 		mockGetReportPage.mockClear();
-		delete window.JetpackScriptData;
 	} );
 
 	it( 'shows the locked page instead of rendering a report the plan lacks', async () => {
@@ -126,13 +125,10 @@ describe( 'Report stage report scope', () => {
 	it.each( [
 		[ 'traffic', true ],
 		[ 'ads', false ],
-	] )( 'follows the plan’s date limits on a %s report: %p', async ( section, isLimited ) => {
-		window.JetpackScriptData = {
-			premium_analytics: { plan_date_limited_sections: [ 'traffic' ] },
-		} as typeof window.JetpackScriptData;
+	] )( 'follows its section’s date limits on a %s report: %p', async ( section, isLimited ) => {
 		mockGetReportDefinition.mockReturnValue( { id: 'mock', dashboardSection: section } );
-		jest.mocked( useStatsDateLimits ).mockImplementation( limited =>
-			limited
+		jest.mocked( useDateLimits ).mockImplementation( surface =>
+			surface.section === 'traffic'
 				? {
 						offersComparison: true,
 						dateLimits: { lockedPresetIds: [], lockedIntervals: [ 'week' ] },

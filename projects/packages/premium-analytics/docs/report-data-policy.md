@@ -104,7 +104,9 @@ The CSV export has no key of its own. It exports the period on screen, so `perio
 
 A provider is mounted per surface: a dashboard section, a report page, one widget. A policy reaches as far as the provider it was turned into.
 
-An inner provider replaces the outer one. The two are not merged.
+The dashboard mounts the provider of a section and of a single-report page from what each declares, and its routes keep their URLs within it. A page that declares no policy follows its section's. A section that declares one follows it instead of the date limits of the Jetpack Stats plans.
+
+An inner provider inherits the outer scope and overrides only what it is given. One with no date limits keeps the outer ones, and one with its own replaces them whole.
 
 ## The upsell copy
 
@@ -116,7 +118,7 @@ On the client it is the second argument of `reportScopeFromDatePolicy()`. A key 
 
 ## Example
 
-A consumer that reads its own feature, and mounts a report under the policy it gets from it:
+A section or a page needs none of this, because the dashboard reads what it declares. A consumer that mounts a provider of its own, around one widget for instance, builds the scope from its policy:
 
 ```tsx
 const policy: ReportDataPolicy = hasFullHistory ? {} : { period: [ { last: { days: 30 } } ] };
