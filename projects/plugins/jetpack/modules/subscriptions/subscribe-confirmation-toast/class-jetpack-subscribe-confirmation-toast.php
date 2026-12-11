@@ -66,7 +66,7 @@ class Jetpack_Subscribe_Confirmation_Toast {
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only check for preview or banner-suppression flags.
-		if ( isset( $_GET['elementor-preview'] ) || isset( $_GET['preview'] ) || isset( $_GET['theme_preview'] ) || isset( $_GET['hide_banners'] ) ) {
+		if ( isset( $_GET['elementor-preview'] ) || isset( $_GET['preview'] ) || isset( $_GET['theme_preview'] ) || isset( $_GET['customize_preview'] ) || isset( $_GET['hide_banners'] ) ) {
 			return false;
 		}
 

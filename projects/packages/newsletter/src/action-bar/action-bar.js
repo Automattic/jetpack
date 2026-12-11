@@ -851,5 +851,7 @@
 	// Message from the subscribe.wordpress.com redirect, once every handler above exists.
 	if ( fbd.statusMessage ) {
 		showActionBarStatusMessage( fbd.statusMessage, !! fbd.statusSubscribed );
+	} else if ( fbd.statusSubscribed ) {
+		setFollowing( true );
 	}
 } )();

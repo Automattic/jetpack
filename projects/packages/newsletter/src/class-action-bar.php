@@ -175,6 +175,9 @@ class Action_Bar {
 				$status_subscribed = true;
 				$status_message    = '<div>' . __( 'You already have a pending subscription, we just sent you another email, click the link or <a href="https://en.support.wordpress.com/contact/">contact us</a> if you don’t get it', 'jetpack-newsletter' ) . '</div>';
 				break;
+			case 'confirmed':
+				$status_subscribed = true;
+				break;
 		}
 
 		// VIP: Disable functionality on sites that have logged_out follow set to false.

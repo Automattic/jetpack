@@ -39,7 +39,6 @@
 	border: 1px solid transparent;
 	border-radius: 6px;
 	background: #000;
-	background-image: none;
 	color: #fff;
 	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
 	font-size: 14px;
@@ -59,7 +58,6 @@
 .jetpack-subscribe-confirmation-toast button.jetpack-subscribe-confirmation-toast__button:focus,
 .jetpack-subscribe-confirmation-toast button.jetpack-subscribe-confirmation-toast__button:active {
 	background: #000;
-	background-image: none;
 	color: #fff;
 }
 

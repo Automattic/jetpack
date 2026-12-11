@@ -79,26 +79,44 @@ class Jetpack_Subscriptions_Widget_Test extends WP_UnitTestCase {
 	/**
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
+	 * @dataProvider provide_wpcom_status_messages
+	 *
+	 * @param string $blogsub          Value for $_GET['blogsub'].
+	 * @param bool   $expected_status  Expected return value of wpcom_has_status_message().
+	 * @param string $expected_snippet Expected substring in rendered output, or empty string when nothing renders.
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_wpcom_inline_notice_omits_confirmed_but_keeps_other_statuses() {
+	#[DataProvider( 'provide_wpcom_status_messages' )]
+	public function test_wpcom_inline_notice_omits_confirmed_but_keeps_other_statuses( $blogsub, $expected_status, $expected_snippet ) {
 		if ( ! defined( 'IS_WPCOM' ) ) {
 			define( 'IS_WPCOM', true );
 		}
 
-		$_GET['blogsub'] = 'confirmed';
-		$this->assertFalse( Jetpack_Subscriptions_Widget::wpcom_has_status_message() );
+		$_GET['blogsub'] = $blogsub;
+
+		$this->assertSame( $expected_status, Jetpack_Subscriptions_Widget::wpcom_has_status_message() );
 
 		ob_start();
 		Jetpack_Subscriptions_Widget::render_widget_status_messages( array() );
-		$this->assertSame( '', ob_get_clean() );
+		$output = ob_get_clean();
 
-		$_GET['blogsub'] = 'confirming';
-		$this->assertTrue( Jetpack_Subscriptions_Widget::wpcom_has_status_message() );
+		if ( '' === $expected_snippet ) {
+			$this->assertSame( '', $output );
+		} else {
+			$this->assertStringContainsString( $expected_snippet, $output );
+		}
+	}
 
-		ob_start();
-		Jetpack_Subscriptions_Widget::render_widget_status_messages( array() );
-		$this->assertStringContainsString( 'check your email to confirm your subscription', ob_get_clean() );
+	/**
+	 * Data provider for test_wpcom_inline_notice_omits_confirmed_but_keeps_other_statuses.
+	 *
+	 * @return array
+	 */
+	public static function provide_wpcom_status_messages() {
+		return array(
+			'confirmed handled by toast'     => array( 'confirmed', false, '' ),
+			'confirming keeps inline notice' => array( 'confirming', true, 'check your email to confirm your subscription' ),
+		);
 	}
 }
