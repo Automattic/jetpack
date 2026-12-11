@@ -1201,6 +1201,23 @@ class Actions {
 	}
 
 	/**
+	 * Clear the Retry-After lock of a Sync queue.
+	 *
+	 * Also drops the object cache entry, because delete_option() leaves the cache alone when the
+	 * database row is already gone, and a stale cached time would then block sending forever.
+	 *
+	 * @access public
+	 * @static
+	 * @since $$next-version$$
+	 *
+	 * @param string $queue_id Queue ID, e.g. 'sync', 'full_sync' or 'immediate-send'.
+	 */
+	public static function clear_retry_after( $queue_id ) {
+		delete_option( self::RETRY_AFTER_PREFIX . $queue_id );
+		wp_cache_delete( self::RETRY_AFTER_PREFIX . $queue_id, 'options' );
+	}
+
+	/**
 	 * Reset Sync locks.
 	 *
 	 * @access public
@@ -1215,8 +1232,8 @@ class Actions {
 		delete_option( Sender::NEXT_SYNC_TIME_OPTION_NAME . '_full_sync' );
 		delete_option( Sender::NEXT_SYNC_TIME_OPTION_NAME . '_full-sync-enqueue' );
 		// Retry after locks.
-		delete_option( self::RETRY_AFTER_PREFIX . 'sync' );
-		delete_option( self::RETRY_AFTER_PREFIX . 'full_sync' );
+		self::clear_retry_after( 'sync' );
+		self::clear_retry_after( 'full_sync' );
 		// Dedicated sync locks.
 		$dedicated_sync_lock_option         = Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_OPTION_NAME;
 		$dedicated_sync_lock_expires_option = $dedicated_sync_lock_option . '_expires';

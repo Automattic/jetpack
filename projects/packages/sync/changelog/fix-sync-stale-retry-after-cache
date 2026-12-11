@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Sync: Stop a stale cached Retry-After time from blocking Sync after it expires.
