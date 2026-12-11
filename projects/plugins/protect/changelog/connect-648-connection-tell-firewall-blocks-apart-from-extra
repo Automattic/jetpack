@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Connection: Say a firewall or security plugin may be blocking the connect request when it answers with its own page, instead of suggesting to deactivate plugins.

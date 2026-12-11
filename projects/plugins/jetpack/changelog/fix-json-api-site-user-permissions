@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+JSON API: Improve permission checks when updating a user.

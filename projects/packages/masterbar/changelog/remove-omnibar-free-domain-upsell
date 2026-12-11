@@ -1,0 +1,4 @@
+Significance: patch
+Type: removed
+
+Admin menu: Remove the jetpack_masterbar_upsell_nudge filter.

@@ -76,3 +76,63 @@ addons.register( WIDGET_SIZES_ID, () => {
 		render: WidgetSizesTool,
 	} );
 } );
+
+const MOCKED_SITE_TAG = 'mocked-site';
+
+// One entry per trait of the mocked site a story can follow, each kept in the global it names.
+const MOCKED_SITE_CONTROLS = [
+	{
+		name: 'sitePlan',
+		title: 'Site plan',
+		options: [
+			{ value: 'paid', title: 'Site plan: paid' },
+			{ value: 'free', title: 'Site plan: free' },
+		],
+	},
+];
+
+/**
+ * Toolbar control for one trait of the mocked site. A story that sets the global itself shows
+ * the control locked on that value.
+ *
+ * @param {object} props         - The component props.
+ * @param {object} props.control - An entry of `MOCKED_SITE_CONTROLS`.
+ * @return {object|null} The control, or nothing on a story without the `mocked-site` tag.
+ */
+function MockedSiteTool( { control } ) {
+	const api = useStorybookApi();
+	const { storyId } = useStorybookState();
+	const [ globals, updateGlobals, storyGlobals ] = useGlobals();
+	const { name, title, options } = control;
+
+	if ( ! api.getData( storyId )?.tags?.includes( MOCKED_SITE_TAG ) ) {
+		return null;
+	}
+
+	return createElement(
+		Select,
+		{
+			defaultOptions: [ globals[ name ] ?? options[ 0 ].value ],
+			options,
+			ariaLabel: title,
+			tooltip: title,
+			disabled: name in storyGlobals,
+			onSelect: value => updateGlobals( { [ name ]: value } ),
+			showSelectedOptionTitle: true,
+		},
+		title
+	);
+}
+
+MOCKED_SITE_CONTROLS.forEach( control => {
+	const id = `jetpack/mocked-site/${ control.name }`;
+
+	addons.register( id, () => {
+		addons.add( id, {
+			title: control.title,
+			type: types.TOOL,
+			match: ( { viewMode, tabId } ) => viewMode === 'story' && ! tabId,
+			render: () => createElement( MockedSiteTool, { control } ),
+		} );
+	} );
+} );

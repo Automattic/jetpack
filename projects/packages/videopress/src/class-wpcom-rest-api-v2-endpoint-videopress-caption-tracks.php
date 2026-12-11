@@ -201,7 +201,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Caption_Tracks extends \WP_REST_Cont
 	/**
 	 * Permission callback for listing caption tracks: authorizes the `guid` being listed.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.67.0
 	 *
 	 * @param \WP_REST_Request $request Incoming request.
 	 * @return bool
@@ -213,7 +213,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Caption_Tracks extends \WP_REST_Cont
 	/**
 	 * Permission callback for creating a caption track: authorizes the GUID it is saved under.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.67.0
 	 *
 	 * @param \WP_REST_Request $request Incoming request.
 	 * @return bool
@@ -225,7 +225,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Caption_Tracks extends \WP_REST_Cont
 	/**
 	 * Permission callback for updating or deleting a track: authorizes the video it belongs to.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.67.0
 	 *
 	 * @param \WP_REST_Request $request Incoming request.
 	 * @return bool False when the URL ID is not a caption track.
@@ -244,13 +244,13 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Caption_Tracks extends \WP_REST_Cont
 	/**
 	 * REST permission callback for the caption track routes.
 	 *
-	 * @deprecated $$next-version$$ Use the per-route permission callbacks.
+	 * @deprecated 0.67.0 Use the per-route permission callbacks.
 	 *
 	 * @param \WP_REST_Request $request Incoming request.
 	 * @return bool
 	 */
 	public static function rest_permission_check( \WP_REST_Request $request ) {
-		_deprecated_function( __METHOD__, 'jetpack-videopress-$$next-version$$' );
+		_deprecated_function( __METHOD__, 'jetpack-videopress-0.67.0' );
 
 		if ( isset( $request->get_url_params()['id'] ) ) {
 			return self::rest_item_permission_check( $request );

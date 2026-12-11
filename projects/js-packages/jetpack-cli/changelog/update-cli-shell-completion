@@ -1,4 +1,0 @@
-Significance: minor
-Type: added
-
-Add shell completion: run `jp completion` and source the output.

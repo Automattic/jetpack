@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 5.0.1 - 2026-12-10
+### Changed
+- Tested up to WordPress 7.2. [#55960]
+- Update package dependencies. [#53448] [#54117] [#54666] [#55889]
+- Update the recommended Jetpack bundles in the plugin description. [#53978]
+- Update TOS links [#52790]
+
 ## 5.0.0 - 2026-10-14
 ### Changed
 - Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency. [#48225]

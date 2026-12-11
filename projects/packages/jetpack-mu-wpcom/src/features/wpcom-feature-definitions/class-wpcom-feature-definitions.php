@@ -17,7 +17,7 @@ class WPCOM_Feature_Definitions {
 	 *
 	 * Steps aside while My Jetpack still makes these edits itself, so sites keep its translated copy.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 *
 	 * @param array<string, array<string, mixed>> $definitions My Jetpack's feature definitions, keyed by feature slug.
 	 * @return array<string, array<string, mixed>>

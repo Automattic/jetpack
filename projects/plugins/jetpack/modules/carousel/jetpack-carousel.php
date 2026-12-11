@@ -1250,7 +1250,7 @@ class Jetpack_Carousel {
 			$out[] = array(
 				'id'              => $comment->comment_ID,
 				'parent_id'       => $comment->comment_parent,
-				'author_markup'   => get_comment_author_link( $comment->comment_ID ),
+				'author_markup'   => get_comment_author_link( $comment->comment_ID ), // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 				'gravatar_markup' => $avatar,
 				'date_gmt'        => $comment->comment_date_gmt,
 				'content'         => wpautop( $comment->comment_content ),

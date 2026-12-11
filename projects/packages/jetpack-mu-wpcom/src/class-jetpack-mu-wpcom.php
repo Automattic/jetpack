@@ -14,7 +14,7 @@ define( 'WPCOM_ADMIN_BAR_UNIFICATION', true );
  * Jetpack_Mu_Wpcom main class.
  */
 class Jetpack_Mu_Wpcom {
-	const PACKAGE_VERSION = '6.11.0';
+	const PACKAGE_VERSION = '6.12.0';
 	const PKG_DIR         = __DIR__ . '/../';
 	const BASE_DIR        = __DIR__ . '/';
 	const BASE_FILE       = __FILE__;
@@ -966,7 +966,7 @@ class Jetpack_Mu_Wpcom {
 	/**
 	 * Start the Jetpack admin shell, which stays inert until its `jetpack-admin-shell` flag is on.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 *
 	 * @return void
 	 */
@@ -984,7 +984,7 @@ class Jetpack_Mu_Wpcom {
 	/**
 	 * Load the Monetize page on Simple while its feature flag is on.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 *
 	 * @return void
 	 */
@@ -1039,7 +1039,7 @@ class Jetpack_Mu_Wpcom {
 	/**
 	 * Limit the Premium Analytics Settings tab on Simple to the Stats settings WordPress.com honors there.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 */
 	public static function load_premium_analytics_stats_settings_fields() {
 		require_once __DIR__ . '/features/premium-analytics/stats-settings-fields.php';

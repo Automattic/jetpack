@@ -325,13 +325,13 @@ function jetpack_boost_build_minify_output( $request_uri ) {
 			}
 			$output .= "$buf";
 		} else {
-			// If filename indicates it's already minified, don't minify it again.
-			if ( ! jetpack_boost_page_optimize_is_already_minified( $fullpath ) ) {
+			// If the filename or the content shows it's already minified, don't minify it again.
+			if ( ! jetpack_boost_page_optimize_is_already_minified( $fullpath ) && ! jetpack_boost_page_optimize_is_minified_js( $buf ) ) {
 				// Minify JS
 				$buf = Minify::js( $buf );
 			}
 
-			$output .= "$buf;\n";
+			$output .= "$buf\n;\n";
 		}
 
 		jetpack_boost_page_optimize_check_output_size( strlen( $pre_output ) + strlen( $output ) );

@@ -1,0 +1,4 @@
+Significance: major
+Type: removed
+
+CheckboxCard: Replace the `previewUrl` and `onPreviewClick` props with an `actions` slot, so each consumer renders its own links under the title.
