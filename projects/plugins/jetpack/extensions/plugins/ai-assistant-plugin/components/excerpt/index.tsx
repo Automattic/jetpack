@@ -124,10 +124,7 @@ export default function Excerpt( {
 							__next40pxDefaultSize
 							__nextHasNoMarginBottom
 							label={ __( 'Length in characters', 'jetpack' ) }
-							help={ __(
-								'The excerpt comes out close to this length, not exactly at it.',
-								'jetpack'
-							) }
+							help={ __( 'The excerpt may be a little shorter or longer than this.', 'jetpack' ) }
 							value={ characters }
 							onChange={ value => setCharacters( value ?? DEFAULT_CHARACTERS ) }
 							min={ MIN_CHARACTERS }
