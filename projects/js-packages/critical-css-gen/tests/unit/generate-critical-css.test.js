@@ -479,7 +479,12 @@ describe( 'Generate Critical CSS', () => {
 			await runTestSet( [
 				{
 					shouldContain: [ '@media screen{', '@media all{' ],
-					shouldNotContain: [ '@media print', '@media not screen{', '@media not all{' ],
+					shouldNotContain: [
+						'@media print',
+						'@media only print',
+						'@media not screen{',
+						'@media not all{',
+					],
 				},
 			] );
 		} );
@@ -503,7 +508,10 @@ describe( 'Generate Critical CSS', () => {
 					'the screen-relevant members of a mixed list in their original order',
 					'screen and (min-width:80em),not screen and (min-width:64em),not print',
 				],
-				[ 'a condition without a media type', '(future-feature:print) or (max-width:64em)' ],
+				[
+					'a typeless query with a media type word as a feature value',
+					'(future-feature:print) or (max-width:64em)',
+				],
 			] )( 'Keeps %s', ( _description, query ) => {
 				expect( css ).toContain( `@media ${ query }{div.top::before{` );
 			} );

@@ -568,7 +568,8 @@ export class StyleAST {
 		}
 
 		// Negation applies to the whole query, so a condition can make it match screens.
-		return ! matchesScreen || children.length > typeIndex + 1;
+		const hasCondition = children.length > typeIndex + 1;
+		return ! matchesScreen || hasCondition;
 	}
 
 	/**
