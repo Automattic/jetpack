@@ -43,6 +43,13 @@ class Help_Center {
 	const EMBED_FLAG = 'help-center-iframe-popup';
 
 	/**
+	 * WordPress.com page that runs the Help Center behind EMBED_FLAG, in the frame and in the window.
+	 *
+	 * @var string
+	 */
+	const EMBED_URL = 'https://wordpress.com/widgets/help-center/';
+
+	/**
 	 * Class instance.
 	 *
 	 * @var Help_Center|null
@@ -783,9 +790,8 @@ class Help_Center {
 	public function get_help_center_url() {
 		if ( $this->uses_embed() ) {
 			$site = $this->get_current_site();
-			$url  = $this->get_embed_url();
 
-			return empty( $site['ID'] ) ? $url : add_query_arg( 'siteId', (int) $site['ID'], $url );
+			return empty( $site['ID'] ) ? self::EMBED_URL : add_query_arg( 'siteId', (int) $site['ID'], self::EMBED_URL );
 		}
 
 		return 'https://wordpress.com/help?help-center=home';
@@ -809,26 +815,6 @@ class Help_Center {
 	}
 
 	/**
-	 * Returns the URL of the WordPress.com page that runs the Help Center.
-	 *
-	 * @since $$next-version$$
-	 *
-	 * @return string
-	 */
-	public function get_embed_url() {
-		/**
-		 * Filters the URL of the WordPress.com page that runs the Help Center.
-		 *
-		 * The same page is shown in the frame and in the window.
-		 *
-		 * @since $$next-version$$
-		 *
-		 * @param string $url The page's URL.
-		 */
-		return (string) apply_filters( 'jetpack_help_center_embed_url', 'https://wordpress.com/widgets/help-center/' );
-	}
-
-	/**
 	 * What the bundle needs to show the Help Center from WordPress.com.
 	 *
 	 * @param string $variant The bundle variant.
@@ -838,7 +824,7 @@ class Help_Center {
 		$site = $this->get_current_site();
 
 		return array(
-			'url'         => $this->get_embed_url(),
+			'url'         => self::EMBED_URL,
 			// Where the entry points lead when the browser blocks the window.
 			'fallbackUrl' => $this->get_help_center_url(),
 			'siteId'      => empty( $site['ID'] ) ? null : (int) $site['ID'],

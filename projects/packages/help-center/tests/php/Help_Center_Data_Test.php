@@ -415,12 +415,6 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 
 	public function test_embed_flag_loads_the_light_bundle_with_its_config() {
 		$this->enable_embed();
-		$this->add_temporary_filter(
-			'jetpack_help_center_embed_url',
-			static function () {
-				return 'https://example.org/help';
-			}
-		);
 		set_transient(
 			'help-center-asset-wp-admin-embed.asset.json',
 			array(
@@ -444,8 +438,8 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 			$inline  = implode( '', (array) wp_scripts()->get_data( 'help-center', 'before' ) );
 			$site_id = get_current_blog_id();
 			$this->assertStringContainsString(
-				'window.helpCenterEmbed = {"url":"https://example.org/help",'
-				. '"fallbackUrl":"https://example.org/help?siteId=' . $site_id . '",'
+				'window.helpCenterEmbed = {"url":"' . Help_Center::EMBED_URL . '",'
+				. '"fallbackUrl":"' . Help_Center::EMBED_URL . '?siteId=' . $site_id . '",'
 				. '"siteId":' . $site_id . ',"sectionName":"wp-admin",',
 				$inline
 			);
