@@ -1,0 +1,4 @@
+Significance: patch
+Type: compat
+
+WooCommerce Analytics: Show the module as unavailable on WooCommerce versions older than 7.5, which it no longer tracks.
