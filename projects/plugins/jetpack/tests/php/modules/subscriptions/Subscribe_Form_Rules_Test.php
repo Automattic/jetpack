@@ -14,10 +14,22 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 		'dismiss_wait' => 'session',
 	);
 
+	const MODAL_TODAY = array(
+		'delay'        => 60,
+		'scroll'       => 50,
+		'dismiss_wait' => 'day',
+	) + Subscribe_Form_Rules::WHERE_DEFAULTS;
+
 	public function tear_down() {
 		delete_option( 'jetpack_subscribe_overlay_rules' );
 		delete_option( 'jetpack_subscribe_floating_button_rules' );
+		delete_option( 'jetpack_subscribe_modal_rules' );
 		remove_all_filters( 'jetpack_subscribe_form_rules_supported' );
+		remove_all_filters( 'jetpack_subscribe_modal_load_time' );
+		remove_all_filters( 'jetpack_subscribe_modal_scroll_threshold' );
+		remove_all_filters( 'jetpack_subscribe_modal_interval' );
+		wp_dequeue_script( 'subscribe-modal-js' );
+		wp_deregister_script( 'subscribe-modal-js' );
 		Jetpack_Options::delete_option( 'tos_agreed' );
 		parent::tear_down();
 	}
@@ -56,6 +68,95 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 
 	public function test_a_site_that_never_saved_rules_gets_todays_overlay() {
 		$this->assertSame( self::OVERLAY_TODAY, Subscribe_Form_Rules::get_effective( 'overlay' ) );
+	}
+
+	public function test_a_site_that_never_saved_rules_gets_todays_pop_up() {
+		$this->assertSame( self::MODAL_TODAY, Subscribe_Form_Rules::get_effective( 'modal' ) );
+	}
+
+	public function test_the_pop_up_has_no_once_per_session_wait() {
+		$this->assertWPError( Subscribe_Form_Rules::sanitize( 'modal', array( 'dismiss_wait' => 'session' ) ) );
+	}
+
+	public function test_the_pop_up_filters_from_before_the_rules_still_set_its_defaults_but_not_saved_rules() {
+		add_filter( 'jetpack_subscribe_modal_load_time', fn() => 10500 );
+		add_filter( 'jetpack_subscribe_modal_scroll_threshold', fn() => 150 );
+
+		$this->assertSame(
+			array(
+				'delay'        => 11,
+				'scroll'       => 100,
+				'dismiss_wait' => 'day',
+			) + Subscribe_Form_Rules::WHERE_DEFAULTS,
+			Subscribe_Form_Rules::get_effective( 'modal' )
+		);
+
+		$saved = array(
+			'delay'        => null,
+			'scroll'       => 30,
+			'dismiss_wait' => 'week',
+		);
+		update_option( 'jetpack_subscribe_modal_rules', $saved );
+		$this->assertSame( $saved + Subscribe_Form_Rules::WHERE_DEFAULTS, Subscribe_Form_Rules::get_effective( 'modal' ) );
+	}
+
+	/**
+	 * DOTCOM-20091's "Done when": rules saved first still cover posts published afterwards.
+	 */
+	public function test_a_pop_up_limited_to_a_category_or_tag_shows_on_those_posts_and_nowhere_else_including_new_posts() {
+		$news = self::factory()->category->create( array( 'slug' => 'news' ) );
+		$tag  = self::factory()->tag->create( array( 'slug' => 'featured' ) );
+
+		foreach ( array(
+			'category' => $news,
+			'post_tag' => $tag,
+		) as $field => $term_id ) {
+			$rule = array(
+				'taxonomy' => $field,
+				'mode'     => 'include',
+				'ids'      => array( $term_id ),
+			);
+			update_option( 'jetpack_subscribe_modal_rules', array( 'terms' => array( $rule ) ) );
+
+			$in_term = self::factory()->post->create(
+				'category' === $field ? array( 'post_category' => array( $news ) ) : array( 'tags_input' => array( 'featured' ) )
+			);
+			$other   = self::factory()->post->create();
+			$page    = self::factory()->post->create( array( 'post_type' => 'page' ) );
+
+			$this->go_to( get_permalink( $in_term ) );
+			$this->assertTrue( Subscribe_Form_Rules::shows_on_current_page( 'modal' ), "$field: a new post in the term" );
+			$this->go_to( get_permalink( $other ) );
+			$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( 'modal' ), "$field: a new post outside it" );
+			$this->go_to( get_permalink( $page ) );
+			$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( 'modal' ), "$field: a page" );
+		}
+	}
+
+	/**
+	 * @dataProvider provide_pop_up_waits
+	 *
+	 * @param string   $wait     Saved dismiss_wait.
+	 * @param int|null $expected The `waitMs` the script gets.
+	 */
+	#[DataProvider( 'provide_pop_up_waits' )]
+	public function test_the_pop_up_interval_filter_sets_the_length_of_its_day_wait( $wait, $expected ) {
+		update_option( 'jetpack_subscribe_modal_rules', array( 'dismiss_wait' => $wait ) );
+		add_filter( 'jetpack_subscribe_modal_interval', fn() => 2 );
+		wp_register_script( 'subscribe-modal-js', 'https://example.com/modal.js', array(), '1', true );
+
+		Subscribe_Form_Rules::enqueue_script_data( 'modal', 'subscribe-modal-js', 'JetpackSubscribeModal' );
+
+		$inline = implode( '', wp_scripts()->get_data( 'subscribe-modal-js', 'before' ) );
+		$data   = json_decode( substr( $inline, strlen( 'window.JetpackSubscribeModal = ' ), -1 ), true );
+		$this->assertSame( $expected, $data['waitMs'] ?? null );
+	}
+
+	public static function provide_pop_up_waits() {
+		return array(
+			'day'  => array( 'day', 2 * HOUR_IN_SECONDS * 1000 ),
+			'week' => array( 'week', null ),
+		);
 	}
 
 	public function test_self_hosted_sites_get_the_rules_free() {

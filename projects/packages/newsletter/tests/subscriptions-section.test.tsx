@@ -416,10 +416,13 @@ describe( 'SubscriptionsSection — Action Bar toggle', () => {
 
 describe( 'SubscriptionsSection — Edit rules', () => {
 	const overlayRules = { delay: null, scroll: 50, dismiss_wait: 'day' };
+	const modalRules = { delay: 30, scroll: null, dismiss_wait: 'week', terms: [] };
 	const floatingButtonRules = { terms: [ { taxonomy: 'category', mode: 'exclude', ids: [ 3 ] } ] };
 	const data = buildData( {
 		[ OVERLAY_KEY ]: true,
 		jetpack_subscribe_overlay_rules: overlayRules,
+		sm_enabled: true,
+		jetpack_subscribe_modal_rules: modalRules,
 		jetpack_subscribe_floating_button_enabled: true,
 		jetpack_subscribe_floating_button_rules: floatingButtonRules,
 	} as Partial< NewsletterSettings > );
@@ -449,13 +452,14 @@ describe( 'SubscriptionsSection — Edit rules', () => {
 
 	it.each( [
 		[ 'overlay', { jetpack_subscribe_overlay_rules: overlayRules } ],
+		[ 'modal', { jetpack_subscribe_modal_rules: modalRules } ],
 		[ 'floating_button', { jetpack_subscribe_floating_button_rules: floatingButtonRules } ],
 	] )( 'saves the %s rules through onSaveRules, not as a staged change', ( placement, saved ) => {
 		const onChange = jest.fn();
 		const onSaveRules = jest.fn();
 		const { container } = renderSection( { data, onChange, onSaveRules } );
 
-		expect( screen.getAllByRole( 'link', { name: 'Edit rules' } ) ).toHaveLength( 2 );
+		expect( screen.getAllByRole( 'link', { name: 'Edit rules' } ) ).toHaveLength( 3 );
 		// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- The links share a name.
 		fireEvent.click( container.querySelector( `[data-placement="${ placement }"]` ) as Element );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Save rules' } ) );

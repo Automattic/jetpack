@@ -1105,6 +1105,23 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 		$this->assertResponseStatus( 400, $response );
 	}
 
+	public function test_pop_up_rules_save_against_the_pop_up_defaults() {
+		$user = $this->create_and_get_user( 'administrator' );
+		wp_set_current_user( $user->ID );
+		Jetpack::update_active_modules( array( 'subscriptions' ) );
+
+		$response = $this->create_and_get_request( 'settings', array( 'jetpack_subscribe_modal_rules' => array( 'delay' => '' ) ), 'POST' );
+		$this->assertResponseStatus( 200, $response );
+		$this->assertSame(
+			array(
+				'delay'        => null,
+				'scroll'       => 50,
+				'dismiss_wait' => 'day',
+			) + Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::WHERE_DEFAULTS,
+			get_option( 'jetpack_subscribe_modal_rules' )
+		);
+	}
+
 	public function test_saving_the_button_style_keeps_the_sharing_label_backslashes() {
 		$user = $this->create_and_get_user( 'administrator' );
 		wp_set_current_user( $user->ID );

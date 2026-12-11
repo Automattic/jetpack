@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Settings: Add the subscription pop-up to the "Edit rules" dialog, behind the `newsletter-form-rules` feature flag, which is off by default.

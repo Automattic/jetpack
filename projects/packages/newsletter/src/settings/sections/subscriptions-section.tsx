@@ -48,6 +48,10 @@ const RULES_BY_KEY: Record< string, { placement: RulesPlacement; setting: RulesS
 		placement: 'overlay',
 		setting: 'jetpack_subscribe_overlay_rules',
 	},
+	sm_enabled: {
+		placement: 'modal',
+		setting: 'jetpack_subscribe_modal_rules',
+	},
 	jetpack_subscribe_floating_button_enabled: {
 		placement: 'floating_button',
 		setting: 'jetpack_subscribe_floating_button_rules',

@@ -29,25 +29,42 @@ export type RulesDraft = {
 	terms: TermRule[];
 };
 
-export type RulesPlacement = 'overlay' | 'floating_button';
+export type RulesPlacement = 'overlay' | 'modal' | 'floating_button';
 
 export const RULE_GROUPS: Record< RulesPlacement, RuleGroup[] > = {
 	overlay: [ 'timing', 'dismiss' ],
+	modal: [ 'timing', 'dismiss', 'where' ],
 	floating_button: [ 'where' ],
 };
 
 /** Today's fixed behaviour, for settings saved before the rules existed. */
 export const DEFAULT_RULES: Record< RulesPlacement, SubscribeFormRules > = {
 	overlay: { delay: 0, scroll: null, dismiss_wait: 'session' },
+	modal: {
+		delay: 60,
+		scroll: 50,
+		dismiss_wait: 'day',
+		terms: [],
+	},
 	floating_button: { terms: [] },
 };
 
+/** The waits each form offers; must match Subscribe_Form_Rules::get_dismiss_waits(). */
+export const DISMISS_WAITS: Record< RulesPlacement, DismissWait[] > = {
+	overlay: [ 'session', 'day', 'week', 'month', 'forever' ],
+	modal: [ 'day', 'week', 'month', 'forever' ],
+	floating_button: [],
+};
+
 export type RulesSetting =
-	'jetpack_subscribe_overlay_rules' | 'jetpack_subscribe_floating_button_rules';
+	| 'jetpack_subscribe_overlay_rules'
+	| 'jetpack_subscribe_modal_rules'
+	| 'jetpack_subscribe_floating_button_rules';
 
 /** The setting that holds each form's rules. */
 export const RULES_SETTING_BY_PLACEMENT: Record< RulesPlacement, RulesSetting > = {
 	overlay: 'jetpack_subscribe_overlay_rules',
+	modal: 'jetpack_subscribe_modal_rules',
 	floating_button: 'jetpack_subscribe_floating_button_rules',
 };
 
