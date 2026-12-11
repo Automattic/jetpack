@@ -235,4 +235,8 @@ $jetpack-ai-agents-logo-size: 36px;
 	border: 1px dashed #c3c4c7;
 	border-radius: 4px;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	inline-size: 220px;
 }

@@ -1,39 +1,56 @@
-import { SelectControl } from '@wordpress/components';
+import { currentUserCan } from '@automattic/jetpack-script-data';
+import { Button, SelectControl } from '@wordpress/components';
+import { useDispatch } from '@wordpress/data';
 import { createPortal } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import { store as preferencesStore } from '@wordpress/preferences';
+import { DISMISSED_PREFERENCE, PREFERENCE_SCOPE } from './connect-agent-box';
 import {
+	getPreviewRole,
 	getPreviewSiteType,
+	PREVIEW_ROLE_KEY,
 	PREVIEW_SITE_TYPE_KEY,
-	realHasWordPressAgent,
-} from './wordpress-agent';
+	setPreview,
+} from './preview';
+import { realHasWordPressAgent } from './wordpress-agent';
 
 /**
- * TEMPORARY, remove before merge: lets a reviewer see the panels as either kind of site.
+ * TEMPORARY, remove before merge: lets a design reviewer see the panels in every scenario.
  *
  * @return {object} The switcher.
  */
 export default function PreviewSiteSwitcher() {
-	const value = getPreviewSiteType() ?? ( realHasWordPressAgent() ? 'agent' : 'no-agent' );
-
-	// The panels read the site type as they render, so a reload is the simplest way to apply it.
-	const onChange = ( next: string ) => {
-		window.localStorage.setItem( PREVIEW_SITE_TYPE_KEY, next );
-		window.location.reload();
-	};
+	const { set } = useDispatch( preferencesStore );
+	const siteType = getPreviewSiteType() ?? ( realHasWordPressAgent() ? 'agent' : 'no-agent' );
+	const role = getPreviewRole() ?? ( currentUserCan( 'manage_options' ) ? 'admin' : 'editor' );
 
 	// On the body, so it floats over the editor whichever sidebar is open.
 	return createPortal(
 		<div className="jetpack-ai-preview-site-switcher">
 			<SelectControl
 				size="compact"
-				label={ __( 'Preview as (review only)', 'jetpack' ) }
-				value={ value }
+				label={ __( 'Preview site (review only)', 'jetpack' ) }
+				value={ siteType }
 				options={ [
-					{ value: 'no-agent', label: __( 'Site without WordPress Agent', 'jetpack' ) },
-					{ value: 'agent', label: __( 'Site with WordPress Agent', 'jetpack' ) },
+					{ value: 'no-agent', label: __( 'No WordPress Agent', 'jetpack' ) },
+					{ value: 'agent', label: __( 'WordPress Agent, ready', 'jetpack' ) },
+					{ value: 'agent-unavailable', label: __( 'WordPress Agent, not loaded', 'jetpack' ) },
 				] }
-				onChange={ onChange }
+				onChange={ value => setPreview( PREVIEW_SITE_TYPE_KEY, value ) }
 			/>
+			<SelectControl
+				size="compact"
+				label={ __( 'Preview user', 'jetpack' ) }
+				value={ role }
+				options={ [
+					{ value: 'admin', label: __( 'Administrator', 'jetpack' ) },
+					{ value: 'editor', label: __( 'Editor or author', 'jetpack' ) },
+				] }
+				onChange={ value => setPreview( PREVIEW_ROLE_KEY, value ) }
+			/>
+			<Button variant="link" onClick={ () => set( PREFERENCE_SCOPE, DISMISSED_PREFERENCE, false ) }>
+				{ __( 'Show the dismissed box again', 'jetpack' ) }
+			</Button>
 		</div>,
 		document.body
 	);

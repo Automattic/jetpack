@@ -6,6 +6,7 @@ import {
 	MCP_SERVER_NAME,
 	MCP_SERVER_URL,
 } from '../../../_inc/client/ai/mcp/connect-agents';
+import { getPreviewRole } from './preview';
 
 // Opening one of these starts the WordPress.com connector in that app.
 const CHATGPT_URL = 'https://wp.me/chatgpt';
@@ -135,5 +136,7 @@ export function getConnectPageUrl(): string {
  * @return {boolean} True for users who can connect an agent.
  */
 export function canConnectAgent(): boolean {
-	return currentUserCan( 'manage_options' );
+	// TEMPORARY, remove before merge: the review switcher can force either role.
+	const previewRole = getPreviewRole();
+	return previewRole ? previewRole === 'admin' : currentUserCan( 'manage_options' );
 }

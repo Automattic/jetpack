@@ -28,12 +28,8 @@ jest.mock( '@wordpress/notices', () => ( { store: 'core/notices' } ) );
 jest.mock( '../wordpress-agent', () => ( {
 	hasWordPressAgent: () => mockHasAgent,
 	askWordPressAgent: ( prompt: string ) => mockAskAgent( prompt ),
+	useIsAgentReady: () => mockIsAgentReady,
 } ) );
-
-jest.mock(
-	'../../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/open-agent',
-	() => ( { useIsWordPressAgentReady: () => mockIsAgentReady } )
-);
 
 jest.mock( '../connect-agents', () => ( {
 	canConnectAgent: () => mockCanConnect,

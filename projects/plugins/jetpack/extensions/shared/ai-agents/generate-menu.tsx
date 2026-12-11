@@ -4,12 +4,11 @@ import { chevronDown, copy } from '@wordpress/icons';
 import { Button, Icon, Menu, VisuallyHidden } from '@wordpress/ui';
 import clsx from 'clsx';
 import bigSkyIcon from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/big-sky-icon';
-import { useIsWordPressAgentReady } from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/open-agent';
 import { canConnectAgent, getAgentLogoUrl, getConnectPageUrl } from './connect-agents';
 import { EXTERNAL_AGENTS } from './external-agents';
 import { arrowUpRight, sparkleFilled } from './icons';
 import useSendToAgent from './use-send-to-agent';
-import { hasWordPressAgent } from './wordpress-agent';
+import { hasWordPressAgent, useIsAgentReady } from './wordpress-agent';
 import type { AgentTask, ExternalAgentKey } from './types';
 import type { JSX, ReactNode } from 'react';
 import './style.scss';
@@ -92,7 +91,7 @@ export default function GenerateMenu( {
 	children,
 }: GenerateMenuProps ): JSX.Element {
 	const hasAgent = hasWordPressAgent();
-	const isAgentReady = useIsWordPressAgentReady();
+	const isAgentReady = useIsAgentReady();
 	const { send, record } = useSendToAgent( { placement } );
 
 	const generateWithJetpackAi = () => {

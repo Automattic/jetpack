@@ -1,5 +1,9 @@
 import { getFeatureAvailability } from '../../blocks/ai-assistant/lib/utils/get-feature-availability';
-import { isAgentActionAvailable } from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/open-agent';
+import {
+	isAgentActionAvailable,
+	useIsWordPressAgentReady,
+} from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/open-agent';
+import { getPreviewSiteType } from './preview';
 
 const AGENT_SUPPORT_FEATURE = 'ai-sidebar-agent-support';
 
@@ -20,8 +24,9 @@ type WindowWithAgentsManagerActions = Window & {
  * @return {boolean} True on sites with the WordPress Agent.
  */
 export function hasWordPressAgent(): boolean {
+	// TEMPORARY, remove before merge: the review switcher can force either answer.
 	const preview = getPreviewSiteType();
-	return preview ? preview === 'agent' : realHasWordPressAgent();
+	return preview ? preview !== 'no-agent' : realHasWordPressAgent();
 }
 
 /**
@@ -33,21 +38,16 @@ export function realHasWordPressAgent(): boolean {
 	return isAgentActionAvailable() || getFeatureAvailability( AGENT_SUPPORT_FEATURE );
 }
 
-// TEMPORARY, remove before merge with the review switcher that writes it.
-export const PREVIEW_SITE_TYPE_KEY = 'jetpack-ai-preview-site-type';
-
 /**
- * The site type a reviewer picked in the temporary switcher, if any.
+ * Whether the WordPress Agent chat can be opened right now.
  *
- * @return {string|null} `agent`, `no-agent`, or null when nothing was picked.
+ * @return {boolean} True once the chat has loaded.
  */
-export function getPreviewSiteType(): 'agent' | 'no-agent' | null {
-	try {
-		const value = window.localStorage.getItem( PREVIEW_SITE_TYPE_KEY );
-		return value === 'agent' || value === 'no-agent' ? value : null;
-	} catch {
-		return null;
-	}
+export function useIsAgentReady(): boolean {
+	const isReady = useIsWordPressAgentReady();
+	// TEMPORARY, remove before merge: the review switcher can force either answer.
+	const preview = getPreviewSiteType();
+	return preview ? preview === 'agent' : isReady;
 }
 
 /**

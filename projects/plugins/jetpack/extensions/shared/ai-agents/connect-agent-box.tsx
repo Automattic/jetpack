@@ -9,10 +9,10 @@ import bigSkyIcon from '../../plugins/ai-assistant-plugin/components/wordpress-a
 import {
 	resumeWordPressAgentChat,
 	setWordPressAgentChatOpen,
-	useIsWordPressAgentReady,
 } from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/open-agent';
 import AgentLogoRow from './agent-logo-row';
 import { canConnectAgent, getConnectPageUrl } from './connect-agents';
+import { useIsAgentReady } from './wordpress-agent';
 import type { JSX } from 'react';
 import './style.scss';
 
@@ -62,7 +62,7 @@ export default function ConnectAgentBox( {
 	const { tracks } = useAnalytics();
 	const { set } = useDispatch( preferencesStore );
 	const isVisible = useIsConnectAgentBoxVisible( variant );
-	const isAgentReady = useIsWordPressAgentReady();
+	const isAgentReady = useIsAgentReady();
 
 	if ( ! isVisible ) {
 		return null;
