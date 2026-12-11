@@ -75,15 +75,15 @@ function render_email_implementation( $block_content, array $parsed_block, $rend
 		? (array) $rendering_context->get_theme_styles()
 		: array();
 
-	$block_style          = is_array( $attrs['style'] ?? null ) ? $attrs['style'] : array();
-	$has_solid_background = ( is_string( $attrs['backgroundColor'] ?? null ) && '' !== $attrs['backgroundColor'] )
-		|| ( is_string( $block_style['color']['background'] ?? null ) && '' !== $block_style['color']['background'] );
-	$has_gradient         = ( is_string( $attrs['gradient'] ?? null ) && '' !== $attrs['gradient'] )
-		|| ( is_string( $block_style['color']['gradient'] ?? null ) && '' !== $block_style['color']['gradient'] );
+	$quote_attr_data      = build_email_quote_attrs( $attrs );
+	$quote_attrs          = $quote_attr_data['attrs'];
+	$has_solid_background = $quote_attr_data['has_solid_background'];
+	$has_gradient         = $quote_attr_data['has_gradient'];
+	$has_text_color       = $quote_attr_data['has_text_color'];
 
-	// Email clients drop CSS gradients, so drop the block's custom text color when only a gradient
-	// background is set; otherwise light text designed for a dark gradient paints onto the canvas.
-	if ( $has_gradient && ! $has_solid_background ) {
+	// The gradient is not forwarded to the quote, so drop the block's own text color when only a
+	// gradient background is set; otherwise light text authored against it paints onto the canvas.
+	if ( $has_text_color && $has_gradient && ! $has_solid_background ) {
 		unset( $outer_email_attrs['color'] );
 	}
 
@@ -95,7 +95,7 @@ function render_email_implementation( $block_content, array $parsed_block, $rend
 		$heading_email_attrs = $outer_email_attrs;
 		// The heading renders above the quote box on the email canvas, so do not inherit a text
 		// color authored against the block's solid background.
-		if ( $has_solid_background ) {
+		if ( $has_text_color && $has_solid_background ) {
 			unset( $heading_email_attrs['color'] );
 		}
 
@@ -133,7 +133,6 @@ function render_email_implementation( $block_content, array $parsed_block, $rend
 		}
 	}
 
-	$quote_attrs = build_email_quote_attrs( $attrs, $has_solid_background, $has_gradient );
 	$quote_html  = '<blockquote class="wp-block-quote">' . $rendered_paragraph . '</blockquote>';
 	$quote_block = array(
 		'blockName'   => 'core/quote',
@@ -151,29 +150,38 @@ function render_email_implementation( $block_content, array $parsed_block, $rend
  *
  * @since $$next-version$$
  *
- * @param array $attrs                Writing Prompt block attributes.
- * @param bool  $has_solid_background Whether the block sets a solid background color.
- * @param bool  $has_gradient         Whether the block sets a gradient background.
- * @return array
+ * @param array $attrs Writing Prompt block attributes.
+ * @return array{attrs: array, has_solid_background: bool, has_gradient: bool, has_text_color: bool}
  */
-function build_email_quote_attrs( array $attrs, $has_solid_background, $has_gradient ) {
+function build_email_quote_attrs( array $attrs ) {
 	$quote_attrs = array();
 	$block_style = is_array( $attrs['style'] ?? null ) ? $attrs['style'] : array();
 	$quote_style = array();
 
-	if ( is_string( $attrs['backgroundColor'] ?? null ) && '' !== $attrs['backgroundColor'] ) {
-		$quote_attrs['backgroundColor'] = $attrs['backgroundColor'];
+	$bg_slug   = is_string( $attrs['backgroundColor'] ?? null ) ? $attrs['backgroundColor'] : '';
+	$bg_custom = is_string( $block_style['color']['background'] ?? null ) ? $block_style['color']['background'] : '';
+	$grad_slug = is_string( $attrs['gradient'] ?? null ) ? $attrs['gradient'] : '';
+	$grad_val  = is_string( $block_style['color']['gradient'] ?? null ) ? $block_style['color']['gradient'] : '';
+	$txt_slug  = is_string( $attrs['textColor'] ?? null ) ? $attrs['textColor'] : '';
+	$txt_val   = is_string( $block_style['color']['text'] ?? null ) ? $block_style['color']['text'] : '';
+
+	$has_solid_background = '' !== $bg_slug || '' !== $bg_custom;
+	$has_gradient         = '' !== $grad_slug || '' !== $grad_val;
+	$has_text_color       = '' !== $txt_slug || '' !== $txt_val;
+
+	if ( '' !== $bg_slug ) {
+		$quote_attrs['backgroundColor'] = $bg_slug;
 	}
-	if ( is_string( $block_style['color']['background'] ?? null ) && '' !== $block_style['color']['background'] ) {
-		$quote_style['color']['background'] = $block_style['color']['background'];
+	if ( '' !== $bg_custom ) {
+		$quote_style['color']['background'] = $bg_custom;
 	}
 
 	if ( ! $has_gradient || $has_solid_background ) {
-		if ( is_string( $attrs['textColor'] ?? null ) && '' !== $attrs['textColor'] ) {
-			$quote_attrs['textColor'] = $attrs['textColor'];
+		if ( '' !== $txt_slug ) {
+			$quote_attrs['textColor'] = $txt_slug;
 		}
-		if ( is_string( $block_style['color']['text'] ?? null ) && '' !== $block_style['color']['text'] ) {
-			$quote_style['color']['text'] = $block_style['color']['text'];
+		if ( '' !== $txt_val ) {
+			$quote_style['color']['text'] = $txt_val;
 		}
 	}
 
@@ -185,7 +193,12 @@ function build_email_quote_attrs( array $attrs, $has_solid_background, $has_grad
 		$quote_attrs['style'] = $quote_style;
 	}
 
-	return $quote_attrs;
+	return array(
+		'attrs'                => $quote_attrs,
+		'has_solid_background' => $has_solid_background,
+		'has_gradient'         => $has_gradient,
+		'has_text_color'       => $has_text_color,
+	);
 }
 
 /**
@@ -246,14 +259,14 @@ function extract_email_prompt_fields( $block_content ) {
 }
 
 /**
- * Convert extracted prompt markup or attribute text into trimmed plain text.
+ * Convert extracted prompt markup into trimmed plain text.
  *
  * Strips tags before decoding entities so escaped angle brackets (such as
  * `1 &lt; 2`) survive without being mistaken for HTML tags.
  *
  * @since $$next-version$$
  *
- * @param mixed $value Raw HTML or string value.
+ * @param mixed $value Raw HTML string.
  * @return string
  */
 function sanitize_email_prompt_text( $value ) {
