@@ -1,5 +1,5 @@
 import { Button, Modal } from '@wordpress/components';
-import { useCallback, useEffect, useState } from '@wordpress/element';
+import { useCallback, useEffect, useId, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Card, InputControl, Notice, Stack, Text } from '@wordpress/ui';
 import type { FormEvent } from 'react';
@@ -7,7 +7,16 @@ import type { FormEvent } from 'react';
 // Mirrors `REDIRECT_URL_MAX_LENGTH` in src/class-settings.php.
 const REDIRECT_URL_MAX_LENGTH = 2048;
 
-const normalizeForComparison = ( rawUrl: string ): string | null => {
+const FEED_FORMAT_SUFFIXES = [ '/rss2', '/rss', '/atom', '/rdf' ];
+
+interface ParsedTarget {
+	host: string;
+	port: string;
+	path: string;
+	params: Array< [ string, string ] >;
+}
+
+const parseForComparison = ( rawUrl: string ): ParsedTarget | null => {
 	let parsed: URL;
 	try {
 		parsed = new URL( rawUrl );
@@ -24,7 +33,48 @@ const normalizeForComparison = ( rawUrl: string ): string | null => {
 			aKey === bKey ? aVal.localeCompare( bVal ) : aKey.localeCompare( bKey )
 		);
 
-	return JSON.stringify( { host, port, path, params } );
+	return { host, port, path, params };
+};
+
+const isSelfRedirect = ( candidateUrl: string, currentFeedUrl: string ): boolean => {
+	const candidate = parseForComparison( candidateUrl );
+	const current = parseForComparison( currentFeedUrl );
+	if ( ! candidate || ! current ) {
+		return false;
+	}
+
+	if ( JSON.stringify( candidate ) === JSON.stringify( current ) ) {
+		return true;
+	}
+
+	if ( candidate.host !== current.host || candidate.port !== current.port ) {
+		return false;
+	}
+
+	if ( current.path !== '' ) {
+		if ( candidate.path === current.path ) {
+			return true;
+		}
+		if (
+			FEED_FORMAT_SUFFIXES.some( suffix => candidate.path === `${ current.path }${ suffix }` )
+		) {
+			return true;
+		}
+	}
+
+	return false;
+};
+
+const normalizeCandidateHref = ( raw: string ): string => {
+	const trimmed = raw.trim();
+	if ( ! trimmed ) {
+		return '';
+	}
+	try {
+		return new URL( trimmed ).href;
+	} catch {
+		return trimmed;
+	}
 };
 
 const validateCandidateUrl = (
@@ -70,18 +120,14 @@ const validateCandidateUrl = (
 		};
 	}
 
-	if ( currentFeedUrl ) {
-		const candidateKey = normalizeForComparison( parsed.href );
-		const currentKey = normalizeForComparison( currentFeedUrl );
-		if ( candidateKey && currentKey && candidateKey === currentKey ) {
-			return {
-				url: null,
-				error: __(
-					'The redirect URL cannot be the same as your current podcast feed URL.',
-					'jetpack-podcast'
-				),
-			};
-		}
+	if ( currentFeedUrl && isSelfRedirect( parsed.href, currentFeedUrl ) ) {
+		return {
+			url: null,
+			error: __(
+				'The redirect URL cannot be the same as your current podcast feed URL.',
+				'jetpack-podcast'
+			),
+		};
 	}
 
 	return { url: parsed.href, error: null };
@@ -104,14 +150,24 @@ const FeedRedirectCard = ( {
 	const [ pendingUrl, setPendingUrl ] = useState< string | null >( null );
 	const [ error, setError ] = useState< string | null >( null );
 	const [ isSubmitting, setIsSubmitting ] = useState( false );
+	const inputRef = useRef< HTMLInputElement >( null );
+	const shouldFocusInputRef = useRef( false );
+	const errorId = useId();
 
 	useEffect( () => {
 		setInputUrl( redirectUrl );
 	}, [ redirectUrl ] );
 
 	const isBusy = disabled || isSubmitting;
-	const trimmedInput = inputUrl.trim();
-	const isUnchanged = trimmedInput === redirectUrl;
+
+	useEffect( () => {
+		if ( ! isBusy && shouldFocusInputRef.current ) {
+			shouldFocusInputRef.current = false;
+			inputRef.current?.focus();
+		}
+	}, [ isBusy ] );
+	const normalizedInput = normalizeCandidateHref( inputUrl );
+	const isUnchanged = normalizedInput === normalizeCandidateHref( redirectUrl );
 
 	const handleInputChange = useCallback( ( value: string ) => {
 		setInputUrl( value );
@@ -159,6 +215,8 @@ const FeedRedirectCard = ( {
 			const saveError = await onSave( '' );
 			if ( saveError ) {
 				setError( saveError );
+			} else {
+				shouldFocusInputRef.current = true;
 			}
 		} finally {
 			setIsSubmitting( false );
@@ -201,6 +259,7 @@ const FeedRedirectCard = ( {
 						<form onSubmit={ handleSubmit }>
 							<Stack direction="column" gap="md">
 								<InputControl
+									ref={ inputRef }
 									type="text"
 									inputMode="url"
 									label={ __( 'New feed URL', 'jetpack-podcast' ) }
@@ -212,19 +271,23 @@ const FeedRedirectCard = ( {
 									value={ inputUrl }
 									onValueChange={ handleInputChange }
 									disabled={ isBusy }
+									aria-invalid={ error ? true : undefined }
+									aria-errormessage={ error ? errorId : undefined }
 								/>
 
-								{ error && (
-									<Notice.Root intent="error">
-										<Notice.Description>{ error }</Notice.Description>
-									</Notice.Root>
-								) }
+								<Notice.List>
+									{ error && (
+										<Notice.Root id={ errorId } intent="error" politeness="assertive">
+											<Notice.Description>{ error }</Notice.Description>
+										</Notice.Root>
+									) }
+								</Notice.List>
 
 								<Stack direction="row" gap="md" align="center">
 									<Button
 										variant="primary"
 										type="submit"
-										disabled={ isBusy || ! trimmedInput || isUnchanged }
+										disabled={ isBusy || ! normalizedInput || isUnchanged }
 										isBusy={ isSubmitting }
 										accessibleWhenDisabled
 									>

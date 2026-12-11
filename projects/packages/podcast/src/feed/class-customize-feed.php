@@ -61,6 +61,12 @@ class Customize_Feed {
 
 		add_action( 'wp', array( __CLASS__, 'maybe_register_feed_hooks' ) );
 
+		// Redirect on `wp_headers` (after `query_posts()` and before
+		// `WP::send_headers()` exits with 304 Not Modified on conditional GETs),
+		// so podcast apps polling with `If-None-Match` / `If-Modified-Since`
+		// receive the 301 even when no new posts have been published.
+		add_filter( 'wp_headers', array( __CLASS__, 'maybe_redirect_feed' ) );
+
 		// These hooks fire during query execution — before the `wp` action — so
 		// they're registered up-front and self-gated to the podcast feed query,
 		// rather than wired conditionally in `maybe_register_feed_hooks`.
@@ -114,10 +120,6 @@ class Customize_Feed {
 			return;
 		}
 
-		// Run before core's `redirect_canonical` (10) and before `do_feed()` so
-		// configured feed redirects return HTTP 301 immediately.
-		add_action( 'template_redirect', array( __CLASS__, 'maybe_redirect_feed' ), 1 );
-
 		// Strip channel-level tags that conflict with the iTunes-compliant
 		// header: blavatar / site-icon `<image>` duplicates `<itunes:image>`,
 		// and `<cloud …/>` from rsscloud isn't part of the podcast spec.
@@ -154,27 +156,74 @@ class Customize_Feed {
 	 * Redirect the podcast category feed to the configured new feed URL with
 	 * HTTP 301 Moved Permanently.
 	 *
+	 * Hooked on `wp_headers` so conditional GET requests (with `If-None-Match`
+	 * or `If-Modified-Since`) receive the 301 instead of exiting with 304 Not
+	 * Modified before `wp` / `template_redirect` run.
+	 *
 	 * Passing `?redirect=false` bypasses the HTTP redirect so feed validators
 	 * and podcast owners can still inspect the raw XML (including
 	 * `<itunes:new-feed-url>`).
 	 *
 	 * @since $$next-version$$
+	 *
+	 * @param array<string, string> $headers HTTP headers about to be sent.
+	 * @return array<string, string> Unmodified headers when not redirecting.
 	 */
-	public static function maybe_redirect_feed(): void {
+	public static function maybe_redirect_feed( $headers = array() ) {
+		if ( ! is_feed() ) {
+			return $headers;
+		}
+
+		$category_id = self::resolve_category_id();
+		if ( 0 === $category_id || ! is_category( $category_id ) ) {
+			return $headers;
+		}
+
 		$redirect_url = Settings::redirect_url();
 		if ( '' === $redirect_url ) {
-			return;
+			return $headers;
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public feed query parameter to bypass the 301 and inspect `<itunes:new-feed-url>`.
 		if ( isset( $_GET['redirect'] ) && 'false' === sanitize_text_field( wp_unslash( $_GET['redirect'] ) ) ) {
-			return;
+			return $headers;
+		}
+
+		// Guard against redirect loops on alias hosts (e.g. `*.wordpress.com` on
+		// a custom-domain site) or non-canonical request URLs.
+		if ( self::is_current_request_url( $redirect_url ) ) {
+			return $headers;
 		}
 
 		// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- External podcast host URL is validated by Settings::validate_redirect_url().
 		if ( wp_redirect( $redirect_url, 301, 'Jetpack Podcast' ) ) {
 			exit; // @codeCoverageIgnore -- tests unwind from the wp_redirect filter before this line.
 		}
+
+		return $headers;
+	}
+
+	/**
+	 * Whether `$target_url` matches the current HTTP request URL (host + path +
+	 * query), used to break self-redirect loops on alias domains or alternate
+	 * feed paths.
+	 *
+	 * @param string $target_url Validated destination URL.
+	 * @return bool
+	 */
+	private static function is_current_request_url( string $target_url ): bool {
+		if ( empty( $_SERVER['HTTP_HOST'] ) || empty( $_SERVER['REQUEST_URI'] ) ) {
+			return false;
+		}
+
+		$host = sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) );
+		$uri  = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) );
+		if ( '' === $host || '' === $uri ) {
+			return false;
+		}
+
+		$scheme = is_ssl() ? 'https://' : 'http://';
+		return Settings::urls_match( $target_url, $scheme . $host . $uri );
 	}
 
 	/**

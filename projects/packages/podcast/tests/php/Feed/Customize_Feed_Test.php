@@ -39,6 +39,7 @@ class Customize_Feed_Test extends BaseTestCase {
 		delete_option( 'podcasting_feed_limit' );
 		delete_option( 'podcasting_redirect_url' );
 		unset( $_GET['redirect'] );
+		$GLOBALS['wp_query'] = new \WP_Query();
 		remove_all_filters( 'pre_attachment_url_to_postid' );
 		remove_all_filters( 'wpcom_podcasting_enable_play_tracking' );
 		remove_all_filters( 'wpcom_podcasting_tracked_blog_id' );
@@ -115,7 +116,26 @@ class Customize_Feed_Test extends BaseTestCase {
 		$this->assertStringNotContainsString( '<itunes:new-feed-url>', (string) ob_get_clean() );
 	}
 
-	public function test_maybe_redirect_feed_sends_301_to_configured_url() {
+	/**
+	 * Configure the global `WP_Query` as a feed request for the given category
+	 * term so `is_feed()` and `is_category()` match `maybe_redirect_feed()`.
+	 *
+	 * @param int  $term_id Category term ID.
+	 * @param bool $is_feed Whether the query is a feed request.
+	 */
+	private function set_global_feed_query( int $term_id, bool $is_feed = true ): void {
+		$this->seed_category_term( $term_id );
+		$query                    = new \WP_Query();
+		$query->is_feed           = $is_feed;
+		$query->is_category       = true;
+		$query->queried_object    = get_term( $term_id, 'category' );
+		$query->queried_object_id = $term_id;
+		$GLOBALS['wp_query']      = $query;
+	}
+
+	public function test_maybe_redirect_feed_sends_301_via_wp_headers_for_podcast_feed() {
+		$this->set_global_feed_query( 17 );
+		update_option( 'podcasting_category_id', 17 );
 		update_option( 'podcasting_redirect_url', 'https://feeds.transistor.fm/my-show' );
 
 		$captured = null;
@@ -126,7 +146,7 @@ class Customize_Feed_Test extends BaseTestCase {
 		add_filter( 'wp_redirect', $capture, 10, 2 );
 
 		try {
-			Customize_Feed::maybe_redirect_feed();
+			Customize_Feed::maybe_redirect_feed( array( 'ETag' => '"abc"' ) );
 			$this->fail( 'Expected wp_redirect() to be called.' );
 		} catch ( \RuntimeException $e ) {
 			$this->assertSame( 'redirect_intercepted', $e->getMessage() );
@@ -137,7 +157,8 @@ class Customize_Feed_Test extends BaseTestCase {
 		$this->assertSame( array( 'https://feeds.transistor.fm/my-show', 301 ), $captured );
 	}
 
-	public function test_maybe_redirect_feed_skips_when_unset_or_bypassed() {
+	public function test_maybe_redirect_feed_skips_non_matching_bypassed_and_self_loop_requests() {
+		$headers = array( 'ETag' => '"abc"' );
 		$called  = false;
 		$capture = static function ( $location ) use ( &$called ) {
 			$called = true;
@@ -146,14 +167,44 @@ class Customize_Feed_Test extends BaseTestCase {
 		add_filter( 'wp_redirect', $capture );
 
 		try {
-			Customize_Feed::maybe_redirect_feed();
-			$this->assertFalse( $called, 'Should not redirect when podcasting_redirect_url is empty.' );
-
+			// Non-feed request for the podcast category must pass through.
+			$this->set_global_feed_query( 17, false );
+			update_option( 'podcasting_category_id', 17 );
 			update_option( 'podcasting_redirect_url', 'https://feeds.transistor.fm/my-show' );
-			$_GET['redirect'] = 'false';
+			$this->assertSame( $headers, Customize_Feed::maybe_redirect_feed( $headers ) );
 
-			Customize_Feed::maybe_redirect_feed();
-			$this->assertFalse( $called, 'Should skip HTTP 301 when ?redirect=false is requested.' );
+			// Feed request for a different category must pass through.
+			$this->set_global_feed_query( 99, true );
+			$this->assertSame( $headers, Customize_Feed::maybe_redirect_feed( $headers ) );
+
+			// Explicit `?redirect=false` bypasses the HTTP 301 so XML tags stay inspectable.
+			$this->set_global_feed_query( 17, true );
+			$_GET['redirect'] = 'false';
+			$this->assertSame( $headers, Customize_Feed::maybe_redirect_feed( $headers ) );
+			unset( $_GET['redirect'] );
+
+			// Request whose host+URI already equals the redirect target must not loop (e.g. alias domain).
+			$prev_host = $_SERVER['HTTP_HOST'] ?? null;
+			$prev_uri  = $_SERVER['REQUEST_URI'] ?? null;
+			try {
+				update_option( 'podcasting_redirect_url', 'https://alias.wordpress.com/category/podcast/feed/' );
+				$_SERVER['HTTP_HOST']   = 'alias.wordpress.com';
+				$_SERVER['REQUEST_URI'] = '/category/podcast/feed/';
+				$this->assertSame( $headers, Customize_Feed::maybe_redirect_feed( $headers ) );
+			} finally {
+				if ( null === $prev_host ) {
+					unset( $_SERVER['HTTP_HOST'] );
+				} else {
+					$_SERVER['HTTP_HOST'] = $prev_host;
+				}
+				if ( null === $prev_uri ) {
+					unset( $_SERVER['REQUEST_URI'] );
+				} else {
+					$_SERVER['REQUEST_URI'] = $prev_uri;
+				}
+			}
+
+			$this->assertFalse( $called, 'Expected wp_redirect() not to fire for skipped requests.' );
 		} finally {
 			remove_filter( 'wp_redirect', $capture );
 		}

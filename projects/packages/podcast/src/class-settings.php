@@ -477,8 +477,10 @@ class Settings {
 	}
 
 	/**
-	 * Whether `$url` resolves to the site's own canonical podcast feed URL,
-	 * which would create a 301 redirect loop.
+	 * Whether `$url` resolves to the site's own podcast category feed (either
+	 * its canonical URL or a common variant on the same host such as
+	 * `/feed/rss2/`, extra query parameters, or `?cat=N&feed=...`), which would
+	 * create a 301 redirect loop.
 	 *
 	 * @since $$next-version$$
 	 *
@@ -493,8 +495,62 @@ class Settings {
 
 		$candidate = self::normalize_url_for_comparison( $url );
 		$current   = self::normalize_url_for_comparison( $current_feed );
+		if ( null === $candidate || null === $current ) {
+			return false;
+		}
 
-		return null !== $candidate && null !== $current && $candidate === $current;
+		if ( $candidate === $current ) {
+			return true;
+		}
+
+		// Same host + port checks for non-canonical feed URLs on this site.
+		if ( $candidate['host'] !== $current['host'] || $candidate['port'] !== $current['port'] ) {
+			return false;
+		}
+
+		// Canonical pretty-permalink feed with extra query args or explicit format suffix (`/feed/rss2`, `/feed/atom`, etc.).
+		if ( '' !== $current['path'] ) {
+			if ( $candidate['path'] === $current['path'] ) {
+				return true;
+			}
+			foreach ( array( '/rss2', '/rss', '/atom', '/rdf' ) as $suffix ) {
+				if ( $candidate['path'] === $current['path'] . $suffix ) {
+					return true;
+				}
+			}
+		}
+
+		// Plain query-var form (`?cat=N&feed=...`), which still serves the podcast feed even with pretty permalinks.
+		$category_id = (int) get_option( 'podcasting_category_id', 0 );
+		if (
+			$category_id > 0
+			&& isset( $candidate['query']['feed'] )
+			&& isset( $candidate['query']['cat'] )
+			&& '' !== (string) $candidate['query']['feed']
+			&& (int) $candidate['query']['cat'] === $category_id
+		) {
+			return true;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether two URLs normalize to the same target (ignoring scheme, default
+	 * ports 80/443, trailing slashes, parameter order, and the `redirect`
+	 * bypass query flag).
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $url_a First URL.
+	 * @param string $url_b Second URL.
+	 * @return bool
+	 */
+	public static function urls_match( string $url_a, string $url_b ): bool {
+		$norm_a = self::normalize_url_for_comparison( $url_a );
+		$norm_b = self::normalize_url_for_comparison( $url_b );
+
+		return null !== $norm_a && null !== $norm_b && $norm_a === $norm_b;
 	}
 
 	/**

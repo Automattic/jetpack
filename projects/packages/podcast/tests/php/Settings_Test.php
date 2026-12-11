@@ -168,9 +168,11 @@ class Settings_Test extends BaseTestCase {
 		update_option( 'podcasting_category_id', $cat_id );
 		$current_feed = Settings::feed_url();
 		$alt_scheme   = preg_replace( '#^https?://([^/]+)#i', 'HTTPS://$1', $current_feed );
+		$home_host    = wp_parse_url( $current_feed, PHP_URL_HOST );
 
 		$this->assertSame( '', Settings::sanitize_redirect_url( $current_feed ) );
 		$this->assertSame( '', Settings::sanitize_redirect_url( $alt_scheme ) );
+		$this->assertSame( '', Settings::sanitize_redirect_url( "https://{$home_host}/?cat={$cat_id}&feed=rss2" ) );
 
 		delete_option( 'podcasting_category_id' );
 		wp_cache_flush();

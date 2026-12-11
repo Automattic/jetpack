@@ -417,7 +417,7 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 					{ silent: true }
 				);
 				acceptSaved( record );
-				if ( url !== '' && record.podcasting_redirect_url === previousUrl ) {
+				if ( url !== '' && url !== previousUrl && record.podcasting_redirect_url === previousUrl ) {
 					return __(
 						'We could not save this redirect URL. Make sure it is a valid HTTP or HTTPS URL different from your current feed.',
 						'jetpack-podcast'

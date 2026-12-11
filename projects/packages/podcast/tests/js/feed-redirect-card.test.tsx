@@ -41,17 +41,18 @@ describe( 'FeedRedirectCard', () => {
 		await user.type( input, 'ftp://feeds.example.com/podcast.xml' );
 		await user.click( submit );
 
-		expect( card.getByText( /Enter a valid HTTP or HTTPS URL/i ) ).toBeInTheDocument();
+		expect( card.getByRole( 'alert' ) ).toHaveTextContent( /Enter a valid HTTP or HTTPS URL/i );
+		expect( input ).toHaveAttribute( 'aria-invalid', 'true' );
 		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 		expect( onSave ).not.toHaveBeenCalled();
 
 		await user.clear( input );
-		await user.type( input, 'https://example.com/category/podcast/feed/' );
+		await user.type( input, 'https://example.com/category/podcast/feed/rss2/' );
 		await user.click( submit );
 
-		expect(
-			card.getByText( /cannot be the same as your current podcast feed URL/i )
-		).toBeInTheDocument();
+		expect( card.getByRole( 'alert' ) ).toHaveTextContent(
+			/cannot be the same as your current podcast feed URL/i
+		);
 		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 		expect( onSave ).not.toHaveBeenCalled();
 	} );
@@ -81,7 +82,7 @@ describe( 'FeedRedirectCard', () => {
 		expect( onSave ).toHaveBeenCalledWith( 'https://feeds.transistor.fm/my-show' );
 	} );
 
-	it( 'shows active redirect status and lets the user remove the redirect', async () => {
+	it( 'shows active redirect status, removes the redirect, and returns focus to the input', async () => {
 		const user = userEvent.setup();
 		const { container, onSave } = renderCard( {
 			redirectUrl: 'https://feeds.transistor.fm/my-show',
@@ -94,6 +95,7 @@ describe( 'FeedRedirectCard', () => {
 
 		expect( onSave ).toHaveBeenCalledTimes( 1 );
 		expect( onSave ).toHaveBeenCalledWith( '' );
+		expect( card.getByLabelText( 'New feed URL' ) ).toHaveFocus();
 	} );
 
 	it( 'surfaces server-side validation errors returned by onSave', async () => {
@@ -108,8 +110,8 @@ describe( 'FeedRedirectCard', () => {
 		await user.click( card.getByRole( 'button', { name: 'Redirect feed' } ) );
 		await user.click( screen.getByRole( 'button', { name: 'Confirm redirect' } ) );
 
-		await expect(
-			card.findByText( 'We could not save this redirect URL. Please try again.' )
-		).resolves.toBeInTheDocument();
+		await expect( card.findByRole( 'alert' ) ).resolves.toHaveTextContent(
+			'We could not save this redirect URL. Please try again.'
+		);
 	} );
 } );
