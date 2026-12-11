@@ -69,7 +69,7 @@ function wpcom_unified_track_admin_page_views() {
 		var _admin_pv_props = <?php echo wp_json_encode( $event_props, JSON_HEX_TAG ); ?>;
 		_tkq = window._tkq || [];
 		<?php if ( $wpcom_user_id > 0 ) : ?>
-		_tkq.push( [ 'identifyUser', <?php echo (int) $wpcom_user_id; ?>, <?php echo wp_json_encode( $user_login, JSON_HEX_TAG ); ?> ] );
+		_tkq.push( [ 'identifyUser', <?php echo (int) $wpcom_user_id; // @phan-suppress-current-line PhanRedundantCondition -- Redundant cast to make phpcs happy. ?>, <?php echo wp_json_encode( $user_login, JSON_HEX_TAG ); ?> ] );
 		<?php endif; ?>
 		_tkq.push( [ 'recordEvent', 'wpcom_unified_admin_page_view', _admin_pv_props ] );
 		( function ( props ) {

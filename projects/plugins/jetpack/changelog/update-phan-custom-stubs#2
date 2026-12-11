@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: Handle theoretical non-array returns from `WP_REST_Request::get_json_params()`.
+
+

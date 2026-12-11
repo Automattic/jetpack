@@ -13,11 +13,11 @@ return [
     // PhanTypeMismatchPropertyDefault : 15+ occurrences
     // PhanAbstractStaticMethodCallInStatic : 10+ occurrences
     // PhanTypeMismatchReturnProbablyReal : 7 occurrences
-    // PhanNonClassMethodCall : 2 occurrences
+    // PhanNonClassMethodCall : 4 occurrences
     // PhanPluginMixedKeyNoKey : 2 occurrences
-    // PhanTypeMismatchReturnNullable : 2 occurrences
     // PhanTypeMismatchArgumentNullableInternal : 1 occurrence
     // PhanTypeMismatchReturn : 1 occurrence
+    // PhanTypeMismatchReturnNullable : 1 occurrence
     // PhanTypeSuspiciousNonTraversableForeach : 1 occurrence
 
     // Currently, file_suppressions and directory_suppressions are the only supported suppressions
