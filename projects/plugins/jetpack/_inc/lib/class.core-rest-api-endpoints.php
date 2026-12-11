@@ -2129,6 +2129,13 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'validate_callback' => __CLASS__ . '::validate_boolean',
 				'jp_group'          => 'subscriptions',
 			),
+			'jetpack_verbum_subscription_modal'         => array(
+				'description'       => esc_html__( 'Show subscription pop-up after commenting on a post', 'jetpack' ),
+				'type'              => 'boolean',
+				'default'           => 1,
+				'validate_callback' => __CLASS__ . '::validate_boolean',
+				'jp_group'          => 'subscriptions',
+			),
 			'wpcom_newsletter_categories'               => array(
 				'description'       => esc_html__( 'Array of post category ids that are marked as newsletter categories', 'jetpack' ),
 				'type'              => 'array',

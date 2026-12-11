@@ -195,6 +195,12 @@ export function LegacySubscriptionsSection( {
 			Edit: Toggle,
 		},
 		{
+			id: 'jetpack_verbum_subscription_modal',
+			label: __( 'Enable subscription pop-up for commenters', 'jetpack-newsletter' ),
+			type: 'boolean' as const,
+			Edit: Toggle,
+		},
+		{
 			id: 'wpcom_hide_action_bar',
 			label: __( 'Show the Action Bar on the front end of the site', 'jetpack-newsletter' ),
 			type: 'boolean' as const,
@@ -256,7 +262,14 @@ export function LegacySubscriptionsSection( {
 								{
 									id: 'comments',
 									label: __( 'Comments', 'jetpack-newsletter' ),
-									children: [ 'stb_enabled', 'stc_enabled' ],
+									children: [
+										'stb_enabled',
+										'stc_enabled',
+										// Simple sites omit module activation keys; Comments is always on there.
+										...( isSimpleSite() || Boolean( data.comments )
+											? [ 'jetpack_verbum_subscription_modal' ]
+											: [] ),
+									],
 								},
 								// Simple-only: the Action Bar is a WordPress.com feature. Gating
 								// the layout is enough — DataForm renders only what it lists.

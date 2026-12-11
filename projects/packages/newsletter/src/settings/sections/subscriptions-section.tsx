@@ -209,6 +209,12 @@ export function SubscriptionsSection( {
 		( next: boolean ) => onChange( { stc_enabled: next } ),
 		[ onChange ]
 	);
+	const handleSubscribeModalOnCommentToggle = useCallback(
+		( next: boolean ) => onChange( { jetpack_verbum_subscription_modal: next } ),
+		[ onChange ]
+	);
+	// Simple sites omit module activation keys from v1.4 settings; Comments is always on there.
+	const isCommentsActive = isSimpleSite() || Boolean( data.comments );
 	// The label reads positively, the option stores "hidden" — hence the negation.
 	const handleActionBarToggle = useCallback(
 		( next: boolean ) => onChange( { wpcom_hide_action_bar: ! next } ),
@@ -363,6 +369,17 @@ export function SubscriptionsSection( {
 											'jetpack-newsletter'
 										) }
 									/>
+									{ isCommentsActive && (
+										<ToggleControl
+											__nextHasNoMarginBottom
+											checked={ Boolean( data.jetpack_verbum_subscription_modal ) }
+											onChange={ handleSubscribeModalOnCommentToggle }
+											label={ __(
+												'Enable subscription pop-up for commenters',
+												'jetpack-newsletter'
+											) }
+										/>
+									) }
 								</Stack>
 							</Stack>
 

@@ -1,0 +1,4 @@
+Significance: minor
+Type: enhancement
+
+Newsletter: Expose the post-comment subscription pop-up setting in the Jetpack settings REST API.

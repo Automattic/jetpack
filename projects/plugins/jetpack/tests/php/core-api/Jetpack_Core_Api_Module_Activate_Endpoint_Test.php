@@ -549,4 +549,41 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 			delete_option( Jetpack_SEO_Utils::FRONT_PAGE_META_OPTION );
 		}
 	}
+
+	/**
+	 * The post-comment subscription modal option must be exposed on `/jetpack/v4/settings`
+	 * defaulting to true, and toggle cleanly between 0 and 1 (including first-time off).
+	 */
+	public function test_verbum_subscription_modal_defaults_true_and_toggles_via_settings_api() {
+		$option_name = 'jetpack_verbum_subscription_modal';
+		delete_option( $option_name );
+
+		try {
+			$endpoint = new Jetpack_Core_API_Data();
+
+			$initial = $endpoint->get_all_options()->get_data();
+			$this->assertArrayHasKey( $option_name, $initial );
+			$this->assertTrue( $initial[ $option_name ] );
+
+			$disable_request = new WP_REST_Request();
+			$disable_request->set_body_params( array( $option_name => false ) );
+			$disable_result = $endpoint->update_data( $disable_request );
+
+			$this->assertInstanceOf( WP_REST_Response::class, $disable_result );
+			$this->assertSame( 200, $disable_result->get_status() );
+			$this->assertSame( 0, get_option( $option_name ) );
+			$this->assertFalse( $endpoint->get_all_options()->get_data()[ $option_name ] );
+
+			$enable_request = new WP_REST_Request();
+			$enable_request->set_body_params( array( $option_name => true ) );
+			$enable_result = $endpoint->update_data( $enable_request );
+
+			$this->assertInstanceOf( WP_REST_Response::class, $enable_result );
+			$this->assertSame( 200, $enable_result->get_status() );
+			$this->assertSame( 1, get_option( $option_name ) );
+			$this->assertTrue( $endpoint->get_all_options()->get_data()[ $option_name ] );
+		} finally {
+			delete_option( $option_name );
+		}
+	}
 }

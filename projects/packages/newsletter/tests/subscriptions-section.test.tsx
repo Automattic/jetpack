@@ -395,3 +395,59 @@ describe( 'SubscriptionsSection — Action Bar toggle', () => {
 		expect( onChange ).toHaveBeenCalledWith( { wpcom_hide_action_bar: false } );
 	} );
 } );
+
+describe( 'SubscriptionsSection — Post-comment subscribe modal toggle', () => {
+	const LABEL = /Enable subscription pop-up for commenters/;
+
+	beforeEach( () => {
+		jest.clearAllMocks();
+		( isSimpleSite as jest.Mock ).mockReturnValue( false );
+	} );
+
+	// Catches showing the toggle when Comments is off on Jetpack/Atomic, or hiding it on Simple where `comments` is omitted.
+	it( 'is hidden on Jetpack/Atomic when the Comments module is inactive', () => {
+		renderSection( {
+			data: buildData( { comments: false, jetpack_verbum_subscription_modal: true } ),
+		} );
+		expect( screen.queryByRole( 'checkbox', { name: LABEL } ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		{
+			name: 'renders checked on Jetpack/Atomic when Comments is active and the option is on',
+			simple: false,
+			data: { comments: true, jetpack_verbum_subscription_modal: true },
+		},
+		{
+			name: 'renders checked on WordPress.com Simple even when the settings payload omits `comments`',
+			simple: true,
+			data: { jetpack_verbum_subscription_modal: true },
+		},
+	] )( '$name', ( { simple, data } ) => {
+		( isSimpleSite as jest.Mock ).mockReturnValue( simple );
+		renderSection( { data: buildData( data ) } );
+		expect( screen.getByRole( 'checkbox', { name: LABEL } ) ).toBeChecked();
+	} );
+
+	it( 'renders unchecked when Comments is active and the option is off', () => {
+		renderSection( {
+			data: buildData( { comments: true, jetpack_verbum_subscription_modal: false } ),
+		} );
+		expect( screen.getByRole( 'checkbox', { name: LABEL } ) ).not.toBeChecked();
+	} );
+
+	it.each( [
+		[ 'off', true, false ],
+		[ 'on', false, true ],
+	] )( 'stages the updated value when toggled %s', ( _, initial, next ) => {
+		const onChange = jest.fn();
+		renderSection( {
+			data: buildData( { comments: true, jetpack_verbum_subscription_modal: initial } ),
+			onChange,
+		} );
+		// user-event is not a dependency of this package.
+		// eslint-disable-next-line testing-library/prefer-user-event
+		fireEvent.click( screen.getByRole( 'checkbox', { name: LABEL } ) );
+		expect( onChange ).toHaveBeenCalledWith( { jetpack_verbum_subscription_modal: next } );
+	} );
+} );

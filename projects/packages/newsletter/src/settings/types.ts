@@ -7,8 +7,10 @@
  */
 export interface NewsletterSettings {
 	subscriptions: boolean;
+	comments?: boolean;
 	stb_enabled: boolean;
 	stc_enabled: boolean;
+	jetpack_verbum_subscription_modal?: boolean;
 	sm_enabled: boolean;
 	jetpack_subscribe_overlay_enabled: boolean;
 	jetpack_subscribe_floating_button_enabled: boolean;
