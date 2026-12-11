@@ -1,0 +1,4 @@
+Significance: patch
+Type: enhancement
+
+Subscriptions: Show a confirmation toast when a page loads with ?blogsub=confirmed and remove the duplicate inline Simple-site notice.
