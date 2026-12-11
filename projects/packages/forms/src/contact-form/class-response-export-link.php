@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * responses as they are when the link is opened. It lasts 15 minutes and
  * works only for the signed-in user who created it, while they can export.
  *
- * @since $$next-version$$
+ * @since 8.5.0
  */
 class Response_Export_Link {
 

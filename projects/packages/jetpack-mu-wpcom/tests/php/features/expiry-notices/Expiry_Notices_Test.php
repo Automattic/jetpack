@@ -397,4 +397,12 @@ class Expiry_Notices_Test extends \WorDBless\BaseTestCase {
 		$notice = wpcom_expiry_notices_my_jetpack_plan_alerts( $alerts )['business-bundle--plan_expired']['wpcom_plan_notice'];
 		$this->assertSame( array(), $notice['actions'] );
 	}
+
+	public function test_dismissing_the_banner_changes_my_jetpacks_cache_key(): void {
+		$before = wpcom_expiry_notices_my_jetpack_cache_key_state( array() );
+
+		wpcom_expiry_notices_dismiss( Expiry_Notice_Dismiss::banner_meta_key(), $this->admin_id );
+
+		$this->assertNotSame( $before, wpcom_expiry_notices_my_jetpack_cache_key_state( array() ) );
+	}
 }

@@ -1,6 +1,7 @@
 <?php
 
 use PHPUnit\Framework\Attributes\CoversFunction;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once __DIR__ . '/trait.http-request-cache.php';
 
@@ -173,5 +174,80 @@ class Jetpack_Shortcodes_Soundcloud_Test extends WP_UnitTestCase {
 		// Now that this is an AMP endpoint with a URL value, the AMP logic should run.
 		add_filter( 'jetpack_is_amp_request', '__return_true' );
 		$this->assertEquals( $oembed_markup, apply_shortcodes( $content_with_url ) );
+	}
+
+	/**
+	 * Gets values for the params attribute, and part of the player each one should produce.
+	 *
+	 * @return array[] The test data.
+	 */
+	public static function get_soundcloud_params() {
+		return array(
+			'valid params'          => array( 'width=300&amp;height=200&amp;color=00cc11', '<iframe width="300" height="200"', 'color=00cc11' ),
+			'non-scalar width'      => array( 'width%5B%5D=300', '<iframe width="400" height="350"', 'tracks%2F156661852' ),
+			'non-scalar height'     => array( 'height%5B%5D=200', '<iframe width="400" height="350"', 'tracks%2F156661852' ),
+			'entities for brackets' => array( 'height&#91;&#93;=200', '<iframe width="400" height="350"', 'tracks%2F156661852' ),
+			'non-scalar url'        => array( 'url%5B%5D=example', '<iframe width="400" height="350"', 'tracks%2F156661852' ),
+			'non-scalar color'      => array( 'color%5B%5D=00cc11', '<iframe width="400" height="350"', 'tracks%2F156661852' ),
+		);
+	}
+
+	/**
+	 * Test that the shortcode uses scalar params and ignores others.
+	 *
+	 * @dataProvider get_soundcloud_params
+	 *
+	 * @param string $params The params attribute.
+	 * @param string $iframe The expected start of the iframe.
+	 * @param string $src    A string the player URL contains.
+	 */
+	#[DataProvider( 'get_soundcloud_params' )]
+	public function test_shortcodes_soundcloud_params( $params, $iframe, $src ) {
+		$output = apply_shortcodes( '[soundcloud url="https://api.soundcloud.com/tracks/156661852" params="' . $params . '" width="400" height="350"]' );
+
+		$this->assertStringStartsWith( $iframe, $output );
+		$this->assertStringContainsString( $src, $output );
+	}
+
+	/**
+	 * Gets SoundCloud player URLs and the content they're converted to.
+	 *
+	 * @return array[] The test data.
+	 */
+	public static function get_soundcloud_player_urls() {
+		$player = 'https://w.soundcloud.com/player/';
+		$track  = 'url=https%3A//api.soundcloud.com/tracks/150745932';
+
+		return array(
+			'valid url'           => array( $player . '?' . $track . '&amp;visual=true', '[soundcloud url="https://api.soundcloud.com/tracks/150745932" params="visual=true" width="100%" iframe="true" /]' ),
+			'non-scalar argument' => array( $player . '?' . $track . '&amp;visual=true&amp;color[]=1', '[soundcloud url="https://api.soundcloud.com/tracks/150745932" params="visual=true" width="100%" iframe="true" /]' ),
+			'non-scalar url'      => array( $player . '?url[]=example', '<iframe src="' . $player . '?url[]=example"></iframe>' ),
+			'no url'              => array( $player . '?visual=true', '<iframe src="' . $player . '?visual=true"></iframe>' ),
+		);
+	}
+
+	/**
+	 * Test that embed reversal uses scalar arguments and ignores others.
+	 *
+	 * @dataProvider get_soundcloud_player_urls
+	 *
+	 * @param string $src      The iframe source.
+	 * @param string $expected The expected content.
+	 */
+	#[DataProvider( 'get_soundcloud_player_urls' )]
+	public function test_soundcloud_embed_reversal_arguments( $src, $expected ) {
+		$this->assertSame( $expected, trim( jetpack_soundcloud_embed_reversal( '<iframe src="' . $src . '"></iframe>' ) ) );
+	}
+
+	/**
+	 * Test that embed reversal handles encoded markup with valid and non-scalar URLs.
+	 */
+	public function test_soundcloud_embed_reversal_encoded_markup() {
+		$player  = '&lt;iframe src="https://w.soundcloud.com/player/?%s"&gt;&lt;/iframe&gt;';
+		$valid   = sprintf( $player, 'url=https%3A//api.soundcloud.com/tracks/150745932&amp;visual=true' );
+		$ignored = sprintf( $player, 'url[]=example' );
+
+		$this->assertSame( '[soundcloud url="https://api.soundcloud.com/tracks/150745932" params="visual=true" width="100%" iframe="true" /]', trim( jetpack_soundcloud_embed_reversal( $valid ) ) );
+		$this->assertSame( $ignored, jetpack_soundcloud_embed_reversal( $ignored ) );
 	}
 }

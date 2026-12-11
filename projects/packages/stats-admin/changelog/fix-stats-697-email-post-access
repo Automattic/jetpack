@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Only forward a request for one post's email stats when the user can open that post on the site.

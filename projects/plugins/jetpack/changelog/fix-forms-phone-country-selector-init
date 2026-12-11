@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Forms: Show the default country in the phone field's country selector on page load.

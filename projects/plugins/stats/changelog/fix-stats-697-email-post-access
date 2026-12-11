@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Only load one post's email stats for a user who can open that post on the site.

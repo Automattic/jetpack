@@ -284,6 +284,21 @@ describe( 'SubscriptionsSection — Preview and edit gating', () => {
 		} );
 		expect( previewLinks() ).toHaveLength( 2 );
 	} );
+
+	it.each( [
+		{ name: 'hides the block-theme note on a block theme', isBlockTheme: true, noteCount: 0 },
+		{ name: 'shows the block-theme note on a classic theme', isBlockTheme: false, noteCount: 1 },
+	] )( '$name', ( { isBlockTheme, noteCount } ) => {
+		( getNewsletterScriptData as jest.Mock ).mockReturnValueOnce( {
+			isBlockTheme,
+			themeStylesheet: 'twentytwentyfive',
+			isSubscriptionSiteEditSupported: isBlockTheme,
+		} );
+		renderSection();
+		expect(
+			screen.queryAllByText( /You can only edit their text and appearance with a block theme/ )
+		).toHaveLength( noteCount );
+	} );
 } );
 
 describe( 'SubscriptionsSection — Action Bar toggle', () => {

@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Link the Posts report's homepage row and the Top pages by AI bot requests rows for Stats readers who are not administrators, by reading the site URL from the page instead of the settings endpoint.

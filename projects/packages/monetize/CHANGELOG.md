@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-11
+### Changed
+- Stop adding an unused purchase token to the upgrade link. [#55947]
+
+## [0.5.0] - 2026-12-07
+### Changed
+- Turn ads on from the Ads tab, offer Jetpack Pro in upgrade links, open the Payments tab from Newsletter's paid plan buttons, and polish copy, layout and dialogs based on testing feedback. [#55612]
+- Turn on the Monetize page by default. [#55422]
+- Update package dependencies. [#55619] [#55621]
+- Use a 1120px column on every tab but Settings, turn ads on and off from the Ads tab, and tidy the Stripe, payment plan, ads and Overview layouts based on design feedback. [#55721]
+
+### Fixed
+- Ads: Keep the "logged-out visitors only" choice when ads are turned off and back on, on WordPress.com sites. [#55814]
+- Ads: Show the unsafe-site and lapsed-plan notices on sites not hosted on WordPress.com Simple. [#55730]
+
 ## [0.4.0] - 2026-11-30
 ### Added
 - Open Monetize from other Jetpack dashboards without a page load while the admin shell is on. [#55468]
@@ -46,6 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial version. [#54433]
 
+[0.5.1]: https://github.com/Automattic/jetpack-monetize/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/Automattic/jetpack-monetize/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Automattic/jetpack-monetize/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Automattic/jetpack-monetize/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Automattic/jetpack-monetize/compare/v0.1.0...v0.2.0
