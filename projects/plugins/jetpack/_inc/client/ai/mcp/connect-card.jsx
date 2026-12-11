@@ -262,12 +262,11 @@ function CopyFallback( { failure } ) {
 /**
  * Warning shown while MCP access is off.
  *
- * @param {object}   props             - Component props.
- * @param {Function} props.onTurnOn    - Turns MCP access on.
- * @param {boolean}  props.isTurningOn - Whether turning it on is in progress.
+ * @param {object} props        - Component props.
+ * @param {object} props.action - The notice's action: a Notice.ActionButton or Notice.ActionLink.
  * @return {object} Component markup.
  */
-function AccessOffNotice( { onTurnOn, isTurningOn } ) {
+export function AccessOffNotice( { action } ) {
 	return (
 		<Notice.Root intent="warning">
 			<Notice.Title>{ __( 'MCP access is off', 'jetpack' ) }</Notice.Title>
@@ -277,16 +276,7 @@ function AccessOffNotice( { onTurnOn, isTurningOn } ) {
 					'jetpack'
 				) }
 			</Notice.Description>
-			<Notice.Actions>
-				<Notice.ActionButton
-					variant="outline"
-					onClick={ onTurnOn }
-					loading={ isTurningOn }
-					loadingAnnouncement={ __( 'Turning on MCP access', 'jetpack' ) }
-				>
-					{ __( 'Turn on MCP access', 'jetpack' ) }
-				</Notice.ActionButton>
-			</Notice.Actions>
+			<Notice.Actions>{ action }</Notice.Actions>
 		</Notice.Root>
 	);
 }
@@ -352,7 +342,18 @@ export default function McpConnectCard( { mcpEnabled, onTurnOn, isTurningOn, onN
 			<Card.Content>
 				<Stack direction="column" gap="lg">
 					{ ! mcpEnabled && (
-						<AccessOffNotice onTurnOn={ handleTurnOn } isTurningOn={ isTurningOn } />
+						<AccessOffNotice
+							action={
+								<Notice.ActionButton
+									variant="outline"
+									onClick={ handleTurnOn }
+									loading={ isTurningOn }
+									loadingAnnouncement={ __( 'Turning on MCP access', 'jetpack' ) }
+								>
+									{ __( 'Turn on MCP access', 'jetpack' ) }
+								</Notice.ActionButton>
+							}
+						/>
 					) }
 					<ul ref={ gridRef } className="jetpack-ai-mcp__connect-grid">
 						{ getConnectAgents().map( agent => (

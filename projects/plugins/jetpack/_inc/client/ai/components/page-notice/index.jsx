@@ -72,6 +72,9 @@ export function getPageNoticeState( {
 		return null;
 	}
 
+	// Send to agent needs the connection, not the AI module.
+	const aiStatesApply = view !== 'skills';
+
 	// First: offline mode is why the connection looks broken, and reconnecting is
 	// the one thing it forbids.
 	if ( isOfflineMode ) {
@@ -82,12 +85,12 @@ export function getPageNoticeState( {
 		return PAGE_NOTICE_STATES.CONNECTION_ERROR;
 	}
 
-	if ( hostAllowsAi === false ) {
+	if ( aiStatesApply && hostAllowsAi === false ) {
 		return PAGE_NOTICE_STATES.HOST_OFF;
 	}
 
 	// Below HOST_OFF: a host that offers no AI at all is the fuller answer.
-	if ( masterForcedOff ) {
+	if ( aiStatesApply && masterForcedOff ) {
 		return PAGE_NOTICE_STATES.FORCED_OFF;
 	}
 
@@ -99,7 +102,7 @@ export function getPageNoticeState( {
 		return PAGE_NOTICE_STATES.USER_UNLINKED;
 	}
 
-	if ( masterEnabled === false ) {
+	if ( aiStatesApply && masterEnabled === false ) {
 		return PAGE_NOTICE_STATES.MASTER_OFF;
 	}
 
@@ -232,7 +235,7 @@ function getNoticeContent( state, pageData ) {
 }
 
 /**
- * The one site-state notice the Jetpack AI Hub shows: above Overview, and on
+ * The one site-state notice the Jetpack AI Hub shows: above Overview and Skills, and on
  * the MCP view either at the top of the view (the connection states, which
  * stand in for MCP's own connection asks) or at the head of its AI features
  * section (the rest). Nothing else on the page renders these states.

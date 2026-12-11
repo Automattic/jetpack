@@ -152,18 +152,44 @@ describe( 'getPageNoticeState', () => {
 
 	// The MCP view hosts the AI features section, so the notice speaks there too.
 	describe( 'views the notice belongs to', () => {
-		it.each( [ 'overview', 'mcp' ] )( 'names the state on the %s view', view => {
+		it.each( [ 'overview', 'mcp', 'skills' ] )( 'names the state on the %s view', view => {
 			expect( resolve( { view, blogId: 0 } ) ).toBe( 'site-disconnected' );
 		} );
 	} );
 
 	describe( 'views the notice does not belong to', () => {
-		it.each( [ 'scheduled-tasks', 'skills', 'features' ] )( 'stays silent on the %s view', view => {
+		it.each( [ 'scheduled-tasks', 'features' ] )( 'stays silent on the %s view', view => {
 			expect( resolve( { view, blogId: 0 } ) ).toBeNull();
 		} );
 
 		it( 'stays silent on an MCP sub-view', () => {
 			expect( resolve( { view: 'mcp/read', blogId: 0 } ) ).toBeNull();
+		} );
+	} );
+
+	// Skills needs the connection, not the AI module.
+	describe( 'the Skills view', () => {
+		it.each( [
+			[ 'offline-mode', { isOfflineMode: true } ],
+			[ 'connection-error', { hasConnectionError: true } ],
+			[ 'site-disconnected', { isConnected: false } ],
+			[ 'user-unlinked', { isUserConnected: false } ],
+		] )( 'names %s', ( state, overrides ) => {
+			expect( resolve( { view: 'skills', ...overrides } ) ).toBe( state );
+		} );
+
+		it.each( [
+			[ 'the host switch', { hostAllowsAi: false } ],
+			[ 'code holding AI off', { masterForcedOff: 'modules' } ],
+			[ 'the master switch', { masterEnabled: false } ],
+		] )( 'stays silent on %s', ( _label, overrides ) => {
+			expect( resolve( { view: 'skills', ...overrides } ) ).toBeNull();
+		} );
+
+		it( 'names the connection even when an AI state outranks it elsewhere', () => {
+			expect( resolve( { view: 'skills', hostAllowsAi: false, isUserConnected: false } ) ).toBe(
+				'user-unlinked'
+			);
 		} );
 	} );
 

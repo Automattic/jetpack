@@ -33,6 +33,7 @@ import {
 	getPanelSkill,
 	getSkillParam,
 	getViewHref,
+	isModifiedClick,
 	isSkillsHash,
 	openSkillPanel,
 	useOpenSkillSlug,
@@ -43,7 +44,7 @@ import AiFeatures from './features/index';
 import { useFeatureSettings } from './features/use-feature-settings';
 import { splitViewAnchor } from './mcp/anchors';
 import McpConnectCallout from './mcp/connect-callout';
-import McpConnectCard from './mcp/connect-card';
+import McpConnectCard, { AccessOffNotice } from './mcp/connect-card';
 import McpHub from './mcp/index';
 import McpRead from './mcp/read';
 import McpSetup from './mcp/setup';
@@ -380,20 +381,21 @@ export default function App() {
 	} = useFeatureSettings( showFeaturesView );
 
 	// One answer for the page, from page data alone, so it is right on the first paint. It speaks
-	// for Overview and the AI features section, both behind the host gate.
-	const noticeState = showFeaturesView
-		? getPageNoticeState( {
-				view,
-				blogId,
-				isUserConnected,
-				isConnected,
-				isOfflineMode,
-				hostAllowsAi,
-				masterEnabled,
-				masterForcedOff,
-				hasConnectionError,
-			} )
-		: null;
+	// for Overview and the AI features section, both behind the host gate, and for public Skills.
+	const noticeState =
+		showFeaturesView || view === 'skills'
+			? getPageNoticeState( {
+					view,
+					blogId,
+					isUserConnected,
+					isConnected,
+					isOfflineMode,
+					hostAllowsAi,
+					masterEnabled,
+					masterForcedOff,
+					hasConnectionError,
+				} )
+			: null;
 
 	// The three things the usage endpoint needs: a registered site, a host that
 	// allows AI, and this user's own account linked. Nothing else stops it.
@@ -664,6 +666,17 @@ export default function App() {
 		navigateToView( 'mcp' );
 	}, [ navigateToView ] );
 
+	// Skills' MCP-off link: a plain follow moves in-app, so focus lands on the Settings tab.
+	const handleSkillsTurnOnClick = useCallback(
+		event => {
+			if ( ! isModifiedClick( event ) ) {
+				event.preventDefault();
+				handleOpenSettings();
+			}
+		},
+		[ handleOpenSettings ]
+	);
+
 	// Settings navigation targets are sub-views; McpHub calls this with their
 	// bare keys ('read' | 'write' | 'setup'), which live under the mcp path
 	// segment.
@@ -693,7 +706,7 @@ export default function App() {
 	// inside their section.
 	const isMcpConnectionNotice = view === 'mcp' && isConnectionNoticeState( noticeState );
 
-	// Rendered above Overview, and on the Settings view above the view or inside
+	// Rendered above Overview and Skills, and on the Settings view above the view or inside
 	// the AI features section (see isMcpConnectionNotice).
 	const pageNotice = (
 		<PageNotice
@@ -764,6 +777,23 @@ export default function App() {
 				) }
 
 				{ ( view !== 'mcp' || isMcpConnectionNotice ) && pageNotice }
+
+				{ /* Skills hands prompts to agents, which reach the site only with MCP access on. */ }
+				{ view === 'skills' &&
+					! noticeState &&
+					hasHub &&
+					! getSiteLevelEnabled( mcpAbilities ?? {}, blogId ) && (
+						<AccessOffNotice
+							action={
+								<Notice.ActionLink
+									href={ getViewHref( 'mcp' ) }
+									onClick={ handleSkillsTurnOnClick }
+								>
+									{ __( 'Turn on in Settings', 'jetpack' ) }
+								</Notice.ActionLink>
+							}
+						/>
+					) }
 
 				{ isMcpContext && (
 					<>

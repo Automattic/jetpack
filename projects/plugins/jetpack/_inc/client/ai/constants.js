@@ -10,5 +10,6 @@ export const GATED_VIEWS = [ 'overview' ];
  * for its AI features section, or for the whole view when the state is about
  * the connection. Both answer only behind `showFeaturesView`, which the page
  * checks before asking. The Settings sub-views carry no AI features content.
+ * Skills is public and gets only the connection states (see getPageNoticeState).
  */
-export const NOTICE_VIEWS = [ 'overview', 'mcp' ];
+export const NOTICE_VIEWS = [ 'overview', 'mcp', 'skills' ];
