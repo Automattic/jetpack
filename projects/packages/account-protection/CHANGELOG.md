@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.6] - 2026-12-10
+### Fixed
+- Login verification: Accept the correct verification code on sites whose database cannot store the verification lock, and say when a code could not be checked instead of calling it wrong. [#55324]
+
 ## [0.4.5] - 2026-12-09
 ### Changed
 - Run login checks after a correct verification code, and explain when one of them stops the login.
@@ -126,6 +130,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Use jetpack-config package for Account Protection initialization. [#40925]
 - Use jetpack-logo package for Account Protection logos. [#40925]
 
+[0.4.6]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.2...v0.4.3

@@ -24,7 +24,8 @@ import type { JSX } from 'react';
 
 const NOTICE_ID = 'visitor_consent_setup';
 
-const LEARN_MORE_URL = 'https://jetpack.com/support/jetpack-stats/';
+const LEARN_MORE_URL =
+	'https://jetpack.com/support/jetpack-stats/configure-jetpack-stats/#set-up-visitor-consent';
 
 // Once per page load, not per mount: every section tab mounts its own copy.
 let viewedThisLoad = false;

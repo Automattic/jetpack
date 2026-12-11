@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Subtitles: Send a private video's playback token only with requests for its own subtitle and chapter files, and offer Edit and Download once its track list has loaded.

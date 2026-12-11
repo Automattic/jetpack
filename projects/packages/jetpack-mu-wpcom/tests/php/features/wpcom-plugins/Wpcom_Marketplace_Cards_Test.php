@@ -334,6 +334,90 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * A product the plan includes needs no plan to install, and says it is included.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_an_included_card_is_marked_and_needs_no_plan() {
+		Functions\when( 'wpcom_site_has_feature' )->alias(
+			static function ( $feature ) {
+				// A plan with the Woo bundle, but without purchased plugins, to prove the bundle wins.
+				return 'woo-bundle-extensions' === $feature;
+			}
+		);
+
+		$included = wpcom_marketplace_card_description_markup( '', $this->card( 'woocommerce-bookings', 'WooCommerce Bookings' ) );
+		$other    = wpcom_marketplace_card_description_markup( '', $this->card( 'usps', 'USPS Shipping Method' ) );
+
+		$this->assertStringContainsString( 'data-included="true" data-needs-plan="false"', $included );
+		$this->assertStringContainsString( 'Included with your plan', $included );
+		$this->assertStringContainsString( 'data-included="false" data-needs-plan="true"', $other );
+	}
+
+	/**
+	 * The install script loads with the cards, with core's tab to land on after a transfer.
+	 */
+	public function test_the_cards_load_the_included_install_script() {
+		$simple = static function ( $url ) {
+			return str_replace( 'plugin-install.php', 'plugins.php?page=wpcom-install-plugin', $url );
+		};
+		add_filter( 'admin_url', $simple );
+		wpcom_marketplace_card_assets();
+		remove_filter( 'admin_url', $simple );
+
+		$data = (string) wp_scripts()->get_data( 'jetpack-mu-wpcom-wpcom-marketplace-included-install', 'data' );
+
+		$this->assertTrue( wp_script_is( 'jetpack-mu-wpcom-wpcom-marketplace-included-install', 'enqueued' ) );
+		$this->assertStringContainsString(
+			'"atomicTabUrl":' . wp_json_encode( site_url( 'wp-admin/plugin-install.php?tab=wpcom-marketplace' ), JSON_UNESCAPED_SLASHES ),
+			$data
+		);
+		$this->assertStringNotContainsString( 'wpcom-install-plugin', $data );
+	}
+
+	/**
+	 * A Simple site's address changes with the move, so the tab to land on is at the address WordPress.com gives.
+	 */
+	public function test_the_tab_to_land_on_is_at_the_filtered_atomic_address() {
+		$moved = static function () {
+			return 'https://example.wpcomstaging.com/wp-admin/';
+		};
+		add_filter( 'wpcom_marketplace_atomic_admin_url', $moved );
+		wpcom_marketplace_card_assets();
+		remove_filter( 'wpcom_marketplace_atomic_admin_url', $moved );
+
+		$this->assertStringContainsString(
+			'"atomicTabUrl":"https://example.wpcomstaging.com/wp-admin/plugin-install.php?tab=wpcom-marketplace"',
+			(string) wp_scripts()->get_data( 'jetpack-mu-wpcom-wpcom-marketplace-included-install', 'data' )
+		);
+	}
+
+	/**
+	 * The script opens WordPress.com's modal before the move only with the settings WordPress.com gives.
+	 */
+	public function test_the_script_gets_the_modal_settings_from_the_filter() {
+		$handle = 'jetpack-mu-wpcom-wpcom-marketplace-included-install';
+
+		wpcom_marketplace_card_assets();
+		$this->assertStringContainsString( '"move":null', (string) wp_scripts()->get_data( $handle, 'data' ) );
+
+		$move = static function () {
+			return array(
+				'blogId'    => 123,
+				'showModal' => true,
+			);
+		};
+		add_filter( 'wpcom_marketplace_transfer_modal', $move );
+		wpcom_marketplace_card_assets();
+		remove_filter( 'wpcom_marketplace_transfer_modal', $move );
+
+		$this->assertStringContainsString( '"move":{"blogId":123,"showModal":true}', (string) wp_scripts()->get_data( $handle, 'data' ) );
+	}
+
+	/**
 	 * An installed plugin's strip keeps core's right column but drops the price, as Calypso does.
 	 */
 	public function test_an_installed_plugins_strip_is_empty() {

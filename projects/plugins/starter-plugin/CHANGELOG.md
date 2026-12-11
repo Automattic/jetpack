@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.12.0 - 2026-12-10
+### Changed
+- General: Update minimum WordPress version to 7.1, tested up to 7.2. [#55960]
+- Update package dependencies. [#53004] [#53448] [#53806] [#53869] [#54117] [#54118] [#54391] [#54512] [#54557] [#54666] [#54703] [#54706] [#55595] [#55619] [#55621] [#55889]
+
 ## 0.11.0 - 2026-10-14
 ### Added
 - My Jetpack: Allow the Automattic for Agencies banner to be dismissed. [#51441]
