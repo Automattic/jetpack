@@ -174,22 +174,27 @@ export function trackNotices( getVisible, ownerOf ) {
 		if ( typeof original !== 'function' ) {
 			continue;
 		}
-		actions[ name ] = ( ...args ) => {
-			const drop = match( ...args );
-			const from = drop && owner();
-			if ( ! from ) {
-				return original( ...args );
-			}
-			forget( from, drop );
-			const matched = snackbars().filter( drop );
-			const others = matched.filter( n => ( madeBy.get( n ) ?? from ) !== from );
-			if ( from === getVisible() || ! others.length ) {
-				return original( ...args );
-			}
-			const spared = others.map( n => n.id );
-			const ids = name === 'removeNotices' ? [].concat( args[ 0 ] ) : matched.map( n => n.id );
-			return removeNotices( ids.filter( id => ! spared.includes( id ) ) );
-		};
+		// A read-only action object costs only this, not the whole shell.
+		try {
+			actions[ name ] = ( ...args ) => {
+				const drop = match( ...args );
+				const from = drop && owner();
+				if ( ! from ) {
+					return original( ...args );
+				}
+				forget( from, drop );
+				const matched = snackbars().filter( drop );
+				const others = matched.filter( n => ( madeBy.get( n ) ?? from ) !== from );
+				if ( from === getVisible() || ! others.length ) {
+					return original( ...args );
+				}
+				const spared = others.map( n => n.id );
+				const ids = name === 'removeNotices' ? [].concat( args[ 0 ] ) : matched.map( n => n.id );
+				return removeNotices( ids.filter( id => ! spared.includes( id ) ) );
+			};
+		} catch ( error ) {
+			log( 'notices', `can't follow ${ name } to parked snackbars`, error );
+		}
 	}
 
 	return {
