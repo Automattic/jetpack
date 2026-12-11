@@ -2,23 +2,31 @@ import { moduleOwners, ownerOnStack } from '../../../src/admin-shell/notices';
 
 const base = 'https://example.org/wp-content/plugins/jetpack/jetpack_vendor/automattic';
 const imports = {
-	'forms/route': `${ base }/jetpack-forms/build/routes/responses/route.js?ver=2`,
-	'shared/content': `${ base }/shared/build/routes/x/content.js?ver=2`,
-	'analytics/content': `${ base }/jetpack-premium-analytics/build/routes/dashboard/content.js`,
-	'ai/content': `${ base }/jetpack/_inc/build/routes/ai/content.js`,
-	'settings/content': `${ base }/jetpack/_inc/build/routes/settings/content.js`,
+	'forms/route': `${ base }/jetpack-forms/build/routes/responses/route.min.js?ver=2`,
+	'shared/content': `${ base }/shared/build/routes/x/content.min.js?ver=2`,
+	'jetpack-videopress/routes/dashboard/content': `${ base }/jetpack-videopress/build/routes/dashboard/content.min.js?ver=2`,
+	'jetpack-videopress/widgets/top-videos/render': `${ base }/jetpack-videopress/build/widgets/top-videos/render.min.js?ver=2`,
+	'jetpack-premium-analytics/routes/dashboard/content': `${ base }/jetpack-premium-analytics/build/routes/dashboard/content.min.js?ver=2`,
+	'jetpack-premium-analytics/widgets/clicks/render': `${ base }/jetpack-premium-analytics/build/widgets/clicks/render.min.js?ver=2`,
 	'broken/content': 'https://[broken',
 };
+const page = ( content, ...modules ) => ( {
+	routes: [ { path: '/', content_module: content }, { path: '/x' } ],
+	modules,
+} );
 const members = {
 	forms: {
 		routes: [ { path: '/', route_module: 'forms/route', content_module: 'shared/content' } ],
 	},
-	newsletter: { routes: [ { path: '/', content_module: 'shared/content' } ] },
-	analytics: { routes: [ { path: '/', content_module: 'analytics/content' }, { path: '/x' } ] },
-	ai: { routes: [ { path: '/', content_module: 'ai/content' } ] },
-	settings: { routes: [ { path: '/', content_module: 'settings/content' } ] },
-	broken: { routes: [ { path: '/', content_module: 'broken/content' } ] },
-	unmapped: { routes: [ { path: '/', content_module: 'not/in/the/map' } ] },
+	newsletter: page( 'shared/content' ),
+	videopress: page( 'jetpack-videopress/routes/dashboard/content' ),
+	analytics: page(
+		'jetpack-premium-analytics/routes/dashboard/content',
+		'jetpack-premium-analytics/widgets/clicks/render',
+		'jetpack-videopress/widgets/top-videos/render'
+	),
+	broken: page( 'broken/content' ),
+	unmapped: page( 'not/in/the/map' ),
 };
 
 describe( 'moduleOwners', () => {
@@ -26,29 +34,29 @@ describe( 'moduleOwners', () => {
 
 	it.each( [
 		[
-			'its own route module, whatever the query',
-			`${ base }/jetpack-forms/build/routes/responses/route.js?ver=9`,
+			'a route module, whatever the query',
+			'jetpack-forms/build/routes/responses/route.min.js?ver=9',
 			'forms',
 		],
-		[ 'a module two pages run', `${ base }/shared/build/routes/x/content.js`, null ],
+		[ 'a module two pages run', 'shared/build/routes/x/content.min.js', null ],
 		[
-			'a widget from its build directory',
-			`${ base }/jetpack-premium-analytics/build/widgets/spam/render.js`,
+			'a widget of its own',
+			'jetpack-premium-analytics/build/widgets/clicks/render.min.js',
 			'analytics',
 		],
 		[
-			'its own route module in a shared directory',
-			`${ base }/jetpack/_inc/build/routes/ai/content.js`,
-			'ai',
+			"another package's widget, hosted",
+			'jetpack-videopress/build/widgets/top-videos/render.min.js',
+			'analytics',
 		],
 		[
-			'anything else in a directory two pages share',
-			`${ base }/jetpack/_inc/build/widgets/x.js`,
-			null,
+			"that package's own page",
+			'jetpack-videopress/build/routes/dashboard/content.min.js',
+			'videopress',
 		],
-		[ 'a script outside every page', 'https://example.org/wp-includes/js/dist/data.min.js', null ],
-	] )( 'gives a page %s', ( _, url, owner ) => {
-		expect( ownerOf( url ) ).toBe( owner );
+		[ 'a widget no page hosts', 'jetpack-ads/build/widgets/earnings/render.min.js', null ],
+	] )( 'finds the page that runs %s', ( _, path, owner ) => {
+		expect( ownerOf( `${ base }/${ path }` ) ).toBe( owner );
 	} );
 } );
 
@@ -70,5 +78,13 @@ describe( 'ownerOnStack', () => {
 		],
 	] )( 'finds the page in a %s stack', ( _, stack ) => {
 		expect( ownerOnStack( stack, ownerOf ) ).toBe( 'forms' );
+	} );
+
+	it( 'finds none when two pages are on the stack', () => {
+		const stack =
+			'a@https://example.org/forms/content.js:1:2\nb@https://example.org/stats/content.js:3:4';
+		const either = url => ( url.includes( '/forms/' ) ? 'forms' : 'stats' );
+
+		expect( ownerOnStack( stack, either ) ).toBeNull();
 	} );
 } );

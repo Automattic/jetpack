@@ -412,7 +412,12 @@ const start = ( {
 	};
 
 	let noticesOf = null;
-	const ownerOf = moduleOwners( members, importMap() );
+	const moduleOwner = moduleOwners( members, importMap() );
+	// A page that isn't loaded here can't have made anything.
+	const ownerOf = url => {
+		const slug = moduleOwner( url );
+		return apps.has( slug ) ? slug : null;
+	};
 	// Started late if the page had no notices store yet: a guest's assets can bring it.
 	const trackedNotices = () => ( noticesOf ??= trackNotices( () => visible, ownerOf ) );
 	let switches = 0;

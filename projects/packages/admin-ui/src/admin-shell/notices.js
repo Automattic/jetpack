@@ -6,8 +6,6 @@ import { log } from './debug';
 
 // What a frame's script URL looks like in Chrome, Firefox and Safari stacks: it ends in `:line:column`.
 const FRAME_URL = /(?:https?|file):\/\/[^\s()@]+?(?=:\d+:\d+)/g;
-// A wp-build package's output directory, from one of its route modules.
-const BUILD_DIR = /^(.*\/build\/)routes\//;
 // As many as `SnackbarNotices` shows at once.
 const MAX_PARKED = 3;
 const GLOBAL = 'global';
@@ -18,23 +16,22 @@ const withoutQuery = url => url.split( /[?#]/ )[ 0 ];
 const keeps = notice =>
 	notice.status === 'error' || !! notice.explicitDismiss || notice.actions?.length > 0;
 
-const sameMessage = ( a, b ) => a.status === b.status && a.content === b.content;
+// Never one with actions: each Undo undoes something else.
+const repeats = ( a, b ) =>
+	a.status === b.status && a.content === b.content && ! a.actions?.length && ! b.actions?.length;
 
 /**
- * The page whose module is innermost on a stack.
+ * The one page whose modules are on a stack.
  *
  * @param {string}   stack   - An `Error` stack, in any browser's format.
  * @param {Function} ownerOf - Returns the page that owns a script URL, or null.
- * @return {string|null} Page slug, or null when no frame is a page's.
+ * @return {string|null} Page slug, or null when no frame is a page's, or they are several pages'.
  */
 export function ownerOnStack( stack, ownerOf ) {
-	for ( const [ url ] of stack.matchAll( FRAME_URL ) ) {
-		const owner = ownerOf( url );
-		if ( owner ) {
-			return owner;
-		}
-	}
-	return null;
+	const owners = new Set(
+		[ ...stack.matchAll( FRAME_URL ) ].map( ( [ url ] ) => ownerOf( url ) ).filter( Boolean )
+	);
+	return owners.size === 1 ? [ ...owners ][ 0 ] : null;
 }
 
 const captureStack = () => {
@@ -70,6 +67,8 @@ export function trackNotices( getVisible, ownerOf ) {
 
 	// Notices are kept by reference in the store, so a new object is a new notice.
 	const seen = new WeakSet();
+	// The page that made each snackbar, when that is certain.
+	const madeBy = new WeakMap();
 	const parked = new Map();
 	const parkedOf = slug => parked.get( slug ) ?? [];
 	const forget = ( slug, drop ) =>
@@ -80,12 +79,18 @@ export function trackNotices( getVisible, ownerOf ) {
 	// The shell ending a notice counts as dismissing it, as the snackbar's own timeout does.
 	const end = notice => {
 		log( 'notices', `dropped "${ notice.content }"` );
-		notice.onDismiss?.();
+		try {
+			notice.onDismiss?.();
+		} catch ( error ) {
+			// eslint-disable-next-line no-console -- A page's broken callback must not stop the switch.
+			console.error( 'Admin shell: a snackbar’s onDismiss failed.', error );
+		}
 	};
 
-	let restoring = false;
-	const create = ( { status, content, spokenMessage, __unstableHTML, ...options }, speak ) => {
-		restoring = true;
+	let restoring = null;
+	const create = ( notice, speak ) => {
+		const { status, content, spokenMessage, __unstableHTML, ...options } = notice;
+		restoring = notice;
 		try {
 			actions.createNotice( status, content, {
 				...options,
@@ -93,7 +98,7 @@ export function trackNotices( getVisible, ownerOf ) {
 				speak: speak && !! spokenMessage,
 			} );
 		} finally {
-			restoring = false;
+			restoring = null;
 		}
 	};
 
@@ -106,12 +111,16 @@ export function trackNotices( getVisible, ownerOf ) {
 			return;
 		}
 		log( 'notices', `kept ${ slug }'s "${ notice.content }" for when it shows again` );
-		// A failure that repeats while hidden comes back once, and only the newest few come back.
-		const repeats = parkedOf( slug ).filter( n => sameMessage( n, notice ) );
-		repeats.forEach( end );
-		const next = [ ...parkedOf( slug ).filter( n => ! repeats.includes( n ) ), notice ];
-		next.slice( 0, -MAX_PARKED ).forEach( end );
-		parked.set( slug, next.slice( -MAX_PARKED ) );
+		// A failure that repeats while hidden comes back once.
+		const ended = parkedOf( slug ).filter( n => repeats( n, notice ) );
+		const list = [ ...parkedOf( slug ).filter( n => ! ended.includes( n ) ), notice ];
+		while ( list.length > MAX_PARKED ) {
+			// The oldest goes first, but no error while there is anything else.
+			const oldest = list.findIndex( n => n.status !== 'error' );
+			ended.push( ...list.splice( Math.max( oldest, 0 ), 1 ) );
+		}
+		parked.set( slug, list );
+		ended.forEach( end );
 	};
 
 	let last = snackbars();
@@ -121,11 +130,17 @@ export function trackNotices( getVisible, ownerOf ) {
 		last = snackbars();
 		const fresh = last.filter( n => ! seen.has( n ) );
 		fresh.forEach( n => seen.add( n ) );
-		if ( ! fresh.length || restoring ) {
+		if ( restoring ) {
+			fresh.forEach( n => madeBy.set( n, madeBy.get( restoring ) ) );
+			return;
+		}
+		if ( ! fresh.length ) {
 			return;
 		}
 		const visible = getVisible();
-		const from = owner() ?? visible;
+		const maker = owner();
+		fresh.forEach( n => madeBy.set( n, maker ) );
+		const from = maker ?? visible;
 		if ( from === visible ) {
 			// A page's newer notice wins over its parked one with the same ID.
 			forget( visible, n => fresh.some( f => f.id === n.id ) );
@@ -142,7 +157,10 @@ export function trackNotices( getVisible, ownerOf ) {
 		last = snackbars();
 	}, notices.store );
 
-	// A page removing its own notice reaches it where it is parked, as while its feature check is out.
+	/*
+	 * A page's removals reach its parked snackbars, and a hidden page's leave the ones another page made.
+	 * One nobody is known to have made can still be removed by anyone.
+	 */
 	const removals = {
 		removeNotice: ( id, context = GLOBAL ) => context === GLOBAL && ( n => n.id === id ),
 		removeNotices: ( ids, context = GLOBAL ) =>
@@ -150,6 +168,7 @@ export function trackNotices( getVisible, ownerOf ) {
 		removeAllNotices: ( type = 'default', context = GLOBAL ) =>
 			context === GLOBAL && type === 'snackbar' && ( () => true ),
 	};
+	const removeNotices = actions.removeNotices;
 	for ( const [ name, match ] of Object.entries( removals ) ) {
 		const original = actions[ name ];
 		if ( typeof original !== 'function' ) {
@@ -158,10 +177,18 @@ export function trackNotices( getVisible, ownerOf ) {
 		actions[ name ] = ( ...args ) => {
 			const drop = match( ...args );
 			const from = drop && owner();
-			if ( from ) {
-				forget( from, drop );
+			if ( ! from ) {
+				return original( ...args );
 			}
-			return original( ...args );
+			forget( from, drop );
+			const matched = snackbars().filter( drop );
+			const others = matched.filter( n => ( madeBy.get( n ) ?? from ) !== from );
+			if ( from === getVisible() || ! others.length ) {
+				return original( ...args );
+			}
+			const spared = others.map( n => n.id );
+			const ids = name === 'removeNotices' ? [].concat( args[ 0 ] ) : matched.map( n => n.id );
+			return removeNotices( ids.filter( id => ! spared.includes( id ) ) );
 		};
 	}
 
@@ -178,50 +205,28 @@ export function trackNotices( getVisible, ownerOf ) {
 }
 
 /**
- * Which page owns a script URL: its own route modules, then anything else in its package's build
- * directory, such as widgets it imports later. A module or directory two pages share is neither's.
+ * Which page owns a script URL: one of its route modules, or of the modules it adds to its import map,
+ * such as the widgets it hosts, whichever package built them. A module of two pages is neither's.
  *
- * @param {object} members - Members keyed by slug, each with its wp-build `routes`.
+ * @param {object} members - Members keyed by slug, each with its wp-build `routes` and its own `modules`.
  * @param {object} imports - The page's import map: URL by module ID.
  * @return {Function} Returns the page slug for a script URL, or null.
  */
 export function moduleOwners( members, imports ) {
-	const files = new Map();
-	const dirs = new Map();
-	const claim = ( map, key, slug ) =>
-		map.set( key, map.has( key ) && map.get( key ) !== slug ? null : slug );
-	for ( const [ slug, { routes = [] } ] of Object.entries( members ) ) {
-		for ( const route of routes ) {
-			for ( const id of [ route.route_module, route.content_module ] ) {
-				let url;
-				try {
-					url = id && imports[ id ] && withoutQuery( new URL( imports[ id ], location.href ).href );
-				} catch {
-					continue;
-				}
-				if ( url ) {
-					claim( files, url, slug );
-					const dir = url.match( BUILD_DIR )?.[ 1 ];
-					if ( dir ) {
-						claim( dirs, dir, slug );
-					}
-				}
+	const owners = new Map();
+	for ( const [ slug, { routes = [], modules = [] } ] of Object.entries( members ) ) {
+		const ids = routes.flatMap( route => [ route.route_module, route.content_module ] );
+		for ( const id of [ ...ids, ...modules ] ) {
+			let url;
+			try {
+				url = id && imports[ id ] && withoutQuery( new URL( imports[ id ], location.href ).href );
+			} catch {
+				continue;
+			}
+			if ( url ) {
+				owners.set( url, owners.has( url ) && owners.get( url ) !== slug ? null : slug );
 			}
 		}
 	}
-	return url => {
-		const key = withoutQuery( url );
-		if ( files.has( key ) ) {
-			return files.get( key );
-		}
-		let owner = null;
-		let longest = 0;
-		for ( const [ dir, slug ] of dirs ) {
-			if ( key.startsWith( dir ) && dir.length > longest ) {
-				owner = slug;
-				longest = dir.length;
-			}
-		}
-		return owner;
-	};
+	return url => owners.get( withoutQuery( url ) ) ?? null;
 }

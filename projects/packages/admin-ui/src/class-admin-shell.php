@@ -250,12 +250,11 @@ class Admin_Shell {
 			return;
 		}
 
-		add_filter(
-			$members[ $host ]['build_page'] . '-wp-admin_boot_dependencies',
-			static function ( $deps ) use ( $members, $guests ) {
-				return self::add_guest_dependencies( $deps, $members, $guests );
-			}
-		);
+		$host_deps_hook = $members[ $host ]['build_page'] . '-wp-admin_boot_dependencies';
+		$add_guests     = static function ( $deps ) use ( $members, $guests ) {
+			return self::add_guest_dependencies( $deps, $members, $guests );
+		};
+		add_filter( $host_deps_hook, $add_guests );
 
 		$config      = self::get_client_config( $host, $members, $guests );
 		$script_data = array();
@@ -269,9 +268,15 @@ class Admin_Shell {
 		);
 		add_filter(
 			'script_module_data_' . self::CLIENT_MODULE,
-			static function () use ( $config, &$script_data, $host, $members ) {
+			static function () use ( $config, &$script_data, $host, $members, $host_deps_hook, $add_guests ) {
 				// Its page init registers them after setup, on the same hook.
 				$config['members'][ $host ]['routes'] = self::host_routes( $members[ $host ] );
+				// The host's own modules, without the guests' the shell added.
+				remove_filter( $host_deps_hook, $add_guests );
+				foreach ( array_keys( $config['members'] ) as $slug ) {
+					$config['members'][ $slug ]['modules'] = self::own_module_ids( $members[ $slug ] );
+				}
+				add_filter( $host_deps_hook, $add_guests );
 				// Read as the client config prints, after the page has added its script data.
 				$config['printed'] = array(
 					'scriptData' => (object) $script_data,
@@ -369,6 +374,17 @@ class Admin_Shell {
 	}
 
 	/**
+	 * The modules a member adds to its own page's import map, such as the widgets Stats hosts, which it imports on demand.
+	 *
+	 * @param array $member Normalized member.
+	 * @return string[]
+	 */
+	private static function own_module_ids( $member ) {
+		$deps = apply_filters( $member['build_page'] . '-wp-admin_boot_dependencies', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- The member's generated wp-build hook.
+		return array_values( array_unique( array_filter( array_column( (array) $deps, 'id' ) ) ) );
+	}
+
+	/**
 	 * Add the guests' modules to the host page's import map, without downloading them.
 	 *
 	 * @param array $deps    Host boot dependencies.
@@ -383,9 +399,7 @@ class Admin_Shell {
 				$ids[] = $route['route_module'] ?? null;
 				$ids[] = $route['content_module'] ?? null;
 			}
-			// Modules a guest adds to its own page's import map, such as Stats' widgets, which it imports on demand.
-			$own_deps = apply_filters( $members[ $slug ]['build_page'] . '-wp-admin_boot_dependencies', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- The guest's generated wp-build hook.
-			$ids      = array_merge( $ids, array_column( (array) $own_deps, 'id' ) );
+			$ids = array_merge( $ids, self::own_module_ids( $members[ $slug ] ) );
 			foreach ( array_unique( array_filter( $ids ) ) as $id ) {
 				$deps[] = array(
 					'import' => 'dynamic',

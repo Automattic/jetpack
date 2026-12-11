@@ -1,4 +1,10 @@
 let mockMounting = false;
+// As wp-build lays a package out: `build/routes/…` and `build/widgets/…`.
+const mockUrlOf = id => {
+	const [ name, ...path ] = id.split( '/' );
+	const file = path[ 0 ] === 'widgets' ? path.join( '/' ) : `routes/${ path.join( '/' ) }`;
+	return `https://example.org/${ name }/build/${ file }.js?ver=1`;
+};
 const mockInits = { a: jest.fn(), b: jest.fn() };
 // One mock for every copy of the shell: each test loads it again, and earlier copies still hear clicks.
 const mockShowHeader = jest.fn( () => () => {} );
@@ -8,8 +14,7 @@ const mockRouteLoaders = [];
 
 jest.mock( '../../../src/admin-shell/adapter', () => ( {
 	bootFor: jest.fn( () => Promise.resolve( { initSinglePage: jest.fn() } ) ),
-	importMap: () =>
-		new Proxy( {}, { get: ( _, id ) => `https://example.org/modules/${ String( id ) }.js?ver=1` } ),
+	importMap: () => new Proxy( {}, { get: ( _, id ) => mockUrlOf( String( id ) ) } ),
 	isolateRouters: jest.fn( ( getVisible, onWrite ) => ( {
 		listen: jest.fn(),
 		isMounting: () => mockMounting,
@@ -162,6 +167,7 @@ beforeEach( () => {
 					{ path: '/other', route_module: 'test-guest-a/other' },
 				],
 				header: { title: 'Guest A', subtitle: 'Sub' },
+				modules: [ 'test-guest-b/widgets/top-videos/render' ],
 			},
 			'guest-b': member( 'guest-b', 'b' ),
 			// Another page built from guest A's package: same init module.
@@ -1439,10 +1445,7 @@ describe( 'admin shell notices', () => {
 	let data, notices, renderHost;
 	// Runs `fn` as code from a module of `id`, as the browser names its frames.
 	const fromModule = ( id, fn ) =>
-		new Function(
-			'fn',
-			`return fn();\n//# sourceURL=https://example.org/modules/${ id }.js?ver=1`
-		)( fn );
+		new Function( 'fn', `return fn();\n//# sourceURL=${ mockUrlOf( id ) }` )( fn );
 	const store = () => data.select( notices.store ).getNotices();
 	const snackbars = () => store().map( n => n.content );
 	const fromPage = ( page, action, ...args ) =>
@@ -1614,6 +1617,89 @@ describe( 'admin shell notices', () => {
 		await settle();
 
 		expect( snackbars() ).toEqual( [] );
+	} );
+
+	it( "keeps a hosted widget's snackbar on the page that hosts it", async () => {
+		renderHost();
+		await goTo( 'guest-b' );
+		await goTo( 'guest-a' );
+		// Guest B's package built it, guest A hosts it.
+		fromModule( 'test-guest-b/widgets/top-videos/render', () =>
+			data.dispatch( notices.store ).createErrorNotice( 'Unsupported file', { type: 'snackbar' } )
+		);
+		expect( snackbars() ).toEqual( [ 'Unsupported file' ] );
+
+		await goTo( 'host' );
+		expect( snackbars() ).toEqual( [] );
+		await goTo( 'guest-a' );
+		expect( snackbars() ).toEqual( [ 'Unsupported file' ] );
+	} );
+
+	it( 'leaves a snackbar from a page that is not loaded on screen', async () => {
+		await openGuestA();
+		fromPage( 'b', 'createErrorNotice', 'B failed', { type: 'snackbar' } );
+
+		expect( snackbars() ).toEqual( [ 'B failed' ] );
+	} );
+
+	it( 'keeps every Undo, though their messages repeat', async () => {
+		const actions = [ 1, 2 ].map( () => [ { label: 'Undo', onClick: jest.fn() } ] );
+		await openGuestA();
+		actions.forEach( undo =>
+			fromGuestA( { status: 'success', text: 'Form moved to trash.', actions: undo } )
+		);
+		await goTo( 'host' );
+		await goTo( 'guest-a' );
+
+		expect( store().map( n => n.actions ) ).toEqual( actions );
+	} );
+
+	it( 'drops an Undo before an error when too many are kept', async () => {
+		const actions = [ { label: 'Undo', onClick: jest.fn() } ];
+		await openGuestA();
+		fromGuestA( { status: 'error', text: 'Failed' } );
+		[ 'U1', 'U2', 'U3' ].forEach( text => fromGuestA( { status: 'success', text, actions } ) );
+		await goTo( 'host' );
+		await goTo( 'guest-a' );
+
+		expect( snackbars() ).toEqual( [ 'Failed', 'U2', 'U3' ] );
+	} );
+
+	it( 'finishes a switch though an onDismiss throws', async () => {
+		const reported = jest.spyOn( console, 'error' ).mockImplementation( () => {} );
+		await openGuestA();
+		fromGuestA( {
+			status: 'success',
+			text: 'Saved',
+			onDismiss: () => {
+				throw new Error( 'broken' );
+			},
+		} );
+		await goTo( 'host' );
+
+		expect( where() ).toBe( '?page=host' );
+		expect( stateOf( 'guest-a' ) ).toBe( 'hidden' );
+		expect( reported ).toHaveBeenCalledWith( expect.any( String ), new Error( 'broken' ) );
+	} );
+
+	it.each( [
+		[ 'removeNotice', [ 'shared' ] ],
+		[ 'removeNotices', [ [ 'shared', 'loose' ] ] ],
+		[ 'removeAllNotices', [ 'snackbar' ] ],
+	] )( "does not let a hidden page %s the visible page's snackbar", async ( action, args ) => {
+		renderHost();
+		await goTo( 'guest-b' );
+		await goTo( 'guest-a' );
+		fromGuestA( { status: 'info', text: 'A note', id: 'shared' } );
+		// Nobody is known to have made this one, so it may be the hidden page's.
+		data
+			.dispatch( notices.store )
+			.createNotice( 'info', 'Loose', { type: 'snackbar', id: 'loose' } );
+		fromPage( 'b', action, ...args );
+
+		expect( snackbars() ).toEqual(
+			action === 'removeNotice' ? [ 'A note', 'Loose' ] : [ 'A note' ]
+		);
 	} );
 
 	it( 'brings back the snackbars of a host that rendered only after the user came back', async () => {

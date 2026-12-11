@@ -425,6 +425,14 @@ class Admin_Shell_Test extends TestCase {
 				return $deps;
 			}
 		);
+		$host_deps = static function ( $deps ) {
+			$deps[] = array(
+				'import' => 'dynamic',
+				'id'     => 'host/widgets/chart',
+			);
+			return $deps;
+		};
+		add_filter( 'host-page-wp-admin_boot_dependencies', $host_deps ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- wp-build names this hook.
 		$this->start_host_page(
 			static function () use ( $guest_enqueue, $init_enqueue ) {
 				add_action( 'admin_enqueue_scripts', $guest_enqueue );
@@ -455,6 +463,10 @@ class Admin_Shell_Test extends TestCase {
 			array(
 				array(
 					'import' => 'dynamic',
+					'id'     => 'host/widgets/chart',
+				),
+				array(
+					'import' => 'dynamic',
 					'id'     => '@jetpack/guest-init',
 				),
 				array(
@@ -479,6 +491,8 @@ class Admin_Shell_Test extends TestCase {
 		$config = apply_filters( 'script_module_data_' . Admin_Shell::CLIENT_MODULE, array() );
 		$this->assertSame( 'host-page', $config['host'] ?? null );
 		$this->assertSame( array( 'host-page', 'guest-page' ), array_keys( $config['members'] ?? array() ) );
+		$this->assertSame( array( 'guest/widgets/chart' ), $config['members']['guest-page']['modules'] ?? null );
+		$this->assertSame( array( 'host/widgets/chart' ), $config['members']['host-page']['modules'] ?? null, 'without the guest modules the shell added' );
 		$this->assertNotContains( 'guest/bookings', wp_script_modules()->get_queue(), 'the module its page init action enqueued waits for the guest' );
 		$this->assertSame( array( '@jetpack/guest-init', 'guest/bookings' ), $config['members']['guest-page']['initModules'] ?? null );
 		$this->assertSame(
