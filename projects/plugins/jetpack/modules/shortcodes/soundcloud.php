@@ -171,7 +171,7 @@ function soundcloud_shortcode( $atts, $content = null ) {
 	return sprintf(
 		'<iframe width="%1$s" height="%2$d" scrolling="no" frameborder="no" src="%3$s"></iframe>',
 		esc_attr( $width ),
-		esc_attr( $height ),
+		esc_attr( $height ), // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		esc_url( $url )
 	);
 }

@@ -126,6 +126,7 @@ class Jetpack_IXR_Client extends IXR_Client {
 
 		// Is the message a fault?
 		if ( 'fault' === $this->message->messageType ) {
+			// @phan-suppress-next-line PhanTypeMismatchArgument -- No typing in upstream class, and Phan guesses wrong.
 			$this->error = new IXR_Error( $this->message->faultCode, $this->message->faultString );
 
 			// Faults arrive as HTTP 200 responses with an XML body, so they never reach
