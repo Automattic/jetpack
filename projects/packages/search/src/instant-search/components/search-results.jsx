@@ -72,7 +72,7 @@ class SearchResults extends Component {
 			return;
 		}
 		this.props.onWidenScope( widenScope.filterId, widenScope.value );
-		// The button unmounts once the wider search starts, so keep keyboard focus in the overlay.
+		// The button unmounts after this click, so keep keyboard focus in the overlay.
 		document.getElementsByClassName( OVERLAY_SEARCH_BOX_INPUT_CLASS_NAME )[ 0 ]?.focus();
 	};
 
