@@ -92,7 +92,7 @@ export default function useSendToAgent( { placement }: { placement: string } ) {
 
 	const send = useCallback(
 		(
-			route: Exclude< AgentRoute, 'jetpack-ai' | 'connect' >,
+			route: Exclude< AgentRoute, 'jetpack-ai' | 'agent-settings' >,
 			tasks: AgentTask[]
 		): Promise< boolean > => {
 			const promptContext = { siteName, postId, postTitle };

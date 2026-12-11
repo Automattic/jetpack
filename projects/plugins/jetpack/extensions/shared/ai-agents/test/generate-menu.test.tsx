@@ -37,7 +37,6 @@ jest.mock( '../wordpress-agent', () => ( {
 jest.mock( '../connect-agents', () => ( {
 	canConnectAgent: () => mockCanConnect,
 	getAgentLogoUrl: ( file: string ) => `/images/${ file }`,
-	getConnectPageUrl: () => 'https://example.com/wp-admin/admin.php?page=jetpack-ai#/mcp',
 } ) );
 
 const onGenerateWithJetpackAi = jest.fn();
@@ -163,12 +162,5 @@ describe( 'GenerateMenu', () => {
 		for ( const name of [ /Jetpack AI/, /ChatGPT/, /Claude/, /Copy/ ] ) {
 			expect( screen.getByRole( 'menuitem', { name } ) ).toHaveAttribute( 'aria-disabled', 'true' );
 		}
-	} );
-
-	it( 'hides the connect link from users who cannot open the connect page', async () => {
-		mockCanConnect = false;
-		await openMenu();
-
-		expect( screen.queryByRole( 'menuitem', { name: /Connect/ } ) ).not.toBeInTheDocument();
 	} );
 } );

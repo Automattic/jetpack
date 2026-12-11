@@ -8,7 +8,7 @@ export type AgentTask =
 	| 'alt-text';
 
 export type AgentRoute =
-	'wordpress-agent' | 'agent-settings' | 'jetpack-ai' | 'chatgpt' | 'claude' | 'copy' | 'connect';
+	'wordpress-agent' | 'agent-settings' | 'jetpack-ai' | 'chatgpt' | 'claude' | 'copy';
 
 export type ExternalAgentKey = 'chatgpt' | 'claude';
 

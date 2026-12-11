@@ -1,10 +1,9 @@
-import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { chevronDown, copy } from '@wordpress/icons';
 import { Button, Icon, Menu, VisuallyHidden } from '@wordpress/ui';
 import clsx from 'clsx';
 import bigSkyIcon from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/big-sky-icon';
-import { canConnectAgent, getAgentLogoUrl, getConnectPageUrl } from './connect-agents';
+import { canConnectAgent, getAgentLogoUrl } from './connect-agents';
 import { EXTERNAL_AGENTS } from './external-agents';
 import { arrowUpRight, sparkleFilled } from './icons';
 import useSendToAgent from './use-send-to-agent';
@@ -217,23 +216,6 @@ export default function GenerateMenu( {
 				>
 					<Menu.ItemLabel>{ __( 'Copy for another agent', 'jetpack' ) }</Menu.ItemLabel>
 				</Menu.Item>
-				{ canConnectAgent() && (
-					<>
-						<Menu.Separator />
-						<Menu.LinkItem
-							className="jetpack-ai-generate-menu__connect"
-							href={ getConnectPageUrl() }
-							openInNewTab
-							onClick={ () => record( 'connect', tasks ) }
-						>
-							<Menu.ItemLabel>
-								{ createInterpolateElement( __( 'Not connected yet? <u>Connect</u>', 'jetpack' ), {
-									u: <u />,
-								} ) }
-							</Menu.ItemLabel>
-						</Menu.LinkItem>
-					</>
-				) }
 			</Menu.Popup>
 		</Menu.Root>
 	);

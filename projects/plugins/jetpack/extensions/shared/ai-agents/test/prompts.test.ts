@@ -29,11 +29,13 @@ describe( 'buildAgentPrompt', () => {
 		expect( prompt ).not.toContain( 'SEO description' );
 	} );
 
-	it( 'leaves the connector out for the WordPress Agent', () => {
-		expect( buildAgentPrompt( [ 'excerpt' ], context ) ).toContain( 'WordPress.com connector' );
-		expect( buildAgentPrompt( [ 'excerpt' ], context, { useConnector: false } ) ).not.toContain(
-			'connector'
-		);
+	it( 'leaves the connector and getting connected out for the WordPress Agent', () => {
+		const external = buildAgentPrompt( [ 'excerpt' ], context );
+		const agent = buildAgentPrompt( [ 'excerpt' ], context, { useConnector: false } );
+
+		expect( external ).toContain( 'WordPress.com connector' );
+		expect( external ).toContain( 'help me get connected' );
+		expect( agent ).not.toMatch( /connector|connected/ );
 	} );
 
 	it( 'still identifies an untitled post by its ID', () => {

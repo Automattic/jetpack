@@ -110,7 +110,14 @@ export function buildAgentPrompt(
 	context: PromptContext,
 	{ useConnector = true }: { useConnector?: boolean } = {}
 ): string {
-	const lead = getLead( context, useConnector );
+	const connect = __(
+		'If I’m not connected to the WordPress.com MCP yet, help me get connected.',
+		'jetpack'
+	);
+	// An outside agent may not have the connector yet, so the prompt asks for help with that.
+	const lead = useConnector
+		? `${ getLead( context, true ) } ${ connect }`
+		: getLead( context, false );
 	const instructions = tasks.map( getTaskInstruction );
 
 	if ( instructions.length === 1 ) {
