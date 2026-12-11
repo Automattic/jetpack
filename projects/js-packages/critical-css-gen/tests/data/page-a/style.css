@@ -52,3 +52,27 @@ div.seven_sixty_eight {
 		content: "all";
 	}
 }
+
+@media not all and (min-width: 64em) {
+	div.top::before {
+		content: "not all with a condition";
+	}
+}
+
+@media not screen and (min-width: 64em) {
+	div.top::before {
+		content: "not screen with a condition";
+	}
+}
+
+@media screen and (min-width: 80em), print, not screen and (min-width: 64em), not print {
+	div.top::before {
+		content: "mixed media queries";
+	}
+}
+
+@media (future-feature: print) or (max-width: 64em) {
+	div.top::before {
+		content: "condition without a media type";
+	}
+}
