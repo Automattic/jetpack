@@ -187,7 +187,7 @@ class Post_Access {
 			return true;
 		}
 
-		// url_to_postid() reads as the current user, so a private post resolves to 0 just like an unknown path.
+		// url_to_postid() reads a pretty URL as the current user, so a private post's resolves to 0 like an unknown path.
 		$post_id = url_to_postid( $url );
 
 		return $post_id > 0 && self::can_view_post_stats( $post_id );
