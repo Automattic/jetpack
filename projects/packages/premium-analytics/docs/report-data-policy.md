@@ -38,6 +38,8 @@ The keys name the data, not a control. A surface reflects a key in the way that 
 
 A day is a day of the site, in its timezone. A year or a month stands for all of its days, as a value and as either end of a range. A list allows the days of any of its values.
 
+A duration counts whole days: weeks alone, as `P4W`, or years, months and days in that order, as `P1Y6M`.
+
 ### What the client reads
 
 The client parses no ISO 8601. It reads `period` resolved into windows of site days, which is the `ReportDataPolicy` of the data package.
@@ -75,7 +77,7 @@ register_single_report_page(
 
 Each argument is a value, or a callable that returns it and receives the section or the page. `null` sets no limit, and so does a policy with no key.
 
-`Report_Data_Policy::resolve()` reads the policy on each request and resolves `period` into the windows the client reads. A value it cannot read is a `_doing_it_wrong()`, and it is left out rather than opened: a `period` with no readable value allows no day, and the date control then offers today alone.
+`Report_Data_Policy::resolve()` reads the policy on each request and resolves `period` into the windows the client reads. A value it cannot read is a `_doing_it_wrong()`, and it is left out rather than opened: a `period` with no readable value allows no day, and the date control then offers today alone. A key it does not know is reported too, and it closes the `period` whatever else the policy declares.
 
 | Declared on                            | Published as                                                                    |
 | -------------------------------------- | ------------------------------------------------------------------------------- |

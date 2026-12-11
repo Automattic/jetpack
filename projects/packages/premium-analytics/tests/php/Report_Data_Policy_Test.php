@@ -100,6 +100,10 @@ class Report_Data_Policy_Test extends BaseTestCase {
 			'a time part'                        => array( 'PT12H' ),
 			'no days'                            => array( 'P0D' ),
 			'a duration without a unit'          => array( 'P30' ),
+			'a designator alone'                 => array( 'P' ),
+			'two durations in one value'         => array( 'P7D,P30D' ),
+			'weeks beside days'                  => array( 'P1W2D' ),
+			'a space after the value'            => array( 'P30D ' ),
 			'a day that does not exist'          => array( '2025-02-30' ),
 			'a month that does not exist'        => array( '2025-13' ),
 			'a year of two digits'               => array( '25' ),
@@ -169,7 +173,15 @@ class Report_Data_Policy_Test extends BaseTestCase {
 			'an allowed comparison'         => array( array( 'comparison' => true ), null, 0 ),
 			'a withheld comparison'         => array( array( 'comparison' => false ), array( 'comparison' => false ), 0 ),
 			'a comparison of another type'  => array( array( 'comparison' => 'no' ), array( 'comparison' => false ), 1 ),
-			'a dimension it does not know'  => array( array( 'periods' => 'P30D' ), null, 1 ),
+			'a dimension it does not know'  => array( array( 'periods' => 'P30D' ), $closed, 1 ),
+			'period beside an unknown one'  => array(
+				array(
+					'period' => 'P30D',
+					'colour' => 'red',
+				),
+				$closed,
+				1,
+			),
 			'a policy that is not an array' => array( 'P30D', $closed, 1 ),
 		);
 	}
