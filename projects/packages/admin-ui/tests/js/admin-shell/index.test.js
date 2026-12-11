@@ -1497,4 +1497,26 @@ describe( 'admin shell notices', () => {
 		expect( snackbars() ).toEqual( [ 'Failed before', 'Failed after', 'Dismiss me' ] );
 		expect( data.select( notices.store ).getNotices().at( -1 ).explicitDismiss ).toBe( true );
 	} );
+
+	it( "keeps a page's errors parked while its turned-off panel stands in for it", async () => {
+		open( 'guest-b' );
+		await settle();
+		fromModule( 'test-guest-b/route', () =>
+			data.dispatch( notices.store ).createErrorNotice( 'B failed', { type: 'snackbar' } )
+		);
+		open( 'host' );
+		await settle();
+
+		mockFeature.on = false;
+		open( 'guest-b' );
+		await settle();
+		expect( snackbars() ).toEqual( [] );
+
+		mockFeature.on = true;
+		open( 'host' );
+		await settle();
+		open( 'guest-b' );
+		await settle();
+		expect( snackbars() ).toEqual( [ 'B failed' ] );
+	} );
 } );

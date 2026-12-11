@@ -469,7 +469,6 @@ const start = ( {
 		const dialogsClosed = closeDialogsOf( previous );
 		showOverlaysOf( slug );
 		noticesOf?.hide( previous );
-		noticesOf?.show( slug );
 		if ( ! leavesPanel ) {
 			emit( 'page-hidden', {
 				page: previous,
@@ -547,6 +546,8 @@ const start = ( {
 					apps.get( slug ).focusHeading();
 					announcePage( members[ slug ].adminTitle );
 				}
+				// Not before: the check may put the turned-off panel up instead.
+				noticesOf?.show( slug );
 				const hiddenFor = app ? Math.max( 0, Date.now() - ( hiddenAt[ slug ] ?? Date.now() ) ) : 0;
 				delete hiddenAt[ slug ];
 				emit( 'page-shown', {
