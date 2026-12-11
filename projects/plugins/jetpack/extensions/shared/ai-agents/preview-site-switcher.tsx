@@ -1,3 +1,4 @@
+import { useAiFeature } from '@automattic/jetpack-ai-client';
 import { currentUserCan } from '@automattic/jetpack-script-data';
 import { Button, SelectControl } from '@wordpress/components';
 import { useDispatch } from '@wordpress/data';
@@ -24,6 +25,8 @@ import { realHasWordPressAgent } from './wordpress-agent';
 export default function PreviewSiteSwitcher() {
 	const { set } = useDispatch( preferencesStore );
 	const siteType = getPreviewSiteType() ?? ( realHasWordPressAgent() ? 'agent' : 'no-agent' );
+	const { requireUpgrade } = useAiFeature();
+	const jetpackAi = getPreviewJetpackAi() ?? ( requireUpgrade ? 'upgrade' : 'available' );
 	const role = getPreviewRole() ?? ( currentUserCan( 'manage_options' ) ? 'admin' : 'editor' );
 
 	// On the body, so it floats over the editor whichever sidebar is open.
@@ -44,9 +47,8 @@ export default function PreviewSiteSwitcher() {
 				<SelectControl
 					size="compact"
 					label={ __( 'Preview Jetpack AI', 'jetpack' ) }
-					value={ getPreviewJetpackAi() ?? '' }
+					value={ jetpackAi }
 					options={ [
-						{ value: '', label: __( 'As this site has it', 'jetpack' ) },
 						{ value: 'available', label: __( 'Requests left', 'jetpack' ) },
 						{ value: 'upgrade', label: __( 'No plan or out of requests', 'jetpack' ) },
 						{ value: 'off', label: __( 'Turned off for the site', 'jetpack' ) },
