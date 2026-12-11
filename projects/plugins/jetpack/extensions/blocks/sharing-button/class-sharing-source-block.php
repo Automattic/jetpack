@@ -13,6 +13,7 @@ namespace Automattic\Jetpack\Extensions\Sharing_Button_Block;
 
 use Automattic\Jetpack\Device_Detection\User_Agent_Info;
 use Automattic\Jetpack\Post_Media\Images;
+use Automattic\Jetpack\SEO\Content_Gate;
 use Automattic\Jetpack\Sharing_Likes\Share_Destination;
 use WP_Post;
 
@@ -686,7 +687,17 @@ class Share_Pinterest_Block extends Sharing_Source_Block {
 	 * @return string
 	 */
 	public function get_image( $post ) {
-		$image = Images::get_image( $post->ID, array( 'fallback_to_avatars' => true ) );
+		$args = array( 'fallback_to_avatars' => true );
+		if ( Content_Gate::is_gated( $post ) ) {
+			$args += array(
+				'from_slideshow'  => false,
+				'from_gallery'    => false,
+				'from_attachment' => false,
+				'from_blocks'     => false,
+				'from_html'       => false,
+			);
+		}
+		$image = Images::get_image( $post->ID, $args );
 		if ( ! empty( $image ) ) {
 			return $image['src'];
 		}

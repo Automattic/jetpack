@@ -10,10 +10,12 @@ use PHPUnit\Framework\Attributes\Group;
 /**
  * @covers ::jetpack_instagram_get_allowed_parameters
  * @covers ::jetpack_instagram_oembed_fetch_url
+ * @covers ::jetpack_instagram_oembed_remote_get_args
  * @covers ::jetpack_shortcode_instagram
  */
 #[CoversFunction( 'jetpack_instagram_get_allowed_parameters' )]
 #[CoversFunction( 'jetpack_instagram_oembed_fetch_url' )]
+#[CoversFunction( 'jetpack_instagram_oembed_remote_get_args' )]
 #[CoversFunction( 'jetpack_shortcode_instagram' )]
 class Jetpack_Shortcodes_Instagram_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
@@ -60,6 +62,9 @@ class Jetpack_Shortcodes_Instagram_Test extends WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		unset( $GLOBALS['content_width'] );
+		Jetpack_Options::delete_option( array( 'id', 'blog_token' ) );
+		// The connection status is cached statically, so a stale "connected" would route later tests' oEmbeds through the proxy.
+		( new Automattic\Jetpack\Connection\Manager( 'jetpack' ) )->reset_connection_status();
 		parent::tear_down();
 	}
 
@@ -428,6 +433,31 @@ BODY;
 					'hidecaption' => 'true',
 				),
 			),
+			'non_scalar_query_args'        => array(
+				$base_instagram_url . '?url[]=example&width[]=400&hidecaption[]=true',
+				array(),
+				array(
+					'url'         => $base_instagram_url,
+					'width'       => self::CONTENT_WIDTH,
+					'height'      => '',
+					'hidecaption' => false,
+				),
+			),
+			'non_scalar_encoded_query_arg' => array(
+				$base_instagram_url . '?url%5B%5D=example&hidecaption=true',
+				array(),
+				array(
+					'url'         => $base_instagram_url,
+					'width'       => self::CONTENT_WIDTH,
+					'height'      => '',
+					'hidecaption' => 'true',
+				),
+			),
+			'missing_url'                  => array(
+				'',
+				array(),
+				array(),
+			),
 			'hidecaption_att'              => array(
 				$base_instagram_url,
 				array(
@@ -500,5 +530,29 @@ BODY;
 				array(),
 			),
 		);
+	}
+
+	/**
+	 * Without a blog token the proxy request cannot be signed, so the arguments pass through unchanged.
+	 */
+	public function test_instagram_oembed_remote_get_args_without_token() {
+		$args = array( 'timeout' => 5 );
+		$url  = Constants::get_constant( 'JETPACK__WPCOM_JSON_API_BASE' ) . '/wpcom/v2/oembed-proxy/instagram/?url=x';
+
+		$this->assertSame( $args, jetpack_instagram_oembed_remote_get_args( $args, $url ) );
+	}
+
+	/**
+	 * With a blog token the proxy request carries a Jetpack signature.
+	 */
+	public function test_instagram_oembed_remote_get_args_signs_request() {
+		Jetpack_Options::update_option( 'id', 1234 );
+		Jetpack_Options::update_option( 'blog_token', 'dummy.blogtoken' );
+		$url = Constants::get_constant( 'JETPACK__WPCOM_JSON_API_BASE' ) . '/wpcom/v2/oembed-proxy/instagram/?url=x';
+
+		$args = jetpack_instagram_oembed_remote_get_args( array( 'timeout' => 5 ), $url );
+
+		$this->assertSame( 'GET', $args['method'] );
+		$this->assertStringStartsWith( 'X_JETPACK ', $args['headers']['Authorization'] );
 	}
 }

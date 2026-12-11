@@ -1,12 +1,10 @@
 import clsx from 'clsx';
-import {
-	connectionStatusCloud as cloud,
-	connectionStatusEmptyAvatar as emptyAvatar,
-	connectionStatusJetpackGray as jetpackGray,
-	connectionStatusJetpack as jetpack,
-} from '../../assets/inline-svgs';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
+import cloud from './cloud.svg';
 import styles from './connection-status.module.scss';
+import emptyAvatar from './empty-avatar.svg';
+import jetpackGray from './jetpack-gray.svg';
+import jetpack from './jetpack.svg';
 import type { ConnectionState } from '../../hooks/use-connection-state';
 import type { FC } from 'react';
 

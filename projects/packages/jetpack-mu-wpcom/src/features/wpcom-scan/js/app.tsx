@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { shield } from '@wordpress/icons';
 import { useMemo } from 'react';
 import { HostingFeaturePage } from '../../wpcom-hosting-feature-page/js/page.tsx';
-import { scanCalloutIllustration } from './illustration.ts';
+import scanCalloutIllustration from './scan-callout-illustration.svg';
 import type { FeatureConfig, InitialState } from '../../wpcom-hosting-feature-page/js/types.ts';
 
 declare global {

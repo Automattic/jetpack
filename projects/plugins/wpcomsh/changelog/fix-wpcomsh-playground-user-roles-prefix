@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Playground imports: Restore the roles of a site that uses another table prefix, so its owner can be added as an administrator.

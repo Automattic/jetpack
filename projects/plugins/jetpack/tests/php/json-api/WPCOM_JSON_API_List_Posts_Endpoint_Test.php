@@ -9,6 +9,7 @@
 
 use Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 require_once JETPACK__PLUGIN_DIR . 'class.json-api-endpoints.php';
@@ -43,11 +44,32 @@ class WPCOM_JSON_API_List_Posts_Endpoint_Test extends WP_UnitTestCase {
 	private static $author_user_id;
 
 	/**
+	 * An editor user ID.
+	 *
+	 * @var int
+	 */
+	private static $editor_user_id;
+
+	/**
+	 * A contributor user ID.
+	 *
+	 * @var int
+	 */
+	private static $contributor_user_id;
+
+	/**
 	 * A subscriber user ID.
 	 *
 	 * @var int
 	 */
 	private static $subscriber_user_id;
+
+	/**
+	 * A user who can read private posts but not edit posts.
+	 *
+	 * @var int
+	 */
+	private static $private_reader_user_id;
 
 	/**
 	 * The current blog ID.
@@ -73,9 +95,14 @@ class WPCOM_JSON_API_List_Posts_Endpoint_Test extends WP_UnitTestCase {
 	 * @param WP_UnitTest_Factory $factory A factory object.
 	 */
 	public static function wpSetUpBeforeClass( $factory ) {
-		self::$admin_user_id      = $factory->user->create( array( 'role' => 'administrator' ) );
-		self::$author_user_id     = $factory->user->create( array( 'role' => 'author' ) );
-		self::$subscriber_user_id = $factory->user->create( array( 'role' => 'subscriber' ) );
+		self::$admin_user_id       = $factory->user->create( array( 'role' => 'administrator' ) );
+		self::$author_user_id      = $factory->user->create( array( 'role' => 'author' ) );
+		self::$editor_user_id      = $factory->user->create( array( 'role' => 'editor' ) );
+		self::$contributor_user_id = $factory->user->create( array( 'role' => 'contributor' ) );
+		self::$subscriber_user_id  = $factory->user->create( array( 'role' => 'subscriber' ) );
+
+		self::$private_reader_user_id = $factory->user->create( array( 'role' => 'subscriber' ) );
+		get_userdata( self::$private_reader_user_id )->add_cap( 'read_private_posts' );
 
 		self::$blog_id = $GLOBALS['blog_id'];
 	}
@@ -109,6 +136,10 @@ class WPCOM_JSON_API_List_Posts_Endpoint_Test extends WP_UnitTestCase {
 
 		WPCOM_JSON_API::init()->token_details = array();
 		WPCOM_JSON_API::init()->query         = array();
+		WPCOM_JSON_API::init()->version       = null;
+		unregister_post_type( 'admin_only_type' );
+		unregister_post_type( 'custom_type' );
+		unset( $GLOBALS['wp_post_statuses']['plugin_private'] );
 		wp_set_current_user( 0 );
 	}
 
@@ -263,6 +294,27 @@ class WPCOM_JSON_API_List_Posts_Endpoint_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Retrieve the registered v1.2 list-posts endpoint.
+	 *
+	 * @return WPCOM_JSON_API_List_Posts_v1_2_Endpoint
+	 *
+	 * @phan-suppress PhanTypeArraySuspicious
+	 */
+	private function get_endpoint_v1_2() {
+		$api = WPCOM_JSON_API::init();
+		foreach ( $api->endpoints as $endpoints_by_method ) {
+			if (
+				isset( $endpoints_by_method['GET'] )
+				&& get_class( $endpoints_by_method['GET'] ) === 'WPCOM_JSON_API_List_Posts_v1_2_Endpoint'
+				&& '1.2' === $endpoints_by_method['GET']->max_version
+			) {
+				return $endpoints_by_method['GET'];
+			}
+		}
+		$this->fail( 'WPCOM_JSON_API_List_Posts_v1_2_Endpoint not found in registered endpoints.' );
+	}
+
+	/**
 	 * Helper to create a published post.
 	 *
 	 * @param array $args Optional overrides for wp_insert_post.
@@ -389,7 +441,7 @@ class WPCOM_JSON_API_List_Posts_Endpoint_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test that logged-in users can query draft posts.
+	 * Test that logged-in users who can edit posts can query draft posts.
 	 *
 	 * @group json-api
 	 */
@@ -929,5 +981,561 @@ class WPCOM_JSON_API_List_Posts_Endpoint_Test extends WP_UnitTestCase {
 
 		$this->assertIsArray( $response );
 		$this->assertSame( 0, $response['found'] );
+	}
+
+	/**
+	 * Status permission cases for v1, v1.1 and v1.2; v1 skips comma-separated statuses and the allow-list fixture cases.
+	 *
+	 * @return array
+	 */
+	public static function data_provider_status_permissions() {
+		$in_2020 = array(
+			'after'  => '2020-01-01T00:00:00',
+			'before' => '2020-12-31T23:59:59',
+		);
+		$rows    = array(
+			'subscriber, draft'                          => array( 'subscriber', array( 'status' => 'draft' ), 0 ),
+			'subscriber, private'                        => array( 'subscriber', array( 'status' => 'private' ), 0 ),
+			'subscriber, draft and private'              => array( 'subscriber', array( 'status' => 'draft,private' ), 0 ),
+			'subscriber, any, search matching drafts'    => array(
+				'subscriber',
+				array(
+					'status' => 'any',
+					'search' => 'Zanzibar',
+				),
+				0,
+			),
+			'subscriber, any, search matching published' => array(
+				'subscriber',
+				array(
+					'status' => 'any',
+					'search' => 'Published',
+				),
+				1,
+			),
+			'subscriber, any, dates around drafts'       => array( 'subscriber', array( 'status' => 'any' ) + $in_2020, 0 ),
+			'author, draft'                              => array( 'author', array( 'status' => 'draft' ), 2 ),
+			'administrator, draft'                       => array( 'administrator', array( 'status' => 'draft' ), 2 ),
+			'administrator, any'                         => array( 'administrator', array( 'status' => 'any' ), 5 ),
+			'private reader, private'                    => array( 'private_reader', array( 'status' => 'private' ), 2 ),
+			'author, any, search drafts'                 => array(
+				'author',
+				array(
+					'status' => 'any',
+					'search' => 'Zanzibar',
+				),
+				2,
+			),
+			'editor, any, search private'                => array(
+				'editor',
+				array(
+					'status' => 'any',
+					'search' => 'Private',
+				),
+				2,
+			),
+			'author, type any, draft'                    => array(
+				'author',
+				array(
+					'type'   => 'any',
+					'status' => 'draft',
+				),
+				0,
+			),
+		);
+
+		// Other users' private posts are "Private Post"; the requester's own is "Kestrel diary".
+		foreach ( array( 'author', 'contributor' ) as $role ) {
+			foreach ( array( 'private', 'any', 'any,draft', 'any,private' ) as $status ) {
+				$rows[ "$role, $status, search others" ] = array(
+					$role,
+					array(
+						'status' => $status,
+						'search' => 'Private',
+					),
+					0,
+				);
+				$rows[ "$role, $status, search own" ]    = array(
+					$role,
+					array(
+						'status' => $status,
+						'search' => 'Kestrel',
+					),
+					1,
+				);
+			}
+		}
+
+		// In edit context `type=any` keeps the types the user can edit: post on v1, and post and revision on v1.1 and v1.2.
+		$edit_any        = array(
+			'type'    => 'any',
+			'context' => 'edit',
+		);
+		$since_yesterday = array( 'after' => gmdate( 'Y-m-d\TH:i:s', time() - 86400 ) );
+		foreach ( array( 'author', 'contributor' ) as $role ) {
+			foreach ( array( 'private', 'any' ) as $status ) {
+				$rows[ "$role, type any, edit, $status, search others" ] = array(
+					$role,
+					$edit_any + array(
+						'status' => $status,
+						'search' => 'Private',
+					),
+					0,
+				);
+				$rows[ "$role, type any, edit, $status, search own" ]    = array(
+					$role,
+					$edit_any + array(
+						'status' => $status,
+						'search' => 'Kestrel',
+					),
+					1,
+				);
+			}
+			$rows[ "$role, type any, edit, any, after yesterday, search others" ] = array(
+				$role,
+				$edit_any + $since_yesterday + array(
+					'status' => 'any',
+					'search' => 'Private',
+				),
+				0,
+			);
+		}
+		foreach ( array( 'editor', 'administrator' ) as $role ) {
+			$rows[ "$role, type any, edit, private, search others" ] = array(
+				$role,
+				$edit_any + array(
+					'status' => 'private',
+					'search' => 'Private',
+				),
+				2,
+			);
+		}
+
+		$cases = array();
+		foreach ( array( '1', '1.1', '1.2' ) as $version ) {
+			foreach ( $rows as $name => $row ) {
+				// v1 takes a single status and falls back to publish for a list.
+				if ( '1' === $version && false !== strpos( $row[1]['status'], ',' ) ) {
+					continue;
+				}
+				$cases[ "v$version: $name" ] = array_merge( array( $version ), $row );
+			}
+		}
+
+		// From v1.1, `type=any` also queries allow-listed custom types, and a status is kept only if the user can read it on every queried type.
+		foreach ( array( '1.1', '1.2' ) as $version ) {
+			foreach ( array( 'draft', 'private' ) as $status ) {
+				$cases[ "v$version: editor, type any, $status, with a type only administrators can edit" ] = array(
+					$version,
+					'editor',
+					array(
+						'type'   => 'any',
+						'status' => $status,
+					),
+					0,
+					'admin_only',
+				);
+			}
+		}
+
+		// With only post allow-listed, `type=any` queries post alone.
+		foreach ( array( '1.1', '1.2' ) as $version ) {
+			foreach ( array( 'private', 'any' ) as $status ) {
+				$cases[ "v$version: author, type any, $status, search others, only post allow-listed" ] = array(
+					$version,
+					'author',
+					array(
+						'type'   => 'any',
+						'status' => $status,
+						'search' => 'Private',
+					),
+					0,
+					'post_only',
+				);
+			}
+		}
+		// Revisions copy their post's title, so "Lynx" also matches them. Only the requester's draft and its revision
+		// count; v1's `type=any` skips revisions.
+		foreach ( array( '1', '1.1', '1.2' ) as $version ) {
+			foreach ( array( 'author', 'contributor' ) as $role ) {
+				foreach ( array( 'any', 'revision' ) as $type ) {
+					$cases[ "v$version: $role, type $type, edit, any, search an edited private post" ] = array(
+						$version,
+						$role,
+						array(
+							'type'    => $type,
+							'context' => 'edit',
+							'status'  => 'any',
+							'search'  => 'Lynx',
+						),
+						'any' === $type && '1' !== $version ? 2 : 1,
+						'edited_private',
+					);
+				}
+				$cases[ "v$version: $role, type revision, edit, any, after yesterday, edited private post" ] = array(
+					$version,
+					$role,
+					$since_yesterday + array(
+						'type'    => 'revision',
+						'context' => 'edit',
+						'status'  => 'any',
+					),
+					1,
+					'edited_private',
+				);
+			}
+		}
+
+		// An Author can read their own private post, so "Lynx" matches both the post and its revision.
+		foreach ( array( '1.1', '1.2' ) as $version ) {
+			foreach ( array(
+				'revision' => 1,
+				'any'      => 2,
+			) as $type => $expected ) {
+				$cases[ "v$version: author, type $type, edit, any, search own, with an edited private post" ] = array(
+					$version,
+					'author',
+					array(
+						'type'    => $type,
+						'context' => 'edit',
+						'status'  => 'any',
+						'search'  => 'Lynx',
+					),
+					$expected,
+					'own_edited_private',
+				);
+			}
+		}
+
+		foreach ( array( '1', '1.1', '1.2' ) as $version ) {
+			$cases[ "v$version: author, any, search others, with a plugin status registered as private" ] = array(
+				$version,
+				'author',
+				array(
+					'status' => 'any',
+					'search' => 'Heron',
+				),
+				0,
+				'plugin_private_status',
+			);
+		}
+
+		foreach ( array( '1.1', '1.2' ) as $version ) {
+			$cases[ "v$version: author, type any, private, search others, with a type whose private posts authors may read" ]                   = array(
+				$version,
+				'author',
+				array(
+					'type'   => 'any',
+					'status' => 'private',
+					'search' => 'Private',
+				),
+				2,
+				'readable_type',
+			);
+			$cases[ "v$version: editor, type any, edit, private, search others, with a type editors may edit but lack its read_private_posts" ] = array(
+				$version,
+				'editor',
+				array(
+					'type'    => 'any',
+					'context' => 'edit',
+					'status'  => 'private',
+					'search'  => 'Private',
+				),
+				4,
+				'edit_only_type',
+			);
+		}
+		$cases['v1.2: editor, list a post type registered without map_meta_cap'] = array(
+			'1.2',
+			'editor',
+			array(
+				'type'   => 'custom_type',
+				'status' => 'any',
+			),
+			1,
+			'without_meta_cap',
+		);
+		return $cases;
+	}
+
+	/**
+	 * Test that `found` counts only posts the current user can read: by status on every queried type, and by author or type for private posts and their revisions.
+	 *
+	 * @group json-api
+	 * @dataProvider data_provider_status_permissions
+	 *
+	 * @param string $version  Endpoint version.
+	 * @param string $role     Role of the requesting user.
+	 * @param array  $query    Request query.
+	 * @param int    $expected Expected `found` value.
+	 * @param string $post_type_fixture 'admin_only' adds an allow-listed type only administrators can edit; 'post_only' allow-lists only posts;
+	 *                                  'readable_type' and 'edit_only_type' add a type whose private posts Authors may read, or Editors
+	 *                                  may only edit; 'edited_private' adds another user's edited private post and the requester's edited draft;
+	 *                                  'own_edited_private' adds the requester's edited private post; 'plugin_private_status' registers a
+	 *                                  status with `private => true` and adds another user's posts in it.
+	 *                                  'without_meta_cap' adds a type with `map_meta_cap` disabled.
+	 */
+	#[Group( 'json-api' )]
+	#[DataProvider( 'data_provider_status_permissions' )]
+	public function test_found_counts_only_readable_statuses( $version, $role, $query, $expected, $post_type_fixture = '' ) {
+		if ( in_array( $post_type_fixture, array( 'readable_type', 'edit_only_type' ), true ) ) {
+			// Ordinary post capabilities, except who may read other users' private posts.
+			register_post_type(
+				'custom_type',
+				array(
+					'public'          => true,
+					'capability_type' => 'post',
+					'map_meta_cap'    => true,
+					'capabilities'    => array( 'read_private_posts' => 'readable_type' === $post_type_fixture ? 'read' : 'read_private_custom_types' ),
+				)
+			);
+			add_filter(
+				'rest_api_allowed_post_types',
+				function ( $post_types ) use ( $post_type_fixture ) {
+					return 'readable_type' === $post_type_fixture ? array( 'post', 'custom_type' ) : array_merge( $post_types, array( 'custom_type' ) );
+				}
+			);
+			foreach ( array( 1, 2 ) as $i ) {
+				$this->create_post(
+					array(
+						'post_type'   => 'custom_type',
+						'post_title'  => "Private custom $i",
+						'post_status' => 'private',
+					)
+				);
+			}
+		}
+		if ( 'plugin_private_status' === $post_type_fixture ) {
+			register_post_status(
+				'plugin_private',
+				array(
+					'private'             => true,
+					// Searchable, so only the private check keeps these posts out of `status=any`.
+					'exclude_from_search' => false,
+				)
+			);
+			foreach ( array( 1, 2 ) as $i ) {
+				$this->create_post(
+					array(
+						'post_title'  => "Heron $i",
+						'post_status' => 'plugin_private',
+					)
+				);
+			}
+		}
+		if ( 'post_only' === $post_type_fixture ) {
+			add_filter(
+				'rest_api_allowed_post_types',
+				function () {
+					return array( 'post' );
+				}
+			);
+		}
+		if ( 'admin_only' === $post_type_fixture ) {
+			register_post_type(
+				'admin_only_type',
+				array(
+					'public'       => true,
+					'capabilities' => array(
+						'edit_posts'         => 'manage_options',
+						'read_private_posts' => 'manage_options',
+					),
+				)
+			);
+			add_filter(
+				'rest_api_allowed_post_types',
+				function ( $post_types ) {
+					$post_types[] = 'admin_only_type';
+					return $post_types;
+				}
+			);
+		}
+
+		if ( 'without_meta_cap' === $post_type_fixture ) {
+			register_post_type(
+				'custom_type',
+				array(
+					'public'          => true,
+					'capability_type' => 'post',
+					'map_meta_cap'    => false,
+					'capabilities'    => array( 'read_private_posts' => 'read_private_custom_types' ),
+				)
+			);
+			$this->create_post(
+				array(
+					'post_type'   => 'custom_type',
+					'post_status' => 'private',
+				)
+			);
+		}
+
+		$published_post_id = $this->create_post(
+			array(
+				'post_title' => 'Published Post',
+				'post_type'  => 'without_meta_cap' === $post_type_fixture ? 'custom_type' : 'post',
+			)
+		);
+		foreach ( array( 1, 2 ) as $i ) {
+			$this->create_post(
+				array(
+					'post_title'    => "Zanzibar draft $i",
+					'post_status'   => 'draft',
+					'post_author'   => self::$author_user_id,
+					'post_date'     => '2020-06-01 12:00:00',
+					'post_date_gmt' => '2020-06-01 12:00:00',
+				)
+			);
+			$this->create_post(
+				array(
+					'post_title'  => "Private Post $i",
+					'post_status' => 'private',
+				)
+			);
+		}
+
+		$users = array(
+			'administrator'  => self::$admin_user_id,
+			'author'         => self::$author_user_id,
+			'editor'         => self::$editor_user_id,
+			'contributor'    => self::$contributor_user_id,
+			'subscriber'     => self::$subscriber_user_id,
+			'private_reader' => self::$private_reader_user_id,
+		);
+		if ( 'edited_private' === $post_type_fixture ) {
+			$others_private = $this->create_post(
+				array(
+					'post_title'  => 'Lynx notes',
+					'post_status' => 'private',
+				)
+			);
+			$own_draft      = $this->create_post(
+				array(
+					'post_title'  => 'Lynx draft',
+					'post_status' => 'draft',
+					'post_author' => $users[ $role ],
+				)
+			);
+			foreach ( array( 'First edit.', 'Second edit.' ) as $content ) {
+				wp_update_post(
+					array(
+						'ID'           => $others_private,
+						'post_content' => $content,
+					)
+				);
+			}
+			wp_update_post(
+				array(
+					'ID'           => $own_draft,
+					'post_content' => 'First edit.',
+				)
+			);
+		}
+		if ( 'own_edited_private' === $post_type_fixture ) {
+			$own_private = $this->create_post(
+				array(
+					'post_title'  => 'Lynx diary',
+					'post_status' => 'private',
+					'post_author' => $users[ $role ],
+				)
+			);
+			wp_update_post(
+				array(
+					'ID'           => $own_private,
+					'post_content' => 'First edit.',
+				)
+			);
+		}
+		wp_set_current_user( $users[ $role ] );
+		if ( in_array( $role, array( 'author', 'contributor' ), true ) ) {
+			$this->create_post(
+				array(
+					'post_title'  => 'Kestrel diary',
+					'post_status' => 'private',
+					'post_author' => $users[ $role ],
+				)
+			);
+		}
+
+		// With one post per page, unreadable posts past the first page would show up only in `found`.
+		WPCOM_JSON_API::init()->query   = $query + array(
+			'number'  => 1,
+			'context' => 'display',
+		);
+		WPCOM_JSON_API::init()->version = $version;
+
+		$endpoints = array(
+			'1'   => $this->get_endpoint(),
+			'1.1' => $this->get_endpoint_v1_1(),
+			'1.2' => $this->get_endpoint_v1_2(),
+		);
+		$response  = $endpoints[ $version ]->callback( '/sites/' . self::$blog_id . '/posts/', self::$blog_id );
+
+		$this->assertIsArray( $response );
+		$this->assertSame( $expected, $response['found'] );
+		if ( 0 === $expected ) {
+			$this->assertEmpty( $response['posts'] );
+		} elseif ( 'without_meta_cap' === $post_type_fixture ) {
+			$this->assertSame( array( $published_post_id ), wp_list_pluck( $response['posts'], 'ID' ) );
+		}
+	}
+
+	/**
+	 * Private posts limit cases: role or 'loggedout', requested statuses, whether the limit is added.
+	 *
+	 * @return array
+	 */
+	public static function data_provider_private_posts_limit() {
+		return array(
+			'logged out, default statuses'                => array( 'loggedout', array(), false ),
+			'author, default statuses'                    => array( 'author', array(), true ),
+			'author, publish'                             => array( 'author', array( 'publish' ), false ),
+			'author, publish and draft'                   => array( 'author', array( 'publish', 'draft' ), false ),
+			'author, any'                                 => array( 'author', array( 'any' ), true ),
+			'author, private'                             => array( 'author', array( 'private' ), true ),
+			'author, publish and a plugin private status' => array( 'author', array( 'publish', 'plugin_private' ), true ),
+			'author, comma-separated publish and private' => array( 'author', 'publish,private', true ),
+			'author, comma-separated publish and draft'   => array( 'author', 'publish,draft', false ),
+			'author, inherit'                             => array( 'author', array( 'inherit' ), true ),
+		);
+	}
+
+	/**
+	 * Test that the private posts limit is added only when the query can match a private post or its revisions.
+	 *
+	 * @group json-api
+	 * @dataProvider data_provider_private_posts_limit
+	 *
+	 * @param string          $role     Role of the requesting user, or 'loggedout'.
+	 * @param string|string[] $statuses Statuses passed to WP_Query, as an array or a comma-separated string.
+	 * @param bool            $expected Whether the private posts limit is added.
+	 */
+	#[Group( 'json-api' )]
+	#[DataProvider( 'data_provider_private_posts_limit' )]
+	public function test_private_posts_limit_only_when_private_posts_can_match( $role, $statuses, $expected ) {
+		register_post_status( 'plugin_private', array( 'private' => true ) );
+		wp_set_current_user( 'loggedout' === $role ? 0 : self::$author_user_id );
+
+		$endpoint = $this->get_endpoint_v1_1();
+		$apply    = \Closure::bind(
+			/** @phan-closure-scope WPCOM_JSON_API_Endpoint */
+			function ( $query ) {
+				$this->limit_private_posts_to_readable( $query );
+				$added = false !== has_filter( 'posts_where', array( $this, 'handle_where_for_readable_private_posts' ) );
+				$this->remove_private_posts_limit();
+				return $added;
+			},
+			$endpoint,
+			get_class( $endpoint )
+		);
+
+		$this->assertSame(
+			$expected,
+			$apply(
+				array(
+					'post_type'   => 'post',
+					'post_status' => $statuses,
+				)
+			)
+		);
 	}
 }

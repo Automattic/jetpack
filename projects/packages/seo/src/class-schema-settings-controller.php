@@ -150,12 +150,21 @@ class Schema_Settings_Controller {
 	 * Unknown keys are ignored and omitted schema sections retain their stored values.
 	 *
 	 * @param WP_REST_Request $request The REST request.
-	 * @return \WP_REST_Response
+	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public static function update_item( WP_REST_Request $request ) {
 		$params = $request->get_json_params();
 		if ( ! is_array( $params ) ) {
 			$params = $request->get_params();
+		}
+
+		// The form always sends the image, so an unchanged one must not block saving the other fields.
+		$image_id = Schema_Settings::sanitize_image_id( $params['person']['image'] ?? null );
+		if ( $image_id && Schema_Settings::get_person()['image'] !== $image_id ) {
+			$error = Share_Image::get_selection_error( $image_id );
+			if ( $error ) {
+				return $error;
+			}
 		}
 
 		return rest_ensure_response( Schema_Settings::update( $params ) );
