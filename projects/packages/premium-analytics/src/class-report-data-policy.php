@@ -270,19 +270,20 @@ class Report_Data_Policy {
 	}
 
 	/**
-	 * The rolling window a duration names, which ends today.
+	 * The rolling window a duration names, which ends today. Its shape is checked first, because
+	 * `DateInterval` merges two durations written in one value instead of failing.
 	 *
-	 * @param string $value An ISO 8601 duration of whole days, such as `P30D` or `P12M`.
-	 * @return array|null The window, or null for a duration with a time part or of no days.
+	 * @param string $value An ISO 8601 duration of whole days: weeks alone, or years, months and days.
+	 * @return array|null The window, or null for any other shape or a duration of no days.
 	 */
 	private static function resolve_duration( $value ) {
-		try {
-			$interval = new \DateInterval( $value );
-		} catch ( \Exception $e ) {
+		if ( ! preg_match( '/^P(?:\d+W|(?:\d+Y)?(?:\d+M)?(?:\d+D)?)\z/', $value ) ) {
 			return null;
 		}
 
-		if ( $interval->h || $interval->i || $interval->s ) {
+		try {
+			$interval = new \DateInterval( $value );
+		} catch ( \Exception $e ) {
 			return null;
 		}
 

@@ -38,6 +38,8 @@ The keys name the data, not a control. A surface reflects a key in the way that 
 
 A day is a day of the site, in its timezone. A year or a month stands for all of its days, as a value and as either end of a range. A list allows the days of any of its values.
 
+A duration counts whole days: weeks alone, as `P4W`, or years, months and days in that order, as `P1Y6M`.
+
 ### What the client reads
 
 The client parses no ISO 8601. It reads `period` resolved into windows of site days, which is the `ReportDataPolicy` of the data package.
