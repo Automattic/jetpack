@@ -24,7 +24,7 @@ import { useEffect, useMemo } from 'react';
 import { useNoPublishedPosts } from '../use-no-published-posts';
 import { usePreviousPeriodShown } from '../use-previous-period-shown';
 import { trafficIntervalExtension } from './interval-extension';
-import { readStatsV1ChartType, saveStatsV1ChartType } from './stats-v1-chart-type';
+import { saveStatsV1ChartType } from './stats-v1-chart-type';
 import styles from './style.module.css';
 import useTrafficChart from './use-traffic-chart';
 import { TRAFFIC_PERIODS, defaultChartType } from './widget';
@@ -170,7 +170,7 @@ export default function TrafficChart( { attributes = {}, setError }: TrafficChar
 	const savedChartType = attributes.chartType;
 	// The admin bar's Stats chart reads this browser's copy, which can lag the layout's choice.
 	useEffect( () => {
-		if ( savedChartType && savedChartType !== readStatsV1ChartType() ) {
+		if ( savedChartType ) {
 			saveStatsV1ChartType( savedChartType );
 		}
 	}, [ savedChartType ] );

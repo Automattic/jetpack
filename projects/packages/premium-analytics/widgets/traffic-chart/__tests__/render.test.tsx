@@ -150,6 +150,7 @@ describe( 'TrafficChart inherited Stats v1 choice', () => {
 
 		expect( drawnChartType() ).toBe( 'line' );
 		expect( setAttributes ).not.toHaveBeenCalled();
+		expect( window.localStorage.getItem( V1_KEY ) ).toBe( 'line' );
 	} );
 
 	it( 'lets a chart type set on the widget win, and copies it where Stats v1 keeps it', () => {
