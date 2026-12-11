@@ -39,7 +39,7 @@
 			"automattic/jetpack-autoloader": true,
 			"automattic/jetpack-composer-plugin": true
 		},
-		"autoloader-suffix": "9559eef123208b7d1b9c15b978567267_backupⓥ4_0"
+		"autoloader-suffix": "9559eef123208b7d1b9c15b978567267_backupⓥ4_1"
 	},
 	"extra": {
 		"mirror-repo": "Automattic/jetpack-backup-plugin",
