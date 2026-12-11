@@ -669,10 +669,19 @@ function get_element_styles_from_attributes( $attributes ) {
 		}
 	}
 
+	$border_color = '';
 	if ( has_attribute( $attributes, 'borderColor' ) ) {
-		$style                 = sprintf( 'border-color: %s;', get_attribute( $attributes, 'borderColor', '' ) );
-		$submit_button_styles .= $style;
-		$email_field_styles   .= $style;
+		$resolved_border_color = get_color_from_slug( get_attribute( $attributes, 'borderColor', '' ) );
+		if ( ! empty( $resolved_border_color ) ) {
+			$border_color = $resolved_border_color;
+		}
+	}
+
+	if ( has_attribute( $attributes, 'customBorderColor' ) ) {
+		$custom_border_color = get_attribute( $attributes, 'customBorderColor', '' );
+		if ( ! empty( $custom_border_color ) ) {
+			$border_color = $custom_border_color;
+		}
 	}
 
 	$style                 = sprintf( 'border-radius: %dpx;', get_attribute( $attributes, 'borderRadius', DEFAULT_BORDER_RADIUS_VALUE ) );
@@ -683,9 +692,8 @@ function get_element_styles_from_attributes( $attributes ) {
 	$submit_button_styles .= $style;
 	$email_field_styles   .= $style;
 
-	if ( has_attribute( $attributes, 'customBorderColor' ) ) {
-		$style = sprintf( 'border-color: %s; border-style: solid;', get_attribute( $attributes, 'customBorderColor' ) );
-
+	if ( ! empty( $border_color ) ) {
+		$style                 = sprintf( 'border-color: %s; border-style: solid;', $border_color );
 		$submit_button_styles .= $style;
 		$email_field_styles   .= $style;
 	}
@@ -757,18 +765,36 @@ function get_global_style_color( $style_key, $default_color ) {
  * @return string|null Returns the color value if found, or null otherwise.
  */
 function get_color_from_slug( $slug ) {
+	if ( ! is_string( $slug ) || '' === $slug ) {
+		return null;
+	}
+
 	$color_palettes = wp_get_global_settings( array( 'color', 'palette' ) );
 
 	if ( ! is_array( $color_palettes ) ) {
 		return null;
 	}
 
-	foreach ( $color_palettes as $palette ) {
-		if ( is_array( $palette ) ) {
-			foreach ( $palette as $color ) {
-				if ( isset( $color['slug'] ) && $color['slug'] === $slug && isset( $color['color'] ) ) {
-					return $color['color'];
-				}
+	// Match WP_Theme_JSON origin precedence so user and theme palettes override core defaults.
+	$origins          = array( 'custom', 'theme', 'blocks', 'default' );
+	$ordered_palettes = array();
+
+	foreach ( $origins as $origin ) {
+		if ( isset( $color_palettes[ $origin ] ) && is_array( $color_palettes[ $origin ] ) ) {
+			$ordered_palettes[] = $color_palettes[ $origin ];
+		}
+	}
+
+	foreach ( $color_palettes as $origin => $palette ) {
+		if ( ! in_array( $origin, $origins, true ) && is_array( $palette ) ) {
+			$ordered_palettes[] = $palette;
+		}
+	}
+
+	foreach ( $ordered_palettes as $palette ) {
+		foreach ( $palette as $color ) {
+			if ( isset( $color['slug'] ) && $color['slug'] === $slug && isset( $color['color'] ) ) {
+				return $color['color'];
 			}
 		}
 	}
