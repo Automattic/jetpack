@@ -238,7 +238,9 @@ describe( 'Leaderboard', () => {
 		const recordEvent = jest.spyOn( analytics.tracks, 'recordEvent' ).mockImplementation();
 		await userEvent.click( screen.getByRole( 'button', { name: 'View 4 more' } ) );
 
-		expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_premium_analytics_widget_drill_down', {} );
+		expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_premium_analytics_widget_drill_down', {
+			overflow: true,
+		} );
 		recordEvent.mockRestore();
 		expect( screen.getByText( 'Row 2' ) ).toBeVisible();
 		expect( screen.queryByText( 'Row 0' ) ).not.toBeInTheDocument();

@@ -163,13 +163,16 @@ export function LeaderboardChart( {
 	// Only a drill-down row is a button, so its click is a drill-down, whichever widget built it.
 	const trackWidgetEvent = useTrackWidgetEvent();
 	const withDrillDownTracking = useCallback(
-		( entry: LeaderboardChartEntry ): LeaderboardChartEntry => {
+		(
+			entry: LeaderboardChartEntry,
+			properties?: Record< string, unknown >
+		): LeaderboardChartEntry => {
 			const { onClick } = entry;
 			return onClick
 				? {
 						...entry,
 						onClick: ( ...args: Parameters< typeof onClick > ) => {
-							trackWidgetEvent( 'jetpack_premium_analytics_widget_drill_down' );
+							trackWidgetEvent( 'jetpack_premium_analytics_widget_drill_down', properties );
 							onClick( ...args );
 						},
 					}
@@ -178,7 +181,7 @@ export function LeaderboardChart( {
 		[ trackWidgetEvent ]
 	);
 	const trackedData = useMemo(
-		() => data?.map( withDrillDownTracking ),
+		() => data?.map( entry => withDrillDownTracking( entry ) ),
 		[ data, withDrillDownTracking ]
 	);
 	const trackedOverflowEntry = useMemo(
@@ -186,7 +189,8 @@ export function LeaderboardChart( {
 			getOverflowEntry &&
 			( ( ...args: Parameters< typeof getOverflowEntry > ) => {
 				const entry = getOverflowEntry( ...args );
-				return entry && withDrillDownTracking( entry );
+				// Told apart from a real row, since on some widgets it is the only drill-down.
+				return entry && withDrillDownTracking( entry, { overflow: true } );
 			} ),
 		[ getOverflowEntry, withDrillDownTracking ]
 	);
