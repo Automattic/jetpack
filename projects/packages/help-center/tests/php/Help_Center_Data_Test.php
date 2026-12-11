@@ -408,7 +408,7 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 		$this->enable_embed();
 
 		$this->assertSame(
-			'https://wordpress.com/help?popup&siteId=' . get_current_blog_id(),
+			'https://wordpress.com/widgets/help-center/?siteId=' . get_current_blog_id(),
 			$this->render_help_center_admin_bar_node()->href
 		);
 	}
@@ -445,7 +445,7 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 			$site_id = get_current_blog_id();
 			$this->assertStringContainsString(
 				'window.helpCenterEmbed = {"url":"https://example.org/help",'
-				. '"fallbackUrl":"https://example.org/help?popup\u0026siteId=' . $site_id . '",'
+				. '"fallbackUrl":"https://example.org/help?siteId=' . $site_id . '",'
 				. '"siteId":' . $site_id . ',"sectionName":"wp-admin",',
 				$inline
 			);

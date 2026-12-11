@@ -784,7 +784,6 @@ class Help_Center {
 		if ( $this->uses_embed() ) {
 			$site = $this->get_current_site();
 			$url  = $this->get_embed_url();
-			$url .= ( str_contains( $url, '?' ) ? '&' : '?' ) . 'popup';
 
 			return empty( $site['ID'] ) ? $url : add_query_arg( 'siteId', (int) $site['ID'], $url );
 		}
@@ -820,13 +819,13 @@ class Help_Center {
 		/**
 		 * Filters the URL of the WordPress.com page that runs the Help Center.
 		 *
-		 * A development Calypso needs its config flag too, as in `http://calypso.localhost:3000/help?flags=help-center/iframe-popup`.
+		 * The same page is shown in the frame and in the window.
 		 *
 		 * @since $$next-version$$
 		 *
 		 * @param string $url The page's URL.
 		 */
-		return (string) apply_filters( 'jetpack_help_center_embed_url', 'https://wordpress.com/help' );
+		return (string) apply_filters( 'jetpack_help_center_embed_url', 'https://wordpress.com/widgets/help-center/' );
 	}
 
 	/**
