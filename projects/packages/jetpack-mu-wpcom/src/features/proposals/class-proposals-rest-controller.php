@@ -18,7 +18,7 @@ use WP_REST_Server;
  */
 class Proposals_REST_Controller {
 
-	const NAMESPACE = 'wpcom/v2';
+	const REST_NAMESPACE = 'wpcom/v2';
 
 	const BASE = '/proposals';
 
@@ -38,7 +38,7 @@ class Proposals_REST_Controller {
 		);
 
 		register_rest_route(
-			self::NAMESPACE,
+			self::REST_NAMESPACE,
 			self::BASE,
 			array(
 				array(
@@ -78,7 +78,7 @@ class Proposals_REST_Controller {
 			)
 		);
 		register_rest_route(
-			self::NAMESPACE,
+			self::REST_NAMESPACE,
 			$id,
 			array(
 				array(
@@ -99,7 +99,7 @@ class Proposals_REST_Controller {
 		);
 		// Jetpack refuses signed requests other than GET and POST, so discard is not a DELETE.
 		register_rest_route(
-			self::NAMESPACE,
+			self::REST_NAMESPACE,
 			$id . '/discard',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
@@ -108,7 +108,7 @@ class Proposals_REST_Controller {
 			)
 		);
 		register_rest_route(
-			self::NAMESPACE,
+			self::REST_NAMESPACE,
 			$id . '/apply',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
@@ -118,7 +118,7 @@ class Proposals_REST_Controller {
 			)
 		);
 		register_rest_route(
-			self::NAMESPACE,
+			self::REST_NAMESPACE,
 			$id . '/reject',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
