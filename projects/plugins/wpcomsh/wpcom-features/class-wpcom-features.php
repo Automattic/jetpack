@@ -725,6 +725,7 @@ class WPCOM_Features {
 		// Plans that grant unlimited Big Sky usage and exit the Big Sky free trial.
 		self::BIG_SKY                           => array(
 			self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
+			self::WPCOM_BLOGGER_PLANS,
 		),
 		self::BLAZE_CREDITS_VOUCHER             => array(
 			array(
