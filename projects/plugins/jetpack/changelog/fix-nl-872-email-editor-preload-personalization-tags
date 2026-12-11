@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Newsletter: Preload personalization tags and the fallback template lookup in the email design editor to avoid redundant network requests.

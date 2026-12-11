@@ -103,6 +103,14 @@ const PREFERENCES_STORE = 'core/preferences';
 const TEST_SEND_PATH = '/woocommerce-email-editor/v1/send_preview_email';
 const TEST_SEND_TARGET = '/wpcom/v2/send-email-preview';
 
+// Where the package fetches personalization tags; WordPress.com deliberately does not register
+// this namespace on sites, so the tags travel in the bootstrap bundle instead.
+const PERSONALIZATION_TAGS_PATH = '/woocommerce-email-editor/v1/personalization_tags';
+
+// The package's hardcoded fallback template slug when `getCurrentTemplate()` runs before
+// `core/editor` knows the current post type is `wp_template`.
+const PACKAGE_DEFAULT_TEMPLATE_LOOKUP = '/wp/v2/templates/lookup?slug=email-general';
+
 /**
  * Check that a URL the editor will navigate to is one the browser can navigate to.
  *
@@ -254,6 +262,7 @@ export function buildPreloadMap( bundle, templateId ) {
 	const map = {
 		...templatePreloads( bundle, templateId ),
 		...globalStylesPreloads( bundle ),
+		...personalizationTagsPreloads( bundle, templateId ),
 	};
 
 	return Object.keys( map ).length > 0 ? map : null;
@@ -401,6 +410,62 @@ function templatePreloads( bundle, templateId ) {
 
 		map[ `/wp/v2/templates/${ templateId }` ] = record;
 		map[ `/wp/v2/templates/${ templateId }?context=edit` ] = record;
+		map[ `/wp/v2/templates/${ templateId }?context=view` ] = record;
+
+		// Before `@wordpress/editor` mounts and sets `core/editor`'s current post type to
+		// `wp_template`, the package's `useContentValidation()` calls `getCurrentTemplate()` ->
+		// `getEditedPostTemplate()`, which falls back to `getDefaultTemplateId( { slug:
+		// 'email-general' } )` and then reads that template at view context. Answering both from
+		// the bundle stops it from resolving the site's `index` template across platforms. NL-872.
+		map[ PACKAGE_DEFAULT_TEMPLATE_LOOKUP ] = record;
+	}
+
+	return map;
+}
+
+/**
+ * The personalization tags the editor asks for from WooCommerce's own namespace.
+ *
+ * WordPress.com deliberately does not register `woocommerce-email-editor/v1` (WooCommerce owns
+ * that namespace and can be active on the same blog), so tags travel in the bootstrap bundle
+ * instead. Without this preload, every load hits a route that 404s on every platform, and core's
+ * `fetchAllMiddleware` then rewrites `per_page=-1` to `per_page=100` and fires a second request
+ * that 404s too. Answering the first request here prevents both. See NL-872.
+ *
+ * An empty array is still preloaded: it means this blog has no tags, and declining to answer
+ * would send the client to the same missing route.
+ *
+ * @param {object} bundle     - The response from the bootstrap route.
+ * @param {string} templateId - The id of the template the editor opens.
+ * @return {object} Preload entries, empty when the bundle carries no personalization_tags array.
+ */
+function personalizationTagsPreloads( bundle, templateId ) {
+	const tags = bundle?.personalization_tags;
+
+	if ( ! Array.isArray( tags ) ) {
+		return {};
+	}
+
+	const collection = {
+		body: tags,
+		headers: {
+			'X-WP-Total': String( tags.length ),
+			'X-WP-TotalPages': '1',
+		},
+	};
+
+	const map = {
+		[ addQueryArgs( PERSONALIZATION_TAGS_PATH, { context: 'view', per_page: -1 } ) ]: collection,
+	};
+
+	if ( typeof templateId === 'string' && '' !== templateId ) {
+		map[
+			addQueryArgs( PERSONALIZATION_TAGS_PATH, {
+				context: 'view',
+				per_page: -1,
+				post_id: templateId,
+			} )
+		] = collection;
 	}
 
 	return map;
