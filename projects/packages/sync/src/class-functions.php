@@ -543,6 +543,47 @@ class Functions {
 	}
 
 	/**
+	 * Return the site's configured locale.
+	 *
+	 * Computes the locale the way core's get_locale() does, but without the `locale` filter:
+	 * multilingual plugins filter it per request, so the synced value would follow the
+	 * language of whichever page triggered the sync.
+	 *
+	 * @return string Locale, e.g. `en_US`.
+	 */
+	public static function get_site_locale() {
+		global $wp_local_package;
+
+		$locale = $wp_local_package ?? '';
+
+		if ( Constants::is_defined( 'WPLANG' ) ) {
+			$locale = Constants::get_constant( 'WPLANG' );
+		}
+
+		if ( ! is_multisite() ) {
+			$db_locale = get_option( 'WPLANG' );
+		} elseif ( wp_installing() ) {
+			// Like core, don't check the blog option while installing.
+			$db_locale = get_site_option( 'WPLANG' );
+		} else {
+			$db_locale = get_option( 'WPLANG' );
+			if ( false === $db_locale ) {
+				$db_locale = get_site_option( 'WPLANG' );
+			}
+		}
+
+		if ( false !== $db_locale ) {
+			$locale = $db_locale;
+		}
+
+		if ( empty( $locale ) || ! is_string( $locale ) ) {
+			$locale = 'en_US';
+		}
+
+		return $locale;
+	}
+
+	/**
 	 * Return list of paused themes.
 	 *
 	 * @return array|bool Array of paused themes or false if unsupported.

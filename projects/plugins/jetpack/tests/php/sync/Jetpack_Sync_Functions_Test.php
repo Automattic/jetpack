@@ -129,7 +129,7 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 			'get_plugins_action_links'          => Functions::get_plugins_action_links(),
 			'active_modules'                    => Jetpack::get_active_modules(),
 			'hosting_provider'                  => Functions::get_hosting_provider(),
-			'locale'                            => get_locale(),
+			'locale'                            => Functions::get_site_locale(),
 			'site_icon_url'                     => Functions::site_icon_url(),
 			'shortcodes'                        => Functions::get_shortcodes(),
 			'roles'                             => Functions::roles(),
@@ -196,6 +196,23 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 
 	public function assertCallableIsSynced( $name, $value ) {
 		$this->assertEqualsObject( $value, $this->server_replica_storage->get_callable( $name ), 'Function ' . $name . ' didn\'t have the expected value of ' . json_encode( $value, JSON_UNESCAPED_SLASHES ) );
+	}
+
+	/**
+	 * Multilingual plugins filter `locale` per request; Sync must still report the site's configured locale.
+	 */
+	public function test_locale_callable_ignores_locale_filter() {
+		$site_locale = get_locale();
+		add_filter(
+			'locale',
+			function () {
+				return 'de_DE';
+			}
+		);
+
+		$this->sender->do_sync();
+
+		$this->assertSame( $site_locale, $this->server_replica_storage->get_callable( 'locale' ) );
 	}
 
 	public function test_white_listed_callables_doesnt_get_synced_twice() {
