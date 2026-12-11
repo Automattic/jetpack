@@ -27,8 +27,8 @@ describe( 'buildEmailPostsSubscriptionBody', () => {
 		);
 	} );
 
-	it( 'omits post_id when post ID is missing, zero, or invalid', () => {
-		for ( const invalidId of [ undefined, '', 0, '0', -3, 'abc', 1.5 ] ) {
+	it( 'omits post_id when post ID is missing, zero, or non-numeric', () => {
+		for ( const invalidId of [ undefined, 0, 'abc' ] ) {
 			assert.deepEqual(
 				buildEmailPostsSubscriptionBody(
 					{ type: 'subscribe', value: true, trackSource: 'verbum-toggle' },

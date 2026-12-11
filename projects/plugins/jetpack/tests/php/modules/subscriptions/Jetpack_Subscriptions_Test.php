@@ -2257,13 +2257,15 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$_REQUEST['subscribe_blog'] = 'subscribe';
 		try {
 			Jetpack_Subscriptions::init()->comment_subscribe_submit( $comment_id, 1 );
+			$clients = XMLRPC_Async_Call::$clients;
 		} finally {
 			unset( $_REQUEST['subscribe_blog'] );
 			\Patchwork\restore( $cookie_handle );
+			XMLRPC_Async_Call::$clients = array();
 		}
 
-		$this->assertNotEmpty( XMLRPC_Async_Call::$clients );
-		$client_group = reset( XMLRPC_Async_Call::$clients );
+		$this->assertNotEmpty( $clients );
+		$client_group = reset( $clients );
 		$client       = reset( $client_group );
 		$this->assertCount( 1, $client->calls );
 		$call = $client->calls[0];
@@ -2273,16 +2275,33 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$extra_data = unserialize( $call['params'][2], array( 'allowed_classes' => false ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize
 		$this->assertSame( 'comment-form', $extra_data['source'] );
 		$this->assertSame( $post_id, $extra_data['post_id'] );
-		XMLRPC_Async_Call::$clients = array();
+	}
+
+	/**
+	 * Data provider for widget_submit post_id forwarding.
+	 *
+	 * @return array
+	 */
+	public static function widget_submit_post_id_provider() {
+		return array(
+			'public_post_forwarded'   => array( 'publish', true ),
+			'draft_post_omitted'      => array( 'draft', false ),
+			'missing_post_id_omitted' => array( null, false ),
+		);
 	}
 
 	/**
 	 * Legacy widget form submit forwards publicly viewable post_id in extra_data and omits missing or private ones.
+	 *
+	 * @dataProvider widget_submit_post_id_provider
+	 *
+	 * @param string|null $post_status    Post status to create, or null to omit post_id.
+	 * @param bool        $expect_post_id Whether post_id should be forwarded in extra_data.
 	 */
-	public function test_widget_submit_passes_post_id_in_extra_data() {
-		$blog_id         = 4242;
-		$public_post_id  = self::factory()->post->create( array( 'post_status' => 'publish' ) );
-		$private_post_id = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+	#[DataProvider( 'widget_submit_post_id_provider' )]
+	public function test_widget_submit_passes_post_id_in_extra_data( $post_status, $expect_post_id ) {
+		$blog_id = 4242;
+		$post_id = null === $post_status ? null : self::factory()->post->create( array( 'post_status' => $post_status ) );
 		\Jetpack_Options::update_option( 'id', $blog_id );
 
 		$captured         = array();
@@ -2304,18 +2323,13 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		try {
 			$_REQUEST['_wpnonce'] = $nonce;
 			$_REQUEST['email']    = 'widget@example.com';
-
-			foreach ( array( (string) $public_post_id, (string) $private_post_id, null ) as $submitted_post_id ) {
-				if ( null === $submitted_post_id ) {
-					unset( $_REQUEST['post_id'] );
-				} else {
-					$_REQUEST['post_id'] = $submitted_post_id;
-				}
-				try {
-					Jetpack_Subscriptions::init()->widget_submit();
-				} catch ( \Automattic\RedefineExit\ExitException $e ) {
-					$this->assertSame( 0, $e->getCode() );
-				}
+			if ( null !== $post_id ) {
+				$_REQUEST['post_id'] = (string) $post_id;
+			}
+			try {
+				Jetpack_Subscriptions::init()->widget_submit();
+			} catch ( \Automattic\RedefineExit\ExitException $e ) {
+				$this->assertSame( 0, $e->getCode() );
 			}
 		} finally {
 			unset( $_REQUEST['_wpnonce'], $_REQUEST['email'], $_REQUEST['post_id'] );
@@ -2324,12 +2338,12 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 			\Jetpack_Options::delete_option( 'id' );
 		}
 
-		$this->assertCount( 3, $captured );
+		$this->assertCount( 1, $captured );
 		$this->assertSame( 'widget', $captured[0]['extra_data']['source'] );
-		$this->assertSame( $public_post_id, $captured[0]['extra_data']['post_id'] );
-		$this->assertSame( 'widget', $captured[1]['extra_data']['source'] );
-		$this->assertArrayNotHasKey( 'post_id', $captured[1]['extra_data'] );
-		$this->assertSame( 'widget', $captured[2]['extra_data']['source'] );
-		$this->assertArrayNotHasKey( 'post_id', $captured[2]['extra_data'] );
+		if ( $expect_post_id ) {
+			$this->assertSame( $post_id, $captured[0]['extra_data']['post_id'] );
+		} else {
+			$this->assertArrayNotHasKey( 'post_id', $captured[0]['extra_data'] );
+		}
 	}
 }

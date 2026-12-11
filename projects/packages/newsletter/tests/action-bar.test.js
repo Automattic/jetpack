@@ -151,8 +151,8 @@ describe( 'Action Bar subscribe tracking', () => {
 		} );
 	} );
 
-	it( 'omits post_id on unfollow and email unsubscribe', async () => {
-		const { fetchMock, proxyMock } = initActionBar( { postID: 42 } );
+	it( 'omits post_id on unfollow', async () => {
+		const { fetchMock } = initActionBar( { postID: 42 } );
 
 		document.querySelector( '.actnbr-actn-following' ).click();
 		await flushTasks();
@@ -162,9 +162,14 @@ describe( 'Action Bar subscribe tracking', () => {
 		);
 		expect( unfollowCall ).toBeDefined();
 		expect( unfollowCall[ 1 ].body.get( 'post_id' ) ).toBeNull();
+	} );
+
+	it( 'omits post_id when toggling email posts off', async () => {
+		const { proxyMock } = initActionBar( { postID: 42 } );
 
 		const toggle = document.querySelector( '#toggle-input-email-posts' );
 		toggle.checked = true;
+		// Clicking a checked checkbox toggles it off (`e.target.checked === false`).
 		toggle.click();
 		await flushTasks();
 
