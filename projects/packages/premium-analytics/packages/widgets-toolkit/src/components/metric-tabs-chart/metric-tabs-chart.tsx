@@ -2,6 +2,7 @@
  * External dependencies
  */
 import {
+	Icon,
 	SelectControl,
 	Text,
 	VisuallyHidden,
@@ -12,6 +13,7 @@ import {
 import { CardTabs } from '@jetpack-premium-analytics/ui';
 import { useResizeObserver } from '@wordpress/compose';
 import { __ } from '@wordpress/i18n';
+import { lock } from '@wordpress/icons';
 import clsx from 'clsx';
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 /**
@@ -27,6 +29,7 @@ import {
 import { useSeriesStyles } from '../../hooks';
 import { ComparativeBarChart } from '../chart-comparative-bar';
 import { ComparativeLineChart } from '../chart-comparative-line';
+import { ChartEmptyState, type ChartEmptyStateProps } from '../chart-empty-state';
 import { MetricWithComparison } from '../metric-with-comparison';
 import { WidgetRootContext } from '../widget-root/context';
 import styles from './metric-tabs-chart.module.scss';
@@ -156,6 +159,12 @@ export interface MetricTab {
 	 * value: a total the endpoint serves, but not at this bucket size.
 	 */
 	seriesUnavailable?: string;
+	/**
+	 * Set when the metric is withheld from the reader rather than missing. The card shows a
+	 * lock instead of a value, and the chart area the description over its action. The tab
+	 * stays selectable.
+	 */
+	locked?: { description: string; action?: ChartEmptyStateProps[ 'action' ] };
 }
 
 /**
@@ -175,10 +184,10 @@ function getBalancedColumns( count: number, width: number ): number {
  * Whether a metric has a series the chart can draw.
  *
  * @param metric - The metric to check.
- * @return False when the metric, or only its series, is unavailable.
+ * @return False when the metric is locked, or it or only its series is unavailable.
  */
 function hasSeries( metric: MetricTab ): boolean {
-	return ! metric.unavailable && ! metric.seriesUnavailable;
+	return ! metric.locked && ! metric.unavailable && ! metric.seriesUnavailable;
 }
 
 /**
@@ -492,6 +501,16 @@ function MetricChart( {
 	// periods collapsed — and clicking it would only empty the chart.
 	const legendInteractive = !! counterpart;
 
+	if ( metric.locked ) {
+		return (
+			<ChartEmptyState
+				icon={ lock }
+				text={ metric.locked.description }
+				action={ metric.locked.action }
+			/>
+		);
+	}
+
 	if ( ! hasSeries( metric ) ) {
 		return (
 			<div className={ styles.unavailableChart }>
@@ -577,6 +596,7 @@ function MetricTabContent( {
 	// The description is opt-in: a tab already carries it on `title`, and in the
 	// dropdown trigger a hidden node would join the button's accessible name.
 	const note =
+		metric.locked?.description ??
 		metric.unavailable ??
 		( metric.value === null ? __( 'No data', 'jetpack-premium-analytics-pkg' ) : undefined ) ??
 		( withDescription ? metric.description : undefined );
@@ -588,7 +608,7 @@ function MetricTabContent( {
 			) : (
 				<Text className={ styles.tabLabel }>{ metric.label }</Text>
 			) }
-			{ metric.unavailable || metric.value === null ? (
+			{ metric.locked || metric.unavailable || metric.value === null ? (
 				// Sized off the same token as the value it stands in for: the tab and
 				// trigger layouts ask for different ones, so a fixed size misreads in one.
 				<span
@@ -602,7 +622,7 @@ function MetricTabContent( {
 					}
 					aria-hidden="true"
 				>
-					&mdash;
+					{ metric.locked ? <Icon className={ styles.lockedIcon } icon={ lock } /> : <>&mdash;</> }
 				</span>
 			) : (
 				<MetricWithComparison
@@ -865,7 +885,7 @@ export function MetricTabsChart( {
 							key={ metric.key }
 							value={ metric.key }
 							className={ styles.tab }
-							title={ metric.unavailable ?? metric.description }
+							title={ metric.locked?.description ?? metric.unavailable ?? metric.description }
 						>
 							<MetricTabContent metric={ metric } dataFormat={ dataFormat } fontSize="2xl" />
 						</CardTabs.Tab>

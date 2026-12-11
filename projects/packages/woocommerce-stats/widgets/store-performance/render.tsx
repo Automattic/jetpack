@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 /**
  * Internal dependencies
  */
+import { describePlanRefusal, isPlanRequiredError } from '../../src/reports/utils/plan-refusal';
 import styles from './store-performance.module.css';
 import { useStorePerformanceMetrics } from './use-store-performance-metrics';
 import type { StorePerformanceAttributes } from './widget';
@@ -50,6 +51,9 @@ type MetricReportState = {
 	hasData: boolean;
 	refetch: () => Promise< unknown >;
 };
+
+const isLockedByPlan = ( report: MetricReportState ) =>
+	report.isError && isPlanRequiredError( report.error );
 
 type MetricReportProps = {
 	metric: StorePerformanceMetric;
@@ -176,6 +180,19 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 					return [];
 				}
 
+				if ( isLockedByPlan( report ) ) {
+					return [
+						{
+							key: metric.id,
+							label: metric.label,
+							description: metric.description,
+							value: null,
+							current: [],
+							locked: { description: describePlanRefusal( report.error ) },
+						},
+					];
+				}
+
 				return [
 					{
 						...buildMetricTab( {
@@ -199,7 +216,10 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 	);
 
 	// A failed report shows its error beside the others' charts only once it has nothing to show.
-	const failedReports = reportList.filter( report => report.isError && ! report.hasData );
+	// One the plan refused is no failure: its metric stays, locked.
+	const failedReports = reportList.filter(
+		report => report.isError && ! report.hasData && ! isLockedByPlan( report )
+	);
 	// Retry re-runs every report, not only the failed one.
 	const refetch = useCallback(
 		() => Promise.all( reportList.map( report => report.refetch() ) ),
