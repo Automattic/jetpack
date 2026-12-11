@@ -27,7 +27,7 @@ class Jetpack_Upload_Limits {
 	 * @param int $file_size Size of the file, in bytes.
 	 * @return true|WP_Error
 	 */
-	public static function check_file_size( $file_size ) {
+	public static function check_upload_allowed( $file_size ) {
 		if ( upload_is_user_over_quota( false ) ) {
 			return new WP_Error( 'rest_upload_user_quota_exceeded', __( 'You have used your space quota. Please delete files before uploading.', 'default' ) ); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
 		}
