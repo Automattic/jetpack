@@ -1696,7 +1696,26 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		$this->assertSame( 'rest_forbidden', $items[1]['body']['code'] );
 	}
 
-	public function test_batch_refuses_a_post_the_user_cannot_open() {
+	/**
+	 * Batch reads that name a post, in the path or in the query.
+	 *
+	 * @return array<string, array{string, array<string, string>}>
+	 */
+	public static function data_batch_post_reads(): array {
+		return array(
+			'post in the path'  => array( 'stats/post/%d', array() ),
+			'post in the query' => array( 'stats/utm/utm_source', array( 'post_id' => '%d' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_batch_post_reads
+	 *
+	 * @param string $path  The read's sub-path, `%d` for the post ID.
+	 * @param array  $query The read's query, `%d` for the post ID.
+	 */
+	#[DataProvider( 'data_batch_post_reads' )]
+	public function test_batch_refuses_a_post_the_user_cannot_open( string $path, array $query ) {
 		// Inserted before signing in, so the reader is not its author.
 		$post_id = wp_insert_post(
 			array(
@@ -1714,8 +1733,15 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		( new \WP_User( $user_id ) )->add_cap( 'view_stats' );
 		wp_set_current_user( $user_id );
 		// A cached read answers without a connection, so only the post check can refuse it.
+		$path  = sprintf( $path, $post_id );
+		$query = array_map(
+			static function ( $value ) use ( $post_id ) {
+				return sprintf( $value, $post_id );
+			},
+			$query
+		);
 		set_transient(
-			$this->cache_key_for_path( "/sites/0/stats/post/$post_id", '1.1', 'rest', array() ),
+			$this->cache_key_for_path( "/sites/0/$path", '1.1', 'rest', $query ),
 			array(
 				'data'    => array( 'title' => 'Plans' ),
 				'status'  => 200,
@@ -1724,7 +1750,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			MINUTE_IN_SECONDS
 		);
 
-		$items = $this->dispatch_batch( array( "/v1.1/stats/post/$post_id" ) );
+		$items = $this->dispatch_batch( array( "/v1.1/$path" . ( $query ? '?' . http_build_query( $query ) : '' ) ) );
 
 		$this->assertSame( array( 404 ), array_column( $items, 'status' ) );
 		$this->assertSame( 'unknown_post', $items[0]['body']['code'] );
