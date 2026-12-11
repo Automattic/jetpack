@@ -40,18 +40,20 @@ export default function PreviewSiteSwitcher() {
 				] }
 				onChange={ value => setPreview( PREVIEW_SITE_TYPE_KEY, value ) }
 			/>
-			<SelectControl
-				size="compact"
-				label={ __( 'Preview Jetpack AI', 'jetpack' ) }
-				value={ getPreviewJetpackAi() ?? '' }
-				options={ [
-					{ value: '', label: __( 'As this site has it', 'jetpack' ) },
-					{ value: 'available', label: __( 'Requests left', 'jetpack' ) },
-					{ value: 'upgrade', label: __( 'No plan or out of requests', 'jetpack' ) },
-					{ value: 'off', label: __( 'Turned off for the site', 'jetpack' ) },
-				] }
-				onChange={ value => setPreview( PREVIEW_JETPACK_AI_KEY, value ) }
-			/>
+			{ siteType === 'no-agent' && (
+				<SelectControl
+					size="compact"
+					label={ __( 'Preview Jetpack AI', 'jetpack' ) }
+					value={ getPreviewJetpackAi() ?? '' }
+					options={ [
+						{ value: '', label: __( 'As this site has it', 'jetpack' ) },
+						{ value: 'available', label: __( 'Requests left', 'jetpack' ) },
+						{ value: 'upgrade', label: __( 'No plan or out of requests', 'jetpack' ) },
+						{ value: 'off', label: __( 'Turned off for the site', 'jetpack' ) },
+					] }
+					onChange={ value => setPreview( PREVIEW_JETPACK_AI_KEY, value ) }
+				/>
+			) }
 			<SelectControl
 				size="compact"
 				label={ __( 'Preview user', 'jetpack' ) }

@@ -45,6 +45,11 @@ export function getPreviewRole(): PreviewRole | null {
  * @return {PreviewJetpackAi | null} The forced state, or null to use the real one.
  */
 export function getPreviewJetpackAi(): PreviewJetpackAi | null {
+	// Sites with the WordPress Agent never offer Jetpack AI, so the pick only counts without it.
+	const siteType = getPreviewSiteType();
+	if ( siteType && siteType !== 'no-agent' ) {
+		return null;
+	}
 	return read( PREVIEW_JETPACK_AI_KEY, JETPACK_AI_STATES );
 }
 
