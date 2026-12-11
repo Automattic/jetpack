@@ -156,7 +156,7 @@ describe( 'BotActivity', () => {
 		expect( groupRows() ).toHaveLength( 3 );
 	} );
 
-	it( 'keeps the whole comparison period when the selected window reads the raw table', async () => {
+	it( 'keeps the whole comparison period', async () => {
 		const reportParams = getDefaultQueryParams( true, 'last-7-days' );
 		const lastCompareDay = Date.parse( `${ reportParams.compare_to?.slice( 0, 10 ) }T00:00:00Z` );
 		const comparisonEnd = new Date( lastCompareDay + 24 * 60 * 60 * 1000 )
