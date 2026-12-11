@@ -5,6 +5,7 @@
  * @package automattic/jetpack-mu-wpcom
  */
 
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Proposals\Post_Fields_Handler;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Proposals\Proposals;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Proposals\Proposals_Preview;
@@ -387,5 +388,17 @@ class Proposals_Preview_Test extends Proposals_TestCase {
 		$_GET[ Proposals::QUERY_VAR ] = wp_generate_uuid4(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		jetpack_proposals_init();
 		$this->assertSame( 20, has_action( 'parse_request', array( Proposals_Preview::class, 'boot' ) ) );
+	}
+
+	public function test_the_entry_file_leaves_sync_settings_alone_on_wpcom(): void {
+		Constants::set_constant( 'IS_WPCOM', true );
+		try {
+			jetpack_proposals_init();
+		} finally {
+			Constants::clear_single_constant( 'IS_WPCOM' );
+		}
+
+		$this->assertFalse( has_filter( 'option_jetpack_sync_settings_post_types_blacklist', array( Proposals::class, 'exclude_from_sync' ) ) );
+		$this->assertFalse( has_filter( 'default_option_jetpack_sync_settings_post_types_blacklist', array( Proposals::class, 'exclude_from_sync' ) ) );
 	}
 }
