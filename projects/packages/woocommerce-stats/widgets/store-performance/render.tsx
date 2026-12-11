@@ -8,6 +8,7 @@ import {
 	describeError,
 	MetricTabsChart,
 	MetricTabsChartSkeleton,
+	Stack,
 	useOpenChartBucket,
 	useWidgetRootContext,
 	WidgetRoot,
@@ -242,16 +243,16 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 	// Not a data state: every metric was switched off in the widget settings.
 	if ( metrics.length === 0 ) {
 		return (
-			<div className={ styles.root }>
+			<Stack direction="column" className={ styles.root }>
 				<ChartEmptyState
 					text={ __( 'Select at least one metric to display.', 'jetpack-woocommerce-stats-pkg' ) }
 				/>
-			</div>
+			</Stack>
 		);
 	}
 
 	return (
-		<div className={ styles.root }>
+		<Stack direction="column" className={ styles.root }>
 			{ metrics.map( metric => (
 				<MetricReport
 					key={ metric.id }
@@ -278,7 +279,7 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 					empty={ <ChartEmptyState /> }
 				/>
 			</WidgetState>
-		</div>
+		</Stack>
 	);
 }
 

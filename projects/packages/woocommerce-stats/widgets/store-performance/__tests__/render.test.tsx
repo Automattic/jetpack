@@ -25,6 +25,7 @@ jest.mock( '@automattic/jetpack-premium-analytics-sdk', () => ( {
 		return <div />;
 	},
 	MetricTabsChartSkeleton: () => <div />,
+	Stack: ( { children }: { children: ReactNode } ) => <div>{ children }</div>,
 	useOpenChartBucket: ( interval: string ) => ( { opensBucketsOf: interval } ),
 	useWidgetRootContext: () => ( { reportParams: { interval: 'week' } } ),
 	WidgetRoot: ( { children }: { children: ReactNode } ) => <>{ children }</>,
