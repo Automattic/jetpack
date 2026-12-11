@@ -638,18 +638,14 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 	}
 
 	/**
-	 * An expired Retry-After time left in the object cache after its option row is gone
-	 * must not keep blocking Sync.
+	 * A Retry-After time left in the object cache after its option row is gone must not block Sync.
 	 */
-	public function test_do_sync_clears_expired_retry_after_left_in_object_cache() {
+	public function test_do_sync_ignores_retry_after_left_in_object_cache() {
 		$option = Actions::RETRY_AFTER_PREFIX . 'sync';
 		delete_option( $option );
 		wp_cache_set( $option, microtime( true ) - 60, 'options' );
 
 		self::factory()->post->create();
-		$response = $this->sender->do_sync();
-		$this->assertSame( 'retry_after', $response->get_error_code() );
-
 		$this->assertTrue( $this->sender->do_sync() );
 	}
 

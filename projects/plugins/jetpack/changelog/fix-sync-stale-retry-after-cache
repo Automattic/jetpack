@@ -1,5 +1,5 @@
 Significance: patch
 Type: other
-Comment: Sync: Add a test for an expired Retry-After time left in the object cache. No change to functionality.
+Comment: Sync: Add a test for a Retry-After time left in the object cache. No change to functionality.
 
 

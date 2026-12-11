@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Sync: Stop a stale cached Retry-After time from blocking Sync after it expires.
+Sync: Keep the Retry-After lock out of the object cache, so a stale cached copy cannot block Sync.
