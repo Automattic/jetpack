@@ -30,7 +30,7 @@ export function edgeWindow( params: Pick< ReportParams, 'from' | 'to' > ) {
 }
 
 /**
- * Whether a window is longer than the pre-aggregated table serves, so no request is worth sending.
+ * Whether a window is longer than `stats/ua-queries` serves, so no request is worth sending.
  *
  * @param params - The report window.
  * @return True when the endpoint would refuse the range.

@@ -28,7 +28,7 @@ export type StatsEdgeBotRequestsParams = EdgeScopeParams &
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The most days each table serves; the endpoint answers a longer range with a 400. */
+/** The most days the endpoint serves at each granularity; it answers a longer range with a 400. */
 const MAX_DAYS: Record< EdgeGranularity, number > = {
 	hour: EDGE_RAW_MAX_DAYS,
 	day: EDGE_ROLLUP_MAX_DAYS,
@@ -78,7 +78,7 @@ function requestWindow( params: StatsEdgeBotRequestsParams ) {
 }
 
 /**
- * Whether the window is longer than its table serves, so no request is worth sending.
+ * Whether the window is longer than the endpoint serves at its granularity, so no request is worth sending.
  *
  * @param params - The report window and bucket size.
  * @return True when the endpoint would refuse the range.

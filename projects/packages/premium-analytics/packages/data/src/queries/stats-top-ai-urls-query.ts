@@ -71,7 +71,7 @@ export const statsAiUrlRequestsQuery = (
 };
 
 /**
- * Whether the window is longer than the pre-aggregated table serves, so no request is worth sending.
+ * Whether the window is longer than the endpoint serves, so no request is worth sending.
  *
  * @param params - The report window.
  * @return True when the endpoint would refuse the range.

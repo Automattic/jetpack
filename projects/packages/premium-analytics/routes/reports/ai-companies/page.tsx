@@ -91,7 +91,7 @@ export default function AiCompaniesReportPage(): JSX.Element {
 				</>
 			}
 		>
-			{ /* No `withAllTime`: the pre-aggregated table serves a year at most. */ }
+			{ /* No `withAllTime`: the endpoint serves a year at most. */ }
 			<ReportPageLayout title={ label } dateFilters={ dateFilters }>
 				{ records.isRangeTooLong ? (
 					<PageEmptyState
