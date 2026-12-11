@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Mailchimp, Instagram Gallery: Fix Disconnect in Settings → Writing doing nothing; it now opens WordPress.com.
