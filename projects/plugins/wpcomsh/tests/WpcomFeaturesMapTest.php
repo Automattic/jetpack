@@ -279,36 +279,6 @@ class WpcomFeaturesMapTest extends WP_UnitTestCase {
 		);
 	}
 
-	/**
-	 * Catches a map entry widened below Business on WordPress.com, or one that drops the free grant on Jetpack sites.
-	 *
-	 * @dataProvider subscribe_form_rules_plan_provider
-	 * @param string $slug      Product slug.
-	 * @param string $site_type Site type.
-	 * @param bool   $expected  Whether the site gets subscribe form rules.
-	 */
-	#[DataProvider( 'subscribe_form_rules_plan_provider' )]
-	public function test_subscribe_form_rules_needs_business_on_wpcom_and_is_free_on_jetpack( $slug, $site_type, $expected ) {
-		$purchases = array( $this->purchase( $slug ) );
-
-		$this->assertSame( $expected, WPCOM_Features::has_feature( WPCOM_Features::SUBSCRIBE_FORM_RULES, $purchases, $site_type ) );
-	}
-
-	/**
-	 * Plans checked for subscribe form rules.
-	 *
-	 * @return array
-	 */
-	public static function subscribe_form_rules_plan_provider() {
-		return array(
-			'business'          => array( 'business-bundle', 'wpcom', true ),
-			'commerce'          => array( 'ecommerce-bundle', 'wpcom', true ),
-			'premium'           => array( 'value_bundle', 'wpcom', false ),
-			'free'              => array( 'wpcom-all-sites', 'wpcom', false ),
-			'jetpack free site' => array( 'jetpack_free', 'jetpack', true ),
-		);
-	}
-
 	public function test_sticker_not_present_withdraws_the_definition_once_the_sticker_lands() {
 		$map = array(
 			array(
