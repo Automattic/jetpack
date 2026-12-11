@@ -25,6 +25,7 @@ type GenerateMenuProps = {
 	onGenerateWithJetpackAi?: () => void;
 	jetpackAiLabel?: string;
 	isJetpackAiDisabled?: boolean;
+	jetpackAiUpgradeUrl?: string;
 	isBusy?: boolean;
 	disabled?: boolean;
 	isWide?: boolean;
@@ -89,6 +90,7 @@ export default function GenerateMenu( {
 	onGenerateWithJetpackAi,
 	jetpackAiLabel,
 	isJetpackAiDisabled = false,
+	jetpackAiUpgradeUrl,
 	isBusy = false,
 	disabled = false,
 	isWide = false,
@@ -148,7 +150,7 @@ export default function GenerateMenu( {
 						</Menu.ItemLabel>
 					</Menu.Item>
 				) }
-				{ ! hasAgent && onGenerateWithJetpackAi && (
+				{ ! hasAgent && onGenerateWithJetpackAi && ! jetpackAiUpgradeUrl && (
 					<Menu.Item
 						className="jetpack-ai-generate-menu__item"
 						disabled={ disabled || isJetpackAiDisabled }
@@ -211,6 +213,37 @@ export default function GenerateMenu( {
 							<Menu.ItemLabel>
 								{ /* translators: "WordPress Agent" is a product name. */ }
 								{ __( 'Turn on WordPress Agent', 'jetpack' ) }{ ' ' }
+								<VisuallyHidden>{ __( '(opens in a new tab)', 'jetpack' ) }</VisuallyHidden>
+							</Menu.ItemLabel>
+						</Menu.Item>
+					</>
+				) }
+				{ ! hasAgent && onGenerateWithJetpackAi && jetpackAiUpgradeUrl && (
+					<>
+						<Menu.Separator />
+						<Menu.Item
+							className="jetpack-ai-generate-menu__item jetpack-ai-generate-menu__setup"
+							onClick={ () => {
+								record( 'jetpack-ai-upgrade', tasks );
+								window.open( jetpackAiUpgradeUrl, '_blank', 'noopener,noreferrer' );
+							} }
+							prefix={
+								<Menu.PrefixIcon
+									className="jetpack-ai-generate-menu__icon"
+									icon={ sparkleFilled }
+								/>
+							}
+							suffix={
+								<Icon
+									className="jetpack-ai-generate-menu__new-tab"
+									icon={ arrowUpRight }
+									size={ 14 }
+								/>
+							}
+						>
+							<Menu.ItemLabel>
+								{ /* translators: "Jetpack AI" is a product name. */ }
+								{ __( 'Upgrade Jetpack AI', 'jetpack' ) }{ ' ' }
 								<VisuallyHidden>{ __( '(opens in a new tab)', 'jetpack' ) }</VisuallyHidden>
 							</Menu.ItemLabel>
 						</Menu.Item>

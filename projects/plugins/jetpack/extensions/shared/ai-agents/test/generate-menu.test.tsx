@@ -114,6 +114,22 @@ describe( 'GenerateMenu', () => {
 		);
 	} );
 
+	it( 'offers an upgrade in place of a Jetpack AI item that cannot run', async () => {
+		const user = await openMenu( {
+			onGenerateWithJetpackAi: jest.fn(),
+			jetpackAiUpgradeUrl: 'https://checkout.example.com',
+		} );
+
+		expect( screen.queryByRole( 'menuitem', { name: /with Jetpack AI/ } ) ).not.toBeInTheDocument();
+		await user.click( screen.getByRole( 'menuitem', { name: /Upgrade Jetpack AI/ } ) );
+
+		expect( window.open ).toHaveBeenCalledWith(
+			'https://checkout.example.com',
+			'_blank',
+			'noopener,noreferrer'
+		);
+	} );
+
 	it( 'says so when the WordPress Agent could not be opened', async () => {
 		mockHasAgent = true;
 		mockAskAgent = jest.fn( ( prompt: string ) => ! prompt );

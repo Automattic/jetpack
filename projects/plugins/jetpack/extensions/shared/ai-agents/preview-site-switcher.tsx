@@ -6,8 +6,10 @@ import { __ } from '@wordpress/i18n';
 import { store as preferencesStore } from '@wordpress/preferences';
 import { DISMISSED_PREFERENCE, PREFERENCE_SCOPE } from './connect-agent-box';
 import {
+	getPreviewJetpackAi,
 	getPreviewRole,
 	getPreviewSiteType,
+	PREVIEW_JETPACK_AI_KEY,
 	PREVIEW_ROLE_KEY,
 	PREVIEW_SITE_TYPE_KEY,
 	setPreview,
@@ -37,6 +39,18 @@ export default function PreviewSiteSwitcher() {
 					{ value: 'agent-unavailable', label: __( 'WordPress Agent, not turned on', 'jetpack' ) },
 				] }
 				onChange={ value => setPreview( PREVIEW_SITE_TYPE_KEY, value ) }
+			/>
+			<SelectControl
+				size="compact"
+				label={ __( 'Preview Jetpack AI', 'jetpack' ) }
+				value={ getPreviewJetpackAi() ?? '' }
+				options={ [
+					{ value: '', label: __( 'As this site has it', 'jetpack' ) },
+					{ value: 'available', label: __( 'Requests left', 'jetpack' ) },
+					{ value: 'upgrade', label: __( 'No plan or out of requests', 'jetpack' ) },
+					{ value: 'off', label: __( 'Turned off for the site', 'jetpack' ) },
+				] }
+				onChange={ value => setPreview( PREVIEW_JETPACK_AI_KEY, value ) }
 			/>
 			<SelectControl
 				size="compact"

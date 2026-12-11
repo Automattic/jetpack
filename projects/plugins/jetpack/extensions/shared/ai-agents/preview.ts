@@ -2,12 +2,15 @@
 
 const SITE_TYPES = [ 'no-agent', 'agent', 'agent-unavailable' ] as const;
 const ROLES = [ 'admin', 'editor' ] as const;
+const JETPACK_AI_STATES = [ 'available', 'upgrade', 'off' ] as const;
 
 export type PreviewSiteType = ( typeof SITE_TYPES )[ number ];
 export type PreviewRole = ( typeof ROLES )[ number ];
+export type PreviewJetpackAi = ( typeof JETPACK_AI_STATES )[ number ];
 
 export const PREVIEW_SITE_TYPE_KEY = 'jetpack-ai-preview-site-type';
 export const PREVIEW_ROLE_KEY = 'jetpack-ai-preview-role';
+export const PREVIEW_JETPACK_AI_KEY = 'jetpack-ai-preview-jetpack-ai';
 
 function read< T extends string >( key: string, allowed: readonly T[] ): T | null {
 	try {
@@ -34,6 +37,26 @@ export function getPreviewSiteType(): PreviewSiteType | null {
  */
 export function getPreviewRole(): PreviewRole | null {
 	return read( PREVIEW_ROLE_KEY, ROLES );
+}
+
+/**
+ * The Jetpack AI state a reviewer picked, if any.
+ *
+ * @return {PreviewJetpackAi | null} The forced state, or null to use the real one.
+ */
+export function getPreviewJetpackAi(): PreviewJetpackAi | null {
+	return read( PREVIEW_JETPACK_AI_KEY, JETPACK_AI_STATES );
+}
+
+/**
+ * Whether Jetpack AI needs an upgrade, once the reviewer's pick is applied.
+ *
+ * @param {boolean} requireUpgrade - What the site itself reports.
+ * @return {boolean} The answer the panels should use.
+ */
+export function previewRequireUpgrade( requireUpgrade: boolean ): boolean {
+	const preview = getPreviewJetpackAi();
+	return preview ? preview === 'upgrade' : requireUpgrade;
 }
 
 /**
