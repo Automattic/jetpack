@@ -7,7 +7,7 @@ These are some things to keep in mind when writing code for the Jetpack Monorepo
 - **PHP**: Jetpack Monorepo projects rely on WordPress' minimum PHP version requirements by default. There are several exceptions, however, which we will get to later in this document.
 - **PHP Standards**: Jetpack follows [WordPress Core's standards](https://make.wordpress.org/core/handbook/best-practices/coding-standards/), with a few additions. The best way to ensure that you adhere to those standards is to set up your IDE [as per the recommendations here](./development-environment.md#use-php-codesniffer-and-eslint-to-make-sure-your-code-respects-coding-standards).
 - **WordPress**: Jetpack supports the current version of WordPress and the immediate previous version. So if the current version is 4.6, Jetpack will support it, as well as 4.5. It's desirable that when Jetpack is installed in older versions, it doesn't fail in a severe way.
-- **JavaScript**: Jetpack Monorepo uses NodeJS as the engine, and version wise it follows Calypso, usually meaning staying on the current LTS version. The package manager is the latest version of PNPM.
+- **JavaScript**: Jetpack Monorepo uses NodeJS as the engine; we generally use a current (active or maintenance) LTS release, updating the major version roughly in sync with other ecosystem repos such as Gutenberg, WooCommerce, and Calypso. The package manager is the latest version of PNPM.
 - **Frontend JavaScript**: The Jetpack Monorepo standard is Webpack, Babel, Gutenberg, and React stack. (The preferred configuration)[https://github.com/Automattic/jetpack/blob/trunk/projects/js-packages/webpack-config/README.md] that is shared among all projects is in the `projects/js-packages/webpack-config` project. This is done to make sure that Babel handles browser compatibility.
 - **Other JavaScript**: Teams are free to use other stacks for their projects. In practice it usually means that the team is largely responsible for supporting custom solutions like this, including i18n and updates. There's a notable "conflict" where we would like to avoid bringing in `18n-calypso` for i18n, since Jetpack generally uses translate.wordpress.org which requires Gutenberg's `@wordpress/i18n`.
 - **Linting and testing JavaScript**: We have generally settled on `jest` and `@testing-library/*` for unit testing. Linting is done with `eslint`, with most configuration at the Monorepo level. Ideally projects should be sparing in overriding the eslint config beyond selecting the appropriate presets for `react`/`typescript`/etc.
@@ -24,8 +24,6 @@ These are some things to keep in mind when writing code for the Jetpack Monorepo
 If you take a look at the contents of the `projects` folder, you can see that the Monorepo has several types of projects. Some of them can have specific requirements that further extend the base requirements. The most obvious examples of that are plugins that require later PHP versions than what is required by default.
 
 ## The Jetpack Monorepo and its CLI
-
-Jetpack CLI requires PHP 8.4 and latest stable Node JS versions. Sometimes the version update lags behind for a while to make sure that [Calypso is using the same version](https://github.com/Automattic/wp-calypso/blob/trunk/.nvmrc).
 
 Jetpack CLI is a requirement to work with Jetpack Monorepo, and it depends on the following tools:
 
