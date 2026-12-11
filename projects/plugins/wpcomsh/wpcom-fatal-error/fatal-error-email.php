@@ -175,8 +175,7 @@ function wpcomsh_fatal_build_email_message( $site_url, $recovery_url, $plugin, $
 	$css            = wpcomsh_fatal_email_styles();
 	$document_title = __( 'Your site hit a critical error', 'wpcomsh' );
 
-	$request_uri = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ) );
-	$page_url    = '' !== $request_uri ? home_url( $request_uri ) : '';
+	$dashboard_url = wpcomsh_fatal_dashboard_url();
 
 	ob_start();
 	?>
@@ -230,17 +229,15 @@ function wpcomsh_fatal_build_email_message( $site_url, $recovery_url, $plugin, $
 			);
 			?>
 		</p>
-		<?php if ( '' !== $page_url && $page_url !== $site_url ) : ?>
-			<p class="wpcomsh-fatal-email-p">
-				<?php
-				printf(
-					/* translators: %s: URL of the page where the error was caught (wrapped in <a>). */
-					esc_html__( 'Next, visit the page where the error was caught (%s) and check for any visible issues.', 'wpcomsh' ),
-					'<a href="' . esc_url( $page_url ) . '">' . esc_html( $page_url ) . '</a>'
-				);
-				?>
-			</p>
-		<?php endif; ?>
+		<p class="wpcomsh-fatal-email-p">
+			<?php
+			printf(
+				/* translators: %s: WordPress.com dashboard URL for this site (wrapped in <a>). */
+				esc_html__( 'Next, open your site in the WordPress.com dashboard to see what happened and how to fix it: %s', 'wpcomsh' ),
+				'<a href="' . esc_url( $dashboard_url ) . '">' . esc_html( $dashboard_url ) . '</a>'
+			);
+			?>
+		</p>
 		<?php if ( '' !== $recovery_url ) : ?>
 			<p class="wpcomsh-fatal-email-p">
 				<?php esc_html_e( 'If your site appears broken and you can’t access your dashboard normally, WordPress.com has a special "recovery mode". This lets you safely login to your dashboard and investigate further.', 'wpcomsh' ); ?>
@@ -293,6 +290,17 @@ function wpcomsh_fatal_build_email_message( $site_url, $recovery_url, $plugin, $
 </html>
 	<?php
 	return (string) ob_get_clean();
+}
+
+/**
+ * The site's critical-error page in the WordPress.com dashboard. The page falls back to the site
+ * overview when no fatal is recorded, so the link stays valid after the site recovers.
+ *
+ * @return string
+ */
+function wpcomsh_fatal_dashboard_url() {
+	$slug = function_exists( 'wpcom_get_site_slug' ) ? wpcom_get_site_slug() : (string) wp_parse_url( home_url(), PHP_URL_HOST );
+	return 'https://my.wordpress.com/sites/' . $slug . '/critical-error';
 }
 
 /**
