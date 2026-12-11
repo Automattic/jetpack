@@ -57,7 +57,6 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 } ) );
 
 jest.mock( '@wordpress/editor', () => ( {
-	PluginDocumentSettingPanel: ( { children } ) => children,
 	PluginPrePublishPanel: ( { children } ) => children,
 	PluginPostPublishPanel: ( { children } ) => children,
 	store: 'core/editor',
@@ -151,7 +150,7 @@ describe( 'Seo panel', () => {
 
 		renderSeo();
 
-		expect( screen.getAllByText( 'Manual title settings' ) ).toHaveLength( 4 );
+		expect( screen.getAllByText( 'Manual title settings' ) ).toHaveLength( 3 );
 		expect( mockMenu ).toHaveBeenCalled();
 		for ( const [ props ] of mockMenu.mock.calls ) {
 			expect( props.canUseJetpackAi ).toBe( false );
@@ -196,7 +195,7 @@ describe( 'Seo panel', () => {
 
 	it.each( [
 		[ 'leaves out the Auto Generate box where auto mode cannot run', false, 0 ],
-		[ 'shows the Auto Generate box in every placement where auto mode can run', true, 4 ],
+		[ 'shows the Auto Generate box in every placement where auto mode can run', true, 3 ],
 	] )( '%s', ( _label, canAutoEnhance, boxes ) => {
 		mockEnhancerAvailable = true;
 		mockCanAutoEnhance = canAutoEnhance;
@@ -212,7 +211,7 @@ describe( 'Seo panel', () => {
 
 		renderSeo();
 
-		expect( screen.getAllByText( 'Manual title settings' ) ).toHaveLength( 3 );
+		expect( screen.getAllByText( 'Manual title settings' ) ).toHaveLength( 2 );
 		expect( screen.queryByText( 'Generate all box' ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Auto Generate box' ) ).not.toBeInTheDocument();
 		expect( mockMenu ).not.toHaveBeenCalled();

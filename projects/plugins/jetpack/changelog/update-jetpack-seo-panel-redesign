@@ -1,4 +1,4 @@
 Significance: minor
 Type: enhancement
 
-SEO: Redesign the Optimize SEO panel in the editor and rename it SEO & AI Search. Each field has a Generate menu, Write these for me picks which fields to write, image alt text shows what is missing, and Auto Generate becomes a site-wide setting with a confirmation.
+SEO: Redesign the Optimize SEO panel in the editor and rename it SEO & AI Search. The panel now lives in the Jetpack sidebar and the publish panels, not the post sidebar. Each field has a Generate menu, Write these for me picks which fields to write, image alt text shows what is missing, and Auto Generate becomes a site-wide setting with a confirmation.

@@ -11,7 +11,6 @@ import { PanelBody } from '@wordpress/components';
 import { store as coreStore } from '@wordpress/core-data';
 import { useSelect, select as globalSelect } from '@wordpress/data';
 import {
-	PluginDocumentSettingPanel,
 	PluginPrePublishPanel,
 	PluginPostPublishPanel,
 	store as editorStore,
@@ -146,25 +145,15 @@ const Seo = () => {
 		);
 
 		return (
-			<>
-				<JetpackPluginSidebar>
-					<PanelBody
-						title={ __( 'SEO & AI Search', 'jetpack' ) }
-						initialOpen={ false }
-						className="jetpack-seo-panel"
-					>
-						{ moduleInactiveContent }
-					</PanelBody>
-				</JetpackPluginSidebar>
-				<PluginDocumentSettingPanel
-					className="jetpack-seo-panel"
+			<JetpackPluginSidebar>
+				<PanelBody
 					title={ __( 'SEO & AI Search', 'jetpack' ) }
-					name="jetpack-seo"
-					icon={ <JetpackEditorPanelLogo /> }
+					initialOpen={ false }
+					className="jetpack-seo-panel"
 				>
 					{ moduleInactiveContent }
-				</PluginDocumentSettingPanel>
-			</>
+				</PanelBody>
+			</JetpackPluginSidebar>
 		);
 	}
 
@@ -185,15 +174,6 @@ const Seo = () => {
 					<SeoPanelContent placement="jetpack-sidebar" />
 				</PanelBody>
 			</JetpackPluginSidebar>
-
-			<PluginDocumentSettingPanel
-				className="jetpack-seo-panel"
-				title={ __( 'SEO & AI Search', 'jetpack' ) }
-				name="jetpack-seo"
-				icon={ <JetpackEditorPanelLogo /> }
-			>
-				<SeoPanelContent placement="document-settings" />
-			</PluginDocumentSettingPanel>
 
 			<PluginPrePublishPanel { ...jetpackSeoPublishPanelsProps }>
 				<div className="jetpack-seo-panel">
