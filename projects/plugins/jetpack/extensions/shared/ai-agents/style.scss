@@ -28,6 +28,8 @@ $jetpack-ai-agents-logo-size: 36px;
 	display: block;
 	inline-size: 16px;
 	block-size: 16px;
+	// The library drops its own icons 2px to centre them on the label's line.
+	margin-block-start: 2px;
 }
 
 .jetpack-ai-generate-menu__item.jetpack-ai-generate-menu__item {
