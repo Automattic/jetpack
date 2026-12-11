@@ -63,18 +63,8 @@ export function parseEmbedIframeSrc( src ) {
 	return vimeoMatch ? { url: 'https://vimeo.com/' + vimeoMatch[ 1 ], provider: 'vimeo' } : null;
 }
 
-/**
- * Return true if the element contains any block-level descendant.
- *
- * @param {Element} el - Element to inspect.
- * @return {boolean} True when any descendant matches BLOCK_TAGS.
- */
-function hasBlockDescendant( el ) {
-	for ( const child of el.querySelectorAll( '*' ) ) {
-		if ( BLOCK_TAGS.test( child.tagName ) ) return true;
-	}
-	return false;
-}
+const hasBlockDescendant = el =>
+	Array.from( el.querySelectorAll( '*' ) ).some( child => BLOCK_TAGS.test( child.tagName ) );
 
 /**
  * Return true if the node is a plain alignment <div> convertible to <p>.
@@ -207,10 +197,11 @@ export function normalizeFormattingTags( container ) {
 /**
  * Serialize a <ul>/<ol> as core/list block markup, recursing into nested and sibling sublists.
  *
- * @param {Element} listEl - A <ul> or <ol> element.
+ * @param {Element}  listEl   - A <ul> or <ol> element.
+ * @param {Function} wrapText - Optional wrapper applied to each item's inline HTML.
  * @return {string} Serialized core/list block markup.
  */
-export function serializeList( listEl ) {
+export function serializeList( listEl, wrapText = s => s ) {
 	// Attach both nested and sibling-shaped sublists (from execCommand('indent')) to their preceding <li>.
 	const items = [];
 	const collect = el => {
@@ -237,8 +228,11 @@ export function serializeList( listEl ) {
 							child.remove();
 						}
 					}
-					const text = clone.innerHTML.trim().replace( /^<br\s*\/?>$/, '' );
-					const inner = [ ...nested, ...sublists ].map( serializeList ).join( '' );
+					const rawText = clone.innerHTML.trim().replace( /^<br\s*\/?>$/, '' );
+					const text = rawText ? wrapText( rawText ) : '';
+					const inner = [ ...nested, ...sublists ]
+						.map( sub => serializeList( sub, wrapText ) )
+						.join( '' );
 					return `<!-- wp:list-item -->\n<li>${ text }${ inner }</li>\n<!-- /wp:list-item -->`;
 				} )
 				.join( '\n\n' )
@@ -377,57 +371,67 @@ export function convertToBlocks( source, helpers ) {
 				if ( node.classList.contains( 'alignleft' ) ) imageAlign = 'left';
 				else if ( node.classList.contains( 'alignright' ) ) imageAlign = 'right';
 				const mediaId = getMediaIdFromImg( img );
-
-				const imageAttrs = {};
-				if ( mediaId ) imageAttrs.id = mediaId;
-				if ( imageSizeSlug ) imageAttrs.sizeSlug = imageSizeSlug;
-				imageAttrs.align = imageAlign;
-
-				const figureClasses = [ 'wp-block-image' ];
-				if ( imageSizeSlug ) figureClasses.push( 'size-' + imageSizeSlug );
-				figureClasses.push( 'align' + imageAlign );
-
-				const imgClassAttr = mediaId ? ` class="wp-image-${ mediaId }"` : '';
+				const imageAttrs = {
+					...( mediaId ? { id: mediaId } : {} ),
+					...( imageSizeSlug ? { sizeSlug: imageSizeSlug } : {} ),
+					align: imageAlign,
+				};
+				const figureClasses = [
+					'wp-block-image',
+					...( imageSizeSlug ? [ 'size-' + imageSizeSlug ] : [] ),
+					'align' + imageAlign,
+				];
 				const imgWidth = img.getAttribute( 'width' );
 				const imgHeight = img.getAttribute( 'height' );
-				const imgWidthAttr = imgWidth ? ` width="${ escapeAttr( imgWidth ) }"` : '';
-				const imgHeightAttr = imgHeight ? ` height="${ escapeAttr( imgHeight ) }"` : '';
-
+				const imgAttrs =
+					( mediaId ? ` class="wp-image-${ mediaId }"` : '' ) +
+					( imgWidth ? ` width="${ escapeAttr( imgWidth ) }"` : '' ) +
+					( imgHeight ? ` height="${ escapeAttr( imgHeight ) }"` : '' );
 				blocks.push(
 					`<!-- wp:image ${ serializeBlockAttrs(
 						imageAttrs
 					) } -->\n<figure class="${ figureClasses.join( ' ' ) }"><img src="${ escapeAttr(
 						img.getAttribute( 'src' ) || ''
-					) }" alt="${ escapeAttr(
-						img.getAttribute( 'alt' ) || ''
-					) }"${ imgClassAttr }${ imgWidthAttr }${ imgHeightAttr }/>${ captionHtml }</figure>\n<!-- /wp:image -->`
+					) }" alt="${ escapeAttr( img.getAttribute( 'alt' ) || '' ) }"${ imgAttrs }/>${ captionHtml }</figure>\n<!-- /wp:image -->`
 				);
 			} else if ( tag === 'blockquote' ) {
 				const citeEl = node.querySelector( 'cite' );
 				const citationHtml = citeEl ? citeEl.innerHTML.trim().replace( /^<br\s*\/?>$/, '' ) : '';
 				if ( citeEl ) citeEl.remove();
-				while (
-					node.lastChild &&
-					node.lastChild.nodeType === ELEMENT_NODE &&
-					node.lastChild.tagName === 'BR'
-				) {
+				while ( node.lastChild?.nodeType === ELEMENT_NODE && node.lastChild.tagName === 'BR' ) {
 					node.lastChild.remove();
 				}
+				if ( inlineWrappers.length ) {
+					node.querySelectorAll( ':scope > p' ).forEach( p => {
+						const wrapped = inlineWrappers.reduceRight(
+							( nodes, w ) => {
+								const el = w.cloneNode( false );
+								el.append( ...nodes );
+								return [ el ];
+							},
+							[ ...p.childNodes ]
+						);
+						p.append( ...wrapped );
+					} );
+				}
 				const bodyInner = node.innerHTML.trim().replace( /^<br\s*\/?>$/, '' );
-				const quoteInner = bodyInner.startsWith( '<p' ) ? bodyInner : `<p>${ bodyInner }</p>`;
+				const quoteInner = bodyInner.startsWith( '<p' )
+					? bodyInner
+					: `<p>${ wrapHtml( bodyInner, inlineWrappers ) }</p>`;
 				const hasQuoteAlign = align && [ 'center', 'right' ].includes( align );
 				const quoteAlignAttr = hasQuoteAlign ? ` style="text-align:${ align }"` : '';
-				const attrs = {};
-				if ( hasQuoteAlign ) attrs.align = align;
-				if ( citationHtml ) attrs.citation = citationHtml;
+				const attrs = {
+					...( hasQuoteAlign ? { align } : {} ),
+					...( citationHtml ? { citation: citationHtml } : {} ),
+				};
 				const jsonAttr = Object.keys( attrs ).length ? ' ' + serializeBlockAttrs( attrs ) : '';
 				const citeHtml = citationHtml ? `<cite>${ citationHtml }</cite>` : '';
-
 				blocks.push(
 					`<!-- wp:quote${ jsonAttr } -->\n<blockquote class="wp-block-quote"${ quoteAlignAttr }>${ quoteInner }${ citeHtml }</blockquote>\n<!-- /wp:quote -->`
 				);
 			} else if ( tag === 'ul' || tag === 'ol' ) {
-				blocks.push( serializeList( node ) );
+				const wrapItem = inlineWrappers.length ? s => wrapHtml( s, inlineWrappers ) : undefined;
+				blocks.push( serializeList( node, wrapItem ) );
 			} else if ( tag === 'hr' ) {
 				blocks.push(
 					'<!-- wp:separator -->\n<hr class="wp-block-separator has-alpha-channel-opacity"/>\n<!-- /wp:separator -->'

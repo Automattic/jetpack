@@ -81,7 +81,6 @@ describe( 'DOM normalization and serialization', () => {
 		] ) {
 			it( `keeps top-level ${ tag } separate from trailing text so entities stay in their own paragraph`, () => {
 				const content = render( `<p>intro</p>${ blockHtml }&lt;img src="x" data-probe="1"&gt;` );
-				cleanupAlignmentDivsIn( content );
 				wrapOrphanNodes( content );
 
 				assert.equal( content.children.length, 3 );
@@ -91,9 +90,20 @@ describe( 'DOM normalization and serialization', () => {
 			} );
 		}
 
+		it( 'identifies plain classless divs without block descendants as alignment divs', () => {
+			const content = render(
+				'<div style="text-align: center;">centered</div>' +
+					'<div><pre>code</pre></div>' +
+					'<div class="custom">box</div>'
+			);
+
+			assert.equal( isAlignmentDiv( content.children[ 0 ] ), true );
+			assert.equal( isAlignmentDiv( content.children[ 1 ] ), false );
+			assert.equal( isAlignmentDiv( content.children[ 2 ] ), false );
+		} );
+
 		it( 'converts classless alignment divs without block descendants into paragraphs', () => {
 			const content = render( '<div style="text-align: center;">centered</div>' );
-			assert.equal( isAlignmentDiv( content.firstElementChild ), true );
 
 			cleanupAlignmentDivsIn( content );
 
@@ -104,8 +114,6 @@ describe( 'DOM normalization and serialization', () => {
 
 		it( 'preserves classed divs and divs containing block descendants', () => {
 			const content = render( '<div><pre>code</pre></div><div class="custom">box</div>' );
-			assert.equal( isAlignmentDiv( content.children[ 0 ] ), false );
-			assert.equal( isAlignmentDiv( content.children[ 1 ] ), false );
 
 			cleanupAlignmentDivsIn( content );
 
@@ -153,7 +161,6 @@ describe( 'DOM normalization and serialization', () => {
 				'<div style="text-align: center;"><p>first</p><p>second</p></div>' +
 					'<section><p>inside section</p></section>'
 			);
-			cleanupAlignmentDivsIn( content );
 
 			assert.equal(
 				convertToBlocks( content, helpers ),
@@ -163,13 +170,29 @@ describe( 'DOM normalization and serialization', () => {
 			);
 		} );
 
+		it( 'keeps mixed inline elements and text grouped ahead of block siblings in a container', () => {
+			const content = render( '<div>Hello <b>world</b><p>next</p></div>' );
+
+			assert.equal(
+				convertToBlocks( content, helpers ),
+				'<!-- wp:paragraph -->\n<p>Hello <strong>world</strong></p>\n<!-- /wp:paragraph -->\n\n' +
+					'<!-- wp:paragraph -->\n<p>next</p>\n<!-- /wp:paragraph -->'
+			);
+		} );
+
 		it( 'preserves inline wrappers such as links around nested blocks', () => {
-			const content = render( '<a href="https://example.com"><h3>Title</h3></a>' );
+			const content = render(
+				'<a href="https://example.com"><h3>Title</h3>desc<p>more</p><blockquote><p>quoted</p></blockquote><ul><li>item</li></ul></a>'
+			);
 			wrapOrphanNodes( content );
 
 			assert.equal(
 				convertToBlocks( content, helpers ),
-				'<!-- wp:heading {"level":3} -->\n<h3 class="wp-block-heading"><a href="https://example.com">Title</a></h3>\n<!-- /wp:heading -->'
+				'<!-- wp:heading {"level":3} -->\n<h3 class="wp-block-heading"><a href="https://example.com">Title</a></h3>\n<!-- /wp:heading -->\n\n' +
+					'<!-- wp:paragraph -->\n<p><a href="https://example.com">desc</a></p>\n<!-- /wp:paragraph -->\n\n' +
+					'<!-- wp:paragraph -->\n<p><a href="https://example.com">more</a></p>\n<!-- /wp:paragraph -->\n\n' +
+					'<!-- wp:quote -->\n<blockquote class="wp-block-quote"><p><a href="https://example.com">quoted</a></p></blockquote>\n<!-- /wp:quote -->\n\n' +
+					'<!-- wp:list -->\n<ul class="wp-block-list"><!-- wp:list-item -->\n<li><a href="https://example.com">item</a></li>\n<!-- /wp:list-item --></ul>\n<!-- /wp:list -->'
 			);
 		} );
 
