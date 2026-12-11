@@ -172,8 +172,8 @@ class Monitor_Abilities extends Registrar {
 	 * instead of opaque null fields:
 	 *
 	 * - `jetpack_monitor_module_inactive` — Monitor module is not active.
-	 *   Defensive: in practice this is unreachable because the abilities are
-	 *   only registered while the module is active.
+	 *   Reachable when the module is turned off later in the same request,
+	 *   after the abilities have registered.
 	 * - `jetpack_monitor_not_connected` — the current user is not connected to
 	 *   Jetpack; the remote read needs the user's token. Steers the caller to
 	 *   the My Jetpack admin page to connect.
