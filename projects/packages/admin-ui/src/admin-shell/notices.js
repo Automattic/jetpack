@@ -155,14 +155,19 @@ export function trackNotices( getVisible, ownerOf ) {
 		if ( typeof original !== 'function' ) {
 			continue;
 		}
-		actions[ name ] = ( ...args ) => {
-			const drop = match( ...args );
-			const from = drop && owner();
-			if ( from ) {
-				forget( from, drop );
-			}
-			return original( ...args );
-		};
+		// A read-only action object costs only this, not the whole shell.
+		try {
+			actions[ name ] = ( ...args ) => {
+				const drop = match( ...args );
+				const from = drop && owner();
+				if ( from ) {
+					forget( from, drop );
+				}
+				return original( ...args );
+			};
+		} catch ( error ) {
+			log( 'notices', `can't follow ${ name } to parked snackbars`, error );
+		}
 	}
 
 	return {

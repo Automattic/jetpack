@@ -1628,6 +1628,26 @@ describe( 'admin shell notices', () => {
 		expect( snackbars() ).toEqual( [ 'Host failed' ] );
 	} );
 
+	it( "still starts, and keeps snackbars apart, when the store's actions can't be replaced", async () => {
+		// The shell from `beforeEach` renders, so its host stand-in doesn't outlive the test.
+		renderHost();
+		await settle();
+		startShell();
+		globalThis.wp = { data, notices };
+		const actions = data.dispatch( notices.store );
+		Object.defineProperty( actions, 'removeNotice', {
+			value: actions.removeNotice,
+			writable: false,
+		} );
+		require( '../../../src/admin-shell/index' );
+
+		await openGuestA();
+		fromGuestA( { status: 'success', text: 'Saved' } );
+		await goTo( 'host' );
+
+		expect( snackbars() ).toEqual( [] );
+	} );
+
 	it( 'starts once a switch finds the notices store, if the page had none', async () => {
 		startShell();
 		delete globalThis.wp;
