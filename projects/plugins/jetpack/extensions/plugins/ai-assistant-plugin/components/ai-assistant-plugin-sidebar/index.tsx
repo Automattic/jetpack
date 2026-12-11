@@ -36,7 +36,9 @@ import { getFeatureAvailability } from '../../../../blocks/ai-assistant/lib/util
 import {
 	ConnectAgentBox,
 	GenerateMenu,
+	getPreviewJetpackAi,
 	hasWordPressAgent,
+	previewRequireUpgrade,
 	PreviewSiteSwitcher,
 	useIsConnectAgentBoxVisible,
 } from '../../../../shared/ai-agents';
@@ -187,6 +189,7 @@ const ImproveWithAiContent = ( {
 			ariaLabel={ sprintf( __( 'Generate: %s', 'jetpack' ), label ) }
 			onGenerateWithJetpackAi={ onGenerateWithJetpackAi }
 			isJetpackAiDisabled={ isJetpackAiDisabled }
+			jetpackAiUpgradeUrl={ requireUpgrade && upgradeType !== 'vip' ? checkoutUrl : undefined }
 		/>
 	);
 
@@ -292,7 +295,12 @@ const ImproveWithAiContent = ( {
 };
 
 export default function AiAssistantPluginSidebar() {
-	const { requireUpgrade, upgradeType, currentTier, isOverLimit } = useAiFeature();
+	const {
+		requireUpgrade: realRequireUpgrade,
+		upgradeType,
+		currentTier,
+		isOverLimit,
+	} = useAiFeature();
 	const { tracks } = useAnalytics();
 
 	const isViewable = useSelect( select => {
@@ -326,6 +334,11 @@ export default function AiAssistantPluginSidebar() {
 		return null;
 	}
 
+	// TEMPORARY, remove before merge: with AI off for the site this plugin never loads.
+	if ( getPreviewJetpackAi() === 'off' ) {
+		return <PreviewSiteSwitcher />;
+	}
+
 	const isBreveAvailable = getBreveAvailability();
 	const title = __( 'Improve with AI', 'jetpack' );
 
@@ -335,7 +348,8 @@ export default function AiAssistantPluginSidebar() {
 	};
 
 	const contentProps = {
-		requireUpgrade,
+		// TEMPORARY, remove before merge: the review switcher can force the plan state.
+		requireUpgrade: previewRequireUpgrade( realRequireUpgrade ),
 		upgradeType,
 		showUsagePanel: planType === PLAN_TYPE_FREE,
 		showFairUsageNotice: planType === PLAN_TYPE_UNLIMITED && isOverLimit,
