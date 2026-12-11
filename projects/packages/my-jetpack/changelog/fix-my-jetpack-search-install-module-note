@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Features: Stop showing a Jetpack module's restriction beside Install or Activate for its standalone plugin, such as Search without a Search plan.
