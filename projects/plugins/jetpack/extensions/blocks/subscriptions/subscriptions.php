@@ -672,14 +672,14 @@ function get_element_styles_from_attributes( $attributes ) {
 	$border_color = '';
 	if ( has_attribute( $attributes, 'borderColor' ) ) {
 		$resolved_border_color = get_color_from_slug( get_attribute( $attributes, 'borderColor', '' ) );
-		if ( ! empty( $resolved_border_color ) ) {
+		if ( is_string( $resolved_border_color ) && '' !== $resolved_border_color ) {
 			$border_color = $resolved_border_color;
 		}
 	}
 
-	if ( has_attribute( $attributes, 'customBorderColor' ) ) {
+	if ( '' === $border_color && has_attribute( $attributes, 'customBorderColor' ) ) {
 		$custom_border_color = get_attribute( $attributes, 'customBorderColor', '' );
-		if ( ! empty( $custom_border_color ) ) {
+		if ( is_string( $custom_border_color ) && '' !== $custom_border_color ) {
 			$border_color = $custom_border_color;
 		}
 	}
@@ -692,7 +692,12 @@ function get_element_styles_from_attributes( $attributes ) {
 	$submit_button_styles .= $style;
 	$email_field_styles   .= $style;
 
-	if ( ! empty( $border_color ) ) {
+	$border_color = trim( $border_color );
+	if (
+		'' !== $border_color &&
+		false === strpbrk( $border_color, ";{}\\\r\n<>\"'" ) &&
+		! preg_match( '/\/\*|(?:url|expression)\s*\(/i', $border_color )
+	) {
 		$style                 = sprintf( 'border-color: %s; border-style: solid;', $border_color );
 		$submit_button_styles .= $style;
 		$email_field_styles   .= $style;
@@ -769,9 +774,13 @@ function get_color_from_slug( $slug ) {
 		return null;
 	}
 
-	$color_palettes = wp_get_global_settings( array( 'color', 'palette' ) );
+	// Read the full tree because wp_get_global_settings( $path ) returns all settings when the path is missing.
+	$settings       = wp_get_global_settings();
+	$color_palettes = isset( $settings['color']['palette'] ) && is_array( $settings['color']['palette'] )
+		? $settings['color']['palette']
+		: null;
 
-	if ( ! is_array( $color_palettes ) ) {
+	if ( null === $color_palettes ) {
 		return null;
 	}
 
@@ -793,7 +802,14 @@ function get_color_from_slug( $slug ) {
 
 	foreach ( $ordered_palettes as $palette ) {
 		foreach ( $palette as $color ) {
-			if ( isset( $color['slug'] ) && $color['slug'] === $slug && isset( $color['color'] ) ) {
+			if (
+				is_array( $color ) &&
+				isset( $color['slug'] ) &&
+				$color['slug'] === $slug &&
+				isset( $color['color'] ) &&
+				is_string( $color['color'] ) &&
+				'' !== $color['color']
+			) {
 				return $color['color'];
 			}
 		}

@@ -45,7 +45,7 @@ class Subscriptions_Block_Styles_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Supply theme palette colors including a shared slug with core defaults.
+	 * Supply theme palette colors including slugs shared with core defaults.
 	 *
 	 * @param WP_Theme_JSON_Data $theme_json Theme JSON data object.
 	 * @return WP_Theme_JSON_Data
@@ -56,11 +56,17 @@ class Subscriptions_Block_Styles_Test extends WP_UnitTestCase {
 				'version'  => 3,
 				'settings' => array(
 					'color' => array(
-						'palette' => array(
+						'defaultPalette' => false,
+						'palette'        => array(
 							array(
 								'name'  => 'Primary',
 								'slug'  => 'primary',
 								'color' => '#6d6d6d',
+							),
+							array(
+								'name'  => 'Theme White',
+								'slug'  => 'white',
+								'color' => '#f5f5f5',
 							),
 							array(
 								'name'  => 'Theme Black',
@@ -106,27 +112,35 @@ class Subscriptions_Block_Styles_Test extends WP_UnitTestCase {
 	 */
 	public static function provide_border_color_attributes() {
 		return array(
-			'theme palette slug resolves to hex color'    => array(
+			'theme palette slug resolves to hex color'     => array(
 				array( 'borderColor' => 'primary' ),
 				'border-color: #6d6d6d; border-style: solid;',
 			),
-			'user palette override beats theme and core'  => array(
+			'theme palette override beats core default'    => array(
+				array( 'borderColor' => 'white' ),
+				'border-color: #f5f5f5; border-style: solid;',
+			),
+			'user palette override beats theme and core'   => array(
 				array( 'borderColor' => 'black' ),
 				'border-color: #2b2b2b; border-style: solid;',
 			),
-			'custom hex border color passes through'      => array(
+			'custom hex border color passes through'       => array(
 				array( 'customBorderColor' => '#123456' ),
 				'border-color: #123456; border-style: solid;',
 			),
-			'custom border color overrides palette slug'  => array(
+			'resolved palette slug beats custom color'     => array(
 				array(
 					'borderColor'       => 'primary',
 					'customBorderColor' => '#abcdef',
 				),
-				'border-color: #abcdef; border-style: solid;',
+				'border-color: #6d6d6d; border-style: solid;',
 			),
-			'unresolved palette slug omits inline border' => array(
+			'unresolved palette slug omits inline border'  => array(
 				array( 'borderColor' => 'nonexistent' ),
+				null,
+			),
+			'unsafe custom border color value is rejected' => array(
+				array( 'customBorderColor' => '#123456; position: fixed' ),
 				null,
 			),
 		);
@@ -146,11 +160,11 @@ class Subscriptions_Block_Styles_Test extends WP_UnitTestCase {
 
 		foreach ( array( 'email_field', 'submit_button' ) as $element ) {
 			if ( null === $expected_style ) {
-				$this->assertStringNotContainsString( 'border-color:', $styles[ $element ] );
-				$this->assertStringNotContainsString( 'border-style: solid;', $styles[ $element ] );
+				$this->assertStringNotContainsString( 'border-color:', $styles[ $element ], "Element: $element" );
+				$this->assertStringNotContainsString( 'border-style: solid;', $styles[ $element ], "Element: $element" );
 			} else {
-				$this->assertStringContainsString( $expected_style, $styles[ $element ] );
-				$this->assertSame( 1, substr_count( $styles[ $element ], 'border-color:' ) );
+				$this->assertStringContainsString( $expected_style, $styles[ $element ], "Element: $element" );
+				$this->assertSame( 1, substr_count( $styles[ $element ], 'border-color:' ), "Element: $element" );
 			}
 		}
 	}
