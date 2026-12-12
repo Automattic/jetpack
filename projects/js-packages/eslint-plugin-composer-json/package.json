@@ -1,0 +1,45 @@
+{
+	"name": "eslint-plugin-composer-json",
+	"version": "0.1.0-alpha",
+	"description": "Rules for consistent composer.json formatting.",
+	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/js-packages/eslint-plugin-composer-json/#readme",
+	"bugs": {
+		"url": "https://github.com/Automattic/jetpack/labels/[JS Package] Eslint Plugin Composer Json"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/Automattic/jetpack.git",
+		"directory": "projects/js-packages/eslint-plugin-composer-json"
+	},
+	"license": "MIT",
+	"author": "Automattic",
+	"type": "module",
+	"scripts": {
+		"test": "pnpm run --no-bail '/^test:/'",
+		"test:eslint-docs": "eslint-doc-generator --check",
+		"test:js": "node --test 'tests/**/*.test.js'",
+		"test-coverage": "c8 --report-dir=\"$COVERAGE_DIR\" --temp-directory=\"$ARTIFACTS_DIR/v8\" pnpm run test:js",
+		"update-docs:eslint-docs": "eslint-doc-generator"
+	},
+	"exports": {
+		".": "./src/index.js",
+		"./package.json": "./package.json"
+	},
+	"devDependencies": {
+		"@eslint/json": "2.1.1",
+		"c8": "^11.0.0",
+		"eslint": "10.16.0",
+		"eslint-doc-generator": "^3.7.1",
+		"eslint-plugin-eslint-plugin": "^7.6.2"
+	},
+	"peerDependencies": {
+		"@eslint/json": ">=1.0.0",
+		"eslint": ">=9.0.0"
+	},
+	"engines": {
+		"node": "^18.20.5 || ^20.18.3 || ^22.12.0 || >=24.0.0"
+	},
+	"dependencies": {
+		"natural-compare": "^1.4.0"
+	}
+}
