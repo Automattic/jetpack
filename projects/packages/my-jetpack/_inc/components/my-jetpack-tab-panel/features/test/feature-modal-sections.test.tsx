@@ -653,6 +653,47 @@ describe( 'FeatureModal Free column', () => {
 	} );
 
 	it.each( [
+		[ 'Included with Jetpack Forms', 'Jetpack Forms' ],
+		[ 'Included with your plan', '' ],
+	] )( 'lists everything under "%s" for a site that pays for it', ( heading, includedWith ) => {
+		const state = modalState( [ 'Unlimited forms' ] );
+		Object.assign( state.feature, {
+			included: true,
+			included_with: includedWith,
+			paid_highlights: [ 'Secure file uploads' ],
+			included_highlights: [ 'Unlimited forms', 'Secure file uploads' ],
+			// An owned badge must not name the heading: a WordPress.com plan marks bundles owned too.
+			plans: [ { slug: 'backup', name: 'VaultPress Backup', owned: true } ],
+		} );
+		renderModal( state );
+
+		expect( screen.getByRole( 'heading', { name: heading } ) ).toBeInTheDocument();
+		expect( screen.getByText( 'Unlimited forms' ) ).toBeInTheDocument();
+		expect( screen.getByText( 'Secure file uploads' ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'heading', { name: 'Free' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'heading', { name: 'With a paid plan' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( /Included in/ ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'lists no tiers when the host lists nothing as included', () => {
+		const state = modalState( [ 'Unlimited forms' ] );
+		Object.assign( state.feature, { included: true, included_highlights: [] } );
+		renderModal( state );
+
+		expect( screen.queryByRole( 'heading', { name: 'Free' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'heading', { name: /^Included with/ } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'keeps the free tier for a site whose purchase lapsed', () => {
+		const state = modalState( [ 'Unlimited forms' ] );
+		state.feature.included = true;
+		renderModal( state );
+
+		expect( screen.getByRole( 'heading', { name: 'Free' } ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'heading', { name: /^Included with/ } ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
 		[ 'its own plans', 'https://example.com/plans' ],
 		[ 'nothing', '' ],
 	] )(

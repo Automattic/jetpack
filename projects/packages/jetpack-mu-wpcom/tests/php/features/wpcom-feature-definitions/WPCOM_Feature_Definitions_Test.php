@@ -34,9 +34,16 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 				),
 				'paid_feature'    => 'full-activity-log',
 			),
+			'backup'        => array(
+				'paid_highlights' => array( 'Real-time backups of your files, database and WooCommerce orders', 'One-click restores, even from the Jetpack mobile app', 'Move your site to any host without a developer' ),
+			),
 			'boost'         => array(
 				'name'         => 'Boost',
 				'paid_feature' => '',
+			),
+			'jetpack-ai'    => array(
+				'free_highlights' => array( 'Generate, rewrite and translate in the editor' ),
+				'paid_highlights' => array( 'Generate a logo for your site', 'Priority support' ),
 			),
 			'jetpack-forms' => array(
 				'description'      => 'From quick contact forms to multistep surveys, everything you need is included.',
@@ -58,6 +65,14 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 				'paid_feature'    => '',
 			),
 			'podcast'       => array( 'paid_feature' => '' ),
+			'search'        => array(
+				'paid_highlights'     => array( 'AI Answers' ),
+				'included_highlights' => array( 'Results as visitors type', 'AI Answers' ),
+			),
+			'videopress'    => array(
+				'free_highlights' => array( 'Host one video', 'Ad-free playback up to 4K', 'Match the player to your brand' ),
+				'paid_highlights' => array( 'Host unlimited videos', 'Up to 1TB of video storage' ),
+			),
 		);
 	}
 
@@ -71,6 +86,14 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 			'activity-log'     => array(
 				'activity-log',
 				array( 'paid_highlights' => array( 'Filter events by activity type and date range' ) ),
+			),
+			'backup'           => array(
+				'backup',
+				array( 'included_highlights' => array( 'One-click restores, even from the Jetpack mobile app', 'Move your site to any host without a developer' ) ),
+			),
+			'jetpack-ai'       => array(
+				'jetpack-ai',
+				array( 'included_highlights' => array( 'Generate, rewrite and translate in the editor', 'Generate a logo for your site' ) ),
 			),
 			'jetpack-forms'    => array(
 				'jetpack-forms',
@@ -90,17 +113,28 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 			'newsletter'       => array(
 				'newsletter',
 				array(
-					'free_highlights' => array(
+					'free_highlights'     => array(
 						'No limit on subscribers or email sends',
 						'Import up to 100 subscribers',
 						'Subscribe forms and pop-ups to collect subscribers on your site',
 						'New subscribers from the WordPress.com Reader',
 					),
-					'paid_highlights' => array( 'Import as many subscribers as you like' ),
-					'paid_feature'    => 'recurring-payments',
+					'paid_highlights'     => array( 'Import as many subscribers as you like' ),
+					'included_highlights' => array(
+						'No limit on subscribers or email sends',
+						'Import as many subscribers as you like',
+						'Subscribe forms and pop-ups to collect subscribers on your site',
+						'New subscribers from the WordPress.com Reader',
+					),
+					'paid_feature'        => 'recurring-payments',
 				),
 			),
 			'podcast'          => array( 'podcast', array( 'paid_feature' => 'podcasting' ) ),
+			'search'           => array( 'search', array( 'included_highlights' => array() ) ),
+			'videopress'       => array(
+				'videopress',
+				array( 'included_highlights' => array( 'Host unlimited videos', 'Ad-free playback up to 4K', 'Match the player to your brand' ) ),
+			),
 			'boost, unchanged' => array( 'boost', array() ),
 		);
 	}

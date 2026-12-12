@@ -12,7 +12,7 @@ import { FeatureIcon } from './feature-icon';
 import { FeatureInstallNotice } from './feature-install-notice';
 import { FeatureLinks } from './feature-links';
 import { FeatureModalActions } from './feature-modal-actions';
-import { FeaturePaid } from './feature-paid';
+import { FeatureIncluded, FeaturePaid } from './feature-paid';
 import { isPlanLocked } from './feature-state';
 import { getFeatureStatusLabel, getFeatureUnavailableReason } from './module-availability';
 import styles from './styles.module.scss';
@@ -288,16 +288,22 @@ export function FeatureModal( {
 					</Dialog.Description>
 
 					<div className={ styles[ 'modal-panels' ] }>
-						{ freeHighlights.length > 0 && (
-							<section className={ styles[ 'detail-section' ] }>
-								<Text variant="heading-sm" render={ <h3 /> }>
-									{ __( 'Free', 'jetpack-my-jetpack' ) }
-								</Text>
-								<FeatureHighlights items={ freeHighlights } icon={ check } />
-							</section>
-						) }
+						{ feature.included_highlights ? (
+							<FeatureIncluded feature={ feature } />
+						) : (
+							<>
+								{ freeHighlights.length > 0 && (
+									<section className={ styles[ 'detail-section' ] }>
+										<Text variant="heading-sm" render={ <h3 /> }>
+											{ __( 'Free', 'jetpack-my-jetpack' ) }
+										</Text>
+										<FeatureHighlights items={ freeHighlights } icon={ check } />
+									</section>
+								) }
 
-						<FeaturePaid state={ state } />
+								<FeaturePaid state={ state } />
+							</>
+						) }
 
 						{ pricingNotes.length > 0 && (
 							<section className={ styles[ 'detail-section' ] }>

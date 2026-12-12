@@ -50,6 +50,20 @@ class WPCOM_Feature_Definitions {
 					__( 'Filter events by activity type and date range', 'jetpack-mu-wpcom' ),
 				),
 			),
+			// Personal and Premium back up daily, not in real time.
+			'backup'        => array(
+				'included_highlights' => array(
+					__( 'One-click restores, even from the Jetpack mobile app', 'jetpack-mu-wpcom' ),
+					__( 'Move your site to any host without a developer', 'jetpack-mu-wpcom' ),
+				),
+			),
+			// Every paid plan includes AI, but only Business and up include priority support.
+			'jetpack-ai'    => array(
+				'included_highlights' => array(
+					__( 'Generate, rewrite and translate in the editor', 'jetpack-mu-wpcom' ),
+					__( 'Generate a logo for your site', 'jetpack-mu-wpcom' ),
+				),
+			),
 			// WordPress.com plans sell the multi-step forms, conditional logic and integrations that self-hosted Jetpack gives away.
 			'jetpack-forms' => array(
 				'description'      => __( 'Build contact forms and get every response by email and in your dashboard.', 'jetpack-mu-wpcom' ),
@@ -70,20 +84,38 @@ class WPCOM_Feature_Definitions {
 			),
 			// Every WordPress.com plan can run a paid newsletter, and the plan sets the fee, so no line names one.
 			'newsletter'    => array(
-				'paid_feature'    => 'recurring-payments',
-				'free_highlights' => array(
+				'paid_feature'        => 'recurring-payments',
+				'free_highlights'     => array(
 					__( 'No limit on subscribers or email sends', 'jetpack-mu-wpcom' ),
 					__( 'Import up to 100 subscribers', 'jetpack-mu-wpcom' ),
 					__( 'Subscribe forms and pop-ups to collect subscribers on your site', 'jetpack-mu-wpcom' ),
 					__( 'New subscribers from the WordPress.com Reader', 'jetpack-mu-wpcom' ),
 				),
-				'paid_highlights' => array(
+				'paid_highlights'     => array(
 					__( 'Import as many subscribers as you like', 'jetpack-mu-wpcom' ),
+				),
+				'included_highlights' => array(
+					__( 'No limit on subscribers or email sends', 'jetpack-mu-wpcom' ),
+					__( 'Import as many subscribers as you like', 'jetpack-mu-wpcom' ),
+					__( 'Subscribe forms and pop-ups to collect subscribers on your site', 'jetpack-mu-wpcom' ),
+					__( 'New subscribers from the WordPress.com Reader', 'jetpack-mu-wpcom' ),
 				),
 			),
 			// The WordPress.com site feature Podcast_Gate::has_product_access() checks.
 			'podcast'       => array(
 				'paid_feature' => 'podcasting',
+			),
+			// Plans include Classic Search, while the catalog's lines describe Instant Search, so list none.
+			'search'        => array(
+				'included_highlights' => array(),
+			),
+			// Videos share the plan's storage, which is far below a terabyte.
+			'videopress'    => array(
+				'included_highlights' => array(
+					__( 'Host unlimited videos', 'jetpack-mu-wpcom' ),
+					__( 'Ad-free playback up to 4K', 'jetpack-mu-wpcom' ),
+					__( 'Match the player to your brand', 'jetpack-mu-wpcom' ),
+				),
 			),
 		);
 	}

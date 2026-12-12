@@ -920,8 +920,9 @@ class Main_Features_Test extends TestCase {
 	 */
 	public function test_host_changes_apply_on_every_read_and_are_never_cached() {
 		$host  = static function ( $definitions ) {
-			$definitions['newsletter']['paid_feature']    = 'recurring-payments';
-			$definitions['newsletter']['free_highlights'] = array( 'fee' => 'The plan sets the fee' );
+			$definitions['newsletter']['paid_feature']        = 'recurring-payments';
+			$definitions['newsletter']['free_highlights']     = array( 'fee' => 'The plan sets the fee' );
+			$definitions['newsletter']['included_highlights'] = array( 'Paid newsletters on every plan' );
 			return $definitions;
 		};
 		$reads = $this->in_fresh_locale(
@@ -940,9 +941,32 @@ class Main_Features_Test extends TestCase {
 		foreach ( array( 'first read', 'cached read' ) as $read ) {
 			$this->assertSame( 'recurring-payments', $reads[ $read ]['paid_feature'], $read );
 			$this->assertSame( array( 'The plan sets the fee' ), $reads[ $read ]['free_highlights'], $read );
+			$this->assertSame( array( 'Paid newsletters on every plan' ), $reads[ $read ]['included_highlights'], $read );
 		}
 		$this->assertArrayNotHasKey( 'paid_feature', $reads['host gone'] );
 		$this->assertNotContains( 'The plan sets the fee', $reads['host gone']['free_highlights'] );
+	}
+
+	/**
+	 * A host's empty included list reaches the site as empty, not as the free and paid lines merged.
+	 */
+	public function test_host_can_list_nothing_as_included() {
+		$this->own( array( 'jetpack_complete' ) );
+		$host   = static function ( $definitions ) {
+			$definitions['search']['included_highlights'] = array();
+			return $definitions;
+		};
+		$search = $this->in_fresh_locale(
+			'host_lists_nothing_as_included',
+			static function () use ( $host ) {
+				add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+				$search = array_column( Main_Features::get_features(), null, 'slug' )['search'];
+				remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+				return $search;
+			}
+		);
+
+		$this->assertSame( array(), $search['included_highlights'] );
 	}
 
 	/**
@@ -1035,6 +1059,90 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
+	 * A paying site gets the catalog's own list where free and paid lines state limits, else both tiers' lines.
+	 *
+	 * @dataProvider provide_included_highlights
+	 *
+	 * @param string $slug   The feature slug.
+	 * @param bool   $merged Whether the list is the free and paid lines together.
+	 */
+	#[DataProvider( 'provide_included_highlights' )]
+	public function test_included_highlights( $slug, $merged ) {
+		$this->own( array( 'jetpack_complete' ) );
+
+		$feature = array_column( Main_Features::get_features(), null, 'slug' )[ $slug ];
+
+		$this->assertTrue( $feature['included'] );
+		$this->assertNotEmpty( $feature['included_highlights'] );
+		$this->assertSame( $merged, array_merge( $feature['free_highlights'], $feature['paid_highlights'] ) === $feature['included_highlights'] );
+	}
+
+	/**
+	 * Data provider for test_included_highlights.
+	 *
+	 * @return array
+	 */
+	public static function provide_included_highlights() {
+		return array(
+			'activity log' => array( 'activity-log', false ),
+			'anti-spam'    => array( 'anti-spam', false ),
+			'ai'           => array( 'jetpack-ai', false ),
+			'search'       => array( 'search', false ),
+			'videopress'   => array( 'videopress', false ),
+			'newsletter'   => array( 'newsletter', false ),
+			'stats'        => array( 'stats', true ),
+		);
+	}
+
+	/**
+	 * A paying site's heading names the most complete bundle it bought, else the product, else nothing;
+	 * a site whose only purchase lapsed gets no included list (null).
+	 *
+	 * @dataProvider provide_included_with
+	 *
+	 * @param string[]    $purchases     Product slugs the site owns.
+	 * @param string      $slug          The feature slug.
+	 * @param string|null $expected      The expected `included_with`, or null for no included list.
+	 * @param string[]    $site_features Site features a WordPress.com plan grants.
+	 * @param string[]    $expired       Which of `$purchases` have expired.
+	 */
+	#[DataProvider( 'provide_included_with' )]
+	public function test_included_with( $purchases, $slug, $expected, $site_features = array(), $expired = array() ) {
+		$this->own( $purchases );
+		$owned = get_transient( Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY );
+		foreach ( $owned as $purchase ) {
+			$purchase->expiry_status = in_array( $purchase->product_slug, $expired, true ) ? 'expired' : 'active';
+		}
+		set_transient( Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY, $owned, HOUR_IN_SECONDS );
+		set_transient( Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY, array( 'active' => $site_features ), HOUR_IN_SECONDS );
+
+		$feature = array_column( Main_Features::get_features(), null, 'slug' )[ $slug ];
+
+		$this->assertTrue( $feature['included'] );
+		$this->assertSame( $expected, $feature['included_with'] ?? null );
+		$this->assertSame( null !== $expected, isset( $feature['included_highlights'] ) );
+	}
+
+	/**
+	 * Data provider for test_included_with.
+	 *
+	 * @return array
+	 */
+	public static function provide_included_with() {
+		return array(
+			'ai alone'                    => array( array( 'jetpack_ai_yearly' ), 'jetpack-ai', 'Jetpack AI' ),
+			'backup alone'                => array( array( 'jetpack_backup_t1_yearly' ), 'backup', 'Jetpack VaultPress Backup' ),
+			'bundle'                      => array( array( 'jetpack_complete' ), 'jetpack-ai', 'Jetpack Complete' ),
+			'bigger bundle over smaller'  => array( array( 'jetpack_backup_t1_yearly', 'jetpack_complete' ), 'activity-log', 'Jetpack Complete' ),
+			'bundle over product alone'   => array( array( 'jetpack_ai_yearly', 'jetpack_pro_yearly' ), 'jetpack-ai', 'Jetpack Pro' ),
+			'free search and bundle'      => array( array( 'jetpack_search_free', 'jetpack_complete' ), 'search', 'Jetpack Complete' ),
+			'WordPress.com plan, no sale' => array( array(), 'activity-log', '', array( 'backups' ) ),
+			'lapsed product alone'        => array( array( 'jetpack_search' ), 'search', null, array(), array( 'jetpack_search' ) ),
+			'lapsed bundle, active one'   => array( array( 'jetpack_complete', 'jetpack_backup_t1_yearly' ), 'activity-log', 'Jetpack VaultPress Backup', array(), array( 'jetpack_complete' ) ),
+		);
+	}
+
+	/**
 	 * An expired plan is sold again rather than counted as included, but only for a plan-driven feature.
 	 *
 	 * @dataProvider provide_plan_expiry
@@ -1111,6 +1219,7 @@ class Main_Features_Test extends TestCase {
 		remove_filter( 'jetpack_get_available_modules', $jetpack_offer, PHP_INT_MAX );
 		remove_filter( 'locale', $locale );
 		$this->assertTrue( $monetize['included'] );
+		$this->assertSame( 'Jetpack Creator', $monetize['included_with'] );
 	}
 
 	/**
