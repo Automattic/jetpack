@@ -511,6 +511,7 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 						'wpcom_gifting_subscription'       => (bool) get_option( 'wpcom_gifting_subscription', $this->get_wpcom_gifting_subscription_default() ),
 						'wpcom_reader_views_enabled'       => (bool) get_option( 'wpcom_reader_views_enabled', true ),
 						'wpcom_subscription_emails_use_excerpt' => (bool) get_option( 'wpcom_subscription_emails_use_excerpt' ),
+						'wpcom_subscription_emails_only_track_if_allowed' => (bool) get_option( 'wpcom_subscription_emails_only_track_if_allowed' ),
 						'jetpack_subscriptions_reply_to'   => (string) $this->get_subscriptions_reply_to_option(),
 						'jetpack_subscriptions_from_name'  => (string) get_option( 'jetpack_subscriptions_from_name' ),
 						'show_on_front'                    => (string) get_option( 'show_on_front' ),
@@ -1322,6 +1323,11 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 
 				case 'wpcom_subscription_emails_use_excerpt':
 					update_option( 'wpcom_subscription_emails_use_excerpt', (bool) $value );
+					$updated[ $key ] = (bool) $value;
+					break;
+
+				case 'wpcom_subscription_emails_only_track_if_allowed':
+					update_option( 'wpcom_subscription_emails_only_track_if_allowed', (bool) $value );
 					$updated[ $key ] = (bool) $value;
 					break;
 

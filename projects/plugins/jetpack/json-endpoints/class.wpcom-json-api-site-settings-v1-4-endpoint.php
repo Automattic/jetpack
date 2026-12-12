@@ -143,6 +143,7 @@ new WPCOM_JSON_API_Site_Settings_V1_4_Endpoint(
 			'wpcom_gifting_subscription'                => '(bool) Whether gifting is enabled for non auto-renew sites',
 			'wpcom_reader_views_enabled'                => '(bool) Whether showing post views in WordPress.com Reader is enabled for the site',
 			'wpcom_subscription_emails_use_excerpt'     => '(bool) Whether site subscription emails (e.g. New Post email notification) will use post excerpts',
+			'wpcom_subscription_emails_only_track_if_allowed' => '(bool) Whether newsletter emails are sent without open and click tracking',
 			'jetpack_subscriptions_reply_to'            => '(string) The reply to email behaviour for newsletter emails',
 			'jetpack_subscriptions_from_name'           => '(string) The from name for newsletter emails',
 			'show_on_front'                             => '(string) Whether homepage should display related posts or a static page. The expected value is \'posts\' or \'page\'.',
