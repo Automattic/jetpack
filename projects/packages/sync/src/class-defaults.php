@@ -809,6 +809,8 @@ class Defaults {
 		'vimeo_poster_image',
 		'_jetpack_blogging_prompt_key',
 		'footnotes', // Core footnotes block
+		'subheadline', // MediaNews Group.
+		'newspack_post_subtitle', // Newspack.
 	);
 
 	/**
