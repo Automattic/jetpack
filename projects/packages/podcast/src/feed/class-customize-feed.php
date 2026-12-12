@@ -23,13 +23,6 @@ use WP_Post;
 class Customize_Feed {
 
 	/**
-	 * Whether `init()` has wired its hooks.
-	 *
-	 * @var bool
-	 */
-	private static $registered = false;
-
-	/**
 	 * Enclosure URLs already emitted in the current feed render, keyed by post
 	 * ID then URL. Reset on `rss2_head` so each feed starts clean — see
 	 * {@see self::reset_render_state()}.
@@ -50,16 +43,13 @@ class Customize_Feed {
 	private static $item_summary = array( 0, '' );
 
 	/**
-	 * Wire the late-binding `wp` action that decides whether to register the
-	 * feed-modification hooks for this request. Idempotent.
+	 * Wire the feed hooks. Idempotent: every callback is named, so WordPress
+	 * dedupes repeat calls.
 	 */
 	public static function init() {
-		if ( self::$registered ) {
-			return;
-		}
-		self::$registered = true;
-
 		add_action( 'wp', array( __CLASS__, 'maybe_register_feed_hooks' ) );
+		// Hook `wp_headers` to preempt core's 304 Not Modified exit on conditional GETs.
+		add_filter( 'wp_headers', array( __CLASS__, 'maybe_redirect_feed' ) );
 
 		// These hooks fire during query execution — before the `wp` action — so
 		// they're registered up-front and self-gated to the podcast feed query,
@@ -147,6 +137,37 @@ class Customize_Feed {
 	}
 
 	/**
+	 * Serve HTTP 301 on the podcast feed (hooked on `wp_headers` to preempt 304).
+	 *
+	 * @since $$next-version$$
+	 * @param array<string, string> $headers HTTP headers about to be sent.
+	 * @return array<string, string>
+	 */
+	public static function maybe_redirect_feed( $headers = array() ) {
+		$category_id  = is_feed() ? self::resolve_category_id() : 0;
+		$redirect_url = $category_id > 0 && is_category( $category_id ) ? Settings::redirect_url() : '';
+		if ( '' === $redirect_url ) {
+			return $headers;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public query flag to inspect raw XML without following the 301.
+		if ( isset( $_GET['redirect'] ) && 'false' === sanitize_text_field( wp_unslash( $_GET['redirect'] ) ) ) {
+			return $headers;
+		}
+		if ( ! empty( $_SERVER['HTTP_HOST'] ) && ! empty( $_SERVER['REQUEST_URI'] ) ) {
+			$host = sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) );
+			$uri  = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) );
+			if ( '' !== $host && '' !== $uri && Settings::urls_match( $redirect_url, ( is_ssl() ? 'https://' : 'http://' ) . $host . $uri ) ) {
+				return $headers;
+			}
+		}
+		// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- External podcast host URL is validated by Settings::validate_redirect_url().
+		if ( wp_redirect( $redirect_url, 301, 'Jetpack Podcast' ) ) {
+			exit; // @codeCoverageIgnore -- tests unwind from the wp_redirect filter before this line.
+		}
+		return $headers;
+	}
+
+	/**
 	 * Add iTunes and Podcasting 2.0 XML namespaces to the `<rss>` open tag.
 	 */
 	public static function output_namespaces() {
@@ -231,6 +252,11 @@ class Customize_Feed {
 		echo self::category_tag( (string) get_option( 'podcasting_category_1', '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped XML fragment.
 		echo self::category_tag( (string) get_option( 'podcasting_category_2', '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped XML fragment.
 		echo self::category_tag( (string) get_option( 'podcasting_category_3', '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped XML fragment.
+
+		$redirect_url = Settings::redirect_url();
+		if ( '' !== $redirect_url ) {
+			echo '<itunes:new-feed-url>' . esc_xml( $redirect_url ) . "</itunes:new-feed-url>\n";
+		}
 	}
 
 	/**

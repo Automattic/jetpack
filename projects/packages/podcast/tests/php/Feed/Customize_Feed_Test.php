@@ -37,6 +37,8 @@ class Customize_Feed_Test extends BaseTestCase {
 		delete_option( 'podcasting_category_id' );
 		delete_option( 'podcasting_archive' );
 		delete_option( 'podcasting_feed_limit' );
+		unset( $_GET['redirect'] );
+		$GLOBALS['wp_query'] = new \WP_Query();
 		remove_all_filters( 'pre_attachment_url_to_postid' );
 		remove_all_filters( 'wpcom_podcasting_enable_play_tracking' );
 		remove_all_filters( 'wpcom_podcasting_tracked_blog_id' );
@@ -92,6 +94,169 @@ class Customize_Feed_Test extends BaseTestCase {
 		ob_start();
 		Customize_Feed::output_channel_tags();
 		$this->assertStringContainsString( '<itunes:type>serial</itunes:type>', ob_get_clean() );
+	}
+
+	/**
+	 * @dataProvider provide_new_feed_url_cases
+	 *
+	 * @param string|null $stored_url   Stored `podcasting_redirect_url` option, or null to leave unset.
+	 * @param string|null $expected_tag Expected `<itunes:new-feed-url>` tag, or null when omitted.
+	 */
+	#[DataProvider( 'provide_new_feed_url_cases' )]
+	public function test_channel_tags_emit_new_feed_url_only_when_valid_redirect_is_set( ?string $stored_url, ?string $expected_tag ) {
+		if ( null !== $stored_url ) {
+			update_option( 'podcasting_redirect_url', $stored_url );
+		}
+
+		ob_start();
+		Customize_Feed::output_channel_tags();
+		$xml = (string) ob_get_clean();
+
+		if ( null === $expected_tag ) {
+			$this->assertStringNotContainsString( '<itunes:new-feed-url>', $xml );
+		} else {
+			$this->assertStringContainsString( $expected_tag, $xml );
+		}
+	}
+
+	/**
+	 * Data provider for test_channel_tags_emit_new_feed_url_only_when_valid_redirect_is_set().
+	 *
+	 * @return array<string, array{0: string|null, 1: string|null}>
+	 */
+	public static function provide_new_feed_url_cases(): array {
+		return array(
+			'unset'                 => array( null, null ),
+			'valid URL with query'  => array(
+				'https://feeds.transistor.fm/my-show?a=1&b=2',
+				'<itunes:new-feed-url>https://feeds.transistor.fm/my-show?a=1&amp;b=2</itunes:new-feed-url>',
+			),
+			'invalid stored scheme' => array( 'javascript:alert(1)', null ),
+		);
+	}
+
+	/**
+	 * Configure the global `WP_Query` as a feed request for the given category
+	 * term so `is_feed()` and `is_category()` match `maybe_redirect_feed()`.
+	 *
+	 * @param int  $term_id Category term ID.
+	 * @param bool $is_feed Whether the query is a feed request.
+	 */
+	private function set_global_feed_query( int $term_id, bool $is_feed = true ): void {
+		$this->seed_category_term( $term_id );
+		$query                    = new \WP_Query();
+		$query->is_feed           = $is_feed;
+		$query->is_category       = true;
+		$query->queried_object    = get_term( $term_id, 'category' );
+		$query->queried_object_id = $term_id;
+		$GLOBALS['wp_query']      = $query;
+	}
+
+	public function test_maybe_redirect_feed_sends_301_via_wp_headers_for_podcast_feed() {
+		Customize_Feed::init();
+		$this->assertNotFalse( has_filter( 'wp_headers', array( Customize_Feed::class, 'maybe_redirect_feed' ) ) );
+
+		$this->set_global_feed_query( 17 );
+		update_option( 'podcasting_category_id', 17 );
+		update_option( 'podcasting_redirect_url', 'https://feeds.transistor.fm/my-show' );
+
+		$captured = null;
+		add_filter(
+			'wp_redirect',
+			/** @return never */
+			static function ( $location, $status ) use ( &$captured ) {
+				$captured = array( $location, $status );
+				throw new \RuntimeException( 'redirect_intercepted' );
+			},
+			10,
+			2
+		);
+
+		try {
+			apply_filters( 'wp_headers', array( 'ETag' => '"abc"' ) );
+			$this->fail( 'Expected wp_redirect() to be called.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'redirect_intercepted', $e->getMessage() );
+		}
+
+		$this->assertSame( array( 'https://feeds.transistor.fm/my-show', 301 ), $captured );
+	}
+
+	/**
+	 * @dataProvider provide_skipped_redirect_requests
+	 *
+	 * @param int         $queried_term Queried category ID.
+	 * @param bool        $is_feed      Whether the request is a feed.
+	 * @param string      $redirect_url Stored `podcasting_redirect_url`.
+	 * @param string|null $bypass_param Optional `?redirect=` query param value.
+	 * @param string|null $server_host  Optional `HTTP_HOST` override.
+	 * @param string|null $server_uri   Optional `REQUEST_URI` override.
+	 */
+	#[DataProvider( 'provide_skipped_redirect_requests' )]
+	public function test_maybe_redirect_feed_skips_non_matching_bypassed_and_self_loop_requests(
+		int $queried_term,
+		bool $is_feed,
+		string $redirect_url,
+		?string $bypass_param,
+		?string $server_host,
+		?string $server_uri
+	) {
+		$headers = array( 'ETag' => '"abc"' );
+		$called  = false;
+		add_filter(
+			'wp_redirect',
+			static function () use ( &$called ) {
+				$called = true;
+				return false;
+			}
+		);
+
+		$this->set_global_feed_query( $queried_term, $is_feed );
+		update_option( 'podcasting_category_id', 17 );
+		update_option( 'podcasting_redirect_url', $redirect_url );
+
+		if ( null !== $bypass_param ) {
+			$_GET['redirect'] = $bypass_param;
+		}
+
+		$prev_host = $_SERVER['HTTP_HOST'] ?? null;
+		$prev_uri  = $_SERVER['REQUEST_URI'] ?? null;
+		try {
+			if ( null !== $server_host ) {
+				$_SERVER['HTTP_HOST'] = $server_host;
+			}
+			if ( null !== $server_uri ) {
+				$_SERVER['REQUEST_URI'] = $server_uri;
+			}
+
+			$this->assertSame( $headers, Customize_Feed::maybe_redirect_feed( $headers ) );
+			$this->assertFalse( $called, 'Expected wp_redirect() not to fire.' );
+		} finally {
+			if ( null === $prev_host ) {
+				unset( $_SERVER['HTTP_HOST'] );
+			} else {
+				$_SERVER['HTTP_HOST'] = $prev_host;
+			}
+			if ( null === $prev_uri ) {
+				unset( $_SERVER['REQUEST_URI'] );
+			} else {
+				$_SERVER['REQUEST_URI'] = $prev_uri;
+			}
+		}
+	}
+
+	/**
+	 * Data provider for test_maybe_redirect_feed_skips_non_matching_bypassed_and_self_loop_requests().
+	 *
+	 * @return array<string, array{0: int, 1: bool, 2: string, 3: string|null, 4: string|null, 5: string|null}>
+	 */
+	public static function provide_skipped_redirect_requests(): array {
+		return array(
+			'non-feed category archive' => array( 17, false, 'https://feeds.transistor.fm/my-show', null, null, null ),
+			'other category feed'       => array( 99, true, 'https://feeds.transistor.fm/my-show', null, null, null ),
+			'explicit redirect=false'   => array( 17, true, 'https://feeds.transistor.fm/my-show', 'false', null, null ),
+			'alias host self-loop'      => array( 17, true, 'https://alias.wordpress.com/category/podcast/feed/', null, 'alias.wordpress.com', '/category/podcast/feed/' ),
+		);
 	}
 
 	public function test_feed_description_replaces_only_description_field() {

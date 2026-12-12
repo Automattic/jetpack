@@ -14,13 +14,16 @@ import {
 	// eslint-disable-next-line @wordpress/no-unsafe-wp-apis
 	__experimentalVStack as VStack,
 } from '@wordpress/components';
+import { useDispatch } from '@wordpress/data';
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import { store as noticesStore } from '@wordpress/notices';
 import { Card } from '@wordpress/ui';
 import CategoryPicker from '../category-picker';
 import { usePodcastSettings, useUpdatePodcastSettings } from '../hooks/use-podcast-settings';
 import { getValidationIssues } from '../hooks/use-validation-issues';
 import CoverImageControl from './cover-image-control';
+import FeedRedirectCard from './feed-redirect-card';
 import './style.scss';
 import { TOPICS } from './topics';
 import type { PodcastSettings, PodcastSettingsUpdate } from '../types';
@@ -129,7 +132,8 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 	const { data: settings, isLoading } = usePodcastSettings();
 	// Controls lock while a save is in flight: they autosave as you leave each
 	// one, so a second edit landing mid-request would race it and be lost.
-	const { mutate: saveSettings, isPending: isSaving } = useUpdatePodcastSettings();
+	const { mutate: saveSettings, mutateAsync, isPending: isSaving } = useUpdatePodcastSettings();
+	const { createSuccessNotice } = useDispatch( noticesStore );
 
 	const [ draft, setDraft ] = useState< PodcastSettings | null >( null );
 	const [ confirmDisable, setConfirmDisable ] = useState( false );
@@ -400,6 +404,29 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 		saveSettings( { podcasting_category_id: 0 }, { onSuccess: () => onAfterDisable?.() } );
 	}, [ saveSettings, onAfterDisable ] );
 
+	const handleRedirectSave = useCallback(
+		async ( url: string ): Promise< string | null > => {
+			const previousUrl = savedSettings.current?.podcasting_redirect_url ?? '';
+			try {
+				const record = await mutateAsync( { podcasting_redirect_url: url }, { silent: true } );
+				acceptSaved( record );
+				if ( url && url !== previousUrl && record.podcasting_redirect_url === previousUrl ) {
+					return __(
+						'We could not save this redirect URL. Enter a valid HTTP or HTTPS URL that is not your current podcast feed.',
+						'jetpack-podcast'
+					);
+				}
+				const enabledMsg = __( 'Feed redirect enabled.', 'jetpack-podcast' );
+				const removedMsg = __( 'Feed redirect removed.', 'jetpack-podcast' );
+				createSuccessNotice( url ? enabledMsg : removedMsg, { type: 'snackbar' } );
+				return null;
+			} catch {
+				return __( 'We could not save this redirect URL. Please try again.', 'jetpack-podcast' );
+			}
+		},
+		[ mutateAsync, acceptSaved, createSuccessNotice ]
+	);
+
 	if ( isLoading || ! draft ) {
 		return null;
 	}
@@ -594,6 +621,14 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 					</VStack>
 				</Card.Content>
 			</Card.Root>
+
+			<FeedRedirectCard
+				redirectUrl={ draft.podcasting_redirect_url }
+				feedUrl={ draft.podcasting_feed_url }
+				categoryId={ draft.podcasting_category_id }
+				disabled={ isLocked }
+				onSave={ handleRedirectSave }
+			/>
 
 			<Card.Root>
 				<Card.Header>

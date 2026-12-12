@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Add a setting to redirect the podcast feed to a new host with an HTTP 301 redirect and an `<itunes:new-feed-url>` tag.
