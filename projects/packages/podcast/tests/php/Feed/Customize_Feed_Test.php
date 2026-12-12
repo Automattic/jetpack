@@ -163,6 +163,7 @@ class Customize_Feed_Test extends BaseTestCase {
 		$captured = null;
 		add_filter(
 			'wp_redirect',
+			/** @return never */
 			static function ( $location, $status ) use ( &$captured ) {
 				$captured = array( $location, $status );
 				throw new \RuntimeException( 'redirect_intercepted' );

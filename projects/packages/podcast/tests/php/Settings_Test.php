@@ -121,14 +121,26 @@ class Settings_Test extends BaseTestCase {
 	}
 
 	public function test_sanitize_redirect_url_accepts_valid_http_and_https_urls() {
-		$this->assertSame(
-			'https://feeds.transistor.fm/my-show',
-			Settings::sanitize_redirect_url( '  https://feeds.transistor.fm/my-show  ' )
-		);
-		$this->assertSame(
-			'http://feeds.example.com/podcast.xml?format=rss',
-			Settings::sanitize_redirect_url( 'http://feeds.example.com/podcast.xml?format=rss' )
-		);
+		$cat_id = $this->seed_category_term( 9 );
+		update_option( 'podcasting_category_id', $cat_id );
+
+		try {
+			$this->assertSame(
+				'https://feeds.transistor.fm/my-show',
+				Settings::sanitize_redirect_url( '  https://feeds.transistor.fm/my-show  ' )
+			);
+			$this->assertSame(
+				'http://feeds.example.com/podcast.xml?format=rss',
+				Settings::sanitize_redirect_url( 'http://feeds.example.com/podcast.xml?format=rss' )
+			);
+			$this->assertSame(
+				'https://example.org/about/',
+				Settings::sanitize_redirect_url( 'https://example.org/about/' )
+			);
+		} finally {
+			delete_option( 'podcasting_category_id' );
+			wp_cache_flush();
+		}
 	}
 
 	public function test_sanitize_redirect_url_clears_when_empty_or_whitespace() {
@@ -246,6 +258,43 @@ class Settings_Test extends BaseTestCase {
 		return array(
 			'invalid stored scheme' => array( 'javascript:alert(1)', '' ),
 			'valid stored URL'      => array( 'https://feeds.buzzsprout.com/12345.rss', 'https://feeds.buzzsprout.com/12345.rss' ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_urls_match_cases
+	 *
+	 * @param string $url_a    First URL.
+	 * @param string $url_b    Second URL.
+	 * @param bool   $expected Whether the normalized URLs should match.
+	 */
+	#[DataProvider( 'provide_urls_match_cases' )]
+	public function test_urls_match( string $url_a, string $url_b, bool $expected ) {
+		$this->assertSame( $expected, Settings::urls_match( $url_a, $url_b ) );
+	}
+
+	/**
+	 * Data provider for test_urls_match().
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: bool}>
+	 */
+	public static function provide_urls_match_cases(): array {
+		return array(
+			'normalized match'  => array(
+				'http://www.example.org/feed/?redirect=false&b=2&a=1',
+				'https://example.org:443/feed?a=1&b=2',
+				true,
+			),
+			'different port'    => array(
+				'https://example.org:8443/feed/',
+				'https://example.org/feed/',
+				false,
+			),
+			'missing host urls' => array(
+				'/relative/feed/',
+				'/relative/feed/',
+				false,
+			),
 		);
 	}
 
