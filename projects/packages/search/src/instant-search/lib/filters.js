@@ -85,6 +85,36 @@ export function getAvailableStaticFilters( variation ) {
 }
 
 /**
+ * Get the wider scope offered when a scoped search finds nothing.
+ *
+ * A static filter opts in with `widen_scope: { value, label }`, where `value` is one of its own values.
+ *
+ * @param {object} selectedStaticFilters - Static filter values currently in the store.
+ * @return {object|null} `{ filterId, value, label, currentName }`, or null when no wider scope is available.
+ */
+export function getWidenScope( selectedStaticFilters = {} ) {
+	for ( const filter of getAvailableStaticFilters() ) {
+		const { value, label } = filter.widen_scope ?? {};
+		if ( typeof value !== 'string' || typeof label !== 'string' || label === '' ) {
+			continue;
+		}
+		const values = Array.isArray( filter.values ) ? filter.values : [];
+		const current =
+			selectedStaticFilters?.[ filter.filter_id ] || filter.selected || values[ 0 ]?.value;
+		if ( current === value || ! values.some( item => item?.value === value ) ) {
+			continue;
+		}
+		return {
+			filterId: filter.filter_id,
+			value,
+			label,
+			currentName: values.find( item => item?.value === current )?.name,
+		};
+	}
+	return null;
+}
+
+/**
  * Get static filter keys.
  *
  * @return {Array} list of available static filters keys.

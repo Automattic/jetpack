@@ -6,6 +6,7 @@ import {
 	getSelectableFilterKeys,
 	getStaticFilterKeys,
 	getUnselectableFilterKeys,
+	getWidenScope,
 	mapFilterKeyToFilter,
 } from '../filters';
 
@@ -278,5 +279,46 @@ describe( 'mapFilterKeyToFilter', () => {
 			type: 'product_attribute',
 			attribute: 'pa_material',
 		} );
+	} );
+} );
+
+describe( 'getWidenScope', () => {
+	const groupFilter = {
+		filter_id: 'group_id',
+		selected: 'team',
+		values: [
+			{ name: 'Team site', value: 'team' },
+			{ name: 'Everywhere', value: '__NO_GROUP__' },
+		],
+		widen_scope: { value: '__NO_GROUP__', label: 'Search everywhere' },
+	};
+
+	afterEach( () => {
+		delete window[ SERVER_OBJECT_NAME ];
+	} );
+
+	test( 'offers the wider value while the default scope is selected', () => {
+		window[ SERVER_OBJECT_NAME ] = { staticFilters: [ groupFilter ] };
+		expect( getWidenScope( {} ) ).toEqual( {
+			filterId: 'group_id',
+			value: '__NO_GROUP__',
+			label: 'Search everywhere',
+			currentName: 'Team site',
+		} );
+	} );
+
+	test.each( [
+		[ 'the filter has no widen_scope', { ...groupFilter, widen_scope: undefined }, {} ],
+		[ 'widen_scope has no label', { ...groupFilter, widen_scope: { value: '__NO_GROUP__' } }, {} ],
+		[ 'the wider value is already selected', groupFilter, { group_id: '__NO_GROUP__' } ],
+		[ 'the wider value is the default', { ...groupFilter, selected: '__NO_GROUP__' }, {} ],
+		[
+			'the wider value is not one of the filter values',
+			{ ...groupFilter, widen_scope: { value: 'other', label: 'Search everywhere' } },
+			{},
+		],
+	] )( 'returns null when %s', ( _, filter, selected ) => {
+		window[ SERVER_OBJECT_NAME ] = { staticFilters: [ filter ] };
+		expect( getWidenScope( selected ) ).toBeNull();
 	} );
 } );

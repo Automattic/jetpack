@@ -275,6 +275,42 @@ $colophon-height: 40px;
 	}
 }
 
+.jetpack-instant-search__search-results-widen-scope {
+	color: helper.$color-text;
+	margin-block: 0 1em;
+	margin-inline: helper.$results-margin-lg;
+
+	@include helper.multiple-breaks-for-customberg( "<l", "<xl" ) {
+		margin-inline: helper.$results-margin-md;
+	}
+
+	@include helper.break( "<m" ) {
+		margin-inline: helper.$results-margin-sm;
+	}
+}
+
+.jetpack-instant-search__search-results
+.jetpack-instant-search__search-results-widen-scope
+button.jetpack-instant-search__search-results-widen-scope-button {
+	// Extra specificity to override theme button styles, as for the scroll button.
+	@include helper.apply-default-overlay-colors();
+	@include helper.apply-default-overlay-font-metrics();
+	border: 1px solid currentColor;
+	border-radius: 4px;
+	padding: 0.5em 1em;
+	cursor: pointer;
+
+	&:focus {
+
+		@include helper.apply-overlay-focus-styling();
+	}
+}
+
+.jetpack-instant-search__search-results-widen-scope-hint {
+	margin-block: 0.5em 0;
+	margin-inline: 0;
+}
+
 .jetpack-instant-search__search-results-list {
 	color: helper.$color-text;
 	list-style: none;
