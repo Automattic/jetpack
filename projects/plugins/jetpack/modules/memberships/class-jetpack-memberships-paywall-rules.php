@@ -17,10 +17,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Stores paywall rules in one site option and finds the strictest rule covering a post.
  */
 class Jetpack_Memberships_Paywall_Rules {
-	const OPTION       = 'jetpack_paywall_rules';
-	const PLAN_FEATURE = 'paywall-rules';
-	const FLAG         = 'newsletter-paywall-rules';
-	const LISTS        = array(
+	const OPTION          = 'jetpack_paywall_rules';
+	const PLAN_FEATURE    = 'paywall-rules';
+	const FLAG            = 'newsletter-paywall-rules';
+	const NAME_MAX_LENGTH = 200;
+	const LISTS           = array(
 		'categories' => 'category',
 		'tags'       => 'post_tag',
 	);
@@ -81,19 +82,28 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
-	 * Whether the current user may create, change or remove rules.
+	 * Fingerprint of the stored rules, so a client can tell that they changed since it read them.
+	 *
+	 * @return string
+	 */
+	public static function revision() {
+		return md5( maybe_serialize( self::get() ) );
+	}
+
+	/**
+	 * Whether the site's plan allows adding and changing rules.
 	 *
 	 * @return bool
 	 */
-	public static function user_can_edit() {
-		return current_user_can( 'manage_options' ) && Current_Plan::supports( self::PLAN_FEATURE );
+	public static function plan_allows_editing() {
+		return Current_Plan::supports( self::PLAN_FEATURE );
 	}
 
 	/**
 	 * The strictest rule covering a post.
 	 *
 	 * @param int $post_id Post ID.
-	 * @return array|null The rule, or null when none covers the post.
+	 * @return array|null The rule, or null when none covers the post. Its `conflict` is true when another covering rule names a plan in a different currency.
 	 */
 	public static function match( $post_id ) {
 		$rules = self::prepared();
@@ -111,17 +121,28 @@ class Jetpack_Memberships_Paywall_Rules {
 			$post_terms[ $taxonomy ] = is_array( $terms ) ? array_flip( wp_list_pluck( $terms, 'term_id' ) ) : array();
 		}
 
+		$match = null;
 		foreach ( $rules as $rule ) {
-			if ( self::covers( $rule, $post_terms ) ) {
-				unset( $rule['sets'] );
-				return $rule;
+			if ( ! self::covers( $rule, $post_terms ) ) {
+				continue;
+			}
+			$match ??= $rule + array( 'conflict' => false );
+			if ( '' === $rule['currency'] ) {
+				break;
+			}
+			if ( $rule['currency'] !== $match['currency'] ) {
+				$match['conflict'] = true;
+				break;
 			}
 		}
-		return null;
+		unset( $match['sets'], $match['currency'] );
+		return $match;
 	}
 
 	/**
 	 * Validate rules sent by a client and normalize them for storage.
+	 *
+	 * A rule identical to its stored version is kept even if its plan is gone, so it can't block unrelated changes.
 	 *
 	 * @param mixed $rules Rules to validate.
 	 * @return array|WP_Error
@@ -131,6 +152,8 @@ class Jetpack_Memberships_Paywall_Rules {
 			return self::invalid( 0, __( 'rules must be a list.', 'jetpack' ) );
 		}
 
+		$stored   = array_column( self::get(), null, 'id' );
+		$plan_ids = null;
 		$tier_ids = null;
 		$seen_ids = array();
 		$clean    = array();
@@ -144,6 +167,12 @@ class Jetpack_Memberships_Paywall_Rules {
 				$id = wp_generate_uuid4();
 			}
 			$seen_ids[ $id ] = true;
+
+			$name = is_string( $rule['name'] ?? null ) ? sanitize_text_field( $rule['name'] ) : '';
+			if ( '' === $name || mb_strlen( $name ) > self::NAME_MAX_LENGTH ) {
+				/* translators: %d: maximum number of characters. */
+				return self::invalid( $index, sprintf( __( 'name is required, with at most %d characters.', 'jetpack' ), self::NAME_MAX_LENGTH ) );
+			}
 
 			if ( 'post' !== ( $rule['post_type'] ?? 'post' ) ) {
 				return self::invalid( $index, __( 'post_type must be "post".', 'jetpack' ) );
@@ -159,18 +188,14 @@ class Jetpack_Memberships_Paywall_Rules {
 				return self::invalid( $index, __( 'tier_id must be a newsletter plan ID or 0.', 'jetpack' ) );
 			}
 			$tier_id = (int) $tier_id;
-			if ( $tier_id ) {
-				if ( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS !== $access ) {
-					return self::invalid( $index, __( 'tier_id needs access "paid_subscribers".', 'jetpack' ) );
-				}
-				$tier_ids ??= self::monthly_tier_ids();
-				if ( ! in_array( $tier_id, $tier_ids, true ) ) {
-					return self::invalid( $index, __( 'tier_id is not a monthly newsletter plan on this site.', 'jetpack' ) );
-				}
+			$is_paid = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS === $access;
+			if ( $tier_id && ! $is_paid ) {
+				return self::invalid( $index, __( 'tier_id needs access "paid_subscribers".', 'jetpack' ) );
 			}
 
 			$out = array(
 				'id'         => $id,
+				'name'       => $name,
 				'post_type'  => 'post',
 				'categories' => null,
 				'tags'       => null,
@@ -191,27 +216,69 @@ class Jetpack_Memberships_Paywall_Rules {
 					/* translators: %s: "categories" or "tags", in English. */
 					return self::invalid( $index, sprintf( __( '%s.terms must list at least one term ID.', 'jetpack' ), $key ) );
 				}
-				$terms = array_values( array_unique( array_map( 'intval', $terms ) ) );
+				$out[ $key ] = array(
+					'mode'  => $list['mode'],
+					'terms' => array_values( array_unique( array_map( 'intval', $terms ) ) ),
+				);
+			}
+
+			$clean[] = $out;
+			if ( ( $stored[ $id ] ?? null ) === $out ) {
+				continue;
+			}
+
+			if ( $is_paid ) {
+				$plan_ids ??= Jetpack_Memberships::get_all_newsletter_plan_ids( false );
+				if ( ! $plan_ids ) {
+					return self::invalid( $index, __( 'access "paid_subscribers" needs a newsletter plan, and none was found on this site.', 'jetpack' ) );
+				}
+			}
+			if ( $tier_id ) {
+				$tier_ids ??= self::monthly_tier_ids();
+				if ( ! in_array( $tier_id, $tier_ids, true ) ) {
+					return self::invalid( $index, __( 'tier_id is not a monthly newsletter plan on this site.', 'jetpack' ) );
+				}
+			}
+			foreach ( self::LISTS as $key => $taxonomy ) {
+				if ( ! $out[ $key ] ) {
+					continue;
+				}
 				$found = get_terms(
 					array(
 						'taxonomy'   => $taxonomy,
-						'include'    => $terms,
+						'include'    => $out[ $key ]['terms'],
 						'fields'     => 'ids',
 						'hide_empty' => false,
 					)
 				);
-				if ( is_wp_error( $found ) || count( $found ) !== count( $terms ) ) {
+				if ( is_wp_error( $found ) || count( $found ) !== count( $out[ $key ]['terms'] ) ) {
 					/* translators: %s: "categories" or "tags", in English. */
 					return self::invalid( $index, sprintf( __( '%s.terms lists a term that does not exist.', 'jetpack' ), $key ) );
 				}
-				$out[ $key ] = array(
-					'mode'  => $list['mode'],
-					'terms' => $terms,
-				);
 			}
-			$clean[] = $out;
 		}
 		return $clean;
+	}
+
+	/**
+	 * Pairs of rules that name plans in different currencies and cover at least one post in common.
+	 *
+	 * @param array $rules Rules.
+	 * @return array[] Pairs of zero-based rule positions.
+	 */
+	public static function conflicts( $rules ) {
+		$plans = self::tier_plans( $rules );
+		$pairs = array();
+		foreach ( $rules as $a => $rule ) {
+			foreach ( array_slice( $rules, $a + 1, null, true ) as $b => $other ) {
+				$currency       = $plans[ $rule['tier_id'] ?? 0 ]['currency'] ?? '';
+				$other_currency = $plans[ $other['tier_id'] ?? 0 ]['currency'] ?? '';
+				if ( '' !== $currency && '' !== $other_currency && $currency !== $other_currency && self::share_a_post( $rule, $other ) ) {
+					$pairs[] = array( $a, $b );
+				}
+			}
+		}
+		return $pairs;
 	}
 
 	/**
@@ -293,16 +360,13 @@ class Jetpack_Memberships_Paywall_Rules {
 			}
 		}
 
-		$plans      = self::tier_plans( $rules );
-		$currencies = array();
-		$keys       = array();
+		$plans = self::tier_plans( $rules );
+		$keys  = array();
 		foreach ( $rules as $index => $rule ) {
-			$plan = $plans[ $rule['tier_id'] ] ?? null;
-			if ( $plan ) {
-				$currencies[ $plan['currency'] ] ??= $index;
-			}
-			// Prices only compare within one currency; currencies, then equal rules, keep their stored order.
-			$keys[ $index ] = array( self::level( $rule ), $plan ? -$currencies[ $plan['currency'] ] : 0, $plan['price'] ?? 0, -$index );
+			$plan                        = $plans[ $rule['tier_id'] ] ?? null;
+			$rules[ $index ]['currency'] = $plan['currency'] ?? '';
+			// match() stops at the first rule without a known currency, so those sort after the ones with one.
+			$keys[ $index ] = array( self::level( $rule ), '' !== $rules[ $index ]['currency'], $plan['price'] ?? 0, -$index );
 		}
 		uksort(
 			$rules,
@@ -337,6 +401,51 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
+	 * Whether any post that follows rules is covered by both rules.
+	 *
+	 * @param array $rule  Rule.
+	 * @param array $other Another rule.
+	 * @return bool
+	 */
+	private static function share_a_post( $rule, $other ) {
+		$tax_query = array();
+		foreach ( array( $rule, $other ) as $one ) {
+			foreach ( self::LISTS as $key => $taxonomy ) {
+				if ( ! empty( $one[ $key ]['terms'] ) ) {
+					$tax_query[] = array(
+						'taxonomy' => $taxonomy,
+						'terms'    => $one[ $key ]['terms'],
+						'operator' => 'include' === $one[ $key ]['mode'] ? 'IN' : 'NOT IN',
+					);
+				}
+			}
+		}
+		return (bool) get_posts(
+			array(
+				'post_type'      => 'post',
+				'post_status'    => 'any',
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+				'orderby'        => 'none',
+				'tax_query'      => $tax_query,
+				'meta_query'     => array(
+					// @phan-suppress-next-line PhanPluginMixedKeyNoKey
+					'relation' => 'OR',
+					array(
+						'key'     => Jetpack_Memberships::$post_access_set_by_hand_meta_name,
+						'compare' => 'NOT EXISTS',
+					),
+					array(
+						'key'     => Jetpack_Memberships::$post_access_set_by_hand_meta_name,
+						'value'   => '1',
+						'compare' => '!=',
+					),
+				),
+			)
+		);
+	}
+
+	/**
 	 * How strict a rule's audience is: a named plan beats all paid subscribers, which beats all subscribers.
 	 *
 	 * @param array $rule Rule.
@@ -361,8 +470,9 @@ class Jetpack_Memberships_Paywall_Rules {
 			return array();
 		}
 
+		$all   = Jetpack_Memberships::get_all_plans();
 		$plans = array();
-		foreach ( (array) Jetpack_Memberships::get_all_plans() as $plan ) {
+		foreach ( is_array( $all ) ? $all : array() as $plan ) {
 			if ( in_array( (int) $plan->ID, $tier_ids, true ) ) {
 				$plans[ (int) $plan->ID ] = array(
 					'currency' => (string) self::plan_meta( $plan, 'jetpack_memberships_currency' ),

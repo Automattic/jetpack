@@ -744,6 +744,7 @@ class Jetpack_Memberships {
 	 *     @type string      $access_level Access level (see projects/plugins/jetpack/extensions/blocks/subscriptions/constants.js for the values).
 	 *     @type int         $tier_id      Newsletter plan ID a paid reader needs, or 0 for any paid plan.
 	 *     @type string|null $rule_id      ID of the paywall rule that decided, or null.
+	 *     @type bool        $conflict     Whether rules naming plans in different currencies cover the post, which locks it for everyone who can't edit it.
 	 * }
 	 */
 	public static function get_post_access( $post_id = null ) {
@@ -755,6 +756,7 @@ class Jetpack_Memberships {
 				'access_level' => Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY,
 				'tier_id'      => 0,
 				'rule_id'      => null,
+				'conflict'     => false,
 			);
 		}
 
@@ -774,6 +776,7 @@ class Jetpack_Memberships {
 				'access_level' => $rule['access'],
 				'tier_id'      => (int) $rule['tier_id'],
 				'rule_id'      => $rule['id'],
+				'conflict'     => $rule['conflict'],
 			);
 		} else {
 			$post_access_level = get_post_meta( $post_id, self::$post_access_level_meta_name, true );
@@ -790,6 +793,7 @@ class Jetpack_Memberships {
 				'access_level' => $post_access_level,
 				'tier_id'      => (int) get_post_meta( $post_id, self::$post_access_tier_meta_name, true ),
 				'rule_id'      => null,
+				'conflict'     => false,
 			);
 		}
 
@@ -1070,7 +1074,10 @@ class Jetpack_Memberships {
 
 		$all_newsletters_plan_ids = self::get_all_newsletter_plan_ids();
 
-		if ( 0 === count( $all_newsletters_plan_ids ) &&
+		if ( self::get_post_access( $post_id )['conflict'] ) {
+			// With no plan to match, only people who can edit the post get in.
+			$all_newsletters_plan_ids = array();
+		} elseif ( 0 === count( $all_newsletters_plan_ids ) &&
 			(
 				Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS === $post_access_level ||
 				Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS_ALL_TIERS === $post_access_level
