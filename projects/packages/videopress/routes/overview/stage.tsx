@@ -74,9 +74,9 @@ const StageInner = () => {
 			}
 		>
 			<div className="vp-overview">
-				{ /* Once the free upload is used, say so in the Library's words:
-				     the generic "allows 1 video upload" copy reads as if one is
-				     still left (VIDP-250). The location stays `overview` so the
+				{ /* Once the free uploads are used, say so in the Library's words:
+				     the generic "allows 10 video uploads" copy reads as if some
+				     are still left (VIDP-250). The location stays `overview` so the
 				     impression series isn't split; its video_count tells the
 				     two states apart. */ }
 				{ isFree && (

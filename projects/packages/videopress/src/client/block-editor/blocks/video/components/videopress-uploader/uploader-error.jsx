@@ -10,13 +10,31 @@ import { Link } from '@wordpress/ui';
 import { isConnectionAttributedFailure } from '../../../../../hooks/use-resumable-uploader';
 import { PlaceholderWrapper } from '../../edit';
 
+// What WordPress.com answers when a free plan site is out of videos or of storage, and the
+// single-video message it sent before the free plan grew to 10 videos.
+const FREE_PLAN_LIMIT_MESSAGES = [
+	'You have used your free videos. Upgrade to a VideoPress plan to unlock more videos and 1TB of storage.',
+	'You have used your free video storage. Upgrade to a VideoPress plan to unlock more videos and 1TB of storage.',
+	'You have used your free video. Upgrade to a VideoPress plan to unlock more videos and 1TB of storage.',
+];
+
 const isUpgradeRequired = errorData => {
 	const message = errorData?.data?.message;
 
-	// The upload endpoint drops the quota code, so match its free-tier message only.
+	// The upload endpoint drops the quota code, so match its free-tier messages only, in English
+	// or translated.
 	return (
+		FREE_PLAN_LIMIT_MESSAGES.includes( message ) ||
 		message ===
-			'You have used your free video. Upgrade to a VideoPress plan to unlock more videos and 1TB of storage.' ||
+			__(
+				'You have used your free videos. Upgrade to a VideoPress plan to unlock more videos and 1TB of storage.',
+				'jetpack-videopress-pkg'
+			) ||
+		message ===
+			__(
+				'You have used your free video storage. Upgrade to a VideoPress plan to unlock more videos and 1TB of storage.',
+				'jetpack-videopress-pkg'
+			) ||
 		message ===
 			__(
 				'You have used your free video. Upgrade to a VideoPress plan to unlock more videos and 1TB of storage.',

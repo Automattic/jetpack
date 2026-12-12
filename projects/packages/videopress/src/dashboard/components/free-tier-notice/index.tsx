@@ -16,7 +16,7 @@ export { FREE_TIER_AT_LIMIT_MESSAGE, FREE_TIER_AT_LIMIT_NOTICE_ID } from './cons
 // folded by terser into `__( cond ? 'a' : 'b', domain )`, which breaks POT
 // extraction.
 const FREE_PLAN_MESSAGE = __(
-	'You’re on the free plan, which allows 1 video upload. Upgrade for more storage and unlimited uploads.',
+	'You’re on the free plan, which allows 10 video uploads up to 1080p. Upgrade for 4K, more storage and unlimited uploads.',
 	'jetpack-videopress-pkg'
 );
 

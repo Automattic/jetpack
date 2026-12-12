@@ -136,7 +136,7 @@ describe( 'Settings stage', () => {
 		render( <Stage /> );
 
 		expect(
-			screen.getByText( 'You’ve reached the free plan’s 1-video limit. Upgrade to upload more.' )
+			screen.getByText( 'You’ve reached the free plan’s 10-video limit. Upgrade to upload more.' )
 		).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: 'Upgrade' } ) ).toBeInTheDocument();
 		expect( useVideoPressUpgrade ).toHaveBeenCalledWith( 'settings_at_limit' );
@@ -148,7 +148,7 @@ describe( 'Settings stage', () => {
 		render( <Stage /> );
 
 		expect(
-			screen.queryByText( 'You’ve reached the free plan’s 1-video limit. Upgrade to upload more.' )
+			screen.queryByText( 'You’ve reached the free plan’s 10-video limit. Upgrade to upload more.' )
 		).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'link', { name: 'Upgrade' } ) ).not.toBeInTheDocument();
 	} );

@@ -3,7 +3,7 @@ import { __ } from '@wordpress/i18n';
 // The at-limit copy is shared with the Library's disabled-upload tooltip and
 // its at-limit drop notice, so every surface describes the cap identically.
 export const FREE_TIER_AT_LIMIT_MESSAGE = __(
-	'You’ve reached the free plan’s 1-video limit. Upgrade to upload more.',
+	'You’ve reached the free plan’s 10-video limit. Upgrade to upload more.',
 	'jetpack-videopress-pkg'
 );
 

@@ -51,7 +51,7 @@ describe( 'useFreeTier + useUpload integration', () => {
 			if ( parse === false ) {
 				return {
 					headers: {
-						get: ( key: string ) => ( key === 'X-WP-Total' ? '0' : '0' ),
+						get: ( key: string ) => ( key === 'X-WP-Total' ? '9' : '0' ),
 					},
 					json: async () => [],
 				};
@@ -71,18 +71,18 @@ describe( 'useFreeTier + useUpload integration', () => {
 		const { result: freeTier } = renderHook( () => useFreeTier(), { wrapper } );
 		const { result: uploader } = renderHook( () => useUpload(), { wrapper } );
 
-		// Wait until the free-tier query has settled with 0 server videos.
-		await waitFor( () => expect( freeTier.current.videoCount ).toBe( 0 ) );
+		// Wait until the free-tier query has settled with 9 server videos.
+		await waitFor( () => expect( freeTier.current.videoCount ).toBe( 9 ) );
 		expect( freeTier.current.isAtLimit ).toBe( false );
 
 		act( () => {
 			uploader.current.startUpload( new File( [ 'x' ], 'a.mp4', { type: 'video/mp4' } ) );
 		} );
 
-		// 0 completed (server) + 1 in-flight (shared queue) = 1; free tier
-		// limit = 1 → at limit. The observer instance sees the upload via
+		// 9 completed (server) + 1 in-flight (shared queue) = 10; free tier
+		// limit = 10 → at limit. The observer instance sees the upload via
 		// the shared window store.
-		await waitFor( () => expect( freeTier.current.videoCount ).toBe( 1 ) );
+		await waitFor( () => expect( freeTier.current.videoCount ).toBe( 10 ) );
 		expect( freeTier.current.isAtLimit ).toBe( true );
 	} );
 } );

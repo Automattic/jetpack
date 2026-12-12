@@ -68,7 +68,7 @@ To get unlimited videos with a total storage of up to 1 TB, upgrade to the paid 
 Jetpack’s video player for WordPress is included in the Jetpack Pro and Jetpack Complete plans.
 
 ### Is there a storage limit?
-The free plan has a limit of 1 video and 1 GB.
+The free plan has a limit of 10 videos and 1 GB, with playback up to 1080p.
 
 The paid plan has a storage limit of 1 TB.
 
