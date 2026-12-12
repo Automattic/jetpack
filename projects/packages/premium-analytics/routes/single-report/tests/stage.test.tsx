@@ -28,6 +28,8 @@ let mockDashboardProps: {
 const mockNavigate = jest.fn();
 const mockChangeDateRange = jest.fn();
 const mockApplyDateRange = jest.fn();
+const mockChangeComparison = jest.fn();
+const mockChangeInterval = jest.fn();
 type AnySummary = EntitySummary & Record< string, unknown >;
 const mockUseSummary = jest.fn< AnySummary, [ string ] >();
 let mockAdapters: Record< string, ReportPageAdapter > = {};
@@ -99,6 +101,21 @@ const CLIP_PAGE = {
 	preferences_scope: 'jetpack-premium-analytics/clip-detail',
 };
 
+// A page that declares the compared period and the bucket beside its window.
+const TREND_PAGE = {
+	...VIDEO_PAGE,
+	id: 'demo/trend',
+	path: 'trend',
+	label: 'Trend',
+	controls: [
+		{ id: 'reportParams', type: 'jpa/report-params' },
+		{ id: 'comparison', type: 'jpa/report-comparison' },
+		{ id: 'interval', type: 'jpa/report-interval' },
+	],
+	reports_page: null,
+	preferences_scope: 'jetpack-premium-analytics/trend-detail',
+};
+
 // A page whose ids are slugs: the stage hands the adapter and the next URL the string as it came.
 const RECAP_PAGE = {
 	...VIDEO_PAGE,
@@ -131,6 +148,8 @@ jest.mock( '@jetpack-premium-analytics/routing', () => ( {
 			replaceRange: () => {},
 			onChange: mockChangeDateRange,
 			onApply: mockApplyDateRange,
+			onComparisonChange: mockChangeComparison,
+			onIntervalChange: mockChangeInterval,
 			timeZone: 'UTC',
 			interval: 'day',
 			intervalOptions: [ 'day', 'week' ],
@@ -181,11 +200,59 @@ function MockDateControl( { data, onChange }: DataFormControlProps< ControlItem 
 	);
 }
 
-// The field type registry is the dashboard's; the test attaches the control itself.
+/**
+ * Stands in for the `jpa/report-comparison` control: one pick, written beside the window.
+ *
+ * @param {DataFormControlProps< ControlItem >} props - The props.
+ * @return The control.
+ */
+function MockComparisonControl( { data, onChange }: DataFormControlProps< ControlItem > ) {
+	const comparePreviousPeriod = useCallback(
+		() =>
+			onChange( {
+				reportParams: {
+					...data.reportParams,
+					comp: '1',
+					compare_from: '2026-05-16',
+					compare_to: '2026-05-31',
+					compare_preset: 'previous-period',
+				},
+			} ),
+		[ data.reportParams, onChange ]
+	);
+
+	return <button onClick={ comparePreviousPeriod }>Compare to the previous period</button>;
+}
+
+/**
+ * Stands in for the `jpa/report-interval` control: one pick, written beside the window.
+ *
+ * @param {DataFormControlProps< ControlItem >} props - The props.
+ * @return The control.
+ */
+function MockIntervalControl( { data, onChange }: DataFormControlProps< ControlItem > ) {
+	const chartByWeeks = useCallback(
+		() => onChange( { reportParams: { ...data.reportParams, interval: 'week' } } ),
+		[ data.reportParams, onChange ]
+	);
+
+	return <button onClick={ chartByWeeks }>Chart by weeks</button>;
+}
+
+// The field type registry is the dashboard's; the test attaches each control itself.
 jest.mock( '@jetpack-premium-analytics/fields', () => ( {
 	...jest.requireActual( '@jetpack-premium-analytics/fields' ),
 	resolveFieldTypes: ( fields: Array< Record< string, unknown > > ) =>
-		fields.map( field => ( { ...field, Edit: MockDateControl } ) ),
+		fields.map( field => {
+			if ( field.type === 'jpa/report-comparison' ) {
+				return { ...field, Edit: MockComparisonControl };
+			}
+
+			return {
+				...field,
+				Edit: field.type === 'jpa/report-interval' ? MockIntervalControl : MockDateControl,
+			};
+		} ),
 } ) );
 
 jest.mock( '@wordpress/core-data', () => ( {
@@ -376,7 +443,7 @@ describe( 'single-report stage', () => {
 			value: {
 				premium_analytics: {
 					has_videopress: true,
-					single_report_pages: [ VIDEO_PAGE, POST_PAGE, CLIP_PAGE, RECAP_PAGE ],
+					single_report_pages: [ VIDEO_PAGE, POST_PAGE, CLIP_PAGE, RECAP_PAGE, TREND_PAGE ],
 				},
 				user: { current_user: { capabilities: {} } },
 			},
@@ -627,14 +694,88 @@ describe( 'single-report stage', () => {
 		);
 	} );
 
-	// A single-report page offers no comparison: the control hides Compare and `WidgetRoot` strips
-	// the params. This asserts the page's declaration.
-	it( 'declares no comparison for the widgets it renders', () => {
+	// Without the control `WidgetRoot` strips the compared period a hand-edited URL carries.
+	it( 'declares no comparison for the widgets of a page without the control', () => {
 		mockSummary( { title: 'Launch recap' } );
 
 		render( stage() );
 
 		expect( screen.getByText( 'Scope offers no comparison' ) ).toBeInTheDocument();
+	} );
+
+	describe( 'a page that declares the compared period and the bucket', () => {
+		beforeEach( () => {
+			mockParams = { kind: 'trend', id: '42' };
+			mockAdapters = { trend: mockAdapters.video };
+			mockSummary( { title: 'Launch recap' } );
+		} );
+
+		it( 'declares the comparison for the widgets it renders', () => {
+			render( stage() );
+
+			expect( screen.getByText( 'Scope offers comparison' ) ).toBeInTheDocument();
+		} );
+
+		// The previous period of a plan limited to the last week lies outside what it shows.
+		it( 'offers no comparison where the plan has no room for one', () => {
+			const scriptData = window.JetpackScriptData;
+			Object.defineProperty( window, 'JetpackScriptData', {
+				configurable: true,
+				value: {
+					...scriptData,
+					premium_analytics: {
+						...scriptData?.premium_analytics,
+						plan_date_limited_sections: [ 'traffic' ],
+						plan_gates: {
+							tier: 'free',
+							locked_features: {
+								'recent-7-days': { description: '', support_url: '', upgrade_url: '' },
+							},
+							locked_widget_types: {},
+						},
+					},
+				},
+			} );
+
+			try {
+				render( stage() );
+
+				expect( screen.getByText( 'Scope offers no comparison' ) ).toBeInTheDocument();
+				expect(
+					screen.queryByRole( 'button', { name: 'Compare to the previous period' } )
+				).not.toBeInTheDocument();
+				expect( screen.getByRole( 'button', { name: 'Chart by weeks' } ) ).toBeInTheDocument();
+			} finally {
+				Object.defineProperty( window, 'JetpackScriptData', {
+					configurable: true,
+					value: scriptData,
+				} );
+			}
+		} );
+
+		it( 'applies the compared period its control commits, and leaves the window alone', async () => {
+			render( stage() );
+			await userEvent.click(
+				screen.getByRole( 'button', { name: 'Compare to the previous period' } )
+			);
+
+			expect( mockChangeComparison ).toHaveBeenCalledTimes( 1 );
+			const [ range, presetId ] = mockChangeComparison.mock.calls[ 0 ];
+			expect( range.from.getTime() ).toBe( Date.UTC( 2026, 4, 16 ) );
+			expect( range.to.getTime() ).toBe( Date.UTC( 2026, 4, 31 ) );
+			expect( presetId ).toBe( 'previous-period' );
+			expect( mockChangeDateRange ).not.toHaveBeenCalled();
+			expect( mockApplyDateRange ).not.toHaveBeenCalled();
+		} );
+
+		it( 'applies the bucket its control commits, and leaves the window alone', async () => {
+			render( stage() );
+			await userEvent.click( screen.getByRole( 'button', { name: 'Chart by weeks' } ) );
+
+			expect( mockChangeInterval ).toHaveBeenCalledWith( 'week' );
+			expect( mockChangeDateRange ).not.toHaveBeenCalled();
+			expect( mockApplyDateRange ).not.toHaveBeenCalled();
+		} );
 	} );
 
 	// The control is a DataForm field, so the host's attention reaches it through the scope.

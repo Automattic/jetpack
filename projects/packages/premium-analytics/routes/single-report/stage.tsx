@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { AnalyticsQueryClientProvider, ReportScopeProvider } from '@jetpack-premium-analytics/data';
+import { AnalyticsQueryClientProvider } from '@jetpack-premium-analytics/data';
 import { StatsErrorBoundary } from '@jetpack-premium-analytics/error-reporting';
 import { useParams } from '@wordpress/route';
 /**
@@ -53,10 +53,7 @@ export function stage(): JSX.Element {
 	return (
 		<StatsErrorBoundary>
 			<AnalyticsQueryClientProvider>
-				{ /* No compared period on this page, whatever a hand-edited URL carries. */ }
-				<ReportScopeProvider offersComparison={ false }>
-					<SingleReport />
-				</ReportScopeProvider>
+				<SingleReport />
 			</AnalyticsQueryClientProvider>
 		</StatsErrorBoundary>
 	);

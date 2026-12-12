@@ -7,6 +7,7 @@ export {
 	processHierarchyLevels,
 	withHierarchyContext,
 } from './dataviews-drilldown-native';
+export { DateComparisonDropdown } from './date-comparison-dropdown';
 export {
 	DateFiltersPanel,
 	type DateFiltersPanelProps,
@@ -41,6 +42,7 @@ export {
 export { StaleDataNotice } from './stale-data-notice';
 export { StatsBreadcrumbs, type StatsBreadcrumbsProps } from './stats-breadcrumbs';
 export { StatsTierSlider } from './stats-tier-slider';
+export { useComparisonDatePresets } from './use-comparison-date-presets';
 export { usePaginatedView, type PaginatedView } from './use-paginated-view';
 export { ROW_BATCH_SIZE, useRowBatches } from './use-row-batches';
 export { WidgetGridAnimation, type WidgetGridAnimationProps } from './widget-grid-animation';

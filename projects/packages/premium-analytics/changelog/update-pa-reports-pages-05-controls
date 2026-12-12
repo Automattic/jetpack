@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Reports: Add the `jpa/report-comparison` and `jpa/report-interval` field types, so a report page declares its compared period and its chart interval among its controls (widget SDK 2.5.0).

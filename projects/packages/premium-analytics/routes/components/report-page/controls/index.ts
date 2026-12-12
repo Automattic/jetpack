@@ -1,1 +1,6 @@
-export { buildControlFields, type ControlsItem } from './controls';
+export {
+	buildControlFields,
+	getEditedControl,
+	hasComparisonControl,
+	type ControlsItem,
+} from './controls';
