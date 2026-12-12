@@ -9,6 +9,8 @@ use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Proposals\Proposals;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Proposals\Proposals_Preview;
+use Automattic\Jetpack\Jetpack_Mu_Wpcom\Proposals\Proposals_REST_Controller;
+use Automattic\Jetpack\Status\Host;
 
 Feature_Flags::register(
 	Proposals::FLAG,
@@ -33,6 +35,11 @@ function jetpack_proposals_init(): void {
 	if ( ! Constants::is_true( 'IS_WPCOM' ) ) {
 		add_filter( 'option_jetpack_sync_settings_post_types_blacklist', array( Proposals::class, 'exclude_from_sync' ) );
 		add_filter( 'default_option_jetpack_sync_settings_post_types_blacklist', array( Proposals::class, 'exclude_from_sync' ) );
+	}
+
+	// Simple sites call Proposals in-process; WordPress.com reaches Atomic sites through these routes.
+	if ( ( new Host() )->is_woa_site() ) {
+		add_action( 'rest_api_init', array( Proposals_REST_Controller::class, 'register_routes' ) );
 	}
 
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Presence check only.
