@@ -6,6 +6,8 @@ const WIDTH = 88;
 const HEIGHT = 20;
 const STROKE_WIDTH = 1.5;
 const CACHE_TTL = 5 * 60 * 1000;
+// Premium Analytics' Traffic summary fires it after saving a chart type.
+const CHART_TYPE_CHANGE_EVENT = 'jetpack-stats-chart-type-change';
 
 /**
  * Fetch daily views and visitors, reusing a copy from the last few minutes so moving between pages doesn't refetch.
@@ -93,12 +95,13 @@ function monotonePath( ys, h ) {
 }
 
 /**
- * Draw the admin bar sparkline: a line with a fading fill under it, in the link's text color.
+ * Draw a sparkline: a line with a fading fill under it, in the text color, stretched to fit.
  *
- * @param {HTMLElement} el     - Where the sparkline renders.
- * @param {number[]}    values - Daily values, oldest first.
+ * @param {HTMLElement} el         - Where the sparkline renders.
+ * @param {number[]}    values     - Daily values, oldest first.
+ * @param {string}      gradientId - A page-unique ID for its fill.
  */
-function drawSparkline( el, values ) {
+function drawSparkline( el, values, gradientId ) {
 	const min = Math.min( ...values );
 	const range = Math.max( ...values ) - min || 1;
 	const inset = STROKE_WIDTH / 2;
@@ -108,11 +111,11 @@ function drawSparkline( el, values ) {
 	const line = monotonePath( ys, WIDTH / ( values.length - 1 ) );
 
 	el.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 ${ WIDTH } ${ HEIGHT }" preserveAspectRatio="none" focusable="false">
-		<defs><linearGradient id="jp-stats-admin-bar-fill" x1="0" y1="0" x2="0" y2="1">
+		<defs><linearGradient id="${ gradientId }" x1="0" y1="0" x2="0" y2="1">
 			<stop offset="0" stop-color="currentColor" stop-opacity="0.5"/>
 			<stop offset="1" stop-color="currentColor" stop-opacity="0"/>
 		</linearGradient></defs>
-		<path d="${ line }L${ WIDTH },${ HEIGHT }L0,${ HEIGHT }Z" fill="url(#jp-stats-admin-bar-fill)"/>
+		<path d="${ line }L${ WIDTH },${ HEIGHT }L0,${ HEIGHT }Z" fill="url(#${ gradientId })"/>
 		<path d="${ line }" fill="none" stroke="currentColor" stroke-width="${ STROKE_WIDTH }" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
 	</svg>`;
 }
@@ -120,15 +123,16 @@ function drawSparkline( el, values ) {
 /**
  * Draw daily values as a row of bars, scaled to the busiest day.
  *
- * @param {HTMLElement} el     - The bars container.
- * @param {number[]}    values - Daily values, oldest first.
+ * @param {HTMLElement} el        - The bars container.
+ * @param {number[]}    values    - Daily values, oldest first.
+ * @param {string}      className - The class each bar gets.
  */
-function drawBars( el, values ) {
+function drawBars( el, values, className ) {
 	const max = Math.max( ...values, 1 );
 	el.replaceChildren(
 		...values.map( ( value, index ) => {
 			const bar = document.createElement( 'span' );
-			bar.className = 'jp-stats-admin-bar-panel__bar';
+			bar.className = className;
 			bar.style.blockSize = `${ Math.max( ( value / max ) * 100, 4 ) }%`;
 			bar.style.setProperty( '--jp-stats-bar-index', index );
 			return bar;
@@ -137,12 +141,36 @@ function drawBars( el, values ) {
 }
 
 /**
- * Fill in the sparkline and the hover panel from the visits the host supplied, or fetch them.
+ * The browser storage key the Stats traffic chart saves its chart type under, per site.
+ *
+ * @param {number} blogId - The WordPress.com blog ID.
+ * @return {string} The key.
+ */
+function chartTypeKey( blogId ) {
+	return `jetpack_stats_chart_type_${ blogId }`;
+}
+
+/**
+ * The chart type the viewer last picked on this site's Stats traffic chart, which defaults to bars.
+ *
+ * @param {number} blogId - The WordPress.com blog ID the choice is saved under.
+ * @return {string} 'bar' or 'line'.
+ */
+function readChartType( blogId ) {
+	try {
+		return window.localStorage.getItem( chartTypeKey( blogId ) ) === 'line' ? 'line' : 'bar';
+	} catch {
+		return 'bar';
+	}
+}
+
+/**
+ * Fill in the toolbar chart and the hover panel from the visits the host supplied, or fetch them.
  */
 function init() {
 	const chartEl = document.getElementById( 'jetpack-stats-admin-bar-chart' );
 	const panelEl = document.getElementById( 'jetpack-stats-admin-bar-panel' );
-	const { restUrl, nonce, days, visits } = window.jetpackStatsAdminBar ?? {};
+	const { restUrl, nonce, days, visits, blogId } = window.jetpackStatsAdminBar ?? {};
 
 	if ( ! chartEl || ! panelEl ) {
 		return;
@@ -175,10 +203,30 @@ function init() {
 				el.title = format( total );
 			};
 
-			drawSparkline( chartEl, views );
+			const panelChartEl = panelEl.querySelector( '.jp-stats-admin-bar-panel__bars' );
+			const drawCharts = () => {
+				const isLine = readChartType( blogId ) === 'line';
+				chartEl.classList.toggle( 'is-bars', ! isLine );
+				panelChartEl.classList.toggle( 'is-line', isLine );
+				if ( isLine ) {
+					drawSparkline( chartEl, views, 'jp-stats-admin-bar-fill' );
+					drawSparkline( panelChartEl, views, 'jp-stats-admin-bar-panel-fill' );
+				} else {
+					drawBars( chartEl, views, 'jp-stats-admin-bar-chart__bar' );
+					drawBars( panelChartEl, views, 'jp-stats-admin-bar-panel__bar' );
+				}
+			};
+			drawCharts();
+			// Follow a switch on the Stats page in this window, or in another tab.
+			window.addEventListener( CHART_TYPE_CHANGE_EVENT, drawCharts );
+			window.addEventListener( 'storage', event => {
+				// A null key means another tab cleared storage.
+				if ( event.key === null || event.key === chartTypeKey( blogId ) ) {
+					drawCharts();
+				}
+			} );
 			// The visible label stands in while loading and after a failure.
 			linkEl.querySelector( '.jp-stats-admin-bar-label' ).classList.add( 'screen-reader-text' );
-			drawBars( panelEl.querySelector( '.jp-stats-admin-bar-panel__bars' ), views );
 			showMetric( 'views', views );
 			showMetric( 'visitors', visitors );
 		} )

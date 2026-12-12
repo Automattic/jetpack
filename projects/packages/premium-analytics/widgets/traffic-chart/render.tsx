@@ -17,13 +17,14 @@ import {
 	type ReportParamsFieldAttributes,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 /**
  * Internal dependencies
  */
 import { useNoPublishedPosts } from '../use-no-published-posts';
 import { usePreviousPeriodShown } from '../use-previous-period-shown';
 import { trafficIntervalExtension } from './interval-extension';
+import { saveStatsV1ChartType } from './stats-v1-chart-type';
 import styles from './style.module.css';
 import useTrafficChart from './use-traffic-chart';
 import { TRAFFIC_PERIODS, defaultChartType } from './widget';
@@ -166,6 +167,14 @@ function TrafficChartInner( { chartType, interval }: TrafficChartInnerProps ) {
 }
 
 export default function TrafficChart( { attributes = {}, setError }: TrafficChartWidgetProps ) {
+	const savedChartType = attributes.chartType;
+	// The admin bar's Stats chart reads this browser's copy, which can lag the layout's choice.
+	useEffect( () => {
+		if ( savedChartType ) {
+			saveStatsV1ChartType( savedChartType );
+		}
+	}, [ savedChartType ] );
+
 	return (
 		<WidgetRoot attributes={ attributes } setError={ setError } options={ { from: '/' } }>
 			<TrafficChartInner
