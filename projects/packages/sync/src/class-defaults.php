@@ -346,7 +346,7 @@ class Defaults {
 		'is_main_network'                   => array( __CLASS__, 'is_multi_network' ),
 		'is_multi_site'                     => 'is_multisite',
 		'is_version_controlled'             => array( 'Automattic\\Jetpack\\Sync\\Functions', 'is_version_controlled' ),
-		'locale'                            => 'get_locale',
+		'locale'                            => array( 'Automattic\\Jetpack\\Sync\\Functions', 'get_site_locale' ),
 		'main_network_site'                 => array( 'Automattic\\Jetpack\\Connection\\Urls', 'main_network_site_url' ),
 		'main_network_site_wpcom_id'        => array( 'Automattic\\Jetpack\\Sync\\Functions', 'main_network_site_wpcom_id' ),
 		'paused_plugins'                    => array( 'Automattic\\Jetpack\\Sync\\Functions', 'get_paused_plugins' ),

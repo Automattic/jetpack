@@ -97,7 +97,7 @@ class Table_Checksum_Usermeta extends Table_Checksum_Users {
 						);
 					}
 					// Explicitly check that locale is not same as site locale.
-					if ( ! empty( $user_object->locale ) && get_locale() !== $user_object->locale ) {
+					if ( ! empty( $user_object->locale ) && Sync\Functions::get_site_locale() !== $user_object->locale ) {
 						$checksum_entry += crc32(
 							implode(
 								'#',
