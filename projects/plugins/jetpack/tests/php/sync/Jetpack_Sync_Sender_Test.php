@@ -1,6 +1,7 @@
 <?php
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Sync\Actions;
 use Automattic\Jetpack\Sync\Dedicated_Sender;
 use Automattic\Jetpack\Sync\Defaults;
 use Automattic\Jetpack\Sync\Lock;
@@ -634,6 +635,16 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 		Constants::clear_single_constant( 'JETPACK_SYNC_READ_ONLY' );
 
 		$this->assertTrue( is_wp_error( $response ) );
+	}
+
+	/**
+	 * A Retry-After time left in the object cache with no option row must not block Sync.
+	 */
+	public function test_do_sync_ignores_retry_after_left_in_object_cache() {
+		wp_cache_set( Actions::RETRY_AFTER_PREFIX . 'sync', microtime( true ) - 60, 'options' );
+
+		self::factory()->post->create();
+		$this->assertTrue( $this->sender->do_sync() );
 	}
 
 	/**

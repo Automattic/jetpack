@@ -369,8 +369,8 @@ class Actions {
 		$dedicated_sync_lock_expires_name = $dedicated_sync_lock_option_name . '_expires';
 
 		$debug['debug_details']['sync_locks'] = array(
-			'retry_time_sync'                       => get_option( self::RETRY_AFTER_PREFIX . 'sync' ),
-			'retry_time_full_sync'                  => get_option( self::RETRY_AFTER_PREFIX . 'full_sync' ),
+			'retry_time_sync'                       => \Jetpack_Options::get_raw_option( self::RETRY_AFTER_PREFIX . 'sync', false ),
+			'retry_time_full_sync'                  => \Jetpack_Options::get_raw_option( self::RETRY_AFTER_PREFIX . 'full_sync', false ),
 			'next_sync_time_sync'                   => self::$sender->get_next_sync_time( 'sync' ),
 			'next_sync_time_full_sync'              => self::$sender->get_next_sync_time( 'full_sync' ),
 			'queue_locked_sync'                     => $queue->is_locked(),
@@ -525,10 +525,10 @@ class Actions {
 			// Adhere to Retry-After headers.
 		if ( false !== $retry_after_header ) {
 			if ( (int) $retry_after_header > 0 ) {
-				update_option( self::RETRY_AFTER_PREFIX . $queue_id, microtime( true ) + (int) $retry_after_header, false );
+				\Jetpack_Options::update_raw_option( self::RETRY_AFTER_PREFIX . $queue_id, microtime( true ) + (int) $retry_after_header );
 			} else {
 				// if unexpected value default to 3 minutes.
-				update_option( self::RETRY_AFTER_PREFIX . $queue_id, microtime( true ) + 180, false );
+				\Jetpack_Options::update_raw_option( self::RETRY_AFTER_PREFIX . $queue_id, microtime( true ) + 180 );
 			}
 		}
 
@@ -541,7 +541,7 @@ class Actions {
 			$error = $response;
 			if ( false === $retry_after_header ) {
 				// We received a non standard response from WP.com, lets backoff from sending requests for 1 minute.
-				update_option( self::RETRY_AFTER_PREFIX . $queue_id, microtime( true ) + 60, false );
+				\Jetpack_Options::update_raw_option( self::RETRY_AFTER_PREFIX . $queue_id, microtime( true ) + 60 );
 			}
 			// Record Sync Errors.
 			$error_log = get_option( self::ERROR_LOG_PREFIX . $queue_id, array() );
@@ -1215,8 +1215,8 @@ class Actions {
 		delete_option( Sender::NEXT_SYNC_TIME_OPTION_NAME . '_full_sync' );
 		delete_option( Sender::NEXT_SYNC_TIME_OPTION_NAME . '_full-sync-enqueue' );
 		// Retry after locks.
-		delete_option( self::RETRY_AFTER_PREFIX . 'sync' );
-		delete_option( self::RETRY_AFTER_PREFIX . 'full_sync' );
+		\Jetpack_Options::delete_raw_option( self::RETRY_AFTER_PREFIX . 'sync' );
+		\Jetpack_Options::delete_raw_option( self::RETRY_AFTER_PREFIX . 'full_sync' );
 		// Dedicated sync locks.
 		$dedicated_sync_lock_option         = Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_OPTION_NAME;
 		$dedicated_sync_lock_expires_option = $dedicated_sync_lock_option . '_expires';
