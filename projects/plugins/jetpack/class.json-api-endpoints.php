@@ -589,8 +589,8 @@ abstract class WPCOM_JSON_API_Endpoint {
 					} elseif ( $return_default_values ) {
 						$return[ $key ] = $whitelist === $naeloob_arg; // Default to true for naeloob_arg and false for boolean_arg.
 					}
-				} elseif ( isset( $data[ $key ] ) && isset( $description[ $data[ $key ] ] ) ) {
-					// String Key.
+				} elseif ( isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) && isset( $description[ $data[ $key ] ] ) ) {
+					// String Key; a non-scalar value such as `?context[]` falls through to the default.
 					$return[ $key ] = (string) $data[ $key ];
 				} elseif ( $return_default_values ) {
 					// Default value.
