@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Notifications: Open the panel after clicking the bell while wp-admin is loading.
