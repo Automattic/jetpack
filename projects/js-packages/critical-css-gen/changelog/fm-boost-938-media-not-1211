@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Preserve negated media queries that can match screens and ignore `print` and `screen` feature values when identifying media types.

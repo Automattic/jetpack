@@ -230,7 +230,7 @@ export class StyleAST {
 	}
 
 	/**
-	 * Remove media queries that only apply to print.
+	 * Remove media queries that cannot match screens.
 	 */
 	pruneMediaQueries(): void {
 		csstree.walk( this.ast, {
@@ -546,41 +546,30 @@ export class StyleAST {
 	 * @return {boolean} true if the media query is relevant to screens.
 	 */
 	static isUsefulMediaQuery( mediaQueryNode: csstree.MediaQuery ): boolean {
-		// Find media types.
-		let lastIdentifierNot = false;
-		const mediaTypes = {};
-		csstree.walk( mediaQueryNode, {
-			visit: 'Identifier',
-			enter: node => {
-				const identifier = csstree.keyword( node.name ).name;
+		const children = mediaQueryNode.children.toArray();
+		const first = children[ 0 ];
+		const modifier = first?.type === 'Identifier' ? csstree.keyword( first.name ).name : '';
+		const negated = modifier === 'not';
+		const typeIndex = negated || modifier === 'only' ? 1 : 0;
+		const type = children[ typeIndex ];
 
-				if ( identifier === 'not' ) {
-					lastIdentifierNot = true;
-					return;
-				}
-
-				if ( validMediaTypes.includes( identifier ) ) {
-					mediaTypes[ identifier ] = ! lastIdentifierNot;
-				}
-
-				lastIdentifierNot = false;
-			},
-		} );
-
-		// If no media types specified, assume screen.
-		if ( Object.keys( mediaTypes ).length === 0 ) {
+		if ( type?.type !== 'Identifier' ) {
 			return true;
 		}
 
-		// If 'screen' or 'all' explicitly specified, use those (preference screen).
-		for ( const mediaType of [ 'screen', 'all' ] ) {
-			if ( Object.prototype.hasOwnProperty.call( mediaTypes, mediaType ) ) {
-				return mediaTypes[ mediaType ];
-			}
+		const mediaType = csstree.keyword( type.name ).name;
+		if ( ! validMediaTypes.includes( mediaType ) ) {
+			return true;
 		}
 
-		// If any other media type specified, only true if 'not'. e.g.: 'not print'.
-		return Object.values( mediaTypes ).some( value => ! value );
+		const matchesScreen = mediaType === 'screen' || mediaType === 'all';
+		if ( ! negated ) {
+			return matchesScreen;
+		}
+
+		// Negation applies to the whole query, so a condition can make it match screens.
+		const hasCondition = children.length > typeIndex + 1;
+		return ! matchesScreen || hasCondition;
 	}
 
 	/**
