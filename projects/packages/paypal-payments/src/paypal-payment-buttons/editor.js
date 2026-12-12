@@ -13,6 +13,7 @@ import metadata from './block.json';
 import deprecated from './deprecated';
 import edit, { API_MANAGED_BUTTONS_FLAG } from './edit';
 import PayPalIcon from './icon';
+import { isUnavailable, watchForUnavailable } from './utils/paypal-unavailable';
 import { registerSaveSync } from './utils/register-save-sync';
 import './editor.scss';
 
@@ -23,5 +24,8 @@ registerJetpackBlockFromMetadata( metadata, {
 	deprecated,
 } );
 
+// Every block leaves the API-managed editor once a PayPal request says live PayPal is off.
+watchForUnavailable();
+
 // API-managed payments are created, updated and deleted with the post.
-registerSaveSync( () => hasFeatureFlag( API_MANAGED_BUTTONS_FLAG ) );
+registerSaveSync( () => hasFeatureFlag( API_MANAGED_BUTTONS_FLAG ) && ! isUnavailable() );
