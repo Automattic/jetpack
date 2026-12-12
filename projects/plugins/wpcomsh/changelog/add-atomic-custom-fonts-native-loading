@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Custom Fonts: Add support for native font loading on Atomic.
