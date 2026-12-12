@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\PremiumAnalytics;
 
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Status\Host;
 
@@ -18,6 +19,11 @@ use Automattic\Jetpack\Status\Host;
 final class AI_Traffic {
 
 	const FLAG = 'jetpack-stats-ai-tab';
+
+	/**
+	 * WordPress.com feature that turns the AI tab on for a site, so a beta list can live on WordPress.com.
+	 */
+	const FEATURE = 'stats-ai-tab';
 
 	/**
 	 * Filter through which the availability of the AI and bot traffic surfaces is resolved.
@@ -50,13 +56,22 @@ final class AI_Traffic {
 	}
 
 	/**
+	 * Whether the site has the AI tab turned on, by its flag or by a WordPress.com feature.
+	 *
+	 * @return bool
+	 */
+	private static function is_turned_on() {
+		return Feature_Flags::is_enabled( self::FLAG ) || Current_Plan::supports( self::FEATURE );
+	}
+
+	/**
 	 * Whether the reader gets the AI and bot traffic surfaces.
 	 *
 	 * @return bool
 	 */
 	public static function is_available() {
 		// Outside the filter, which answers only whether the site has the data.
-		if ( ! Capabilities::current_user_can_view_stats() || ! Feature_Flags::is_enabled( self::FLAG ) ) {
+		if ( ! Capabilities::current_user_can_view_stats() || ! self::is_turned_on() ) {
 			return false;
 		}
 

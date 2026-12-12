@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\PremiumAnalytics;
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Status\Cache;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -1341,7 +1342,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 	}
 
 	/**
-	 * The AI tab needs its flag, a site with edge data, and a reader who may see Stats.
+	 * The AI tab needs its flag or WordPress.com feature, a site with edge data, and a reader who may see Stats.
 	 *
 	 * @dataProvider provide_ai_section_availability
 	 *
@@ -1349,11 +1350,15 @@ class Dashboard_Section_Test extends BaseTestCase {
 	 * @param bool $vip      Whether the site is a VIP site.
 	 * @param bool $is_admin Whether the reader is an administrator.
 	 * @param bool $expected Whether the tab is offered.
+	 * @param bool $feature  Whether the site's plan from WordPress.com has the AI tab feature.
 	 */
 	#[DataProvider( 'provide_ai_section_availability' )]
-	public function test_ai_section_availability( $flag, $vip, $is_admin, $expected ) {
+	public function test_ai_section_availability( $flag, $vip, $is_admin, $expected, $feature = false ) {
 		if ( $flag ) {
 			add_filter( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG, '__return_true' );
+		}
+		if ( $feature ) {
+			Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( AI_Traffic::FEATURE ) ) ) ) );
 		}
 		Constants::set_constant( 'WPCOM_IS_VIP_ENV', $vip );
 		if ( $is_admin ) {
@@ -1366,6 +1371,9 @@ class Dashboard_Section_Test extends BaseTestCase {
 			$this->assertSame( $expected, in_array( 'analytics/ai', $this->available_section_ids(), true ) );
 		} finally {
 			remove_all_filters( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG );
+			// Storing a new plan also drops Current_Plan's per-request cache.
+			Current_Plan::update_from_site_record( array( 'plan' => array() ) );
+			delete_option( 'jetpack_active_plan' );
 		}
 	}
 
@@ -1380,6 +1388,8 @@ class Dashboard_Section_Test extends BaseTestCase {
 			'flag on without edge data'        => array( true, false, true, false ),
 			'flag on, VIP site, administrator' => array( true, true, true, true ),
 			'flag on, VIP site, logged out'    => array( true, true, false, false ),
+			'feature on a VIP site'            => array( false, true, true, true, true ),
+			'feature without edge data'        => array( false, false, true, false, true ),
 		);
 	}
 
