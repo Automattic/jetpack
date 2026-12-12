@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Draw the admin menu logo at the size of WordPress's own menu icons on WordPress 7.2 and later, and keep it vertically centered in the folded and mobile menus.

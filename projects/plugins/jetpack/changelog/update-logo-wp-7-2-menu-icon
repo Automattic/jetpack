@@ -1,0 +1,4 @@
+Significance: patch
+Type: compat
+
+Admin menu: Shrink the Jetpack menu icon to match the other menu icons on WordPress 7.2 and later, and center it vertically in the folded and mobile menus.
