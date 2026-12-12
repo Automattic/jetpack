@@ -1311,16 +1311,8 @@ class WPCOM_Features {
 			self::WPCOM_HOSTING_TRIAL_PLANS,
 		),
 
-		/*
-		 * REPUBLICIZE
-		 *
-		 * Active for:
-		 * - Simple and Atomic sites with Premium or up plan.
-		 * - Jetpack sites with Premium or up plan, or a Jetpack Social plan.
-		 */
 		self::REPUBLICIZE                       => array(
-			self::WP_P2_PLUS_MONTHLY,
-			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
+			self::WPCOM_ALL_SITES,
 			self::JETPACK_ALL_SITES,
 		),
 		self::SCAN                              => array(
