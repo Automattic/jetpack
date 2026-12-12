@@ -124,6 +124,7 @@ class Odyssey_Config_Data_Test extends Stats_TestCase {
 		$this->assertTrue( $site['options']['has_stats_settings'] );
 		$this->assertFalse( $site['capabilities']['view_stats'] );
 		$this->assertArrayHasKey( 'manage_options', $site['capabilities'] );
+		$this->assertArrayHasKey( 'install_plugins', $site['capabilities'] );
 		$this->assertStringContainsString( '"meta":{}', wp_json_encode( $site, JSON_UNESCAPED_SLASHES ) );
 	}
 
