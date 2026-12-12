@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Instagram widget: Cache the token status check so front-end page renders no longer make a request to WordPress.com each time.
