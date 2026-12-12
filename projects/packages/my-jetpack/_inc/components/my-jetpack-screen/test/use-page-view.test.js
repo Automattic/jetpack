@@ -1,6 +1,10 @@
 import { renderHook } from '@testing-library/react';
+import useRedBubbleQuery from '../../../data/use-red-bubble-query';
+import useSimpleQuery from '../../../data/use-simple-query';
 import useAnalytics from '../../../hooks/use-analytics';
 import usePageView from '../use-page-view';
+
+jest.mock( '../../../data/use-simple-query' );
 
 const recordEvent = jest.fn();
 const LOADED = {
@@ -128,6 +132,24 @@ describe( 'usePageView', () => {
 				'jetpack_myjetpack_page_view',
 				{ red_bubble_alerts: 'backup-failure', tab_name: 'overview', previous_tab: null },
 			],
+		] );
+	} );
+
+	it( 'records one view across re-renders when the alerts fail to load', () => {
+		useSimpleQuery.mockReturnValue( { data: undefined, isLoading: false, isError: true } );
+		const { rerender } = renderHook( () => {
+			const { data, isLoading, isError } = useRedBubbleQuery();
+			usePageView( 'overview', {
+				redBubbleAlerts: data,
+				isRedBubbleAlertsLoading: isLoading,
+				isRedBubbleAlertsError: isError,
+			} );
+		} );
+		rerender();
+		rerender();
+
+		expect( recordEvent.mock.calls ).toEqual( [
+			[ 'jetpack_myjetpack_page_view', { tab_name: 'overview', previous_tab: null } ],
 		] );
 	} );
 } );
