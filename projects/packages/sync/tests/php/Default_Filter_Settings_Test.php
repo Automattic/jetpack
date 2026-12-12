@@ -76,6 +76,30 @@ class Default_Filter_Settings_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that the subheading meta keys the Reader subtitle reads are synced.
+	 *
+	 * @param string $meta_key The post meta key.
+	 *
+	 * @dataProvider data_provider_subtitle_meta_keys
+	 */
+	#[DataProvider( 'data_provider_subtitle_meta_keys' )]
+	public function test_post_meta_whitelist_includes_subtitle_keys( $meta_key ) {
+		$this->assertContains( $meta_key, Defaults::$post_meta_whitelist );
+	}
+
+	/**
+	 * Data provider for the test_post_meta_whitelist_includes_subtitle_keys test.
+	 *
+	 * @return array An array containing the meta keys.
+	 */
+	public static function data_provider_subtitle_meta_keys() {
+		return array(
+			'MediaNews Group' => array( 'subheadline' ),
+			'Newspack'        => array( 'newspack_post_subtitle' ),
+		);
+	}
+
+	/**
 	 * Tests the get_all_filters_default_settings method.
 	 */
 	public function test_get_all_filters_default_settings() {
