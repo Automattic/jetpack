@@ -43,14 +43,19 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_rules' ),
-					'permission_callback' => array( $this, 'can_read' ),
+					'permission_callback' => array( $this, 'can_manage' ),
 				),
 				array(
 					'methods'             => 'PUT',
 					'callback'            => array( $this, 'update_rules' ),
-					'permission_callback' => array( $this, 'can_edit' ),
+					'permission_callback' => array( $this, 'can_manage' ),
 					'args'                => array(
-						'rules' => array(
+						'revision' => array(
+							'type'        => 'string',
+							'required'    => true,
+							'description' => __( 'The revision returned with the rules being replaced.', 'jetpack' ),
+						),
+						'rules'    => array(
 							'type'              => 'array',
 							'required'          => true,
 							'validate_callback' => static function ( $rules ) {
@@ -64,32 +69,12 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 	}
 
 	/**
-	 * Administrators can read rules on any plan, so the settings card can show rules left after a downgrade.
+	 * Administrators can read and remove rules on any plan, so rules left after a downgrade stay manageable.
 	 *
 	 * @return bool
 	 */
-	public function can_read() {
+	public function can_manage() {
 		return current_user_can( 'manage_options' );
-	}
-
-	/**
-	 * Changing rules needs an administrator on an eligible WordPress.com plan.
-	 *
-	 * @return bool|WP_Error
-	 */
-	public function can_edit() {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			return false;
-		}
-		self::load();
-		if ( ! Jetpack_Memberships_Paywall_Rules::user_can_edit() ) {
-			return new WP_Error(
-				'paywall_rules_plan_required',
-				__( 'Paywall rules need a WordPress.com Business plan or higher.', 'jetpack' ),
-				array( 'status' => 403 )
-			);
-		}
-		return true;
 	}
 
 	/**
@@ -99,23 +84,80 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 	 */
 	public function get_rules() {
 		self::load();
-		return rest_ensure_response( Jetpack_Memberships_Paywall_Rules::get() );
+		return $this->respond( Jetpack_Memberships_Paywall_Rules::conflicts( Jetpack_Memberships_Paywall_Rules::get() ) );
 	}
 
 	/**
 	 * Replace all rules.
 	 *
-	 * @param WP_REST_Request $request Request with the full list of rules.
+	 * @param WP_REST_Request $request Request with the full list of rules and the revision it replaces.
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function update_rules( $request ) {
 		self::load();
+		// Two saves in the same instant can both pass this check; only an atomic write in SQL would stop that.
+		if ( Jetpack_Memberships_Paywall_Rules::revision() !== $request['revision'] ) {
+			return new WP_Error(
+				'paywall_rules_changed',
+				__( 'The paywall rules changed since you loaded them. Reload them and try again.', 'jetpack' ),
+				array( 'status' => 409 )
+			);
+		}
+
 		$rules = Jetpack_Memberships_Paywall_Rules::sanitize( $request['rules'] );
 		if ( is_wp_error( $rules ) ) {
 			return $rules;
 		}
+
+		$stored = Jetpack_Memberships_Paywall_Rules::get();
+		$kept   = array_filter( $stored, fn( $rule ) => in_array( $rule, $rules, true ) );
+		if ( array_values( $kept ) !== $rules && ! Jetpack_Memberships_Paywall_Rules::plan_allows_editing() ) {
+			return new WP_Error(
+				'paywall_rules_plan_required',
+				__( 'Adding or changing paywall rules needs a WordPress.com Business plan or higher. You can still remove rules.', 'jetpack' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		$without_name = static fn( $rule ) => array_diff_key( $rule, array( 'name' => true ) );
+		$unchanged    = array_map( $without_name, $stored );
+		$conflicts    = Jetpack_Memberships_Paywall_Rules::conflicts( $rules );
+		foreach ( $conflicts as list( $a, $b ) ) {
+			if ( in_array( $without_name( $rules[ $a ] ), $unchanged, true ) && in_array( $without_name( $rules[ $b ] ), $unchanged, true ) ) {
+				continue;
+			}
+			return new WP_Error(
+				'paywall_rules_currency_conflict',
+				/* translators: 1, 2: names of paywall rules. */
+				sprintf( __( '"%1$s" and "%2$s" cover the same posts but name plans in different currencies. Change which posts they cover, or pick plans in one currency.', 'jetpack' ), $rules[ $a ]['name'], $rules[ $b ]['name'] ),
+				array(
+					'status' => 400,
+					'rules'  => array( $a, $b ),
+				)
+			);
+		}
+
 		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, $rules, false );
-		return rest_ensure_response( Jetpack_Memberships_Paywall_Rules::get() );
+		if ( Jetpack_Memberships_Paywall_Rules::get() !== $rules ) {
+			return new WP_Error( 'paywall_rules_not_saved', __( 'The paywall rules could not be saved.', 'jetpack' ), array( 'status' => 500 ) );
+		}
+		return $this->respond( $conflicts );
+	}
+
+	/**
+	 * The stored rules, with their revision and conflicts.
+	 *
+	 * @param array[] $conflicts Pairs of conflicting rule positions.
+	 * @return WP_REST_Response
+	 */
+	private function respond( $conflicts ) {
+		return rest_ensure_response(
+			array(
+				'revision'  => Jetpack_Memberships_Paywall_Rules::revision(),
+				'rules'     => Jetpack_Memberships_Paywall_Rules::get(),
+				'conflicts' => $conflicts,
+			)
+		);
 	}
 
 	/**
