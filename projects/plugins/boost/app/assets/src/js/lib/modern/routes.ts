@@ -8,7 +8,9 @@
 
 import {
 	getSubpage,
+	isBoostPage,
 	LOCATION_CHANGE_EVENT,
+	LOCATION_EVENTS,
 	splitHash,
 } from '../../../../../../_inc/runtime-contract';
 import type { Subpage, Tab } from '../../../../../../_inc/runtime-contract';
@@ -125,14 +127,14 @@ export function notifyLocationChange(): void {
 }
 
 /**
- * Navigate to a URL without a reload.
+ * Navigate to a URL without a reload. Does nothing while the current URL is another admin page's.
  *
  * @param url             - Destination.
  * @param options         - Navigation options.
  * @param options.replace - Replace the current entry instead of pushing one.
  */
 export function navigateTo( url: string, options: { replace?: boolean } = {} ): void {
-	if ( url === window.location.href ) {
+	if ( url === window.location.href || ! isBoostPage() ) {
 		return;
 	}
 
@@ -143,4 +145,37 @@ export function navigateTo( url: string, options: { replace?: boolean } = {} ): 
 	}
 
 	notifyLocationChange();
+}
+
+/**
+ * Navigate now, or once the admin shell shows Boost's page again if another dashboard is showing.
+ *
+ * @param url                - Builds the destination; called on Boost's page, as the URL helpers read the current one.
+ * @param options            - Navigation options.
+ * @param options.replace    - Replace the current entry instead of pushing one.
+ * @param options.stillWants - Whether a navigation that waited still applies to the route Boost came back on.
+ * @return Cancels a navigation that is still waiting.
+ */
+export function navigateOnBoostPage(
+	url: () => string,
+	options: { replace?: boolean; stillWants?: () => boolean } = {}
+): () => void {
+	if ( isBoostPage() ) {
+		navigateTo( url(), options );
+		return () => {};
+	}
+	const retry = () => {
+		if ( ! isBoostPage() ) {
+			return;
+		}
+		stop();
+		if ( options.stillWants?.() ?? true ) {
+			// Replace: pushing from Back's popstate would drop the Forward entries.
+			navigateTo( url(), { replace: true } );
+		}
+	};
+	const stop = () => LOCATION_EVENTS.forEach( event => window.removeEventListener( event, retry ) );
+
+	LOCATION_EVENTS.forEach( event => window.addEventListener( event, retry ) );
+	return stop;
 }

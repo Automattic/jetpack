@@ -168,6 +168,7 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 	getSiteType: jest.fn( () => 'jetpack' ),
 	getAdminUrl: jest.fn( ( p: string ) => `https://example.com/wp-admin/${ p }` ),
 	isSimpleSite: jest.fn( () => false ),
+	isWoASite: jest.fn( () => false ),
 } ) );
 
 jest.mock( '../src/settings/script-data', () => ( {
@@ -179,7 +180,7 @@ jest.mock( '../src/settings/script-data', () => ( {
 } ) );
 
 import analytics from '@automattic/jetpack-analytics';
-import { isSimpleSite } from '@automattic/jetpack-script-data';
+import { isSimpleSite, isWoASite } from '@automattic/jetpack-script-data';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { getNewsletterScriptData } from '../src/settings/script-data';
 import { SubscriptionsSection } from '../src/settings/sections/subscriptions-section';
@@ -393,5 +394,85 @@ describe( 'SubscriptionsSection — Action Bar toggle', () => {
 		// eslint-disable-next-line testing-library/prefer-user-event
 		fireEvent.click( screen.getByRole( 'checkbox', { name: LABEL } ) );
 		expect( onChange ).toHaveBeenCalledWith( { wpcom_hide_action_bar: false } );
+	} );
+} );
+
+describe( 'SubscriptionsSection — Post-comment subscribe modal toggle', () => {
+	const LABEL = /Enable subscription pop-up for commenters/;
+
+	beforeEach( () => {
+		jest.clearAllMocks();
+		( isSimpleSite as jest.Mock ).mockReturnValue( false );
+		( isWoASite as jest.Mock ).mockReturnValue( false );
+	} );
+
+	it.each( [
+		{
+			name: 'is hidden on self-hosted Jetpack sites even when Comments is active',
+			simple: false,
+			woa: false,
+			data: { comments: true, jetpack_verbum_subscription_modal: true },
+		},
+		{
+			name: 'is hidden on Atomic (WoA) sites when the Comments module is inactive',
+			simple: false,
+			woa: true,
+			data: { comments: false, jetpack_verbum_subscription_modal: true },
+		},
+		{
+			name: 'is hidden on WordPress.com Simple when Verbum commenting is disabled',
+			simple: true,
+			woa: false,
+			data: { enable_verbum_commenting: false, jetpack_verbum_subscription_modal: true },
+		},
+	] )( '$name', ( { simple, woa, data } ) => {
+		( isSimpleSite as jest.Mock ).mockReturnValue( simple );
+		( isWoASite as jest.Mock ).mockReturnValue( woa );
+		renderSection( { data: buildData( data ) } );
+		expect( screen.queryByRole( 'checkbox', { name: LABEL } ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		{
+			name: 'renders checked on Atomic (WoA) when Comments is active and the option is on',
+			simple: false,
+			woa: true,
+			data: { comments: true, jetpack_verbum_subscription_modal: true },
+		},
+		{
+			name: 'renders checked on WordPress.com Simple when Verbum commenting is enabled',
+			simple: true,
+			woa: false,
+			data: { enable_verbum_commenting: true, jetpack_verbum_subscription_modal: true },
+		},
+	] )( '$name', ( { simple, woa, data } ) => {
+		( isSimpleSite as jest.Mock ).mockReturnValue( simple );
+		( isWoASite as jest.Mock ).mockReturnValue( woa );
+		renderSection( { data: buildData( data ) } );
+		expect( screen.getByRole( 'checkbox', { name: LABEL } ) ).toBeChecked();
+	} );
+
+	it( 'renders unchecked on Atomic (WoA) when Comments is active and the option is off', () => {
+		( isWoASite as jest.Mock ).mockReturnValue( true );
+		renderSection( {
+			data: buildData( { comments: true, jetpack_verbum_subscription_modal: false } ),
+		} );
+		expect( screen.getByRole( 'checkbox', { name: LABEL } ) ).not.toBeChecked();
+	} );
+
+	it.each( [
+		[ 'off', true, false ],
+		[ 'on', false, true ],
+	] )( 'stages the updated value when toggled %s', ( _, initial, next ) => {
+		( isWoASite as jest.Mock ).mockReturnValue( true );
+		const onChange = jest.fn();
+		renderSection( {
+			data: buildData( { comments: true, jetpack_verbum_subscription_modal: initial } ),
+			onChange,
+		} );
+		// user-event is not a dependency of this package.
+		// eslint-disable-next-line testing-library/prefer-user-event
+		fireEvent.click( screen.getByRole( 'checkbox', { name: LABEL } ) );
+		expect( onChange ).toHaveBeenCalledWith( { jetpack_verbum_subscription_modal: next } );
 	} );
 } );
