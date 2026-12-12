@@ -35,6 +35,7 @@ describe( 'createRequestError', () => {
 
 		assert.equal( error.message, 'Error setting up your site. HTTP 403.' );
 		assert.equal( error.response.code, 'site_inaccessible_403' );
+		assert.equal( error.name, 'ApiError' );
 	} );
 
 	it( 'uses the fallback message when the response was not JSON', () => {
@@ -42,6 +43,7 @@ describe( 'createRequestError', () => {
 
 		assert.equal( error.message, 'Site registration failed.' );
 		assert.equal( error.response, undefined );
+		assert.equal( error.name, 'JsonParseError' );
 	} );
 } );
 

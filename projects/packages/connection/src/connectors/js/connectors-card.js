@@ -28,6 +28,7 @@ import {
 	DisconnectDialog,
 	DisconnectUserDialog,
 	getProtectedOwnerConfirmationCopy,
+	getRegistrationErrorCode,
 	getRegistrationErrorDisplay,
 	getTracksIdentity,
 	IdentityCrisis,
@@ -244,7 +245,7 @@ async function apiRequest( endpoint, { method = 'GET', body = null, fallbackErro
 	try {
 		response = await window.fetch( apiRoot + endpoint, options );
 	} catch {
-		throw new Error( errorMessage );
+		throw Object.assign( new Error( errorMessage ), { name: 'FetchNetworkError' } );
 	}
 
 	if ( ! response.ok ) {
@@ -300,7 +301,9 @@ async function startConnectionFlow( siteRegistered ) {
 		);
 		const authorizeUrl = authData?.authorizeUrl || authData;
 		if ( typeof authorizeUrl !== 'string' || ! authorizeUrl ) {
-			throw new Error( 'No authorization URL received' );
+			throw Object.assign( new Error( 'No authorization URL received' ), {
+				name: 'missing_authorize_url',
+			} );
 		}
 		window.location.href = decorateAuthUrl( authorizeUrl );
 		return;
@@ -318,7 +321,9 @@ async function startConnectionFlow( siteRegistered ) {
 	} );
 
 	if ( ! result?.authorizeUrl ) {
-		throw new Error( 'No authorization URL received' );
+		throw Object.assign( new Error( 'No authorization URL received' ), {
+			name: 'missing_authorize_url',
+		} );
 	}
 
 	window.location.href = decorateAuthUrl( result.authorizeUrl );
@@ -1955,6 +1960,9 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 				)
 			);
 			setIsConnecting( false );
+			track( CONNECTION_EVENTS?.registrationError, {
+				error_code: getRegistrationErrorCode?.( err ) ?? 'unknown',
+			} );
 		}
 	};
 

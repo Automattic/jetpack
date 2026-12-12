@@ -71,6 +71,7 @@ export { getReconnectErrorMessage } from './helpers/get-reconnect-error-message.
 export { formatSiteAddress } from './helpers/format-site-address.ts';
 export * from './helpers/site-words.ts';
 export { getTracksIdentity, initializeTracksIdentity } from './helpers/tracks-identity.ts';
+/** @typedef {import('./helpers/connection-tracking.ts').ConnectionTrackingCallback} ConnectionTrackingCallback */
 export {
 	CONNECTION_EVENTS,
 	bumpConnectionStat,
