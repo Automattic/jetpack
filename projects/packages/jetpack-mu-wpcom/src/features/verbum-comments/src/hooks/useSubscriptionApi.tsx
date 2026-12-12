@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'preact/hooks';
 import wpcomRequest from 'wpcom-proxy-request';
 import { VerbumSignals } from '../state';
 import { SubscriptionDetails, EmailPostsChange, EmailSubscriptionResponse } from '../types';
+import { buildEmailPostsSubscriptionBody } from './subscription-request-body';
 
 const getSubscriptionDetails = async () => {
 	const { siteId } = VerbumComments;
@@ -68,15 +69,13 @@ export default function useSubscriptionApi() {
 
 	const setEmailPostsSubscription = async function ( change: EmailPostsChange ) {
 		let response: EmailSubscriptionResponse | undefined;
+		const body = buildEmailPostsSubscriptionBody( change, VerbumComments.postId );
 		if ( change.type === 'frequency' ) {
 			response = await wpcomRequest< EmailSubscriptionResponse >( {
 				path: `/read/site/${ siteId }/post_email_subscriptions/update`,
 				apiVersion: '1.2',
 				method: 'POST',
-				body: {
-					delivery_frequency: change.value,
-					track_source: change.trackSource,
-				},
+				body,
 			} );
 		} else if ( change.type === 'subscribe' ) {
 			response = await wpcomRequest< EmailSubscriptionResponse >( {
@@ -85,9 +84,7 @@ export default function useSubscriptionApi() {
 				}/`,
 				apiVersion: '1.2',
 				method: 'POST',
-				body: {
-					track_source: change.trackSource,
-				},
+				body,
 			} );
 		}
 

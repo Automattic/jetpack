@@ -403,6 +403,13 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 		$post_access_level = \Jetpack_Memberships::get_post_access_level();
 
+		$post_id = 0;
+		if ( in_the_loop() ) {
+			$post_id = (int) get_the_ID();
+		} elseif ( is_singular() ) {
+			$post_id = (int) get_queried_object_id();
+		}
+
 		if ( self::is_wpcom() && ! self::wpcom_has_status_message() ) {
 			global $current_blog;
 
@@ -476,6 +483,9 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 					<input type="hidden" name="source" value="<?php echo esc_url( $referer ); ?>"/>
 					<input type="hidden" name="sub-type" value="<?php echo esc_attr( $source ); ?>"/>
 					<input type="hidden" name="redirect_fragment" value="<?php echo esc_attr( $form_id ); ?>"/>
+					<?php if ( $post_id > 0 ) { ?>
+						<input type="hidden" name="post_id" value="<?php echo esc_attr( (string) $post_id ); ?>"/>
+					<?php } ?>
 					<?php wp_nonce_field( 'blogsub_subscribe_' . $current_blog->blog_id, '_wpnonce', false ); ?>
 					<button type="submit"
 						<?php if ( ! empty( $submit_button_classes ) ) { ?>
@@ -561,6 +571,9 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 						<input type="hidden" name="source" value="<?php echo esc_url( $referer ); ?>"/>
 						<input type="hidden" name="sub-type" value="<?php echo esc_attr( $source ); ?>"/>
 						<input type="hidden" name="redirect_fragment" value="<?php echo esc_attr( $form_id ); ?>"/>
+						<?php if ( $post_id > 0 ) { ?>
+							<input type="hidden" name="post_id" value="<?php echo esc_attr( (string) $post_id ); ?>"/>
+						<?php } ?>
 						<?php wp_nonce_field( 'blogsub_subscribe_' . \Jetpack_Options::get_option( 'id' ) ); ?>
 						<button type="submit"
 							<?php if ( ! empty( $submit_button_classes ) ) { ?>

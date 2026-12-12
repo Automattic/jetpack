@@ -2187,4 +2187,171 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->assertSame( $should_queue, ! is_wp_error( $result ) );
 		$this->assertSame( $should_queue, ! empty( XMLRPC_Async_Call::$clients ) );
 	}
+
+	/**
+	 * Paywall subscribe blocks carry paywall_block or access_paywall as appSource.
+	 */
+	public function test_paywall_blocks_include_app_source() {
+		$paywall_post_id = self::factory()->post->create(
+			array(
+				'post_status'  => 'publish',
+				'post_content' => "Intro\n<!-- wp:jetpack/paywall /-->\nMembers only",
+			)
+		);
+		$access_post_id  = self::factory()->post->create(
+			array(
+				'post_status'  => 'publish',
+				'post_content' => 'Members only post without paywall block',
+			)
+		);
+
+		$this->go_to( get_permalink( $paywall_post_id ) );
+		$paywall_markup = \Automattic\Jetpack\Extensions\Subscriptions\get_paywall_blocks();
+
+		$this->go_to( get_permalink( $access_post_id ) );
+		$access_markup = \Automattic\Jetpack\Extensions\Subscriptions\get_paywall_blocks();
+
+		$this->assertStringContainsString( '"appSource":"paywall_block"', $paywall_markup );
+		$this->assertStringContainsString( '"appSource":"access_paywall"', $access_markup );
+	}
+
+	/**
+	 * Legacy subscription widget form outputs hidden post_id on singular posts and omits it elsewhere.
+	 */
+	public function test_widget_subscription_form_includes_post_id_on_singular_post() {
+		require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/views.php';
+
+		$post_id  = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		$instance = Jetpack_Subscriptions_Widget::defaults();
+
+		$this->go_to( get_permalink( $post_id ) );
+		ob_start();
+		Jetpack_Subscriptions_Widget::render_widget_subscription_form( array( 'widget_id' => 'test-1' ), $instance, '' );
+		$singular_html = ob_get_clean();
+
+		$this->go_to( home_url( '/' ) );
+		ob_start();
+		Jetpack_Subscriptions_Widget::render_widget_subscription_form( array( 'widget_id' => 'test-2' ), $instance, '' );
+		$home_html = ob_get_clean();
+
+		$this->assertStringContainsString( '<input type="hidden" name="post_id" value="' . $post_id . '"/>', $singular_html );
+		$this->assertStringNotContainsString( 'name="post_id"', $home_html );
+	}
+
+	/**
+	 * Comment-form blog subscribe carries comment_post_ID in XML-RPC extra_data while keeping post_id=0 for blog subscribe.
+	 */
+	public function test_comment_post_blog_subscribe_passes_post_id_in_extra_data() {
+		$post_id    = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		$comment_id = self::factory()->comment->create(
+			array(
+				'comment_post_ID'      => $post_id,
+				'comment_author_email' => 'commenter@example.com',
+				'comment_content'      => 'Nice post',
+				'comment_approved'     => 1,
+			)
+		);
+
+		XMLRPC_Async_Call::$clients = array();
+		$clients                    = array();
+		$cookie_handle              = \Patchwork\redefine( 'Jetpack_Subscriptions::set_cookies', \Patchwork\always( null ) );
+		$_REQUEST['subscribe_blog'] = 'subscribe';
+		try {
+			Jetpack_Subscriptions::init()->comment_subscribe_submit( $comment_id, '1' );
+			$clients = XMLRPC_Async_Call::$clients;
+		} finally {
+			unset( $_REQUEST['subscribe_blog'] );
+			if ( null !== $cookie_handle ) {
+				\Patchwork\restore( $cookie_handle );
+			}
+			XMLRPC_Async_Call::$clients = array();
+		}
+
+		$this->assertNotEmpty( $clients );
+		$client_group = reset( $clients );
+		$client       = reset( $client_group );
+		$this->assertCount( 1, $client->calls );
+		$call = $client->calls[0];
+		$this->assertSame( 'jetpack.subscribeToSite', $call['methodName'] );
+		$this->assertSame( 'commenter@example.com', $call['params'][0] );
+		$this->assertSame( 0, $call['params'][1] );
+		$extra_data = unserialize( $call['params'][2], array( 'allowed_classes' => false ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize
+		$this->assertSame( 'comment-form', $extra_data['source'] );
+		$this->assertSame( $post_id, $extra_data['post_id'] );
+	}
+
+	/**
+	 * Data provider for widget_submit post_id forwarding.
+	 *
+	 * @return array
+	 */
+	public static function widget_submit_post_id_provider() {
+		return array(
+			'public_post_forwarded'   => array( 'publish', true ),
+			'draft_post_omitted'      => array( 'draft', false ),
+			'missing_post_id_omitted' => array( null, false ),
+		);
+	}
+
+	/**
+	 * Legacy widget form submit forwards publicly viewable post_id in extra_data and omits missing or private ones.
+	 *
+	 * @dataProvider widget_submit_post_id_provider
+	 *
+	 * @param string|null $post_status    Post status to create, or null to omit post_id.
+	 * @param bool        $expect_post_id Whether post_id should be forwarded in extra_data.
+	 */
+	#[DataProvider( 'widget_submit_post_id_provider' )]
+	public function test_widget_submit_passes_post_id_in_extra_data( $post_status, $expect_post_id ) {
+		$blog_id = 4242;
+		$post_id = null === $post_status ? null : self::factory()->post->create( array( 'post_status' => $post_status ) );
+		\Jetpack_Options::update_option( 'id', $blog_id );
+
+		$captured         = array();
+		$subscribe_handle = \Patchwork\redefine(
+			'Jetpack_Subscriptions::subscribe',
+			function ( $email, $post_ids = 0, $async = true, $extra_data = array() ) use ( &$captured ) {
+				$captured[] = array(
+					'email'      => $email,
+					'post_ids'   => $post_ids,
+					'extra_data' => $extra_data,
+				);
+				return array( true );
+			}
+		);
+		$redirect_handle = \Patchwork\redefine( 'wp_safe_redirect', \Patchwork\always( true ) );
+
+		$nonce = wp_create_nonce( 'blogsub_subscribe_' . $blog_id );
+
+		try {
+			$_REQUEST['_wpnonce'] = $nonce;
+			$_REQUEST['email']    = 'widget@example.com';
+			if ( null !== $post_id ) {
+				$_REQUEST['post_id'] = (string) $post_id;
+			}
+			try {
+				Jetpack_Subscriptions::init()->widget_submit();
+			} catch ( \Automattic\RedefineExit\ExitException $e ) {
+				$this->assertSame( 0, $e->getCode() );
+			}
+		} finally {
+			unset( $_REQUEST['_wpnonce'], $_REQUEST['email'], $_REQUEST['post_id'] );
+			if ( null !== $subscribe_handle ) {
+				\Patchwork\restore( $subscribe_handle );
+			}
+			if ( null !== $redirect_handle ) {
+				\Patchwork\restore( $redirect_handle );
+			}
+			\Jetpack_Options::delete_option( 'id' );
+		}
+
+		'@phan-var array<int,array{email:string,post_ids:mixed,extra_data:array}> $captured';
+		$this->assertCount( 1, $captured );
+		$this->assertSame( 'widget', $captured[0]['extra_data']['source'] );
+		if ( $expect_post_id ) {
+			$this->assertSame( $post_id, $captured[0]['extra_data']['post_id'] );
+		} else {
+			$this->assertArrayNotHasKey( 'post_id', $captured[0]['extra_data'] );
+		}
+	}
 }

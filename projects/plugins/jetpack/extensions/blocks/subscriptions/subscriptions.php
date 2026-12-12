@@ -1819,7 +1819,15 @@ function get_paywall_blocks() {
 <!-- /wp:group -->';
 	}
 
-	$lock_svg = plugins_url( 'images/lock-paywall.svg', JETPACK__PLUGIN_FILE );
+	$lock_svg           = plugins_url( 'images/lock-paywall.svg', JETPACK__PLUGIN_FILE );
+	$post_id            = get_the_ID() ? get_the_ID() : get_queried_object_id();
+	$post_content       = $post_id ? (string) get_post_field( 'post_content', $post_id ) : '';
+	$paywall_block_name = defined( '\Automattic\Jetpack\Extensions\Paywall\BLOCK_NAME' )
+		? \Automattic\Jetpack\Extensions\Paywall\BLOCK_NAME
+		: 'jetpack/paywall';
+	$app_source         = Jetpack_Memberships::content_has_block( $paywall_block_name, $post_content )
+		? 'paywall_block'
+		: 'access_paywall';
 
 	return '
 <!-- wp:group {"style":{"border":{"width":"1px","radius":"4px"},"spacing":{"padding":{"top":"32px","bottom":"32px","left":"32px","right":"32px"}}},"borderColor":"primary","className":"jetpack-subscribe-paywall","layout":{"type":"constrained","contentSize":"400px"}} -->
@@ -1836,7 +1844,7 @@ function get_paywall_blocks() {
 <p class="has-text-align-center" style="margin-top:10px;margin-bottom:10px;font-size:14px">' . $subscribe_text . '</p>
 <!-- /wp:paragraph -->
 
-<!-- wp:jetpack/subscriptions {"borderRadius":50,"borderColor":"primary","className":"is-style-compact","isPaidSubscriber":' . ( $is_paid_subscriber ? 'true' : 'false' ) . '} /-->
+<!-- wp:jetpack/subscriptions {"borderRadius":50,"borderColor":"primary","className":"is-style-compact","appSource":"' . $app_source . '","isPaidSubscriber":' . ( $is_paid_subscriber ? 'true' : 'false' ) . '} /-->
 ' . $login_block . '
 </div>
 <!-- /wp:group -->
