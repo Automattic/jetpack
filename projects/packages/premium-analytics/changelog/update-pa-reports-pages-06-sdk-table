@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Reports: Export `WidgetDataTable` from the widget SDK (2.6.0), so a plugin's widget can draw a table.

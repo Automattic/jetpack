@@ -5,7 +5,7 @@
  * this package external.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars -- PoC: the contract gets precise types before the package is published. */
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactElement, ReactNode } from 'react';
 
 type AnyComponent = ComponentType< any >;
 
@@ -208,6 +208,76 @@ export type LocationsProps = {
 	maxRows?: number;
 	// What the widget shows, when that is not its title; the list is named "Chart: <title>" and the map "Map: <title>".
 	chartTitle?: string;
+};
+
+// Tables: the rows of a report in, with the search, the sort from a column's header and the states
+// handled. How many rows are on screen at a time is the kind's call.
+export declare function WidgetDataTable< Item >(
+	props: WidgetDataTableProps< Item >
+): ReactElement;
+// A column, as a DataViews field: the keys the kind reads. Not exported: the props carry it, as
+// `WidgetDataTableProps< Row >[ 'fields' ]`.
+type WidgetDataTableField< Item > = {
+	id: string;
+	label?: string;
+	// The column's heading; `label` by default.
+	header?: string | ReactElement;
+	// The DataViews type the value sorts and reads by; `media` for the image of the title column.
+	type?: 'text' | 'integer' | 'number' | 'date' | 'datetime' | 'media';
+	// `item[ id ]` by default.
+	getValue?: ( args: { item: Item } ) => any;
+	// The cell; the value as text by default.
+	render?: ( props: { item: Item } ) => ReactNode;
+	// The search matches this column.
+	enableGlobalSearch?: boolean;
+	// False for a column that does not sort from its header.
+	enableSorting?: boolean;
+	// Compares two values of the column; by `type` by default.
+	sort?: ( a: any, b: any, direction: 'asc' | 'desc' ) => number;
+};
+export type WidgetDataTableProps< Item > = {
+	// Every row of the report: the table searches and sorts them in the client.
+	data: Item[];
+	fields: WidgetDataTableField< Item >[];
+	// Stable id of a row.
+	getItemId: ( item: Item ) => string;
+	status: WidgetStatus;
+	// Omit for the generic message with a Retry bound to `status.refetch`.
+	error?: WidgetStateError;
+	// The view the table opens on.
+	initialView?: {
+		// The field of the first column, and the one drawn before it as its image.
+		titleField?: string;
+		mediaField?: string;
+		// The other columns, in order; every field by default.
+		fields?: string[];
+		sort?: { field: string; direction: 'asc' | 'desc' };
+		// Column styles by field id; the title column takes none.
+		layout?: {
+			styles?: Record<
+				string,
+				{
+					align?: 'start' | 'center' | 'end';
+					width?: string | number;
+					minWidth?: string | number;
+					maxWidth?: string | number;
+				}
+			>;
+		};
+	};
+	// Row actions; `isEligible` picks the rows that offer one.
+	actions?: Array< {
+		id: string;
+		label: string;
+		// The host's icon prop, loose until the contract types icons.
+		icon?: any;
+		// Drawn on the row rather than in its menu.
+		isPrimary?: boolean;
+		isEligible?: ( item: Item ) => boolean;
+		callback: ( items: Item[] ) => void;
+	} >;
+	// Accessible label of the search input.
+	searchLabel?: string;
 };
 
 // Promos: a promo card whose content region a script module draws. The card keeps the frame, the
