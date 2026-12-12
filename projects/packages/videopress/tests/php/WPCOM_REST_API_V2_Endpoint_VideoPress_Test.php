@@ -955,6 +955,67 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Data provider for test_meta_update_checks_the_guid_when_sent.
+	 *
+	 * @return array<string, array{?string, int}>
+	 */
+	public static function provide_meta_update_guids() {
+		return array(
+			'no guid'                  => array( null, 200 ),
+			'matching guid'            => array( 'aBcDeFgH', 200 ),
+			'another video guid'       => array( 'zYxWvU98', 400 ),
+			'same guid, other letters' => array( 'abcdefgh', 400 ),
+		);
+	}
+
+	/**
+	 * A guid sent with a meta update must be the attachment's own; an update without one still goes through.
+	 *
+	 * @param string|null $guid   Guid to send, or null to send none.
+	 * @param int         $status Expected HTTP status.
+	 * @dataProvider provide_meta_update_guids
+	 */
+	#[DataProvider( 'provide_meta_update_guids' )]
+	public function test_meta_update_checks_the_guid_when_sent( $guid, $status ) {
+		$user_id = $this->login_as( 'administrator' );
+		$this->mock_connection( $user_id );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$attachment_id = $this->create_videopress_attachment( 'aBcDeFgH', \VIDEOPRESS_PRIVACY::IS_PRIVATE, $user_id );
+
+		$sent   = false;
+		$reply  = function () use ( &$sent ) {
+			$sent = true;
+			return array(
+				'headers'  => array(),
+				'body'     => 'true',
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+				'cookies'  => array(),
+			);
+		};
+		$params = array(
+			'id'              => $attachment_id,
+			'privacy_setting' => \VIDEOPRESS_PRIVACY::IS_PUBLIC,
+		);
+		if ( null !== $guid ) {
+			$params['guid'] = $guid;
+		}
+		$request = new \WP_REST_Request( 'POST', self::ROUTE_META );
+		$request->set_header( 'content-type', 'application/json' );
+		$request->set_body( wp_json_encode( $params, JSON_UNESCAPED_SLASHES ) );
+
+		add_filter( 'pre_http_request', $reply );
+		$response = rest_get_server()->dispatch( $request );
+		remove_filter( 'pre_http_request', $reply );
+		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+
+		$this->assertSame( $status, $response->get_status() );
+		$this->assertSame( 200 === $status, $sent, 'Only an accepted update may reach WordPress.com.' );
+	}
+
+	/**
 	 * The poster read must stay closed to logged-out visitors.
 	 *
 	 * Per-video authorization alone does not close this route to anonymous

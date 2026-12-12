@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Imports: Restore plugin and theme folders named wp-admin or wp-includes, like ActivityPub's, instead of leaving them out.

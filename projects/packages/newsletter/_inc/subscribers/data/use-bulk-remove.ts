@@ -17,7 +17,7 @@ const ACTIVE_STATUSES: BulkRemoveJobStatus[] = [ 'queued', 'backing_up', 'removi
 
 /**
  * Whether a job is still working. A stalled job (no progress for an hour) still counts, so the
- * screen keeps polling and notices when it resumes.
+ * remove actions stay off until it ends.
  *
  * @param job - Job, or null.
  * @return True while the job is queued, backing up, removing or finishing.
@@ -52,39 +52,45 @@ export function shouldRetryBulkRemoveStatus(
 }
 
 /**
- * The current bulk removal, polled every 5 seconds while it runs. On load this picks up a
- * removal started earlier (or in another tab), so the progress notice comes back after a reload.
- * When a running job finishes, the subscriber list and details are refetched and `_finished` is
- * recorded.
+ * The current bulk removal, polled every 5 seconds while it runs and is not stalled. On load this
+ * picks up a removal started earlier (or in another tab), so the progress notice comes back after
+ * a reload. When a running job finishes, the subscriber list and details are refetched and
+ * `_finished` is recorded.
  *
- * The same response says whether the site can start a removal. WP.com turns owner removal on per
- * site, and a response without `enabled` counts as off, so the remove actions stay hidden.
+ * The same response says whether the site can start a removal. Anything but `enabled: true`
+ * counts as off, so the remove actions stay hidden.
  *
  * @param enabled    - Whether to fetch at all (false off the Subscribers tab).
  * @param onFinished - Called once when a job this screen saw running finishes.
  * @return The job (null when the site has none), whether it is still running, and whether the
  * site can start a removal.
  */
-export function useBulkRemoveStatus( enabled = true, onFinished?: ( job: BulkRemoveJob ) => void ) {
+export function useBulkRemoveStatus(
+	enabled: boolean,
+	onFinished?: ( job: BulkRemoveJob ) => void
+) {
 	const queryClient = useQueryClient();
 	const query = useQuery< BulkRemoveState, BulkRemoveError >( {
 		queryKey: BULK_REMOVE_QUERY_KEY,
 		queryFn: async () => {
 			const response = await fetchBulkRemoveStatus();
-			return { job: response.job ?? null, enabled: response.enabled === true };
+			return { job: response.job, enabled: response.enabled === true };
 		},
 		enabled,
-		refetchInterval: q => ( isBulkRemoveActive( q.state.data?.job ) ? POLL_MS : false ),
+		refetchInterval: q => {
+			const job = q.state.data?.job;
+			return isBulkRemoveActive( job ) && ! job?.stalled ? POLL_MS : false;
+		},
 		retry: shouldRetryBulkRemoveStatus,
-		// The shared client skips focus refetches; catch a removal started in another tab, but only
-		// when removal is on for the site or a job is running. After a failure that may pass, try
-		// again, so the remove actions can come back without a reload.
+		// The shared client skips focus refetches; catch a removal started in another tab or a stalled
+		// one that resumed, but only when removal is on for the site or a job is running. After a
+		// failure that may pass, try again, so the remove actions can come back without a reload.
 		refetchOnWindowFocus: q => {
 			const { data, error, status } = q.state;
 			if ( data?.enabled || isBulkRemoveActive( data?.job ) ) {
-				return 'always';
+				return true;
 			}
-			return status === 'error' && shouldRetryBulkRemoveStatus( 0, error ) ? 'always' : false;
+			return status === 'error' && shouldRetryBulkRemoveStatus( 0, error );
 		},
 	} );
 
@@ -123,7 +129,7 @@ export function useBulkRemoveStatus( enabled = true, onFinished?: ( job: BulkRem
 		}
 	}, [ job, isActive, queryClient ] );
 
-	return { job, isActive, isEnabled, isLoading: query.isLoading };
+	return { job, isActive, isEnabled };
 }
 
 export type BulkRemoveScope = 'all' | 'matching';
@@ -151,7 +157,7 @@ export function useStartBulkRemoveMutation() {
 				search: scope === 'all' ? '' : search,
 				expectedCount,
 			} );
-			return response.job ?? null;
+			return response.job;
 		},
 		onSuccess: async job => {
 			// A status response already in flight is older than this job, so it must not land after it.
@@ -232,7 +238,7 @@ export function useBulkRemoveCounts( {
 				search,
 			};
 			const [ all, paid ] = await Promise.all( [
-				fetchSubscribers( { ...params, filters: base.length ? base : [ 'all' ] } ),
+				fetchSubscribers( { ...params, filters: base } ),
 				// The paid filter combines with the others (AND), so this counts the paid matches.
 				base.includes( 'paid' )
 					? null

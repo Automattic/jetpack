@@ -1027,9 +1027,19 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		Utility::destroy_post_context( $current_post );
 	}
 
-	public function test_write_export_csv_escapes_formulas_in_responses() {
-		$current_post = Utility::create_post_context();
-		$post_ids     = array( Utility::create_legacy_feedback( array( '1_Name' => '=HYPERLINK("http://example.com")' ) ) );
+	public function test_write_export_csv_escapes_formulas_in_labels_and_responses() {
+		$current_post    = Utility::create_post_context();
+		$triggers        = array( '=', '+', '-', '@', "\t", "\r" );
+		$fields          = array( '1_Name' => 'Plain answer' );
+		$expected_header = array();
+		foreach ( $triggers as $i => $trigger ) {
+			// Labels are trimmed, so only answers can start with a tab or CR.
+			$label = trim( $trigger ) === '' ? "Label{$i}" : "{$trigger}Label{$i}";
+
+			$fields[ ( $i + 2 ) . "_{$label}" ] = "{$trigger}Answer{$i}";
+			$expected_header[ $i ]              = trim( $trigger ) === '' ? $label : "'{$label}";
+		}
+		$post_ids = array( Utility::create_legacy_feedback( $fields ) );
 
 		$plugin = Contact_Form_Plugin::init();
 		$output = fopen( 'php://memory', 'w+' );
@@ -1040,7 +1050,12 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		fclose( $output );
 
 		$this->assertSame( 1, $count );
-		$this->assertSame( '\'=HYPERLINK("http://example.com")', $row[ array_search( 'Name', $header, true ) ] );
+		$this->assertSame( 'Plain answer', $row[ array_search( 'Name', $header, true ) ] );
+		foreach ( $triggers as $i => $trigger ) {
+			$column = array_search( $expected_header[ $i ], $header, true );
+			$this->assertNotFalse( $column, 'Header has ' . wp_json_encode( $expected_header[ $i ], JSON_UNESCAPED_SLASHES ) . '.' );
+			$this->assertSame( "'{$trigger}Answer{$i}", $row[ $column ] );
+		}
 
 		Utility::destroy_post_context( $current_post );
 	}
@@ -1086,6 +1101,74 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 
 		$this->assertSame( 0, $count );
 		$this->assertSame( '', $csv );
+	}
+
+	public function test_export_to_gdrive_escapes_formulas_in_labels_and_responses() {
+		$current_post = Utility::create_post_context();
+		$feedback_id  = Utility::create_legacy_feedback( array( '1_=Label' => '=Answer' ) );
+		$user_id      = wp_insert_user(
+			array(
+				'user_login' => 'gdrive-exporter',
+				'user_pass'  => 'pass',
+				'role'       => 'administrator',
+			)
+		);
+		wp_set_current_user( $user_id );
+		\Jetpack_Options::update_option( 'id', 1234 );
+		\Jetpack_Options::update_option( 'user_tokens', array( $user_id => "key.secret.{$user_id}" ) );
+		\Jetpack_Options::update_option( 'blog_token', 'blog.secret' );
+		\Automattic\Jetpack\Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$_POST    = array(
+			'feedback_export_nonce_gdrive' => wp_create_nonce( 'feedback_export' ),
+			'selected'                     => array( $feedback_id ),
+		);
+		$_REQUEST = $_POST;
+
+		$sent_rows = null;
+		$capture   = function ( $preempt, $args, $url ) use ( &$sent_rows ) {
+			if ( str_contains( $url, '/google-drive/sheets' ) ) {
+				$body      = json_decode( $args['body'], true );
+				$sent_rows = is_array( $body ) ? $body['rows'] : null;
+			}
+			return array(
+				'response' => array( 'code' => 500 ),
+				'body'     => '',
+			);
+		};
+		$ids       = function ( $posts, $query ) use ( $feedback_id ) {
+			return 'feedback' === $query->get( 'post_type' ) ? array( $feedback_id ) : $posts;
+		};
+		$die       = function () {
+			return /** @return never */ static function () {
+				throw new \RuntimeException( 'wp_die' );
+			};
+		};
+		add_filter( 'pre_http_request', $capture, 10, 3 );
+		add_filter( 'posts_pre_query', $ids, 10, 2 );
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter( 'wp_die_ajax_handler', $die );
+		try {
+			ob_start();
+			Contact_Form_Plugin::init()->export_to_gdrive();
+		} catch ( \RuntimeException $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- wp_send_json() ends the request.
+		} finally {
+			ob_end_clean();
+			remove_filter( 'pre_http_request', $capture, 10 );
+			remove_filter( 'posts_pre_query', $ids, 10 );
+			remove_filter( 'wp_doing_ajax', '__return_true' );
+			remove_filter( 'wp_die_ajax_handler', $die );
+			$_POST    = array();
+			$_REQUEST = array();
+			wp_set_current_user( 0 );
+			\Jetpack_Options::delete_option( array( 'id', 'user_tokens', 'blog_token' ) );
+			\Automattic\Jetpack\Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+			Utility::destroy_post_context( $current_post );
+		}
+
+		$this->assertIsArray( $sent_rows );
+		$column = array_search( "'=Label", $sent_rows[0], true );
+		$this->assertNotFalse( $column );
+		$this->assertSame( "'=Answer", $sent_rows[1][ $column ] );
 	}
 
 	public function test_get_export_feedback_data_includes_fields_first_seen_in_a_later_batch() {

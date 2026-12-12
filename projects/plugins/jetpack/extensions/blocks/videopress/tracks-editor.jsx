@@ -19,6 +19,7 @@ import { useSelect } from '@wordpress/data';
 import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { upload } from '@wordpress/icons';
+import { isVideoPressGuid } from './guid';
 
 const DEFAULT_KIND = 'subtitles';
 
@@ -70,6 +71,10 @@ const shouldUseJetpackVideoFetch = () => {
  * @return {Promise} the api request promise
  */
 export const uploadTrackForGuid = ( track, guid ) => {
+	if ( ! isVideoPressGuid( guid ) ) {
+		return Promise.reject( new Error( __( 'Invalid video ID.', 'jetpack' ) ) );
+	}
+
 	if ( shouldUseJetpackVideoFetch() ) {
 		return window.videoPressUploadTrack(
 			guid,
@@ -105,7 +110,11 @@ export const uploadTrackForGuid = ( track, guid ) => {
  * @param {string} guid  - the video guid
  * @return {Promise} the api request promise.
  */
-const deleteTrackForGuid = ( track, guid ) => {
+export const deleteTrackForGuid = ( track, guid ) => {
+	if ( ! isVideoPressGuid( guid ) ) {
+		return Promise.reject( new Error( __( 'Invalid video ID.', 'jetpack' ) ) );
+	}
+
 	if ( shouldUseJetpackVideoFetch() ) {
 		return window.videoPressDeleteTrack( guid, track.kind, track.srcLang );
 	}
@@ -131,10 +140,12 @@ function TrackList( { tracks, onChange, guid } ) {
 	const onDeleteTrack = trackIndex => {
 		const trackToDelete = tracks[ trackIndex ];
 		setIsDeletingTrackIndex( trackIndex );
-		deleteTrackForGuid( trackToDelete, guid ).finally( () => {
-			onChange( tracks.filter( ( _track, index ) => index !== trackIndex ) );
-			setIsDeletingTrackIndex( -1 );
-		} );
+		deleteTrackForGuid( trackToDelete, guid )
+			.catch( () => {} )
+			.finally( () => {
+				onChange( tracks.filter( ( _track, index ) => index !== trackIndex ) );
+				setIsDeletingTrackIndex( -1 );
+			} );
 	};
 
 	let content;

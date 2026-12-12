@@ -99,9 +99,15 @@ function setUpPlaylist( autoplayNext = true, loop = false ): HTMLElement {
  *
  * @param origin - Message origin.
  * @param data   - Message payload.
+ * @param source - Sending window; defaults to the first playlist player's.
  */
-function postPlayerMessage( origin: string, data: Record< string, unknown > ) {
-	window.dispatchEvent( new MessageEvent( 'message', { origin, data } ) );
+function postPlayerMessage(
+	origin: string,
+	data: Record< string, unknown >,
+	source: Window = document.querySelector< HTMLIFrameElement >( '.videopress-playlist__iframe' )
+		?.contentWindow
+) {
+	window.dispatchEvent( new MessageEvent( 'message', { origin, data, source } ) );
 }
 
 describe( 'initPlaylistBlock', () => {
@@ -426,6 +432,19 @@ describe( 'initPlaylistBlock', () => {
 		expect( root.querySelector( '.videopress-playlist__select' ) ).not.toHaveClass( 'is-locked' );
 	} );
 
+	it( 'requests no live data for an entry with an invalid GUID', async () => {
+		const root = setUpPlaylist();
+		root.querySelector< HTMLElement >( '.videopress-playlist__select' ).dataset.guid = '..';
+		jest.mocked( global.fetch ).mockClear();
+
+		await hydratePlaylistMetadata( root );
+
+		expect( jest.mocked( global.fetch ).mock.calls ).toEqual( [
+			[ 'https://public-api.wordpress.com/rest/v1.1/videos/bbbbbbbb' ],
+			[ 'https://public-api.wordpress.com/rest/v1.1/videos/cccccccc' ],
+		] );
+	} );
+
 	it( 'shows the more-videos fade only while entries hide below the scroll', () => {
 		const root = setUpPlaylist();
 		const list = root.querySelector< HTMLElement >( '.videopress-playlist__list' );
@@ -474,5 +493,66 @@ describe( 'initPlaylistBlock', () => {
 		expect( iframe.src ).toBe( initialSrc );
 		expect( entries[ 1 ] ).not.toHaveClass( 'is-current' );
 		expect( entries[ 0 ] ).toHaveClass( 'is-current' );
+	} );
+
+	it.each( [
+		[ 'a javascript: URL', 'javascript:void(0)', 'wrapper', 'click' ],
+		[ 'a data: URL', 'data:text/html,hello', 'wrapper', 'click' ],
+		[ 'a relative URL', '/embed/zzzzzzzz', 'wrapper', 'click' ],
+		[ 'another https origin', 'https://example.com/embed/zzzzzzzz', 'wrapper', 'click' ],
+		[
+			'a VideoPress page that is not an embed',
+			'https://videopress.com/v/zzzzzzzz',
+			'wrapper',
+			'click',
+		],
+		[
+			'a blob: URL on the VideoPress origin',
+			'blob:https://videopress.com/embed/zzzzzzzz',
+			'wrapper',
+			'click',
+		],
+		[ 'an entry inside the block heading', 'javascript:void(0)', 'heading', 'click' ],
+		[ 'an ended event from another embed', EMBED_C, 'wrapper', 'message' ],
+	] )( 'leaves the player alone for %s', ( _label, embedUrl, placement, trigger ) => {
+		const extraEntry = `<button type="button" class="videopress-playlist__select is-current" data-guid="zzzzzzzz" data-embed-url="${ embedUrl }"></button>`;
+		const block = `
+			<figure class="wp-block-videopress-playlist videopress-playlist hide-player" data-autoplay-next="0" data-loop="0">
+				${ placement === 'heading' ? `<div class="videopress-playlist__heading">${ extraEntry }</div>` : '' }
+				<div class="videopress-playlist__body">
+					<div class="videopress-playlist__stage" hidden>
+						<div class="videopress-playlist__player"><iframe class="videopress-playlist__iframe" title="Video 1"></iframe></div>
+					</div>
+					<ol class="videopress-playlist__entries">
+						<li><button type="button" class="videopress-playlist__select" data-guid="aaaaaaaa" data-embed-url="${ EMBED_A }"></button></li>
+						<li><button type="button" class="videopress-playlist__select" data-guid="bbbbbbbb" data-embed-url="${ EMBED_B }"></button></li>
+					</ol>
+				</div>
+			</figure>
+		`;
+		document.body.innerHTML = `
+			${
+				placement === 'wrapper'
+					? `<div class="wp-block-videopress-playlist" data-autoplay-next="1">${ extraEntry }${ block }</div>`
+					: block
+			}
+			<iframe class="other-embed" title="Another video"></iframe>
+		`;
+		initAllPlaylistBlocks();
+
+		if ( trigger === 'click' ) {
+			document.querySelector< HTMLButtonElement >( '[data-guid="zzzzzzzz"]' ).click();
+		} else {
+			postPlayerMessage(
+				'https://videopress.com',
+				{ event: 'videopress_ended', id: 'zzzzzzzz' },
+				document.querySelector< HTMLIFrameElement >( '.other-embed' ).contentWindow
+			);
+		}
+
+		expect( document.querySelector( '.videopress-playlist__iframe' ) ).not.toHaveAttribute( 'src' );
+		expect( document.querySelector< HTMLElement >( '.videopress-playlist__stage' ).hidden ).toBe(
+			true
+		);
 	} );
 } );

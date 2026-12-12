@@ -166,7 +166,19 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 		$this->assertSame( 0, get_option( $option_name ) );
 	}
 
+	/**
+	 * On multisite, only a network administrator can change the allow list.
+	 */
+	private function use_network_administrator() {
+		if ( is_multisite() ) {
+			$user_id = self::factory()->user->create();
+			grant_super_admin( $user_id );
+			wp_set_current_user( $user_id );
+		}
+	}
+
 	public function test_update_protect_global_whitelist_is_deprecated_but_still_saves() {
+		$this->use_network_administrator();
 		$this->setExpectedDeprecated( 'jetpack/v4/settings' );
 
 		$request = new WP_REST_Request();
@@ -179,6 +191,7 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 	}
 
 	public function test_update_protect_global_whitelist_reports_invalid_ip() {
+		$this->use_network_administrator();
 		$this->setExpectedDeprecated( 'jetpack/v4/settings' );
 		update_option( 'jetpack_waf_ip_allow_list', '1.1.1.1' );
 

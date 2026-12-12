@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Format numbers in the site's full locale, so Traditional Chinese sites read 萬 instead of 万.

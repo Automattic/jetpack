@@ -117,3 +117,18 @@ describe( 'description chapter validation', () => {
 		).toBeInTheDocument();
 	} );
 } );
+
+describe( 'video ownership', () => {
+	it.each( [
+		[ 'unknown, locks the fields without the not-owned notice', null, true, false ],
+		[ 'denied, locks the fields and shows the not-owned notice', false, true, true ],
+		[ 'confirmed, unlocks the fields', true, false, false ],
+	] )( 'when ownership is %s', ( _, videoBelongToSite, isLocked, showsNotice ) => {
+		renderDetails( '', { videoBelongToSite } );
+
+		const fields = [ screen.getByLabelText( 'Title' ), screen.getByLabelText( 'Description' ) ];
+		expect( fields.map( field => field.matches( ':disabled' ) ) ).toEqual( [ isLocked, isLocked ] );
+		const notice = screen.queryByText( /not owned by this site/, { ignore: '.a11y-speak-region' } );
+		expect( notice !== null ).toBe( showsNotice );
+	} );
+} );

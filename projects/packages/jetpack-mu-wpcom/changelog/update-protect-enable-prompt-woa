@@ -1,4 +1,0 @@
-Significance: patch
-Type: changed
-
-Protect: On WoA, offer to turn the Protect page back on when a site with Scan has turned it off, instead of showing an access error.

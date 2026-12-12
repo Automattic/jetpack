@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Imports: Keep hex defaults of binary columns, like Wordfence's IP columns, valid in MySQL.

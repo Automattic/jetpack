@@ -98,6 +98,7 @@ class Shortcodes {
 		}
 
 		parse_str( $parsed['query'], $qargs );
+		$qargs = array_filter( $qargs, 'is_string' );
 
 		if ( ! isset( $qargs['v'] ) && ! isset( $qargs['list'] ) ) {
 			return false;

@@ -13,6 +13,7 @@ use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Monitor\Monitor;
 use Automattic\Jetpack\Protect\Sections\Firewall;
 use Automattic\Jetpack\Waf\REST_Controller as Waf_REST_Controller;
+use Automattic\Jetpack\Waf\Waf_Multisite;
 use Automattic\Jetpack\Waf\Waf_Runner;
 use WP_Error;
 use WP_REST_Request;
@@ -164,6 +165,12 @@ class Settings {
 		$patch = self::sanitize_ip_lists( (array) $request->get_json_params() );
 		if ( $patch instanceof WP_Error ) {
 			return $patch;
+		}
+		if ( class_exists( Waf_Multisite::class ) ) {
+			$patch = Waf_Multisite::filter_changes( $patch );
+			if ( $patch instanceof WP_Error ) {
+				return $patch;
+			}
 		}
 		$modules = new Modules();
 

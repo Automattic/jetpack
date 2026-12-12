@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Page Cache: Clear cached pages when content changes from WP-CLI or a system cron job.

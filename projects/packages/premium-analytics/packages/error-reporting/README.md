@@ -13,7 +13,7 @@ Every report carries one of four sources.
 - `error`: the window `error` event, installed by `installGlobalErrorHandlers()`.
 - `unhandledrejection`: the window `unhandledrejection` event, installed by the same call.
 
-The last two are dropped unless the stack has a frame inside a known dashboard script origin. A wp-admin page also runs other plugins' and browser extensions' scripts, and their errors are not ours to report.
+The last two are dropped unless the stack has a frame inside a known dashboard script origin. A wp-admin page also runs other plugins' and browser extensions' scripts, and their errors are not ours to report. A frame of ours is not always enough: see "Errors that are not ours" for the rejection an extension raises above our frames.
 
 ## The gate
 
@@ -49,10 +49,14 @@ The Premium Analytics package version travels in `properties.version`. The endpo
 
 ## Errors that are not ours
 
-Two kinds of crash are not a bug of ours. Both carry a tag so a search on this feature can exclude them.
+Three kinds of report are not a bug of ours, or may not be. Each carries a tag so a search on this feature can exclude it.
 
 A tab left open across a deploy asks for a module file that no longer exists. A widget module is reported from the resolver as `module`, and `React.lazy` then throws the same failure in render, where the dedupe drops the boundary's duplicate. A route chunk has no reporting call of its own and arrives as `unhandledrejection`, recognised by the script its message names rather than by a frame of ours. Both carry `chunk-load`, matched from the wordings that differ per browser and bundler, one of which only names the error rather than wording the message.
 
 The page then reloads, which is the fix for that case, because the reload is served the build that is deployed now. The report goes first and `keepalive` carries it through the navigation. One attempt per tab per minute is recorded in `sessionStorage`: a failure a reload cannot fix, such as a blocked CDN, reloads once and then stops rather than looping, and a tab whose store cannot be read or written does not reload at all, because nothing would be left to stop it. Calypso keeps the same flag in the URL, which does not port here: this dashboard's query string is its own state, rewritten on navigation and copied into any link a reader shares.
 
 A translation tool or an extension that reparents React-managed text nodes crashes the commit phase with a `NotFoundError` from `insertBefore`. Those carry `dom-interference`, and `properties.dom_interference` names the agents found, as one field rather than one per agent. The probes run only while a report is being built, and each keys on an artefact only Chromium and extension translators leave behind: Safari and Firefox translate in place with no marker, so an absent value means undetectable rather than absent.
+
+A report whose stack has a frame from a browser extension (`chrome-extension://`, `moz-extension://`, `safari-web-extension://`, the older `safari-extension://` and `ms-browser-extension://`, and `webkit-masked-url://`, which is what Safari prints in place of an extension's URL) carries `browser-extension`. The extension took part in the call, which does not prove the fault is its own, so the report is still sent.
+
+One such case is not sent at all. Some extensions replace `window.fetch` and keep a second promise that nothing catches, so a failed request our code handles still fires `unhandledrejection`, with the extension's frame above ours. An `unhandledrejection` is dropped when its message is a browser's wording of a network failure (`Failed to fetch`, `NetworkError when attempting to fetch resource.`, `Load failed`) and its innermost frame is an extension's. A request we did leave uncaught still reaches the log from every reader without such an extension. The reporter also remembers the rejection of its own request and drops it if it comes back the same way, so a report that failed to send never becomes a report.

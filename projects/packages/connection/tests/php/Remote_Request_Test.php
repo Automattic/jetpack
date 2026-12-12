@@ -262,6 +262,40 @@ class Remote_Request_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Test that the signature goes in the URL only when `JETPACK_CLIENT__AUTH_LOCATION` asks for it.
+	 *
+	 * @dataProvider provide_auth_locations
+	 *
+	 * @param string|null $location        Value of the constant, or null to leave it undefined.
+	 * @param bool        $in_query_string Whether the auth parameters belong in the URL.
+	 */
+	#[DataProvider( 'provide_auth_locations' )]
+	public function test_build_signed_request_auth_location( $location, $in_query_string ) {
+		Jetpack_Options::update_option( 'blog_token', 'asdasd.123' );
+		if ( null !== $location ) {
+			Constants::set_constant( 'JETPACK_CLIENT__AUTH_LOCATION', $location );
+		}
+
+		$result = Client::build_signed_request( array( 'url' => 'https://public-api.wordpress.com/wpcom/v2/sites/1' ) );
+
+		$this->assertMatchesRegularExpression( '/^X_JETPACK .*signature="[^"]+"/', $result['request']['headers']['Authorization'] );
+		$this->assertSame( $in_query_string, str_contains( $result['url'], 'token=' ) );
+		$this->assertSame( $in_query_string, str_contains( $result['url'], 'signature=' ) );
+	}
+
+	/**
+	 * Auth location constant values, and whether the auth parameters belong in the URL.
+	 *
+	 * @return array
+	 */
+	public static function provide_auth_locations() {
+		return array(
+			'undefined'    => array( null, false ),
+			'query string' => array( 'query_string', true ),
+		);
+	}
+
+	/**
 	 * URLs, and whether signing must refuse them.
 	 *
 	 * @return array
@@ -470,7 +504,7 @@ class Remote_Request_Test extends BaseTestCase {
 		add_filter(
 			'pre_http_request',
 			static function ( $response, $args, $url ) use ( &$sent ) {
-				$sent[] = array( $url, $args['method'], $args['headers']['X-Test'] ?? null );
+				$sent[] = array( $url, $args['method'], $args['headers']['X-Test'] ?? null, $args['headers']['Authorization'] ?? '' );
 				return array(
 					'headers'  => array(),
 					'body'     => (string) wp_json_encode( array( 'url' => $url ), JSON_UNESCAPED_SLASHES ),
@@ -495,9 +529,10 @@ class Remote_Request_Test extends BaseTestCase {
 
 		$this->assertSame( array( 'visits', 'posts' ), array_keys( $responses ) );
 		$this->assertCount( 2, $sent );
-		foreach ( $sent as list( $url, $method, $header ) ) {
+		foreach ( $sent as list( $url, $method, $header, $auth ) ) {
 			$this->assertStringStartsWith( 'https://public-api.wordpress.com/rest/v1.', $url );
-			$this->assertStringContainsString( 'signature=', $url );
+			$this->assertStringNotContainsString( 'signature=', $url );
+			$this->assertMatchesRegularExpression( '/^X_JETPACK .*signature="[^"]+"/', $auth );
 			$this->assertSame( 'GET', $method );
 			$this->assertSame( 'filtered', $header );
 		}

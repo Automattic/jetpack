@@ -205,7 +205,19 @@ export default function VideoPressEdit( {
 		posterError,
 		retryPosterGeneration,
 		videoBelongToSite,
+		setAttributesToSync,
+		chaptersDescription,
+		forceInitialState,
 	} = useSyncMedia( attributes, setAttributes );
+
+	// The chapter manager has already saved the description, so it is also the video's value now.
+	const setSavedChapters = useCallback(
+		( { description: savedDescription }: VideoBlockAttributes ) => {
+			setAttributes( { description: savedDescription } );
+			forceInitialState( { description: savedDescription } );
+		},
+		[ setAttributes, forceInitialState ]
+	);
 
 	const { filename, private_enabled_for_site: privateEnabledForSite } = videoData;
 
@@ -635,7 +647,11 @@ export default function VideoPressEdit( {
 					setAttributes={ setAttributes }
 					onProcessed={ reloadProcessedVideo }
 				/>
-				<ChaptersControl attributes={ attributes } setAttributes={ setAttributes } />
+				<ChaptersControl
+					attributes={ attributes }
+					setAttributes={ setSavedChapters }
+					description={ chaptersDescription }
+				/>
 			</BlockControls>
 
 			<BlockControls group="other">
@@ -697,7 +713,8 @@ export default function VideoPressEdit( {
 					updateError={ syncError }
 					isRequestingVideoData={ isRequestingVideoData }
 					videoBelongToSite={ videoBelongToSite }
-					{ ...{ attributes, setAttributes } }
+					attributes={ attributes }
+					setAttributes={ setAttributesToSync }
 				/>
 
 				<PlaybackPanel { ...{ attributes, setAttributes, isRequestingVideoData } } />
@@ -709,13 +726,14 @@ export default function VideoPressEdit( {
 					isGeneratingPoster={ isGeneratingPoster }
 					posterError={ posterError }
 					onRetryPoster={ retryPosterGeneration }
-					videoBelongToSite={ videoBelongToSite }
+					// The poster route authorizes by guid on the server, so only a confirmed "no" disables it.
+					videoBelongToSite={ videoBelongToSite !== false }
 				/>
 
 				<PrivacyAndRatingPanel
+					setAttributes={ setAttributesToSync }
 					{ ...{
 						attributes,
-						setAttributes,
 						isRequestingVideoData,
 						privateEnabledForSite,
 						videoBelongToSite,

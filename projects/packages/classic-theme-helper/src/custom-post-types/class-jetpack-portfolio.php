@@ -199,7 +199,7 @@ if ( ! class_exists( __NAMESPACE__ . '\Jetpack_Portfolio' ) ) {
 			register_setting(
 				'writing',
 				self::OPTION_NAME,
-				'intval'
+				array( 'sanitize_callback' => 'intval' )
 			);
 
 			// Check if CPT is enabled first so that intval doesn't get set to NULL on re-registering.
@@ -207,7 +207,7 @@ if ( ! class_exists( __NAMESPACE__ . '\Jetpack_Portfolio' ) ) {
 				register_setting(
 					'writing',
 					self::OPTION_READING_SETTING,
-					'intval'
+					array( 'sanitize_callback' => 'intval' )
 				);
 			}
 		}

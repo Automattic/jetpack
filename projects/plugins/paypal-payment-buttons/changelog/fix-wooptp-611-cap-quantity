@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Keep a payment button's maximum quantity between 1 and 100, as PayPal requires.
