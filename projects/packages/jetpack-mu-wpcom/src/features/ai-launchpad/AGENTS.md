@@ -143,7 +143,7 @@ Reads need `edit_posts`, writes need `manage_options`, and both need eligibility
 - **Build:** `jp build packages/jetpack-mu-wpcom` (no `--deps` needed for changes here). The route builds to `build/` along with `build/i18n-manifest.json`.
 - **Try it on a site:**
   - On WoA, the package ships inside wpcomsh, so sync wpcomsh (see `projects/plugins/wpcomsh/README.md`).
-  - As an admin, `?enable-ai-launchpad=1` (`=0` to turn it off) and `?reset-ai-launchpad=1` (clears the wizard, output, dismissed, skipped, completed and task statuses) work on any wp-admin page. A reset leaves `launch-status` alone, so on a launched site Site Setup stays hidden afterwards.
+  - As an admin, `?enable-ai-launchpad=1` (`=0` to turn it off) and `?reset-ai-launchpad=1` (clears the wizard, output, dismissed, skipped, completed and task statuses) work on any wp-admin page, after a confirmation modal (the write needs a nonce). A reset leaves `launch-status` alone, so on a launched site Site Setup stays hidden afterwards.
   - `?all_tasks=1` on Site Setup renders every renderable task, for checking cards and CTAs.
   - Any admin can turn the feature on in production; that trade-off was accepted, because there is no reliable Automattician or sticker check on Atomic.
 - **Tests:**

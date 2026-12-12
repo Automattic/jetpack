@@ -5,6 +5,8 @@
  * @package wpcomsh
  */
 
+use Automattic\Jetpack\Connection\Rest_Authentication;
+
 /**
  * Class PrivateSiteTest.
  */
@@ -90,6 +92,50 @@ class PrivateSiteTest extends WP_UnitTestCase {
 		wp_set_current_user( 0 );
 
 		$this->assertTrue( \Private_Site\should_prevent_site_access() );
+	}
+
+	/**
+	 * Test that an access check made before REST authentication finishes doesn't decide the later ones.
+	 */
+	public function test_access_decision_follows_the_current_user() {
+		$post_id = self::factory()->post->create();
+		$user_id = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		\Private_Site\init();
+
+		wp_set_current_user( $user_id );
+		$this->assertNotSame( 'Private Site', get_bloginfo( 'name', 'display' ) );
+
+		wp_set_current_user( 0 );
+		$this->assertSame( 403, rest_do_request( "/wp/v2/posts/$post_id" )->get_status() );
+		$this->assertSame( 'Private Site', get_bloginfo( 'name', 'display' ) );
+
+		wp_set_current_user( $user_id );
+		$this->assertSame( 200, rest_do_request( "/wp/v2/posts/$post_id" )->get_status() );
+	}
+
+	/**
+	 * Test that a blog token is accepted when the access check itself triggers its verification.
+	 */
+	public function test_blog_token_verified_during_the_access_check_is_accepted() {
+		$auth         = Rest_Authentication::init();
+		$verify_token = Closure::bind(
+			/** @phan-closure-scope Rest_Authentication */
+			function () {
+				$this->rest_authentication_status = true;
+				$this->rest_authentication_type   = 'blog';
+				return 0;
+			},
+			$auth,
+			Rest_Authentication::class
+		);
+		add_filter( 'determine_current_user', $verify_token );
+		$GLOBALS['current_user'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+		try {
+			$this->assertFalse( \Private_Site\should_prevent_site_access() );
+		} finally {
+			$auth->reset_saved_auth_state();
+		}
 	}
 
 	/**

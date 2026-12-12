@@ -27,23 +27,18 @@ jest.mock( '../_inc/subscribers/lib/tracks', () => ( {
 const buildJob = ( overrides: Partial< BulkRemoveJob > = {} ): BulkRemoveJob =>
 	( {
 		id: 7,
-		blog_id: 1,
 		status: 'removing',
 		stalled: false,
 		filters: [ 'all' ],
 		search: '',
-		cancel_paid: true,
-		created_at: 1,
 		updated_at: 2,
 		finished_at: null,
 		total: 100,
 		processed: 40,
 		removed: 40,
 		failed: 0,
-		skipped_paid: 0,
 		counts_before: null,
 		counts_after: null,
-		has_backup: true,
 		...overrides,
 	} ) as BulkRemoveJob;
 
@@ -54,7 +49,11 @@ const setup = ( queries: Record< string, unknown > = {} ) => {
 	const wrapper = ( { children }: { children: React.ReactNode } ) => (
 		<QueryClientProvider client={ queryClient }>{ children }</QueryClientProvider>
 	);
-	return { queryClient, wrapper };
+	const settled = () =>
+		waitFor( () =>
+			expect( queryClient.getQueryState( BULK_REMOVE_QUERY_KEY )?.status ).not.toBe( 'pending' )
+		);
+	return { queryClient, wrapper, settled };
 };
 
 beforeEach( () => {
@@ -244,10 +243,10 @@ describe( 'useBulkRemoveStatus', () => {
 	] )( 'reports removal as %s', async ( _label, response, expected ) => {
 		const job = response.job === 'done' ? buildJob( { status: 'done' } ) : null;
 		mockFetchBulkRemoveStatus.mockResolvedValue( { ...response, job } );
-		const { wrapper } = setup();
+		const { wrapper, settled } = setup();
 		const { result } = renderHook( () => useBulkRemoveStatus( true ), { wrapper } );
 
-		await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
+		await settled();
 		expect( result.current.job?.status ).toBe( job?.status );
 		expect( result.current.isEnabled ).toBe( expected );
 	} );
@@ -267,10 +266,10 @@ describe( 'useBulkRemoveStatus', () => {
 	] )( 'does not retry %s', async ( _label, error ) => {
 		mockFetchBulkRemoveStatus.mockRejectedValue( error );
 		// The library default, so this fails if the hook stops setting its own retry rule.
-		const { wrapper } = setup( { retry: 3, retryDelay: 0 } );
+		const { wrapper, settled } = setup( { retry: 3, retryDelay: 0 } );
 		const { result } = renderHook( () => useBulkRemoveStatus( true ), { wrapper } );
 
-		await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
+		await settled();
 		expect( mockFetchBulkRemoveStatus ).toHaveBeenCalledTimes( 1 );
 		expect( result.current.isEnabled ).toBe( false );
 	} );
@@ -293,20 +292,24 @@ describe( 'useBulkRemoveStatus', () => {
 
 	it( 'gives up after three retries', async () => {
 		mockFetchBulkRemoveStatus.mockRejectedValue( { code: 'fetch_error' } );
-		const { wrapper } = setup( { retryDelay: 0 } );
+		const { wrapper, settled } = setup( { retryDelay: 0 } );
 		const { result } = renderHook( () => useBulkRemoveStatus( true ), { wrapper } );
 
-		await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
+		await settled();
 		expect( mockFetchBulkRemoveStatus ).toHaveBeenCalledTimes( 4 );
 		expect( result.current.isEnabled ).toBe( false );
 	} );
 
 	describe( 'on window focus', () => {
 		// Mirror the shared client, which turns focus refetches off and keeps data fresh for 30s.
+		const STALE_MS = 30000;
 		const setupFocus = () =>
-			setup( { refetchOnWindowFocus: false, staleTime: 30000, retryDelay: 0 } );
+			setup( { refetchOnWindowFocus: false, staleTime: STALE_MS, retryDelay: 0 } );
 
-		const refocus = async () => {
+		let nowSpy: jest.SpyInstance | undefined;
+		const refocus = async ( elapsed = STALE_MS + 1 ) => {
+			const now = Date.now();
+			nowSpy = jest.spyOn( Date, 'now' ).mockReturnValue( now + elapsed );
 			act( () => {
 				focusManager.setFocused( false );
 				focusManager.setFocused( true );
@@ -318,24 +321,27 @@ describe( 'useBulkRemoveStatus', () => {
 
 		afterEach( () => {
 			focusManager.setFocused( undefined );
+			nowSpy?.mockRestore();
 		} );
 
 		it.each( [
-			[ 'refetches when removal is on', { job: null, enabled: true }, 2 ],
-			[ 'does not refetch when removal is off', { job: null, enabled: false }, 1 ],
+			[ 'refetches when removal is on', { job: null, enabled: true }, STALE_MS + 1, 2 ],
+			[ 'does not refetch while the data is fresh', { job: null, enabled: true }, 0, 1 ],
+			[ 'does not refetch when removal is off', { job: null, enabled: false }, STALE_MS + 1, 1 ],
 			[
 				'refetches while a job runs, even with removal off',
 				{ job: 'running', enabled: false },
+				STALE_MS + 1,
 				2,
 			],
-		] )( '%s', async ( _label, response, calls ) => {
+		] )( '%s', async ( _label, response, elapsed, calls ) => {
 			const job = response.job === 'running' ? buildJob() : null;
 			mockFetchBulkRemoveStatus.mockResolvedValue( { ...response, job } );
-			const { wrapper } = setupFocus();
-			const { result } = renderHook( () => useBulkRemoveStatus( true ), { wrapper } );
-			await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
+			const { wrapper, settled } = setupFocus();
+			renderHook( () => useBulkRemoveStatus( true ), { wrapper } );
+			await settled();
 
-			await refocus();
+			await refocus( elapsed );
 
 			expect( mockFetchBulkRemoveStatus ).toHaveBeenCalledTimes( calls );
 		} );
@@ -345,9 +351,9 @@ describe( 'useBulkRemoveStatus', () => {
 				code: 'rest_no_route',
 				data: { status: 404 },
 			} );
-			const { wrapper } = setupFocus();
-			const { result } = renderHook( () => useBulkRemoveStatus( true ), { wrapper } );
-			await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
+			const { wrapper, settled } = setupFocus();
+			renderHook( () => useBulkRemoveStatus( true ), { wrapper } );
+			await settled();
 
 			await refocus();
 
@@ -356,15 +362,37 @@ describe( 'useBulkRemoveStatus', () => {
 
 		it( 'tries again after retries ran out on an error that may pass', async () => {
 			mockFetchBulkRemoveStatus.mockRejectedValue( { code: 'fetch_error' } );
-			const { wrapper } = setupFocus();
+			const { wrapper, settled } = setupFocus();
 			const { result } = renderHook( () => useBulkRemoveStatus( true ), { wrapper } );
-			await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
+			await settled();
 			expect( mockFetchBulkRemoveStatus ).toHaveBeenCalledTimes( 4 );
 
 			mockFetchBulkRemoveStatus.mockResolvedValue( { job: null, enabled: true } );
 			await refocus();
 
 			await waitFor( () => expect( result.current.isEnabled ).toBe( true ) );
+		} );
+	} );
+
+	describe( 'polling', () => {
+		afterEach( () => {
+			jest.useRealTimers();
+		} );
+
+		it.each( [
+			[ 'keeps polling a running job', {}, 2 ],
+			[ 'stops polling a stalled job', { stalled: true }, 1 ],
+			[ 'stops polling a finished job', { status: 'done' as const }, 1 ],
+		] )( '%s', async ( _label, overrides, calls ) => {
+			jest.useFakeTimers();
+			mockFetchBulkRemoveStatus.mockResolvedValue( { job: buildJob( overrides ), enabled: true } );
+			const { wrapper, settled } = setup();
+			renderHook( () => useBulkRemoveStatus( true ), { wrapper } );
+			await settled();
+
+			await act( () => jest.advanceTimersByTimeAsync( 5000 ) );
+
+			expect( mockFetchBulkRemoveStatus ).toHaveBeenCalledTimes( calls );
 		} );
 	} );
 

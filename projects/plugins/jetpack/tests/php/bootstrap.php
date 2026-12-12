@@ -24,10 +24,16 @@ if ( ! $jetpack_patchwork_cache ) {
 	putenv( "JETPACK_PLUGIN_PATCHWORK_CACHE=$jetpack_patchwork_cache" );
 	register_shutdown_function(
 		static function () use ( $jetpack_patchwork_cache ) {
-			foreach ( glob( $jetpack_patchwork_cache . '/*' ) as $file ) {
-				unlink( $file );
-			}
-			rmdir( $jetpack_patchwork_cache );
+			// We may not be the last shutdown function, as PHP runs them in order and this was registered very early.
+			// To be more likely to run last, we can register another shutdown function from within the first.
+			register_shutdown_function(
+				static function () use ( $jetpack_patchwork_cache ) {
+					foreach ( glob( $jetpack_patchwork_cache . '/*' ) as $file ) {
+						unlink( $file );
+					}
+					rmdir( $jetpack_patchwork_cache );
+				}
+			);
 		}
 	);
 } elseif ( ! is_dir( $jetpack_patchwork_cache ) || ! is_writable( $jetpack_patchwork_cache ) ) {
