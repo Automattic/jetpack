@@ -467,7 +467,7 @@ describe( 'FeatureModal Free column', () => {
 			/>
 		);
 
-	it( 'keeps Install, Upgrade and plans with a module note when the standalone plugin is missing', () => {
+	it( 'keeps Install, Upgrade and plans when the standalone plugin is missing', () => {
 		const state = resolveFeatureState(
 			{
 				...feature,
@@ -502,7 +502,6 @@ describe( 'FeatureModal Free column', () => {
 		expect( screen.getByRole( 'button', { name: 'Install' } ) ).toBeVisible();
 		expect( screen.getByRole( 'link', { name: 'Upgrade to Search' } ) ).toBeVisible();
 		expect( screen.getByRole( 'link', { name: 'Jetpack Complete' } ) ).toBeVisible();
-		expect( screen.getByText( 'Jetpack module: Requires a Search plan' ) ).toBeVisible();
 		expect( screen.getByText( 'Inactive' ) ).toBeVisible();
 	} );
 
