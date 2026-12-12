@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Writing Prompt block: Render the prompt label as a heading and the prompt text as a quote in newsletter emails, omitting gravatars and response links.
