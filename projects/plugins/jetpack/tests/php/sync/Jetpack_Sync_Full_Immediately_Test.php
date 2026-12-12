@@ -5,6 +5,7 @@ use Automattic\Jetpack\Sync\Health;
 use Automattic\Jetpack\Sync\Modules;
 use Automattic\Jetpack\Sync\Modules\Full_Sync;
 use Automattic\Jetpack\Sync\Settings;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 // phpcs:disable Universal.Files.SeparateFunctionsFromOO.Mixed
 
@@ -375,6 +376,56 @@ class Jetpack_Sync_Full_Immediately_Test extends Jetpack_Sync_TestBase {
 
 		// Lets make sure that we don't send users passwords around.
 		$this->assertFalse( isset( $user->data->user_pass ) );
+	}
+
+	/**
+	 * Roles of a user with no user_level row, and whether full sync sends it.
+	 *
+	 * @return array
+	 */
+	public static function missing_user_level_provider() {
+		return array(
+			'administrator' => array( 'administrator', true ),
+			'contributor'   => array( 'contributor', true ),
+			'subscriber'    => array( 'subscriber', false ),
+			'no role'       => array( '', false ),
+		);
+	}
+
+	/**
+	 * @dataProvider missing_user_level_provider
+	 *
+	 * @param string $role      Role of the user.
+	 * @param bool   $is_synced Whether full sync should send the user.
+	 */
+	#[DataProvider( 'missing_user_level_provider' )]
+	public function test_full_sync_sends_users_missing_user_level_by_role( $role, $is_synced ) {
+		global $wpdb;
+		$user_id = self::factory()->user->create( array( 'role' => $role ) );
+		// A user inserted straight into the database has capabilities but no user_level.
+		delete_user_meta( $user_id, $wpdb->prefix . 'user_level' );
+
+		$this->server_replica_storage->reset();
+		$this->full_sync->start();
+		$this->sender->do_full_sync();
+
+		$this->assertSame( $is_synced, null !== $this->server_replica_storage->get_user( $user_id ) );
+	}
+
+	public function test_full_sync_sends_users_hidden_from_user_queries() {
+		global $wpdb;
+		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$hide    = static function ( $query ) use ( $wpdb, $user_id ) {
+			$query->query_where .= $wpdb->prepare( " AND {$wpdb->users}.ID != %d", $user_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		};
+		add_action( 'pre_user_query', $hide );
+
+		$this->server_replica_storage->reset();
+		$this->full_sync->start();
+		$this->sender->do_full_sync();
+		remove_action( 'pre_user_query', $hide );
+
+		$this->assertNotNull( $this->server_replica_storage->get_user( $user_id ) );
 	}
 
 	public function test_full_sync_sends_previous_interval_end_for_users() {

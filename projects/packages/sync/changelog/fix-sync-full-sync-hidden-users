@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Full Sync and checksums: Include users hidden from user queries, and contributors or above that have no user level.

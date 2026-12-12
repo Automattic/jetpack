@@ -770,9 +770,7 @@ class Users extends Module {
 	 * @return string WHERE SQL clause, or `null` if no comments are specified in the module config.
 	 */
 	public function get_where_sql( $config ) {
-		global $wpdb;
-
-		$query = "meta_key = '{$wpdb->prefix}user_level' AND meta_value > 0";
+		$query = self::get_synced_user_meta_sql();
 
 		// The $config variable is a list of user IDs to sync.
 		if ( is_array( $config ) && ! empty( $config ) ) {
@@ -780,6 +778,65 @@ class Users extends Module {
 		}
 
 		return $query;
+	}
+
+	/**
+	 * SQL condition matching one usermeta row for each user that full sync and checksums cover.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $alias Alias of the usermeta table in the calling query, or empty for an unaliased table.
+	 * @return string SQL condition.
+	 */
+	public static function get_synced_user_meta_sql( $alias = '' ) {
+		global $wpdb;
+
+		$column    = $alias ? "{$alias}." : '';
+		$outer     = $alias ? $alias : $wpdb->usermeta;
+		$level_key = "{$wpdb->prefix}user_level";
+		$caps_key  = "{$wpdb->prefix}capabilities";
+
+		$role_filters = array();
+		foreach ( self::get_roles_with_user_level() as $role ) {
+			$role_filters[] = $wpdb->prepare( "{$column}meta_value LIKE %s", '%' . $wpdb->esc_like( '"' . $role . '";b:1;' ) . '%' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+		$role_filter = $role_filters ? '( ' . implode( ' OR ', $role_filters ) . ' )' : '0 = 1';
+
+		// A user with a contributor-or-above role but no user_level row was inserted directly into the database: include it too.
+		return "( ( {$column}meta_key = '{$level_key}' AND {$column}meta_value > 0 ) OR ( {$column}meta_key = '{$caps_key}' AND {$role_filter} AND NOT EXISTS ( SELECT 1 FROM {$wpdb->usermeta} AS level_meta WHERE level_meta.user_id = {$outer}.user_id AND level_meta.meta_key = '{$level_key}' ) ) )";
+	}
+
+	/**
+	 * Roles that give a user a user_level above 0, which is what full sync and checksums limit users to.
+	 *
+	 * @return string[] Role names.
+	 */
+	private static function get_roles_with_user_level() {
+		$roles = array();
+		foreach ( wp_roles()->roles as $name => $role ) {
+			for ( $level = 1; $level <= 10; $level++ ) {
+				if ( ! empty( $role['capabilities'][ "level_{$level}" ] ) ) {
+					$roles[] = $name;
+					break;
+				}
+			}
+		}
+		return $roles;
+	}
+
+	/**
+	 * Load users by ID, in the given order, skipping IDs with no user.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param int[] $user_ids User IDs.
+	 * @return \WP_User[] Users.
+	 */
+	public static function get_users_by_ids( $user_ids ) {
+		// Not get_users() or WP_User_Query: a pre_user_query filter can hide users from them.
+		$user_ids = array_map( 'intval', (array) $user_ids );
+		cache_users( $user_ids );
+		return array_values( array_filter( array_map( 'get_userdata', $user_ids ) ) );
 	}
 
 	/**
@@ -805,8 +862,9 @@ class Users extends Module {
 	public function get_initial_sync_user_config() {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		$user_ids = $wpdb->get_col( "SELECT user_id FROM $wpdb->usermeta WHERE meta_key = '{$wpdb->prefix}user_level' AND meta_value > 0 LIMIT " . ( self::MAX_INITIAL_SYNC_USERS + 1 ) );
+		$query = "SELECT user_id FROM $wpdb->usermeta WHERE " . $this->get_where_sql( array() ) . ' LIMIT ' . ( self::MAX_INITIAL_SYNC_USERS + 1 );
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$user_ids       = $wpdb->get_col( $query );
 		$user_ids_count = is_countable( $user_ids ) ? count( $user_ids ) : 0;
 
 		if ( $user_ids_count <= self::MAX_INITIAL_SYNC_USERS ) {
@@ -827,17 +885,11 @@ class Users extends Module {
 	public function expand_users( $args ) {
 		list( $user_ids, $previous_end ) = $args;
 
+		$user_ids = array_map( 'intval', (array) $user_ids );
+		rsort( $user_ids );
+
 		return array(
-			'users'        => array_map(
-				array( $this, 'sanitize_user_and_expand' ),
-				get_users(
-					array(
-						'include' => $user_ids,
-						'orderby' => 'ID',
-						'order'   => 'DESC',
-					)
-				)
-			),
+			'users'        => array_map( array( $this, 'sanitize_user_and_expand' ), self::get_users_by_ids( $user_ids ) ),
 			'previous_end' => $previous_end,
 		);
 	}

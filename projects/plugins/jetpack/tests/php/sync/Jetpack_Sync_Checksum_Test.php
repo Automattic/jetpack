@@ -6,6 +6,8 @@
  */
 
 use Automattic\Jetpack\Sync\Replicastore\Table_Checksum;
+use Automattic\Jetpack\Sync\Replicastore\Table_Checksum_Usermeta;
+use Automattic\Jetpack\Sync\Replicastore\Table_Checksum_Users;
 use Automattic\Jetpack\Sync\Settings;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -920,6 +922,46 @@ class Jetpack_Sync_Checksum_Test extends WP_UnitTestCase {
 
 		// And item_count should match the posts count from the cached result.
 		$this->assertEquals( (int) $posts_range['item_count'], (int) $meta_range['item_count'] );
+	}
+
+	public function test_user_checksums_cover_users_missing_user_level() {
+		global $wpdb;
+		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		delete_user_meta( $user_id, $wpdb->prefix . 'user_level' );
+
+		$users    = ( new Table_Checksum_Users( 'users' ) )->calculate_checksum( null, null, null, true );
+		$usermeta = ( new Table_Checksum_Usermeta( 'usermeta' ) )->calculate_checksum( null, null, null, true );
+
+		$this->assertArrayHasKey( $user_id, $users );
+		$this->assertArrayHasKey( $user_id, $usermeta );
+	}
+
+	public function test_usermeta_checksum_covers_users_hidden_from_user_queries() {
+		global $wpdb;
+		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$hide    = static function ( $query ) use ( $wpdb, $user_id ) {
+			$query->query_where .= $wpdb->prepare( " AND {$wpdb->users}.ID != %d", $user_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		};
+		add_action( 'pre_user_query', $hide );
+
+		$usermeta = ( new Table_Checksum_Usermeta( 'usermeta' ) )->calculate_checksum( null, null, null, true );
+		remove_action( 'pre_user_query', $hide );
+
+		$this->assertArrayHasKey( $user_id, $usermeta );
+	}
+
+	public function test_users_checksum_counts_each_synced_user_once() {
+		global $wpdb;
+		$admin_id    = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$no_level_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$subscriber_id = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		delete_user_meta( $no_level_id, $wpdb->prefix . 'user_level' );
+		delete_user_meta( $subscriber_id, $wpdb->prefix . 'user_level' );
+
+		$edges = ( new Table_Checksum_Users( 'users' ) )->get_range_edges( $admin_id, $subscriber_id );
+
+		$this->assertSame( 2, (int) $edges['item_count'] );
 	}
 
 	/**
