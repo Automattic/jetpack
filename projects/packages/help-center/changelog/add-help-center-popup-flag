@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Add a feature flag that, on WoA sites, runs the Help Center on WordPress.com, shown in a frame or in its own window.
