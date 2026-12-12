@@ -55,6 +55,7 @@ export function isConnectionNoticeState( state ) {
  *                                               off; empty when none does.
  * @param {boolean} [options.hasConnectionError] - Whether the connection store reports a
  *                                               connection the site cannot use.
+ * @param {boolean} [options.showFeaturesView]   - Whether this host shows the AI features section.
  * @return {string|null} The state to render, or null.
  */
 export function getPageNoticeState( {
@@ -67,8 +68,10 @@ export function getPageNoticeState( {
 	masterEnabled,
 	masterForcedOff,
 	hasConnectionError,
+	showFeaturesView = true,
 } ) {
-	if ( ! NOTICE_VIEWS.includes( view ) ) {
+	// Where the AI features section is hidden, Settings keeps MCP's own connection asks.
+	if ( ! NOTICE_VIEWS.includes( view ) || ( ! showFeaturesView && view !== 'overview' ) ) {
 		return null;
 	}
 
@@ -99,7 +102,7 @@ export function getPageNoticeState( {
 		return PAGE_NOTICE_STATES.USER_UNLINKED;
 	}
 
-	if ( masterEnabled === false ) {
+	if ( masterEnabled === false && showFeaturesView ) {
 		return PAGE_NOTICE_STATES.MASTER_OFF;
 	}
 
@@ -195,10 +198,14 @@ function getNoticeContent( state, pageData ) {
 		case PAGE_NOTICE_STATES.SITE_DISCONNECTED:
 			return {
 				title: __( 'This site is not connected to WordPress.com.', 'jetpack' ),
-				description: __(
-					'Your feature settings are saved and will apply again once the site is connected.',
-					'jetpack'
-				),
+				// The settings it names are the AI features section's.
+				description:
+					pageData.showFeaturesView === false
+						? undefined
+						: __(
+								'Your feature settings are saved and will apply again once the site is connected.',
+								'jetpack'
+							),
 				action: getSiteDisconnectedAction( pageData ),
 			};
 
@@ -246,6 +253,7 @@ function getNoticeContent( state, pageData ) {
  * @param {string}      [props.manageUrl]         - Where this host manages the AI module.
  * @param {boolean}     [props.hasMyJetpack]      - Whether My Jetpack is loaded on this host.
  * @param {boolean}     [props.canConnectSite]    - Whether this user may connect the site.
+ * @param {boolean}     [props.showFeaturesView]  - Whether this host shows the AI features section.
  * @return {object|null} Component markup.
  */
 export default function PageNotice( props ) {

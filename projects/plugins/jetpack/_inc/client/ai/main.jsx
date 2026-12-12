@@ -24,7 +24,6 @@ import { Badge, Notice, Stack, Tabs, Text } from '@wordpress/ui';
 import ChunkErrorBoundary from './components/chunk-error-boundary/index';
 import LoadingSpinner from './components/loading-spinner/index';
 import PageNotice, { getPageNoticeState, isConnectionNoticeState } from './components/page-notice';
-import { GATED_VIEWS } from './constants';
 import Discover from './discover';
 import {
 	IN_APP_HISTORY_KEY,
@@ -109,20 +108,15 @@ const isFeaturesHash = () => getRawHash() === 'features';
 
 // Read at call time, not module scope, so the flag reflects the injected page data.
 const getTabViews = () => {
-	const views = [];
-	if ( window?.jetpackAiSettings?.showFeaturesView ) {
-		views.push( ...GATED_VIEWS );
-	}
-	views.push( 'skills', 'mcp' );
+	const views = [ 'overview', 'skills', 'mcp' ];
 	if ( window?.jetpackAiSettings?.featureFlags?.[ 'ai-hub-scheduled-tasks' ] ) {
 		views.push( 'scheduled-tasks' );
 	}
 	return views;
 };
 
-// The default is Overview when visible (matching the design), otherwise the
-// Settings hub — never Discover, even when it leads the tab bar. A hash pointing
-// at a hidden view falls back too. The MCP Read and Write views also take a
+// The default is Overview, matching the design. A hash pointing at a hidden view
+// falls back to it too. The MCP Read and Write views also take a
 // trailing tool anchor (`#/mcp/read/<anchor>`).
 const getRouteFromHash = ( hash = window.location.hash ) => {
 	const raw = getRawHash( hash );
@@ -139,7 +133,7 @@ const getRouteFromHash = ( hash = window.location.hash ) => {
 		[ ...tabViews, ...MCP_SUB_VIEWS ],
 		ANCHOR_VIEWS
 	);
-	return { view: view ?? ( tabViews.includes( 'overview' ) ? 'overview' : 'mcp' ), anchor };
+	return { view: view ?? 'overview', anchor };
 };
 
 const VIEW_TITLES = {
@@ -226,8 +220,7 @@ function AiFeaturesSection( { showBadge, children } ) {
 				<Text variant="heading-lg" render={ <h2 id={ AI_FEATURES_TITLE_ID } tabIndex={ -1 } /> }>
 					{ __( 'AI features', 'jetpack' ) }
 				</Text>
-				{ /* Outside the h2, so the section keeps its plain name. The same badge
-				     the gated tabs carry; the section sits behind the same gate. */ }
+				{ /* Outside the h2, so the section keeps its plain name. */ }
 				{ showBadge && (
 					<Badge intent="medium" className="jetpack-ai-admin__tab-badge">
 						{ __( 'A12s only', 'jetpack' ) }
@@ -359,8 +352,8 @@ export default function App() {
 	const mcpViewedRecorded = useRef( false );
 	// Strict false: older page data (undefined) must not read as unlinked.
 	const userUnlinked = pageUserConnected === false;
-	// The three gated surfaces share page data's answer, which is right on every
-	// host and there on first paint. MCP keeps userUnlinked, unchanged.
+	// Overview, the page notice and the AI features card share page data's answer,
+	// there on first paint. MCP keeps userUnlinked, unchanged.
 	const isUserConnected = ! userUnlinked;
 	// MCP settings ride the site's and the user's own WordPress.com connections,
 	// so with either one missing the MCP body gives way to a connection notice —
@@ -379,21 +372,19 @@ export default function App() {
 		updateSettings: updateAiSettings,
 	} = useFeatureSettings( showFeaturesView );
 
-	// One answer for the page, from page data alone, so it is right on the first paint. It speaks
-	// for Overview and the AI features section, both behind the host gate.
-	const noticeState = showFeaturesView
-		? getPageNoticeState( {
-				view,
-				blogId,
-				isUserConnected,
-				isConnected,
-				isOfflineMode,
-				hostAllowsAi,
-				masterEnabled,
-				masterForcedOff,
-				hasConnectionError,
-			} )
-		: null;
+	// One answer for the page, from page data alone, so it is right on the first paint.
+	const noticeState = getPageNoticeState( {
+		view,
+		blogId,
+		isUserConnected,
+		isConnected,
+		isOfflineMode,
+		hostAllowsAi,
+		masterEnabled,
+		masterForcedOff,
+		hasConnectionError,
+		showFeaturesView,
+	} );
 
 	// The three things the usage endpoint needs: a registered site, a host that
 	// allows AI, and this user's own account linked. Nothing else stops it.
@@ -705,6 +696,7 @@ export default function App() {
 			manageUrl={ manageUrl }
 			hasMyJetpack={ hasMyJetpack }
 			canConnectSite={ canConnectSite }
+			showFeaturesView={ showFeaturesView }
 		/>
 	);
 
@@ -731,12 +723,6 @@ export default function App() {
 						{ tabViews.map( tab => (
 							<Tabs.Tab key={ tab } value={ tab } onClick={ handleTabClick }>
 								{ VIEW_TITLES[ tab ] }
-								{ /* Keep the badge when a host exposes these views to internal testers. */ }
-								{ showA12sBadge && GATED_VIEWS.includes( tab ) && (
-									<Badge intent="medium" className="jetpack-ai-admin__tab-badge">
-										{ __( 'A12s only', 'jetpack' ) }
-									</Badge>
-								) }
 							</Tabs.Tab>
 						) ) }
 					</Tabs.List>
@@ -809,15 +795,9 @@ export default function App() {
 										remoteAbilities={ remoteAbilities }
 										mcpAbilities={ mcpAbilities }
 										blogId={ blogId }
-										activityLogUrl={ activityLogUrl }
-										activityLogFiltered={ activityLogFiltered }
 										savingToolIds={ savingToolIds }
 										onNavigate={ handleMcpNavigate }
 										onUpdate={ handleUpdate }
-										// The activity log has exactly one home: Overview owns the
-										// row whenever the Overview tab exists; otherwise the
-										// Settings hub keeps it.
-										showActivityLog={ ! tabViews.includes( 'overview' ) }
 									/>
 								) }
 								{ view === 'mcp/read' && (
@@ -887,7 +867,7 @@ export default function App() {
 						// connector happens in the agent.
 						isMcpEnabled={ ! hasHub || getSiteLevelEnabled( mcpAbilities ?? {}, blogId ) }
 						onOpenSettings={ handleOpenSettings }
-						// Same preconditions the Settings hub applies to its copy of the row.
+						// The row needs a registered site with MCP access and MCP on.
 						showActivityLog={
 							!! blogId && hasMcpAccess && getSiteLevelEnabled( mcpAbilities ?? {}, blogId )
 						}

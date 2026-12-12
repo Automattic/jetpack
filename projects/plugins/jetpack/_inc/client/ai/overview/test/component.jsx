@@ -400,6 +400,83 @@ describe( 'AiOverview', () => {
 		] );
 	} );
 
+	test( 'documentation: a paid WordPress.com site gets the WordPress.com guides', async () => {
+		window.jetpackAiSettings.isSelfHosted = false;
+		apiFetch.mockResolvedValueOnce( paidPayload() );
+
+		render( <AiOverview { ...PROPS } /> );
+
+		// The credits row waits for the fetch, so finding it settles the fetch too.
+		await expect( screen.findByRole( 'link', { name: /AI credits/ } ) ).resolves.toHaveAttribute(
+			'href',
+			expect.stringMatching( 'source=jetpack-ai-hub-overview-docs-billing-wpcom(&|$)' )
+		);
+		expect( screen.getByText( 'How monthly AI credits and top-ups work.' ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: /Usage & upgrades/ } ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: /MCP integration guide/ } ) ).toHaveAttribute(
+			'href',
+			expect.stringMatching( 'source=jetpack-ai-hub-overview-docs-mcp-guide-wpcom(&|$)' )
+		);
+		expect( screen.getByRole( 'link', { name: /AI features overview/ } ) ).toHaveAttribute(
+			'href',
+			expect.stringMatching( 'source=jetpack-ai-hub-overview-docs-features-wpcom(&|$)' )
+		);
+		expect( screen.getByText( 'The AI tools available on WordPress.com.' ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: /Available MCP capabilities/ } ) ).toHaveAttribute(
+			'href',
+			expect.stringMatching( 'source=jetpack-ai-hub-overview-docs-mcp-tools-wpcom(&|$)' )
+		);
+	} );
+
+	test.each( [
+		[ 'a free site', () => apiFetch.mockResolvedValueOnce( freePayload() ), 'Available requests' ],
+		[
+			'a site whose usage did not load',
+			() => apiFetch.mockRejectedValueOnce( new Error( 'Unavailable' ) ),
+			'Unavailable',
+		],
+	] )( 'documentation: on WordPress.com, %s gets no credits guide', async ( _, given, settled ) => {
+		window.jetpackAiSettings.isSelfHosted = false;
+		given();
+
+		render( <AiOverview { ...PROPS } /> );
+		await expect( screen.findByText( settled, IGNORE_A11Y ) ).resolves.toBeInTheDocument();
+
+		expect(
+			screen.queryByRole( 'link', { name: /AI credits|Usage & upgrades/ } )
+		).not.toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: /AI features overview/ } ) ).toBeInTheDocument();
+	} );
+
+	test.each( [
+		[
+			'with requests left',
+			freePayload,
+			'Upgrade your plan',
+			'A paid WordPress.com plan gives you unlimited requests. Upgrade before you run out.',
+		],
+		[
+			'at zero requests',
+			depletedPayload,
+			'You’ve used all your requests',
+			'Upgrade your WordPress.com plan for unlimited requests.',
+		],
+	] )(
+		'upsell: a WordPress.com site is pitched a plan, %s',
+		async ( _, payload, heading, pitch ) => {
+			window.jetpackAiSettings.isSelfHosted = false;
+			apiFetch.mockResolvedValueOnce( payload() );
+
+			render( <AiOverview { ...PROPS } /> );
+
+			await expect(
+				screen.findByRole( 'heading', { level: 2, name: heading } )
+			).resolves.toBeInTheDocument();
+			expect( screen.getByText( pitch ) ).toBeInTheDocument();
+			expect( screen.queryByText( 'Upgrade Jetpack AI' ) ).not.toBeInTheDocument();
+		}
+	);
+
 	test( 'section order: opening with connect, usage, skills, activity log, documentation', async () => {
 		apiFetch.mockResolvedValueOnce( freePayload() );
 
@@ -547,11 +624,14 @@ describe( 'AiOverview', () => {
 		);
 	} );
 
-	test( 'loading: a site that already names a plan gets no placeholder', () => {
+	test.each( [
+		[ 'a site that already names a plan', 'Jetpack Complete' ],
+		[ 'a site whose plan cannot be known (Simple)', null ],
+	] )( 'loading: %s gets no placeholder', ( _, planName ) => {
 		// A held promise keeps the usage fetch in flight for the whole test.
 		apiFetch.mockReturnValueOnce( new Promise( () => {} ) );
 
-		const { container } = render( <AiOverview { ...PROPS } planName="Jetpack Complete" /> );
+		const { container } = render( <AiOverview { ...PROPS } planName={ planName } /> );
 
 		// A named plan means the likely outcome is no card at all — a skeleton
 		// that then vanishes would be a resize for nothing, and announcing a

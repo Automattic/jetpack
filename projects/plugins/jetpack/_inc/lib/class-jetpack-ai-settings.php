@@ -387,8 +387,8 @@ class Jetpack_AI_Settings {
 
 	/**
 	 * Which hook custom code used to hold AI off, so the notice can link to the
-	 * matching documentation. Always empty on WordPress.com Simple, which runs
-	 * no modules.
+	 * matching documentation. Always empty on WordPress.com Simple; the module
+	 * route is also never reported where the AI controls are not enforced.
 	 *
 	 * @return string One of the FORCED_OFF_ROUTE_* constants, or '' when nothing
 	 *                holds AI off.
@@ -406,7 +406,7 @@ class Jetpack_AI_Settings {
 				: self::FORCED_OFF_ROUTE_FILTER;
 		}
 
-		if ( self::is_master_enabled() ) {
+		if ( ! self::should_enforce_ai_controls() || self::is_master_enabled() ) {
 			return '';
 		}
 
