@@ -158,6 +158,16 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Turn the flag off on a host that would otherwise show the tab.
+	 *
+	 * @return void
+	 */
+	private function disable_tab() {
+		$this->pretend_atomic();
+		add_filter( self::FLAG_FILTER, '__return_false' );
+	}
+
+	/**
 	 * Make is_woa_site() true, which the tab requires.
 	 *
 	 * @return void
@@ -545,6 +555,7 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	 * With the flag off, neither the tab nor its results appear, and nothing is fetched.
 	 */
 	public function test_does_nothing_when_flag_is_off() {
+		$this->disable_tab();
 		$this->answer_with_themes( array( self::THEME ), 1 );
 
 		$this->assertFalse( $this->query( array( 'browse' => WPCOM_THEMES_TAB ) ) );
@@ -633,6 +644,8 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	 * With the flag off the screen keeps core's own default view.
 	 */
 	public function test_no_default_view_when_flag_is_off() {
+		$this->disable_tab();
+
 		$this->assertFalse( wpcom_themes_tab_is_default_view( array() ) );
 	}
 
@@ -1227,9 +1240,7 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 		} else {
 			$this->pretend_simple();
 		}
-		if ( $tab_enabled ) {
-			add_filter( self::FLAG_FILTER, '__return_true' );
-		}
+		add_filter( self::FLAG_FILTER, $tab_enabled ? '__return_true' : '__return_false' );
 		$from_wporg = $this->answer_with_twins();
 		$themes     = $from_wporg->themes;
 
