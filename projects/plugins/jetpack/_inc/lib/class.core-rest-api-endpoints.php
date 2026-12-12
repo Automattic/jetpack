@@ -3012,6 +3012,12 @@ class Jetpack_Core_Json_Api_Endpoints {
 	 */
 	public static function validate_subscriptions_reply_to( $value, $request, $param ) {
 		require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-settings.php';
+		if ( 'custom' === $value && ! Automattic\Jetpack\Modules\Subscriptions\Settings::is_valid_reply_to( $value ) ) {
+			return new WP_Error(
+				'reply_to_email_not_confirmed',
+				esc_html__( 'Confirm a reply-to email address before sending replies to it.', 'jetpack' )
+			);
+		}
 		if ( ! empty( $value ) && ! Automattic\Jetpack\Modules\Subscriptions\Settings::is_valid_reply_to( $value ) ) {
 			return new WP_Error(
 				'invalid_param',

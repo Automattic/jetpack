@@ -1320,6 +1320,9 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 
 				case 'jetpack_subscriptions_reply_to':
 					require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-settings.php';
+					if ( 'custom' === $value && ! Automattic\Jetpack\Modules\Subscriptions\Settings::is_valid_reply_to( $value ) ) {
+						return new WP_Error( 'reply_to_email_not_confirmed', __( 'Confirm a reply-to email address before sending replies to it.', 'jetpack' ), 400 );
+					}
 					$to_set_value = Automattic\Jetpack\Modules\Subscriptions\Settings::is_valid_reply_to( $value )
 						? (string) $value
 						: Automattic\Jetpack\Modules\Subscriptions\Settings::$default_reply_to;

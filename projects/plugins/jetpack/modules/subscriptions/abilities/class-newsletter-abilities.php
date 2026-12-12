@@ -46,7 +46,7 @@ class Newsletter_Abilities extends Registrar {
 	 * referenced from the JSON Schema enum without loading the Settings class
 	 * at file-parse time.
 	 */
-	private const REPLY_TO_VALUES = array( 'comment', 'author', 'no-reply' );
+	private const REPLY_TO_VALUES = array( 'comment', 'author', 'no-reply', 'custom' );
 
 	/**
 	 * {@inheritDoc}
@@ -102,7 +102,7 @@ class Newsletter_Abilities extends Registrar {
 				'reply_to'                   => array(
 					'type'        => 'string',
 					'enum'        => self::REPLY_TO_VALUES,
-					'description' => 'Reply-to address for newsletter emails. "comment" routes to the post comment author, "author" to the post author, "no-reply" disables replies. Default "comment".',
+					'description' => 'Reply-to address for newsletter emails. "comment" routes to the post comment author, "author" to the post author, "no-reply" disables replies, "custom" to the confirmed reply_to_email. "custom" can only be set once an address has been confirmed from the Newsletter settings screen. Default "comment".',
 				),
 				'from_name'                  => array(
 					'type'        => 'string',
@@ -112,17 +112,24 @@ class Newsletter_Abilities extends Registrar {
 			),
 		);
 
+		// Output-only, see `Subscriptions_Settings::REPLY_TO_EMAIL_OPTION`.
+		$settings_output_schema                                 = $settings_object_schema;
+		$settings_output_schema['properties']['reply_to_email'] = array(
+			'type'        => 'string',
+			'description' => 'Confirmed custom reply-to address used when reply_to is "custom". Empty string when none is confirmed. Read-only.',
+		);
+
 		return array(
 			'jetpack-newsletter/get-settings'         => array(
 				'label'               => __( 'Get Newsletter settings', 'jetpack' ),
-				'description'         => 'Return the current Jetpack Newsletter settings as a flat object. Always returns the same five fields: subscribe_post_end_enabled (bool), subscribe_comments_enabled (bool), notify_admin_on_subscribe (bool), reply_to ("comment"|"author"|"no-reply"), and from_name (string). Read-only and idempotent. To change any value, call jetpack-newsletter/update-settings.',
+				'description'         => 'Return the current Jetpack Newsletter settings as a flat object. Always returns the same six fields: subscribe_post_end_enabled (bool), subscribe_comments_enabled (bool), notify_admin_on_subscribe (bool), reply_to ("comment"|"author"|"no-reply"|"custom"), reply_to_email (string, read-only), and from_name (string). Read-only and idempotent. To change any value, call jetpack-newsletter/update-settings.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
 					'properties'           => array(),
 					'additionalProperties' => false,
 				),
-				'output_schema'       => $settings_object_schema,
+				'output_schema'       => $settings_output_schema,
 				'execute_callback'    => array( __CLASS__, 'get_settings' ),
 				'permission_callback' => array( __CLASS__, 'can_view_settings' ),
 				'meta'                => array(
@@ -142,12 +149,12 @@ class Newsletter_Abilities extends Registrar {
 
 			'jetpack-newsletter/update-settings'      => array(
 				'label'               => __( 'Update Newsletter settings', 'jetpack' ),
-				'description'         => 'Update one or more Jetpack Newsletter settings. Any subset of the five fields may be supplied; omitted fields are left untouched. Idempotent — fields whose desired value already matches the current value are not rewritten. Returns { settings: <full current state after the update>, changed: <array of field names that actually transitioned> }. An empty input or input matching the current state returns changed = [].',
+				'description'         => 'Update one or more Jetpack Newsletter settings. Any subset of the five writable fields may be supplied (reply_to_email is read-only); omitted fields are left untouched. Idempotent — fields whose desired value already matches the current value are not rewritten. Returns { settings: <full current state after the update>, changed: <array of field names that actually transitioned> }. An empty input or input matching the current state returns changed = [].',
 				'input_schema'        => $settings_object_schema,
 				'output_schema'       => array(
 					'type'       => 'object',
 					'properties' => array(
-						'settings' => $settings_object_schema,
+						'settings' => $settings_output_schema,
 						'changed'  => array(
 							'type'        => 'array',
 							'items'       => array( 'type' => 'string' ),
@@ -311,6 +318,7 @@ class Newsletter_Abilities extends Registrar {
 		foreach ( $map as $field => $config ) {
 			$settings[ $field ] = self::cast_to_response( $config, $current_storage[ $field ] );
 		}
+		$settings['reply_to_email'] = Subscriptions_Settings::get_reply_to_email();
 
 		return array(
 			'settings' => $settings,
@@ -369,6 +377,7 @@ class Newsletter_Abilities extends Registrar {
 		foreach ( self::settings_map() as $field => $config ) {
 			$out[ $field ] = self::cast_to_response( $config, self::read_option( $config ) );
 		}
+		$out['reply_to_email'] = Subscriptions_Settings::get_reply_to_email();
 		return $out;
 	}
 
@@ -411,6 +420,9 @@ class Newsletter_Abilities extends Registrar {
 				$valid = 'reply_to' === $field
 					? Subscriptions_Settings::is_valid_reply_to( $value )
 					: ( is_string( $value ) && in_array( $value, $config['enum'], true ) );
+				if ( ! $valid && 'custom' === $value ) {
+					return self::invalid_field( $field, __( '"custom" requires a confirmed reply-to address. Confirm one from the Newsletter settings screen first.', 'jetpack' ) );
+				}
 				if ( ! $valid ) {
 					return self::invalid_field(
 						$field,
