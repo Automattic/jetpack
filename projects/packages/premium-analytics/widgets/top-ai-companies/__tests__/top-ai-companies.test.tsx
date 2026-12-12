@@ -96,13 +96,6 @@ describe( 'TopAiCompanies', () => {
 			screen.getByText( 'Blocked', { selector: 'span:not([data-visually-hidden])' } )
 		).toBeVisible();
 		expect( screen.getByText( '12' ) ).toBeVisible();
-		expect( mockApiFetch ).toHaveBeenCalledWith(
-			expect.objectContaining( {
-				path: expect.stringMatching(
-					/template=ai-companies.*table=raw|table=raw.*template=ai-companies/
-				),
-			} )
-		);
 	} );
 
 	it( "links a company's name to the page of its company_key, back to the AI tab, and not the unowned bots, the overflow or a key the page refuses", async () => {

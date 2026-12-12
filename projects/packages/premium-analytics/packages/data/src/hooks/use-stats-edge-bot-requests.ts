@@ -1,7 +1,6 @@
 /**
  * Internal dependencies
  */
-import { withEdgeComparisonWindow } from '../queries/edge-window';
 import { statsEdgeBotRequestsQuery } from '../queries/stats-edge-bot-requests-query';
 import { useEdgeScope, withEdgeScope } from './use-edge-scope';
 import { useStatsReport } from './use-stats-report';
@@ -20,7 +19,7 @@ export function useStatsEdgeBotRequests(
 	const report = useStatsReport<
 		StatsReportParams & StatsEdgeBotRequestsParams,
 		StatsEdgeBotRequestsReport
-	>( statsEdgeBotRequestsQuery, withEdgeComparisonWindow( scope.params ), 'edge-bot-requests', {
+	>( statsEdgeBotRequestsQuery, scope.params, 'edge-bot-requests', {
 		...options,
 		enabled: options?.enabled !== false && scope.isReady,
 	} );
