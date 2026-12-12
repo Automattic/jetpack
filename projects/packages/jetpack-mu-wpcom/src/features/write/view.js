@@ -11,6 +11,13 @@
 import { store, getElement } from '@wordpress/interactivity';
 /* eslint-disable import/no-unresolved -- wpcom-write/* modules are provided by WordPress at runtime via wp_register_script_module. */
 import {
+	BLOCK_TAGS,
+	cleanupAlignmentDivsIn,
+	convertToBlocks,
+	isAlignmentDiv,
+	wrapOrphanNodes,
+} from 'wpcom-write/block-serializer';
+import {
 	IMAGE_SIZE_SLUGS,
 	IMAGE_ALIGNS,
 	getMediaIdFromImg,
@@ -41,6 +48,13 @@ import {
 } from 'wpcom-write/text-helpers';
 import { createUndoHistory } from 'wpcom-write/undo-history';
 /* eslint-enable import/no-unresolved */
+
+const SERIALIZER_HELPERS = {
+	escapeAttr,
+	rgbToHex,
+	imageSizeSlugs: IMAGE_SIZE_SLUGS,
+	getMediaIdFromImg,
+};
 
 // Translated strings passed from PHP via wp_print_inline_script_tag.
 const i18n = window.wpcomWriteStrings || {};
@@ -253,8 +267,10 @@ function readAnonDraft() {
  */
 function captureAnonSnapshot() {
 	const contentEl = getContent();
-	const html = contentEl ? contentEl.innerHTML : '';
-	saveDraftToLocalStorage( state.title, html ? convertToBlocks( html ) : '' );
+	saveDraftToLocalStorage(
+		state.title,
+		contentEl ? convertToBlocks( contentEl, SERIALIZER_HELPERS ) : ''
+	);
 }
 
 /**
@@ -1082,98 +1098,6 @@ function focusModalInput() {
 	} );
 }
 
-/**
- * Normalize color markup from contentEditable before block serialization.
- *
- * Write edits colors as spans (via foreColor), saves colors as Gutenberg marks.
- * Three passes: font→span, mark→span, span→mark.
- *
- * @param {HTMLElement} container - The container to normalize in place.
- */
-function normalizeColorMarkup( container ) {
-	// Pass 1: <font color> → <span style="color:"> for uniform handling.
-	container.querySelectorAll( 'font[color]' ).forEach( font => {
-		const color = font.getAttribute( 'color' );
-		const span = document.createElement( 'span' );
-		if ( color && color.toLowerCase() !== '#1a1a1a' ) {
-			span.style.color = color;
-		}
-		span.innerHTML = font.innerHTML;
-		font.replaceWith( span );
-	} );
-
-	// Pass 2: existing <mark class="has-inline-color"> → <span> so the
-	// span pass handles all colored elements uniformly.
-	container.querySelectorAll( 'mark.has-inline-color' ).forEach( mark => {
-		const span = document.createElement( 'span' );
-		if ( mark.style.color ) {
-			span.style.color = mark.style.color;
-		}
-		span.innerHTML = mark.innerHTML;
-		mark.replaceWith( span );
-	} );
-
-	// Pass 3: colored spans → Gutenberg <mark> format. Default color stripped.
-	container.querySelectorAll( 'span' ).forEach( span => {
-		const color = span.style.color;
-		if ( ! color ) return;
-		const isDefault = color === '#1a1a1a' || color === 'rgb(26, 26, 26)';
-		if ( isDefault ) {
-			span.replaceWith( ...span.childNodes );
-			return;
-		}
-		const hexColor = rgbToHex( color );
-		const mark = document.createElement( 'mark' );
-		mark.className = 'has-inline-color';
-		// Raw string avoids CSS OM normalizing hex back to rgb().
-		// rgba(0, 0, 0, 0) is Gutenberg's exact transparent sentinel.
-		mark.setAttribute( 'style', 'background-color:rgba(0, 0, 0, 0);color:' + hexColor );
-		mark.innerHTML = span.innerHTML;
-		// Preserve other styles (e.g. text-decoration) by nesting the mark.
-		span.style.color = '';
-		if ( span.getAttribute( 'style' )?.trim() ) {
-			span.innerHTML = '';
-			span.appendChild( mark );
-		} else {
-			span.replaceWith( mark );
-		}
-	} );
-}
-
-/**
- * Normalize inline formatting tags before block serialization.
- *
- * document.execCommand produces legacy tags (<b>, <i>, <u>, <strike>) that
- * Gutenberg's rich text system flags as unknown formatting. Convert them to
- * the tags Gutenberg's default formats use: <strong>, <em>, <s>, and a span
- * with text-decoration:underline for <u>.
- *
- * @param {HTMLElement} container - The container to normalize in place.
- */
-function normalizeFormattingTags( container ) {
-	const replacements = [
-		[ 'b', 'strong' ],
-		[ 'i', 'em' ],
-		[ 'strike', 's' ],
-	];
-	for ( const [ from, to ] of replacements ) {
-		container.querySelectorAll( from ).forEach( oldEl => {
-			const newEl = document.createElement( to );
-			newEl.innerHTML = oldEl.innerHTML;
-			oldEl.replaceWith( newEl );
-		} );
-	}
-
-	// <u> has no dedicated tag in Gutenberg's core formats; the core/underline
-	// format uses <span style="text-decoration:underline"> instead.
-	container.querySelectorAll( 'u' ).forEach( u => {
-		const span = document.createElement( 'span' );
-		span.style.textDecoration = 'underline';
-		span.innerHTML = u.innerHTML;
-		u.replaceWith( span );
-	} );
-}
-
 // Tags whose subtree is preserved on paste. Anything not listed here and not
 // in PASTE_DROP_TAGS is unwrapped — its children stay, but the element itself
 // is removed along with every attribute it carried.
@@ -1325,297 +1249,6 @@ function sanitizePasteNode( el ) {
 		if ( tag === 'A' && attr.name === 'href' && isSafePasteHref( attr.value ) ) continue;
 		el.removeAttribute( attr.name );
 	}
-}
-
-/**
- * Serialize a <ul>/<ol> as core/list block markup, recursing into sublists.
- *
- * contentEditable produces two shapes for the same indented item, and both have
- * to round-trip. Nested, where the sublist sits inside its parent <li>:
- * `<ul><li>Parent<ul><li>Child</li></ul></li></ul>`. Sibling, where it follows
- * the <li>: `<ul><li>Parent</li><ul><li>Child</li></ul></ul>`. The sibling shape
- * is what document.execCommand( 'indent' ) and most pasted HTML produce; it
- * renders identically, so a serializer that only walks direct-child <li>
- * elements drops those items with nothing to show the writer.
- *
- * Sublists are emitted as nested core/list inner blocks, matching what
- * `@wordpress/blocks` serialize() produces for the equivalent block tree, so the
- * block editor reopens the list without an invalid-content warning.
- *
- * @param {Element} listEl - A <ul> or <ol> element.
- * @return {string} Serialized core/list block markup.
- */
-function serializeList( listEl ) {
-	// Group children into items, attaching each sibling-shaped sublist to the
-	// <li> it follows. A sublist with no <li> before it has no owner, and
-	// core/list cannot express an inner list without a parent core/list-item,
-	// so its items are pulled up to this level rather than inventing an empty
-	// bullet the writer never typed: one level of indent is lost, no content is.
-	const items = [];
-	const collect = el => {
-		for ( const child of el.children ) {
-			const childTag = child.tagName.toLowerCase();
-			if ( childTag === 'li' ) {
-				items.push( { li: child, sublists: [] } );
-			} else if ( childTag === 'ul' || childTag === 'ol' ) {
-				if ( items.length ) items[ items.length - 1 ].sublists.push( child );
-				else collect( child );
-			}
-		}
-	};
-	collect( listEl );
-
-	const listItems = items.length
-		? items
-				.map( ( { li, sublists } ) => {
-					// Clone so lifting nested lists out doesn't disturb the editor DOM.
-					const clone = li.cloneNode( true );
-					const nested = [];
-					for ( const child of Array.from( clone.children ) ) {
-						const childTag = child.tagName.toLowerCase();
-						if ( childTag === 'ul' || childTag === 'ol' ) {
-							nested.push( child );
-							child.remove();
-						}
-					}
-					// Strip the lone <br> placeholder contentEditable leaves in an
-					// otherwise empty item, matching what the paragraph, heading
-					// and quote branches below already do.  Needed here because
-					// indenting an empty item leaves the <li> holding just a <br>
-					// plus its sublist, which would otherwise serialize a stray
-					// line break ahead of the nested list.
-					const text = clone.innerHTML.trim().replace( /^<br\s*\/?>$/, '' );
-					// Nested sublists sit inside the <li> so they come first in
-					// document order; sibling ones follow the <li> entirely.
-					const inner = [ ...nested, ...sublists ].map( serializeList ).join( '' );
-					return `<!-- wp:list-item -->\n<li>${ text }${ inner }</li>\n<!-- /wp:list-item -->`;
-				} )
-				.join( '\n\n' )
-		: '<!-- wp:list-item -->\n<li></li>\n<!-- /wp:list-item -->';
-
-	const ordered = listEl.tagName.toLowerCase() === 'ol';
-	const listTag = ordered ? 'ol' : 'ul';
-	const attrs = ordered ? ' {"ordered":true}' : '';
-	return `<!-- wp:list${ attrs } -->\n<${ listTag } class="wp-block-list">${ listItems }</${ listTag }>\n<!-- /wp:list -->`;
-}
-
-/**
- * Convert contentEditable HTML into WordPress block markup.
- *
- * @param {string} html - The innerHTML from the contenteditable area.
- * @return {string} Serialized Gutenberg block markup.
- */
-function convertToBlocks( html ) {
-	const tmp = document.createElement( 'div' );
-	tmp.innerHTML = html;
-
-	// Normalize color markup before serialization.
-	normalizeColorMarkup( tmp );
-
-	// Normalize inline formatting tags (<b>/<i>/<u>/<strike>) to the tags
-	// Gutenberg's rich text system expects.
-	normalizeFormattingTags( tmp );
-
-	const blocks = [];
-
-	for ( const node of tmp.childNodes ) {
-		if ( node.nodeType === Node.TEXT_NODE ) {
-			const text = node.textContent.trim();
-			if ( text ) {
-				blocks.push( `<!-- wp:paragraph -->\n<p>${ text }</p>\n<!-- /wp:paragraph -->` );
-			}
-			continue;
-		}
-
-		if ( node.nodeType !== Node.ELEMENT_NODE ) continue;
-
-		const tag = node.tagName.toLowerCase();
-		// Strip lone <br> placeholders left by contentEditable so empty
-		// blocks are not serialized with stale markup.
-		const inner = node.innerHTML.trim().replace( /^<br\s*\/?>$/, '' );
-
-		if (
-			! inner &&
-			! [ 'figure', 'img', 'hr', 'blockquote', 'ul', 'ol' ].includes( tag ) &&
-			! /^h[1-6]$/.test( tag )
-		)
-			continue;
-
-		// Check for text alignment. Justify is paragraph-only — headings and
-		// quotes stay L/C/R because browser justification on display type and
-		// narrow quote columns produces large word-spacing gaps.
-		// Justify uses the canonical wpcom form (className + style.typography.textAlign);
-		// L/C/R uses the legacy `align` attribute + inline style.
-		const align = node.style && node.style.textAlign;
-		const isLcrAlign = align && [ 'left', 'center', 'right' ].includes( align );
-		const isJustify = align === 'justify';
-		const isHeadingAlign = isLcrAlign;
-		let paragraphAlignJson = '';
-		let paragraphStyleAttr = '';
-		let paragraphClassAttr = '';
-		if ( isLcrAlign ) {
-			paragraphAlignJson = `,"align":"${ align }"`;
-			paragraphStyleAttr = ` style="text-align:${ align }"`;
-		} else if ( isJustify ) {
-			paragraphAlignJson =
-				',"align":"justify","className":"has-text-align-justify","style":{"typography":{"textAlign":"justify"}}';
-			paragraphClassAttr = ' class="has-text-align-justify"';
-			// Inline style fallback for consumers that don't ship the
-			// .has-text-align-justify rule (theme exports, RSS, etc.).
-			paragraphStyleAttr = ' style="text-align:justify"';
-		}
-		const headingAlignAttr = isHeadingAlign ? ` style="text-align:${ align }"` : '';
-		const headingAlignJson = isHeadingAlign ? `,"align":"${ align }"` : '';
-
-		if ( tag === 'p' || tag === 'div' ) {
-			blocks.push(
-				`<!-- wp:paragraph${
-					paragraphAlignJson ? ` {${ paragraphAlignJson.slice( 1 ) }}` : ''
-				} -->\n<p${ paragraphClassAttr }${ paragraphStyleAttr }>${ inner }</p>\n<!-- /wp:paragraph -->`
-			);
-		} else if ( /^h[1-6]$/.test( tag ) ) {
-			const level = parseInt( tag.charAt( 1 ), 10 );
-			blocks.push(
-				`<!-- wp:heading {"level":${ level }${ headingAlignJson }} -->\n<${ tag } class="wp-block-heading"${ headingAlignAttr }>${ inner }</${ tag }>\n<!-- /wp:heading -->`
-			);
-		} else if ( tag === 'figure' && node.querySelector( 'iframe' ) ) {
-			const iframe = node.querySelector( 'iframe' );
-			const src = iframe.getAttribute( 'src' ) || '';
-			// Convert embed URL back to watch URL for wp:embed.
-			let originalUrl = src;
-			let provider = 'youtube';
-			const ytMatch = src.match( /youtube\.com\/embed\/([a-zA-Z0-9_-]+)/ );
-			if ( ytMatch ) originalUrl = 'https://www.youtube.com/watch?v=' + ytMatch[ 1 ];
-			const vimeoMatch = src.match( /player\.vimeo\.com\/video\/(\d+)/ );
-			if ( vimeoMatch ) {
-				originalUrl = 'https://vimeo.com/' + vimeoMatch[ 1 ];
-				provider = 'vimeo';
-			}
-			blocks.push(
-				`<!-- wp:embed {"url":"${ originalUrl }","type":"video","providerNameSlug":"${ provider }","responsive":true} -->\n<figure class="wp-block-embed is-type-video is-provider-${ provider } wp-block-embed-${ provider }"><div class="wp-block-embed__wrapper">\n${ originalUrl }\n</div></figure>\n<!-- /wp:embed -->`
-			);
-		} else if ( tag === 'figure' && node.querySelector( 'img' ) ) {
-			const img = node.querySelector( 'img' );
-			const src = img.getAttribute( 'src' ) || '';
-			const alt = img.getAttribute( 'alt' ) || '';
-			const figcaption = node.querySelector( 'figcaption' );
-			const captionHtml = figcaption
-				? `<figcaption class="wp-element-caption">${ figcaption.innerHTML }</figcaption>`
-				: '';
-
-			// Read figure size + alignment classes plus the `wp-image-<id>`
-			// class for the media-library attachment ID.  These map to core
-			// wp:image attributes so the published markup matches what the
-			// block editor would emit, and the block editor can re-open
-			// these images without surprises.
-			const imageSizeSlug = IMAGE_SIZE_SLUGS.find( s => node.classList.contains( 'size-' + s ) );
-			// Always emit an explicit align attr + class.  Without aligncenter
-			// many themes don't center the figure in the published view, and
-			// the block editor reads "no align" as "default" (which renders
-			// differently from explicit center).  Match the block editor's
-			// convention so the published post centers reliably.
-			let imageAlign = 'center';
-			if ( node.classList.contains( 'alignleft' ) ) {
-				imageAlign = 'left';
-			} else if ( node.classList.contains( 'alignright' ) ) {
-				imageAlign = 'right';
-			}
-			const mediaId = getMediaIdFromImg( img );
-
-			const imageAttrs = [];
-			if ( mediaId ) imageAttrs.push( `"id":${ mediaId }` );
-			if ( imageSizeSlug ) imageAttrs.push( `"sizeSlug":"${ imageSizeSlug }"` );
-			imageAttrs.push( `"align":"${ imageAlign }"` );
-			const imageAttrsJson = imageAttrs.length ? ` {${ imageAttrs.join( ',' ) }}` : '';
-
-			const figureClasses = [ 'wp-block-image' ];
-			if ( imageSizeSlug ) figureClasses.push( 'size-' + imageSizeSlug );
-			figureClasses.push( 'align' + imageAlign );
-
-			const imgClassAttr = mediaId ? ` class="wp-image-${ mediaId }"` : '';
-
-			// Preserve the img's width/height attrs so the browser knows the
-			// intrinsic size in the published view.  Without them, themes
-			// that don't constrain `.size-thumbnail` etc. let the img stretch
-			// to fill its container — even when the URL points at a
-			// 150x150 resized file.  applyMediaSizeToFigure sets these on
-			// every media-library size swap; we just need to keep them.
-			const imgWidth = img.getAttribute( 'width' );
-			const imgHeight = img.getAttribute( 'height' );
-			const imgWidthAttr = imgWidth ? ` width="${ escapeAttr( imgWidth ) }"` : '';
-			const imgHeightAttr = imgHeight ? ` height="${ escapeAttr( imgHeight ) }"` : '';
-
-			blocks.push(
-				`<!-- wp:image${ imageAttrsJson } -->\n<figure class="${ figureClasses.join(
-					' '
-				) }"><img src="${ escapeAttr( src ) }" alt="${ escapeAttr(
-					alt
-				) }"${ imgClassAttr }${ imgWidthAttr }${ imgHeightAttr }/>${ captionHtml }</figure>\n<!-- /wp:image -->`
-			);
-		} else if ( tag === 'blockquote' ) {
-			// Extract citation from <cite> if present.
-			// Strip lone <br> tags that contentEditable inserts into empty elements.
-			const citeEl = node.querySelector( 'cite' );
-			const citationHtml = citeEl ? citeEl.innerHTML.trim().replace( /^<br\s*\/?>$/, '' ) : '';
-
-			// Remove <cite> and any trailing <br> from the DOM so they don't
-			// end up inside the serialized <p> tags.
-			if ( citeEl ) {
-				citeEl.remove();
-			}
-			// Strip trailing <br> elements left between quote text and removed <cite>.
-			while (
-				node.lastChild &&
-				node.lastChild.nodeType === Node.ELEMENT_NODE &&
-				node.lastChild.tagName === 'BR'
-			) {
-				node.lastChild.remove();
-			}
-			const bodyInner = node.innerHTML.trim().replace( /^<br\s*\/?>$/, '' );
-			const quoteInner = bodyInner.startsWith( '<p' ) ? bodyInner : `<p>${ bodyInner }</p>`;
-
-			const hasQuoteAlign = align && [ 'center', 'right' ].includes( align );
-			const quoteAlignAttr = hasQuoteAlign ? ` style="text-align:${ align }"` : '';
-
-			// Build JSON attrs.
-			const attrs = {};
-			if ( hasQuoteAlign ) {
-				attrs.align = align;
-			}
-			if ( citationHtml ) {
-				attrs.citation = citationHtml;
-			}
-			// Escape characters that WordPress core escapes inside block
-			// comment attributes (see serializeAttributes in @wordpress/blocks).
-			const jsonAttr = Object.keys( attrs ).length
-				? ' ' +
-					JSON.stringify( attrs )
-						.replaceAll( '\\\\', '\\u005c' )
-						.replaceAll( '--', '\\u002d\\u002d' )
-						.replaceAll( '<', '\\u003c' )
-						.replaceAll( '>', '\\u003e' )
-						.replaceAll( '&', '\\u0026' )
-						.replaceAll( '\\"', '\\u0022' )
-				: '';
-
-			const citeHtml = citationHtml ? `<cite>${ citationHtml }</cite>` : '';
-
-			blocks.push(
-				`<!-- wp:quote${ jsonAttr } -->\n<blockquote class="wp-block-quote"${ quoteAlignAttr }>${ quoteInner }${ citeHtml }</blockquote>\n<!-- /wp:quote -->`
-			);
-		} else if ( tag === 'ul' || tag === 'ol' ) {
-			blocks.push( serializeList( node ) );
-		} else if ( tag === 'hr' ) {
-			blocks.push(
-				'<!-- wp:separator -->\n<hr class="wp-block-separator has-alpha-channel-opacity"/>\n<!-- /wp:separator -->'
-			);
-		} else {
-			// Fallback: wrap in paragraph.
-			blocks.push( `<!-- wp:paragraph -->\n<p>${ inner }</p>\n<!-- /wp:paragraph -->` );
-		}
-	}
-
-	return blocks.join( '\n\n' );
 }
 
 /**
@@ -2796,25 +2429,8 @@ function positionDropdownOnMobile( selector ) {
  * divs with <p> elements carrying the same text-align style.
  */
 function cleanupAlignmentDivs() {
-	const content = getContent();
-	if ( ! content ) return;
-
-	content.querySelectorAll( ':scope > div' ).forEach( div => {
-		// Skip intentional divs (image controls, etc.).
-		if ( div.classList.length > 0 ) return;
-
-		const p = document.createElement( 'p' );
-		if ( div.style.textAlign ) {
-			p.style.textAlign = div.style.textAlign;
-		}
-		p.innerHTML = div.innerHTML;
-		div.replaceWith( p );
-	} );
+	cleanupAlignmentDivsIn( getContent() );
 }
-
-// Block-level tags recognised by ensureBlockStructure (hoisted to avoid
-// re-creating the RegExp on every input event).
-const BLOCK_TAGS = /^(P|H[1-6]|BLOCKQUOTE|UL|OL|FIGURE|HR)$/;
 
 // Editable block tags — blocks that can receive the cursor (excludes
 // non-editable blocks like FIGURE and HR).
@@ -2965,7 +2581,9 @@ function ensureBlockStructure() {
 			if (
 				node.nodeType === Node.TEXT_NODE
 					? node.textContent.trim()
-					: node.nodeType !== Node.ELEMENT_NODE || ! BLOCK_TAGS.test( node.tagName )
+					: node.nodeType !== Node.ELEMENT_NODE ||
+						! BLOCK_TAGS.test( node.tagName ) ||
+						isAlignmentDiv( node )
 			) {
 				needsRepair = true;
 				break;
@@ -3040,34 +2658,7 @@ function ensureBlockStructure() {
 	const rangeBackup = sel.rangeCount ? sel.getRangeAt( 0 ).cloneRange() : null;
 
 	// Wrap runs of consecutive non-block nodes in <p> elements.
-	let run = [];
-	const flush = before => {
-		if ( ! run.length ) return;
-		// Skip runs that are only whitespace text nodes.
-		const hasContent = run.some(
-			n => n.nodeType === Node.ELEMENT_NODE || ( n.textContent && n.textContent.trim() )
-		);
-		if ( hasContent ) {
-			const p = document.createElement( 'p' );
-			content.insertBefore( p, before );
-			run.forEach( n => p.appendChild( n ) );
-		} else {
-			// Remove whitespace-only orphans so they don't persist in
-			// saved markup or trigger needsRepair on the next scan.
-			run.forEach( n => n.remove() );
-		}
-		run = [];
-	};
-
-	// Snapshot childNodes because we'll mutate the DOM as we go.
-	[ ...content.childNodes ].forEach( node => {
-		if ( node.nodeType === Node.ELEMENT_NODE && BLOCK_TAGS.test( node.tagName ) ) {
-			flush( node );
-		} else {
-			run.push( node );
-		}
-	} );
-	flush( null );
+	wrapOrphanNodes( content );
 
 	// Re-seed if cleanup left the editor empty.
 	if ( ! content.firstChild ) {
@@ -5981,10 +5572,9 @@ const { state } = store( 'wpcom-write', {
 				// the handoff. word_count / draft_size_bytes size the draft; the
 				// server open event and this share the tk_ai identity for stitching.
 				const contentEl = getContent();
-				const rawHtml = contentEl ? contentEl.innerHTML : '';
 				const plainText = contentEl ? contentEl.textContent || '' : '';
 				const words = plainText.trim() ? plainText.trim().split( /\s+/ ).length : 0;
-				const draftContent = rawHtml ? convertToBlocks( rawHtml ) : '';
+				const draftContent = contentEl ? convertToBlocks( contentEl, SERIALIZER_HELPERS ) : '';
 
 				// Flush the latest draft snapshot before navigating — autosave is
 				// on a 30s tick, and a fast typer-then-clicker would otherwise
@@ -6568,7 +6158,7 @@ async function performSave( postStatus, isAutosave = false, saveCtx = {} ) {
 		}
 	} );
 
-	const blockMarkup = convertToBlocks( clone.innerHTML );
+	const blockMarkup = convertToBlocks( clone, SERIALIZER_HELPERS );
 
 	// Collect selected category IDs.
 	const selectedCats = state.categories.filter( c => c.selected ).map( c => c.id );

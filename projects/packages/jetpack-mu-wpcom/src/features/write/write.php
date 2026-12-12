@@ -19,7 +19,7 @@ use Automattic\Jetpack\Status\Host;
 
 if ( ! defined( 'WPCOM_WRITE_VERSION' ) ) {
 	// Use file modification time to bust CDN caches when files change.
-	define( 'WPCOM_WRITE_VERSION', (string) max( filemtime( __DIR__ . '/view.js' ), filemtime( __DIR__ . '/style.css' ), filemtime( __DIR__ . '/undo-history.js' ), filemtime( __DIR__ . '/image-format.js' ), filemtime( __DIR__ . '/text-helpers.js' ), filemtime( __DIR__ . '/quote-editing.js' ), filemtime( __DIR__ . '/post-publish-checklist.js' ), filemtime( __DIR__ . '/post-publish-checklist.css' ), filemtime( __DIR__ . '/post-publish-survey.js' ), filemtime( __DIR__ . '/post-publish-survey.css' ) ) );
+	define( 'WPCOM_WRITE_VERSION', (string) max( filemtime( __DIR__ . '/view.js' ), filemtime( __DIR__ . '/style.css' ), filemtime( __DIR__ . '/undo-history.js' ), filemtime( __DIR__ . '/image-format.js' ), filemtime( __DIR__ . '/text-helpers.js' ), filemtime( __DIR__ . '/quote-editing.js' ), filemtime( __DIR__ . '/block-serializer.js' ), filemtime( __DIR__ . '/post-publish-checklist.js' ), filemtime( __DIR__ . '/post-publish-checklist.css' ), filemtime( __DIR__ . '/post-publish-survey.js' ), filemtime( __DIR__ . '/post-publish-survey.css' ) ) );
 }
 
 if ( ! defined( 'WPCOM_WRITE_BLOCK_EDITOR_PREFERRED_COOKIE' ) ) {
@@ -205,6 +205,12 @@ add_action(
 			WPCOM_WRITE_VERSION
 		);
 		wp_register_script_module(
+			'wpcom-write/block-serializer',
+			wpcom_write_asset_url( 'block-serializer.js' ),
+			array(),
+			WPCOM_WRITE_VERSION
+		);
+		wp_register_script_module(
 			'wpcom-write/view',
 			wpcom_write_asset_url( 'view.js' ),
 			array(
@@ -213,6 +219,7 @@ add_action(
 				'wpcom-write/image-format',
 				'wpcom-write/text-helpers',
 				'wpcom-write/quote-editing',
+				'wpcom-write/block-serializer',
 			),
 			WPCOM_WRITE_VERSION
 		);
@@ -475,7 +482,7 @@ function wpcom_write_convert_video_embeds( $content ) {
  * Return the per-block-type attribute allowlist for Write.
  *
  * Attributes listed here are safe for Write to handle — either preserved by
- * convertToBlocks() in view.js or metadata that doesn't affect visible
+ * convertToBlocks() in block-serializer.js or metadata that doesn't affect visible
  * content.  Keep this in sync with convertToBlocks(); a PHPUnit test
  * cross-checks that both sides list the same block types.
  *
@@ -505,7 +512,7 @@ function wpcom_write_allowed_block_attrs() {
  * Detect whether a post contains features the Write editor cannot preserve.
  *
  * Uses parse_blocks() to inspect block types and attributes against an
- * allowlist derived from what convertToBlocks() in view.js can round-trip.
+ * allowlist derived from what convertToBlocks() in block-serializer.js can round-trip.
  * Any block type or attribute not in the allowlist will trigger a warning.
  *
  * @param string $content Raw post_content (block markup).
@@ -762,7 +769,7 @@ function wpcom_write_alignment_classes_to_inline( $html ) {
  *
  * Write edits colors as spans, saves colors as Gutenberg marks.
  * On load, marks are converted back to spans so foreColor can interact
- * with existing colors. normalizeColorMarkup() in view.js reverses this.
+ * with existing colors. normalizeColorMarkup() in block-serializer.js reverses this.
  *
  * @param string $html Rendered HTML content.
  * @return string HTML with inline-color marks replaced by color spans.
@@ -790,7 +797,7 @@ function wpcom_write_inline_color_marks_to_spans( $html ) {
  *
  * Write can't hold the jetpack/blogging-prompt block — it round-trips only a
  * fixed block vocabulary (see wpcom_write_allowed_block_attrs()), so the prompt
- * is seeded as a quote block. convertToBlocks() in view.js turns a top-level
+ * is seeded as a quote block. convertToBlocks() in block-serializer.js turns a top-level
  * <blockquote class="wp-block-quote"> back into a wp:quote block on save, and
  * preserves a <cite> as the quote's citation. When a responses link is
  * available it becomes the citation, so the published quote points readers at
