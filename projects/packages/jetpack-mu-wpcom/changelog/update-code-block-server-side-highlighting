@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Code block: Add an opt-in server-side highlighter so code blocks saved outside the editor can be highlighted.

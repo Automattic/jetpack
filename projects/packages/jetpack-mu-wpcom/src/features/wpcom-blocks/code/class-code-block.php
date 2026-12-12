@@ -10,6 +10,8 @@ declare( strict_types = 1 );
 namespace Automattic\Jetpack;
 
 require_once __DIR__ . '/class-code-block-html-replacer.php';
+require_once __DIR__ . '/interface-code-block-highlighter.php';
+require_once __DIR__ . '/class-code-block-highlight-php.php';
 
 use WP_Theme_JSON;
 
@@ -468,15 +470,29 @@ abstract class Code_Block {
 	 * @param string $content The block content.
 	 */
 	public static function render_block( array $attributes, string $content ): string {
-		if ( empty( $attributes['tokenizedLines'] ) || ! \is_array( $attributes['tokenizedLines'] ) ) {
+		$language      = \is_string( $attributes['language'] ?? null ) ? $attributes['language'] : '';
+		$stored_tokens = \is_array( $attributes['tokenizedLines'] ?? null ) ? $attributes['tokenizedLines'] : array();
+		$highlighter   = '' !== $language ? self::get_highlighter() : null;
+
+		if ( null === $highlighter && empty( $stored_tokens ) ) {
 			return $content;
 		}
 
-		$processed_content = Code_Block_HTML_Replacer::get_updated_html_with_replaced_content( $content, $attributes['tokenizedLines'], $attributes['language'] );
+		$processed_content = Code_Block_HTML_Replacer::get_updated_html_with_highlighted_lines(
+			$content,
+			static function ( string $code ) use ( $highlighter, $language, $stored_tokens ): ?array {
+				$lines = $highlighter ? self::highlight_cached( $highlighter, $code, $language ) : null;
+				if ( null === $lines && ! empty( $stored_tokens ) ) {
+					$lines = Code_Block_HTML_Replacer::decode_tokenized_lines( $stored_tokens );
+				}
+				return $lines;
+			},
+			$language
+		);
 		if ( null === $processed_content ) {
 			return $content;
 		}
-		list( $code_string, $replaced_content ) = $processed_content;
+		list( $code_string, $replaced_content, $line_count ) = $processed_content;
 
 		$extra_attrs      = array();
 		$style_properties = array();
@@ -493,7 +509,7 @@ abstract class Code_Block {
 				: 1;
 
 			$max_line_number_width = floor(
-				log10( $line_numbers_start_at + \count( $attributes['tokenizedLines'] ) - 1 )
+				log10( $line_numbers_start_at + $line_count - 1 )
 			) + 1;
 
 			if ( $line_numbers_start_at !== 1 ) {
@@ -582,6 +598,52 @@ abstract class Code_Block {
 HTML;
 
 		return $output;
+	}
+
+	/**
+	 * Get the engine that highlights code on the server, if any.
+	 *
+	 * @return Code_Block_Highlighter|null
+	 */
+	private static function get_highlighter(): ?Code_Block_Highlighter {
+		/**
+		 * Filters the engine that highlights Code blocks on the server.
+		 *
+		 * When an engine is set, blocks with a language are highlighted from their code at render time,
+		 * so content saved outside the editor is highlighted too. The tokens the editor stored are
+		 * used only when the engine doesn't support the language. Return null to render stored tokens only.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param Code_Block_Highlighter|null $highlighter The highlighting engine. Default null.
+		 */
+		$highlighter = apply_filters( 'jetpack_mu_wpcom_code_block_highlighter', null );
+		return $highlighter instanceof Code_Block_Highlighter ? $highlighter : null;
+	}
+
+	/**
+	 * Highlight code, caching the result.
+	 *
+	 * @param Code_Block_Highlighter $highlighter The highlighting engine.
+	 * @param string                 $code        The code.
+	 * @param string                 $language    The block language name.
+	 * @return array|null Lines of segments, or null if the language is not supported.
+	 */
+	private static function highlight_cached( Code_Block_Highlighter $highlighter, string $code, string $language ): ?array {
+		// CodeMirror, which produces the editor's line breaks, treats "\r\n" and "\r" as line breaks too.
+		$code      = str_replace( array( "\r\n", "\r" ), "\n", $code );
+		$cache_key = md5( $highlighter->get_id() . "\0" . $language . "\0" . $code );
+
+		$lines = wp_cache_get( $cache_key, 'jetpack-mu-wpcom-code-block' );
+		if ( \is_array( $lines ) ) {
+			return $lines;
+		}
+
+		$lines = $highlighter->highlight( $code, $language );
+		if ( null !== $lines ) {
+			wp_cache_set( $cache_key, $lines, 'jetpack-mu-wpcom-code-block', WEEK_IN_SECONDS );
+		}
+		return $lines;
 	}
 
 	/**

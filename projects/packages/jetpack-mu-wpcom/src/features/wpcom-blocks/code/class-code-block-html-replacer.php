@@ -26,10 +26,71 @@ class Code_Block_HTML_Replacer extends WP_HTML_Processor {
 	 * @param string      $html The HTML string containing the code block.
 	 * @param array       $tokenized_code_data The tokenized code data.
 	 * @param string|null $language_name The language name, if any.
-	 * @return null|array{0: string, 1: string} Null on failure, or array with original code string
-	 *                                          and the tokenized HTML markup.
+	 * @return null|array{0: string, 1: string, 2: int} Null on failure, or array with original code string,
+	 *                                                  the tokenized HTML markup, and the line count.
 	 */
 	public static function get_updated_html_with_replaced_content( string $html, array $tokenized_code_data, ?string $language_name ): ?array {
+		$lines = self::decode_tokenized_lines( $tokenized_code_data );
+		if ( null === $lines ) {
+			return null;
+		}
+
+		return self::get_updated_html_with_highlighted_lines(
+			$html,
+			static function () use ( $lines ) {
+				return $lines;
+			},
+			$language_name
+		);
+	}
+
+	/**
+	 * Decode the base64 `tokenizedLines` attribute the editor stores.
+	 *
+	 * @param array $tokenized_code_data The tokenized code data.
+	 * @return array<int, array<int, array{0: string, 1?: string}>>|null Lines of decoded segments, or null if malformed.
+	 */
+	public static function decode_tokenized_lines( array $tokenized_code_data ): ?array {
+		$lines = array();
+		foreach ( $tokenized_code_data as $line ) {
+			if ( ! \is_array( $line ) ) {
+				return null;
+			}
+			$decoded_line = array();
+			foreach ( $line as $chunk ) {
+				if (
+					! \is_array( $chunk ) ||
+					! isset( $chunk[0] ) ||
+					! \is_string( $chunk[0] ) ||
+					( isset( $chunk[1] ) && ! \is_string( $chunk[1] ) )
+				) {
+					return null;
+				}
+
+				// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+				$code = base64_decode( $chunk[0], true );
+				if ( false === $code ) {
+					return null;
+				}
+
+				$decoded_line[] = empty( $chunk[1] ) ? array( $code ) : array( $code, $chunk[1] );
+			}
+			$lines[] = $decoded_line;
+		}
+		return $lines;
+	}
+
+	/**
+	 * Replace the code block content with highlighted lines.
+	 *
+	 * @param string      $html          The HTML string containing the code block.
+	 * @param callable    $highlight     Receives the code string and returns lines of `[ text, class? ]` segments,
+	 *                                   or null to leave the content unchanged.
+	 * @param string|null $language_name The language name, if any.
+	 * @return null|array{0: string, 1: string, 2: int} Null on failure, or array with original code string,
+	 *                                                  the highlighted HTML markup, and the line count.
+	 */
+	public static function get_updated_html_with_highlighted_lines( string $html, callable $highlight, ?string $language_name ): ?array {
 		$processor = self::create_fragment( $html );
 
 		// Skip leading whitespace
@@ -104,8 +165,16 @@ class Code_Block_HTML_Replacer extends WP_HTML_Processor {
 			return null;
 		}
 
+		$lines = $highlight( $code_string );
+		if ( ! \is_array( $lines ) || empty( $lines ) ) {
+			return null;
+		}
+
 		$replacement_code_html = array();
-		foreach ( $tokenized_code_data as $line ) {
+		foreach ( $lines as $line ) {
+			if ( ! \is_array( $line ) ) {
+				return null;
+			}
 			$replacement_code_html[] = '<div class="cm-line">';
 			foreach ( $line as $chunk ) {
 				if (
@@ -117,12 +186,7 @@ class Code_Block_HTML_Replacer extends WP_HTML_Processor {
 					return null;
 				}
 
-				// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
-				$code = base64_decode( $chunk[0], true );
-				if ( false === $code ) {
-					return null;
-				}
-
+				$code       = $chunk[0];
 				$class_name = $chunk[1] ?? null;
 
 				/*
@@ -134,7 +198,7 @@ class Code_Block_HTML_Replacer extends WP_HTML_Processor {
 				 * - ENT_NOQUOTES: Quote characters do not require encoding in HTML text nodes.
 				 * - ENT_SUBSTITUTE: Replace invalid code unit sequences with a Unicode
 				 *                   substitution character. This is unexpected, but safe.
-				 * - 'UTF-8' The base64 encoding from JavaScript is UTF-8.
+				 * - 'UTF-8' Code text is UTF-8, both from the editor's base64 tokens and from the code itself.
 				 * - true: Force HTML character references to be used for `&`, `<`, `>`
 				 *         in the input string.
 				 */
@@ -190,6 +254,6 @@ class Code_Block_HTML_Replacer extends WP_HTML_Processor {
 			return null;
 		}
 
-		return array( $code_string, $html );
+		return array( $code_string, $html, \count( $lines ) );
 	}
 }
