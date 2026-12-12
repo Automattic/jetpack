@@ -177,8 +177,6 @@ class Settings_Test extends BaseTestCase {
 			'https://feeds.transistor.fm/my-show',
 			Settings::sanitize_redirect_url( array( 'not-a-string' ) )
 		);
-
-		delete_option( 'podcasting_redirect_url' );
 	}
 
 	/**
@@ -203,8 +201,6 @@ class Settings_Test extends BaseTestCase {
 		try {
 			$this->assertSame( '', Settings::sanitize_redirect_url( $candidate ) );
 		} finally {
-			remove_all_filters( 'category_feed_link' );
-			delete_option( 'podcasting_category_id' );
 			wp_cache_flush();
 		}
 	}
@@ -219,20 +215,37 @@ class Settings_Test extends BaseTestCase {
 			'plain canonical feed'         => array( 'http://example.org/?feed=rss2&cat=9', null ),
 			'plain alternate feed format'  => array( 'https://example.org/?cat=9&feed=atom', null ),
 			'pretty feed rss2 suffix'      => array( 'https://example.org/category/podcast/feed/rss2/', 'https://example.org/category/podcast/feed/' ),
+			'pretty archive rss2 segment'  => array( 'https://example.org/category/podcast/rss2/', 'https://example.org/category/podcast/feed/' ),
 			'pretty feed www host alias'   => array( 'https://www.example.org/category/podcast/feed/', 'https://example.org/category/podcast/feed/' ),
 			'pretty archive query feed'    => array( 'https://example.org/category/podcast/?feed=rss2', 'https://example.org/category/podcast/feed/' ),
 			'pretty site plain query form' => array( 'https://example.org/?cat=9&feed=rss2', 'https://example.org/category/podcast/feed/' ),
+			'category slug query feed'     => array( 'https://example.org/?category_name=podcast-cat-9&feed=rss2', 'https://example.org/category/podcast/feed/' ),
 		);
 	}
 
-	public function test_redirect_url_sanitizes_stored_value_on_read() {
-		update_option( 'podcasting_redirect_url', 'javascript:alert(1)' );
-		$this->assertSame( '', Settings::redirect_url() );
+	/**
+	 * @dataProvider provide_stored_redirect_urls
+	 *
+	 * @param string $stored   Raw option value persisted in `podcasting_redirect_url`.
+	 * @param string $expected Value returned by `Settings::redirect_url()`.
+	 */
+	#[DataProvider( 'provide_stored_redirect_urls' )]
+	public function test_redirect_url_sanitizes_stored_value_on_read( string $stored, string $expected ) {
+		update_option( 'podcasting_redirect_url', $stored );
 
-		update_option( 'podcasting_redirect_url', 'https://feeds.buzzsprout.com/12345.rss' );
-		$this->assertSame( 'https://feeds.buzzsprout.com/12345.rss', Settings::redirect_url() );
+		$this->assertSame( $expected, Settings::redirect_url() );
+	}
 
-		delete_option( 'podcasting_redirect_url' );
+	/**
+	 * Data provider for test_redirect_url_sanitizes_stored_value_on_read().
+	 *
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public static function provide_stored_redirect_urls(): array {
+		return array(
+			'invalid stored scheme' => array( 'javascript:alert(1)', '' ),
+			'valid stored URL'      => array( 'https://feeds.buzzsprout.com/12345.rss', 'https://feeds.buzzsprout.com/12345.rss' ),
+		);
 	}
 
 	public function test_feed_limit_clamps_stored_values_on_read() {

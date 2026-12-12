@@ -43,8 +43,7 @@ class Settings {
 		'podcastindex' => array( 'podcastindex.org' ),
 	);
 
-	const SHOW_URL_MAX_LENGTH = 2048;
-
+	const SHOW_URL_MAX_LENGTH     = 2048;
 	const REDIRECT_URL_MAX_LENGTH = 2048;
 
 	/**
@@ -422,24 +421,30 @@ class Settings {
 	private static function points_to_current_feed( string $url, string $current_feed ): bool {
 		$candidate = self::normalize_url_for_comparison( $url );
 		$current   = self::normalize_url_for_comparison( $current_feed );
-		if ( null === $candidate || null === $current ) {
+		if ( null === $candidate || null === $current || $candidate['host'] !== $current['host'] || $candidate['port'] !== $current['port'] ) {
 			return false;
 		}
 		if ( $candidate === $current ) {
 			return true;
 		}
-		if ( $candidate['host'] !== $current['host'] || $candidate['port'] !== $current['port'] ) {
-			return false;
-		}
-		$has_feed = isset( $candidate['query']['feed'] ) && '' !== (string) $candidate['query']['feed'];
+		$feed_param = $candidate['query']['feed'] ?? null;
+		$has_feed   = is_scalar( $feed_param ) && '' !== (string) $feed_param;
 		if ( '' !== $current['path'] ) {
-			$variants = array( $current['path'], $current['path'] . '/rss2', $current['path'] . '/rss', $current['path'] . '/atom', $current['path'] . '/rdf' );
-			if ( in_array( $candidate['path'], $variants, true ) || ( $has_feed && '/feed' === substr( $current['path'], -5 ) && $candidate['path'] === substr( $current['path'], 0, -5 ) ) ) {
+			$c_path  = strtolower( $current['path'] );
+			$t_path  = strtolower( $candidate['path'] );
+			$archive = '/feed' === substr( $c_path, -5 ) ? substr( $c_path, 0, -5 ) : '';
+			if ( $t_path === $c_path || ( '' !== $archive && $has_feed && $t_path === $archive ) || 0 === strpos( $t_path, ( '' !== $archive ? $archive : $c_path ) . '/' ) ) {
 				return true;
 			}
 		}
 		$category_id = (int) get_option( 'podcasting_category_id', 0 );
-		return $category_id > 0 && $has_feed && isset( $candidate['query']['cat'] ) && (int) $candidate['query']['cat'] === $category_id;
+		if ( $category_id <= 0 || ! $has_feed ) {
+			return false;
+		}
+		$cat_name = $candidate['query']['category_name'] ?? null;
+		$term     = is_scalar( $cat_name ) ? get_category( $category_id ) : null;
+		return ( isset( $candidate['query']['cat'] ) && is_scalar( $candidate['query']['cat'] ) && (int) $candidate['query']['cat'] === $category_id ) ||
+			( $term instanceof \WP_Term && basename( strtolower( trim( (string) $cat_name, '/' ) ) ) === strtolower( $term->slug ) );
 	}
 
 	/**
@@ -450,11 +455,10 @@ class Settings {
 	 * @return string
 	 */
 	public static function sanitize_redirect_url( $value ): string {
-		$trimmed = is_string( $value ) ? trim( $value ) : null;
-		if ( '' === $trimmed ) {
+		if ( is_string( $value ) && '' === trim( $value ) ) {
 			return '';
 		}
-		$validated = null !== $trimmed ? self::validate_redirect_url( $trimmed ) : '';
+		$validated = self::validate_redirect_url( $value );
 		return '' !== $validated ? $validated : self::redirect_url();
 	}
 

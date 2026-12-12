@@ -37,6 +37,11 @@ describe( 'FeedRedirectCard', () => {
 			/cannot be the same as your current podcast feed URL/i,
 		],
 		[
+			'self-redirect archive rss2 segment',
+			'https://example.com/category/podcast/rss2/',
+			/cannot be the same as your current podcast feed URL/i,
+		],
+		[
 			'self-redirect www host alias',
 			'https://www.example.com/category/podcast/feed/',
 			/cannot be the same as your current podcast feed URL/i,
@@ -51,6 +56,11 @@ describe( 'FeedRedirectCard', () => {
 			'https://example.com/?cat=17&feed=atom',
 			/cannot be the same as your current podcast feed URL/i,
 		],
+		[
+			'self-redirect category slug query feed',
+			'https://example.com/?category_name=podcast&feed=rss2',
+			/cannot be the same as your current podcast feed URL/i,
+		],
 	] )(
 		'rejects %s before opening the confirmation modal',
 		async ( _label, candidate, expected ) => {
@@ -59,7 +69,8 @@ describe( 'FeedRedirectCard', () => {
 			const card = within( container );
 			const input = card.getByLabelText( 'New feed URL' );
 
-			await user.type( input, candidate );
+			await user.click( input );
+			await user.paste( candidate );
 			await user.click( card.getByRole( 'button', { name: 'Redirect feed' } ) );
 
 			expect( card.getByRole( 'alert' ) ).toHaveTextContent( expected );

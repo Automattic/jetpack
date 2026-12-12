@@ -37,9 +37,6 @@ class Customize_Feed_Test extends BaseTestCase {
 		delete_option( 'podcasting_category_id' );
 		delete_option( 'podcasting_archive' );
 		delete_option( 'podcasting_feed_limit' );
-		delete_option( 'podcasting_redirect_url' );
-		remove_all_filters( 'wp_redirect' );
-		remove_filter( 'wp_headers', array( Customize_Feed::class, 'maybe_redirect_feed' ) );
 		unset( $_GET['redirect'] );
 		$GLOBALS['wp_query'] = new \WP_Query();
 		remove_all_filters( 'pre_attachment_url_to_postid' );

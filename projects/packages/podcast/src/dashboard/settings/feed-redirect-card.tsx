@@ -15,46 +15,50 @@ const parseUrl = ( raw: string ): URL | null => {
 	}
 };
 const isSameFeed = ( target: URL, current: URL, categoryId: number ): boolean => {
-	const strip = ( u: URL ) => u.hostname.replace( /^www\./, '' ).replace( /\.+$/, '' );
-	if ( strip( target ) !== strip( current ) || target.port !== current.port ) {
+	const host = ( u: URL ) => u.hostname.replace( /^www\./, '' ).replace( /\.+$/, '' );
+	const port = ( u: URL ) => ( u.port === '80' || u.port === '443' ? '' : u.port );
+	if ( host( target ) !== host( current ) || port( target ) !== port( current ) ) {
 		return false;
 	}
-	const curPath = current.pathname.replace( /\/+$/, '' );
-	const tgtPath = target.pathname.replace( /\/+$/, '' );
-	const hasFeed = Boolean( target.searchParams.get( 'feed' ) );
+	const cPath = current.pathname.replace( /\/+$/, '' ).toLowerCase();
+	const tPath = target.pathname.replace( /\/+$/, '' ).toLowerCase();
+	const params = target.searchParams;
+	const hasFeed = Boolean( params.get( 'feed' ) );
+	const archive = cPath.endsWith( '/feed' ) ? cPath.slice( 0, -5 ) : '';
 	const samePath =
-		Boolean( curPath ) &&
-		( [ '', '/rss2', '/rss', '/atom', '/rdf' ].some( s => tgtPath === `${ curPath }${ s }` ) ||
-			( hasFeed && curPath.endsWith( '/feed' ) && tgtPath === curPath.slice( 0, -5 ) ) );
+		Boolean( cPath ) &&
+		( tPath === cPath ||
+			( Boolean( archive ) && hasFeed && tPath === archive ) ||
+			tPath.startsWith( `${ archive || cPath }/` ) );
+	const slug = archive.split( '/' ).pop() ?? '';
+	const catName = params.get( 'category_name' )?.replace( /\/+$/, '' ).split( '/' ).pop() ?? '';
 	return (
 		samePath ||
-		( categoryId > 0 && hasFeed && Number( target.searchParams.get( 'cat' ) ) === categoryId )
+		( hasFeed &&
+			( ( categoryId > 0 && Number.parseInt( params.get( 'cat' ) ?? '', 10 ) === categoryId ) ||
+				( Boolean( slug ) && catName.toLowerCase() === slug ) ) )
 	);
 };
-const validateUrl = ( raw: string, feedUrl: string, categoryId: number ) => {
+const validateUrl = ( raw: string, feedUrl: string, categoryId: number ): string | null => {
 	const trimmed = raw.trim();
 	const target = trimmed.length <= REDIRECT_URL_MAX_LENGTH ? parseUrl( trimmed ) : null;
 	const host = target?.hostname.replace( /\.+$/, '' ) ?? '';
 	const okProto = target?.protocol === 'http:' || target?.protocol === 'https:';
 	const okHost = /^[^.]+\..*[^.]$/.test( host ) && ! host.includes( '..' );
 	if ( ! target || ! okProto || target.username || target.password || ! okHost ) {
-		return {
-			error: __(
-				'Enter a valid HTTP or HTTPS URL (for example, https://feeds.example.com/podcast).',
-				'jetpack-podcast'
-			),
-		};
+		return __(
+			'Enter a valid HTTP or HTTPS URL (for example, https://feeds.example.com/podcast).',
+			'jetpack-podcast'
+		);
 	}
 	const current = parseUrl( feedUrl );
 	if ( current && isSameFeed( target, current, categoryId ) ) {
-		return {
-			error: __(
-				'The redirect URL cannot be the same as your current podcast feed URL.',
-				'jetpack-podcast'
-			),
-		};
+		return __(
+			'The redirect URL cannot be the same as your current podcast feed URL.',
+			'jetpack-podcast'
+		);
 	}
-	return { url: target.href };
+	return null;
 };
 const FeedRedirectCard = ( {
 	redirectUrl,
@@ -84,8 +88,7 @@ const FeedRedirectCard = ( {
 			inputRef.current?.focus();
 		}
 	}, [ isBusy ] );
-	const trimmed = inputUrl.trim();
-	const normalizedInput = parseUrl( trimmed )?.href ?? trimmed;
+	const normalizedInput = parseUrl( inputUrl.trim() )?.href ?? inputUrl.trim();
 	const isUnchanged = normalizedInput === ( parseUrl( redirectUrl )?.href ?? redirectUrl );
 	const persistUrl = useCallback(
 		async ( nextUrl: string, focusAfter = false ) => {
@@ -108,11 +111,11 @@ const FeedRedirectCard = ( {
 	const handleSubmit = useCallback(
 		( event: FormEvent< HTMLFormElement > ) => {
 			event.preventDefault();
-			const { url, error: err } = validateUrl( inputUrl, feedUrl, categoryId );
-			setError( err ?? null );
-			setPendingUrl( ! err && url ? url : null );
+			const err = validateUrl( inputUrl, feedUrl, categoryId );
+			setError( err );
+			setPendingUrl( err ? null : normalizedInput );
 		},
-		[ inputUrl, feedUrl, categoryId ]
+		[ inputUrl, feedUrl, categoryId, normalizedInput ]
 	);
 	const closeConfirm = useCallback( () => setPendingUrl( null ), [] );
 	const handleConfirm = useCallback( () => {

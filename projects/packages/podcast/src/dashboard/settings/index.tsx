@@ -132,11 +132,7 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 	const { data: settings, isLoading } = usePodcastSettings();
 	// Controls lock while a save is in flight: they autosave as you leave each
 	// one, so a second edit landing mid-request would race it and be lost.
-	const {
-		mutate: saveSettings,
-		mutateAsync: saveSettingsAsync,
-		isPending: isSaving,
-	} = useUpdatePodcastSettings();
+	const { mutate: saveSettings, mutateAsync, isPending: isSaving } = useUpdatePodcastSettings();
 	const { createSuccessNotice } = useDispatch( noticesStore );
 
 	const [ draft, setDraft ] = useState< PodcastSettings | null >( null );
@@ -412,10 +408,7 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 		async ( url: string ): Promise< string | null > => {
 			const previousUrl = savedSettings.current?.podcasting_redirect_url ?? '';
 			try {
-				const record = await saveSettingsAsync(
-					{ podcasting_redirect_url: url },
-					{ silent: true }
-				);
+				const record = await mutateAsync( { podcasting_redirect_url: url }, { silent: true } );
 				acceptSaved( record );
 				if ( url && url !== previousUrl && record.podcasting_redirect_url === previousUrl ) {
 					return __(
@@ -431,7 +424,7 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 				return __( 'We could not save this redirect URL. Please try again.', 'jetpack-podcast' );
 			}
 		},
-		[ saveSettingsAsync, acceptSaved, createSuccessNotice ]
+		[ mutateAsync, acceptSaved, createSuccessNotice ]
 	);
 
 	if ( isLoading || ! draft ) {
