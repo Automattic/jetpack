@@ -1,7 +1,7 @@
 import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
-import { Path, SVG } from '@wordpress/components';
 import { Fragment } from '@wordpress/element';
 import { __, _x } from '@wordpress/i18n';
+import { Path, SVG } from '@wordpress/primitives';
 import { Link } from '@wordpress/ui';
 import { DEFAULT_CURRENCY } from '../../constants';
 import edit from './edit';
