@@ -48,6 +48,13 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	private $post_superglobal_backup;
 
 	/**
+	 * The `$_SERVER` superglobal as it was when the test started, restored in tearDown().
+	 *
+	 * @var array
+	 */
+	private $server_superglobal_backup;
+
+	/**
 	 * Test that ::revert_that_print works correctly
 	 *
 	 * @dataProvider arrayReversals
@@ -1616,10 +1623,11 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	public function setUp(): void {
 		parent::setUp();
 		global $post;
-		$this->post_global_backup      = $post;
-		$this->post_superglobal_backup = $_POST ?? array();
-		$post                          = null;
-		$_POST                         = array();
+		$this->post_global_backup        = $post;
+		$this->post_superglobal_backup   = $_POST ?? array();
+		$this->server_superglobal_backup = $_SERVER;
+		$post                            = null;
+		$_POST                           = array();
 		Notification_Counts::reset();
 
 		/*
@@ -1656,8 +1664,9 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	 */
 	public function tearDown(): void {
 		global $post;
-		$post  = $this->post_global_backup;
-		$_POST = $this->post_superglobal_backup;
+		$post    = $this->post_global_backup;
+		$_POST   = $this->post_superglobal_backup;
+		$_SERVER = $this->server_superglobal_backup;
 		Notification_Counts::reset();
 		delete_option( 'jetpack_feedback_unread_count' );
 		wp_set_current_user( 0 );
@@ -2587,6 +2596,30 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 
 		$this->assertEquals( 'contact_form', $result['comment_type'] );
 		$this->assertEquals( get_option( 'home' ), $result['blog'] );
+	}
+
+	/**
+	 * Test that prepare_for_akismet never sends cookies or credentials.
+	 */
+	public function test_prepare_for_akismet_omits_cookies_and_credentials() {
+		$_SERVER = array_merge(
+			$_SERVER,
+			array(
+				'HTTP_X_FORWARDED_FOR' => '203.0.113.1',
+				'REQUEST_URI'          => '/contact/',
+				'HTTP_AUTHORIZATION'   => 'Bearer secret',
+				'HTTP_COOKIE'          => 'wordpress_logged_in=secret',
+				'PHP_AUTH_PW'          => 'secret',
+			)
+		);
+
+		$result = Contact_Form_Plugin::init()->prepare_for_akismet( array( 'comment_content' => 'Hello' ) );
+
+		$this->assertSame( '203.0.113.1', $result['HTTP_X_FORWARDED_FOR'] );
+		$this->assertSame( '/contact/', $result['REQUEST_URI'] );
+		foreach ( array( 'HTTP_AUTHORIZATION', 'HTTP_COOKIE', 'PHP_AUTH_PW' ) as $key ) {
+			$this->assertArrayNotHasKey( $key, $result );
+		}
 	}
 
 	/**

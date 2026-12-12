@@ -2507,21 +2507,7 @@ class Contact_Form_Plugin {
 		$form['blog_lang']        = get_bloginfo( 'language' );
 		$form['comment_date_gmt'] = gmdate( DATE_ATOM, time() ); // ISO 8601. See https://www.php.net/manual/en/class.datetimeinterface.php#datetimeinterface.constants.types
 
-		foreach ( $_SERVER as $key => $value ) {
-			if ( ! is_string( $value ) ) {
-				continue;
-			}
-			if ( in_array( $key, array( 'HTTP_COOKIE', 'HTTP_COOKIE2', 'HTTP_USER_AGENT', 'HTTP_REFERER' ), true ) ) {
-				// We don't care about cookies, and the UA and Referrer were caught above.
-				continue;
-			} elseif ( in_array( $key, array( 'REMOTE_ADDR', 'REQUEST_URI', 'DOCUMENT_URI' ), true ) ) {
-				// All three of these are relevant indicators and should be passed along.
-				$form[ $key ] = $value;
-			} elseif ( str_starts_with( $key, 'HTTP_' ) ) {
-				// Any other HTTP header indicators.
-				$form[ $key ] = $value;
-			}
-		}
+		$form = array_merge( $form, self::get_akismet_request_server_vars() );
 
 		/**
 		 * Filter the values that are sent to Akismet for the spam check.
@@ -2533,6 +2519,35 @@ class Contact_Form_Plugin {
 		 * @param array $form The form values being sent to Akismet.
 		 */
 		return apply_filters( 'jetpack_contact_form_akismet_values', $form );
+	}
+
+	/**
+	 * The $_SERVER values sent to Akismet to classify a spam check.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return array<string, string>
+	 */
+	private static function get_akismet_request_server_vars() {
+		if ( method_exists( 'Akismet', 'get_request_server_vars' ) ) {
+			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Added in Akismet 5.8; remove once the Akismet stubs are regenerated from 5.8.
+			return \Akismet::get_request_server_vars();
+		}
+
+		// Akismet < 5.8: these keys and HTTP_* headers, minus cookies, credentials, and the UA and referrer sent separately.
+		$keep = array( 'REMOTE_ADDR', 'REQUEST_URI', 'DOCUMENT_URI' );
+		$skip = array( 'HTTP_COOKIE', 'HTTP_COOKIE2', 'HTTP_USER_AGENT', 'HTTP_REFERER', 'HTTP_AUTHORIZATION', 'HTTP_PROXY_AUTHORIZATION' );
+		$vars = array();
+		foreach ( $_SERVER as $key => $value ) {
+			if ( ! is_string( $value ) || in_array( $key, $skip, true ) ) {
+				continue;
+			}
+			if ( in_array( $key, $keep, true ) || str_starts_with( $key, 'HTTP_' ) ) {
+				$vars[ $key ] = $value;
+			}
+		}
+
+		return $vars;
 	}
 
 	/**
