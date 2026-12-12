@@ -116,6 +116,13 @@ class Manager {
 	private static $disconnected_users = array();
 
 	/**
+	 * Signed roles already queued for WordPress.com this request, by user ID.
+	 *
+	 * @var array
+	 */
+	private static $queued_user_roles = array();
+
+	/**
 	 * Cached connection status.
 	 *
 	 * @var bool|null True if the site is connected, false if not, null if not determined yet.
@@ -209,6 +216,10 @@ class Manager {
 		// Unlink user before deleting the user from WP.com.
 		add_action( 'deleted_user', array( $manager, 'disconnect_user_force' ), 9, 1 );
 		add_action( 'remove_user_from_blog', array( $manager, 'disconnect_user_force' ), 9, 1 );
+
+		foreach ( array( 'set_user_role', 'add_user_role', 'remove_user_role' ) as $role_hook ) {
+			add_action( $role_hook, array( $manager, 'update_user_role_on_wpcom' ), 10, 1 );
+		}
 
 		// Add hooks for cleaning up account mismatch transients
 		$user_account_status = new User_Account_Status();
@@ -2151,12 +2162,14 @@ class Manager {
 	 * @since 9.3.0 Refused while ownership is locked.
 	 * @since 9.9.0 The anchored owner passes the lock, and moving the site off them
 	 *                         releases the anchor.
+	 * @since $$next-version$$ Added the `$signer_id` parameter.
 	 *
-	 * @param int $new_owner_id The ID of the user to become the connection owner.
+	 * @param int      $new_owner_id The ID of the user to become the connection owner.
+	 * @param int|null $signer_id    The user whose token signs the change, 0 for the blog token. Defaults to the current user.
 	 *
 	 * @return true|WP_Error True if owner successfully changed, WP_Error otherwise.
 	 */
-	public function update_connection_owner( $new_owner_id ) {
+	public function update_connection_owner( $new_owner_id, $signer_id = null ) {
 		// Answered before the arguments are validated: no candidate is valid while ownership is
 		// locked, and an argument error would suggest a retry that cannot work.
 		// The anchored owner may still move it. The local check is only a hint: WordPress.com decides,
@@ -2198,7 +2211,7 @@ class Manager {
 		}
 
 		// Notify WPCOM about the connection owner change.
-		$owner_updated_wpcom = $this->update_connection_owner_wpcom( $new_owner_id );
+		$owner_updated_wpcom = $this->update_connection_owner_wpcom( $new_owner_id, $signer_id );
 
 		if ( $owner_updated_wpcom ) {
 			// Update the connection owner in Jetpack only if they were successfully updated on WPCOM.
@@ -2210,8 +2223,12 @@ class Manager {
 
 			$this->release_anchor_after_transfer( $new_owner_id, $owner_updated_wpcom );
 
-			// Track it.
-			( new Tracking() )->record_user_event( 'set_connection_owner_success' );
+			// Track it. A change the site signs wasn't made by a user, so it's recorded for the new owner.
+			if ( 0 === $signer_id ) {
+				( new Tracking() )->record_user_event( 'set_connection_owner_success', array( 'automatic' => true ), $new_owner_id );
+			} else {
+				( new Tracking() )->record_user_event( 'set_connection_owner_success' );
+			}
 
 			return true;
 		}
@@ -2304,16 +2321,19 @@ class Manager {
 	 * @since 9.9.0 Returns what WordPress.com answered rather than casting it, so a
 	 *                         report of what the switch did can be read. Still falsy on failure.
 	 *
-	 * @param int $new_owner_id The ID of the user to become the connection owner.
+	 * @since $$next-version$$ Added the `$signer_id` parameter.
+	 *
+	 * @param int      $new_owner_id The ID of the user to become the connection owner.
+	 * @param int|null $signer_id    The user whose token signs the request, 0 for the blog token. Defaults to the current user.
 	 *
 	 * @return bool|array False if the transfer failed, otherwise what WordPress.com answered:
 	 *                    `true`, or a non-empty report such as `array( 'released' => bool )`.
 	 */
-	public function update_connection_owner_wpcom( $new_owner_id ) {
+	public function update_connection_owner_wpcom( $new_owner_id, $signer_id = null ) {
 		// Notify WPCOM about the connection owner change.
 		$xml = new Jetpack_IXR_Client(
 			array(
-				'user_id' => get_current_user_id(),
+				'user_id' => null === $signer_id ? get_current_user_id() : (int) $signer_id,
 			)
 		);
 		$xml->query(
@@ -4116,6 +4136,82 @@ class Manager {
 	 */
 	public function sign_role( $role, $user_id = null ) {
 		return $this->get_tokens()->sign_role( $role, $user_id );
+	}
+
+	/**
+	 * Sends a connected user's current role to WordPress.com, signed with the blog token so it does not matter who changed it.
+	 *
+	 * If they own the connection, it also schedules maybe_replace_demoted_owner().
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param int $user_id The ID of the user whose role changed.
+	 */
+	public function update_user_role_on_wpcom( $user_id ) {
+		$user_id = (int) $user_id;
+		if ( ! $this->is_user_connected( $user_id ) ) {
+			return;
+		}
+
+		// A user left with no Jetpack role is sent as an empty role, which WordPress.com accepts.
+		$role        = (string) ( new Roles() )->translate_user_to_role( get_userdata( $user_id ) );
+		$signed_role = $this->sign_role( $role, $user_id );
+
+		// One set_role() fires three role hooks, so the same role arrives several times.
+		if ( ! $signed_role || ( self::$queued_user_roles[ $user_id ] ?? null ) === $signed_role ) {
+			return;
+		}
+		self::$queued_user_roles[ $user_id ] = $signed_role;
+
+		XMLRPC_Async_Call::add_call( 'jetpack.updateRole', 0, $user_id, $signed_role );
+
+		if ( $this->is_connection_owner( $user_id ) && ! has_action( 'shutdown', array( $this, 'maybe_replace_demoted_owner' ) ) ) {
+			add_action( 'shutdown', array( $this, 'maybe_replace_demoted_owner' ) );
+		}
+	}
+
+	/**
+	 * Hands the connection on if its owner ended the request no longer an administrator.
+	 *
+	 * Where it can't be handed on, the `connection_owner_not_admin` error tells the other administrators.
+	 *
+	 * @internal Hooked on `shutdown` by update_user_role_on_wpcom().
+	 * @since $$next-version$$
+	 */
+	public function maybe_replace_demoted_owner() {
+		// Any role change on the owner schedules this, including one that leaves them an administrator.
+		if ( $this->is_connection_owner_not_admin() ) {
+			$this->maybe_transfer_owner_to_another_admin();
+		}
+	}
+
+	/**
+	 * Hands the connection to the connected administrator with the lowest user ID other than its owner, as Sync used to pick.
+	 *
+	 * Where ownership is locked, nobody can take over, or the switch is refused, the owner stays.
+	 *
+	 * @since $$next-version$$
+	 */
+	public function maybe_transfer_owner_to_another_admin() {
+		// A protected owner locks ownership to the current owner, whatever their role or connection.
+		if ( ! $this->is_ownership_transferable() ) {
+			return;
+		}
+
+		$owner_id  = (int) $this->get_connection_owner_id();
+		$admin_ids = array();
+		foreach ( $this->get_connected_users( ( new Roles() )->translate_role_to_cap( 'administrator' ) ) as $user ) {
+			if ( $user->ID !== $owner_id ) {
+				$admin_ids[] = $user->ID;
+			}
+		}
+
+		if ( ! $admin_ids ) {
+			return;
+		}
+
+		// Signed by the site, so it does not matter who made the change.
+		$this->update_connection_owner( min( $admin_ids ), 0 );
 	}
 
 	/**
