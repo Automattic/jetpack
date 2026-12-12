@@ -40,7 +40,7 @@ class Jetpack_Sync_Checksum_Smoke_Test extends WP_UnitTestCase {
 		$comment     = get_comment( $comment_ids[0] );
 
 		// add comment_meta.
-		add_comment_meta( $comment->comment_ID, 'hc_avatar', 'red' );
+		add_comment_meta( $comment->comment_ID, 'hc_avatar', 'red' ); // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 
 		// add terms.
 		$taxonomy = 'genre';

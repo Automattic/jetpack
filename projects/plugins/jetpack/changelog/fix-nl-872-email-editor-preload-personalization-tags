@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Newsletter: Stop the email design editor from requesting personalization tags and templates the site cannot provide.

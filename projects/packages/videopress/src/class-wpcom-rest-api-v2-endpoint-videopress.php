@@ -1014,7 +1014,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 	 */
 	public function videopress_block_update_meta( $request ) {
 		$json_params = $request->get_json_params();
-		$post_id     = $json_params['id'];
+		$post_id     = $json_params['id'] ?? null;
 
 		// The site setting overrides every video, so drop attempts to turn sharing on and keep the stored value.
 		if ( ! empty( $json_params['display_embed'] ) && Data::get_videopress_share_menu_disabled() ) {

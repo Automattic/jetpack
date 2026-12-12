@@ -963,9 +963,13 @@ describe( 'Email design editor entry point', () => {
 			expect( preloadedMap() ).not.toHaveProperty( '/wp/v2/templates' );
 		} );
 
-		it( 'preloads nothing when the bundle carries neither half', async () => {
+		it( 'preloads nothing when the bundle carries no preloadable records', async () => {
 			mockApiFetch.mockResolvedValue(
-				bootstrapBundle( { templates: undefined, global_styles: undefined } )
+				bootstrapBundle( {
+					templates: undefined,
+					global_styles: undefined,
+					personalization_tags: undefined,
+				} )
 			);
 			window.JetpackEmailDesignEditor = pageData();
 
@@ -1034,8 +1038,12 @@ describe( 'Email design editor entry point', () => {
 			} );
 		} );
 
-		it( 'installs nothing when the bundle sends an empty collection', () => {
-			const empty = bootstrapBundle( { templates: [], global_styles: undefined } );
+		it( 'installs nothing when the bundle sends an empty template collection', () => {
+			const empty = bootstrapBundle( {
+				templates: [],
+				global_styles: undefined,
+				personalization_tags: undefined,
+			} );
 
 			expect( buildPreloadMap( empty, templateId ) ).toBeNull();
 		} );
@@ -1048,6 +1056,98 @@ describe( 'Email design editor entry point', () => {
 				'/wp/v2/templates?context=edit',
 				'/wp/v2/templates?context=view',
 			] );
+		} );
+
+		it( 'preloads the template at view context and answers the package default lookup', () => {
+			const bundle = bootstrapBundle();
+			const map = buildPreloadMap( bundle, templateId );
+			const expected = { body: bundle.templates[ 0 ], headers: { Allow: 'GET' } };
+
+			expect( map[ `/wp/v2/templates/${ templateId }?context=view` ] ).toEqual( expected );
+			expect( map[ '/wp/v2/templates/lookup?slug=email-general' ] ).toEqual( expected );
+		} );
+
+		describe( 'preloading personalization tags from the bundle', () => {
+			const tags = [
+				{
+					name: 'Like Button URL',
+					token: '[like-button-url]',
+					category: 'Links',
+					attributes: [],
+					valueToInsert: '[like-button-url]',
+					postTypes: [],
+				},
+				{
+					name: 'Unsubscribe URL',
+					token: '[unsubscribe-url]',
+					category: 'Links',
+					attributes: [],
+					valueToInsert: '[unsubscribe-url]',
+					postTypes: [],
+				},
+			];
+
+			const encodedTemplateId = encodeURIComponent( templateId );
+
+			it( 'preloads personalization tags for the template post id and without one', () => {
+				const map = buildPreloadMap(
+					bootstrapBundle( { personalization_tags: tags } ),
+					templateId
+				);
+				const expected = {
+					body: tags,
+					headers: {
+						'X-WP-Total': '2',
+						'X-WP-TotalPages': '1',
+					},
+				};
+
+				expect(
+					map[
+						`/woocommerce-email-editor/v1/personalization_tags?context=view&per_page=-1&post_id=${ encodedTemplateId }`
+					]
+				).toEqual( expected );
+				expect(
+					map[ '/woocommerce-email-editor/v1/personalization_tags?context=view&per_page=-1' ]
+				).toEqual( expected );
+			} );
+
+			it( 'preloads an empty personalization_tags array so the client does not hit a missing route', () => {
+				const map = buildPreloadMap(
+					bootstrapBundle( {
+						templates: undefined,
+						global_styles: undefined,
+						personalization_tags: [],
+					} ),
+					templateId
+				);
+
+				expect(
+					map[
+						`/woocommerce-email-editor/v1/personalization_tags?context=view&per_page=-1&post_id=${ encodedTemplateId }`
+					]
+				).toEqual( {
+					body: [],
+					headers: {
+						'X-WP-Total': '0',
+						'X-WP-TotalPages': '1',
+					},
+				} );
+			} );
+
+			it.each( [
+				[ 'absent', undefined ],
+				[ 'not an array', 'nope' ],
+			] )( 'omits personalization tag preloads when the key is %s', ( _label, value ) => {
+				const map = buildPreloadMap(
+					bootstrapBundle( { personalization_tags: value } ),
+					templateId
+				);
+
+				expect( Object.keys( map ).some( k => k.includes( 'personalization_tags' ) ) ).toBe(
+					false
+				);
+			} );
 		} );
 	} );
 
