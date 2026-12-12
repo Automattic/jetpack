@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Add abilities that let AI agents check the site's scan results, list threats, start a scan, and ignore or unignore threats.

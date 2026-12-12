@@ -3524,7 +3524,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/protect",
-                "reference": "c46b675d97152f1814554428a64a9ab2fc82cacf"
+                "reference": "4834e74dc8c19676e0c9826854973a76f73f196e"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -3535,6 +3535,7 @@
                 "automattic/jetpack-protect-models": "@dev",
                 "automattic/jetpack-protect-status": "@dev",
                 "automattic/jetpack-status": "@dev",
+                "automattic/jetpack-wp-abilities": "@dev",
                 "automattic/jetpack-wp-build-polyfills": "@dev",
                 "php": ">=7.4"
             },
