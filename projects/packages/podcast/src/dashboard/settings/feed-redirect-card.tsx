@@ -23,7 +23,7 @@ const isSameFeed = ( target: URL, current: URL, categoryId: number ): boolean =>
 	const cPath = current.pathname.replace( /\/+$/, '' ).toLowerCase();
 	const tPath = target.pathname.replace( /\/+$/, '' ).toLowerCase();
 	const params = target.searchParams;
-	const hasFeed = Boolean( params.get( 'feed' ) );
+	const hasFeed = Boolean( params.get( 'feed' ) ) || /\/(?:feed|rdf|rss|rss2|atom)$/.test( tPath );
 	const archive = cPath.endsWith( '/feed' ) ? cPath.slice( 0, -5 ) : '';
 	const samePath =
 		Boolean( cPath ) &&
@@ -36,7 +36,8 @@ const isSameFeed = ( target: URL, current: URL, categoryId: number ): boolean =>
 		samePath ||
 		( hasFeed &&
 			( ( categoryId > 0 && Number.parseInt( params.get( 'cat' ) ?? '', 10 ) === categoryId ) ||
-				( Boolean( slug ) && catName.toLowerCase() === slug ) ) )
+				( Boolean( slug ) &&
+					encodeURIComponent( catName.toLowerCase() ).toLowerCase() === slug ) ) )
 	);
 };
 const validateUrl = ( raw: string, feedUrl: string, categoryId: number ): string | null => {

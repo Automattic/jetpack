@@ -428,10 +428,10 @@ class Settings {
 			return true;
 		}
 		$feed_param = $candidate['query']['feed'] ?? null;
-		$has_feed   = is_scalar( $feed_param ) && '' !== (string) $feed_param;
+		$t_path     = strtolower( rawurldecode( $candidate['path'] ) );
+		$has_feed   = ( is_scalar( $feed_param ) && '' !== (string) $feed_param ) || 1 === preg_match( '#/(?:feed|rdf|rss|rss2|atom)$#', $t_path );
 		if ( '' !== $current['path'] ) {
-			$c_path  = strtolower( $current['path'] );
-			$t_path  = strtolower( $candidate['path'] );
+			$c_path  = strtolower( rawurldecode( $current['path'] ) );
 			$archive = '/feed' === substr( $c_path, -5 ) ? substr( $c_path, 0, -5 ) : '';
 			if ( $t_path === $c_path || ( '' !== $archive && $has_feed && $t_path === $archive ) || 0 === strpos( $t_path, ( '' !== $archive ? $archive : $c_path ) . '/' ) ) {
 				return true;
@@ -444,7 +444,7 @@ class Settings {
 		$cat_name = $candidate['query']['category_name'] ?? null;
 		$term     = is_scalar( $cat_name ) ? get_category( $category_id ) : null;
 		return ( isset( $candidate['query']['cat'] ) && is_scalar( $candidate['query']['cat'] ) && (int) $candidate['query']['cat'] === $category_id ) ||
-			( $term instanceof \WP_Term && basename( strtolower( trim( (string) $cat_name, '/' ) ) ) === strtolower( $term->slug ) );
+			( $term instanceof \WP_Term && sanitize_title( wp_basename( (string) $cat_name ) ) === strtolower( $term->slug ) );
 	}
 
 	/**

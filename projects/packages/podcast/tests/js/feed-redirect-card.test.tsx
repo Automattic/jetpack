@@ -57,6 +57,11 @@ describe( 'FeedRedirectCard', () => {
 			/cannot be the same as your current podcast feed URL/i,
 		],
 		[
+			'self-redirect feed path with cat query',
+			'https://example.com/feed/?cat=17',
+			/cannot be the same as your current podcast feed URL/i,
+		],
+		[
 			'self-redirect category slug query feed',
 			'https://example.com/?category_name=podcast&feed=rss2',
 			/cannot be the same as your current podcast feed URL/i,

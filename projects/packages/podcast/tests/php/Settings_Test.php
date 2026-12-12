@@ -219,6 +219,7 @@ class Settings_Test extends BaseTestCase {
 			'pretty feed www host alias'   => array( 'https://www.example.org/category/podcast/feed/', 'https://example.org/category/podcast/feed/' ),
 			'pretty archive query feed'    => array( 'https://example.org/category/podcast/?feed=rss2', 'https://example.org/category/podcast/feed/' ),
 			'pretty site plain query form' => array( 'https://example.org/?cat=9&feed=rss2', 'https://example.org/category/podcast/feed/' ),
+			'feed path with cat query'     => array( 'https://example.org/feed/?cat=9', 'https://example.org/category/podcast/feed/' ),
 			'category slug query feed'     => array( 'https://example.org/?category_name=podcast-cat-9&feed=rss2', 'https://example.org/category/podcast/feed/' ),
 		);
 	}
