@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Subscribe block: Give the email input a distinct screen-reader label and announce the logged-in email address on the submit button.

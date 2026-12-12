@@ -921,6 +921,8 @@ function render_for_website( $data, $classes, $styles ) {
 	$is_subscribed         = Jetpack_Memberships::is_current_user_subscribed();
 	$button_text           = get_submit_button_text( $data );
 	$show_subscriber_count = $data['show_subscribers_total'] && $data['subscribers_total'] && ! $is_subscribed;
+	$has_logged_in_email   = ! $is_subscribed && ! empty( $data['subscribe_email'] );
+	$submit_description_id = $form_id . '-submit-description';
 
 	ob_start();
 
@@ -968,22 +970,23 @@ function render_for_website( $data, $classes, $styles ) {
 								for="<?php echo esc_attr( $subscribe_field_id ); ?>"
 								class="screen-reader-text"
 							>
-								<?php echo esc_html( $data['subscribe_placeholder'] ); ?>
+								<?php echo esc_html__( 'Email address', 'jetpack' ); ?>
 							</label>
 							<?php
 							printf(
 								'<input
-									aria-required="true"
+									%1$s
 									type="email"
 									name="email"
 									autocomplete="email"
-									%1$s
-									style="%2$s"
-									placeholder="%3$s"
-									value="%4$s"
-									id="%5$s"
-									%6$s
+									%2$s
+									style="%3$s"
+									%4$s
+									value="%5$s"
+									id="%6$s"
+									%7$s
 								/>',
+								empty( $data['subscribe_email'] ) ? 'aria-required="true"' : '',
 								( ! empty( $classes['email_field'] )
 									? 'class="' . esc_attr( $classes['email_field'] ) . '"'
 									: ''
@@ -992,7 +995,10 @@ function render_for_website( $data, $classes, $styles ) {
 									? esc_attr( $styles['email_field'] )
 									: 'width: 95%; padding: 1px 10px'
 								),
-								esc_attr( $data['subscribe_placeholder'] ),
+								( empty( $data['subscribe_email'] ) && '' !== (string) $data['subscribe_placeholder']
+									? 'placeholder="' . esc_attr( $data['subscribe_placeholder'] ) . '"'
+									: ''
+								),
 								esc_attr( $data['subscribe_email'] ),
 								esc_attr( $subscribe_field_id ),
 								( ! empty( $data['subscribe_email'] )
@@ -1037,10 +1043,24 @@ function render_for_website( $data, $classes, $styles ) {
 								<?php if ( ! empty( $styles['submit_button'] ) ) : ?>
 									style="<?php echo esc_attr( $styles['submit_button'] ); ?>"
 								<?php endif; ?>
+								<?php if ( $has_logged_in_email ) : ?>
+									aria-describedby="<?php echo esc_attr( $submit_description_id ); ?>"
+								<?php endif; ?>
 								name="jetpack_subscriptions_widget"
 							>
 								<?php echo sanitize_submit_text( $button_text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 							</button>
+							<?php if ( $has_logged_in_email ) : ?>
+								<span id="<?php echo esc_attr( $submit_description_id ); ?>" hidden>
+									<?php
+									printf(
+										/* translators: %s: logged-in user's email address. */
+										esc_html__( "You'll subscribe with %s, the email you're logged in with.", 'jetpack' ),
+										esc_html( $data['subscribe_email'] )
+									);
+									?>
+								</span>
+							<?php endif; ?>
 						</p>
 					</div>
 				</form>
