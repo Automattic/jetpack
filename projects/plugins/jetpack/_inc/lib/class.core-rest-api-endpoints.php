@@ -2194,7 +2194,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'jp_group'          => 'subscriptions',
 			),
 			'wpcom_subscription_emails_only_track_if_allowed' => array(
-				'description'       => esc_html__( 'Whether to send newsletter emails without open and click tracking', 'jetpack' ),
+				'description'       => esc_html__( 'Whether to only track newsletter email opens and clicks for subscribers who allow it', 'jetpack' ),
 				'type'              => 'boolean',
 				'default'           => 0,
 				'validate_callback' => __CLASS__ . '::validate_boolean',
