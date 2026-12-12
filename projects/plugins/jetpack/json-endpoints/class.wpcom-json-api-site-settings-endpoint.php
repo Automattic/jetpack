@@ -15,6 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once dirname( __DIR__ ) . '/modules/verification-tools/verification-tools-utils.php';
+require_once dirname( __DIR__ ) . '/modules/subscriptions/class-subscribe-form-rules.php';
 
 new WPCOM_JSON_API_Site_Settings_Endpoint(
 	array(
@@ -132,6 +133,7 @@ new WPCOM_JSON_API_Site_Settings_Endpoint(
 			'sm_enabled'                                => '(bool) Whether the newsletter subscribe modal is enabled',
 			'jetpack_subscribe_overlay_enabled'         => '(bool) Whether the newsletter subscribe overlay is enabled',
 			'jetpack_subscribe_floating_button_enabled' => '(bool) Whether the newsletter floating subscribe button is enabled',
+			'jetpack_subscribe_overlay_rules'           => '(array) When the newsletter subscribe overlay opens and how long it stays away once seen: delay (seconds, empty for off), scroll (percent, empty for off) and dismiss_wait (session, day, week, month or forever)',
 			'jetpack_subscriptions_subscribe_post_end_enabled' => '(bool) Whether the Subscribe block at the end of each post placement is enabled',
 			'jetpack_subscriptions_login_navigation_enabled' => '(bool) Whether the Subscriber Login block navigation placement is enabled',
 			'jetpack_subscriptions_subscribe_navigation_enabled' => '(Bool) Whether the Subscribe block navigation placement is enabled',
@@ -497,6 +499,7 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 						'wpcom_newsletter_categories_enabled' => (bool) get_option( 'wpcom_newsletter_categories_enabled' ),
 						'sm_enabled'                       => (bool) get_option( 'sm_enabled' ),
 						'jetpack_subscribe_overlay_enabled' => (bool) get_option( 'jetpack_subscribe_overlay_enabled' ),
+						'jetpack_subscribe_overlay_rules'  => Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_saved( 'overlay' ),
 						'jetpack_subscribe_floating_button_enabled' => (bool) get_option( 'jetpack_subscribe_floating_button_enabled' ),
 						'jetpack_subscriptions_subscribe_post_end_enabled' => (bool) get_option( 'jetpack_subscriptions_subscribe_post_end_enabled' ),
 						'jetpack_subscriptions_login_navigation_enabled' => (bool) get_option( 'jetpack_subscriptions_login_navigation_enabled' ),
@@ -1384,6 +1387,16 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 				case 'jetpack_subscribe_overlay_enabled':
 					update_option( 'jetpack_subscribe_overlay_enabled', (int) (bool) $value );
 					$updated[ $key ] = (int) (bool) $value;
+					break;
+
+				case 'jetpack_subscribe_overlay_rules':
+					$rules = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( 'overlay', $value );
+					if ( is_wp_error( $rules ) ) {
+						$rules->add_data( 400 );
+						return $rules;
+					}
+					update_option( $key, $rules );
+					$updated[ $key ] = $rules;
 					break;
 
 				case 'jetpack_subscribe_floating_button_enabled':

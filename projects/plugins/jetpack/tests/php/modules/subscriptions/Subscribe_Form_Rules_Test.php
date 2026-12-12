@@ -1,0 +1,147 @@
+<?php
+
+require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-subscribe-form-rules.php';
+
+use Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
+	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
+
+	const OVERLAY_TODAY = array(
+		'delay'        => 0,
+		'scroll'       => null,
+		'dismiss_wait' => 'session',
+	);
+
+	public function tear_down() {
+		delete_option( 'jetpack_subscribe_overlay_rules' );
+		remove_all_filters( 'jetpack_subscribe_form_rules_supported' );
+		Jetpack_Options::delete_option( 'tos_agreed' );
+		parent::tear_down();
+	}
+
+	/**
+	 * The gate lives in the comments package and fails silently behind method_exists(), so this catches it moving.
+	 */
+	public function test_reader_events_are_on_once_the_owner_agreed_to_the_terms() {
+		Jetpack_Options::update_option( 'tos_agreed', true );
+
+		$this->assertSame(
+			array(
+				'blog_id'  => 0,
+				'platform' => 'self_hosted',
+			),
+			Subscribe_Form_Rules::get_tracks_properties()
+		);
+	}
+
+	public function test_a_site_that_never_saved_rules_gets_todays_overlay() {
+		$this->assertSame( self::OVERLAY_TODAY, Subscribe_Form_Rules::get_effective( 'overlay' ) );
+	}
+
+	public function test_self_hosted_sites_get_the_rules_free() {
+		$this->assertTrue( Subscribe_Form_Rules::is_supported() );
+	}
+
+	public function test_below_the_plan_the_overlay_follows_todays_rules_and_keeps_the_saved_ones() {
+		$saved = array(
+			'delay'        => 10,
+			'scroll'       => 30,
+			'dismiss_wait' => 'week',
+		);
+		update_option( 'jetpack_subscribe_overlay_rules', $saved );
+		add_filter( 'jetpack_subscribe_form_rules_supported', '__return_false' );
+
+		$this->assertSame( self::OVERLAY_TODAY, Subscribe_Form_Rules::get_effective( 'overlay' ) );
+
+		remove_all_filters( 'jetpack_subscribe_form_rules_supported' );
+		$this->assertSame( $saved, Subscribe_Form_Rules::get_effective( 'overlay' ) );
+	}
+
+	public function test_a_change_merges_into_the_saved_rules() {
+		update_option(
+			'jetpack_subscribe_overlay_rules',
+			array(
+				'delay'        => 10,
+				'scroll'       => 30,
+				'dismiss_wait' => 'week',
+			)
+		);
+
+		$this->assertSame(
+			array(
+				'delay'        => null,
+				'scroll'       => 30,
+				'dismiss_wait' => 'forever',
+			),
+			Subscribe_Form_Rules::sanitize(
+				'overlay',
+				array(
+					'delay'        => '',
+					'dismiss_wait' => 'forever',
+					'unknown'      => 'dropped',
+				)
+			)
+		);
+	}
+
+	/**
+	 * @dataProvider provide_invalid_changes
+	 *
+	 * @param mixed $change Rules sent by the client.
+	 */
+	#[DataProvider( 'provide_invalid_changes' )]
+	public function test_invalid_rules_are_refused( $change ) {
+		$this->assertWPError( Subscribe_Form_Rules::sanitize( 'overlay', $change ) );
+	}
+
+	public static function provide_invalid_changes() {
+		return array(
+			'not an object'     => array( 'delay=5' ),
+			'both triggers off' => array(
+				array(
+					'delay'  => null,
+					'scroll' => '',
+				),
+			),
+			'negative delay'    => array( array( 'delay' => -1 ) ),
+			'fractional scroll' => array( array( 'scroll' => '12.5' ) ),
+			'scroll past 100'   => array( array( 'scroll' => 101 ) ),
+			'unknown wait'      => array( array( 'dismiss_wait' => 'year' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_incomplete_saved_rules
+	 *
+	 * @param array $saved    Value in the database.
+	 * @param array $expected Value every get_option() reader gets.
+	 */
+	#[DataProvider( 'provide_incomplete_saved_rules' )]
+	public function test_every_reader_gets_complete_rules( $saved, $expected ) {
+		update_option( 'jetpack_subscribe_overlay_rules', $saved );
+
+		$this->assertSame( $expected, get_option( 'jetpack_subscribe_overlay_rules' ) );
+	}
+
+	public static function provide_incomplete_saved_rules() {
+		return array(
+			'a field from a later version is missing' => array(
+				array(
+					'delay'        => 5,
+					'dismiss_wait' => 'week',
+				),
+				array(
+					'delay'        => 5,
+					'scroll'       => null,
+					'dismiss_wait' => 'week',
+				),
+			),
+			'a value is corrupt'                      => array(
+				array( 'dismiss_wait' => 'year' ),
+				self::OVERLAY_TODAY,
+			),
+		);
+	}
+}
