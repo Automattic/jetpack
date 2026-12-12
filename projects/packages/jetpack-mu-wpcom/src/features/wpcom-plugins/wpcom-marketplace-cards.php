@@ -10,6 +10,7 @@
  */
 
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Marketplace_Catalog;
+use Automattic\Jetpack\Status\Host;
 
 /**
  * How many of our plugins a search can bring to the top.
@@ -508,7 +509,7 @@ function wpcom_marketplace_details_back_url() {
 
 /**
  * Loads the card styles, the script that places each card's strip, and the one behind an
- * included product's Install button, on every Add Plugins tab.
+ * included product's Install button and the wait after a purchase, on every Add Plugins tab.
  *
  * Search can start from any of them. The details modal is this screen too, and its footer uses the styles and the card script.
  *
@@ -563,6 +564,7 @@ function wpcom_marketplace_card_assets() {
 			// Not admin_url(): Simple rewrites this page's admin URLs to its own screen, and after the transfer the site has core's.
 			'atomicTabUrl' => add_query_arg( 'tab', WPCOM_MARKETPLACE_TAB, esc_url_raw( trailingslashit( $atomic_admin_url ) . 'plugin-install.php' ) ),
 			'move'         => is_array( $move ) ? $move : null,
+			'purchased'    => wpcom_marketplace_purchased(),
 			'strings'      => array(
 				'installing'     => __( 'Installing…', 'jetpack-mu-wpcom' ),
 				'transferring'   => __( 'Setting up your site for this plugin. This can take a few minutes.', 'jetpack-mu-wpcom' ),
@@ -571,7 +573,38 @@ function wpcom_marketplace_card_assets() {
 				'transferFailed' => __( 'Your site could not be set up for this plugin. Please try again.', 'jetpack-mu-wpcom' ),
 				'transferSlow'   => __( 'This is taking longer than expected. Check your Plugins page in a few minutes.', 'jetpack-mu-wpcom' ),
 				'progressTitle'  => __( 'Installing plugin', 'jetpack-mu-wpcom' ),
+				'purchaseFailed' => __( 'Your purchase is complete, but your site could not be set up for this plugin. Please contact support.', 'jetpack-mu-wpcom' ),
 			),
 		)
+	);
+}
+
+/**
+ * The product checkout returned here for, for the script that waits for WordPress.com to install it.
+ *
+ * The wait only reads, so a link made elsewhere shows a wait and nothing more. On Simple it follows
+ * the move to Atomic first, which the purchase started.
+ *
+ * @return array|null Settings for the wait, or null when the page names none of our products.
+ */
+function wpcom_marketplace_purchased() {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reads which product to wait for.
+	$slug = isset( $_GET[ Marketplace_Catalog::PURCHASED_PARAM ] ) && is_string( $_GET[ Marketplace_Catalog::PURCHASED_PARAM ] ) ? sanitize_key( wp_unslash( $_GET[ Marketplace_Catalog::PURCHASED_PARAM ] ) ) : '';
+	$card = '' === $slug ? null : Marketplace_Catalog::get_product( $slug );
+
+	if ( null === $card ) {
+		return null;
+	}
+
+	$simple = ( new Host() )->is_wpcom_simple();
+
+	return array(
+		'slug'       => $slug,
+		'moving'     => $simple,
+		'blogId'     => $simple ? get_current_blog_id() : 0,
+		// Where Calypso's thank-you page sent people, and where core says the plugin was activated.
+		'activeUrl'  => admin_url( 'plugins.php?activate=true&plugin_status=active' ),
+		/* translators: %s: Plugin name. */
+		'installing' => sprintf( __( 'Installing %s. This can take a few minutes.', 'jetpack-mu-wpcom' ), (string) ( $card['name'] ?? $slug ) ),
 	);
 }
