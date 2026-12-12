@@ -6,6 +6,52 @@ import type { CurrencyOverride, CurrencyObject, NumberFormatCurrencyParams } fro
 
 const debug = debugFactory( 'number-formatters:number-format-currency' );
 
+const FIRST_STRONG_ISOLATE = '\u2068';
+const POP_DIRECTIONAL_ISOLATE = '\u2069';
+
+/**
+ * Unicode Bidirectional (Bidi) control marks used by CLDR / Intl.NumberFormat
+ * to preserve proper sign positioning in RTL locales:
+ * - \u200E: Left-to-Right Mark (LRM)
+ * - \u200F: Right-to-Left Mark (RLM)
+ * - \u061C: Arabic Letter Mark (ALM)
+ */
+const BIDI_MARKS = [ '\u200E', '\u200F', '\u061C' ];
+
+/**
+ * Checks whether a string represents a Unicode Bidirectional control mark.
+ *
+ * @param  value - The string value to check.
+ * @return {boolean} True if the value is a Bidi control mark.
+ */
+const isBidiMark = ( value: string ): boolean => BIDI_MARKS.includes( value );
+
+const RTL_SCRIPTS = [ 'Adlm', 'Arab', 'Hebr', 'Nkoo', 'Rohg', 'Syrc', 'Thaa' ];
+
+const rtlLocales = new Map< string, boolean >();
+
+/**
+ * Checks whether a locale is written right to left, from its likely script.
+ *
+ * @param  locale - The locale to check, eg: `ckb` or `en-US`.
+ * @return {boolean} True if the locale's script is right to left.
+ */
+const isRtlLocale = ( locale: string ): boolean => {
+	let isRtl = rtlLocales.get( locale );
+
+	if ( isRtl === undefined ) {
+		try {
+			const tag = locale.replace( /_/g, '-' );
+			isRtl = RTL_SCRIPTS.includes( new Intl.Locale( tag ).maximize().script ?? '' );
+		} catch {
+			isRtl = false;
+		}
+		rtlLocales.set( locale, isRtl );
+	}
+
+	return isRtl;
+};
+
 /**
  * Retrieves the currency override for a given currency.
  *
@@ -303,6 +349,8 @@ function prepareNumberForFormatting(
  * @param  params.geoLocation       - The geo location of the user.
  * @param  params.forceLatin        - Whether to force the latin locale.
  * @param  params.currencyOverrides - Dynamic per-currency overrides supplied by the host application.
+ * @param  params.isolateDirection  - Whether to wrap a signed result in bidi isolation characters.
+ * @param  params.textLocale        - The locale of the text around the amount.
  * @return {string} A formatted string.
  */
 const numberFormatCurrency = ( {
@@ -316,6 +364,8 @@ const numberFormatCurrency = ( {
 	geoLocation,
 	forceLatin,
 	currencyOverrides,
+	isolateDirection = true,
+	textLocale = browserSafeLocale,
 }: NumberFormatCurrencyParams ) => {
 	const validCurrency = getValidCurrency( currency, geoLocation, currencyOverrides );
 	const currencyOverride = getCurrencyOverride( validCurrency, geoLocation, currencyOverrides );
@@ -351,35 +401,31 @@ const numberFormatCurrency = ( {
 	} );
 	const parts = formatter.formatToParts( numberAsFloat );
 
-	return parts.reduce( ( formatted, part ) => {
+	const formatted = parts.reduce( ( result, part ) => {
 		switch ( part.type ) {
 			case 'currency':
 				if ( currencyOverride?.symbol ) {
-					return formatted + currencyOverride.symbol;
+					return result + currencyOverride.symbol;
 				}
-				return formatted + part.value;
+				return result + part.value;
 			default:
-				return formatted + part.value;
+				return result + part.value;
 		}
 	}, '' );
+
+	const hasSign = parts.some( part => part.type === 'minusSign' || part.type === 'plusSign' );
+	if (
+		isolateDirection &&
+		hasSign &&
+		! [ ...formatted ].some( isBidiMark ) &&
+		isRtlLocale( textLocale )
+	) {
+		// RTL locales without marks, or formatted in an LTR fallback (eg: `ckb`), would move the sign.
+		return FIRST_STRONG_ISOLATE + formatted + POP_DIRECTIONAL_ISOLATE;
+	}
+
+	return formatted;
 };
-
-/**
- * Unicode Bidirectional (Bidi) control marks used by CLDR / Intl.NumberFormat
- * to preserve proper sign positioning in RTL locales:
- * - \u200E: Left-to-Right Mark (LRM)
- * - \u200F: Right-to-Left Mark (RLM)
- * - \u061C: Arabic Letter Mark (ALM)
- */
-const BIDI_MARKS = [ '\u200E', '\u200F', '\u061C' ];
-
-/**
- * Checks whether a string represents a Unicode Bidirectional control mark.
- *
- * @param  value - The string value to check.
- * @return {boolean} True if the value is a Bidi control mark.
- */
-const isBidiMark = ( value: string ): boolean => BIDI_MARKS.includes( value );
 
 /**
  * Returns a formatted price object which can be used to manually render a

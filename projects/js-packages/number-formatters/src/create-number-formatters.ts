@@ -110,13 +110,14 @@ export interface NumberFormatters {
 	 *
 	 * If `isSmallestUnit` is set and the number is not an integer, it will be
 	 * rounded to an integer.
-	 * @param  number                  - The number to format.
-	 * @param  currency                - The currency to format.
-	 * @param  options                 - The options for the formatter.
-	 * @param  options.stripZeros      - Whether to strip zeros.
-	 * @param  options.isSmallestUnit  - Whether the number is the smallest unit of a currency.
-	 * @param  options.signForPositive - Whether to show the sign for positive numbers.
-	 * @param  options.forceLatin      - Whether to force the latin locale.
+	 * @param  number                   - The number to format.
+	 * @param  currency                 - The currency to format.
+	 * @param  options                  - The options for the formatter.
+	 * @param  options.stripZeros       - Whether to strip zeros.
+	 * @param  options.isSmallestUnit   - Whether the number is the smallest unit of a currency.
+	 * @param  options.signForPositive  - Whether to show the sign for positive numbers.
+	 * @param  options.forceLatin       - Whether to force the latin locale.
+	 * @param  options.isolateDirection - Whether to wrap a signed result in bidi isolation characters.
 	 * @return {string} A formatted string.
 	 */
 	formatCurrency: FormatCurrency;
@@ -233,6 +234,24 @@ function createNumberFormatters(): NumberFormatters {
 	};
 
 	/**
+	 * Returns the locales to try, in order: the module's, the WP user's and the browser's.
+	 *
+	 * @return {(string|undefined)[]} The candidate locales, unset ones as `undefined`.
+	 */
+	const getLocaleCandidates = (): ( string | undefined )[] => {
+		// Accessing the user's locale from `@wordpress/date` package.
+		// This is a bit hacky but it's better than importing `@wordpress/date` and using its `getSettings` function,
+		// because it drags moment.js with it even though we don't need it here.
+		const localeFromUserSettings =
+			typeof window !== 'undefined' ? window.wp?.date?.getSettings?.()?.l10n?.locale : undefined;
+
+		const localeFromNavigator =
+			typeof window !== 'undefined' ? window?.navigator?.language : undefined;
+
+		return [ localeState, localeFromUserSettings, localeFromNavigator ];
+	};
+
+	/**
 	 * Returns the locale defined on the module instance (through `setLocale`)
 	 * or the "fallback locale" if no locale has been set.
 	 *
@@ -244,16 +263,7 @@ function createNumberFormatters(): NumberFormatters {
 	 * @return {string} The locale to use for formatting.
 	 */
 	const getBrowserSafeLocale = (): string => {
-		// Accessing the user's locale from `@wordpress/date` package.
-		// This is a bit hacky but it's better than importing `@wordpress/date` and using its `getSettings` function,
-		// because it drags moment.js with it even though we don't need it here.
-		const localeFromUserSettings =
-			typeof window !== 'undefined' ? window.wp?.date?.getSettings?.()?.l10n?.locale : undefined;
-
-		const localeFromNavigator =
-			typeof window !== 'undefined' ? window?.navigator?.language : undefined;
-
-		for ( const candidate of [ localeState, localeFromUserSettings, localeFromNavigator ] ) {
+		for ( const candidate of getLocaleCandidates() ) {
 			const locale = candidate && toSupportedLocale( candidate );
 
 			if ( locale ) {
@@ -263,6 +273,13 @@ function createNumberFormatters(): NumberFormatters {
 
 		return FALLBACK_LOCALE;
 	};
+
+	/**
+	 * Returns the first locale asked for, even one the browser has no number data for.
+	 *
+	 * @return {string} The locale the surrounding text is in.
+	 */
+	const getTextLocale = (): string => getLocaleCandidates().find( Boolean ) ?? FALLBACK_LOCALE;
 
 	const setGeoLocation = ( geoLocation: string ): void => {
 		geoLocationState = geoLocation;
@@ -313,6 +330,7 @@ function createNumberFormatters(): NumberFormatters {
 			isSmallestUnit = false,
 			signForPositive = false,
 			forceLatin = true,
+			isolateDirection = true,
 		} = {}
 	): string => {
 		return numberFormatCurrency( {
@@ -326,6 +344,8 @@ function createNumberFormatters(): NumberFormatters {
 			geoLocation: geoLocationState,
 			forceLatin,
 			currencyOverrides: currencyOverridesState,
+			isolateDirection,
+			textLocale: getTextLocale(),
 		} );
 	};
 
