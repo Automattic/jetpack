@@ -27,6 +27,53 @@ export function getSiteVerifyBootstrap( service: SiteVerifyService ): SiteVerify
 	return scriptData?.seo?.[ service.scriptDataKey ] ?? null;
 }
 
+/**
+ * Resolve where a service's status is read and whether the host can verify with it.
+ *
+ * @param service - The verification service.
+ * @return The popup URL, status endpoint, and whether automatic verification is available.
+ */
+function getVerifyTransport( service: SiteVerifyService ) {
+	const bootstrap = getSiteVerifyBootstrap( service );
+	const connectUrl = bootstrap?.connect_url ?? '';
+	return {
+		connectUrl,
+		endpoint: bootstrap?.api_path ?? service.endpoint,
+		canAutoVerify:
+			( bootstrap?.can_auto_verify ?? bootstrap?.is_connected ?? false ) && !! connectUrl,
+	};
+}
+
+/**
+ * Whether the service itself reports the site verified, which holds even when no code is saved.
+ *
+ * @param service - The verification service.
+ * @return True once the status read confirms verification; false while loading, unavailable, or not verified.
+ */
+export function useSiteVerified( service: SiteVerifyService ): boolean {
+	const { endpoint, canAutoVerify } = useMemo( () => getVerifyTransport( service ), [ service ] );
+	const [ verified, setVerified ] = useState( false );
+
+	useEffect( () => {
+		if ( ! canAutoVerify ) {
+			return undefined;
+		}
+		let cancelled = false;
+		apiFetch< SiteVerifyStatus >( { path: endpoint } )
+			.then( status => {
+				if ( ! cancelled ) {
+					setVerified( !! status.verified );
+				}
+			} )
+			.catch( () => {} );
+		return () => {
+			cancelled = true;
+		};
+	}, [ canAutoVerify, endpoint ] );
+
+	return verified;
+}
+
 /** `loading` while the initial status request is in flight; `unavailable` when disconnected. */
 export type SiteVerifyState = 'loading' | 'verified' | 'unverified' | 'unavailable';
 
@@ -59,11 +106,10 @@ export function useSiteVerify(
 		saveCode: ( code: string ) => Promise< void >;
 	}
 ): SiteVerify {
-	const bootstrap = useMemo( () => getSiteVerifyBootstrap( service ), [ service ] );
-	const connectUrl = bootstrap?.connect_url ?? '';
-	const endpoint = bootstrap?.api_path ?? service.endpoint;
-	const canAutoVerify =
-		( bootstrap?.can_auto_verify ?? bootstrap?.is_connected ?? false ) && !! connectUrl;
+	const { connectUrl, endpoint, canAutoVerify } = useMemo(
+		() => getVerifyTransport( service ),
+		[ service ]
+	);
 	const { noticeId, strings, toolsUrlField } = service;
 
 	const [ state, setState ] = useState< SiteVerifyState >(
