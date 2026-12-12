@@ -66,6 +66,63 @@ class Jetpack_Blogging_Prompts_Test extends WP_UnitTestCase {
 		\Patchwork\restore( $handle );
 	}
 
+	/**
+	 * Creates the auto-draft and default content the way post-new.php does.
+	 *
+	 * @param int $prompt_id Prompt ID in the `answer_prompt` query arg.
+	 * @return string The new post's default content.
+	 */
+	protected function get_default_content_for_prompt_answer( $prompt_id ) {
+		if ( ! WP_Block_Type_Registry::get_instance()->is_registered( 'jetpack/blogging-prompt' ) ) {
+			register_block_type( 'jetpack/blogging-prompt' );
+		}
+
+		set_current_screen( 'post-new' );
+		$_GET['answer_prompt'] = $prompt_id;
+
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Auto Draft',
+				'post_type'   => 'post',
+				'post_status' => 'auto-draft',
+			)
+		);
+
+		$content = apply_filters( 'default_content', '', get_post( $post_id ) );
+
+		unset( $_GET['answer_prompt'] );
+
+		return $content;
+	}
+
+	public function test_seeds_prompt_block_when_answering_prompt() {
+		$prompt_id = 1234;
+		$handle    = \Patchwork\redefine( 'jetpack_get_blogging_prompt_by_id', \Patchwork\always( array( 'id' => $prompt_id ) ) );
+
+		$blocks = parse_blocks( $this->get_default_content_for_prompt_answer( $prompt_id ) );
+
+		\Patchwork\restore( $handle );
+
+		$this->assertSame( 'jetpack/blogging-prompt', $blocks[0]['blockName'] );
+		$this->assertSame(
+			array(
+				'promptId'  => $prompt_id,
+				'tagsAdded' => true,
+			),
+			$blocks[0]['attrs']
+		);
+	}
+
+	public function test_dont_seed_prompt_block_when_answering_invalid_prompt() {
+		$handle = \Patchwork\redefine( 'jetpack_get_blogging_prompt_by_id', \Patchwork\always( null ) );
+
+		$content = $this->get_default_content_for_prompt_answer( 999 );
+
+		\Patchwork\restore( $handle );
+
+		$this->assertSame( '', $content );
+	}
+
 	public function test_adds_post_meta_and_tags_on_rest_create() {
 		$prompt_id = 1234;
 		$handle    = \Patchwork\redefine( 'jetpack_get_blogging_prompt_by_id', \Patchwork\always( array( 'id' => $prompt_id ) ) );
