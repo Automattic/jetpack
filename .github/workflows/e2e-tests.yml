@@ -25,7 +25,7 @@ permissions:
 
 env:
   FORCE_COLOR: 1
-  USE_CLOUDFLARE_TUNNEL: ${{ case( vars.E2E_TUNNEL_TYPE == 'cloudflare', '1', '' ) }}
+  USE_CLOUDFLARE_TUNNEL: ''
   # Trade some archive size for much faster compression.
   XZ_OPT: -3 -T0
 

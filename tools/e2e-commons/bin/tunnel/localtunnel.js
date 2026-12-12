@@ -26,6 +26,11 @@ export default class LocalTunnelProvider extends TunnelManager {
 			console.log( `${ tunnel.clientId } tunnel closed` );
 		} );
 
+		// Without a listener, one refused socket kills the process and with it the sockets still serving the tunnel.
+		tunnel.on( 'error', err => {
+			console.log( `Tunnel error: ${ err.message }` );
+		} );
+
 		console.log( `Opened tunnel '${ tunnel.url }'` );
 		this.storeUrl( tunnel.url );
 		this.storePid( process.pid );
