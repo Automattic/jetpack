@@ -4,6 +4,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { Card, InputControl, Notice, Stack, Text } from '@wordpress/ui';
 import type { FormEvent } from 'react';
 
+// Mirrors `REDIRECT_URL_MAX_LENGTH` in src/class-settings.php.
 const REDIRECT_URL_MAX_LENGTH = 2048;
 
 const parseUrl = ( raw: string ): URL | null => {
@@ -13,38 +14,30 @@ const parseUrl = ( raw: string ): URL | null => {
 		return null;
 	}
 };
-
-const isSameFeed = ( target: URL, current: URL ): boolean => {
-	if ( target.host.replace( /\.+$/, '' ) !== current.host.replace( /\.+$/, '' ) ) {
+const isSameFeed = ( target: URL, current: URL, categoryId: number ): boolean => {
+	const strip = ( u: URL ) => u.hostname.replace( /^www\./, '' ).replace( /\.+$/, '' );
+	if ( strip( target ) !== strip( current ) || target.port !== current.port ) {
 		return false;
 	}
 	const curPath = current.pathname.replace( /\/+$/, '' );
 	const tgtPath = target.pathname.replace( /\/+$/, '' );
-	if ( curPath ) {
-		return [ '', '/rss2', '/rss', '/atom', '/rdf' ].some( s => tgtPath === `${ curPath }${ s }` );
-	}
-	const query = ( u: URL ) =>
-		[ ...u.searchParams.entries() ]
-			.filter( ( [ k ] ) => k !== 'redirect' )
-			.sort()
-			.toString();
-	return tgtPath === curPath && query( target ) === query( current );
+	const hasFeed = Boolean( target.searchParams.get( 'feed' ) );
+	const samePath =
+		Boolean( curPath ) &&
+		( [ '', '/rss2', '/rss', '/atom', '/rdf' ].some( s => tgtPath === `${ curPath }${ s }` ) ||
+			( hasFeed && curPath.endsWith( '/feed' ) && tgtPath === curPath.slice( 0, -5 ) ) );
+	return (
+		samePath ||
+		( categoryId > 0 && hasFeed && Number( target.searchParams.get( 'cat' ) ) === categoryId )
+	);
 };
-
-const validateUrl = ( raw: string, feedUrl: string ): { url?: string; error?: string } => {
+const validateUrl = ( raw: string, feedUrl: string, categoryId: number ) => {
 	const trimmed = raw.trim();
 	const target = trimmed.length <= REDIRECT_URL_MAX_LENGTH ? parseUrl( trimmed ) : null;
 	const host = target?.hostname.replace( /\.+$/, '' ) ?? '';
 	const okProto = target?.protocol === 'http:' || target?.protocol === 'https:';
-	if (
-		! target ||
-		! okProto ||
-		target.username ||
-		target.password ||
-		! host.includes( '.' ) ||
-		host.startsWith( '.' ) ||
-		host.includes( '..' )
-	) {
+	const okHost = /^[^.]+\..*[^.]$/.test( host ) && ! host.includes( '..' );
+	if ( ! target || ! okProto || target.username || target.password || ! okHost ) {
 		return {
 			error: __(
 				'Enter a valid HTTP or HTTPS URL (for example, https://feeds.example.com/podcast).',
@@ -53,7 +46,7 @@ const validateUrl = ( raw: string, feedUrl: string ): { url?: string; error?: st
 		};
 	}
 	const current = parseUrl( feedUrl );
-	if ( current && isSameFeed( target, current ) ) {
+	if ( current && isSameFeed( target, current, categoryId ) ) {
 		return {
 			error: __(
 				'The redirect URL cannot be the same as your current podcast feed URL.',
@@ -63,58 +56,51 @@ const validateUrl = ( raw: string, feedUrl: string ): { url?: string; error?: st
 	}
 	return { url: target.href };
 };
-
-export interface FeedRedirectCardProps {
-	redirectUrl: string;
-	feedUrl: string;
-	disabled?: boolean;
-	onSave: ( url: string ) => Promise< string | null >;
-}
-
 const FeedRedirectCard = ( {
 	redirectUrl,
 	feedUrl,
+	categoryId,
 	disabled = false,
 	onSave,
-}: FeedRedirectCardProps ) => {
+}: {
+	redirectUrl: string;
+	feedUrl: string;
+	categoryId: number;
+	disabled?: boolean;
+	onSave: ( url: string ) => Promise< string | null >;
+} ) => {
 	const [ inputUrl, setInputUrl ] = useState( redirectUrl );
 	const [ pendingUrl, setPendingUrl ] = useState< string | null >( null );
 	const [ error, setError ] = useState< string | null >( null );
 	const [ isSubmitting, setIsSubmitting ] = useState( false );
 	const inputRef = useRef< HTMLInputElement >( null );
-	const shouldFocusInput = useRef( false );
+	const focusOnUnlock = useRef( false );
 	const errorId = useId();
 	const isBusy = disabled || isSubmitting;
-
 	useEffect( () => setInputUrl( redirectUrl ), [ redirectUrl ] );
 	useEffect( () => {
-		if ( ! isBusy && shouldFocusInput.current ) {
-			shouldFocusInput.current = false;
+		if ( ! isBusy && focusOnUnlock.current ) {
+			focusOnUnlock.current = false;
 			inputRef.current?.focus();
 		}
 	}, [ isBusy ] );
-
 	const trimmed = inputUrl.trim();
 	const normalizedInput = parseUrl( trimmed )?.href ?? trimmed;
 	const isUnchanged = normalizedInput === ( parseUrl( redirectUrl )?.href ?? redirectUrl );
-
 	const persistUrl = useCallback(
-		async ( nextUrl: string, focusOnSuccess = false ) => {
+		async ( nextUrl: string, focusAfter = false ) => {
 			setError( null );
 			setIsSubmitting( true );
 			try {
 				const saveError = await onSave( nextUrl );
 				setError( saveError );
-				if ( ! saveError && focusOnSuccess ) {
-					shouldFocusInput.current = true;
-				}
+				focusOnUnlock.current = ! saveError && focusAfter;
 			} finally {
 				setIsSubmitting( false );
 			}
 		},
 		[ onSave ]
 	);
-
 	const handleChange = useCallback( ( value: string ) => {
 		setInputUrl( value );
 		setError( null );
@@ -122,20 +108,17 @@ const FeedRedirectCard = ( {
 	const handleSubmit = useCallback(
 		( event: FormEvent< HTMLFormElement > ) => {
 			event.preventDefault();
-			const { url, error: err } = validateUrl( inputUrl, feedUrl );
+			const { url, error: err } = validateUrl( inputUrl, feedUrl, categoryId );
 			setError( err ?? null );
-			if ( ! err && url ) {
-				setPendingUrl( url );
-			}
+			setPendingUrl( ! err && url ? url : null );
 		},
-		[ inputUrl, feedUrl ]
+		[ inputUrl, feedUrl, categoryId ]
 	);
 	const closeConfirm = useCallback( () => setPendingUrl( null ), [] );
 	const handleConfirm = useCallback( () => {
 		if ( pendingUrl ) {
-			const target = pendingUrl;
 			setPendingUrl( null );
-			persistUrl( target );
+			persistUrl( pendingUrl );
 		}
 	}, [ pendingUrl, persistUrl ] );
 	const handleRemove = useCallback( () => persistUrl( '', true ), [ persistUrl ] );

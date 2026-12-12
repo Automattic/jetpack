@@ -23,13 +23,6 @@ use WP_Post;
 class Customize_Feed {
 
 	/**
-	 * Whether `init()` has wired its hooks.
-	 *
-	 * @var bool
-	 */
-	private static $registered = false;
-
-	/**
 	 * Enclosure URLs already emitted in the current feed render, keyed by post
 	 * ID then URL. Reset on `rss2_head` so each feed starts clean — see
 	 * {@see self::reset_render_state()}.
@@ -50,15 +43,10 @@ class Customize_Feed {
 	private static $item_summary = array( 0, '' );
 
 	/**
-	 * Wire the late-binding `wp` action that decides whether to register the
-	 * feed-modification hooks for this request. Idempotent.
+	 * Wire the feed hooks. Idempotent: every callback is named, so WordPress
+	 * dedupes repeat calls.
 	 */
 	public static function init() {
-		if ( self::$registered ) {
-			return;
-		}
-		self::$registered = true;
-
 		add_action( 'wp', array( __CLASS__, 'maybe_register_feed_hooks' ) );
 		// Hook `wp_headers` to preempt core's 304 Not Modified exit on conditional GETs.
 		add_filter( 'wp_headers', array( __CLASS__, 'maybe_redirect_feed' ) );

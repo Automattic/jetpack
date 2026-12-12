@@ -419,7 +419,7 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 				acceptSaved( record );
 				if ( url && url !== previousUrl && record.podcasting_redirect_url === previousUrl ) {
 					return __(
-						'We could not save this redirect URL. Enter a valid HTTP or HTTPS URL.',
+						'We could not save this redirect URL. Enter a valid HTTP or HTTPS URL that is not your current podcast feed.',
 						'jetpack-podcast'
 					);
 				}
@@ -632,6 +632,7 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 			<FeedRedirectCard
 				redirectUrl={ draft.podcasting_redirect_url }
 				feedUrl={ draft.podcasting_feed_url }
+				categoryId={ draft.podcasting_category_id }
 				disabled={ isLocked }
 				onSave={ handleRedirectSave }
 			/>

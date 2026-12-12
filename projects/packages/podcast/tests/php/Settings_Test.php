@@ -7,6 +7,7 @@ namespace Automattic\Jetpack\Podcast\Tests;
 
 use Automattic\Jetpack\Podcast\Settings;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 
 /**
@@ -139,18 +140,35 @@ class Settings_Test extends BaseTestCase {
 		delete_option( 'podcasting_redirect_url' );
 	}
 
-	public function test_sanitize_redirect_url_rejects_invalid_and_preserves_existing_valid_url() {
-		$this->assertSame( '', Settings::sanitize_redirect_url( 'not-a-url' ) );
-		$this->assertSame( '', Settings::sanitize_redirect_url( 'ftp://feeds.example.com/podcast.xml' ) );
-		$this->assertSame( '', Settings::sanitize_redirect_url( 'javascript:alert(1)' ) );
-		$this->assertSame( '', Settings::sanitize_redirect_url( 'https://user:pass@feeds.example.com/feed.xml' ) );
-		$this->assertSame( '', Settings::sanitize_redirect_url( 'https://localhost/feed.xml' ) );
-		$this->assertSame(
-			'',
-			Settings::sanitize_redirect_url( 'https://feeds.example.com/' . str_repeat( 'a', Settings::REDIRECT_URL_MAX_LENGTH ) )
-		);
+	/**
+	 * @dataProvider provide_invalid_redirect_urls
+	 *
+	 * @param mixed $input Invalid redirect URL candidate.
+	 */
+	#[DataProvider( 'provide_invalid_redirect_urls' )]
+	public function test_sanitize_redirect_url_rejects_invalid_urls( $input ) {
+		$this->assertSame( '', Settings::sanitize_redirect_url( $input ) );
+	}
 
+	/**
+	 * Data provider for test_sanitize_redirect_url_rejects_invalid_urls().
+	 *
+	 * @return array<string, array{0: mixed}>
+	 */
+	public static function provide_invalid_redirect_urls(): array {
+		return array(
+			'missing scheme'        => array( 'not-a-url' ),
+			'non-http scheme'       => array( 'ftp://feeds.example.com/podcast.xml' ),
+			'javascript scheme'     => array( 'javascript:alert(1)' ),
+			'embedded credentials'  => array( 'https://user:pass@feeds.example.com/feed.xml' ),
+			'bare host without dot' => array( 'https://localhost/feed.xml' ),
+			'oversized URL'         => array( 'https://feeds.example.com/' . str_repeat( 'a', Settings::REDIRECT_URL_MAX_LENGTH ) ),
+		);
+	}
+
+	public function test_sanitize_redirect_url_preserves_existing_valid_url_on_invalid_input() {
 		update_option( 'podcasting_redirect_url', 'https://feeds.transistor.fm/my-show' );
+
 		$this->assertSame(
 			'https://feeds.transistor.fm/my-show',
 			Settings::sanitize_redirect_url( 'ftp://bad.example.com/feed.xml' )
@@ -163,19 +181,48 @@ class Settings_Test extends BaseTestCase {
 		delete_option( 'podcasting_redirect_url' );
 	}
 
-	public function test_sanitize_redirect_url_rejects_self_redirect_to_current_feed() {
+	/**
+	 * @dataProvider provide_self_redirect_urls
+	 *
+	 * @param string      $candidate   Candidate redirect URL pointing back to this site's feed.
+	 * @param string|null $pretty_feed Optional pretty-permalink feed URL returned by `category_feed_link`.
+	 */
+	#[DataProvider( 'provide_self_redirect_urls' )]
+	public function test_sanitize_redirect_url_rejects_self_redirect_to_current_feed( string $candidate, ?string $pretty_feed ) {
 		$cat_id = $this->seed_category_term( 9 );
 		update_option( 'podcasting_category_id', $cat_id );
-		$current_feed = Settings::feed_url();
-		$alt_scheme   = preg_replace( '#^https?://([^/]+)#i', 'HTTPS://$1', $current_feed );
-		$home_host    = wp_parse_url( $current_feed, PHP_URL_HOST );
+		if ( null !== $pretty_feed ) {
+			add_filter(
+				'category_feed_link',
+				static function () use ( $pretty_feed ) {
+					return $pretty_feed;
+				}
+			);
+		}
 
-		$this->assertSame( '', Settings::sanitize_redirect_url( $current_feed ) );
-		$this->assertSame( '', Settings::sanitize_redirect_url( $alt_scheme ) );
-		$this->assertSame( '', Settings::sanitize_redirect_url( "https://{$home_host}/?cat={$cat_id}&feed=rss2" ) );
+		try {
+			$this->assertSame( '', Settings::sanitize_redirect_url( $candidate ) );
+		} finally {
+			remove_all_filters( 'category_feed_link' );
+			delete_option( 'podcasting_category_id' );
+			wp_cache_flush();
+		}
+	}
 
-		delete_option( 'podcasting_category_id' );
-		wp_cache_flush();
+	/**
+	 * Data provider for test_sanitize_redirect_url_rejects_self_redirect_to_current_feed().
+	 *
+	 * @return array<string, array{0: string, 1: string|null}>
+	 */
+	public static function provide_self_redirect_urls(): array {
+		return array(
+			'plain canonical feed'         => array( 'http://example.org/?feed=rss2&cat=9', null ),
+			'plain alternate feed format'  => array( 'https://example.org/?cat=9&feed=atom', null ),
+			'pretty feed rss2 suffix'      => array( 'https://example.org/category/podcast/feed/rss2/', 'https://example.org/category/podcast/feed/' ),
+			'pretty feed www host alias'   => array( 'https://www.example.org/category/podcast/feed/', 'https://example.org/category/podcast/feed/' ),
+			'pretty archive query feed'    => array( 'https://example.org/category/podcast/?feed=rss2', 'https://example.org/category/podcast/feed/' ),
+			'pretty site plain query form' => array( 'https://example.org/?cat=9&feed=rss2', 'https://example.org/category/podcast/feed/' ),
+		);
 	}
 
 	public function test_redirect_url_sanitizes_stored_value_on_read() {
