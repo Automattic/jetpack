@@ -192,8 +192,7 @@ export function EarningsStatusBadge( { status }: { status: number | undefined } 
 
 /**
  * DataViews field config for the earnings-history table. Built as a getter (not
- * a module constant) so labels translate after the i18n locale data loads,
- * mirroring `routes/reports/posts/config/fields.tsx`.
+ * a module constant) so labels translate after the i18n locale data loads.
  *
  * @return The field config.
  */

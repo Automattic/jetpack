@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: Give the toolkit's WidgetDataTable its own header and stored settings, for the reports pages that will use it. No change to functionality.
+
+

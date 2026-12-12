@@ -13,11 +13,13 @@ import { useParams } from '@wordpress/route';
 /**
  * Internal dependencies
  */
+import { ReportPage, type ReportPageRecord } from '../components';
 import { useDateWindowNotice } from '../date-window-notice';
 import { useStatsDateLimits } from '../use-stats-date-limits';
 import { LockedReportPage } from './locked-report-page';
 import { route } from './package.json';
-import { getReportDefinition } from './registry';
+import { getReportsPageAdapter } from './pages';
+import { getReportDefinition, getReportsPage } from './registry';
 import { getReportPage } from './report-pages';
 import type { JSX, ReactNode } from 'react';
 
@@ -43,14 +45,14 @@ function ReportDispatcher(): JSX.Element | null {
 		return <LockedReportPage label={ definition.getLabel() } feature={ lockedFeature } />;
 	}
 
-	const ReportPage = definition ? getReportPage( definition.id ) : undefined;
+	const BundledPage = definition ? getReportPage( definition.id ) : undefined;
 
-	if ( ! ReportPage ) {
+	if ( ! BundledPage ) {
 		// Unreachable: beforeLoad guarantees a valid report before this renders.
 		return null;
 	}
 
-	return <ReportPage key={ report } />;
+	return <BundledPage key={ report } />;
 }
 
 /**
@@ -84,6 +86,58 @@ function ReportProviders( { children }: { children: ReactNode } ): JSX.Element {
 	);
 }
 
+type RegisteredReportsPageProps = {
+	/*
+	 * The registered reports page the URL names.
+	 */
+	page: ReportPageRecord;
+};
+
+/**
+ * A registered reports page: the widgets its record declares, with the page's own providers.
+ *
+ * @param {RegisteredReportsPageProps} props - The props.
+ * @return {JSX.Element} The reports page.
+ */
+function RegisteredReportsPage( { page }: RegisteredReportsPageProps ): JSX.Element {
+	return (
+		<AnalyticsQueryClientProvider>
+			{ /* No compared period on this page, whatever a hand-edited URL carries. */ }
+			<ReportScopeProvider offersComparison={ false }>
+				<ReportPage
+					routeFrom={ ROUTE_FROM }
+					page={ page }
+					adapter={ getReportsPageAdapter( page ) }
+				/>
+			</ReportScopeProvider>
+		</AnalyticsQueryClientProvider>
+	);
+}
+
+/**
+ * Picks what the URL's report renders: a registered reports page, or a bundled report's page.
+ *
+ * @return {JSX.Element} The report page.
+ */
+function Report(): JSX.Element {
+	const { report } = useParams( { from: ROUTE_FROM } ) as { report?: string };
+
+	const definition = getReportDefinition( report );
+	const page = definition ? getReportsPage( definition.id ) : undefined;
+	const isLocked = !! definition?.feature && isStatsFeatureLocked( definition.feature );
+
+	// A locked report shows its upsell in place of its page, whichever kind it is.
+	if ( page && ! isLocked ) {
+		return <RegisteredReportsPage page={ page } />;
+	}
+
+	return (
+		<ReportProviders>
+			<ReportDispatcher />
+		</ReportProviders>
+	);
+}
+
 /**
  * Premium Analytics dynamic report page stage.
  *
@@ -92,9 +146,7 @@ function ReportProviders( { children }: { children: ReactNode } ): JSX.Element {
 export function stage(): JSX.Element {
 	return (
 		<StatsErrorBoundary>
-			<ReportProviders>
-				<ReportDispatcher />
-			</ReportProviders>
+			<Report />
 		</StatsErrorBoundary>
 	);
 }
