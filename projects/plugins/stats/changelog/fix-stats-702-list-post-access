@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Hide private and draft posts from Stats lists for users who cannot open them, and let editors see the stats of a post whose type is no longer registered.

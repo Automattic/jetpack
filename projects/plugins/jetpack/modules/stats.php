@@ -20,6 +20,7 @@ use Automattic\Jetpack\PremiumAnalytics\Classic_Stats;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Stats\Main as Stats;
 use Automattic\Jetpack\Stats\Options as Stats_Options;
+use Automattic\Jetpack\Stats\Post_Access;
 use Automattic\Jetpack\Stats\Tracking_Pixel as Stats_Tracking_Pixel;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
 use Automattic\Jetpack\Stats\XMLRPC_Provider as Stats_XMLRPC;
@@ -699,6 +700,25 @@ function stats_convert_post_titles( $html ) {
 }
 
 /**
+ * Whether the current user may open a post, so Stats can name it to them.
+ *
+ * @access private
+ * @since $$next-version$$
+ *
+ * @param WP_Post|int $post The post or its ID.
+ * @return bool
+ */
+function _jetpack_stats_can_open_post( $post ) {
+	$post = get_post( $post );
+	// An older jetpack-stats loaded by another plugin has no shared check.
+	if ( ! method_exists( Post_Access::class, 'can_open' ) ) {
+		return $post instanceof WP_Post && current_user_can( 'read_post', $post->ID );
+	}
+
+	return Post_Access::can_open( $post );
+}
+
+/**
  * Stats Convert Post Title Matches.
  *
  * @access public
@@ -1059,6 +1079,14 @@ function stats_dashboard_widget_content() {
 	// Cache.
 	get_posts( array( 'include' => implode( ',', array_unique( $post_ids ) ) ) );
 
+	// Before the empty check, so a reader shown none gets "nothing to report".
+	$top_posts = array_filter(
+		$top_posts,
+		static function ( $post ) {
+			return _jetpack_stats_can_open_post( $post['post_id'] );
+		}
+	);
+
 	$searches     = array();
 	$search_terms = stats_get_csv( 'searchterms', "days=$options[search]$csv_args[search]" );
 	foreach ( $search_terms as $search_term ) {
@@ -1090,9 +1118,6 @@ function stats_dashboard_widget_content() {
 					<?php
 				} else {
 					foreach ( $top_posts as $post ) {
-						if ( ! get_post( $post['post_id'] ) ) {
-							continue;
-						}
 						?>
 						<p>
 						<?php

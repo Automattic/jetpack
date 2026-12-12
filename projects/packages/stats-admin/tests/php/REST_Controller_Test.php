@@ -4,6 +4,7 @@ namespace Automattic\Jetpack\Stats_Admin;
 
 use Automattic\Jetpack\Stats\Options as Stats_Options;
 use Automattic\Jetpack\Stats_Admin\TestCase as Stats_TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WP_REST_Request;
 use WP_REST_Server;
 
@@ -481,6 +482,104 @@ class REST_Controller_Test extends Stats_TestCase {
 		$this->assertNotSame( 404, $public_email_click );
 		$this->assertNotSame( 404, $editor_private, 'an editor may read a private post' );
 		$this->assertNotSame( 404, $homepage );
+	}
+
+	/**
+	 * Data provider for test_post_lists_leave_out_posts_a_stats_viewer_cannot_open.
+	 *
+	 * @return array
+	 */
+	public static function provide_post_lists(): array {
+		return array(
+			'top posts'         => array( 'stats/top-posts', 'summary.postviews', 'id' ),
+			'top authors'       => array( 'stats/top-authors', 'summary.authors.0.posts', 'id' ),
+			'comments'          => array( 'stats/comments', 'posts', 'id' ),
+			'comment followers' => array( 'stats/comment-followers', 'posts', 'id' ),
+			'video plays'       => array( 'stats/video-plays', 'days.2026-12-01.data', 'post_id' ),
+			'email summary'     => array( 'stats/emails/summary', 'posts', 'id' ),
+			'UTM'               => array( 'stats/utm/utm_source', 'top_posts', 'id' ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_post_lists
+	 *
+	 * @param string $path     The stats path, as WPCOM and this route share it.
+	 * @param string $list     Dotted path to the post list in the reply.
+	 * @param string $id_field Each row's post ID field.
+	 */
+	#[DataProvider( 'provide_post_lists' )]
+	public function test_post_lists_leave_out_posts_a_stats_viewer_cannot_open( string $path, string $list, string $id_field ) {
+		$post_of = function ( string $status ) {
+			return wp_insert_post(
+				array(
+					'post_title'  => 'Plans',
+					'post_status' => $status,
+					'post_author' => $this->admin_id,
+				)
+			);
+		};
+		$public  = $post_of( 'publish' );
+		$private = $post_of( 'private' );
+		$keys    = explode( '.', $list );
+		$body    = array( array( $id_field => 0 ), array( $id_field => $private ), array( $id_field => $public ) );
+		foreach ( array_reverse( $keys ) as $key ) {
+			$body = array( $key => $body );
+		}
+		$wpcom = function ( $response, $args, $url ) use ( $path, $body ) {
+			if ( false === strpos( $url, '/' . $path . '?' ) ) {
+				return $response;
+			}
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => (string) wp_json_encode( $body, JSON_UNESCAPED_SLASHES ),
+				'headers'  => array(),
+			);
+		};
+		add_filter( 'pre_http_request', $wpcom, 11, 3 );
+		$this->sign_in_stats_reader();
+
+		$data = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/' . $path ) )->get_data();
+		remove_filter( 'pre_http_request', $wpcom, 11 );
+
+		$rows = json_decode( (string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES ), true );
+		foreach ( $keys as $key ) {
+			$rows = $rows[ $key ] ?? null;
+		}
+		$this->assertSame( array( 0, $public ), array_column( (array) $rows, $id_field ) );
+	}
+
+	public function test_utm_of_a_post_a_stats_viewer_cannot_open_reads_as_missing() {
+		$private = wp_insert_post(
+			array(
+				'post_title'  => 'Plans',
+				'post_status' => 'private',
+				'post_author' => $this->admin_id,
+			)
+		);
+		$this->sign_in_stats_reader();
+
+		foreach ( array( $private, array( $private ) ) as $post_id ) {
+			$utm = new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/utm/utm_source' );
+			$utm->set_query_params( array( 'post_id' => $post_id ) );
+
+			$this->assertSame( 404, $this->server->dispatch( $utm )->get_status() );
+		}
+	}
+
+	/**
+	 * Sign in a subscriber who has Stats access.
+	 */
+	private function sign_in_stats_reader(): void {
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'stats_list_reader',
+				'user_pass'  => 'pass',
+				'role'       => 'subscriber',
+			)
+		);
+		( new \WP_User( $user_id ) )->add_cap( 'view_stats' );
+		wp_set_current_user( $user_id );
 	}
 
 	public function test_single_post_reads_as_missing_to_a_stats_viewer_who_cannot_open_it() {

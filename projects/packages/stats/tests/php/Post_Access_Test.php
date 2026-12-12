@@ -84,6 +84,8 @@ class Post_Access_Test extends StatsBaseTestCase {
 			'subscriber, no public page'  => array( 'subscriber', 'publish', 'stats_response', false ),
 			'editor, private post'        => array( 'editor', 'private', 'post', true ),
 			'administrator, private post' => array( 'administrator', 'private', 'post', true ),
+			'subscriber, retired type'    => array( 'subscriber', 'publish', 'retired_type', false ),
+			'editor, retired type'        => array( 'editor', 'publish', 'retired_type', true ),
 		);
 	}
 
@@ -128,5 +130,118 @@ class Post_Access_Test extends StatsBaseTestCase {
 	 */
 	public function test_can_open_refuses_a_non_post() {
 		$this->assertFalse( Post_Access::can_open( null ) );
+	}
+
+	/**
+	 * Data provider for test_can_view_request_stats.
+	 *
+	 * @return array
+	 */
+	public static function provide_requests(): array {
+		return array(
+			'post in the path'   => array( 'stats/post/%d', array(), false ),
+			'email in the path'  => array( 'stats//opens//emails//%d/rate', array(), false ),
+			'post in the query'  => array( 'stats/utm/utm_source', array( 'post_id' => '%d' ), false ),
+			'no post named'      => array( 'stats/top-posts', array( 'max' => '%d' ), true ),
+			'homepage, ID 0'     => array( 'stats/utm/utm_source', array( 'post_id' => '0' ), true ),
+			'post_id not scalar' => array( 'stats/utm/utm_source', array( 'post_id' => array( '%d' ) ), false ),
+			'one of post_ids'    => array( 'stats/views/posts', array( 'post_ids' => '0,%d' ), false ),
+		);
+	}
+
+	/**
+	 * A stats path or its query naming a post the user may not open is refused.
+	 *
+	 * @dataProvider provide_requests
+	 *
+	 * @param string $path     The stats path, with %d for the post ID.
+	 * @param array  $query    The query params, with %d for the post ID.
+	 * @param bool   $expected Whether the stats may be seen.
+	 */
+	#[DataProvider( 'provide_requests' )]
+	public function test_can_view_request_stats( string $path, array $query, bool $expected ) {
+		$post_id = $this->post_for( 'subscriber', 'private' );
+		array_walk_recursive(
+			$query,
+			static function ( &$value ) use ( $post_id ) {
+				$value = sprintf( $value, $post_id );
+			}
+		);
+
+		$this->assertSame( $expected, Post_Access::can_view_request_stats( sprintf( $path, $post_id ), $query ) );
+	}
+
+	/**
+	 * Post lists lose the rows the user may not open, at any depth and in either decoded form.
+	 */
+	public function test_remove_hidden_posts() {
+		$public  = $this->post_for( 'subscriber', 'publish' );
+		$private = wp_insert_post(
+			array(
+				'post_title'  => 'Secret',
+				'post_status' => 'private',
+				'post_author' => get_user_by( 'login', 'post_access_author' )->ID,
+			)
+		);
+		$rows    = static function ( string $field ) use ( $public, $private ) {
+			return array( array( $field => 0 ), array( $field => $private ), array( $field => $public ) );
+		};
+		$kept    = static function ( string $field ) use ( $public ) {
+			return array( array( $field => 0 ), array( $field => $public ) );
+		};
+		$data    = array(
+			'days'      => array(
+				'2026-12-01' => array(
+					'postviews' => $rows( 'id' ),
+					'data'      => $rows( 'post_id' ),
+				),
+			),
+			'data'      => array( array( '2026-12-01', 5 ) ),
+			'authors'   => array(
+				array(
+					'name'  => 'Ana',
+					'posts' => $rows( 'id' ),
+				),
+			),
+			'top_posts' => array( 'newsletter' => $rows( 'id' ) ),
+			'utm'       => array( 'top_posts' => array( '0' => $rows( 'id' ) ) ),
+			'plays'     => $rows( 'post_id' ),
+			'posts'     => 3,
+			'comments'  => array(
+				'most_commented_post' => array(
+					'id'   => $private,
+					'name' => 'Secret',
+				),
+			),
+		);
+
+		$this->assertSame(
+			array(
+				'days'      => array(
+					'2026-12-01' => array(
+						'postviews' => $kept( 'id' ),
+						'data'      => $kept( 'post_id' ),
+					),
+				),
+				'data'      => array( array( '2026-12-01', 5 ) ),
+				'authors'   => array(
+					array(
+						'name'  => 'Ana',
+						'posts' => $kept( 'id' ),
+					),
+				),
+				'top_posts' => array( 'newsletter' => $kept( 'id' ) ),
+				'utm'       => array( 'top_posts' => array( '0' => $kept( 'id' ) ) ),
+				'plays'     => $kept( 'post_id' ),
+				'posts'     => 3,
+				'comments'  => array( 'most_commented_post' => null ),
+			),
+			Post_Access::remove_hidden_posts( $data )
+		);
+
+		$decoded  = json_decode( (string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES ) );
+		$filtered = Post_Access::remove_hidden_posts( $decoded );
+		$this->assertSame( wp_json_encode( Post_Access::remove_hidden_posts( $data ), JSON_UNESCAPED_SLASHES ), wp_json_encode( $filtered, JSON_UNESCAPED_SLASHES ) );
+		$this->assertCount( 3, $decoded->days->{'2026-12-01'}->postviews, 'the decoded response passed in is left as it was' );
 	}
 }

@@ -552,6 +552,17 @@ class REST_Controller {
 	 * @return array
 	 */
 	public function get_stats_resource( $req ) {
+		// Every reply is filtered, as the Premium Analytics proxy does, so a list no one listed cannot slip through.
+		return $this->remove_hidden_posts( $this->fetch_stats_resource( $req ) );
+	}
+
+	/**
+	 * Fetch a stats resource from WPCOM.
+	 *
+	 * @param WP_REST_Request $req The request object.
+	 * @return mixed
+	 */
+	private function fetch_stats_resource( $req ) {
 		switch ( $req->get_param( 'resource' ) ) {
 			case 'file-downloads':
 				return $this->wpcom_stats->get_file_downloads( $req->get_params() );
@@ -1006,17 +1017,19 @@ class REST_Controller {
 	public function get_email_stats_list( $req ) {
 		switch ( $req->get_param( 'resource' ) ) {
 			case 'summary':
-				return WPCOM_Client::request_as_blog_cached(
-					sprintf(
-						'/sites/%d/stats/emails/%s?%s',
-						Jetpack_Options::get_option( 'id' ),
-						$req->get_param( 'resource' ),
-						$this->filter_and_build_query_string(
-							$req->get_params()
-						)
-					),
-					'v1.1',
-					array( 'timeout' => 5 )
+				return $this->remove_hidden_posts(
+					WPCOM_Client::request_as_blog_cached(
+						sprintf(
+							'/sites/%d/stats/emails/%s?%s',
+							Jetpack_Options::get_option( 'id' ),
+							$req->get_param( 'resource' ),
+							$this->filter_and_build_query_string(
+								$req->get_params()
+							)
+						),
+						'v1.1',
+						array( 'timeout' => 5 )
+					)
 				);
 			default:
 				return $this->get_forbidden_error();
@@ -1132,17 +1145,23 @@ class REST_Controller {
 	 * @return array
 	 */
 	public function get_utm_stats_time_series( $req ) {
-		return WPCOM_Client::request_as_blog_cached(
-			sprintf(
-				'/sites/%d/stats/utm/%s?%s',
-				Jetpack_Options::get_option( 'id' ),
-				$req->get_param( 'utm_params' ),
-				$this->filter_and_build_query_string(
-					$req->get_params()
-				)
-			),
-			'v1.1',
-			array( 'timeout' => 10 )
+		if ( $req->get_param( 'post_id' ) && ! $this->can_view_post_stats( $req->get_param( 'post_id' ) ) ) {
+			return $this->get_unknown_post_error();
+		}
+
+		return $this->remove_hidden_posts(
+			WPCOM_Client::request_as_blog_cached(
+				sprintf(
+					'/sites/%d/stats/utm/%s?%s',
+					Jetpack_Options::get_option( 'id' ),
+					$req->get_param( 'utm_params' ),
+					$this->filter_and_build_query_string(
+						$req->get_params()
+					)
+				),
+				'v1.1',
+				array( 'timeout' => 10 )
+			)
 		);
 	}
 
@@ -1442,12 +1461,32 @@ class REST_Controller {
 	 * @return bool
 	 */
 	private function can_view_post_stats( $post_id ) {
+		// `(int)` would read `post_id[]=12` as post 1 while the array still reaches WPCOM.
+		if ( ! is_scalar( $post_id ) ) {
+			return false;
+		}
+
 		// Another plugin can load an older jetpack-stats without the shared check; only editors read every post.
 		if ( ! class_exists( Post_Access::class ) ) {
 			return current_user_can( 'edit_others_posts' );
 		}
 
 		return Post_Access::can_view_post_stats( (int) $post_id );
+	}
+
+	/**
+	 * Remove the posts the current user may not open from a Stats response's post lists.
+	 *
+	 * @param mixed $data The WPCOM response, or an error.
+	 * @return mixed
+	 */
+	private function remove_hidden_posts( $data ) {
+		// An older jetpack-stats loaded by another plugin leaves the lists as they were.
+		if ( is_wp_error( $data ) || ! method_exists( Post_Access::class, 'remove_hidden_posts' ) ) {
+			return $data;
+		}
+
+		return Post_Access::remove_hidden_posts( $data );
 	}
 
 	/**
