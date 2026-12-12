@@ -70,6 +70,67 @@ class Feedback_Creation_Test extends BaseTestCase {
 		$this->assertInstanceOf( Feedback::class, $response );
 	}
 
+	/**
+	 * The suite is single site, so the test fakes a switch to another site by changing the
+	 * global blog ID and the post that ID loads.
+	 */
+	public function test_get_returns_the_current_sites_response_when_another_site_has_the_same_post_id() {
+		global $blog_id;
+
+		$post_id          = \wp_insert_post(
+			array(
+				'post_type'      => Feedback::POST_TYPE,
+				'post_status'    => 'publish',
+				'post_mime_type' => 'v3',
+				'post_content'   => \addslashes( $this->name_only_feedback_content( 'First Site Submitter' ) ),
+			)
+		);
+		$original_blog_id = $blog_id;
+		try {
+			$first_site_response = Feedback::get( $post_id );
+			$this->assertSame( 'First Site Submitter', $first_site_response->get_author() );
+
+			$other_site_post               = clone \get_post( $post_id );
+			$other_site_post->post_content = $this->name_only_feedback_content( 'Second Site Submitter' );
+			try {
+				// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Fakes the site switch, see the docblock.
+				$blog_id = $original_blog_id + 1;
+				\wp_cache_set( $post_id, $other_site_post, 'posts' );
+				$this->assertSame( 'Second Site Submitter', Feedback::get( $post_id )->get_author() );
+			} finally {
+				\wp_cache_delete( $post_id, 'posts' );
+				// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Ends the faked site switch.
+				$blog_id = $original_blog_id;
+			}
+
+			$this->assertSame( $first_site_response, Feedback::get( $post_id ), 'The first site keeps its cached response.' );
+		} finally {
+			Feedback::clear_cache();
+		}
+	}
+
+	/**
+	 * Post content for a v3 feedback post with a single name field.
+	 *
+	 * @param string $name The submitter's name.
+	 * @return string
+	 */
+	private function name_only_feedback_content( $name ) {
+		return \wp_json_encode(
+			array(
+				'fields' => array(
+					array(
+						'key'   => '1_Name',
+						'label' => 'Name',
+						'value' => $name,
+						'type'  => 'name',
+					),
+				),
+			),
+			JSON_UNESCAPED_SLASHES
+		);
+	}
+
 	public function test_from_submission_sets_fields_and_post_data() {
 		$form       = new Contact_Form( array() );
 		$_post_data = array(
