@@ -37,6 +37,9 @@
 			"type": "string",
 			"default": "center"
 		},
+		"captions": {
+			"type": "object"
+		},
 		"className": {
 			"type": "string",
 			"default": "is-style-rectangular"
