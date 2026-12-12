@@ -77,15 +77,45 @@ class Initial_State_Test extends TestCase {
 		$this->assertSame( array(), $with_backups );
 	}
 
-	public function test_config_marks_known_threats_available_only_on_woa() {
+	/**
+	 * Personal and Premium sites on WP Cloud are backed up in the background, but their owners can't use the backups.
+	 */
+	public function test_woa_hides_backup_groups_only_without_backups() {
+		require_once __DIR__ . '/mocks/wpcom-features-mock.php';
+		$this->arrange_woa_site();
+
+		$without_backups                             = $this->get_rendered_state()['config']['hiddenGroups'];
+		$GLOBALS['activity_log_test_wpcom_features'] = array( 'backups-self-serve' );
+		$with_backups                                = $this->get_rendered_state()['config']['hiddenGroups'];
+
+		$this->assertSame( array( 'rewind', 'scan' ), $without_backups );
+		$this->assertSame( array(), $with_backups );
+	}
+
+	public function test_self_hosted_site_hides_no_groups() {
+		$this->assertSame( array(), $this->get_rendered_state()['config']['hiddenGroups'] );
+	}
+
+	public function test_config_marks_known_threats_available_only_on_woa_with_backups() {
+		require_once __DIR__ . '/mocks/wpcom-features-mock.php';
+		$GLOBALS['activity_log_test_wpcom_features'] = array( 'backups-self-serve' );
 		$this->assertFalse( $this->get_rendered_state()['config']['knownThreatsAvailable'] );
 
+		$this->arrange_woa_site();
+		$this->assertTrue( $this->get_rendered_state()['config']['knownThreatsAvailable'] );
+
+		$GLOBALS['activity_log_test_wpcom_features'] = array();
+		$this->assertFalse( $this->get_rendered_state()['config']['knownThreatsAvailable'] );
+	}
+
+	/**
+	 * Makes the site look like a WoA site to `Host::is_woa_site()`.
+	 */
+	private function arrange_woa_site() {
 		Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
 		Constants::set_constant( 'ATOMIC_CLIENT_ID', 2 );
 		Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', '/wpcomsh/wpcomsh.php' );
 		Status_Cache::clear();
-
-		$this->assertTrue( $this->get_rendered_state()['config']['knownThreatsAvailable'] );
 	}
 
 	public function test_restore_url_template_defaults_to_empty() {

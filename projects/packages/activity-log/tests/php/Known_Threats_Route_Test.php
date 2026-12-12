@@ -55,6 +55,7 @@ class Known_Threats_Route_Test extends TestCase {
 		remove_all_filters( 'pre_http_request' );
 		Constants::clear_constants();
 		Status_Cache::clear();
+		unset( $GLOBALS['activity_log_test_wpcom_features'] );
 		WorDBless_Options::init()->clear_options();
 		WorDBless_Users::init()->clear_all_users();
 		$this->captured_urls = array();
@@ -150,6 +151,17 @@ class Known_Threats_Route_Test extends TestCase {
 		$this->assertSame( 'threats_unavailable', $result->get_error_code() );
 	}
 
+	public function test_known_threats_are_unavailable_on_a_plan_without_backups() {
+		$this->arrange_woa_site( array() );
+		$this->arrange_wpcom( array( 'backups' => array() ) );
+
+		$result = REST_Controller::get_known_threats();
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'threats_unavailable', $result->get_error_code() );
+		$this->assertSame( array(), $this->captured_urls );
+	}
+
 	public function test_known_threats_route_is_registered() {
 		global $wp_rest_server;
 		$wp_rest_server = new WP_REST_Server();
@@ -220,8 +232,12 @@ class Known_Threats_Route_Test extends TestCase {
 
 	/**
 	 * Makes the site look like a WoA site to `Host::is_woa_site()`.
+	 *
+	 * @param string[] $features WordPress.com features of the site's plan.
 	 */
-	private function arrange_woa_site() {
+	private function arrange_woa_site( $features = array( 'backups-self-serve' ) ) {
+		require_once __DIR__ . '/mocks/wpcom-features-mock.php';
+		$GLOBALS['activity_log_test_wpcom_features'] = $features;
 		Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
 		Constants::set_constant( 'ATOMIC_CLIENT_ID', 2 );
 		Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', '/wpcomsh/wpcomsh.php' );
