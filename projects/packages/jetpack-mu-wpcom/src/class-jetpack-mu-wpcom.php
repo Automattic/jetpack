@@ -497,6 +497,9 @@ class Jetpack_Mu_Wpcom {
 		// legacy notice the feature replaces stands down only once this has loaded.
 		require_once __DIR__ . '/features/expiry-notices/expiry-notices.php';
 
+		// Every admin, too: whoever needs an upgrade must find the plan owner, WordPress.com user or not.
+		require_once __DIR__ . '/features/wpcom-users-plan-owner/wpcom-users-plan-owner.php';
+
 		// Its handlers check the user at event time: API and CLI requests set it after plugins_loaded.
 		require_once __DIR__ . '/features/wpcom-themes/wpcom-theme-tracking.php';
 
