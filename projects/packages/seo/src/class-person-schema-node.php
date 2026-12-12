@@ -16,7 +16,7 @@ class Person_Schema_Node {
 	 * Build the site Person, or return null when neither settings nor site identity supply a name.
 	 *
 	 * @param array $settings Optional schema settings: `name`, `description`,
-	 *                        `sameAs` (array of URLs), `image` (attachment ID). Empty
+	 *                        `sameAs` (profile URLs), `image` (attachment ID), and `identifier` (absolute URL). Empty
 	 *                        `name` / `description` / `image` fall back to site identity.
 	 * @return array|null
 	 */
@@ -31,7 +31,7 @@ class Person_Schema_Node {
 
 		$node = array(
 			'@type' => 'Person',
-			'@id'   => Schema_Node_Ids::site_person(),
+			'@id'   => Schema_Node_Ids::site_person( $settings['identifier'] ?? '' ),
 			'name'  => $name,
 			'url'   => home_url( '/' ),
 		);

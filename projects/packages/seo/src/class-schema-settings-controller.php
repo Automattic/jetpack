@@ -167,6 +167,11 @@ class Schema_Settings_Controller {
 			}
 		}
 
+		$identifier = $params['person']['identifier'] ?? '';
+		if ( ! is_string( $identifier ) || ( '' !== trim( $identifier ) && ! Schema_Settings::sanitize_url_list( array( $identifier ) ) ) ) {
+			return new \WP_Error( 'jetpack_seo_invalid_person_identifier', __( 'Enter a valid URL that starts with http:// or https://.', 'jetpack-seo' ), array( 'status' => 400 ) );
+		}
+
 		return rest_ensure_response( Schema_Settings::update( $params ) );
 	}
 

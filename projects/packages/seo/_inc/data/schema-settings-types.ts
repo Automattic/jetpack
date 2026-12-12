@@ -34,6 +34,8 @@ export interface PersonSettings {
 	sameAs: string[];
 	/** Media Library image override. Null means "use the Site Logo or Site Icon". */
 	image: ShareImage | null;
+	/** Canonical URL emitted as the site-level Person identifier. */
+	identifier?: string;
 }
 
 // Site-identity placeholders for the person fields WordPress has a source for.

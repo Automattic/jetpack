@@ -977,6 +977,30 @@ class SchemaBuilderTest extends TestCase {
 		$this->assertSame( Schema_Node_Ids::site_person(), $website['publisher']['@id'] );
 	}
 
+	/** The custom site Person identifier must resolve as the publisher in both page graphs. */
+	public function test_custom_site_person_identifier_is_used_in_publisher_references() {
+		$this->set_site_name( 'Jane Rivera' );
+		$identifier = 'https://jane.example/about/#person';
+		Schema_Settings::update(
+			array(
+				'siteRepresents' => 'person',
+				'person'         => array( 'identifier' => ' ' . $identifier . ' ' ),
+			)
+		);
+
+		$home = $this->emit_front_page_document();
+		$this->assertSame( $identifier, $this->node_of_type( $home, 'Person' )['@id'] );
+		$this->assertSame( array( '@id' => $identifier ), $this->node_of_type( $home, 'WebSite' )['publisher'] );
+
+		$author  = $this->make_user( array( 'display_name' => 'Guest Author' ) );
+		$article = $this->emit_document( $this->make_post( array( 'post_author' => $author->ID ) ) );
+		$nodes   = array_column( $article['@graph'], null, '@id' );
+		$schema  = $this->node_of_type( $article, 'Article' );
+		$this->assertSame( array( '@id' => $identifier ), $schema['publisher'] );
+		$this->assertSame( 'Jane Rivera', $nodes[ $identifier ]['name'] );
+		$this->assertSame( 'Guest Author', $nodes[ $schema['author']['@id'] ]['name'] );
+	}
+
 	/**
 	 * A static Article front page defines its site publisher only once.
 	 *

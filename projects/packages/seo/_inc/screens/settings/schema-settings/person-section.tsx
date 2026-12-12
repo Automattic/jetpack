@@ -2,6 +2,7 @@
 
 import { __ } from '@wordpress/i18n';
 import { Button, InputControl, Stack, Text, TextareaControl } from '@wordpress/ui';
+import { normalizeProfileUrl } from '../../../data/schema-settings-utils';
 import ImageField from '../image-field';
 import ProfileUrlList, { hasProfileUrlErrors } from './profile-url-list';
 import styles from './style.module.scss';
@@ -29,8 +30,11 @@ interface Props {
  */
 const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId } ) => {
 	const { person, personDefaults, isSaving, isPersonDirty, setPersonField, savePerson } = form;
-	const { name, description, sameAs, image } = person;
-	const hasBlockingErrors = hasProfileUrlErrors( sameAs );
+	const { name, description, sameAs, image, identifier = '' } = person;
+	const hasIdentifierError =
+		Boolean( identifier.trim() ) &&
+		( ! /^https?:\/\//i.test( identifier.trim() ) || ! normalizeProfileUrl( identifier ) );
+	const hasBlockingErrors = hasIdentifierError || hasProfileUrlErrors( sameAs );
 	const saveDescriptionId = disabled ? disabledReasonId : SAVE_ERROR_ID;
 
 	return (
@@ -64,6 +68,24 @@ const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId 
 				value={ description }
 				onValueChange={ next => setPersonField( { description: next } ) }
 				rows={ 3 }
+				disabled={ disabled || isSaving }
+			/>
+
+			<InputControl
+				label={ __( 'Person identifier (@id)', 'jetpack-seo' ) }
+				type="url"
+				placeholder="https://example.com/about/#person"
+				description={
+					hasIdentifierError
+						? __( 'Enter a valid URL that starts with http:// or https://.', 'jetpack-seo' )
+						: __(
+								'Use the same URL on each site that represents you. Leave blank to use an identifier based on this site’s address.',
+								'jetpack-seo'
+							)
+				}
+				aria-invalid={ hasIdentifierError }
+				value={ identifier }
+				onValueChange={ next => setPersonField( { identifier: next } ) }
 				disabled={ disabled || isSaving }
 			/>
 
