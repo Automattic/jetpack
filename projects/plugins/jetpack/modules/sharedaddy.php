@@ -32,3 +32,9 @@ function sharedaddy_loaded() {
 	Jetpack::enable_module_configurable( __FILE__ );
 	add_filter( 'jetpack_module_configuration_url_sharedaddy', 'get_sharing_buttons_customisation_url' );
 }
+
+// Another plugin's autoloader can serve a sharing-likes package from before these settings classes.
+if ( class_exists( \Automattic\Jetpack\Sharing_Likes\Settings\Sharing_Options::class ) ) {
+	require_once __DIR__ . '/sharedaddy/abilities/class-sharing-abilities.php';
+	\Automattic\Jetpack\Plugin\Abilities\Sharing_Abilities::init();
+}
