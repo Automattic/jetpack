@@ -106,6 +106,8 @@ class Reports_Page_Test extends BaseTestCase {
 				'icon'              => null,
 				'controls'          => null,
 				'preferences_scope' => 'jetpack-premium-analytics/products-report',
+				'data_policy'       => null,
+				'upsell'            => null,
 				'default_layout'    => array(),
 				'sections'          => array(),
 			),

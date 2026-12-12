@@ -63,7 +63,8 @@ function configure_dashboard_sections_script_data() {
 
 /**
  * Injects the available section slugs, those the plan's date limits apply to, those that open
- * without a connection, and whether the reader may see Stats, into JetpackScriptData.
+ * without a connection, the report data policy of those that declare one, and whether the reader
+ * may see Stats, into JetpackScriptData.
  *
  * The same list travels over REST for the tab bar, but a report route reads no REST before
  * choosing its redirect, so it reads the slugs from boot data instead.
@@ -94,6 +95,8 @@ function inject_dashboard_sections_script_data( array $data ): array {
 		$sections       = array();
 		$limited        = array();
 		$connectionless = array();
+		$data_policies  = array();
+		$reads_policies = Analytics::renders_dashboard();
 		foreach ( $registry->get_available_sections( DASHBOARD_NAME ) as $section ) {
 			$sections[] = $section->slug;
 			if ( $section->follows_plan_date_limits ) {
@@ -102,6 +105,14 @@ function inject_dashboard_sections_script_data( array $data ): array {
 			if ( ! $section->requires_connection ) {
 				$connectionless[] = $section->slug;
 			}
+
+			$data_policy = $reads_policies ? $section->get_data_policy() : null;
+			if ( null !== $data_policy ) {
+				$data_policies[ $section->slug ] = array(
+					'data_policy' => $data_policy,
+					'upsell'      => $section->get_upsell(),
+				);
+			}
 		}
 
 		$data['premium_analytics']['sections']                   = $sections;
@@ -109,6 +120,9 @@ function inject_dashboard_sections_script_data( array $data ): array {
 		// Only when there is one, so a site without leaves its script data as it was.
 		if ( $connectionless ) {
 			$data['premium_analytics']['connectionless_sections'] = $connectionless;
+		}
+		if ( $data_policies ) {
+			$data['premium_analytics']['section_data_policies'] = $data_policies;
 		}
 	}
 
