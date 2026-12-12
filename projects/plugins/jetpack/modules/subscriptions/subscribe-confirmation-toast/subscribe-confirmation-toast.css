@@ -1,0 +1,78 @@
+.jetpack-subscribe-confirmation-toast {
+	position: fixed;
+	inset-block-end: 24px;
+	inset-inline: 16px;
+	z-index: 100001;
+	display: flex;
+	justify-content: center;
+	pointer-events: none;
+	opacity: 1;
+	transition: opacity 0.2s ease;
+}
+
+.jetpack-subscribe-confirmation-toast.is-dismissing {
+	opacity: 0;
+}
+
+.jetpack-subscribe-confirmation-toast__live-region {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	margin: -1px;
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.jetpack-subscribe-confirmation-toast button.jetpack-subscribe-confirmation-toast__button {
+	appearance: none;
+	box-sizing: border-box;
+	pointer-events: auto;
+	inline-size: auto;
+	max-inline-size: min(100%, 480px);
+	min-block-size: 0;
+	margin: 0;
+	padding-block: 12px;
+	padding-inline: 20px;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	background: #000;
+	color: #fff;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.4;
+	letter-spacing: normal;
+	text-align: center;
+	text-transform: none;
+	text-decoration: none;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.14);
+	cursor: pointer;
+}
+
+.jetpack-subscribe-confirmation-toast button.jetpack-subscribe-confirmation-toast__button:hover,
+.jetpack-subscribe-confirmation-toast button.jetpack-subscribe-confirmation-toast__button:focus,
+.jetpack-subscribe-confirmation-toast button.jetpack-subscribe-confirmation-toast__button:active {
+	background: #000;
+	color: #fff;
+}
+
+.jetpack-subscribe-confirmation-toast button.jetpack-subscribe-confirmation-toast__button:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: -4px;
+}
+
+.jetpack-subscribe-confirmation-toast.is-dismissing button.jetpack-subscribe-confirmation-toast__button {
+	pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+	.jetpack-subscribe-confirmation-toast {
+		transition: none;
+	}
+}
