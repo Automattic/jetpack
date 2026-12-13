@@ -1,0 +1,360 @@
+/* Scoped from widgets.wp.com/agents-manager/reader-chat.css, 13 Dec 2026. */
+.jlc .agents-manager-chat-header {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: end;
+	gap: 4px;
+	padding-bottom: 4px;
+}
+.jlc .agents-manager-chat-header__title {
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--color-foreground);
+	flex-grow: 1;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.jlc.agents-manager-chat--docked .agents-manager-sidebar-fab {
+	visibility: visible;
+	position: fixed;
+	bottom: 16px;
+	right: 16px;
+	width: 56px;
+	height: 56px;
+	border-radius: 24px;
+	background-color: #fcfcfc;
+	color: #3858e8;
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.075), 0 2px 24px rgba(0, 0, 0, 0.075);
+}
+.jlc.agents-manager-chat--docked .agents-manager-sidebar-fab svg {
+	width: 32px;
+	height: 32px;
+}
+
+.jlc,
+.jlc * {
+	box-sizing: border-box;
+}
+.jlc [hidden] {
+	display: none !important;
+}
+.jlc {
+	--color-foreground: #1e1e1e;
+	--line: #e0e0e0;
+	--blue: #3858e8;
+	font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+	letter-spacing: normal;
+	color: var(--color-foreground);
+	text-align: left;
+}
+.jlc button {
+	display: grid;
+	place-items: center;
+	padding: 0;
+	color: inherit;
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+	font: inherit;
+	text-transform: none;
+	box-shadow: none;
+}
+.jlc button:focus-visible {
+	outline: 2px solid var(--blue);
+	outline-offset: -3px;
+}
+.jlc button:hover {
+	background: #f1f3f5;
+}
+.jlc .agents-manager-sidebar-fab:hover {
+	filter: brightness(0.95);
+}
+.jlc .agents-manager-sidebar-fab,
+.jlc aside {
+	z-index: 99990;
+}
+.jlc aside {
+	position: fixed;
+	inset: auto 16px 16px auto;
+	margin: 0;
+	padding: 0;
+	width: min(368px, 100vw - 32px);
+	height: min(512px, 100dvh - 56px);
+	background: white;
+	border-radius: 18px;
+	overflow: hidden;
+	box-shadow: 0 0 0 1px #0001, 0 8px 40px #0002;
+}
+.jlc-stage {
+	background: white;
+	display: flex;
+	flex-direction: column;
+	height: calc(100dvh - 40px);
+	width: 100%;
+	min-width: 0;
+}
+.jlc-stage > header {
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	padding: 16px 24px;
+	border-bottom: 1px solid #ddd;
+}
+.jlc-stage h1 {
+	font-size: 18px;
+	font-weight: 500;
+	margin: 0 auto 0 0;
+}
+.jlc-stage .components-base-control__field {
+	margin: 0;
+}
+.jlc-admin {
+	flex: 1;
+	min-height: 0;
+}
+.jlc-layout {
+	height: 100%;
+	display: flex;
+	background: white;
+}
+.jlc-layout section {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+}
+.jlc-layout .agents-manager-chat-header {
+	padding: 12px 20px;
+	min-height: 56px;
+	border-bottom: 1px solid var(--line);
+}
+.jlc header button {
+	width: 36px;
+	height: 36px;
+	border-radius: 6px;
+}
+.jlc select {
+	display: none;
+}
+.jlc nav {
+	width: 30%;
+	min-width: 224px;
+	border-right: 1px solid var(--line);
+	overflow: auto;
+}
+.jlc nav h2 {
+	font: 600 14px/55px -apple-system, sans-serif;
+	margin: 0;
+	padding: 0 20px;
+	border-bottom: 1px solid var(--line);
+}
+.jlc nav button {
+	text-align: left;
+	display: block;
+	width: 100%;
+	padding: 16px 20px;
+	border-bottom: 1px solid var(--line);
+}
+.jlc nav button[aria-pressed='true'] {
+	background: #f0f4ff;
+	box-shadow: inset 3px 0 var(--blue);
+}
+.jlc nav time {
+	float: right;
+	font-size: 12px;
+	color: #50575e;
+}
+.jlc nav span {
+	display: block;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: #50575e;
+	margin-top: 4px;
+}
+.jlc-log {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	overflow: auto;
+	flex: 1;
+	padding: 20px;
+	gap: 16px;
+}
+.jlc-log > div {
+	max-width: 84%;
+	flex: none;
+}
+.jlc-log p {
+	font: inherit;
+	color: inherit;
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	background: #f0f0f1;
+	border-radius: 16px 16px 16px 4px;
+	padding: 10px 14px;
+}
+.jlc-log small {
+	display: block;
+	margin: 4px;
+	font-size: 12px;
+	color: #595959;
+	overflow-wrap: anywhere;
+}
+.jlc-mine {
+	align-self: flex-end;
+}
+.jlc-mine small {
+	text-align: right;
+}
+.jlc-mine p {
+	background: var(--blue);
+	color: white;
+	border-radius: 16px 16px 4px 16px;
+}
+.jlc-log .jlc-empty {
+	margin: auto;
+	text-align: center;
+	max-width: 280px;
+}
+.jlc-empty b {
+	font-size: 16px;
+	font-weight: 600;
+}
+.jlc-empty p {
+	background: none;
+	color: #50575e;
+	padding: 6px 0;
+}
+.jlc-status:not(:empty) {
+	padding: 8px 16px;
+	color: #942b13;
+}
+.jlc form {
+	margin: 0 16px 16px;
+	padding: 8px;
+	display: flex;
+	align-items: end;
+	gap: 6px;
+	border: 1px solid #949494;
+	border-radius: 14px;
+}
+.jlc form:focus-within {
+	border-color: var(--blue);
+	box-shadow: 0 0 0 1px var(--blue);
+}
+.jlc textarea {
+	resize: none;
+	flex: 1;
+	min-width: 0;
+	font: inherit;
+	margin: 0;
+	padding: 4px 6px;
+	border: 0;
+	color: inherit;
+	background: white;
+	outline: none;
+	box-shadow: none;
+}
+.jlc textarea:focus {
+	outline: none;
+	box-shadow: none;
+}
+.jlc textarea::placeholder {
+	color: #646970;
+}
+.jlc form button {
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	color: white;
+	background: var(--blue);
+}
+.jlc form button:hover {
+	background: #213db9;
+}
+.jlc form button:disabled {
+	background: #eee;
+	color: #646970;
+	cursor: default;
+}
+.jlc form button:focus-visible {
+	outline-color: white;
+}
+@media (max-width: 782px) {
+	.jlc-stage {
+		height: calc(100dvh - 54px);
+	}
+	.jlc-stage > header {
+		gap: 8px;
+		flex-wrap: wrap;
+		padding: 12px;
+	}
+	.jlc-stage h1 {
+		font-size: 16px;
+	}
+	.jlc nav,
+	.jlc-admin header:has(select:not([hidden])) strong {
+		display: none;
+	}
+	.jlc select {
+		display: block;
+		width: 100%;
+	}
+	.jlc textarea {
+		font-size: 16px;
+	}
+	.jlc-layout .agents-manager-chat-header {
+		padding: 8px 12px;
+	}
+}
+.jlc nav button {
+	min-width: 0;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.jlc nav button span {
+	width: 100%;
+	min-width: 0;
+}
+.jlc nav button[data-waiting] b:before {
+	content: '';
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--blue);
+	margin-right: 6px;
+}
+@media (max-width: 480px) {
+	.jlc-stage > header {
+		display: grid;
+		grid-template-columns: 1fr auto;
+	}
+	.jlc-stage > header a {
+		grid-row: 2;
+		justify-self: start;
+		height: auto;
+	}
+	.jlc-stage > header > div {
+		grid-column: 2;
+		grid-row: 1;
+	}
+	.jlc form button,
+	.jlc header button {
+		width: 44px;
+		height: 44px;
+	}
+}
+
+/* Let the empty state span the inbox until the first thread arrives. */
+.jlc-admin nav:not(:has(button)),
+.jlc-admin header:has(select[hidden]) {
+	display: none;
+}

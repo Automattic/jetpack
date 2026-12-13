@@ -11,6 +11,7 @@ use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Forms\ContactForm\Feedback_Source;
 use Automattic\Jetpack\Forms\ContactForm\Util;
 use Automattic\Jetpack\Forms\Dashboard\Dashboard;
+use Automattic\Jetpack\Forms\Dashboard\Live_Chat;
 /**
  * Understands the Jetpack Forms package.
  */
@@ -32,6 +33,7 @@ class Jetpack_Forms {
 		if ( self::is_feedback_dashboard_enabled() ) {
 			$dashboard = new Dashboard();
 			$dashboard->init();
+			Live_Chat::init();
 		}
 
 		if ( is_admin() && apply_filters_deprecated( 'tmp_grunion_allow_editor_view', array( true ), '0.30.5', '', 'This functionality will be removed in an upcoming version.' ) ) {
