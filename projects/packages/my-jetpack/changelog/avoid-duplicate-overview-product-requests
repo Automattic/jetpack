@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Avoid duplicate product requests when loading the Overview.

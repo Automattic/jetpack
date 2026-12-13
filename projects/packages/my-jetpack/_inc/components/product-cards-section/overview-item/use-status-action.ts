@@ -1,5 +1,5 @@
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { PRODUCT_STATUSES } from '../../../constants';
 import useProduct from '../../../data/products/use-product';
 import useConnectSite from '../../../hooks/use-connect-site';
@@ -49,13 +49,17 @@ const useStatusAction = (
 		showStateWithoutAccount: true,
 	} );
 
-	// Matches the product card, which refetches its product once the site is registered.
 	const status = useOverviewStatus( slug );
+	const wasRegistered = useRef( isRegistered );
+	const awaitsConnection =
+		detail?.status === PRODUCT_STATUSES.NEEDS_FIRST_SITE_CONNECTION ||
+		detail?.status === PRODUCT_STATUSES.SITE_CONNECTION_ERROR;
 	useEffect( () => {
-		if ( isRegistered ) {
+		if ( isRegistered && ( ! wasRegistered.current || awaitsConnection ) ) {
 			refetch();
 		}
-	}, [ isRegistered, status, refetch ] );
+		wasRegistered.current = isRegistered;
+	}, [ isRegistered, awaitsConnection, refetch ] );
 
 	const { label: actionLabel, href, onClick, disabled } = action;
 	const isConnectionError =
