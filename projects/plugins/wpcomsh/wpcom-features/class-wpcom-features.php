@@ -1595,7 +1595,8 @@ class WPCOM_Features {
 		self::STATS_FULL_HISTORY                => array(
 			self::STATS_PAID_PLANS,
 			array(
-				'before' => self::STATS_FREE_LIMITS_CUTOFF_DATE,
+				// `before` includes the given time, so end a second early: midnight on the cutoff day counts as new.
+				'before' => self::STATS_FREE_LIMITS_CUTOFF_DATE . ' -1 second',
 				self::JETPACK_ALL_SITES,
 				self::WPCOM_ALL_SITES,
 			),
