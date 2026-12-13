@@ -26,7 +26,7 @@ it.each( [
 	[ 'pending', GUIDE_URL ],
 	[ '', undefined ],
 ] )(
-	'shows the Pocket Casts author guide on a return visit when the stored state is %p',
+	'links the Pocket Casts author guide only for an active or pending show (stored state %p)',
 	( state, href ) => {
 		render(
 			<PocketCastsRow app={ pocketcasts } state={ state as PodcastShowState } blockedReason="" />
