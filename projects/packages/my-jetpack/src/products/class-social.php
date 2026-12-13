@@ -200,22 +200,20 @@ class Social extends Hybrid_Product {
 	}
 
 	/**
-	 * Checks whether the current plan (or purchases) of the site already supports the product
+	 * Whether a site feature shows the site pays for Social.
+	 *
+	 * Every Jetpack site has `republicize`, so it counts only on WordPress.com on Atomic.
+	 *
+	 * @since $$next-version$$
 	 *
 	 * @return boolean
 	 */
-	public static function has_paid_plan_for_product() {
-		if ( parent::has_paid_plan_for_product() ) {
-			return true;
-		}
-
-		// For atomic sites, do a feature check to see if the republicize feature is available
-		// This feature is available by default on all Jetpack sites
+	public static function has_paid_plan_from_site_feature() {
 		if ( ( new Host() )->is_woa_site() && static::does_site_have_feature( 'republicize' ) ) {
 			return true;
 		}
 
-		return false;
+		return parent::has_paid_plan_from_site_feature();
 	}
 
 	/**

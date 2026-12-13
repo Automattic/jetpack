@@ -976,37 +976,18 @@ class Main_Features {
 			$slugs         = array_merge( $product_class::get_paid_plan_product_slugs(), $product_class::get_paid_bundles_that_include_product() );
 			$free_slug     = $product_class::get_wpcom_free_product_slug();
 			$free_purchase = $free_slug && self::holds_purchase( array( $free_slug ) );
-			if ( ( ! $free_purchase && self::covered_by_site_feature( $product_class ) ) || self::holds_purchase( $slugs, $free_slug, true ) ) {
+			if ( ( ! $free_purchase && $product_class::has_paid_plan_from_site_feature() ) || self::holds_purchase( $slugs, $free_slug, true ) ) {
 				return true;
 			}
 		}
 
 		foreach ( self::get_bundle_classes( $definition ) as $bundle_class ) {
-			if ( self::covered_by_site_feature( $bundle_class ) || self::holds_purchase( $bundle_class::get_paid_plan_product_slugs(), null, true ) ) {
+			if ( $bundle_class::has_paid_plan_from_site_feature() || self::holds_purchase( $bundle_class::get_paid_plan_product_slugs(), null, true ) ) {
 				return true;
 			}
 		}
 
 		return ! empty( $definition['paid_feature'] ) && Product::does_site_have_feature( $definition['paid_feature'] );
-	}
-
-	/**
-	 * Whether the site has the site feature that identifies a product's paid plan.
-	 *
-	 * @param string $product_class The product or bundle.
-	 * @return bool
-	 */
-	private static function covered_by_site_feature( $product_class ) {
-		if ( Products\Anti_Spam::class === $product_class && ( new Host() )->is_wpcom_platform() && Product::does_site_have_feature( 'akismet' ) ) {
-			return true;
-		}
-		if ( Products\Social::class === $product_class && ( new Host() )->is_woa_site() && Product::does_site_have_feature( 'republicize' ) ) {
-			return true;
-		}
-
-		$feature = $product_class::$feature_identifying_paid_plan;
-
-		return $feature && Product::does_site_have_feature( $feature );
 	}
 
 	/**

@@ -664,6 +664,17 @@ abstract class Product {
 	}
 
 	/**
+	 * Whether a site feature, rather than a purchase, shows the site has the product's paid plan.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return boolean
+	 */
+	public static function has_paid_plan_from_site_feature() {
+		return static::$feature_identifying_paid_plan && static::does_site_have_feature( static::$feature_identifying_paid_plan );
+	}
+
+	/**
 	 * Checks whether the site has a paid plan for the product.
 	 *
 	 * This function relies on the product's `$feature_identifying_paid_plan` and `get_paid_plan_product_slugs()` function.
@@ -674,11 +685,8 @@ abstract class Product {
 	 * @return boolean
 	 */
 	public static function has_paid_plan_for_product() {
-		// First check site features (if there's a feature that identifies the paid plan)
-		if ( static::$feature_identifying_paid_plan ) {
-			if ( static::does_site_have_feature( static::$feature_identifying_paid_plan ) ) {
-				return true;
-			}
+		if ( static::has_paid_plan_from_site_feature() ) {
+			return true;
 		}
 		// Otherwise check site purchases
 		$plans_with_product = array_merge(
