@@ -50,11 +50,11 @@ const useStatusAction = (
 	} );
 
 	const status = useOverviewStatus( slug );
-	// Use the same refresh rule as connected-product-card/index.tsx.
 	const wasRegistered = useRef( isRegistered );
 	const awaitsConnection =
 		detail?.status === PRODUCT_STATUSES.NEEDS_FIRST_SITE_CONNECTION ||
 		detail?.status === PRODUCT_STATUSES.SITE_CONNECTION_ERROR;
+	// Refresh Overview products after site connection or when their status still predates it.
 	useEffect( () => {
 		if ( isRegistered && ( ! wasRegistered.current || awaitsConnection ) ) {
 			refetch();
