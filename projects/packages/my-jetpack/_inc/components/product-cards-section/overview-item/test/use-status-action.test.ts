@@ -102,33 +102,38 @@ describe( 'useStatusAction', () => {
 		expect( apiFetch ).toHaveBeenCalledTimes( 1 );
 	} );
 
-	it.each( [
-		[ 'when the site connects after load', false, PRODUCT_STATUSES.MODULE_DISABLED ],
-		[
-			'when the row mounts with a site connection error',
-			true,
-			PRODUCT_STATUSES.SITE_CONNECTION_ERROR,
-		],
-	] )( 'refreshes the row once %s', async ( _, isRegistered, status ) => {
-		mockIsRegistered = isRegistered;
+	const renderStatsWithInitialStatus = async ( status: string ) => {
 		jest.mocked( apiFetch ).mockResolvedValueOnce( { stats: { status } } );
 		const { result: products } = renderHook( useAllProducts, { wrapper } );
 		await waitFor( () => expect( products.current.data.stats.status ).toBe( status ) );
 
-		const { result: rowStatus, rerender } = renderHook(
+		return renderHook(
 			() => {
 				useStatusAction( 'stats', 'Activate Stats' );
 				return useOverviewStatus( 'stats' );
 			},
 			{ wrapper }
 		);
+	};
 
-		expect( apiFetch ).toHaveBeenCalledTimes( isRegistered ? 2 : 1 );
-		if ( ! isRegistered ) {
-			mockIsRegistered = true;
-			rerender();
-		}
+	it( 'refreshes the row once when the site connects after load', async () => {
+		const { result: rowStatus, rerender } = await renderStatsWithInitialStatus(
+			PRODUCT_STATUSES.MODULE_DISABLED
+		);
+		expect( apiFetch ).toHaveBeenCalledTimes( 1 );
 
+		mockIsRegistered = true;
+		rerender();
+		await waitFor( () => expect( rowStatus.current ).toBe( PRODUCT_STATUSES.ACTIVE ) );
+		expect( apiFetch ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	it( 'refreshes the row once when it mounts with a site connection error on a registered site', async () => {
+		mockIsRegistered = true;
+		const { result: rowStatus } = await renderStatsWithInitialStatus(
+			PRODUCT_STATUSES.SITE_CONNECTION_ERROR
+		);
+		expect( apiFetch ).toHaveBeenCalledTimes( 2 );
 		await waitFor( () => expect( rowStatus.current ).toBe( PRODUCT_STATUSES.ACTIVE ) );
 		expect( apiFetch ).toHaveBeenCalledTimes( 2 );
 	} );

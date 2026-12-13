@@ -50,6 +50,7 @@ const useStatusAction = (
 	} );
 
 	const status = useOverviewStatus( slug );
+	// Use the same refresh rule as connected-product-card/index.tsx.
 	const wasRegistered = useRef( isRegistered );
 	const awaitsConnection =
 		detail?.status === PRODUCT_STATUSES.NEEDS_FIRST_SITE_CONNECTION ||
