@@ -39,6 +39,19 @@
 
 .columnsMetric {
 	flex-shrink: 0;
+	display: inline-flex;
+	// The chart's column gap plus its figure margin, so headings match columns.
+	--chart-column-gap: var(--a8c-charts-dimension-leaderboard-column-gap);
+	gap: calc(var(--chart-column-gap) + var(--wpds-dimension-gap-md));
+}
+
+.columnsFigure {
+	min-inline-size: 6ch;
+	text-align: end;
+}
+
+.alarmFigure {
+	color: var(--wpds-color-stroke-surface-error-strong);
 }
 
 @container (max-block-size: #{$widget-short-max-block-size}) {

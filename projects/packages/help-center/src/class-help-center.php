@@ -18,7 +18,7 @@ class Help_Center {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.4.0';
+	const PACKAGE_VERSION = '0.5.0';
 
 	/**
 	 * ExPlat experiment behind the "Get Help" label and the chat-forward opening.
@@ -639,6 +639,10 @@ class Help_Center {
 		$controller = new WP_REST_Help_Center_User_Fields( $this->wpcom_request_client );
 		$controller->register_rest_route();
 
+		require_once __DIR__ . '/class-wp-rest-help-center-classify-chat.php';
+		$controller = new WP_REST_Help_Center_Classify_Chat( $this->wpcom_request_client );
+		$controller->register_rest_route();
+
 		require_once __DIR__ . '/class-wp-rest-help-center-odie.php';
 		$controller = new WP_REST_Help_Center_Odie( $this->wpcom_request_client );
 		$controller->register_rest_route();
@@ -884,12 +888,14 @@ class Help_Center {
 			'html'       => '<div id="help-center-masterbar" />',
 			'class'      => 'menupop',
 			'target'     => '_blank',
+			'title'      => $tooltip,
 		);
 		if ( $show_label ) {
 			$meta['class'] .= ' has-help-entry-label';
 		}
 
-		$title = '<span title="' . esc_attr( $tooltip ) . '">' . self::get_admin_bar_icons() . '</span>';
+		$icon  = function_exists( 'wp_is_valid_icon_name' ) ? 'core-admin/help' : false;
+		$title = $icon ? '' : '<span>' . self::get_admin_bar_icons() . '</span>';
 		if ( $show_label ) {
 			$title .= '<span class="help-center-entry-label" aria-hidden="true"><span>' . esc_html( $menu_title ) . '</span></span>';
 		}
@@ -898,6 +904,7 @@ class Help_Center {
 			array(
 				'id'     => 'help-center',
 				'title'  => $title,
+				'icon'   => $icon,
 				'parent' => 'top-secondary',
 				'href'   => $this->get_help_center_url(),
 				'meta'   => $meta,

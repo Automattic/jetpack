@@ -25,12 +25,18 @@ export const RATING_ICONS = {
  * @return {string} HTML string containing SVG icons.
  */
 export function renderRatingIconsHtml( rating, maxRating, iconStyle, screenReaderText = '' ) {
-	const iconPath = RATING_ICONS[ iconStyle ] || RATING_ICONS.stars;
+	// Callers pass a rating object read from the page, so treat every part of it as untrusted.
+	const iconPath = Object.hasOwn( RATING_ICONS, iconStyle )
+		? RATING_ICONS[ iconStyle ]
+		: RATING_ICONS.stars;
 
-	// Add screen reader text if provided.
-	let iconsHtml = screenReaderText
-		? `<span class="screen-reader-text">${ screenReaderText }</span>`
-		: '';
+	let iconsHtml = '';
+	if ( screenReaderText ) {
+		const label = document.createElement( 'span' );
+		label.className = 'screen-reader-text';
+		label.textContent = screenReaderText;
+		iconsHtml = label.outerHTML;
+	}
 
 	const cappedMax = Math.min( maxRating, MAX_RATING_ICONS );
 

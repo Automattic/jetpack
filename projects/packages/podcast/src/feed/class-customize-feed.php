@@ -12,6 +12,7 @@ namespace Automattic\Jetpack\Podcast\Feed;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Podcast\Settings;
+use Automattic\Jetpack\SEO\Content_Gate;
 use WP_Post;
 
 /**
@@ -74,6 +75,29 @@ class Customize_Feed {
 		add_action( 'pre_get_posts', array( __CLASS__, 'apply_feed_limit' ), PHP_INT_MAX );
 		add_filter( 'posts_where', array( __CLASS__, 'constrain_feed_query' ), 10, 2 );
 		add_filter( 'the_posts', array( __CLASS__, 'filter_posts_with_enclosure' ), 10, 2 );
+
+		add_action( 'added_post_meta', array( __CLASS__, 'touch_episode_on_enclosure' ), 10, 3 );
+	}
+
+	/**
+	 * Bump an episode's modified time when cron adds its enclosure. The feed
+	 * leaves the episode out until then, and its `Last-Modified` would otherwise
+	 * stay put, so podcast apps that fetched in between get 304s indefinitely.
+	 *
+	 * @param int    $meta_id  Meta ID.
+	 * @param int    $post_id  Post ID.
+	 * @param string $meta_key Meta key.
+	 */
+	public static function touch_episode_on_enclosure( $meta_id, $post_id, $meta_key ) {
+		if ( 'enclosure' !== $meta_key || 'publish' !== get_post_status( $post_id ) ) {
+			return;
+		}
+		$category_id = self::resolve_category_id();
+		if ( 0 === $category_id || ! has_category( $category_id, $post_id ) ) {
+			return;
+		}
+
+		wp_update_post( array( 'ID' => $post_id ) );
 	}
 
 	/**
@@ -196,6 +220,8 @@ class Customize_Feed {
 		 * Explicit content flag
 		 */
 		echo '<itunes:explicit>' . esc_html( self::explicit_string() ) . "</itunes:explicit>\n";
+
+		echo '<itunes:type>' . esc_html( Settings::show_type() ) . "</itunes:type>\n";
 
 		$image = self::show_image_url();
 		if ( '' !== $image ) {
@@ -442,7 +468,37 @@ class Customize_Feed {
 			'enclosure'
 		);
 
-		return $where;
+		return $where . self::ungated_episodes_clause();
+	}
+
+	/**
+	 * SQL keeping out the episodes Content_Gate::is_gated() withholds, so they don't count toward the page either.
+	 *
+	 * @return string
+	 */
+	private static function ungated_episodes_clause() {
+		if ( ! class_exists( Content_Gate::class ) ) {
+			return '';
+		}
+
+		global $wpdb;
+
+		// Table names come from `$wpdb`; every value runs through `prepare()`.
+		return $wpdb->prepare(
+			" AND {$wpdb->posts}.post_password = ''
+			AND {$wpdb->posts}.post_content NOT LIKE %s
+			AND {$wpdb->posts}.post_content NOT LIKE %s
+			AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} WHERE {$wpdb->postmeta}.post_id = {$wpdb->posts}.ID AND (
+				( {$wpdb->postmeta}.meta_key = %s AND {$wpdb->postmeta}.meta_value NOT IN ( '', %s ) )
+				OR ( {$wpdb->postmeta}.meta_key IN ( %s, %s ) AND {$wpdb->postmeta}.meta_value NOT IN ( '', '0' ) )
+			) )",
+			'%' . $wpdb->esc_like( '<!-- wp:' . Content_Gate::BLOCK_PAYWALL . ' ' ) . '%',
+			'%' . $wpdb->esc_like( '<!-- wp:' . Content_Gate::BLOCK_PREMIUM_CONTENT . ' ' ) . '%',
+			Content_Gate::META_NEWSLETTER_ACCESS,
+			Content_Gate::ACCESS_LEVEL_EVERYBODY,
+			Content_Gate::META_CONTAINS_PAID_CONTENT,
+			Content_Gate::META_CONTAINS_PAYWALLED_CONTENT
+		);
 	}
 
 	/**
@@ -473,7 +529,9 @@ class Customize_Feed {
 				$posts,
 				static function ( $post ) {
 					return $post instanceof WP_Post
-						&& ! empty( get_post_meta( $post->ID, 'enclosure', false ) );
+						&& ! empty( get_post_meta( $post->ID, 'enclosure', false ) )
+						// A gated episode's audio is withheld, which would leave it without an enclosure.
+						&& ! ( class_exists( Content_Gate::class ) && Content_Gate::is_gated( $post ) );
 				}
 			)
 		);

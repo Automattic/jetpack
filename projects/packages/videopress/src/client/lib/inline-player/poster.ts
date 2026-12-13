@@ -8,6 +8,7 @@
  */
 
 import getMediaToken from '../get-media-token';
+import { getGuidPathSegment } from '../url/guid';
 
 export const VIDEO_INFO_URL = 'https://public-api.wordpress.com/rest/v1.1/videos/';
 
@@ -26,8 +27,8 @@ const withToken = ( url: string, token: string ) =>
  * @return The info, or null.
  */
 async function fetchInfo( guid: string, token?: string ): Promise< VideoInfo | null > {
-	const url = VIDEO_INFO_URL + encodeURIComponent( guid );
 	try {
+		const url = VIDEO_INFO_URL + getGuidPathSegment( guid );
 		const response = await fetch( token ? withToken( url, token ) : url, {
 			credentials: 'omit',
 		} );

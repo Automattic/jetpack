@@ -587,7 +587,7 @@ class Jetpack_Network {
 		$jp = Jetpack::init();
 
 		// We should be, but ensure we are on the main blog.
-		switch_to_blog( $current_site->blog_id );
+		switch_to_blog( (int) $current_site->blog_id );
 		$main_active = $jp->is_connection_ready();
 		restore_current_blog();
 

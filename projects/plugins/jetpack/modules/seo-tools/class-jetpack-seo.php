@@ -133,6 +133,20 @@ class Jetpack_SEO {
 	}
 
 	/**
+	 * Gets a post's SEO description, kept back while the post is behind its password.
+	 *
+	 * @param WP_Post|null $post The post.
+	 * @return string Description, or empty string if there is none to show.
+	 */
+	private function get_public_custom_description( $post ) {
+		if ( ! $post || post_password_required( $post ) ) {
+			return '';
+		}
+
+		return Jetpack_SEO_Posts::get_post_custom_description( $post );
+	}
+
+	/**
 	 * Constructs open graph tag data.
 	 *
 	 * @param array $tags Array of tag data.
@@ -149,7 +163,7 @@ class Jetpack_SEO {
 		// the loop, whose description does not represent the page being viewed. Only use
 		// the per-post custom description when we are actually on that singular post/page.
 		$post_custom_description = is_singular()
-			? Jetpack_SEO_Posts::get_post_custom_description( get_post() )
+			? $this->get_public_custom_description( get_post() )
 			: '';
 		$front_page_meta         = Jetpack_SEO_Utils::get_front_page_meta_description();
 
@@ -168,7 +182,7 @@ class Jetpack_SEO {
 		if ( class_exists( 'woocommerce' ) && is_shop() ) {
 			$shop_page_id = get_option( 'woocommerce_shop_page_id' );
 			if ( $shop_page_id ) {
-				$post_custom_description = Jetpack_SEO_Posts::get_post_custom_description( get_post( $shop_page_id ) );
+				$post_custom_description = $this->get_public_custom_description( get_post( $shop_page_id ) );
 			}
 		}
 

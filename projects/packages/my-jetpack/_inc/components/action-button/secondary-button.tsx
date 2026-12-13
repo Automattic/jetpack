@@ -16,6 +16,7 @@ export type SecondaryButtonProps = {
 	className?: string;
 	id?: string;
 	'aria-labelledby'?: string;
+	'aria-describedby'?: string;
 };
 
 const variantMap = {
@@ -47,6 +48,7 @@ const SecondaryButton: FC< SecondaryButtonProps > = props => {
 		className,
 		id,
 		'aria-labelledby': ariaLabelledBy,
+		'aria-describedby': ariaDescribedBy,
 	} = props;
 
 	if ( ! shouldShowButton() ) {
@@ -77,6 +79,7 @@ const SecondaryButton: FC< SecondaryButtonProps > = props => {
 		className,
 		id,
 		'aria-labelledby': ariaLabelledBy,
+		'aria-describedby': ariaDescribedBy,
 	};
 
 	// A loading or disabled control isn't navigable, so keep a real Button for

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Restore paid features sooner after failed plan checks and preserve settings for unavailable modules when you save other changes.

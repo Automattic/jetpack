@@ -31,6 +31,8 @@ import { failedAttemptReference, isUsableBackup, useBackups } from '../hooks/use
 import { useBackupRequested } from '../hooks/use-enqueue-backup';
 import { useRefreshActivityOnBackupComplete } from '../hooks/use-refresh-activity-on-backup-complete';
 import { useRevealDetail } from '../hooks/use-reveal-detail';
+import { useSiteSize } from '../hooks/use-site-size';
+import { useStorageUsage } from '../hooks/use-storage-usage';
 import { isBackupItem } from '../types/activity';
 import { isValidRewindId } from '../types/rewind-id';
 import { overviewState } from './overview-state';
@@ -194,6 +196,10 @@ function OverviewBody() {
 		refetch: refetchBackups,
 	} = useBackups();
 	const isBackupRequested = useBackupRequested();
+	const { backupsStopped, isLoading: sizeLoading } = useSiteSize();
+	const storage = useStorageUsage();
+	// Stopped, with the figures the storage-full notice needs; see `holdsTakeover`.
+	const showsStorageFull = backupsStopped && storage.hasUsableFigures;
 	// Owned here, and only here. `BackupNowButton` reads the same query
 	// through its own `useBackups`, so this screen has two observers of
 	// the state below — but the refresh must fire once per finished
@@ -204,7 +210,8 @@ function OverviewBody() {
 			isBackupRequested,
 			backups.find( isUsableBackup )?.id ?? null,
 			backups[ 0 ] ?? null,
-			defaultSelectedId
+			defaultSelectedId,
+			showsStorageFull
 		);
 	// A second opinion on whether anything is restorable, from the
 	// paginated activity log rather than the short `/backups` window.
@@ -228,6 +235,16 @@ function OverviewBody() {
 	// The list reads the same cache entry. Only a log that never answered has no list to keep.
 	const activity = useActivityLog( { page, pageSize, sortOrder } );
 	const activityFailed = activity.error !== null && activity.totalPages === null;
+
+	// Out of storage, each new backup is discarded once it finishes, so a stopped site can read as
+	// failing or as awaiting its first backup; the storage-full notice says why, so no panel replaces it.
+	// With no good backup the panel waits for the size read, and for the limit once the site is stopped.
+	const holdsTakeover =
+		showsStorageFull ||
+		( backupsState === 'no-good-backups' &&
+			( sizeLoading || ( backupsStopped && storage.isLoading ) ) );
+	// The notice already says what this banner would.
+	const hidesTroubleBanner = showsStorageFull && backupsState === 'no-good-backups';
 
 	const overviewRef = useRef< HTMLDivElement >( null );
 	const revealDetail = useRevealDetail( overviewRef, selectedId );
@@ -261,6 +278,7 @@ function OverviewBody() {
 	}, [ navigate ] );
 
 	if (
+		! holdsTakeover &&
 		replacesOverview(
 			backupsState,
 			isInitialBackup,
@@ -281,14 +299,17 @@ function OverviewBody() {
 		<>
 			<StorageNotice returnFocusTo={ storageRef } />
 			{ /*
-			 * A backup running on a site that already has restore points is
-			 * reported alongside the list rather than in place of it. The
-			 * banner is a sibling of `.jpb-overview` — not a child — because
-			 * that element is a two-column grid above 960px, and a third
-			 * child would be auto-placed into it.
+			 * A backup running on a site that already has restore points, or whose
+			 * backups stopped for storage, is reported alongside the list rather
+			 * than in place of it. The banner is a sibling of `.jpb-overview` —
+			 * not a child — because that element is a two-column grid above
+			 * 960px, and a third child would be auto-placed into it.
 			 */ }
 			{ ( backupsState === 'in-progress' || isBackupRequested ) && (
-				<BackupStatusBanner progress={ backupsState === 'in-progress' ? progress : undefined } />
+				<BackupStatusBanner
+					progress={ backupsState === 'in-progress' ? progress : undefined }
+					keepsBackup={ ! showsStorageFull }
+				/>
 			) }
 			{ /*
 			 * The backup-state read failed. Reported here rather than as a
@@ -331,8 +352,10 @@ function OverviewBody() {
 			 * nothing and avoids announcing the most alarming state in the
 			 * dashboard twice in two different shapes. `isError` is not
 			 * loading, so the terminal case still reports immediately.
+			 *
+			 * The storage reads are the exception; see `holdsTakeover`.
 			 */ }
-			{ ! restorePointsLoading && (
+			{ ! restorePointsLoading && ! hidesTroubleBanner && (
 				<BackupTroubleBanner
 					state={ backupsState }
 					reference={ failedAttemptReference( backups ) }

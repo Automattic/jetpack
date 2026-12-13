@@ -541,7 +541,7 @@ test.describe( 'PayPal Payment Buttons Block', () => {
 			await expect( sidebar.getByLabel( 'Currency', { exact: true } ) ).toBeVisible();
 		} );
 
-		test( 'holds the payment back while the form is empty', async ( { page } ) => {
+		test( 'skips an empty block quietly on save', async ( { page } ) => {
 			await setupPayPalMocks( page );
 			await goToNewPost( page );
 			const canvas = await insertPayPalBlock( page );
@@ -549,15 +549,14 @@ test.describe( 'PayPal Payment Buttons Block', () => {
 
 			await page.getByRole( 'button', { name: 'Save draft' } ).click();
 
-			// The save sync says which button it skipped and why.
-			await expectSnackbar(
-				page,
-				'The PayPal button "Untitled" was not sent to PayPal: Product name is required.'
-			);
+			// The save sync runs before the post saves, so any warning shows by the time it says Saved.
 			await expect( page.locator( '.editor-post-saved-state' ) ).toContainText( 'Saved', {
 				timeout: 10000,
 			} );
 
+			await expect(
+				page.locator( '.components-snackbar' ).filter( { hasText: 'was not sent to PayPal' } )
+			).toHaveCount( 0 );
 			expect( created ).toEqual( [] );
 
 			// The checkout button stays disabled until the block has a link.
@@ -856,7 +855,7 @@ test.describe( 'PayPal Payment Buttons Block', () => {
 			await expect( sidebar.locator( '.jetpack-paypal-payment-buttons__connect' ) ).toBeVisible();
 		} );
 
-		test( 'deleting from the link details menu removes the link and keeps the form values', async ( {
+		test( 'deleting from the link details menu removes the link and empties the form', async ( {
 			page,
 		} ) => {
 			await setupPayPalMocks( page );
@@ -895,16 +894,12 @@ test.describe( 'PayPal Payment Buttons Block', () => {
 			await deleteConfirmDialog.getByLabel( 'I understand this cannot be undone.' ).check();
 			await deletePermanently.click();
 
-			// The link is gone: the checkout button is disabled and the form keeps its values.
+			// The link is gone: the checkout button is disabled and the form is empty.
 			await expect( checkoutButton ).toHaveClass( /is-disabled/, { timeout: 5000 } );
-			await expect( sidebar.getByLabel( 'Product Name', { exact: true } ) ).toHaveValue(
-				'Test Product'
-			);
+			await expect( sidebar.getByLabel( 'Product Name', { exact: true } ) ).toHaveValue( '' );
 		} );
 
-		test( 'deleting from the toolbar removes the link and keeps the form values', async ( {
-			page,
-		} ) => {
+		test( 'deleting from the toolbar removes the link and empties the form', async ( { page } ) => {
 			await setupPayPalMocks( page );
 			await goToNewPost( page );
 			const canvas = await insertPayPalBlock( page );
@@ -938,12 +933,10 @@ test.describe( 'PayPal Payment Buttons Block', () => {
 				.getByRole( 'button', { name: 'Delete permanently', exact: true } )
 				.click();
 
-			// The link is gone: the checkout button is disabled and the form keeps its values.
+			// The link is gone: the checkout button is disabled and the form is empty.
 			await expect( checkoutButton ).toHaveClass( /is-disabled/, { timeout: 5000 } );
 			const sidebar = await openBlockSidebar( page, block );
-			await expect( sidebar.getByLabel( 'Product Name', { exact: true } ) ).toHaveValue(
-				'Test Product'
-			);
+			await expect( sidebar.getByLabel( 'Product Name', { exact: true } ) ).toHaveValue( '' );
 		} );
 	} );
 

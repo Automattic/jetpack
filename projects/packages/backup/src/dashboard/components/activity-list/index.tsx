@@ -217,7 +217,8 @@ function DescriptionCell( { item }: { item: ActivityItem } ) {
 function KnownThreatsCell( { item }: { item: ActivityItem } ) {
 	const { data: knownThreats } = useBackupsKnownThreats();
 	const flagged = isBackupItem( item )
-		? ( containingBackup( knownThreats, item.rewindId )?.knownThreats?.flagged ?? 0 )
+		? ( containingBackup( knownThreats, item.rewindId, item.backupPeriod )?.knownThreats?.flagged ??
+			0 )
 		: 0;
 	if ( flagged === 0 ) {
 		return null;

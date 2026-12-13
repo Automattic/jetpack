@@ -26,6 +26,20 @@ body.jetpack_page_jetpack-newsletter {
 		padding: $jetpack-newsletter-inset;
 	}
 
+	.jetpack-newsletter__owner-email-notice {
+		margin-block-end: $jetpack-newsletter-inset;
+	}
+
+	// Unpadded content (the Subscribers tab) leaves the gutter to the notices
+	// above its list. The DataViews header below brings its own top padding.
+	.jetpack-newsletter-page__content:not(.jetpack-newsletter-page__content--padded) {
+
+		.jetpack-newsletter__owner-email-notice,
+		.jetpack-newsletter__bulk-remove-notice {
+			margin: $jetpack-newsletter-inset $jetpack-newsletter-inset 0;
+		}
+	}
+
 	// `AdminPage` wraps its children in `<Container><Col>`; the layout mixin
 	// flexes that pair but stops at `Col`. Continue the flex column through our
 	// `Tabs.Root`. The tab strip (`.jp-admin-page-tabs`) is `position: sticky`

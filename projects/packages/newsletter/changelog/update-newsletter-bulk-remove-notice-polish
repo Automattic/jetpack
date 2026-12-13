@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Subscribers: Simplify the CSV link in the bulk remove dialog, and give the notices above the subscriber list the page's side and top spacing.

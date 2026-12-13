@@ -21,7 +21,7 @@ describe( 'gutenberg-video-upload', () => {
 		};
 		const apiFetch = jest.fn();
 		apiFetch.use = fn => apiFetchMiddlewares.push( fn );
-		wp = global.wp = { apiFetch, media: { ajax: jest.fn() } };
+		wp = global.wp = { apiFetch, ajax: { post: jest.fn() }, media: { ajax: jest.fn() } };
 
 		require( '../gutenberg-video-upload' );
 	} );
@@ -31,6 +31,7 @@ describe( 'gutenberg-video-upload', () => {
 		wp.apiFetch.mockReset();
 		wp.media.ajax.mockReset();
 		wp.media.ajax.mockReturnValue( jQuery.Deferred().reject().promise() );
+		wp.ajax.post.mockReset();
 	} );
 
 	afterEach( () => {
@@ -41,6 +42,41 @@ describe( 'gutenberg-video-upload', () => {
 		window.wp = wpOriginal;
 		global.Response = responseOriginal;
 		apiFetchMiddlewares = [];
+	} );
+
+	describe( 'track and poster helpers', () => {
+		const file = new File( [ 'WEBVTT' ], 'a.vtt', { type: 'text/vtt' } );
+		const helpers = [
+			[ 'videoPressUploadTrack', [ 'subtitles', 'en', 'English', file ], '/tracks' ],
+			[ 'videoPressDeleteTrack', [ 'subtitles', 'en' ], '/tracks/delete' ],
+			[ 'videoPressUploadPoster', [ { at_time: 1 } ], '/poster' ],
+			[ 'videoPressGetPoster', [], '/poster' ],
+		];
+
+		it.each( helpers )( '%s requests the path of a valid guid', async ( helper, args, suffix ) => {
+			wp.media.ajax.mockReturnValue( jQuery.Deferred().resolve( {} ).promise() );
+			wp.ajax.post.mockReturnValue( jQuery.Deferred().resolve( {} ).promise() );
+			wp.apiFetch.mockResolvedValue( {} );
+
+			await window[ helper ]( 'abcDEF12', ...args );
+
+			expect( wp.apiFetch ).toHaveBeenCalledWith(
+				expect.objectContaining( {
+					url: 'https://public-api.wordpress.com/rest/v1.1/videos/abcDEF12' + suffix,
+				} )
+			);
+		} );
+
+		describe.each( [ '../../sites/1/posts', 'abc' ] )( 'with the crafted guid %p', guid => {
+			it.each( helpers )( '%s rejects before asking for a token', async ( helper, args ) => {
+				await expect( window[ helper ]( guid, ...args ) ).rejects.toThrow(
+					'Invalid VideoPress GUID.'
+				);
+				expect( wp.media.ajax ).not.toHaveBeenCalled();
+				expect( wp.ajax.post ).not.toHaveBeenCalled();
+				expect( wp.apiFetch ).not.toHaveBeenCalled();
+			} );
+		} );
 	} );
 
 	describe( 'apiFetch middleware', () => {

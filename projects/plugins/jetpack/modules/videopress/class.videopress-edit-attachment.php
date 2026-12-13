@@ -40,7 +40,39 @@ class VideoPress_Edit_Attachment {
 		add_filter( 'wp_ajax_save-attachment', array( $this, 'save_fields' ), -1 );
 		add_filter( 'wp_ajax_save-attachment-compat', array( $this, 'save_fields' ), -1 );
 
+		add_action( 'admin_notices', array( $this, 'show_save_error_notice' ) );
+
 		add_action( 'add_meta_boxes', array( $this, 'configure_meta_boxes' ), 10, 2 );
+	}
+
+	/**
+	 * The transient that holds a failed save's message for the current user.
+	 *
+	 * @return string
+	 */
+	private static function save_error_transient_key() {
+		return 'videopress_attachment_save_error_' . get_current_user_id();
+	}
+
+	/**
+	 * Show the message of a failed WordPress.com save once, on the attachment's edit screen.
+	 *
+	 * @return void
+	 */
+	public function show_save_error_notice() {
+		$key     = self::save_error_transient_key();
+		$message = get_transient( $key );
+
+		if ( false === $message ) {
+			return;
+		}
+
+		delete_transient( $key );
+
+		printf(
+			'<div class="notice notice-error is-dismissible"><p>%s</p></div>',
+			esc_html( (string) $message )
+		);
 	}
 
 	/**
@@ -111,6 +143,11 @@ class VideoPress_Edit_Attachment {
 
 		if ( is_wp_error( $result ) ) {
 			$post['errors']['videopress']['errors'][] = $result->get_error_message();
+
+			// The media modal reads the response, so only the regular form save needs the redirect and notice.
+			if ( ! wp_doing_ajax() ) {
+				set_transient( self::save_error_transient_key(), $result->get_error_message(), MINUTE_IN_SECONDS );
+			}
 			return $post;
 		}
 

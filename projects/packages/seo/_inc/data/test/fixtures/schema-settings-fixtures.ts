@@ -44,7 +44,7 @@ export const makeSchemaSettings = (
 	breadcrumbList: { enabled: true },
 	organization: { name: '', description: '', sameAs: [], email: '' },
 	localBusiness: structuredClone( EMPTY_LOCAL_BUSINESS ),
-	person: { name: '', description: '', sameAs: [] },
+	person: { name: '', description: '', sameAs: [], image: null },
 	defaults: {
 		organization: { name: 'Acme Co', description: 'We make things' },
 		localBusiness: structuredClone( EMPTY_LOCAL_BUSINESS_DEFAULTS ),

@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { UserConnectionData } from '../../use-connection/types';
 
 // ESM test: static jest.mock does not work under --experimental-vm-modules, so mock the modules
 // with unstable_mockModule (must run before the dynamic import of the component below).
@@ -11,6 +12,14 @@ const mockSetApiNonce = jest.fn();
 const mockRecordEvent = jest.fn();
 const mockIsWoASite = jest.fn();
 const mockSetConnectionOwner = jest.fn< ( id: number ) => Promise< unknown > >();
+const mockUseConnection =
+	jest.fn< () => { userConnectionData: UserConnectionData; isOfflineMode: boolean } >();
+
+// Mocked so each test can set its own viewer; the store has no setter.
+jest.unstable_mockModule( '../../use-connection', () => ( {
+	__esModule: true,
+	default: mockUseConnection,
+} ) );
 
 jest.unstable_mockModule( '@automattic/jetpack-api', () => ( {
 	__esModule: true,
@@ -45,7 +54,7 @@ jest.unstable_mockModule( '@automattic/jetpack-script-data', () => ( {
 const { default: ManageConnectionDialog } = await import( '../index' );
 
 describe( 'ManageConnectionDialog', () => {
-	const adminOwnerUser = {
+	const adminOwnerUser: UserConnectionData = {
 		currentUser: {
 			id: 1,
 			username: 'admin',
@@ -61,14 +70,17 @@ describe( 'ManageConnectionDialog', () => {
 		isOpen: true, // nothing renders if false
 		onClose: jest.fn(),
 		onUnlinked: jest.fn(),
-		connectedUser: adminOwnerUser,
 	};
+
+	const setViewer = ( userConnectionData: UserConnectionData ) =>
+		mockUseConnection.mockReturnValue( { userConnectionData, isOfflineMode: false } );
 
 	beforeEach( () => {
 		jest.clearAllMocks();
 		mockIsWoASite.mockReturnValue( false );
 		mockUnlinkUser.mockResolvedValue( undefined );
 		mockSetConnectionOwner.mockResolvedValue( { code: 'success' } );
+		setViewer( adminOwnerUser );
 	} );
 
 	it( 'renders nothing when isOpen is false', () => {
@@ -261,6 +273,21 @@ describe( 'ManageConnectionDialog', () => {
 			).not.toBeInTheDocument();
 		} );
 
+		it( 'gates on the store, not on a deprecated connectedUser prop', () => {
+			render(
+				<ManageConnectionDialog
+					{ ...testProps }
+					connectedUser={ { currentUser: { isConnected: false, isMaster: false } } }
+				/>
+			);
+			expect(
+				screen.getByRole( 'link', { name: /Transfer ownership to another admin/ } )
+			).toBeInTheDocument();
+			expect(
+				screen.getByRole( 'link', { name: /Disconnect my user account/ } )
+			).toBeInTheDocument();
+		} );
+
 		it( 'hides "Disconnect Jetpack" on a WoA site even for an admin', () => {
 			mockIsWoASite.mockReturnValue( true );
 			render( <ManageConnectionDialog { ...testProps } /> );
@@ -270,20 +297,16 @@ describe( 'ManageConnectionDialog', () => {
 		} );
 
 		it( 'hides admin-only actions for a non-admin connected user', () => {
-			render(
-				<ManageConnectionDialog
-					{ ...testProps }
-					connectedUser={ {
-						currentUser: {
-							id: 2,
-							username: 'subscriber',
-							isConnected: true,
-							isMaster: false,
-							permissions: { manage_options: false },
-						},
-					} }
-				/>
-			);
+			setViewer( {
+				currentUser: {
+					id: 2,
+					username: 'subscriber',
+					isConnected: true,
+					isMaster: false,
+					permissions: { manage_options: false },
+				},
+			} );
+			render( <ManageConnectionDialog { ...testProps } /> );
 			expect(
 				screen.queryByRole( 'link', { name: /Transfer ownership to another admin/ } )
 			).not.toBeInTheDocument();
@@ -296,20 +319,16 @@ describe( 'ManageConnectionDialog', () => {
 		} );
 
 		it( 'hides "Disconnect my user account" when the current user is not connected', () => {
-			render(
-				<ManageConnectionDialog
-					{ ...testProps }
-					connectedUser={ {
-						currentUser: {
-							id: 1,
-							username: 'admin',
-							isConnected: false,
-							isMaster: true,
-							permissions: { manage_options: true },
-						},
-					} }
-				/>
-			);
+			setViewer( {
+				currentUser: {
+					id: 1,
+					username: 'admin',
+					isConnected: false,
+					isMaster: true,
+					permissions: { manage_options: true },
+				},
+			} );
+			render( <ManageConnectionDialog { ...testProps } /> );
 			expect(
 				screen.queryByRole( 'link', { name: /Disconnect my user account/ } )
 			).not.toBeInTheDocument();

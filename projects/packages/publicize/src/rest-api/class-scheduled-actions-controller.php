@@ -362,13 +362,17 @@ class Scheduled_Actions_Controller extends Base_Controller {
 			return true;
 		}
 
-		/**
-		 * If the user is not an editor or above, they can create
-		 * actions only for the connections they have access to.
-		 * So, we need to check if the user has access to the connection
-		 * that they are trying to use to create the action.
-		 */
-		if ( ! Connections::is_shared( $connection ) && ! Connections::user_owns_connection( $connection ) ) {
+		return $this->connection_permissions_check( $connection );
+	}
+
+	/**
+	 * Checks that a user who can't edit others' posts may use a connection: it must be shared or theirs.
+	 *
+	 * @param array|null $connection The connection, or null if it no longer exists.
+	 * @return true|WP_Error True if allowed, WP_Error otherwise.
+	 */
+	private function connection_permissions_check( $connection ) {
+		if ( ! $connection || ( ! Connections::is_shared( $connection ) && ! Connections::user_owns_connection( $connection ) ) ) {
 			return new WP_Error(
 				'rest_forbidden',
 				__( 'Sorry, you cannot schedule shares to that connection.', 'jetpack-publicize-pkg' ),
@@ -439,6 +443,17 @@ class Scheduled_Actions_Controller extends Base_Controller {
 	 * @return bool|WP_Error True if the request has read access for the item, WP_Error object or false otherwise.
 	 */
 	public function get_item_permissions_check( $request ) {
+		return $this->action_permissions_check( $request, false );
+	}
+
+	/**
+	 * Checks access to an existing action, and optionally to the connection it shares to.
+	 *
+	 * @param WP_REST_Request $request          Full details about the request.
+	 * @param bool            $check_connection Whether users who can't edit others' posts must be able to use the action's connection.
+	 * @return bool|WP_Error True if allowed, WP_Error object or false otherwise.
+	 */
+	private function action_permissions_check( $request, $check_connection ) {
 		$basic_permissions = $this->basic_permissions_check();
 
 		if ( is_wp_error( $basic_permissions ) || ! $basic_permissions ) {
@@ -446,7 +461,7 @@ class Scheduled_Actions_Controller extends Base_Controller {
 		}
 
 		if ( ! Utils::is_wpcom() ) {
-			// On Jetpack sites, we need to just check for basic permissions.
+			// Jetpack sites proxy the request to WordPress.com, which runs the remaining checks against the stored action.
 			return true;
 		}
 
@@ -461,7 +476,13 @@ class Scheduled_Actions_Controller extends Base_Controller {
 			return false;
 		}
 
-		return $this->basic_post_permissions_check( $action['post_id'] );
+		$post_permissions = $this->basic_post_permissions_check( $action['post_id'] );
+
+		if ( true !== $post_permissions || ! $check_connection || current_user_can( 'edit_others_posts' ) ) {
+			return $post_permissions;
+		}
+
+		return $this->connection_permissions_check( Connections::get_by_id( (string) $action['connection_id'] ) );
 	}
 
 	/**
@@ -492,8 +513,7 @@ class Scheduled_Actions_Controller extends Base_Controller {
 	 * @return true|WP_Error True if the request has access to create items, WP_Error object otherwise.
 	 */
 	public function update_item_permissions_check( $request ) {
-		// If a user can view an item, they can update it.
-		return $this->get_item_permissions_check( $request );
+		return $this->action_permissions_check( $request, true );
 	}
 
 	/**
@@ -526,6 +546,7 @@ class Scheduled_Actions_Controller extends Base_Controller {
 			$action['scheduled_datetime'] = $this->format_date_for_db( $timestamp );
 
 			$action['publicize_scheduled_action_id'] = $action['id'];
+			$action['user_id']                       = $action['wpcom_user_id'];
 
 			$save_result = \Publicize_Actions::edit_scheduled_action( $action['id'], $action );
 			if ( is_wp_error( $save_result ) ) {

@@ -1,6 +1,6 @@
 <?php
 /**
- * Makes Marketplace plugins in core's plugin list table into Marketplace cards.
+ * Makes Marketplace plugins in core's plugin list table into Marketplace cards, with their details modals.
  *
  * The same cards on the Marketplace tab and at the top of matching search results. Follows
  * Jetpack's plugin search hint (`modules/plugin-search.php`), which splices a card into the
@@ -54,41 +54,75 @@ function wpcom_marketplace_cards_start( $screen ) {
 add_action( 'current_screen', 'wpcom_marketplace_cards_start' );
 
 /**
+ * Text as search compares it.
+ *
+ * @param string $text A search term or plugin name.
+ * @return string
+ */
+function wpcom_marketplace_search_key( $text ) {
+	return mb_strtolower( trim( wp_strip_all_tags( (string) $text ) ) );
+}
+
+/**
+ * Whether a plugin's slug or name is exactly what was searched for.
+ *
+ * @param array|object $plugin Plugin data, from the catalog or WordPress.org.
+ * @param string       $needle Search term, from wpcom_marketplace_search_key().
+ * @return bool
+ */
+function wpcom_marketplace_is_exact_match( $plugin, $needle ) {
+	$plugin = (array) $plugin;
+
+	return $needle === wpcom_marketplace_search_key( $plugin['slug'] ?? '' )
+		|| $needle === wpcom_marketplace_search_key( $plugin['name'] ?? '' );
+}
+
+/**
  * Our plugins that match a search term, best matches first.
  *
- * A match in the name ranks above one in the category or description. Within each, the
- * catalog's own order holds, which is by sales.
+ * An exact slug or name ranks first, then a name that starts with the term, one that contains
+ * it, and a match in the category or description. Within each, the catalog's sales order holds.
  *
  * @param string $term  What was searched for.
  * @param int    $limit How many to return at most.
  * @return array[] Normalized product data.
  */
 function wpcom_marketplace_search_matches( $term, $limit ) {
-	$needle = mb_strtolower( trim( wp_strip_all_tags( (string) $term ) ) );
+	$needle = wpcom_marketplace_search_key( $term );
 
 	// Anything shorter matches half the catalog.
 	if ( mb_strlen( $needle ) < 3 ) {
 		return array();
 	}
 
+	$exact     = array();
+	$prefix    = array();
 	$in_name   = array();
 	$elsewhere = array();
 
 	foreach ( Marketplace_Catalog::get_products() as $card ) {
+		$name  = wpcom_marketplace_search_key( $card['name'] ?? '' );
 		$about = ( $card['wpcom_category'] ?? '' ) . ' ' . wp_strip_all_tags( (string) ( $card['short_description'] ?? '' ) );
 
-		if ( false !== mb_strpos( mb_strtolower( (string) ( $card['name'] ?? '' ) ), $needle ) ) {
+		if ( wpcom_marketplace_is_exact_match( $card, $needle ) ) {
+			$exact[] = $card;
+		} elseif ( str_starts_with( $name, $needle ) ) {
+			$prefix[] = $card;
+		} elseif ( str_contains( $name, $needle ) ) {
 			$in_name[] = $card;
 		} elseif ( false !== mb_strpos( mb_strtolower( $about ), $needle ) ) {
 			$elsewhere[] = $card;
 		}
 	}
 
-	return array_slice( array_merge( $in_name, $elsewhere ), 0, $limit );
+	return array_slice( array_merge( $exact, $prefix, $in_name, $elsewhere ), 0, $limit );
 }
 
 /**
  * Adds matching Marketplace plugins to the top of a keyword search's first page.
+ *
+ * WordPress.org's top result stays first when its slug or name is the term, unless one of
+ * ours is an exact match too.
  *
  * @param object|WP_Error $result Plugin API response.
  * @param string          $action Plugin API action.
@@ -101,7 +135,8 @@ function wpcom_marketplace_splice_search_results( $result, $action, $args ) {
 	}
 
 	// Tag and author searches, and the browse tabs, name no term to match.
-	$term = is_object( $args ) && isset( $args->search ) ? (string) $args->search : '';
+	// Core's live search sends the term URL-encoded and passes it on as is, so "a b" arrives as "a%20b".
+	$term = is_object( $args ) && isset( $args->search ) ? urldecode( (string) $args->search ) : '';
 	$page = is_object( $args ) && isset( $args->page ) ? (int) $args->page : 1;
 	if ( '' === $term || $page > 1 ) {
 		return $result;
@@ -112,18 +147,45 @@ function wpcom_marketplace_splice_search_results( $result, $action, $args ) {
 		return $result;
 	}
 
-	$ours   = array_column( $matches, 'slug' );
-	$others = array_filter(
-		(array) $result->plugins,
-		function ( $plugin ) use ( $ours ) {
-			$slug = is_array( $plugin ) ? ( $plugin['slug'] ?? '' ) : ( $plugin->slug ?? '' );
-			return ! in_array( $slug, $ours, true );
-		}
-	);
+	$others = wpcom_marketplace_without_slugs( $result->plugins, array_column( $matches, 'slug' ) );
 
-	$result->plugins = array_merge( array_map( 'wpcom_marketplace_for_core', $matches ), array_values( $others ) );
+	$needle = wpcom_marketplace_search_key( $term );
+	$first  = array();
+	$after  = array();
+	foreach ( array_map( 'wpcom_marketplace_for_core', $matches ) as $card ) {
+		if ( wpcom_marketplace_is_exact_match( $card, $needle ) ) {
+			$first[] = $card;
+		} else {
+			$after[] = $card;
+		}
+	}
+
+	if ( $others && wpcom_marketplace_is_exact_match( $others[0], $needle ) ) {
+		$first[] = array_shift( $others );
+	}
+
+	$result->plugins = array_merge( $first, $after, $others );
 
 	return $result;
+}
+
+/**
+ * Plugin API results without the plugins that have the given slugs.
+ *
+ * @param array    $plugins Plugins as the Plugin API lists them, each an array or an object.
+ * @param string[] $slugs   Slugs to leave out.
+ * @return array The rest, in order and reindexed.
+ */
+function wpcom_marketplace_without_slugs( $plugins, array $slugs ) {
+	return array_values(
+		array_filter(
+			(array) $plugins,
+			function ( $plugin ) use ( $slugs ) {
+				$slug = is_array( $plugin ) ? ( $plugin['slug'] ?? '' ) : ( $plugin->slug ?? '' );
+				return ! in_array( $slug, $slugs, true );
+			}
+		)
+	);
 }
 
 /**
@@ -150,23 +212,33 @@ function wpcom_marketplace_card_action_links( $links, $plugin ) {
  *
  * Core reads the term from the request for both the page and its Ajax live search.
  *
- * @return string Search results URL, or the Marketplace tab when there is no term.
+ * @return string Search results URL, or the tab the card is on when there is no term.
  */
 function wpcom_marketplace_back_url() {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Core's handler verifies the Ajax search; this only echoes the term back.
 	$term = isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : '';
 	if ( '' === $term ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reads which tab this is.
+		$tab = isset( $_REQUEST['tab'] ) ? sanitize_key( wp_unslash( $_REQUEST['tab'] ) ) : '';
+
+		// Discover is the screen's default view, so no tab means it too.
+		if ( function_exists( 'wpcom_discover_tab_enabled' ) && wpcom_discover_tab_enabled() && in_array( $tab, array( '', WPCOM_DISCOVER_TAB ), true ) ) {
+			return wpcom_marketplace_url( array( 'tab' => WPCOM_DISCOVER_TAB ) );
+		}
+
+		if ( 'featured' === $tab ) {
+			return wpcom_marketplace_url( array( 'tab' => 'featured' ) );
+		}
+
 		return wpcom_marketplace_tab_url();
 	}
 
-	// add_query_arg() does not encode values.
-	return add_query_arg(
+	return wpcom_marketplace_url(
 		array(
-			's'    => rawurlencode( $term ),
+			's'    => $term,
 			'tab'  => 'search',
 			'type' => 'term',
-		),
-		self_admin_url( 'plugin-install.php' )
+		)
 	);
 }
 
@@ -188,6 +260,7 @@ function wpcom_marketplace_card_description_markup( $description, $plugin ) {
 
 	$installed = wpcom_marketplace_is_installed( $plugin );
 	$referral  = Marketplace_Catalog::is_referral( $plugin );
+	$included  = ! $installed && wpcom_marketplace_is_included( $plugin );
 
 	// Checkout installs everything a product needs, so its card says so rather than core's "required".
 	$requires_label = '';
@@ -197,13 +270,14 @@ function wpcom_marketplace_card_description_markup( $description, $plugin ) {
 
 	// The data attributes are what the tab's Tracks and kept details modals read off a card.
 	return sprintf(
-		'<span class="wpcom-marketplace-label">%s</span>%s<template class="wpcom-marketplace-strip" data-plugin="%s" data-saas="%s" data-installed="%s" data-needs-plan="%s"%s>%s</template>',
+		'<span class="wpcom-marketplace-label">%s</span>%s<template class="wpcom-marketplace-strip" data-plugin="%s" data-saas="%s" data-installed="%s" data-included="%s" data-needs-plan="%s"%s>%s</template>',
 		esc_html__( 'WordPress.com Marketplace', 'jetpack-mu-wpcom' ),
 		esc_html( wpcom_marketplace_card_description( $plugin ) ),
 		esc_attr( (string) ( $plugin['wpcom_product_slug'] ?? $plugin['slug'] ?? '' ) ),
 		$referral ? 'true' : 'false',
 		$installed ? 'true' : 'false',
-		! $installed && ! $referral && wpcom_marketplace_needs_plan() ? 'true' : 'false',
+		$included ? 'true' : 'false',
+		! $installed && ! $referral && ! $included && wpcom_marketplace_needs_plan() ? 'true' : 'false',
 		$requires_label,
 		wpcom_marketplace_card_strip( $plugin ) // Built from escaped parts.
 	);
@@ -336,9 +410,107 @@ function wpcom_marketplace_card_strip( array $plugin ) {
 }
 
 /**
- * Loads the card styles and the script that places each card's strip, on every Add Plugins tab.
+ * Gives a Marketplace product's details modal the price and button its card has.
  *
- * Search can start from any of them.
+ * Core, and Simple's copy of the modal, fill its footer only for a plugin with a download link,
+ * which these never have. Runs ahead of them, since both draw the modal and exit.
+ *
+ * @return void
+ */
+function wpcom_marketplace_details_start() {
+	add_action( 'admin_footer', 'wpcom_marketplace_details_print_footer' );
+}
+add_action( 'install_plugins_pre_plugin-information', 'wpcom_marketplace_details_start', 9 );
+
+/**
+ * The Marketplace product the details modal is for, unless it is installed.
+ *
+ * @return array|null Normalized product data, or null when the modal is for anything else.
+ */
+function wpcom_marketplace_details_product() {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reads which plugin the modal is for, as core does.
+	$slug = isset( $_REQUEST['plugin'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['plugin'] ) ) : '';
+
+	if ( '' === $slug || ! wpcom_marketplace_tab_enabled() ) {
+		return null;
+	}
+
+	$card = Marketplace_Catalog::get_product( $slug );
+
+	// An installed product has nothing to buy, so its footer stays empty, as core leaves it.
+	return null === $card || wpcom_marketplace_is_installed( $card ) ? null : $card;
+}
+
+/**
+ * Prints the modal's footer in a template, which js/marketplace-cards.js moves into place.
+ *
+ * @return void
+ */
+function wpcom_marketplace_details_print_footer() {
+	$card = wpcom_marketplace_details_product();
+
+	if ( null !== $card ) {
+		echo wpcom_marketplace_details_footer( $card ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+	}
+}
+
+/**
+ * A product's details modal footer: its card's price, and its card's button, for the page under the modal.
+ *
+ * The data attributes are the card's, for the tab's Tracks.
+ *
+ * @param array $card Normalized product data.
+ * @return string Template markup, built from escaped parts, or an empty string when there is no link to show.
+ */
+function wpcom_marketplace_details_footer( array $card ) {
+	$button = wpcom_marketplace_card_button( $card, wpcom_marketplace_details_back_url() );
+	if ( '' === $button ) {
+		return '';
+	}
+
+	// Only a link works here: any other button needs the card's own script.
+	$tags = new WP_HTML_Tag_Processor( $button );
+	if ( ! $tags->next_tag( 'a' ) ) {
+		return '';
+	}
+
+	// Checkout and Calypso refuse to load inside the modal's frame. A referral keeps its new tab.
+	if ( null === $tags->get_attribute( 'target' ) ) {
+		$tags->set_attribute( 'target', '_parent' );
+	}
+	$tags->remove_class( 'button-compact' );
+	$tags->add_class( 'button-primary' );
+
+	$referral = Marketplace_Catalog::is_referral( $card );
+	$rows     = wpcom_marketplace_price_rows( $card );
+
+	return sprintf(
+		'<template id="wpcom-marketplace-details-footer"><div class="wpcom-marketplace-details" data-plugin="%s" data-saas="%s" data-needs-plan="%s"><div class="wpcom-marketplace-details__price">%s %s</div>%s</div></template>',
+		esc_attr( (string) ( $card['wpcom_product_slug'] ?? $card['slug'] ?? '' ) ),
+		$referral ? 'true' : 'false',
+		! $referral && wpcom_marketplace_needs_plan() ? 'true' : 'false',
+		$rows['headline'],
+		$rows['note'],
+		$tags->get_updated_html()
+	);
+}
+
+/**
+ * Where checkout's Back link should return to from a details modal: the page the modal is on.
+ *
+ * @return string That page's URL, or the tab when the request does not say.
+ */
+function wpcom_marketplace_details_back_url() {
+	$referer = wp_validate_redirect( (string) wp_get_raw_referer(), '' );
+
+	return '' === $referer ? wpcom_marketplace_back_url() : $referer;
+}
+
+/**
+ * Loads the card styles, the script that places each card's strip, and the one behind an
+ * included product's Install button, on every Add Plugins tab.
+ *
+ * Search can start from any of them. The details modal is this screen too, and its footer uses the styles and the card script.
  *
  * @return void
  */
@@ -356,5 +528,50 @@ function wpcom_marketplace_card_assets() {
 		array(),
 		(string) filemtime( __DIR__ . '/js/marketplace-cards.js' ),
 		true
+	);
+
+	/**
+	 * Filters the admin URL this site has once it has moved to Atomic.
+	 *
+	 * WordPress.com supplies it for a Simple site, because the move changes the address of a site
+	 * without a custom domain, and the old address does not lead to the new Add Plugins screen.
+	 *
+	 * @since 6.12.0
+	 *
+	 * @param string $admin_url Admin URL, with a trailing slash.
+	 */
+	$atomic_admin_url = (string) apply_filters( 'wpcom_marketplace_atomic_admin_url', site_url( 'wp-admin/', 'admin' ) );
+
+	/**
+	 * Filters the settings of the "One more step" modal, which WordPress.com shows before it moves a Simple site to Atomic.
+	 *
+	 * With them, an included product's Install button starts the move through that modal. Without
+	 * them, it starts the move at once.
+	 *
+	 * @since 6.12.0
+	 *
+	 * @param array|null $move Settings for window.wpcomTransferModal, with `blogId` and `showModal`. Null for no modal.
+	 */
+	$move = apply_filters( 'wpcom_marketplace_transfer_modal', null );
+
+	// An included product's Install button can show up in any search, not only on the tab.
+	$handle = jetpack_mu_wpcom_enqueue_assets( 'wpcom-marketplace-included-install', array( 'js' ) );
+	wp_localize_script(
+		$handle,
+		'wpcomMarketplaceIncluded',
+		array(
+			// Not admin_url(): Simple rewrites this page's admin URLs to its own screen, and after the transfer the site has core's.
+			'atomicTabUrl' => add_query_arg( 'tab', WPCOM_MARKETPLACE_TAB, esc_url_raw( trailingslashit( $atomic_admin_url ) . 'plugin-install.php' ) ),
+			'move'         => is_array( $move ) ? $move : null,
+			'strings'      => array(
+				'installing'     => __( 'Installing…', 'jetpack-mu-wpcom' ),
+				'transferring'   => __( 'Setting up your site for this plugin. This can take a few minutes.', 'jetpack-mu-wpcom' ),
+				'error'          => __( 'The plugin could not be installed. Please try again.', 'jetpack-mu-wpcom' ),
+				'reload'         => __( 'The plugin is still being installed. Reload the page in a minute to see it.', 'jetpack-mu-wpcom' ),
+				'transferFailed' => __( 'Your site could not be set up for this plugin. Please try again.', 'jetpack-mu-wpcom' ),
+				'transferSlow'   => __( 'This is taking longer than expected. Check your Plugins page in a few minutes.', 'jetpack-mu-wpcom' ),
+				'progressTitle'  => __( 'Installing plugin', 'jetpack-mu-wpcom' ),
+			),
+		)
 	);
 }

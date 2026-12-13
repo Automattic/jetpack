@@ -45,7 +45,7 @@ export default function useSubscriptionApi() {
 			.then( result => {
 				const data = result as Record< string, string | SubscriptionDetails >;
 				setSubscriptionSettingsIsLoading( false );
-				// When a Facebook user doesn't have a subscription, it does not return delivery_methods object.
+				// When the user has no subscription, the API does not return a delivery_methods object.
 				// We set the default values for the subscription settings.
 				if ( ! data.delivery_methods ) {
 					setDefaultSubscriptionSettings();

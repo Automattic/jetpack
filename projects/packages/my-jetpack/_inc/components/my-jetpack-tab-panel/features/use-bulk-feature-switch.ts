@@ -61,6 +61,27 @@ function getSwitch( state: FeatureState ): { type: 'module' | 'plugin'; slug: st
 		: { type: 'plugin', slug: control.kind === 'plugin' ? control.plugin : '' };
 }
 
+/**
+ * Which plugins a bulk Deactivate left off, leaving out any that share their feature's name.
+ *
+ * Read from the returned state, not the failures: a plugin goes off before its module, which can still fail.
+ *
+ * @param targets - The features sent.
+ * @param state   - The site's features after the batch.
+ * @return The plugins' names.
+ */
+function getDeactivatedPlugins( targets: FeatureState[], state: MainFeaturesState ): string[] {
+	return targets
+		.filter(
+			( { control, feature } ) =>
+				control.kind === 'plugin' &&
+				feature.plugin_name &&
+				feature.plugin_name !== feature.name &&
+				state.features.some( item => item.slug === feature.slug && item.plugin_status !== 'active' )
+		)
+		.map( ( { feature } ) => feature.plugin_name );
+}
+
 /** What a bulk run came back with, counted against what it actually sent. */
 export type BulkOutcome = {
 	// Rows already in the asked-for state are dropped before the request, so this is not
@@ -122,7 +143,18 @@ export function useBulkFeatureSwitch() {
 				// let go of the asked-for value, or they flicker back to the old one first.
 				await fetchModules();
 
+				// One notice per reason, naming every feature it held back.
+				const namesByReason = new Map< string, string[] >();
+				failed.forEach( ( { type, slug, message } ) => {
+					const index = switches.findIndex( item => item.type === type && item.slug === slug );
+					const name = targets[ index ]?.feature.name ?? slug;
+					failedSlugs.push( targets[ index ]?.feature.slug ?? slug );
+					namesByReason.set( message, [ ...( namesByReason.get( message ) ?? [] ), name ] );
+				} );
+
 				const succeeded = targets.length - failed.length;
+				const plugins = active ? [] : getDeactivatedPlugins( targets, state );
+				const pluginList = plugins.join( ', ' );
 
 				if ( succeeded ) {
 					const activated = sprintf(
@@ -145,17 +177,37 @@ export function useBulkFeatureSwitch() {
 						),
 						succeeded
 					);
-					createSuccessNotice( active ? activated : deactivated, { type: 'snackbar' } );
+					const alsoPlugins =
+						plugins.length &&
+						sprintf(
+							/* translators: %s is a plugin name, or a comma-separated list of them, such as "Jetpack Boost, Jetpack VideoPress". */
+							_n(
+								'Also deactivated the %s plugin.',
+								'Also deactivated these plugins: %s.',
+								plugins.length,
+								'jetpack-my-jetpack'
+							),
+							pluginList
+						);
+					createSuccessNotice(
+						active ? activated : [ deactivated, alsoPlugins ].filter( Boolean ).join( ' ' ),
+						{ type: 'snackbar' }
+					);
+				} else if ( plugins.length ) {
+					createSuccessNotice(
+						sprintf(
+							/* translators: %s is a plugin name, or a comma-separated list of them, such as "Jetpack Boost, Jetpack VideoPress". */
+							_n(
+								'Deactivated the %s plugin.',
+								'Deactivated these plugins: %s.',
+								plugins.length,
+								'jetpack-my-jetpack'
+							),
+							pluginList
+						),
+						{ type: 'snackbar' }
+					);
 				}
-
-				// One notice per reason, naming every feature it held back.
-				const namesByReason = new Map< string, string[] >();
-				failed.forEach( ( { type, slug, message } ) => {
-					const index = switches.findIndex( item => item.type === type && item.slug === slug );
-					const name = targets[ index ]?.feature.name ?? slug;
-					failedSlugs.push( targets[ index ]?.feature.slug ?? slug );
-					namesByReason.set( message, [ ...( namesByReason.get( message ) ?? [] ), name ] );
-				} );
 				namesByReason.forEach( ( names, message ) =>
 					createErrorNotice(
 						sprintf(

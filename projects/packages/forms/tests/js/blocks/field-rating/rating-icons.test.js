@@ -24,3 +24,14 @@ describe( 'renderRatingIconsHtml', () => {
 		expect( countIcons( renderRatingIconsHtml( 1, 50000000, 'stars' ) ) ).toBe( MAX_RATING_ICONS );
 	} );
 } );
+
+describe( 'renderRatingIconsHtml screen reader text', () => {
+	it( 'renders markup in the screen reader text as text', () => {
+		const text = '<img src=x onerror=alert(1)> & "quoted"';
+		const container = document.createElement( 'div' );
+		container.innerHTML = renderRatingIconsHtml( 1, 1, 'stars', text );
+
+		expect( container.querySelector( 'img' ) ).toBeNull();
+		expect( container.querySelector( '.screen-reader-text' ) ).toHaveTextContent( text );
+	} );
+} );

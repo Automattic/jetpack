@@ -283,12 +283,24 @@ class Block_Delimiter {
 			 *
 			 * This also matches the behavior in the official block parser, though it
 			 * allows for matching invalid JSON content.
+			 *
+			 * The delimiter must also be a single complete HTML comment.
 			 */
-			$comment_closing_at = strpos( $text, '-->', $json_at );
-			if ( false === $comment_closing_at ) {
+			$after_comment_end = self::find_html_comment_end( $text, $comment_opening_at, $end );
+
+			// A comment that runs to the end of the text is incomplete unless it closed there.
+			if ( $after_comment_end >= $end && '-->' !== substr( $text, -3 ) && '--!>' !== substr( $text, -4 ) ) {
 				static::$last_error = self::INCOMPLETE_INPUT;
 				return null;
 			}
+
+			// Only `-->` ends a block delimiter, so skip comments ending in `--!>`.
+			if ( '!' === $text[ $after_comment_end - 2 ] ) {
+				$at = $after_comment_end;
+				continue;
+			}
+
+			$comment_closing_at = $after_comment_end - 3;
 
 			/*
 			 * It looks like this logic leaves an error in here, when the position
@@ -314,13 +326,13 @@ class Block_Delimiter {
 
 				// This shouldn't be possible, but it can't be allowed regardless.
 				if ( $max_whitespace_length < 0 ) {
-					$at = self::find_html_comment_end( $text, $comment_opening_at, $end );
+					$at = $after_comment_end;
 					continue;
 				}
 
 				$closing_whitespace_length = strspn( $text, " \t\f\r\n", $json_at, $comment_closing_at - $json_at - $void_flag_length );
 				if ( 0 === $after_name_whitespace_length + $closing_whitespace_length ) {
-					$at = self::find_html_comment_end( $text, $comment_opening_at, $end );
+					$at = $after_comment_end;
 					continue;
 				}
 
@@ -348,13 +360,13 @@ class Block_Delimiter {
 						break 2;
 
 					default:
-						++$at;
+						$at = $after_comment_end;
 						continue 3;
 				}
 			}
 
 			if ( 0 === $json_length || 0 === $after_json_whitespace_length ) {
-				$at = self::find_html_comment_end( $text, $comment_opening_at, $end );
+				$at = $after_comment_end;
 				continue;
 			}
 
@@ -491,7 +503,7 @@ class Block_Delimiter {
 			$comment_starting_at + 2 + $span_of_dashes < $search_end &&
 			'>' === $text[ $comment_starting_at + 2 + $span_of_dashes ]
 		) {
-			return $comment_starting_at + $span_of_dashes + 1;
+			return $comment_starting_at + 2 + $span_of_dashes + 1;
 		}
 
 		// Otherwise, there are other characters inside the comment, find the first `-->` or `--!>`.
@@ -512,7 +524,7 @@ class Block_Delimiter {
 				return $closer_must_be_at + 1;
 			}
 
-			$now_at++;
+			$now_at = $closer_must_be_at;
 		}
 
 		return $search_end;

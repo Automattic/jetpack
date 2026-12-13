@@ -53,13 +53,25 @@ describe( 'buildDonutChartData', () => {
 		expect( legendData.map( item => item.displayValue ) ).toEqual( [ '$3.8K', '$1.2K' ] );
 	} );
 
-	it( 'colors a muted segment in the neutral tone and the rest from the palette', () => {
+	it.each( [
+		[
+			'a muted segment in the neutral tone and the rest from the palette',
+			{ muted: true },
+			[ '#111111', '#f4f4f4' ],
+		],
+		[ 'a segment its own color over the palette', { color: '#abcdef' }, [ '#111111', '#abcdef' ] ],
+		[
+			'a muted segment in the neutral tone over its own color',
+			{ color: '#abcdef', muted: true },
+			[ '#111111', '#f4f4f4' ],
+		],
+	] )( 'colors %s', ( _name, second, expected ) => {
 		const { chartData, legendData } = buildDonutChartData(
-			[ SEGMENTS[ 0 ], { ...SEGMENTS[ 1 ], muted: true } ],
+			[ SEGMENTS[ 0 ], { ...SEGMENTS[ 1 ], ...second } ],
 			OPTIONS
 		);
 
-		expect( chartData.map( item => item.color ) ).toEqual( [ '#111111', '#f4f4f4' ] );
-		expect( legendData.map( item => item.color ) ).toEqual( [ '#111111', '#f4f4f4' ] );
+		expect( chartData.map( item => item.color ) ).toEqual( expected );
+		expect( legendData.map( item => item.color ) ).toEqual( expected );
 	} );
 } );

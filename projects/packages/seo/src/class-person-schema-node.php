@@ -16,8 +16,8 @@ class Person_Schema_Node {
 	 * Build the site Person, or return null when neither settings nor site identity supply a name.
 	 *
 	 * @param array $settings Optional schema settings: `name`, `description`,
-	 *                        `sameAs` (array of URLs). Empty `name` / `description`
-	 *                        fall back to site identity.
+	 *                        `sameAs` (array of URLs), `image` (attachment ID). Empty
+	 *                        `name` / `description` / `image` fall back to site identity.
 	 * @return array|null
 	 */
 	public static function build( array $settings = array() ) {
@@ -44,7 +44,7 @@ class Person_Schema_Node {
 			$node['description'] = $description;
 		}
 
-		$image = self::image();
+		$image = self::image( (int) ( $settings['image'] ?? 0 ) );
 		if ( null !== $image ) {
 			$node['image'] = $image;
 		}
@@ -58,11 +58,22 @@ class Person_Schema_Node {
 	}
 
 	/**
-	 * The person's image as an ImageObject: the Site Logo (Customizer) when set, otherwise the Site Icon.
+	 * The person's image as an ImageObject: the chosen image, then the Site Logo (Customizer), then the Site Icon.
 	 *
+	 * @param int $attachment_id Chosen image, or 0 for none.
 	 * @return array|null
 	 */
-	private static function image() {
+	private static function image( $attachment_id ) {
+		$chosen = Share_Image::image( $attachment_id );
+		if ( $chosen ) {
+			return array(
+				'@type'  => 'ImageObject',
+				'url'    => $chosen['src'],
+				'width'  => (int) $chosen['width'],
+				'height' => (int) $chosen['height'],
+			);
+		}
+
 		$custom_logo_id = get_theme_mod( 'custom_logo' );
 		if ( $custom_logo_id ) {
 			$src = wp_get_attachment_image_src( $custom_logo_id, 'full' );

@@ -1,0 +1,20 @@
+// Sized like the notice around it, not the 16px dialogs
+// the transfer flow is built for.
+.jetpack-notice-switch-connection-owner__transfer {
+	--font-body: 13px;
+	max-inline-size: 40rem;
+
+	// Notice buttons sit under the field, not at a dialog footer's edge.
+	.jp-connection__transfer-ownership__actions {
+		justify-content: flex-start;
+	}
+}
+
+// Doubled to outrank wp-admin's link rules, which beat `Link`'s layer
+// and underline its icon.
+.jetpack-notice-switch-connection-owner__transfer {
+
+	&.jetpack-notice-switch-connection-owner__transfer a {
+		text-decoration-line: none;
+	}
+}

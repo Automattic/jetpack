@@ -9,6 +9,38 @@ use Automattic\Jetpack\Jetpack_Mu_Wpcom;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Common;
 
 /**
+ * Whether a migration into the current site is pending or under way.
+ *
+ * Mirrors wpcom's migration_flow_get_state(): only the latest flow sticker counts, so a finished or cancelled migration doesn't.
+ *
+ * @return bool
+ */
+function wpcom_launch_button_is_migration_in_progress(): bool {
+	// Latest first, as wpcom ranks them.
+	$flow_stickers = array(
+		'migration-cancelled-difm' => false,
+		'migration-cancelled-diy'  => false,
+		'migration-completed-difm' => false,
+		'migration-completed-diy'  => false,
+		'migration-started-difm'   => true,
+		'migration-started-diy'    => true,
+		'migration-pending-difm'   => true,
+		'migration-pending-diy'    => true,
+		'migration-pending'        => false,
+		'migration-in-progress'    => true,
+	);
+
+	$blog_id = get_current_blog_id();
+	foreach ( $flow_stickers as $sticker => $in_progress ) {
+		if ( wpcom_has_blog_sticker( $sticker, $blog_id ) ) {
+			return $in_progress;
+		}
+	}
+
+	return false;
+}
+
+/**
  * Determine whether the launch button should be shown/enhanced on this request.
  *
  * @return bool
@@ -46,6 +78,11 @@ function wpcom_should_show_launch_button(): bool {
 	}
 
 	if ( $current_blog_id === 1 && defined( 'IS_WPCOM' ) && IS_WPCOM ) {
+		return false;
+	}
+
+	// Launching mid-migration would publish a half-moved site.
+	if ( wpcom_launch_button_is_migration_in_progress() ) {
 		return false;
 	}
 

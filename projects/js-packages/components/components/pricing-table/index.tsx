@@ -189,12 +189,7 @@ const PricingTable: FC< PricingTableProps > = ( {
 							}
 
 							return (
-								<div
-									className={ clsx( styles.item, styles.feature, {
-										[ styles[ 'last-feature' ] ]: i === items.length - 1,
-									} ) }
-									key={ i }
-								>
+								<div className={ clsx( styles.item, styles.feature ) } key={ i }>
 									<Text variant="body-small">
 										<strong>{ item.name }</strong>
 									</Text>

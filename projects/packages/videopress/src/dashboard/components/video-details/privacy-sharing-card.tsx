@@ -9,6 +9,7 @@ type Props = {
 	displayEmbed: boolean;
 	allowDownloads: boolean;
 	shareMenuDisabledForSite?: boolean;
+	downloadDisabledForSite?: boolean;
 	onChange: ( partial: {
 		privacy?: LibraryItemPrivacy;
 		displayEmbed?: boolean;
@@ -38,6 +39,7 @@ const PRIVACY_OPTIONS: { label: string; value: LibraryItemPrivacy }[] = [
  * @param props.displayEmbed             - Whether the share menu is displayed.
  * @param props.allowDownloads           - Whether downloads are allowed.
  * @param props.shareMenuDisabledForSite - Whether the site setting hides the share menu on every video.
+ * @param props.downloadDisabledForSite  - Whether the site setting turns off downloads on every video.
  * @param props.onChange                 - Partial-update handler from the form hook.
  * @return The card element.
  */
@@ -46,6 +48,7 @@ export default function PrivacySharingCard( {
 	displayEmbed,
 	allowDownloads,
 	shareMenuDisabledForSite = false,
+	downloadDisabledForSite = false,
 	onChange,
 }: Props ): ReactElement {
 	const currentPrivacyLabel =
@@ -93,11 +96,21 @@ export default function PrivacySharingCard( {
 					<ToggleControl
 						__nextHasNoMarginBottom
 						label={ __( 'Allow downloads', 'jetpack-videopress-pkg' ) }
-						help={ __(
-							'Let viewers download this video to their device.',
-							'jetpack-videopress-pkg'
-						) }
-						checked={ allowDownloads }
+						help={
+							downloadDisabledForSite
+								? __(
+										'Downloads are turned off for all videos in VideoPress Settings.',
+										'jetpack-videopress-pkg'
+									)
+								: __(
+										'Let viewers download this video to their device.',
+										'jetpack-videopress-pkg',
+										// @ts-expect-error Dummy arg to avoid bad minification; ignored at runtime.
+										/* dummy arg to avoid bad minification */ 0
+									)
+						}
+						checked={ allowDownloads && ! downloadDisabledForSite }
+						disabled={ downloadDisabledForSite }
 						onChange={ next => onChange( { allowDownloads: next } ) }
 					/>
 				</Stack>

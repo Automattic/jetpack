@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { Component } from 'react';
 import { reportError } from '../report-error';
 import { StatsErrorBoundary } from '../stats-error-boundary';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 jest.mock( '../report-error' );
 
@@ -60,20 +60,38 @@ describe( 'StatsErrorBoundary', () => {
 		} );
 	} );
 
-	it( 'rethrows the original error object to the surrounding boundary', () => {
-		const error = new Error( 'boom' );
+	it.each( [ undefined, null, false ] )(
+		'rethrows the original error object to the surrounding boundary when the fallback is %p',
+		fallback => {
+			const error = new Error( 'boom' );
+			const onCatch = jest.fn();
+			render(
+				<OuterBoundary onCatch={ onCatch }>
+					<StatsErrorBoundary fallback={ fallback as unknown as ReactElement }>
+						<Thrower error={ error } />
+					</StatsErrorBoundary>
+				</OuterBoundary>
+			);
+
+			expect( onCatch ).toHaveBeenCalledTimes( 1 );
+			expect( onCatch.mock.calls[ 0 ][ 0 ] ).toBe( error );
+			expect( screen.getByTestId( 'outer-fallback' ) ).toBeInTheDocument();
+		}
+	);
+
+	it( 'keeps the error and shows the fallback when given one', () => {
 		const onCatch = jest.fn();
 		render(
 			<OuterBoundary onCatch={ onCatch }>
-				<StatsErrorBoundary>
-					<Thrower error={ error } />
+				<StatsErrorBoundary fallback={ <p data-testid="local-fallback">local</p> }>
+					<Thrower error={ new Error( 'boom' ) } />
 				</StatsErrorBoundary>
 			</OuterBoundary>
 		);
 
-		expect( onCatch ).toHaveBeenCalledTimes( 1 );
-		expect( onCatch.mock.calls[ 0 ][ 0 ] ).toBe( error );
-		expect( screen.getByTestId( 'outer-fallback' ) ).toBeInTheDocument();
+		expect( screen.getByTestId( 'local-fallback' ) ).toBeInTheDocument();
+		expect( onCatch ).not.toHaveBeenCalled();
+		expect( reportError ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'renders its children unchanged when nothing throws', () => {

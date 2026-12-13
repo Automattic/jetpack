@@ -7,7 +7,7 @@ import { useCallback } from '@wordpress/element';
 /**
  * Internal dependencies
  */
-import type { EntitySummary } from '../adapter';
+import type { EntitySummary } from '../../../components';
 
 export type VideoSummary = EntitySummary & {
 	/** The upload date, as the report states it. */
@@ -23,8 +23,9 @@ export type VideoSummary = EntitySummary & {
  * @return The resolved video summary.
  */
 export function useVideoSummary( videoId: string ): VideoSummary {
-	const { data, isLoading, isPending, isPaused, isError, error, isSuccess, refetch } =
-		useStatsSingleVideo( Number( videoId ) );
+	const { data, isLoading, isError, error, isSuccess, refetch } = useStatsSingleVideo(
+		Number( videoId )
+	);
 	const post = data?.post;
 	const hasValidId = Number.isInteger( post?.id ) && Number( post?.id ) > 0;
 	// Require a `video/` prefix so non-video IDs (images, posts, pages) resolve to
@@ -46,8 +47,7 @@ export function useVideoSummary( videoId: string ): VideoSummary {
 		// The poster is remote report data used verbatim as an image source, so
 		// it goes through the shared http(s) guard like every other report URL.
 		posterUrl: safeHttpUrl( post?.poster ) ?? undefined,
-		// Counts a paused first load, as `usePostSummary` does.
-		isLoading: isLoading || ( isPending && isPaused ),
+		isLoading,
 		isError,
 		error,
 		isNotFound: isSuccess && ( ! hasValidId || ! isVideoMimeType ),

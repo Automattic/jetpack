@@ -1,0 +1,31 @@
+{
+	"name": "ai-traffic/ai-company-summary",
+	"icon": "jpa/chart-bar",
+	"title": "Summary",
+	"description": "One AI company's crawl requests, blocked requests and total attempts over the selected period.",
+	"help": {
+		"content": "The requests from this company's bots that your site served, the requests it blocked, and the two together as total attempts. Pick one to chart it over the selected period. The figures include requests from this company's search crawler, if it has one, because the same crawl supplies its AI."
+	},
+	"category": "traffic",
+	"presentation": "framed",
+	"attributes": [
+		{
+			"id": "chartType",
+			"type": "jpa/toggle-group",
+			"label": "Chart type",
+			"relevance": "high",
+			"elements": [
+				{
+					"value": "line",
+					"label": "Line chart",
+					"icon": "jpa/chart-line"
+				},
+				{
+					"value": "bar",
+					"label": "Bar chart",
+					"icon": "jpa/chart-bar"
+				}
+			]
+		}
+	]
+}

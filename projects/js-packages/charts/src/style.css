@@ -6,5 +6,5 @@
  * stylesheet is needed at this path.
  *
  * Published consumers resolve via the `default` condition, which points at
- * the aggregated `./dist/index.css` produced by tsup.
+ * the aggregated `./dist/index.css` produced by tsdown.
  */

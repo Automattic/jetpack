@@ -6,6 +6,7 @@
  */
 
 use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\VideoPress\Utils;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -33,6 +34,15 @@ class Videopress_Attachment_Metadata {
 	 */
 	public static function persist_metadata( $post_id, $guid, $post_title, $caption, $post_excerpt, $rating, $display_embed, $allow_download, $privacy_setting ) {
 		$post_id = absint( $post_id );
+
+		if (
+			( ! defined( 'IS_WPCOM' ) || ! IS_WPCOM )
+			&& $guid
+			&& method_exists( Utils::class, 'attachment_has_guid' )
+			&& ! Utils::attachment_has_guid( $post_id, $guid )
+		) {
+			return new \WP_Error( 'invalid_video', __( 'This video cannot be updated.', 'jetpack' ) );
+		}
 
 		$args = array(
 			'method'  => 'POST',
@@ -136,26 +146,26 @@ class Videopress_Attachment_Metadata {
 	 * @param array|\WP_Error $result The result returned by the client.
 	 */
 	private static function validate_result( $result ) {
-		$response_code = $result['response']['code'] ?? 500;
-
-		// When Client::wpcom_json_api_request_as_blog is called in WPCOM, bad response codes are not converted to WP_Error.
-		// Because of this, we need to manually check the response code to check if the direct API call is 200 (OK).
-		if ( 200 === $response_code && ! is_wp_error( $result ) ) {
-			return true;
-		}
-
 		$error_message = __(
 			'There was an issue saving your updates to the VideoPress service. Please try again later.',
 			'jetpack'
 		);
 
-		$error_code = $response_code;
-
+		// The client returns a WP_Error when the request never reaches WordPress.com (no connection, timeout, token error).
+		// That is not an array, so it must be checked before the response code is read from it.
 		if ( is_wp_error( $result ) ) {
-			$error_code = $result->get_error_code();
+			return new \WP_Error( $result->get_error_code(), $error_message );
 		}
 
-		return new \WP_Error( $error_code, $error_message );
+		$response_code = $result['response']['code'] ?? 500;
+
+		// When Client::wpcom_json_api_request_as_blog is called in WPCOM, bad response codes are not converted to WP_Error.
+		// Because of this, we need to manually check the response code to check if the direct API call is 200 (OK).
+		if ( 200 === $response_code ) {
+			return true;
+		}
+
+		return new \WP_Error( $response_code, $error_message );
 	}
 
 	/**

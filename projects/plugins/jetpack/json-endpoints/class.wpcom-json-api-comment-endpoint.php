@@ -93,12 +93,12 @@ abstract class WPCOM_JSON_API_Comment_Endpoint extends WPCOM_JSON_API_Endpoint {
 			return new WP_Error( 'unknown_comment', 'Unknown comment', 404 );
 		}
 
-		$post = get_post( $comment->comment_post_ID );
+		$post = get_post( $comment->comment_post_ID ); // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		if ( ! $post || is_wp_error( $post ) ) {
 			return new WP_Error( 'unknown_post', 'Unknown post', 404 );
 		}
 
-		$status = wp_get_comment_status( $comment->comment_ID );
+		$status = wp_get_comment_status( $comment->comment_ID ); // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 
 		// Permissions.
 		switch ( $context ) {
@@ -108,7 +108,7 @@ abstract class WPCOM_JSON_API_Comment_Endpoint extends WPCOM_JSON_API_Endpoint {
 				}
 
 				$GLOBALS['post'] = $post;
-				$comment         = get_comment_to_edit( $comment->comment_ID );
+				$comment         = get_comment_to_edit( $comment->comment_ID ); // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 				foreach ( array( 'comment_author', 'comment_author_email', 'comment_author_url' ) as $field ) {
 					$comment->$field = htmlspecialchars_decode( $comment->$field, ENT_QUOTES );
 				}
@@ -154,6 +154,15 @@ abstract class WPCOM_JSON_API_Comment_Endpoint extends WPCOM_JSON_API_Endpoint {
 			return $can_view;
 		}
 
+		// Comments on a subscriber-only post are as gated as the post itself, where Newsletter gates comments.
+		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+		if (
+			false !== has_filter( 'get_comment', 'Automattic\Jetpack\Extensions\Subscriptions\maybe_gate_existing_comments' )
+			&& ! Jetpack_Memberships::user_can_view_post( $post->ID )
+		) {
+			return new WP_Error( 'unknown_comment', 'Unknown comment', 404 );
+		}
+
 		$GLOBALS['comment'] = $comment;
 		$response           = array();
 
@@ -178,7 +187,7 @@ abstract class WPCOM_JSON_API_Comment_Endpoint extends WPCOM_JSON_API_Endpoint {
 					$response[ $key ] = (string) $this->format_date( $comment->comment_date_gmt, $comment->comment_date );
 					break;
 				case 'URL':
-					$response[ $key ] = (string) esc_url_raw( get_comment_link( $comment->comment_ID ) );
+					$response[ $key ] = (string) esc_url_raw( get_comment_link( $comment->comment_ID ) ); // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 					break;
 				case 'short_URL':
 					// @todo - pagination
@@ -205,7 +214,7 @@ abstract class WPCOM_JSON_API_Comment_Endpoint extends WPCOM_JSON_API_Endpoint {
 						$response[ $key ] = (object) array(
 							'ID'   => (int) $parent->comment_ID,
 							'type' => (string) ( $parent->comment_type ? $parent->comment_type : 'comment' ),
-							'link' => (string) $this->links->get_comment_link( $blog_id, $parent->comment_ID ),
+							'link' => (string) $this->links->get_comment_link( $blog_id, $parent->comment_ID ), // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 						);
 					} else {
 						$response[ $key ] = false;
@@ -227,12 +236,12 @@ abstract class WPCOM_JSON_API_Comment_Endpoint extends WPCOM_JSON_API_Endpoint {
 				case 'meta':
 					$response[ $key ] = (object) array(
 						'links' => (object) array(
-							'self'    => (string) $this->links->get_comment_link( $this->api->get_blog_id_for_output(), $comment->comment_ID ),
-							'help'    => (string) $this->links->get_comment_link( $this->api->get_blog_id_for_output(), $comment->comment_ID, 'help' ),
+							'self'    => (string) $this->links->get_comment_link( $this->api->get_blog_id_for_output(), $comment->comment_ID ), // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
+							'help'    => (string) $this->links->get_comment_link( $this->api->get_blog_id_for_output(), $comment->comment_ID, 'help' ), // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 							'site'    => (string) $this->links->get_site_link( $this->api->get_blog_id_for_output() ),
-							'post'    => (string) $this->links->get_post_link( $this->api->get_blog_id_for_output(), $comment->comment_post_ID ),
-							'replies' => (string) $this->links->get_comment_link( $this->api->get_blog_id_for_output(), $comment->comment_ID, 'replies/' ),
-							'likes'   => (string) $this->links->get_comment_link( $this->api->get_blog_id_for_output(), $comment->comment_ID, 'likes/' ),
+							'post'    => (string) $this->links->get_post_link( $this->api->get_blog_id_for_output(), $comment->comment_post_ID ), // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
+							'replies' => (string) $this->links->get_comment_link( $this->api->get_blog_id_for_output(), $comment->comment_ID, 'replies/' ), // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
+							'likes'   => (string) $this->links->get_comment_link( $this->api->get_blog_id_for_output(), $comment->comment_ID, 'likes/' ), // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 						),
 					);
 					break;

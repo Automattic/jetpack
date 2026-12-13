@@ -28,3 +28,9 @@ add_action( 'jetpack_unlinked_user', array( 'Jetpack_Post_By_Email', 'delete_add
 add_action( 'deleted_user', array( 'Jetpack_Post_By_Email', 'delete_address_copy' ) );
 
 Jetpack::enable_module_configurable( __FILE__ );
+
+// The settings API also loads this file to read the address while the module is off.
+if ( Jetpack::is_module_active( 'post-by-email' ) ) {
+	require_once __DIR__ . '/post-by-email/abilities/class-post-by-email-abilities.php';
+	\Automattic\Jetpack\Plugin\Abilities\Post_By_Email_Abilities::init();
+}

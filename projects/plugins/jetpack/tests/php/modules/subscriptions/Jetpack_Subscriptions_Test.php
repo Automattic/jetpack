@@ -5,7 +5,11 @@ require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subsc
 require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscriptions.php';
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/paywall/paywall.php';
+require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/premium-content.php';
+require_once JETPACK__PLUGIN_DIR . 'class.json-api-endpoints.php';
 
+use Automattic\Jetpack\Backup\V0006\REST_Controller as Backup_REST_Controller;
+use Automattic\Jetpack\Connection\XMLRPC_Async_Call;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Extensions\Premium_Content\JWT;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service;
@@ -13,8 +17,11 @@ use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Jetpack_T
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\WPCOM_Offline_Subscription_Service;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\WPCOM_Online_Subscription_Service;
 use Automattic\Jetpack\Sync\Defaults;
+use Automattic\Jetpack\Sync\Sender;
+use Automattic\Jetpack\Sync\Settings as Sync_Settings;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Automattic\Jetpack\Extensions\Premium_Content\Test_Jetpack_Token_Subscription_Service;
+use function Automattic\Jetpack\Extensions\Premium_Content\register_block as register_premium_content_block;
 use function Automattic\Jetpack\Extensions\Subscriptions\register_block as register_subscription_block;
 use const Automattic\Jetpack\Extensions\Subscriptions\META_NAME_CONTAINS_PAID_CONTENT;
 use const Automattic\Jetpack\Extensions\Subscriptions\META_NAME_CONTAINS_PAYWALLED_CONTENT;
@@ -35,11 +42,25 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	protected $plan_id;
 	protected $product_id = 1234;
 
+	/** Core's Tests_Query_CommentFeed::test_archive_comment_feed args. */
+	const COMMENT_FEED_QUERY_ARGS = array(
+		'withcomments'           => 1,
+		'feed'                   => 'comments-rss',
+		'post_type'              => 'post',
+		'update_post_meta_cache' => false,
+		'update_post_term_cache' => false,
+		'ignore_sticky_posts'    => false,
+		'no_found_rows'          => true,
+		'cache_results'          => false,
+	);
+
 	const PAYWALL_POST_CONTENT = "<!-- wp:paragraph -->\n<p>Free part</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:jetpack/paywall /-->\n\n<!-- wp:paragraph -->\n<p>Subscriber part</p>\n<!-- /wp:paragraph -->";
 
 	public function set_up() {
 		parent::set_up();
+		Jetpack_Memberships::clear_cache();
 		Jetpack_Subscriptions::init();
+		XMLRPC_Async_Call::$clients = array();
 		add_filter( 'jetpack_is_connection_ready', '__return_true' );
 		// Block refresh endpoint HTTP calls in tests by default so stale tokens deny
 		// access (existing test expectations). Individual refresh tests can override.
@@ -53,9 +74,20 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		remove_all_filters( 'jetpack_is_connection_ready' );
 		remove_all_filters( 'pre_http_request' );
 		Constants::clear_single_constant( 'IS_WPCOM' );
+		Constants::clear_single_constant( 'WP_CLI' );
+		Constants::clear_single_constant( 'REST_API_REQUEST' );
+		Constants::clear_single_constant( 'WPCOM_JOBS' );
+		Constants::clear_single_constant( 'JETPACK_SYNC_READ_ONLY' );
+		unset( $_GET['token'], $_COOKIE[ Test_Jetpack_Token_Subscription_Service::JWT_AUTH_TOKEN_COOKIE_NAME ] );
+		Sync_Settings::set_is_syncing( false );
+		if ( class_exists( 'WPCOM_JSON_API' ) ) {
+			WPCOM_JSON_API::init()->token_details = array();
+			WPCOM_JSON_API::init()->query         = array();
+		}
 
-		// Status\Cache is a process-wide static that WP_UnitTestCase does not reset.
+		// Process-wide statics that WP_UnitTestCase does not reset; later tests can reuse these post IDs.
 		\Automattic\Jetpack\Status\Cache::clear();
+		Jetpack_Memberships::clear_post_access_level_cache();
 
 		parent::tear_down();
 	}
@@ -320,6 +352,403 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 
 		$this->assertSame( 'everybody', Jetpack_Memberships::get_post_access_level( $post_id ) );
 		$this->assertEmpty( get_post_meta( $post_id, META_NAME_CONTAINS_PAYWALLED_CONTENT, true ) );
+	}
+
+	/** @return array */
+	public static function full_post_list_provider() {
+		$secret = "<!-- wp:paragraph -->\n<p>Gated body</p>\n<!-- /wp:paragraph -->";
+
+		return array(
+			'subscribers-only post, visitor'  => array( false, 'subscribers', $secret, null, 'Gated body' ),
+			'shortcode drops the global post' => array( false, 'subscribers', "[jetpack_test_drop_global_post]\n\n" . $secret, null, 'Gated body' ),
+			'paid post, visitor'              => array( false, 'paid_subscribers', $secret, null, 'Gated body' ),
+			'paywall block, visitor'          => array( false, null, self::PAYWALL_POST_CONTENT, 'Free part', 'Subscriber part' ),
+			'public post, visitor'            => array( false, null, $secret, 'Gated body', null ),
+			'subscribers-only post, can edit' => array( true, 'subscribers', $secret, 'Gated body', null ),
+		);
+	}
+
+	/**
+	 * The core Latest Posts block prints full content without `the_content`, so it must not skip the paywall.
+	 *
+	 * @param bool        $can_edit     Whether the viewer is an administrator.
+	 * @param string|null $access_level Stored newsletter access level.
+	 * @param string      $content      Post content.
+	 * @param string|null $visible      Text the viewer must see.
+	 * @param string|null $hidden       Text the viewer must not see.
+	 * @dataProvider full_post_list_provider
+	 */
+	#[DataProvider( 'full_post_list_provider' )]
+	public function test_full_post_latest_posts_block_applies_paywall( $can_edit, $access_level, $content, $visible, $hidden ) {
+		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
+		register_subscription_block();
+
+		$post_id = $this->factory->post->create( array( 'post_content' => $content ) );
+		if ( $access_level ) {
+			update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, $access_level );
+		}
+		Jetpack_Memberships::clear_post_access_level_cache();
+		wp_set_current_user( $can_edit ? $this->admin_user_id : 0 );
+		// Stands in for a shortcode whose secondary loop resets the global post.
+		add_shortcode(
+			'jetpack_test_drop_global_post',
+			static function () {
+				$GLOBALS['post'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+				return '';
+			}
+		);
+
+		$html = do_blocks( '<!-- wp:latest-posts {"postsToShow":1,"displayPostContent":true,"displayPostContentRadio":"full_post"} /-->' );
+		remove_shortcode( 'jetpack_test_drop_global_post' );
+
+		if ( $visible ) {
+			$this->assertStringContainsString( $visible, $html );
+		}
+		if ( $hidden ) {
+			$this->assertStringNotContainsString( $hidden, $html );
+		}
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function gated_footnotes_provider() {
+		$marker = '<sup data-fn="%1$s" class="fn"><a href="#%1$s" id="%1$s-link">%2$d</a></sup>';
+		$public = '<!-- wp:paragraph --><p>Free part' . sprintf( $marker, 'fn-public', 1 ) . '</p><!-- /wp:paragraph -->';
+		$gated  = '<!-- wp:paragraph --><p>Subscriber part' . sprintf( $marker, 'fn-gated', 2 ) . '</p><!-- /wp:paragraph -->';
+		$above  = $public . '<!-- wp:footnotes /--><!-- wp:jetpack/paywall /-->' . $gated;
+
+		return array(
+			'visitor, Footnotes block above the paywall'   => array( $above, null, false, 'content', array() ),
+			'editor, Footnotes block above the paywall'    => array(
+				$above,
+				null,
+				true,
+				'content',
+				array(
+					'fn-public' => null,
+					'fn-gated'  => null,
+				),
+			),
+			'visitor, Latest Posts full post'              => array( $above, null, false, 'latest posts', array() ),
+			'visitor, subscriber-only post, template list' => array( $public . $gated, 'subscribers', false, 'template', array() ),
+		);
+	}
+
+	/**
+	 * Visitors without access get no footnotes, wherever the Footnotes block renders; editors get all of them.
+	 *
+	 * @param string      $content         Post content.
+	 * @param string|null $access_level    Access level stored on the post, or null for none.
+	 * @param bool        $as_editor       Whether the visitor can edit the post.
+	 * @param string      $render          Where the Footnotes block renders: the post content, a Latest Posts block, or on its own as in a theme template.
+	 * @param array       $expected_items  Rendered footnote ids, mapped to their `value` attribute.
+	 * @dataProvider gated_footnotes_provider
+	 */
+	#[DataProvider( 'gated_footnotes_provider' )]
+	public function test_footnotes_of_gated_content_are_hidden( $content, $access_level, $as_editor, $render, $expected_items ) {
+		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
+		register_subscription_block();
+
+		$post_id = $this->factory->post->create( array( 'post_content' => $content ) );
+		if ( null !== $access_level ) {
+			update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, $access_level );
+		}
+		$footnotes = array(
+			array(
+				'id'      => 'fn-public',
+				'content' => 'Public footnote',
+			),
+			array(
+				'id'      => 'fn-gated',
+				'content' => 'Gated footnote',
+			),
+		);
+		update_post_meta( $post_id, 'footnotes', wp_slash( wp_json_encode( $footnotes, JSON_UNESCAPED_SLASHES ) ) );
+		Jetpack_Memberships::clear_post_access_level_cache();
+		wp_set_current_user( $as_editor ? $this->admin_user_id : 0 );
+
+		$GLOBALS['post'] = get_post( $post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		setup_postdata( $GLOBALS['post'] );
+		$blocks = array(
+			'template'     => '<!-- wp:footnotes /-->',
+			'latest posts' => '<!-- wp:latest-posts {"postsToShow":1,"displayPostContent":true,"displayPostContentRadio":"full_post"} /-->',
+		);
+		$html   = isset( $blocks[ $render ] ) ? do_blocks( $blocks[ $render ] ) : apply_filters( 'the_content', $content );
+
+		$items     = array();
+		$processor = new WP_HTML_Tag_Processor( $html );
+		while ( $processor->next_tag( 'LI' ) ) {
+			$id = $processor->get_attribute( 'id' );
+			if ( is_string( $id ) ) {
+				$items[ $id ] = $processor->get_attribute( 'value' );
+			}
+		}
+		$this->assertSame( $expected_items, $items );
+	}
+
+	/**
+	 * Create synced patterns in order; `%N$d` in a pattern's content is the ID of the Nth pattern, itself included.
+	 *
+	 * @param string[] $patterns Pattern contents.
+	 * @return int The last pattern's ID.
+	 */
+	private function create_synced_patterns( array $patterns ) {
+		$ids = array();
+		foreach ( $patterns as $content ) {
+			$ids[] = self::factory()->post->create( array( 'post_type' => 'wp_block' ) );
+			wp_update_post(
+				array(
+					'ID'           => end( $ids ),
+					'post_content' => vsprintf( $content, $ids ),
+				)
+			);
+		}
+		return end( $ids );
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function synced_pattern_paywall_provider() {
+		return array(
+			'paywall in a synced pattern'                 => array( array( self::PAYWALL_POST_CONTENT ), 'subscribers', true ),
+			'paywall in a pattern inside a pattern'       => array( array( self::PAYWALL_POST_CONTENT, '<!-- wp:block {"ref":%1$d} /-->' ), 'subscribers', true ),
+			'pattern referencing itself, with no paywall' => array( array( '<!-- wp:paragraph --><p>Free</p><!-- /wp:paragraph --><!-- wp:block {"ref":%1$d} /-->' ), 'everybody', false ),
+		);
+	}
+
+	/**
+	 * A Paywall block gates the post when it reaches the post through synced patterns.
+	 *
+	 * @param string[] $patterns           Pattern contents, the post referencing the last one.
+	 * @param string   $expected_access    Access level expected from Jetpack_Memberships::get_post_access_level().
+	 * @param bool     $expected_paywalled Whether the post is flagged as containing paywalled content.
+	 * @dataProvider synced_pattern_paywall_provider
+	 */
+	#[DataProvider( 'synced_pattern_paywall_provider' )]
+	public function test_paywall_in_synced_pattern_gates_post( $patterns, $expected_access, $expected_paywalled ) {
+		$pattern_id = $this->create_synced_patterns( $patterns );
+		$post_id    = self::factory()->post->create( array( 'post_content' => '<!-- wp:block {"ref":' . $pattern_id . '} /-->' ) );
+		Jetpack_Memberships::clear_post_access_level_cache();
+
+		\Automattic\Jetpack\Extensions\Subscriptions\add_paywalled_content_post_meta( $post_id, get_post( $post_id ) );
+
+		$this->assertSame( $expected_access, Jetpack_Memberships::get_post_access_level( $post_id ) );
+		$this->assertSame( $expected_paywalled, (bool) get_post_meta( $post_id, META_NAME_CONTAINS_PAYWALLED_CONTENT, true ) );
+	}
+
+	/**
+	 * A visitor without access gets the blocks above the synced pattern holding the Paywall, and nothing from or below it,
+	 * even when the post also has a Paywall of its own further down.
+	 *
+	 * @param string $after_pattern Block markup between the pattern and the closing paragraph.
+	 * @dataProvider synced_paywall_layout_provider
+	 */
+	#[DataProvider( 'synced_paywall_layout_provider' )]
+	public function test_add_paywall_cuts_before_synced_pattern_with_paywall( $after_pattern ) {
+		$post_id = $this->create_post_with_synced_paywall( $after_pattern );
+		Jetpack_Memberships::clear_cache();
+		$this->go_to( get_permalink( $post_id ) );
+		the_post();
+
+		$content = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
+
+		$this->assertStringStartsWith( "<!-- wp:paragraph -->\n<p>Post teaser</p>\n<!-- /wp:paragraph -->", $content );
+		$this->assertStringNotContainsString( 'wp:block', $content );
+		$this->assertStringNotContainsString( 'Post middle', $content );
+		$this->assertStringNotContainsString( 'Post ending', $content );
+		$this->assertStringContainsString( 'jetpack-subscribe-paywall', $content );
+	}
+
+	/** @return array */
+	public static function paginated_paywall_provider() {
+		$pattern = '<!-- wp:block {"ref":%1$d} /-->';
+		$paywall = '<!-- wp:jetpack/paywall /-->';
+		return array(
+			'paywall in the post on page 1, pattern on page 2' => array( $paywall, $pattern ),
+			'pattern on page 1, paywall in the post on page 2' => array( $pattern, $paywall ),
+		);
+	}
+
+	/**
+	 * A later page of a paginated post shows only the paywall when an earlier page holds a Paywall,
+	 * whether either page places it directly or through a synced pattern.
+	 *
+	 * @param string $page_one_paywall Paywall markup on page 1.
+	 * @param string $page_two_paywall Paywall markup on page 2.
+	 * @dataProvider paginated_paywall_provider
+	 */
+	#[DataProvider( 'paginated_paywall_provider' )]
+	public function test_add_paywall_gates_later_pages_after_a_paywall( $page_one_paywall, $page_two_paywall ) {
+		$pattern_id = $this->create_synced_patterns( array( self::PAYWALL_POST_CONTENT ) );
+		$post_id    = self::factory()->post->create(
+			array(
+				'post_content' => sprintf(
+					"<!-- wp:paragraph -->\n<p>Page one teaser</p>\n<!-- /wp:paragraph -->\n\n%s\n\n<!-- wp:nextpage -->\n<!--nextpage-->\n<!-- /wp:nextpage -->\n\n<!-- wp:paragraph -->\n<p>Page two start</p>\n<!-- /wp:paragraph -->\n\n%s\n\n<!-- wp:paragraph -->\n<p>Page two end</p>\n<!-- /wp:paragraph -->",
+					sprintf( $page_one_paywall, $pattern_id ),
+					sprintf( $page_two_paywall, $pattern_id )
+				),
+			)
+		);
+		Jetpack_Memberships::clear_cache();
+		$this->go_to( add_query_arg( 'page', 2, get_permalink( $post_id ) ) );
+		the_post();
+
+		$content = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_the_content() );
+
+		$this->assertStringNotContainsString( 'Page two start', $content );
+		$this->assertStringContainsString( 'jetpack-subscribe-paywall', $content );
+	}
+
+	/** @return array */
+	public static function paginated_excerpt_provider() {
+		return array(
+			'paywall in the post on both pages' => array( '<!-- wp:jetpack/paywall /-->', '<!-- wp:jetpack/paywall /-->' ),
+			'pattern on page 1, paywall in the post on page 2' => array( '<!-- wp:block {"ref":%1$d} /-->', '<!-- wp:jetpack/paywall /-->' ),
+		);
+	}
+
+	/**
+	 * The excerpt built while a later page is shown keeps only the teaser above the post's first Paywall.
+	 *
+	 * @param string $page_one_paywall Paywall markup on page 1.
+	 * @param string $page_two_paywall Paywall markup on page 2.
+	 * @dataProvider paginated_excerpt_provider
+	 */
+	#[DataProvider( 'paginated_excerpt_provider' )]
+	public function test_excerpt_of_a_later_page_keeps_the_first_teaser( $page_one_paywall, $page_two_paywall ) {
+		$pattern_id = $this->create_synced_patterns( array( self::PAYWALL_POST_CONTENT ) );
+		$post_id    = self::factory()->post->create(
+			array(
+				'post_content' => sprintf(
+					"<!-- wp:paragraph -->\n<p>Page one teaser</p>\n<!-- /wp:paragraph -->\n\n%s\n\n<!-- wp:nextpage -->\n<!--nextpage-->\n<!-- /wp:nextpage -->\n\n<!-- wp:paragraph -->\n<p>Page two start</p>\n<!-- /wp:paragraph -->\n\n%s\n\n<!-- wp:paragraph -->\n<p>Page two end</p>\n<!-- /wp:paragraph -->",
+					sprintf( $page_one_paywall, $pattern_id ),
+					sprintf( $page_two_paywall, $pattern_id )
+				),
+				'post_excerpt' => '',
+			)
+		);
+		Jetpack_Memberships::clear_cache();
+		$this->go_to( add_query_arg( 'page', 2, get_permalink( $post_id ) ) );
+		the_post();
+		add_filter( 'the_content', '\\Automattic\\Jetpack\\Extensions\\Subscriptions\\add_paywall', 8 );
+
+		$this->assertSame( 'Page one teaser', get_the_excerpt() );
+	}
+
+	/** @return array */
+	public static function pattern_gate_provider() {
+		$paid_content = '<!-- wp:premium-content/container --><div>Paid</div><!-- /wp:premium-content/container -->';
+		return array(
+			'Paywall'                      => array( self::PAYWALL_POST_CONTENT, $paid_content, META_NAME_CONTAINS_PAYWALLED_CONTENT, array( 'subscriptions' ) ),
+			'Paid Content, Newsletter off' => array( $paid_content, self::PAYWALL_POST_CONTENT, META_NAME_CONTAINS_PAID_CONTENT, array() ),
+		);
+	}
+
+	/**
+	 * Saving a synced pattern updates the gated content meta of the posts and pages that use it, even when one gate replaces the other.
+	 *
+	 * @param string   $gated_content Pattern content that gates the posts using it.
+	 * @param string   $other_gate    Pattern content holding only the other gate, which sets another meta.
+	 * @param string   $meta_key      Meta that marks those posts.
+	 * @param string[] $modules       Active modules.
+	 * @dataProvider pattern_gate_provider
+	 */
+	#[DataProvider( 'pattern_gate_provider' )]
+	public function test_saving_a_pattern_updates_the_gated_content_meta_of_its_users( $gated_content, $other_gate, $meta_key, $modules ) {
+		Jetpack_Options::update_option( 'active_modules', $modules );
+		register_subscription_block();
+		register_premium_content_block();
+		$pattern_id = $this->create_synced_patterns( array( $other_gate ) );
+		$user_ids   = array();
+		foreach ( array( 'post', 'page' ) as $post_type ) {
+			$user_ids[ $post_type ] = self::factory()->post->create(
+				array(
+					'post_type'    => $post_type,
+					'post_content' => "<!-- wp:block {\"ref\":$pattern_id} /-->",
+				)
+			);
+		}
+		$get_flags = static function () use ( $user_ids, $meta_key ) {
+			return array_map(
+				static function ( $post_id ) use ( $meta_key ) {
+					return (bool) get_post_meta( $post_id, $meta_key, true );
+				},
+				$user_ids
+			);
+		};
+
+		wp_update_post(
+			array(
+				'ID'           => $pattern_id,
+				'post_content' => $gated_content,
+			)
+		);
+		$this->assertSame(
+			array(
+				'post' => true,
+				'page' => true,
+			),
+			$get_flags(),
+			'After the gate replaces the other one'
+		);
+
+		wp_update_post(
+			array(
+				'ID'           => $pattern_id,
+				'post_content' => $other_gate,
+			)
+		);
+		$this->assertSame(
+			array(
+				'post' => false,
+				'page' => false,
+			),
+			$get_flags(),
+			'After the other gate is back'
+		);
+	}
+
+	/** @return array */
+	public static function synced_paywall_layout_provider() {
+		return array(
+			'paywall in a synced pattern' => array( '' ),
+			'pattern above a paywall placed in the post too' => array( "<!-- wp:paragraph -->\n<p>Post middle</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:jetpack/paywall /-->\n\n" ),
+		);
+	}
+
+	/**
+	 * Create a post with a teaser, a synced pattern holding a Paywall, then a closing paragraph.
+	 *
+	 * @param string $after_pattern Block markup placed between the pattern and the closing paragraph.
+	 * @return int Post ID.
+	 */
+	private function create_post_with_synced_paywall( $after_pattern ) {
+		$pattern_id = $this->create_synced_patterns( array( self::PAYWALL_POST_CONTENT ) );
+		return self::factory()->post->create(
+			array(
+				'post_content' => "<!-- wp:paragraph -->\n<p>Post teaser</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:block {\"ref\":$pattern_id} /-->\n\n$after_pattern<!-- wp:paragraph -->\n<p>Post ending</p>\n<!-- /wp:paragraph -->",
+				'post_excerpt' => '',
+			)
+		);
+	}
+
+	/**
+	 * The excerpt shown to a visitor without access keeps the blocks above the synced pattern holding the Paywall, and only those.
+	 *
+	 * @param string $after_pattern Block markup between the pattern and the closing paragraph.
+	 * @dataProvider synced_paywall_layout_provider
+	 */
+	#[DataProvider( 'synced_paywall_layout_provider' )]
+	public function test_excerpt_keeps_teaser_above_synced_pattern_with_paywall( $after_pattern ) {
+		$post_id = $this->create_post_with_synced_paywall( $after_pattern );
+		Jetpack_Memberships::clear_cache();
+		$this->go_to( get_permalink( $post_id ) );
+		the_post();
+		add_filter( 'the_content', '\\Automattic\\Jetpack\\Extensions\\Subscriptions\\add_paywall', 8 );
+
+		$this->assertSame( 'Post teaser', get_the_excerpt() );
 	}
 
 	/**
@@ -748,6 +1177,406 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 
 		// The user has access, BUT it still does NOT display comments if defaults to false
 		$this->assertFalse( apply_filters( 'comments_open', false, $post_id ) );
+	}
+
+	/** @return array */
+	public static function gated_comments_provider() {
+		return array(
+			'subscribers-only post, visitor'    => array( 'subscribers', 'visitor', false ),
+			'subscribers-only post, subscriber' => array( 'subscribers', 'subscriber', true ),
+			'subscribers-only post, editor'     => array( 'subscribers', 'editor', true ),
+			'public post, visitor'              => array( null, 'visitor', true ),
+		);
+	}
+
+	/**
+	 * Comments follow their own post's access on every route, whatever the global post, as in REST and comment form requests.
+	 *
+	 * @param string|null $access_level Access level stored on the post, or null for none.
+	 * @param string      $viewer       'visitor', 'subscriber' (logged out, with a subscriber token) or 'editor'.
+	 * @param bool        $can_access   Whether the viewer can read and post comments.
+	 * @dataProvider gated_comments_provider
+	 */
+	#[DataProvider( 'gated_comments_provider' )]
+	public function test_comments_follow_their_post_access( $access_level, $viewer, $can_access ) {
+		if ( 'subscriber' === $viewer ) {
+			// Set before any comment is read, as access is cached per user and post.
+			$service = new Test_Jetpack_Token_Subscription_Service();
+			add_filter(
+				'earn_premium_content_subscription_service',
+				static function () use ( $service ) {
+					return $service;
+				}
+			);
+			$_GET['token'] = JWT::encode( $this->get_payload( true ), $service->get_key() );
+		}
+		list( $post_id, $comment_id ) = $this->create_post_with_comment( $access_level );
+		$public_post_id               = $this->factory->post->create();
+		$public_comment_id            = $this->factory->comment->create( array( 'comment_post_ID' => $public_post_id ) );
+		// A public global post, as on a page showing a Recent Comments widget, must not open the gated post.
+		$GLOBALS['post'] = get_post( $public_post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		if ( 'editor' === $viewer ) {
+			wp_set_current_user( $this->factory->user->create( array( 'role' => 'editor' ) ) );
+		}
+		$expected = $can_access ? array( $comment_id ) : array();
+
+		$this->assertSame( $expected, $this->get_rest_comment_ids( array( 'post' => $post_id ) ), 'wp/v2/comments?post=' );
+		$this->assertSame( array_merge( $expected, array( $public_comment_id ) ), $this->get_rest_comment_ids( array() ), 'wp/v2/comments' );
+
+		$replies = $this->call_json_api( '/sites/%s/posts/%d/replies/', array( $post_id ) );
+		$this->assertSame( $expected, array_column( $replies['comments'], 'ID' ), 'v1.1 replies' );
+
+		$comment = $this->call_json_api( '/sites/%s/comments/%d', array( $comment_id ) );
+		if ( $can_access ) {
+			$this->assertSame( 'Gated comment', $comment['raw_content'], 'v1.1 comment' );
+		} else {
+			$this->assertSame( 'unknown_comment', $comment->get_error_code(), 'v1.1 comment' );
+		}
+
+		// comment_subscribe_submit() sets cookies, which fails once PHPUnit has printed output.
+		add_filter( 'jetpack_subscription_comment_subscribe_skip', '__return_true' );
+		$submitted = wp_handle_comment_submission(
+			array(
+				'comment_post_ID' => $post_id,
+				'comment'         => 'New comment',
+				'author'          => 'Reader',
+				'email'           => 'reader@example.com',
+			)
+		);
+		if ( $can_access ) {
+			$this->assertInstanceOf( WP_Comment::class, $submitted, 'wp-comments-post' );
+		} else {
+			$this->assertSame( 'comment_closed', $submitted->get_error_code(), 'wp-comments-post' );
+		}
+	}
+
+	/** @return array */
+	public static function closed_comment_form_posts_provider() {
+		return array(
+			'signed'                  => array( 'secret', false, true ),
+			'signed, already retried' => array( 'secret', true, false ),
+			'unsigned'                => array( 'forged', false, false ),
+		);
+	}
+
+	/**
+	 * The Jetpack comment form's first POST arrives without cookies, so a signed one is retried locally when access closes comments.
+	 *
+	 * @param string $signing_secret Secret the POST is signed with; only 'secret' matches the site's token.
+	 * @param bool   $only_once      Whether the POST is already the local retry.
+	 * @param bool   $retried        Whether the POST is retried locally.
+	 * @dataProvider closed_comment_form_posts_provider
+	 */
+	#[DataProvider( 'closed_comment_form_posts_provider' )]
+	public function test_comment_form_post_is_retried_locally_when_access_closes_comments( $signing_secret, $only_once, $retried ) {
+		require_once JETPACK__PLUGIN_DIR . 'modules/comments/comments.php';
+		// The iframe comment form, used where the Comments package is turned off. A new instance hooks again for each test.
+		add_filter( 'jetpack_comments_enabled', '__return_false' );
+		new Jetpack_Comments(); // @phan-suppress-current-line PhanNoopNew -- The constructor adds the hooks.
+		Jetpack_Options::update_option( 'blog_token', 'key.secret' );
+		$post_id = $this->create_post_with_comment( 'subscribers' )[0];
+		$comment = array(
+			'comment_post_ID' => $post_id,
+			'comment'         => 'New comment',
+			'author'          => 'Reader',
+			'email'           => 'reader@example.com',
+			'token_key'       => 'key',
+		);
+		$_POST   = $comment + array( 'sig' => Jetpack_Comments::sign_remote_comment_parameters( $comment, "key.{$signing_secret}" ) );
+		if ( $only_once ) {
+			$_GET['only_once'] = 'true';
+		}
+		// The retry prints a self-submitting form and exits, so stop it at its form action, the first call that can be intercepted.
+		add_filter(
+			'site_url',
+			/** @return never */
+			static function () {
+				throw new RuntimeException( 'Retried locally' );
+			}
+		);
+
+		ob_start();
+		try {
+			$result = wp_handle_comment_submission( $comment );
+		} catch ( RuntimeException $e ) {
+			$result = $e->getMessage();
+		} finally {
+			ob_end_clean();
+			unset( $_GET['only_once'] );
+			$_POST = array();
+		}
+
+		$this->assertSame( $retried ? 'Retried locally' : 'comment_closed', is_string( $result ) ? $result : $result->get_error_code() );
+	}
+
+	/** @return array */
+	public static function background_comment_reads_provider() {
+		return array(
+			'cron'                                    => array( array( 'cron' ), false, true ),
+			'WP-CLI'                                  => array( array( 'WP_CLI' ), false, true ),
+			'WordPress.com job'                       => array( array( 'WPCOM_JOBS' ), false, true ),
+			'Sync'                                    => array( array(), true, true ),
+			'WordPress.com REST API, as for Sync and Backup' => array( array( 'REST_API_REQUEST' ), true, true ),
+			'WordPress.com REST API on a Simple site' => array( array( 'REST_API_REQUEST', 'IS_WPCOM' ), true, false ),
+		);
+	}
+
+	/**
+	 * Background tasks such as Sync still read gated comments, but a WordPress.com REST API request is a visitor's.
+	 *
+	 * @param string[] $signals    Constants to set, or 'cron'.
+	 * @param bool     $is_syncing Whether Sync is running.
+	 * @param bool     $readable   Whether get_comment() returns the gated comment.
+	 * @dataProvider background_comment_reads_provider
+	 */
+	#[DataProvider( 'background_comment_reads_provider' )]
+	public function test_background_tasks_read_gated_comments( $signals, $is_syncing, $readable ) {
+		$comment_id = $this->create_post_with_comment( 'subscribers' )[1];
+		foreach ( $signals as $signal ) {
+			if ( 'cron' === $signal ) {
+				add_filter( 'wp_doing_cron', '__return_true' );
+			} else {
+				Constants::set_constant( $signal, true );
+			}
+		}
+		Sync_Settings::set_is_syncing( $is_syncing );
+
+		$this->assertSame( $readable, get_comment( $comment_id ) instanceof WP_Comment );
+	}
+
+	/** @return array */
+	public static function json_api_background_provider() {
+		return array(
+			'WP-CLI'                        => array( 'WP_CLI' ),
+			'API request on a Jetpack site' => array( 'REST_API_REQUEST' ),
+		);
+	}
+
+	/**
+	 * The WordPress.com REST API hides gated comments where get_comment() returns them: from WP-CLI, and over the API on a Jetpack site.
+	 *
+	 * @param string $constant Constant set for the request.
+	 * @dataProvider json_api_background_provider
+	 */
+	#[DataProvider( 'json_api_background_provider' )]
+	public function test_json_api_hides_gated_comment_where_get_comment_returns_it( $constant ) {
+		list( $post_id, $comment_id ) = $this->create_post_with_comment( 'subscribers' );
+		Constants::set_constant( $constant, true );
+
+		$this->assertSame( 'unknown_comment', $this->call_json_api( '/sites/%s/comments/%d', array( $comment_id ) )->get_error_code() );
+		$this->assertSame( array(), $this->call_json_api( '/sites/%s/posts/%d/replies/', array( $post_id ) )['comments'] );
+	}
+
+	/**
+	 * A post's leftover access level doesn't hide its comments over the WordPress.com REST API once Newsletter is off.
+	 */
+	public function test_json_api_returns_comments_where_newsletter_is_off() {
+		$post_id = $this->factory->post->create();
+		update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, 'subscribers' );
+		$comment_id = $this->factory->comment->create(
+			array(
+				'comment_post_ID' => $post_id,
+				'comment_content' => 'Gated comment',
+			)
+		);
+		wp_set_current_user( 0 );
+
+		$this->assertSame( 'Gated comment', $this->call_json_api( '/sites/%s/comments/%d', array( $comment_id ) )['raw_content'] );
+	}
+
+	/** @return array */
+	public static function background_comment_readers_provider() {
+		return array(
+			"Backup's jetpack/v4 route"    => array( 'backup' ),
+			'jetpack.syncObject (XML-RPC)' => array( 'sync object' ),
+		);
+	}
+
+	/**
+	 * Blog-token reads with no user still get gated comments.
+	 *
+	 * @param string $reader 'backup' or 'sync object'.
+	 * @dataProvider background_comment_readers_provider
+	 */
+	#[DataProvider( 'background_comment_readers_provider' )]
+	public function test_background_readers_get_gated_comments( $reader ) {
+		$comment_id = $this->create_post_with_comment( 'subscribers' )[1];
+		if ( 'backup' === $reader ) {
+			$request = new WP_REST_Request( 'GET', "/jetpack/v4/comments/{$comment_id}/backup" );
+			$request->set_url_params( array( 'id' => $comment_id ) );
+			$content = Backup_REST_Controller::fetch_comment_backup( $request )['comment']['comment_content'];
+		} else {
+			$sender  = Sender::get_instance();
+			$content = $sender->get_codec()->decode( $sender->sync_object( array( 'comments', 'comment', $comment_id ) ) )->comment_content ?? null;
+		}
+
+		$this->assertSame( 'Gated comment', $content );
+	}
+
+	/** @return array */
+	public static function comment_feeds_provider() {
+		return array(
+			'site feed, visitor'                      => array( 'site', 'visitor', false, 'meta' ),
+			'post feed, visitor'                      => array( 'post', 'visitor', false, 'meta' ),
+			'site feed, editor'                       => array( 'site', 'editor', true, 'meta' ),
+			'site feed, reader'                       => array( 'site', 'subscriber', false, 'meta' ),
+			'site feed, visitor, page with a Paywall' => array( 'site', 'visitor', false, 'page' ),
+			'site feed, reader, page with a Paywall'  => array( 'site', 'subscriber', false, 'page' ),
+		);
+	}
+
+	/**
+	 * Comment feeds leave out comments on posts the visitor cannot view, rather than empty items.
+	 *
+	 * @param string $feed       'site' for the site's comment feed, or 'post' for the gated post's.
+	 * @param string $viewer     'visitor', or the role of a logged-in user without a subscription.
+	 * @param bool   $can_access Whether the viewer can read the gated post's comments.
+	 * @param string $gated_by   'meta' for a post's access level, or 'page' for a page whose Paywall block gates it, which no flag marks.
+	 * @dataProvider comment_feeds_provider
+	 */
+	#[DataProvider( 'comment_feeds_provider' )]
+	public function test_comment_feeds_leave_out_gated_comments( $feed, $viewer, $can_access, $gated_by ) {
+		list( $post_id, $comment_id ) = $this->create_post_with_comment( 'meta' === $gated_by ? 'subscribers' : null );
+		if ( 'page' === $gated_by ) {
+			wp_update_post(
+				array(
+					'ID'           => $post_id,
+					'post_type'    => 'page',
+					'post_content' => '<!-- wp:paragraph --><p>Free part</p><!-- /wp:paragraph --><!-- wp:jetpack/paywall /--><!-- wp:paragraph --><p>Gated part</p><!-- /wp:paragraph -->',
+				)
+			);
+			Jetpack_Memberships::clear_cache();
+			Jetpack_Memberships::clear_post_access_level_cache();
+		}
+		$public_comment_id = $this->factory->comment->create( array( 'comment_post_ID' => $this->factory->post->create() ) );
+		if ( 'visitor' !== $viewer ) {
+			wp_set_current_user( $this->factory->user->create( array( 'role' => $viewer ) ) );
+		}
+
+		$this->go_to( 'site' === $feed ? get_feed_link( 'comments_rss2' ) : get_post_comments_feed_link( $post_id ) );
+
+		$expected = $can_access ? array( (string) $comment_id ) : array();
+		if ( 'site' === $feed ) {
+			$expected[] = (string) $public_comment_id;
+		}
+		$comment_ids = wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_ID' );
+		sort( $comment_ids );
+		$this->assertSame( $expected, $comment_ids );
+	}
+
+	/**
+	 * Repeating an archive comment feed query costs one query, as core's Tests_Query_CommentFeed::test_archive_comment_feed expects.
+	 */
+	public function test_repeated_comment_feed_query_does_not_repeat_access_lookup() {
+		$this->create_post_with_comment( 'subscribers' );
+		$this->factory->comment->create_post_comments( $this->factory->post->create(), 3 );
+		add_filter( 'split_the_query', '__return_false' );
+
+		$first       = $this->get_comment_feed_post_ids();
+		$num_queries = get_num_queries();
+		$second      = $this->get_comment_feed_post_ids();
+
+		$this->assertSame( $num_queries + 1, get_num_queries() );
+		$this->assertSame( $first, $second );
+		$this->assertCount( 3, $second );
+	}
+
+	/**
+	 * A comment added to a gated post after the feed was built stays out of the next feed.
+	 */
+	public function test_comment_feed_leaves_out_new_comment_on_gated_post() {
+		$post_id = $this->create_post_with_comment( null )[0];
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'subscriber' ) ) );
+		$gated_post_id = $this->factory->post->create();
+		update_post_meta( $gated_post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, 'subscribers' );
+		$this->get_comment_feed_post_ids();
+
+		$this->factory->comment->create( array( 'comment_post_ID' => $gated_post_id ) );
+
+		$this->assertSame( array( $post_id ), $this->get_comment_feed_post_ids() );
+	}
+
+	/**
+	 * A feed cached for a reader who can view a gated post still leaves its comments out for one who can't.
+	 */
+	public function test_comment_feed_cached_for_one_reader_is_gated_for_another() {
+		$gated_post_id = $this->create_post_with_comment( 'subscribers' )[0];
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertContains( $gated_post_id, $this->get_comment_feed_post_ids() );
+
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'subscriber' ) ) );
+
+		$this->assertNotContains( $gated_post_id, $this->get_comment_feed_post_ids() );
+	}
+
+	/**
+	 * Post IDs of the comments core's archive comment feed query returns.
+	 *
+	 * @return int[]
+	 */
+	private function get_comment_feed_post_ids() {
+		return array_map( 'intval', wp_list_pluck( (array) ( new WP_Query( self::COMMENT_FEED_QUERY_ARGS ) )->comments, 'comment_post_ID' ) );
+	}
+
+	/**
+	 * Create a post with one approved comment, viewed by a logged-out visitor.
+	 *
+	 * @param string|null $access_level Access level stored on the post, or null for none.
+	 * @return int[] Post ID and comment ID.
+	 */
+	private function create_post_with_comment( $access_level ) {
+		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
+		register_subscription_block();
+		$post_id = $this->factory->post->create();
+		if ( $access_level ) {
+			update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, $access_level );
+		}
+		$comment_id = $this->factory->comment->create(
+			array(
+				'comment_post_ID' => $post_id,
+				'comment_content' => 'Gated comment',
+			)
+		);
+		Jetpack_Memberships::clear_post_access_level_cache();
+		wp_set_current_user( 0 );
+		return array( $post_id, $comment_id );
+	}
+
+	/**
+	 * IDs of the comments wp/v2/comments returns.
+	 *
+	 * @param array $params Query params.
+	 * @return int[]
+	 */
+	private function get_rest_comment_ids( $params ) {
+		$request = new WP_REST_Request( 'GET', '/wp/v2/comments' );
+		$request->set_query_params( $params + array( 'order' => 'asc' ) );
+		return array_column( rest_do_request( $request )->get_data(), 'id' );
+	}
+
+	/**
+	 * GET a WordPress.com REST API v1.1 endpoint on the current site.
+	 *
+	 * @param string $path   Registered path, e.g. `/sites/%s/comments/%d`.
+	 * @param array  $args   Path arguments after the site.
+	 * @return array|WP_Error
+	 */
+	private function call_json_api( $path, $args ) {
+		if ( ! defined( 'WPCOM_JSON_API__BASE' ) ) {
+			define( 'WPCOM_JSON_API__BASE', 'public-api.wordpress.com/rest/v1' );
+		}
+		$api                = WPCOM_JSON_API::init();
+		$api->token_details = array( 'blog_id' => get_current_blog_id() );
+		$api->query         = array();
+		foreach ( $api->endpoints as $endpoints_by_method ) {
+			// @phan-suppress-next-line PhanTypeArraySuspicious -- WPCOM_JSON_API::$endpoints is documented as endpoints, but holds arrays of them keyed by method.
+			$endpoint = $endpoints_by_method['GET'] ?? null;
+			if ( $endpoint && $path === $endpoint->path && '1.1' === $endpoint->max_version ) {
+				$args = array_merge( array( get_current_blog_id() ), $args );
+				return $endpoint->callback( vsprintf( $path, $args ), ...$args );
+			}
+		}
+		$this->fail( "No GET endpoint registered for {$path}." );
 	}
 
 	public function test_posts_in_loop_have_the_right_access() {
@@ -1323,5 +2152,39 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 
 		$this->assertFalse( $queued_for_admin );
 		$this->assertNotFalse( $queued_for_visitor );
+	}
+
+	public static function comment_subscription_post_status_provider() {
+		return array(
+			'publish'                 => array( array( 'post_status' => 'publish' ), true ),
+			'draft'                   => array( array( 'post_status' => 'draft' ), false ),
+			'future'                  => array(
+				array(
+					'post_status' => 'future',
+					'post_date'   => '2099-01-01 00:00:00',
+				),
+				false,
+			),
+			'private'                 => array( array( 'post_status' => 'private' ), false ),
+			'attachment of a publish' => array( array( 'post_status' => 'publish' ), true, true ),
+			'attachment of a draft'   => array( array( 'post_status' => 'draft' ), false, true ),
+		);
+	}
+
+	/**
+	 * @dataProvider comment_subscription_post_status_provider
+	 */
+	#[DataProvider( 'comment_subscription_post_status_provider' )]
+	public function test_subscribe_to_post_comments_only_queues_publicly_viewable_posts( $post_args, $should_queue, $via_attachment = false ) {
+		$post_id = self::factory()->post->create( $post_args );
+		if ( $via_attachment ) {
+			// Carousel comments land on attachments, whose 'inherit' status follows the parent post.
+			$post_id = self::factory()->attachment->create_object( 'image.jpg', $post_id, array( 'post_mime_type' => 'image/jpeg' ) );
+		}
+
+		$result = Jetpack_Subscriptions::init()->subscribe( 'reader@example.com', array( $post_id ) );
+
+		$this->assertSame( $should_queue, ! is_wp_error( $result ) );
+		$this->assertSame( $should_queue, ! empty( XMLRPC_Async_Call::$clients ) );
 	}
 }

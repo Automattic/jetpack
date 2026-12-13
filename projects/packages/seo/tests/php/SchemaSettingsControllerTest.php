@@ -387,6 +387,58 @@ class SchemaSettingsControllerTest extends TestCase {
 	}
 
 	/**
+	 * The Person image round-trips as the form sends it, an unsupported file is refused
+	 * without touching the saved image, and null clears it. A form still holding a
+	 * since-deleted image can save.
+	 */
+	public function test_person_image_saves_rejects_unsupported_files_and_clears() {
+		wp_set_current_user( $this->make_user( array( 'role' => 'administrator' ) )->ID );
+		$image_id = wp_insert_attachment( array( 'post_mime_type' => 'image/png' ), 'headshot.png' );
+		wp_update_attachment_metadata(
+			$image_id,
+			array(
+				'file'   => 'headshot.png',
+				'width'  => 800,
+				'height' => 600,
+			)
+		);
+		$svg_id = wp_insert_attachment( array( 'post_mime_type' => 'image/svg+xml' ), 'headshot.svg' );
+
+		$saved = $this->save_person_image( array( 'id' => $image_id ) );
+		$this->assertSame( 200, $saved->get_status() );
+		$this->assertSame( $image_id, $saved->get_data()['person']['image']['id'] );
+		$this->assertStringEndsWith( '/headshot.png', $saved->get_data()['person']['image']['src'] );
+		$this->assertSame( $image_id, Schema_Settings::get_person()['image'] );
+
+		$this->assertSame( 400, $this->save_person_image( array( 'id' => $svg_id ) )->get_status() );
+		$this->assertSame( $image_id, Schema_Settings::get_person()['image'] );
+
+		$this->assertNull( $this->save_person_image( null )->get_data()['person']['image'] );
+		$this->assertSame( 0, Schema_Settings::get_person()['image'] );
+
+		$this->save_person_image( array( 'id' => $image_id ) );
+		wp_delete_attachment( $image_id, true );
+		$this->assertSame( 200, $this->save_person_image( array( 'id' => $image_id ) )->get_status() );
+	}
+
+	/**
+	 * Save a Person image through the REST route.
+	 *
+	 * @param array|null $image Image as the settings form sends it.
+	 * @return WP_REST_Response
+	 */
+	private function save_person_image( $image ) {
+		$request = new WP_REST_Request( 'POST', '/jetpack/v4/seo/schema-settings' );
+		$request->set_header( 'Content-Type', 'application/json' );
+		$request->set_body( wp_json_encode( array( 'person' => array( 'image' => $image ) ), JSON_UNESCAPED_SLASHES ) );
+		$register_routes = array( Schema_Settings_Controller::class, 'register_routes' );
+		add_action( 'rest_api_init', $register_routes );
+		do_action( 'rest_api_init' );
+		remove_action( 'rest_api_init', $register_routes );
+		return rest_get_server()->dispatch( $request );
+	}
+
+	/**
 	 * Create a WP user.
 	 *
 	 * @param array $overrides User field overrides.

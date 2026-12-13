@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-01
+### Added
+- Support xUnit XML reports in Slack test result notifications. [#50912]
+
+### Changed
+- Update package dependencies. [#53678] [#53806] [#54082] [#54382] [#54383] [#54704] [#55623]
+
+### Fixed
+- Harden Slack markdown handling. [#55683]
+- Support workflow_dispatch events without grouping unrelated manual runs. [#50649]
+
 ## [0.5.2] - 2026-10-15
 ### Changed
 - Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency. [#48225]
@@ -101,6 +112,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Remove duplicated last run button for scheduled event notification
 - Remove duplicated last run button for workflow_run events
 
+[0.6.0]: https://github.com/Automattic/action-test-results-to-slack/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/Automattic/action-test-results-to-slack/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/Automattic/action-test-results-to-slack/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Automattic/action-test-results-to-slack/compare/v0.4.2...v0.5.0

@@ -9,6 +9,8 @@
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\REST_Connector;
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Stats\Main as Stats_Main;
+use Automattic\Jetpack\Stats\Options as Stats_Options;
 use Automattic\Jetpack\Status\Cache as StatusCache;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -330,6 +332,243 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 			'editor'        => array( 'editor', 403 ),
 			'administrator' => array( 'administrator', 200 ),
 		);
+	}
+
+	/**
+	 * Only administrators can read the Backup state.
+	 *
+	 * @dataProvider provider_admin_only_roles
+	 *
+	 * @param string $role    Role of the current user.
+	 * @param bool   $allowed Whether the role passes the check.
+	 */
+	#[DataProvider( 'provider_admin_only_roles' )]
+	public function test_rewind_state_requires_manage_options( $role, $allowed ) {
+		Jetpack_Options::update_option( 'id', 1234 );
+		set_transient( 'jetpack_rewind_state', (object) array( 'state' => 'active' ) );
+		wp_set_current_user( $this->create_and_get_user( $role )->ID );
+
+		$this->assertResponseStatus( $allowed ? 200 : 403, $this->create_and_get_request( 'rewind' ) );
+	}
+
+	/**
+	 * Only administrators can read VaultPress data; past the permission check it is 404 without VaultPress.
+	 *
+	 * @dataProvider provider_admin_only_roles
+	 *
+	 * @param string $role    Role of the current user.
+	 * @param bool   $allowed Whether the role passes the check.
+	 */
+	#[DataProvider( 'provider_admin_only_roles' )]
+	public function test_vaultpress_data_requires_manage_options( $role, $allowed ) {
+		wp_set_current_user( $this->create_and_get_user( $role )->ID );
+
+		$this->assertResponseStatus( $allowed ? 404 : 403, $this->create_and_get_request( 'module/vaultpress/data' ) );
+	}
+
+	/**
+	 * Other module data keeps the Jetpack admin page check, so editors get past it to a 404 for an inactive module.
+	 */
+	public function test_other_module_data_allows_editors() {
+		wp_set_current_user( $this->create_and_get_user( 'editor' )->ID );
+
+		$this->assertResponseStatus( 404, $this->create_and_get_request( 'module/monitor/data' ) );
+	}
+
+	/**
+	 * The module in the route decides the check, not a `slug` query argument.
+	 */
+	public function test_module_data_ignores_slug_query_argument() {
+		wp_set_current_user( $this->create_and_get_user( 'editor' )->ID );
+
+		$this->assertResponseStatus( 403, $this->create_and_get_request( 'module/vaultpress/data', array(), 'GET', array( 'slug' => 'monitor' ) ) );
+	}
+
+	/**
+	 * Only administrators can dismiss a dashboard notice, which hides it for everyone.
+	 *
+	 * @dataProvider provider_admin_only_roles
+	 *
+	 * @param string $role    Role of the current user.
+	 * @param bool   $allowed Whether the role passes the check.
+	 */
+	#[DataProvider( 'provider_admin_only_roles' )]
+	public function test_dismiss_notice_requires_manage_options( $role, $allowed ) {
+		wp_set_current_user( $this->create_and_get_user( $role )->ID );
+
+		$response = $this->create_and_get_request( 'notice/welcome', array( 'dismissed' => true ), 'POST' );
+
+		$this->assertResponseStatus( $allowed ? 200 : 403, $response );
+		$this->assertSame( $allowed, ! empty( get_option( 'jetpack_dismissed_notices', array() )['welcome'] ) );
+	}
+
+	/**
+	 * Only users who can update plugins, super admins on multisite, can read the plugin update count.
+	 *
+	 * @dataProvider provider_admin_only_roles
+	 *
+	 * @param string $role    Role of the current user.
+	 * @param bool   $allowed Whether the role passes the check.
+	 */
+	#[DataProvider( 'provider_admin_only_roles' )]
+	public function test_plugin_update_count_requires_update_plugins( $role, $allowed ) {
+		$user = $this->create_and_get_user( $role );
+		if ( $allowed && is_multisite() ) {
+			grant_super_admin( $user->ID );
+		}
+		wp_set_current_user( $user->ID );
+		// Sync tests leave a mocked core update without `current`, which core warns about.
+		delete_site_transient( 'update_core' );
+		if ( defined( 'IS_ATOMIC' ) && IS_ATOMIC ) {
+			// wpcomsh denies `update_plugins` to everyone on sites without the plugins feature.
+			$allowed = $allowed && current_user_can( 'update_plugins' );
+		}
+
+		$this->assertResponseStatus( $allowed ? 200 : 403, $this->create_and_get_request( 'updates/plugins' ) );
+	}
+
+	/**
+	 * Roles and whether they pass a check limited to administrators.
+	 *
+	 * @return array[]
+	 */
+	public static function provider_admin_only_roles() {
+		return array(
+			'contributor'   => array( 'contributor', false ),
+			'editor'        => array( 'editor', false ),
+			'administrator' => array( 'administrator', true ),
+		);
+	}
+
+	/**
+	 * Stats data follows the roles chosen in the Stats settings, here administrators and authors.
+	 *
+	 * @dataProvider provider_stats_data_roles
+	 *
+	 * @param string $role    Role of the current user.
+	 * @param bool   $allowed Whether the role may read stats.
+	 */
+	#[DataProvider( 'provider_stats_data_roles' )]
+	public function test_stats_data_requires_view_stats( $role, $allowed ) {
+		add_filter( 'map_meta_cap', array( Stats_Main::class, 'map_meta_caps' ), 10, 3 );
+		add_filter( 'pre_http_request', array( $this, 'mock_stats_response' ) );
+		Stats_Options::set_option( 'roles', array( 'administrator', 'author' ) );
+		wp_set_current_user( $this->create_and_get_user( $role )->ID );
+
+		$this->assertResponseStatus( $allowed ? 200 : 403, $this->create_and_get_request( 'module/stats/data' ) );
+	}
+
+	/**
+	 * Roles and whether they may read stats.
+	 *
+	 * @return array[]
+	 */
+	public static function provider_stats_data_roles() {
+		return array(
+			'contributor'   => array( 'contributor', false ),
+			'editor'        => array( 'editor', false ),
+			'author'        => array( 'author', true ),
+			'administrator' => array( 'administrator', true ),
+		);
+	}
+
+	/**
+	 * Answers the WordPress.com stats request with an empty summary.
+	 *
+	 * @return array
+	 */
+	public function mock_stats_response() {
+		return array(
+			'headers'  => array(),
+			'body'     => '{"stats":{},"visits":{}}',
+			'response' => array(
+				'code'    => 200,
+				'message' => 'OK',
+			),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	}
+
+	/**
+	 * Users without `manage_options` get only the option values that the editor and their own settings read.
+	 *
+	 * @dataProvider provider_option_routes
+	 *
+	 * @param string   $role    Role of the current user.
+	 * @param string   $route   Route under /jetpack/v4/.
+	 * @param string[] $path    Keys leading to the options in the response.
+	 * @param bool     $is_full Whether the response holds every option.
+	 */
+	#[DataProvider( 'provider_option_routes' )]
+	public function test_option_values_are_limited_for_non_admins( $role, $route, $path, $is_full ) {
+		wp_set_current_user( $this->create_and_get_user( $role )->ID );
+
+		$response = $this->create_and_get_request( $route );
+		$this->assertResponseStatus( 200, $response );
+
+		$options = $response->get_data();
+		foreach ( $path as $key ) {
+			$options = $options[ $key ];
+		}
+
+		$this->assertArrayHasKey( 'ai_seo_enhancer_enabled', $options );
+		$this->assertSame( $is_full, array_key_exists( 'advanced_seo_front_page_description', $options ) );
+	}
+
+	/**
+	 * Roles, option routes, and whether the response holds every option.
+	 *
+	 * @return array[]
+	 */
+	public static function provider_option_routes() {
+		$routes = array(
+			'settings'    => array( 'settings', array() ),
+			'module list' => array( 'module/all', array( 'seo-tools', 'options' ) ),
+			'module'      => array( 'module/seo-tools', array( 'options' ) ),
+		);
+
+		$rows = array();
+		foreach ( $routes as $name => $route ) {
+			$rows[ "contributor, $name" ]   = array( 'contributor', $route[0], $route[1], false );
+			$rows[ "administrator, $name" ] = array( 'administrator', $route[0], $route[1], true );
+		}
+		return $rows;
+	}
+
+	/**
+	 * Across every module, users without `manage_options` get exactly the allowlisted options.
+	 */
+	public function test_module_list_gives_non_admins_only_allowlisted_options() {
+		wp_set_current_user( $this->create_and_get_user( 'contributor' )->ID );
+
+		$keys = array();
+		foreach ( $this->create_and_get_request( 'module/all' )->get_data() as $module ) {
+			$keys = array_merge( $keys, array_keys( (array) $module['options'] ) );
+		}
+		sort( $keys );
+
+		$this->assertSame( array( 'ai_seo_enhancer_enabled', 'post_by_email_address' ), $keys );
+	}
+
+	/**
+	 * The site data that `/settings` adds after the options is left out for users without `manage_options`.
+	 *
+	 * @dataProvider provider_admin_only_roles
+	 *
+	 * @param string $role    Role of the current user.
+	 * @param bool   $allowed Whether the role gets the site data.
+	 */
+	#[DataProvider( 'provider_admin_only_roles' )]
+	public function test_settings_site_data_requires_manage_options( $role, $allowed ) {
+		wp_set_current_user( $this->create_and_get_user( $role )->ID );
+
+		$settings = $this->create_and_get_request( 'settings' )->get_data();
+
+		foreach ( array( 'categories', 'akismet', 'newsletter_has_active_plan', 'wpcom_newsletter_categories' ) as $key ) {
+			$this->assertSame( $allowed, array_key_exists( $key, $settings ), $key );
+		}
+		$this->assertArrayHasKey( 'seo-tools', $settings );
 	}
 
 	/**

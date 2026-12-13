@@ -1,10 +1,11 @@
 /**
  * External dependencies
  */
+import { store as blockEditorStore } from '@wordpress/block-editor';
 import { dispatch } from '@wordpress/data';
 
 export const showAiAssistantSection = async () => {
-	const { clearSelectedBlock } = dispatch( 'core/block-editor' );
+	const { clearSelectedBlock } = dispatch( blockEditorStore );
 	const { enableComplementaryArea } = dispatch( 'core/interface' ) as {
 		enableComplementaryArea: ( area: string, slot: string ) => Promise< void >;
 	};

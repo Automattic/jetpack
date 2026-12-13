@@ -1,3 +1,3 @@
 {
-	"redefinable-internals": [ "filter_input" ]
+	"redefinable-internals": [ "filter_input", "time", "php_sapi_name" ]
 }

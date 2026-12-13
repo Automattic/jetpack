@@ -100,6 +100,7 @@ class Content_Gate {
 			|| get_post_meta( $post->ID, self::META_CONTAINS_PAYWALLED_CONTENT, true )
 			|| has_block( self::BLOCK_PREMIUM_CONTENT, $post )
 			|| has_block( self::BLOCK_PAYWALL, $post )
+			|| self::patterns_hold( array( self::BLOCK_PAYWALL, self::BLOCK_PREMIUM_CONTENT ), $post->post_content )
 		) {
 			return true;
 		}
@@ -126,14 +127,31 @@ class Content_Gate {
 			return '';
 		}
 
-		// Split on the same delimiter the subscriptions paywall splits on, so the
-		// teaser we summarize is the one the front end actually serves.
-		$delimiter = '<!-- wp:' . self::BLOCK_PAYWALL . ' /-->';
-		if ( ! str_contains( $post->post_content, $delimiter ) ) {
-			return '';
-		}
+		if ( has_block( 'core/block', $post->post_content ) ) {
+			// A synced pattern can hold the Paywall, above or instead of one placed in the post, so cut at the
+			// first top-level block that holds one, as the subscriptions paywall does.
+			$blocks = parse_blocks( $post->post_content );
+			$teaser = null;
+			foreach ( $blocks as $index => $block ) {
+				$visited = array();
+				if ( self::blocks_hold( array( self::BLOCK_PAYWALL ), array( $block ), $visited ) ) {
+					$teaser = serialize_blocks( array_slice( $blocks, 0, $index ) );
+					break;
+				}
+			}
+			if ( null === $teaser ) {
+				return '';
+			}
+		} else {
+			// Split on the same delimiter the subscriptions paywall splits on, so the
+			// teaser we summarize is the one the front end actually serves.
+			$delimiter = '<!-- wp:' . self::BLOCK_PAYWALL . ' /-->';
+			if ( ! str_contains( $post->post_content, $delimiter ) ) {
+				return '';
+			}
 
-		$teaser = strstr( $post->post_content, $delimiter, true );
+			$teaser = strstr( $post->post_content, $delimiter, true );
+		}
 
 		// Callers summarize this without rendering it, so a block that withholds
 		// its own content at render time would publish here as plain text.
@@ -142,6 +160,60 @@ class Content_Gate {
 		}
 
 		return $teaser;
+	}
+
+	/**
+	 * Whether block markup holds one of the given blocks inside the synced patterns it references.
+	 *
+	 * @since 0.16.0
+	 *
+	 * @param string[] $block_names Full block names.
+	 * @param string   $content     Block markup.
+	 * @return bool
+	 */
+	private static function patterns_hold( array $block_names, $content ) {
+		if ( ! has_block( 'core/block', $content ) ) {
+			return false;
+		}
+
+		$visited = array();
+		return self::blocks_hold( $block_names, parse_blocks( $content ), $visited );
+	}
+
+	/**
+	 * Whether parsed blocks hold one of the given blocks, directly or inside the synced patterns they reference.
+	 *
+	 * Patterns are followed whatever their status, so a gate in a draft pattern errs toward withholding.
+	 *
+	 * @since 0.16.0
+	 *
+	 * @param string[] $block_names Full block names.
+	 * @param array    $blocks      Parsed blocks.
+	 * @param array    $visited     Pattern IDs already searched, keyed by ID, so reference loops end.
+	 * @return bool
+	 */
+	private static function blocks_hold( array $block_names, array $blocks, array &$visited ) {
+		foreach ( $blocks as $block ) {
+			$name = $block['blockName'] ?? null;
+			if ( in_array( $name, $block_names, true ) ) {
+				return true;
+			}
+
+			$ref = 'core/block' === $name ? (int) ( $block['attrs']['ref'] ?? 0 ) : 0;
+			if ( $ref && ! isset( $visited[ $ref ] ) ) {
+				$visited[ $ref ] = true;
+				$pattern         = get_post( $ref );
+				if ( $pattern instanceof \WP_Post && 'wp_block' === $pattern->post_type && self::blocks_hold( $block_names, parse_blocks( $pattern->post_content ), $visited ) ) {
+					return true;
+				}
+			}
+
+			if ( ! empty( $block['innerBlocks'] ) && self::blocks_hold( $block_names, $block['innerBlocks'], $visited ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

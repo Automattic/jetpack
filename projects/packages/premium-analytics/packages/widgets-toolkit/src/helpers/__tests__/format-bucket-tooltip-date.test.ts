@@ -35,10 +35,10 @@ describe( 'formatBucketTooltipDate', () => {
 			'September 21, 2026',
 		],
 		[
-			'keeps a month on its start date',
+			'names a whole month by its month and year',
 			{ date: at( '2026-09-01T00:00:00' ), endDate: at( '2026-09-30T23:59:59' ) },
 			'month' as const,
-			'September 1, 2026',
+			'September 2026',
 		],
 		[
 			'names the days of a month the range cuts',
@@ -60,6 +60,14 @@ describe( 'formatBucketTooltipDate', () => {
 		],
 	] )( '%s', ( _name, datum, resolution, expected ) => {
 		expect( formatBucketTooltipDate( datum, resolution ) ).toBe( expected );
+	} );
+
+	it( 'abbreviates the months of a span in its compact form', () => {
+		const datum = { date: at( '2026-10-29T00:00:00' ), endDate: at( '2026-11-01T23:59:59' ) };
+
+		expect( formatBucketTooltipDate( datum, 'day', undefined, 'compact' ) ).toBe(
+			`Oct 29${ SEP }Nov 1, 2026`
+		);
 	} );
 
 	it( 'names the days of a quarter the range cuts to one whole month', () => {

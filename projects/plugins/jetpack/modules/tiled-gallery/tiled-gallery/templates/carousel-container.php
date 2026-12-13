@@ -17,7 +17,7 @@ $extra = wp_json_encode( $this->get_container_extra_data(), JSON_HEX_TAG | JSON_
 ?>
 <div
 	class="tiled-gallery type-<?php echo esc_html( $this->type ); ?> tiled-gallery-unresized"
-	data-original-width="<?php echo esc_attr( Jetpack_Tiled_Gallery::get_content_width() ); ?>"
+	data-original-width="<?php echo esc_attr( Jetpack_Tiled_Gallery::get_content_width() ); // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version. ?>"
 	<?php if ( isset( $extra ) ) : ?>
 data-carousel-extra='<?php echo esc_attr( $extra ); ?>'
 	<?php endif; ?>

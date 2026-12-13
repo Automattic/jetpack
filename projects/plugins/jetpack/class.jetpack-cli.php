@@ -19,6 +19,7 @@ use Automattic\Jetpack\Sync\Modules;
 use Automattic\Jetpack\Sync\Queue;
 use Automattic\Jetpack\Sync\Settings;
 use Automattic\Jetpack\Waf\Brute_Force_Protection\Brute_Force_Protection_Shared_Functions;
+use Automattic\Jetpack\Waf\Waf_Multisite;
 
 if ( ! class_exists( 'WP_CLI_Command' ) ) {
 	return;
@@ -675,6 +676,10 @@ class Jetpack_CLI extends WP_CLI_Command {
 		}
 		switch ( $action ) {
 			case 'allow':
+				if ( class_exists( Waf_Multisite::class ) && Waf_Multisite::is_shared() && get_current_blog_id() !== (int) get_main_site_id() ) {
+					WP_CLI::error( Waf_Multisite::get_site_error() );
+				}
+
 				$allow  = array();
 				$new_ip = $args[1];
 
@@ -734,8 +739,11 @@ class Jetpack_CLI extends WP_CLI_Command {
 				 */
 				if ( isset( $args[1] ) && 'clear' === $args[1] ) {
 					if ( ! empty( $allow ) ) {
-						$allow = array();
-						Brute_Force_Protection_Shared_Functions::save_allow_list( $allow ); // @todo Need to update function name in the Protect module.
+						$allow  = array();
+						$result = Brute_Force_Protection_Shared_Functions::save_allow_list( $allow ); // @todo Need to update function name in the Protect module.
+						if ( is_wp_error( $result ) ) {
+							WP_CLI::error( $result );
+						}
 						WP_CLI::success( __( 'Cleared all IPs from the always allow list.', 'jetpack' ) );
 					} else {
 						WP_CLI::line( __( 'Always allow list is empty.', 'jetpack' ) );
@@ -1371,6 +1379,7 @@ class Jetpack_CLI extends WP_CLI_Command {
 
 			// Clear sitemap-related transients
 			delete_transient( 'jetpack_news_sitemap_xml' );
+			delete_transient( 'jetpack_news_sitemap_xml_v2' );
 			delete_transient( 'jetpack-sitemap-state-lock' );
 			WP_CLI::success( __( 'Purged all sitemap data and cleared sitemap transients.', 'jetpack' ) );
 		}

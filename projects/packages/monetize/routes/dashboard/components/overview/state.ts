@@ -9,6 +9,8 @@ export interface OverviewState {
 	hasSimplePayments: boolean;
 	/** The payments fee, as a fraction, the upgrade brings. */
 	upgradeCommission: number;
+	/** Where the fee's upgrade link goes, when not the page's upgrade link. */
+	feeUpgradeUrl: string;
 }
 
 const NONE: OverviewState = {
@@ -16,6 +18,7 @@ const NONE: OverviewState = {
 	isWordAdsActive: false,
 	hasSimplePayments: false,
 	upgradeCommission: 0,
+	feeUpgradeUrl: '',
 };
 
 /**

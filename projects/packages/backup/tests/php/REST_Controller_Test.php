@@ -9,9 +9,9 @@
 // order to ensure that the specific version of this file always get loaded. Otherwise, Jetpack autoloader might decide
 // to load an older/newer version of the class (if, for example, both the standalone and bundled versions of the plugin
 // are installed, or in some other cases).
-namespace Automattic\Jetpack\Backup\V0005;
+namespace Automattic\Jetpack\Backup\V0006;
 
-use Automattic\Jetpack\Backup\V0005\REST\Wpcom_Request_Mock;
+use Automattic\Jetpack\Backup\V0006\REST\Wpcom_Request_Mock;
 use Automattic\Jetpack\Connection\Rest_Authentication as Connection_Rest_Authentication;
 use Automattic\Jetpack\Connection\Utils as Connection_Utils;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -92,7 +92,7 @@ class REST_Controller_Test extends TestCase {
 		$this->was_using_ext_object_cache = wp_using_ext_object_cache();
 
 		// Register REST routes.
-		add_action( 'rest_api_init', array( 'Automattic\\Jetpack\\Backup\\V0005\\REST_Controller', 'register_rest_routes' ) );
+		add_action( 'rest_api_init', array( 'Automattic\\Jetpack\\Backup\\V0006\\REST_Controller', 'register_rest_routes' ) );
 
 		do_action( 'rest_api_init' );
 	}
@@ -501,31 +501,15 @@ class REST_Controller_Test extends TestCase {
 
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 
-		$_GET['_for']      = 'jetpack';
-		$_GET['token']     = $token;
-		$_GET['timestamp'] = $timestamp;
-		$_GET['nonce']     = $nonce;
-		$_GET['body-hash'] = $body_hash;
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					array(
-						$token,
-						$timestamp,
-						$nonce,
-						$body_hash,
-						'POST',
-						'anything.example',
-						'80',
-						'',
-					)
-				) . "\n",
-				'blogtoken',
-				true
-			)
-		);
+		$_GET['_for']            = 'jetpack';
+		$_GET['token']           = $token;
+		$_GET['timestamp']       = $timestamp;
+		$_GET['nonce']           = $nonce;
+		$_GET['body-hash']       = $body_hash;
+		$_SERVER['HTTP_HOST']    = 'anything.example';
+		$_SERVER['REQUEST_URI']  = '/?' . http_build_query( array_diff_key( $_GET, array( 'signature' => true ) ) );
+		$_GET['signature']       = ( new \Jetpack_Signature( strtok( $_GET['token'], ':' ) . '.blogtoken', 0 ) )->sign_request( $_GET['token'], (int) $_GET['timestamp'], $_GET['nonce'], $_GET['body-hash'], 'POST', 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'], null, false );
+		$_SERVER['REQUEST_URI'] .= '&signature=' . rawurlencode( $_GET['signature'] );
 
 		$jp_connection_auth = Connection_Rest_Authentication::init();
 		$jp_connection_auth->wp_rest_authenticate( false );

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/el
 import { useSearch } from '@wordpress/route';
 import { Tabs } from '@wordpress/ui';
 import NewsletterPage, { type NewsletterTab } from '../../_inc/components/newsletter-page';
+import OwnerEmailNotice from '../../_inc/components/owner-email-notice';
 import ConnectionGate from '../../_inc/subscribers/components/connection-gate';
 import SubscribersBody from '../../_inc/subscribers/components/subscribers-body';
 import { queryClient } from '../../_inc/subscribers/lib/query-client';
@@ -211,6 +212,7 @@ const Stage = () => {
 							contentHasPadding={ activeTab !== 'subscribers' }
 							hideFooter={ activeTab === 'subscribers' }
 						>
+							{ canManageSubscribers && activeTab !== 'overview' ? <OwnerEmailNotice /> : null }
 							{ subscribersEnabled ? (
 								<>
 									{ overviewEnabled ? (

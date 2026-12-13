@@ -19,26 +19,32 @@ import { getVideoPressUrl } from '../../../../../lib/url';
 import type { VideoControlProps } from '../../types';
 import type { ReactElement } from 'react';
 
+type ChaptersControlProps = VideoControlProps & {
+	// The description the modal starts from instead of the attribute's; null disables it.
+	description: string | null;
+};
+
 /**
  * The toolbar button and its modal, once the chapters editor is known to be
  * enabled. Split from the exported gate below so none of these hooks run —
  * and the lazy modal chunk is never requested — for gated-off users.
  *
- * @param {VideoControlProps} props - Component props.
+ * @param {ChaptersControlProps} props - Component props.
  * @return {ReactElement}      The chapters block control.
  */
 function ChaptersControlEnabled( {
 	attributes,
 	setAttributes,
-}: VideoControlProps ): ReactElement | null {
-	const { guid, id, description, isPrivate, title } = attributes;
+	description,
+}: ChaptersControlProps ): ReactElement | null {
+	const { guid, id, isPrivate, title } = attributes;
 	const [ isModalOpen, setIsModalOpen ] = useState( false );
 	const invalidateResolution = useDispatch( coreStore ).invalidateResolution;
 	/*
 	 * The modal needs the guid (item fetch, track sync, preview) AND the
 	 * attachment id (the description meta POST).
 	 */
-	const isAvailable = !! guid && !! id;
+	const isAvailable = !! guid && !! id && typeof description === 'string';
 
 	const onSaved = useCallback(
 		( nextDescription: string ) => {
@@ -72,7 +78,7 @@ function ChaptersControlEnabled( {
 					isOpen
 					guid={ guid }
 					attachmentId={ id }
-					description={ description ?? '' }
+					description={ description }
 					title={ title }
 					isPrivate={ isPrivate }
 					onClose={ () => setIsModalOpen( false ) }
@@ -91,10 +97,10 @@ function ChaptersControlEnabled( {
  * editor through `videoPressEditorState`), which defaults to off — the whole
  * control, modal included, is absent until a site opts in.
  *
- * @param {VideoControlProps} props - Component props.
+ * @param {ChaptersControlProps} props - Component props.
  * @return {ReactElement}      ChaptersControl block control, or null when the chapters editor is disabled.
  */
-export default function ChaptersControl( props: VideoControlProps ): ReactElement | null {
+export default function ChaptersControl( props: ChaptersControlProps ): ReactElement | null {
 	if ( ! isChaptersEditorEnabled() ) {
 		return null;
 	}

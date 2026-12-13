@@ -1,18 +1,13 @@
 /**
  * External dependencies
  */
-import { store as coreStore, type Settings } from '@wordpress/core-data';
-import { useSelect } from '@wordpress/data';
+import { getScriptData } from '@automattic/jetpack-script-data';
 
 /**
- * Read the site URL from the core site settings, which the route guards start loading via
- * `ensureCoreSettingsReady()`. Callers must handle undefined: the record may still be loading,
- * and the settings read requires `manage_options`.
+ * The site's home URL, as the dashboard page carries it; undefined on a page without it.
+ *
+ * @return The home URL.
  */
 export function useSiteHomeUrl(): string | undefined {
-	return useSelect( select => {
-		const settings = select( coreStore ).getEntityRecord( 'root', 'site' ) as Settings | undefined;
-
-		return settings?.url || undefined;
-	}, [] );
+	return getScriptData()?.premium_analytics?.home_url || undefined;
 }

@@ -1,14 +1,11 @@
 import getRedirectUrl from '@automattic/jetpack-components/tools/jp-redirect';
-import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { __ } from '@wordpress/i18n';
-import { Button, ButtonLink, Card, Notice, Stack, Text } from '@wordpress/ui';
-import { useCallback } from 'react';
-import { getPageData, getSectionState } from '../../data/state';
+import { ButtonLink, Card, Notice, Stack, Text } from '@wordpress/ui';
+import { getPageData } from '../../data/state';
 import { trackAdsEvent } from '../../data/tracking';
-import { useAdsAccount, useJoinWordAds } from '../../data/wordads';
+import { useAdsAccount } from '../../data/wordads';
 import type { UnsafeReason } from '../../data/wordads';
-
-type OpenTab = ( next: string ) => void;
+import type { ReactNode } from 'react';
 
 const UNSAFE_MESSAGES: Record< UnsafeReason, () => string > = {
 	mature: () =>
@@ -30,6 +27,17 @@ const UNSAFE_MESSAGES: Record< UnsafeReason, () => string > = {
 };
 
 const trackUpgradeClick = () => trackAdsEvent( 'upgrade_click' );
+
+/**
+ * What a plan with ads lets the site do, for the cards that start ads.
+ *
+ * @return The text.
+ */
+export const START_TEXT = () =>
+	__(
+		'Top ad suppliers bid against each other to show their ads on your site, maximizing your revenue. Your plan lets you start right away, with no review.',
+		'jetpack-monetize'
+	);
 
 /**
  * Why WordPress.com won't serve ads on the site, if it says so.
@@ -58,33 +66,22 @@ export function UnsafeNotice() {
 }
 
 /**
- * What a plan with ads brings, and the way to it.
+ * A card that offers the next step toward showing ads.
  *
+ * @param props          - Component props.
+ * @param props.title    - The card's heading.
+ * @param props.children - The message and its action.
  * @return The card.
  */
-export function UpsellCard() {
-	const { upgradeUrl } = getPageData();
-
+export function PromptCard( { title, children }: { title: string; children: ReactNode } ) {
 	return (
 		<Card.Root>
 			<Card.Header>
-				<Card.Title render={ <h2 /> }>
-					{ __( 'Upgrade and start earning', 'jetpack-monetize' ) }
-				</Card.Title>
+				<Card.Title render={ <h2 /> }>{ title }</Card.Title>
 			</Card.Header>
 			<Card.Content>
 				<Stack direction="column" gap="md" align="start">
-					<Text>
-						{ __(
-							'Make money each time someone visits your site by displaying ads on all your posts and pages.',
-							'jetpack-monetize'
-						) }
-					</Text>
-					{ upgradeUrl && (
-						<ButtonLink variant="solid" href={ upgradeUrl } onClick={ trackUpgradeClick }>
-							{ __( 'Upgrade', 'jetpack-monetize' ) }
-						</ButtonLink>
-					) }
+					{ children }
 				</Stack>
 			</Card.Content>
 		</Card.Root>
@@ -92,80 +89,32 @@ export function UpsellCard() {
 }
 
 /**
- * The way to start showing ads with a plan that includes them: joining on Simple (owner only), the Settings switch once joined or elsewhere.
+ * What a plan with ads brings, and the way to it.
  *
- * @param props         - Component props.
- * @param props.openTab - Opens another of the page's tabs.
+ * @param props                - Component props.
+ * @param props.onUpgradeClick - Records the upgrade click.
  * @return The card.
  */
-export function StartCard( { openTab }: { openTab: OpenTab } ) {
-	const canJoin = Boolean(
-		getSectionState< { canJoinWordAds?: boolean } >( 'ads' )?.canJoinWordAds
-	);
-	const { data: account } = useAdsAccount();
-	const join = useJoinWordAds();
-	// A Simple site that joined and then switched ads off turns them back on in Settings.
-	const mustJoin = isSimpleSite() && ! account?.approved;
-
-	const onSetUp = useCallback( () => {
-		trackAdsEvent( 'setup_click' );
-		openTab( 'settings' );
-	}, [ openTab ] );
-	// Joining approves the site; Settings is where it then turns ads on.
-	const onJoin = useCallback( () => {
-		join.mutate( undefined, {
-			onSuccess: () => {
-				trackAdsEvent( 'join' );
-				openTab( 'settings' );
-			},
-		} );
-	}, [ join, openTab ] );
+export function UpsellCard( {
+	onUpgradeClick = trackUpgradeClick,
+}: {
+	onUpgradeClick?: () => void;
+} ) {
+	const { upgradeUrl } = getPageData();
 
 	return (
-		<Card.Root>
-			<Card.Header>
-				<Card.Title render={ <h2 /> }>
-					{ mustJoin
-						? __( 'Join WordAds', 'jetpack-monetize' )
-						: __( 'Start earning from ads', 'jetpack-monetize' ) }
-				</Card.Title>
-			</Card.Header>
-			<Card.Content>
-				<Stack direction="column" gap="md" align="start">
-					<Text>
-						{ __(
-							'Top ad suppliers bid against each other to show their ads on your site, maximizing your revenue. Your plan lets you start right away, with no review.',
-							'jetpack-monetize'
-						) }
-					</Text>
-					{ join.isError && (
-						<Notice.Root intent="error">
-							<Notice.Description>
-								{ join.error.message ||
-									__( 'Your site could not join. Please try again.', 'jetpack-monetize' ) }
-							</Notice.Description>
-						</Notice.Root>
-					) }
-					{ mustJoin && ! canJoin && (
-						<Text>{ __( 'Only the site owner can join WordAds.', 'jetpack-monetize' ) }</Text>
-					) }
-					{ mustJoin && canJoin && (
-						<Button
-							variant="solid"
-							onClick={ onJoin }
-							loading={ join.isPending }
-							disabled={ join.isPending || ! account || Boolean( account.unsafe ) }
-						>
-							{ __( 'Join WordAds', 'jetpack-monetize' ) }
-						</Button>
-					) }
-					{ ! mustJoin && (
-						<Button variant="solid" onClick={ onSetUp }>
-							{ __( 'Turn on ads', 'jetpack-monetize' ) }
-						</Button>
-					) }
-				</Stack>
-			</Card.Content>
-		</Card.Root>
+		<PromptCard title={ __( 'Upgrade and start earning', 'jetpack-monetize' ) }>
+			<Text>
+				{ __(
+					'Make money each time someone visits your site by displaying ads on all your posts and pages.',
+					'jetpack-monetize'
+				) }
+			</Text>
+			{ upgradeUrl && (
+				<ButtonLink variant="solid" href={ upgradeUrl } onClick={ onUpgradeClick }>
+					{ __( 'Upgrade', 'jetpack-monetize' ) }
+				</ButtonLink>
+			) }
+		</PromptCard>
 	);
 }

@@ -349,6 +349,11 @@ class Contact_Form_Test extends BaseTestCase {
 		remove_all_filters( 'wp_mail' );
 		remove_all_filters( 'grunion_still_email_spam' );
 		remove_all_filters( 'jetpack_contact_form_is_spam' );
+		remove_shortcode( 'lab_marker' );
+		remove_all_filters( 'wp_kses_allowed_html' );
+		remove_filter( 'jetpack_forms_enable_ajax_submission', '__return_true' );
+		remove_filter( 'jetpack_forms_enable_ajax_submission', '__return_false' );
+		$_GET = array();
 
 		// Reset the forms array
 		Contact_Form::$forms        = array();
@@ -372,6 +377,26 @@ class Contact_Form_Test extends BaseTestCase {
 				$_POST[ $prefix . '-' . $key ] = $val;
 			}
 		}
+	}
+
+	/**
+	 * Test a form with no fields shows the default fields, with a Subject field when show_subject is yes.
+	 */
+	public function test_form_without_fields_shows_the_default_fields() {
+		$labels = static function ( Contact_Form $form ): array {
+			return array_values(
+				array_map(
+					static function ( $field ) {
+						return $field->get_attribute( 'label' );
+					},
+					$form->fields
+				)
+			);
+		};
+
+		$this->assertSame( array( 'Name', 'Email', 'Website', 'Message' ), $labels( new Contact_Form( array() ) ) );
+		$this->assertSame( array( 'Name', 'Email', 'Website', 'Subject', 'Message' ), $labels( new Contact_Form( array( 'show_subject' => 'yes' ) ) ) );
+		$this->assertSame( array( 'name', 'email', 'url', 'subject', 'textarea' ), array_column( Contact_Form::get_default_fields( true ), 'type' ) );
 	}
 
 	/**
@@ -505,7 +530,7 @@ class Contact_Form_Test extends BaseTestCase {
 		// Test value with brackets (should be escaped)
 		$bracket_value = 'This is a [test] with brackets';
 		$result        = Contact_Form::escape_and_sanitize_field_value( $bracket_value );
-		$this->assertEquals( 'This is a &#91;test&#93; with brackets', $result );
+		$this->assertEquals( 'This is a &#x5b;test&#x5d; with brackets', $result );
 
 		// Test value with HTML (should be stripped)
 		$html_value = 'This has <strong>HTML</strong> tags';
@@ -4605,6 +4630,67 @@ class Contact_Form_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Test reconcile_content_destinations drops mailing-list targets for an unauthorized author
+	 * while leaving the integration enabled, so subscribers only reach the default list.
+	 *
+	 * @dataProvider provide_mailing_list_targets
+	 *
+	 * @param string $integration Form attribute holding the integration settings.
+	 * @param array  $targets     List-target keys and values set in the form content.
+	 */
+	#[DataProvider( 'provide_mailing_list_targets' )]
+	public function test_reconcile_content_destinations_drops_mailing_list_targets_for_unauthorized_author( $integration, $targets ) {
+		$form = $this->make_form_with_source(
+			array( $integration => array_merge( array( 'enabledForForm' => true ), $targets ) ),
+			$this->create_post_for_role( 'contributor' )
+		);
+
+		$this->invoke_reconcile_content_destinations( $form );
+
+		$this->assertSame( array( 'enabledForForm' => true ), $form->attributes[ $integration ] );
+	}
+
+	/**
+	 * Test reconcile_content_destinations keeps mailing-list targets for an admin author.
+	 *
+	 * @dataProvider provide_mailing_list_targets
+	 *
+	 * @param string $integration Form attribute holding the integration settings.
+	 * @param array  $targets     List-target keys and values set in the form content.
+	 */
+	#[DataProvider( 'provide_mailing_list_targets' )]
+	public function test_reconcile_content_destinations_keeps_mailing_list_targets_for_capable_author( $integration, $targets ) {
+		$attributes = array_merge( array( 'enabledForForm' => true ), $targets );
+		$form       = $this->make_form_with_source(
+			array( $integration => $attributes ),
+			$this->create_post_for_role( 'administrator' )
+		);
+
+		$grant = function ( $allcaps ) {
+			$allcaps['manage_options'] = true;
+			return $allcaps;
+		};
+		add_filter( 'user_has_cap', $grant );
+		$this->invoke_reconcile_content_destinations( $form );
+		remove_filter( 'user_has_cap', $grant );
+
+		$this->assertSame( $attributes, $form->attributes[ $integration ] );
+	}
+
+	/**
+	 * Mailing-list targets a form's content can set.
+	 *
+	 * @return array
+	 */
+	public static function provide_mailing_list_targets() {
+		return array(
+			'MailPoet list id'      => array( 'mailpoet', array( 'listId' => '3' ) ),
+			'MailPoet list name'    => array( 'mailpoet', array( 'listName' => 'Staff' ) ),
+			'Hostinger Reach group' => array( 'hostingerReach', array( 'groupName' => 'Staff' ) ),
+		);
+	}
+
+	/**
 	 * Test reconcile_content_destinations keeps destinations and migrates postToUrl
 	 * when the source post author may configure them.
 	 */
@@ -4642,6 +4728,70 @@ class Contact_Form_Test extends BaseTestCase {
 		// postToUrl is migrated into the webhooks collection, so both entries survive.
 		$this->assertCount( 2, $form->attributes['webhooks'], 'Configured webhook and migrated postToUrl should remain.' );
 		$this->assertSame( array( 'organizationId' => '12345' ), $form->attributes['salesforceData'], 'salesforceData should be preserved.' );
+	}
+
+	/**
+	 * Test a JWT's destinations follow its signed source, not a posted form id naming an admin's post.
+	 *
+	 * @dataProvider provide_jwt_source_signing
+	 * @param bool $sign_source       Whether the token carries the admin post as its signed source.
+	 * @param bool $expect_honored    Whether the destinations should survive reconciliation.
+	 */
+	#[DataProvider( 'provide_jwt_source_signing' )]
+	public function test_jwt_destinations_require_a_signed_source( $sign_source, $expect_honored ) {
+		$admin_post_id = $this->create_post_for_role( 'administrator' );
+		$grant         = function ( $allcaps ) {
+			$allcaps['manage_options'] = true;
+			return $allcaps;
+		};
+		$secret        = function () {
+			return 'test-forms-secret';
+		};
+		add_filter( 'user_has_cap', $grant );
+		add_filter( 'jetpack_forms_secret_jwt', $secret );
+
+		$payload = array(
+			'attributes' => array(
+				'postToUrl' => array(
+					'url'     => 'https://example.com/post',
+					'enabled' => true,
+				),
+			),
+			'content'    => '',
+			'hash'       => 'hash',
+		);
+		if ( $sign_source ) {
+			$payload['source'] = array(
+				'source_id'   => $admin_post_id,
+				'source_type' => 'single',
+			);
+		}
+		$jwt = \Automattic\Jetpack\JWT::encode( $payload, hash_hkdf( 'sha256', 'test-forms-secret', 32, 'jetpack-forms-jwt-hmac-v2' ) );
+
+		$_POST['contact-form-id'] = (string) $admin_post_id;
+		try {
+			$form = Contact_Form::get_instance_from_jwt( $jwt, true );
+			$this->invoke_reconcile_content_destinations( $form );
+
+			$this->assertSame( $admin_post_id, (int) $form->get_source()->get_id() );
+			$this->assertSame( $expect_honored, ! empty( $form->attributes['webhooks'] ) );
+		} finally {
+			unset( $_POST['contact-form-id'] );
+			remove_filter( 'user_has_cap', $grant );
+			remove_filter( 'jetpack_forms_secret_jwt', $secret );
+		}
+	}
+
+	/**
+	 * Data provider for test_jwt_destinations_require_a_signed_source.
+	 *
+	 * @return array
+	 */
+	public static function provide_jwt_source_signing() {
+		return array(
+			'legacy token without a source' => array( false, false ),
+			'token with a signed source'    => array( true, true ),
+		);
 	}
 
 	/**
@@ -4898,6 +5048,85 @@ class Contact_Form_Test extends BaseTestCase {
 				array( 'type' => 'url' ),
 				'',
 			),
+		);
+	}
+
+	/**
+	 * The post-submission summary must not let the_content's do_shortcode() run shortcodes a visitor submitted.
+	 *
+	 * @dataProvider data_provider_summary_modes
+	 *
+	 * @param bool $ajax Whether the no-reload (Interactivity) summary is enabled.
+	 */
+	#[DataProvider( 'data_provider_summary_modes' )]
+	public function test_submission_summary_does_not_run_submitted_shortcodes( $ajax ) {
+		add_shortcode( 'lab_marker', fn() => 'LAB_MARKER_RAN' );
+		add_filter( 'jetpack_forms_enable_ajax_submission', $ajax ? '__return_true' : '__return_false' );
+
+		$content = "[contact-field label='Name' type='name'/][contact-field label='Message' type='textarea'/][contact-field label='Website' type='url'/]";
+		$this->add_field_values(
+			array(
+				'name'    => 'NAME[lab_marker]',
+				'message' => 'MSG[lab_marker]',
+				'website' => 'https://example.com/[lab_marker]',
+			)
+		);
+		Contact_Form::parse( array(), $content );
+		$form = Contact_Form::$last;
+		$this->assertIsString( $form->process_submission() );
+		$feedback_id = end( Posts::init()->posts )->ID;
+
+		// Re-render the same form, so it gets the submitted form's ID and hash.
+		Contact_Form::$last          = null;
+		Contact_Form::$forms_context = array();
+		$_POST                       = array();
+		$_GET                        = array(
+			'contact-form-id'   => $form->get_attribute( 'id' ) . '[lab_marker]',
+			'contact-form-sent' => $feedback_id,
+			'contact-form-hash' => $form->hash,
+			'_wpnonce'          => wp_create_nonce( "contact-form-sent-{$feedback_id}" ),
+		);
+
+		$html = do_shortcode( Contact_Form::parse( array(), $content ) );
+
+		$this->assertStringContainsString( 'NAME&#x5b;lab_marker&#x5d;', $html, 'The summary should still show the submitted value.' );
+		$this->assertStringNotContainsString( 'LAB_MARKER_RAN', $html );
+	}
+
+	/**
+	 * A form re-rendered with the posted values (e.g. after a validation error) must not run their shortcodes either.
+	 */
+	public function test_rerendered_fields_do_not_run_submitted_shortcodes() {
+		add_shortcode( 'lab_marker', fn() => 'LAB_MARKER_RAN' );
+		// do_shortcode() runs shortcodes in an attribute only when post HTML allows the element, as some themes do for <input>.
+		add_filter( 'wp_kses_allowed_html', fn( $tags, $context ) => 'post' === $context ? $tags + array( 'input' => array( 'value' => true ) ) : $tags, 10, 2 );
+		$this->add_field_values(
+			array(
+				'name'    => 'NAME[lab_marker]',
+				'email'   => 'EMAIL[lab_marker]@example.com',
+				'website' => 'https://example.com/[lab_marker]',
+				'subject' => 'SUBJECT[lab_marker]',
+				'secret'  => 'HIDDEN[lab_marker]',
+				'message' => 'MSG[lab_marker]',
+				'rating'  => '[lab_marker]',
+			)
+		);
+
+		$html = do_shortcode( Contact_Form::parse( array(), "[contact-field label='Name' type='name'/][contact-field label='Email' type='email'/][contact-field label='Website' type='url'/][contact-field label='Subject' type='text'/][contact-field label='Secret' type='hidden'/][contact-field label='Message' type='textarea'/][contact-field label='Rating' type='slider'/]" ) );
+
+		$this->assertStringContainsString( 'NAME&#x5b;lab_marker&#x5d;', $html, 'The field should still hold the posted value.' );
+		$this->assertStringNotContainsString( 'LAB_MARKER_RAN', $html );
+	}
+
+	/**
+	 * Data provider for the post-submission summary modes.
+	 *
+	 * @return array[]
+	 */
+	public static function data_provider_summary_modes() {
+		return array(
+			'no-reload summary' => array( true ),
+			'classic summary'   => array( false ),
 		);
 	}
 

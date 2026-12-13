@@ -1,35 +1,69 @@
-import { __, sprintf } from '@wordpress/i18n';
+import { formatNumber } from '@automattic/number-formatters';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import type { SubscribersFilter } from '../data/types';
+
+type FilterField = {
+	label: string;
+	elements: Array< { label: string; value: SubscribersFilter } >;
+};
+
+/**
+ * The list's filterable fields, keyed by DataViews field id, with the label of each filter value.
+ *
+ * @return Field labels and their filter values.
+ */
+export function getFilterLabels(): Record<
+	'plan' | 'subscription_status' | 'source',
+	FilterField
+> {
+	return {
+		plan: {
+			label: __( 'Subscription type', 'jetpack-newsletter' ),
+			elements: [
+				{ label: __( 'Paid', 'jetpack-newsletter' ), value: 'paid' },
+				{ label: __( 'Comp', 'jetpack-newsletter' ), value: 'comp' },
+				{ label: __( 'Free', 'jetpack-newsletter' ), value: 'free' },
+			],
+		},
+		subscription_status: {
+			label: __( 'Email subscription', 'jetpack-newsletter' ),
+			elements: [
+				{ label: __( 'Subscribed', 'jetpack-newsletter' ), value: 'email_subscriber' },
+				{ label: __( 'Not subscribed', 'jetpack-newsletter' ), value: 'reader_subscriber' },
+				{ label: __( 'Not confirmed', 'jetpack-newsletter' ), value: 'unconfirmed_subscriber' },
+				{
+					label: __( 'Not sending (any reason)', 'jetpack-newsletter' ),
+					value: 'blocked_subscriber',
+				},
+			],
+		},
+		source: {
+			label: __( 'Source', 'jetpack-newsletter' ),
+			elements: [ { label: __( 'Imported', 'jetpack-newsletter' ), value: 'imported' } ],
+		},
+	};
+}
 
 /**
  * Describe one list filter the way the table's filter chip reads, e.g. "Subscription type is
- * Paid". Uses the same labels as the table's fields.
+ * Paid".
  *
  * @param filter - Filter value.
  * @return Description, or null for `all` and unknown values.
  */
 export function describeFilter( filter: SubscribersFilter | string ): string | null {
-	const type = __( 'Subscription type', 'jetpack-newsletter' );
-	const status = __( 'Email subscription', 'jetpack-newsletter' );
-	const labels: Record< string, [ string, string ] > = {
-		paid: [ type, __( 'Paid', 'jetpack-newsletter' ) ],
-		comp: [ type, __( 'Comp', 'jetpack-newsletter' ) ],
-		free: [ type, __( 'Free', 'jetpack-newsletter' ) ],
-		email_subscriber: [ status, __( 'Subscribed', 'jetpack-newsletter' ) ],
-		reader_subscriber: [ status, __( 'Not subscribed', 'jetpack-newsletter' ) ],
-		unconfirmed_subscriber: [ status, __( 'Not confirmed', 'jetpack-newsletter' ) ],
-		blocked_subscriber: [ status, __( 'Not sending (any reason)', 'jetpack-newsletter' ) ],
-	};
-	const label = labels[ filter ];
-	if ( ! label ) {
-		return null;
+	for ( const field of Object.values( getFilterLabels() ) ) {
+		const element = field.elements.find( ( { value } ) => value === filter );
+		if ( element ) {
+			return sprintf(
+				// translators: %1$s: field name, e.g. "Subscription type". %2$s: value, e.g. "Paid".
+				__( '%1$s is %2$s', 'jetpack-newsletter' ),
+				field.label,
+				element.label
+			);
+		}
 	}
-	return sprintf(
-		// translators: %1$s: field name, e.g. "Subscription type". %2$s: value, e.g. "Paid".
-		__( '%1$s is %2$s', 'jetpack-newsletter' ),
-		label[ 0 ],
-		label[ 1 ]
-	);
+	return null;
 }
 
 /**
@@ -63,23 +97,56 @@ export function describeScope(
 }
 
 /**
- * What narrows the list, for "not only the N that match your search": "search", "filter" or
- * "search and filter".
+ * The warning shown when "Remove all" is chosen while a search or filter is on. One whole
+ * sentence per case, so translators are not handed fragments to splice.
  *
  * @param filters - Active filters.
  * @param search  - Search term, or an empty string.
- * @return Localized noun phrase.
+ * @param count   - Number of subscribers that match.
+ * @return Localized sentence.
  */
 export function describeNarrowing(
 	filters: Array< SubscribersFilter | string >,
-	search: string
+	search: string,
+	count: number
 ): string {
 	const hasFilter = filters.some( filter => filter !== 'all' );
 	const hasSearch = !! search.trim();
+	const n = formatNumber( count );
 	if ( hasFilter && hasSearch ) {
-		return __( 'search and filter', 'jetpack-newsletter' );
+		return sprintf(
+			// translators: %s: number of matching subscribers.
+			_n(
+				'This removes everyone on your list, not only the %s that matches your search and filter.',
+				'This removes everyone on your list, not only the %s that match your search and filter.',
+				count,
+				'jetpack-newsletter'
+			),
+			n
+		);
 	}
-	return hasSearch ? __( 'search', 'jetpack-newsletter' ) : __( 'filter', 'jetpack-newsletter' );
+	if ( hasSearch ) {
+		return sprintf(
+			// translators: %s: number of matching subscribers.
+			_n(
+				'This removes everyone on your list, not only the %s that matches your search.',
+				'This removes everyone on your list, not only the %s that match your search.',
+				count,
+				'jetpack-newsletter'
+			),
+			n
+		);
+	}
+	return sprintf(
+		// translators: %s: number of matching subscribers.
+		_n(
+			'This removes everyone on your list, not only the %s that matches your filter.',
+			'This removes everyone on your list, not only the %s that match your filter.',
+			count,
+			'jetpack-newsletter'
+		),
+		n
+	);
 }
 
 /**
@@ -108,12 +175,14 @@ export function isPageSelected( pageIds: string[], selection: string[] ): boolea
 }
 
 /**
- * Normalize what the user typed in "Type N to confirm": commas, spaces and periods (thousands
- * separators) are dropped.
+ * Whether what the user typed in "Type N to confirm" is the count, either plain or the way the
+ * dialog displays it (with the locale's thousands separators).
  *
  * @param typed - Raw input.
- * @return Digits only.
+ * @param total - The count to confirm.
+ * @return True when the input matches.
  */
-export function normalizeTypedCount( typed: string ): string {
-	return typed.replace( /[\s,.'\u00a0\u202f]/g, '' );
+export function isTypedCountConfirmed( typed: string, total: number ): boolean {
+	const value = typed.trim();
+	return value === String( total ) || value === formatNumber( total );
 }

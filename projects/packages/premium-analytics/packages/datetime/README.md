@@ -133,6 +133,26 @@ const withTZ = dateToISOStringWithLocalTZ( new Date() );
 
 **Returns:** `string` - ISO string with timezone offset
 
+#### `calendarTimeZone( timeZone, now? )`
+
+The zone to hand a date picker for a site zone, with the moves of a day into and out of it.
+Runtimes whose `Intl` rejects a UTC offset get a whole-hour zone (`Etc/GMT±N`, or `UTC` for
+`+00:00`) on the site's date at `now`, so the picker shows the site's days and today. Everywhere
+else the zone passes through unchanged.
+
+```typescript
+const calendar = calendarTimeZone( '+05:30' );
+// <RangeCalendar timeZone={ calendar.timeZone } value={ { from: calendar.toCalendar( from ) } } />
+// onValueChange: ( _, day ) => calendar.fromCalendar( day ) // midnight of that day at +05:30
+```
+
+**Parameters:**
+
+- `timeZone`: `string` - The site's zone, an IANA name or a `±HH:MM` offset
+- `now` (optional): `number` - The instant "today" is read at, `Date.now()` by default
+
+**Returns:** `{ timeZone, toCalendar, fromCalendar }` - The zone to hand the picker, and the day moves into and out of it
+
 ### Comparison Range Calculations
 
 #### `getComparisonRangeFromPreset( reference, presetId, options? )`

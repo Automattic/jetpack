@@ -272,3 +272,37 @@ function wpcom_has_blog_sticker( $blog_sticker, $blog_id ) {
 	}
 	return false;
 }
+
+/**
+ * Whether the Monetize page loaded: from the Jetpack module on WoA, or from this package on Simple.
+ *
+ * @return bool
+ */
+function wpcom_is_monetize_page_loaded() {
+	// No leading backslash: has_action() matches the class name init() hooked with.
+	$dashboard = 'Automattic\\Jetpack\\Monetize\\Dashboard';
+	if ( ! class_exists( $dashboard ) ) {
+		return false;
+	}
+
+	// Simple's public API resolves flags before switching to the requested site, so ask again for this one.
+	if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
+		return method_exists( $dashboard, 'is_enabled' ) && $dashboard::is_enabled();
+	}
+
+	// Dashboard::init() hooks this on every host, so it tells whether the page loaded.
+	return false !== has_action( 'admin_menu', array( $dashboard, 'maybe_load_wp_build' ) );
+}
+
+/**
+ * The Monetize page's admin URL for a tab, where the page loaded.
+ *
+ * @param string $tab The tab's `?tab=` value; 'overview' opens the bare page.
+ * @return string The URL, or '' where the page didn't load.
+ */
+function wpcom_get_monetize_url( $tab ) {
+	if ( ! wpcom_is_monetize_page_loaded() || ! method_exists( \Automattic\Jetpack\Monetize\Dashboard::class, 'get_tab_url' ) ) {
+		return '';
+	}
+	return \Automattic\Jetpack\Monetize\Dashboard::get_tab_url( $tab );
+}

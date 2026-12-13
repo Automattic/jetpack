@@ -79,7 +79,7 @@ function PostViewsInner( { chartType }: PostViewsInnerProps ) {
 			...csv,
 			filenamePrefix: `post-${ postId }-views`,
 			range: { from: reportParams.from, to: reportParams.to },
-			status: { isLoading, isFetching, isError, isPlaceholderData },
+			status: { isLoading, isError, isPlaceholderData },
 		},
 	} );
 
@@ -111,6 +111,7 @@ function PostViewsInner( { chartType }: PostViewsInnerProps ) {
 					metrics={ metricTabs }
 					dataFormat={ HEADLINE_COUNT_FORMAT }
 					chartType={ chartType }
+					tickResolution={ period }
 					chartTitle={ getPostTypeCopy( postType ).views }
 					empty={ <ChartEmptyState /> }
 					hideSingleMetricLabel

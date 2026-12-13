@@ -215,7 +215,7 @@ describe( 'useRenderMessageItems', () => {
 		] );
 	} );
 
-	it( 'in per-network mode, uses the connection message and falls back to the site template', () => {
+	it( 'in per-network mode, sends an untouched connection empty so the server picks its template', () => {
 		mockUsePerNetworkCustomization.mockReturnValue( { isEnabled: true, toggle: jest.fn() } );
 		mockSelect(
 			[
@@ -229,7 +229,7 @@ describe( 'useRenderMessageItems', () => {
 
 		expect( result.current ).toEqual( [
 			{ connection_id: 'a', message: 'A', is_social_post: false },
-			{ connection_id: 'b', message: 'Site template', is_social_post: false },
+			{ connection_id: 'b', message: '', is_social_post: false },
 		] );
 	} );
 

@@ -247,8 +247,6 @@ class Connections_Post_Field {
 			$connection_overrides  = array();
 		}
 
-		$message_templates_enabled = $publicize && $publicize->has_paid_features();
-
 		$output_connections = array();
 		foreach ( $connections as $connection ) {
 			$output_connection = array();
@@ -256,11 +254,6 @@ class Connections_Post_Field {
 				if ( isset( $connection[ $property ] ) ) {
 					$output_connection[ $property ] = $connection[ $property ];
 				}
-			}
-
-			// Default `message` to the connection's own template when set
-			if ( $message_templates_enabled && ! empty( $output_connection['template'] ) ) {
-				$output_connection['message'] = $output_connection['template'];
 			}
 
 			// Merge per-connection overrides if global flag is enabled.

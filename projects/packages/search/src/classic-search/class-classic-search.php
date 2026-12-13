@@ -323,7 +323,8 @@ class Classic_Search {
 				);
 			}
 			// phpcs:enable WordPress.Security.NonceVerification.Recommended
-			$query->set( 'post_type', $post_types );
+			// An empty list makes do_search() 404 the query.
+			$query->set( 'post_type', array_values( array_intersect( $post_types, get_post_types( array( 'exclude_from_search' => false ) ) ) ) );
 		}
 	}
 
@@ -449,6 +450,12 @@ class Classic_Search {
 		}
 
 		$this->do_search( $query );
+
+		// do_search() 404s queries it refuses to run; returning $posts would let core run them instead.
+		if ( $query->is_404() ) {
+			do_action( 'jetpack_search_abort', 'search_refused_404', $query );
+			return array();
+		}
 
 		if ( ! is_array( $this->search_result ) ) {
 			do_action( 'jetpack_search_abort', 'no_search_results_array', $this->search_result );

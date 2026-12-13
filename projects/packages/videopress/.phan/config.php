@@ -40,6 +40,9 @@ return make_phan_config(
 			'tests/php/mocks/premium-content-subscription-service.php',
 			'tests/php/mocks/compatibility-premium-content-subscription-service.php',
 			'tests/php/mocks/class-jetpack-memberships.php',
+			'tests/php/mocks/wpcom-site-has-feature.php',
+			// Stands in for a runtime-only function the source calls behind function_exists().
+			'tests/php/mocks/jetpack-photon-url.php',
 		),
 		'exclude_file_regex' => array(
 			'build/',

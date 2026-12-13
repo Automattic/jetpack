@@ -216,6 +216,7 @@ class Error_Handler {
 		'signature_mismatch',        // Computed signature differs: wrong secret, or URL/body drift (domain change, proxy).
 		// Connection state problems (Manager::get_connection_owner, Connection_Health_Tests).
 		'invalid_connection_owner',  // The connection owner cannot be resolved: token missing or WP user deleted.
+		'connection_owner_not_admin', // The connection owner is no longer an administrator.
 		'xmlrpc_request_blocked',    // WP.com reached the site but the request was rejected (firewall, WAF, or server rule).
 		'wpcom_ssl_verification_failed',   // WP.com could not verify the site's SSL certificate when connecting to it (expired, self-signed, or incomplete chain).
 	);
@@ -358,6 +359,10 @@ class Error_Handler {
 						continue;
 					}
 
+					if ( 'connection_owner_not_admin' === $error_code && ! $this->is_current_non_admin_owner( $user_id, $owner_id ) ) {
+						continue;
+					}
+
 					$audience = $this->classify_error_audience( $user_id, $owner_id );
 
 					// A viewer is only ever shown errors for: their own user connection, the
@@ -410,16 +415,21 @@ class Error_Handler {
 
 						// WordPress.com can still refuse a claim the site can't predict, so takeovers say "can", not "will".
 						$viewer_can_take_slot = $viewer_can_connect && $this->can_take_owner_slot( $manager, $viewer_id, $is_transferable );
-						// A deleted owner can never reconnect, so the copy offers no "instead".
-						$owner_deleted = $owner_id > 0 && ! get_userdata( $owner_id );
-						$lead          = $owner_deleted
-							? __( "The connection owner's user account no longer exists on this site.", 'jetpack-connection' )
-							: self::get_owner_reconnect_message( $owner_name );
+						// A deleted or demoted owner can't fix it by reconnecting, so the copy offers no "instead".
+						$owner_deleted   = $owner_id > 0 && ! get_userdata( $owner_id );
+						$owner_not_admin = 'connection_owner_not_admin' === $error_code;
+						if ( $owner_deleted ) {
+							$lead = __( "The connection owner's user account no longer exists on this site.", 'jetpack-connection' );
+						} elseif ( $owner_not_admin ) {
+							$lead = self::get_owner_not_admin_lead( $owner_name );
+						} else {
+							$lead = self::get_owner_reconnect_message( $owner_name );
+						}
 
 						if ( $viewer_can_connect_directly ) {
 							if ( ! $viewer_can_take_slot ) {
 								$next = __( 'You can still connect your own WordPress.com account.', 'jetpack-connection' );
-							} elseif ( $owner_deleted ) {
+							} elseif ( $owner_deleted || $owner_not_admin ) {
 								$next = __( 'If you connect your account, you can become the new connection owner.', 'jetpack-connection' );
 							} else {
 								$next = __( 'If you connect your account instead, you can become the new connection owner.', 'jetpack-connection' );
@@ -430,7 +440,7 @@ class Error_Handler {
 							// Restore relinks this admin. The copy promises only the ownership change, never the disconnects a full reconnect adds.
 							$message = self::join_owner_error_sentences(
 								$lead,
-								$owner_deleted
+								$owner_deleted || $owner_not_admin
 									? __( 'If you reconnect, you can become the new connection owner.', 'jetpack-connection' )
 									: __( 'If you reconnect instead, you can become the new connection owner.', 'jetpack-connection' )
 							);
@@ -686,6 +696,11 @@ class Error_Handler {
 			'invalid_connection_owner'      => array(
 				'message_callback' => array( $this, 'get_invalid_connection_owner_message' ),
 			),
+			// The owner's token still works, so token errors stay actionable beside it.
+			'connection_owner_not_admin'    => array(
+				'message_callback'         => array( $this, 'get_connection_owner_not_admin_message' ),
+				'survives_owner_promotion' => true,
+			),
 			// The token can be perfectly valid here: the site is rejecting WordPress.com's
 			// requests, so a reconnect would be rejected the same way. The callback
 			// suppresses the reconnect CTA and names the real cause, staying brief because
@@ -853,7 +868,30 @@ class Error_Handler {
 	 * @return bool
 	 */
 	private function is_owner_scoped_error( $error_code, $audience ) {
+		// A demoted owner's token still works, so their connection is not broken.
+		if ( 'connection_owner_not_admin' === $error_code ) {
+			return false;
+		}
+
 		return 'owner' === $audience || 'invalid_connection_owner' === $error_code;
+	}
+
+	/**
+	 * Whether a `connection_owner_not_admin` error still describes the current owner.
+	 *
+	 * Checked from the site's state, since nothing deletes the error when the owner is promoted back or replaced.
+	 *
+	 * @since 9.20.0
+	 *
+	 * @param string|int $user_id  The user ID the error is stored under.
+	 * @param int        $owner_id The current connection owner's user ID.
+	 * @return bool
+	 */
+	private function is_current_non_admin_owner( $user_id, $owner_id ) {
+		return $owner_id > 0
+			&& (int) $user_id === $owner_id
+			&& method_exists( Manager::class, 'is_connection_owner_not_admin' )
+			&& ( new Manager() )->is_connection_owner_not_admin();
 	}
 
 	/**
@@ -907,6 +945,36 @@ class Error_Handler {
 			),
 			admin_url( 'admin.php' )
 		);
+	}
+
+	/**
+	 * The sentence telling a viewer that the connection owner is no longer an administrator.
+	 *
+	 * @since 9.20.0
+	 *
+	 * @param string $owner_name The owner's display name, or '' when the viewer may not see it.
+	 * @return string
+	 */
+	private static function get_owner_not_admin_lead( $owner_name ) {
+		return $owner_name
+			? sprintf(
+				/* translators: %s is the display name of the Jetpack connection owner. */
+				__( 'The connection owner (%s) is no longer an administrator.', 'jetpack-connection' ),
+				$owner_name
+			)
+			: __( 'The connection owner is no longer an administrator.', 'jetpack-connection' );
+	}
+
+	/**
+	 * Builds the displayable message for the connection-owner-not-admin error.
+	 *
+	 * @since 9.20.0
+	 *
+	 * @param array $error The stored error array (unused; part of the message_callback contract).
+	 * @return string The message.
+	 */
+	private function get_connection_owner_not_admin_message( $error ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		return self::get_owner_not_admin_lead( '' );
 	}
 
 	/**
@@ -969,7 +1037,8 @@ class Error_Handler {
 			// Keyed on the owner's ID so a previous owner's `invalid_connection_owner` error does not count.
 			if ( null !== $display_config
 				&& is_array( $users )
-				&& isset( $users[ $owner_id ] ) ) {
+				&& isset( $users[ $owner_id ] )
+				&& ( 'connection_owner_not_admin' !== $error_code || $this->is_current_non_admin_owner( $owner_id, $owner_id ) ) ) {
 				return true;
 			}
 		}
@@ -1754,6 +1823,10 @@ class Error_Handler {
 		$this->delete_stored_errors();
 		$this->delete_verified_errors();
 
+		// Manager::get_connection_owner() records these whenever the owner is looked up, so only the gate would keep them hidden.
+		$this->reopen_reporting_gate( 'invalid_connection_owner' );
+		$this->reopen_reporting_gate( 'connection_owner_not_admin' );
+
 		// Invalidate cache since we deleted all errors
 		$this->invalidate_displayable_errors_cache();
 	}
@@ -1877,6 +1950,17 @@ class Error_Handler {
 	}
 
 	/**
+	 * Reopens the hourly reporting gate for an error code, in every direction it is keyed by.
+	 *
+	 * @param string $error_code The error code.
+	 */
+	private function reopen_reporting_gate( $error_code ) {
+		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' . self::DIRECTION_INCOMING );
+		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' . self::DIRECTION_OUTGOING );
+		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' );
+	}
+
+	/**
 	 * Deletes all stored and verified errors for a single error code.
 	 *
 	 * Used by self-healing flows that can positively confirm one specific error
@@ -1891,13 +1975,8 @@ class Error_Handler {
 	public function delete_error_by_code( $error_code ) {
 		$deleted = false;
 
-		// Reopen the reporting gate for this code: deletion means the condition was
-		// positively confirmed cleared, so a recurrence must be reportable immediately
-		// rather than suppressed for up to an hour. The gate is keyed by code + direction
-		// (see error_reporting_gate_transient()), so every direction variant is cleared.
-		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' . self::DIRECTION_INCOMING );
-		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' . self::DIRECTION_OUTGOING );
-		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' );
+		// Deletion means the condition was positively confirmed cleared, so a recurrence must be reportable immediately.
+		$this->reopen_reporting_gate( $error_code );
 
 		$stored_errors = $this->get_stored_errors();
 		if ( isset( $stored_errors[ $error_code ] ) ) {

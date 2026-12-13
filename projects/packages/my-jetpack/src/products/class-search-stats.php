@@ -39,10 +39,19 @@ class Search_Stats {
 	const TOTAL_POSTS_COUNT_CACHE_KEY   = 'total-post-count';
 	const POST_COUNT_QUERY_LIMIT        = 1e5;
 
+	const RAW_POST_TYPE_BREAKDOWN_TRANSIENT     = 'jetpack_search_raw_post_type_breakdown';
+	const RAW_POST_TYPE_BREAKDOWN_EXPIRY        = 12 * HOUR_IN_SECONDS;
+	const FAILED_RAW_POST_TYPE_BREAKDOWN_EXPIRY = 5 * MINUTE_IN_SECONDS;
+	const LAST_RAW_POST_TYPE_BREAKDOWN_OPTION   = 'jetpack_search_last_raw_post_type_breakdown';
+
 	/**
 	 * Get stats from the WordPress.com API for the current blog ID.
+	 *
+	 * @deprecated 6.22.0 The post type breakdown is always counted locally.
 	 */
 	public function get_stats_from_wpcom() {
+		_deprecated_function( __METHOD__, 'package-6.22.0' );
+
 		$blog_id = Jetpack_Options::get_option( 'id' );
 
 		if ( ! is_numeric( $blog_id ) ) {
@@ -62,8 +71,12 @@ class Search_Stats {
 
 	/**
 	 * Queue querying the post type breakdown from WordPress.com API for the current blog ID.
+	 *
+	 * @deprecated 6.22.0 The post type breakdown is always counted locally.
 	 */
 	public function queue_post_count_query_from_wpcom() {
+		_deprecated_function( __METHOD__, 'package-6.22.0' );
+
 		$blog_id = Jetpack_Options::get_option( 'id' );
 
 		if ( ! is_numeric( $blog_id ) ) {
@@ -148,45 +161,63 @@ class Search_Stats {
 	}
 
 	/**
-	 * Get raw post type breakdown from the database or a remote request if posts count is high.
+	 * Get the raw post type breakdown from the database, cached in a transient.
 	 */
 	protected static function get_raw_post_type_breakdown() {
 		global $wpdb;
 
-		$results = wp_cache_get( self::POST_TYPE_BREAKDOWN_CACHE_KEY, self::CACHE_GROUP );
-		if ( false !== $results ) {
+		$results = get_transient( self::RAW_POST_TYPE_BREAKDOWN_TRANSIENT );
+		if ( is_array( $results ) ) {
 			return $results;
 		}
 
-		$total_posts_count = wp_cache_get( self::TOTAL_POSTS_COUNT_CACHE_KEY, self::CACHE_GROUP );
-		if ( false === $total_posts_count ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery */
-			$total_posts_counts = $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts}" );
-			wp_cache_set( self::TOTAL_POSTS_COUNT_CACHE_KEY, $total_posts_counts, self::CACHE_GROUP, self::CACHE_EXPIRY );
+		$results = static::query_raw_post_type_breakdown( true );
+		if ( $wpdb->last_error && static::posts_table_lacks_primary_key() ) {
+			$results = static::query_raw_post_type_breakdown( false );
+		}
+		if ( $wpdb->last_error || ! is_array( $results ) ) {
+			// A stale count prices Search better than no count, which would show the cheapest tier.
+			$last_results = get_option( self::LAST_RAW_POST_TYPE_BREAKDOWN_OPTION );
+			$last_results = is_array( $last_results ) ? $last_results : array();
+			// Pricing and local-stats requests each count twice, so don't rerun a failing scan for a while.
+			set_transient( self::RAW_POST_TYPE_BREAKDOWN_TRANSIENT, $last_results, self::FAILED_RAW_POST_TYPE_BREAKDOWN_EXPIRY );
+			return $last_results;
 		}
 
-		// Get post type breakdown from a remote request if the post count is high
-		if ( $total_posts_count > self::POST_COUNT_QUERY_LIMIT ) {
-			$search_stats = new Search_Stats();
-			$search_stats->queue_post_count_query_from_wpcom();
-			$wpcom_stats = json_decode( wp_remote_retrieve_body( $search_stats->get_stats_from_wpcom() ), true );
-			if ( ! empty( $wpcom_stats['raw_post_type_breakdown'] ) ) {
-				$results = $wpcom_stats['raw_post_type_breakdown'];
-				wp_cache_set( self::POST_TYPE_BREAKDOWN_CACHE_KEY, $results, self::CACHE_GROUP, self::CACHE_EXPIRY );
-				return $results;
-			} else {
-				return array();
-			}
-		}
+		set_transient( self::RAW_POST_TYPE_BREAKDOWN_TRANSIENT, $results, self::RAW_POST_TYPE_BREAKDOWN_EXPIRY );
+		update_option( self::LAST_RAW_POST_TYPE_BREAKDOWN_OPTION, $results, false );
+		return $results;
+	}
 
-		$query = "SELECT post_type, post_status, COUNT( * ) AS num_posts
-		FROM {$wpdb->posts}
+	/**
+	 * Count posts by type and status, leaving out password-protected posts, which Search never indexes.
+	 *
+	 * @param bool $force_full_scan Whether to read the table in primary key order.
+	 * @return array|null Rows, or null on error.
+	 */
+	protected static function query_raw_post_type_breakdown( $force_full_scan ) {
+		global $wpdb;
+
+		// Without the full scan, MySQL looks up each row separately to check post_password.
+		$index_hint = $force_full_scan ? 'FORCE INDEX ( PRIMARY )' : '';
+		$query      = "SELECT post_type, post_status, COUNT( * ) AS num_posts
+		FROM {$wpdb->posts} {$index_hint}
 		WHERE post_password = ''
 		GROUP BY post_type, post_status";
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery
-		$results = $wpdb->get_results( $query, ARRAY_A );
-		wp_cache_set( self::POST_TYPE_BREAKDOWN_CACHE_KEY, $results, self::CACHE_GROUP, self::CACHE_EXPIRY );
-		return $results;
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in a transient by the caller.
+		return $wpdb->get_results( $query, ARRAY_A );
+	}
+
+	/**
+	 * Whether the last query failed because the posts table has no primary key, which broken migrations leave behind.
+	 *
+	 * @return bool
+	 */
+	protected static function posts_table_lacks_primary_key() {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_errno -- wpdb doesn't expose the error number.
+		return $wpdb->dbh instanceof \mysqli && 1176 === mysqli_errno( $wpdb->dbh );
 	}
 }

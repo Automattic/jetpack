@@ -330,7 +330,7 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 		$this->assertNotNull( $node );
 		$this->assertStringNotContainsString( 'help-center-entry-label', $node->title );
 		$this->assertSame( '', $node->meta['menu_title'] );
-		$this->assertStringContainsString( 'title="Help Center"', $node->title );
+		$this->assertSame( 'Help Center', $node->meta['title'] );
 		$this->assertStringNotContainsString( 'has-help-entry-label', $node->meta['class'] );
 	}
 
@@ -345,7 +345,7 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 		);
 		$this->assertSame( 'Get Help', $node->meta['menu_title'] );
 		$this->assertStringContainsString( 'has-help-entry-label', $node->meta['class'] );
-		$this->assertStringContainsString( 'title="Get Help"', $node->title );
+		$this->assertSame( 'Get Help', $node->meta['title'] );
 	}
 
 	/**

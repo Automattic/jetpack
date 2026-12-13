@@ -5,6 +5,56 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.10.0] - 2026-12-07
+### Security
+- Page Cache: Fix how a refreshed cached page is restored.
+- Page Cache: Keep wp-config.php file permissions when Boost is deactivated, and remove leftover temporary files after a failed save.
+- Page Cache: Require a network administrator on multisite to turn Page Cache on or off, change its settings, clear it, view its debug log or switch off WP Super Cache.
+- Page Cache: Skip caching for web requests with no host or a host that is not a plain host name.
+
+### Added
+- Add a Defer Web Fonts module that loads theme fonts after the rest of the page, so text and images appear sooner. [#55352]
+
+### Changed
+- Abilities: Make Boost's abilities available to AI agents by default. Return false from the jetpack_wp_abilities_enabled filter to turn them off. [#53563]
+- Abilities: write ability and schema descriptions as plain English for agents, and keep only labels translated. [#55611]
+- Admin shell: Declare the page title and subtitle shown while the dashboard opens, when the admin shell flag is on. [#54958]
+- Admin shell: Record one page view, not two, when the shell reopens Boost at another page. [#55088]
+- Admin shell: Record the page view again when the shell shows the Boost page again. [#55079]
+- Call the header's connection panel and its button "Jetpack Connection", without repeating it in the button's name during a connection error. [#55434]
+- Dashboard: Load the Boost page faster by skipping the plan features lookup when your plan hasn't changed. [#55212]
+- Dashboard: Switch between My Jetpack and the Boost dashboard without a page load. [#55406]
+- My Jetpack: Remove the Features link from the footer, since the header already links to it. [#55266]
+- Safe Mode: Show the Jetpack Safe Mode admin bar item while the choice is still pending, style it on the front end of the site too, and have it open My Jetpack from Jetpack pages that can't show the Safe Mode screen. [#55024]
+- Update package dependencies. [#55595]
+
+### Removed
+- Dashboard: Remove the legacy dashboard and the deprecated filter that restored it. [#54750]
+
+### Fixed
+- Announce the same connection status on the header's account button as in its panel, and read that status first when the panel opens from the keyboard. [#55431]
+- Concatenate: Avoid repeated database writes when combining unchanged CSS and JavaScript files. [#55669]
+- Connection: Keep a Safe Mode screen left open, for example in another tab, from disconnecting a site that is no longer in Safe Mode. [#55402]
+- Connection: Show clearer messages when the connect request to your site fails, for example because its REST API is disabled or a PHP error broke the response. [#55435]
+- Cornerstone Pages: Fix prerendering on sites that use a custom port. [#55511]
+- Critical CSS: Speed up local generation for deeply nested stylesheets without cascade layers. [#55487]
+- Critical CSS: Suggest regenerating after saving Global Styles or Additional CSS. [#55598]
+- Format numbers in the site's full locale, so Traditional Chinese sites read 萬 instead of 万. [#55479]
+- Keep disabled modules off when reactivating Boost. [#55055]
+- My Jetpack: Don't install a product's plugin when plugin installs are turned off or the user can't install plugins. [#55295]
+- My Jetpack: Explain why a Jetpack Pro license can't be activated on a site. [#55383]
+- My Jetpack: Fix oversized text and buttons in notices. [#55509]
+- My Jetpack: Fix the Learn more, Manage and Connect buttons on recommendation cards, which did nothing. [#55177]
+- My Jetpack: Give each purchase page a heading for screen readers. [#55754]
+- My Jetpack: Give the connection screen a heading for screen readers. [#55778]
+- My Jetpack: Show the manual-install notice and disable the install buttons on product pricing pages when the site cannot install plugins. [#54825]
+- Optimize LCP Images: Avoid re-analyzing cornerstone pages when the editor first loads for a theme. [#55632]
+- Page Cache: Fix the Exceptions examples popover not closing with Escape or a click outside it. [#54943]
+- Page Cache: Stop caching when disabled with WP-CLI and report deactivation failures. [#55059]
+- Safe Mode: Show the WordPress.com address correctly instead of reversed after Safe Mode checks the connection again. [#55142]
+- Safe Mode: Stop showing the Safe Mode screen to non-admins once an admin has chosen to stay in Safe Mode. [#55015]
+- Send module status changes to WordPress.com right away. [#55071]
+
 ## [4.9.0] - 2026-11-19
 ### Added
 - Dashboard: Open Boost from other Jetpack dashboards without a page load when the Jetpack admin shell is on. [#54917]
@@ -1136,6 +1186,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First public alpha release
 
+[4.10.0]: https://github.com/Automattic/jetpack-boost-production/compare/4.10.0-beta...4.10.0
 [4.9.0]: https://github.com/Automattic/jetpack-boost-production/compare/4.8.2...4.9.0
 [4.8.2]: https://github.com/Automattic/jetpack-boost-production/compare/4.8.1...4.8.2
 [4.8.1]: https://github.com/Automattic/jetpack-boost-production/compare/4.8.0...4.8.1

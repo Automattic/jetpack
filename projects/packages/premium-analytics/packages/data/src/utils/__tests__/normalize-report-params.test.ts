@@ -383,6 +383,19 @@ describe( 'normalizeReportParams', () => {
 		expect( result.post_id ).toBeUndefined();
 	} );
 
+	it.each( [
+		[ 'bright-data', 'bright-data' ],
+		[ 'Bright Data', undefined ],
+		[ 'other', undefined ],
+	] )(
+		'keeps the company %p only as a key the edge makes for one company',
+		( company, expected ) => {
+			const result = normalizeReportParams( { from: FRESH_FROM, to: FRESH_TO, company } );
+
+			expect( result.company ).toBe( expected );
+		}
+	);
+
 	it( 'carries a valid author_id through as a number', () => {
 		const result = normalizeReportParams( {
 			from: FRESH_FROM,

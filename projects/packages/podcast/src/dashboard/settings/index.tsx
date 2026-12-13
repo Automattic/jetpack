@@ -31,6 +31,11 @@ const EXPLICIT_OPTIONS: Array< { label: string; value: string } > = [
 	{ label: __( 'Yes', 'jetpack-podcast' ), value: 'yes' },
 ];
 
+const SHOW_TYPE_OPTIONS: Array< { label: string; value: string } > = [
+	{ label: __( 'Episodic', 'jetpack-podcast' ), value: 'episodic' },
+	{ label: __( 'Serial', 'jetpack-podcast' ), value: 'serial' },
+];
+
 const feedLimitMax = getScriptData()?.podcast?.feed_limit_max;
 
 // Flatten the Apple Podcasts topic tree into one searchable token list for
@@ -308,6 +313,11 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 		( value: string ) => commitChoice( { podcasting_explicit: value === 'yes' } ),
 		[ commitChoice ]
 	);
+	const handleShowTypeChange = useCallback(
+		( value: string ) =>
+			commitChoice( { podcasting_show_type: value === 'serial' ? 'serial' : 'episodic' } ),
+		[ commitChoice ]
+	);
 	const handleCoverSelect = useCallback(
 		( id: number, url: string ) =>
 			commitChoice( { podcasting_image: url, podcasting_image_id: id } ),
@@ -539,6 +549,19 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 							value={ draft.podcasting_explicit ? 'yes' : 'no' }
 							onChange={ handleExplicitChange }
 							options={ EXPLICIT_OPTIONS }
+							disabled={ isLocked }
+						/>
+						<SelectControl
+							__next40pxDefaultSize
+							__nextHasNoMarginBottom
+							label={ __( 'Show type', 'jetpack-podcast' ) }
+							help={ __(
+								'Episodic shows play in any order. Serial shows are meant to be heard oldest to newest, and Apple Podcasts orders them that way.',
+								'jetpack-podcast'
+							) }
+							value={ draft.podcasting_show_type }
+							onChange={ handleShowTypeChange }
+							options={ SHOW_TYPE_OPTIONS }
 							disabled={ isLocked }
 						/>
 						<TextControl

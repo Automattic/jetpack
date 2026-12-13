@@ -3,7 +3,7 @@ const REST_API_NAMESPACE = 'my-jetpack/v1';
 const ODYSSEY_STATS_API_NAMESPACE = 'jetpack/v4/stats-app';
 
 export const REST_API_SITE_PURCHASES_ENDPOINT = `${ REST_API_NAMESPACE }/site/purchases`;
-export const REST_API_REWINDABLE_BACKUP_EVENTS_ENDPOINT = `${ REST_API_NAMESPACE }/site/backup/undo-event`;
+export const REST_API_LATEST_BACKUP_ENDPOINT = `${ REST_API_NAMESPACE }/site/backup/latest`;
 export const REST_API_SITE_PRODUCTS_ENDPOINT = `${ REST_API_NAMESPACE }/site/products`;
 export const REST_API_SITE_PRODUCTS_OWNERSHIP_ENDPOINT = `${ REST_API_NAMESPACE }/site/products-ownership`;
 export const REST_API_SITE_PRODUCTS_INTERSTITIALS_ENDPOINT = `${ REST_API_NAMESPACE }/site/products/interstitials`;
@@ -18,7 +18,6 @@ export const REST_API_DISMISS_FEATURES_BANNER = '/wpcom/v2/my-jetpack/site/featu
 export const REST_API_RED_BUBBLE_ALERTS = `${ REST_API_NAMESPACE }/red-bubble-notifications`;
 export const REST_API_GET_PROTECT_DATA = `${ REST_API_NAMESPACE }/site/protect/data`;
 export const REST_API_GET_VIDEOPRESS_DATA = `${ REST_API_NAMESPACE }/site/videopress/data`;
-export const REST_API_SEO_OPT_IN_ENDPOINT = 'jetpack/v4/seo/opt-in';
 export const REST_API_BLOG_POSTS_ENDPOINT = `${ REST_API_NAMESPACE }/blog-posts`;
 
 export const getStatsHighlightsEndpoint = ( blogId: string ) =>
@@ -37,7 +36,7 @@ export const QUERY_ACTIVATE_SEARCH_FREE_KEY = 'activate search free';
 export const QUERY_INSTALL_PRODUCT_KEY = 'install product';
 export const QUERY_VIDEOPRESS_STATS_KEY = 'videopress stats';
 export const QUERY_LICENSES_KEY = 'available licenses';
-export const QUERY_BACKUP_HISTORY_KEY = 'backup history';
+export const QUERY_LATEST_BACKUP_KEY = 'latest backup';
 export const QUERY_STATS_COUNTS_KEY = 'stats counts';
 export const QUERY_DISMISS_WELCOME_BANNER_KEY = 'dismiss welcome banner';
 export const QUERY_PURCHASES_KEY = 'purchases';
@@ -52,7 +51,6 @@ export const QUERY_RED_BUBBLE_ALERTS_KEY = 'red bubble alerts';
 export const QUERY_GET_PROTECT_DATA_KEY = 'get protect data';
 export const QUERY_GET_VIDEOPRESS_DATA_KEY = 'get videopress data';
 export const QUERY_GET_OAUTH_AUTHORIZE_URL_KEY = 'get oauth authorize url';
-export const QUERY_SEO_OPT_IN_KEY = 'seo opt-in';
 export const QUERY_BLOG_POSTS_KEY = 'blog posts';
 
 // Query key for stats visits (time series data)

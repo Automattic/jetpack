@@ -210,7 +210,7 @@ export function ProInterstitial() {
 	}
 	return (
 		<div hidden={ ! canShowPro }>
-			<ProductInterstitial slug="pro" installsPlugin={ true }>
+			<ProductInterstitial slug="pro" installsPlugin={ true } showHeading={ canShowPro }>
 				<img src={ completeImage } alt="" />
 			</ProductInterstitial>
 		</div>

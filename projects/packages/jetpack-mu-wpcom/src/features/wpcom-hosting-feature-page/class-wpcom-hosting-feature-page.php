@@ -45,11 +45,6 @@ abstract class WPCOM_Hosting_Feature_Page extends WPCOM_WP_Build_Page {
 	const TRANSFER_CONTEXT = 'jetpack_product_activation';
 
 	/**
-	 * Shared by every hosting feature page, whose boot code is shared too.
-	 */
-	const INITIAL_STATE_VAR = 'wpcomHostingFeatureInitialState';
-
-	/**
 	 * The pages record their prompts in Tracks.
 	 */
 	const ENQUEUE_TRACKS = true;
@@ -78,11 +73,6 @@ abstract class WPCOM_Hosting_Feature_Page extends WPCOM_WP_Build_Page {
 	 * Site has the plan and can transfer. Offer activation.
 	 */
 	const STATE_ACTIVATE = 'activate';
-
-	/**
-	 * A WoA site has the plan, but the Jetpack plugin's dashboard for it is turned off. Offer to turn it on.
-	 */
-	const STATE_ENABLE = 'enable';
 
 	/**
 	 * Whether the site's plan includes FEATURE. Without one it offers the upgrade, the one

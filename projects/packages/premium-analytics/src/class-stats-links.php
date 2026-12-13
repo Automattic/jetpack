@@ -178,6 +178,12 @@ class Stats_Links {
 			return '/settings';
 		}
 
+		if ( 'purchase' === $view ) {
+			$source = sanitize_key( is_string( $query['from'] ?? null ) ? $query['from'] : '' );
+
+			return self::path_with_query( '/upgrade', '' === $source ? array() : array( 'source' => $source ) );
+		}
+
 		if ( 'follows' === $view && 'comment' === ( $segments[1] ?? '' ) ) {
 			return '/reports/comment-followers';
 		}
@@ -283,7 +289,7 @@ class Stats_Links {
 			return '/';
 		}
 
-		return '/post/' . $post_id . ( '' === $section ? '' : '?section=' . $section );
+		return '/report/post/' . $post_id . ( '' === $section ? '' : '?section=' . $section );
 	}
 
 	/**
@@ -374,7 +380,7 @@ class Stats_Links {
 			return $url;
 		}
 
-		return self::route_url( $url, '/post/' . $post_id );
+		return self::route_url( $url, '/report/post/' . $post_id );
 	}
 
 	/**

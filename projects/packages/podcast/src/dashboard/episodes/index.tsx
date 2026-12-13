@@ -55,7 +55,7 @@ interface EpisodeRow {
 	date: string;
 	status: string;
 	link: string;
-	featuredMediaUrl: string;
+	coverArtUrl: string;
 	playsAll: number;
 	durationSeconds: number | null;
 }
@@ -195,13 +195,6 @@ const EpisodesTab = () => {
 
 	const rows = useMemo< EpisodeRow[] >( () => {
 		return posts.map( post => {
-			const media = post._embedded?.[ 'wp:featuredmedia' ]?.[ 0 ];
-			const sizes = media?.media_details?.sizes;
-			const thumbnail =
-				sizes?.thumbnail?.source_url ??
-				sizes?.medium?.source_url ??
-				media?.source_url ??
-				showCoverImage;
 			const stat = statsByPostId.get( post.id );
 			return {
 				id: post.id,
@@ -209,7 +202,7 @@ const EpisodesTab = () => {
 				date: post.date,
 				status: post.status,
 				link: post.link,
-				featuredMediaUrl: thumbnail,
+				coverArtUrl: post.jetpack_podcast_cover_art || showCoverImage,
 				playsAll: stat?.plays_all ?? 0,
 				durationSeconds: stat?.duration_seconds ?? null,
 			};
@@ -220,12 +213,12 @@ const EpisodesTab = () => {
 		() => [
 			{
 				id: 'media',
-				label: __( 'Featured image', 'jetpack-podcast' ),
-				getValue: ( { item }: { item: EpisodeRow } ) => item.featuredMediaUrl,
+				label: __( 'Cover art', 'jetpack-podcast' ),
+				getValue: ( { item }: { item: EpisodeRow } ) => item.coverArtUrl,
 				render: ( { item }: { item: EpisodeRow } ) =>
-					item.featuredMediaUrl ? (
+					item.coverArtUrl ? (
 						<div className="podcast__episode-thumb">
-							<img src={ item.featuredMediaUrl } alt="" className="podcast__episode-thumb__image" />
+							<img src={ item.coverArtUrl } alt="" className="podcast__episode-thumb__image" />
 						</div>
 					) : (
 						<div

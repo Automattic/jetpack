@@ -149,6 +149,7 @@ class Simple_Payments {
 			$this->register_scripts_and_styles();
 		}
 		$this->register_shortcode();
+		add_filter( 'map_meta_cap', array( $this, 'map_ownership_meta_cap' ), 10, 4 );
 		$this->setup_cpts();
 
 		add_filter( 'the_content', array( $this, 'remove_auto_paragraph_from_product_description' ), 0 );
@@ -612,6 +613,46 @@ class Simple_Payments {
 	 */
 	public static function sanitize_price( $price ) {
 		return preg_match( '/^[0-9]{0,10}(\.[0-9]{0,2})?$/', $price ) ? $price : false;
+	}
+
+	/**
+	 * Require the `_others_posts` capability to edit or delete a product or order the user doesn't own.
+	 *
+	 * Core skips the author check because these post types register with `map_meta_cap` off; enabling it
+	 * would change `edit_posts` and `delete_posts` checks site-wide.
+	 *
+	 * @param string[] $caps    Primitive capabilities required of the user.
+	 * @param string   $cap     Capability being checked, already mapped to the post type's primitive.
+	 * @param int      $user_id User ID.
+	 * @param array    $args    Arguments; $args[0] is the post ID when checking a post capability.
+	 * @return string[]
+	 */
+	public function map_ownership_meta_cap( $caps, $cap, $user_id, $args ) {
+		if ( ! isset( $args[0] ) || ! in_array( $cap, array( 'edit_posts', 'delete_posts' ), true ) ) {
+			return $caps;
+		}
+
+		$post = get_post( $args[0] );
+		if ( ! $post instanceof WP_Post || ! in_array( $post->post_type, array( self::$post_type_product, self::$post_type_order ), true ) ) {
+			return $caps;
+		}
+
+		if ( (int) $post->post_author === (int) $user_id ) {
+			return $caps;
+		}
+
+		$post_type = get_post_type_object( $post->post_type );
+		if ( ! $post_type ) {
+			return $caps;
+		}
+
+		if ( $cap === $post_type->cap->edit_post ) {
+			$caps[] = 'edit_others_posts';
+		} elseif ( $cap === $post_type->cap->delete_post ) {
+			$caps[] = 'delete_others_posts';
+		}
+
+		return $caps;
 	}
 
 	/**

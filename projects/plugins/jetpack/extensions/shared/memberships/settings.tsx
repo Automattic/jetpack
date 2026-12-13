@@ -26,6 +26,7 @@ import {
 } from './constants';
 import { getAccessDescription } from './newsletter-copy';
 import {
+	getAskAdminForPaidText,
 	getPaidAccessState,
 	getPaidPlanLink,
 	getShowMisconfigurationWarning,
@@ -348,6 +349,7 @@ export function NewsletterAccessRadioButtons( {
 	const groupName = `${ instanceId }-group`;
 	const paywallNoticeId = `${ instanceId }-paywall-notice`;
 	const setupLinkId = `${ instanceId }-paid-setup-link`;
+	const paidPlanLink = getPaidPlanLink( hasTierPlans );
 
 	const options: Array< {
 		value: string;
@@ -406,11 +408,16 @@ export function NewsletterAccessRadioButtons( {
 					) ) }
 				</div>
 			</fieldset>
-			{ showSetupPrompt && (
-				<Link id={ setupLinkId } openInNewTab href={ getPaidPlanLink( hasTierPlans ) }>
-					{ __( 'Turn on paid subscribers', 'jetpack' ) }
-				</Link>
-			) }
+			{ showSetupPrompt &&
+				( paidPlanLink ? (
+					<Link id={ setupLinkId } openInNewTab href={ paidPlanLink }>
+						{ __( 'Turn on paid subscribers', 'jetpack' ) }
+					</Link>
+				) : (
+					<p id={ setupLinkId } className="jetpack-newsletter-access-radio-buttons__description">
+						{ getAskAdminForPaidText() }
+					</p>
+				) ) }
 			{ isPaidSelected && isPaidAvailable && <TierSelector></TierSelector> }
 			<p className="jetpack-newsletter-access-radio-buttons__description">
 				{ getAccessDescription( accessLevel, !! postHasPaywallBlock ) }

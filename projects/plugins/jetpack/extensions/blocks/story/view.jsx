@@ -1,6 +1,7 @@
 import domReady from '@wordpress/dom-ready';
 import { createRoot } from '@wordpress/element';
 import StoryPlayer from './player';
+import { settingsFromSearch, settingsFromTemplate } from './settings';
 
 function renderPlayer( rootElement, settings ) {
 	if ( typeof rootElement === 'string' ) {
@@ -67,22 +68,7 @@ function parseId( rootElement ) {
 }
 
 if ( typeof window !== 'undefined' ) {
-	const settingsFromUrl = Array.from( new URLSearchParams( window.location.search ).entries() )
-		.filter( searchParam => searchParam[ 0 ].startsWith( 'wp-story-' ) )
-		.reduce( ( settings, searchParam ) => {
-			// convert `wp-story-load-in-fullscreen` to `loadInFullscreen`
-			const settingName = searchParam[ 0 ]
-				.replace( /^wp-story-/, '' )
-				.replace( /-([a-z])/g, group => group[ 1 ].toUpperCase() );
-			try {
-				// try to cast numbers and booleans first
-				settings[ settingName ] = JSON.parse( searchParam[ 1 ] );
-			} catch {
-				// assume valid string
-				settings[ settingName ] = JSON.parse( `"${ searchParam[ 1 ] }"` );
-			}
-			return settings;
-		}, {} );
+	const settingsFromUrl = settingsFromSearch( window.location.search );
 
 	domReady( function () {
 		const storyBlocks = [ ...document.querySelectorAll( ':not(#debug-bar-wp-query) .wp-story' ) ];
@@ -99,17 +85,13 @@ if ( typeof window !== 'undefined' ) {
 				};
 			}
 
-			const settingsFromTemplate = storyBlock.getAttribute( 'data-settings' );
+			const templateJson = storyBlock.getAttribute( 'data-settings' );
 
-			if ( settingsFromTemplate ) {
-				try {
-					settings = {
-						...settings,
-						...JSON.parse( settingsFromTemplate ),
-					};
-				} catch {
-					// ignore parsing errors
-				}
+			if ( templateJson ) {
+				settings = {
+					...settings,
+					...settingsFromTemplate( templateJson ),
+				};
 			}
 
 			renderPlayer( storyBlock, settings );

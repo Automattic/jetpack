@@ -21,6 +21,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
+require_once __DIR__ . '/embed-code-utils.php';
+
 if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
 	add_action( 'init', 'jetpack_instagram_enable_embeds' );
 } else {
@@ -95,16 +97,18 @@ function jetpack_instagram_embed_reversal( $content ) {
 	$regexes = array();
 
 	// new style js.
-	$regexes[] = '#<blockquote[^>]+?class="instagram-media"[^>].+?>(.+?)</blockquote><script[^>]+?src="(https?:)?//platform\.instagram\.com/(.+?)/embeds\.js"></script>#ix';
+	$regexes[] = '#<blockquote(?:(?!<blockquote|class="instagram-media")[^>])++class="instagram-media"[^>].(?:(?!>|<blockquote).)*+>((?:(?!<blockquote|</blockquote>).)++)</blockquote><script[^>]+?src="(https?:)?//platform\.instagram\.com/([^"\n]+?)/embeds\.js"></script>#ix';
 
 	// Let's play nice with the visual editor too.
-	$regexes[] = '#&lt;blockquote(?:[^&]|&(?!gt;))+?class="instagram-media"(?:[^&]|&(?!gt;)).+?&gt;(.+?)&lt;/blockquote&gt;&lt;script(?:[^&]|&(?!gt;))+?src="(https?:)?//platform\.instagram\.com/(.+?)/embeds\.js"(?:[^&]|&(?!gt;))*+&gt;&lt;/script&gt;#ix';
+	$regexes[] = '#&lt;blockquote(?:(?!&gt;|&lt;blockquote|class="instagram-media")[\s\S])++class="instagram-media"(?!&gt;)[\s\S].(?:(?!&gt;|&lt;blockquote).)*+&gt;((?:(?!&lt;blockquote|&lt;/blockquote&gt;).)++)&lt;/blockquote&gt;&lt;script(?:(?!&gt;|src="(?:https?:)?//platform\.instagram\.com/)[\s\S])++src="(https?:)?//platform\.instagram\.com/([^"\n]+?)/embeds\.js"(?:(?!&gt;)[\s\S])*+&gt;&lt;/script&gt;#ix';
 
 	// old style iframe.
-	$regexes[] = '#<iframe[^>]+?src="((?:https?:)?//(?:www\.)?instagram\.com/p/([^"\'/]++)[^"\']*?)"[^>]*+>\s*?</iframe>#i';
+	$src       = '(?:https?:)?//(?:www\.)?instagram\.com/p/[^"\'/]++[^"\']*+';
+	$regexes[] = '#<iframe(?:(?!<iframe|src="' . $src . '")[^>])++src="((?:https?:)?//(?:www\.)?instagram\.com/p/([^"\'/]++)[^"\']*+)"(?:(?!<iframe)[^>])*+>\s*+</iframe>#i';
 
 	// Let's play nice with the visual editor too.
-	$regexes[] = '#&lt;iframe(?:[^&]|&(?!gt;))+?src="((?:https?:)?//(?:www\.)instagram\.com/p/([^"\'/]++)[^"\']*?)"(?:[^&]|&(?!gt;))*+&gt;\s*?&lt;/iframe&gt;#i';
+	$src       = '(?:https?:)?//(?:www\.)instagram\.com/p/[^"\'/]++[^"\']*+';
+	$regexes[] = '#&lt;iframe(?:(?!&gt;|&lt;iframe|src="' . $src . '")[\s\S])++src="((?:https?:)?//(?:www\.)instagram\.com/p/([^"\'/]++)[^"\']*+)"(?:(?!&gt;|&lt;iframe)[\s\S])*+&gt;\s*+&lt;/iframe&gt;#i';
 
 	foreach ( $regexes as $regex ) {
 		if ( ! preg_match_all( $regex, $content, $matches, PREG_SET_ORDER ) ) {
@@ -117,10 +121,8 @@ function jetpack_instagram_embed_reversal( $content ) {
 			}
 
 			// Since we support Instagram via oEmbed, we simply leave a link on a line by itself.
-			$replace_regex = sprintf( '#\s*%s\s*#', preg_quote( $match[0], '#' ) );
-			$url           = esc_url( $url_matches[0] );
-
-			$content = preg_replace( $replace_regex, sprintf( "\n\n%s\n\n", $url ), $content );
+			$url     = esc_url( $url_matches[0] );
+			$content = jetpack_replace_embed_code( $content, $match[0], $url );
 			/** This action is documented in modules/shortcodes/youtube.php */
 			do_action( 'jetpack_embed_to_shortcode', 'instagram', $url );
 		}
@@ -173,7 +175,7 @@ function jetpack_instagram_get_allowed_parameters( $url, $atts = array() ) {
 			$query_args = array();
 			wp_parse_str( $parsed_url['query'], $query_args );
 
-			$atts = array_merge( $atts, $query_args );
+			$atts = array_merge( $atts, array_filter( $query_args, 'is_scalar' ) );
 		}
 	} else {
 		return array();
@@ -271,6 +273,10 @@ function jetpack_instagram_oembed_remote_get_args( $args, $url ) {
 	$signed_request = Client::build_signed_request(
 		compact( 'url', 'method' )
 	);
+
+	if ( is_wp_error( $signed_request ) ) {
+		return $args;
+	}
 
 	return $signed_request['request'];
 }

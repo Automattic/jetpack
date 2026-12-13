@@ -5,6 +5,42 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.5] - 2026-12-10
+### Changed
+- Monitor: Return to the Protect dashboard after connecting a WordPress.com account from the Downtime monitoring card. [#55797]
+
+## [0.7.4] - 2026-12-09
+### Changed
+- Firewall: Save multisite firewall settings and run the firewall test from the main site.
+
+### Fixed
+- Firewall: Check IPv4-mapped IPv6 addresses before saving a block list that includes the current visitor.
+
+## [0.7.3] - 2026-12-07
+### Changed
+- Firewall: Name WordPress.com as the firewall provider on WordPress.com sites. [#55307]
+- Scan: Say when the site was last checked in the all-clear message, and say "Last checked" rather than "Last scan" in the title badge on sites without Scan. [#55417]
+- Update package dependencies. [#55619] [#55621]
+
+### Fixed
+- Fix the daily vulnerability check switch so it shows the correct state and saves changes. [#55781]
+- Scan: Count only the plugins and themes the last free daily check covered in the scan summary. [#55417]
+- Show update and delete options when a plugin or theme from outside WordPress.org has a known fix. Name the version Auto-fix installs. Show known fixed versions in Scan history. [#55543]
+
+## [0.7.2] - 2026-11-30
+### Changed
+- Admin shell: Pass the dashboard page data through the shell member `data` key. [#55309]
+
+## [0.7.1] - 2026-11-23
+### Changed
+- Admin shell: Record one page view, not two, when the shell reopens Protect at another tab. [#55088]
+- Admin shell: Record the page view again when the shell shows the Protect page again. [#55079]
+- Scan: Clarify the advice for a vulnerability whose report names no fixed version, and suggest contacting the developer about a suspected false positive. [#54941]
+- Update dependencies. [#55058]
+
+### Fixed
+- Dashboard: Stop caching the Protect report when the admin shell readies the page on a menu hover. [#55129]
+
 ## [0.7.0] - 2026-11-16
 ### Added
 - Add a settings route so the dashboard works without the Jetpack plugin. [#53685]
@@ -139,6 +175,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial version. [#53298]
 - Protect dashboard: Add a Scan history tab for sites with Jetpack Scan, show threat actions on row hover, and offer to delete unused plugins and themes that have threats. [#53196]
 
+[0.7.5]: https://github.com/Automattic/jetpack-protect/compare/v0.7.4...v0.7.5
+[0.7.4]: https://github.com/Automattic/jetpack-protect/compare/v0.7.3...v0.7.4
+[0.7.3]: https://github.com/Automattic/jetpack-protect/compare/v0.7.2...v0.7.3
+[0.7.2]: https://github.com/Automattic/jetpack-protect/compare/v0.7.1...v0.7.2
+[0.7.1]: https://github.com/Automattic/jetpack-protect/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Automattic/jetpack-protect/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Automattic/jetpack-protect/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Automattic/jetpack-protect/compare/v0.4.0...v0.5.0

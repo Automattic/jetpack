@@ -23,7 +23,7 @@
 // and WordPress.com themes.
 $font-stack: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
 
-// PayPal blue — used for focus rings and QR code link accents.
+// PayPal blue for the QR Download button.
 $paypal-blue: #0070ba;
 
 .jetpack-paypal-button {
@@ -234,7 +234,7 @@ $paypal-blue: #0070ba;
 	font-size: 11px;
 }
 
-// Frame, caption and the link row share one center line, so the caption stays
+// Frame, caption and Download share one center line, so the caption stays
 // under the code at any Width.
 .jetpack-paypal-button__qr-standalone {
 	display: flex;
@@ -255,52 +255,6 @@ $paypal-blue: #0070ba;
 	display: block;
 	width: 100%;
 	height: auto;
-}
-
-.jetpack-paypal-button__qr-link {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	width: 100%;
-	max-width: 320px;
-}
-
-// Shrinks to 3rem like core's Search block input, so the row fits narrow
-// columns. border-box keeps the padding and border inside that minimum.
-.jetpack-paypal-button__qr-link-input {
-	flex: 1;
-	box-sizing: border-box;
-	min-width: 3rem;
-	font-size: 12px;
-	padding: 6px 8px;
-	border: 1px solid #ddd;
-	border-radius: 4px;
-	color: #555;
-	background: #f9f9f9;
-	text-overflow: ellipsis;
-	overflow: hidden;
-	white-space: nowrap;
-}
-
-.jetpack-paypal-button__qr-copy {
-	flex-shrink: 0;
-	background: none;
-	border: 1px solid #ddd;
-	border-radius: 4px;
-	padding: 6px 12px;
-	font-size: 12px;
-	color: $paypal-blue;
-	cursor: pointer;
-	transition: border-color 0.15s;
-
-	&:hover {
-		border-color: $paypal-blue;
-	}
-
-	&:focus-visible {
-		outline: 2px solid $paypal-blue;
-		outline-offset: 2px;
-	}
 }
 
 .jetpack-paypal-button__qr-download {

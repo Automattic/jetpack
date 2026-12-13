@@ -42,7 +42,7 @@ class WPCOM_REST_API_V2_Verbum_Auth extends \WP_REST_Controller {
 	}
 
 	/**
-	 * Authorize user based on their WordPress credentials or Facebook cookies.
+	 * Authorize user based on their WordPress credentials.
 	 *
 	 * @return array|WP_Error
 	 */
@@ -59,19 +59,6 @@ class WPCOM_REST_API_V2_Verbum_Auth extends \WP_REST_Controller {
 				'uid'     => $user->ID,
 				'service' => 'wordpress',
 			);
-		} else {
-			$fb = \Automattic\Jetpack\Verbum_Comments::verify_facebook_identity();
-			if ( ! is_wp_error( $fb ) ) {
-				return array(
-					'account' => $fb->name,
-					'avatar'  => $fb->picture->data->url,
-					'email'   => $fb->email,
-					'link'    => esc_url_raw( 'http://gravatar.com/' . $fb->email ),
-					'name'    => $fb->name,
-					'uid'     => $user->id,
-					'service' => 'facebook',
-				);
-			}
 		}
 		return new \WP_Error( '403', 'Not Authorized', array( 'status' => 403 ) );
 	}

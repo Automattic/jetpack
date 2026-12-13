@@ -1,4 +1,5 @@
 import { Card, Icon, Stack } from '@wordpress/ui';
+import clsx from 'clsx';
 import styles from './style.module.scss';
 import type { ComponentProps, FC, ReactNode } from 'react';
 
@@ -6,6 +7,7 @@ export type OverviewSectionProps = {
 	icon: ComponentProps< typeof Icon >[ 'icon' ];
 	title: string;
 	headerEnd?: ReactNode;
+	className?: string;
 	children: ReactNode;
 };
 
@@ -15,8 +17,14 @@ export type OverviewSectionProps = {
  * @param {OverviewSectionProps} props - Component props.
  * @return {import('react').JSX.Element} The section.
  */
-const OverviewSection: FC< OverviewSectionProps > = ( { icon, title, headerEnd, children } ) => (
-	<Card.Root render={ <section /> } className={ styles.section }>
+const OverviewSection: FC< OverviewSectionProps > = ( {
+	icon,
+	title,
+	headerEnd,
+	className = '',
+	children,
+} ) => (
+	<Card.Root render={ <section /> } className={ clsx( styles.section, className ) }>
 		<Card.Header>
 			<Stack
 				direction="row"

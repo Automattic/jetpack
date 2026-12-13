@@ -9,6 +9,7 @@ import Overview from '../../_inc/overview/overview';
 import { resolveRoute } from '../../app/assets/src/js/lib/modern/routes';
 import {
 	getSubpage,
+	isBoostPage,
 	LOCATION_CHANGE_EVENT,
 	LOCATION_EVENTS,
 	ONBOARDING_CHANGE_EVENT,
@@ -84,6 +85,9 @@ function DashboardStage() {
 
 	useEffect( () => {
 		return subscribeToLocationChange( () => {
+			if ( ! isBoostPage() ) {
+				return;
+			}
 			const next = getSubpage( window.location.hash );
 			const previous = lastSubpage.current;
 			if ( next === previous ) {

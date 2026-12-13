@@ -273,6 +273,15 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 		wp_deregister_script( PayPal_Payment_Buttons::STYLE_HANDLE );
 	}
 
+	public function test_register_block_attaches_the_front_end_style() {
+		PayPal_Payment_Buttons::register_block();
+		$block_type = \WP_Block_Type_Registry::get_instance()->get_registered( PayPal_Payment_Buttons::BLOCK_NAME );
+		unregister_block_type( PayPal_Payment_Buttons::BLOCK_NAME );
+
+		$this->assertNotNull( $block_type );
+		$this->assertSame( array( PayPal_Payment_Buttons::STYLE_HANDLE ), $block_type->style_handles );
+	}
+
 	public function test_init_admin_registers_nothing_while_the_flag_is_off() {
 		remove_all_actions( 'init' );
 		remove_all_actions( 'admin_menu' );
@@ -556,8 +565,8 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 	}
 
 	/**
-	 * Any editor user loads the editor script data, so it has only the SDK host URL. The
-	 * client id comes with an admin's read of a payment.
+	 * Any editor user loads the editor script data, so it has only URLs. The client id
+	 * comes with an admin's read of a payment.
 	 *
 	 * @dataProvider provide_flag_states
 	 *
@@ -576,11 +585,17 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 					array(
 						'sdkHostUrl'          => PayPal_Payment_Buttons::get_sdk_host_url(),
 						'onboardingReturnUrl' => PayPal_Payment_Buttons::get_onboarding_return_url(),
+						'assetsUrl'           => PayPal_Payment_Buttons::get_assets_url(),
 					),
 					JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
 				) . ';',
 			),
 			array_values( array_filter( (array) wp_scripts()->get_data( 'jp-paypal-payments-ncps-blocks', 'before' ) ) )
+		);
+		// The bundle appends `images/...` to the assets URL, so it must be the build dir, one level above the script's dir.
+		$this->assertSame(
+			PayPal_Payment_Buttons::get_assets_url() . 'paypal-payment-buttons/editor.js',
+			strtok( wp_scripts()->registered['jp-paypal-payments-ncps-blocks']->src, '?' )
 		);
 	}
 
@@ -1510,6 +1525,12 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 		// The branding line is the button's alone — the QR draws the code and its
 		// caption and nothing else. Asserted so a change here has to be deliberate.
 		$this->assertStringNotContainsString( 'jetpack-paypal-button__attribution', $result );
+
+		// The payment link belongs to the Link format. QR shows the code, its caption and Download.
+		$this->assertStringNotContainsString( 'jetpack-paypal-button__qr-link', $result );
+		$this->assertStringNotContainsString( 'jetpack-paypal-button__qr-copy', $result );
+		// Positive control: the Download button, with its label.
+		$this->assertStringContainsString( 'jetpack-paypal-button__qr-download">Download QR Code</button>', $result );
 	}
 
 	/**

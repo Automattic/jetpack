@@ -152,6 +152,77 @@ class Rest_Onboarding_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Data provider for what leaving setup does with the defaults the wizard held back.
+	 *
+	 * @return array
+	 */
+	public static function provide_held_module_cases() {
+		$held = array( 'stats', 'blaze', 'subscriptions' );
+
+		return array(
+			// Without the Jetpack plugin, a module no standalone plugin names is kept for a retry.
+			'a skip switches them on'                      => array( 'skipped', true, $held, array( 'stats', 'subscriptions' ), array( 'blaze' ) ),
+			'a skip with an empty record'                  => array( 'skipped', true, array(), array(), false ),
+			'a skip with no record'                        => array( 'skipped', true, null, array(), false ),
+			'a finish leaves them to the switches'         => array( 'completed', true, $held, array(), false ),
+			'a finish without an owner still applied them' => array( 'completed', false, $held, array(), false ),
+		);
+	}
+
+	/**
+	 * A skip gives the site Jetpack's usual defaults, less any module that isn't available; a finish does not.
+	 *
+	 * @dataProvider provide_held_module_cases
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param string        $outcome   How the user left setup.
+	 * @param bool          $has_owner Whether the site has a connected owner.
+	 * @param string[]|null $held      The held-back record, or null for none.
+	 * @param string[]      $expected  The modules active afterwards.
+	 * @param array|false   $record    The held-back record afterwards.
+	 */
+	#[DataProvider( 'provide_held_module_cases' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_leaving_setup_settles_the_held_back_modules( $outcome, $has_owner, $held, $expected, $record ) {
+		$user_id = $this->log_in_as_admin();
+		if ( $has_owner ) {
+			$this->connect_owner( $user_id );
+		} else {
+			$this->connect_site_only();
+		}
+		add_filter(
+			'jetpack_get_available_standalone_modules',
+			function () {
+				return array( 'stats', 'subscriptions' );
+			}
+		);
+		if ( null !== $held ) {
+			update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, $held, false );
+		}
+
+		REST_Onboarding::settle( $this->settle_request( $outcome ) );
+
+		$this->assertSame( $expected, array_values( (array) Jetpack_Options::get_option( 'active_modules', array() ) ) );
+		$this->assertSame( $record, get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+	}
+
+	/**
+	 * Applying the features step's switches forgets the held-back defaults and settles nothing.
+	 */
+	public function test_forgetting_the_held_back_modules_does_not_settle_setup() {
+		$user_id = $this->log_in_as_admin();
+		update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, array( 'stats' ), false );
+
+		REST_Onboarding::forget_held_modules();
+
+		$this->assertFalse( get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+		$this->assertFalse( Initializer::is_onboarding_settled() );
+		$this->assertFalse( (bool) get_user_option( Initializer::ONBOARDING_DISMISSED_USER_OPTION, $user_id ) );
+	}
+
+	/**
 	 * Build a settle request for the given outcome.
 	 *
 	 * @param string $outcome How the user left setup.

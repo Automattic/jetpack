@@ -27,20 +27,12 @@ describe( 'bulk remove API', () => {
 		expect( mockApiFetch.mock.calls[ 0 ][ 0 ].data.filters ).toEqual( [ 'all' ] );
 	} );
 
-	it( 'reads the current removal without a job id', async () => {
+	it( 'reads the current removal', async () => {
 		await fetchBulkRemoveStatus();
 
 		expect( mockApiFetch ).toHaveBeenCalledWith( {
 			path: '/wpcom/v2/subscribers/bulk-remove/status',
 			method: 'GET',
 		} );
-	} );
-
-	it( 'reads one removal by job id', async () => {
-		await fetchBulkRemoveStatus( 42 );
-
-		expect( mockApiFetch.mock.calls[ 0 ][ 0 ].path ).toBe(
-			'/wpcom/v2/subscribers/bulk-remove/status?job_id=42'
-		);
 	} );
 } );

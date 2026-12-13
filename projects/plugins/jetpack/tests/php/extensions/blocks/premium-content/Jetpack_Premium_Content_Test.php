@@ -2,6 +2,8 @@
 
 require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions.php';
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/access-check.php';
+require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/subscriber-view/subscriber-view.php';
+require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/premium-content.php';
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
 require_once __DIR__ . '/class-test-jetpack-token-subscription-service.php';
@@ -26,16 +28,24 @@ use const Automattic\Jetpack\Extensions\Premium_Content\PAYWALL_FILTER;
 
 /**
  * @covers ::Automattic\Jetpack\Extensions\Premium_Content\current_visitor_can_access
+ * @covers ::Automattic\Jetpack\Extensions\Premium_Content\finish_footnotes_block
  * @covers ::Automattic\Jetpack\Extensions\Premium_Content\get_subscriptions_for_logged_in_user
+ * @covers ::Automattic\Jetpack\Extensions\Premium_Content\hide_footnotes_in_rest
  * @covers ::Automattic\Jetpack\Extensions\Premium_Content\maybe_renew_session_cookie
+ * @covers ::Automattic\Jetpack\Extensions\Premium_Content\prepare_footnotes_block
  * @covers ::Automattic\Jetpack\Extensions\Premium_Content\prewarm_premium_content_session_cookie
+ * @covers ::Automattic\Jetpack\Extensions\Premium_Content\serve_footnotes_without_hidden_ones
  * @covers ::Automattic\Jetpack\Extensions\Premium_Content\visitor_can_access_plan_ids
  * @covers \Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service
  */
 #[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Premium_Content\\current_visitor_can_access' )]
+#[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Premium_Content\\finish_footnotes_block' )]
 #[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Premium_Content\\get_subscriptions_for_logged_in_user' )]
+#[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Premium_Content\\hide_footnotes_in_rest' )]
 #[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Premium_Content\\maybe_renew_session_cookie' )]
+#[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Premium_Content\\prepare_footnotes_block' )]
 #[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Premium_Content\\prewarm_premium_content_session_cookie' )]
+#[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Premium_Content\\serve_footnotes_without_hidden_ones' )]
 #[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Premium_Content\\visitor_can_access_plan_ids' )]
 #[CoversClass( Abstract_Token_Subscription_Service::class )]
 class Jetpack_Premium_Content_Test extends WP_UnitTestCase {
@@ -63,6 +73,7 @@ class Jetpack_Premium_Content_Test extends WP_UnitTestCase {
 	public function set_up() {
 		parent::set_up();
 		Jetpack_Memberships::clear_cache();
+		Jetpack_Memberships::clear_post_access_level_cache();
 		Jetpack_Subscriptions::init();
 		// Priority must be higher than wpcomsh's `WPCOMSH_Require_Connection_Owner` filter
 		// (registered at 1000), which would otherwise force-return false in CI's wpcomsh
@@ -1941,6 +1952,118 @@ class Jetpack_Premium_Content_Test extends WP_UnitTestCase {
 		$this->assertSame( $can_read, current_user_can( 'read_post', $post_id ) );
 		$this->assertFalse( current_user_can( 'upload_files' ) );
 		return $post_id;
+	}
+
+	/**
+	 * Footnotes of a subscriber view the visitor can't see keep their place, with a note instead of their content.
+	 *
+	 * @dataProvider footnotes_visitors
+	 *
+	 * @param string $visitor       Who requests the post.
+	 * @param bool   $paid_footnote Whether the subscriber view has a footnote marker.
+	 * @param bool   $hidden        Whether the paid footnote is expected to be hidden.
+	 */
+	#[DataProvider( 'footnotes_visitors' )]
+	public function test_footnotes_of_a_hidden_subscriber_view_are_hidden( $visitor, $paid_footnote, $hidden ) {
+		list( $post_id, $paid_subscriber_id ) = $this->create_footnotes_post( $paid_footnote );
+		$footnotes                            = array(
+			array(
+				'id'      => 'fn-a',
+				'content' => 'Public A',
+			),
+			array(
+				'id'      => 'fn-paid',
+				'content' => 'PAID-FOOTNOTE-SECRET',
+			),
+			array(
+				'id'      => 'fn-b',
+				'content' => 'Public B',
+			),
+		);
+		update_post_meta( $post_id, 'footnotes', wp_slash( wp_json_encode( $footnotes, JSON_UNESCAPED_SLASHES ) ) );
+
+		if ( 'editor' === $visitor ) {
+			wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		} elseif ( 'paid subscriber' === $visitor ) {
+			wp_set_current_user( $paid_subscriber_id );
+			$this->set_returned_token( $this->get_payload( true, true ) );
+		}
+
+		$data = $this->get_post_from_rest( $post_id );
+
+		if ( $hidden ) {
+			$footnotes[1]['content'] = 'This footnote is for paid subscribers.';
+		}
+		preg_match_all( '#<li id="([^"]+)">(.*?) <a href#', $data['content']['rendered'], $items );
+		$this->assertSame( array_column( $footnotes, 'content', 'id' ), array_combine( $items[1], $items[2] ) );
+		$this->assertSame( $footnotes, json_decode( $data['meta']['footnotes'], true ) );
+		$this->assertSame( ! $hidden, str_contains( $data['content']['rendered'], 'PAID-FOOTNOTE-SECRET' ) );
+	}
+
+	/**
+	 * Data provider for the footnotes test.
+	 *
+	 * @return array
+	 */
+	public static function footnotes_visitors() {
+		return array(
+			'logged out'                   => array( 'logged out', true, true ),
+			'logged out, no paid footnote' => array( 'logged out', false, false ),
+			'editor'                       => array( 'editor', true, false ),
+			'paid subscriber'              => array( 'paid subscriber', true, false ),
+		);
+	}
+
+	/**
+	 * REST serves no footnotes rather than footnotes it can't decode, when some of them are hidden.
+	 */
+	public function test_undecodable_footnotes_are_blanked_in_rest_when_some_are_hidden() {
+		list( $post_id ) = $this->create_footnotes_post( true );
+		// Core only sanitizes footnotes for users without `unfiltered_html`; others can store any string.
+		_wp_footnotes_remove_filters();
+		update_post_meta( $post_id, 'footnotes', '[{"id":"fn-paid","content":"PAID-FOOTNOTE-SECRET"}' );
+
+		$this->assertSame( '', $this->get_post_from_rest( $post_id )['meta']['footnotes'] );
+	}
+
+	/**
+	 * Publishes a post with footnotes around a Paid Content block, and a Footnotes block.
+	 *
+	 * @param bool $paid_footnote Whether the subscriber view has a footnote marker.
+	 * @return array Post ID, and the ID of a subscriber with the post's plan.
+	 */
+	private function create_footnotes_post( $paid_footnote ) {
+		list( , , $paid_subscriber_id, $plan_id ) = $this->set_up_users_and_plans();
+		update_option( Jetpack_Memberships::$has_connected_account_option_name, 1 );
+		// The test case resets registered meta between tests, so core's registration from `init` is gone.
+		register_block_core_footnotes_post_meta();
+		// The hidden footnotes read the plans from the context the registered Paid Content block provides.
+		\Automattic\Jetpack\Extensions\Premium_Content\register_block();
+
+		$marker  = '<sup data-fn="%1$s" class="fn"><a href="#%1$s" id="%1$s-link">%2$d</a></sup>';
+		$post_id = self::factory()->post->create(
+			array(
+				'post_content' => '<!-- wp:paragraph --><p>Public' . sprintf( $marker, 'fn-a', 1 ) . '</p><!-- /wp:paragraph -->'
+					. '<!-- wp:premium-content/container {"selectedPlanIds":[' . $plan_id . ']} --><div class="wp-block-premium-content-container">'
+					. '<!-- wp:premium-content/subscriber-view --><div class="wp-block-premium-content-subscriber-view">'
+					. '<!-- wp:paragraph --><p>Paid' . ( $paid_footnote ? sprintf( $marker, 'fn-paid', 2 ) : '' ) . '</p><!-- /wp:paragraph -->'
+					. '</div><!-- /wp:premium-content/subscriber-view --></div><!-- /wp:premium-content/container -->'
+					. '<!-- wp:paragraph --><p>Public' . sprintf( $marker, 'fn-b', 3 ) . '</p><!-- /wp:paragraph -->'
+					. '<!-- wp:footnotes /-->',
+			)
+		);
+
+		return array( $post_id, $paid_subscriber_id );
+	}
+
+	/**
+	 * @param int $post_id Post ID.
+	 * @return array Post, as the REST API returns it to the current user.
+	 */
+	private function get_post_from_rest( $post_id ) {
+		// A fresh server fires `rest_api_init` again, which an earlier test's server already did.
+		$GLOBALS['wp_rest_server'] = null;
+		return rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/wp/v2/posts/' . $post_id ) )->get_data();
 	}
 
 	/**

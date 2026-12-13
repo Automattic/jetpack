@@ -61,11 +61,15 @@ function activityEntry( gridicon: string ) {
  *                              HTTP 200, so the request resolves rather than rejecting.
  * @param options.activity      - Rewindable-activity entries.
  * @param options.activityFails - Make `/site/rewindable-activity` reject.
+ * @param options.size          - Merged into what `/site/backup/size` returns.
+ * @param options.policies      - What `/site/backup/policies` returns.
  */
 function mockEndpoints( {
 	backups = [] as unknown[] | null,
 	activity = [] as unknown[],
 	activityFails = false,
+	size = {} as Record< string, unknown >,
+	policies = {} as Record< string, unknown >,
 } = {} ) {
 	mockApiFetch.mockImplementation( ( o: { path?: string } ) => {
 		const path = o?.path ?? '';
@@ -82,7 +86,10 @@ function mockEndpoints( {
 					} );
 		}
 		if ( path.includes( '/site/backup/size' ) ) {
-			return Promise.resolve( { ok: true, backups_stopped: false } );
+			return Promise.resolve( { ok: true, backups_stopped: false, ...size } );
+		}
+		if ( path.includes( '/site/backup/policies' ) ) {
+			return Promise.resolve( policies );
 		}
 		if ( path === '/jetpack/v4/backups' ) {
 			return Promise.resolve( backups );
@@ -146,7 +153,9 @@ describe( 'Overview takeover', () => {
 		render( <OverviewStage /> );
 
 		// The list renders its backup row...
-		await expect( screen.findByText( 'Backup complete' ) ).resolves.toBeInTheDocument();
+		await expect(
+			screen.findByRole( 'row', { name: /Backup complete/ } )
+		).resolves.toBeInTheDocument();
 		// ...and the takeover panel stays away.
 		expect(
 			screen.queryByText( 'We are having trouble backing up your site' )
@@ -237,6 +246,152 @@ describe( 'Overview takeover', () => {
 	} );
 } );
 
+describe( 'Backups stopped for storage', () => {
+	const GB = 1024 ** 3;
+	const SPEECH = '.a11y-speak-region, script, style';
+	// Figures WordPress.com reports once it has dropped the backup it refused: under the limit.
+	const STOPPED_UNDER_LIMIT = {
+		backups_stopped: true,
+		size: 9.6 * GB,
+		days_of_backups_saved: 6,
+		days_of_backups_allowed: 7,
+		min_days_of_backups_allowed: 7,
+		retention_days: 30,
+	};
+	const LIMIT = { policies: { storage_limit_bytes: 10 * GB, activity_log_limit_days: 30 } };
+	const KEPT_BACKUP = { ...UNUSABLE_BACKUP, discarded: '0' };
+	const FIRST_BACKUP = 'Preparing your first cloud backup';
+	const RUNNING = {
+		...UNUSABLE_BACKUP,
+		status: 'started',
+		percent: '40',
+		discarded: '0',
+		stats: undefined,
+	};
+
+	it.each( [
+		[ 'under its limit', [ UNUSABLE_BACKUP ], STOPPED_UNDER_LIMIT, LIMIT ],
+		[
+			'using 60% of its storage on a 7-day plan',
+			[ UNUSABLE_BACKUP ],
+			{ ...STOPPED_UNDER_LIMIT, size: 6 * GB, days_of_backups_saved: 1, retention_days: 7 },
+			{ policies: { storage_limit_bytes: 10 * GB, activity_log_limit_days: 7 } },
+		],
+		[ 'whose newest backup is still good', [ KEPT_BACKUP ], STOPPED_UNDER_LIMIT, LIMIT ],
+		[
+			'whose newest attempt will be retried',
+			[ { ...UNUSABLE_BACKUP, status: 'error-will-retry', discarded: '0' } ],
+			STOPPED_UNDER_LIMIT,
+			LIMIT,
+		],
+		[ 'with no backup rows', [], STOPPED_UNDER_LIMIT, LIMIT ],
+	] )(
+		'shows the storage-full notice, with no close button and no trouble panel or banner, on a site %s',
+		async ( _, backups, size, policies ) => {
+			mockEndpoints( { backups, size, policies } );
+
+			render( <OverviewStage /> );
+
+			await expect(
+				screen.findByText( /^You have reached your storage limit/, { ignore: SPEECH } )
+			).resolves.toBeInTheDocument();
+			expect( screen.queryByRole( 'button', { name: /close|dismiss/i } ) ).not.toBeInTheDocument();
+			// The panel's title has no full stop and the banner's has one: neither may show.
+			expect(
+				screen.queryByText( /We are having trouble backing up your site/ )
+			).not.toBeInTheDocument();
+			expect( screen.getByRole( 'group', { name: 'Backup activity' } ) ).toBeInTheDocument();
+		}
+	);
+
+	it.each( [
+		[ 'comes back empty', false ],
+		[ 'fails', true ],
+	] )( 'keeps the takeover when the storage limit read %s', async ( _, fails ) => {
+		mockEndpoints( { backups: [ UNUSABLE_BACKUP ], size: STOPPED_UNDER_LIMIT } );
+		const answer = mockApiFetch.getMockImplementation()!;
+		mockApiFetch.mockImplementation( ( o: { path?: string } ) =>
+			fails && o?.path?.includes( '/site/backup/policies' )
+				? Promise.reject( new Error( 'Could not fetch the storage limit.' ) )
+				: answer( o )
+		);
+
+		render( <OverviewStage /> );
+
+		await expect(
+			screen.findByText( 'We are having trouble backing up your site' )
+		).resolves.toBeInTheDocument();
+	} );
+
+	it( 'shows the storage-full notice and a progress banner that does not promise the backup, not the first-run panel, while a stopped site backs up', async () => {
+		mockEndpoints( { backups: [ RUNNING ], size: STOPPED_UNDER_LIMIT, policies: LIMIT } );
+
+		render( <OverviewStage /> );
+
+		await expect(
+			screen.findByText( /^You have reached your storage limit/, { ignore: SPEECH } )
+		).resolves.toBeInTheDocument();
+		expect( screen.getByText( 'Generating backup… (40% progress)' ) ).toBeInTheDocument();
+		expect( screen.queryByText( 'Your backup will be ready soon' ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'progressbar', { name: FIRST_BACKUP } ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		[ 'is not stopped', { ...STOPPED_UNDER_LIMIT, backups_stopped: false }, LIMIT ],
+		[ 'is stopped but its storage limit read fails', STOPPED_UNDER_LIMIT, null ],
+	] )( 'keeps the first-run panel while a site that %s backs up', async ( _, size, policies ) => {
+		mockEndpoints( { backups: [ RUNNING ], size, policies: policies ?? {} } );
+		const answer = mockApiFetch.getMockImplementation()!;
+		mockApiFetch.mockImplementation( ( o: { path?: string } ) =>
+			! policies && o?.path?.includes( '/site/backup/policies' )
+				? Promise.reject( new Error( 'Could not fetch the storage limit.' ) )
+				: answer( o )
+		);
+
+		render( <OverviewStage /> );
+
+		await expect( screen.findByRole( 'progressbar', { name: FIRST_BACKUP } ) ).resolves.toHaveValue(
+			40
+		);
+		await waitFor( () =>
+			expect( mockApiFetch ).toHaveBeenCalledWith(
+				expect.objectContaining( { path: expect.stringContaining( '/site/backup/policies' ) } )
+			)
+		);
+		expect(
+			screen.queryByText( /^You have reached your storage limit/, { ignore: SPEECH } )
+		).not.toBeInTheDocument();
+		expect( screen.getByText( 'Generating backup…' ) ).toBeInTheDocument();
+	} );
+
+	it( 'shows the trouble banner while the storage reads are in flight, then the panel once the site reads as not stopped', async () => {
+		mockEndpoints( { backups: [ UNUSABLE_BACKUP ] } );
+		const answer = mockApiFetch.getMockImplementation()!;
+		let answerSize: ( value: unknown ) => void = () => {};
+		mockApiFetch.mockImplementation( ( o: { path?: string } ) =>
+			o?.path?.includes( '/site/backup/size' )
+				? new Promise( resolve => ( answerSize = resolve ) )
+				: answer( o )
+		);
+
+		render( <OverviewStage /> );
+
+		// The banner, not the panel, until storage says whether the site is stopped.
+		await expect(
+			screen.findByText( 'We are having trouble backing up your site.' )
+		).resolves.toBeInTheDocument();
+		expect(
+			screen.queryByText( 'We are having trouble backing up your site' )
+		).not.toBeInTheDocument();
+
+		await act( async () => answerSize( { ok: true, backups_stopped: false } ) );
+
+		await expect(
+			screen.findByText( 'We are having trouble backing up your site' )
+		).resolves.toBeInTheDocument();
+	} );
+} );
+
 // Suppressing the takeover must not also suppress the *message*. Only the
 // panel carried "your backups are failing" and its support link, so every
 // case where the panel correctly stands down used to drop that too — which
@@ -248,7 +403,9 @@ describe( 'Failing backups with the takeover suppressed', () => {
 		render( <OverviewStage /> );
 
 		// The list is kept...
-		await expect( screen.findByText( 'Backup complete' ) ).resolves.toBeInTheDocument();
+		await expect(
+			screen.findByRole( 'row', { name: /Backup complete/ } )
+		).resolves.toBeInTheDocument();
 		// ...and the reader is told anyway, with a way to get help.
 		expect( screen.getByText( 'We are having trouble backing up your site.' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /Get in touch with us/ } ) ).toBeInTheDocument();
@@ -293,7 +450,9 @@ describe( 'Backup-state read failure', () => {
 		// reader came for are still listed beside it. Both halves are
 		// asserted — the row alone renders on trunk too, so without the
 		// notice assertion this test would pass with the fix reverted.
-		await expect( screen.findByText( 'Backup complete' ) ).resolves.toBeInTheDocument();
+		await expect(
+			screen.findByRole( 'row', { name: /Backup complete/ } )
+		).resolves.toBeInTheDocument();
 		expect(
 			screen.getByText( "We couldn't check your site's backup status.", {
 				ignore: '.a11y-speak-region, script, style',
@@ -349,7 +508,9 @@ describe( 'The Learn more link on failing backups', () => {
 		queryClient.clear();
 		mockEndpoints( { backups: [ failed( status ) ], activity: [ activityEntry( 'cloud' ) ] } );
 		render( <OverviewStage /> );
-		await expect( screen.findByText( 'Backup complete' ) ).resolves.toBeInTheDocument();
+		await expect(
+			screen.findByRole( 'row', { name: /Backup complete/ } )
+		).resolves.toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /^Learn more/ } ) ).toHaveAttribute( 'href', href );
 	} );
 } );

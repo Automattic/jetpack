@@ -379,7 +379,7 @@ class REST_Controller_Test extends Stats_TestCase {
 
 		$this->assertSame( 200, $response->get_status() );
 		$data = $response->get_data();
-		$this->assertSame( array( 'admin_bar', 'roles', 'count_roles', 'wpcom_reader_views_enabled' ), array_keys( $data['settings'] ) );
+		$this->assertSame( array( 'admin_bar', 'roles', 'count_roles' ), array_keys( $data['settings'] ) );
 		$this->assertContains( 'editor', wp_list_pluck( $data['roles'], 'slug' ) );
 	}
 
@@ -410,15 +410,6 @@ class REST_Controller_Test extends Stats_TestCase {
 		$this->assertSame( array( 'administrator' ), Stats_Options::get_option( 'roles' ) );
 	}
 
-	public function test_settings_save_turns_reader_views_off() {
-		wp_set_current_user( $this->admin_id );
-
-		$response = $this->dispatch_settings_request( 'POST', array( 'wpcom_reader_views_enabled' => false ) );
-
-		$this->assertSame( 200, $response->get_status() );
-		$this->assertFalse( $response->get_data()['settings']['wpcom_reader_views_enabled'] );
-	}
-
 	public function test_settings_save_refused_for_editor_who_can_view_stats() {
 		wp_set_current_user( $this->editor_id );
 		$grant_view_stats = static function ( $caps ) {
@@ -432,6 +423,104 @@ class REST_Controller_Test extends Stats_TestCase {
 
 		$this->assertSame( 403, $response->get_status() );
 		$this->assertSame( array( 'administrator' ), Stats_Options::get_option( 'roles' ) );
+	}
+
+	public function test_per_post_stats_read_as_unknown_to_a_stats_viewer_who_cannot_open_the_post() {
+		$reader_id = wp_insert_user(
+			array(
+				'user_login' => 'stats_post_reader',
+				'user_pass'  => 'pass',
+				'role'       => 'subscriber',
+			)
+		);
+		wp_set_current_user( $reader_id );
+		$grant_view_stats = static function ( $caps ) {
+			$caps['view_stats'] = true;
+			return $caps;
+		};
+		add_filter( 'user_has_cap', $grant_view_stats );
+		register_post_type( 'stats_response', array( 'public' => false ) );
+		$status_of = function ( string $path, string $post_status, string $post_type = 'post' ) {
+			$post_id = wp_insert_post(
+				array(
+					'post_title'  => 'Plans',
+					'post_status' => $post_status,
+					'post_type'   => $post_type,
+					'post_author' => $this->admin_id,
+				)
+			);
+			// The post a template would be showing, which is what get_post( 0 ) reads.
+			$GLOBALS['post'] = get_post( $post_id );
+			return $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/' . sprintf( $path, $post_id ) ) )->get_status();
+		};
+
+		$private_post       = $status_of( 'post/%d', 'private' );
+		$private_video      = $status_of( 'video/%d', 'draft' );
+		$form_response      = $status_of( 'post/%d', 'publish', 'stats_response' );
+		$public_post        = $status_of( 'post/%d', 'publish' );
+		$email_opens        = $status_of( 'opens/emails/%d/rate', 'private' );
+		$email_clicks       = $status_of( 'clicks/emails/%d/link', 'draft' );
+		$email_time_series  = $status_of( 'opens/emails/%d', 'private' );
+		$public_email_click = $status_of( 'clicks/emails/%d/link', 'publish' );
+		wp_set_current_user( $this->editor_id );
+		$editor_private = $status_of( 'post/%d', 'private' );
+		wp_set_current_user( $reader_id );
+		$status_of( 'post/%d', 'private' );
+		$homepage = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/post/0' ) )->get_status();
+		unset( $GLOBALS['post'] );
+		remove_filter( 'user_has_cap', $grant_view_stats );
+		unregister_post_type( 'stats_response' );
+
+		$this->assertSame( 404, $private_post );
+		$this->assertSame( 404, $private_video );
+		$this->assertSame( 404, $form_response );
+		$this->assertNotSame( 404, $public_post );
+		$this->assertSame( 404, $email_opens );
+		$this->assertSame( 404, $email_clicks );
+		$this->assertSame( 404, $email_time_series );
+		$this->assertNotSame( 404, $public_email_click );
+		$this->assertNotSame( 404, $editor_private, 'an editor may read a private post' );
+		$this->assertNotSame( 404, $homepage );
+	}
+
+	public function test_single_post_reads_as_missing_to_a_stats_viewer_who_cannot_open_it() {
+		$reader_id = wp_insert_user(
+			array(
+				'user_login' => 'stats_reader',
+				'user_pass'  => 'pass',
+				'role'       => 'subscriber',
+			)
+		);
+		wp_set_current_user( $reader_id );
+		$grant_view_stats = static function ( $caps ) {
+			$caps['view_stats'] = true;
+			return $caps;
+		};
+		add_filter( 'user_has_cap', $grant_view_stats );
+		register_post_type( 'feedback', array( 'public' => false ) );
+		$read = function ( string $status, string $type = 'post' ) {
+			$post_id = wp_insert_post(
+				array(
+					'post_title'  => 'Plans',
+					'post_type'   => $type,
+					'post_status' => $status,
+					'post_author' => $this->admin_id,
+				)
+			);
+			return $this->server->dispatch( new WP_REST_Request( 'GET', "/jetpack/v4/stats-app/sites/999/posts/$post_id" ) )->get_data();
+		};
+
+		$private  = $read( 'private' );
+		$draft    = $read( 'draft' );
+		$feedback = $read( 'publish', 'feedback' );
+		$public   = $read( 'publish' );
+		remove_filter( 'user_has_cap', $grant_view_stats );
+		unregister_post_type( 'feedback' );
+
+		$this->assertNull( $private );
+		$this->assertNull( $draft );
+		$this->assertNull( $feedback );
+		$this->assertSame( 'Plans', $public['title'] );
 	}
 
 	public function test_settings_read_leaves_out_roles_hidden_from_editable_roles() {
@@ -454,19 +543,6 @@ class REST_Controller_Test extends Stats_TestCase {
 		$response = $this->dispatch_settings_request( 'POST', array( 'adminbar' => false ) );
 
 		$this->assertSame( 400, $response->get_status() );
-	}
-
-	public function test_settings_save_reports_reader_views_that_did_not_persist() {
-		wp_set_current_user( $this->admin_id );
-		$keep_stored = static function ( $value, $old_value ) {
-			return $old_value;
-		};
-		add_filter( 'pre_update_option_wpcom_reader_views_enabled', $keep_stored, 10, 2 );
-
-		$response = $this->dispatch_settings_request( 'POST', array( 'wpcom_reader_views_enabled' => false ) );
-		remove_filter( 'pre_update_option_wpcom_reader_views_enabled', $keep_stored, 10 );
-
-		$this->assertSame( 500, $response->get_status() );
 	}
 
 	/**

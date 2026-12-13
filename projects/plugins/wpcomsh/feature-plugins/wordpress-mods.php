@@ -298,3 +298,32 @@ foreach ( array( 'jetpack_external_storage_provider_registered', 'add_option_jet
 	add_action( $wpcomsh_owner_reset_hook, 'wpcomsh_reset_connection_owner_id' );
 }
 unset( $wpcomsh_owner_reset_hook );
+
+/**
+ * Removes Tools › Network Setup, which core adds when WP_ALLOW_MULTISITE is defined.
+ */
+function wpcomsh_remove_network_setup_menu() {
+	remove_submenu_page( 'tools.php', 'network.php' );
+}
+add_action( 'admin_menu', 'wpcomsh_remove_network_setup_menu' );
+
+/**
+ * Stops the Network Setup screen, since WordPress.com does not support multisite.
+ *
+ * Matches the `wp core multisite-*` block in class-wpcomsh-cli-commands.php.
+ */
+function wpcomsh_block_network_setup() {
+	wp_die(
+		sprintf(
+			/* translators: %s: URL of the support page about multisite. */
+			wp_kses_post( __( 'Multisite networks are not supported on WordPress.com. <a href="%s">Learn more</a>.', 'wpcomsh' ) ),
+			esc_url( 'https://wordpress.com/support/php-environment/#is-multisite-supported-on-word-press-com' )
+		),
+		esc_html__( 'Network Setup', 'wpcomsh' ),
+		array(
+			'response'  => 403,
+			'back_link' => true,
+		)
+	);
+}
+add_action( 'load-network.php', 'wpcomsh_block_network_setup' );

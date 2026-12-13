@@ -129,7 +129,8 @@ class Attachment_Handler {
 		self::$delete_error = null;
 
 		$guid = get_post_meta( $post->ID, 'videopress_guid', true );
-		if ( empty( $guid ) ) {
+		// WordPress.com is never asked to delete a GUID that fails this check.
+		if ( empty( $guid ) || ! Utils::attachment_has_guid( $post->ID, $guid ) ) {
 			self::delete_video_poster_attachment( $post->ID );
 			return null;
 		}
@@ -169,7 +170,7 @@ class Attachment_Handler {
 	/**
 	 * Replaces the REST API's generic "cannot be deleted" error with the reason a VideoPress delete was blocked.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.63.1
 	 *
 	 * @param mixed $response Result of the endpoint callback.
 	 * @return mixed
@@ -389,7 +390,7 @@ class Attachment_Handler {
 	 * Replaces the Media Library list view's single-request bulk delete with per-item requests
 	 * when VideoPress videos are selected, since each one waits on WordPress.com.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.63.1
 	 *
 	 * @return void
 	 */

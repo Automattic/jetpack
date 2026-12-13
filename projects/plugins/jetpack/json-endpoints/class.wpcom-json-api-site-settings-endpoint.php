@@ -7,6 +7,8 @@
 
 use Automattic\Jetpack\Sharing_Likes\Settings\Sharing_Options;
 use Automattic\Jetpack\Waf\Brute_Force_Protection\Brute_Force_Protection_Shared_Functions;
+use Automattic\Jetpack\Waf\Waf_Multisite;
+use Automattic\Jetpack\Waf\Waf_Rules_Manager;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -828,6 +830,17 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 		 */
 		$input = apply_filters( 'rest_api_update_site_settings', $input, $unfiltered_input );
 
+		// Check every change before saving any. WordPress.com and older packages don't have this class.
+		$has_multisite_checks = class_exists( Waf_Multisite::class );
+		if ( $has_multisite_checks ) {
+			$changes = Waf_Multisite::filter_changes( $input );
+			if ( $changes instanceof WP_Error ) {
+				return new WP_Error( $changes->get_error_code(), $changes->get_error_message(), $changes->get_error_data()['status'] );
+			}
+			$input = $changes;
+			Waf_Rules_Manager::take_rebuild_error();
+		}
+
 		$blog_id = get_current_blog_id();
 
 		$jetpack_relatedposts_options = array();
@@ -1458,6 +1471,13 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 					$updated[ $key ] = $this->get_site_mcp_abilities();
 					break;
 
+				case 'highlander_comment_form_prompt':
+					$value = wp_kses( $value, array() );
+					if ( update_option( $key, $value ) ) {
+						$updated[ $key ] = $value;
+					}
+					break;
+
 				default:
 					// allow future versions of this endpoint to support additional settings keys.
 					if ( has_filter( 'site_settings_endpoint_update_' . $key ) ) {
@@ -1492,7 +1512,7 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 
 		if ( $jetpack_relatedposts_options !== array() ) {
 			// track new jetpack_relatedposts options against old.
-			$old_relatedposts_options = Jetpack_Options::get_option( 'relatedposts' );
+			$old_relatedposts_options = Jetpack_Options::get_option( 'relatedposts', array() );
 
 			$jetpack_relatedposts_options_to_save = $old_relatedposts_options;
 			foreach ( $jetpack_relatedposts_options as $key => $value ) {
@@ -1553,6 +1573,11 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 			if ( isset( $input['sharing_open_links'] ) ) {
 				$updated['sharing_open_links'] = (string) $updated_social_options['open_links'];
 			}
+		}
+
+		$rebuild_error = $has_multisite_checks ? Waf_Rules_Manager::take_rebuild_error() : null;
+		if ( $rebuild_error ) {
+			return new WP_Error( $rebuild_error->get_error_code(), $rebuild_error->get_error_message(), 500 );
 		}
 
 		return array(

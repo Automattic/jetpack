@@ -42,14 +42,15 @@ function jetpack_youtube_embed_to_short_code( $content ) {
 		return $content;
 	}
 
-	// older codes.
-	$regexp         = '!<object(.*?)>.*?<param\s+name=[\'"]movie[\'"]\s+value=[\'"](https?:)?//www\.youtube\.com/v/([^\'"]+)[\'"].*?>.*?</object>!i';
+	// older codes. Uses lookaheads, not classes like [^>], so htmlspecialchars() can encode it.
+	$movie          = '<param\s++name=[\'"]movie[\'"]\s++value=[\'"](?:https?:)?//www\.youtube\.com/v/';
+	$regexp         = '~<object((?:(?!>|<object).)*+)>(?:(?!<object|</object>|' . $movie . ').)*+<param\s+name=[\'"]movie[\'"]\s+value=[\'"](https?:)?//www\.youtube\.com/v/([^\'"]+)[\'"](?:(?!>|<object).)*+>(?:(?:(?!<object|</object>).)++|<object(?:(?!<object|</object>).)*+</object>)*+</object>~i';
 	$regexp_ent     = htmlspecialchars( $regexp, ENT_NOQUOTES );
-	$old_regexp     = '!<embed(?:\s+\w+="[^"]*")*\s+src="https?(?:\:|&#0*58;)//www\.youtube\.com/v/([^"]+)"(?:\s+\w+="[^"]*")*\s*(?:/>|>\s*</embed>)!';
+	$old_regexp     = '~<embed(?:(?!\s+src="https?(?:\:|&#0*58;)//www\.youtube\.com/v/)\s+\w+="[^"]*")*+\s+src="https?(?:\:|&#0*58;)//www\.youtube\.com/v/([^"]+)"(?:\s+\w+="[^"]*")*+\s*(?:/>|>\s*</embed>)~';
 	$old_regexp_ent = str_replace( '&amp;#0*58;', '&amp;#0*58;|&#0*58;', htmlspecialchars( $old_regexp, ENT_NOQUOTES ) );
 
 	// new code.
-	$ifr_regexp     = '!<iframe((?:\s+\w+="[^"]*")*?)\s+src="(https?:)?//(?:www\.)*youtube.com/embed/([^"]+)".*?</iframe>!i';
+	$ifr_regexp     = '~<iframe((?:(?!\s+src="(?:https?:)?//(?:www\.)*youtube.com/embed/[^"]+")\s+\w+="[^"]*")*+)\s+src="(https?:)?//(?:www\.)*youtube.com/embed/([^"]+)"(?:(?!<iframe|</iframe>).)*+</iframe>~i';
 	$ifr_regexp_ent = str_replace( '&amp;#0*58;', '&amp;#0*58;|&#0*58;', htmlspecialchars( $ifr_regexp, ENT_NOQUOTES ) );
 
 	foreach ( compact( 'regexp', 'regexp_ent', 'old_regexp', 'old_regexp_ent', 'ifr_regexp', 'ifr_regexp_ent' ) as $reg => $regexp ) {
@@ -198,13 +199,18 @@ function jetpack_youtube_id( $url ) {
 	$url = jetpack_youtube_sanitize_url( $url );
 	$url = wp_parse_url( $url );
 
-	$thumbnail = "https://i.ytimg.com/vi/$id/hqdefault.jpg";
-	$video_url = add_query_arg( 'v', $id, 'https://www.youtube.com/watch' );
-
 	$args = jetpack_shortcode_youtube_args( $url );
 	if ( empty( $args ) ) {
 		return sprintf( '<!--%s-->', esc_html__( 'YouTube Error: empty URL args', 'jetpack' ) );
 	}
+
+	// Only use a string ID below; otherwise fall back to the v arg.
+	if ( ! is_string( $id ) ) {
+		$id = isset( $args['v'] ) ? preg_replace( '|[^_a-z0-9-]|i', '', $args['v'] ) : '';
+	}
+
+	$thumbnail = "https://i.ytimg.com/vi/$id/hqdefault.jpg";
+	$video_url = add_query_arg( 'v', $id, 'https://www.youtube.com/watch' );
 
 	// Account for URL having both v and list, where jetpack_get_youtube_id() only accounts for one or the other.
 	if ( isset( $args['list'] ) && $args['list'] === $id ) {
@@ -284,14 +290,14 @@ function jetpack_youtube_id( $url ) {
 	}
 
 	// The wmode parameter appears to be obsolete. Not referenced on https://developers.google.com/youtube/player_parameters.
-	if ( isset( $args['wmode'] ) && in_array( strtolower( $args['wmode'] ), array( 'opaque', 'window', 'transparent' ), true ) ) {
+	if ( isset( $args['wmode'] ) && is_string( $args['wmode'] ) && in_array( strtolower( $args['wmode'] ), array( 'opaque', 'window', 'transparent' ), true ) ) {
 		$params['wmode'] = $args['wmode'];
 	} else {
 		$params['wmode'] = 'transparent';
 	}
 
 	// The theme parameter is obsolete per https://developers.google.com/youtube/player_parameters#august-19,-2015.
-	if ( isset( $args['theme'] ) && in_array( strtolower( $args['theme'] ), array( 'dark', 'light' ), true ) ) {
+	if ( isset( $args['theme'] ) && is_string( $args['theme'] ) && in_array( strtolower( $args['theme'] ), array( 'dark', 'light' ), true ) ) {
 		$params['theme'] = $args['theme'];
 	}
 
@@ -426,7 +432,7 @@ function jetpack_youtube_id( $url ) {
  *
  * @param array $url The parsed URL of the shortcode.
  *
- * @return array|false The query args of the URL, or false.
+ * @return array|false The scalar query args of the URL, or false.
  */
 function jetpack_shortcode_youtube_args( $url ) {
 	$qargs = array();
@@ -441,7 +447,7 @@ function jetpack_shortcode_youtube_args( $url ) {
 		wp_parse_str( $url['fragment'], $fargs );
 	}
 
-	return array_merge( $fargs, $qargs );
+	return array_filter( array_merge( $fargs, $qargs ), 'is_scalar' );
 }
 
 /**
@@ -615,7 +621,7 @@ function wpcom_youtube_oembed_fetch_url( $provider, $url ) {
 
 	$query_vars = array();
 	wp_parse_str( $parsed['query'], $query_vars );
-	if ( isset( $query_vars['v'] ) && wp_endswith( $query_vars['v'], '?' ) ) {
+	if ( isset( $query_vars['v'] ) && is_string( $query_vars['v'] ) && wp_endswith( $query_vars['v'], '?' ) ) {
 		$url = remove_query_arg( array( 'v' ), $url );
 		$url = add_query_arg( 'v', preg_replace( '/\?$/', '', $query_vars['v'] ), $url );
 	}
@@ -662,8 +668,10 @@ if (
  * @param string $content HTML content.
  */
 function jetpack_fix_youtube_shortcode_display_filter( $content ) {
-	if ( strpos( $content, '[youtube=' ) !== false ) {
-		$content = preg_replace( '@\[youtube=(.*?)\]@', '[youtube $1]', $content );
+	if ( is_string( $content ) && strpos( $content, '[youtube=' ) !== false ) {
+		// Keep (*SKIP): without it, a line of unclosed [youtube= is rescanned from each one, which is quadratic.
+		$fixed   = preg_replace( '@\[youtube=([^\]\n]*+)(?:\]|(*SKIP)(*FAIL))@', '[youtube $1]', $content );
+		$content = $fixed ?? $content;
 	}
 
 	return $content;

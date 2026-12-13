@@ -5,6 +5,72 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.1] - 2026-12-10
+### Changed
+- Update dependencies. [#56045]
+
+## [0.16.0] - 2026-12-10
+### Added
+- Schema: Add a Person image setting, used in place of the Site Logo or Site Icon. [#55959]
+
+### Fixed
+- Fix the default share image picker not opening when you reach SEO from another Jetpack page. [#55959]
+- Schema: Include the Organization details on posts and author archives that reference them, so they pass the Schema.org validator. [#55967]
+
+## [0.15.1] - 2026-12-09
+### Fixed
+- Improve gated content detection.
+
+## [0.15.0] - 2026-12-07
+### Added
+- Site verification: Add a Connect Bing button that verifies the site with Bing Webmaster Tools. [#55360]
+
+### Changed
+- Update package dependencies. [#55619] [#55621]
+
+### Fixed
+- Improve keyboard navigation and accessible labels across the SEO dashboard. [#55278]
+- Settings: Keep the "Notify search engines when content changes" toggle in step with the saved setting when you switch tabs during a save. [#55608]
+- Settings: Show the "Notify search engines when content changes" toggle right away instead of a loading message. [#55477]
+- Site verification: Ask users to try again in a few minutes when Bing or Google is too busy to return a verification code, instead of suggesting another account. [#55715]
+
+## [0.14.0] - 2026-11-30
+### Added
+- Add a `jetpack_seo_default_schema_type` filter so custom post types can default to Article schema. [#54949]
+- Add a `jetpack_seo_schema_article_authors` filter so plugins can credit more than one author, or a guest author, in the Article schema. [#54950]
+- Settings: Add an SEO tools switch, and keep sitemap, site verification, and canonical URL settings available while SEO tools are off. [#55276]
+
+### Changed
+- Show the SEO page and run its features only while SEO is turned on in My Jetpack. [#55276]
+
+### Fixed
+- Make the dashboard available to existing sites without a separate opt-in. [#54780]
+
+## [0.13.0] - 2026-11-23
+### Added
+- Add automatic search engine notifications for content changes. [#54970]
+- llms.txt: Add a filter to change how many items are listed per content type. [#55090]
+
+### Changed
+- Admin shell: Let SEO join the shell on WordPress.com Simple sites too. [#55084]
+- Admin shell: Record the page view again when the shell shows the SEO page again. [#55079]
+- Improve access to SEO settings. [#54759]
+- Make manual SEO settings and output available on WordPress.com sites without a paid plan. [#54754]
+- Reduce storage used by pending search engine notifications. [#54967]
+
+### Fixed
+- Clarify site-wide search indexing restrictions and per-item preferences. [#54782]
+- Content: Allow posts and supported custom post types to be marked for inclusion in llms.txt. [#54961]
+- Dashboard: Fix console errors when switching between tabs. [#54973]
+- Detect static SEO files when WordPress is installed in a subdirectory. [#54972]
+- Fix IndexNow verification and delivery when a site's address resolves as HTTP or HTTPS. [#55234]
+- Hide AI SEO controls when metadata generation is unavailable. [#55133]
+- Identify the active SEO plugin before enabling SEO tools. [#54969]
+- Keep `llms.txt` from redirecting to posts, including before generation is enabled. [#55200]
+- Manage WordPress.com third-party sharing preferences from SEO settings. [#55236]
+- Schema: Stop including Query Loop block text in the Article description when Open Graph tags are off. [#54889]
+- Support automatic Google verification through the hosting platform when available. [#54920]
+
 ## [0.12.0] - 2026-11-16
 ### Added
 - Add a default share image setting and update social previews when it changes. [#54729]
@@ -275,6 +341,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Create a Settings screen with site visibility, post title structure, front-page description, and site verification. [#49256]
 - Scaffold the new `jetpack-seo` package and mount its admin page. [#49203]
 
+[0.16.1]: https://github.com/Automattic/jetpack-seo/compare/0.16.0...0.16.1
+[0.16.0]: https://github.com/Automattic/jetpack-seo/compare/0.15.1...0.16.0
+[0.15.1]: https://github.com/Automattic/jetpack-seo/compare/0.15.0...0.15.1
+[0.15.0]: https://github.com/Automattic/jetpack-seo/compare/0.14.0...0.15.0
+[0.14.0]: https://github.com/Automattic/jetpack-seo/compare/0.13.0...0.14.0
+[0.13.0]: https://github.com/Automattic/jetpack-seo/compare/0.12.0...0.13.0
 [0.12.0]: https://github.com/Automattic/jetpack-seo/compare/0.11.0...0.12.0
 [0.11.0]: https://github.com/Automattic/jetpack-seo/compare/0.10.3...0.11.0
 [0.10.3]: https://github.com/Automattic/jetpack-seo/compare/0.10.2...0.10.3

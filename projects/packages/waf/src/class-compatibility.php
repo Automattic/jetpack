@@ -231,10 +231,21 @@ class Waf_Compatibility {
 		$brute_force_allow_list = Jetpack_Options::get_raw_option( 'jetpack_protect_whitelist', false );
 		if ( false !== $brute_force_allow_list ) {
 			$waf_allow_list = self::merge_ip_allow_lists( $waf_allow_list, $brute_force_allow_list );
-			update_option( Waf_Initializer::NEEDS_UPDATE_OPTION_NAME, true );
+			self::flag_update();
 		}
 
 		return $waf_allow_list;
+	}
+
+	/**
+	 * Flag that the WAF needs to be updated, unless another site on the network is only reading the list.
+	 *
+	 * @return void
+	 */
+	private static function flag_update() {
+		if ( ! Waf_Multisite::is_shared() || ! ms_is_switched() ) {
+			update_option( Waf_Initializer::NEEDS_UPDATE_OPTION_NAME, true );
+		}
 	}
 
 	/**
@@ -258,7 +269,7 @@ class Waf_Compatibility {
 		$brute_force_allow_list = Jetpack_Options::get_raw_option( 'jetpack_protect_whitelist', false );
 		if ( false !== $brute_force_allow_list ) {
 			$waf_allow_list = self::merge_ip_allow_lists( $waf_allow_list, $brute_force_allow_list );
-			update_option( Waf_Initializer::NEEDS_UPDATE_OPTION_NAME, true );
+			self::flag_update();
 		}
 
 		return $waf_allow_list;

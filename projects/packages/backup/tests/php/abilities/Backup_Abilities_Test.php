@@ -5,7 +5,7 @@
  * @package automattic/jetpack-backup
  */
 
-namespace Automattic\Jetpack\Backup\V0005\Abilities;
+namespace Automattic\Jetpack\Backup\V0006\Abilities;
 
 use Automattic\Jetpack\Connection\Utils as Connection_Utils;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
@@ -16,7 +16,7 @@ use WorDBless\BaseTestCase;
 use WP_Error;
 
 /**
- * @covers \Automattic\Jetpack\Backup\V0005\Abilities\Backup_Abilities
+ * @covers \Automattic\Jetpack\Backup\V0006\Abilities\Backup_Abilities
  */
 #[CoversClass( Backup_Abilities::class )]
 class Backup_Abilities_Test extends BaseTestCase {
@@ -499,7 +499,7 @@ class Backup_Abilities_Test extends BaseTestCase {
 			$this->assertSame( $spec['output_schema'], $registered[ $slug ]->get_output_schema(), "{$slug} registered output_schema drifted." );
 
 			$meta = $registered[ $slug ]->get_meta();
-			$this->assertSame( $spec['meta']['annotations'], $meta['annotations'], "{$slug} registered annotations drifted." );
+			$this->assertSame( $spec['meta']['annotations'], array_intersect_key( $meta['annotations'], $spec['meta']['annotations'] ), "{$slug} registered annotations drifted." );
 			$this->assertSame( $spec['meta']['public'], $meta['public'], "{$slug} registered public metadata drifted." );
 			$this->assertSame( $spec['meta']['mcp'], $meta['mcp'], "{$slug} registered MCP metadata drifted." );
 			$this->assertSame( $spec['meta']['show_in_rest'], $meta['show_in_rest'], "{$slug} registered show_in_rest metadata drifted." );

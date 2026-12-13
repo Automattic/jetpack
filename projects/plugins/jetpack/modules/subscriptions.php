@@ -541,7 +541,7 @@ class Jetpack_Subscriptions {
 	 * @return true|WP_Error true on success
 	 *  invalid_email   : not a valid email address
 	 *  invalid_post_id : not a valid post ID
-	 *  unknown_post_id : unknown post
+	 *  unknown_post_id : unknown post, or one visitors can't view (draft, scheduled, private)
 	 *  not_subscribed  : strange error.  Jetpack servers at WordPress.com could subscribe the email.
 	 *  disabled        : Site owner has disabled subscriptions.
 	 *  active          : Already subscribed.
@@ -562,7 +562,7 @@ class Jetpack_Subscriptions {
 			$post_id = (int) $post_id;
 			if ( $post_id < 0 ) {
 				return new WP_Error( 'invalid_post_id' );
-			} elseif ( $post_id && ! get_post( $post_id ) ) {
+			} elseif ( $post_id && ! is_post_publicly_viewable( $post_id ) ) {
 				return new WP_Error( 'unknown_post_id' );
 			}
 
@@ -703,7 +703,10 @@ class Jetpack_Subscriptions {
 		$redirect = add_query_arg( 'subscribe', $result );
 
 		/**
-		 * Fires on each subscription form submission.
+		 * Fires when a visitor submits the Blog Subscriptions widget form.
+		 *
+		 * It does not fire for the Subscribe block, which sends signups to WordPress.com
+		 * instead of to the site.
 		 *
 		 * @module subscriptions
 		 *
@@ -841,7 +844,7 @@ class Jetpack_Subscriptions {
 
 		$post_ids = array();
 
-		if ( isset( $_REQUEST['subscribe_comments'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_REQUEST['subscribe_comments'] ) && is_post_publicly_viewable( $comment->comment_post_ID ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$post_ids[] = $comment->comment_post_ID;
 		}
 

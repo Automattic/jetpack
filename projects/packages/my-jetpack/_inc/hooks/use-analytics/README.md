@@ -4,6 +4,8 @@ React hook that provides access to the functions exported by @automattic/jetpack
 Depends on the connection package @automattic/jetpack-connection
 
 
+Every event gets these default properties, which a caller can override: `version`, `is_site_connected`, `is_user_connected`, `referring_plugins`, `plan` (the site's plan product slug, such as `personal-bundle`), `site_type` (`simple`, `atomic` or `self-hosted`), `is_a11n` (an Automattician, or a request through the a8c proxy) and `is_test` (a staging, local, non-production or Jurassic Ninja site).
+
 ```es6
 import useAnalytics from './hooks/use-analyticis';
 

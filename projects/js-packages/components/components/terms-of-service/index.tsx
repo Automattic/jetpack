@@ -3,7 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { Link, Text } from '@wordpress/ui';
 import clsx from 'clsx';
 // Deep import rather than the package barrel (`../../index.ts`): the barrel
-// pulls in heavy, asset-importing components (e.g. boost-score-graph) that the
+// pulls in asset-importing components (e.g. gravatar's hovercard CSS) that the
 // wp-build esbuild pipeline can't bundle, which breaks any wp-build dashboard
 // that deep-imports pricing-table (which renders TermsOfService).
 import getRedirectUrl from '../../tools/jp-redirect/index.ts';

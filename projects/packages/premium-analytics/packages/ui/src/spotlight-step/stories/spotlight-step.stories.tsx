@@ -35,7 +35,7 @@ const STEPS = [
 			'Each block of data is a widget you can move and resize to suit how you read your site.',
 	},
 	{
-		title: 'A better date picker',
+		title: 'Choose your dates',
 		description: 'Pick any period and compare it with the one before it.',
 	},
 	{

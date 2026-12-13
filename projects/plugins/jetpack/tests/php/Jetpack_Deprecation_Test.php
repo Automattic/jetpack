@@ -73,8 +73,7 @@ class Jetpack_Deprecation_Test extends WP_UnitTestCase {
 	 */
 	public static function provider_deprecated_file_paths() {
 		return array(
-			// PHPunit 11 doesn't allow an empty data provider and doesn't allow the provider to explicitly skip either, sigh. So we have to do BS like this instead.
-			array( '', '' ),
+			array( 'src/abilities/class-monitor-abilities.php', 'modules/monitor/abilities/class-monitor-abilities.php' ),
 		);
 	}
 }

@@ -28,11 +28,12 @@ export function useRecommendations() {
 	const { activeRecommendations, dismissedRecommendations } =
 		groupRecommendationsByStatus( providersWithIssues );
 
+	const nothingToRecommend = providersWithIssues.length === 0;
 	useEffect( () => {
-		if ( providersWithIssues.length === 0 ) {
-			returnToSettings();
+		if ( nothingToRecommend ) {
+			return returnToSettings( { from: 'critical-css-advanced' } );
 		}
-	}, [ providersWithIssues, returnToSettings ] );
+	}, [ nothingToRecommend, returnToSettings ] );
 
 	const setDismissed = ( data: DismissedItem[] ) => {
 		setDismissedAction.mutate(

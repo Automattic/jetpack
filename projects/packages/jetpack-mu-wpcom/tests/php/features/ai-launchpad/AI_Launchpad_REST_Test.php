@@ -1354,25 +1354,44 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * On a Simple site, which has no wp-admin plugin screens, plugin CTAs (the WooCommerce install task's and a
-	 * catalog task's) route to Calypso. Runs in a separate process so IS_WPCOM does not leak.
+	 * On a Simple site, plugin CTAs (the WooCommerce install task's and a catalog task's) lead where its Plugins
+	 * menu does: Add Plugins on Classic, Calypso on Default. Runs in a separate process so IS_WPCOM does not leak.
 	 *
+	 * @param string $admin_interface The `wpcom_admin_interface` option.
+	 * @param string $woocommerce     Expected WooCommerce CTA, with `{add_plugins}` and `{site}` placeholders.
+	 * @param string $custom_plugin   Expected install_custom_plugin CTA, with the same placeholders.
+	 * @dataProvider provide_simple_plugin_ctas
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
+	#[DataProvider( 'provide_simple_plugin_ctas' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_get_routes_plugin_ctas_to_calypso_on_simple() {
+	public function test_get_routes_plugin_ctas_by_admin_interface_on_simple( $admin_interface, $woocommerce, $custom_plugin ) {
 		define( 'IS_WPCOM', true );
-		// Resolves install_custom_plugin's catalog CTA to plugins.php.
-		update_option( 'wpcom_admin_interface', 'wp-admin' );
+		update_option( 'wpcom_admin_interface', $admin_interface );
 		$this->seed_ai_output_with_tasks( array( 'install_custom_plugin', 'site_launched' ), 'sell' );
 
 		$paths = $this->rendered_paths();
 
-		$site = rawurlencode( wpcom_get_site_slug() );
-		$this->assertSame( '/plugins/woocommerce/' . $site, $paths['install_woocommerce'] );
-		$this->assertSame( '/plugins/' . $site, $paths['install_custom_plugin'] );
+		$placeholders = array(
+			'{add_plugins}' => admin_url( 'plugins.php?page=wpcom-install-plugin' ),
+			'{site}'        => rawurlencode( wpcom_get_site_slug() ),
+		);
+		$this->assertSame( strtr( $woocommerce, $placeholders ), $paths['install_woocommerce'] );
+		$this->assertSame( strtr( $custom_plugin, $placeholders ), $paths['install_custom_plugin'] );
+	}
+
+	/**
+	 * Admin interfaces and their CTAs for test_get_routes_plugin_ctas_by_admin_interface_on_simple.
+	 *
+	 * @return array
+	 */
+	public static function provide_simple_plugin_ctas() {
+		return array(
+			'Classic' => array( 'wp-admin', '{add_plugins}&s=woocommerce&tab=search&type=term', '{add_plugins}' ),
+			'Default' => array( 'calypso', '/plugins/woocommerce/{site}', '/plugins/{site}#install-plugin' ),
+		);
 	}
 
 	/**
@@ -2246,8 +2265,8 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * GET /mcp-connections returns the current user's ChatGPT and Claude connections from wpcom, and nothing else, with
-	 * the account's access level.
+	 * GET /mcp-connections returns the current user's ChatGPT and Claude connections from wpcom, with the account's access
+	 * level and, when asked, how many other AI tools are connected.
 	 *
 	 * In its own process, since Brain Monkey's stubs of wpcom's functions would otherwise outlive the test that made them.
 	 *
@@ -2258,9 +2277,14 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	#[PreserveGlobalState( false )]
 	public function test_get_mcp_connections_returns_the_ai_tool_connections() {
 		$user_id = get_current_user_id();
-		\Brain\Monkey\Functions\expect( 'wpcom_mcp_get_user_connections' )
+		$clients = array( 7 => array( 'integration' => '' ) );
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_get_user_connected_clients' )
 			->once()
 			->with( $user_id )
+			->andReturn( $clients );
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_get_user_connections' )
+			->once()
+			->with( $user_id, $clients )
 			->andReturn(
 				array(
 					array(
@@ -2281,17 +2305,43 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 			->once()
 			->with( $user_id )
 			->andReturn( 'read_only' );
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_count_user_connections_excluding' )
+			->once()
+			->with( $user_id, array( 'chatgpt', 'claude' ), $clients )
+			->andReturn( 1 );
 
-		$result = $this->call_api( Requests::GET, '/mcp-connections' );
+		$result = $this->call_api( Requests::GET, '/mcp-connections', null, array( 'other_connections' => '1' ) );
 
 		$this->assertSame( 200, $result->get_status() );
 		$this->assertSame(
 			array(
-				'connections'  => array( 'claude', 'chatgpt' ),
-				'access_level' => 'read_only',
+				'connections'       => array( 'claude', 'chatgpt' ),
+				'access_level'      => 'read_only',
+				'other_connections' => 1,
 			),
 			$result->get_data()
 		);
+	}
+
+	/**
+	 * GET /mcp-connections leaves out the count of other AI tools unless asked, so ChatGPT and Claude checks don't pay for it.
+	 *
+	 * In its own process, since Brain Monkey's stubs of wpcom's functions would otherwise outlive the test that made them.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_get_mcp_connections_counts_other_tools_only_when_asked() {
+		\Brain\Monkey\Functions\when( 'wpcom_mcp_get_user_connections' )->justReturn( array() );
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_get_user_connected_clients' )->never();
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_count_user_connections_excluding' )->never();
+
+		$result = $this->call_api( Requests::GET, '/mcp-connections' );
+
+		$this->assertSame( 200, $result->get_status() );
+		$this->assertNull( $result->get_data()['other_connections'] );
 	}
 
 	/**
@@ -2312,8 +2362,9 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( 200, $result->get_status() );
 		$this->assertSame(
 			array(
-				'connections'  => array(),
-				'access_level' => null,
+				'connections'       => array(),
+				'access_level'      => null,
+				'other_connections' => null,
 			),
 			$result->get_data()
 		);

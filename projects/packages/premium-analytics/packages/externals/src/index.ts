@@ -15,8 +15,11 @@ import '@automattic/jetpack-components/jetpack-footer/style.scss';
  * Charts
  */
 export {
+	AreaChart,
 	BarChart,
+	COMPARISON_TOTAL_KEY,
 	ConversionFunnelChart,
+	DIMMED_SERIES_OPACITY,
 	GeoChart,
 	GlobalChartsProvider,
 	GoogleDataTableColumnRoleType,

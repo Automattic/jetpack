@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\VideoPress;
 
+use Automattic\Jetpack\SEO\Content_Gate;
 use WP_Post;
 use WP_Query;
 
@@ -40,7 +41,7 @@ class Playlist_Index {
 	 *
 	 * @var int
 	 */
-	const INDEX_VERSION = 1;
+	const INDEX_VERSION = 2;
 
 	/**
 	 * Cron hook that runs the initial full scan.
@@ -264,6 +265,11 @@ class Playlist_Index {
 	 * @return void
 	 */
 	private static function add_post_records( array &$index, WP_Post $post ) {
+		// The All Playlists block and Channel list these to every visitor.
+		if ( ! empty( $post->post_password ) || ( class_exists( Content_Gate::class ) && Content_Gate::is_gated( $post ) ) ) {
+			return;
+		}
+
 		foreach ( self::extract_records( $post ) as $key => $record ) {
 			if ( isset( $index[ $key ] ) && (int) $index[ $key ]['post_id'] !== (int) $post->ID ) {
 				$key .= '-' . $post->ID;

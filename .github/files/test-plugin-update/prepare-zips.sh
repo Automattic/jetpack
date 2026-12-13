@@ -65,7 +65,7 @@ rm -rf "work/$PLUGIN_SLUG"
 echo "::endgroup::"
 
 echo "::group::Fetching $PLUGIN_SLUG-trunk.zip..."
-BETASLUG="$(jq -r '.extra["beta-plugin-slug"] // .extra["wp-plugin-slug"] // ""' "commit/$PLUGIN_SRC/composer.json")"
+BETASLUG="$(jq -r '.extra["beta-plugin-slug"] // .extra["wp-plugin-slug"] // ""' "monorepo/$PLUGIN_SRC/composer.json")"
 if [[ -z "$BETASLUG" ]]; then
 	echo "No beta-plugin-slug or wp-plugin-slug in composer.json, skipping"
 else

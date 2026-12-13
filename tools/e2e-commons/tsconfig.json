@@ -1,10 +1,10 @@
 {
 	"compilerOptions": {
 		"allowImportingTsExtensions": true,
-		"module": "ES2022",
+		"module": "esnext",
 		"moduleResolution": "bundler",
 		"noEmit": true,
 		"skipLibCheck": true,
-		"target": "ES2022"
+		"target": "esnext"
 	}
 }

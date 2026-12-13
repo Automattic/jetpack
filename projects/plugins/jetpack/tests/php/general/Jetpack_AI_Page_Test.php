@@ -426,7 +426,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 				),
 			)
 		);
-		update_option( \Automattic\Jetpack\SEO\Initializer::VISIBILITY_OPTION, $is_visible );
+		update_option( 'jetpack_seo_surface_visible_v2', $is_visible );
 
 		$settings = $this->get_injected_settings();
 
@@ -439,7 +439,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	public static function seo_settings_url_cases() {
 		return array(
 			'visible surface with plan features'    => array( array( 'unrelated-feature' ), true, 'admin.php?page=jetpack-seo' ),
-			'existing install not opted in'         => array( array( 'unrelated-feature' ), false, 'admin.php?page=jetpack-settings#/traffic' ),
+			'existing install not opted in'         => array( array( 'unrelated-feature' ), false, 'admin.php?page=jetpack-seo' ),
 			'visible surface without plan features' => array( array(), true, 'admin.php?page=jetpack-seo' ),
 		);
 	}
@@ -780,6 +780,29 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 			),
 			\Automattic\Jetpack\Feature_Flags\Feature_Flags::get( Jetpack_AI_Feature_Flags::SCHEDULED_TASKS )
 		);
+	}
+
+	/**
+	 * The page data carries the skill index only when it is already cached.
+	 */
+	public function test_skill_index_is_injected_only_from_cache() {
+		$index = array(
+			'categories' => array(),
+			'skills'     => array( array( 'slug' => 'site-seo-audit' ) ),
+		);
+		set_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT, $index );
+
+		$this->assertSame( $index, $this->get_injected_settings()['skills'] );
+
+		// Uncached, the page leaves the index to the client rather than fetch it.
+		delete_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
+		$fail_on_request = static function () {
+			return new WP_Error( 'unexpected_request', 'The page load fetched the catalog.' );
+		};
+		add_filter( 'pre_http_request', $fail_on_request );
+		$this->assertNull( $this->get_injected_settings()['skills'] );
+		$this->assertFalse( get_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT ) );
+		remove_filter( 'pre_http_request', $fail_on_request );
 	}
 
 	/**

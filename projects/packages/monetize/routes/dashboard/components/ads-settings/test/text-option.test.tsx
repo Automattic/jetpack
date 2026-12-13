@@ -8,6 +8,7 @@ const props = {
 	disabled: false,
 	isSaving: false,
 	onSave: jest.fn(),
+	savedMessage: 'ads.txt entries saved.',
 	multiline: true,
 };
 

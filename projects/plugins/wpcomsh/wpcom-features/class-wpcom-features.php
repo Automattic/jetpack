@@ -463,6 +463,7 @@ class WPCOM_Features {
 	public const ECOMMERCE_MANAGED_PLUGINS_SMALL   = 'ecommerce-managed-plugins-small';
 	public const ECOMMERCE_MANAGED_PLUGINS_MEDIUM  = 'ecommerce-managed-plugins-medium';
 	public const ECOMMERCE_MANAGED_PLUGINS_TRIAL   = 'ecommerce-managed-plugins-trial';
+	public const EDGE_RULES                        = 'edge-rules';
 	public const EDIT_PLUGINS                      = 'edit-plugins';
 	public const EDIT_THEMES                       = 'edit-themes';
 	public const EMAIL_PROFESSIONAL                = 'email-professional';
@@ -554,6 +555,7 @@ class WPCOM_Features {
 	public const STATS_FREE                        = 'stats-free';
 	public const STATS_PAID                        = 'stats-paid';
 	public const STUDIO_SYNC                       = 'studio-sync';
+	public const SUBSCRIBE_FORM_RULES              = 'subscribe-form-rules';
 	public const SUBSCRIBER_UNLIMITED_IMPORTS      = 'subscriber-unlimited-imports';
 	public const SUBSCRIPTION_GIFTING              = 'subscription-gifting';
 	public const SUPPORT                           = 'support';
@@ -871,6 +873,9 @@ class WPCOM_Features {
 		// ECOMMERCE_MANAGED_PLUGINS_TRIAL - Can install the plugin bundle that comes with eCommerce Trial plans.
 		self::ECOMMERCE_MANAGED_PLUGINS_TRIAL   => array(
 			self::WPCOM_ECOMMERCE_TRIAL_PLANS,
+		),
+		self::EDGE_RULES                        => array(
+			self::WPCOM_PAID_BUSINESS_AND_COMMERCE_PLANS,
 		),
 		// EDIT_PLUGINS - Provides the edit_plugins capability on atomic sites, does nothing on simple sites.
 		self::EDIT_PLUGINS                      => array(
@@ -1579,6 +1584,11 @@ class WPCOM_Features {
 			self::WPCOM_PERSONAL_AND_PREMIUM_PLANS,
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
 			self::WPCOM_FLEX_CACHE_SITE_FREE_PLANS,
+		),
+
+		self::SUBSCRIBE_FORM_RULES              => array(
+			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+			self::JETPACK_ALL_SITES,
 		),
 
 		// Importing subscribers to the site without limits.

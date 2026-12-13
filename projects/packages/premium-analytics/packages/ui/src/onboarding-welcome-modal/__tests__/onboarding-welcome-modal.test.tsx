@@ -16,12 +16,13 @@ describe( 'OnboardingWelcomeModal', () => {
 		renderModal();
 
 		const dialog = screen.getByRole( 'dialog', {
-			name: 'Welcome to the new Stats',
+			name: 'Welcome to Stats',
 		} );
 		expect( dialog ).toBeInTheDocument();
 		expect( dialog ).toHaveTextContent(
-			"we'll keep adding new tabs and features in regular updates."
+			"It's built from widgets you can move and resize, so the page can match how you read your site."
 		);
+		expect( dialog ).not.toHaveTextContent( 'early version' );
 		expect( screen.getByRole( 'button', { name: 'Take a quick tour' } ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Close' } ) ).toBeInTheDocument();
 	} );
@@ -65,9 +66,7 @@ describe( 'OnboardingWelcomeModal', () => {
 
 		await userEvent.click( document.body );
 
-		expect(
-			screen.getByRole( 'dialog', { name: 'Welcome to the new Stats' } )
-		).toBeInTheDocument();
+		expect( screen.getByRole( 'dialog', { name: 'Welcome to Stats' } ) ).toBeInTheDocument();
 		expect( onDismiss ).not.toHaveBeenCalled();
 	} );
 
@@ -75,7 +74,7 @@ describe( 'OnboardingWelcomeModal', () => {
 		{ variant: 'store' as const, titles: [ 'Your Woo analytics in one place' ] },
 		{
 			variant: 'stats-and-store' as const,
-			titles: [ 'Welcome to the new Stats', 'Your store analytics integrated' ],
+			titles: [ 'Welcome to Stats', 'Your store analytics integrated' ],
 		},
 	] )( 'walks the $variant slides before starting the tour', async ( { variant, titles } ) => {
 		const onStart = jest.fn();

@@ -1,3 +1,4 @@
+import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { __ } from '@wordpress/i18n';
 import { Text } from '@wordpress/ui';
 import { CardRow, ProtectCard } from '../../components/card';
@@ -17,10 +18,15 @@ export default function HostFirewallCard() {
 		>
 			<CardRow>
 				<Text variant="body-md">
-					{ __(
-						'Your host provides a firewall for your site, so you’re all set.',
-						'jetpack-protect-pkg'
-					) }
+					{ isWpcomPlatformSite()
+						? __(
+								'WordPress.com provides a firewall for your site, so you’re all set.',
+								'jetpack-protect-pkg'
+							)
+						: __(
+								'Your host provides a firewall for your site, so you’re all set.',
+								'jetpack-protect-pkg'
+							) }
 				</Text>
 			</CardRow>
 		</ProtectCard>

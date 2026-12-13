@@ -4,7 +4,12 @@ const { chromium } = require( 'playwright' );
 const dedupe = require( '../../build/deduplicate-css.js' );
 const { deduplicateCss } = dedupe;
 const { minifyCss } = require( '../../build/minify-css.js' );
-const { generateCriticalCSS, BrowserInterfacePlaywright } = require( '../../build/playwright.js' );
+const {
+	generateCriticalCSS,
+	BrowserInterface,
+	BrowserInterfacePlaywright,
+	HttpError,
+} = require( '../../build/playwright.js' );
 const { dataDirectory } = require( '../lib/data-directory.js' );
 const mockFetch = require( '../lib/mock-fetch.js' );
 const TestServer = require( '../lib/test-server.js' );
@@ -52,6 +57,125 @@ async function runTestSet( testSets ) {
 		}
 	}
 }
+
+describe( 'Stylesheet order', () => {
+	const origin = 'https://example.test';
+	const firstPage = origin + '/first';
+	const secondPage = origin + '/second';
+	const base = '.top{font-size:16px}';
+	const theme = '.top{font-size:24px}';
+	const override = '.top{font-size:32px}';
+
+	let browserInterface;
+
+	beforeEach( () => {
+		jest.useFakeTimers();
+		browserInterface = new BrowserInterface();
+		browserInterface.getInternalStyles = async () => '';
+		browserInterface.runInPage = async ( _url, _viewport, _method, selectors, pageSelectors ) =>
+			pageSelectors ?? Object.keys( selectors );
+	} );
+
+	afterEach( () => {
+		jest.useRealTimers();
+	} );
+
+	/**
+	 * Run the generator with links and fetch responses supplied by the test.
+	 *
+	 * @param {object} includes    - Stylesheet paths in link order, keyed by page URL.
+	 * @param {object} stylesheets - Delayed fetch responses keyed by stylesheet path.
+	 * @return {Promise<Array>} Generated CSS and warnings.
+	 */
+	function generate( includes, stylesheets ) {
+		browserInterface.getCssIncludes = async page =>
+			Object.fromEntries( includes[ page ].map( url => [ url, { media: '' } ] ) );
+		jest.spyOn( browserInterface, 'fetch' ).mockImplementation( async url => {
+			const { css, delay, status = 200 } = stylesheets[ new URL( url ).pathname ];
+			await new Promise( resolve => setTimeout( resolve, delay ) );
+			return { ok: status === 200, status, text: async () => css };
+		} );
+
+		return generateCriticalCSS( {
+			urls: Object.keys( includes ),
+			viewports: [ { width: 640, height: 480 } ],
+			browserInterface,
+		} );
+	}
+
+	it( 'Keeps page order when a later stylesheet finishes downloading first', async () => {
+		const result = generate(
+			{ [ firstPage ]: [ '/base.css', '/theme.css' ] },
+			{
+				'/base.css': { css: base, delay: 100 },
+				'/theme.css': { css: theme, delay: 10 },
+			}
+		);
+
+		await jest.advanceTimersByTimeAsync( 0 );
+		expect( browserInterface.fetch ).toHaveBeenCalledTimes( 2 );
+		await jest.runAllTimersAsync();
+		await expect( result ).resolves.toEqual( [ base + theme, [] ] );
+	} );
+
+	it( 'Keeps the order of successful stylesheets when one between them fails to load', async () => {
+		const result = generate(
+			{ [ firstPage ]: [ '/base.css', '/missing.css', '/theme.css' ] },
+			{
+				'/base.css': { css: base, delay: 100 },
+				'/missing.css': { status: 404, delay: 50 },
+				'/theme.css': { css: theme, delay: 10 },
+			}
+		);
+
+		await jest.runAllTimersAsync();
+		await expect( result ).resolves.toEqual( [
+			base + theme,
+			[ new HttpError( { url: origin + '/missing.css', code: 404 } ) ],
+		] );
+	} );
+
+	it( 'Keeps a shared stylesheet in its first position across pages', async () => {
+		const shared = theme + '.shared{margin:0}';
+		const result = generate(
+			{
+				[ firstPage ]: [ '/base.css', '/shared.css' ],
+				[ secondPage ]: [ '/override.css', '/shared.css' ],
+			},
+			{
+				'/base.css': { css: base, delay: 100 },
+				'/shared.css': { css: shared, delay: 10 },
+				'/override.css': { css: override, delay: 10 },
+			}
+		);
+
+		await jest.runAllTimersAsync();
+		await expect( result ).resolves.toEqual( [ base + shared + override, [] ] );
+		expect( browserInterface.fetch ).toHaveBeenCalledTimes( 3 );
+	} );
+
+	it.each( [
+		[ 10, 20, 30 ],
+		[ 30, 20, 10 ],
+	] )(
+		'Uses the last link for identical stylesheets with fetch delays of %i, %i and %i ms',
+		async ( firstDelay, middleDelay, lastDelay ) => {
+			const red = '.top{color:red}';
+			const blue = '.top{color:#00f}';
+			const result = generate(
+				{ [ firstPage ]: [ '/red.css', '/blue.css', '/red-copy.css' ] },
+				{
+					'/red.css': { css: red, delay: firstDelay },
+					'/blue.css': { css: blue, delay: middleDelay },
+					'/red-copy.css': { css: red, delay: lastDelay },
+				}
+			);
+
+			await jest.runAllTimersAsync();
+			await expect( result ).resolves.toEqual( [ blue + red, [] ] );
+		}
+	);
+} );
 
 describe( 'Generate Critical CSS', () => {
 	// Open test pages in tabs ready for tests.
@@ -204,6 +328,89 @@ describe( 'Generate Critical CSS', () => {
 			expect( deduplicateCss( namespaceHeader + '.top{color:red}' ) ).toBe(
 				namespaceHeader + '.top{color:red}'
 			);
+		} );
+
+		it( 'Keeps the search count steady as nesting increases without layer statements', () => {
+			jest.isolateModules( () => {
+				const find = jest.spyOn( require( 'css-tree' ), 'find' );
+				try {
+					const isolatedDedupe = require( '../../build/deduplicate-css.js' );
+					const [ shallowSearches, deepSearches ] = [ 16, 32 ].map( depth => {
+						const css = '@media screen{'.repeat( depth ) + '.top{color:red}' + '}'.repeat( depth );
+						find.mockClear();
+						expect( isolatedDedupe.deduplicateCss( css ) ).toBe( css );
+						return find.mock.calls.length;
+					} );
+					expect( find ).toHaveBeenCalled();
+					expect( deepSearches ).toBe( shallowSearches );
+				} finally {
+					find.mockRestore();
+				}
+			} );
+		} );
+
+		it.each( [
+			[
+				'ahead of ordinary rules in the same group',
+				'@media screen{.top{color:red}@layer alpha;.top{color:blue}}',
+				'@media screen{@layer alpha;.top{color:red}.top{color:blue}}',
+			],
+			[
+				'ahead of ordinary rules inside a named layer',
+				'@layer x{.a{color:red}@layer y;.a{color:blue}}',
+				'@layer x;@layer x{@layer y;.a{color:red}.a{color:blue}}',
+			],
+			[
+				'after a group containing a layer statement',
+				'@media screen{@layer a;}.x{color:red}@layer c;',
+				'@media screen{@layer a;}@layer c;.x{color:red}',
+			],
+			[
+				'after a style rule containing a layer block',
+				'.a{@layer x{color:red}}.b{color:red}@layer c;',
+				'.a{@layer x{color:red}}@layer c;.b{color:red}',
+			],
+			[
+				'after a group containing an import',
+				'@media screen{@import url(x.css);}.b{color:red}@layer c;',
+				'@media screen{@import url(x.css);}@layer c;.b{color:red}',
+			],
+		] )( 'Orders layer registrations %s', ( _case, input, expected ) => {
+			expect( deduplicateCss( input ) ).toBe( expected );
+		} );
+
+		it( 'Keeps layer order without repeatedly searching nested groups', () => {
+			jest.isolateModules( () => {
+				const tree = require( 'css-tree' );
+				const originalFind = tree.find;
+				let visits = 0;
+				const find = jest.spyOn( tree, 'find' ).mockImplementation( ( node, predicate ) =>
+					originalFind( node, child => {
+						++visits;
+						return predicate( child );
+					} )
+				);
+				try {
+					const isolatedDedupe = require( '../../build/deduplicate-css.js' );
+					const red = '.top{color:red}';
+					const blueAndTheme = '.top{color:blue}@layer theme{.top{color:green}}';
+					const [ shallowVisits, deepVisits ] = [ 32, 64 ].map( depth => {
+						const open = '@media screen{'.repeat( depth );
+						const close = '}'.repeat( depth );
+						const input = `${ open }${ red }@layer base;${ blueAndTheme }${ close }.top{color:black}@layer overrides;`;
+
+						visits = 0;
+						expect( isolatedDedupe.deduplicateCss( input ) ).toBe(
+							`${ open }@layer base;@layer theme;${ red }${ blueAndTheme }${ close }@layer overrides;.top{color:black}`
+						);
+						return visits;
+					} );
+					expect( shallowVisits ).toBeGreaterThan( 0 );
+					expect( deepVisits ).toBeLessThan( shallowVisits * 2.5 );
+				} finally {
+					find.mockRestore();
+				}
+			} );
 		} );
 
 		it( 'Handles long layer names and conditional preludes without repeating context keys per rule', () => {

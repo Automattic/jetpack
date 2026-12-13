@@ -88,19 +88,11 @@ class Jetpack_Copy_Post {
 		}
 
 		$source_post = get_post( intval( $_GET['jetpack-copy'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( ! $source_post instanceof WP_Post ||
-			! $this->user_can_access_post( $source_post->ID ) ||
-			! $this->validate_post_type( $source_post ) ) {
+		if ( ! $this->can_copy( $source_post ) ) {
 			return;
 		}
 
-		$update_results = array(
-			'update_content'         => $this->update_content( $source_post, $target_post_id ),
-			'update_featured_image'  => $this->update_featured_image( $source_post, $target_post_id ),
-			'update_post_format'     => $this->update_post_format( $source_post, $target_post_id ),
-			'update_likes_sharing'   => $this->update_likes_sharing( $source_post, $target_post_id ),
-			'update_post_type_terms' => $this->update_post_type_terms( $source_post, $target_post_id ),
-		);
+		$update_results = $this->copy_post( $source_post, $target_post_id );
 
 		// Required to satisfy get_default_post_to_edit(), which has these filters after post creation.
 		add_filter( 'default_title', array( $this, 'filter_title' ), 10, 2 );
@@ -123,6 +115,98 @@ class Jetpack_Copy_Post {
 		 * @param array   $update_results Results of all update operations, allowing action to be taken.
 		 */
 		do_action( 'jetpack_copy_post', $source_post, $target_post_id, $update_results );
+	}
+
+	/**
+	 * Whether the current user can copy a post: they can edit it, and Copy Post supports its post type.
+	 *
+	 * @since 16.5
+	 *
+	 * @param WP_Post|null $post Post to copy.
+	 * @return bool
+	 */
+	public function can_copy( $post ) {
+		return $post instanceof WP_Post
+			&& $this->user_can_access_post( $post->ID )
+			&& $this->validate_post_type( $post );
+	}
+
+	/**
+	 * Whether Copy Post supports the post's type.
+	 *
+	 * @since 16.5
+	 *
+	 * @param WP_Post $post Post to copy.
+	 * @return bool
+	 */
+	public function supports_post_type( $post ) {
+		return $this->validate_post_type( $post );
+	}
+
+	/**
+	 * Copy a post into a new draft owned by the current user, without the post editor.
+	 *
+	 * @since 16.5
+	 *
+	 * @param WP_Post     $source_post Post to copy. Check can_copy() first.
+	 * @param string|null $title       Title for the copy. Default null, which keeps the source post's title.
+	 * @return int|WP_Error The draft's ID, or WP_Error if it could not be copied or saved.
+	 */
+	public function copy_to_draft( $source_post, $title = null ) {
+		// Like post-new.php for the Copy link: an auto-draft gets no revision until it is saved as a draft.
+		$target_post_id = wp_insert_post(
+			array(
+				'post_type'   => $source_post->post_type,
+				'post_status' => 'auto-draft',
+				'post_title'  => 'Auto Draft',
+			),
+			true
+		);
+		if ( is_wp_error( $target_post_id ) ) {
+			return $target_post_id;
+		}
+
+		$update_results = $this->copy_post( $source_post, $target_post_id );
+		// Unlike the Copy link, no editor fills in the content when this fails, so the draft would stay empty.
+		if ( ! $update_results['update_content'] ) {
+			wp_delete_post( $target_post_id, true );
+			return new WP_Error( 'jetpack_copy_post_failed', __( 'The post could not be copied.', 'jetpack' ) );
+		}
+
+		$draft = array(
+			'ID'          => $target_post_id,
+			'post_status' => 'draft',
+		);
+		if ( null !== $title ) {
+			$draft['post_title'] = $title;
+		}
+		$saved = wp_update_post( wp_slash( $draft ), true );
+		if ( is_wp_error( $saved ) ) {
+			wp_delete_post( $target_post_id, true );
+			return $saved;
+		}
+
+		/** This action is documented in modules/copy-post.php */
+		do_action( 'jetpack_copy_post', $source_post, $target_post_id, $update_results );
+
+		return $target_post_id;
+	}
+
+	/**
+	 * Copy a post's content, terms, featured image, post format, and Likes and sharing settings onto another post.
+	 *
+	 * @param WP_Post $source_post    Post to copy.
+	 * @param int     $target_post_id Post to copy onto.
+	 * @return array Results of each update, as passed to the `jetpack_copy_post` action.
+	 */
+	protected function copy_post( $source_post, $target_post_id ) {
+		return array(
+			'update_content'         => $this->update_content( $source_post, $target_post_id ),
+			'update_featured_image'  => $this->update_featured_image( $source_post, $target_post_id ),
+			'update_post_format'     => $this->update_post_format( $source_post, $target_post_id ),
+			'update_likes_sharing'   => $this->update_likes_sharing( $source_post, $target_post_id ),
+			'update_post_type_terms' => $this->update_post_type_terms( $source_post, $target_post_id ),
+		);
 	}
 
 	/**
@@ -389,9 +473,7 @@ class Jetpack_Copy_Post {
 	 * @return array           Array of updated row actions.
 	 */
 	public function add_row_action( $actions, $post ) {
-		if ( ! $this->user_can_access_post( $post->ID ) ||
-			! $post instanceof WP_Post ||
-			! $this->validate_post_type( $post ) ) {
+		if ( ! $this->can_copy( $post ) ) {
 			return $actions;
 		}
 
@@ -445,3 +527,6 @@ function jetpack_copy_post_init() {
 	new Jetpack_Copy_Post();
 }
 add_action( 'admin_init', 'jetpack_copy_post_init' );
+
+require_once __DIR__ . '/copy-post/abilities/class-copy-post-abilities.php';
+\Automattic\Jetpack\Plugin\Abilities\Copy_Post_Abilities::init();

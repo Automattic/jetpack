@@ -71,6 +71,13 @@ class Videopress extends Hybrid_Product {
 	public static $requires_user_connection = true;
 
 	/**
+	 * The videopress module runs without an owner
+	 *
+	 * @var bool
+	 */
+	public static $works_without_user_connection = true;
+
+	/**
 	 * VideoPress has a standalone plugin
 	 *
 	 * @var bool
@@ -198,6 +205,18 @@ class Videopress extends Hybrid_Product {
 	 */
 	public static function get_wpcom_product_slug() {
 		return 'jetpack_videopress';
+	}
+
+	/**
+	 * Leave the standalone plugin alone where the Jetpack plugin is active: its VideoPress module
+	 * already brings the VideoPress dashboard, so turning the module on is enough.
+	 *
+	 * @since 6.19.0
+	 *
+	 * @return bool
+	 */
+	public static function should_use_standalone_plugin() {
+		return ! static::is_jetpack_plugin_active();
 	}
 
 	/**

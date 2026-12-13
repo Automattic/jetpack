@@ -3,6 +3,7 @@
 namespace Automattic\Jetpack_Boost\Tests\Lib\Minify;
 
 use Automattic\Jetpack_Boost\Tests\Base_TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Class Functions_Helpers_Test
@@ -59,5 +60,26 @@ class Functions_Helpers_Test extends Base_TestCase {
 				"Expected not already-minified: $path"
 			);
 		}
+	}
+
+	/**
+	 * @dataProvider provide_scripts
+	 */
+	#[DataProvider( 'provide_scripts' )]
+	public function test_detects_minified_script_content( $js, $expected ) {
+		$this->assertSame( $expected, jetpack_boost_page_optimize_is_minified_js( $js ) );
+	}
+
+	public static function provide_scripts() {
+		$minified   = str_repeat( 'a=!0;', 1000 );
+		$unminified = str_repeat( "var a = true;\n", 100 );
+
+		return array(
+			'minified'                          => array( $minified, true ),
+			'unminified'                        => array( $unminified, false ),
+			'minified after a license comment'  => array( "/*!\n" . str_repeat( " * License text.\n", 100 ) . " */\n" . $minified, true ),
+			'unminified with inline source map' => array( $unminified . '//# sourceMappingURL=data:application/json;base64,' . str_repeat( 'A', 5000 ), false ),
+			'empty'                             => array( '', false ),
+		);
 	}
 }

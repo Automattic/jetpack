@@ -194,6 +194,22 @@ describe( 'NewsletterWidget', () => {
 		} );
 	} );
 
+	it.each( [ true, false ] )(
+		'links Monetize to the wp-admin page where it can open (WordPress.com: %s)',
+		isWpcomSite => {
+			const monetizeUrl = 'https://example.com/wp-admin/admin.php?page=jetpack-monetize';
+			render(
+				<NewsletterWidget
+					{ ...defaultProps }
+					isWpcomSite={ isWpcomSite }
+					monetizeUrl={ monetizeUrl }
+				/>
+			);
+
+			expect( screen.getByText( 'Monetize' ) ).toHaveAttribute( 'href', monetizeUrl );
+		}
+	);
+
 	it( 'renders newsletter settings link with provided URL', () => {
 		const customNewsletterUrl = 'https://example.com/wp-admin/admin.php?page=jetpack-newsletter';
 		render(

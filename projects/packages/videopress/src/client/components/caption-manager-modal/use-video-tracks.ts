@@ -19,6 +19,8 @@ type VideoTracksQueryData = {
 	/** Flattened track list, or null when the video info carried none. */
 	tracks: VideoTextTrack[] | null;
 	aspectRatio: string | undefined;
+	/** Whether the video info lookup produced this data, rather than a local write over the seed. */
+	fromLookup: boolean;
 };
 
 type UseVideoTracksArgs = {
@@ -34,6 +36,8 @@ type UseVideoTracksResult = {
 	setManagedTracks: Dispatch< SetStateAction< VideoTextTrack[] > >;
 	previewAspectRatio: string | undefined;
 	isLoading: boolean;
+	/** Whether the video info lookup has succeeded; until then the list may be the host's unverified copy. */
+	hasLoadedTracks: boolean;
 };
 
 const EMPTY_TRACKS: VideoTextTrack[] = [];
@@ -110,6 +114,7 @@ export function useVideoTracks( {
 			return {
 				tracks: info?.tracks ? flattenVideoTracks( info.tracks ) : null,
 				aspectRatio: width > 0 && height > 0 ? `${ width } / ${ height }` : undefined,
+				fromLookup: true,
 			};
 		},
 		enabled: isOpen && !! guid,
@@ -133,6 +138,7 @@ export function useVideoTracks( {
 					return {
 						tracks: typeof value === 'function' ? value( currentTracks ) : value,
 						aspectRatio: current?.aspectRatio,
+						fromLookup: current?.fromLookup ?? false,
 					};
 				}
 			);
@@ -145,5 +151,6 @@ export function useVideoTracks( {
 		setManagedTracks,
 		previewAspectRatio: query.data?.aspectRatio,
 		isLoading: query.isLoading,
+		hasLoadedTracks: query.data?.fromLookup ?? false,
 	};
 }

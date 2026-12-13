@@ -18,7 +18,7 @@ use Jetpack_Tracks_Client;
  */
 class Admin_Menu {
 
-	const PACKAGE_VERSION = '0.14.16';
+	const PACKAGE_VERSION = '0.18.0';
 
 	/**
 	 * Slug used for the upgrade menu item and redirect URL.
@@ -98,10 +98,12 @@ class Admin_Menu {
 	);
 
 	/**
-	 * Handle for the bundled WPDS design-tokens stylesheet.
+	 * Handle formerly used for the bundled WPDS design-tokens stylesheet.
 	 *
-	 * Fallback when Core/Gutenberg has not registered the `wp-theme` style.
+	 * This handle is no longer registered, as we no longer support WP <7.1,
+	 * but the constant is kept for now for compatibility.
 	 *
+	 * @deprecated since 0.18.0 Remove references to this obsolete constant.
 	 * @var string
 	 */
 	const DESIGN_TOKENS_HANDLE = 'jetpack-admin-ui-design-tokens';
@@ -601,7 +603,7 @@ class Admin_Menu {
 	 * The activator receives a gate as returned by get_feature_gate() and returns true or a WP_Error.
 	 * The check receives the same gate and returns false where turning it on can't work, as when a host holds it off.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.15.0
 	 *
 	 * @param callable|null $activator   Activator callback, or null to clear it.
 	 * @param callable|null $offer_check Check callback, or null to offer every gate the activator is given.
@@ -615,7 +617,7 @@ class Admin_Menu {
 	/**
 	 * Whether a gate's feature can be turned on here: an activator is set and its check allows it.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.15.0
 	 *
 	 * @param array $gate A gate, as returned by get_feature_gate().
 	 * @return bool
@@ -631,7 +633,7 @@ class Admin_Menu {
 	/**
 	 * The gate a registered menu item declared, for pages that check their feature is still on.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.15.0
 	 *
 	 * @param string $menu_slug The item's menu slug.
 	 * @return array{product?: string, module?: string}|null Null when no item has that slug or it declares no gate.
@@ -651,7 +653,7 @@ class Admin_Menu {
 	/**
 	 * Whether a gate's feature is on. Fails open like the sidebar does.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.15.0
 	 *
 	 * @param array $gate A gate, as returned by get_feature_gate().
 	 * @return bool
@@ -663,7 +665,7 @@ class Admin_Menu {
 	/**
 	 * Switch a gate's feature on.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.15.0
 	 *
 	 * @param array $gate A gate, as returned by get_feature_gate().
 	 * @return true|\WP_Error
@@ -992,7 +994,7 @@ class Admin_Menu {
 			$menu_title,
 			'manage_options',
 			esc_url( $upgrade_url ),
-			null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+			null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 			self::POSITION_UPGRADE
 		);
 
@@ -1038,46 +1040,10 @@ class Admin_Menu {
 	/**
 	 * Enqueues WPDS design tokens so `var(--wpds-*)` values resolve at runtime.
 	 *
-	 * Prefer Core/Gutenberg's `wp-theme` style when registered; otherwise ship
-	 * the bundled copy. The caller scopes the call to the right page(s).
-	 *
 	 * @return void
 	 */
 	public static function enqueue_design_tokens() {
-		// Registered since WP 7.1 (and by Gutenberg):
-		// https://make.wordpress.org/core/2026/07/31/design-system-theming-in-wordpress-7-1/
-		if ( wp_style_is( 'wp-theme', 'registered' ) ) {
-			wp_enqueue_style( 'wp-theme' );
-			return;
-		}
-
-		// @todo Remove this, the called function, and the webpack entrypoint it registers when WP 7.1 is the minimum version.
-		self::register_design_tokens_style();
-		wp_enqueue_style( self::DESIGN_TOKENS_HANDLE );
-	}
-
-	/**
-	 * Registers the bundled, token-only WPDS design-tokens stylesheet.
-	 *
-	 * Used only when `wp-theme` is not registered. Safe to call repeatedly:
-	 * wp_register_style() is a no-op once the handle is registered.
-	 *
-	 * @return void
-	 */
-	private static function register_design_tokens_style() {
-		if ( wp_style_is( self::DESIGN_TOKENS_HANDLE, 'registered' ) ) {
-			return;
-		}
-
-		$asset_file = dirname( __DIR__ ) . '/build/design-tokens.asset.php';
-		$asset      = file_exists( $asset_file ) ? require $asset_file : array();
-
-		wp_register_style(
-			self::DESIGN_TOKENS_HANDLE,
-			plugins_url( '../build/design-tokens.css', __FILE__ ),
-			$asset['dependencies'] ?? array(),
-			$asset['version'] ?? self::PACKAGE_VERSION
-		);
+		wp_enqueue_style( 'wp-theme' );
 	}
 
 	/**

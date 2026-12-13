@@ -106,6 +106,44 @@ class Playlist_Block_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A playlist the URL picks is not recorded as embedded in the post it renders on.
+	 *
+	 * @dataProvider provider_recorded_sources
+	 *
+	 * @param string $source   The block's `source` attribute.
+	 * @param bool   $recorded Whether the rendered GUIDs join the post's cached list.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'provider_recorded_sources' )]
+	public function test_render_records_guids_unless_the_url_picked_the_playlist( $source, $recorded ) {
+		$post_id                                = wp_insert_post(
+			array(
+				'post_title'  => 'Page',
+				'post_status' => 'publish',
+			)
+		);
+		$GLOBALS['post']                        = get_post( $post_id );
+		$GLOBALS['wp_query']->is_singular       = true;
+		$GLOBALS['wp_query']->queried_object    = $GLOBALS['post'];
+		$GLOBALS['wp_query']->queried_object_id = $post_id;
+
+		VideoPress_Initializer::render_videopress_playlist_block( $this->attributes( array( 'source' => $source ) ) );
+
+		$this->assertSame( $recorded, in_array( 'abcDEF12', (array) get_transient( 'videopress_guids_' . $post_id ), true ) );
+	}
+
+	/**
+	 * Playlist sources and whether their rendered GUIDs are recorded.
+	 *
+	 * @return array
+	 */
+	public static function provider_recorded_sources() {
+		return array(
+			'own'     => array( 'own', true ),
+			'queried' => array( 'queried', false ),
+		);
+	}
+
+	/**
 	 * Entries without a valid 8-character alphanumeric GUID are dropped.
 	 */
 	public function test_render_drops_invalid_guids() {

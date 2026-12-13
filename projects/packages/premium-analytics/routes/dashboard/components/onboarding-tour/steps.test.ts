@@ -22,7 +22,7 @@ describe( 'onboardingTourSteps', () => {
 		expect( steps.map( step => step.side ) ).toEqual( [ 'top', 'bottom', 'bottom', 'bottom' ] );
 		expect( steps.map( step => step.title ) ).toEqual( [
 			'Everything is a widget',
-			'A better date picker',
+			'Choose your dates',
 			'Rearrange it your way',
 			'One last thing',
 		] );
@@ -46,10 +46,7 @@ describe( 'onboardingTourSteps', () => {
 			{ withFeedback: true, withCustomize: false }
 		);
 
-		expect( steps.map( step => step.title ) ).toEqual( [
-			'A better date picker',
-			'One last thing',
-		] );
+		expect( steps.map( step => step.title ) ).toEqual( [ 'Choose your dates', 'One last thing' ] );
 	} );
 
 	it.each( [
@@ -63,7 +60,7 @@ describe( 'onboardingTourSteps', () => {
 				{ withFeedback: false, withComparison }
 			);
 
-			expect( steps.find( step => step.title === 'A better date picker' )?.description ).toBe(
+			expect( steps.find( step => step.title === 'Choose your dates' )?.description ).toBe(
 				description
 			);
 		}
@@ -87,7 +84,7 @@ describe( 'onboardingTourSteps', () => {
 			titles: [
 				'Everything is a widget',
 				'Switch between boards',
-				'A better date picker',
+				'Choose your dates',
 				'Rearrange it your way',
 				'One last thing',
 			],

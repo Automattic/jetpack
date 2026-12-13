@@ -18,6 +18,7 @@ require_once __DIR__ . '/../../src/single-report-pages.php';
 require_once __DIR__ . '/traits/trait-analytics-capabilities.php';
 
 /**
+ * @covers \Automattic\Jetpack\PremiumAnalytics\Report_Page
  * @covers \Automattic\Jetpack\PremiumAnalytics\Single_Report_Page
  * @covers \Automattic\Jetpack\PremiumAnalytics\Single_Report_Page_Registry
  * @covers ::Automattic\Jetpack\PremiumAnalytics\register_single_report_page
@@ -32,6 +33,7 @@ require_once __DIR__ . '/traits/trait-analytics-capabilities.php';
  * @covers ::Automattic\Jetpack\PremiumAnalytics\get_single_report_pages_response
  * @covers ::Automattic\Jetpack\PremiumAnalytics\register_single_report_pages_rest_routes
  */
+#[CoversClass( Report_Page::class )]
 #[CoversClass( Single_Report_Page::class )]
 #[CoversClass( Single_Report_Page_Registry::class )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\register_single_report_page' )]

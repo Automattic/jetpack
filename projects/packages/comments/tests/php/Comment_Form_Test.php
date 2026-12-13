@@ -99,6 +99,14 @@ class Comment_Form_Test extends BaseTestCase {
 		$this->assertStringContainsString( '<input name="custom-foo-name" type="submit" id="custom-foo-id" class="foo-class" value="custom-foo-label" />', $markup );
 	}
 
+	public function test_greeting_is_escaped_in_the_reply_title() {
+		update_option( 'highlander_comment_form_prompt', '<img src=x onerror=alert(1)>' );
+
+		$defaults = Comment_Form::init()->comment_form_defaults( array() );
+
+		$this->assertSame( '&lt;img src=x onerror=alert(1)&gt;', $defaults['title_reply'] );
+	}
+
 	/**
 	 * @dataProvider provide_site_name_is_plain_text
 	 */

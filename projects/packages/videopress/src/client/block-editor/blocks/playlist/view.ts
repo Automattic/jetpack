@@ -15,6 +15,30 @@ type PlayerEventMessage = {
 	id?: string;
 };
 
+const EMBED_PATH = /^\/embed\/[a-zA-Z0-9]{8}$/;
+
+/**
+ * Parse a playlist entry's embed URL, accepting only a VideoPress player address.
+ *
+ * @param embedUrl - The entry's `data-embed-url` value.
+ * @return The parsed URL, or null when it is not a VideoPress embed URL.
+ */
+function parseEmbedUrl( embedUrl: string | undefined ): URL | null {
+	let url: URL;
+	try {
+		url = new URL( embedUrl ?? '' );
+	} catch {
+		return null;
+	}
+
+	// Check the protocol too: a blob: URL reports the origin it was created in.
+	return url.protocol === 'https:' &&
+		url.origin === 'https://videopress.com' &&
+		EMBED_PATH.test( url.pathname )
+		? url
+		: null;
+}
+
 /**
  * Replace the server-rendered fallbacks with live video data: each entry's
  * title and poster (and the now-playing title) always reflect the videos'
@@ -152,9 +176,10 @@ export function initPlaylistBlock( root: HTMLElement ) {
 		entries.findIndex( entry => entry.classList.contains( 'is-current' ) )
 	);
 
-	const activate = ( index: number, autoplay: boolean ) => {
+	const activate = ( index: number ) => {
 		const entry = entries[ index ];
-		if ( ! entry || ! entry.dataset.embedUrl ) {
+		const embedUrl = parseEmbedUrl( entry?.dataset.embedUrl );
+		if ( ! entry || ! embedUrl ) {
 			return;
 		}
 
@@ -163,9 +188,7 @@ export function initPlaylistBlock( root: HTMLElement ) {
 			stage.hidden = false;
 			root.classList.remove( 'hide-player' );
 		}
-		player.src = autoplay
-			? entry.dataset.embedUrl
-			: entry.dataset.embedUrl.replace( 'autoPlay=1', 'autoPlay=0' );
+		player.src = embedUrl.href;
 
 		entries.forEach( ( other, i ) => {
 			other.classList.toggle( 'is-current', i === index );
@@ -182,7 +205,7 @@ export function initPlaylistBlock( root: HTMLElement ) {
 	};
 
 	entries.forEach( ( entry, index ) => {
-		entry.addEventListener( 'click', () => activate( index, true ) );
+		entry.addEventListener( 'click', () => activate( index ) );
 	} );
 
 	if ( root.dataset.autoplayNext !== '1' ) {
@@ -190,7 +213,7 @@ export function initPlaylistBlock( root: HTMLElement ) {
 	}
 
 	window.addEventListener( 'message', ( event: MessageEvent< PlayerEventMessage > ) => {
-		if ( ! isAllowedOrigin( event.origin ) ) {
+		if ( ! isAllowedOrigin( event.origin ) || event.source !== player.contentWindow ) {
 			return;
 		}
 
@@ -206,9 +229,9 @@ export function initPlaylistBlock( root: HTMLElement ) {
 		}
 
 		if ( currentIndex + 1 < entries.length ) {
-			activate( currentIndex + 1, true );
+			activate( currentIndex + 1 );
 		} else if ( root.dataset.loop === '1' ) {
-			activate( 0, true );
+			activate( 0 );
 		}
 	} );
 }

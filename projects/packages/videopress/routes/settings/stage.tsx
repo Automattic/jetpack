@@ -27,6 +27,7 @@ const SettingsForm = () => {
 	const playerPreloadDisabled = settings.data?.videoPressPlayerPreloadDisabled ?? false;
 	const inlinePlayerEnabled = settings.data?.videoPressInlinePlayerEnabled ?? false;
 	const shareMenuDisabled = settings.data?.videoPressShareMenuDisabled ?? false;
+	const downloadDisabled = settings.data?.videoPressDownloadDisabled ?? false;
 	const disabled = settings.isLoading || update.isPending;
 
 	// The mutation rolls the optimistic value back on failure; without a notice
@@ -89,6 +90,17 @@ const SettingsForm = () => {
 						checked={ ! shareMenuDisabled }
 						disabled={ disabled }
 						onChange={ next => save( { videoPressShareMenuDisabled: ! next } ) }
+					/>
+					<ToggleControl
+						__nextHasNoMarginBottom
+						label={ __( 'Allow downloads', 'jetpack-videopress-pkg' ) }
+						help={ __(
+							'When enabled, each video’s own Allow download setting decides whether viewers can download it. Turn it off to stop downloads on every video and stop it from being turned on for individual videos.',
+							'jetpack-videopress-pkg'
+						) }
+						checked={ ! downloadDisabled }
+						disabled={ disabled }
+						onChange={ next => save( { videoPressDownloadDisabled: ! next } ) }
 					/>
 					<ToggleControl
 						__nextHasNoMarginBottom

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Newsletter: Show an error instead of a success message when a test email is requested for a post that can't be found.

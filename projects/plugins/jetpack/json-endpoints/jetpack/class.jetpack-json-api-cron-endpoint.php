@@ -236,6 +236,13 @@ class Jetpack_JSON_API_Cron_Post_Endpoint extends Jetpack_JSON_API_Cron_Endpoint
 class Jetpack_JSON_API_Cron_Schedule_Endpoint extends Jetpack_JSON_API_Cron_Endpoint { // phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound, Generic.Classes.OpeningBraceSameLine.ContentAfterBrace
 
 	/**
+	 * Hooks a sub-site admin on multisite may schedule, without arguments.
+	 *
+	 * @var string[]
+	 */
+	const ALLOWED_HOOKS = array( 'jetpack_sync_cron', 'jetpack_sync_full_cron' );
+
+	/**
 	 * The result.
 	 *
 	 * @return array|WP_Error
@@ -254,14 +261,19 @@ class Jetpack_JSON_API_Cron_Schedule_Endpoint extends Jetpack_JSON_API_Cron_Endp
 			return new WP_Error( 'missing_argument', 'Please provide the hook argument', 400 );
 		}
 
-		$hook = $this->sanitize_hook( $args['hook'] );
+		$hook      = $this->sanitize_hook( $args['hook'] );
+		$arguments = $this->resolve_arguments();
+
+		// On multisite, arbitrary hooks can act on the whole network, so only super admins may schedule them.
+		if ( is_multisite() && ! is_super_admin() && ( ! in_array( $hook, self::ALLOWED_HOOKS, true ) || array() !== $arguments ) ) {
+			return new WP_Error( 'hook-not-allowed', 'This hook cannot be scheduled with these arguments.', 403 );
+		}
 
 		$locked = $this->is_cron_locked( microtime( true ) );
 		if ( is_wp_error( $locked ) ) {
 			return $locked;
 		}
 
-		$arguments      = $this->resolve_arguments();
 		$next_scheduled = $this->get_schedules( $hook, $arguments );
 
 		if ( isset( $args['recurrence'] ) ) {

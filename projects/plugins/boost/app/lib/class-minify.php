@@ -10,7 +10,6 @@
 namespace Automattic\Jetpack_Boost\Lib;
 
 use MatthiasMullie\Minify\CSS as CSSMinifier;
-use MatthiasMullie\Minify\JS as JSMinifier;
 
 /**
  * Class Minify
@@ -39,7 +38,7 @@ class Minify {
 	 */
 	public static function js( $js ) {
 		try {
-			$minifier    = new JSMinifier( $js );
+			$minifier    = new Js_Minifier( $js );
 			$minified_js = $minifier->minify();
 		} catch ( \Exception $e ) {
 			// Ordinary failure (e.g. a PCRE backtrack-limit hit on a huge bundle):

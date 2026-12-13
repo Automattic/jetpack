@@ -7,3 +7,4 @@ import '../../widgets/post-all-time-traffic/__tests__/use-post-all-time-traffic.
 import '../../widgets/post-detail-highlights/__tests__/use-post-highlights.test';
 import '../../widgets/traffic-chart/__tests__/use-traffic-chart.test';
 import '../../widgets/views-over-years/__tests__/use-views-over-years.test';
+import '../../packages/widgets-toolkit/src/report-exports/__tests__/ai-pages.test';

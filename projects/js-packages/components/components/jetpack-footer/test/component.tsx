@@ -67,9 +67,7 @@ describe( 'JetpackFooter', () => {
 		it( 'should render the Automattic logo', () => {
 			render( <JetpackFooter /> );
 
-			const element = screen.getByText( 'An Automattic Airline', {
-				selector: '#jp-automattic-byline-logo-title',
-			} );
+			const element = screen.getByRole( 'link', { name: 'An Automattic Airline' } );
 
 			expect( element ).toBeInTheDocument();
 		} );
@@ -131,10 +129,19 @@ describe( 'JetpackFooter', () => {
 			);
 		} );
 
-		it( 'links users who cannot see Features to Help only', () => {
-			window.JetpackScriptData.user.current_user.capabilities.manage_options = false;
+		it.each( [
+			[
+				'users who cannot see Features',
+				() => {
+					window.JetpackScriptData.user.current_user.capabilities.manage_options = false;
+				},
+				{},
+			],
+			[ 'a page that opts out of Features', () => {}, { showFeaturesLink: false } ],
+		] )( 'links %s to Help only', ( _case, setUp, props ) => {
+			setUp();
 
-			render( <JetpackFooter /> );
+			render( <JetpackFooter { ...props } /> );
 
 			expect( screen.queryByRole( 'link', { name: 'Features' } ) ).not.toBeInTheDocument();
 			expect( screen.getByRole( 'link', { name: 'Help' } ) ).toBeInTheDocument();

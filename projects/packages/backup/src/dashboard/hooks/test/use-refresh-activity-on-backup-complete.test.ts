@@ -29,15 +29,35 @@ type Step = BackupsState | Pair;
 const toPair = ( step: Step ): Pair => ( typeof step === 'string' ? [ step, false ] : step );
 
 /**
+ * Record the activity-log invalidations apart from the rest, such as the known-threat counts'.
+ *
+ * @param client - The query client.
+ * @return The activity-log invalidations, and every invalidation.
+ */
+function spyOnInvalidations( client: QueryClient ) {
+	const invalidate = jest.fn();
+	const original = client.invalidateQueries.bind( client );
+	const invalidateAny = jest
+		.spyOn( client, 'invalidateQueries' )
+		.mockImplementation( ( ...args: Parameters< QueryClient[ 'invalidateQueries' ] > ) => {
+			if ( args[ 0 ]?.queryKey?.[ 1 ] === 'activity-log' ) {
+				invalidate( ...args );
+			}
+			return original( ...args );
+		} );
+	return { invalidate, invalidateAny };
+}
+
+/**
  * Drive the hook through a sequence of states and report every
- * invalidation it asked for.
+ * activity-log invalidation it asked for.
  *
  * @param steps - States to render, in order; a `[ state, isRequested, latestBackupId, newest ]` tuple sets the rest.
- * @return The spy on `invalidateQueries` and the hook's last result.
+ * @return The activity-log invalidations, every invalidation, and the hook's last result.
  */
 function walk( steps: Step[] ) {
 	const { client, wrapper } = makeWrapper();
-	const invalidate = jest.spyOn( client, 'invalidateQueries' );
+	const { invalidate, invalidateAny } = spyOnInvalidations( client );
 	const [ first, ...rest ] = steps.map( toPair );
 	const { rerender, result } = renderHook(
 		( [ state, isRequested, latestBackupId = null, newest = null ]: Pair ) =>
@@ -45,7 +65,7 @@ function walk( steps: Step[] ) {
 		{ wrapper, initialProps: first }
 	);
 	rest.forEach( pair => rerender( pair ) );
-	return { invalidate, result };
+	return { invalidate, invalidateAny, result };
 }
 
 /**
@@ -81,6 +101,14 @@ describe( 'useRefreshActivityOnBackupComplete', () => {
 
 		expect( invalidate ).toHaveBeenCalledTimes( 1 );
 		expect( invalidate ).toHaveBeenCalledWith( ACTIVITY_LOG_ROOT );
+	} );
+
+	it( 'refreshes the known-threat counts when a run ends, so the new backup is in them', () => {
+		const { invalidateAny } = walk( [ 'loading', 'in-progress', 'complete' ] );
+
+		expect( invalidateAny ).toHaveBeenCalledWith( {
+			queryKey: [ 'backup', 'known-threats', 'backups' ],
+		} );
 	} );
 
 	it( 'stays quiet on a screen where no backup was ever running', () => {
@@ -297,7 +325,7 @@ describe( 'when the activity log lags a finished run', () => {
 	 */
 	function mountMidRun() {
 		const { client, wrapper } = makeWrapper();
-		const invalidate = jest.spyOn( client, 'invalidateQueries' );
+		const { invalidate } = spyOnInvalidations( client );
 		const { rerender, result } = renderHook(
 			( [ state, activityTopId ]: [ BackupsState, string | null ] ) =>
 				useRefreshActivityOnBackupComplete(

@@ -19,6 +19,18 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class CLI extends WP_CLI_Command {
 	/**
+	 * Stop before changing anything from a site that doesn't own the shared files.
+	 *
+	 * @return void
+	 * @throws WP_CLI\ExitException If the command needs the main site.
+	 */
+	private function check_site() {
+		if ( ! Waf_Multisite::can_write_files() ) {
+			WP_CLI::error( Waf_Multisite::get_site_error() );
+		}
+	}
+
+	/**
 	 * View or set the current mode of the WAF.
 	 * ## OPTIONS
 	 *
@@ -51,6 +63,7 @@ class CLI extends WP_CLI_Command {
 				);
 			}
 
+			$this->check_site();
 			update_option( Waf_Runner::MODE_OPTION_NAME, $args[0] );
 
 			try {
@@ -104,6 +117,8 @@ class CLI extends WP_CLI_Command {
 			return WP_CLI::error( __( 'Specify a mode for the firewall: "silent" or "normal".', 'jetpack-waf' ) );
 		}
 
+		$this->check_site();
+
 		// Let is_allowed_mode know we are running from the CLI
 		define( 'WAF_CLI_MODE', $args[0] );
 
@@ -147,6 +162,8 @@ class CLI extends WP_CLI_Command {
 	 * @throws WP_CLI\ExitException If deactivating has failures.
 	 */
 	public function teardown() {
+		$this->check_site();
+
 		// Turn the module off too, or the Protect page keeps reporting the firewall as on.
 		Waf_Runner::disable();
 
@@ -170,10 +187,18 @@ class CLI extends WP_CLI_Command {
 	 * @throws WP_CLI\ExitException If there is an error switching the mode.
 	 */
 	public function generate_rules() {
+		$this->check_site();
+
 		try {
 			Waf_Constants::define_entrypoint();
-			Waf_Rules_Manager::generate_automatic_rules();
-			Waf_Rules_Manager::generate_rules();
+			if ( ! Waf_Multisite::is_shared() ) {
+				Waf_Rules_Manager::generate_automatic_rules();
+				Waf_Rules_Manager::generate_rules();
+			} elseif ( Waf_Multisite::is_firewall_off() ) {
+				return WP_CLI::error( __( 'Turn on the main site’s firewall first.', 'jetpack-waf' ) );
+			} else {
+				Waf_Rules_Manager::generate_all();
+			}
 		} catch ( \Exception $e ) {
 
 			return WP_CLI::error(

@@ -173,6 +173,84 @@ class ContentGateTest extends SeoTestCase {
 	}
 
 	/**
+	 * Pattern contents for the synced pattern tests, keyed by case.
+	 *
+	 * @return array<string, array{0: string, 1: bool}>
+	 */
+	public static function provide_synced_patterns(): array {
+		return array(
+			'paywall in the pattern'      => array( 'Teaser<!-- wp:jetpack/paywall /-->Secret', true ),
+			'paid content in the pattern' => array( '<!-- wp:premium-content/container -->Secret<!-- /wp:premium-content/container -->', true ),
+			'plain pattern'               => array( '<!-- wp:paragraph --><p>Shared</p><!-- /wp:paragraph -->', false ),
+		);
+	}
+
+	/**
+	 * A page or post that uses a synced pattern holding a gate is gated, with or without the meta saved for it.
+	 *
+	 * @dataProvider provide_synced_patterns
+	 *
+	 * @param string $pattern_content Content of the synced pattern the page uses.
+	 * @param bool   $gated           Whether the page is gated.
+	 * @return void
+	 */
+	#[DataProvider( 'provide_synced_patterns' )]
+	public function test_synced_pattern_gate_gates_the_post( string $pattern_content, bool $gated ) {
+		$pattern = $this->make_post(
+			array(
+				'post_type'    => 'wp_block',
+				'post_content' => $pattern_content,
+			)
+		);
+		$page    = $this->make_post(
+			array(
+				'post_type'    => 'page',
+				'post_content' => '<!-- wp:paragraph --><p>Free intro.</p><!-- /wp:paragraph --><!-- wp:block {"ref":' . $pattern->ID . '} /-->',
+			)
+		);
+
+		$this->assertSame( $gated, Content_Gate::is_gated( $page ) );
+	}
+
+	/**
+	 * The teaser stops above the first block that holds a Paywall through a synced pattern, even when
+	 * the post places a Paywall of its own further down.
+	 *
+	 * @dataProvider provide_paywall_layouts_after_a_pattern
+	 *
+	 * @param string $after_pattern Block markup after the pattern.
+	 * @return void
+	 */
+	#[DataProvider( 'provide_paywall_layouts_after_a_pattern' )]
+	public function test_teaser_stops_at_a_synced_pattern_paywall( string $after_pattern ) {
+		$pattern = $this->make_post(
+			array(
+				'post_type'    => 'wp_block',
+				'post_content' => 'Teaser<!-- wp:jetpack/paywall /-->Secret',
+			)
+		);
+		$post    = $this->make_post(
+			array(
+				'post_content' => '<!-- wp:paragraph --><p>Free intro.</p><!-- /wp:paragraph --><!-- wp:block {"ref":' . $pattern->ID . '} /-->' . $after_pattern,
+			)
+		);
+
+		$this->assertSame( '<!-- wp:paragraph --><p>Free intro.</p><!-- /wp:paragraph -->', Content_Gate::public_teaser( $post ) );
+	}
+
+	/**
+	 * What follows the synced pattern, for the teaser test.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function provide_paywall_layouts_after_a_pattern(): array {
+		return array(
+			'nothing but text'                    => array( '<!-- wp:paragraph --><p>After.</p><!-- /wp:paragraph -->' ),
+			'a paywall placed in the post, later' => array( '<!-- wp:paragraph --><p>Middle.</p><!-- /wp:paragraph --><!-- wp:jetpack/paywall /--><!-- wp:paragraph --><p>After.</p><!-- /wp:paragraph -->' ),
+		);
+	}
+
+	/**
 	 * Gates without a public prefix yield nothing to summarize.
 	 *
 	 * @dataProvider provide_posts_without_a_teaser

@@ -35,20 +35,10 @@ From the monorepo root, build Boost and its dependencies:
 pnpm jetpack build plugins/boost --deps
 ```
 
-Add `--production` for a production build. The build produces both the legacy
-webpack assets and the modern dashboard assets.
-
-The modern dashboard is the default. To restore the legacy dashboard, add this filter. It is
-deprecated, because the legacy dashboard will be removed in a future release; with `WP_DEBUG`
-on, hooking it triggers a deprecation notice on Boost's admin page:
-
-```php
-add_filter( 'rsm_jetpack_ui_modernization_boost', '__return_false' );
-```
-
-The filter and the fallback for missing modern assets are defined in
-[the admin loader](../app/admin/class-admin.php). To switch dashboards in the E2E
-environment, see [Dashboard modernization](../tests/e2e/README.md#dashboard-modernization).
+Add `--production` for a production build. The build produces both the webpack
+assets and the dashboard's wp-build assets. If the wp-build assets are missing,
+Boost's admin page shows an error notice instead; see
+[the admin loader](../app/admin/class-admin.php).
 
 ## PHP unit tests
 
@@ -98,8 +88,9 @@ To check for PHP code compatibility run:
 ## Typechecking the modern dashboard
 
 From `projects/plugins/boost`, run `pnpm typecheck` to check the modern dashboard TypeScript using
-[`tsconfig.dashboard.json`](../tsconfig.dashboard.json). This command does not
-check the full legacy application.
+[`tsconfig.dashboard.json`](../tsconfig.dashboard.json). It checks `_inc/`, `routes/`,
+`packages/init/` and `app/assets/src/js/lib/modern/`; the rest of `app/assets/src/js/` is checked
+only where the dashboard imports it.
 
 ## Linting Jetpack Boost JavaScript code
 
@@ -126,5 +117,5 @@ Notes:
 
 * The parameters only work for logged-in users with the `manage_options` capability (administrators); for everyone else they are ignored.
 * Handles may only contain alphanumerics, dashes, underscores and dots; anything else is discarded. Case is preserved, so enter the handle exactly as registered (handles are matched case-sensitively).
-* Nothing is persisted — the merged exclude list only applies to the current request. To make an exclusion permanent in the modern dashboard, expand the relevant Concatenate module's **Except** panel, enter the handles, and click **Save**. On the legacy dashboard, use Boost's Advanced Settings.
+* Nothing is persisted — the merged exclude list only applies to the current request. To make an exclusion permanent, expand the relevant Concatenate module's **Except** panel, enter the handles, and click **Save**.
 * This does not interact with Boost's Page Cache: logged-in users are never served cached pages, nor are their page views written to the cache.

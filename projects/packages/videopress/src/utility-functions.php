@@ -1,6 +1,7 @@
 <?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName
 
 use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\VideoPress\Utils;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -682,7 +683,7 @@ function videopress_get_post_by_guid( $guid ) {
 	$cache_group = 'videopress';
 	$cached_post = wp_cache_get( $cache_key, $cache_group );
 
-	if ( is_object( $cached_post ) && 'WP_Post' === get_class( $cached_post ) ) {
+	if ( is_object( $cached_post ) && 'WP_Post' === get_class( $cached_post ) && Utils::attachment_has_guid( $cached_post->ID, $guid ) ) {
 		return $cached_post;
 	}
 
@@ -709,8 +710,9 @@ function videopress_get_post_id_by_guid( $guid ) {
 	$cache_key = 'videopress_get_post_id_by_guid_' . $guid;
 	$cached_id = get_transient( $cache_key );
 
-	if ( is_int( $cached_id ) ) {
-		return $cached_id;
+	// Without a persistent object cache, the transient comes back as a numeric string.
+	if ( is_numeric( $cached_id ) && Utils::attachment_has_guid( (int) $cached_id, $guid ) ) {
+		return (int) $cached_id;
 	}
 
 	$args = array(
@@ -719,6 +721,7 @@ function videopress_get_post_id_by_guid( $guid ) {
 		'post_status'            => 'inherit',
 		'no_found_rows'          => true,
 		'fields'                 => 'ids',
+		'posts_per_page'         => -1,
 		// A GUID identifies the same attachment regardless of the current language.
 		'suppress_filters'       => true,
 		// Prevent WPML Media Translation from re-enabling attachment query filters.
@@ -734,11 +737,13 @@ function videopress_get_post_id_by_guid( $guid ) {
 
 	$query = new WP_Query( $args );
 
-	if ( $query->have_posts() ) {
-		$post_id = $query->next_post();
-		set_transient( $cache_key, $post_id, HOUR_IN_SECONDS );
+	// The SQL compares keys and values by collation, so recheck each candidate exactly, newest first.
+	foreach ( $query->posts as $post_id ) {
+		if ( Utils::attachment_has_guid( $post_id, $guid ) ) {
+			set_transient( $cache_key, $post_id, HOUR_IN_SECONDS );
 
-		return $post_id;
+			return $post_id;
+		}
 	}
 
 	return false;

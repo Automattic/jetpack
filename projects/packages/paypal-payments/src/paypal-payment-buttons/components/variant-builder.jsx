@@ -16,7 +16,11 @@ import GridiconTrash from 'gridicons/dist/trash';
 import { getPriceStep } from '../utils/currency-symbols';
 import { getImageGroupIndex } from '../utils/images';
 import { turnGateOff } from '../utils/resource-sync';
-import { REQUIRED_FIELD_ERROR, validatePrice } from '../utils/validation';
+import {
+	MAX_CUSTOMER_NOTE_LABEL_LENGTH,
+	REQUIRED_FIELD_ERROR,
+	validatePrice,
+} from '../utils/validation';
 import { OptionImage } from './product-images';
 
 // Pre-extract translated strings used in ternaries to avoid i18n build errors.
@@ -198,6 +202,19 @@ export const VARIANT_ERROR_FIELDS = {
 };
 
 /**
+ * Whether a name turns up more than once in a list.
+ *
+ * PayPal rejects a repeat, and it ignores case, so "Red" and "red" are one name.
+ *
+ * @param {Array}  names - Trimmed, lowercased names.
+ * @param {string} name  - The name to look for.
+ * @return {boolean} True when it appears more than once.
+ */
+function isRepeated( names, name ) {
+	return names.indexOf( name ) !== names.lastIndexOf( name );
+}
+
+/**
  * Validate variant data.
  *
  * Errors carry the group and option they belong to so the builder can render each
@@ -214,14 +231,22 @@ export function validateVariants( enabled, variants, currencyCode = 'USD' ) {
 	}
 
 	const errors = [];
+	const names = variants.dimensions.map( dim => dim.name?.trim().toLowerCase() );
 
 	variants.dimensions.forEach( ( dim, i ) => {
-		if ( ! dim.name?.trim() ) {
+		if ( ! names[ i ] ) {
 			errors.push( {
 				group: i,
 				option: null,
 				field: VARIANT_ERROR_FIELDS.NAME,
 				message: __( 'Variant name is required.', 'jetpack-paypal-payments' ),
+			} );
+		} else if ( isRepeated( names, names[ i ] ) ) {
+			errors.push( {
+				group: i,
+				option: null,
+				field: VARIANT_ERROR_FIELDS.NAME,
+				message: __( 'That variant name is already in use.', 'jetpack-paypal-payments' ),
 			} );
 		}
 
@@ -236,13 +261,23 @@ export function validateVariants( enabled, variants, currencyCode = 'USD' ) {
 			} );
 		}
 
+		// Option names only need to differ within their own variant.
+		const labels = ( dim.options || [] ).map( opt => opt.label?.trim().toLowerCase() );
+
 		dim.options?.forEach( ( opt, j ) => {
-			if ( ! opt.label?.trim() ) {
+			if ( ! labels[ j ] ) {
 				errors.push( {
 					group: i,
 					option: j,
 					field: VARIANT_ERROR_FIELDS.LABEL,
 					message: __( 'Option name is required.', 'jetpack-paypal-payments' ),
+				} );
+			} else if ( isRepeated( labels, labels[ j ] ) ) {
+				errors.push( {
+					group: i,
+					option: j,
+					field: VARIANT_ERROR_FIELDS.LABEL,
+					message: __( 'That option name is already in use.', 'jetpack-paypal-payments' ),
 				} );
 			}
 
@@ -264,20 +299,38 @@ export function validateVariants( enabled, variants, currencyCode = 'USD' ) {
 /**
  * Validate the customer note rows a merchant has added.
  *
- * buildRequestData() drops a note with a blank label, so catch it here. Each error
- * comes back with its row index, so the editor can place the message on the right row.
+ * buildRequestData() drops a note with a blank label, and PayPal caps the label length,
+ * so catch both here. Each error comes back with its row index, so the editor can place
+ * the message on the right row.
  *
  * @param {Array} customerNotes - The customerNotes attribute.
- * @return {Array} Errors as { index, message }. Empty when every label is filled.
+ * @return {Array} Errors as { index, message }, at most one per row. Empty when every label is valid.
  */
 export function validateCustomerNotes( customerNotes ) {
 	if ( ! customerNotes?.length ) {
 		return [];
 	}
 
-	return customerNotes.flatMap( ( note, index ) =>
-		note.label?.trim() ? [] : [ { index, message: REQUIRED_FIELD_ERROR } ]
-	);
+	return customerNotes.flatMap( ( note, index ) => {
+		if ( ! note.label?.trim() ) {
+			return [ { index, message: REQUIRED_FIELD_ERROR } ];
+		}
+
+		if ( note.label.length > MAX_CUSTOMER_NOTE_LABEL_LENGTH ) {
+			return [
+				{
+					index,
+					message: sprintf(
+						/* translators: %d: maximum number of characters allowed for a customer note label */
+						__( 'Customer note label must be %d characters or fewer.', 'jetpack-paypal-payments' ),
+						MAX_CUSTOMER_NOTE_LABEL_LENGTH
+					),
+				},
+			];
+		}
+
+		return [];
+	} );
 }
 
 /**

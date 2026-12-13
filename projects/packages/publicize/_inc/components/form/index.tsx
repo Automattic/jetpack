@@ -8,12 +8,12 @@
 
 import { PanelRow } from '@wordpress/components';
 import useAttachedMedia from '../../hooks/use-attached-media';
-import useFeaturedImage from '../../hooks/use-featured-image';
 import useMediaDetails from '../../hooks/use-media-details';
 import useMediaRestrictions from '../../hooks/use-media-restrictions';
 import { usePerNetworkCustomization } from '../../hooks/use-per-network-customization';
 import usePublicizeConfig from '../../hooks/use-publicize-config';
 import useSocialMediaConnections from '../../hooks/use-social-media-connections';
+import useValidatedMediaId from '../../hooks/use-validated-media-id';
 import { ConnectionsList } from './connections-list';
 import { EmptyState } from './empty-state';
 import { PreviewPostsTrigger } from './preview-posts-trigger';
@@ -30,12 +30,9 @@ export default function PublicizeForm() {
 	const { isPublicizeEnabled, isPublicizeDisabledBySitePlan, needsUserConnection } =
 		usePublicizeConfig();
 	const { attachedMedia } = useAttachedMedia();
-	const featuredImageId = useFeaturedImage();
-
-	const mediaId = attachedMedia[ 0 ]?.id || featuredImageId;
 	const { validationErrors, isConvertible } = useMediaRestrictions(
 		connections,
-		useMediaDetails( mediaId )[ 0 ]
+		useMediaDetails( useValidatedMediaId() )[ 0 ]
 	);
 	const perNetworkMode = usePerNetworkCustomization();
 

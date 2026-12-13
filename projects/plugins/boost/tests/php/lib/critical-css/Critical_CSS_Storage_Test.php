@@ -11,6 +11,8 @@ use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_State;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_Storage;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Data_Sync\Data_Sync_Schema;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Data_Sync_Actions\Set_Provider_CSS;
+use Automattic\Jetpack_Boost\Lib\Critical_CSS\Source_Providers\Providers\Taxonomy_Provider;
+use Automattic\Jetpack_Boost\Lib\Critical_CSS\Source_Providers\Source_Providers;
 use Automattic\Jetpack_Boost\Lib\Storage_Post_Type;
 use Automattic\Jetpack_Boost\REST_API\Endpoints\Update_Cloud_CSS;
 use Automattic\Jetpack_Boost\Tests\Lib\Mocks\Boost_POI_Test_Gadget;
@@ -50,6 +52,13 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 		// Unconditional, so a test that fails part-way cannot leave a user logged in
 		// for every test after it.
 		wp_set_current_user( 0 );
+
+		// Undo the taxonomy archive request and registrations, so later tests do not inherit them.
+		$GLOBALS['wp_query'] = $GLOBALS['wp_the_query'];
+		unset( $GLOBALS['post'] );
+		unregister_taxonomy( 'product_cat' );
+		unregister_taxonomy( 'pa_color' );
+		unregister_post_type( 'product' );
 
 		remove_filter( 'posts_pre_query', array( $this, 'emulate_name_query' ), 10 );
 		\WorDBless\Posts::init()->clear_all_posts();
@@ -166,6 +175,83 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 		$this->assertIsArray( $result );
 		$this->assertSame( 'core_front_page', $result['key'] );
 		$this->assertSame( $css, $result['css'] );
+	}
+
+	/**
+	 * A taxonomy archive serves its taxonomy's CSS ahead of its post type's archive CSS,
+	 * and falls back to the archive CSS when its taxonomy has none.
+	 *
+	 * @dataProvider provide_taxonomy_archives
+	 * @param array  $query_vars Archive query variables.
+	 * @param string $taxonomy   Queried taxonomy.
+	 * @param string $post_type  Post type in the archive.
+	 * @param string $expected   CSS the page should get.
+	 */
+	#[DataProvider( 'provide_taxonomy_archives' )]
+	public function test_taxonomy_archives_prefer_taxonomy_css_over_archive_css( $query_vars, $taxonomy, $post_type, $expected ) {
+		register_post_type(
+			'product',
+			array(
+				'public'      => true,
+				'has_archive' => true,
+			)
+		);
+		register_taxonomy( 'product_cat', 'product', array( 'show_in_rest' => true ) );
+		register_taxonomy( 'pa_color', 'product', array( 'show_in_rest' => false ) );
+		$GLOBALS['wp_query'] = new \WP_Query();
+		$GLOBALS['wp_query']->parse_query( $query_vars );
+		$GLOBALS['wp_query']->queried_object = new \WP_Term( (object) array( 'taxonomy' => $taxonomy ) );
+		$GLOBALS['post']                     = new \WP_Post(
+			(object) array(
+				'post_type' => $post_type,
+				'filter'    => 'raw',
+			)
+		);
+
+		$storage = new Critical_CSS_Storage();
+		$storage->store_css( 'archive_' . $post_type, '.archive { color: red; }' );
+		// Generation skips taxonomies hidden from the REST API, so those have no taxonomy CSS stored.
+		if ( in_array( $taxonomy, Taxonomy_Provider::get_available_taxonomies(), true ) ) {
+			$storage->store_css( 'taxonomy_' . $taxonomy, '.term { color: blue; }' );
+		}
+
+		$keys = array();
+		foreach ( ( new Source_Providers() )->get_providers() as $provider ) {
+			$keys = array_merge( $keys, $provider::get_current_storage_keys() );
+		}
+		$result = $storage->get_css( $keys );
+
+		$this->assertIsArray( $result );
+		$this->assertSame( $expected, $result['css'] );
+	}
+
+	/**
+	 * Tag and custom taxonomy archives, with the CSS each should get.
+	 *
+	 * @return array
+	 */
+	public static function provide_taxonomy_archives() {
+		return array(
+			'post tag'                      => array( array( 'tag' => 'featured' ), 'post_tag', 'post', '.term { color: blue; }' ),
+			'product category'              => array(
+				array(
+					'taxonomy' => 'product_cat',
+					'term'     => 'featured',
+				),
+				'product_cat',
+				'product',
+				'.term { color: blue; }',
+			),
+			'taxonomy hidden from REST API' => array(
+				array(
+					'taxonomy' => 'pa_color',
+					'term'     => 'red',
+				),
+				'pa_color',
+				'product',
+				'.archive { color: red; }',
+			),
+		);
 	}
 
 	/**

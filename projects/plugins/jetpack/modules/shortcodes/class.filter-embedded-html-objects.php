@@ -107,12 +107,16 @@ class Filter_Embedded_HTML_Objects {
 			return $html;
 		}
 
+		/*
+		 * If an element isn't complete, `(*SKIP)` moves past everything already checked.
+		 * Any opening tags in that text would be incomplete for the same reason.
+		 */
 		$regexps = array(
-			'object' => '%<object[^>]*+>(?>[^<]*+(?><(?!/object>)[^<]*+)*)</object>%i',
-			'embed'  => '%<embed[^>]*+>(?:\s*</embed>)?%i',
-			'iframe' => '%<iframe[^>]*+>(?>[^<]*+(?><(?!/iframe>)[^<]*+)*)</iframe>%i',
-			'div'    => '%<div[^>]*+>(?>[^<]*+(?><(?!/div>)[^<]*+)*+)(?:</div>)+%i',
-			'script' => '%<script[^>]*+>(?>[^<]*+(?><(?!/script>)[^<]*+)*)</script>%i',
+			'object' => '%<object[^>]*+(*SKIP)>(?>[^<]*+(?><(?!/object>)[^<]*+)*+)(*SKIP)</object>%i',
+			'embed'  => '%<embed[^>]*+(*SKIP)>(?:\s*</embed>)?%i',
+			'iframe' => '%<iframe[^>]*+(*SKIP)>(?>[^<]*+(?><(?!/iframe>)[^<]*+)*+)(*SKIP)</iframe>%i',
+			'div'    => '%<div[^>]*+(*SKIP)>(?>[^<]*+(?><(?!/div>)[^<]*+)*+)(*SKIP)(?:</div>)+%i',
+			'script' => '%<script[^>]*+(*SKIP)>(?>[^<]*+(?><(?!/script>)[^<]*+)*+)(*SKIP)</script>%i',
 		);
 
 		$unfiltered_content_tokens          = array();
@@ -133,7 +137,7 @@ class Filter_Embedded_HTML_Objects {
 					'/\[(' . $shortcode_regex . ')(\s[^\]]*)?\][\s\S]*?\[\/\1\]/m',
 					array( __CLASS__, 'sh_regexp_callback' ),
 					$html
-				);
+				) ?? $html;
 				$unfiltered_content_tokens = self::$sh_unfiltered_content_tokens;
 			}
 		}

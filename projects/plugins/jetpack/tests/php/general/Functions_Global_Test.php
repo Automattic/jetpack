@@ -9,10 +9,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @covers ::jetpack_get_future_removed_version
  * @covers ::jetpack_get_vary_headers
  * @covers ::jetpack_is_internal_testing_environment
+ * @covers ::jetpack_withhold_gated_feed_enclosure
  */
 #[CoversFunction( 'jetpack_get_future_removed_version' )]
 #[CoversFunction( 'jetpack_get_vary_headers' )]
 #[CoversFunction( 'jetpack_is_internal_testing_environment' )]
+#[CoversFunction( 'jetpack_withhold_gated_feed_enclosure' )]
 class Functions_Global_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
@@ -126,5 +128,44 @@ class Functions_Global_Test extends WP_UnitTestCase {
 	public function test_jetpack_is_internal_testing_environment_true_for_jurassic_tube() {
 		update_option( 'siteurl', 'https://mysite.jurassic.tube' );
 		$this->assertTrue( jetpack_is_internal_testing_environment() );
+	}
+
+	/**
+	 * RSS and Atom feeds list a post's audio only when its body is public.
+	 *
+	 * @dataProvider provide_feed_enclosure_gates
+	 *
+	 * @param string $content  Post content.
+	 * @param string $access   Newsletter access level.
+	 * @param bool   $expected Whether the enclosure is listed.
+	 */
+	#[DataProvider( 'provide_feed_enclosure_gates' )]
+	public function test_feed_enclosures_are_withheld_for_gated_posts( $content, $access, $expected ) {
+		$post_id = self::factory()->post->create( array( 'post_content' => $content ) );
+		add_post_meta( $post_id, 'enclosure', "https://example.com/episode.mp3\n12345\naudio/mpeg" );
+		update_post_meta( $post_id, '_jetpack_newsletter_access', $access );
+
+		$GLOBALS['post'] = get_post( $post_id );
+		setup_postdata( $GLOBALS['post'] );
+		ob_start();
+		rss_enclosure();
+		atom_enclosure();
+		$output = ob_get_clean();
+		wp_reset_postdata();
+
+		$this->assertSame( $expected ? 2 : 0, substr_count( $output, 'episode.mp3' ) );
+	}
+
+	/**
+	 * Data provider for test_feed_enclosures_are_withheld_for_gated_posts().
+	 *
+	 * @return array
+	 */
+	public static function provide_feed_enclosure_gates() {
+		return array(
+			'public'             => array( 'Body', 'everybody', true ),
+			'subscribers access' => array( 'Body', 'subscribers', false ),
+			'paywall block'      => array( 'Teaser<!-- wp:jetpack/paywall /-->Body', 'everybody', false ),
+		);
 	}
 }

@@ -248,11 +248,15 @@ function getGitInfo( pluginDir = PLUGIN_DIR ) {
 	}
 
 	// Parse Upstream-Ref from commit message to get the original monorepo commit
-	// Format: "Upstream-Ref: Automattic/jetpack@<40-char-sha>"
+	// Format: "Upstream-Ref: Automattic/jetpack@<commit-hash>"
+	// Require the Upstream-Ref hash to end the line, as push-to-mirrors.sh does.
+	// This prevents reading a 40- or 64-character prefix of a longer hex value.
 	let upstreamHash = null;
 	try {
 		const commitBody = execFile( 'git', [ 'log', '-1', '--format=%b' ], gitOpts );
-		const match = commitBody?.match( /Upstream-Ref:\s*Automattic\/jetpack@([a-f0-9]{40})/i );
+		const match = commitBody?.match(
+			/Upstream-Ref:\s*Automattic\/jetpack@([a-f0-9]{40}|[a-f0-9]{64})[ \t]*$/im
+		);
 		upstreamHash = match?.[ 1 ];
 	} catch {
 		// Fall back to mirror hash

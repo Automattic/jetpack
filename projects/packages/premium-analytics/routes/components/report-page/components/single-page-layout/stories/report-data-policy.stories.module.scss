@@ -1,0 +1,9 @@
+// Story-only chrome: a JSON column that wraps inside the frame.
+.json {
+	flex: 1;
+	min-inline-size: 0;
+	margin: 0;
+	font-size: 12px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

@@ -436,8 +436,12 @@ class Jetpack_Gravatar_Profile_Widget extends WP_Widget {
 		$instance['show_account_links']  = isset( $new_instance['show_account_links'] ) ? (bool) $new_instance['show_account_links'] : false;
 
 		if ( $instance['email_user'] > 0 ) {
-			$user              = get_userdata( $instance['email_user'] );
-			$instance['email'] = $user->user_email;
+			// Only accept users the dropdown offers.
+			if ( is_user_member_of_blog( $instance['email_user'] ) ) {
+				$instance['email'] = get_userdata( $instance['email_user'] )->user_email;
+			} else {
+				$instance['email_user'] = -1;
+			}
 		}
 
 		$hashed_email = md5( strtolower( trim( $instance['email'] ) ) );

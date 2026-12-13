@@ -5,6 +5,7 @@
  * @package automattic/jetpack-mu-wpcom
  */
 
+use Automattic\Jetpack\Monetize\Dashboard as Monetize_Dashboard;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -222,6 +223,44 @@ class Launchpad_Task_Definitions_Test extends \WorDBless\BaseTestCase {
 		$options = get_option( 'launchpad_checklist_tasks_statuses' );
 		$this->assertFalse( isset( $options['test_task_with_id_map'] ) );
 		$this->assertTrue( isset( $options['test_task_id_map'] ) );
+	}
+
+	/**
+	 * Monetize tasks open the Monetize page once it has loaded, and WordPress.com's Earn page otherwise.
+	 *
+	 * @dataProvider provide_monetize_task_paths
+	 *
+	 * @param string       $task_id  The task.
+	 * @param bool         $loaded   Whether the Monetize page loaded.
+	 * @param array|string $expected The Monetize tab and hash, or the Earn path with `%s` for the site slug.
+	 */
+	#[DataProvider( 'provide_monetize_task_paths' )]
+	public function test_monetize_tasks_open_the_monetize_page_where_it_loaded( $task_id, $loaded, $expected ) {
+		if ( $loaded ) {
+			Monetize_Dashboard::init();
+		}
+
+		$path = wpcom_launchpad_checklists()->load_calypso_path( wpcom_launchpad_get_task_definitions()[ $task_id ] );
+
+		$this->assertSame(
+			$loaded ? Monetize_Dashboard::get_tab_url( $expected[0] ) . $expected[1] : sprintf( $expected, rawurlencode( wpcom_get_site_slug() ) ),
+			$path
+		);
+	}
+
+	/**
+	 * Data provider for test_monetize_tasks_open_the_monetize_page_where_it_loaded.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_monetize_task_paths() {
+		return array(
+			'earn_money, page loaded'                  => array( 'earn_money', true, array( 'overview', '' ) ),
+			'earn_money, page not loaded'              => array( 'earn_money', false, '/earn/%s' ),
+			'paid_offer_created, page loaded'          => array( 'paid_offer_created', true, array( 'payments', '#add-new-payment-plan' ) ),
+			'paid_offer_created, page not loaded'      => array( 'paid_offer_created', false, '/earn/payments/%s#add-new-payment-plan' ),
+			'manage_paid_newsletter_plan, page loaded' => array( 'manage_paid_newsletter_plan', true, array( 'payments', '' ) ),
+		);
 	}
 
 	/**

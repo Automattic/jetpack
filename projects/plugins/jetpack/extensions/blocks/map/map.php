@@ -10,6 +10,7 @@
 namespace Automattic\Jetpack\Extensions\Map;
 
 use Automattic\Jetpack\Blocks;
+use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service;
 use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Tracking;
 use Jetpack;
@@ -76,13 +77,20 @@ function get_map_provider( $html ) {
 		}
 	}
 
+	// The value is printed into an attribute that do_shortcode() later expands, so only known providers get through.
+	$allowed_providers = array( 'mapbox', 'mapkit' );
+
 	// you can override the map provider with a cookie
 	if ( isset( $_COOKIE['map_provider'] ) ) {
-		return sanitize_text_field( wp_unslash( $_COOKIE['map_provider'] ) );
+		$provider = sanitize_text_field( wp_unslash( $_COOKIE['map_provider'] ) );
+		if ( in_array( $provider, $allowed_providers, true ) ) {
+			return $provider;
+		}
 	}
 
 	// if we don't apply the filters & default to mapbox
-	return apply_filters( 'wpcom_map_block_map_provider', 'mapbox' );
+	$provider = apply_filters( 'wpcom_map_block_map_provider', 'mapbox' );
+	return in_array( $provider, $allowed_providers, true ) ? $provider : 'mapbox';
 }
 
 /**
@@ -210,8 +218,39 @@ function rebuild_map_block_div( $attr, $content, $map_provider, $access_token ) 
 	}
 	$div_open .= '>';
 
-	$result = preg_replace( '/<div[^>]*>/', $div_open, $content, 1 );
+	// A callback, not a replacement string: preg_replace() would expand `$0` or `\1` in attribute values.
+	$result = preg_replace_callback(
+		'/<div[^>]*>/',
+		static function ( $matches ) use ( $div_open ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+			return $div_open;
+		},
+		$content,
+		1
+	);
 	return $result ?? $content;
+}
+
+/**
+ * Whether the single-block page may render a post's map.
+ *
+ * Depends only on the post, never on the viewer, so a cached response is the same for everyone.
+ *
+ * @param \WP_Post|null $post Post to render.
+ * @return bool
+ */
+function can_render_single_block_page( $post ) {
+	if ( ! $post instanceof \WP_Post
+		|| ! is_post_publicly_viewable( $post )
+		|| '' !== (string) $post->post_password
+		|| ! has_block( 'jetpack/map', $post )
+	) {
+		return false;
+	}
+
+	// Newsletter access (Subscribers, Paid, or a Paywall block) applies to the whole post here.
+	require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
+	require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+	return Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === \Jetpack_Memberships::get_post_access_level( $post->ID );
 }
 
 /**
@@ -230,11 +269,20 @@ function render_single_block_page() {
 	/* Create an array of all root-level DIVs that are Map Blocks */
 	$post = get_post( $map_block_post_id );
 
+	if ( ! can_render_single_block_page( $post ) ) {
+		status_header( 404 );
+		nocache_headers();
+		exit( 0 );
+	}
+
 	if ( ! class_exists( 'DOMDocument' ) ) {
 		return;
 	}
 
 	$post_html = new \DOMDocument();
+	// Content filters such as the paywall read the global post.
+	$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+	setup_postdata( $post );
 	/** This filter is already documented in core/wp-includes/post-template.php */
 	$content = apply_filters( 'the_content', $post->post_content );
 
@@ -277,6 +325,8 @@ function render_single_block_page() {
 		$head_content,
 		preg_replace( '/(?<=<div\s)/', 'data-api-key="' . esc_attr( $access_token['key'] ) . '" ', $block_markup, 1 )
 	);
+	// Matches the sandbox of the AMP iframe that links here.
+	header( 'Content-Security-Policy: sandbox allow-scripts' );
 	echo $page_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	exit( 0 );
 }

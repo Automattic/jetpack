@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom';
 import { jest } from '@jest/globals';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 // True-ESM Jest: register mocks, then import the inspector. Only the data/REST edges
@@ -32,7 +33,12 @@ jest.unstable_mockModule( '../../../data/coverage-store', () => ( {
 	coverageStore: 'seo/coverage',
 } ) );
 jest.unstable_mockModule( '@wordpress/admin-ui', () => ( {
-	Page: ( { children }: { children: ReactNode } ) => <div>{ children }</div>,
+	Page: ( { actions, children }: { actions?: ReactNode; children: ReactNode } ) => (
+		<div>
+			{ actions }
+			{ children }
+		</div>
+	),
 } ) );
 jest.unstable_mockModule( '@automattic/jetpack-components/sidebar-footer', () => ( {
 	default: ( { children }: { children: ReactNode } ) => <div>{ children }</div>,
@@ -58,7 +64,7 @@ describe( 'SeoInspector — Always include in llms.txt', () => {
 		meta = { jetpack_seo_noindex: false, jetpack_seo_llms_txt_always_include: false };
 		render( <SeoInspector postId={ 1 } postType={ postType } onClose={ jest.fn() } /> );
 
-		const toggle = screen.getByLabelText( LABEL );
+		const toggle = screen.getByRole( 'switch', { name: LABEL } );
 		/* eslint-disable testing-library/prefer-user-event -- No user-event devDep for two clicks. */
 		fireEvent.click( toggle );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
@@ -79,7 +85,7 @@ describe( 'SeoInspector — Always include in llms.txt', () => {
 			render( <SeoInspector postId={ 1 } postType={ postType } onClose={ jest.fn() } /> );
 
 			/* eslint-disable testing-library/prefer-user-event -- No user-event devDep for two clicks. */
-			fireEvent.click( screen.getByLabelText( 'Hide from search engines' ) );
+			fireEvent.click( screen.getByRole( 'switch', { name: 'Hide from search engines' } ) );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 			/* eslint-enable testing-library/prefer-user-event */
 
@@ -97,9 +103,9 @@ describe( 'SeoInspector — Always include in llms.txt', () => {
 			meta = { jetpack_seo_noindex: true, jetpack_seo_llms_txt_always_include: true };
 			render( <SeoInspector postId={ 1 } postType={ postType } onClose={ jest.fn() } /> );
 
-			const toggle = screen.getByLabelText( LABEL );
+			const toggle = screen.getByRole( 'switch', { name: LABEL } );
 			expect( toggle ).not.toBeChecked();
-			expect( toggle ).toBeDisabled();
+			expect( toggle ).toHaveAttribute( 'aria-disabled', 'true' );
 		}
 	);
 
@@ -115,11 +121,16 @@ describe( 'SeoInspector — Always include in llms.txt', () => {
 				screen.getByRole( 'textbox', { name: 'SEO title' } ),
 				screen.getByRole( 'textbox', { name: 'Meta description' } ),
 				screen.getByRole( 'combobox', { name: 'Schema type' } ),
-				screen.getByLabelText( 'Hide from search engines' ),
-				screen.getByLabelText( LABEL ),
+			];
+			const switches = [
+				screen.getByRole( 'switch', { name: 'Hide from search engines' } ),
+				screen.getByRole( 'switch', { name: LABEL } ),
 			];
 			for ( const control of controls ) {
 				expect( control ).toBeDisabled();
+			}
+			for ( const control of switches ) {
+				expect( control ).toHaveAttribute( 'aria-disabled', 'true' );
 			}
 			expect( screen.getByRole( 'button', { name: 'Save' } ) ).toHaveAttribute(
 				'aria-disabled',
@@ -137,6 +148,9 @@ describe( 'SeoInspector — Always include in llms.txt', () => {
 			for ( const control of controls ) {
 				expect( control ).toBeEnabled();
 			}
+			for ( const control of switches ) {
+				expect( control ).not.toHaveAttribute( 'aria-disabled' );
+			}
 			expect( screen.getByRole( 'textbox', { name: 'SEO title' } ) ).toHaveValue(
 				'Saved SEO title'
 			);
@@ -144,7 +158,7 @@ describe( 'SeoInspector — Always include in llms.txt', () => {
 				'Saved description'
 			);
 			expect( screen.getByRole( 'combobox', { name: 'Schema type' } ) ).toHaveValue( 'article' );
-			expect( screen.getByLabelText( LABEL ) ).toBeChecked();
+			expect( screen.getByRole( 'switch', { name: LABEL } ) ).toBeChecked();
 			expect( screen.getByRole( 'button', { name: 'Save' } ) ).not.toHaveAttribute(
 				'aria-disabled',
 				'true'
@@ -152,4 +166,38 @@ describe( 'SeoInspector — Always include in llms.txt', () => {
 			expect( mockApiFetch ).not.toHaveBeenCalled();
 		}
 	);
+} );
+
+describe( 'SeoInspector — focus', () => {
+	const Harness = ( { open, row }: { open: boolean; row: boolean } ) => {
+		const [ frame, setFrame ] = useState< HTMLDivElement | null >( null );
+		return (
+			<>
+				<button id="jetpack-seo-tab-content">Content</button>
+				{ row && <button data-jetpack-seo-edit-post="1">Edit</button> }
+				{ open && (
+					<div ref={ setFrame }>
+						{ frame && (
+							<SeoInspector frame={ frame } postId={ 1 } postType="post" onClose={ jest.fn() } />
+						) }
+					</div>
+				) }
+			</>
+		);
+	};
+
+	it.each( [
+		[ 'the row that opened it', true, 'Edit' ],
+		[ 'the Content tab when the row is gone', false, 'Content' ],
+	] )( 'takes focus on open and returns it to %s on close', async ( _, row, target ) => {
+		meta = {};
+		const { rerender } = render( <Harness open={ false } row /> );
+		act( () => screen.getByRole( 'button', { name: 'Edit' } ).focus() );
+
+		rerender( <Harness open row /> );
+		expect( screen.getByRole( 'button', { name: 'Close SEO editor' } ) ).toHaveFocus();
+
+		rerender( <Harness open={ false } row={ row } /> );
+		await waitFor( () => expect( screen.getByRole( 'button', { name: target } ) ).toHaveFocus() );
+	} );
 } );

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import useProduct from '../../../data/products/use-product';
 import useAnalytics from '../../../hooks/use-analytics';
+import useOverviewStatus from './use-overview-status';
 
 /**
  * Record the product card load event once the data has loaded.
@@ -14,8 +14,7 @@ const useOverviewLoadEvent = (
 	isLoading: boolean,
 	properties?: Record< Lowercase< string >, unknown >
 ) => {
-	const { detail } = useProduct( slug );
-	const status = detail?.status;
+	const status = useOverviewStatus( slug );
 	const { recordEvent } = useAnalytics();
 	const hasRecordedLoad = useRef( false );
 

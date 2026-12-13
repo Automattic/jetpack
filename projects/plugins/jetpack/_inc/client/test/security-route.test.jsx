@@ -1,6 +1,6 @@
 import { getAdminUrl } from '@automattic/jetpack-script-data';
 import { render, screen } from '@testing-library/react';
-import { isSettingsConsolidationEnabled } from 'lib/settings-consolidation';
+import { isMovedOut, isSettingsConsolidationEnabled } from 'lib/settings-consolidation';
 import { Main } from '../main';
 import { openProtectSettings } from '../security/protect-page';
 
@@ -17,6 +17,7 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 jest.mock( 'lib/settings-consolidation', () => ( {
 	...jest.requireActual( 'lib/settings-consolidation' ),
 	isSettingsConsolidationEnabled: jest.fn( () => false ),
+	isMovedOut: jest.fn( () => false ),
 } ) );
 
 jest.mock( 'components/settings-admin-page', () => ( {
@@ -71,6 +72,7 @@ describe( 'Main #/security route', () => {
 describe( 'Main routes that leave Settings once settings move out', () => {
 	afterEach( () => {
 		isSettingsConsolidationEnabled.mockReturnValue( false );
+		isMovedOut.mockReturnValue( false );
 		jest.clearAllMocks();
 	} );
 
@@ -81,6 +83,7 @@ describe( 'Main routes that leave Settings once settings move out', () => {
 		[ '/writing', 'admin.php?page=my-jetpack#/features' ],
 		[ '/discussion', 'admin.php?page=my-jetpack&p=%2Ffeatures%3Fconfigure%3Dcomments' ],
 		[ '/traffic', 'admin.php?page=my-jetpack#/features' ],
+		[ '/earn', 'admin.php?page=my-jetpack#/features' ],
 		[ '/settings', 'admin.php?page=my-jetpack#/features' ],
 		[ '/privacy', 'profile.php#jetpack-privacy' ],
 	] )( 'sends %s to %s with the settings flag on and no tab left', ( route, destination ) => {
@@ -99,12 +102,22 @@ describe( 'Main routes that leave Settings once settings move out', () => {
 		'/writing',
 		'/discussion',
 		'/traffic',
+		'/earn',
 		'/settings',
 		'/privacy',
 	] )( 'keeps %s on Settings with the settings flag off', route => {
 		renderAt( route, false );
 
 		expect( screen.getByTestId( 'searchable-settings' ) ).toBeInTheDocument();
+	} );
+
+	it( 'sends #/reader to Features without a search on WoA, where the Reader row is hidden', () => {
+		isSettingsConsolidationEnabled.mockReturnValue( true );
+		isMovedOut.mockImplementation( module => 'wpcom-reader' === module );
+		renderAt( '/reader', false, { remainingTabs: [] } );
+
+		expect( getAdminUrl ).toHaveBeenCalledWith( 'admin.php?page=my-jetpack#/features' );
+		expect( console ).toHaveErroredWith( 'Not implemented: navigation to another Document' );
 	} );
 
 	it( 'sends #/sharing to the Social page when it is registered', () => {
@@ -118,6 +131,7 @@ describe( 'Main routes that leave Settings once settings move out', () => {
 
 	it.each( [
 		[ '/traffic', 'while the Traffic tab is left', [ 'traffic' ], '' ],
+		[ '/earn', 'while the Monetize tab is left', [ 'earn' ], '' ],
 		[ '/settings', 'while a tab is left', [ 'security' ], '' ],
 		[ '/settings', 'for a search', [], '?term=sso' ],
 	] )( 'keeps %s on Settings %s', ( pathname, _when, remainingTabs, search ) => {

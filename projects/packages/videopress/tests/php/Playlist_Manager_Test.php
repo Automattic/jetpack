@@ -113,12 +113,13 @@ class Playlist_Manager_Test extends BaseTestCase {
 			return $posts;
 		}
 		$statuses = (array) $query->get( 'post_status' );
+		$excluded = (array) $query->get( 'post__not_in' );
 
 		return array_values(
 			array_filter(
 				array_map( 'get_post', array_unique( $this->post_ids ) ),
-				function ( $post ) use ( $statuses ) {
-					return $post && in_array( $post->post_status, $statuses, true ) && has_block( 'videopress/playlist', $post );
+				function ( $post ) use ( $statuses, $excluded ) {
+					return $post && in_array( $post->post_status, $statuses, true ) && ! in_array( $post->ID, $excluded, true ) && has_block( 'videopress/playlist', $post );
 				}
 			)
 		);
@@ -201,6 +202,19 @@ class Playlist_Manager_Test extends BaseTestCase {
 
 		$response = $this->request( 'GET', '', array( 'search' => 'trav' ) );
 		$this->assertSame( array( 'Travel' ), array_column( $response->get_data(), 'title' ) );
+	}
+
+	/**
+	 * A playlist in a gated post stays off the public index but still reaches its editors' dashboard.
+	 */
+	public function test_list_includes_playlists_of_gated_posts_for_editors() {
+		$this->publish( $this->playlist_block( array( 'playlistTitle' => 'Public' ) ) );
+		$gated_id = $this->publish( $this->playlist_block( array( 'playlistTitle' => 'Members' ) ) );
+		update_post_meta( $gated_id, '_jetpack_newsletter_access', 'subscribers' );
+		Playlist_Index::index_post( $gated_id );
+
+		$this->assertSame( array( 'Public' ), array_column( Channel::playlists(), 'title' ) );
+		$this->assertEqualsCanonicalizing( array( 'Public', 'Members' ), array_column( $this->request( 'GET' )->get_data(), 'title' ) );
 	}
 
 	/**

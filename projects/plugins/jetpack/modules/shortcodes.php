@@ -56,8 +56,9 @@ function jetpack_load_shortcodes() {
 	// Prevent third-party shortcode plugins when loading shortcode files.
 	// Format: shortcode => condition_when_to_skip
 	$shortcode_skips = array(
-		'shortcode-utils' => true, // Utils aren't shortcodes.
-		'soundcloud'      => function_exists( 'soundcloud_shortcode' ), // SoundCloud Shortcodes plugin
+		'shortcode-utils'  => true, // Utils aren't shortcodes.
+		'embed-code-utils' => true,
+		'soundcloud'       => function_exists( 'soundcloud_shortcode' ), // SoundCloud Shortcodes plugin
 	);
 
 	$shortcode_includes = array();
@@ -91,7 +92,8 @@ function jetpack_load_shortcodes() {
 
 /**
  * Runs preg_replace so that replacements don't happen within open tags.
- * Parameters are the same as preg_replace, with an added optional search param for improved performance
+ * Parameters are the same as preg_replace, with an added optional search param for improved performance.
+ * Text the pattern fails on is kept unchanged.
  *
  * @param string $pattern     Pattern to search for.
  * @param string $replacement String to replace.
@@ -101,7 +103,7 @@ function jetpack_load_shortcodes() {
  * @return string $content    Replaced post content.
  */
 function jetpack_preg_replace_outside_tags( $pattern, $replacement, $content, $search = null ) {
-	if ( $search && ! str_contains( $content, $search ) ) {
+	if ( ! is_string( $content ) || ( $search && ! str_contains( $content, $search ) ) ) {
 		return $content;
 	}
 
@@ -111,7 +113,10 @@ function jetpack_preg_replace_outside_tags( $pattern, $replacement, $content, $s
 		if ( '' === $element || '<' === $element[0] ) {
 			continue;
 		}
-		$element = preg_replace( $pattern, $replacement, $element );
+		$replaced = preg_replace( $pattern, $replacement, $element );
+		if ( null !== $replaced ) {
+			$element = $replaced;
+		}
 	}
 
 	return implode( $textarr );
@@ -120,6 +125,7 @@ function jetpack_preg_replace_outside_tags( $pattern, $replacement, $content, $s
 /**
  * Runs preg_replace_callback so that replacements don't happen within open tags.
  * Parameters are the same as preg_replace, with an added optional search param for improved performance.
+ * Text the pattern fails on is kept unchanged.
  *
  * @param string $pattern  Pattern to search for.
  * @param string $callback Callback returning the replacement string.
@@ -129,7 +135,7 @@ function jetpack_preg_replace_outside_tags( $pattern, $replacement, $content, $s
  * @return string $content Replaced post content.
  */
 function jetpack_preg_replace_callback_outside_tags( $pattern, $callback, $content, $search = null ) {
-	if ( $search && ! str_contains( $content, $search ) ) {
+	if ( ! is_string( $content ) || ( $search && ! str_contains( $content, $search ) ) ) {
 		return $content;
 	}
 
@@ -139,7 +145,10 @@ function jetpack_preg_replace_callback_outside_tags( $pattern, $callback, $conte
 		if ( '' === $element || '<' === $element[0] ) {
 			continue;
 		}
-		$element = preg_replace_callback( $pattern, $callback, $element );
+		$replaced = preg_replace_callback( $pattern, $callback, $element );
+		if ( null !== $replaced ) {
+			$element = $replaced;
+		}
 	}
 
 	return implode( $textarr );

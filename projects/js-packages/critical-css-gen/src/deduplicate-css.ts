@@ -25,6 +25,8 @@ export function deduplicateCss( css: string ): string {
 		return children.get( key )!;
 	};
 	const nameOf = ( node: csstree.Atrule ) => csstree.ident.decode( node.name ).toLowerCase();
+	const isLayerStatement = ( node: csstree.CssNode ) =>
+		node.type === 'Atrule' && nameOf( node ) === 'layer' && ! node.block;
 	const preludeOf = ( node: csstree.Atrule ) => {
 		if ( ! preludes.has( node ) ) {
 			preludes.set( node, node.prelude ? csstree.generate( node.prelude ) : '' );
@@ -206,40 +208,47 @@ export function deduplicateCss( css: string ): string {
 		} );
 	};
 
-	const positionRegistrations = ( children: csstree.List< csstree.CssNode > ) => {
+	const isRegistrationBoundary = ( node: csstree.CssNode ) =>
+		node.type === 'Atrule' && [ 'layer', 'namespace', 'import' ].includes( nameOf( node ) );
+	const positionRegistrations = ( children: csstree.List< csstree.CssNode > ): boolean => {
+		let containsBoundary = false;
 		let start: csstree.ListItem< csstree.CssNode > | null | undefined;
 		children.forEach( ( node, item ) => {
 			if ( start === undefined ) {
 				start = item;
 			}
-			if ( node.type === 'Atrule' && nameOf( node ) === 'layer' && ! node.block ) {
+			if ( isLayerStatement( node ) ) {
+				containsBoundary = true;
 				if ( item !== start ) {
 					children.remove( item );
 					children.insert( item, start );
 				} else {
 					start = item.next;
 				}
-			} else if (
-				csstree.find(
-					node,
-					child =>
-						child.type === 'Atrule' &&
-						[ 'layer', 'namespace', 'import' ].includes( nameOf( child ) )
-				)
-			) {
+				return;
+			}
+			// Use each block's result so parent groups do not search its contents again.
+			const boundary =
+				node.type === 'Atrule'
+					? ( node.block && positionRegistrations( node.block.children ) ) ||
+						isRegistrationBoundary( node )
+					: csstree.find( node, isRegistrationBoundary );
+			if ( boundary ) {
 				// Do not cross layer registrations or conditions containing order-sensitive declarations.
+				containsBoundary = true;
 				start = item.next;
 			}
-			if ( node.type === 'Atrule' && node.block ) {
-				positionRegistrations( node.block.children );
-			}
 		} );
+		return containsBoundary;
 	};
 
 	// Run after minification so it cannot discard the layer registration statements we retain.
 	joinAdjacentGroups( ast.children );
 	registerLayers( ast.children, 0, 0, true );
 	prune( ast.children, 0 );
-	positionRegistrations( ast.children );
+	// Check after registerLayers, which inserts layer statements for named blocks.
+	if ( csstree.find( ast, isLayerStatement ) ) {
+		positionRegistrations( ast.children );
+	}
 	return csstree.generate( ast );
 }

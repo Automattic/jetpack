@@ -294,7 +294,8 @@ class Playlist_Block_Email_Renderer_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Lookups for a private video: refused outright, or answered with an is_private flag.
+	 * Lookups for a video no visitor may see: refused outright, answered with an
+	 * is_private flag, or answered for a video rated 17+ ( as on WordPress.com Simple ).
 	 *
 	 * @return array
 	 */
@@ -311,6 +312,20 @@ class Playlist_Block_Email_Renderer_Test extends BaseTestCase {
 					'title'      => 'Secret title',
 					'poster'     => 'https://videos.files.wordpress.com/vidGui02/poster.jpg',
 					'is_private' => true,
+				),
+			),
+			'rated R-17'         => array(
+				(object) array(
+					'title'  => 'Secret title',
+					'poster' => 'https://videos.files.wordpress.com/vidGui02/poster.jpg',
+					'rating' => 'R-17',
+				),
+			),
+			'rated X-18'         => array(
+				(object) array(
+					'title'  => 'Secret title',
+					'poster' => 'https://videos.files.wordpress.com/vidGui02/poster.jpg',
+					'rating' => 'X-18',
 				),
 			),
 		);

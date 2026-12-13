@@ -17,6 +17,7 @@ import { Link } from '@wordpress/ui';
 import { useEffect } from 'react';
 import { store as membershipProductsStore } from '../../../store/membership-products';
 import { CURRENCY_OPTIONS } from '../../currencies';
+import getMonetizeUrl from '../../get-monetize-url';
 import { API_STATE_NOT_REQUESTING, API_STATE_REQUESTING } from './constants';
 import { useProductManagementContext } from './context';
 import { getMessageByProductType, getTitleByProps } from './utils';
@@ -86,11 +87,16 @@ export default function ProductManagementInspectorControl() {
 		setIsCustomTitle( false );
 	}, [ interval, isCustomTitle ] );
 
+	const productsUrl = getMonetizeUrl(
+		'payments',
+		siteSlug ? `https://wordpress.com/earn/payments/${ siteSlug }` : null
+	);
+
 	return (
 		<InspectorControls>
-			{ siteSlug && (
+			{ productsUrl && (
 				<PanelBody>
-					<Link openInNewTab href={ `https://wordpress.com/earn/payments/${ siteSlug }` }>
+					<Link openInNewTab href={ productsUrl }>
 						{ getMessageByProductType( 'manage your products', productType ) }
 					</Link>
 				</PanelBody>

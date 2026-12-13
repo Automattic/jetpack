@@ -63,7 +63,7 @@ function ustream_shortcode( $atts ) {
 	}
 
 	if ( ! $atts['live'] && ( 0 < $atts['highlight'] ) ) {
-		$highlight = sprintf( '/highlight/%d', esc_attr( $atts['highlight'] ) );
+		$highlight = sprintf( '/highlight/%d', $atts['highlight'] );
 	} else {
 		$highlight = '';
 	}
@@ -71,7 +71,7 @@ function ustream_shortcode( $atts ) {
 	$url_base = sprintf(
 		'https://www.ustream.tv/embed/%s%d%s',
 		$recorded,
-		esc_attr( $atts['id'] ),
+		$atts['id'],
 		$highlight
 	);
 
@@ -128,7 +128,7 @@ function ustreamsocial_shortcode( $atts ) {
 		return '<!-- ustreamsocial error: width invalid -->';
 	}
 
-	$url = 'https://www.ustream.tv/socialstream/' . esc_attr( $atts['id'] );
+	$url = 'https://www.ustream.tv/socialstream/' . (int) $atts['id'];
 
 	return sprintf(
 		'<iframe id="SocialStream" src="%1$s" class="" name="SocialStream" width="%2$d" height="%3$d" scrolling="no" allowtransparency="true" style="visibility: visible; margin-top: 0; margin-bottom: 0; border: 0;"></iframe>',

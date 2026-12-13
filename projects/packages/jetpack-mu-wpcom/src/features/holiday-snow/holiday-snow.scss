@@ -37,6 +37,14 @@ html {
 		z-index: 9999999999 !important;
 	}
 
+	// No snow for visitors who ask for reduced motion.
+	@media (prefers-reduced-motion: reduce) {
+
+		#{$snow_selector} {
+			display: none !important;
+		}
+	}
+
 	#{$snow_selector},
 	#{$snow_selector}:before,
 	#{$snow_selector}:after {

@@ -19,7 +19,10 @@ if ( ! function_exists( 'twentyfourteen_featured_content_post_ids' ) ) {
 	 */
 	function twentyfourteen_featured_content_post_ids( $featured_ids ) {
 		if ( empty( $featured_ids ) ) {
-			$featured_ids = array_slice( get_option( 'sticky_posts', array() ), 0, 6 );
+			$sticky = get_option( 'sticky_posts' );
+			if ( is_array( $sticky ) ) {
+				$featured_ids = array_slice( $sticky, 0, 6 );
+			}
 		}
 
 		return $featured_ids;

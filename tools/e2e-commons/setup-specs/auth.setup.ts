@@ -29,7 +29,9 @@ setup(
 				.not.toContain( 'wp-login.php' );
 			expect
 				.soft( await r.text(), 'User is redirected to profile page' )
-				.toContain( `Howdy, ${ localCredentials.username }` );
+				.toMatch(
+					new RegExp( `Howdy, <span[^>]*>${ RegExp.escape( localCredentials.username ) }</span>` )
+				);
 		} );
 
 		await setup.step( 'verify wordpress.com user authentication', async () => {

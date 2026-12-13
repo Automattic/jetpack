@@ -8,10 +8,10 @@
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Monetize\Dashboard as Monetize_Dashboard;
 use Automattic\Jetpack\My_Jetpack\Initializer as My_Jetpack_Initializer;
 use Automattic\Jetpack\PremiumAnalytics\Analytics;
-use Automattic\Jetpack\SEO\Initializer as SEO_Initializer;
 use Automattic\Jetpack\Stats\Options as Stats_Options;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -157,7 +157,11 @@ class Jetpack_Settings_React_Page_Test extends WP_UnitTestCase {
 	 * @param array $site What the site has.
 	 */
 	private function arrange_moved_out_site( array $site ) {
-		$modules              = array_fill_keys( array_merge( $site['modules'], array( 'monetize' ) ), '1.0' );
+		if ( ! empty( $site['plan'] ) && getenv( 'JETPACK_TEST_WPCOMSH' ) ) {
+			self::markTestSkipped( 'With wpcomsh active, plan features come from Atomic purchases, which the suite cannot set.' );
+		}
+
+		$modules              = array_fill_keys( array_merge( $site['modules'] ?? array(), array( 'monetize' ) ), '1.0' );
 		$this->moved_out_site = array(
 			'active_modules' => Jetpack_Options::get_option( 'active_modules' ),
 			'protect_page'   => $GLOBALS['wp_actions']['jetpack_protect_dashboard_initialized'] ?? null,
@@ -168,6 +172,18 @@ class Jetpack_Settings_React_Page_Test extends WP_UnitTestCase {
 			},
 			'plugins'        => static function () use ( $site ) {
 				return empty( $site['akismet'] ) ? array() : array( 'akismet/akismet.php' );
+			},
+			// Pinned either way, since jetpack-mu-wpcom answers both in the wpcomsh test run.
+			'host_upgrade'   => static function ( $upgrade, $slug ) use ( $site ) {
+				$urls = array(
+					'google-analytics'   => $site['ga_upgrade'] ?? null,
+					'monetize-dashboard' => $site['ads_upgrade'] ?? null,
+				);
+				if ( ! array_key_exists( $slug, $urls ) ) {
+					return $upgrade;
+				}
+				unset( $upgrade['url'] );
+				return null === $urls[ $slug ] ? $upgrade : array( 'url' => $urls[ $slug ] ) + $upgrade;
 			},
 		);
 
@@ -185,7 +201,9 @@ class Jetpack_Settings_React_Page_Test extends WP_UnitTestCase {
 			$GLOBALS['wp_actions']['jetpack_protect_dashboard_initialized'] = 1;
 		}
 
-		update_option( SEO_Initializer::VISIBILITY_OPTION, $site['seo_page'] );
+		if ( ! empty( $site['vip'] ) ) {
+			Constants::set_constant( 'WPCOM_IS_VIP_ENV', true );
+		}
 		Stats_Options::set_option( 'enable_odyssey_stats', $site['odyssey'] );
 		self::set_stats_v2_booted( ! empty( $site['analytics'] ) );
 
@@ -199,6 +217,8 @@ class Jetpack_Settings_React_Page_Test extends WP_UnitTestCase {
 			Constants::set_constant( 'ATOMIC_CLIENT_ID', 2 );
 			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', 'wpcomsh/wpcomsh.php' );
 		}
+		add_filter( 'jetpack_feature_upgrade', $this->moved_out_site['host_upgrade'], PHP_INT_MAX, 2 );
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => $site['plan'] ?? array() ) ) ) );
 		Status_Cache::clear();
 	}
 
@@ -213,6 +233,9 @@ class Jetpack_Settings_React_Page_Test extends WP_UnitTestCase {
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . My_Jetpack_Initializer::SETTINGS_CONSOLIDATION_FLAG );
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Monetize_Dashboard::FEATURE_FLAG );
 		remove_filter( 'jetpack_offline_mode', '__return_false' );
+		remove_filter( 'jetpack_feature_upgrade', $this->moved_out_site['host_upgrade'], PHP_INT_MAX );
+		// Storing another plan drops Current_Plan's static cache, which the database rollback doesn't reach.
+		Current_Plan::update_from_site_record( array( 'plan' => array() ) );
 		remove_filter( 'jetpack_get_available_modules', $this->moved_out_site['modules'], PHP_INT_MAX );
 		remove_filter( 'pre_option_active_plugins', $this->moved_out_site['plugins'], PHP_INT_MAX );
 		Jetpack_Options::update_option( 'active_modules', $this->moved_out_site['active_modules'] );
@@ -354,15 +377,14 @@ class Jetpack_Settings_React_Page_Test extends WP_UnitTestCase {
 		$settled = array(
 			'modules'      => array( 'protect', 'sso', 'stats', 'seo-tools', 'wordads' ),
 			'protect_page' => true,
-			'seo_page'     => true,
 			'odyssey'      => true,
 			'ads_home'     => true,
 		);
 
 		return array(
-			'nothing left'                             => array( $settled, array() ),
-			'Security without the Protect page'        => array( array( 'protect_page' => false ) + $settled, array( 'security' ) ),
-			'Security for Akismet alone'               => array(
+			'nothing left'                               => array( $settled, array() ),
+			'Security without the Protect page'          => array( array( 'protect_page' => false ) + $settled, array( 'security' ) ),
+			'Security for Akismet alone'                 => array(
 				array(
 					'modules'      => array(),
 					'protect_page' => false,
@@ -370,32 +392,72 @@ class Jetpack_Settings_React_Page_Test extends WP_UnitTestCase {
 				) + $settled,
 				array( 'security' ),
 			),
-			'Traffic for the legacy SEO settings'      => array( array( 'seo_page' => false ) + $settled, array( 'traffic' ) ),
-			'Traffic for canonical URLs alone'         => array(
+			'Traffic for the legacy SEO settings on VIP' => array( array( 'vip' => true ) + $settled, array( 'traffic' ) ),
+			'Traffic for canonical URLs alone'           => array(
 				array(
-					'modules'  => array( 'canonical-urls' ),
-					'seo_page' => false,
+					'modules' => array( 'canonical-urls' ),
+					'vip'     => true,
 				) + $settled,
 				array( 'traffic' ),
 			),
-			'Traffic for classic Stats'                => array( array( 'odyssey' => false ) + $settled, array( 'traffic' ) ),
-			'nothing left on Stats v2'                 => array(
+			'Traffic for classic Stats'                  => array( array( 'odyssey' => false ) + $settled, array( 'traffic' ) ),
+			'nothing left on Stats v2'                   => array(
 				array(
 					'odyssey'   => false,
 					'analytics' => true,
 				) + $settled,
 				array(),
 			),
-			'Traffic for Google Analytics on Atomic'   => array(
+			'Traffic for Google Analytics on Atomic'     => array(
 				array(
 					'atomic'  => true,
 					'modules' => array( 'protect', 'sso', 'stats' ),
 				) + $settled,
 				array( 'traffic' ),
 			),
-			'Monetize while the Ads settings stay'     => array( array( 'ads_home' => false ) + $settled, array( 'earn' ) ),
-			'null with the flag off'                   => array( array( 'flag_off' => true ) + $settled, null ),
-			'null for users who cannot manage modules' => array( array( 'editor' => true ) + $settled, null ),
+			'Features sells Google Analytics on Atomic'  => array(
+				array(
+					'atomic'     => true,
+					'ga_upgrade' => 'https://wordpress.com/setup/plan-upgrade',
+					'modules'    => array( 'protect', 'sso', 'stats' ),
+				) + $settled,
+				array(),
+			),
+			'no Traffic where the host sells nothing'    => array(
+				array(
+					'atomic'     => true,
+					'ga_upgrade' => '',
+					'modules'    => array( 'protect', 'sso', 'stats' ),
+				) + $settled,
+				array(),
+			),
+			'Traffic for Google Analytics on the plan'   => array(
+				array(
+					'atomic'     => true,
+					'ga_upgrade' => '',
+					'plan'       => array( 'google-analytics' ),
+					'modules'    => array( 'protect', 'sso', 'stats' ),
+				) + $settled,
+				array( 'traffic' ),
+			),
+			'Monetize while the Ads settings stay'       => array( array( 'ads_home' => false ) + $settled, array( 'earn' ) ),
+			'no Monetize where the host sells nothing'   => array(
+				array(
+					'ads_home'    => false,
+					'ads_upgrade' => '',
+				) + $settled,
+				array(),
+			),
+			'Monetize for ads on the plan'               => array(
+				array(
+					'ads_home'    => false,
+					'ads_upgrade' => '',
+					'plan'        => array( 'wordads' ),
+				) + $settled,
+				array( 'earn' ),
+			),
+			'null with the flag off'                     => array( array( 'flag_off' => true ) + $settled, null ),
+			'null for users who cannot manage modules'   => array( array( 'editor' => true ) + $settled, null ),
 		);
 	}
 

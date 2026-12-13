@@ -31,4 +31,19 @@ describe( 'StripeCard', () => {
 		await expect( screen.findByText( 'Connected to Acme.' ) ).resolves.toBeVisible();
 		expect( Boolean( screen.queryByText( /can’t accept payments/ ) ) ).toBe( warned );
 	} );
+
+	it.each( [
+		[ 'connected', { is_connected: true }, 'Disconnect', 'Connect Stripe' ],
+		[
+			'not connected',
+			{ is_connected: false, connect_url: 'https://example.com/connect' },
+			'Connect Stripe',
+			'Disconnect',
+		],
+	] )( 'offers only its own action when %s', async ( _case, status, shown, hidden ) => {
+		renderCard( status );
+
+		await expect( screen.findByText( shown ) ).resolves.toBeVisible();
+		expect( screen.queryByText( hidden ) ).not.toBeInTheDocument();
+	} );
 } );

@@ -129,7 +129,7 @@ class Jetpack_Recipes {
 			'jetpack-recipes-js',
 			Assets::get_file_url_for_environment( '_inc/build/shortcodes/js/recipes.min.js', 'modules/shortcodes/js/recipes.js' ),
 			array( 'jquery', 'jetpack-shortcode-deps' ),
-			'20131230',
+			'20261201',
 			false
 		);
 

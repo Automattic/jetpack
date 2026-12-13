@@ -493,8 +493,8 @@ EOT;
 		$related_posts = $this->get_for_post_id(
 			$post_id,
 			array(
-				'size'             => $block_attributes['size'],
-				'exclude_post_ids' => $excludes,
+				'size'           => $block_attributes['size'],
+				'origin_post_id' => (int) reset( $excludes ),
 			)
 		);
 
@@ -947,8 +947,11 @@ EOT;
 	/**
 	 * Gets an array of related posts that match the given post_id.
 	 *
+	 * @since $$next-version$$ Added the `origin_post_id` arg.
+	 *
 	 * @param int   $post_id Post which we want to find related posts for.
 	 * @param array $args - params to use when building Elasticsearch filters to narrow down the search domain.
+	 *                    `origin_post_id` is a post to drop from the results without making it part of the search.
 	 * @uses self::get_options, get_post_type, wp_parse_args, apply_filters
 	 * @return array
 	 */
@@ -974,6 +977,7 @@ EOT;
 			'has_terms'        => array(),
 			'date_range'       => array(),
 			'exclude_post_ids' => array(),
+			'origin_post_id'   => 0,
 		);
 		$args     = wp_parse_args( $args, $defaults );
 		/**
@@ -1001,7 +1005,40 @@ EOT;
 		 */
 		$filters = apply_filters( 'jetpack_relatedposts_filter_filters', $filters, $post_id );
 
-		$results = $this->get_related_posts( $post_id, $args['size'], $filters );
+		// Visitors set the origin in the URL, so it is dropped from the hits rather than added to the cached search.
+		$origin_post_id = (int) ( $args['origin_post_id'] ?? 0 );
+		$size           = (int) $args['size'];
+		$drop_origin    = null;
+		if ( $origin_post_id > 0 ) {
+			/**
+			 * Drops the origin post and the spare hit, first, so other hits filters see the configured count.
+			 *
+			 * @param array $hits Related post hits.
+			 * @return array
+			 */
+			$drop_origin = static function ( $hits ) use ( $origin_post_id, $size, &$drop_origin ) {
+				// Only this lookup's hits, not those of a lookup a later hits filter makes.
+				remove_filter( 'jetpack_relatedposts_filter_hits', $drop_origin, PHP_INT_MIN );
+				$kept = array();
+				foreach ( (array) $hits as $hit ) {
+					if ( (int) ( $hit['id'] ?? 0 ) !== $origin_post_id && count( $kept ) < $size ) {
+						$kept[] = $hit;
+					}
+				}
+				return $kept;
+			};
+			add_filter( 'jetpack_relatedposts_filter_hits', $drop_origin, PHP_INT_MIN );
+		}
+
+		$results = array();
+		try {
+			$results = $this->get_related_posts( $post_id, $origin_post_id > 0 ? $size + 1 : $size, $filters );
+		} finally {
+			if ( $drop_origin ) {
+				remove_filter( 'jetpack_relatedposts_filter_hits', $drop_origin, PHP_INT_MIN );
+			}
+		}
+
 		/**
 		 * Filter the array of related posts matched by Elasticsearch.
 		 *
@@ -1319,7 +1356,7 @@ EOT;
 				$related_posts[ $index ]['url']     = esc_url( get_permalink( $real_post ) );
 				$related_posts[ $index ]['title']   = $this->to_utf8( $this->get_title( $real_post->post_title, $real_post->post_content, $real_post->ID ) );
 				$related_posts[ $index ]['date']    = get_the_date( '', $real_post );
-				$related_posts[ $index ]['excerpt'] = html_entity_decode( $this->to_utf8( $this->get_excerpt( $real_post->post_excerpt, $real_post->post_content, $real_post->ID ) ), ENT_QUOTES, 'UTF-8' );
+				$related_posts[ $index ]['excerpt'] = $this->get_decoded_excerpt( $real_post );
 				$related_posts[ $index ]['img']     = $this->generate_related_post_image_params( $real_post->ID );
 				$related_posts[ $index ]['context'] = $this->generate_related_post_context( $real_post->ID );
 			}
@@ -1327,7 +1364,7 @@ EOT;
 			$related_posts = $this->get_for_post_id(
 				get_the_ID(),
 				array(
-					'exclude_post_ids' => $excludes,
+					'origin_post_id' => (int) reset( $excludes ),
 				)
 			);
 		}
@@ -1372,7 +1409,7 @@ EOT;
 			'author'        => $this->generate_related_post_display_author( $post->ID ),
 			'date'          => get_the_date( '', $post->ID ),
 			'format'        => get_post_format( $post->ID ),
-			'excerpt'       => html_entity_decode( $this->to_utf8( $this->get_excerpt( $post->post_excerpt, $post->post_content, $post->ID ) ), ENT_QUOTES, 'UTF-8' ),
+			'excerpt'       => $this->get_decoded_excerpt( $post ),
 			/**
 			 * Filters the rel attribute for the Related Posts' links.
 			 *
@@ -1474,6 +1511,22 @@ EOT;
 		}
 
 		return wp_trim_words( wp_strip_all_tags( strip_shortcodes( $excerpt ) ), 50, '…' );
+	}
+
+	/**
+	 * Returns the excerpt with entities decoded, as Related Posts has always provided it.
+	 *
+	 * @param WP_Post $post The post.
+	 * @return string
+	 */
+	private function get_decoded_excerpt( $post ) {
+		$excerpt = html_entity_decode( $this->to_utf8( $this->get_excerpt( $post->post_excerpt, $post->post_content, $post->ID ) ), ENT_QUOTES, 'UTF-8' );
+
+		/*
+		 * Decoding turns escaped text such as `&lt;img&gt;` into real tags. Strip only what HTML parses as a tag,
+		 * so `x < 10` or `I <3 cats` survives; `<+` takes the whole run of `<`, so stripping can't rebuild a tag.
+		 */
+		return trim( (string) preg_replace( '#<+[a-zA-Z/!?][^>]*>?#', '', $excerpt ) );
 	}
 
 	/**

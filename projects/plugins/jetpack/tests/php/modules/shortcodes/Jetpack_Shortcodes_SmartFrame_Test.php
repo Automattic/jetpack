@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\Group;
  * Shortcodes need external HTML requests to be converted to valid embed code (using smartframe's oembed endpoint)
  */
 require_once __DIR__ . '/trait.http-request-cache.php';
+require_once __DIR__ . '/trait-low-backtrack-limit.php';
 
 /**
  * Implements unit tests for smartframe embedding
@@ -24,6 +25,7 @@ require_once __DIR__ . '/trait.http-request-cache.php';
 class Jetpack_Shortcodes_SmartFrame_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 	use Automattic\Jetpack\Tests\HttpRequestCacheTrait;
+	use Automattic\Jetpack\Tests\LowBacktrackLimitTrait;
 
 	const SMARTFRAME_IDENTIFIER = 'mantymetsa_1630927773870';
 	const SMARTFRAME_SCRIPT_ID  = '6ae67829d1264ee0ea6071a788940eae';
@@ -125,5 +127,22 @@ class Jetpack_Shortcodes_SmartFrame_Test extends WP_UnitTestCase {
 		$shortcode_content = apply_shortcodes( $content );
 
 		$this->assertStringContainsString( $image_id, $shortcode_content );
+	}
+
+	/**
+	 * Test that an embed is still converted when it follows an incomplete one.
+	 */
+	public function test_smartframe_reverse_shortcode_after_incomplete_embed() {
+		// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript
+		$incomplete = '<script src="https://embed.smartframe.io/a.js" data-image-id="' . str_repeat( 'a', 2000 ) . ' ';
+
+		$this->assertSame(
+			$incomplete . self::SMARTFRAME_SHORTCODE,
+			$this->with_low_backtrack_limit( 'jetpack_shortcodereverse_smartframe', $incomplete . self::SMARTFRAME_EMBED )
+		);
+		$this->assertSame(
+			htmlspecialchars( $incomplete, ENT_NOQUOTES ) . self::SMARTFRAME_SHORTCODE,
+			$this->with_low_backtrack_limit( 'jetpack_shortcodereverse_smartframe', htmlspecialchars( $incomplete . self::SMARTFRAME_EMBED, ENT_NOQUOTES ) )
+		);
 	}
 }

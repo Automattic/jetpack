@@ -70,6 +70,11 @@ const meta: Meta< StoryArgs > = {
 			description: 'Use patterns for bars',
 			table: { category: 'Visual Style' },
 		},
+		emphasizedSeries: {
+			control: 'text',
+			description: 'Label of the primary series to bring out; the others dim',
+			table: { category: 'Visual Style' },
+		},
 	},
 	render: args => {
 		const { seriesCount, ...chartProps } = args;
@@ -576,6 +581,21 @@ export const WithDefaultHiddenSeries: Story = {
 	},
 };
 
+export const EmphasizedSeries: Story = {
+	args: {
+		...Default.args,
+		emphasizedSeries: 'United States',
+	},
+	parameters: {
+		docs: {
+			description: {
+				story:
+					'United States keeps its full color while the other series dim. Pass the label of the series the reader picked, and null to let it go.',
+			},
+		},
+	},
+};
+
 // Story demonstrating composition API
 export const WithCompositionLegend: Story = {
 	render: args => {
@@ -954,6 +974,45 @@ export const Stacked: Story = {
 			description: {
 				story:
 					'`layout="stacked"` draws every series of a day as one bar, the first series at the bottom. The value axis covers the tallest stack. Hover a bar, or tab in and use the arrow keys, to read the whole day: each device from the top segment down, then the total. Hide a device from the legend and the stacks close up and the axis rescales.',
+			},
+		},
+	},
+};
+
+// The same devices over the four weeks before, each paired with its current series by `group`.
+const deviceViewsWithPrevious: SeriesData[] = [
+	...deviceViewsData.map( series => ( { ...series, group: series.label } ) ),
+	...deviceViewsData.map( ( series, index ) => ( {
+		label: `Previous ${ series.label.toLowerCase() }`,
+		group: series.label,
+		options: { type: 'comparison' as const },
+		data: series.data.map( ( point, day ) => ( {
+			...point,
+			value: Math.round( Number( point.value ) * ( 0.75 + ( ( day + index ) % 5 ) * 0.1 ) ),
+		} ) ),
+	} ) ),
+];
+
+export const StackedComparison: Story = {
+	args: {
+		...Default.args,
+		layout: 'stacked',
+		data: deviceViewsWithPrevious,
+		showLegend: true,
+		legendInteractive: true,
+		gridVisibility: 'x',
+	},
+	render: args => (
+		<BarChart
+			{ ...args }
+			legend={ { ...extractLegendConfig( args ), comparisonItem: 'Prev. 28 days' } }
+		/>
+	),
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"Each device is paired by `group` with its previous four weeks, and those are summed into one bar beside each stack, in the `--a8c-charts-color-comparison` role toned to keep 3:1 against the background. Hover a bar, or tab in and use the arrow keys, to read each device, the total, then the previous period's total; each day has a second stop on the gray bar. Hide a device from the legend and its previous period leaves the gray bar too, so both bars sum the same devices; `legend.comparisonItem` names that bar in the legend and the tooltip.",
 			},
 		},
 	},

@@ -24,6 +24,7 @@ import GoBackLink from '../go-back-link';
 import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
 import ProductDetailCard from '../product-detail-card';
 import ProductDetailCardSkeleton from '../product-detail-card/skeleton';
+import InterstitialHeading from './interstitial-heading';
 import { reloadIfActivationChangesAdminMenu } from './reload-after-activation';
 import styles from './style.module.scss';
 
@@ -46,6 +47,7 @@ import styles from './style.module.scss';
  * @param {boolean}                   [props.highlightLastFeature]  - Whether to highlight the last feature in the list of features
  * @param {object}                    [props.ctaCallback]           - Callback when the product CTA is clicked. Triggered before any activation/checkout process occurs
  * @param {string}                    [props.feature]               - The feature to highlight in the product detail card
+ * @param {boolean}                   [props.showHeading]           - Whether to render the page heading; off until the page is ready
  * @return {object} ProductInterstitial react component.
  */
 export default function ProductInterstitial( {
@@ -64,6 +66,7 @@ export default function ProductInterstitial( {
 	highlightLastFeature = false,
 	ctaCallback = null,
 	feature = null,
+	showHeading = true,
 } ) {
 	const { detail } = useProduct( slug );
 	const {
@@ -210,86 +213,89 @@ export default function ProductInterstitial( {
 	);
 
 	return (
-		<AdminPage
-			showBackground={ false }
-			breadcrumbs={
-				<GoBackLink
-					onClick={ onClickGoBack }
-					to={ backTo }
-					label={ __( 'My Jetpack', 'jetpack-my-jetpack' ) }
-				/>
-			}
-			actions={
-				existingLicenseKeyUrl ? (
-					<ButtonLink size="compact" variant="outline" href={ existingLicenseKeyUrl }>
-						{ __( 'Use license key', 'jetpack-my-jetpack' ) }
-					</ButtonLink>
-				) : null
-			}
-		>
-			<Container horizontalSpacing={ 3 } horizontalGap={ 3 }>
-				<Col>
-					<Container
-						className={ ! isUpgradableByBundle ? styles.container : null }
-						horizontalSpacing={ 0 }
-						horizontalGap={ 0 }
-						fluid
-					>
-						<Col sm={ 4 } md={ showSidebar ? 4 : 8 } lg={ showSidebar ? 7 : 12 }>
-							<ProductDetailCard
-								slug={ slug }
-								trackButtonClick={ trackProductOrBundleClick }
-								onClick={ installsPlugin ? clickHandler : undefined }
-								className={ isUpgradableByBundle ? styles.container : null }
-								supportingInfo={ supportingInfo }
-								preferProductName={ preferProductName }
-								ctaButtonLabel={ ctaButtonLabel }
-								hideTOS={ hideTOS || showBundledTOS }
-								quantity={ quantity }
-								highlightLastFeature={ highlightLastFeature }
-								isFetching={ isActivating || siteIsRegistering }
-								isFetchingSuccess={ isSuccess }
-							/>
-						</Col>
-						{ showSidebar && (
-							<Col
-								sm={ 4 }
-								md={ 4 }
-								lg={ 5 }
-								className={ clsx( styles.imageContainer, imageContainerClassName ) }
-							>
-								{ isBundleOfferResolving && (
-									<ProductDetailCardSkeleton
-										className={ isUpgradableByBundle ? styles.container : null }
-									/>
-								) }
-								{ ! isBundleOfferResolving && bundle && offeredBundle && (
-									<ProductDetailCard
-										slug={ offeredBundle }
-										trackButtonClick={ trackProductOrBundleClick }
-										onClick={ clickHandler }
-										className={ isUpgradableByBundle ? styles.container : null }
-										hideTOS={ hideTOS || showBundledTOS }
-										quantity={ quantity }
-										highlightLastFeature={ highlightLastFeature }
-										isFetching={ isActivating }
-										isFetchingSuccess={ isSuccess }
-										isUpsell={ true }
-									/>
-								) }
-								{ ! isBundleOfferResolving && ! offeredBundle && children }
+		<>
+			{ showHeading && <InterstitialHeading name={ productName } /> }
+			<AdminPage
+				showBackground={ false }
+				breadcrumbs={
+					<GoBackLink
+						onClick={ onClickGoBack }
+						to={ backTo }
+						label={ __( 'My Jetpack', 'jetpack-my-jetpack' ) }
+					/>
+				}
+				actions={
+					existingLicenseKeyUrl ? (
+						<ButtonLink size="compact" variant="outline" href={ existingLicenseKeyUrl }>
+							{ __( 'Use license key', 'jetpack-my-jetpack' ) }
+						</ButtonLink>
+					) : null
+				}
+			>
+				<Container horizontalSpacing={ 3 } horizontalGap={ 3 }>
+					<Col>
+						<Container
+							className={ ! isUpgradableByBundle ? styles.container : null }
+							horizontalSpacing={ 0 }
+							horizontalGap={ 0 }
+							fluid
+						>
+							<Col sm={ 4 } md={ showSidebar ? 4 : 8 } lg={ showSidebar ? 7 : 12 }>
+								<ProductDetailCard
+									slug={ slug }
+									trackButtonClick={ trackProductOrBundleClick }
+									onClick={ installsPlugin ? clickHandler : undefined }
+									className={ isUpgradableByBundle ? styles.container : null }
+									supportingInfo={ supportingInfo }
+									preferProductName={ preferProductName }
+									ctaButtonLabel={ ctaButtonLabel }
+									hideTOS={ hideTOS || showBundledTOS }
+									quantity={ quantity }
+									highlightLastFeature={ highlightLastFeature }
+									isFetching={ isActivating || siteIsRegistering }
+									isFetchingSuccess={ isSuccess }
+								/>
 							</Col>
+							{ showSidebar && (
+								<Col
+									sm={ 4 }
+									md={ 4 }
+									lg={ 5 }
+									className={ clsx( styles.imageContainer, imageContainerClassName ) }
+								>
+									{ isBundleOfferResolving && (
+										<ProductDetailCardSkeleton
+											className={ isUpgradableByBundle ? styles.container : null }
+										/>
+									) }
+									{ ! isBundleOfferResolving && bundle && offeredBundle && (
+										<ProductDetailCard
+											slug={ offeredBundle }
+											trackButtonClick={ trackProductOrBundleClick }
+											onClick={ clickHandler }
+											className={ isUpgradableByBundle ? styles.container : null }
+											hideTOS={ hideTOS || showBundledTOS }
+											quantity={ quantity }
+											highlightLastFeature={ highlightLastFeature }
+											isFetching={ isActivating }
+											isFetchingSuccess={ isSuccess }
+											isUpsell={ true }
+										/>
+									) }
+									{ ! isBundleOfferResolving && ! offeredBundle && children }
+								</Col>
+							) }
+						</Container>
+					</Col>
+					<Col>
+						{ showBundledTOS && (
+							<div className={ styles[ 'tos-container' ] }>
+								<TermsOfService multipleButtons={ bundledTosLabels } />
+							</div>
 						) }
-					</Container>
-				</Col>
-				<Col>
-					{ showBundledTOS && (
-						<div className={ styles[ 'tos-container' ] }>
-							<TermsOfService multipleButtons={ bundledTosLabels } />
-						</div>
-					) }
-				</Col>
-			</Container>
-		</AdminPage>
+					</Col>
+				</Container>
+			</AdminPage>
+		</>
 	);
 }

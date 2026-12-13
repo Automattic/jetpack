@@ -113,7 +113,13 @@ export function useValidationIssues() {
 	} >(
 		'postType',
 		'post',
-		{ categories: categoryId, per_page: 1, status: 'publish', _fields: 'id' },
+		{
+			categories: categoryId,
+			jetpack_podcast_episodes: true,
+			per_page: 1,
+			status: 'publish',
+			_fields: 'id',
+		},
 		{ enabled: categoryId > 0 }
 	);
 

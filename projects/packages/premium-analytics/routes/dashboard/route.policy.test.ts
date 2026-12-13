@@ -21,17 +21,6 @@ jest.mock(
 	'@automattic/jetpack-script-data',
 	() => jest.requireActual( '../../tests/js/script-data-test-utils' ).mockJetpackScriptData
 );
-// Lazy: the real store modules import this package while it is still loading.
-jest.mock( '@jetpack-premium-analytics/data', () => {
-	const actual = () => jest.requireActual( '@jetpack-premium-analytics/data' );
-	return new Proxy(
-		{},
-		{
-			get: ( _target, name ) =>
-				name === 'ensureCoreSettingsReady' ? () => Promise.resolve() : actual()[ name as string ],
-		}
-	);
-} );
 jest.mock( '../site-readiness', () => ( {
 	...jest.requireActual( '../site-readiness' ),
 	isPremiumAnalyticsSiteConnected: () => true,

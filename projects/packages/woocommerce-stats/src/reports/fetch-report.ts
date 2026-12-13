@@ -17,6 +17,68 @@ type ReportParamValue =
 
 export type ReportRequestParams = Record< string, ReportParamValue >;
 
+export type ReportRequestOptions = {
+	/** A registered provider, such as `wpcom` or `local`, or `auto` to follow the site setting. */
+	provider?: string;
+	/** The summary fields the caller reads, checked against the report's contract. */
+	reportFields?: readonly string[];
+};
+
+// Final whatever their status: the site is not set up, or the provider broke the contract.
+const FINAL_ERROR_CODES = [ 'local_unavailable', 'needs_connection', 'contract_violation' ];
+const TEMPORARY_CLIENT_STATUSES = [ 408, 429 ];
+// The dashboard's `shouldRetryApiError` reads the same key; see `ReportQuery` in the SDK.
+const NO_RETRY = Symbol.for( 'jetpack-premium-analytics.no-retry' );
+
+/**
+ * The options with their fields deduplicated and sorted, so the same set gives the same URL and key.
+ *
+ * @param options - The request options.
+ * @return The options, or undefined when they ask for nothing.
+ */
+export function normalizeReportOptions(
+	options?: ReportRequestOptions
+): ReportRequestOptions | undefined {
+	if ( ! options?.provider && ! options?.reportFields?.length ) {
+		return undefined;
+	}
+
+	const fields = new Set(
+		( options?.reportFields ?? [] )
+			.flatMap( field => field.split( ',' ) )
+			.map( field => field.trim() )
+			.filter( Boolean )
+	);
+	const normalized: ReportRequestOptions = {};
+
+	if ( options?.provider ) {
+		normalized.provider = options.provider;
+	}
+	// The server answers an empty `report_fields` with a 422, and its absence means every field.
+	if ( fields.size ) {
+		normalized.reportFields = [ ...fields ].sort();
+	}
+
+	return Object.keys( normalized ).length ? normalized : undefined;
+}
+
+function isFinalReportError( error: Record< string, unknown > ): boolean {
+	if ( typeof error.code === 'string' && FINAL_ERROR_CODES.includes( error.code ) ) {
+		return true;
+	}
+
+	const status = [ error, error.data, error.response ]
+		.map( source => ( isPlainErrorBody( source ) ? source.status : undefined ) )
+		.find( value => typeof value === 'number' );
+
+	return (
+		typeof status === 'number' &&
+		status >= 400 &&
+		status < 500 &&
+		! TEMPORARY_CLIENT_STATUSES.includes( status )
+	);
+}
+
 function cleanQueryParams( params?: ReportRequestParams ) {
 	if ( ! params ) {
 		return undefined;
@@ -63,10 +125,11 @@ async function parseJson( response: Response ): Promise< unknown > {
  * WordPress.com errors pass through shaped `{ error, message }`, with no status in the
  * body, and the dashboard's retry and error handling read the status.
  *
- * @param response - The failed response.
+ * @param response     - The failed response.
+ * @param wrapBareBody - Whether to wrap a body that is not an object, so it keeps the status too.
  * @return The error value to throw.
  */
-async function toError( response: Response ): Promise< unknown > {
+async function toError( response: Response, wrapBareBody: boolean ): Promise< unknown > {
 	let body: unknown;
 	try {
 		body = await parseJson( response );
@@ -74,18 +137,24 @@ async function toError( response: Response ): Promise< unknown > {
 		body = parseError;
 	}
 
-	return isPlainErrorBody( body ) && ! ( 'status' in body )
-		? { ...body, status: response.status }
-		: body;
+	if ( ! isPlainErrorBody( body ) ) {
+		return wrapBareBody ? { body, status: response.status } : body;
+	}
+
+	return 'status' in body ? body : { ...body, status: response.status };
 }
 
 /**
  * Request through apiFetch without its parse step, so a failure keeps its HTTP status.
  *
- * @param path - REST path of the request, query string included.
+ * @param path         - REST path of the request, query string included.
+ * @param wrapBareBody - Whether an error body that is not an object is wrapped to keep its status.
  * @return The parsed response body.
  */
-async function fetchPreservingStatus< TResponse >( path: string ): Promise< TResponse > {
+async function fetchPreservingStatus< TResponse >(
+	path: string,
+	wrapBareBody = false
+): Promise< TResponse > {
 	let result: unknown;
 
 	try {
@@ -96,7 +165,7 @@ async function fetchPreservingStatus< TResponse >( path: string ): Promise< TRes
 			throw thrown;
 		}
 
-		const error = await toError( thrown );
+		const error = await toError( thrown, wrapBareBody );
 
 		// apiFetch only refreshes a stale nonce when it parses the response itself.
 		if ( isPlainErrorBody( error ) && error.code === 'rest_cookie_invalid_nonce' ) {
@@ -117,16 +186,43 @@ async function fetchPreservingStatus< TResponse >( path: string ): Promise< TRes
 /**
  * Fetch a WooCommerce report through the package's proxy.
  *
+ * With options, a failure no retry can heal is marked so the dashboard does not retry it.
+ *
  * @param endpoint - Report endpoint below `analytics/reports`, e.g. `orders/by-date`.
  * @param params   - Query params of the report request.
+ * @param options  - Where to read the report from, and the fields the caller reads.
  * @return The report response.
  */
 export async function fetchReport< TResponse = unknown >(
 	endpoint: string,
-	params?: ReportRequestParams
+	params?: ReportRequestParams,
+	options?: ReportRequestOptions
 ): Promise< TResponse > {
 	const path = `${ REPORTS_PATH }/${ endpoint.replace( /^\/+/, '' ) }`;
-	const query = cleanQueryParams( params );
+	const normalized = normalizeReportOptions( options );
+	const query = cleanQueryParams(
+		normalized
+			? {
+					...params,
+					// Only the options that are set, so an unset one keeps a value in `params`.
+					...( normalized.provider && { provider: normalized.provider } ),
+					...( normalized.reportFields && { report_fields: normalized.reportFields.join( ',' ) } ),
+				}
+			: params
+	);
+	const url = query ? addQueryArgs( path, query ) : path;
 
-	return fetchPreservingStatus< TResponse >( query ? addQueryArgs( path, query ) : path );
+	if ( ! normalized ) {
+		return fetchPreservingStatus< TResponse >( url );
+	}
+
+	try {
+		return await fetchPreservingStatus< TResponse >( url, true );
+	} catch ( error ) {
+		if ( isPlainErrorBody( error ) && isFinalReportError( error ) ) {
+			// Marked in place, so an `Error` keeps its message and prototype.
+			( error as Record< symbol, unknown > )[ NO_RETRY ] = true;
+		}
+		throw error;
+	}
 }

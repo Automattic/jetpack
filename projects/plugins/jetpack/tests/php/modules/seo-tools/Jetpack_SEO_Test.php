@@ -152,17 +152,35 @@ class Jetpack_SEO_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * On a single post view, the post's custom SEO description IS used as og:description.
+	 * On a single post view, the post's custom SEO description is used as og:description, unless the post is behind its password.
+	 *
+	 * @dataProvider provide_single_post_descriptions
+	 *
+	 * @param array  $post_args Post fields.
+	 * @param string $expected  og:description, or empty for none.
 	 */
-	public function test_single_post_uses_custom_description() {
-		$post_id = self::factory()->post->create();
+	#[DataProvider( 'provide_single_post_descriptions' )]
+	public function test_single_post_custom_description( $post_args, $expected ) {
+		$post_id = self::factory()->post->create( $post_args );
 		update_post_meta( $post_id, Jetpack_SEO_Posts::DESCRIPTION_META_KEY, 'The single post description.' );
 
 		$this->go_to( get_permalink( $post_id ) );
 
 		$tags = $this->seo->set_custom_og_tags( array() );
 
-		$this->assertSame( 'The single post description.', $tags['og:description'] ?? '', 'og:description should be the custom post description on a singular view.' );
+		$this->assertSame( $expected, $tags['og:description'] ?? '' );
+	}
+
+	/**
+	 * Data provider for test_single_post_custom_description.
+	 *
+	 * @return array
+	 */
+	public static function provide_single_post_descriptions() {
+		return array(
+			'public post'        => array( array(), 'The single post description.' ),
+			'password-protected' => array( array( 'post_password' => 'secret' ), '' ),
+		);
 	}
 
 	/**

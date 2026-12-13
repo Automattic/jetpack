@@ -2,13 +2,10 @@
  * External dependencies
  */
 import { isBlobURL } from '@wordpress/blob';
+import { store as blockEditorStore } from '@wordpress/block-editor';
 import { useSelect } from '@wordpress/data';
 import { useState } from '@wordpress/element';
 import debugFactory from 'debug';
-/**
- * Types
- */
-import type { BlockEditorStore } from '../../types.ts';
 
 const debug = debugFactory( 'ai-client:save-to-media-library' );
 
@@ -19,10 +16,7 @@ const debug = debugFactory( 'ai-client:save-to-media-library' );
  */
 export default function useSaveToMediaLibrary() {
 	const [ isLoading, setIsLoading ] = useState( false );
-	const { getSettings } = useSelect(
-		select => select( 'core/block-editor' ),
-		[]
-	) as BlockEditorStore[ 'selectors' ];
+	const { getSettings } = useSelect( select => select( blockEditorStore ), [] );
 
 	const saveToMediaLibrary = (
 		url: string,

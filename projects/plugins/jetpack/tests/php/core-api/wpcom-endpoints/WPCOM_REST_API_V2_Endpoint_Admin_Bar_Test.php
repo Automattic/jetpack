@@ -60,18 +60,31 @@ class WPCOM_REST_API_V2_Endpoint_Admin_Bar_Test extends Jetpack_REST_TestCase {
 			array(
 				'id'   => 'stats',
 				'href' => admin_url( 'admin.php?page=stats' ),
+				'meta' => array(
+					'jetpack_stats_chart' => array(
+						'days' => 7,
+						'url'  => 'https://example.org/traffic',
+					),
+				),
 			)
 		);
 	}
 
 	/**
-	 * The omnibar reads the Stats sparkline node, with its link, from this endpoint.
+	 * The omnibar reads the Stats sparkline node, with its link and the meta that picks its chart, from this endpoint.
 	 */
-	public function test_returns_the_stats_node() {
+	public function test_returns_the_stats_node_with_its_meta() {
 		$response = $this->server->dispatch( new WP_REST_Request( Requests::GET, '/wpcom/v2/admin-bar' ) );
 
 		$this->assertSame( 200, $response->get_status() );
-		$this->assertContains( 'stats', wp_list_pluck( $response->get_data()['nodes'], 'id' ) );
+		$nodes = array_column( json_decode( wp_json_encode( $response->get_data()['nodes'], JSON_UNESCAPED_SLASHES ), true ), null, 'id' );
+		$this->assertSame(
+			array(
+				'days' => 7,
+				'url'  => 'https://example.org/traffic',
+			),
+			$nodes['stats']['meta']['jetpack_stats_chart']
+		);
 	}
 
 	/**

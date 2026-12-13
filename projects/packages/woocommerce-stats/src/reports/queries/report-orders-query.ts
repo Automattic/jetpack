@@ -2,6 +2,7 @@
  * Internal dependencies
  */
 import { fetchReportOrders } from '../api/report-orders-fetch';
+import { normalizeReportOptions, type ReportRequestOptions } from '../fetch-report';
 import { sanitizeReportOrdersResponse } from '../processing/orders';
 import { resolveReportTimeZone } from '../utils/report-timezone';
 import type { ReportQuery } from '@automattic/jetpack-premium-analytics-sdk';
@@ -19,14 +20,21 @@ const getReportOrdersQueryKey = ( p: RequestReportOrdersParams ) => [
 ];
 
 export function reportOrdersQuery(
-	params: RequestReportOrdersParams
+	params: RequestReportOrdersParams,
+	options?: ReportRequestOptions
 ): ReportQuery< ReturnType< typeof sanitizeReportOrdersResponse > > {
 	const timezone = resolveReportTimeZone();
+	const requestOptions = normalizeReportOptions( options );
 
 	return {
-		queryKey: [ ...getReportOrdersQueryKey( params ), timezone ],
+		// Options join the key only when set, so a plain request keeps its key.
+		queryKey: [
+			...getReportOrdersQueryKey( params ),
+			timezone,
+			...( requestOptions ? [ requestOptions ] : [] ),
+		],
 		queryFn: async () => {
-			const response = await fetchReportOrders( params );
+			const response = await fetchReportOrders( params, requestOptions );
 			return sanitizeReportOrdersResponse( response, timezone );
 		},
 

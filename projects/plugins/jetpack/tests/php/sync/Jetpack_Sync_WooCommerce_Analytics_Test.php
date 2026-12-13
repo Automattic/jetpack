@@ -5,7 +5,9 @@ use Automattic\Jetpack\Sync\Modules\WooCommerce_Analytics;
 use Automattic\Jetpack\Sync\Replicastore\Table_Checksum;
 use Automattic\WooCommerce\Admin\API\Reports\Orders\Stats\DataStore as OrderStatsDataStore;
 use Automattic\WooCommerce\Caches\OrderCache;
+use Automattic\WooCommerce\Internal\Admin\Schedulers\OrdersScheduler;
 use Automattic\WooCommerce\Utilities\OrderUtil;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 require_once __DIR__ . '/Jetpack_Sync_TestBase.php';
@@ -221,6 +223,120 @@ class Jetpack_Sync_WooCommerce_Analytics_Test extends Jetpack_Sync_TestBase {
 	}
 
 	/**
+	 * With core's row builder, the synced row includes changes made through core's order stats filter.
+	 */
+	public function test_core_row_applies_order_stats_filter() {
+		$this->skip_without_core_row_builder();
+
+		$order = $this->create_refundable_order();
+		$order->update_status( 'processing' );
+
+		$filter = static function ( $data ) {
+			$data['num_items_sold'] = 99;
+			$data['date_created']   = '2026-01-02 03:04:05';
+			$data['plugin_column']  = 'x';
+			return $data;
+		};
+		add_filter( 'woocommerce_analytics_update_order_stats_data', $filter );
+		$synced = ( new WooCommerce_Analytics() )->get_object_by_id( 'order', $order->get_id() )['order_stats'];
+		remove_filter( 'woocommerce_analytics_update_order_stats_data', $filter );
+
+		$this->assertSame( 99, $synced['num_items_sold'] );
+		$this->assertStringStartsWith( '2026-01-02 03:04:05', $synced['date_created']->date );
+		$this->assertArrayNotHasKey( 'plugin_column', $synced );
+	}
+
+	/**
+	 * With core's row builder, a refund's synced status is the one stored for it, which the WooCommerce Analytics plugin rewrites.
+	 */
+	public function test_core_row_refund_status_follows_stored_row() {
+		global $wpdb;
+
+		$this->skip_without_core_row_builder();
+
+		$order = $this->create_refundable_order();
+		$order->update_status( 'processing' );
+		$refund = $this->refund( $order, 10 );
+		OrderStatsDataStore::sync_order( $refund->get_id() );
+
+		$wpdb->update( "{$wpdb->prefix}wc_order_stats", array( 'status' => 'wc-on-hold' ), array( 'order_id' => $refund->get_id() ) );
+		$synced = ( new WooCommerce_Analytics() )->get_object_by_id( 'order', $refund->get_id() )['order_stats'];
+
+		$this->assertSame( 'wc-on-hold', $synced['status'] );
+	}
+
+	/**
+	 * Full sync reads a refund's stored status after the status fixer has run on it.
+	 */
+	public function test_full_sync_sends_refund_status_after_the_status_fix() {
+		global $wpdb;
+
+		$this->skip_without_core_row_builder();
+
+		$order = $this->create_refundable_order();
+		$order->update_status( 'processing' );
+		$refund = $this->refund( $order, 10 );
+		OrderStatsDataStore::sync_order( $refund->get_id() );
+
+		// Stands in for the WooCommerce Analytics plugin's OrderStatsFixer.
+		$fixer = static function ( $order_id ) use ( $wpdb ) {
+			$wpdb->update( "{$wpdb->prefix}wc_order_stats", array( 'status' => 'wc-on-hold' ), array( 'order_id' => $order_id ) );
+		};
+		add_action( 'woocommerce_analytics_incorrect_order_status_detected', $fixer );
+		$objects = ( new WooCommerce_Analytics() )->get_objects_by_id( 'order', array( $refund->get_id() ) );
+		remove_action( 'woocommerce_analytics_incorrect_order_status_detected', $fixer );
+
+		$this->assertSame( 'wc-on-hold', $objects[ $refund->get_id() ]['order_stats']['status'] );
+	}
+
+	/**
+	 * With core's row builder, an order core no longer tracks syncs its stored row plus the columns only the hosted table has.
+	 */
+	public function test_core_row_falls_back_to_stored_row_when_core_skips_the_order() {
+		global $wpdb;
+
+		$this->skip_without_core_row_builder();
+
+		$order = $this->create_refundable_order();
+		$order->set_discount_total( '4' );
+		$order->save();
+		$order->update_status( 'processing' );
+		OrderStatsDataStore::sync_order( $order->get_id() );
+		$wpdb->update( "{$wpdb->prefix}wc_order_stats", array( 'num_items_sold' => 77 ), array( 'order_id' => $order->get_id() ) );
+
+		$order->update_meta_data( '_wcpay_mode', 'test' );
+		$order->save_meta_data();
+		$this->clear_order_cache( $order->get_id() );
+
+		// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Added in WooCommerce 11.5, so absent from the WooCommerce stubs; the test skips without it.
+		$this->assertFalse( OrderStatsDataStore::get_order_stats_row_data( wc_get_order( $order->get_id() ) ) );
+		$synced = ( new WooCommerce_Analytics() )->get_object_by_id( 'order', $order->get_id() )['order_stats'];
+
+		$this->assertSame( 77, (int) $synced['num_items_sold'] );
+		$this->assertEquals( 4, $synced['discount_total'] );
+	}
+
+	/**
+	 * With core's row builder, a date inside the hour a DST change repeats keeps its instant.
+	 */
+	public function test_core_row_date_in_repeated_dst_hour_keeps_its_instant() {
+		$this->skip_without_core_row_builder();
+		update_option( 'timezone_string', 'America/New_York' );
+
+		// 06:30 UTC is the second 01:30 in New York on 2026-11-01.
+		$paid  = gmmktime( 6, 30, 0, 11, 1, 2026 );
+		$order = $this->create_refundable_order();
+		$order->update_status( 'processing' );
+		$order->set_date_paid( $paid );
+		$order->save();
+
+		$synced = ( new WooCommerce_Analytics() )->get_object_by_id( 'order', $order->get_id() )['order_stats'];
+		$date   = new DateTime( $synced['date_paid']->date, new DateTimeZone( $synced['date_paid']->timezone ) );
+
+		$this->assertSame( $paid, $date->getTimestamp() );
+	}
+
+	/**
 	 * Incremental Analytics sync emits the expanded reports payload for a real order.
 	 */
 	public function test_incremental_sync_emits_real_order_payload() {
@@ -247,6 +363,105 @@ class Jetpack_Sync_WooCommerce_Analytics_Test extends Jetpack_Sync_TestBase {
 		$this->assertSame( $order->get_id(), $event->args['order_stats']['order_id'] );
 		$this->assertSame( 2, $event->args['order_stats']['num_items_sold'] );
 		$this->assertSame( 3.5, (float) $event->args['order_tax_data'][0]['total_tax'] );
+	}
+
+	/**
+	 * Importing an order also syncs its refunds, whose stats rows the import rewrote.
+	 */
+	public function test_importing_an_order_also_syncs_its_refunds() {
+		$this->skip_before_woocommerce( '10.3' );
+
+		$order = $this->create_refundable_order();
+		$order->update_status( 'processing' );
+		$refund = $this->refund( $order, 10 );
+
+		$synced_ids = $this->get_ids_synced_by(
+			static function () use ( $order ) {
+				self::import_into_analytics( $order->get_id() );
+			}
+		);
+
+		$this->assertEqualsCanonicalizing( array( $order->get_id(), $refund->get_id() ), $synced_ids );
+	}
+
+	/**
+	 * Importing a refund on its own syncs only that refund.
+	 */
+	public function test_importing_a_refund_syncs_only_the_refund() {
+		$this->skip_before_woocommerce( '10.3' );
+
+		$order = $this->create_refundable_order();
+		$order->update_status( 'processing' );
+		$refund = $this->refund( $order, 10 );
+
+		$synced_ids = $this->get_ids_synced_by(
+			static function () use ( $refund ) {
+				self::import_into_analytics( $refund->get_id() );
+			}
+		);
+
+		$this->assertSame( array( $refund->get_id() ), $synced_ids );
+	}
+
+	/**
+	 * A refund the import left without a stats row is not resent with its order.
+	 */
+	public function test_importing_an_order_skips_refunds_without_a_stats_row() {
+		global $wpdb;
+
+		$this->skip_before_woocommerce( '10.3' );
+
+		$order = $this->create_refundable_order();
+		$order->update_status( 'processing' );
+		$refund = $this->refund( $order, 10 );
+		OrderStatsDataStore::sync_order( $order->get_id() );
+		$wpdb->delete( "{$wpdb->prefix}wc_order_stats", array( 'order_id' => $refund->get_id() ) );
+
+		$synced_ids = $this->get_ids_synced_by(
+			static function () use ( $order ) {
+				do_action( 'woocommerce_order_scheduler_after_import_order', $order->get_id() );
+			}
+		);
+
+		$this->assertSame( array( $order->get_id() ), $synced_ids );
+	}
+
+	/**
+	 * Without the stats table's fulfillment column, the fulfillment status comes from the order.
+	 *
+	 * @dataProvider provide_fulfillment_status_meta
+	 * @param string      $feature  Whether the fulfillments feature is enabled, 'yes' or 'no'.
+	 * @param string|null $meta     The order's `_fulfillment_status` meta, or null for none.
+	 * @param string|null $expected The synced fulfillment status.
+	 */
+	#[DataProvider( 'provide_fulfillment_status_meta' )]
+	public function test_fulfillment_status_syncs_without_the_stats_column( $feature, $meta, $expected ) {
+		$this->skip_before_woocommerce( '10.3' );
+
+		update_option( 'woocommerce_order_stats_has_fulfillment_column', 'no' );
+		update_option( 'woocommerce_feature_fulfillments_enabled', $feature );
+		$order = $this->create_refundable_order();
+		if ( null !== $meta ) {
+			$order->update_meta_data( '_fulfillment_status', $meta );
+			$order->save();
+		}
+
+		$synced = ( new WooCommerce_Analytics() )->get_object_by_id( 'order', $order->get_id() )['order_stats'];
+
+		$this->assertSame( $expected, $synced['fulfillment_status'] );
+	}
+
+	/**
+	 * Data provider for test_fulfillment_status_syncs_without_the_stats_column.
+	 *
+	 * @return array
+	 */
+	public static function provide_fulfillment_status_meta() {
+		return array(
+			'feature on, status set'     => array( 'yes', 'partially_fulfilled', 'partially_fulfilled' ),
+			'feature on, no fulfillment' => array( 'yes', null, null ),
+			'feature off, stale status'  => array( 'no', 'partially_fulfilled', null ),
+		);
 	}
 
 	/**
@@ -384,6 +599,15 @@ class Jetpack_Sync_WooCommerce_Analytics_Test extends Jetpack_Sync_TestBase {
 	}
 
 	/**
+	 * Skip the test when WooCommerce cannot build the order stats row for the sync.
+	 */
+	private function skip_without_core_row_builder() {
+		if ( ! is_callable( array( OrderStatsDataStore::class, 'get_order_stats_row_data' ) ) ) {
+			$this->markTestSkipped( 'Requires OrderStatsDataStore::get_order_stats_row_data().' );
+		}
+	}
+
+	/**
 	 * Create a saved WooCommerce order containing product, coupon, and tax items.
 	 *
 	 * @return array{0:WC_Order,1:WC_Product,2:WC_Coupon}
@@ -460,6 +684,45 @@ class Jetpack_Sync_WooCommerce_Analytics_Test extends Jetpack_Sync_TestBase {
 	}
 
 	/**
+	 * Get the order IDs the Analytics module syncs while running the given import.
+	 *
+	 * @param callable $import Runs the import.
+	 * @return int[]
+	 */
+	private function get_ids_synced_by( $import ) {
+		$module  = $this->enable_analytics_module();
+		$handler = array( $this->listener, 'action_handler' );
+		$module->init_listeners( $handler );
+		$this->server_event_storage->reset();
+
+		$events = array();
+		try {
+			$import();
+			$this->sender->do_sync();
+			$events = $this->server_event_storage->get_all_events( 'woocommerce_analytics_sync_reports_data' );
+		} finally {
+			$this->remove_analytics_module_listeners( $module, $handler );
+		}
+
+		return array_map(
+			static function ( $event ) {
+				return (int) $event->args['order_stats']['order_id'];
+			},
+			$events
+		);
+	}
+
+	/**
+	 * Run WooCommerce's own Analytics import for an order or refund.
+	 *
+	 * @param int $order_id Order or refund ID.
+	 */
+	private static function import_into_analytics( $order_id ) {
+		// @phan-suppress-next-line PhanUndeclaredClassMethod -- Internal class absent from the WooCommerce stubs; callers skip before WooCommerce 10.3.
+		OrdersScheduler::import( $order_id );
+	}
+
+	/**
 	 * Remove listeners registered by an Analytics module instance.
 	 *
 	 * @param WooCommerce_Analytics $module  The Analytics module.
@@ -467,7 +730,7 @@ class Jetpack_Sync_WooCommerce_Analytics_Test extends Jetpack_Sync_TestBase {
 	 */
 	private function remove_analytics_module_listeners( $module, $handler ) {
 		remove_action( 'woocommerce_analytics_delete_order_stats', array( $module, 'sync_deleted_analytics_data' ) );
-		remove_action( 'woocommerce_order_scheduler_after_import_order', array( $module, 'sync_analytics_reports_data' ) );
+		remove_action( 'woocommerce_order_scheduler_after_import_order', array( $module, 'sync_imported_analytics_reports_data' ) );
 		remove_action( 'woocommerce_analytics_update_order_stats', array( $module, 'sync_analytics_reports_data' ) );
 		remove_action( 'woocommerce_analytics_sync_reports_data', $handler );
 		remove_action( 'woocommerce_analytics_delete_reports_data', $handler );

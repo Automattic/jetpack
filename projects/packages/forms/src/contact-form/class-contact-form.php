@@ -146,6 +146,13 @@ class Contact_Form extends Contact_Form_Shortcode {
 	public $has_verified_jwt = false;
 
 	/**
+	 * Whether the form's source came from the submitted request rather than its signed JWT.
+	 *
+	 * @var bool
+	 */
+	public $has_unsigned_source = false;
+
+	/**
 	 * Whether the current submission originated from an authenticated form preview.
 	 *
 	 * When true, the resulting feedback is marked as a test submission — Akismet
@@ -588,20 +595,10 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 		// There were no fields in the contact form. The form was probably just [contact-form /]. Build a default form.
 		if ( empty( $this->fields ) ) {
-			// same as the original Grunion v1 form.
-			$default_form = '
-				[contact-field label="' . __( 'Name', 'jetpack-forms' ) . '" type="name"  required="true" /]
-				[contact-field label="' . __( 'Email', 'jetpack-forms' ) . '" type="email" required="true" /]
-				[contact-field label="' . __( 'Website', 'jetpack-forms' ) . '" type="url" /]';
-
-			if ( 'yes' === strtolower( $this->get_attribute( 'show_subject' ) ) ) {
-				$default_form .= '
-					[contact-field label="' . __( 'Subject', 'jetpack-forms' ) . '" type="subject" /]';
+			$default_form = '';
+			foreach ( self::get_default_fields( 'yes' === strtolower( (string) $this->get_attribute( 'show_subject' ) ) ) as $field ) {
+				$default_form .= '[contact-field label="' . $field['label'] . '" type="' . $field['type'] . '"' . ( $field['required'] ? ' required="true"' : '' ) . ' /]';
 			}
-
-			$default_form .= '
-				[contact-field label="' . __( 'Message', 'jetpack-forms' ) . '" type="textarea" /]';
-
 			$this->parse_content( $default_form );
 		}
 
@@ -842,9 +839,11 @@ class Contact_Form extends Contact_Form_Shortcode {
 			throw new \Exception( 'Unsupported JWT version' );
 		}
 
-		$source = $data['source'] ?? array();
+		$source              = $data['source'] ?? array();
+		$has_unsigned_source = empty( $source );
 
-		if ( empty( $source ) ) {
+		// Legacy tokens carry no source, so it is rebuilt from the unsigned posted form id.
+		if ( $has_unsigned_source ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- check done by caller process_form_submission()
 			$source_post_id = ! empty( $_POST['contact-form-id'] ) && is_numeric( $_POST['contact-form-id'] ) ? absint( wp_unslash( $_POST['contact-form-id'] ) ) : 0;
 			$post           = get_post( $source_post_id );
@@ -865,6 +864,8 @@ class Contact_Form extends Contact_Form_Shortcode {
 		$form->source           = Feedback_Source::from_serialized( $source );
 		$form->hash             = $data['hash'];
 		$form->has_verified_jwt = true;
+
+		$form->has_unsigned_source = $has_unsigned_source;
 
 		return $form;
 	}
@@ -1687,7 +1688,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 		$r .= "<div data-test='contact-form'
 			id='contact-form-" . esc_attr( $id ) . "'
 			class='{$container_classes_string}'
-			data-wp-interactive='jetpack/form' " . wp_interactivity_data_wp_context( $context ) . "
+			data-wp-interactive='jetpack/form' " . Util::escape_shortcode_brackets( wp_interactivity_data_wp_context( $context ) ) . "
 			data-wp-on--focusin=\"actions.trackFirstInteraction\"
 			data-wp-watch--scroll-to-wrapper=\"callbacks.scrollToWrapper\"
 		>\n";
@@ -1947,7 +1948,6 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 */
 	private static function render_noscript_success_message( $is_reload_nonce_valid, $feedback_id, $form ) {
 		$back_url        = remove_query_arg( array( 'contact-form-id', 'contact-form-sent', '_wpnonce', 'contact-form-hash' ) );
-		$contact_form_id = sanitize_text_field( wp_unslash( $_GET['contact-form-id'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$disable_go_back = $form->get_attribute( 'disableGoBack' );
 
 		$message = '';
@@ -1957,7 +1957,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 				display: none;
 			}
 
-			#contact-form-' . $contact_form_id . ' form.contact-form {
+			#contact-form-' . esc_attr( $form->get_attribute( 'id' ) ) . ' form.contact-form {
 				display: none;
 			}
 		</style>';
@@ -2306,6 +2306,9 @@ class Contact_Form extends Contact_Form_Shortcode {
 					</div>
 				</template>';
 
+				// Only markup after this offset gets its shortcode brackets escaped; keep owner content above it.
+				$summary_start = strlen( $html );
+
 				// For each entry in the submission data array, render a div with the label and value.
 				// Structure must match the template above for proper hydration.
 				foreach ( $formatted_submission_data as $submission ) {
@@ -2407,6 +2410,8 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 					$html .= '</div></div>'; // Close field-files and summary.
 				}
+
+				$html = substr( $html, 0, $summary_start ) . Util::escape_shortcode_brackets( substr( $html, $summary_start ) );
 			}
 		}
 
@@ -2453,7 +2458,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 			if ( ! $disable_summary ) {
 				$compiled_form = self::get_compiled_form( $feedback_id );
 
-				$message .= '<div class="jetpack_forms_contact-form-success-summary"><p>' . implode( '</p><p>', $compiled_form ) . '</p></div>';
+				$message .= '<div class="jetpack_forms_contact-form-success-summary"><p>' . Util::escape_shortcode_brackets( implode( '</p><p>', $compiled_form ) ) . '</p></div>';
 			}
 		}
 
@@ -2616,7 +2621,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 		}
 
 		$value = wp_kses( $value, array() );
-		return nl2br( str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $value ) );
+		return nl2br( Util::escape_shortcode_brackets( $value ) );
 	}
 
 	/**
@@ -4239,6 +4244,47 @@ class Contact_Form extends Contact_Form_Shortcode {
 		}
 
 		return $this->get_attribute( 'confirmationType' );
+	}
+
+	/**
+	 * The fields a form with no fields of its own shows, the same as the original Grunion v1 form.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param bool $show_subject Whether to include a Subject field.
+	 * @return array[] Each field's `type`, `label` and `required`.
+	 */
+	public static function get_default_fields( $show_subject = false ) {
+		$fields = array(
+			array(
+				'type'     => 'name',
+				'label'    => __( 'Name', 'jetpack-forms' ),
+				'required' => true,
+			),
+			array(
+				'type'     => 'email',
+				'label'    => __( 'Email', 'jetpack-forms' ),
+				'required' => true,
+			),
+			array(
+				'type'     => 'url',
+				'label'    => __( 'Website', 'jetpack-forms' ),
+				'required' => false,
+			),
+		);
+		if ( $show_subject ) {
+			$fields[] = array(
+				'type'     => 'subject',
+				'label'    => __( 'Subject', 'jetpack-forms' ),
+				'required' => false,
+			);
+		}
+		$fields[] = array(
+			'type'     => 'textarea',
+			'label'    => __( 'Message', 'jetpack-forms' ),
+			'required' => false,
+		);
+		return $fields;
 	}
 
 	/**

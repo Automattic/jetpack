@@ -44,6 +44,7 @@ import clsx from 'clsx';
 import { isEqual } from 'lodash';
 import { VideoPressBlockProvider } from './components';
 import { VIDEO_PRIVACY } from './constants';
+import { isVideoPressGuid } from './guid';
 import Loading from './loading';
 import ResumableUpload from './resumable-upload';
 import { getVideoPressSandboxScripts } from './sandbox-scripts';
@@ -275,7 +276,7 @@ const VideoPressEdit = CoreVideoEdit =>
 		setTracks = guid => {
 			const { setAttributes } = this.props;
 
-			if ( ! guid ) {
+			if ( ! isVideoPressGuid( guid ) ) {
 				return;
 			}
 
@@ -414,7 +415,7 @@ const VideoPressEdit = CoreVideoEdit =>
 
 		updateMetaApiCall = ( requestData, onBeforeApiCall, onRevert, onAfterApiCall ) => {
 			const { invalidateCachedEmbedPreview, url } = this.props;
-			const { id } = this.props.attributes;
+			const { id, guid } = this.props.attributes;
 
 			if ( ! id ) {
 				return;
@@ -423,6 +424,10 @@ const VideoPressEdit = CoreVideoEdit =>
 			onBeforeApiCall();
 
 			const apiRequestData = { id: id };
+			// With the guid, the server rejects an id that belongs to a different video.
+			if ( guid && typeof guid === 'string' ) {
+				apiRequestData.guid = guid;
+			}
 			Object.assign( apiRequestData, requestData );
 
 			apiFetch( {
@@ -808,6 +813,11 @@ const VideoPressEdit = CoreVideoEdit =>
 			};
 
 			const getPosterImage = () => {
+				if ( ! isVideoPressGuid( guid ) ) {
+					// An empty result ends the polling.
+					return Promise.resolve( {} );
+				}
+
 				if ( shouldUseJetpackVideoFetch() ) {
 					return window.videoPressGetPoster( guid );
 				}
@@ -833,6 +843,10 @@ const VideoPressEdit = CoreVideoEdit =>
 			};
 
 			const __sendUpdatePoster = data => {
+				if ( ! isVideoPressGuid( guid ) ) {
+					return;
+				}
+
 				if ( shouldUseJetpackVideoFetch() ) {
 					return window
 						.videoPressUploadPoster( guid, data )

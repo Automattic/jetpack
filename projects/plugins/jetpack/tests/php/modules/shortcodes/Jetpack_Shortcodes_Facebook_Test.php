@@ -152,19 +152,39 @@ class Jetpack_Shortcodes_Facebook_Test extends WP_UnitTestCase {
 		$facebook_url = "\n\nhttps://www.facebook.com/techcrunch/posts/pfbid0997g1PXQKfyFNHNTiCgaCFevt3PRFMaUBBB9eEFPR5NsXCv8EXxBw3p9bBYezWkHl\n\n";
 
 		return array(
-			'should be converted'         => array(
+			'should be converted'                   => array(
 				'<iframe src="https://www.facebook.com/plugins/post.php?href=' . urlencode( $facebook_url ) . '&show_text=true&width=500" width="500" height="504" style="border:none;overflow:hidden" scrolling="no" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>',
 				$facebook_url,
 			),
-			'Wrong domain'                => array(
+			'Wrong domain'                          => array(
 				'<iframe src="https://www.fakebook.com/plugins/post.php?href=' . urlencode( $facebook_url ) . '&show_text=true&width=500" width="500" height="504" style="border:none;overflow:hidden" scrolling="no" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>',
 				'<iframe src="https://www.fakebook.com/plugins/post.php?href=' . urlencode( $facebook_url ) . '&show_text=true&width=500" width="500" height="504" style="border:none;overflow:hidden" scrolling="no" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>',
 			),
-			'Missing query params'        => array(
+			'Missing query params'                  => array(
 				'<iframe src="https://www.facebook.com/plugins/post.php" width="500" height="504" style="border:none;overflow:hidden" scrolling="no" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>',
 				'<iframe src="https://www.facebook.com/plugins/post.php" width="500" height="504" style="border:none;overflow:hidden" scrolling="no" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>',
 			),
-			'Missing the main href param' => array(
+			'Empty href param'                      => array(
+				'<iframe src="https://www.facebook.com/plugins/post.php?href=&width=500" width="500"></iframe>',
+				'<iframe src="https://www.facebook.com/plugins/post.php?href=&width=500" width="500"></iframe>',
+			),
+			'Non-scalar href param'                 => array(
+				'<iframe src="https://www.facebook.com/plugins/post.php?href[]=example&width=500" width="500"></iframe>',
+				'<iframe src="https://www.facebook.com/plugins/post.php?href[]=example&width=500" width="500"></iframe>',
+			),
+			'Non-scalar encoded href param'         => array(
+				'<iframe src="https://www.facebook.com/plugins/post.php?href%5B%5D=example&width=500" width="500"></iframe>',
+				'<iframe src="https://www.facebook.com/plugins/post.php?href%5B%5D=example&width=500" width="500"></iframe>',
+			),
+			'Encoded markup'                        => array(
+				'&lt;iframe src="https://www.facebook.com/plugins/post.php?href=' . urlencode( $facebook_url ) . '&width=500" width="500"&gt;&lt;/iframe&gt;',
+				$facebook_url,
+			),
+			'Encoded markup with a non-scalar href' => array(
+				'&lt;iframe src="https://www.facebook.com/plugins/post.php?href[]=example&width=500" width="500"&gt;&lt;/iframe&gt;',
+				'&lt;iframe src="https://www.facebook.com/plugins/post.php?href[]=example&width=500" width="500"&gt;&lt;/iframe&gt;',
+			),
+			'Missing the main href param'           => array(
 				'<iframe src="https://www.facebook.com/plugins/post.php?show_text=true&width=500" width="500" height="504" style="border:none;overflow:hidden" scrolling="no" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>',
 				'<iframe src="https://www.facebook.com/plugins/post.php?show_text=true&width=500" width="500" height="504" style="border:none;overflow:hidden" scrolling="no" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>',
 			),

@@ -105,6 +105,11 @@ jest.mock( '../../../src/settings/newsletter-settings', () => ( {
 	},
 } ) );
 
+jest.mock( '../../../_inc/components/owner-email-notice', () => ( {
+	__esModule: true,
+	default: () => null,
+} ) );
+
 jest.mock( '../components/overview-body', () => ( {
 	__esModule: true,
 	default: () => <div data-testid="overview-body" />,

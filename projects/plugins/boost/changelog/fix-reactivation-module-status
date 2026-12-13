@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Keep disabled modules off when reactivating Boost.

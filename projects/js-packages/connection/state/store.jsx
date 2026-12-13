@@ -30,13 +30,22 @@ if ( ! initialState ) {
 	);
 }
 
-storeHolder.mayBeInit( STORE_ID, {
+/**
+ * The store's options without `initialState`, so a story can register the same store with its own.
+ *
+ * @type {Omit< import('@wordpress/data').ReduxStoreConfig< any, any, any >, 'initialState' >}
+ */
+export const storeConfig = {
 	__experimentalUseThunks: true,
 	reducer,
 	actions,
 	selectors,
 	resolvers,
 	controls,
+};
+
+storeHolder.mayBeInit( STORE_ID, {
+	...storeConfig,
 	initialState: decodeInitialState( initialState || {} ),
 } );
 

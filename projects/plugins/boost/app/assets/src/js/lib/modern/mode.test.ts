@@ -1,5 +1,5 @@
 import { SETTINGS_SLOT_ID, SUBPAGE_SLOT_ID } from '../../../../../../_inc/runtime-contract';
-import { detectMode, LEGACY_ROOT_ID, MODERN_ROOT_ID, waitForSlots } from './mode';
+import { waitForSlots } from './mode';
 
 const addRoot = ( id: string ) => {
 	const root = document.createElement( 'div' );
@@ -8,35 +8,6 @@ const addRoot = ( id: string ) => {
 
 	return root;
 };
-
-describe( 'detectMode', () => {
-	afterEach( () => {
-		document.body.innerHTML = '';
-	} );
-
-	it( 'reads legacy from the legacy root', () => {
-		addRoot( LEGACY_ROOT_ID );
-
-		expect( detectMode() ).toBe( 'legacy' );
-	} );
-
-	it( 'reads modern from the chassis root', () => {
-		addRoot( MODERN_ROOT_ID );
-
-		expect( detectMode() ).toBe( 'modern' );
-	} );
-
-	it( 'returns null when neither root is present', () => {
-		expect( detectMode() ).toBeNull();
-	} );
-
-	it( 'prefers legacy when both roots are present', () => {
-		addRoot( MODERN_ROOT_ID );
-		addRoot( LEGACY_ROOT_ID );
-
-		expect( detectMode() ).toBe( 'legacy' );
-	} );
-} );
 
 describe( 'waitForSlots', () => {
 	afterEach( () => {

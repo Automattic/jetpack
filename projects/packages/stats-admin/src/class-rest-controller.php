@@ -9,6 +9,7 @@
 namespace Automattic\Jetpack\Stats_Admin;
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Stats\Post_Access;
 use Automattic\Jetpack\Stats\Settings as Stats_Settings;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
 use Jetpack_Options;
@@ -182,24 +183,20 @@ class REST_Controller {
 					'callback'            => array( $this, 'update_stats_settings' ),
 					'permission_callback' => array( $this, 'can_user_manage_stats_settings_callback' ),
 					'args'                => array(
-						'admin_bar'                  => array(
+						'admin_bar'   => array(
 							'description' => 'Show a chart of the last 48 hours of views in the admin bar',
 							'type'        => 'boolean',
 						),
-						'roles'                      => array(
+						'roles'       => array(
 							'description' => 'Roles that can view Stats. `administrator` is always kept.',
 							'type'        => 'array',
 							'items'       => array( 'type' => 'string' ),
 							'minItems'    => 1,
 						),
-						'count_roles'                => array(
+						'count_roles' => array(
 							'description' => 'Roles whose logged-in page views are counted',
 							'type'        => 'array',
 							'items'       => array( 'type' => 'string' ),
-						),
-						'wpcom_reader_views_enabled' => array(
-							'description' => 'Show post views in the WordPress.com Reader',
-							'type'        => 'boolean',
 						),
 					),
 				),
@@ -673,6 +670,10 @@ class REST_Controller {
 	 * @return array
 	 */
 	public function get_single_resource_stats( $req ) {
+		if ( ! $this->can_view_post_stats( $req->get_param( 'resource_id' ) ) ) {
+			return $this->get_unknown_post_error();
+		}
+
 		switch ( $req->get_param( 'resource' ) ) {
 			case 'post':
 				return $this->wpcom_stats->get_post_views(
@@ -701,6 +702,11 @@ class REST_Controller {
 		$post = get_post( intval( $req->get_param( 'resource_id' ) ), 'OBJECT', 'display' );
 		if ( is_wp_error( $post ) || empty( $post ) ) {
 			return $post;
+		}
+
+		// A post the user cannot open on the site reads as a missing one.
+		if ( ! $this->can_view_post_stats( $post->ID ) ) {
+			return null;
 		}
 
 		// The endpoint should be as compatible as possible with `/sites/$site_id/posts/$post_id`.
@@ -835,30 +841,21 @@ class REST_Controller {
 		$keys   = self::get_stats_settings_keys();
 
 		$stats_values = array_intersect_key( $params, array_flip( $keys ) );
-		if ( empty( $stats_values ) && ! isset( $params['wpcom_reader_views_enabled'] ) ) {
+		if ( empty( $stats_values ) ) {
 			return new WP_Error(
 				'jetpack_stats_missing_setting_field',
 				sprintf(
 					/* translators: %s: comma-separated list of the settings that can be changed. */
 					__( 'Provide at least one of: %s.', 'jetpack-stats-admin' ),
-					implode( ', ', array_merge( $keys, array( 'wpcom_reader_views_enabled' ) ) )
+					implode( ', ', $keys )
 				),
 				array( 'status' => 400 )
 			);
 		}
 
-		if ( ! empty( $stats_values ) ) {
-			$result = Stats_Settings::update( $stats_values, $keys );
-			if ( is_wp_error( $result ) ) {
-				return $result;
-			}
-		}
-
-		if ( isset( $params['wpcom_reader_views_enabled'] ) ) {
-			$result = Stats_Settings::update_reader_views( (bool) $params['wpcom_reader_views_enabled'] );
-			if ( is_wp_error( $result ) ) {
-				return $result;
-			}
+		$result = Stats_Settings::update( $stats_values, $keys );
+		if ( is_wp_error( $result ) ) {
+			return $result;
 		}
 
 		return $this->get_stats_settings_response();
@@ -893,10 +890,7 @@ class REST_Controller {
 		}
 
 		return array(
-			'settings' => array_merge(
-				Stats_Settings::get( self::get_stats_settings_keys() ),
-				array( 'wpcom_reader_views_enabled' => (bool) get_option( 'wpcom_reader_views_enabled', true ) )
-			),
+			'settings' => Stats_Settings::get( self::get_stats_settings_keys() ),
 			'roles'    => $roles,
 		);
 	}
@@ -1036,6 +1030,10 @@ class REST_Controller {
 	 * @return array
 	 */
 	public function get_email_opens_stats_single( $req ) {
+		if ( ! $this->can_view_post_stats( $req->get_param( 'post_id' ) ) ) {
+			return $this->get_unknown_post_error();
+		}
+
 		switch ( $req->get_param( 'resource' ) ) {
 			case 'client':
 			case 'device':
@@ -1066,6 +1064,10 @@ class REST_Controller {
 	 * @return array
 	 */
 	public function get_email_clicks_stats_single( $req ) {
+		if ( ! $this->can_view_post_stats( $req->get_param( 'post_id' ) ) ) {
+			return $this->get_unknown_post_error();
+		}
+
 		switch ( $req->get_param( 'resource' ) ) {
 			case 'client':
 			case 'device':
@@ -1098,6 +1100,10 @@ class REST_Controller {
 	 * @return array
 	 */
 	public function get_email_stats_time_series( $req ) {
+		if ( ! $this->can_view_post_stats( $req->get_param( 'post_id' ) ) ) {
+			return $this->get_unknown_post_error();
+		}
+
 		switch ( $req->get_param( 'resource' ) ) {
 			case 'opens':
 			case 'clicks':
@@ -1427,6 +1433,30 @@ class REST_Controller {
 		);
 
 		return new WP_Error( 'rest_forbidden', $error_msg, array( 'status' => rest_authorization_required_code() ) );
+	}
+
+	/**
+	 * Whether the current user may see the stats of a post. WPCOM cannot ask, since the request is signed as the site.
+	 *
+	 * @param mixed $post_id The post ID from the request.
+	 * @return bool
+	 */
+	private function can_view_post_stats( $post_id ) {
+		// Another plugin can load an older jetpack-stats without the shared check; only editors read every post.
+		if ( ! class_exists( Post_Access::class ) ) {
+			return current_user_can( 'edit_others_posts' );
+		}
+
+		return Post_Access::can_view_post_stats( (int) $post_id );
+	}
+
+	/**
+	 * What WPCOM answers for a post it does not know, which a post the user may not open gets too.
+	 *
+	 * @return WP_Error
+	 */
+	private function get_unknown_post_error() {
+		return new WP_Error( 'unknown_post', __( 'Unknown post', 'jetpack-stats-admin' ), array( 'status' => 404 ) );
 	}
 
 	/**

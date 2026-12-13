@@ -16,6 +16,7 @@ import { FeatureInstallNotice } from './feature-install-notice';
 import {
 	getForcedReason,
 	getModuleUnavailableNote,
+	isPlanLocked,
 	needsAccountWithoutConnect,
 	offersConnect,
 } from './feature-state';
@@ -186,15 +187,19 @@ export function FeatureItem( {
 	const chevron = isRTL() ? chevronLeft : chevronRight;
 	const onClick = useCallback( () => onOpen?.( feature.slug ), [ feature.slug, onOpen ] );
 	const unavailable = getFeatureUnavailableReason( state );
-	// Connect or Install already says an account is needed.
+	const locked = isPlanLocked( state );
+	// Connect or Install already says an account is needed; a plan lock says why on its own.
 	const reason =
-		( ( ! state.accountNeeded || needsAccountWithoutConnect( state ) ) && unavailable ) ||
-		getModuleUnavailableNote( state );
+		! locked &&
+		( ( ( ! state.accountNeeded || needsAccountWithoutConnect( state ) ) && unavailable ) ||
+			getModuleUnavailableNote( state ) );
 	// With no Active or Inactive badge, this says why there is no switch, a host's choice or what
 	// the site can't run, unless the line above already does.
-	const forcedReason = isAccountConnectEnabled() ? getForcedReason( state ) : null;
+	// Always shown for a plan lock, whose disabled control it describes.
+	const forcedReason = isAccountConnectEnabled() || locked ? getForcedReason( state ) : null;
 	const forcedNote = forcedReason !== reason ? forcedReason : null;
 	const statusId = `feature-status-${ feature.slug }`;
+	const forcedId = `feature-forced-${ feature.slug }`;
 	// Only while the state is first being read. A switch answers its own click, so
 	// mid-request the badge has a value to show and should show it.
 	const isSettling = Boolean( state.pending );
@@ -304,7 +309,7 @@ export function FeatureItem( {
 				) }
 
 				{ forcedNote && (
-					<Text variant="body-sm" className={ styles[ 'install-notice' ] }>
+					<Text id={ forcedId } variant="body-sm" className={ styles[ 'install-notice' ] }>
 						{ forcedNote }
 					</Text>
 				) }
@@ -313,8 +318,9 @@ export function FeatureItem( {
 			</span>
 
 			<span className={ styles[ 'feature-action-slot' ] }>
-				{ state.settingsEntry && ! onOpen && (
-					// The switch lives in the panel, so Configure shows even while the setting is off.
+				{ state.settingsEntry && ! onOpen && state.control.kind !== 'plan' && (
+					// The switch lives in the panel, so Configure shows even while the setting is off,
+					// though not while the plan lacks the setting and there is no panel to open.
 					<PanelConfigureLink slug={ feature.slug } name={ feature.name } />
 				) }
 				{ settingsUrl && (
@@ -323,7 +329,10 @@ export function FeatureItem( {
 				<FeatureAction
 					state={ state }
 					origin={ origin }
-					describedby={ statusLabel ? statusId : undefined }
+					describedby={
+						[ statusLabel && statusId, locked && forcedId ].filter( Boolean ).join( ' ' ) ||
+						undefined
+					}
 				/>
 			</span>
 
