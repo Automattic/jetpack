@@ -3,6 +3,7 @@
 namespace Automattic\Jetpack\My_Jetpack;
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Status\Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -1105,9 +1106,16 @@ class Main_Features_Test extends TestCase {
 	 * @param string|null $expected      The expected `included_with`, or null for no included list.
 	 * @param string[]    $site_features Site features a WordPress.com plan grants.
 	 * @param string[]    $expired       Which of `$purchases` have expired.
+	 * @param bool        $woa           Whether the site is WordPress.com on Atomic.
 	 */
 	#[DataProvider( 'provide_included_with' )]
-	public function test_included_with( $purchases, $slug, $expected, $site_features = array(), $expired = array() ) {
+	public function test_included_with( $purchases, $slug, $expected, $site_features = array(), $expired = array(), $woa = false ) {
+		if ( $woa ) {
+			Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
+			Constants::set_constant( 'ATOMIC_CLIENT_ID', 2 );
+			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', true );
+		}
+		Cache::clear();
 		$this->own( $purchases );
 		$owned = get_transient( Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY );
 		foreach ( $owned as $purchase ) {
@@ -1118,6 +1126,10 @@ class Main_Features_Test extends TestCase {
 
 		$feature = array_column( Main_Features::get_features(), null, 'slug' )[ $slug ];
 
+		Constants::clear_single_constant( 'ATOMIC_SITE_ID' );
+		Constants::clear_single_constant( 'ATOMIC_CLIENT_ID' );
+		Constants::clear_single_constant( 'WPCOMSH__PLUGIN_FILE' );
+		Cache::clear();
 		$this->assertTrue( $feature['included'] );
 		$this->assertSame( $expected, $feature['included_with'] ?? null );
 		$this->assertSame( null !== $expected, isset( $feature['included_highlights'] ) );
@@ -1130,15 +1142,18 @@ class Main_Features_Test extends TestCase {
 	 */
 	public static function provide_included_with() {
 		return array(
-			'ai alone'                    => array( array( 'jetpack_ai_yearly' ), 'jetpack-ai', 'Jetpack AI' ),
-			'backup alone'                => array( array( 'jetpack_backup_t1_yearly' ), 'backup', 'Jetpack VaultPress Backup' ),
-			'bundle'                      => array( array( 'jetpack_complete' ), 'jetpack-ai', 'Jetpack Complete' ),
-			'bigger bundle over smaller'  => array( array( 'jetpack_backup_t1_yearly', 'jetpack_complete' ), 'activity-log', 'Jetpack Complete' ),
-			'bundle over product alone'   => array( array( 'jetpack_ai_yearly', 'jetpack_pro_yearly' ), 'jetpack-ai', 'Jetpack Pro' ),
-			'free search and bundle'      => array( array( 'jetpack_search_free', 'jetpack_complete' ), 'search', 'Jetpack Complete' ),
-			'WordPress.com plan, no sale' => array( array(), 'activity-log', '', array( 'backups' ) ),
-			'lapsed product alone'        => array( array( 'jetpack_search' ), 'search', null, array(), array( 'jetpack_search' ) ),
-			'lapsed bundle, active one'   => array( array( 'jetpack_complete', 'jetpack_backup_t1_yearly' ), 'activity-log', 'Jetpack VaultPress Backup', array(), array( 'jetpack_complete' ) ),
+			'ai alone'                     => array( array( 'jetpack_ai_yearly' ), 'jetpack-ai', 'Jetpack AI' ),
+			'backup alone'                 => array( array( 'jetpack_backup_t1_yearly' ), 'backup', 'Jetpack VaultPress Backup' ),
+			'bundle'                       => array( array( 'jetpack_complete' ), 'jetpack-ai', 'Jetpack Complete' ),
+			'bigger bundle over smaller'   => array( array( 'jetpack_backup_t1_yearly', 'jetpack_complete' ), 'activity-log', 'Jetpack Complete' ),
+			'bundle over product alone'    => array( array( 'jetpack_ai_yearly', 'jetpack_pro_yearly' ), 'jetpack-ai', 'Jetpack Pro' ),
+			'free search and bundle'       => array( array( 'jetpack_search_free', 'jetpack_complete' ), 'search', 'Jetpack Complete' ),
+			'WordPress.com plan, no sale'  => array( array(), 'activity-log', '', array( 'backups' ) ),
+			'lapsed product alone'         => array( array( 'jetpack_search' ), 'search', null, array(), array( 'jetpack_search' ) ),
+			'lapsed bundle, active one'    => array( array( 'jetpack_complete', 'jetpack_backup_t1_yearly' ), 'activity-log', 'Jetpack VaultPress Backup', array(), array( 'jetpack_complete' ) ),
+			'free search, lapsed paid'     => array( array( 'jetpack_search_free', 'jetpack_search' ), 'search', null, array( 'search' ), array( 'jetpack_search' ) ),
+			'Atomic plan with akismet'     => array( array(), 'anti-spam', '', array( 'akismet' ), array(), true ),
+			'Atomic plan with republicize' => array( array(), 'social', '', array( 'republicize' ), array(), true ),
 		);
 	}
 
