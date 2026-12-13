@@ -1,4 +1,0 @@
-Significance: patch
-Type: changed
-
-Dashboard: Say when the site was last checked in the all-clear message, and say "Last checked" rather than "Last scan" in the title badge on sites without Scan.

@@ -140,7 +140,8 @@ class The_Neverending_Home_Page_Test extends WP_UnitTestCase {
 		$wp_styles->add( 'is-new-linked', 'https://example.org/is-new-linked.css', array(), '2.0', 'print' );
 		$wp_styles->args['is-new-linked'] = 'family=Inter';
 		$wp_styles->add( 'is-empty', false );
-		$wp_styles->done      = array( 'is-inlined', 'is-linked', 'is-new-linked', 'is-empty', 'is-unregistered' );
+		$wp_styles->done = array( 'is-inlined', 'is-linked', 'is-new-linked', 'is-empty', 'is-unregistered' );
+		// @phan-suppress-next-line PhanDeprecatedProperty -- Deprecated in WordPress 7.2, kept for 7.1 compat. @todo Remove when we drop support for WP <7.2.
 		$wp_styles->do_concat = true;
 
 		$styles = The_Neverending_Home_Page::get_new_styles( $wp_styles, array( 'is-linked' ) );
@@ -153,6 +154,7 @@ class The_Neverending_Home_Page_Test extends WP_UnitTestCase {
 		$this->assertSame( wp_specialchars_decode( $printed[1], ENT_QUOTES ), $styles[1]['src'] );
 		$this->assertStringContainsString( 'family=Inter', $styles[1]['src'] );
 		$this->assertSame( 'print', $styles[1]['media'] );
+		// @phan-suppress-next-line PhanDeprecatedProperty -- Deprecated in WordPress 7.2, kept for 7.1 compat. @todo Remove when we drop support for WP <7.2.
 		$this->assertTrue( $wp_styles->do_concat );
 	}
 

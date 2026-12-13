@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Settings: Show "Preview and edit" for the homepage overlay, pop-up and floating button as soon as they are ticked, opening it in a new tab while there are unsaved changes.

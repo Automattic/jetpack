@@ -66,7 +66,10 @@ const sbconfig = {
 					name: 'premium-analytics-source-package-imports',
 					enforce: 'pre',
 					async resolveId( id, importer ) {
-						const match = id.match( /^@jetpack-premium-analytics\/([^/]+)$/ );
+						const match =
+							id.match( /^@jetpack-premium-analytics\/([^/]+)$/ ) ??
+							// The `@jetpack-premium-analytics` alias runs first and hands over the package's folder.
+							( path.dirname( id ) === premiumAnalyticsPackagesDir && [ id, path.basename( id ) ] );
 
 						if ( ! match ) {
 							return;

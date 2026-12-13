@@ -31,6 +31,8 @@
 			<file>php/json-api/Jetpack_Json_Api_Endpoints_Test.php</file>
 			<file>php/json-api/Jetpack_Json_Api_Plugins_Endpoints_Test.php</file>
 			<file>php/json-api/WPCOM_JSON_API_Option_Endpoint_Test.php</file>
+			<file>php/json-api/WPCOM_JSON_API_Upload_Media_Size_Test.php</file>
+			<file>php/json-api/WPCOM_JSON_API_Site_User_Endpoint_Test.php</file>
 			<!-- The capability guards in Jetpack_JSON_API_Endpoint close several fail-opens, most of
 			     which reach ordinary users on any site. One does not: core grants a network super admin
 			     any capability it cannot map to 'do_not_allow', so a declaration naming no real

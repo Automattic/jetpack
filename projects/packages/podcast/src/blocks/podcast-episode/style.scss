@@ -16,6 +16,7 @@ $jetpack-podcast-episode-gap: 16px;
 		border: 1px solid colors.$gray-200;
 		border-radius: $jetpack-podcast-episode-radius;
 		background-color: colors.$white;
+		color: colors.$gray-900;
 
 		@media (max-width: 600px) {
 			flex-direction: column;
@@ -97,6 +98,7 @@ $jetpack-podcast-episode-gap: 16px;
 		margin: 0;
 		font-size: 1.4em;
 		line-height: 1.3;
+		color: inherit;
 
 		a {
 			color: inherit;
@@ -224,5 +226,27 @@ $jetpack-podcast-episode-gap: 16px;
 		flex-wrap: wrap;
 		gap: 12px;
 		font-size: 0.9em;
+	}
+}
+
+// The card is always white, so its links follow the card's dark text instead
+// of the theme's link color, which may be light on dark themes. The :where()
+// keeps these rules at the same weight as a selector like
+// `.jetpack-podcast-episode__links a`, so custom CSS aimed at the block's own
+// classes still overrides them.
+:where(.wp-block-jetpack-podcast-episode) .jetpack-podcast-episode a {
+	text-decoration-line: underline;
+
+	&,
+	&:visited,
+	&:hover,
+	&:focus,
+	&:active {
+		color: inherit;
+	}
+
+	&:hover,
+	&:focus {
+		text-decoration-thickness: 2px;
 	}
 }

@@ -104,7 +104,7 @@ class Jetpack_Tweet {
 			$height = 480;
 			$output = sprintf(
 				'<amp-twitter data-tweetid="%1$s" layout="responsive" width="%2$d" height="%3$d"></amp-twitter>',
-				esc_attr( $tweet_id ),
+				esc_attr( $tweet_id ), // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 				absint( $width ),
 				absint( $height )
 			);

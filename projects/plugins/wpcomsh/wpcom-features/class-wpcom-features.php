@@ -555,6 +555,7 @@ class WPCOM_Features {
 	public const STATS_FREE                        = 'stats-free';
 	public const STATS_PAID                        = 'stats-paid';
 	public const STUDIO_SYNC                       = 'studio-sync';
+	public const SUBSCRIBE_FORM_RULES              = 'subscribe-form-rules';
 	public const SUBSCRIBER_UNLIMITED_IMPORTS      = 'subscriber-unlimited-imports';
 	public const SUBSCRIPTION_GIFTING              = 'subscription-gifting';
 	public const SUPPORT                           = 'support';
@@ -1583,6 +1584,11 @@ class WPCOM_Features {
 			self::WPCOM_PERSONAL_AND_PREMIUM_PLANS,
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
 			self::WPCOM_FLEX_CACHE_SITE_FREE_PLANS,
+		),
+
+		self::SUBSCRIBE_FORM_RULES              => array(
+			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+			self::JETPACK_ALL_SITES,
 		),
 
 		// Importing subscribers to the site without limits.

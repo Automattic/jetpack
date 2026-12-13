@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.5] - 2026-12-10
+### Changed
+- Monitor: Return to the Protect dashboard after connecting a WordPress.com account from the Downtime monitoring card. [#55797]
+
 ## [0.7.4] - 2026-12-09
 ### Changed
 - Firewall: Save multisite firewall settings and run the firewall test from the main site.
@@ -171,6 +175,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial version. [#53298]
 - Protect dashboard: Add a Scan history tab for sites with Jetpack Scan, show threat actions on row hover, and offer to delete unused plugins and themes that have threats. [#53196]
 
+[0.7.5]: https://github.com/Automattic/jetpack-protect/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/Automattic/jetpack-protect/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/Automattic/jetpack-protect/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/Automattic/jetpack-protect/compare/v0.7.1...v0.7.2

@@ -370,7 +370,7 @@ class Jetpack_Tiled_Gallery {
 		}
 
 		add_settings_field( 'tiled_galleries', __( 'Tiled Galleries', 'jetpack' ), array( $this, 'setting_html' ), 'media', $section );
-		register_setting( 'media', 'tiled_galleries', 'esc_attr' );
+		register_setting( 'media', 'tiled_galleries', array( 'sanitize_callback' => 'esc_attr' ) );
 	}
 
 	/**

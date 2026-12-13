@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Dashboard: When backups have stopped for lack of storage, show the storage-full notice and the backup list instead of the whole-page backup error or first-backup progress.

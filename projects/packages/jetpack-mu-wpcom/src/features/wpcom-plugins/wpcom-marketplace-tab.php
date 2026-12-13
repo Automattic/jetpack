@@ -257,7 +257,7 @@ function wpcom_marketplace_included_slugs() {
 	/**
 	 * Filters the Marketplace products a plan with the Woo bundle includes at no extra cost.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 *
 	 * @param string[] $slugs Software slugs.
 	 */
@@ -573,12 +573,12 @@ function wpcom_marketplace_body_class( $classes ) {
 /**
  * Says what these plugins are, above the cards.
  *
- * @deprecated $$next-version$$ The tab no longer has an intro.
+ * @deprecated 6.12.0 The tab no longer has an intro.
  *
  * @return void
  */
 function wpcom_marketplace_intro() {
-	_deprecated_function( __FUNCTION__, 'jetpack-mu-wpcom-$$next-version$$' );
+	_deprecated_function( __FUNCTION__, 'jetpack-mu-wpcom-6.12.0' );
 
 	printf(
 		'<p class="wpcom-marketplace-intro">%s</p>',

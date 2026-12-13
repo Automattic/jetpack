@@ -70,6 +70,51 @@ export function trackMarketplaceTab( doc: Document, track: Track ) {
 	} );
 }
 
+/**
+ * Records each click on the button in a Marketplace product's details modal, as its card would.
+ *
+ * Each modal is a page in an iframe, so its clicks are watched from here as each one loads.
+ *
+ * @param doc   - The Add Plugins page.
+ * @param track - Records one Tracks event.
+ * @param props - Props to add to each event, such as the tab.
+ */
+export function trackDetailsModals(
+	doc: Document,
+	track: Track,
+	props: Record< string, unknown > = {}
+) {
+	const watched = new WeakSet< Document >();
+
+	// Capturing, since a frame's load event does not bubble.
+	doc.addEventListener(
+		'load',
+		event => {
+			const modal = ( event.target as HTMLIFrameElement ).contentDocument;
+			if ( ! modal || watched.has( modal ) ) {
+				return;
+			}
+			watched.add( modal );
+
+			modal.addEventListener( 'click', click => {
+				const link = ( click.target as Element ).closest< HTMLElement >(
+					'a[data-wpcom-marketplace-track]'
+				);
+				const details = link?.closest< HTMLElement >( '.wpcom-marketplace-details' );
+				const tracked =
+					link && details
+						? clickEvent( link.dataset.wpcomMarketplaceTrack, details.dataset )
+						: null;
+
+				if ( tracked ) {
+					track( tracked[ 0 ], { ...tracked[ 1 ], ...props, placement: 'details_modal' } );
+				}
+			} );
+		},
+		true
+	);
+}
+
 const DISCOVER_VIEW_EVENT = 'wpcom_plugins_discover_view';
 const DISCOVER_PLUGIN_EVENT = 'wpcom_plugins_discover_plugin_click';
 

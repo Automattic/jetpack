@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Safe Mode: Don't end Safe Mode during a WP-CLI run that can't tell the site's address, on sites that build their address from the requested host name.

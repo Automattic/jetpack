@@ -126,6 +126,7 @@ function useCardConnection() {
 		isOfflineMode,
 		blogId,
 		canTakeOwnerSlot,
+		canChangeOwner,
 		identityCrisis,
 	} = useSelect( select => {
 		const store = select( CONNECTION_STORE_ID );
@@ -138,6 +139,7 @@ function useCardConnection() {
 			blogId: store.getBlogId() || null,
 			// Optional: an older shared connection bundle has no such selector.
 			canTakeOwnerSlot: store.getCanTakeOwnerSlot?.(),
+			canChangeOwner: store.getCanChangeOwner?.(),
 			identityCrisis: store.getIdentityCrisis?.(),
 		};
 	}, [] );
@@ -159,6 +161,7 @@ function useCardConnection() {
 			...connection,
 			hasJetpackPlugin: includesJetpackPlugin( connection.connectedPlugins ),
 			canTakeOwnerSlot,
+			canChangeOwner: canChangeOwner ?? null,
 			// Checked as a function too: an older shared connection bundle has no such component.
 			useNewSafeModeScreen:
 				Boolean( identityCrisis?.useNewScreen ) && typeof IdentityCrisis === 'function',
@@ -179,6 +182,7 @@ function useCardConnection() {
 		isOfflineMode,
 		blogId,
 		canTakeOwnerSlot,
+		canChangeOwner,
 		identityCrisis,
 	] );
 }
@@ -1609,6 +1613,7 @@ function ExpandedDetails( {
 		isOwnerConnectionBroken,
 		isOfflineMode,
 		viewerConnectionType,
+		canChangeOwner,
 	} = useCardConnection();
 	const [ isDisconnectUserOpen, setIsDisconnectUserOpen ] = useState( false );
 	const [ showDetailsModal, setShowDetailsModal ] = useState( false );
@@ -1619,6 +1624,8 @@ function ExpandedDetails( {
 	const detailsLinkRef = useRef( null );
 	const transferOwnershipRef = useRef( null );
 	const transferredRef = useRef( false );
+	// The server decides; an older one sends no answer, so only the owner is offered it, as before.
+	const canOfferTransfer = Boolean( viewer ) && ( canChangeOwner ?? viewer.isOwner );
 	const confirmTriggerRef = useRef( null );
 	const disconnectAccountRef = useRef( null );
 
@@ -1659,7 +1666,7 @@ function ExpandedDetails( {
 									// The links right-align themselves; an alignment prop here would fight the mobile reset.
 									VStack,
 									{ spacing: 1 },
-									viewer.isOwner
+									canOfferTransfer
 										? createElement(
 												Button,
 												{
@@ -1821,10 +1828,12 @@ function ExpandedDetails( {
 						setIsDisconnectUserOpen( false );
 						focusWhenReady( disconnectAccountRef.current );
 					},
-					onTransferOwnership: () => {
-						setIsDisconnectUserOpen( false );
-						setIsTransferOpen( true );
-					},
+					onTransferOwnership: canOfferTransfer
+						? () => {
+								setIsDisconnectUserOpen( false );
+								setIsTransferOpen( true );
+							}
+						: undefined,
 				} )
 			: null,
 		isTransferOpen

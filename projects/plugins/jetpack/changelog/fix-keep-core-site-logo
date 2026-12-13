@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Uninstall: Keep the site logo when Jetpack is deleted or when its options are reset.

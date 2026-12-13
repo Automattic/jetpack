@@ -6,7 +6,7 @@
 # Versions of tools to use in CI.
 PHP_VERSION=8.4
 COMPOSER_VERSION=2.11.1
-NODE_VERSION=24.15.0
+NODE_VERSION=24.20.0
 PNPM_VERSION=12.22.0
 
 # Other useful version numbers.

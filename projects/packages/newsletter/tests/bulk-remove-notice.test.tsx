@@ -8,23 +8,18 @@ const now = () => Math.floor( Date.now() / 1000 );
 const buildJob = ( overrides: Partial< BulkRemoveJob > = {} ): BulkRemoveJob =>
 	( {
 		id: 7,
-		blog_id: 1,
 		status: 'removing',
 		stalled: false,
 		filters: [ 'all' ],
 		search: '',
-		cancel_paid: true,
-		created_at: now() - 60,
 		updated_at: now(),
 		finished_at: null,
 		total: 15000,
 		processed: 6000,
 		removed: 6000,
 		failed: 0,
-		skipped_paid: 0,
 		counts_before: null,
 		counts_after: null,
-		has_backup: true,
 		...overrides,
 	} ) as BulkRemoveJob;
 
@@ -34,13 +29,13 @@ beforeEach( () => {
 
 describe( 'BulkRemoveNotice', () => {
 	it( 'shows nothing without a job', () => {
-		const { container } = render( <BulkRemoveNotice job={ null } /> );
+		const { container } = render( <BulkRemoveNotice enabled={ false } job={ null } /> );
 
 		expect( container ).toBeEmptyDOMElement();
 	} );
 
 	it( 'shows progress while removing', () => {
-		render( <BulkRemoveNotice job={ buildJob() } /> );
+		render( <BulkRemoveNotice enabled={ false } job={ buildJob() } /> );
 
 		expect(
 			screen.getByText(
@@ -53,6 +48,7 @@ describe( 'BulkRemoveNotice', () => {
 	it( 'says "matching" for a filtered removal, and that the backup comes first', () => {
 		render(
 			<BulkRemoveNotice
+				enabled={ false }
 				job={ buildJob( { status: 'backing_up', filters: [ 'free' ], total: 1200, processed: 0 } ) }
 			/>
 		);
@@ -68,9 +64,9 @@ describe( 'BulkRemoveNotice', () => {
 			removed: 14998,
 			failed: 2,
 			finished_at: now() - 30,
-			counts_after: { total: 2, wpcom: 0, email: 2, pending: 0, paid: 0 },
+			counts_after: { total: 2 },
 		} );
-		const { rerender } = render( <BulkRemoveNotice job={ job } /> );
+		const { rerender } = render( <BulkRemoveNotice enabled={ false } job={ job } /> );
 
 		expect(
 			screen.getByText(
@@ -79,19 +75,20 @@ describe( 'BulkRemoveNotice', () => {
 		).toBeInTheDocument();
 
 		fireEvent.click( screen.getByRole( 'button' ) );
-		rerender( <BulkRemoveNotice job={ job } /> );
+		rerender( <BulkRemoveNotice enabled={ false } job={ job } /> );
 		expect( screen.queryByText( /Removed 14,998/ ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'says the list is empty after removing everyone', () => {
 		render(
 			<BulkRemoveNotice
+				enabled={ false }
 				job={ buildJob( {
 					status: 'done',
 					processed: 15000,
 					removed: 15000,
 					finished_at: now(),
-					counts_after: { total: 0, wpcom: 0, email: 0, pending: 0, paid: 0 },
+					counts_after: { total: 0 },
 				} ) }
 			/>
 		);
@@ -132,7 +129,10 @@ describe( 'BulkRemoveNotice', () => {
 
 	it( 'hides a removal that finished more than a day ago', () => {
 		const { container } = render(
-			<BulkRemoveNotice job={ buildJob( { status: 'done', finished_at: now() - 2 * 86400 } ) } />
+			<BulkRemoveNotice
+				enabled={ false }
+				job={ buildJob( { status: 'done', finished_at: now() - 2 * 86400 } ) }
+			/>
 		);
 
 		expect( container ).toBeEmptyDOMElement();

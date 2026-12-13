@@ -122,7 +122,7 @@ class Post_Fields_Handler implements Proposal_Handler {
 				/**
 				 * Filters the warning returned to the agent when sanitizing changed its proposed content.
 				 *
-				 * @since $$next-version$$
+				 * @since 6.12.0
 				 *
 				 * @param array|null $warning   Warning to return, or null for none.
 				 * @param string     $submitted Content as the agent sent it.

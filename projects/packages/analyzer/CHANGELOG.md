@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.1] - 2026-12-11
+### Changed
+- Internal updates.
+
 ## [4.0.0] - 2026-10-15
 ### Changed
 - CSV export will now handle `\"` sequences per RFC 4180. [#51572]
@@ -132,6 +136,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Jetpack code analyzer
 
+[4.0.1]: https://github.com/Automattic/jetpack-analyzer/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/Automattic/jetpack-analyzer/compare/v3.0.2...v4.0.0
 [3.0.2]: https://github.com/Automattic/jetpack-analyzer/compare/v3.0.1...v3.0.2
 [3.0.1]: https://github.com/Automattic/jetpack-analyzer/compare/v3.0.0...v3.0.1

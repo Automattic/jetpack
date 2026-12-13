@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Check media with no recorded file size against each network's limits, instead of asking to upload it again.

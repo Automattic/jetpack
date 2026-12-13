@@ -104,9 +104,9 @@ final class File_Paths extends Cacheable {
 	/**
 	 * Find the stored list holding exactly these paths, by the ID built from them, their newest modification time and the current cache buster.
 	 *
-	 * @param string[] $paths        File paths in list order.
-	 * @param int      $mtime        Newest modification time of the files.
-	 * @param int      $cache_buster Current cache buster.
+	 * @param string[]   $paths        File paths in list order.
+	 * @param int        $mtime        Newest modification time of the files.
+	 * @param int|string $cache_buster Current cache buster.
 	 *
 	 * @return self|null
 	 */
