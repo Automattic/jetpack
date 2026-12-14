@@ -56,6 +56,48 @@ describe( 'Subscribe confirmation toast', () => {
 		);
 	} );
 
+	it( 'cleans the URL before DOMContentLoaded so scripts saving location.href get the clean URL', () => {
+		const readyState = jest.spyOn( document, 'readyState', 'get' ).mockReturnValue( 'loading' );
+
+		loadToastScript();
+
+		expect( window.location.search ).toBe( '?a&q=hello%20world' );
+		expect( screen.getByRole( 'status' ) ).toBeEmptyDOMElement();
+
+		readyState.mockReturnValue( 'interactive' );
+		document.dispatchEvent( new Event( 'DOMContentLoaded' ) );
+		jest.advanceTimersByTime( 0 );
+
+		expect( screen.getByRole( 'status' ) ).toHaveTextContent(
+			"You're now subscribed to Test Site"
+		);
+	} );
+
+	it( 'waits for a background tab to become visible before starting the auto-hide timer', () => {
+		const visibility = jest.spyOn( document, 'visibilityState', 'get' ).mockReturnValue( 'hidden' );
+		loadToastScript();
+
+		jest.advanceTimersByTime( 10000 );
+		expect( screen.getByRole( 'status' ) ).toBeInTheDocument();
+
+		visibility.mockReturnValue( 'visible' );
+		document.dispatchEvent( new Event( 'visibilitychange' ) );
+		jest.advanceTimersByTime( 3000 );
+
+		visibility.mockReturnValue( 'hidden' );
+		document.dispatchEvent( new Event( 'visibilitychange' ) );
+		jest.advanceTimersByTime( 10000 );
+		expect( screen.getByRole( 'status' ) ).toBeInTheDocument();
+
+		visibility.mockReturnValue( 'visible' );
+		document.dispatchEvent( new Event( 'visibilitychange' ) );
+		jest.advanceTimersByTime( 1999 );
+		expect( screen.getByRole( 'status' ) ).toBeInTheDocument();
+
+		jest.advanceTimersByTime( 1 + 250 );
+		expect( screen.queryByRole( 'status' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'removes cached toast markup when the URL has no blogsub=confirmed', () => {
 		window.history.replaceState( {}, '', '/hello-world/?blogsub=confirming' );
 

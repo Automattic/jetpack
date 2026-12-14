@@ -17,7 +17,24 @@ use PHPUnit\Framework\Attributes\DataProvider;
 class Jetpack_Subscribe_Confirmation_Toast_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
+	/**
+	 * Request URI before each test.
+	 *
+	 * @var string|null
+	 */
+	private $request_uri;
+
+	public function set_up() {
+		parent::set_up();
+		$this->request_uri = $_SERVER['REQUEST_URI'] ?? null;
+	}
+
 	public function tear_down() {
+		if ( null === $this->request_uri ) {
+			unset( $_SERVER['REQUEST_URI'] );
+		} else {
+			$_SERVER['REQUEST_URI'] = $this->request_uri;
+		}
 		wp_dequeue_style( 'jetpack-subscribe-confirmation-toast' );
 		wp_dequeue_script( 'jetpack-subscribe-confirmation-toast' );
 		parent::tear_down();
@@ -119,6 +136,51 @@ class Jetpack_Subscribe_Confirmation_Toast_Test extends WP_UnitTestCase {
 				false,
 			),
 			'wp-admin screen'         => array( array( 'blogsub' => 'confirmed' ), true ),
+		);
+	}
+
+	public function test_pagination_links_drop_blogsub() {
+		$_GET['blogsub']        = 'confirmed';
+		$_GET['utm_source']     = 'email';
+		$_SERVER['REQUEST_URI'] = '/?utm_source=email&blogsub=confirmed&q=a%20b';
+
+		Jetpack_Subscribe_Confirmation_Toast::init()->strip_blogsub_from_request_uri();
+		$next_page = get_pagenum_link( 2 );
+
+		$this->assertSame( '/?utm_source=email&q=a%20b', $_SERVER['REQUEST_URI'] );
+		$this->assertStringNotContainsString( 'blogsub', $next_page );
+		$this->assertStringContainsString( 'utm_source=email', $next_page );
+		$this->assertSame( 'confirmed', $_GET['blogsub'] );
+	}
+
+	public function test_request_uri_untouched_when_toast_not_shown() {
+		$_GET['blogsub']        = 'confirming';
+		$_SERVER['REQUEST_URI'] = '/?blogsub=confirming';
+
+		Jetpack_Subscribe_Confirmation_Toast::init()->strip_blogsub_from_request_uri();
+
+		$this->assertSame( '/?blogsub=confirming', $_SERVER['REQUEST_URI'] );
+	}
+
+	/**
+	 * @dataProvider provide_uris
+	 *
+	 * @param string $uri      Request URI.
+	 * @param string $expected URI without blogsub.
+	 */
+	#[DataProvider( 'provide_uris' )]
+	public function test_remove_blogsub_query_arg( $uri, $expected ) {
+		$this->assertSame( $expected, Jetpack_Subscribe_Confirmation_Toast::remove_blogsub_query_arg( $uri ) );
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function provide_uris() {
+		return array(
+			'only blogsub'             => array( '/post/?blogsub=confirmed', '/post/' ),
+			'keeps other params as-is' => array( '/?a&blogsub=confirming&tags[]=x%20y&blogsub=confirmed', '/?a&tags[]=x%20y' ),
+			'no query string'          => array( '/post/', '/post/' ),
 		);
 	}
 

@@ -42,6 +42,16 @@
 		);
 	}
 
+	// Clean the URL before DOMContentLoaded, when Infinite Scroll saves window.location.href.
+	const isConfirmed = hasConfirmedQueryParam();
+	if ( isConfirmed ) {
+		cleanQueryParam();
+	}
+
+	function isPageHidden() {
+		return document.visibilityState === 'hidden';
+	}
+
 	function init() {
 		const toast = document.querySelector( '.jetpack-subscribe-confirmation-toast' );
 		if ( ! toast ) {
@@ -49,14 +59,12 @@
 		}
 
 		// Guard against page caches that ignore query strings and serve cached toast markup.
-		if ( ! hasConfirmedQueryParam() ) {
+		if ( ! isConfirmed ) {
 			if ( toast.parentNode ) {
 				toast.parentNode.removeChild( toast );
 			}
 			return;
 		}
-
-		cleanQueryParam();
 
 		const button = toast.querySelector( '.jetpack-subscribe-confirmation-toast__button' );
 		const liveRegion = toast.querySelector( '.jetpack-subscribe-confirmation-toast__live-region' );
@@ -88,6 +96,7 @@
 				announceTimer = null;
 			}
 			window.removeEventListener( 'keydown', onKeyDown );
+			document.removeEventListener( 'visibilitychange', onVisibilityChange );
 			if ( toast.parentNode ) {
 				toast.parentNode.removeChild( toast );
 			}
@@ -116,7 +125,8 @@
 		}
 
 		function startTimer() {
-			if ( fading || isHovered || isFocused || autoHideTimer ) {
+			// Wait while the tab is in the background, e.g. a confirmation link opened in a new tab.
+			if ( fading || isHovered || isFocused || autoHideTimer || isPageHidden() ) {
 				return;
 			}
 			timerStartedAt = Date.now();
@@ -137,6 +147,14 @@
 		function onKeyDown( event ) {
 			if ( event.key === 'Escape' ) {
 				dismiss( true );
+			}
+		}
+
+		function onVisibilityChange() {
+			if ( isPageHidden() ) {
+				pauseTimer();
+			} else {
+				startTimer();
 			}
 		}
 
@@ -171,6 +189,7 @@
 		} );
 
 		window.addEventListener( 'keydown', onKeyDown );
+		document.addEventListener( 'visibilitychange', onVisibilityChange );
 		startTimer();
 	}
 

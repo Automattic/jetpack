@@ -50,7 +50,53 @@ class Jetpack_Subscribe_Confirmation_Toast {
 	 */
 	public function __construct() {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		// After redirect_canonical(), so canonical redirects still see the original URL.
+		add_action( 'template_redirect', array( $this, 'strip_blogsub_from_request_uri' ), 99 );
 		add_action( 'wp_footer', array( $this, 'render_toast' ) );
+	}
+
+	/**
+	 * Remove `blogsub` from the request URI before the template renders.
+	 *
+	 * Pagination links (`get_pagenum_link()`) and Infinite Scroll's history parameters copy the current
+	 * query string, so a "next page" link would otherwise carry `blogsub=confirmed` and show the toast
+	 * again. `$_GET['blogsub']` is left alone so the toast still renders.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return void
+	 */
+	public function strip_blogsub_from_request_uri() {
+		if ( ! $this->should_show_toast() || ! isset( $_SERVER['REQUEST_URI'] ) || ! is_string( $_SERVER['REQUEST_URI'] ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Only the blogsub pair is removed; the rest stays as received.
+		$_SERVER['REQUEST_URI'] = self::remove_blogsub_query_arg( $_SERVER['REQUEST_URI'] );
+	}
+
+	/**
+	 * Remove every `blogsub` parameter from a URI without re-encoding the others, unlike `remove_query_arg()`.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $uri Request URI, e.g. `/page/?utm_source=x&blogsub=confirmed`.
+	 * @return string
+	 */
+	public static function remove_blogsub_query_arg( $uri ) {
+		$parts = explode( '?', $uri, 2 );
+		if ( ! isset( $parts[1] ) ) {
+			return $uri;
+		}
+
+		$kept = array_filter(
+			explode( '&', $parts[1] ),
+			static function ( $part ) {
+				return '' !== $part && 'blogsub' !== rawurldecode( explode( '=', $part, 2 )[0] );
+			}
+		);
+
+		return $kept ? $parts[0] . '?' . implode( '&', $kept ) : $parts[0];
 	}
 
 	/**
