@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: Add tests for saving the subscribe form rules through the settings endpoints.
+
+

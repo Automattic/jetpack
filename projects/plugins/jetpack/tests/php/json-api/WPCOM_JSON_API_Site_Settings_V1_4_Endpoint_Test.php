@@ -315,6 +315,50 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Data provider for subscribe form rules the endpoint must reject.
+	 *
+	 * @return array<string,array{string,array}> [ $setting_name, $rules ]
+	 */
+	public static function invalid_subscribe_form_rules() {
+		return array(
+			'overlay with both triggers off'        => array( 'jetpack_subscribe_overlay_rules', array( 'delay' => '' ) ),
+			'pop-up with an unknown wait'           => array( 'jetpack_subscribe_modal_rules', array( 'dismiss_wait' => 'year' ) ),
+			'floating button on a private taxonomy' => array(
+				'jetpack_subscribe_floating_button_rules',
+				array(
+					'terms' => array(
+						array(
+							'taxonomy' => 'nav_menu',
+							'mode'     => 'include',
+							'ids'      => array( 1 ),
+						),
+					),
+				),
+			),
+		);
+	}
+
+	/**
+	 * Invalid subscribe form rules are rejected with a 400 without changing the saved rules.
+	 *
+	 * @dataProvider invalid_subscribe_form_rules
+	 *
+	 * @param string $setting_name The rules option.
+	 * @param array  $rules        The posted rules.
+	 */
+	#[DataProvider( 'invalid_subscribe_form_rules' )]
+	public function test_post_rejects_invalid_subscribe_form_rules( $setting_name, $rules ) {
+		$saved = get_option( $setting_name );
+
+		$response = $this->make_post_request( wp_json_encode( array( $setting_name => $rules ), JSON_UNESCAPED_SLASHES ) );
+
+		$this->assertWPError( $response );
+		$this->assertSame( 'invalid_param', $response->get_error_code() );
+		$this->assertSame( 400, $response->get_error_data() );
+		$this->assertSame( $saved, get_option( $setting_name ) );
+	}
+
+	/**
 	 * Test POST `sites/%s/settings` turns on the AI Launchpad.
 	 */
 	public function test_post_turns_on_the_ai_launchpad() {
