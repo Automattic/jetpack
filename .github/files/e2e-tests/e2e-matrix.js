@@ -42,6 +42,8 @@ const projects = [
 		path: 'projects/plugins/jetpack/tests/e2e',
 		testScript: 'test:admin-shell:ci',
 		testArgs: [],
+		// It tests localhost with a stubbed connection, so a tunnel outage shouldn't fail it.
+		noTunnel: true,
 		targets: [ 'plugins/jetpack' ],
 		buildGroup: 'jetpack-core',
 		// One job per browser wherever `browsers` isn't set below: all three don't fit in one job's time limit.
