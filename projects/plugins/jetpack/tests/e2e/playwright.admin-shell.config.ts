@@ -43,6 +43,8 @@ const browsers = [
 	{ name: 'firefox', use: devices[ 'Desktop Firefox' ] },
 	{ name: 'webkit', use: devices[ 'Desktop Safari' ] },
 ].filter( browser => browserNames.includes( browser.name ) );
+// The login setup runs in the first of them, since no other browser may be installed.
+const loginUse = browsers[ 0 ]?.use;
 
 // ADMIN_SHELL_SMOKE=1 runs only the tests tagged @smoke; the login setup always runs.
 const smoke = process.env.ADMIN_SHELL_SMOKE === '1' ? { grep: /@smoke/ } : {};
@@ -78,7 +80,7 @@ export default defineConfig( {
 			testMatch: 'auth.setup.ts',
 			grepInvert: /standalone-only/,
 			retries: 2,
-			use: { baseURL: onUrl },
+			use: { ...loginUse, baseURL: onUrl },
 		},
 		// Its own login, so a standalone-only run needs no shell-on site.
 		{
@@ -86,6 +88,7 @@ export default defineConfig( {
 			testMatch: 'auth.setup.ts',
 			grep: /standalone-only/,
 			retries: 2,
+			use: loginUse,
 		},
 		/* Chromium only: it checks the server, not the browser. Do not move below the shell-on projects, whose
 		 * own hovers and page loads could already have saved what it looks for. */
