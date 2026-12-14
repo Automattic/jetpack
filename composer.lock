@@ -1124,16 +1124,16 @@
         },
         {
             "name": "php-stubs/wordpress-stubs",
-            "version": "v7.1.2",
+            "version": "v7.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/php-stubs/wordpress-stubs.git",
-                "reference": "6926c5156431a3ff909d43faa16a92a0bc0c2428"
+                "reference": "7fce0b4809fc0e286064a9c6cb995dcd6817fdaa"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/php-stubs/wordpress-stubs/zipball/6926c5156431a3ff909d43faa16a92a0bc0c2428",
-                "reference": "6926c5156431a3ff909d43faa16a92a0bc0c2428",
+                "url": "https://api.github.com/repos/php-stubs/wordpress-stubs/zipball/7fce0b4809fc0e286064a9c6cb995dcd6817fdaa",
+                "reference": "7fce0b4809fc0e286064a9c6cb995dcd6817fdaa",
                 "shasum": ""
             },
             "conflict": {
@@ -1145,6 +1145,7 @@
                 "php": "^7.4 || ^8.0",
                 "php-stubs/generator": "^0.9",
                 "phpdocumentor/reflection-docblock": "^6.0",
+                "phpstan/phpdoc-parser": "^2.3",
                 "phpstan/phpstan": "^2.2",
                 "phpunit/phpunit": "^9.5",
                 "symfony/polyfill-php80": "*",
@@ -1170,23 +1171,23 @@
             ],
             "support": {
                 "issues": "https://github.com/php-stubs/wordpress-stubs/issues",
-                "source": "https://github.com/php-stubs/wordpress-stubs/tree/v7.1.2"
+                "source": "https://github.com/php-stubs/wordpress-stubs/tree/v7.2.0"
             },
-            "time": "2026-10-06T06:59:21+00:00",
-            "published-time": "2026-10-06T07:32:21+00:00"
+            "time": "2026-12-08T18:51:28+00:00",
+            "published-time": "2026-12-08T18:55:17+00:00"
         },
         {
             "name": "php-stubs/wordpress-tests-stubs",
-            "version": "v7.1.0",
+            "version": "v7.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/php-stubs/wordpress-tests-stubs.git",
-                "reference": "a4e8d3865a64ee9dbcc5c697e02b221c9e0317b0"
+                "reference": "bd01397b44472e1fc0082f33216e9848ccef3f1a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/php-stubs/wordpress-tests-stubs/zipball/a4e8d3865a64ee9dbcc5c697e02b221c9e0317b0",
-                "reference": "a4e8d3865a64ee9dbcc5c697e02b221c9e0317b0",
+                "url": "https://api.github.com/repos/php-stubs/wordpress-tests-stubs/zipball/bd01397b44472e1fc0082f33216e9848ccef3f1a",
+                "reference": "bd01397b44472e1fc0082f33216e9848ccef3f1a",
                 "shasum": ""
             },
             "require-dev": {
@@ -1211,10 +1212,10 @@
             ],
             "support": {
                 "issues": "https://github.com/php-stubs/wordpress-tests-stubs/issues",
-                "source": "https://github.com/php-stubs/wordpress-tests-stubs/tree/v7.1.0"
+                "source": "https://github.com/php-stubs/wordpress-tests-stubs/tree/v7.2.0"
             },
-            "time": "2026-08-20T07:25:45+00:00",
-            "published-time": "2026-08-20T07:26:08+00:00"
+            "time": "2026-12-08T21:40:13+00:00",
+            "published-time": "2026-12-09T08:44:54+00:00"
         },
         {
             "name": "php-stubs/wp-cli-stubs",

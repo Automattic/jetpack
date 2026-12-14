@@ -1,4 +1,4 @@
-import { getCsvDownloadUrl } from '../_inc/subscribers/components/header-actions';
+import { getCsvDownloadUrl } from '../_inc/subscribers/lib/csv-export';
 
 /**
  * Query parameters of a built CSV download URL.
