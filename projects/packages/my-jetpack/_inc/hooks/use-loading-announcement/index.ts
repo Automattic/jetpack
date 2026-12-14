@@ -23,15 +23,27 @@ export default function useLoadingAnnouncement( isBusy: boolean, isActing: boole
 		if ( ! isBusy ) {
 			return;
 		}
-		const timer = setTimeout(
-			() => setIsAnnounced( ! isOffScreen() ),
-			hasSwitchedPage() ? SLOW_LOAD : 0
-		);
+		let timer: ReturnType< typeof setTimeout >;
+		const announce = () => {
+			if ( isOffScreen() ) {
+				timer = setTimeout( announce, SLOW_LOAD );
+			} else {
+				setIsAnnounced( true );
+			}
+		};
+		timer = setTimeout( announce, hasSwitchedPage() ? SLOW_LOAD : 0 );
 		return () => {
 			clearTimeout( timer );
 			setIsAnnounced( false );
 		};
 	}, [ isBusy ] );
+
+	// Kept while the button stays busy, so the refetch after an action isn't announced again.
+	useEffect( () => {
+		if ( isActing ) {
+			setIsAnnounced( true );
+		}
+	}, [ isActing ] );
 
 	return isActing || isAnnounced ? __( 'Loading…', 'jetpack-my-jetpack' ) : '';
 }

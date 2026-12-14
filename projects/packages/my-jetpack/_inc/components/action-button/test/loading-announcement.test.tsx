@@ -42,7 +42,8 @@ const FORMS = '<div data-shell-page="jetpack-forms-responses-wp-admin"></div>';
 const MY_JETPACK = '<div data-shell-page="my-jetpack"></div>';
 const MY_JETPACK_HIDDEN = '<div data-shell-page="my-jetpack" inert></div>';
 
-const renderButton = () => render( <ActionButton slug="stats" tracksIdentifier="test_card" /> );
+const button = () => <ActionButton slug="stats" tracksIdentifier="test_card" />;
+const renderButton = () => render( button() );
 const wait = ( ms: number ) => act( () => jest.advanceTimersByTime( ms ) );
 
 describe( 'the loading announcement of a product button', () => {
@@ -78,7 +79,7 @@ describe( 'the loading announcement of a product button', () => {
 		const { rerender } = renderButton();
 		wait( 1000 );
 		mockProduct.isLoading = false;
-		rerender( <ActionButton slug="stats" tracksIdentifier="test_card" /> );
+		rerender( button() );
 		wait( 10000 );
 
 		expect( speak ).not.toHaveBeenCalled();
@@ -106,6 +107,30 @@ describe( 'the loading announcement of a product button', () => {
 		mockActivation.isPending = true;
 		renderButton();
 		wait( 0 );
+
+		expect( speak ).toHaveBeenCalledWith( 'Loading…' );
+	} );
+
+	it( 'is spoken once for an activation whose refetch is slow', () => {
+		shell.innerHTML = FORMS + MY_JETPACK;
+		mockProduct.isLoading = false;
+		mockActivation.isPending = true;
+		const { rerender } = renderButton();
+		wait( 1000 );
+		mockProduct.isLoading = true;
+		mockActivation.isPending = false;
+		rerender( button() );
+		wait( 10000 );
+
+		expect( speak ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'is spoken for a slow load the user comes back to', () => {
+		shell.innerHTML = MY_JETPACK_HIDDEN + FORMS;
+		renderButton();
+		wait( 4000 );
+		shell.innerHTML = MY_JETPACK + FORMS;
+		wait( 3000 );
 
 		expect( speak ).toHaveBeenCalledWith( 'Loading…' );
 	} );
