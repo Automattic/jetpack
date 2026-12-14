@@ -30,8 +30,10 @@ for module in contact-form podcast; do
 done
 
 STATUS=0
-# A 4-core runner: the browsers and the site share it.
-export PLAYWRIGHT_WORKERS=${PLAYWRIGHT_WORKERS:-4}
+# A 4-core runner: the browsers and the site share it. With four WebKit workers, CI runners shut down mid-run.
+WORKERS=4
+[[ " ${BROWSERS[*]} " == *" webkit "* ]] && WORKERS=2
+export PLAYWRIGHT_WORKERS=${PLAYWRIGHT_WORKERS:-$WORKERS}
 
 echo "::group::Shell on"
 "${WP[@]}" plugin activate e2e-admin-shell || exit 1
