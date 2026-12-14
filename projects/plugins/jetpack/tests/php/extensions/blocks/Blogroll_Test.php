@@ -242,6 +242,8 @@ class Blogroll_Test extends \WP_UnitTestCase {
 	#[DataProvider( 'provide_gated_posts' )]
 	public function test_gated_content( $access, $content, $expected ) {
 		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+		// Cached by post ID, which can repeat across tests and bring an earlier post's access level.
+		\Jetpack_Memberships::clear_post_access_level_cache();
 		add_filter( 'the_content', 'Automattic\Jetpack\Extensions\Subscriptions\add_paywall', 8 );
 
 		$pattern_id = self::factory()->post->create(

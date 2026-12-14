@@ -96,4 +96,16 @@ describe( 'ModernNavigationProvider', () => {
 	it( 'offers the same destination as an href', () => {
 		expect( renderNavigation().result.current.settingsHref ).toContain( 'p=%2F%3Ftab%3Dsettings' );
 	} );
+
+	it( "links to Boost's Settings when Boost first mounts while another dashboard shows", () => {
+		window.history.replaceState(
+			null,
+			'',
+			'http://localhost/wp-admin/admin.php?page=jetpack-social&p=%2Fx'
+		);
+
+		expect( renderNavigation().result.current.settingsHref ).toBe(
+			`${ BASE_URL }&p=%2F%3Ftab%3Dsettings`
+		);
+	} );
 } );
