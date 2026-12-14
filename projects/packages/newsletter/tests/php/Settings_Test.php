@@ -100,6 +100,7 @@ class Settings_Test extends BaseTestCase {
 		remove_all_filters( 'home_url' );
 		remove_all_filters( 'jetpack_feature_flag_enabled' );
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Settings::OVERVIEW_FEATURE_FLAG );
+		remove_all_filters( 'jetpack_feature_flag_enabled_' . Settings::FORM_RULES_FEATURE_FLAG );
 		Feature_Flags::reset();
 
 		// Dequeue any scripts that may have leaked into globals during the test.
@@ -352,6 +353,17 @@ class Settings_Test extends BaseTestCase {
 		$data = ( new Settings() )->add_script_data( array() );
 
 		$this->assertTrue( $data['newsletter']['overviewEnabled'] );
+	}
+
+	/**
+	 * The "Edit rules" links stay hidden until the flag is turned on.
+	 */
+	public function test_add_script_data_exposes_form_rules_off_by_default_and_on_when_forced() {
+		Settings::register_feature_flags();
+		$this->assertFalse( ( new Settings() )->add_script_data( array() )['newsletter']['formRulesEnabled'] );
+
+		add_filter( 'jetpack_feature_flag_enabled_' . Settings::FORM_RULES_FEATURE_FLAG, '__return_true' );
+		$this->assertTrue( ( new Settings() )->add_script_data( array() )['newsletter']['formRulesEnabled'] );
 	}
 
 	/**
