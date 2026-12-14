@@ -49,6 +49,29 @@
 	width: 100%;
 }
 
+/* Same #86829 fade / double-line override as report-records-table. */
+.root :global(.dataviews-view-table tr)::before,
+.root :global(.dataviews-view-table tr)::after {
+	content: none;
+	display: none;
+}
+
+.root :global(.dataviews-view-table tbody tr > *) {
+	background-image: none;
+}
+
+.root :global(.dataviews-view-table tbody tr) {
+	border-top-color: var(--wpds-color-stroke-surface-neutral-weak);
+}
+
+.root :global(.dataviews-view-table tr > :first-child) {
+	padding-inline-start: var(--wpds-dimension-padding-2xl);
+}
+
+.root :global(.dataviews-view-table tr > :last-child) {
+	padding-inline-end: var(--wpds-dimension-padding-2xl);
+}
+
 /* The padding puts a wrapped title's first line where DataViews centers a
    one-line title, level with the other columns' values. */
 .titleContent {
