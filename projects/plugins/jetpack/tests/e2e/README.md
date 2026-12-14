@@ -170,9 +170,9 @@ The full suite opens only the dashboards in `helpers/admin-shell-helper.ts` that
 
 Every other run uses the whole suite:
 
-- Each push to `jetpack-production` trunk runs it in Chromium, against WordPress latest. Its release branches and tags use all three browsers, on WordPress latest and the minimum supported version.
-- A daily scheduled run builds monorepo trunk (not the mirror's full production build) and runs only this suite, in all three browsers, on both WordPress versions. New pushes can't cancel it. Failures go to Slack through the same notification job as the mirror runs.
-- Manual runs use all three browsers, on one WordPress version.
+- Each push to `jetpack-production` trunk runs it in Chromium, against WordPress latest. Its release branches and tags use all three browsers, in a job each, on WordPress latest and the minimum supported version.
+- A daily scheduled run builds monorepo trunk (not the mirror's full production build) and runs only this suite, in all three browsers, in a job each, on both WordPress versions. New pushes can't cancel it. Failures go to Slack through the same notification job as the mirror runs.
+- Manual runs use all three browsers, in a job each, on one WordPress version.
 
 Known bugs are `test.fail()` with a reason, so a fix shows up as an unexpected pass: remove the marker in the same PR. Intermittent bugs can't use `test.fail()`. Wrap those tests in `intermittentSpikeBug()`, which adds the `intermittent spike bug` annotation and the only retries in the config, so they report as flaky and anything else that fails intermittently still fails.
 

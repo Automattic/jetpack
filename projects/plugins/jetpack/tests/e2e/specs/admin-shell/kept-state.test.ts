@@ -67,7 +67,7 @@ test.describe( 'Admin shell: state survives a round trip', () => {
 			.getByRole( 'tab', { name: 'Settings', exact: true } )
 			.filter( { visible: true } );
 		// Development React loads the settings twice, and a late answer would replace the edit.
-		await Promise.all( [ waitForQuiet( page, 8000 ), settings.click() ] );
+		await Promise.all( [ waitForQuiet( page ), settings.click() ] );
 		const form = page.getByRole( 'form', { name: 'Sender settings' } );
 		const sender = form.getByRole( 'textbox', { name: 'Sender name' } );
 		const save = form.getByRole( 'button', { name: 'Save', exact: true } );
@@ -86,7 +86,7 @@ test.describe( 'Admin shell: state survives a round trip', () => {
 		await page.setViewportSize( { width: 1280, height: 500 } );
 		await openMember( page, 'my-jetpack' );
 		// Late cards above the fold would shift a scroll position set now (scroll anchoring).
-		await waitForQuiet( page, 8000 );
+		await waitForQuiet( page );
 		// Playwright scrolls a link out from under the fixed admin bar before clicking it, moving the page.
 		const belowAdminBar = await menuLink( page, FORMS ).evaluate(
 			a =>

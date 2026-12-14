@@ -29,9 +29,6 @@ import {
 const MJ = 'my-jetpack';
 const FORMS = 'jetpack-forms-responses-wp-admin';
 
-// Widgets such as My Jetpack's stats cards render well after the heading; wait at most this long.
-const AXE_SETTLE_MS = 8000;
-
 const back = ( page: Page, slug: string ) =>
 	withinDocument( page, `Back to ${ slug }`, async () => {
 		await page.goBack();
@@ -215,7 +212,7 @@ test.describe( 'Admin shell: accessibility of in-shell navigation', () => {
 		const baseline: Record< string, Record< string, string[] > > = {};
 		for ( const slug of [ FORMS, MJ ] ) {
 			await openMember( page, slug );
-			await waitForQuiet( page, AXE_SETTLE_MS );
+			await waitForQuiet( page );
 			baseline[ slug ] = await axeViolations( page );
 			test.info().annotations.push( {
 				type: 'axe on full load',
@@ -223,13 +220,13 @@ test.describe( 'Admin shell: accessibility of in-shell navigation', () => {
 			} );
 		}
 		await switchTo( page, FORMS );
-		await waitForQuiet( page, AXE_SETTLE_MS );
+		await waitForQuiet( page );
 		expect(
 			await newViolations( page, baseline[ FORMS ] ),
 			'new after switching to Forms'
 		).toEqual( {} );
 		await switchTo( page, MJ );
-		await waitForQuiet( page, AXE_SETTLE_MS );
+		await waitForQuiet( page );
 		expect( await newViolations( page, baseline[ MJ ] ), 'new after switching back' ).toEqual( {} );
 	} );
 

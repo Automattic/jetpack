@@ -656,10 +656,10 @@ export async function settle( page: Page, ms: number ): Promise< void > {
  * Wait until the page has gone `quietMs` with no DOM change and no request in flight, or `maxMs` passes.
  *
  * @param page    - Page under test.
- * @param maxMs   - Longest wait, as a fixed settle would use.
+ * @param maxMs   - Longest wait. A dashboard on a busy CI runner can take well over 10 seconds.
  * @param quietMs - Quiet time that counts as settled.
  */
-export async function waitForQuiet( page: Page, maxMs: number, quietMs = 1000 ): Promise< void > {
+export async function waitForQuiet( page: Page, maxMs = 30000, quietMs = 1000 ): Promise< void > {
 	const inFlight = pageRequests.get( page );
 	if ( ! inFlight ) {
 		throw new Error( 'Call installShellProbe() before waitForQuiet().' );

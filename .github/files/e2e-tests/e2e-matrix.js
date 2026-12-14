@@ -44,6 +44,8 @@ const projects = [
 		testArgs: [],
 		targets: [ 'plugins/jetpack' ],
 		buildGroup: 'jetpack-core',
+		// One job per browser wherever `browsers` isn't set below: all three don't fit in one job's time limit.
+		browserJobs: [ 'chromium', 'firefox', 'webkit' ],
 		// On pull requests: WordPress latest only, and only the @smoke tests unless the PR itself changes one of these projects or files.
 		pullRequest: {
 			wpVersions: [ 'latest' ],
@@ -255,6 +257,28 @@ function directlyChangedProjects() {
 }
 
 /**
+ * Queue a project against one WordPress version, once per browser if it lists `browserJobs`.
+ *
+ * @param {object} project   - The project entry to queue.
+ * @param {string} wpVersion - WordPress version to run against.
+ */
+function pushEntries( project, wpVersion ) {
+	if ( ! project.browserJobs ) {
+		matrix.push( { ...project, wpVersion } );
+		return;
+	}
+	for ( const browser of project.browserJobs ) {
+		// Artifacts are named after the project, so each browser needs its own name.
+		matrix.push( {
+			...project,
+			project: `${ project.project } ${ browser }`,
+			wpVersion,
+			browsers: browser,
+		} );
+	}
+}
+
+/**
  * Queue a project against both the latest WordPress release and the oldest one we still support,
  * so a change that only breaks the minimum version is caught while it's still in review.
  *
@@ -262,7 +286,7 @@ function directlyChangedProjects() {
  */
 function pushBothVersions( project ) {
 	for ( const wpVersion of [ 'latest', minWpVersion() ] ) {
-		matrix.push( { ...project, wpVersion } );
+		pushEntries( project, wpVersion );
 	}
 }
 
@@ -327,7 +351,7 @@ switch ( process.env.GITHUB_EVENT_NAME ) {
 		}
 
 		for ( const project of projects ) {
-			matrix.push( { ...project, wpVersion } );
+			pushEntries( project, wpVersion );
 		}
 		break;
 	}
@@ -369,5 +393,7 @@ switch ( process.env.GITHUB_EVENT_NAME ) {
 
 // These are input for this script, not for the workflow.
 console.log(
-	JSON.stringify( matrix.map( ( { pullRequest, mirrorTrunk, scheduled, ...entry } ) => entry ) )
+	JSON.stringify(
+		matrix.map( ( { pullRequest, mirrorTrunk, scheduled, browserJobs, ...entry } ) => entry )
+	)
 );

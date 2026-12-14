@@ -173,8 +173,8 @@ jobs:
       # Used in tests for enhanced reporting of global projects. The WordPress version is part of the
       # name so the two runs of a project are distinguishable in the report.
       PROJECT_NAME: '${{ matrix.project }} WP ${{ matrix.wpVersion }}'
-      # Admin shell suite: every browser, unless e2e-matrix.js narrows it.
-      ADMIN_SHELL_BROWSERS: ${{ matrix.browsers || 'chromium,firefox,webkit' }}
+      # Set by e2e-matrix.js, for the admin shell suite only.
+      ADMIN_SHELL_BROWSERS: ${{ matrix.browsers }}
     strategy:
       fail-fast: false
       matrix:
