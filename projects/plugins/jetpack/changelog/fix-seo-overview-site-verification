@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-SEO: Show a site verified with Google or Bing as verified on the SEO dashboard's Overview.
+SEO: Show a saved verification code as set on the SEO dashboard's Overview without a page reload.
