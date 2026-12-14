@@ -416,6 +416,41 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 		$this->assertSame( $css, $result['css'] );
 	}
 
+	public function test_clear_discards_orphaned_css_transients_on_first_access() {
+		$storage  = new Critical_CSS_Storage();
+		$posts    = new Storage_Post_Type( 'css' );
+		$lcp      = new Storage_Post_Type( 'lcp' );
+		$key      = 'orphan_probe';
+		$external = wp_using_ext_object_cache();
+		wp_using_ext_object_cache( true );
+
+		try {
+			$storage->store_css( $key, '.old {}' );
+			$this->assertSame( '.old {}', $storage->get_css( array( $key ) )['css'] );
+			set_transient( 'jb_store_css_' . $key, 'legacy' );
+			set_transient( 'unrelated_' . $key, 'unrelated' );
+			$lcp->set( $key, 'lcp' );
+			$this->assertSame( 'lcp', $lcp->get( $key, false ) );
+
+			// Simulate an earlier release deleting the row while leaving its transients behind.
+			$id = $posts->get_post_by_name( $key )->ID;
+			unset( \WorDBless\Posts::init()->posts[ $id ] );
+			$storage->clear();
+
+			$this->assertFalse( $storage->get_css( array( $key ) ) );
+			$this->assertFalse( get_transient( self::transient_key( $key ) ) );
+			$this->assertFalse( get_transient( 'jb_store_css_' . $key ) );
+			$this->assertSame( 'lcp', $lcp->get( $key, false ) );
+			$this->assertSame( 'unrelated', get_transient( 'unrelated_' . $key ) );
+		} finally {
+			delete_transient( self::transient_key( $key ) );
+			delete_transient( 'jb_store_css_' . $key );
+			delete_transient( 'unrelated_' . $key );
+			$lcp->delete( $key );
+			wp_using_ext_object_cache( $external );
+		}
+	}
+
 	public function test_bulk_clear_allows_replacing_cached_css() {
 		$storage = new Storage_Post_Type( 'css' );
 		$key     = 'cornerstone_test';

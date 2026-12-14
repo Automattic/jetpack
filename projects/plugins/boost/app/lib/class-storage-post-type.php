@@ -198,6 +198,13 @@ class Storage_Post_Type {
 	public function get( $key, $default ) {
 		$cached = get_transient( $this->transient_key( $key ) );
 		if ( $cached ) {
+			// Earlier bulk clears could leave persistent transients after deleting their backing rows.
+			if ( wp_using_ext_object_cache() && ! $this->get_post_by_name( $key ) ) {
+				delete_transient( $this->transient_key( $key ) );
+				delete_transient( $this->post_type_slug() . '_' . $key );
+				return $default;
+			}
+
 			return $cached;
 		}
 
