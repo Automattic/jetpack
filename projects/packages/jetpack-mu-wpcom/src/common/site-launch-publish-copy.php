@@ -26,7 +26,7 @@ if ( ! function_exists( 'wpcom_site_launch_uses_publish_copy' ) ) {
 	 * Whether a site launch entry point says "Publish" instead of "Launch" for the current user.
 	 *
 	 * Call it only where an entry point renders: it assigns the user, and rendering is the exposure.
-	 * Code that runs on most requests, such as the launchpad task titles built on `init`, must use
+	 * Code that does not render an entry point, such as building the launchpad task lists, must use
 	 * wpcom_site_launch_peek_publish_copy() instead.
 	 *
 	 * @return bool
