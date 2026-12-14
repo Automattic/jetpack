@@ -13,6 +13,25 @@ const WPCOM_ICANN_NOTICE_DISMISSED    = 'wpcom_icann_notice_dismissed';
 const WPCOM_ICANN_NOTICE_DISMISS_FOR  = DAY_IN_SECONDS;
 
 /**
+ * The notice entry for a domain, or null when its contact email needs nothing.
+ *
+ * @param string $domain    Domain name.
+ * @param bool   $pending   Whether its contact verification is pending.
+ * @param bool   $suspended Whether it is suspended for lack of verification.
+ * @return array{domain:string,suspended:bool}|null
+ */
+function wpcom_icann_notice_entry( string $domain, bool $pending, bool $suspended ): ?array {
+	// Moving a domain can clear the pending flag of a domain that stays suspended.
+	if ( ! $pending && ! $suspended ) {
+		return null;
+	}
+	return array(
+		'domain'    => $domain,
+		'suspended' => $suspended,
+	);
+}
+
+/**
  * Keeps the domains the current user owns that still need their contact email verified.
  *
  * @param array<int,object> $domains Domain objects from /sites/{id}/domains (v1.2), requested as the current user.
@@ -24,13 +43,9 @@ function wpcom_icann_notice_domains_from_api( array $domains ): array {
 		if ( ! is_object( $domain ) || empty( $domain->domain ) || empty( $domain->current_user_is_owner ) ) {
 			continue;
 		}
-		// Moving a domain can clear the pending flag of a domain that stays suspended.
-		$suspended = ! empty( $domain->is_icann_verification_suspended );
-		if ( $suspended || ! empty( $domain->is_pending_icann_verification ) ) {
-			$needs_verification[] = array(
-				'domain'    => (string) $domain->domain,
-				'suspended' => $suspended,
-			);
+		$entry = wpcom_icann_notice_entry( (string) $domain->domain, ! empty( $domain->is_pending_icann_verification ), ! empty( $domain->is_icann_verification_suspended ) );
+		if ( $entry ) {
+			$needs_verification[] = $entry;
 		}
 	}
 	return $needs_verification;
@@ -49,11 +64,9 @@ function wpcom_icann_notice_lookup(): ?array {
 		// Already limited to the domains the current user owns.
 		$needs_verification = array();
 		foreach ( \Domain_Management::get_paid_domains_with_icann_verification_status() as $domain ) {
-			if ( ! empty( $domain['is_pending_icann_verification'] ) ) {
-				$needs_verification[] = array(
-					'domain'    => (string) $domain['domain'],
-					'suspended' => ! empty( $domain['is_icann_verification_suspended'] ),
-				);
+			$entry = wpcom_icann_notice_entry( (string) $domain['domain'], ! empty( $domain['is_pending_icann_verification'] ), ! empty( $domain['is_icann_verification_suspended'] ) );
+			if ( $entry ) {
+				$needs_verification[] = $entry;
 			}
 		}
 		return $needs_verification;
@@ -136,7 +149,7 @@ function wpcom_icann_notice_without_dismissed( array $domains, array $dismissed,
  */
 function wpcom_icann_notice_render() {
 	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-	if ( ! $screen || 'dashboard' !== $screen->id || ! is_user_logged_in() ) {
+	if ( ! $screen || 'dashboard' !== $screen->id || ! current_user_can( 'manage_options' ) || ! is_user_connected( get_current_user_id() ) ) {
 		return;
 	}
 
@@ -186,9 +199,15 @@ function wpcom_icann_notice_handle_dismiss() {
 
 	$user_id   = get_current_user_id();
 	$dismissed = get_user_meta( $user_id, WPCOM_ICANN_NOTICE_DISMISSED, true );
-	$dismissed = is_array( $dismissed ) ? $dismissed : array();
+	$now       = time();
+	$dismissed = array_filter(
+		is_array( $dismissed ) ? $dismissed : array(),
+		static function ( $dismissed_at ) use ( $now ) {
+			return $now - (int) $dismissed_at < WPCOM_ICANN_NOTICE_DISMISS_FOR;
+		}
+	);
 
-	$dismissed[ $domain ] = time();
+	$dismissed[ $domain ] = $now;
 	update_user_meta( $user_id, WPCOM_ICANN_NOTICE_DISMISSED, $dismissed );
 	delete_transient( WPCOM_ICANN_NOTICE_CACHE_PREFIX . $user_id );
 
