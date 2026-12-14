@@ -15,6 +15,7 @@
  */
 
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service;
+use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Jetpack_Token_Subscription_Service;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -45,6 +46,44 @@ class Jetpack_Subscriptions_Access_Level_Meta_Test extends WP_UnitTestCase {
 	public function set_up() {
 		parent::set_up();
 		Jetpack_Memberships::clear_post_access_level_cache();
+	}
+
+	public function test_reader_access_is_separate_for_matching_post_ids_on_two_sites() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs multisite.' );
+		}
+
+		$public = get_current_blog_id();
+		$locked = self::factory()->blog->create();
+		$user   = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$post   = self::factory()->post->create( array( 'import_id' => 93001 ) );
+		switch_to_blog( $locked );
+		try {
+			$this->assertSame( $post, self::factory()->post->create( array( 'import_id' => $post ) ) );
+			update_post_meta( $post, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
+		} finally {
+			restore_current_blog();
+		}
+
+		wp_set_current_user( $user );
+		$service = $this->createStub( Jetpack_Token_Subscription_Service::class );
+		$service->method( 'visitor_can_view_content' )->willReturnCallback( static fn() => get_current_blog_id() === $public );
+		$service->method( 'visitor_has_subscription_access' )->willReturn( false );
+		add_filter( 'earn_premium_content_subscription_service', static fn() => $service, 20 );
+
+		foreach ( array( array( $public, $locked ), array( $locked, $public ) ) as $sites ) {
+			Jetpack_Memberships::clear_cache( $user );
+			foreach ( $sites as $site ) {
+				switch_to_blog( $site );
+				try {
+					$this->assertSame( $public === $site, Jetpack_Memberships::user_can_view_post( $post ) );
+					$this->assertSame( $public === $site, Jetpack_Memberships::user_has_subscription_access( $post ) );
+					$this->assertSame( $public === $site, Jetpack_Memberships::user_is_paid_subscriber( array( 7 ) ) );
+				} finally {
+					restore_current_blog();
+				}
+			}
+		}
 	}
 
 	/**

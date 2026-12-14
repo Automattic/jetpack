@@ -8,6 +8,7 @@
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
 
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service as Service;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Jetpack_Token_Subscription_Service;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -379,7 +380,6 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		$this->assertTrue( Jetpack_Memberships::user_can_view_post( $post_id ) );
 
 		wp_set_object_terms( $post_id, array( $this->terms['hot'] ), 'post_tag' );
-		Jetpack_Memberships_Paywall_Rules::flush();
 
 		$this->assertTrue( Jetpack_Memberships::get_post_access( $post_id )['conflict'] );
 		$this->assertFalse( Jetpack_Memberships::user_can_view_post( $post_id ) );
@@ -439,13 +439,304 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		$this->assertSame( Service::POST_ACCESS_LEVEL_SUBSCRIBERS, Jetpack_Memberships::get_post_access_level( $post_id ) );
 	}
 
+	/**
+	 * Check the resolver and both access checks for a signed-out reader.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $level   Expected access.
+	 * @param int    $tier    Expected plan ID.
+	 */
+	private function assert_access( $post_id, $level, $tier = 0 ) {
+		$access = Jetpack_Memberships::get_post_access( $post_id );
+		$this->assertSame( $level, $access['access_level'] );
+		$this->assertSame( $tier, $access['tier_id'] );
+		$this->assertSame( Service::POST_ACCESS_LEVEL_EVERYBODY === $level, Jetpack_Memberships::user_can_view_post( $post_id ) );
+		$this->assertSame( Service::POST_ACCESS_LEVEL_EVERYBODY === $level, Jetpack_Memberships::user_has_subscription_access( $post_id ) );
+	}
+
 	public function test_rule_change_clears_cached_access() {
 		$post_id = $this->create_post( array( 'news' ) );
-		$this->assertSame( Service::POST_ACCESS_LEVEL_EVERYBODY, Jetpack_Memberships::get_post_access_level( $post_id ) );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+		$purges = did_action( 'edge_cache_purge_domain' );
 
 		$this->set_rules( array( array() ) );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
+		$this->set_rules( array() );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+		$this->set_rules( array( array() ) );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
+		delete_option( Jetpack_Memberships_Paywall_Rules::OPTION );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+		$this->assertSame( $purges + 4, did_action( 'edge_cache_purge_domain' ) );
+	}
 
-		$this->assertSame( Service::POST_ACCESS_LEVEL_SUBSCRIBERS, Jetpack_Memberships::get_post_access_level( $post_id ) );
+	public function test_earlier_writer_cannot_restore_stale_rules_after_a_later_save() {
+		$option  = Jetpack_Memberships_Paywall_Rules::OPTION;
+		$post_id = $this->create_post();
+		add_option( $option, array(), '', false );
+		add_action(
+			'update_option_' . $option,
+			static function ( $old, $new ) use ( $option ) {
+				if ( $new ) {
+					update_option( $option, array(), false );
+					// The first request finishes its cache write after the second request commits.
+					wp_cache_set( $option, maybe_serialize( $new ), 'options' );
+				}
+			},
+			1,
+			2
+		);
+
+		$this->set_rules( array( array() ) );
+		$this->assertSame( array(), Jetpack_Memberships_Paywall_Rules::get() );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+	}
+
+	public static function provide_delayed_reads() {
+		return array(
+			'previously public' => array( false ),
+			'previously absent' => array( true ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_delayed_reads
+	 *
+	 * @param bool $missing Whether the reader found no option.
+	 */
+	#[DataProvider( 'provide_delayed_reads' )]
+	public function test_delayed_cache_fill_cannot_reopen_a_restricted_post( $missing ) {
+		$option  = Jetpack_Memberships_Paywall_Rules::OPTION;
+		$post_id = $this->create_post();
+		$using   = wp_using_ext_object_cache();
+		wp_using_ext_object_cache( true );
+		try {
+			if ( ! $missing ) {
+				add_option( $option, array(), '', false );
+			}
+			$this->set_rules( array( array() ) );
+			if ( $missing ) {
+				$absent            = (array) wp_cache_get( 'notoptions', 'options' );
+				$absent[ $option ] = true;
+				wp_cache_set( 'notoptions', $absent, 'options' );
+			} else {
+				$this->assertTrue( wp_cache_add( $option, maybe_serialize( array() ), 'options' ) );
+			}
+
+			$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
+			$events = did_action( 'jetpack_paywall_access_changed' );
+			$this->set_rules( array() );
+			$this->assertSame( $events + 1, did_action( 'jetpack_paywall_access_changed' ) );
+			$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+		} finally {
+			wp_using_ext_object_cache( $using );
+		}
+	}
+
+	public function test_simple_uses_the_host_option_value_with_a_persistent_cache() {
+		$option = Jetpack_Memberships_Paywall_Rules::OPTION;
+		add_option( $option, array(), '', false );
+		$rules = array( array( 'id' => 'from-host' ) );
+		add_filter( 'option_' . $option, static fn() => $rules );
+		$using = wp_using_ext_object_cache( true );
+		Constants::set_constant( 'IS_WPCOM', true );
+		try {
+			$this->assertSame( $rules, Jetpack_Memberships_Paywall_Rules::get() );
+		} finally {
+			Constants::clear_single_constant( 'IS_WPCOM' );
+			wp_using_ext_object_cache( $using );
+		}
+	}
+
+	public function test_sync_removal_without_taxonomy_invalidates_the_post() {
+		$this->set_rules( array( array() ) );
+		$post_id = $this->create_post();
+		$events  = did_action( 'jetpack_paywall_access_changed' );
+		do_action( 'deleted_term_relationships', $post_id, array( $this->terms['news'] ) );
+		$this->assertSame( $events + 1, did_action( 'jetpack_paywall_access_changed' ) );
+	}
+
+	public static function provide_term_changes() {
+		return array(
+			'category' => array( 'categories', 'category', 'news' ),
+			'tag'      => array( 'tags', 'post_tag', 'hot' ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_term_changes
+	 *
+	 * @param string $list     Rule list.
+	 * @param string $taxonomy Taxonomy slug.
+	 * @param string $name     Term name.
+	 */
+	#[DataProvider( 'provide_term_changes' )]
+	public function test_term_changes_refresh_access( $list, $taxonomy, $name ) {
+		$tier = $this->create_plan( 10 );
+		$this->set_rules(
+			array(
+				array(
+					$list     => array(
+						'mode'  => 'include',
+						'terms' => array( $name ),
+					),
+					'access'  => Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS,
+					'tier_id' => $tier,
+				),
+			)
+		);
+		$post_id = $this->create_post( array( 'other' ) );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+
+		$events = array();
+		add_action(
+			'jetpack_paywall_access_changed',
+			static function ( $blog_id, $id ) use ( &$events ) {
+				$events[] = array( $blog_id, $id );
+			},
+			10,
+			2
+		);
+		$unrelated = 'category' === $taxonomy ? self::factory()->category->create() : $this->terms['free'];
+		$purges    = did_action( 'edge_cache_purge_domain' );
+		wp_add_object_terms( $post_id, array( $unrelated ), $taxonomy );
+		wp_remove_object_terms( $post_id, array( $unrelated ), $taxonomy );
+		$this->assertSame( $purges, did_action( 'edge_cache_purge_domain' ) );
+
+		$terms = array( $this->terms[ $name ] );
+		wp_set_object_terms( $post_id, $terms, $taxonomy );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
+		wp_set_object_terms( $post_id, $terms, $taxonomy );
+		wp_add_object_terms( $post_id, $terms, $taxonomy );
+		wp_remove_object_terms( $post_id, $terms, $taxonomy );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+		$this->assertSame( array_fill( 0, 2, array( get_current_blog_id(), $post_id ) ), $events );
+
+		// The term row may already be gone when the relationship removal arrives.
+		do_action( 'deleted_term_relationships', $post_id, array( PHP_INT_MAX ), $taxonomy );
+		$this->assertSame( $purges + 3, did_action( 'edge_cache_purge_domain' ) );
+	}
+
+	public function test_later_term_error_does_not_hide_an_added_restriction() {
+		$this->set_rules(
+			array(
+				array(
+					'categories' => array(
+						'mode'  => 'include',
+						'terms' => array( 'news' ),
+					),
+				),
+			)
+		);
+		$post_id = $this->create_post( array( 'other' ) );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+		$events = did_action( 'jetpack_paywall_access_changed' );
+		add_filter( 'pre_insert_term', static fn() => new WP_Error( 'blocked' ) );
+		$result = wp_add_object_terms( $post_id, array( $this->terms['local'], 'Blocked' ), 'category' );
+		$this->assertWPError( $result );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
+		$this->assertSame( $events + 1, did_action( 'jetpack_paywall_access_changed' ) );
+	}
+
+	public function test_moving_a_category_refreshes_inherited_access() {
+		$tier = $this->create_plan( 10 );
+		$this->set_rules(
+			array(
+				array(
+					'categories' => array(
+						'mode'  => 'include',
+						'terms' => array( 'other' ),
+					),
+					'access'     => Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS,
+					'tier_id'    => $tier,
+				),
+			)
+		);
+		$post_id = $this->create_post( array( 'local' ) );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+		$purges = did_action( 'edge_cache_purge_domain' );
+		wp_update_term( $this->terms['news'], 'category', array( 'name' => 'Renamed' ) );
+		$unrelated = self::factory()->category->create();
+		wp_update_term( $this->terms['news'], 'category', array( 'parent' => $unrelated ) );
+		$this->assertSame( $purges, did_action( 'edge_cache_purge_domain' ) );
+		wp_update_term( $this->terms['news'], 'category', array( 'parent' => $this->terms['other'] ) );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
+		wp_update_term( $this->terms['news'], 'category', array( 'parent' => 0 ) );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+		$this->assertSame( $purges + 2, did_action( 'edge_cache_purge_domain' ) );
+
+		$child = self::factory()->category->create( array( 'parent' => $this->terms['other'] ) );
+		wp_set_object_terms( $post_id, array( $child ), 'category' );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
+	}
+
+	public function test_setting_and_clearing_an_override_refreshes_access() {
+		$tier = $this->create_plan( 10 );
+		$this->set_rules(
+			array(
+				array(
+					'access'  => Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS,
+					'tier_id' => $tier,
+				),
+			)
+		);
+		$post_id = $this->create_post();
+		$manual  = Jetpack_Memberships::$post_access_set_by_hand_meta_name;
+		$level   = Jetpack_Memberships::$post_access_level_meta_name;
+		$plan    = Jetpack_Memberships::$post_access_tier_meta_name;
+
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
+		update_post_meta( $post_id, $manual, true );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+		update_post_meta( $post_id, $level, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS );
+		update_post_meta( $post_id, $plan, $tier );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
+		delete_post_meta( $post_id, $plan );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS );
+		update_post_meta( $post_id, $level, Service::POST_ACCESS_LEVEL_EVERYBODY );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+		delete_post_meta( $post_id, $manual );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
+		update_post_meta( $post_id, $manual, true );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+		delete_post_meta_by_key( $manual );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
+	}
+
+	public static function provide_paywall_edits() {
+		return array(
+			'post'           => array( false ),
+			'synced pattern' => array( true ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_paywall_edits
+	 *
+	 * @param bool $pattern Whether to edit a referenced pattern.
+	 */
+	#[DataProvider( 'provide_paywall_edits' )]
+	public function test_paywall_block_edit_refreshes_access( $pattern ) {
+		$pattern_id = $pattern ? self::factory()->post->create( array( 'post_type' => 'wp_block' ) ) : 0;
+		$post_id    = $this->create_post( array(), array(), $pattern ? "<!-- wp:block {\"ref\":$pattern_id} /-->" : '' );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+		wp_update_post(
+			array(
+				'ID'           => $pattern ? $pattern_id : $post_id,
+				'post_content' => '<!-- wp:jetpack/paywall /-->',
+			)
+		);
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
+	}
+
+	public function test_inactive_rules_do_not_purge_pages() {
+		$purges = did_action( 'edge_cache_purge_domain' );
+		$this->set_rules( array() );
+		$this->create_post( array( 'news' ) );
+		remove_all_filters( 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG );
+		$this->set_rules( array( array() ) );
+		$this->create_post( array( 'hot' ), array( Jetpack_Memberships::$post_access_set_by_hand_meta_name => true ) );
+		$this->assertSame( $purges, did_action( 'edge_cache_purge_domain' ) );
 	}
 
 	public function test_matching_primed_posts_runs_no_queries() {

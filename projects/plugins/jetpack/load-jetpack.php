@@ -65,6 +65,7 @@ require_once JETPACK__PLUGIN_DIR . '_inc/lib/class-jetpack-ai-settings.php';
 require_once JETPACK__PLUGIN_DIR . '_inc/lib/class-jetpack-ai-feature-flags.php';
 require_once JETPACK__PLUGIN_DIR . '_inc/lib/class-jetpack-protect-dashboard-feature-flags.php';
 require_once JETPACK__PLUGIN_DIR . '_inc/lib/class-jetpack-monetize-feature-flags.php';
+require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships-paywall-rules.php';
 require_once JETPACK__PLUGIN_DIR . '_inc/lib/class-jetpack-ads-settings-home.php';
 require_once JETPACK__PLUGIN_DIR . '_inc/lib/class-jetpack-privacy-settings-home.php';
 

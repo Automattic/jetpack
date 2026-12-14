@@ -120,6 +120,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 	 */
 	public function update_rules( $request ) {
 		self::load();
+		wp_cache_delete( Jetpack_Memberships_Paywall_Rules::OPTION, 'options' );
 		// Two saves in the same instant can both pass this check; only an atomic write in SQL would stop that.
 		if ( Jetpack_Memberships_Paywall_Rules::revision() !== $request['revision'] ) {
 			return new WP_Error(

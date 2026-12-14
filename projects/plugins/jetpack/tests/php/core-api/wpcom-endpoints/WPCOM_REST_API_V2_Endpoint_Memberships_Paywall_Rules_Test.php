@@ -209,6 +209,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 		$first = $this->put( array( array( 'access' => 'subscribers' ) ) )->get_data();
 		$this->assertSame( 200, $this->put( array(), $first['revision'] )->get_status() );
 
+		wp_cache_set( Jetpack_Memberships_Paywall_Rules::OPTION, maybe_serialize( $first['rules'] ), 'options' );
 		$response = $this->put( $first['rules'], $first['revision'] );
 
 		$this->assertSame( 409, $response->get_status() );

@@ -8,10 +8,16 @@
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
+use Automattic\Jetpack\Status\Host;
+use const Automattic\Jetpack\Extensions\Subscriptions\META_NAME_FOR_POST_ACCESS_SET_BY_HAND;
+use const Automattic\Jetpack\Extensions\Subscriptions\META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS;
+use const Automattic\Jetpack\Extensions\Subscriptions\META_NAME_FOR_POST_TIER_ID_SETTINGS;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
+
+require_once __DIR__ . '/../../extensions/blocks/subscriptions/constants.php';
 
 /**
  * Stores paywall rules in one site option and finds the strictest rule covering a post.
@@ -34,7 +40,21 @@ class Jetpack_Memberships_Paywall_Rules {
 	private static $prepared = array();
 
 	/**
-	 * Register the feature flag, and hook term deletion and the cache flush.
+	 * Expanded term sets before plan lookups, keyed by blog ID.
+	 *
+	 * @var array
+	 */
+	private static $expanded = array();
+
+	/**
+	 * Category parents before an edit, by site and term.
+	 *
+	 * @var int[][]
+	 */
+	private static $parents = array();
+
+	/**
+	 * Register the feature flag and watch for changes to post access.
 	 */
 	public static function init() {
 		Feature_Flags::register(
@@ -46,15 +66,212 @@ class Jetpack_Memberships_Paywall_Rules {
 			)
 		);
 		add_action( 'delete_term', array( __CLASS__, 'on_delete_term' ), 10, 3 );
-		add_action( 'add_option_' . self::OPTION, array( __CLASS__, 'flush' ) );
-		add_action( 'update_option_' . self::OPTION, array( __CLASS__, 'flush' ) );
-		add_action( 'delete_option_' . self::OPTION, array( __CLASS__, 'flush' ) );
+		add_filter( 'pre_option_' . self::OPTION, array( __CLASS__, 'read_persistent_rules' ), 10, 3 );
+		add_action( 'add_option_' . self::OPTION, static fn( $option, $rules ) => self::rules_changed( (bool) $rules ), 10, 2 );
+		add_action( 'update_option_' . self::OPTION, static fn( $old, $new ) => self::rules_changed( $old || $new ), 10, 2 );
+		add_action( 'delete_option_' . self::OPTION, static fn() => self::rules_changed( true ) );
+
+		add_action(
+			'clean_taxonomy_cache',
+			static function ( $taxonomy ) {
+				if ( 'category' === $taxonomy && isset( self::$expanded[ get_current_blog_id() ] ) ) {
+					self::flush();
+				}
+			}
+		);
+		add_action( 'edit_terms', array( __CLASS__, 'remember_parent' ), 10, 2 );
+		add_action( 'edited_category', array( __CLASS__, 'on_category_edit' ) );
+
+		add_action( 'added_term_relationship', static fn( $post_id, $tt_id, $taxonomy ) => self::post_changed( $post_id, $taxonomy, array( $tt_id ), true ), 10, 3 );
+		add_action( 'deleted_term_relationships', static fn( $post_id, $tt_ids, $taxonomy = null ) => self::post_changed( $post_id, $taxonomy, $tt_ids ), 10, 3 );
+
+		foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) as $hook ) {
+			add_action( $hook, array( __CLASS__, 'on_access_meta_change' ), 10, 3 );
+		}
+	}
+
+	/**
+	 * A delayed cache fill can restore old rules or mark them missing after a save.
+	 * Read the row for both resolution and update_option()'s comparison, except on WordPress.com Simple.
+	 *
+	 * @param mixed  $pre     Previously filtered option value.
+	 * @param string $option  Option name.
+	 * @param mixed  $default Default if absent.
+	 * @return mixed
+	 */
+	public static function read_persistent_rules( $pre, $option, $default ) {
+		if ( false !== $pre || ! wp_using_ext_object_cache() || ( new Host() )->is_wpcom_simple() || ! self::is_enabled() ) {
+			return $pre;
+		}
+
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The resolver caches prepared rules per request.
+		$value = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM $wpdb->options WHERE option_name = %s", $option ) );
+		return null === $value ? $default : maybe_unserialize( $value );
+	}
+
+	/**
+	 * Discard cached rules after a successful option write.
+	 *
+	 * @param bool $changed Whether either list contained rules.
+	 */
+	private static function rules_changed( $changed ) {
+		// A slower writer can populate the option cache after a later database write.
+		wp_cache_delete( self::OPTION, 'options' );
+		self::flush();
+		if ( $changed && self::is_enabled() ) {
+			self::purge();
+		}
+	}
+
+	/**
+	 * Remember the previous parent so renames do not purge the site.
+	 *
+	 * @param int    $term_id  Term ID.
+	 * @param string $taxonomy Taxonomy slug.
+	 */
+	public static function remember_parent( $term_id, $taxonomy ) {
+		if ( 'category' === $taxonomy && self::is_enabled() && self::term_sets( 'categories' ) ) {
+			self::$parents[ get_current_blog_id() ][ $term_id ] = get_term( $term_id, 'category' )->parent ?? -1;
+		}
+	}
+
+	/**
+	 * Purge inherited restrictions after WordPress rebuilds the hierarchy.
+	 *
+	 * @param int $term_id Edited category.
+	 */
+	public static function on_category_edit( $term_id ) {
+		$blog_id = get_current_blog_id();
+		if ( ! isset( self::$parents[ $blog_id ][ $term_id ] ) ) {
+			return;
+		}
+		$parent  = self::$parents[ $blog_id ][ $term_id ];
+		$current = get_term( $term_id, 'category' )->parent ?? null;
+		unset( self::$parents[ $blog_id ][ $term_id ] );
+		if ( $parent === $current ) {
+			return;
+		}
+		if ( -1 === $parent || null === $current || self::contains_term( self::term_sets( 'categories' ), array( $parent, $current ) ) ) {
+			self::purge();
+		}
+	}
+
+	/**
+	 * Handle changes to the override and its saved audience and tier.
+	 *
+	 * @param int|int[] $meta_id Meta ID or deleted IDs.
+	 * @param int       $post_id Post ID, or zero for a bulk delete.
+	 * @param string    $key     Meta key.
+	 */
+	public static function on_access_meta_change( $meta_id, $post_id, $key ) {
+		if ( ! in_array( $key, array( META_NAME_FOR_POST_ACCESS_SET_BY_HAND, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, META_NAME_FOR_POST_TIER_ID_SETTINGS ), true ) ) {
+			return;
+		}
+		self::post_changed( $post_id );
+	}
+
+	/**
+	 * Collect include and exclude lists for one taxonomy.
+	 *
+	 * @param string $key Rule list name.
+	 * @return array[] Sets indexed by term ID.
+	 */
+	private static function term_sets( $key ) {
+		return array_column( array_column( self::expanded(), 'sets' ), $key );
+	}
+
+	/**
+	 * Check whether any changed term occurs in a rule.
+	 *
+	 * @param array[] $sets Sets indexed by term ID.
+	 * @param int[]   $ids  Changed terms.
+	 * @return bool
+	 */
+	private static function contains_term( $sets, $ids ) {
+		$changed = array_flip( $ids );
+		foreach ( $sets as $set ) {
+			if ( array_intersect_key( $changed, $set ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Clear local decisions immediately, including for unpublished posts.
+	 *
+	 * @param int         $post_id  Post ID or zero for all posts.
+	 * @param string|null $taxonomy Sync can omit the taxonomy on removal.
+	 * @param int[]       $tt_ids   Changed term taxonomy IDs.
+	 * @param bool        $added    Whether WordPress just inserted a relationship.
+	 */
+	private static function post_changed( $post_id, $taxonomy = null, $tt_ids = array(), $added = false ) {
+		$key = array_search( $taxonomy, self::LISTS, true );
+		if ( null !== $taxonomy && false === $key ) {
+			return;
+		}
+		if ( ! $post_id ) {
+			self::flush();
+		} elseif ( class_exists( 'Jetpack_Memberships', false ) ) {
+			Jetpack_Memberships::clear_post_access_cache( $post_id );
+		}
+		if ( ! self::is_enabled() || ! self::expanded() ) {
+			return;
+		}
+		if ( false !== $key && $tt_ids ) {
+			$sets = self::term_sets( $key );
+			if ( ! $sets ) {
+				return;
+			}
+			// A later term can fail before wp_set_object_terms() clears these caches.
+			if ( $added ) {
+				wp_cache_delete( $post_id, $taxonomy . '_relationships' );
+				wp_cache_set_terms_last_changed();
+			}
+			$ids = get_terms(
+				array(
+					'taxonomy'               => $taxonomy,
+					'term_taxonomy_id'       => $tt_ids,
+					'fields'                 => 'ids',
+					'hide_empty'             => false,
+					'update_term_meta_cache' => false,
+					'suppress_filter'        => true,
+				)
+			);
+			if ( is_array( $ids ) && count( $ids ) === count( $tt_ids ) && ! self::contains_term( $sets, $ids ) ) {
+				return;
+			}
+		}
+		if ( ! $post_id || ( 'post' === get_post_type( $post_id ) && 'publish' === get_post_status( $post_id ) ) ) {
+			self::purge( $post_id );
+		}
+	}
+
+	/**
+	 * Notify caches that store reader-facing copies.
+	 *
+	 * @param int $post_id Post ID or zero for all posts.
+	 */
+	private static function purge( $post_id = 0 ) {
+		/**
+		 * Invalidate copies of posts whose effective paywall access may have changed.
+		 *
+		 * @since $$next-version$$
+		 * @param int $blog_id Site ID.
+		 * @param int $post_id Post ID or zero for the entire site.
+		 */
+		do_action( 'jetpack_paywall_access_changed', get_current_blog_id(), (int) $post_id );
+
+		// Archives and feeds can also contain the post. The host combines purges at shutdown.
+		do_action( 'edge_cache_purge_domain' );
 	}
 
 	/**
 	 * Forget prepared rules and resolved post access for this request.
 	 */
 	public static function flush() {
+		self::$expanded = array();
 		self::$prepared = array();
 		if ( class_exists( 'Jetpack_Memberships', false ) ) {
 			Jetpack_Memberships::clear_post_access_level_cache();
@@ -334,19 +551,19 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
-	 * Rules sorted strictest first, with category lists widened to their sub-categories.
+	 * Expand descendants without loading subscription plans on term writes.
 	 *
 	 * @return array
 	 */
-	private static function prepared() {
+	private static function expanded() {
 		$blog_id = get_current_blog_id();
-		if ( isset( self::$prepared[ $blog_id ] ) ) {
-			return self::$prepared[ $blog_id ];
+		if ( isset( self::$expanded[ $blog_id ] ) ) {
+			return self::$expanded[ $blog_id ];
 		}
 
 		$rules = self::get();
 		if ( ! $rules ) {
-			self::$prepared[ $blog_id ] = array();
+			self::$expanded[ $blog_id ] = array();
 			return array();
 		}
 
@@ -375,6 +592,22 @@ class Jetpack_Memberships_Paywall_Rules {
 			}
 		}
 
+		self::$expanded[ $blog_id ] = $rules;
+		return $rules;
+	}
+
+	/**
+	 * Rules sorted strictest first, with category lists widened to their sub-categories.
+	 *
+	 * @return array
+	 */
+	private static function prepared() {
+		$blog_id = get_current_blog_id();
+		if ( isset( self::$prepared[ $blog_id ] ) ) {
+			return self::$prepared[ $blog_id ];
+		}
+
+		$rules = self::expanded();
 		$plans = self::tier_plans( $rules );
 		$keys  = array();
 		foreach ( $rules as $index => $rule ) {

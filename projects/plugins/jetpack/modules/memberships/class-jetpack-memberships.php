@@ -171,6 +171,24 @@ class Jetpack_Memberships {
 	}
 
 	/**
+	 * Forget the resolved audience and all viewers’ decisions for one post.
+	 *
+	 * @since $$next-version$$
+	 * @param int          $post_id Post whose content, terms or access settings changed.
+	 * @param WP_Post|null $post    Updated post from clean_post_cache.
+	 */
+	public static function clear_post_access_cache( $post_id, $post = null ) {
+		// A synced pattern can change the Paywall block on any number of posts.
+		if ( $post instanceof WP_Post && 'wp_block' === $post->post_type ) {
+			self::$post_access_level_cache  = array();
+			self::$user_can_view_post_cache = array();
+			return;
+		}
+		$key = get_current_blog_id() . '_' . $post_id;
+		unset( self::$post_access_level_cache[ $key ], self::$user_can_view_post_cache[ $key ] );
+	}
+
+	/**
 	 * Currencies we support and Stripe's minimum amount for a transaction in that currency.
 	 *
 	 * @link https://stripe.com/docs/currencies#minimum-and-maximum-charge-amounts
@@ -269,6 +287,7 @@ class Jetpack_Memberships {
 		add_action( 'jetpack_register_gutenberg_extensions', array( $this, 'register_gutenberg_block' ) );
 		// phpcs:ignore WPCUT.SwitchBlog.SwitchBlog -- wpcom flags **every** use of switch_blog, apparently expecting valid instances to ignore or suppress the sniff.
 		add_action( 'switch_blog', array( $this, 'clear_post_access_level_cache' ) );
+		add_action( 'clean_post_cache', array( __CLASS__, 'clear_post_access_cache' ), 10, 2 );
 	}
 
 	/**
@@ -959,9 +978,7 @@ class Jetpack_Memberships {
 			}
 		}
 		foreach ( array_keys( self::$user_can_view_post_cache ) as $cache_key ) {
-			if ( str_starts_with( $cache_key, $prefix ) ) {
-				unset( self::$user_can_view_post_cache[ $cache_key ] );
-			}
+			unset( self::$user_can_view_post_cache[ $cache_key ][ $user_id ] );
 		}
 	}
 
@@ -981,7 +998,7 @@ class Jetpack_Memberships {
 		}
 		// sort and stringify sorted valid plan ids to use as a cache key
 		sort( $valid_plan_ids );
-		$cache_key = $user_id . '_' . implode( ',', $valid_plan_ids );
+		$cache_key = $user_id . '_' . get_current_blog_id() . '_' . implode( ',', $valid_plan_ids );
 		if ( ! isset( self::$user_is_paid_subscriber_cache[ $cache_key ] ) ) {
 			require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 			if ( empty( $valid_plan_ids ) ) {
@@ -1053,20 +1070,21 @@ class Jetpack_Memberships {
 			return Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === self::get_post_access_level( $post_id );
 		}
 
-		$cache_key = sprintf( '%d_%d_%d', $user_id, $post_id, (int) $allow_editor_access );
-		if ( isset( self::$user_can_view_post_cache[ $cache_key ] ) ) {
-			return self::$user_can_view_post_cache[ $cache_key ];
+		$cache_key = get_current_blog_id() . '_' . $post_id;
+		$cached    = &self::$user_can_view_post_cache[ $cache_key ][ $user_id ][ (int) $allow_editor_access ];
+		if ( isset( $cached ) ) {
+			return $cached;
 		}
 
 		$post_access_level = self::get_post_access_level( $post_id );
 		if ( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === $post_access_level ) {
-			self::$user_can_view_post_cache[ $cache_key ] = true;
+			$cached = true;
 			return true;
 		}
 
 		// we are sending the post to subscribers so the user is a subscriber
 		if ( $allow_editor_access && defined( 'WPCOM_SENDING_POST_TO_SUBSCRIBERS' ) && WPCOM_SENDING_POST_TO_SUBSCRIBERS && Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS === $post_access_level ) {
-			self::$user_can_view_post_cache[ $cache_key ] = true;
+			$cached = true;
 			return true;
 		}
 
@@ -1097,7 +1115,7 @@ class Jetpack_Memberships {
 				&& $paywall->visitor_has_subscription_access( $all_newsletters_plan_ids, $post_access_level, $post_id );
 		}
 
-		self::$user_can_view_post_cache[ $cache_key ] = $can_view_post;
+		$cached = $can_view_post;
 		return $can_view_post;
 	}
 
