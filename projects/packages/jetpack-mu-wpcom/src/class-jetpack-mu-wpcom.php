@@ -496,6 +496,7 @@ class Jetpack_Mu_Wpcom {
 		// the client of an agency-managed site, is told whose plan it is, and the
 		// legacy notice the feature replaces stands down only once this has loaded.
 		require_once __DIR__ . '/features/expiry-notices/expiry-notices.php';
+		require_once __DIR__ . '/features/icann-verification-notice/icann-verification-notice.php';
 
 		// Its handlers check the user at event time: API and CLI requests set it after plugins_loaded.
 		require_once __DIR__ . '/features/wpcom-themes/wpcom-theme-tracking.php';
