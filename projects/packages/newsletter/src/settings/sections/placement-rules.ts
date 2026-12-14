@@ -5,37 +5,98 @@
 
 export type DismissWait = 'session' | 'day' | 'week' | 'month' | 'forever';
 
-/** Shape of `jetpack_subscribe_overlay_rules`; null switches a trigger off. */
+export type TermMode = 'include' | 'exclude';
+
+/** Limits a form to posts with one of the terms (`include`), or keeps it off them (`exclude`). */
+export type TermRule = { taxonomy: string; mode: TermMode; ids: number[] };
+
+/** Groups of rules; each form takes some of them, matching Subscribe_Form_Rules::GROUPS. */
+export type RuleGroup = 'timing' | 'dismiss' | 'where';
+
+/** A form's rules as saved, holding only the fields of its groups. Null switches a trigger off. */
 export type SubscribeFormRules = {
-	delay: number | null;
-	scroll: number | null;
-	dismiss_wait: DismissWait;
+	delay?: number | null;
+	scroll?: number | null;
+	dismiss_wait?: DismissWait;
+	terms?: TermRule[];
 };
 
-/** The dialog's text boxes, where an empty box switches that trigger off. */
+/** The dialog's values, where an empty box switches that trigger off. */
 export type RulesDraft = {
 	seconds: string;
 	scroll: string;
 	dismissWait: DismissWait;
+	terms: TermRule[];
 };
 
-export type RulesPlacement = 'overlay';
+export type RulesPlacement = 'overlay' | 'floating_button';
+
+export const RULE_GROUPS: Record< RulesPlacement, RuleGroup[] > = {
+	overlay: [ 'timing', 'dismiss' ],
+	floating_button: [ 'where' ],
+};
 
 /** Today's fixed behaviour, for settings saved before the rules existed. */
 export const DEFAULT_RULES: Record< RulesPlacement, SubscribeFormRules > = {
 	overlay: { delay: 0, scroll: null, dismiss_wait: 'session' },
+	floating_button: { terms: [] },
 };
+
+export type RulesSetting =
+	'jetpack_subscribe_overlay_rules' | 'jetpack_subscribe_floating_button_rules';
+
+/** The setting that holds each form's rules. */
+export const RULES_SETTING_BY_PLACEMENT: Record< RulesPlacement, RulesSetting > = {
+	overlay: 'jetpack_subscribe_overlay_rules',
+	floating_button: 'jetpack_subscribe_floating_button_rules',
+};
+
+/**
+ * Tracks properties for each form whose rules are in a settings update. Term IDs are never sent.
+ *
+ * @param updates - The settings being saved.
+ * @return One set of properties per form, for `jetpack_newsletter_form_rules_save`.
+ */
+export function getRulesSaveProperties(
+	updates: Partial< Record< RulesSetting, SubscribeFormRules > >
+): Record< string, string | number >[] {
+	return ( Object.keys( RULES_SETTING_BY_PLACEMENT ) as RulesPlacement[] ).flatMap( form => {
+		const rules = updates[ RULES_SETTING_BY_PLACEMENT[ form ] ];
+		if ( ! rules ) {
+			return [];
+		}
+
+		const properties: Record< string, string | number > = { form };
+		const groups = RULE_GROUPS[ form ];
+		if ( groups.includes( 'timing' ) ) {
+			properties.delay = rules.delay ?? 'off';
+			properties.scroll = rules.scroll ?? 'off';
+		}
+		if ( groups.includes( 'dismiss' ) && rules.dismiss_wait ) {
+			properties.dismiss_wait = rules.dismiss_wait;
+		}
+		if ( groups.includes( 'where' ) ) {
+			const limited = ( rules.terms ?? [] ).filter( rule => rule.ids.length > 0 );
+			properties.terms_count = limited.length;
+			properties.taxonomies = limited
+				.map( rule => `${ rule.taxonomy }:${ rule.mode }` )
+				.join( ',' );
+		}
+		return [ properties ];
+	} );
+}
 
 // Must match Subscribe_Form_Rules::MAX_DELAY.
 export const MAX_DELAY = 3600;
 
-const toBox = ( value: number | null ): string => ( null === value ? '' : String( value ) );
+const toBox = ( value: number | null | undefined ): string =>
+	null === value || undefined === value ? '' : String( value );
 
 const fromBox = ( value: string ): number | null =>
 	'' === value.trim() ? null : Number( value.trim() );
 
 /**
- * Turn saved rules into the dialog's values.
+ * Turn saved rules into the dialog's values. Fields of groups the form lacks get neutral values.
  *
  * @param rules - Saved rules.
  * @return The dialog's values.
@@ -44,37 +105,81 @@ export function toDraft( rules: SubscribeFormRules ): RulesDraft {
 	return {
 		seconds: toBox( rules.delay ),
 		scroll: toBox( rules.scroll ),
-		dismissWait: rules.dismiss_wait,
+		dismissWait: rules.dismiss_wait ?? 'session',
+		terms: rules.terms ?? [],
 	};
 }
 
 /**
- * Turn the dialog's values into rules to save.
+ * Turn the dialog's values into rules to save, with only the fields of the form's groups.
  *
- * @param draft - The dialog's values; check them with getDraftError() first.
+ * @param draft  - The dialog's values; check them with getDraftError() first.
+ * @param groups - The form's rule groups.
  * @return Rules to save.
  */
-export function fromDraft( draft: RulesDraft ): SubscribeFormRules {
+export function fromDraft( draft: RulesDraft, groups: RuleGroup[] ): SubscribeFormRules {
 	return {
-		delay: fromBox( draft.seconds ),
-		scroll: fromBox( draft.scroll ),
-		dismiss_wait: draft.dismissWait,
+		...( groups.includes( 'timing' ) && {
+			delay: fromBox( draft.seconds ),
+			scroll: fromBox( draft.scroll ),
+		} ),
+		...( groups.includes( 'dismiss' ) && { dismiss_wait: draft.dismissWait } ),
+		...( groups.includes( 'where' ) && { terms: draft.terms } ),
 	};
 }
 
-const isWithin = ( value: number | null, max: number ): boolean =>
-	null === value || ( Number.isInteger( value ) && value >= 0 && value <= max );
+const isWithin = ( value: number | null | undefined, max: number ): boolean =>
+	null === value ||
+	undefined === value ||
+	( Number.isInteger( value ) && value >= 0 && value <= max );
 
 /**
  * Why the server would refuse these values, so the dialog can say so before saving.
  *
- * @param draft - The dialog's values.
+ * @param draft  - The dialog's values.
+ * @param groups - The form's rule groups.
  * @return `no_trigger`, `out_of_range`, or null when they can be saved.
  */
-export function getDraftError( draft: RulesDraft ): 'no_trigger' | 'out_of_range' | null {
-	const { delay, scroll } = fromDraft( draft );
+export function getDraftError(
+	draft: RulesDraft,
+	groups: RuleGroup[]
+): 'no_trigger' | 'out_of_range' | null {
+	if ( ! groups.includes( 'timing' ) ) {
+		return null;
+	}
+	const { delay, scroll } = fromDraft( draft, groups );
 	if ( null === delay && null === scroll ) {
 		return 'no_trigger';
 	}
 	return isWithin( delay, MAX_DELAY ) && isWithin( scroll, 100 ) ? null : 'out_of_range';
+}
+
+/**
+ * A taxonomy's rule, or one that sets no limit when there is none.
+ *
+ * @param terms    - Term rules.
+ * @param taxonomy - Taxonomy name, e.g. `category`.
+ * @return The rule.
+ */
+export function getTermRule( terms: TermRule[], taxonomy: string ): TermRule {
+	return terms.find( rule => rule.taxonomy === taxonomy ) ?? { taxonomy, mode: 'include', ids: [] };
+}
+
+/**
+ * Change one taxonomy's rule, keeping the others, including those of taxonomies the dialog does not show.
+ *
+ * @param terms    - Term rules.
+ * @param taxonomy - Taxonomy name.
+ * @param patch    - The new mode, IDs or both.
+ * @return The changed rules.
+ */
+export function setTermRule(
+	terms: TermRule[],
+	taxonomy: string,
+	patch: Partial< Pick< TermRule, 'mode' | 'ids' > >
+): TermRule[] {
+	const rule = { ...getTermRule( terms, taxonomy ), ...patch };
+	return terms.some( current => current.taxonomy === taxonomy )
+		? terms.map( current => ( current.taxonomy === taxonomy ? rule : current ) )
+		: [ ...terms, rule ];
 }

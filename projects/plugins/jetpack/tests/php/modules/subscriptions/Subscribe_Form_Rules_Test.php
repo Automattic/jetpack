@@ -16,6 +16,7 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 
 	public function tear_down() {
 		delete_option( 'jetpack_subscribe_overlay_rules' );
+		delete_option( 'jetpack_subscribe_floating_button_rules' );
 		remove_all_filters( 'jetpack_subscribe_form_rules_supported' );
 		Jetpack_Options::delete_option( 'tos_agreed' );
 		parent::tear_down();
@@ -159,6 +160,204 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 				array( 'dismiss_wait' => 'year' ),
 				self::OVERLAY_TODAY,
 			),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_where_rules
+	 *
+	 * @param array  $where    Term rules as `taxonomy => [ mode, term slugs ]`.
+	 * @param string $post     `news`, `news-local`, `tagged`, `uncategorized` or `none` for a page that is not a post.
+	 * @param bool   $expected Whether the form shows.
+	 */
+	#[DataProvider( 'provide_where_rules' )]
+	public function test_category_and_tag_rules( $where, $post, $expected ) {
+		$news  = self::factory()->category->create( array( 'slug' => 'news' ) );
+		$local = self::factory()->category->create(
+			array(
+				'slug'   => 'news-local',
+				'parent' => $news,
+			)
+		);
+		$tag   = self::factory()->tag->create( array( 'slug' => 'featured' ) );
+		$gone  = self::factory()->category->create( array( 'slug' => 'deleted' ) );
+		wp_delete_term( $gone, 'category' );
+		$ids = array(
+			'news'          => $news,
+			'news-local'    => $local,
+			'uncategorized' => (int) get_option( 'default_category' ),
+			'featured'      => $tag,
+			'deleted'       => $gone,
+		);
+
+		$posts = array(
+			'news'          => self::factory()->post->create( array( 'post_category' => array( $news ) ) ),
+			'news-local'    => self::factory()->post->create( array( 'post_category' => array( $local ) ) ),
+			'tagged'        => self::factory()->post->create( array( 'tags_input' => array( 'featured' ) ) ),
+			'uncategorized' => self::factory()->post->create(),
+			'none'          => 0,
+		);
+
+		$rules = array( 'terms' => array() );
+		foreach ( $where as $taxonomy => list( $mode, $slugs ) ) {
+			$rules['terms'][] = array(
+				'taxonomy' => $taxonomy,
+				'mode'     => $mode,
+				'ids'      => array_map( fn( $slug ) => $ids[ $slug ], $slugs ),
+			);
+		}
+
+		$this->assertSame( $expected, Subscribe_Form_Rules::post_matches( $rules, $posts[ $post ] ) );
+	}
+
+	public static function provide_where_rules() {
+		$only_news     = array( 'category' => array( 'include', array( 'news' ) ) );
+		$except_news   = array( 'category' => array( 'exclude', array( 'news' ) ) );
+		$news_featured = array(
+			'category' => array( 'include', array( 'news' ) ),
+			'post_tag' => array( 'include', array( 'featured' ) ),
+		);
+		$except_both   = array(
+			'category' => array( 'exclude', array( 'news' ) ),
+			'post_tag' => array( 'exclude', array( 'featured' ) ),
+		);
+
+		return array(
+			'no rules, any post'                        => array( array(), 'news', true ),
+			'no rules, not a post'                      => array( array(), 'none', true ),
+			'only a category, in it'                    => array( $only_news, 'news', true ),
+			'only a category, in a sub-category'        => array( $only_news, 'news-local', true ),
+			'only a category, outside it'               => array( $only_news, 'tagged', false ),
+			'only a category, not a post'               => array( $only_news, 'none', false ),
+			'only Uncategorized, a post with none'      => array( array( 'category' => array( 'include', array( 'uncategorized' ) ) ), 'uncategorized', true ),
+			'except a category, in a sub-category'      => array( $except_news, 'news-local', false ),
+			'except a category, outside it'             => array( $except_news, 'tagged', true ),
+			'except a category, not a post'             => array( $except_news, 'none', true ),
+			'only a category and a tag, has just one'   => array( $news_featured, 'news', false ),
+			'except a category and a tag, has just one' => array( $except_both, 'tagged', false ),
+			'a taxonomy no longer registered'           => array( array( 'gone' => array( 'include', array( 'news' ) ) ), 'tagged', true ),
+			'only a deleted category'                   => array( array( 'category' => array( 'include', array( 'deleted' ) ) ), 'tagged', true ),
+		);
+	}
+
+	public function test_the_floating_button_leaves_excluded_posts_only_on_the_plan() {
+		$news = self::factory()->category->create();
+		$post = self::factory()->post->create( array( 'post_category' => array( $news ) ) );
+		update_option(
+			'jetpack_subscribe_floating_button_rules',
+			array(
+				'terms' => array(
+					array(
+						'taxonomy' => 'category',
+						'mode'     => 'exclude',
+						'ids'      => array( $news ),
+					),
+				),
+			)
+		);
+
+		$this->go_to( get_permalink( $post ) );
+		$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ) );
+
+		add_filter( 'jetpack_subscribe_form_rules_supported', '__return_false' );
+		$this->assertTrue( Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ) );
+	}
+
+	public function test_floating_button_rules_take_existing_term_ids_and_ignore_timing() {
+		list( $news, $sport, $deleted ) = self::factory()->category->create_many( 3 );
+		wp_delete_term( $deleted, 'category' );
+
+		$this->assertSame(
+			array(
+				'terms' => array(
+					array(
+						'taxonomy' => 'category',
+						'mode'     => 'include',
+						'ids'      => array( $news, $sport ),
+					),
+					array(
+						'taxonomy' => 'post_tag',
+						'mode'     => 'exclude',
+						'ids'      => array(),
+					),
+				),
+			),
+			Subscribe_Form_Rules::sanitize(
+				'floating_button',
+				array(
+					'terms' => array(
+						array(
+							'taxonomy' => 'category',
+							'mode'     => 'include',
+							'ids'      => array( (string) $news, $news, $sport, $deleted ),
+						),
+						array(
+							'taxonomy' => 'post_tag',
+							'mode'     => 'exclude',
+							'ids'      => array(),
+						),
+					),
+					'delay' => 10,
+				)
+			)
+		);
+	}
+
+	public function test_a_saved_rule_on_a_taxonomy_since_gone_does_not_block_saving() {
+		$news = self::factory()->category->create();
+		$gone = array(
+			'taxonomy' => 'gone',
+			'mode'     => 'include',
+			'ids'      => array( 4 ),
+		);
+		update_option( 'jetpack_subscribe_floating_button_rules', array( 'terms' => array( $gone ) ) );
+
+		$change = array(
+			'terms' => array(
+				$gone,
+				array(
+					'taxonomy' => 'category',
+					'mode'     => 'exclude',
+					'ids'      => array( $news ),
+				),
+			),
+		);
+		$this->assertSame( $change, Subscribe_Form_Rules::sanitize( 'floating_button', $change ) );
+	}
+
+	/**
+	 * @dataProvider provide_invalid_where_changes
+	 *
+	 * @param array $change Rules sent by the client.
+	 */
+	#[DataProvider( 'provide_invalid_where_changes' )]
+	public function test_invalid_where_rules_are_refused( $change ) {
+		$this->assertWPError( Subscribe_Form_Rules::sanitize( 'floating_button', $change ) );
+	}
+
+	public static function provide_invalid_where_changes() {
+		$rule = fn( $change ) => array(
+			'terms' => array(
+				array_merge(
+					array(
+						'taxonomy' => 'category',
+						'mode'     => 'include',
+						'ids'      => array( 4 ),
+					),
+					$change
+				),
+			),
+		);
+
+		return array(
+			'terms not a list'       => array( array( 'terms' => array( 'category' => array() ) ) ),
+			'unknown mode'           => array( $rule( array( 'mode' => 'only' ) ) ),
+			'IDs not a list'         => array( $rule( array( 'ids' => '4,5' ) ) ),
+			'term ID not whole'      => array( $rule( array( 'ids' => array( 0 ) ) ) ),
+			'term by name'           => array( $rule( array( 'ids' => array( 'news' ) ) ) ),
+			'unregistered taxonomy'  => array( $rule( array( 'taxonomy' => 'gone' ) ) ),
+			'taxonomy not for posts' => array( $rule( array( 'taxonomy' => 'nav_menu' ) ) ),
+			'taxonomy twice'         => array( array( 'terms' => array_merge( $rule( array() )['terms'], $rule( array() )['terms'] ) ) ),
 		);
 	}
 }
