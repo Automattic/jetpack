@@ -15,7 +15,11 @@ import {
 } from './stats-date-policy';
 import type { DateLimitUpsellCopy } from '../providers/report-scope';
 
-type DeclaredUpsellCopy = { description: string; support_url: string; upgrade_url: string };
+type DeclaredMessageCopy = {
+	description: string;
+	link_url: string;
+	action: { label: string; url: string } | null;
+};
 
 /**
  * What a dashboard section or a report page declares about its data, as the server publishes it.
@@ -27,9 +31,9 @@ export type DataPolicyDeclaration = {
 	data_policy: ReportDataPolicy | null;
 
 	/**
-	 * The copy beside what the policy locks, under the key it speaks for; null for none.
+	 * The message beside what the policy locks, under the key it speaks for; null for none.
 	 */
-	upsell: { period?: DeclaredUpsellCopy; intervals?: DeclaredUpsellCopy } | null;
+	policy_message: { period?: DeclaredMessageCopy; intervals?: DeclaredMessageCopy } | null;
 };
 
 type ReportSurface = {
@@ -55,12 +59,12 @@ function getSectionDeclaration( section: string | undefined ): DataPolicyDeclara
  * @param copy - The copy the server publishes.
  * @return The copy, or undefined for none.
  */
-function toScopeCopy( copy: DeclaredUpsellCopy | undefined ): DateLimitUpsellCopy | undefined {
+function toScopeCopy( copy: DeclaredMessageCopy | undefined ): DateLimitUpsellCopy | undefined {
 	return (
 		copy && {
 			description: copy.description,
-			supportUrl: copy.support_url,
-			upgradeUrl: copy.upgrade_url,
+			supportUrl: copy.link_url,
+			upgradeUrl: copy.action?.url ?? '',
 		}
 	);
 }
@@ -85,8 +89,8 @@ export function getSurfaceDatePolicy( { section, page }: ReportSurface ): {
 		return {
 			datePolicy: datePolicyFromDataPolicy( declared.data_policy, reportingTimeZone() ),
 			upsell: {
-				period: toScopeCopy( declared.upsell?.period ),
-				intervals: toScopeCopy( declared.upsell?.intervals ),
+				period: toScopeCopy( declared.policy_message?.period ),
+				intervals: toScopeCopy( declared.policy_message?.intervals ),
 			},
 		};
 	}

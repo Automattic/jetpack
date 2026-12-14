@@ -76,7 +76,7 @@ it.each( [
 	[ 'section', { section: 'traffic' } ],
 	[
 		'page under that section',
-		{ page: { dashboard_section: 'traffic', data_policy: null, upsell: null } },
+		{ page: { dashboard_section: 'traffic', data_policy: null, policy_message: null } },
 	],
 ] )( 'hands a %s the limits and the copy the section declares, not the plan’s', ( _, surface ) => {
 	( getScriptData as jest.Mock ).mockReturnValue( {
@@ -85,7 +85,13 @@ it.each( [
 			section_data_policies: {
 				traffic: {
 					data_policy: { intervals: [ 'hour', 'day' ] },
-					upsell: { intervals: { ...LOCKED, description: 'Group by week on a higher plan.' } },
+					policy_message: {
+						intervals: {
+							description: 'This report groups by day.',
+							link_url: '',
+							action: { label: 'More', url: 'https://example.com/more' },
+						},
+					},
 				},
 			},
 		},
@@ -98,9 +104,9 @@ it.each( [
 			lockedPresetIds: [],
 			lockedIntervals: [ 'week', 'month', 'quarter', 'year' ],
 			intervalUpsell: {
-				description: 'Group by week on a higher plan.',
+				description: 'This report groups by day.',
 				supportUrl: '',
-				upgradeUrl: LOCKED.upgrade_url,
+				upgradeUrl: 'https://example.com/more',
 			},
 		},
 	} );

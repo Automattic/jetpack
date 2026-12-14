@@ -96,7 +96,7 @@ const CHAPTER_PAGE = {
 	feature: null,
 	reports_page: null,
 	data_policy: { intervals: [ 'hour', 'day' ] },
-	upsell: null,
+	policy_message: null,
 };
 
 const ownSearch = {

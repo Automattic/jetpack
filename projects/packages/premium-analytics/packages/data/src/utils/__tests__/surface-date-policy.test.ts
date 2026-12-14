@@ -15,13 +15,21 @@ jest.mock(
 
 const UP_TO_WEEKS = { intervals: [ 'hour', 'day', 'week' ] } as const;
 const DAYS_ONLY = { intervals: [ 'hour', 'day' ] } as const;
-const COPY = { description: 'Upgrade for more.', support_url: '', upgrade_url: '/plans' };
-const SCOPE_COPY = { description: 'Upgrade for more.', supportUrl: '', upgradeUrl: '/plans' };
+const COPY = {
+	description: 'See more.',
+	link_url: 'https://example.com/support',
+	action: { label: 'More', url: 'https://example.com/more' },
+};
+const SCOPE_COPY = {
+	description: 'See more.',
+	supportUrl: 'https://example.com/support',
+	upgradeUrl: 'https://example.com/more',
+};
 
 const page = ( declaration = {} ) => ( {
 	dashboard_section: 'traffic',
 	data_policy: null,
-	upsell: null,
+	policy_message: null,
 	...declaration,
 } );
 
@@ -55,7 +63,7 @@ describe( 'getSectionDatePolicy', () => {
 	it( 'gives a section the policy it declares, before the plan limit', () => {
 		mockScriptData( {
 			limited: [ 'traffic' ],
-			declared: { traffic: { data_policy: DAYS_ONLY, upsell: null } },
+			declared: { traffic: { data_policy: DAYS_ONLY, policy_message: null } },
 		} );
 
 		expect( getSectionDatePolicy( 'traffic' ) ).toEqual(
@@ -80,7 +88,7 @@ describe( 'getSurfaceDatePolicy', () => {
 		],
 		[
 			'a page, the policy it declares',
-			{ page: page( { data_policy: DAYS_ONLY, upsell: { intervals: COPY } } ) },
+			{ page: page( { data_policy: DAYS_ONLY, policy_message: { intervals: COPY } } ) },
 			DAYS_ONLY,
 			{ intervals: SCOPE_COPY },
 		],
@@ -93,7 +101,7 @@ describe( 'getSurfaceDatePolicy', () => {
 	] )( 'gives %s', ( _, surface, policy, upsell ) => {
 		mockScriptData( {
 			limited: [ 'traffic' ],
-			declared: { traffic: { data_policy: UP_TO_WEEKS, upsell: { period: COPY } } },
+			declared: { traffic: { data_policy: UP_TO_WEEKS, policy_message: { period: COPY } } },
 		} );
 
 		expect( getSurfaceDatePolicy( surface ) ).toEqual( {

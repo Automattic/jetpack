@@ -12,7 +12,7 @@ const VIDEO_PAGE: ReportPageRecord = {
 	default_layout: [ { uuid: 'embeds', type: 'jpa/video-detail-embeds' } ],
 	sections: [],
 	data_policy: null,
-	upsell: null,
+	policy_message: null,
 };
 
 const POST_PAGE: ReportPageRecord = {

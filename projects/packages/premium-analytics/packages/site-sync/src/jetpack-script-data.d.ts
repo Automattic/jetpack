@@ -36,7 +36,7 @@ declare module '@automattic/jetpack-script-data' {
 				preferences_scope: string;
 				// The report data policy the page declares, resolved, and the copy beside what it locks; null for none.
 				data_policy: Record< string, unknown > | null;
-				upsell: Record< string, unknown > | null;
+				policy_message: Record< string, unknown > | null;
 				default_layout: Array< Record< string, unknown > >;
 				sections: Array< {
 					slug: string;
@@ -60,7 +60,7 @@ declare module '@automattic/jetpack-script-data' {
 			// The resolved report data policy of the tabs that declare one, and its copy, by slug. Absent when none does.
 			section_data_policies?: Record<
 				string,
-				{ data_policy: Record< string, unknown >; upsell: Record< string, unknown > | null }
+				{ data_policy: Record< string, unknown >; policy_message: Record< string, unknown > | null }
 			>;
 			// The locale's default date format, used when the site's own lacks a day, month or year.
 			default_date_format?: string;
