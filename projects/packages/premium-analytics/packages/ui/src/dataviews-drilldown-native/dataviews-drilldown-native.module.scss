@@ -34,13 +34,19 @@
 	min-inline-size: 0;
 }
 
-/* DataViews keeps a title on one line, so a long one widened the table past
-   its card and pushed the other columns under the sticky actions column.
-   The `a` rule outranks DataViews' single-line title links. */
+/* DataViews keeps a title on one line, so a long one widened the table.
+   The `a` rule outranks that. `break-word` wraps; `anywhere` shrinks
+   the column. */
 .titleContent,
 .root .titleContent a {
 	white-space: normal;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
+}
+
+/* The actions cell is `width: auto`, so a title whose min-content collapses
+ * hands it the free space. This cell is the one that should grow. */
+.root :global(.dataviews-view-table td:has(.dataviews-view-table__primary-column-content)) {
+	width: 100%;
 }
 
 /* The padding puts a wrapped title's first line where DataViews centers a
