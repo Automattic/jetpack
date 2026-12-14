@@ -49,7 +49,12 @@ const STRIPPABLE_EXTS = [ '.js', '.css' ];
 //          ? '.js'
 //          : '.min.js';
 //
-// 3. Suffix ternary in styles.php:
+// 3. Multi-line extension ternary in modules.php (with has_debug_assets and min_only carve-outs):
+//      $extension = ( defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG && $build_constants['has_debug_assets'] && empty( $module['min_only'] ) )
+//          ? '.js'
+//          : '.min.js';
+//
+// 4. Suffix ternary in styles.php:
 //      $suffix = SCRIPT_DEBUG ? '' : '.min';
 const REPLACEMENTS = [
 	{
@@ -59,6 +64,11 @@ const REPLACEMENTS = [
 	{
 		pattern:
 			/\(\s*defined\(\s*'SCRIPT_DEBUG'\s*\)\s*&&\s*SCRIPT_DEBUG\s*&&\s*empty\(\s*\$module\['min_only'\]\s*\)\s*\)\s*\?\s*'\.js'\s*:\s*'\.min\.js'/g,
+		replacement: "'.min.js'",
+	},
+	{
+		pattern:
+			/\(\s*defined\(\s*'SCRIPT_DEBUG'\s*\)\s*&&\s*SCRIPT_DEBUG\s*&&\s*\$build_constants\['has_debug_assets'\]\s*&&\s*empty\(\s*\$module\['min_only'\]\s*\)\s*\)\s*\?\s*'\.js'\s*:\s*'\.min\.js'/g,
 		replacement: "'.min.js'",
 	},
 	{
