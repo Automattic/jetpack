@@ -32,6 +32,7 @@ import {
 	getPanelSkill,
 	getSkillParam,
 	getViewHref,
+	isModifiedClick,
 	isSkillsHash,
 	openSkillPanel,
 	useOpenSkillSlug,
@@ -42,7 +43,7 @@ import AiFeatures from './features/index';
 import { useFeatureSettings } from './features/use-feature-settings';
 import { splitViewAnchor } from './mcp/anchors';
 import McpConnectCallout from './mcp/connect-callout';
-import McpConnectCard from './mcp/connect-card';
+import McpConnectCard, { AccessOffNotice } from './mcp/connect-card';
 import McpHub from './mcp/index';
 import McpRead from './mcp/read';
 import McpSetup from './mcp/setup';
@@ -655,6 +656,18 @@ export default function App() {
 		navigateToView( 'mcp' );
 	}, [ navigateToView ] );
 
+	// Skills' MCP-off link: a plain follow moves in-app, so focus lands on the Settings tab.
+	const handleSkillsTurnOnClick = useCallback(
+		event => {
+			recordAiHubEvent( EVENTS.LINK_CLICK, { link_type: 'skills_notice', link: 'settings' } );
+			if ( ! isModifiedClick( event ) ) {
+				event.preventDefault();
+				handleOpenSettings();
+			}
+		},
+		[ handleOpenSettings ]
+	);
+
 	// Settings navigation targets are sub-views; McpHub calls this with their
 	// bare keys ('read' | 'write' | 'setup'), which live under the mcp path
 	// segment.
@@ -684,11 +697,12 @@ export default function App() {
 	// inside their section.
 	const isMcpConnectionNotice = view === 'mcp' && isConnectionNoticeState( noticeState );
 
-	// Rendered above Overview, and on the Settings view above the view or inside
+	// Rendered above Overview and Skills, and on the Settings view above the view or inside
 	// the AI features section (see isMcpConnectionNotice).
 	const pageNotice = (
 		<PageNotice
 			state={ noticeState }
+			view={ view }
 			masterForcedOff={ masterForcedOff }
 			blogId={ blogId }
 			isUserConnected={ isUserConnected }
@@ -750,6 +764,24 @@ export default function App() {
 				) }
 
 				{ ( view !== 'mcp' || isMcpConnectionNotice ) && pageNotice }
+
+				{ /* Skills hands prompts to agents, which reach the site only with MCP access on. */ }
+				{ view === 'skills' &&
+					! noticeState &&
+					hasHub &&
+					! getSiteLevelEnabled( mcpAbilities ?? {}, blogId ) && (
+						<AccessOffNotice
+							className="jetpack-ai-admin__page-notice"
+							action={
+								<Notice.ActionLink
+									href={ getViewHref( 'mcp' ) }
+									onClick={ handleSkillsTurnOnClick }
+								>
+									{ __( 'Turn on in Settings', 'jetpack' ) }
+								</Notice.ActionLink>
+							}
+						/>
+					) }
 
 				{ isMcpContext && (
 					<>

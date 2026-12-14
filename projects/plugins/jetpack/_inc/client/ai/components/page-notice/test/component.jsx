@@ -152,13 +152,13 @@ describe( 'getPageNoticeState', () => {
 
 	// The MCP view hosts the AI features section, so the notice speaks there too.
 	describe( 'views the notice belongs to', () => {
-		it.each( [ 'overview', 'mcp' ] )( 'names the state on the %s view', view => {
+		it.each( [ 'overview', 'mcp', 'skills' ] )( 'names the state on the %s view', view => {
 			expect( resolve( { view, blogId: 0 } ) ).toBe( 'site-disconnected' );
 		} );
 	} );
 
 	describe( 'views the notice does not belong to', () => {
-		it.each( [ 'scheduled-tasks', 'skills', 'features' ] )( 'stays silent on the %s view', view => {
+		it.each( [ 'scheduled-tasks', 'features' ] )( 'stays silent on the %s view', view => {
 			expect( resolve( { view, blogId: 0 } ) ).toBeNull();
 		} );
 
@@ -170,8 +170,8 @@ describe( 'getPageNoticeState', () => {
 	describe( 'on a host that hides the AI features section', () => {
 		const hidden = { showFeaturesView: false };
 
-		it( 'still names a connection state on Overview', () => {
-			expect( resolve( { ...hidden, blogId: 0 } ) ).toBe( 'site-disconnected' );
+		it.each( [ 'overview', 'skills' ] )( 'still names a connection state on %s', view => {
+			expect( resolve( { ...hidden, view, blogId: 0 } ) ).toBe( 'site-disconnected' );
 		} );
 
 		it( 'stays silent about the master switch, whose settings that host hides', () => {
@@ -184,6 +184,31 @@ describe( 'getPageNoticeState', () => {
 
 		it( "stays silent on the Settings view, which keeps MCP's own connection asks", () => {
 			expect( resolve( { ...hidden, view: 'mcp', blogId: 0 } ) ).toBeNull();
+		} );
+	} );
+
+	describe( 'the Skills view', () => {
+		it.each( [
+			[ 'offline-mode', { isOfflineMode: true } ],
+			[ 'connection-error', { hasConnectionError: true } ],
+			[ 'site-disconnected', { isConnected: false } ],
+			[ 'user-unlinked', { isUserConnected: false } ],
+		] )( 'names %s', ( state, overrides ) => {
+			expect( resolve( { view: 'skills', ...overrides } ) ).toBe( state );
+		} );
+
+		it.each( [
+			[ 'the host switch', { hostAllowsAi: false } ],
+			[ 'code holding AI off', { masterForcedOff: 'modules' } ],
+			[ 'the master switch', { masterEnabled: false } ],
+		] )( 'stays silent on %s', ( _label, overrides ) => {
+			expect( resolve( { view: 'skills', ...overrides } ) ).toBeNull();
+		} );
+
+		it( 'names the connection even when an AI state outranks it elsewhere', () => {
+			expect( resolve( { view: 'skills', hostAllowsAi: false, isUserConnected: false } ) ).toBe(
+				'user-unlinked'
+			);
 		} );
 	} );
 
@@ -330,6 +355,15 @@ describe( 'PageNotice', () => {
 			'href',
 			'admin.php?page=my-jetpack#/connection?from=jetpack_ai_hub_notice_site'
 		);
+	} );
+
+	it( 'leaves the feature-settings line off on Skills, which has none', () => {
+		renderNotice( { state: 'site-disconnected', view: 'skills' } );
+		expect( speak ).toHaveBeenLastCalledWith(
+			'This site is not connected to WordPress.com.',
+			'polite'
+		);
+		expect( screen.getByRole( 'link', { name: 'Connect Jetpack' } ) ).toBeInTheDocument();
 	} );
 
 	it( 'announces the title and description, leaving the action out', () => {
