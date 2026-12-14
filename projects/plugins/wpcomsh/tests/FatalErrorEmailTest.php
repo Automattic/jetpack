@@ -5,14 +5,9 @@
  * @package wpcomsh
  */
 
-use PHPUnit\Framework\Attributes\CoversFunction;
-
 /**
- * @covers ::wpcomsh_fatal_build_email_message
- * @covers ::wpcomsh_fatal_dashboard_url
+ * Tests for the fatal-error recovery email.
  */
-#[CoversFunction( 'wpcomsh_fatal_build_email_message' )]
-#[CoversFunction( 'wpcomsh_fatal_dashboard_url' )]
 class FatalErrorEmailTest extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
