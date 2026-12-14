@@ -4,12 +4,20 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
 import { dispatch, resolveSelect, select } from '@wordpress/data';
 import { QUERY_KEY as MAIN_FEATURES_KEY } from '../../components/my-jetpack-tab-panel/features/use-main-features';
-import { QUERY_PRODUCT_BY_OWNERSHIP_KEY, QUERY_PRODUCT_KEY } from '../constants';
+import {
+	QUERY_PRODUCT_BY_OWNERSHIP_KEY,
+	QUERY_PRODUCT_KEY,
+	REST_API_SITE_PRODUCTS_ENDPOINT,
+} from '../constants';
+import { useAllProducts } from '../products/use-all-products';
 import { queueActivationRequest } from '../queue-activation-request';
 import { useRefreshOnAdminShellReturn } from '../use-refresh-on-admin-shell-return';
 import type { FC, ReactNode } from 'react';
 
 const MODULES_PATH = '/jetpack/v4/module/all';
+const PRODUCTS_KEY = [ QUERY_PRODUCT_KEY, { path: REST_API_SITE_PRODUCTS_ENDPOINT } ];
+
+const productsWith = ( status: string ) => ( { search: { slug: 'search', status } } );
 
 const searchModule = ( activated: boolean ) => ( {
 	search: { module: 'search', name: 'Search', activated, available: true },
@@ -26,11 +34,15 @@ const returnToMyJetpack = () =>
 
 describe( 'useRefreshOnAdminShellReturn', () => {
 	let siteModules = searchModule( true );
+	let readProducts = () => Promise.resolve( productsWith( 'active' ) );
 	const fetched: string[] = [];
 
 	beforeAll( async () => {
 		apiFetch.setFetchHandler( async ( { path = '' } ) => {
 			fetched.push( path );
+			if ( path.startsWith( REST_API_SITE_PRODUCTS_ENDPOINT ) ) {
+				return readProducts();
+			}
 			return path.startsWith( MODULES_PATH ) ? siteModules : {};
 		} );
 		await resolveSelect( modulesStore ).getJetpackModules();
@@ -39,12 +51,16 @@ describe( 'useRefreshOnAdminShellReturn', () => {
 	const render = () => {
 		const client = new QueryClient();
 		client.setQueryData( MAIN_FEATURES_KEY, { jetpack: 'active', features: [] } );
-		client.setQueryData( [ QUERY_PRODUCT_KEY ], {} );
+		client.setQueryData( PRODUCTS_KEY, productsWith( 'active' ) );
 		client.setQueryData( [ QUERY_PRODUCT_BY_OWNERSHIP_KEY ], {} );
 		const wrapper: FC< { children: ReactNode } > = ( { children } ) => (
 			<QueryClientProvider client={ client }>{ children }</QueryClientProvider>
 		);
-		return { client, ...renderHook( () => useRefreshOnAdminShellReturn(), { wrapper } ) };
+		return {
+			client,
+			wrapper,
+			...renderHook( () => useRefreshOnAdminShellReturn(), { wrapper } ),
+		};
 	};
 
 	it( 'reads a module switched on another dashboard when My Jetpack is shown again', async () => {
@@ -56,13 +72,56 @@ describe( 'useRefreshOnAdminShellReturn', () => {
 		await waitFor( () =>
 			expect( select( modulesStore ).getJetpackModules().search.activated ).toBe( false )
 		);
-		for ( const key of [
-			MAIN_FEATURES_KEY,
-			[ QUERY_PRODUCT_KEY ],
-			[ QUERY_PRODUCT_BY_OWNERSHIP_KEY ],
-		] ) {
+		for ( const key of [ MAIN_FEATURES_KEY, [ QUERY_PRODUCT_BY_OWNERSHIP_KEY ] ] ) {
 			expect( client.getQueryState( key )?.isInvalidated ).toBe( true );
 		}
+		unmount();
+	} );
+
+	it( 'reads the products without marking them as refetching, which makes the Overview actions busy', async () => {
+		window.myJetpackInitialState = {
+			products: { items: productsWith( 'active' ) },
+		} as unknown as Window[ 'myJetpackInitialState' ];
+		// Slow enough to render while the read is out.
+		readProducts = () =>
+			new Promise( resolve => setTimeout( () => resolve( productsWith( 'inactive' ) ), 20 ) );
+		const { wrapper, unmount } = render();
+		const refetching: boolean[] = [];
+		const view = renderHook(
+			() => {
+				const { data, isRefetching } = useAllProducts();
+				refetching.push( isRefetching );
+				return data;
+			},
+			{ wrapper }
+		);
+
+		returnToMyJetpack();
+
+		await waitFor( () => expect( view.result.current.search.status ).toBe( 'inactive' ) );
+		expect( refetching ).not.toContain( true );
+		view.unmount();
+		unmount();
+		delete window.myJetpackInitialState;
+	} );
+
+	it( 'keeps products fetched after the return over its own older read', async () => {
+		let finishRead!: ( products: ReturnType< typeof productsWith > ) => void;
+		const reading = new Promise< ReturnType< typeof productsWith > >(
+			resolve => ( finishRead = resolve )
+		);
+		readProducts = jest.fn( () => reading );
+		const { client, unmount } = render();
+
+		returnToMyJetpack();
+		await waitFor( () => expect( readProducts ).toHaveBeenCalled() );
+		// Later than the seeded products by the clock, as a refetch after an activation would be.
+		act( () => {
+			client.setQueryData( PRODUCTS_KEY, productsWith( 'newer' ), { updatedAt: Date.now() + 1 } );
+		} );
+		await act( async () => finishRead( productsWith( 'older' ) ) );
+
+		expect( client.getQueryData( PRODUCTS_KEY ) ).toEqual( productsWith( 'newer' ) );
 		unmount();
 	} );
 
