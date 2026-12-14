@@ -41,7 +41,7 @@ const useStatusAction = (
 		} ),
 		[ label, absentLabel ]
 	);
-	const { action, isBusy, forcedOffReason } = useProductStatusAction( slug, {
+	const { action, isBusy, isActing, forcedOffReason } = useProductStatusAction( slug, {
 		primaryActionOverride,
 		fixSiteConnectionHandler: connectSite,
 		tracksIdentifier: 'product_card',
@@ -74,6 +74,7 @@ const useStatusAction = (
 					href,
 					onClick: onClick && ( () => onClick( undefined ) ),
 					disabled: isBusy,
+					isActing,
 					// "Connect" alone is ambiguous when several sections offer it.
 					ariaLabel: isConnectionError
 						? sprintf(
