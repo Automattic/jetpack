@@ -3,6 +3,28 @@
  */
 
 /**
+ * Where replies to newsletter emails go. `custom` needs an address WordPress.com has confirmed.
+ */
+export type ReplyToOption = 'comment' | 'author' | 'no-reply' | 'custom';
+
+/**
+ * State of the custom reply-to address, from `/wpcom/v2/newsletter/reply-to`.
+ */
+export interface ReplyToStatus {
+	reply_to: ReplyToOption;
+	/** The address WordPress.com confirmed, or an empty string. */
+	email: string;
+	/** The address the site stores, which can differ from `email` if WordPress.com's write-back failed. */
+	site_email?: string;
+	pending: null | {
+		email: string;
+		expires_at: string;
+		resend_available_at: string | null;
+	};
+	nudge: null | 'domain' | 'mailbox';
+}
+
+/**
  * Type definitions for newsletter settings data from the API
  */
 export interface NewsletterSettings {
@@ -23,7 +45,7 @@ export interface NewsletterSettings {
 	jetpack_gravatar_in_email: boolean;
 	jetpack_author_in_email: boolean;
 	jetpack_post_date_in_email: boolean;
-	jetpack_subscriptions_reply_to: 'comment' | 'author' | 'no-reply';
+	jetpack_subscriptions_reply_to: ReplyToOption;
 	jetpack_subscriptions_from_name: string;
 	wpcom_newsletter_send_default: boolean;
 	wpcom_newsletter_categories_enabled: boolean;
@@ -54,6 +76,9 @@ export interface NewsletterScriptData {
 	subscriberManagementUrl: string;
 	subscriberManagementEnabled: boolean;
 	overviewEnabled: boolean;
+	customReplyToEnabled?: boolean;
+	/** The site's stored confirmed reply-to address, used until the status loads. */
+	replyToEmail?: string;
 	isSubscriptionSiteEditSupported: boolean;
 	setupPaymentPlansUrl: string;
 	/** Null when this site has no email design screen to link to. */

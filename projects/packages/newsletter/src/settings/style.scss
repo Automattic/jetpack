@@ -128,3 +128,14 @@ body.jetpack_page_jetpack-newsletter {
 
 	@include gb.snackbar-container();
 }
+
+// Line the custom reply-to controls up with the radio labels.
+.newsletter-reply-to__custom {
+	margin-block-start: var(--wpds-dimension-gap-sm);
+	padding-inline-start: calc(16px + var(--wpds-dimension-gap-sm));
+}
+
+.newsletter-reply-to__email-input {
+	flex: 1;
+	min-inline-size: 0;
+}

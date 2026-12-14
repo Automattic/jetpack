@@ -5,6 +5,11 @@
 export const SUBSCRIPTIONS_SECTION_ID = 'subscriptions';
 
 /**
+ * Anchor of the Reply-to section. WordPress.com links here after a reply-to address is confirmed.
+ */
+export const REPLY_TO_SECTION_ID = 'reply-to';
+
+/**
  * Id of the section the URL links to. The wp-build router keeps its whole
  * route, hash included, in the `p` query arg, so `location.hash` is empty there.
  *
