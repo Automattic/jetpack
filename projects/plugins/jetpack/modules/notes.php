@@ -127,8 +127,14 @@ class Jetpack_Notifications {
 		wp_enqueue_script( 'wpcom-notes-admin-bar', $this->wpcom_static_url( '/wp-content/mu-plugins/notes/admin-bar-v2.js' ), array( 'wpcom-notes-common' ), JETPACK_NOTES__CACHE_BUSTER, true );
 		$script_handles[] = 'wpcom-notes-admin-bar';
 
-		$wp_notes_args = 'var wpNotesArgs = ' . wp_json_encode( array( 'cacheBuster' => JETPACK_NOTES__CACHE_BUSTER ), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ) . ';';
-		wp_add_inline_script( 'wpcom-notes-admin-bar', $wp_notes_args, 'before' );
+		$wp_notes_args = 'var wpNotesArgs = ' . wp_json_encode(
+			array(
+				'cacheBuster'     => JETPACK_NOTES__CACHE_BUSTER,
+				'queueEarlyClick' => is_admin(),
+			),
+			JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
+		) . ';';
+		wp_add_inline_script( 'wpcom-notes-common', $wp_notes_args, 'before' );
 
 		if ( class_exists( 'Jetpack_AMP_Support' ) && Jetpack_AMP_Support::is_amp_request() ) {
 			add_filter(
@@ -142,6 +148,11 @@ class Jetpack_Notifications {
 				10,
 				2
 			);
+		}
+
+		// admin_head runs after WordPress has printed its queued head scripts.
+		if ( is_admin() ) {
+			wp_print_scripts( 'wpcom-notes-common' );
 		}
 	}
 
