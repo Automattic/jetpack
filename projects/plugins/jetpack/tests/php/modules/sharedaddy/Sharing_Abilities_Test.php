@@ -124,14 +124,56 @@ class Sharing_Abilities_Test extends Jetpack_REST_TestCase {
 		$this->assertSame( array( 'post', 'page' ), get_option( 'sharing-options' )['global']['show'] );
 	}
 
-	public function test_changed_ignores_a_likes_setting_saved_as_text() {
-		$this->connect_site( array( 'likes' ) );
-		update_option( 'disabled_likes', '0' );
+	/**
+	 * @param callable $store Stores the setting in a form that means the same as the input.
+	 * @param array    $input Ability input.
+	 *
+	 * @dataProvider provide_settings_stored_in_another_form
+	 */
+	#[DataProvider( 'provide_settings_stored_in_another_form' )]
+	public function test_changed_ignores_a_setting_stored_in_another_form( $store, $input ) {
+		$store( $this );
 		wp_cache_delete( 'alloptions', 'options' );
 
-		$result = Sharing_Abilities::update_settings( array( 'likes_enabled' => true ) );
+		$result = Sharing_Abilities::update_settings( $input );
 
 		$this->assertSame( array(), $result['changed'] );
+	}
+
+	public static function provide_settings_stored_in_another_form() {
+		return array(
+			'Likes saved as text'           => array(
+				function ( $test ) {
+					$test->connect_site( array( 'likes' ) );
+					update_option( 'disabled_likes', '0' );
+				},
+				array( 'likes_enabled' => true ),
+			),
+			'default label saved as text'   => array(
+				function () {
+					Sharing_Abilities::get_settings();
+				},
+				array( 'sharing_label' => 'Share this:' ),
+			),
+			'lists with gaps in their keys' => array(
+				function () {
+					update_option(
+						'sharing-services',
+						array(
+							'visible' => array(
+								0 => 'facebook',
+								2 => 'x',
+							),
+							'hidden'  => array( 1 => 'email' ),
+						)
+					);
+				},
+				array(
+					'visible_services' => array( 'facebook', 'x' ),
+					'hidden_services'  => array( 'email' ),
+				),
+			),
+		);
 	}
 
 	public function test_changed_lists_a_placement_saved_for_the_first_time() {
@@ -324,7 +366,7 @@ class Sharing_Abilities_Test extends Jetpack_REST_TestCase {
 	 *
 	 * @param string[] $modules Active modules.
 	 */
-	private function connect_site( array $modules ) {
+	public function connect_site( array $modules ) {
 		remove_filter( 'jetpack_offline_mode', '__return_true' );
 		Jetpack_Options::update_option( 'id', 12345 );
 		Jetpack_Options::update_option( 'blog_token', 'blog.token' );

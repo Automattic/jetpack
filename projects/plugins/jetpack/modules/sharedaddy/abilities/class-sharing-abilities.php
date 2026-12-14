@@ -342,12 +342,15 @@ class Sharing_Abilities extends Registrar {
 		$options  = get_option( 'sharing-options' );
 		$global   = is_array( $options ) && isset( $options['global'] ) && is_array( $options['global'] ) ? $options['global'] : array();
 		$modules  = (array) get_option( 'jetpack_active_modules', array() );
+		$label    = $global['sharing_label'] ?? null;
 
 		return array(
-			'visible_services'      => $services['visible'] ?? null,
-			'hidden_services'       => $services['hidden'] ?? null,
+			// Re-indexed, because older saves can leave gaps in the keys.
+			'visible_services'      => isset( $services['visible'] ) && is_array( $services['visible'] ) ? array_values( $services['visible'] ) : null,
+			'hidden_services'       => isset( $services['hidden'] ) && is_array( $services['hidden'] ) ? array_values( $services['hidden'] ) : null,
 			'button_style'          => $global['button_style'] ?? null,
-			'sharing_label'         => $global['sharing_label'] ?? null,
+			// The sharing code reads a missing label, false and "Share this:" all as the default.
+			'sharing_label'         => in_array( $label, array( null, false, 'Share this:', __( 'Share this:', 'jetpack' ) ), true ) ? false : $label,
 			'show'                  => $global['show'] ?? null,
 			// Booleans, because a stored "0", 0 and a missing option all mean off.
 			'likes_enabled'         => (bool) get_option( 'disabled_likes' ),
