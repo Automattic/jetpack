@@ -18,7 +18,7 @@ class Post_Access {
 	 * Keys of the WPCOM stats lists that name posts, with each row's post ID field: top posts, an author's
 	 * posts, commented and emailed posts, a UTM value's posts and video plays (`data` with `complete_stats`).
 	 */
-	const POST_LISTS = array(
+	private const POST_LISTS = array(
 		'postviews' => 'id',
 		'posts'     => 'id',
 		'top_posts' => 'id',
@@ -29,7 +29,7 @@ class Post_Access {
 	/**
 	 * Keys of the WPCOM stats fields that hold a single post, such as the comments' most commented post.
 	 */
-	const POST_ENTRIES = array(
+	private const POST_ENTRIES = array(
 		'most_commented_post' => 'id',
 	);
 
