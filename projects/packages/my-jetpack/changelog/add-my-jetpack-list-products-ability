@@ -1,4 +1,0 @@
-Significance: minor
-Type: added
-
-Abilities: Add a read-only ability, for host plugins to register, that lists the site's Jetpack products and their status.

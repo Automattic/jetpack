@@ -42,7 +42,6 @@ All routes are registered under the `help-center` namespace (`/wp-json/help-cent
 
 | Route                                                 | Method | Controller                  | Proxies to                                    | Description                           |
 | ----------------------------------------------------- | ------ | --------------------------- | --------------------------------------------- | ------------------------------------- |
-| `/ai/agent/{agent_id}`                                | POST   | `AI_Agent`                  | `POST /ai/agent/{agent_id}`                   | Stream a support bot's reply          |
 | `/authenticate/chat`                                  | POST   | `Authenticate`              | `POST /help/authenticate/chat`                | Zendesk/messaging chat auth           |
 | `/cta`                                                | GET    | `CTA`                       | `GET /help/cta`                               | Contextual CTA for the current user   |
 | `/support-availability/email`                         | GET    | `Email_Support_Enabled`     | `GET /help/eligibility/email/mine`            | Check email support eligibility       |
@@ -72,6 +71,7 @@ All routes are registered under the `help-center` namespace (`/wp-json/help-cent
 | `/csat`                                               | POST   | `Ticket_CSAT`               | `POST /help/csat`                             | Submit ticket CSAT rating             |
 | `/ticket/new`                                         | POST   | `Ticket`                    | `POST /help/ticket/new`                       | Create a support ticket               |
 | `/zendesk/user-fields`                                | POST   | `User_Fields`               | `POST /help/zendesk/update-user-fields`       | Update Zendesk user fields            |
+| `/zendesk/classify-chat`                              | POST   | `Classify_Chat`             | `POST /help/zendesk/classify-chat`            | Get classification tags for a chat    |
 
 ## Other Behaviors
 

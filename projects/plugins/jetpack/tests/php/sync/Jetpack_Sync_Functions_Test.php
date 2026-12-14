@@ -1204,7 +1204,7 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 	 * Mock authenticated XML RPC.
 	 */
 	public function mock_authenticated_xml_rpc() {
-		self::$admin_id  = self::factory()->user->create(
+		self::$admin_id  = (int) self::factory()->user->create(
 			array(
 				'role' => 'administrator',
 			)

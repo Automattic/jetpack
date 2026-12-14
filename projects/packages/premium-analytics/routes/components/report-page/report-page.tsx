@@ -22,7 +22,10 @@ import {
 	describeError,
 	useDetailPageCustomize,
 	useHostLinkSearch,
+	TrackingPageProvider,
+	joinLayoutTypes,
 	useStoredDetailLayout,
+	useTrackView,
 	useTrackedDateRangeApply,
 	type PageNoticeProps,
 } from '@jetpack-premium-analytics/widgets-toolkit';
@@ -306,6 +309,17 @@ export function ReportPage( {
 		pinnedScope !== 'pending' &&
 		( isPinned || ! isAnchoringAllTime );
 
+	// Recorded once the widgets show, with the ones shown, for each record and tab.
+	useTrackView(
+		'jetpack_premium_analytics_page_view',
+		showWidgets ? `${ surface }:${ entityId ?? '' }:${ activeSlug ?? '' }` : null,
+		{
+			surface,
+			...( activeSlug ? { section: activeSlug } : {} ),
+			widget_types: joinLayoutTypes( layout ),
+		}
+	);
+
 	// Each section is its own layout, so leaving it leaves customize mode too.
 	const {
 		isCustomizing,
@@ -441,7 +455,11 @@ export function ReportPage( {
 								>
 									{ emptyState ? <PageEmptyState { ...emptyState } /> : null }
 									{ /* Keyed by section: each is its own layout, so the grid mounts fresh. */ }
-									{ showWidgets ? <WidgetDashboard.Widgets key={ activeSlug } /> : null }
+									{ showWidgets ? (
+										<TrackingPageProvider surface={ surface } section={ activeSlug }>
+											<WidgetDashboard.Widgets key={ activeSlug } />
+										</TrackingPageProvider>
+									) : null }
 									{ ! emptyState && notice ? <PageNotice { ...notice } /> : null }
 								</SinglePageLayout>
 							</Page>
