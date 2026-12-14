@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: E2E: Reach the local site directly from the browser and make the gates spec setup reliable. No product change.
+
+
