@@ -416,10 +416,6 @@ class SchemaBuilderTest extends TestCase {
 		$this->assertArrayHasKey( 'datePublished', $article );
 		$this->assertArrayHasKey( 'mainEntityOfPage', $article );
 		$this->assertArrayNotHasKey( 'author', $article, 'An unresolvable post author adds no author property.' );
-
-		// The full Organization node lives on the home page only; a post references
-		// it by @id (see test_post_references_publisher_by_id_without_organization_node).
-		$this->assertNull( $this->node_of_type( $doc, 'Organization' ), 'A post must not carry the Organization node.' );
 	}
 
 	/**
@@ -477,27 +473,27 @@ class SchemaBuilderTest extends TestCase {
 	}
 
 	/**
-	 * A single post references the home-page Organization as its `publisher` by the
-	 * stable `@id`, without duplicating the full Organization node onto the post.
+	 * A post defines the Organization its `publisher` points to, matching the home page's.
 	 */
-	public function test_post_references_publisher_by_id_without_organization_node() {
+	public function test_post_defines_its_organization_publisher() {
 		$this->set_site_name( 'Acme Co' );
+		Schema_Settings::update( array( 'organization' => array( 'email' => 'hello@acme.test' ) ) );
 
 		$doc = $this->emit_document( $this->make_post() );
 
-		$article = $this->node_of_type( $doc, 'Article' );
+		$article      = $this->node_of_type( $doc, 'Article' );
+		$organization = $this->node_of_type( $doc, 'Organization' );
 		$this->assertIsArray( $article, 'Expected an Article node in the graph.' );
-		$this->assertSame( Schema_Node_Ids::organization(), $article['publisher']['@id'] );
-
-		// Site-level nodes live on the home page only, never duplicated onto a post.
-		$this->assertNull( $this->node_of_type( $doc, 'Organization' ), 'A post must not carry the Organization node.' );
+		$this->assertIsArray( $organization, 'Expected the Organization node in the graph.' );
+		$this->assertSame( $organization['@id'], $article['publisher']['@id'] );
 		$this->assertNull( $this->node_of_type( $doc, 'WebSite' ), 'A post must not carry the WebSite node.' );
+
+		$this->assertSame( $this->node_of_type( $this->emit_front_page_document(), 'Organization' ), $organization );
 	}
 
 	/**
 	 * The home page includes the site-level WebSite node, referenced to the
-	 * Organization by `publisher`. Like Organization, it lives on the home page
-	 * only — never on posts.
+	 * Organization by `publisher`.
 	 */
 	public function test_graph_includes_website_referenced_to_organization() {
 		$this->set_site_name( 'Acme Co' );
@@ -563,9 +559,6 @@ class SchemaBuilderTest extends TestCase {
 		$this->assertSame( 'Jane Doe', $person['name'] );
 		$this->assertSame( 'Creator', $person['jobTitle'] );
 		$this->assertSame( array( '@id' => Schema_Node_Ids::organization() ), $person['worksFor'] );
-
-		// Site-level nodes still live on the home page only.
-		$this->assertNull( $this->node_of_type( $doc, 'Organization' ), 'A post must not carry the Organization node.' );
 	}
 
 	/**
@@ -753,8 +746,7 @@ class SchemaBuilderTest extends TestCase {
 	}
 
 	/**
-	 * With the Organization configured, the author-archive Person references it as
-	 * `worksFor` by `@id` — without duplicating the Organization node itself.
+	 * An author archive defines the Organization its Person's `worksFor` points to.
 	 */
 	public function test_author_archive_person_works_for_organization() {
 		$this->set_site_name( 'Acme Co' );
@@ -765,7 +757,10 @@ class SchemaBuilderTest extends TestCase {
 		$person = $this->node_of_type( $doc, 'Person' );
 		$this->assertIsArray( $person, 'Expected a Person node in the graph.' );
 		$this->assertSame( array( '@id' => Schema_Node_Ids::organization() ), $person['worksFor'] );
-		$this->assertNull( $this->node_of_type( $doc, 'Organization' ), 'An author archive must not carry the Organization node.' );
+
+		$organization = $this->node_of_type( $doc, 'Organization' );
+		$this->assertIsArray( $organization, 'Expected the Organization node in the graph.' );
+		$this->assertSame( $organization['@id'], $person['worksFor']['@id'] );
 	}
 
 	/**
@@ -984,10 +979,16 @@ class SchemaBuilderTest extends TestCase {
 
 	/**
 	 * A static Article front page defines its site publisher only once.
+	 *
+	 * @dataProvider provide_publisher_types
+	 *
+	 * @param string $site_represents Publisher type.
+	 * @param string $type            Expected `@type` of the publisher.
 	 */
-	public function test_static_article_front_page_defines_person_publisher_once() {
+	#[DataProvider( 'provide_publisher_types' )]
+	public function test_static_article_front_page_defines_publisher_once( $site_represents, $type ) {
 		$this->set_site_name( 'Jane Rivera' );
-		Schema_Settings::update( array( 'siteRepresents' => 'person' ) );
+		Schema_Settings::update( array( 'siteRepresents' => $site_represents ) );
 		$author = $this->make_user();
 		$post   = $this->make_post(
 			array(
@@ -1022,19 +1023,31 @@ class SchemaBuilderTest extends TestCase {
 			array_filter(
 				$doc['@graph'],
 				static function ( $node ) {
-					return Schema_Node_Ids::site_person() === ( $node['@id'] ?? '' );
+					return in_array( $node['@id'] ?? '', array( Schema_Node_Ids::site_person(), Schema_Node_Ids::organization() ), true );
 				}
 			)
 		);
 
 		$this->assertCount( 1, $publisher );
-		$this->assertSame( 'Person', $publisher[0]['@type'] );
+		$this->assertSame( $type, $publisher[0]['@type'] );
 		$this->assertSame( 'Jane Rivera', $publisher[0]['name'] );
 		$article = $this->node_of_type( $doc, 'Article' );
 		$website = $this->node_of_type( $doc, 'WebSite' );
 		$this->assertSame( array( '@id' => $publisher[0]['@id'] ), $article['publisher'] );
 		$this->assertSame( $article['publisher'], $website['publisher'] );
 		$this->assertNotSame( $article['publisher']['@id'], $article['author']['@id'] );
+	}
+
+	/**
+	 * Publisher types and the node each one emits.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_publisher_types() {
+		return array(
+			'person'       => array( 'person', 'Person' ),
+			'organization' => array( 'organization', 'Organization' ),
+		);
 	}
 
 	/**
@@ -1136,8 +1149,7 @@ class SchemaBuilderTest extends TestCase {
 	}
 
 	/**
-	 * A FAQPage on a single post carries no `publisher` (only Article references
-	 * one) and, like any post, does not carry the site-level Organization node.
+	 * A FAQPage carries no `publisher`, so its post doesn't define the Organization.
 	 */
 	public function test_faqpage_has_no_publisher() {
 		$this->set_site_name( 'Acme Co' );
@@ -1154,6 +1166,6 @@ class SchemaBuilderTest extends TestCase {
 		$this->assertIsArray( $faq, 'Expected a FAQPage node in the graph.' );
 		$this->assertArrayNotHasKey( 'publisher', $faq );
 
-		$this->assertNull( $this->node_of_type( $doc, 'Organization' ), 'A post must not carry the Organization node.' );
+		$this->assertNull( $this->node_of_type( $doc, 'Organization' ), 'Nothing on a FAQ post references the Organization.' );
 	}
 }

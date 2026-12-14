@@ -8,6 +8,7 @@
  */
 import apiFetch from '@wordpress/api-fetch';
 import { format, subDays } from 'date-fns';
+import { seededRandom } from './data/seeded-random';
 import type { APIFetchMiddleware, APIFetchOptions } from '@wordpress/api-fetch';
 
 const STATS_BASE = '/jetpack-premium-analytics/v1/proxy/v1.1/stats';
@@ -1279,22 +1280,45 @@ function buildStatsLocationViewsResponse(
 	};
 }
 
+/**
+ * A count for the requested window: scaled by its length, and moved by its first day so a
+ * comparison period never mirrors the current one.
+ *
+ * @param count - The count for 30 days, as the templates return it.
+ * @param query - The request's query string.
+ * @param index - The row's position, so rows do not all move together.
+ * @return The count, as a string.
+ */
+function scaleForWindow( count: string, query: URLSearchParams, index: number ): string {
+	const dayMs = 24 * 60 * 60 * 1000;
+	const start = Date.parse( query.get( 'start' ) ?? '' );
+	const end = Date.parse( query.get( 'end' ) ?? '' );
+	if ( ! Number.isFinite( start ) || ! Number.isFinite( end ) ) {
+		return count;
+	}
+	const drift = 1 + 0.25 * Math.sin( start / dayMs / 5 + index );
+
+	return String( Math.round( ( Number( count ) * drift * ( end - start ) ) / dayMs / 30 ) );
+}
+
 /** One row per URL, as the `top-ai-urls` template answers: paths, and not only pages. */
-const MOCK_TOP_AI_URLS = [
-	[ '/', 9120 ],
-	[ '/robots.txt', 7480 ],
-	[ '/2026/11/how-we-rebuilt-our-search/', 5310 ],
-	[ '/pricing/', 4275 ],
-	[ '/2026/10/a-field-guide-to-ai-crawlers/', 3960 ],
-	[ '/docs/getting-started/', 2840 ],
-	[ '/sitemap.xml', 2105 ],
-	[ '/about/', 1490 ],
-	[ '/2026/09/caf%C3%A9-culture-in-lisbon/', 980 ],
-	[ '/contact/', 455 ],
-].map( ( [ url, ai_requests ] ) => ( { url, ai_requests: String( ai_requests ) } ) );
+const MOCK_TOP_AI_URLS = (
+	[
+		[ '/', 9120, '' ],
+		[ '/robots.txt', 7480, '' ],
+		[ '/2026/11/how-we-rebuilt-our-search/', 5310, 'How we rebuilt our search' ],
+		[ '/pricing/', 4275, 'Pricing' ],
+		[ '/2026/10/a-field-guide-to-ai-crawlers/', 3960, 'A field guide to AI crawlers' ],
+		[ '/docs/getting-started/', 2840, '' ],
+		[ '/sitemap.xml', 2105, '' ],
+		[ '/about/', 1490, 'About us' ],
+		[ '/2026/09/caf%C3%A9-culture-in-lisbon/', 980, 'Café culture in Lisbon' ],
+		[ '/contact/', 455, 'Contact' ],
+	] as const
+ ).map( ( [ url, ai_requests, title ] ) => ( { url, ai_requests: String( ai_requests ), title } ) );
 
 /** One row per company, as the `ai-companies` template answers, counts as strings. */
-const MOCK_AI_PROVIDERS = (
+const MOCK_AI_COMPANIES = (
 	[
 		[
 			'OpenAI',
@@ -1342,6 +1366,50 @@ const MOCK_AI_PROVIDERS = (
 	} ) ),
 } ) );
 
+/** Bots per group for 30 days, in the `bot-activity` template's display order. */
+const MOCK_BOT_ACTIVITY: [ string, [ string, number ][] ][] = [
+	[
+		'ai_training',
+		[
+			[ 'GPTBot', 41220 ],
+			[ 'ClaudeBot', 23480 ],
+			[ 'meta-externalagent', 9105 ],
+		],
+	],
+	[
+		'ai_search',
+		[
+			[ 'Applebot', 61840 ],
+			[ 'OAI-SearchBot', 12210 ],
+		],
+	],
+	[
+		'ai_assistants_agents',
+		[
+			[ 'ChatGPT-User', 8640 ],
+			[ 'Perplexity-User', 1550 ],
+		],
+	],
+	[
+		'search_engines',
+		[
+			[ 'Googlebot', 459020 ],
+			[ 'bingbot', 88310 ],
+		],
+	],
+	[
+		'other_known',
+		[
+			[ 'facebookexternalhit', 98420 ],
+			[ 'Generic Feed Fetcher', 55570 ],
+			[ 'WordPress', 31240 ],
+			[ 'AhrefsBot', 24740 ],
+			[ 'axios', 11020 ],
+		],
+	],
+	[ 'unidentified', [ [ 'Generic Bot', 209800 ] ] ],
+];
+
 /**
  * One row per bucket of the requested window, as ClickHouse answers: counts as
  * strings, and no row for a bucket without requests (every seventh here). The
@@ -1369,6 +1437,100 @@ function buildEdgeBotRequestsResponse( query: URLSearchParams ) {
 			other_requests: String( Math.round( 900 * wave ) ),
 			blocked_requests: String( Math.round( 320 * ( 2 - wave ) ) ),
 		} );
+	}
+
+	return rows;
+}
+
+/** A number from 0 to 1 that the same text always gives, so a page keeps its figures. */
+function textUnit( text: string ): number {
+	let hash = 0;
+	for ( const char of text ) {
+		hash = ( hash * 31 + char.charCodeAt( 0 ) ) % 233280;
+	}
+	return hash / 233280;
+}
+
+/** A post's human requests from the day it was published, as a share of its busiest day. */
+const POST_LAUNCH_SHARES = [ 0.35, 1, 0.45, 0.15, 0.08 ];
+
+/** People's requests by hour of the day, relative to the busiest, on a news post's day. */
+const HUMAN_HOUR_SHAPE = [
+	0.2, 0.15, 0.09, 0.08, 0.08, 0.15, 0.3, 0.9, 1, 1, 0.95, 0.8, 0.8, 0.7, 0.5, 0.5, 0.6, 0.5, 0.5,
+	0.4, 0.33, 0.37, 0.35, 0.23,
+];
+const HUMAN_HOUR_TOTAL = HUMAN_HOUR_SHAPE.reduce( ( sum, share ) => sum + share, 0 );
+
+/**
+ * One row per page and day, or page and hour, for any page asked for, shaped like a news site's edge logs. Buckets before a post's date, and buckets with no requests, have no row.
+ *
+ * @param urls  - The requested paths.
+ * @param query - The request's query string.
+ * @return The `edge-bot-requests-by-url` rows for `granularity=day` or `hour`.
+ */
+function buildEdgeBotRequestsByUrlSeries( urls: string[], query: URLSearchParams ) {
+	const dayMs = 24 * 60 * 60 * 1000;
+	const hourly = query.get( 'granularity' ) === 'hour';
+	const start = Date.parse( `${ query.get( 'start' ) }T00:00:00Z` );
+	const end = Date.parse( `${ query.get( 'end' ) }T00:00:00Z` );
+	const rows = [];
+
+	for ( const url of urls ) {
+		const unit = textUnit( url );
+		const published = url.match( /^\/(\d{4})\/(\d{2})\/(\d{2})\// );
+		const publishedDay = published
+			? Date.parse( `${ published[ 1 ] }-${ published[ 2 ] }-${ published[ 3 ] }T00:00:00Z` ) /
+				dayMs
+			: null;
+		const peak = 800 + 1600 * unit;
+		const tail = 0.02 + 0.1 * textUnit( `${ url }#tail` );
+		const aiPace = 20 + 60 * textUnit( `${ url }#ai` );
+
+		for ( let time = start; time < end; time += dayMs ) {
+			const day = time / dayMs;
+			const age = publishedDay === null ? null : day - publishedDay;
+			if ( age !== null && age < 0 ) {
+				continue;
+			}
+			const random = seededRandom( Math.floor( unit * 233280 ) + day );
+			const noise = 0.85 + 0.3 * random();
+			const weekly = 1 + 0.15 * Math.sin( ( 2 * Math.PI * day ) / 7 );
+			const share = age === null ? 0.6 : ( POST_LAUNCH_SHARES[ age ] ?? tail );
+			const human = peak * share * weekly * noise;
+			const ai = aiPace * ( age === 0 ? 0.5 : 1 ) * ( 0.9 + 0.2 * random() );
+			const other = human * 0.45 + aiPace * 1.5 * noise;
+			const blocked = random() < 0.1 ? 10 + 20 * random() : 4 * random();
+			const buckets = hourly
+				? HUMAN_HOUR_SHAPE.map( ( hourShare, hour ) => {
+						const people = hourShare / HUMAN_HOUR_TOTAL;
+						const jitter = 0.7 + 0.6 * random();
+						return {
+							time: time + hour * 60 * 60 * 1000,
+							counts: [
+								human * people,
+								( ai / 24 ) * jitter,
+								other * ( 0.6 / 24 + 0.4 * people ),
+								( blocked / 24 ) * 2 * random(),
+							],
+						};
+					} )
+				: [ { time, counts: [ human, ai, other, blocked ] } ];
+
+			for ( const bucket of buckets ) {
+				const [ humanCount, aiCount, otherCount, blockedCount ] = bucket.counts.map( Math.round );
+				if ( humanCount + aiCount + otherCount + blockedCount === 0 ) {
+					continue;
+				}
+				rows.push( {
+					url,
+					ts: new Date( bucket.time ).toISOString().slice( 0, 19 ).replace( 'T', ' ' ),
+					human_requests: String( humanCount ),
+					ai_requests: String( aiCount ),
+					other_requests: String( otherCount ),
+					blocked_requests: String( blockedCount ),
+				} );
+			}
+		}
 	}
 
 	return rows;
@@ -1423,11 +1585,66 @@ export function getStatsMock( path: string ): unknown | null {
 	}
 
 	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'top-ai-urls' ) {
-		return MOCK_TOP_AI_URLS;
+		return MOCK_TOP_AI_URLS.map( ( row, index ) => ( {
+			...row,
+			ai_requests: scaleForWindow( row.ai_requests, query, index ),
+		} ) );
+	}
+
+	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'edge-bot-requests-by-url' ) {
+		const urls = [ ...query.entries() ].flatMap( ( [ key, value ] ) =>
+			/^urls\[\d+\]$/.test( key ) ? [ value ] : []
+		);
+		if ( query.get( 'granularity' ) === 'day' || query.get( 'granularity' ) === 'hour' ) {
+			return buildEdgeBotRequestsByUrlSeries( urls, query );
+		}
+
+		return MOCK_TOP_AI_URLS.flatMap( ( row, index ) =>
+			urls.includes( String( row.url ) )
+				? [ { url: row.url, ai_requests: scaleForWindow( row.ai_requests, query, index ) } ]
+				: []
+		);
 	}
 
 	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'ai-companies' ) {
-		return MOCK_AI_PROVIDERS;
+		return MOCK_AI_COMPANIES.map( ( company, index ) => {
+			const bots = company.bots.map( ( bot, botIndex ) => ( {
+				...bot,
+				crawl_requests: scaleForWindow( bot.crawl_requests, query, index + botIndex ),
+				blocked: scaleForWindow( bot.blocked, query, index + botIndex + 1 ),
+			} ) );
+
+			return {
+				...company,
+				crawl_requests: String(
+					bots.reduce( ( sum, bot ) => sum + Number( bot.crawl_requests ), 0 )
+				),
+				blocked: String( bots.reduce( ( sum, bot ) => sum + Number( bot.blocked ), 0 ) ),
+				bots,
+			};
+		} );
+	}
+
+	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'bot-activity' ) {
+		const days =
+			( Date.parse( query.get( 'end' ) ?? '' ) - Date.parse( query.get( 'start' ) ?? '' ) ) /
+			( 24 * 60 * 60 * 1000 );
+		// A different start gives different figures, so a comparison period never mirrors the current one.
+		const startDay = Date.parse( query.get( 'start' ) ?? '' ) / ( 24 * 60 * 60 * 1000 );
+
+		return MOCK_BOT_ACTIVITY.flatMap( ( [ bot_group, bots ], index ) => {
+			const drift = 1 + 0.25 * Math.sin( startDay / 5 + index );
+			const scale = ( requests: number ) => Math.round( ( requests * days * drift ) / 30 );
+			const group_total = bots.reduce( ( sum, [ , requests ] ) => sum + scale( requests ), 0 );
+
+			return bots.map( ( [ bot_name, requests ] ) => ( {
+				bot_group,
+				group_order: index + 1,
+				bot_name,
+				total: scale( requests ),
+				group_total,
+			} ) );
+		} );
 	}
 
 	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'edge-bot-requests' ) {

@@ -13,7 +13,7 @@ use Automattic\Jetpack\Status\Host;
 /**
  * Free sites created on or after the plan window's start see the last 30 days of Stats; every other site sees its full history.
  *
- * @since $$next-version$$
+ * @since 0.27.0
  */
 class Plan_Window {
 
@@ -60,7 +60,7 @@ class Plan_Window {
 		/**
 		 * The day free sites created from then on start seeing the last 30 days of Stats.
 		 *
-		 * @since $$next-version$$
+		 * @since 0.27.0
 		 *
 		 * @param string|null $start YYYY-MM-DD, or null to keep every site on full history.
 		 */
@@ -74,7 +74,7 @@ class Plan_Window {
 	 *
 	 * @return string|null YYYY-MM-DD, or null when unknown.
 	 */
-	private static function get_site_created(): ?string {
+	public static function get_site_created(): ?string {
 		if ( function_exists( 'get_blog_details' ) && is_multisite() ) {
 			$details = get_blog_details( get_current_blog_id() );
 			$date    = $details ? (string) $details->registered : '';

@@ -1,4 +1,0 @@
-Significance: patch
-Type: added
-
-Add a `jetpack_newsletter_payment_plans_url` filter for where the Paid newsletter card's plan buttons go, and open the new-tier form from "Add plans".

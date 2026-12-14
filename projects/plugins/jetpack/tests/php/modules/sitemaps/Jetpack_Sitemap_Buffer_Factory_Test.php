@@ -164,6 +164,8 @@ class Jetpack_Sitemap_Buffer_Factory_Test extends WP_UnitTestCase {
 		$this->assertSame( 'type="text/css" href="' . esc_xml( $static ) . '"', $instructions->item( 0 )->nodeValue );
 		$this->assertSame( 'type="text/css" href="' . esc_xml( $labels ) . '"', $instructions->item( 1 )->nodeValue );
 		$this->assertStringNotContainsString( 'text/xsl', $xml );
+		$this->assertSame( 0, $doc->getElementsByTagNameNS( 'http://www.w3.org/1999/xhtml', 'title' )->length );
+		$this->assertStringNotContainsString( 'http://www.w3.org/1999/xhtml', $xml );
 	}
 
 	public static function styled_buffers() {

@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\Post_Media;
 
 use Automattic\Block_Scanner;
 use Automattic\Jetpack\Image_CDN\Image_CDN_Core;
+use Automattic\Jetpack\SEO\Content_Gate;
 
 /**
  * Useful for finding an image to display alongside/in representation of a specific post.
@@ -19,6 +20,13 @@ use Automattic\Jetpack\Image_CDN\Image_CDN_Core;
  * one of them finds something useful.
  */
 class Images {
+	/**
+	 * The get_images() sources that read the post body.
+	 *
+	 * @var string[]
+	 */
+	const BODY_SOURCES = array( 'from_slideshow', 'from_gallery', 'from_attachment', 'from_blocks', 'from_html' );
+
 	/**
 	 * If a slideshow is embedded within a post, then parse out the images involved and return them
 	 *
@@ -919,6 +927,11 @@ class Images {
 			'html_content'        => '', // HTML string to pass to from_html().
 		);
 		$args     = wp_parse_args( $args, $defaults );
+
+		// Only the featured image is chosen apart from the body, so it alone may stand in for a gated post.
+		if ( class_exists( Content_Gate::class ) && Content_Gate::is_gated( $post_id ) ) {
+			$args = array_merge( $args, array_fill_keys( self::BODY_SOURCES, false ) );
+		}
 
 		$media = array();
 		if ( $args['from_thumbnail'] ) {

@@ -163,4 +163,13 @@ describe( 'resolveLeaderboardEntries', () => {
 		expect( result[ 0 ].figures?.blocked ).toMatchObject( { value: 20, previousValue: 10 } );
 		expect( result.map( ( { currentShare } ) => currentShare ) ).toEqual( [ 100, 50, 20, 10 ] );
 	} );
+
+	it( 'sizes an entry past scaledCount against the others, up to a full bar', () => {
+		const result = resolveLeaderboardEntries(
+			toEntries( [ { currentValue: 40 }, { currentValue: 10 }, { currentValue: 90 } ] ),
+			{ includePrevious: false, scaledCount: 2 }
+		);
+
+		expect( result.map( ( { currentShare } ) => currentShare ) ).toEqual( [ 100, 25, 100 ] );
+	} );
 } );

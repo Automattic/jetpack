@@ -563,8 +563,6 @@ In addition to the above, after creating the mirror repo,
 ### Creating a new plugin
 
 In addition to the above, after creating the mirror repo,
-* Add a first version of a `composer.json` file to the mirror repo.
-* Add the plugin to Packagist, just like for Composer packages above, for folks who want to consume it through Composer.
 * Add an entry for the new plugin in the Beta server settings. Find extra details on this process in the Jetpack Beta Builder repository. More information: PCYsg-gDE-p2
 
 ### Importing an existing repo

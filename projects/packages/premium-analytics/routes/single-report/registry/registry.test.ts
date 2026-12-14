@@ -1,9 +1,7 @@
 import { isDashboardSectionAvailable } from '@jetpack-premium-analytics/data';
 import {
-	getSingleReportLayout,
 	getSingleReportPage,
 	isValidEntityId,
-	resolveSingleReportControls,
 	resolveSingleReportSection,
 	type SingleReportPageRecord,
 } from './registry';
@@ -122,38 +120,13 @@ describe( 'isValidEntityId', () => {
 describe( 'resolveSingleReportSection', () => {
 	it( 'answers nothing for a page with one layout', () => {
 		expect( resolveSingleReportSection( VIDEO_PAGE, 'traffic' ) ).toBeUndefined();
-		expect( getSingleReportLayout( VIDEO_PAGE, undefined ) ).toBe( VIDEO_PAGE.default_layout );
 	} );
 
-	it( 'resolves the named section and its layout', () => {
-		const section = resolveSingleReportSection( POST_PAGE, 'emails' );
-
-		expect( section?.slug ).toBe( 'emails' );
-		expect( getSingleReportLayout( POST_PAGE, section ) ).toBe(
-			POST_PAGE.sections[ 1 ].default_layout
-		);
+	it( 'resolves the named section', () => {
+		expect( resolveSingleReportSection( POST_PAGE, 'emails' )?.slug ).toBe( 'emails' );
 	} );
 
 	it.each( [ undefined, 'bogus' ] )( 'falls back to the first section for %p', value => {
 		expect( resolveSingleReportSection( POST_PAGE, value )?.slug ).toBe( 'traffic' );
-	} );
-} );
-
-describe( 'resolveSingleReportControls', () => {
-	const page = {
-		...POST_PAGE,
-		controls: [
-			{
-				id: 'range',
-				type: 'jpa/report-params',
-				elements: [ { value: 'last-7-days', label: 'Last 7 days' } ],
-			},
-		],
-	};
-
-	it( 'lets a section override the page, and inherit it with null', () => {
-		expect( resolveSingleReportControls( page, page.sections[ 1 ] ) ).toEqual( [] );
-		expect( resolveSingleReportControls( page, page.sections[ 0 ] ) ).toBe( page.controls );
-		expect( resolveSingleReportControls( VIDEO_PAGE, undefined ) ).toBeNull();
 	} );
 } );

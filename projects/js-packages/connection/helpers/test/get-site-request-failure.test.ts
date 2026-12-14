@@ -4,6 +4,9 @@ describe( 'getSiteRequestFailureCause', () => {
 	it.each( [
 		[ 'FetchNetworkError', undefined, 'offline' ],
 		[ 'JsonParseError', undefined, 'output' ],
+		[ 'JsonParseError', 200, 'output' ],
+		[ 'JsonParseError', 406, 'blocked' ],
+		[ 'JsonParseError', 502, 'server' ],
 		[ 'JsonParseAfterRedirectError', undefined, 'output' ],
 		[ 'Api404Error', undefined, 'blocked' ],
 		[ 'Api404AfterRedirectError', undefined, 'blocked' ],

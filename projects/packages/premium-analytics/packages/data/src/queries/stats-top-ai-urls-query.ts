@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { edgeWindow, isEdgeWindowTooLong } from './edge-window';
+import { edgeCompanyFilter, edgeWindow, isEdgeWindowTooLong } from './edge-window';
 import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 import type { ReportParams } from '../utils/search';
 
@@ -11,7 +11,7 @@ export type StatsTopAiUrlsParams = ReportParams & {
 };
 
 /**
- * The URLs AI bots requested most, read from the pre-aggregated table.
+ * The URLs AI bots requested most.
  *
  * @param params - The report window and row count.
  * @return The query options.
@@ -25,15 +25,53 @@ export const statsTopAiUrlsQuery = (
 		name: 'top-ai-urls',
 		version: '1.1',
 		endpoint: 'stats/ua-queries',
-		params: { template: 'top-ai-urls', start, end, table: 'rollup', limit: params.limit },
+		params: {
+			template: 'top-ai-urls',
+			start,
+			end,
+			limit: params.limit,
+			...edgeCompanyFilter( params ),
+		},
 		sanitizer: 'topAiUrls',
 		enabled: !! ( start && end ) && ! isTopAiUrlsRangeTooLong( params ),
 		windowEnd: params.to || null,
 	} );
 };
 
+export type StatsAiUrlRequestsParams = Pick< ReportParams, 'from' | 'to' > & {
+	/** The paths to count, as `top-ai-urls` returns them; the template takes up to 100. */
+	urls: string[];
+};
+
 /**
- * Whether the window is longer than the pre-aggregated table serves, so no request is worth sending.
+ * The AI requests the site served for each of the given URLs, counted as `top-ai-urls` counts them.
+ *
+ * @param params - The window and the URLs.
+ * @return The query options.
+ */
+export const statsAiUrlRequestsQuery = (
+	params: StatsAiUrlRequestsParams
+): StatsReportQueryOptions< 'aiUrlRequests' > => {
+	const { start, end } = edgeWindow( params );
+
+	return statsProxyQuery( {
+		name: 'ai-url-requests',
+		version: '1.1',
+		endpoint: 'stats/ua-queries',
+		params: {
+			template: 'edge-bot-requests-by-url',
+			start,
+			end,
+			urls: params.urls,
+		},
+		sanitizer: 'aiUrlRequests',
+		enabled: !! ( start && end ) && params.urls.length > 0 && ! isEdgeWindowTooLong( params ),
+		windowEnd: params.to || null,
+	} );
+};
+
+/**
+ * Whether the window is longer than the endpoint serves, so no request is worth sending.
  *
  * @param params - The report window.
  * @return True when the endpoint would refuse the range.

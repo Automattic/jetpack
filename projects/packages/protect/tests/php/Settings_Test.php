@@ -65,6 +65,7 @@ class Settings_Test extends BaseTestCase {
 		remove_all_filters( 'pre_http_request' );
 		remove_all_filters( 'jetpack_sso_match_by_email' );
 		delete_option( 'jetpack_sso_match_by_email' );
+		delete_option( 'jetpack_protect_vulnerability_checks' );
 		Jetpack_Options::delete_option( array( 'active_modules', 'id', 'blog_token', 'user_tokens' ) );
 		wp_set_current_user( 0 );
 		remove_all_actions( 'rest_api_init' );
@@ -229,6 +230,21 @@ class Settings_Test extends BaseTestCase {
 
 		$this->assertFalse( $result['jetpack_sso_match_by_email'] );
 		$this->assertFalse( Settings::get_settings()['jetpack_sso_match_by_email'] );
+	}
+
+	public function test_daily_vulnerability_check_setting_defaults_to_on_and_persists_changes() {
+		$option   = 'jetpack_protect_vulnerability_checks';
+		$settings = Settings::get_settings();
+
+		$this->assertArrayHasKey( $option, $settings );
+		$this->assertTrue( $settings[ $option ] );
+
+		$this->assertFalse( self::save( array( $option => false ) )[ $option ] );
+		$this->assertSame( '0', (string) get_option( $option ) );
+		$this->assertFalse( Settings::get_settings()[ $option ] );
+
+		$this->assertTrue( self::save( array( $option => true ) )[ $option ] );
+		$this->assertSame( '1', (string) get_option( $option ) );
 	}
 
 	public function test_sso_option_forced_by_a_filter_reports_the_forced_value() {

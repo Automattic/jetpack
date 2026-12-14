@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Abilities: Add update-form to change a form's title, status, fields, messages and notification email. Make get-form list only the fields visitors see, with their labels and choices, and return the form's messages and edit link.

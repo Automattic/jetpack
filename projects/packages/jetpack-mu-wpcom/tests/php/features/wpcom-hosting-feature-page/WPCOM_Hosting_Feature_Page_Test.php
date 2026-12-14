@@ -398,6 +398,64 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * WoA sites by plan, build and stickers, what an earlier callback answered, and whether My Jetpack is told the Backup page is this one.
+	 *
+	 * @return array
+	 */
+	public static function provide_backup_page_sites() {
+		$plan   = array( \WPCOM_Features::BACKUPS_SELF_SERVE );
+		$legacy = array( WPCOM_Backup::LEGACY_DASHBOARD_STICKER );
+
+		return array(
+			'without the plan'                      => array( array(), true, array(), false, true ),
+			'with the plan'                         => array( $plan, true, array(), false, false ),
+			'without the plan or a build'           => array( array(), false, array(), false, false ),
+			'on the legacy Backup dashboard'        => array( array(), true, $legacy, false, false ),
+			'with the plan, served by another host' => array( $plan, true, array(), true, true ),
+		);
+	}
+
+	/**
+	 * My Jetpack links to the Backup page only where this page registers it and Backup opens in wp-admin.
+	 *
+	 * @param string[] $granted   The features the plan includes.
+	 * @param bool     $has_build Whether the page's build exists.
+	 * @param string[] $stickers  The site's blog stickers.
+	 * @param bool     $provided  What an earlier callback answered.
+	 * @param bool     $expected  Whether the host reports serving the page.
+	 *
+	 * @dataProvider provide_backup_page_sites
+	 */
+	#[DataProvider( 'provide_backup_page_sites' )]
+	public function test_my_jetpack_is_told_when_this_page_serves_the_backup_slug( $granted, $has_build, $stickers, $provided, $expected ) {
+		Constants::set_constant( 'IS_ATOMIC', true );
+		$this->grant_feature( ...$granted );
+		$GLOBALS['wpcom_site_stickers_test_value'] = $stickers;
+
+		$page = new class() extends WPCOM_Backup {
+			/**
+			 * Stands in for the build on disk.
+			 *
+			 * @var bool
+			 */
+			public static $built = true;
+
+			/**
+			 * Whether the build exists.
+			 *
+			 * @return bool
+			 */
+			public static function has_build() {
+				return self::$built;
+			}
+		};
+
+		$page::$built = $has_build;
+
+		$this->assertSame( $expected, $page::filter_backup_page_provided_by_host( $provided ) );
+	}
+
+	/**
 	 * The Protect dashboard module is offered only to a plan with Scan's UI.
 	 *
 	 * @param string $granted  The feature the plan includes.
@@ -511,13 +569,14 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	 * @param bool        $site_has_feature Whether the site already has it.
 	 * @param string|null $plan_feature     The plan feature the upgrade filters on, or null when there is no upgrade.
 	 * @param string|null $live             How the link to the live feature should end (`%host%` is the site's), or null for Jetpack's own links.
+	 * @param string|null $source           The source the caller names, or null when it names none.
 	 */
 	#[DataProvider( 'provide_feature_upgrades' )]
-	public function test_feature_upgrade_goes_to_wpcom( $slug, $site_has_feature, $plan_feature, $live ) {
+	public function test_feature_upgrade_goes_to_wpcom( $slug, $site_has_feature, $plan_feature, $live, $source = 'my-jetpack' ) {
 		$jetpack = array(
 			'path' => '/add-' . $slug,
 			'name' => 'Jetpack',
-		);
+		) + ( null === $source ? array() : array( 'source' => $source ) );
 
 		$upgrade = WPCOM_Feature_Upgrades::filter_feature_upgrade( $jetpack, $slug, $site_has_feature );
 
@@ -532,6 +591,7 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 		$this->assertStringStartsWith( 'https://wordpress.com/setup/plan-upgrade?', $upgrade['url'] );
 		$this->assertSame( 'WordPress.com', $upgrade['name'] );
 		$this->assertSame( $plan_feature, $query['feature'] );
+		$this->assertSame( $source, $query['source'] ?? null );
 		$this->assertStringEndsWith( $live, $query['redirect_to'] );
 		// The flow only honors a Back link on the site's own host, which it reads from siteSlug.
 		$this->assertSame( explode( '::', $query['siteSlug'] )[0], wp_parse_url( $query['back_to'], PHP_URL_HOST ) );
@@ -546,6 +606,8 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 		return array(
 			'backup, no plan'  => array( 'backup', false, 'backups-self-serve', '/wp-admin/admin.php?page=jetpack-backup&checkout=complete' ),
 			'scan, no plan'    => array( 'protect-dashboard', false, 'scan-self-serve', '/wp-admin/admin.php?page=jetpack-protect&checkout=complete' ),
+			// Protect's dashboard names no source, so checkout gets none.
+			'scan, no source'  => array( 'protect-dashboard', false, 'scan-self-serve', '/wp-admin/admin.php?page=jetpack-protect&checkout=complete', null ),
 			'backup, has plan' => array( 'backup', true, null, null ),
 			'scan, has plan'   => array( 'protect-dashboard', true, null, null ),
 			'another feature'  => array( 'boost', false, null, null ),

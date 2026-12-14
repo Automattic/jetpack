@@ -4,7 +4,7 @@ import {
 	describeScope,
 	isNarrowed,
 	isPageSelected,
-	normalizeTypedCount,
+	isTypedCountConfirmed,
 } from '../_inc/subscribers/lib/bulk-remove-scope';
 
 describe( 'bulk remove scope helpers', () => {
@@ -13,6 +13,7 @@ describe( 'bulk remove scope helpers', () => {
 		expect( describeFilter( 'blocked_subscriber' ) ).toBe(
 			'Email subscription is Not sending (any reason)'
 		);
+		expect( describeFilter( 'imported' ) ).toBe( 'Source is Imported' );
 	} );
 
 	it( 'skips `all` and unknown filters', () => {
@@ -58,10 +59,16 @@ describe( 'bulk remove scope helpers', () => {
 		expect( isPageSelected( [], [ 'a' ] ) ).toBe( false );
 	} );
 
-	it( 'drops thousands separators from the typed count', () => {
-		expect( normalizeTypedCount( '15,000' ) ).toBe( '15000' );
-		expect( normalizeTypedCount( '15.000' ) ).toBe( '15000' );
-		expect( normalizeTypedCount( ' 15 000 ' ) ).toBe( '15000' );
-		expect( normalizeTypedCount( '15000' ) ).toBe( '15000' );
+	it.each( [
+		[ '1.5', 15, false ],
+		[ '1,5', 15, false ],
+		[ "1'5", 15, false ],
+		[ '15', 15, true ],
+		[ '15,000', 15000, true ],
+		[ '15000', 15000, true ],
+		[ '1,5000', 15000, false ],
+		[ '15,0,00', 15000, false ],
+	] )( 'for %j against a count of %d, accepts it: %s', ( typed, total, accepted ) => {
+		expect( isTypedCountConfirmed( typed, total ) ).toBe( accepted );
 	} );
 } );

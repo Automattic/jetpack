@@ -12,6 +12,11 @@ require_once __DIR__ . '/parsely-prompts.php';
 require_once __DIR__ . '/parsely-signup-url.php';
 
 /**
+ * Id of the script module that draws the Upgrade to Parse.ly card's content region.
+ */
+const PARSELY_PROMO_CARD_MODULE_ID = '@jetpack-premium-analytics/parsely-promo-card';
+
+/**
  * Arranges for the Upgrade to Parse.ly prompts to be registered.
  *
  * Their copy is translated, and the package boots on `plugins_loaded`, before the textdomain
@@ -45,6 +50,7 @@ function register_parsely_promos() {
 		array(
 			'placement'    => 'settings',
 			'title'        => __( 'Parse.ly', 'jetpack-premium-analytics-pkg' ),
+			'title_icon'   => 'arrow-up-right',
 			'description'  => __( 'Grow with Parse.ly, the favorite analytics provider for professional brands and media companies. See which stories hold attention, where readers came from, and what they read next, in real time.', 'jetpack-premium-analytics-pkg' ),
 			'cta_label'    => __( 'Upgrade to Parse.ly', 'jetpack-premium-analytics-pkg' ),
 			'cta_url'      => parsely_signup_url(),
@@ -62,6 +68,23 @@ function register_parsely_promos() {
 			'cta_url'      => parsely_signup_url(),
 			'dismissible'  => false,
 			'is_available' => __NAMESPACE__ . '\\offers_parsely_prompts',
+		)
+	);
+
+	register_promo(
+		'parsely/traffic-upgrade',
+		array(
+			'placement'     => 'section-footer',
+			'target'        => 'analytics/traffic',
+			'title'         => __( 'The next step after Stats', 'jetpack-premium-analytics-pkg' ),
+			'title_icon'    => 'arrow-up-right',
+			'description'   => __( 'Grow with Parse.ly, the favorite analytics provider for professional brands and media companies. See which stories hold attention, not just which ones get clicks.', 'jetpack-premium-analytics-pkg' ),
+			'cta_label'     => __( 'Upgrade to Parse.ly', 'jetpack-premium-analytics-pkg' ),
+			'cta_url'       => parsely_signup_url(),
+			'render_module' => PARSELY_PROMO_CARD_MODULE_ID,
+			'dismissible'   => true,
+			'snooze_days'   => 90,
+			'is_available'  => __NAMESPACE__ . '\\offers_parsely_prompts',
 		)
 	);
 }

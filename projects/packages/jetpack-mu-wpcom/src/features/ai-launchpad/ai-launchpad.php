@@ -112,6 +112,8 @@ class AI_Launchpad {
 			// A list without wizard answers never gets them, and a finished one hides Site Setup: both would loop.
 			&& ! get_option( \AI_Launchpad_REST::OPTION_AI_OUTPUT )
 			&& ! self::launched_before_setup()
+			// A preview purchase lands here to celebrate before its release job marks the site launched.
+			&& ! isset( $_GET['celebrate-launch'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			&& current_user_can( 'manage_options' )
 			&& self::is_eligible()
 			&& wpcom_ai_launchpad_is_ai_built();

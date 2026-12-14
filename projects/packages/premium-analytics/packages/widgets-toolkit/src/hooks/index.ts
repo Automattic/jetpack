@@ -8,7 +8,12 @@ export { useElementSize, type ElementSize } from './use-element-size';
 export { useLockedPrimaryLegendItems } from './use-locked-primary-legend-items';
 export { useHostLinkSearch } from './use-host-link-search';
 export { useNormalizedReportParams } from './use-normalized-report-params';
-export { resetPromoDismissalForTesting, usePromoDismissal, usePromoSlot } from './use-promo-slot';
+export {
+	promoSlotKey,
+	resetPromoDismissalForTesting,
+	usePromoDismissal,
+	usePromoSlot,
+} from './use-promo-slot';
 export { useReportNavigationSearch } from './use-report-navigation-search';
 export { useOpenChartBucket } from './use-open-chart-bucket';
 export {
@@ -23,3 +28,10 @@ export { useSeriesStyles } from './use-series-styles';
 export { useStoredDetailLayout } from './use-stored-detail-layout';
 export { useTrackCustomize, useTrackEvent, useTrackedDateRangeApply } from './use-track-event';
 export { useWidgetDrillDown } from './use-widget-drill-down';
+export {
+	TrackedWidgetProvider,
+	TrackingPageProvider,
+	joinLayoutTypes,
+	useTrackView,
+	useTrackWidgetEvent,
+} from './use-widget-tracking';

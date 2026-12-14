@@ -122,6 +122,10 @@ function wpcom_themes_tab_enqueue_script() {
 			'price'          => __( '%s/mo, billed annually', 'jetpack-mu-wpcom' ),
 			/* translators: 1: Price per month, for example $7.20. 2: Plan name, for example Personal plan. */
 			'priceWithPlan'  => __( '%1$s/mo, billed annually + %2$s', 'jetpack-mu-wpcom' ),
+			'previewDemo'    => __( 'Preview demo site', 'jetpack-mu-wpcom' ),
+			'newTab'         => __( '(opens in a new tab)', 'jetpack-mu-wpcom' ),
+			/* translators: %s: Theme name. */
+			'screenshotAlt'  => __( 'Screenshot of the %s theme', 'jetpack-mu-wpcom' ),
 		)
 	);
 	wp_enqueue_style(

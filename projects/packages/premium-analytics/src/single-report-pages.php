@@ -132,27 +132,7 @@ function check_single_report_pages_permission() {
  * @return array
  */
 function get_single_report_page_controls_schema() {
-	return array(
-		'type'  => array( 'array', 'null' ),
-		'items' => array(
-			'type'       => 'object',
-			'properties' => array(
-				'id'       => array( 'type' => 'string' ),
-				'type'     => array( 'type' => 'string' ),
-				'label'    => array( 'type' => 'string' ),
-				'elements' => array(
-					'type'  => 'array',
-					'items' => array(
-						'type'       => 'object',
-						'properties' => array(
-							'value' => array( 'type' => array( 'string', 'number', 'boolean', 'null' ) ),
-							'label' => array( 'type' => 'string' ),
-						),
-					),
-				),
-			),
-		),
-	);
+	return Report_Page::get_controls_schema();
 }
 
 /**

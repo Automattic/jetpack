@@ -3,9 +3,7 @@ import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Card, Fieldset, Link, Notice, Spinner, Stack, SwitchControl, Text } from '@wordpress/ui';
-import { useCallback } from 'react';
 import { getAdsSettingsData } from '../../data/ads-settings-data';
-import { getTabHref, isPlainClick } from '../../data/tabs';
 import { trackClick } from '../../data/tracking';
 import { useAdsSettings } from '../../data/use-ads-settings';
 import { useSiteHasFeature } from '../../data/use-site-feature';
@@ -14,16 +12,16 @@ import useWpcomConnection from '../../data/use-wpcom-connection';
 import { useAdsAccount, useAdsEarnings } from '../../data/wordads';
 import ConnectionGate from '../connection-gate';
 import { getDocUrl } from '../overview/docs';
+import TabLink from '../tab-link';
 import { LearnMore, OptionSwitch } from './option-switch';
 import { PayoutCard } from './payout-card';
 import { AdsPrompt, HostOverrideNotice, JoinPrompt } from './prompt';
-import { AdsTerms, AdsTermsError, useAdsSwitch } from './terms';
+import { AdsLoadError, AdsTerms, AdsTermsError, useAdsSwitch } from './terms';
 import { TextOption } from './text-option';
 import type { Help } from './option-switch';
 import type { AdsSettingsData } from '../../data/ads-settings-data';
 import type { TabValue } from '../../data/tabs';
 import type { AdsOption, SimpleOption } from '../../data/use-ads-settings';
-import type { MouseEvent } from 'react';
 
 type OpenTab = ( tab: TabValue ) => void;
 
@@ -45,26 +43,8 @@ function AdsOptions( { data, openTab }: { data: AdsSettingsData; openTab: OpenTa
 		useAdsSettings( requestSync );
 	const { setActive: onAdsToggle, isSigningTerms, termsError } = useAdsSwitch( setModuleActive );
 
-	const openEarnings = useCallback(
-		( event: MouseEvent ) => {
-			trackEarningsClick();
-			if ( ! isPlainClick( event ) ) {
-				return;
-			}
-			event.preventDefault();
-			openTab( 'ads' );
-		},
-		[ openTab ]
-	);
-
 	if ( loadError ) {
-		return (
-			<Notice.Root intent="error">
-				<Notice.Description>
-					{ __( 'The Ads settings could not be loaded.', 'jetpack-monetize' ) }
-				</Notice.Description>
-			</Notice.Root>
-		);
+		return <AdsLoadError />;
 	}
 
 	if ( ! values ) {
@@ -166,10 +146,60 @@ function AdsOptions( { data, openTab }: { data: AdsSettingsData; openTab: OpenTa
 								{ simple && toggle( 'sidebar', __( 'Sidebar', 'jetpack-monetize' ) ) }
 							</Stack>
 						</Fieldset.Root>
+						{ ! simple && ! data.isSubdirectorySite && (
+							<>
+								{ toggle(
+									'wordads_custom_adstxt_enabled',
+									__( 'Customize your ads.txt file', 'jetpack-monetize' ),
+									{
+										text: __(
+											'Ads.txt (Authorized Digital Sellers) is a mechanism that enables content owners to declare who is authorized to sell their ad inventory. It’s the formal list of advertising partners you support as a publisher.',
+											'jetpack-monetize'
+										),
+										href: getDocUrl( 'adsTxt' ),
+									}
+								) }
+								{ values.wordads_custom_adstxt_enabled && (
+									<>
+										<Text>
+											{ isActive
+												? createInterpolateElement(
+														__(
+															'WordAds automatically generates a custom <link1>ads.txt</link1> tailored for your site. If you need to add additional entries for other networks please add them in the space below, one per line. <link2>Check here for more details</link2>.',
+															'jetpack-monetize'
+														),
+														{
+															link1: <Link href="/ads.txt" openInNewTab />,
+															link2: (
+																<Link
+																	href={ getRedirectUrl(
+																		'jetpack-how-jetpack-ads-members-can-increase-their-earnings-with-ads-txt'
+																	) }
+																	openInNewTab
+																/>
+															),
+														}
+													)
+												: __(
+														'When ads are enabled, Jetpack automatically generates a custom ads.txt tailored for your site.',
+														'jetpack-monetize'
+													) }
+										</Text>
+										<TextOption
+											{ ...text( 'wordads_custom_adstxt' ) }
+											label={ __( 'Additional ads.txt entries', 'jetpack-monetize' ) }
+											savedMessage={ __( 'ads.txt entries saved.', 'jetpack-monetize' ) }
+											hideLabelFromVision
+											multiline
+										/>
+									</>
+								) }
+							</>
+						) }
 						{ isActive && (
-							<Link href={ getTabHref( 'ads' ) } onClick={ openEarnings }>
+							<TabLink tab="ads" openTab={ openTab } onClick={ trackEarningsClick }>
 								{ __( 'View your earnings', 'jetpack-monetize' ) }
-							</Link>
+							</TabLink>
 						) }
 					</Stack>
 				</Card.Content>
@@ -259,61 +289,6 @@ function AdsOptions( { data, openTab }: { data: AdsSettingsData; openTab: OpenTa
 					</Stack>
 				</Card.Content>
 			</Card.Root>
-
-			{ ! simple && ! data.isSubdirectorySite && (
-				<Card.Root>
-					<Card.Content>
-						<Stack direction="column" gap="lg">
-							{ toggle(
-								'wordads_custom_adstxt_enabled',
-								__( 'Customize your ads.txt file', 'jetpack-monetize' ),
-								{
-									text: __(
-										'Ads.txt (Authorized Digital Sellers) is a mechanism that enables content owners to declare who is authorized to sell their ad inventory. It’s the formal list of advertising partners you support as a publisher.',
-										'jetpack-monetize'
-									),
-									href: getDocUrl( 'adsTxt' ),
-								}
-							) }
-							{ values.wordads_custom_adstxt_enabled && (
-								<>
-									<Text>
-										{ isActive
-											? createInterpolateElement(
-													__(
-														'WordAds automatically generates a custom <link1>ads.txt</link1> tailored for your site. If you need to add additional entries for other networks please add them in the space below, one per line. <link2>Check here for more details</link2>.',
-														'jetpack-monetize'
-													),
-													{
-														link1: <Link href="/ads.txt" openInNewTab />,
-														link2: (
-															<Link
-																href={ getRedirectUrl(
-																	'jetpack-how-jetpack-ads-members-can-increase-their-earnings-with-ads-txt'
-																) }
-																openInNewTab
-															/>
-														),
-													}
-												)
-											: __(
-													'When ads are enabled, Jetpack automatically generates a custom ads.txt tailored for your site.',
-													'jetpack-monetize'
-												) }
-									</Text>
-									<TextOption
-										{ ...text( 'wordads_custom_adstxt' ) }
-										label={ __( 'Additional ads.txt entries', 'jetpack-monetize' ) }
-										savedMessage={ __( 'ads.txt entries saved.', 'jetpack-monetize' ) }
-										hideLabelFromVision
-										multiline
-									/>
-								</>
-							) }
-						</Stack>
-					</Card.Content>
-				</Card.Root>
-			) }
 		</Stack>
 	);
 }

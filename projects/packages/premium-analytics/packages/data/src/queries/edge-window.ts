@@ -6,8 +6,11 @@ import type { ReportParams } from '../utils/search';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-/** Days the pre-aggregated edge table serves at once; a longer window gets a 400 no retry fixes. */
+/** Days a daily or total `stats/ua-queries` range may span; a longer window gets a 400 no retry fixes. */
 export const EDGE_ROLLUP_MAX_DAYS = 366;
+
+/** Days an hourly `stats/ua-queries` series may span. */
+export const EDGE_RAW_MAX_DAYS = 30;
 
 /**
  * A report window as the edge templates of `stats/ua-queries` take it: whole
@@ -27,7 +30,7 @@ export function edgeWindow( params: Pick< ReportParams, 'from' | 'to' > ) {
 }
 
 /**
- * Whether a window is longer than the pre-aggregated table serves, so no request is worth sending.
+ * Whether a window is longer than `stats/ua-queries` serves, so no request is worth sending.
  *
  * @param params - The report window.
  * @return True when the endpoint would refuse the range.
@@ -64,4 +67,17 @@ export function toEdgePath( permalink: string | undefined ): string | undefined 
 	} catch {
 		return undefined;
 	}
+}
+
+/** The filter the edge templates take to count one AI company's bots. */
+const EDGE_COMPANY_PARAM = 'company';
+
+/**
+ * The company filter of an edge template, on an AI company's page.
+ *
+ * @param params - The report params, scoped to a company by `company`.
+ * @return The filter param, or none outside a company's page.
+ */
+export function edgeCompanyFilter( params: Pick< ReportParams, 'company' > ) {
+	return params.company ? { [ EDGE_COMPANY_PARAM ]: params.company } : {};
 }

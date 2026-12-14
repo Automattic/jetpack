@@ -34,16 +34,23 @@ interface PromoCardProps {
 function PromoCard( { icon, title, children, actions }: PromoCardProps ) {
 	return (
 		<Card.Root className="jp-monetize-overview__promo">
-			<Card.Content>
-				<Stack direction="column" gap="md">
-					<Icon icon={ icon } />
-					<Text variant="heading-md" render={ <h3 /> }>
-						{ title }
-					</Text>
-					<Text render={ <div /> }>{ children }</Text>
-					<Stack direction="row" gap="sm" align="center" wrap="wrap">
-						{ actions }
-					</Stack>
+			<Card.Content
+				className="jp-monetize-overview__promo-content"
+				render={ <Stack direction="column" gap="md" /> }
+			>
+				<Icon icon={ icon } />
+				<Text variant="heading-md" render={ <h3 /> }>
+					{ title }
+				</Text>
+				<Text render={ <div /> }>{ children }</Text>
+				<Stack
+					direction="row"
+					gap="sm"
+					align="center"
+					wrap="wrap"
+					className="jp-monetize-overview__promo-actions"
+				>
+					{ actions }
 				</Stack>
 			</Card.Content>
 		</Card.Root>

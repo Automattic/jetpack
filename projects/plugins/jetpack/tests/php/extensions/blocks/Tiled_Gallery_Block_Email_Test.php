@@ -21,8 +21,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * including valid inputs, security validation, layout styles, and grid generation.
  *
  * @covers Automattic\Jetpack\Extensions\Tiled_Gallery::render_email
+ * @covers Automattic\Jetpack\Extensions\Tiled_Gallery::build_columns_layout_content
+ * @covers Automattic\Jetpack\Extensions\Tiled_Gallery::group_images_into_columns
+ * @covers Automattic\Jetpack\Extensions\Tiled_Gallery::get_balanced_column_widths
  */
 #[CoversMethod( Automattic\Jetpack\Extensions\Tiled_Gallery::class, 'render_email' )]
+#[CoversMethod( Automattic\Jetpack\Extensions\Tiled_Gallery::class, 'build_columns_layout_content' )]
+#[CoversMethod( Automattic\Jetpack\Extensions\Tiled_Gallery::class, 'group_images_into_columns' )]
+#[CoversMethod( Automattic\Jetpack\Extensions\Tiled_Gallery::class, 'get_balanced_column_widths' )]
 class Tiled_Gallery_Block_Email_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
@@ -222,7 +228,7 @@ class Tiled_Gallery_Block_Email_Test extends WP_UnitTestCase {
 				array( '33.2432', '33.2432', '33.5135' ),
 				true,
 			),
-			// Images go round the 242px, 242px and 244px columns, at heights from their aspect ratios.
+			// Images fill the columns in order; widths from the columns' ratios end them within 2px of 253px.
 			'columns, 3 columns'                 => array(
 				array(
 					'className' => 'is-style-columns',
@@ -230,8 +236,55 @@ class Tiled_Gallery_Block_Email_Test extends WP_UnitTestCase {
 				),
 				'ids',
 				array( array( 600, 400 ), array( 400, 800 ), array( 600, 400 ), array( 500, 500 ) ),
-				array( array( '242', '161' ), array( '242', '242' ), array( '242', '484' ), array( '244', '163' ) ),
-				array( '33.2432', '33.2432', '33.5135' ),
+				array( array( '94', '63' ), array( '94', '188' ), array( '381', '254' ), array( '253', '253' ) ),
+				array( '13.2432', '52.027', '34.7297' ),
+				false,
+			),
+			// The 6:1 panorama fills the middle column's share, so only two columns are drawn, ending at 543px and 544px.
+			'columns, a panorama empties one'    => array(
+				array(
+					'className' => 'is-style-columns',
+					'columns'   => 3,
+				),
+				'ids',
+				array( array( 500, 500 ), array( 900, 150 ), array( 500, 500 ), array( 500, 500 ) ),
+				array( array( '462', '462' ), array( '462', '77' ), array( '270', '270' ), array( '270', '270' ) ),
+				array( '62.973', '37.027' ),
+				false,
+			),
+			'columns, fewer images than columns' => array(
+				array(
+					'className' => 'is-style-columns',
+					'columns'   => 3,
+				),
+				'ids',
+				array( array( 250, 500 ), array( 500, 500 ) ),
+				array( array( '244', '488' ), array( '488', '488' ) ),
+				array( '33.5135', '66.4865' ),
+				false,
+			),
+			// The first column's gaps outgrow its height, so its width would come out negative; it keeps 1px and the row still fits 740px.
+			'columns, gaps outgrow first column' => array(
+				array(
+					'className' => 'is-style-columns',
+					'columns'   => 2,
+				),
+				'ids',
+				array( array( 2000, 100 ), array( 2000, 100 ), array( 2000, 100 ), array( 4000, 10 ), array( 4000, 10 ) ),
+				array( array( '1', '1' ), array( '1', '1' ), array( '1', '1' ), array( '1', '1' ), array( '731', '2' ) ),
+				array( '0.6757', '99.3243' ),
+				false,
+			),
+			// The last column's gaps outgrow its height, so the first would take the whole row; it stops at 731px and leaves the last 1px.
+			'columns, gaps outgrow last column'  => array(
+				array(
+					'className' => 'is-style-columns',
+					'columns'   => 2,
+				),
+				'ids',
+				array( array( 4000, 10 ), array( 2000, 100 ), array( 2000, 100 ), array( 2000, 100 ) ),
+				array( array( '731', '2' ), array( '1', '1' ), array( '1', '1' ), array( '1', '1' ) ),
+				array( '99.3243', '0.6757' ),
 				false,
 			),
 		);

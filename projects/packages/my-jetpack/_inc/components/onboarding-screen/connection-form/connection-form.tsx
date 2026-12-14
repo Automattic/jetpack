@@ -32,6 +32,7 @@ const ConnectionForm = () => {
 				error: registrationError,
 				// Not `unknown` or `unknown_error`: both are real registration error codes.
 				error_code: getRegistrationErrorCode( registrationError ) ?? 'no_error_code',
+				error_status: registrationError.status ?? null,
 			} );
 		}
 	}, [ registrationError, recordEvent ] );

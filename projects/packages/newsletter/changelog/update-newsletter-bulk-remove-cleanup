@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Subscribers: Stop polling a stalled bulk removal, and tidy the bulk remove code.

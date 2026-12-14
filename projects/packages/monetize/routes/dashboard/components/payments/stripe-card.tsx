@@ -49,6 +49,7 @@ export default function StripeCard() {
 	}, [ disconnect ] );
 
 	let content;
+	let action = null;
 	if ( isError ) {
 		content = (
 			<Notice.Root intent="error">
@@ -74,35 +75,35 @@ export default function StripeCard() {
 		);
 	} else if ( status.isConnected ) {
 		content = (
-			<Stack direction="row" gap="md" align="center" justify="space-between" wrap="wrap">
-				<Text>
-					{ status.accountDescription
-						? sprintf(
-								/* translators: %s: the Stripe account's name or email address. */
-								__( 'Connected to %s.', 'jetpack-monetize' ),
-								status.accountDescription
-							)
-						: __( 'Connected to Stripe.', 'jetpack-monetize' ) }
-				</Text>
-				<AlertDialog.Root
-					open={ confirming }
-					onOpenChange={ setConfirming }
-					onConfirm={ onConfirmDisconnect }
-				>
-					<AlertDialog.Trigger render={ <Button variant="outline" tone="neutral" /> }>
-						{ __( 'Disconnect', 'jetpack-monetize' ) }
-					</AlertDialog.Trigger>
-					<AlertDialog.Popup
-						intent="irreversible"
-						title={ __( 'Disconnect Stripe?', 'jetpack-monetize' ) }
-						description={ __(
-							'Once you disconnect payments from Stripe, new subscribers won’t be able to sign up and existing subscriptions will stop working.',
-							'jetpack-monetize'
-						) }
-						confirmButtonText={ __( 'Disconnect', 'jetpack-monetize' ) }
-					/>
-				</AlertDialog.Root>
-			</Stack>
+			<Text>
+				{ status.accountDescription
+					? sprintf(
+							/* translators: %s: the Stripe account's name or email address. */
+							__( 'Connected to %s.', 'jetpack-monetize' ),
+							status.accountDescription
+						)
+					: __( 'Connected to Stripe.', 'jetpack-monetize' ) }
+			</Text>
+		);
+		action = (
+			<AlertDialog.Root
+				open={ confirming }
+				onOpenChange={ setConfirming }
+				onConfirm={ onConfirmDisconnect }
+			>
+				<AlertDialog.Trigger render={ <Button variant="outline" tone="neutral" size="compact" /> }>
+					{ __( 'Disconnect', 'jetpack-monetize' ) }
+				</AlertDialog.Trigger>
+				<AlertDialog.Popup
+					intent="irreversible"
+					title={ __( 'Disconnect Stripe?', 'jetpack-monetize' ) }
+					description={ __(
+						'Once you disconnect payments from Stripe, new subscribers won’t be able to sign up and existing subscriptions will stop working.',
+						'jetpack-monetize'
+					) }
+					confirmButtonText={ __( 'Disconnect', 'jetpack-monetize' ) }
+				/>
+			</AlertDialog.Root>
 		);
 	} else {
 		content = (
@@ -126,6 +127,11 @@ export default function StripeCard() {
 				) }
 			</Stack>
 		);
+		action = status.connectUrl && (
+			<ButtonLink size="compact" href={ status.connectUrl } onClick={ onConnectClick }>
+				{ __( 'Connect Stripe', 'jetpack-monetize' ) }
+			</ButtonLink>
+		);
 	}
 
 	return (
@@ -138,11 +144,7 @@ export default function StripeCard() {
 							<Badge intent="medium">{ __( 'Sandbox', 'jetpack-monetize' ) }</Badge>
 						) }
 					</Stack>
-					{ ! isError && status && ! status.isConnected && status.connectUrl && (
-						<ButtonLink size="compact" href={ status.connectUrl } onClick={ onConnectClick }>
-							{ __( 'Connect Stripe', 'jetpack-monetize' ) }
-						</ButtonLink>
-					) }
+					{ action }
 				</Stack>
 			</Card.Header>
 			<Card.Content>

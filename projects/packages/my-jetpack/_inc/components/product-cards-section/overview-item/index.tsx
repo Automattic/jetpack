@@ -1,13 +1,14 @@
 import { __ } from '@wordpress/i18n';
-import { lock } from '@wordpress/icons';
+import { lock as lockIcon } from '@wordpress/icons';
 import { Badge, Button, Icon, Link, Spinner, Stack, Text } from '@wordpress/ui';
 import clsx from 'clsx';
+import { useId } from 'react';
 import { PRODUCT_STATUSES } from '../../../constants';
 import { PRODUCT_SLUGS } from '../../../data/constants';
-import useProduct from '../../../data/products/use-product';
 import useProductsByOwnership from '../../../data/products/use-products-by-ownership';
 import { getStatusLabel, getStatusTone } from '../../product-card/status';
 import styles from './style.module.scss';
+import useOverviewStatus from './use-overview-status';
 import type { StatusTone } from '../../product-card/status';
 import type { ComponentProps, FC, ReactNode } from 'react';
 
@@ -30,6 +31,14 @@ export type OverviewItemLink = {
 	forEveryone?: boolean;
 };
 
+export type OverviewItemPlanLock = {
+	reason: string;
+	// What the product would offer once the plan allows it, shown disabled.
+	actionLabel: string;
+	// The host's Upgrade, left out when it sells nothing here.
+	upgrade?: OverviewItemLink;
+};
+
 export type OverviewItemProps = {
 	slug: JetpackModuleWithCard;
 	admin: boolean;
@@ -43,6 +52,7 @@ export type OverviewItemProps = {
 	loadingLabel?: string;
 	error?: { reason: string; onRetry: () => void };
 	forcedOffReason?: string | null;
+	planLock?: OverviewItemPlanLock | null;
 	statusLabel?: string;
 };
 
@@ -82,11 +92,10 @@ export const isHealthyStatus = ( slug: JetpackModuleWithCard, status?: string ):
  * @return {{badge: OverviewItemBadge, isHealthy: boolean}} The badge and whether the product is working.
  */
 const useStatusBadge = ( slug: JetpackModuleWithCard ) => {
-	const { detail } = useProduct( slug );
 	const {
 		data: { ownedProducts },
 	} = useProductsByOwnership();
-	const status = detail?.status;
+	const status = useOverviewStatus( slug );
 	const isOwned = !! ownedProducts?.includes( slug );
 
 	return {
@@ -117,19 +126,41 @@ const OverviewItem: FC< OverviewItemProps > = ( {
 	loadingLabel,
 	error,
 	forcedOffReason,
+	planLock,
 	statusLabel,
 } ) => {
 	const { badge: ownStatusBadge, isHealthy } = useStatusBadge( slug );
+	const reasonId = useId();
+	// A host that forced the product off has the last word, whatever the plan.
+	const lock = forcedOffReason ? null : planLock;
 	let statusBadge = ownStatusBadge;
 	if ( forcedOffReason ) {
 		statusBadge = { label: forcedOffReason, intent: 'medium' };
+	} else if ( lock ) {
+		statusBadge = { label: lock.reason, intent: 'medium' };
 	} else if ( statusLabel ) {
 		statusBadge = { ...ownStatusBadge, label: statusLabel };
 	}
-	const showsStatus = ! isHealthy || !! forcedOffReason;
+	const showsStatus = ! isHealthy || !! forcedOffReason || !! lock;
+	const statusBadgeId = lock ? reasonId : undefined;
+	const shownUpgrade = lock ? lock.upgrade : upgrade;
 
 	const productLinks: ReactNode[] = [];
-	if ( ( admin || action?.forEveryone ) && action && ! forcedOffReason ) {
+	if ( admin && lock ) {
+		productLinks.push(
+			<Button
+				key="action"
+				variant="minimal"
+				size="small"
+				disabled
+				// No badge says why while the item loads.
+				aria-describedby={ isLoading ? undefined : reasonId }
+				className={ styles[ 'locked-action' ] }
+			>
+				{ lock.actionLabel }
+			</Button>
+		);
+	} else if ( ( admin || action?.forEveryone ) && action && ! forcedOffReason ) {
 		const actionLink = (
 			<Link
 				key="action"
@@ -161,12 +192,12 @@ const OverviewItem: FC< OverviewItemProps > = ( {
 			)
 		);
 	}
-	if ( admin && upgrade ) {
+	if ( admin && shownUpgrade ) {
 		productLinks.push(
-			<Link key="upgrade" href={ upgrade.href } onClick={ upgrade.onClick }>
+			<Link key="upgrade" href={ shownUpgrade.href } onClick={ shownUpgrade.onClick }>
 				<span className={ styles.locked }>
-					<Icon icon={ lock } size={ 16 } />
-					{ upgrade.label }
+					<Icon icon={ lockIcon } size={ 16 } />
+					{ shownUpgrade.label }
 				</span>
 			</Link>
 		);
@@ -192,12 +223,20 @@ const OverviewItem: FC< OverviewItemProps > = ( {
 				{ valueTone && (
 					<span className={ clsx( styles.dot, styles[ `is-${ valueTone }` ] ) } aria-hidden />
 				) }
-				{ showsStatus && <Badge intent={ statusBadge.intent }>{ statusBadge.label }</Badge> }
+				{ showsStatus && (
+					<Badge id={ statusBadgeId } intent={ statusBadge.intent }>
+						{ statusBadge.label }
+					</Badge>
+				) }
 			</Stack>
 		);
 	} else {
 		const shownBadge = showsStatus ? statusBadge : ( badge ?? statusBadge );
-		content = <Badge intent={ shownBadge.intent }>{ shownBadge.label }</Badge>;
+		content = (
+			<Badge id={ statusBadgeId } intent={ shownBadge.intent }>
+				{ shownBadge.label }
+			</Badge>
+		);
 	}
 
 	return (

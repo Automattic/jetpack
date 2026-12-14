@@ -72,7 +72,7 @@ class Wpcom_Admin_Shell_Rollout {
 		/**
 		 * Filters whether the admin shell is forced off on WordPress.com, ahead of every other setting.
 		 *
-		 * @since $$next-version$$
+		 * @since 6.12.0
 		 *
 		 * @param bool $killed Whether the shell is forced off. Defaults to the `wpcom_admin_shell_kill_switch` network option.
 		 */

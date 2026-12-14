@@ -1,4 +1,0 @@
-Significance: patch
-Type: enhancement
-
-VideoPress: Explain why a video preview failed to load in the VideoPress block and make "Choose another video" return to the upload screen.

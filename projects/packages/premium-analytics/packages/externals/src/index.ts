@@ -19,6 +19,7 @@ export {
 	BarChart,
 	COMPARISON_TOTAL_KEY,
 	ConversionFunnelChart,
+	DIMMED_SERIES_OPACITY,
 	GeoChart,
 	GlobalChartsProvider,
 	GoogleDataTableColumnRoleType,

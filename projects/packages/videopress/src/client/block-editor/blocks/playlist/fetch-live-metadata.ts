@@ -2,6 +2,7 @@
  * Internal dependencies
  */
 import getMediaToken from '../../../lib/get-media-token';
+import { getGuidPathSegment } from '../../../lib/url/guid';
 import { withMetadataToken } from './utils';
 
 export type LiveVideoMetadata = {
@@ -26,11 +27,10 @@ export type LiveVideoMetadata = {
 export async function fetchLiveMetadata(
 	guid: string
 ): Promise< LiveVideoMetadata | 'locked' | null > {
-	const endpoint = `https://public-api.wordpress.com/rest/v1.1/videos/${ encodeURIComponent(
-		guid
-	) }`;
+	let endpoint: string;
 
 	try {
+		endpoint = `https://public-api.wordpress.com/rest/v1.1/videos/${ getGuidPathSegment( guid ) }`;
 		const response = await fetch( endpoint );
 		if ( response.ok ) {
 			return ( await response.json() ) as LiveVideoMetadata;
@@ -39,7 +39,7 @@ export async function fetchLiveMetadata(
 			return null;
 		}
 	} catch {
-		// Network failure: a token retry would not fare better.
+		// Invalid GUID or network failure: a token retry would not fare better.
 		return null;
 	}
 

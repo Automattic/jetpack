@@ -16,7 +16,7 @@ import { useSearch } from '@wordpress/route';
 /**
  * Internal dependencies
  */
-import type { EntitySummary } from '../adapter';
+import type { EntitySummary } from '../../../components';
 
 export type PostSummary = EntitySummary & {
 	/** Post type slug (e.g. `post`, `page`). */

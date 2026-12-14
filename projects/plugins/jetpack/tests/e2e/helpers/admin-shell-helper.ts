@@ -117,6 +117,15 @@ export const MEMBERS: Member[] = [
 		// Needs the stats module, the `jetpack-stats-classic-page-retired` flag, and its welcome dialog dismissed.
 		optional: OUTSIDE_CI,
 	},
+	{
+		slug: 'jetpack-monetize',
+		mountId: 'jetpack-monetize-dashboard-wp-admin-app',
+		title: 'Monetize',
+		heading: 'Monetize',
+		landing: /^\?page=jetpack-monetize$/,
+		// Needs the `jetpack-monetize-dashboard` feature flag, and the monetize module on.
+		optional: true,
+	},
 	/* Activity Log and VideoPress are members too, but CI leaves their modules off,
 	 * and its stubbed WordPress.com connection can't fetch the data their pages show. */
 ];

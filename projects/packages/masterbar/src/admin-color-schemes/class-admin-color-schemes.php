@@ -287,7 +287,7 @@ class Admin_Color_Schemes {
 		if ( in_array( $color_scheme, static::CORE_COLOR_SCHEMES, true ) ) {
 			wp_enqueue_style(
 				'jetpack-core-color-schemes-overrides-sidebar-notice',
-				$this->get_admin_color_scheme_url( $color_scheme, 'sidebar-notice.css' ),
+				plugins_url( '../../dist/admin-color-schemes/colors/sidebar-notice.css', __FILE__ ),
 				array(),
 				Main::PACKAGE_VERSION
 			);

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Premium Analytics: Keep the dashboard working when the custom range calendar fails to load, and show a message in its place.

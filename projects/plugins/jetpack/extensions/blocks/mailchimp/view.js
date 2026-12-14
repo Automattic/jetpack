@@ -47,6 +47,20 @@ function validateEmail( form, emailField ) {
 	return true;
 }
 
+/**
+ * Show the error notice, with the server's message when the visitor can act on it.
+ *
+ * @param {HTMLElement} errorEl - The block's error notice.
+ * @param {string}      message - Message from the server, if any.
+ */
+function showError( errorEl, message ) {
+	if ( errorEl.dataset.defaultMessage === undefined ) {
+		errorEl.dataset.defaultMessage = errorEl.textContent;
+	}
+	errorEl.textContent = message || errorEl.dataset.defaultMessage;
+	errorEl.classList.add( 'is-visible' );
+}
+
 const handleEmailValidation = ( form, emailField ) => {
 	return debounce( () => {
 		validateEmail( form, emailField );
@@ -75,14 +89,14 @@ function activateSubscription( block, blogId ) {
 			response => {
 				processingEl.classList.remove( 'is-visible' );
 				if ( response.error && response.error !== 'member_exists' ) {
-					errorEl.classList.add( 'is-visible' );
+					showError( errorEl, response.message );
 				} else {
 					successEl.classList.add( 'is-visible' );
 				}
 			},
 			() => {
 				processingEl.classList.remove( 'is-visible' );
-				errorEl.classList.add( 'is-visible' );
+				showError( errorEl );
 			}
 		);
 	} );

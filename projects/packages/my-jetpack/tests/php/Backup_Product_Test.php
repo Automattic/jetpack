@@ -248,6 +248,8 @@ class Backup_Product_Test extends TestCase {
 		remove_filter( 'jetpack_get_available_modules', array( $this, 'add_backup_module' ) );
 		remove_filter( 'jetpack_get_available_standalone_modules', array( $this, 'add_standalone_backup_module' ) );
 		remove_filter( 'pre_http_request', array( $this, 'mock_undo_event_response' ) );
+		remove_filter( 'deprecated_function_trigger_error', '__return_false' );
+		remove_filter( 'jetpack_backup_page_provided_by_host', '__return_true' );
 		Constants::clear_constants();
 		WorDBless_Options::init()->clear_options();
 		WorDBless_Users::init()->clear_all_users();
@@ -393,6 +395,17 @@ class Backup_Product_Test extends TestCase {
 		activate_plugins( 'jetpack/jetpack.php' );
 		deactivate_plugins( Backup::get_installed_plugin_filename() );
 		$this->assertSame( Redirect::get_url( 'my-jetpack-manage-backup' ), Backup::get_manage_url() );
+	}
+
+	/**
+	 * A host that serves the Backup page itself keeps Manage in wp-admin.
+	 */
+	public function test_backup_manage_url_with_a_host_backup_page() {
+		activate_plugins( 'jetpack/jetpack.php' );
+		deactivate_plugins( Backup::get_installed_plugin_filename() );
+		add_filter( 'jetpack_backup_page_provided_by_host', '__return_true' );
+
+		$this->assertSame( admin_url( 'admin.php?page=jetpack-backup' ), Backup::get_manage_url() );
 	}
 
 	/**
@@ -651,6 +664,8 @@ class Backup_Product_Test extends TestCase {
 		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
 		Constants::set_constant( 'JETPACK__API_VERSION', 1 );
 		add_filter( 'pre_http_request', array( $this, 'mock_undo_event_response' ), 10, 3 );
+		// The method is deprecated but still has to work for outside callers.
+		add_filter( 'deprecated_function_trigger_error', '__return_false' );
 	}
 
 	/**
@@ -659,6 +674,7 @@ class Backup_Product_Test extends TestCase {
 	 * @return array|null
 	 */
 	private function undo_event() {
+		// @phan-suppress-next-line PhanDeprecatedFunction -- The deprecated method is the subject under test.
 		$response = Backup::get_site_backup_undo_event();
 		return $response instanceof \WP_REST_Response ? $response->get_data() : $response;
 	}
@@ -724,5 +740,112 @@ class Backup_Product_Test extends TestCase {
 		$this->assertNull( $failed );
 		$this->assertSame( 2, $this->undo_event_calls );
 		$this->assertSame( '1', $retried['undo_backup_id'] ?? null );
+	}
+
+	/**
+	 * A summary cached for this site is served without asking WPCOM.
+	 */
+	public function test_latest_backup_is_reused_for_the_site() {
+		Jetpack_Options::update_option( 'id', 123 );
+		$summary = array(
+			'state'            => 'complete',
+			'last_backup_time' => '2026-09-08T14:05:00+00:00',
+		);
+		set_transient( Backup::LATEST_BACKUP_TRANSIENT_PREFIX . '123', $summary );
+		add_filter( 'pre_http_request', array( $this, 'fail_any_request' ) );
+
+		$response = Backup::get_site_backup_latest();
+		remove_filter( 'pre_http_request', array( $this, 'fail_any_request' ) );
+
+		$this->assertSame( $summary, $response->get_data() );
+	}
+
+	/**
+	 * A failed lookup is not stored, so the next visit asks WPCOM again.
+	 */
+	public function test_failed_latest_backup_lookup_is_not_cached() {
+		Jetpack_Options::update_option( 'id', 123 );
+		add_filter( 'pre_http_request', array( $this, 'fail_any_request' ) );
+
+		$response = Backup::get_site_backup_latest();
+		remove_filter( 'pre_http_request', array( $this, 'fail_any_request' ) );
+
+		$this->assertInstanceOf( \WP_Error::class, $response );
+		$this->assertFalse( get_transient( Backup::LATEST_BACKUP_TRANSIENT_PREFIX . '123' ) );
+	}
+
+	/**
+	 * Fails any HTTP request.
+	 *
+	 * @return \WP_Error
+	 */
+	public function fail_any_request() {
+		return new \WP_Error( 'http_request_failed', 'No requests expected.' );
+	}
+
+	/**
+	 * Tests summarize_latest_backups() reads the newest backup records.
+	 *
+	 * @param array   $backups Backup records, newest first.
+	 * @param string  $state   The expected state.
+	 * @param ?string $time    The expected last backup time.
+	 * @dataProvider provide_latest_backups
+	 */
+	#[DataProvider( 'provide_latest_backups' )]
+	public function test_summarize_latest_backups( $backups, $state, $time ) {
+		$this->assertSame(
+			array(
+				'state'            => $state,
+				'last_backup_time' => $time,
+			),
+			Backup::summarize_latest_backups( $backups )
+		);
+	}
+
+	/**
+	 * Data provider for test_summarize_latest_backups.
+	 *
+	 * @return array
+	 */
+	public static function provide_latest_backups() {
+		$good      = (object) array(
+			'is_backup'    => '1',
+			'status'       => 'finished',
+			'stats'        => (object) array( 'prefix' => 'wp_' ),
+			'discarded'    => '0',
+			'last_updated' => '2026-09-08 14:05:00',
+		);
+		$started   = (object) array(
+			'is_backup' => '1',
+			'status'    => 'started',
+		);
+		$scan      = (object) array(
+			'is_backup' => '0',
+			'is_scan'   => '1',
+			'status'    => 'started',
+		);
+		$discarded = (object) array_merge( (array) $good, array( 'discarded' => '1' ) );
+		$no_stats  = (object) array_merge( (array) $good, array( 'stats' => (object) array() ) );
+		$retry     = (object) array(
+			'is_backup' => '1',
+			'status'    => 'not-accessible-will-retry',
+		);
+		$error     = (object) array(
+			'is_backup' => '1',
+			'status'    => 'error',
+		);
+		$time      = '2026-09-08T14:05:00+00:00';
+
+		return array(
+			'no backups yet'                    => array( array(), 'no_backups', null ),
+			'only a scan record'                => array( array( $scan ), 'no_backups', null ),
+			'first backup running'              => array( array( $started ), 'in_progress', null ),
+			'running after a good backup'       => array( array( $started, $good ), 'in_progress', $time ),
+			'running scan ahead of a backup'    => array( array( $scan, $good ), 'complete', $time ),
+			'any will-retry status, no restore' => array( array( $retry, $error ), 'will_retry', null ),
+			'retry ahead of a good backup'      => array( array( $retry, $good ), 'complete', $time ),
+			'discarded and stat-less skipped'   => array( array( $discarded, $no_stats, $good ), 'complete', $time ),
+			'nothing usable'                    => array( array( $error, $discarded ), 'no_good_backups', null ),
+		);
 	}
 }

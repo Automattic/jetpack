@@ -62,6 +62,28 @@ class Jetpack_Open_Graph_Test extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[PreserveGlobalState( false )]
+	#[RunInSeparateProcess]
+	public function test_og_plugin_disables_open_graph_for_publicize() {
+		add_filter(
+			'jetpack_active_modules',
+			static function () {
+				return array( 'publicize' );
+			}
+		);
+		update_option( 'active_plugins', array() );
+		Jetpack::init()->check_open_graph();
+		$this->assertTrue( apply_filters( 'jetpack_enable_open_graph', false ) );
+
+		update_option( 'active_plugins', array( 'og/og.php' ) );
+		Jetpack::init()->check_open_graph();
+		$this->assertFalse( apply_filters( 'jetpack_enable_open_graph', false ) );
+	}
+
+	/**
 	 * Active modules, VIP, filters, and whether Open Graph tags are expected.
 	 *
 	 * @return array<string, array{string[], bool, array<string, mixed>, bool}>

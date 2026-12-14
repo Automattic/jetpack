@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-Comment: Revert #55627 before release; it fatals REST requests on WordPress.com. Its own changelog entries are removed.
-

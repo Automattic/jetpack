@@ -182,8 +182,7 @@ class WPCOM_Stats_Connection_Test extends StatsBaseTestCase {
 		add_filter( 'pre_http_request', $respond, 10, 3 );
 		try {
 			( new WPCOM_Stats() )->$method( ...$args );
-			// The connection appends its signature after the query.
-			$this->assertSame( $url, preg_replace( '/[?&]token=.*$/', '', $requested ) );
+			$this->assertSame( $url, $requested );
 		} finally {
 			remove_filter( 'pre_http_request', $respond );
 		}
