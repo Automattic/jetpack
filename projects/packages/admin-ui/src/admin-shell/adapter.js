@@ -28,8 +28,9 @@ export function isolateRouters( getVisible, onWrite ) {
 	const listen = window.addEventListener.bind( window );
 	const unlisten = window.removeEventListener.bind( window );
 	const gated = new WeakMap();
+	const isGatedType = type => type === 'popstate' || type === 'hashchange';
 	window.addEventListener = ( type, listener, options ) => {
-		if ( mounting() && listener && ( type === 'popstate' || type === 'hashchange' ) ) {
+		if ( mounting() && listener && isGatedType( type ) ) {
 			const owner = mounting();
 			if ( ! gated.has( listener ) ) {
 				log(
@@ -52,7 +53,7 @@ export function isolateRouters( getVisible, onWrite ) {
 		return listen( type, listener, options );
 	};
 	window.removeEventListener = ( type, listener, options ) =>
-		unlisten( type, ( listener && gated.get( listener ) ) || listener, options );
+		unlisten( type, ( isGatedType( type ) && gated.get( listener ) ) || listener, options );
 
 	const native = {};
 	for ( const method of [ 'pushState', 'replaceState' ] ) {

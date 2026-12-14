@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Admin shell: Let a dashboard stop listening for an event when the same callback also listens for URL changes.
