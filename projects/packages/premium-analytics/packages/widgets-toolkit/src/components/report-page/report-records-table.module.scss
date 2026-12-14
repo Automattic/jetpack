@@ -55,3 +55,9 @@
 .root :global(.dataviews-view-table tbody .dataviews-view-table__primary-column-content .dataviews-view-table__cell-content-wrapper:not(.dataviews-column-primary__media)) {
 	min-inline-size: 8ch;
 }
+
+/* The actions cell is `width: auto`, so a title whose min-content collapses
+ * hands it the free space. This cell is the one that should grow. */
+.root :global(.dataviews-view-table td:has(.dataviews-view-table__primary-column-content)) {
+	width: 100%;
+}
