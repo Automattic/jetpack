@@ -43,8 +43,8 @@ it( 'hands a limited surface its locks and the server upsell', () => {
 		lockedPresetIds: expect.arrayContaining( [ 'last-30-days' ] ),
 		upsell: {
 			description: LOCKED.description,
-			supportUrl: '',
-			upgradeUrl: LOCKED.upgrade_url,
+			linkUrl: '',
+			action: { label: 'Upgrade', url: LOCKED.upgrade_url },
 		},
 	} );
 } );
@@ -58,11 +58,23 @@ it.each( [
 	);
 	const { result } = renderHook( () => useDateLimits( { section: 'traffic' } ) );
 
-	result.current.dateLimits?.[ upsell ]?.onUpgradeClick?.();
+	result.current.dateLimits?.[ upsell ]?.action?.onClick?.();
 
 	expect( mockTrackEvent ).toHaveBeenCalledWith( 'jetpack_premium_analytics_plan_upgrade_click', {
 		feature,
 		source: 'locked_date_control',
+	} );
+} );
+
+it( 'offers no action where the plan gives nowhere to upgrade', () => {
+	( getScriptData as jest.Mock ).mockReturnValue(
+		planGatesScriptData( { 'recent-7-days': { ...LOCKED, upgrade_url: '' } } )
+	);
+	const { result } = renderHook( () => useDateLimits( { section: 'traffic' } ) );
+
+	expect( result.current.dateLimits?.upsell ).toEqual( {
+		description: LOCKED.description,
+		linkUrl: '',
 	} );
 } );
 
@@ -105,8 +117,8 @@ it.each( [
 			lockedIntervals: [ 'week', 'month', 'quarter', 'year' ],
 			intervalUpsell: {
 				description: 'This report groups by day.',
-				supportUrl: '',
-				upgradeUrl: 'https://example.com/more',
+				linkUrl: '',
+				action: { label: 'More', url: 'https://example.com/more' },
 			},
 		},
 	} );

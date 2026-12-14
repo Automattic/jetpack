@@ -128,7 +128,7 @@ const policy: ReportDataPolicy = hasFullHistory ? {} : { period: [ { last: { day
 
 const datePolicy = datePolicyFromDataPolicy( policy, reportingTimeZone() );
 const scope = reportScopeFromDatePolicy( datePolicy, {
-	period: { description, supportUrl, upgradeUrl },
+	period: { description, linkUrl, action },
 } );
 
 return <ReportScopeProvider { ...scope }>{ children }</ReportScopeProvider>;

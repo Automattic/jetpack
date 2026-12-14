@@ -2,6 +2,7 @@
  * External dependencies
  */
 import { useMemo } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
 import {
 	getLockedFeature,
 	getSurfaceDatePolicy,
@@ -39,13 +40,18 @@ export function useDateLimits( surface: Parameters< typeof getSurfaceDatePolicy 
 			return (
 				locked && {
 					description: locked.description,
-					supportUrl: locked.support_url,
-					upgradeUrl: locked.upgrade_url,
-					onUpgradeClick: () =>
-						trackEvent( 'jetpack_premium_analytics_plan_upgrade_click', {
-							feature,
-							source: 'locked_date_control',
-						} ),
+					linkUrl: locked.support_url,
+					action: locked.upgrade_url
+						? {
+								label: __( 'Upgrade', 'jetpack-premium-analytics-pkg' ),
+								url: locked.upgrade_url,
+								onClick: () =>
+									trackEvent( 'jetpack_premium_analytics_plan_upgrade_click', {
+										feature,
+										source: 'locked_date_control',
+									} ),
+							}
+						: undefined,
 				}
 			);
 		};

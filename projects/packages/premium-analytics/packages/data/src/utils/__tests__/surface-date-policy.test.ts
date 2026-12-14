@@ -22,8 +22,8 @@ const COPY = {
 };
 const SCOPE_COPY = {
 	description: 'See more.',
-	supportUrl: 'https://example.com/support',
-	upgradeUrl: 'https://example.com/more',
+	linkUrl: 'https://example.com/support',
+	action: { label: 'More', url: 'https://example.com/more' },
 };
 
 const page = ( declaration = {} ) => ( {

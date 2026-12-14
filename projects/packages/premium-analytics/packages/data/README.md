@@ -244,7 +244,7 @@ comparison. `OPEN_DATE_POLICY` sets none.
 
 The date options the surface's plan locks, as `DateLimits`: the policy's `lockedPresetIds`,
 `earliestDate` and `lockedIntervals`, plus the `upsell` for locked periods and the
-`intervalUpsell` for locked chart intervals, each copy carrying its own `onUpgradeClick`.
+`intervalUpsell` for locked chart intervals, each copy carrying its own `action`.
 The date controls read it through `useReportScope()`; absent where the host applies no limits.
 
 ### `datePolicyFromDataPolicy( policy, timeZone )`
@@ -398,5 +398,5 @@ This package exports the following public API:
 - `StatsDatePolicy` - The date limits a plan or a data policy sets
 - `DateLimitFeature` - The Stats gate a date limit comes from
 - `DateLimits` - The date limits a report scope declares to its controls
-- `DateLimitUpsellCopy` - The copy, links and upgrade callback of an upsell beside locked date options
+- `DateLimitUpsellCopy` - The copy, link and action of an upsell beside locked date options
 - `ReportDataPolicy` - What the data of a report allows: its period, its intervals and its comparison

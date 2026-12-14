@@ -63,8 +63,8 @@ function toScopeCopy( copy: DeclaredMessageCopy | undefined ): DateLimitUpsellCo
 	return (
 		copy && {
 			description: copy.description,
-			supportUrl: copy.link_url,
-			upgradeUrl: copy.action?.url ?? '',
+			linkUrl: copy.link_url,
+			action: copy.action ?? undefined,
 		}
 	);
 }
