@@ -20,10 +20,10 @@
 	line-height: inherit;
 }
 
-/* Also used without the link, where nothing else lifts DataViews' single
- * line. */
+/* Lifts DataViews' single line, including the plain-text branch.
+ * `break-word` wraps without shrinking the column the way `anywhere` does. */
 .text {
 	min-inline-size: 0;
 	white-space: normal;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
