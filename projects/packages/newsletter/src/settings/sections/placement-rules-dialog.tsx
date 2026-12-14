@@ -6,6 +6,7 @@ import { useCallback, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Button, Dialog, InputControl, Notice, SelectControl, Stack } from '@wordpress/ui';
 import {
+	DISMISS_WAITS,
 	MAX_DELAY,
 	RULE_GROUPS,
 	fromDraft,
@@ -43,6 +44,19 @@ const COPY: Record<
 		scrollLabel: __( 'Scroll depth (%)', 'jetpack-newsletter' ),
 		upgradeNote: __(
 			'Your overlay keeps its standard timing until you upgrade.',
+			'jetpack-newsletter'
+		),
+	},
+	modal: {
+		title: __( 'Subscription pop-up rules', 'jetpack-newsletter' ),
+		description: __(
+			"It pops up while readers are on a post. Subscribers don't see it when they're logged in.",
+			'jetpack-newsletter'
+		),
+		secondsLabel: __( 'Time on the post (seconds)', 'jetpack-newsletter' ),
+		scrollLabel: __( 'Scroll depth (%)', 'jetpack-newsletter' ),
+		upgradeNote: __(
+			'Your pop-up keeps its standard timing until you upgrade.',
 			'jetpack-newsletter'
 		),
 	},
@@ -161,8 +175,11 @@ export default function PlacementRulesDialog( {
 		[]
 	);
 
+	const dismissWaitItems = DISMISS_WAIT_ITEMS.filter( item =>
+		DISMISS_WAITS[ placement ].includes( item.value )
+	);
 	const dismissWaitItem =
-		DISMISS_WAIT_ITEMS.find( item => item.value === draft.dismissWait ) ?? DISMISS_WAIT_ITEMS[ 0 ];
+		dismissWaitItems.find( item => item.value === draft.dismissWait ) ?? dismissWaitItems[ 0 ];
 
 	const timingHelp =
 		{
@@ -252,7 +269,7 @@ export default function PlacementRulesDialog( {
 						{ groups.includes( 'dismiss' ) && (
 							<SelectControl
 								label={ __( 'After a reader closes it', 'jetpack-newsletter' ) }
-								items={ DISMISS_WAIT_ITEMS }
+								items={ dismissWaitItems }
 								value={ dismissWaitItem }
 								disabled={ readOnly }
 								onValueChange={ handleDismissWaitChange }

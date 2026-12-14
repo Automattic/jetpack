@@ -67,6 +67,16 @@ class Subscribe_Form_Rules {
 				'dismiss_wait' => 'session',
 			),
 		),
+		'modal'           => array(
+			'option'   => 'jetpack_subscribe_modal_rules',
+			'defaults' => array(
+				'delay'        => 60,
+				'scroll'       => 50,
+				'dismiss_wait' => 'day',
+			) + self::WHERE_DEFAULTS,
+			// A pop-up every page load of a session would be too much.
+			'waits'    => array( 'day', 'week', 'month', 'forever' ),
+		),
 		// Always on screen with no close control, so only "where" applies.
 		'floating_button' => array(
 			'option'   => 'jetpack_subscribe_floating_button_rules',
@@ -85,13 +95,97 @@ class Subscribe_Form_Rules {
 	}
 
 	/**
+	 * The waits after closing that a form offers.
+	 *
+	 * @param string $form Form key.
+	 * @return string[]
+	 */
+	public static function get_dismiss_waits( $form ) {
+		return self::FORMS[ $form ]['waits'] ?? self::DISMISS_WAITS;
+	}
+
+	/**
+	 * The form whose rules an option stores.
+	 *
+	 * @param string $option Option name.
+	 * @return string|null Form key, or null for any other option.
+	 */
+	public static function get_form_for_option( $option ) {
+		foreach ( self::FORMS as $form => $config ) {
+			if ( $config['option'] === $option ) {
+				return $form;
+			}
+		}
+
+		return null;
+	}
+
+	/**
 	 * The rules a form follows on a site that never changed them.
 	 *
 	 * @param string $form Form key.
 	 * @return array
 	 */
 	public static function get_defaults( $form ) {
-		return self::FORMS[ $form ]['defaults'];
+		$defaults = self::FORMS[ $form ]['defaults'];
+
+		return 'modal' === $form ? self::apply_modal_filters( $defaults ) : $defaults;
+	}
+
+	/**
+	 * Let the pop-up's filters from before the rules existed change its defaults. Saved rules override them.
+	 *
+	 * @param array $defaults The pop-up's defaults.
+	 * @return array
+	 */
+	private static function apply_modal_filters( $defaults ) {
+		/**
+		 * Filter how many milliseconds until the Subscribe Modal appears.
+		 *
+		 * @module subscriptions
+		 *
+		 * @since 13.4
+		 *
+		 * @param int 60000 Time in milliseconds for the Subscribe Modal to appear.
+		 */
+		$load_time = absint( apply_filters( 'jetpack_subscribe_modal_load_time', $defaults['delay'] * 1000 ) );
+
+		/**
+		 * Filter how many percentage of the page should be scrolled before the Subscribe Modal appears.
+		 *
+		 * @module subscriptions
+		 *
+		 * @since 13.6
+		 *
+		 * @param int Percentage of the page scrolled before the Subscribe Modal appears.
+		 */
+		$scroll = absint( apply_filters( 'jetpack_subscribe_modal_scroll_threshold', $defaults['scroll'] ) );
+
+		// The rules count whole seconds.
+		$defaults['delay']  = min( self::MAX_DELAY, (int) round( $load_time / 1000 ) );
+		$defaults['scroll'] = min( 100, $scroll );
+
+		return $defaults;
+	}
+
+	/**
+	 * How long the pop-up's `day` wait lasts, when the filter from before the rules existed changes it.
+	 *
+	 * @return int|null Milliseconds, or null to keep a day.
+	 */
+	private static function get_modal_day_wait_ms() {
+		if ( ! has_filter( 'jetpack_subscribe_modal_interval' ) ) {
+			return null;
+		}
+
+		/**
+		 * Filter to control the interval at which the subscribe modal is shown to the same user.  The default interval is 24 hours.
+		 *
+		 * @since 13.7
+		 *
+		 * @param int 24 Hours before we show the same user the Subscribe Modal to again.
+		 */
+		return absint( apply_filters( 'jetpack_subscribe_modal_interval', 24 ) ) * HOUR_IN_SECONDS * 1000;
 	}
 
 	/**
@@ -112,13 +206,9 @@ class Subscribe_Form_Rules {
 	 * @return mixed
 	 */
 	public static function filter_saved_option( $value, $option ) {
-		foreach ( self::FORMS as $form => $config ) {
-			if ( $config['option'] === $option ) {
-				return self::fill( $form, $value );
-			}
-		}
+		$form = self::get_form_for_option( $option );
 
-		return $value;
+		return null === $form ? $value : self::fill( $form, $value );
 	}
 
 	/**
@@ -241,7 +331,7 @@ class Subscribe_Form_Rules {
 
 		$known = array_intersect_key( $value, self::get_defaults( $form ) );
 		$saved = self::get_saved( $form );
-		$rules = self::normalize( array_merge( $saved, $known ) );
+		$rules = self::normalize( $form, array_merge( $saved, $known ) );
 
 		// Only taxonomies new to the rules are checked, so a saved rule on a taxonomy that has since gone never blocks saving.
 		if ( ! is_wp_error( $rules ) && isset( $known['terms'] ) ) {
@@ -320,6 +410,12 @@ class Subscribe_Form_Rules {
 			'rules'  => self::get_effective( $form ),
 			'tracks' => self::get_tracks_properties(),
 		);
+		if ( 'modal' === $form && 'day' === $data['rules']['dismiss_wait'] ) {
+			$wait_ms = self::get_modal_day_wait_ms();
+			if ( null !== $wait_ms ) {
+				$data['waitMs'] = $wait_ms;
+			}
+		}
 
 		wp_add_inline_script( $handle, 'window.' . $global . ' = ' . wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ';', 'before' );
 	}
@@ -336,7 +432,7 @@ class Subscribe_Form_Rules {
 			return self::get_defaults( $form );
 		}
 
-		$rules = self::normalize( array_merge( self::get_defaults( $form ), array_intersect_key( $saved, self::get_defaults( $form ) ) ) );
+		$rules = self::normalize( $form, array_merge( self::get_defaults( $form ), array_intersect_key( $saved, self::get_defaults( $form ) ) ) );
 
 		return is_wp_error( $rules ) ? self::get_defaults( $form ) : $rules;
 	}
@@ -344,10 +440,11 @@ class Subscribe_Form_Rules {
 	/**
 	 * Validate a complete set of rules, group by group.
 	 *
-	 * @param array $rules Every rule of the form, and nothing else.
+	 * @param string $form  Form key.
+	 * @param array  $rules Every rule of the form, and nothing else.
 	 * @return array|WP_Error
 	 */
-	private static function normalize( array $rules ) {
+	private static function normalize( $form, array $rules ) {
 		if ( array_key_exists( 'delay', $rules ) ) {
 			$delay  = self::to_optional_int( $rules['delay'], 0, self::MAX_DELAY );
 			$scroll = self::to_optional_int( $rules['scroll'], 0, 100 );
@@ -366,8 +463,10 @@ class Subscribe_Form_Rules {
 			$rules['scroll'] = $scroll;
 		}
 
-		if ( array_key_exists( 'dismiss_wait', $rules ) && ! in_array( $rules['dismiss_wait'], self::DISMISS_WAITS, true ) ) {
-			return new WP_Error( 'invalid_param', esc_html__( 'The wait after closing must be session, day, week, month or forever.', 'jetpack' ) );
+		$waits = self::get_dismiss_waits( $form );
+		if ( array_key_exists( 'dismiss_wait', $rules ) && ! in_array( $rules['dismiss_wait'], $waits, true ) ) {
+			/* translators: %s is a comma-separated list of allowed values, e.g. "day, week, month, forever". */
+			return new WP_Error( 'invalid_param', esc_html( sprintf( __( 'The wait after closing must be one of: %s.', 'jetpack' ), implode( ', ', $waits ) ) ) );
 		}
 
 		if ( array_key_exists( 'terms', $rules ) ) {
