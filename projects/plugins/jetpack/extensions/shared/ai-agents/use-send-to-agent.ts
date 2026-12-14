@@ -4,7 +4,7 @@ import { useDispatch, useSelect } from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
 import { __, sprintf } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { EXTERNAL_AGENTS } from './external-agents';
 import { previewAgentChat } from './preview';
 import { buildAgentPrompt } from './prompts';
@@ -17,7 +17,17 @@ const NOTICE_ID = 'jetpack-ai-agent-handoff';
 type EditorSelect = {
 	getCurrentPostId: () => number;
 	getEditedPostAttribute: ( attribute: string ) => unknown;
+	isEditedPostDirty: () => boolean;
+	isCurrentPostPublished: () => boolean;
+	isCurrentPostScheduled: () => boolean;
 };
+
+type OutsideRoute = Exclude<
+	AgentRoute,
+	'jetpack-ai' | 'jetpack-ai-upgrade' | 'agent-settings' | 'wordpress-agent'
+>;
+
+type PendingSend = { route: OutsideRoute; tasks: AgentTask[] };
 
 type CoreSelect = {
 	getEntityRecord: ( kind: string, name: string ) => { home?: string } | undefined;
@@ -59,12 +69,15 @@ export function getSiteName( homeUrl?: string ): string {
  *
  * @param {object} options           - Options.
  * @param {string} options.placement - Where the menu sits, for Tracks.
- * @return {object} `send( route, tasks )` and `record( route, tasks )`.
+ * @return {object} `send( route, tasks )`, `record( route, tasks )`, and `unsavedChanges`,
+ * which is set while a hand-off waits for the user to choose what to do about them.
  */
 export default function useSendToAgent( { placement }: { placement: string } ) {
 	const { tracks } = useAnalytics();
 	const { createSuccessNotice, createErrorNotice } = useDispatch( noticesStore );
-	const context: PromptContext = useSelect( select => {
+	const { savePost } = useDispatch( editorStore );
+	const [ pendingSend, setPendingSend ] = useState< PendingSend | null >( null );
+	const context = useSelect( select => {
 		const editor = select( editorStore ) as unknown as EditorSelect;
 		const site = ( select( coreStore ) as unknown as CoreSelect ).getEntityRecord(
 			'root',
@@ -75,9 +88,21 @@ export default function useSendToAgent( { placement }: { placement: string } ) {
 			siteName: getSiteName( site?.home ),
 			postId: editor.getCurrentPostId(),
 			postTitle: editor.getEditedPostAttribute( 'title' ) as string | undefined,
+			hasUnsavedChanges: editor.isEditedPostDirty(),
+			// Saving one of these puts the changes in front of readers.
+			isLive: editor.isCurrentPostPublished() || editor.isCurrentPostScheduled(),
 		};
 	}, [] );
-	const { siteName, postId, postTitle } = context;
+	const {
+		siteName,
+		postId,
+		postTitle,
+		hasUnsavedChanges,
+		isLive,
+	}: PromptContext & {
+		hasUnsavedChanges: boolean;
+		isLive: boolean;
+	} = context;
 
 	const record = useCallback(
 		( route: AgentRoute, tasks: AgentTask[], outcome = 'sent' ) =>
@@ -90,10 +115,11 @@ export default function useSendToAgent( { placement }: { placement: string } ) {
 		[ tracks, placement ]
 	);
 
-	const send = useCallback(
+	const handOff = useCallback(
 		(
-			route: Exclude< AgentRoute, 'jetpack-ai' | 'jetpack-ai-upgrade' | 'agent-settings' >,
-			tasks: AgentTask[]
+			route: OutsideRoute | 'wordpress-agent',
+			tasks: AgentTask[],
+			shouldSave = false
 		): Promise< boolean > => {
 			const promptContext = { siteName, postId, postTitle };
 			const notify = ( message: string ) =>
@@ -117,6 +143,11 @@ export default function useSendToAgent( { placement }: { placement: string } ) {
 			}
 
 			const prompt = buildAgentPrompt( tasks, promptContext );
+
+			// An outside agent reads the saved post, so it would miss what is only in the editor.
+			if ( shouldSave ) {
+				savePost();
+			}
 
 			if ( route === 'copy' ) {
 				return copyText( prompt ).then( copied => {
@@ -152,8 +183,32 @@ export default function useSendToAgent( { placement }: { placement: string } ) {
 				return true;
 			} );
 		},
-		[ siteName, postId, postTitle, record, createSuccessNotice, createErrorNotice ]
+		[ siteName, postId, postTitle, record, createSuccessNotice, createErrorNotice, savePost ]
 	);
 
-	return { send, record };
+	const send = useCallback(
+		( route: OutsideRoute | 'wordpress-agent', tasks: AgentTask[] ): Promise< boolean > => {
+			// The WordPress Agent works in the editor, on what is on screen.
+			if ( route === 'wordpress-agent' || ! hasUnsavedChanges ) {
+				return handOff( route, tasks );
+			}
+			// A draft saves as "Save draft" would. A live post asks, since saving publishes.
+			if ( ! isLive ) {
+				return handOff( route, tasks, true );
+			}
+			setPendingSend( { route, tasks } );
+			return Promise.resolve( false );
+		},
+		[ handOff, hasUnsavedChanges, isLive ]
+	);
+
+	const unsavedChanges = pendingSend && {
+		continue: ( shouldSave: boolean ) => {
+			setPendingSend( null );
+			return handOff( pendingSend.route, pendingSend.tasks, shouldSave );
+		},
+		cancel: () => setPendingSend( null ),
+	};
+
+	return { send, record, unsavedChanges };
 }

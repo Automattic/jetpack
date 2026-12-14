@@ -66,6 +66,11 @@ $jetpack-ai-agents-logo-size: 36px;
 	filter: brightness(0) invert(1);
 }
 
+.jetpack-ai-generate-menu__keep-unsaved.jetpack-ai-generate-menu__keep-unsaved {
+	margin-block-start: 12px;
+	margin-inline-start: -8px;
+}
+
 .jetpack-ai-connect-agent-box {
 	position: relative;
 	display: flex;

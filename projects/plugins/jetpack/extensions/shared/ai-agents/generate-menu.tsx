@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { chevronDown, copy } from '@wordpress/icons';
-import { Button, Icon, Menu, VisuallyHidden } from '@wordpress/ui';
+import { AlertDialog, Button, Icon, Menu, VisuallyHidden } from '@wordpress/ui';
 import clsx from 'clsx';
 import bigSkyIcon from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/big-sky-icon';
 import { canConnectAgent, getAgentLogoUrl } from './connect-agents';
@@ -100,7 +100,7 @@ export default function GenerateMenu( {
 	const hasAgent = hasWordPressAgent();
 	const isAgentReady = useIsAgentReady();
 	const needsAgentSetup = needsWordPressAgentSetup();
-	const { send, record } = useSendToAgent( { placement } );
+	const { send, record, unsavedChanges } = useSendToAgent( { placement } );
 
 	const generateWithJetpackAi = () => {
 		record( 'jetpack-ai', tasks );
@@ -108,153 +108,180 @@ export default function GenerateMenu( {
 	};
 
 	return (
-		<Menu.Root>
-			<Menu.Trigger
-				render={
-					<Button
-						variant="minimal"
-						tone="brand"
-						size="small"
-						className="jetpack-ai-generate-menu__trigger"
-						aria-label={ ariaLabel }
-						loading={ isBusy }
-						loadingAnnouncement={ __( 'Jetpack AI is writing', 'jetpack' ) }
-					/>
-				}
-			>
-				<Icon icon={ sparkleFilled } size={ 14 } />
-				{ label ?? __( 'Generate', 'jetpack' ) }
-				<Icon icon={ chevronDown } size={ 12 } />
-			</Menu.Trigger>
-			<Menu.Popup
-				className={ clsx( 'jetpack-ai-generate-menu__popup', {
-					'jetpack-ai-generate-menu__popup--wide': isWide,
-				} ) }
-			>
-				{ children }
-				{ children && <Menu.Separator /> }
-				{ hasAgent && ! needsAgentSetup && (
-					<Menu.Item
-						className="jetpack-ai-generate-menu__item"
-						disabled={ disabled || ! isAgentReady }
-						onClick={ () => send( 'wordpress-agent', tasks ) }
-						prefix={
-							<Menu.PrefixIcon
-								className="jetpack-ai-generate-menu__icon jetpack-ai-generate-menu__brand-icon"
-								icon={ bigSkyIcon }
-							/>
-						}
-					>
-						<Menu.ItemLabel>
-							{ /* translators: "WordPress Agent" is a product name. */ }
-							{ __( 'Open in WordPress Agent', 'jetpack' ) }
-						</Menu.ItemLabel>
-					</Menu.Item>
-				) }
-				{ ! hasAgent && onGenerateWithJetpackAi && ! jetpackAiUpgradeUrl && (
-					<Menu.Item
-						className="jetpack-ai-generate-menu__item"
-						disabled={ disabled || isJetpackAiDisabled }
-						onClick={ generateWithJetpackAi }
-						prefix={
-							<Menu.PrefixIcon
-								className="jetpack-ai-generate-menu__icon jetpack-ai-generate-menu__brand-icon"
-								icon={ sparkleFilled }
-							/>
-						}
-					>
-						<Menu.ItemLabel>
-							{ jetpackAiLabel ??
-								/* translators: "Jetpack AI" is a product name. */
-								__( 'Generate with Jetpack AI', 'jetpack' ) }
-						</Menu.ItemLabel>
-					</Menu.Item>
-				) }
-				<ExternalAgentItem
-					agent="chatgpt"
-					label={ __( 'Open in ChatGPT', 'jetpack' ) }
-					disabled={ disabled }
-					onSend={ agent => send( agent, tasks ) }
-				/>
-				<ExternalAgentItem
-					agent="claude"
-					label={ __( 'Open in Claude', 'jetpack' ) }
-					disabled={ disabled }
-					onSend={ agent => send( agent, tasks ) }
-				/>
-				<Menu.Separator />
-				<Menu.Item
-					className="jetpack-ai-generate-menu__item"
-					disabled={ disabled }
-					onClick={ () => send( 'copy', tasks ) }
-					prefix={ <Menu.PrefixIcon className="jetpack-ai-generate-menu__icon" icon={ copy } /> }
+		<>
+			<Menu.Root>
+				<Menu.Trigger
+					render={
+						<Button
+							variant="minimal"
+							tone="brand"
+							size="small"
+							className="jetpack-ai-generate-menu__trigger"
+							aria-label={ ariaLabel }
+							loading={ isBusy }
+							loadingAnnouncement={ __( 'Jetpack AI is writing', 'jetpack' ) }
+						/>
+					}
 				>
-					<Menu.ItemLabel>{ __( 'Copy for another agent', 'jetpack' ) }</Menu.ItemLabel>
-				</Menu.Item>
-				{ hasAgent && needsAgentSetup && canConnectAgent() && (
-					<>
-						<Menu.Separator />
+					<Icon icon={ sparkleFilled } size={ 14 } />
+					{ label ?? __( 'Generate', 'jetpack' ) }
+					<Icon icon={ chevronDown } size={ 12 } />
+				</Menu.Trigger>
+				<Menu.Popup
+					className={ clsx( 'jetpack-ai-generate-menu__popup', {
+						'jetpack-ai-generate-menu__popup--wide': isWide,
+					} ) }
+				>
+					{ children }
+					{ children && <Menu.Separator /> }
+					{ hasAgent && ! needsAgentSetup && (
 						<Menu.Item
-							className="jetpack-ai-generate-menu__item jetpack-ai-generate-menu__setup"
-							onClick={ () => {
-								record( 'agent-settings', tasks );
-								// TEMPORARY, remove before merge: says what would happen, in design review.
-								if ( previewAgentSettings() ) {
-									return;
-								}
-								window.open( getWordPressAgentSettingsUrl(), '_blank', 'noopener,noreferrer' );
-							} }
+							className="jetpack-ai-generate-menu__item"
+							disabled={ disabled || ! isAgentReady }
+							onClick={ () => send( 'wordpress-agent', tasks ) }
 							prefix={
-								<Menu.PrefixIcon className="jetpack-ai-generate-menu__icon" icon={ bigSkyIcon } />
-							}
-							suffix={
-								<Icon
-									className="jetpack-ai-generate-menu__new-tab"
-									icon={ arrowUpRight }
-									size={ 14 }
+								<Menu.PrefixIcon
+									className="jetpack-ai-generate-menu__icon jetpack-ai-generate-menu__brand-icon"
+									icon={ bigSkyIcon }
 								/>
 							}
 						>
 							<Menu.ItemLabel>
 								{ /* translators: "WordPress Agent" is a product name. */ }
-								{ __( 'Turn on WordPress Agent', 'jetpack' ) }{ ' ' }
-								<VisuallyHidden>{ __( '(opens in a new tab)', 'jetpack' ) }</VisuallyHidden>
+								{ __( 'Open in WordPress Agent', 'jetpack' ) }
 							</Menu.ItemLabel>
 						</Menu.Item>
-					</>
-				) }
-				{ ! hasAgent && onGenerateWithJetpackAi && jetpackAiUpgradeUrl && (
-					<>
-						<Menu.Separator />
+					) }
+					{ ! hasAgent && onGenerateWithJetpackAi && ! jetpackAiUpgradeUrl && (
 						<Menu.Item
-							className="jetpack-ai-generate-menu__item jetpack-ai-generate-menu__setup"
-							onClick={ () => {
-								record( 'jetpack-ai-upgrade', tasks );
-								window.open( jetpackAiUpgradeUrl, '_blank', 'noopener,noreferrer' );
-							} }
+							className="jetpack-ai-generate-menu__item"
+							disabled={ disabled || isJetpackAiDisabled }
+							onClick={ generateWithJetpackAi }
 							prefix={
 								<Menu.PrefixIcon
-									className="jetpack-ai-generate-menu__icon"
+									className="jetpack-ai-generate-menu__icon jetpack-ai-generate-menu__brand-icon"
 									icon={ sparkleFilled }
-								/>
-							}
-							suffix={
-								<Icon
-									className="jetpack-ai-generate-menu__new-tab"
-									icon={ arrowUpRight }
-									size={ 14 }
 								/>
 							}
 						>
 							<Menu.ItemLabel>
-								{ /* translators: "Jetpack AI" is a product name. */ }
-								{ __( 'Upgrade Jetpack AI', 'jetpack' ) }{ ' ' }
-								<VisuallyHidden>{ __( '(opens in a new tab)', 'jetpack' ) }</VisuallyHidden>
+								{ jetpackAiLabel ??
+									/* translators: "Jetpack AI" is a product name. */
+									__( 'Generate with Jetpack AI', 'jetpack' ) }
 							</Menu.ItemLabel>
 						</Menu.Item>
-					</>
-				) }
-			</Menu.Popup>
-		</Menu.Root>
+					) }
+					<ExternalAgentItem
+						agent="chatgpt"
+						label={ __( 'Open in ChatGPT', 'jetpack' ) }
+						disabled={ disabled }
+						onSend={ agent => send( agent, tasks ) }
+					/>
+					<ExternalAgentItem
+						agent="claude"
+						label={ __( 'Open in Claude', 'jetpack' ) }
+						disabled={ disabled }
+						onSend={ agent => send( agent, tasks ) }
+					/>
+					<Menu.Separator />
+					<Menu.Item
+						className="jetpack-ai-generate-menu__item"
+						disabled={ disabled }
+						onClick={ () => send( 'copy', tasks ) }
+						prefix={ <Menu.PrefixIcon className="jetpack-ai-generate-menu__icon" icon={ copy } /> }
+					>
+						<Menu.ItemLabel>{ __( 'Copy for another agent', 'jetpack' ) }</Menu.ItemLabel>
+					</Menu.Item>
+					{ hasAgent && needsAgentSetup && canConnectAgent() && (
+						<>
+							<Menu.Separator />
+							<Menu.Item
+								className="jetpack-ai-generate-menu__item jetpack-ai-generate-menu__setup"
+								onClick={ () => {
+									record( 'agent-settings', tasks );
+									// TEMPORARY, remove before merge: says what would happen, in design review.
+									if ( previewAgentSettings() ) {
+										return;
+									}
+									window.open( getWordPressAgentSettingsUrl(), '_blank', 'noopener,noreferrer' );
+								} }
+								prefix={
+									<Menu.PrefixIcon className="jetpack-ai-generate-menu__icon" icon={ bigSkyIcon } />
+								}
+								suffix={
+									<Icon
+										className="jetpack-ai-generate-menu__new-tab"
+										icon={ arrowUpRight }
+										size={ 14 }
+									/>
+								}
+							>
+								<Menu.ItemLabel>
+									{ /* translators: "WordPress Agent" is a product name. */ }
+									{ __( 'Turn on WordPress Agent', 'jetpack' ) }{ ' ' }
+									<VisuallyHidden>{ __( '(opens in a new tab)', 'jetpack' ) }</VisuallyHidden>
+								</Menu.ItemLabel>
+							</Menu.Item>
+						</>
+					) }
+					{ ! hasAgent && onGenerateWithJetpackAi && jetpackAiUpgradeUrl && (
+						<>
+							<Menu.Separator />
+							<Menu.Item
+								className="jetpack-ai-generate-menu__item jetpack-ai-generate-menu__setup"
+								onClick={ () => {
+									record( 'jetpack-ai-upgrade', tasks );
+									window.open( jetpackAiUpgradeUrl, '_blank', 'noopener,noreferrer' );
+								} }
+								prefix={
+									<Menu.PrefixIcon
+										className="jetpack-ai-generate-menu__icon"
+										icon={ sparkleFilled }
+									/>
+								}
+								suffix={
+									<Icon
+										className="jetpack-ai-generate-menu__new-tab"
+										icon={ arrowUpRight }
+										size={ 14 }
+									/>
+								}
+							>
+								<Menu.ItemLabel>
+									{ /* translators: "Jetpack AI" is a product name. */ }
+									{ __( 'Upgrade Jetpack AI', 'jetpack' ) }{ ' ' }
+									<VisuallyHidden>{ __( '(opens in a new tab)', 'jetpack' ) }</VisuallyHidden>
+								</Menu.ItemLabel>
+							</Menu.Item>
+						</>
+					) }
+				</Menu.Popup>
+			</Menu.Root>
+			<AlertDialog.Root
+				open={ !! unsavedChanges }
+				onOpenChange={ isOpen => ! isOpen && unsavedChanges?.cancel() }
+				onConfirm={ () => {
+					unsavedChanges?.continue( true );
+				} }
+			>
+				<AlertDialog.Popup
+					title={ __( 'Update the post first?', 'jetpack' ) }
+					description={ __(
+						'Your agent reads the saved post, so it won’t see the changes you haven’t saved. Updating makes them live.',
+						'jetpack'
+					) }
+					confirmButtonText={ __( 'Update and continue', 'jetpack' ) }
+				>
+					<Button
+						className="jetpack-ai-generate-menu__keep-unsaved"
+						variant="minimal"
+						tone="brand"
+						onClick={ () => unsavedChanges?.continue( false ) }
+					>
+						{ __( 'Continue without updating', 'jetpack' ) }
+					</Button>
+				</AlertDialog.Popup>
+			</AlertDialog.Root>
+		</>
 	);
 }

@@ -5,6 +5,9 @@ import GenerateMenu from '../generate-menu';
 const mockRecordEvent = jest.fn();
 const mockCreateSuccessNotice = jest.fn();
 const mockCreateErrorNotice = jest.fn();
+const mockSavePost = jest.fn();
+let mockHasUnsavedChanges = false;
+let mockIsLive = false;
 let mockHasAgent = false;
 let mockIsAgentReady = true;
 let mockNeedsAgentSetup = false;
@@ -16,10 +19,17 @@ jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
 } ) );
 
 jest.mock( '@wordpress/data', () => ( {
-	useSelect: () => ( { siteName: 'example.com', postId: 42, postTitle: 'A slow weekend' } ),
+	useSelect: () => ( {
+		siteName: 'example.com',
+		postId: 42,
+		postTitle: 'A slow weekend',
+		hasUnsavedChanges: mockHasUnsavedChanges,
+		isLive: mockIsLive,
+	} ),
 	useDispatch: () => ( {
 		createSuccessNotice: mockCreateSuccessNotice,
 		createErrorNotice: mockCreateErrorNotice,
+		savePost: mockSavePost,
 	} ),
 } ) );
 jest.mock( '@wordpress/core-data', () => ( { store: 'core' } ) );
@@ -63,6 +73,8 @@ describe( 'GenerateMenu', () => {
 		mockIsAgentReady = true;
 		mockNeedsAgentSetup = false;
 		mockCanConnect = true;
+		mockHasUnsavedChanges = false;
+		mockIsLive = false;
 		mockAskAgent = jest.fn( ( prompt: string ) => !! prompt );
 		jest.spyOn( window, 'open' ).mockImplementation( () => null );
 		Object.defineProperty( window.navigator, 'clipboard', {
@@ -178,5 +190,65 @@ describe( 'GenerateMenu', () => {
 		for ( const name of [ /Jetpack AI/, /ChatGPT/, /Claude/, /Copy/ ] ) {
 			expect( screen.getByRole( 'menuitem', { name } ) ).toHaveAttribute( 'aria-disabled', 'true' );
 		}
+	} );
+
+	describe( 'unsaved changes', () => {
+		beforeEach( () => {
+			mockHasUnsavedChanges = true;
+		} );
+
+		it( 'leaves a post with nothing to save alone', async () => {
+			mockHasUnsavedChanges = false;
+			const user = await openMenu();
+
+			await user.click( screen.getByRole( 'menuitem', { name: /Open in Claude/ } ) );
+
+			expect( mockSavePost ).not.toHaveBeenCalled();
+			expect( window.open ).toHaveBeenCalledTimes( 1 );
+		} );
+
+		it.each( [ /Open in ChatGPT/, /Open in Claude/, /Copy for another agent/ ] )(
+			'saves a draft before %s, so the agent sees what is in the editor',
+			async name => {
+				const user = await openMenu();
+
+				await user.click( screen.getByRole( 'menuitem', { name } ) );
+
+				expect( mockSavePost ).toHaveBeenCalledTimes( 1 );
+				expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument();
+			}
+		);
+
+		it( 'does not save for the WordPress Agent, which works in the editor', async () => {
+			mockHasAgent = true;
+			mockIsLive = true;
+			const user = await openMenu();
+
+			await user.click( screen.getByRole( 'menuitem', { name: 'Open in WordPress Agent' } ) );
+
+			expect( mockSavePost ).not.toHaveBeenCalled();
+			expect( mockAskAgent ).toHaveBeenCalledTimes( 1 );
+		} );
+
+		it.each( [
+			[ 'Update and continue', 1, 1 ],
+			[ 'Continue without updating', 0, 1 ],
+			[ 'Cancel', 0, 0 ],
+		] )(
+			'asks before touching a live post, and "%s" does only that',
+			async ( choice, saves, opens ) => {
+				mockIsLive = true;
+				const user = await openMenu();
+
+				await user.click( screen.getByRole( 'menuitem', { name: /Open in Claude/ } ) );
+				expect( mockSavePost ).not.toHaveBeenCalled();
+				expect( window.open ).not.toHaveBeenCalled();
+
+				await user.click( await screen.findByRole( 'button', { name: choice } ) );
+
+				expect( mockSavePost ).toHaveBeenCalledTimes( saves );
+				expect( window.open ).toHaveBeenCalledTimes( opens );
+			}
+		);
 	} );
 } );
