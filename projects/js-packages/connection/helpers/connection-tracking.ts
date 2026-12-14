@@ -109,7 +109,7 @@ export function placementProps( placement?: ConnectionPlacement ): {
  * A screen within the page that the connection flow fills, sent as `screen`. Closed like
  * `ConnectionPlacement`: register a new screen here before passing it.
  */
-export type ConnectionScreen = 'product_interstitial' | 'onboarding';
+export type ConnectionScreen = 'product_interstitial' | 'onboarding' | 'connection_screen';
 
 /**
  * The `screen` property for a payload, or nothing when the host gave none.

@@ -5,6 +5,7 @@ import {
 } from '../../../helpers/get-connect-screen-error-message';
 import useConnection from '../../use-connection';
 import ConnectScreenVisual from './visual';
+import type { UseConnectionProps } from '../../use-connection/types';
 import type { ReactNode } from 'react';
 
 export type Props = {
@@ -40,7 +41,10 @@ export type Props = {
 	footer?: ReactNode;
 	// The logo to display at the top of the component
 	logo?: ReactNode;
-};
+} & Pick<
+	UseConnectionProps,
+	'trackingContext' | 'trackingPlacement' | 'trackingScreen' | 'trackingCallback'
+>;
 
 /**
  * The Connection Screen component.
@@ -65,6 +69,10 @@ function ConnectScreen( {
 	skipUserConnection,
 	skipPricingPage,
 	logo,
+	trackingContext,
+	trackingPlacement,
+	trackingScreen,
+	trackingCallback,
 }: Props ) {
 	const { handleRegisterSite, siteIsRegistering, userIsConnecting, connectError, isOfflineMode } =
 		useConnection( {
@@ -76,6 +84,10 @@ function ConnectScreen( {
 			from,
 			skipUserConnection,
 			skipPricingPage,
+			trackingContext,
+			trackingPlacement,
+			trackingScreen,
+			trackingCallback,
 		} );
 
 	const displayButtonError = Boolean( connectError );

@@ -1,3 +1,5 @@
+import { CONNECTION_STORE_ID } from '@automattic/jetpack-connection';
+import { useRegistry } from '@wordpress/data';
 import { useCallback } from 'react';
 import useAnalytics from '../use-analytics';
 import type { ConnectionErrorTrackingCallback } from '@automattic/jetpack-connection';
@@ -18,18 +20,32 @@ function isJetpackEvent( event: string ): event is `jetpack_${ string }` {
  *
  * Only `jetpack_`-prefixed events are recorded: an error's `tracking_event` is
  * server-supplied, and My Jetpack's `recordEvent` only accepts that namespace.
+ * The connection status is read from the store when the event fires, since a
+ * hand-off can fail after the same click registered the site.
  *
  * @return {ConnectionErrorTrackingCallback} A stable callback for `useConnectionErrorNotice`.
  */
 export default function useConnectionErrorTracking(): ConnectionErrorTrackingCallback {
 	const { recordEvent } = useAnalytics();
+	const registry = useRegistry();
 
 	return useCallback(
 		( event, data ) => {
 			if ( event && isJetpackEvent( event ) ) {
-				recordEvent( event, data );
+				const status: { isRegistered?: boolean; isUserConnected?: boolean } | undefined = registry
+					.select( CONNECTION_STORE_ID )
+					?.getConnectionStatus?.();
+				recordEvent( event, {
+					...( status
+						? {
+								is_site_connected: Boolean( status.isRegistered ),
+								is_user_connected: Boolean( status.isUserConnected ),
+							}
+						: {} ),
+					...data,
+				} );
 			}
 		},
-		[ recordEvent ]
+		[ recordEvent, registry ]
 	);
 }

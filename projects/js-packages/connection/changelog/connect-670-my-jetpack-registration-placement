@@ -1,4 +1,4 @@
 Significance: minor
 Type: added
 
-Add a trackingScreen option to useConnection() and a product_card placement for registration failure events.
+Add a trackingScreen option to useConnection() and a product_card placement for registration failure events, and pass the tracking options through ConnectScreen.

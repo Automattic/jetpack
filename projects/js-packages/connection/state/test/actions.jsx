@@ -67,8 +67,9 @@ describe( 'actions', () => {
 				'onboarding',
 				{ context: 'my-jetpack', placement: 'page_modal', screen: 'onboarding' },
 			],
+			[ 'my-jetpack', undefined, 'onboarding', { context: 'my-jetpack', screen: 'onboarding' } ],
 		] )(
-			'records the failure and resets retry state (context: %s)',
+			'records the failure and resets retry state (context: %s, placement: %s, screen: %s)',
 			async ( trackingContext, trackingPlacement, trackingScreen, trackingProps ) => {
 				const error = new Error( 'failed' );
 				const action = actions.connectUser( {

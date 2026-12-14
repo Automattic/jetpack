@@ -5,6 +5,7 @@ import { __ } from '@wordpress/i18n';
 import { Icon, external } from '@wordpress/icons';
 import { assetUrl } from '../../assets/url';
 import styles from './styles.module.scss';
+import type { ConnectionErrorTrackingCallback } from '@automattic/jetpack-connection';
 import type { FC, ReactNode } from 'react';
 
 const connectImage = assetUrl( 'components/connection-screen/connect.webp' );
@@ -45,6 +46,12 @@ interface ConnectScreenProps {
 	footer?: ReactNode;
 	// The logo to display at the top of the component
 	logo?: ReactNode;
+	// The page reporting connection failures
+	trackingContext?: string;
+	// The screen the connection flow fills
+	trackingScreen?: 'connection_screen';
+	// Analytics override for registration and hand-off failures
+	trackingCallback?: ConnectionErrorTrackingCallback;
 }
 
 const ConnectionScreenBody: FC< ConnectScreenProps > = props => {
