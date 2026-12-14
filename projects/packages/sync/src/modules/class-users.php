@@ -28,7 +28,7 @@ class Users extends Module {
 	const MAX_INITIAL_SYNC_USERS = 100;
 
 	/**
-	 * Per-request cache group for users with no user_level row.
+	 * Per-request cache group for users with no user_level above 0.
 	 *
 	 * @var string
 	 */
@@ -810,7 +810,7 @@ class Users extends Module {
 	}
 
 	/**
-	 * IDs of users with a contributor-or-above role and no user_level row, looked up once per request.
+	 * IDs of users with a contributor-or-above role but no user_level above 0, looked up once per request.
 	 *
 	 * @return int[] User IDs.
 	 */
@@ -839,7 +839,7 @@ class Users extends Module {
 		if ( $role_filters ) {
 			$query = $wpdb->prepare(
 				"SELECT DISTINCT caps.user_id FROM {$wpdb->usermeta} AS caps
-				LEFT JOIN {$wpdb->usermeta} AS level_meta ON level_meta.user_id = caps.user_id AND level_meta.meta_key = %s
+				LEFT JOIN {$wpdb->usermeta} AS level_meta ON level_meta.user_id = caps.user_id AND level_meta.meta_key = %s AND level_meta.meta_value > 0
 				WHERE caps.meta_key = %s AND level_meta.umeta_id IS NULL",
 				$level_key,
 				$caps_key
@@ -853,7 +853,7 @@ class Users extends Module {
 	}
 
 	/**
-	 * Forget the users found with no user_level row when a user's capabilities or user level change.
+	 * Forget the users found with no user_level above 0 when a user's capabilities or user level change.
 	 *
 	 * @since $$next-version$$
 	 *

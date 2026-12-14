@@ -379,33 +379,40 @@ class Jetpack_Sync_Full_Immediately_Test extends Jetpack_Sync_TestBase {
 	}
 
 	/**
-	 * Capabilities of a user with no user_level row, and whether full sync sends it.
+	 * Capabilities and user_level (null for no row) of a user, and whether full sync sends it.
 	 *
 	 * @return array
 	 */
-	public static function missing_user_level_provider() {
+	public static function user_level_not_above_zero_provider() {
 		return array(
 			'administrator'                => array( array( 'administrator' => true ), true ),
 			'administrator, integer value' => array( array( 'administrator' => 1 ), true ),
 			'administrator, string value'  => array( array( 'administrator' => '1' ), true ),
+			'administrator, user level 0'  => array( array( 'administrator' => true ), true, '0' ),
 			'contributor'                  => array( array( 'contributor' => true ), true ),
 			'subscriber'                   => array( array( 'subscriber' => true ), false ),
+			'subscriber, user level 0'     => array( array( 'subscriber' => true ), false, '0' ),
 			'no role'                      => array( array(), false ),
 		);
 	}
 
 	/**
-	 * @dataProvider missing_user_level_provider
+	 * @dataProvider user_level_not_above_zero_provider
 	 *
-	 * @param array $capabilities Value of the user's capabilities meta.
-	 * @param bool  $is_synced    Whether full sync should send the user.
+	 * @param array       $capabilities Value of the user's capabilities meta.
+	 * @param bool        $is_synced    Whether full sync should send the user.
+	 * @param string|null $user_level   Value of the user's user_level meta, or null for no row.
 	 */
-	#[DataProvider( 'missing_user_level_provider' )]
-	public function test_full_sync_sends_users_missing_user_level_by_role( $capabilities, $is_synced ) {
+	#[DataProvider( 'user_level_not_above_zero_provider' )]
+	public function test_full_sync_sends_users_without_user_level_above_zero_by_role( $capabilities, $is_synced, $user_level = null ) {
 		global $wpdb;
 		$user_id = self::factory()->user->create();
 		update_user_meta( $user_id, $wpdb->prefix . 'capabilities', $capabilities );
-		delete_user_meta( $user_id, $wpdb->prefix . 'user_level' );
+		if ( null === $user_level ) {
+			delete_user_meta( $user_id, $wpdb->prefix . 'user_level' );
+		} else {
+			update_user_meta( $user_id, $wpdb->prefix . 'user_level', $user_level );
+		}
 
 		$this->server_replica_storage->reset();
 		$this->full_sync->start();
