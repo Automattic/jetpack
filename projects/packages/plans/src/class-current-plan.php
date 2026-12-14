@@ -52,6 +52,24 @@ class Current_Plan {
 	 */
 	const SITE_PRODUCTS_OPTION = 'jetpack_site_products';
 
+	/**
+	 * Transient set while the site's plan was received from WordPress.com within the last day.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @var string
+	 */
+	const FRESH_PLAN_TRANSIENT = 'jetpack_active_plan_fresh';
+
+	/**
+	 * Transient throttling the refresh of a stale plan.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @var string
+	 */
+	const STALE_PLAN_REFRESH_TRANSIENT = 'jetpack_active_plan_stale_refresh';
+
 	const PLAN_DATA = array(
 		'free'     => array(
 			'plans'    => array(
@@ -212,6 +230,8 @@ class Current_Plan {
 			return false;
 		}
 
+		set_transient( self::FRESH_PLAN_TRANSIENT, 1, DAY_IN_SECONDS );
+
 		$current_plan = get_option( self::PLAN_OPTION, array() );
 
 		if ( ! empty( $current_plan ) && $current_plan === $record['plan'] ) {
@@ -303,6 +323,33 @@ class Current_Plan {
 		}
 
 		return $updated;
+	}
+
+	/**
+	 * Refresh the plan when it was last received from WordPress.com over a day ago, trying at most once a day.
+	 *
+	 * A cached plan lacks any feature WordPress.com added after it was received, so call this before limiting a site
+	 * on a missing feature.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $args Request arguments, as `refresh_from_wpcom()` accepts them.
+	 * @return bool Whether the plan was received from WordPress.com within the last day.
+	 */
+	public static function refresh_if_stale( $args = array() ) {
+		if ( get_transient( self::FRESH_PLAN_TRANSIENT ) ) {
+			return true;
+		}
+
+		// An unconnected site cannot fetch the plan, so it must not start the throttle that would skip the first call after connecting.
+		if ( is_wp_error( Manager::get_site_id() ) || get_transient( self::STALE_PLAN_REFRESH_TRANSIENT ) ) {
+			return false;
+		}
+		set_transient( self::STALE_PLAN_REFRESH_TRANSIENT, 1, DAY_IN_SECONDS );
+
+		self::refresh_from_wpcom( $args );
+
+		return (bool) get_transient( self::FRESH_PLAN_TRANSIENT );
 	}
 
 	/**

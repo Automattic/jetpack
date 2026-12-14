@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Refresh a cached plan older than a day when the Stats dashboard loads.

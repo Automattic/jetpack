@@ -76,6 +76,8 @@ class Jetpack_Plan_Test extends TestCase {
 	public function tearDown(): void {
 		Jetpack_Options::delete_option( array( 'id', 'blog_token' ) );
 		delete_transient( Manager::SITE_DATA_TRANSIENT_PREFIX . self::TEST_BLOG_ID );
+		delete_transient( Jetpack_Plan::FRESH_PLAN_TRANSIENT );
+		delete_transient( Jetpack_Plan::STALE_PLAN_REFRESH_TRANSIENT );
 		Constants::clear_constants();
 
 		parent::tearDown();
@@ -234,6 +236,52 @@ class Jetpack_Plan_Test extends TestCase {
 		remove_filter( 'pre_http_request', $serve_personal_plan );
 
 		$this->assertSame( 'jetpack_personal', Jetpack_Plan::get()['product_slug'] );
+	}
+
+	/**
+	 * A stale plan is fetched at most once a day, and a fetch that finds it unchanged still makes it fresh.
+	 *
+	 * @dataProvider stale_plan_refreshes
+	 * @param bool $succeeds Whether WordPress.com answers with the plan already cached.
+	 */
+	#[DataProvider( 'stale_plan_refreshes' )]
+	public function test_a_stale_plan_is_refreshed_once_a_day( $succeeds ) {
+		update_option( 'jetpack_active_plan', self::get_personal_plan() );
+		Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
+		Jetpack_Options::update_option( 'id', self::TEST_BLOG_ID );
+		( new Manager() )->reset_connection_status();
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		Constants::set_constant( 'JETPACK__API_VERSION', 1 );
+
+		$requests = 0;
+		$respond  = function () use ( $succeeds, &$requests ) {
+			++$requests;
+			return $succeeds
+				? array(
+					'response' => array( 'code' => 200 ),
+					'body'     => wp_json_encode( array( 'plan' => self::get_personal_plan() ), JSON_UNESCAPED_SLASHES ),
+				)
+				: new WP_Error( 'http_request_failed' );
+		};
+
+		add_filter( 'pre_http_request', $respond );
+		$fresh = array( Jetpack_Plan::refresh_if_stale(), Jetpack_Plan::refresh_if_stale() );
+		remove_filter( 'pre_http_request', $respond );
+
+		$this->assertSame( array( $succeeds, $succeeds ), $fresh );
+		$this->assertSame( 1, $requests );
+	}
+
+	/**
+	 * Whether the refresh succeeds.
+	 *
+	 * @return array
+	 */
+	public static function stale_plan_refreshes() {
+		return array(
+			'unchanged plan' => array( true ),
+			'failed request' => array( false ),
+		);
 	}
 
 	public function test_update_from_sites_response_failure_to_update() {

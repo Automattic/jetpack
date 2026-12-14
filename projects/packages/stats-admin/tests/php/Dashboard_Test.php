@@ -5,6 +5,7 @@ use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Stats\Options as Stats_Options;
 use Automattic\Jetpack\Stats_Admin\TestCase as Stats_TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionProperty;
 
 /**
@@ -393,23 +394,42 @@ class Dashboard_Test extends Stats_TestCase {
 	}
 
 	/**
-	 * A stored plan already carries the features the app needs.
+	 * A stored plan is fetched again only once it may lack features WordPress.com added since.
+	 *
+	 * @dataProvider populated_plan_caches
+	 *
+	 * @param bool $fresh    Whether the plan was received from WordPress.com within the last day.
+	 * @param int  $requests Plan fetches expected.
 	 */
-	public function test_a_populated_plan_cache_is_left_alone() {
+	#[DataProvider( 'populated_plan_caches' )]
+	public function test_a_populated_plan_cache_is_refreshed_only_when_stale( $fresh, $requests ) {
 		$this->serve_a_personal_plan();
-		update_option(
-			Current_Plan::PLAN_OPTION,
-			array(
-				'product_slug' => 'personal-bundle',
-				'features'     => array( 'active' => array( 'stats-paid' ) ),
-			),
-			true
+		$plan = array(
+			'product_slug' => 'personal-bundle',
+			'features'     => array( 'active' => array( 'stats-paid' ) ),
 		);
+		if ( $fresh ) {
+			Current_Plan::update_from_site_record( array( 'plan' => $plan ) );
+		} else {
+			update_option( Current_Plan::PLAN_OPTION, $plan, true );
+		}
 		$this->reset_plan_caches();
 
 		( new Dashboard() )->admin_init();
 
-		$this->assertSame( 0, $this->site_record_requests );
+		$this->assertSame( $requests, $this->site_record_requests );
+	}
+
+	/**
+	 * Whether the stored plan is fresh, and the plan fetches expected.
+	 *
+	 * @return array
+	 */
+	public static function populated_plan_caches() {
+		return array(
+			'fresh' => array( true, 0 ),
+			'stale' => array( false, 1 ),
+		);
 	}
 
 	/**
