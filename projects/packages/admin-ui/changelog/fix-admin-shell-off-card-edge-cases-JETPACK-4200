@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Admin shell: When a dashboard's feature turns out to be off, keep the site name in the tab title on translated sites, always move focus off the menu link to the card, and announce the same title the tab shows.
+Admin shell: When a dashboard's feature turns out to be off, keep the site name in the tab title on translated sites, move focus to the card even if the page had no heading, and announce the same title the tab shows.
