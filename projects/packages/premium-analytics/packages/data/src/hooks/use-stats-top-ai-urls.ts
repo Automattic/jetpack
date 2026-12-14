@@ -6,7 +6,6 @@ import { useCallback, useMemo } from 'react';
  * Internal dependencies
  */
 import { mergeStatsTopAiUrlsComparisonRows } from '../processing/stats';
-import { withEdgeComparisonWindow } from '../queries/edge-window';
 import { statsAiUrlRequestsQuery, statsTopAiUrlsQuery } from '../queries/stats-top-ai-urls-query';
 import { hasComparisonEnabled } from '../utils/search';
 import { withoutComparison } from '../utils/without-comparison';
@@ -30,11 +29,10 @@ export { isTopAiUrlsRangeTooLong } from '../queries/stats-top-ai-urls-query';
  * @return The report, with the comparison values in `comparisonRows`.
  */
 export function useStatsTopAiUrls( params: StatsTopAiUrlsParams, options?: UseStatsOptions ) {
-	const reportParams = withEdgeComparisonWindow( params );
-	const comparisonEnabled = hasComparisonEnabled( reportParams );
+	const comparisonEnabled = hasComparisonEnabled( params );
 	const report = useStatsReport< StatsReportParams & StatsTopAiUrlsParams, StatsTopAiUrlsReport >(
 		statsTopAiUrlsQuery,
-		withoutComparison( reportParams ),
+		withoutComparison( params ),
 		'top-ai-urls',
 		options
 	);
@@ -43,8 +41,8 @@ export function useStatsTopAiUrls( params: StatsTopAiUrlsParams, options?: UseSt
 	const primaryData = report.primary.isPlaceholderData ? undefined : report.primary.data;
 	const urls = useMemo( () => primaryData?.data.map( row => row.url ) ?? [], [ primaryData ] );
 	const comparisonQuery = statsAiUrlRequestsQuery( {
-		from: reportParams.compare_from,
-		to: reportParams.compare_to,
+		from: params.compare_from,
+		to: params.compare_to,
 		urls,
 	} );
 	const comparisonQueryOptions = {
