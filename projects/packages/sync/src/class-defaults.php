@@ -809,6 +809,8 @@ class Defaults {
 		'vimeo_poster_image',
 		'_jetpack_blogging_prompt_key',
 		'footnotes', // Core footnotes block
+		'subheadline', // MediaNews Group. Needed for the WordPress.com Reader subtitle.
+		'newspack_post_subtitle', // Newspack. Needed for the WordPress.com Reader subtitle.
 	);
 
 	/**
