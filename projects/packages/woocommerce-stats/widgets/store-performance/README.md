@@ -70,7 +70,7 @@ A report hook adds `message` to what it returns when something stands in for the
 | `description` | In the chart area, and read out with the tab.                                                                                                                                                    |
 | `action`      | Optional. A link (`label`, `href`) or a button (`label`, `onClick`) under the description.                                                                                                       |
 
-Why a report carries a message is its hook's concern. The package's own case is a report the site's plan refuses: `usePlanLimitedReport()` (`src/reports/hooks/use-plan-limited-report.ts`) wraps the visitors and the conversion rate reports, and sets the message when the request fails with the `jetpack_stats_requires_plan` error code. Its description names the first day the plan covers when the refusal carries `data.earliest_date`.
+Why a report carries a message is its hook's concern.
 
 ## Reference registrant
 
