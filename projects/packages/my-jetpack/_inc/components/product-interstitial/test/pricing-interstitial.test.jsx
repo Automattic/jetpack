@@ -54,6 +54,7 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 
 jest.mock( '../config', () => ( {
 	getProductConfigs: () => ( {
+		backup: jest.requireActual( '../products/backup' ).getBackupConfig(),
 		search: {
 			title: 'Search',
 			logo: null,
@@ -72,10 +73,15 @@ jest.mock( '@automattic/jetpack-components', () => ( {
 	AdminPage: ( { children } ) => <div>{ children }</div>,
 	Col: ( { children } ) => <div>{ children }</div>,
 	Container: ( { children } ) => <div>{ children }</div>,
-	PricingTable: ( { children } ) => <div>{ children }</div>,
-	PricingTableColumn: ( { children } ) => <div>{ children }</div>,
-	PricingTableHeader: ( { children } ) => <div>{ children }</div>,
-	PricingTableItem: () => <div />,
+	...jest.requireActual( '@automattic/jetpack-components/pricing-table' ),
+	PricingTable: props => {
+		const Table = jest.requireActual( '@automattic/jetpack-components/pricing-table' ).default;
+		return (
+			<div data-testid="pricing-table">
+				<Table { ...props } />
+			</div>
+		);
+	},
 	ProductPrice: jest.requireActual( '@automattic/jetpack-components/product-price' ).default,
 } ) );
 
@@ -94,7 +100,6 @@ jest.mock( '@wordpress/ui', () => ( {
 	Text: ( { render: element } ) => element,
 } ) );
 
-jest.mock( '@wordpress/components', () => ( { Spinner: () => <div /> } ) );
 jest.mock( '../product-interstitial', () => () => <div data-testid="legacy-interstitial" /> );
 jest.mock( '../../go-back-link', () => () => <div /> );
 jest.mock( '../../product-detail-card', () => ( { slug } ) => (
@@ -190,6 +195,26 @@ describe( 'PricingInterstitial free tier for Search', () => {
 		// so a reset that only watched that one would re-enable these mid-request.
 		screen.getAllByRole( 'button' ).forEach( button => expect( button ).toBeDisabled() );
 	} );
+} );
+
+it( 'shows the full Pro offer inside the Backup pricing table even when it has more features', () => {
+	const pro = {
+		features: Array.from( { length: 12 }, ( _, index ) => `Pro feature ${ index + 1 }` ),
+		pricingForUi: { catalogAvailable: true, available: true },
+	};
+	let isLoading = true;
+	useProduct.mockImplementation( slug => ( {
+		detail: slug === 'pro' ? pro : { ...searchDetail, slug },
+		isLoading,
+	} ) );
+	const { rerender } = render( <PricingInterstitial slug="backup" /> );
+	const table = screen.getByTestId( 'pricing-table' );
+	expect( table ).toContainElement( screen.getByTestId( 'offer-skeleton' ) );
+	isLoading = false;
+	rerender( <PricingInterstitial slug="backup" /> );
+	expect( table ).toContainElement( screen.getByRole( 'button', { name: 'Get Backup' } ) );
+	expect( table ).toContainElement( screen.getByTestId( 'bundle-offer' ) );
+	expect( table ).toHaveTextContent( 'Pro feature 12' );
 } );
 
 it.each( [ 'security', 'growth', 'complete' ] )(

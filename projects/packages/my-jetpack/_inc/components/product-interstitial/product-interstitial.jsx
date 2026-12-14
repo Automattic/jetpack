@@ -24,6 +24,7 @@ import GoBackLink from '../go-back-link';
 import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
 import ProductDetailCard from '../product-detail-card';
 import ProductDetailCardSkeleton from '../product-detail-card/skeleton';
+import BundlePricingTable from './bundle-pricing-table';
 import InterstitialHeading from './interstitial-heading';
 import { reloadIfActivationChangesAdminMenu } from './reload-after-activation';
 import styles from './style.module.scss';
@@ -212,6 +213,45 @@ export default function ProductInterstitial( {
 		]
 	);
 
+	const compareBundle =
+		slug === 'scan' &&
+		( isBundleOfferResolving ||
+			( offeredBundle === 'pro' && bundleDetail?.pricingForUi?.available === true ) );
+
+	const productCard = (
+		<ProductDetailCard
+			slug={ slug }
+			trackButtonClick={ trackProductOrBundleClick }
+			onClick={ installsPlugin ? clickHandler : undefined }
+			className={ isUpgradableByBundle ? styles.container : null }
+			supportingInfo={ supportingInfo }
+			preferProductName={ preferProductName }
+			ctaButtonLabel={ ctaButtonLabel }
+			asPricingHeader={ compareBundle }
+			hideTOS={ compareBundle || hideTOS || showBundledTOS }
+			quantity={ quantity }
+			highlightLastFeature={ highlightLastFeature }
+			isFetching={ isActivating || siteIsRegistering }
+			isFetchingSuccess={ isSuccess }
+		/>
+	);
+
+	const bundleCard = (
+		<ProductDetailCard
+			slug={ offeredBundle }
+			trackButtonClick={ trackProductOrBundleClick }
+			onClick={ clickHandler }
+			className={ isUpgradableByBundle ? styles.container : null }
+			asPricingHeader={ compareBundle }
+			hideTOS={ compareBundle || hideTOS || showBundledTOS }
+			quantity={ quantity }
+			highlightLastFeature={ highlightLastFeature }
+			isFetching={ isActivating }
+			isFetchingSuccess={ isSuccess }
+			isUpsell={ true }
+		/>
+	);
+
 	return (
 		<>
 			{ showHeading && <InterstitialHeading name={ productName } /> }
@@ -232,69 +272,62 @@ export default function ProductInterstitial( {
 					) : null
 				}
 			>
-				<Container horizontalSpacing={ 3 } horizontalGap={ 3 }>
-					<Col>
-						<Container
-							className={ ! isUpgradableByBundle ? styles.container : null }
-							horizontalSpacing={ 0 }
-							horizontalGap={ 0 }
-							fluid
-						>
-							<Col sm={ 4 } md={ showSidebar ? 4 : 8 } lg={ showSidebar ? 7 : 12 }>
-								<ProductDetailCard
-									slug={ slug }
-									trackButtonClick={ trackProductOrBundleClick }
-									onClick={ installsPlugin ? clickHandler : undefined }
-									className={ isUpgradableByBundle ? styles.container : null }
-									supportingInfo={ supportingInfo }
-									preferProductName={ preferProductName }
-									ctaButtonLabel={ ctaButtonLabel }
-									hideTOS={ hideTOS || showBundledTOS }
-									quantity={ quantity }
-									highlightLastFeature={ highlightLastFeature }
-									isFetching={ isActivating || siteIsRegistering }
-									isFetchingSuccess={ isSuccess }
-								/>
-							</Col>
-							{ showSidebar && (
-								<Col
-									sm={ 4 }
-									md={ 4 }
-									lg={ 5 }
-									className={ clsx( styles.imageContainer, imageContainerClassName ) }
-								>
-									{ isBundleOfferResolving && (
-										<ProductDetailCardSkeleton
-											className={ isUpgradableByBundle ? styles.container : null }
-										/>
-									) }
-									{ ! isBundleOfferResolving && bundle && offeredBundle && (
-										<ProductDetailCard
-											slug={ offeredBundle }
-											trackButtonClick={ trackProductOrBundleClick }
-											onClick={ clickHandler }
-											className={ isUpgradableByBundle ? styles.container : null }
-											hideTOS={ hideTOS || showBundledTOS }
-											quantity={ quantity }
-											highlightLastFeature={ highlightLastFeature }
-											isFetching={ isActivating }
-											isFetchingSuccess={ isSuccess }
-											isUpsell={ true }
-										/>
-									) }
-									{ ! isBundleOfferResolving && ! offeredBundle && children }
+				{ compareBundle ? (
+					<Container
+						className={ styles.interstitialContainer }
+						horizontalSpacing={ 3 }
+						horizontalGap={ 2 }
+					>
+						<Col>
+							<BundlePricingTable
+								title={ detail.longDescription }
+								features={ detail.features.map( name => ( { name } ) ) }
+								isLoading={ isBundleOfferResolving }
+								bundleFeatures={ bundleDetail?.features }
+								productHeader={ productCard }
+								bundleHeader={ bundleCard }
+							/>
+						</Col>
+					</Container>
+				) : (
+					<Container horizontalSpacing={ 3 } horizontalGap={ 3 }>
+						<Col>
+							<Container
+								className={ ! isUpgradableByBundle ? styles.container : null }
+								horizontalSpacing={ 0 }
+								horizontalGap={ 0 }
+								fluid
+							>
+								<Col sm={ 4 } md={ showSidebar ? 4 : 8 } lg={ showSidebar ? 7 : 12 }>
+									{ productCard }
 								</Col>
+								{ showSidebar && (
+									<Col
+										sm={ 4 }
+										md={ 4 }
+										lg={ 5 }
+										className={ clsx( styles.imageContainer, imageContainerClassName ) }
+									>
+										{ isBundleOfferResolving && (
+											<ProductDetailCardSkeleton
+												className={ isUpgradableByBundle ? styles.container : null }
+											/>
+										) }
+										{ ! isBundleOfferResolving && bundle && offeredBundle && bundleCard }
+										{ ! isBundleOfferResolving && ! offeredBundle && children }
+									</Col>
+								) }
+							</Container>
+						</Col>
+						<Col>
+							{ showBundledTOS && (
+								<div className={ styles[ 'tos-container' ] }>
+									<TermsOfService multipleButtons={ bundledTosLabels } />
+								</div>
 							) }
-						</Container>
-					</Col>
-					<Col>
-						{ showBundledTOS && (
-							<div className={ styles[ 'tos-container' ] }>
-								<TermsOfService multipleButtons={ bundledTosLabels } />
-							</div>
-						) }
-					</Col>
-				</Container>
+						</Col>
+					</Container>
+				) }
 			</AdminPage>
 		</>
 	);

@@ -24,6 +24,8 @@ jest.mock( '@automattic/jetpack-components', () => ( {
 		<Component { ...props }>{ children }</Component>
 	),
 	TermsOfService: () => null,
+	PricingTableHeader: ( { children } ) => <div>{ children }</div>,
+	ProductPrice: ( { legend } ) => <span>{ legend }</span>,
 	getIconBySlug: jest.fn( slug => ( slug === 'jetpack-ai' ? null : () => null ) ),
 	getRedirectUrl: jest.fn( slug => `https://jetpack.com/redirect/?source=${ slug }` ),
 } ) );
@@ -132,6 +134,14 @@ it( 'checks out the selected two-year term and shows its actual billed total', a
 	expect( screen.getByText( '/month, paid every two years' ) ).toBeInTheDocument();
 	await user.click( screen.getByRole( 'button', { name: 'Get Jetpack Pro' } ) );
 	expect( mockCheckout ).toHaveBeenCalledWith( 'jetpack_pro_bi_yearly' );
+} );
+
+it( 'uses the catalog default in a pricing table without offering a term selector', async () => {
+	render( <ProductDetailCard slug="pro" isUpsell asPricingHeader onClick={ onClick } /> );
+	expect( screen.queryByRole( 'combobox' ) ).not.toBeInTheDocument();
+	expect( screen.getByText( '/month, paid yearly' ) ).toBeInTheDocument();
+	await userEvent.click( screen.getByRole( 'button', { name: 'Get Jetpack Pro' } ) );
+	expect( mockCheckout ).toHaveBeenCalledWith( 'jetpack_pro_yearly' );
 } );
 
 it( 'renders the bundle upsell with the AI product icon', () => {

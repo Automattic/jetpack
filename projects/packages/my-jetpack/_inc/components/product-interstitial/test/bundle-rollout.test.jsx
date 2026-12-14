@@ -31,6 +31,9 @@ jest.mock( '@automattic/jetpack-components', () => ( {
 	Col: ( { children } ) => <div>{ children }</div>,
 	Container: ( { children } ) => <div>{ children }</div>,
 	TermsOfService: () => null,
+	PricingTable: ( { children } ) => <div>{ children }</div>,
+	PricingTableColumn: ( { children } ) => <div>{ children }</div>,
+	PricingTableItem: ( { label } ) => <span>{ label }</span>,
 } ) );
 jest.mock( '@wordpress/ui', () => ( { ButtonLink: () => null } ) );
 jest.mock( '../../product-detail-card/skeleton', () => () => (
@@ -98,20 +101,29 @@ it.each( [
 	[ true, false, false, 'complete', 'true' ],
 	[ undefined, true, false, 'security', 'true' ],
 	[ 'yes', true, false, 'security', 'true' ],
-	[ false, false, true, null, 'false' ],
+	[ false, false, true, null, 'true' ],
 ] )(
 	'selects %s/%s (loading %s) from the shared gate and customer eligibility',
 	( catalogAvailable, available, isLoading, expected, productHidesTOS ) => {
 		useProduct.mockImplementation( slug => ( {
 			detail:
 				slug === 'pro'
-					? { pricingForUi: { catalogAvailable, available } }
-					: { title: slug, isUpgradableByBundle: [], pricingForUi: { available: true } },
+					? {
+							features: [ 'VaultPress Backup', 'Scan' ],
+							pricingForUi: { catalogAvailable, available },
+						}
+					: {
+							title: slug,
+							features: [ 'Daily scanning' ],
+							isUpgradableByBundle: [],
+							pricingForUi: { available: true },
+						},
 			isLoading,
 		} ) );
 		render( <ProductInterstitial slug="scan" bundle="security" /> );
 		expect( screen.queryByTestId( 'bundle' )?.textContent ?? null ).toBe( expected );
 		expect( Boolean( screen.queryByTestId( 'offer-skeleton' ) ) ).toBe( isLoading );
+		expect( Boolean( screen.queryByText( 'Scan' ) ) ).toBe( expected === 'pro' );
 		expect( screen.getByTestId( 'product' ) ).toHaveAttribute( 'data-hide-tos', productHidesTOS );
 	}
 );
@@ -169,7 +181,12 @@ it.each( [
 
 it( 'registers the site with the product name', () => {
 	useProduct.mockImplementation( slug => ( {
-		detail: { title: slug, isUpgradableByBundle: [], pricingForUi: { available: true } },
+		detail: {
+			title: slug,
+			features: [ 'Daily scanning' ],
+			isUpgradableByBundle: [],
+			pricingForUi: { available: true },
+		},
 	} ) );
 	render( <ProductInterstitial slug="scan" bundle="security" /> );
 	expect( mockUseMyJetpackConnection ).toHaveBeenLastCalledWith(
