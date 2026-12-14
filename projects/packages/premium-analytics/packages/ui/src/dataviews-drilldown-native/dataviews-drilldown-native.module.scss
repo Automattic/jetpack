@@ -48,3 +48,26 @@
 .root :global(.dataviews-view-table tbody .dataviews-view-table__cell-content-wrapper.dataviews-view-table__cell-align-end) {
 	min-inline-size: 0;
 }
+
+/* Same temporary #86829 dual-CSS bridge as report-records-table. UNI-1234. */
+.root :global(.dataviews-view-table tr)::before,
+.root :global(.dataviews-view-table tr)::after {
+	content: none;
+	display: none;
+}
+
+.root :global(.dataviews-view-table tbody tr > *) {
+	background-image: none;
+}
+
+.root :global(.dataviews-view-table tbody tr) {
+	border-top-color: var(--wpds-color-stroke-surface-neutral-weak);
+}
+
+.root :global(.dataviews-view-table tr > :first-child) {
+	padding-inline-start: var(--wpds-dimension-padding-2xl);
+}
+
+.root :global(.dataviews-view-table tr > :last-child) {
+	padding-inline-end: var(--wpds-dimension-padding-2xl);
+}
