@@ -79,7 +79,6 @@ class Table_Checksum_Users extends Table_Checksum {
 
 		$filter_stamenet = $this->build_filter_statement( $range_from, $range_to, $filter_values );
 
-		// usermeta join to limit to the users full sync sends.
 		$join_statement = "JOIN {$wpdb->usermeta} as um_table ON um_table.user_id = {$this->table}.ID";
 		$user_filter    = Users::get_synced_user_meta_sql( 'um_table' );
 

@@ -32,7 +32,7 @@ class Users extends Module {
 	 *
 	 * @var string
 	 */
-	const USER_LEVEL_CACHE_GROUP = 'jetpack_sync_users_missing_level';
+	private const USER_LEVEL_CACHE_GROUP = 'jetpack_sync_users_missing_level';
 
 	/**
 	 * User flags we care about.
@@ -820,17 +820,16 @@ class Users extends Module {
 		$level_key = "{$wpdb->prefix}user_level";
 		$caps_key  = "{$wpdb->prefix}capabilities";
 
-		foreach ( array( 'added_user_meta', 'updated_user_meta', 'deleted_user_meta' ) as $hook ) {
-			add_action( $hook, array( __CLASS__, 'flush_user_ids_missing_user_level' ), 10, 3 );
-		}
 		wp_cache_add_non_persistent_groups( array( self::USER_LEVEL_CACHE_GROUP ) );
-
 		$user_ids = wp_cache_get( $level_key, self::USER_LEVEL_CACHE_GROUP );
 		if ( is_array( $user_ids ) ) {
 			return $user_ids;
 		}
 
-		// Matches a role key with any value, as WP_User::get_role_caps() and WP_User_Query do.
+		foreach ( array( 'added_user_meta', 'updated_user_meta', 'deleted_user_meta' ) as $hook ) {
+			add_action( $hook, array( __CLASS__, 'flush_user_ids_missing_user_level' ), 10, 3 );
+		}
+
 		$role_filters = array();
 		foreach ( self::get_roles_with_user_level() as $role ) {
 			$role_filters[] = $wpdb->prepare( 'caps.meta_value LIKE %s', '%' . $wpdb->esc_like( '"' . $role . '"' ) . '%' );
@@ -838,7 +837,6 @@ class Users extends Module {
 
 		$user_ids = array();
 		if ( $role_filters ) {
-			// A user inserted straight into the database can have capabilities but no user_level row.
 			$query = $wpdb->prepare(
 				"SELECT DISTINCT caps.user_id FROM {$wpdb->usermeta} AS caps
 				LEFT JOIN {$wpdb->usermeta} AS level_meta ON level_meta.user_id = caps.user_id AND level_meta.meta_key = %s
