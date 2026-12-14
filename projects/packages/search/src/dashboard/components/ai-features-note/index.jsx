@@ -21,7 +21,7 @@ export default function AiFeaturesNote( { feature } ) {
 
 	// translators: "Both" means Site Chat and AI Answers.
 	const sharedText = __(
-		"Both are included in paid Jetpack Search plans and share one monthly AI usage limit. Each AI response also counts toward your plan's search requests.",
+		"Both are included in paid Jetpack Search plans. Each AI response also counts toward your plan's search requests.",
 		'jetpack-search-pkg'
 	);
 
@@ -45,7 +45,7 @@ export default function AiFeaturesNote( { feature } ) {
 	} else {
 		sentences = [
 			__(
-				'AI Answers adds an AI answer to your search results. Its tone comes from Personality below.',
+				'AI Answers adds an AI answer to your search results. Its tone comes from the Personality setting.',
 				'jetpack-search-pkg'
 			),
 			...( isSiteChatAvailable

@@ -13,7 +13,7 @@ jest.mock( 'store', () => ( { STORE_ID: 'search' } ) );
 
 describe( 'AiFeaturesNote on AI Answers', () => {
 	test.each( [
-		[ 'available', true, true, '#/settings', /share one monthly AI usage limit/ ],
+		[ 'available', true, true, '#/settings', /Both are included in paid Jetpack Search plans\./ ],
 		[ 'unavailable', false, true, null, /AI Answers is included in paid Jetpack Search plans/ ],
 	] )(
 		'matches the copy to Site Chat being %s',
