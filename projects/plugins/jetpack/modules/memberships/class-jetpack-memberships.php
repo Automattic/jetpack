@@ -11,6 +11,7 @@ use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Status\Request;
+use const Automattic\Jetpack\Extensions\Subscriptions\META_NAME_FOR_POST_ACCESS_SET_BY_HAND;
 use const Automattic\Jetpack\Extensions\Subscriptions\META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS;
 use const Automattic\Jetpack\Extensions\Subscriptions\META_NAME_FOR_POST_TIER_ID_SETTINGS;
 
@@ -19,6 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once __DIR__ . '/../../extensions/blocks/subscriptions/constants.php';
+require_once __DIR__ . '/class-jetpack-memberships-paywall-rules.php';
 
 /**
  * Class Jetpack_Memberships
@@ -72,6 +74,13 @@ class Jetpack_Memberships {
 	 * @var string
 	 */
 	public static $post_access_tier_meta_name = META_NAME_FOR_POST_TIER_ID_SETTINGS;
+
+	/**
+	 * Post meta marking an access level the creator picked by hand, which wins over paywall rules.
+	 *
+	 * @var string
+	 */
+	public static $post_access_set_by_hand_meta_name = META_NAME_FOR_POST_ACCESS_SET_BY_HAND;
 
 	/**
 	 * Button block type to use.
@@ -148,14 +157,14 @@ class Jetpack_Memberships {
 	private static $user_is_paid_subscriber_cache = array();
 
 	/**
-	 * Cached results of get_post_access_level method.
+	 * Cached results of get_post_access method.
 	 *
 	 * @var array
 	 */
 	private static $post_access_level_cache = array();
 
 	/**
-	 * Clear cached results of get_post_access_level method.
+	 * Clear cached results of get_post_access method.
 	 */
 	public static function clear_post_access_level_cache() {
 		self::$post_access_level_cache = array();
@@ -724,20 +733,31 @@ class Jetpack_Memberships {
 	}
 
 	/**
-	 * Get the post access level
+	 * Resolve who can read a post: the creator's hand choice, then the strictest paywall rule, then the post's saved setting.
 	 *
 	 * If no ID is provided, the method tries to get it from the global post object.
 	 *
-	 * @param int|null $post_id The ID of the post. Default is null.
+	 * @since $$next-version$$
 	 *
-	 * @return string the actual post access level (see projects/plugins/jetpack/extensions/blocks/subscriptions/constants.js for the values).
+	 * @param int|null $post_id The ID of the post. Default is null.
+	 * @return array {
+	 *     @type string      $access_level Access level (see projects/plugins/jetpack/extensions/blocks/subscriptions/constants.js for the values).
+	 *     @type int         $tier_id      Newsletter plan ID a paid reader needs, or 0 for any paid plan.
+	 *     @type string|null $rule_id      ID of the paywall rule that decided, or null.
+	 *     @type bool        $conflict     Whether rules naming plans in different currencies cover the post, which locks it for everyone who can't edit it.
+	 * }
 	 */
-	public static function get_post_access_level( $post_id = null ) {
+	public static function get_post_access( $post_id = null ) {
 		if ( ! $post_id ) {
 			$post_id = get_the_ID();
 		}
 		if ( ! $post_id ) {
-			return Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY;
+			return array(
+				'access_level' => Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY,
+				'tier_id'      => 0,
+				'rule_id'      => null,
+				'conflict'     => false,
+			);
 		}
 
 		$blog_id   = get_current_blog_id();
@@ -747,29 +767,61 @@ class Jetpack_Memberships {
 			return self::$post_access_level_cache[ $cache_key ];
 		}
 
-		$post_access_level = get_post_meta( $post_id, self::$post_access_level_meta_name, true );
-		// Defaults to "everybody" when unset, and also when the stored value is not a
-		// string. Corrupt rows (e.g. a serialized array like a:1:{i:0;s:0:"";}) can be
-		// persisted by non-REST write paths, and an array flows unchanged into the
-		// strict string-typed `earn_user_has_access` callback on WPCOM, fataling the
-		// render. Coercing here keeps this canonical accessor's documented string
-		// contract regardless of how the meta was written.
-		if ( empty( $post_access_level ) || ! is_string( $post_access_level ) ) {
-			$post_access_level = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY;
+		$rule = Jetpack_Memberships_Paywall_Rules::is_enabled() && ! get_post_meta( $post_id, self::$post_access_set_by_hand_meta_name, true )
+			? Jetpack_Memberships_Paywall_Rules::match( $post_id )
+			: null;
+
+		if ( $rule ) {
+			$access = array(
+				'access_level' => $rule['access'],
+				'tier_id'      => (int) $rule['tier_id'],
+				'rule_id'      => $rule['id'],
+				'conflict'     => $rule['conflict'],
+			);
+		} else {
+			$post_access_level = get_post_meta( $post_id, self::$post_access_level_meta_name, true );
+			// Defaults to "everybody" when unset, and also when the stored value is not a
+			// string. Corrupt rows (e.g. a serialized array like a:1:{i:0;s:0:"";}) can be
+			// persisted by non-REST write paths, and an array flows unchanged into the
+			// strict string-typed `earn_user_has_access` callback on WPCOM, fataling the
+			// render. Coercing here keeps this canonical accessor's documented string
+			// contract regardless of how the meta was written.
+			if ( empty( $post_access_level ) || ! is_string( $post_access_level ) ) {
+				$post_access_level = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY;
+			}
+			$access = array(
+				'access_level' => $post_access_level,
+				'tier_id'      => (int) get_post_meta( $post_id, self::$post_access_tier_meta_name, true ),
+				'rule_id'      => null,
+				'conflict'     => false,
+			);
 		}
 
 		// Only the editor switches a Paywall post to subscribers; REST, WP-CLI and importer saves don't.
 		// The block's name constant isn't loaded everywhere this runs, hence the literal.
 		if (
-			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === $post_access_level
+			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === $access['access_level']
 			&& self::post_has_block( 'jetpack/paywall', $post_id )
 		) {
-			$post_access_level = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS;
+			$access['access_level'] = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS;
 		}
 
-		self::$post_access_level_cache[ $cache_key ] = $post_access_level;
+		self::$post_access_level_cache[ $cache_key ] = $access;
 
-		return $post_access_level;
+		return $access;
+	}
+
+	/**
+	 * Get the post access level
+	 *
+	 * If no ID is provided, the method tries to get it from the global post object.
+	 *
+	 * @param int|null $post_id The ID of the post. Default is null.
+	 *
+	 * @return string the actual post access level (see projects/plugins/jetpack/extensions/blocks/subscriptions/constants.js for the values).
+	 */
+	public static function get_post_access_level( $post_id = null ) {
+		return self::get_post_access( $post_id )['access_level'];
 	}
 
 	/**
@@ -865,12 +917,12 @@ class Jetpack_Memberships {
 		if ( ! $post_id ) {
 			$post_id = get_the_ID();
 		}
-
 		if ( ! $post_id ) {
 			return null;
 		}
 
-		$post_tier_id = get_post_meta( $post_id, self::$post_access_tier_meta_name, true );
+		$access       = self::get_post_access( $post_id );
+		$post_tier_id = null === $access['rule_id'] ? get_post_meta( $post_id, self::$post_access_tier_meta_name, true ) : $access['tier_id'];
 		if ( empty( $post_tier_id ) ) {
 			return null;
 		}
@@ -1022,7 +1074,10 @@ class Jetpack_Memberships {
 
 		$all_newsletters_plan_ids = self::get_all_newsletter_plan_ids();
 
-		if ( 0 === count( $all_newsletters_plan_ids ) &&
+		if ( self::get_post_access( $post_id )['conflict'] ) {
+			// With no plan to match, only people who can edit the post get in.
+			$all_newsletters_plan_ids = array();
+		} elseif ( 0 === count( $all_newsletters_plan_ids ) &&
 			(
 				Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS === $post_access_level ||
 				Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS_ALL_TIERS === $post_access_level

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Record only one page view when the notification alerts load again while the same tab is open.
