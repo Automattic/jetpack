@@ -2,6 +2,10 @@
 
 ### This is a list detailing changes for the Jetpack RNA Components package releases.
 
+## [2.2.8] - 2026-12-14
+### Changed
+- Update package dependencies. [#55217]
+
 ## [2.2.7] - 2026-12-04
 ### Changed
 - Add the HTTP status as `status` to every error thrown for a response. [#55634]
@@ -602,6 +606,7 @@
 - Add the API methods left behind by the previous PR.
 - Initial release of jetpack-api package
 
+[2.2.8]: https://github.com/Automattic/jetpack-api/compare/v2.2.7...v2.2.8
 [2.2.7]: https://github.com/Automattic/jetpack-api/compare/v2.2.6...v2.2.7
 [2.2.6]: https://github.com/Automattic/jetpack-api/compare/v2.2.5...v2.2.6
 [2.2.5]: https://github.com/Automattic/jetpack-api/compare/v2.2.4...v2.2.5

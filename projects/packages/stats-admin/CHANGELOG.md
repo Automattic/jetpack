@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.43.0 - 2026-12-14
+### Changed
+- Admin bar: Draw the 7-day chart as bars or a line, following the chart type picked on the Stats traffic chart. [#56068]
+- Update package dependencies. [#55217]
+
+### Fixed
+- Leave pages the user cannot open out of the pages a video was played on. [#55985]
+- Leave posts the user cannot open out of Stats lists, such as top posts and top authors. [#55924]
+
 ## 0.42.0 - 2026-12-10
 ### Added
 - Admin bar: Add the 7-day chart's length and Traffic link to the admin bar data, so the WordPress.com toolbar can show the same chart. [#55978]

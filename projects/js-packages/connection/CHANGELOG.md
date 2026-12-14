@@ -2,6 +2,14 @@
 
 ### This is a list detailing changes for the Jetpack RNA Connection Component releases.
 
+## [2.23.0] - 2026-12-14
+### Added
+- Track site registration and connection hand-off failures by page, placement and error code. [#55653]
+
+### Changed
+- Manage connection dialog: Offer the ownership transfer to any connected administrator the site allows, not only the owner. [#55900]
+- Update package dependencies. [#55217]
+
 ## [2.22.2] - 2026-12-10
 ### Changed
 - Update dependencies.
@@ -1683,6 +1691,7 @@
 - `Main` and `ConnectUser` components added.
 - `JetpackRestApiClient` API client added.
 
+[2.23.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.22.2...v2.23.0
 [2.22.2]: https://github.com/Automattic/jetpack-connection-js/compare/v2.22.1...v2.22.2
 [2.22.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.22.0...v2.22.1
 [2.22.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.3...v2.22.0

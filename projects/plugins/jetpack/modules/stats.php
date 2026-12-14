@@ -703,7 +703,7 @@ function stats_convert_post_titles( $html ) {
  * Whether the current user may open a post, so Stats can name it to them.
  *
  * @access private
- * @since $$next-version$$
+ * @since 16.6
  *
  * @param WP_Post|int $post The post or its ID.
  * @return bool

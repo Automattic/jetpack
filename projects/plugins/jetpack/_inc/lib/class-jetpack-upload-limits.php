@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Checks files against a multisite network's upload limits.
  *
- * @since $$next-version$$
+ * @since 16.6
  */
 class Jetpack_Upload_Limits {
 
@@ -21,7 +21,7 @@ class Jetpack_Upload_Limits {
 	 *
 	 * Like core's check_upload_size(), reports quota errors first, then size, then space.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.6
 	 *
 	 * @param int $file_size Size of the file, in bytes.
 	 * @return true|WP_Error

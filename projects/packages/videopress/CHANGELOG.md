@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.67.1] - 2026-12-14
+### Changed
+- Explain on the video details page why a private video may have appeared after a plan change, and how to restore access. [#56146]
+- Update dependencies. [#56045]
+- Update package dependencies. [#55217]
+
 ## [0.67.0] - 2026-12-10
 ### Changed
 - Admin UI: Remove design token fallback for WordPress <7.1. [#55960]
@@ -2507,6 +2513,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created empty package [#24952]
 
+[0.67.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.67.0...v0.67.1
 [0.67.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.66.1...v0.67.0
 [0.66.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.66.0...v0.66.1
 [0.66.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.65.0...v0.66.0

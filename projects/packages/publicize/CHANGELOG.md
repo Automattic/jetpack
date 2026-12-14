@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.91.4] - 2026-12-14
+### Changed
+- Update package dependencies. [#55217]
+
+### Fixed
+- Show a warning in the dashboard on private WordPress.com sites. [#56024]
+
 ## [0.91.3] - 2026-12-10
 ### Changed
 - Update dependencies. [#56025]
@@ -1802,6 +1809,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated package dependencies.
 - Update package.json metadata.
 
+[0.91.4]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.3...v0.91.4
 [0.91.3]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.2...v0.91.3
 [0.91.2]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.1...v0.91.2
 [0.91.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.0...v0.91.1

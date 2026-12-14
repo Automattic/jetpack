@@ -524,11 +524,11 @@ add_action( 'jetpack_register_gutenberg_extensions', __NAMESPACE__ . '\disable_j
 /**
  * Check whether the video clip generation flow can run on the current site.
  *
- * @deprecated $$next-version$$ Video clip generation was removed.
+ * @deprecated 16.6 Video clip generation was removed.
  *
  * @return bool Always false.
  */
 function image_studio_can_generate_video_clips() {
-	_deprecated_function( __FUNCTION__, 'jetpack-$$next-version$$' );
+	_deprecated_function( __FUNCTION__, 'jetpack-16.6' );
 	return false;
 }

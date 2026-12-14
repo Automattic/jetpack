@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.9.0] - 2026-12-14
+### Added
+- Sync: Add the subheadline and newspack_post_subtitle post meta keys to the allowlist. [#56133]
+- Sync the wpcom_subscription_emails_only_track_if_allowed option. [#56132]
+
 ## [5.8.0] - 2026-12-10
 ### Fixed
 - WooCommerce Analytics: Sync order dates with the site's UTC offset on that date, not today's, so dates across a daylight saving change keep their local time. [#55902]
@@ -1936,6 +1941,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Packages: Move sync to a classmapped package
 
+[5.9.0]: https://github.com/Automattic/jetpack-sync/compare/v5.8.0...v5.9.0
 [5.8.0]: https://github.com/Automattic/jetpack-sync/compare/v5.7.4...v5.8.0
 [5.7.4]: https://github.com/Automattic/jetpack-sync/compare/v5.7.3...v5.7.4
 [5.7.3]: https://github.com/Automattic/jetpack-sync/compare/v5.7.2...v5.7.3
