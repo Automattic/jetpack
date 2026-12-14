@@ -137,7 +137,7 @@ class Sharing_Abilities extends Registrar {
 		return array(
 			'jetpack-sharing/get-settings'    => array(
 				'label'               => __( 'Get sharing and Likes settings', 'jetpack' ),
-				'description'         => 'Return the sharing buttons and Likes settings from Settings › Sharing: visible_services, hidden_services, available_services ({ id, name } for every service that can be added; visible_services and hidden_services may also hold custom or retired services, which can move between the lists but cannot be added back once removed), button_style, sharing_label, show, likes_enabled and comment_likes_enabled. A field is null when this site does not offer that setting, for example when its module (Sharing or Likes) is off, the site has switched to the Sharing Buttons block, or Likes needs a WordPress.com connection. Read-only. To change a value, call jetpack-sharing/update-settings.',
+				'description'         => 'Return the sharing buttons and Likes settings from Settings › Sharing: visible_services, hidden_services, available_services ({ id, name } for every service that can be added; visible_services and hidden_services may also hold custom or retired services, which can move between the lists but cannot be added back once removed), button_style, sharing_label, show, likes_enabled and comment_likes_enabled. A field is null when this site does not offer that setting, for example when its module (Sharing or Likes) is off, the site has switched to the Sharing Buttons block, or the site is not connected to WordPress.com or is in offline mode, which Likes needs. Read-only. To change a value, call jetpack-sharing/update-settings.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -276,8 +276,7 @@ class Sharing_Abilities extends Registrar {
 		}
 
 		if ( isset( $input['show'] ) && null !== $before['show'] ) {
-			// Older sharing-likes packages have no choices().
-			$allowed = method_exists( Placement_Section::class, 'choices' ) ? Placement_Section::choices() : array_merge( array( 'index' ), array_values( get_post_types( array( 'public' => true ) ) ) );
+			$allowed = Placement_Section::choices();
 			// A post type the site already lists may be sent back, even after it stops being public; the route drops it on save.
 			$unknown = array_diff( $input['show'], $allowed, $before['show'] );
 			if ( $unknown ) {
@@ -315,7 +314,7 @@ class Sharing_Abilities extends Registrar {
 			return $after;
 		}
 
-		// Saving a sent default pins it, so it counts; a setting the site merely stopped offering does not.
+		// A field counts only when its stored value changed: saving a sent default pins it, while a shifted default does not.
 		$stored_after = self::stored_settings();
 		$changed      = array();
 		foreach ( $stored_after as $field => $value ) {

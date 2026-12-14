@@ -7,6 +7,7 @@
 
 require_once __DIR__ . '/../../../../modules/sharedaddy/abilities/class-sharing-abilities.php';
 require_once __DIR__ . '/../../../../modules/sharedaddy/sharing-service.php';
+require_once JETPACK__PLUGIN_DIR . 'modules/likes/jetpack-likes-settings.php';
 require_once JETPACK__PLUGIN_DIR . '/tests/php/lib/Jetpack_REST_TestCase.php';
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
@@ -51,11 +52,12 @@ class Sharing_Abilities_Test extends Jetpack_REST_TestCase {
 	}
 
 	public function test_update_moves_a_hidden_service_to_visible_without_listing_it_twice() {
-		Sharing_Abilities::update_settings( array( 'visible_services' => array( 'facebook', 'email' ) ) );
+		$result = Sharing_Abilities::update_settings( array( 'visible_services' => array( 'facebook', 'email' ) ) );
 
 		$settings = Sharing_Abilities::get_settings();
 		$this->assertSame( array( 'facebook', 'email' ), $settings['visible_services'] );
 		$this->assertSame( array(), $settings['hidden_services'] );
+		$this->assertSame( array( 'visible_services', 'hidden_services' ), $result['changed'] );
 	}
 
 	/**
@@ -150,8 +152,11 @@ class Sharing_Abilities_Test extends Jetpack_REST_TestCase {
 			)
 		);
 
-		$result = Sharing_Abilities::update_settings( array( 'comment_likes_enabled' => false ) );
-		unregister_post_type( 'book' );
+		try {
+			$result = Sharing_Abilities::update_settings( array( 'comment_likes_enabled' => false ) );
+		} finally {
+			unregister_post_type( 'book' );
+		}
 
 		$this->assertSame( array( 'comment_likes_enabled' ), $result['changed'] );
 	}
