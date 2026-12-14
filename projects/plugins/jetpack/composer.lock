@@ -722,7 +722,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/backup",
-                "reference": "6e319e84c0da784f91f55cc57454bfa958097f14"
+                "reference": "1e1ea7d70d87d9662f3d731bdb709aa0aeb17a27"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -760,7 +760,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-backup/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "5.3.x-dev"
+                    "dev-trunk": "5.4.x-dev"
                 }
             },
             "autoload": {
@@ -3937,7 +3937,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/search",
-                "reference": "9d36ed405dd3d9900ab000b7227c52f48d3273da"
+                "reference": "d241e273e4f7490377d89b49f637e31de15ec607"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -3968,7 +3968,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-search/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "8.4.x-dev"
+                    "dev-trunk": "8.5.x-dev"
                 },
                 "version-constants": {
                     "::VERSION": "src/class-package.php"

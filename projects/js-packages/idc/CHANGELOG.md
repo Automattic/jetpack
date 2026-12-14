@@ -2,6 +2,10 @@
 
 ### This is a list detailing changes for the Jetpack RNA IDC package releases.
 
+## 1.2.6 - 2026-12-10
+### Changed
+- Update dependencies.
+
 ## 1.2.5 - 2026-12-10
 ### Changed
 - Update dependencies.

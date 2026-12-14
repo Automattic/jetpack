@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.3.3 - 2026-12-10
+### Changed
+- Update package dependencies. [#55889]
+
 ## 4.3.2 - 2026-12-02
 ### Changed
 - Update package dependencies. [#54666]

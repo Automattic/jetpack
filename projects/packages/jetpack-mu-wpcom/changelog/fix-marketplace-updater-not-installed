@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Marketplace: Do not report an update for a Marketplace plugin that is not installed.

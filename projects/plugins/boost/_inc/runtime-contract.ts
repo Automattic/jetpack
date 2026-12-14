@@ -26,6 +26,18 @@ export const SPEED_TEST_COMPLETE_EVENT = 'jetpack-boost:speed-test-complete';
 export const LOCATION_EVENTS = [ 'hashchange', 'popstate', LOCATION_CHANGE_EVENT ];
 
 /**
+ * Whether a URL is Boost's own admin page.
+ *
+ * The admin shell keeps Boost mounted while another dashboard shows; that URL is not Boost's to read or rewrite.
+ *
+ * @param href - URL to check. Defaults to the current location.
+ * @return Whether it is Boost's page.
+ */
+export function isBoostPage( href: string = window.location.href ): boolean {
+	return new URL( href ).searchParams.get( 'page' ) === 'jetpack-boost';
+}
+
+/**
  * The webpack app's settled `getting_started` value as a boolean `detail`, sent after each read or write and deferred while a tagged Getting Started save is pending.
  * No replay, and `jetpack_boost_ds` holds only the page-load value, so a listener must subscribe at page load and seed from that value; repeats are normal.
  */
