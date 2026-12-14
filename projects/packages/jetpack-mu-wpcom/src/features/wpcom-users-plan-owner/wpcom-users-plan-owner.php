@@ -32,20 +32,23 @@ function wpcom_users_plan_owner_ids( array $user_ids ): array {
 	// Lowest IDs first: the owner is usually one of the site's first users. 999 is the most the Users list shows.
 	$user_ids = array_unique( $user_ids );
 	sort( $user_ids );
-	$members = array();
+	$unlinked = array();
 	foreach ( array_slice( $user_ids, 0, 999 ) as $user_id ) {
 		// Only this site's users, so the answer never reveals who owns another site's plan.
 		if ( ! is_user_member_of_blog( $user_id ) ) {
 			continue;
 		}
-		if ( Expiry_Owner::wpcom_id_for_user( $user_id, false ) === $owner_wpcom_id ) {
+		$stored_wpcom_id = Expiry_Owner::wpcom_id_for_user( $user_id, false );
+		if ( $stored_wpcom_id === $owner_wpcom_id ) {
 			return array( $user_id );
 		}
-		$members[] = $user_id;
+		if ( null === $stored_wpcom_id ) {
+			$unlinked[] = $user_id;
+		}
 	}
 
-	// The connection only after every stored link, so an owner who has one never waits on WordPress.com.
-	foreach ( $members as $user_id ) {
+	// The connection only after every stored link, and for at most 10 users: each lookup can wait on WordPress.com.
+	foreach ( array_slice( $unlinked, 0, 10 ) as $user_id ) {
 		if ( Expiry_Owner::wpcom_id_for_user( $user_id ) === $owner_wpcom_id ) {
 			return array( $user_id );
 		}
