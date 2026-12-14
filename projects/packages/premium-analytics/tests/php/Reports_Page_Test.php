@@ -65,6 +65,9 @@ class Reports_Page_Test extends BaseTestCase {
 		$wp_rest_server = new WP_REST_Server();
 		register_reports_pages_rest_routes();
 		Capabilities::register();
+
+		// The package's own page would join the listings these tests read.
+		remove_action( Reports_Page_Registry::REGISTER_ACTION, __NAMESPACE__ . '\\register_default_reports_pages' );
 	}
 
 	/**
@@ -88,6 +91,10 @@ class Reports_Page_Test extends BaseTestCase {
 		unset( $_GET['page'], $GLOBALS['current_screen'] );
 		wp_set_current_user( 0 );
 		$this->reset_analytics_capabilities();
+
+		if ( function_exists( __NAMESPACE__ . '\\register_default_reports_pages' ) ) {
+			add_action( Reports_Page_Registry::REGISTER_ACTION, __NAMESPACE__ . '\\register_default_reports_pages' );
+		}
 
 		parent::tear_down();
 	}

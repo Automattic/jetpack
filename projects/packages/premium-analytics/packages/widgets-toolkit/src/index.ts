@@ -117,6 +117,7 @@ export {
 	VideoTitleLink,
 	type VideoTitleLinkProps,
 	ViewLiveLink,
+	createViewLiveAction,
 	toViewLiveUrl,
 	type ViewLiveContent,
 	type ViewLiveLinkProps,
@@ -400,4 +401,4 @@ export {
  * `@jetpack-premium-analytics/ui` directly: the toolkit bundles the ui package
  * once instead of once per widget.
  */
-export { safeHttpUrl, tagRowGlyph } from '@jetpack-premium-analytics/ui';
+export { DataViewsDrilldownNative, safeHttpUrl, tagRowGlyph } from '@jetpack-premium-analytics/ui';

@@ -1,17 +1,13 @@
 /**
  * External dependencies
  */
-import {
-	AnalyticsQueryClientProvider,
-	PeriodChangeSignalProvider,
-	ReportScopeProvider,
-} from '@jetpack-premium-analytics/data';
+import { AnalyticsQueryClientProvider, ReportScopeProvider } from '@jetpack-premium-analytics/data';
 import { StatsErrorBoundary } from '@jetpack-premium-analytics/error-reporting';
 import { useParams } from '@wordpress/route';
 /**
  * Internal dependencies
  */
-import { READY_SUMMARY, ReportPage, type ReportPageAdapter } from '../components';
+import { ReportPage, type ReportPageAdapter } from '../components';
 import { route } from './package.json';
 import { getSingleReportAdapter } from './pages';
 import { getSingleReportPage } from './registry';
@@ -21,7 +17,6 @@ const ROUTE_FROM = route.path;
 
 // A page the route ships no adapter for renders from its record: the label titles it.
 const RECORD_ADAPTER: ReportPageAdapter = {
-	useSummary: () => READY_SUMMARY,
 	headerSlots: ( summary, { title } ) => ( { title } ),
 };
 
@@ -41,12 +36,9 @@ function SingleReport(): JSX.Element | null {
 
 	return (
 		<ReportPage
-			// Another page is another adapter, so another hook order: remount.
-			key={ page.path }
 			routeFrom={ ROUTE_FROM }
 			page={ page }
-			entityId={ id }
-			reportsPage={ page.reports_page ?? undefined }
+			entity={ { id, reportsPage: page.reports_page ?? undefined } }
 			adapter={ getSingleReportAdapter( page ) ?? RECORD_ADAPTER }
 		/>
 	);
@@ -63,9 +55,7 @@ export function stage(): JSX.Element {
 			<AnalyticsQueryClientProvider>
 				{ /* No compared period on this page, whatever a hand-edited URL carries. */ }
 				<ReportScopeProvider offersComparison={ false }>
-					<PeriodChangeSignalProvider>
-						<SingleReport />
-					</PeriodChangeSignalProvider>
+					<SingleReport />
 				</ReportScopeProvider>
 			</AnalyticsQueryClientProvider>
 		</StatsErrorBoundary>

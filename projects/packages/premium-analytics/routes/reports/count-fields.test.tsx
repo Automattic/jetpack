@@ -5,6 +5,8 @@ import { render } from '@testing-library/react';
 /**
  * Internal dependencies
  */
+import { getArchivesFields } from '../../widgets/archives-table/fields';
+import { getPostsFields } from '../../widgets/posts-table/fields';
 import { getAiCompanyFields } from './ai-companies/config/fields';
 import { getAiPageFields } from './ai-pages/config/fields';
 import { getAnnualInsightsFields } from './annual-insights/config/fields';
@@ -15,7 +17,6 @@ import { getCommentsFields } from './comments/config/fields';
 import { getDownloadsFields } from './downloads/config/fields';
 import { getEmailsFields } from './emails/config/fields';
 import { getLocationFields } from './locations/config/fields';
-import { getArchivesFields, getPostsFields } from './posts/config/fields';
 import { getReferrerFields } from './referrers/config/fields';
 import { getSearchTermsFields } from './search-terms/config/fields';
 import { getTagsFields } from './tags/config/fields';
