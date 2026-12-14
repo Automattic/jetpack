@@ -84,7 +84,11 @@ describe( 'Protect Overview item with Scan', () => {
 
 	it.each( [
 		[ 'the first scan is running', {}, 0 ],
-		[ 'a newer scan date arrives with an older stored count', { threats, last_checked: scanned }, 0 ],
+		[
+			'a newer scan date arrives with an older stored count',
+			{ threats, last_checked: scanned },
+			0,
+		],
 		[ 'fetching the status fails before the first scan finishes', { error: true }, 0 ],
 		[ 'fetching the status fails with nothing stored', { error: true }, null ],
 	] )( 'shows a pending badge instead of a count when %s', ( _, scanData, threatCount ) => {
