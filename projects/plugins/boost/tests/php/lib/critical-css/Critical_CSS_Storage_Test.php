@@ -416,6 +416,57 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 		$this->assertSame( $css, $result['css'] );
 	}
 
+	public function test_bulk_clear_allows_replacing_cached_css() {
+		$storage = new Storage_Post_Type( 'css' );
+		$key     = 'cornerstone_test';
+		$storage->set( $key, 'old' );
+		$id = $storage->get_post_by_name( $key )->ID;
+
+		// Let WP_Query cache the lookup and emulate the storage SQL that WorDBless skips.
+		remove_filter( 'posts_pre_query', array( $this, 'emulate_name_query' ), 10 );
+		$query_results = static function ( $results, $sql ) {
+			if ( ! str_contains( $sql, "'jb_store_css'" ) ) {
+				return $results;
+			}
+			$posts = \WorDBless\Posts::init();
+			if ( str_starts_with( $sql, 'DELETE' ) ) {
+				$posts->clear_all_posts();
+			}
+			if ( str_starts_with( $sql, 'SELECT' ) ) {
+				return array_map( 'get_post', array_keys( $posts->posts ) );
+			}
+			return $results;
+		};
+		add_filter( 'wordbless_wpdb_query_results', $query_results, 10, 2 );
+		$external = wp_using_ext_object_cache();
+		wp_using_ext_object_cache( true );
+		try {
+			$this->assertSame( 'old', $storage->get( $key, false ) );
+			set_transient( 'jb_store_css_' . $key, 'legacy' );
+			$changed = wp_cache_get_last_changed( 'posts' );
+			$storage->clear();
+
+			$this->assertFalse( $storage->get_post_by_name( $key ) );
+			$this->assertFalse( wp_cache_get( $id, 'posts' ) );
+			$this->assertNotSame( $changed, wp_cache_get_last_changed( 'posts' ) );
+			$this->assertFalse( get_transient( self::transient_key( $key ) ) );
+			$this->assertFalse( get_transient( 'jb_store_css_' . $key ) );
+
+			$storage->set( $key, 'new' );
+			$this->assertSame( 'new', $storage->get( $key, false ) );
+
+			// Simulate an earlier release deleting the row without invalidating the cached lookup.
+			\WorDBless\Posts::init()->clear_all_posts();
+			$storage->clear();
+			$this->assertFalse( $storage->get_post_by_name( $key ) );
+		} finally {
+			delete_transient( self::transient_key( $key ) );
+			delete_transient( 'jb_store_css_' . $key );
+			wp_using_ext_object_cache( $external );
+			remove_filter( 'wordbless_wpdb_query_results', $query_results, 10 );
+		}
+	}
+
 	/**
 	 * The access-control half of the PHP Object Injection fix. Both stores are
 	 * covered: they share one class and one args array, but jb_store_lcp is half

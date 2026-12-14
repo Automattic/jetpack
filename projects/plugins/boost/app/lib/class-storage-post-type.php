@@ -378,12 +378,34 @@ class Storage_Post_Type {
 	private function clear_bulk() {
 		global $wpdb;
 
+		// The direct delete bypasses core's cache cleanup, so the next request can still find a deleted post.
+		$posts = array();
+		if ( wp_using_ext_object_cache() ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$posts = $wpdb->get_results(
+				$wpdb->prepare( "SELECT ID, post_name FROM $wpdb->posts WHERE post_type = %s", $this->post_type_slug() ),
+				OBJECT_K
+			);
+		}
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$wpdb->delete(
 			$wpdb->posts,
 			array( 'post_type' => $this->post_type_slug() ),
 			array( '%s' )
 		);
+
+		if ( wp_using_ext_object_cache() ) {
+			wp_cache_set_posts_last_changed();
+		}
+
+		if ( $posts ) {
+			wp_cache_delete_multiple( array_keys( $posts ), 'posts' );
+			foreach ( $posts as $post ) {
+				delete_transient( $this->transient_key( $post->post_name ) );
+				delete_transient( $this->post_type_slug() . '_' . $post->post_name );
+			}
+		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$wpdb->query(
