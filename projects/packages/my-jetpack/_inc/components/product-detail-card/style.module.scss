@@ -39,6 +39,8 @@
 }
 
 .bundle-pricing-header {
+	// Start a new column even when the standalone product has fewer features.
+	grid-row: 1;
 	position: relative;
 	padding-block-start: var(--wpds-dimension-gap-2xl);
 
