@@ -45,6 +45,7 @@
 	padding-block-start: var(--wpds-dimension-gap-2xl);
 
 	@media (min-width: breakpoints.$break-xlarge) {
+		display: grid;
 		padding-block-start: 0;
 
 		.card-header {
