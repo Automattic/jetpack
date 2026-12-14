@@ -1245,6 +1245,16 @@ class WPCOM_JSON_API_List_Posts_Endpoint_Test extends WP_UnitTestCase {
 				'edit_only_type',
 			);
 		}
+		$cases['v1.2: editor, list a post type registered without map_meta_cap'] = array(
+			'1.2',
+			'editor',
+			array(
+				'type'   => 'custom_type',
+				'status' => 'any',
+			),
+			1,
+			'without_meta_cap',
+		);
 		return $cases;
 	}
 
@@ -1263,6 +1273,7 @@ class WPCOM_JSON_API_List_Posts_Endpoint_Test extends WP_UnitTestCase {
 	 *                                  may only edit; 'edited_private' adds another user's edited private post and the requester's edited draft;
 	 *                                  'own_edited_private' adds the requester's edited private post; 'plugin_private_status' registers a
 	 *                                  status with `private => true` and adds another user's posts in it.
+	 *                                  'without_meta_cap' adds a type with `map_meta_cap` disabled.
 	 */
 	#[Group( 'json-api' )]
 	#[DataProvider( 'data_provider_status_permissions' )]
@@ -1340,7 +1351,30 @@ class WPCOM_JSON_API_List_Posts_Endpoint_Test extends WP_UnitTestCase {
 			);
 		}
 
-		$this->create_post( array( 'post_title' => 'Published Post' ) );
+		if ( 'without_meta_cap' === $post_type_fixture ) {
+			register_post_type(
+				'custom_type',
+				array(
+					'public'          => true,
+					'capability_type' => 'post',
+					'map_meta_cap'    => false,
+					'capabilities'    => array( 'read_private_posts' => 'read_private_custom_types' ),
+				)
+			);
+			$this->create_post(
+				array(
+					'post_type'   => 'custom_type',
+					'post_status' => 'private',
+				)
+			);
+		}
+
+		$published_post_id = $this->create_post(
+			array(
+				'post_title' => 'Published Post',
+				'post_type'  => 'without_meta_cap' === $post_type_fixture ? 'custom_type' : 'post',
+			)
+		);
 		foreach ( array( 1, 2 ) as $i ) {
 			$this->create_post(
 				array(
@@ -1440,6 +1474,8 @@ class WPCOM_JSON_API_List_Posts_Endpoint_Test extends WP_UnitTestCase {
 		$this->assertSame( $expected, $response['found'] );
 		if ( 0 === $expected ) {
 			$this->assertEmpty( $response['posts'] );
+		} elseif ( 'without_meta_cap' === $post_type_fixture ) {
+			$this->assertSame( array( $published_post_id ), wp_list_pluck( $response['posts'], 'ID' ) );
 		}
 	}
 

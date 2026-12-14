@@ -1,4 +1,0 @@
-Significance: patch
-Type: changed
-
-Plugins: Keep the plugin that exactly matches a search first in Add Plugins results, and rank Marketplace matches by how closely their names match.

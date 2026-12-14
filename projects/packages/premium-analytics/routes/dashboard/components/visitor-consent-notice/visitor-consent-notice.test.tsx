@@ -156,7 +156,7 @@ describe( 'VisitorConsentNotice', () => {
 		expect( screen.getByText( text, { exact: false } ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /Learn more/ } ) ).toHaveAttribute(
 			'href',
-			'https://jetpack.com/support/jetpack-stats/'
+			'https://jetpack.com/support/jetpack-stats/configure-jetpack-stats/#set-up-visitor-consent'
 		);
 		expect( recordEvent ).toHaveBeenCalledWith(
 			'jetpack_premium_analytics_visitor_consent_notice_view',

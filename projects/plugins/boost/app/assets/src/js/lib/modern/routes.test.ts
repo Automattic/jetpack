@@ -128,4 +128,13 @@ describe( 'navigateTo', () => {
 		expect( window.location.hash ).toBe( '#/getting-started' );
 		expect( window.history ).toHaveLength( before );
 	} );
+
+	it( "leaves another dashboard's URL alone while the admin shell keeps Boost mounted", () => {
+		const social = 'http://localhost/wp-admin/admin.php?page=jetpack-social';
+		window.history.replaceState( null, '', social );
+
+		navigateTo( subpageUrl( 'getting-started' ), { replace: true } );
+
+		expect( window.location.href ).toBe( social );
+	} );
 } );
