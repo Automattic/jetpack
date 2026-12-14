@@ -73,6 +73,12 @@
 /projects/packages/videopress/src @Automattic/VideoPress
 /projects/packages/videopress/src/class-package-version.php # No owner - too noisy
 
+# WordPress Design System agent skills (temporary copies until @wordpress/ui and @wordpress/theme ship them).
+/.agents/skills/wp-package-theme @simison
+/.agents/skills/wp-package-ui @simison
+/.claude/skills/wp-package-theme @simison
+/.claude/skills/wp-package-ui @simison
+
 # Plugins
 
 /projects/plugins/premium-analytics @Automattic/jetpack-stats 
