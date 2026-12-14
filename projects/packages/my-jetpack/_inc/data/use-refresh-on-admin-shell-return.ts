@@ -72,7 +72,7 @@ export function useRefreshOnAdminShellReturn() {
 			queueActivationRequest( () => {
 				queued.current = false;
 				queryClient.invalidateQueries( { queryKey: MAIN_FEATURES_KEY } );
-				// A normal refetch retries a failed read, and reports it if it keeps failing.
+				// A normal refetch retries a failed read.
 				refreshProducts( queryClient ).catch( () =>
 					queryClient.invalidateQueries( { queryKey: PRODUCTS_KEY } )
 				);

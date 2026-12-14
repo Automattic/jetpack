@@ -55,13 +55,15 @@ const useStatusAction = (
 		status === PRODUCT_STATUSES.USER_CONNECTION_ERROR;
 
 	// Matches the product card: any other status change already came from a products read.
+	const awaitsConnection =
+		isConnectionError || status === PRODUCT_STATUSES.NEEDS_FIRST_SITE_CONNECTION;
 	const wasRegistered = useRef( isRegistered );
 	useEffect( () => {
-		if ( isRegistered && ( ! wasRegistered.current || isConnectionError ) ) {
+		if ( isRegistered && ( ! wasRegistered.current || awaitsConnection ) ) {
 			refetch();
 		}
 		wasRegistered.current = isRegistered;
-	}, [ isRegistered, isConnectionError, refetch ] );
+	}, [ isRegistered, awaitsConnection, refetch ] );
 
 	const { label: actionLabel, href, onClick, disabled } = action;
 	const link: OverviewItemLink | undefined =

@@ -50,6 +50,14 @@ describe( 'useStatusAction', () => {
 		expect( mockRefetch ).toHaveBeenCalledTimes( 1 );
 	} );
 
+	it( 'refetches when it mounts on a connected site with a status from before the connection', () => {
+		mockIsRegistered = true;
+		mockStatus = 'needs_first_site_connection';
+		renderHook( () => useStatusAction( 'stats', 'Activate Stats' ) );
+
+		expect( mockRefetch ).toHaveBeenCalledTimes( 1 );
+	} );
+
 	it( "sends the item's own name from its connect links", () => {
 		renderHook( () => useStatusAction( 'stats', 'Activate Stats' ) );
 
