@@ -24,66 +24,23 @@
 	visibility: hidden;
 }
 
-/* Keep the fold control on the title's first line. */
+/* Keep the fold control on the title's baseline. */
 .titleCell {
 	display: inline-flex;
 	gap: var(--wpds-dimension-gap-xs);
-	align-items: flex-start;
+	align-items: center;
 
 	/* A flex item's `min-width: auto` would otherwise pin this to its content. */
 	min-inline-size: 0;
 }
 
-/* DataViews keeps a title on one line, so a long one widened the table.
-   The `a` rule outranks that. `break-word` wraps; `anywhere` shrinks
-   the column. */
-.titleContent,
-.root .titleContent a {
-	white-space: normal;
-	overflow-wrap: break-word;
-}
-
-/* The actions cell is `width: auto`, so a title whose min-content collapses
- * hands it the free space. This cell is the one that should grow. */
-.root :global(.dataviews-view-table td:has(.dataviews-view-table__primary-column-content)) {
-	width: 100%;
-}
-
-/* Same #86829 fade / double-line override as report-records-table. */
-.root :global(.dataviews-view-table tr)::before,
-.root :global(.dataviews-view-table tr)::after {
-	content: none;
-	display: none;
-}
-
-.root :global(.dataviews-view-table tbody tr > *) {
-	background-image: none;
-}
-
-.root :global(.dataviews-view-table tbody tr) {
-	border-top-color: var(--wpds-color-stroke-surface-neutral-weak);
-}
-
-.root :global(.dataviews-view-table tr > :first-child) {
-	padding-inline-start: var(--wpds-dimension-padding-2xl);
-}
-
-.root :global(.dataviews-view-table tr > :last-child) {
-	padding-inline-end: var(--wpds-dimension-padding-2xl);
-}
-
-/* The padding puts a wrapped title's first line where DataViews centers a
-   one-line title, level with the other columns' values. */
+/* DataViews caps this cell and asks for an ellipsis but never clips, so a
+   long title would otherwise push the fold control out of the clipped card. */
 .titleContent {
 	min-inline-size: 0;
-	padding-block: calc((var(--wpds-dimension-size-md) - 1lh) / 2);
-}
-
-/* Beside a wrapped title the marker would shrink and pull the row off its
-   siblings' indent. */
-.root :global(.dataviews-view-table__level) {
-	flex-shrink: 0;
+	overflow: hidden;
 	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 
 /* DataViews holds every column at 15ch, more than a number needs, and the

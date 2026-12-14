@@ -55,39 +55,3 @@
 .root :global(.dataviews-view-table tbody .dataviews-view-table__primary-column-content .dataviews-view-table__cell-content-wrapper:not(.dataviews-column-primary__media)) {
 	min-inline-size: 8ch;
 }
-
-/* The actions cell is `width: auto`, so a title whose min-content collapses
- * hands it the free space. This cell is the one that should grow. */
-.root :global(.dataviews-view-table td:has(.dataviews-view-table__primary-column-content)) {
-	width: 100%;
-}
-
-/* Gutenberg #86829 draws sticky fade cells as `tr::before`/`::after`
- * (`display: table-cell`, ~32px). Even at rest they eat lateral space, and
- * when the editor stylesheet lands beside our DataViews copy the cells also
- * paint the row stroke via `background-image` on top of `border-top` — a
- * double line. These report tables do not scroll sideways; drop the fades
- * and keep a single border. Remove when PA's DataViews ships #86829 alone. */
-.root :global(.dataviews-view-table tr)::before,
-.root :global(.dataviews-view-table tr)::after {
-	content: none;
-	display: none;
-}
-
-.root :global(.dataviews-view-table tbody tr > *) {
-	background-image: none;
-}
-
-.root :global(.dataviews-view-table tbody tr) {
-	border-top-color: var(--wpds-color-stroke-surface-neutral-weak);
-}
-
-/* #86829 zeroes first/last cell padding in favour of the fade cells; put the
- * inset back once those cells are gone. */
-.root :global(.dataviews-view-table tr > :first-child) {
-	padding-inline-start: var(--wpds-dimension-padding-2xl);
-}
-
-.root :global(.dataviews-view-table tr > :last-child) {
-	padding-inline-end: var(--wpds-dimension-padding-2xl);
-}
