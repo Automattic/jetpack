@@ -710,6 +710,82 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		$this->assertSame( 'jetpack_stats_missing_type', $result->get_error_code() );
 	}
 
+	public function test_post_lists_leave_out_posts_the_reader_cannot_open(): void {
+		$admin_id = wp_insert_user(
+			array(
+				'user_login' => 'abilities_list_admin',
+				'user_pass'  => 'pass',
+				'role'       => 'administrator',
+			)
+		);
+		$post_of  = static function ( string $status ) use ( $admin_id ) {
+			return wp_insert_post(
+				array(
+					'post_title'  => 'Plans',
+					'post_status' => $status,
+					'post_author' => $admin_id,
+				)
+			);
+		};
+		$public   = $post_of( 'publish' );
+		$private  = $post_of( 'private' );
+		$row      = static function ( int $id, int $views ) {
+			return array(
+				'id'    => $id,
+				'title' => 'Plans',
+				'views' => $views,
+				'href'  => 'https://x/?p=' . $id,
+			);
+		};
+		$this->filter_wpcom_stats(
+			array(
+				'get_top_posts'     => self::days_fixture( 'postviews', array( $row( $private, 90 ), $row( $public, 40 ) ) ),
+				'get_email_summary' => array( 'posts' => array( $row( $private, 90 ), $row( $public, 40 ) ) ),
+				'get_utm_views'     => array( 'top_utm_values' => array( 'email' => 130 ) ),
+				'get_utm_top_posts' => array( 'top_posts' => array( $row( $private, 90 ), $row( $public, 40 ) ) ),
+			) + self::overview_responses()
+		);
+		wp_set_current_user(
+			wp_insert_user(
+				array(
+					'user_login' => 'abilities_list_reader',
+					'user_pass'  => 'pass',
+					'role'       => 'subscriber',
+				)
+			)
+		);
+
+		$top_content = Stats_Abilities::get_top_content(
+			array(
+				'type' => 'posts',
+				'date' => '2026-04-23',
+			)
+		);
+		$top_one     = Stats_Abilities::get_top_content(
+			array(
+				'type' => 'posts',
+				'date' => '2026-04-23',
+				'max'  => 1,
+			)
+		);
+		$utm         = Stats_Abilities::get_top_content(
+			array(
+				'type'      => 'utm',
+				'utm_param' => 'utm_source',
+				'max'       => 2,
+				'expand'    => true,
+			)
+		);
+		$overview    = Stats_Abilities::get_site_overview();
+		$emails      = Stats_Abilities::get_email_stats();
+
+		$this->assertSame( array( $public ), array_column( $top_content['items'], 'id' ) );
+		$this->assertTrue( $top_one['truncated'], 'a hidden row still shows WordPress.com had more' );
+		$this->assertSame( array( $public ), array_column( $utm['items'][0]['children'], 'id' ) );
+		$this->assertSame( $public, $overview['top_post']['id'] );
+		$this->assertSame( array( $public ), array_column( $emails['posts'], 'id' ) );
+	}
+
 	public function test_get_top_content_posts_uniform_shape(): void {
 		$this->filter_wpcom_stats(
 			array(
