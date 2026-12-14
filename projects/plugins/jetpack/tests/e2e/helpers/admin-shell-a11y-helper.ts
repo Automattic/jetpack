@@ -136,20 +136,24 @@ export function placeholderSightings( page: Page ): Promise< PlaceholderSighting
 }
 
 /**
- * Whether this tab has saved `slug`'s own header.
+ * Whether this tab has saved `slug`'s header: the shell shows a stand-in only for a saved one.
  *
  * @param page - Page under test.
  * @param slug - Member page slug.
- * @return True once the header is in session storage.
+ * @return True once the header is in the tab's saved pages.
  */
 export function hasSavedHeader( page: Page, slug: string ): Promise< boolean > {
 	return page.evaluate(
 		s =>
-			Object.keys( sessionStorage ).some(
-				key =>
-					key.startsWith( 'jetpack-admin-shell-header:' ) &&
-					!! JSON.parse( sessionStorage.getItem( key ) ?? '{}' ).pages?.[ s ]
-			),
+			Object.keys( sessionStorage )
+				.filter( key => key.startsWith( 'jetpack-admin-shell-header:' ) )
+				.some( key => {
+					try {
+						return !! JSON.parse( sessionStorage.getItem( key ) ?? '' )?.pages?.[ s ];
+					} catch {
+						return false;
+					}
+				} ),
 		slug
 	);
 }

@@ -376,6 +376,10 @@ export async function submitLogin( page: Page, user: string, password: string ):
 
 const pageErrors = new WeakMap< Page, string[] >();
 
+/* Requests each page is still waiting on, tracked from its first load so waitForQuiet() sees the ones
+ * that started before it was called. */
+const pageRequests = new WeakMap< Page, Set< Request > >();
+
 /**
  * Install the shell probe. Call before the first navigation.
  *
@@ -390,6 +394,16 @@ export async function installShellProbe( page: Page ): Promise< void > {
 			errors.push( message.text() );
 		}
 	} );
+	const inFlight = new Set< Request >();
+	pageRequests.set( page, inFlight );
+	page.on( 'request', request => {
+		// Beacons may never report that they finished.
+		if ( request.resourceType() !== 'ping' ) {
+			inFlight.add( request );
+		}
+	} );
+	page.on( 'requestfinished', request => inFlight.delete( request ) );
+	page.on( 'requestfailed', request => inFlight.delete( request ) );
 	await page.addInitScript(
 		shellProbe,
 		Object.fromEntries( MEMBERS.map( m => [ m.slug, m.mountId ] ) )
@@ -646,19 +660,17 @@ export async function settle( page: Page, ms: number ): Promise< void > {
  * @param quietMs - Quiet time that counts as settled.
  */
 export async function waitForQuiet( page: Page, maxMs: number, quietMs = 1000 ): Promise< void > {
-	const inFlight = new Set< Request >();
+	const inFlight = pageRequests.get( page );
+	if ( ! inFlight ) {
+		throw new Error( 'Call installShellProbe() before waitForQuiet().' );
+	}
 	let lastNetwork = Date.now();
-	const started = ( request: Request ) => {
-		inFlight.add( request );
+	const onNetwork = () => {
 		lastNetwork = Date.now();
 	};
-	const ended = ( request: Request ) => {
-		inFlight.delete( request );
-		lastNetwork = Date.now();
-	};
-	page.on( 'request', started );
-	page.on( 'requestfinished', ended );
-	page.on( 'requestfailed', ended );
+	page.on( 'request', onNetwork );
+	page.on( 'requestfinished', onNetwork );
+	page.on( 'requestfailed', onNetwork );
 	try {
 		await page.evaluate( () => {
 			const w = window as unknown as { __jpLastMutation?: number };
@@ -682,9 +694,9 @@ export async function waitForQuiet( page: Page, maxMs: number, quietMs = 1000 ):
 			await settle( page, 250 );
 		}
 	} finally {
-		page.off( 'request', started );
-		page.off( 'requestfinished', ended );
-		page.off( 'requestfailed', ended );
+		page.off( 'request', onNetwork );
+		page.off( 'requestfinished', onNetwork );
+		page.off( 'requestfailed', onNetwork );
 	}
 }
 

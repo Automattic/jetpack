@@ -87,6 +87,23 @@ export default defineConfig( {
 			grep: /standalone-only/,
 			retries: 2,
 		},
+		/* Chromium only: it checks the server, not the browser. Do not move below the shell-on projects, whose
+		 * own hovers and page loads could already have saved what it looks for. */
+		...( alone && browserNames.includes( 'chromium' )
+			? [
+					{
+						name: 'hover side effects',
+						testMatch: 'hover-side-effects.test.ts',
+						dependencies: [ 'admin shell login' ],
+						use: {
+							...devices[ 'Desktop Chrome' ],
+							viewport: { width: 1280, height: 1600 },
+							baseURL: onUrl,
+							storageState: STATE_ON,
+						},
+					},
+				]
+			: [] ),
 		...browsers.map( browser => ( {
 			name: `shell on: ${ browser.name }`,
 			...( alone
@@ -103,22 +120,6 @@ export default defineConfig( {
 				storageState: STATE_ON,
 			},
 		} ) ),
-		// Chromium only: it checks the server, not the browser.
-		...( alone && browserNames.includes( 'chromium' )
-			? [
-					{
-						name: 'hover side effects',
-						testMatch: 'hover-side-effects.test.ts',
-						dependencies: [ 'admin shell login' ],
-						use: {
-							...devices[ 'Desktop Chrome' ],
-							viewport: { width: 1280, height: 1600 },
-							baseURL: onUrl,
-							storageState: STATE_ON,
-						},
-					},
-				]
-			: [] ),
 		...browsers.map( browser => ( {
 			name: `shell off: ${ browser.name }`,
 			testMatch: 'shell-off.test.ts',

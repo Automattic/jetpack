@@ -20,6 +20,9 @@ add_filter( 'jetpack_feature_flag_enabled_jetpack-stats-classic-page-retired', '
 // Most members need a connection: keep Jetpack out of localhost's offline mode and stub one on activation.
 add_filter( 'jetpack_offline_mode', '__return_false', 99 );
 
+// Sync can never send with stubbed tokens, and its retry times would count as writes made by a hover.
+add_filter( 'jetpack_sync_sender_should_load', '__return_false' );
+
 register_activation_hook(
 	__FILE__,
 	function () {

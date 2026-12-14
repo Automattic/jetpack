@@ -3,7 +3,8 @@ import { installShellProbe, openMember, switchTo } from '../../helpers/admin-she
 
 const FORMS = 'jetpack-forms-responses-wp-admin';
 
-/* Only the probe request is answered as stale, so the app's own requests can't add refreshes. */
+/* Only the probe request is answered as stale. The app's own late requests pick up the refreshed nonce
+ * too, so the real server must accept it, or each would add a refresh of its own. */
 const PROBE = '_jp_shell_nonce_probe';
 const FRESH = 'e2e-fresh-nonce';
 
@@ -38,24 +39,26 @@ async function routeStaleNonce( page: Page ): Promise< () => number > {
 		refreshes++;
 		return route.fulfill( { status: 200, contentType: 'text/plain', body: FRESH } );
 	} );
-	await page.route(
-		url => url.searchParams.has( PROBE ),
-		route => {
-			const headers = route.request().headers();
-			if ( headers[ 'x-wp-nonce' ] === FRESH ) {
-				return route.continue( { headers: { ...headers, 'x-wp-nonce': realNonce } } );
-			}
-			return route.fulfill( {
-				status: 403,
-				contentType: 'application/json',
-				body: JSON.stringify( {
-					code: 'rest_cookie_invalid_nonce',
-					message: 'Cookie check failed',
-					data: { status: 403 },
-				} ),
-			} );
+	const isRest = ( url: URL ) =>
+		url.searchParams.has( 'rest_route' ) || url.pathname.includes( '/wp-json/' );
+	await page.route( isRest, route => {
+		const headers = route.request().headers();
+		if ( headers[ 'x-wp-nonce' ] === FRESH ) {
+			return route.continue( { headers: { ...headers, 'x-wp-nonce': realNonce } } );
 		}
-	);
+		if ( ! new URL( route.request().url() ).searchParams.has( PROBE ) ) {
+			return route.continue();
+		}
+		return route.fulfill( {
+			status: 403,
+			contentType: 'application/json',
+			body: JSON.stringify( {
+				code: 'rest_cookie_invalid_nonce',
+				message: 'Cookie check failed',
+				data: { status: 403 },
+			} ),
+		} );
+	} );
 	return () => refreshes;
 }
 
