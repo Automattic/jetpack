@@ -278,6 +278,7 @@ The major changes when a widget built against the previous contract stops workin
 | 2.3.0 | A chart without `chartTitle` is named after its widget's title, so `chartTitle` is needed only when the chart shows something else.                         |
 | 2.4.0 | `useOpenChartBucket`: a `MetricTabsChart` click opens the clicked bucket as the dashboard period.                                                         |
 | 2.5.0 | `jpa/report-comparison` and `jpa/report-interval`, the compared period and the bucket of `reportParams`; `jpa/report-params` is the range alone.          |
+| 2.6.0 | `WidgetDataTable`, the table kind: the rows of a report, searched and sorted in the client, with its states.                                              |
 
 Inside `plugins/jetpack` the package and a consumer module ship together, so the check is a formality. With the standalone `plugins/premium-analytics` next to another plugin, each brings its own copy, and the check is what keeps a widget built against 1.x from registering on a 2.x package.
 

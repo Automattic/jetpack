@@ -16,6 +16,7 @@ export {
 	MetricTileGrid,
 	MetricTileGridSkeleton,
 	PromoCta,
+	WidgetDataTable,
 	WidgetRoot,
 	WidgetState,
 	buildMetricTab,

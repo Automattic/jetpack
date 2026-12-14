@@ -42,6 +42,22 @@ export const columnsConforms: typeof Api.Columns = null as unknown as typeof Fac
 // And when the facade's `Locations` stops accepting the props the contract declares.
 export const locationsConforms: typeof Api.Locations = null as unknown as typeof Facade.Locations;
 
+// And when the facade's `WidgetDataTable` stops accepting the props the contract declares. Checked
+// on one row shape, as `useReport` is.
+type ProbeRow = { id: number; label: string };
+
+export const widgetDataTableConforms: typeof Api.WidgetDataTable< ProbeRow > =
+	null as unknown as typeof Facade.WidgetDataTable< ProbeRow >;
+
+// And when the contract declares a table prop the facade does not take: it would be ignored at runtime.
+type UntakenTableProp = Exclude<
+	keyof Api.WidgetDataTableProps< ProbeRow >,
+	keyof Parameters< typeof Facade.WidgetDataTable< ProbeRow > >[ 0 ]
+>;
+
+export const tablePropsTaken: [ UntakenTableProp ] extends [ never ] ? true : UntakenTableProp =
+	true;
+
 // And when the facade's `PromoCta` stops accepting the props the contract declares.
 export const promoCtaConforms: typeof Api.PromoCta = null as unknown as typeof Facade.PromoCta;
 
