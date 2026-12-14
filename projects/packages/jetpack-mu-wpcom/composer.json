@@ -29,6 +29,7 @@
 		"automattic/jetpack-wp-abilities": "@dev",
 		"automattic/jetpack-wp-build-polyfills": "@dev",
 		"automattic/scheduled-updates": "@dev",
+		"scrivo/highlight.php": "^9.18.1.10",
 		"scssphp/scssphp": "2.1.0",
 		"symfony/filesystem": "^6.0.0",
 		"automattic/jetpack-explat": "@dev"
