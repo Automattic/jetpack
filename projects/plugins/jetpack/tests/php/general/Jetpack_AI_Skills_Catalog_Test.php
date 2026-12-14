@@ -6,6 +6,7 @@
  */
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -96,8 +97,11 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		remove_filter( 'pre_http_request', array( $this, 'stub_http' ), 10 );
+		remove_filter( 'jetpack_offline_mode', '__return_true' );
+		Status_Cache::clear();
 		Constants::clear_constants();
 		delete_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
+		delete_site_transient( Jetpack_AI_Skills_Catalog::LAST_GOOD_TRANSIENT );
 		delete_site_transient( Jetpack_AI_Skills_Catalog::BODY_TRANSIENT_PREFIX . 'site-seo-audit' );
 		parent::tear_down();
 	}
@@ -221,6 +225,80 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 			'no skills for the host' => array( array( 'skills' => array() ) ),
 			'no usable skills'       => array( array( 'skills' => array( array( 'title' => 'No slug' ) ) ) ),
 		);
+	}
+
+	/**
+	 * A failed refresh serves the last list that loaded, and waits as long as any failure before retrying.
+	 */
+	public function test_failed_refresh_keeps_the_last_index() {
+		$index = Jetpack_AI_Skills_Catalog::get_index();
+		delete_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
+		$this->responses[''] = new WP_Error( 'http_request_failed', 'Down' );
+		$this->requests      = array();
+
+		$this->assertSame( $index, Jetpack_AI_Skills_Catalog::get_index() );
+		$this->assertSame( $index, Jetpack_AI_Skills_Catalog::get_index() );
+
+		$this->assertCount( 1, $this->requests );
+		$expires = (int) get_site_option( '_site_transient_timeout_' . Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
+		$this->assertLessThanOrEqual( time() + Jetpack_AI_Skills_Catalog::FAILURE_CACHE_TTL, $expires );
+	}
+
+	/**
+	 * In Offline Mode the index is whatever loaded last, and nothing is fetched or cached.
+	 *
+	 * @dataProvider provide_offline_copies
+	 *
+	 * @param bool $loaded_before Whether a list loaded before the site went offline.
+	 */
+	#[DataProvider( 'provide_offline_copies' )]
+	public function test_offline_mode_never_fetches_the_index( $loaded_before ) {
+		$expected = $loaded_before ? Jetpack_AI_Skills_Catalog::get_index() : array(
+			'categories' => array(),
+			'skills'     => array(),
+		);
+		delete_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
+		$this->go_offline();
+
+		$this->assertSame( $expected, Jetpack_AI_Skills_Catalog::get_index() );
+		$this->assertSame( array(), $this->requests );
+		$this->assertNull( Jetpack_AI_Skills_Catalog::get_cached_index() );
+	}
+
+	/**
+	 * Whether a list loaded before the site went offline.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_offline_copies() {
+		return array(
+			'with a list that loaded before' => array( true ),
+			'with none'                      => array( false ),
+		);
+	}
+
+	/**
+	 * In Offline Mode a skill's body is not fetched, even for a skill in the index.
+	 */
+	public function test_offline_mode_never_fetches_a_body() {
+		Jetpack_AI_Skills_Catalog::get_index();
+		$this->go_offline();
+
+		$result = Jetpack_AI_Skills_Catalog::get_body( 'site-seo-audit' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'jetpack_ai_skill_unavailable', $result->get_error_code() );
+		$this->assertSame( array(), $this->requests );
+		$this->assertFalse( get_site_transient( Jetpack_AI_Skills_Catalog::BODY_TRANSIENT_PREFIX . 'site-seo-audit' ) );
+	}
+
+	/**
+	 * Put the site in Offline Mode and forget the requests made so far.
+	 */
+	private function go_offline() {
+		add_filter( 'jetpack_offline_mode', '__return_true' );
+		Status_Cache::clear();
+		$this->requests = array();
 	}
 
 	/**
