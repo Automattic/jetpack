@@ -255,7 +255,7 @@ if ( ! class_exists( 'Presentations' ) ) :
 			$out .= sprintf(
 				'<div class="presentation" duration="%s" data-autoplay="%s" style="%s">',
 				esc_attr( $duration ),
-				esc_attr( $autoplay ),
+				esc_attr( $autoplay ), // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 				esc_attr( $style )
 			);
 			$out .= "<div class='nav-arrow-left'></div>";
@@ -424,8 +424,8 @@ if ( ! class_exists( 'Presentations' ) ) :
 				esc_attr( $fadebullets ),
 				esc_attr( $x ),
 				esc_attr( $y ),
-				esc_attr( $scale ),
-				esc_attr( $rotate ),
+				esc_attr( $scale ), // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
+				esc_attr( $rotate ), // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 				esc_attr( $style )
 			);
 

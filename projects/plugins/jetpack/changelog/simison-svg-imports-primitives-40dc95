@@ -1,0 +1,4 @@
+Significance: patch
+Type: other
+Comment: Import SVG primitives from `@wordpress/primitives` instead of `@wordpress/components`.
+
