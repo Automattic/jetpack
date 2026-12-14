@@ -210,7 +210,7 @@ class AI_Launchpad {
 	}
 
 	/**
-	 * Load the wp-build generated asset registrations and the boot polyfills.
+	 * Load the wp-build generated asset registrations and register the polyfills.
 	 */
 	private static function load_wp_build() {
 		$wp_build_index = dirname( __DIR__, 3 ) . '/build/build.php';
@@ -221,7 +221,7 @@ class AI_Launchpad {
 
 		require_once $wp_build_index;
 
-		// Register polyfills for WP < 7.0 (must run before enqueue).
+		// Must run before enqueue.
 		WP_Build_Polyfills::register(
 			'jetpack-mu-wpcom',
 			array_merge(

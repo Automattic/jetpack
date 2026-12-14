@@ -1,49 +1,26 @@
 # Jetpack WP Build Polyfills
 
-Polyfills for WordPress Core packages not yet available or complete in older WordPress versions.
+Polyfills for WordPress Core packages missing or incomplete in the WordPress versions Jetpack supports.
 
-This package conditionally registers `@wordpress/*` packages as both classic scripts (IIFE) and script modules (ESM) when they are not already provided by Core or Gutenberg.
-It is intended to be used while Jetpack supports WordPress versions whose bundled packages are missing or incomplete. Revisit this package once Jetpack's minimum supported WordPress version reaches 7.1.
+This package conditionally registers `@wordpress/*` script modules when Core or Gutenberg does not provide a compatible copy. It also holds the shared wp-build runtime and tooling described below.
 
 ## Problem
 
-Plugins built with [`@wordpress/build`](https://github.com/WordPress/gutenberg/tree/trunk/packages/wp-build) depend on `@wordpress/*` packages newer than the ones WordPress 7.0, Jetpack's minimum, bundles. WordPress 7.0 ships no `wp-views` script or `@wordpress/widget-primitives` module, its `wp-private-apis` allowlist rejects newer dashboard packages such as `@wordpress/views` and `@wordpress/widget-dashboard`, and its `wp-rich-text` locks only `useRichText` into `privateApis`.
-
-This package provides those missing or updated packages so that plugins using `@wordpress/build` can work across Jetpack's supported WordPress versions.
+Plugins built with [`@wordpress/build`](https://github.com/WordPress/gutenberg/tree/trunk/packages/wp-build) bundle `@wordpress/*` packages newer than the ones WordPress bundles. WordPress 7.1, Jetpack's minimum, ships no `@wordpress/widget-primitives` module, and WordPress 7.2's copy lacks exports the dashboards import.
 
 ## What it polyfills
 
-### Classic scripts (IIFE)
+| Module ID                      | When the bundled copy is used                                                                  |
+| ------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `@wordpress/widget-primitives` | Fills in before WP 7.2; replaces Core's copy from 7.2, and an active Gutenberg's below 24.4.0. |
 
-| Handle            | Source package          | Force-replaced? |
-|-------------------|------------------------|-----------------|
-| `wp-notices`      | `@wordpress/notices`    | Yes on WP < 7.0 — missing component exports |
-| `wp-private-apis` | `@wordpress/private-apis` | Yes on WP < 7.1 unless Gutenberg >= 23.5.0 is active — incomplete allowlist |
-| `wp-rich-text`    | `@wordpress/rich-text`  | Yes on WP < 7.1 unless Gutenberg >= 23.6.0 is active — incomplete `privateApis` |
-| `wp-theme`        | `@wordpress/theme`      | No — only registered if absent |
-| `wp-views`        | `@wordpress/views`      | No — only registered if absent |
-
-`wp-rich-text`, `wp-theme` and `wp-views` require `wp-private-apis`: requesting any of them implicitly requests `wp-private-apis` too — see `WP_Build_Polyfills::SCRIPT_DEPENDENCIES` for why.
-
-### Script modules (ESM)
-
-| Module ID          | Source package       |
-|--------------------|----------------------|
-| `@wordpress/boot`  | `@wordpress/boot`    |
-| `@wordpress/route` | `@wordpress/route`   |
-| `@wordpress/a11y`  | `@wordpress/a11y`    |
-| `@wordpress/widget-primitives` | `@wordpress/widget-primitives` |
-
-Script modules use "first-wins" semantics — if Core or Gutenberg already registered the module, the polyfill is silently ignored. The exception is `@wordpress/widget-primitives`: the bundled copy replaces both Core's registration and the one an active Gutenberg older than 24.4.0 makes. Core ships its copy from WordPress 7.2, built from a Gutenberg branch behind the bundled one, so it lacks exports the dashboards import. A Gutenberg 24.4.0 or later copy stays.
+Every other `@wordpress/*` package the dashboards rely on comes from Core: WordPress 7.1 already ships it. `register()` ignores handles that earlier versions of this package polyfilled, so consumers bundling an older copy of their own code keep working.
 
 ## How it works
 
 1. `WP_Build_Polyfills::register()` hooks into `wp_default_scripts` at **priority 20**, after Core and Gutenberg (both at the default priority 10) have registered their scripts.
-2. For each polyfill, it checks whether a built asset file exists (`build/scripts/*/index.asset.php` or `build/modules/*/index.asset.php`).
-3. For classic scripts, it checks whether the handle is already registered. Scripts marked for force replacement are deregistered and re-registered with the polyfill version when the WordPress version is below the script's threshold and active Gutenberg is not known to provide a compatible implementation. Non-force scripts are skipped if already registered.
-4. For script modules, it calls `wp_register_script_module()`, which ignores duplicates, except that `@wordpress/widget-primitives` first deregisters three copies: Core's, identified by a `src` under `wp-includes`; an active Gutenberg's below 24.4.0; and an older copy from another plugin that bundles this package. A copy from anywhere else keeps first-wins, because nothing exposes the package version behind a registration.
-
-`wp-private-apis` has an additional Gutenberg-version guard because the dashboard packages require a private-apis allowlist that includes `@wordpress/widget-dashboard`. Gutenberg 23.4.0 and older do not include that allowlist entry; Gutenberg 23.5.0 is expected to be the first active-Gutenberg version that matches the current `@next` package build used here.
+2. For each polyfill, it checks whether a built asset file exists (`build/modules/*/index.asset.php`).
+3. `@wordpress/widget-primitives` first deregisters three copies: Core's, identified by a `src` under `wp-includes`; an active Gutenberg's below 24.4.0; and an older copy from another plugin that bundles this package. A copy from anywhere else keeps first-wins, because nothing exposes the package version behind a registration.
 
 ## Usage
 
@@ -52,30 +29,22 @@ Call `register()` early in your plugin, specifying a consumer name and the polyf
 ```php
 use Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills;
 
-WP_Build_Polyfills::register( 'my-plugin', array(
-    'wp-notices',
-    'wp-private-apis',
-    '@wordpress/boot',
-    '@wordpress/route',
-) );
+WP_Build_Polyfills::register(
+    'my-plugin',
+    array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS )
+);
 ```
 
-Available handles are listed in `WP_Build_Polyfills::SCRIPT_HANDLES` and `WP_Build_Polyfills::MODULE_IDS`.
+Available module IDs are listed in `WP_Build_Polyfills::MODULE_IDS`. `WP_Build_Polyfills::SCRIPT_HANDLES` is empty, and kept for consumers that merge it.
 
 Multiple plugins can call `register()` — the `wp_default_scripts` hook is only added once, and all requested polyfills are merged. You can inspect which consumers requested which polyfills via `WP_Build_Polyfills::get_consumers()`.
 
-The version threshold for force-replacements can be overridden with a third parameter:
-
-```php
-WP_Build_Polyfills::register( 'my-plugin', array( 'wp-notices' ), '7.1' );
-```
-
-For wp-admin pages generated by `@wordpress/build` 0.26.0 or later, pass their configuration as the fourth argument to enable the site-data preload, and pass `null` as the third argument to leave the threshold unchanged. Each page entry must be an array:
+For wp-admin pages generated by `@wordpress/build` 0.26.0 or later, pass their configuration as the fourth argument to enable the site-data preload. The third argument, a WordPress version threshold, is ignored; pass `null`. Each page entry must be an array:
 
 ```php
 WP_Build_Polyfills::register(
     'example-plugin',
-    array( '@wordpress/boot', '@wordpress/route' ),
+    array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS ),
     null,
     array(
         array( 'prefix' => 'example_plugin', 'slug' => 'example-dashboard' ),
@@ -88,7 +57,7 @@ Use the build's `wpPlugin.name` for `prefix`. For `slug`, use the `id` of an obj
 
 ## Admin frame
 
-`WP_Build_Admin_Frame` reconciles the `@wordpress/boot` single-page layout with the wp-admin frame. On WordPress 7.0+ the boot module that runs is Core's bundled copy, so the fixes are applied from PHP around the page, and `WP_Build_Polyfills::register()` arms them:
+`WP_Build_Admin_Frame` reconciles the `@wordpress/boot` single-page layout with the wp-admin frame. The boot module that runs is Core's bundled copy, so the fixes are applied from PHP around the page, and `WP_Build_Polyfills::register()` arms them:
 
 - **Backdrop color.** `@wordpress/admin-ui` only knows Core's color schemes and paints a near-black backdrop for WordPress.com and third-party ones. A script on `in_admin_header` samples the `#adminmenuback` background into `--wp-build-admin-menu-background`, which a stylesheet on `admin_head` applies.
 - **First paint.** The same stylesheet paints the backdrop and a stage-shaped panel on the empty app container, so the page does not flash white before boot mounts.
@@ -101,6 +70,8 @@ It lives here because this package is the one runtime every wp-build page alread
 Packages that use `@wordpress/build` to generate pages get a hardcoded reference to `build/modules/boot/index.min.asset.php` in the generated page templates. This file provides the classic script dependencies and version hash needed to bootstrap the page.
 
 When `@wordpress/build` stops bundling the boot module (as planned in upcoming Gutenberg changes), this asset file will no longer be generated. This package builds its own boot module asset file, and ships a bin script (`provide-boot-asset-file`) that copies it to the expected location in the consumer's build directory.
+
+The boot module itself is never registered, since Core's copy is the one that runs; the build exists for this asset file. The `@wordpress/*` packages boot imports stay in `devDependencies` so the build can tell script modules from classic scripts when it writes the file.
 
 Consuming packages should add `@automattic/jetpack-wp-build-polyfills` as a devDependency and call the script after `wp-build`:
 
@@ -120,16 +91,9 @@ wp-build copies each widget's `widget.json` metadata into `build/widgets/registr
 
 ## Safety checks
 
-Two checks run after `webpack` (see the `build` script) so version skew in the bundled `@wordpress/*`
-set fails the build instead of silently blanking a dashboard at runtime (as in Jetpack 16.0):
-
-- **`validate-boot-asset.js`** — every dependency handle in the boot module's `.asset.php` is a known
-  Core or polyfill handle (catches a script silently dropped for an unregistered dependency).
-- **`validate-export-contract.js`** — every symbol a consumer (`@wordpress/boot`, …) imports from a
-  polyfilled classic-script provider (`@wordpress/theme`, `@wordpress/notices`, `@wordpress/private-apis`, `@wordpress/views`) exists
-  in that provider's shipped public API (catches the 16.0 `wp.theme.ThemeProvider is undefined`
-  case). Run standalone with `pnpm run check-contracts`. The ESM module providers (`route`, `a11y`)
-  are a follow-up. Regression-tested in `tests/js/validate-export-contract.test.js`.
+`validate-boot-asset.js` runs after `webpack` (see the `build` script). Every dependency handle in the
+boot module's `.asset.php` must be a Core handle, so a script WordPress would silently drop for an
+unregistered dependency fails the build instead of blanking a dashboard at runtime.
 
 ## Development
 

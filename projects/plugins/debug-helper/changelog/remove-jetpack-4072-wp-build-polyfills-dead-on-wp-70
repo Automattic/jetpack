@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Package provenance: Describe the only polyfill left, widget primitives.

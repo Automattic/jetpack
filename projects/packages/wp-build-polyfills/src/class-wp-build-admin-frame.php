@@ -14,9 +14,9 @@ namespace Automattic\Jetpack\WP_Build_Polyfills;
  *
  * `@wordpress/admin-ui` derives the backdrop from a fixed map of Core color
  * schemes and falls back to a near-black `modern` seed for any other scheme,
- * WordPress.com and third-party ones included. On WordPress 7.0+ the boot
- * module that runs is Core's bundled copy, so the override is applied from
- * PHP around the page: a stylesheet printed on `admin_head` and a script
+ * WordPress.com and third-party ones included. The boot module that runs is
+ * Core's bundled copy, so the override is applied from PHP around the page:
+ * a stylesheet printed on `admin_head` and a script
  * printed on `in_admin_header` that samples the rendered menu background into
  * a custom property on the root element.
  *
@@ -111,7 +111,7 @@ class WP_Build_Admin_Frame {
 	 * Hold the first render of a wp-build page until the document has parsed, so Core's
 	 * cross-document view transitions capture it with its admin menu.
 	 *
-	 * Held on every WordPress 7.0+ wp-build page, reduced motion included: PHP cannot see the media
+	 * Held on every wp-build page, reduced motion included: PHP cannot see the media
 	 * query Core gates the transition on. Never a module: Firefox then drops wp-admin's footer import map.
 	 *
 	 * @return void

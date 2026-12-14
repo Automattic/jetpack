@@ -1133,8 +1133,6 @@ class Initializer {
 	/**
 	 * Whether this request should load wp-build at all.
 	 *
-	 * Also what keeps WP_Build_Polyfills from replacing core scripts on every other admin page.
-	 *
 	 * @since 6.3.0
 	 *
 	 * @return bool

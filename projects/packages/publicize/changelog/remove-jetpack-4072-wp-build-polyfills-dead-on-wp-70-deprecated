@@ -1,0 +1,4 @@
+Significance: patch
+Type: deprecated
+
+Deprecate Publicize_Assets::register_wp_build_polyfills(), which now does nothing.

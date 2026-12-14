@@ -8,9 +8,6 @@ const packageRoot = path.resolve( __dirname, '../..' );
 const localRequire = createRequire( path.join( packageRoot, 'package.json' ) );
 
 const modules = {
-	boot: '@wordpress/boot',
-	route: '@wordpress/route',
-	a11y: '@wordpress/a11y',
 	'widget-primitives': '@wordpress/widget-primitives',
 };
 

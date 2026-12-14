@@ -301,8 +301,6 @@ class Social_Admin_Page {
 
 		require_once $build_index;
 
-		// The wp-build dashboard (unlike the Social bundles) uses the full polyfill set:
-		// the @wordpress/boot|route|a11y modules, wp-notices, wp-views, etc.
 		if ( ! class_exists( '\Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills' ) ) {
 			return;
 		}

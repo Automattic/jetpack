@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: Stop passing a version threshold the wp-build polyfills now ignore.
+
+
