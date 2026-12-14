@@ -33,6 +33,7 @@ import useProduct from '../../data/products/use-product';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import useAdminShellScreenReturn from '../../hooks/use-admin-shell-screen-return';
 import useAnalytics from '../../hooks/use-analytics';
+import useConnectionErrorTracking from '../../hooks/use-connection-error-tracking';
 import { useGoBack } from '../../hooks/use-go-back';
 import { useInterstitialsState } from '../../hooks/use-interstitials-state';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
@@ -74,10 +75,14 @@ export default function PricingInterstitial( { slug } ) {
 	const { onClickGoBack, backTo } = useGoBack( { slug, fallback: MyJetpackRoutes.Features } );
 	const { activate, isPending: isActivating } = useActivatePlugins( slug );
 	const myJetpackCheckoutUri = getFeatureCheckoutReturnUrl() || getMyJetpackUrl();
+	const connectionErrorTrackingCallback = useConnectionErrorTracking();
 	const { siteIsRegistering, handleRegisterSite } = useMyJetpackConnection( {
 		skipUserConnection: true,
 		redirectUri: detail?.postActivationUrl || null,
 		from: productsFrom( slug ),
+		trackingCallback: connectionErrorTrackingCallback,
+		trackingContext: 'my-jetpack',
+		trackingScreen: 'product_interstitial',
 	} );
 	const navigateToMyJetpackOverviewPage = useMyJetpackNavigate( MyJetpackRoutes.Home );
 

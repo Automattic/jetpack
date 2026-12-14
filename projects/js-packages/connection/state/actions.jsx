@@ -2,6 +2,7 @@ import restApi from '@automattic/jetpack-api';
 import {
 	CONNECTION_EVENTS,
 	placementProps,
+	screenProps,
 	trackConnectionEvent,
 } from '../helpers/connection-tracking';
 import { getRegistrationErrorCode } from '../helpers/get-connect-screen-error-message';
@@ -145,6 +146,7 @@ const setIsOfflineMode = isOfflineMode => {
  * @param {boolean}  [Object.skipPricingPage]   - A flag to skip the pricing page in the connection flow
  * @param {string}   [Object.trackingContext]   - The page reporting the failure
  * @param {string}   [Object.trackingPlacement] - Where on the page the flow starts
+ * @param {string}   [Object.trackingScreen]    - The screen the flow fills, when it is not a spot on the page
  * @param {Function} [Object.trackingCallback]  - Consumer analytics override
  * @yield {object} Action object that will be yielded
  * @return {Promise|undefined} A rejected promise on failure, otherwise nothing
@@ -156,6 +158,7 @@ function* connectUser( {
 	skipPricingPage,
 	trackingContext,
 	trackingPlacement,
+	trackingScreen,
 	trackingCallback,
 } = {} ) {
 	yield clearUserConnectionError();
@@ -170,6 +173,7 @@ function* connectUser( {
 			{
 				error_code: getRegistrationErrorCode( error ) ?? 'unknown',
 				...placementProps( trackingPlacement ),
+				...screenProps( trackingScreen ),
 			},
 			trackingCallback
 		);
@@ -189,6 +193,7 @@ function* connectUser( {
  * @param {string}   [Object.from]              - Value that represents the origin of the request (optional)
  * @param {string}   [Object.trackingContext]   - The page reporting the failure
  * @param {string}   [Object.trackingPlacement] - Where on the page the flow starts
+ * @param {string}   [Object.trackingScreen]    - The screen the flow fills, when it is not a spot on the page
  * @param {Function} [Object.trackingCallback]  - Consumer analytics override
  * @yield {object} Action object that will be yielded
  * @return {Promise} Resolved or rejected value of registerSite
@@ -199,6 +204,7 @@ function* registerSite( {
 	from = '',
 	trackingContext,
 	trackingPlacement,
+	trackingScreen,
 	trackingCallback,
 } ) {
 	yield clearRegistrationError();
@@ -218,6 +224,7 @@ function* registerSite( {
 			{
 				error_code: getRegistrationErrorCode( error ) ?? 'unknown',
 				...placementProps( trackingPlacement ),
+				...screenProps( trackingScreen ),
 			},
 			trackingCallback
 		);

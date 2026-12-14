@@ -33,6 +33,7 @@ const useStatusAction = (
 			properties: { from: connectFrom },
 		},
 		from: connectFrom,
+		trackingPlacement: 'product_card',
 	} );
 	const primaryActionOverride = useMemo(
 		() => ( {

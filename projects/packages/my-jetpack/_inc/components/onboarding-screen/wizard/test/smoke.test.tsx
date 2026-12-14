@@ -310,6 +310,9 @@ describe( 'Wizard start screen', () => {
 			from: 'my_jetpack_onboarding',
 			redirectUri: 'admin.php?page=my-jetpack&step=onboarding',
 			skipPricingPage: true,
+			trackingCallback: expect.any( Function ),
+			trackingContext: 'my-jetpack',
+			trackingScreen: 'onboarding',
 		} );
 	} );
 

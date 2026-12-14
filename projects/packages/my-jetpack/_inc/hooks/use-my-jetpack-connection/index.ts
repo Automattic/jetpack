@@ -4,12 +4,6 @@ import {
 	getMyJetpackWindowRestState,
 	getMyJetpackWindowConnectionState,
 } from '../../data/utils/get-my-jetpack-window-state';
-/**
- * React custom hook to get the site connection data
- *
- * @return {object} site connection data
- */
-
 type MyJetpackConnection = {
 	apiNonce: string;
 	apiRoot: string;
@@ -20,16 +14,34 @@ type MyJetpackConnection = {
 	topJetpackMenuItemUrl: string;
 } & ReturnType< typeof useConnection >;
 
-type MyJetpackConnectionOptions = {
+type UseConnectionProps = NonNullable< Parameters< typeof useConnection >[ 0 ] >;
+
+export type MyJetpackConnectionOptions = {
 	skipUserConnection?: boolean;
 	redirectUri?: string;
 	from?: string;
-};
+} & Pick<
+	UseConnectionProps,
+	'trackingCallback' | 'trackingContext' | 'trackingPlacement' | 'trackingScreen'
+>;
 
+/**
+ * React custom hook to get the site connection data.
+ *
+ * The tracking options label `jetpack_connection_registration_error` when registering fails.
+ * Callers pass `trackingCallback` in: building it here would loop, as `useAnalytics()` calls this hook.
+ *
+ * @param {MyJetpackConnectionOptions} options - Connection flow and tracking options for `useConnection()`.
+ * @return {MyJetpackConnection} Site connection data.
+ */
 const useMyJetpackConnection = ( {
 	skipUserConnection = false,
 	redirectUri = '',
 	from = 'my-jetpack',
+	trackingCallback,
+	trackingContext,
+	trackingPlacement,
+	trackingScreen,
 }: MyJetpackConnectionOptions = {} ): MyJetpackConnection => {
 	const { apiRoot, apiNonce } = getMyJetpackWindowRestState();
 	const { topJetpackMenuItemUrl, blogID } = getMyJetpackWindowInitialState();
@@ -42,6 +54,10 @@ const useMyJetpackConnection = ( {
 		from,
 		redirectUri: redirectUri,
 		autoTrigger: false,
+		trackingCallback,
+		trackingContext,
+		trackingPlacement,
+		trackingScreen,
 	} );
 
 	// Alias: https://github.com/Automattic/jetpack/blob/trunk/projects/packages/connection/src/class-rest-connector.php/#L315

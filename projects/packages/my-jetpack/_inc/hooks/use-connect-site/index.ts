@@ -7,7 +7,9 @@ import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import { leavePageFor } from '../../utils/reload-page';
 import useAnalytics from '../use-analytics';
+import useConnectionErrorTracking from '../use-connection-error-tracking';
 import type { TracksEvent, TracksProperties } from '../use-analytics';
+import type { MyJetpackConnectionOptions } from '../use-my-jetpack-connection';
 import type { MouseEvent } from 'react';
 
 interface useConnectSiteProps {
@@ -16,14 +18,25 @@ interface useConnectSiteProps {
 		properties: TracksProperties;
 	};
 	from?: string;
+	trackingPlacement?: MyJetpackConnectionOptions[ 'trackingPlacement' ];
 }
 
-const useConnectSite = ( { tracksInfo, from }: useConnectSiteProps ) => {
+/**
+ * Register the site without a user, then leave for the site-only plans checkout.
+ *
+ * @param {useConnectSiteProps} props                   - The hook props.
+ * @param {object}              props.tracksInfo        - The click event, recorded with `_click` and `_success` suffixes.
+ * @param {string}              props.from              - The connection entry point.
+ * @param {string}              props.trackingPlacement - Where on My Jetpack the button sits, for registration failure events.
+ * @return {object} The `connectSite` click handler.
+ */
+const useConnectSite = ( { tracksInfo, from, trackingPlacement }: useConnectSiteProps ) => {
 	const { event, properties: tracksEventData } = tracksInfo;
 
 	const { setNotice, resetNotice } = useContext( NoticeContext );
 
 	const { recordEvent } = useAnalytics();
+	const trackingCallback = useConnectionErrorTracking();
 	const { refetch: refetchOwnershipData } = useProductsByOwnership();
 
 	const { siteSuffix, adminUrl, myJetpackCheckoutUri } = getMyJetpackWindowInitialState();
@@ -38,6 +51,9 @@ const useConnectSite = ( { tracksInfo, from }: useConnectSiteProps ) => {
 	const { handleRegisterSite } = useMyJetpackConnection( {
 		skipUserConnection: true,
 		from,
+		trackingCallback,
+		trackingContext: 'my-jetpack',
+		trackingPlacement,
 	} );
 
 	const connectSite = useCallback(

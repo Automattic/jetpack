@@ -1,5 +1,6 @@
 import type {
 	ConnectionPlacement,
+	ConnectionScreen,
 	ConnectionTrackingCallback,
 } from '../../helpers/connection-tracking.ts';
 import type { ConnectionOwner, WpcomUser } from '../../types.ts';
@@ -36,6 +37,8 @@ export interface UseConnectionProps {
 	trackingContext?: string;
 	/** Where on the page the connection flow starts. */
 	trackingPlacement?: ConnectionPlacement;
+	/** The screen the connection flow fills, when it is not a spot on the page. */
+	trackingScreen?: ConnectionScreen;
 	/** Consumer analytics override for registration and hand-off failures. */
 	trackingCallback?: ConnectionTrackingCallback;
 	/**
