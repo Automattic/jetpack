@@ -145,8 +145,10 @@ class Jetpack_Boost {
 
 		My_Jetpack_Initializer::init();
 
-		// Activity Log. No-ops while the `activity-log` module is off.
-		Jetpack_Activity_Log::initialize();
+		// Removing Boost can turn Activity Log back on if another plugin can't read its activation flag.
+		if ( ! doing_action( 'uninstall_' . JETPACK_BOOST_PLUGIN_BASE ) ) {
+			Jetpack_Activity_Log::initialize();
+		}
 
 		Deactivation_Handler::init( $this->plugin_name, __DIR__ . '/admin/deactivation-dialog.php' );
 
