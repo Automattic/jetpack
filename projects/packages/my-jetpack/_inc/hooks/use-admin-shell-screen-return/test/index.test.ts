@@ -30,7 +30,7 @@ describe( 'useAdminShellScreenReturn', () => {
 		[ 'the route it was left on', '/add-protect', false, 1 ],
 		[ 'the same screen at another URL', '/add-protect/firewall?x=1', true, 1 ],
 		[ 'another screen', '/add-backup', true, 0 ],
-	] )( 'on a return to %s, calls back %i time(s)', ( _, to, routeChanged, calls ) => {
+	] )( 'calls back only for its own screen, on a return to %s', ( _, to, routeChanged, calls ) => {
 		const callback = jest.fn();
 		renderHook( () => useAdminShellScreenReturn( callback ) );
 
