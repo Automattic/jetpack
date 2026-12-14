@@ -178,7 +178,7 @@ class Table_Checksum_Users extends Table_Checksum {
 			";
 		}
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$result = $wpdb->get_row( $query, ARRAY_A );
 
 		if ( ! $result || ! is_array( $result ) ) {

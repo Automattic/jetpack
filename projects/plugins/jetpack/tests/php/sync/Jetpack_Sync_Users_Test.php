@@ -28,6 +28,14 @@ class Jetpack_Sync_Users_Test extends Jetpack_Sync_TestBase {
 		$this->sender->do_sync();
 	}
 
+	public function test_get_users_by_ids_returns_each_user_once() {
+		$user_id = self::factory()->user->create();
+
+		$users = Modules\Users::get_users_by_ids( array( $user_id, (string) $user_id ) );
+
+		$this->assertSame( array( $user_id ), wp_list_pluck( $users, 'ID' ) );
+	}
+
 	public function test_insert_user_is_synced() {
 		$user        = get_user_by( 'id', $this->user_id );
 		$server_user = $this->server_replica_storage->get_user( $this->user_id );

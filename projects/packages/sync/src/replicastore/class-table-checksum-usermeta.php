@@ -61,7 +61,7 @@ class Table_Checksum_Usermeta extends Table_Checksum_Users {
 				AND {$user_filter}
 		";
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$user_ids = $wpdb->get_col( $query );
 
 		// Chunk the array down to make sure we don't overload the database with queries that are too large.

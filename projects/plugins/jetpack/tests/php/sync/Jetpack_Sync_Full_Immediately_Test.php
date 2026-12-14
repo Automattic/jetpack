@@ -379,30 +379,32 @@ class Jetpack_Sync_Full_Immediately_Test extends Jetpack_Sync_TestBase {
 	}
 
 	/**
-	 * Roles of a user with no user_level row, and whether full sync sends it.
+	 * Capabilities of a user with no user_level row, and whether full sync sends it.
 	 *
 	 * @return array
 	 */
 	public static function missing_user_level_provider() {
 		return array(
-			'administrator' => array( 'administrator', true ),
-			'contributor'   => array( 'contributor', true ),
-			'subscriber'    => array( 'subscriber', false ),
-			'no role'       => array( '', false ),
+			'administrator'                => array( array( 'administrator' => true ), true ),
+			'administrator, integer value' => array( array( 'administrator' => 1 ), true ),
+			'administrator, string value'  => array( array( 'administrator' => '1' ), true ),
+			'contributor'                  => array( array( 'contributor' => true ), true ),
+			'subscriber'                   => array( array( 'subscriber' => true ), false ),
+			'no role'                      => array( array(), false ),
 		);
 	}
 
 	/**
 	 * @dataProvider missing_user_level_provider
 	 *
-	 * @param string $role      Role of the user.
-	 * @param bool   $is_synced Whether full sync should send the user.
+	 * @param array $capabilities Value of the user's capabilities meta.
+	 * @param bool  $is_synced    Whether full sync should send the user.
 	 */
 	#[DataProvider( 'missing_user_level_provider' )]
-	public function test_full_sync_sends_users_missing_user_level_by_role( $role, $is_synced ) {
+	public function test_full_sync_sends_users_missing_user_level_by_role( $capabilities, $is_synced ) {
 		global $wpdb;
-		$user_id = self::factory()->user->create( array( 'role' => $role ) );
-		// A user inserted straight into the database has capabilities but no user_level.
+		$user_id = self::factory()->user->create();
+		update_user_meta( $user_id, $wpdb->prefix . 'capabilities', $capabilities );
 		delete_user_meta( $user_id, $wpdb->prefix . 'user_level' );
 
 		$this->server_replica_storage->reset();

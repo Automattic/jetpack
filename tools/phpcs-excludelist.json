@@ -13,8 +13,6 @@
 	"projects/packages/sync/src/modules/class-posts.php",
 	"projects/packages/sync/src/modules/class-term-relationships.php",
 	"projects/packages/sync/src/modules/class-woocommerce.php",
-	"projects/packages/sync/src/replicastore/class-table-checksum-usermeta.php",
-	"projects/packages/sync/src/replicastore/class-table-checksum-users.php",
 	"projects/packages/sync/src/replicastore/class-table-checksum.php",
 	"projects/plugins/debug-helper/modules/inc/mockers/class-nonces-runner.php",
 	"projects/plugins/debug-helper/modules/inc/mockers/class-options-runner.php",

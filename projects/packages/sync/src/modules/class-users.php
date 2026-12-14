@@ -28,6 +28,13 @@ class Users extends Module {
 	const MAX_INITIAL_SYNC_USERS = 100;
 
 	/**
+	 * Per-request cache group for users with no user_level row.
+	 *
+	 * @var string
+	 */
+	const USER_LEVEL_CACHE_GROUP = 'jetpack_sync_users_missing_level';
+
+	/**
 	 * User flags we care about.
 	 *
 	 * @access protected
@@ -791,19 +798,75 @@ class Users extends Module {
 	public static function get_synced_user_meta_sql( $alias = '' ) {
 		global $wpdb;
 
-		$column    = $alias ? "{$alias}." : '';
-		$outer     = $alias ? $alias : $wpdb->usermeta;
+		$column = $alias ? "{$alias}." : '';
+		$query  = "{$column}meta_key = '{$wpdb->prefix}user_level' AND {$column}meta_value > 0";
+
+		$missing_level_ids = self::get_user_ids_missing_user_level();
+		if ( $missing_level_ids ) {
+			$query = "( ( {$query} ) OR ( {$column}meta_key = '{$wpdb->prefix}capabilities' AND {$column}user_id IN (" . implode( ',', $missing_level_ids ) . ') ) )';
+		}
+
+		return $query;
+	}
+
+	/**
+	 * IDs of users with a contributor-or-above role and no user_level row, looked up once per request.
+	 *
+	 * @return int[] User IDs.
+	 */
+	private static function get_user_ids_missing_user_level() {
+		global $wpdb;
+
 		$level_key = "{$wpdb->prefix}user_level";
 		$caps_key  = "{$wpdb->prefix}capabilities";
 
+		foreach ( array( 'added_user_meta', 'updated_user_meta', 'deleted_user_meta' ) as $hook ) {
+			add_action( $hook, array( __CLASS__, 'flush_user_ids_missing_user_level' ), 10, 3 );
+		}
+		wp_cache_add_non_persistent_groups( array( self::USER_LEVEL_CACHE_GROUP ) );
+
+		$user_ids = wp_cache_get( $level_key, self::USER_LEVEL_CACHE_GROUP );
+		if ( is_array( $user_ids ) ) {
+			return $user_ids;
+		}
+
+		// Matches a role key with any value, as WP_User::get_role_caps() and WP_User_Query do.
 		$role_filters = array();
 		foreach ( self::get_roles_with_user_level() as $role ) {
-			$role_filters[] = $wpdb->prepare( "{$column}meta_value LIKE %s", '%' . $wpdb->esc_like( '"' . $role . '";b:1;' ) . '%' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$role_filters[] = $wpdb->prepare( 'caps.meta_value LIKE %s', '%' . $wpdb->esc_like( '"' . $role . '"' ) . '%' );
 		}
-		$role_filter = $role_filters ? '( ' . implode( ' OR ', $role_filters ) . ' )' : '0 = 1';
 
-		// A user with a contributor-or-above role but no user_level row was inserted directly into the database: include it too.
-		return "( ( {$column}meta_key = '{$level_key}' AND {$column}meta_value > 0 ) OR ( {$column}meta_key = '{$caps_key}' AND {$role_filter} AND NOT EXISTS ( SELECT 1 FROM {$wpdb->usermeta} AS level_meta WHERE level_meta.user_id = {$outer}.user_id AND level_meta.meta_key = '{$level_key}' ) ) )";
+		$user_ids = array();
+		if ( $role_filters ) {
+			// A user inserted straight into the database can have capabilities but no user_level row.
+			$query = $wpdb->prepare(
+				"SELECT DISTINCT caps.user_id FROM {$wpdb->usermeta} AS caps
+				LEFT JOIN {$wpdb->usermeta} AS level_meta ON level_meta.user_id = caps.user_id AND level_meta.meta_key = %s
+				WHERE caps.meta_key = %s AND level_meta.umeta_id IS NULL",
+				$level_key,
+				$caps_key
+			) . ' AND ( ' . implode( ' OR ', $role_filters ) . ' )';
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$user_ids = array_map( 'intval', $wpdb->get_col( $query ) );
+		}
+
+		wp_cache_set( $level_key, $user_ids, self::USER_LEVEL_CACHE_GROUP );
+		return $user_ids;
+	}
+
+	/**
+	 * Forget the users found with no user_level row when a user's capabilities or user level change.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param int|int[] $meta_id  Meta ID or IDs.
+	 * @param int       $user_id  User ID.
+	 * @param string    $meta_key Meta key.
+	 */
+	public static function flush_user_ids_missing_user_level( $meta_id, $user_id, $meta_key ) {
+		if ( preg_match( '/^(.*)(?:capabilities|user_level)$/', (string) $meta_key, $matches ) ) {
+			wp_cache_delete( $matches[1] . 'user_level', self::USER_LEVEL_CACHE_GROUP );
+		}
 	}
 
 	/**
@@ -834,7 +897,7 @@ class Users extends Module {
 	 */
 	public static function get_users_by_ids( $user_ids ) {
 		// Not get_users() or WP_User_Query: a pre_user_query filter can hide users from them.
-		$user_ids = array_map( 'intval', (array) $user_ids );
+		$user_ids = array_values( array_unique( array_map( 'intval', (array) $user_ids ) ) );
 		cache_users( $user_ids );
 		return array_values( array_filter( array_map( 'get_userdata', $user_ids ) ) );
 	}
@@ -885,7 +948,7 @@ class Users extends Module {
 	public function expand_users( $args ) {
 		list( $user_ids, $previous_end ) = $args;
 
-		$user_ids = array_map( 'intval', (array) $user_ids );
+		$user_ids = (array) $user_ids;
 		rsort( $user_ids );
 
 		return array(
