@@ -18,7 +18,7 @@ use WP_Error;
  */
 class GA_Manager {
 
-	const PACKAGE_VERSION = '0.4.0';
+	const PACKAGE_VERSION = '0.5.0';
 
 	/**
 	 * Empty, or a Universal Analytics or GA4 Measurement ID.
@@ -160,7 +160,7 @@ class GA_Manager {
 	/**
 	 * Validates and saves GA settings, keeping the stored keys that `$value` leaves out.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.5.0
 	 *
 	 * @param array    $value        Any of `code` and `$boolean_keys`.
 	 * @param string[] $boolean_keys The other keys `$value` may set, each saved as a boolean.
