@@ -210,16 +210,18 @@ const PeriodControl = ( { value, onChange }: PeriodControlProps ) => {
 							);
 						} ) }
 					</Stack>
-					<RangeCalendar
-						value={ draft }
-						defaultMonth={ draft?.from }
-						onValueChange={ handleCalendarChange }
-						locale={ document.documentElement.lang }
-						numberOfMonths={ isSmall ? 1 : 2 }
-						startMonth={ earliest }
-						endMonth={ today }
-						disabled={ [ { before: earliest }, { after: today } ] }
-					/>
+					<div className="podcast-stats-period-calendar">
+						<RangeCalendar
+							value={ draft }
+							defaultMonth={ draft?.from }
+							onValueChange={ handleCalendarChange }
+							locale={ document.documentElement.lang }
+							numberOfMonths={ isSmall ? 1 : 2 }
+							startMonth={ earliest }
+							endMonth={ today }
+							disabled={ [ { before: earliest }, { after: today } ] }
+						/>
+					</div>
 				</Stack>
 			</Popover.Popup>
 		</Popover.Root>
