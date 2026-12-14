@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Stats abilities: Limit reads to the last 30 days on sites without full Stats history.
