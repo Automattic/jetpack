@@ -21,3 +21,19 @@ export default function BundleCardHeader() {
 		</div>
 	);
 }
+
+/**
+ * Align the bundle banner and purchase controls with the other plans.
+ *
+ * @param {object} props          - Component props.
+ * @param {object} props.children - Pricing header.
+ * @return {React.JSX.Element} The bundle header.
+ */
+export function BundlePricingHeader( { children } ) {
+	return (
+		<div className={ styles[ 'bundle-pricing-header' ] }>
+			<BundleCardHeader />
+			{ children }
+		</div>
+	);
+}

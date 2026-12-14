@@ -445,7 +445,8 @@ export default function PricingInterstitial( { slug } ) {
 		isNewBundleOffer &&
 		( bundleDetail?.pricingForUi?.available === true || bundleDetail?.hasPaidPlanForProduct );
 	const compareBundle =
-		slug === 'backup' && ( isBundleOfferResolving || ( bundleSlug === 'pro' && showBundleOffer ) );
+		( slug === 'backup' || slug === 'social' ) &&
+		( isBundleOfferResolving || ( bundleSlug === 'pro' && showBundleOffer ) );
 	const bundleOffer = showBundleOffer && (
 		<ProductDetailCard
 			slug={ bundleSlug }
@@ -455,6 +456,26 @@ export default function PricingInterstitial( { slug } ) {
 			asPricingHeader={ compareBundle }
 			hideTOS={ compareBundle }
 		/>
+	);
+	const freeHeader = config.tiers.free && (
+		<PricingTableHeader title={ config.tiers.free.name }>
+			<ProductPrice
+				price={ 0 }
+				legend=""
+				currency={ currencyCode }
+				hidePriceFraction
+				variant="simple"
+			/>
+			<Button
+				className={ styles[ 'tier-cta' ] }
+				variant="outline"
+				onClick={ handleFreeActivation }
+				loading={ loadingButton === 'free' }
+				disabled={ buttonsDisabled || cantInstallPlugin }
+			>
+				{ config.tiers.free.cta }
+			</Button>
+		</PricingTableHeader>
 	);
 	const paidHeader = (
 		<PricingTableHeader title={ config.tiers.paid.name }>
@@ -529,6 +550,7 @@ export default function PricingInterstitial( { slug } ) {
 								features={ config.features }
 								isLoading={ isBundleOfferResolving }
 								bundleFeatures={ bundleDetail?.features }
+								freeHeader={ freeHeader }
 								productHeader={ paidHeader }
 								bundleHeader={ bundleOffer }
 							/>
@@ -542,24 +564,7 @@ export default function PricingInterstitial( { slug } ) {
 							>
 								{ config.tiers.free && (
 									<PricingTableColumn className={ styles[ 'pricing-column' ] }>
-										<PricingTableHeader title={ config.tiers.free.name }>
-											<ProductPrice
-												price={ 0 }
-												legend=""
-												currency={ currencyCode }
-												hidePriceFraction
-												variant="simple"
-											/>
-											<Button
-												className={ styles[ 'tier-cta' ] }
-												variant="outline"
-												onClick={ handleFreeActivation }
-												loading={ loadingButton === 'free' }
-												disabled={ buttonsDisabled || cantInstallPlugin }
-											>
-												{ config.tiers.free.cta }
-											</Button>
-										</PricingTableHeader>
+										{ freeHeader }
 										{ config.features.map( ( feature, index ) => (
 											<PricingTableItem
 												key={ index }

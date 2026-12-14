@@ -22,7 +22,7 @@ import CantInstallPluginNotice, { isPluginInstallBlocked } from '../cant-install
 import LoadingBlock from '../loading-block';
 import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
 import ProductDetailButton from '../product-detail-button';
-import BundleCardHeader from './bundle-card-header';
+import BundleCardHeader, { BundlePricingHeader } from './bundle-card-header';
 import styles from './style.module.scss';
 
 /**
@@ -532,14 +532,7 @@ const ProductDetailCard = ( {
 		const header = (
 			<PricingTableHeader title={ productMoniker }>{ purchaseControls }</PricingTableHeader>
 		);
-		return isBundleUpsell ? (
-			<div className={ styles[ 'bundle-pricing-header' ] }>
-				<BundleCardHeader />
-				{ header }
-			</div>
-		) : (
-			header
-		);
+		return isBundleUpsell ? <BundlePricingHeader>{ header }</BundlePricingHeader> : header;
 	}
 
 	return (

@@ -1,6 +1,13 @@
+import useProductCheckoutWorkflow from '@automattic/jetpack-connection/hooks/use-product-checkout-workflow';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PricingGate from '../pricing-gate';
+
+const mockCheckout = jest.fn();
+let mockPro;
+jest.mock( '@automattic/jetpack-connection/hooks/use-product-checkout-workflow', () =>
+	jest.fn( () => ( { run: mockCheckout } ) )
+);
 
 const mockSetShowPricingPage = jest.fn();
 const mockUpdateSocialModuleSettings = jest.fn( () => Promise.resolve() );
@@ -12,6 +19,7 @@ jest.mock( '@automattic/jetpack-components/tools/jp-redirect', () => ( {
 	default: () => 'https://example.com/upgrade',
 } ) );
 jest.mock( '@wordpress/data', () => ( {
+	...jest.requireActual( '@wordpress/data' ),
 	useDispatch: () => ( {
 		setShowPricingPage: mockSetShowPricingPage,
 		updateSocialModuleSettings: mockUpdateSocialModuleSettings,
@@ -23,17 +31,19 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 } ) );
 jest.mock( '../../../hooks/use-product-info', () => ( {
 	__esModule: true,
-	default: () => [ mockProductInfo ],
+	default: () => ( { social: mockProductInfo, pro: mockPro, isLoading: false } ),
 } ) );
 jest.mock( '../../../utils', () => ( {
 	getSocialScriptData: () => ( { is_publicize_enabled: true } ),
 	getRefreshPlanQuery: () => '',
+	getSocialAdminPageUrl: () => 'https://example.org/wp-admin/admin.php?page=jetpack-social',
 } ) );
 jest.mock( '../../../social-store', () => ( { store: {} } ) );
 
 describe( 'PricingGate', () => {
 	beforeEach( () => {
 		jest.clearAllMocks();
+		mockPro = null;
 		mockUpdateSocialModuleSettings.mockReturnValue( Promise.resolve() );
 		mockProductInfo = { currencyCode: 'USD', v1: { price: 10, introOffer: null } };
 	} );
@@ -45,22 +55,42 @@ describe( 'PricingGate', () => {
 		expect( mockSetShowPricingPage ).toHaveBeenCalledWith( false );
 	} );
 
-	it( 'lists scheduling only as free and templates and per-network customization only as paid', () => {
+	it( 'includes scheduling in both plans and reserves templates and per-network customization for paid sites', () => {
 		render( <PricingGate onDismiss={ jest.fn() } /> );
-		const free = screen.getByRole( 'list', { name: 'Free' } );
-		const paid = screen.getByRole( 'list', { name: 'Additional paid features' } );
-
-		expect( free ).toHaveTextContent( 'Schedule posts in advance' );
-		expect( paid ).not.toHaveTextContent( 'Schedule posts in advance' );
-		expect( paid ).toHaveTextContent( 'Create reusable message templates' );
-		expect( free ).not.toHaveTextContent( 'Create reusable message templates' );
-		expect( paid ).toHaveTextContent( 'Customize each post per network' );
-		expect( free ).not.toHaveTextContent( 'Customize each post per network' );
+		expect( screen.getAllByText( 'Scheduled posts' ) ).toHaveLength( 2 );
+		for ( const feature of [
+			'Create reusable message templates',
+			'Customize each post per network',
+		] ) {
+			expect( screen.getByText( feature ) ).toBeInTheDocument();
+			expect( screen.getByText( feature + ' not included' ) ).toBeInTheDocument();
+		}
 	} );
 
 	it( 'renders the upgrade CTA', () => {
 		render( <PricingGate onDismiss={ jest.fn() } /> );
 		expect( screen.getByRole( 'link', { name: /get social/i } ) ).toBeInTheDocument();
+	} );
+
+	it( 'checks out the displayed two-year Pro offer at its monthly equivalent', async () => {
+		mockPro = {
+			features: [ 'Social' ],
+			pricing_for_ui: {
+				full_price: 960,
+				product_term: 'two years',
+				currency_code: 'USD',
+				wpcom_product_slug: 'jetpack_pro_bi_yearly',
+			},
+		};
+		const user = userEvent.setup();
+		render( <PricingGate onDismiss={ jest.fn() } /> );
+		expect( screen.getByText( /\$40/ ) ).toBeInTheDocument();
+		expect( screen.getByText( /paid every two years/i ) ).toBeInTheDocument();
+		await user.click( screen.getByRole( 'button', { name: 'Get Jetpack Pro' } ) );
+		expect( useProductCheckoutWorkflow ).toHaveBeenCalledWith(
+			expect.objectContaining( { productSlug: 'jetpack_pro_bi_yearly' } )
+		);
+		expect( mockCheckout ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'renders the formatted price', () => {

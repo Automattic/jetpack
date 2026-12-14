@@ -121,10 +121,16 @@ export function getSocialConfig(): ProductConfig {
 				},
 			},
 			{
-				name: '',
-				free: { included: false, label: '' },
-				paid: { included: false, label: '' },
+				name: __( 'Create reusable message templates', 'jetpack-my-jetpack' ),
+				free: { included: false, label: NOT_INCLUDED },
+				paid: { included: true, label: INCLUDED },
 				bundle: { included: true, label: PRIORITY_SUPPORT },
+			},
+			{
+				name: __( 'Customize each post per network', 'jetpack-my-jetpack' ),
+				free: { included: false, label: NOT_INCLUDED },
+				paid: { included: true, label: INCLUDED },
+				bundle: { included: false, label: '' },
 			},
 		],
 		tiers: {

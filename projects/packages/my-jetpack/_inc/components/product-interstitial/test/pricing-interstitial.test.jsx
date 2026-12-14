@@ -54,6 +54,7 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 
 jest.mock( '../config', () => ( {
 	getProductConfigs: () => ( {
+		social: jest.requireActual( '../products/social' ).getSocialConfig(),
 		backup: jest.requireActual( '../products/backup' ).getBackupConfig(),
 		search: {
 			title: 'Search',
@@ -197,25 +198,33 @@ describe( 'PricingInterstitial free tier for Search', () => {
 	} );
 } );
 
-it( 'shows the full Pro offer inside the Backup pricing table even when it has more features', () => {
-	const pro = {
-		features: Array.from( { length: 12 }, ( _, index ) => `Pro feature ${ index + 1 }` ),
-		pricingForUi: { catalogAvailable: true, available: true },
-	};
-	let isLoading = true;
-	useProduct.mockImplementation( slug => ( {
-		detail: slug === 'pro' ? pro : { ...searchDetail, slug },
-		isLoading,
-	} ) );
-	const { rerender } = render( <PricingInterstitial slug="backup" /> );
-	const table = screen.getByTestId( 'pricing-table' );
-	expect( table ).toContainElement( screen.getByTestId( 'offer-skeleton' ) );
-	isLoading = false;
-	rerender( <PricingInterstitial slug="backup" /> );
-	expect( table ).toContainElement( screen.getByRole( 'button', { name: 'Get Backup' } ) );
-	expect( table ).toContainElement( screen.getByTestId( 'bundle-offer' ) );
-	expect( table ).toHaveTextContent( 'Pro feature 12' );
-} );
+it.each( [ 'backup', 'social' ] )(
+	'shows the full Pro offer inside the %s pricing table even when it has more features',
+	product => {
+		const pro = {
+			features: Array.from( { length: 12 }, ( _, index ) => `Pro feature ${ index + 1 }` ),
+			pricingForUi: { catalogAvailable: true, available: true },
+		};
+		let isLoading = true;
+		useProduct.mockImplementation( slug => ( {
+			detail: slug === 'pro' ? pro : { ...searchDetail, slug },
+			isLoading,
+		} ) );
+		const { rerender } = render( <PricingInterstitial slug={ product } /> );
+		const table = screen.getByTestId( 'pricing-table' );
+		expect( table ).toContainElement( screen.getByTestId( 'offer-skeleton' ) );
+		isLoading = false;
+		rerender( <PricingInterstitial slug={ product } /> );
+		expect( screen.queryAllByRole( 'button', { name: /start for free/i } ) ).toHaveLength(
+			product === 'social' ? 1 : 0
+		);
+		expect( table ).toContainElement(
+			screen.getByRole( 'button', { name: new RegExp( 'Get ' + product, 'i' ) } )
+		);
+		expect( table ).toContainElement( screen.getByTestId( 'bundle-offer' ) );
+		expect( table ).toHaveTextContent( 'Pro feature 12' );
+	}
+);
 
 it.each( [ 'security', 'growth', 'complete' ] )(
 	'preserves %s offers until retirement, then uses the available replacement',
