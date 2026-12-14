@@ -200,8 +200,11 @@ class Report_Data_Policy_Test extends BaseTestCase {
 	public static function provide_messages() {
 		$copy = array(
 			'description' => 'See more. <link>Learn more</link>',
-			'support_url' => 'https://example.com/support',
-			'upgrade_url' => 'https://example.com/plans',
+			'link_url'    => 'https://example.com/support',
+			'action'      => array(
+				'label' => 'More',
+				'url'   => 'https://example.com/more',
+			),
 		);
 
 		return array(
@@ -212,16 +215,39 @@ class Report_Data_Policy_Test extends BaseTestCase {
 				array(
 					'period' => array(
 						'description' => 'See more.',
-						'support_url' => '',
-						'upgrade_url' => '',
+						'link_url'    => '',
+						'action'      => null,
 					),
 				),
 			),
-			'a URL that is not a web link'  => array(
-				array( 'period' => array_merge( $copy, array( 'upgrade_url' => 'javascript:alert(1)' ) ) ),
-				array( 'period' => array_merge( $copy, array( 'upgrade_url' => '' ) ) ),
+			'URLs that are not web links'   => array(
+				array(
+					'period' => array_merge(
+						$copy,
+						array(
+							'link_url' => 'javascript:alert(1)',
+							'action'   => array(
+								'label' => 'More',
+								'url'   => 'javascript:alert(1)',
+							),
+						)
+					),
+				),
+				array(
+					'period' => array_merge(
+						$copy,
+						array(
+							'link_url' => '',
+							'action'   => null,
+						)
+					),
+				),
 			),
-			'copy without a description'    => array( array( 'period' => array( 'upgrade_url' => 'https://example.com/plans' ) ), null ),
+			'an action without a label'     => array(
+				array( 'period' => array_merge( $copy, array( 'action' => array( 'url' => 'https://example.com/more' ) ) ) ),
+				array( 'period' => array_merge( $copy, array( 'action' => null ) ) ),
+			),
+			'copy without a description'    => array( array( 'period' => array( 'link_url' => 'https://example.com/support' ) ), null ),
 			'a dimension it does not know'  => array( array( 'comparison' => $copy ), null ),
 			'a callable returning the copy' => array(
 				static function () use ( $copy ) {

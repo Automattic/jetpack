@@ -66,9 +66,12 @@ register_single_report_page(
 		},
 		'data_policy_message' => array(
 			'period' => array(
-				'description' => __( 'Upgrade to analyze more than the last 30 days. <link>Learn more</link>', 'my-plugin' ),
-				'support_url' => 'https://example.com/support',
-				'upgrade_url' => 'https://example.com/plans',
+				'description' => __( 'This report covers the last 30 days. <link>Learn more</link>', 'my-plugin' ),
+				'link_url'    => 'https://example.com/support',
+				'action'      => array(
+					'label' => __( 'Get more history', 'my-plugin' ),
+					'url'   => 'https://example.com/more-history',
+				),
 			),
 		),
 	)
@@ -110,7 +113,7 @@ An inner provider replaces the outer one. The two are not merged.
 
 The copy beside the locked options is not part of the policy, because it says how a limit is presented and not what the data allows. It is where a consumer tells the reader why the limit is there, under the key it speaks for: `period` or `intervals`.
 
-A registration declares it as `data_policy_message`: a `description`, where `<link>` wraps the support link, a `support_url` and an `upgrade_url`. A URL left out leaves its link out.
+A registration declares it as `data_policy_message`: a `description`, where `<link>` wraps the link to `link_url`, and an `action` with a `label` and a `url`. A `link_url` or an `action` left out leaves its link out.
 
 On the client it is the second argument of `reportScopeFromDatePolicy()`. A key with no copy shows its limit and no message.
 

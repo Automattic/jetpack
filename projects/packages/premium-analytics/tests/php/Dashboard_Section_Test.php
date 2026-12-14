@@ -1542,7 +1542,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 		set_current_screen( 'toplevel_page_' . Analytics::MENU_PAGE_SLUG );
 
 		$this->assertSame(
-			'{"store":{"data_policy":{"period":[{"last":{"days":30}}]},"data_policy_message":{"period":{"description":"See more.","support_url":"","upgrade_url":""}}}}',
+			'{"store":{"data_policy":{"period":[{"last":{"days":30}}]},"data_policy_message":{"period":{"description":"See more.","link_url":"","action":null}}}}',
 			wp_json_encode( inject_dashboard_sections_script_data( array() )['premium_analytics']['section_data_policies'], JSON_UNESCAPED_SLASHES )
 		);
 		$this->assertSame( $section, $handed );

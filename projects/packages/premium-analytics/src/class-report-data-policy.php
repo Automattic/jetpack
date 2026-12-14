@@ -126,8 +126,8 @@ class Report_Data_Policy {
 
 			$resolved[ $dimension ] = array(
 				'description' => $copy['description'],
-				'support_url' => self::resolve_url( $copy, 'support_url' ),
-				'upgrade_url' => self::resolve_url( $copy, 'upgrade_url' ),
+				'link_url'    => self::resolve_url( $copy, 'link_url' ),
+				'action'      => self::resolve_action( $copy ),
 			);
 		}
 
@@ -189,8 +189,14 @@ class Report_Data_Policy {
 			'type'       => 'object',
 			'properties' => array(
 				'description' => array( 'type' => 'string' ),
-				'support_url' => array( 'type' => 'string' ),
-				'upgrade_url' => array( 'type' => 'string' ),
+				'link_url'    => array( 'type' => 'string' ),
+				'action'      => array(
+					'type'       => array( 'object', 'null' ),
+					'properties' => array(
+						'label' => array( 'type' => 'string' ),
+						'url'   => array( 'type' => 'string' ),
+					),
+				),
 			),
 		);
 
@@ -346,9 +352,29 @@ class Report_Data_Policy {
 	}
 
 	/**
+	 * The action of a message, or null when it lacks a label or a URL it can link to.
+	 *
+	 * @param array $copy The copy of one dimension.
+	 * @return array|null The action's `label` and `url`.
+	 */
+	private static function resolve_action( array $copy ) {
+		$action = isset( $copy['action'] ) && is_array( $copy['action'] ) ? $copy['action'] : array();
+		$url    = self::resolve_url( $action, 'url' );
+
+		if ( ! isset( $action['label'] ) || ! is_string( $action['label'] ) || '' === $action['label'] || '' === $url ) {
+			return null;
+		}
+
+		return array(
+			'label' => $action['label'],
+			'url'   => $url,
+		);
+	}
+
+	/**
 	 * A URL of a message, or an empty string when it declares none it can link to.
 	 *
-	 * @param array  $copy The copy of one dimension.
+	 * @param array  $copy The copy of one dimension, or its action.
 	 * @param string $key  The URL's key.
 	 * @return string
 	 */
