@@ -85,7 +85,7 @@ class Plan_Window {
 	private static function has_full_history(): bool {
 		$host = new Host();
 
-		// Premium Analytics treats VIP sites as commercial, so they keep full history too.
+		// VIP sites can't buy a Stats plan, and the Stats dashboard never paywalls them.
 		if ( $host->is_vip_site() ) {
 			return true;
 		}
