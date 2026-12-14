@@ -11,7 +11,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use WorDBless\BaseTestCase;
 
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
-require_once __DIR__ . '/../../src/single-report-pages.php';
+require_once __DIR__ . '/../../src/default-single-report-pages.php';
 require_once __DIR__ . '/traits/trait-analytics-capabilities.php';
 
 /**
@@ -235,7 +235,7 @@ class Stats_Links_Test extends BaseTestCase {
 		return array(
 			'a page'                           => array( 'page', null, 'page' ),
 			'a type without a page of its own' => array( 'jpa-type', null, 'post' ),
-			'a type with a page of its own'    => array( 'jpa-type', array(), 'jpa-type' ),
+			'a type with a page of its own'    => array( 'jpa-type', array( 'path' => 'stories' ), 'stories' ),
 			'a type whose page is unavailable' => array( 'jpa-type', array( 'is_available' => false ), 'post' ),
 		);
 	}
