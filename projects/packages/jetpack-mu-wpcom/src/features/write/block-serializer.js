@@ -437,8 +437,8 @@ export function convertToBlocks( source, helpers ) {
 				blocks.push(
 					'<!-- wp:separator -->\n<hr class="wp-block-separator has-alpha-channel-opacity"/>\n<!-- /wp:separator -->'
 				);
-			} else if ( tag === 'table' || tag === 'pre' || node.querySelector( ':scope > table' ) ) {
-				// No table/pre block in Write: save as freeform HTML (outerHTML re-escapes text, iframes dropped above).
+			} else if ( node.matches( 'table, pre, figure' ) ) {
+				// No Write block for these (image/embed figures went above, iframes in table/pre were dropped): freeform HTML.
 				blocks.push( wrapHtml( node.outerHTML, inlineWrappers ) );
 			} else if ( hasBlockDescendant( node ) ) {
 				// Emit child blocks separately; carry non-block inline wrappers (e.g. <a>) down into them.

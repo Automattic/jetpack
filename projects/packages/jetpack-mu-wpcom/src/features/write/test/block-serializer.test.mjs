@@ -155,14 +155,14 @@ describe( 'DOM normalization and serialization', () => {
 			const content = render(
 				'<p>intro</p>' +
 					'<figure class="wp-block-table"><table><tbody><tr><td>A1</td><td>&lt;b&gt;B1<figure><iframe src="https://untrusted.example/"></iframe></figure></td></tr></tbody></table></figure>' +
-					'<div class="x"><pre>line one\nline two</pre></div>'
+					'<div class="x"><pre>line one\nline two</pre><table><tbody><tr><td>C1</td></tr></tbody></table><figure><iframe src="https://untrusted.example/"></iframe></figure></div>'
 			);
 
 			assert.equal(
 				convertToBlocks( content, helpers ),
 				'<!-- wp:paragraph -->\n<p>intro</p>\n<!-- /wp:paragraph -->\n\n' +
 					'<figure class="wp-block-table"><table><tbody><tr><td>A1</td><td>&lt;b&gt;B1<figure></figure></td></tr></tbody></table></figure>\n\n' +
-					'<pre>line one\nline two</pre>'
+					'<pre>line one\nline two</pre>\n\n<table><tbody><tr><td>C1</td></tr></tbody></table>'
 			);
 		} );
 
