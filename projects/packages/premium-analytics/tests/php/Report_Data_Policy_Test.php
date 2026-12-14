@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for resolving a declared report data policy and its upsell.
+ * Tests for resolving a declared report data policy and its message.
  *
  * @package automattic/jetpack-premium-analytics
  */
@@ -187,17 +187,17 @@ class Report_Data_Policy_Test extends BaseTestCase {
 	}
 
 	/**
-	 * @dataProvider provide_upsells
+	 * @dataProvider provide_messages
 	 *
-	 * @param mixed      $declared The declared upsell.
+	 * @param mixed      $declared The declared message.
 	 * @param array|null $resolved The copy the client reads.
 	 */
-	#[DataProvider( 'provide_upsells' )]
-	public function test_resolves_the_upsell_copy_the_client_can_show( $declared, $resolved ) {
-		$this->assertSame( $resolved, Report_Data_Policy::resolve_upsell( $declared ) );
+	#[DataProvider( 'provide_messages' )]
+	public function test_resolves_the_message_the_client_can_show( $declared, $resolved ) {
+		$this->assertSame( $resolved, Report_Data_Policy::resolve_message( $declared ) );
 	}
 
-	public static function provide_upsells() {
+	public static function provide_messages() {
 		$copy = array(
 			'description' => 'See more. <link>Learn more</link>',
 			'support_url' => 'https://example.com/support',

@@ -122,22 +122,22 @@ class Single_Report_Page_Test extends BaseTestCase {
 		$this->assertSame( $page, get_registered_single_report_page( DASHBOARD_NAME, 'example/video' ) );
 		$this->assertSame(
 			array(
-				'id'                => 'example/video',
-				'entity'            => null,
-				'path'              => 'video',
-				'label'             => 'Video',
-				'dashboard_section' => null,
-				'feature'           => null,
-				'scope_param'       => 'post_id',
-				'id_pattern'        => '^[1-9]\d*$',
-				'icon'              => null,
-				'controls'          => null,
-				'reports_page'      => null,
-				'preferences_scope' => 'jetpack-premium-analytics/video-detail',
-				'data_policy'       => null,
-				'upsell'            => null,
-				'default_layout'    => array(),
-				'sections'          => array(),
+				'id'                  => 'example/video',
+				'entity'              => null,
+				'path'                => 'video',
+				'label'               => 'Video',
+				'dashboard_section'   => null,
+				'feature'             => null,
+				'scope_param'         => 'post_id',
+				'id_pattern'          => '^[1-9]\d*$',
+				'icon'                => null,
+				'controls'            => null,
+				'reports_page'        => null,
+				'preferences_scope'   => 'jetpack-premium-analytics/video-detail',
+				'data_policy'         => null,
+				'data_policy_message' => null,
+				'default_layout'      => array(),
+				'sections'            => array(),
 			),
 			$page->to_array()
 		);
@@ -520,18 +520,18 @@ class Single_Report_Page_Test extends BaseTestCase {
 		$this->assertSame( array_keys( $record['sections'][0] ), array_keys( $schema['properties']['sections']['items']['properties'] ) );
 	}
 
-	public function test_record_carries_the_data_policy_and_the_upsell_the_page_declares() {
+	public function test_record_carries_the_data_policy_and_the_message_the_page_declares() {
 		$handed = null;
 		$page   = register_single_report_page(
 			DASHBOARD_NAME,
 			'example/video',
 			array(
-				'data_policy' => static function ( $page ) use ( &$handed ) {
+				'data_policy'         => static function ( $page ) use ( &$handed ) {
 					$handed = $page;
 
 					return array( 'period' => 'P30D' );
 				},
-				'upsell'      => array(
+				'data_policy_message' => array(
 					'period' => array( 'description' => 'See more.' ),
 				),
 			)
@@ -541,7 +541,7 @@ class Single_Report_Page_Test extends BaseTestCase {
 
 		$this->assertSame( $page, $handed );
 		$this->assertSame( '{"period":[{"last":{"days":30}}]}', wp_json_encode( $record['data_policy'], JSON_UNESCAPED_SLASHES ) );
-		$this->assertSame( 'See more.', $record['upsell']['period']['description'] );
+		$this->assertSame( 'See more.', $record['data_policy_message']['period']['description'] );
 	}
 
 	public function test_script_data_lists_the_available_pages_on_the_dashboard_once_one_is_registered() {

@@ -109,7 +109,7 @@ abstract class Report_Page {
 	 * @since $$next-version$$
 	 * @var array|callable|null
 	 */
-	protected $upsell = null;
+	protected $data_policy_message = null;
 
 	/**
 	 * Default layout of a page with one section: widget instances, or a callable returning them.
@@ -219,8 +219,8 @@ abstract class Report_Page {
 	 *
 	 * @return array|null The copy by dimension, or null when there is none.
 	 */
-	public function get_upsell() {
-		return Report_Data_Policy::resolve_upsell( $this->upsell, $this );
+	public function get_data_policy_message() {
+		return Report_Data_Policy::resolve_message( $this->data_policy_message, $this );
 	}
 
 	/**
@@ -276,18 +276,18 @@ abstract class Report_Page {
 	 */
 	public function to_array() {
 		return array(
-			'id'                => $this->id,
-			'path'              => $this->path,
-			'label'             => $this->label,
-			'dashboard_section' => $this->dashboard_section,
-			'feature'           => $this->feature,
-			'icon'              => $this->icon,
-			'controls'          => $this->controls,
-			'preferences_scope' => $this->preferences_scope,
-			'data_policy'       => $this->get_data_policy(),
-			'upsell'            => $this->get_upsell(),
-			'default_layout'    => empty( $this->sections ) ? $this->get_default_layout() : array(),
-			'sections'          => $this->get_sections(),
+			'id'                  => $this->id,
+			'path'                => $this->path,
+			'label'               => $this->label,
+			'dashboard_section'   => $this->dashboard_section,
+			'feature'             => $this->feature,
+			'icon'                => $this->icon,
+			'controls'            => $this->controls,
+			'preferences_scope'   => $this->preferences_scope,
+			'data_policy'         => $this->get_data_policy(),
+			'data_policy_message' => $this->get_data_policy_message(),
+			'default_layout'      => empty( $this->sections ) ? $this->get_default_layout() : array(),
+			'sections'            => $this->get_sections(),
 		);
 	}
 
@@ -355,8 +355,8 @@ abstract class Report_Page {
 			$this->data_policy = $args['data_policy'];
 		}
 
-		if ( array_key_exists( 'upsell', $args ) ) {
-			$this->upsell = $args['upsell'];
+		if ( array_key_exists( 'data_policy_message', $args ) ) {
+			$this->data_policy_message = $args['data_policy_message'];
 		}
 
 		if ( array_key_exists( 'default_layout', $args ) ) {

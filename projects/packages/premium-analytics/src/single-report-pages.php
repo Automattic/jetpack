@@ -146,8 +146,8 @@ function get_single_report_page_schema() {
 		'title'      => 'jetpack-premium-analytics-single-report-page',
 		'type'       => 'object',
 		'properties' => array(
-			'id'                => array( 'type' => 'string' ),
-			'entity'            => array(
+			'id'                  => array( 'type' => 'string' ),
+			'entity'              => array(
 				'type'       => array( 'object', 'null' ),
 				'properties' => array(
 					'kind' => array( 'type' => 'string' ),
@@ -155,23 +155,23 @@ function get_single_report_page_schema() {
 					'key'  => array( 'type' => 'string' ),
 				),
 			),
-			'path'              => array( 'type' => 'string' ),
-			'label'             => array( 'type' => 'string' ),
-			'dashboard_section' => array( 'type' => array( 'string', 'null' ) ),
-			'feature'           => array( 'type' => array( 'string', 'null' ) ),
-			'scope_param'       => array( 'type' => 'string' ),
-			'id_pattern'        => array( 'type' => 'string' ),
-			'icon'              => array( 'type' => array( 'string', 'null' ) ),
-			'controls'          => get_single_report_page_controls_schema(),
-			'reports_page'      => array( 'type' => array( 'string', 'null' ) ),
-			'preferences_scope' => array( 'type' => 'string' ),
-			'data_policy'       => Report_Data_Policy::get_schema(),
-			'upsell'            => Report_Data_Policy::get_upsell_schema(),
-			'default_layout'    => array(
+			'path'                => array( 'type' => 'string' ),
+			'label'               => array( 'type' => 'string' ),
+			'dashboard_section'   => array( 'type' => array( 'string', 'null' ) ),
+			'feature'             => array( 'type' => array( 'string', 'null' ) ),
+			'scope_param'         => array( 'type' => 'string' ),
+			'id_pattern'          => array( 'type' => 'string' ),
+			'icon'                => array( 'type' => array( 'string', 'null' ) ),
+			'controls'            => get_single_report_page_controls_schema(),
+			'reports_page'        => array( 'type' => array( 'string', 'null' ) ),
+			'preferences_scope'   => array( 'type' => 'string' ),
+			'data_policy'         => Report_Data_Policy::get_schema(),
+			'data_policy_message' => Report_Data_Policy::get_message_schema(),
+			'default_layout'      => array(
 				'type'  => 'array',
 				'items' => array( 'type' => 'object' ),
 			),
-			'sections'          => array(
+			'sections'            => array(
 				'type'  => 'array',
 				'items' => array(
 					'type'       => 'object',

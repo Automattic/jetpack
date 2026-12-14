@@ -8,7 +8,7 @@
 namespace Automattic\Jetpack\PremiumAnalytics;
 
 /**
- * Resolves the report data policy and the upsell a section or a page declares into what the
+ * Resolves the report data policy and the message a section or a page declares into what the
  * client reads. docs/report-data-policy.md describes the language.
  *
  * @since $$next-version$$
@@ -23,11 +23,11 @@ class Report_Data_Policy {
 	const INTERVALS = array( 'hour', 'day', 'week', 'month', 'quarter', 'year' );
 
 	/**
-	 * The dimensions an upsell may speak for.
+	 * The dimensions a message may speak for.
 	 *
 	 * @var string[]
 	 */
-	const UPSELL_DIMENSIONS = array( 'period', 'intervals' );
+	const MESSAGE_DIMENSIONS = array( 'period', 'intervals' );
 
 	/**
 	 * The date formats of a period value, each with the last day of what it names.
@@ -108,17 +108,17 @@ class Report_Data_Policy {
 	 * @param object|null $surface  The section or page, handed to the callable.
 	 * @return array|null The copy of each dimension that has a description, or null for none.
 	 */
-	public static function resolve_upsell( $declared, $surface = null ) {
-		$upsell = is_callable( $declared ) ? call_user_func( $declared, $surface ) : $declared;
+	public static function resolve_message( $declared, $surface = null ) {
+		$message = is_callable( $declared ) ? call_user_func( $declared, $surface ) : $declared;
 
-		if ( ! is_array( $upsell ) ) {
+		if ( ! is_array( $message ) ) {
 			return null;
 		}
 
 		$resolved = array();
 
-		foreach ( self::UPSELL_DIMENSIONS as $dimension ) {
-			$copy = isset( $upsell[ $dimension ] ) && is_array( $upsell[ $dimension ] ) ? $upsell[ $dimension ] : array();
+		foreach ( self::MESSAGE_DIMENSIONS as $dimension ) {
+			$copy = isset( $message[ $dimension ] ) && is_array( $message[ $dimension ] ) ? $message[ $dimension ] : array();
 
 			if ( ! isset( $copy['description'] ) || ! is_string( $copy['description'] ) || '' === $copy['description'] ) {
 				continue;
@@ -178,13 +178,13 @@ class Report_Data_Policy {
 	}
 
 	/**
-	 * The REST schema of a resolved upsell.
+	 * The REST schema of a resolved message.
 	 *
 	 * @since $$next-version$$
 	 *
 	 * @return array
 	 */
-	public static function get_upsell_schema() {
+	public static function get_message_schema() {
 		$copy = array(
 			'type'       => 'object',
 			'properties' => array(
@@ -196,7 +196,7 @@ class Report_Data_Policy {
 
 		return array(
 			'type'       => array( 'object', 'null' ),
-			'properties' => array_fill_keys( self::UPSELL_DIMENSIONS, $copy ),
+			'properties' => array_fill_keys( self::MESSAGE_DIMENSIONS, $copy ),
 		);
 	}
 
@@ -346,7 +346,7 @@ class Report_Data_Policy {
 	}
 
 	/**
-	 * A URL of an upsell's copy, or an empty string when it declares none it can link to.
+	 * A URL of a message, or an empty string when it declares none it can link to.
 	 *
 	 * @param array  $copy The copy of one dimension.
 	 * @param string $key  The URL's key.
