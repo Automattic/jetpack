@@ -102,7 +102,7 @@ class WPCOM_Users_Plan_Owner_Test extends \WorDBless\BaseTestCase {
 		$this->set_plan_owner( self::OWNER_WPCOM_ID );
 		wp_set_current_user( $this->insert_user( 'viewer', $role ) );
 		$_REQUEST['_ajax_nonce'] = wp_create_nonce( 'wpcom_users_plan_owner' );
-		$_POST['userIds']        = array( (string) $this->owner_id, (string) $this->other_admin_id );
+		$_POST['userIds']        = $this->other_admin_id . ',' . $this->owner_id;
 
 		$this->assertSame( $expects, $this->ajax_response() );
 	}

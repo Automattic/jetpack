@@ -9,8 +9,8 @@
 	const body = new URLSearchParams( {
 		action: 'wpcom_users_plan_owner',
 		_ajax_nonce: wpcomUsersPlanOwner.nonce,
+		userIds: Array.from( rows, row => row.id.replace( 'user-', '' ) ).join( ',' ),
 	} );
-	rows.forEach( row => body.append( 'userIds[]', row.id.replace( 'user-', '' ) ) );
 
 	fetch( wpcomUsersPlanOwner.url, { method: 'POST', credentials: 'same-origin', body } )
 		.then( response => response.json() )

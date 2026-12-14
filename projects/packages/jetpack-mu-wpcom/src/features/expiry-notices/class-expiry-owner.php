@@ -55,9 +55,10 @@ class Expiry_Owner {
 	 * On Atomic the ID comes from the SSO user meta or the connection token;
 	 * null is an admin created on the site itself.
 	 *
-	 * @param int $user_id Site user ID.
+	 * @param int  $user_id        Site user ID.
+	 * @param bool $use_connection Fall back to the Jetpack connection, which can wait on WordPress.com.
 	 */
-	public static function wpcom_id_for_user( int $user_id ): ?int {
+	public static function wpcom_id_for_user( int $user_id, bool $use_connection = true ): ?int {
 		if ( $user_id <= 0 ) {
 			return null;
 		}
@@ -69,6 +70,10 @@ class Expiry_Owner {
 		$wpcom_user_id = get_user_meta( $user_id, 'wpcom_user_id', true );
 		if ( is_numeric( $wpcom_user_id ) && (int) $wpcom_user_id > 0 ) {
 			return (int) $wpcom_user_id;
+		}
+
+		if ( ! $use_connection ) {
+			return null;
 		}
 
 		$user_data = ( new Connection_Manager() )->get_connected_user_data( $user_id );
