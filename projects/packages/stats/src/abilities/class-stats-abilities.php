@@ -2726,13 +2726,15 @@ class Stats_Abilities extends Registrar {
 			);
 		}
 
-		$raw = self::get_wpcom_stats()->get_video_details(
-			$video_id,
-			array(
-				'statType' => 'all',
-				'period'   => $period,
-				'num'      => $num,
-				'date'     => $date,
+		$raw = Post_Access::remove_hidden_posts(
+			self::get_wpcom_stats()->get_video_details(
+				$video_id,
+				array(
+					'statType' => 'all',
+					'period'   => $period,
+					'num'      => $num,
+					'date'     => $date,
+				)
 			)
 		);
 		if ( is_wp_error( $raw ) ) {
