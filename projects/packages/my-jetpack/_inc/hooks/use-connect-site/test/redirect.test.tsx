@@ -99,7 +99,13 @@ describe( 'useConnectSite', () => {
 
 		expect( jest.mocked( useAnalytics )().recordEvent ).toHaveBeenCalledWith(
 			'jetpack_connection_registration_error',
-			{ error_code: 'Error', context: 'my-jetpack', placement: 'product_card' }
+			{
+				error_code: 'Error',
+				context: 'my-jetpack',
+				placement: 'product_card',
+				is_site_connected: false,
+				is_user_connected: false,
+			}
 		);
 	} );
 } );

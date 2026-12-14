@@ -32,9 +32,10 @@ export default function useConnectionErrorTracking(): ConnectionErrorTrackingCal
 	return useCallback(
 		( event, data ) => {
 			if ( event && isJetpackEvent( event ) ) {
-				const status: { isRegistered?: boolean; isUserConnected?: boolean } | undefined = registry
-					.select( CONNECTION_STORE_ID )
-					?.getConnectionStatus?.();
+				const status: { isRegistered?: boolean; isUserConnected?: boolean } | undefined =
+					CONNECTION_STORE_ID
+						? registry.select( CONNECTION_STORE_ID )?.getConnectionStatus?.()
+						: undefined;
 				recordEvent( event, {
 					...( status
 						? {
