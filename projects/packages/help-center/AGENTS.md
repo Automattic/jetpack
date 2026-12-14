@@ -42,7 +42,6 @@ All routes are registered under the `help-center` namespace (`/wp-json/help-cent
 
 | Route                                                 | Method | Controller                  | Proxies to                                    | Description                           |
 | ----------------------------------------------------- | ------ | --------------------------- | --------------------------------------------- | ------------------------------------- |
-| `/ai/agent/{agent_id}`                                | POST   | `AI_Agent`                  | `POST /ai/agent/{agent_id}`                   | Stream a support bot's reply          |
 | `/authenticate/chat`                                  | POST   | `Authenticate`              | `POST /help/authenticate/chat`                | Zendesk/messaging chat auth           |
 | `/cta`                                                | GET    | `CTA`                       | `GET /help/cta`                               | Contextual CTA for the current user   |
 | `/support-availability/email`                         | GET    | `Email_Support_Enabled`     | `GET /help/eligibility/email/mine`            | Check email support eligibility       |
@@ -72,6 +71,7 @@ All routes are registered under the `help-center` namespace (`/wp-json/help-cent
 | `/csat`                                               | POST   | `Ticket_CSAT`               | `POST /help/csat`                             | Submit ticket CSAT rating             |
 | `/ticket/new`                                         | POST   | `Ticket`                    | `POST /help/ticket/new`                       | Create a support ticket               |
 | `/zendesk/user-fields`                                | POST   | `User_Fields`               | `POST /help/zendesk/update-user-fields`       | Update Zendesk user fields            |
+| `/zendesk/classify-chat`                              | POST   | `Classify_Chat`             | `POST /help/zendesk/classify-chat`            | Get classification tags for a chat    |
 
 ## Other Behaviors
 
@@ -79,6 +79,7 @@ All routes are registered under the `help-center` namespace (`/wp-json/help-cent
 - **Admin bar icon**: The `wp-admin` and `wp-admin-disconnected` variants add a Help Center icon to the WordPress admin bar with a notification dot SVG.
 - **Logged-out support**: On support sites, logged-out users see the Help Center.
 - **Disconnected fallback**: When the user is not connected via Jetpack, the Help Center icon links to `wordpress.com/help` instead of opening the in-app experience.
+- **Embedded from WordPress.com (WoA sites only, feature flag `help-center-iframe-popup`, off by default)**: The Help Center runs on a WordPress.com page (`wordpress.com/widgets/help-center/`, built in `wp-calypso/apps/help-center/` with the bundles) instead of in place, so it uses the visitor's own WordPress.com session and none of the REST endpoints above. The site's page loads only a light `*-embed` bundle, which shows that page in a frame, or in a small separate window when the browser keeps WordPress.com's cookies from the frame. The inline `window.helpCenterEmbed` (`url`, `fallbackUrl`, `siteId`, `sectionName`, `strings`) configures it. Users who aren't connected keep the `*-disconnected` link. To test a build of the page or the bundles before it deploys, sync it to a sandbox and sandbox `wordpress.com` and `widgets.wp.com`.
 
 ## Development
 

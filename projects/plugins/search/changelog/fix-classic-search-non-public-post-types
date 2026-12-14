@@ -1,4 +1,0 @@
-Significance: patch
-Type: security
-
-Classic and Inline Search: Only search post types that are searchable when a search is filtered by post type.

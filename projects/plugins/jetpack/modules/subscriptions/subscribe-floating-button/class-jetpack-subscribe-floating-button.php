@@ -6,6 +6,8 @@
  * @since 14.0
  */
 
+use Automattic\Jetpack\Status;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
@@ -155,6 +157,11 @@ class Jetpack_Subscribe_Floating_Button {
 	public function should_user_see_floating_button() {
 		// Only show when viewing frontend.
 		if ( is_admin() ) {
+			return false;
+		}
+
+		// Don't show on private sites.
+		if ( ( new Status() )->is_private_site() ) {
 			return false;
 		}
 

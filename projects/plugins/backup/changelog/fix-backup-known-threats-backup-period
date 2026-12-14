@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Show the known-threats warning in the backup details and on the restore screen. Before, it only appeared when a restore point was exactly the start of its backup.

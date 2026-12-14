@@ -100,7 +100,7 @@
 			"link-template": "https://github.com/Automattic/jetpack-mu-wpcom/compare/v${old}...v${new}"
 		},
 		"branch-alias": {
-			"dev-trunk": "6.11.x-dev"
+			"dev-trunk": "6.12.x-dev"
 		},
 		"textdomain": "jetpack-mu-wpcom",
 		"version-constants": {
