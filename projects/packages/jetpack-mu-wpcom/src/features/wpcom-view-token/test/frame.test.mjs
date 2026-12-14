@@ -121,6 +121,34 @@ describe( 'frame.js', () => {
 		assert.ok( ! window.document.documentElement.outerHTML.includes( TOKEN ) );
 	} );
 
+	it( 'leaves a jump within the page to the browser, an empty fragment included', () => {
+		const { assigned, click } = frame( {
+			body: '<a id="empty" href="#">Top</a><a id="named" href="#top">Top</a>',
+		} );
+		click( 'empty' );
+		click( 'named' );
+		assert.deepEqual( assigned, [] );
+	} );
+
+	it( 'submits a padded method as GET, as the browser does', () => {
+		const { window } = frame( {
+			body:
+				'<form id="padded" method=" post " action="/search/"></form>' +
+				'<form id="post" method="POST" action="/search/"></form>',
+		} );
+		const submit = id => {
+			const form = window.document.getElementById( id );
+			form.dispatchEvent( new window.Event( 'submit', { bubbles: true, cancelable: true } ) );
+			return form;
+		};
+		const padded = submit( 'padded' );
+		assert.equal( padded.querySelector( 'input[name="wpcom_view_token"]' ).value, TOKEN );
+		assert.equal( padded.getAttribute( 'action' ), '/search/' );
+		const post = submit( 'post' );
+		assert.equal( post.querySelector( 'input' ), null );
+		assert.equal( post.getAttribute( 'action' ), `${ SITE }/search/?wpcom_view_token=${ TOKEN }` );
+	} );
+
 	it( 'puts a renewed token on later links, and ignores one that is not a JWT', () => {
 		const { assigned, receive, click } = frame( { body: '<a id="link" href="/about/">About</a>' } );
 		receive( APP, { type: 'init' } );

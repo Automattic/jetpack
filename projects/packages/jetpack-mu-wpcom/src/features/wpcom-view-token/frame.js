@@ -200,7 +200,7 @@
 				inSite &&
 				url.pathname === location.pathname &&
 				url.search === location.search &&
-				url.hash
+				url.href.includes( '#' )
 			) {
 				return;
 			}
@@ -256,8 +256,8 @@
 		if ( action.origin !== location.origin || isExcludedUrl( action ) ) {
 			return;
 		}
-		// An empty or unknown method submits as GET; a dialog form doesn't navigate.
-		const declared = ( effective( 'method' ) || '' ).trim().toLowerCase();
+		// An empty, unknown or padded method submits as GET (browsers don't trim it); a dialog form doesn't navigate.
+		const declared = ( effective( 'method' ) || '' ).toLowerCase();
 		if ( declared === 'dialog' ) {
 			return;
 		}
