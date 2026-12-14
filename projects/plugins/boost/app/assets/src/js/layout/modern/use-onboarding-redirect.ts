@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useGettingStarted } from '$lib/stores/getting-started';
-import { navigateTo, subpageUrl } from '$lib/modern/routes';
+import { navigateOnBoostPage, resolveRoute, subpageUrl } from '$lib/modern/routes';
 import type { ModernRoute } from '$lib/modern/routes';
 
 /**
@@ -30,7 +30,10 @@ export function useOnboardingRedirect( route: ModernRoute ): boolean {
 
 	useEffect( () => {
 		if ( redirecting ) {
-			navigateTo( subpageUrl( 'getting-started' ), { replace: true } );
+			return navigateOnBoostPage( () => subpageUrl( 'getting-started' ), {
+				replace: true,
+				stillWants: () => requiresOnboarding( resolveRoute().route ),
+			} );
 		}
 	}, [ redirecting ] );
 

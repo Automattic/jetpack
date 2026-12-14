@@ -69,12 +69,13 @@ function jetpack_spotify_shortcode( $atts = array(), $content = '' ) {
 			return sprintf(
 				'<iframe src="%1$s" height="%2$s" width="%3$s"></iframe>',
 				esc_url( $embed_url ),
-				esc_attr( $atts['height'] ),
-				esc_attr( $atts['width'] )
+				esc_attr( $atts['height'] ), // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
+				esc_attr( $atts['width'] ) // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 			);
 		}
 	}
 
+	// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 	return '<iframe src="' . esc_url( $embed_url ) . '" style="display:block; margin:0 auto; width:' . esc_attr( $atts['width'] ) . 'px; height:' . esc_attr( $atts['height'] ) . 'px;" frameborder="0" allowtransparency="true" loading="lazy"></iframe>';
 }
 

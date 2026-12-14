@@ -2,13 +2,14 @@
 /**
  * Tests for the Jetpack AI admin page script data.
  *
- * The Overview and AI Features views are public on self-hosted sites, gated on
- * Atomic, and remain filterable by the host.
+ * The AI features section is public on self-hosted sites, gated on Atomic, and
+ * remains filterable by the host.
  *
  * @package automattic/jetpack
  */
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -147,6 +148,22 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 			'product_name'  => 'Jetpack AI Assistant',
 			'expiry_status' => 'active',
 			'expiry_date'   => '2027-03-15T00:00:00+00:00',
+		);
+	}
+
+	/**
+	 * A WordPress.com Business plan alongside a Jetpack AI subscription.
+	 *
+	 * @return object[]
+	 */
+	private function business_site_purchases() {
+		return array(
+			$this->jetpack_ai_purchase(),
+			(object) array(
+				'product_slug'  => 'business-bundle',
+				'product_name'  => 'WordPress.com Business',
+				'expiry_status' => 'active',
+			),
 		);
 	}
 
@@ -290,7 +307,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The Overview and AI Features views render publicly on self-hosted sites.
+	 * The AI features section renders publicly on self-hosted sites.
 	 */
 	public function test_features_view_flag_is_on_for_self_hosted_site() {
 		$this->given_woa( false );
@@ -519,6 +536,8 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 		$this->assertSame( '', $settings['userConnectionUrl'] );
 		$this->assertSame( '', $settings['manageUrl'] );
 		$this->assertFalse( $settings['canConnectSite'] );
+		$this->assertTrue( $settings['isSelfHosted'] );
+		$this->assertSame( Redirect::get_url( 'jetpack-ai-hub-upgrade' ), $settings['upgradeUrl'] );
 	}
 
 	/**
@@ -570,7 +589,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Internal self-hosted requests still present the views as public UI.
+	 * Internal self-hosted requests still present the AI features section as public UI.
 	 */
 	public function test_self_hosted_internal_request_has_no_a12s_badge() {
 		$this->given_woa( false );
@@ -584,7 +603,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The views remain hidden from an ordinary Atomic request.
+	 * The AI features section stays hidden from an ordinary Atomic request.
 	 */
 	public function test_features_view_flag_is_off_for_ordinary_woa_site() {
 		$this->given_woa( true );
@@ -597,7 +616,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * VIP sites get the views like any other self-hosted site.
+	 * VIP sites get the AI features section like any other self-hosted site.
 	 */
 	public function test_features_view_flag_is_on_for_vip_site() {
 		$this->given_woa( false );
@@ -610,7 +629,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The views remain hidden from Simple sites, including internal requests.
+	 * The AI features section stays hidden from Simple sites, including internal requests.
 	 */
 	public function test_features_view_flag_is_off_for_simple_site() {
 		$this->given_simple_site();
@@ -622,6 +641,56 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 		$this->assertFalse( $settings['showFeaturesView'] );
 		$this->assertFalse( $settings['showA12sBadge'] );
 		$this->assertTrue( $settings['isTest'] );
+	}
+
+	/**
+	 * The upgrade URL follows the host.
+	 *
+	 * @dataProvider data_upgrade_url
+	 *
+	 * @param string $host     Host to simulate.
+	 * @param string $expected Redirect source the URL should use.
+	 */
+	#[DataProvider( 'data_upgrade_url' )]
+	public function test_upgrade_url_follows_the_host( $host, $expected ) {
+		if ( 'simple' === $host ) {
+			$this->given_simple_site();
+		}
+		$this->given_woa( 'woa' === $host );
+
+		$settings = $this->get_injected_settings();
+
+		$this->assertSame( Redirect::get_url( $expected ), $settings['upgradeUrl'] );
+	}
+
+	/**
+	 * The upgrade URL and the page's wording read the same host answer.
+	 */
+	public function test_upgrade_url_follows_a_filtered_host() {
+		$as_wpcom = static function ( $config ) {
+			$config['isSelfHosted'] = false;
+			return $config;
+		};
+		add_filter( 'jetpack_ai_admin_config', $as_wpcom );
+
+		$settings = $this->get_injected_settings();
+
+		remove_filter( 'jetpack_ai_admin_config', $as_wpcom );
+		$this->assertFalse( $settings['isSelfHosted'] );
+		$this->assertSame( Redirect::get_url( 'jetpack-ai-hub-upgrade-wpcom' ), $settings['upgradeUrl'] );
+	}
+
+	/**
+	 * Hosts for test_upgrade_url_follows_the_host.
+	 *
+	 * @return array[]
+	 */
+	public static function data_upgrade_url() {
+		return array(
+			'simple'      => array( 'simple', 'jetpack-ai-hub-upgrade-wpcom' ),
+			'woa'         => array( 'woa', 'jetpack-ai-hub-upgrade-wpcom' ),
+			'self-hosted' => array( 'self-hosted', 'jetpack-ai-hub-upgrade' ),
+		);
 	}
 
 	/**
@@ -640,7 +709,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Hosts retain final control over the views.
+	 * Hosts retain final control over the AI features section.
 	 */
 	public function test_features_view_flag_can_be_filtered_by_the_host() {
 		$this->given_woa( false );
@@ -656,7 +725,6 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 		$settings = $this->get_injected_settings();
 
 		$this->assertFalse( $settings['showFeaturesView'] );
-		$this->assertSame( '', $settings['planName'] );
 	}
 
 	/**
@@ -1072,27 +1140,35 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * A WordPress.com site names its own plan, never the Jetpack purchase that
-	 * happens to grant AI.
+	 * An Atomic site names its own plan, never the Jetpack purchase that happens
+	 * to grant AI, whether or not it shows the AI features section.
+	 *
+	 * @dataProvider woa_request_cases
+	 *
+	 * @param bool $is_proxied Whether the request is internal and proxied.
 	 */
-	public function test_wpcom_site_shows_its_own_plan() {
-		$_SERVER['A8C_PROXIED_REQUEST'] = '1';
+	#[DataProvider( 'woa_request_cases' )]
+	public function test_wpcom_site_shows_its_own_plan( $is_proxied ) {
+		if ( $is_proxied ) {
+			$_SERVER['A8C_PROXIED_REQUEST'] = '1';
+		}
 		$this->given_woa( true );
-		$this->given_site(
-			array(
-				$this->jetpack_ai_purchase(),
-				(object) array(
-					'product_slug'  => 'business-bundle',
-					'product_name'  => 'WordPress.com Business',
-					'expiry_status' => 'active',
-				),
-			),
-			'business-bundle'
-		);
+		$this->given_site( $this->business_site_purchases(), 'business-bundle' );
 
 		$settings = $this->get_injected_settings();
 
+		$this->assertSame( $is_proxied, $settings['showFeaturesView'] );
 		$this->assertSame( 'Business', $settings['planName'] );
+	}
+
+	/**
+	 * @return array Whether the Atomic request is internal and proxied.
+	 */
+	public static function woa_request_cases() {
+		return array(
+			'internal testing' => array( true ),
+			'ordinary'         => array( false ),
+		);
 	}
 
 	/**
@@ -1155,15 +1231,16 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Atomic skips the plan lookup while the views remain gated.
+	 * Simple sites skip the plan lookup.
 	 */
-	public function test_plan_name_is_absent_on_ordinary_woa_site() {
-		$this->given_woa( true );
-		$this->given_site( array( $this->jetpack_ai_purchase() ) );
+	public function test_plan_name_is_not_looked_up_on_simple_site() {
+		$this->given_simple_site();
+		$this->given_woa( false );
+		$this->given_site( $this->business_site_purchases(), 'business-bundle' );
 
 		$settings = $this->get_injected_settings();
 
-		$this->assertSame( '', $settings['planName'] );
+		$this->assertNull( $settings['planName'] );
 	}
 
 	/**

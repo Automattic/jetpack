@@ -1,4 +1,4 @@
-import { SVG, G } from '@wordpress/components';
+import { SVG, G } from '@wordpress/primitives';
 import PaidSymbol from '../paid-symbol';
 import renderPaidIcon from '../render-paid-icon';
 

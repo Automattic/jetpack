@@ -88,7 +88,7 @@ class Protected_Owner_Test extends TestCase {
 		remove_all_filters( 'jetpack_connection_ownership_transferable' );
 		remove_all_filters( 'jetpack_offline_mode' );
 		remove_all_filters( 'jetpack_disconnect_cap' );
-		foreach ( array( 'ATOMIC_SITE_ID', 'ATOMIC_CLIENT_ID', 'WPCOMSH__PLUGIN_FILE' ) as $constant ) {
+		foreach ( array( 'ATOMIC_SITE_ID', 'ATOMIC_CLIENT_ID', 'WPCOMSH__PLUGIN_FILE', 'WPCOM_IS_VIP_ENV' ) as $constant ) {
 			Constants::clear_single_constant( $constant );
 		}
 		StatusCache::clear();
@@ -503,6 +503,11 @@ class Protected_Owner_Test extends TestCase {
 					Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
 					Constants::set_constant( 'ATOMIC_CLIENT_ID', 1 );
 					Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', 'wpcomsh.php' );
+				},
+			),
+			'VIP'                       => array(
+				static function () {
+					Constants::set_constant( 'WPCOM_IS_VIP_ENV', true );
 				},
 			),
 			'locked to another account' => array(
