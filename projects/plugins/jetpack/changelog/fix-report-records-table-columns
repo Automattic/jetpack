@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-Premium Analytics: Keep titles wide in the report records table.
+Premium Analytics: Use DataViews' native title ellipsis instead of wrapping.
