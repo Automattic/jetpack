@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Premium Analytics: Read the internal packages from source again, so a story never runs a stale build.

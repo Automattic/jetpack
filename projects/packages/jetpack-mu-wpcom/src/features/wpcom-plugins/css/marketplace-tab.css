@@ -2,7 +2,8 @@
  * Marketplace cards on Add Plugins, on the tab and in search results.
  *
  * The cards are core's `.plugin-card`, laid out by core's CSS. This styles the
- * label and price in each card's bottom strip, and the search form by the tabs.
+ * label and price in each card's bottom strip, the same price and button in
+ * each card's details modal, and the search form by the tabs.
  */
 
 .wpcom-marketplace-card__headline,
@@ -103,6 +104,18 @@
 	inline-size: min(290px, 100% - 180px);
 }
 
+/* Under the card's buttons, for an included install that did not finish. */
+.plugin-card .wpcom-marketplace-card__message {
+	clear: both;
+	margin: 8px 0 0;
+	color: #50575e;
+	font-size: 13px;
+}
+
+.plugin-card .wpcom-marketplace-card__message[role="alert"] {
+	color: #d63638;
+}
+
 /* Core's "required" heading, hidden until the card script swaps in ours. */
 .plugin-card:has(.wpcom-marketplace-strip[data-requires-label]) .plugin-dependencies-explainer-text {
 	visibility: hidden;
@@ -137,8 +150,12 @@
 	}
 }
 
-/* "Upgrade and purchase" wraps where it doesn't fit, as on narrow phones. */
-.plugin-card .plugin-action-buttons .button.wpcom-marketplace-card__upgrade {
+/*
+ * "Upgrade and purchase", and "Installing…" with its spinner, wrap where they
+ * don't fit, as on narrow phones.
+ */
+.plugin-card .plugin-action-buttons .button.wpcom-marketplace-card__upgrade,
+.plugin-card .plugin-action-buttons .button.wpcom-marketplace-card__include.updating-message {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -193,4 +210,29 @@
 		inset-block-start: 100%;
 		inset-inline-end: 0;
 	}
+}
+
+/*
+ * The details modal's footer, which core sizes for one button: the price at
+ * the start, the button at the end.
+ */
+.wpcom-marketplace-details {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	block-size: 100%;
+}
+
+.wpcom-marketplace-details__price {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 8px;
+}
+
+/* Core's bottom margin would push the button past the footer's 40px. */
+#plugin-information-footer .wpcom-marketplace-details .button {
+	flex-shrink: 0;
+	margin-block-end: 0;
 }

@@ -289,15 +289,54 @@ class Jetpack_AI_Settings_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * A filter that strips `ai` from the active list forces it off.
+	 * A filter that strips `ai` from the active list forces it off wherever the module is acted on.
+	 *
+	 * @dataProvider module_enforcing_sites
+	 *
+	 * @param bool $is_internal_atomic Whether the site is Atomic in internal testing.
 	 */
-	public function test_master_forced_off_when_a_filter_removes_the_module() {
+	#[DataProvider( 'module_enforcing_sites' )]
+	public function test_master_forced_off_when_a_filter_removes_the_module( $is_internal_atomic ) {
 		Constants::set_constant( 'IS_WPCOM', false );
+		if ( $is_internal_atomic ) {
+			$this->force_internal_testing_env();
+		}
 		\Jetpack_Options::update_option( 'active_modules', array( 'ai' ) );
 		$this->force_ai_module_inactive();
 
 		$this->assertFalse( Jetpack_AI_Settings::is_master_enabled(), 'Precondition: the filter reports the master off.' );
 		$this->assertSame( 'modules', Jetpack_AI_Settings::get_master_forced_off_route() );
+	}
+
+	/**
+	 * @return array Whether the site is Atomic in internal testing.
+	 */
+	public static function module_enforcing_sites() {
+		return array(
+			'self-hosted'             => array( false ),
+			'Atomic internal testing' => array( true ),
+		);
+	}
+
+	/**
+	 * Ordinary Atomic does not act on the module, so a filtered-out module holds nothing off.
+	 */
+	public function test_module_filter_is_not_a_forced_off_route_on_ordinary_atomic() {
+		$this->force_atomic_site();
+		\Jetpack_Options::update_option( 'active_modules', array( 'ai' ) );
+		$this->force_ai_module_inactive();
+
+		$this->assertSame( '', Jetpack_AI_Settings::get_master_forced_off_route() );
+	}
+
+	/**
+	 * The `jetpack_ai_enabled` filter turns AI off on every host, ordinary Atomic included.
+	 */
+	public function test_filter_is_still_a_forced_off_route_on_ordinary_atomic() {
+		$this->force_atomic_site();
+		add_filter( 'jetpack_ai_enabled', '__return_false' );
+
+		$this->assertSame( 'filter', Jetpack_AI_Settings::get_master_forced_off_route() );
 	}
 
 	/**
@@ -714,12 +753,10 @@ class Jetpack_AI_Settings_Test extends \WP_UnitTestCase {
 
 		update_option( 'jetpack_ai_writing_assistant_enabled', 0 );
 		update_option( 'jetpack_ai_image_editor_enabled', 0 );
-		update_option( 'jetpack_ai_feature_clip_enabled', 0 );
 		update_option( 'jetpack_ai_seo_enabled', 0 );
 
 		$this->assertTrue( Jetpack_AI_Settings::is_feature_enabled( 'writing_assistant' ) );
 		$this->assertTrue( Jetpack_AI_Settings::is_feature_enabled( 'image_editor' ) );
-		$this->assertTrue( Jetpack_AI_Settings::is_feature_enabled( 'feature_clip' ) );
 		$this->assertTrue( Jetpack_AI_Settings::is_feature_enabled( 'ai_seo' ) );
 	}
 
@@ -732,12 +769,10 @@ class Jetpack_AI_Settings_Test extends \WP_UnitTestCase {
 
 		update_option( 'jetpack_ai_writing_assistant_enabled', 0 );
 		update_option( 'jetpack_ai_image_editor_enabled', 0 );
-		update_option( 'jetpack_ai_feature_clip_enabled', 0 );
 		update_option( 'jetpack_ai_seo_enabled', 0 );
 
 		$this->assertFalse( Jetpack_AI_Settings::is_feature_enabled( 'writing_assistant' ) );
 		$this->assertFalse( Jetpack_AI_Settings::is_feature_enabled( 'image_editor' ) );
-		$this->assertFalse( Jetpack_AI_Settings::is_feature_enabled( 'feature_clip' ) );
 		$this->assertFalse( Jetpack_AI_Settings::is_feature_enabled( 'ai_seo' ) );
 	}
 

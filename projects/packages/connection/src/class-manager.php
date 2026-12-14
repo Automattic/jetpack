@@ -2226,15 +2226,19 @@ class Manager {
 	 * Whether the current user may change the connection owner, connecting first if they aren't.
 	 *
 	 * Ignores the user's connection, which each screen checks: connecting gives a locked site back
-	 * to its protected owner. Atomic is refused only here until CONNECT-599.
+	 * to its protected owner. Atomic is refused only here until CONNECT-599, and VIP because its
+	 * Connection Pilot manages the owner.
 	 *
 	 * @since 9.20.0
 	 *
 	 * @return bool
 	 */
 	public function current_user_may_change_owner() {
+		$host = new Host();
+
 		return current_user_can( 'jetpack_connect' )
-			&& ! ( new Host() )->is_woa_site()
+			&& ! $host->is_woa_site()
+			&& ! $host->is_vip_site()
 			&& ( $this->is_ownership_transferable() || $this->current_user_holds_anchor() );
 	}
 

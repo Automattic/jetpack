@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-WooCommerce Analytics: Sync order dates with the site's UTC offset on that date, not today's, so dates across a daylight saving change keep their local time.

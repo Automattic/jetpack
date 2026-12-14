@@ -54,6 +54,15 @@ class Admin_Bar {
 	const SEVEN_DAY_CHART_FLAG = 'jetpack-stats-admin-bar-seven-day-chart';
 
 	/**
+	 * Meta key on the 7-day chart node holding its `days` and Traffic `url`.
+	 *
+	 * Do not rename: the WordPress.com omnibar reads this literal key.
+	 *
+	 * @var string
+	 */
+	const SEVEN_DAY_CHART_META = 'jetpack_stats_chart';
+
+	/**
 	 * How many days the chart shows, ending today.
 	 *
 	 * @var int
@@ -61,11 +70,43 @@ class Admin_Bar {
 	const SEVEN_DAY_CHART_DAYS = 7;
 
 	/**
+	 * Whether init_seven_day_chart() started the chart, so the host supplies its visits instead of the browser fetching them.
+	 *
+	 * @var bool
+	 */
+	private static $host_supplies_visits = false;
+
+	/**
+	 * The visits the host supplied, by blog ID, so it is asked once per request.
+	 *
+	 * @var array<int, array{views: int[], visitors: int[]}|null>
+	 */
+	private static $preloaded_visits = array();
+
+	/**
 	 * Register the hooks.
 	 *
 	 * @return void
 	 */
 	public static function init() {
+		self::$host_supplies_visits = false;
+		self::$preloaded_visits     = array();
+		self::register_feature_flag();
+
+		add_action( 'admin_bar_menu', array( __CLASS__, 'maybe_add_chart_node' ), 100 );
+		add_action( 'admin_bar_init', array( __CLASS__, 'maybe_add_chart' ) );
+		add_action( 'wp_before_admin_bar_render', array( __CLASS__, 'add_site_menu_link' ) );
+		add_action( 'admin_init', array( __CLASS__, 'maybe_serve_chart' ), 1 );
+		add_action( 'admin_post_' . self::CHART_ACTION, array( __CLASS__, 'serve_chart' ) );
+		add_filter( 'pre_option_db_version', array( __CLASS__, 'ignore_db_version' ) );
+	}
+
+	/**
+	 * Register the 7-day chart's feature flag.
+	 *
+	 * @return void
+	 */
+	private static function register_feature_flag() {
 		Feature_Flags::register(
 			self::SEVEN_DAY_CHART_FLAG,
 			array(
@@ -74,13 +115,63 @@ class Admin_Bar {
 				'owner'       => 'jetpack-stats',
 			)
 		);
+	}
 
-		add_action( 'admin_bar_menu', array( __CLASS__, 'maybe_add_chart_node' ), 100 );
-		add_action( 'admin_bar_init', array( __CLASS__, 'maybe_add_chart' ) );
-		add_action( 'wp_before_admin_bar_render', array( __CLASS__, 'add_site_menu_link' ) );
-		add_action( 'admin_init', array( __CLASS__, 'maybe_serve_chart' ), 1 );
-		add_action( 'admin_post_' . self::CHART_ACTION, array( __CLASS__, 'serve_chart' ) );
-		add_filter( 'pre_option_db_version', array( __CLASS__, 'ignore_db_version' ) );
+	/**
+	 * Register only the 7-day chart, for hosts that draw their own 48-hour chart, like WordPress.com Simple.
+	 *
+	 * It shows only while the host supplies valid visits on the `jetpack_stats_admin_bar_seven_day_visits` filter.
+	 *
+	 * @since 0.42.0
+	 *
+	 * @return void
+	 */
+	public static function init_seven_day_chart() {
+		self::$host_supplies_visits = true;
+		self::$preloaded_visits     = array();
+		self::register_feature_flag();
+
+		add_action( 'admin_bar_menu', array( __CLASS__, 'maybe_add_seven_day_chart_node' ), 100 );
+		add_action( 'admin_bar_init', array( __CLASS__, 'maybe_add_seven_day_chart' ) );
+	}
+
+	/**
+	 * Add the 7-day chart node when the current user gets it.
+	 *
+	 * @since 0.42.0
+	 *
+	 * @param \WP_Admin_Bar $wp_admin_bar The admin bar.
+	 * @return void
+	 */
+	public static function maybe_add_seven_day_chart_node( $wp_admin_bar ) {
+		if ( self::shows_seven_day_chart() ) {
+			self::add_chart_node( $wp_admin_bar );
+		}
+	}
+
+	/**
+	 * Enqueue the 7-day chart when the current user gets it.
+	 *
+	 * @since 0.42.0
+	 *
+	 * @return void
+	 */
+	public static function maybe_add_seven_day_chart() {
+		if ( self::shows_seven_day_chart() ) {
+			self::maybe_add_chart();
+		}
+	}
+
+	/**
+	 * Whether the current user gets the 7-day chart, so a host that draws its own chart knows when to step aside.
+	 *
+	 * @since 0.42.0
+	 *
+	 * @return bool
+	 */
+	public static function shows_seven_day_chart() {
+		// The capability goes first, so the host is not asked for visits a user cannot see.
+		return self::can_see_chart() && self::use_seven_day_chart();
 	}
 
 	/**
@@ -93,12 +184,14 @@ class Admin_Bar {
 	}
 
 	/**
-	 * Whether the admin bar shows the 7-day chart instead of the 48-hour image.
+	 * Whether the admin bar uses the 7-day chart instead of the 48-hour image, whoever the user is.
 	 *
 	 * @return bool
 	 */
 	private static function use_seven_day_chart() {
-		return Feature_Flags::is_enabled( self::SEVEN_DAY_CHART_FLAG );
+		// Without valid visits from a host that started only this chart, the host keeps its own 48-hour chart.
+		return Feature_Flags::is_enabled( self::SEVEN_DAY_CHART_FLAG )
+			&& ( ! self::$host_supplies_visits || null !== self::get_preloaded_visits() );
 	}
 
 	/**
@@ -116,12 +209,13 @@ class Admin_Bar {
 	}
 
 	/**
-	 * Add the views chart styles to the admin bar stylesheet when the current user should see the chart.
+	 * Add the 7-day chart's script, or the 48-hour image styles, when the current user should see the chart.
 	 *
 	 * @return void
 	 */
 	public static function maybe_add_chart() {
-		if ( ! self::can_see_chart() ) {
+		// A REST request, like the admin-bar endpoint, renders no page to run the script or style.
+		if ( ! self::can_see_chart() || Constants::is_true( 'REST_REQUEST' ) ) {
 			return;
 		}
 
@@ -148,15 +242,20 @@ class Admin_Bar {
 	 */
 	public static function add_chart_node( $wp_admin_bar ) {
 		if ( self::use_seven_day_chart() ) {
+			$traffic_url = self::get_seven_day_traffic_url();
 			$wp_admin_bar->add_menu(
 				array(
 					'id'    => 'stats',
 					'href'  => self::get_dashboard_url(),
 					'title' => '<span id="jetpack-stats-admin-bar-chart" class="jp-stats-admin-bar-chart" aria-hidden="true"></span><span class="jp-stats-admin-bar-label">' . esc_html__( 'Stats', 'jetpack-stats-admin' ) . '</span>',
 					'meta'  => array(
-						'menu_title' => __( 'Stats', 'jetpack-stats-admin' ),
-						'class'      => 'menupop',
-						'html'       => self::get_seven_day_panel_html(),
+						'menu_title'               => __( 'Stats', 'jetpack-stats-admin' ),
+						'class'                    => 'menupop',
+						'html'                     => self::get_seven_day_panel_html( $traffic_url ),
+						self::SEVEN_DAY_CHART_META => array(
+							'days' => self::SEVEN_DAY_CHART_DAYS,
+							'url'  => $traffic_url,
+						),
 					),
 				)
 			);
@@ -182,9 +281,10 @@ class Admin_Bar {
 	/**
 	 * The hover panel of the 7-day chart. The script fills in the bars and totals once stats load.
 	 *
+	 * @param string $traffic_url The Stats Traffic link for the same 7 days.
 	 * @return string
 	 */
-	private static function get_seven_day_panel_html() {
+	private static function get_seven_day_panel_html( $traffic_url ) {
 		$metric = static function ( $key, $label ) {
 			return sprintf( '<div class="jp-stats-admin-bar-panel__metric"><dt>%s</dt><dd data-metric="%s">–</dd></div>', esc_html( $label ), esc_attr( $key ) );
 		};
@@ -204,7 +304,7 @@ class Admin_Bar {
 			. '</dl>'
 			. '<p class="jp-stats-admin-bar-panel__error" hidden>' . esc_html__( 'Stats are unavailable right now.', 'jetpack-stats-admin' ) . '</p>'
 			. '</div>'
-			. '<ul class="ab-submenu jp-stats-admin-bar-panel__footer"><li><a class="ab-item" href="' . esc_url( self::get_seven_day_traffic_url() ) . '">' . esc_html__( 'View all stats', 'jetpack-stats-admin' ) . '</a></li></ul>'
+			. '<ul class="ab-submenu jp-stats-admin-bar-panel__footer"><li><a class="ab-item" href="' . esc_url( $traffic_url ) . '">' . esc_html__( 'View all stats', 'jetpack-stats-admin' ) . '</a></li></ul>'
 			. '</div>';
 	}
 
@@ -251,24 +351,83 @@ class Admin_Bar {
 			)
 		);
 
-		$config = array(
-			'restUrl' => add_query_arg(
+		$config = array( 'days' => self::SEVEN_DAY_CHART_DAYS );
+		$visits = self::get_preloaded_visits();
+		if ( null !== $visits ) {
+			$config['visits'] = $visits;
+		} else {
+			$config['restUrl'] = add_query_arg(
 				array(
 					'unit'        => 'day',
 					'quantity'    => self::SEVEN_DAY_CHART_DAYS,
 					'stat_fields' => 'views,visitors',
 				),
 				rest_url( 'jetpack/v4/stats-app/sites/' . (int) \Jetpack_Options::get_option( 'id' ) . '/stats/visits' )
-			),
-			'nonce'   => wp_create_nonce( 'wp_rest' ),
-			'days'    => self::SEVEN_DAY_CHART_DAYS,
-		);
+			);
+			$config['nonce']   = wp_create_nonce( 'wp_rest' );
+		}
 
 		wp_add_inline_script(
 			self::SCRIPT_HANDLE,
 			'window.jetpackStatsAdminBar = ' . wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP ) . ';',
 			'before'
 		);
+	}
+
+	/**
+	 * The daily views and visitors a host that started only the 7-day chart supplies with the page, or null.
+	 *
+	 * @return array{views: int[], visitors: int[]}|null
+	 */
+	private static function get_preloaded_visits() {
+		// Other sites fetch the visits in the browser, so only a host's own start asks it.
+		if ( ! self::$host_supplies_visits ) {
+			return null;
+		}
+
+		$blog_id = get_current_blog_id();
+		if ( ! array_key_exists( $blog_id, self::$preloaded_visits ) ) {
+			self::$preloaded_visits[ $blog_id ] = self::read_host_visits();
+		}
+
+		return self::$preloaded_visits[ $blog_id ];
+	}
+
+	/**
+	 * Ask the host for the visits, keeping them only when every day has a count.
+	 *
+	 * @return array{views: int[], visitors: int[]}|null
+	 */
+	private static function read_host_visits() {
+		/**
+		 * Supply the 7-day chart's daily views and visitors, one value per day oldest first, for a host that started only that chart.
+		 *
+		 * WordPress.com Simple uses it, since its pages cannot reach the stats REST route.
+		 * Longer lists keep their last days; a short list or a negative or non-numeric count is ignored, and the host keeps its own chart.
+		 *
+		 * @since 0.42.0
+		 *
+		 * @param array{views: int[], visitors: int[]}|null $visits Null, which keeps the host's own chart.
+		 * @param int                                        $days   How many days the chart shows, ending today.
+		 */
+		$visits = apply_filters( 'jetpack_stats_admin_bar_seven_day_visits', null, self::SEVEN_DAY_CHART_DAYS );
+		if ( ! is_array( $visits ) ) {
+			return null;
+		}
+
+		$column   = static function ( $values ) {
+			$values = is_array( $values ) ? array_slice( array_values( $values ), -self::SEVEN_DAY_CHART_DAYS ) : array();
+			foreach ( $values as $value ) {
+				if ( ! is_numeric( $value ) || $value < 0 ) {
+					return null;
+				}
+			}
+			return count( $values ) === self::SEVEN_DAY_CHART_DAYS ? array_map( 'intval', $values ) : null;
+		};
+		$views    = $column( $visits['views'] ?? null );
+		$visitors = $column( $visits['visitors'] ?? null );
+
+		return null === $views || null === $visitors ? null : compact( 'views', 'visitors' );
 	}
 
 	/**
