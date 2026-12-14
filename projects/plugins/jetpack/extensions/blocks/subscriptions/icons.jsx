@@ -1,4 +1,4 @@
-import { Path, SVG } from '@wordpress/components';
+import { Path, SVG } from '@wordpress/primitives';
 
 export const SendIcon = () => (
 	<SVG width="24" height="24" viewBox="0 0 24 24">

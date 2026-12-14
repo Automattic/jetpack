@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Report data policy: Let a dashboard section or a report page declare one when it registers.

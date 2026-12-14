@@ -2658,6 +2658,9 @@ class Manager {
 		}
 
 		$tracking_data = array();
+		if ( isset( self::$extra_register_params['from'] ) ) {
+			$tracking_data['from'] = self::$extra_register_params['from'];
+		}
 
 		if ( null !== $this->get_plugin_slug() ) {
 			$tracking_data['plugin_slug'] = $this->get_plugin_slug();

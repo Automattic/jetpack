@@ -6,7 +6,6 @@ import type { CheckboxCardProps } from '../types.ts';
 
 const renderCard = ( props: Partial< CheckboxCardProps > = {} ) => {
 	const onChange = jest.fn();
-	const onPreviewClick = jest.fn();
 	render(
 		<CheckboxCard
 			id="placement-after-content"
@@ -15,11 +14,10 @@ const renderCard = ( props: Partial< CheckboxCardProps > = {} ) => {
 			illustration={ <span>Wireframe</span> }
 			checked={ false }
 			onChange={ onChange }
-			onPreviewClick={ onPreviewClick }
 			{ ...props }
 		/>
 	);
-	return { onChange, onPreviewClick };
+	return { onChange };
 };
 
 describe( 'CheckboxCard', () => {
@@ -42,7 +40,7 @@ describe( 'CheckboxCard', () => {
 		expect( onChange ).toHaveBeenCalledWith( 'after_content', next );
 	} );
 
-	// Catches the title moving inside the label, where a click meant for the link toggles the card.
+	// Catches the title moving inside the label, where a click meant for a link toggles the card.
 	it( 'does not toggle when the title is clicked', async () => {
 		const { onChange } = renderCard();
 
@@ -51,23 +49,10 @@ describe( 'CheckboxCard', () => {
 		expect( onChange ).not.toHaveBeenCalled();
 	} );
 
-	// Catches the link rendering without a `previewUrl`, or going missing when one is passed.
-	it.each( [
-		[ 'shows', 'https://example.com/wp-admin/site-editor.php', 1 ],
-		[ 'hides', undefined, 0 ],
-	] )( '%s the preview link', ( _, previewUrl, count ) => {
-		renderCard( { previewUrl } );
+	// Catches the actions no longer reaching the card.
+	it( 'shows its actions under the title', () => {
+		renderCard( { actions: <a href="#preview">Preview and edit</a> } );
 
-		// By text: without an `href` the anchor has no link role, so a role query would miss it.
-		expect( screen.queryAllByText( 'Preview and edit' ) ).toHaveLength( count );
-	} );
-
-	// Catches the preview handler losing the name the parent uses to tell cards apart.
-	it( 'passes its name to the preview handler', async () => {
-		const { onPreviewClick } = renderCard( { previewUrl: '#preview' } );
-
-		await userEvent.click( screen.getByRole( 'link', { name: 'Preview and edit' } ) );
-
-		expect( onPreviewClick ).toHaveBeenCalledWith( 'after_content' );
+		expect( screen.getByRole( 'link', { name: 'Preview and edit' } ) ).toBeInTheDocument();
 	} );
 } );

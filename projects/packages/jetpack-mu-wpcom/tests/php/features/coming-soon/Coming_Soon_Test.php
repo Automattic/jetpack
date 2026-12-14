@@ -8,6 +8,7 @@
 namespace A8C\FSE\Coming_soon;
 
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/coming-soon/coming-soon.php';
 
@@ -271,5 +272,41 @@ class Coming_Soon_Test extends \WorDBless\BaseTestCase {
 		dequeue_site_styles();
 
 		$this->assertSame( array( 'recoleta-font', 'admin-bar', 'dashicons', 'debug-bar' ), wp_styles()->queue );
+	}
+
+	/**
+	 * Tests that a share visit reports whether the browser dropped the cookie between pages of this site.
+	 *
+	 * @dataProvider provide_share_visits
+	 *
+	 * @param string $referer  The Referer header, with HOME for this site's host.
+	 * @param bool   $cookie   Whether the share cookie was sent.
+	 * @param array  $expected The expected share_source, has_cookie and from_same_site.
+	 */
+	#[DataProvider( 'provide_share_visits' )]
+	public function test_get_share_visit_properties( $referer, $cookie, $expected ) {
+		self::set_valid_share_code_get_parameter();
+		if ( $cookie ) {
+			self::set_valid_share_code_cookie_parameter();
+		}
+		$_SERVER['HTTP_REFERER'] = str_replace( 'HOME', wp_parse_url( home_url(), PHP_URL_HOST ), $referer );
+
+		$properties = get_share_visit_properties();
+		unset( $_SERVER['HTTP_REFERER'] );
+
+		$this->assertSame( $expected, array( $properties['share_source'], $properties['has_cookie'], $properties['from_same_site'] ) );
+	}
+
+	/**
+	 * Share visits and the properties each one reports.
+	 *
+	 * @return array
+	 */
+	public static function provide_share_visits() {
+		return array(
+			'cookie dropped between pages' => array( 'http://HOME/about/', false, array( 'url', false, true ) ),
+			'cookie kept between pages'    => array( 'http://HOME/about/?share=sharing-code', true, array( 'url', true, true ) ),
+			'opened from another site'     => array( 'https://elsewhere.test/?share=sharing-code', false, array( 'url', false, false ) ),
+		);
 	}
 }
