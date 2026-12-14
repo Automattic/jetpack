@@ -164,7 +164,9 @@ export function onBoostPage( run: () => void, stillWants: () => boolean = () => 
 		run();
 		return () => {};
 	}
-	const events = [ ...LOCATION_EVENTS, PAGE_SHOWN_EVENT ];
+	// A signal, as removeEventListener() in the shell misses page-shown for a listener it gates for popstate.
+	const controller = new AbortController();
+	const stop = () => controller.abort();
 	const retry = () => {
 		if ( isBoostPage() ) {
 			stop();
@@ -173,9 +175,10 @@ export function onBoostPage( run: () => void, stillWants: () => boolean = () => 
 			}
 		}
 	};
-	const stop = () => events.forEach( event => window.removeEventListener( event, retry ) );
 
-	events.forEach( event => window.addEventListener( event, retry ) );
+	[ ...LOCATION_EVENTS, PAGE_SHOWN_EVENT ].forEach( event =>
+		window.addEventListener( event, retry, { signal: controller.signal } )
+	);
 	return stop;
 }
 

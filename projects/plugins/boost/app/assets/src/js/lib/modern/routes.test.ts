@@ -147,30 +147,61 @@ describe( 'navigateTo', () => {
 } );
 
 describe( 'navigateOnBoostPage', () => {
-	it( "navigates once the admin shell shows Boost, though another dashboard's mount owns its popstate listener", () => {
-		window.history.replaceState(
-			null,
-			'',
-			'http://localhost/wp-admin/admin.php?page=jetpack-social'
-		);
-		// The shell gates a popstate or hashchange listener added while Social mounts to Social, which stays hidden.
-		const add = window.addEventListener.bind( window );
-		const tagged = jest
-			.spyOn( window, 'addEventListener' )
-			.mockImplementation( ( type, listener, options ) =>
-				type === 'popstate' || type === 'hashchange' ? undefined : add( type, listener, options )
-			);
-		const cancel = navigateOnBoostPage( () => settingsUrl() );
-		tagged.mockRestore();
-
+	const returnToAdvancedPage = () => {
 		window.history.pushState( null, '', url( '#/critical-css-advanced' ) );
 		window.dispatchEvent( new PopStateEvent( 'popstate' ) );
 		window.dispatchEvent(
 			new CustomEvent( 'jetpack-admin-shell:page-shown', { detail: { page: 'jetpack-boost' } } )
 		);
+	};
 
+	// The shell gates a popstate or hashchange listener added while Social mounts to Social, which stays hidden.
+	const queueWhileSocialMounts = () => {
+		window.history.replaceState(
+			null,
+			'',
+			'http://localhost/wp-admin/admin.php?page=jetpack-social'
+		);
+		const add = window.addEventListener.bind( window );
+		const remove = window.removeEventListener.bind( window );
+		const gated = new Map();
+		const tagged = jest
+			.spyOn( window, 'addEventListener' )
+			.mockImplementation( ( type, listener, options ) => {
+				const isGated = type === 'popstate' || type === 'hashchange';
+				if ( isGated ) {
+					gated.set( listener, () => {} );
+				}
+				add( type, isGated ? gated.get( listener ) : listener, options );
+			} );
+		// Like the shell, this looks up the gated listener whatever the event type.
+		jest
+			.spyOn( window, 'removeEventListener' )
+			.mockImplementation( ( type, listener, options ) =>
+				remove( type, gated.get( listener ) ?? listener, options )
+			);
+		const cancel = navigateOnBoostPage( () => settingsUrl() );
+		tagged.mockRestore();
+		return cancel;
+	};
+
+	afterEach( () => jest.restoreAllMocks() );
+
+	it( "navigates once, when the admin shell shows Boost, though another dashboard's mount owns its popstate listener", () => {
+		queueWhileSocialMounts();
+
+		returnToAdvancedPage();
 		expect( window.location.hash ).toBe( '' );
 		expect( window.location.search ).toContain( SETTINGS_ARG );
-		cancel();
+
+		returnToAdvancedPage();
+		expect( window.location.hash ).toBe( '#/critical-css-advanced' );
+	} );
+
+	it( "stays put once canceled, though another dashboard's mount owns its popstate listener", () => {
+		queueWhileSocialMounts()();
+
+		returnToAdvancedPage();
+		expect( window.location.hash ).toBe( '#/critical-css-advanced' );
 	} );
 } );
