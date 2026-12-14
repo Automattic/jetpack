@@ -30,6 +30,8 @@ The dashboard registers field types for widget attributes under `jpa/`, the name
 | `jpa/toggle-group`   | `text`  | The `elements` as segments of one row; icon segments when every element carries an `icon`. |
 | `jpa/array-checkbox` | `array` | One checkbox per element, writing the checked values as an array.                          |
 | `jpa/report-params`  | `text`  | A date range over the presets in `elements`; a single-report page anchors All time on the item's `allTimeStart`. |
+| `jpa/report-comparison` | `text` | The period the item's `reportParams` compare with, among the ones their range offers. |
+| `jpa/report-interval` | `text` | The bucket the item's `reportParams` chart by, among the ones their range allows; `elements` narrows them. |
 
 The chart type of a time series widget, as the dashboard's own widgets declare it:
 

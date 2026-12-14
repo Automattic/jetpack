@@ -106,7 +106,7 @@ describe( 'Report stage report scope', () => {
 		delete window.JetpackScriptData;
 	} );
 
-	it( 'renders a registered reports page as a page of widgets, with no comparison', async () => {
+	it( 'renders a registered reports page as a page of widgets', async () => {
 		mockGetReportsPage.mockReturnValue( { path: 'posts' } );
 
 		render( <ReportStage /> );
@@ -114,7 +114,6 @@ describe( 'Report stage report scope', () => {
 		await expect(
 			screen.findByText( 'widgets of posts on /reports/$report' )
 		).resolves.toBeInTheDocument();
-		expect( screen.getByText( 'no comparison' ) ).toBeInTheDocument();
 		expect( mockGetReportPage ).not.toHaveBeenCalled();
 	} );
 

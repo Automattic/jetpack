@@ -317,6 +317,21 @@ class Single_Report_Page_Test extends BaseTestCase {
 			),
 		);
 
+		$comparison = array(
+			'id'   => 'comparison',
+			'type' => 'jpa/report-comparison',
+		);
+		$interval   = array(
+			'id'       => 'interval',
+			'type'     => 'jpa/report-interval',
+			'elements' => array(
+				array(
+					'value' => 'week',
+					'label' => 'Weeks',
+				),
+			),
+		);
+
 		return array(
 			'registered icon, one field per bound type' => array(
 				array(
@@ -335,6 +350,11 @@ class Single_Report_Page_Test extends BaseTestCase {
 				),
 				'jpa/video',
 				array( $range ),
+			),
+			'the comparison and the interval, in order' => array(
+				array( 'controls' => array( $interval, $range, $comparison ) ),
+				null,
+				array( $interval, $range, $comparison ),
 			),
 			'no controls'                               => array( array( 'controls' => false ), null, array() ),
 			'an empty list'                             => array( array( 'controls' => array() ), null, array() ),

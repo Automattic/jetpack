@@ -102,14 +102,11 @@ type RegisteredReportsPageProps = {
 function RegisteredReportsPage( { page }: RegisteredReportsPageProps ): JSX.Element {
 	return (
 		<AnalyticsQueryClientProvider>
-			{ /* No compared period on this page, whatever a hand-edited URL carries. */ }
-			<ReportScopeProvider offersComparison={ false }>
-				<ReportPage
-					routeFrom={ ROUTE_FROM }
-					page={ page }
-					adapter={ getReportsPageAdapter( page ) }
-				/>
-			</ReportScopeProvider>
+			<ReportPage
+				routeFrom={ ROUTE_FROM }
+				page={ page }
+				adapter={ getReportsPageAdapter( page ) }
+			/>
 		</AnalyticsQueryClientProvider>
 	);
 }

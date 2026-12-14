@@ -6,6 +6,8 @@ import { registerFieldType } from '@wordpress/widget-primitives';
  * Internal dependencies
  */
 import { ArrayCheckboxField } from './field-array-checkbox';
+import { ReportComparisonField } from './field-report-comparison';
+import { ReportIntervalField } from './field-report-interval';
 import { ReportParamsField } from './field-report-params';
 import { SelectField } from './field-select';
 import { ToggleGroupField } from './field-toggle-group';
@@ -20,6 +22,8 @@ export const FIELD_TYPES: readonly FieldTypeDefinition[] = [
 	{ name: 'jpa/toggle-group', baseType: 'text', Edit: ToggleGroupField },
 	{ name: 'jpa/array-checkbox', baseType: 'array', Edit: ArrayCheckboxField },
 	{ name: 'jpa/report-params', baseType: 'text', Edit: ReportParamsField },
+	{ name: 'jpa/report-comparison', baseType: 'text', Edit: ReportComparisonField },
+	{ name: 'jpa/report-interval', baseType: 'text', Edit: ReportIntervalField },
 ];
 
 /**

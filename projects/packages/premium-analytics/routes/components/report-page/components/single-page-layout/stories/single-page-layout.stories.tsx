@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { ReportScopeProvider } from '@jetpack-premium-analytics/data';
+import { MENU_SURFACE_PRESETS_WITH_ALL_TIME } from '@jetpack-premium-analytics/datetime';
 import { useMemo } from '@wordpress/element';
 /**
  * Internal dependencies
@@ -15,6 +15,15 @@ import { useStoryWindow, type StoryWindowArgs } from './story-window';
 import type { Meta, StoryObj } from '@storybook/react';
 
 applyFixtureSiteSettings();
+
+// The range as a record declares it, to list the other controls beside it.
+const RANGE_CONTROL = {
+	id: 'reportParams',
+	type: 'jpa/report-params',
+	elements: MENU_SURFACE_PRESETS_WITH_ALL_TIME.map( value => ( { value, label: value } ) ),
+};
+const COMPARISON_CONTROL = { id: 'comparison', type: 'jpa/report-comparison' };
+const INTERVAL_CONTROL = { id: 'interval', type: 'jpa/report-interval' };
 
 type SinglePageLayoutStoryArgs = Pick< StoryWindowArgs, 'preset' > & {
 	/*
@@ -41,6 +50,16 @@ type SinglePageLayoutStoryArgs = Pick< StoryWindowArgs, 'preset' > & {
 	 * Whether the record declares date controls.
 	 */
 	withControls: boolean;
+
+	/*
+	 * Whether the record declares the compared period beside the range.
+	 */
+	withComparison: boolean;
+
+	/*
+	 * Whether the record declares the chart bucket beside the range.
+	 */
+	withInterval: boolean;
 };
 
 /**
@@ -56,6 +75,8 @@ function SinglePageLayoutStory( {
 	visualUrl,
 	allTimeStart,
 	withControls,
+	withComparison,
+	withInterval,
 	preset,
 }: SinglePageLayoutStoryArgs ) {
 	const { data, onChange } = useStoryWindow( {
@@ -67,26 +88,30 @@ function SinglePageLayoutStory( {
 		title,
 		subTitle: subTitle || undefined,
 	};
-	const controls = useMemo(
-		() => buildControlFields( withControls ? null : [] ),
-		[ withControls ]
-	);
+	const controls = useMemo( () => {
+		if ( ! withControls ) {
+			return buildControlFields( [] );
+		}
+
+		return buildControlFields( [
+			RANGE_CONTROL,
+			...( withComparison ? [ COMPARISON_CONTROL ] : [] ),
+			...( withInterval ? [ INTERVAL_CONTROL ] : [] ),
+		] );
+	}, [ withControls, withComparison, withInterval ] );
 
 	return (
-		// A single-report page offers no comparison; the stage sets the scope the same way.
-		<ReportScopeProvider offersComparison={ false }>
-			<div className={ styles.frame }>
-				<SinglePageLayout
-					header={ header }
-					controls={ controls as never }
-					data={ data }
-					onChange={ onChange }
-				>
-					<pre className={ styles.item }>{ JSON.stringify( data, null, 2 ) }</pre>
-					<div className={ styles.filler } />
-				</SinglePageLayout>
-			</div>
-		</ReportScopeProvider>
+		<div className={ styles.frame }>
+			<SinglePageLayout
+				header={ header }
+				controls={ controls as never }
+				data={ data }
+				onChange={ onChange }
+			>
+				<pre className={ styles.item }>{ JSON.stringify( data, null, 2 ) }</pre>
+				<div className={ styles.filler } />
+			</SinglePageLayout>
+		</div>
 	);
 }
 
@@ -110,6 +135,8 @@ const meta: Meta< typeof SinglePageLayoutStory > = {
 		visualUrl: POSTER,
 		allTimeStart: UPLOAD_DATE,
 		withControls: true,
+		withComparison: false,
+		withInterval: false,
 		preset: 'last-30-days',
 	},
 	argTypes: {
@@ -134,4 +161,12 @@ export const LongTitle: Story = {
 
 export const WithoutControls: Story = {
 	args: { withControls: false },
+};
+
+/**
+ * A record that declares the compared period and the chart bucket beside its range. Each
+ * control writes the same report params, shown in the body.
+ */
+export const WithComparisonAndInterval: Story = {
+	args: { withComparison: true, withInterval: true },
 };
