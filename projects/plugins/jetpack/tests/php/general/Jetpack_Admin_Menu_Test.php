@@ -6,6 +6,7 @@
 use Automattic\Jetpack\Activity_Log\Jetpack_Activity_Log;
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Backup\V0006\Jetpack_Backup;
+use Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Scan;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_WP_Build_Page;
 use Automattic\Jetpack\My_Jetpack\Initializer as My_Jetpack_Initializer;
 use Automattic\Jetpack\Scan\Admin_Bar_Notice;
@@ -290,6 +291,9 @@ class Jetpack_Admin_Menu_Test extends WP_UnitTestCase {
 		// jetpack-mu-wpcom adds its wp-build pages after this sort, which the wpcomsh run simulates.
 		if ( class_exists( WPCOM_WP_Build_Page::class ) ) {
 			remove_all_actions( 'admin_menu', WPCOM_WP_Build_Page::REGISTER_PRIORITY );
+		}
+		if ( class_exists( WPCOM_Scan::class ) ) {
+			remove_action( 'admin_menu', array( WPCOM_Scan::class, 'register_page' ), WPCOM_Scan::REGISTER_PRIORITY );
 		}
 
 		do_action( 'admin_menu' );

@@ -5,6 +5,7 @@
  * @package automattic/jetpack-mu-wpcom
  */
 
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Marketplace_Catalog;
 use Brain\Monkey\Functions;
@@ -122,6 +123,7 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 		wp_set_current_user( 0 );
 		\Jetpack_Options::delete_option( 'id' );
 		delete_site_transient( 'update_plugins' );
+		Constants::clear_single_constant( 'IS_WPCOM' );
 
 		parent::tear_down();
 	}
@@ -898,6 +900,21 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 			'checkoutBackUrl',
 			Marketplace_Catalog::checkout_url( $this->priced_card(), 'yearly' )
 		);
+	}
+
+	/**
+	 * On Simple, checkout ends on the page that waits for the move to Atomic, with or without a plan in the cart.
+	 */
+	public function test_checkout_url_sends_simple_to_the_marketplace_thank_you() {
+		$atomic = Marketplace_Catalog::checkout_url( $this->priced_card(), 'yearly' );
+
+		Constants::set_constant( 'IS_WPCOM', true );
+		$simple = Marketplace_Catalog::checkout_url( $this->priced_card(), 'yearly' );
+
+		wp_parse_str( (string) wp_parse_url( $simple, PHP_URL_QUERY ), $query );
+		$this->assertStringNotContainsString( 'redirect_to', $atomic );
+		$this->assertSame( '/marketplace/thank-you/example.org?plugins=gravityforms', $query['redirect_to'] ?? null );
+		$this->assertStringEndsWith( '#step2', $simple );
 	}
 
 	/**

@@ -7,9 +7,6 @@ import {
 	MenuGroup,
 	ToolbarButton,
 	Dropdown,
-	SVG,
-	Rect,
-	Path,
 	Button,
 	TextControl,
 	SelectControl,
@@ -19,6 +16,7 @@ import { useSelect } from '@wordpress/data';
 import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { upload } from '@wordpress/icons';
+import { SVG, Rect, Path } from '@wordpress/primitives';
 import { isVideoPressGuid } from './guid';
 
 const DEFAULT_KIND = 'subtitles';

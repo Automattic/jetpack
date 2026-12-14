@@ -1,6 +1,6 @@
 <?php
 /**
- * Stubs automatically generated from PHPUnit 12.5.47
+ * Stubs automatically generated from PHPUnit 12.5.48
  * using the definition file `tools/stubs/phpunit-stub-defs.php` in the Jetpack monorepo.
  *
  * Do not edit this directly! Run tools/stubs/update-stubs.sh to regenerate it.
@@ -12326,9 +12326,6 @@ final class TestDoubleState
     {
     }
 }
-/**
- * @no-named-arguments
- */
 interface InvocationStubber
 {
     /**
@@ -12350,6 +12347,8 @@ interface InvocationStubber
      */
     public function after(string $id): self;
     /**
+     * @see https://github.com/sebastianbergmann/phpunit/issues/6163
+     * @see https://github.com/sebastianbergmann/phpunit/issues/7221
      * @return $this
      */
     public function with(mixed ...$arguments): self;

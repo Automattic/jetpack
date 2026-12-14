@@ -3,12 +3,14 @@
  */
 import { isWoASite } from '@automattic/jetpack-script-data';
 import { Modal } from '@wordpress/components';
+import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { Button, Text } from '@wordpress/ui';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 /**
  * Internal dependencies
  */
+import { STORE_ID } from '../../state/store';
 import DisconnectDialog from '../disconnect-dialog';
 import DisconnectUserDialog from '../disconnect-user-dialog';
 import SharedHelpFooter from '../shared/help-footer';
@@ -19,6 +21,13 @@ import type { ConnectionPlacement } from '../../helpers/connection-tracking.ts';
 import type { UserConnectionData } from '../use-connection/types';
 import type { MouseEvent } from 'react';
 import './style.scss';
+
+/** Optional: an older shared connection bundle can register the store without this selector. */
+interface StoreSelectors {
+	getCanChangeOwner?: () => boolean | null;
+}
+
+type StoreSelector = ( storeId: string ) => StoreSelectors;
 
 /** Which view the dialog is showing. */
 type TransferView = 'choosing' | 'transferred';
@@ -107,6 +116,13 @@ const ManageConnectionDialog = ( {
 	const isCurrentUserAdmin = !! currentUser?.permissions?.manage_options;
 	const isCurrentUserConnected = !! currentUser?.isConnected;
 	const isCurrentUserOwner = !! currentUser?.isMaster;
+	const canChangeOwner = useSelect(
+		( select: StoreSelector ) => select( STORE_ID ).getCanChangeOwner?.() ?? null,
+		[]
+	);
+	// The server decides; an older one sends no answer, so only the owner is offered it, as before.
+	const canOfferTransfer =
+		isCurrentUserConnected && ( canChangeOwner ?? ( isCurrentUserAdmin && isCurrentUserOwner ) );
 
 	// Map the connected user into the shape DisconnectDialog expects. Memoized so a
 	// fresh object literal each render doesn't re-fire the dialog's analytics effect.
@@ -215,18 +231,15 @@ const ManageConnectionDialog = ( {
 									trackingPlacement={ placement }
 								/>
 							) }
-							{ ! transferView &&
-								isCurrentUserAdmin &&
-								isCurrentUserConnected &&
-								isCurrentUserOwner && (
-									<ManageConnectionActionCard
-										title={ __( 'Transfer ownership to another admin', 'jetpack-connection-js' ) }
-										onClick={ openTransferDialog }
-										key="transfer"
-										action="transfer"
-										disabled={ isTransferring }
-									/>
-								) }
+							{ ! transferView && canOfferTransfer && (
+								<ManageConnectionActionCard
+									title={ __( 'Transfer ownership to another admin', 'jetpack-connection-js' ) }
+									onClick={ openTransferDialog }
+									key="transfer"
+									action="transfer"
+									disabled={ isTransferring }
+								/>
+							) }
 							{ ! transferView && isCurrentUserConnected && (
 								<ManageConnectionActionCard
 									title={ __( 'Disconnect my user account', 'jetpack-connection-js' ) }
@@ -273,7 +286,7 @@ const ManageConnectionDialog = ( {
 								apiRoot={ apiRoot }
 								apiNonce={ apiNonce }
 								onUnlinked={ handleUnlinked }
-								onTransferOwnership={ openTransferFromOwnerDialog }
+								onTransferOwnership={ canOfferTransfer ? openTransferFromOwnerDialog : undefined }
 								context={ context }
 								placement={ placement }
 							/>

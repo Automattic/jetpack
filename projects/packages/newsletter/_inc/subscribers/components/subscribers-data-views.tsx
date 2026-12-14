@@ -6,7 +6,7 @@ import { useMembershipsProducts } from '../data/use-memberships-products';
 import { useSendBounceConfirmationMutation } from '../data/use-send-bounce-confirmation-mutation';
 import { useSubscriberRemoveMutation } from '../data/use-subscriber-remove-mutation';
 import { useSubscribers } from '../data/use-subscribers';
-import { isNarrowed, isPageSelected } from '../lib/bulk-remove-scope';
+import { getFilterLabels, isNarrowed, isPageSelected } from '../lib/bulk-remove-scope';
 import { canCompSubscriber } from '../lib/comp-eligibility';
 import { getSubscribedAt, getSubscriberLabel, getSubscriberRowId } from '../lib/subscriber-helpers';
 import { getSubscriptionType } from '../lib/subscription-plans';
@@ -57,7 +57,7 @@ type Props = {
 	onListChange: ( list: { total: number; examples: string[] } ) => void;
 	onRequestBulkRemove: ( scope: BulkRemoveScope ) => void;
 	isBulkRemoveRunning: boolean;
-	isBulkRemoveEnabled?: boolean;
+	isBulkRemoveEnabled: boolean;
 };
 
 /**
@@ -86,7 +86,7 @@ export default function SubscribersDataViews( {
 	onListChange,
 	onRequestBulkRemove,
 	isBulkRemoveRunning,
-	isBulkRemoveEnabled = false,
+	isBulkRemoveEnabled,
 }: Props ): JSX.Element {
 	const [ view, setView ] = useViewState( defaultView );
 	const [ selection, setSelection ] = useState< string[] >( [] );
@@ -191,8 +191,9 @@ export default function SubscribersDataViews( {
 		[ setView, view.filters, view.search, view.sort?.direction, view.sort?.field ]
 	);
 
-	const fields = useMemo< Field< Subscriber >[] >(
-		() => [
+	const fields = useMemo< Field< Subscriber >[] >( () => {
+		const filterLabels = getFilterLabels();
+		return [
 			{
 				id: 'name',
 				label: __( 'Name', 'jetpack-newsletter' ),
@@ -203,21 +204,16 @@ export default function SubscribersDataViews( {
 			},
 			{
 				id: 'plan',
-				label: __( 'Subscription type', 'jetpack-newsletter' ),
+				...filterLabels.plan,
 				getValue: ( { item }: { item: Subscriber } ) => getSubscriptionType( item ),
 				render: ( { item }: { item: Subscriber } ) => <SubscriptionTypeCell subscriber={ item } />,
-				elements: [
-					{ label: __( 'Paid', 'jetpack-newsletter' ), value: 'paid' },
-					{ label: __( 'Comp', 'jetpack-newsletter' ), value: 'comp' },
-					{ label: __( 'Free', 'jetpack-newsletter' ), value: 'free' },
-				],
 				filterBy: { operators: [ 'is' ] },
 				enableSorting: true,
 				enableHiding: false,
 			},
 			{
 				id: 'subscription_status',
-				label: __( 'Email subscription', 'jetpack-newsletter' ),
+				...filterLabels.subscription_status,
 				getValue: ( { item }: { item: Subscriber } ) =>
 					getSubscriptionStatusLabel( item.subscription_status ),
 				render: ( { item }: { item: Subscriber } ) => (
@@ -226,33 +222,14 @@ export default function SubscribersDataViews( {
 						reason={ item.subscription_status_reason }
 					/>
 				),
-				elements: [
-					{
-						label: __( 'Subscribed', 'jetpack-newsletter' ),
-						value: 'email_subscriber',
-					},
-					{
-						label: __( 'Not subscribed', 'jetpack-newsletter' ),
-						value: 'reader_subscriber',
-					},
-					{
-						label: __( 'Not confirmed', 'jetpack-newsletter' ),
-						value: 'unconfirmed_subscriber',
-					},
-					{
-						label: __( 'Not sending (any reason)', 'jetpack-newsletter' ),
-						value: 'blocked_subscriber',
-					},
-				],
 				filterBy: { operators: [ 'is' ] },
 				enableSorting: true,
 				enableHiding: false,
 			},
 			{
 				id: 'source',
-				label: __( 'Source', 'jetpack-newsletter' ),
+				...filterLabels.source,
 				getValue: ( { item }: { item: Subscriber } ) => ( item.is_imported ? 'imported' : '' ),
-				elements: [ { label: __( 'Imported', 'jetpack-newsletter' ), value: 'imported' } ],
 				filterBy: { operators: [ 'is' ] },
 				enableSorting: false,
 			},
@@ -265,9 +242,8 @@ export default function SubscribersDataViews( {
 				enableSorting: true,
 				enableHiding: false,
 			},
-		],
-		[]
-	);
+		];
+	}, [] );
 
 	const actions = useMemo< Action< Subscriber >[] >(
 		() => [

@@ -1,4 +1,4 @@
-import { Path, SVG, Rect, G } from '@wordpress/components';
+import { Path, SVG, Rect, G } from '@wordpress/primitives';
 import styles from './styles.module.scss';
 
 /**

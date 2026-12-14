@@ -50,7 +50,7 @@ Use this case **only** when the ability genuinely doesn't belong to any module o
 
 ## Anti-patterns
 
-1. **Module ability in `src/abilities/` with unconditional wiring in `class.jetpack.php`.** Loads and registers the ability even when the module is inactive. PR #48284's Monitor placement is the live example.
+1. **Module ability in `src/abilities/` with unconditional wiring in `class.jetpack.php`.** Loads and registers the ability even when the module is inactive. PR #48284's Monitor placement was the example until it moved into the module.
 2. **Module ability in `src/abilities/` with an `is_module_active()` guard.** Better than (1) but still wrong — the file is still loaded on every request, every request pays the autoload cost, and the test harness has to mock the module-activation check. Colocate inside the module instead; the module's own load gate does the work for free.
 3. **Package ability in `projects/plugins/jetpack/src/abilities/`.** Couples the plugin to package internals; breaks when the package is used by a non-plugin consumer (standalone package, different host plugin).
 4. **Multiple modules' abilities in one shared file.** Each module's abilities stay with that module. A shared file couples their load timing and breaks colocation.
@@ -75,6 +75,8 @@ Run from the host project root after wiring and tests:
 #    where <module> also exists as a Jetpack module file.
 find projects/plugins/jetpack/src/abilities -maxdepth 1 -type f -name 'class-*-abilities.php' 2>/dev/null |
   while read -r f; do
+    # Skip a deprecated file kept at the old path after a move (see docs/coding-guidelines.md).
+    grep -q '_deprecated_file(' "$f" && continue
     base=$(basename "$f" | sed 's/^class-\(.*\)-abilities\.php$/\1/')
     if [ -f "projects/plugins/jetpack/modules/${base}.php" ]; then
       echo "COLOCATION FAIL: $f is a module-backed ability; move to modules/${base}/abilities/ and wire from modules/${base}.php"

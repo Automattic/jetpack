@@ -1,4 +1,4 @@
-import { Path, SVG, Rect } from '@wordpress/components';
+import { Path, SVG, Rect } from '@wordpress/primitives';
 
 /**
  * Checkmark Circle icon component

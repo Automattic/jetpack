@@ -24,7 +24,7 @@ jest.mock( '$lib/stores/getting-started', () => ( {
 	useGettingStarted: jest.fn(),
 } ) );
 jest.mock( '$lib/navigation/navigation-context', () => ( {
-	useBoostNavigation: () => ( { returnToSettings: jest.fn() } ),
+	useBoostNavigation: () => ( { returnToSettings: mockReturnToSettings } ),
 } ) );
 jest.mock( '$features/module/lib/stores', () => ( {
 	useSingleModuleState: () => [ false, jest.fn() ],
@@ -36,6 +36,8 @@ jest.mock( '../../../../../../_inc/overview/lib/upgrade-bridge', () => ( {
 } ) );
 
 const mockMarkGettingStartedComplete = jest.fn();
+const mockCancelReturn = jest.fn();
+const mockReturnToSettings = jest.fn( () => mockCancelReturn );
 
 beforeEach( () => {
 	jest.clearAllMocks();
@@ -106,4 +108,20 @@ test( 'keeps the modern premium selection tracking event and properties', async 
 		)
 	);
 	expect( recordBoostEvent ).toHaveBeenCalledTimes( 1 );
+} );
+
+test( 'returns to Settings from Getting Started, and cancels a return still waiting on unmount', async () => {
+	const view = renderFreeSite( MODERN_ROOT_ID, {}, [ 'cloud-css' ] );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Get Boost' } ) );
+	await waitFor( () => expect( mockMarkGettingStartedComplete ).toHaveBeenCalled() );
+	jest.mocked( useGettingStarted ).mockReturnValue( {
+		shouldGetStarted: false,
+		markGettingStartedComplete: mockMarkGettingStartedComplete,
+	} );
+	view.rerender( <GettingStarted /> );
+	expect( mockReturnToSettings ).toHaveBeenCalledWith( { replace: true, from: 'getting-started' } );
+
+	view.unmount();
+
+	expect( mockCancelReturn ).toHaveBeenCalledTimes( 1 );
 } );

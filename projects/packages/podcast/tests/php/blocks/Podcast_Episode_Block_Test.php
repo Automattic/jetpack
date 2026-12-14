@@ -422,6 +422,21 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 		$this->assertSame( 2, substr_count( $result, 'jetpack-podcast-episode__person"' ) );
 	}
 
+	public function test_all_nameless_people_omits_people_list() {
+		$result = $this->render(
+			array(
+				'people' => array(
+					array(
+						'name' => '   ',
+						'role' => 'guest',
+					),
+				),
+			)
+		);
+
+		$this->assertStringNotContainsString( 'jetpack-podcast-episode__people', $result );
+	}
+
 	public function test_renders_transcript_location_and_license_links() {
 		$result = $this->render(
 			array(

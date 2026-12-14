@@ -111,10 +111,10 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad_Navigator extends WP_REST_Controller 
 		foreach ( $input as $key => $value ) {
 			switch ( $key ) {
 				case 'active_checklist_slug':
-					$updated[ $key ] = wpcom_launchpad_set_current_active_checklist( $input['active_checklist_slug'] );
+					$updated[ $key ] = wpcom_launchpad_set_current_active_checklist( $value );
 					break;
 				case 'remove_checklist_slug':
-					$removal_result  = wpcom_launchpad_navigator_remove_checklist( $input['remove_checklist_slug'] );
+					$removal_result  = wpcom_launchpad_navigator_remove_checklist( $value );
 					$updated[ $key ] = $removal_result['updated'];
 
 					$extra_response_params['new_active_checklist'] = $removal_result['new_active_checklist'];
