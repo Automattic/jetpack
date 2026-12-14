@@ -47,6 +47,24 @@ describe( 'isolateRouters', () => {
 		expect( forms.popstate ).toBe( 1 );
 	} );
 
+	it.each( [
+		[ 'another event', 'jetpack-admin-shell:page-shown' ],
+		[ 'popstate again', 'popstate' ],
+	] )( 'removes a popstate callback the app also adds to %s after it mounts', ( _, type ) => {
+		const callback = jest.fn();
+		gate.mount( 'my-jetpack' );
+		window.addEventListener( 'popstate', callback );
+		gate.mounted( 'my-jetpack' );
+		window.addEventListener( type, callback );
+
+		window.removeEventListener( 'popstate', callback );
+		window.removeEventListener( type, callback );
+		window.dispatchEvent( new Event( 'popstate' ) );
+		window.dispatchEvent( new Event( type ) );
+
+		expect( callback ).not.toHaveBeenCalled();
+	} );
+
 	it( "drops a hidden app's URL write before the visible app's router sees it", () => {
 		const myJetpack = mountRouter( 'my-jetpack' );
 
