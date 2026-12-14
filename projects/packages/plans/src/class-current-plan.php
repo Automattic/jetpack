@@ -59,7 +59,7 @@ class Current_Plan {
 	 *
 	 * @var string
 	 */
-	const FRESH_PLAN_TRANSIENT = 'jetpack_active_plan_fresh';
+	private const FRESH_PLAN_TRANSIENT = 'jetpack_active_plan_fresh';
 
 	/**
 	 * Transient throttling the refresh of a stale plan.
@@ -68,7 +68,7 @@ class Current_Plan {
 	 *
 	 * @var string
 	 */
-	const STALE_PLAN_REFRESH_TRANSIENT = 'jetpack_active_plan_stale_refresh';
+	private const STALE_PLAN_REFRESH_TRANSIENT = 'jetpack_active_plan_stale_refresh';
 
 	const PLAN_DATA = array(
 		'free'     => array(
@@ -230,7 +230,10 @@ class Current_Plan {
 			return false;
 		}
 
-		set_transient( self::FRESH_PLAN_TRANSIENT, 1, DAY_IN_SECONDS );
+		// A cached site record arrives here on every read, so only the first one in a day writes.
+		if ( ! get_transient( self::FRESH_PLAN_TRANSIENT ) ) {
+			set_transient( self::FRESH_PLAN_TRANSIENT, 1, DAY_IN_SECONDS );
+		}
 
 		$current_plan = get_option( self::PLAN_OPTION, array() );
 
@@ -342,7 +345,7 @@ class Current_Plan {
 		}
 
 		// An unconnected site cannot fetch the plan, so it must not start the throttle that would skip the first call after connecting.
-		if ( is_wp_error( Manager::get_site_id() ) || get_transient( self::STALE_PLAN_REFRESH_TRANSIENT ) ) {
+		if ( ! ( new Manager() )->is_connected() || get_transient( self::STALE_PLAN_REFRESH_TRANSIENT ) ) {
 			return false;
 		}
 		set_transient( self::STALE_PLAN_REFRESH_TRANSIENT, 1, DAY_IN_SECONDS );

@@ -183,7 +183,7 @@ JS;
 	}
 
 	/**
-	 * Fill an empty plan cache, or refresh a stale one, before the config data that reads it is printed.
+	 * Fill an empty plan cache before the config data that reads it is printed.
 	 *
 	 * The app cannot refresh the plan it paywalls on, so a site that never stored one renders as
 	 * free. Throttled and time-boxed, because WordPress.com can keep answering without a plan.
@@ -200,14 +200,7 @@ JS;
 		}
 
 		$plan = Jetpack_Plan::get();
-		if ( ! empty( $plan['features']['active'] ) ) {
-			if ( method_exists( Jetpack_Plan::class, 'refresh_if_stale' ) ) {
-				Jetpack_Plan::refresh_if_stale( array( 'timeout' => 5 ) );
-			}
-			return;
-		}
-
-		if ( get_transient( self::PLAN_REFRESH_TRANSIENT ) ) {
+		if ( ! empty( $plan['features']['active'] ) || get_transient( self::PLAN_REFRESH_TRANSIENT ) ) {
 			return;
 		}
 
