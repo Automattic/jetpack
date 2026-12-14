@@ -1,10 +1,11 @@
 /**
- * Tracks events for the links on a Marketplace card, keyed by their `data-wpcom-marketplace-track`.
+ * Tracks events for the links and buttons on a Marketplace card, keyed by their `data-wpcom-marketplace-track`.
  */
 const CLICK_EVENTS = new Map( [
 	[ 'details', 'wpcom_marketplace_tab_details_click' ],
 	[ 'get_started', 'wpcom_marketplace_tab_get_started_click' ],
 	[ 'purchase', 'wpcom_marketplace_tab_purchase_click' ],
+	[ 'included_install', 'wpcom_marketplace_tab_included_install_click' ],
 ] );
 
 const VIEW_EVENT = 'wpcom_marketplace_tab_view';
@@ -57,7 +58,7 @@ export function trackMarketplaceTab( doc: Document, track: Track ) {
 	// On the grid, not the document: plugin-install.js stops a Details click at .wrap.
 	grid?.addEventListener( 'click', event => {
 		const link = ( event.target as Element ).closest< HTMLElement >(
-			'a[data-wpcom-marketplace-track]'
+			'a[data-wpcom-marketplace-track], button[data-wpcom-marketplace-track]'
 		);
 		const card = link?.closest< HTMLElement >( '.wpcom-marketplace-card' );
 		const tracked =
@@ -67,6 +68,51 @@ export function trackMarketplaceTab( doc: Document, track: Track ) {
 			track( ...tracked );
 		}
 	} );
+}
+
+/**
+ * Records each click on the button in a Marketplace product's details modal, as its card would.
+ *
+ * Each modal is a page in an iframe, so its clicks are watched from here as each one loads.
+ *
+ * @param doc   - The Add Plugins page.
+ * @param track - Records one Tracks event.
+ * @param props - Props to add to each event, such as the tab.
+ */
+export function trackDetailsModals(
+	doc: Document,
+	track: Track,
+	props: Record< string, unknown > = {}
+) {
+	const watched = new WeakSet< Document >();
+
+	// Capturing, since a frame's load event does not bubble.
+	doc.addEventListener(
+		'load',
+		event => {
+			const modal = ( event.target as HTMLIFrameElement ).contentDocument;
+			if ( ! modal || watched.has( modal ) ) {
+				return;
+			}
+			watched.add( modal );
+
+			modal.addEventListener( 'click', click => {
+				const link = ( click.target as Element ).closest< HTMLElement >(
+					'a[data-wpcom-marketplace-track]'
+				);
+				const details = link?.closest< HTMLElement >( '.wpcom-marketplace-details' );
+				const tracked =
+					link && details
+						? clickEvent( link.dataset.wpcomMarketplaceTrack, details.dataset )
+						: null;
+
+				if ( tracked ) {
+					track( tracked[ 0 ], { ...tracked[ 1 ], ...props, placement: 'details_modal' } );
+				}
+			} );
+		},
+		true
+	);
 }
 
 const DISCOVER_VIEW_EVENT = 'wpcom_plugins_discover_view';
@@ -86,7 +132,10 @@ const DISCOVER_CLICK_EVENTS = new Map( [
  * @return 'install', 'upgrade', 'activate', 'update' or 'other'.
  */
 function buttonAction( button: HTMLElement ): string {
-	if ( button.classList.contains( 'install-now' ) ) {
+	if (
+		button.classList.contains( 'install-now' ) ||
+		button.classList.contains( 'wpcom-plugin-install-now' )
+	) {
 		return 'install';
 	}
 	if ( button.classList.contains( 'wpcom-plugin-install-upgrade' ) ) {
@@ -98,8 +147,7 @@ function buttonAction( button: HTMLElement ): string {
 	if ( button.classList.contains( 'update-now' ) ) {
 		return 'update';
 	}
-	// The Simple screen's Install Now leads to Calypso's install page.
-	return button.getAttribute( 'href' )?.includes( '/marketplace/plugin/' ) ? 'install' : 'other';
+	return 'other';
 }
 
 /**

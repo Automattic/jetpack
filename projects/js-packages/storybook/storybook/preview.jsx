@@ -62,6 +62,8 @@ const preview = {
 		// Set by the toolbar control in manager.mjs, read by the canvas that frames
 		// the Premium Analytics widget stories.
 		widgetSizes: 'single',
+		// Set by the toolbar control in manager.mjs, read by the stories tagged `mocked-site`.
+		sitePlan: 'paid',
 	},
 	decorators: [
 		Story => (

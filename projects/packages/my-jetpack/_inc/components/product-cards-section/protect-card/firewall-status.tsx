@@ -1,11 +1,9 @@
 import { __ } from '@wordpress/i18n';
-import {
-	protectCardShieldInactive as ShieldInactive,
-	protectCardShieldOff as ShieldOff,
-	protectCardShieldSuccess as ShieldSuccess,
-} from '../../../assets/inline-svgs';
 import useProduct from '../../../data/products/use-product';
 import useMyJetpackConnection from '../../../hooks/use-my-jetpack-connection';
+import ShieldInactive from './assets/shield-inactive.svg';
+import ShieldOff from './assets/shield-off.svg';
+import ShieldSuccess from './assets/shield-success.svg';
 import { ProtectInfoPopover } from './info-popover';
 import { useProtectTooltipCopy } from './use-protect-tooltip-copy';
 import type { FirewallState } from './use-protect-tooltip-copy';

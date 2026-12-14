@@ -10,16 +10,16 @@
 return [
     // # Issue statistics:
     // PhanUndeclaredClassMethod : 70+ occurrences
-    // PhanUndeclaredClassConstant : 7 occurrences
+    // PhanUndeclaredClassConstant : 8 occurrences
     // PhanUndeclaredConstantOfClass : 3 occurrences
     // PhanUndeclaredMethod : 3 occurrences
-    // PhanTypeMismatchArgument : 2 occurrences
     // PhanTypeMismatchReturnProbablyReal : 2 occurrences
     // PhanUndeclaredClass : 2 occurrences
     // PhanEmptyForeach : 1 occurrence
     // PhanNonClassMethodCall : 1 occurrence
     // PhanSuspiciousValueComparison : 1 occurrence
     // PhanTypeConversionFromArray : 1 occurrence
+    // PhanTypeMismatchArgument : 1 occurrence
     // PhanTypePossiblyInvalidDimOffset : 1 occurrence
     // PhanUndeclaredFunction : 1 occurrence
     // PhanUndeclaredTypeProperty : 1 occurrence
@@ -39,7 +39,6 @@ return [
         'modules/class-sync-data-settings-tester.php' => ['PhanTypePossiblyInvalidDimOffset', 'PhanUndeclaredClass'],
         'modules/class-waf-helper.php' => ['PhanTypeMismatchReturnProbablyReal', 'PhanUndeclaredClassConstant', 'PhanUndeclaredClassMethod'],
         'modules/class-wpcom-api-request-faker-module.php' => ['PhanUndeclaredClassMethod'],
-        'modules/class-wpcom-api-request-tracker-module.php' => ['PhanTypeMismatchArgument'],
         'modules/class-xmlrpc-logger.php' => ['PhanUndeclaredFunction'],
         'modules/inc/class-broken-token-connection-errors.php' => ['PhanTypeMismatchArgument', 'PhanUndeclaredClassMethod', 'PhanUndeclaredTypeProperty'],
     ],

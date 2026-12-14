@@ -91,7 +91,7 @@ class Rest_Api_Endpoints {
 	/**
 	 * Verify that the user can fetch JITM messages.
 	 *
-	 * @since $$next-version$$
+	 * @since 5.1.15
 	 *
 	 * @return bool|WP_Error True if user is able to fetch JITM messages.
 	 */

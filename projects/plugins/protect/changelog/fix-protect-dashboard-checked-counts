@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Dashboard: Stop counting plugins and themes installed since the last free daily check as checked.
