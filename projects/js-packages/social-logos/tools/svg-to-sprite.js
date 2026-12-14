@@ -8,7 +8,6 @@ const destSpriteFilename = `${ destSpriteDir }/social-logos.svg`;
 const fs = require( 'fs' );
 const path = require( 'path' );
 const process = require( 'process' );
-const { glob } = require( 'glob' );
 
 // Start in the right folder.
 const rootDir = __dirname + '/..';
@@ -19,7 +18,7 @@ fs.mkdirSync( destSpriteDir, { recursive: true } );
 
 // Generate SVG.
 const sprites = [];
-const files = glob.sync( svgDir + '/*.svg' ).sort();
+const files = fs.globSync( svgDir + '/*.svg' ).sort();
 for ( const file of files ) {
 	// Convert `<svg>` with a `viewBox` to a `<symbol>`.
 	const id = path.basename( file, '.svg' );

@@ -1506,9 +1506,6 @@ importers:
       '@typescript/native-preview':
         specifier: 7.0.0-dev.20260707.2
         version: 7.0.0-dev.20260707.2
-      glob:
-        specifier: 14.0.6
-        version: 14.0.6
       react:
         specifier: ^19.3.0
         version: 19.3.0
