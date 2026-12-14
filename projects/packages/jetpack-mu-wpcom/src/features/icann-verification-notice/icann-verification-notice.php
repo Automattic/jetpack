@@ -135,6 +135,13 @@ function wpcom_icann_notice_render() {
 
 	$dismissed = get_user_meta( get_current_user_id(), WPCOM_ICANN_NOTICE_DISMISSED, true );
 	$domains   = wpcom_icann_notice_without_dismissed( wpcom_icann_notice_get_domains(), is_array( $dismissed ) ? $dismissed : array(), time() );
+	if ( empty( $domains ) ) {
+		return;
+	}
+
+	// Footer script, so enqueuing it while the notices render still works.
+	$handle = jetpack_mu_wpcom_enqueue_assets( 'icann-verification-notice', array( 'js' ) );
+	\Automattic\Jetpack\Jetpack_Mu_Wpcom\Common\wpcom_enqueue_tracking_scripts( $handle );
 
 	foreach ( $domains as $name ) {
 		$verify_url  = 'https://wordpress.com/domains/manage/' . rawurlencode( $name ) . '/edit';
@@ -151,11 +158,11 @@ function wpcom_icann_notice_render() {
 		/* translators: %s: domain name, e.g. example.com */
 		$message = __( 'The contact email address for %s needs to be verified. A domain whose contact email isn’t verified in time is suspended and stops working until it is.', 'jetpack-mu-wpcom' );
 		?>
-		<div class="notice notice-error">
+		<div class="notice notice-error" data-wpcom-icann-notice="<?php echo esc_attr( $name ); ?>">
 			<p><?php echo wp_kses( sprintf( $message, '<strong>' . esc_html( $name ) . '</strong>' ), array( 'strong' => array() ) ); ?></p>
 			<p>
-				<a class="button button-primary" href="<?php echo esc_url( $verify_url ); ?>"><?php esc_html_e( 'Verify email', 'jetpack-mu-wpcom' ); ?></a>
-				<a class="button" href="<?php echo esc_url( $dismiss_url ); ?>"><?php esc_html_e( 'I’ve already verified it', 'jetpack-mu-wpcom' ); ?></a>
+				<a class="button button-primary" href="<?php echo esc_url( $verify_url ); ?>" data-wpcom-icann-cta="primary"><?php esc_html_e( 'Verify email', 'jetpack-mu-wpcom' ); ?></a>
+				<a class="button" href="<?php echo esc_url( $dismiss_url ); ?>" data-wpcom-icann-cta="secondary"><?php esc_html_e( 'I’ve already verified it', 'jetpack-mu-wpcom' ); ?></a>
 			</p>
 		</div>
 		<?php
