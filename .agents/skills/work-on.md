@@ -230,7 +230,7 @@ Guardrails from the root `CLAUDE.md`:
 - Minimal diff, match existing patterns, no speculative abstractions.
 - No new error handling for situations that can't happen.
 - Comments explain *why*, not *what*; only add when non-obvious.
-- No AI attribution in commits.
+- Credit AI help in commits only with a `Co-Authored-By` trailer (Phase 10), never a footer.
 
 **If the real implementation path diverges materially from the Phase 2 plan**, stop and confirm before continuing.
 
@@ -278,7 +278,8 @@ If any file under `projects/` changed, delegate to `.agents/skills/jetpack-chang
 Commits:
 - Imperative, present-tense, component-prefixed: `Forms: Fix label wrap on mobile`.
 - Single-line commit subject when the diff speaks for itself; short body only when the *why* isn't obvious.
-- **Never** include AI attribution footers.
+- End each commit message with a `Co-Authored-By` trailer for the model that wrote it, such as `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. The squash merge keeps it in trunk's history.
+- **Never** add a "Generated with Claude Code" footer to a commit or the PR body.
 
 Push:
 ```
@@ -414,7 +415,7 @@ Keep each prompt short: one question, give defaults, proceed on the answer.
 The skill completed successfully if all of these hold:
 
 - `git branch --show-current` (inside the worktree) equals `change/<slug>`.
-- `git log origin/trunk..HEAD` is non-empty and every commit message is imperative, present-tense, and does NOT contain `Co-Authored-By: Claude` or `Generated with Claude Code`.
+- `git log origin/trunk..HEAD` is non-empty and every commit message is imperative, present-tense, ends with a `Co-Authored-By` trailer for the model, and does NOT contain `Generated with Claude Code`.
 - `gh pr view --json isDraft,state,body` returns `{"isDraft":true,"state":"OPEN"}` and the body contains a "Testing instructions" section.
 - `docker ps --filter name="$INSTANCE"` lists **no running container** (Phase 11 immediate stop was honored).
 - `git worktree list | grep jetpack-<slug>` still shows the worktree present (deferred cleanup).
