@@ -9,5 +9,8 @@
 			"@jetpack-premium-analytics/*": [ "./packages/*/src" ]
 		}
 	},
-	"include": [ "routes/**/*", "packages/**/*", "types/**/*", "widgets/**/*" ]
+	"include": [ "routes/**/*", "packages/**/*", "types/**/*", "widgets/**/*" ],
+	// Exclude wp-build output from being covered by this tsconfig, so Rolldown 1.5+ won't apply our `customConditions`
+	// that break wp-build when it tries to do its "bundling packages" phase without the scss plugin.
+	"exclude": [ "**/build", "**/build-module" ]
 }
