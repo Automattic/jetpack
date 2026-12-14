@@ -730,6 +730,29 @@ class Admin_Shell_Test extends TestCase {
 	}
 
 	/**
+	 * The turned-off tab title keeps what the site and its filters put around a page's name.
+	 *
+	 * @return void
+	 */
+	public function test_setup_sends_the_turned_off_tab_title() {
+		$this->start_host_page(
+			static function () {
+				$GLOBALS['jetpack_shell_test_guest_page_routes_data'] = array( array( 'path' => '/' ) );
+			}
+		);
+		$filter = static function ( $admin_title, $title ) {
+			return sprintf( 'Site &rsaquo; ' . $title );
+		};
+		add_filter( 'admin_title', $filter, 10, 2 );
+
+		Admin_Shell::setup();
+		remove_filter( 'admin_title', $filter );
+
+		$config = apply_filters( 'script_module_data_' . Admin_Shell::CLIENT_MODULE, array() );
+		$this->assertSame( 'Site › {{name}}', $config['featureOff']['tabTitle'] );
+	}
+
+	/**
 	 * A feature that can't be turned on here, as when a host holds it off, leaves its page to show itself.
 	 *
 	 * @return void

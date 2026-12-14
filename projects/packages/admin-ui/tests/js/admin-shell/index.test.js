@@ -184,6 +184,7 @@ beforeEach( () => {
 			button: 'Turn on',
 			busy: 'Turning on…',
 			failed: 'Failed.',
+			tabTitle: '{{name}} ‹ Site',
 		},
 		...mockConfigExtra,
 	};
@@ -1235,19 +1236,90 @@ describe( 'admin shell turned-off features', () => {
 		}
 	);
 
+	const addHeading = page => {
+		document.querySelector( `[data-shell-page="${ page }"]` ).innerHTML = '<h1>Heading</h1>';
+	};
+
 	it.each( [
-		[ 'leaves it on a menu link', () => menuLink( 'host' ), false ],
-		[ 'leaves it in the admin bar', () => document.querySelector( '#wpadminbar a' ), false ],
-		[ 'moves it to the panel from the document element', () => document.documentElement, true ],
-		[ 'moves it to the panel from the body', () => document.body, true ],
-	] )( 'when the check says off after focus moved: %s', async ( _, target, toPanel ) => {
+		[ 'has no heading to focus', false ],
+		[ 'was off on the last visit', true ],
+	] )( 'moves focus from the menu link to the panel of a page that %s', async ( _, knownOff ) => {
 		open( 'guest-b' );
 		await settle();
+		open( 'host' );
+		await settle();
+		mockFeature.on = false;
+		if ( knownOff ) {
+			addHeading( 'guest-b' );
+			open( 'guest-b' );
+			await settle();
+			open( 'host' );
+			await settle();
+		}
+
+		menuLink( 'guest-b' ).focus();
+		open( 'guest-b' );
+		await settle();
+
+		expect( panel().querySelector( 'h1' ) ).toHaveFocus();
+	} );
+
+	it( 'announces nothing on a return to a page that has not rendered', async () => {
+		document.addEventListener.mock.calls.forEach( args => document.removeEventListener( ...args ) );
+		jest.resetModules();
+		const { whenRendered } = require( '../../../src/admin-shell/app' );
+		whenRendered.mockRejectedValueOnce( new Error( 'Did not render' ) );
+		require( '../../../src/admin-shell/index' );
+		await settle();
+		open( 'guest-a' );
+		await settle();
+		const { speak } = require( '@wordpress/a11y' );
+		speak.mockClear();
+
+		open( 'host' );
+		await settle();
+
+		expect( stateOf( 'host' ) ).toBe( 'loading' );
+		expect( speak ).not.toHaveBeenCalled();
+	} );
+
+	it( 'handles a panel that fails while a dialog is still closing', async () => {
+		// No copy for the panel, so building it throws.
+		reloadShell( config => ( config.featureOff = {} ) );
+		const { closeDialogsOf } = require( '../../../src/admin-shell/overlays' );
+		closeDialogsOf.mockImplementation( () => new Promise( () => {} ) );
+		mockFeature.on = false;
+
+		open( 'guest-b' );
+		await settle();
+
+		// Jest fails the test itself on an unhandled rejection.
+		expect( panel() ).toBeNull();
+	} );
+
+	it.each( [
+		[ 'leaves it on the menu link', () => menuLink( 'guest-b' ), true, false ],
+		[ 'leaves it on another one, with no heading', () => menuLink( 'host' ), false, false ],
+		[ 'leaves it in the admin bar', () => document.querySelector( '#wpadminbar a' ), true, false ],
+		[
+			'moves it to the panel from the document element',
+			() => document.documentElement,
+			true,
+			true,
+		],
+		[ 'moves it to the panel from the body', () => document.body, true, true ],
+	] )( 'when the check says off after focus moved: %s', async ( _, target, heading, toPanel ) => {
+		open( 'guest-b' );
+		await settle();
+		if ( heading ) {
+			addHeading( 'guest-b' );
+		}
 		open( 'host' );
 		await settle();
 		const release = holdChecks();
 		mockFeature.on = false;
 
+		menuLink( 'guest-b' ).focus();
 		open( 'guest-b' );
 		await settle();
 		const el = target();
@@ -1263,46 +1335,12 @@ describe( 'admin shell turned-off features', () => {
 		}
 	} );
 
-	it( 'titles the tab after the panel heading while a page is off', async () => {
+	// Reloads the shell on a page load whose config `change` edits.
+	const reloadShell = change => {
 		const data = document.getElementById( 'wp-script-module-data-@automattic/jetpack-admin-shell' );
 		const config = JSON.parse( data.textContent );
-		config.members[ 'guest-b' ] = {
-			...config.members[ 'guest-b' ],
-			title: 'B',
-			adminTitle: 'B ‹ Site — WordPress',
-		};
+		change( config );
 		data.textContent = JSON.stringify( config );
-		for ( const args of document.addEventListener.mock.calls ) {
-			document.removeEventListener( ...args );
-		}
-		// The shell reads the host's title from the document it boots on.
-		document.title = 'Host ‹ Site — WordPress';
-		jest.resetModules();
-		require( '../../../src/admin-shell/index' );
-		mockFeature.on = false;
-
-		open( 'guest-b' );
-		await settle();
-		expect( document.title ).toBe( 'B is turned off ‹ Site — WordPress' );
-		open( 'host' );
-		await settle();
-		expect( document.title ).toBe( 'Host ‹ Site — WordPress' );
-		document.title = '';
-	} );
-
-	// Reloads the shell on a page load that found the host's feature off.
-	const loadHostOff = () => {
-		const data = document.getElementById( 'wp-script-module-data-@automattic/jetpack-admin-shell' );
-		const config = JSON.parse( data.textContent );
-		config.members.host = {
-			...config.members.host,
-			gate: { module: 'h' },
-			gateNonce: 'h-nonce',
-			featureOn: false,
-			featureCard: '<div class="site-card"><h1>Host card</h1></div>',
-		};
-		data.textContent = JSON.stringify( config );
-		document.title = 'Host ‹ Site';
 		// The first copy of the shell would hear the clicks too.
 		for ( const args of document.addEventListener.mock.calls ) {
 			document.removeEventListener( ...args );
@@ -1313,9 +1351,49 @@ describe( 'admin shell turned-off features', () => {
 
 	it.each( [
 		[
+			'in a translated admin title',
+			'{{name}} ‹ Site — WordPress',
+			'B is turned off ‹ Site — WordPress',
+		],
+		[ 'alone when a filter drops the page name', 'My CMS', 'B is turned off' ],
+	] )( 'titles the tab with the panel heading %s', async ( _, tabTitle, expected ) => {
+		document.title = 'Host ‹ Site — WordPress';
+		reloadShell( config => {
+			config.featureOff.tabTitle = tabTitle;
+			Object.assign( config.members[ 'guest-b' ], {
+				title: 'Bee',
+				adminTitle: 'Abeille ‹ Site — WordPress',
+			} );
+		} );
+		mockFeature.on = false;
+
+		open( 'guest-b' );
+		await settle();
+		expect( document.title ).toBe( expected );
+		open( 'host' );
+		await settle();
+		expect( document.title ).toBe( 'Host ‹ Site — WordPress' );
+		document.title = '';
+	} );
+
+	// Reloads the shell on a page load that found the host's feature off.
+	const loadHostOff = () => {
+		document.title = 'Host ‹ Site';
+		reloadShell( config =>
+			Object.assign( config.members.host, {
+				gate: { module: 'h' },
+				gateNonce: 'h-nonce',
+				featureOn: false,
+				featureCard: '<div class="site-card"><h1>Host card</h1></div>',
+			} )
+		);
+	};
+
+	it.each( [
+		[
 			'an earlier visit',
 			'guest-b',
-			'B ‹ Site',
+			'B is turned off ‹ Site',
 			async () => {
 				open( 'guest-b' );
 				await settle();
@@ -1331,7 +1409,7 @@ describe( 'admin shell turned-off features', () => {
 		[
 			'the page load',
 			'host',
-			'Host ‹ Site',
+			'Host is turned off ‹ Site',
 			async () => {
 				loadHostOff();
 				await settle();
