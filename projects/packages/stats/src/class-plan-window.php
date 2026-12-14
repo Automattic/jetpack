@@ -85,11 +85,6 @@ class Plan_Window {
 	private static function has_full_history(): bool {
 		$host = new Host();
 
-		// VIP sites can't buy a Stats plan, and the Stats dashboard never paywalls them.
-		if ( $host->is_vip_site() ) {
-			return true;
-		}
-
 		if ( $host->is_wpcom_platform() ) {
 			// Unsynced Atomic purchases read like a site that bought nothing.
 			if ( $host->is_woa_site() && function_exists( 'wpcom_get_site_purchases' ) && ! \wpcom_get_site_purchases() ) {

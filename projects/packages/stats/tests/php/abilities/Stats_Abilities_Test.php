@@ -112,7 +112,6 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 */
 	public function tear_down() {
 		Constants::clear_single_constant( 'IS_WPCOM' );
-		Constants::clear_single_constant( 'WPCOM_IS_VIP_ENV' );
 		remove_filter( 'jetpack_wp_abilities_enabled', '__return_true' );
 		remove_all_filters( 'jetpack_wp_abilities_should_register' );
 		remove_all_filters( 'jetpack_stats_abilities_wpcom_stats' );
@@ -1804,7 +1803,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	/**
 	 * Sites and requests the plan window covers, and those it refuses.
 	 *
-	 * @return array<string, array{0: string[], 1: array, 2: bool, 3?: bool}> Active plan features, get-visits input, whether it is refused, whether the site is on VIP.
+	 * @return array<string, array{0: string[], 1: array, 2: bool}> Active plan features, get-visits input, whether it is refused.
 	 */
 	public static function plan_window_cases(): array {
 		$limited = array( 'akismet' );
@@ -1833,7 +1832,6 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				true,
 			),
 			'plan not synced'                          => array( array(), $long, false ),
-			'VIP without full history'                 => array( $limited, $long, false, true ),
 		);
 	}
 
@@ -1841,8 +1839,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 * @dataProvider plan_window_cases
 	 */
 	#[DataProvider( 'plan_window_cases' )]
-	public function test_get_visits_follows_the_plan_window( array $features, array $input, bool $refused, bool $vip = false ): void {
-		Constants::set_constant( 'WPCOM_IS_VIP_ENV', $vip );
+	public function test_get_visits_follows_the_plan_window( array $features, array $input, bool $refused ): void {
 		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => $features ) ) ) );
 		$this->filter_wpcom_stats(
 			array(
