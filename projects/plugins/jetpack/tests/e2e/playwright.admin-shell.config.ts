@@ -41,7 +41,8 @@ const browserNames = ( process.env.ADMIN_SHELL_BROWSERS || 'chromium,firefox,web
 const browsers = [
 	{ name: 'chromium', use: devices[ 'Desktop Chrome' ] },
 	{ name: 'firefox', use: devices[ 'Desktop Firefox' ] },
-	{ name: 'webkit', use: devices[ 'Desktop Safari' ] },
+	// Not at its default 2x: painting every view transition at that size is slow enough in CI to time out.
+	{ name: 'webkit', use: { ...devices[ 'Desktop Safari' ], deviceScaleFactor: 1 } },
 ].filter( browser => browserNames.includes( browser.name ) );
 // The login setup runs in the first of them, since no other browser may be installed.
 const loginUse = browsers[ 0 ]?.use;

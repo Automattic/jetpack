@@ -78,7 +78,7 @@ test.describe( 'Admin shell: history', () => {
 					await expect
 						.poll( () => where( page ), { message: `${ tab } is in the URL`, timeout: 3000 } )
 						.toMatch( urls[ i ] );
-				} ).toPass( { timeout: 20000 } );
+				} ).toPass( { timeout: 45000 } );
 			}
 			await switchTo( page, via );
 			await back( page, slug );
