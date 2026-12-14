@@ -350,15 +350,15 @@ describe( 'MetricTabsChart', () => {
 	} );
 
 	it( 'replaces a metric that carries a message with it', () => {
-		const description = 'Your plan includes this data from July 1, 2026.';
+		const description = 'This metric is not available for the selected period.';
 		const withMessage = {
 			...METRIC,
 			message: {
 				icon: 'jpa/lock',
-				title: 'Locked',
-				badge: 'Unlock',
+				title: 'Unavailable',
+				badge: 'Preview',
 				description,
-				action: { label: 'Upgrade', href: 'https://example.com/plans' },
+				action: { label: 'Learn more', href: 'https://example.com/learn-more' },
 			},
 		};
 
@@ -368,12 +368,12 @@ describe( 'MetricTabsChart', () => {
 		// Once in the plot, once in the headline's visually hidden note.
 		expect( screen.getAllByText( description ) ).toHaveLength( 2 );
 		// Once on the card, once over the description.
-		expect( screen.getAllByText( 'Locked' ) ).toHaveLength( 2 );
-		expect( screen.getByText( 'Unlock' ) ).toBeInTheDocument();
+		expect( screen.getAllByText( 'Unavailable' ) ).toHaveLength( 2 );
+		expect( screen.getByText( 'Preview' ) ).toBeInTheDocument();
 		expect( screen.queryByText( '300' ) ).not.toBeInTheDocument();
-		expect( screen.getByRole( 'link', { name: 'Upgrade' } ) ).toHaveAttribute(
+		expect( screen.getByRole( 'link', { name: 'Learn more' } ) ).toHaveAttribute(
 			'href',
-			'https://example.com/plans'
+			'https://example.com/learn-more'
 		);
 	} );
 
@@ -866,7 +866,7 @@ describe( 'MetricTabsChart', () => {
 		],
 		[
 			'a counterpart that carries a message',
-			[ VIEWS, { ...VISITORS, message: { description: 'Your plan includes no visitors.' } } ],
+			[ VIEWS, { ...VISITORS, message: { description: 'Visitors are not available.' } } ],
 		],
 	] )( 'draws the metric alone, with an inert legend, for %s', ( _case, metrics ) => {
 		render( <MetricTabsChart metrics={ metrics } dataFormat={ DATA_FORMAT } /> );
