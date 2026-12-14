@@ -21,25 +21,6 @@ async function getInterceptCount( page: Page, testUtils: TestUtils ): Promise< n
 }
 
 /**
- * Disconnect the site through WP-CLI and fail if it stays connected.
- *
- * The shared REST helper logs in through the tunnel and treats a failed request as "not connected".
- *
- * @param testUtils - e2e-commons test utilities.
- */
-async function disconnectSite( testUtils: TestUtils ): Promise< void > {
-	const state = await testUtils.executeWpCommand( [
-		'eval',
-		'$m = new Automattic\\Jetpack\\Connection\\Manager(); if ( $m->is_connected() ) { $m->disconnect_site(); } echo $m->is_connected() ? "connected" : "disconnected";',
-	] );
-	if ( ! state.includes( 'disconnected' ) ) {
-		throw new Error(
-			`The site is still connected after disconnecting: ${ state.slice( 0, 200 ) }`
-		);
-	}
-}
-
-/**
  * Delete the secondary admin if an earlier run left it behind.
  *
  * @param testUtils - e2e-commons test utilities.
@@ -65,7 +46,7 @@ test.describe( 'Jetpack Backup modernized dashboard gates', () => {
 		await resetFake( testUtils );
 
 		// Every spec establishes the connection state it needs, so start from a known one.
-		await disconnectSite( testUtils );
+		await testUtils.disconnect();
 	} );
 
 	test( 'a disconnected site gets the not-connected screen', async ( {

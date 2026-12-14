@@ -1,6 +1,6 @@
 import logger from '../logger';
 import { executeWpCommand } from './cli';
-import { getDotComCredentials, getSiteCredentials } from './environment';
+import { getDotComCredentials, getSiteCredentials, isLocalSite } from './environment';
 import { partnerProvisionConnection } from './partner-provision';
 import { TestUtils } from '.';
 
@@ -22,9 +22,31 @@ export async function connect() {
  * @return {Promise<void>} Resolves when the disconnect is complete.
  */
 export async function disconnect( this: TestUtils ) {
-	// await executeWpCommand( 'jetpack disconnect blog' );
+	if ( isLocalSite() ) {
+		await disconnectLocalSite();
+		return;
+	}
 	await disconnectUser.call( this );
 	await disconnectSite.call( this );
+}
+
+/**
+ * Disconnect the local site and all its users through WP-CLI, and fail if it stays connected.
+ *
+ * The REST checks go through the tunnel and report a failed request as "not connected", which skipped the disconnect.
+ * @return {Promise<void>} Resolves when the site is disconnected.
+ */
+async function disconnectLocalSite() {
+	const state = await executeWpCommand( [
+		'eval',
+		'$m = new Automattic\\Jetpack\\Connection\\Manager(); if ( $m->is_connected() ) { $m->disconnect_site(); } echo $m->is_connected() ? "connected" : "disconnected";',
+	] );
+	if ( ! state.includes( 'disconnected' ) ) {
+		throw new Error(
+			`The site is still connected after disconnecting: ${ state.slice( 0, 200 ) }`
+		);
+	}
+	logger.debug( 'Site disconnected through WP-CLI.' );
 }
 
 /**
