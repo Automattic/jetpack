@@ -31,7 +31,7 @@ describe( 'useFreeTier', () => {
 			if ( parse === false ) {
 				return {
 					headers: {
-						get: ( key: string ) => ( key === 'X-WP-Total' ? '0' : '0' ),
+						get: ( key: string ) => ( key === 'X-WP-Total' ? '4' : '0' ),
 					},
 					json: async () => [],
 				};
@@ -42,10 +42,11 @@ describe( 'useFreeTier', () => {
 
 		const { result } = renderHook( () => useFreeTier(), { wrapper: createTestWrapper() } );
 		expect( result.current.knownVideoCount ).toBeUndefined();
-		await waitFor( () => expect( result.current.knownVideoCount ).toBe( 1 ) );
+		await waitFor( () => expect( result.current.knownVideoCount ).toBe( 5 ) );
 		await waitFor( () => expect( result.current.videoCountKnown ).toBe( true ) );
-		// 0 completed (server total) + 1 in-flight = 1; free tier limit = 1 → at limit
-		expect( result.current.videoCount ).toBe( 1 );
+		// 4 completed (server total) + 1 in-flight = 5; free tier limit = 5 → at limit
+		expect( result.current.videoCount ).toBe( 5 );
+		expect( result.current.limit ).toBe( 5 );
 		expect( result.current.isAtLimit ).toBe( true );
 	} );
 
