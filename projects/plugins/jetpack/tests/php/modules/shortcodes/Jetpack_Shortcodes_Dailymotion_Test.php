@@ -7,8 +7,10 @@ require_once __DIR__ . '/trait.http-request-cache.php';
 
 /**
  * @covers ::dailymotion_shortcode
+ * @covers ::dailymotion_channel_reversal
  */
 #[CoversFunction( 'dailymotion_shortcode' )]
+#[CoversFunction( 'dailymotion_channel_reversal' )]
 class Jetpack_Shortcodes_Dailymotion_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 	use Automattic\Jetpack\Tests\HttpRequestCacheTrait;
@@ -212,5 +214,69 @@ class Jetpack_Shortcodes_Dailymotion_Test extends WP_UnitTestCase {
 	public function test_shortcodes_dailymotion_non_amp( $shortcode_content, $expected ) {
 		add_filter( 'jetpack_is_amp_request', '__return_false' );
 		$this->assertStringNotContainsString( 'amp-dailymotion', apply_shortcodes( $shortcode_content ) );
+	}
+
+	/**
+	 * Gets shortcodes with scalar and non-scalar arguments.
+	 *
+	 * @return array[] The test data.
+	 */
+	public static function get_dailymotion_arguments() {
+		$player = 'src="https://www.dailymotion.com/embed/video/x8oma9';
+
+		return array(
+			'valid arguments'     => array( '[dailymotion id=x8oma9&ui-theme=dark&user=MyUser]', array( $player . '?ui-theme=dark"', '>MyUser</a>' ) ),
+			'non-scalar id'       => array( '[dailymotion title=Title&id%5B%5D=x8oma9]', array( '<!--Dailymotion error: bad or missing ID-->' ) ),
+			'non-scalar ui-theme' => array( '[dailymotion id=x8oma9&ui-theme%5B%5D=dark]', array( $player . '"' ) ),
+			'non-scalar title'    => array( '[dailymotion id=x8oma9&video=x8oma9&title%5B%5D=Title]', array( $player . '"' ) ),
+			'non-scalar user'     => array( '[dailymotion id=x8oma9&user%5B%5D=MyUser]', array( $player . '"' ) ),
+		);
+	}
+
+	/**
+	 * Test that the shortcode uses scalar arguments and ignores others.
+	 *
+	 * @dataProvider get_dailymotion_arguments
+	 *
+	 * @param string   $content  The shortcode.
+	 * @param string[] $expected Strings the output contains.
+	 */
+	#[DataProvider( 'get_dailymotion_arguments' )]
+	public function test_shortcodes_dailymotion_arguments( $content, $expected ) {
+		add_filter( 'jetpack_is_amp_request', '__return_false' );
+		$output = apply_shortcodes( $content );
+
+		foreach ( $expected as $string ) {
+			$this->assertStringContainsString( $string, $output );
+		}
+	}
+
+	/**
+	 * Gets channel embed codes with each kind of user part, and the expected result.
+	 *
+	 * @return array[] The test data.
+	 */
+	public static function get_channel_embeds() {
+		$embed = '<iframe width="300px" src="//www.dailymotion.com/badge/user/%s"></iframe>';
+
+		return array(
+			'no type'   => array( sprintf( $embed, 'abc' ), "\n\n[dailymotion-channel user=abc type=badge]\n\n" ),
+			'carousel'  => array( sprintf( $embed, 'abc?type=carousel' ), "\n\n[dailymotion-channel user=abc type=carousel]\n\n" ),
+			'no user'   => array( sprintf( $embed, '?type=grid' ), sprintf( $embed, '?type=grid' ) ),
+			'not a url' => array( sprintf( $embed, 'abc:99999' ), sprintf( $embed, 'abc:99999' ) ),
+		);
+	}
+
+	/**
+	 * Test channel embed codes with and without a type or a user.
+	 *
+	 * @dataProvider get_channel_embeds
+	 *
+	 * @param string $content  The content.
+	 * @param string $expected The expected content.
+	 */
+	#[DataProvider( 'get_channel_embeds' )]
+	public function test_channel_reversal_without_type_or_user( $content, $expected ) {
+		$this->assertSame( $expected, dailymotion_channel_reversal( $content ) );
 	}
 }

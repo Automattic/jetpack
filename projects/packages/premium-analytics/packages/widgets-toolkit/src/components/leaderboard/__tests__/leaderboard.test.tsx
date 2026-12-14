@@ -1,6 +1,7 @@
 /**
  * External dependencies
  */
+import analytics from '@automattic/jetpack-analytics';
 import { GlobalChartsProvider } from '@jetpack-premium-analytics/externals';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -12,6 +13,7 @@ import { setMockRouteSearch } from '../../../../../../tests/js/route-test-utils'
 import { WIDGET_ROW_LIMIT } from '../../../constants/rows';
 import { describeError } from '../../../helpers/describe-error';
 import { formatLegendLabels } from '../../../helpers/format-legend-labels';
+import { TrackingPageProvider } from '../../../hooks/use-widget-tracking';
 import { WidgetRootContext, type WidgetRootContextValue } from '../../widget-root';
 import { Leaderboard, type LeaderboardStatus } from '../leaderboard';
 import type { LeaderboardRowInput } from '../build-leaderboard-chart-data';
@@ -216,17 +218,19 @@ describe( 'Leaderboard', () => {
 			children: hidden,
 		} );
 		const renderRows = ( rows: LeaderboardRowInput[] ) => (
-			<Leaderboard
-				rows={ rows }
-				status={ READY }
-				maxRows={ 2 }
-				overflowRow={ overflowRow }
-				drillDown={ {
-					backLabel: 'All rows',
-					backAriaLabel: 'View all rows',
-					rowAriaLabel: row => `View ${ row.label }`,
-				} }
-			/>
+			<TrackingPageProvider surface="dashboard">
+				<Leaderboard
+					rows={ rows }
+					status={ READY }
+					maxRows={ 2 }
+					overflowRow={ overflowRow }
+					drillDown={ {
+						backLabel: 'All rows',
+						backAriaLabel: 'View all rows',
+						rowAriaLabel: row => `View ${ row.label }`,
+					} }
+				/>
+			</TrackingPageProvider>
 		);
 		const { rerender } = renderLeaderboard( renderRows( buildRows( 1 ) ) );
 
@@ -234,8 +238,14 @@ describe( 'Leaderboard', () => {
 		expect( screen.getByText( 'Row 1' ) ).toBeVisible();
 		expect( screen.getByText( 'Row 2' ) ).not.toBeVisible();
 
+		const recordEvent = jest.spyOn( analytics.tracks, 'recordEvent' ).mockImplementation();
 		await userEvent.click( screen.getByRole( 'button', { name: 'View 4 more' } ) );
 
+		expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_premium_analytics_widget_drill_down', {
+			surface: 'dashboard',
+			overflow: true,
+		} );
+		recordEvent.mockRestore();
 		expect( screen.getByText( 'Row 2' ) ).toBeVisible();
 		expect( screen.queryByText( 'Row 0' ) ).not.toBeInTheDocument();
 

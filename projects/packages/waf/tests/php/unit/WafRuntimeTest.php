@@ -5,10 +5,12 @@
  * @package automattic/jetpack-waf
  */
 
+use Automattic\Jetpack\IP\Utils as IP_Utils;
 use Automattic\Jetpack\Waf\Waf_Operators;
 use Automattic\Jetpack\Waf\Waf_Runtime;
 use Automattic\Jetpack\Waf\Waf_Transforms;
 use PHPUnit\Framework\Attributes\Before;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
@@ -408,5 +410,98 @@ final class WafRuntimeTest extends PHPUnit\Framework\TestCase {
 		}
 
 		$this->assertStringContainsString( 'Jetpack WAF Blocked Request', $log, 'The request should still be blocked and logged.' );
+	}
+
+	/**
+	 * Test matching the request IP against single addresses, CIDR ranges and hyphenated ranges.
+	 *
+	 * @dataProvider provideIpListEntries
+	 *
+	 * @param bool   $expect Whether the entry should match.
+	 * @param string $ip     The request's address.
+	 * @param string $entry  The list entry.
+	 */
+	#[DataProvider( 'provideIpListEntries' )]
+	public function testIsIpInArray( $expect, $ip, $entry ) {
+		$prior_server           = $_SERVER;
+		$_SERVER['REMOTE_ADDR'] = $ip;
+
+		$result = $this->runtime->is_ip_in_array( array( '198.51.100.1', $entry ) );
+
+		$_SERVER = $prior_server;
+		$this->assertSame( $expect, $result );
+	}
+
+	/**
+	 * Test that the IPv4 form of a mapped address is only compared with IPv4 bounds.
+	 *
+	 * Uses an IP package stand-in, so this must run before the real class is loaded.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function testIpv4FormIsOnlyComparedWithIpv4Bounds() {
+		$fixture = __DIR__ . '/fixtures/class-ip-utils-byte-order.php';
+		$this->assertFalse( class_exists( IP_Utils::class, false ), 'The stand-in must be loaded first.' );
+		require_once $fixture;
+		$this->assertSame( realpath( $fixture ), realpath( ( new ReflectionClass( IP_Utils::class ) )->getFileName() ) );
+
+		// The stand-in compares bytes only, so the range check in the WAF is what keeps the two apart.
+		$this->assertTrue( IP_Utils::ip_address_is_in_range( '192.0.2.5', 'c000:204::', 'c000:206::' ) );
+		$_SERVER['REMOTE_ADDR'] = '::ffff:192.0.2.5';
+		$this->assertFalse( $this->runtime->is_ip_in_array( array( 'c000:204::-c000:206::' ) ) );
+	}
+
+	/**
+	 * Test that only a string can be found in a list.
+	 */
+	public function testIsIpInListOnlyMatchesStrings() {
+		$list = array( '192.0.2.0/24', '192.0.2.1-192.0.2.9', '192.0.2.5' );
+		$this->assertTrue( Waf_Runtime::is_ip_in_list( '192.0.2.5', $list ) );
+		$this->assertFalse( Waf_Runtime::is_ip_in_list( null, $list ) );
+		$this->assertFalse( Waf_Runtime::is_ip_in_list( array( '192.0.2.5' ), $list ) );
+	}
+
+	/**
+	 * Data provider for testIsIpInArray.
+	 *
+	 * @return array
+	 */
+	public static function provideIpListEntries() {
+		return array(
+			'mapped, IPv4 address'                      => array( true, '::ffff:192.0.2.5', '192.0.2.5' ),
+			'mapped, another IPv4 address'              => array( false, '::ffff:192.0.2.5', '192.0.2.6' ),
+			'mapped, same mapped address'               => array( true, '::ffff:192.0.2.5', '::ffff:192.0.2.5' ),
+			'mapped, mapped address spelled in hex'     => array( true, '::ffff:192.0.2.5', '::FFFF:c000:0205' ),
+			'mapped in hex, IPv4 address'               => array( true, '::ffff:c000:205', '192.0.2.5' ),
+			'mapped in uppercase, IPv4 address'         => array( true, '::FFFF:192.0.2.5', '192.0.2.5' ),
+			'mapped and uncompressed, IPv4 address'     => array( true, '0:0:0:0:0:ffff:c000:205', '192.0.2.5' ),
+			'mapped, IPv4 CIDR'                         => array( true, '::ffff:192.0.2.5', '192.0.2.0/24' ),
+			'mapped in hex, IPv4 CIDR'                  => array( true, '::ffff:c000:205', '192.0.2.0/24' ),
+			'mapped, another IPv4 CIDR'                 => array( false, '::ffff:192.0.2.5', '198.51.100.0/24' ),
+			'mapped, mapped CIDR'                       => array( true, '::ffff:192.0.2.5', '::ffff:192.0.2.0/120' ),
+			'mapped, IPv6 CIDR that includes it'        => array( true, '::ffff:192.0.2.5', '::/0' ),
+			'mapped, IPv4 range'                        => array( true, '::ffff:192.0.2.5', '192.0.2.1-192.0.2.10' ),
+			'mapped, mapped range'                      => array( true, '::ffff:192.0.2.5', '::ffff:192.0.2.1-::ffff:192.0.2.10' ),
+			'mapped, IPv6 range'                        => array( false, '::ffff:192.0.2.5', '::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff' ),
+			'mapped, IPv6 range around its IPv4 bytes'  => array( false, '::ffff:192.0.2.5', 'c000:204::-c000:206::' ),
+
+			'just below the mapped block, IPv4 address' => array( false, '::fffe:c000:205', '192.0.2.5' ),
+			'just below the mapped block, IPv4 CIDR'    => array( false, '::fffe:c000:205', '192.0.2.0/24' ),
+			'just above the mapped block, IPv4 CIDR'    => array( false, '::1:0:c000:205', '0.0.0.0/0' ),
+			'6to4, IPv4 address'                        => array( false, '2002:c000:205::', '192.0.2.5' ),
+			'NAT64, IPv4 CIDR'                          => array( false, '64:ff9b::192.0.2.5', '192.0.2.0/24' ),
+			'IPv4-compatible, IPv4 address'             => array( false, '::192.0.2.5', '192.0.2.5' ),
+
+			'IPv4, same address'                        => array( true, '192.0.2.5', '192.0.2.5' ),
+			'IPv4, CIDR'                                => array( true, '192.0.2.5', '192.0.2.0/24' ),
+			'IPv4, mapped address'                      => array( false, '192.0.2.5', '::ffff:192.0.2.5' ),
+			'IPv4, mapped CIDR'                         => array( false, '192.0.2.5', '::ffff:192.0.2.0/120' ),
+			'IPv6, same address'                        => array( true, '2001:db8::5', '2001:db8::5' ),
+			'IPv6, same address spelled differently'    => array( false, '2001:db8::5', '2001:DB8:0::5' ),
+			'IPv6, CIDR'                                => array( true, '2001:db8::5', '2001:db8::/32' ),
+		);
 	}
 }

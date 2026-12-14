@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: New Phan suppression for IXR_Error constructor and lack of typing on IXR_Message's fields.
+
+

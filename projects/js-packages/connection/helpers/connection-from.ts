@@ -44,6 +44,7 @@ export const CONNECTION_FROM = {
 	jetpackAiHubNoticeUser: 'jetpack_ai_hub_notice_user',
 	jetpackAiHubNoticeSite: 'jetpack_ai_hub_notice_site',
 	jetpackAiHubNoticeReconnect: 'jetpack_ai_hub_notice_reconnect',
+	jetpackProtectDashboardMonitor: 'jetpack_protect_dashboard_monitor',
 	// Sent by this package's PHP notice to a user about to delete the connection owner.
 	deleteConnectionOwnerNotice: 'delete_connection_owner_notice',
 	// Sent by this package's PHP "Connect your account" link on every page except Connectors.
