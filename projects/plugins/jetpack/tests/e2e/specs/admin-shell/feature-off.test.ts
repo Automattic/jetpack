@@ -59,7 +59,7 @@ async function backToSwitchedOffForms( page: Page ): Promise< number > {
 	return before;
 }
 
-test.describe( 'Admin shell: a page whose feature was switched off', () => {
+test.describe( 'Admin shell: a page whose feature was switched off', { tag: '@alone' }, () => {
 	test.beforeEach( async ( { page } ) => {
 		await installShellProbe( page );
 		await installA11yProbe( page );

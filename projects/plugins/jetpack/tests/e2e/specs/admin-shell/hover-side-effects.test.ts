@@ -20,7 +20,7 @@ async function guestWrites( page: Page ): Promise< GuestWrites > {
 	return ( await response.json() ).data;
 }
 
-test.describe( 'Admin shell: hover side effects', () => {
+test.describe( 'Admin shell: hover side effects', { tag: '@alone' }, () => {
 	test.beforeEach( async ( { page } ) => {
 		// Enough memory that the shell prewarms every member on hover.
 		await page.addInitScript( () =>

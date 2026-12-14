@@ -49,7 +49,7 @@ pnpm jetpack docker --type e2e --name t1 exec-silent -- chown -R www-data:www-da
 "${WP[@]}" user meta update "$ADMIN_SHELL_USER" wp_persisted_preferences --format=json \
 	'{"jetpack-premium-analytics/dashboard":{"onboardingCompletedAt":"2026-01-01T00:00:00.000Z"},"_modified":"2026-01-01T00:00:00.000Z"}' || exit 1
 "${WP[@]}" option delete e2e_admin_shell_off >/dev/null 2>&1
-# The specs that need the site to themselves (ALONE in the config), first and one at a time.
+# The specs that need the site to themselves (tagged @alone), first and one at a time.
 if [[ "${ADMIN_SHELL_SMOKE:-}" != 1 ]]; then
 	ALONE_PROJECTS=( --project='shell on: *' )
 	# The config defines the hover project only for Chromium.
