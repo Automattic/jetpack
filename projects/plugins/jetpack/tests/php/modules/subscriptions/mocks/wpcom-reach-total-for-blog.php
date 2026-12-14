@@ -2,6 +2,8 @@
 /**
  * Test stub for the WordPress.com-only wpcom_reach_total_for_blog() function.
  *
+ * @phan-file-suppress PhanRedefineFunction
+ *
  * @package automattic/jetpack
  */
 
