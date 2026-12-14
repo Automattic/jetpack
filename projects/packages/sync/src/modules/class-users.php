@@ -251,6 +251,7 @@ class Users extends Module {
 		$user->allcaps            = $this->get_real_user_capabilities( $user );
 
 		// Only set the user locale if the user picked one that differs from the site locale.
+		// Raw meta, as `get_user_locale()` would sync the current page's language for users who never picked one.
 		$user_locale = get_user_meta( $user->ID, 'locale', true );
 		if ( $user_locale && Functions::get_site_locale() !== $user_locale ) {
 			$user->locale = $user_locale;

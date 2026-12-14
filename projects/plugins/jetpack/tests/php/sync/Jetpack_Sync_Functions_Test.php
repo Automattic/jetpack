@@ -202,7 +202,7 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 	 * Multilingual plugins filter `locale` per request; Sync must still report the site's configured locale.
 	 */
 	public function test_locale_callable_ignores_locale_filter() {
-		$site_locale = get_locale();
+		update_option( 'WPLANG', 'es_ES' );
 		add_filter(
 			'locale',
 			function () {
@@ -212,7 +212,7 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 
 		$this->sender->do_sync();
 
-		$this->assertSame( $site_locale, $this->server_replica_storage->get_callable( 'locale' ) );
+		$this->assertSame( 'es_ES', $this->server_replica_storage->get_callable( 'locale' ) );
 	}
 
 	public function test_white_listed_callables_doesnt_get_synced_twice() {
