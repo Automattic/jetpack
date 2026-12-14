@@ -32,7 +32,16 @@ describe( 'useProductInfo', () => {
 		} );
 	} );
 
+	it( 'finishes loading without offers when the products response is null', async () => {
+		apiFetch.mockResolvedValueOnce( null );
+		const { result } = renderHook( () => useProductInfo() );
+		await waitFor( () =>
+			expect( result.current ).toEqual( { social: null, pro: null, isLoading: false } )
+		);
+	} );
+
 	it.each( [
+		[ 'missing ownership', {}, undefined, false ],
 		[ 'eligible', {}, false, true ],
 		[ 'outside the catalog', { catalog_available: false }, false, false ],
 		[ 'ineligible', { available: false }, false, false ],

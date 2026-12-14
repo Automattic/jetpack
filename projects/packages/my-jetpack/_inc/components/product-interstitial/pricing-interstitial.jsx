@@ -11,6 +11,7 @@ import {
 	PricingTableItem,
 	ProductPrice,
 } from '@automattic/jetpack-components';
+import { BundlePricingTable } from '@automattic/jetpack-components/bundle-pricing-table';
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
 import { getScriptData, getMyJetpackUrl } from '@automattic/jetpack-script-data';
 import { Spinner } from '@wordpress/components';
@@ -39,7 +40,6 @@ import GoBackLink from '../go-back-link';
 import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
 import ProductDetailCard from '../product-detail-card';
 import ProductDetailCardSkeleton from '../product-detail-card/skeleton';
-import BundlePricingTable from './bundle-pricing-table';
 import { getProductConfigs } from './config';
 import InterstitialHeading from './interstitial-heading';
 import ProductInterstitial from './product-interstitial';
@@ -569,7 +569,7 @@ export default function PricingInterstitial( { slug } ) {
 											<PricingTableItem
 												key={ index }
 												isIncluded={ feature.free?.included || false }
-												label={ feature.free?.label || '' }
+												label={ feature.free ? feature.free.label : '' }
 											/>
 										) ) }
 									</PricingTableColumn>

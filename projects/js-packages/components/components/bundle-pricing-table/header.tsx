@@ -2,13 +2,14 @@ import { __ } from '@wordpress/i18n';
 import { Icon, starFilled } from '@wordpress/icons';
 import { Text } from '@wordpress/ui';
 import styles from './style.module.scss';
+import type { PropsWithChildren } from 'react';
 
 /**
  * The "Popular upgrade" bar on top of a bundle upsell card and its loading placeholder.
  *
  * @return {object} BundleCardHeader component.
  */
-export default function BundleCardHeader() {
+export function BundleCardHeader() {
 	return (
 		<div className={ styles[ 'card-header' ] }>
 			<Icon icon={ starFilled } className={ styles[ 'product-bundle-icon' ] } size={ 16 } />
@@ -16,7 +17,7 @@ export default function BundleCardHeader() {
 			<Text
 				variant="body-sm"
 				style={ { margin: 0, color: 'inherit' } }
-				render={ <p>{ __( 'Popular upgrade', 'jetpack-my-jetpack' ) }</p> }
+				render={ <p>{ __( 'Popular upgrade', 'jetpack-components' ) }</p> }
 			></Text>
 		</div>
 	);
@@ -25,13 +26,17 @@ export default function BundleCardHeader() {
 /**
  * Align the bundle banner and purchase controls with the other plans.
  *
- * @param {object} props          - Component props.
- * @param {object} props.children - Pricing header.
+ * @param {object}  props             - Component props.
+ * @param {object}  props.children    - Pricing header.
+ * @param {boolean} [props.isLoading] - Whether pricing is loading.
  * @return {React.JSX.Element} The bundle header.
  */
-export function BundlePricingHeader( { children } ) {
+export function BundlePricingHeader( {
+	children,
+	isLoading,
+}: PropsWithChildren< { isLoading?: boolean } > ) {
 	return (
-		<div className={ styles[ 'bundle-pricing-header' ] }>
+		<div className={ styles[ 'bundle-pricing-header' ] } aria-busy={ isLoading }>
 			<BundleCardHeader />
 			{ children }
 		</div>

@@ -1,9 +1,11 @@
 import { PricingTableHeader, ProductPrice, ThemeProvider } from '@automattic/jetpack-components';
+import {
+	BundlePricingHeader,
+	BundlePricingTable,
+	getSocialConfig,
+} from '@automattic/jetpack-components/bundle-pricing-table';
 import getRedirectUrl from '@automattic/jetpack-components/tools/jp-redirect';
 import useProductCheckoutWorkflow from '@automattic/jetpack-connection/hooks/use-product-checkout-workflow';
-import { BundlePricingHeader } from '@automattic/jetpack-my-jetpack/components/product-detail-card/bundle-card-header.jsx';
-import BundlePricingTable from '@automattic/jetpack-my-jetpack/components/product-interstitial/bundle-pricing-table.jsx';
-import { getSocialConfig } from '@automattic/jetpack-my-jetpack/components/product-interstitial/products/social.ts';
 import { getScriptData } from '@automattic/jetpack-script-data';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useCallback } from '@wordpress/element';

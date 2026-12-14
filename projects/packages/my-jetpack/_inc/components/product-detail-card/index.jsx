@@ -7,6 +7,10 @@ import {
 	Text as JetpackText,
 	TermsOfService,
 } from '@automattic/jetpack-components';
+import {
+	BundleCardHeader,
+	BundlePricingHeader,
+} from '@automattic/jetpack-components/bundle-pricing-table';
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
 import { formatCurrency, getCurrencyObject } from '@automattic/number-formatters';
 import { __, sprintf } from '@wordpress/i18n';
@@ -22,7 +26,6 @@ import CantInstallPluginNotice, { isPluginInstallBlocked } from '../cant-install
 import LoadingBlock from '../loading-block';
 import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
 import ProductDetailButton from '../product-detail-button';
-import BundleCardHeader, { BundlePricingHeader } from './bundle-card-header';
 import styles from './style.module.scss';
 
 /**

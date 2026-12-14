@@ -34,10 +34,10 @@ export default function useProductInfo() {
 	const [ products, setProducts ] = useState< Products | null >( null );
 
 	useEffect( () => {
-		apiFetch< Products >( {
+		apiFetch< Products | null >( {
 			path: addQueryArgs( '/my-jetpack/v1/site/products', { products: 'social,pro' } ),
 		} )
-			.then( setProducts )
+			.then( result => setProducts( result ?? {} ) )
 			.catch( () => setProducts( {} ) );
 	}, [] );
 
@@ -47,7 +47,7 @@ export default function useProductInfo() {
 	const canOfferPro =
 		plan?.catalog_available === true &&
 		plan.available === true &&
-		! pro.has_paid_plan_for_product &&
+		pro.has_paid_plan_for_product === false &&
 		plan.wpcom_product_slug &&
 		plan.currency_code &&
 		Number.isFinite( Number( plan.full_price ) ) &&
