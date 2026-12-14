@@ -13,7 +13,11 @@ export function renderPhone( inputText ) {
 	let phoneNumber = indexOfFirstNumber ? inputText.substring( indexOfFirstNumber - 1 ) : inputText;
 	let prefix = indexOfFirstNumber ? inputText.substring( 0, indexOfFirstNumber ) : '';
 
-	let justNumber = phoneNumber.replace( /\D/g, '' );
+	// Keep the extension separate from the main number in the tel: URI (RFC 3966).
+	const [ , mainNumber, extension ] = phoneNumber.match(
+		/^(.*[\d)])\s*(?:ext\.?|extension|x)\s*(\d+)\s*$/is
+	) || [ null, phoneNumber ];
+	let justNumber = mainNumber.replace( /\D/g, '' );
 	// Phone numbers starting with + should be part of the number.
 	if ( /[0-9/+/(]/.test( phoneNumber[ 0 ] ) ) {
 		// Remove the special character from the prefix so they don't appear twice.
@@ -33,7 +37,7 @@ export function renderPhone( inputText ) {
 	) : null;
 	return [
 		prefixSpan,
-		<a key="phoneNumber" href={ `tel:${ justNumber }` }>
+		<a key="phoneNumber" href={ `tel:${ justNumber }${ extension ? `;ext=${ extension }` : '' }` }>
 			{ phoneNumber }
 		</a>,
 	];
