@@ -48,6 +48,7 @@ jest.mock( '@wordpress/ui', () => ( {
 		Description: ( { children } ) => <div>{ children }</div>,
 	},
 	Stack: ( { children, className } ) => <div className={ className }>{ children }</div>,
+	Text: ( { children } ) => <p>{ children }</p>,
 } ) );
 
 jest.mock( 'hooks/use-product-checkout-workflow', () => () => ( {
@@ -103,6 +104,8 @@ function setupStore( {
 			isAiAnswersEnabled: () => isAiAnswersEnabled,
 			isAiMasterEnabled: () => isAiMasterEnabled,
 			isAiAnswersSaved: () => isAiAnswersSaved,
+			isReaderChatAvailable: () => false,
+			supportsSearch: () => true,
 			getBlogId: () => 1,
 			getSiteAdminUrl: () => 'http://example.com/wp-admin/',
 		} ) )
