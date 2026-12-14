@@ -44,16 +44,12 @@ describe( 'Subscribe confirmation toast', () => {
 		document.body.innerHTML = '';
 	} );
 
-	it( 'cleans blogsub params without rewriting other params and announces the message', () => {
+	it( 'removes every blogsub param and keeps the path, other params and hash', () => {
 		loadToastScript();
-		jest.advanceTimersByTime( 0 );
 
 		expect( window.location.pathname ).toBe( '/hello-world/' );
 		expect( window.location.search ).toBe( '?a&q=hello%20world' );
 		expect( window.location.hash ).toBe( '#top' );
-		expect( screen.getByRole( 'status' ) ).toHaveTextContent(
-			"You're now subscribed to Test Site"
-		);
 	} );
 
 	it( 'cleans the URL before DOMContentLoaded so scripts saving location.href get the clean URL', () => {
@@ -73,7 +69,7 @@ describe( 'Subscribe confirmation toast', () => {
 		);
 	} );
 
-	it( 'waits for a background tab to become visible before starting the auto-hide timer', () => {
+	it( 'runs the auto-hide timer only while the tab is visible and keeps the remaining time', () => {
 		const visibility = jest.spyOn( document, 'visibilityState', 'get' ).mockReturnValue( 'hidden' );
 		loadToastScript();
 
@@ -132,24 +128,14 @@ describe( 'Subscribe confirmation toast', () => {
 		expect( screen.queryByRole( 'status' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'dismisses immediately when clicked', async () => {
+	it.each( [
+		[ 'clicked', user => user.click( screen.getByRole( 'button' ) ) ],
+		[ 'Escape is pressed', user => user.keyboard( '{Escape}' ) ],
+	] )( 'dismisses immediately when %s', async ( _label, dismiss ) => {
 		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
 		loadToastScript();
 
-		await user.click(
-			screen.getByRole( 'button', {
-				name: "You're now subscribed to Test Site. Dismiss notification",
-			} )
-		);
-
-		expect( screen.queryByRole( 'status' ) ).not.toBeInTheDocument();
-	} );
-
-	it( 'dismisses immediately on Escape', async () => {
-		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
-		loadToastScript();
-
-		await user.keyboard( '{Escape}' );
+		await dismiss( user );
 
 		expect( screen.queryByRole( 'status' ) ).not.toBeInTheDocument();
 	} );

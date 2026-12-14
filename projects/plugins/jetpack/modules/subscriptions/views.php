@@ -400,7 +400,8 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 		$post_access_level = \Jetpack_Memberships::get_post_access_level();
 
-		if ( self::is_wpcom() && ! self::wpcom_has_status_message() && ! self::wpcom_is_subscription_confirmed() ) {
+		// After ?blogsub=confirmed the toast shows the message, so the form stays hidden.
+		if ( self::is_wpcom() && ! self::wpcom_has_status_message() && ! Jetpack_Subscribe_Confirmation_Toast::is_blogsub_confirmed() ) {
 			global $current_blog;
 
 			$url     = defined( 'SUBSCRIBE_BLOG_URL' ) ? SUBSCRIBE_BLOG_URL : '';
@@ -643,19 +644,6 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 				),
 				true
 			);
-	}
-
-	/**
-	 * Whether the reader just confirmed a subscription (`?blogsub=confirmed`): the toast shows the message, the form stays hidden.
-	 *
-	 * @since $$next-version$$
-	 *
-	 * @return bool
-	 */
-	public static function wpcom_is_subscription_confirmed() {
-		return isset( $_GET['blogsub'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			&& is_string( $_GET['blogsub'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			&& 'confirmed' === strtolower( wp_unslash( $_GET['blogsub'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact match against a static string.
 	}
 
 	/**

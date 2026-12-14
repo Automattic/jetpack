@@ -116,13 +116,19 @@ class Jetpack_Subscribe_Confirmation_Toast {
 			return false;
 		}
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only status flag set by the subscription confirmation redirect.
-		if ( ! isset( $_GET['blogsub'] ) || ! is_string( $_GET['blogsub'] ) ) {
-			return false;
-		}
+		return self::is_blogsub_confirmed();
+	}
 
+	/**
+	 * Whether the request carries `?blogsub=confirmed`, the flag set by the subscription confirmation redirect.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function is_blogsub_confirmed() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact allowlist match against the static string 'confirmed'.
-		return 'confirmed' === strtolower( wp_unslash( $_GET['blogsub'] ) );
+		return isset( $_GET['blogsub'] ) && is_string( $_GET['blogsub'] ) && 'confirmed' === strtolower( wp_unslash( $_GET['blogsub'] ) );
 	}
 
 	/**

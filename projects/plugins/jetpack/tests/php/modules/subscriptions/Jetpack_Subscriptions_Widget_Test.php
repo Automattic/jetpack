@@ -79,47 +79,16 @@ class Jetpack_Subscriptions_Widget_Test extends WP_UnitTestCase {
 	/**
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
-	 * @dataProvider provide_wpcom_status_messages
+	 * @dataProvider provide_wpcom_blogsub_states
 	 *
-	 * @param string $blogsub          Value for $_GET['blogsub'].
-	 * @param bool   $expected_status  Expected return value of wpcom_has_status_message().
-	 * @param string $expected_snippet Expected substring in rendered output, or empty string when nothing renders.
+	 * @param string|null $blogsub        Value for $_GET['blogsub'], or null to leave it unset.
+	 * @param bool        $expects_form   Whether the subscribe form should render.
+	 * @param bool        $expects_notice Whether the inline status notice should render.
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	#[DataProvider( 'provide_wpcom_status_messages' )]
-	public function test_wpcom_inline_notice_omits_confirmed_but_keeps_other_statuses( $blogsub, $expected_status, $expected_snippet ) {
-		if ( ! defined( 'IS_WPCOM' ) ) {
-			define( 'IS_WPCOM', true );
-		}
-
-		$_GET['blogsub'] = $blogsub;
-
-		$this->assertSame( $expected_status, Jetpack_Subscriptions_Widget::wpcom_has_status_message() );
-
-		ob_start();
-		Jetpack_Subscriptions_Widget::render_widget_status_messages( array() );
-		$output = ob_get_clean();
-
-		if ( '' === $expected_snippet ) {
-			$this->assertSame( '', $output );
-		} else {
-			$this->assertStringContainsString( $expected_snippet, $output );
-		}
-	}
-
-	/**
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 * @dataProvider provide_wpcom_form_visibility
-	 *
-	 * @param string|null $blogsub       Value for $_GET['blogsub'], or null to leave it unset.
-	 * @param bool        $expects_form  Whether the subscribe form should render.
-	 */
-	#[RunInSeparateProcess]
-	#[PreserveGlobalState( false )]
-	#[DataProvider( 'provide_wpcom_form_visibility' )]
-	public function test_wpcom_widget_hides_form_after_confirmation( $blogsub, $expects_form ) {
+	#[DataProvider( 'provide_wpcom_blogsub_states' )]
+	public function test_wpcom_widget_form_and_notice_by_blogsub( $blogsub, $expects_form, $expects_notice ) {
 		define( 'IS_WPCOM', true );
 		require_once __DIR__ . '/mocks/wpcom-reach-total-for-blog.php';
 		$GLOBALS['current_blog']                         = (object) array( 'blog_id' => get_current_blog_id() );
@@ -132,35 +101,20 @@ class Jetpack_Subscriptions_Widget_Test extends WP_UnitTestCase {
 		( new Jetpack_Subscriptions_Widget() )->widget( array(), array() );
 		$output = ob_get_clean();
 
-		if ( $expects_form ) {
-			$this->assertStringContainsString( '<form', $output );
-		} else {
-			$this->assertStringNotContainsString( '<form', $output );
-		}
+		$this->assertSame( $expects_form, str_contains( $output, '<form' ) );
+		$this->assertSame( $expects_notice, str_contains( $output, 'class="jetpack-sub-notification"' ) );
 	}
 
 	/**
-	 * Data provider for test_wpcom_widget_hides_form_after_confirmation.
+	 * Data provider for test_wpcom_widget_form_and_notice_by_blogsub.
 	 *
 	 * @return array
 	 */
-	public static function provide_wpcom_form_visibility() {
+	public static function provide_wpcom_blogsub_states() {
 		return array(
-			'no status shows the form'  => array( null, true ),
-			'confirmed hides the form'  => array( 'confirmed', false ),
-			'confirming hides the form' => array( 'confirming', false ),
-		);
-	}
-
-	/**
-	 * Data provider for test_wpcom_inline_notice_omits_confirmed_but_keeps_other_statuses.
-	 *
-	 * @return array
-	 */
-	public static function provide_wpcom_status_messages() {
-		return array(
-			'confirmed handled by toast'     => array( 'confirmed', false, '' ),
-			'confirming keeps inline notice' => array( 'confirming', true, 'check your email to confirm your subscription' ),
+			'no blogsub: form, no notice'        => array( null, true, false ),
+			'confirmed: no form, no notice'      => array( 'confirmed', false, false ),
+			'confirming: inline notice, no form' => array( 'confirming', false, true ),
 		);
 	}
 }

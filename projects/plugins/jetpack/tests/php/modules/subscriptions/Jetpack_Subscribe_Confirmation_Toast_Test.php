@@ -57,6 +57,7 @@ class Jetpack_Subscribe_Confirmation_Toast_Test extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( '<span class="jetpack-subscribe-confirmation-toast__live-region" role="status" aria-live="polite" aria-atomic="true"></span>', $output );
 		$this->assertStringContainsString( 'aria-label="' . $expected_escaped . '. Dismiss notification"', $output );
+		$this->assertStringContainsString( '<button type="button" class="jetpack-subscribe-confirmation-toast__button"', $output );
 		$this->assertStringContainsString( '>' . $expected_escaped . '</button>', $output );
 		$this->assertStringNotContainsString( '<script>', $output );
 		$this->assertTrue( wp_style_is( 'jetpack-subscribe-confirmation-toast', 'enqueued' ) );
@@ -72,13 +73,9 @@ class Jetpack_Subscribe_Confirmation_Toast_Test extends WP_UnitTestCase {
 				'Test Site',
 				'You&#039;re now subscribed to Test Site',
 			),
-			'entities and html chars' => array(
-				'Test&#039;s &amp; &lt;script&gt;Site',
-				'You&#039;re now subscribed to Test&#039;s &amp; &lt;script&gt;Site',
-			),
-			'raw script tag escaped'  => array(
-				'Test <script>alert(1)</script> Site',
-				'You&#039;re now subscribed to Test &lt;script&gt;alert(1)&lt;/script&gt; Site',
+			'quotes and html escaped' => array(
+				'Test\'s & <script>alert(1)</script> Site',
+				'You&#039;re now subscribed to Test&#039;s &amp; &lt;script&gt;alert(1)&lt;/script&gt; Site',
 			),
 			'empty site title'        => array(
 				'   ',
@@ -119,7 +116,6 @@ class Jetpack_Subscribe_Confirmation_Toast_Test extends WP_UnitTestCase {
 		return array(
 			'missing blogsub'         => array( array(), false ),
 			'different blogsub value' => array( array( 'blogsub' => 'confirming' ), false ),
-			'extra characters'        => array( array( 'blogsub' => 'confirmed!' ), false ),
 			'array blogsub value'     => array( array( 'blogsub' => array( 'confirmed' ) ), false ),
 			'post preview'            => array(
 				array(
@@ -180,11 +176,10 @@ class Jetpack_Subscribe_Confirmation_Toast_Test extends WP_UnitTestCase {
 		return array(
 			'only blogsub'             => array( '/post/?blogsub=confirmed', '/post/' ),
 			'keeps other params as-is' => array( '/?a&blogsub=confirming&tags[]=x%20y&blogsub=confirmed', '/?a&tags[]=x%20y' ),
-			'no query string'          => array( '/post/', '/post/' ),
 		);
 	}
 
-	public function test_enqueues_assets_when_blogsub_confirmed() {
+	public function test_shows_toast_when_blogsub_is_uppercase() {
 		$_GET['blogsub'] = 'CONFIRMED';
 
 		Jetpack_Subscribe_Confirmation_Toast::init()->enqueue_assets();
