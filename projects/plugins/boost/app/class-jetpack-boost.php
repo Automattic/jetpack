@@ -145,7 +145,8 @@ class Jetpack_Boost {
 
 		My_Jetpack_Initializer::init();
 
-		// Another plugin may have loaded an older Jetpack_Options that can't read Activity Log's flag, so this would turn Activity Log back on.
+		// Boost is inactive during uninstall, so an older Jetpack_Options from another plugin may be the one loaded.
+		// It can't read Activity Log's flag, and initializing here would turn Activity Log back on.
 		if ( ! doing_action( 'uninstall_' . JETPACK_BOOST_PLUGIN_BASE ) ) {
 			Jetpack_Activity_Log::initialize();
 		}
