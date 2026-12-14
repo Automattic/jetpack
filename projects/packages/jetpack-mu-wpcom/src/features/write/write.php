@@ -1342,7 +1342,7 @@ function wpcom_write_template( $edit_title = '', $edit_content = '', $edit_post_
 				<?php echo 'publish' === $post_status ? 'hidden' : ''; ?>
 			><?php esc_html_e( 'Save draft', 'jetpack-mu-wpcom' ); ?></button>
 			<button
-				class="bw-btn bw-btn-publish"
+				class="bw-btn bw-btn-publish bw-topbar-publish"
 				data-wp-on--click="actions.publish"
 				data-wp-bind--disabled="state.isSaving"
 			><?php echo 'publish' === $post_status ? esc_html__( 'Update', 'jetpack-mu-wpcom' ) : esc_html__( 'Publish', 'jetpack-mu-wpcom' ); ?></button>

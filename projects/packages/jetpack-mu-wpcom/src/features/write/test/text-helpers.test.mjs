@@ -267,7 +267,7 @@ describe( 'describeSaveError', () => {
 } );
 
 describe( 'isTrustedControlEvent', () => {
-	const PUBLISH_SELECTOR = 'header.bw-topbar .bw-topbar-actions > button.bw-btn-publish';
+	const PUBLISH_SELECTOR = 'button.bw-topbar-publish';
 
 	/**
 	 * Build a minimal element stub for trusted-control checks.
