@@ -47,7 +47,6 @@
 		"svg2ttf": "^6.0.3",
 		"svgicons2svgfont": "^16.0.0",
 		"svgo": "^4.0.0",
-		"svgstore": "^3.0.1",
 		"wawoff2": "^2.0.1",
 		"xml2js": "^0.6.2"
 	},

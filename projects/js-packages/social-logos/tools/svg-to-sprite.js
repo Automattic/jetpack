@@ -9,7 +9,6 @@ const fs = require( 'fs' );
 const path = require( 'path' );
 const process = require( 'process' );
 const { glob } = require( 'glob' );
-const svgstore = require( 'svgstore' );
 
 // Start in the right folder.
 const rootDir = __dirname + '/..';
@@ -19,16 +18,21 @@ process.chdir( rootDir );
 fs.mkdirSync( destSpriteDir, { recursive: true } );
 
 // Generate SVG.
-const sprites = svgstore( { inline: true } );
+const sprites = [];
 const files = glob.sync( svgDir + '/*.svg' ).sort();
 for ( const file of files ) {
-	sprites.add( path.basename( file, '.svg' ), fs.readFileSync( file, 'utf8' ) );
+	// Convert `<svg>` with a `viewBox` to a `<symbol>`.
+	const id = path.basename( file, '.svg' );
+	const svg = fs.readFileSync( file, 'utf8' ).trim();
+	const viewBox = svg.match( /viewBox="[^"]*"/ )[ 0 ];
+	sprites.push(
+		svg
+			.replace( /^<svg[^>]*>/, `<symbol id="${ id }" ${ viewBox }>` )
+			.replace( /<\/svg>$/, '</symbol>' )
+	);
 }
 
-const svgText = sprites
-	.toString()
-	// Make SVG more conformant.
-	.replace( '<svg><defs/>', '<svg xmlns="http://www.w3.org/2000/svg">' );
+const svgText = `<svg xmlns="http://www.w3.org/2000/svg">${ sprites.join( '' ) }</svg>`;
 
 fs.writeFileSync( destSpriteFilename, svgText, 'utf8' );
 
