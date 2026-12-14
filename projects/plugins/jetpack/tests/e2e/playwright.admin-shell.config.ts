@@ -53,8 +53,6 @@ const smoke = process.env.ADMIN_SHELL_SMOKE === '1' ? { grep: /@smoke/ } : {};
 /* Tag a spec `@alone` when it changes or watches site-wide state. Those run only with ADMIN_SHELL_ALONE=1,
  * which bin/admin-shell-ci.sh sets for a one-worker run of their own. */
 const alone = process.env.ADMIN_SHELL_ALONE === '1';
-// `grep` sees file names too: switched-elsewhere.test.ts turns Search off for the site, but has no tag yet.
-const ALONE = /@alone|switched-elsewhere/;
 
 export default defineConfig( {
 	testDir: './specs/admin-shell',
@@ -117,7 +115,7 @@ export default defineConfig( {
 				'hover-side-effects.test.ts',
 			],
 			dependencies: [ 'admin shell login' ],
-			...( alone ? { grep: ALONE } : { ...smoke, grepInvert: ALONE } ),
+			...( alone ? { grep: /@alone/ } : { ...smoke, grepInvert: /@alone/ } ),
 			use: {
 				...browser.use,
 				viewport: { width: 1280, height: 1600 },

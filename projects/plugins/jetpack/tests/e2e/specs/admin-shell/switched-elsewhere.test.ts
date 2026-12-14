@@ -30,39 +30,43 @@ function searchSettings( page: Page, data?: object ): Promise< { experience?: st
 
 const searchSwitch = ( page: Page ) => page.getByRole( 'switch', { name: 'Toggle Search module' } );
 
-test.describe( 'Admin shell: My Jetpack after a feature is switched on its own page', () => {
-	// Browsers run in parallel on one site, so another's cleanup could turn Search back on mid-test.
-	test.skip( ( { browserName } ) => browserName !== 'chromium', 'Switches a site-wide setting' );
+test.describe(
+	'Admin shell: My Jetpack after a feature is switched on its own page',
+	{ tag: '@alone' },
+	() => {
+		// Browsers run in parallel on one site, so another's cleanup could turn Search back on mid-test.
+		test.skip( ( { browserName } ) => browserName !== 'chromium', 'Switches a site-wide setting' );
 
-	let experience: string | undefined;
+		let experience: string | undefined;
 
-	test.beforeEach( async ( { page } ) => {
-		await installShellProbe( page );
-		await openMember( page, MJ, '&p=%2Ffeatures' );
-		test.skip( ! ( await menuLink( page, SEARCH ).count() ), 'Search is not on this site' );
-		( { experience } = await searchSettings( page ) );
-		test.skip( ! experience || experience === 'off', 'Search is not on' );
-	} );
+		test.beforeEach( async ( { page } ) => {
+			await installShellProbe( page );
+			await openMember( page, MJ, '&p=%2Ffeatures' );
+			test.skip( ! ( await menuLink( page, SEARCH ).count() ), 'Search is not on this site' );
+			( { experience } = await searchSettings( page ) );
+			test.skip( ! experience || experience === 'off', 'Search is not on' );
+		} );
 
-	test.afterEach( async ( { page } ) => {
-		if ( experience && experience !== 'off' ) {
-			await searchSettings( page, { experience } );
-		}
-	} );
+		test.afterEach( async ( { page } ) => {
+			if ( experience && experience !== 'off' ) {
+				await searchSettings( page, { experience } );
+			}
+		} );
 
-	test( 'shows Search off once it is turned off on the Search page', async ( { page } ) => {
-		await expect( searchSwitch( page ) ).toBeChecked();
+		test( 'shows Search off once it is turned off on the Search page', async ( { page } ) => {
+			await expect( searchSwitch( page ) ).toBeChecked();
 
-		await switchTo( page, SEARCH );
-		await page.getByRole( 'tab', { name: 'Settings' } ).click();
-		await page.getByRole( 'button', { name: 'Turn off Jetpack Search' } ).click();
-		await page
-			.getByRole( 'alertdialog' )
-			.getByRole( 'button', { name: 'Turn off Jetpack Search' } )
-			.click();
-		await expect.poll( async () => ( await searchSettings( page ) ).experience ).toBe( 'off' );
+			await switchTo( page, SEARCH );
+			await page.getByRole( 'tab', { name: 'Settings' } ).click();
+			await page.getByRole( 'button', { name: 'Turn off Jetpack Search' } ).click();
+			await page
+				.getByRole( 'alertdialog' )
+				.getByRole( 'button', { name: 'Turn off Jetpack Search' } )
+				.click();
+			await expect.poll( async () => ( await searchSettings( page ) ).experience ).toBe( 'off' );
 
-		await switchTo( page, MJ );
-		await expect( searchSwitch( page ) ).not.toBeChecked();
-	} );
-} );
+			await switchTo( page, MJ );
+			await expect( searchSwitch( page ) ).not.toBeChecked();
+		} );
+	}
+);
