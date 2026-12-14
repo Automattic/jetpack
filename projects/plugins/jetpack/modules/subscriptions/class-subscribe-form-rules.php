@@ -94,14 +94,29 @@ class Subscribe_Form_Rules {
 	}
 
 	/**
-	 * Hook filter_saved_option() to every form's option.
+	 * Tell the Newsletter settings page whether the rules can be edited, so it can show them read-only.
+	 *
+	 * @param array $data Admin script data.
+	 * @return array
+	 */
+	public static function add_admin_script_data( $data ) {
+		if ( is_array( $data ) && isset( $data['newsletter'] ) && is_array( $data['newsletter'] ) ) {
+			$data['newsletter']['subscribeFormRulesSupported'] = self::is_supported();
+		}
+		return $data;
+	}
+
+	/**
+	 * Hook filter_saved_option() to every form's option, and add the settings page data.
 	 *
 	 * @return void
 	 */
-	public static function register_option_filters() {
+	public static function register_hooks() {
 		foreach ( self::FORMS as $config ) {
 			add_filter( 'option_' . $config['option'], array( self::class, 'filter_saved_option' ), 10, 2 );
 		}
+		// After the Newsletter package adds its own data, at the default priority.
+		add_filter( 'jetpack_admin_js_script_data', array( self::class, 'add_admin_script_data' ), 20 );
 	}
 
 	/**
@@ -273,5 +288,5 @@ class Subscribe_Form_Rules {
 
 // The partial WordPress.com bootstrap can load this file before WordPress.
 if ( function_exists( 'add_filter' ) ) {
-	Subscribe_Form_Rules::register_option_filters();
+	Subscribe_Form_Rules::register_hooks();
 }
