@@ -189,7 +189,7 @@ export function LeaderboardChart( {
 			getOverflowEntry &&
 			( ( ...args: Parameters< typeof getOverflowEntry > ) => {
 				const entry = getOverflowEntry( ...args );
-				// Told apart from a real row, since on some widgets it is the only drill-down.
+				// Told apart from a real row's drill-down, so the folded rows can be counted on their own.
 				return entry && withDrillDownTracking( entry, { overflow: true } );
 			} ),
 		[ getOverflowEntry, withDrillDownTracking ]
