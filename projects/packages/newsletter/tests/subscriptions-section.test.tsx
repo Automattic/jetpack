@@ -484,8 +484,6 @@ describe( 'SubscriptionsSection — Post-comment subscribe modal toggle', () => 
 			data: buildData( { comments: true, jetpack_verbum_subscription_modal: initial } ),
 			onChange,
 		} );
-		// user-event is not a dependency of this package.
-		// eslint-disable-next-line testing-library/prefer-user-event
 		fireEvent.click( screen.getByRole( 'checkbox', { name: LABEL } ) );
 		expect( onChange ).toHaveBeenCalledWith( { jetpack_verbum_subscription_modal: next } );
 	} );
