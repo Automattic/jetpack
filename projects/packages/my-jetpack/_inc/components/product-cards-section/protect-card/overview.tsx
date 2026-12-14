@@ -54,11 +54,11 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 		label = __( 'Threats found', 'jetpack-my-jetpack' );
 		count =
 			isPluginActive && isSiteConnected
-				? ( data?.threatCount ?? data?.scanData?.threats?.length ?? 0 )
+				? ( data?.threatCount ?? data?.scanData?.threats?.length )
 				: undefined;
-		// With no scan date, a zero would wrongly call the site clean. A failed fetch has no date either,
-		// so keep the count then; only administrators are sent `error`.
-		isScanPending = count === 0 && ! data?.scanData?.last_checked && ! data?.scanData?.error;
+		// With no scan date, a zero would wrongly call the site clean.
+		// The stored date survives a failed status fetch; scanData's date covers a Protect too old to give a stored one.
+		isScanPending = count === 0 && ! ( data?.storedLastChecked ?? data?.scanData?.last_checked );
 		if ( manageUrl ) {
 			action = {
 				label: count
