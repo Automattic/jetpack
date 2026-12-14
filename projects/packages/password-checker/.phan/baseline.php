@@ -9,7 +9,7 @@
  */
 return [
     // # Issue statistics:
-    // PhanTypeMismatchArgument : 2 occurrences
+    // PhanTypeMismatchArgument : 6 occurrences
     // PhanTypeMismatchDefault : 1 occurrence
 
     // Currently, file_suppressions and directory_suppressions are the only supported suppressions

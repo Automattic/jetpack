@@ -282,7 +282,7 @@ add_filter( 'jetpack_is_private_site', '\Private_Site\filter_jetpack_is_private_
 
 /**
  * Determine if site access should be blocked for various types of requests.
- * This function is cached for subsequent calls so we can use it gratuitously.
+ * The answer isn't cached, because the current user can change until REST authentication finishes.
  *
  * IMPORTANT: This function assumes a site is set to private.
  * This module is structured such that `site_is_private` is consulted prior to calling `should_prevent_site_access`
@@ -291,29 +291,21 @@ add_filter( 'jetpack_is_private_site', '\Private_Site\filter_jetpack_is_private_
  * @return bool
  */
 function should_prevent_site_access() {
-	static $cached;
-
-	if ( isset( $cached ) ) {
-		return $cached;
-	}
-
-	/*
-	 * If Jetpack is enabled, check to see if blog token requests are authenticated before disallowing access.
-	 * This allows Jetpack Sync to run for private sites.
-	 */
-	if ( class_exists( 'Automattic\Jetpack\Connection\Rest_Authentication' ) && Rest_Authentication::is_signed_with_blog_token() ) {
-		return $cached = false; // phpcs:ignore Squiz.PHP.DisallowMultipleAssignments
-	}
-
 	if (
 		( defined( 'WP_CLI' ) && WP_CLI ) ||
 		( defined( 'WP_IMPORTING' ) && WP_IMPORTING )
 	) {
 		// WP-CLI & Importers are always allowed.
-		return $cached = false; // phpcs:ignore Squiz.PHP.DisallowMultipleAssignments
+		return false;
 	}
 
-	return $cached = ! is_private_blog_user(); // phpcs:ignore Squiz.PHP.DisallowMultipleAssignments
+	// Do not move below the blog token check: if the user hasn't been looked up yet, this does it, which verifies the token.
+	if ( is_private_blog_user() ) {
+		return false;
+	}
+
+	// Jetpack Sync needs access to private sites.
+	return ! ( class_exists( 'Automattic\Jetpack\Connection\Rest_Authentication' ) && Rest_Authentication::is_signed_with_blog_token() );
 }
 
 /**
@@ -673,7 +665,7 @@ function blog_user_can( $capability = 'read' ) {
  * @return string The potentially modified bloginfo value
  */
 function mask_site_name( $value, $what ) {
-	if ( ! site_is_coming_soon() && should_prevent_site_access() && in_array( $what, array( 'name', 'title' ), true ) ) {
+	if ( in_array( $what, array( 'name', 'title' ), true ) && ! site_is_coming_soon() && should_prevent_site_access() ) {
 		return __( 'Private Site', 'wpcomsh' );
 	}
 
