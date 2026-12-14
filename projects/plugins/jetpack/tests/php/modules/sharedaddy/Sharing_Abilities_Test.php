@@ -154,11 +154,10 @@ class Sharing_Abilities_Test extends Jetpack_REST_TestCase {
 
 		try {
 			$result = Sharing_Abilities::update_settings( array( 'comment_likes_enabled' => false ) );
+			$this->assertSame( array( 'comment_likes_enabled' ), $result['changed'] );
 		} finally {
 			unregister_post_type( 'book' );
 		}
-
-		$this->assertSame( array( 'comment_likes_enabled' ), $result['changed'] );
 	}
 
 	public function test_update_refuses_services_on_a_site_without_sharing() {
