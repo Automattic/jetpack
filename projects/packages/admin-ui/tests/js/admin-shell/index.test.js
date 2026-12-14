@@ -1714,6 +1714,31 @@ describe( 'admin shell notices', () => {
 		expect( snackbars() ).toEqual( [ 'Host failed' ] );
 	} );
 
+	it.each( [
+		[ 'brings back', true, [ 'B failed' ] ],
+		[ 'keeps parked', false, [] ],
+	] )(
+		'%s the snackbars of a guest that rendered only after the user came back, if its feature is on: %s',
+		async ( _, on, restored ) => {
+			let renderGuest;
+			require( '../../../src/admin-shell/app' ).whenRendered.mockImplementationOnce(
+				() => new Promise( resolve => ( renderGuest = resolve ) )
+			);
+			renderHost();
+			await goTo( 'guest-b' );
+			fromPage( 'b', 'createErrorNotice', 'B failed', { type: 'snackbar' } );
+			await goTo( 'host' );
+			mockFeature.on = on;
+			await goTo( 'guest-b' );
+			expect( snackbars() ).toEqual( [] );
+
+			renderGuest();
+			await settle();
+
+			expect( snackbars() ).toEqual( restored );
+		}
+	);
+
 	it( "still starts, and keeps snackbars apart, when the store's actions can't be replaced", async () => {
 		// The shell from `beforeEach` renders, so its host stand-in doesn't outlive the test.
 		renderHost();

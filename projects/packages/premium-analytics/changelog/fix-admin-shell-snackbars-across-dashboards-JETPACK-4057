@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Referrers: Keep the message about marking a site as spam from showing on another Jetpack page.

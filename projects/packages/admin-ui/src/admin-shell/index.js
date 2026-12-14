@@ -568,6 +568,9 @@ const start = ( {
 					stale: hiddenFor >= STALE_AFTER,
 					url: location.href,
 				} );
+			} else if ( onScreen( slug ) && apps.get( slug )?.state === 'visible' ) {
+				// The user left and came back while this switch was booting the page: the later one found it loading.
+				trackedNotices()?.show( slug );
 			}
 		} catch ( error ) {
 			// eslint-disable-next-line no-console -- Shown when a switch falls back to a page load.
