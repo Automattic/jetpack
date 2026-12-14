@@ -98,18 +98,18 @@ class Reports_Page_Test extends BaseTestCase {
 		$this->assertInstanceOf( Reports_Page::class, $page );
 		$this->assertSame(
 			array(
-				'id'                  => 'example/products',
-				'path'                => 'products',
-				'label'               => 'Products',
-				'dashboard_section'   => null,
-				'feature'             => null,
-				'icon'                => null,
-				'controls'            => null,
-				'preferences_scope'   => 'jetpack-premium-analytics/products-report',
-				'data_policy'         => null,
-				'data_policy_message' => null,
-				'default_layout'      => array(),
-				'sections'            => array(),
+				'id'                => 'example/products',
+				'path'              => 'products',
+				'label'             => 'Products',
+				'dashboard_section' => null,
+				'feature'           => null,
+				'icon'              => null,
+				'controls'          => null,
+				'preferences_scope' => 'jetpack-premium-analytics/products-report',
+				'data_policy'       => null,
+				'policy_message'    => null,
+				'default_layout'    => array(),
+				'sections'          => array(),
 			),
 			$page->to_array()
 		);

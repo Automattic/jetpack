@@ -54,17 +54,17 @@ A `last` window ends today, so the client works out its first day, and does it a
 
 ## Declaring a policy
 
-A dashboard section, a reports page and a single-report page take a policy when they register, as `data_policy`, and the copy beside what it locks as `data_policy_message`.
+A dashboard section, a reports page and a single-report page take a policy when they register, as `data_policy`, and the copy beside what it locks as `policy_message`.
 
 ```php
 register_single_report_page(
 	DASHBOARD_NAME,
 	'my-plugin/orders',
 	array(
-		'data_policy'         => static function () {
+		'data_policy'    => static function () {
 			return my_plugin_has_full_history() ? null : array( 'period' => 'P30D' );
 		},
-		'data_policy_message' => array(
+		'policy_message' => array(
 			'period' => array(
 				'description' => __( 'This report covers the last 30 days. <link>Learn more</link>', 'my-plugin' ),
 				'link_url'    => 'https://example.com/support',
@@ -84,7 +84,7 @@ Each argument is a value, or a callable that returns it and receives the section
 
 | Declared on                            | Published as                                                                    |
 | -------------------------------------- | ------------------------------------------------------------------------------- |
-| A reports page or a single-report page | `data_policy` and `data_policy_message`, in the page's record.                  |
+| A reports page or a single-report page | `data_policy` and `policy_message`, in the page's record.                       |
 | A dashboard section                    | `premium_analytics.section_data_policies`, in the script data, by section slug. |
 
 ## How the UI reflects it
@@ -113,7 +113,7 @@ An inner provider replaces the outer one. The two are not merged.
 
 The copy beside the locked options is not part of the policy, because it says how a limit is presented and not what the data allows. It is where a consumer tells the reader why the limit is there, under the key it speaks for: `period` or `intervals`.
 
-A registration declares it as `data_policy_message`: a `description`, where `<link>` wraps the link to `link_url`, and an `action` with a `label` and a `url`. A `link_url` or an `action` left out leaves its link out.
+A registration declares it as `policy_message`: a `description`, where `<link>` wraps the link to `link_url`, and an `action` with a `label` and a `url`. A `link_url` or an `action` left out leaves its link out.
 
 On the client it is the second argument of `reportScopeFromDatePolicy()`. A key with no copy shows its limit and no message.
 

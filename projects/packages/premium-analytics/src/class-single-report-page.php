@@ -110,22 +110,22 @@ class Single_Report_Page extends Report_Page {
 	 */
 	public function to_array() {
 		return array(
-			'id'                  => $this->id,
-			'entity'              => $this->entity,
-			'path'                => $this->path,
-			'label'               => $this->label,
-			'dashboard_section'   => $this->dashboard_section,
-			'feature'             => $this->feature,
-			'scope_param'         => $this->scope_param,
-			'id_pattern'          => $this->id_pattern,
-			'icon'                => $this->icon,
-			'controls'            => $this->controls,
-			'reports_page'        => $this->reports_page,
-			'preferences_scope'   => $this->preferences_scope,
-			'data_policy'         => $this->get_data_policy(),
-			'data_policy_message' => $this->get_data_policy_message(),
-			'default_layout'      => empty( $this->sections ) ? $this->get_default_layout() : array(),
-			'sections'            => $this->get_sections(),
+			'id'                => $this->id,
+			'entity'            => $this->entity,
+			'path'              => $this->path,
+			'label'             => $this->label,
+			'dashboard_section' => $this->dashboard_section,
+			'feature'           => $this->feature,
+			'scope_param'       => $this->scope_param,
+			'id_pattern'        => $this->id_pattern,
+			'icon'              => $this->icon,
+			'controls'          => $this->controls,
+			'reports_page'      => $this->reports_page,
+			'preferences_scope' => $this->preferences_scope,
+			'data_policy'       => $this->get_data_policy(),
+			'policy_message'    => $this->get_policy_message(),
+			'default_layout'    => empty( $this->sections ) ? $this->get_default_layout() : array(),
+			'sections'          => $this->get_sections(),
 		);
 	}
 

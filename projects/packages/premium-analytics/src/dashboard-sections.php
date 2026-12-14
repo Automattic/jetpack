@@ -109,8 +109,8 @@ function inject_dashboard_sections_script_data( array $data ): array {
 			$data_policy = $reads_policies ? $section->get_data_policy() : null;
 			if ( null !== $data_policy ) {
 				$data_policies[ $section->slug ] = array(
-					'data_policy'         => $data_policy,
-					'data_policy_message' => $section->get_data_policy_message(),
+					'data_policy'    => $data_policy,
+					'policy_message' => $section->get_policy_message(),
 				);
 			}
 		}

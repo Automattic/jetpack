@@ -1523,17 +1523,17 @@ class Dashboard_Section_Test extends BaseTestCase {
 			DASHBOARD_NAME,
 			'other/store',
 			array(
-				'data_policy'         => static function ( $section ) use ( &$handed ) {
+				'data_policy'    => static function ( $section ) use ( &$handed ) {
 					$handed = $section;
 
 					return array( 'period' => 'P30D' );
 				},
-				'data_policy_message' => array(
+				'policy_message' => array(
 					'period' => array( 'description' => 'See more.' ),
 				),
 			)
 		);
-		register_dashboard_section( DASHBOARD_NAME, 'other/open', array( 'data_policy_message' => array( 'period' => array( 'description' => 'See more.' ) ) ) );
+		register_dashboard_section( DASHBOARD_NAME, 'other/open', array( 'policy_message' => array( 'period' => array( 'description' => 'See more.' ) ) ) );
 
 		$this->assertArrayNotHasKey( 'section_data_policies', inject_dashboard_sections_script_data( array() )['premium_analytics'] );
 		$this->assertNull( $handed );
@@ -1542,7 +1542,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 		set_current_screen( 'toplevel_page_' . Analytics::MENU_PAGE_SLUG );
 
 		$this->assertSame(
-			'{"store":{"data_policy":{"period":[{"last":{"days":30}}]},"data_policy_message":{"period":{"description":"See more.","link_url":"","action":null}}}}',
+			'{"store":{"data_policy":{"period":[{"last":{"days":30}}]},"policy_message":{"period":{"description":"See more.","link_url":"","action":null}}}}',
 			wp_json_encode( inject_dashboard_sections_script_data( array() )['premium_analytics']['section_data_policies'], JSON_UNESCAPED_SLASHES )
 		);
 		$this->assertSame( $section, $handed );
