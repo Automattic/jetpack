@@ -1172,6 +1172,35 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
+	 * A site that pays for Forms reads no upgrade pitch in its details; one that doesn't still does.
+	 *
+	 * @dataProvider provide_forms_long_description
+	 *
+	 * @param string[] $purchases Product slugs the site owns.
+	 * @param bool     $upgrade   Whether the details still offer the upgrade.
+	 */
+	#[DataProvider( 'provide_forms_long_description' )]
+	public function test_forms_long_description_drops_the_upgrade_for_a_paying_site( $purchases, $upgrade ) {
+		$this->own( $purchases );
+
+		$forms = array_column( Main_Features::get_features(), null, 'slug' )['jetpack-forms'];
+
+		$this->assertSame( $upgrade, false !== strpos( $forms['long_description'], 'Upgrade' ) );
+	}
+
+	/**
+	 * Data provider for test_forms_long_description_drops_the_upgrade_for_a_paying_site.
+	 *
+	 * @return array
+	 */
+	public static function provide_forms_long_description() {
+		return array(
+			'Complete'     => array( array( 'jetpack_complete' ), false ),
+			'nothing paid' => array( array(), true ),
+		);
+	}
+
+	/**
 	 * An expired plan is sold again rather than counted as included, but only for a plan-driven feature.
 	 *
 	 * @dataProvider provide_plan_expiry

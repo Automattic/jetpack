@@ -66,12 +66,13 @@ class WPCOM_Feature_Definitions {
 			),
 			// WordPress.com plans sell the multi-step forms, conditional logic and integrations that self-hosted Jetpack gives away.
 			'jetpack-forms' => array(
-				'description'      => __( 'Build contact forms and get every response by email and in your dashboard.', 'jetpack-mu-wpcom' ),
-				'long_description' => __( 'Get every response by email and in your dashboard, with no limit on responses. Upgrade your plan to add file uploads, multi-step forms, conditional logic and integrations.', 'jetpack-mu-wpcom' ),
-				'free_highlights'  => array(
+				'description'               => __( 'Build contact forms and get every response by email and in your dashboard.', 'jetpack-mu-wpcom' ),
+				'long_description'          => __( 'Get every response by email and in your dashboard, with no limit on responses. Upgrade your plan to add file uploads, multi-step forms, conditional logic and integrations.', 'jetpack-mu-wpcom' ),
+				'included_long_description' => __( 'Get every response by email and in your dashboard, with no limit on responses. Your plan includes file uploads, multi-step forms, conditional logic and integrations.', 'jetpack-mu-wpcom' ),
+				'free_highlights'           => array(
 					__( 'Unlimited responses, by email and in your dashboard', 'jetpack-mu-wpcom' ),
 				),
-				'paid_highlights'  => array(
+				'paid_highlights'           => array(
 					__( 'Secure file uploads that keep harmful files off your server', 'jetpack-mu-wpcom' ),
 					__( 'Multi-step forms with a progress bar', 'jetpack-mu-wpcom' ),
 					__( 'Fields that show or hide based on earlier answers', 'jetpack-mu-wpcom' ),

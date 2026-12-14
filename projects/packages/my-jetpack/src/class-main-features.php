@@ -75,12 +75,13 @@ class Main_Features {
 	 * The catalog fields `jetpack_my_jetpack_feature_definitions` may change, and the type each must keep.
 	 */
 	private const HOST_FIELDS = array(
-		'description'         => 'string',
-		'long_description'    => 'string',
-		'free_highlights'     => 'list',
-		'paid_highlights'     => 'list',
-		'included_highlights' => 'list',
-		'paid_feature'        => 'string',
+		'description'               => 'string',
+		'long_description'          => 'string',
+		'included_long_description' => 'string',
+		'free_highlights'           => 'list',
+		'paid_highlights'           => 'list',
+		'included_highlights'       => 'list',
+		'paid_feature'              => 'string',
 	);
 
 	/**
@@ -102,7 +103,7 @@ class Main_Features {
 	 * Keyed by feature slug. `delivery` says what switches the feature: Protect ships inside
 	 * Jetpack too, but its switch is its own plugin, so it sets `jetpack` false and names
 	 * only that. `needs_account` repeats the feature module's "Requires User Connection" header.
-	 * `offline_long_description` replaces `long_description` in offline Features.
+	 * `offline_long_description` replaces `long_description` in offline Features, and `included_long_description` does for sites that pay.
 	 *
 	 * @since 6.22.0 Applies the `jetpack_my_jetpack_feature_definitions` filter.
 	 *
@@ -336,33 +337,34 @@ class Main_Features {
 				'paid_product'        => __( 'Jetpack AI', 'jetpack-my-jetpack' ),
 			),
 			'jetpack-forms'     => array(
-				'info_url'                 => 'https://jetpack.com/forms/',
-				'docs_url'                 => 'https://jetpack.com/support/jetpack-blocks/contact-form/',
-				'name'                     => __( 'Forms', 'jetpack-my-jetpack' ),
-				'description'              => __( 'From quick contact forms to multistep surveys, everything you need is included.', 'jetpack-my-jetpack' ),
-				'long_description'         => __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. Upgrade to add secure file uploads that keep harmful files off your server.', 'jetpack-my-jetpack' ),
-				'offline_long_description' => __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. File uploads, AI, Google Sheets and push notifications need a WordPress.com connection.', 'jetpack-my-jetpack' ),
-				'icon'                     => 'list-bullets',
-				'product'                  => 'jetpack-forms',
-				'off_pages'                => array( 'jetpack-forms-responses-wp-admin', 'jetpack-forms-admin' ),
-				'essential'                => true,
-				'free_highlights'          => array(
+				'info_url'                  => 'https://jetpack.com/forms/',
+				'docs_url'                  => 'https://jetpack.com/support/jetpack-blocks/contact-form/',
+				'name'                      => __( 'Forms', 'jetpack-my-jetpack' ),
+				'description'               => __( 'From quick contact forms to multistep surveys, everything you need is included.', 'jetpack-my-jetpack' ),
+				'long_description'          => __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. Upgrade to add secure file uploads that keep harmful files off your server.', 'jetpack-my-jetpack' ),
+				'included_long_description' => __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. Visitors can upload files securely, and harmful files stay off your server.', 'jetpack-my-jetpack' ),
+				'offline_long_description'  => __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. File uploads, AI, Google Sheets and push notifications need a WordPress.com connection.', 'jetpack-my-jetpack' ),
+				'icon'                      => 'list-bullets',
+				'product'                   => 'jetpack-forms',
+				'off_pages'                 => array( 'jetpack-forms-responses-wp-admin', 'jetpack-forms-admin' ),
+				'essential'                 => true,
+				'free_highlights'           => array(
 					__( 'Unlimited responses, by email and in your dashboard', 'jetpack-my-jetpack' ),
 					__( 'Multi-step forms with a progress bar', 'jetpack-my-jetpack' ),
 				),
-				'paid_highlights'          => array(
+				'paid_highlights'           => array(
 					__( 'Secure file uploads that keep harmful files off your server', 'jetpack-my-jetpack' ),
 					__( 'Visitors’ files stay private, visible only to you and your editors', 'jetpack-my-jetpack' ),
 					__( 'Up to 10 files per field, 20 MB each', 'jetpack-my-jetpack' ),
 				),
-				'delivery'                 => array(
+				'delivery'                  => array(
 					'jetpack' => true,
 					'plugin'  => '',
 					'free'    => true,
 				),
-				'plans'                    => array( 'pro', 'complete' ),
+				'plans'                     => array( 'pro', 'complete' ),
 				// The WordPress.com site feature that gates the file upload field.
-				'paid_feature'             => 'field-file',
+				'paid_feature'              => 'field-file',
 			),
 			'monetize'          => array(
 				'info_url'         => 'https://jetpack.com/growth/',
@@ -673,13 +675,13 @@ class Main_Features {
 			/**
 			 * Filters the My Jetpack › Features catalog, so a host can describe a feature the way it sells it.
 			 *
-			 * Only `description`, `long_description`, `paid_feature` ('' for none) and the string lists `free_highlights`,
+			 * Only `description`, `long_description`, `included_long_description`, `paid_feature` ('' for none) and the string lists `free_highlights`,
 			 * `paid_highlights` and `included_highlights` are read back, each while it keeps its type. To hide a feature, use `jetpack_my_jetpack_feature_visibility`.
-			 * A host that rewrites a feature's tiers sets its `included_highlights` too, or sites that pay get the catalog's; an empty list shows them none.
+			 * A host that rewrites a feature's tiers or upgrade pitch sets its `included_*` fields too, or sites that pay get the catalog's; an empty list shows them none.
 			 * Runs on every read of the catalog, so a callback should do no lookups. A read of My Jetpack's features or products from inside it gets the catalog as built.
 			 *
 			 * @since 6.22.0
-			 * @since $$next-version$$ Also reads `included_highlights`.
+			 * @since $$next-version$$ Also reads `included_highlights` and `included_long_description`.
 			 *
 			 * @param array<string, array<string, mixed>> $definitions Feature definitions keyed by feature slug, as Main_Features::get_feature_definitions() describes them.
 			 */
@@ -1547,6 +1549,9 @@ class Main_Features {
 			if ( $included && self::pays_now( $definition, $product_class ) ) {
 				$feature['included_highlights'] = $definition['included_highlights'] ?? array_merge( $feature['free_highlights'], $feature['paid_highlights'] );
 				$feature['included_with']       = self::get_included_with( $definition, $product_class );
+				if ( ! $local && isset( $definition['included_long_description'] ) ) {
+					$feature['long_description'] = $definition['included_long_description'];
+				}
 			}
 			if ( $local ) {
 				unset( $feature['included'], $feature['setup_note'] );
