@@ -71,6 +71,7 @@
 			<file>woa.php</file>
 			<file>wpcomsh-loader.php</file>
 			<file>wpcomsh.php</file>
+			<file>wpcom-fatal-error/fatal-error-email.php</file>
 			<directory suffix=".php">custom-colors</directory>
 			<directory suffix=".php">customizer-fixes</directory>
 			<directory suffix=".php">email-template</directory>
@@ -92,7 +93,6 @@
 			<directory suffix=".php">storage</directory>
 			<directory suffix=".php">storefront</directory>
 			<directory suffix=".php">widgets</directory>
-			<directory suffix=".php">wpcom-fatal-error</directory>
 			<directory suffix=".php">wpcom-features</directory>
 			<directory suffix=".php">wpcom-marketplace</directory>
 			<directory suffix=".php">wpcom-migration-helpers</directory>
