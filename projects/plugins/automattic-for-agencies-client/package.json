@@ -50,6 +50,7 @@
 		"@types/react": "19.3.3",
 		"@wordpress/browserslist-config": "7.1.0",
 		"@wordpress/components": "44.0.0",
+		"@wordpress/primitives": "5.1.0",
 		"concurrently": "10.0.5",
 		"jest": "30.5.2",
 		"sass-embedded": "1.97.3",

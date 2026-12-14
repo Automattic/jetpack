@@ -926,7 +926,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 			array(
 				'user_id'    => get_current_user_id(),
 				'service'    => $request['service'],
-				'keyring_id' => $params['keyring_id'],
+				'keyring_id' => $params['keyring_id'] ?? null,
 			)
 		);
 
@@ -2124,6 +2124,13 @@ class Jetpack_Core_Json_Api_Endpoints {
 			),
 			'stc_enabled'                               => array(
 				'description'       => esc_html__( "Show a <em>'follow comments'</em> option in the comment form", 'jetpack' ),
+				'type'              => 'boolean',
+				'default'           => 1,
+				'validate_callback' => __CLASS__ . '::validate_boolean',
+				'jp_group'          => 'subscriptions',
+			),
+			'jetpack_verbum_subscription_modal'         => array(
+				'description'       => esc_html__( 'Show subscription pop-up after commenting on a post', 'jetpack' ),
 				'type'              => 'boolean',
 				'default'           => 1,
 				'validate_callback' => __CLASS__ . '::validate_boolean',

@@ -1,4 +1,4 @@
-import { SVG, Circle } from '@wordpress/components';
+import { SVG, Circle } from '@wordpress/primitives';
 
 export default ( { cx = 0, cy = 0, r = 4, stroke = '#ffffff', strokeWidth = '2' } ) => {
 	return (
