@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { SVG, Path } from '@wordpress/components';
+import { SVG, Path } from '@wordpress/primitives';
 
 const origamiPlane = (
 	<SVG
