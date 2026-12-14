@@ -11,6 +11,7 @@ import { PanelBody } from '@wordpress/components';
 import { store as coreStore } from '@wordpress/core-data';
 import { useSelect, select as globalSelect } from '@wordpress/data';
 import {
+	PluginDocumentSettingPanel,
 	PluginPrePublishPanel,
 	PluginPostPublishPanel,
 	store as editorStore,
@@ -34,6 +35,7 @@ import SeoDescriptionPanel from './description-panel';
 import GenerateAllBox from './generate-all-box';
 import ImageAltText from './image-alt-text';
 import SeoNoindexPanel from './noindex-panel';
+import { HidePanelLink, ShowPanelLink } from './panel-visibility';
 import SeoSchemaPanel from './schema-panel';
 import SeoGenerateMenu from './seo-generate-menu';
 import SeoTitlePanel from './title-panel';
@@ -116,6 +118,8 @@ const SeoPanelContent = ( { placement } ) => {
 			{ canUseJetpackAi && canHaveAutoEnhance && <AutoGenerateBox placement={ placement } /> }
 			<SeoNoindexPanel />
 			<SeoSchemaPanel />
+			{ placement === 'document-settings' && <HidePanelLink placement={ placement } /> }
+			{ placement === 'jetpack-sidebar' && <ShowPanelLink placement={ placement } /> }
 		</div>
 	);
 };
@@ -147,15 +151,25 @@ const Seo = () => {
 		);
 
 		return (
-			<JetpackPluginSidebar>
-				<PanelBody
-					title={ __( 'SEO & AI Search', 'jetpack' ) }
-					initialOpen={ false }
+			<>
+				<JetpackPluginSidebar>
+					<PanelBody
+						title={ __( 'SEO & AI Search', 'jetpack' ) }
+						initialOpen={ false }
+						className="jetpack-seo-panel"
+					>
+						{ moduleInactiveContent }
+					</PanelBody>
+				</JetpackPluginSidebar>
+				<PluginDocumentSettingPanel
 					className="jetpack-seo-panel"
+					title={ __( 'SEO & AI Search', 'jetpack' ) }
+					name="jetpack-seo"
+					icon={ <JetpackEditorPanelLogo /> }
 				>
 					{ moduleInactiveContent }
-				</PanelBody>
-			</JetpackPluginSidebar>
+				</PluginDocumentSettingPanel>
+			</>
 		);
 	}
 
@@ -176,6 +190,15 @@ const Seo = () => {
 					<SeoPanelContent placement="jetpack-sidebar" />
 				</PanelBody>
 			</JetpackPluginSidebar>
+
+			<PluginDocumentSettingPanel
+				className="jetpack-seo-panel"
+				title={ __( 'SEO & AI Search', 'jetpack' ) }
+				name="jetpack-seo"
+				icon={ <JetpackEditorPanelLogo /> }
+			>
+				<SeoPanelContent placement="document-settings" />
+			</PluginDocumentSettingPanel>
 
 			<PluginPrePublishPanel { ...jetpackSeoPublishPanelsProps }>
 				<div className="jetpack-seo-panel">
