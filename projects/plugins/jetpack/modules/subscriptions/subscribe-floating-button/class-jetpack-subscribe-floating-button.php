@@ -6,13 +6,12 @@
  * @since 14.0
  */
 
+use Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules;
 use Automattic\Jetpack\Status;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
-
-use Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules;
 
 require_once __DIR__ . '/../class-subscribe-form-rules.php';
 
