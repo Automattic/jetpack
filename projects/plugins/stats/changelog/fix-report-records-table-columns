@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Premium Analytics: Use DataViews' native title ellipsis instead of wrapping.
+Premium Analytics: Use DataViews' native title ellipsis and hide dual-CSS row fade gutters.
