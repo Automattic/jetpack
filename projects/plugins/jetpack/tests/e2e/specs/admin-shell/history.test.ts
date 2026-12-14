@@ -5,6 +5,7 @@ import {
 	installShellProbe,
 	menuLink,
 	openMember,
+	settle,
 	skipUnlessOnSite,
 	switchTo,
 	waitForShown,
@@ -88,6 +89,32 @@ test.describe( 'Admin shell: history', () => {
 			).toHaveAttribute( 'aria-selected', 'true' );
 		} );
 	}
+
+	test( "a hidden Boost leaves other members' URLs alone", async ( { page } ) => {
+		await skipUnlessOnSite( page, 'jetpack-boost' );
+		await openMember( page, 'jetpack-boost' );
+		await settle( page, 2000 );
+		test.skip(
+			! ( await where( page ) ).endsWith( '#/getting-started' ),
+			"Boost's Getting Started is already finished on this site"
+		);
+
+		await switchTo( page, 'my-jetpack' );
+		await switchTo( page, FORMS );
+		for ( const [ step, slug ] of [
+			[ back, 'my-jetpack' ],
+			[ forward, FORMS ],
+		] as const ) {
+			await step( page, slug );
+			// Boost redirects from a React effect, after the switch.
+			await settle( page, 1000 );
+			expect( await where( page ), `${ slug }'s URL` ).not.toContain( '#/getting-started' );
+		}
+
+		await back( page, 'my-jetpack' );
+		await back( page, 'jetpack-boost' );
+		expect( await where( page ) ).toMatch( /#\/getting-started$/ );
+	} );
 
 	for ( const m of MEMBERS ) {
 		test( `full load of ${ m.slug } renders with the shell on`, async ( { page } ) => {

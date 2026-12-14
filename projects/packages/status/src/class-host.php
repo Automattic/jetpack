@@ -142,7 +142,7 @@ class Host {
 		}
 
 		if ( defined( 'CALYPSO_ENV' ) && CALYPSO_ENV ) {
-			return sanitize_key( CALYPSO_ENV );
+			return sanitize_key( CALYPSO_ENV ); // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		}
 
 		return '';

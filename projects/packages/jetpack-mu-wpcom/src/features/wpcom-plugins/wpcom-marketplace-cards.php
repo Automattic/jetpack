@@ -1,6 +1,6 @@
 <?php
 /**
- * Makes Marketplace plugins in core's plugin list table into Marketplace cards.
+ * Makes Marketplace plugins in core's plugin list table into Marketplace cards, with their details modals.
  *
  * The same cards on the Marketplace tab and at the top of matching search results. Follows
  * Jetpack's plugin search hint (`modules/plugin-search.php`), which splices a card into the
@@ -410,10 +410,107 @@ function wpcom_marketplace_card_strip( array $plugin ) {
 }
 
 /**
+ * Gives a Marketplace product's details modal the price and button its card has.
+ *
+ * Core, and Simple's copy of the modal, fill its footer only for a plugin with a download link,
+ * which these never have. Runs ahead of them, since both draw the modal and exit.
+ *
+ * @return void
+ */
+function wpcom_marketplace_details_start() {
+	add_action( 'admin_footer', 'wpcom_marketplace_details_print_footer' );
+}
+add_action( 'install_plugins_pre_plugin-information', 'wpcom_marketplace_details_start', 9 );
+
+/**
+ * The Marketplace product the details modal is for, unless it is installed.
+ *
+ * @return array|null Normalized product data, or null when the modal is for anything else.
+ */
+function wpcom_marketplace_details_product() {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reads which plugin the modal is for, as core does.
+	$slug = isset( $_REQUEST['plugin'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['plugin'] ) ) : '';
+
+	if ( '' === $slug || ! wpcom_marketplace_tab_enabled() ) {
+		return null;
+	}
+
+	$card = Marketplace_Catalog::get_product( $slug );
+
+	// An installed product has nothing to buy, so its footer stays empty, as core leaves it.
+	return null === $card || wpcom_marketplace_is_installed( $card ) ? null : $card;
+}
+
+/**
+ * Prints the modal's footer in a template, which js/marketplace-cards.js moves into place.
+ *
+ * @return void
+ */
+function wpcom_marketplace_details_print_footer() {
+	$card = wpcom_marketplace_details_product();
+
+	if ( null !== $card ) {
+		echo wpcom_marketplace_details_footer( $card ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+	}
+}
+
+/**
+ * A product's details modal footer: its card's price, and its card's button, for the page under the modal.
+ *
+ * The data attributes are the card's, for the tab's Tracks.
+ *
+ * @param array $card Normalized product data.
+ * @return string Template markup, built from escaped parts, or an empty string when there is no link to show.
+ */
+function wpcom_marketplace_details_footer( array $card ) {
+	$button = wpcom_marketplace_card_button( $card, wpcom_marketplace_details_back_url() );
+	if ( '' === $button ) {
+		return '';
+	}
+
+	// Only a link works here: any other button needs the card's own script.
+	$tags = new WP_HTML_Tag_Processor( $button );
+	if ( ! $tags->next_tag( 'a' ) ) {
+		return '';
+	}
+
+	// Checkout and Calypso refuse to load inside the modal's frame. A referral keeps its new tab.
+	if ( null === $tags->get_attribute( 'target' ) ) {
+		$tags->set_attribute( 'target', '_parent' );
+	}
+	$tags->remove_class( 'button-compact' );
+	$tags->add_class( 'button-primary' );
+
+	$referral = Marketplace_Catalog::is_referral( $card );
+	$rows     = wpcom_marketplace_price_rows( $card );
+
+	return sprintf(
+		'<template id="wpcom-marketplace-details-footer"><div class="wpcom-marketplace-details" data-plugin="%s" data-saas="%s" data-needs-plan="%s"><div class="wpcom-marketplace-details__price">%s %s</div>%s</div></template>',
+		esc_attr( (string) ( $card['wpcom_product_slug'] ?? $card['slug'] ?? '' ) ),
+		$referral ? 'true' : 'false',
+		! $referral && wpcom_marketplace_needs_plan() ? 'true' : 'false',
+		$rows['headline'],
+		$rows['note'],
+		$tags->get_updated_html()
+	);
+}
+
+/**
+ * Where checkout's Back link should return to from a details modal: the page the modal is on.
+ *
+ * @return string That page's URL, or the tab when the request does not say.
+ */
+function wpcom_marketplace_details_back_url() {
+	$referer = wp_validate_redirect( (string) wp_get_raw_referer(), '' );
+
+	return '' === $referer ? wpcom_marketplace_back_url() : $referer;
+}
+
+/**
  * Loads the card styles, the script that places each card's strip, and the one behind an
  * included product's Install button, on every Add Plugins tab.
  *
- * Search can start from any of them.
+ * Search can start from any of them. The details modal is this screen too, and its footer uses the styles and the card script.
  *
  * @return void
  */

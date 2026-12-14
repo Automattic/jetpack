@@ -368,6 +368,11 @@ export {
 	useTrackEvent,
 	useTrackedDateRangeApply,
 	useWidgetDrillDown,
+	TrackedWidgetProvider,
+	TrackingPageProvider,
+	joinLayoutTypes,
+	useTrackView,
+	useTrackWidgetEvent,
 } from './hooks';
 
 /**
