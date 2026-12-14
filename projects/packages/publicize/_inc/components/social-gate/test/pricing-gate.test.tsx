@@ -45,6 +45,19 @@ describe( 'PricingGate', () => {
 		expect( mockSetShowPricingPage ).toHaveBeenCalledWith( false );
 	} );
 
+	it( 'lists scheduling only as free and templates and per-network customization only as paid', () => {
+		render( <PricingGate onDismiss={ jest.fn() } /> );
+		const free = screen.getByRole( 'list', { name: 'Free' } );
+		const paid = screen.getByRole( 'list', { name: 'Additional paid features' } );
+
+		expect( free ).toHaveTextContent( 'Schedule posts in advance' );
+		expect( paid ).not.toHaveTextContent( 'Schedule posts in advance' );
+		expect( paid ).toHaveTextContent( 'Create reusable message templates' );
+		expect( free ).not.toHaveTextContent( 'Create reusable message templates' );
+		expect( paid ).toHaveTextContent( 'Customize each post per network' );
+		expect( free ).not.toHaveTextContent( 'Customize each post per network' );
+	} );
+
 	it( 'renders the upgrade CTA', () => {
 		render( <PricingGate onDismiss={ jest.fn() } /> );
 		expect( screen.getByRole( 'link', { name: /get social/i } ) ).toBeInTheDocument();

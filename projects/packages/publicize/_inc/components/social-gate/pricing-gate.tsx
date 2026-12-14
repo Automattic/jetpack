@@ -11,22 +11,59 @@ import { store as socialStore } from '../../social-store';
 import { getRefreshPlanQuery, getSocialScriptData } from '../../utils';
 import type { JSX } from 'react';
 
-const PAID_FEATURES = [
+const FREE_FEATURES = [
+	__( 'Automatically share your posts to your connected social accounts', 'jetpack-publicize-pkg' ),
 	__( 'Schedule posts in advance', 'jetpack-publicize-pkg' ),
-	__( 'Customize each post per network', 'jetpack-publicize-pkg' ),
-	__( 'Automatically generate social images', 'jetpack-publicize-pkg' ),
+	__( 'Reshare published posts', 'jetpack-publicize-pkg' ),
 	__(
 		'Share to Facebook, Instagram, LinkedIn, Mastodon, Tumblr, Threads, Bluesky, and Nextdoor',
 		'jetpack-publicize-pkg'
 	),
+];
+
+const PAID_FEATURES = [
+	__( 'Create reusable message templates', 'jetpack-publicize-pkg' ),
+	__( 'Customize each post per network', 'jetpack-publicize-pkg' ),
+	__( 'Upload custom images or videos with your posts', 'jetpack-publicize-pkg' ),
+	__( 'Automatically generate social images', 'jetpack-publicize-pkg' ),
 	__( 'Priority support', 'jetpack-publicize-pkg' ),
 ];
 
 /**
- * Free-plan upsell gate for the Social dashboard. A compact native
- * `@wordpress/ui` replacement for the legacy two-column `PricingTable`: it surfaces the
- * paid price (from `useProductInfo`) with an upgrade CTA, plus a "Start for free" action
- * that enables the Social module and dismisses the nudge.
+ * List the features included in a Social plan.
+ *
+ * @param props          - Component props.
+ * @param props.label    - Accessible name matching the plan heading.
+ * @param props.features - Features to display.
+ * @return The feature list.
+ */
+function FeatureList( { label, features }: { label: string; features: string[] } ) {
+	return (
+		<Stack
+			className="jetpack-social-gate__features"
+			direction="column"
+			gap="sm"
+			render={ <ul role="list" aria-label={ label } /> }
+		>
+			{ features.map( feature => (
+				<Stack
+					key={ feature }
+					className="jetpack-social-gate__feature"
+					direction="row"
+					align="center"
+					gap="sm"
+					render={ <li /> }
+				>
+					<Icon icon={ check } />
+					<span>{ feature }</span>
+				</Stack>
+			) ) }
+		</Stack>
+	);
+}
+
+/**
+ * Compare free and paid Social features on the dashboard.
  *
  * @param props           - Component props.
  * @param props.onDismiss - Called after the nudge is dismissed.
@@ -38,6 +75,8 @@ const PAID_FEATURES = [
 // shared components affects every consumer and is out of scope for this work.
 export default function PricingGate( { onDismiss }: { onDismiss: VoidFunction } ): JSX.Element {
 	const [ productInfo ] = useProductInfo();
+	const freeLabel = __( 'Free', 'jetpack-publicize-pkg' );
+	const paidLabel = __( 'Additional paid features', 'jetpack-publicize-pkg' );
 	const blogID = getScriptData().site.wpcom.blog_id;
 	const siteSuffix = getScriptData().site.suffix;
 
@@ -86,14 +125,13 @@ export default function PricingGate( { onDismiss }: { onDismiss: VoidFunction } 
 					<h2 className="jetpack-social-gate__title">
 						{ __( 'Write once, post everywhere', 'jetpack-publicize-pkg' ) }
 					</h2>
-					<p className="jetpack-social-gate__subtitle">
-						{ monthlyPrice != null
-							? __(
-									'Unlock scheduling, custom images, and more with a paid plan.',
-									'jetpack-publicize-pkg'
-								)
-							: __( 'Unlock the full power of Jetpack Social.', 'jetpack-publicize-pkg' ) }
-					</p>
+					<Text variant="heading-md" render={ <h3 /> }>
+						{ freeLabel }
+					</Text>
+					<FeatureList label={ freeLabel } features={ FREE_FEATURES } />
+					<Text variant="heading-md" render={ <h3 /> }>
+						{ paidLabel }
+					</Text>
 					{ monthlyPrice != null && (
 						<div className="jetpack-social-gate__price">
 							<Stack direction="row" justify="center" align="baseline" gap="sm">
@@ -114,26 +152,7 @@ export default function PricingGate( { onDismiss }: { onDismiss: VoidFunction } 
 							</span>
 						</div>
 					) }
-					<Stack
-						className="jetpack-social-gate__features"
-						direction="column"
-						gap="sm"
-						render={ <ul /> }
-					>
-						{ PAID_FEATURES.map( feature => (
-							<Stack
-								key={ feature }
-								className="jetpack-social-gate__feature"
-								direction="row"
-								align="center"
-								gap="sm"
-								render={ <li /> }
-							>
-								<Icon icon={ check } />
-								<span>{ feature }</span>
-							</Stack>
-						) ) }
-					</Stack>
+					<FeatureList label={ paidLabel } features={ PAID_FEATURES } />
 					<Stack className="jetpack-social-gate__actions" direction="row" justify="center" gap="md">
 						<ButtonLink variant="solid" href={ getSocialUrl }>
 							{ __( 'Get Social', 'jetpack-publicize-pkg' ) }
