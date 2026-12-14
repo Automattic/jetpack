@@ -31,7 +31,8 @@ import { usePodcastSettings } from '../../dashboard/hooks/use-podcast-settings';
 import metadata from './block.json';
 import { microphone } from './icons';
 import { getValidatedAttributes } from './util/get-validated-attributes';
-import { convertSecondsToTimeCode } from './util/time-code';
+import { convertSecondsToTimeCode, formatSecondsLabel } from './util/time-code';
+import type { MouseEvent } from 'react';
 
 interface Person {
 	name?: string;
@@ -104,6 +105,31 @@ interface EditProps {
 }
 
 const AUDIO_VIDEO_MIME_TYPES = [ 'audio', 'video' ];
+
+const getSafeHttpUrl = ( value?: string ): string => {
+	if ( typeof value !== 'string' ) {
+		return '';
+	}
+	const trimmed = value.trim();
+	if ( ! /^https?:\/\//i.test( trimmed ) ) {
+		return '';
+	}
+	try {
+		const parsed = new URL( trimmed );
+		return ( parsed.protocol === 'http:' || parsed.protocol === 'https:' ) &&
+			parsed.hostname &&
+			! parsed.username &&
+			! parsed.password
+			? trimmed
+			: '';
+	} catch {
+		return '';
+	}
+};
+
+const preventPreviewNavigation = ( event: MouseEvent< HTMLAnchorElement > ) => {
+	event.preventDefault();
+};
 
 const EPISODE_TYPE_OPTIONS = [
 	{ label: __( 'Full', 'jetpack-podcast' ), value: 'full' },
@@ -348,7 +374,7 @@ export default function PodcastEpisodeEdit( { attributes, setAttributes, context
 		mediaMimeType,
 		episodeNumber,
 		seasonNumber,
-		episodeType,
+		episodeType = 'full',
 		explicit,
 		duration,
 		transcriptUrl,
@@ -359,8 +385,8 @@ export default function PodcastEpisodeEdit( { attributes, setAttributes, context
 		license,
 		licenseUrl,
 		people = [],
-		showPoster,
-		showAuthor,
+		showPoster = true,
+		showAuthor = true,
 		coverArt,
 		soundbites = [],
 		alternateEnclosures = [],
@@ -368,9 +394,10 @@ export default function PodcastEpisodeEdit( { attributes, setAttributes, context
 
 	const { postId, postType } = context || {};
 
-	const [ postTitle ] = useEntityProp( 'postType', postType, 'title', postId );
-	const [ postDate ] = useEntityProp( 'postType', postType, 'date', postId );
-	const [ authorId ] = useEntityProp( 'postType', postType, 'author', postId );
+	const [ postTitle ] = useEntityProp< string >( 'postType', postType, 'title', postId );
+	const [ postLink ] = useEntityProp< string >( 'postType', postType, 'link', postId );
+	const [ postDate ] = useEntityProp< string >( 'postType', postType, 'date', postId );
+	const [ authorId ] = useEntityProp< number >( 'postType', postType, 'author', postId );
 	const [ featuredImageId ] = useEntityProp< number >(
 		'postType',
 		postType,
@@ -390,17 +417,20 @@ export default function PodcastEpisodeEdit( { attributes, setAttributes, context
 	const { data: podcastSettings } = usePodcastSettings();
 	const showCoverUrl = podcastSettings?.podcasting_image || '';
 
-	const postAuthor = useSelect(
-		select => {
-			const author = authorId
+	const authorRecord = useSelect(
+		select =>
+			authorId
 				? (
-						select( coreStore ) as { getUser: ( id: number ) => { name?: string } | null }
+						select( coreStore ) as {
+							getUser: ( id: number ) => { name?: string; url?: string } | null;
+						}
 					 ).getUser( authorId )
-				: null;
-			return author?.name || '';
-		},
+				: null,
 		[ authorId ]
 	);
+	const postAuthor = authorRecord?.name || '';
+	const postAuthorUrl = getSafeHttpUrl( authorRecord?.url );
+	const episodeUrl = getSafeHttpUrl( postLink );
 
 	const featuredImageUrl = useSelect(
 		select => {
@@ -521,6 +551,47 @@ export default function PodcastEpisodeEdit( { attributes, setAttributes, context
 	}
 
 	const dateSettings = getDateSettings();
+	const displayTitle = postTitle
+		? decodeEntities( postTitle )
+		: __( 'Untitled episode', 'jetpack-podcast' );
+
+	const validSoundbites = ( Array.isArray( soundbites ) ? soundbites : [] ).filter(
+		( soundbite ): soundbite is Soundbite & { startTime: number } =>
+			Boolean( soundbite ) &&
+			typeof soundbite === 'object' &&
+			soundbite.startTime !== undefined &&
+			soundbite.startTime !== null &&
+			Number.isFinite( Number( soundbite.startTime ) )
+	);
+
+	const validAlternateEnclosures = (
+		Array.isArray( alternateEnclosures ) ? alternateEnclosures : []
+	).filter(
+		alt =>
+			Boolean( alt ) &&
+			typeof alt === 'object' &&
+			getSafeHttpUrl( alt.url ) !== '' &&
+			typeof alt.type === 'string' &&
+			alt.type.trim() !== ''
+	);
+
+	const validPeople = ( Array.isArray( people ) ? people : [] ).filter(
+		person =>
+			Boolean( person ) &&
+			typeof person === 'object' &&
+			typeof person.name === 'string' &&
+			person.name.trim() !== ''
+	);
+
+	const validTranscriptUrl = getSafeHttpUrl( transcriptUrl );
+	const validLicenseUrl = getSafeHttpUrl( licenseUrl );
+	const licenseLabel = license
+		? sprintf(
+				/* translators: %s: license identifier (e.g. "CC-BY-4.0"). */
+				_x( 'License: %s', 'episode metadata license label', 'jetpack-podcast' ),
+				license
+			)
+		: '';
 
 	return (
 		<div { ...blockProps }>
@@ -881,18 +952,33 @@ export default function PodcastEpisodeEdit( { attributes, setAttributes, context
 					) }
 
 					<h3 className="jetpack-podcast-episode__title">
-						{ postTitle
-							? decodeEntities( postTitle )
-							: __( 'Untitled episode', 'jetpack-podcast' ) }
+						{ episodeUrl ? (
+							<a href={ episodeUrl } onClick={ preventPreviewNavigation }>
+								{ displayTitle }
+							</a>
+						) : (
+							displayTitle
+						) }
 					</h3>
 
 					{ ( ( showAuthor && postAuthor ) || postDate || duration ) && (
 						<p className="jetpack-podcast-episode__byline">
 							{ showAuthor && postAuthor && (
-								<span className="jetpack-podcast-episode__author">{ postAuthor }</span>
+								<span className="jetpack-podcast-episode__author">
+									{ postAuthorUrl ? (
+										<a href={ postAuthorUrl } onClick={ preventPreviewNavigation }>
+											<span>{ postAuthor }</span>
+										</a>
+									) : (
+										<span>{ postAuthor }</span>
+									) }
+								</span>
 							) }
 							{ postDate && (
-								<time className="jetpack-podcast-episode__date">
+								<time
+									className="jetpack-podcast-episode__date"
+									dateTime={ dateI18n( 'c', postDate ) }
+								>
 									{ dateI18n( dateSettings.formats.date, postDate ) }
 								</time>
 							) }
@@ -905,16 +991,157 @@ export default function PodcastEpisodeEdit( { attributes, setAttributes, context
 					<div className="jetpack-podcast-episode__player">
 						{ mediaType === 'video' ? (
 							<video
+								className="jetpack-podcast-episode__video"
 								src={ mediaUrl }
 								controls
 								preload="none"
-								poster={ showPoster ? coverArtUrl : undefined }
+								poster={ showPoster && coverArtUrl ? coverArtUrl : undefined }
 								data-mime={ mediaMimeType || undefined }
 							/>
 						) : (
-							<audio src={ mediaUrl } controls preload="none" />
+							<audio
+								className="jetpack-podcast-episode__audio"
+								src={ mediaUrl }
+								controls
+								preload="none"
+								data-mime={ mediaMimeType || undefined }
+							/>
 						) }
 					</div>
+
+					{ validSoundbites.length > 0 && (
+						<ul className="jetpack-podcast-episode__soundbites">
+							{ validSoundbites.map( ( soundbite, index ) => {
+								const startSeconds = Math.max( 0, Number( soundbite.startTime ) );
+								const startLabel = formatSecondsLabel( startSeconds );
+								const soundbiteTitle =
+									typeof soundbite.title === 'string' ? soundbite.title.trim() : '';
+
+								return (
+									<li className="jetpack-podcast-episode__soundbite" key={ index }>
+										<button
+											type="button"
+											className="jetpack-podcast-episode__soundbite-button"
+											data-start-time={ String( startSeconds ) }
+											tabIndex={ -1 }
+										>
+											<time className="jetpack-podcast-episode__soundbite-time">
+												{ startLabel }
+											</time>
+											{ soundbiteTitle !== '' && (
+												<>
+													{ ' ' }
+													<span className="jetpack-podcast-episode__soundbite-title">
+														{ soundbiteTitle }
+													</span>
+												</>
+											) }
+										</button>
+									</li>
+								);
+							} ) }
+						</ul>
+					) }
+
+					{ validAlternateEnclosures.length > 0 && (
+						<ul className="jetpack-podcast-episode__alternates">
+							{ validAlternateEnclosures.map( ( alt, index ) => {
+								const altUrl = getSafeHttpUrl( alt.url );
+								const altType = typeof alt.type === 'string' ? alt.type : '';
+								const altTitle = typeof alt.title === 'string' ? alt.title.trim() : '';
+								const altLang = typeof alt.lang === 'string' ? alt.lang : '';
+								const altBitrate = Math.trunc( Number( alt.bitrate ) || 0 );
+								const details: string[] = [];
+								if ( altLang !== '' ) {
+									details.push( altLang );
+								}
+								if ( altBitrate > 0 ) {
+									details.push(
+										sprintf(
+											/* translators: %d: bitrate in kilobits per second. */
+											__( '%d kbps', 'jetpack-podcast' ),
+											Math.round( altBitrate / 1000 )
+										)
+									);
+								}
+								if ( altType !== '' ) {
+									details.push( altType );
+								}
+								const detailsLabel = details.length > 0 ? ` (${ details.join( ', ' ) })` : '';
+								const displayLabel =
+									altTitle !== '' ? altTitle : __( 'Alternative version', 'jetpack-podcast' );
+
+								return (
+									<li className="jetpack-podcast-episode__alternate" key={ index }>
+										<a
+											href={ altUrl }
+											hrefLang={ altLang || undefined }
+											onClick={ preventPreviewNavigation }
+										>
+											{ displayLabel + detailsLabel }
+										</a>
+									</li>
+								);
+							} ) }
+						</ul>
+					) }
+
+					{ validPeople.length > 0 && (
+						<ul className="jetpack-podcast-episode__people">
+							{ validPeople.map( ( person, index ) => {
+								const personName = String( person.name );
+								const personRole = typeof person.role === 'string' ? person.role : '';
+								const personHref = getSafeHttpUrl( person.href );
+								const personImg = getSafeHttpUrl( person.img );
+
+								return (
+									<li className="jetpack-podcast-episode__person" key={ index }>
+										{ personImg && <img src={ personImg } alt="" loading="lazy" /> }
+										{ personHref ? (
+											<a href={ personHref } onClick={ preventPreviewNavigation }>
+												<span>{ personName }</span>
+											</a>
+										) : (
+											<span>{ personName }</span>
+										) }
+										{ personRole && (
+											<span className="jetpack-podcast-episode__person-role">{ personRole }</span>
+										) }
+									</li>
+								);
+							} ) }
+						</ul>
+					) }
+
+					{ ( validTranscriptUrl || locationName || license ) && (
+						<ul className="jetpack-podcast-episode__links">
+							{ validTranscriptUrl && (
+								<li>
+									<a
+										href={ validTranscriptUrl }
+										className="jetpack-podcast-episode__transcript-link"
+										onClick={ preventPreviewNavigation }
+									>
+										{ __( 'Read transcript', 'jetpack-podcast' ) }
+									</a>
+								</li>
+							) }
+							{ locationName && (
+								<li className="jetpack-podcast-episode__location">{ locationName }</li>
+							) }
+							{ license && (
+								<li className="jetpack-podcast-episode__license">
+									{ validLicenseUrl ? (
+										<a href={ validLicenseUrl } onClick={ preventPreviewNavigation }>
+											{ licenseLabel }
+										</a>
+									) : (
+										licenseLabel
+									) }
+								</li>
+							) }
+						</ul>
+					) }
 				</div>
 			</article>
 		</div>

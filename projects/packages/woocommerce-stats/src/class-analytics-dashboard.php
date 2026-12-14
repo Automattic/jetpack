@@ -31,7 +31,7 @@ use const Automattic\Jetpack\PremiumAnalytics\DASHBOARD_TILE_LIST;
  */
 class Analytics_Dashboard {
 
-	const PACKAGE_VERSION = '0.7.0';
+	const PACKAGE_VERSION = '0.7.1';
 
 	/**
 	 * Namespaced section identifier. Its slug, `woocommerce`, keys the section's URL and stored layouts.

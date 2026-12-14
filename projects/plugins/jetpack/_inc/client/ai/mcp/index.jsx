@@ -1,6 +1,7 @@
 /**
- * MCP and Connectors hub — main view shown at wp-admin/admin.php?page=jetpack-ai.
- * Shows the connect card, the enable/disable toggle, and navigation to Read, Write, and Setup sub-views.
+ * Settings hub — the Settings tab's main view (view key `mcp`) at
+ * wp-admin/admin.php?page=jetpack-ai#/mcp. Leads with the connect card, then shows the
+ * enable/disable toggle and navigation to the Read and Write sub-views.
  */
 
 import {
@@ -10,9 +11,8 @@ import {
 } from '@wordpress/components';
 import { useCallback } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { seen, pencil, chevronRight, info, published, caution, list } from '@wordpress/icons';
+import { seen, pencil, chevronRight, info, published, caution } from '@wordpress/icons';
 import { Badge, Button, Card, Stack } from '@wordpress/ui';
-import { getActivityLogDescription, onActivityLogClick } from '../activity-log';
 import { isWriteTool } from './categories';
 import McpConnectCard from './connect-card';
 import { getOrdinaryTools, getOverridesToMatch } from './group-intents';
@@ -125,30 +125,23 @@ function SummaryRow( { icon, title, badge, onClick } ) {
 }
 
 /**
- * MCP hub component.
+ * Settings hub component.
  *
- * @param {object}   props                       - Component props.
- * @param {object}   props.mcpAbilities          - Full mcp_abilities object from API.
- * @param {number}   props.blogId                - Current site's blog ID.
- * @param {string}   props.activityLogUrl        - URL for the activity log link.
- * @param {boolean}  [props.activityLogFiltered] - Whether the activity log link opens filtered to AI agent actions.
- * @param {Set}      props.savingToolIds         - Set of toolIds currently being saved.
- * @param {Function} props.onNavigate            - Called with 'read' | 'write' | 'setup'.
- * @param {Function} props.onUpdate              - Called with partial mcp_abilities update.
- * @param {object}   [props.remoteAbilities]     - Published-abilities state; counted in the badges when set.
- * @param {boolean}  [props.showActivityLog]     - Whether this view owns the activity log row
- *                                               (false when the Overview tab renders it instead).
+ * @param {object}   props                   - Component props.
+ * @param {object}   props.mcpAbilities      - Full mcp_abilities object from API.
+ * @param {number}   props.blogId            - Current site's blog ID.
+ * @param {Set}      props.savingToolIds     - Set of toolIds currently being saved.
+ * @param {Function} props.onNavigate        - Called with 'read' | 'write' | 'setup'.
+ * @param {Function} props.onUpdate          - Called with partial mcp_abilities update.
+ * @param {object}   [props.remoteAbilities] - Published-abilities state; counted in the badges when set.
  * @return {object} Component markup.
  */
 export default function McpHub( {
 	mcpAbilities,
 	blogId,
-	activityLogUrl,
-	activityLogFiltered = false,
 	savingToolIds,
 	onNavigate,
 	onUpdate,
-	showActivityLog = true,
 	remoteAbilities = null,
 } ) {
 	const accountAbilities = getAccountMcpAbilities( mcpAbilities ?? {} );
@@ -223,7 +216,7 @@ export default function McpHub( {
 	const navigateToWrite = useCallback( () => onNavigate( 'write' ), [ onNavigate ] );
 
 	return (
-		<>
+		<Stack direction="column" gap="3xl">
 			<McpConnectCard
 				mcpEnabled={ isMcpEnabled }
 				onTurnOn={ handleTurnOn }
@@ -232,21 +225,23 @@ export default function McpHub( {
 			/>
 			<Card.Root className="jetpack-ai-mcp__access-card">
 				<Card.Header>
-					<Card.Title render={ <h2 /> }>{ __( 'External AI agent access', 'jetpack' ) }</Card.Title>
-				</Card.Header>
-				<Card.Content>
-					<Stack direction="column" gap="md">
+					<Stack direction="column" gap="xs">
+						<Card.Title render={ <h2 /> }>
+							{ __( 'External AI agent access', 'jetpack' ) }
+						</Card.Title>
 						<Text variant="muted">
 							{ __( 'Allow external AI agents to access this site via MCP.', 'jetpack' ) }
 						</Text>
-						<ToggleControl
-							__nextHasNoMarginBottom
-							checked={ isMcpEnabled }
-							disabled={ savingToolIds.has( '__site_level__' ) }
-							label={ __( 'Enable MCP access', 'jetpack' ) }
-							onChange={ handleMcpToggle }
-						/>
 					</Stack>
+				</Card.Header>
+				<Card.Content>
+					<ToggleControl
+						__nextHasNoMarginBottom
+						checked={ isMcpEnabled }
+						disabled={ savingToolIds.has( '__site_level__' ) }
+						label={ __( 'Enable MCP access', 'jetpack' ) }
+						onChange={ handleMcpToggle }
+					/>
 					{ isMcpEnabled && (
 						<Card.FullBleed className="jetpack-ai-mcp__summary-rows">
 							<SummaryRow
@@ -265,31 +260,6 @@ export default function McpHub( {
 					) }
 				</Card.Content>
 			</Card.Root>
-
-			{ showActivityLog && isMcpEnabled && activityLogUrl && (
-				<Card.Root className="jetpack-ai-mcp__action-card">
-					<a
-						className="jetpack-ai-mcp__connect-row"
-						href={ activityLogUrl }
-						onClick={ onActivityLogClick( activityLogFiltered ) }
-					>
-						<span className="jetpack-ai-mcp__connect-row-icon">
-							<Icon icon={ list } size={ 24 } />
-						</span>
-						<span className="jetpack-ai-mcp__connect-row-text">
-							<Text as="p" className="jetpack-ai-mcp__connect-row-title" weight={ 600 }>
-								{ __( 'Activity log', 'jetpack' ) }
-							</Text>
-							<Text as="p" className="jetpack-ai-mcp__connect-row-description" variant="muted">
-								{ getActivityLogDescription( activityLogFiltered ) }
-							</Text>
-						</span>
-						<span className="jetpack-ai-mcp__connect-row-chevron">
-							<Icon icon={ chevronRight } size={ 24 } />
-						</span>
-					</a>
-				</Card.Root>
-			) }
-		</>
+		</Stack>
 	);
 }

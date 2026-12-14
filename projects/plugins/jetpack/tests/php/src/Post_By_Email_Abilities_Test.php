@@ -205,7 +205,7 @@ class Post_By_Email_Abilities_Test extends WP_UnitTestCase {
 				'destructive' => $destructive,
 				'idempotent'  => $idempotent,
 			),
-			$meta['annotations']
+			array_intersect_key( $meta['annotations'], array_flip( array( 'readonly', 'destructive', 'idempotent' ) ) )
 		);
 		$this->assertTrue( $meta['public'] );
 		$this->assertTrue( $meta['show_in_rest'] );

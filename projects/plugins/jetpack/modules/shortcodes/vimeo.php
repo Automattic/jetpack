@@ -231,7 +231,7 @@ function vimeo_shortcode( $atts ) {
 	) {
 		$html = sprintf(
 			'<amp-vimeo data-videoid="%1$s" layout="responsive" width="%2$d" height="%3$d"></amp-vimeo>',
-			esc_attr( $attr['id'] ),
+			esc_attr( $attr['id'] ), // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 			absint( $width ),
 			absint( $height )
 		);

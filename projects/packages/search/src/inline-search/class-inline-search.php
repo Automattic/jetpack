@@ -373,7 +373,7 @@ class Inline_Search extends Classic_Search {
 
 		return array(
 			'blog_id'          => $this->jetpack_blog_id,
-			'size'             => (int) absint( $args['posts_per_page'] ),
+			'size'             => absint( $args['posts_per_page'] ),
 			'from'             => (int) min( $from, Helper::get_max_offset() ),
 			'fields'           => $fields,
 			'highlight_fields' => $highlight_fields,

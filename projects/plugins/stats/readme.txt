@@ -4,7 +4,7 @@ Tags: stats, jetpack stats, analytics, site stats, traffic, visitors
 Requires at least: 7.1
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 1.0.0
+Stable tag: 2.0.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -156,11 +156,33 @@ To build the plugin from source, follow the instructions in the monorepo [develo
 == Screenshots ==
 
 1. The Traffic dashboard — views and visitors over time, with your most viewed posts & pages and top referrers.
-2. A world heatmap showing where your visitors come from, plus UTM campaigns and link clicks.
-3. Insights — all-time stats, your most popular day and hour, and a year of posting activity.
+2. A world heatmap showing where your visitors come from, plus top platforms and UTM campaigns.
+3. Insights — your year in review, all-time stats, and your most popular day and hour.
 4. Stats for a single post — views, likes, and comments, with daily trends.
 
 == Changelog ==
-### 1.0.0 - 2026-09-23
+### 2.0.0 - 2026-12-10
+#### Security
+- Hide subscriber email addresses from users who can view Stats but are not administrators, and commenter email addresses from those who cannot moderate comments.
+- Limit subscriber data to subscriber counts, so users who can view Stats cannot read the subscriber list.
+- Only load a post's or video's stats, post details, and comments on password-protected posts for users who can open that post on the site.
+
 #### Added
-- Initial release of Jetpack Stats as a standalone plugin.
+- Add a redesigned Jetpack Stats dashboard, replacing classic Stats: rebuilt Traffic and Insights tabs, customizable widget layouts and tab ordering on paid plans, bar/line charts with previous-period comparisons and period navigation, an interactive Locations map with city-level drill-down, full-list report pages with search, sorting, and CSV exports, and a dedicated Stats settings page.
+- Add WP Consent API support: respect visitor statistics consent choices (including on AMP pages with an AMP consent banner) and declare conformance in Site Health.
+- AI Agents: Make Stats abilities available to AI agents by default. Return false from the jetpack_wp_abilities_enabled filter in an mu-plugin to turn them off.
+
+#### Changed
+- General: Update minimum WordPress version to 7.1, tested up to 7.2.
+- Load the Stats dashboard faster by batching data requests, and switch between My Jetpack and Stats without a full page reload.
+- Stats widget: Show a skeleton while the wp-admin dashboard widget loads instead of a spinner.
+- Update package dependencies (including My Jetpack and WordPress.com connection improvements).
+
+#### Removed
+- Settings: Remove the WordPress.com Reader "Show post views for this site" setting, which no longer has any effect.
+
+#### Fixed
+- Fix a fatal error when activating Jetpack Stats alongside an older Jetpack plugin.
+- Show upgrade page prices in your local currency when a WordPress.com account is not connected, and stop showing free-plan paywalls on sites whose plan already includes those stats.
+- Show view counts in the Pages list, and any list with more than 100 posts, instead of leaving them blank.
+

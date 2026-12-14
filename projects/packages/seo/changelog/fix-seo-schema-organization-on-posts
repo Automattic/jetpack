@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Schema: Include the Organization details on posts and author archives that reference them, so they pass the Schema.org validator.

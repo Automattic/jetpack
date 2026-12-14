@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-React 19: make the `disable-gutenberg-react-19` sticker force the experiment off, drop the Atomic percentage rollout (Gutenberg defaults it on), and remove the duplicated incompatible-extension list.

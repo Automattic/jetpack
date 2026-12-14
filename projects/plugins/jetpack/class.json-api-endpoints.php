@@ -2301,7 +2301,11 @@ abstract class WPCOM_JSON_API_Endpoint {
 			$post_type_object = get_post_type_object( $post_type );
 			if (
 				current_user_can( $post_type_object->cap->read_private_posts )
-				|| ( current_user_can( $post_type_object->cap->edit_others_posts ) && current_user_can( $post_type_object->cap->edit_private_posts ) )
+				|| (
+					current_user_can( $post_type_object->cap->edit_others_posts )
+					&& isset( $post_type_object->cap->edit_private_posts )
+					&& current_user_can( $post_type_object->cap->edit_private_posts )
+				)
 			) {
 				$readable[] = $post_type;
 			}

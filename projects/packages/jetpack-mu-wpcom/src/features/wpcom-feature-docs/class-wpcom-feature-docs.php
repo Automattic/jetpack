@@ -40,7 +40,7 @@ class WPCOM_Feature_Docs {
 	/**
 	 * Send a feature's documentation link to WordPress.com support when it has a page there.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 *
 	 * @param string $docs_url The documentation URL of the feature, Jetpack's by default.
 	 * @param string $slug     The My Jetpack feature slug.

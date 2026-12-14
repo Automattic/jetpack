@@ -146,6 +146,45 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * A feature WordPress.com doesn't sell offers no upgrade and no Jetpack plans.
+	 *
+	 * @dataProvider provide_unsold_features
+	 *
+	 * @param string $slug The My Jetpack feature slug.
+	 */
+	#[DataProvider( 'provide_unsold_features' )]
+	public function test_feature_upgrade_offers_nothing_for_unsold_features( $slug ) {
+		$upgrade = WPCOM_Feature_Upgrades::filter_feature_upgrade( array( 'name' => 'Jetpack' ), $slug, false );
+
+		$this->assertSame( '', $upgrade['url'] );
+	}
+
+	/**
+	 * A site that already has the feature keeps the answer it was given.
+	 *
+	 * @dataProvider provide_unsold_features
+	 *
+	 * @param string $slug The My Jetpack feature slug.
+	 */
+	#[DataProvider( 'provide_unsold_features' )]
+	public function test_feature_upgrade_keeps_the_answer_for_a_site_with_the_feature( $slug ) {
+		$upgrade = array( 'name' => 'Jetpack' );
+
+		$this->assertSame( $upgrade, WPCOM_Feature_Upgrades::filter_feature_upgrade( $upgrade, $slug, true ) );
+	}
+
+	/**
+	 * Data provider for the features WordPress.com doesn't sell.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_unsold_features() {
+		return array(
+			'CRM' => array( 'crm' ),
+		);
+	}
+
+	/**
 	 * Other features keep the upgrade they were given.
 	 */
 	public function test_monetize_upgrade_leaves_other_features_alone() {

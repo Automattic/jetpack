@@ -6,7 +6,7 @@ import { useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Notice } from '@wordpress/ui';
 import { getAccountConnectionUrl, getSiteConnectionUrl } from '../../connect-url';
-import { GATED_VIEWS } from '../../constants';
+import { NOTICE_VIEWS } from '../../constants';
 
 // Listed in the order getPageNoticeState resolves them.
 const PAGE_NOTICE_STATES = {
@@ -18,6 +18,25 @@ const PAGE_NOTICE_STATES = {
 	USER_UNLINKED: 'user-unlinked',
 	MASTER_OFF: 'master-off',
 };
+
+// The states about the connection itself rather than about AI. MCP rides the
+// same connection, so on the MCP view one of these speaks for the whole view.
+const CONNECTION_NOTICE_STATES = [
+	PAGE_NOTICE_STATES.OFFLINE_MODE,
+	PAGE_NOTICE_STATES.SITE_DISCONNECTED,
+	PAGE_NOTICE_STATES.USER_UNLINKED,
+];
+
+/**
+ * Whether a resolved state is about the connection rather than about AI.
+ *
+ * @param {string|null} state - The state from getPageNoticeState.
+ * @return {boolean} True for offline mode, a disconnected site or an unlinked account.
+ */
+export function isConnectionNoticeState( state ) {
+	return CONNECTION_NOTICE_STATES.includes( state );
+}
+
 /**
  * Decide which site-state notice the page owes the reader, if any.
  *
@@ -36,6 +55,7 @@ const PAGE_NOTICE_STATES = {
  *                                               off; empty when none does.
  * @param {boolean} [options.hasConnectionError] - Whether the connection store reports a
  *                                               connection the site cannot use.
+ * @param {boolean} [options.showFeaturesView]   - Whether this host shows the AI features section.
  * @return {string|null} The state to render, or null.
  */
 export function getPageNoticeState( {
@@ -48,8 +68,10 @@ export function getPageNoticeState( {
 	masterEnabled,
 	masterForcedOff,
 	hasConnectionError,
+	showFeaturesView = true,
 } ) {
-	if ( ! GATED_VIEWS.includes( view ) ) {
+	// Where the AI features section is hidden, Settings keeps MCP's own connection asks.
+	if ( ! NOTICE_VIEWS.includes( view ) || ( ! showFeaturesView && view !== 'overview' ) ) {
 		return null;
 	}
 
@@ -80,7 +102,7 @@ export function getPageNoticeState( {
 		return PAGE_NOTICE_STATES.USER_UNLINKED;
 	}
 
-	if ( masterEnabled === false ) {
+	if ( masterEnabled === false && showFeaturesView ) {
 		return PAGE_NOTICE_STATES.MASTER_OFF;
 	}
 
@@ -176,10 +198,14 @@ function getNoticeContent( state, pageData ) {
 		case PAGE_NOTICE_STATES.SITE_DISCONNECTED:
 			return {
 				title: __( 'This site is not connected to WordPress.com.', 'jetpack' ),
-				description: __(
-					'Your feature settings are saved and will apply again once the site is connected.',
-					'jetpack'
-				),
+				// The settings it names are the AI features section's.
+				description:
+					pageData.showFeaturesView === false
+						? undefined
+						: __(
+								'Your feature settings are saved and will apply again once the site is connected.',
+								'jetpack'
+							),
 				action: getSiteDisconnectedAction( pageData ),
 			};
 
@@ -213,8 +239,10 @@ function getNoticeContent( state, pageData ) {
 }
 
 /**
- * The one site-state notice the Jetpack AI Hub shows, above whichever view is
- * active. Nothing else on the page renders these states.
+ * The one site-state notice the Jetpack AI Hub shows: above Overview, and on
+ * the MCP view either at the top of the view (the connection states, which
+ * stand in for MCP's own connection asks) or at the head of its AI features
+ * section (the rest). Nothing else on the page renders these states.
  *
  * @param {object}      props                     - Component props.
  * @param {string|null} props.state               - The resolved state, from getPageNoticeState.
@@ -225,6 +253,7 @@ function getNoticeContent( state, pageData ) {
  * @param {string}      [props.manageUrl]         - Where this host manages the AI module.
  * @param {boolean}     [props.hasMyJetpack]      - Whether My Jetpack is loaded on this host.
  * @param {boolean}     [props.canConnectSite]    - Whether this user may connect the site.
+ * @param {boolean}     [props.showFeaturesView]  - Whether this host shows the AI features section.
  * @return {object|null} Component markup.
  */
 export default function PageNotice( props ) {

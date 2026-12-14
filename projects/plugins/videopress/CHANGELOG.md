@@ -4,6 +4,47 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 4.0 - 2026-12-10
+### Added
+- Connection: Tell administrators when the connection owner is no longer an administrator, and let them take over the connection where the site allows it. [#55726]
+
+### Changed
+- Connection: Offer to transfer ownership when deleting the connection owner from the Users screen. [#55637]
+- Dashboard: Switch between My Jetpack and the VideoPress dashboard without a page load. [#55406]
+- General: Update minimum WordPress version to 7.1, tested up to 7.2. [#55960]
+- My Jetpack: When deactivating features in bulk, name the plugins that were deactivated with them. [#55838]
+- Update dependencies. [#55593]
+- Update package dependencies. [#55595] [#55619] [#55621]
+- Video block: Explain why a video preview failed to load and make "Choose another video" return to the upload screen. [#55604]
+
+### Fixed
+- Activity Log: Fix a loop that could flood the database with writes when the Activity Log is first switched on. [#54756]
+- Activity Log: On the free plan, explain why search, filters and the date picker are locked. [#55956]
+- Caption manager: Show a video's caption tracks only to people who can edit that video. [#55997]
+- Channel: Show a video's transcript only to people who may watch the video. [#55997]
+- Channel: Show no title, description or poster for private or 17+ videos, and none for videos from other sites. [#55997]
+- Connection: Keep the site's https URLs when they are reported to WordPress.com during command-line cron or WP-CLI runs. [#55355]
+- Connection: Say a firewall or security plugin may be blocking the connect request when it answers with its own page, instead of suggesting to deactivate plugins. [#55634]
+- Dashboard: Open a video or playlist page only when its link holds a valid ID, and show the not-found page otherwise. [#55997]
+- Media Library: Match each video only to the attachment that stores its exact VideoPress ID, and keep users from changing that ID through custom fields. [#55997]
+- My Jetpack: Fix oversized text and buttons in notices. [#55509]
+- My Jetpack: Give each purchase page a heading for screen readers. [#55754]
+- My Jetpack: Give the connection screen a heading for screen readers. [#55778]
+- My Jetpack: Keep the purchase buttons in line on the VideoPress upgrade page when prices cannot be loaded. [#55688]
+- My Jetpack: Turn VideoPress off from its switch while the Jetpack plugin is also active. [#55680]
+- Newsletter emails: Show a link to the post instead of a video's poster or thumbnail for a Video block whose video is private, rated 17+ or no longer served. [#55997]
+- Overview: Fix a chart crash when its data changes while a tooltip is open. [#55971]
+- Playlist: Only load VideoPress player addresses into the playlist player. [#55997]
+- Playlists: Leave playlists from password-protected, subscriber-only and paywalled posts out of the site playlist list, while keeping them in the dashboard for their editors. [#55997]
+- Pricing table: Line up the last feature row's name with its values. [#55688]
+- Private videos: Apply a Paid Content block's plans to videos a Latest Videos Playlist inside it shows. [#55997]
+- Private videos: Only let a post authorize the videos shown on its own page. [#55997]
+- Safe Mode: Check again whether the site still needs Safe Mode when an admin reopens it from the admin bar, and don't treat a later Safe Mode as already confirmed after an earlier one ended. [#55556]
+- Safe Mode: Don't end Safe Mode during a WP-CLI run that can't tell the site's address, on sites that build their address from the requested host name. [#55556]
+- Subtitles: Send a private video's playback token only with requests for its own subtitle and chapter files, and offer Edit and Download once its track list has loaded. [#55997]
+- Video block: Send poster, track and video detail requests only for a valid VideoPress ID. [#55997]
+- Video block: Wait for a video's details to load before they can be edited, and save only the details changed in the block settings. [#55997]
+
 ## 3.9 - 2026-11-30
 ### Added
 - Add a Playlists tab to the dashboard to create, edit, publish and delete your video playlists. [#54504]

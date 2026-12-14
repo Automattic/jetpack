@@ -16,7 +16,7 @@
 /**
  * Redirects to a random post on the site.
  *
- * @deprecated $$next-version$$ WordPress 7.2 and later handle random content redirects in core, and this loads only when core does not.
+ * @deprecated 6.12.0 WordPress 7.2 and later handle random content redirects in core, and this loads only when core does not.
  */
 function jetpack_matt_random_redirect() {
 	// Verify that the Random Redirect plugin this code is from is not active

@@ -2,6 +2,19 @@
 
 ### This is a list detailing changes for the Jetpack RNA Components package releases.
 
+## [9.0.2] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [9.0.1] - 2026-12-10
+### Added
+- HighlightBanner: Add an optional icon before the copy. [#53942]
+
+## [9.0.0] - 2026-12-10
+### Removed
+- Remove the unused `BoostScoreGraph` and `Popover` components, the `isFirstMonthTrial` helper, and the unexported `getSiteAdminUrl` tool. Use `Popover` from `@wordpress/ui` instead of the removed `Popover`. [#55951]
+- Remove the `AutomatticBylineLogo` export; the byline is now rendered directly by `JetpackFooter`. [#55952]
+
 ## [8.0.3] - 2026-12-07
 ### Changed
 - Update dependencies.
@@ -2112,6 +2125,9 @@
 ### Changed
 - Update node version requirement to 14.16.1
 
+[9.0.2]: https://github.com/Automattic/jetpack-components/compare/9.0.1...9.0.2
+[9.0.1]: https://github.com/Automattic/jetpack-components/compare/9.0.0...9.0.1
+[9.0.0]: https://github.com/Automattic/jetpack-components/compare/8.0.3...9.0.0
 [8.0.3]: https://github.com/Automattic/jetpack-components/compare/8.0.2...8.0.3
 [8.0.2]: https://github.com/Automattic/jetpack-components/compare/8.0.1...8.0.2
 [8.0.1]: https://github.com/Automattic/jetpack-components/compare/8.0.0...8.0.1

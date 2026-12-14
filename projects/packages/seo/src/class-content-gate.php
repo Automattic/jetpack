@@ -165,7 +165,7 @@ class Content_Gate {
 	/**
 	 * Whether block markup holds one of the given blocks inside the synced patterns it references.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.16.0
 	 *
 	 * @param string[] $block_names Full block names.
 	 * @param string   $content     Block markup.
@@ -185,7 +185,7 @@ class Content_Gate {
 	 *
 	 * Patterns are followed whatever their status, so a gate in a draft pattern errs toward withholding.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.16.0
 	 *
 	 * @param string[] $block_names Full block names.
 	 * @param array    $blocks      Parsed blocks.

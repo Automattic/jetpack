@@ -4,7 +4,7 @@ Tags: jetpack, stuff
 Requires at least: 7.1
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 0.11.0
+Stable tag: 0.12.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,31 +33,10 @@ directory take precedence. For example, `/assets/screenshot-1.png` would win ove
 2. This is the second screen shot
 
 == Changelog ==
-### 0.11.0 - 2026-10-14
-#### Added
-- My Jetpack: Allow the Automattic for Agencies banner to be dismissed.
-
+### 0.12.0 - 2026-12-10
 #### Changed
-- Boost: Wait up to four minutes for slow speed tests in My Jetpack instead of timing out after two.
-- Charts: follow the WordPress admin color scheme for chart series colors.
-- General: Update minimum WordPress version to 7.0.
-- Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency.
-- My Jetpack: Show what Paid Stats actually adds — UTM tracking, device stats, and region & city locations — instead of commercial use.
-- Remove unneeded development and documentation files from the published plugin.
-- Tested up to WordPress 7.1.
-- Update composer.lock files.
-- Updated package dependencies.
-
-#### Removed
-- Updated PHP version requirements to PHP 7.4 or newer.
-
-#### Fixed
-- Charts: draw labels at the design system's font weight and size.
-- Fix fatal error on My Jetpack when the current stable Jetpack plugin is active.
-- My Jetpack: Keep the Automattic for Agencies banner hidden after dismissing it and switching tabs.
-- My Jetpack: keep the stats chart tooltip under sticky and fixed page elements.
-- My Jetpack: Stop repeating the partner lookup request on every page load.
-- My Jetpack: Stop the Stats dashboard from asking which plan you want again after Start for Free was already chosen.
+- General: Update minimum WordPress version to 7.1, tested up to 7.2.
+- Update package dependencies.
 
 == Arbitrary section ==
 

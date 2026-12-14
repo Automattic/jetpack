@@ -46,6 +46,41 @@ class Boost_Cache_Test extends TestCase {
 		$cache->invalidate_on_post_transition( 'publish', $old_status, $post );
 	}
 
+	public function test_held_comment_clears_both_scheme_copies_for_its_author() {
+		$parameters = array(
+			'cookies' => array( 'comment_author_x' => 'Ann' ),
+			'get'     => array(),
+			'ssl'     => true,
+		);
+		$schemes    = array();
+		$request    = $this->createStub( Request::class );
+		$request->method( 'get_parameters' )->willReturn( $parameters );
+		$cache = $this->createPartialMock( Boost_Cache::class, array( 'delete_page' ) );
+		$cache->expects( $this->exactly( 2 ) )
+			->method( 'delete_page' )
+			->with(
+				'https://example.test/post/',
+				$this->callback(
+					function ( $cleared ) use ( &$schemes, $parameters ) {
+						$schemes[] = $cleared['ssl'];
+						unset( $cleared['ssl'], $parameters['ssl'] );
+						return $cleared === $parameters;
+					}
+				)
+			);
+		$property = new \ReflectionProperty( Boost_Cache::class, 'request' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$property->setAccessible( true );
+		}
+		$property->setValue( $cache, $request );
+		Functions\when( 'get_post' )->justReturn( (object) array( 'ID' => 7 ) );
+		Functions\when( 'get_permalink' )->justReturn( 'https://example.test/post/' );
+
+		$cache->rebuild_on_comment_post( 3, 0, array( 'comment_post_ID' => 7 ) );
+		sort( $schemes );
+		$this->assertSame( array( false, true ), $schemes );
+	}
+
 	/**
 	 * @return array[]
 	 */

@@ -29,6 +29,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once dirname( __DIR__ ) . '/class-jetpack-ai-feature-flags.php';
 require_once dirname( __DIR__ ) . '/class-jetpack-ai-settings.php';
+require_once dirname( __DIR__ ) . '/class-jetpack-ai-skills-catalog.php';
 require_once __DIR__ . '/class-jetpack-wp-build-page.php';
 
 /**
@@ -115,7 +116,7 @@ class Jetpack_AI_Page {
 			'title'        => 'Jetpack AI',
 			'header'       => array(
 				'title'    => 'Jetpack AI',
-				'subtitle' => __( 'Create, connect, and automate with Jetpack AI.', 'jetpack' ),
+				'subtitle' => __( 'Connect your AI agent, give it skills, and decide what it can do.', 'jetpack' ),
 			),
 			'capability'   => 'manage_options',
 			'handles'      => array( 'jetpack-ai-admin', 'jetpack-script-data', 'jp-tracks-functions', 'wp-jp-i18n-loader' ),
@@ -374,8 +375,7 @@ class Jetpack_AI_Page {
 		$config = apply_filters(
 			'jetpack_ai_admin_config',
 			array(
-				// The Overview and Features views launch on self-hosted sites first.
-				// Keep this filterable so hosts can close them independently.
+				// Only the Settings tab's AI features section; the key keeps its old name for hosts that filter it.
 				'showGatedViews'    => ! $host->is_wpcom_platform() || ( $host->is_woa_site() && $is_internal_test ),
 				'showA12sBadge'     => $host->is_woa_site() && $is_internal_test,
 				// The same verdicts the feature-settings endpoint reports. That call
@@ -431,9 +431,11 @@ class Jetpack_AI_Page {
 			$activity_log_url = add_query_arg( 'actor', rawurlencode( self::ALL_AI_AGENTS_ACTOR_ID ), $activity_log_url );
 		}
 
-		$show_gated_views = ! empty( $config['showGatedViews'] );
+		// Simple holds no blog token to sign the purchases request with, so its plan stays unknown (null).
+		$plan_info = $host->is_wpcom_simple() ? array( 'name' => null ) : self::get_ai_plan_info();
 
-		$plan_info = $show_gated_views ? self::get_ai_plan_info() : array( 'name' => '' );
+		// A filtered config without the key falls back to the host, not to WordPress.com.
+		$is_self_hosted = true === ( $config['isSelfHosted'] ?? ! $host->is_wpcom_platform() );
 
 		$settings = array(
 			'blogId'              => $blog_id ? (int) $blog_id : 0,
@@ -442,6 +444,8 @@ class Jetpack_AI_Page {
 			'seoSettingsUrl'      => $seo_settings_url,
 			'searchSettingsUrl'   => self::get_search_settings_url(),
 			'siteAdminUrl'        => admin_url(),
+			// The address the skill prompts name; admin_url() follows siteurl, not home.
+			'siteHomeUrl'         => home_url(),
 			'userConnectionUrl'   => esc_url_raw( $config['userConnectionUrl'] ?? '' ),
 			'manageUrl'           => esc_url_raw( $config['manageUrl'] ?? '' ),
 			'hasMyJetpack'        => ! empty( $config['hasMyJetpack'] ),
@@ -464,17 +468,15 @@ class Jetpack_AI_Page {
 			'pluginUrl'           => plugins_url( '', JETPACK__PLUGIN_FILE ),
 			// Images ship from the plugin directory, so the plugin version is what busts their cache.
 			'assetsVersion'       => JETPACK__VERSION,
-			// The redirect entry bakes in the jetpack_ai_yearly product and
-			// a post-checkout return to this page, so both can be
-			// retargeted without shipping a code change.
-			'upgradeUrl'          => Redirect::get_url( 'jetpack-ai-hub-upgrade' ),
-			// The purchase granting AI — the usage card only uses it to pick
-			// the right loading-skeleton shape before the usage fetch lands.
-			// Only looked up when a gated view can render the card.
+			// WordPress.com sells AI with its plans. Other hosts must not get
+			// that URL: it 403s there (AIINT-404).
+			'upgradeUrl'          => Redirect::get_url( $is_self_hosted ? 'jetpack-ai-hub-upgrade' : 'jetpack-ai-hub-upgrade-wpcom' ),
+			// The purchase granting AI, or null when unknown — the usage card only
+			// uses it to pick the loading-skeleton shape before the usage fetch lands.
 			'planName'            => $plan_info['name'],
-			'showFeaturesView'    => $show_gated_views,
+			'showFeaturesView'    => ! empty( $config['showGatedViews'] ),
 			'showA12sBadge'       => ! empty( $config['showA12sBadge'] ),
-			// The tab and its Agents Manager sidebar ship disabled by default.
+			// The Scheduled tasks tab ships disabled by default.
 			'featureFlags'        => array(
 				Jetpack_AI_Feature_Flags::SCHEDULED_TASKS => $show_scheduled_tasks_view,
 			),
@@ -490,8 +492,10 @@ class Jetpack_AI_Page {
 			// cache miss, so it shares the sender's guard.
 			'tracksUserData'      => $can_send_tracks ? self::get_tracks_user_data() : null,
 			'mcpSettingsApi'      => $config['mcpSettingsApi'] ?? array(),
-			'isSelfHosted'        => true === ( $config['isSelfHosted'] ?? false ),
+			'isSelfHosted'        => $is_self_hosted,
 			'showSiteAbilities'   => true === ( $config['showSiteAbilities'] ?? false ),
+			// Only what is already cached, so the catalog never holds up the page; the client loads it otherwise.
+			'skills'              => Jetpack_AI_Skills_Catalog::get_cached_index(),
 		);
 
 		wp_add_inline_script(

@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Premium Analytics: Load the Stats dashboard in fewer requests, which makes it much faster on sites served over HTTP/1.1, and keep a widget's numbers on screen when its comparison fails to load.

@@ -93,6 +93,16 @@ class SharePostTest extends WP_UnitTestCase {
 				"It's a post",
 				'<p>Quoted text.</p><cite><a href="https://example.com/a-post/">It\'s a post</a></cite>',
 			),
+			// Markup in the title is saved as plain text.
+			'title with markup'   => array(
+				array(
+					'url'   => 'https://example.com/a-post/',
+					'title' => 'A <script>alert(1)</script><b>post</b>',
+					'text'  => 'Quoted text.',
+				),
+				'A post',
+				'<p>Quoted text.</p><cite><a href="https://example.com/a-post/">A post</a></cite>',
+			),
 			'text only'           => array(
 				array( 'text' => 'Quoted text.' ),
 				'',

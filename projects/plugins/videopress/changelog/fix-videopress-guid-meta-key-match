@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Media Library: Match each video only to the attachment that stores its exact VideoPress ID, and keep users from changing that ID through custom fields.

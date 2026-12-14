@@ -235,7 +235,7 @@ describe( 'a collection the route could not read', () => {
 		mockEndpoints( { restores: null as unknown as unknown[] } );
 		render( <OverviewStage /> );
 
-		await expect( screen.findByText( 'Backup complete' ) ).resolves.toBeVisible();
+		await expect( screen.findByRole( 'row', { name: /Backup complete/ } ) ).resolves.toBeVisible();
 		await expect( rowTexts() ).resolves.toHaveLength( 2 );
 	} );
 } );

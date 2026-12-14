@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Premium Analytics: Fix WooCommerce order times that were an hour off for orders placed on the other side of a daylight saving change.

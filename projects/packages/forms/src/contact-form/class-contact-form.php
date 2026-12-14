@@ -595,20 +595,10 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 		// There were no fields in the contact form. The form was probably just [contact-form /]. Build a default form.
 		if ( empty( $this->fields ) ) {
-			// same as the original Grunion v1 form.
-			$default_form = '
-				[contact-field label="' . __( 'Name', 'jetpack-forms' ) . '" type="name"  required="true" /]
-				[contact-field label="' . __( 'Email', 'jetpack-forms' ) . '" type="email" required="true" /]
-				[contact-field label="' . __( 'Website', 'jetpack-forms' ) . '" type="url" /]';
-
-			if ( 'yes' === strtolower( $this->get_attribute( 'show_subject' ) ) ) {
-				$default_form .= '
-					[contact-field label="' . __( 'Subject', 'jetpack-forms' ) . '" type="subject" /]';
+			$default_form = '';
+			foreach ( self::get_default_fields( 'yes' === strtolower( (string) $this->get_attribute( 'show_subject' ) ) ) as $field ) {
+				$default_form .= '[contact-field label="' . $field['label'] . '" type="' . $field['type'] . '"' . ( $field['required'] ? ' required="true"' : '' ) . ' /]';
 			}
-
-			$default_form .= '
-				[contact-field label="' . __( 'Message', 'jetpack-forms' ) . '" type="textarea" /]';
-
 			$this->parse_content( $default_form );
 		}
 
@@ -4254,6 +4244,47 @@ class Contact_Form extends Contact_Form_Shortcode {
 		}
 
 		return $this->get_attribute( 'confirmationType' );
+	}
+
+	/**
+	 * The fields a form with no fields of its own shows, the same as the original Grunion v1 form.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param bool $show_subject Whether to include a Subject field.
+	 * @return array[] Each field's `type`, `label` and `required`.
+	 */
+	public static function get_default_fields( $show_subject = false ) {
+		$fields = array(
+			array(
+				'type'     => 'name',
+				'label'    => __( 'Name', 'jetpack-forms' ),
+				'required' => true,
+			),
+			array(
+				'type'     => 'email',
+				'label'    => __( 'Email', 'jetpack-forms' ),
+				'required' => true,
+			),
+			array(
+				'type'     => 'url',
+				'label'    => __( 'Website', 'jetpack-forms' ),
+				'required' => false,
+			),
+		);
+		if ( $show_subject ) {
+			$fields[] = array(
+				'type'     => 'subject',
+				'label'    => __( 'Subject', 'jetpack-forms' ),
+				'required' => false,
+			);
+		}
+		$fields[] = array(
+			'type'     => 'textarea',
+			'label'    => __( 'Message', 'jetpack-forms' ),
+			'required' => false,
+		);
+		return $fields;
 	}
 
 	/**

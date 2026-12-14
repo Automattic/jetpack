@@ -223,6 +223,8 @@ useEffect( () => {
 
 A hidden dashboard isn't remounted when it's shown again, so data it fetched before it was hidden stays on screen. On `page-shown` for its own page with `stale` set, a dashboard refetches its queries, such as with `queryClient.invalidateQueries()`, rather than remounting.
 
+The shell keeps `popstate` and `hashchange` from a hidden dashboard only for the listeners it adds while it mounts. One added later, such as from a React effect or a second React root, still hears Back, Forward and hash changes on other dashboards' pages: have it ignore a URL whose `page` query arg isn't its own, and write no URL while another dashboard is showing.
+
 A page whose feature was switched off since the menu was drawn opens to a panel that offers to turn it back on. The panel dispatches neither event, since the dashboard isn't on screen: its next `page-shown` comes once the dashboard is, and its `hiddenFor` counts the time behind the panel.
 
 Neither event fires while the shell is off.

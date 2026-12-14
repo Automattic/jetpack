@@ -380,6 +380,26 @@ class Contact_Form_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Test a form with no fields shows the default fields, with a Subject field when show_subject is yes.
+	 */
+	public function test_form_without_fields_shows_the_default_fields() {
+		$labels = static function ( Contact_Form $form ): array {
+			return array_values(
+				array_map(
+					static function ( $field ) {
+						return $field->get_attribute( 'label' );
+					},
+					$form->fields
+				)
+			);
+		};
+
+		$this->assertSame( array( 'Name', 'Email', 'Website', 'Message' ), $labels( new Contact_Form( array() ) ) );
+		$this->assertSame( array( 'Name', 'Email', 'Website', 'Subject', 'Message' ), $labels( new Contact_Form( array( 'show_subject' => 'yes' ) ) ) );
+		$this->assertSame( array( 'name', 'email', 'url', 'subject', 'textarea' ), array_column( Contact_Form::get_default_fields( true ), 'type' ) );
+	}
+
+	/**
 	 * Tests that the submission as a whole will produce something in the
 	 * database when required information is provided.
 	 *

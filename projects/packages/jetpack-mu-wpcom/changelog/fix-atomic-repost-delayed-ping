@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Reposts: Send the pingback from a repost a few minutes after publishing, so the original's author gets a repost notification instead of a duplicate pingback.

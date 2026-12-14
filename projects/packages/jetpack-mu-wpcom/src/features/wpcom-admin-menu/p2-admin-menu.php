@@ -70,7 +70,7 @@ function wpcom_remove_menus_for_p2_sites() {
 		remove_submenu_page( 'options-general.php', 'options-media.php' );
 
 		// TODO: Untangle this screen
-		// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+		// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		add_submenu_page( 'tools.php', __( 'Integrations', 'jetpack-mu-wpcom' ), __( 'Integrations', 'jetpack-mu-wpcom' ), 'manage_options', "https://wordpress.com/marketing/connections/$domain", null, 0 );
 	} else {
 		remove_menu_page( 'paid-upgrades.php' );

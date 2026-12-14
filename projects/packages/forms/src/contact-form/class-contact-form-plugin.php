@@ -1642,7 +1642,7 @@ class Contact_Form_Plugin {
 				__( 'Feedback', 'jetpack-forms' ),
 				'edit_pages',
 				$slug,
-				null,
+				null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 				'dashicons-feedback',
 				45
 			);
@@ -1654,7 +1654,7 @@ class Contact_Form_Plugin {
 			__( 'Form Responses', 'jetpack-forms' ),
 			'edit_pages',
 			'edit.php?post_type=feedback',
-			null,
+			null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 			0
 		);
 

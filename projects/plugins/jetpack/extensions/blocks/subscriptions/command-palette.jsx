@@ -2,12 +2,12 @@ import { useAnalytics, useModuleStatus } from '@automattic/jetpack-shared-extens
 import { store as blockEditorStore } from '@wordpress/block-editor';
 import { createBlock } from '@wordpress/blocks';
 import { useCommandLoader } from '@wordpress/commands';
-import { Path, SVG } from '@wordpress/components';
 import { useSelect, useDispatch } from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
 import { useMemo, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { people } from '@wordpress/icons';
+import { Path, SVG } from '@wordpress/primitives';
 import PlansSetupDialog from '../../shared/components/plans-setup-dialog';
 import { accessOptions } from '../../shared/memberships/constants';
 import { useSetAccess } from '../../shared/memberships/settings';

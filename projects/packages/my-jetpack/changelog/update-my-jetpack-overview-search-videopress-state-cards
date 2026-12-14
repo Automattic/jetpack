@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Product cards: Show Search and VideoPress as not included in the plan, rather than asking to connect, when a host's plan can't run them on a site with no connected account.

@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Social Notes: Fix share titles that ended in a partial HTML entity, or came out broken for long notes in languages such as Japanese.

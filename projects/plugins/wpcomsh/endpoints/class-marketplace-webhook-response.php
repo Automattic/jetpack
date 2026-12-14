@@ -85,6 +85,10 @@ class Marketplace_Webhook_Response extends WP_REST_Controller {
 	public function create_item( $request ) {
 		$params = $request->get_json_params();
 
+		if ( ! is_array( $params ) ) {
+			return new WP_Error( 'invalid_params', 'Request parameters are not valid.', array( 'status' => 400 ) );
+		}
+
 		// Check if the plugin is active before running license provisioning filter.
 		$plugin = $params['software_slug'] ?? null;
 		if ( $plugin && $this->is_plugin_inactive( $plugin ) ) {

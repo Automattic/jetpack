@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.23.3] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [6.23.2] - 2026-12-10
+### Changed
+- Internal updates.
+
+## [6.23.1] - 2026-12-10
+### Changed
+- Jetpack AI: Call the product Jetpack AI rather than Jetpack AI Assistant. [#53942]
+
+## [6.23.0] - 2026-12-10
+### Added
+- Abilities: Add a read-only ability, for host plugins to register, that lists the site's Jetpack products and their status. [#55826]
+- Analytics: Flag Tracks events from Automatticians and test sites. [#55962]
+
+### Changed
+- Features: Take WordPress.com's feature copy from the host instead of building it in. [#55961]
+- Notifications: Reuse each user's cached alerts when My Jetpack loads instead of recomputing them on every visit, and leave dismissed notices out of the menu badge. [#55315]
+- Overview: Show Search and VideoPress as on or off, not Connect, on a site with no connected account. [#55558]
+
+### Deprecated
+- Notifications: Deprecate the bypass_cache argument of Red_Bubble_Notifications::get_red_bubble_alerts(). [#55315]
+
+### Fixed
+- Analytics: Report connected plugins by slug in Tracks events. [#55969]
+- Product cards: Show Search and VideoPress as not included in the plan, rather than asking to connect, when a host's plan can't run them on a site with no connected account. [#55558]
+
 ## [6.22.1] - 2026-12-09
 ### Security
 - Only refresh the cached menu alerts when an administrator loads them.
@@ -3412,6 +3441,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created package
 
+[6.23.3]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.2...6.23.3
+[6.23.2]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.1...6.23.2
+[6.23.1]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.0...6.23.1
+[6.23.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.22.1...6.23.0
 [6.22.1]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.22.0...6.22.1
 [6.22.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.21.0...6.22.0
 [6.21.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.20.1...6.21.0

@@ -1,4 +1,4 @@
-import { Path, Rect, SVG } from '@wordpress/components';
+import { Path, Rect, SVG } from '@wordpress/primitives';
 
 /**
  * Close circle icon component

@@ -18,7 +18,7 @@ use Jetpack_Tracks_Client;
  */
 class Admin_Menu {
 
-	const PACKAGE_VERSION = '0.17.2';
+	const PACKAGE_VERSION = '0.18.0';
 
 	/**
 	 * Slug used for the upgrade menu item and redirect URL.
@@ -103,7 +103,7 @@ class Admin_Menu {
 	 * This handle is no longer registered, as we no longer support WP <7.1,
 	 * but the constant is kept for now for compatibility.
 	 *
-	 * @deprecated since $$next-version$$ Remove references to this obsolete constant.
+	 * @deprecated since 0.18.0 Remove references to this obsolete constant.
 	 * @var string
 	 */
 	const DESIGN_TOKENS_HANDLE = 'jetpack-admin-ui-design-tokens';
@@ -994,7 +994,7 @@ class Admin_Menu {
 			$menu_title,
 			'manage_options',
 			esc_url( $upgrade_url ),
-			null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+			null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 			self::POSITION_UPGRADE
 		);
 

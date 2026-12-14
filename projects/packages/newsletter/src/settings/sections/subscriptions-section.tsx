@@ -3,7 +3,7 @@
  */
 import analytics from '@automattic/jetpack-analytics';
 import CheckboxCard, { CheckboxCardGrid } from '@automattic/jetpack-components/checkbox-card';
-import { getAdminUrl, getSiteType, isSimpleSite } from '@automattic/jetpack-script-data';
+import { getAdminUrl, getSiteType, isSimpleSite, isWoASite } from '@automattic/jetpack-script-data';
 import { ToggleControl } from '@wordpress/components';
 import { useCallback } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
@@ -20,6 +20,7 @@ import {
 	EndOfPostIllustration,
 	FloatingIllustration,
 } from './placement-illustrations';
+import PlacementPreviewLink from './placement-preview-link';
 import type { NewsletterSettings } from '../types';
 import type { JSX, ReactNode } from 'react';
 
@@ -41,12 +42,24 @@ const PLACEMENT_SLUG_BY_KEY: Record< string, string > = {
 // exists on the WordPress.com support site.
 const ACTION_BAR_SUPPORT_URL = 'https://wordpress.com/support/action-bar/';
 
+/**
+ * Whether the post-comment subscription modal setting applies to this site.
+ * Only Simple and WoA read `jetpack_verbum_subscription_modal`; self-hosted sites do not.
+ *
+ * @param {NewsletterSettings} data - Current newsletter settings payload.
+ * @return {boolean} True when the post-comment modal toggle should be shown.
+ */
+export function shouldShowCommentModalSetting( data: NewsletterSettings ): boolean {
+	if ( isSimpleSite() ) {
+		return data.enable_verbum_commenting !== false;
+	}
+	return isWoASite() && Boolean( data.comments );
+}
+
 interface SubscriptionsSectionProps {
 	data: NewsletterSettings;
 	/**
-	 * Last *persisted* settings. A placement's "Preview and edit" link only
-	 * shows when the placement is enabled here (saved), not merely toggled on
-	 * in the optimistic `data` — otherwise the link opens an empty preview.
+	 * Last *persisted* settings, for placements whose preview only works once saved.
 	 */
 	savedData: NewsletterSettings | null;
 	onChange: ( updates: Partial< NewsletterSettings > ) => void;
@@ -114,6 +127,8 @@ export function SubscriptionsSection( {
 		title: string;
 		illustration: ReactNode;
 		previewUrl?: string;
+		// The template it opens only gains the block once the setting is saved.
+		previewNeedsSave?: boolean;
 	} > = [
 		{
 			key: 'jetpack_subscribe_overlay_enabled',
@@ -143,6 +158,7 @@ export function SubscriptionsSection( {
 			key: 'jetpack_subscriptions_subscribe_post_end_enabled',
 			title: __( 'Subscribe block at the end of each post', 'jetpack-newsletter' ),
 			illustration: <EndOfPostIllustration />,
+			previewNeedsSave: true,
 			previewUrl: canShowSubscriptionEditorLinks
 				? addQueryArgs( getAdminUrl( 'site-editor.php' ), {
 						postType: 'wp_template',
@@ -177,6 +193,10 @@ export function SubscriptionsSection( {
 		[ onChange, siteType ]
 	);
 
+	const previewNeedsSaveReason =
+		/* translators: Tooltip on a greyed-out "Preview and edit" link. "Save" is this section's Save button: use the same word as its label. */
+		__( "You can preview and edit once you've clicked Save", 'jetpack-newsletter' );
+
 	const handlePlacementPreviewClick = useCallback(
 		( key: string ) => {
 			analytics.tracks.recordEvent( 'jetpack_newsletter_placement_preview_click', {
@@ -203,6 +223,11 @@ export function SubscriptionsSection( {
 		( next: boolean ) => onChange( { stc_enabled: next } ),
 		[ onChange ]
 	);
+	const handleSubscribeModalOnCommentToggle = useCallback(
+		( next: boolean ) => onChange( { jetpack_verbum_subscription_modal: next } ),
+		[ onChange ]
+	);
+	const showCommentModalSetting = shouldShowCommentModalSetting( data );
 	// The label reads positively, the option stores "hidden" — hence the negation.
 	const handleActionBarToggle = useCallback(
 		( next: boolean ) => onChange( { wpcom_hide_action_bar: ! next } ),
@@ -246,18 +271,18 @@ export function SubscriptionsSection( {
 								<Text variant="heading-sm" render={ <h3 /> }>
 									{ __( 'Homepage and posts', 'jetpack-newsletter' ) }
 								</Text>
+								{ ! newsletterScriptData?.isBlockTheme && (
+									<Text variant="body-sm">
+										{ __(
+											'These subscription forms use a default design. You can only edit their text and appearance with a block theme.',
+											'jetpack-newsletter'
+										) }
+									</Text>
+								) }
 								<CheckboxCardGrid>
 									{ placements.map( placement => {
-										// Surface "Preview and edit" only when the placement is
-										// enabled in the SAVED state AND still shown as checked —
-										// otherwise the link opens an empty Site Editor preview.
-										// Gating on `savedData` (the persisted baseline) rather than
-										// "untouched since save" keeps the link reversible: toggle a
-										// saved-on placement off then back on and it returns, while a
-										// freshly enabled-but-unsaved placement stays linkless until
-										// the save lands.
-										const isEnabledAndSaved =
-											Boolean( data[ placement.key ] ) && Boolean( savedData?.[ placement.key ] );
+										const isChecked = Boolean( data[ placement.key ] );
+										const awaitsSave = placement.previewNeedsSave && ! savedData?.[ placement.key ];
 										return (
 											<CheckboxCard
 												key={ placement.key }
@@ -265,10 +290,21 @@ export function SubscriptionsSection( {
 												name={ String( placement.key ) }
 												title={ placement.title }
 												illustration={ placement.illustration }
-												previewUrl={ isEnabledAndSaved ? placement.previewUrl : undefined }
-												checked={ Boolean( data[ placement.key ] ) }
+												checked={ isChecked }
 												onChange={ handlePlacementChange }
-												onPreviewClick={ handlePlacementPreviewClick }
+												actions={
+													isChecked &&
+													placement.previewUrl && (
+														<PlacementPreviewLink
+															href={ placement.previewUrl }
+															name={ String( placement.key ) }
+															// A new tab keeps unsaved changes, and the Save button, on this page.
+															openInNewTab={ hasChanges }
+															disabledReason={ awaitsSave ? previewNeedsSaveReason : undefined }
+															onClick={ handlePlacementPreviewClick }
+														/>
+													)
+												}
 												disabled={ ! isNewsletterEnabled }
 											/>
 										);
@@ -346,6 +382,17 @@ export function SubscriptionsSection( {
 											'jetpack-newsletter'
 										) }
 									/>
+									{ showCommentModalSetting && (
+										<ToggleControl
+											__nextHasNoMarginBottom
+											checked={ Boolean( data.jetpack_verbum_subscription_modal ) }
+											onChange={ handleSubscribeModalOnCommentToggle }
+											label={ __(
+												'Enable subscription pop-up for commenters',
+												'jetpack-newsletter'
+											) }
+										/>
+									) }
 								</Stack>
 							</Stack>
 

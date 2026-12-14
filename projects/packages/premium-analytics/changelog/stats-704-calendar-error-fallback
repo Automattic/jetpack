@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Date picker: Keep the dashboard working when the custom range calendar fails to load, and show a message in its place.

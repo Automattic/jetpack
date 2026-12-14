@@ -87,7 +87,7 @@ class Copy_Post_Abilities_Test extends WP_UnitTestCase {
 				'destructive' => false,
 				'idempotent'  => false,
 			),
-			$meta['annotations']
+			array_intersect_key( $meta['annotations'], array_flip( array( 'readonly', 'destructive', 'idempotent' ) ) )
 		);
 		$this->assertTrue( $meta['public'] );
 		$this->assertTrue( $meta['show_in_rest'] );

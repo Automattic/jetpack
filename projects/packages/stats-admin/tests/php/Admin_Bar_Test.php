@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Stats_Admin;
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Stats\Options as Stats_Options;
 use Automattic\Jetpack\Stats_Admin\TestCase as Stats_TestCase;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
@@ -48,6 +49,9 @@ class Admin_Bar_Test extends Stats_TestCase {
 		remove_all_filters( 'wp_die_handler' );
 		remove_all_filters( 'jetpack_stats_url' );
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG );
+		remove_all_filters( 'jetpack_stats_admin_bar_seven_day_visits' );
+		Feature_Flags::reset();
+		wp_dequeue_script( Admin_Bar::SCRIPT_HANDLE );
 		wp_deregister_script( Admin_Bar::SCRIPT_HANDLE );
 		wp_deregister_style( Admin_Bar::SCRIPT_HANDLE );
 		delete_option( 'timezone_string' );
@@ -135,13 +139,16 @@ class Admin_Bar_Test extends Stats_TestCase {
 		$this->assertStringContainsString( 'action=jetpack_stats_admin_bar_chart', $node->title, 'The chart image does not follow the Stats link.' );
 	}
 
-	public function test_chart_gives_a_text_label_to_clients_that_cannot_show_its_image() {
+	public function test_hours_chart_gives_clients_that_cannot_show_its_image_a_text_label_and_no_seven_day_data() {
 		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
 
-		$this->assertSame( 'Stats', $this->render_chart_node()->meta['menu_title'] );
+		$node = $this->render_chart_node();
+
+		$this->assertSame( 'Stats', $node->meta['menu_title'] );
+		$this->assertArrayNotHasKey( Admin_Bar::SEVEN_DAY_CHART_META, $node->meta );
 	}
 
-	public function test_seven_day_chart_replaces_the_image_and_keeps_the_text_label() {
+	public function test_seven_day_chart_replaces_the_image_and_carries_the_data_clients_read() {
 		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
 		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_true' );
 
@@ -150,6 +157,8 @@ class Admin_Bar_Test extends Stats_TestCase {
 		$this->assertStringNotContainsString( '<img', $node->title );
 		$this->assertStringContainsString( 'id="jetpack-stats-admin-bar-panel"', $node->meta['html'] );
 		$this->assertSame( 'Stats', $node->meta['menu_title'] );
+		// The omnibar reads this literal key, not the constant.
+		$this->assertSame( 7, $node->meta['jetpack_stats_chart']['days'] );
 	}
 
 	/**
@@ -192,6 +201,7 @@ class Admin_Bar_Test extends Stats_TestCase {
 		$this->assertSame( 6, ( new \DateTimeImmutable( $from ) )->diff( new \DateTimeImmutable( $to ) )->days );
 		$this->assertStringEndsWith( "#!/stats/day/999?chartStart=$from&chartEnd=$to", $url );
 		$this->assertStringContainsString( 'href="https://example.org/new-traffic"', $node->meta['html'] );
+		$this->assertSame( 'https://example.org/new-traffic', $node->meta['jetpack_stats_chart']['url'] );
 	}
 
 	/**
@@ -206,9 +216,172 @@ class Admin_Bar_Test extends Stats_TestCase {
 		);
 	}
 
+	/**
+	 * @dataProvider host_visits_provider
+	 *
+	 * @param mixed      $supplied What the host filter returns.
+	 * @param array|null $expected The visits the page carries, or null when the chart does not show.
+	 */
+	#[DataProvider( 'host_visits_provider' )]
+	public function test_seven_day_only_chart_carries_the_visits_its_host_supplies( $supplied, $expected ) {
+		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
+		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_true' );
+		add_filter(
+			'jetpack_stats_admin_bar_seven_day_visits',
+			static function () use ( $supplied ) {
+				return $supplied;
+			}
+		);
+
+		Admin_Bar::init_seven_day_chart();
+		do_action( 'admin_bar_init' );
+		$inline = implode( '', (array) wp_scripts()->get_data( Admin_Bar::SCRIPT_HANDLE, 'before' ) );
+		$config = (array) json_decode( substr( $inline, strlen( 'window.jetpackStatsAdminBar = ' ), -1 ), true );
+
+		$this->assertSame( $expected, $config['visits'] ?? null );
+		$this->assertArrayNotHasKey( 'restUrl', $config );
+	}
+
+	/**
+	 * Data provider for test_seven_day_only_chart_carries_the_visits_its_host_supplies.
+	 *
+	 * @return array
+	 */
+	public static function host_visits_provider() {
+		$week = array(
+			'views'    => array( 1, 2, 3, 4, 5, 6, 7 ),
+			'visitors' => array( 1, 1, 2, 2, 3, 3, 4 ),
+		);
+		return array(
+			'seven days'               => array( $week, $week ),
+			'string counts'            => array(
+				array(
+					'views'    => array_map( 'strval', $week['views'] ),
+					'visitors' => $week['visitors'],
+				),
+				$week,
+			),
+			'too few days'             => array(
+				array(
+					'views'    => array( 1, 2 ),
+					'visitors' => array( 1, 1 ),
+				),
+				null,
+			),
+			'missing visitors'         => array( array( 'views' => $week['views'] ), null ),
+			'eight days keyed by date' => array(
+				array(
+					'views'    => array_combine( array( 'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7' ), array_merge( array( 9 ), $week['views'] ) ),
+					'visitors' => array_combine( array( 'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7' ), array_merge( array( 9 ), $week['visitors'] ) ),
+				),
+				$week,
+			),
+			'non-numeric count'        => array(
+				array(
+					'views'    => array( 1, 2, 3, 'n/a', 5, 6, 7 ),
+					'visitors' => $week['visitors'],
+				),
+				null,
+			),
+			'negative count'           => array(
+				array(
+					'views'    => $week['views'],
+					'visitors' => array( 1, 1, 2, -2, 3, 3, 4 ),
+				),
+				null,
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_seven_day_only_cases
+	 *
+	 * @param bool       $flag       Whether the 7-day chart's flag is on.
+	 * @param bool       $view_stats Whether the user can view stats.
+	 * @param array|null $supplied   The visits the host supplies, or null when it does not hook in.
+	 * @param bool       $expected   Whether the chart shows.
+	 * @param int        $asks       How many times the host is asked for the visits.
+	 */
+	#[DataProvider( 'provide_seven_day_only_cases' )]
+	public function test_seven_day_only_init_shows_the_chart_only_with_the_flag_the_capability_and_valid_host_visits( $flag, $view_stats, $supplied, $expected, $asks ) {
+		if ( $view_stats ) {
+			add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
+		}
+		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, $flag ? '__return_true' : '__return_false' );
+		$asked = 0;
+		if ( null !== $supplied ) {
+			add_filter(
+				'jetpack_stats_admin_bar_seven_day_visits',
+				static function () use ( $supplied, &$asked ) {
+					++$asked;
+					return $supplied;
+				}
+			);
+		}
+		$admin_bar = $this->make_admin_bar();
+
+		Admin_Bar::init_seven_day_chart();
+		do_action( 'admin_bar_menu', $admin_bar );
+		do_action( 'admin_bar_init' );
+
+		$this->assertSame( $expected, null !== $admin_bar->get_node( 'stats' ) );
+		$this->assertSame( $expected, wp_script_is( Admin_Bar::SCRIPT_HANDLE, 'enqueued' ) );
+		$this->assertSame( $expected, Admin_Bar::shows_seven_day_chart() );
+		$this->assertSame( $asks, $asked );
+		$this->assertNotNull( Feature_Flags::get( Admin_Bar::SEVEN_DAY_CHART_FLAG ) );
+		$this->assertStringNotContainsString(
+			'#wp-admin-bar-stats',
+			implode( '', (array) wp_styles()->get_data( 'admin-bar', 'after' ) ),
+			"The image styles would restyle the host's own 48-hour chart."
+		);
+	}
+
+	/**
+	 * Data provider for test_seven_day_only_init_shows_the_chart_only_with_the_flag_the_capability_and_valid_host_visits.
+	 *
+	 * @return array
+	 */
+	public static function provide_seven_day_only_cases() {
+		$week  = array(
+			'views'    => array( 1, 2, 3, 4, 5, 6, 7 ),
+			'visitors' => array( 1, 1, 2, 2, 3, 3, 4 ),
+		);
+		$short = array(
+			'views'    => array( 1, 2 ),
+			'visitors' => array( 1, 1 ),
+		);
+		return array(
+			'flag on'                    => array( true, true, $week, true, 1 ),
+			'flag off'                   => array( false, true, $week, false, 0 ),
+			'user cannot view stats'     => array( true, false, $week, false, 0 ),
+			'host not hooked in'         => array( true, true, null, false, 0 ),
+			'host supplies too few days' => array( true, true, $short, false, 1 ),
+		);
+	}
+
+	public function test_rest_request_does_not_enqueue_the_seven_day_chart() {
+		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
+		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_true' );
+		Constants::set_constant( 'REST_REQUEST', true );
+
+		$this->admin_bar_inline_styles();
+
+		$this->assertFalse( wp_script_is( Admin_Bar::SCRIPT_HANDLE, 'enqueued' ) );
+	}
+
 	public function test_seven_day_chart_enqueues_its_script_with_the_visits_endpoint_instead_of_the_image_styles() {
 		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
 		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_true' );
+		// Only a host that started the 7-day chart itself supplies the visits.
+		add_filter(
+			'jetpack_stats_admin_bar_seven_day_visits',
+			static function () {
+				return array(
+					'views'    => array( 1, 2, 3, 4, 5, 6, 7 ),
+					'visitors' => array( 1, 1, 2, 2, 3, 3, 4 ),
+				);
+			}
+		);
 
 		$styles = $this->admin_bar_inline_styles();
 
@@ -217,6 +390,7 @@ class Admin_Bar_Test extends Stats_TestCase {
 		$inline = implode( '', (array) wp_scripts()->get_data( Admin_Bar::SCRIPT_HANDLE, 'before' ) );
 		$this->assertMatchesRegularExpression( '/^window\.jetpackStatsAdminBar = (\{.*\});$/', $inline );
 		$config = (array) json_decode( substr( $inline, strlen( 'window.jetpackStatsAdminBar = ' ), -1 ), true );
+		$this->assertArrayNotHasKey( 'visits', $config );
 		$this->assertSame( wp_create_nonce( 'wp_rest' ), $config['nonce'] );
 		$this->assertSame(
 			rest_url( 'jetpack/v4/stats-app/sites/999/stats/visits' ),

@@ -1,6 +1,5 @@
-import { G, Path, SVG, Rect } from '@wordpress/components';
 import { Icon } from '@wordpress/icons';
-import { Defs } from '@wordpress/primitives';
+import { Defs, G, Path, SVG, Rect } from '@wordpress/primitives';
 import type { ReactElement } from 'react';
 
 export const AiSVG = (

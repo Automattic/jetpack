@@ -168,6 +168,7 @@ const useDefaultProtectedOwnerUi = ( state = null ) => state;
 
 // Server-decided too, so pass-throughs for the same reason.
 const canTakeOwnerSlot = ( state = null ) => state;
+const canChangeOwner = ( state = null ) => state;
 // `useIdentityCrisisActions()` marks how a fresh connection ended here, so a remounted screen still knows.
 const identityCrisis = ( state = null, action ) => {
 	switch ( action.type ) {
@@ -213,6 +214,7 @@ const reducers = combineReducers( {
 	requiresProtectedOwner,
 	useDefaultProtectedOwnerUi,
 	canTakeOwnerSlot,
+	canChangeOwner,
 	identityCrisis,
 	connectionErrors,
 	isOfflineMode,
