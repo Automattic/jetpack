@@ -31,6 +31,9 @@ function searchSettings( page: Page, data?: object ): Promise< { experience?: st
 const searchSwitch = ( page: Page ) => page.getByRole( 'switch', { name: 'Toggle Search module' } );
 
 test.describe( 'Admin shell: My Jetpack after a feature is switched on its own page', () => {
+	// Browsers run in parallel on one site, so another's cleanup could turn Search back on mid-test.
+	test.skip( ( { browserName } ) => browserName !== 'chromium', 'Switches a site-wide setting' );
+
 	let experience: string | undefined;
 
 	test.beforeEach( async ( { page } ) => {
