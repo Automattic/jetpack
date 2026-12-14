@@ -87,6 +87,7 @@ class Settings {
 		);
 
 		Subscriber_Stats_Controller::register();
+		Reply_To_Controller::register();
 	}
 
 	/**

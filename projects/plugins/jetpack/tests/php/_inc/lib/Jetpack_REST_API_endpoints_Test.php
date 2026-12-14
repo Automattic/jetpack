@@ -1057,6 +1057,41 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test that the custom reply-to can only be saved once an address is confirmed.
+	 *
+	 * @param string $confirmed_email Stored confirmed address.
+	 * @param int    $status          Expected response status.
+	 * @param string $saved           Expected reply-to option afterwards.
+	 * @dataProvider provider_custom_reply_to
+	 */
+	#[DataProvider( 'provider_custom_reply_to' )]
+	public function test_setting_custom_reply_to_requires_confirmed_email( $confirmed_email, $status, $saved ) {
+		$user = $this->create_and_get_user( 'administrator' );
+		$user->add_cap( 'jetpack_activate_modules' );
+		wp_set_current_user( $user->ID );
+		Jetpack::update_active_modules( array( 'subscriptions' ) );
+		update_option( 'jetpack_subscriptions_reply_to', 'author' );
+		update_option( 'jetpack_subscriptions_reply_to_email', $confirmed_email );
+
+		$response = $this->create_and_get_request( 'settings', array( 'jetpack_subscriptions_reply_to' => 'custom' ), 'POST' );
+
+		$this->assertResponseStatus( $status, $response );
+		$this->assertSame( $saved, get_option( 'jetpack_subscriptions_reply_to' ) );
+	}
+
+	/**
+	 * Confirmed address states for the custom reply-to.
+	 *
+	 * @return array
+	 */
+	public static function provider_custom_reply_to() {
+		return array(
+			'no confirmed address' => array( '', 400, 'author' ),
+			'confirmed address'    => array( 'replies@example.com', 200, 'custom' ),
+		);
+	}
+
+	/**
 	 * Test that an arg with array type can be saved.
 	 *
 	 * @since 4.4.0

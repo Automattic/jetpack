@@ -98,6 +98,7 @@ class Jetpack_Sync_Options_Test extends Jetpack_Sync_TestBase {
 			'jetpack_subscriptions_login_navigation_enabled' => false,
 			'jetpack_subscriptions_subscribe_navigation_enabled' => false,
 			'jetpack_subscriptions_reply_to'               => 'no-reply',
+			'jetpack_subscriptions_reply_to_email'         => 'replies@example.com',
 			'jetpack_subscriptions_from_name'              => 'newsletter name',
 			'comment_registration'                         => 'pineapple',
 			'show_avatars'                                 => 'pineapple',
