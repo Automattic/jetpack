@@ -1,8 +1,13 @@
 import '@testing-library/jest-dom';
 import { jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react';
-import SiteVerificationCard from '../site-verification-card';
 import type { SiteVerification } from '../../../data/overview-types';
+import type { SiteVerifyService } from '../../../data/site-verify-services';
+
+const useSiteVerified = jest.fn< ( service: SiteVerifyService ) => boolean >( () => false );
+jest.unstable_mockModule( '../../../data/use-site-verify', () => ( { useSiteVerified } ) );
+
+const { default: SiteVerificationCard } = await import( '../site-verification-card' );
 
 /**
  * Build a verification payload with nothing verified.
@@ -91,6 +96,15 @@ describe( 'SiteVerificationCard', () => {
 
 		expect( screen.getAllByText( 'Disabled' ) ).toHaveLength( 3 );
 		expect( screen.queryByText( 'Set' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'shows Google as set when Google reports the site verified without a saved code', () => {
+		useSiteVerified.mockImplementation( service => service.key === 'google' );
+		render( <SiteVerificationCard data={ buildVerification() } active onManage={ jest.fn() } /> );
+		useSiteVerified.mockImplementation( () => false );
+
+		expect( screen.getByText( 'Set' ) ).toBeInTheDocument();
+		expect( screen.getAllByText( 'Not set' ) ).toHaveLength( 2 );
 	} );
 
 	it( 'shows configured status while the module is active', () => {
