@@ -1,4 +1,4 @@
 Significance: minor
 Type: enhancement
 
-AI Assistant: Replace the Improve with AI tools in the editor with a Generate menu that sends each task to the WordPress Agent, Jetpack AI, ChatGPT, Claude or another agent, and point the main sidebar to connecting an agent.
+AI Assistant: Replace the Improve with AI tools in the editor with a Generate menu that sends each task to the WordPress Agent, Jetpack AI, ChatGPT, Claude or another agent, and point the main sidebar to connecting an agent. The AI Excerpt panel leaves the post sidebar, and WordPress's own excerpt control returns there.
