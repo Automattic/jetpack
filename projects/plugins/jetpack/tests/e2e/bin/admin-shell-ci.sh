@@ -30,8 +30,8 @@ for module in contact-form podcast; do
 done
 
 STATUS=0
-# Temporary: runner memory, every 20 seconds.
-( while sleep 20; do echo "MEM $(free -m | awk '/Mem:/{printf "used=%s avail=%s", $3, $7} /Swap:/{printf " swap=%s", $3}') top=$(ps -eo rss,comm --sort=-rss | awk 'NR>1 && NR<5{printf "%s:%d ", $2, $1/1024}')"; done ) &
+# Temporary: runner memory, disk and load, every 10 seconds.
+( while sleep 10; do echo "MEM load=$(cut -d' ' -f1 /proc/loadavg) disk=$(df -m --output=avail / | tail -1 | tr -d ' ') $(free -m | awk '/Mem:/{printf "used=%s avail=%s", $3, $7} /Swap:/{printf " swap=%s", $3}') top=$(ps -eo rss,comm --sort=-rss | awk 'NR>1 && NR<5{printf "%s:%d ", $2, $1/1024}')"; done ) &
 trap 'kill %1 2>/dev/null' EXIT
 # A 4-core runner: the browsers and the site share it. With four WebKit workers, CI runners shut down mid-run.
 WORKERS=4
