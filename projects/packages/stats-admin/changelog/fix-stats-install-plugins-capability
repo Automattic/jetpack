@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Stats widget: Add the install_plugins capability to the current-user capabilities.

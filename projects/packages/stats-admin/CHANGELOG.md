@@ -5,10 +5,6 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
-### Fixed
-- Stats widget: Send the `install_plugins` capability in the current-user capabilities, so install actions can be gated on it instead of `activate_plugins` (which stays allowed when file modifications are disallowed).
-
 ## 0.42.0 - 2026-12-10
 ### Added
 - Admin bar: Add the 7-day chart's length and Traffic link to the admin bar data, so the WordPress.com toolbar can show the same chart. [#55978]
