@@ -212,7 +212,7 @@ function dailymotion_shortcode( $atts ) {
 	$output = '';
 
 	if ( preg_match( '/^[A-Za-z0-9]+$/', $id ) ) {
-		$output .= '<iframe width="' . esc_attr( $width ) . '" height="' . esc_attr( $height ) . '" src="' . esc_url( $video_url ) . '" style="border:0;" allowfullscreen></iframe>';
+		$output .= '<iframe width="' . ( (int) $width ) . '" height="' . ( (int) $height ) . '" src="' . esc_url( $video_url ) . '" style="border:0;" allowfullscreen></iframe>';
 
 		$video = preg_replace( '/[^-a-z0-9_]/i', '', $atts['video'] );
 		$title = wp_kses( $atts['title'], array() );

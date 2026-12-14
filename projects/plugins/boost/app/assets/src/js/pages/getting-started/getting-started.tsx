@@ -43,7 +43,7 @@ const GettingStarted: FC = () => {
 				if ( ! isPremium ) {
 					setCriticalCssState( true );
 				}
-				returnToSettings( { replace: true } );
+				return returnToSettings( { replace: true, from: 'getting-started' } );
 			}
 		}
 	}, [

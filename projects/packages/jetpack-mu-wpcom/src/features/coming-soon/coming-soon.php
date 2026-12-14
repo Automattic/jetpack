@@ -23,7 +23,7 @@ function should_show_coming_soon_page() {
 
 	$share_code = get_share_code();
 	if ( is_accessed_by_valid_share_link( $share_code ) ) {
-		track_preview_link_event();
+		track_preview_link_event( get_share_visit_properties() );
 		$secure = is_ssl();
 		// SameSite=None lets the share link keep working when the site is previewed in a cross-site iframe.
 		setcookie(
@@ -108,17 +108,39 @@ function maybe_add_x_robots_headers( $headers ) {
 add_filter( 'wp_headers', __NAMESPACE__ . '\maybe_add_x_robots_headers' );
 
 /**
+ * Describes how a share link visit reached the site.
+ *
+ * A visit whose code came from the URL without the cookie, referred by a page of this site, is one
+ * where the browser dropped the share cookie between pages.
+ *
+ * @return array Tracks event properties.
+ */
+function get_share_visit_properties() {
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only, used for analytics.
+	$referer_host = wp_parse_url( (string) wp_get_raw_referer(), PHP_URL_HOST );
+
+	return array(
+		'share_source'   => isset( $_GET['share'] ) ? 'url' : 'cookie',
+		'has_cookie'     => isset( $_COOKIE['wp_share_code'] ),
+		'from_same_site' => strtolower( (string) $referer_host ) === strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ),
+		'sec_fetch_dest' => isset( $_SERVER['HTTP_SEC_FETCH_DEST'] ) ? sanitize_key( wp_unslash( $_SERVER['HTTP_SEC_FETCH_DEST'] ) ) : '',
+	);
+	// phpcs:enable WordPress.Security.NonceVerification.Recommended
+}
+
+/**
  * Track site preview event.
  *
+ * @param array $properties The event properties.
  * @return void
  */
-function track_preview_link_event() {
+function track_preview_link_event( $properties = array() ) {
 	$event_name = 'wpcom_site_previewed';
 	if ( function_exists( 'wpcomsh_record_tracks_event' ) ) {
-		wpcomsh_record_tracks_event( $event_name, array() );
+		wpcomsh_record_tracks_event( $event_name, $properties );
 	} else {
 		require_lib( 'tracks/client' );
-		tracks_record_event( get_current_user_id(), $event_name, array() );
+		tracks_record_event( get_current_user_id(), $event_name, $properties );
 	}
 }
 

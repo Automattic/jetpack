@@ -647,10 +647,6 @@ class Help_Center {
 		$controller = new WP_REST_Help_Center_Odie( $this->wpcom_request_client );
 		$controller->register_rest_route();
 
-		require_once __DIR__ . '/class-wp-rest-help-center-ai-agent.php';
-		$controller = new WP_REST_Help_Center_AI_Agent( $this->wpcom_request_client );
-		$controller->register_rest_route();
-
 		require_once __DIR__ . '/class-wp-rest-help-center-persisted-open-state.php';
 		$controller = new WP_REST_Help_Center_Persisted_Open_State( $this->wpcom_request_client );
 		$controller->register_rest_route();
