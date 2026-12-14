@@ -6,6 +6,7 @@
  */
 
 use PHPUnit\Framework\Attributes\CoversFunction;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * @covers ::wpcomsh_email_template_render
@@ -13,6 +14,10 @@ use PHPUnit\Framework\Attributes\CoversFunction;
  * @covers ::wpcomsh_core_email_expect
  * @covers ::wpcomsh_core_email_pending
  * @covers ::wpcomsh_core_email_wrap
+ * @covers ::wpcomsh_email_template_key_link
+ * @covers ::wpcomsh_email_template_detail_line
+ * @covers ::wpcomsh_email_template_emphasize
+ * @covers ::wpcomsh_email_template_html_headers
  * @covers ::wpcomsh_fatal_build_email_message
  */
 #[CoversFunction( 'wpcomsh_email_template_render' )]
@@ -20,6 +25,10 @@ use PHPUnit\Framework\Attributes\CoversFunction;
 #[CoversFunction( 'wpcomsh_core_email_expect' )]
 #[CoversFunction( 'wpcomsh_core_email_pending' )]
 #[CoversFunction( 'wpcomsh_core_email_wrap' )]
+#[CoversFunction( 'wpcomsh_email_template_key_link' )]
+#[CoversFunction( 'wpcomsh_email_template_detail_line' )]
+#[CoversFunction( 'wpcomsh_email_template_emphasize' )]
+#[CoversFunction( 'wpcomsh_email_template_html_headers' )]
 #[CoversFunction( 'wpcomsh_fatal_build_email_message' )]
 class EmailTemplateTest extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
@@ -70,6 +79,19 @@ class EmailTemplateTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A long "Label: URL" line keeps its sentence as text, and the button gets the short mapped label.
+	 */
+	public function test_long_key_link_label_stays_text() {
+		$html = wpcomsh_email_template_text_to_html(
+			'To manage plugins on your site, visit the Plugins page: https://example.com/wp-admin/plugins.php',
+			array( '#/plugins\.php#' => 'Go to Plugins' )
+		);
+
+		$this->assertMatchesRegularExpression( '#class="button_block".*Go to Plugins</span>#s', $html );
+		$this->assertMatchesRegularExpression( '#<p[^>]*>To manage plugins on your site, visit the Plugins page:?</p>#', $html );
+	}
+
+	/**
 	 * Core's password reset email goes out as HTML with its own headline, the username in bold and a Reset password button.
 	 */
 	public function test_password_reset_email_is_wrapped() {
@@ -83,6 +105,42 @@ class EmailTemplateTest extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '#<h1[^>]*>Reset your password</h1>#', $body );
 		$this->assertMatchesRegularExpression( '#<strong[^>]*>' . preg_quote( $user->user_login, '#' ) . '</strong>#', $body );
 		$this->assertMatchesRegularExpression( '#href="[^"]*action=rp[^"]*"[^>]*>.*Reset password#s', $body );
+	}
+
+	/**
+	 * The opt-out filter leaves a core email as plain text.
+	 */
+	public function test_opt_out_filter_keeps_plain_text() {
+		$user = self::factory()->user->create_and_get();
+		add_filter( 'wpcomsh_core_email_template', '__return_false' );
+
+		retrieve_password( $user->user_login );
+
+		remove_filter( 'wpcomsh_core_email_template', '__return_false' );
+		$this->assertStringNotContainsString( 'text/html', tests_retrieve_phpmailer_instance()->get_sent( 0 )->header );
+	}
+
+	/**
+	 * A comment held for moderation is wrapped for every recipient, not only the first.
+	 */
+	public function test_moderation_email_is_wrapped_for_each_recipient() {
+		$author  = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$post_id = self::factory()->post->create( array( 'post_author' => $author ) );
+		$comment = self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $post_id,
+				'comment_approved' => '0',
+			)
+		);
+		update_option( 'moderation_notify', 1 );
+
+		wp_notify_moderator( $comment );
+
+		$mailer = tests_retrieve_phpmailer_instance();
+		$this->assertNotFalse( $mailer->get_sent( 1 ) );
+		foreach ( array( 0, 1 ) as $i ) {
+			$this->assertStringContainsString( 'text/html', $mailer->get_sent( $i )->header );
+		}
 	}
 
 	/**
@@ -112,27 +170,51 @@ class EmailTemplateTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The critical error email leads with Fix my site and keeps the recovery link as the fallback.
+	 * The critical error email leads with Fix my site, with copy for the kind of extension and recovery mode only when there's a link.
+	 *
+	 * @param string $kind         `plugins` or `themes`.
+	 * @param string $recovery_url Recovery mode URL, or ''.
+	 * @param string $intro        Expected start of the intro.
+	 *
+	 * @dataProvider provide_critical_error_cases
 	 */
-	public function test_critical_error_email_links_dashboard_and_recovery_mode() {
+	#[DataProvider( 'provide_critical_error_cases' )]
+	public function test_critical_error_email( $kind, $recovery_url, $intro ) {
 		$html = wpcomsh_fatal_build_email_message(
 			home_url( '/' ),
-			'https://example.com/wp-login.php?action=enter_recovery_mode',
+			$recovery_url,
 			array(
-				'name'    => 'Broken Plugin',
+				'name'    => 'Broken Extension',
 				'version' => '2.0',
-				'kind'    => 'plugins',
+				'kind'    => $kind,
 			),
 			array(
 				'message' => 'Uncaught Error: boom',
-				'file'    => '/srv/htdocs/wp-content/plugins/broken/broken.php',
+				'file'    => '/srv/htdocs/wp-content/' . $kind . '/broken/broken.php',
 				'line'    => 6,
 			)
 		);
 
 		$this->assertMatchesRegularExpression( '#href="https://my\.wordpress\.com/sites/[^"]+/critical-error"[^>]*>.*Fix my site#s', $html );
-		$this->assertStringContainsString( 'enter_recovery_mode', $html );
-		$this->assertStringContainsString( 'Broken Plugin', $html );
+		$this->assertStringContainsString( $intro, $html );
+		$this->assertStringContainsString( 'Broken Extension', $html );
 		$this->assertStringContainsString( 'Uncaught Error: boom', $html );
+		if ( '' === $recovery_url ) {
+			$this->assertStringNotContainsString( 'recovery mode', $html );
+		} else {
+			$this->assertStringContainsString( 'enter_recovery_mode', $html );
+		}
+	}
+
+	/**
+	 * Cases for test_critical_error_email.
+	 *
+	 * @return array
+	 */
+	public static function provide_critical_error_cases() {
+		return array(
+			'plugin, with recovery mode' => array( 'plugins', 'https://example.com/wp-login.php?action=enter_recovery_mode', 'A plugin on' ),
+			'theme, no recovery link'    => array( 'themes', '', 'A theme on' ),
+		);
 	}
 }
