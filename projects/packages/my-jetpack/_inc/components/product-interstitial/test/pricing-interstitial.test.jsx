@@ -3,7 +3,7 @@
  * $0 checkout the other products still use.
  */
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import useActivatePlugins from '../../../data/products/use-activate-plugins';
 import useActivateSearchFreeProduct from '../../../data/products/use-activate-search-free-product';
@@ -197,7 +197,7 @@ describe( 'PricingInterstitial free tier for Search', () => {
 	} );
 } );
 
-it( 'shows the full Pro offer inside the Backup pricing table even when it has more features', () => {
+it( 'keeps the full Pro list separate from Backup feature rows', () => {
 	const pro = {
 		features: Array.from( { length: 12 }, ( _, index ) => `Pro feature ${ index + 1 }` ),
 		pricingForUi: { catalogAvailable: true, available: true },
@@ -214,7 +214,10 @@ it( 'shows the full Pro offer inside the Backup pricing table even when it has m
 	rerender( <PricingInterstitial slug="backup" /> );
 	expect( table ).toContainElement( screen.getByRole( 'button', { name: 'Get Backup' } ) );
 	expect( table ).toContainElement( screen.getByTestId( 'bundle-offer' ) );
-	expect( table ).toHaveTextContent( 'Pro feature 12' );
+	const list = within( table ).getByRole( 'list' );
+	expect( within( list ).getAllByRole( 'listitem' ) ).toHaveLength( 12 );
+	expect( list ).toHaveTextContent( 'Pro feature 12' );
+	expect( list ).not.toHaveTextContent( 'Backup history' );
 } );
 
 it.each( [ 'security', 'growth', 'complete' ] )(

@@ -1,5 +1,5 @@
 import { PricingTable, PricingTableColumn, PricingTableItem } from '@automattic/jetpack-components';
-import { useViewportMatch } from '@wordpress/compose';
+import ProductFeatures from '../product-detail-card/product-features';
 import ProductDetailCardSkeleton from '../product-detail-card/skeleton';
 import { getTranslatableFeatureLabels } from './products/shared-labels';
 import styles from './style.module.scss';
@@ -26,19 +26,10 @@ export default function BundlePricingTable( {
 	productHeader,
 	bundleHeader,
 } ) {
-	const showFeatureNames = useViewportMatch( 'xlarge' );
 	const { INCLUDED } = getTranslatableFeatureLabels();
 
-	// PricingTable indexes both columns against the same rows, even when the bundle lists more features.
-	const offers = isLoading ? features.map( () => '' ) : bundleFeatures;
-	const rows = Array.from(
-		{ length: Math.max( features.length, offers.length ) },
-		( _, index ) =>
-			( showFeatureNames && features[ index ] ) || { name: features[ index ]?.name ?? '' }
-	);
-
 	return (
-		<PricingTable title={ title } headerLogo={ headerLogo } items={ rows } breakpoint="xlarge">
+		<PricingTable title={ title } headerLogo={ headerLogo } items={ features } breakpoint="xlarge">
 			<PricingTableColumn primary className={ styles[ 'pricing-column' ] }>
 				{ productHeader }
 				{ features.map( ( feature, index ) => (
@@ -46,15 +37,14 @@ export default function BundlePricingTable( {
 						key={ index }
 						isIncluded={ feature.paid?.included ?? true }
 						label={ feature.paid?.label === INCLUDED ? undefined : feature.paid?.label }
-						tooltipInfo={ ! showFeatureNames && feature.tooltipInfo }
 					/>
 				) ) }
 			</PricingTableColumn>
 			<PricingTableColumn className={ styles[ 'pricing-column' ] }>
 				{ isLoading ? <ProductDetailCardSkeleton asPricingHeader /> : bundleHeader }
-				{ offers.map( ( feature, index ) => (
-					<PricingTableItem key={ index } isIncluded label={ feature } />
-				) ) }
+				<div className={ styles[ 'bundle-features' ] }>
+					{ ! isLoading && <ProductFeatures features={ bundleFeatures } /> }
+				</div>
 			</PricingTableColumn>
 		</PricingTable>
 	);

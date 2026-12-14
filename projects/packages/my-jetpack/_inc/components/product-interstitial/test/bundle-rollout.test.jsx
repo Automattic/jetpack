@@ -35,7 +35,10 @@ jest.mock( '@automattic/jetpack-components', () => ( {
 	PricingTableColumn: ( { children } ) => <div>{ children }</div>,
 	PricingTableItem: ( { label } ) => <span>{ label }</span>,
 } ) );
-jest.mock( '@wordpress/ui', () => ( { ButtonLink: () => null } ) );
+jest.mock( '@wordpress/ui', () => ( {
+	ButtonLink: () => null,
+	Text: ( { render: element } ) => element,
+} ) );
 jest.mock( '../../product-detail-card/skeleton', () => () => (
 	<span data-testid="offer-skeleton" />
 ) );

@@ -10,7 +10,7 @@ import {
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
 import { formatCurrency, getCurrencyObject } from '@automattic/number-formatters';
 import { __, sprintf } from '@wordpress/i18n';
-import { Icon, check, plus } from '@wordpress/icons';
+import { Icon, plus } from '@wordpress/icons';
 import { Link, Notice, SelectControl, Text } from '@wordpress/ui';
 import clsx from 'clsx';
 import { Fragment, useCallback, useState, useEffect } from 'react';
@@ -23,6 +23,7 @@ import LoadingBlock from '../loading-block';
 import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
 import ProductDetailButton from '../product-detail-button';
 import BundleCardHeader from './bundle-card-header';
+import ProductFeatures from './product-features';
 import styles from './style.module.scss';
 
 /**
@@ -578,30 +579,7 @@ const ProductDetailCard = ( {
 				{ isProductLoading ? (
 					<LoadingBlock width="100%" height="250px" spaceBelow />
 				) : (
-					<ul
-						className={ clsx( styles.features, {
-							[ styles[ 'highlight-last-feature' ] ]: highlightLastFeature,
-						} ) }
-					>
-						{ features.map( ( feature, id ) => (
-							<Fragment key={ `feature-${ id }` }>
-								{ /* Inline bottom margin rather than the `.features li` rule: an inline
-								   style on Text wins over the stylesheet class, so the row gap lives here. */ }
-								<Text
-									variant="body-lg"
-									style={ {
-										margin: '0 0 var(--wpds-dimension-gap-sm, 8px)',
-									} }
-									render={
-										<li>
-											<Icon icon={ check } size={ 24 } />
-											{ feature }
-										</li>
-									}
-								></Text>
-							</Fragment>
-						) ) }
-					</ul>
+					<ProductFeatures features={ features } highlightLastFeature={ highlightLastFeature } />
 				) }
 
 				{ purchaseControls }

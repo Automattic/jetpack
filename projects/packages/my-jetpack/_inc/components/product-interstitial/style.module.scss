@@ -49,6 +49,13 @@
 	}
 }
 
+.bundle-features {
+	// The bundle lists products independently of the standalone feature rows.
+	grid-row: 2 / -1;
+	align-self: start;
+	padding-inline: var(--wpds-dimension-padding-2xl);
+}
+
 .tier-cta {
 	width: 100%;
 	justify-content: center;
