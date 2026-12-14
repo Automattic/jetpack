@@ -50,8 +50,8 @@ const loginUse = browsers[ 0 ]?.use;
 // ADMIN_SHELL_SMOKE=1 runs only the tests tagged @smoke; the login setup always runs.
 const smoke = process.env.ADMIN_SHELL_SMOKE === '1' ? { grep: /@smoke/ } : {};
 
-/* Tag a spec `@alone` when it changes or watches site-wide state. Those run only with ADMIN_SHELL_ALONE=1,
- * which bin/admin-shell-ci.sh sets for a one-worker run of their own. */
+/* Tag a spec `@alone` when it changes or watches site-wide state, or needs most of the CI runner's memory.
+ * Those run only with ADMIN_SHELL_ALONE=1, which bin/admin-shell-ci.sh sets for a one-worker run. */
 const alone = process.env.ADMIN_SHELL_ALONE === '1';
 
 export default defineConfig( {
