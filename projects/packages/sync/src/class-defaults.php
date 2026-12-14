@@ -236,6 +236,10 @@ class Defaults {
 	public static function get_options_whitelist() {
 		/** This filter is already documented in json-endpoints/jetpack/class.wpcom-json-api-get-option-endpoint.php */
 		$options_whitelist = apply_filters( 'jetpack_options_whitelist', self::$default_options_whitelist );
+
+		// The generic options API also allows writes to the default list, bypassing paywall rule validation.
+		$options_whitelist[] = 'jetpack_paywall_rules';
+
 		/**
 		 * Filter the list of WordPress options that are manageable via the JSON API.
 		 *

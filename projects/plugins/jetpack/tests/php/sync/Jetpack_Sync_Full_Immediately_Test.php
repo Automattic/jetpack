@@ -203,6 +203,29 @@ class Jetpack_Sync_Full_Immediately_Test extends Jetpack_Sync_TestBase {
 		$this->assertCount( 11, $comments );
 	}
 
+	public function test_full_sync_restores_newsletter_rules_and_manual_choice() {
+		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscriptions.php';
+		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
+		\Automattic\Jetpack\Extensions\Subscriptions\register_block();
+		$post_id = self::factory()->post->create();
+		$rules   = array(
+			array(
+				'id'      => 'news',
+				'access'  => 'subscribers',
+				'tier_id' => 0,
+			),
+		);
+		update_option( 'jetpack_paywall_rules', $rules );
+		update_post_meta( $post_id, '_jetpack_newsletter_access_manual', true );
+
+		$this->sender->reset_data();
+		$this->full_sync->start();
+		$this->sender->do_full_sync();
+
+		$this->assertSame( $rules, $this->server_replica_storage->get_option( 'jetpack_paywall_rules' ) );
+		$this->assertSame( '1', $this->server_replica_storage->get_metadata( 'post', $post_id, '_jetpack_newsletter_access_manual', true ) );
+	}
+
 	public function test_full_sync_sends_comments_hidden_from_visitors() {
 		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscriptions.php';
 		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
