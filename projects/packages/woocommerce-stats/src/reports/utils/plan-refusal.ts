@@ -59,7 +59,7 @@ export function planRefusalMessage( error: unknown ): ReportMessage | undefined 
 		icon: 'jpa/lock',
 		badge: __( 'Unlock', 'jetpack-woocommerce-stats-pkg' ),
 		description: describePlanRefusal( error ),
-		// Leads nowhere for now: the upgrade URL has no source yet.
+		// Leads nowhere for now: the upgrade URL must come from this package, which has none yet.
 		action: {
 			label: __( 'Upgrade', 'jetpack-woocommerce-stats-pkg' ),
 			onClick: () => {},
