@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Plugins: Bring the Add Plugins upgrade banner back to the tab it was clicked on, and let WordPress.com send it straight to checkout with the Personal plan instead.

@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: The overlay rules dialog ships behind a feature flag that is off by default, so nothing changes for users yet.
+
+

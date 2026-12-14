@@ -24,11 +24,13 @@ require_once __DIR__ . '/traits/trait-widget-manifest-fixture.php';
  * @covers ::Automattic\Jetpack\PremiumAnalytics\register_widget_type
  * @covers ::Automattic\Jetpack\PremiumAnalytics\register_widget_types
  * @covers ::Automattic\Jetpack\PremiumAnalytics\register_widget_types_from_manifest
+ * @covers ::Automattic\Jetpack\PremiumAnalytics\add_widget_modules_to_boot_deps
  */
 #[CoversClass( Widget_Type_Registry::class )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\register_widget_type' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\register_widget_types' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\register_widget_types_from_manifest' )]
+#[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\add_widget_modules_to_boot_deps' )]
 class Widget_Type_Registry_Test extends BaseTestCase {
 	use Widget_Manifest_Fixture_Trait;
 
