@@ -22,7 +22,7 @@ export function isLocalSiteProxyEnabled(): boolean {
 }
 
 /**
- * Playwright config to merge into a project's config: run the proxy for the whole run and send the browser through it.
+ * Playwright config for the shared default config: run the proxy for the whole run and send the browser through it.
  *
  * @return {object} `globalSetup` and `use` options, or an empty object when the proxy is off.
  */
@@ -169,7 +169,15 @@ export async function startLocalSiteProxy(): Promise< () => Promise< void > > {
 	} );
 
 	await new Promise< void >( ( resolve, reject ) => {
-		proxy.once( 'error', reject );
+		proxy.once( 'error', ( error: NodeJS.ErrnoException ) =>
+			reject(
+				error.code === 'EADDRINUSE'
+					? new Error(
+							`Local site proxy: port ${ LOCAL_SITE_PROXY_PORT } is in use, probably by another E2E run. Set E2E_LOCAL_SITE_PROXY_PORT to a free port, or E2E_LOCAL_SITE_PROXY=0 to load the site through the tunnel.`
+						)
+					: error
+			)
+		);
 		proxy.listen( LOCAL_SITE_PROXY_PORT, '127.0.0.1', resolve );
 	} );
 	logger.debug( `Local site proxy: serving ${ host } from port ${ LOCAL_SITE_PORT }` );

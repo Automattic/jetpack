@@ -4,6 +4,7 @@ import { defineConfig, devices, type ReporterDescription } from '@playwright/tes
 import config from 'config';
 import logger from './logger';
 import { resolveSiteUrl } from './utils/environment';
+import { localSiteProxyConfig } from './utils/local-site-proxy';
 
 const rootPath = fileURLToPath( new URL( '.', import.meta.url ) );
 
@@ -84,7 +85,11 @@ export const setupProjects = [
 
 const defaultWorkers = Number( process.env.PLAYWRIGHT_WORKERS ) || 1;
 
+// The tunnel stalls single transfers at random, so the browser reaches the local site directly; WordPress.com still uses the tunnel.
+const localSiteProxy = localSiteProxyConfig();
+
 const playwrightConfig = defineConfig( {
+	...( localSiteProxy.globalSetup && { globalSetup: localSiteProxy.globalSetup } ),
 	timeout: 300000,
 	expect: {
 		timeout: 20000,
@@ -118,6 +123,7 @@ const playwrightConfig = defineConfig( {
 		storageState: fs.existsSync( process.env.STORAGE_STATE_PATH )
 			? process.env.STORAGE_STATE_PATH
 			: undefined,
+		...localSiteProxy.use,
 	},
 	reportSlowTests: null,
 } );
