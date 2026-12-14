@@ -28,8 +28,9 @@ export function isolateRouters( getVisible, onWrite ) {
 	const listen = window.addEventListener.bind( window );
 	const unlisten = window.removeEventListener.bind( window );
 	const gated = new WeakMap();
+	const isGatedType = type => type === 'popstate' || type === 'hashchange';
 	window.addEventListener = ( type, listener, options ) => {
-		if ( mounting() && listener && ( type === 'popstate' || type === 'hashchange' ) ) {
+		if ( mounting() && listener && isGatedType( type ) ) {
 			const owner = mounting();
 			if ( ! gated.has( listener ) ) {
 				log(
@@ -51,8 +52,13 @@ export function isolateRouters( getVisible, onWrite ) {
 		}
 		return listen( type, listener, options );
 	};
-	window.removeEventListener = ( type, listener, options ) =>
-		unlisten( type, ( listener && gated.get( listener ) ) || listener, options );
+	window.removeEventListener = ( type, listener, options ) => {
+		// The wrapper listens if it was added while an app mounted, the callback itself if added later.
+		if ( isGatedType( type ) && gated.has( listener ) ) {
+			unlisten( type, gated.get( listener ), options );
+		}
+		unlisten( type, listener, options );
+	};
 
 	const native = {};
 	for ( const method of [ 'pushState', 'replaceState' ] ) {
