@@ -209,6 +209,13 @@ class Widget_Type_Registry_Test extends BaseTestCase {
 			),
 			$deps
 		);
+		$this->assertContains(
+			array(
+				'import' => 'dynamic',
+				'id'     => '@jetpack-premium-analytics/widgets-toolkit',
+			),
+			$deps
+		);
 	}
 
 	/**
