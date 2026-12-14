@@ -90,7 +90,7 @@ describe( 'DOM normalization and serialization', () => {
 			} );
 		}
 
-		it( 'returns true for plain classless divs and false for non-div elements in ensureBlockStructure', () => {
+		it( 'treats only classless divs as alignment divs', () => {
 			const content = render( '<div style="text-align: center;">centered</div><p>paragraph</p>' );
 
 			assert.equal( isAlignmentDiv( content.children[ 0 ] ), true );
@@ -129,7 +129,7 @@ describe( 'DOM normalization and serialization', () => {
 			);
 		} );
 
-		it( 'serializes an Element directly without re-parsing innerHTML or mutating the caller tree', () => {
+		it( 'leaves the caller DOM unchanged when stripping non-content elements', () => {
 			const content = render( '' );
 			const p = document.createElement( 'p' );
 			const pre = document.createElement( 'pre' );
@@ -181,11 +181,11 @@ describe( 'DOM normalization and serialization', () => {
 		} );
 
 		it( 'keeps mixed inline elements and text grouped ahead of block siblings in a container', () => {
-			const content = render( '<div>Hello <b>world</b><p>next</p></div>' );
+			const content = render( '<div>Hello <b>world</b> again<p>next</p></div>' );
 
 			assert.equal(
 				convertToBlocks( content, helpers ),
-				'<!-- wp:paragraph -->\n<p>Hello <strong>world</strong></p>\n<!-- /wp:paragraph -->\n\n' +
+				'<!-- wp:paragraph -->\n<p>Hello <strong>world</strong> again</p>\n<!-- /wp:paragraph -->\n\n' +
 					'<!-- wp:paragraph -->\n<p>next</p>\n<!-- /wp:paragraph -->'
 			);
 		} );
@@ -225,7 +225,7 @@ describe( 'DOM normalization and serialization', () => {
 	} );
 
 	describe( 'convertToBlocks embeds', () => {
-		it( 'round-trips valid YouTube and Vimeo embeds', () => {
+		it( 'serializes YouTube and Vimeo iframes as core/embed blocks', () => {
 			const content = render(
 				'<figure><iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe></figure>' +
 					'<figure><iframe src="https://player.vimeo.com/video/123456789"></iframe></figure>'
