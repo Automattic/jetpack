@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "87d5c56a20612f76fb2e24ac0ad4c26f",
+    "content-hash": "abe377cd13ecfb944f0cfc5759022be7",
     "packages": [
         {
             "name": "automattic/block-delimiter",
@@ -2695,16 +2695,16 @@
         },
         {
             "name": "automattic/wc-calypso-bridge",
-            "version": "v2.11.12",
+            "version": "v2.11.13",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/wc-calypso-bridge.git",
-                "reference": "6d0c7711037b57c18cb6bbaeafa712aade290628"
+                "reference": "be5c7aab2ad8bd11e7b48f15919ac52977a267f1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/wc-calypso-bridge/zipball/6d0c7711037b57c18cb6bbaeafa712aade290628",
-                "reference": "6d0c7711037b57c18cb6bbaeafa712aade290628",
+                "url": "https://api.github.com/repos/Automattic/wc-calypso-bridge/zipball/be5c7aab2ad8bd11e7b48f15919ac52977a267f1",
+                "reference": "be5c7aab2ad8bd11e7b48f15919ac52977a267f1",
                 "shasum": ""
             },
             "require-dev": {
@@ -2746,7 +2746,7 @@
             "license": [
                 "GPL-2.0-or-later"
             ],
-            "time": "2026-12-11T13:06:03+00:00"
+            "time": "2026-12-14T15:43:38+00:00"
         },
         {
             "name": "league/uri",
