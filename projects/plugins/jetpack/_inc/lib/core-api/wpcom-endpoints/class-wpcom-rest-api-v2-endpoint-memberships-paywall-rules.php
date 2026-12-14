@@ -58,14 +58,39 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 						'rules'    => array(
 							'type'              => 'array',
 							'required'          => true,
-							'validate_callback' => static function ( $rules ) {
-								return is_array( $rules );
-							},
+							'validate_callback' => array( $this, 'validate_rule_lists' ),
 						),
 					),
 				),
 			)
 		);
+	}
+
+	/**
+	 * WordPress decodes JSON objects as arrays, so an empty object looks like a request to remove all rules.
+	 *
+	 * @param mixed           $rules   Submitted rules.
+	 * @param WP_REST_Request $request REST request.
+	 * @return bool
+	 */
+	public function validate_rule_lists( $rules, $request ) {
+		if ( ! is_array( $rules ) || ! array_is_list( $rules ) ) {
+			return false;
+		}
+		if ( ! $request->get_body() || ! isset( $request->get_json_params()['rules'] ) ) {
+			return true;
+		}
+
+		$json = json_decode( $request->get_body() );
+		if ( ! is_array( $json->rules ?? null ) ) {
+			return false;
+		}
+		foreach ( $json->rules as $rule ) {
+			if ( is_object( $rule->categories->terms ?? null ) || is_object( $rule->tags->terms ?? null ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**

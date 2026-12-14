@@ -95,13 +95,15 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 	/**
 	 * Send a PUT with these rules, naming the ones that have no name.
 	 *
-	 * @param array       $rules    Rules.
+	 * @param mixed       $rules    Rules.
 	 * @param string|null $revision Revision being replaced, or null for the current one.
 	 * @return WP_REST_Response
 	 */
 	private function put( $rules, $revision = null ) {
-		foreach ( $rules as $index => $rule ) {
-			$rules[ $index ] = $rule + array( 'name' => 'Rule ' . $index );
+		if ( is_array( $rules ) ) {
+			foreach ( $rules as $index => $rule ) {
+				$rules[ $index ] = $rule + array( 'name' => 'Rule ' . $index );
+			}
 		}
 		$request = new WP_REST_Request( 'PUT', self::ROUTE );
 		$request->set_header( 'content-type', 'application/json' );
@@ -339,6 +341,30 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 			'paid, no plans'    => array( array( 'access' => 'paid_subscribers' ) ),
 			'unknown access'    => array( array( 'access' => 'paid' ) ),
 			'everybody'         => array( array( 'access' => 'everybody' ) ),
+			'fractional tier'   => array(
+				array(
+					'access'  => 'subscribers',
+					'tier_id' => 0.5,
+				),
+			),
+			'tier rounds to 0'  => array(
+				array(
+					'access'  => 'subscribers',
+					'tier_id' => '1e-400',
+				),
+			),
+			'empty filter'      => array(
+				array(
+					'access'     => 'subscribers',
+					'categories' => (object) array(),
+				),
+			),
+			'false filter'      => array(
+				array(
+					'access' => 'subscribers',
+					'tags'   => false,
+				),
+			),
 			'pages'             => array(
 				array(
 					'access'    => 'subscribers',
@@ -412,20 +438,84 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 		$this->assertSame( array(), Jetpack_Memberships_Paywall_Rules::get() );
 	}
 
-	public function test_rules_that_are_not_a_list_keep_stored_rules() {
-		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, array( array( 'id' => 'kept' ) ) );
-		wp_set_current_user( self::$admin_id );
-		self::set_eligible( true );
+	public static function provide_invalid_terms() {
+		return array(
+			'fractional ID'   => array( 'categories', static fn( $id ) => array( $id . '.00000000000000001' ) ),
+			'ID with a NUL'   => array( 'tags', static fn( $id ) => array( $id . "\0" ) ),
+			'category object' => array( 'categories', static fn( $id ) => (object) array( $id ) ),
+			'tag object'      => array( 'tags', static fn( $id ) => (object) array( $id ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_invalid_terms
+	 *
+	 * @param string   $key   Rule filter.
+	 * @param callable $terms Make invalid terms from an existing term ID.
+	 */
+	#[DataProvider( 'provide_invalid_terms' )]
+	public function test_invalid_terms_cannot_select_an_existing_term( $key, $terms ) {
+		$this->act_as_admin();
+		$stored = $this->put( array( array( 'access' => 'subscribers' ) ) )->get_data();
+		$id     = 'categories' === $key ? self::factory()->category->create() : self::factory()->tag->create();
+		$rule   = array(
+			'access' => 'subscribers',
+			$key     => array(
+				'mode'  => 'include',
+				'terms' => $terms( $id ),
+			),
+		);
+
+		$this->assertSame( 400, $this->put( array( $rule ) )->get_status() );
+		$this->assertSame( $stored['rules'], Jetpack_Memberships_Paywall_Rules::get() );
+		$this->assertSame( $stored['revision'], Jetpack_Memberships_Paywall_Rules::revision() );
+	}
+
+	public static function provide_invalid_rule_lists() {
+		$rule = array(
+			'name'   => 'Replacement',
+			'access' => 'subscribers',
+		);
+		return array(
+			'empty string' => array( '' ),
+			'empty object' => array( (object) array() ),
+			'named key'    => array( (object) array( 'r1' => $rule ) ),
+			'numeric key'  => array( (object) array( $rule ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_invalid_rule_lists
+	 *
+	 * @param mixed $rules Invalid rules value.
+	 */
+	#[DataProvider( 'provide_invalid_rule_lists' )]
+	public function test_rules_that_are_not_a_list_keep_stored_rules( $rules ) {
+		$this->act_as_admin();
+		$stored = $this->put( array( array( 'access' => 'subscribers' ) ) )->get_data();
+
+		$this->assertSame( 400, $this->put( $rules, $stored['revision'] )->get_status() );
+		$this->assertSame( $stored['rules'], Jetpack_Memberships_Paywall_Rules::get() );
+		$this->assertSame( $stored['revision'], Jetpack_Memberships_Paywall_Rules::revision() );
+	}
+
+	public function test_internal_request_can_save_a_rule_list() {
+		$this->act_as_admin();
 		$request = new WP_REST_Request( 'PUT', self::ROUTE );
 		$request->set_body_params(
 			array(
 				'revision' => Jetpack_Memberships_Paywall_Rules::revision(),
-				'rules'    => '',
+				'rules'    => array(
+					array(
+						'name'   => 'News',
+						'access' => 'subscribers',
+					),
+				),
 			)
 		);
 
-		$this->assertSame( 400, $this->server->dispatch( $request )->get_status() );
-		$this->assertSame( 'kept', Jetpack_Memberships_Paywall_Rules::get()[0]['id'] );
+		$this->assertSame( 200, $this->server->dispatch( $request )->get_status() );
+		$this->assertSame( 'News', Jetpack_Memberships_Paywall_Rules::get()[0]['name'] );
 	}
 
 	public static function provide_paid_rules() {
@@ -452,7 +542,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 			array(
 				array(
 					'access'  => 'paid_subscribers',
-					'tier_id' => $named ? $plan_id : 0,
+					'tier_id' => $named ? (string) $plan_id : 0,
 				),
 			)
 		);

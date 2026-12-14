@@ -148,7 +148,7 @@ class Jetpack_Memberships_Paywall_Rules {
 	 * @return array|WP_Error
 	 */
 	public static function sanitize( $rules ) {
-		if ( ! is_array( $rules ) ) {
+		if ( ! is_array( $rules ) || ! array_is_list( $rules ) ) {
 			return self::invalid( 0, __( 'rules must be a list.', 'jetpack' ) );
 		}
 
@@ -157,7 +157,7 @@ class Jetpack_Memberships_Paywall_Rules {
 		$tier_ids = null;
 		$seen_ids = array();
 		$clean    = array();
-		foreach ( array_values( $rules ) as $index => $rule ) {
+		foreach ( $rules as $index => $rule ) {
 			if ( ! is_array( $rule ) ) {
 				return self::invalid( $index, __( 'must be an object.', 'jetpack' ) );
 			}
@@ -184,7 +184,7 @@ class Jetpack_Memberships_Paywall_Rules {
 			}
 
 			$tier_id = $rule['tier_id'] ?? 0;
-			if ( ! is_numeric( $tier_id ) || (int) $tier_id < 0 ) {
+			if ( ! self::is_integer_id( $tier_id ) || $tier_id < 0 ) {
 				return self::invalid( $index, __( 'tier_id must be a newsletter plan ID or 0.', 'jetpack' ) );
 			}
 			$tier_id = (int) $tier_id;
@@ -203,7 +203,7 @@ class Jetpack_Memberships_Paywall_Rules {
 				'tier_id'    => $tier_id,
 			);
 			foreach ( self::LISTS as $key => $taxonomy ) {
-				if ( empty( $rule[ $key ] ) ) {
+				if ( ! isset( $rule[ $key ] ) ) {
 					continue;
 				}
 				$list = $rule[ $key ];
@@ -212,7 +212,8 @@ class Jetpack_Memberships_Paywall_Rules {
 					return self::invalid( $index, sprintf( __( '%s.mode must be "include" or "exclude".', 'jetpack' ), $key ) );
 				}
 				$terms = $list['terms'] ?? null;
-				if ( ! is_array( $terms ) || ! $terms || count( array_filter( $terms, fn( $term ) => is_numeric( $term ) && (int) $term > 0 ) ) !== count( $terms ) ) {
+				if ( ! is_array( $terms ) || ! $terms || ! array_is_list( $terms )
+					|| ! array_all( $terms, fn( $term ) => self::is_integer_id( $term ) && $term > 0 ) ) {
 					/* translators: %s: "categories" or "tags", in English. */
 					return self::invalid( $index, sprintf( __( '%s.terms must list at least one term ID.', 'jetpack' ), $key ) );
 				}
@@ -258,6 +259,20 @@ class Jetpack_Memberships_Paywall_Rules {
 			}
 		}
 		return $clean;
+	}
+
+	/**
+	 * Check strings before conversion because a float can round a fractional ID to an existing ID or zero.
+	 *
+	 * @param mixed $value Submitted term or tier ID.
+	 * @return bool
+	 */
+	private static function is_integer_id( $value ) {
+		if ( is_string( $value ) ) {
+			return preg_match( '/^\s*\+?0*([0-9]+)(?:\.0+)?\s*$/D', $value, $matches )
+				&& (string) (int) $value === $matches[1];
+		}
+		return is_int( $value ) || ( is_float( $value ) && (float) (int) $value === $value );
 	}
 
 	/**
@@ -391,7 +406,7 @@ class Jetpack_Memberships_Paywall_Rules {
 			if ( ! isset( $rule['sets'][ $key ] ) ) {
 				continue;
 			}
-			$has_listed_term = (bool) array_intersect_key( $rule['sets'][ $key ], $post_terms[ $taxonomy ] );
+			$has_listed_term = (bool) array_intersect_key( $post_terms[ $taxonomy ], $rule['sets'][ $key ] );
 			$is_include      = 'include' === $rule[ $key ]['mode'];
 			if ( $has_listed_term !== $is_include ) {
 				return false;
