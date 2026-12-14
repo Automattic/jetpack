@@ -37,7 +37,7 @@
 		"test-coverage": "pnpm run test --coverage"
 	},
 	"dependencies": {
-		"@mdn/browser-compat-data": "8.0.3",
+		"@mdn/browser-compat-data": "8.1.13",
 		"browserslist": "^4.17.6",
 		"debug": "^4.3.2",
 		"semver": "^7.3.5"
