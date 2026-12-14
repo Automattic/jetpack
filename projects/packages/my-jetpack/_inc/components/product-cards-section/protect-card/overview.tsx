@@ -43,9 +43,10 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 		},
 	} );
 
-	// Show a count only while Protect is running on a connected site; otherwise it is off.
+	// Protect has a count only while it runs on a connected site; without one, the item shows Off.
 	let label: string;
 	let count: number | undefined;
+	let isScanPending = false;
 	let action: OverviewItemLink | undefined;
 	let upgrade: OverviewItemLink | undefined;
 	let failureReason: string;
@@ -55,6 +56,9 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 			isPluginActive && isSiteConnected
 				? ( data?.threatCount ?? data?.scanData?.threats?.length ?? 0 )
 				: undefined;
+		// With no scan date, a zero would wrongly call the site clean. A failed fetch has no date either,
+		// so keep the count then; only administrators are sent `error`.
+		isScanPending = count === 0 && ! data?.scanData?.last_checked && ! data?.scanData?.error;
 		if ( manageUrl ) {
 			action = {
 				label: count
@@ -99,11 +103,11 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 			slug={ PRODUCT_SLUGS.PROTECT }
 			admin={ admin }
 			label={ label }
-			value={ count !== undefined ? formatNumberCompact( count ) : undefined }
+			value={ count !== undefined && ! isScanPending ? formatNumberCompact( count ) : undefined }
 			badge={
-				count === undefined
-					? { label: __( 'Off', 'jetpack-my-jetpack' ), intent: 'none' }
-					: undefined
+				isScanPending
+					? { label: __( 'Scan pending', 'jetpack-my-jetpack' ), intent: 'draft' }
+					: { label: __( 'Off', 'jetpack-my-jetpack' ), intent: 'none' }
 			}
 			action={ isHealthyStatus( PRODUCT_SLUGS.PROTECT, status ) ? action : statusAction }
 			upgrade={ upgrade }
