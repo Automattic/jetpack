@@ -47,15 +47,20 @@ describe( 'isolateRouters', () => {
 		expect( forms.popstate ).toBe( 1 );
 	} );
 
-	it( 'removes a callback from every event it was added to while an app mounted', () => {
+	it.each( [
+		[ 'another event', 'jetpack-admin-shell:page-shown' ],
+		[ 'popstate again', 'popstate' ],
+	] )( 'removes a popstate callback the app also adds to %s after it mounts', ( _, type ) => {
 		const callback = jest.fn();
-		const types = [ 'popstate', 'hashchange', 'jetpack-admin-shell:page-shown' ];
-
 		gate.mount( 'my-jetpack' );
-		types.forEach( type => window.addEventListener( type, callback ) );
+		window.addEventListener( 'popstate', callback );
 		gate.mounted( 'my-jetpack' );
-		types.forEach( type => window.removeEventListener( type, callback ) );
-		types.forEach( type => window.dispatchEvent( new Event( type ) ) );
+		window.addEventListener( type, callback );
+
+		window.removeEventListener( 'popstate', callback );
+		window.removeEventListener( type, callback );
+		window.dispatchEvent( new Event( 'popstate' ) );
+		window.dispatchEvent( new Event( type ) );
 
 		expect( callback ).not.toHaveBeenCalled();
 	} );

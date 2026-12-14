@@ -52,8 +52,13 @@ export function isolateRouters( getVisible, onWrite ) {
 		}
 		return listen( type, listener, options );
 	};
-	window.removeEventListener = ( type, listener, options ) =>
-		unlisten( type, ( isGatedType( type ) && gated.get( listener ) ) || listener, options );
+	window.removeEventListener = ( type, listener, options ) => {
+		// The wrapper listens if it was added while an app mounted, the callback itself if added later.
+		if ( isGatedType( type ) && gated.has( listener ) ) {
+			unlisten( type, gated.get( listener ), options );
+		}
+		unlisten( type, listener, options );
+	};
 
 	const native = {};
 	for ( const method of [ 'pushState', 'replaceState' ] ) {

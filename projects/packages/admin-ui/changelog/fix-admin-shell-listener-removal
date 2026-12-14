@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Admin shell: Let a dashboard stop listening for an event when the same callback also listens for URL changes.
+Admin shell: Make sure a dashboard that stops listening for a window event no longer hears it.
