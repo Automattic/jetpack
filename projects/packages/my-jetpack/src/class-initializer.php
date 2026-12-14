@@ -50,7 +50,7 @@ class Initializer {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '6.22.0';
+	const PACKAGE_VERSION = '6.23.3';
 
 	/**
 	 * Feature flag that swaps the single-screen onboarding takeover for the setup wizard.
@@ -262,6 +262,8 @@ class Initializer {
 
 		// Set up the REST authentication hooks.
 		Connection_Rest_Authentication::init();
+
+		Red_Bubble_Notifications::register_cache_invalidation();
 
 		if ( self::is_licensing_ui_enabled() ) {
 			Licensing::instance()->initialize();
@@ -1395,6 +1397,7 @@ class Initializer {
 				'blogID'                 => Connection_Manager::get_site_id( true ),
 				'myJetpackVersion'       => self::PACKAGE_VERSION,
 				'planSlug'               => self::get_plan_slug(),
+				'tracks'                 => self::get_tracks_flags(),
 				'myJetpackFlags'         => self::get_my_jetpack_flags(),
 				'fileSystemWriteAccess'  => self::has_file_system_write_access(),
 				'loadAddLicenseScreen'   => self::is_licensing_ui_enabled(),
@@ -1462,6 +1465,28 @@ class Initializer {
 		$plan = Current_Plan::get();
 
 		return isset( $plan['product_slug'] ) ? (string) $plan['product_slug'] : '';
+	}
+
+	/**
+	 * Whether an Automattician is acting and whether the site is for testing, as Tracks events report them.
+	 *
+	 * Nested so `wp_localize_script()` keeps them booleans: it casts top-level scalars to strings.
+	 *
+	 * @since 6.23.0
+	 *
+	 * @return array{isA11n: bool, isTest: bool}
+	 */
+	private static function get_tracks_flags() {
+		$host = wp_parse_url( site_url(), PHP_URL_HOST );
+
+		return array(
+			'isA11n' => ( function_exists( 'is_automattician' ) && (bool) is_automattician() )
+				|| Jetpack_Constants::is_true( 'AT_PROXIED_REQUEST' ),
+			'isTest' => (bool) get_option( 'wpcom_is_staging_site' )
+				|| 'production' !== wp_get_environment_type()
+				|| ( new Status() )->is_local_site()
+				|| ( is_string( $host ) && 1 === preg_match( '/\.jurassic\.(ninja|tube)$/i', $host ) ),
+		);
 	}
 
 	/**
@@ -2533,6 +2558,8 @@ class Initializer {
 			$red_bubble_alerts = $cached_alerts;
 		}
 
+		$red_bubble_alerts = Red_Bubble_Notifications::remove_dismissed_alerts( $red_bubble_alerts, $_COOKIE ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only checked for emptiness.
+
 		// Filter out silent alerts.
 		$red_bubble_alerts = array_filter(
 			$red_bubble_alerts,
@@ -2547,7 +2574,7 @@ class Initializer {
 
 		// Connection errors are owned by the Error Handler (the single source of truth):
 		// surface any it reports for this viewer as their own attention entry. Read live
-		// rather than from the red-bubble transient, since that cache is not viewer-keyed.
+		// rather than from the red-bubble transient, which can be an hour old.
 		$has_connection_error = self::has_connection_error();
 		if ( $has_connection_error ) {
 			Notification_Counts::register(

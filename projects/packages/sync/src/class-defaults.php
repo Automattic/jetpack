@@ -210,6 +210,7 @@ class Defaults {
 		'wpcom_reader_views_enabled',
 		'wpcom_site_setup',
 		'wpcom_subscription_emails_use_excerpt',
+		'wpcom_subscription_emails_only_track_if_allowed',
 		'jetpack_subscriptions_reply_to',
 		'jetpack_subscriptions_from_name',
 		'jetpack_verbum_subscription_modal',
@@ -482,6 +483,7 @@ class Defaults {
 		'od_url_metrics', // Optimization Detective - Log URL metrics.
 		'ap_outbox', // ActivityPub Outbox; only used for broadcasting ActivityPub activity to followers.
 		'shop_order_placehold', // WooCommerce placeholder - Used to maintain compatibility and references when switching between WP Posts-based order storage and the newer HPOS tables.
+		'vp_caption_track', // VideoPress caption tracks: a video's full spoken text, read on the site only.
 	);
 
 	/**
@@ -807,6 +809,8 @@ class Defaults {
 		'vimeo_poster_image',
 		'_jetpack_blogging_prompt_key',
 		'footnotes', // Core footnotes block
+		'subheadline', // MediaNews Group. Needed for the WordPress.com Reader subtitle.
+		'newspack_post_subtitle', // Newspack. Needed for the WordPress.com Reader subtitle.
 	);
 
 	/**

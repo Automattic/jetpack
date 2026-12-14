@@ -15,6 +15,8 @@ use PHPUnit\Framework\Attributes\Group;
 require_once JETPACK__PLUGIN_DIR . 'class.json-api-endpoints.php';
 require_once JETPACK__PLUGIN_DIR . 'json-endpoints/class.wpcom-json-api-get-post-endpoint.php';
 require_once JETPACK__PLUGIN_DIR . 'json-endpoints/class.wpcom-json-api-get-post-v1-1-endpoint.php';
+require_once JETPACK__PLUGIN_DIR . 'json-endpoints/class.wpcom-json-api-update-post-v1-1-endpoint.php';
+require_once __DIR__ . '/fixtures/class-jetpack-json-api-unserialize-probe.php';
 
 /**
  * Tests for the /sites/%s/posts/%d v1.1 get post endpoint.
@@ -92,6 +94,8 @@ class WPCOM_JSON_API_Get_Post_v1_1_Endpoint_Test extends WP_UnitTestCase { // ph
 
 		WPCOM_JSON_API::init()->token_details = array();
 		WPCOM_JSON_API::init()->query         = array();
+		WPCOM_JSON_API::init()->post_body     = null;
+		WPCOM_JSON_API::init()->content_type  = null;
 		wp_set_current_user( 0 );
 	}
 
@@ -323,5 +327,268 @@ class WPCOM_JSON_API_Get_Post_v1_1_Endpoint_Test extends WP_UnitTestCase { // ph
 		$this->assertIsArray( $response );
 		$this->assertSame( $post_id, $response['ID'] );
 		$this->assertArrayHasKey( 'title', $response );
+	}
+
+	/**
+	 * A serialized object a Contributor saves in publicize_results is never instantiated.
+	 *
+	 * @dataProvider provide_publicize_results_object_payloads
+	 * @group json-api
+	 *
+	 * @param mixed $stored        Value serialized into the meta, holding a probe object.
+	 * @param array $expected_urls URLs the endpoint should still return.
+	 */
+	#[DataProvider( 'provide_publicize_results_object_payloads' )]
+	#[Group( 'json-api' )]
+	public function test_publicize_urls_does_not_instantiate_stored_object( $stored, $expected_urls ) {
+		$payload = serialize( $stored ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- building test input.
+
+		Jetpack_Json_Api_Unserialize_Probe::$wakeups = 0;
+
+		$contributor_id = self::factory()->user->create( array( 'role' => 'contributor' ) );
+		wp_set_current_user( $contributor_id );
+		$post_id = $this->create_post(
+			array(
+				'post_status' => 'draft',
+				'post_author' => $contributor_id,
+			)
+		);
+
+		WPCOM_JSON_API::init()->content_type = 'application/json';
+		WPCOM_JSON_API::init()->post_body    = wp_json_encode(
+			array(
+				'metadata' => array(
+					array(
+						'key'   => 'publicize_results',
+						'value' => $payload,
+					),
+				),
+			),
+			JSON_UNESCAPED_SLASHES
+		);
+
+		$update = $this->get_update_endpoint()->callback(
+			'/sites/' . self::$blog_id . '/posts/' . $post_id,
+			self::$blog_id,
+			$post_id
+		);
+		$this->assertNotWPError( $update );
+		$this->assertSame( $payload, get_post_meta( $post_id, 'publicize_results', true ), 'The update endpoint did not store the payload.' );
+
+		WPCOM_JSON_API::init()->query = array( 'fields' => 'ID,publicize_URLs' );
+
+		$response = $this->get_endpoint()->callback(
+			'/sites/' . self::$blog_id . '/posts/' . $post_id,
+			self::$blog_id,
+			$post_id
+		);
+
+		$this->assertSame( 0, Jetpack_Json_Api_Unserialize_Probe::$wakeups, 'A stored object was instantiated.' );
+		$this->assertSame( $expected_urls, $response['publicize_URLs'] );
+	}
+
+	/**
+	 * Serialized publicize_results payloads holding an object.
+	 *
+	 * @return array
+	 */
+	public static function provide_publicize_results_object_payloads() {
+		$datum = array(
+			'user_id' => '123',
+			'post_id' => '456',
+		);
+		return array(
+			'top-level object' => array( new Jetpack_Json_Api_Unserialize_Probe(), array() ),
+			'nested object'    => array(
+				array( 'fb' => array( $datum, new Jetpack_Json_Api_Unserialize_Probe() ) ),
+				array( 'https://www.facebook.com/permalink.php?story_fbid=456&id=123' ),
+			),
+		);
+	}
+
+	/**
+	 * Every stored format of real sharing results still yields its URLs.
+	 *
+	 * @dataProvider provide_publicize_results_formats
+	 * @group json-api
+	 *
+	 * @param callable $encode Turns the results array into the stored meta value.
+	 */
+	#[DataProvider( 'provide_publicize_results_formats' )]
+	#[Group( 'json-api' )]
+	public function test_publicize_urls_reads_stored_results( $encode ) {
+		$results = array(
+			'fb'       => array(
+				array(
+					'user_id' => '123',
+					'post_id' => '456',
+				),
+			),
+			'linkedin' => array(
+				array(
+					'user_id' => 'ignored',
+					'post_id' => 'ignored',
+				),
+			),
+		);
+		$post_id = $this->create_post();
+		update_post_meta( $post_id, 'publicize_results', $encode( $results ) );
+
+		$response = $this->get_endpoint()->callback(
+			'/sites/' . self::$blog_id . '/posts/' . $post_id,
+			self::$blog_id,
+			$post_id
+		);
+
+		$this->assertSame( array( 'https://www.facebook.com/permalink.php?story_fbid=456&id=123' ), $response['publicize_URLs'] );
+	}
+
+	/**
+	 * Stored formats of publicize_results.
+	 *
+	 * @return array
+	 */
+	public static function provide_publicize_results_formats() {
+		return array(
+			'array'             => array( static fn( $results ) => $results ),
+			'serialized string' => array( static fn( $results ) => serialize( $results ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- building test input.
+			'JSON string'       => array( static fn( $results ) => wp_json_encode( $results, JSON_UNESCAPED_SLASHES ) ),
+		);
+	}
+
+	/**
+	 * Malformed sharing results, which an author can store as native arrays, yield no URLs instead of an error.
+	 *
+	 * @dataProvider provide_get_post_endpoints
+	 * @group json-api
+	 *
+	 * @param string $class_name  Endpoint class.
+	 * @param string $max_version Endpoint max_version.
+	 */
+	#[DataProvider( 'provide_get_post_endpoints' )]
+	#[Group( 'json-api' )]
+	public function test_publicize_urls_skips_malformed_results( $class_name, $max_version ) {
+		$post_id = $this->create_post();
+		update_post_meta(
+			$post_id,
+			'publicize_results',
+			array(
+				'fb'      => array( 'abc' ),
+				'twitter' => 'abc',
+			)
+		);
+
+		$response = $this->find_endpoint( $class_name, $max_version )->callback(
+			'/sites/' . self::$blog_id . '/posts/' . $post_id,
+			self::$blog_id,
+			$post_id
+		);
+
+		$this->assertSame( array(), $response['publicize_URLs'] );
+	}
+
+	/**
+	 * Post metadata is returned without instantiating stored objects, and arrays and plain objects still round-trip.
+	 *
+	 * @dataProvider provide_get_post_endpoints
+	 * @group json-api
+	 *
+	 * @param string $class_name  Endpoint class.
+	 * @param string $max_version Endpoint max_version.
+	 */
+	#[DataProvider( 'provide_get_post_endpoints' )]
+	#[Group( 'json-api' )]
+	public function test_metadata_does_not_instantiate_stored_object( $class_name, $max_version ) {
+		$post_id = $this->create_post();
+		$array   = array(
+			'a' => 1,
+			'b' => array( 'c' ),
+		);
+		update_post_meta( $post_id, 'probe_meta', new Jetpack_Json_Api_Unserialize_Probe() );
+		update_post_meta( $post_id, 'array_meta', $array );
+		update_post_meta( $post_id, 'object_meta', (object) $array );
+		Jetpack_Json_Api_Unserialize_Probe::$wakeups = 0;
+
+		$response = $this->find_endpoint( $class_name, $max_version )->callback(
+			'/sites/' . self::$blog_id . '/posts/' . $post_id,
+			self::$blog_id,
+			$post_id
+		);
+
+		$this->assertSame( 0, Jetpack_Json_Api_Unserialize_Probe::$wakeups, 'A stored object was instantiated.' );
+		$values = array_column( $response['metadata'], 'value', 'key' );
+		$this->assertNotInstanceOf( Jetpack_Json_Api_Unserialize_Probe::class, $values['probe_meta'] );
+		$this->assertSame( $array, $values['array_meta'] );
+		$this->assertEquals( (object) $array, $values['object_meta'] );
+	}
+
+	/**
+	 * Retrieve the registered v1.1 update-post endpoint instance.
+	 *
+	 * @return WPCOM_JSON_API_Update_Post_v1_1_Endpoint
+	 *
+	 * @phan-suppress PhanTypeArraySuspicious
+	 */
+	private function get_update_endpoint() {
+		foreach ( WPCOM_JSON_API::init()->endpoints as $endpoints_by_method ) {
+			if (
+				isset( $endpoints_by_method['POST'] )
+				&& '/sites/%s/posts/%d' === $endpoints_by_method['POST']->path
+				&& '1.1' === $endpoints_by_method['POST']->max_version
+			) {
+				return $endpoints_by_method['POST'];
+			}
+		}
+		$this->fail( 'The v1.1 update-post endpoint is not registered.' );
+	}
+
+	/**
+	 * A gated post's attachments are listed to its editors only.
+	 *
+	 * @dataProvider provide_attachment_readers
+	 * @group json-api
+	 *
+	 * @param string $class_name  Endpoint class.
+	 * @param string $max_version Endpoint max_version.
+	 * @param string $access      Newsletter access level.
+	 * @param bool   $as_admin    Whether an administrator asks.
+	 * @param bool   $expected    Whether the attachment is listed.
+	 */
+	#[DataProvider( 'provide_attachment_readers' )]
+	#[Group( 'json-api' )]
+	public function test_attachments_of_gated_posts_are_listed_to_editors_only( $class_name, $max_version, $access, $as_admin, $expected ) {
+		$post_id = $this->create_post();
+		update_post_meta( $post_id, '_jetpack_newsletter_access', $access );
+		$attachment_id = self::factory()->attachment->create_object(
+			array(
+				'file'           => 'gated.jpg',
+				'post_parent'    => $post_id,
+				'post_mime_type' => 'image/jpeg',
+			)
+		);
+		wp_set_current_user( $as_admin ? self::$admin_user_id : 0 );
+
+		$response = $this->find_endpoint( $class_name, $max_version )->callback(
+			'/sites/' . self::$blog_id . '/posts/' . $post_id,
+			self::$blog_id,
+			$post_id
+		);
+
+		$this->assertSame( $expected, array_key_exists( $attachment_id, (array) $response['attachments'] ) );
+	}
+
+	/**
+	 * Data provider for test_attachments_of_gated_posts_are_listed_to_editors_only().
+	 *
+	 * @return array
+	 */
+	public static function provide_attachment_readers() {
+		$rows = array();
+		foreach ( self::provide_get_post_endpoints() as $endpoint => $args ) {
+			$rows[ "$endpoint, public post, anonymous" ] = array_merge( $args, array( 'everybody', false, true ) );
+			$rows[ "$endpoint, gated post, anonymous" ]  = array_merge( $args, array( 'subscribers', false, false ) );
+			$rows[ "$endpoint, gated post, admin" ]      = array_merge( $args, array( 'subscribers', true, true ) );
+		}
+		return $rows;
 	}
 }

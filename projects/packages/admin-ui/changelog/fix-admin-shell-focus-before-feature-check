@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Admin shell: Move focus to the page heading and announce the page as soon as a dashboard you return to is on screen, without waiting for its feature check. A page whose feature turns out to be off says so in the tab title.

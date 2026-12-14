@@ -63,21 +63,21 @@ describe( 'sanitizeStatsEdgeBotRequestsResponse', () => {
 		] );
 	} );
 
-	it( "cuts the hours to the reader's window and names them in the site's time", () => {
-		// Taipei's November 2: 16:00 UTC on the 1st to 15:59 UTC on the 2nd.
+	it( "reads the hours on the site's clock and cuts them to the reader's window", () => {
+		// Taipei's 10 AM on November 2 to 9:59 AM on November 3, asked for as both whole days.
 		const report = sanitizeStatsEdgeBotRequestsResponse(
 			[
-				{ ts: '2026-11-01 15:00:00', human_requests: 99 },
-				{ ts: '2026-11-01 16:00:00', human_requests: 7 },
-				{ ts: '2026-11-02 15:00:00', human_requests: 3 },
-				{ ts: '2026-11-02 16:00:00', human_requests: 99 },
+				{ ts: '2026-11-02 09:00:00', human_requests: 99 },
+				{ ts: '2026-11-02 10:00:00', human_requests: 7 },
+				{ ts: '2026-11-03 09:00:00', human_requests: 3 },
+				{ ts: '2026-11-03 10:00:00', human_requests: 99 },
 			],
 			{
-				start: '2026-11-01',
-				end: '2026-11-03',
+				start: '2026-11-02',
+				end: '2026-11-04',
 				granularity: 'hour',
-				window_start: '2026-11-01T16:00:00.000Z',
-				window_end: '2026-11-02T15:59:59.999Z',
+				window_start: '2026-11-02T02:00:00.000Z',
+				window_end: '2026-11-03T01:59:59.999Z',
 				timezone: 'Asia/Taipei',
 			}
 		);
@@ -85,23 +85,23 @@ describe( 'sanitizeStatsEdgeBotRequestsResponse', () => {
 		expect( report.summary.human ).toBe( 10 );
 		expect( report.data ).toHaveLength( 24 );
 		expect( report.data[ 0 ] ).toMatchObject( {
-			date_start: '2026-11-02T00:00:00',
-			date_end: '2026-11-02T00:59:59',
+			date_start: '2026-11-02T10:00:00',
+			date_end: '2026-11-02T10:59:59',
 			human: 7,
 		} );
-		expect( report.data[ 23 ] ).toMatchObject( { date_start: '2026-11-02T23:00:00', human: 3 } );
+		expect( report.data[ 23 ] ).toMatchObject( { date_start: '2026-11-03T09:00:00', human: 3 } );
 	} );
 
 	it( 'folds the repeated hour of a fall-back day into one bucket', () => {
 		// New York's November 1, 2026: 1 AM EDT (05:00Z) and 1 AM EST (06:00Z) both read 1 AM.
 		const report = sanitizeStatsEdgeBotRequestsResponse(
 			[
-				{ ts: '2026-11-01 05:00:00', human_requests: 2 },
-				{ ts: '2026-11-01 06:00:00', human_requests: 3 },
+				{ ts: '2026-11-01 01:00:00', human_requests: 2 },
+				{ ts: '2026-11-01 01:00:00', human_requests: 3 },
 			],
 			{
 				start: '2026-11-01',
-				end: '2026-11-03',
+				end: '2026-11-02',
 				granularity: 'hour',
 				window_start: '2026-11-01T04:00:00.000Z',
 				window_end: '2026-11-02T04:59:59.999Z',
@@ -146,6 +146,42 @@ describe( 'sanitizeStatsEdgeBotRequestsResponse', () => {
 		expect(
 			report.data.map( ( { date_start, date_end, human } ) => ( { date_start, date_end, human } ) )
 		).toEqual( expected );
+	} );
+
+	it( 'skips the hour a spring-forward day does not have', () => {
+		// New York's March 8, 2026 jumps from 1:59 AM EST to 3 AM EDT.
+		const report = sanitizeStatsEdgeBotRequestsResponse( [], {
+			start: '2026-03-08',
+			end: '2026-03-09',
+			granularity: 'hour',
+			window_start: '2026-03-08T05:00:00.000Z',
+			window_end: '2026-03-09T03:59:59.999Z',
+			timezone: 'America/New_York',
+		} );
+
+		expect( report.data.map( point => point.date_start.slice( 11, 13 ) ) ).toEqual(
+			[ ...Array( 24 ).keys() ]
+				.filter( hour => hour !== 2 )
+				.map( hour => String( hour ).padStart( 2, '0' ) )
+		);
+	} );
+
+	it( "keeps today on a site ahead of UTC once the site's day has begun", () => {
+		// 20:00 UTC on November 3 is 1:30 AM on November 4 in Kolkata.
+		jest.setSystemTime( new Date( '2026-11-03T20:00:00Z' ) );
+
+		const report = sanitizeStatsEdgeBotRequestsResponse( [], {
+			start: '2026-11-02',
+			end: '2026-11-05',
+			granularity: 'day',
+			timezone: 'Asia/Kolkata',
+		} );
+
+		expect( report.data.map( point => point.date_start ) ).toEqual( [
+			'2026-11-02T00:00:00',
+			'2026-11-03T00:00:00',
+			'2026-11-04T00:00:00',
+		] );
 	} );
 
 	it.each( [

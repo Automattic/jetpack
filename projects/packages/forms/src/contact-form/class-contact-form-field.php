@@ -1326,7 +1326,7 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 					type='" . esc_attr( $type ) . "'
 					name='" . esc_attr( $id ) . "'
 					id='" . esc_attr( $id ) . "'
-					value='" . esc_attr( $value ) . "'
+					value='" . Util::escape_shortcode_brackets( esc_attr( $value ) ) . "'
 
 					data-wp-bind--aria-invalid='state.fieldAriaInvalid'
 					data-wp-bind--value='state.getFieldValue'
@@ -1819,7 +1819,7 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 						. $class
 						. $placeholder
 						. ' ' . ( $required ? "required aria-required='true'" : '' ) .
-						'>' . esc_textarea( $value )
+						'>' . Util::escape_shortcode_brackets( esc_textarea( $value ) )
 				. "</textarea>\n " . $this->get_field_descriptions( $id, 'textarea' ) . "\n";
 		return $field;
 	}
@@ -2341,6 +2341,26 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 	}
 
 	/**
+	 * Build the allowlist of HTML permitted in an Image Select option's rendered image.
+	 *
+	 * The file field's list keeps the core/image lightbox icon and responsive image attributes;
+	 * the lightbox trigger also needs `aria-haspopup`, which older WordPress versions don't allow.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return array Allowed HTML, in wp_kses() format.
+	 */
+	private static function get_image_option_allowed_html() {
+		$allowed = self::get_file_field_allowed_html();
+
+		if ( isset( $allowed['button'] ) && is_array( $allowed['button'] ) ) {
+			$allowed['button']['aria-haspopup'] = true;
+		}
+
+		return $allowed;
+	}
+
+	/**
 	 * Render a hidden field.
 	 *
 	 * @param string $id - the field ID.
@@ -2365,11 +2385,11 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 		);
 
 		$interactivity_attributes = "data-jp-field-id='" . esc_attr( $id ) . "' data-wp-interactive='jetpack/form' "
-			. wp_interactivity_data_wp_context( $context )
+			. Util::escape_shortcode_brackets( wp_interactivity_data_wp_context( $context ) )
 			. " data-wp-init='callbacks.initializeField' data-wp-on--jetpack-form-reset='callbacks.initializeField'";
 
 		return "<input type='hidden' name='" . esc_attr( $id ) . "' id='" . esc_attr( $id )
-			. "' value='" . esc_attr( $value ) . "' " . $interactivity_attributes . " />\n";
+			. "' value='" . Util::escape_shortcode_brackets( esc_attr( $value ) ) . "' " . $interactivity_attributes . " />\n";
 	}
 
 	/**
@@ -2996,10 +3016,12 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 			$image_src = '';
 
 			if ( ! empty( $rendered_image_block ) ) {
+				$rendered_image_block = wp_kses( (string) $rendered_image_block, self::get_image_option_allowed_html() );
+
 				if ( preg_match( '/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', $rendered_image_block, $matches ) ) {
 					$extracted_src = $matches[1];
 
-					if ( filter_var( $extracted_src, FILTER_VALIDATE_URL ) || str_starts_with( $extracted_src, 'data:' ) ) {
+					if ( filter_var( $extracted_src, FILTER_VALIDATE_URL ) ) {
 						$image_src = $extracted_src;
 					}
 				}
@@ -3023,11 +3045,15 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 			$option_id                   = $id . '-' . $option_letter;
 			$used_html_ids[ $option_id ] = true;
 
-			$figcaption_id = esc_attr( $option_id . '-figcaption' );
+			$figcaption_id = $option_id . '-figcaption';
 
 			// Add id attribute to figcaption for accessibility
 			if ( ! empty( $rendered_image_block ) && strpos( $rendered_image_block, '<figcaption' ) !== false ) {
-				$rendered_image_block = preg_replace( '/(<figcaption[^>]*)(>)/', '$1 id="' . $figcaption_id . '"$2', $rendered_image_block );
+				$caption_processor = new \WP_HTML_Tag_Processor( $rendered_image_block );
+				if ( $caption_processor->next_tag( 'figcaption' ) ) {
+					$caption_processor->set_attribute( 'id', $figcaption_id );
+					$rendered_image_block = $caption_processor->get_updated_html();
+				}
 			}
 
 			// To be able to apply the backdrop-filter for the hover effect, we need to separate the background into an outer div.
@@ -3076,7 +3102,7 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 			$option_outer_styles .= "--row-options-count: {$row_options_count};";
 			$option_outer_styles  = empty( $option_outer_styles ) ? '' : "style='" . esc_attr( $option_outer_styles ) . "'";
 
-			$field .= "<div class='{$option_outer_classes}' {$option_outer_styles}>";
+			$field .= "<div class='" . esc_attr( $option_outer_classes ) . "' {$option_outer_styles}>";
 
 			$default_classes = 'jetpack-field jetpack-input-image-option';
 			$option_styles   = empty( $option['style'] ) ? '' : "style='" . esc_attr( $option['style'] ) . "'";
@@ -3469,7 +3495,7 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 		// Conditional logic is not emitted per field: it cascades, so resolving it needs every
 		// field's logic and type at once. The form block emits that map once as
 		// `conditionalLogic`, and this field's wrapper reads its own entry from there.
-		$interactivity_attrs = ' data-wp-interactive="jetpack/form" ' . wp_interactivity_data_wp_context( $context ) . ' ';
+		$interactivity_attrs = ' data-wp-interactive="jetpack/form" ' . Util::escape_shortcode_brackets( wp_interactivity_data_wp_context( $context ) ) . ' ';
 
 		// Hiding a field has to hide whichever element occupies the slot in the row, or the
 		// field disappears and leaves a hole behind it. For an inset label that is the outer
@@ -3789,14 +3815,18 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 			);
 		}
 
-		$style_attr = '';
+		$star_color = '';
 
-		$css_styles = array_filter( array_map( 'trim', explode( ';', $this->field_styles ) ) );
+		// field_styles is already escaped; decode it so ';' never splits an entity and esc_attr() below escapes once.
+		$css_styles = array_filter( array_map( 'trim', explode( ';', wp_specialchars_decode( $this->field_styles, ENT_QUOTES ) ) ) );
 
 		$css_key_value_pairs = array_reduce(
 			$css_styles,
 			function ( $pairs, $style ) {
-				list( $key, $value )   = explode( ':', $style );
+				if ( false === strpos( $style, ':' ) ) {
+					return $pairs;
+				}
+				list( $key, $value )   = explode( ':', $style, 2 );
 				$pairs[ trim( $key ) ] = trim( $value );
 				return $pairs;
 			},
@@ -3807,8 +3837,7 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 		$has_star_color = isset( $css_key_value_pairs['color'] );
 
 		if ( $has_star_color ) {
-			$color_value = $css_key_value_pairs['color'];
-			$style_attr  = 'style="--jetpack--contact-form--rating-star-color: ' . esc_attr( $color_value ) . ';';
+			$star_color = $css_key_value_pairs['color'];
 			unset( $css_key_value_pairs['color'] );
 		} else {
 			// Theme colors are set in the field_classes attribute
@@ -3824,22 +3853,22 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 
 			foreach ( $preset_colors as $class => $css_var ) {
 				if ( strpos( $this->field_classes, $class ) !== false ) {
-					$style_attr = 'style="--jetpack--contact-form--rating-star-color: var(' . esc_attr( $css_var ) . ');';
+					$star_color = 'var(' . $css_var . ')';
 
 					break;
 				}
 			}
 		}
 
-		$remaining_styles = array_map(
-			function ( $key, $value ) {
-				return $key . ': ' . $value;
-			},
-			array_keys( $css_key_value_pairs ),
-			array_values( $css_key_value_pairs )
-		);
+		$declarations = array();
+		if ( '' !== $star_color ) {
+			$declarations[] = '--jetpack--contact-form--rating-star-color: ' . $star_color;
+		}
+		foreach ( $css_key_value_pairs as $key => $value ) {
+			$declarations[] = $key . ': ' . $value;
+		}
 
-		$style_attr .= ' ' . implode( ';', $remaining_styles ) . '"';
+		$style_attr = $declarations ? 'style="' . esc_attr( implode( '; ', $declarations ) . ';' ) . '"' : '';
 
 		return sprintf(
 			'<fieldset id="%4$s-label" class="jetpack-field-multiple__fieldset jetpack-field-rating" aria-describedby="%7$s" %1$s%6$s>
@@ -3921,7 +3950,7 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 					type="range"
 					name="<?php echo esc_attr( $id ); ?>"
 					id="<?php echo esc_attr( $id ); ?>"
-					value="<?php echo esc_attr( $current_value ); ?>"
+					value="<?php echo Util::escape_shortcode_brackets( esc_attr( $current_value ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by esc_attr(). ?>"
 					min="<?php echo esc_attr( $min ); ?>"
 					max="<?php echo esc_attr( $max ); ?>"
 					step="<?php echo esc_attr( $step ); ?>"
@@ -3941,7 +3970,7 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 					class="jetpack-field-slider__value-indicator"
 					data-wp-text="state.getSliderValue"
 					data-wp-style--left="state.getSliderPosition"
-				><?php echo esc_html( $current_value ); ?></div>
+				><?php echo Util::escape_shortcode_brackets( esc_html( $current_value ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by esc_html(). ?></div>
 			</div>
 			<span class="jetpack-field-slider__max-label"><?php echo esc_html( $max ); ?></span>
 		</div>

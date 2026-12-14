@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.67.0] - 2026-12-10
+### Changed
+- Admin UI: Remove design token fallback for WordPress <7.1. [#55960]
+
+## [0.66.1] - 2026-12-09
+### Fixed
+- Caption manager: Allow managing a video's caption tracks only on the site that video belongs to.
+- Caption manager: Show a video's caption tracks only to people who can edit that video.
+- Channel: Show a video's transcript only to people who may watch the video.
+- Channel: Show no title, description or poster for private or 17+ videos, and none for videos from other sites.
+- Dashboard: Open a video or playlist page only when its link holds a valid ID, and show the not-found page otherwise.
+- Media Library: Match each video only to the attachment that stores its exact VideoPress ID, and keep users from changing that ID through custom fields.
+- Newsletter emails: Show a link to the post instead of a video's poster or thumbnail for a Video block whose video is private, rated 17+ or no longer served.
+- Playlist: Only load VideoPress player addresses into the playlist player.
+- Playlists: Leave playlists from password-protected, subscriber-only and paywalled posts out of the site playlist list, while keeping them in the dashboard for their editors.
+- Private videos: Apply a Paid Content block's plans to videos a Latest Videos Playlist inside it shows.
+- Private videos: Only let a post authorize the videos shown on its own page.
+- Subtitles: Send a private video's playback token only with requests for its own subtitle and chapter files, and offer Edit and Download once its track list has loaded.
+- Video block: Send poster, track and video detail requests only for a valid VideoPress ID.
+- Video block: Wait for a video's details to load before they can be edited, and save only the details changed in the block settings.
+
 ## [0.66.0] - 2026-12-07
 ### Added
 - Add a site setting that turns off downloads for every video and stops them from being turned on for individual videos. [#55716]
@@ -2486,6 +2507,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created empty package [#24952]
 
+[0.67.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.66.1...v0.67.0
+[0.66.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.66.0...v0.66.1
 [0.66.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.63.1...v0.64.0

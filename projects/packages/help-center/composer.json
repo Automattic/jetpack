@@ -6,6 +6,7 @@
 	"require": {
 		"php": ">=7.4",
 		"automattic/jetpack-connection": "@dev",
+		"automattic/jetpack-feature-flags": "@dev",
 		"automattic/jetpack-status": "@dev"
 	},
 	"require-dev": {
@@ -44,7 +45,7 @@
 	"extra": {
 		"autorelease": true,
 		"branch-alias": {
-			"dev-trunk": "0.4.x-dev"
+			"dev-trunk": "0.5.x-dev"
 		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-help-center/compare/v${old}...v${new}"

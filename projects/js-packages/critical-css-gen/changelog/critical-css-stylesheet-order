@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Preserve stylesheet order in Critical CSS to reduce layout shifts during loading.

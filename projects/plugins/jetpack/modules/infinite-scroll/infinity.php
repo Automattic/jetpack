@@ -456,7 +456,7 @@ class The_Neverending_Home_Page {
 
 		// Add the setting field [infinite_scroll] and place it in Settings > Reading
 		add_settings_field( self::$option_name_enabled, '<span id="infinite-scroll-options">' . esc_html__( 'Infinite Scroll Behavior', 'jetpack' ) . '</span>', array( $this, 'infinite_setting_html' ), 'reading' );
-		register_setting( 'reading', self::$option_name_enabled, 'esc_attr' );
+		register_setting( 'reading', self::$option_name_enabled, array( 'sanitize_callback' => 'esc_attr' ) );
 	}
 
 	/**
@@ -1080,9 +1080,11 @@ class The_Neverending_Home_Page {
 	 * @return array[] List of arrays with `handle` and `html` keys, plus `src` and `media` for stylesheet files.
 	 */
 	public static function get_new_styles( $wp_styles, array $initial_styles ) {
-		$styles    = array();
+		$styles = array();
+		// @phan-suppress-next-line PhanDeprecatedProperty -- Deprecated in WordPress 7.2, kept for 7.1 compat. @todo Remove when we drop support for WP <7.2.
 		$do_concat = $wp_styles->do_concat;
 
+		// @phan-suppress-next-line PhanDeprecatedProperty -- Deprecated in WordPress 7.2, kept for 7.1 compat. @todo Remove when we drop support for WP <7.2.
 		$wp_styles->do_concat = false;
 		foreach ( array_unique( $wp_styles->done ) as $handle ) {
 			$is_on_page = in_array( $handle, $initial_styles, true );
@@ -1117,6 +1119,7 @@ class The_Neverending_Home_Page {
 
 			$styles[] = $style;
 		}
+		// @phan-suppress-next-line PhanDeprecatedProperty -- Deprecated in WordPress 7.2, kept for 7.1 compat. @todo Remove when we drop support for WP <7.2.
 		$wp_styles->do_concat = $do_concat;
 
 		// `global-styles` is already on the page, so send the theme.json CSS of blocks it does not cover yet.
@@ -1622,9 +1625,6 @@ class The_Neverending_Home_Page {
 						 */
 						do_action( 'infinite_scroll_render' );
 
-						// Fire wp_head to ensure that all necessary scripts are enqueued. Output isn't used, but scripts are extracted in self::action_wp_footer.
-						wp_head();
-
 						$results['html'] = ob_get_clean();
 						remove_action( 'infinite_scroll_render', $callback );
 					}
@@ -1632,6 +1632,11 @@ class The_Neverending_Home_Page {
 						break;
 					}
 				}
+
+				// Print what the callbacks enqueued so it is marked done and sent as scripts and styles. Discard the output: it describes the queried post.
+				ob_start();
+				wp_head();
+				ob_end_clean();
 			}
 
 			// If primary and fallback rendering methods fail, prevent further IS rendering attempts. Otherwise, wrap the output if requested.
@@ -2163,7 +2168,7 @@ class The_Neverending_Home_Page {
 	protected function amp_footer_template() {
 		ob_start();
 		?>
-<amp-next-page max-pages="<?php echo esc_attr( static::amp_get_max_pages() ); ?>">
+<amp-next-page max-pages="<?php echo (int) static::amp_get_max_pages(); ?>">
 	<script type="application/json">
 		[
 			<?php echo wp_json_encode( $this->amp_next_page(), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ); ?>

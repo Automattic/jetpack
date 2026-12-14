@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: Replace some `esc_html`/`esc_attr` of ints with int casts or printf `%d`.
+
+
