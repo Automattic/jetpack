@@ -1072,6 +1072,20 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 					$updated   = (string) get_option( $option ) !== (string) $sub_value ? update_option( $option, $sub_value ) : true;
 					break;
 
+				case 'jetpack_subscribe_overlay_rules':
+				case 'jetpack_subscribe_modal_rules':
+				case 'jetpack_subscribe_floating_button_rules':
+					require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-subscribe-form-rules.php';
+					$form      = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_form_for_option( $option );
+					$sub_value = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( $form, $value );
+					if ( is_wp_error( $sub_value ) ) {
+						$error   = $sub_value->get_error_message();
+						$updated = false;
+						break;
+					}
+					$updated = get_option( $option ) !== $sub_value ? update_option( $option, $sub_value ) : true;
+					break;
+
 				case 'stb_enabled':
 				case 'stc_enabled':
 				case 'sm_enabled':
@@ -1083,6 +1097,7 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 				case 'jetpack_author_in_email':
 				case 'jetpack_post_date_in_email':
 				case 'wpcom_subscription_emails_use_excerpt':
+				case 'wpcom_subscription_emails_only_track_if_allowed':
 				case 'jetpack_subscriptions_subscribe_post_end_enabled':
 				case 'jetpack_subscriptions_login_navigation_enabled':
 				case 'jetpack_subscriptions_subscribe_navigation_enabled':

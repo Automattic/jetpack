@@ -403,12 +403,14 @@ class Admin_Shell {
 			),
 			'featureOff'       => array(
 				/* translators: %s is a feature name, e.g. "Jetpack Forms". */
-				'heading' => __( '%s is off', 'jetpack-admin-ui' ),
-				'text'    => __( 'It was switched off in My Jetpack. Turning it on brings this page and its menu item back.', 'jetpack-admin-ui' ),
+				'heading'  => __( '%s is off', 'jetpack-admin-ui' ),
+				// The client puts the panel's heading in place of {{name}}. No `%`, as `admin_title` filters can use sprintf().
+				'tabTitle' => self::document_title( '{{name}}' ),
+				'text'     => __( 'It was switched off in My Jetpack. Turning it on brings this page and its menu item back.', 'jetpack-admin-ui' ),
 				/* translators: %s is a feature name, e.g. "Jetpack Forms". */
-				'button'  => __( 'Turn on %s', 'jetpack-admin-ui' ),
-				'busy'    => __( 'Turning on…', 'jetpack-admin-ui' ),
-				'failed'  => __( 'It could not be turned on. Try again from My Jetpack.', 'jetpack-admin-ui' ),
+				'button'   => __( 'Turn on %s', 'jetpack-admin-ui' ),
+				'busy'     => __( 'Turning on…', 'jetpack-admin-ui' ),
+				'failed'   => __( 'It could not be turned on. Try again from My Jetpack.', 'jetpack-admin-ui' ),
 			),
 			'maxLiveApps'      => self::max_live_apps(),
 		);
@@ -619,6 +621,16 @@ class Admin_Shell {
 				}
 			}
 		}
+		return self::document_title( $title );
+	}
+
+	/**
+	 * The document title core gives an admin page.
+	 *
+	 * @param string $title Page name.
+	 * @return string
+	 */
+	private static function document_title( $title ) {
 		/* translators: Admin screen title. 1: Admin screen name, 2: Network or site name. */
 		$admin_title = sprintf( __( '%1$s &lsaquo; %2$s &#8212; WordPress' ), $title, get_bloginfo( 'name' ) ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- Core's string, so the title matches the one core prints.
 		/** This filter is documented in wp-admin/admin-header.php */
