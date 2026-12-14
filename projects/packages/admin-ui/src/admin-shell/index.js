@@ -337,9 +337,11 @@ const start = ( {
 		if ( ! heading ) {
 			return members[ slug ].adminTitle ?? '';
 		}
+		const tabTitle = featureOff.tabTitle ?? '';
 		// An `admin_title` filter can drop the page's name, and the placeholder with it.
-		const template = featureOff.tabTitle?.includes( '%s' ) ? featureOff.tabTitle : '%s';
-		return template.replace( '%s', () => heading );
+		return tabTitle.includes( '{{name}}' )
+			? tabTitle.replace( '{{name}}', () => heading )
+			: heading;
 	};
 	const hideOff = slug => {
 		offPanels.get( slug )?.remove();
@@ -510,25 +512,26 @@ const start = ( {
 			const isCurrent = () => thisSwitch === switches;
 			// Not held for the check, unless the last one said off: if it says off, focus moves on to the panel.
 			let announced = false;
-			let movedFocus = false;
 			if (
 				isCurrent() &&
 				onScreen( slug ) &&
 				! knownOff.has( slug ) &&
 				apps.get( slug )?.state === 'visible'
 			) {
-				movedFocus = apps.get( slug ).focusHeading();
+				apps.get( slug ).focusHeading();
 				announcePage( members[ slug ].adminTitle );
 				announced = true;
 			}
+			// eslint-disable-next-line @wordpress/no-global-active-element -- The shell owns the whole document.
+			const focusedBefore = document.activeElement;
 			await checked;
 			const current = isCurrent();
 			if ( current && offPanels.has( slug ) ) {
 				const heading = offPanels.get( slug ).querySelector( 'h1' );
 				// eslint-disable-next-line @wordpress/no-global-active-element -- The shell owns the whole document.
 				const at = document.activeElement;
-				// Once focus has moved to the page, finding it in the admin menu or admin bar means the user went there.
-				if ( ! movedFocus || ! at?.closest?.( '#adminmenu, #wpadminbar' ) ) {
+				// Not away from the admin menu or admin bar if the user went there during the wait above.
+				if ( at === focusedBefore || ! at?.closest?.( '#adminmenu, #wpadminbar' ) ) {
 					heading?.focus( { preventScroll: true } );
 				}
 				// If the page's title was already spoken, say only what replaced it.

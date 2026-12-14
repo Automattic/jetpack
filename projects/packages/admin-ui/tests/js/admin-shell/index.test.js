@@ -176,7 +176,7 @@ beforeEach( () => {
 			button: 'Turn on',
 			busy: 'Turning on…',
 			failed: 'Failed.',
-			tabTitle: '%s ‹ Site',
+			tabTitle: '{{name}} ‹ Site',
 		},
 		...mockConfigExtra,
 	};
@@ -1290,19 +1290,28 @@ describe( 'admin shell turned-off features', () => {
 	} );
 
 	it.each( [
-		[ 'leaves it on a menu link', () => menuLink( 'host' ), false ],
-		[ 'leaves it in the admin bar', () => document.querySelector( '#wpadminbar a' ), false ],
-		[ 'moves it to the panel from the document element', () => document.documentElement, true ],
-		[ 'moves it to the panel from the body', () => document.body, true ],
-	] )( 'when the check says off after focus moved: %s', async ( _, target, toPanel ) => {
+		[ 'leaves it on the menu link', () => menuLink( 'guest-b' ), true, false ],
+		[ 'leaves it on another one, with no heading', () => menuLink( 'host' ), false, false ],
+		[ 'leaves it in the admin bar', () => document.querySelector( '#wpadminbar a' ), true, false ],
+		[
+			'moves it to the panel from the document element',
+			() => document.documentElement,
+			true,
+			true,
+		],
+		[ 'moves it to the panel from the body', () => document.body, true, true ],
+	] )( 'when the check says off after focus moved: %s', async ( _, target, heading, toPanel ) => {
 		open( 'guest-b' );
 		await settle();
-		addHeading( 'guest-b' );
+		if ( heading ) {
+			addHeading( 'guest-b' );
+		}
 		open( 'host' );
 		await settle();
 		const release = holdChecks();
 		mockFeature.on = false;
 
+		menuLink( 'guest-b' ).focus();
 		open( 'guest-b' );
 		await settle();
 		const el = target();
@@ -1335,7 +1344,7 @@ describe( 'admin shell turned-off features', () => {
 	it.each( [
 		[
 			'in a translated admin title',
-			'%s ‹ Site — WordPress',
+			'{{name}} ‹ Site — WordPress',
 			'B is turned off ‹ Site — WordPress',
 		],
 		[ 'alone when a filter drops the page name', 'My CMS', 'B is turned off' ],

@@ -702,7 +702,7 @@ class Admin_Shell_Test extends TestCase {
 			}
 		);
 		$filter = static function ( $admin_title, $title ) {
-			return 'Site &rsaquo; ' . $title;
+			return sprintf( 'Site &rsaquo; ' . $title );
 		};
 		add_filter( 'admin_title', $filter, 10, 2 );
 
@@ -710,7 +710,7 @@ class Admin_Shell_Test extends TestCase {
 		remove_filter( 'admin_title', $filter );
 
 		$config = apply_filters( 'script_module_data_' . Admin_Shell::CLIENT_MODULE, array() );
-		$this->assertSame( 'Site › %s', $config['featureOff']['tabTitle'] );
+		$this->assertSame( 'Site › {{name}}', $config['featureOff']['tabTitle'] );
 	}
 
 	/**

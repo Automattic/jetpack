@@ -404,8 +404,8 @@ class Admin_Shell {
 			'featureOff'       => array(
 				/* translators: %s is a feature name, e.g. "Jetpack Forms". */
 				'heading'  => __( '%s is off', 'jetpack-admin-ui' ),
-				// The client puts the panel's heading in place of %s.
-				'tabTitle' => self::document_title( '%s' ),
+				// The client puts the panel's heading in place of {{name}}. No `%`, as `admin_title` filters can use sprintf().
+				'tabTitle' => self::document_title( '{{name}}' ),
 				'text'     => __( 'It was switched off in My Jetpack. Turning it on brings this page and its menu item back.', 'jetpack-admin-ui' ),
 				/* translators: %s is a feature name, e.g. "Jetpack Forms". */
 				'button'   => __( 'Turn on %s', 'jetpack-admin-ui' ),
