@@ -236,8 +236,8 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 		$this->responses[''] = new WP_Error( 'http_request_failed', 'Down' );
 		$this->requests      = array();
 
-		$this->assertSame( $index, Jetpack_AI_Skills_Catalog::get_index() );
-		$this->assertSame( $index, Jetpack_AI_Skills_Catalog::get_index() );
+		$this->assertSame( $index, Jetpack_AI_Skills_Catalog::get_index(), 'Serves the last list.' );
+		$this->assertSame( $index, Jetpack_AI_Skills_Catalog::get_index(), 'Serves it again from the failure cache.' );
 
 		$this->assertCount( 1, $this->requests );
 		$expires = (int) get_site_option( '_site_transient_timeout_' . Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
