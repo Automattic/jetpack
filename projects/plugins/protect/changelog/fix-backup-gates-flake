@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: E2E: Keep the dashboard settings test independent of Sync timing and earlier runs. No product change.
+
+

@@ -57,6 +57,13 @@ test.describe( 'Jetpack Protect Plugin', () => {
 		await testUtils.disconnect();
 		await testUtils.executeWpCommand( 'plugin activate jetpack-protect' );
 		await testUtils.executeWpCommand( 'plugin deactivate e2e-waf-data-interceptor' );
+		// Connecting starts Sync's initial full sync, which the reload after connecting would send before responding, past the dashboard's wait.
+		await testUtils.executeWpCommand(
+			'option update jetpack_sync_settings_full_sync_sender_enabled 0'
+		);
+		// The test saves a fixed address, so a list left over from an earlier run on this site would have nothing new to save.
+		await testUtils.executeWpCommand( [ 'option', 'update', 'jetpack_waf_ip_allow_list', '' ] );
+		await testUtils.executeWpCommand( [ 'option', 'update', 'jetpack_waf_ip_block_list', '' ] );
 
 		/**
 		 * Connect the site via the initial setup page's "start for free" option.
