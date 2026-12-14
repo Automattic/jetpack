@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { edgeCompanyFilter, edgeTable, edgeWindow, isEdgeWindowTooLong } from './edge-window';
+import { edgeCompanyFilter, edgeWindow, isEdgeWindowTooLong } from './edge-window';
 import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 import type { ReportParams } from '../utils/search';
 
@@ -29,7 +29,6 @@ export const statsTopAiUrlsQuery = (
 			template: 'top-ai-urls',
 			start,
 			end,
-			table: start && end ? edgeTable( start, end ) : undefined,
 			limit: params.limit,
 			...edgeCompanyFilter( params ),
 		},
@@ -63,7 +62,6 @@ export const statsAiUrlRequestsQuery = (
 			template: 'edge-bot-requests-by-url',
 			start,
 			end,
-			table: start && end ? edgeTable( start, end ) : undefined,
 			urls: params.urls,
 		},
 		sanitizer: 'aiUrlRequests',
@@ -73,7 +71,7 @@ export const statsAiUrlRequestsQuery = (
 };
 
 /**
- * Whether the window is longer than the pre-aggregated table serves, so no request is worth sending.
+ * Whether the window is longer than the endpoint serves, so no request is worth sending.
  *
  * @param params - The report window.
  * @return True when the endpoint would refuse the range.
