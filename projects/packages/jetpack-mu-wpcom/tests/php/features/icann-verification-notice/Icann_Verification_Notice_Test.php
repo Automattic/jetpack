@@ -17,13 +17,13 @@ class Icann_Verification_Notice_Test extends \WorDBless\BaseTestCase {
 	/**
 	 * @dataProvider provide_api_domains
 	 *
-	 * @param array      $fields   Fields of one domain from /sites/{id}/domains.
-	 * @param array|null $expected The notice entry, or null for none.
+	 * @param array $fields   Fields of one domain from /sites/{id}/domains.
+	 * @param bool  $expected Whether the domain gets a notice.
 	 */
 	#[DataProvider( 'provide_api_domains' )]
-	public function test_keeps_only_owned_domains_that_need_verification( array $fields, ?array $expected ): void {
+	public function test_keeps_only_owned_domains_that_need_verification( array $fields, bool $expected ): void {
 		$this->assertSame(
-			null === $expected ? array() : array( $expected ),
+			$expected ? array( 'example.com' ) : array(),
 			wpcom_icann_notice_domains_from_api( array( (object) ( array( 'domain' => 'example.com' ) + $fields ) ) )
 		);
 	}
@@ -35,10 +35,7 @@ class Icann_Verification_Notice_Test extends \WorDBless\BaseTestCase {
 					'current_user_is_owner'         => true,
 					'is_pending_icann_verification' => true,
 				),
-				array(
-					'domain'    => 'example.com',
-					'suspended' => false,
-				),
+				true,
 			),
 			'owner, suspended, flag cleared' => array(
 				array(
@@ -46,36 +43,28 @@ class Icann_Verification_Notice_Test extends \WorDBless\BaseTestCase {
 					'is_pending_icann_verification'   => false,
 					'is_icann_verification_suspended' => true,
 				),
-				array(
-					'domain'    => 'example.com',
-					'suspended' => true,
-				),
+				true,
 			),
 			'owner, verified'                => array(
 				array(
 					'current_user_is_owner'         => true,
 					'is_pending_icann_verification' => false,
 				),
-				null,
+				false,
 			),
 			'someone else\'s pending domain' => array(
 				array(
 					'current_user_is_owner'         => false,
 					'is_pending_icann_verification' => true,
 				),
-				null,
+				false,
 			),
 		);
 	}
 
 	public function test_a_dismissed_domain_comes_back_after_a_day(): void {
 		$now     = 1700000000;
-		$domains = array(
-			array(
-				'domain'    => 'example.com',
-				'suspended' => false,
-			),
-		);
+		$domains = array( 'example.com' );
 
 		$this->assertSame( array(), wpcom_icann_notice_without_dismissed( $domains, array( 'example.com' => $now - DAY_IN_SECONDS + 1 ), $now ) );
 		$this->assertSame( $domains, wpcom_icann_notice_without_dismissed( $domains, array( 'example.com' => $now - DAY_IN_SECONDS ), $now ) );

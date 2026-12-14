@@ -13,29 +13,10 @@ const WPCOM_ICANN_NOTICE_DISMISSED    = 'wpcom_icann_notice_dismissed';
 const WPCOM_ICANN_NOTICE_DISMISS_FOR  = DAY_IN_SECONDS;
 
 /**
- * The notice entry for a domain, or null when its contact email needs nothing.
- *
- * @param string $domain    Domain name.
- * @param bool   $pending   Whether its contact verification is pending.
- * @param bool   $suspended Whether it is suspended for lack of verification.
- * @return array{domain:string,suspended:bool}|null
- */
-function wpcom_icann_notice_entry( string $domain, bool $pending, bool $suspended ): ?array {
-	// Moving a domain can clear the pending flag of a domain that stays suspended.
-	if ( ! $pending && ! $suspended ) {
-		return null;
-	}
-	return array(
-		'domain'    => $domain,
-		'suspended' => $suspended,
-	);
-}
-
-/**
  * Keeps the domains the current user owns that still need their contact email verified.
  *
  * @param array<int,object> $domains Domain objects from /sites/{id}/domains (v1.2), requested as the current user.
- * @return array<int,array{domain:string,suspended:bool}>
+ * @return string[] Domain names.
  */
 function wpcom_icann_notice_domains_from_api( array $domains ): array {
 	$needs_verification = array();
@@ -43,9 +24,9 @@ function wpcom_icann_notice_domains_from_api( array $domains ): array {
 		if ( ! is_object( $domain ) || empty( $domain->domain ) || empty( $domain->current_user_is_owner ) ) {
 			continue;
 		}
-		$entry = wpcom_icann_notice_entry( (string) $domain->domain, ! empty( $domain->is_pending_icann_verification ), ! empty( $domain->is_icann_verification_suspended ) );
-		if ( $entry ) {
-			$needs_verification[] = $entry;
+		// Moving a domain can clear the pending flag of a domain that stays suspended.
+		if ( ! empty( $domain->is_pending_icann_verification ) || ! empty( $domain->is_icann_verification_suspended ) ) {
+			$needs_verification[] = (string) $domain->domain;
 		}
 	}
 	return $needs_verification;
@@ -54,7 +35,7 @@ function wpcom_icann_notice_domains_from_api( array $domains ): array {
 /**
  * The current user's domains on this site that still need their contact email verified, or null when the lookup failed.
  *
- * @return array<int,array{domain:string,suspended:bool}>|null
+ * @return string[]|null Domain names.
  */
 function wpcom_icann_notice_lookup(): ?array {
 	if ( Constants::is_true( 'IS_WPCOM' ) ) {
@@ -64,9 +45,8 @@ function wpcom_icann_notice_lookup(): ?array {
 		// Already limited to the domains the current user owns.
 		$needs_verification = array();
 		foreach ( \Domain_Management::get_paid_domains_with_icann_verification_status() as $domain ) {
-			$entry = wpcom_icann_notice_entry( (string) $domain['domain'], ! empty( $domain['is_pending_icann_verification'] ), ! empty( $domain['is_icann_verification_suspended'] ) );
-			if ( $entry ) {
-				$needs_verification[] = $entry;
+			if ( ! empty( $domain['is_pending_icann_verification'] ) ) {
+				$needs_verification[] = (string) $domain['domain'];
 			}
 		}
 		return $needs_verification;
@@ -105,7 +85,7 @@ function wpcom_icann_notice_lookup(): ?array {
  * Nothing pending, the usual answer, is kept for 12 hours. While something is pending it is
  * rechecked every 10 minutes, so the notice goes away soon after the owner verifies.
  *
- * @return array<int,array{domain:string,suspended:bool}>
+ * @return string[] Domain names.
  */
 function wpcom_icann_notice_get_domains(): array {
 	$cache_key = WPCOM_ICANN_NOTICE_CACHE_PREFIX . get_current_user_id();
@@ -127,17 +107,17 @@ function wpcom_icann_notice_get_domains(): array {
 /**
  * Drops the domains the user hid within the last day.
  *
- * @param array<int,array{domain:string,suspended:bool}> $domains   Domains that need verification.
- * @param array<string,int>                              $dismissed Domain name => time it was hidden.
- * @param int                                            $now       Current time.
- * @return array<int,array{domain:string,suspended:bool}>
+ * @param string[]          $domains   Domain names that need verification.
+ * @param array<string,int> $dismissed Domain name => time it was hidden.
+ * @param int               $now       Current time.
+ * @return string[]
  */
 function wpcom_icann_notice_without_dismissed( array $domains, array $dismissed, int $now ): array {
 	return array_values(
 		array_filter(
 			$domains,
 			static function ( $domain ) use ( $dismissed, $now ) {
-				$dismissed_at = (int) ( $dismissed[ $domain['domain'] ] ?? 0 );
+				$dismissed_at = (int) ( $dismissed[ $domain ] ?? 0 );
 				return $now - $dismissed_at >= WPCOM_ICANN_NOTICE_DISMISS_FOR;
 			}
 		)
@@ -156,8 +136,7 @@ function wpcom_icann_notice_render() {
 	$dismissed = get_user_meta( get_current_user_id(), WPCOM_ICANN_NOTICE_DISMISSED, true );
 	$domains   = wpcom_icann_notice_without_dismissed( wpcom_icann_notice_get_domains(), is_array( $dismissed ) ? $dismissed : array(), time() );
 
-	foreach ( $domains as $domain ) {
-		$name        = $domain['domain'];
+	foreach ( $domains as $name ) {
 		$verify_url  = 'https://wordpress.com/domains/manage/' . rawurlencode( $name ) . '/edit';
 		$dismiss_url = wp_nonce_url(
 			add_query_arg(
@@ -169,11 +148,8 @@ function wpcom_icann_notice_render() {
 			),
 			'wpcom_icann_notice_dismiss_' . $name
 		);
-		$message     = $domain['suspended']
-			/* translators: %s: domain name, e.g. example.com */
-			? __( '%s is suspended because its contact email address wasn’t verified. Verify it to get the domain working again.', 'jetpack-mu-wpcom' )
-			/* translators: %s: domain name, e.g. example.com */
-			: __( 'Verify the contact email address for %s, or the domain will stop working. Look for the verification email in the inbox of the domain’s contact address.', 'jetpack-mu-wpcom' );
+		/* translators: %s: domain name, e.g. example.com */
+		$message = __( 'The contact email address for %s needs to be verified. A domain whose contact email isn’t verified in time is suspended and stops working until it is.', 'jetpack-mu-wpcom' );
 		?>
 		<div class="notice notice-error">
 			<p><?php echo wp_kses( sprintf( $message, '<strong>' . esc_html( $name ) . '</strong>' ), array( 'strong' => array() ) ); ?></p>
