@@ -51,6 +51,11 @@ class Settings {
 	const OVERVIEW_FEATURE_FLAG = 'newsletter-overview';
 
 	/**
+	 * Feature flag for the "Edit rules" links on the subscribe forms that show by themselves.
+	 */
+	const FORM_RULES_FEATURE_FLAG = 'newsletter-form-rules';
+
+	/**
 	 * Whether the class has been initialized
 	 *
 	 * @var boolean
@@ -82,6 +87,15 @@ class Settings {
 			array(
 				'default'     => true,
 				'description' => 'Enable the Newsletter Overview and Stats tabs.',
+				'owner'       => 'jetpack-newsletter',
+			)
+		);
+
+		Feature_Flags::register(
+			self::FORM_RULES_FEATURE_FLAG,
+			array(
+				'default'     => false,
+				'description' => 'Show "Edit rules" for when the subscribe overlay, pop-up and floating button appear.',
 				'owner'       => 'jetpack-newsletter',
 			)
 		);
@@ -443,6 +457,7 @@ class Settings {
 			'subscriberManagementUrl'         => $this->get_subscriber_management_url( $wp_admin_subscriber_management_enabled, $is_wpcom, $site_suffix, $blog_id ),
 			'subscriberManagementEnabled'     => (bool) $wp_admin_subscriber_management_enabled,
 			'overviewEnabled'                 => Feature_Flags::is_enabled( self::OVERVIEW_FEATURE_FLAG ),
+			'formRulesEnabled'                => Feature_Flags::is_enabled( self::FORM_RULES_FEATURE_FLAG ),
 			'isSubscriptionSiteEditSupported' => $is_block_theme,
 			'setupPaymentPlansUrl'            => $setup_payment_plan_url,
 			'isSitePublic'                    => ! $status->is_private_site() && ! $status->is_coming_soon(),

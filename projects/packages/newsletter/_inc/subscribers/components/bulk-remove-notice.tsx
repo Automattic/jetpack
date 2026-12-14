@@ -41,7 +41,7 @@ function writeDismissed( jobId: number ): void {
 
 type Props = {
 	job: BulkRemoveJob | null;
-	enabled?: boolean;
+	enabled: boolean;
 };
 
 /**
@@ -54,7 +54,7 @@ type Props = {
  * @param props.enabled - Whether the site can start a removal.
  * @return Notice, or null when there is nothing to show.
  */
-export default function BulkRemoveNotice( { job, enabled = false }: Props ): JSX.Element | null {
+export default function BulkRemoveNotice( { job, enabled }: Props ): JSX.Element | null {
 	const [ dismissed, setDismissed ] = useState( readDismissed );
 	const dismiss = useCallback( () => {
 		if ( job ) {
@@ -67,7 +67,7 @@ export default function BulkRemoveNotice( { job, enabled = false }: Props ): JSX
 		return null;
 	}
 
-	const matching = isNarrowed( job.filters ?? [], job.search ?? '' );
+	const matching = isNarrowed( job.filters, job.search );
 	const total = job.total;
 
 	if ( isBulkRemoveActive( job ) && ! job.stalled ) {
