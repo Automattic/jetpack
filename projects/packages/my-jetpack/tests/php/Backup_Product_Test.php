@@ -93,6 +93,8 @@ class Backup_Product_Test extends TestCase {
 	}
 
 	/**
+	 * Offline, the Backup link depends on the stored plan without contacting WordPress.com.
+	 *
 	 * @dataProvider provide_manage_url_lookups
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
