@@ -4,15 +4,20 @@ import useProductStatusAction from '../../../action-button/use-product-status-ac
 import useStatusAction from '../use-status-action';
 
 let mockIsBusy = false;
+let mockStatus = 'module_disabled';
+let mockIsRegistered = false;
+const mockRefetch = jest.fn();
 
 jest.mock( '../../../../data/products/use-product', () => () => ( {
-	detail: { name: 'Stats', status: 'module_disabled' },
-	refetch: jest.fn(),
+	detail: { name: 'Stats', status: mockStatus },
+	refetch: mockRefetch,
 } ) );
 jest.mock( '../../../../hooks/use-connect-site', () =>
 	jest.fn( () => ( { connectSite: jest.fn() } ) )
 );
-jest.mock( '../../../../hooks/use-my-jetpack-connection', () => () => ( { isRegistered: false } ) );
+jest.mock( '../../../../hooks/use-my-jetpack-connection', () => () => ( {
+	isRegistered: mockIsRegistered,
+} ) );
 jest.mock( '../../../action-button/use-product-status-action', () =>
 	jest.fn( () => ( {
 		action: { label: 'Activate Stats', onClick: jest.fn() },
@@ -29,6 +34,20 @@ describe( 'useStatusAction', () => {
 		const { result } = renderHook( () => useStatusAction( 'stats', 'Activate Stats' ) );
 
 		expect( result.current.action.disabled ).toBe( isBusy );
+	} );
+
+	it( 'refetches when the site connects, but not when a products read changes the status', () => {
+		mockIsRegistered = false;
+		mockStatus = 'module_disabled';
+		const { rerender } = renderHook( () => useStatusAction( 'stats', 'Activate Stats' ) );
+
+		mockIsRegistered = true;
+		rerender();
+		expect( mockRefetch ).toHaveBeenCalledTimes( 1 );
+
+		mockStatus = 'active';
+		rerender();
+		expect( mockRefetch ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( "sends the item's own name from its connect links", () => {

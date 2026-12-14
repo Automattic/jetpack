@@ -72,8 +72,10 @@ export function useRefreshOnAdminShellReturn() {
 			queueActivationRequest( () => {
 				queued.current = false;
 				queryClient.invalidateQueries( { queryKey: MAIN_FEATURES_KEY } );
-				// The products already on screen stay when the read fails.
-				refreshProducts( queryClient ).catch( () => undefined );
+				// A normal refetch retries a failed read, and reports it if it keeps failing.
+				refreshProducts( queryClient ).catch( () =>
+					queryClient.invalidateQueries( { queryKey: PRODUCTS_KEY } )
+				);
 				queryClient.invalidateQueries( { queryKey: [ QUERY_PRODUCT_BY_OWNERSHIP_KEY ] } );
 
 				// A module list nothing has read yet is fetched fresh by its first reader.
