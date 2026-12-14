@@ -33,7 +33,7 @@ describe( 'useFeatureSettings', () => {
 		expect( result.current.error ).toBeNull();
 	} );
 
-	test( 'does not load settings when the gated views are hidden', async () => {
+	test( 'does not load settings when the AI features section is hidden', async () => {
 		const { result } = renderHook( () => useFeatureSettings( false ) );
 
 		await waitFor( () => expect( result.current.isLoading ).toBe( false ) );

@@ -669,25 +669,6 @@ describe( 'AI admin page (main.jsx)', () => {
 			).resolves.toBeInTheDocument();
 		} );
 
-		test( 'gated host: with no Overview tab or AI features section, no page notice appears', async () => {
-			// showFeaturesView false means neither exists, so the page-level
-			// slot must not start speaking for the Settings view.
-			window.jetpackAiSettings = { blogId: 1 };
-			window.location.hash = '#/mcp';
-			mockApiFetch( { featureGet: masterOffSettings(), mcpGet: connectedMcpGet() } );
-
-			render( <App /> );
-
-			await expect(
-				screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
-			).resolves.toBeInTheDocument();
-			expect( screen.queryByText( MASTER_OFF_TITLE, IGNORE_A11Y ) ).not.toBeInTheDocument();
-			expect(
-				screen.queryByText( 'This site is not connected to WordPress.com.', IGNORE_A11Y )
-			).not.toBeInTheDocument();
-			expect( screen.queryByRole( 'heading', AI_FEATURES_HEADING ) ).not.toBeInTheDocument();
-		} );
-
 		test( 'MCP tab: the notice speaks for the AI features and the hub stays functional', async () => {
 			window.jetpackAiSettings = masterOffPage( { showFeaturesView: true, blogId: 1 } );
 			window.location.hash = '#/mcp';
@@ -1016,18 +997,6 @@ describe( 'AI admin page (main.jsx)', () => {
 		).not.toBeInTheDocument();
 	} );
 
-	test( 'internal-testing flag: the gated Overview tab carries the A12s only badge', async () => {
-		window.jetpackAiSettings = { showFeaturesView: true, showA12sBadge: true };
-		window.location.hash = '#/overview';
-		mockApiFetch();
-
-		render( <App /> );
-
-		await expect( screen.findAllByText( 'A12s only' ) ).resolves.toHaveLength( 1 );
-		expect( screen.getByRole( 'tab', { name: /Overview/ } ) ).toHaveTextContent( 'A12s only' );
-		expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).not.toHaveTextContent( 'A12s only' );
-	} );
-
 	test( 'internal-testing flag: the AI features section carries the badge beside its heading', async () => {
 		window.jetpackAiSettings = { showFeaturesView: true, showA12sBadge: true };
 		mockApiFetch();
@@ -1037,9 +1006,8 @@ describe( 'AI admin page (main.jsx)', () => {
 		await expect(
 			screen.findByRole( 'checkbox', { name: /Writing Assistant/ } )
 		).resolves.toBeInTheDocument();
-		// One on the Overview tab, one on the section; none on the MCP tab itself.
-		expect( screen.getAllByText( 'A12s only' ) ).toHaveLength( 2 );
-		expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).not.toHaveTextContent( 'A12s only' );
+		// Only the section is internal: every tab, Overview included, is public.
+		expect( screen.getAllByText( 'A12s only' ) ).toHaveLength( 1 );
 		const badge = within( featuresSection() ).getByText( 'A12s only' );
 		expect( badge ).toHaveClass( 'jetpack-ai-admin__tab-badge' );
 		// Beside the heading, not inside it: the section keeps its plain name.
@@ -1128,8 +1096,8 @@ describe( 'AI admin page (main.jsx)', () => {
 		const CONNECT_CARD_TEXT = 'A user connection lets agents securely act on your behalf.';
 		const UPSELL_CTA = 'Upgrade plan';
 
-		// Behind the host gate the MCP view is exactly trunk's: with the gate on,
-		// the page notice stands in for these (see 'MCP view: connection notices').
+		// Where the AI features section is hidden the MCP view keeps its own asks; where
+		// it shows, the page notice stands in (see 'MCP view: connection notices').
 		beforeEach( () => {
 			window.location.hash = '#/mcp';
 		} );
@@ -1438,29 +1406,6 @@ describe( 'AI admin page (main.jsx)', () => {
 		} );
 	} );
 
-	test( 'host gate: without showFeaturesView there is no Overview tab or AI features section', async () => {
-		window.jetpackAiSettings = {};
-		window.location.hash = '';
-		mockApiFetch();
-
-		render( <App /> );
-
-		// Lands on the MCP view: this suite injects no blogId, so the MCP
-		// not-connected notice is the view's settled state.
-		await expect(
-			screen.findByText(
-				'This site is not connected to WordPress.com. Please connect Jetpack to manage MCP settings.',
-				IGNORE_A11Y
-			)
-		).resolves.toBeInTheDocument();
-
-		expect( screen.queryByRole( 'heading', AI_FEATURES_HEADING ) ).not.toBeInTheDocument();
-		expect( tabNames() ).toEqual( [ 'Skills', 'Settings' ] );
-		expect(
-			screen.queryByRole( 'checkbox', { name: /Writing Assistant/ } )
-		).not.toBeInTheDocument();
-	} );
-
 	test( 'host gate: a #/features deep link falls back to the MCP view when gated', async () => {
 		window.jetpackAiSettings = {};
 		window.location.hash = '#/features';
@@ -1480,27 +1425,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		expect( screen.queryByRole( 'heading', AI_FEATURES_HEADING ) ).not.toBeInTheDocument();
 	} );
 
-	test( 'host gate: with showFeaturesView the tab bar shows and Overview is the default view', async () => {
-		// Connected, so the Overview usage card renders rather than the
-		// not-connected notice.
-		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
-		window.location.hash = '';
-		mockApiFetch();
-
-		render( <App /> );
-
-		// Overview is the first tab, so it is the landing view (per the i4
-		// design); the other tabs are present but not mounted.
-		await expect(
-			screen.findByText( 'Available requests', IGNORE_A11Y )
-		).resolves.toBeInTheDocument();
-		expect( tabNames() ).toEqual( [ 'Overview', 'Skills', 'Settings' ] );
-		expect(
-			screen.queryByRole( 'checkbox', { name: /Writing Assistant/ } )
-		).not.toBeInTheDocument();
-	} );
-
-	test( 'overview tab: gate on: Overview is first and owns the activity log row — exactly once', async () => {
+	test( 'overview tab: Overview is first and owns the activity log row — exactly once', async () => {
 		window.jetpackAiSettings = {
 			showFeaturesView: true,
 			blogId: 1,
@@ -1521,8 +1446,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		expect( rows ).toHaveLength( 1 );
 		expect( rows[ 0 ] ).toHaveAttribute( 'href', 'https://example.com/activity' );
 
-		// On the MCP view the row must NOT render — Overview owns it while the
-		// Overview tab exists (it would otherwise appear twice on one page).
+		// On the MCP view the row must NOT render: it would appear twice on one page.
 		act( () => {
 			window.location.hash = '#/mcp';
 			window.dispatchEvent( new Event( 'hashchange' ) );
@@ -1531,37 +1455,6 @@ describe( 'AI admin page (main.jsx)', () => {
 			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
 		).resolves.toBeInTheDocument();
 		expect( screen.queryByRole( 'link', { name: /Activity Log/ } ) ).not.toBeInTheDocument();
-	} );
-
-	test( 'overview tab: gate off: a #/overview deep link falls back to the MCP view', async () => {
-		window.jetpackAiSettings = { blogId: 1, activityLogUrl: 'https://example.com/activity' };
-		window.location.hash = '#/overview';
-		mockApiFetch( { mcpGet: connectedMcpGet() } );
-
-		render( <App /> );
-
-		// The MCP hub settles — with its activity log row, exactly as today.
-		await expect(
-			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
-		).resolves.toBeInTheDocument();
-		expect( screen.getAllByRole( 'link', { name: /Activity Log/ } ) ).toHaveLength( 1 );
-		// No Overview UI leaks through the gate.
-		expect( screen.queryByText( 'Available requests', IGNORE_A11Y ) ).not.toBeInTheDocument();
-		expect( screen.queryByText( 'Overview' ) ).not.toBeInTheDocument();
-	} );
-
-	test( 'activity log row: renders on the MCP hub as a link when MCP is enabled', async () => {
-		// Gate off: the MCP hub is the row's home, conditional on the site
-		// having an activity log URL and MCP being enabled.
-		window.jetpackAiSettings = { blogId: 1, activityLogUrl: 'https://example.com/activity' };
-		window.location.hash = '';
-		mockApiFetch( { mcpGet: connectedMcpGet() } );
-
-		render( <App /> );
-
-		const row = await screen.findByRole( 'link', { name: /Activity Log/ } );
-		expect( row ).toHaveAttribute( 'href', 'https://example.com/activity' );
-		expect( screen.getAllByRole( 'link', { name: /Activity Log/ } ) ).toHaveLength( 1 );
 	} );
 
 	test( 'activity log row: promises AI agent actions when the page data says the link is filtered', async () => {
@@ -1590,20 +1483,6 @@ describe( 'AI admin page (main.jsx)', () => {
 		await expect(
 			screen.findByText( 'Review recent actions on your site.' )
 		).resolves.toBeInTheDocument();
-	} );
-
-	test( 'activity log row: absent from the MCP hub without an activityLogUrl', async () => {
-		window.jetpackAiSettings = { blogId: 1 };
-		window.location.hash = '';
-		mockApiFetch( { mcpGet: connectedMcpGet() } );
-
-		render( <App /> );
-
-		// Settle on the hub (the site-level toggle is its stable anchor).
-		await expect(
-			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
-		).resolves.toBeInTheDocument();
-		expect( screen.queryByRole( 'link', { name: /Activity Log/ } ) ).not.toBeInTheDocument();
 	} );
 
 	test( 'MCP view tracking: does not fire on the Overview tab', async () => {
@@ -1964,21 +1843,65 @@ describe( 'Tab order (main.jsx)', () => {
 		expect( tabNames() ).toEqual( expected );
 	} );
 
-	test( 'behind the host gate, Discover leads the bar but MCP stays the landing view', async () => {
-		window.jetpackAiSettings = { blogId: 1 };
-		window.location.hash = '';
+	test.each( [ true, false ] )(
+		'Overview is the landing view with showFeaturesView %s',
+		async showFeaturesView => {
+			window.jetpackAiSettings = { blogId: 1, showFeaturesView };
+			window.location.hash = '';
+			mockApiFetch( { mcpGet: connectedMcpGet() } );
+
+			render( <App /> );
+
+			await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
+			expect( tabNames() ).toEqual( [ 'Overview', 'Skills', 'Settings' ] );
+			expect( screen.getByRole( 'tab', { name: 'Overview' } ) ).toHaveAttribute(
+				'aria-selected',
+				'true'
+			);
+			expect(
+				screen.queryByRole( 'checkbox', { name: /Writing Assistant/ } )
+			).not.toBeInTheDocument();
+		}
+	);
+} );
+
+describe( 'A host that hides the AI features section (main.jsx)', () => {
+	test( 'still gets the account notice on Overview', async () => {
+		window.jetpackAiSettings = { blogId: 1, isUserConnected: false };
+		window.location.hash = '#/overview';
 		mockApiFetch( { mcpGet: connectedMcpGet() } );
 
 		render( <App /> );
 
 		await expect(
-			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
+			screen.findByText( 'Your WordPress.com account isn’t connected.', IGNORE_A11Y )
 		).resolves.toBeInTheDocument();
-		expect( tabNames() ).toEqual( [ 'Skills', 'Settings' ] );
-		expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).toHaveAttribute(
-			'aria-selected',
-			'true'
-		);
+	} );
+
+	test( 'is told the site is disconnected, without the saved-settings line', async () => {
+		window.jetpackAiSettings = { blogId: 0 };
+		window.location.hash = '#/overview';
+		mockApiFetch();
+
+		render( <App /> );
+
+		await expect(
+			screen.findByText( 'This site is not connected to WordPress.com.', IGNORE_A11Y )
+		).resolves.toBeInTheDocument();
+		expect( screen.queryByText( /Your feature settings are saved/ ) ).not.toBeInTheDocument();
+	} );
+
+	test( 'is not told about a master switch it cannot reach', async () => {
+		window.jetpackAiSettings = { blogId: 1, masterEnabled: false };
+		window.location.hash = '#/overview';
+		mockApiFetch( { mcpGet: connectedMcpGet() } );
+
+		render( <App /> );
+
+		await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
+		expect(
+			screen.queryByText( 'Jetpack AI is turned off for this site.', IGNORE_A11Y )
+		).not.toBeInTheDocument();
 	} );
 } );
 
@@ -2309,7 +2232,7 @@ describe( 'MCP view: connection notices (main.jsx)', () => {
 			).resolves.toBeInTheDocument();
 			expect( screen.getAllByText( title, IGNORE_A11Y ) ).toHaveLength( 1 );
 			expect( connectAsks() ).toHaveLength( asks );
-			// The agent buttons live on Overview whenever that tab exists.
+			// The agent buttons live on Overview.
 			expect( agentButtons() ).toHaveLength( 0 );
 			expect( screen.queryByText( MCP_NOT_CONNECTED, IGNORE_A11Y ) ).not.toBeInTheDocument();
 			expect( screen.queryByText( CALLOUT, IGNORE_A11Y ) ).not.toBeInTheDocument();
@@ -2515,7 +2438,6 @@ describe( 'Settings tab (main.jsx)', () => {
 
 	test( 'behind the host gate Settings still leads with the connect card', async () => {
 		window.jetpackAiSettings = { blogId: 1 };
-		window.location.hash = '';
 		render( <App /> );
 
 		await expect(
