@@ -327,6 +327,21 @@ const start = ( {
 				card,
 			} )
 		);
+		if ( visible === slug ) {
+			document.title = offTitleOf( slug );
+		}
+	};
+	// The tab title while the panel is up: its heading, where admin titles put the page's name.
+	const offTitleOf = slug => {
+		const heading = offPanels.get( slug )?.querySelector( 'h1' )?.textContent.trim();
+		if ( ! heading ) {
+			return members[ slug ].adminTitle ?? '';
+		}
+		const tabTitle = featureOff.tabTitle ?? '';
+		// An `admin_title` filter can drop the page's name, and the placeholder with it.
+		return tabTitle.includes( '{{name}}' )
+			? tabTitle.replace( '{{name}}', () => heading )
+			: heading;
 	};
 	const hideOff = slug => {
 		offPanels.get( slug )?.remove();
@@ -484,25 +499,53 @@ const start = ( {
 				await bootGuest( slug, url );
 			}
 			// A booted page shows at once, as it usually is still on; swapped for the panel if not.
-			const { on, card } = await featureOf( slug );
-			if ( ! on && visible === slug ) {
-				showOff( slug, card );
-			}
+			const checked = featureOf( slug ).then( ( { on, card } ) => {
+				if ( ! on && visible === slug ) {
+					showOff( slug, card );
+				}
+			} );
+			// Awaited below, where a failure falls back to a page load; until then it isn't unhandled.
+			checked.catch( () => {} );
 			// Focus and speech inside a closing modal's `aria-hidden` would go unheard.
 			await dialogsClosed;
 			// A later switch, even back to this page, takes over its focus and announcement.
-			const current = thisSwitch === switches;
-			if ( current && offPanels.has( slug ) ) {
-				offPanels.get( slug ).querySelector( 'h1' )?.focus( { preventScroll: true } );
+			const isCurrent = () => thisSwitch === switches;
+			// Not held for the check, unless the last one said off: if it says off, focus moves on to the panel.
+			let announced = false;
+			if (
+				isCurrent() &&
+				onScreen( slug ) &&
+				! knownOff.has( slug ) &&
+				apps.get( slug )?.state === 'visible'
+			) {
+				apps.get( slug ).focusHeading();
 				announcePage( members[ slug ].adminTitle );
+				announced = true;
+			}
+			// eslint-disable-next-line @wordpress/no-global-active-element -- The shell owns the whole document.
+			const focusedBefore = document.activeElement;
+			await checked;
+			const current = isCurrent();
+			if ( current && offPanels.has( slug ) ) {
+				const heading = offPanels.get( slug ).querySelector( 'h1' );
+				// eslint-disable-next-line @wordpress/no-global-active-element -- The shell owns the whole document.
+				const at = document.activeElement;
+				// Not away from the admin menu or admin bar if the user went there during the wait above.
+				if ( at === focusedBefore || ! at?.closest?.( '#adminmenu, #wpadminbar' ) ) {
+					heading?.focus( { preventScroll: true } );
+				}
+				// If the page's title was already spoken, say only what replaced it.
+				announcePage( ( announced && heading?.textContent.trim() ) || offTitleOf( slug ) );
 			} else if ( current && apps.get( slug )?.state === 'visible' ) {
 				log(
 					'switch',
 					`${ slug } on screen ${ elapsed() } after the switch started`,
 					location.search
 				);
-				apps.get( slug ).focusHeading();
-				announcePage( members[ slug ].adminTitle );
+				if ( ! announced ) {
+					apps.get( slug ).focusHeading();
+					announcePage( members[ slug ].adminTitle );
+				}
 				const hiddenFor = app ? Math.max( 0, Date.now() - ( hiddenAt[ slug ] ?? Date.now() ) ) : 0;
 				delete hiddenAt[ slug ];
 				emit( 'page-shown', {
@@ -655,6 +698,7 @@ const start = ( {
 	// The page load already said its feature is off, and sent the card with the config.
 	if ( members[ host ].featureOn === false ) {
 		hiddenAt[ host ] = Date.now();
+		knownOff.add( host );
 		showOff( host, members[ host ].featureCard ?? '' );
 	}
 	gate.mount( host );

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "782c4a054d5d51a956502d87af216b14",
+    "content-hash": "abe377cd13ecfb944f0cfc5759022be7",
     "packages": [
         {
             "name": "automattic/block-delimiter",
@@ -1291,10 +1291,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/help-center",
-                "reference": "9b9d84efa3c2099f03dc54216061cc12ca51c5ad"
+                "reference": "13741f82da520311109fe7fc1e381aefd05f8776"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
+                "automattic/jetpack-feature-flags": "@dev",
                 "automattic/jetpack-status": "@dev",
                 "php": ">=7.4"
             },
@@ -2694,16 +2695,16 @@
         },
         {
             "name": "automattic/wc-calypso-bridge",
-            "version": "v2.11.11",
+            "version": "v2.11.13",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/wc-calypso-bridge.git",
-                "reference": "b9e63d6daa6c329acab044f23e39074838404fa4"
+                "reference": "be5c7aab2ad8bd11e7b48f15919ac52977a267f1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/wc-calypso-bridge/zipball/b9e63d6daa6c329acab044f23e39074838404fa4",
-                "reference": "b9e63d6daa6c329acab044f23e39074838404fa4",
+                "url": "https://api.github.com/repos/Automattic/wc-calypso-bridge/zipball/be5c7aab2ad8bd11e7b48f15919ac52977a267f1",
+                "reference": "be5c7aab2ad8bd11e7b48f15919ac52977a267f1",
                 "shasum": ""
             },
             "require-dev": {
@@ -2745,7 +2746,7 @@
             "license": [
                 "GPL-2.0-or-later"
             ],
-            "time": "2026-11-12T09:45:14+00:00"
+            "time": "2026-12-14T15:43:38+00:00"
         },
         {
             "name": "league/uri",

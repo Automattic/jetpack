@@ -102,6 +102,7 @@ jest.mock(
 	},
 	{ virtual: true }
 );
+jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ), { virtual: true } );
 
 const member = ( slug, guest, routes = guest ) => ( {
 	mountId: `${ slug }-app`,
@@ -175,11 +176,13 @@ beforeEach( () => {
 			button: 'Turn on',
 			busy: 'Turning on…',
 			failed: 'Failed.',
+			tabTitle: '{{name}} ‹ Site',
 		},
 		...mockConfigExtra,
 	};
 	config.members[ 'guest-b' ].gate = { module: 'b-module' };
 	config.members[ 'guest-b' ].gateNonce = 'b-nonce';
+	config.members[ 'guest-b' ].adminTitle = 'B ‹ Site';
 	mockFeature.on = true;
 	mockFeature.card = '';
 	jest.spyOn( window, 'scrollTo' ).mockImplementation();
@@ -191,6 +194,7 @@ beforeEach( () => {
 				: { success: true, data: { on: mockFeature.on, card: mockFeature.card } },
 	} ) );
 	document.body.innerHTML = `
+		<div id="wpadminbar"><a href="#bar">Bar</a></div>
 		<ul id="adminmenu">
 			<li><a href="/wp-admin/admin.php?page=host">Host</a></li>
 			<li><a href="/wp-admin/admin.php?page=guest-a">A</a></li>
@@ -1015,12 +1019,12 @@ describe( 'admin shell turned-off features', () => {
 	} );
 	afterEach( () => window.removeEventListener( 'jetpack-admin-shell:page-shown', recordShown ) );
 
-	// Holds the next feature checks for guest B until released.
-	const holdChecks = () => {
+	// Holds the next feature checks for a page, guest B by default, until released.
+	const holdChecks = ( page = 'guest-b' ) => {
 		const answer = global.fetch.getMockImplementation();
 		const held = [];
 		global.fetch.mockImplementation( ( url, options ) =>
-			String( url ).includes( 'member=guest-b' ) && ! options?.method
+			String( url ).includes( `member=${ page }` ) && ! options?.method
 				? new Promise( resolve => held.push( () => resolve( answer( url, options ) ) ) )
 				: answer( url, options )
 		);
@@ -1192,6 +1196,243 @@ describe( 'admin shell turned-off features', () => {
 		expect( panel().querySelector( 'h1' ) ).toHaveFocus();
 	} );
 
+	it.each( [ 'on', 'off' ] )(
+		'focuses and announces a booted page before its check comes back saying %s',
+		async state => {
+			const { speak } = require( '@wordpress/a11y' );
+			open( 'guest-b' );
+			await settle();
+			open( 'host' );
+			await settle();
+			const { createApp } = require( '../../../src/admin-shell/app' );
+			const appB = createApp.mock.results.find( ( { value } ) => value.slug === 'guest-b' ).value;
+			const focusHeading = jest.spyOn( appB, 'focusHeading' );
+			const release = holdChecks();
+			mockFeature.on = state === 'on';
+			speak.mockClear();
+
+			open( 'guest-b' );
+			await settle();
+			expect( focusHeading ).toHaveBeenCalledTimes( 1 );
+			expect( speak ).toHaveBeenCalledTimes( 1 );
+			release();
+			await settle();
+
+			expect( focusHeading ).toHaveBeenCalledTimes( 1 );
+			expect( speak ).toHaveBeenCalledTimes( state === 'on' ? 1 : 2 );
+			expect( speak ).toHaveBeenLastCalledWith(
+				state === 'on' ? 'B ‹ Site' : 'B is turned off',
+				'polite'
+			);
+			expect( !! panel()?.querySelector( 'h1' )?.matches( ':focus' ) ).toBe( state === 'off' );
+		}
+	);
+
+	const addHeading = page => {
+		document.querySelector( `[data-shell-page="${ page }"]` ).innerHTML = '<h1>Heading</h1>';
+	};
+
+	it.each( [
+		[ 'has no heading to focus', false ],
+		[ 'was off on the last visit', true ],
+	] )( 'moves focus from the menu link to the panel of a page that %s', async ( _, knownOff ) => {
+		open( 'guest-b' );
+		await settle();
+		open( 'host' );
+		await settle();
+		mockFeature.on = false;
+		if ( knownOff ) {
+			addHeading( 'guest-b' );
+			open( 'guest-b' );
+			await settle();
+			open( 'host' );
+			await settle();
+		}
+
+		menuLink( 'guest-b' ).focus();
+		open( 'guest-b' );
+		await settle();
+
+		expect( panel().querySelector( 'h1' ) ).toHaveFocus();
+	} );
+
+	it( 'announces nothing on a return to a page that has not rendered', async () => {
+		document.addEventListener.mock.calls.forEach( args => document.removeEventListener( ...args ) );
+		jest.resetModules();
+		const { whenRendered } = require( '../../../src/admin-shell/app' );
+		whenRendered.mockRejectedValueOnce( new Error( 'Did not render' ) );
+		require( '../../../src/admin-shell/index' );
+		await settle();
+		open( 'guest-a' );
+		await settle();
+		const { speak } = require( '@wordpress/a11y' );
+		speak.mockClear();
+
+		open( 'host' );
+		await settle();
+
+		expect( stateOf( 'host' ) ).toBe( 'loading' );
+		expect( speak ).not.toHaveBeenCalled();
+	} );
+
+	it( 'handles a panel that fails while a dialog is still closing', async () => {
+		// No copy for the panel, so building it throws.
+		reloadShell( config => ( config.featureOff = {} ) );
+		const { closeDialogsOf } = require( '../../../src/admin-shell/overlays' );
+		closeDialogsOf.mockImplementation( () => new Promise( () => {} ) );
+		mockFeature.on = false;
+
+		open( 'guest-b' );
+		await settle();
+
+		// Jest fails the test itself on an unhandled rejection.
+		expect( panel() ).toBeNull();
+	} );
+
+	it.each( [
+		[ 'leaves it on the menu link', () => menuLink( 'guest-b' ), true, false ],
+		[ 'leaves it on another one, with no heading', () => menuLink( 'host' ), false, false ],
+		[ 'leaves it in the admin bar', () => document.querySelector( '#wpadminbar a' ), true, false ],
+		[
+			'moves it to the panel from the document element',
+			() => document.documentElement,
+			true,
+			true,
+		],
+		[ 'moves it to the panel from the body', () => document.body, true, true ],
+	] )( 'when the check says off after focus moved: %s', async ( _, target, heading, toPanel ) => {
+		open( 'guest-b' );
+		await settle();
+		if ( heading ) {
+			addHeading( 'guest-b' );
+		}
+		open( 'host' );
+		await settle();
+		const release = holdChecks();
+		mockFeature.on = false;
+
+		menuLink( 'guest-b' ).focus();
+		open( 'guest-b' );
+		await settle();
+		const el = target();
+		el.tabIndex = -1;
+		el.focus();
+		try {
+			release();
+			await settle();
+
+			expect( panel().querySelector( 'h1' ).matches( ':focus' ) ).toBe( toPanel );
+		} finally {
+			el.removeAttribute( 'tabindex' );
+		}
+	} );
+
+	// Reloads the shell on a page load whose config `change` edits.
+	const reloadShell = change => {
+		const data = document.getElementById( 'wp-script-module-data-@automattic/jetpack-admin-shell' );
+		const config = JSON.parse( data.textContent );
+		change( config );
+		data.textContent = JSON.stringify( config );
+		// The first copy of the shell would hear the clicks too.
+		for ( const args of document.addEventListener.mock.calls ) {
+			document.removeEventListener( ...args );
+		}
+		jest.resetModules();
+		require( '../../../src/admin-shell/index' );
+	};
+
+	it.each( [
+		[
+			'in a translated admin title',
+			'{{name}} ‹ Site — WordPress',
+			'B is turned off ‹ Site — WordPress',
+		],
+		[ 'alone when a filter drops the page name', 'My CMS', 'B is turned off' ],
+	] )( 'titles the tab with the panel heading %s', async ( _, tabTitle, expected ) => {
+		document.title = 'Host ‹ Site — WordPress';
+		reloadShell( config => {
+			config.featureOff.tabTitle = tabTitle;
+			Object.assign( config.members[ 'guest-b' ], {
+				title: 'Bee',
+				adminTitle: 'Abeille ‹ Site — WordPress',
+			} );
+		} );
+		mockFeature.on = false;
+
+		open( 'guest-b' );
+		await settle();
+		expect( document.title ).toBe( expected );
+		open( 'host' );
+		await settle();
+		expect( document.title ).toBe( 'Host ‹ Site — WordPress' );
+		document.title = '';
+	} );
+
+	// Reloads the shell on a page load that found the host's feature off.
+	const loadHostOff = () => {
+		document.title = 'Host ‹ Site';
+		reloadShell( config =>
+			Object.assign( config.members.host, {
+				gate: { module: 'h' },
+				gateNonce: 'h-nonce',
+				featureOn: false,
+				featureCard: '<div class="site-card"><h1>Host card</h1></div>',
+			} )
+		);
+	};
+
+	it.each( [
+		[
+			'an earlier visit',
+			'guest-b',
+			'B is turned off ‹ Site',
+			async () => {
+				open( 'guest-b' );
+				await settle();
+				open( 'host' );
+				await settle();
+				mockFeature.on = false;
+				open( 'guest-b' );
+				await settle();
+				open( 'host' );
+				await settle();
+			},
+		],
+		[
+			'the page load',
+			'host',
+			'Host is turned off ‹ Site',
+			async () => {
+				loadHostOff();
+				await settle();
+				open( 'guest-a' );
+				await settle();
+				mockFeature.on = false;
+			},
+		],
+	] )(
+		'waits for the check before focusing a page %s found off',
+		async ( _, page, title, arrange ) => {
+			await arrange();
+			const { speak } = require( '@wordpress/a11y' );
+			const { createApp } = require( '../../../src/admin-shell/app' );
+			const app = createApp.mock.results.find( ( { value } ) => value.slug === page ).value;
+			const focusHeading = jest.spyOn( app, 'focusHeading' );
+			const release = holdChecks( page );
+			speak.mockClear();
+
+			open( page );
+			await settle();
+			expect( speak ).not.toHaveBeenCalled();
+			release();
+			await settle();
+
+			expect( focusHeading ).not.toHaveBeenCalled();
+			expect( speak.mock.calls ).toEqual( [ [ title, 'polite' ] ] );
+			expect( panel().querySelector( 'h1' ) ).toHaveFocus();
+		}
+	);
+
 	it( 'moves focus to the panel only once a closing dialog is gone', async () => {
 		const { closeDialogsOf } = require( '../../../src/admin-shell/overlays' );
 		let closeDialog;
@@ -1208,18 +1449,7 @@ describe( 'admin shell turned-off features', () => {
 	} );
 
 	it( 'shows the panel over the host page when it loads with its feature off', async () => {
-		const data = document.getElementById( 'wp-script-module-data-@automattic/jetpack-admin-shell' );
-		const config = JSON.parse( data.textContent );
-		config.members.host = {
-			...config.members.host,
-			gate: { module: 'h' },
-			featureOn: false,
-			featureCard: '<div class="site-card"><h1>Host card</h1></div>',
-		};
-		data.textContent = JSON.stringify( config );
-
-		jest.resetModules();
-		require( '../../../src/admin-shell/index' );
+		loadHostOff();
 		await settle();
 
 		expect( panel()?.dataset.shellPage ).toBe( 'host' );
