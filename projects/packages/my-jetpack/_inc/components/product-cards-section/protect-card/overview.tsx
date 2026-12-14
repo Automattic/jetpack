@@ -43,7 +43,7 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 		},
 	} );
 
-	// Protect has a count only while it runs on a connected site; without one, the item shows Off.
+	// Show a count only while Protect is running on a connected site; otherwise it is off.
 	let label: string;
 	let count: number | undefined;
 	let isScanPending = false;
@@ -56,9 +56,9 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 			isPluginActive && isSiteConnected
 				? ( data?.threatCount ?? data?.scanData?.threats?.length )
 				: undefined;
-		// With no scan date, a zero would wrongly call the site clean.
-		// The stored date survives a failed status fetch; scanData's date covers a Protect too old to give a stored one.
-		isScanPending = count === 0 && ! ( data?.storedLastChecked ?? data?.scanData?.last_checked );
+		const lastChecked =
+			data?.threatCount != null ? data.storedLastChecked : data?.scanData?.last_checked;
+		isScanPending = count === 0 && ! lastChecked;
 		if ( manageUrl ) {
 			action = {
 				label: count
