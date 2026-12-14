@@ -7,7 +7,7 @@
 import { useViewportMatch } from '@wordpress/compose';
 import { useCallback, useEffect, useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { close, copySmall } from '@wordpress/icons';
+import { close, copy } from '@wordpress/icons';
 import { Button, Card, IconButton, Stack, Text } from '@wordpress/ui';
 import LoadingSpinner from '../components/loading-spinner';
 import { EVENTS, recordAiHubEvent } from '../tracks';
@@ -176,9 +176,8 @@ export function SkillPanel( {
 							className="jetpack-ai-skill-panel__copy"
 							onClick={ handleCopy }
 						>
-							{ /* copySmall is the smallest copy glyph @wordpress/icons has;
-							     at 14 it sits under the 13px label's cap height. */ }
-							<Button.Icon icon={ copySmall } size={ 14 } />
+							{ /* At 14 the glyph sits under the 13px label's cap height. */ }
+							<Button.Icon icon={ copy } size={ 14 } />
 							{ __( 'Copy', 'jetpack' ) }
 						</Button>
 					}
