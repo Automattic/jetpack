@@ -4,6 +4,33 @@
 	gap: 20px;
 	padding-block-start: 24px;
 
+	&__options {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+
+		// The shared dropdowns are styled for a toolbar. Here they are two fields.
+		.components-dropdown-menu__toggle {
+			justify-content: flex-start;
+			gap: 8px;
+			inline-size: 100%;
+			block-size: 40px;
+			padding-inline: 12px;
+			border: 1px solid #949494;
+			border-radius: 2px;
+
+			> div {
+				flex: 1;
+				font-weight: 400;
+				text-align: start;
+			}
+
+			> svg:last-child {
+				transform: rotate(90deg);
+			}
+		}
+	}
+
 	&__result {
 		display: flex;
 		flex-direction: column;

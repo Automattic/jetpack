@@ -6,6 +6,8 @@ import {
 	usePostContent,
 	AiAssistantModal,
 	ERROR_QUOTA_EXCEEDED,
+	LANGUAGE_MAP,
+	PROMPT_TONES_MAP,
 	QuotaExceededMessage,
 } from '@automattic/jetpack-ai-client';
 import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
@@ -15,10 +17,17 @@ import { store as editorStore } from '@wordpress/editor';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/ui';
 import { useCallback, useId, useState } from 'react';
+/**
+ * Internal dependencies
+ */
+import { I18nMenuDropdown } from '../../../../blocks/ai-assistant/components/i18n-dropdown-control';
+import { ToneDropdownMenu } from '../../../../blocks/ai-assistant/components/tone-dropdown-control';
 import './style.scss';
 /**
  * Types
  */
+import type { LanguageProp } from '../../../../blocks/ai-assistant/components/i18n-dropdown-control';
+import type { ToneProp } from '../../../../blocks/ai-assistant/components/tone-dropdown-control';
 import type { ReactNode } from 'react';
 
 // The same feature the Excerpt panel in the post settings uses.
@@ -42,6 +51,9 @@ export default function Excerpt( {
 } ) {
 	const [ isModalVisible, setIsModalVisible ] = useState( false );
 	const [ characters, setCharacters ] = useState( DEFAULT_CHARACTERS );
+	// Unset means the post's own language and a neutral tone.
+	const [ language, setLanguage ] = useState< string >();
+	const [ tone, setTone ] = useState< ToneProp >();
 	// Set once the user edits the generated text; cleared by the next request.
 	const [ editedExcerpt, setEditedExcerpt ] = useState< string | null >( null );
 	// Nothing is requested until the user has had the chance to set the length.
@@ -86,6 +98,8 @@ export default function Excerpt( {
 						contentType: 'post-excerpt',
 						postId: Number( postId ),
 						words: Math.round( characters / CHARACTERS_PER_WORD ),
+						language,
+						tone,
 						content: `Post content:\n${ getPostContent() }\n`,
 					},
 				},
@@ -132,6 +146,22 @@ export default function Excerpt( {
 							step={ 20 }
 							disabled={ isBusy }
 						/>
+						<div className="jetpack-ai-excerpt__options">
+							<I18nMenuDropdown
+								disabled={ isBusy }
+								value={ language as LanguageProp }
+								label={
+									LANGUAGE_MAP[ language?.split( ' ' )[ 0 ] ]?.label ?? __( 'Language', 'jetpack' )
+								}
+								onChange={ value => setLanguage( value ) }
+							/>
+							<ToneDropdownMenu
+								disabled={ isBusy }
+								value={ tone }
+								label={ PROMPT_TONES_MAP[ tone ]?.label ?? __( 'Tone', 'jetpack' ) }
+								onChange={ setTone }
+							/>
+						</div>
 						{ error?.code === ERROR_QUOTA_EXCEEDED && <QuotaExceededMessage useLightNudge /> }
 						{ error && error.code !== ERROR_QUOTA_EXCEEDED && (
 							<Notice.Root intent="error">

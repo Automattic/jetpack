@@ -20,6 +20,19 @@ jest.mock( '@automattic/jetpack-ai-client', () => ( {
 	AiAssistantModal: ( { children }: { children: React.ReactNode } ) => <div>{ children }</div>,
 	QuotaExceededMessage: () => null,
 	ERROR_QUOTA_EXCEEDED: 'error_quota_exceeded',
+	LANGUAGE_MAP: { es: { label: 'Spanish' } },
+	PROMPT_TONES_MAP: { humorous: { label: 'Humorous' } },
+} ) );
+
+jest.mock( '../../../../../blocks/ai-assistant/components/i18n-dropdown-control', () => ( {
+	I18nMenuDropdown: ( { label, onChange }: { label: string; onChange: ( v: string ) => void } ) => (
+		<button onClick={ () => onChange( 'es (Spanish)' ) }>{ label }</button>
+	),
+} ) );
+jest.mock( '../../../../../blocks/ai-assistant/components/tone-dropdown-control', () => ( {
+	ToneDropdownMenu: ( { label, onChange }: { label: string; onChange: ( v: string ) => void } ) => (
+		<button onClick={ () => onChange( 'humorous' ) }>{ label }</button>
+	),
 } ) );
 
 jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
@@ -88,6 +101,20 @@ describe( 'Excerpt', () => {
 
 		expect( mockRequest ).toHaveBeenCalledTimes( 1 );
 		expect( requestedWords() ).toBe( 20 );
+	} );
+
+	it( 'asks in the language and tone the user picked, and shows the picks', async () => {
+		const user = await openGenerator();
+
+		await user.click( screen.getByRole( 'button', { name: 'Language' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Tone' } ) );
+		expect( screen.getByRole( 'button', { name: 'Spanish' } ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Humorous' } ) ).toBeInTheDocument();
+		await user.click( screen.getByRole( 'button', { name: 'Generate excerpt' } ) );
+
+		expect( mockRequest.mock.calls[ 0 ][ 0 ][ 0 ].context ).toEqual(
+			expect.objectContaining( { language: 'es (Spanish)', tone: 'humorous' } )
+		);
 	} );
 
 	it( 'saves the excerpt as the user left it', async () => {
