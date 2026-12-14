@@ -125,6 +125,18 @@ describe( 'useRefreshOnAdminShellReturn', () => {
 		unmount();
 	} );
 
+	it( 'marks the products stale when its read of them fails', async () => {
+		readProducts = () => Promise.reject( new Error( 'Nope.' ) );
+		const { client, unmount } = render();
+
+		returnToMyJetpack();
+
+		await waitFor( () =>
+			expect( client.getQueryState( PRODUCTS_KEY )?.isInvalidated ).toBe( true )
+		);
+		unmount();
+	} );
+
 	it( 'reads once, after a switch still saving, however many returns come meanwhile', async () => {
 		siteModules = searchModule( true );
 		await dispatch( modulesStore ).fetchModules();
