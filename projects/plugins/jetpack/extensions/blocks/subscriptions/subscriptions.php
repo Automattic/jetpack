@@ -12,6 +12,7 @@ use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Jetpack_Token_Subscription_Service;
 use Automattic\Jetpack\Modules;
+use Automattic\Jetpack\SEO\Content_Gate;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Status\Request;
@@ -242,6 +243,7 @@ function register_block() {
 	}
 }
 add_action( 'init', __NAMESPACE__ . '\register_block', 9 );
+add_filter( 'activitypub_attachments', __NAMESPACE__ . '\filter_activitypub_attachments', PHP_INT_MAX, 2 );
 
 // The core Latest Posts block prints full post content without `the_content`, so gate it separately.
 // WordPress 7.0 prints each queried post's raw `post_content`; 7.1 re-reads it from the cache and runs `do_blocks()` on it.
@@ -349,6 +351,7 @@ function add_paywalled_content_post_meta( int $post_id, \WP_Post $post ) {
 		return;
 	}
 
+	// The saved marker must reflect only the post itself. Rules can change without a save.
 	$access_level = get_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, true );
 
 	require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
@@ -920,7 +923,6 @@ function render_for_website( $data, $classes, $styles ) {
 	$widget_id_suffix     = Jetpack_Subscriptions_Widget::$instance_count > 1 ? '-' . Jetpack_Subscriptions_Widget::$instance_count : '';
 	$form_id              = 'subscribe-blog' . $widget_id_suffix;
 	$form_url             = 'https://wordpress.com/email-subscriptions';
-	$post_access_level    = get_post_access_level_for_current_post();
 	$is_button_only_style = ! empty( $data['class_name'] ) ? is_button_only_style( $data['class_name'] ) : false;
 
 	// Post ID is used for pulling post-specific paid status, and returning to the right post after confirming subscription
@@ -934,7 +936,9 @@ function render_for_website( $data, $classes, $styles ) {
 	}
 
 	$subscribe_field_id    = apply_filters( 'subscribe_field_id', 'subscribe-field' . $widget_id_suffix, $data['widget_id'] );
-	$tier_id               = get_post_meta( $post_id, META_NAME_FOR_POST_TIER_ID_SETTINGS, true );
+	$access                = $post_id ? Jetpack_Memberships::get_post_access( $post_id ) : null;
+	$post_access_level     = is_singular() && $access ? $access['access_level'] : Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY;
+	$tier_id               = $access && ! $access['conflict'] ? $access['tier_id'] : 0;
 	$is_subscribed         = Jetpack_Memberships::is_current_user_subscribed();
 	$button_text           = get_submit_button_text( $data );
 	$show_subscriber_count = $data['show_subscribers_total'] && $data['subscribers_total'] && ! $is_subscribed;
@@ -1149,6 +1153,31 @@ function render_email( $block_content, array $parsed_block, $rendering_context )
 		$button_parsed_block,
 		$rendering_context
 	);
+}
+
+/**
+ * ActivityPub collects attachments from raw markup and enclosures independently of the rendered body.
+ *
+ * @since $$next-version$$
+ *
+ * @param array    $attachments Federated media.
+ * @param \WP_Post $post        Source post.
+ * @return array
+ */
+function filter_activitypub_attachments( $attachments, $post ) {
+	if ( ! $attachments || ! Content_Gate::is_gated( $post ) ) {
+		return $attachments;
+	}
+
+	$featured = get_the_post_thumbnail_url( $post, 'large' );
+	if ( $featured ) {
+		foreach ( $attachments as $attachment ) {
+			if ( is_array( $attachment ) && 'Image' === ( $attachment['type'] ?? null ) && $featured === ( $attachment['url'] ?? null ) ) {
+				return array( $attachment );
+			}
+		}
+	}
+	return array();
 }
 
 /**
@@ -1536,7 +1565,7 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 		$where   .= " AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} AS gated WHERE gated.post_id = {$wpdb->comments}.comment_post_ID AND ( $is_gated ) )";
 	}
 
-	// Pages and posts flagged before they got a Paywall slip past the meta, so check the posts behind the comments this feed shows.
+	// The SQL prefilter cannot see rules or unmarked Paywall blocks. Check access before returning comments.
 	$joins    = &get_comment_feed_joins();
 	$join     = $joins[ spl_object_id( $query ) ] ?? "JOIN {$wpdb->posts} ON ( {$wpdb->comments}.comment_post_ID = {$wpdb->posts}.ID )";
 	$group_by = $query->is_archive || $query->is_search ? "GROUP BY {$wpdb->comments}.comment_ID" : '';
