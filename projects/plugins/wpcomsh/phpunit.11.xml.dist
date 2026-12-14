@@ -91,6 +91,7 @@
 			<directory suffix=".php">storage</directory>
 			<directory suffix=".php">storefront</directory>
 			<directory suffix=".php">widgets</directory>
+			<directory suffix=".php">wpcom-fatal-error</directory>
 			<directory suffix=".php">wpcom-features</directory>
 			<directory suffix=".php">wpcom-marketplace</directory>
 			<directory suffix=".php">wpcom-migration-helpers</directory>
