@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Tracks: Keep a visitor's existing anonymous ID instead of replacing it, so WooCommerce shoppers are no longer counted as new visitors after placing an order.

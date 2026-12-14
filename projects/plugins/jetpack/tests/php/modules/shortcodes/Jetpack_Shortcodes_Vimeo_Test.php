@@ -20,10 +20,12 @@ require_once __DIR__ . '/trait.http-request-cache.php';
  * @covers ::jetpack_shortcode_get_vimeo_dimensions
  * @covers ::vimeo_shortcode
  * @covers ::vimeo_embed_to_shortcode
+ * @covers ::vimeo_link
  */
 #[CoversFunction( 'jetpack_shortcode_get_vimeo_dimensions' )]
 #[CoversFunction( 'jetpack_shortcode_get_vimeo_id' )]
 #[CoversFunction( 'vimeo_embed_to_shortcode' )]
+#[CoversFunction( 'vimeo_link' )]
 #[CoversFunction( 'vimeo_shortcode' )]
 class Jetpack_Shortcodes_Vimeo_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
@@ -249,6 +251,96 @@ class Jetpack_Shortcodes_Vimeo_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( $text_link, $mixed );
 		// phpcs:ignore Squiz.PHP.CommentedOutCode.Found
 		// $this->assertStringContainsString( $url_link, $mixed );
+	}
+
+	/**
+	 * Get text with a shortcode, and the text expected around its player.
+	 */
+	public static function get_comment_shortcode_data() {
+		return array(
+			'several spaces'          => array( 'Before [vimeo   141358] after', 'Before ', ' after' ),
+			'tab and newlines'        => array( "Before [vimeo\t\r\n141358] after", 'Before ', ' after' ),
+			'named id'                => array( 'Before [vimeo id=141358] after', 'Before ', ' after' ),
+			'after another shortcode' => array( '[vimeo foo] then [vimeo 141358]', '[vimeo foo] then ', '' ),
+			'after an unclosed one'   => array( '[vimeo foo [vimeo 141358]', '[vimeo foo ', '' ),
+		);
+	}
+
+	/**
+	 * Test that only the shortcode is replaced in comments.
+	 *
+	 * @dataProvider get_comment_shortcode_data
+	 *
+	 * @param string $content The comment text.
+	 * @param string $before  Text expected before the player.
+	 * @param string $after   Text expected after the player.
+	 */
+	#[DataProvider( 'get_comment_shortcode_data' )]
+	public function test_replace_shortcode_in_comments( $content, $before, $after ) {
+		$player = "\n" . vimeo_shortcode( array( 'id' => '141358' ) ) . "\n";
+
+		$this->assertSame( $before . $player . $after, vimeo_link( $content ) );
+	}
+
+	/**
+	 * Get text that has a shortcode opening but no complete shortcode.
+	 */
+	public static function get_incomplete_shortcode_data() {
+		return array(
+			'spaces'                  => array( '[vimeo' . str_repeat( ' ', 2000 ) . 'text' ),
+			'tabs'                    => array( '[vimeo' . str_repeat( "\t", 2000 ) . 'text' ),
+			'newlines'                => array( '[vimeo' . str_repeat( "\r\n", 1000 ) . 'text' ),
+			'ID in other text'        => array( '[vimeo foo] and [gallery 123]' ),
+			'ID in another shortcode' => array( '[vimeo foo [bar 123]' ),
+			'bracket in the title'    => array( '[vimeo title[0] 5]' ),
+		);
+	}
+
+	/**
+	 * Test that text without a complete shortcode is left alone.
+	 *
+	 * @dataProvider get_incomplete_shortcode_data
+	 *
+	 * @param string $content The comment text.
+	 */
+	#[DataProvider( 'get_incomplete_shortcode_data' )]
+	public function test_incomplete_shortcode_in_comments_is_unchanged( $content ) {
+		$this->assertSame( $content, $this->with_low_backtrack_limit( 'vimeo_link', $content ) );
+	}
+
+	/**
+	 * Test that an embed is still converted when it follows an incomplete one.
+	 */
+	public function test_embed_after_incomplete_embed_is_converted() {
+		$incomplete = '<iframe src="//player.vimeo.com/video/' . str_repeat( '1', 2000 ) . ' ';
+		$embed      = '<iframe src="//player.vimeo.com/video/81408697"></iframe>';
+
+		$this->assertSame(
+			$incomplete . '[vimeo 81408697]',
+			$this->with_low_backtrack_limit( 'vimeo_embed_to_shortcode', $incomplete . $embed )
+		);
+		$this->assertSame(
+			htmlspecialchars( $incomplete, ENT_NOQUOTES ) . '[vimeo 81408697]',
+			$this->with_low_backtrack_limit( 'vimeo_embed_to_shortcode', htmlspecialchars( $incomplete . $embed, ENT_NOQUOTES ) )
+		);
+	}
+
+	/**
+	 * Call a function with a low PCRE backtrack limit, then restore the limit.
+	 *
+	 * @param callable $callback The function to call.
+	 * @param string   $content  The text to pass to it.
+	 * @return string The function's return value.
+	 */
+	private function with_low_backtrack_limit( $callback, $content ) {
+		$limit = ini_set( 'pcre.backtrack_limit', '1000' );
+		$this->assertNotFalse( $limit );
+
+		try {
+			return $callback( $content );
+		} finally {
+			ini_set( 'pcre.backtrack_limit', $limit );
+		}
 	}
 
 	/**

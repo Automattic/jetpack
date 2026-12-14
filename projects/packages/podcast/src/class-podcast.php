@@ -17,7 +17,7 @@ use Automattic\Jetpack\Status\Host;
  */
 class Podcast {
 
-	const PACKAGE_VERSION = '2.2.9';
+	const PACKAGE_VERSION = '2.3.2';
 
 	/**
 	 * Whether the class has been initialized.
@@ -65,7 +65,7 @@ class Podcast {
 	/**
 	 * Add a thumbnail of each episode's own cover art (the episode block's, else the featured image) to posts the episode dashboard lists.
 	 *
-	 * @since $$next-version$$
+	 * @since 2.3.0
 	 *
 	 * @param \WP_REST_Response $response REST response.
 	 * @param \WP_Post          $post     Post object.

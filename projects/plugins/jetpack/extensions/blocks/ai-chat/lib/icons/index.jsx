@@ -1,4 +1,4 @@
-import { Path, Rect, SVG } from '@wordpress/components';
+import { Path, Rect, SVG } from '@wordpress/primitives';
 
 export const ThumbsUp = (
 	<SVG viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">

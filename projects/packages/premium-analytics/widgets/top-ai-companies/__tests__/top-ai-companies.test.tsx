@@ -13,6 +13,7 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { mockLeaderboardLayout } from '../../../tests/js/leaderboard-layout-test-utils';
 import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
 import { getMockRouteLinkUrl } from '../../../tests/js/route-test-utils';
 import TopAiCompanies from '../render';
@@ -58,6 +59,8 @@ const COMPANIES_RESPONSE = [
 	},
 ];
 
+const accessibleName = ( element: HTMLElement ) => element.getAttribute( 'aria-label' );
+
 function renderWidget( reportParams = getDefaultQueryParams( false, 'last-7-days' ) ) {
 	return render( <TopAiCompanies attributes={ { reportParams } } /> );
 }
@@ -93,13 +96,6 @@ describe( 'TopAiCompanies', () => {
 			screen.getByText( 'Blocked', { selector: 'span:not([data-visually-hidden])' } )
 		).toBeVisible();
 		expect( screen.getByText( '12' ) ).toBeVisible();
-		expect( mockApiFetch ).toHaveBeenCalledWith(
-			expect.objectContaining( {
-				path: expect.stringMatching(
-					/template=ai-companies.*table=raw|table=raw.*template=ai-companies/
-				),
-			} )
-		);
 	} );
 
 	it( "links a company's name to the page of its company_key, back to the AI tab, and not the unowned bots, the overflow or a key the page refuses", async () => {
@@ -296,34 +292,47 @@ describe( 'TopAiCompanies', () => {
 		).resolves.toBeInTheDocument();
 	} );
 
-	it( 'names the folded row by what it opens, and keeps the companies heading inside it', async () => {
+	it( 'folds the companies the tile has no room for, ahead of the ownerless bots, and opens the fold onto them', async () => {
 		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
-		mockApiFetch.mockResolvedValue(
-			Array.from( { length: 12 }, ( _, index ) => {
-				const count = { crawl_requests: String( 120 - index ), blocked: '0' };
-				return {
-					company_key: `company-${ index }`,
-					company: `Company ${ index }`,
-					...count,
-					bots: [ { bot_name: `Bot ${ index }`, bot_type: 'ai_training', ...count } ],
-				};
-			} )
-		);
+		const layout = mockLeaderboardLayout( 4 );
+		const toCompany = ( key: string, name: string, requests: number ) => {
+			const count = { crawl_requests: String( requests ), blocked: '0' };
+			return {
+				company_key: key,
+				company: name,
+				...count,
+				bots: [ { bot_name: `${ name } bot`, bot_type: 'ai_training', ...count } ],
+			};
+		};
+		mockApiFetch.mockResolvedValue( [
+			...Array.from( { length: 6 }, ( _, index ) =>
+				toCompany( `company-${ index }`, `Company ${ index }`, 120 - index )
+			),
+			toCompany( 'unknown', 'Unknown', 5 ),
+		] );
 
 		renderWidget();
 
 		await expect(
 			screen.findByRole( 'button', { name: 'View the other companies' } )
 		).resolves.toBeInTheDocument();
-		expect( screen.getByRole( 'button', { name: 'View the bots of Company 0' } ) ).toBeVisible();
+		expect( screen.getAllByRole( 'button', { name: /^View the / } ).map( accessibleName ) ).toEqual(
+			[
+				'View the bots of Company 0',
+				'View the bots of Company 1',
+				'View the other companies',
+				'View the bots of Unattributed',
+			]
+		);
 
 		await user.click( screen.getByRole( 'button', { name: 'View the other companies' } ) );
 
 		await expect(
-			screen.findByRole( 'button', { name: 'View the bots of Company 9' } )
+			screen.findByRole( 'button', { name: 'View the bots of Company 2' } )
 		).resolves.toBeInTheDocument();
 		expect( screen.getByText( 'Companies' ) ).toBeVisible();
 		expect( screen.queryByText( 'Bots' ) ).not.toBeInTheDocument();
+		layout.mockRestore();
 	} );
 
 	it( 'asks for a shorter period instead of a request the table refuses', () => {

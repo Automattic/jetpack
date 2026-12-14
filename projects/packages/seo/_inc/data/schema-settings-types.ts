@@ -4,6 +4,8 @@
 // by schema type for future types.
 // Written through the package's own route (`Schema_Settings_Controller`).
 
+import type { ShareImage } from './settings-types';
+
 export interface OrganizationSettings {
 	/** Display name override. Empty means "use the Site Title" (the placeholder default). */
 	name: string;
@@ -30,6 +32,8 @@ export interface PersonSettings {
 	description: string;
 	/** Social / authoritative profile URLs emitted as the Person's `sameAs`. */
 	sameAs: string[];
+	/** Media Library image override. Null means "use the Site Logo or Site Icon". */
+	image: ShareImage | null;
 }
 
 // Site-identity placeholders for the person fields WordPress has a source for.

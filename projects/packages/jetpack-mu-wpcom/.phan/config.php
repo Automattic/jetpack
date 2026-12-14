@@ -34,7 +34,11 @@ return make_phan_config(
 			'tests/php/common/fixtures/class-domain-mapping.php',
 		),
 		'exclude_file_regex'              => array(
+			// CI analyzes an unbuilt checkout, so the generated wp-build PHP is absent there.
+			// Exclude it locally too, or the `function_exists()` guards that reference it read as
+			// unused suppressions on a built checkout only.
 			'build/',
+			'vendor/automattic/jetpack-ads/build/widgets.php',
 		),
 		'parse_file_list'                 => array(
 			// Reference files to handle code checking for stuff from Jetpack-the-plugin or other in-monorepo plugins.

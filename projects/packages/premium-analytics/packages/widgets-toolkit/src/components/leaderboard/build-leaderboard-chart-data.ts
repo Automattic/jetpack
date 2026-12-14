@@ -74,6 +74,11 @@ export type LeaderboardRowInput = {
 	 * Whether the children carry comparison values.
 	 */
 	childrenHaveComparison?: boolean;
+	/**
+	 * Keeps the row when others are folded for lack of room, after them, unless keeping it would
+	 * leave no other row, when it folds in too.
+	 */
+	pinned?: 'end';
 };
 
 /**
@@ -169,5 +174,6 @@ export function buildLeaderboardChartData(
 		currentValue: row.value,
 		previousValue: row.previousValue,
 		figures: row.figures,
+		pinned: row.pinned,
 	} ) );
 }

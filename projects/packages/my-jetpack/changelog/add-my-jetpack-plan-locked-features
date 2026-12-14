@@ -1,4 +1,0 @@
-Significance: minor
-Type: changed
-
-Features: On a host that sells its own plans, show a feature the plan lacks with its control disabled and an Upgrade link beside it.

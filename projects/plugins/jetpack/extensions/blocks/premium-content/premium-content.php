@@ -158,7 +158,9 @@ function add_paid_content_post_meta( int $post_id, WP_Post $post ) {
 		return;
 	}
 
-	$contains_paid_content = has_block( 'premium-content/container', $post );
+	require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+
+	$contains_paid_content = \Jetpack_Memberships::post_has_block( 'premium-content/container', $post );
 	if ( $contains_paid_content ) {
 		update_post_meta(
 			$post_id,

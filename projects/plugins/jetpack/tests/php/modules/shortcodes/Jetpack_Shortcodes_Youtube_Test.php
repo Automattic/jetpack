@@ -12,6 +12,7 @@ require_once __DIR__ . '/trait.http-request-cache.php';
  * @covers ::jetpack_youtube_id
  * @covers ::jetpack_youtube_shortcode
  * @covers ::wpcom_youtube_get_regex
+ * @covers ::jetpack_fix_youtube_shortcode_display_filter
  */
 #[CoversFunction( 'jetpack_shortcode_youtube_args' )]
 #[CoversFunction( 'jetpack_shortcode_youtube_dimensions' )]
@@ -19,6 +20,7 @@ require_once __DIR__ . '/trait.http-request-cache.php';
 #[CoversFunction( 'jetpack_youtube_id' )]
 #[CoversFunction( 'jetpack_youtube_shortcode' )]
 #[CoversFunction( 'wpcom_youtube_get_regex' )]
+#[CoversFunction( 'jetpack_fix_youtube_shortcode_display_filter' )]
 class Jetpack_Shortcodes_Youtube_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 	use Automattic\Jetpack\Tests\HttpRequestCacheTrait;
@@ -37,6 +39,7 @@ class Jetpack_Shortcodes_Youtube_Test extends WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		unset( $GLOBALS['content_width'] );
+		ini_restore( 'pcre.backtrack_limit' );
 		parent::tear_down();
 	}
 
@@ -235,6 +238,20 @@ class Jetpack_Shortcodes_Youtube_Test extends WP_UnitTestCase {
 				),
 				array( 'foo' => 'inquery' ),
 			),
+			'non_scalar_values'                => array(
+				array(
+					'query'    => 'foo=baz&list[]=one&nested[a][b]=two',
+					'fragment' => 'add=another&there[]=more',
+				),
+				array(
+					'foo' => 'baz',
+					'add' => 'another',
+				),
+			),
+			'only_non_scalar_values'           => array(
+				array( 'query' => 'foo[]=baz' ),
+				array(),
+			),
 		);
 	}
 
@@ -414,5 +431,94 @@ class Jetpack_Shortcodes_Youtube_Test extends WP_UnitTestCase {
 			$provider_url,
 			'https://www.youtube.com/oembed?url=' . rawurlencode( $expected )
 		);
+	}
+
+	/**
+	 * Gets YouTube URLs with scalar and non-scalar query args.
+	 *
+	 * @return array[] The test data.
+	 */
+	public static function get_youtube_query_arg_urls() {
+		$video = 'https://www.youtube.com/watch?v=SVRiktFlWxI';
+
+		return array(
+			'valid wmode and theme' => array( $video . '&wmode=Opaque&theme=light', array( '/embed/SVRiktFlWxI?', 'wmode=Opaque', 'theme=light' ) ),
+			'non-scalar wmode'      => array( $video . '&wmode[]=opaque', array( '/embed/SVRiktFlWxI?', 'wmode=transparent' ) ),
+			'encoded brackets'      => array( $video . '&wmode%5B%5D=opaque', array( '/embed/SVRiktFlWxI?', 'wmode=transparent' ) ),
+			'non-scalar theme'      => array( $video . '&theme[]=light', array( '/embed/SVRiktFlWxI?' ), array( 'theme' ) ),
+			'non-scalar in hash'    => array( $video . '#wmode[]=opaque', array( '/embed/SVRiktFlWxI?', 'wmode=transparent' ) ),
+			'non-scalar list'       => array( $video . '&list[]=PL56C3506BBE979C1B', array( '/embed/SVRiktFlWxI?' ), array( 'listType' ) ),
+			'non-scalar v and list' => array( 'https://www.youtube.com/watch?v[]=SVRiktFlWxI&list=PL56C3506BBE979C1B', array( 'youtube.com/embed?', 'list=PL56C3506BBE979C1B' ) ),
+			'only non-scalar v'     => array( 'https://www.youtube.com/watch?v[]=SVRiktFlWxI', array( '<!--YouTube Error: bad URL entered-->' ), array( '<iframe' ) ),
+			'no usable id'          => array( 'https://www.youtube.com/watch?v[]=SVRiktFlWxI&rel=0', array( '<!--YouTube Error: bad URL entered-->' ), array( '<iframe' ) ),
+		);
+	}
+
+	/**
+	 * Test that jetpack_youtube_id() uses scalar query args and ignores others.
+	 *
+	 * @dataProvider get_youtube_query_arg_urls
+	 *
+	 * @param string   $url      The YouTube URL.
+	 * @param string[] $expected Strings the output contains.
+	 * @param string[] $missing  Strings the output doesn't contain.
+	 */
+	#[DataProvider( 'get_youtube_query_arg_urls' )]
+	public function test_youtube_id_query_args( $url, $expected, $missing = array() ) {
+		$output = jetpack_youtube_id( $url );
+
+		foreach ( $expected as $string ) {
+			$this->assertStringContainsString( $string, $output );
+		}
+		foreach ( $missing as $string ) {
+			$this->assertStringNotContainsString( $string, $output );
+		}
+	}
+
+	/**
+	 * Gets content with [youtube=] shortcodes, and the expected result.
+	 *
+	 * @return array[] The test data.
+	 */
+	public static function get_youtube_equals_shortcodes() {
+		return array(
+			'one'                     => array( '[youtube=https://youtu.be/abc]', '[youtube https://youtu.be/abc]' ),
+			'two'                     => array( 'a [youtube=x] b [youtube=y]', 'a [youtube x] b [youtube y]' ),
+			'unclosed one before'     => array( '[youtube=a [youtube=b]', '[youtube a [youtube=b]' ),
+			'no bracket on that line' => array( "[youtube=a\n[youtube=b]", "[youtube=a\n[youtube b]" ),
+		);
+	}
+
+	/**
+	 * Test that [youtube=] shortcodes get a space instead of the equals sign.
+	 *
+	 * @dataProvider get_youtube_equals_shortcodes
+	 *
+	 * @param string $content  The content.
+	 * @param string $expected The expected content.
+	 */
+	#[DataProvider( 'get_youtube_equals_shortcodes' )]
+	public function test_fix_youtube_shortcode_display_filter( $content, $expected ) {
+		$this->assertSame( $expected, jetpack_fix_youtube_shortcode_display_filter( $content ) );
+	}
+
+	/**
+	 * Test that a long run of unclosed [youtube= is scanned once, so a low backtrack limit isn't reached.
+	 */
+	public function test_fix_youtube_shortcode_display_filter_long_unclosed_run() {
+		ini_set( 'pcre.backtrack_limit', '1000' );
+		$content = str_repeat( '[youtube=', 2000 ) . "\n]";
+
+		$this->assertSame( $content, jetpack_fix_youtube_shortcode_display_filter( $content ) );
+		$this->assertSame( PREG_NO_ERROR, preg_last_error() );
+	}
+
+	/**
+	 * Test that the content is kept when the pattern fails.
+	 */
+	public function test_fix_youtube_shortcode_display_filter_keeps_content_on_pcre_error() {
+		ini_set( 'pcre.backtrack_limit', '1' );
+
+		$this->assertSame( '[youtube=a]', jetpack_fix_youtube_shortcode_display_filter( '[youtube=a]' ) );
 	}
 }

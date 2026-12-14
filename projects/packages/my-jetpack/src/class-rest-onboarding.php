@@ -124,7 +124,7 @@ class REST_Onboarding {
 	/**
 	 * Forget the defaults the wizard held back, once the features step has applied the user's switches.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 *
 	 * @return \WP_REST_Response
 	 */

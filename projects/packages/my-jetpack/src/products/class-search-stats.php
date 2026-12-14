@@ -47,10 +47,10 @@ class Search_Stats {
 	/**
 	 * Get stats from the WordPress.com API for the current blog ID.
 	 *
-	 * @deprecated $$next-version$$ The post type breakdown is always counted locally.
+	 * @deprecated 6.22.0 The post type breakdown is always counted locally.
 	 */
 	public function get_stats_from_wpcom() {
-		_deprecated_function( __METHOD__, 'package-$$next-version$$' );
+		_deprecated_function( __METHOD__, 'package-6.22.0' );
 
 		$blog_id = Jetpack_Options::get_option( 'id' );
 
@@ -72,10 +72,10 @@ class Search_Stats {
 	/**
 	 * Queue querying the post type breakdown from WordPress.com API for the current blog ID.
 	 *
-	 * @deprecated $$next-version$$ The post type breakdown is always counted locally.
+	 * @deprecated 6.22.0 The post type breakdown is always counted locally.
 	 */
 	public function queue_post_count_query_from_wpcom() {
-		_deprecated_function( __METHOD__, 'package-$$next-version$$' );
+		_deprecated_function( __METHOD__, 'package-6.22.0' );
 
 		$blog_id = Jetpack_Options::get_option( 'id' );
 

@@ -8,7 +8,6 @@ import {
 } from '@jetpack-premium-analytics/data';
 import {
 	Leaderboard,
-	WIDGET_ROW_LIMIT,
 	WidgetRoot,
 	aiCompaniesCsvExporter,
 	describeError,
@@ -23,7 +22,7 @@ import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
-import { OTHER_COMPANIES_ID, buildCompanyRows } from './build-company-rows';
+import { OTHER_COMPANIES_ID, buildCompanyRows, buildOtherCompaniesRow } from './build-company-rows';
 import styles from './style.module.css';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 import type { ComponentProps } from 'react';
@@ -59,7 +58,7 @@ function TopAiCompaniesInner() {
 	const companies = isRangeTooLong ? undefined : comparisonRows?.rows;
 	const linkSearch = useWidgetNavigationSearch();
 	const rows = useMemo(
-		() => buildCompanyRows( companies ?? [], WIDGET_ROW_LIMIT, linkSearch ),
+		() => buildCompanyRows( companies ?? [], linkSearch ),
 		[ companies, linkSearch ]
 	);
 
@@ -125,6 +124,7 @@ function TopAiCompaniesInner() {
 				}
 				columns={ columns }
 				drillDown={ drillDown }
+				overflowRow={ buildOtherCompaniesRow }
 			/>
 		</div>
 	);

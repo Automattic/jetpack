@@ -392,6 +392,114 @@ class Functions_OpenGraph_Test extends Jetpack_Attachment_TestCase {
 	}
 
 	/**
+	 * Truncating a long description must not leave half an HTML entity, and the text stays encoded.
+	 */
+	public function test_jetpack_og_tags_truncation_does_not_split_entity() {
+		// The apostrophe becomes "&#8217;" and its start lands just before the 197-character cut.
+		$post_id = self::factory()->post->create(
+			array(
+				'post_content' => str_repeat( 'abcdefgh ', 21 ) . "abcd's more words follow here.",
+				'post_excerpt' => '',
+			)
+		);
+		$this->go_to( get_permalink( $post_id ) );
+
+		$description = '';
+		$capture     = function ( $tags ) use ( &$description ) {
+			$description = $tags['og:description'];
+			return $tags;
+		};
+		add_filter( 'jetpack_open_graph_tags', $capture, 99 );
+		$output = $this->get_og_output();
+		remove_filter( 'jetpack_open_graph_tags', $capture, 99 );
+
+		$this->assertStringEndsWith( 'abcd…', $description );
+		$this->assertStringNotContainsString( '&', $description );
+		$this->assertStringNotContainsString( '&amp;#', $output );
+	}
+
+	/**
+	 * Where WordPress counts characters instead of words, it can split an entity before we shorten the text.
+	 *
+	 * @dataProvider wp_trim_words_suffix_provider
+	 * @param string $suffix What WordPress adds to shortened text.
+	 */
+	#[DataProvider( 'wp_trim_words_suffix_provider' )]
+	public function test_jetpack_og_get_description_drops_entity_split_by_wordpress( $suffix ) {
+		global $wp_locale;
+
+		$translate = function ( $translation, $text ) use ( $suffix ) {
+			return '&hellip;' === $text ? $suffix : $translation;
+		};
+
+		$word_count_type            = $wp_locale->word_count_type;
+		$wp_locale->word_count_type = 'characters_excluding_spaces';
+		add_filter( 'gettext', $translate, 10, 2 );
+
+		$description = '';
+		try {
+			$description = jetpack_og_get_description( "it's " . str_repeat( 'あ', 41 ) . "'" . str_repeat( 'い', 40 ) );
+		} finally {
+			remove_filter( 'gettext', $translate, 10 );
+			$wp_locale->word_count_type = $word_count_type;
+		}
+
+		$this->assertSame( 'it&#8217;s ' . str_repeat( 'あ', 41 ) . $suffix, $description );
+	}
+
+	/**
+	 * Suffixes used by WordPress translations.
+	 *
+	 * @return array<string, string[]>
+	 */
+	public static function wp_trim_words_suffix_provider() {
+		return array(
+			'default'             => array( '&hellip;' ),
+			'Traditional Chinese' => array( '...' ),
+		);
+	}
+
+	/**
+	 * Long and short descriptions both reach the filter with entities still encoded.
+	 */
+	public function test_jetpack_og_tags_description_stays_encoded() {
+		$long_id  = self::factory()->post->create(
+			array(
+				'post_content' => '&lt;b&gt; it&#8217;s ' . str_repeat( 'abcdefgh ', 30 ),
+				'post_excerpt' => '',
+			)
+		);
+		$short_id = self::factory()->post->create(
+			array(
+				'post_content' => '&lt;b&gt; it&#8217;s short',
+				'post_excerpt' => '',
+			)
+		);
+
+		$description = '';
+		$capture     = function ( $tags ) use ( &$description ) {
+			$description = $tags['og:description'];
+			return $tags;
+		};
+		add_filter( 'jetpack_open_graph_tags', $capture, 99 );
+
+		$this->go_to( get_permalink( $long_id ) );
+		$this->get_og_output();
+		$long = $description;
+
+		$this->go_to( get_permalink( $short_id ) );
+		$this->get_og_output();
+		$short = $description;
+
+		remove_filter( 'jetpack_open_graph_tags', $capture, 99 );
+
+		$this->assertStringStartsWith( '&lt;b&gt; it&#8217;s abcdefgh', $long );
+		$this->assertStringEndsWith( '…', $long );
+		$this->assertStringContainsString( '&lt;b&gt;', $short );
+		$this->assertStringContainsString( '&#8217;', $short );
+	}
+
+	/**
 	 * A paywalled post describes itself with the teaser the front end publishes.
 	 */
 	public function test_jetpack_og_tags_uses_the_paywall_teaser() {

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Podcast Episode block: Show the linked title, author link, soundbites, alternate files, people, and metadata links in the editor preview to match the front end, and omit empty people lists.

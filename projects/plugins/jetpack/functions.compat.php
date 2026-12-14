@@ -38,6 +38,7 @@ function jetpack_get_youtube_id( $url ) {
 	}
 
 	parse_str( $url['query'], $qargs );
+	$qargs = array_filter( $qargs, 'is_string' );
 
 	if ( ! isset( $qargs['v'] ) && ! isset( $qargs['list'] ) ) {
 		return false;
@@ -48,7 +49,7 @@ function jetpack_get_youtube_id( $url ) {
 	}
 
 	if ( empty( $id ) ) {
-		$id = preg_replace( '|[^_a-z0-9-]|i', '', $qargs['v'] );
+		$id = preg_replace( '|[^_a-z0-9-]|i', '', $qargs['v'] ?? '' );
 	}
 
 	return $id;

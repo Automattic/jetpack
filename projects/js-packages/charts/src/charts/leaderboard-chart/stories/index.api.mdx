@@ -59,7 +59,7 @@ interface LeaderboardEntry {
 	onClick?: ( event: MouseEvent ) => void; // Optional. Makes the whole row an interactive button (click + keyboard); the consumer supplies the action.
 	ariaLabel?: string;          // Optional. Accessible name for the row button when onClick is set; use for image-only JSX labels.
 	hasInteractiveLabel?: boolean; // Optional. The label holds its own link or button; the row button moves behind the row. When true, onClick and ariaLabel are required.
-	pinned?: 'end';              // Optional. With fitRows, keeps the row when others are hidden, after them and after the overflow row. Hidden only when the overflow row and the pinned rows do not fit together.
+	pinned?: 'end';              // Optional. With fitRows, keeps the row when others are hidden, after them and after the overflow row. Folds into the overflow row, and is handed to `getOverflowEntry`, when keeping it would leave no other row in view.
 }
 ```
 

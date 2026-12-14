@@ -425,7 +425,7 @@ class Admin_UI {
 				'subtitle' => self::shell_header_subtitle(),
 			),
 			'capability'   => 'manage_options',
-			'handles'      => array( 'jetpack-videopress-dashboard-shell', Admin_Menu::DESIGN_TOKENS_HANDLE, 'jetpack-script-data', 'wp-jp-i18n-loader' ),
+			'handles'      => array( 'jetpack-videopress-dashboard-shell', 'jetpack-script-data', 'wp-jp-i18n-loader' ),
 			'data'         => array( Initial_State::class, 'get_script' ),
 			'load'         => array( __CLASS__, 'load_as_admin_shell_guest' ),
 		);

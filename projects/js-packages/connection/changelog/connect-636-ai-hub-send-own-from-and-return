@@ -1,4 +1,0 @@
-Significance: patch
-Type: added
-
-Add jetpack_ai_hub_mcp, jetpack_ai_hub_notice_user, jetpack_ai_hub_notice_site and jetpack_ai_hub_notice_reconnect to CONNECTION_FROM.

@@ -112,12 +112,17 @@ class WPCOM_REST_API_V2_Endpoint_Send_Email_Preview extends WP_REST_Controller {
 	 * @return WP_REST_Response|WP_Error Response object on success, or WP_Error object on failure.
 	 */
 	public function send_email_preview( $request ) {
-		$post_id = $request['id'];
-		$post    = get_post( $post_id );
+		$post_id = (int) $request['id'];
+		// get_post() falls back to the global post for an empty ID.
+		$post = $post_id > 0 ? get_post( $post_id ) : null;
 
 		// Return error if the post cannot be retrieved
 		if ( is_wp_error( $post ) ) {
 			return $post;
+		}
+
+		if ( ! $post ) {
+			return new WP_Error( 'rest_post_invalid_id', __( 'Invalid post ID.', 'jetpack' ), array( 'status' => 404 ) );
 		}
 
 		// Check if the user's email is verified

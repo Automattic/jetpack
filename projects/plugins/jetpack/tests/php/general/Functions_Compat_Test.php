@@ -1,6 +1,7 @@
 <?php
 
 use PHPUnit\Framework\Attributes\CoversFunction;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * @covers ::jetpack_get_youtube_id
@@ -210,5 +211,28 @@ class Functions_Compat_Test extends WP_UnitTestCase {
 		$youtube_id = jetpack_get_youtube_id( 'https://www.youtube.com/live/VIDEO_ID?si=SHARE_ID' );
 
 		$this->assertEquals( 'VIDEO_ID', $youtube_id );
+	}
+
+	/**
+	 * @dataProvider provide_youtube_array_query_urls
+	 *
+	 * @param string       $url      YouTube URL.
+	 * @param string|false $expected Expected ID.
+	 */
+	#[DataProvider( 'provide_youtube_array_query_urls' )]
+	public function test_jetpack_get_youtube_id_ignores_array_query_values( $url, $expected ) {
+		$this->assertSame( $expected, jetpack_get_youtube_id( $url ) );
+	}
+
+	/**
+	 * Data provider for test_jetpack_get_youtube_id_ignores_array_query_values.
+	 *
+	 * @return array
+	 */
+	public static function provide_youtube_array_query_urls() {
+		return array(
+			'array list with valid v' => array( 'https://www.youtube.com/watch?v=snAvGxz7D04&list[]=PL56C3506BBE979C1B', 'snAvGxz7D04' ),
+			'array v alone'           => array( 'https://www.youtube.com/watch?v[]=snAvGxz7D04', false ),
+		);
 	}
 } // end class
