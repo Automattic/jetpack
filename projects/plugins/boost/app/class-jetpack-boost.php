@@ -145,7 +145,7 @@ class Jetpack_Boost {
 
 		My_Jetpack_Initializer::init();
 
-		// Removing Boost can turn Activity Log back on if another plugin can't read its activation flag.
+		// Another plugin may have loaded an older Jetpack_Options that can't read Activity Log's flag, so this would turn Activity Log back on.
 		if ( ! doing_action( 'uninstall_' . JETPACK_BOOST_PLUGIN_BASE ) ) {
 			Jetpack_Activity_Log::initialize();
 		}
