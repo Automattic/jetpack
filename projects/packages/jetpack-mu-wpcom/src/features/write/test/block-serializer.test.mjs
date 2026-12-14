@@ -146,8 +146,23 @@ describe( 'DOM normalization and serialization', () => {
 			assert.equal( content.innerHTML, beforeHtml );
 			assert.equal(
 				saved,
-				'<!-- wp:paragraph -->\n<p><strong>bold</strong></p>\n<!-- /wp:paragraph -->\n\n' +
+				'<pre><strong>bold</strong></pre>\n\n' +
 					'<!-- wp:paragraph -->\n<p>&lt;img src="x" data-probe="1"&gt;</p>\n<!-- /wp:paragraph -->'
+			);
+		} );
+
+		it( 'keeps tables and preformatted text as freeform HTML, including inside containers', () => {
+			const content = render(
+				'<p>intro</p>' +
+					'<figure class="wp-block-table"><table><tbody><tr><td>A1</td><td>&lt;b&gt;B1<figure><iframe src="https://untrusted.example/"></iframe></figure></td></tr></tbody></table></figure>' +
+					'<div class="x"><pre>line one\nline two</pre></div>'
+			);
+
+			assert.equal(
+				convertToBlocks( content, helpers ),
+				'<!-- wp:paragraph -->\n<p>intro</p>\n<!-- /wp:paragraph -->\n\n' +
+					'<figure class="wp-block-table"><table><tbody><tr><td>A1</td><td>&lt;b&gt;B1<figure></figure></td></tr></tbody></table></figure>\n\n' +
+					'<pre>line one\nline two</pre>'
 			);
 		} );
 
@@ -254,6 +269,17 @@ describe( 'DOM normalization and serialization', () => {
 			assert.equal(
 				convertToBlocks( content, helpers ),
 				'<!-- wp:paragraph {"align":"center"} -->\n<p style="text-align:center">Hello <strong>world</strong> and <span style="text-decoration: underline;">more</span> <mark class="has-inline-color" style="background-color:rgba(0, 0, 0, 0);color:#d63638">red</mark></p>\n<!-- /wp:paragraph -->'
+			);
+		} );
+
+		it( 'keeps colors nested inside another color as spans instead of unwrapping or nesting marks', () => {
+			const content = render(
+				'<p><span style="color: rgb(214, 54, 56);">red <span style="color: rgb(26, 26, 26);">default</span> <span style="color: rgb(0, 0, 255);">blue</span></span></p>'
+			);
+
+			assert.equal(
+				convertToBlocks( content, helpers ),
+				'<!-- wp:paragraph -->\n<p><mark class="has-inline-color" style="background-color:rgba(0, 0, 0, 0);color:#d63638">red <span style="color: rgb(26, 26, 26);">default</span> <span style="color: rgb(0, 0, 255);">blue</span></mark></p>\n<!-- /wp:paragraph -->'
 			);
 		} );
 

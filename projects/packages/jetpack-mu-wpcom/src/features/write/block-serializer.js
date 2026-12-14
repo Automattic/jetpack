@@ -130,7 +130,7 @@ export function wrapOrphanNodes( content ) {
 }
 
 /**
- * Normalize inline color markup (font/mark/span) to Gutenberg <mark> format.
+ * Normalize inline color markup (font/mark/span) to Gutenberg <mark> format. A color nested in another stays a span, so it keeps its own color and no <mark> nests in a <mark> (the load-time mark-to-span regex stops at the first </mark>).
  *
  * @param {HTMLElement} container - Container to normalize in place.
  * @param {Function}    rgbToHex  - RGB-to-hex color converter.
@@ -153,6 +153,7 @@ export function normalizeColorMarkup( container, rgbToHex ) {
 	container.querySelectorAll( 'span' ).forEach( span => {
 		const color = span.style.color;
 		if ( ! color ) return;
+		if ( span.parentElement?.closest( 'mark.has-inline-color' ) ) return;
 		if ( color === '#1a1a1a' || color === 'rgb(26, 26, 26)' ) {
 			span.replaceWith( ...span.childNodes );
 			return;
@@ -260,7 +261,7 @@ export function convertToBlocks( source, helpers ) {
 
 	tmp.querySelectorAll( NON_CONTENT_SELECTOR ).forEach( el => el.remove() );
 	tmp.querySelectorAll( 'iframe' ).forEach( iframe => {
-		if ( ! iframe.closest( 'figure' ) ) iframe.remove();
+		if ( ! iframe.closest( 'figure' ) || iframe.closest( 'table, pre' ) ) iframe.remove();
 	} );
 
 	normalizeColorMarkup( tmp, rgbToHex );
@@ -436,6 +437,9 @@ export function convertToBlocks( source, helpers ) {
 				blocks.push(
 					'<!-- wp:separator -->\n<hr class="wp-block-separator has-alpha-channel-opacity"/>\n<!-- /wp:separator -->'
 				);
+			} else if ( tag === 'table' || tag === 'pre' || node.querySelector( ':scope > table' ) ) {
+				// No table/pre block in Write: save as freeform HTML (outerHTML re-escapes text, iframes dropped above).
+				blocks.push( wrapHtml( node.outerHTML, inlineWrappers ) );
 			} else if ( hasBlockDescendant( node ) ) {
 				// Emit child blocks separately; carry non-block inline wrappers (e.g. <a>) down into them.
 				const nextWrappers = isBlock ? inlineWrappers : [ ...inlineWrappers, node ];
