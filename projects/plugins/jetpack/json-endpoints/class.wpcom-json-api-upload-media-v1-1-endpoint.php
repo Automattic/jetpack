@@ -9,6 +9,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
+require_once dirname( __DIR__ ) . '/_inc/lib/class-jetpack-upload-limits.php';
+
 new WPCOM_JSON_API_Upload_Media_v1_1_Endpoint(
 	array(
 		'description'                => 'Upload a new piece of media.',
@@ -251,9 +253,7 @@ class WPCOM_JSON_API_Upload_Media_v1_1_Endpoint extends WPCOM_JSON_API_Endpoint 
 	/**
 	 * Determine if uploaded file exceeds space quota on multisite.
 	 *
-	 * This is a copy of the core function with added functionality, synced
-	 * with this with WP_REST_Attachments_Controller::check_upload_size()
-	 * to allow for specifying a better error message.
+	 * If so, sets `$file['error']` to `code|message`, which rewrite_generic_upload_error() splits.
 	 *
 	 * @param array $file $_FILES array for a given file.
 	 * @return array Maybe extended with an error message.
@@ -277,26 +277,9 @@ class WPCOM_JSON_API_Upload_Media_v1_1_Endpoint extends WPCOM_JSON_API_Endpoint 
 			return $file;
 		}
 
-		$space_left = get_upload_space_available();
-
-		$file_size = filesize( $file['tmp_name'] );
-		if ( $space_left < $file_size ) {
-			/* translators: %s: Required disk space in kilobytes. */
-			$file['error'] = 'rest_upload_limited_space|' . sprintf( __( 'Not enough space to upload. %s KB needed.', 'default' ), number_format( ( $file_size - $space_left ) / KB_IN_BYTES ) ); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
-		}
-
-		$max_upload_size = KB_IN_BYTES * get_site_option( 'fileupload_maxk', 1500 );
-		if ( defined( 'IS_WPCOM' ) && IS_WPCOM && defined( 'WPCOM_MAX_UPLOAD_FILE_SIZE' ) ) {
-			$max_upload_size = WPCOM_MAX_UPLOAD_FILE_SIZE;
-		}
-
-		if ( $file_size > $max_upload_size ) {
-			/* translators: %s: Maximum allowed file size in kilobytes. */
-			$file['error'] = 'rest_upload_file_too_big|' . sprintf( __( 'This file is too big. Files must be less than %s KB in size.', 'jetpack' ), $max_upload_size / KB_IN_BYTES );
-		}
-
-		if ( upload_is_user_over_quota( false ) ) {
-			$file['error'] = 'rest_upload_user_quota_exceeded|' . __( 'You have used your space quota. Please delete files before uploading.', 'default' ); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+		$upload_check = Jetpack_Upload_Limits::check_upload_allowed( filesize( $file['tmp_name'] ) );
+		if ( is_wp_error( $upload_check ) ) {
+			$file['error'] = $upload_check->get_error_code() . '|' . $upload_check->get_error_message();
 		}
 
 		return $file;

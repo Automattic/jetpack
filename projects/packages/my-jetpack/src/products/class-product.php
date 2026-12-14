@@ -154,7 +154,7 @@ abstract class Product {
 	/**
 	 * Whether the product's module runs without a connected owner, even though some of its features need one.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.23.0
 	 *
 	 * @var bool
 	 */
@@ -968,7 +968,7 @@ abstract class Product {
 	/**
 	 * Gets the status the product would have with a connected owner, for products that run without one.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.23.0
 	 *
 	 * @return string|null Null for products that need an owner to run.
 	 */

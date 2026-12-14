@@ -1,12 +1,14 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Route } from '@playwright/test';
 import {
 	announcements,
 	installA11yProbe,
+	mainHeading,
 	resetA11yProbe,
 } from '../../helpers/admin-shell-a11y-helper';
 import {
 	installShellProbe,
 	member,
+	menuLink,
 	openMember,
 	shellEvents,
 	switchTo,
@@ -35,6 +37,9 @@ async function switchForms( page: Page, active: boolean ): Promise< void > {
 	}, active );
 	expect( ok, `Forms switched ${ active ? 'on' : 'off' }` ).toBe( true );
 }
+
+const isFeatureCheck = ( url: URL ) =>
+	url.searchParams.get( 'action' ) === 'jetpack_admin_shell_feature';
 
 const panel = ( page: Page ) =>
 	page.locator( `[data-shell-page="${ FORMS }"][data-shell-state="off"]` );
@@ -94,6 +99,38 @@ test.describe( 'Admin shell: a page whose feature was switched off', () => {
 			.slice( before )
 			.filter( event => event.type.endsWith( 'page-shown' ) );
 		expect( shown, 'Forms is not reported shown while the card covers it' ).toEqual( [] );
+	} );
+
+	test( 'a switch back to a booted page focuses and announces it before its check comes back', async ( {
+		page,
+	} ) => {
+		await openMember( page, MJ );
+		await switchTo( page, FORMS );
+		await switchTo( page, MJ );
+		const held: Route[] = [];
+		await page.route( isFeatureCheck, route => void held.push( route ) );
+		await resetA11yProbe( page );
+
+		await withinDocument( page, 'switching to Forms with its check held', async () => {
+			await menuLink( page, FORMS ).click();
+			await expect.poll( () => held.length, 'the feature check is out' ).toBeGreaterThan( 0 );
+			// Both within the shell's 5-second check timeout, which would otherwise fail the held check open.
+			await Promise.all( [
+				expect( mainHeading( page, FORMS ) ).toBeFocused( { timeout: 3000 } ),
+				expect
+					.poll( () => announcements( page ), {
+						message: 'the page title is announced',
+						timeout: 3000,
+					} )
+					.toContainEqual(
+						expect.objectContaining( { text: expect.stringContaining( member( FORMS ).title ) } )
+					),
+			] );
+			await Promise.all( held.map( route => route.continue() ) );
+			await page.unroute( isFeatureCheck );
+			await waitForShown( page, FORMS );
+		} );
+		await expect( panel( page ) ).toHaveCount( 0 );
 	} );
 
 	test( 'Turn on in the card brings the page back', async ( { page } ) => {

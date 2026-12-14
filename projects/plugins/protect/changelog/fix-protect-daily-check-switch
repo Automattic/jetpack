@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Fix the daily vulnerability check switch so it shows the correct state and saves changes.

@@ -14,22 +14,27 @@ fi
 
 shopt -s nullglob
 
-for p in projects/*/*/composer.json; do
-	SLUG=${p#projects/}
-	SLUG=${SLUG%/composer.json}
-
-	TS=$EPOCHSECONDS
-	OLDEST=
-	for CE in projects/$SLUG/changelog/*; do
-		FTS=$(git log -1 --format='%ct' "$CE")
-		if [[ -n "$FTS" && $FTS -lt $TS ]]; then
-			TS=$FTS
-			OLDEST=${CE##*/}
-		fi
-	done
-
-	AGE=$(( ( $EPOCHSECONDS - $TS ) / 86400 ))
-	if [[ $AGE -ge $TESTAGE ]]; then
-		echo "* $SLUG has change entries from $AGE days ago (e.g. $OLDEST)"
-	fi
+declare -A PENDING TS OLDEST
+for CE in projects/*/*/changelog/*; do
+	PENDING["$CE"]=1
 done
+
+# History is newest first, so the last of a project's entries is its oldest.
+while [[ ${#PENDING[@]} -gt 0 ]] && IFS= read -r LINE; do
+	if [[ "$LINE" == @* ]]; then
+		CT=${LINE#@}
+	elif [[ -n "$LINE" && -n "${PENDING["$LINE"]}" ]]; then
+		unset -v 'PENDING[$LINE]'
+		SLUG=${LINE#projects/}
+		SLUG=${SLUG%/changelog/*}
+		TS["$SLUG"]=$CT
+		OLDEST["$SLUG"]=${LINE##*/}
+	fi
+done < <( git log --format='@%ct' --name-only -- 'projects/*/*/changelog/*' )
+
+for SLUG in "${!TS[@]}"; do
+	AGE=$(( ( EPOCHSECONDS - TS["$SLUG"] ) / 86400 ))
+	if [[ $AGE -ge $TESTAGE ]]; then
+		echo "* $SLUG has change entries from $AGE days ago (e.g. ${OLDEST["$SLUG"]})"
+	fi
+done | sort
