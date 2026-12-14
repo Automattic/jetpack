@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: Admin shell e2e: check that focus does not wait on the feature check.
+
+

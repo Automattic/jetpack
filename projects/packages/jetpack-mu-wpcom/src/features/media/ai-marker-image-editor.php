@@ -52,7 +52,7 @@ function jetpack_wpcom_ai_marker_tool_path( $tool ) {
 	/**
 	 * Filters the path of exiftool or c2patool. Return '' to skip that tool.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 *
 	 * @param string $path The tool's path, or '' when the host has none.
 	 * @param string $tool 'exiftool' or 'c2patool'.
