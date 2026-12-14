@@ -36,6 +36,8 @@ class Waf_Initializer {
 		// Ensure backwards compatibility
 		Waf_Compatibility::add_compatibility_hooks();
 
+		Waf_Multisite::add_hooks();
+
 		// Register REST routes. Use a static callable so the controller class is not
 		// loaded into memory/opcache on requests that never reach `rest_api_init`.
 		add_action( 'rest_api_init', array( REST_Controller::class, 'register_rest_routes' ) );
@@ -72,14 +74,32 @@ class Waf_Initializer {
 		update_option( Waf_Runner::MODE_OPTION_NAME, 'normal' );
 		add_option( Waf_Rules_Manager::AUTOMATIC_RULES_ENABLED_OPTION_NAME, false );
 
+		// Other sites only use the shared files. An older Waf_Runner that the bootstrap loaded would write them.
+		if ( ! Waf_Multisite::can_write_files() ) {
+			add_option( Waf_Rules_Manager::VERSION_OPTION_NAME, Waf_Rules_Manager::RULES_VERSION );
+			add_option( Waf_Runner::SHARE_DATA_OPTION_NAME, true );
+			Waf_Blocklog_Manager::create_blocklog_table();
+			return true;
+		}
+
+		$api_error = null;
 		try {
 			Waf_Runner::activate();
+		} catch ( Waf_Exception $e ) {
+			// On multisite the lists and rules.php are written before a rules request error, so the bootstrap is too.
+			if ( ! Waf_Multisite::is_shared() || $e instanceof File_System_Exception ) {
+				return $e->get_wp_error();
+			}
+			$api_error = $e->get_wp_error();
+		}
+
+		try {
 			( new Waf_Standalone_Bootstrap() )->generate();
 		} catch ( Waf_Exception $e ) {
 			return $e->get_wp_error();
 		}
 
-		return true;
+		return $api_error ?? true;
 	}
 
 	/**
@@ -100,6 +120,12 @@ class Waf_Initializer {
 	 * @return bool|WP_Error True if the WAF deactivation is successful, WP_Error otherwise.
 	 */
 	public static function on_waf_deactivation() {
+		if ( ! Waf_Multisite::can_write_files() ) {
+			delete_option( Waf_Runner::MODE_OPTION_NAME );
+			delete_option( Waf_Rules_Manager::VERSION_OPTION_NAME );
+			return true;
+		}
+
 		try {
 			Waf_Runner::deactivate();
 		} catch ( Waf_Exception $e ) {
@@ -172,8 +198,23 @@ class Waf_Initializer {
 	 * @return bool|WP_Error True if the WAF is up-to-date or was sucessfully updated, WP_Error if the update failed.
 	 */
 	public static function check_for_updates() {
+		if ( Waf_Multisite::is_shared() && ms_is_switched() ) {
+			return true;
+		}
+
 		if ( get_option( self::NEEDS_UPDATE_OPTION_NAME ) ) {
-			if ( Waf_Runner::is_supported_environment() ) {
+			if ( Waf_Runner::is_supported_environment() && Waf_Multisite::can_write_files() ) {
+				try {
+					if ( Waf_Multisite::is_shared() && Waf_Multisite::is_firewall_off() ) {
+						// Remove other sites' old addresses, but keep the rules the network uses. The rest runs once it's on.
+						Waf_Compatibility::run_compatibility_migrations();
+						Waf_Rules_Manager::empty_ip_rules();
+						return true;
+					}
+				} catch ( Waf_Exception $e ) {
+					return $e->get_wp_error();
+				}
+
 				// Compatiblity patch for cases where an outdated WAF_Constants class has been
 				// autoloaded by the standalone bootstrap execution at the beginning of the current request.
 				if ( ! method_exists( Waf_Constants::class, 'define_mode' ) ) {
@@ -194,7 +235,7 @@ class Waf_Initializer {
 					return $e->get_wp_error();
 				}
 			} else {
-				// If the site doesn't support the request firewall,
+				// If the site doesn't support the request firewall, or only uses the main site's files,
 				// just migrate the IP allow list used by brute force protection.
 				Waf_Compatibility::migrate_brute_force_protection_ip_allow_list();
 			}

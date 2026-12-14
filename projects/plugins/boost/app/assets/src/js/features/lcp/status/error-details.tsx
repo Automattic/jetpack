@@ -31,6 +31,13 @@ const PageError = ( { url, error }: PageErrorProps ) => {
 			);
 		}
 
+		if ( type === 'load-failed' ) {
+			return __(
+				'Boost could not load this page. Please make sure it loads correctly in incognito mode, and try again.',
+				'jetpack-boost'
+			);
+		}
+
 		if ( type === 'lcp-timeout' ) {
 			return __(
 				'The page took too long to load during analysis. Please make sure the page loads correctly in incognito mode, and try again.',
@@ -105,11 +112,11 @@ const PageError = ( { url, error }: PageErrorProps ) => {
 			<Link
 				openInNewTab
 				href={ getRedirectUrl( 'jetpack-boost-lcp-errors', {
-					anchor: error?.type,
+					anchor: error.type === 'load-failed' ? 'check-page-availability' : error.type,
 				} ) }
 				onClick={ () => {
 					recordBoostEvent( 'lcp_learn_more', {
-						error_type: error?.type,
+						error_type: error.type,
 					} );
 				} }
 			>

@@ -13,7 +13,7 @@ use Automattic\Jetpack\Status\Host;
 /**
  * Free sites created on or after the plan window's start see the last 30 days of Stats; every other site sees its full history.
  *
- * @since $$next-version$$
+ * @since 0.27.0
  */
 class Plan_Window {
 
@@ -60,7 +60,7 @@ class Plan_Window {
 		/**
 		 * The day free sites created from then on start seeing the last 30 days of Stats.
 		 *
-		 * @since $$next-version$$
+		 * @since 0.27.0
 		 *
 		 * @param string|null $start YYYY-MM-DD, or null to keep every site on full history.
 		 */

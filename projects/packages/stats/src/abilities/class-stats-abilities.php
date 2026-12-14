@@ -10,6 +10,7 @@
 namespace Automattic\Jetpack\Stats\Abilities;
 
 use Automattic\Jetpack\Stats\Plan_Window;
+use Automattic\Jetpack\Stats\Post_Access;
 use Automattic\Jetpack\Stats\Settings;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
 use Automattic\Jetpack\Status\Host;
@@ -1597,7 +1598,7 @@ class Stats_Abilities extends Registrar {
 					'stat_fields' => 'views,visitors',
 				)
 			),
-			'top_posts' => $stats->get_top_posts( $day + array( 'max' => $post_rows ) ),
+			'top_posts' => Post_Access::remove_hidden_posts( $stats->get_top_posts( $day + array( 'max' => $post_rows ) ) ),
 			'referrers' => $stats->get_referrers( $day + array( 'max' => 1 ) ),
 		);
 
@@ -1744,8 +1745,9 @@ class Stats_Abilities extends Registrar {
 			$args = array_merge( $args, self::summary_window( $period, $num, $date ) );
 		}
 
-		$stats = self::get_wpcom_stats();
-		$raw   = self::fetch_top_content_raw( $stats, $type, $args, $utm_param );
+		$stats    = self::get_wpcom_stats();
+		$sent_raw = self::fetch_top_content_raw( $stats, $type, $args, $utm_param );
+		$raw      = Post_Access::remove_hidden_posts( $sent_raw );
 		if ( is_wp_error( $raw ) ) {
 			$is_plan_refusal = 'stats_error' === $raw->get_error_code() && 403 === ( $raw->get_error_data()['status'] ?? null )
 				&& ( isset( self::DAYS_WINDOW_TYPES[ $type ] ) || isset( self::LOCATION_TYPES[ $type ] ) );
@@ -1758,7 +1760,7 @@ class Stats_Abilities extends Registrar {
 		if ( $utm_posts ) {
 			$values = array_slice( array_keys( is_array( $raw['top_utm_values'] ?? null ) ? $raw['top_utm_values'] : array() ), 0, $max );
 			foreach ( $values as $i => $value ) {
-				$posts = $stats->get_utm_top_posts( $utm_param, (string) $value, array( 'max' => $max ) + $args );
+				$posts = Post_Access::remove_hidden_posts( $stats->get_utm_top_posts( $utm_param, (string) $value, array( 'max' => $max ) + $args ) );
 				if ( is_wp_error( $posts ) ) {
 					$errors = array( 'children' );
 					continue;
@@ -1767,7 +1769,8 @@ class Stats_Abilities extends Registrar {
 			}
 		}
 		// Countries drops and folds rows, so whether WordPress.com held more is read from its own list.
-		$sent = 'countries' === $type ? count( self::rows_at( self::first_period_block( $raw, $summarized ), 'views' ) ) : count( $rows );
+		// Counted before hidden posts are dropped, so a hidden extra row still shows the list was cut.
+		$sent = 'countries' === $type ? count( self::rows_at( self::first_period_block( $raw, $summarized ), 'views' ) ) : count( self::top_content_rows( $type, $sent_raw, $summarized ) );
 		// WordPress.com stops at its authors cap without saying whether more authors had views.
 		$capped = 'authors' === $type && $sent >= self::TOP_AUTHORS_LIMIT && ( 0 === $max || $max >= self::TOP_AUTHORS_LIMIT );
 
@@ -1791,20 +1794,6 @@ class Stats_Abilities extends Registrar {
 			$out['errors']  = $errors;
 		}
 		return $out;
-	}
-
-	/**
-	 * Whether the current user may open a post on the site, which Stats access alone does not say: it can go to any role.
-	 *
-	 * @param mixed $post The post, or whatever get_post() returned.
-	 * @return bool
-	 */
-	private static function can_open_post( $post ): bool {
-		// A type with no page of its own, like a form response, maps `read_post` to plain `read` once published.
-		if ( ! $post instanceof \WP_Post || ! is_post_type_viewable( $post->post_type ) ) {
-			return false;
-		}
-		return is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID );
 	}
 
 	/**
@@ -1837,7 +1826,7 @@ class Stats_Abilities extends Registrar {
 		}
 
 		// WPCOM answers an unknown post with the same generic failure as an outage.
-		if ( ! self::can_open_post( get_post( $post_id ) ) ) {
+		if ( ! Post_Access::can_open( get_post( $post_id ) ) ) {
 			return new WP_Error(
 				self::ERROR_PREFIX . 'post_not_found',
 				__( 'No post exists with that post_id.', 'jetpack-stats-pkg' ),
@@ -1892,7 +1881,7 @@ class Stats_Abilities extends Registrar {
 		$utm_param = isset( $input['utm_param'] ) && in_array( $input['utm_param'], self::UTM_PARAMS, true ) ? $input['utm_param'] : self::UTM_PARAMS[0];
 		$post      = get_post( $post_id );
 		// WPCOM answers an unknown post with zeros, which would read as a post nobody saw.
-		if ( ! self::can_open_post( $post ) ) {
+		if ( ! Post_Access::can_open( $post ) ) {
 			return new WP_Error(
 				self::ERROR_PREFIX . 'post_not_found',
 				__( 'No post exists with that post_id.', 'jetpack-stats-pkg' ),
@@ -2422,7 +2411,7 @@ class Stats_Abilities extends Registrar {
 			}
 		}
 
-		$raw = self::get_wpcom_stats()->get_email_summary( $args );
+		$raw = Post_Access::remove_hidden_posts( self::get_wpcom_stats()->get_email_summary( $args ) );
 		if ( is_wp_error( $raw ) ) {
 			return $raw;
 		}
@@ -2473,7 +2462,7 @@ class Stats_Abilities extends Registrar {
 		$max     = self::clamp_int( $input['max'] ?? 10, 1, 100, 10 );
 		$post    = get_post( $post_id );
 		// WPCOM answers an unknown post with zeros, which would read as an email nobody opened.
-		if ( ! self::can_open_post( $post ) ) {
+		if ( ! Post_Access::can_open( $post ) ) {
 			return new WP_Error(
 				self::ERROR_PREFIX . 'post_not_found',
 				__( 'No post exists with that post_id.', 'jetpack-stats-pkg' ),
@@ -2729,7 +2718,7 @@ class Stats_Abilities extends Registrar {
 			return $outside;
 		}
 		$video = get_post( $video_id );
-		if ( ! self::can_open_post( $video ) || 'attachment' !== $video->post_type ) {
+		if ( ! Post_Access::can_open( $video ) || 'attachment' !== $video->post_type ) {
 			return new WP_Error(
 				self::ERROR_PREFIX . 'video_not_found',
 				__( 'No video exists with that video_id.', 'jetpack-stats-pkg' ),
@@ -2737,13 +2726,15 @@ class Stats_Abilities extends Registrar {
 			);
 		}
 
-		$raw = self::get_wpcom_stats()->get_video_details(
-			$video_id,
-			array(
-				'statType' => 'all',
-				'period'   => $period,
-				'num'      => $num,
-				'date'     => $date,
+		$raw = Post_Access::remove_hidden_posts(
+			self::get_wpcom_stats()->get_video_details(
+				$video_id,
+				array(
+					'statType' => 'all',
+					'period'   => $period,
+					'num'      => $num,
+					'date'     => $date,
+				)
 			)
 		);
 		if ( is_wp_error( $raw ) ) {

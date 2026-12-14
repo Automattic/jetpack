@@ -1,6 +1,6 @@
 {
 	"name": "@automattic/jetpack-components",
-	"version": "8.0.2",
+	"version": "9.0.2",
 	"description": "Jetpack Components Package",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/js-packages/components/#readme",
 	"bugs": {
@@ -133,15 +133,14 @@
 		"@wordpress/element": "10.1.0",
 		"@wordpress/i18n": "7.1.0",
 		"@wordpress/icons": "20.0.0",
+		"@wordpress/primitives": "5.1.0",
 		"@wordpress/theme": "4.0.0",
 		"@wordpress/ui": "0.26.0",
 		"clsx": "2.1.1",
 		"js-sha256": "0.11.1",
 		"prop-types": "^15.7.2",
 		"qrcode.react": "4.2.0",
-		"social-logos": "workspace:*",
-		"uplot": "1.6.31",
-		"uplot-react": "1.1.4"
+		"social-logos": "workspace:*"
 	},
 	"devDependencies": {
 		"@automattic/jetpack-base-styles": "workspace:*",

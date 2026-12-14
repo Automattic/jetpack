@@ -26,7 +26,7 @@ add_filter( REPORTS_PAGE_DEFAULT_LAYOUT_FILTER, __NAMESPACE__ . '\\remove_unsupp
 /**
  * Registers a reports page.
  *
- * @since $$next-version$$
+ * @since 0.21.0
  *
  * @param string $dashboard_name Dashboard identifier.
  * @param string $id             Page identifier, namespaced.

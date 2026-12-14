@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\VideoPress;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use WorDBless\BaseTestCase;
 
@@ -230,5 +231,56 @@ class Block_Plan_Derivation_Test extends BaseTestCase {
 		);
 
 		$this->assertSame( array( 20 ), $this->derive( $post_id, $guid ) );
+	}
+
+	/**
+	 * A paywalled Latest Videos Playlist lends its plans to guids the content does not embed itself.
+	 *
+	 * @dataProvider provider_latest_videos_content
+	 *
+	 * @param string     $content  Post content, with %s standing for the pattern's post id.
+	 * @param int[]|null $expected Derived plan ids for the guid.
+	 */
+	#[DataProvider( 'provider_latest_videos_content' )]
+	public function test_paywalled_latest_videos_playlist_gates_unembedded_guids( $content, $expected ) {
+		$pattern_id = wp_insert_post(
+			array(
+				'post_title'   => 'Latest videos pattern',
+				'post_type'    => 'wp_block',
+				'post_content' => '<!-- wp:videopress/latest-videos-playlist /-->',
+				'post_status'  => 'publish',
+			)
+		);
+		$post_id    = wp_insert_post(
+			array(
+				'post_title'   => 'Latest videos',
+				'post_content' => sprintf( $content, $pattern_id ),
+				'post_status'  => 'publish',
+			)
+		);
+
+		$this->assertSame( $expected, $this->derive( $post_id, 'dYnAmIc1' ) );
+	}
+
+	/**
+	 * Post content around a Latest Videos Playlist, and the plans it derives for an unembedded guid.
+	 *
+	 * @return array<string, array{string, int[]|null}>
+	 */
+	public static function provider_latest_videos_content() {
+		$paywall = function ( $inner, $attrs = '{"selectedPlanIds":[50]} ' ) {
+			return '<!-- wp:premium-content/container ' . $attrs . '-->'
+				. '<!-- wp:premium-content/subscriber-view -->' . $inner . '<!-- /wp:premium-content/subscriber-view -->'
+				. '<!-- /wp:premium-content/container -->';
+		};
+		$latest  = '<!-- wp:videopress/latest-videos-playlist {"count":1,"orderBy":"oldest"} /-->';
+
+		return array(
+			'inside the paywall'                     => array( $paywall( $latest ), array( 50 ) ),
+			'inside a plan-less paywall'             => array( $paywall( $latest, '' ), array() ),
+			'in a synced pattern inside the paywall' => array( $paywall( '<!-- wp:block {"ref":%s} /-->' ), array( 50 ) ),
+			'outside the paywall'                    => array( $latest . $paywall( '<p>Paid</p>' ), null ),
+			'guid also embedded outside the paywall' => array( '<!-- wp:videopress/video {"guid":"dYnAmIc1"} /-->' . $paywall( $latest ), null ),
+		);
 	}
 }

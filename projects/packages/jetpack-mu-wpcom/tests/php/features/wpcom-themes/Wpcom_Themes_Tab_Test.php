@@ -484,6 +484,40 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * A partner's demo is linked to as it is, with the screenshot the preview shows in its place.
+	 *
+	 * @dataProvider provide_partner_screenshots
+	 *
+	 * @param array  $screenshots The theme's `screenshots` field, if it has one.
+	 * @param string $expected    The screenshot the preview should show.
+	 */
+	#[DataProvider( 'provide_partner_screenshots' )]
+	public function test_a_partner_demo_is_linked_rather_than_framed( array $screenshots, string $expected ) {
+		$this->enable_tab();
+		$this->answer_with_theme( array_merge( self::THEME, array( 'theme_type' => 'managed-external' ), $screenshots ) );
+
+		$theme = $this->query( array( 'theme' => 'organic-stax' ) )->themes[0];
+
+		$this->assertTrue( $theme->is_externally_managed );
+		$this->assertSame( self::THEME['demo_uri'], $theme->preview_url );
+		$this->assertSame( $expected, $theme->preview_screenshot_url );
+	}
+
+	/**
+	 * The theme endpoint carries a full-length screenshot, but the catalog does not.
+	 *
+	 * @return array
+	 */
+	public static function provide_partner_screenshots() {
+		$full = 'https://i0.wp.com/theme.wordpress.com/wp-content/uploads/2023/02/stax-screenshot.png?ssl=1';
+
+		return array(
+			'full-length screenshot' => array( array( 'screenshots' => array( $full ) ), $full ),
+			'card screenshot'        => array( array(), self::THEME['screenshot'] ),
+		);
+	}
+
+	/**
 	 * A preview link for a theme WordPress.com does not have is left to WordPress.org.
 	 */
 	public function test_leaves_other_preview_links_to_core() {

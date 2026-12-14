@@ -795,6 +795,11 @@ class Jetpack {
 		// Jetpack plugin for now: the Connection package no longer auto-wires these, so
 		// connection-only consumers (Boost, Protect, Search, etc.) do not register them yet.
 		\Automattic\Jetpack\Connection\Abilities\Connection_Abilities::init();
+
+		// Register My Jetpack product abilities, scoped like Connection's; an older My Jetpack loaded by another plugin lacks the class.
+		if ( class_exists( \Automattic\Jetpack\My_Jetpack\Abilities\My_Jetpack_Abilities::class ) ) {
+			\Automattic\Jetpack\My_Jetpack\Abilities\My_Jetpack_Abilities::init();
+		}
 	}
 
 	/**
@@ -901,7 +906,7 @@ class Jetpack {
 			return;
 		}
 
-		$backup = 'Automattic\\Jetpack\\Backup\\V0005\\Jetpack_Backup';
+		$backup = 'Automattic\\Jetpack\\Backup\\V0006\\Jetpack_Backup';
 
 		// An older package would take over the connection (see Jetpack_Backup::DEFAULT_INIT_OPTIONS);
 		// only the standalone plugin ships one that old, and it draws its own menu.
@@ -3290,7 +3295,15 @@ p {
 		}
 
 		if ( self::is_connection_ready() ) {
+			$first_module_setup = ! Jetpack_Options::get_option( 'active_modules_initialized' );
+
 			self::handle_default_module_activation( true );
+
+			// For a site another plugin registered, which `jetpack_site_registered` never reached. Not before
+			// handle_default_module_activation(): a non-empty module list would change which defaults it picks.
+			if ( $first_module_setup ) {
+				( new Modules() )->activate( 'wpcom-reader', false, false );
+			}
 		}
 
 		self::load_modules();
@@ -5978,6 +5991,10 @@ endif;
 			'jetpack_contact_form_use_package'             => array(
 				'replacement' => null,
 				'version'     => 'jetpack-13.4.0',
+			),
+			'jetpack_image_studio_can_generate_video_clips' => array(
+				'replacement' => null,
+				'version'     => 'jetpack-16.5',
 			),
 			// jetpack_implode_frontend_css has been removed, but is not listed here. The updated behavior is exactly the only use of the filter.
 			// We can reassess formally deprecating it here later; for now, it would be noise with no functional difference.

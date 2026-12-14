@@ -1,6 +1,7 @@
 export { buildBookingsByDateResponse } from './bookings-by-date';
 export { buildCouponsResponse } from './coupons';
 export { buildCouponsByDateResponse } from './coupons-by-date';
+export { buildCustomersByDateResponse } from './customers-by-date';
 export { buildCustomersNewReturningResponse } from './customers-new-returning';
 export { bucketsForWindow, type ReportBucket } from './interval-buckets';
 export { buildOrderAttributionByProductDeviceResponse } from './order-attribution-by-product-device';

@@ -6,6 +6,7 @@
  */
 
 use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\VideoPress\Utils;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -33,6 +34,15 @@ class Videopress_Attachment_Metadata {
 	 */
 	public static function persist_metadata( $post_id, $guid, $post_title, $caption, $post_excerpt, $rating, $display_embed, $allow_download, $privacy_setting ) {
 		$post_id = absint( $post_id );
+
+		if (
+			( ! defined( 'IS_WPCOM' ) || ! IS_WPCOM )
+			&& $guid
+			&& method_exists( Utils::class, 'attachment_has_guid' )
+			&& ! Utils::attachment_has_guid( $post_id, $guid )
+		) {
+			return new \WP_Error( 'invalid_video', __( 'This video cannot be updated.', 'jetpack' ) );
+		}
 
 		$args = array(
 			'method'  => 'POST',

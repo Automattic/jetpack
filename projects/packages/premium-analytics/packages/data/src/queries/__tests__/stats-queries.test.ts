@@ -17,6 +17,7 @@ import {
 } from '../stats-app-referrers-spam-query';
 import { statsArchivesQuery } from '../stats-archives-query';
 import { statsAuthorAllTimeOrApproximateQuery, statsAuthorQuery } from '../stats-author-query';
+import { statsBotActivityQuery } from '../stats-bot-activity-query';
 import { statsClicksQuery } from '../stats-clicks-query';
 import { statsCountryViewsQuery } from '../stats-country-views-query';
 import { statsDevicesPeriodsQuery, statsDevicesQuery } from '../stats-devices-query';
@@ -1460,42 +1461,57 @@ describe( 'Stats query factories', () => {
 		} );
 	} );
 
-	// The endpoint's `end` is exclusive. Days go out as the site's own; hours go
-	// out as the UTC days around the site's window, from the raw table.
+	// The endpoint's `end` is exclusive, and it counts both on the site's clock.
 	it.each( [
-		[ 'day', 'rollup', '2026-11-01' ],
-		[ 'hour', 'raw', '2026-10-31' ],
-	] as const )( 'asks for edge requests by %s from the %s table', ( granularity, table, start ) => {
-		const query = statsEdgeBotRequestsQuery( {
-			from: '2026-11-01T00:00:00+08:00',
-			to: '2026-11-07T23:59:59+08:00',
-			interval: 'day',
-			period: granularity,
-		} );
-
-		expect( query.queryKey[ 3 ] ).toBe( 'stats/ua-queries' );
-		expect( query.queryKey[ 5 ] ).toEqual( {
-			template: 'edge-bot-requests',
-			start,
-			end: '2026-11-08',
-			granularity,
-			table,
-		} );
-	} );
-
-	it( 'asks the raw table for days when the window ends before the rollup has rows for them', () => {
-		jest.useFakeTimers().setSystemTime( new Date( '2026-11-07T12:00:00Z' ) );
-		try {
+		[ 'day', 'Asia/Taipei', '+08:00', '+08:00' ],
+		[ 'hour', 'Asia/Taipei', '+08:00', '+08:00' ],
+		[ 'hour', 'America/New_York', '-04:00', '-05:00' ],
+	] as const )(
+		"asks for edge requests by %s, in %s's days, leaving the table to the endpoint",
+		( granularity, timezone, fromOffset, toOffset ) => {
 			const query = statsEdgeBotRequestsQuery( {
-				from: '2026-11-01',
-				to: '2026-11-07',
+				from: `2026-11-01T00:00:00${ fromOffset }`,
+				to: `2026-11-07T23:59:59${ toOffset }`,
 				interval: 'day',
+				period: granularity,
+				timezone,
 			} );
 
-			expect( query.queryKey[ 5 ] ).toMatchObject( { granularity: 'day', table: 'raw' } );
-		} finally {
-			jest.useRealTimers();
+			expect( query.queryKey[ 3 ] ).toBe( 'stats/ua-queries' );
+			expect( query.queryKey[ 5 ] ).toEqual( {
+				template: 'edge-bot-requests',
+				start: '2026-11-01',
+				end: '2026-11-08',
+				granularity,
+			} );
 		}
+	);
+
+	it.each( [
+		[ 'edge-bot-requests', statsEdgeBotRequestsQuery ],
+		[ 'top-ai-urls', statsTopAiUrlsQuery ],
+		[ 'bot-activity', statsBotActivityQuery ],
+	] as const )( "counts only the page's company in %s", ( _template, query ) => {
+		const { queryKey } = query( {
+			from: '2026-11-01',
+			to: '2026-11-07',
+			interval: 'day',
+			company: 'openai',
+		} );
+
+		expect( queryKey[ 5 ] ).toMatchObject( { company: 'openai' } );
+	} );
+
+	// The endpoint picks raw or rollup itself and ignores `table`.
+	it.each( [
+		[ 'edge-bot-requests', statsEdgeBotRequestsQuery ],
+		[ 'top-ai-urls', statsTopAiUrlsQuery ],
+		[ 'bot-activity', statsBotActivityQuery ],
+		[ 'ai-companies', statsAiCompaniesQuery ],
+	] as const )( 'leaves the table to the endpoint in %s', ( _template, query ) => {
+		const { queryKey } = query( { from: '2026-11-01', to: '2026-11-07', interval: 'day' } );
+
+		expect( queryKey[ 5 ] ).not.toHaveProperty( 'table' );
 	} );
 
 	it( 'closes an hourly window with a bare `to` at the end of that day', () => {
@@ -1523,7 +1539,7 @@ describe( 'Stats query factories', () => {
 				period,
 			} );
 
-			expect( query.queryKey[ 5 ] ).toMatchObject( { granularity: 'day', table: 'rollup' } );
+			expect( query.queryKey[ 5 ] ).toMatchObject( { granularity: 'day' } );
 			expect( query.queryKey[ 5 ] ).not.toHaveProperty( 'bucket' );
 			expect( query.queryKey[ 8 ] ).toEqual( { bucket: period } );
 		}
@@ -1531,7 +1547,7 @@ describe( 'Stats query factories', () => {
 
 	it.each( [
 		[ 'a year', '2025-11-08', true ],
-		[ 'more than the rollup table serves', '2023-11-08', false ],
+		[ 'more than the endpoint serves', '2023-11-08', false ],
 	] )( 'sends an edge request for %s: %s', ( _, from, enabled ) => {
 		const query = statsEdgeBotRequestsQuery( { from, to: '2026-11-07', interval: 'day' } );
 
@@ -1735,7 +1751,7 @@ describe( 'Stats query factories', () => {
 	} );
 
 	describe( 'statsAiCompaniesQuery', () => {
-		it( 'asks the rollup table for the window as whole days with an exclusive end', () => {
+		it( 'asks for the window as whole days with an exclusive end', () => {
 			const query = statsAiCompaniesQuery( {
 				from: '2026-11-01T00:00:00+08:00',
 				to: '2026-11-07T23:59:59+08:00',
@@ -1747,7 +1763,6 @@ describe( 'Stats query factories', () => {
 				template: 'ai-companies',
 				start: '2026-11-01',
 				end: '2026-11-08',
-				table: 'rollup',
 				limit: 100,
 			} );
 		} );
@@ -1760,7 +1775,7 @@ describe( 'Stats query factories', () => {
 	} );
 
 	describe( 'statsTopAiUrlsQuery', () => {
-		it( 'asks the rollup table for the window as whole days, with the row count', () => {
+		it( 'asks for the window as whole days, with the row count', () => {
 			const query = statsTopAiUrlsQuery( {
 				from: '2026-11-01T00:00:00+08:00',
 				to: '2026-11-07T23:59:59+08:00',
@@ -1773,25 +1788,8 @@ describe( 'Stats query factories', () => {
 				template: 'top-ai-urls',
 				start: '2026-11-01',
 				end: '2026-11-08',
-				table: 'rollup',
 				limit: 10,
 			} );
-		} );
-
-		it( 'asks the raw table for days the rollup has no rows for yet', () => {
-			jest.useFakeTimers().setSystemTime( new Date( '2026-11-07T12:00:00Z' ) );
-			try {
-				const query = statsTopAiUrlsQuery( {
-					from: '2026-11-01',
-					to: '2026-11-07',
-					interval: 'day',
-					limit: 10,
-				} );
-
-				expect( query.queryKey[ 5 ] ).toMatchObject( { table: 'raw' } );
-			} finally {
-				jest.useRealTimers();
-			}
 		} );
 
 		it( 'sends nothing for a window longer than the table serves', () => {

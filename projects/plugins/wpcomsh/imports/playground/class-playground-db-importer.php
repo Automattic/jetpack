@@ -299,9 +299,45 @@ class Playground_DB_Importer {
 			return new WP_Error( 'missing-table', 'Query error: can\'t read source entry.' );
 		}
 
+		// WordPress names the roles option after the table prefix. Restored under another prefix, it's
+		// renamed with the tables, or the site has no roles at all and no user can be made an administrator.
+		$roles = $this->get_roles_option_names( $table_name );
+
 		while ( $entry = $entries->fetchArray( SQLITE3_ASSOC ) ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition.FoundInWhileCondition
+			if ( null !== $roles && isset( $entry['option_name'] ) ) {
+				// A roles option already under the output prefix is left over from another install.
+				if ( $roles['output'] === $entry['option_name'] ) {
+					continue;
+				}
+
+				if ( $roles['input'] === $entry['option_name'] ) {
+					$entry['option_name'] = $roles['output'];
+				}
+			}
+
 			$generator->table_insert( $types_map['field_names'], $this->prepare_row( $types_map['formats'], array_values( $entry ), $types_map['geometry'] ) );
 		}
+	}
+
+	/**
+	 * Get the roles option's input and output names, when the options table is restored under another prefix.
+	 *
+	 * @param string $table_name The input table name.
+	 *
+	 * @return array{input: string, output: string}|null Null for other tables, or when the prefix doesn't change.
+	 */
+	private function get_roles_option_names( string $table_name ): ?array {
+		$input  = (string) $this->options['prefix'];
+		$output = (string) $this->options['output_prefix'];
+
+		if ( '' === $output || $input === $output || $this->get_input_table_name( $table_name ) !== 'options' || strpos( $table_name, $input ) !== 0 ) {
+			return null;
+		}
+
+		return array(
+			'input'  => $input . 'user_roles',
+			'output' => $output . 'user_roles',
+		);
 	}
 
 	/**

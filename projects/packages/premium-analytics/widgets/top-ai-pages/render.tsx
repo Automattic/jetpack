@@ -60,8 +60,9 @@ function TopAiPagesInner() {
 		} ) );
 	}, [ urls, homeUrl ] );
 
+	// On a company's page the rows count that company, and the report would count every company.
 	useReportActions( {
-		report: 'ai-pages',
+		...( ! reportParams.company && { report: 'ai-pages' } ),
 		csv: {
 			exporter: aiPagesCsvExporter,
 			status: { isLoading, isError },

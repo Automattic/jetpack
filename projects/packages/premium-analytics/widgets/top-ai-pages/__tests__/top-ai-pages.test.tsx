@@ -97,7 +97,7 @@ describe( 'TopAiPages', () => {
 			);
 		} );
 
-		it( 'counts every day of the comparison period when the selected week reads the raw table', async () => {
+		it( 'counts every day of the comparison period', async () => {
 			jest.setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
 			const reportParams = getDefaultQueryParams( true, 'last-7-days' );
 			const lastCompareDay = Date.parse( `${ reportParams.compare_to?.slice( 0, 10 ) }T00:00:00Z` );
@@ -194,6 +194,17 @@ describe( 'TopAiPages', () => {
 		expect( decodeURIComponent( declaredLink( 'view-all' )?.href ?? '' ) ).toContain(
 			'/reports/ai-pages'
 		);
+	} );
+
+	it( "keeps only the CSV on a company's page, since the report would list every company's pages", async () => {
+		const { declaredLink, findDeclaredAction } = renderWithActionsHost(
+			<TopAiPages
+				attributes={ { reportParams: { ...getDefaultQueryParams(), company: 'openai' } } }
+			/>
+		);
+
+		await findDeclaredAction( 'download-csv' );
+		expect( declaredLink( 'view-all' ) ).toBeUndefined();
 	} );
 
 	it( 'shows the shared empty state rather than an empty list', async () => {

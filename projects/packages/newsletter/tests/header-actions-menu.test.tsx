@@ -20,6 +20,7 @@ const baseProps = {
 	matchingCount: 40,
 	narrowed: true,
 	isBulkRemoveRunning: false,
+	isBulkRemoveEnabled: false,
 	onRemoveAll: jest.fn(),
 	onRemoveMatching: jest.fn(),
 };

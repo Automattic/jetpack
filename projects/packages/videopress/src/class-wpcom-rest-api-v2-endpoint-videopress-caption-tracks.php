@@ -88,7 +88,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Caption_Tracks extends \WP_REST_Cont
 				array(
 					'methods'             => \WP_REST_Server::READABLE,
 					'callback'            => array( __CLASS__, 'rest_list_tracks' ),
-					'permission_callback' => array( __CLASS__, 'rest_permission_check' ),
+					'permission_callback' => array( __CLASS__, 'rest_list_permission_check' ),
 					'args'                => array(
 						'guid' => array(
 							'description' => __( 'VideoPress GUID.', 'jetpack-videopress-pkg' ),
@@ -100,7 +100,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Caption_Tracks extends \WP_REST_Cont
 				array(
 					'methods'             => \WP_REST_Server::CREATABLE,
 					'callback'            => array( __CLASS__, 'rest_save_track' ),
-					'permission_callback' => array( __CLASS__, 'rest_permission_check' ),
+					'permission_callback' => array( __CLASS__, 'rest_create_permission_check' ),
 					'args'                => $this->save_track_args(),
 				),
 			)
@@ -114,13 +114,13 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Caption_Tracks extends \WP_REST_Cont
 					// @phan-suppress-next-line PhanPluginMixedKeyNoKey -- register_rest_route() supports a shared `args` key alongside endpoint arrays.
 					'methods'             => \WP_REST_Server::EDITABLE,
 					'callback'            => array( __CLASS__, 'rest_save_track' ),
-					'permission_callback' => array( __CLASS__, 'rest_permission_check' ),
+					'permission_callback' => array( __CLASS__, 'rest_item_permission_check' ),
 					'args'                => $this->save_track_args(),
 				),
 				array(
 					'methods'             => \WP_REST_Server::DELETABLE,
 					'callback'            => array( __CLASS__, 'rest_delete_track' ),
-					'permission_callback' => array( __CLASS__, 'rest_permission_check' ),
+					'permission_callback' => array( __CLASS__, 'rest_item_permission_check' ),
 				),
 				'args' => array(
 					'id' => array(
@@ -148,10 +148,6 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Caption_Tracks extends \WP_REST_Cont
 		}
 
 		return array(
-			'guid'    => array(
-				'description' => __( 'VideoPress GUID.', 'jetpack-videopress-pkg' ),
-				'type'        => 'string',
-			),
 			'title'   => array(
 				'description' => __( 'Caption track title.', 'jetpack-videopress-pkg' ),
 				'type'        => 'string',
@@ -192,37 +188,77 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Caption_Tracks extends \WP_REST_Cont
 	}
 
 	/**
+	 * The GUID a new caption track is saved under, read from `meta`.
+	 *
+	 * @param \WP_REST_Request $request Incoming request.
+	 * @return string
+	 */
+	private static function new_track_guid( \WP_REST_Request $request ) {
+		$meta = (array) $request->get_param( 'meta' );
+		return isset( $meta[ Caption_Tracks::META_GUID ] ) ? (string) $meta[ Caption_Tracks::META_GUID ] : '';
+	}
+
+	/**
+	 * Permission callback for listing caption tracks: authorizes the `guid` being listed.
+	 *
+	 * @since 0.67.0
+	 *
+	 * @param \WP_REST_Request $request Incoming request.
+	 * @return bool
+	 */
+	public static function rest_list_permission_check( \WP_REST_Request $request ) {
+		return self::current_user_can_edit_video( (string) $request->get_param( 'guid' ) );
+	}
+
+	/**
+	 * Permission callback for creating a caption track: authorizes the GUID it is saved under.
+	 *
+	 * @since 0.67.0
+	 *
+	 * @param \WP_REST_Request $request Incoming request.
+	 * @return bool
+	 */
+	public static function rest_create_permission_check( \WP_REST_Request $request ) {
+		return self::current_user_can_edit_video( self::new_track_guid( $request ) );
+	}
+
+	/**
+	 * Permission callback for updating or deleting a track: authorizes the video it belongs to.
+	 *
+	 * @since 0.67.0
+	 *
+	 * @param \WP_REST_Request $request Incoming request.
+	 * @return bool False when the URL ID is not a caption track.
+	 */
+	public static function rest_item_permission_check( \WP_REST_Request $request ) {
+		$track_id = self::url_track_id( $request );
+		$existing = $track_id ? get_post( $track_id ) : null;
+		if ( ! $existing instanceof \WP_Post || Caption_Tracks::POST_TYPE !== $existing->post_type ) {
+			return false;
+		}
+
+		// An empty stored GUID is denied, never replaced by one from the request.
+		return self::current_user_can_edit_video( (string) get_post_meta( $track_id, Caption_Tracks::META_GUID, true ) );
+	}
+
+	/**
 	 * REST permission callback for the caption track routes.
 	 *
-	 * Authorizes against the video the request targets: an existing track is
-	 * authorized against the video it already belongs to, while a new track is
-	 * authorized against the GUID supplied in the request.
+	 * @deprecated 0.67.0 Use the per-route permission callbacks.
 	 *
 	 * @param \WP_REST_Request $request Incoming request.
 	 * @return bool
 	 */
 	public static function rest_permission_check( \WP_REST_Request $request ) {
-		$track_id = self::url_track_id( $request );
-		if ( $track_id ) {
-			$existing = get_post( $track_id );
-			if ( $existing instanceof \WP_Post && Caption_Tracks::POST_TYPE === $existing->post_type ) {
-				/*
-				 * An existing track stays pinned to the video it already belongs
-				 * to; the request body can never re-target it. A track whose
-				 * stored GUID is empty is malformed and cannot be authorized, so
-				 * `current_user_can_edit_video` denies it rather than falling back
-				 * to the (attacker-controlled) body GUID.
-				 */
-				return self::current_user_can_edit_video(
-					(string) get_post_meta( $track_id, Caption_Tracks::META_GUID, true )
-				);
-			}
+		_deprecated_function( __METHOD__, 'jetpack-videopress-0.67.0' );
+
+		if ( isset( $request->get_url_params()['id'] ) ) {
+			return self::rest_item_permission_check( $request );
 		}
 
-		$meta = (array) $request->get_param( 'meta' );
-		$guid = isset( $meta[ Caption_Tracks::META_GUID ] ) ? (string) $meta[ Caption_Tracks::META_GUID ] : (string) $request->get_param( 'guid' );
-
-		return self::current_user_can_edit_video( $guid );
+		return in_array( $request->get_method(), array( 'GET', 'HEAD' ), true )
+			? self::rest_list_permission_check( $request )
+			: self::rest_create_permission_check( $request );
 	}
 
 	/**
@@ -283,10 +319,8 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Caption_Tracks extends \WP_REST_Cont
 		}
 
 		$meta = (array) $request->get_param( 'meta' );
-
-		$existing_guid = $existing ? (string) get_post_meta( $track_id, Caption_Tracks::META_GUID, true ) : '';
-		$guid          = Caption_Tracks::sanitize_guid(
-			'' !== $existing_guid ? $existing_guid : ( $meta[ Caption_Tracks::META_GUID ] ?? $request->get_param( 'guid' ) )
+		$guid = Caption_Tracks::sanitize_guid(
+			$existing ? (string) get_post_meta( $track_id, Caption_Tracks::META_GUID, true ) : self::new_track_guid( $request )
 		);
 
 		if ( empty( $guid ) ) {
@@ -491,18 +525,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Caption_Tracks extends \WP_REST_Cont
 	}
 
 	/**
-	 * Whether the current user may manage caption tracks for a VideoPress GUID.
-	 *
-	 * Editing a video's captions requires the ability to edit that video. Where
-	 * the GUID resolver is unavailable (an environment without a local
-	 * attachment store, e.g. WordPress.com) ownership can't be verified, so the
-	 * fallback requires `edit_others_posts` rather than the far broader
-	 * `upload_files`: without it any author could manage another author's video
-	 * captions. The resolver ships with this package, so this fallback is a rare
-	 * last resort.
+	 * Whether the current user can edit the video a VideoPress GUID resolves to on this site.
 	 *
 	 * @param string $guid VideoPress GUID.
-	 * @return bool
+	 * @return bool False when the GUID resolves to no video on this site, or no resolver is loaded.
 	 */
 	private static function current_user_can_edit_video( $guid ) {
 		$guid = Caption_Tracks::sanitize_guid( $guid );
@@ -511,13 +537,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Caption_Tracks extends \WP_REST_Cont
 			return false;
 		}
 
-		if ( function_exists( 'videopress_get_post_by_guid' ) ) {
-			$attachment = videopress_get_post_by_guid( $guid );
+		$attachment_id = WPCOM_REST_API_V2_Endpoint_VideoPress::get_video_attachment_id( $guid );
 
-			return $attachment instanceof \WP_Post && current_user_can( 'edit_post', $attachment->ID );
-		}
-
-		return current_user_can( 'edit_others_posts' );
+		// Keep the ID check: edit_post with ID 0 would check the global post instead.
+		return $attachment_id > 0 && current_user_can( 'edit_post', $attachment_id );
 	}
 }
 

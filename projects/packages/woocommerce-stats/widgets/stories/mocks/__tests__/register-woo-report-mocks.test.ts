@@ -9,6 +9,7 @@ import { fetchReportBookings } from '../../../../src/reports/api/report-bookings
 import { fetchReportConversionRate } from '../../../../src/reports/api/report-conversion-rate-fetch';
 import { fetchReportCouponsByDate } from '../../../../src/reports/api/report-coupons-by-date-fetch';
 import { fetchReportCoupons } from '../../../../src/reports/api/report-coupons-fetch';
+import { fetchReportCustomersByDate } from '../../../../src/reports/api/report-customers-by-date-fetch';
 import { fetchReportCustomers } from '../../../../src/reports/api/report-customers-fetch';
 import { fetchReportOrders } from '../../../../src/reports/api/report-orders-fetch';
 import { fetchReportProducts } from '../../../../src/reports/api/report-products-fetch';
@@ -25,8 +26,12 @@ import {
 import { storyReportParams } from '../../story-report-params';
 import {
 	forceWooReportState,
+	forceWooReportStates,
 	registerWooReportMocks,
+	setWooReportMockPlan,
 	setWooReportMockState,
+	withMockedSite,
+	withRealToday,
 	WOO_REPORT_PATHS,
 } from '../register-woo-report-mocks';
 import type { APIFetchMiddleware } from '@wordpress/api-fetch';
@@ -411,6 +416,53 @@ it.each( [
 	);
 } );
 
+describe( 'customers by date report', () => {
+	const customersParams = ( reportWindow: ReportWindow ) => ( {
+		...reportWindow,
+		interval: STORY_PARAMS.interval,
+	} );
+
+	it( 'splits the customers of every bucket into new and returning, as strings', async () => {
+		const { data, summary } = await fetchReportCustomersByDate( customersParams( PRIMARY_WINDOW ) );
+		const rowTotal = data.reduce( ( total, row ) => total + Number( row.total_customers ), 0 );
+
+		expect( data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+		[ summary, ...data ].forEach( row => {
+			expect( typeof row.total_customers ).toBe( 'string' );
+			expect( typeof row.new_customers ).toBe( 'string' );
+			expect( typeof row.returning_customers ).toBe( 'string' );
+			expect( Number( row.new_customers ) + Number( row.returning_customers ) ).toBe(
+				Number( row.total_customers )
+			);
+		} );
+		expect( Number( summary.total_customers ) ).toBe( rowTotal );
+		expect( Number( summary.new_customers ) ).toBeGreaterThan( 0 );
+	} );
+
+	it( 'never counts more customers in a bucket than the orders report has orders', async () => {
+		const customers = await fetchReportCustomersByDate( customersParams( PRIMARY_WINDOW ) );
+		const orders = await fetchReportOrders( customersParams( PRIMARY_WINDOW ) );
+
+		customers.data.forEach( ( row, index ) => {
+			expect( row.orders_count ).toBe( orders.data[ index ].orders_no );
+			expect( Number( row.total_customers ) ).toBeLessThanOrEqual( Number( row.orders_count ) );
+		} );
+		expect( customers.data.some( row => row.total_customers === '0' ) ).toBe( true );
+		expect( customers.summary.total_net_sales ).toBe( orders.summary.orders_value_net );
+	} );
+
+	it( 'serves fewer customers of both types for the comparison window', async () => {
+		const primary = await fetchReportCustomersByDate( customersParams( PRIMARY_WINDOW ) );
+		const comparison = await fetchReportCustomersByDate( customersParams( COMPARISON_WINDOW ) );
+
+		( [ 'new_customers', 'returning_customers' ] as const ).forEach( field =>
+			expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+				Number( primary.summary[ field ] )
+			)
+		);
+	} );
+} );
+
 it( 'omits one requested product from the details response', async () => {
 	// The deleted-product case: fewer products back than ids asked for.
 	const products = await request< ProductDetail[] >(
@@ -745,6 +797,79 @@ describe( 'setWooReportMockState', () => {
 	} );
 } );
 
+describe( 'setWooReportMockPlan', () => {
+	afterEach( () => {
+		setWooReportMockPlan( null );
+	} );
+
+	it( 'refuses a limited report only for a window that starts before the plan', async () => {
+		setWooReportMockPlan( 'free' );
+
+		await expect( request( visitorsPath( COMPARISON_WINDOW ) ) ).rejects.toMatchObject( {
+			code: 'jetpack_stats_requires_plan',
+			data: { status: 403, earliest_date: PRIMARY_WINDOW.from.slice( 0, 10 ) },
+		} );
+		await expect( request( visitorsPath( PRIMARY_WINDOW ) ) ).resolves.toHaveProperty( 'data' );
+		await expect( request( ordersPath( COMPARISON_WINDOW ) ) ).resolves.toHaveProperty( 'data' );
+	} );
+} );
+
+const REFUSED = 'jetpack_stats_requires_plan';
+
+const outcomeOf = ( path: string ) =>
+	request( path ).then(
+		() => 'served',
+		( error: { code?: string } ) => error.code
+	);
+
+describe( 'withMockedSite', () => {
+	it.each( [
+		[ 'follows the toolbar plan on a story viewed on its own', 'free', 'story', REFUSED ],
+		[ 'sets no limit on a docs page', 'free', 'docs', 'served' ],
+		[ 'sets no limit for a value that names no plan', 'toString', 'story', 'served' ],
+	] )( '%s', async ( _name, sitePlan, viewMode, outcome ) => {
+		const restore = withMockedSite( { globals: { sitePlan }, viewMode } );
+
+		await expect( outcomeOf( visitorsPath( COMPARISON_WINDOW ) ) ).resolves.toBe( outcome );
+
+		restore();
+
+		await expect( outcomeOf( visitorsPath( COMPARISON_WINDOW ) ) ).resolves.toBe( 'served' );
+	} );
+} );
+
+describe( 'withRealToday', () => {
+	const windowFrom = ( day: string ): ReportWindow => ( {
+		from: `${ day }T00:00:00.000+00:00`,
+		to: '2026-12-10T23:59:59.999+00:00',
+	} );
+
+	afterEach( () => {
+		jest.useRealTimers();
+		setWooReportMockPlan( null );
+	} );
+
+	it( 'counts the days of the plan back from the real day', async () => {
+		jest.useFakeTimers( { now: Date.parse( '2026-12-10T12:00:00Z' ) } );
+		setWooReportMockPlan( 'free' );
+
+		const restore = withRealToday();
+
+		await expect( outcomeOf( visitorsPath( windowFrom( '2026-11-11' ) ) ) ).resolves.toBe(
+			'served'
+		);
+		await expect( outcomeOf( visitorsPath( windowFrom( '2026-11-10' ) ) ) ).resolves.toBe(
+			REFUSED
+		);
+
+		restore();
+
+		await expect( outcomeOf( visitorsPath( windowFrom( '2026-11-10' ) ) ) ).resolves.toBe(
+			'served'
+		);
+	} );
+} );
+
 describe( 'forceWooReportState', () => {
 	afterEach( () => {
 		jest.useRealTimers();
@@ -765,6 +890,43 @@ describe( 'forceWooReportState', () => {
 
 		await Promise.all( [
 			expect( unmatched.afterEach() ).rejects.toThrow( /No request matched/ ),
+			jest.advanceTimersByTimeAsync( 1000 ),
+		] );
+	} );
+} );
+
+describe( 'forceWooReportStates', () => {
+	const FORCED = [ WOO_REPORT_PATHS.ordersByDate, WOO_REPORT_PATHS.sessionsByDate ];
+	const PRIMARY_VISITORS = visitorsPath( PRIMARY_WINDOW );
+
+	afterEach( () => {
+		jest.useRealTimers();
+		FORCED.forEach( forced => setWooReportMockState( forced, null ) );
+	} );
+
+	it( 'forces every listed report and releases them all on cleanup', async () => {
+		const clear = forceWooReportStates( FORCED, 'empty' ).beforeEach();
+
+		await expect( request( PRIMARY_ORDERS ) ).resolves.toMatchObject( { data: [] } );
+		await expect( request( PRIMARY_VISITORS ) ).resolves.toMatchObject( { data: [] } );
+
+		clear();
+
+		const visitors = await request< VisitorsResponse >( PRIMARY_VISITORS );
+		expect( visitors.data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+	} );
+
+	it( 'fails the story naming only the forced report no request matched', async () => {
+		const hooks = forceWooReportStates( FORCED, 'error' );
+		hooks.beforeEach();
+		await request( PRIMARY_ORDERS ).catch( () => {} );
+
+		jest.useFakeTimers();
+
+		await Promise.all( [
+			expect( hooks.afterEach() ).rejects.toThrow(
+				`No request matched the forced report path "${ WOO_REPORT_PATHS.sessionsByDate }",`
+			),
 			jest.advanceTimersByTimeAsync( 1000 ),
 		] );
 	} );

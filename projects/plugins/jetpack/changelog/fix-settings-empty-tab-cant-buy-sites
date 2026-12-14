@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Settings: Remove the Traffic and Monetize tabs where they had nothing to show, on sites that cannot buy a plan.

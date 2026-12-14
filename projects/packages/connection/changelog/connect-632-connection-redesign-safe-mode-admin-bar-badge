@@ -1,4 +1,0 @@
-Significance: patch
-Type: changed
-
-Safe Mode: Show the logos of the plugins that share the connection, followed by "Safe Mode", in the admin bar item when the connection-idc-screen feature flag is on.

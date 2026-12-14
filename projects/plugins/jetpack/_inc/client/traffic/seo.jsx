@@ -159,9 +159,9 @@ export const SEO = withModuleSettingsFormHelpers(
 				hasSeoTools = !! seo.module,
 				isSeoActive = this.props.getOptionValue( seo.module ),
 				customSeoTitles = this.props.getOptionValue( 'advanced_seo_title_formats' ),
-				frontPageMetaDescription = this.props.getOptionValue(
-					'advanced_seo_front_page_description'
-				);
+				// Users who can't manage options don't get the setting.
+				frontPageMetaDescription =
+					this.props.getOptionValue( 'advanced_seo_front_page_description' ) ?? '';
 
 			const siteData = {
 				title: this.props.siteData.name || '',

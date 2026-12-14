@@ -57,6 +57,7 @@ export type FailedRun = 'will-retry' | 'failed' | null;
  * @param latestBackupId         - The newest usable backup's id, or null when there is none.
  * @param newest                 - The newest attempt, usable or not, or null when there is none.
  * @param newestActivityBackupId - The activity log's newest backup row, or null when it has none.
+ * @param showsStorageFull       - Whether the storage-full notice shows; if so, a run ending with no good backup is not announced.
  * @return Runs watched to the end, how the last one failed, whether it made a backup the reader has not dismissed, and whether the list still lacks it.
  */
 export function useRefreshActivityOnBackupComplete(
@@ -64,7 +65,8 @@ export function useRefreshActivityOnBackupComplete(
 	isRequested: boolean,
 	latestBackupId: string | null,
 	newest: Backup | null = null,
-	newestActivityBackupId: string | null = null
+	newestActivityBackupId: string | null = null,
+	showsStorageFull = false
 ): {
 	finishedRuns: number;
 	failedRun: FailedRun;
@@ -123,7 +125,9 @@ export function useRefreshActivityOnBackupComplete(
 				setAwaitingRow( { baseline: newestActivityBackupId } );
 			} else if ( newestFailed && newestId !== newestBeforeRun.current ) {
 				if ( state === 'no-good-backups' ) {
-					announce( noGoodBackupsText() );
+					if ( ! showsStorageFull ) {
+						announce( noGoodBackupsText() );
+					}
 				} else {
 					announce( newestWillRetry ? willRetryText() : failedRunText() );
 				}
@@ -149,6 +153,7 @@ export function useRefreshActivityOnBackupComplete(
 		newestFailed,
 		newestWillRetry,
 		newestActivityBackupId,
+		showsStorageFull,
 		queryClient,
 	] );
 
