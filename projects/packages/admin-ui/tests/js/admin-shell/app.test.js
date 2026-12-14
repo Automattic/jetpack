@@ -47,8 +47,8 @@ describe( 'focusHeading', () => {
 		app.el.innerHTML = '<h1></h1><h1>Forms</h1>';
 		const heading = app.el.querySelectorAll( 'h1' )[ 1 ];
 		const focus = jest.spyOn( heading, 'focus' );
-		app.focusHeading();
 
+		expect( app.focusHeading() ).toBe( true );
 		expect( heading ).toHaveFocus();
 		expect( heading ).toHaveAttribute( 'tabindex', '-1' );
 		expect( focus ).toHaveBeenCalledWith( { preventScroll: true } );

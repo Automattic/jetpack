@@ -48,11 +48,11 @@ export function createApp( slug, el ) {
 			}
 			app.to( onScreen ? 'visible' : 'hidden' );
 		},
-		// After a switch, so keyboard and screen reader users start on the page they opened.
+		// After a switch, so keyboard and screen reader users start on the page they opened. Returns whether focus is there.
 		focusHeading() {
 			const heading = headingOf( el );
 			if ( ! heading ) {
-				return;
+				return false;
 			}
 			focusOn( heading );
 			// The route a switch opens can render after this and replace the heading: follow it once.
@@ -73,6 +73,8 @@ export function createApp( slug, el ) {
 				clearTimeout( timer );
 			};
 			observer.observe( el, { childList: true, subtree: true } );
+			// eslint-disable-next-line @wordpress/no-global-active-element -- The shell owns the whole document.
+			return document.activeElement === heading;
 		},
 	};
 	return app;
