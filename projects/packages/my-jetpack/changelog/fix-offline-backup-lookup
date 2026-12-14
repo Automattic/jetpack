@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Backup: Skip the WordPress.com plan check when loading Features in offline mode.

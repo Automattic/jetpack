@@ -13,6 +13,7 @@ use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\My_Jetpack\Hybrid_Product;
 use Automattic\Jetpack\My_Jetpack\Wpcom_Products;
 use Automattic\Jetpack\Redirect;
+use Automattic\Jetpack\Status;
 use WP_Error;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -659,6 +660,10 @@ class Backup extends Hybrid_Product {
 
 		if ( static::has_plan_on_record() ) {
 			return true;
+		}
+
+		if ( ( new Status() )->is_offline_mode() ) {
+			return false;
 		}
 
 		// Right after checkout WordPress.com knows of the plan before the stored copy does, so
