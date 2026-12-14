@@ -103,7 +103,24 @@ function register_block() {
 		)
 	);
 
-	register_dont_email_post_to_subs_meta();
+	// The meta is a "don't send" flag, so invert the blog option (which defaults to true = "send").
+	$dont_email_default = ! get_option( 'wpcom_newsletter_send_default', true );
+
+	register_post_meta(
+		'post',
+		META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS,
+		array(
+			'default'       => $dont_email_default,
+			'show_in_rest'  => true,
+			'single'        => true,
+			'type'          => 'boolean',
+			/* translators: Keep the quoted values, block names and meta keys in English. */
+			'description'   => __( 'Set to true to publish without emailing the post to subscribers. The email is sent once, when the post goes live, so this has to be set in the request that publishes it, or any time before the date of a scheduled post. Once the post is published, changing it neither sends nor recalls the email. The default comes from the site\'s newsletter settings and can be either value, so send it explicitly when the email matters.', 'jetpack' ),
+			'auth_callback' => function () {
+				return wp_get_current_user()->has_cap( 'edit_posts' );
+			},
+		)
+	);
 
 	register_post_meta(
 		'post',
@@ -185,10 +202,10 @@ function register_block() {
 
 	add_filter( 'rest_pre_insert_post', __NAMESPACE__ . '\reject_unknown_access_level', 10, 2 );
 
-	// public-api.wordpress.com runs `init` on its own blog: register the meta again once it has
-	// switched to the requested site, so the default comes from that site's newsletter settings.
+	// On WordPress.com, public-api and async jobs run `init` on their own blog, so the default registered
+	// above isn't the site's. Priority 11 runs after core's filter_default_metadata().
 	if ( ( new Host() )->is_wpcom_simple() ) {
-		add_action( 'rest_api_switched_to_blog', __NAMESPACE__ . '\register_dont_email_post_to_subs_meta' );
+		add_filter( 'default_post_metadata', __NAMESPACE__ . '\get_dont_email_post_to_subs_default', 11, 4 );
 	}
 
 	add_filter(
@@ -226,27 +243,22 @@ add_filter( 'pre_do_shortcode_tag', __NAMESPACE__ . '\skip_full_post_list_shortc
 add_action( 'wp_after_insert_post', __NAMESPACE__ . '\update_gated_content_post_meta_of_pattern_users', 99, 4 );
 
 /**
- * Registers the post meta that keeps a post from being emailed to subscribers.
+ * Defaults the "don't email" flag of a post from the newsletter settings of the site the post is read on.
+ *
+ * @param mixed  $value     Default value so far.
+ * @param int    $object_id Post ID.
+ * @param string $meta_key  Meta key being read.
+ * @param bool   $single    Whether a single value was requested.
+ * @return mixed
  */
-function register_dont_email_post_to_subs_meta() {
-	// The meta is a "don't send" flag, so invert the blog option (which defaults to true = "send").
-	$dont_email_default = ! get_option( 'wpcom_newsletter_send_default', true );
+function get_dont_email_post_to_subs_default( $value, $object_id, $meta_key, $single ) {
+	if ( META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS !== $meta_key || 'post' !== get_post_type( $object_id ) ) {
+		return $value;
+	}
 
-	register_post_meta(
-		'post',
-		META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS,
-		array(
-			'default'       => $dont_email_default,
-			'show_in_rest'  => true,
-			'single'        => true,
-			'type'          => 'boolean',
-			/* translators: Keep the quoted values, block names and meta keys in English. */
-			'description'   => __( 'Set to true to publish without emailing the post to subscribers. The email is sent once, when the post goes live, so this has to be set in the request that publishes it, or any time before the date of a scheduled post. Once the post is published, changing it neither sends nor recalls the email. The default comes from the site\'s newsletter settings and can be either value, so send it explicitly when the email matters.', 'jetpack' ),
-			'auth_callback' => function () {
-				return wp_get_current_user()->has_cap( 'edit_posts' );
-			},
-		)
-	);
+	$dont_email = ! get_option( 'wpcom_newsletter_send_default', true );
+
+	return $single ? $dont_email : array( $dont_email );
 }
 
 /**

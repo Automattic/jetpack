@@ -830,23 +830,23 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * On WordPress.com Simple, the default follows the site the REST API switched to, not the blog `init` ran on.
+	 * On WordPress.com Simple, the default follows the site the post is read on, not the blog `init` ran on.
 	 */
-	public function test_dont_email_default_follows_site_after_rest_api_switches_blog() {
+	public function test_dont_email_default_follows_site_the_post_is_read_on() {
 		Constants::set_constant( 'IS_WPCOM', true );
 		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
 		update_option( 'wpcom_newsletter_send_default', 1 );
 		register_subscription_block();
 
-		// Stands in for the requested site, which doesn't email new posts by default.
+		// Stands in for switching to a site that doesn't email new posts by default.
 		update_option( 'wpcom_newsletter_send_default', 0 );
-		do_action( 'rest_api_switched_to_blog', get_current_blog_id() );
 
 		$post_id = $this->factory->post->create( array( 'post_status' => 'draft' ) );
 		wp_set_current_user( $this->admin_user_id );
 		$response = rest_do_request( new WP_REST_Request( 'GET', "/wp/v2/posts/$post_id" ) );
 
-		$this->assertTrue( $response->get_data()['meta'][ META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS ] );
+		$this->assertTrue( $response->get_data()['meta'][ META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS ], 'The editor must show the email as off.' );
+		$this->assertTrue( get_post_meta( $post_id, META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS, true ), 'The publish job must not email the post.' );
 
 		delete_option( 'wpcom_newsletter_send_default' );
 	}
