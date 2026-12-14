@@ -71,6 +71,8 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	public function tear_down() {
 		// Clean up
 		remove_all_filters( 'earn_get_user_subscriptions_for_site_id' );
+		remove_all_filters( 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG );
+		delete_option( Jetpack_Memberships_Paywall_Rules::OPTION );
 		remove_all_filters( 'jetpack_is_connection_ready' );
 		remove_all_filters( 'pre_http_request' );
 		Constants::clear_single_constant( 'IS_WPCOM' );
@@ -1051,6 +1053,84 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		if ( defined( 'IS_ATOMIC' ) && IS_ATOMIC ) {
 			// Removing the filter.
 			remove_filter( 'jetpack_is_connection_ready', '__return_true', 1000 );
+		}
+	}
+
+	public static function offline_email_access_provider() {
+		return array(
+			'flag disabled'                    => array( false, 'paid_subscribers', '', false, true ),
+			'paid rule'                        => array( true, 'paid_subscribers', '', false, false ),
+			'subscribers rule over saved paid' => array( true, 'subscribers', 'paid_subscribers', false, true ),
+			'manual public over paid rule'     => array( true, 'paid_subscribers', 'everybody', true, true ),
+			'manual paid over subscribers'     => array( true, 'subscribers', 'paid_subscribers', true, false ),
+		);
+	}
+
+	/** @dataProvider offline_email_access_provider */
+	#[DataProvider( 'offline_email_access_provider' )]
+	public function test_offline_email_access( $enabled, $rule_access, $stored_access, $manual, $allow_free ) {
+		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG, $enabled ? '__return_true' : '__return_false' );
+		$post_id = $this->setup_jetpack_paid_newsletters();
+		if ( $stored_access ) {
+			update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, $stored_access );
+		}
+		if ( $manual ) {
+			update_post_meta( $post_id, Jetpack_Memberships::$post_access_set_by_hand_meta_name, true );
+		}
+		$this->set_returned_subscriptions( $this->get_payload( true, true ) );
+		$service = new WPCOM_Offline_Subscription_Service();
+		$rule    = array(
+			'id'        => 'paid',
+			'post_type' => 'post',
+			'access'    => $rule_access,
+			'tier_id'   => 0,
+		);
+		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, array( $rule ) );
+		wp_set_current_user( $this->admin_user_id );
+		$this->assertFalse( $service->subscriber_can_receive_post_by_mail( 0, $post_id ) );
+		$this->assertSame( $allow_free, $service->subscriber_can_receive_post_by_mail( $this->regular_subscriber_id, $post_id ) );
+		$this->assertSame( $this->admin_user_id, get_current_user_id() );
+		$this->assertTrue( $service->subscriber_can_receive_post_by_mail( $this->paid_subscriber_id, $post_id ) );
+		$this->assertSame( $this->admin_user_id, get_current_user_id() );
+	}
+
+	public function test_offline_email_denies_currency_conflicts_even_for_editors() {
+		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG, '__return_true' );
+		$post_id = $this->setup_jetpack_paid_newsletters();
+		$rules   = array();
+		foreach ( array( 'EUR', 'USD' ) as $index => $currency ) {
+			$rules[] = array(
+				'id'        => $currency,
+				'post_type' => 'post',
+				'access'    => 'paid_subscribers',
+				'tier_id'   => $this->setup_jetpack_tier( 1000 + $index, null, 10, null, $currency ),
+			);
+		}
+		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, $rules );
+		$this->set_returned_subscriptions( $this->get_payload( true, true, null, null, 1000 ) );
+		$service = new WPCOM_Offline_Subscription_Service();
+		$this->assertFalse( $service->subscriber_can_receive_post_by_mail( $this->paid_subscriber_id, $post_id ) );
+		$this->assertFalse( $service->subscriber_can_receive_post_by_mail( $this->admin_user_id, $post_id ) );
+	}
+
+	public function test_offline_email_restores_user_when_subscription_lookup_throws() {
+		$post_id = $this->setup_jetpack_paid_newsletters();
+		update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, 'paid_subscribers' );
+		add_filter(
+			'earn_get_user_subscriptions_for_site_id',
+			/** @return never */
+			static function () {
+				throw new RuntimeException( 'Subscription lookup failed' );
+			}
+		);
+		wp_set_current_user( 0 );
+		$this->expectException( RuntimeException::class );
+		try {
+			( new WPCOM_Offline_Subscription_Service() )->subscriber_can_receive_post_by_mail( $this->paid_subscriber_id, $post_id );
+		} finally {
+			$this->assertSame( 0, get_current_user_id() );
 		}
 	}
 
