@@ -5,9 +5,8 @@
  * @package automattic/jetpack-backup-plugin
  */
 
-namespace Automattic\Jetpack\Backup\V0005\REST;
+namespace Automattic\Jetpack\Backup\V0006\REST;
 
-use Automattic\Jetpack\Backup\V0005\Jetpack_Backup;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -19,10 +18,8 @@ use WP_Error;
 use WP_REST_Request;
 use WP_REST_Server;
 use function add_action;
-use function add_filter;
 use function do_action;
 use function get_option;
-use function remove_filter;
 use function wp_insert_user;
 use function wp_set_current_user;
 
@@ -31,7 +28,7 @@ require_once __DIR__ . '/trait-wpcom-request-mock.php';
 /**
  * Tests for the /jetpack/v4/rewind/* routes.
  *
- * @covers \Automattic\Jetpack\Backup\V0005\REST\Restore_Bridge
+ * @covers \Automattic\Jetpack\Backup\V0006\REST\Restore_Bridge
  */
 #[CoversClass( Restore_Bridge::class )]
 class Rest_Restore_Bridge_Test extends TestCase {
@@ -55,7 +52,6 @@ class Rest_Restore_Bridge_Test extends TestCase {
 		$wp_rest_server = new WP_REST_Server();
 		$this->server   = $wp_rest_server;
 
-		add_filter( Jetpack_Backup::MODERNIZATION_FILTER, '__return_true' );
 		add_action( 'rest_api_init', array( Rest_Controller::class, 'register_routes' ) );
 		do_action( 'rest_api_init' );
 	}
@@ -64,7 +60,6 @@ class Rest_Restore_Bridge_Test extends TestCase {
 	 * Reset state.
 	 */
 	public function tearDown(): void {
-		remove_filter( Jetpack_Backup::MODERNIZATION_FILTER, '__return_true' );
 		$this->reset_wpcom_request_mock();
 		Constants::clear_constants();
 		Status_Cache::clear();

@@ -361,7 +361,7 @@ class Password_Detection_Test extends BaseTestCase {
 		$user->add_cap( 'publish_posts' );
 
 		$sut = $this->createPartialMock( Password_Detection::class, array( 'load_user', 'render_content' ) );
-		$sut->expects( $this->once() )
+		$sut->expects( $this->exactly( 3 ) )
 			->method( 'load_user' )
 			->with( 123 )
 			->willReturn( $user );

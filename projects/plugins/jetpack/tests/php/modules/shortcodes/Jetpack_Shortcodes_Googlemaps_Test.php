@@ -4,14 +4,20 @@ use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once __DIR__ . '/trait.http-request-cache.php';
+require_once __DIR__ . '/trait-low-backtrack-limit.php';
 
 /**
+ * @covers ::jetpack_googlemaps_embed_to_short_code
+ * @covers ::jetpack_googlemaps_embed_to_short_code_callback
  * @covers ::jetpack_googlemaps_shortcode
  */
+#[CoversFunction( 'jetpack_googlemaps_embed_to_short_code' )]
+#[CoversFunction( 'jetpack_googlemaps_embed_to_short_code_callback' )]
 #[CoversFunction( 'jetpack_googlemaps_shortcode' )]
 class Jetpack_Shortcodes_Googlemaps_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 	use Automattic\Jetpack\Tests\HttpRequestCacheTrait;
+	use Automattic\Jetpack\Tests\LowBacktrackLimitTrait;
 
 	/**
 	 * @author scotchfield
@@ -183,5 +189,92 @@ class Jetpack_Shortcodes_Googlemaps_Test extends WP_UnitTestCase {
 			'src="https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA"',
 			$rendered
 		);
+	}
+
+	/**
+	 * Get embed codes and the expected shortcodes.
+	 */
+	public static function get_embed_to_shortcode_data() {
+		$url       = 'https://maps.google.com/maps?q=Sofia&amp;output=embed';
+		$embed     = '<iframe width="640" height="480" src="' . $url . '"></iframe>';
+		$shortcode = '[googlemaps ' . $url . '&amp;w=640&amp;h=480]';
+		$default   = '[googlemaps ' . $url . '&amp;w=425&amp;h=350]';
+
+		return array(
+			'iframe'                     => array( "Before $embed after", "Before $shortcode after" ),
+			'attributes after the URL'   => array( '<iframe src="' . $url . '" width="640" height="480"></iframe>', $shortcode ),
+			'attributes on other lines'  => array( "<iframe\nwidth=\"640\"\nheight=\"480\"\nsrc=\"$url\">\n</iframe>", $shortcode ),
+			'caption'                    => array( $embed . '<br /><small><a href="' . $url . '">View larger</a></small>', $shortcode ),
+			'caption on another line'    => array( $embed . "\n<br>\n<small>View larger</small>", $shortcode ),
+			'two on one line'            => array( "$embed $embed", "$shortcode $shortcode" ),
+			'other source attribute'     => array( '<iframe data-src="https://example.com/" src="' . $url . '"></iframe>', $default ),
+			'new embed URL'              => array( '<iframe src="https://www.google.com/maps/embed?pb=1"></iframe>', '[googlemaps https://www.google.com/maps/embed?pb=1&amp;w=425&amp;h=350]' ),
+			'Google URL in another host' => array( '<iframe src="https://maps.google.com/maps?q=www.google.com/a?b"></iframe>', '[googlemaps https://maps.google.com/maps?q=www.google.com/a?b&amp;w=425&amp;h=350]' ),
+			'another site'               => array( '<iframe src="https://example.com/maps.google.com"></iframe>', '<iframe src="https://example.com/maps.google.com"></iframe>' ),
+		);
+	}
+
+	/**
+	 * Test that embed codes become shortcodes, as HTML and as encoded text.
+	 *
+	 * @dataProvider get_embed_to_shortcode_data
+	 *
+	 * @param string $embed    The embed code.
+	 * @param string $expected The expected text.
+	 */
+	#[DataProvider( 'get_embed_to_shortcode_data' )]
+	public function test_googlemaps_embed_to_shortcode( $embed, $expected ) {
+		$this->assertSame( $expected, jetpack_googlemaps_embed_to_short_code( $embed ) );
+
+		// The URLs are already encoded, so only encode the tags.
+		$tags = array(
+			'<' => '&lt;',
+			'>' => '&gt;',
+		);
+		$this->assertSame( strtr( $expected, $tags ), jetpack_googlemaps_embed_to_short_code( strtr( $embed, $tags ) ) );
+	}
+
+	/**
+	 * Test the format that TinyMCE uses.
+	 */
+	public function test_googlemaps_tinymce_embed_to_shortcode() {
+		$url   = 'https://maps.google.co.uk/maps/ms?msa=0&amp;amp;output=embed';
+		$embed = '&lt;iframe width="640" height="480" src="<a href="' . $url . '&quot;&gt;&lt;/iframe&gt;&lt;br">' . $url . '"&gt;&lt;/iframe&gt;&lt;br</a> /&gt;&lt;small&gt;View larger&lt;/small&gt;';
+
+		$this->assertSame(
+			'Before [googlemaps ' . $url . '&amp;w=640&amp;h=480] after',
+			jetpack_googlemaps_embed_to_short_code( "Before $embed after" )
+		);
+	}
+
+	/**
+	 * Get text with an embed code that isn't complete, a complete one, and its shortcode.
+	 */
+	public static function get_incomplete_embed_data() {
+		$text      = str_repeat( '/', 2000 );
+		$url       = 'https://maps.google.com/maps?q=Sofia&amp;output=embed';
+		$shortcode = '[googlemaps ' . $url . '&amp;w=425&amp;h=350]';
+		$tinymce   = 'https://maps.google.co.uk/maps/ms?msa=0&amp;amp;output=embed';
+
+		return array(
+			// A long raw tag uses up the low limit even with a linear pattern, so it's checked on its own.
+			'HTML'         => array( '<iframe src="https://maps.google.com' . $text . '</iframe>', '', '' ),
+			'encoded text' => array( '&lt;iframe src="https://maps.google.com' . $text . '&lt;/iframe&gt;', ' &lt;iframe src="' . $url . '"&gt;&lt;/iframe&gt;', " $shortcode" ),
+			'TinyMCE'      => array( '&lt;iframe src="<a href="https://maps.google.com' . $text . '&lt;/iframe&gt;', ' &lt;iframe src="<a href="' . $tinymce . '&quot;&gt;&lt;/iframe&gt;&lt;br">' . $tinymce . '"&gt;&lt;/iframe&gt;', ' [googlemaps ' . $tinymce . '&amp;w=425&amp;h=350]' ),
+		);
+	}
+
+	/**
+	 * Test that an incomplete embed code is left alone, and a later one is still converted.
+	 *
+	 * @dataProvider get_incomplete_embed_data
+	 *
+	 * @param string $incomplete The incomplete embed code.
+	 * @param string $embed      A complete embed code.
+	 * @param string $expected   The complete embed code's shortcode.
+	 */
+	#[DataProvider( 'get_incomplete_embed_data' )]
+	public function test_googlemaps_incomplete_embed_is_unchanged( $incomplete, $embed, $expected ) {
+		$this->assertSame( "$incomplete$expected", $this->with_low_backtrack_limit( 'jetpack_googlemaps_embed_to_short_code', "$incomplete$embed" ) );
 	}
 }

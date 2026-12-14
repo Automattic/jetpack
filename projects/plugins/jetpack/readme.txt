@@ -1,7 +1,7 @@
 === Jetpack - AI Agents & MCP, Security, Backup & Analytics ===
 Contributors: automattic, adamkheckler, adrianmoldovanwp, aduth, akirk, allendav, alternatekev, andy, annamcphee, annezazu, apeatling, arcangelini, arsihasi, azaozz, barry, batmoo, beaulebens, bindlegirl, biskobe, bjorsch, blobaugh, brbrr, brileyhooper, cainm, cena, cfinke, cgastrell, chaselivingston, chellycat, clickysteve, csonnek, danielbachhuber, daniloercoli, davoraltman, delawski, designsimply, dkmyta, dllh, dlocc, drawmyface, dsmart, dun2mis, dzver, ebinnion, egregor, eliorivero, enej, eoigal, erania-pinnera, ethitter, fgiannar, gcorne, georgestephanis, gibrown, goldsounds, hew, hugobaeta, hypertextranch, iammattthomas, iandunn, joen, jblz, jeffgolenski, jeherve, jennywp, jenia, jessefriedman, jgs, jkudish, jmdodd, joanrho, johnjamesjacoby, jshreve, kbrownkd, keoshi, koke, kraftbj, lancewillett, leogermani, lhkowalski, lschuyler, macmanx, martinremy, matt, mattwiebe, matveb, maverick3x6, mcsf, mdawaffe, mdbitz, MichaelArestad, migueluy, miguelxavierpenha, mikeyarce, mkaz, nancythanki, nickmomrik, njweller, nunyvega, obenland, oskosk, pento, professor44, rachelsquirrel, rdcoll, renatoagds, retrofox, richardmtl, richardmuscat, robertbpugh, roccotripaldi, ryanc413, samhotchkiss, samiff, scarstocea, scottsweb, sdixon194, sdquirk, sermitr, simison, stephdau, thehenridev, tmoorewp, tyxla, Viper007Bond, westi, williamvianas, wpkaren, yoavf, zinigor
 Tags: AI, MCP, security, backup, migration
-Stable tag: 16.5-beta
+Stable tag: 16.5
 Requires at least: 7.1
 Requires PHP: 7.4
 Tested up to: 7.2
@@ -279,7 +279,7 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 
 
 == Changelog ==
-### 16.5-beta - 2026-12-07
+### 16.5 - 2026-12-09
 #### Major Enhancements
 - Stats: Replace the classic Stats page with the new Stats. The Stats menu and old Stats links now open the new Stats.
 
@@ -292,6 +292,7 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 - Backup: Use the design system progress bar for the backup, restore, download and storage meters.
 - Blogroll: Add a feed URL setting to each blogroll item.
 - Blogroll: Publish the blogroll as an OPML file, so feed readers can subscribe to all its sites.
+- Brute force protection: Use each network's main site's allow list for logins on every site in a multisite network.
 - Connection: Note that moving a Jetpack plan is an additional step when transferring connection ownership, and link to the support doc on transferring a plan.
 - Connection: Offer to transfer ownership when deleting the connection owner from the Users screen.
 - Connection: Tell administrators when the connection owner is no longer an administrator, and let them take over the connection where the site allows it.
@@ -299,6 +300,7 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 - Copy Post: Add an ability that lets AI agents copy a post or page into a new draft.
 - Dashboard: Switch between Jetpack dashboards in wp-admin without a page load.
 - Facebook Page Plugin widget: Add a setting to link the widget title to the Facebook Page, off by default for new widgets.
+- Firewall: Use the main site's firewall settings for the firewall files a multisite network shares.
 - Forms, Content Guidelines AI: Use the design system tooltip.
 - Forms: Add a `wp jetpack-forms export` command that exports form responses to CSV.
 - Forms: Let AI agents export form responses as a CSV download link.
@@ -462,16 +464,20 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 #### Bug fixes
 - Abilities: Fix an "already registered" notice for the Jetpack ability category.
 - About page: Fetch the page's data only when the About page loads, not on other admin pages.
+- Account Protection: Run login checks after a correct verification code, and explain when one of them stops the login.
 - Admin menu: Keep links to the WordPress.com dashboard in the WordPress.com sidebar instead of dropping them.
 - Admin pages: Show the footer's Features and Help links on WordPress.com sites that have My Jetpack, and stop linking the header to My Jetpack on sites that hide it.
 - AI: Make the MCP Read and Write "Enable all" switch also turn site-published abilities on or off.
 - AI: Show a site's own abilities on the MCP Read and Write views on WordPress.com sites with plugins, as WordPress.com does.
 - Backup: Show the known-threats warning in the backup details and on the restore screen. Before, it only appeared when a restore point was exactly the start of its backup.
+- bbPress: Show private topic and reply details, such as poster IP addresses, only to the author and forum moderators in WordPress.com API responses.
 - Blocks: Fix a crash in front-end editors that showed a block error instead of the unavailable-block notice.
 - Blocks: Fix Cover, Video and Audio blocks that failed to load in the editor on some WordPress.com sites.
 - Blocks: Load the Form, Podcast Player, and Podcast Episode block styles only on pages that show those blocks, on sites that turn off on-demand block assets.
 - Blogging Prompts: Fix prompts starting a day off when requesting a specific year with a month-and-day start date.
+- Brightcove shortcode: Fix embeds that use URL-encoded video reference IDs.
 - Brute Force Protection: Allow the feature to turn on when the configured trusted IP header is empty or holds no valid address.
+- Calendly block: Fix the link button URL so widget options also apply when it already has query parameters.
 - Carousel: Hide decorative overlay icons from screen readers so accessibility checkers no longer report them as missing alternative text.
 - Carousel: Show images in the right order when swiping quickly through galleries with two or three images.
 - Charts: Wait for a chart's size before drawing it, so charts and their legends no longer jump into place as a page loads.
@@ -479,6 +485,7 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 - Comments: Find the comment editor's Embed block by provider name, such as YouTube, in the block inserter.
 - Comments: Fix the comment editor's leftover placeholder on empty lines, doubled focus ring, missing caret after Reply, and gaps from empty paragraphs, and stop the page jumping as the form loads and the editor opens.
 - Comments: Show apostrophes and ampersands in the site name as written in the comment dialog's title and subscribe option.
+- Comments: Show at most two embeds per comment, and limit how many embeds a page view looks up from their providers.
 - Connection: Keep a Safe Mode screen left open, for example in another tab, from disconnecting a site that is no longer in Safe Mode.
 - Connection: Keep the progress indicator on screen after clicking Restore Connection until the redirect to WordPress.com.
 - Connection: Keep the site's https URLs when they are reported to WordPress.com during command-line cron or WP-CLI runs.
@@ -488,42 +495,65 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 - Connection: Show clearer messages when the connect request to your site fails, for example because its REST API is disabled or a PHP error broke the response.
 - Connection: Stop showing a connection error notice for a request signature mismatch, which reconnecting rarely fixes.
 - Cookie Consent: Fix banner previews in Page Editor templates.
+- Cookie Consent: Improve sanitization of the saved banner.
 - Custom Content Types: Show the description and Learn More link in Settings > Writing.
 - Custom Content Types: Show the Testimonials and Portfolio toggles on the Settings page again.
 - Dashboards: Center notifications at the bottom of the screen over the page content, not under the admin menu edge.
 - Don't install a plugin for a user who can't install plugins, such as when plugin installs are turned off.
 - Donations: Explain what to do when the block can't load its settings, and add a Try again button.
 - Donations Form: Fix Tips blocks and Pop-up forms opening a checkout with no payment plan, including forms that were already published.
+- Firewall: Match IPv4-mapped IPv6 addresses to IPv4 entries in the allow and block lists, and check them when saving the block list.
+- Firewall and Login protection: Match IP addresses only against IP ranges of the same IP version.
 - Footer: Show the Features link to administrators only.
 - Forms: Apply Global Styles label settings to form labels, including the group label on multiple-choice fields. The Outlined and Animated styles keep their own label weight.
+- Forms: Escape field labels in exported responses like answers, so spreadsheets show them as text.
 - Forms: Fix exporting to Google Sheets when a response has a very long value, and say when an export is too large for Google Sheets.
+- Forms: Fix Image Select option captions when a field ID or option letter contains special characters.
 - Forms: Fix running out of memory when exporting a large number of responses to CSV or Google Drive.
+- Forms: Fix the class attribute on Image Select options that use a color.
+- Forms: Keep Rating field style values inside the style attribute.
 - Forms: Keep text typed with a Japanese, Chinese, or Korean input method in a choice option when Enter confirms the conversion.
 - Forms: Label the embed code and shortcode snippets in the form editor sidebar for screen readers and add usage hints.
 - Forms: Link required checkbox, radio, rating and image choice groups to their error message for screen readers.
 - Forms: List every invalid field in the error summary when a form is submitted completely empty.
 - Forms: Match the whole email address when exporting or erasing personal data, so addresses that only share a prefix are no longer included.
+- Forms: Only send responses to webhook, Post to URL and Salesforce destinations when the form's signed token says which post it is on.
+- Forms: Only use the MailPoet or Hostinger Reach list a form picks when an administrator authored the form; otherwise subscribe to the default list.
 - Forms: Open the Responses tab without a delay when switching from the Forms tab, and the other way around.
+- Forms: Prevent shortcodes in submitted values from running when the form or its submission summary is displayed.
 - Forms: Read response export date filters that name a timezone in the site's timezone.
 - Forms: Return focus to the phone field's country selector when its dropdown is closed with Escape.
 - Forms: Show "Anonymous" for responses with no author details, and hide the IP address row when no IP was recorded.
 - Forms: Show "The form you are trying to submit is empty." when a single-step form is submitted with every field blank.
 - Forms: Show the default country in the phone field's country selector on page load.
+- Forms: Show the screen reader text of submitted ratings as plain text.
+- Forms: Store submitted request details so they are never treated as shortcodes.
+- Gravatar Profile widget: Only allow choosing users who belong to the current site.
 - Infinite Scroll: Avoid a JavaScript error when the script loads on an HTTPS page without Infinite Scroll settings.
 - Infinite Scroll: Keep duotone filters on images in posts loaded as you scroll.
 - Infinite Scroll: Keep loading posts until a tall window is filled.
 - Infinite Scroll: Load block styles, including layout and spacing, for posts loaded by scrolling.
 - Infinite Scroll: Respect the "Load more posts with a button" setting saved from Jetpack settings.
+- Infinite Scroll: Stop adding the page's head tags to posts loaded while scrolling.
 - Jetpack AI: Hide SEO suggestions and settings when metadata generation is unavailable.
 - Jetpack AI: Keep the "Improve with AI" tools for people who cannot turn on the WordPress Agent, instead of linking them to a page they cannot open.
+- Jetpack AI Search: Load the block's front-end settings more reliably, and show every block when several appear on one page.
+- JSON API: Decode stored sharing results and post metadata as plain data.
 - JSON API: Fix a fatal error on PHP 8 when an endpoint documents a field without a type.
 - JSON API: Fix missing footnotes and other blocks that require post context in rendered posts.
 - JSON API: Ignore the `fields` query parameter when it is passed as an array, instead of causing a fatal error.
+- JSON API: On multisite, let site administrators change only the settings on their site's Settings screens through the option endpoint; other options need a network administrator.
+- JSON API: On multisite, only let network super admins schedule cron events other than Jetpack Sync's through the cron schedule endpoint.
 - JSON API: Prevent fatal errors when listing posts on a site whose sticky posts option is corrupted, or when combining the sticky and exclude filters.
+- JSON API: Respect post status permissions when counting listed posts.
 - Keep authored content on WordPress.com Atomic sites when users leave.
 - Mailchimp block: Show visitors why a sign-up failed when they can fix it, and warn site owners in Settings › Writing when sign-ups are failing.
+- Map block: Only accept known map providers from the map_provider cookie and filter.
+- Map block: Only render the single-block fallback page for public posts.
+- Map block: Render custom class names and map styles containing `$` or `\` characters correctly.
 - Markdown: Avoid a fatal error on WordPress 7.2 when another plugin runs kses on translated strings.
 - Markdown: Keep Markdown for posts off after a Jetpack update when it was turned off.
+- Markdown: Stop XML-RPC requests from changing how Markdown posts display to visitors.
 - Markdown block: Fit tables and code blocks to the width of a subscription email, so they no longer make it scroll sideways. Tables now span the full width with equal columns.
 - MCP: Mark tools that require individual approval and keep their settings when using "Enable all".
 - Memberships: Avoid an extra database query on capability checks for comments, users and terms.
@@ -560,10 +590,14 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 - My Jetpack: Stop showing $0 and NaN for paid plans on the Boost, Protect and Jetpack AI upgrade pages, and $0.00 on recommendation cards, when prices cannot be loaded.
 - My Jetpack: Stop upgrade screens from briefly offering Jetpack Security before Jetpack Pro.
 - My Jetpack: Turn VideoPress off from its switch while the Jetpack VideoPress plugin is active.
+- Newsletter: Apply post access settings to comments consistently.
 - Newsletter: Avoid repeated database queries on every request when the Subscribe and Subscriber Login block placements were never configured.
 - Newsletter: Clarify that the subscriber sent count includes only newsletters and keep its label readable on narrow screens.
 - Newsletter: Harden the Subscribers list against a numeric display name in the API response.
+- Newsletter: Improve how post access settings apply to the Latest Posts and Footnotes blocks.
+- Newsletter: Improve Paywall block detection.
 - Newsletter: Keep the email design reset message centered on one line.
+- Newsletter: Keep the media of subscriber-only and paywalled posts out of feeds, podcast feeds, sitemaps, sharing buttons, Top Posts, VideoPress playlist lists and the posts API.
 - Newsletter: Restore the subscriber wording in the Subscribers list footer.
 - Newsletter: Show a sharp VideoPress thumbnail in emails.
 - Newsletter: Show subscriber-only posts to readers already logged in to WordPress.com on sites with a custom domain, without a click.
@@ -628,6 +662,7 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 - Premium Analytics: Stop WooCommerce Analytics store tracking when the Jetpack WooCommerce Analytics module is turned off.
 - Premium Analytics: Use the locale's default date format when the site's Date Format setting lacks a day, month or year, so chart labels and the date selector stay unambiguous.
 - Premium Analytics: Wrap long titles in the report tables so the other columns stay in view on narrow screens.
+- Presentation Shortcode: Only show content that is part of the post, and only let step settings point to other slides.
 - Pricing tables: Line up the last feature row's name with its values on My Jetpack upgrade pages and the Search pricing page.
 - Protect: Ask for confirmation before Auto-fix updates a plugin or theme, naming the version it updates to.
 - Protect: Don't label vulnerabilities from the free check as Low severity when their severity is unknown.
@@ -639,7 +674,12 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 - Protect: Stop counting plugins and themes installed since the last free daily check as checked.
 - Protect: Stop recommending an update for a threat when one of its vulnerabilities has no fix.
 - Protect: Stop showing an error after a slow ignore or unignore that went through, and update the ignored threats count straight away.
+- Random Redirect: Only redirect to post types that visitors can browse and search.
 - Reader: Explain failed repost embeds and add source links when the editor allows replacement.
+- Reader: Only prefill a repost when starting a new post.
+- Recipe Shortcode: Show special characters in the title correctly when printing a recipe.
+- Related Posts: Load related posts faster for visitors arriving from another related post.
+- Related Posts: Make sure post excerpts are always displayed as plain text.
 - REST API: Switching the site language to English through the settings endpoint now returns the normal settings response and saves the other settings sent with it.
 - Safe Mode: Check again whether the site still needs Safe Mode when an admin reopens it from the admin bar, and don't treat a later Safe Mode as already confirmed after an earlier one ended.
 - Safe Mode: Don't end Safe Mode during a WP-CLI run that can't tell the site's address, on sites that build their address from the requested host name.
@@ -648,6 +688,9 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 - Search: Hide the "Use license key" link where it can't be used, such as in Offline Mode.
 - Search: Load the post counts for pricing and the dashboard much faster on sites with many posts.
 - Search: Load the Search block styles only on pages that show the blocks, on sites that turn off on-demand block assets.
+- Search: Only search post types that are searchable when a classic or inline search is filtered by post type.
+- Search: Only show and follow search suggestions that link to an http(s) URL.
+- Security: Paid Content: Improve access checks for footnotes.
 - SEO: Allow posts and supported custom post types to be marked for inclusion in llms.txt.
 - SEO: Ask users to try again in a few minutes when Bing or Google is too busy to return a verification code, instead of suggesting another account.
 - SEO: Detect static files when WordPress is installed in a subdirectory.
@@ -685,9 +728,17 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 - Settings: Stop errors in the browser console when the Settings page loads.
 - Settings: Tidy the Post by Email card layout.
 - Sharing: Keep the Pinterest button aligned with the other official sharing buttons.
+- Sharing: Prevent a malformed block comment in post content from slowing down page loads when Jetpack looks for an Open Graph image.
+- Sharing: Respect post passwords and Newsletter access settings when building share text and Pinterest images.
 - Sharing: Tell screen readers that the More button is a button and whether its panel is open.
 - Sharing Buttons block: Keep button labels readable on dark backgrounds.
+- Shortcode Embeds: Keep text around incomplete embed codes, and improve how Google Maps, Google Docs, Getty Images, and SmartFrame embed codes are matched.
+- Shortcode Embeds: Keep the text around incomplete Vimeo shortcodes in comments, and improve how Vimeo embeds are matched.
+- Shortcodes: Ignore invalid values in YouTube, SlideShare, Dailymotion, SoundCloud, Facebook, and Instagram embeds.
+- Shortcodes: Improve handling of attribute values in the Mailchimp popup shortcode.
 - Shortcodes: Keep percentage widths, such as w=100%, in the Google Maps shortcode.
+- Shortcodes: Keep the original text when an embed can't be processed, and convert Dailymotion channel embeds that don't set a type.
+- Shortcodes: Keep the surrounding text when converting pasted embed codes, and convert longer ones.
 - Shortcodes: Remove the side margins around the recipe shortcode so it lines up with the rest of the post content.
 - Site Chat: Pass the site language to the chat so its opening text and starter questions can be shown in that language.
 - Site Chat: Skip post context on restricted posts.
@@ -696,6 +747,7 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 - Sitemaps: Keep sitemap files valid XML when a title, file name or URL contains a character XML doesn't allow, or malformed UTF-8. Image and video URLs keep pointing at the original file.
 - Sitemaps: Use CSS to keep XML sitemaps readable in browsers removing XSLT support.
 - Social: Check media with no recorded file size against each network's limits, instead of asking to upload it again.
+- Social: Check that the user can share to the connection before editing or deleting a scheduled share.
 - Social: Fix a false "File too big" warning that disabled sharing when media had no recorded file size or a generated image was attached.
 - Social: Fix the missing icon on the remove button of the default image picker.
 - Social: Keep posts published through Post by Email or the WordPress.com API with sharing turned off from being shared.
@@ -706,6 +758,7 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 - Social: Use connection templates when the Classic editor's custom share message is left empty.
 - SSO: Lock the "Match accounts using email addresses" setting and explain why when site code controls it.
 - SSO: Show the login form instead of a fatal error when the login URL carries a malformed `redirect_to` parameter.
+- Star Rating block: Cap the highest rating at 10 and keep the rating within it, so very large values can no longer stop a post from loading.
 - Stats, My Jetpack: Format numbers in the site's full locale, so Traditional Chinese sites read 萬 instead of 万.
 - Stats: Count visitors who allowed statistics when a performance plugin delays the WP Consent API script.
 - Stats: Count visitors who have not made a consent choice on opt-out sites when a performance plugin delays the WP Consent API script.
@@ -720,34 +773,52 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 - Stats: On sites running the WP Consent API, count AMP views only after the visitor allows statistics in an AMP consent banner. AMP pages without one, AMP pages not rendered by the AMP plugin, and Web Stories are no longer counted there.
 - Stats: Retry loading the location map in Premium Analytics and Podcast stats when Google's chart loader fails to download, instead of showing "Loading map" until the page is reloaded.
 - Stats: Show the upgrade page prices in your local currency when your WordPress.com account is not connected to the site.
+- Story block: Only accept supported playback settings from the page URL and saved block settings.
+- Story block: Only show titles of media the viewer is allowed to see.
 - Subscribe block: Stop screen readers announcing the empty email field as invalid before the visitor submits.
 - Subscribe overlay: Keep the form reachable on wide and short screens by capping the top margin and letting the overlay scroll.
 - Subscribers: Require and forward the paid-subscription choice when starting a bulk remove.
 - Subscriptions: Avoid adding a duplicate Subscribe block to navigation menus.
 - Subscriptions: Cache subscriber counts for the Dashboard, the Subscribe block, the legacy widget, and the `/subscribers/count` endpoint.
+- Subscriptions: Only send comment subscriptions to WordPress.com for posts that are publicly viewable.
 - Tiled Gallery: Even out column heights for the Columns style in newsletter emails.
 - Tiled Gallery: Fit every gallery style to the width of newsletter emails, including in Outlook, and stop cropping Mosaic images to one height.
 - Tiled Gallery: Make the "Upload an image" button readable on dark themes.
 - Tiled Gallery: Make the image filter button and its menu match the rest of the block toolbar.
+- Top Posts widget: Only list public post types, including in the shortcode.
 - Tracking: Avoid premature authentication on connected sites.
 - Tracks: Keep a visitor's existing anonymous ID instead of replacing it, so WooCommerce shoppers are no longer counted as new visitors after placing an order.
 - Twitter Cards: Send X a 1200px wide image for link cards, so shared posts no longer show a blurry preview.
+- Twitter embeds: Improve how embeds are fetched through WordPress.com.
+- Upcoming Events: Skip events with unsupported dates or repeat rules so the rest of the calendar still shows.
 - Video block: Stop showing the premium block upgrade banner over videos that already play on free plans; the nudge now appears only for uploads.
+- VideoPress: Apply a Paid Content block's plans to private videos a Latest Videos Playlist inside it shows.
 - VideoPress: Apply the post's password check to private video access.
 - VideoPress: Editing a VideoPress shortcode's settings in the Classic editor now updates that video instead of adding a second one, and keeps the shortcode's other attributes.
 - VideoPress: Explain camera and microphone errors when recording a video, with steps to fix them.
 - VideoPress: Fix a fatal error when saving a video's title, rating or privacy without a WordPress.com connection. The error is now shown instead.
 - VideoPress: Fix a warning and incorrect poster loading when a video has no saved privacy setting.
 - VideoPress: Fix bulk-deleting many videos from the Media Library timing out; deletion now shows progress and lists any item that could not be deleted.
+- VideoPress: In newsletter emails, show a link to the post instead of a video's poster or thumbnail for a Video block whose video is private, rated 17+ or no longer served.
 - VideoPress: Keep the "pixels" and "seconds" units in the Classic editor's shortcode settings dialog from overlapping their fields.
 - VideoPress: Keep the post from being saved or published while a video is still uploading in the VideoPress block, so the video is not lost.
+- VideoPress: Match each video only to the attachment that stores its exact VideoPress ID, and keep users from changing that ID through custom fields.
+- VideoPress: Only let a post authorize the private videos shown on its own page.
+- VideoPress: Only load VideoPress player addresses into the playlist player.
+- VideoPress: Open a dashboard video or playlist page only when its link holds a valid ID, and show the not-found page otherwise.
 - VideoPress: Play private videos placed in a site template on pages without a post, such as a 404 page.
 - VideoPress: Report upload initialization failures and prevent canceled editor uploads from starting later.
+- VideoPress: Send a private video's playback token only with requests for its own subtitle and chapter files, and offer subtitle Edit and Download once its track list has loaded.
+- VideoPress: Send the video block's poster, track and video detail requests only for a valid video ID.
 - VideoPress: Show an error when a video details or privacy change is not saved, instead of reporting success.
+- VideoPress: Show a video's caption tracks only to people who can edit that video.
+- VideoPress: Show a video's transcript only to people who may watch the video.
+- VideoPress: Show no title, description or poster for private or 17+ videos in the Channel blocks.
 - VideoPress: Show one upgrade notice on the dashboard, with an option to activate an unused license, instead of two separate banners.
 - VideoPress: Show the upload error message in the media library when the server rejects a file, instead of leaving the upload stuck.
 - VideoPress: Stop legacy VideoPress video blocks from marking templates and posts as changed every time the editor loads.
 - VideoPress: Tell an administrator whose own WordPress.com account is not connected that only their account is missing, instead of asking them to set up VideoPress.
+- VideoPress: Wait for a video's details to load in the VideoPress block before they can be edited, and save only the details changed in the block settings.
 - WordPress.com Reader: Stop marking every item of a custom feed template with the same post ID.
 
 --------

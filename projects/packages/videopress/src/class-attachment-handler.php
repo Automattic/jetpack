@@ -129,7 +129,8 @@ class Attachment_Handler {
 		self::$delete_error = null;
 
 		$guid = get_post_meta( $post->ID, 'videopress_guid', true );
-		if ( empty( $guid ) ) {
+		// WordPress.com is never asked to delete a GUID that fails this check.
+		if ( empty( $guid ) || ! Utils::attachment_has_guid( $post->ID, $guid ) ) {
 			self::delete_video_poster_attachment( $post->ID );
 			return null;
 		}

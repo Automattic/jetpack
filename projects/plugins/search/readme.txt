@@ -4,7 +4,7 @@ Tags: search, filter, woocommerce search, ajax search, product search, free clou
 Requires at least: 7.1
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 8.0.0
+Stable tag: 9.0.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,127 +122,75 @@ If you are using the Jetpack Search free option, and you have more than 5000 rec
 5. Manage all of your Jetpack products, including Search, in a single place.
 
 == Changelog ==
-### 8.0.0 - 2026-11-04
+### 9.0.0 - 2026-12-10
+#### Security
+- Classic and Inline Search: Only search post types that are searchable when a search is filtered by post type.
+
 #### Added
-- Connection: Add a Connected view to the Users page listing users with a linked WordPress.com account.
-- Connection: Show connection errors on the Connectors card, and keep showing the connection owner when their account connection breaks.
-- Connection: Surface SSL certificate verification failures reported by WordPress.com as a connection error notice.
-- Connection: Transfer connection ownership to another administrator without leaving your site.
-- Connection: Transfer connection ownership to another connected administrator from the Connectors page.
-- My Jetpack: Add an Available filter to the Features list.
-- My Jetpack: Add catalog-controlled Pro offers and preserve existing plan management.
-- My Jetpack: Allow the Automattic for Agencies banner to be dismissed.
-- My Jetpack: Recognize Jetpack Pro subscriptions and licenses.
+- Add abilities that let AI agents read and change the Search settings.
+- Connection: Note that moving a Jetpack plan is an additional step when transferring connection ownership, and link to the support doc on transferring a plan.
+- Connection: Tell administrators when the connection owner is no longer an administrator, and let them take over the connection where the site allows it.
+- Site Health: Add Jetpack connection details to the Info tab and the copied site info report.
 
 #### Changed
-- Activate the free Search plan without being sent through a $0 checkout.
-- Activity Log: Show the connection error notice only when a connection error has been recorded.
-- Boost: Wait up to four minutes for slow speed tests in My Jetpack instead of timing out after two.
-- Charts: follow the WordPress admin color scheme for chart series colors.
-- Charts: update chart grid, axis and label colors immediately when the theme changes.
-- Connection: Ask for confirmation before disconnecting your user account, and offer to transfer ownership first when you own the connection.
-- Connection: Link the connection owner's name on the Connectors card to their profile, and update the card without reloading the page when a non-owner disconnects their account.
-- Connection: Show a clear message when connecting the site to WordPress.com from the Connectors card fails, instead of WordPress.com's raw error text.
-- Connection: Show every connection error in one notice, each with the account it affects, and link to Site Health when a firewall is blocking WordPress.com.
-- Connection: Use one wording across My Jetpack and the Connectors screen for the consent notice shown before connecting, for Offline Mode, and for the ownership lock.
-- Connection: When disconnecting the site from the Connectors card, list the plugins that will stop working and link to help.
-- Dashboard: Keep focus on information icons when their tooltips open, announce the content to screen readers, and show a focus ring after clicking them.
-- Drop the Preview label from AI Answers.
-- General: Update minimum WordPress version to 7.0.
-- My Jetpack: answer module switch clicks immediately, and explain what happened when a change fails.
-- My Jetpack: Connect a WordPress.com account from feature cards that need one. Show feature states through switches or buttons instead of redundant Active or Inactive badges, and show host restrictions below descriptions. Leave features out of Available when their only action is an install you cannot make.
-- My Jetpack: Leave the recommendation to install or activate plugins included in a bundle plan out of the Jetpack menu notification badge.
-- My Jetpack: Line up notices with the cards below them, and drop the grey background behind the Features grid and list buttons.
-- My Jetpack: On the Features tab, keep a plugin's switch busy until its card is up to date after a failed change, or after any change on sites that also run Jetpack.
-- My Jetpack: Open supported Modules links in Features when Jetpack is active.
-- My Jetpack: Open the Jetpack Connection details on the Connectors screen from the header's Manage connection link.
-- My Jetpack: Refresh Pro availability while preserving existing offers.
-- My Jetpack: Restyle dashboard notices to match the WordPress design system.
-- My Jetpack: Show a connection error on the Overview connection card while your account is still to be connected, instead of only asking you to connect it.
-- My Jetpack: Show a Features tab in place of the Products tab.
-- My Jetpack: Show product cards flat, without a drop shadow.
-- My Jetpack: Show the avatar and connection status control in the header by default, with access to connection and plan details.
-- My Jetpack: Show the dashboard in the new rounded admin page frame.
-- My Jetpack: Show the Features page on sites in Offline Mode, without connecting to WordPress.com.
-- My Jetpack: Show the Jetpack menu notification badge when a connection error is detected.
-- My Jetpack: Show what Paid Stats actually adds — UTM tracking, device stats, and region & city locations — instead of commercial use.
-- My Jetpack: Turn a module on once Install Jetpack or Activate Jetpack on its card finishes setup.
-- No Results block: Show each empty-state message as it will appear to visitors while editing, and tell the messages apart by name when browsing the page structure.
-- Search: report the saved AI Answers choice while the site-wide AI switch is off, disable the controls, and honor the host AI opt-out in the AI Answer block. Require Instant Search to enable AI Answers. The master-state reporting follows the rollout: live on WordPress.com Simple, internal testing environments elsewhere.
-- Show the dashboard in the new rounded admin page frame.
-- Sidebar: sort Jetpack menu items alphabetically, pinning My Jetpack to the top and external links and Settings to the bottom.
-- Stats: Stop counting visitors who have not allowed statistics cookies on sites that run the WP Consent API.
-- Tested up to WordPress 7.1.
+- Abilities: Make the Stats abilities available to AI agents by default. Return false from the jetpack_wp_abilities_enabled filter in an mu-plugin to turn them off.
+- Connection: Offer to transfer ownership when deleting the connection owner from the Users screen.
+- Dashboard: Switch between My Jetpack and the Search dashboard without a page load.
+- General: Update minimum WordPress version to 7.1, tested up to 7.2.
+- My Jetpack: Call the header's connection panel and its button "Jetpack Connection", without repeating it in the button's name during a connection error.
+- My Jetpack: Highlight expiring and expired plans in the account panel under your avatar, list them first with a renew link, and show other plans as active until their renewal date.
+- My Jetpack: On sites with Jetpack Pro, replace "Purchase a plan" with "Upgrade to Complete", which goes straight to checkout.
+- My Jetpack: Remember whether you last picked the grid or the list layout on the Features tab, and open the tab in that layout next time.
+- My Jetpack: Remove the Features link from the footer, since the header already links to it.
+- My Jetpack: Return to the license screen after you connect your account from "Activate a license", and show the WordPress.com connection screen made for your site's plugins.
+- My Jetpack: Return to the page you were on after you connect your account or restore the connection from the header, and show the WordPress.com connection screen made for your site's plugins.
+- My Jetpack: Show the WordPress.com connection screen made for your site's plugins when you connect your account from a product card.
+- My Jetpack: Show the WordPress.com connection screen made for your site's plugins when you connect your account from the Features tab.
+- My Jetpack: When deactivating features in bulk, name the plugins that were deactivated with them.
+- Reduce database queries when loading Instant Search on sites without a persistent object cache.
+- Safe Mode: Show the Jetpack Safe Mode admin bar item while the choice is still pending, style it on the front end of the site too, and have it open My Jetpack from Jetpack pages that can't show the Safe Mode screen.
+- Stats: Mark the jetpack-stats/update-settings ability as destructive, since it overwrites the saved Stats settings.
 - Update package dependencies.
 
-#### Removed
-- Search Dashboard: Remove the AI Agent Access toggle.
-- Updated PHP version requirements to PHP 7.4 or newer.
-
 #### Fixed
-- Activity Log: Continue the wp-admin menu color behind the page frame on WordPress.com and third-party admin color schemes.
-- Activity Log: Fix the page overlapping the admin menu in right-to-left languages.
-- Activity Log: honor the module setting, so the page can be turned off.
-- Activity Log: Show an empty date picker on the free plan, instead of a date range it does not apply.
-- Activity Log: Stop the frame from flashing while loading and when switching admin pages.
-- Admin dashboards: Keep the page header and content in view when the wp-admin menu is taller than the window.
-- AI Answer: Show the disabled notice when the host turns off AI, and hide the block from the inserter whenever Jetpack AI is off.
-- AI Answers: Keep the search preview hidden when answers are turned off.
-- AI Answers: Respect the site-wide Jetpack AI filter.
-- Avoid requesting the Search plan in offline mode.
-- Blocks: Stop offering Search blocks in the Overlay search sidebar's widget inserter, and flag any already there, because they cannot load in that sidebar.
-- Charts: draw labels at the design system's font weight and size.
-- Connection: Explain why connecting the site failed instead of showing a raw or generic error.
-- Connection: Fix a stale connection error notice that could persist on healthy sites.
-- Connection: Fix reconnecting your WordPress.com account so it no longer disconnects other users and clears the broken-connection notice on the first attempt.
-- Connection: Hide connection error notices from users who cannot fix the connection.
-- Connection: Let users without admin access reconnect their own broken account from the connection error notice.
-- Connection: Report a broken connection on My Jetpack's connection card instead of claiming everything looks good, and show a break only the connection owner can repair as a warning, not an error, to everyone else.
-- Connection: Show connection owner names containing characters like & correctly.
-- Connection: Stop showing a duplicate account notice when your WordPress.com email differs from your site email only in letter case.
-- Connection: Stop Site Health from showing spurious connection failures — remove the redundant outbound HTTP/HTTPS checks, and no longer prompt a reconnect when the WordPress.com connection test is inconclusive.
-- Connection: Stop users who cannot set up the site connection from becoming the connection owner when the owner's connection is missing.
-- Connection: Translate the Connectors card's text on sites that don't use English.
-- Connection: Update wording for some connection error notices.
-- Dashboard: Activate free Search in place from "Start for free" instead of falling back to the $0 checkout.
-- Dashboard: Open information tooltips with the keyboard and dismiss them with Escape.
-- Dashboard: Start the experience switch and Restore default confirmations on Cancel, so pressing Enter no longer switches the search experience or deletes a customized template.
-- Fix a crash on mount when the localized widget configuration is missing or incomplete, which could leave the whole page blank.
-- Fix the Search dashboard failing to load on WordPress.com-hosted sites.
-- Footer: Hide Products and Help links when My Jetpack is unavailable.
-- Instant Search: Fix a leaked scroll handler that could trigger stray page loads after several searches.
-- Instant Search: Open the filters panel below the results header on small screens, so the Filters toggle stays visible.
-- JITM: Fix missing messages and a console error on sites without the Jetpack plugin active.
-- Keep admin icons colored after the @wordpress/icons 16 update, which draws them as strokes.
-- My Jetpack: always label the license activation link 'Activate a license'. It previously read 'Activate a new license' on sites with a plan, even when no licenses had been activated.
-- My Jetpack: Bring the first Features results into view after changing the filter or search while scrolled down.
-- My Jetpack: Fix a fatal error when activating Jetpack Search beside an older Jetpack plugin.
-- My Jetpack: Fix the layout of the connection screen for right-to-left languages.
-- My Jetpack: Hide other plugins' notices while the setup screen is open, and stop the full-screen layout breaking when another plugin adds an admin body class first.
-- My Jetpack: Keep the Automattic for Agencies banner hidden after dismissing it and switching tabs.
-- My Jetpack: Keep the Help tab's cards inside their column on narrow screens.
-- My Jetpack: keep the stats chart tooltip under sticky and fixed page elements.
-- My Jetpack: Make the connection screen's Connect button and footer links reachable on shorter screens.
-- My Jetpack: Offer to activate Search, rather than to buy a plan, when the site already owns it and the module is switched off.
-- My Jetpack: Point users who cannot connect the site at an administrator, instead of an onboarding screen they cannot complete.
-- My Jetpack: Return to the tab you came from with the back link on product upgrade screens.
-- My Jetpack: Show each notice once instead of twice.
-- My Jetpack: Show the correct product status and use the active plugin copy when turning products on or off with both stable and Beta or development copies installed.
-- My Jetpack: Show the fallback starting price per month, billed yearly, instead of $100 a month on the upgrade page when prices cannot be loaded.
-- My Jetpack: Show the highest-priority notice first when several are set at once.
-- My Jetpack: Show the right product status as soon as fresher plan data is available, instead of reusing an earlier lookup.
-- My Jetpack: Stop offering retired Security and Growth plans while preserving existing subscriptions.
-- My Jetpack: Stop repeating the partner lookup request on every page load.
-- My Jetpack: Stop reporting an error when switching VideoPress off while the Jetpack plugin is inactive.
-- My Jetpack: Stop showing $0.00 for paid plans on recommendation cards when prices cannot be loaded.
-- My Jetpack: Stop showing an empty account avatar on the Overview connection card on sites without a connection owner when nothing in use needs a user connection.
-- My Jetpack: Stop the Stats dashboard from asking which plan you want again after Start for Free was already chosen.
-- My Jetpack: stretch the tab content background to the full height of the page.
-- Require a paid Search plan to enable AI Answers, not just the setting's raw value.
-- Show Jetpack in-dashboard messages on every tab, not just Overview.
-- Show the connection error at the top of the dashboard on every tab.
-- Site Chat: Require a paid Search plan to enable chat.
-- Status: Detect a site served on any 127.0.0.0/8 loopback address, or on 0.0.0.0, as a local site.
+- Activity Log: Fix a loop that could flood the database with writes when the Activity Log is first switched on.
+- Activity Log: On the free plan, explain why search, filters and the date picker are locked.
+- Connection: Keep a Safe Mode screen left open, for example in another tab, from disconnecting a site that is no longer in Safe Mode.
+- Connection: Keep the progress indicator on screen after clicking Restore Connection until the redirect to WordPress.com.
+- Connection: Keep the site's https URLs when they are reported to WordPress.com during command-line cron or WP-CLI runs.
+- Connection: Let a second administrator fix a broken connection owner by connecting their own account, which makes them the new owner.
+- Connection: Say a firewall or security plugin may be blocking the connect request when it answers with its own page, instead of suggesting to deactivate plugins.
+- Connection: Show clearer messages when the connect request to your site fails, for example because its REST API is disabled or a PHP error broke the response.
+- Connection: Stop showing a connection error notice for a request signature mismatch, which reconnecting rarely fixes.
+- Customizer: Save the Excluded Post Types checkboxes when they change, and open the search overlay in the preview again.
+- Footer: Show the Features link to administrators only.
+- Format numbers in the site's full locale, so Traditional Chinese sites read 萬 instead of 万.
+- Hide the "Use license key" link where it can't be used, such as in Offline Mode.
+- Load the post counts for pricing and the dashboard much faster on sites with many posts.
+- Load the Search block styles only on pages that show the blocks, on sites that turn off on-demand block assets.
+- My Jetpack: Announce the same connection status on the header's account button as in its panel, and read that status first when the panel opens from the keyboard.
+- My Jetpack: Don't install a product's plugin when plugin installs are turned off or the user can't install plugins.
+- My Jetpack: Explain why a Jetpack Pro license can't be activated on a site.
+- My Jetpack: Fill checked checkboxes in the Features list with the selected filter's color, show their focus ring only for keyboard focus, and show one focus ring per control instead of two.
+- My Jetpack: Fix oversized text and buttons in notices.
+- My Jetpack: Fix the Learn more, Manage and Connect buttons on recommendation cards, which did nothing.
+- My Jetpack: Fix the Overview showing a product's old status after a feature is switched on or off on the Features tab.
+- My Jetpack: Fix the Security and Growth filters on the Features tab showing no features.
+- My Jetpack: Give each purchase page a heading for screen readers.
+- My Jetpack: Give the connection screen a heading for screen readers.
+- My Jetpack: Keep the purchase buttons in line on the Search upgrade page when prices cannot be loaded.
+- My Jetpack: Show the manual-install notice and disable the install buttons on product pricing pages when the site cannot install plugins.
+- My Jetpack: Show what went wrong and let users retry when the onboarding connection to WordPress.com fails.
+- Pricing page: Line up the last feature row's name with its values.
+- Safe Mode: Check again whether the site still needs Safe Mode when an admin reopens it from the admin bar, and don't treat a later Safe Mode as already confirmed after an earlier one ended.
+- Safe Mode: Don't end Safe Mode during a WP-CLI run that can't tell the site's address, on sites that build their address from the requested host name.
+- Safe Mode: Show the WordPress.com address correctly instead of reversed after Safe Mode checks the connection again.
+- Safe Mode: Stop showing the Safe Mode screen to non-admins once an admin has chosen to stay in Safe Mode.
+- Stats: Count visitors who allowed statistics when a performance plugin delays the WP Consent API script.
+- Stats: Count visitors who have not made a consent choice on opt-out sites when a performance plugin delays the WP Consent API script.
+- Stats: On sites running the WP Consent API, count AMP views only after the visitor allows statistics in an AMP consent banner. AMP pages without one, AMP pages not rendered by the AMP plugin, and Web Stories are no longer counted there.
+- Stop the upgrade screen from briefly offering Jetpack Complete before Jetpack Pro.
+- Suggestions: Only show and follow search suggestions that link to an http(s) URL.
 
 == Testimonials ==
 

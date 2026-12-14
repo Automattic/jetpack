@@ -31,6 +31,7 @@ window.JP_CONNECTION_INITIAL_STATE = {
 	userConnectionData: {
 		currentUser: { isConnected: true, isMaster: true, permissions: { manage_options: true } },
 	},
+	canChangeOwner: true,
 } as typeof window.JP_CONNECTION_INITIAL_STATE;
 
 const { default: ManageConnectionDialog } = await import( '../index' );
@@ -43,7 +44,7 @@ describe( 'ManageConnectionDialog, after the owner transfers ownership', () => {
 		onUnlinked: jest.fn(),
 	};
 
-	it( 'drops the Transfer card on reopen without a reload, and keeps the unlink card', async () => {
+	it( 'treats them as a regular connected admin on reopen, without a reload', async () => {
 		const user = userEvent.setup();
 		const { rerender } = render( <ManageConnectionDialog { ...testProps } isOpen /> );
 
@@ -59,11 +60,14 @@ describe( 'ManageConnectionDialog, after the owner transfers ownership', () => {
 		rerender( <ManageConnectionDialog { ...testProps } isOpen={ false } /> );
 		rerender( <ManageConnectionDialog { ...testProps } isOpen /> );
 
-		await expect(
-			screen.findByRole( 'link', { name: /Disconnect my user account/ } )
-		).resolves.toBeInTheDocument();
 		expect(
-			screen.queryByRole( 'link', { name: /Transfer ownership to another admin/ } )
-		).not.toBeInTheDocument();
+			screen.getByRole( 'link', { name: /Transfer ownership to another admin/ } )
+		).toBeInTheDocument();
+
+		await user.click( screen.getByRole( 'link', { name: /Disconnect my user account/ } ) );
+
+		expect(
+			screen.getByRole( 'dialog', { name: 'Disconnect your user account' } )
+		).toBeInTheDocument();
 	} );
 } );
