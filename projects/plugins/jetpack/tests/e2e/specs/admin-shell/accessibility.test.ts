@@ -209,25 +209,23 @@ test.describe( 'Admin shell: accessibility of in-shell navigation', () => {
 	} );
 
 	test( 'a switch adds no serious or critical axe violations', async ( { page } ) => {
-		const baseline: Record< string, Record< string, string[] > > = {};
+		await openMember( page, MJ );
+		const afterSwitch: Record< string, Record< string, string[] > > = {};
+		for ( const slug of [ FORMS, MJ ] ) {
+			await switchTo( page, slug );
+			await waitForQuiet( page );
+			afterSwitch[ slug ] = await axeViolations( page );
+		}
 		for ( const slug of [ FORMS, MJ ] ) {
 			await openMember( page, slug );
-			await waitForQuiet( page );
-			baseline[ slug ] = await axeViolations( page );
-			test.info().annotations.push( {
-				type: 'axe on full load',
-				description: `${ slug }: ${ Object.keys( baseline[ slug ] ).join( ', ' ) || 'none' }`,
-			} );
+			// Scan until late widgets have loaded: a baseline taken too early would blame the switch for theirs.
+			await expect
+				.poll( async () => newViolations( afterSwitch[ slug ], await axeViolations( page ) ), {
+					message: `only after switching to ${ slug }, not on its full load`,
+					timeout: 30000,
+				} )
+				.toEqual( {} );
 		}
-		await switchTo( page, FORMS );
-		await waitForQuiet( page );
-		expect(
-			await newViolations( page, baseline[ FORMS ] ),
-			'new after switching to Forms'
-		).toEqual( {} );
-		await switchTo( page, MJ );
-		await waitForQuiet( page );
-		expect( await newViolations( page, baseline[ MJ ] ), 'new after switching back' ).toEqual( {} );
 	} );
 
 	test( 'a switched-in app’s modal takes focus and returns it on Escape', async ( { page } ) => {
