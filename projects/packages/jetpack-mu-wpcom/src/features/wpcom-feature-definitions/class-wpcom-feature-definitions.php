@@ -94,9 +94,9 @@ class WPCOM_Feature_Definitions {
 				'paid_highlights'     => array(
 					__( 'Import as many subscribers as you like', 'jetpack-mu-wpcom' ),
 				),
+				// Trial plans count as paying but keep the 100-subscriber import cap, so no import line.
 				'included_highlights' => array(
 					__( 'No limit on subscribers or email sends', 'jetpack-mu-wpcom' ),
-					__( 'Import as many subscribers as you like', 'jetpack-mu-wpcom' ),
 					__( 'Subscribe forms and pop-ups to collect subscribers on your site', 'jetpack-mu-wpcom' ),
 					__( 'New subscribers from the WordPress.com Reader', 'jetpack-mu-wpcom' ),
 				),
@@ -108,6 +108,14 @@ class WPCOM_Feature_Definitions {
 			// Plans include Classic Search, while the catalog's lines describe Instant Search, so list none.
 			'search'        => array(
 				'included_highlights' => array(),
+			),
+			// Custom messages, templates and share images start at Business, so list only what every plan shares.
+			'social'        => array(
+				'included_highlights' => array(
+					__( 'Unlimited shares', 'jetpack-mu-wpcom' ),
+					__( 'Automatic sharing when you publish', 'jetpack-mu-wpcom' ),
+					__( 'Facebook, Instagram, Threads, Bluesky, LinkedIn and more', 'jetpack-mu-wpcom' ),
+				),
 			),
 			// Videos share the plan's storage, which is far below a terabyte.
 			'videopress'    => array(

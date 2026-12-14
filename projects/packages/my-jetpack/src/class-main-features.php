@@ -1018,8 +1018,9 @@ class Main_Features {
 			}
 		}
 
+		// `paid_product` names what the site buys: Protect's purchase is Jetpack Scan.
 		return $product_class && self::holds_purchase( $product_class::get_paid_plan_product_slugs(), $product_class::get_wpcom_free_product_slug(), true )
-			? $product_class::get_title()
+			? ( $definition['paid_product'] ?? $product_class::get_title() )
 			: '';
 	}
 

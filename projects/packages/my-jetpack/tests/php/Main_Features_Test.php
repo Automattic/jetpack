@@ -3,6 +3,7 @@
 namespace Automattic\Jetpack\My_Jetpack;
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Status\Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -1155,6 +1156,19 @@ class Main_Features_Test extends TestCase {
 			'Atomic plan with akismet'     => array( array(), 'anti-spam', '', array( 'akismet' ), array(), true ),
 			'Atomic plan with republicize' => array( array(), 'social', '', array( 'republicize' ), array(), true ),
 		);
+	}
+
+	/**
+	 * Protect's heading names Jetpack Scan, the product a site buys, not the free Protect plugin.
+	 */
+	public function test_protect_is_included_with_scan() {
+		$this->own( array( 'jetpack_scan' ) );
+		update_option( Current_Plan::SITE_PRODUCTS_OPTION, array( array( 'product_slug' => 'jetpack_scan' ) ) );
+
+		$protect = array_column( Main_Features::get_features(), null, 'slug' )['protect-dashboard'];
+
+		delete_option( Current_Plan::SITE_PRODUCTS_OPTION );
+		$this->assertSame( 'Jetpack Scan', $protect['included_with'] );
 	}
 
 	/**

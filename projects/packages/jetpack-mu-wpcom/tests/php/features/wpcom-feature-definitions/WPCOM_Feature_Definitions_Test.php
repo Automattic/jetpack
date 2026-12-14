@@ -69,6 +69,9 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 				'paid_highlights'     => array( 'AI Answers' ),
 				'included_highlights' => array( 'Results as visitors type', 'AI Answers' ),
 			),
+			'social'        => array(
+				'paid_highlights' => array( 'Tailor the message and media for each network' ),
+			),
 			'videopress'    => array(
 				'free_highlights' => array( 'Host one video', 'Ad-free playback up to 4K', 'Match the player to your brand' ),
 				'paid_highlights' => array( 'Host unlimited videos', 'Up to 1TB of video storage' ),
@@ -122,7 +125,6 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 					'paid_highlights'     => array( 'Import as many subscribers as you like' ),
 					'included_highlights' => array(
 						'No limit on subscribers or email sends',
-						'Import as many subscribers as you like',
 						'Subscribe forms and pop-ups to collect subscribers on your site',
 						'New subscribers from the WordPress.com Reader',
 					),
@@ -131,6 +133,10 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 			),
 			'podcast'          => array( 'podcast', array( 'paid_feature' => 'podcasting' ) ),
 			'search'           => array( 'search', array( 'included_highlights' => array() ) ),
+			'social'           => array(
+				'social',
+				array( 'included_highlights' => array( 'Unlimited shares', 'Automatic sharing when you publish', 'Facebook, Instagram, Threads, Bluesky, LinkedIn and more' ) ),
+			),
 			'videopress'       => array(
 				'videopress',
 				array( 'included_highlights' => array( 'Host unlimited videos', 'Ad-free playback up to 4K', 'Match the player to your brand' ) ),
