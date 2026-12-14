@@ -56,6 +56,7 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 			isPluginActive && isSiteConnected
 				? ( data?.threatCount ?? data?.scanData?.threats?.length )
 				: undefined;
+		// A newer scan date paired with an older zero count would hide the pending state.
 		const lastChecked =
 			data?.threatCount != null ? data.storedLastChecked : data?.scanData?.last_checked;
 		isScanPending = count === 0 && ! lastChecked;
