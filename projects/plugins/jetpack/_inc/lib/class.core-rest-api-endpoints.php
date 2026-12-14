@@ -34,6 +34,7 @@ add_action( 'rest_api_init', array( 'Jetpack_Core_Json_Api_Endpoints', 'register
 require_once JETPACK__PLUGIN_DIR . '_inc/lib/core-api/load-wpcom-endpoints.php';
 
 require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-settings.php';
+require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-subscribe-form-rules.php';
 
 /**
  * Class Jetpack_Core_Json_Api_Endpoints
@@ -2192,6 +2193,13 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'validate_callback' => __CLASS__ . '::validate_boolean',
 				'jp_group'          => 'subscriptions',
 			),
+			'wpcom_subscription_emails_only_track_if_allowed' => array(
+				'description'       => esc_html__( 'Whether to only track newsletter email opens and clicks for subscribers who allow it', 'jetpack' ),
+				'type'              => 'boolean',
+				'default'           => 0,
+				'validate_callback' => __CLASS__ . '::validate_boolean',
+				'jp_group'          => 'subscriptions',
+			),
 			'jetpack_subscriptions_reply_to'            => array(
 				'description'       => esc_html__( 'Reply to email behaviour for newsletters emails', 'jetpack' ),
 				'type'              => 'string',
@@ -2218,6 +2226,27 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'type'              => 'boolean',
 				'default'           => 0,
 				'validate_callback' => __CLASS__ . '::validate_boolean',
+				'jp_group'          => 'subscriptions',
+			),
+			'jetpack_subscribe_overlay_rules'           => array(
+				'description'       => esc_html__( 'When the subscribe overlay opens and how long it stays away once seen: delay (seconds), scroll (percent) and dismiss_wait.', 'jetpack' ),
+				'type'              => 'object',
+				'default'           => Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_defaults( 'overlay' ),
+				'validate_callback' => __CLASS__ . '::validate_subscribe_form_rules',
+				'jp_group'          => 'subscriptions',
+			),
+			'jetpack_subscribe_modal_rules'             => array(
+				'description'       => esc_html__( 'When and where the subscribe pop-up in posts opens, and how long it stays away once closed: delay (seconds), scroll (percent), dismiss_wait, and terms, a list of rules each with a taxonomy, a mode (include or exclude) and ids (term IDs).', 'jetpack' ),
+				'type'              => 'object',
+				'default'           => Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_defaults( 'modal' ),
+				'validate_callback' => __CLASS__ . '::validate_subscribe_form_rules',
+				'jp_group'          => 'subscriptions',
+			),
+			'jetpack_subscribe_floating_button_rules'   => array(
+				'description'       => esc_html__( 'Which posts the floating subscribe button shows on: terms, a list of rules each with a taxonomy, a mode (include or exclude) and ids (term IDs).', 'jetpack' ),
+				'type'              => 'object',
+				'default'           => Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_defaults( 'floating_button' ),
+				'validate_callback' => __CLASS__ . '::validate_subscribe_floating_button_rules',
 				'jp_group'          => 'subscriptions',
 			),
 			'jetpack_subscribe_floating_button_enabled' => array(
@@ -3286,6 +3315,37 @@ class Jetpack_Core_Json_Api_Endpoints {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Validates a subscribe form's rules, e.g. the jetpack_subscribe_overlay_rules parameter.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array           $value   Changed rules.
+	 * @param WP_REST_Request $request The request sent to the WP REST API.
+	 * @param string          $param   Name of the parameter passed to endpoint holding $value.
+	 * @return bool|WP_Error
+	 */
+	public static function validate_subscribe_form_rules( $value, $request, $param ) {
+		$form  = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_form_for_option( $param );
+		$rules = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( $form, $value );
+
+		return is_wp_error( $rules ) ? $rules : true;
+	}
+
+	/**
+	 * Validates the jetpack_subscribe_floating_button_rules parameter.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $value Changed rules.
+	 * @return bool|WP_Error
+	 */
+	public static function validate_subscribe_floating_button_rules( $value ) {
+		$rules = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( 'floating_button', $value );
+
+		return is_wp_error( $rules ) ? $rules : true;
 	}
 
 	/**

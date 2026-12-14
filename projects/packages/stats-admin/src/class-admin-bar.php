@@ -355,14 +355,16 @@ class Admin_Bar {
 		$visits = self::get_preloaded_visits();
 		if ( null !== $visits ) {
 			$config['visits'] = $visits;
+			$config['blogId'] = get_current_blog_id();
 		} else {
+			$config['blogId']  = (int) \Jetpack_Options::get_option( 'id' );
 			$config['restUrl'] = add_query_arg(
 				array(
 					'unit'        => 'day',
 					'quantity'    => self::SEVEN_DAY_CHART_DAYS,
 					'stat_fields' => 'views,visitors',
 				),
-				rest_url( 'jetpack/v4/stats-app/sites/' . (int) \Jetpack_Options::get_option( 'id' ) . '/stats/visits' )
+				rest_url( 'jetpack/v4/stats-app/sites/' . $config['blogId'] . '/stats/visits' )
 			);
 			$config['nonce']   = wp_create_nonce( 'wp_rest' );
 		}
