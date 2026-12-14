@@ -29,8 +29,12 @@ test.afterEach( async ( { requestUtils } ) => {
 	);
 } );
 
+/**
+ * Waits until hydration has reset empty inputs before the test fills them.
+ *
+ * @param form - The form to wait on.
+ */
 async function waitForFormHydration( form: Locator ) {
-	// Bind's first pass clears inputs filled before hydration.
 	await expect( form ).toHaveAttribute( 'data-jp-form-ready', 'true' );
 }
 
