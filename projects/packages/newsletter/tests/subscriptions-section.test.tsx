@@ -488,6 +488,8 @@ describe( 'SubscriptionsSection — Post-comment subscribe modal toggle', () => 
 		// eslint-disable-next-line testing-library/prefer-user-event
 		fireEvent.click( screen.getByRole( 'checkbox', { name: LABEL } ) );
 		expect( onChange ).toHaveBeenCalledWith( { jetpack_verbum_subscription_modal: next } );
+	} );
+} );
 
 describe( 'SubscriptionsSection — Edit rules', () => {
 	const rules = { delay: null, scroll: 50, dismiss_wait: 'day' };
