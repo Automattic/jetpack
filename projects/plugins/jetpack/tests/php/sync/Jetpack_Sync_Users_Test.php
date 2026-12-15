@@ -43,6 +43,7 @@ class Jetpack_Sync_Users_Test extends Jetpack_Sync_TestBase {
 		}
 
 		$user_ids = $wpdb->get_col( "SELECT user_id FROM {$wpdb->usermeta} WHERE " . Modules\Users::get_synced_user_meta_sql() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+
 		wp_roles()->roles = $roles;
 
 		$this->assertContains( (string) $admin_id, $user_ids );

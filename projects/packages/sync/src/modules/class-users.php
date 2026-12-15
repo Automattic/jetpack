@@ -864,8 +864,8 @@ class Users extends Module {
 	public function get_initial_sync_user_config() {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		$user_ids = $wpdb->get_col( "SELECT user_id FROM $wpdb->usermeta WHERE " . $this->get_where_sql( array() ) . ' LIMIT ' . ( self::MAX_INITIAL_SYNC_USERS + 1 ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$user_ids       = $wpdb->get_col( "SELECT user_id FROM $wpdb->usermeta WHERE " . $this->get_where_sql( array() ) . ' LIMIT ' . ( self::MAX_INITIAL_SYNC_USERS + 1 ) );
 		$user_ids_count = is_countable( $user_ids ) ? count( $user_ids ) : 0;
 
 		if ( $user_ids_count <= self::MAX_INITIAL_SYNC_USERS ) {
