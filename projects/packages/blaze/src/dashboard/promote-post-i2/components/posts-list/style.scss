@@ -9,9 +9,9 @@
 // Fixed columns, so skeleton rows and loaded rows share one layout.
 @media (min-width: #{$break-medium + 1}) {
 
+	// No width: the shared rule's `width: auto` keeps it within its margins.
 	.promote-post-i2 table.posts-lists__table {
 		table-layout: fixed;
-		width: 100%;
 
 		th.post-item__post-data {
 			width: 36%;
