@@ -72,6 +72,7 @@ function Price( { value, currency, isOld } ) {
  * @param {boolean}                   [props.isFetching]           - Whether the product is being activated
  * @param {boolean}                   [props.isFetchingSuccess]    - Whether the product was activated successfully
  * @param {boolean}                   [props.isUpsell]             - Whether the product is an upsell
+ * @param {string}                    [props.checkoutBackUrl]      - Where checkout's Back button goes
  * @return {object}                               ProductDetailCard react component.
  */
 const ProductDetailCard = ( {
@@ -88,6 +89,7 @@ const ProductDetailCard = ( {
 	isFetching = false,
 	isFetchingSuccess = false,
 	isUpsell = false,
+	checkoutBackUrl,
 } ) => {
 	const {
 		fileSystemWriteAccess = 'no',
@@ -195,6 +197,7 @@ const ProductDetailCard = ( {
 			from: 'my-jetpack',
 			quantity,
 			useBlogIdSuffix: true,
+			checkoutBackUrl,
 		} );
 
 	const { run: trialCheckoutRedirect, hasCheckoutStarted: hasTrialCheckoutStarted } =
@@ -207,6 +210,7 @@ const ProductDetailCard = ( {
 			from: 'my-jetpack',
 			quantity,
 			useBlogIdSuffix: true,
+			checkoutBackUrl,
 		} );
 
 	// Suppported products icons.

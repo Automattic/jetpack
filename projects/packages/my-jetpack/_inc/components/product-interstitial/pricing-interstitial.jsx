@@ -609,6 +609,7 @@ export default function PricingInterstitial( { slug } ) {
 									isUpsell
 									onClick={ handleGetBundleOffer }
 									isFetching={ buttonsDisabled }
+									checkoutBackUrl={ checkoutBackUrl }
 								/>
 							</Col>
 						) }
