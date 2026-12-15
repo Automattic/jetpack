@@ -14,8 +14,10 @@ require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-membership
 
 /**
  * @covers \WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules
+ * @covers \Jetpack_Memberships_Paywall_Rules
  */
 #[CoversClass( WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules::class )]
+#[CoversClass( Jetpack_Memberships_Paywall_Rules::class )]
 class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_REST_TestCase {
 
 	const ROUTE       = '/wpcom/v2/memberships/paywall-rules';
