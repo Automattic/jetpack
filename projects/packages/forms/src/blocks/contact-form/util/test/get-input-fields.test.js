@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
-// A stand-in registry covering the four shapes the predicate has to tell apart:
-// an ordinary input, a hidden field, implicit consent, explicit consent.
+// A stand-in registry covering the shapes the predicate has to tell apart: an
+// ordinary input, a hidden field, a consent checkbox, and a block with no `required`.
 await jest.unstable_mockModule( '../../child-blocks.js', () => ( {
 	childBlocks: [
 		{ name: 'field-email', settings: { attributes: { required: { type: 'boolean' } } } },
@@ -9,7 +9,12 @@ await jest.unstable_mockModule( '../../child-blocks.js', () => ( {
 		{ name: 'field-hidden', settings: { attributes: { required: { type: 'boolean' } } } },
 		{
 			name: 'field-consent',
-			settings: { attributes: { required: { type: 'boolean' }, consentType: 'implicit' } },
+			settings: {
+				attributes: {
+					required: { type: 'boolean' },
+					consentType: { type: 'string', default: 'implicit' },
+				},
+			},
 		},
 		{ name: 'label', settings: { attributes: {} } },
 	],

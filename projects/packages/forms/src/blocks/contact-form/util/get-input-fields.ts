@@ -58,5 +58,3 @@ export const getInputFields = ( blocks: BlockLike[] = [] ): BlockLike[] => {
 	findInputFields( blocks );
 	return inputFields;
 };
-
-export default getInputFields;
