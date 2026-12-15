@@ -139,6 +139,8 @@ class Agents_Manager_Test extends \WorDBless\BaseTestCase {
 			$_GET['tab'] = $this->original_get_tab;
 		}
 
+		unset( $_GET['preview_overlay'] );
+
 		if ( $this->original_request_uri === null ) {
 			unset( $_SERVER['REQUEST_URI'] );
 		} else {
@@ -900,6 +902,83 @@ class Agents_Manager_Test extends \WorDBless\BaseTestCase {
 		$_SERVER['REQUEST_URI'] = '/wp-content/plugins/gutenberg-core/build/block-library/style.css';
 
 		$this->assertFalse( $this->call_should_enqueue_script() );
+	}
+
+	/**
+	 * Tests that passes_admin_checks() turns down the customizer preview, previews, preview overlays and
+	 * Gutenberg asset requests.
+	 *
+	 * @dataProvider admin_check_requests
+	 *
+	 * @param array  $get               The query parameters.
+	 * @param string $request_uri       The request URI.
+	 * @param bool   $passes            Whether the request passes.
+	 * @param bool   $customize_preview Whether the request is the customizer preview.
+	 */
+	#[DataProvider( 'admin_check_requests' )]
+	public function test_passes_admin_checks( array $get, $request_uri, $passes, $customize_preview = false ) {
+		global $wp_customize;
+
+		$_GET                   = array_merge( $_GET, $get );
+		$_SERVER['REQUEST_URI'] = $request_uri;
+
+		if ( $customize_preview ) {
+			require_once ABSPATH . WPINC . '/class-wp-customize-manager.php';
+			$wp_customize = new \WP_Customize_Manager();
+			$previewing   = ( new \ReflectionClass( $wp_customize ) )->getProperty( 'previewing' );
+			if ( PHP_VERSION_ID < 80100 ) {
+				$previewing->setAccessible( true );
+			}
+			$previewing->setValue( $wp_customize, true );
+		}
+
+		$this->assertSame( $passes, Agents_Manager::passes_admin_checks() );
+	}
+
+	/**
+	 * Data provider for test_passes_admin_checks.
+	 *
+	 * @return array
+	 */
+	public static function admin_check_requests() {
+		return array(
+			'a post editor request'     => array( array(), '/wp-admin/post.php?post=5&action=edit', true ),
+			'the customizer preview'    => array( array(), '/?customize_changeset_uuid=1', false, true ),
+			'a preview'                 => array( array( 'preview' => 'true' ), '/wp-admin/post.php?post=5&action=edit&preview=true', false ),
+			'a preview overlay'         => array( array( 'preview_overlay' => '1' ), '/wp-admin/post.php?post=5&action=edit&preview_overlay=1', false ),
+			'a Gutenberg asset request' => array( array(), '/wp-content/plugins/gutenberg-core/v20.0.0/build/block-library/index.php', false ),
+		);
+	}
+
+	/**
+	 * Tests that is_block_editor() is true on a block editor screen other than the widgets screen.
+	 *
+	 * @dataProvider editor_screens
+	 *
+	 * @param string $screen           The screen ID.
+	 * @param bool   $has_block_editor Whether the screen has the block editor.
+	 * @param bool   $is_block_editor  What is_block_editor() returns.
+	 */
+	#[DataProvider( 'editor_screens' )]
+	public function test_is_block_editor( $screen, $has_block_editor, $is_block_editor ) {
+		require_once ABSPATH . 'wp-admin/includes/screen.php';
+		set_current_screen( $screen );
+		get_current_screen()->is_block_editor( $has_block_editor );
+
+		$this->assertSame( $is_block_editor, Agents_Manager::is_block_editor() );
+	}
+
+	/**
+	 * Data provider for test_is_block_editor.
+	 *
+	 * @return array
+	 */
+	public static function editor_screens() {
+		return array(
+			'the post editor'                   => array( 'post', true, true ),
+			'the widgets screen'                => array( 'widgets', true, false ),
+			'a screen without the block editor' => array( 'dashboard', false, false ),
+		);
 	}
 
 	/**
