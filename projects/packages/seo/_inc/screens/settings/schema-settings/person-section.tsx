@@ -1,9 +1,10 @@
 /* eslint-disable react/jsx-no-bind */
 
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { Button, InputControl, Stack, Text, TextareaControl } from '@wordpress/ui';
 import clsx from 'clsx';
 import { normalizeProfileUrl } from '../../../data/schema-settings-utils';
+import useGravatarProfileUrl from '../../../data/use-gravatar-profile-url';
 import ImageField from '../image-field';
 import ProfileUrlList, { hasProfileUrlErrors } from './profile-url-list';
 import styles from './style.module.scss';
@@ -37,6 +38,8 @@ const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId 
 		( ! /^https?:\/\//i.test( identifier.trim() ) || ! normalizeProfileUrl( identifier ) );
 	const hasBlockingErrors = hasIdentifierError || hasProfileUrlErrors( sameAs );
 	const saveDescriptionId = disabled ? disabledReasonId : SAVE_ERROR_ID;
+	const gravatarUrl = useGravatarProfileUrl( ! identifier.trim() );
+	const gravatarLabel = gravatarUrl.replace( /^https:\/\//, '' );
 
 	return (
 		<Stack direction="column" gap="lg">
@@ -90,6 +93,24 @@ const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId 
 					onValueChange={ next => setPersonField( { identifier: next } ) }
 					disabled={ disabled || isSaving }
 				/>
+				{ gravatarUrl && (
+					<Text variant="body-sm" className={ styles.gravatarSuggestion }>
+						{ __( 'Use your Gravatar profile:', 'jetpack-seo' ) }{ ' ' }
+						<Button
+							variant="unstyled"
+							className={ styles.inlineLink }
+							aria-label={ sprintf(
+								/* translators: %s: Gravatar profile address, such as gravatar.com/jane. */
+								__( 'Use your Gravatar profile, %s, as the Person identifier', 'jetpack-seo' ),
+								gravatarLabel
+							) }
+							onClick={ () => setPersonField( { identifier: gravatarUrl } ) }
+							disabled={ disabled || isSaving }
+						>
+							{ gravatarLabel }
+						</Button>
+					</Text>
+				) }
 			</div>
 
 			<ImageField
