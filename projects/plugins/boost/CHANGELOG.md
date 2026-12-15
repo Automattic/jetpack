@@ -6,12 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [4.10.1] - 2026-12-15
+### Security
+- Concatenate JS/CSS: Fix combined CSS and JavaScript files failing to load on some servers after the check for how to serve them passed by mistake.
+- Page Cache: Improve how debug log files are written. [#56186]
+
 ### Fixed
 - Activity Log: Fix a loop that could flood the database with writes when the Activity Log is first switched on. [#54756]
 - Activity Log: Fix an issue that could prevent deleting Boost or turn Activity Log back on during removal. [#56156]
-- Concatenate JS/CSS: Fix combined CSS and JavaScript files failing to load on some servers after the check for how to serve them passed by mistake.
 - Concatenate JS: Fix script errors that could stop features from loading, such as the WooCommerce Checkout block. [#55999]
-- Page Cache: Improve how debug log files are written. [#56186]
 
 ## [4.10.0] - 2026-12-07
 ### Security
