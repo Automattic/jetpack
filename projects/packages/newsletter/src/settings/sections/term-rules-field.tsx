@@ -81,6 +81,11 @@ const BUILT_IN_COPY: Record< string, Copy > = {
 };
 
 // Separate strings, not a ternary around __(): minifying would merge the calls into one non-literal msgid.
+const CATEGORY_PLACEHOLDERS = {
+	error: __( 'Failed to load categories', 'jetpack-newsletter' ),
+	loading: __( 'Loading categories…', 'jetpack-newsletter' ),
+};
+
 const OTHER_HELP = {
 	hierarchical: {
 		include: __(
@@ -313,9 +318,7 @@ export default function TermRulesField( {
 	const disabled = readOnly || categoriesUnavailable;
 	let placeholder = copy[ mode ].placeholder;
 	if ( categoriesUnavailable ) {
-		placeholder = error
-			? __( 'Failed to load categories', 'jetpack-newsletter' )
-			: __( 'Loading categories…', 'jetpack-newsletter' );
+		placeholder = error ? CATEGORY_PLACEHOLDERS.error : CATEGORY_PLACEHOLDERS.loading;
 	}
 
 	// A chosen term that no longer exists keeps a chip, so the creator can see and remove it.
