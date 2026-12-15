@@ -23,6 +23,8 @@ use Automattic\Jetpack_Boost\Lib\Critical_CSS\Display_Critical_CSS;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Generator;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Source_Providers\Source_Providers;
 use Automattic\Jetpack_Boost\Lib\Premium_Features;
+use Automattic\Jetpack_Boost\Lib\Status;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Cloud_CSS\Cloud_CSS;
 
 class Critical_CSS implements Feature, Changes_Output_After_Activation, Optimization, Has_Data_Sync, Needs_To_Be_Ready {
 
@@ -67,7 +69,9 @@ class Critical_CSS implements Feature, Changes_Output_After_Activation, Optimiza
 	}
 
 	public static function is_available() {
-		return true !== Premium_Features::has_feature( Premium_Features::CLOUD_CSS );
+		// A paid site keeps manual Critical CSS until Cloud CSS has a saved choice; after an upgrade, Boost's own page saves one.
+		return true !== Premium_Features::has_feature( Premium_Features::CLOUD_CSS )
+			|| null === get_option( Status::get_option_name( Cloud_CSS::get_slug() ), null );
 	}
 
 	/**

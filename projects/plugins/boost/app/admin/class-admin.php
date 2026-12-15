@@ -91,8 +91,7 @@ class Admin {
 	/**
 	 * Ready Boost's routes and page data while another dashboard's page is open, without the screen ID alias.
 	 *
-	 * Leaves admin_init()'s fuller check of the premium features and its Cloud CSS activation to Boost's own page load.
-	 * Here, refresh_premium_features() clears the cached features only when My Jetpack reports different ones.
+	 * Refreshes the cached plan only when My Jetpack reports a different one, and leaves Cloud CSS activation to Boost's own page load.
 	 *
 	 * @since 4.9.0
 	 *
@@ -107,7 +106,8 @@ class Admin {
 		$this->register_wp_build();
 
 		// On the host page the shell removes these again; the guest endpoint, which a menu hover also requests, runs them.
-		add_action( 'admin_enqueue_scripts', array( $this, 'refresh_premium_features' ), 1 );
+		// Runs before DataSync adds the page data at the default priority, so that data reads the refreshed plan.
+		add_action( 'admin_enqueue_scripts', array( Premium_Features::class, 'refresh_if_contradicted' ), 1 );
 		$this->add_enqueue_hooks();
 		// Boost's own page attaches the DataSync state when it renders the page body, which the guest endpoint doesn't print.
 		Data_Sync::get_instance( JETPACK_BOOST_DATASYNC_NAMESPACE )->attach_to_plugin( 'jetpack-boost-admin', 'admin_enqueue_scripts' );
@@ -273,21 +273,6 @@ class Admin {
 		}
 
 		$this->add_enqueue_hooks();
-	}
-
-	/**
-	 * Clear the cached premium features when My Jetpack reports different ones, so a site that just bought a plan opens Boost on its dashboard, not Getting Started.
-	 *
-	 * Unlike admin_init(), keeps the cache when the site isn't connected or My Jetpack gives no answer, so a failed lookup on a menu hover doesn't clear a paid site's cache.
-	 *
-	 * @since $$next-version$$
-	 *
-	 * @return void
-	 */
-	public function refresh_premium_features() {
-		if ( Premium_Features::is_cache_contradicted() ) {
-			Premium_Features::clear_cache();
-		}
 	}
 
 	/**

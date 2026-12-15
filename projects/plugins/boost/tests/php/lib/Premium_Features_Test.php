@@ -446,7 +446,7 @@ class Premium_Features_Test extends Base_TestCase {
 		);
 	}
 
-	public function test_refresh_after_upgrade_ends_getting_started_and_leaves_cloud_css_to_boost_page() {
+	public function test_refresh_after_upgrade_keeps_critical_css_until_boost_page_turns_cloud_css_on() {
 		\Patchwork\redefine( \Automattic\Jetpack\Status::class . '::is_offline_mode', \Patchwork\always( false ) );
 		\Patchwork\redefine( \Automattic\Jetpack\Status::class . '::is_private_site', \Patchwork\always( false ) );
 		$this->observe_plan( array() );
@@ -456,33 +456,43 @@ class Premium_Features_Test extends Base_TestCase {
 		$this->start_new_request();
 		$this->api_response  = array( Premium_Features::CLOUD_CSS );
 		$this->site_features = array( 'active' => array( Premium_Features::CLOUD_CSS ) );
-		( new Admin() )->refresh_premium_features();
+		Premium_Features::refresh_if_contradicted();
 
 		$this->assertFalse( ( new Getting_Started_Entry() )->get() );
 		$this->assertFalse( ( new Status( 'cloud_css' ) )->get() );
+		$this->assertTrue( Critical_CSS::is_available() );
 
 		$this->dashboard_admin( true )->admin_init();
 		$this->assertTrue( ( new Status( 'cloud_css' ) )->get() );
+		$this->assertFalse( Critical_CSS::is_available() );
+	}
+
+	public function test_paid_site_with_cloud_css_saved_off_keeps_critical_css_unavailable() {
+		$this->options[ Status::get_option_name( 'cloud_css' ) ] = false;
+		Transient::set( Premium_Features::TRANSIENT_KEY, array( Premium_Features::CLOUD_CSS ), 3600 );
+
+		$this->assertFalse( Critical_CSS::is_available() );
 	}
 
 	/**
 	 * @dataProvider provide_guest_endpoint_refreshes
 	 * @param bool       $connected     Whether the site is connected.
 	 * @param array|null $site_features What My Jetpack reports for the site.
-	 * @param bool       $cleared       Whether the cached features are cleared.
-	 * @param int        $lookups       Expected My Jetpack lookups.
+	 * @param array|bool $api_response  What the Boost API returns.
+	 * @param bool       $replaced      Whether the cache is replaced with the Boost API answer.
 	 */
 	#[DataProvider( 'provide_guest_endpoint_refreshes' )]
-	public function test_guest_endpoint_refresh_clears_cache_only_when_site_features_disagree( $connected, $site_features, $cleared, $lookups ) {
+	public function test_guest_endpoint_replaces_cache_only_when_plan_changed_and_boost_api_answers( $connected, $site_features, $api_response, $replaced ) {
 		\Patchwork\redefine( Connection::class . '::is_connected', \Patchwork\always( $connected ) );
 		$this->site_features = $site_features;
+		$this->api_response  = $api_response;
 		$options             = $this->options;
 
-		( new Admin() )->refresh_premium_features();
+		Premium_Features::refresh_if_contradicted();
 
-		$this->assertSame( $lookups, $this->site_feature_lookups );
-		if ( $cleared ) {
-			$this->assertFalse( Transient::get( Premium_Features::TRANSIENT_KEY, false ) );
+		$this->assertSame( (int) $connected, $this->site_feature_lookups );
+		if ( $replaced ) {
+			$this->assertSame( $api_response, Transient::get( Premium_Features::TRANSIENT_KEY, false ) );
 		} else {
 			$this->assertSame( $options, $this->options );
 		}
@@ -490,11 +500,13 @@ class Premium_Features_Test extends Base_TestCase {
 
 	public static function provide_guest_endpoint_refreshes() {
 		$paid = array( 'active' => array( Premium_Features::CLOUD_CSS ) );
+		$api  = array( Premium_Features::CLOUD_CSS );
 		return array(
-			'plan changed'         => array( true, $paid, true, 1 ),
-			'same plan'            => array( true, array( 'active' => array() ), false, 1 ),
-			'site features failed' => array( true, null, false, 1 ),
-			'site disconnected'    => array( false, $paid, false, 0 ),
+			'plan changed'                   => array( true, $paid, $api, true ),
+			'plan changed, Boost API failed' => array( true, $paid, false, false ),
+			'same plan'                      => array( true, array( 'active' => array() ), $api, false ),
+			'site features failed'           => array( true, null, $api, false ),
+			'site disconnected'              => array( false, $paid, $api, false ),
 		);
 	}
 

@@ -13,6 +13,7 @@ use Automattic\Jetpack_Boost\Admin\Admin;
 use Automattic\Jetpack_Boost\Admin\Config;
 use Automattic\Jetpack_Boost\Data_Sync\Getting_Started_Entry;
 use Automattic\Jetpack_Boost\Lib\Debug;
+use Automattic\Jetpack_Boost\Lib\Premium_Features;
 use Automattic\Jetpack_Boost\Tests\Base_TestCase;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -525,7 +526,7 @@ class Admin_Test extends Base_TestCase {
 			$data_sync = Data_Sync::get_instance( JETPACK_BOOST_DATASYNC_NAMESPACE );
 			$this->assertNotFalse( has_action( 'admin_enqueue_scripts', array( $data_sync, '_print_options_script_tag' ) ) );
 			// DataSync adds the page data at the default priority, so the plan refresh runs first, at priority 1.
-			$this->assertTrue( has_action( 'admin_enqueue_scripts', array( $admin, 'refresh_premium_features' ), 1 ) );
+			$this->assertTrue( has_action( 'admin_enqueue_scripts', array( Premium_Features::class, 'refresh_if_contradicted' ), 1 ) );
 		} finally {
 			unlink( $build_file );
 			rmdir( $fixture . '/build' );

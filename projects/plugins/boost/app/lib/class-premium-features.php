@@ -151,8 +151,7 @@ class Premium_Features {
 	/**
 	 * Whether the cached features match the site features My Jetpack fetches for the same page.
 	 *
-	 * On Boost's own page load, anything but a match means the cache needs a fresh fetch; the guest endpoint
-	 * uses is_cache_contradicted(), which is true only on a mismatch. My Jetpack keeps
+	 * A mismatch, or no answer from My Jetpack, means the cache needs a fresh fetch. My Jetpack keeps
 	 * its answer for 15 seconds, so a plan change can take that long to show.
 	 *
 	 * @since 4.10.0
@@ -164,16 +163,26 @@ class Premium_Features {
 	}
 
 	/**
-	 * Whether My Jetpack answered with site features that differ from the cached ones.
+	 * Refetch the cached features when My Jetpack reports different ones, keeping the cache if either lookup fails.
 	 *
-	 * False when there is no cache, no connection or no answer from My Jetpack.
+	 * A menu hover in another Jetpack dashboard runs this too, so a failed lookup must not make a paid site look free.
 	 *
 	 * @since $$next-version$$
 	 *
-	 * @return bool
+	 * @return void
 	 */
-	public static function is_cache_contradicted() {
-		return false === self::compare_cache_with_site_features();
+	public static function refresh_if_contradicted() {
+		if ( false !== self::compare_cache_with_site_features() ) {
+			return;
+		}
+
+		$features = Boost_API::get( 'features' );
+		if ( ! is_array( $features ) ) {
+			return;
+		}
+
+		self::$request_features[ get_current_blog_id() ] = $features;
+		Transient::set( self::TRANSIENT_KEY, $features, 3 * DAY_IN_SECONDS );
 	}
 
 	/**
