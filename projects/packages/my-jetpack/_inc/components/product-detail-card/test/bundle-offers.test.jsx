@@ -25,7 +25,7 @@ jest.mock( '@automattic/jetpack-components', () => ( {
 	),
 	TermsOfService: () => null,
 	PricingTableHeader: ( { children } ) => <div>{ children }</div>,
-	ProductPrice: ( { legend } ) => <span>{ legend }</span>,
+	ProductPrice: jest.requireActual( '@automattic/jetpack-components/product-price' ).default,
 	getIconBySlug: jest.fn( slug => ( slug === 'jetpack-ai' ? null : () => null ) ),
 	getRedirectUrl: jest.fn( slug => `https://jetpack.com/redirect/?source=${ slug }` ),
 } ) );
@@ -143,6 +143,30 @@ it( 'uses the catalog default in a pricing table without offering a term selecto
 	await userEvent.click( screen.getByRole( 'button', { name: 'Get Jetpack Pro' } ) );
 	expect( mockCheckout ).toHaveBeenCalledWith( 'jetpack_pro_yearly' );
 } );
+
+it.each( [
+	[ null, '50% off the first year' ],
+	[ { intervalUnit: 'month', intervalCount: 1 }, null ],
+] )(
+	'shows the correct annual discount for introductory offer %j',
+	( introductoryOffer, expected ) => {
+		useProduct.mockReturnValue( {
+			detail: {
+				...detail,
+				pricingForUi: {
+					...terms[ 0 ],
+					fullPrice: 119.4,
+					discountPrice: 59.7,
+					fullPricePerMonth: 9.95,
+					discountPricePerMonth: 4.98,
+					introductoryOffer,
+				},
+			},
+		} );
+		render( <ProductDetailCard slug="pro" isUpsell asPricingHeader onClick={ onClick } /> );
+		expect( screen.queryByText( /% off the first year/ )?.textContent ?? null ).toBe( expected );
+	}
+);
 
 it( 'renders the bundle upsell with the AI product icon', () => {
 	useProduct.mockReturnValue( {

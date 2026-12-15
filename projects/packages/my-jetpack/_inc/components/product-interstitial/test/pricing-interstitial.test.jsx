@@ -245,6 +245,11 @@ it.each( [ 'backup', 'social' ] )(
 		);
 		expect( table ).toContainElement( screen.getByTestId( 'bundle-offer' ) );
 		expect( table ).toHaveTextContent( 'Pro feature 12' );
+		expect( table ).toHaveTextContent(
+			product === 'backup'
+				? 'Cloud backup storage 10 GB'
+				: 'Customize each post per network not included'
+		);
 	}
 );
 

@@ -74,12 +74,21 @@ export function BundlePricingTable( {
 					return <PricingTableItem key={ index } isIncluded={ false } label="" />;
 				}
 				const value = feature[ tier ];
-				const label = value?.label === included ? undefined : value?.label;
+				const isIncluded = value?.included ?? tier === 'paid';
+				const label =
+					value?.label ?? ( isIncluded ? included : __( 'Not included', 'jetpack-components' ) );
 				return (
 					<PricingTableItem
 						key={ index }
-						isIncluded={ value?.included ?? tier === 'paid' }
-						label={ label }
+						isIncluded={ isIncluded }
+						label={
+							showFeatureNames || ( value?.label && value.label !== included ) ? (
+								<>
+									<span className="screen-reader-text">{ feature.name } </span>
+									{ label }
+								</>
+							) : undefined
+						}
 						tooltipInfo={ ! showFeatureNames && feature.tooltipInfo }
 					/>
 				);

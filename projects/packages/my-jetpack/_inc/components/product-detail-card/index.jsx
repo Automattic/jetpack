@@ -20,6 +20,7 @@ import clsx from 'clsx';
 import { Fragment, useCallback, useState, useEffect } from 'react';
 import useProduct from '../../data/products/use-product';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
+import { tierPricePerMonth } from '../../data/utils/prepare-product-data';
 import useAnalytics from '../../hooks/use-analytics';
 import { useRedirectToReferrer } from '../../hooks/use-redirect-to-referrer';
 import CantInstallPluginNotice, { isPluginInstallBlocked } from '../cant-install-plugin-notice';
@@ -334,6 +335,12 @@ const ProductDetailCard = ( {
 	}, [ onClick, trackButtonClick, trialCheckoutRedirect, wpcomFreeProductSlug, detail ] );
 
 	const productPrice = introductoryOffer?.reason ? price : discountPrice;
+	const showAnnualDiscount =
+		productTerm === 'year' &&
+		productPrice < price &&
+		( ! introductoryOffer ||
+			( introductoryOffer.intervalUnit === 'year' && introductoryOffer.intervalCount === 1 ) ||
+			( introductoryOffer.intervalUnit === 'month' && introductoryOffer.intervalCount === 12 ) );
 
 	if ( isBundleUpsell && bundleUnavailable ) {
 		return null;
@@ -349,11 +356,19 @@ const ProductDetailCard = ( {
 			{ isProductLoading && <LoadingBlock width="100%" height="70px" spaceBelow /> }
 			{ asPricingHeader && needsPurchase && ! bundleUnavailable && productPrice && (
 				<ProductPrice
-					price={ price ?? productPrice }
-					offPrice={ productPrice < price ? productPrice : null }
+					// ProductPrice calculates the percentage before formatting the monthly amounts.
+					price={
+						showAnnualDiscount
+							? ( tierPricePerMonth( selectedPricing.fullPrice ) ?? price )
+							: productPrice
+					}
+					offPrice={
+						showAnnualDiscount
+							? ( tierPricePerMonth( selectedPricing.discountPrice ) ?? productPrice )
+							: null
+					}
 					currency={ currencyCode }
 					legend={ priceDescription }
-					showNotOffPrice={ productTerm === 'year' }
 					hidePriceFraction
 					variant="simple"
 				/>
