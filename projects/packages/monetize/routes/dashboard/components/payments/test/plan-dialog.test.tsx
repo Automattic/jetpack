@@ -84,4 +84,20 @@ describe( 'PlanDialog', () => {
 		expect( amount ).toHaveValue( null );
 		expect( screen.getByText( 'Enter a price of at least $0.50.' ) ).toBeVisible();
 	} );
+
+	it.each< [ string, Plan | null ] >( [
+		[ 'adding a plan without startAsTier', null ],
+		[ 'editing a non-tier plan without hasNewsletterTier', { product: product( { id: 3 } ) } ],
+	] )(
+		'explains which plans unlock paid posts when optional props are omitted (%s)',
+		( _case, plan ) => {
+			openDialog( plan );
+
+			const tierSwitch = screen.getByRole( 'switch', { name: 'Paid newsletter tier' } );
+			expect( tierSwitch ).not.toBeChecked();
+			expect( tierSwitch ).toHaveAccessibleDescription(
+				'Only paid newsletter tiers unlock paid posts for subscribers.'
+			);
+		}
+	);
 } );

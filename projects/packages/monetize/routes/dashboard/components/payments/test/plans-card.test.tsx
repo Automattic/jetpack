@@ -132,4 +132,14 @@ describe( 'PlansCard', () => {
 			expect( tierSwitch ).toHaveAccessibleDescription( expected );
 		}
 	);
+
+	it( 'explains which plans unlock paid posts in the empty plan list', async () => {
+		renderCard( [] );
+
+		await expect(
+			screen.findByText(
+				"Set up a paid newsletter tier, recurring payment plan, or one-time sale. Only paid newsletter tiers unlock paid posts; donations, one-time sales, and other recurring plans don't."
+			)
+		).resolves.toBeVisible();
+	} );
 } );
