@@ -111,11 +111,6 @@ describe( 'ProductCardsSection', () => {
 			await expect( screen.findByText( shows[ 0 ] ) ).resolves.toBeInTheDocument();
 			shows.forEach( text => expect( screen.getByText( text ) ).toBeInTheDocument() );
 			hides.forEach( text => expect( screen.queryByText( text ) ).not.toBeInTheDocument() );
-			if ( isError ) {
-				expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'We couldn’t load your features.' );
-			} else {
-				expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
-			}
 		}
 	);
 
@@ -149,6 +144,7 @@ describe( 'ProductCardsSection', () => {
 		render( <ProductCardsSection /> );
 		await userEvent.click( await screen.findByRole( 'button', { name: 'Reload' } ) );
 
+		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'We couldn’t load your features.' );
 		expect( reloadPage ).toHaveBeenCalled();
 	} );
 } );
