@@ -2,6 +2,7 @@
  * External dependencies
  */
 import {
+	getDaysBetweenInclusive,
 	isDashboardSectionAvailable,
 	isEdgeBotRequestsRangeTooLong,
 	useStatsEdgeBotRequests,
@@ -33,7 +34,10 @@ function useEdgeSourceValue(
 	reportParams: ReportParams,
 	source: EdgeRequestSource
 ): PostHighlightsMetricValue {
-	const params = useMemo( () => ( { ...reportParams, period: 'day' as const } ), [ reportParams ] );
+	// Daily buckets would count both whole days a window such as Last 24 hours touches.
+	const period: 'hour' | 'day' =
+		getDaysBetweenInclusive( reportParams.from, reportParams.to ) <= 2 ? 'hour' : 'day';
+	const params = useMemo( () => ( { ...reportParams, period } ), [ reportParams, period ] );
 	const {
 		primary,
 		comparison,

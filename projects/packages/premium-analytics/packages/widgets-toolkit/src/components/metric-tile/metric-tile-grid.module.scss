@@ -37,7 +37,6 @@ $metric-tile-list-header-min: 7rem;
 
 		.tile .value,
 		.tile .placeholder,
-		.tile .message,
 		.comparison {
 			flex-shrink: 1;
 			min-inline-size: 0;
@@ -173,14 +172,15 @@ $metric-tile-list-header-min: 7rem;
 	font-weight: var(--wpds-typography-font-weight-emphasis);
 }
 
-.tile .placeholder {
+.tile .placeholder,
+.tile .message {
 	color: var(--wpds-color-foreground-content-neutral-weak);
 }
 
-.tile .message {
-	flex: 0 1 auto;
-	min-inline-size: 0;
-	color: var(--wpds-color-foreground-content-neutral-weak);
-	font-size: var(--wpds-typography-font-size-md);
-	text-wrap: balance;
+/* A figure's height, so a tile without one keeps its label in place. */
+.tile .figureSlot {
+	display: flex;
+	align-items: center;
+	min-block-size: 1em;
+	white-space: normal;
 }

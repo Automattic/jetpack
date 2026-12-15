@@ -127,6 +127,7 @@ function PostDetailHighlightsInner() {
 				value: values[ metric.id ]?.value ?? null,
 				previousValue: values[ metric.id ]?.previousValue,
 				message: values[ metric.id ]?.message,
+				isLoading: values[ metric.id ]?.isLoading ?? true,
 			} ) ),
 		[ metrics, values ]
 	);
@@ -160,10 +161,8 @@ function PostDetailHighlightsInner() {
 					/>
 				) ) }
 			<WidgetState
-				isLoading={
-					postId > 0 &&
-					( valueList.length < metrics.length || valueList.some( state => state.isLoading ) )
-				}
+				// Until one metric answers; after that each tile still loading shows its own placeholder.
+				isLoading={ postId > 0 && valueList.every( state => state.isLoading ) }
 				isFetching={ valueList.some( state => state.isFetching ) }
 				// The highlights stay on screen through a transient refetch failure, so
 				// only surface the error when there is nothing to show.

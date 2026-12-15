@@ -37,7 +37,7 @@ addFilter(
 
 An entry missing a required field, or with an `order` that is not a number, is dropped. A filter that returns no array is ignored.
 
-The widget shows its loading state until every metric has loaded, and its error state only when no metric has data, with the copy `describeError()` gives the failed metrics' `error`. A metric that fails beside others shows its placeholder.
+The widget shows its loading state until one metric has loaded; after that a tile whose metric is still loading shows a placeholder bar. It shows its error state only when no metric has data, with the copy `describeError()` gives the failed metrics' `error`. A metric that fails beside others shows its placeholder.
 
 ## When to register
 

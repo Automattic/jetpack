@@ -1,7 +1,8 @@
 /**
  * External dependencies
  */
-import { Icon, Text } from '@jetpack-premium-analytics/externals';
+import { Icon, Skeleton, Text, VisuallyHidden } from '@jetpack-premium-analytics/externals';
+import { __ } from '@wordpress/i18n';
 import clsx from 'clsx';
 /**
  * Internal dependencies
@@ -9,6 +10,7 @@ import clsx from 'clsx';
 import { MetricNoteTooltip } from '../metric-note-tooltip';
 import { MetricValue } from '../metric-value';
 import { MetricWithComparison } from '../metric-with-comparison';
+import skeletonStyles from './metric-tile-grid-skeleton.module.scss';
 import styles from './metric-tile-grid.module.scss';
 import type { DataFormat, MetricMessage } from '../../types';
 import type { ComponentProps } from 'react';
@@ -70,6 +72,11 @@ type MetricTileGridItem = {
 	 */
 	message?: MetricMessage;
 
+	/**
+	 * The value is still loading: a placeholder bar stands in for it while the other tiles show theirs.
+	 */
+	isLoading?: boolean;
+
 	className?: string;
 };
 
@@ -106,8 +113,23 @@ function MetricTileValue( {
 	dataFormat: DataFormat;
 	currencyCode?: string;
 } ) {
+	if ( tile.isLoading ) {
+		return (
+			<>
+				<Skeleton className={ clsx( skeletonStyles.value, styles.value, styles.figureSlot ) } />
+				<VisuallyHidden>{ __( 'Loading…', 'jetpack-premium-analytics-pkg' ) }</VisuallyHidden>
+			</>
+		);
+	}
+
 	if ( tile.message?.title ) {
-		return <Text className={ styles.message }>{ tile.message.title }</Text>;
+		return (
+			<span className={ clsx( styles.value, styles.figureSlot ) }>
+				<Text variant="body-sm" className={ styles.message }>
+					{ tile.message.title }
+				</Text>
+			</span>
+		);
 	}
 
 	if ( tile.message || ! Number.isFinite( tile.value ) ) {

@@ -185,6 +185,53 @@ describe( 'PostDetailHighlights', () => {
 			screen.queryByText( /We couldn't load this post's highlights/ )
 		).not.toBeInTheDocument();
 	} );
+
+	it( 'shows the post figures while the AI request is still pending', async () => {
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+			path.includes( 'ua-queries' )
+				? new Promise( () => undefined )
+				: Promise.resolve( STATS_POST_RESPONSE )
+		);
+
+		render(
+			<PostDetailHighlights
+				attributes={ { reportParams: { ...getDefaultQueryParams(), post_id: '779' } } }
+			/>
+		);
+
+		await waitFor( () =>
+			expect(
+				mockApiFetch.mock.calls.some( ( [ { path } ] ) => path.includes( 'ua-queries' ) )
+			).toBe( true )
+		);
+		await waitFor( () => expect( tile( 'Likes' ) ).toHaveTextContent( /24$/ ) );
+		expect( tile( 'AI bots' ) ).toHaveTextContent( /Loading…$/ );
+	} );
+
+	it( 'asks the edge for hours on Last 24 hours, so no hour outside the window is counted', async () => {
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+			Promise.resolve( path.includes( 'ua-queries' ) ? [] : STATS_POST_RESPONSE )
+		);
+
+		render(
+			<PostDetailHighlights
+				attributes={ {
+					reportParams: { ...getDefaultQueryParams( false, 'last-24-hours' ), post_id: '779' },
+				} }
+			/>
+		);
+
+		await waitFor( () =>
+			expect(
+				mockApiFetch.mock.calls.some( ( [ { path } ] ) => path.includes( 'ua-queries' ) )
+			).toBe( true )
+		);
+		const edgePaths = mockApiFetch.mock.calls
+			.map( ( [ { path } ] ) => path as string )
+			.filter( path => path.includes( 'ua-queries' ) );
+		expect( edgePaths.every( path => path.includes( 'granularity=hour' ) ) ).toBe( true );
+	} );
+
 	it( 'shows each bot source under its own tile, and no false zero when the post request fails', async () => {
 		jest.setSystemTime( new Date( '2026-07-10T12:00:00Z' ) );
 		mockApiFetch.mockImplementation( ( { path }: { path: string } ) => {
