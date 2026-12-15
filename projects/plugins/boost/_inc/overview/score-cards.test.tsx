@@ -121,7 +121,11 @@ test.each< [ string, number, string, string, number, string, string[] ] >( [
 		);
 		const card = within( screen.getByRole( 'region', { name: 'Desktop' } ) );
 		expect( card.getByText( label ) ).toBeVisible();
-		expect( card.getByText( label ) ).toHaveClass( new RegExp( `__is-${ intent }-intent$` ) );
+		// Badge puts the intent class on the root; the text sits on an inner label.
+
+		expect( card.getByText( label ).parentElement?.className ).toMatch(
+			new RegExp( `is-${ intent }-intent` )
+		);
 		expect( card.getByRole( 'meter', { name: 'Desktop' } ) ).toHaveValue( Number( score ) );
 		expect( card.getByText( tierLabel ) ).toBeVisible();
 		expect( card.getByRole( 'button', { name: 'About points' } ) ).toBeVisible();
@@ -219,7 +223,10 @@ test.each( [
 			/>
 		);
 		const card = within( screen.getByRole( 'region', { name: 'Mobile' } ) );
-		const badge = card.getByText( label );
+		const badgeLabel = card.getByText( label );
+		// Hover the Badge root (Popover.Trigger target); mouseEnter does not bubble from the label.
+		// eslint-disable-next-line testing-library/no-node-access -- Popover.Trigger attaches to the Badge root.
+		const badge = badgeLabel.parentElement!;
 		expect( badge ).not.toHaveAttribute( 'tabindex' );
 		expect( badge ).not.toHaveAttribute( 'role' );
 		expect( card.getAllByRole( 'button' ) ).toEqual( [
