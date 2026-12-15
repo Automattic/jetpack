@@ -3,28 +3,13 @@ import {
 	installShellProbe,
 	menuLink,
 	openMember,
-	siteRest,
+	switchModule,
 	switchTo,
 } from '../../helpers/admin-shell-helper';
 
 const MJ = 'my-jetpack';
 const SEARCH = 'jetpack-search';
 const FORMS = 'jetpack-forms-responses-wp-admin';
-
-/**
- * Switch Podcast on or off as the Features tab does, from the signed-in session.
- *
- * @param page   - Page under test.
- * @param active - Whether to switch it on.
- */
-async function switchPodcast( page: Page, active: boolean ): Promise< void > {
-	// The route answers 200 even when it refuses, listing the refusal in `failed`.
-	const { failed } = await siteRest( page, '/wpcom/v2/my-jetpack/site/features/bulk', {
-		active,
-		modules: [ 'podcast' ],
-	} );
-	expect( failed, `switching Podcast ${ active ? 'on' : 'off' }` ).toEqual( [] );
-}
 
 /**
  * Read or write Search's settings from the signed-in session.
@@ -100,7 +85,7 @@ test.describe(
 		} );
 
 		test.afterEach( async ( { page } ) => {
-			await switchPodcast( page, true );
+			await switchModule( page, 'podcast', true );
 		} );
 
 		test( 'shows Podcast off once it is turned off while another dashboard is shown', async ( {
@@ -110,7 +95,7 @@ test.describe(
 			await expect( podcastSwitch( page ) ).toBeChecked();
 
 			await switchTo( page, FORMS );
-			await switchPodcast( page, false );
+			await switchModule( page, 'podcast', false );
 
 			await switchTo( page, MJ );
 			await expect( podcastSwitch( page ) ).not.toBeChecked();

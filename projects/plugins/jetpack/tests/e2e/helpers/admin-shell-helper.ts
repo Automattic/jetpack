@@ -617,6 +617,22 @@ export async function siteRest(
 }
 
 /**
+ * Switch a Jetpack module on or off as My Jetpack's Features tab does, failing the test if the site refuses.
+ *
+ * @param page   - Page under test, for its session.
+ * @param module - Module slug, such as `podcast`.
+ * @param active - Whether to switch it on.
+ */
+export async function switchModule( page: Page, module: string, active: boolean ): Promise< void > {
+	// The route answers 200 even when it refuses, listing the refusal in `failed`.
+	const { failed } = await siteRest( page, '/wpcom/v2/my-jetpack/site/features/bulk', {
+		active,
+		modules: [ module ],
+	} );
+	expect( failed, `switching ${ module } ${ active ? 'on' : 'off' }` ).toEqual( [] );
+}
+
+/**
  * Define tests that hit an intermittent spike bug: annotated, and retried so they report as flaky.
  *
  * @param reason - The bug, or nothing to define the tests plainly.
