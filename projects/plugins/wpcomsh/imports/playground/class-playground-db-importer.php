@@ -37,6 +37,11 @@ class Playground_DB_Importer {
 	private const MAX_ROW_SIZE = 65535;
 
 	/**
+	 * The most bytes InnoDB allows in an index key.
+	 */
+	private const MAX_INDEX_SIZE = 3072;
+
+	/**
 	 * MySQL's spatial column types.
 	 */
 	private const GEOMETRY_TYPES = array( 'geometry', 'point', 'linestring', 'polygon', 'multipoint', 'multilinestring', 'multipolygon', 'geometrycollection', 'geomcollection' );
@@ -294,9 +299,45 @@ class Playground_DB_Importer {
 			return new WP_Error( 'missing-table', 'Query error: can\'t read source entry.' );
 		}
 
+		// WordPress names the roles option after the table prefix. Restored under another prefix, it's
+		// renamed with the tables, or the site has no roles at all and no user can be made an administrator.
+		$roles = $this->get_roles_option_names( $table_name );
+
 		while ( $entry = $entries->fetchArray( SQLITE3_ASSOC ) ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition.FoundInWhileCondition
+			if ( null !== $roles && isset( $entry['option_name'] ) ) {
+				// A roles option already under the output prefix is left over from another install.
+				if ( $roles['output'] === $entry['option_name'] ) {
+					continue;
+				}
+
+				if ( $roles['input'] === $entry['option_name'] ) {
+					$entry['option_name'] = $roles['output'];
+				}
+			}
+
 			$generator->table_insert( $types_map['field_names'], $this->prepare_row( $types_map['formats'], array_values( $entry ), $types_map['geometry'] ) );
 		}
+	}
+
+	/**
+	 * Get the roles option's input and output names, when the options table is restored under another prefix.
+	 *
+	 * @param string $table_name The input table name.
+	 *
+	 * @return array{input: string, output: string}|null Null for other tables, or when the prefix doesn't change.
+	 */
+	private function get_roles_option_names( string $table_name ): ?array {
+		$input  = (string) $this->options['prefix'];
+		$output = (string) $this->options['output_prefix'];
+
+		if ( '' === $output || $input === $output || $this->get_input_table_name( $table_name ) !== 'options' || strpos( $table_name, $input ) !== 0 ) {
+			return null;
+		}
+
+		return array(
+			'input'  => $input . 'user_roles',
+			'output' => $output . 'user_roles',
+		);
 	}
 
 	/**
@@ -698,7 +739,9 @@ class Playground_DB_Importer {
 	private function finish_table_types_map( string $table_name, array $map, bool $has_autoinc, array $field_names, array $formats ): array {
 		// Hot fix: add the missing index sizes. The fixes are listed under the `wp_` prefix.
 		$map = $this->hot_fix_missing_indexes( 'wp_' . $this->get_input_table_name( $table_name ), $map );
+		$map = $this->fit_column_lengths( $table_name, $map );
 		$map = $this->fit_row_size( $map );
+		$map = $this->fit_index_size( $map );
 
 		$auto_increment = 0;
 
@@ -749,6 +792,58 @@ class Playground_DB_Importer {
 	}
 
 	/**
+	 * Widen the CHAR and VARCHAR columns to fit their longest value, in bytes, in a single-byte charset.
+	 *
+	 * A latin1 `char(N)` holds N bytes, while SQLite holds N characters, so multibyte values, like VikBooking's
+	 * Greek state codes, get truncated. In a UNIQUE key the truncated values collide, and with `UNIQUE_CHECKS=0`
+	 * MariaDB fails the restore with `ERROR 1180 ... during COMMIT`.
+	 *
+	 * @param string $table_name The SQLite table name.
+	 * @param array  $map        The columns and indices map.
+	 *
+	 * @return array
+	 */
+	private function fit_column_lengths( string $table_name, array $map ): array {
+		if ( 1 !== $this->get_bytes_per_char() ) {
+			return $map;
+		}
+
+		$columns = array();
+		$fields  = array();
+
+		foreach ( $map as $i => $column ) {
+			if ( array_key_exists( 'sqlite_type', $column ) && preg_match( '/^(?:var)?char\((\d+)\)/i', (string) $column['type'], $matches ) ) {
+				$columns[ $i ] = (int) $matches[1];
+				$fields[]      = 'MAX(LENGTH(CAST("' . str_replace( '"', '""', $column['name'] ) . '" AS BLOB)))';
+			}
+		}
+
+		if ( empty( $fields ) ) {
+			return $map;
+		}
+
+		$lengths = $this->db->querySingle( 'SELECT ' . implode( ', ', $fields ) . ' FROM "' . str_replace( '"', '""', $table_name ) . '"', true );
+
+		if ( ! is_array( $lengths ) ) {
+			return $map;
+		}
+
+		$lengths = array_combine( array_keys( $columns ), array_values( $lengths ) );
+
+		foreach ( $columns as $i => $length ) {
+			$bytes = (int) $lengths[ $i ];
+
+			if ( $bytes > $length ) {
+				// A CHAR column holds 255 characters, at most.
+				$type              = $bytes > 255 ? preg_replace( '/^char/i', 'varchar', $map[ $i ]['type'] ) : $map[ $i ]['type'];
+				$map[ $i ]['type'] = preg_replace( '/\(\d+\)/', '(' . $bytes . ')', $type, 1 );
+			}
+		}
+
+		return $map;
+	}
+
+	/**
 	 * Turn the widest VARCHAR and VARBINARY columns into TEXT and BLOB until the row fits in MySQL.
 	 *
 	 * MySQL limits a row's columns, not counting TEXT and BLOB, to 65,535 bytes, and fails the restore with
@@ -760,16 +855,10 @@ class Playground_DB_Importer {
 	 * @return array
 	 */
 	private function fit_row_size( array $map ): array {
-		$bytes_per_char = array(
-			'latin1'  => 1,
-			'utf8'    => 3,
-			'utf8mb3' => 3,
-		);
-		$charset        = strtolower( (string) ( $this->options['charset'] ?? 'latin1' ) );
-		$mb             = $bytes_per_char[ $charset ] ?? 4;
-		$indexed        = array();
-		$sizes          = array();
-		$nullable       = 0;
+		$mb       = $this->get_bytes_per_char();
+		$indexed  = array();
+		$sizes    = array();
+		$nullable = 0;
 
 		foreach ( $map as $column ) {
 			if ( ! array_key_exists( 'sqlite_type', $column ) ) {
@@ -825,12 +914,139 @@ class Playground_DB_Importer {
 	}
 
 	/**
+	 * Give the columns of a KEY index prefix lengths until the index fits in MySQL.
+	 *
+	 * SQLite accepts an index of any length, but MySQL fails the restore with ERROR 1071 when a KEY is longer
+	 * than 3,072 bytes, like a composite index on two wide VARCHAR columns. The budget left by the fixed-size
+	 * columns is split evenly across the string columns, and a column shorter than its share passes the rest on.
+	 * UNIQUE, FULLTEXT, and SPATIAL indices are kept, since a prefix changes how they behave, and MariaDB stores
+	 * a long UNIQUE index as a hash.
+	 *
+	 * @param array $map The columns and indices map.
+	 *
+	 * @return array
+	 */
+	private function fit_index_size( array $map ): array {
+		$mb    = $this->get_bytes_per_char();
+		$types = array();
+
+		foreach ( $map as $column ) {
+			if ( array_key_exists( 'sqlite_type', $column ) ) {
+				$types[ $column['name'] ] = strtolower( (string) $column['type'] );
+			}
+		}
+
+		foreach ( $map as $i => $index ) {
+			if ( array_key_exists( 'sqlite_type', $index ) || 'KEY' !== ( $index['type'] ?? '' ) ) {
+				continue;
+			}
+
+			preg_match_all( '/`([^`]+)`(?:\((\d+)\))?/', (string) $index['columns'], $matches, PREG_SET_ORDER );
+
+			$parts = array();
+			foreach ( $matches as $match ) {
+				$parts[] = self::get_index_part( $match[1], $types[ $match[1] ] ?? '', isset( $match[2] ) ? (int) $match[2] : null, $mb );
+			}
+
+			$shrinkable = array_filter( $parts, fn( $part ) => null !== $part['chars'] );
+
+			if ( array_sum( array_column( $parts, 'bytes' ) ) <= self::MAX_INDEX_SIZE || ! $shrinkable ) {
+				continue;
+			}
+
+			$budget = self::MAX_INDEX_SIZE - array_sum( array_column( array_diff_key( $parts, $shrinkable ), 'bytes' ) );
+			$left   = count( $shrinkable );
+
+			// Shortest first, so a column shorter than its share passes the rest on to the longer ones.
+			uasort( $shrinkable, fn( $a, $b ) => $a['bytes'] <=> $b['bytes'] );
+
+			foreach ( $shrinkable as $j => $part ) {
+				$chars = min( $part['chars'], intdiv( intdiv( $budget, $left ), $part['mb'] ) );
+
+				// The fixed-size columns alone are too long.
+				if ( $chars < 1 ) {
+					continue 2;
+				}
+
+				if ( $chars < $part['chars'] ) {
+					$parts[ $j ]['prefix'] = $chars;
+				}
+
+				$budget -= $chars * $part['mb'];
+				--$left;
+			}
+
+			$columns = array_map( fn( $part ) => '`' . $part['name'] . '`' . ( null !== $part['prefix'] ? '(' . $part['prefix'] . ')' : '' ), $parts );
+
+			$map[ $i ]['columns'] = '(' . implode( ', ', $columns ) . ')';
+		}
+
+		return $map;
+	}
+
+	/**
+	 * A column's size in an index key.
+	 *
+	 * A column with a prefix length, or a VARCHAR, CHAR, VARBINARY, or BINARY column, can be shortened.
+	 *
+	 * @param string   $name   The column name.
+	 * @param string   $type   The MySQL column type, like `varchar(255)`.
+	 * @param int|null $prefix The column's prefix length in the index, if any.
+	 * @param int      $mb     The bytes per character.
+	 *
+	 * @return array {
+	 *     @type string   $name   The column name.
+	 *     @type int|null $prefix The column's prefix length.
+	 *     @type int|null $chars  The column's length in characters, or null if it can't be shortened.
+	 *     @type int      $mb     The column's bytes per character.
+	 *     @type int      $bytes  The column's size, in bytes.
+	 * }
+	 */
+	private static function get_index_part( string $name, string $type, ?int $prefix, int $mb ): array {
+		$base  = (string) strtok( $type, ' (' );
+		$chars = $prefix;
+
+		if ( null === $chars && in_array( $base, array( 'varchar', 'char', 'varbinary', 'binary' ), true ) && preg_match( '/\((\d+)/', $type, $matches ) ) {
+			$chars = (int) $matches[1];
+		}
+
+		if ( in_array( $base, array( 'varbinary', 'binary', 'tinyblob', 'blob', 'mediumblob', 'longblob' ), true ) ) {
+			$mb = 1;
+		}
+
+		return array(
+			'name'   => $name,
+			'prefix' => $prefix,
+			'chars'  => $chars,
+			'mb'     => $mb,
+			'bytes'  => null !== $chars ? $chars * $mb : self::get_column_size( $type, $mb )['bytes'],
+		);
+	}
+
+	/**
+	 * The bytes per character of the output charset.
+	 *
+	 * @return int
+	 */
+	private function get_bytes_per_char(): int {
+		$bytes_per_char = array(
+			'latin1'  => 1,
+			'utf8'    => 3,
+			'utf8mb3' => 3,
+		);
+		$charset        = strtolower( (string) ( $this->options['charset'] ?? 'latin1' ) );
+
+		return $bytes_per_char[ $charset ] ?? 4;
+	}
+
+	/**
 	 * A column's DEFAULT clause value, from its row in the site's MySQL schema.
 	 *
 	 * SQLite's own default can be invalid in MySQL, which rejects the table with ERROR 1067:
 	 * - The legacy SQLite translator gave NOT NULL text columns without a default `DEFAULT ''`,
 	 *   like WPForms' `date_created_gmt datetime NOT NULL`.
 	 * - The SQLite driver 2.2 stored a `bit` default as the string `'0'`, like Ninja Forms' `maintenance bit DEFAULT 0`.
+	 * - Wordfence's `IP binary(16)` default is stored as hex and must not be quoted.
 	 *
 	 * @param array $column The column's COLUMN_DEFAULT, DATA_TYPE, and EXTRA.
 	 *
@@ -853,6 +1069,12 @@ class Playground_DB_Importer {
 
 		// A bit literal, like b'0'.
 		if ( 'bit' === $type && preg_match( "/^b'[01]*'$/i", $default ) ) {
+			return $default;
+		}
+
+		// A hex literal, like 0x00 or x'00'.
+		$binary = array( 'binary', 'varbinary', 'tinyblob', 'blob', 'mediumblob', 'longblob' );
+		if ( in_array( $type, $binary, true ) && preg_match( "/^(0x[0-9a-f]+|x'[0-9a-f]*')$/i", $default ) ) {
 			return $default;
 		}
 

@@ -5,9 +5,11 @@
  * @package automattic/jetpack-help-center
  */
 
+use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Help_Center\Help_Center;
 use Automattic\Jetpack\Help_Center\WP_REST_Help_Center_Support_Activity;
 use Automattic\Jetpack\Help_Center\Wpcom_Request_Client;
+use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -54,6 +56,8 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 			remove_filter( $hook, $callback );
 		}
 		$this->temporary_filters = array();
+		Feature_Flags::reset();
+		Status_Cache::clear();
 
 		delete_transient( $this->get_help_label_cache_key() );
 
@@ -368,6 +372,85 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 			return $wp_admin_bar->get_node( 'help-center' );
 		} finally {
 			$GLOBALS['current_screen'] = null;
+		}
+	}
+
+	/**
+	 * Makes the site a WoA site with the flag that runs the Help Center on WordPress.com turned on.
+	 */
+	private function enable_embed(): void {
+		Status_Cache::set( 'is_woa_site', true );
+		$this->add_temporary_filter( 'jetpack_feature_flag_enabled_' . Help_Center::EMBED_FLAG, '__return_true' );
+	}
+
+	public function test_init_registers_the_embed_flag_off_by_default_on_woa_sites() {
+		Status_Cache::set( 'is_woa_site', true );
+		Help_Center::init();
+
+		$this->assertArrayHasKey( Help_Center::EMBED_FLAG, Feature_Flags::all() );
+		$this->assertFalse( Help_Center::get_instance()->uses_embed() );
+	}
+
+	public function test_embed_flag_does_nothing_off_woa_sites() {
+		$this->add_temporary_filter( 'jetpack_feature_flag_enabled_' . Help_Center::EMBED_FLAG, '__return_true' );
+		Help_Center::init();
+
+		$this->assertArrayNotHasKey( Help_Center::EMBED_FLAG, Feature_Flags::all() );
+		$this->assertFalse( Help_Center::get_instance()->uses_embed() );
+		$this->assertSame( 'https://wordpress.com/help?help-center=home', $this->render_help_center_admin_bar_node()->href );
+	}
+
+	public function test_admin_bar_help_node_links_to_the_help_page_by_default() {
+		$this->assertSame( 'https://wordpress.com/help?help-center=home', $this->render_help_center_admin_bar_node()->href );
+	}
+
+	public function test_admin_bar_help_node_links_to_the_help_center_window_with_the_flag() {
+		$this->enable_embed();
+
+		$this->assertSame(
+			'https://wordpress.com/widgets/help-center/?siteId=' . get_current_blog_id(),
+			$this->render_help_center_admin_bar_node()->href
+		);
+	}
+
+	public function test_embed_flag_loads_the_light_bundle_with_its_config() {
+		$this->enable_embed();
+		set_transient(
+			'help-center-asset-wp-admin-embed.asset.json',
+			array(
+				'dependencies' => array(),
+				'version'      => 'test-version',
+			),
+			HOUR_IN_SECONDS
+		);
+
+		try {
+			set_current_screen( 'dashboard' );
+			$this->help_center->enqueue_wp_admin_scripts();
+
+			// The in-place app must not load: WordPress.com runs the only Help Center.
+			$this->assertStringContainsString(
+				'help-center-wp-admin-embed.min.js',
+				wp_scripts()->registered['help-center']->src
+			);
+			$this->assertFalse( $this->help_center->opens_help_center_in_place() );
+
+			$inline  = implode( '', (array) wp_scripts()->get_data( 'help-center', 'before' ) );
+			$site_id = get_current_blog_id();
+			$this->assertStringContainsString(
+				'window.helpCenterEmbed = {"url":"' . Help_Center::EMBED_URL . '",'
+				. '"fallbackUrl":"' . Help_Center::EMBED_URL . '?siteId=' . $site_id . '",'
+				. '"siteId":' . $site_id . ',"sectionName":"wp-admin",',
+				$inline
+			);
+			$this->assertStringNotContainsString( 'helpCenterData', $inline );
+		} finally {
+			$GLOBALS['current_screen'] = null;
+			delete_transient( 'help-center-asset-wp-admin-embed.asset.json' );
+			wp_dequeue_script( 'help-center' );
+			wp_deregister_script( 'help-center' );
+			wp_dequeue_style( 'help-center-wp-admin-embed-style' );
+			wp_deregister_style( 'help-center-wp-admin-embed-style' );
 		}
 	}
 

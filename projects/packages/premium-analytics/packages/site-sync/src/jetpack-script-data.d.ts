@@ -13,6 +13,8 @@ declare module '@automattic/jetpack-script-data' {
 			csv_exports_enabled?: boolean;
 			// Whether the site runs VideoPress, which gates the video surfaces.
 			has_videopress?: boolean;
+			// Reads per `proxy/batch` request, or 0 to send each read on its own.
+			proxy_batch_size?: number;
 			// The single-report pages the reader may open, as `routes/single-report/registry.ts` reads them. Absent until the page registry is hydrated.
 			single_report_pages?: Array< {
 				id: string;
@@ -107,6 +109,8 @@ declare module '@automattic/jetpack-script-data' {
 			offers_parsely_prompts?: boolean;
 			// URL of the dashboard's copied `build/images/` directory, with a trailing slash. Dashboard only.
 			assets_url?: string;
+			// The site's home URL, for links to its pages. Dashboard only.
+			home_url?: string;
 			// Whether the dashboard reports its errors, the package version sent with them, and the URL prefixes that mark a stack frame as dashboard code. Dashboard only.
 			error_reporting?: { enabled: boolean; version: string; script_origins: string[] };
 			// The Stats purchase this page load returned from checkout with; absent on every other load.
@@ -116,15 +120,18 @@ declare module '@automattic/jetpack-script-data' {
 			// The promos this user is offered, in display order.
 			promos?: Array< {
 				slug: string;
-				placement: 'options-menu' | 'settings';
+				placement: 'section-footer' | 'options-menu' | 'settings';
+				target: string | null;
 				order: number;
 				title: string;
+				title_icon: string | null;
 				description: string;
 				cta_label: string;
 				cta_url: string;
 				cta_variant: 'primary' | 'secondary';
 				dismissible: boolean;
 				snooze_days: number;
+				render_module: string | null;
 			} >;
 		};
 		newsletter?: {

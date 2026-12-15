@@ -19,11 +19,13 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 /**
  * @covers ::load_wpcom_dashboard_widgets
  * @covers ::wpcom_dashboard_is_domain_upsell_eligible
+ * @covers ::enqueue_wpcom_dashboard_widgets
  * @runTestsInSeparateProcesses
  * @preserveGlobalState disabled
  */
 #[CoversFunction( 'load_wpcom_dashboard_widgets' )]
 #[CoversFunction( 'wpcom_dashboard_is_domain_upsell_eligible' )]
+#[CoversFunction( 'enqueue_wpcom_dashboard_widgets' )]
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState( false )]
 class WPCOM_Dashboard_Widgets_Test extends \WorDBless\BaseTestCase {
@@ -97,12 +99,36 @@ class WPCOM_Dashboard_Widgets_Test extends \WorDBless\BaseTestCase {
 		);
 	}
 
+	public function test_the_celebration_reads_the_real_custom_domain_while_the_pre_launch_check_keeps_the_plan_feature() {
+		\Brain\Monkey\Functions\when( 'wpcom_site_has_feature' )->justReturn( true );
+
+		$data = $this->payload();
+
+		$this->assertTrue( $data['hasCustomDomain'] );
+		$this->assertFalse( $data['hasMappedCustomDomain'] );
+	}
+
+	public function test_the_celebration_sees_a_custom_domain() {
+		update_option( 'home', 'https://example.com' );
+
+		$this->assertTrue( $this->payload()['hasMappedCustomDomain'] );
+	}
+
 	/**
 	 * Runs the Dashboard setup and returns the tasks the widgets script gets.
 	 *
 	 * @return string[]
 	 */
 	private function tasks() {
+		return $this->payload()['tasks'] ?? array();
+	}
+
+	/**
+	 * Runs the Dashboard setup and returns the data the widgets script gets.
+	 *
+	 * @return array
+	 */
+	private function payload() {
 		require_once ABSPATH . 'wp-admin/includes/dashboard.php';
 		require_once ABSPATH . 'wp-admin/includes/template.php';
 		set_current_screen( 'dashboard' );
@@ -112,6 +138,6 @@ class WPCOM_Dashboard_Widgets_Test extends \WorDBless\BaseTestCase {
 		$script = implode( '', wp_scripts()->get_data( 'jetpack-mu-wpcom-wpcom-dashboard-widgets', 'before' ) );
 		preg_match( '/JETPACK_MU_WPCOM_DASHBOARD_WIDGETS = (\{.*?\});/', $script, $matches );
 		$data = json_decode( $matches[1], true );
-		return is_array( $data ) ? $data['tasks'] : array();
+		return is_array( $data ) ? $data : array();
 	}
 }

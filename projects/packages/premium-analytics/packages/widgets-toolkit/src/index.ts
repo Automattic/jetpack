@@ -102,6 +102,8 @@ export {
 	type PostDetailLinkProps,
 	AuthorDetailLink,
 	authorDetailLinkProps,
+	AiCompanyDetailLink,
+	aiCompanyDetailLinkProps,
 	HighlightField,
 	HighlightGroup,
 	type HighlightFieldProps,
@@ -139,6 +141,8 @@ export {
 	PageNotice,
 	type PageNoticeProps,
 	PromoCard,
+	PromoCta,
+	type PromoRenderProps,
 	StatsOptionsMenu,
 	ResetLayoutAction,
 	type ResetLayoutActionProps,
@@ -204,10 +208,14 @@ export {
 	aggregateClickRows,
 	aggregateSearchTermRows,
 	aggregateUtmRows,
+	AI_PAGES_REPORT_ROW_LIMIT,
+	aiCompaniesCsvExporter,
+	aiPagesCsvExporter,
 	annualInsightsCsvExporter,
 	archivesCsvExporter,
 	authorPostsCsvExporter,
 	authorsCsvExporter,
+	buildAiPageRecords,
 	buildArchiveRows,
 	buildLocationRows,
 	clicksCsvExporter,
@@ -216,7 +224,10 @@ export {
 	EMAILS_REPORT_ROW_LIMIT,
 	emailsCsvExporter,
 	fileDownloadsCsvExporter,
+	flattenAiCompanyRows,
 	flattenReferrerRows,
+	getAiBotLabel,
+	getAiCompanyLabel,
 	getArchiveGroupLabel,
 	getArchiveTypeLabel,
 	getAuthorName,
@@ -249,6 +260,8 @@ export {
 	toCommentRows,
 	utmCsvExporters,
 	videosCsvExporter,
+	type AiCompanyRecord,
+	type AiPageRecord,
 	type ArchiveRow,
 	type AuthorRow,
 	type ClickRow,
@@ -357,12 +370,17 @@ export {
 	useTrackEvent,
 	useTrackedDateRangeApply,
 	useWidgetDrillDown,
+	TrackedWidgetProvider,
+	TrackingPageProvider,
+	joinLayoutTypes,
+	useTrackView,
+	useTrackWidgetEvent,
 } from './hooks';
 
 /**
  * Types
  */
-export type { CountLabel, DataFormat, WidgetStatus } from './types';
+export type { CountLabel, DataFormat, MetricMessage, WidgetStatus } from './types';
 
 /**
  * Charts passthrough. Widgets must import chart components from here, never

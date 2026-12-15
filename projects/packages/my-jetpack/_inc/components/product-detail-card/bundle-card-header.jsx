@@ -12,9 +12,10 @@ export default function BundleCardHeader() {
 	return (
 		<div className={ styles[ 'card-header' ] }>
 			<Icon icon={ starFilled } className={ styles[ 'product-bundle-icon' ] } size={ 16 } />
+			{ /* Explicit inheritance keeps paragraph styles from overriding the header color. */ }
 			<Text
 				variant="body-sm"
-				style={ { margin: 0 } }
+				style={ { margin: 0, color: 'inherit' } }
 				render={ <p>{ __( 'Popular upgrade', 'jetpack-my-jetpack' ) }</p> }
 			></Text>
 		</div>

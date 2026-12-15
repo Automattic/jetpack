@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Reload the page, rather than show an error, when an admin chooses to stay in Safe Mode after Safe Mode ended.

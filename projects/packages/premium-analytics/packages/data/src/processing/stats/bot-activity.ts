@@ -5,7 +5,7 @@ import { safeParseFloat } from '../../utils/parsing';
 import { coerceStatsRecord, mergeStatsComparisonRows, requireUaQueriesRows } from './utils';
 
 export type StatsBotActivityBot = {
-	/** The bot, or `AI_PROVIDER_UNKNOWN` when the edge could not name it. */
+	/** The bot, or `AI_BOT_UNKNOWN` when the edge could not name it. */
 	name: string;
 	requests: number;
 };

@@ -249,6 +249,7 @@ class Backup_Product_Test extends TestCase {
 		remove_filter( 'jetpack_get_available_standalone_modules', array( $this, 'add_standalone_backup_module' ) );
 		remove_filter( 'pre_http_request', array( $this, 'mock_undo_event_response' ) );
 		remove_filter( 'deprecated_function_trigger_error', '__return_false' );
+		remove_filter( 'jetpack_backup_page_provided_by_host', '__return_true' );
 		Constants::clear_constants();
 		WorDBless_Options::init()->clear_options();
 		WorDBless_Users::init()->clear_all_users();
@@ -394,6 +395,17 @@ class Backup_Product_Test extends TestCase {
 		activate_plugins( 'jetpack/jetpack.php' );
 		deactivate_plugins( Backup::get_installed_plugin_filename() );
 		$this->assertSame( Redirect::get_url( 'my-jetpack-manage-backup' ), Backup::get_manage_url() );
+	}
+
+	/**
+	 * A host that serves the Backup page itself keeps Manage in wp-admin.
+	 */
+	public function test_backup_manage_url_with_a_host_backup_page() {
+		activate_plugins( 'jetpack/jetpack.php' );
+		deactivate_plugins( Backup::get_installed_plugin_filename() );
+		add_filter( 'jetpack_backup_page_provided_by_host', '__return_true' );
+
+		$this->assertSame( admin_url( 'admin.php?page=jetpack-backup' ), Backup::get_manage_url() );
 	}
 
 	/**

@@ -7,6 +7,8 @@
 
 namespace Automattic\Jetpack\PremiumAnalytics;
 
+require_once __DIR__ . '/dashboard-grammar.php';
+
 /**
  * Stores Promo instances keyed by slug.
  *
@@ -20,7 +22,7 @@ final class Promo_Registry {
 	 * @since 0.20.0
 	 * @var string[]
 	 */
-	const PLACEMENTS = array( 'options-menu', 'settings' );
+	const PLACEMENTS = array( 'section-footer', 'options-menu', 'settings' );
 
 	/**
 	 * Call-to-action variants a promo may use.
@@ -72,6 +74,16 @@ final class Promo_Registry {
 		if ( null === $required ) {
 			/* translators: %s: Comma-separated list of placements. */
 			return $this->refuse( sprintf( __( 'A promo placement must be one of: %s.', 'jetpack-premium-analytics-pkg' ), implode( ', ', self::PLACEMENTS ) ) );
+		}
+
+		if ( 'section-footer' === $promo->placement ) {
+			if ( null === $promo->target || '' === $promo->target ) {
+				return $this->refuse( __( 'A section-footer promo needs a target, the ID of the section it attaches to, like analytics/traffic.', 'jetpack-premium-analytics-pkg' ) );
+			}
+
+			if ( ! preg_match( '/^' . get_dashboard_section_id_pattern() . '$/', $promo->target ) ) {
+				return $this->refuse( __( 'A section-footer promo target must be a namespaced section ID, like analytics/traffic.', 'jetpack-premium-analytics-pkg' ) );
+			}
 		}
 
 		foreach ( $required as $field => $message ) {
@@ -160,10 +172,13 @@ final class Promo_Registry {
 	 */
 	private static function required_fields() {
 		return array(
-			'options-menu' => array(
+			'section-footer' => array(
+				'title' => __( 'A section-footer promo needs a title. The card is labelled by it.', 'jetpack-premium-analytics-pkg' ),
+			),
+			'options-menu'   => array(
 				'cta_label' => __( 'An options-menu promo needs a cta_label. The label is the menu item.', 'jetpack-premium-analytics-pkg' ),
 			),
-			'settings'     => array(
+			'settings'       => array(
 				'title' => __( 'A promo card needs a title. The card is labelled by it.', 'jetpack-premium-analytics-pkg' ),
 			),
 		);

@@ -1,5 +1,6 @@
 export { useReport } from './use-report';
 export {
+	useMediaThumbnail,
 	usePostThumbnail,
 	usePostThumbnails,
 	type PostThumbnailSource,
@@ -128,8 +129,8 @@ export { useStatsHighlights } from './use-stats-highlights';
 export type { StatsHighlightsParams, StatsHighlightsResponse } from './use-stats-highlights';
 export { useStatsTags, type StatsTagsParams, type StatsTagsResponse } from './use-stats-tags';
 export { useStatsDevices, useStatsDevicesPeriods } from './use-stats-devices';
+export { useStatsAiCompanies } from './use-stats-ai-companies';
 export { isTopAiUrlsRangeTooLong, useStatsTopAiUrls } from './use-stats-top-ai-urls';
-export { useStatsAiProviders } from './use-stats-ai-providers';
 export { isEdgeWindowTooLong, useStatsBotActivity } from './use-stats-bot-activity';
 export {
 	isEdgeBotRequestsRangeTooLong,

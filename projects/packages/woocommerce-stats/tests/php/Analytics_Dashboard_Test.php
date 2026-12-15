@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\TestWith;
 use WorDBless\BaseTestCase;
 use function Automattic\Jetpack\PremiumAnalytics\get_registered_dashboard_section;
 use function Automattic\Jetpack\PremiumAnalytics\register_dashboard_section;
@@ -117,8 +118,15 @@ class Analytics_Dashboard_Test extends BaseTestCase {
 
 	/**
 	 * The section carries the WooCommerce label, the woocommerce slug and the package's layout.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
 	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
 	public function test_registers_the_woocommerce_section() {
+		require_once __DIR__ . '/mocks/woocommerce-analytics-mock.php';
+		$GLOBALS['woocommerce_stats_mock_fulfillments_on'] = true;
 		$this->enable_store();
 		Analytics_Dashboard::init();
 
@@ -510,6 +518,33 @@ class Analytics_Dashboard_Test extends BaseTestCase {
 		foreach ( array( Analytics_Dashboard::BOOKINGS_OVER_TIME_TYPE, Analytics_Dashboard::BOOKINGS_BY_STATUS_TYPE, Analytics_Dashboard::TOP_PERFORMING_BOOKINGS_TYPE ) as $type ) {
 			$this->assertNotContains( $type, $registered );
 		}
+	}
+
+	/**
+	 * Orders fulfillment registers only with WooCommerce's fulfillments feature: without it every
+	 * order has no fulfillment status and would read as unfulfilled.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 * @testWith [true]
+	 *           [false]
+	 *
+	 * @param bool $fulfillments Whether the fulfillments feature is on.
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	#[TestWith( array( true ) )]
+	#[TestWith( array( false ) )]
+	public function test_registers_orders_fulfillment_only_with_the_fulfillments_feature( $fulfillments ) {
+		require_once __DIR__ . '/mocks/woocommerce-analytics-mock.php';
+		$GLOBALS['woocommerce_stats_mock_fulfillments_on'] = $fulfillments;
+		$this->enable_store();
+		$registry = new Widget_Type_Registry();
+
+		Analytics_Dashboard::register_widget_types( $registry );
+
+		$this->assertNotNull( $registry->get_registered( Analytics_Dashboard::PAYMENT_STATUS_TYPE ) );
+		$this->assertSame( $fulfillments, null !== $registry->get_registered( Analytics_Dashboard::ORDERS_FULFILLMENT_TYPE ) );
 	}
 
 	/**

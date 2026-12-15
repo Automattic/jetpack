@@ -1,5 +1,5 @@
 // Colors come from the admin bar, which the user's admin color scheme styles:
-// text inherits the bar's color, and the sparkline and bars use currentColor.
+// text inherits the bar's color, and the charts use currentColor.
 #wpadminbar #wp-admin-bar-stats {
 
 	> .ab-item {
@@ -17,11 +17,27 @@
 
 		svg {
 			display: block;
+			inline-size: 100%;
+			block-size: 100%;
+		}
+
+		// Time runs left to right in every language, as the line chart does.
+		&.is-bars {
+			display: flex;
+			direction: ltr #{"/*rtl:ignore*/"};
+			align-items: flex-end;
+			gap: 3px;
 		}
 
 		&:empty {
 			display: none;
 		}
+	}
+
+	.jp-stats-admin-bar-chart__bar {
+		flex: 1;
+		border-radius: 1px 1px 0 0;
+		background: currentColor;
 	}
 
 	// Scoped to the node to outweigh core's submenu spacing.
@@ -67,6 +83,7 @@
 	// visually on small screens.
 	.jp-stats-admin-bar-panel__bars {
 		display: flex;
+		direction: ltr #{"/*rtl:ignore*/"};
 		position: static;
 		align-items: flex-end;
 		gap: 4px;
@@ -78,6 +95,18 @@
 
 		&[hidden] {
 			display: none;
+		}
+
+		&.is-line {
+			display: block;
+
+			// Core's `#wpadminbar *` resets the SVG's own 100% size to auto.
+			svg {
+				display: block;
+				inline-size: 100%;
+				block-size: 100%;
+				overflow: visible;
+			}
 		}
 	}
 

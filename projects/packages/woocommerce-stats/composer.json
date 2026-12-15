@@ -63,7 +63,7 @@
 		"autorelease": true,
 		"mirror-repo": "Automattic/jetpack-woocommerce-stats",
 		"branch-alias": {
-			"dev-trunk": "0.6.x-dev"
+			"dev-trunk": "0.7.x-dev"
 		},
 		"textdomain": "jetpack-woocommerce-stats-pkg",
 		"version-constants": {

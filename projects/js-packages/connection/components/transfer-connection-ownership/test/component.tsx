@@ -25,6 +25,7 @@ jest.unstable_mockModule( '@automattic/jetpack-api', () => ( {
 
 window.JP_CONNECTION_INITIAL_STATE = {
 	hasProtectedOwner: false,
+	userConnectionData: { currentUser: { id: 1, isMaster: true } },
 } as typeof window.JP_CONNECTION_INITIAL_STATE;
 
 const { default: TransferConnectionOwnership } = await import( '../index' );
@@ -104,6 +105,18 @@ describe( 'TransferConnectionOwnership', () => {
 		);
 	} );
 
+	it( 'leaves out the administrators the host excludes', async () => {
+		const user = userEvent.setup();
+		render( <TransferConnectionOwnership { ...props } excludeCandidateIds={ [ 9 ] } /> );
+
+		await user.click( await screen.findByRole( 'combobox', { name: /New connection owner/ } ) );
+
+		await expect(
+			screen.findByRole( 'option', { name: 'Kazz (kazz@example.com)' } )
+		).resolves.toBeInTheDocument();
+		expect( screen.queryByRole( 'option', { name: /Alex Moreno/ } ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'cannot continue until somebody is chosen', async () => {
 		render( <TransferConnectionOwnership { ...props } /> );
 		await expect(
@@ -126,6 +139,7 @@ describe( 'TransferConnectionOwnership', () => {
 		await expect(
 			screen.findByText( /will become the connection owner/ )
 		).resolves.toBeInTheDocument();
+		expect( screen.getByText( "You'll stay connected as a regular user." ) ).toBeInTheDocument();
 		expect( mockSetConnectionOwner ).not.toHaveBeenCalled();
 	} );
 
@@ -174,9 +188,9 @@ describe( 'TransferConnectionOwnership', () => {
 		await waitFor( () => expect( onTransferred ).toHaveBeenCalledWith( 7 ) );
 
 		// findAllBy: Notice also announces itself into the a11y-speak live region.
-		await expect( screen.findAllByText( /is now the connection owner/ ) ).resolves.not.toHaveLength(
-			0
-		);
+		await expect(
+			screen.findAllByText( /is now the connection owner\. You're still connected/ )
+		).resolves.not.toHaveLength( 0 );
 		// Leaving is the surrounding surface's business, so the step offers no way out.
 		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
 	} );

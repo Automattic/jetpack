@@ -28,9 +28,11 @@ require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscription
 /**
  * @covers Jetpack_Memberships
  * @covers ::Automattic\Jetpack\Extensions\Subscriptions\reject_unknown_access_level
+ * @covers ::Automattic\Jetpack\Extensions\Subscriptions\hide_footnotes_from_rest
  */
 #[CoversClass( Jetpack_Memberships::class )]
 #[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\reject_unknown_access_level' )]
+#[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\hide_footnotes_from_rest' )]
 class Jetpack_Subscriptions_Access_Level_Meta_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
@@ -283,6 +285,68 @@ class Jetpack_Subscriptions_Access_Level_Meta_Test extends WP_UnitTestCase {
 
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( 'After', get_post( $post_id )->post_title );
+	}
+
+	/**
+	 * @dataProvider provide_footnotes_visibility
+	 *
+	 * @param string      $route_base   REST collection route.
+	 * @param string      $post_type    Post type to create.
+	 * @param string      $content      Post content.
+	 * @param string      $access_level Stored access level, or '' for none.
+	 * @param string|null $role         Role of the requesting user, or null when logged out.
+	 * @param bool        $is_visible   Whether the footnotes should be returned.
+	 * @return void
+	 */
+	#[DataProvider( 'provide_footnotes_visibility' )]
+	public function test_rest_hides_footnotes_from_visitors_who_cannot_read_the_post( $route_base, $post_type, $content, $access_level, $role, $is_visible ) {
+		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
+		register_subscription_block();
+		// The test case resets registered meta between tests, so core's registration from `init` is gone.
+		register_block_core_footnotes_post_meta();
+
+		$post_id   = self::factory()->post->create(
+			array(
+				'post_type'    => $post_type,
+				'post_content' => $content,
+			)
+		);
+		$footnotes = array(
+			array(
+				'id'      => 'fn-1',
+				'content' => 'FOOTNOTE-SECRET',
+			),
+		);
+		update_post_meta( $post_id, 'footnotes', wp_slash( wp_json_encode( $footnotes, JSON_UNESCAPED_SLASHES ) ) );
+		update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, $access_level );
+		if ( $role ) {
+			wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+		}
+
+		// A fresh server fires `rest_api_init` again, which an earlier test's server already did.
+		$GLOBALS['wp_rest_server'] = null;
+		$response                  = rest_get_server()->dispatch( new WP_REST_Request( 'GET', $route_base . $post_id ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame(
+			$is_visible ? '[{"id":"fn-1","content":"FOOTNOTE-SECRET"}]' : '',
+			$response->get_data()['meta']['footnotes']
+		);
+	}
+
+	/**
+	 * Data provider for the REST footnotes test.
+	 *
+	 * @return array
+	 */
+	public static function provide_footnotes_visibility() {
+		$paywall = '<!-- wp:paragraph --><p>Intro</p><!-- /wp:paragraph --><!-- wp:jetpack/paywall /--><!-- wp:footnotes /-->';
+		return array(
+			'subscribers post, logged out'   => array( '/wp/v2/posts/', 'post', '', Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS, null, false ),
+			'Paywall block page, logged out' => array( '/wp/v2/pages/', 'page', $paywall, '', null, false ),
+			'public post, logged out'        => array( '/wp/v2/posts/', 'post', '', '', null, true ),
+			'subscribers post, editor'       => array( '/wp/v2/posts/', 'post', '', Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS, 'editor', true ),
+		);
 	}
 
 	/**

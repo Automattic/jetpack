@@ -14,7 +14,7 @@ import { addAction, addFilter } from '@wordpress/hooks';
 import { __, sprintf } from '@wordpress/i18n';
 import metadata from '../block.json';
 import { API_BASE } from './api-base';
-import { syncBlocksBeforeSave } from './sync-on-save';
+import { isLegacyBlock, syncBlocksBeforeSave } from './sync-on-save';
 import { toast } from './toast';
 
 // Successful post saves other than autosaves.
@@ -59,7 +59,8 @@ export function forgetPostSaves() {
 }
 
 /**
- * Every PayPal block in the post, inner blocks included.
+ * Every PayPal block in the post, inner blocks included. Paste-code blocks are left
+ * out, since the merchant builds those buttons on PayPal.com.
  *
  * @return {Array} Blocks with clientId and attributes.
  */
@@ -69,7 +70,7 @@ function payPalBlocks() {
 	return store
 		.getClientIdsWithDescendants()
 		.map( clientId => store.getBlock( clientId ) )
-		.filter( block => block?.name === metadata.name );
+		.filter( block => block?.name === metadata.name && ! isLegacyBlock( block.attributes ) );
 }
 
 /**

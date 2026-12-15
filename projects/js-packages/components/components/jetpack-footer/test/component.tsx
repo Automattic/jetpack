@@ -67,9 +67,7 @@ describe( 'JetpackFooter', () => {
 		it( 'should render the Automattic logo', () => {
 			render( <JetpackFooter /> );
 
-			const element = screen.getByText( 'An Automattic Airline', {
-				selector: '#jp-automattic-byline-logo-title',
-			} );
+			const element = screen.getByRole( 'link', { name: 'An Automattic Airline' } );
 
 			expect( element ).toBeInTheDocument();
 		} );

@@ -1,12 +1,10 @@
 import { formatNumberCompact } from '@automattic/number-formatters';
 import { __ } from '@wordpress/i18n';
-import {
-	protectCardShieldOff as ShieldOff,
-	protectCardShieldPartial as ShieldPartial,
-} from '../../../assets/inline-svgs';
 import useProduct from '../../../data/products/use-product';
 import useMyJetpackConnection from '../../../hooks/use-my-jetpack-connection';
 import { isJetpackPluginActive } from '../../../utils/is-jetpack-plugin-active';
+import ShieldOff from './assets/shield-off.svg';
+import ShieldPartial from './assets/shield-partial.svg';
 import { ProtectInfoPopover } from './info-popover';
 import { useProtectTooltipCopy } from './use-protect-tooltip-copy';
 import type { FC } from 'react';

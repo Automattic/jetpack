@@ -69,7 +69,9 @@ class Page_Cache_Setup {
 	/**
 	 * Runs setup, then turns caching on and schedules its garbage collection.
 	 *
-	 * This is what turning Page Cache on means, from the settings screen, the CLI or an ability.
+	 * This is what turning Page Cache on means, from the settings screen, WP-CLI or an ability.
+	 * It does not check the current user, because WP-CLI calls it with no one logged in;
+	 * other callers check Page_Cache::current_user_can_manage() first.
 	 *
 	 * @return true|\WP_Error
 	 */
@@ -193,8 +195,7 @@ class Page_Cache_Setup {
 				// advanced-cache.php is already in use by WP Super Cache.
 
 				if ( Super_Cache_Config_Compatibility::is_compatible() ) {
-					$deactivation = new Data_Sync_Actions\Deactivate_WPSC();
-					$deactivation->handle();
+					Data_Sync_Actions\Deactivate_WPSC::deactivate_super_cache();
 					self::add_notice(
 						__( 'WP Super Cache Has Been Deactivated', 'jetpack-boost' ),
 						__( 'To ensure optimal performance, WP Super Cache has been automatically deactivated because Jetpack Boost\'s Cache is now active. Only one caching system can be used at a time.', 'jetpack-boost' )
@@ -387,7 +388,7 @@ define( \'WP_CACHE\', true ); // ' . Page_Cache::ADVANCED_CACHE_SIGNATURE,
 			return;
 		}
 		$content = implode( '', $lines );
-		Filesystem_Utils::write_to_file( $config_file, $content );
+		self::write_to_file_direct( $config_file, $content );
 		self::clear_opcache( $config_file );
 	}
 
@@ -414,7 +415,7 @@ define( \'WP_CACHE\', true ); // ' . Page_Cache::ADVANCED_CACHE_SIGNATURE,
 			return;
 		}
 		$content = implode( '', $lines );
-		Filesystem_Utils::write_to_file( $config_file, $content );
+		self::write_to_file_direct( $config_file, $content );
 		self::clear_opcache( $config_file );
 	}
 

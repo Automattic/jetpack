@@ -110,18 +110,20 @@ function enqueue_wpcom_dashboard_widgets( $args = array() ) {
 
 	$data = wp_json_encode(
 		array(
-			'siteName'        => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
-			'siteUrl'         => home_url(),
-			'siteIconUrl'     => get_site_icon_url( 38 ),
-			'isBlockTheme'    => wp_is_block_theme(),
-			'siteDomain'      => wp_parse_url( home_url(), PHP_URL_HOST ),
-			'siteIntent'      => get_option( 'site_intent' ),
-			'sitePlan'        => $current_plan,
-			'hasCustomDomain' => wpcom_site_has_feature( 'custom-domain' ),
-			'tasks'           => $args['tasks'],
-			'domainUpsellImg' => plugins_url( 'images/illustration-domain-upsell.svg', __FILE__ ),
-			'blogId'          => get_current_blog_id(),
-			'wpcomBlogId'     => get_wpcom_blog_id(),
+			'siteName'              => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
+			'siteUrl'               => home_url(),
+			'siteIconUrl'           => get_site_icon_url( 38 ),
+			'isBlockTheme'          => wp_is_block_theme(),
+			'siteDomain'            => wp_parse_url( home_url(), PHP_URL_HOST ),
+			'siteIntent'            => get_option( 'site_intent' ),
+			'sitePlan'              => $current_plan,
+			// The plan feature, which the Launchpad widget's pre-launch modal reads.
+			'hasCustomDomain'       => wpcom_site_has_feature( 'custom-domain' ),
+			'hasMappedCustomDomain' => wpcom_site_has_mapped_custom_domain(),
+			'tasks'                 => $args['tasks'],
+			'domainUpsellImg'       => plugins_url( 'images/illustration-domain-upsell.svg', __FILE__ ),
+			'blogId'                => get_current_blog_id(),
+			'wpcomBlogId'           => get_wpcom_blog_id(),
 		),
 		JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
 	);

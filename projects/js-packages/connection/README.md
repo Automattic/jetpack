@@ -238,7 +238,7 @@ The `TransferConnectionOwnership` component hands this site's WordPress.com conn
 
 It is not a modal and renders no chrome of its own: the surface that hosts it supplies the container, the heading and the way out. That is what lets the same component serve a dialog, a card or a settings panel.
 
-On success it updates the package store with the new owner, so surfaces reading connection state from the store — including `isMaster` — reflect the change without a page reload. A host that passes its own copy of that data down as props, as `ManageConnectionDialog` does with `connectedUser`, only reflects it if that copy comes from the store.
+On success it updates the package store with the new owner, so surfaces reading connection state from the store — including `isMaster` — reflect the change without a page reload. A host that passes its own copy of that data down as props only reflects it if that copy comes from the store; `ManageConnectionDialog` reads the store itself for this reason.
 
 ### Properties
 - *apiRoot* - string (required), API root URL.
@@ -247,11 +247,16 @@ On success it updates the package store with the new owner, so surfaces reading 
 - *onBusyChange* - callback, called with whether a transfer is in flight, so a host can hold its own exits shut while it runs.
 - *trackingContext* - string, the surface to report Tracks events as (`jetpack_connection_owner_transfer_attempt`, `_success` and `_error` with a `reason`). Sent as `context`, or `null` when omitted.
 - *trackingPlacement* - `ConnectionPlacement`, where on the page the flow sits. Sent as `placement` only when set.
+- *excludeCandidateIds* - number[], local user IDs to leave out of the candidates, such as the users a delete screen is about to remove. Read once, when the list loads.
 
 ### Important Notes
 The component renders only the controls its own steps need: `Continue`, `Back` between steps, and the transfer itself. Leaving the flow is the host surface's business, so there is no Cancel, Close or Done button — add one in your own chrome if the surface needs it.
 
 If the site has no other connected administrator, the component explains why rather than offering an action that cannot succeed, so a host should not assume a transfer is always possible.
+
+Any connected administrator may transfer, not only the owner, and the copy follows the viewer: only the owner is told they stay connected as a regular user or warned about protected ownership, and an administrator who picks themselves is told they will become the owner. A host offering the flow to non-owners should check `Manager::current_user_may_change_owner()` first, and offer a connection instead to a viewer who isn't connected, as the Users screen notice does.
+
+The button rows carry the `jp-connection__transfer-ownership__actions` class and are right-aligned, which suits a dialog footer. A host can realign them, as the Users screen notice does to match wp-admin.
 
 ### Basic Usage
 ```jsx
@@ -306,11 +311,15 @@ The screen is built from these, which hosts can also use directly. They take all
 The text and support link overrides that plugins send through the `jetpack_idc_consumers` filter don't apply: every plugin gets the same wording.
 
 ## Tracking connection events
+Failed `registerSite` and `connectUser` store actions record `jetpack_connection_registration_error` once per failed attempt. Both actions and `useConnection()` accept `trackingContext` for the page (or `null` when omitted), `trackingPlacement` for the spot on that page (omitted when unset), and `trackingCallback( event, props )` to replace the default Tracks dispatch with consumer analytics. The payload includes `error_code` from `getRegistrationErrorCode()` (or `'unknown'`), without error messages or raw error objects. `from` remains the connection entry point and does not set the event's context.
+
+Failures that reach WordPress.com are also recorded there as `wpcom_jpc_register_fail`, with `from`. These events overlap with browser failures, so do not add their counts together.
+
 `ProtectedOwnerConfirmation`, `ProtectedOwnerRelease`, `TransferConnectionOwnership` and the transfer link in `DisconnectUserDialog` record Tracks events by default. The `trackingContext` prop (`context` for `DisconnectUserDialog`) is sent as the event's `context` property, or `null` when omitted. `context` names the page; when one page renders the same component in more than one place, `trackingPlacement` (`placement` for the dialogs) names which, and is left out of the event otherwise. Placements are a closed `ConnectionPlacement` type, in `helpers/connection-tracking.ts`: add a new one there before passing it.
 
 Only the page's own entry point sets `context`. A component that can render on more than one page, such as one exported from a package or loaded onto other dashboards through a shared script, takes `context` from its host and never hard-codes it; it may still set its own `placement`. For example, My Jetpack's shared header is told `my-jetpack` or `boost` by the page it renders on. The Safe Mode screen is the exception on the notice: shown across admin pages, it sends the admin screen id as `context` (see [Safe Mode events](#safe-mode-events)).
 
-The package also exports `CONNECTION_EVENTS` (the canonical event names), `trackConnectionEvent( event, context, props )`, `trackIdentityCrisisEvent( event, context, props )` (a Safe Mode event, with the properties every Safe Mode event carries) and `bumpConnectionStat( group, name )` (an MC stat) for hosts that cannot bundle `@automattic/jetpack-analytics`, such as the Connectors card. None of them throws. `bumpConnectionStat` skips the Tracks script, so check that the site allows tracking before calling it.
+The package also exports `CONNECTION_EVENTS` (the canonical event names), `trackConnectionEvent( event, context, props, trackingCallback? )`, `trackIdentityCrisisEvent( event, context, props )` (a Safe Mode event, with the properties every Safe Mode event carries) and `bumpConnectionStat( group, name )` (an MC stat) for hosts that cannot bundle `@automattic/jetpack-analytics`, such as the Connectors card. None of them throws. `bumpConnectionStat` skips the Tracks script, so check that the site allows tracking before calling it.
 
 ### Safe Mode events
 `IdentityCrisis` records these Tracks events through `trackIdentityCrisisEvent()`; send a host's own Safe Mode events, such as the Connectors card's Disconnect, through it too. Views and action starts keep the old Safe Mode screen's names, so one query counts both screens, split by `screen_version`. Unlike the components above, the screen's events always carry `placement`, set from its required `context` prop.

@@ -6,7 +6,7 @@
  */
 
 import { getContext, store } from '@wordpress/interactivity';
-import { fetchSuggestions } from '../../store/suggestions-api';
+import { fetchSuggestions, getSafeNavigationUrl } from '../../store/suggestions-api';
 import { buildSuggestionRows, countOptions, rowAtOptionIndex } from './suggestion-rows';
 
 const NAMESPACE = 'jetpack-search';
@@ -252,8 +252,10 @@ store( NAMESPACE, {
 				}
 			}
 
-			if ( row.url ) {
-				window.location.href = row.url;
+			// Never trust a row's URL: follow http(s) only.
+			const href = getSafeNavigationUrl( row.url );
+			if ( href ) {
+				window.location.href = href;
 			}
 		},
 

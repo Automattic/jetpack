@@ -7,8 +7,10 @@ namespace Automattic\Jetpack\Podcast\Tests;
 
 use Automattic\Jetpack\Podcast\Podcast;
 use WorDBless\BaseTestCase;
+use WP_Post;
 use WP_Query;
 use WP_REST_Request;
+use WP_REST_Response;
 
 /**
  * The episode dashboard reads core's posts endpoint and opts in to the audio or
@@ -51,5 +53,41 @@ class Episode_Query_Test extends BaseTestCase {
 		$this->assertStringContainsString( '<!-- wp:audio ', $where );
 		$this->assertStringContainsString( '<!-- wp:jetpack/podcast-episode ', $where );
 		$this->assertSame( ' AND 1=1', Podcast::limit_episode_where( ' AND 1=1', new WP_Query() ) );
+	}
+
+	public function test_flagged_response_carries_the_episode_cover_art() {
+		$featured_id = wp_insert_attachment( array( 'post_mime_type' => 'image/jpeg' ), '2026/12/featured.jpg' );
+		wp_update_attachment_metadata(
+			$featured_id,
+			array(
+				'width'  => 3000,
+				'height' => 3000,
+				'file'   => '2026/12/featured.jpg',
+				'sizes'  => array(
+					'thumbnail' => array(
+						'file'   => 'featured-150x150.jpg',
+						'width'  => 150,
+						'height' => 150,
+					),
+				),
+			)
+		);
+		$post = get_post( wp_insert_post( array( 'post_title' => 'Episode' ) ) );
+		set_post_thumbnail( $post, $featured_id );
+
+		$this->assertNull( $this->cover_art_for( $post, false ) );
+		$this->assertStringEndsWith( '/featured-150x150.jpg', (string) $this->cover_art_for( $post, true ) );
+
+		$with_block               = clone $post;
+		$with_block->post_content = '<!-- wp:jetpack/podcast-episode {"coverArt":{"url":"https://example.com/episode-cover.jpg"}} /-->';
+		$this->assertSame( 'https://example.com/episode-cover.jpg', $this->cover_art_for( $with_block, true ) );
+	}
+
+	private function cover_art_for( WP_Post $post, bool $flag ): ?string {
+		$request = new WP_REST_Request( 'GET', '/wp/v2/posts' );
+		if ( $flag ) {
+			$request->set_param( 'jetpack_podcast_episodes', 'true' );
+		}
+		return Podcast::add_episode_cover_art( new WP_REST_Response( array() ), $post, $request )->get_data()['jetpack_podcast_cover_art'] ?? null;
 	}
 }

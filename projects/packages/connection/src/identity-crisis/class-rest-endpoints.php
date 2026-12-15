@@ -119,7 +119,7 @@ class REST_Endpoints {
 	 *
 	 * @since 0.2.0
 	 * @since-jetpack 4.4.0
-	 * @since $$next-version$$ Refuses with `confirm_safe_mode_not_in_safe_mode` when the site is no longer in Safe Mode.
+	 * @since 9.20.0 Refuses with `confirm_safe_mode_not_in_safe_mode` when the site is no longer in Safe Mode.
 	 *
 	 * @return bool | WP_Error True if option is properly set.
 	 */

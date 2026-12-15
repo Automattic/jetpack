@@ -120,9 +120,9 @@ function expectHeldHeader( slug: string, header: Declared[ 'header' ], frames: H
 async function firstVisit( page: Page, slug: string ): Promise< HeaderFrame[] > {
 	await openMember( page, HOST );
 	await page.evaluate( () =>
-		Object.keys( localStorage )
+		Object.keys( sessionStorage )
 			.filter( key => key.startsWith( 'jetpack-admin-shell-header:' ) )
-			.forEach( key => localStorage.removeItem( key ) )
+			.forEach( key => sessionStorage.removeItem( key ) )
 	);
 	await page.reload();
 	await waitForShown( page, HOST );

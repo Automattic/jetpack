@@ -422,7 +422,7 @@ type ProtectData = {
 		error_message?: string;
 		files: string[];
 		has_unchecked_items?: boolean;
-		last_checked: string;
+		last_checked: string | null;
 		last_scan_failed?: boolean;
 		num_plugins_threats: number;
 		num_themes_threats: number;
@@ -436,6 +436,8 @@ type ProtectData = {
 	threatCount: number | null;
 	// How many of those are critical; null when threatCount is.
 	criticalThreatCount: number | null;
+	// Date of the last check in the stored status those counts use; null until there is one, or when threatCount is null.
+	storedLastChecked: string | null;
 	// Fields marked optional are only sent to users with `manage_options`.
 	wafConfig: {
 		automatic_rules_available?: boolean;
@@ -483,8 +485,16 @@ type VideopressData = {
 type OnboardingWizardState = {
 	// Where skipping the wizard lands: the My Jetpack dashboard.
 	exitUrl: string;
+	// Where finishing lands: My Jetpack's Features page.
+	featuresUrl: string;
 	// Where leaving Jetpack altogether lands: wp-admin's own dashboard.
 	dashboardUrl: string;
+	// This site and user, hashed: what the saved run is stored under.
+	runScope: string;
+	// The SEO plugin running instead of Jetpack's SEO, or null when there is none.
+	seoPlugin?: string | null;
+	// Default modules the wizard's connection held back for the features step to decide.
+	heldModules?: string[];
 };
 
 type MainFeaturePluginStatus = 'not-installed' | 'inactive' | 'active';
@@ -507,6 +517,8 @@ type MainFeatureSettingsEntry = {
 	description: string;
 	// On but missing what it needs to work, such as GA's Measurement ID, is `needs-setup`.
 	status: 'active' | 'inactive' | 'needs-setup';
+	// Set when the plan lacks the setting: the host's plans that include it, offered instead of the panel.
+	upgrade?: MainFeature[ 'upgrade' ];
 };
 
 type OfflineFeaturesSeed = {
@@ -603,6 +615,8 @@ interface Window {
 		// Localized on the My Jetpack page only, with a trailing slash; `assetUrl()`
 		// falls back to script data elsewhere.
 		assetsUrl?: string;
+		// The build dir, with a trailing slash, for webpack's lazy chunks.
+		webpackPublicPath?: string;
 		blogID: string;
 		fileSystemWriteAccess: 'yes' | 'no';
 		isStatsModuleActive: string;
@@ -639,6 +653,11 @@ interface Window {
 		};
 		myJetpackUrl: string;
 		myJetpackVersion: string;
+		planSlug?: string;
+		tracks?: {
+			isA11n: boolean;
+			isTest: boolean;
+		};
 		plugins: {
 			[ key: string ]: {
 				Name: string;
@@ -767,6 +786,7 @@ interface Window {
 						is_standalone_active: boolean;
 					};
 					status: ProductStatus;
+					status_without_account?: ProductStatus | null;
 					supported_products: string[];
 					tiers: string[];
 					title: string;

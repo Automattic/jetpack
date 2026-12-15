@@ -15,7 +15,6 @@ const TRANSFORMED_NODE_MODULES = [
 	'@wordpress/components/',
 	'@wordpress/block-editor/',
 	// stylesheets imported by components
-	'uplot/.*\\.css',
 	'@wordpress/admin-ui/.*\\.css',
 	'@gravatar-com/.*\\.css',
 ];

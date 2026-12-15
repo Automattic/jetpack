@@ -7,6 +7,7 @@ use Automattic\Jetpack\JITMS\Rest_Api_Endpoints;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
@@ -139,6 +140,55 @@ class Rest_Api_Endpoints_Test extends TestCase {
 		$request = $this->create_mock_request( 'test_path', '', 'true' );
 
 		Rest_Api_Endpoints::get_jitm_message( $request );
+	}
+
+	/**
+	 * Test that the GET route lets in only users who can read the site.
+	 *
+	 * @dataProvider provide_can_read
+	 *
+	 * @param bool $can_read Whether the current user has the read capability.
+	 */
+	#[DataProvider( 'provide_can_read' )]
+	public function test_get_route_requires_read_capability( $can_read ) {
+		\Mockery::getConfiguration()->setConstantsMap(
+			array(
+				'WP_REST_Server' => array(
+					'READABLE'  => 'GET',
+					'CREATABLE' => 'POST',
+				),
+			)
+		);
+		\Mockery::mock( 'alias:WP_REST_Server' );
+		\Mockery::mock( 'overload:WP_Error' );
+		Functions\when( 'rest_authorization_required_code' )->justReturn( 401 );
+		Functions\expect( 'current_user_can' )->once()->with( 'read' )->andReturn( $can_read );
+
+		$permission_callback = null;
+		Functions\when( 'register_rest_route' )->alias(
+			static function ( $route_namespace, $route, $args ) use ( &$permission_callback ) {
+				if ( 'GET' === $args['methods'] ) {
+					$permission_callback = $args['permission_callback'];
+				}
+			}
+		);
+
+		Rest_Api_Endpoints::register_endpoints();
+
+		$this->assertIsCallable( $permission_callback );
+		$this->assertSame( $can_read, true === call_user_func( $permission_callback ) );
+	}
+
+	/**
+	 * Data provider for test_get_route_requires_read_capability.
+	 *
+	 * @return array
+	 */
+	public static function provide_can_read() {
+		return array(
+			'logged out' => array( false ),
+			'logged in'  => array( true ),
+		);
 	}
 
 	/**

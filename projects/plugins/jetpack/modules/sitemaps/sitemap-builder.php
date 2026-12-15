@@ -7,6 +7,8 @@
  * @author Automattic
  */
 
+use Automattic\Jetpack\SEO\Content_Gate;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
@@ -1468,6 +1470,48 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 	}
 
 	/**
+	 * Percent-encode the bytes of a URL that XML can't hold, so it stays valid and still points at the real file.
+	 *
+	 * Covers control characters, bytes that aren't valid UTF-8 (e.g. a Latin-1 file name) and U+FFFE/U+FFFF.
+	 * Valid UTF-8 is kept as is. Stripping or scrubbing these instead would point the URL at a missing file.
+	 *
+	 * @since 16.5
+	 *
+	 * @param string|false $url URL to encode.
+	 * @return string
+	 */
+	private static function encode_url_invalid_xml_bytes( $url ) {
+		// Valid multibyte UTF-8 sequences match first; any byte left over is a control or stray byte.
+		$pattern = '/[\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]'
+			. '|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2}|[\x00-\x1F\x7F-\xFF]/';
+
+		return preg_replace_callback(
+			$pattern,
+			static function ( $matches ) {
+				if ( strlen( $matches[0] ) > 1 && "\xEF\xBF\xBE" !== $matches[0] && "\xEF\xBF\xBF" !== $matches[0] ) {
+					return $matches[0];
+				}
+				return implode( '', array_map( 'rawurlencode', str_split( $matches[0] ) ) );
+			},
+			(string) $url
+		);
+	}
+
+	/**
+	 * Whether a media item is attached to a post whose body is withheld from visitors.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param WP_Post $post The attachment.
+	 * @return bool
+	 */
+	private static function has_gated_parent( $post ) {
+		return $post->post_parent > 0
+			&& class_exists( Content_Gate::class )
+			&& Content_Gate::is_gated( (int) $post->post_parent );
+	}
+
+	/**
 	 * Construct the image sitemap url entry for a WP_Post of image type.
 	 *
 	 * @link https://www.sitemaps.org/protocol.html#urldef
@@ -1504,7 +1548,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 
 		// Do not include the image if the attached parent is not published.
 		// Unattached will be published. Otherwise, will inherit parent status.
-		if ( 'publish' !== get_post_status( $post ) ) {
+		if ( 'publish' !== get_post_status( $post ) || self::has_gated_parent( $post ) ) {
 			return array(
 				'xml'           => null,
 				'last_modified' => null,
@@ -1521,7 +1565,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 				'loc'         => $parent_url,
 				'lastmod'     => jp_sitemap_datetime( $post->post_modified_gmt ),
 				'image:image' => array(
-					'image:loc' => $url,
+					'image:loc' => self::encode_url_invalid_xml_bytes( $url ),
 				),
 			),
 		);
@@ -1585,7 +1629,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 
 		// Do not include the video if the attached parent is not published.
 		// Unattached will be published. Otherwise, will inherit parent status.
-		if ( 'publish' !== get_post_status( $post ) ) {
+		if ( 'publish' !== get_post_status( $post ) || self::has_gated_parent( $post ) ) {
 			return array(
 				'xml'           => null,
 				'last_modified' => null,
@@ -1626,9 +1670,9 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 				'video:video' => array(
 					/** This filter is already documented in core/wp-includes/feed.php */
 					'video:title'         => apply_filters( 'the_title_rss', $post->post_title ),
-					'video:thumbnail_loc' => esc_url( $video_thumbnail_url ),
+					'video:thumbnail_loc' => esc_url( self::encode_url_invalid_xml_bytes( $video_thumbnail_url ) ),
 					'video:description'   => $content,
-					'video:content_loc'   => esc_url( wp_get_attachment_url( $post->ID ) ),
+					'video:content_loc'   => esc_url( self::encode_url_invalid_xml_bytes( wp_get_attachment_url( $post->ID ) ) ),
 				),
 			),
 		);

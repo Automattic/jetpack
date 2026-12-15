@@ -114,6 +114,7 @@ export { useStatsUpgradeLinkProps, type StatsUpgradeLinkProps } from './stats-up
 export { PostTitleLink, POST_URL_SEARCH_PARAM, type PostTitleLinkProps } from './post-title-link';
 export { PostDetailLink, type PostDetailLinkProps } from './post-detail-link';
 export { AuthorDetailLink, authorDetailLinkProps } from './author-detail-link';
+export { AiCompanyDetailLink, aiCompanyDetailLinkProps } from './ai-company-detail-link';
 export {
 	HighlightField,
 	HighlightGroup,
@@ -173,7 +174,7 @@ export {
 	type DetailPageActionsProps,
 	type DetailPageCustomize,
 } from './detail-page';
-export { PromoCard } from './promo-card';
+export { PromoCard, PromoCta, type PromoRenderProps } from './promo-card';
 export { PageEmptyState, type PageEmptyStateProps } from './page-empty-state';
 export { LockedPage, LockedWidget } from './locked-widget';
 export { PageNotice, type PageNoticeProps } from './page-notice';

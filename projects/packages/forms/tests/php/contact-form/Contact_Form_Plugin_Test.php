@@ -15,6 +15,8 @@ use Automattic\Jetpack\Menu_Badges\Notification_Counts;
 use Closure;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WorDBless\BaseTestCase;
 use WP_Block;
 use WP_Block_Type_Registry;
@@ -1025,9 +1027,19 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		Utility::destroy_post_context( $current_post );
 	}
 
-	public function test_write_export_csv_escapes_formulas_in_responses() {
-		$current_post = Utility::create_post_context();
-		$post_ids     = array( Utility::create_legacy_feedback( array( '1_Name' => '=HYPERLINK("http://example.com")' ) ) );
+	public function test_write_export_csv_escapes_formulas_in_labels_and_responses() {
+		$current_post    = Utility::create_post_context();
+		$triggers        = array( '=', '+', '-', '@', "\t", "\r" );
+		$fields          = array( '1_Name' => 'Plain answer' );
+		$expected_header = array();
+		foreach ( $triggers as $i => $trigger ) {
+			// Labels are trimmed, so only answers can start with a tab or CR.
+			$label = trim( $trigger ) === '' ? "Label{$i}" : "{$trigger}Label{$i}";
+
+			$fields[ ( $i + 2 ) . "_{$label}" ] = "{$trigger}Answer{$i}";
+			$expected_header[ $i ]              = trim( $trigger ) === '' ? $label : "'{$label}";
+		}
+		$post_ids = array( Utility::create_legacy_feedback( $fields ) );
 
 		$plugin = Contact_Form_Plugin::init();
 		$output = fopen( 'php://memory', 'w+' );
@@ -1038,9 +1050,125 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		fclose( $output );
 
 		$this->assertSame( 1, $count );
-		$this->assertSame( '\'=HYPERLINK("http://example.com")', $row[ array_search( 'Name', $header, true ) ] );
+		$this->assertSame( 'Plain answer', $row[ array_search( 'Name', $header, true ) ] );
+		foreach ( $triggers as $i => $trigger ) {
+			$column = array_search( $expected_header[ $i ], $header, true );
+			$this->assertNotFalse( $column, 'Header has ' . wp_json_encode( $expected_header[ $i ], JSON_UNESCAPED_SLASHES ) . '.' );
+			$this->assertSame( "'{$trigger}Answer{$i}", $row[ $column ] );
+		}
 
 		Utility::destroy_post_context( $current_post );
+	}
+
+	/**
+	 * Runs isolated because it sends headers, which older PHPUnit refuses after printing output.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_stream_export_csv_writes_every_response_and_returns_the_count() {
+		$current_post = Utility::create_post_context();
+		$post_ids     = array(
+			Utility::create_legacy_feedback( array( '1_Name' => 'First' ) ),
+			Utility::create_legacy_feedback( array( '1_Name' => 'Second' ) ),
+		);
+
+		ob_start();
+		$count = Contact_Form_Plugin::init()->stream_export_csv( $post_ids, false );
+		$csv   = ob_get_clean();
+
+		$lines  = array_map(
+			static function ( $line ) {
+				return str_getcsv( $line, ',', '"', '' );
+			},
+			array_filter( explode( "\n", $csv ) )
+		);
+		$header = array_shift( $lines );
+		$column = array_search( 'Name', $header, true );
+
+		$this->assertSame( 2, $count );
+		$this->assertSame( array( 'First', 'Second' ), array_column( $lines, $column ) );
+
+		Utility::destroy_post_context( $current_post );
+	}
+
+	public function test_stream_export_csv_sends_nothing_when_no_response_qualifies() {
+		ob_start();
+		$count = Contact_Form_Plugin::init()->stream_export_csv( array(), false );
+		$csv   = ob_get_clean();
+
+		$this->assertSame( 0, $count );
+		$this->assertSame( '', $csv );
+	}
+
+	public function test_export_to_gdrive_escapes_formulas_in_labels_and_responses() {
+		$current_post = Utility::create_post_context();
+		$feedback_id  = Utility::create_legacy_feedback( array( '1_=Label' => '=Answer' ) );
+		$user_id      = wp_insert_user(
+			array(
+				'user_login' => 'gdrive-exporter',
+				'user_pass'  => 'pass',
+				'role'       => 'administrator',
+			)
+		);
+		wp_set_current_user( $user_id );
+		\Jetpack_Options::update_option( 'id', 1234 );
+		\Jetpack_Options::update_option( 'user_tokens', array( $user_id => "key.secret.{$user_id}" ) );
+		\Jetpack_Options::update_option( 'blog_token', 'blog.secret' );
+		\Automattic\Jetpack\Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$_POST    = array(
+			'feedback_export_nonce_gdrive' => wp_create_nonce( 'feedback_export' ),
+			'selected'                     => array( $feedback_id ),
+		);
+		$_REQUEST = $_POST;
+
+		$sent_rows = null;
+		$capture   = function ( $preempt, $args, $url ) use ( &$sent_rows ) {
+			if ( str_contains( $url, '/google-drive/sheets' ) ) {
+				$body      = json_decode( $args['body'], true );
+				$sent_rows = is_array( $body ) ? $body['rows'] : null;
+			}
+			return array(
+				'response' => array( 'code' => 500 ),
+				'body'     => '',
+			);
+		};
+		$ids       = function ( $posts, $query ) use ( $feedback_id ) {
+			return 'feedback' === $query->get( 'post_type' ) ? array( $feedback_id ) : $posts;
+		};
+		$die       = function () {
+			return /** @return never */ static function () {
+				throw new \RuntimeException( 'wp_die' );
+			};
+		};
+		add_filter( 'pre_http_request', $capture, 10, 3 );
+		add_filter( 'posts_pre_query', $ids, 10, 2 );
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter( 'wp_die_ajax_handler', $die );
+		try {
+			ob_start();
+			Contact_Form_Plugin::init()->export_to_gdrive();
+		} catch ( \RuntimeException $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- wp_send_json() ends the request.
+		} finally {
+			ob_end_clean();
+			remove_filter( 'pre_http_request', $capture, 10 );
+			remove_filter( 'posts_pre_query', $ids, 10 );
+			remove_filter( 'wp_doing_ajax', '__return_true' );
+			remove_filter( 'wp_die_ajax_handler', $die );
+			$_POST    = array();
+			$_REQUEST = array();
+			wp_set_current_user( 0 );
+			\Jetpack_Options::delete_option( array( 'id', 'user_tokens', 'blog_token' ) );
+			\Automattic\Jetpack\Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+			Utility::destroy_post_context( $current_post );
+		}
+
+		$this->assertIsArray( $sent_rows );
+		$column = array_search( "'=Label", $sent_rows[0], true );
+		$this->assertNotFalse( $column );
+		$this->assertSame( "'=Answer", $sent_rows[1][ $column ] );
 	}
 
 	public function test_get_export_feedback_data_includes_fields_first_seen_in_a_later_batch() {
@@ -2630,6 +2758,69 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 			);
 			wp_set_current_user( 0 );
 		}
+	}
+
+	/**
+	 * @dataProvider provide_posted_export_date_ranges
+	 *
+	 * @param string $after    Posted start of the range.
+	 * @param string $before   Posted end of the range.
+	 * @param array  $expected Date query the export runs.
+	 */
+	#[DataProvider( 'provide_posted_export_date_ranges' )]
+	public function test_export_applies_a_posted_date_range_only_when_it_is_in_order( $after, $before, $expected ) {
+		list( $admin_id, $cleanup_cap ) = self::create_export_capable_user( 'export_dates_admin' );
+		wp_set_current_user( $admin_id );
+
+		$date_query    = null;
+		$capture_query = function ( $posts, $query ) use ( &$date_query ) {
+			if ( Feedback::POST_TYPE !== $query->get( 'post_type' ) ) {
+				return $posts;
+			}
+			$date_query = $query->get( 'date_query' );
+			return array();
+		};
+		add_filter( 'posts_pre_query', $capture_query, 10, 2 );
+
+		$nonce                                 = wp_create_nonce( 'feedback_export' );
+		$_POST['feedback_export_nonce_csv']    = $nonce;
+		$_REQUEST['feedback_export_nonce_csv'] = $nonce;
+		$_POST['after']                        = $after;
+		$_POST['before']                       = $before;
+
+		try {
+			Contact_Form_Plugin::init()->get_feedback_entries_from_post();
+
+			$this->assertSame( $expected, $date_query );
+		} finally {
+			remove_filter( 'posts_pre_query', $capture_query, 10 );
+			$cleanup_cap();
+			unset(
+				$_POST['feedback_export_nonce_csv'],
+				$_REQUEST['feedback_export_nonce_csv'],
+				$_POST['after'],
+				$_POST['before']
+			);
+			wp_set_current_user( 0 );
+		}
+	}
+
+	/**
+	 * Posted date ranges and the date query each one gives the export.
+	 */
+	public static function provide_posted_export_date_ranges() {
+		return array(
+			'in order'   => array(
+				'2026-10-01T00:00:00',
+				'2026-11-01T00:00:00',
+				array(
+					'after'  => '2026-10-01 00:00:00',
+					'before' => '2026-11-01 00:00:00',
+				),
+			),
+			'reversed'   => array( '2026-11-01T00:00:00', '2026-10-01T00:00:00', array() ),
+			'unreadable' => array( 'not a date', '2026-11-01T00:00:00', array() ),
+		);
 	}
 
 	/**

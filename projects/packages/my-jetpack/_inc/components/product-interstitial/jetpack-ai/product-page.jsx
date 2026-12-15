@@ -15,6 +15,7 @@ import { useCallback, useState, useEffect } from 'react';
  */
 import { MyJetpackRoutes } from '../../../constants';
 import useProduct from '../../../data/products/use-product';
+import useAdminShellScreenReturn from '../../../hooks/use-admin-shell-screen-return';
 import useAnalytics from '../../../hooks/use-analytics';
 import { useGoBack } from '../../../hooks/use-go-back';
 import useMyJetpackConnection from '../../../hooks/use-my-jetpack-connection';
@@ -42,7 +43,7 @@ export default function () {
 	const { isRegistered } = useMyJetpackConnection();
 
 	const videoTitleContentGeneration = __(
-		'Generate and edit content faster with Jetpack AI Assistant',
+		'Generate and edit content faster with Jetpack AI',
 		'jetpack-my-jetpack'
 	);
 	const videoTitleFeaturedImages = __(
@@ -186,12 +187,14 @@ export default function () {
 
 	const onNoticeClose = useCallback( () => setShowNotice( false ), [] );
 
-	useEffect( () => {
+	const recordView = useCallback( () => {
 		recordEvent( 'jetpack_ai_myjetpack_product_page_view', {
 			current_tier_slug: currentTier?.slug || '',
 			requests_count: allTimeRequests,
 		} );
 	}, [ allTimeRequests, currentTier?.slug, recordEvent ] );
+	useEffect( recordView, [ recordView ] );
+	useAdminShellScreenReturn( recordView );
 
 	useEffect( () => {
 		setShowNotice( showRenewalNotice || showUpgradeNotice );

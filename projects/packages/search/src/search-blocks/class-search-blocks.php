@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\Search;
 
+use Automattic\Jetpack\Blocks;
 use Automattic\Jetpack\Status;
 
 /**
@@ -766,8 +767,7 @@ class Search_Blocks {
 	/**
 	 * On a site that turned off on-demand block assets, load the Search blocks' styles only where they render.
 	 *
-	 * Mirrors Automattic\Jetpack\Blocks::load_styles_only_where_blocks_render(), which says why. The search page renders
-	 * these blocks anyway, and a classic theme there can't hoist a late style, so it keeps them in the head.
+	 * The search page is skipped because a classic theme there can't hoist a late style.
 	 *
 	 * @since 8.4.4
 	 */
@@ -780,8 +780,7 @@ class Search_Blocks {
 			if ( ! str_starts_with( $block_type->name, 'jetpack-search/' ) || empty( $block_type->style_handles ) ) {
 				continue;
 			}
-			$block_type->view_style_handles = array_values( array_unique( array_merge( $block_type->style_handles, $block_type->view_style_handles ) ) );
-			$block_type->style_handles      = array();
+			Blocks::load_style_only_where_rendered( $block_type );
 		}
 	}
 

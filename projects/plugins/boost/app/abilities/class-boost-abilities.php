@@ -121,7 +121,7 @@ class Boost_Abilities extends Registrar {
 
 			'jetpack-boost/set-module-status' => array(
 				'label'               => __( 'Set Boost module status', 'jetpack-boost' ),
-				'description'         => 'Enable or disable a single Jetpack Boost module by slug. Required: { slug, active }. Returns { slug, active, changed }. Idempotent: setting a module to its current state returns changed=false. Slugs use underscores (e.g. "critical_css", "page_cache"). Unknown slugs return jetpack_boost_invalid_slug; modules not loadable on this site return jetpack_boost_module_unavailable; always-on modules cannot be disabled and return jetpack_boost_module_always_on — call jetpack-boost/get-modules to enumerate available slugs. Toggling a parent module also drives submodule lifecycle. Turning on page_cache also sets up the cache, as the Boost settings screen does; if that setup fails, the module stays on and jetpack_boost_page_cache_setup_failed explains why. When setup does something the site owner should know about, such as switching off WP Super Cache, the result (or the error data on failure) includes notices: [ { title, message } ]; pass them on to the user.',
+				'description'         => 'Enable or disable a single Jetpack Boost module by slug. Required: { slug, active }. Returns { slug, active, changed }. Idempotent: setting a module to its current state returns changed=false. Slugs use underscores (e.g. "critical_css", "page_cache"). Unknown slugs return jetpack_boost_invalid_slug; modules not loadable on this site return jetpack_boost_module_unavailable; on a multisite network, page_cache returns jetpack_boost_page_cache_network_admin_only when the user is not a network administrator; always-on modules cannot be disabled and return jetpack_boost_module_always_on — call jetpack-boost/get-modules to enumerate available slugs. Toggling a parent module also drives submodule lifecycle. Turning on page_cache also sets up the cache, as the Boost settings screen does; if that setup fails, the module stays on and jetpack_boost_page_cache_setup_failed explains why. When setup does something the site owner should know about, such as switching off WP Super Cache, the result (or the error data on failure) includes notices: [ { title, message } ]; pass them on to the user.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'required'             => array( 'slug', 'active' ),
@@ -211,7 +211,7 @@ class Boost_Abilities extends Registrar {
 
 			'jetpack-boost/clear-page-cache'  => array(
 				'label'               => __( 'Clear page cache', 'jetpack-boost' ),
-				'description'         => 'Clear every cached page under the site home URL. Idempotent: re-running on an empty cache is a no-op. Returns { cleared, message }. cleared=true means the clear request was dispatched against an active page_cache module; it does not promise that cached files actually existed (the underlying API does not surface a count). Requires the page_cache module to be active; if it is not, returns jetpack_boost_page_cache_inactive — enable it first via jetpack-boost/set-module-status with slug="page_cache".',
+				'description'         => 'Clear every cached page under the site home URL. Idempotent: re-running on an empty cache is a no-op. Returns { cleared, message }. cleared=true means the clear request was dispatched against an active page_cache module; it does not promise that cached files actually existed (the underlying API does not surface a count). Requires the page_cache module to be active; if it is not, returns jetpack_boost_page_cache_inactive — enable it first via jetpack-boost/set-module-status with slug="page_cache". On a multisite network, a user who is not a network administrator gets jetpack_boost_page_cache_network_admin_only.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -247,9 +247,9 @@ class Boost_Abilities extends Registrar {
 	/**
 	 * Permission check for read-only abilities.
 	 *
-	 * Boost has no domain-specific capability; every existing Boost surface
-	 * gates on `manage_options`. We mirror that here so abilities are no more
-	 * (or less) permissive than the REST and admin surfaces.
+	 * Boost has no domain-specific capability; Boost's REST and admin surfaces gate on
+	 * `manage_options`, and so do these checks. On multisite, changing Page Cache also needs
+	 * `manage_network_options`; set_module_status() and clear_page_cache() check that themselves.
 	 *
 	 * @since 4.6.0
 	 */
@@ -435,6 +435,10 @@ class Boost_Abilities extends Registrar {
 			);
 		}
 
+		if ( Page_Cache::get_slug() === $slug && ! Page_Cache::current_user_can_manage() ) {
+			return Page_Cache::get_permission_error();
+		}
+
 		// Always-on modules ignore the persisted option at runtime. Writing here would leave
 		// on-disk state diverged from runtime state with no rollback, so refuse the write up front.
 		if ( $module->is_always_on() ) {
@@ -552,6 +556,10 @@ class Boost_Abilities extends Registrar {
 	 */
 	public static function clear_page_cache( $input = null ) {
 		unset( $input );
+
+		if ( ! Page_Cache::current_user_can_manage() ) {
+			return Page_Cache::get_permission_error();
+		}
 
 		$page_cache = new Module( new Page_Cache() );
 		if ( ! $page_cache->is_available() || ! $page_cache->is_enabled() ) {
