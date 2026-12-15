@@ -1,5 +1,6 @@
+import { getQueryArg } from '@wordpress/url';
 import { useMemo } from 'react';
-import { getFeatureModuleSlug } from './feature-state';
+import { getFeatureManageUrl, getFeatureModuleSlug } from './feature-state';
 import { PRODUCT_MODULES } from './mappings';
 import { hasSearch, moduleFields, rankBy, searchTerms } from './search';
 import type { FeatureState } from './feature-state';
@@ -27,7 +28,28 @@ export function useFeatureSearch(
 
 		const terms = searchTerms( search );
 
-		return rankBy( states, terms, state => {
+		const candidates = states.map( state => {
+			const { feature } = state;
+			if ( feature.slug !== 'jetpack-ai' || ! terms.some( term => term.text === 'mcp' ) ) {
+				return state;
+			}
+
+			const url = getFeatureManageUrl( state );
+			if ( ! url || getQueryArg( url, 'page' ) !== 'jetpack-ai' ) {
+				return state;
+			}
+
+			return {
+				...state,
+				feature: {
+					...feature,
+					search_terms: `MCP, ${ feature.search_terms ?? '' }`,
+					manage_url: `${ url.split( '#' )[ 0 ] }#/mcp`,
+				},
+			};
+		} );
+
+		return rankBy( candidates, terms, state => {
 			const module = modules?.[ getFeatureModuleSlug( state.feature, PRODUCT_MODULES ) ];
 			return [
 				{ value: state.feature.name, weight: 3 },

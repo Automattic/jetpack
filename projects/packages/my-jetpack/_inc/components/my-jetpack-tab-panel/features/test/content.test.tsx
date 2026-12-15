@@ -190,6 +190,32 @@ describe( 'FeaturesContent', () => {
 	} );
 
 	it.each( [
+		[ 'mcp', 'jetpack-ai', 'jetpack-ai#/mcp' ],
+		[ 'AI MCP', 'jetpack-ai', 'jetpack-ai#/mcp' ],
+		[ 'Jetpack AI', 'jetpack-ai', 'jetpack-ai' ],
+		[ 'MCP', 'my-jetpack#/jetpack-ai', null ],
+	] )( 'routes a %s search with the AI page at %s', ( search, page, destination ) => {
+		const admin = 'https://example.com/wp-admin/admin.php?page=';
+		mockStates = [
+			{
+				...activeStats,
+				feature: {
+					...activeStats.feature,
+					slug: 'jetpack-ai',
+					name: 'Jetpack AI',
+					manage_url: admin + page,
+				},
+			},
+		];
+
+		renderAt( `/features?search=${ search }&feature=jetpack-ai` );
+		expect( screen.queryAllByText( 'jetpack-ai' ) ).toHaveLength( destination ? 1 : 0 );
+		expect( mockModalProps ).toMatchObject( {
+			state: { feature: { manage_url: admin + ( destination ?? page ) } },
+		} );
+	} );
+
+	it.each( [
 		'module_tag=Writing',
 		'search=artificial%20intelligence',
 		'search=artificial%20intelligence&module_tag=Writing',
