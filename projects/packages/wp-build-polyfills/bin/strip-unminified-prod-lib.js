@@ -5,8 +5,8 @@
  * module/widget bundle — a minified `*.min.js` (loaded when SCRIPT_DEBUG is false)
  * and an unminified `*.js` (loaded when SCRIPT_DEBUG is true). It does the
  * same thing for stylesheets, with a slightly different shape (`*.css` /
- * `*.min.css`, with a `$suffix` ternary in the generated `styles.php`
- * instead of a `$extension` one). On production servers the unminified
+ * `*.min.css`, with a `$suffix` in the generated `styles.php` instead of
+ * an `$extension`). On production servers the unminified
  * copies are never loaded but are still mirrored to deploy targets,
  * inflating the payload by ~13 MiB as of this writing.
  *
@@ -38,10 +38,10 @@ const { makeI18nStub, isStub } = require( './i18n-stub-lib.js' );
 const TARGET_SUBDIRS = [ 'routes', 'scripts', 'modules', 'styles', 'widgets' ];
 const STRIPPABLE_EXTS = [ '.js', '.css' ];
 
-// Patches collapse SCRIPT_DEBUG-driven ternaries to the minified asset.
-// Three shapes need to be handled:
+// Patches collapse SCRIPT_DEBUG-driven fallbacks to the minified asset.
+// Shapes that need to be handled:
 //
-// 1. Single-line extension ternary in routes.php, scripts.php, and widgets.php:
+// 1. Single-line extension ternary (older wp-build):
 //      $extension = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '.js' : '.min.js';
 //
 // 2. Multi-line extension ternary in modules.php (with min_only carve-out):
@@ -54,8 +54,20 @@ const STRIPPABLE_EXTS = [ '.js', '.css' ];
 //          ? '.js'
 //          : '.min.js';
 //
-// 4. Suffix ternary in styles.php:
+// 4. Suffix ternary in styles.php (older wp-build):
 //      $suffix = SCRIPT_DEBUG ? '' : '.min';
+//
+// 5. If-block extension override in routes.php / scripts.php / widgets.php (wp-build 0.29+):
+//      $extension = '.min.js';
+//      if ( defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG && $build_constants['has_debug_assets'] ) {
+//          $extension = '.js';
+//      }
+//
+// 6. If-block suffix override in styles.php (wp-build 0.29+):
+//      $suffix = '.min';
+//      if ( defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG && $build_constants['has_debug_assets'] ) {
+//          $suffix = '';
+//      }
 const REPLACEMENTS = [
 	{
 		pattern: /defined\(\s*'SCRIPT_DEBUG'\s*\)\s*&&\s*SCRIPT_DEBUG\s*\?\s*'\.js'\s*:\s*'\.min\.js'/g,
@@ -75,13 +87,30 @@ const REPLACEMENTS = [
 		pattern: /SCRIPT_DEBUG\s*\?\s*''\s*:\s*'\.min'/g,
 		replacement: "'.min'",
 	},
+	{
+		// Drop the if-block; the preceding `$extension = '.min.js';` stays.
+		pattern:
+			/\n[ \t]*if\s*\(\s*defined\(\s*'SCRIPT_DEBUG'\s*\)\s*&&\s*SCRIPT_DEBUG\s*&&\s*\$build_constants\['has_debug_assets'\]\s*\)\s*\{\s*\n[ \t]*\$extension\s*=\s*'\.js'\s*;\s*\n[ \t]*\}/g,
+		replacement: '',
+	},
+	{
+		// Drop the if-block; the preceding `$suffix = '.min';` stays.
+		pattern:
+			/\n[ \t]*if\s*\(\s*defined\(\s*'SCRIPT_DEBUG'\s*\)\s*&&\s*SCRIPT_DEBUG\s*&&\s*\$build_constants\['has_debug_assets'\]\s*\)\s*\{\s*\n[ \t]*\$suffix\s*=\s*''\s*;\s*\n[ \t]*\}/g,
+		replacement: '',
+	},
 ];
 
 // Safety net: if our patches don't match but the file still references an
 // unminified fallback via SCRIPT_DEBUG, the wp-build template has changed
 // and we'd ship a loader that 404s on SCRIPT_DEBUG=true. Fail loudly so the
-// build catches it. Catches both the extension and the suffix shapes.
-const UNMATCHED_SUSPICIOUS_PATTERNS = [ /\?\s*'\.js'\s*:\s*'\.min\.js'/, /\?\s*''\s*:\s*'\.min'/ ];
+// build catches it. Catches ternary and if-block extension/suffix shapes.
+const UNMATCHED_SUSPICIOUS_PATTERNS = [
+	/\?\s*'\.js'\s*:\s*'\.min\.js'/,
+	/\?\s*''\s*:\s*'\.min'/,
+	/\$extension\s*=\s*'\.js'\s*;/,
+	/\$suffix\s*=\s*''\s*;/,
+];
 
 const PHP_TARGETS = [ 'routes.php', 'scripts.php', 'modules.php', 'styles.php', 'widgets.php' ];
 
