@@ -1,4 +1,4 @@
 Significance: patch
 Type: added
 
-Settings: Let the Edit rules dialog include or exclude categories, tags and other taxonomies on posts, for forms that take them. No form uses it yet.
+Settings: Let the subscription pop-up and floating button include or exclude posts by category, tag or other taxonomy.
