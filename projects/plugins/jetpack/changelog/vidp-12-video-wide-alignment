@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+VideoPress: Fix core Video blocks with wide or full alignment not displaying wider in the editor when Jetpack is active.
