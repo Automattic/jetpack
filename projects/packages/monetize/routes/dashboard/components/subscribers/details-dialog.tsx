@@ -96,10 +96,12 @@ export default function DetailsDialog( {
 			<Dialog.Popup size="large">
 				<Dialog.Header>
 					<Stack direction="row" gap="md" align="center">
-						<Avatar.Root size="lg">
-							{ subscription.avatarUrl && <Avatar.Image src={ subscription.avatarUrl } alt="" /> }
-							<Avatar.Initials name={ name } />
-						</Avatar.Root>
+						<Avatar
+							name={ name }
+							src={ subscription.avatarUrl || undefined }
+							size="lg"
+							aria-hidden
+						/>
 						<Stack direction="column" gap="xs">
 							<Dialog.Title>{ name }</Dialog.Title>
 							{ subscription.name && subscription.email && (

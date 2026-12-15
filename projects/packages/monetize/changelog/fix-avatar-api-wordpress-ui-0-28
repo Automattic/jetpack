@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Subscribers: Use the flattened Avatar API from @wordpress/ui 0.28.
