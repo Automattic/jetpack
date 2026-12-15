@@ -41,14 +41,24 @@ export default function BundlePricingTable( {
 		<PricingTable title={ title } headerLogo={ headerLogo } items={ rows } breakpoint="xlarge">
 			<PricingTableColumn primary className={ styles[ 'pricing-column' ] }>
 				{ productHeader }
-				{ features.map( ( feature, index ) => (
-					<PricingTableItem
-						key={ index }
-						isIncluded={ feature.paid?.included ?? true }
-						label={ feature.paid?.label === INCLUDED ? undefined : feature.paid?.label }
-						tooltipInfo={ ! showFeatureNames && feature.tooltipInfo }
-					/>
-				) ) }
+				{ features.map( ( feature, index ) => {
+					const value = feature.paid?.label ?? INCLUDED;
+					return (
+						<PricingTableItem
+							key={ index }
+							isIncluded={ feature.paid?.included ?? true }
+							label={
+								showFeatureNames || value !== INCLUDED ? (
+									<>
+										<span className="screen-reader-text">{ feature.name } </span>
+										{ value }
+									</>
+								) : undefined
+							}
+							tooltipInfo={ ! showFeatureNames && feature.tooltipInfo }
+						/>
+					);
+				} ) }
 			</PricingTableColumn>
 			<PricingTableColumn className={ styles[ 'pricing-column' ] }>
 				{ isLoading ? <ProductDetailCardSkeleton asPricingHeader /> : bundleHeader }

@@ -215,6 +215,7 @@ it( 'shows the full Pro offer inside the Backup pricing table even when it has m
 	expect( table ).toContainElement( screen.getByRole( 'button', { name: 'Get Backup' } ) );
 	expect( table ).toContainElement( screen.getByTestId( 'bundle-offer' ) );
 	expect( table ).toHaveTextContent( 'Pro feature 12' );
+	expect( table ).toHaveTextContent( 'Cloud backup storage 10 GB' );
 } );
 
 it.each( [ 'security', 'growth', 'complete' ] )(

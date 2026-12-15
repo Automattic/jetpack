@@ -466,7 +466,11 @@ export default function PricingInterstitial( { slug } ) {
 							? null
 							: productPricing.discountPricePerMonth
 					}
-					legend="/month, billed yearly"
+					legend={
+						compareBundle
+							? __( '/month, paid yearly', 'jetpack-my-jetpack' )
+							: '/month, billed yearly'
+					}
 					currency={ currencyCode }
 					hidePriceFraction
 					variant="simple"
