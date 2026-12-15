@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Backup: Skip the WordPress.com plan check when loading Features in offline mode.
+Offline mode: Stop Backup's manage link and the Monitor notification setting from contacting WordPress.com.

@@ -662,6 +662,7 @@ class Backup extends Hybrid_Product {
 			return true;
 		}
 
+		// Offline, answer from the stored plan alone; the lookup below asks WordPress.com.
 		if ( ( new Status() )->is_offline_mode() ) {
 			return false;
 		}

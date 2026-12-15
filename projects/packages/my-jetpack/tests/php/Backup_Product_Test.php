@@ -93,19 +93,21 @@ class Backup_Product_Test extends TestCase {
 	}
 
 	/**
-	 * Offline, the Backup link depends on the stored plan without contacting WordPress.com.
+	 * The Backup link asks WordPress.com only when the site is online; offline it follows the stored plan.
 	 *
 	 * @dataProvider provide_manage_url_lookups
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 *
-	 * @param bool  $offline Whether Jetpack is offline.
-	 * @param array $stored  The stored plan's active features.
+	 * @param bool  $offline       Whether Jetpack is offline.
+	 * @param array $stored        The stored plan's active features.
+	 * @param bool  $makes_request Whether an HTTP request is expected.
+	 * @param bool  $in_admin      Whether Manage should open wp-admin.
 	 */
 	#[DataProvider( 'provide_manage_url_lookups' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_manage_url_checks_wordpress_com_only_when_online( $offline, $stored ) {
+	public function test_manage_url_checks_wordpress_com_only_when_online( $offline, $stored, $makes_request, $in_admin ) {
 		add_filter( 'jetpack_offline_mode', $offline ? '__return_true' : '__return_false' );
 		$this->set_up_jetpack_plan( $stored );
 		add_filter( 'pre_http_request', array( $this, 'fail_any_request' ) );
@@ -113,8 +115,8 @@ class Backup_Product_Test extends TestCase {
 
 		$url = Backup::get_manage_url();
 
-		$this->assertSame( ! $offline, did_filter( 'pre_http_request' ) > $before );
-		$this->assertSame( $stored ? admin_url( 'admin.php?page=jetpack-backup' ) : Redirect::get_url( 'my-jetpack-manage-backup' ), $url );
+		$this->assertSame( $makes_request, did_filter( 'pre_http_request' ) > $before );
+		$this->assertSame( $in_admin ? admin_url( 'admin.php?page=jetpack-backup' ) : Redirect::get_url( 'my-jetpack-manage-backup' ), $url );
 	}
 
 	/**
@@ -122,9 +124,9 @@ class Backup_Product_Test extends TestCase {
 	 */
 	public static function provide_manage_url_lookups() {
 		return array(
-			'offline without Backup on record' => array( true, array() ),
-			'offline with Backup on record'    => array( true, array( 'backups' ) ),
-			'online without Backup on record'  => array( false, array() ),
+			'offline without Backup on record' => array( true, array(), false, false ),
+			'offline with Backup on record'    => array( true, array( 'backups' ), false, true ),
+			'online without Backup on record'  => array( false, array(), true, false ),
 		);
 	}
 
