@@ -1,6 +1,6 @@
 import { Button, FormTokenField } from '@wordpress/components';
 import { useState } from '@wordpress/element';
-import { __, _x } from '@wordpress/i18n';
+import { __, _n } from '@wordpress/i18n';
 import { isEmpty } from 'lodash';
 
 export const possibleEmbed = /^\s*(http[s]?:\/\/|<script)/;
@@ -39,11 +39,8 @@ export default function RestaurantPicker( props ) {
 			value={ selectedRestaurants }
 			saveTransform={ token => ( possibleEmbed.test( token ) ? '' : token.trim() ) }
 			onInputChange={ setInput }
-			label={
-				1 === selectedRestaurants.length
-					? __( 'Restaurant ID', 'jetpack' )
-					: _x( 'Restaurant IDs', '', 'jetpack' )
-			}
+			// eslint-disable-next-line @wordpress/i18n-plural-placeholder -- number is not part of the string
+			label={ _n( 'Restaurant ID', 'Restaurant IDs', selectedRestaurants.length, 'jetpack' ) }
 			{ ...props }
 			onChange={ onChange }
 			__nextHasNoMarginBottom={ true }

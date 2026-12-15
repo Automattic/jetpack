@@ -1,5 +1,5 @@
 import { CONNECTION_FROM } from '@automattic/jetpack-connection';
-import { __, _x, _n, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { caution, error } from '@wordpress/icons';
 import { Button, Icon, Link, Stack, Text } from '@wordpress/ui';
 import clsx from 'clsx';
@@ -196,14 +196,12 @@ const PlanSummary: FC< {
 	// Hiding a single plan saves no room over the toggle that would replace it.
 	const hiddenCount = plans.length - VISIBLE_PLANS > 1 ? plans.length - VISIBLE_PLANS : 0;
 	const visible = showAll || ! hiddenCount ? plans : plans.slice( 0, VISIBLE_PLANS );
+	// eslint-disable-next-line @wordpress/i18n-plural-placeholder -- number is not part of the string
+	const plansHeading = _n( 'Your plan', 'Your plans', purchases.length || 1, 'jetpack-my-jetpack' );
 
 	return (
 		<Stack direction="column" gap="md">
-			<Text variant="heading-md">
-				{ 1 === ( purchases.length || 1 )
-					? __( 'Your plan', 'jetpack-my-jetpack' )
-					: _x( 'Your plans', '', 'jetpack-my-jetpack' ) }
-			</Text>
+			<Text variant="heading-md">{ plansHeading }</Text>
 			<ul className={ styles.plans }>
 				{ purchases.length ? (
 					visible.map( ( { purchase, status } ) => (

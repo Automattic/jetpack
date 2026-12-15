@@ -1,7 +1,7 @@
 import { Text } from '@automattic/jetpack-components';
 import { useViewportMatch } from '@wordpress/compose';
 import { dateI18n } from '@wordpress/date';
-import { __, _x, sprintf } from '@wordpress/i18n';
+import { __, _n, _x, sprintf } from '@wordpress/i18n';
 import { useState } from 'react';
 import AdminSectionHero from '../../components/admin-section-hero';
 import ErrorAdminSectionHero from '../../components/error-admin-section-hero';
@@ -113,18 +113,11 @@ const ScanAdminSectionHero: FC = () => {
 	);
 	let subheading: ReactNode = __( 'Most recent results', 'jetpack-protect' );
 	if ( numThreats > 0 ) {
-		let threatLabel: string;
-		if ( hasPlan ) {
-			threatLabel =
-				1 === numThreats
-					? __( 'threat', 'jetpack-protect' )
-					: _x( 'threats', '', 'jetpack-protect' );
-		} else {
-			threatLabel =
-				1 === numThreats
-					? __( 'vulnerability', 'jetpack-protect' )
-					: _x( 'vulnerabilities', '', 'jetpack-protect' );
-		}
+		/* eslint-disable @wordpress/i18n-plural-placeholder -- number is not part of the string */
+		const threatLabel = hasPlan
+			? _n( 'threat', 'threats', numThreats, 'jetpack-protect' )
+			: _n( 'vulnerability', 'vulnerabilities', numThreats, 'jetpack-protect' );
+		/* eslint-enable @wordpress/i18n-plural-placeholder */
 		heading = sprintf(
 			/* translators: %1$s: the total number of threats/vulnerabilities, %2$s: the singular or plural form of "threat" or "vulnerability". */
 			__( '%1$s %2$s found', 'jetpack-protect' ),
