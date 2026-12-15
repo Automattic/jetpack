@@ -14,7 +14,7 @@ jest.mock( '$features/notice/context', () => ( {
 jest.mock( '$lib/utils/analytics', () => ( { recordBoostEvent: jest.fn() } ) );
 const mockSetStatus = jest.fn();
 
-let mockState: { active: boolean; available: boolean } | undefined;
+let mockState: { active: boolean; available: boolean; can_manage?: boolean } | undefined;
 
 const boostGlobal = { site: { online: true, host: '' }, developmentFeatures: [] as string[] };
 
@@ -104,6 +104,37 @@ describe( 'Module', () => {
 		expect( toggle.checked ).toBe( false );
 		expect( toggle.disabled ).toBe( true );
 	} );
+
+	it.each( [ true, false ] )(
+		'shows Page Cache as on and gates its switch, children and on-mount setup on can_manage (can_manage=%s)',
+		canManage => {
+			mockState = { active: true, available: true, can_manage: canManage };
+			const onMountEnable = jest.fn();
+
+			render(
+				<Module
+					slug="page_cache"
+					title="Cache Site Pages"
+					description="Desc"
+					onMountEnable={ onMountEnable }
+				>
+					<span>child</span>
+				</Module>
+			);
+			const toggle = screen.getByRole( 'checkbox' ) as HTMLInputElement;
+			expect( {
+				checked: toggle.checked,
+				disabled: toggle.disabled,
+				child: screen.queryByText( 'child' ) !== null,
+				mountCalls: onMountEnable.mock.calls.length,
+			} ).toEqual( {
+				checked: true,
+				disabled: ! canManage,
+				child: canManage,
+				mountCalls: canManage ? 1 : 0,
+			} );
+		}
+	);
 
 	it( 'shows the offline notice instead of children', () => {
 		boostGlobal.site.online = false;

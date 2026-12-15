@@ -78,6 +78,13 @@ class Waf_Rules_Manager {
 	}
 
 	/**
+	 * The first error from a rebuild after an option change, on multisite.
+	 *
+	 * @var WP_Error|null
+	 */
+	private static $rebuild_error = null;
+
+	/**
 	 * Register WordPress hooks for the WAF rules.
 	 *
 	 * @return void
@@ -117,10 +124,15 @@ class Waf_Rules_Manager {
 	 * @return bool|WP_Error True if rules update is successful, WP_Error on failure.
 	 */
 	public static function update_rules_cron() {
+		if ( ! Waf_Multisite::can_write_files() ) {
+			return true;
+		}
+
 		try {
-			self::generate_automatic_rules();
-			self::generate_ip_rules();
-			self::generate_rules();
+			if ( Waf_Multisite::is_shared() && Waf_Multisite::is_firewall_off() ) {
+				return true;
+			}
+			self::generate_all();
 		} catch ( Waf_Exception $e ) {
 			return $e->get_wp_error();
 		}
@@ -130,18 +142,72 @@ class Waf_Rules_Manager {
 	}
 
 	/**
+	 * Generate every rules file.
+	 *
+	 * On multisite, a failed rules request doesn't stop the rest, because old values from another site could stay in use.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @throws Waf_Exception If a file can't be written or the rules request fails.
+	 * @return void
+	 */
+	public static function generate_all() {
+		$api_error = null;
+		try {
+			self::generate_automatic_rules();
+		} catch ( Waf_Exception $e ) {
+			if ( ! Waf_Multisite::is_shared() || $e instanceof File_System_Exception ) {
+				throw $e;
+			}
+			$api_error = $e;
+		}
+
+		self::generate_ip_rules();
+		self::generate_rules( ! $api_error );
+
+		if ( $api_error ) {
+			throw $api_error;
+		}
+	}
+
+	/**
 	 * Re-activate the WAF any time an option is added or updated.
 	 *
 	 * @return bool|WP_Error True if re-activation is successful, WP_Error on failure.
 	 */
 	public static function reactivate_on_rules_option_change() {
+		if ( ! Waf_Multisite::can_write_files() ) {
+			return true;
+		}
+
 		try {
+			if ( Waf_Multisite::is_shared() && Waf_Multisite::is_firewall_off() ) {
+				return true;
+			}
 			Waf_Runner::activate();
 		} catch ( Waf_Exception $e ) {
-			return $e->get_wp_error();
+			$error = $e->get_wp_error();
+			if ( Waf_Multisite::is_shared() ) {
+				self::$rebuild_error ??= $error;
+			}
+			return $error;
 		}
 
 		return true;
+	}
+
+	/**
+	 * Take the error from the last rebuild after an option change, so a save can report it.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return WP_Error|null Always null on a single site.
+	 */
+	public static function take_rebuild_error() {
+		$error               = self::$rebuild_error;
+		self::$rebuild_error = null;
+
+		return $error;
 	}
 
 	/**
@@ -155,9 +221,7 @@ class Waf_Rules_Manager {
 	public static function update_rules_if_changed() {
 		$version = get_option( self::VERSION_OPTION_NAME );
 		if ( self::RULES_VERSION !== $version ) {
-			self::generate_automatic_rules();
-			self::generate_ip_rules();
-			self::generate_rules();
+			self::generate_all();
 
 			update_option( self::VERSION_OPTION_NAME, self::RULES_VERSION );
 		}
@@ -195,7 +259,7 @@ class Waf_Rules_Manager {
 		$rules_json = wp_remote_retrieve_body( $response );
 		$rules      = json_decode( $rules_json, true );
 
-		if ( empty( $rules['data'] ) ) {
+		if ( empty( $rules['data'] ) || ( Waf_Multisite::is_shared() && ! is_string( $rules['data'] ) ) ) {
 			throw new Rules_API_Exception( 'Data missing from response.' );
 		}
 
@@ -219,18 +283,26 @@ class Waf_Rules_Manager {
 	 *
 	 * @global \WP_Filesystem_Base $wp_filesystem WordPress filesystem abstraction.
 	 *
+	 * @param bool $can_add_automatic_rules Whether to start loading the automatic rules if the file doesn't already.
+	 *
 	 * @throws File_System_Exception If file writing fails initializing rule files.
 	 * @throws File_System_Exception If file writing fails writing to the rules entrypoint file.
 	 *
 	 * @return void
 	 */
-	public static function generate_rules() {
+	public static function generate_rules( $can_add_automatic_rules = true ) {
+		Waf_Multisite::check_file_access();
+
 		global $wp_filesystem;
 		Waf_Runner::initialize_filesystem();
 		Waf_Constants::define_entrypoint();
 
 		$rules                = "<?php\n";
 		$entrypoint_file_path = Waf_Runner::get_waf_file_path( JETPACK_WAF_ENTRYPOINT );
+		$automatic_rules      = self::wrap_require( Waf_Runner::get_waf_file_path( self::AUTOMATIC_RULES_FILE ) );
+		if ( ! $can_add_automatic_rules ) {
+			$can_add_automatic_rules = false !== strpos( (string) $wp_filesystem->get_contents( $entrypoint_file_path ), $automatic_rules );
+		}
 
 		// Ensure that the folder exists
 		if ( ! $wp_filesystem->is_dir( dirname( $entrypoint_file_path ) ) ) {
@@ -259,8 +331,8 @@ class Waf_Rules_Manager {
 		}
 
 		// Add automatic rules
-		if ( self::automatic_rules_enabled() ) {
-			$rules .= self::wrap_require( Waf_Runner::get_waf_file_path( self::AUTOMATIC_RULES_FILE ) ) . "\n";
+		if ( $can_add_automatic_rules && self::automatic_rules_enabled() ) {
+			$rules .= $automatic_rules . "\n";
 		}
 
 		// Update the rules file
@@ -280,6 +352,8 @@ class Waf_Rules_Manager {
 	 * @return void
 	 */
 	public static function generate_automatic_rules() {
+		Waf_Multisite::check_file_access();
+
 		global $wp_filesystem;
 		Waf_Runner::initialize_filesystem();
 
@@ -322,6 +396,8 @@ class Waf_Rules_Manager {
 	 * @return void
 	 */
 	public static function generate_ip_rules() {
+		Waf_Multisite::check_file_access();
+
 		global $wp_filesystem;
 		Waf_Runner::initialize_filesystem();
 
@@ -339,24 +415,55 @@ class Waf_Rules_Manager {
 		$allow_list = IP_Utils::get_ip_addresses_from_string( get_option( self::IP_ALLOW_LIST_OPTION_NAME ) );
 		$block_list = IP_Utils::get_ip_addresses_from_string( get_option( self::IP_BLOCK_LIST_OPTION_NAME ) );
 
-		$allow_rules_content = '';
-		// phpcs:disable WordPress.PHP.DevelopmentFunctions
-		$allow_rules_content .= '$waf_allow_list = ' . var_export( $allow_list, true ) . ";\n";
-		// phpcs:enable
-		$allow_rules_content .= 'return $waf->is_ip_in_array( $waf_allow_list );' . "\n";
-
-		if ( ! $wp_filesystem->put_contents( $allow_ip_file_path, "<?php\n$allow_rules_content" ) ) {
+		if ( ! $wp_filesystem->put_contents( $allow_ip_file_path, self::get_list_file( 'waf_allow_list', $allow_list ) ) ) {
 			throw new File_System_Exception( 'Failed writing allow list file to: ' . $allow_ip_file_path );
 		}
 
-		$block_rules_content = '';
-		// phpcs:disable WordPress.PHP.DevelopmentFunctions
-		$block_rules_content .= '$waf_block_list = ' . var_export( $block_list, true ) . ";\n";
-		// phpcs:enable
-		$block_rules_content .= 'return $waf->is_ip_in_array( $waf_block_list );' . "\n";
-
-		if ( ! $wp_filesystem->put_contents( $block_ip_file_path, "<?php\n$block_rules_content" ) ) {
+		if ( ! $wp_filesystem->put_contents( $block_ip_file_path, self::get_list_file( 'waf_block_list', $block_list ) ) ) {
 			throw new File_System_Exception( 'Failed writing block list file to: ' . $block_ip_file_path );
 		}
+	}
+
+	/**
+	 * Empty the shared IP lists that exist, without changing which files are loaded.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @throws File_System_Exception If a list can't be emptied.
+	 * @return void
+	 */
+	public static function empty_ip_rules() {
+		Waf_Multisite::check_file_access();
+		Waf_Constants::define_waf_directory();
+
+		global $wp_filesystem;
+		$files = array(
+			self::IP_ALLOW_RULES_FILE => 'waf_allow_list',
+			self::IP_BLOCK_RULES_FILE => 'waf_block_list',
+		);
+		foreach ( $files as $file => $variable ) {
+			$path  = Waf_Runner::get_waf_file_path( $file );
+			$empty = self::get_list_file( $variable, array() );
+			if ( ! is_file( $path ) || file_get_contents( $path ) === $empty ) {
+				continue;
+			}
+
+			Waf_Runner::initialize_filesystem();
+			if ( ! $wp_filesystem->put_contents( $path, $empty ) ) {
+				throw new File_System_Exception( 'Failed emptying list file: ' . $path );
+			}
+		}
+	}
+
+	/**
+	 * The code for a file that checks an IP list.
+	 *
+	 * @param string   $variable Variable name.
+	 * @param string[] $list     IP addresses.
+	 * @return string
+	 */
+	private static function get_list_file( $variable, $list ) {
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- It generates PHP.
+		return "<?php\n\$$variable = " . var_export( $list, true ) . ";\nreturn \$waf->is_ip_in_array( \$$variable );\n";
 	}
 }

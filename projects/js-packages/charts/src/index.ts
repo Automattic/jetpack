@@ -30,6 +30,7 @@ export { Sparkline, SparklineUnresponsive } from './charts/sparkline';
 export { BaseTooltip, TooltipBox } from './components/tooltip';
 export { Legend, useChartLegendItems } from './components/legend';
 export { TrendIndicator } from './components/trend-indicator';
+export { DIMMED_SERIES_OPACITY } from './constants';
 
 // Compositions
 
@@ -57,6 +58,7 @@ export type {
 	GeoData,
 	DataPointDate,
 	LeaderboardEntry,
+	LeaderboardFigure,
 	GradientStop,
 	SeriesDataOptions,
 	SeriesData,
@@ -76,6 +78,7 @@ export type {
 	SeriesChartLegendConfig,
 	ComparisonItemLabel,
 	SeriesVisibilityProps,
+	SeriesEmphasisProps,
 	BaseChartProps,
 	GoogleDataTableColumn,
 	GoogleDataTableRow,
@@ -144,7 +147,7 @@ export type {
 	MonthCalendarHeatmapRange,
 	MonthCalendarHeatmapResult,
 } from './charts/heatmap-chart';
-export type { LeaderboardChartProps } from './charts/leaderboard-chart';
+export type { LeaderboardChartProps, LeaderboardFigureColumn } from './charts/leaderboard-chart';
 export type {
 	LineChartProps,
 	LineChartAnnotationProps,

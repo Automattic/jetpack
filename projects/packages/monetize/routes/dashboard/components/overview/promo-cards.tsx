@@ -34,16 +34,23 @@ interface PromoCardProps {
 function PromoCard( { icon, title, children, actions }: PromoCardProps ) {
 	return (
 		<Card.Root className="jp-monetize-overview__promo">
-			<Card.Content>
-				<Stack direction="column" gap="md">
-					<Icon icon={ icon } />
-					<Text variant="heading-md" render={ <h3 /> }>
-						{ title }
-					</Text>
-					<Text render={ <div /> }>{ children }</Text>
-					<Stack direction="row" gap="sm" align="center" wrap="wrap">
-						{ actions }
-					</Stack>
+			<Card.Content
+				className="jp-monetize-overview__promo-content"
+				render={ <Stack direction="column" gap="md" /> }
+			>
+				<Icon icon={ icon } />
+				<Text variant="heading-md" render={ <h3 /> }>
+					{ title }
+				</Text>
+				<Text render={ <div /> }>{ children }</Text>
+				<Stack
+					direction="row"
+					gap="sm"
+					align="center"
+					wrap="wrap"
+					className="jp-monetize-overview__promo-actions"
+				>
+					{ actions }
 				</Stack>
 			</Card.Content>
 		</Card.Root>
@@ -56,32 +63,20 @@ interface TrackedProps {
 }
 
 /**
- * A support doc, styled as the card's button.
+ * A link to a support doc.
  *
  * @param props         - Component props.
  * @param props.doc     - The doc.
  * @param props.feature - The `feature` the click is recorded under.
- * @param props.asLink  - Render as a plain link beside another button.
  * @return The link.
  */
-function LearnMore( { doc, feature, asLink }: TrackedProps & { doc: DocKey; asLink?: boolean } ) {
+function LearnMore( { doc, feature }: TrackedProps & { doc: DocKey } ) {
 	const onClick = useCallback( () => trackOverviewClick( feature, 'learn-more' ), [ feature ] );
-	const label = __( 'Learn more', 'jetpack-monetize' );
 
-	return asLink ? (
+	return (
 		<Link href={ getDocUrl( doc ) } openInNewTab onClick={ onClick }>
-			{ label }
+			{ __( 'Learn more', 'jetpack-monetize' ) }
 		</Link>
-	) : (
-		<ButtonLink
-			variant="outline"
-			size="compact"
-			href={ getDocUrl( doc ) }
-			openInNewTab
-			onClick={ onClick }
-		>
-			{ label }
-		</ButtonLink>
 	);
 }
 
@@ -142,7 +137,7 @@ function AdsCard( { openTab }: { openTab: ( tab: TabValue ) => void } ) {
 		actions = (
 			<>
 				<Upgrade feature="ads" />
-				<LearnMore doc="ads" feature="ads" asLink />
+				<LearnMore doc="ads" feature="ads" />
 			</>
 		);
 	}
@@ -166,7 +161,7 @@ function AdsCard( { openTab }: { openTab: ( tab: TabValue ) => void } ) {
 							<em>
 								{ isWpcomPlatformSite()
 									? __( 'Available with an upgraded plan.', 'jetpack-monetize' )
-									: __( 'Available with Jetpack Creator, or a bundled plan.', 'jetpack-monetize' ) }
+									: __( 'Available with Jetpack Pro and other paid plans.', 'jetpack-monetize' ) }
 							</em>
 						</>
 					) }

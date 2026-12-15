@@ -1,4 +1,10 @@
 let mockMounting = false;
+// As wp-build lays a package out: `build/routes/…` and `build/widgets/…`.
+const mockUrlOf = id => {
+	const [ name, ...path ] = id.split( '/' );
+	const file = path[ 0 ] === 'widgets' ? path.join( '/' ) : `routes/${ path.join( '/' ) }`;
+	return `https://example.org/${ name }/build/${ file }.js?ver=1`;
+};
 const mockInits = { a: jest.fn(), b: jest.fn() };
 // One mock for every copy of the shell: each test loads it again, and earlier copies still hear clicks.
 const mockShowHeader = jest.fn( () => () => {} );
@@ -8,6 +14,7 @@ const mockRouteLoaders = [];
 
 jest.mock( '../../../src/admin-shell/adapter', () => ( {
 	bootFor: jest.fn( () => Promise.resolve( { initSinglePage: jest.fn() } ) ),
+	importMap: () => new Proxy( {}, { get: ( _, id ) => mockUrlOf( String( id ) ) } ),
 	isolateRouters: jest.fn( ( getVisible, onWrite ) => ( {
 		listen: jest.fn(),
 		isMounting: () => mockMounting,
@@ -102,6 +109,7 @@ jest.mock(
 	},
 	{ virtual: true }
 );
+jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ), { virtual: true } );
 
 const member = ( slug, guest, routes = guest ) => ( {
 	mountId: `${ slug }-app`,
@@ -159,6 +167,7 @@ beforeEach( () => {
 					{ path: '/other', route_module: 'test-guest-a/other' },
 				],
 				header: { title: 'Guest A', subtitle: 'Sub' },
+				modules: [ 'test-guest-b/widgets/top-videos/render' ],
 			},
 			'guest-b': member( 'guest-b', 'b' ),
 			// Another page built from guest A's package: same init module.
@@ -175,11 +184,13 @@ beforeEach( () => {
 			button: 'Turn on',
 			busy: 'Turning on…',
 			failed: 'Failed.',
+			tabTitle: '{{name}} ‹ Site',
 		},
 		...mockConfigExtra,
 	};
 	config.members[ 'guest-b' ].gate = { module: 'b-module' };
 	config.members[ 'guest-b' ].gateNonce = 'b-nonce';
+	config.members[ 'guest-b' ].adminTitle = 'B ‹ Site';
 	mockFeature.on = true;
 	mockFeature.card = '';
 	jest.spyOn( window, 'scrollTo' ).mockImplementation();
@@ -191,6 +202,7 @@ beforeEach( () => {
 				: { success: true, data: { on: mockFeature.on, card: mockFeature.card } },
 	} ) );
 	document.body.innerHTML = `
+		<div id="wpadminbar"><a href="#bar">Bar</a></div>
 		<ul id="adminmenu">
 			<li><a href="/wp-admin/admin.php?page=host">Host</a></li>
 			<li><a href="/wp-admin/admin.php?page=guest-a">A</a></li>
@@ -778,6 +790,65 @@ describe( 'admin shell loader', () => {
 
 		expect( loaders() ).toEqual( [] );
 	} );
+
+	it.each( [
+		[ 'the menu', () => open( 'guest-a' ) ],
+		[ 'Back', () => popTo( '/wp-admin/admin.php?page=guest-a' ) ],
+	] )(
+		'shows the loader again when %s returns to a page still booting, until it renders',
+		async ( _, goBack ) => {
+			const { applyGuestAssets } = require( '../../../src/admin-shell/guest-assets' );
+			const { whenRendered } = require( '../../../src/admin-shell/app' );
+			let download, render;
+			applyGuestAssets.mockImplementationOnce(
+				() => new Promise( resolve => ( download = resolve ) )
+			);
+			whenRendered.mockImplementationOnce( () => new Promise( resolve => ( render = resolve ) ) );
+			open( 'guest-a' );
+			await settle();
+			open( 'host' );
+			await settle();
+			expect( loaders() ).toEqual( [] );
+
+			jest.useFakeTimers();
+			goBack();
+			await jest.advanceTimersByTimeAsync( 120 );
+			jest.useRealTimers();
+			expect( stateOf( 'guest-a' ) ).toBe( 'loading' );
+			expect( loaders() ).toEqual( [ 'guest-a' ] );
+			expect( document.querySelector( '[data-shell-loader]' ) ).toHaveClass( 'is-shown' );
+			// Once for each visit.
+			expect( mockShowHeader.mock.calls.filter( ( [ slug ] ) => slug === 'guest-a' ) ).toHaveLength(
+				2
+			);
+
+			download( {} );
+			await settle();
+			expect( loaders() ).toEqual( [ 'guest-a' ] );
+
+			render();
+			await settle();
+			expect( stateOf( 'guest-a' ) ).toBe( 'visible' );
+			expect( loaders() ).toEqual( [] );
+		}
+	);
+
+	it( 'shows no loader on a return to a host page that never rendered', async () => {
+		document.addEventListener.mock.calls.forEach( args => document.removeEventListener( ...args ) );
+		jest.resetModules();
+		const { whenRendered } = require( '../../../src/admin-shell/app' );
+		whenRendered.mockRejectedValueOnce( new Error( 'Did not render' ) );
+		require( '../../../src/admin-shell/index' );
+		await settle();
+		open( 'guest-a' );
+		await settle();
+
+		open( 'host' );
+		await settle();
+
+		expect( stateOf( 'host' ) ).toBe( 'loading' );
+		expect( loaders() ).toEqual( [] );
+	} );
 } );
 
 describe( 'admin shell live-app limit', () => {
@@ -956,12 +1027,12 @@ describe( 'admin shell turned-off features', () => {
 	} );
 	afterEach( () => window.removeEventListener( 'jetpack-admin-shell:page-shown', recordShown ) );
 
-	// Holds the next feature checks for guest B until released.
-	const holdChecks = () => {
+	// Holds the next feature checks for a page, guest B by default, until released.
+	const holdChecks = ( page = 'guest-b' ) => {
 		const answer = global.fetch.getMockImplementation();
 		const held = [];
 		global.fetch.mockImplementation( ( url, options ) =>
-			String( url ).includes( 'member=guest-b' ) && ! options?.method
+			String( url ).includes( `member=${ page }` ) && ! options?.method
 				? new Promise( resolve => held.push( () => resolve( answer( url, options ) ) ) )
 				: answer( url, options )
 		);
@@ -1133,6 +1204,243 @@ describe( 'admin shell turned-off features', () => {
 		expect( panel().querySelector( 'h1' ) ).toHaveFocus();
 	} );
 
+	it.each( [ 'on', 'off' ] )(
+		'focuses and announces a booted page before its check comes back saying %s',
+		async state => {
+			const { speak } = require( '@wordpress/a11y' );
+			open( 'guest-b' );
+			await settle();
+			open( 'host' );
+			await settle();
+			const { createApp } = require( '../../../src/admin-shell/app' );
+			const appB = createApp.mock.results.find( ( { value } ) => value.slug === 'guest-b' ).value;
+			const focusHeading = jest.spyOn( appB, 'focusHeading' );
+			const release = holdChecks();
+			mockFeature.on = state === 'on';
+			speak.mockClear();
+
+			open( 'guest-b' );
+			await settle();
+			expect( focusHeading ).toHaveBeenCalledTimes( 1 );
+			expect( speak ).toHaveBeenCalledTimes( 1 );
+			release();
+			await settle();
+
+			expect( focusHeading ).toHaveBeenCalledTimes( 1 );
+			expect( speak ).toHaveBeenCalledTimes( state === 'on' ? 1 : 2 );
+			expect( speak ).toHaveBeenLastCalledWith(
+				state === 'on' ? 'B ‹ Site' : 'B is turned off',
+				'polite'
+			);
+			expect( !! panel()?.querySelector( 'h1' )?.matches( ':focus' ) ).toBe( state === 'off' );
+		}
+	);
+
+	const addHeading = page => {
+		document.querySelector( `[data-shell-page="${ page }"]` ).innerHTML = '<h1>Heading</h1>';
+	};
+
+	it.each( [
+		[ 'has no heading to focus', false ],
+		[ 'was off on the last visit', true ],
+	] )( 'moves focus from the menu link to the panel of a page that %s', async ( _, knownOff ) => {
+		open( 'guest-b' );
+		await settle();
+		open( 'host' );
+		await settle();
+		mockFeature.on = false;
+		if ( knownOff ) {
+			addHeading( 'guest-b' );
+			open( 'guest-b' );
+			await settle();
+			open( 'host' );
+			await settle();
+		}
+
+		menuLink( 'guest-b' ).focus();
+		open( 'guest-b' );
+		await settle();
+
+		expect( panel().querySelector( 'h1' ) ).toHaveFocus();
+	} );
+
+	it( 'announces nothing on a return to a page that has not rendered', async () => {
+		document.addEventListener.mock.calls.forEach( args => document.removeEventListener( ...args ) );
+		jest.resetModules();
+		const { whenRendered } = require( '../../../src/admin-shell/app' );
+		whenRendered.mockRejectedValueOnce( new Error( 'Did not render' ) );
+		require( '../../../src/admin-shell/index' );
+		await settle();
+		open( 'guest-a' );
+		await settle();
+		const { speak } = require( '@wordpress/a11y' );
+		speak.mockClear();
+
+		open( 'host' );
+		await settle();
+
+		expect( stateOf( 'host' ) ).toBe( 'loading' );
+		expect( speak ).not.toHaveBeenCalled();
+	} );
+
+	it( 'handles a panel that fails while a dialog is still closing', async () => {
+		// No copy for the panel, so building it throws.
+		reloadShell( config => ( config.featureOff = {} ) );
+		const { closeDialogsOf } = require( '../../../src/admin-shell/overlays' );
+		closeDialogsOf.mockImplementation( () => new Promise( () => {} ) );
+		mockFeature.on = false;
+
+		open( 'guest-b' );
+		await settle();
+
+		// Jest fails the test itself on an unhandled rejection.
+		expect( panel() ).toBeNull();
+	} );
+
+	it.each( [
+		[ 'leaves it on the menu link', () => menuLink( 'guest-b' ), true, false ],
+		[ 'leaves it on another one, with no heading', () => menuLink( 'host' ), false, false ],
+		[ 'leaves it in the admin bar', () => document.querySelector( '#wpadminbar a' ), true, false ],
+		[
+			'moves it to the panel from the document element',
+			() => document.documentElement,
+			true,
+			true,
+		],
+		[ 'moves it to the panel from the body', () => document.body, true, true ],
+	] )( 'when the check says off after focus moved: %s', async ( _, target, heading, toPanel ) => {
+		open( 'guest-b' );
+		await settle();
+		if ( heading ) {
+			addHeading( 'guest-b' );
+		}
+		open( 'host' );
+		await settle();
+		const release = holdChecks();
+		mockFeature.on = false;
+
+		menuLink( 'guest-b' ).focus();
+		open( 'guest-b' );
+		await settle();
+		const el = target();
+		el.tabIndex = -1;
+		el.focus();
+		try {
+			release();
+			await settle();
+
+			expect( panel().querySelector( 'h1' ).matches( ':focus' ) ).toBe( toPanel );
+		} finally {
+			el.removeAttribute( 'tabindex' );
+		}
+	} );
+
+	// Reloads the shell on a page load whose config `change` edits.
+	const reloadShell = change => {
+		const data = document.getElementById( 'wp-script-module-data-@automattic/jetpack-admin-shell' );
+		const config = JSON.parse( data.textContent );
+		change( config );
+		data.textContent = JSON.stringify( config );
+		// The first copy of the shell would hear the clicks too.
+		for ( const args of document.addEventListener.mock.calls ) {
+			document.removeEventListener( ...args );
+		}
+		jest.resetModules();
+		require( '../../../src/admin-shell/index' );
+	};
+
+	it.each( [
+		[
+			'in a translated admin title',
+			'{{name}} ‹ Site — WordPress',
+			'B is turned off ‹ Site — WordPress',
+		],
+		[ 'alone when a filter drops the page name', 'My CMS', 'B is turned off' ],
+	] )( 'titles the tab with the panel heading %s', async ( _, tabTitle, expected ) => {
+		document.title = 'Host ‹ Site — WordPress';
+		reloadShell( config => {
+			config.featureOff.tabTitle = tabTitle;
+			Object.assign( config.members[ 'guest-b' ], {
+				title: 'Bee',
+				adminTitle: 'Abeille ‹ Site — WordPress',
+			} );
+		} );
+		mockFeature.on = false;
+
+		open( 'guest-b' );
+		await settle();
+		expect( document.title ).toBe( expected );
+		open( 'host' );
+		await settle();
+		expect( document.title ).toBe( 'Host ‹ Site — WordPress' );
+		document.title = '';
+	} );
+
+	// Reloads the shell on a page load that found the host's feature off.
+	const loadHostOff = () => {
+		document.title = 'Host ‹ Site';
+		reloadShell( config =>
+			Object.assign( config.members.host, {
+				gate: { module: 'h' },
+				gateNonce: 'h-nonce',
+				featureOn: false,
+				featureCard: '<div class="site-card"><h1>Host card</h1></div>',
+			} )
+		);
+	};
+
+	it.each( [
+		[
+			'an earlier visit',
+			'guest-b',
+			'B is turned off ‹ Site',
+			async () => {
+				open( 'guest-b' );
+				await settle();
+				open( 'host' );
+				await settle();
+				mockFeature.on = false;
+				open( 'guest-b' );
+				await settle();
+				open( 'host' );
+				await settle();
+			},
+		],
+		[
+			'the page load',
+			'host',
+			'Host is turned off ‹ Site',
+			async () => {
+				loadHostOff();
+				await settle();
+				open( 'guest-a' );
+				await settle();
+				mockFeature.on = false;
+			},
+		],
+	] )(
+		'waits for the check before focusing a page %s found off',
+		async ( _, page, title, arrange ) => {
+			await arrange();
+			const { speak } = require( '@wordpress/a11y' );
+			const { createApp } = require( '../../../src/admin-shell/app' );
+			const app = createApp.mock.results.find( ( { value } ) => value.slug === page ).value;
+			const focusHeading = jest.spyOn( app, 'focusHeading' );
+			const release = holdChecks( page );
+			speak.mockClear();
+
+			open( page );
+			await settle();
+			expect( speak ).not.toHaveBeenCalled();
+			release();
+			await settle();
+
+			expect( focusHeading ).not.toHaveBeenCalled();
+			expect( speak.mock.calls ).toEqual( [ [ title, 'polite' ] ] );
+			expect( panel().querySelector( 'h1' ) ).toHaveFocus();
+		}
+	);
+
 	it( 'moves focus to the panel only once a closing dialog is gone', async () => {
 		const { closeDialogsOf } = require( '../../../src/admin-shell/overlays' );
 		let closeDialog;
@@ -1149,18 +1457,7 @@ describe( 'admin shell turned-off features', () => {
 	} );
 
 	it( 'shows the panel over the host page when it loads with its feature off', async () => {
-		const data = document.getElementById( 'wp-script-module-data-@automattic/jetpack-admin-shell' );
-		const config = JSON.parse( data.textContent );
-		config.members.host = {
-			...config.members.host,
-			gate: { module: 'h' },
-			featureOn: false,
-			featureCard: '<div class="site-card"><h1>Host card</h1></div>',
-		};
-		data.textContent = JSON.stringify( config );
-
-		jest.resetModules();
-		require( '../../../src/admin-shell/index' );
+		loadHostOff();
 		await settle();
 
 		expect( panel()?.dataset.shellPage ).toBe( 'host' );
@@ -1219,5 +1516,337 @@ describe( 'admin shell turned-off features', () => {
 			activate: '1',
 		} );
 		expect( panel().querySelector( '[role="alert"]' ) ).toHaveTextContent( 'Not allowed.' );
+	} );
+} );
+
+describe( 'admin shell notices', () => {
+	let data, notices, renderHost;
+	// Runs `fn` as code from a module of `id`, as the browser names its frames.
+	const fromModule = ( id, fn ) =>
+		new Function( 'fn', `return fn();\n//# sourceURL=${ mockUrlOf( id ) }` )( fn );
+	const store = () => data.select( notices.store ).getNotices();
+	const snackbars = () => store().map( n => n.content );
+	const fromPage = ( page, action, ...args ) =>
+		fromModule( `test-guest-${ page }/route`, () =>
+			data.dispatch( notices.store )[ action ]( ...args )
+		);
+	const fromGuestA = ( { status, text, ...options } ) =>
+		fromPage( 'a', 'createNotice', status, text, { type: 'snackbar', ...options } );
+	const startShell = () => {
+		// Drop the shell the outer setup started, and start one that sees the page's notices store.
+		for ( const args of document.addEventListener.mock.calls ) {
+			document.removeEventListener( ...args );
+		}
+		jest.resetModules();
+		data = require( '@wordpress/data' );
+		notices = require( '@wordpress/notices' );
+		// The host renders when a test says so.
+		require( '../../../src/admin-shell/app' ).whenRendered.mockImplementationOnce(
+			() => new Promise( resolve => ( renderHost = resolve ) )
+		);
+	};
+
+	beforeEach( () => {
+		startShell();
+		globalThis.wp = { data, notices };
+		require( '../../../src/admin-shell/index' );
+		// @wordpress/notices loads @wordpress/components.
+	}, 30000 );
+
+	afterEach( () => {
+		delete globalThis.wp;
+	} );
+
+	const openGuestA = async () => {
+		renderHost();
+		open( 'guest-a' );
+		await settle();
+	};
+	const goTo = async slug => {
+		open( slug );
+		await settle();
+	};
+
+	it( "keeps a page's snackbars off the next page, made before or after the switch", async () => {
+		await openGuestA();
+		fromGuestA( { status: 'success', text: 'Saved before' } );
+		await goTo( 'host' );
+		fromGuestA( { status: 'success', text: 'Saved after' } );
+		data.dispatch( notices.store ).createNotice( 'success', 'Host saved', { type: 'snackbar' } );
+
+		expect( snackbars() ).toEqual( [ 'Host saved' ] );
+	} );
+
+	it( "brings back a page's errors and actionable snackbars, as they were, when it shows again", async () => {
+		const undo = { label: 'Undo', onClick: jest.fn() };
+		await openGuestA();
+		fromGuestA( { status: 'error', text: 'Failed before' } );
+		await goTo( 'host' );
+		fromGuestA( { status: 'success', text: 'Saved after' } );
+		fromGuestA( { status: 'info', text: 'Dismiss me', explicitDismiss: true } );
+		fromGuestA( { status: 'error', text: 'Job failed', id: 'job' } );
+		fromGuestA( { status: 'success', text: 'Job retried', id: 'job' } );
+		fromGuestA( { status: 'success', text: 'Trashed', actions: [ undo ] } );
+
+		await goTo( 'guest-a' );
+
+		expect( snackbars() ).toEqual( [ 'Failed before', 'Dismiss me', 'Trashed' ] );
+		expect( store()[ 1 ] ).toMatchObject( { type: 'snackbar', explicitDismiss: true } );
+		expect( store()[ 2 ] ).toMatchObject( { type: 'snackbar', actions: [ undo ] } );
+	} );
+
+	it( 'ends a dropped snackbar as dismissed, and not one it keeps', async () => {
+		const dropped = jest.fn();
+		const kept = jest.fn();
+		await openGuestA();
+		fromGuestA( { status: 'success', text: 'Saved', onDismiss: dropped } );
+		fromGuestA( { status: 'error', text: 'Failed', onDismiss: kept } );
+		await goTo( 'host' );
+
+		expect( dropped ).toHaveBeenCalledTimes( 1 );
+		expect( kept ).not.toHaveBeenCalled();
+	} );
+
+	it.each( [
+		[ 'removeNotice', [ 'empty' ] ],
+		[ 'removeNotices', [ [ 'empty' ] ] ],
+		[ 'removeAllNotices', [ 'snackbar' ] ],
+	] )( 'lets a hidden page %s a snackbar it parked', async ( action, args ) => {
+		await openGuestA();
+		await goTo( 'host' );
+		fromGuestA( { status: 'info', text: 'Deleting…', id: 'empty', explicitDismiss: true } );
+		fromPage( 'a', action, ...args );
+		fromGuestA( { status: 'error', text: 'Delete failed', id: 'empty-error' } );
+
+		await goTo( 'guest-a' );
+
+		expect( snackbars() ).toEqual( [ 'Delete failed' ] );
+	} );
+
+	it.each( [
+		[ 'repeats once', [ 'A', 'A', 'B' ], [ 'A', 'B' ] ],
+		[ 'only the newest three', [ 'E1', 'E2', 'E3', 'E4' ], [ 'E2', 'E3', 'E4' ] ],
+	] )( 'brings back errors a hidden page piled up: %s', async ( _, made, restored ) => {
+		await openGuestA();
+		await goTo( 'host' );
+		made.forEach( text => fromGuestA( { status: 'error', text } ) );
+
+		await goTo( 'guest-a' );
+
+		expect( snackbars() ).toEqual( restored );
+	} );
+
+	it( "leaves the visible page's snackbar when a hidden page reuses its ID", async () => {
+		await openGuestA();
+		await goTo( 'host' );
+		data
+			.dispatch( notices.store )
+			.createNotice( 'info', 'Host note', { type: 'snackbar', id: 'shared' } );
+		fromGuestA( { status: 'error', text: 'A note', id: 'shared' } );
+
+		expect( snackbars() ).toEqual( [ 'Host note' ] );
+		await goTo( 'guest-a' );
+		expect( snackbars() ).toEqual( [ 'A note' ] );
+	} );
+
+	it( "keeps a page's errors parked while its turned-off panel stands in for it", async () => {
+		renderHost();
+		await goTo( 'guest-b' );
+		fromPage( 'b', 'createErrorNotice', 'B failed', { type: 'snackbar' } );
+		await goTo( 'host' );
+
+		mockFeature.on = false;
+		await goTo( 'guest-b' );
+		expect( snackbars() ).toEqual( [] );
+
+		mockFeature.on = true;
+		await goTo( 'host' );
+		await goTo( 'guest-b' );
+		expect( snackbars() ).toEqual( [ 'B failed' ] );
+	} );
+
+	it( 'keeps the snackbar a page makes while its feature check is out over the one it parked', async () => {
+		renderHost();
+		await goTo( 'guest-b' );
+		fromPage( 'b', 'createErrorNotice', 'Job failed', { type: 'snackbar', id: 'job' } );
+		await goTo( 'host' );
+
+		let answer;
+		global.fetch.mockImplementationOnce( () => new Promise( resolve => ( answer = resolve ) ) );
+		await goTo( 'guest-b' );
+		fromPage( 'b', 'createInfoNotice', 'Job running', { type: 'snackbar', id: 'job' } );
+		answer( { json: async () => ( { success: true, data: { on: true, card: '' } } ) } );
+		await settle();
+
+		expect( snackbars() ).toEqual( [ 'Job running' ] );
+	} );
+
+	it( 'keeps a snackbar a page removes while its feature check is out from coming back', async () => {
+		renderHost();
+		await goTo( 'guest-b' );
+		fromPage( 'b', 'createErrorNotice', 'Job failed', { type: 'snackbar', id: 'job' } );
+		await goTo( 'host' );
+
+		let answer;
+		global.fetch.mockImplementationOnce( () => new Promise( resolve => ( answer = resolve ) ) );
+		await goTo( 'guest-b' );
+		fromPage( 'b', 'removeNotice', 'job' );
+		answer( { json: async () => ( { success: true, data: { on: true, card: '' } } ) } );
+		await settle();
+
+		expect( snackbars() ).toEqual( [] );
+	} );
+
+	it( "keeps a hosted widget's snackbar on the page that hosts it", async () => {
+		renderHost();
+		await goTo( 'guest-b' );
+		await goTo( 'guest-a' );
+		// Guest B's package built it, guest A hosts it.
+		fromModule( 'test-guest-b/widgets/top-videos/render', () =>
+			data.dispatch( notices.store ).createErrorNotice( 'Unsupported file', { type: 'snackbar' } )
+		);
+		expect( snackbars() ).toEqual( [ 'Unsupported file' ] );
+
+		await goTo( 'host' );
+		expect( snackbars() ).toEqual( [] );
+		await goTo( 'guest-a' );
+		expect( snackbars() ).toEqual( [ 'Unsupported file' ] );
+	} );
+
+	it( 'leaves a snackbar from a page that is not loaded on screen', async () => {
+		await openGuestA();
+		fromPage( 'b', 'createErrorNotice', 'B failed', { type: 'snackbar' } );
+
+		expect( snackbars() ).toEqual( [ 'B failed' ] );
+	} );
+
+	it( 'keeps every Undo, though their messages repeat', async () => {
+		const actions = [ 1, 2 ].map( () => [ { label: 'Undo', onClick: jest.fn() } ] );
+		await openGuestA();
+		actions.forEach( undo =>
+			fromGuestA( { status: 'success', text: 'Form moved to trash.', actions: undo } )
+		);
+		await goTo( 'host' );
+		await goTo( 'guest-a' );
+
+		expect( store().map( n => n.actions ) ).toEqual( actions );
+	} );
+
+	it( 'drops an Undo before an error when too many are kept', async () => {
+		const actions = [ { label: 'Undo', onClick: jest.fn() } ];
+		await openGuestA();
+		fromGuestA( { status: 'error', text: 'Failed' } );
+		[ 'U1', 'U2', 'U3' ].forEach( text => fromGuestA( { status: 'success', text, actions } ) );
+		await goTo( 'host' );
+		await goTo( 'guest-a' );
+
+		expect( snackbars() ).toEqual( [ 'Failed', 'U2', 'U3' ] );
+	} );
+
+	it( 'finishes a switch though an onDismiss throws', async () => {
+		const reported = jest.spyOn( console, 'error' ).mockImplementation( () => {} );
+		await openGuestA();
+		fromGuestA( {
+			status: 'success',
+			text: 'Saved',
+			onDismiss: () => {
+				throw new Error( 'broken' );
+			},
+		} );
+		await goTo( 'host' );
+
+		expect( where() ).toBe( '?page=host' );
+		expect( stateOf( 'guest-a' ) ).toBe( 'hidden' );
+		expect( reported ).toHaveBeenCalledWith( expect.any( String ), new Error( 'broken' ) );
+	} );
+
+	it.each( [
+		[ 'removeNotice', [ 'shared' ] ],
+		[ 'removeNotices', [ [ 'shared', 'loose' ] ] ],
+		[ 'removeAllNotices', [ 'snackbar' ] ],
+	] )( "does not let a hidden page %s the visible page's snackbar", async ( action, args ) => {
+		renderHost();
+		await goTo( 'guest-b' );
+		await goTo( 'guest-a' );
+		fromGuestA( { status: 'info', text: 'A note', id: 'shared' } );
+		// Nobody is known to have made this one, so it may be the hidden page's.
+		data
+			.dispatch( notices.store )
+			.createNotice( 'info', 'Loose', { type: 'snackbar', id: 'loose' } );
+		fromPage( 'b', action, ...args );
+
+		expect( snackbars() ).toEqual(
+			action === 'removeNotice' ? [ 'A note', 'Loose' ] : [ 'A note' ]
+		);
+	} );
+
+	it( 'brings back the snackbars of a host that rendered only after the user came back', async () => {
+		data.dispatch( notices.store ).createErrorNotice( 'Host failed', { type: 'snackbar' } );
+		await goTo( 'guest-a' );
+		await goTo( 'host' );
+		expect( snackbars() ).toEqual( [] );
+
+		renderHost();
+		await settle();
+
+		expect( snackbars() ).toEqual( [ 'Host failed' ] );
+	} );
+
+	it.each( [
+		[ 'brings back', true, [ 'B failed' ] ],
+		[ 'keeps parked', false, [] ],
+	] )(
+		'%s the snackbars of a guest that rendered only after the user came back, if its feature is on: %s',
+		async ( _, on, restored ) => {
+			let renderGuest;
+			require( '../../../src/admin-shell/app' ).whenRendered.mockImplementationOnce(
+				() => new Promise( resolve => ( renderGuest = resolve ) )
+			);
+			renderHost();
+			await goTo( 'guest-b' );
+			fromPage( 'b', 'createErrorNotice', 'B failed', { type: 'snackbar' } );
+			await goTo( 'host' );
+			mockFeature.on = on;
+			await goTo( 'guest-b' );
+			expect( snackbars() ).toEqual( [] );
+
+			renderGuest();
+			await settle();
+
+			expect( snackbars() ).toEqual( restored );
+		}
+	);
+
+	it( "still starts, and keeps snackbars apart, when the store's actions can't be replaced", async () => {
+		// The shell from `beforeEach` renders, so its host stand-in doesn't outlive the test.
+		renderHost();
+		await settle();
+		startShell();
+		globalThis.wp = { data, notices };
+		const actions = data.dispatch( notices.store );
+		Object.defineProperty( actions, 'removeNotice', {
+			value: actions.removeNotice,
+			writable: false,
+		} );
+		require( '../../../src/admin-shell/index' );
+
+		await openGuestA();
+		fromGuestA( { status: 'success', text: 'Saved' } );
+		await goTo( 'host' );
+
+		expect( snackbars() ).toEqual( [] );
+	} );
+
+	it( 'starts once a switch finds the notices store, if the page had none', async () => {
+		startShell();
+		delete globalThis.wp;
+		require( '../../../src/admin-shell/index' );
+		globalThis.wp = { data, notices };
+
+		await openGuestA();
+		fromGuestA( { status: 'success', text: 'Saved' } );
+		await goTo( 'host' );
+
+		expect( snackbars() ).toEqual( [] );
 	} );
 } );

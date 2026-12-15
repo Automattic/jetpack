@@ -12,13 +12,15 @@ namespace Automattic\Jetpack\PremiumAnalytics;
 
 require_once __DIR__ . '/class-promo.php';
 require_once __DIR__ . '/class-promo-registry.php';
+require_once __DIR__ . '/dashboard-layout.php';
+require_once __DIR__ . '/dashboard-sections.php';
 
 /**
  * Registers a promo.
  *
  * @internal
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @param string $slug Promo identifier, namespaced like `acme/offer`.
  * @param array  $args Optional. Promo arguments.
@@ -31,7 +33,7 @@ function register_promo( $slug, $args = array() ) {
 /**
  * Retrieves the promos to show, ordered by `order` and then `slug`.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return Promo[] Ordered list of available promos.
  */
@@ -43,7 +45,7 @@ function get_available_promos() {
  * Applies the gates to the registered promos. Call `get_available_promos()` instead, which keeps
  * the result for the rest of the request so no promo's rule runs twice.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return Promo[] Ordered list of available promos.
  */
@@ -77,18 +79,44 @@ function compute_available_promos() {
 /**
  * Configures the promos.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return void
  */
 function configure_promos() {
 	add_filter( 'jetpack_admin_js_script_data', __NAMESPACE__ . '\\inject_promos_script_data', 20 );
+	add_filter( 'jetpack-premium-analytics-wp-admin_boot_dependencies', __NAMESPACE__ . '\\add_promo_modules_to_boot_deps' );
+}
+
+/**
+ * Adds the render module of each registered promo to the page import map as a dynamic dependency,
+ * so the card can `import()` it. Without this the card falls back to the promo's own copy.
+ *
+ * Every registered promo, not every available one: an import map entry downloads nothing, and the
+ * admin shell builds this map on pages where a promo's availability rule has no business running.
+ *
+ * @since 0.21.0
+ *
+ * @param array $boot_dependencies Boot dependencies for the page.
+ * @return array Updated boot dependencies.
+ */
+function add_promo_modules_to_boot_deps( $boot_dependencies ) {
+	foreach ( Promo_Registry::get_instance()->get_all_registered() as $promo ) {
+		if ( ! empty( $promo->render_module ) ) {
+			$boot_dependencies[] = array(
+				'import' => 'dynamic',
+				'id'     => $promo->render_module,
+			);
+		}
+	}
+
+	return $boot_dependencies;
 }
 
 /**
  * Publishes the available promos as `premium_analytics.promos` in the script data.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @param array $data The script data passed by the assets package.
  * @return array
@@ -102,12 +130,27 @@ function inject_promos_script_data( array $data ): array {
 		$data['premium_analytics'] = array();
 	}
 
-	$data['premium_analytics']['promos'] = array_map(
-		static function ( Promo $promo ) {
-			return $promo->to_array();
-		},
-		get_available_promos()
-	);
+	$promos = array();
+
+	foreach ( get_available_promos() as $promo ) {
+		$payload = $promo->to_array();
+
+		if ( 'section-footer' === $promo->placement ) {
+			$section = get_registered_dashboard_section( DASHBOARD_NAME, $promo->target );
+
+			if ( null === $section ) {
+				/* translators: 1: Promo slug. 2: Namespaced dashboard section ID. */
+				_doing_it_wrong( __FUNCTION__, esc_html( sprintf( __( 'Promo "%1$s" targets the unregistered dashboard section "%2$s".', 'jetpack-premium-analytics-pkg' ), $promo->slug, $promo->target ) ), 'jetpack-premium-analytics-0.21.0' );
+				continue;
+			}
+
+			$payload['target'] = $section->slug;
+		}
+
+		$promos[] = $payload;
+	}
+
+	$data['premium_analytics']['promos'] = $promos;
 
 	return $data;
 }

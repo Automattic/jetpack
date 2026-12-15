@@ -1,6 +1,7 @@
 import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { Notice } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
+import getMonetizeUrl from '../get-monetize-url';
 import { accessOptions } from './constants';
 
 /**
@@ -22,16 +23,33 @@ export const encodeValueForShortcodeAttribute = value => {
 		.replace( /\u200b/g, '&#x200b;' );
 };
 
+/**
+ * Where to set up or manage newsletter tiers.
+ *
+ * @param {boolean} alreadyHasTierPlans - Whether a newsletter tier exists.
+ * @return {string|null} The link, or null where only admins can manage tiers.
+ */
 export const getPaidPlanLink = alreadyHasTierPlans => {
 	// Self-hosted Jetpack sites manage payments from Jetpack Cloud, which serves the
 	// same screens under /monetize rather than /earn.
 	const base = isWpcomPlatformSite()
 		? 'https://wordpress.com/earn/payments/'
 		: 'https://cloud.jetpack.com/monetize/payments/';
-	const link = base + location.hostname;
+	const link = getMonetizeUrl( 'payments', base + location.hostname );
+	if ( ! link ) {
+		return null;
+	}
 	// We force the "Newsletters plan" link only if there is no plans already created
 	return alreadyHasTierPlans ? link : link + '#add-tier-plan';
 };
+
+/**
+ * Shown where a non-admin would otherwise get a link to set up paid subscribers.
+ *
+ * @return {string} The text.
+ */
+export const getAskAdminForPaidText = () =>
+	__( 'Ask a site administrator to turn on paid subscribers.', 'jetpack' );
 
 /**
  * Whether "Paid subscribers" can be chosen, and whether to show it disabled.

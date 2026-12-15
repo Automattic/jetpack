@@ -83,31 +83,15 @@ class REST_Provider_Test extends TestCase {
 
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 
-		$_GET['_for']      = 'jetpack';
-		$_GET['token']     = 'new:1:0';
-		$_GET['timestamp'] = (string) time();
-		$_GET['nonce']     = 'testing123';
-		$_GET['body-hash'] = '';
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					$data  = array(
-						$_GET['token'],
-						$_GET['timestamp'],
-						$_GET['nonce'],
-						$_GET['body-hash'],
-						'POST',
-						'anything.example',
-						'80',
-						'',
-					)
-				) . "\n",
-				'blogtoken',
-				true
-			)
-		);
+		$_GET['_for']            = 'jetpack';
+		$_GET['token']           = 'new:1:0';
+		$_GET['timestamp']       = (string) time();
+		$_GET['nonce']           = 'testing123';
+		$_GET['body-hash']       = '';
+		$_SERVER['HTTP_HOST']    = 'anything.example';
+		$_SERVER['REQUEST_URI']  = '/?' . http_build_query( array_diff_key( $_GET, array( 'signature' => true ) ) );
+		$_GET['signature']       = ( new \Jetpack_Signature( strtok( $_GET['token'], ':' ) . '.blogtoken', 0 ) )->sign_request( $_GET['token'], (int) $_GET['timestamp'], $_GET['nonce'], $_GET['body-hash'], 'POST', 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'], null, false );
+		$_SERVER['REQUEST_URI'] .= '&signature=' . rawurlencode( $_GET['signature'] );
 
 		Connection_Rest_Authentication::init()->wp_rest_authenticate( false );
 

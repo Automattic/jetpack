@@ -1,8 +1,6 @@
 import { jest } from '@jest/globals';
 import { act, renderHook } from '@testing-library/react';
 import { createReduxStore, register, select } from '@wordpress/data';
-import actions from '../../../state/actions';
-import reducers from '../../../state/reducers';
 import selectors from '../../../state/selectors';
 import STORE_ID from '../../../state/store-id';
 
@@ -15,6 +13,7 @@ const errorClass = ( name: string ) =>
 	};
 const clientErrors = {
 	FetchNetworkError: errorClass( 'FetchNetworkError' ),
+	JsonParseError: errorClass( 'JsonParseError' ),
 };
 jest.unstable_mockModule( '@automattic/jetpack-api', () => ( {
 	__esModule: true,
@@ -26,6 +25,8 @@ jest.unstable_mockModule( '@automattic/jetpack-analytics', () => ( {
 	default: { tracks: { recordEvent } },
 } ) );
 
+const { default: actions } = await import( '../../../state/actions' );
+const { default: reducers } = await import( '../../../state/reducers' );
 const useIdentityCrisisActions = ( await import( '../index' ) ).default;
 const { getIdentityCrisisErrorCause, getIdentityCrisisErrorCode } =
 	await import( '../get-error-cause' );
@@ -41,6 +42,7 @@ const { getIdentityCrisisErrorCause, getIdentityCrisisErrorCode } =
 function apiError( code: string, status?: number, data: Record< string, unknown > = {} ): Error {
 	return Object.assign( new Error( code ), {
 		name: 'ApiError',
+		status,
 		response: { code, data: status === undefined ? data : { status, ...data } },
 	} );
 }
@@ -322,8 +324,13 @@ describe( 'useIdentityCrisisActions', () => {
 
 describe( 'getIdentityCrisisErrorCause and getIdentityCrisisErrorCode', () => {
 	it.each( [
-		// One shared row: the rest is covered by `getSiteRequestFailureCause()`'s own test.
+		// Shared rows: the rest is covered by `getSiteRequestFailureCause()`'s own test.
 		[ new clientErrors.FetchNetworkError(), 'offline', 'FetchNetworkError' ],
+		[
+			Object.assign( new clientErrors.JsonParseError(), { status: 403 } ),
+			'blocked',
+			'JsonParseError',
+		],
 		[
 			apiError( 'invalid_user_permission_identity_crisis', 401 ),
 			'session',
@@ -336,6 +343,11 @@ describe( 'getIdentityCrisisErrorCause and getIdentityCrisisErrorCode', () => {
 		],
 		[ apiError( 'error', 500 ), 'server', 'error' ],
 		[ apiError( 'start_fresh_not_in_safe_mode', 409 ), 'resolved', 'start_fresh_not_in_safe_mode' ],
+		[
+			apiError( 'confirm_safe_mode_not_in_safe_mode', 409 ),
+			'resolved',
+			'confirm_safe_mode_not_in_safe_mode',
+		],
 		[
 			apiError( 'site_inaccessible', 500, { disconnected: true } ),
 			'disconnected',

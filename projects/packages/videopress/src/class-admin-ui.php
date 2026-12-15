@@ -119,6 +119,7 @@ class Admin_UI {
 		add_action( 'admin_footer-post.php', array( __CLASS__, 'attachment_details_template' ), 20 );
 
 		add_filter( 'get_edit_post_link', array( __CLASS__, 'edit_video_link' ), 10, 3 );
+		add_filter( 'redirect_post_location', array( __CLASS__, 'redirect_video_save_to_edit_screen' ), 10, 2 );
 
 		add_action( 'admin_init', array( __CLASS__, 'remove_jetpack_hooks' ) );
 
@@ -424,7 +425,7 @@ class Admin_UI {
 				'subtitle' => self::shell_header_subtitle(),
 			),
 			'capability'   => 'manage_options',
-			'handles'      => array( 'jetpack-videopress-dashboard-shell', Admin_Menu::DESIGN_TOKENS_HANDLE, 'jetpack-script-data', 'wp-jp-i18n-loader' ),
+			'handles'      => array( 'jetpack-videopress-dashboard-shell', 'jetpack-script-data', 'wp-jp-i18n-loader' ),
 			'data'         => array( Initial_State::class, 'get_script' ),
 			'load'         => array( __CLASS__, 'load_as_admin_shell_guest' ),
 		);
@@ -541,6 +542,29 @@ class Admin_UI {
 		}
 
 		return esc_url_raw( $url );
+	}
+
+	/**
+	 * Keeps the save of a VideoPress video on the screen the user saved from.
+	 *
+	 * WordPress redirects a saved attachment to its edit link, which this class points at the VideoPress
+	 * dashboard. That is not the edit screen the user was on, and on a site without a plan it shows the plan
+	 * page, so the save appears to have failed. Send the user back to the attachment's edit screen instead.
+	 *
+	 * @param string $location The redirect URL WordPress is about to use.
+	 * @param int    $post_id  The saved post ID.
+	 *
+	 * @return string
+	 */
+	public static function redirect_video_save_to_edit_screen( $location, $post_id ) {
+		$post_id = (int) $post_id;
+		$post    = get_post( $post_id );
+
+		if ( ! $post || 'attachment' !== $post->post_type || 'video/videopress' !== $post->post_mime_type ) {
+			return $location;
+		}
+
+		return add_query_arg( 'message', 1, admin_url( 'post.php?post=' . $post_id . '&action=edit' ) );
 	}
 
 	/**

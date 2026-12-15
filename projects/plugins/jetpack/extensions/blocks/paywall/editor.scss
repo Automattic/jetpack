@@ -1,6 +1,7 @@
 /**
  * Editor styles for Paywall
  */
+@use "@wordpress/base-styles/colors";
 @use "@wordpress/base-styles/variables";
 
 .wp-block-jetpack-paywall-block {
@@ -35,6 +36,14 @@
 		background: currentColor;
 		opacity: 0.5;
 	}
+}
+
+.jetpack-paywall__paid-setup-note {
+	margin: 0;
+	padding-block: 6px;
+	padding-inline: 12px;
+	color: colors.$gray-700;
+	font-size: variables.$default-font-size;
 }
 
 .block-editor-block-inspector .jetpack-subscribe-newsletters-panel .components-base-control {

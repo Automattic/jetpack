@@ -26,6 +26,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 // Required directly so the AI master-gate helper is available regardless of
 // which loader pulled this class in.
 require_once __DIR__ . '/_inc/lib/class-jetpack-ai-settings.php';
+// Simple loads this class without load-jetpack.php, which requires the other.
+require_once __DIR__ . '/_inc/lib/class-jetpack-monetize-feature-flags.php';
 
 /**
  * General Gutenberg editor specific functionality
@@ -972,6 +974,12 @@ class Jetpack_Gutenberg {
 				// this is the equivalent of JP initial state siteData.showMyJetpack (class-jetpack-redux-state-helper)
 				// used to determine if we can link to My Jetpack from the block editor
 				'is_my_jetpack_available'       => My_Jetpack_Initializer::should_initialize(),
+				// The Monetize page's tabs, '' where the current user can't open them.
+				'has_monetize_page'             => Jetpack_Monetize_Feature_Flags::has_page(),
+				'monetize_urls'                 => array(
+					'overview' => Jetpack_Monetize_Feature_Flags::get_tab_url( 'overview' ),
+					'payments' => Jetpack_Monetize_Feature_Flags::get_tab_url( 'payments' ),
+				),
 				'jetpack_plan'                  => array(
 					'data' => $jetpack_plan['product_slug'],
 				),

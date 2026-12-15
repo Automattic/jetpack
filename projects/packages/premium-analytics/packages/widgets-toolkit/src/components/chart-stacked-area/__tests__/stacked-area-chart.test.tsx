@@ -13,6 +13,7 @@ type RecordedAreaChart = {
 	stacked?: boolean;
 	rescaleYOnVisibilityChange?: boolean;
 	options?: { yScale?: { domain?: [ number, number ] } };
+	emphasizedSeries?: string | null;
 };
 
 const mockAreaCharts: RecordedAreaChart[] = [];
@@ -66,5 +67,20 @@ describe( 'StackedAreaChart', () => {
 		expect( mockAreaCharts[ mockAreaCharts.length - 1 ].options?.yScale?.domain ).toEqual( [
 			0, 80,
 		] );
+	} );
+
+	it( 'hands the part to bring out to the chart by its label', () => {
+		render(
+			<GlobalChartsProvider>
+				<StackedAreaChart
+					series={ [ part( 'Human', [ 1, 2 ] ), part( 'AI bots', [ 3, 4 ] ) ] }
+					dataFormat={ { type: 'number' } }
+					tickResolution="day"
+					emphasizedSeries="AI bots"
+				/>
+			</GlobalChartsProvider>
+		);
+
+		expect( mockAreaCharts.at( -1 )?.emphasizedSeries ).toBe( 'AI bots' );
 	} );
 } );

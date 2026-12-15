@@ -178,14 +178,18 @@ describe( 'FeaturesContent', () => {
 		}
 	} );
 
-	it( 'finds a feature by its own search terms', () => {
+	it.each( [
+		[ 'Sitemaps, open graph', 'open graph' ],
+		[ 'MCP and Connectors', 'mcp and connectors' ],
+		[ 'MCP and Connectors', 'connectors' ],
+	] )( 'finds a feature with keywords %s by searching for %s', ( keywords, search ) => {
 		mockStates = [
 			{
 				...activeStats,
-				feature: { ...activeStats.feature, search_terms: 'Sitemaps, open graph' },
+				feature: { ...activeStats.feature, search_terms: keywords },
 			} as FeatureState,
 		];
-		renderAt( '/features?search=open%20graph' );
+		renderAt( `/features?search=${ encodeURIComponent( search ) }` );
 		expect( screen.getByText( 'grid card' ) ).toBeInTheDocument();
 	} );
 

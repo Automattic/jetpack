@@ -9,6 +9,7 @@ namespace Automattic\Jetpack;
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\Connection\Jetpack_Connector;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\Urls;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
@@ -45,6 +46,11 @@ class Identity_Crisis {
 	 * Feature flag that switches every Safe Mode surface to the shared screen.
 	 */
 	const NEW_SCREEN_FLAG = 'connection-idc-screen';
+
+	/**
+	 * Transient held while a remote validation runs, so only one request checks at a time.
+	 */
+	private const IDC_VALIDATION_LOCK = 'jetpack_idc_validation_lock';
 
 	/**
 	 * Instance of the object.
@@ -189,8 +195,16 @@ class Identity_Crisis {
 			isset( $_GET['jetpack_idc_clear_confirmation'] ) && isset( $_GET['_wpnonce'] ) &&
 			wp_verify_nonce( $_GET['_wpnonce'], 'jetpack_idc_clear_confirmation' ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- WordPress core doesn't unslash or verify nonces either.
 		) {
+			$was_confirmed = (bool) Jetpack_Options::get_option( 'safe_mode_confirmed' );
 			Jetpack_Options::delete_option( 'safe_mode_confirmed' );
 			self::$is_safe_mode_confirmed = false;
+
+			if ( self::should_restart_remote_validation( $was_confirmed ) ) {
+				self::restart_remote_validation();
+				if ( false === self::check_identity_crisis() ) {
+					return; // The check passed, so Safe Mode is over and there is nothing to show.
+				}
+			}
 		} else {
 			self::$is_safe_mode_confirmed = (bool) Jetpack_Options::get_option( 'safe_mode_confirmed' );
 		}
@@ -268,20 +282,27 @@ class Identity_Crisis {
 		$href = wp_nonce_url( add_query_arg( 'jetpack_idc_clear_confirmation', '1', self::get_admin_bar_button_target() ), 'jetpack_idc_clear_confirmation' );
 
 		if ( self::is_new_screen_enabled() ) {
-			// The new screen names the connection the plugins share, so a plugin's own label no longer applies.
-			$label = esc_html__( 'Jetpack Connection Safe Mode', 'jetpack-connection' );
+			// The logos of the plugins sharing the connection replace a plugin's own label. Screen readers get the
+			// full label as one string, so each translation keeps its own word order.
+			$title = sprintf(
+				'<span class="jp-idc-admin-bar"><span class="jp-idc-admin-bar__logos"><img src="%1$s" alt="" /></span><span class="jp-idc-admin-bar__label" aria-hidden="true">%2$s</span><span class="screen-reader-text">%3$s</span></span>',
+				esc_url( Jetpack_Connector::get_inline_connector_logo_url() ),
+				/* translators: Visible label of the Safe Mode admin bar item. Use the same words as for "Safe Mode" in "Jetpack Connection Safe Mode". */
+				esc_html__( 'Safe Mode', 'jetpack-connection' ),
+				/* translators: Screen reader label of the Safe Mode admin bar item. Must contain the translation of the visible "Safe Mode" label. */
+				esc_html__( 'Jetpack Connection Safe Mode', 'jetpack-connection' )
+			);
 		} else {
 			$consumer_data = UI::get_consumer_data();
 			$label         = isset( $consumer_data['customContent']['adminBarSafeModeLabel'] )
 				? esc_html( $consumer_data['customContent']['adminBarSafeModeLabel'] )
 				: esc_html__( 'Jetpack Safe Mode', 'jetpack-connection' );
+			$title         = sprintf(
+				'<span class="jp-idc-admin-bar">%s %s</span>',
+				'<span class="dashicons dashicons-info-outline"></span>',
+				$label
+			);
 		}
-
-		$title = sprintf(
-			'<span class="jp-idc-admin-bar">%s %s</span>',
-			'<span class="dashicons dashicons-info-outline"></span>',
-			$label
-		);
 
 		$menu = array(
 			'id'     => 'jetpack-idc',
@@ -325,14 +346,26 @@ class Identity_Crisis {
 			return;
 		}
 
-		wp_add_inline_style(
-			'admin-bar',
-			'#wpadminbar #wp-admin-bar-jetpack-idc { margin-inline-end: 5px; }
-			#wpadminbar #wp-admin-bar-jetpack-idc .ab-item { padding: 0; background: #e68b28; }
+		$styles = '#wpadminbar #wp-admin-bar-jetpack-idc { margin-inline-end: 5px; }
+			#wpadminbar #wp-admin-bar-jetpack-idc .ab-item { padding: 0; background: #e68b28; }';
+
+		if ( self::is_new_screen_enabled() ) {
+			// The admin bar resets every element's size and font, so the image and the label set their own.
+			// Core's light blue focus outline does not show on the orange background.
+			$styles .= '
+			#wpadminbar #wp-admin-bar-jetpack-idc .ab-item:focus-visible { outline: 2px solid #1d2327; outline-offset: -4px; }
+			#wpadminbar #wp-admin-bar-jetpack-idc .jp-idc-admin-bar { display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 8px; }
+			#wpadminbar #wp-admin-bar-jetpack-idc .jp-idc-admin-bar__logos { display: flex; padding: 2px 4px; border-radius: 12px; background: #fff; }
+			#wpadminbar #wp-admin-bar-jetpack-idc .jp-idc-admin-bar__logos img { width: auto; height: 20px; }
+			#wpadminbar #wp-admin-bar-jetpack-idc .jp-idc-admin-bar__label { font-weight: 500; font-size: 14px; line-height: 20px; color: #efeff0; }';
+		} else {
+			$styles .= '
 			#wpadminbar #wp-admin-bar-jetpack-idc .jp-idc-admin-bar { border-radius: 2px; font-weight: 500; font-size: 14px; line-height: 20px; color: #efeff0; padding: 6px 8px; }
 			#wpadminbar #wp-admin-bar-jetpack-idc .dashicons { font-family: dashicons; margin-block-start: -6px; }
-			#wpadminbar #wp-admin-bar-jetpack-idc .dashicons::before { font-size: 18px; }'
-		);
+			#wpadminbar #wp-admin-bar-jetpack-idc .dashicons::before { font-size: 18px; }';
+		}
+
+		wp_add_inline_style( 'admin-bar', $styles );
 	}
 
 	/**
@@ -392,6 +425,11 @@ class Identity_Crisis {
 			);
 
 			if ( in_array( $error_code, $allowed_idc_error_codes, true ) ) {
+				// A confirmation with no crisis stored was left behind by an older release or an outside deletion, so it must not confirm this one.
+				if ( ! Jetpack_Options::get_option( 'sync_error_idc' ) ) {
+					Jetpack_Options::delete_option( 'safe_mode_confirmed' );
+				}
+
 				// This is a defensive fallback.
 				$new_idc_data = self::get_idc_option_with_preserved_timing( $response );
 				Jetpack_Options::update_option( 'sync_error_idc', $new_idc_data );
@@ -515,6 +553,17 @@ class Identity_Crisis {
 	}
 
 	/**
+	 * Ends Safe Mode by deleting the stored crisis, with its confirmation: one left behind would confirm the next crisis.
+	 *
+	 * @since 9.20.0
+	 *
+	 * @return void
+	 */
+	public static function clear_sync_error_idc() {
+		Jetpack_Options::delete_option( array( 'sync_error_idc', 'safe_mode_confirmed' ) );
+	}
+
+	/**
 	 * Checks whether the sync_error_idc option is valid or not, and if not, will do cleanup.
 	 *
 	 * @return bool
@@ -543,10 +592,12 @@ class Identity_Crisis {
 
 			$local_options = self::get_sync_error_idc_option();
 
-			// Ensure all values are set.
-			if ( isset( $sync_error['home'] ) && isset( $local_options['home'] ) && isset( $sync_error['siteurl'] ) && isset( $local_options['siteurl'] ) ) {
-				// If the WP.com expected home and siteurl match local home and siteurl it is not valid IDC.
-				if (
+			if ( isset( $sync_error['home'] ) && isset( $sync_error['siteurl'] ) ) {
+				if ( ! isset( $local_options['home'] ) || ! isset( $local_options['siteurl'] ) ) {
+					// No usable address, as on a CLI run when WP_HOME is built from HTTP_HOST: this request can't tell whether the site moved.
+					$is_valid = true;
+				} elseif (
+					// If the WP.com expected home and siteurl match local home and siteurl it is not valid IDC.
 					isset( $sync_error['wpcom_home'] ) &&
 					isset( $sync_error['wpcom_siteurl'] ) &&
 					$sync_error['wpcom_home'] === $local_options['home'] &&
@@ -583,7 +634,7 @@ class Identity_Crisis {
 
 		if ( ! $is_valid && $sync_error ) {
 			// Since the option exists, and did not validate, delete it.
-			Jetpack_Options::delete_option( 'sync_error_idc' );
+			self::clear_sync_error_idc();
 		}
 
 		return $is_valid;
@@ -624,7 +675,7 @@ class Identity_Crisis {
 		}
 
 		// If a validation is already in progress or recently completed, don't trigger another.
-		if ( get_transient( 'jetpack_idc_validation_lock' ) ) {
+		if ( get_transient( self::IDC_VALIDATION_LOCK ) ) {
 			return false;
 		}
 
@@ -668,13 +719,13 @@ class Identity_Crisis {
 			// Site not registered - IDC state is invalid without a connection to WordPress.com.
 			// Clear the IDC since there's nothing to validate against, and the site can't
 			// restore the blog_id while in IDC anyway (connection flow is blocked).
-			Jetpack_Options::delete_option( 'sync_error_idc' );
+			self::clear_sync_error_idc();
 			return true; // Return true to indicate IDC was cleared.
 		}
 
 		// Use a transient lock to prevent concurrent validations across multiple requests.
 		// Lock for the full backoff duration to prevent retries during the delay window.
-		$lock_key      = 'jetpack_idc_validation_lock';
+		$lock_key      = self::IDC_VALIDATION_LOCK;
 		$lock_duration = $sync_error['next_check_delay'] ?? self::IDC_VALIDATION_INITIAL_DELAY;
 
 		if ( get_transient( $lock_key ) ) {
@@ -741,7 +792,7 @@ class Identity_Crisis {
 
 		// Check for success: valid response with no idc_detected means IDC is resolved.
 		if ( is_array( $body ) && empty( $body['idc_detected'] ) ) {
-			Jetpack_Options::delete_option( 'sync_error_idc' );
+			self::clear_sync_error_idc();
 			delete_transient( $lock_key );
 			$is_validating = false;
 			return true;
@@ -771,6 +822,43 @@ class Identity_Crisis {
 		delete_transient( $lock_key );
 		$is_validating = false;
 		return false;
+	}
+
+	/**
+	 * Whether the admin bar item should restart the remote validation.
+	 *
+	 * @param bool $was_confirmed Whether the click cleared a confirmation.
+	 * @return bool
+	 */
+	private static function should_restart_remote_validation( $was_confirmed ) {
+		if ( $was_confirmed ) {
+			return true;
+		}
+
+		// The item also shows before anyone confirms, so those clicks check at most once per initial delay.
+		$sync_error   = Jetpack_Options::get_option( 'sync_error_idc' );
+		$last_checked = is_array( $sync_error ) ? (int) ( $sync_error['last_checked'] ?? 0 ) : 0;
+		return time() - $last_checked >= self::IDC_VALIDATION_INITIAL_DELAY;
+	}
+
+	/**
+	 * Makes the next remote validation run at once, with its backoff back at the initial delay.
+	 *
+	 * @return void
+	 */
+	private static function restart_remote_validation() {
+		$sync_error = Jetpack_Options::get_option( 'sync_error_idc' );
+		if ( ! is_array( $sync_error ) ) {
+			return;
+		}
+
+		$sync_error['last_checked'] = 0;
+		// Not 0: the backoff doubles the delay, so 0 would stay 0 and validate on every request.
+		$sync_error['next_check_delay'] = self::IDC_VALIDATION_INITIAL_DELAY;
+		Jetpack_Options::update_option( 'sync_error_idc', self::get_sync_error_for_storage( $sync_error ) );
+		self::invalidate_idc_option_cache();
+		// A check running in another request, or one that died mid-request, holds this lock and would skip the click's check.
+		delete_transient( self::IDC_VALIDATION_LOCK );
 	}
 
 	/**
@@ -862,7 +950,11 @@ class Identity_Crisis {
 				'home'    => Urls::home_url(),
 				'siteurl' => Urls::site_url(),
 			);
-			set_transient( 'jetpack_idc_local', $local_options, MINUTE_IN_SECONDS );
+			// The transient is shared by every host, so an address with no host must not stand in for the next minute's requests.
+			if ( ! is_wp_error( self::normalize_url_protocol_agnostic( $local_options['home'] ) )
+				&& ! is_wp_error( self::normalize_url_protocol_agnostic( $local_options['siteurl'] ) ) ) {
+				set_transient( 'jetpack_idc_local', $local_options, MINUTE_IN_SECONDS );
+			}
 		}
 
 		$options = array_merge( $local_options, $response );

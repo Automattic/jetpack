@@ -315,11 +315,7 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 		return (bool) $definition['default'];
 	}
 
-	public function test_a_self_hosted_site_gets_the_screen_without_anyone_turning_it_on() {
-		if ( Constants::is_true( 'IS_ATOMIC' ) ) {
-			$this->markTestSkipped( 'This process runs as Atomic, where the sticker rather than the default answers the flag.' );
-		}
-
+	public function test_a_site_off_simple_gets_the_screen_without_anyone_turning_it_on() {
 		Jetpack_Email_Design_Editor::init();
 
 		$this->assertTrue( $this->registered_default() );
@@ -334,10 +330,6 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 	 */
 	#[PHPUnit\Framework\Attributes\DataProvider( 'provide_platform_defaults' )]
 	public function test_the_default_follows_the_platform( $constants, $expected ) {
-		if ( $expected && isset( $constants['ATOMIC_CLIENT_ID'] ) && defined( 'WPCOMSH__PLUGIN_FILE' ) ) {
-			$this->markTestSkipped( 'This process loads wpcomsh, which makes any Atomic platform site here WoA.' );
-		}
-
 		foreach ( $constants as $name => $value ) {
 			Constants::set_constant( $name, $value );
 		}
@@ -360,7 +352,7 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 					'ATOMIC_CLIENT_ID'     => 2,
 					'WPCOMSH__PLUGIN_FILE' => '/wpcomsh.php',
 				),
-				false,
+				true,
 			),
 			'WP Cloud partner'       => array(
 				array(
@@ -374,8 +366,8 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The sticker has to answer the flag last, or a filter added after this one could keep the
-	 * screen open on an Atomic site whose sticker was removed.
+	 * The sticker has to answer the flag last, or a filter added after this one could close the
+	 * screen on an Atomic site the sticker brought in.
 	 */
 	public function test_the_sticker_gets_the_last_word_on_the_flag() {
 		Jetpack_Email_Design_Editor::init();
@@ -390,7 +382,7 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * On Atomic the sticker is the whole switch, read from the site's persistent data. NL-1040.
+	 * On Atomic the sticker opens the screen even where the flag was turned off. NL-1040.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -401,27 +393,33 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 		$this->stub_site_stickers( array( Jetpack_Email_Design_Editor::STICKER ) );
 
 		Jetpack_Email_Design_Editor::init();
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Email_Design_Editor::FEATURE_FLAG, '__return_false' );
 
 		$this->assertTrue( Jetpack_Email_Design_Editor::is_enabled() );
 	}
 
 	/**
-	 * Removing the sticker is the rollback, so it has to beat a flag someone turned on by hand.
-	 * This process is not proxied, which is the other half of the a12 rollout's condition.
+	 * Every WoA site gets the screen, whatever its theme, and the flag can still close it. NL-1125.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_removing_the_sticker_closes_the_screen_even_with_the_flag_forced_on() {
+	public function test_without_the_sticker_the_proxy_or_the_option_a_woa_site_follows_the_flag() {
 		$this->stub_site_stickers( array() );
+		foreach ( self::WOA as $name => $value ) {
+			Constants::set_constant( $name, $value );
+		}
+		\Automattic\Jetpack\Status\Cache::clear();
 
-		$this->assertFalse( Constants::is_true( 'AT_PROXIED_REQUEST' ), 'This process is proxied, so the rollback below is not what is being asserted.' );
+		$this->assertFalse( Constants::is_true( 'AT_PROXIED_REQUEST' ), 'This process is proxied, which would keep the screen open after the flag closes it.' );
 
 		Jetpack_Email_Design_Editor::init();
-		add_filter( 'jetpack_feature_flag_enabled', '__return_true' );
-		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Email_Design_Editor::FEATURE_FLAG, '__return_true' );
+
+		$this->assertTrue( Jetpack_Email_Design_Editor::is_enabled() );
+
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Email_Design_Editor::FEATURE_FLAG, '__return_false' );
 
 		$this->assertFalse( Jetpack_Email_Design_Editor::is_enabled() );
 	}
@@ -459,6 +457,7 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 		Constants::set_constant( 'AT_PROXIED_REQUEST', true );
 
 		Jetpack_Email_Design_Editor::init();
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Email_Design_Editor::FEATURE_FLAG, '__return_false' );
 
 		$this->assertTrue( Jetpack_Email_Design_Editor::is_enabled() );
 	}
@@ -593,6 +592,7 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 		$this->as_platform_with_test_themes( self::WOA );
 
 		remove_action( 'switch_theme', array( 'Jetpack_Email_Design_Editor', 'maybe_mark_block_theme' ) );
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Email_Design_Editor::FEATURE_FLAG, '__return_false' );
 		switch_theme( 'block-theme' );
 		$this->assertFalse( get_option( Jetpack_Email_Design_Editor::BLOCK_THEME_OPTION ), 'Precondition: the switch must not have set it.' );
 
@@ -624,6 +624,7 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 		update_option( 'jetpack_email_design_enabled', 1 );
 
 		Jetpack_Email_Design_Editor::init();
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Email_Design_Editor::FEATURE_FLAG, '__return_false' );
 
 		$this->assertTrue( Jetpack_Email_Design_Editor::is_enabled() );
 	}

@@ -609,4 +609,19 @@ class Data_Test extends BaseTestCase {
 
 		delete_option( 'videopress_share_menu_disabled' );
 	}
+
+	/**
+	 * Test that downloads follow each video by default and honor the site-wide override.
+	 */
+	public function test_download_disabled_option() {
+		delete_option( 'videopress_download_disabled' );
+		$this->assertFalse( Data::get_videopress_download_disabled() );
+		$this->assertFalse( Data::get_videopress_settings()['videopress_download_disabled'] );
+
+		update_option( 'videopress_download_disabled', true );
+		$this->assertTrue( Data::get_videopress_download_disabled() );
+		$this->assertTrue( Data::get_videopress_settings()['videopress_download_disabled'] );
+
+		delete_option( 'videopress_download_disabled' );
+	}
 }

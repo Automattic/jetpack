@@ -928,10 +928,11 @@ class PayPal_Admin_Page {
 
 		// Same price the block shows, so a link priced per option shows "From" the cheapest option.
 		$link_attributes = PayPal_Attribute_Mapper::api_response_to_attributes( $resource );
+		$currency        = $link_attributes['currencyCode'] ?? 'USD';
 		$price_display   = PayPal_Payment_Buttons::link_price( $link_attributes );
 		if ( '' !== $price_display ) {
 			self::render_detail_row( __( 'Price', 'jetpack-paypal-payments' ), $price_display );
-			self::render_detail_row( __( 'Currency', 'jetpack-paypal-payments' ), $link_attributes['currencyCode'] ?? 'USD' );
+			self::render_detail_row( __( 'Currency', 'jetpack-paypal-payments' ), $currency );
 		}
 
 		if ( ! empty( $line_item['product_id'] ) ) {
@@ -950,12 +951,18 @@ class PayPal_Admin_Page {
 		echo '</div>';
 
 		// --- Configuration Card (taxes, shipping, variants, etc.) ---
+		// Shared with the Handling and Discount rows, so a handling fee or discount opens the card only when its row shows.
+		$has_handling = ! empty( $link_attributes['handlingEnabled'] ) && '' !== ( $link_attributes['handlingValue'] ?? '' );
+		$has_discount = ! empty( $link_attributes['discountEnabled'] ) && '' !== ( $link_attributes['discountValue'] ?? '' );
+
 		$has_config = ! empty( $line_item['taxes'] )
 			|| ! empty( $line_item['shipping'] )
 			|| isset( $line_item['collect_shipping_address'] )
 			|| ! empty( $line_item['adjustable_quantity'] )
 			|| ! empty( $line_item['customer_notes'] )
-			|| ! empty( $line_item['variants'] );
+			|| ! empty( $line_item['variants'] )
+			|| $has_handling
+			|| $has_discount;
 
 		if ( $has_config ) {
 			echo '<div class="card paypal-detail-card">';
@@ -978,6 +985,17 @@ class PayPal_Admin_Page {
 					$ship_parts[] = sprintf( '%s: %s', $ship['type'] ?? '', $ship['value'] ?? '' );
 				}
 				self::render_detail_row( __( 'Shipping', 'jetpack-paypal-payments' ), implode( ', ', $ship_parts ) );
+			}
+
+			if ( $has_handling ) {
+				self::render_detail_row(
+					__( 'Handling', 'jetpack-paypal-payments' ),
+					PayPal_Payment_Buttons::format_price( $link_attributes['handlingValue'] ?? '', $currency )
+				);
+			}
+
+			if ( $has_discount ) {
+				self::render_detail_row( __( 'Discount', 'jetpack-paypal-payments' ), PayPal_Payment_Buttons::discount_label( $link_attributes ) );
 			}
 
 			if ( isset( $line_item['collect_shipping_address'] ) ) {
@@ -1013,7 +1031,9 @@ class PayPal_Admin_Page {
 				foreach ( $line_item['variants']['dimensions'] as $dim ) {
 					$options = array();
 					foreach ( $dim['options'] ?? array() as $opt ) {
-						$options[] = $opt['label'] ?? '';
+						// The option's price before the discount. Unpriced options show the label alone.
+						$opt_price = PayPal_Payment_Buttons::format_price( $opt['unit_amount']['value'] ?? '', $currency );
+						$options[] = trim( sprintf( '%s %s', $opt['label'] ?? '', $opt_price ) );
 					}
 					$variant_parts[] = sprintf( '%s: %s', $dim['name'] ?? '', implode( ', ', $options ) );
 				}

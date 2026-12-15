@@ -45,7 +45,7 @@ class Schema_Settings {
 	 * as field placeholders. Keeping the two separate lets an empty field track the
 	 * Site Title instead of freezing its value.
 	 *
-	 * @return array{siteRepresents: string, organization: array{name: string, description: string, sameAs: array<int, string>, email: string}, localBusiness: array{enabled: bool, address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}, telephone: string, geo: array{latitude: string, longitude: string}, openingHours: array<string, array{opens: string, closes: string}>, priceRange: string}, person: array{name: string, description: string, sameAs: array<int, string>}, breadcrumbList: array{enabled: bool}, defaults: array{organization: array{name: string, description: string}, localBusiness: array{address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}}, person: array{name: string, description: string}}}
+	 * @return array{siteRepresents: string, organization: array{name: string, description: string, sameAs: array<int, string>, email: string}, localBusiness: array{enabled: bool, address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}, telephone: string, geo: array{latitude: string, longitude: string}, openingHours: array<string, array{opens: string, closes: string}>, priceRange: string}, person: array{name: string, description: string, sameAs: array<int, string>, image: array|null}, breadcrumbList: array{enabled: bool}, defaults: array{organization: array{name: string, description: string}, localBusiness: array{address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}}, person: array{name: string, description: string}}}
 	 */
 	public static function get_editable() {
 		$defaults = self::get_defaults();
@@ -55,7 +55,7 @@ class Schema_Settings {
 			'siteRepresents' => $stored['siteRepresents'],
 			'organization'   => $stored['organization'],
 			'localBusiness'  => $stored['localBusiness'],
-			'person'         => $stored['person'],
+			'person'         => array_merge( $stored['person'], array( 'image' => Share_Image::image( $stored['person']['image'] ) ) ),
 			'breadcrumbList' => $stored['breadcrumbList'],
 			'defaults'       => array(
 				'organization'  => array(
@@ -138,7 +138,7 @@ class Schema_Settings {
 	/**
 	 * Return Person overrides with live site-identity fallbacks for name and description.
 	 *
-	 * @return array{name: string, description: string, sameAs: array<int, string>}
+	 * @return array{name: string, description: string, sameAs: array<int, string>, image: int}
 	 */
 	public static function get_person() {
 		$defaults = self::get_defaults();
@@ -151,6 +151,7 @@ class Schema_Settings {
 			'name'        => '' !== $person['name'] ? $person['name'] : $fallbacks['name'],
 			'description' => '' !== $person['description'] ? $person['description'] : $fallbacks['description'],
 			'sameAs'      => $person['sameAs'],
+			'image'       => $person['image'],
 		);
 	}
 
@@ -191,7 +192,7 @@ class Schema_Settings {
 	 * (so the caller can hand it straight back to the client).
 	 *
 	 * @param mixed $raw Raw input (expected to be the container array).
-	 * @return array{siteRepresents: string, organization: array{name: string, description: string, sameAs: array<int, string>, email: string}, localBusiness: array{enabled: bool, address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}, telephone: string, geo: array{latitude: string, longitude: string}, openingHours: array<string, array{opens: string, closes: string}>, priceRange: string}, person: array{name: string, description: string, sameAs: array<int, string>}, breadcrumbList: array{enabled: bool}, defaults: array{organization: array{name: string, description: string}, localBusiness: array{address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}}, person: array{name: string, description: string}}}
+	 * @return array{siteRepresents: string, organization: array{name: string, description: string, sameAs: array<int, string>, email: string}, localBusiness: array{enabled: bool, address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}, telephone: string, geo: array{latitude: string, longitude: string}, openingHours: array<string, array{opens: string, closes: string}>, priceRange: string}, person: array{name: string, description: string, sameAs: array<int, string>, image: array|null}, breadcrumbList: array{enabled: bool}, defaults: array{organization: array{name: string, description: string}, localBusiness: array{address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}}, person: array{name: string, description: string}}}
 	 */
 	public static function update( $raw ) {
 		$raw    = is_array( $raw ) ? $raw : array();
@@ -213,7 +214,7 @@ class Schema_Settings {
 	 * non-array / non-string input.
 	 *
 	 * @param mixed $raw Raw input.
-	 * @return array{siteRepresents: string, organization: array{name: string, description: string, sameAs: array<int, string>, email: string}, localBusiness: array{enabled: bool, address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}, telephone: string, geo: array{latitude: string, longitude: string}, openingHours: array<string, array{opens: string, closes: string}>, priceRange: string}, person: array{name: string, description: string, sameAs: array<int, string>}, breadcrumbList: array{enabled: bool}}
+	 * @return array{siteRepresents: string, organization: array{name: string, description: string, sameAs: array<int, string>, email: string}, localBusiness: array{enabled: bool, address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}, telephone: string, geo: array{latitude: string, longitude: string}, openingHours: array<string, array{opens: string, closes: string}>, priceRange: string}, person: array{name: string, description: string, sameAs: array<int, string>, image: int}, breadcrumbList: array{enabled: bool}}
 	 */
 	public static function sanitize( $raw ) {
 		$raw          = is_array( $raw ) ? $raw : array();
@@ -248,10 +249,11 @@ class Schema_Settings {
 
 	/**
 	 * Normalize and sanitize raw Person input into the stored option shape: trimmed
-	 * plain text for `name` / `description`, validated + deduped URLs for `sameAs`.
+	 * plain text for `name` / `description`, validated + deduped URLs for `sameAs`, and
+	 * an attachment ID for `image`.
 	 *
 	 * @param mixed $raw Raw Person input.
-	 * @return array{name: string, description: string, sameAs: array<int, string>}
+	 * @return array{name: string, description: string, sameAs: array<int, string>, image: int}
 	 */
 	private static function sanitize_person( $raw ) {
 		$raw = is_array( $raw ) ? $raw : array();
@@ -260,7 +262,21 @@ class Schema_Settings {
 			'name'        => self::text( $raw['name'] ?? '' ),
 			'description' => self::text( $raw['description'] ?? '' ),
 			'sameAs'      => self::sanitize_url_list( $raw['sameAs'] ?? array() ),
+			'image'       => self::sanitize_image_id( $raw['image'] ?? null ),
 		);
+	}
+
+	/**
+	 * Normalize an image to its attachment ID, from the stored ID or the object the form sends back.
+	 *
+	 * @since 0.16.0
+	 *
+	 * @param mixed $value Attachment ID, or an array with an `id`.
+	 * @return int Attachment ID, or 0 for none.
+	 */
+	public static function sanitize_image_id( $value ) {
+		$id = is_array( $value ) ? ( $value['id'] ?? 0 ) : $value;
+		return is_numeric( $id ) ? max( 0, (int) $id ) : 0;
 	}
 
 	/**
@@ -309,7 +325,7 @@ class Schema_Settings {
 	 * The stored settings, normalized to the full option shape (so callers can
 	 * rely on every key being present even when the option is absent or partial).
 	 *
-	 * @return array{siteRepresents: string, organization: array{name: string, description: string, sameAs: array<int, string>, email: string}, localBusiness: array{enabled: bool, address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}, telephone: string, geo: array{latitude: string, longitude: string}, openingHours: array<string, array{opens: string, closes: string}>, priceRange: string}, person: array{name: string, description: string, sameAs: array<int, string>}, breadcrumbList: array{enabled: bool}}
+	 * @return array{siteRepresents: string, organization: array{name: string, description: string, sameAs: array<int, string>, email: string}, localBusiness: array{enabled: bool, address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}, telephone: string, geo: array{latitude: string, longitude: string}, openingHours: array<string, array{opens: string, closes: string}>, priceRange: string}, person: array{name: string, description: string, sameAs: array<int, string>, image: int}, breadcrumbList: array{enabled: bool}}
 	 */
 	private static function get_stored() {
 		return self::sanitize( get_option( self::OPTION_NAME, array() ) );

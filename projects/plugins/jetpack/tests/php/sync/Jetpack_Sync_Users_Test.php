@@ -698,6 +698,22 @@ class Jetpack_Sync_Users_Test extends Jetpack_Sync_TestBase {
 		$this->assertEquals( get_user_locale( $this->user_id ), $server_user_local );
 	}
 
+	/**
+	 * A user's own locale is synced even when a multilingual plugin filters the request's `locale` to match it.
+	 */
+	public function test_user_locale_is_synced_when_request_locale_matches_it() {
+		add_filter(
+			'locale',
+			function () {
+				return 'de_DE';
+			}
+		);
+		update_user_meta( $this->user_id, 'locale', 'de_DE' );
+		$this->sender->do_sync();
+
+		$this->assertSame( 'de_DE', $this->server_replica_storage->get_user_locale( $this->user_id ) );
+	}
+
 	public function test_delete_user_locale_is_synced() {
 		delete_user_meta( $this->user_id, 'locale' );
 		$this->sender->do_sync();

@@ -35,6 +35,9 @@ type SingleReportParams = {
 
 type SingleReportSearch = Record< string, string | undefined >;
 
+/** The params that scope a page to its entity; a page keeps only its own. */
+const SCOPE_PARAMS = [ 'post_id', 'author_id', 'company' ] as const;
+
 /**
  * `/report/$kind/$id`: one route for every registered single-report page.
  *
@@ -76,6 +79,9 @@ export const route = {
 
 		const currentSearch = ( search ?? {} ) as SingleReportSearch;
 		const needsScopeSeed = currentSearch[ page.scope_param ] !== id;
+		const hasForeignScope = SCOPE_PARAMS.some(
+			param => param !== page.scope_param && currentSearch[ param ] !== undefined
+		);
 
 		// A settled URL always carries an origin window, so one without it is seeded again.
 		const needsOriginSeed = ! Object.keys( pickReportOriginWindowParams( currentSearch ) ).length;
@@ -90,8 +96,9 @@ export const route = {
 			{
 				seed: () => {
 					const reportParams = seedDetailDateParams( currentSearch, id, page.scope_param );
-					delete reportParams.post_id;
-					delete reportParams.author_id;
+					for ( const param of SCOPE_PARAMS ) {
+						delete reportParams[ param ];
+					}
 
 					return {
 						...reportParams,
@@ -101,7 +108,7 @@ export const route = {
 						[ page.scope_param ]: id,
 					};
 				},
-				needsSeed: needsScopeSeed || needsSectionSeed || needsOriginSeed,
+				needsSeed: needsScopeSeed || needsSectionSeed || needsOriginSeed || hasForeignScope,
 				// An arrival opens on a window the reader picked elsewhere, not here, so it gets no notice.
 				requested: needsScopeSeed ? undefined : currentSearch,
 			}

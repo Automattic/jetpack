@@ -38,6 +38,7 @@ use Automattic\Jetpack\Plugin\Tracking as Plugin_Tracking;
 use Automattic\Jetpack\Podcast\Podcast;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\SEO\Initializer as Jetpack_SEO_Initializer;
+use Automattic\Jetpack\SEO\Seo_Tools as Jetpack_SEO_Tools;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Status\Visitor;
@@ -310,6 +311,7 @@ class Jetpack {
 		'nextgen-facebook/nextgen-facebook.php',                 // NextGEN Facebook OG.
 		'social-networks-auto-poster-facebook-twitter-g/NextScripts_SNAP.php', // NextScripts SNAP.
 		'og-tags/og-tags.php',                                   // OG Tags.
+		'og/og.php',                                             // OG — Better Share on Social Media.
 		'opengraph/opengraph.php',                               // Open Graph.
 		'open-graph-protocol-framework/open-graph-protocol-framework.php', // Open Graph Protocol Framework.
 		'seo-facebook-comments/seofacebook.php',                 // SEO Facebook Comments.
@@ -793,6 +795,11 @@ class Jetpack {
 		// Jetpack plugin for now: the Connection package no longer auto-wires these, so
 		// connection-only consumers (Boost, Protect, Search, etc.) do not register them yet.
 		\Automattic\Jetpack\Connection\Abilities\Connection_Abilities::init();
+
+		// Register My Jetpack product abilities, scoped like Connection's; an older My Jetpack loaded by another plugin lacks the class.
+		if ( class_exists( \Automattic\Jetpack\My_Jetpack\Abilities\My_Jetpack_Abilities::class ) ) {
+			\Automattic\Jetpack\My_Jetpack\Abilities\My_Jetpack_Abilities::init();
+		}
 	}
 
 	/**
@@ -899,7 +906,7 @@ class Jetpack {
 			return;
 		}
 
-		$backup = 'Automattic\\Jetpack\\Backup\\V0005\\Jetpack_Backup';
+		$backup = 'Automattic\\Jetpack\\Backup\\V0006\\Jetpack_Backup';
 
 		// An older package would take over the connection (see Jetpack_Backup::DEFAULT_INIT_OPTIONS);
 		// only the standalone plugin ships one that old, and it draws its own menu.
@@ -958,7 +965,7 @@ class Jetpack {
 	/**
 	 * Keep Stats v2 from starting WooCommerce Analytics store tracking while that module is off.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param bool $enabled Whether store tracking is on.
 	 * @return bool
@@ -2223,7 +2230,7 @@ class Jetpack {
 	 * @return void
 	 */
 	public function check_open_graph() {
-		if ( in_array( 'publicize', self::get_active_modules(), true ) || in_array( 'sharedaddy', self::get_active_modules(), true ) ) {
+		if ( in_array( 'publicize', self::get_active_modules(), true ) || in_array( 'sharedaddy', self::get_active_modules(), true ) || self::seo_enables_open_graph() ) {
 			include_once JETPACK__PLUGIN_DIR . 'enhanced-open-graph.php';
 			add_filter( 'jetpack_enable_open_graph', '__return_true', 0 );
 		}
@@ -2249,6 +2256,22 @@ class Jetpack {
 		if ( apply_filters( 'jetpack_enable_open_graph', false ) ) {
 			require_once JETPACK__PLUGIN_DIR . 'functions.opengraph.php';
 		}
+	}
+
+	/**
+	 * Whether Jetpack SEO turns on Open Graph tags: SEO Tools runs and prints its meta tags, on a site SEO is offered on.
+	 *
+	 * VIP is excluded so its existing SEO Tools activation doesn't start new output.
+	 *
+	 * @return bool
+	 */
+	private static function seo_enables_open_graph() {
+		return method_exists( Jetpack_SEO_Initializer::class, 'is_seo_tools_active' )
+			&& Jetpack_SEO_Initializer::is_available()
+			&& Jetpack_SEO_Initializer::is_seo_tools_active()
+			&& Jetpack_SEO_Tools::is_enabled()
+			/** This filter is documented in modules/seo-tools/class-jetpack-seo.php */
+			&& apply_filters( 'jetpack_seo_meta_tags_enabled', true );
 	}
 
 	/**
@@ -3272,7 +3295,15 @@ p {
 		}
 
 		if ( self::is_connection_ready() ) {
+			$first_module_setup = ! Jetpack_Options::get_option( 'active_modules_initialized' );
+
 			self::handle_default_module_activation( true );
+
+			// For a site another plugin registered, which `jetpack_site_registered` never reached. Not before
+			// handle_default_module_activation(): a non-empty module list would change which defaults it picks.
+			if ( $first_module_setup ) {
+				( new Modules() )->activate( 'wpcom-reader', false, false );
+			}
 		}
 
 		self::load_modules();
@@ -5960,6 +5991,10 @@ endif;
 			'jetpack_contact_form_use_package'             => array(
 				'replacement' => null,
 				'version'     => 'jetpack-13.4.0',
+			),
+			'jetpack_image_studio_can_generate_video_clips' => array(
+				'replacement' => null,
+				'version'     => 'jetpack-16.5',
 			),
 			// jetpack_implode_frontend_css has been removed, but is not listed here. The updated behavior is exactly the only use of the filter.
 			// We can reassess formally deprecating it here later; for now, it would be noise with no functional difference.

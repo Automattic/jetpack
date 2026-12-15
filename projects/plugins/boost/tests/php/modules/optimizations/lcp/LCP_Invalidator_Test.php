@@ -68,6 +68,8 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	public function tear_down() {
 		wp_clear_scheduled_hook( LCP_Invalidator::STYLE_REANALYSIS_HOOK );
 		remove_all_actions( 'save_post' );
+		remove_action( 'transition_post_status', array( LCP_Invalidator::class, 'handle_template_unpublish' ) );
+		kses_init_filters();
 		remove_all_actions( LCP_Invalidator::STYLE_REANALYSIS_HOOK );
 		remove_filter( 'jetpack_boost_cornerstone_pages_list_complete', array( $this, 'get_cornerstone_pages' ) );
 		remove_filter( 'pre_http_request', array( $this, 'answer_as_cloud' ), 10 );
@@ -153,30 +155,66 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	 * @dataProvider saves
 	 */
 	#[DataProvider( 'saves' )]
-	public function test_a_save_schedules_a_reanalysis_only_when_it_can_restyle_every_page( $post_type, $post_status, $schedules ) {
-		wp_insert_post(
+	public function test_a_save_schedules_a_reanalysis_only_when_it_can_restyle_every_page( $post_type, $post_status, $last_write, $schedules, $content = 'img { object-fit: contain; }' ) {
+		// WorDBless stores posts before core unslashes them, so kses's re-slashed Global Styles JSON would reach the hook.
+		kses_remove_filters();
+
+		$post_id = wp_insert_post(
 			array(
 				'post_type'    => $post_type,
 				'post_status'  => $post_status,
 				'post_title'   => 'Saved',
-				'post_content' => 'img { object-fit: contain; }',
+				'post_content' => $content,
 			)
 		);
+
+		if ( 'insert' !== $last_write ) {
+			wp_clear_scheduled_hook( LCP_Invalidator::STYLE_REANALYSIS_HOOK );
+		}
+		if ( 'update' === $last_write ) {
+			wp_update_post(
+				array(
+					'ID'           => $post_id,
+					'post_content' => 'img { object-fit: cover; }',
+				)
+			);
+		} elseif ( 'delete' === $last_write ) {
+			wp_delete_post( $post_id, true );
+		} elseif ( 'trash' === $last_write ) {
+			wp_trash_post( $post_id );
+		} elseif ( 'unpublish' === $last_write ) {
+			wp_update_post(
+				array(
+					'ID'          => $post_id,
+					'post_status' => 'draft',
+				)
+			);
+		}
 
 		$this->assertSame( $schedules, (bool) wp_next_scheduled( LCP_Invalidator::STYLE_REANALYSIS_HOOK ) );
 	}
 
 	/**
+	 * Post type, status, the last write (insert, update, force-delete, trash or unpublish), whether a re-analysis is scheduled, and optional content.
+	 *
 	 * @return array[]
 	 */
 	public static function saves() {
 		return array(
-			'a template'             => array( 'wp_template', 'publish', true ),
-			'a template part'        => array( 'wp_template_part', 'publish', true ),
-			'Global Styles'          => array( 'wp_global_styles', 'publish', true ),
-			'Additional CSS'         => array( 'custom_css', 'publish', true ),
-			'a draft template'       => array( 'wp_template', 'draft', false ),
-			'a post: its own update' => array( 'post', 'publish', false ),
+			'a template'                         => array( 'wp_template', 'publish', 'insert', true ),
+			'a template reset'                   => array( 'wp_template', 'publish', 'delete', true ),
+			'a template part'                    => array( 'wp_template_part', 'publish', 'insert', true ),
+			'Global Styles updated'              => array( 'wp_global_styles', 'publish', 'update', true ),
+			'Global Styles deleted'              => array( 'wp_global_styles', 'publish', 'delete', false ),
+			'Global Styles inserted by core'     => array( 'wp_global_styles', 'publish', 'insert', false, '{"version": 3, "isGlobalStylesUserThemeJSON": true }' ),
+			'Global Styles inserted with styles' => array( 'wp_global_styles', 'publish', 'insert', true, '{"version": 3, "isGlobalStylesUserThemeJSON": true, "styles": {"color": {"background": "#000"}} }' ),
+			'Additional CSS: first publish'      => array( 'custom_css', 'publish', 'insert', true ),
+			'a draft template'                   => array( 'wp_template', 'draft', 'insert', false ),
+			'a draft template deleted'           => array( 'wp_template', 'draft', 'delete', false ),
+			'a template trashed'                 => array( 'wp_template', 'publish', 'trash', true ),
+			'Global Styles trashed'              => array( 'wp_global_styles', 'publish', 'trash', false ),
+			'a template part unpublished'        => array( 'wp_template_part', 'publish', 'unpublish', true ),
+			'a post: its own update'             => array( 'post', 'publish', 'insert', false ),
 		);
 	}
 
@@ -185,7 +223,7 @@ class LCP_Invalidator_Test extends BaseTestCase {
 
 		wp_insert_post(
 			array(
-				'post_type'   => 'wp_global_styles',
+				'post_type'   => 'wp_template',
 				'post_status' => 'publish',
 				'post_title'  => 'Saved',
 			)

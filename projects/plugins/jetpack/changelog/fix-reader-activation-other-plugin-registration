@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+WordPress.com Reader: Turn on the Reader link for new sites that another plugin, such as WooCommerce, connected to WordPress.com before Jetpack was installed.

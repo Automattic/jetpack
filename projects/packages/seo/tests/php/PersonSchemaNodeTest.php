@@ -8,13 +8,12 @@
 namespace Automattic\Jetpack\SEO;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\TestCase;
 
 /**
  * @covers \Automattic\Jetpack\SEO\Person_Schema_Node
  */
 #[CoversClass( Person_Schema_Node::class )]
-class PersonSchemaNodeTest extends TestCase {
+class PersonSchemaNodeTest extends SeoTestCase {
 
 	/**
 	 * Give the site a stable identity (Site Title, Tagline, home URL) for the test.
@@ -49,6 +48,20 @@ class PersonSchemaNodeTest extends TestCase {
 				return $home;
 			}
 		);
+	}
+
+	/**
+	 * Add a PNG to the Media Library.
+	 *
+	 * @param string $file   File name.
+	 * @param int    $width  Image width.
+	 * @param int    $height Image height.
+	 * @return int Attachment ID.
+	 */
+	private function create_image( $file, $width, $height ) {
+		$id = wp_insert_attachment( array( 'post_mime_type' => 'image/png' ), $file );
+		wp_update_attachment_metadata( $id, compact( 'file', 'width', 'height' ) );
+		return $id;
 	}
 
 	/**
@@ -149,6 +162,27 @@ class PersonSchemaNodeTest extends TestCase {
 		$this->assertSame( 'https://jane.test/photo.png', $node['image']['url'] );
 		$this->assertSame( 120, $node['image']['width'] );
 		$this->assertSame( 120, $node['image']['height'] );
+	}
+
+	/**
+	 * A chosen image replaces the Site Logo, and the logo returns once that image is deleted.
+	 */
+	public function test_chosen_image_wins_until_it_is_deleted() {
+		$this->set_site_identity( 'Jane Rivera' );
+		$logo_id  = $this->create_image( 'logo.png', 120, 60 );
+		$image_id = $this->create_image( 'headshot.png', 800, 600 );
+		set_theme_mod( 'custom_logo', $logo_id );
+
+		$image = Person_Schema_Node::build( array( 'image' => $image_id ) )['image'];
+		$this->assertSame( 'ImageObject', $image['@type'] );
+		$this->assertStringEndsWith( '/headshot.png', $image['url'] );
+		$this->assertSame( 800, $image['width'] );
+		$this->assertSame( 600, $image['height'] );
+
+		wp_delete_attachment( $image_id, true );
+
+		$image = Person_Schema_Node::build( array( 'image' => $image_id ) )['image'];
+		$this->assertStringEndsWith( '/logo.png', $image['url'] );
 	}
 
 	/**

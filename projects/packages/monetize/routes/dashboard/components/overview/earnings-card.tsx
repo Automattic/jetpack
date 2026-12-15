@@ -2,20 +2,57 @@ import { formatCurrency } from '@automattic/number-formatters';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _x, sprintf } from '@wordpress/i18n';
 import { Card, Link, Notice, Skeleton, Stack, Text } from '@wordpress/ui';
+import { useCallback } from 'react';
 import { useMembershipsEarnings } from '../../data/memberships';
 import { getPageData } from '../../data/state';
+import { getTabHref } from '../../data/tabs';
+import { trackFeeUpgradeClick } from '../../data/tracking';
 import { getOverviewState } from './state';
+import type { TabValue } from '../../data/tabs';
+
+/**
+ * The fee upgrade URL, returning to the tab it was opened from rather than Overview.
+ *
+ * @param url - The URL, whose `redirect_to` and `back_to` open Overview.
+ * @param tab - The tab the link shows on.
+ * @return The URL.
+ */
+function returnToTab( url: string, tab: TabValue ): string {
+	try {
+		const parsed = new URL( url );
+		for ( const param of [ 'redirect_to', 'back_to' ] ) {
+			const back = parsed.searchParams.get( param );
+			if ( back && tab !== 'overview' ) {
+				parsed.searchParams.set( param, new URL( getTabHref( tab ), back ).href );
+			}
+		}
+		return parsed.href;
+	} catch {
+		return url;
+	}
+}
 
 /**
  * The fee the plan takes from each payment, and where to lower it.
  *
  * @param props            - Component props.
  * @param props.commission - The fee as a fraction.
+ * @param props.tab        - The tab it shows on, for Tracks.
  * @return The note.
  */
-export function CommissionFees( { commission }: { commission: number } ) {
+export function CommissionFees( {
+	commission,
+	tab,
+}: {
+	commission: number;
+	tab: 'overview' | 'payments';
+} ) {
 	const { upgradeUrl } = getPageData();
-	const { upgradeCommission } = getOverviewState();
+	const { upgradeCommission, feeUpgradeUrl } = getOverviewState();
+	const onUpgradeClick = useCallback(
+		() => trackFeeUpgradeClick( tab, commission ),
+		[ tab, commission ]
+	);
 
 	return (
 		<Text variant="body-sm">
@@ -23,7 +60,7 @@ export function CommissionFees( { commission }: { commission: number } ) {
 				sprintf(
 					/* translators: %d: the transaction fee, as a percentage. */
 					__(
-						'With your current plan, the transaction fee for payments is %d%% (+ <link>Stripe fees</link>).',
+						'With your current plan, the transaction fee for payments is %d%% (+ <link>Stripe fees</link>; currency exchange fees can apply).',
 						'jetpack-monetize'
 					),
 					Math.round( commission * 100 )
@@ -33,7 +70,12 @@ export function CommissionFees( { commission }: { commission: number } ) {
 			{ commission > upgradeCommission && upgradeUrl && (
 				<>
 					{ ' ' }
-					<Link href={ upgradeUrl }>{ __( 'Upgrade to lower it.', 'jetpack-monetize' ) }</Link>
+					<Link
+						href={ feeUpgradeUrl ? returnToTab( feeUpgradeUrl, tab ) : upgradeUrl }
+						onClick={ onUpgradeClick }
+					>
+						{ __( 'Upgrade to lower it.', 'jetpack-monetize' ) }
+					</Link>
 				</>
 			) }
 		</Text>
@@ -59,7 +101,7 @@ export default function EarningsCard() {
 		},
 		{
 			label: _x(
-				'Next month',
+				'Projected earnings (next 30 days)',
 				'Forecast for the subscriptions due in the next 30 days',
 				'jetpack-monetize'
 			),
@@ -97,7 +139,7 @@ export default function EarningsCard() {
 							) ) }
 						</div>
 						{ earnings && earnings.commission !== null && (
-							<CommissionFees commission={ earnings.commission } />
+							<CommissionFees commission={ earnings.commission } tab="overview" />
 						) }
 					</Stack>
 				) }

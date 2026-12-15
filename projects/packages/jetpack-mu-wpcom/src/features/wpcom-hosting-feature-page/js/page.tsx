@@ -3,7 +3,6 @@ import { FeatureContext } from './feature-context.ts';
 import {
 	ActivateScreen,
 	CheckoutPendingScreen,
-	EnableScreen,
 	InProgressScreen,
 	UpgradeScreen,
 } from './screens.tsx';
@@ -49,7 +48,6 @@ export function HostingFeaturePage( {
 							) : (
 								<UpgradeScreen state={ initialState } />
 							) ) }
-						{ initialState.state === 'enable' && <EnableScreen state={ initialState } /> }
 					</div>
 				</div>
 			</AdminPage>

@@ -27,7 +27,7 @@ add_action( 'jetpack_deactivate_module_seo-dashboard', 'jetpack_seo_dashboard_pu
 /**
  * Purge the cached sitemap index while Sitemaps, about to pause, is still loaded.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @return void
  */
@@ -40,7 +40,7 @@ function jetpack_seo_dashboard_purge_sitemap() {
 /**
  * Have Sitemaps purge its cached index when it next loads, since it stays paused for this request.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @return void
  */

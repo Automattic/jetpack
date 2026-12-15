@@ -27,7 +27,7 @@ export type AiTool = keyof typeof AI_TOOL_URLS;
 /** How often the AI tool view checks for a connection while waiting, when checks are local. */
 export const MCP_POLL_INTERVAL_MS = 4000;
 
-/** How long after a Connect click the AI tool view keeps checking. */
+/** How long a wait after a Connect or Try again click, or a prompt copy, keeps checking before it times out. */
 export const MCP_POLL_TIMEOUT_MS = 10 * 60 * 1000;
 
 /** How often the AI tool view checks while waiting when each check asks WordPress.com over the network. */
@@ -53,55 +53,179 @@ export function mcpPollSchedule( remote: boolean ): {
 
 /**
  * The tool to wait for again on return to the tab once a wait has ended: while read-only, so allowing full access
- * shows, and on remote checks after a timeout, since nothing checked while the tab was hidden.
+ * shows, and on remote checks for a stuck tool, since nothing checked while the tab was hidden.
  *
  * @param state               - The view's state.
  * @param state.readOnly      - Whether a connected tool has only read-only access.
  * @param state.connected     - The AI tools shown as connected, in the order they connected.
- * @param state.timedOut      - The tool whose wait last timed out, if any.
+ * @param state.stuck         - The tool offering Try again, if any.
  * @param state.pollsRemotely - Whether each check asks WordPress.com over the network.
  * @return The tool to wait for, or null to stay as is.
  */
 export function rewaitOnReturn( {
 	readOnly,
 	connected,
-	timedOut,
+	stuck,
 	pollsRemotely,
 }: {
 	readOnly: boolean;
 	connected: AiTool[];
-	timedOut: AiTool | null;
+	stuck: AiTool | null;
 	pollsRemotely: boolean;
 } ): AiTool | null {
 	if ( readOnly && connected.length ) {
 		return connected[ connected.length - 1 ];
 	}
-	return pollsRemotely && timedOut && ! connected.includes( timedOut ) ? timedOut : null;
+	return pollsRemotely && stuck && ! connected.includes( stuck ) ? stuck : null;
+}
+
+/** The earliest a Connect or Try again click can lead to Try again, once the page is back in view. */
+export const TRY_AGAIN_AFTER_MS = 30 * 1000;
+
+/**
+ * The tool to offer Try again on: the tool waited for while it still isn't connected, once its wait times out or
+ * 30 s after the click with the tab shown again.
+ *
+ * @param state               - The view's state.
+ * @param state.waitingFor    - The tool waited for, if any.
+ * @param state.connected     - The tools connected, including any the check just found.
+ * @param state.waitStartedAt - When Connect or Try again was last clicked, in milliseconds.
+ * @param state.now           - When the check started, or when the wait timed out, in milliseconds.
+ * @param state.backOnTab     - Whether the tab or window is back in view since the click.
+ * @param state.timedOut      - Whether the wait has just timed out.
+ * @return The tool, or null to leave the row as it is.
+ */
+export function stuckTool( {
+	waitingFor,
+	connected,
+	waitStartedAt,
+	now,
+	backOnTab,
+	timedOut,
+}: {
+	waitingFor: AiTool | null;
+	connected: AiTool[];
+	waitStartedAt: number;
+	now: number;
+	backOnTab: boolean;
+	timedOut: boolean;
+} ): AiTool | null {
+	if ( ! waitingFor || connected.includes( waitingFor ) ) {
+		return null;
+	}
+	return timedOut || ( backOnTab && now - waitStartedAt >= TRY_AGAIN_AFTER_MS ) ? waitingFor : null;
 }
 
 /**
- * The newly connected AI tools: tools the user clicked Connect on, not yet shown as connected, that have an active
- * connection. An existing connection counts, because a user who already connected is not sent through a new
- * approval. The most recently clicked tool comes last, so it is the latest connection.
+ * Whether to check for connections once on return to the tab: only while a tool can still connect and no wait
+ * runs or is about to restart, since a wait checks by itself.
  *
- * @param connections - The connected integrations the endpoint returned.
- * @param clicked     - The tools the user clicked Connect on.
- * @param latest      - The tool clicked most recently.
- * @param connected   - The tools already shown as connected.
- * @return The newly connected tools.
+ * @param state                 - The view's state.
+ * @param state.waitingFor      - The tool waited for, if any.
+ * @param state.waitingForOther - Whether a copy is waiting for another AI tool.
+ * @param state.otherConnected  - Whether another AI tool shows as connected.
+ * @param state.readOnly        - Whether a connected tool has only read-only access.
+ * @param state.connected       - The AI tools shown as connected, in the order they connected.
+ * @param state.stuck           - The tool offering Try again, if any.
+ * @param state.otherTimedOut   - The count the last timed-out wait for another AI tool started from, if any.
+ * @param state.pollsRemotely   - Whether each check asks WordPress.com over the network.
+ * @return True to check on return.
  */
-export function findNewConnections(
-	connections: string[],
-	clicked: AiTool[],
-	latest: AiTool,
-	connected: AiTool[]
-): AiTool[] {
-	const matches = ( connections as AiTool[] ).filter(
-		tool => clicked.includes( tool ) && ! connected.includes( tool )
+export function checkOnReturn( {
+	waitingFor,
+	waitingForOther,
+	otherConnected,
+	readOnly,
+	connected,
+	stuck,
+	otherTimedOut,
+	pollsRemotely,
+}: {
+	waitingFor: AiTool | null;
+	waitingForOther: boolean;
+	otherConnected: boolean;
+	readOnly: boolean;
+	connected: AiTool[];
+	stuck: AiTool | null;
+	otherTimedOut: number | null;
+	pollsRemotely: boolean;
+} ): boolean {
+	if ( waitingFor || ( waitingForOther && ! otherConnected ) || connected.length === 2 ) {
+		return false;
+	}
+	return (
+		! rewaitOnReturn( { readOnly, connected, stuck, pollsRemotely } ) &&
+		rewaitOtherOnReturn( { timedOut: otherTimedOut, otherConnected, pollsRemotely } ) === null
 	);
-	return matches.includes( latest )
-		? [ ...matches.filter( tool => tool !== latest ), latest ]
+}
+
+/**
+ * The ChatGPT and Claude connections the endpoint returned, oldest first.
+ *
+ * @param connections - The connected integrations, newest first as the endpoint returns them.
+ * @return The AI tools.
+ */
+function aiTools( connections: string[] ): AiTool[] {
+	return connections
+		.filter( ( tool ): tool is AiTool => Object.hasOwn( AI_TOOL_URLS, tool ) )
+		.reverse();
+}
+
+/**
+ * The newly connected AI tools: any ChatGPT or Claude connection not yet shown, the tool waited for last.
+ * Until the tools connected before the view opened are known, only clicked tools count, so those don't read as new.
+ *
+ * @param state               - The check's state.
+ * @param state.connections   - The connected integrations the endpoint returned, newest first.
+ * @param state.clicked       - The tools the user clicked Connect on.
+ * @param state.waitingFor    - The tool waited for, if any.
+ * @param state.connected     - The tools already shown as connected.
+ * @param state.existingKnown - Whether the tools connected before the view opened are known.
+ * @return The newly connected tools, oldest first and the tool waited for last.
+ */
+export function findNewConnections( {
+	connections,
+	clicked,
+	waitingFor,
+	connected,
+	existingKnown,
+}: {
+	connections: string[];
+	clicked: AiTool[];
+	waitingFor: AiTool | null;
+	connected: AiTool[];
+	existingKnown: boolean;
+} ): AiTool[] {
+	const matches = aiTools( connections ).filter(
+		tool => ( existingKnown || clicked.includes( tool ) ) && ! connected.includes( tool )
+	);
+	return waitingFor && matches.includes( waitingFor )
+		? [ ...matches.filter( tool => tool !== waitingFor ), waitingFor ]
 		: matches;
+}
+
+/**
+ * The tools to record as connected before the view opened. A clicked tool counts as new instead, and a tool already
+ * shown stays as it is.
+ *
+ * @param state             - The read's state.
+ * @param state.connections - The connected integrations the endpoint returned, newest first.
+ * @param state.clicked     - The tools the user clicked Connect on.
+ * @param state.connected   - The tools already shown as connected.
+ * @return The tools, oldest first.
+ */
+export function existingConnections( {
+	connections,
+	clicked,
+	connected,
+}: {
+	connections: string[];
+	clicked: AiTool[];
+	connected: AiTool[];
+} ): AiTool[] {
+	return aiTools( connections ).filter(
+		tool => ! clicked.includes( tool ) && ! connected.includes( tool )
+	);
 }
 
 /**
@@ -172,26 +296,38 @@ export function isReadOnlyAccess( level: string | null | undefined ): boolean {
 }
 
 /** Which version of the "Which AI do you use?" view to show, which picks its title and subtitle. */
-export type AiToolView = 'choose' | 'waiting' | 'connected' | 'both_connected' | 'read_only';
+export type AiToolView =
+	'choose' | 'waiting' | 'stuck' | 'connected' | 'both_connected' | 'read_only';
 
 /**
- * The version of the AI tool view to show. Read-only access wins, then both tools connected, then a wait.
+ * The version of the AI tool view to show. Read-only access wins, then both tools connected, then a stuck tool, whose
+ * title gives way once another tool or another AI tool is connected, then a wait.
  *
- * @param connected  - The AI tools shown as connected.
- * @param waitingFor - The tool waiting for a connection, if any.
- * @param readOnly   - Whether a connected tool has only read-only access.
+ * @param connected      - The AI tools shown as connected.
+ * @param waitingFor     - The tool waiting for a connection, if any.
+ * @param readOnly       - Whether a connected tool has only read-only access.
+ * @param stuck          - The tool offering Try again, if any.
+ * @param otherConnected - Whether another AI tool connected since its prompt was copied.
  * @return The view.
  */
 export function aiToolView(
 	connected: AiTool[],
 	waitingFor: AiTool | null,
-	readOnly: boolean
+	readOnly: boolean,
+	stuck: AiTool | null,
+	otherConnected: boolean
 ): AiToolView {
 	if ( readOnly ) {
 		return 'read_only';
 	}
 	if ( connected.length === 2 ) {
 		return 'both_connected';
+	}
+	if ( stuck ) {
+		if ( connected.length ) {
+			return 'connected';
+		}
+		return otherConnected ? 'choose' : 'stuck';
 	}
 	if ( waitingFor ) {
 		return 'waiting';
@@ -200,22 +336,27 @@ export function aiToolView(
 }
 
 /**
- * The status shown in place of an AI tool's Connect button, or null to show Connect.
+ * An AI tool row's status: shown in place of Connect, or `stuck` to offer Try again, or null to show Connect.
  *
  * @param tool       - The row's AI tool.
  * @param connected  - The AI tools shown as connected.
  * @param waitingFor - The tool waiting for a connection, if any.
  * @param readOnly   - Whether a connected tool has only read-only access.
+ * @param stuck      - The tool offering Try again, if any.
  * @return The row's status.
  */
 export function aiToolRowStatus(
 	tool: AiTool,
 	connected: AiTool[],
 	waitingFor: AiTool | null,
-	readOnly: boolean
-): 'connected' | 'read_only' | 'waiting' | null {
+	readOnly: boolean,
+	stuck: AiTool | null
+): 'connected' | 'read_only' | 'stuck' | 'waiting' | null {
 	if ( connected.includes( tool ) ) {
 		return readOnly ? 'read_only' : 'connected';
+	}
+	if ( stuck === tool ) {
+		return 'stuck';
 	}
 	return waitingFor === tool ? 'waiting' : null;
 }
@@ -438,7 +579,7 @@ export function pickPlaceholder( variants: string[], pick: () => number = Math.r
  * The `integration` "Go to my dashboard" reports.
  *
  * @param connected    - The AI tools shown as connected, in the order they connected.
- * @param promptCopied - Whether the prompt for another AI tool was copied.
+ * @param promptCopied - Whether the prompt for another AI tool was copied, or that tool connected.
  * @return The integration.
  */
 export function dashboardIntegration(

@@ -19,7 +19,11 @@ export interface TransferConfirmStepProps {
 	candidate: ConnectionOwnerCandidate;
 	/** The administrator handing ownership over. */
 	currentOwner?: ConnectionOwner | null;
-	/** Whether the current owner is also this connection's protected owner. */
+	/** Whether the viewer is the administrator handing ownership over. */
+	isViewerOwner?: boolean;
+	/** Whether the viewer is the administrator about to become the owner. */
+	isViewerNewOwner?: boolean;
+	/** Whether the viewer is the current owner and this connection's protected owner. */
 	isProtectedOwner?: boolean;
 	/** A failed transfer's message, if any. */
 	error?: string;
@@ -34,12 +38,17 @@ export interface TransferConfirmStepProps {
 const TransferConfirmStep = ( {
 	candidate,
 	currentOwner,
+	isViewerOwner,
+	isViewerNewOwner,
 	isProtectedOwner,
 	error,
 }: TransferConfirmStepProps ) => {
 	// A third party can blank an avatar URL through the get_avatar_url filter, and half a
 	// handover reads as broken: show both faces or neither.
 	const showHandover = Boolean( currentOwner?.avatar && candidate.avatar );
+	const ownerDocLink = (
+		<Link openInNewTab href={ getRedirectUrl( 'jetpack-support-primary-user' ) } />
+	);
 
 	return (
 		<Stack direction="column" gap="lg" className="jp-connection__transfer-ownership">
@@ -59,26 +68,35 @@ const TransferConfirmStep = ( {
 					</>
 				) }
 				<Text>
-					{ createInterpolateElement(
-						/* translators: <name/> is replaced with the display name of the administrator taking over. */
-						__( '<name/> will become the connection owner.', 'jetpack-connection-js' ),
-						{ name: <strong>{ candidate.displayName }</strong> }
-					) }
+					{ isViewerNewOwner
+						? __( "You'll become the connection owner.", 'jetpack-connection-js' )
+						: createInterpolateElement(
+								/* translators: <name/> is replaced with the display name of the administrator taking over. */
+								__( '<name/> will become the connection owner.', 'jetpack-connection-js' ),
+								{ name: <strong>{ candidate.displayName }</strong> }
+							) }
 				</Text>
 			</Stack>
 
 			<ul className="jp-connection__transfer-ownership__outcomes">
 				<li>
-					{ sprintf(
-						/* translators: %s: display name of the administrator taking over. */
-						__(
-							'%s will own the data WordPress.com stores for this site.',
-							'jetpack-connection-js'
-						),
-						candidate.displayName
-					) }
+					{ isViewerNewOwner
+						? __(
+								"You'll own the data WordPress.com stores for this site.",
+								'jetpack-connection-js'
+							)
+						: sprintf(
+								/* translators: %s: display name of the administrator taking over. */
+								__(
+									'%s will own the data WordPress.com stores for this site.',
+									'jetpack-connection-js'
+								),
+								candidate.displayName
+							) }
 				</li>
-				<li>{ __( "You'll stay connected as a regular user.", 'jetpack-connection-js' ) }</li>
+				{ isViewerOwner && (
+					<li>{ __( "You'll stay connected as a regular user.", 'jetpack-connection-js' ) }</li>
+				) }
 				{ isProtectedOwner && (
 					<li>
 						{ sprintf(
@@ -110,17 +128,22 @@ const TransferConfirmStep = ( {
 
 			<Notice.Root intent="info">
 				<Notice.Description>
-					{ createInterpolateElement(
-						/* translators: <name/> is replaced with the display name of the administrator taking over. */
-						__(
-							'<name/> also becomes the main point of contact for support about that data. <link>Learn about the connection owner</link>',
-							'jetpack-connection-js'
-						),
-						{
-							name: <strong>{ candidate.displayName }</strong>,
-							link: <Link openInNewTab href={ getRedirectUrl( 'jetpack-support-primary-user' ) } />,
-						}
-					) }
+					{ isViewerNewOwner
+						? createInterpolateElement(
+								__(
+									"You'll also become the main point of contact for support about that data. <link>Learn about the connection owner</link>",
+									'jetpack-connection-js'
+								),
+								{ link: ownerDocLink }
+							)
+						: createInterpolateElement(
+								/* translators: <name/> is replaced with the display name of the administrator taking over. */
+								__(
+									'<name/> also becomes the main point of contact for support about that data. <link>Learn about the connection owner</link>',
+									'jetpack-connection-js'
+								),
+								{ name: <strong>{ candidate.displayName }</strong>, link: ownerDocLink }
+							) }
 				</Notice.Description>
 			</Notice.Root>
 

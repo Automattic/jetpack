@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.123] - 2026-12-01
+### Changed
+- Update package dependencies. [#55595]
+
 ## [2.0.122] - 2026-11-23
 ### Fixed
 - Use the compilation's `webpack` instance rather than requiring our own copy. This reduces the risk of duplicate classes and such with pnpm-style peer dependencies. [#54066]
@@ -518,6 +522,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial release.
 
+[2.0.123]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.122...v2.0.123
 [2.0.122]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.121...v2.0.122
 [2.0.121]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.120...v2.0.121
 [2.0.120]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.119...v2.0.120

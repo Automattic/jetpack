@@ -40,6 +40,12 @@ export const CONNECTION_FROM = {
 	jetpackPremiumAnalyticsUpsell: 'jetpack_premium_analytics_upsell',
 	jetpackMonetizeConnectionGate: 'jetpack_monetize_connection_gate',
 	jetpackMonetizeSettings: 'jetpack_monetize_settings',
+	jetpackAiHubMcp: 'jetpack_ai_hub_mcp',
+	jetpackAiHubNoticeUser: 'jetpack_ai_hub_notice_user',
+	jetpackAiHubNoticeSite: 'jetpack_ai_hub_notice_site',
+	jetpackAiHubNoticeReconnect: 'jetpack_ai_hub_notice_reconnect',
+	jetpackProtectDashboardMonitor: 'jetpack_protect_dashboard_monitor',
+	jetpackNewsletterEmailDesign: 'jetpack_newsletter_email_design',
 	// Sent by this package's PHP notice to a user about to delete the connection owner.
 	deleteConnectionOwnerNotice: 'delete_connection_owner_notice',
 	// Sent by this package's PHP "Connect your account" link on every page except Connectors.

@@ -4,7 +4,7 @@
 import { getDefaultQueryParams, queryClient } from '@jetpack-premium-analytics/data';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
-import { file as categoryGlyph, tag } from '@wordpress/icons';
+import { folder as categoryGlyph, tag } from '@wordpress/icons';
 /**
  * Internal dependencies
  */
@@ -159,6 +159,26 @@ describe( 'TagsWidget', () => {
 
 		await expect( screen.findByText( 'Recipes' ) ).resolves.toBeInTheDocument();
 		expect( screen.queryByText( 'chocolate' ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		[ undefined, 'all' ],
+		[ 'all', 'all' ],
+		[ 'tag', 'tags' ],
+		[ 'category', 'categories' ],
+	] )( 'opens the %s view on the %s report tab', ( termType, section ) => {
+		const { declaredLink } = renderWithActionsHost(
+			<TagsWidget
+				attributes={ {
+					reportParams: getDefaultQueryParams(),
+					termType: termType as TagsAttributes[ 'termType' ],
+				} }
+			/>
+		);
+
+		const href = decodeURIComponent( declaredLink( 'view-all' )?.href ?? '' );
+		expect( href ).toContain( '/reports/tags' );
+		expect( href ).toContain( `section=${ section }` );
 	} );
 
 	// The same module in Jetpack Stats prints the count in full, and the two are read side

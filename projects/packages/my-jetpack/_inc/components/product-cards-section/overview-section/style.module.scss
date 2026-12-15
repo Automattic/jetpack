@@ -10,7 +10,7 @@
 // At most three columns; a short row still shares the full width.
 .items {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(max(240px, calc(100% / 3)), 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(max(var(--overview-section-item-min-size, 240px), calc(100% / 3)), 1fr));
 	border-block-start: 1px solid var(--wpds-color-stroke-surface-neutral-weak);
 	// Pushes the outer cells' end borders under the card's clipped edge,
 	// leaving only the inner lines.

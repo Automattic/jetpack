@@ -89,6 +89,9 @@ const scores = {
 
 beforeEach( () => {
 	jest.clearAllMocks();
+	// clearAllMocks() keeps responses queued with mockReturnValueOnce() and similar calls.
+	// One left behind by a failed test would hang the next test's first score load.
+	jest.mocked( requestSpeedScores ).mockReset();
 	jest.mocked( useViewportMatch ).mockReturnValue( false );
 	Object.assign( window, {
 		Jetpack_Boost: { site: { url: 'https://example.org', online: true, myJetpack: true } },
@@ -154,6 +157,17 @@ function OverviewWithHeader( {
 			/>
 		</>
 	);
+}
+
+// The header button stays disabled for one render after new scores or an error appear, and ignores clicks then.
+// The button marks this only with aria-disabled, which toBeEnabled() does not check.
+async function clickRunSpeedTest() {
+	const button = await waitFor( () => {
+		const node = screen.getByRole( 'button', { name: 'Run speed test' } );
+		expect( node ).toHaveAttribute( 'aria-disabled', 'false' );
+		return node;
+	} );
+	fireEvent.click( button );
 }
 
 function renderOverview() {
@@ -262,7 +276,7 @@ test( 'shows the stock button loading treatment while a user speed test runs', a
 			finish = resolve;
 		} )
 	);
-	fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
+	await clickRunSpeedTest();
 	await waitFor( () =>
 		expect( screen.getByRole( 'button', { name: 'Run speed test' } ) ).toHaveClass(
 			/__is-loading$/
@@ -286,7 +300,7 @@ test( 'announces a user run through the card status without a second button anno
 	await expect( screen.findByText( '91' ) ).resolves.toBeTruthy();
 	mockSpeak.mockClear();
 	jest.mocked( requestSpeedScores ).mockReturnValueOnce( new Promise( () => {} ) );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
+	await clickRunSpeedTest();
 	const card = within(
 		// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
 		container.querySelector< HTMLElement >( '.jetpack-boost-overview__scores-card' )!
@@ -326,7 +340,7 @@ test( 'clears the busy button after a rejected speed test request', async () => 
 			rejectRequest = reject;
 		} )
 	);
-	fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
+	await clickRunSpeedTest();
 	await waitFor( () =>
 		expect( screen.getByRole( 'button', { name: 'Run speed test' } ) ).toHaveClass(
 			/__is-loading$/
@@ -350,7 +364,7 @@ test( 'announces one user-run success without announcing the initial score load'
 		renderOverview();
 		await expect( screen.findByText( '91' ) ).resolves.toBeInTheDocument();
 		expect( completed ).not.toHaveBeenCalled();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
+		await clickRunSpeedTest();
 		await waitFor( () => expect( completed ).toHaveBeenCalledTimes( 1 ) );
 		await expect( screen.findByText( '91' ) ).resolves.toBeInTheDocument();
 		expect( completed ).toHaveBeenCalledTimes( 1 );
@@ -366,7 +380,7 @@ test( 'does not announce failure and announces a successful user retry', async (
 		renderOverview();
 		await expect( screen.findByText( '91' ) ).resolves.toBeInTheDocument();
 		jest.mocked( requestSpeedScores ).mockRejectedValueOnce( new Error( 'Service unavailable' ) );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
+		await clickRunSpeedTest();
 		await expect( screen.findByText( 'Service unavailable' ) ).resolves.toBeInTheDocument();
 		expect( completed ).not.toHaveBeenCalled();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Try again' } ) );
@@ -437,7 +451,7 @@ test.each( [ 'failed', 'delayed', 'accepted' ] )(
 						rejectRefresh = reject;
 					} )
 			);
-			fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
+			await clickRunSpeedTest();
 			expect( post ).toHaveBeenLastCalledWith(
 				expect.stringContaining( '/speed-scores/refresh' ),
 				expect.objectContaining( { method: 'post' } )
@@ -494,7 +508,7 @@ test( 'a later subpage visit after a completed user run does not announce again'
 		);
 		const view = render( dashboard( false ) );
 		await expect( screen.findByText( '91' ) ).resolves.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
+		await clickRunSpeedTest();
 		await waitFor( () => expect( completed ).toHaveBeenCalledTimes( 1 ) );
 		const before = jest.mocked( requestSpeedScores ).mock.calls.length;
 		view.rerender( dashboard( true ) );
@@ -620,15 +634,8 @@ test( 'moves focus from Run speed test to the error fallback when a render failu
 	let consoleError: jest.SpyInstance | undefined;
 	try {
 		await expect( screen.findByText( '91' ) ).resolves.toBeTruthy();
-		await waitFor( () =>
-			expect( screen.getByRole( 'button', { name: 'Run speed test' } ) ).toHaveAttribute(
-				'aria-disabled',
-				'false'
-			)
-		);
-		const action = screen.getByRole( 'button', { name: 'Run speed test' } );
-		act( () => action.focus() );
-		fireEvent.click( action );
+		act( () => screen.getByRole( 'button', { name: 'Run speed test' } ).focus() );
+		await clickRunSpeedTest();
 		await waitFor( () => expect( requestSpeedScores ).toHaveBeenCalledTimes( 2 ) );
 		expect( screen.getByRole( 'button', { name: 'Run speed test' } ) ).toHaveFocus();
 		scoreHook = jest.spyOn( speedScores, 'useSpeedScores' ).mockImplementation( () => {
@@ -694,13 +701,7 @@ test( 'loads online scores and regenerates them with refresh tracking and histor
 		expect.objectContaining( { signal: expect.any( AbortSignal ) } )
 	);
 	const invalidate = jest.spyOn( client, 'invalidateQueries' );
-	await waitFor( () =>
-		expect( screen.getByRole( 'button', { name: 'Run speed test' } ) ).toHaveAttribute(
-			'aria-disabled',
-			'false'
-		)
-	);
-	fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
+	await clickRunSpeedTest();
 	await waitFor( () =>
 		expect( requestSpeedScores ).toHaveBeenLastCalledWith(
 			true,
@@ -1028,13 +1029,7 @@ test( 'shows calculating after Run speed test and replaces it with new scores', 
 			resolveRefresh = resolve;
 		} )
 	);
-	await waitFor( () =>
-		expect( screen.getByRole( 'button', { name: 'Run speed test' } ) ).toHaveAttribute(
-			'aria-disabled',
-			'false'
-		)
-	);
-	fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
+	await clickRunSpeedTest();
 	expect( screen.getByText( 'Checking site speed…' ) ).toBeVisible();
 	// eslint-disable-next-line testing-library/no-node-access -- Styles are verified in the browser.
 	expect( screen.getByText( '91' ).closest( '.jetpack-boost-overview__score-row' ) ).toHaveClass(
@@ -1094,13 +1089,7 @@ test( 'retains loaded scores and Run speed test alongside a subsequent score err
 			rejectRefresh = reject;
 		} )
 	);
-	await waitFor( () =>
-		expect( screen.getByRole( 'button', { name: 'Run speed test' } ) ).toHaveAttribute(
-			'aria-disabled',
-			'false'
-		)
-	);
-	fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
+	await clickRunSpeedTest();
 	await waitFor( () =>
 		expect( screen.getByRole( 'button', { name: 'Run speed test' } ) ).toHaveAttribute(
 			'aria-disabled',
@@ -1125,14 +1114,7 @@ test( 'retains loaded scores and Run speed test alongside a subsequent score err
 			.getByText( 'Refresh failed' )
 			.compareDocumentPosition( card.getByRole( 'region', { name: 'Desktop' } ) )
 	).toBe( Node.DOCUMENT_POSITION_FOLLOWING );
-	// The header re-enables in a later render than the notice, and a click on it while aria-disabled is ignored.
-	await waitFor( () =>
-		expect( screen.getByRole( 'button', { name: 'Run speed test' } ) ).toHaveAttribute(
-			'aria-disabled',
-			'false'
-		)
-	);
-	fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
+	await clickRunSpeedTest();
 	await waitFor( () => expect( requestSpeedScores ).toHaveBeenCalledTimes( 3 ) );
 	await waitFor( () =>
 		expect( screen.getByRole( 'button', { name: 'Run speed test' } ) ).toHaveAttribute(
@@ -1447,13 +1429,7 @@ test( 'keeps the older-history check cached when a speed test reloads scores', a
 	await waitFor( () => expect( requests( 6 ) ).toBe( 1 ) );
 	await waitFor( () => expect( client.isFetching() ).toBe( 0 ) );
 	const currentRequests = requests( 0 );
-	await waitFor( () =>
-		expect( screen.getByRole( 'button', { name: 'Run speed test' } ) ).toHaveAttribute(
-			'aria-disabled',
-			'false'
-		)
-	);
-	fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
+	await clickRunSpeedTest();
 	await waitFor( () => expect( requests( 0 ) ).toBeGreaterThan( currentRequests ) );
 	await waitFor( () => expect( client.isFetching() ).toBe( 0 ) );
 	expect( [ 1, 2, 3, 4, 5, 6 ].map( requests ) ).toEqual( [ 0, 0, 0, 0, 0, 1 ] );
@@ -1918,7 +1894,7 @@ test.each( [ 'animationend', 'animationcancel' ] )(
 						complete = resolve;
 					} )
 			);
-			fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
+			await clickRunSpeedTest();
 			await act( async () => complete( scores ) );
 		};
 		expect( row ).not.toHaveClass( 'jetpack-boost-score-ready' );
@@ -1985,7 +1961,7 @@ test( 'shares one ready signal with the condensed bar and does not replay it on 
 						complete = resolve;
 					} )
 			);
-			fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
+			await clickRunSpeedTest();
 			await act( async () => complete( scores ) );
 		};
 		scroll( true );

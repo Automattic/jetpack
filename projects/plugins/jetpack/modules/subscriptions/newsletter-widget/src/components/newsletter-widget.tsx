@@ -28,6 +28,7 @@ export interface NewsletterWidgetProps {
 	showHeader?: boolean;
 	showChart?: boolean;
 	newsletterSettingsUrl?: string;
+	monetizeUrl?: string;
 }
 
 export const NewsletterWidget = ( {
@@ -42,6 +43,7 @@ export const NewsletterWidget = ( {
 	showHeader,
 	showChart,
 	newsletterSettingsUrl,
+	monetizeUrl,
 }: NewsletterWidgetProps ) => {
 	const { tracks } = useAnalytics();
 
@@ -202,13 +204,16 @@ export const NewsletterWidget = ( {
 						</li>
 						<li>
 							<DashboardLink
-								internal={ isWpcomSite }
-								href={ getRedirectUrl(
-									buildJPRedirectSource(
-										`${ isWpcomSite ? 'earn' : 'monetize' }/${ site }`,
-										isWpcomSite
+								internal={ isWpcomSite || !! monetizeUrl }
+								href={
+									monetizeUrl ||
+									getRedirectUrl(
+										buildJPRedirectSource(
+											`${ isWpcomSite ? 'earn' : 'monetize' }/${ site }`,
+											isWpcomSite
+										)
 									)
-								) }
+								}
 								eventName="monetize_click"
 								tracks={ tracks }
 							>

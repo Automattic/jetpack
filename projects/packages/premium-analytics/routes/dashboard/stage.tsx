@@ -30,11 +30,16 @@ import {
 import {
 	canSendFeedback,
 	DashboardSectionProvider,
+	PromoCard,
 	StatsOptionsMenu,
 	ResetLayoutAction,
+	TrackingPageProvider,
 	useHostLinkSearch,
+	usePromoSlot,
+	joinLayoutTypes,
 	useTrackCustomize,
 	useTrackedDateRangeApply,
+	useTrackView,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { Page } from '@wordpress/admin-ui';
 import { Spinner } from '@wordpress/components';
@@ -92,6 +97,22 @@ import type { OnboardingFlow } from './hooks/use-onboarding';
 import type { DateRange, YearSurfacePresetId } from '@jetpack-premium-analytics/datetime';
 import type { DashboardWidget } from '@wordpress/widget-dashboard';
 import type { JSX } from 'react';
+
+/**
+ * The promo registered for the end of a section, if any.
+ *
+ * @param {object} props         - The component props.
+ * @param {string} props.section - The section the promo attaches to.
+ * @return {JSX.Element} The promo's slot, empty when none applies.
+ */
+function SectionFooterPromo( { section }: { section: string } ): JSX.Element {
+	const promo = usePromoSlot( 'section-footer', section );
+
+	// Stays mounted when the promo goes: a dismissed card parks focus on this element.
+	return (
+		<div className={ styles.sectionFooterPromo }>{ promo && <PromoCard promo={ promo } /> }</div>
+	);
+}
 
 /**
  * Premium Analytics dashboard page stage component.
@@ -232,6 +253,17 @@ function Dashboard(): JSX.Element {
 			onEditChange( false );
 		}
 	}, [ editMode, canCustomizeSection, onEditChange ] );
+
+	// Recorded with the widgets the tab arrives with, so a tab's view counts its widgets' views.
+	useTrackView(
+		'jetpack_premium_analytics_section_view',
+		hasResolvedSections && isSectionCommitted ? activeSection : null,
+		{
+			surface: 'dashboard',
+			section: activeSection,
+			widget_types: needsConnection( activeSection ) ? '' : joinLayoutTypes( visibleLayout ),
+		}
+	);
 
 	const resetToDefault = useCallback( () => {
 		trackCustomize.reset();
@@ -617,7 +649,7 @@ function Dashboard(): JSX.Element {
 											isSectionCommitted &&
 											! needsConnection( section.slug ) ? (
 												<DashboardSectionProvider section={ section.slug }>
-													<div className={ styles.body }>
+													<div className={ styles.body } data-testid="section-body">
 														<RefreshFailureNotice />
 														{ ! editMode && isSiteConnected && <DashboardNotices /> }
 
@@ -647,9 +679,14 @@ function Dashboard(): JSX.Element {
 
 														{ ! isSectionLocked && <WidgetDashboard.NoWidgetsState /> }
 														<div ref={ setWidgetsFrame }>
-															<WidgetDashboard.Widgets className={ styles.widgets } />
+															<TrackingPageProvider surface="dashboard" section={ section.slug }>
+																<WidgetDashboard.Widgets className={ styles.widgets } />
+															</TrackingPageProvider>
 														</div>
 														{ isSectionLocked && <LockedSection section={ section.slug } /> }
+														{ ! editMode && ! isSectionLocked && (
+															<SectionFooterPromo section={ section.slug } />
+														) }
 													</div>
 												</DashboardSectionProvider>
 											) : null }

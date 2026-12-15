@@ -8,15 +8,16 @@ import { PaidBlockContext } from './components';
 export default createHigherOrderComponent(
 	MediaReplaceFlow => props => {
 		const { name } = useBlockEditContext();
+		const paidBlockContext = useContext( PaidBlockContext );
 		const usableBlocksProps = getUsableBlockProps( name );
 
 		const preUploadFile = useRef( undefined );
-		if ( ! usableBlocksProps?.mediaReplaceFlow || ! isUpgradable( name ) ) {
+		if ( ! paidBlockContext || ! usableBlocksProps?.mediaReplaceFlow || ! isUpgradable( name ) ) {
 			return <MediaReplaceFlow { ...props } />;
 		}
 
 		const { fileType } = usableBlocksProps;
-		const { onBannerVisibilityChange } = useContext( PaidBlockContext );
+		const { onBannerVisibilityChange } = paidBlockContext;
 
 		return (
 			<MediaReplaceFlow

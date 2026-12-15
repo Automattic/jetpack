@@ -74,7 +74,7 @@ export default function ListRow( {
 			className="jp-monetize-payments__row"
 		>
 			<Stack direction="column" gap="xs">
-				<Text variant="heading-sm" render={ <h3 /> }>
+				<Text variant="heading-md" render={ <h3 /> }>
 					{ title }
 				</Text>
 				{ descriptionHtml ? (
@@ -93,7 +93,7 @@ export default function ListRow( {
 				{ badges.length > 0 && (
 					<Stack direction="row" gap="xs" wrap="wrap">
 						{ badges.map( badge => (
-							<Badge key={ badge } intent="informational">
+							<Badge key={ badge } intent="draft">
 								{ badge }
 							</Badge>
 						) ) }

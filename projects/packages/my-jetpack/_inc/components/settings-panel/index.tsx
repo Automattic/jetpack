@@ -31,8 +31,9 @@ export function SettingsPanel() {
 		modules && Object.hasOwn( modules, slug ) ? modules[ slug as keyof typeof modules ] : undefined;
 	const Settings = $module && moduleSettings[ slug ];
 	const { settings_entries: entries } = useMainFeatures();
-	// A settings entry needs no module, so it does not wait for the modules to load.
-	const entry = $module ? undefined : entries?.find( item => item.slug === slug );
+	// A settings entry needs no module, so it does not wait for the modules to load. One the plan
+	// lacks has no settings to read: its route refuses the request.
+	const entry = $module ? undefined : entries?.find( item => item.slug === slug && ! item.upgrade );
 	const EntrySettings =
 		entry && Object.hasOwn( entrySettings, slug ) ? entrySettings[ slug ] : undefined;
 	const headingId = useId();

@@ -218,14 +218,15 @@ own by default), or the policy's fallback when the policy locks it.
 
 ### `isPresetLockedByPolicy( presetId, policy )`
 
-Returns whether the policy locks a preset. Either date limit locks every single-year preset.
+Returns whether the policy locks a preset. A policy that limits the window locks every
+single-year preset.
 
 **Returns:** `boolean`
 
 ### `isDateLimitedPolicy( policy )`
 
-Returns whether the policy sets any limit: a locked feature, or a locked bucket. `OPEN_DATE_POLICY`
-sets none.
+Returns whether the policy sets any limit: a limited window, a locked bucket, or a withheld
+comparison. `OPEN_DATE_POLICY` sets none.
 
 **Returns:** `boolean`
 
@@ -235,6 +236,28 @@ The date options the surface's plan locks, as `DateLimits`: the policy's `locked
 `earliestDate` and `lockedIntervals`, plus the `upsell` for locked periods and the
 `intervalUpsell` for locked chart intervals, each copy carrying its own `onUpgradeClick`.
 The date controls read it through `useReportScope()`; absent where the host applies no limits.
+
+### `datePolicyFromDataPolicy( policy, timeZone )`
+
+Turns a `ReportDataPolicy` into a `StatsDatePolicy`, so the date controls and
+`applyStatsDatePolicy()` read a declared policy as they read the plan's. Its fallback preset is
+the longest of the last 365, 90, 30 or 7 days the period still allows, else today. See
+[Report data policy](../../docs/report-data-policy.md).
+
+- `policy`: `ReportDataPolicy | null | undefined` - What the data allows; none sets no limit
+- `timeZone`: `string` - The site's reporting timezone
+
+**Returns:** `StatsDatePolicy`
+
+### `reportScopeFromDatePolicy( datePolicy, upsell? )`
+
+Turns a date policy into what `ReportScopeProvider` takes: the `dateLimits` and
+`offersComparison` that reflect it.
+
+- `datePolicy`: `StatsDatePolicy`
+- `upsell`: `{ period?, intervals? }` - The `DateLimitUpsellCopy` beside the locked periods and the locked intervals
+
+**Returns:** `{ dateLimits?, offersComparison }`
 
 ### Period changes a widget sets
 
@@ -295,14 +318,14 @@ Timezone-aware date helpers live in `@jetpack-premium-analytics/datetime`.
 
 ### `ensureCoreSettingsReady()`
 
-Starts loading the WordPress core `site` record.
-Route guards call it without awaiting, so a page never waits on the settings
-request; components reading the record (e.g. `useSiteHomeUrl`) must handle
-`undefined` while they load.
+Starts loading the WordPress core `site` record for the Stats settings form.
+The settings route calls it without awaiting, so the page never waits on the
+request; the form handles `undefined` while it loads. Nothing else reads the
+record: the site's home URL comes with the page, through `useSiteHomeUrl()`.
 
 ```typescript
-// In route beforeLoad hooks
-ensureCoreSettingsReady().catch( () => {} );
+// In the settings route's beforeLoad hook
+void ensureCoreSettingsReady().catch( () => undefined );
 ```
 
 **Returns:** `Promise<void>` - Resolves when settings are loaded, rejects on failure. The next call after a failure sends a new request.
@@ -344,6 +367,8 @@ This package exports the following public API:
 - `getPolicyDefaultPreset` - The preset a page opens on within a date policy
 - `isPresetLockedByPolicy` - Whether a date policy locks a preset
 - `isDateLimitedPolicy` - Whether a date policy sets any limit
+- `datePolicyFromDataPolicy` - The date policy a data policy sets
+- `reportScopeFromDatePolicy` - What a report scope takes to reflect a date policy
 - `downloadReport` - Download one report as a CSV file
 
 ### Core Settings
@@ -360,7 +385,8 @@ This package exports the following public API:
 - `LockableInterval` - A bucket a plan can lock (`week`, `month`, `quarter`, `year`)
 - `IntervalRange` - A range as the interval helpers read it (`preset`, `from`, `to`)
 - `IntervalExtension` - The buckets a widget adds to its range (`extra`) or lists unpickable with a hint (`unavailable`)
-- `StatsDatePolicy` - The date limits a plan sets: open, the last 7 days, or no long presets
+- `StatsDatePolicy` - The date limits a plan or a data policy sets
 - `DateLimitFeature` - The Stats gate a date limit comes from
 - `DateLimits` - The date limits a report scope declares to its controls
 - `DateLimitUpsellCopy` - The copy, links and upgrade callback of an upsell beside locked date options
+- `ReportDataPolicy` - What the data of a report allows: its period, its intervals and its comparison
