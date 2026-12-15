@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Reports: Drop temporary DataViews dual-CSS fade overrides now that dataviews ships ≥ 22.2.0.
