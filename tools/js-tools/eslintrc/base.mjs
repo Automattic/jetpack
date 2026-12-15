@@ -45,8 +45,6 @@ const debug = makeDebug( 'eslintrc/base' );
 const rootdir = fileURLToPath( new URL( '../../..', import.meta.url ) );
 
 const restrictedPaths = [
-	'lib/sites-list',
-	'lib/mixins/data-observe',
 	{
 		name: 'classnames',
 		message:
@@ -278,7 +276,6 @@ export function makeBaseConfig( configurl, opts = {} ) {
 						alias: {
 							// These somehow confuse import/named (maybe they're outdated or incomplete?), alias them to nothing.
 							'@types/lodash': [ null ],
-							'@types/wordpress__block-editor': [ null ],
 						},
 					},
 				},

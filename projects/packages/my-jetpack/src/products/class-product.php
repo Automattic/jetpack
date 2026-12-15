@@ -12,6 +12,7 @@ use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Plugins_Installer;
 use Automattic\Jetpack\Status;
+use Automattic\Jetpack\Status\Host;
 use Jetpack_Options;
 use WP_Error;
 
@@ -149,6 +150,15 @@ abstract class Product {
 	 * @var string
 	 */
 	public static $requires_user_connection = true;
+
+	/**
+	 * Whether the product's module runs without a connected owner, even though some of its features need one.
+	 *
+	 * @since 6.23.0
+	 *
+	 * @var bool
+	 */
+	public static $works_without_user_connection = false;
 
 	/**
 	 * Whether this product has a standalone plugin
@@ -341,6 +351,7 @@ abstract class Product {
 
 		$product_data = array(
 			'status'                        => static::get_status(),
+			'status_without_account'        => static::get_status_without_account(),
 			'pricing_for_ui'                => static::get_pricing_for_ui(),
 			'is_upgradable'                 => static::is_upgradable(),
 			'description'                   => static::get_description(),
@@ -441,6 +452,11 @@ abstract class Product {
 	public static function does_site_have_feature( $feature ) {
 		if ( ! $feature ) {
 			return false;
+		}
+
+		// Simple runs the API call in-process, which 404s for the v1.1 features route, so ask WordPress.com's own check.
+		if ( ( new Host() )->is_wpcom_simple() && function_exists( 'wpcom_site_has_feature' ) ) {
+			return \wpcom_site_has_feature( $feature );
 		}
 
 		$features = self::get_site_features_from_wpcom();
@@ -560,7 +576,7 @@ abstract class Product {
 	 *
 	 * @since 6.19.0
 	 *
-	 * @return ?string Null when no host sells it or the site already has it.
+	 * @return ?string Null when no host sells it or the site already has it; '' when the host sells nothing here.
 	 */
 	public static function get_host_purchase_url() {
 		if ( isset( self::$host_purchase_urls[ static::$slug ] ) ) {
@@ -946,6 +962,32 @@ abstract class Product {
 	 * @return string
 	 */
 	public static function get_status() {
+		return static::compute_status( true );
+	}
+
+	/**
+	 * Gets the status the product would have with a connected owner, for products that run without one.
+	 *
+	 * @since 6.23.0
+	 *
+	 * @return string|null Null for products that need an owner to run.
+	 */
+	public static function get_status_without_account() {
+		if ( ! static::$works_without_user_connection ) {
+			return null;
+		}
+
+		$status = static::get_status();
+		return Products::STATUS_USER_CONNECTION_ERROR === $status ? static::compute_status( false ) : $status;
+	}
+
+	/**
+	 * Works out the product status.
+	 *
+	 * @param bool $owner_required Whether a missing connected owner is an error for a product that requires one.
+	 * @return string
+	 */
+	protected static function compute_status( $owner_required ) {
 		if ( ! static::is_plugin_installed() ) {
 			$status = Products::STATUS_PLUGIN_ABSENT;
 			if ( static::has_paid_plan_for_product() ) {
@@ -961,7 +1003,7 @@ abstract class Product {
 				} else {
 					$status = Products::STATUS_SITE_CONNECTION_ERROR;
 				}
-			} elseif ( static::$requires_user_connection && ! ( new Connection_Manager() )->has_connected_owner() ) {
+			} elseif ( static::$requires_user_connection && $owner_required && ! ( new Connection_Manager() )->has_connected_owner() ) {
 				$status = Products::STATUS_USER_CONNECTION_ERROR;
 			} elseif ( static::has_paid_plan_for_product() ) {
 				$needs_attention = static::does_module_need_attention();
@@ -996,7 +1038,7 @@ abstract class Product {
 				} else {
 					$status = Products::STATUS_SITE_CONNECTION_ERROR;
 				}
-			} elseif ( static::$requires_user_connection && ! ( new Connection_Manager() )->has_connected_owner() ) {
+			} elseif ( static::$requires_user_connection && $owner_required && ! ( new Connection_Manager() )->has_connected_owner() ) {
 				$status = Products::STATUS_USER_CONNECTION_ERROR;
 			}
 		} elseif ( ! static::has_any_plan_for_product() ) {

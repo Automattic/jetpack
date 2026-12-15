@@ -21,6 +21,15 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
 	/**
+	 * What a WoA site defines.
+	 */
+	const WOA = array(
+		'ATOMIC_SITE_ID'       => 123,
+		'ATOMIC_CLIENT_ID'     => 2,
+		'WPCOMSH__PLUGIN_FILE' => '/wpcomsh.php',
+	);
+
+	/**
 	 * The asset file the screen looks for, which decides whether it enqueues anything.
 	 *
 	 * @var string
@@ -69,6 +78,13 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 	 * @var string[]
 	 */
 	private $registered_blocks = array();
+
+	/**
+	 * The theme directories before a test registered the test themes, or null when it did not.
+	 *
+	 * @var array|null
+	 */
+	private $theme_directories = null;
 
 	/**
 	 * Set up.
@@ -138,6 +154,11 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 		$this->registered_blocks = array();
 
 		Constants::clear_single_constant( 'AT_PROXIED_REQUEST' );
+
+		if ( null !== $this->theme_directories ) {
+			$GLOBALS['wp_theme_directories'] = $this->theme_directories;
+			$this->theme_directories         = null;
+		}
 
 		$this->reset_platform();
 
@@ -244,6 +265,26 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Stand this site up as the given platform, with core's test themes to switch between.
+	 *
+	 * @param array $constants What the platform defines.
+	 * @return void
+	 */
+	private function as_platform_with_test_themes( array $constants ) {
+		foreach ( $constants as $name => $value ) {
+			Constants::set_constant( $name, $value );
+		}
+		\Automattic\Jetpack\Status\Cache::clear();
+
+		$this->theme_directories = $GLOBALS['wp_theme_directories'];
+		register_theme_directory( DIR_TESTDATA . '/themedir1' );
+
+		// The rest of Jetpack's `admin_menu` callbacks expect a real wp-admin request.
+		remove_all_actions( 'admin_menu' );
+		Jetpack_Email_Design_Editor::init();
+	}
+
+	/**
 	 * The submenu entries registered under Appearance for the screen's slug.
 	 *
 	 * @return array
@@ -274,11 +315,7 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 		return (bool) $definition['default'];
 	}
 
-	public function test_a_self_hosted_site_gets_the_screen_without_anyone_turning_it_on() {
-		if ( Constants::is_true( 'IS_ATOMIC' ) ) {
-			$this->markTestSkipped( 'This process runs as Atomic, where the sticker rather than the default answers the flag.' );
-		}
-
+	public function test_a_site_off_simple_gets_the_screen_without_anyone_turning_it_on() {
 		Jetpack_Email_Design_Editor::init();
 
 		$this->assertTrue( $this->registered_default() );
@@ -293,10 +330,6 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 	 */
 	#[PHPUnit\Framework\Attributes\DataProvider( 'provide_platform_defaults' )]
 	public function test_the_default_follows_the_platform( $constants, $expected ) {
-		if ( $expected && isset( $constants['ATOMIC_CLIENT_ID'] ) && defined( 'WPCOMSH__PLUGIN_FILE' ) ) {
-			$this->markTestSkipped( 'This process loads wpcomsh, which makes any Atomic platform site here WoA.' );
-		}
-
 		foreach ( $constants as $name => $value ) {
 			Constants::set_constant( $name, $value );
 		}
@@ -319,7 +352,7 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 					'ATOMIC_CLIENT_ID'     => 2,
 					'WPCOMSH__PLUGIN_FILE' => '/wpcomsh.php',
 				),
-				false,
+				true,
 			),
 			'WP Cloud partner'       => array(
 				array(
@@ -333,8 +366,8 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The sticker has to answer the flag last, or a filter added after this one could keep the
-	 * screen open on an Atomic site whose sticker was removed.
+	 * The sticker has to answer the flag last, or a filter added after this one could close the
+	 * screen on an Atomic site the sticker brought in.
 	 */
 	public function test_the_sticker_gets_the_last_word_on_the_flag() {
 		Jetpack_Email_Design_Editor::init();
@@ -349,7 +382,7 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * On Atomic the sticker is the whole switch, read from the site's persistent data. NL-1040.
+	 * On Atomic the sticker opens the screen even where the flag was turned off. NL-1040.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -360,27 +393,33 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 		$this->stub_site_stickers( array( Jetpack_Email_Design_Editor::STICKER ) );
 
 		Jetpack_Email_Design_Editor::init();
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Email_Design_Editor::FEATURE_FLAG, '__return_false' );
 
 		$this->assertTrue( Jetpack_Email_Design_Editor::is_enabled() );
 	}
 
 	/**
-	 * Removing the sticker is the rollback, so it has to beat a flag someone turned on by hand.
-	 * This process is not proxied, which is the other half of the a12 rollout's condition.
+	 * Every WoA site gets the screen, whatever its theme, and the flag can still close it. NL-1125.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_removing_the_sticker_closes_the_screen_even_with_the_flag_forced_on() {
+	public function test_without_the_sticker_the_proxy_or_the_option_a_woa_site_follows_the_flag() {
 		$this->stub_site_stickers( array() );
+		foreach ( self::WOA as $name => $value ) {
+			Constants::set_constant( $name, $value );
+		}
+		\Automattic\Jetpack\Status\Cache::clear();
 
-		$this->assertFalse( Constants::is_true( 'AT_PROXIED_REQUEST' ), 'This process is proxied, so the rollback below is not what is being asserted.' );
+		$this->assertFalse( Constants::is_true( 'AT_PROXIED_REQUEST' ), 'This process is proxied, which would keep the screen open after the flag closes it.' );
 
 		Jetpack_Email_Design_Editor::init();
-		add_filter( 'jetpack_feature_flag_enabled', '__return_true' );
-		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Email_Design_Editor::FEATURE_FLAG, '__return_true' );
+
+		$this->assertTrue( Jetpack_Email_Design_Editor::is_enabled() );
+
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Email_Design_Editor::FEATURE_FLAG, '__return_false' );
 
 		$this->assertFalse( Jetpack_Email_Design_Editor::is_enabled() );
 	}
@@ -418,6 +457,7 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 		Constants::set_constant( 'AT_PROXIED_REQUEST', true );
 
 		Jetpack_Email_Design_Editor::init();
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Email_Design_Editor::FEATURE_FLAG, '__return_false' );
 
 		$this->assertTrue( Jetpack_Email_Design_Editor::is_enabled() );
 	}
@@ -480,6 +520,111 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 
 		remove_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Email_Design_Editor::FEATURE_FLAG, '__return_false' );
 		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Email_Design_Editor::FEATURE_FLAG, '__return_true' );
+
+		$this->assertTrue( Jetpack_Email_Design_Editor::is_enabled() );
+	}
+
+	/**
+	 * Flex is Atomic too, but its WP Cloud client does not load wpcomsh, and wpcom leaves it out.
+	 *
+	 * @param array $constants What the platform defines.
+	 * @param bool  $expected  Whether a block theme brings the site in.
+	 *
+	 * @dataProvider provide_block_theme_platforms
+	 */
+	#[PHPUnit\Framework\Attributes\DataProvider( 'provide_block_theme_platforms' )]
+	public function test_a_block_theme_brings_only_a_woa_site_in( $constants, $expected ) {
+		$this->as_platform_with_test_themes( $constants );
+
+		switch_theme( 'block-theme' );
+
+		$this->assertSame( $expected, (bool) get_option( Jetpack_Email_Design_Editor::BLOCK_THEME_OPTION ) );
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function provide_block_theme_platforms() {
+		return array(
+			'WoA'         => array( self::WOA, true ),
+			'Flex'        => array(
+				array(
+					'ATOMIC_SITE_ID'       => 123,
+					'ATOMIC_CLIENT_ID'     => 150,
+					'WPCOMSH__PLUGIN_FILE' => false,
+				),
+				false,
+			),
+			'self-hosted' => array(
+				array(
+					'ATOMIC_SITE_ID'   => false,
+					'ATOMIC_CLIENT_ID' => false,
+				),
+				false,
+			),
+		);
+	}
+
+	/**
+	 * Once in, stays in: wpcom keeps sending the new emails, so the screen to edit them has to stay.
+	 */
+	public function test_a_later_classic_theme_keeps_the_site_in() {
+		$this->as_platform_with_test_themes( self::WOA );
+
+		switch_theme( 'block-theme' );
+		switch_theme( 'default' );
+		do_action( 'admin_menu' );
+
+		$this->assertFalse( wp_is_block_theme(), 'Precondition: the site must have left the block theme.' );
+		$this->assertTrue( (bool) get_option( Jetpack_Email_Design_Editor::BLOCK_THEME_OPTION ) );
+	}
+
+	/**
+	 * A site already on a block theme comes in on its next wp-admin load, with the screen in that same menu.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_a_site_already_on_a_block_theme_gets_the_screen_on_its_next_wp_admin_load() {
+		$this->stub_site_stickers( array() );
+		$this->as_platform_with_test_themes( self::WOA );
+
+		remove_action( 'switch_theme', array( 'Jetpack_Email_Design_Editor', 'maybe_mark_block_theme' ) );
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Email_Design_Editor::FEATURE_FLAG, '__return_false' );
+		switch_theme( 'block-theme' );
+		$this->assertFalse( get_option( Jetpack_Email_Design_Editor::BLOCK_THEME_OPTION ), 'Precondition: the switch must not have set it.' );
+
+		do_action( 'admin_menu' );
+
+		$this->assertTrue( (bool) get_option( Jetpack_Email_Design_Editor::BLOCK_THEME_OPTION ) );
+		$this->assertCount( 1, $this->appearance_entries_for_screen() );
+	}
+
+	public function test_a_classic_theme_alone_does_not_bring_a_woa_site_in() {
+		$this->as_platform_with_test_themes( self::WOA );
+
+		switch_theme( 'default' );
+		do_action( 'admin_menu' );
+
+		$this->assertFalse( get_option( Jetpack_Email_Design_Editor::BLOCK_THEME_OPTION ) );
+	}
+
+	/**
+	 * Spelled out rather than read from the constant: wpcom reads the option under this name through sync.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_the_synced_option_name_turns_the_screen_on_on_atomic_without_the_sticker() {
+		$this->stub_site_stickers( array() );
+		update_option( 'jetpack_email_design_enabled', 1 );
+
+		Jetpack_Email_Design_Editor::init();
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Email_Design_Editor::FEATURE_FLAG, '__return_false' );
 
 		$this->assertTrue( Jetpack_Email_Design_Editor::is_enabled() );
 	}

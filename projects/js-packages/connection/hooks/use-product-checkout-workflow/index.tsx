@@ -120,27 +120,28 @@ export default function useProductCheckoutWorkflow(
 	debug( 'connectAfterCheckout is %s', connectAfterCheckout );
 	debug( 'checkoutUrl is %s', checkoutUrl );
 
-	const handleAfterRegistration = ( redirect = null ) => {
-		return Promise.resolve(
-			siteProductAvailabilityHandler && siteProductAvailabilityHandler()
-		).then( siteHasWpcomProduct => {
-			if ( redirect ) {
-				checkoutUrl.searchParams.set( 'redirect_to', redirect );
-			}
+	// Inside the chain so a sync throw is caught too.
+	const handleAfterRegistration = ( redirect: string | null = null ) => {
+		return Promise.resolve()
+			.then( () => siteProductAvailabilityHandler?.() )
+			.then( siteHasWpcomProduct => {
+				if ( redirect ) {
+					checkoutUrl.searchParams.set( 'redirect_to', redirect );
+				}
 
-			if ( siteHasWpcomProduct ) {
-				debug( 'handleAfterRegistration: Site has a product associated' );
-				return handleConnectUser();
-			}
-			debug(
-				'handleAfterRegistration: Site does not have a product associated. Redirecting to checkout %s',
-				checkoutUrl
-			);
-			window.location.href = checkoutUrl.toString();
-		} );
+				if ( siteHasWpcomProduct ) {
+					debug( 'handleAfterRegistration: Site has a product associated' );
+					return handleConnectUser();
+				}
+				debug(
+					'handleAfterRegistration: Site does not have a product associated. Redirecting to checkout %s',
+					checkoutUrl
+				);
+				window.location.href = checkoutUrl.toString();
+			} );
 	};
 
-	const connectAfterCheckoutFlow = ( redirect = null ) => {
+	const connectAfterCheckoutFlow = ( redirect: string | null = null ) => {
 		if ( redirect ) {
 			checkoutUrl.searchParams.set( 'redirect_to', redirect );
 		}

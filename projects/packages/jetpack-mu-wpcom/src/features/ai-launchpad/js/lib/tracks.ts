@@ -229,15 +229,16 @@ export function trackWizardSetupChoiceSelected( props: {
 }
 
 /**
- * Records a click on an AI tool's Set up link in the "Which AI do you use?" view.
+ * Records a click on an AI tool's Connect or Try again link in the "Which AI do you use?" view.
  *
  * @param tool                  - The agent whose link was clicked.
  * @param props                 - The event properties.
  * @param props.goals_variation - The goals step's experiment variation.
+ * @param props.try_again       - Whether the link was Try again, on a tool still not connected.
  */
 export function trackWizardMcpLinkClicked(
 	tool: 'chatgpt' | 'claude',
-	props: { goals_variation: string | null }
+	props: { goals_variation: string | null; try_again: 'true' | 'false' }
 ): void {
 	record( `jetpack_ai_launchpad_wizard_mcp_${ tool }_clicked`, props );
 }
@@ -253,7 +254,7 @@ export function trackWizardMcpScreenViewed( props: { goals_variation: string | n
 }
 
 /**
- * Records the "Which AI do you use?" view waiting for a connection after a Set up click.
+ * Records the "Which AI do you use?" view starting to wait for a connection after a Connect or Try again click.
  *
  * @param props                 - The event properties.
  * @param props.goals_variation - The goals step's experiment variation.
@@ -285,7 +286,8 @@ interface McpConnectedProps< Extra extends string = never > extends TrackEventPr
 
 /**
  * Records an AI tool showing as connected, once the wizard sees the new connection.
- * `already_connected` is true for a tool that was connected before the AI tool view opened.
+ * `already_connected` is true for a tool connected before the AI tool view opened or, if a check gets there before
+ * that read, for an unclicked tool the first successful check finds.
  *
  * @param props - The event properties.
  */
@@ -316,6 +318,15 @@ export function trackWizardMcpAllowFullAccessClicked(
 	props: McpConnectedProps & { result: 'success' | 'error' | 'settings_link' }
 ): void {
 	record( 'jetpack_ai_launchpad_wizard_mcp_allow_full_access_clicked', props );
+}
+
+/**
+ * Records a click on "Open ChatGPT" or "Open Claude" in the footer once that AI tool is connected.
+ *
+ * @param props - The event properties.
+ */
+export function trackWizardMcpOpenToolClicked( props: McpConnectedProps ): void {
+	record( 'jetpack_ai_launchpad_wizard_mcp_open_tool_clicked', props );
 }
 
 /**
@@ -355,7 +366,7 @@ export function trackWizardStepSkipped( props: { step: WizardStepName } ): void 
  * @param props      - The event properties.
  * @param props.step - The step the user clicked Back from.
  */
-export function trackWizardBackClicked( props: { step: WizardStepName } ): void {
+export function trackWizardBackClicked( props: { step: WizardStepName | 'ai_tool' } ): void {
 	record( 'jetpack_ai_launchpad_wizard_back_clicked', props );
 }
 

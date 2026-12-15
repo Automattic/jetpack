@@ -100,6 +100,7 @@ class Settings_Test extends BaseTestCase {
 		remove_all_filters( 'home_url' );
 		remove_all_filters( 'jetpack_feature_flag_enabled' );
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Settings::OVERVIEW_FEATURE_FLAG );
+		remove_all_filters( 'jetpack_feature_flag_enabled_' . Settings::FORM_RULES_FEATURE_FLAG );
 		Feature_Flags::reset();
 
 		// Dequeue any scripts that may have leaked into globals during the test.
@@ -355,6 +356,17 @@ class Settings_Test extends BaseTestCase {
 	}
 
 	/**
+	 * The "Edit rules" links stay hidden until the flag is turned on.
+	 */
+	public function test_add_script_data_exposes_form_rules_off_by_default_and_on_when_forced() {
+		Settings::register_feature_flags();
+		$this->assertFalse( ( new Settings() )->add_script_data( array() )['newsletter']['formRulesEnabled'] );
+
+		add_filter( 'jetpack_feature_flag_enabled_' . Settings::FORM_RULES_FEATURE_FLAG, '__return_true' );
+		$this->assertTrue( ( new Settings() )->add_script_data( array() )['newsletter']['formRulesEnabled'] );
+	}
+
+	/**
 	 * Test that script data exposes an Overview feature flag disabled by filter.
 	 */
 	public function test_add_script_data_exposes_overview_disabled_by_filter() {
@@ -449,6 +461,42 @@ class Settings_Test extends BaseTestCase {
 			$data['newsletter']['setupPaymentPlansUrl'],
 			'Add plans URL must not leak the site_url subdirectory segment.'
 		);
+	}
+
+	/**
+	 * What the payment plans filter returns, and the URL the page should get.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_filtered_payment_urls() {
+		$monetize = 'http://example.org/wp-admin/admin.php?page=jetpack-monetize';
+		$default  = 'https://cloud.jetpack.com/monetize/payments/example.org';
+		return array(
+			'a URL'     => array( $monetize, $monetize ),
+			'no string' => array( array( 'nope' ), $default ),
+			'a script'  => array( 'javascript:alert(1)', $default ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_filtered_payment_urls
+	 *
+	 * @param mixed  $filtered What the filter returns.
+	 * @param string $expected The URL the page gets.
+	 */
+	#[DataProvider( 'provide_filtered_payment_urls' )]
+	public function test_add_script_data_payment_url_is_filterable( $filtered, $expected ) {
+		add_filter(
+			'jetpack_newsletter_payment_plans_url',
+			static function () use ( $filtered ) {
+				return $filtered;
+			}
+		);
+
+		$data = ( new Settings() )->add_script_data( array() );
+		remove_all_filters( 'jetpack_newsletter_payment_plans_url' );
+
+		$this->assertSame( $expected, $data['newsletter']['setupPaymentPlansUrl'] );
 	}
 
 	/**

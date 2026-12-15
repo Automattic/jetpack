@@ -7,7 +7,11 @@ import { FeatureItem, getModuleSettingsUrl } from '../feature-item';
 import { resolveFeatureState } from '../feature-state';
 import { FeaturesTrackingProvider } from '../features-tracking-context';
 import { MoreFeatures } from '../more-features';
-import { filterMoreFeatures, getModuleFeatureState } from '../use-more-features';
+import {
+	filterMoreFeatures,
+	getModuleFeatureState,
+	getSettingsEntryFeatureState,
+} from '../use-more-features';
 import type { MyJetpackModule } from '../../../../types';
 import type { FeatureSelection } from '../use-feature-selection';
 
@@ -272,6 +276,44 @@ describe( 'MoreFeatures', () => {
 		expect( screen.getByText( sharing.name ) ).toBeInTheDocument();
 		expect( screen.queryByRole( 'heading', { name: sharing.name } ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'button', { name: /Learn more about/ } ) ).not.toBeInTheDocument();
+	} );
+
+	const analytics: MainFeatureSettingsEntry = {
+		slug: 'google-analytics',
+		name: 'Google Analytics',
+		description: 'Track your site with Google Analytics.',
+		status: 'inactive',
+	};
+	const planUpgrade = 'https://wordpress.com/setup/plan-upgrade?feature=google-analytics';
+
+	it.each( [
+		[ 'opens its panel where the plan includes it', analytics, 1, null ],
+		[
+			'sells the host\u2019s plans where the plan lacks it',
+			{ ...analytics, upgrade: { path: '', name: 'WordPress.com', url: planUpgrade } },
+			0,
+			planUpgrade,
+		],
+	] )( 'a settings entry %s', ( _name, entry, configureLinks, upgradeHref ) => {
+		setSiteEditor( { isBlockTheme: false } );
+
+		render(
+			<MemoryRouter initialEntries={ [ '/features?view=list' ] }>
+				<MoreFeatures
+					groups={ [ { label: 'Analytics', states: [ getSettingsEntryFeatureState( entry ) ] } ] }
+					selection={ selection }
+					jetpack="active"
+				/>
+			</MemoryRouter>
+		);
+
+		expect( screen.queryAllByRole( 'link', { name: 'Configure Google Analytics' } ) ).toHaveLength(
+			configureLinks
+		);
+		expect(
+			screen.queryByRole( 'link', { name: 'Upgrade to WordPress.com' } )?.getAttribute( 'href' ) ??
+				null
+		).toBe( upgradeHref );
 	} );
 
 	it( 'links to an active module\u2019s settings, and to nothing while it is off or switching', () => {

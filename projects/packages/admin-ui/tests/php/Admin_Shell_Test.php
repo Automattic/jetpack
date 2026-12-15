@@ -62,7 +62,7 @@ class Admin_Shell_Test extends TestCase {
 		remove_all_filters( 'host-page-wp-admin_boot_dependencies' );
 		remove_all_filters( 'guest-page-wp-admin_boot_dependencies' );
 		remove_all_filters( 'script_module_data_' . Admin_Shell::CLIENT_MODULE );
-		unset( $_GET[ Admin_Shell::DISABLE_QUERY_ARG ], $_GET['page'], $_REQUEST['nonce'], $GLOBALS['jetpack_shell_test_guest_page_routes_data'], $GLOBALS['jetpack_shell_test_missing_page_routes_data'], $GLOBALS['jetpack_shell_test_guest_page_wp_admin_routes'], $GLOBALS['hook_suffix'], $GLOBALS['admin_page_hooks'], $_REQUEST['action'], $_GET['member'], $GLOBALS['_parent_pages'], $GLOBALS['_registered_pages'], $GLOBALS['menu'], $GLOBALS['submenu'], $GLOBALS['wp_actions']['admin_menu'] );
+		unset( $_GET[ Admin_Shell::DISABLE_QUERY_ARG ], $_GET['page'], $_REQUEST['nonce'], $GLOBALS['jetpack_shell_test_guest_page_routes_data'], $GLOBALS['jetpack_shell_test_missing_page_routes_data'], $GLOBALS['jetpack_shell_test_guest_page_wp_admin_routes'], $GLOBALS['jetpack_shell_test_host_page_wp_admin_routes'], $GLOBALS['hook_suffix'], $GLOBALS['admin_page_hooks'], $_REQUEST['action'], $_GET['member'], $GLOBALS['_parent_pages'], $GLOBALS['_registered_pages'], $GLOBALS['menu'], $GLOBALS['submenu'], $GLOBALS['wp_actions']['admin_menu'] );
 		remove_all_actions( 'guest-page-wp-admin_init' );
 		wp_deregister_script_module( 'guest/bookings' );
 		remove_all_filters( 'wp_doing_ajax' );
@@ -84,13 +84,13 @@ class Admin_Shell_Test extends TestCase {
 	}
 
 	/**
-	 * The shell must ship off.
+	 * The shell must ship on.
 	 *
 	 * @return void
 	 */
-	public function test_flag_is_registered_off_by_default() {
-		$this->assertFalse( Feature_Flags::get( Admin_Shell::FLAG )['default'] ?? null );
-		$this->assertFalse( Admin_Shell::is_enabled() );
+	public function test_flag_is_registered_on_by_default() {
+		$this->assertTrue( Feature_Flags::get( Admin_Shell::FLAG )['default'] ?? null );
+		$this->assertTrue( Admin_Shell::is_enabled() );
 	}
 
 	/**
@@ -160,6 +160,7 @@ class Admin_Shell_Test extends TestCase {
 			'default_path' => '/responses',
 			'capability'   => 'edit_posts',
 			'handles'      => array( 'jetpack-forms-dashboard' ),
+			'data'         => '__return_empty_string',
 			'admin_menu'   => true,
 			'header'       => array(
 				'title'    => 'Forms',
@@ -172,6 +173,7 @@ class Admin_Shell_Test extends TestCase {
 			'default_path' => null,
 			'capability'   => 'manage_options',
 			'handles'      => array(),
+			'data'         => null,
 			'admin_menu'   => false,
 			'header'       => null,
 		);
@@ -239,6 +241,7 @@ class Admin_Shell_Test extends TestCase {
 			'handles holds non-text' => array( 'jetpack-forms', array( 'handles' => array( 1 ) ) + $valid ),
 			'empty capability'       => array( 'jetpack-forms', array( 'capability' => '' ) + $valid ),
 			'default_path not text'  => array( 'jetpack-forms', array( 'default_path' => 1 ) + $valid ),
+			'data not callable'      => array( 'jetpack-forms', array( 'data' => 'jetpack_no_such_function' ) + $valid ),
 		);
 	}
 
@@ -422,6 +425,14 @@ class Admin_Shell_Test extends TestCase {
 				return $deps;
 			}
 		);
+		$host_deps = static function ( $deps ) {
+			$deps[] = array(
+				'import' => 'dynamic',
+				'id'     => 'host/widgets/chart',
+			);
+			return $deps;
+		};
+		add_filter( 'host-page-wp-admin_boot_dependencies', $host_deps ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- wp-build names this hook.
 		$this->start_host_page(
 			static function () use ( $guest_enqueue, $init_enqueue ) {
 				add_action( 'admin_enqueue_scripts', $guest_enqueue );
@@ -452,6 +463,10 @@ class Admin_Shell_Test extends TestCase {
 			array(
 				array(
 					'import' => 'dynamic',
+					'id'     => 'host/widgets/chart',
+				),
+				array(
+					'import' => 'dynamic',
 					'id'     => '@jetpack/guest-init',
 				),
 				array(
@@ -476,6 +491,8 @@ class Admin_Shell_Test extends TestCase {
 		$config = apply_filters( 'script_module_data_' . Admin_Shell::CLIENT_MODULE, array() );
 		$this->assertSame( 'host-page', $config['host'] ?? null );
 		$this->assertSame( array( 'host-page', 'guest-page' ), array_keys( $config['members'] ?? array() ) );
+		$this->assertSame( array( 'guest/widgets/chart' ), $config['members']['guest-page']['modules'] ?? null );
+		$this->assertSame( array( 'host/widgets/chart' ), $config['members']['host-page']['modules'] ?? null, 'without the guest modules the shell added' );
 		$this->assertNotContains( 'guest/bookings', wp_script_modules()->get_queue(), 'the module its page init action enqueued waits for the guest' );
 		$this->assertSame( array( '@jetpack/guest-init', 'guest/bookings' ), $config['members']['guest-page']['initModules'] ?? null );
 		$this->assertSame(
@@ -488,6 +505,31 @@ class Admin_Shell_Test extends TestCase {
 			),
 			$config['members']['guest-page']['routes'] ?? null
 		);
+	}
+
+	/**
+	 * The host's routes reach the client, though its page init registers them after the shell sets up.
+	 *
+	 * @return void
+	 */
+	public function test_setup_sends_host_routes_registered_after_it() {
+		$this->start_host_page(
+			static function () {
+				$GLOBALS['jetpack_shell_test_guest_page_routes_data'] = array( array( 'path' => '/' ) );
+			}
+		);
+		Admin_Shell::setup();
+
+		$routes = array(
+			array(
+				'path'           => '/',
+				'content_module' => 'host/routes/home/content',
+			),
+		);
+		$GLOBALS['jetpack_shell_test_host_page_wp_admin_routes'] = $routes;
+
+		$config = apply_filters( 'script_module_data_' . Admin_Shell::CLIENT_MODULE, array() );
+		$this->assertSame( $routes, $config['members']['host-page']['routes'] ?? null );
 	}
 
 	/**
@@ -685,6 +727,29 @@ class Admin_Shell_Test extends TestCase {
 		$this->assertTrue( Admin_Shell::is_member_gate( 'guest-page', array( 'product' => 'guest-product' ), $nonce ) );
 		$this->assertFalse( Admin_Shell::is_member_gate( 'guest-page', array( 'product' => 'other-product' ), $nonce ), 'another gate' );
 		$this->assertFalse( Admin_Shell::is_member_gate( 'host-page', array( 'product' => 'guest-product' ), $nonce ), 'another member' );
+	}
+
+	/**
+	 * The turned-off tab title keeps what the site and its filters put around a page's name.
+	 *
+	 * @return void
+	 */
+	public function test_setup_sends_the_turned_off_tab_title() {
+		$this->start_host_page(
+			static function () {
+				$GLOBALS['jetpack_shell_test_guest_page_routes_data'] = array( array( 'path' => '/' ) );
+			}
+		);
+		$filter = static function ( $admin_title, $title ) {
+			return sprintf( 'Site &rsaquo; ' . $title );
+		};
+		add_filter( 'admin_title', $filter, 10, 2 );
+
+		Admin_Shell::setup();
+		remove_filter( 'admin_title', $filter );
+
+		$config = apply_filters( 'script_module_data_' . Admin_Shell::CLIENT_MODULE, array() );
+		$this->assertSame( 'Site › {{name}}', $config['featureOff']['tabTitle'] );
 	}
 
 	/**
@@ -1028,6 +1093,31 @@ class Admin_Shell_Test extends TestCase {
 	}
 
 	/**
+	 * A member's data script prints before the scripts that read it.
+	 *
+	 * @return void
+	 */
+	public function test_guest_assets_prints_the_members_data_first() {
+		$this->unhook_emoji_styles = remove_action( 'wp_print_styles', 'print_emoji_styles' );
+		wp_register_script( 'shell-test-guest', 'https://example.com/guest.js', array(), '1', true );
+		$this->start_host_page(
+			'__return_null',
+			'manage_options',
+			array( 'shell-test-guest' ),
+			array(
+				'data' => static function () {
+					return 'window.guestState = 1;';
+				},
+			)
+		);
+
+		$html = Admin_Shell::guest_assets( 'guest-page' );
+
+		$this->assertIsString( $html );
+		$this->assertMatchesRegularExpression( '/window\.guestState = 1;.*guest\.js/s', $html );
+	}
+
+	/**
 	 * Script module data the test guest passes.
 	 *
 	 * @return array
@@ -1062,6 +1152,119 @@ class Admin_Shell_Test extends TestCase {
 
 		$this->assertIsString( $html );
 		$this->assertMatchesRegularExpression( '/id="jetpack-script-data-js-before">[^<]*window\.JetpackScriptData = /', $html );
+	}
+
+	/**
+	 * What the host page printed, as its client config reports it, is left out of the guest's response.
+	 *
+	 * @return void
+	 */
+	public function test_guest_assets_leaves_out_what_the_host_printed() {
+		$this->unhook_emoji_styles = remove_action( 'wp_print_styles', 'print_emoji_styles' );
+		$register                  = static function () {
+			wp_register_script( 'shell-test-shared', 'https://example.com/shared.js', array(), '1', true );
+			wp_add_inline_script( 'shell-test-shared', 'var sharedState = 1;', 'before' );
+			wp_add_inline_script( 'shell-test-shared', 'sharedSetup();' );
+			wp_localize_script( 'shell-test-shared', 'sharedL10n', array( 'save' => 'Save' ) );
+			wp_register_script( 'shell-test-guest', 'https://example.com/guest.js', array( 'shell-test-shared' ), '1', true );
+			wp_localize_script( 'shell-test-guest', 'guestL10n', array( 'save' => 'Save' ) );
+			wp_add_inline_script( 'shell-test-guest', 'var sharedState = 1;', 'before' );
+			wp_add_inline_script( 'shell-test-guest', 'var guestOnly = 1;', 'before' );
+			wp_add_inline_script( 'shell-test-guest', 'sharedSetup();' );
+		};
+		$this->start_host_page(
+			static function () {
+				$GLOBALS['jetpack_shell_test_guest_page_routes_data'] = array( array( 'path' => '/' ) );
+			},
+			'manage_options',
+			array( 'shell-test-guest' )
+		);
+		Admin_Shell::setup();
+		$register();
+		wp_scripts()->done = array( 'shell-test-shared' );
+		apply_filters(
+			Admin_Shell::SCRIPT_DATA_FILTER,
+			array(
+				'site'       => array( 'id' => 1 ),
+				'newsletter' => array( 'on' => false ),
+			)
+		);
+		$config  = apply_filters( 'script_module_data_' . Admin_Shell::CLIENT_MODULE, array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Core's filter.
+		$printed = json_decode( (string) wp_json_encode( $config['printed'], JSON_UNESCAPED_SLASHES ), true );
+
+		// The guest endpoint is a request of its own.
+		$GLOBALS['wp_scripts'] = null;
+		unset( $_GET['page'] );
+		$register();
+		$this->add_action(
+			'admin_print_scripts',
+			static function () {
+				$data = apply_filters(
+					Admin_Shell::SCRIPT_DATA_FILTER,
+					array(
+						'site'       => array( 'id' => 1 ),
+						'newsletter' => array( 'on' => true ),
+					)
+				);
+				wp_add_inline_script( 'shell-test-guest', 'window.JetpackScriptData = ' . wp_json_encode( $data, JSON_UNESCAPED_SLASHES ) . ';', 'before' );
+			},
+			1
+		);
+		$html = Admin_Shell::guest_assets( 'guest-page', $printed );
+
+		$this->assertIsString( $html );
+		$this->assertStringContainsString( 'window.JetpackScriptData = {"newsletter":{"on":true}};', $html, 'only the script data keys that differ from the host' );
+		$this->assertStringNotContainsString( 'sharedState', $html, 'data the host printed before a script, on any handle' );
+		$this->assertStringNotContainsString( 'sharedL10n', $html, 'localized data the host printed' );
+		$this->assertStringContainsString( 'var guestL10n = ', $html );
+		$this->assertStringContainsString( 'var guestOnly = 1;', $html );
+		$this->assertSame( 1, substr_count( $html, 'sharedSetup();' ), 'data printed after a script is skipped only on the handle the host printed it on' );
+		$this->assertMatchesRegularExpression( '/id="shell-test-guest-js-after">\s*sharedSetup\(\);/', $html );
+	}
+
+	/**
+	 * Data provider for test_printed_on_host_keeps_only_hashes.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_printed_requests() {
+		$empty = array(
+			'scriptData' => array(),
+			'inline'     => array(),
+		);
+		return array(
+			'not JSON'      => array( '{', $empty ),
+			'wrong shapes'  => array( '{"scriptData":"x","inline":{"a":1}}', $empty ),
+			'mixed entries' => array(
+				'{"scriptData":{"site":"0123456789ab","user":"0123","seo":["0123456789ab"]},"inline":["0123456789ab","0123456789AB",1]}',
+				array(
+					'scriptData' => array( 'site' => '0123456789ab' ),
+					'inline'     => array( '0123456789ab' ),
+				),
+			),
+		);
+	}
+
+	/**
+	 * What the client sends as the host's printed data keeps only well-formed hashes, whatever it holds.
+	 *
+	 * @dataProvider provide_printed_requests
+	 * @param string $json     Request value.
+	 * @param array  $expected Parsed value.
+	 * @return void
+	 */
+	#[DataProvider( 'provide_printed_requests' )]
+	public function test_printed_on_host_keeps_only_hashes( $json, $expected ) {
+		$parse = \Closure::bind(
+			static function ( $json ) {
+				// @phan-suppress-next-line PhanAccessMethodPrivate -- Bound to Admin_Shell's scope.
+				return Admin_Shell::printed_on_host( $json );
+			},
+			null,
+			Admin_Shell::class
+		);
+
+		$this->assertSame( $expected, $parse( $json ) );
 	}
 
 	/**
@@ -1136,7 +1339,10 @@ class Admin_Shell_Test extends TestCase {
 		);
 		$this->add_members(
 			array(
-				'host-page'  => array( 'build_page' => 'host-page' ) + self::valid_member(),
+				'host-page'  => array(
+					'build_prefix' => 'jetpack_shell_test',
+					'build_page'   => 'host-page',
+				) + self::valid_member(),
 				'guest-page' => array(
 					'build_prefix' => 'jetpack_shell_test',
 					'build_page'   => 'guest-page',

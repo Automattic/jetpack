@@ -19,6 +19,10 @@ const suggestionMap: { [ key: string ]: string } = {
 		"We noticed you've recently updated a plugin that may affect your site's HTML/CSS structure.",
 		'jetpack-boost'
 	),
+	styles_saved: __(
+		"We noticed you've recently updated your site's styles, which may affect its HTML/CSS structure.",
+		'jetpack-boost'
+	),
 	cornerstone_page_saved: __( 'A Cornerstone Page was updated.', 'jetpack-boost' ),
 	cornerstone_pages_list_updated: __(
 		'The list of Cornerstone Pages was updated.',

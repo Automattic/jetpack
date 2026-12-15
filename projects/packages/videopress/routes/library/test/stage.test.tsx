@@ -9,6 +9,10 @@ import type { LibraryItem } from '../../../src/dashboard/types/library';
 import type { View } from '@wordpress/dataviews';
 import type { ReactNode } from 'react';
 
+jest.mock( '../../../src/dashboard/hooks/use-available-license-count', () => ( {
+	useAvailableLicenseCount: () => 0,
+} ) );
+
 jest.mock( '@automattic/jetpack-analytics', () => ( {
 	__esModule: true,
 	default: { tracks: { recordEvent: jest.fn() } },
@@ -332,6 +336,16 @@ describe( 'library stage empty state', () => {
 
 		// The dropzone's copy follows `allowMultiple`, which follows the plan.
 		expect( screen.getByText( 'Drag and drop your video here' ) ).toBeInTheDocument();
+	} );
+
+	it( 'offers a multi-file picker on a free tier that hosts several videos', () => {
+		mockLibraryTotal = 0;
+		mockFreeTier = { isAtLimit: false, isFree: true, isUnlimited: false, videoCount: 0, limit: 5 };
+
+		render( <Stage /> );
+
+		expect( screen.getByText( 'Drag and drop your videos here' ) ).toBeInTheDocument();
+		expect( screen.queryByText( /^Add one video\./ ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'attributes the at-limit library notice to the library', async () => {

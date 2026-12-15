@@ -6,10 +6,14 @@ test.describe( 'Auto refresh of speed scores', () => {
 		const page = await browser.newPage( playwrightConfig.use );
 		await boostUtils.resetEnvironment();
 		await boostUtils.connectIfNeeded( page );
-		await boostUtils.unMockSpeedScore();
+		await boostUtils.mockSpeedScore();
 
 		await boostUtils.deactivateBoostModule( [ 'critical_css', 'render_blocking_js' ] );
 		await page.close();
+	} );
+
+	test.afterAll( async ( { boostUtils } ) => {
+		await boostUtils.unMockSpeedScore();
 	} );
 
 	[ 'render_blocking_js' ].forEach( moduleSlug => {

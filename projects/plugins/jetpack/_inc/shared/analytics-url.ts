@@ -56,7 +56,7 @@ type AnalyticsPostSection = 'traffic' | 'email-opens' | 'email-clicks';
  * Where to go, not how the URL is spelled.
  *
  * Only the three views Jetpack links to are modelled; the dashboard also serves
- * `/reports/$report` and `/video/$videoId`. Deliberately absent: the site and
+ * `/reports/$report` and `/report/$kind/$id`. Deliberately absent: the site and
  * blog identifiers, resolved from script data so callers need not thread them
  * through props.
  */
@@ -200,7 +200,7 @@ function analyticsRoute( view: AnalyticsView, timezone: string ): string | null 
 		return '/settings';
 	}
 
-	const path = view.view === 'dashboard' ? '/' : view.id > 0 && `/post/${ view.id }`;
+	const path = view.view === 'dashboard' ? '/' : view.id > 0 && `/report/post/${ view.id }`;
 	if ( ! path ) {
 		return null;
 	}

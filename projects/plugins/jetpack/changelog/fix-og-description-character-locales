@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Open Graph: Avoid leaving a partial HTML entity at the end of a shortened og:description in languages such as Japanese.

@@ -38,7 +38,7 @@ const ICONS: Record< string, ReactElement > = {
 	backup: cloud,
 	advertising: blaze,
 	forms,
-	earn: currencyDollar,
+	monetize: currencyDollar,
 	newsletter,
 	podcast: audio,
 	protect: scan,

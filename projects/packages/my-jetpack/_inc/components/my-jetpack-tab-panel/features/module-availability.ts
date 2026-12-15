@@ -20,6 +20,15 @@ export function getOverrideReason( override: 'active' | 'inactive' ) {
 }
 
 /**
+ * Why a control the plan locks is disabled.
+ *
+ * @return The note shown beside the disabled control.
+ */
+export function getPlanLockedReason() {
+	return __( 'Not included in your plan', 'jetpack-my-jetpack' );
+}
+
+/**
  * Check whether the site owner can toggle a module, and why not when they can't.
  *
  * @param {MyJetpackModule} $module - The module to check.
@@ -63,6 +72,17 @@ export function getModuleStatus( $module: MyJetpackModule ) {
  */
 export function getModuleAvailability( $module: MyJetpackModule ) {
 	return getModuleStatus( { ...$module, override: false } );
+}
+
+/**
+ * Whether the plan is what stops the module: it is unavailable, but not for multisite, and no host forces it.
+ *
+ * @param $module - The module, once a missing connection or account is ruled out, which also makes it unavailable.
+ * @return True when the module can't run on the plan.
+ */
+export function isModulePlanLocked( $module: MyJetpackModule ): boolean {
+	const { isAvailable, isMultisiteBlocked } = getModuleAvailability( $module );
+	return ! isAvailable && ! isMultisiteBlocked && ! $module.override;
 }
 
 /**

@@ -4,6 +4,7 @@
  */
 import {
 	bootFor,
+	importMap,
 	isolateRouters,
 	loadPage,
 	notifyRouters,
@@ -21,6 +22,8 @@ import { debugEnabled, log, stopwatch } from './debug';
 import { checkFeature, showFeatureOff } from './feature';
 import { applyGuestAssets } from './guest-assets';
 import { configureHeaders, rememberHeader, removeHeader, showHeader } from './header';
+import { removeLoader, showLoader } from './loader';
+import { moduleOwners, trackNotices } from './notices';
 import { closeDialogsOf, closeOverlayAround, showOverlaysOf, trackOverlays } from './overlays';
 
 const CONFIG_ID = 'wp-script-module-data-@automattic/jetpack-admin-shell';
@@ -71,6 +74,7 @@ const start = ( {
 	maxLiveApps,
 	featureUrl,
 	featureOff,
+	printed,
 } ) => {
 	const hostEl = document.getElementById( members[ host ].mountId );
 	if ( ! hostEl ) {
@@ -80,17 +84,29 @@ const start = ( {
 	members[ host ].adminTitle = document.title;
 	configureHeaders( headerStorageKey, members );
 	trackViewTransitions();
-	// A member declares the header of the view its bare menu link opens; other views only get its title.
-	const showHeaderAt = ( slug, el, url ) => {
+	/*
+	 * Stand in for a page until it renders: the loader, and the header it declares for the view its bare
+	 * menu link opens, or else just its title. Returns what takes both down.
+	 */
+	const showStandIn = ( slug, el, url ) => {
 		const { header, defaultPath, title } = members[ slug ];
+		const removeLoaderOf = showLoader( slug, el, menuLabel( slug ) ?? title );
 		if ( header === false ) {
 			log( 'header', `${ slug } opts out of the stand-in header` );
-			return () => {};
+			return removeLoaderOf;
 		}
 		const path = new URL( url, location.href ).searchParams.get( 'p' ) ?? '/';
 		const landing = [ '/', defaultPath ].includes( path );
 		const heading = header?.title ?? menuLabel( slug ) ?? title;
-		return showHeader( slug, el, heading, landing ? header : null );
+		const removeHeaderOf = showHeader( slug, el, heading, landing ? header : null );
+		return () => {
+			removeLoaderOf();
+			removeHeaderOf();
+		};
+	};
+	const removeStandInOf = slug => {
+		removeLoader( slug );
+		removeHeader( slug );
 	};
 
 	log(
@@ -198,7 +214,7 @@ const start = ( {
 		const preloaded = preloadModules( [ ...members[ slug ].initModules, ...modules ] );
 		warm[ slug ] = ( async () => {
 			let step = stopwatch();
-			const added = await applyGuestAssets( guestAssetsUrl, slug );
+			const added = await applyGuestAssets( guestAssetsUrl, slug, printed );
 			await preloaded;
 			log( 'prewarm', `${ slug }: page data fetched and applied in ${ step() }`, added );
 			return oneAtATime( async () => {
@@ -299,7 +315,7 @@ const start = ( {
 			return;
 		}
 		apps.get( slug )?.place( false );
-		removeHeader( slug );
+		removeStandInOf( slug );
 		offPanels.set(
 			slug,
 			showFeatureOff( {
@@ -313,6 +329,21 @@ const start = ( {
 				card,
 			} )
 		);
+		if ( visible === slug ) {
+			document.title = offTitleOf( slug );
+		}
+	};
+	// The tab title while the panel is up: its heading, where admin titles put the page's name.
+	const offTitleOf = slug => {
+		const heading = offPanels.get( slug )?.querySelector( 'h1' )?.textContent.trim();
+		if ( ! heading ) {
+			return members[ slug ].adminTitle ?? '';
+		}
+		const tabTitle = featureOff.tabTitle ?? '';
+		// An `admin_title` filter can drop the page's name, and the placeholder with it.
+		return tabTitle.includes( '{{name}}' )
+			? tabTitle.replace( '{{name}}', () => heading )
+			: heading;
 	};
 	const hideOff = slug => {
 		offPanels.get( slug )?.remove();
@@ -341,13 +372,13 @@ const start = ( {
 			apps.delete( slug );
 			el.remove();
 		};
-		const removeStandIn = showHeaderAt( slug, el, url );
+		showStandIn( slug, el, url );
 
 		try {
 			// After the check, so a page whose feature is off downloads nothing.
 			if ( ! ( await featureOf( slug ) ).on ) {
 				log( 'switch', `${ slug }: its feature is off, not booting it` );
-				removeStandIn();
+				removeStandInOf( slug );
 				discard();
 				return;
 			}
@@ -357,7 +388,7 @@ const start = ( {
 			if ( visible !== slug ) {
 				// Left before it could boot; it boots on the next visit, at that visit's URL.
 				log( 'switch', `${ slug }: left before it booted` );
-				removeStandIn();
+				removeStandInOf( slug );
 				discard();
 				return;
 			}
@@ -374,12 +405,21 @@ const start = ( {
 			discard();
 			throw error;
 		} finally {
-			removeStandIn();
+			removeStandInOf( slug );
 			gate.mounted( slug );
 		}
 		markReady( app );
 	};
 
+	let noticesOf = null;
+	const moduleOwner = moduleOwners( members, importMap() );
+	// A page that isn't loaded here can't have made anything.
+	const ownerOf = url => {
+		const slug = moduleOwner( url );
+		return apps.has( slug ) ? slug : null;
+	};
+	// Started late if the page had no notices store yet: a guest's assets can bring it.
+	const trackedNotices = () => ( noticesOf ??= trackNotices( () => visible, ownerOf ) );
 	let switches = 0;
 	const show = async ( url, { push, via } ) => {
 		const slug = pageOf( url );
@@ -424,7 +464,7 @@ const start = ( {
 			lastUrl[ slug ] = url;
 		}
 		if ( apps.get( previous )?.state === 'loading' ) {
-			removeHeader( previous );
+			removeStandInOf( previous );
 		}
 		apps.get( previous )?.place( false );
 		// The panel never showed the page, so taking it down doesn't hide the page either.
@@ -436,6 +476,7 @@ const start = ( {
 		hiddenAt[ previous ] ??= Date.now();
 		const dialogsClosed = closeDialogsOf( previous );
 		showOverlaysOf( slug );
+		trackedNotices()?.hide( previous );
 		if ( ! leavesPanel ) {
 			emit( 'page-hidden', {
 				page: previous,
@@ -455,6 +496,10 @@ const start = ( {
 			if ( app ) {
 				log( 'switch', `${ slug } is already booted, showing it` );
 				app.place( true );
+				// Not the host's: one that never rendered stays `loading`, and nothing would take it down.
+				if ( app.state === 'loading' && slug !== host ) {
+					showStandIn( slug, app.el, url );
+				}
 				window.scrollTo( 0, scrollOf[ slug ] ?? 0 );
 				// On Back/Forward the browser's own popstate reaches the app; a second one would re-navigate.
 				if ( push ) {
@@ -466,25 +511,55 @@ const start = ( {
 				await bootGuest( slug, url );
 			}
 			// A booted page shows at once, as it usually is still on; swapped for the panel if not.
-			const { on, card } = await featureOf( slug );
-			if ( ! on && visible === slug ) {
-				showOff( slug, card );
-			}
+			const checked = featureOf( slug ).then( ( { on, card } ) => {
+				if ( ! on && visible === slug ) {
+					showOff( slug, card );
+				}
+			} );
+			// Awaited below, where a failure falls back to a page load; until then it isn't unhandled.
+			checked.catch( () => {} );
 			// Focus and speech inside a closing modal's `aria-hidden` would go unheard.
 			await dialogsClosed;
 			// A later switch, even back to this page, takes over its focus and announcement.
-			const current = thisSwitch === switches;
-			if ( current && offPanels.has( slug ) ) {
-				offPanels.get( slug ).querySelector( 'h1' )?.focus( { preventScroll: true } );
+			const isCurrent = () => thisSwitch === switches;
+			// Not held for the check, unless the last one said off: if it says off, focus moves on to the panel.
+			let announced = false;
+			if (
+				isCurrent() &&
+				onScreen( slug ) &&
+				! knownOff.has( slug ) &&
+				apps.get( slug )?.state === 'visible'
+			) {
+				apps.get( slug ).focusHeading();
 				announcePage( members[ slug ].adminTitle );
+				announced = true;
+			}
+			// eslint-disable-next-line @wordpress/no-global-active-element -- The shell owns the whole document.
+			const focusedBefore = document.activeElement;
+			await checked;
+			const current = isCurrent();
+			if ( current && offPanels.has( slug ) ) {
+				const heading = offPanels.get( slug ).querySelector( 'h1' );
+				// eslint-disable-next-line @wordpress/no-global-active-element -- The shell owns the whole document.
+				const at = document.activeElement;
+				// Not away from the admin menu or admin bar if the user went there during the wait above.
+				if ( at === focusedBefore || ! at?.closest?.( '#adminmenu, #wpadminbar' ) ) {
+					heading?.focus( { preventScroll: true } );
+				}
+				// If the page's title was already spoken, say only what replaced it.
+				announcePage( ( announced && heading?.textContent.trim() ) || offTitleOf( slug ) );
 			} else if ( current && apps.get( slug )?.state === 'visible' ) {
 				log(
 					'switch',
 					`${ slug } on screen ${ elapsed() } after the switch started`,
 					location.search
 				);
-				apps.get( slug ).focusHeading();
-				announcePage( members[ slug ].adminTitle );
+				if ( ! announced ) {
+					apps.get( slug ).focusHeading();
+					announcePage( members[ slug ].adminTitle );
+				}
+				// Not before: the check may put the turned-off panel up instead.
+				trackedNotices()?.show( slug );
 				const hiddenFor = app ? Math.max( 0, Date.now() - ( hiddenAt[ slug ] ?? Date.now() ) ) : 0;
 				delete hiddenAt[ slug ];
 				emit( 'page-shown', {
@@ -497,6 +572,9 @@ const start = ( {
 					stale: hiddenFor >= STALE_AFTER,
 					url: location.href,
 				} );
+			} else if ( onScreen( slug ) && apps.get( slug )?.state === 'visible' ) {
+				// The user left and came back while this switch was booting the page: the later one found it loading.
+				trackedNotices()?.show( slug );
 			}
 		} catch ( error ) {
 			// eslint-disable-next-line no-console -- Shown when a switch falls back to a page load.
@@ -631,12 +709,14 @@ const start = ( {
 
 	// The host boots on DOMContentLoaded, after this module runs, so its routers are tagged too.
 	trackOverlays( () => visible );
+	trackedNotices();
 	const hostApp = createApp( host, hostEl );
 	apps.set( host, hostApp );
-	const removeHostHeader = showHeaderAt( host, hostEl, location.href );
+	const removeHostStandIn = showStandIn( host, hostEl, location.href );
 	// The page load already said its feature is off, and sent the card with the config.
 	if ( members[ host ].featureOn === false ) {
 		hiddenAt[ host ] = Date.now();
+		knownOff.add( host );
 		showOff( host, members[ host ].featureCard ?? '' );
 	}
 	gate.mount( host );
@@ -644,9 +724,11 @@ const start = ( {
 	whenRendered( hostEl, 30000 )
 		.then( () => {
 			log( 'host', `${ host } rendered its first route` );
-			removeHostHeader();
+			removeHostStandIn();
 			markReady( hostApp );
 			if ( onScreen( host ) ) {
+				// The user may have left and come back before it rendered.
+				trackedNotices()?.show( host );
 				emit( 'page-shown', {
 					page: host,
 					previous: null,
@@ -659,7 +741,7 @@ const start = ( {
 			}
 		} )
 		.catch( error => {
-			removeHostHeader();
+			removeHostStandIn();
 			log( 'host', `${ host } did not render`, error );
 		} )
 		.finally( () => gate.mounted( host ) );

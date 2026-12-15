@@ -97,7 +97,13 @@ function resolveRowAction(
 	onDrillDown?: ( row: TopPostRow ) => void
 ): LeaderboardRowActionWithTrailing {
 	if ( ! row.children?.length ) {
-		return { kind: 'postLink', id: row.postId, href: row.href, search: detailSearch };
+		return {
+			kind: 'postLink',
+			id: row.postId,
+			href: row.href,
+			postType: row.type,
+			search: detailSearch,
+		};
 	}
 
 	if ( ! onDrillDown ) {
@@ -266,7 +272,7 @@ function TopPostsReport() {
 		section: 'posts-pages',
 		csv: {
 			exporter: postsPagesCsvExporter,
-			status: { isLoading, isFetching, isError: primary.isError },
+			status: { isLoading, isError: primary.isError },
 			rowCount: rows.length,
 		},
 	} );
@@ -414,7 +420,7 @@ function ArchivesReport() {
 		section: 'archives',
 		csv: {
 			exporter: archivesCsvExporter,
-			status: { isLoading, isFetching, isError: primary.isError },
+			status: { isLoading, isError: primary.isError },
 			rowCount: rows.length,
 		},
 	} );

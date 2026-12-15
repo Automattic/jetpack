@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Page Cache: Rebuild the cache when a template, template part, or Global Styles post is permanently deleted.

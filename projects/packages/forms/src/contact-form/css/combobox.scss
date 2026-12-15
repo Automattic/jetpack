@@ -1,3 +1,5 @@
+@use "../../blocks/shared/styles/visually-hidden" as *;
+
 // Custom Combobox Styles for Country Selector
 .jetpack-custom-combobox {
 	letter-spacing: normal; // don't let input attributes rule over this
@@ -67,6 +69,11 @@
 
 		.jetpack-combobox-selected {
 			white-space: nowrap;
+		}
+
+		.jetpack-combobox-visually-hidden {
+
+			@extend %visually-hidden;
 		}
 	}
 

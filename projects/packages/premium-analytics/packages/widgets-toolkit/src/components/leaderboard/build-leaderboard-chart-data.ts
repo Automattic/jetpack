@@ -5,6 +5,7 @@ import {
 	buildLeaderboardRow,
 	type LeaderboardRowAction,
 } from '../chart-leaderboard/leaderboard-row';
+import type { ListMetric } from '../../helpers/list-metrics';
 import type { LeaderboardChartData } from '../chart-leaderboard/leaderboard-chart';
 import type { LeaderboardRowMedia } from '../chart-leaderboard/leaderboard-label';
 import type { LeaderboardVariant } from '../chart-leaderboard/leaderboard-variant';
@@ -47,14 +48,24 @@ export type LeaderboardRowInput = {
 	 */
 	previousValue?: number;
 	/**
+	 * Further figures, each drawn in its column when the leaderboard's `columns.figures` names
+	 * the metric, e.g. the requests blocked beside the requests served.
+	 */
+	figures?: Partial< Record< ListMetric, { value: number; previousValue?: number } > >;
+	/**
 	 * Media before the label. Defaults to none.
 	 */
 	media?: LeaderboardRowMedia;
 	/**
 	 * What selecting the row does. Defaults to nothing. A row with children drills down
-	 * into them instead, when the leaderboard has a `drillDown`.
+	 * into them instead, when the leaderboard has a `drillDown`; a `static` link stays on its label.
 	 */
 	action?: LeaderboardRowInputAction;
+	/**
+	 * Heading over its children once opened, e.g. "Bots" under "Companies". Omit to keep
+	 * the top-level heading.
+	 */
+	childrenLabel?: string;
 	/**
 	 * Rows one level down, shown when the row is selected.
 	 */
@@ -63,6 +74,11 @@ export type LeaderboardRowInput = {
 	 * Whether the children carry comparison values.
 	 */
 	childrenHaveComparison?: boolean;
+	/**
+	 * Keeps the row when others are folded for lack of room, after them, unless keeping it would
+	 * leave no other row, when it folds in too.
+	 */
+	pinned?: 'end';
 };
 
 /**
@@ -106,11 +122,15 @@ function resolveAction(
 	detailSearch: Record< string, unknown >,
 	drillDown: LeaderboardDrillDownOptions | undefined
 ): LeaderboardRowAction {
-	// Children win over a link: a chart row cannot be a button and hold a link at once.
+	// Children win over an href: a chart row cannot be a button and hold a link at once. A
+	// dashboard page link stays, on the label beside the row button.
 	if ( drillDown && row.children?.length ) {
+		const link = row.action?.kind === 'static' ? row.action.link : undefined;
+
 		return {
 			kind: 'drillDown',
 			onClick: () => drillDown.onSelect( row ),
+			...( link ? { link } : {} ),
 			ariaLabel: drillDown.rowAriaLabel( row ),
 		};
 	}
@@ -153,5 +173,7 @@ export function buildLeaderboardChartData(
 		} ),
 		currentValue: row.value,
 		previousValue: row.previousValue,
+		figures: row.figures,
+		pinned: row.pinned,
 	} ) );
 }

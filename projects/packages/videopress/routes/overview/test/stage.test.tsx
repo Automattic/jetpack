@@ -5,6 +5,10 @@ import { stage as Stage } from '../stage';
 import type { FreeTierState } from '../../../src/dashboard/hooks/use-free-tier';
 import type { ReactNode } from 'react';
 
+jest.mock( '../../../src/dashboard/hooks/use-available-license-count', () => ( {
+	useAvailableLicenseCount: () => 0,
+} ) );
+
 jest.mock( '../../../src/dashboard/components/dashboard-layout', () => ( {
 	__esModule: true,
 	default: ( { children }: { children?: ReactNode } ) => <div>{ children }</div>,
@@ -72,8 +76,9 @@ const freeTierState = ( overrides: Partial< FreeTierState > = {} ): FreeTierStat
 } );
 
 const FREE_PLAN_COPY =
-	'You’re on the free plan, which allows 1 video upload. Upgrade for more storage and unlimited uploads.';
-const AT_LIMIT_COPY = 'You’ve reached the free plan’s 1-video limit. Upgrade to upload more.';
+	'You’re on the free plan, which includes 5 videos. Delete one to open a slot, or upgrade for more storage and unlimited uploads.';
+const AT_LIMIT_COPY =
+	'You’ve reached the free plan’s 5-video limit. Delete a video or upgrade to upload more.';
 
 describe( 'Overview stage', () => {
 	beforeEach( () => {

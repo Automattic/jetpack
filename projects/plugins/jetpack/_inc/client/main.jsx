@@ -19,7 +19,11 @@ import SettingsAdminPage from 'components/settings-admin-page';
 import SettingsNavTabs from 'components/settings-nav-tabs';
 import Tracker from 'components/tracker';
 import analytics from 'lib/analytics';
-import { getAdsSettingsUrl, isSettingsConsolidationEnabled } from 'lib/settings-consolidation';
+import {
+	getAdsSettingsUrl,
+	isMovedOut,
+	isSettingsConsolidationEnabled,
+} from 'lib/settings-consolidation';
 import { openProtectSettings } from 'security/protect-page';
 import SearchableSettings from 'settings/index.jsx';
 import {
@@ -284,6 +288,15 @@ export class Main extends Component {
 					window.location.replace( getAdsSettingsUrl() );
 					break;
 				}
+				// Without its tab the route would open an empty page.
+				if (
+					'/earn' === route &&
+					this.props.remainingTabs &&
+					! this.props.remainingTabs.includes( 'earn' )
+				) {
+					window.location.replace( getAdminUrl( 'admin.php?page=my-jetpack#/features' ) );
+					break;
+				}
 			// Falls through.
 			case '/performance':
 				// The Performance tab is gone once settings move out.
@@ -310,7 +323,11 @@ export class Main extends Component {
 				// Once settings move out, the Reader's only setting is its switch in Features.
 				if ( '/reader' === route && isSettingsConsolidationEnabled() ) {
 					window.location.replace(
-						getAdminUrl( 'admin.php?page=my-jetpack#/features?search=reader' )
+						getAdminUrl(
+							isMovedOut( 'wpcom-reader' )
+								? 'admin.php?page=my-jetpack#/features'
+								: 'admin.php?page=my-jetpack#/features?search=reader'
+						)
 					);
 					break;
 				}

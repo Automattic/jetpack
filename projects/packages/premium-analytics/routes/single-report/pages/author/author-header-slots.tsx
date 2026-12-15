@@ -14,7 +14,7 @@ import { DETAIL_HEADER_GLYPH_SIZE } from '../../detail-header';
 import placeholders from '../../detail-header.module.scss';
 import styles from './author-header-slots.module.scss';
 import type { AuthorSummary } from './use-author-summary';
-import type { HeaderContext, SingleReportHeaderSlots } from '../adapter';
+import type { HeaderContext, ReportPageHeaderSlots } from '../../../components';
 
 /**
  * The author's avatar. Gravatar URLs can 404 for a deleted account, so a
@@ -85,7 +85,7 @@ export function authorSubtitle(
 export function authorHeaderSlots(
 	summary: AuthorSummary,
 	{ title }: HeaderContext
-): SingleReportHeaderSlots {
+): ReportPageHeaderSlots {
 	const glyph = <Icon icon={ postAuthor } size={ DETAIL_HEADER_GLYPH_SIZE } />;
 
 	if ( summary.isLoading ) {
@@ -115,7 +115,7 @@ export function authorHeaderSlots(
 
 	// The post count resolves on its own; the writing-since month stands without it.
 	const postCount = summary.isPostsLoading || summary.isPostsError ? undefined : summary.postCount;
-	let subTitle: SingleReportHeaderSlots[ 'subTitle' ] = authorSubtitle(
+	let subTitle: ReportPageHeaderSlots[ 'subTitle' ] = authorSubtitle(
 		postCount,
 		summary.firstPublishedDate
 	);

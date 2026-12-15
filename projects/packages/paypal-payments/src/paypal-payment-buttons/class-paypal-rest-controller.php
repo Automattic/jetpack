@@ -1208,7 +1208,7 @@ class PayPal_REST_Controller {
 				break;
 			case 'UNSUPPORTED_FORMAT':
 				/* translators: %s: file name */
-				$message = __( 'PayPal does not accept the format of %s. Use a JPEG, PNG, BMP or TIFF image.', 'jetpack-paypal-payments' );
+				$message = __( 'PayPal does not accept the format of %s. Use a JPEG, PNG or BMP image.', 'jetpack-paypal-payments' );
 				break;
 			case 'FILE_TOO_LARGE':
 				/* translators: %s: file name */
@@ -1330,8 +1330,17 @@ class PayPal_REST_Controller {
 			$attributes['productId'] = $first_item['product_id'];
 		}
 
+		if ( ! empty( $first_item['adjustable_quantity'] ) && is_array( $first_item['adjustable_quantity'] ) ) {
+			$attributes['adjustableQuantity'] = true;
+			$attributes['maxQuantity']        = $first_item['adjustable_quantity']['maximum'] ?? null;
+		}
+
 		if ( ! empty( $first_item['description'] ) ) {
 			$attributes['productDescription'] = $first_item['description'];
+		}
+
+		if ( ! empty( $first_item['customer_notes'] ) && is_array( $first_item['customer_notes'] ) ) {
+			$attributes['customerNotes'] = $first_item['customer_notes'];
 		}
 
 		$return_url = $request->get_param( 'return_url' );

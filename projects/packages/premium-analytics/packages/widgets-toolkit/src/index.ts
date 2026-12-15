@@ -15,6 +15,8 @@ export {
 	MetricWithComparison,
 	ComparativeLineChart,
 	type ComparativeLineChartSeries,
+	StackedAreaChart,
+	type StackedAreaSeries,
 	ComparativeBarChart,
 	type ComparativeBarChartProps,
 	type ComparativeBarChartSeries,
@@ -100,6 +102,8 @@ export {
 	type PostDetailLinkProps,
 	AuthorDetailLink,
 	authorDetailLinkProps,
+	AiCompanyDetailLink,
+	aiCompanyDetailLinkProps,
 	HighlightField,
 	HighlightGroup,
 	type HighlightFieldProps,
@@ -136,6 +140,9 @@ export {
 	LockedWidget,
 	PageNotice,
 	type PageNoticeProps,
+	PromoCard,
+	PromoCta,
+	type PromoRenderProps,
 	StatsOptionsMenu,
 	ResetLayoutAction,
 	type ResetLayoutActionProps,
@@ -191,6 +198,7 @@ export {
 	SkeletonRoot,
 	type SkeletonRootProps,
 } from './components';
+export { SeriesIndicator } from './components/chart-tooltip';
 
 /**
  * Report CSV exports
@@ -200,10 +208,14 @@ export {
 	aggregateClickRows,
 	aggregateSearchTermRows,
 	aggregateUtmRows,
+	AI_PAGES_REPORT_ROW_LIMIT,
+	aiCompaniesCsvExporter,
+	aiPagesCsvExporter,
 	annualInsightsCsvExporter,
 	archivesCsvExporter,
 	authorPostsCsvExporter,
 	authorsCsvExporter,
+	buildAiPageRecords,
 	buildArchiveRows,
 	buildLocationRows,
 	clicksCsvExporter,
@@ -212,7 +224,10 @@ export {
 	EMAILS_REPORT_ROW_LIMIT,
 	emailsCsvExporter,
 	fileDownloadsCsvExporter,
+	flattenAiCompanyRows,
 	flattenReferrerRows,
+	getAiBotLabel,
+	getAiCompanyLabel,
 	getArchiveGroupLabel,
 	getArchiveTypeLabel,
 	getAuthorName,
@@ -226,6 +241,8 @@ export {
 	getPostsReportQueryParams,
 	getReferrerSpamDomain,
 	getSummarizedReportQueryParams,
+	getTagColumnLabel,
+	getTagsReportSection,
 	getUtmDimensionLabel,
 	getUtmReportQueryParams,
 	getUtmReportSection,
@@ -237,10 +254,14 @@ export {
 	searchTermsCsvExporter,
 	supportsLocationsCountryFilter,
 	TAGS_REPORT_ROW_LIMIT,
+	TAGS_TERM_TYPES,
 	tagsCsvExporter,
+	tagsCsvExportersByType,
 	toCommentRows,
 	utmCsvExporters,
 	videosCsvExporter,
+	type AiCompanyRecord,
+	type AiPageRecord,
 	type ArchiveRow,
 	type AuthorRow,
 	type ClickRow,
@@ -249,6 +270,7 @@ export {
 	type LocationsScope,
 	type ReferrerRecord,
 	type SearchTermRow,
+	type TagsReportSection,
 	type UtmReportRow,
 	type UtmReportSection,
 } from './report-exports';
@@ -284,8 +306,11 @@ export {
 	getPostTypeCopy,
 	summaryCount,
 	toDay,
+	toDayRange,
 	defaultPeriodForInterval,
 	buildMetricTab,
+	formatComparisonSeriesLabel,
+	getComparisonPeriodLabel,
 	metricTabsToCsv,
 	pairComparisonBuckets,
 	type ComparisonPeriodStarts,
@@ -330,6 +355,8 @@ export {
 	type ElementSize,
 	useHostLinkSearch,
 	useMapName,
+	usePaletteColor,
+	usePromoSlot,
 	useReportNavigationSearch,
 	useOpenChartBucket,
 	useWidgetNavigationSearch,
@@ -343,12 +370,17 @@ export {
 	useTrackEvent,
 	useTrackedDateRangeApply,
 	useWidgetDrillDown,
+	TrackedWidgetProvider,
+	TrackingPageProvider,
+	joinLayoutTypes,
+	useTrackView,
+	useTrackWidgetEvent,
 } from './hooks';
 
 /**
  * Types
  */
-export type { CountLabel, DataFormat, WidgetStatus } from './types';
+export type { CountLabel, DataFormat, MetricMessage, WidgetStatus } from './types';
 
 /**
  * Charts passthrough. Widgets must import chart components from here, never

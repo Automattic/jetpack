@@ -183,17 +183,14 @@ export function withSkipPricing( url ) {
 }
 
 /**
- * The page URL to reload after confirming Safe Mode.
+ * Drop the arguments the admin bar's Safe Mode link adds.
  *
- * The admin bar's Safe Mode link adds `jetpack_idc_clear_confirmation` and its nonce, so reloading with them would
- * clear the confirmation again.
- *
- * @param {string} href - The current page URL.
- * @return {string} The URL without those arguments.
+ * @param {string} url - The page's address.
+ * @return {string} The address without `jetpack_idc_clear_confirmation` and `_wpnonce`.
  */
-export function withoutClearConfirmation( href ) {
-	const url = new URL( href );
-	url.searchParams.delete( 'jetpack_idc_clear_confirmation' );
-	url.searchParams.delete( '_wpnonce' );
-	return url.toString();
+export function withoutClearConfirmation( url ) {
+	const parsed = new URL( url );
+	parsed.searchParams.delete( 'jetpack_idc_clear_confirmation' );
+	parsed.searchParams.delete( '_wpnonce' );
+	return parsed.toString();
 }

@@ -48,9 +48,8 @@ class Jetpack_Ads_Settings_Home {
 		return class_exists( Dashboard::class )
 			&& Dashboard::is_enabled()
 			&& Jetpack::is_module_active( 'monetize' )
-			// The module needs a connection: it stays listed as active, but never loads offline or disconnected.
-			&& Jetpack::is_connection_ready()
-			&& ! ( new Status() )->is_offline_mode();
+			// `active_modules` still lists it offline or disconnected, where Jetpack doesn't load it.
+			&& Jetpack_Monetize_Feature_Flags::can_load_module();
 	}
 
 	/**
@@ -122,7 +121,9 @@ class Jetpack_Ads_Settings_Home {
 	 */
 	private static function is_tab_request() {
 		// Do not reorder: is_on_monetize_page() checks that Dashboard exists.
-		return self::is_on_monetize_page() && Dashboard::is_dashboard_request();
+		// renders_dashboard() also covers the admin shell loading the page; an older Monetize package lacks it.
+		return self::is_on_monetize_page()
+			&& ( method_exists( Dashboard::class, 'renders_dashboard' ) ? Dashboard::renders_dashboard() : Dashboard::is_dashboard_request() );
 	}
 
 	/**

@@ -258,6 +258,7 @@ class Jetpack_Sync_Options_Test extends Jetpack_Sync_TestBase {
 			'videopress_auto_subtitles_disabled'           => true,
 			'videopress_player_preload_disabled'           => true,
 			'videopress_share_menu_disabled'               => true,
+			'videopress_download_disabled'                 => true,
 			'videopress_playlist_index'                    => array(
 				'pineapple' => array(
 					'title'       => 'pineapple',
@@ -276,6 +277,7 @@ class Jetpack_Sync_Options_Test extends Jetpack_Sync_TestBase {
 			'wpcom_gifting_subscription'                   => true,
 			'launch-status'                                => 'unlaunched',
 			'wpcom_subscription_emails_use_excerpt'        => false,
+			'wpcom_subscription_emails_only_track_if_allowed' => false,
 			'launchpad_checklist_tasks_statuses'           => array(),
 			'launchpad_screen'                             => 'full',
 			'wpcom_legacy_contact'                         => '',
@@ -283,6 +285,7 @@ class Jetpack_Sync_Options_Test extends Jetpack_Sync_TestBase {
 			'wpcom_reader_views_enabled'                   => true,
 			'wpcom_site_setup'                             => '',
 			'jetpack_verbum_subscription_modal'            => true,
+			'jetpack_email_design_enabled'                 => 1,
 			'enable_blocks_comments'                       => '1',
 			'jetpack_blocks_disabled'                      => false,
 			'wpcom_ai_site_prompt'                         => '',
@@ -290,7 +293,6 @@ class Jetpack_Sync_Options_Test extends Jetpack_Sync_TestBase {
 			'reader_chat_query_filter'                     => array(),
 			'jetpack_ai_writing_assistant_enabled'         => false,
 			'jetpack_ai_image_editor_enabled'              => false,
-			'jetpack_ai_feature_clip_enabled'              => false,
 			'jetpack_ai_seo_enabled'                       => false,
 			'wpcom_classic_early_release'                  => true,
 			'jetpack_newsletters_publishing_default_frequency' => 'weekly',
