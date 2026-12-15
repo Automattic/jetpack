@@ -19,11 +19,11 @@ export function OverviewEmptyHint() {
 	// Both strings are bound before the ternary: minification folds `c ? __( a ) : __( b )` into one
 	// call the i18n check rejects.
 	const adminBody = __(
-		'Turn on Protect or Boost to see your site’s security and speed here.',
+		'Activate features like Protect, Boost, or Stats to see updates here.',
 		'jetpack-my-jetpack'
 	);
 	const otherBody = __(
-		'An administrator can turn on features like Protect or Boost, and their status will show here.',
+		'An administrator can activate features like Protect or Boost to show updates here.',
 		'jetpack-my-jetpack'
 	);
 
@@ -32,7 +32,7 @@ export function OverviewEmptyHint() {
 	return (
 		<HighlightBanner
 			className={ `${ featuresStyles.banner } ${ styles.banner }` }
-			title={ __( 'Make this your Jetpack dashboard', 'jetpack-my-jetpack' ) }
+			title={ __( 'Your Jetpack overview starts here.', 'jetpack-my-jetpack' ) }
 			description={ canManage ? adminBody : otherBody }
 			actions={
 				canManage && (

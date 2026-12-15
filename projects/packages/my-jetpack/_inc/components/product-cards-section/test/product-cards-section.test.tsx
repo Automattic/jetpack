@@ -28,10 +28,10 @@ jest.mock( '../stats-card', () => () => <div>Stats card</div> );
 jest.mock( '../../stats-section', () => () => <div>Stats chart</div> );
 jest.mock( '../protect-card', () => () => <div>Protect card</div> );
 
-const HINT = 'Make this your Jetpack dashboard';
-const ADMIN_TEXT = 'Turn on Protect or Boost to see your site’s security and speed here.';
+const HINT = 'Your Jetpack overview starts here.';
+const ADMIN_TEXT = 'Activate features like Protect, Boost, or Stats to see updates here.';
 const OTHER_TEXT =
-	'An administrator can turn on features like Protect or Boost, and their status will show here.';
+	'An administrator can activate features like Protect or Boost to show updates here.';
 
 describe( 'ProductCardsSection', () => {
 	afterEach( () => {
