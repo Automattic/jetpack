@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Action Bar: Remove the duplicate subscription confirmation notice now handled by the confirmation toast.
