@@ -286,4 +286,48 @@ class PrivateSiteTest extends WP_UnitTestCase {
 
 		return apply_filters( 'rest_post_dispatch', $response, $server, $request );
 	}
+
+	/**
+	 * Logged-out visitors can load the site icon, and no other upload.
+	 *
+	 * @dataProvider provide_upload_requests
+	 *
+	 * @param string $file     The requested file, relative to the uploads directory.
+	 * @param string $expected The expected response.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'provide_upload_requests' )]
+	public function test_logged_out_visitors_can_only_load_the_site_icon( $file, $expected ) {
+		$icon_id = self::factory()->attachment->create_object( '2026/12/cropped-logo.png' );
+		update_option( 'site_icon', $icon_id );
+
+		$data = apply_filters(
+			'atomic_service_authentication_api_intercept',
+			array(
+				'origin'    => '/wp-content/uploads/' . $file,
+				'logged_in' => false,
+				'response'  => 'HTTP/1.0 403 Forbidden',
+				'headers'   => array(
+					'X-Atomic-Authenticated' => 'false',
+					'X-Atomic-Access'        => 'denied',
+				),
+			)
+		);
+
+		$this->assertSame( $expected, $data['response'] );
+	}
+
+	/**
+	 * Data provider for `test_logged_out_visitors_can_only_load_the_site_icon`.
+	 *
+	 * @return array
+	 */
+	public static function provide_upload_requests() {
+		return array(
+			'full-size icon'    => array( '2026/12/cropped-logo.png?w=32', 'HTTP/1.0 202 Accepted' ),
+			'resized icon'      => array( '2026/12/cropped-logo-32x32.png', 'HTTP/1.0 202 Accepted' ),
+			'uncropped image'   => array( '2026/12/logo.png', 'HTTP/1.0 403 Forbidden' ),
+			'similar file name' => array( '2026/12/cropped-logo-draft.png', 'HTTP/1.0 403 Forbidden' ),
+			'path traversal'    => array( '2026/12/cropped-logo.png/../photo.png', 'HTTP/1.0 403 Forbidden' ),
+		);
+	}
 }

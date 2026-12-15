@@ -402,6 +402,59 @@ function get_read_access_cookies( $args ) {
 }
 
 /**
+ * Hooked into filter: `atomic_service_authentication_api_intercept`.
+ *
+ * Lets anyone load the site icon, because WordPress.com shows it from its own domain, where the
+ * browser does not send the site's login cookie.
+ *
+ * @param array $data {
+ *     The platform's access decision for a file in the uploads directory.
+ *
+ *     @type string $origin    The requested URI.
+ *     @type bool   $logged_in Whether the visitor is logged in to the site.
+ *     @type string $response  The HTTP status line. The file is served only on a 202.
+ *     @type array  $headers   Response headers for the platform.
+ * }
+ *
+ * @return array
+ */
+function allow_site_icon_file( $data ) {
+	if ( ! empty( $data['logged_in'] ) || empty( $data['origin'] ) || ! is_site_icon_file( $data['origin'] ) ) {
+		return $data;
+	}
+
+	$data['response']                   = 'HTTP/1.0 202 Accepted';
+	$data['headers']['X-Atomic-Access'] = 'private';
+
+	return $data;
+}
+add_filter( 'atomic_service_authentication_api_intercept', '\Private_Site\allow_site_icon_file' );
+
+/**
+ * Whether a URI points to the site icon or one of its resized versions, such as `icon-32x32.png`.
+ *
+ * @param string $uri The requested URI.
+ *
+ * @return bool
+ */
+function is_site_icon_file( $uri ) {
+	$icon_file = get_post_meta( (int) get_option( 'site_icon' ), '_wp_attached_file', true );
+	if ( ! $icon_file ) {
+		return false;
+	}
+
+	$icon_path = wp_parse_url( wp_get_upload_dir()['baseurl'], PHP_URL_PATH ) . '/' . $icon_file;
+	$extension = pathinfo( $icon_path, PATHINFO_EXTENSION );
+	$base_path = substr( $icon_path, 0, -strlen( ".$extension" ) );
+	$path      = rawurldecode( explode( '?', $uri, 2 )[0] );
+
+	// WordPress.com can add a number after the dimensions, as in `icon-32x32-1.png`.
+	$pattern = '#^' . preg_quote( $base_path, '#' ) . '(-\d+x\d+(-\d+)?)?\.' . preg_quote( $extension, '#' ) . '$#D';
+
+	return 1 === preg_match( $pattern, $path );
+}
+
+/**
  * Checks if current request is a request sent to admin-ajax.php and initiated by remote
  * Jetpack API.
  *
