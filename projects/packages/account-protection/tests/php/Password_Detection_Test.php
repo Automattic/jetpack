@@ -984,6 +984,56 @@ class Password_Detection_Test extends BaseTestCase {
 		$this->assertSame( 'email_request_limit_exceeded', get_transient( Config::PREFIX . '_error_1' )['code'] );
 	}
 
+	/**
+	 * @dataProvider provide_wordpress_addresses
+	 *
+	 * @param string $siteurl The WordPress Address, where wp-login.php is.
+	 */
+	#[DataProvider( 'provide_wordpress_addresses' )]
+	public function test_verification_redirect_uses_wordpress_address( string $siteurl ): void {
+		$return_siteurl = static function () use ( $siteurl ) {
+			return $siteurl;
+		};
+		$location       = '';
+		$catch_redirect = static function ( $url ) use ( &$location ) {
+			$location = $url;
+			return false;
+		};
+		add_filter( 'pre_option_siteurl', $return_siteurl );
+		add_filter( 'wp_redirect', $catch_redirect );
+		add_filter( 'check_password', '__return_true' );
+
+		$user            = new \WP_User();
+		$user->ID        = 1;
+		$user->user_pass = 'pw';
+		$user->add_cap( 'publish_posts' );
+
+		$validation_service = $this->createStub( Validation_Service::class );
+		$validation_service->method( 'is_leaked_password' )->willReturn( true );
+		$email_service = $this->createStub( Email_Service::class );
+		$email_service->method( 'generate_auth_code' )->willReturn( '123456' );
+		$email_service->method( 'api_send_auth_email' )->willReturn( true );
+
+		$sut = $this->createPartialMock( Password_Detection::class, array( 'exit' ) );
+		$sut->expects( $this->once() )->method( 'exit' );
+		$sut->__construct( $email_service, $validation_service );
+		$sut->login_form_password_detection( $user, 'pw' );
+
+		remove_filter( 'pre_option_siteurl', $return_siteurl );
+		remove_filter( 'wp_redirect', $catch_redirect );
+		remove_filter( 'check_password', '__return_true' );
+		remove_all_filters( 'allowed_redirect_hosts' );
+
+		$this->assertStringStartsWith( $siteurl . '/wp-login.php?action=password-detection&token=', $location );
+	}
+
+	public static function provide_wordpress_addresses(): array {
+		return array(
+			'subdirectory'   => array( 'http://example.org/test1' ),
+			'different host' => array( 'http://wp.example.org' ),
+		);
+	}
+
 	public function test_render_page_stops_accepting_codes_after_too_many_wrong_tries_for_user(): void {
 		$this->store_code( '123456' );
 		set_site_transient( Config::PREFIX . '_failed_attempts_user_123', Config::PASSWORD_DETECTION_USER_FAILED_ATTEMPT_LIMIT );

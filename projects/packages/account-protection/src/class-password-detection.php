@@ -175,6 +175,15 @@ class Password_Detection {
 	 * @return never
 	 */
 	protected function redirect_and_exit( string $redirect_location ) {
+		// wp_safe_redirect() only trusts the Site Address host, but wp-login.php is on the WordPress Address host.
+		add_filter(
+			'allowed_redirect_hosts',
+			static function ( $hosts ) {
+				$hosts[] = wp_parse_url( site_url(), PHP_URL_HOST );
+				return $hosts;
+			}
+		);
+
 		wp_safe_redirect( $redirect_location );
 		$this->exit();
 	}
@@ -591,7 +600,8 @@ class Password_Detection {
 	 * @return string The redirect URL.
 	 */
 	private function get_redirect_url( string $token ): string {
-		return home_url( '/wp-login.php?action=password-detection&token=' . $token );
+		// Not wp_login_url(): plugins can filter it to a page that never runs the password-detection action.
+		return site_url( 'wp-login.php?action=password-detection&token=' . $token, 'login' );
 	}
 
 	/**
