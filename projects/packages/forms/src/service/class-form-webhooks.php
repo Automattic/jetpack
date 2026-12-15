@@ -215,15 +215,15 @@ class Form_Webhooks {
 		/**
 		 * Filters whether a resolved address is rejected as a webhook destination.
 		 *
-		 * Forms validates ahead of wp_safe_remote_request(), so core's own
-		 * `http_request_host_is_external` escape hatch is never reached. This is the
-		 * equivalent for a site that deliberately points a webhook at its own network.
+		 * Forms validates ahead of wp_safe_remote_request(), so core's `http_request_host_is_external`
+		 * is never reached for an address rejected here. Core's ranges also need that filter unless the
+		 * webhook host is the site's own host, and core refuses IPv6 literal hosts whatever filters say.
 		 *
 		 * @since $$next-version$$
 		 *
 		 * @param bool   $blocked Whether the address is blocked.
 		 * @param string $ip      The address being checked.
-		 * @param string $url     The webhook URL being validated, when known.
+		 * @param string $url     The webhook URL being validated.
 		 */
 		return (bool) apply_filters( 'jetpack_forms_webhook_blocked_ip', $blocked, $ip, $url );
 	}
