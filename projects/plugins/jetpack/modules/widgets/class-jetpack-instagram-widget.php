@@ -242,7 +242,8 @@ class Jetpack_Instagram_Widget extends WP_Widget {
 	 * @return array The status of the token's connection.
 	 */
 	private function get_cached_token_status( $token_id ) {
-		if ( empty( $token_id ) ) {
+		// On WordPress.com Simple the token comes from Keyring on the same server, so there is no remote request to save. Keep the check live.
+		if ( empty( $token_id ) || ( defined( 'IS_WPCOM' ) && IS_WPCOM ) ) {
 			return $this->get_token_status( $token_id );
 		}
 

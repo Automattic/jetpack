@@ -1,4 +1,9 @@
 <?php
+/**
+ * Tests for the Instagram widget.
+ *
+ * @package automattic/jetpack
+ */
 
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -129,11 +134,14 @@ class Instagram_Widget_Test extends WP_UnitTestCase {
 	 * A 403 `missing_data` answer is cached briefly, so the second render makes no request.
 	 */
 	public function test_missing_data_status_is_cached_briefly() {
-		$this->status_response = $this->api_response( 403, array(
+		$this->status_response = $this->api_response(
+			403,
+			array(
 				'code'    => 'missing_data',
 				'message' => 'Unable to find Instagram token',
 				'data'    => array( 'status' => 403 ),
-			) );
+			)
+		);
 
 		$this->render_widget();
 		$this->render_widget();
