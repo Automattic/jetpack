@@ -499,6 +499,7 @@ class Jetpack_Mu_Wpcom {
 		// the client of an agency-managed site, is told whose plan it is, and the
 		// legacy notice the feature replaces stands down only once this has loaded.
 		require_once __DIR__ . '/features/expiry-notices/expiry-notices.php';
+		require_once __DIR__ . '/features/icann-verification-notice/icann-verification-notice.php';
 
 		// Every admin, too: whoever needs an upgrade must find the plan owner, WordPress.com user or not.
 		require_once __DIR__ . '/features/wpcom-users-plan-owner/wpcom-users-plan-owner.php';
