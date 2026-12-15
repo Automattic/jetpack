@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+Comment: Document how a dashboard guards URL listeners it adds after mounting.
+
