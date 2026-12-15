@@ -1,6 +1,6 @@
 # Post highlights
 
-Metric tiles for the post or page a report is scoped to (`reportParams.post_id`). The widget owns Views, Likes and Comments (`metrics.ts`), adds AI bots and Other bots where the AI tab is available (`ai-metrics.ts`), and a plugin adds its own through a filter.
+Metric tiles for the post or page a report is scoped to (`reportParams.post_id`). The widget owns Views, Likes and Comments (`metrics.ts`). Other metrics come through a filter: AI bots and Other bots register on it where the AI tab is available (`ai-metrics.ts`), and a plugin adds its own the same way.
 
 ## Add a metric
 
@@ -33,7 +33,7 @@ addFilter(
 | `icon`       | Optional. An icon from `@wordpress/icons`.                                                                                                                                                                                        |
 | `note`       | Optional. Shown in a tooltip on the tile header.                                                                                                                                                                                  |
 | `dataFormat` | Optional. How the value is formatted; the widget's headline count format otherwise.                                                                                                                                               |
-| `useValue`   | A React hook. Takes the page's `ReportParams`, with the post in `post_id`, and returns `value`, `previousValue` and the request's `isLoading`, `isFetching`, `isError`, `error`, `hasData` and `refetch`. It runs only on a post. |
+| `useValue`   | A React hook. Takes the page's `ReportParams`, with the post in `post_id`, and returns `value`, `previousValue` and the request's `isLoading`, `isFetching`, `isError`, `error`, `hasData` and `refetch`, plus an optional stable `message` shown in place of the value. It runs only on a post. |
 
 An entry missing a required field, or with an `order` that is not a number, is dropped. A filter that returns no array is ignored.
 

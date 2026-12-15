@@ -1,18 +1,13 @@
 /**
  * External dependencies
  */
-import {
-	isDashboardSectionAvailable,
-	toPostId,
-	type ReportParams,
-} from '@jetpack-premium-analytics/data';
+import { toPostId, type ReportParams } from '@jetpack-premium-analytics/data';
 import { applyFilters } from '@wordpress/hooks';
 import { __ } from '@wordpress/i18n';
 import { comment, seen, starEmpty } from '@wordpress/icons';
 /**
  * Internal dependencies
  */
-import { aiMetrics } from './ai-metrics';
 import {
 	POST_HIGHLIGHTS_METRICS_FILTER,
 	type PostHighlightsMetric,
@@ -105,8 +100,6 @@ function ownMetrics(): PostHighlightsMetric[] {
 			note: allTimeNote,
 			useValue: useCommentsValue,
 		},
-		// The server publishes the AI tab only where `AI_Traffic::is_available()` is true.
-		...( isDashboardSectionAvailable( 'ai' ) ? aiMetrics() : [] ),
 	];
 }
 

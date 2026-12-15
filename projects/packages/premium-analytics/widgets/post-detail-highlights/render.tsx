@@ -17,6 +17,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 /**
  * Internal dependencies
  */
+import './ai-metrics';
 import styles from './style.module.css';
 import { usePostHighlightsMetrics } from './use-post-highlights-metrics';
 import type { PostHighlightsMetric, PostHighlightsMetricValue } from './metric';
@@ -48,7 +49,7 @@ type MetricValueReportProps = {
  */
 function MetricValueReport( { metric, reportParams, onChange }: MetricValueReportProps ) {
 	const { useValue } = metric;
-	const { value, previousValue, isLoading, isFetching, isError, error, hasData, refetch } =
+	const { value, previousValue, isLoading, isFetching, isError, error, hasData, refetch, message } =
 		useValue( reportParams );
 
 	// A plugin's `refetch` may be a new function on every render; reporting it would loop.
@@ -68,8 +69,9 @@ function MetricValueReport( { metric, reportParams, onChange }: MetricValueRepor
 			error,
 			hasData,
 			refetch: stableRefetch,
+			message,
 		} ),
-		[ value, previousValue, isLoading, isFetching, isError, error, hasData, stableRefetch ]
+		[ value, previousValue, isLoading, isFetching, isError, error, hasData, stableRefetch, message ]
 	);
 
 	// Before paint, so a range change never draws the previous range's figures.
@@ -124,6 +126,7 @@ function PostDetailHighlightsInner() {
 				dataFormat: metric.dataFormat,
 				value: values[ metric.id ]?.value ?? null,
 				previousValue: values[ metric.id ]?.previousValue,
+				message: values[ metric.id ]?.message,
 			} ) ),
 		[ metrics, values ]
 	);

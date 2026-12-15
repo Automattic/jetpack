@@ -37,6 +37,7 @@ $metric-tile-list-header-min: 7rem;
 
 		.tile .value,
 		.tile .placeholder,
+		.tile .message,
 		.comparison {
 			flex-shrink: 1;
 			min-inline-size: 0;
@@ -174,4 +175,12 @@ $metric-tile-list-header-min: 7rem;
 
 .tile .placeholder {
 	color: var(--wpds-color-foreground-content-neutral-weak);
+}
+
+.tile .message {
+	flex: 0 1 auto;
+	min-inline-size: 0;
+	color: var(--wpds-color-foreground-content-neutral-weak);
+	font-size: var(--wpds-typography-font-size-md);
+	text-wrap: balance;
 }

@@ -10,7 +10,7 @@ import { MetricNoteTooltip } from '../metric-note-tooltip';
 import { MetricValue } from '../metric-value';
 import { MetricWithComparison } from '../metric-with-comparison';
 import styles from './metric-tile-grid.module.scss';
-import type { DataFormat } from '../../types';
+import type { DataFormat, MetricMessage } from '../../types';
 import type { ComponentProps } from 'react';
 
 type MetricTileGridItem = {
@@ -64,6 +64,12 @@ type MetricTileGridItem = {
 	 */
 	placeholder?: string;
 
+	/**
+	 * Shown in place of the value, whatever the reason: its title where the value would be, its
+	 * description in the header tooltip instead of `note`.
+	 */
+	message?: MetricMessage;
+
 	className?: string;
 };
 
@@ -100,7 +106,11 @@ function MetricTileValue( {
 	dataFormat: DataFormat;
 	currencyCode?: string;
 } ) {
-	if ( ! Number.isFinite( tile.value ) ) {
+	if ( tile.message?.title ) {
+		return <Text className={ styles.message }>{ tile.message.title }</Text>;
+	}
+
+	if ( tile.message || ! Number.isFinite( tile.value ) ) {
 		return <Text className={ styles.placeholder }>{ tile.placeholder ?? '—' }</Text>;
 	}
 
@@ -156,7 +166,10 @@ export function MetricTileGrid( {
 			<div className={ styles.grid } role="list">
 				{ tiles.map( tile => (
 					<div key={ tile.key } className={ clsx( styles.tile, tile.className ) } role="listitem">
-						<MetricNoteTooltip note={ tile.note } className={ styles.header }>
+						<MetricNoteTooltip
+							note={ tile.message?.description ?? tile.note }
+							className={ styles.header }
+						>
 							{ tile.icon && <Icon icon={ tile.icon } size={ 20 } className={ styles.icon } /> }
 							<Text className={ styles.label }>{ tile.label }</Text>
 						</MetricNoteTooltip>

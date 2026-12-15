@@ -2,17 +2,25 @@
  * External dependencies
  */
 import {
+	isDashboardSectionAvailable,
+	isEdgeBotRequestsRangeTooLong,
 	useStatsEdgeBotRequests,
 	type EdgeRequestSource,
 	type ReportParams,
 } from '@jetpack-premium-analytics/data';
+import { addFilter } from '@wordpress/hooks';
 import { __ } from '@wordpress/i18n';
 import { category, cloud } from '@wordpress/icons';
 import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
-import type { PostHighlightsMetric, PostHighlightsMetricValue } from './metric';
+import {
+	POST_HIGHLIGHTS_METRICS_FILTER,
+	type PostHighlightsMetric,
+	type PostHighlightsMetricValue,
+} from './metric';
+import type { MetricMessage } from '@jetpack-premium-analytics/widgets-toolkit';
 
 /**
  * The post's edge requests from one source in the page's window.
@@ -37,6 +45,29 @@ function useEdgeSourceValue(
 		hasData,
 		refetch,
 	} = useStatsEdgeBotRequests( params );
+	const rangeTooLongMessage = useMemo< MetricMessage >(
+		() => ( {
+			title: __( 'Available for up to a year at a time', 'jetpack-premium-analytics-pkg' ),
+			description: __(
+				'Requests are available for up to a year at a time. Choose a shorter period.',
+				'jetpack-premium-analytics-pkg'
+			),
+		} ),
+		[]
+	);
+
+	// The query is switched off past a year but still hands back the previous range's figures.
+	if ( isEdgeBotRequestsRangeTooLong( params ) ) {
+		return {
+			value: null,
+			isLoading: false,
+			isFetching: false,
+			isError: false,
+			hasData: false,
+			refetch,
+			message: rangeTooLongMessage,
+		};
+	}
 
 	return {
 		value: primary.data?.summary[ source ] ?? null,
@@ -63,7 +94,7 @@ function useOtherBotsValue( reportParams: ReportParams ) {
  *
  * @return The metrics.
  */
-export function aiMetrics(): PostHighlightsMetric[] {
+function aiMetrics(): PostHighlightsMetric[] {
 	return [
 		{
 			id: 'ai-bots',
@@ -89,3 +120,13 @@ export function aiMetrics(): PostHighlightsMetric[] {
 		},
 	];
 }
+
+addFilter(
+	POST_HIGHLIGHTS_METRICS_FILTER,
+	'jetpack-premium-analytics/post-highlights-ai',
+	( metrics: unknown ) =>
+		// The server publishes the AI tab only where `AI_Traffic::is_available()` is true.
+		Array.isArray( metrics ) && isDashboardSectionAvailable( 'ai' )
+			? [ ...metrics, ...aiMetrics() ]
+			: metrics
+);

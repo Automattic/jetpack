@@ -3,7 +3,7 @@
  */
 import type { ReportParams } from '@jetpack-premium-analytics/data';
 import type { Icon } from '@jetpack-premium-analytics/externals';
-import type { DataFormat } from '@jetpack-premium-analytics/widgets-toolkit';
+import type { DataFormat, MetricMessage } from '@jetpack-premium-analytics/widgets-toolkit';
 import type { ComponentProps } from 'react';
 
 /**
@@ -24,6 +24,8 @@ export type PostHighlightsMetricValue = {
 	error?: unknown;
 	hasData: boolean;
 	refetch: () => unknown;
+	/** Shown in place of the value. Keep the object stable across renders: a new one each render re-renders the widget without end. */
+	message?: MetricMessage;
 };
 
 export type PostHighlightsMetric = {
