@@ -11,6 +11,12 @@ import useProduct from '../../../data/products/use-product';
 import { prepareProductData } from '../../../data/utils/prepare-product-data';
 import PricingInterstitial from '../pricing-interstitial';
 
+let mockIsDesktop = false;
+jest.mock( '@wordpress/compose', () => ( {
+	...jest.requireActual( '@wordpress/compose' ),
+	useViewportMatch: () => mockIsDesktop,
+} ) );
+
 jest.mock( '../../../data/products/use-activate-plugins' );
 jest.mock( '../../product-detail-card/skeleton', () => () => (
 	<span data-testid="offer-skeleton" />
@@ -143,6 +149,7 @@ let freeCheckoutRun;
 let searchFreeIsPending;
 
 beforeEach( () => {
+	mockIsDesktop = false;
 	mockBundleSlug = 'complete';
 	jest.clearAllMocks();
 	searchFreeIsPending = false;
@@ -223,6 +230,7 @@ it( 'names the paid Social features on mobile without a Pro offer', () => {
 it.each( [ 'backup', 'social' ] )(
 	'shows the full Pro offer inside the %s pricing table even when it has more features',
 	product => {
+		mockIsDesktop = product === 'social';
 		const pro = {
 			features: Array.from( { length: 12 }, ( _, index ) => `Pro feature ${ index + 1 }` ),
 			pricingForUi: { catalogAvailable: true, available: true },
@@ -248,7 +256,7 @@ it.each( [ 'backup', 'social' ] )(
 		expect( table ).toHaveTextContent(
 			product === 'backup'
 				? 'Cloud backup storage 10 GB'
-				: 'Customize each post per network not included'
+				: 'Customize each post per network Not included'
 		);
 	}
 );

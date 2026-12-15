@@ -12,7 +12,7 @@ jest.mock( '@automattic/jetpack-connection/hooks/use-product-checkout-workflow',
 const mockSetShowPricingPage = jest.fn();
 const mockUpdateSocialModuleSettings = jest.fn( () => Promise.resolve() );
 
-let mockProductInfo = { currencyCode: 'USD', v1: { price: 10, introOffer: null } };
+let mockProductInfo;
 
 jest.mock( '@automattic/jetpack-components/tools/jp-redirect', () => ( {
 	__esModule: true,
@@ -45,7 +45,7 @@ describe( 'PricingGate', () => {
 		jest.clearAllMocks();
 		mockPro = null;
 		mockUpdateSocialModuleSettings.mockReturnValue( Promise.resolve() );
-		mockProductInfo = { currencyCode: 'USD', v1: { price: 10, introOffer: null } };
+		mockProductInfo = { currency_code: 'USD', full_price: 120 };
 	} );
 
 	it( 'dismisses the pricing page on "Start for free"', async () => {
@@ -76,7 +76,8 @@ describe( 'PricingGate', () => {
 		mockPro = {
 			features: [ 'Social' ],
 			pricing_for_ui: {
-				full_price: 960,
+				full_price: 1200,
+				discount_price: 960,
 				product_term: 'two years',
 				currency_code: 'USD',
 				wpcom_product_slug: 'jetpack_pro_bi_yearly',
@@ -85,6 +86,7 @@ describe( 'PricingGate', () => {
 		const user = userEvent.setup();
 		render( <PricingGate onDismiss={ jest.fn() } /> );
 		expect( screen.getByText( /\$40/ ) ).toBeInTheDocument();
+		expect( screen.queryByText( /% off the first year/ ) ).not.toBeInTheDocument();
 		expect( screen.getByText( /paid every two years/i ) ).toBeInTheDocument();
 		await user.click( screen.getByRole( 'button', { name: 'Get Jetpack Pro' } ) );
 		expect( useProductCheckoutWorkflow ).toHaveBeenCalledWith(
@@ -99,16 +101,15 @@ describe( 'PricingGate', () => {
 		expect( screen.getByText( /\$10/ ) ).toBeInTheDocument();
 	} );
 
-	it( 'renders the discounted intro price, the struck-through original, and the intro legend', () => {
-		mockProductInfo = { currencyCode: 'USD', v1: { price: 10, introOffer: 5 } };
+	it.each( [
+		[ 'coupon', null, true ],
+		[ 'eligible annual intro', { interval_unit: 'year', interval_count: 1 }, true ],
+		[ 'ineligible intro', { reason: 'already_used', cost_per_interval: 60 }, false ],
+	] )( 'shows only eligible Social discounts for a %s', ( _scenario, offer, eligible ) => {
+		mockProductInfo = { ...mockProductInfo, discount_price: 60, introductory_offer: offer };
 		render( <PricingGate onDismiss={ jest.fn() } /> );
-		// Discounted intro price is shown prominently.
-		expect( screen.getByText( /\$5/ ) ).toBeInTheDocument();
-		// Original price is still rendered (struck through).
 		expect( screen.getByText( /\$10/ ) ).toBeInTheDocument();
-		// Legend reflects the intro-offer wording.
-		expect(
-			screen.getByText( /per month for the first year, then billed yearly/i )
-		).toBeInTheDocument();
+		expect( screen.queryAllByText( /\$5/ ) ).toHaveLength( eligible ? 1 : 0 );
+		expect( screen.queryAllByText( /50% off the first year/ ) ).toHaveLength( eligible ? 1 : 0 );
 	} );
 } );

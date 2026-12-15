@@ -2,6 +2,7 @@ import { PricingTableHeader, ProductPrice, ThemeProvider } from '@automattic/jet
 import {
 	BundlePricingHeader,
 	BundlePricingTable,
+	getComparisonPrice,
 	getSocialConfig,
 } from '@automattic/jetpack-components/bundle-pricing-table';
 import getRedirectUrl from '@automattic/jetpack-components/tools/jp-redirect';
@@ -15,8 +16,22 @@ import { addQueryArgs } from '@wordpress/url';
 import useProductInfo from '../../hooks/use-product-info';
 import { store as socialStore } from '../../social-store';
 import { getRefreshPlanQuery, getSocialAdminPageUrl, getSocialScriptData } from '../../utils';
-import type { ProOffer } from '../../hooks/use-product-info/types';
+import type { PricingInfo, ProOffer } from '../../hooks/use-product-info/types';
 import type { JSX } from 'react';
+
+const getPriceProps = ( pricing: PricingInfo ) => {
+	const offer = pricing.introductory_offer;
+	return getComparisonPrice( {
+		fullPrice: pricing.full_price,
+		discountPrice: pricing.discount_price,
+		productTerm: pricing.product_term,
+		introductoryOffer: offer && {
+			reason: offer.reason,
+			intervalUnit: offer.interval_unit,
+			intervalCount: offer.interval_count,
+		},
+	} );
+};
 
 /**
  * Offer the default eligible Pro billing term.
@@ -28,7 +43,6 @@ import type { JSX } from 'react';
 function ProHeader( { offer }: { offer: ProOffer } ) {
 	const pricing = offer.pricing_for_ui;
 	const yearly = pricing.product_term === 'year';
-	const months = yearly ? 12 : 24;
 	const nonce = getSocialScriptData().nonces?.refresh_plan;
 	const { run, hasCheckoutStarted } = useProductCheckoutWorkflow( {
 		productSlug: pricing.wpcom_product_slug,
@@ -45,21 +59,13 @@ function ProHeader( { offer }: { offer: ProOffer } ) {
 		<BundlePricingHeader>
 			<PricingTableHeader title="Jetpack Pro">
 				<ProductPrice
-					price={ pricing.full_price / months }
-					offPrice={
-						pricing.discount_price > 0 &&
-						pricing.discount_price < pricing.full_price &&
-						! pricing.introductory_offer?.reason
-							? pricing.discount_price / months
-							: undefined
-					}
+					{ ...getPriceProps( pricing ) }
 					currency={ pricing.currency_code }
 					legend={
 						yearly
 							? __( '/month, paid yearly', 'jetpack-publicize-pkg' )
 							: __( '/month, paid every two years', 'jetpack-publicize-pkg' )
 					}
-					showNotOffPrice={ yearly }
 					hidePriceFraction
 					variant="simple"
 				/>
@@ -90,8 +96,7 @@ export default function PricingGate( { onDismiss }: { onDismiss: VoidFunction } 
 		wpcom: { blog_id: blogID },
 		suffix: siteSuffix,
 	} = getScriptData().site;
-	const currency = social?.currencyCode ?? 'USD';
-	const introPrice = social?.v1.introOffer;
+	const currency = social?.currency_code || 'USD';
 
 	const { setShowPricingPage, updateSocialModuleSettings } = useDispatch( socialStore );
 	const isEnabling = useSelect(
@@ -153,19 +158,11 @@ export default function PricingGate( { onDismiss }: { onDismiss: VoidFunction } 
 						<PricingTableHeader title={ tiers.paid.name }>
 							{ social && (
 								<ProductPrice
-									price={ social.v1.price }
-									offPrice={ introPrice ?? undefined }
+									{ ...getPriceProps( social ) }
 									currency={ currency }
 									hidePriceFraction
 									variant="simple"
-									legend={
-										introPrice != null
-											? __(
-													'per month for the first year, then billed yearly',
-													'jetpack-publicize-pkg'
-												)
-											: __( 'per month, billed yearly', 'jetpack-publicize-pkg' )
-									}
+									legend={ __( '/month, paid yearly', 'jetpack-publicize-pkg' ) }
 								/>
 							) }
 							<ButtonLink variant="solid" href={ getSocialUrl }>

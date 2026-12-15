@@ -1,28 +1,11 @@
 import apiFetch from '@wordpress/api-fetch';
 import { addQueryArgs } from '@wordpress/url';
 import { useEffect, useState } from 'react';
-import type { PriceData, PricingInfo, ProductInfo, ProOffer } from './types';
+import type { PricingInfo, ProOffer } from './types';
 
 type Products = {
 	social?: { pricing_for_ui?: PricingInfo };
 	pro?: ProOffer;
-};
-
-const getPriceData = ( priceInfo: PricingInfo ): PriceData => {
-	return {
-		price: priceInfo.full_price / 12,
-		introOffer: priceInfo.introductory_offer
-			? priceInfo.introductory_offer.cost_per_interval / 12
-			: null,
-	};
-};
-
-const parsePromotedProductInfo = ( priceInfo: PricingInfo ): ProductInfo => {
-	const currencyCode = priceInfo.currency_code || 'USD';
-	return {
-		currencyCode,
-		v1: getPriceData( priceInfo ),
-	};
 };
 
 /**
@@ -55,7 +38,7 @@ export default function useProductInfo() {
 		( plan.product_term === 'year' || plan.product_term === 'two years' );
 
 	return {
-		social: pricing?.full_price != null ? parsePromotedProductInfo( pricing ) : null,
+		social: pricing?.full_price != null ? pricing : null,
 		pro: canOfferPro ? pro : null,
 		isLoading: products === null,
 	};

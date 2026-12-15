@@ -11,7 +11,10 @@ import {
 	PricingTableItem,
 	ProductPrice,
 } from '@automattic/jetpack-components';
-import { BundlePricingTable } from '@automattic/jetpack-components/bundle-pricing-table';
+import {
+	BundlePricingTable,
+	getComparisonPrice,
+} from '@automattic/jetpack-components/bundle-pricing-table';
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
 import { getScriptData, getMyJetpackUrl } from '@automattic/jetpack-script-data';
 import { Spinner } from '@wordpress/components';
@@ -139,6 +142,10 @@ export default function PricingInterstitial( { slug } ) {
 
 	// Handle tiered pricing like trunk does - check for tiers.upgraded first
 	const productPricing = useMemo( () => {
+		if ( slug === 'social' && detail?.pricingForUi?.fullPrice != null ) {
+			const { price, offPrice } = getComparisonPrice( detail.pricingForUi );
+			return { ...detail.pricingForUi, fullPricePerMonth: price, discountPricePerMonth: offPrice };
+		}
 		return detail?.pricingForUi?.tiers?.upgraded
 			? {
 					...detail.pricingForUi.tiers.upgraded,
@@ -149,7 +156,7 @@ export default function PricingInterstitial( { slug } ) {
 					),
 				}
 			: detail?.pricingForUi;
-	}, [ detail?.pricingForUi ] );
+	}, [ detail?.pricingForUi, slug ] );
 
 	const bundlePricing = useMemo( () => {
 		return bundleDetail?.pricingForUi;
