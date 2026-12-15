@@ -149,7 +149,6 @@ export default function CategoryFilter( { value, counts, onChange } ) {
 										// Picking a category is the whole job of this menu.
 										closeOnClick
 										prefix={ <Menu.PrefixIcon icon={ getCategoryIcon( key ) } size={ 20 } /> }
-										// The menu greys its suffix itself, and gives it the row's color when highlighted.
 										suffix={ counts[ key ] }
 									>
 										<Menu.ItemLabel>{ labelFor( key ) }</Menu.ItemLabel>
