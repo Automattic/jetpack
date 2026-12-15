@@ -1875,34 +1875,42 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	/**
-	 * Features WordPress.com knows and those the site has, with the days of history the site gets.
+	 * WordPress.com sites, with what `wpcom_site_has_feature()` answers, what the cached plan says, and the days of history the site gets.
 	 *
-	 * @return array<string, array{0: string[], 1: string[], 2: ?int}>
+	 * @return array<string, array{0: bool, 1: ?bool, 2: bool, 3: ?int}> Whether the site is on Atomic, whether WordPress.com grants the feature (null while it doesn't know it), whether the cached plan has it; days.
 	 */
-	public static function wpcom_feature_cases(): array {
-		$feature = array( 'stats-full-history' );
+	public static function wpcom_site_cases(): array {
 		return array(
-			'feature not yet on WordPress.com' => array( array(), array(), null ),
-			'site has the feature'             => array( $feature, $feature, null ),
-			'site lacks the feature'           => array( $feature, array(), 30 ),
+			'Simple site with the feature'           => array( false, true, false, null ),
+			'Simple site without the feature'        => array( false, false, true, 30 ),
+			'Simple site, feature not yet known'     => array( false, null, false, null ),
+			'Atomic site with the feature cached'    => array( true, false, true, null ),
+			'Atomic site without the feature cached' => array( true, true, false, 30 ),
 		);
 	}
 
 	/**
-	 * @dataProvider wpcom_feature_cases
+	 * @dataProvider wpcom_site_cases
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
-	#[DataProvider( 'wpcom_feature_cases' )]
+	#[DataProvider( 'wpcom_site_cases' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_wpcom_site_follows_the_feature( array $known, array $site, ?int $days ): void {
+	public function test_wpcom_site_follows_the_feature( bool $atomic, ?bool $wpcom_grants, bool $plan_has, ?int $days ): void {
 		require_once dirname( __DIR__ ) . '/mocks/wpcom-features-mock.php';
 		$GLOBALS['jetpack_stats_test_wpcom_features'] = array(
-			'exists' => $known,
-			'site'   => $site,
+			'exists' => null !== $wpcom_grants,
+			'site'   => (bool) $wpcom_grants,
 		);
-		Constants::set_constant( 'IS_WPCOM', true );
+		if ( $atomic ) {
+			Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
+			Constants::set_constant( 'ATOMIC_CLIENT_ID', 1 );
+			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', true );
+		} else {
+			Constants::set_constant( 'IS_WPCOM', true );
+		}
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => $plan_has ? array( 'akismet', 'stats-full-history' ) : array( 'akismet' ) ) ) ) );
 
 		$this->assertSame( $days, Plan_Window::get_days() );
 	}

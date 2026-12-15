@@ -90,12 +90,9 @@ class Plan_Window {
 			return true;
 		}
 
-		if ( $host->is_wpcom_platform() ) {
-			// Unsynced Atomic purchases read like a site that bought nothing.
-			if ( $host->is_woa_site() && function_exists( 'wpcom_get_site_purchases' ) && ! \wpcom_get_site_purchases() ) {
-				return true;
-			}
-			// A wpcomsh that predates the feature would deny it to every site.
+		// Atomic reads the cached plan, since wpcomsh has no registration date to match the rule that grants existing sites the feature.
+		if ( $host->is_wpcom_simple() ) {
+			// WordPress.com denies an unknown feature to every site.
 			if ( ! function_exists( 'wpcom_site_has_feature' ) || ( function_exists( 'wpcom_feature_exists' ) && ! \wpcom_feature_exists( self::FULL_HISTORY_FEATURE ) ) ) {
 				return true;
 			}
