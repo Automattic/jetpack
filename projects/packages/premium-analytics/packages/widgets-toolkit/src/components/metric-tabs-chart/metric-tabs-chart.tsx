@@ -28,6 +28,7 @@ import {
 	type BucketResolution,
 	type ChartBaseline,
 } from '../../helpers';
+import { hasSeries } from '../../helpers/metric-tab-has-series';
 import { useSeriesStyles } from '../../hooks';
 import { ComparativeBarChart } from '../chart-comparative-bar';
 import { ComparativeLineChart, type ComparativeLineChartProps } from '../chart-comparative-line';
@@ -295,16 +296,6 @@ export interface MetricTab {
 function getBalancedColumns( count: number, width: number ): number {
 	const fit = Math.max( 1, Math.floor( ( width + CARD_GAP ) / ( MIN_CARD_WIDTH + CARD_GAP ) ) );
 	return Math.ceil( count / Math.ceil( count / fit ) );
-}
-
-/**
- * Whether a metric has a series the chart can draw.
- *
- * @param {MetricTab} metric - The metric to check.
- * @return {boolean} False when the metric carries a message, or it or only its series is unavailable.
- */
-function hasSeries( metric: MetricTab ): boolean {
-	return ! metric.message && ! metric.unavailable && ! metric.seriesUnavailable;
 }
 
 /**
