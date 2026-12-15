@@ -7,35 +7,6 @@ import { reloadPage } from '../../../utils/reload-page';
 import { getMyJetpackRouteUrl } from '../../../utils/route-href';
 import featuresStyles from '../../my-jetpack-tab-panel/features/styles.module.scss';
 import styles from './style.module.scss';
-import type { AriaRole, ReactNode } from 'react';
-
-type EmptyProps = {
-	role?: AriaRole;
-	heading: string;
-	body: string;
-	children?: ReactNode;
-};
-
-/**
- * The shell the Overview load error is rendered in, matching the Features tab's empty states.
- *
- * @param {EmptyProps} props          - The component props.
- * @param {AriaRole}   props.role     - The state's accessibility role.
- * @param {string}     props.heading  - The state, in one line.
- * @param {string}     props.body     - Why, or what to do about it.
- * @param {ReactNode}  props.children - The way out of this state.
- * @return The rendered component.
- */
-function Empty( { role, heading, body, children }: EmptyProps ) {
-	return (
-		<EmptyState.Root role={ role } className={ styles[ 'empty-state' ] }>
-			{ /* h3, not h2: the tab panel restyles every h2 as a page heading. */ }
-			<EmptyState.Title render={ <h3 /> }>{ heading }</EmptyState.Title>
-			<EmptyState.Description>{ body }</EmptyState.Description>
-			{ children && <EmptyState.Actions>{ children }</EmptyState.Actions> }
-		</EmptyState.Root>
-	);
-}
 
 /**
  * Explains an Overview where no feature has a card yet, and points admins to the Features tab.
@@ -45,7 +16,8 @@ function Empty( { role, heading, body, children }: EmptyProps ) {
 export function OverviewEmptyHint() {
 	// The same check that decides whether the Features tab exists.
 	const canManage = currentUserCan( 'manage_options' );
-	// Bound before the branch, as getActivationStatusLabel() explains.
+	// Both strings are bound before the ternary: minification folds `c ? __( a ) : __( b )` into one
+	// call the i18n check rejects.
 	const adminBody = __(
 		'Turn on Protect or Boost to see your site’s security and speed here.',
 		'jetpack-my-jetpack'
@@ -56,7 +28,7 @@ export function OverviewEmptyHint() {
 	);
 
 	// The Features tab's banner component and class, so the two banners look alike. No close
-	// button: dismissing it would leave the Overview blank.
+	// button: once dismissed, nothing on the Overview would say how to turn features on.
 	return (
 		<HighlightBanner
 			className={ `${ featuresStyles.banner } ${ styles.banner }` }
@@ -84,14 +56,19 @@ export function OverviewEmptyHint() {
  */
 export function OverviewLoadError() {
 	return (
-		<Empty
-			role="alert"
-			heading={ __( 'We couldn’t load your features.', 'jetpack-my-jetpack' ) }
-			body={ __( 'Refresh the page, or try again in a moment.', 'jetpack-my-jetpack' ) }
-		>
-			<Button variant="solid" onClick={ reloadPage }>
-				{ __( 'Reload', 'jetpack-my-jetpack' ) }
-			</Button>
-		</Empty>
+		<EmptyState.Root role="alert" className={ styles[ 'empty-state' ] }>
+			{ /* h3, not h2: the tab panel restyles every h2 as a page heading. */ }
+			<EmptyState.Title render={ <h3 /> }>
+				{ __( 'We couldn’t load your features.', 'jetpack-my-jetpack' ) }
+			</EmptyState.Title>
+			<EmptyState.Description>
+				{ __( 'Refresh the page, or try again in a moment.', 'jetpack-my-jetpack' ) }
+			</EmptyState.Description>
+			<EmptyState.Actions>
+				<Button variant="solid" onClick={ reloadPage }>
+					{ __( 'Reload', 'jetpack-my-jetpack' ) }
+				</Button>
+			</EmptyState.Actions>
+		</EmptyState.Root>
 	);
 }

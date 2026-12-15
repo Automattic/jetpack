@@ -16,7 +16,7 @@ const useFilteredProducts = () => {
 	const {
 		data: { ownedProducts, unownedProducts },
 		isLoading,
-		isError,
+		isLoadingError,
 	} = useProductsByOwnership();
 
 	const [ isLoadingProducts, setIsLoadingProducts ] = useState( true );
@@ -76,7 +76,7 @@ const useFilteredProducts = () => {
 		filteredOwnedProducts,
 		filteredUnownedProducts,
 		isLoading: isLoading || isLoadingProducts,
-		isError,
+		isLoadingError,
 	};
 };
 

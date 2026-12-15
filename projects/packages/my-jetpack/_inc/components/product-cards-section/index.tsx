@@ -23,7 +23,7 @@ import type { FC, ReactNode } from 'react';
 type DisplayItemsProps = {
 	slugs: JetpackModule[];
 	isLoading: boolean;
-	isError: boolean;
+	isLoadingError: boolean;
 };
 
 type DisplayItemType = Record<
@@ -80,7 +80,7 @@ export const shouldShowCompactStatsCard = (
 	statsStatus !== undefined &&
 	! shouldShowFullStatsCard( showFullJetpackStatsCard, canUserViewStats, statsStatus );
 
-const DisplayItems: FC< DisplayItemsProps > = ( { slugs, isLoading, isError } ) => {
+const DisplayItems: FC< DisplayItemsProps > = ( { slugs, isLoading, isLoadingError } ) => {
 	const { showFullJetpackStatsCard = false } = getMyJetpackWindowInitialState( 'myJetpackFlags' );
 	const loadingPlaceholders = Array.from( { length: 9 } );
 	const { userIsAdmin = false, canUserViewStats = false } = getMyJetpackWindowInitialState();
@@ -130,7 +130,7 @@ const DisplayItems: FC< DisplayItemsProps > = ( { slugs, isLoading, isError } ) 
 
 	// Without the products list the page can't tell an empty site from a failed request, so it shows
 	// the error instead of the hint, alone: any card would refetch the failed list and loop back to loading.
-	if ( ! isLoading && isError ) {
+	if ( ! isLoading && isLoadingError ) {
 		return <OverviewLoadError />;
 	}
 
@@ -193,7 +193,7 @@ interface ProductCardsSectionProps {
 }
 
 const ProductCardsSection: FC< ProductCardsSectionProps > = ( { noticeMessage } ) => {
-	const { filteredOwnedProducts, isLoading, isError } = useFilteredProducts();
+	const { filteredOwnedProducts, isLoading, isLoadingError } = useFilteredProducts();
 
 	return (
 		<Container
@@ -202,7 +202,11 @@ const ProductCardsSection: FC< ProductCardsSectionProps > = ( { noticeMessage } 
 			className={ styles[ 'products-container' ] }
 		>
 			<Col>
-				<DisplayItems isLoading={ isLoading } isError={ isError } slugs={ filteredOwnedProducts } />
+				<DisplayItems
+					isLoading={ isLoading }
+					isLoadingError={ isLoadingError }
+					slugs={ filteredOwnedProducts }
+				/>
 			</Col>
 		</Container>
 	);

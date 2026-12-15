@@ -14,7 +14,7 @@ jest.mock( '../../../utils/reload-page', () => ( { reloadPage: jest.fn() } ) );
 
 let mockOwnership: {
 	data: { ownedProducts: string[]; unownedProducts: string[] };
-	isError: boolean;
+	isLoadingError: boolean;
 };
 jest.mock( '../../../data/products/use-products-by-ownership', () => () => ( {
 	...mockOwnership,
@@ -68,7 +68,7 @@ describe( 'ProductCardsSection', () => {
 		{
 			state: 'failing to load the products',
 			owned: [],
-			isError: true,
+			isLoadingError: true,
 			shows: [ 'We couldn’t load your features.', 'Reload' ],
 			hides: [ HINT, 'Stats card' ],
 		},
@@ -89,14 +89,17 @@ describe( 'ProductCardsSection', () => {
 		'shows the right content when $state',
 		async ( {
 			owned,
-			isError = false,
+			isLoadingError = false,
 			admin = true,
 			canViewStats = true,
 			statsStatus = 'module_disabled',
 			shows,
 			hides,
 		} ) => {
-			mockOwnership = { data: { ownedProducts: owned, unownedProducts: [] }, isError };
+			mockOwnership = {
+				data: { ownedProducts: owned, unownedProducts: [] },
+				isLoadingError,
+			};
 			mockStatsStatus = statsStatus;
 			( currentUserCan as jest.Mock ).mockReturnValue( admin );
 			window.myJetpackInitialState = {
@@ -114,8 +117,8 @@ describe( 'ProductCardsSection', () => {
 		}
 	);
 
-	it( 'links Explore features to the Features tab', async () => {
-		mockOwnership = { data: { ownedProducts: [], unownedProducts: [] }, isError: false };
+	it( 'gives the banner one action, an Explore features link to the Features tab', async () => {
+		mockOwnership = { data: { ownedProducts: [], unownedProducts: [] }, isLoadingError: false };
 		mockStatsStatus = 'module_disabled';
 		( currentUserCan as jest.Mock ).mockReturnValue( true );
 		window.myJetpackInitialState = {
@@ -131,10 +134,11 @@ describe( 'ProductCardsSection', () => {
 			'href',
 			'https://example.com/wp-admin/admin.php?page=my-jetpack#/features'
 		);
+		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'reloads the page from the load error', async () => {
-		mockOwnership = { data: { ownedProducts: [], unownedProducts: [] }, isError: true };
+	it( 'announces the load error and reloads from it', async () => {
+		mockOwnership = { data: { ownedProducts: [], unownedProducts: [] }, isLoadingError: true };
 		mockStatsStatus = 'module_disabled';
 		window.myJetpackInitialState = {
 			canUserViewStats: true,
@@ -142,9 +146,11 @@ describe( 'ProductCardsSection', () => {
 		} as unknown as typeof window.myJetpackInitialState;
 
 		render( <ProductCardsSection /> );
-		await userEvent.click( await screen.findByRole( 'button', { name: 'Reload' } ) );
 
-		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'We couldn’t load your features.' );
+		await expect( screen.findByRole( 'alert' ) ).resolves.toHaveTextContent(
+			'We couldn’t load your features.'
+		);
+		await userEvent.click( screen.getByRole( 'button', { name: 'Reload' } ) );
 		expect( reloadPage ).toHaveBeenCalled();
 	} );
 } );

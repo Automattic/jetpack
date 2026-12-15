@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
 import ValueStoreContextProvider from '../../../context/value-store/valueStoreContext';
 import ProductCardsSection from '../index';
@@ -28,13 +28,14 @@ function mockCard( name: string ) {
 jest.mock( '../stats-card', () => mockCard( 'Stats card' ) );
 jest.mock( '../protect-card', () => mockCard( 'Protect card' ) );
 
+const mockApiFetch = apiFetch as unknown as jest.Mock;
+
 const ownershipCalls = () =>
-	( apiFetch as unknown as jest.Mock ).mock.calls.filter( ( [ { path } ] ) =>
-		path.includes( 'products-ownership' )
-	).length;
+	mockApiFetch.mock.calls.filter( ( [ { path } ] ) => path.includes( 'products-ownership' ) )
+		.length;
 
 const renderSection = ( ownership: () => Promise< unknown > ) => {
-	( apiFetch as unknown as jest.Mock ).mockImplementation( ( { path } ) =>
+	mockApiFetch.mockImplementation( ( { path } ) =>
 		path.includes( 'products-ownership' ) ? ownership() : Promise.resolve( {} )
 	);
 	window.myJetpackInitialState = {
@@ -55,7 +56,7 @@ const renderSection = ( ownership: () => Promise< unknown > ) => {
 
 describe( 'ProductCardsSection with the real ownership query', () => {
 	afterEach( () => {
-		( apiFetch as unknown as jest.Mock ).mockReset();
+		mockApiFetch.mockReset();
 		delete window.myJetpackInitialState;
 	} );
 
@@ -84,7 +85,11 @@ describe( 'ProductCardsSection with the real ownership query', () => {
 		await expect(
 			screen.findByText( 'We couldn’t load your features.' )
 		).resolves.toBeInTheDocument();
-		await waitFor( () => expect( ownershipCalls() ).toBe( 1 ) );
+		// Let pending timers run first: a card mounting beside the error would request the list again.
+		await act( async () => {
+			await new Promise( resolve => setTimeout( resolve, 0 ) );
+		} );
+		expect( ownershipCalls() ).toBe( 1 );
 		expect( screen.queryByText( 'Stats card' ) ).not.toBeInTheDocument();
 	} );
 } );

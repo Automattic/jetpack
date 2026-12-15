@@ -1,4 +1,5 @@
-// The same centring and spacing as the Features tab's empty states.
+// EmptyState caps its text measure but sets no auto margins, so it needs both
+// to sit centred.
 .empty-state {
 	margin-inline: auto;
 	max-inline-size: var(--wpds-dimension-surface-width-md);
