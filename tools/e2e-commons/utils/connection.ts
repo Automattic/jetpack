@@ -33,7 +33,7 @@ export async function disconnect( this: TestUtils ) {
 /**
  * Disconnect the local site and all its users through WP-CLI, and fail if it stays connected.
  *
- * The REST checks go through the tunnel and report a failed request as "not connected", which skipped the disconnect.
+ * WP-CLI bypasses the tunnel, where the REST checks report a failed request as "not connected".
  * @return {Promise<void>} Resolves when the site is disconnected.
  */
 async function disconnectLocalSite() {

@@ -24,6 +24,7 @@
 		"env:start": "./bin/e2e-env.sh start",
 		"env:stop": "./bin/e2e-env.sh stop",
 		"jetpack-connect": "node bin/e2e-jetpack-connector.js",
+		"test:unit": "node --test utils/*.test.ts",
 		"tunnel:down": "./bin/tunnel.sh down",
 		"tunnel:reset": "./bin/tunnel.sh reset",
 		"tunnel:up": "./bin/tunnel.sh up",
