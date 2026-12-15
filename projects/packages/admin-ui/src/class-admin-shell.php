@@ -250,12 +250,11 @@ class Admin_Shell {
 			return;
 		}
 
-		add_filter(
-			$members[ $host ]['build_page'] . '-wp-admin_boot_dependencies',
-			static function ( $deps ) use ( $members, $guests ) {
-				return self::add_guest_dependencies( $deps, $members, $guests );
-			}
-		);
+		$host_deps_hook = $members[ $host ]['build_page'] . '-wp-admin_boot_dependencies';
+		$add_guests     = static function ( $deps ) use ( $members, $guests ) {
+			return self::add_guest_dependencies( $deps, $members, $guests );
+		};
+		add_filter( $host_deps_hook, $add_guests );
 
 		$config      = self::get_client_config( $host, $members, $guests );
 		$script_data = array();
@@ -269,7 +268,15 @@ class Admin_Shell {
 		);
 		add_filter(
 			'script_module_data_' . self::CLIENT_MODULE,
-			static function () use ( $config, &$script_data ) {
+			static function () use ( $config, &$script_data, $host, $members, $host_deps_hook, $add_guests ) {
+				// Its page init registers them after setup, on the same hook.
+				$config['members'][ $host ]['routes'] = self::host_routes( $members[ $host ] );
+				// The host's own modules, without the guests' the shell added.
+				remove_filter( $host_deps_hook, $add_guests );
+				foreach ( array_keys( $config['members'] ) as $slug ) {
+					$config['members'][ $slug ]['modules'] = self::own_module_ids( $members[ $slug ] );
+				}
+				add_filter( $host_deps_hook, $add_guests );
 				// Read as the client config prints, after the page has added its script data.
 				$config['printed'] = array(
 					'scriptData' => (object) $script_data,
@@ -336,13 +343,45 @@ class Admin_Shell {
 	 */
 	private static function run_page_init( $member ) {
 		$page       = str_replace( '-', '_', $member['build_page'] );
-		$get_routes = $member['build_prefix'] . '_get_' . $page . '_wp_admin_routes';
+		$get_routes = self::routes_getter( $member );
 		// A build without its route registry still defines the getter, but would open a blank page.
 		if ( ! function_exists( $get_routes ) || ! isset( $GLOBALS[ $member['build_prefix'] . '_' . $page . '_routes_data' ] ) ) {
 			return null;
 		}
 		do_action( $member['build_page'] . '-wp-admin_init' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- wp-build names this hook.
 		return $get_routes();
+	}
+
+	/**
+	 * The function a member's wp-build page defines to return its registered routes.
+	 *
+	 * @param array $member Normalized member.
+	 * @return string
+	 */
+	private static function routes_getter( $member ) {
+		return $member['build_prefix'] . '_get_' . str_replace( '-', '_', $member['build_page'] ) . '_wp_admin_routes';
+	}
+
+	/**
+	 * The routes the host's own page init registered.
+	 *
+	 * @param array $member Normalized member.
+	 * @return array[]
+	 */
+	private static function host_routes( $member ) {
+		$get_routes = self::routes_getter( $member );
+		return function_exists( $get_routes ) ? (array) $get_routes() : array();
+	}
+
+	/**
+	 * The modules a member adds to its own page's import map, such as the widgets Stats hosts, which it imports on demand.
+	 *
+	 * @param array $member Normalized member.
+	 * @return string[]
+	 */
+	private static function own_module_ids( $member ) {
+		$deps = apply_filters( $member['build_page'] . '-wp-admin_boot_dependencies', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- The member's generated wp-build hook.
+		return array_values( array_unique( array_filter( array_column( (array) $deps, 'id' ) ) ) );
 	}
 
 	/**
@@ -360,9 +399,7 @@ class Admin_Shell {
 				$ids[] = $route['route_module'] ?? null;
 				$ids[] = $route['content_module'] ?? null;
 			}
-			// Modules a guest adds to its own page's import map, such as Stats' widgets, which it imports on demand.
-			$own_deps = apply_filters( $members[ $slug ]['build_page'] . '-wp-admin_boot_dependencies', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- The guest's generated wp-build hook.
-			$ids      = array_merge( $ids, array_column( (array) $own_deps, 'id' ) );
+			$ids = array_merge( $ids, self::own_module_ids( $members[ $slug ] ) );
 			foreach ( array_unique( array_filter( $ids ) ) as $id ) {
 				$deps[] = array(
 					'import' => 'dynamic',
