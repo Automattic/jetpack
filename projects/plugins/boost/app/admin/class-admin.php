@@ -91,7 +91,7 @@ class Admin {
 	/**
 	 * Ready Boost's routes and page data while another dashboard's page is open, without the screen ID alias.
 	 *
-	 * Leaves admin_init()'s refetch of the premium features and its Cloud CSS activation to Boost's own page load.
+	 * Leaves admin_init()'s fuller check of the premium features and its Cloud CSS activation to Boost's own page load.
 	 * Here, refresh_premium_features() clears the cached features only when My Jetpack reports different ones.
 	 *
 	 * @since 4.9.0
@@ -278,7 +278,7 @@ class Admin {
 	/**
 	 * Clear the cached premium features when My Jetpack reports different ones, so a site that just bought a plan opens Boost on its dashboard, not Getting Started.
 	 *
-	 * Unlike admin_init(), keeps the cache when the site isn't connected or My Jetpack gives no answer, so a failed lookup on a menu hover can't make a paid site look free.
+	 * Unlike admin_init(), keeps the cache when the site isn't connected or My Jetpack gives no answer, so a failed lookup on a menu hover doesn't clear a paid site's cache.
 	 *
 	 * @since $$next-version$$
 	 *
