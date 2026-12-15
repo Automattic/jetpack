@@ -11,6 +11,7 @@ import {
 	menuLink,
 	openMember,
 	shellEvents,
+	switchModule,
 	switchTo,
 	waitForShown,
 	withinDocument,
@@ -18,25 +19,6 @@ import {
 
 const MJ = 'my-jetpack';
 const FORMS = 'jetpack-forms-responses-wp-admin';
-
-/**
- * Switch Forms on or off as the Features tab does, from the signed-in session.
- *
- * @param page   - Page under test.
- * @param active - Whether to switch it on.
- */
-async function switchForms( page: Page, active: boolean ): Promise< void > {
-	const ok = await page.evaluate( async on => {
-		const nonce = await ( await fetch( '/wp-admin/admin-ajax.php?action=rest-nonce' ) ).text();
-		const response = await fetch( '/wp-json/wpcom/v2/my-jetpack/site/features/bulk', {
-			method: 'POST',
-			headers: { 'X-WP-Nonce': nonce, 'Content-Type': 'application/json' },
-			body: JSON.stringify( { active: on, modules: [ 'contact-form' ] } ),
-		} );
-		return response.ok;
-	}, active );
-	expect( ok, `Forms switched ${ active ? 'on' : 'off' }` ).toBe( true );
-}
 
 const isFeatureCheck = ( url: URL ) =>
 	url.searchParams.get( 'action' ) === 'jetpack_admin_shell_feature';
@@ -54,7 +36,7 @@ async function backToSwitchedOffForms( page: Page ): Promise< number > {
 	await openMember( page, MJ );
 	await switchTo( page, FORMS );
 	await switchTo( page, MJ );
-	await switchForms( page, false );
+	await switchModule( page, 'contact-form', false );
 	await resetA11yProbe( page );
 	const before = ( await shellEvents( page ) ).length;
 	await withinDocument( page, 'Back to Forms', async () => {
@@ -64,7 +46,7 @@ async function backToSwitchedOffForms( page: Page ): Promise< number > {
 	return before;
 }
 
-test.describe( 'Admin shell: a page whose feature was switched off', () => {
+test.describe( 'Admin shell: a page whose feature was switched off', { tag: '@alone' }, () => {
 	test.beforeEach( async ( { page } ) => {
 		await installShellProbe( page );
 		await installA11yProbe( page );
@@ -72,7 +54,7 @@ test.describe( 'Admin shell: a page whose feature was switched off', () => {
 
 	test.afterEach( async ( { page } ) => {
 		await page.goto( '/wp-admin/admin.php?page=my-jetpack&jetpack_admin_shell=0' );
-		await switchForms( page, true );
+		await switchModule( page, 'contact-form', true );
 	} );
 
 	test( 'Back to it shows the turned-off card, focused and announced, in place of the page', async ( {
