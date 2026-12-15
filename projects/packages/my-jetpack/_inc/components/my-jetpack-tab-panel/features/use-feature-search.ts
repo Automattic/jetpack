@@ -1,6 +1,5 @@
-import { getQueryArg } from '@wordpress/url';
 import { useMemo } from 'react';
-import { getFeatureManageUrl, getFeatureModuleSlug } from './feature-state';
+import { getFeatureModuleSlug } from './feature-state';
 import { PRODUCT_MODULES } from './mappings';
 import { hasSearch, moduleFields, rankBy, searchTerms } from './search';
 import type { FeatureState } from './feature-state';
@@ -28,28 +27,7 @@ export function useFeatureSearch(
 
 		const terms = searchTerms( search );
 
-		const candidates = states.map( state => {
-			const { feature } = state;
-			if ( feature.slug !== 'jetpack-ai' || ! terms.some( term => term.text === 'mcp' ) ) {
-				return state;
-			}
-
-			const url = getFeatureManageUrl( state );
-			if ( ! url || getQueryArg( url, 'page' ) !== 'jetpack-ai' ) {
-				return state;
-			}
-
-			return {
-				...state,
-				feature: {
-					...feature,
-					search_terms: `MCP, ${ feature.search_terms ?? '' }`,
-					manage_url: `${ url.split( '#' )[ 0 ] }#/mcp`,
-				},
-			};
-		} );
-
-		return rankBy( candidates, terms, state => {
+		return rankBy( states, terms, state => {
 			const module = modules?.[ getFeatureModuleSlug( state.feature, PRODUCT_MODULES ) ];
 			return [
 				{ value: state.feature.name, weight: 3 },
@@ -57,6 +35,12 @@ export function useFeatureSearch(
 				{ value: state.feature.description, weight: 1 },
 				...( module ? moduleFields( module, true ) : [] ),
 			];
-		} ).map( ( { item } ) => item );
+		} ).map( ( { item } ) => {
+			const { feature } = item;
+			if ( feature.slug === 'jetpack-ai' && terms.some( term => term.text === 'mcp' ) ) {
+				return { ...item, feature: { ...feature, manage_url: `${ feature.manage_url }#/mcp` } };
+			}
+			return item;
+		} );
 	}, [ search, states, modules ] );
 }

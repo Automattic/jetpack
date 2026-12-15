@@ -203,6 +203,7 @@ describe( 'FeaturesContent', () => {
 					...activeStats.feature,
 					slug: 'jetpack-ai',
 					name: 'Jetpack AI',
+					search_terms: page === 'jetpack-ai' ? 'MCP' : '',
 					manage_url: admin + page,
 				},
 			},
