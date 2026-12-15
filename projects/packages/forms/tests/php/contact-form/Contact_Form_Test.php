@@ -1355,6 +1355,15 @@ class Contact_Form_Test extends BaseTestCase {
 	}
 
 	/**
+	 * The e2e waits on this init: hydration's first pass resets empty inputs.
+	 */
+	public function test_rendered_form_marks_hydration() {
+		$html = apply_shortcodes( "[contact-form][contact-field label='Name' type='name' required='1'/][/contact-form]" );
+
+		$this->assertStringContainsString( 'data-wp-init="callbacks.markFormReady"', $html );
+	}
+
+	/**
 	 * Tests that the field attributes remain the same when no escaping is necessary.
 	 *
 	 * @author tonykova
