@@ -573,11 +573,8 @@ class LCP_Optimize_Img_Tag_Test extends BaseTestCase {
 		$tag  = '<img class="wp-post-image" id="test-img" src="' . str_replace( array( '{content}', '{uploads}' ), array( get_site_url() . '/wp-content', wp_get_upload_dir()['baseurl'] ), $src ) . '"' . $attributes . '>';
 		$data = array_merge( $this->create_lcp_data( $this->get_default_optimizations() ), array( 'html' => $tag ) );
 
-		try {
-			$result = new WP_HTML_Tag_Processor( ( new LCP_Optimize_Img_Tag( $data ) )->optimize_buffer( '<html><body>' . $tag . '</body></html>' ) );
-		} finally {
-			wp_delete_file( $original );
-		}
+		$result = new WP_HTML_Tag_Processor( ( new LCP_Optimize_Img_Tag( $data ) )->optimize_buffer( '<html><body>' . $tag . '</body></html>' ) );
+		wp_delete_file( $original );
 		$result->next_tag( 'img' );
 
 		$this->assertSame( $expected, array( $result->get_attribute( 'width' ), $result->get_attribute( 'height' ) ) );
