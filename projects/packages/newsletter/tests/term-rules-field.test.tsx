@@ -1,11 +1,14 @@
 import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { render, screen, act, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
+import { CategoriesProvider } from '../src/settings/categories-context';
 import TermRulesField from '../src/settings/sections/term-rules-field';
 import type { ReactNode } from 'react';
 
 type Item = { value: string; label: string; description?: string };
 let mockChipSelect: {
+	disabled: boolean;
+	searchPlaceholder: string;
 	items: Item[];
 	chipsContent?: ( value: Item[] ) => ReactNode;
 	value: Item[];
@@ -13,7 +16,7 @@ let mockChipSelect: {
 };
 
 jest.mock( '@wordpress/ui', () => ( {
-	SelectControl: () => null,
+	SelectControl: ( { disabled }: { disabled: boolean } ) => <select disabled={ disabled } />,
 	SearchableChipSelectControl: Object.assign(
 		( props: typeof mockChipSelect ) => {
 			mockChipSelect = props;
@@ -34,9 +37,18 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 	isSimpleSite: jest.fn(),
 } ) );
 
+const category = {
+	slug: 'category',
+	restBase: 'categories',
+	hierarchical: true,
+	name: 'Categories',
+	allItems: 'All Categories',
+	searchItems: 'Search Categories',
+};
+
 describe( 'TermRulesField', () => {
 	beforeEach( () => {
-		jest.mocked( apiFetch ).mockResolvedValue( [] );
+		jest.mocked( apiFetch ).mockClear().mockResolvedValue( [] );
 	} );
 
 	it.each( [ 'WordPress', 'WordPress.com Simple' ] )(
@@ -45,43 +57,44 @@ describe( 'TermRulesField', () => {
 			const simple = site === 'WordPress.com Simple';
 			jest.mocked( isSimpleSite ).mockReturnValue( simple );
 			const onChange = jest.fn();
-			const open = ( ids: number[] ) => {
-				const categories = [
-					{ id: 1, name: 'News', parent: 0 },
-					{ id: 2, name: 'Sport', parent: 1 },
-					{ id: 3, name: 'Sport', parent: 4 },
-					{ id: 4, name: 'Travel', parent: 0 },
-				];
-				for ( const page of [ categories.slice( 0, 3 ), categories.slice( 3 ) ] ) {
-					jest.mocked( apiFetch ).mockResolvedValueOnce(
-						simple
-							? {
-									terms: page.map( ( { id, ...term } ) => ( { ID: id, ...term } ) ),
-									found: categories.length,
-								}
-							: { json: async () => page, headers: { get: () => '2' } }
-					);
-				}
-				return render(
-					<TermRulesField
-						taxonomy={ {
-							slug: 'category',
-							restBase: 'categories',
-							hierarchical: true,
-							name: 'Categories',
-							allItems: 'All Categories',
-							searchItems: 'Search Categories',
-						} }
-						mode="include"
-						ids={ ids }
-						readOnly={ false }
-						onChange={ onChange }
-					/>
+			const categories = [
+				{ id: 1, name: 'News', parent: 0 },
+				{ id: 2, name: 'Sport', parent: 1 },
+				{ id: 3, name: 'Sport', parent: 4 },
+				{ id: 4, name: 'Travel', parent: 0 },
+			];
+			for ( const page of [ categories.slice( 0, 3 ), categories.slice( 3 ) ] ) {
+				jest.mocked( apiFetch ).mockResolvedValueOnce(
+					simple
+						? {
+								terms: page.map( ( { id, ...term } ) => ( { ID: id, ...term } ) ),
+								found: categories.length,
+							}
+						: { json: async () => page, headers: { get: () => '2' } }
 				);
-			};
-
-			const { unmount } = open( [] );
+			}
+			const field = ( ids: number[] ) => (
+				<TermRulesField
+					taxonomy={ category }
+					mode="include"
+					ids={ ids }
+					readOnly={ false }
+					onChange={ onChange }
+				/>
+			);
+			const { rerender } = render( field( [ 2 ] ), { wrapper: CategoriesProvider } );
+			expect( mockChipSelect ).toMatchObject( {
+				disabled: true,
+				searchPlaceholder: 'Loading categories…',
+				value: [],
+			} );
+			expect( screen.getByRole( 'combobox' ) ).toBeDisabled();
 			await waitFor( () => expect( mockChipSelect.items ).toHaveLength( 4 ) );
+			expect( mockChipSelect.disabled ).toBe( false );
+			expect( screen.getByRole( 'combobox' ) ).toBeEnabled();
+			expect( screen.getByLabelText( 'Sport (News)' ) ).toBeInTheDocument();
+			expect( onChange ).not.toHaveBeenCalled();
+			rerender( field( [] ) );
 			const sports = mockChipSelect.items.filter( item => item.label.includes( 'Sport' ) );
 			expect( sports ).toEqual( [
 				{ value: '2', label: 'Sport', description: 'News' },
@@ -90,14 +103,56 @@ describe( 'TermRulesField', () => {
 			act( () => mockChipSelect.onValueChange( [ sports[ 0 ] ] ) );
 			expect( onChange ).toHaveBeenCalledWith( 'category', { ids: [ 2 ] } );
 
-			unmount();
-			open( [ 2, 9 ] );
-			const chip = await screen.findByLabelText( 'Sport (News)' );
+			rerender( <></> );
+			rerender( field( [ 2, 9 ] ) );
+			expect( apiFetch ).toHaveBeenCalledTimes( 2 );
+			const chip = screen.getByLabelText( 'Sport (News)' );
 			expect( chip ).toHaveTextContent( 'Sport' );
 			expect( chip ).toHaveTextContent( 'News' );
 			expect( screen.getByText( 'Deleted (#9)' ) ).toBeInTheDocument();
 		}
 	);
+
+	it( 'preserves saved categories on failure and retries only when reopened', async () => {
+		jest.mocked( isSimpleSite ).mockReturnValue( false );
+		jest.mocked( apiFetch ).mockRejectedValueOnce( new Error( 'Offline' ) );
+		const onChange = jest.fn();
+		const field = (
+			<TermRulesField
+				taxonomy={ category }
+				mode="exclude"
+				ids={ [ 3, 5 ] }
+				readOnly={ false }
+				onChange={ onChange }
+			/>
+		);
+		const { rerender } = render( field, { wrapper: CategoriesProvider } );
+
+		await waitFor( () =>
+			expect( mockChipSelect ).toMatchObject( {
+				disabled: true,
+				searchPlaceholder: 'Failed to load categories',
+				value: [],
+			} )
+		);
+		expect( screen.getByRole( 'combobox' ) ).toBeDisabled();
+		expect( apiFetch ).toHaveBeenCalledTimes( 1 );
+
+		rerender( <></> );
+		jest.mocked( apiFetch ).mockResolvedValueOnce( {
+			json: async () => [
+				{ id: 3, name: 'News' },
+				{ id: 5, name: 'Travel' },
+			],
+			headers: { get: () => '1' },
+		} );
+		rerender( field );
+		expect( mockChipSelect.searchPlaceholder ).toBe( 'Loading categories…' );
+		await expect( screen.findByText( 'News' ) ).resolves.toBeInTheDocument();
+		expect( screen.getByText( 'Travel' ) ).toBeInTheDocument();
+		expect( apiFetch ).toHaveBeenCalledTimes( 2 );
+		expect( onChange ).not.toHaveBeenCalled();
+	} );
 
 	it( 'keeps a deleted tag as a removable chip and saves the chosen IDs', async () => {
 		jest

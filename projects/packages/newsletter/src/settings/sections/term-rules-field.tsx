@@ -2,17 +2,12 @@
  * Include or exclude a taxonomy's terms, for the "where it shows" rules in the Edit rules dialog.
  */
 import { useDebounce } from '@wordpress/compose';
-import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
+import { useCallback, useContext, useEffect, useMemo, useState } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
 import { __, _x, sprintf } from '@wordpress/i18n';
 import { SearchableChipSelectControl, SelectControl } from '@wordpress/ui';
-import {
-	fetchCategories,
-	fetchRuleTaxonomies,
-	fetchTerms,
-	type Category,
-	type RuleTaxonomy,
-} from '../api';
+import { fetchRuleTaxonomies, fetchTerms, type Category, type RuleTaxonomy } from '../api';
+import { CategoriesContext } from '../categories-context';
 import type { TermMode } from './placement-rules';
 import type { JSX } from 'react';
 import './term-rules-field.scss';
@@ -237,7 +232,8 @@ function useTerms(
 	taxonomy: RuleTaxonomy,
 	ids: number[],
 	search: string
-): { terms: Map< number, TermItem >; loaded: boolean } {
+): { terms: Map< number, TermItem >; loaded: boolean; error?: string | null } {
+	const { categories, error, loadCategories } = useContext( CategoriesContext );
 	const [ terms, setTerms ] = useState( () => new Map< number, TermItem >() );
 	const [ loaded, setLoaded ] = useState( false );
 	const addTerms = useCallback(
@@ -252,18 +248,23 @@ function useTerms(
 
 	// The chosen terms only need naming once; later choices come from the suggestions.
 	const [ initialIds ] = useState( ids );
+	const [ failedOnOpen ] = useState( !! error );
 	const { slug, restBase } = taxonomy;
 	useEffect( () => {
-		// Categories have their own loader, which also works on WordPress.com Simple sites.
-		const request =
-			'category' === slug
-				? fetchCategories().then( categories => setTerms( getCategoryItems( categories ) ) )
-				: Promise.all( [
-						fetchTerms( restBase ),
-						initialIds.length ? fetchTerms( restBase, { ids: initialIds } ) : Promise.resolve( [] ),
-					] ).then( results => results.forEach( addTerms ) );
-		request.catch( () => undefined ).finally( () => setLoaded( true ) );
-	}, [ slug, restBase, initialIds, addTerms ] );
+		if ( 'category' === slug ) {
+			if ( failedOnOpen ) {
+				loadCategories();
+			}
+			return;
+		}
+		Promise.all( [
+			fetchTerms( restBase ),
+			initialIds.length ? fetchTerms( restBase, { ids: initialIds } ) : Promise.resolve( [] ),
+		] )
+			.then( results => results.forEach( addTerms ) )
+			.catch( () => undefined )
+			.finally( () => setLoaded( true ) );
+	}, [ slug, restBase, initialIds, addTerms, failedOnOpen, loadCategories ] );
 
 	useEffect( () => {
 		if ( 'category' !== slug && search ) {
@@ -273,7 +274,13 @@ function useTerms(
 		}
 	}, [ slug, restBase, search, addTerms ] );
 
-	return { terms, loaded };
+	const categoryItems = useMemo(
+		() => ( 'category' === slug && categories ? getCategoryItems( categories ) : null ),
+		[ slug, categories ]
+	);
+	return 'category' === slug
+		? { terms: categoryItems ?? terms, loaded: !! categoryItems, error }
+		: { terms, loaded };
 }
 
 type Props = {
@@ -301,26 +308,35 @@ export default function TermRulesField( {
 	const { slug } = taxonomy;
 	const [ search, setSearch ] = useState( '' );
 	const debouncedSetSearch = useDebounce( setSearch, 300 );
-	const { terms, loaded } = useTerms( taxonomy, ids, search );
+	const { terms, loaded, error } = useTerms( taxonomy, ids, search );
+	const categoriesUnavailable = 'category' === slug && ! loaded;
+	const disabled = readOnly || categoriesUnavailable;
+	let placeholder = copy[ mode ].placeholder;
+	if ( categoriesUnavailable ) {
+		placeholder = error
+			? __( 'Failed to load categories', 'jetpack-newsletter' )
+			: __( 'Loading categories…', 'jetpack-newsletter' );
+	}
 
 	// A chosen term that no longer exists keeps a chip, so the creator can see and remove it.
-	const value = useMemo(
-		() =>
-			ids.map(
-				id =>
-					terms.get( id ) ?? {
-						value: String( id ),
-						label: loaded
-							? sprintf(
-									/* translators: %d: ID of a category, tag or other term that was deleted. */
-									__( 'Deleted (#%d)', 'jetpack-newsletter' ),
-									id
-								)
-							: `#${ id }`,
-					}
-			),
-		[ ids, terms, loaded ]
-	);
+	const value = useMemo( () => {
+		if ( categoriesUnavailable ) {
+			return [];
+		}
+		return ids.map(
+			id =>
+				terms.get( id ) ?? {
+					value: String( id ),
+					label: loaded
+						? sprintf(
+								/* translators: %d: ID of a category, tag or other term that was deleted. */
+								__( 'Deleted (#%d)', 'jetpack-newsletter' ),
+								id
+							)
+						: `#${ id }`,
+				}
+		);
+	}, [ ids, terms, loaded, categoriesUnavailable ] );
 	// Chosen terms stay in the list even when a search does not return them.
 	const items = useMemo( () => {
 		const chosen = new Set( value.map( item => item.value ) );
@@ -351,7 +367,7 @@ export default function TermRulesField( {
 						hideLabelFromVision
 						items={ MODE_ITEMS }
 						value={ modeItem }
-						disabled={ readOnly }
+						disabled={ disabled }
 						onValueChange={ handleModeChange }
 					/>
 				</div>
@@ -360,14 +376,14 @@ export default function TermRulesField( {
 						className="jetpack-rules-terms"
 						label={ copy.label }
 						hideLabelFromVision
-						searchPlaceholder={ copy[ mode ].placeholder }
+						searchPlaceholder={ placeholder }
 						items={ items }
 						value={ value }
 						chipsContent={ 'category' === slug ? renderCategoryChips : undefined }
 						isItemEqualToValue={ isSameTerm }
 						onValueChange={ handleValueChange }
 						onInputValueChange={ debouncedSetSearch }
-						disabled={ readOnly }
+						disabled={ disabled }
 					/>
 				</div>
 			</div>
