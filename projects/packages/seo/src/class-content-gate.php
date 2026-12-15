@@ -109,6 +109,45 @@ class Content_Gate {
 	}
 
 	/**
+	 * Whether a media file attached to this post is withheld from an anonymous reader.
+	 *
+	 * A Paid Content block gates only what it wraps, so media placed outside every
+	 * such block stays public. Every other gate withholds the whole body, and a URL
+	 * that can't be found in the body counts as withheld.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param \WP_Post|int|null $post Post, post ID, or null for the global post.
+	 * @param string            $url  Media URL, such as a feed enclosure's.
+	 * @return bool True when the media must not be published.
+	 */
+	public static function withholds_media( $post, $url ) {
+		$post = $post instanceof \WP_Post ? $post : get_post( $post );
+
+		if ( ! $post instanceof \WP_Post ) {
+			return true;
+		}
+
+		if ( ! self::is_gated( $post ) ) {
+			return false;
+		}
+
+		if (
+			'' === (string) $url
+			|| ! empty( $post->post_password )
+			|| get_post_meta( $post->ID, self::META_CONTAINS_PAYWALLED_CONTENT, true )
+			|| has_block( self::BLOCK_PAYWALL, $post )
+			|| self::patterns_hold( array( self::BLOCK_PAYWALL ), $post->post_content )
+			|| self::ACCESS_LEVEL_EVERYBODY !== self::access_level( $post->ID )
+		) {
+			return true;
+		}
+
+		$visited = array();
+		return ! self::blocks_publish( (string) $url, parse_blocks( $post->post_content ), $visited );
+	}
+
+	/**
 	 * The part of a gated post's body that is published to everyone anyway.
 	 *
 	 * A `jetpack/paywall` post serves everything above the block to anonymous
@@ -209,6 +248,43 @@ class Content_Gate {
 			}
 
 			if ( ! empty( $block['innerBlocks'] ) && self::blocks_hold( $block_names, $block['innerBlocks'], $visited ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether parsed blocks hold a URL outside every `premium-content` block, directly or inside the synced patterns they reference.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $url     URL to look for.
+	 * @param array  $blocks  Parsed blocks.
+	 * @param array  $visited Pattern IDs already searched, keyed by ID, so reference loops end.
+	 * @return bool
+	 */
+	private static function blocks_publish( $url, array $blocks, array &$visited ) {
+		foreach ( $blocks as $block ) {
+			if ( str_starts_with( (string) ( $block['blockName'] ?? '' ), self::BLOCK_NAMESPACE_PREMIUM_CONTENT . '/' ) ) {
+				continue;
+			}
+
+			if ( str_contains( (string) ( $block['innerHTML'] ?? '' ), $url ) ) {
+				return true;
+			}
+
+			$ref = 'core/block' === ( $block['blockName'] ?? null ) ? (int) ( $block['attrs']['ref'] ?? 0 ) : 0;
+			if ( $ref && ! isset( $visited[ $ref ] ) ) {
+				$visited[ $ref ] = true;
+				$pattern         = get_post( $ref );
+				if ( $pattern instanceof \WP_Post && 'wp_block' === $pattern->post_type && self::blocks_publish( $url, parse_blocks( $pattern->post_content ), $visited ) ) {
+					return true;
+				}
+			}
+
+			if ( ! empty( $block['innerBlocks'] ) && self::blocks_publish( $url, $block['innerBlocks'], $visited ) ) {
 				return true;
 			}
 		}

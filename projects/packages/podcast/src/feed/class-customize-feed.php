@@ -472,7 +472,10 @@ class Customize_Feed {
 	}
 
 	/**
-	 * SQL keeping out the episodes Content_Gate::is_gated() withholds, so they don't count toward the page either.
+	 * SQL keeping out the episodes whose whole body is gated, so they don't count toward the page either.
+	 *
+	 * A Paid Content block gates only what it wraps, so an episode with one stays in when its body holds one of its
+	 * enclosure URLs, and {@see self::filter_posts_with_enclosure()} decides whether that URL sits outside the block.
 	 *
 	 * @return string
 	 */
@@ -487,17 +490,26 @@ class Customize_Feed {
 		return $wpdb->prepare(
 			" AND {$wpdb->posts}.post_password = ''
 			AND {$wpdb->posts}.post_content NOT LIKE %s
-			AND {$wpdb->posts}.post_content NOT LIKE %s
 			AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} WHERE {$wpdb->postmeta}.post_id = {$wpdb->posts}.ID AND (
 				( {$wpdb->postmeta}.meta_key = %s AND {$wpdb->postmeta}.meta_value NOT IN ( '', %s ) )
-				OR ( {$wpdb->postmeta}.meta_key IN ( %s, %s ) AND {$wpdb->postmeta}.meta_value NOT IN ( '', '0' ) )
-			) )",
+				OR ( {$wpdb->postmeta}.meta_key = %s AND {$wpdb->postmeta}.meta_value NOT IN ( '', '0' ) )
+			) )
+			AND NOT (
+				( {$wpdb->posts}.post_content LIKE %s
+					OR EXISTS ( SELECT 1 FROM {$wpdb->postmeta} WHERE {$wpdb->postmeta}.post_id = {$wpdb->posts}.ID AND {$wpdb->postmeta}.meta_key = %s AND {$wpdb->postmeta}.meta_value NOT IN ( '', '0' ) ) )
+				AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} WHERE {$wpdb->postmeta}.post_id = {$wpdb->posts}.ID AND {$wpdb->postmeta}.meta_key = %s
+					AND TRIM( SUBSTRING_INDEX( {$wpdb->postmeta}.meta_value, %s, 1 ) ) <> ''
+					AND LOCATE( TRIM( SUBSTRING_INDEX( {$wpdb->postmeta}.meta_value, %s, 1 ) ), {$wpdb->posts}.post_content ) > 0 )
+			)",
 			'%' . $wpdb->esc_like( '<!-- wp:' . Content_Gate::BLOCK_PAYWALL . ' ' ) . '%',
-			'%' . $wpdb->esc_like( '<!-- wp:' . Content_Gate::BLOCK_PREMIUM_CONTENT . ' ' ) . '%',
 			Content_Gate::META_NEWSLETTER_ACCESS,
 			Content_Gate::ACCESS_LEVEL_EVERYBODY,
+			Content_Gate::META_CONTAINS_PAYWALLED_CONTENT,
+			'%' . $wpdb->esc_like( '<!-- wp:' . Content_Gate::BLOCK_PREMIUM_CONTENT . ' ' ) . '%',
 			Content_Gate::META_CONTAINS_PAID_CONTENT,
-			Content_Gate::META_CONTAINS_PAYWALLED_CONTENT
+			'enclosure',
+			"\n",
+			"\n"
 		);
 	}
 
@@ -528,10 +540,28 @@ class Customize_Feed {
 			array_filter(
 				$posts,
 				static function ( $post ) {
-					return $post instanceof WP_Post
-						&& ! empty( get_post_meta( $post->ID, 'enclosure', false ) )
-						// A gated episode's audio is withheld, which would leave it without an enclosure.
-						&& ! ( class_exists( Content_Gate::class ) && Content_Gate::is_gated( $post ) );
+					if ( ! $post instanceof WP_Post ) {
+						return false;
+					}
+
+					$enclosures = get_post_meta( $post->ID, 'enclosure', false );
+					if ( empty( $enclosures ) || ! class_exists( Content_Gate::class ) ) {
+						return ! empty( $enclosures );
+					}
+
+					// A gated episode's audio is withheld, which would leave it without an enclosure.
+					if ( ! method_exists( Content_Gate::class, 'withholds_media' ) ) {
+						return ! Content_Gate::is_gated( $post );
+					}
+
+					foreach ( $enclosures as $enclosure ) {
+						$url = trim( strtok( (string) $enclosure, "\n" ) );
+						if ( ! Content_Gate::withholds_media( $post, $url ) ) {
+							return true;
+						}
+					}
+
+					return false;
 				}
 			)
 		);

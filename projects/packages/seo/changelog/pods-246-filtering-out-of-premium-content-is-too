@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Add a check for whether a media file outside a post's Paid Content blocks is public.
