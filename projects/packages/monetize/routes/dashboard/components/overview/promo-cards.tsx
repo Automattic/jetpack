@@ -219,7 +219,7 @@ export default function PromoCards( { openTab }: { openTab: ( tab: TabValue ) =>
 				actions={ <LearnMore doc="premiumContent" feature="premium-content" /> }
 			>
 				{ __(
-					'Create paid subscription options and gate access to text, video, image, or any other kind of content.',
+					"Gate access to text, video, image, or any other kind of content with a paid plan. Whole paid-only posts require a paid newsletter tier. Donations, one-time sales, and other recurring plans don't unlock paid posts.",
 					'jetpack-monetize'
 				) }
 			</PromoCard>

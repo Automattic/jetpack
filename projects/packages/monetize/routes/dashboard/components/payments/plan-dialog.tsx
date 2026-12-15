@@ -37,6 +37,8 @@ type Props = {
 	currencies: Pick< StripeStatus, 'defaultCurrency' | 'minimumAmounts' >;
 	/** Whether a new plan starts as a newsletter tier. */
 	startAsTier?: boolean;
+	/** Whether the site already has a paid newsletter tier. */
+	hasNewsletterTier?: boolean;
 	/** Called once the dialog should go. */
 	onClose: () => void;
 };
@@ -89,14 +91,21 @@ function PriceInput( { label, value, onChange, description, disabled }: PriceInp
 /**
  * Adds or edits a payment plan, including a newsletter tier's monthly and annual prices.
  *
- * @param props             - Component props.
- * @param props.plan        - The plan to edit, or null.
- * @param props.currencies  - The Stripe account's currencies.
- * @param props.startAsTier - Whether a new plan starts as a tier.
- * @param props.onClose     - Callback to close the dialog.
+ * @param props                   - Component props.
+ * @param props.plan              - The plan to edit, or null.
+ * @param props.currencies        - The Stripe account's currencies.
+ * @param props.startAsTier       - Whether a new plan starts as a tier.
+ * @param props.hasNewsletterTier - Whether the site already has a paid newsletter tier.
+ * @param props.onClose           - Callback to close the dialog.
  * @return The dialog.
  */
-export default function PlanDialog( { plan, currencies, startAsTier = false, onClose }: Props ) {
+export default function PlanDialog( {
+	plan,
+	currencies,
+	startAsTier = false,
+	hasNewsletterTier,
+	onClose,
+}: Props ) {
 	const isEditing = Boolean( plan );
 	const [ initial ] = useState( () => initialForm( plan, currencies, startAsTier ) );
 	const [ form, setForm ] = useState< PlanForm >( initial );
@@ -234,6 +243,17 @@ export default function PlanDialog( { plan, currencies, startAsTier = false, onC
 			: __( 'Add a payment plan', 'jetpack-monetize' );
 	}
 
+	let tierDescription;
+	if ( ! isEditing || ! form.isTier ) {
+		tierDescription =
+			isEditing && hasNewsletterTier === false
+				? __(
+						'Only paid newsletter tiers unlock paid posts. To offer a paid tier in newsletter signup, add a new payment plan with Paid newsletter tier turned on.',
+						'jetpack-monetize'
+					)
+				: __( 'Only paid newsletter tiers unlock paid posts for subscribers.', 'jetpack-monetize' );
+	}
+
 	const priceError = sprintf(
 		/* translators: %s: the smallest price allowed, e.g. $0.50. */
 		__( 'Enter a price of at least %s.', 'jetpack-monetize' ),
@@ -271,6 +291,7 @@ export default function PlanDialog( { plan, currencies, startAsTier = false, onC
 						/>
 						<SwitchControl
 							label={ __( 'Paid newsletter tier', 'jetpack-monetize' ) }
+							description={ tierDescription }
 							checked={ form.isTier }
 							onCheckedChange={ onTierChange }
 							disabled={ isEditing || isPending }
