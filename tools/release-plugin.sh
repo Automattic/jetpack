@@ -536,6 +536,7 @@ function do_create_backport_PR {
 }
 
 function do_final_instructions {
+	git checkout trunk
 	yellow "Release script complete!"
 
 	echo ''
