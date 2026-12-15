@@ -210,6 +210,7 @@ class Defaults {
 		'wpcom_reader_views_enabled',
 		'wpcom_site_setup',
 		'wpcom_subscription_emails_use_excerpt',
+		'wpcom_subscription_emails_only_track_if_allowed',
 		'jetpack_subscriptions_reply_to',
 		'jetpack_subscriptions_from_name',
 		'jetpack_verbum_subscription_modal',
@@ -346,7 +347,7 @@ class Defaults {
 		'is_main_network'                   => array( __CLASS__, 'is_multi_network' ),
 		'is_multi_site'                     => 'is_multisite',
 		'is_version_controlled'             => array( 'Automattic\\Jetpack\\Sync\\Functions', 'is_version_controlled' ),
-		'locale'                            => 'get_locale',
+		'locale'                            => array( 'Automattic\\Jetpack\\Sync\\Functions', 'get_site_locale' ),
 		'main_network_site'                 => array( 'Automattic\\Jetpack\\Connection\\Urls', 'main_network_site_url' ),
 		'main_network_site_wpcom_id'        => array( 'Automattic\\Jetpack\\Sync\\Functions', 'main_network_site_wpcom_id' ),
 		'paused_plugins'                    => array( 'Automattic\\Jetpack\\Sync\\Functions', 'get_paused_plugins' ),
@@ -808,6 +809,8 @@ class Defaults {
 		'vimeo_poster_image',
 		'_jetpack_blogging_prompt_key',
 		'footnotes', // Core footnotes block
+		'subheadline', // MediaNews Group. Needed for the WordPress.com Reader subtitle.
+		'newspack_post_subtitle', // Newspack. Needed for the WordPress.com Reader subtitle.
 	);
 
 	/**

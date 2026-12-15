@@ -8,11 +8,13 @@ import PageFrame from '$layout/page-frame/page-frame';
 import styles from './getting-started.module.scss';
 import { useGettingStarted } from '$lib/stores/getting-started';
 import { useBoostNavigation } from '$lib/navigation/navigation-context';
+import { onBoostPage } from '$lib/modern/routes';
 import { __ } from '@wordpress/i18n';
 import { usePremiumFeatures } from '$lib/stores/premium-features';
 import { useSingleModuleState } from '$features/module/lib/stores';
 import { upgradeHref } from '../../../../../../_inc/overview/lib/upgrade-bridge';
 import { canOfferUpgrade } from '../../../../../../_inc/overview/lib/use-modules-state';
+import { getSubpage } from '../../../../../../_inc/runtime-contract';
 import type { FC } from 'react';
 
 const GettingStarted: FC = () => {
@@ -36,15 +38,21 @@ const GettingStarted: FC = () => {
 		if ( ! shouldGetStarted && selectedPlan ) {
 			// Go to the purchase flow if the user doesn't have a premium plan.
 			if ( ! isPremium && selectedPlan === 'premium' ) {
-				window.location.href = canOfferUpgrade()
+				const checkout = canOfferUpgrade()
 					? upgradeHref
 					: getUpgradeURL( domain, userConnected, wpcomBlogId ? wpcomBlogId.toString() : null );
-			} else {
-				if ( ! isPremium ) {
-					setCriticalCssState( true );
-				}
-				return returnToSettings( { replace: true, from: 'getting-started' } );
+				// Waits for Boost's page, so checkout never replaces another dashboard.
+				return onBoostPage(
+					() => {
+						window.location.href = checkout;
+					},
+					() => getSubpage( window.location.hash ) === 'getting-started'
+				);
 			}
+			if ( ! isPremium ) {
+				setCriticalCssState( true );
+			}
+			return returnToSettings( { replace: true, from: 'getting-started' } );
 		}
 	}, [
 		domain,
