@@ -99,7 +99,7 @@ describe( 'Cornerstone Pages meta', () => {
 		[ true, true, 1 ],
 		[ false, true, 0 ],
 	] as const )(
-		'gates automatic regeneration on premium %s and active cloud CSS %s',
+		'regenerates Critical CSS after saving only when the plan has 10 Cornerstone Pages and Cloud CSS is active (10 pages: %s, Cloud CSS active: %s)',
 		( premium, active, calls ) => {
 			mockPremiumFeatures = premium ? [ 'cornerstone-10-pages' ] : [];
 			mockModulesState = {

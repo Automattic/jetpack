@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Critical CSS: Keep serving manual Critical CSS after a site's first upgrade from the free plan until automatic Critical CSS is turned on, without showing the upgrade notice.
+Critical CSS: Keep serving manual Critical CSS after a site's first upgrade from the free plan, until automatic Critical CSS is turned on.
