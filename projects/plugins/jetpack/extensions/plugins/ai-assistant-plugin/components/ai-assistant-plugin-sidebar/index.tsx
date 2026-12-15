@@ -281,14 +281,6 @@ const ImproveWithAiContent = ( {
 				<Link openInNewTab href="https://jetpack.com/redirect/?source=ai-guidelines">
 					{ __( 'AI guidelines', 'jetpack' ) }
 				</Link>
-				{ canWriteBriefBeEnabled() && ! isBreveAvailable && (
-					<Link
-						openInNewTab
-						href="https://jetpack.com/support/publish-better-content-with-write-brief-with-ai/"
-					>
-						{ __( 'Update on Write Brief (Beta)', 'jetpack' ) }
-					</Link>
-				) }
 			</div>
 		</div>
 	);
