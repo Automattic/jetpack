@@ -286,4 +286,35 @@ class PrivateSiteTest extends WP_UnitTestCase {
 
 		return apply_filters( 'rest_post_dispatch', $response, $server, $request );
 	}
+
+	/**
+	 * The metadata lists a resized icon that a private site may not be able to serve.
+	 */
+	public function test_site_icon_uses_the_full_size_file() {
+		$icon_id = self::factory()->attachment->create_object(
+			array(
+				'file'           => '2026/12/logo.png',
+				'post_mime_type' => 'image/png',
+			)
+		);
+		wp_update_attachment_metadata(
+			$icon_id,
+			array(
+				'width'  => 512,
+				'height' => 512,
+				'file'   => '2026/12/logo.png',
+				'sizes'  => array(
+					'site_icon-32' => array(
+						'file'      => 'logo-32x32.png',
+						'width'     => 32,
+						'height'    => 32,
+						'mime-type' => 'image/png',
+					),
+				),
+			)
+		);
+		update_option( 'site_icon', $icon_id );
+
+		$this->assertStringEndsWith( '/2026/12/logo.png', get_site_icon_url( 32 ) );
+	}
 }

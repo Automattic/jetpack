@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Private Site: Use the full-size site icon, so it no longer breaks when a resized version is missing.

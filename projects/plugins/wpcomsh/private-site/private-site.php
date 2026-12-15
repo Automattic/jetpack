@@ -281,6 +281,26 @@ function filter_jetpack_is_private_site( $is_private_site ) {
 add_filter( 'jetpack_is_private_site', '\Private_Site\filter_jetpack_is_private_site' );
 
 /**
+ * Hooked into filter: `get_site_icon_url`.
+ *
+ * Resized versions of an image can be missing on disk, and they are only created on request while the site is public.
+ *
+ * @param string $url Site icon URL.
+ * @return string
+ */
+function use_full_size_site_icon( $url ) {
+	$site_icon_id = (int) get_option( 'site_icon' );
+	if ( ! $site_icon_id || ! site_is_private() ) {
+		return $url;
+	}
+
+	$full_size_url = wp_get_attachment_image_url( $site_icon_id, 'full' );
+
+	return $full_size_url ? $full_size_url : $url;
+}
+add_filter( 'get_site_icon_url', '\Private_Site\use_full_size_site_icon' );
+
+/**
  * Determine if site access should be blocked for various types of requests.
  * The answer isn't cached, because the current user can change until REST authentication finishes.
  *
