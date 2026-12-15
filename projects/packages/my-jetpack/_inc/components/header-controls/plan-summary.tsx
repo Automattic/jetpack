@@ -200,7 +200,9 @@ const PlanSummary: FC< {
 	return (
 		<Stack direction="column" gap="md">
 			<Text variant="heading-md">
-				{ _n( 'Your plan', 'Your plans', purchases.length || 1, 'jetpack-my-jetpack' ) }
+				{ 1 === ( purchases.length || 1 )
+					? __( 'Your plan', 'jetpack-my-jetpack' )
+					: __( 'Your plans', 'jetpack-my-jetpack' ) }
 			</Text>
 			<ul className={ styles.plans }>
 				{ purchases.length ? (

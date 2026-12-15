@@ -349,12 +349,12 @@ const StageInner = () => {
 
 							if ( succeeded.length === 0 ) {
 								createErrorNotice(
-									_n(
-										'Failed to update privacy.',
-										'Failed to update privacy for the selected videos.',
-										failed.length,
-										'jetpack-videopress-pkg'
-									),
+									1 === failed.length
+										? __( 'Failed to update privacy.', 'jetpack-videopress-pkg' )
+										: __(
+												'Failed to update privacy for the selected videos.',
+												'jetpack-videopress-pkg'
+											),
 									{ type: 'snackbar' }
 								);
 								return;
