@@ -23,8 +23,11 @@ await jest.unstable_mockModule( '../../shared/hooks/use-form-wrapper.js', () => 
 
 const SliderFieldEdit = ( await import( '../edit.jsx' ) ).default;
 
+let stored;
+
 const Harness = ( { initial } ) => {
 	const [ attributes, setAttributes ] = useState( initial );
+	stored = attributes;
 	return (
 		<SliderFieldEdit
 			attributes={ attributes }
@@ -36,13 +39,33 @@ const Harness = ( { initial } ) => {
 
 describe( 'SliderFieldEdit', () => {
 	it.each( [
-		[ 'Max value', '200', '{Enter}', { min: 0, max: 100, default: 50 }, 50 ],
-		[ 'Max value', '200', '{Tab}', { min: 0, max: 100, default: 50 }, 50 ],
-		[ 'Min value', '-90', '{Enter}', { min: -100, max: 100, default: -80 }, -80 ],
-		[ 'Min value', '-90', '{Tab}', { min: -100, max: 100, default: -80 }, -80 ],
+		[ 'Max value', '200', '{Enter}', { min: 0, max: 100, default: 50 }, { max: 200, default: 50 } ],
+		[ 'Max value', '200', '{Tab}', { min: 0, max: 100, default: 50 }, { max: 200, default: 50 } ],
+		[ 'Max value', '30', '{Tab}', { min: 0, max: 100, default: 50 }, { max: 30, default: 30 } ],
+		[
+			'Min value',
+			'-90',
+			'{Enter}',
+			{ min: -100, max: 100, default: -80 },
+			{ min: -90, default: -80 },
+		],
+		[
+			'Min value',
+			'-90',
+			'{Tab}',
+			{ min: -100, max: 100, default: -80 },
+			{ min: -90, default: -80 },
+		],
+		[
+			'Min value',
+			'-50',
+			'{Tab}',
+			{ min: -100, max: 100, default: -80 },
+			{ min: -50, default: -50 },
+		],
 	] )(
-		'keeps the default while %s is retyped as %s and committed with %s',
-		async ( label, typed, commitKey, initial, expectedDefault ) => {
+		'commits %s = %s on %s and only clamps the default to the final value',
+		async ( label, typed, commitKey, initial, expected ) => {
 			const user = userEvent.setup();
 			render( <Harness initial={ { ...initial, step: 1 } } /> );
 			const input = screen.getByRole( 'spinbutton', { name: label } );
@@ -50,10 +73,7 @@ describe( 'SliderFieldEdit', () => {
 			await user.clear( input );
 			await user.type( input, `${ typed }${ commitKey }` );
 
-			expect( input ).toHaveValue( Number( typed ) );
-			expect( screen.getByRole( 'spinbutton', { name: 'Default value' } ) ).toHaveValue(
-				expectedDefault
-			);
+			expect( stored ).toMatchObject( expected );
 		}
 	);
 } );
