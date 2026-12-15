@@ -924,22 +924,24 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 			'jetpack_subscribe_floating_button_rules'   => array(
 				'jetpack_subscribe_floating_button_rules',
 				array(
-					'terms' => array(
+					'terms'               => array(
 						array(
 							'taxonomy' => 'category',
 							'mode'     => 'include',
 							'ids'      => array( '1' ),
 						),
 					),
+					'show_on_other_pages' => true,
 				),
 				array(
-					'terms' => array(
+					'terms'               => array(
 						array(
 							'taxonomy' => 'category',
 							'mode'     => 'include',
 							'ids'      => array( 1 ),
 						),
 					),
+					'show_on_other_pages' => true,
 				),
 			),
 			'jetpack_protect_whitelist'                 => array(

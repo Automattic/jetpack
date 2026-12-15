@@ -133,7 +133,7 @@ new WPCOM_JSON_API_Site_Settings_Endpoint(
 			'sm_enabled'                                => '(bool) Whether the newsletter subscribe modal is enabled',
 			'jetpack_subscribe_overlay_enabled'         => '(bool) Whether the newsletter subscribe overlay is enabled',
 			'jetpack_subscribe_floating_button_enabled' => '(bool) Whether the newsletter floating subscribe button is enabled',
-			'jetpack_subscribe_floating_button_rules'   => '(array) Which posts the newsletter floating subscribe button shows on: terms, a list of rules each with a taxonomy, a mode (include or exclude) and ids (term IDs)',
+			'jetpack_subscribe_floating_button_rules'   => '(array) Where the floating subscribe button shows: terms (a list of rules with taxonomy, mode and ids) and show_on_other_pages (whether to also show it on the homepage, posts index, pages and archives)',
 			'jetpack_subscribe_overlay_rules'           => '(array) When the newsletter subscribe overlay opens and how long it stays away once seen: delay (seconds, empty for off), scroll (percent, empty for off) and dismiss_wait (session, day, week, month or forever)',
 			'jetpack_subscribe_modal_rules'             => '(array) When the newsletter subscribe modal opens and how long it stays away once closed: delay (seconds, empty for off), scroll (percent, empty for off) and dismiss_wait (day, week, month or forever), and terms (a list of rules each with a taxonomy, a mode of include or exclude, and ids, the term IDs)',
 			'jetpack_subscriptions_subscribe_post_end_enabled' => '(bool) Whether the Subscribe block at the end of each post placement is enabled',
