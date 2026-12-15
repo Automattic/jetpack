@@ -862,7 +862,10 @@ class Contact_Form_Block {
 		// Count and store form steps
 		self::$form_step_count = self::count_form_steps_in_block( $parsed_block );
 
-		if ( isset( $parsed_block['attrs']['ref'] ) || null === $pre_render ) {
+		// The fallback link skips this so it reaches render_block(), where email renderers lay it out.
+		$render_synced_form = isset( $parsed_block['attrs']['ref'] ) && ! self::renders_fallback();
+
+		if ( $render_synced_form || null === $pre_render ) {
 			// This happends only important for lagacy reasons and when code is programatically generated.
 			// Since it can include the previous jetpack button.
 			// Which by default renders as a link instead of a button resulting in the form not submitting.
@@ -874,7 +877,7 @@ class Contact_Form_Block {
 		// layout classes to the outer ref block's container div. The synced form's
 		// inner jetpack/contact-form block renders through the normal pipeline and
 		// gets layout classes on the correct element (wp-block-jetpack-contact-form).
-		if ( isset( $parsed_block['attrs']['ref'] ) ) {
+		if ( $render_synced_form ) {
 			return self::gutenblock_render_form( $parsed_block['attrs'], '' );
 		}
 
@@ -910,6 +913,16 @@ class Contact_Form_Block {
 	 */
 	public static function get_form_step_count() {
 		return self::$form_step_count;
+	}
+
+	/**
+	 * Whether the form renders as its fallback link: outside the frontend (feed, emails, API, etc.),
+	 * unless the form is being submitted or previewed.
+	 *
+	 * @return bool
+	 */
+	private static function renders_fallback() {
+		return ! Request::is_frontend() && ! isset( $_POST['contact-form-id'] ) && ! Form_Preview::is_preview_mode(); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 	}
 
 	/**
@@ -996,9 +1009,7 @@ class Contact_Form_Block {
 		if ( class_exists( 'Jetpack' ) && ! ( new Modules() )->is_active( 'contact-form' ) && ! Form_Preview::is_preview_mode() ) {
 			return '';
 		}
-		// Render fallback in other contexts than frontend (i.e. feed, emails, API, etc.), unless the form is being submitted.
-		// Exception: allow rendering in preview mode.
-		if ( ! Request::is_frontend() && ! isset( $_POST['contact-form-id'] ) && ! Form_Preview::is_preview_mode() ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( self::renders_fallback() ) {
 			return self::render_fallback( $atts );
 		}
 
