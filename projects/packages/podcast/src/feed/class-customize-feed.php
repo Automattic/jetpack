@@ -474,8 +474,8 @@ class Customize_Feed {
 	/**
 	 * SQL keeping out the episodes whose whole body is gated, so they don't count toward the page either.
 	 *
-	 * An episode with Paid Content stays in when its body holds one of its enclosure URLs, for
-	 * {@see self::filter_posts_with_enclosure()} to judge.
+	 * An episode with Paid Content stays in when one of its enclosure URLs appears before its first Paid Content
+	 * block or after its last, for {@see self::filter_posts_with_enclosure()} to judge.
 	 *
 	 * @return string
 	 */
@@ -499,7 +499,10 @@ class Customize_Feed {
 					OR EXISTS ( SELECT 1 FROM {$wpdb->postmeta} WHERE {$wpdb->postmeta}.post_id = {$wpdb->posts}.ID AND {$wpdb->postmeta}.meta_key = %s AND {$wpdb->postmeta}.meta_value NOT IN ( '', '0' ) ) )
 				AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} WHERE {$wpdb->postmeta}.post_id = {$wpdb->posts}.ID AND {$wpdb->postmeta}.meta_key = %s
 					AND TRIM( SUBSTRING_INDEX( {$wpdb->postmeta}.meta_value, %s, 1 ) ) <> ''
-					AND LOCATE( TRIM( SUBSTRING_INDEX( {$wpdb->postmeta}.meta_value, %s, 1 ) ), {$wpdb->posts}.post_content ) > 0 )
+					AND (
+						LOCATE( TRIM( SUBSTRING_INDEX( {$wpdb->postmeta}.meta_value, %s, 1 ) ), SUBSTRING_INDEX( {$wpdb->posts}.post_content, %s, 1 ) ) > 0
+						OR LOCATE( TRIM( SUBSTRING_INDEX( {$wpdb->postmeta}.meta_value, %s, 1 ) ), SUBSTRING_INDEX( {$wpdb->posts}.post_content, %s, -1 ) ) > 0
+					) )
 			)",
 			'%' . $wpdb->esc_like( '<!-- wp:' . Content_Gate::BLOCK_PAYWALL . ' ' ) . '%',
 			Content_Gate::META_NEWSLETTER_ACCESS,
@@ -509,7 +512,10 @@ class Customize_Feed {
 			Content_Gate::META_CONTAINS_PAID_CONTENT,
 			'enclosure',
 			"\n",
-			"\n"
+			"\n",
+			'<!-- wp:' . Content_Gate::BLOCK_PREMIUM_CONTENT,
+			"\n",
+			'<!-- /wp:' . Content_Gate::BLOCK_PREMIUM_CONTENT . ' -->'
 		);
 	}
 
