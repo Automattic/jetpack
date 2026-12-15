@@ -34,11 +34,11 @@ Retrieves the current agents manager state from user preferences.
   "agents_manager_docked": false,
   "agents_manager_minimized": false,
   "agents_manager_floating_position": "right",
-  "agents_manager_webmcp_disabled": false
+  "agents-manager-webmcp-disabled": false
 }
 ```
 
-`agents_manager_webmcp_disabled` is `true` when the user turned off the site tools for AI agents in their WordPress.com preferences. It's read-only here. A failed request returns an error, not these defaults.
+`agents-manager-webmcp-disabled` is `true` when the user turned off the site tools for AI agents in their WordPress.com preferences. It's read-only here. A failed request returns an error, not these defaults.
 
 #### POST `/wp-json/agents-manager/open-state`
 

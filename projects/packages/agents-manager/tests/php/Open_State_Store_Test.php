@@ -112,8 +112,8 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	 * by default.
 	 */
 	public function test_normalize_keeps_the_webmcp_preference() {
-		$this->assertTrue( $this->normalize( array( 'agents_manager_webmcp_disabled' => true ) )['agents_manager_webmcp_disabled'] );
-		$this->assertFalse( $this->normalize( array() )['agents_manager_webmcp_disabled'] );
+		$this->assertTrue( $this->normalize( array( 'agents-manager-webmcp-disabled' => true ) )['agents-manager-webmcp-disabled'] );
+		$this->assertFalse( $this->normalize( array() )['agents-manager-webmcp-disabled'] );
 	}
 
 	/**
