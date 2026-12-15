@@ -440,8 +440,9 @@ function do_create_prerelease_PR {
 	git fetch
 	git merge origin/trunk
 	tools/fixup-project-versions.sh
-	if ! git diff --quiet; then
-		git commit -am 'Version bumps'
+	git add --all
+	if ! git diff --cached --quiet; then
+		git commit -m 'Version bumps'
 	fi
 	git push
 	RELEASED_PLUGIN="$(basename "$PLUGIN") $VERSION"
@@ -532,8 +533,9 @@ function do_create_backport_PR {
 	fi
 
 	tools/fixup-project-versions.sh
-	if [[ -n "$(git status --porcelain)" ]]; then
-		git commit -am 'Version bumps'
+	git add --all
+	if ! git diff --cached --quiet; then
+		git commit -m 'Version bumps'
 	fi
 
 	# Replaces the prerelease branch pushed from the release branch.
