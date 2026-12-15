@@ -116,10 +116,15 @@ const StatsChart: FC< StatsChartProps > = ( {
 	// Opens the detailed stats for a left or middle click, in a new tab when a link would.
 	const handleClick = useCallback(
 		( event: MouseEvent< HTMLDivElement > ) => {
-			if ( ! href || event.button > 1 ) {
+			// A drag that selected text ends in a click too.
+			if (
+				! href ||
+				event.button > 1 ||
+				event.currentTarget.ownerDocument.getSelection()?.toString()
+			) {
 				return;
 			}
-			onClick?.();
+			onClick();
 			if ( event.button === 1 || event.metaKey || event.ctrlKey || event.shiftKey ) {
 				window.open( href, '_blank', 'noopener' );
 			} else {

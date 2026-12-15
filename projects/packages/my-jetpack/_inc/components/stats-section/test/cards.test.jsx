@@ -32,7 +32,6 @@ describe( 'StatsCards detailed stats link', () => {
 		);
 	} );
 
-	// The chart wraps its own focusable element, so it can't be a link; the heading is the route.
 	it( 'leaves the heading as the only link and the metric cards outside a list', () => {
 		renderCards();
 
@@ -59,16 +58,35 @@ describe( 'StatsCards detailed stats link', () => {
 		expect( opened ).toEqual( [ openArgs ] );
 	} );
 
+	it( 'stays on the page when a click on the chart ends a text selection', () => {
+		const open = jest.spyOn( window, 'open' ).mockReturnValue( null );
+		renderCards( { chartData: EMPTY_WEEK } );
+
+		const text = screen.getByText( 'No data in this period' );
+		window.getSelection().selectAllChildren( text );
+		fireEvent( text, new MouseEvent( 'click', { bubbles: true } ) );
+
+		const opened = open.mock.calls.length;
+		window.getSelection().removeAllRanges();
+		open.mockRestore();
+		expect( opened ).toBe( 0 );
+	} );
+
 	// The card is inside a "slim" ProductCard, which renders no action buttons, so these
 	// links are the only route to the Stats page.
 	it( 'leaves nothing clickable when the product has no manage URL', async () => {
 		const onDetailedStatsClick = jest.fn();
-		renderCards( { detailedStatsHref: undefined, onDetailedStatsClick } );
+		const open = jest.spyOn( window, 'open' ).mockReturnValue( null );
+		renderCards( { detailedStatsHref: undefined, onDetailedStatsClick, chartData: EMPTY_WEEK } );
 
 		expect( screen.queryByRole( 'link' ) ).not.toBeInTheDocument();
 
 		await userEvent.click( screen.getByRole( 'heading', { name: /Views in the last 7 days/ } ) );
+		await userEvent.click( screen.getByText( 'No data in this period' ) );
 
+		const opened = open.mock.calls.length;
+		open.mockRestore();
 		expect( onDetailedStatsClick ).not.toHaveBeenCalled();
+		expect( opened ).toBe( 0 );
 	} );
 } );
