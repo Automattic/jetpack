@@ -470,6 +470,7 @@ export default function PricingInterstitial( { slug } ) {
 			isFetching={ buttonsDisabled }
 			asPricingHeader={ compareBundle }
 			hideTOS={ compareBundle }
+			checkoutBackUrl={ checkoutBackUrl }
 		/>
 	);
 	const getTierLabel = ( name, tier ) => {

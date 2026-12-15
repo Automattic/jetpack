@@ -17,6 +17,6 @@ export interface UseProductCheckoutWorkflowProps {
 	quantity?: number | null;
 	/** Use blog ID instead of site suffix in the checkout URL. */
 	useBlogIdSuffix?: boolean;
-	/** Where checkout's Back button goes. Without it, checkout picks a page, such as Jetpack's pricing page. */
+	/** Where checkout's Back button goes; ignored on siteless checkout. Without it, checkout picks a page, such as Jetpack's pricing page. */
 	checkoutBackUrl?: string;
 }
