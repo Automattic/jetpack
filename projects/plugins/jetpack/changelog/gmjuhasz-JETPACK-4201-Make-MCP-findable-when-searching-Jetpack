@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-Jetpack AI: Make the Jetpack AI card findable by searching for MCP in Features.
+My Jetpack: Show Jetpack AI in Features when searching for MCP, ChatGPT, or Claude.
