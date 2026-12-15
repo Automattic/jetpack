@@ -62,7 +62,7 @@
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
 		"@babel/core": "7.29.16",
 		"@babel/runtime": "7.29.16",
-		"@tanstack/react-router": "^1.167.1",
+		"@tanstack/react-router": "^1.171.0",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/react": "16.3.3",
 		"@testing-library/user-event": "14.6.8",
