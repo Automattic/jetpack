@@ -61,12 +61,20 @@ class Jetpack_Ai_Product_Test extends TestCase {
 			mkdir( WP_PLUGIN_DIR . '/jetpack', 0777, true );
 		}
 		copy( __DIR__ . '/assets/jetpack-mock-plugin.txt', WP_PLUGIN_DIR . '/jetpack/jetpack.php' );
+		$pages = WP_PLUGIN_DIR . '/jetpack/_inc/lib/admin-pages';
+		wp_mkdir_p( $pages );
+		touch( $pages . '/class-jetpack-ai-page.php' );
 	}
 
 	/**
 	 * Returning the environment into its initial state.
 	 */
 	public function tearDown(): void {
+		$pages = WP_PLUGIN_DIR . '/jetpack/_inc/lib/admin-pages';
+		unlink( $pages . '/class-jetpack-ai-page.php' );
+		rmdir( $pages );
+		rmdir( dirname( $pages ) );
+		rmdir( dirname( $pages, 2 ) );
 		parent::tearDown();
 		WorDBless_Options::init()->clear_options();
 		WorDBless_Users::init()->clear_all_users();
@@ -219,8 +227,28 @@ class Jetpack_Ai_Product_Test extends TestCase {
 		$this->assertSame( admin_url( 'admin.php?page=jetpack-ai' ), $manage_url );
 		$this->assertStringNotContainsString( 'page=my-jetpack', (string) $manage_url );
 		$card = array_column( Main_Features::get_features( true ), null, 'slug' )['jetpack-ai'];
-		$this->assertStringContainsString( 'MCP', $card['search_terms'] );
+		$this->assertStringContainsString( 'MCP and Connectors', $card['search_terms'] );
 		$this->assertStringContainsString( 'MCP', $card['description'] );
+	}
+
+	/**
+	 * Host copy replaces the whole description without removing MCP discovery.
+	 */
+	public function test_ai_hub_keeps_the_host_description() {
+		activate_plugins( 'jetpack/jetpack.php' );
+		$this->connect_site_and_owner();
+		$host = static function ( $definitions ) {
+			$definitions['jetpack-ai']['description'] = 'Host copy.';
+			return $definitions;
+		};
+		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		try {
+			$card = array_column( Main_Features::get_features( true ), null, 'slug' )['jetpack-ai'];
+			$this->assertSame( 'Host copy.', $card['description'] );
+			$this->assertStringContainsString( 'MCP', $card['search_terms'] );
+		} finally {
+			remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		}
 	}
 
 	/**
@@ -269,9 +297,14 @@ class Jetpack_Ai_Product_Test extends TestCase {
 	public function test_manage_url_stays_on_the_my_jetpack_product_page_on_atomic() {
 		$this->set_atomic_site();
 		activate_plugins( 'jetpack/jetpack.php' );
+		$this->connect_site_and_owner();
 
 		$this->assertFalse( Initializer::get_my_jetpack_flags()['showAiModuleToggle'] );
 		$this->assertSame( admin_url( 'admin.php?page=my-jetpack#/jetpack-ai' ), Jetpack_Ai::get_manage_url() );
+		$card = array_column( Main_Features::get_features(), null, 'slug' )['jetpack-ai'];
+		$this->assertSame( admin_url( 'admin.php?page=jetpack-ai' ), $card['manage_url'] );
+		$this->assertStringContainsString( 'MCP and Connectors', $card['search_terms'] );
+		$this->assertStringContainsString( 'MCP', $card['description'] );
 	}
 
 	/**

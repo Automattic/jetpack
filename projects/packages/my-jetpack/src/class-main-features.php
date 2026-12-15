@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\My_Jetpack;
 
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Plugins_Installer;
 use Automattic\Jetpack\Status\Host;
 
@@ -291,7 +292,7 @@ class Main_Features {
 				'info_url'         => 'https://jetpack.com/ai/',
 				'docs_url'         => 'https://jetpack.com/support/create-better-content-with-jetpack-ai/',
 				'name'             => __( 'Jetpack AI', 'jetpack-my-jetpack' ),
-				'description'      => __( 'Turn your ideas into ready-to-publish content without leaving the editor.', 'jetpack-my-jetpack' ),
+				'description'      => self::get_ai_description(),
 				'long_description' => __( 'Generate posts, tables, forms and images from a prompt, then change the tone, translate, or fix unclear sentences to make your writing easier to read. Before you publish, improve your title and create a featured image in one click.', 'jetpack-my-jetpack' ),
 				'icon'             => 'star',
 				'product'          => 'jetpack-ai',
@@ -1391,6 +1392,14 @@ class Main_Features {
 			$included      = ! $local && self::is_included_in_plan( $definition, $product_class );
 			$upgrade       = $local ? null : self::filter_upgrade( self::get_upgrade( $definition, $product_class, $included ), $slug, $included );
 
+			if ( 'jetpack-ai' === $slug && self::has_ai_hub() ) {
+				$definition['admin_page']   = 'jetpack-ai';
+				$definition['search_terms'] = _x( 'MCP, Model Context Protocol, AI agents, MCP and Connectors, MCP access, ChatGPT, Claude', 'Comma-separated search keywords for Jetpack AI', 'jetpack-my-jetpack' );
+				if ( self::get_ai_description() === $definition['description'] ) {
+					$definition['description'] .= ' ' . __( 'Connect AI agents to your site via MCP.', 'jetpack-my-jetpack' );
+				}
+			}
+
 			$feature = array(
 				'slug'             => $slug,
 				'name'             => $definition['name'],
@@ -1428,10 +1437,6 @@ class Main_Features {
 				// Read even without Jetpack, whose module list would otherwise say so.
 				'needs_account'    => ! empty( $definition['needs_account'] ),
 			);
-			if ( 'jetpack-ai' === $slug && admin_url( 'admin.php?page=jetpack-ai' ) === $feature['manage_url'] ) {
-				$feature['search_terms'] = _x( 'MCP, Model Context Protocol, AI agents, Connectors, MCP access, ChatGPT, Claude', 'Comma-separated search keywords for Jetpack AI', 'jetpack-my-jetpack' );
-				$feature['description'] .= ' ' . __( 'Connect AI agents to your site via MCP.', 'jetpack-my-jetpack' );
-			}
 			// Only the catalog's own line follows pricing: a host may have replaced or removed it.
 			if ( 'activity-log' === $slug && ! $local && self::get_activity_log_history_line() === ( $feature['paid_highlights'][0] ?? null ) ) {
 				if ( true === ( Products\Pro::get_pricing_for_ui()['catalog_available'] ?? false ) ) {
@@ -1454,6 +1459,34 @@ class Main_Features {
 		);
 
 		return $features;
+	}
+
+	/**
+	 * Whether Features can open the AI Hub, including where its feature switches are hidden.
+	 *
+	 * @return bool
+	 */
+	private static function has_ai_hub() {
+		if ( ( new Host() )->is_wpcom_simple() ) {
+			// Simple loads the page through its optional mu-plugin integration.
+			return class_exists( 'Jetpack_AI_Page', false );
+		}
+
+		$connection = new Connection_Manager();
+		return Products\Jetpack_Ai::is_plugin_active()
+			&& defined( 'JETPACK__PLUGIN_DIR' )
+			&& file_exists( JETPACK__PLUGIN_DIR . '_inc/lib/admin-pages/class-jetpack-ai-page.php' )
+			&& $connection->is_connected()
+			&& $connection->has_connected_owner();
+	}
+
+	/**
+	 * Default AI card copy before a host replaces it.
+	 *
+	 * @return string
+	 */
+	private static function get_ai_description() {
+		return __( 'Turn your ideas into ready-to-publish content without leaving the editor.', 'jetpack-my-jetpack' );
 	}
 
 	/**
