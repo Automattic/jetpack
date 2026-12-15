@@ -256,7 +256,7 @@ class Jetpack_AI_Helper {
 		if ( ( new Status() )->is_offline_mode() ) {
 			return new WP_Error(
 				'dev_mode',
-				__( 'Jetpack AI is not available in offline mode.', 'jetpack' )
+				__( 'Jetpack AI is not available in Offline Mode.', 'jetpack' )
 			);
 		}
 
@@ -362,7 +362,7 @@ class Jetpack_AI_Helper {
 		if ( ( new Status() )->is_offline_mode() ) {
 			return new WP_Error(
 				'dev_mode',
-				__( 'Jetpack AI is not available in offline mode.', 'jetpack' )
+				__( 'Jetpack AI is not available in Offline Mode.', 'jetpack' )
 			);
 		}
 
@@ -472,6 +472,14 @@ class Jetpack_AI_Helper {
 
 		// Outside of WPCOM, we need to fetch the data from the site.
 		$blog_id = Jetpack_Options::get_option( 'id' );
+
+		if ( ! ( new Manager() )->is_user_connected() ) {
+			return new WP_Error(
+				'jetpack_ai_user_not_connected',
+				esc_html__( 'Connect your WordPress.com account to use Jetpack AI.', 'jetpack' ),
+				array( 'status' => 403 )
+			);
+		}
 
 		// Try to pick the AI Assistant feature from cache.
 		$transient_name = self::transient_name_for_ai_assistance_feature( $blog_id );

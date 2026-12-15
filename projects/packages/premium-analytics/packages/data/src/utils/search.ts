@@ -5,7 +5,9 @@ import {
 	PRESET_ALL_TIME,
 	isSelectablePreset,
 	isYearPresetId,
+	parseDateStepId,
 	readSiteTimestamp,
+	toComparisonPresetId,
 	type SelectablePresetId,
 	type ComparisonPresetId,
 	type ComputablePresetId,
@@ -14,8 +16,14 @@ import {
 /**
  * Internal dependencies
  */
-import { getDefaultQueryParams } from '../defaults';
-import { resolveIntervalForRange, type IntervalType } from './interval';
+import { getDefaultQueryParams, withComparisonPreset } from '../defaults';
+import { toAiCompanyScope } from './ai-company';
+import {
+	NO_LOCKED_INTERVALS,
+	resolveIntervalForRange,
+	type IntervalType,
+	type LockableInterval,
+} from './interval';
 import { computeDateRangeFromPreset } from './preset-date-range';
 import { toAuthorId, toPostId } from './to-post-id';
 import type { DateType } from './types';
@@ -41,6 +49,7 @@ export type ReportParams = {
 	to: string;
 	preset?: ReportPresetId;
 	interval: IntervalType;
+	step?: string; // How the window steps, set by the date arrows; see `planDateStep`.
 	period?: string;
 	compare_from?: string;
 	compare_to?: string;
@@ -50,6 +59,7 @@ export type ReportParams = {
 	date_type?: DateType; // Unset by default, so the server applies the merchant's WooCommerce date type.
 	post_id?: string | number; // Scopes a report to a single post/page (detail page). String from the URL; numeric at the query layer.
 	author_id?: string | number; // Scopes a report to a single author (author detail page). Same string/number split as `post_id`.
+	company?: string; // Scopes an edge report to one AI company (AI company page), by the `company_key` the edge templates give it.
 };
 
 type PartialComparisonFields = Partial<
@@ -94,7 +104,8 @@ function canonicalTimestamp< T extends string | undefined >( value: T ): T {
 /** Returns normalized report params, falling back to the defaults for anything absent. */
 export function normalizeReportParams(
 	search?: NormalizeReportParamsArgType,
-	defaultPreset?: PresetType
+	defaultPreset?: PresetType,
+	{ lockedIntervals = NO_LOCKED_INTERVALS }: { lockedIntervals?: readonly LockableInterval[] } = {}
 ): ReportParams {
 	const defaults = getDefaultQueryParams( false, defaultPreset );
 
@@ -130,27 +141,40 @@ export function normalizeReportParams(
 	const from = presetRange?.from ?? canonicalTimestamp( search?.from ) ?? defaults.from;
 	const to = presetRange?.to ?? canonicalTimestamp( search?.to ) ?? defaults.to;
 
-	const interval = resolveIntervalForRange( preset, from, to, search?.interval );
+	const interval = resolveIntervalForRange( preset, from, to, search?.interval, lockedIntervals );
 
 	const postId = toPostId( search?.post_id );
 	const authorId = toAuthorId( search?.author_id );
+	const company = toAiCompanyScope( search?.company );
+	// Only a hand-picked window carries its step: a preset steps by its own unit.
+	const step = preset ? undefined : parseDateStepId( search?.step );
 
 	const normalized: ReportParams = {
 		from,
 		to,
 		interval,
 		preset,
+		...( step ? { step } : {} ),
 		...( typeof search?.period === 'string' ? { period: search.period } : {} ),
-		// Preserve the post_id / author_id scope so detail-page widgets stay bound
+		// Preserve the post_id / author_id / company scope so detail-page widgets stay bound
 		// to their resource; drop an invalid one so a hand-edited deep link can't
 		// reach Stats.
 		...( postId > 0 ? { post_id: postId } : {} ),
 		...( authorId > 0 ? { author_id: authorId } : {} ),
+		...( company ? { company } : {} ),
 	};
 
-	// Comparison only ever comes from the URL; a fresh load gets its default
-	// from the routes' `seedSiteDateParams`.
+	// Comparison is on only where the URL turns it on; a fresh load gets its default from the
+	// routes' `seedSiteDateParams`.
 	if ( search && hasComparisonEnabled( search ) ) {
+		// A preset window was re-read as today's above, so its comparison preset is measured again
+		// from it; a hand-picked window, or one that cannot be measured, keeps the URL's comparison.
+		const comparisonPresetId = presetRange && toComparisonPresetId( search.compare_preset );
+		const measured = comparisonPresetId && withComparisonPreset( normalized, comparisonPresetId );
+		if ( measured?.comp ) {
+			return measured;
+		}
+
 		normalized.compare_from = canonicalTimestamp( search.compare_from );
 		normalized.compare_to = canonicalTimestamp( search.compare_to );
 		normalized.compare_preset = search.compare_preset;
@@ -161,9 +185,12 @@ export function normalizeReportParams(
 }
 
 /**
- * Whether report date params are incomplete or the interval is invalid for the range.
+ * Whether report date params are incomplete or the interval is invalid for the window the report reads.
  */
-export function needsReportDateParamsSeed( search?: ReportDateWindowSearch ): boolean {
+export function needsReportDateParamsSeed(
+	search?: ReportDateWindowSearch,
+	lockedIntervals?: readonly LockableInterval[]
+): boolean {
 	if ( ! search?.from || ! search?.to || ! search?.interval ) {
 		return true;
 	}
@@ -176,10 +203,8 @@ export function needsReportDateParamsSeed( search?: ReportDateWindowSearch ): bo
 		return true;
 	}
 
-	// Only rolling presets have preset-specific interval rules. Other presets
-	// derive their allowed intervals from the range, like an absent preset.
-	const preset = isSelectablePreset( search.preset ) ? search.preset : undefined;
+	// Against the window the widgets read: a preset names today's dates, not the ones the URL kept.
 	return (
-		resolveIntervalForRange( preset, search.from, search.to, search.interval ) !== search.interval
+		normalizeReportParams( search, undefined, { lockedIntervals } ).interval !== search.interval
 	);
 }

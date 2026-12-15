@@ -20,8 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
-// Guarded because the module file and the package can land in either order on a staged deploy.
-if ( class_exists( Comments::class ) && Comments::is_enabled() ) {
+if ( Comments::is_enabled() ) {
 	Comments::init();
 } else {
 	Assets::add_resource_hint(
@@ -56,3 +55,9 @@ function jetpack_comments_load() {
 }
 
 add_action( 'jetpack_modules_loaded', 'jetpack_comments_load' );
+
+// The abilities save through the jetpack/v4/settings route, which WordPress.com Simple sites lack.
+if ( ! ( new \Automattic\Jetpack\Status\Host() )->is_wpcom_simple() ) {
+	require_once __DIR__ . '/comments/abilities/class-comments-abilities.php';
+	\Automattic\Jetpack\Plugin\Abilities\Comments_Abilities::init();
+}

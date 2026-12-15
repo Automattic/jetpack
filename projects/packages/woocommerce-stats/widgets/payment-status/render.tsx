@@ -16,8 +16,13 @@ import { useMemo } from 'react';
  * Internal dependencies
  */
 import { PAYMENT_STATUS_FILTERS, useReportOrders } from '../../src/reports';
-import type { PaymentStatusAttributes } from './widget';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
+
+/**
+ * No configurable attributes; the empty record allows host-provided fields, such as the report
+ * params.
+ */
+export type PaymentStatusAttributes = Record< never, never >;
 
 type PaymentStatusRenderAttributes = PaymentStatusAttributes &
 	Partial< ReportParamsFieldAttributes >;
@@ -41,7 +46,12 @@ function PaymentStatus() {
 		isError,
 		error,
 		refetch,
-	} = useReportOrders( { ...reportParams, filters: PAYMENT_STATUS_FILTERS } );
+	} = useReportOrders( {
+		...reportParams,
+		// An unpaid order has no payment date, so only the creation date places it in the period.
+		date_type: 'created',
+		filters: PAYMENT_STATUS_FILTERS,
+	} );
 	const summary = primary.data?.summary;
 	const previous = comparison.data?.summary;
 

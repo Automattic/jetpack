@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { GlobalChartsProvider } from '../../../../providers';
-import { useChartLegendItems } from '../use-chart-legend-items';
+import { getComparisonItemLabel, useChartLegendItems } from '../use-chart-legend-items';
 import type { DataPointPercentageCalculated, DataPointDate, SeriesData } from '../../../../types';
 import type { ReactNode } from 'react';
 
@@ -421,6 +421,26 @@ describe( 'useChartLegendItems', () => {
 			expect( result.current[ 2 ].color ).toBe( result.current[ 0 ].color );
 		} );
 
+		test( 'colors each swatch, comparison items included, from seriesColors by series index', () => {
+			const seriesColors = [ '#111111', '#222222', '#333333', '#444444' ];
+			const { result } = renderHook(
+				() =>
+					useChartLegendItems( twoMetricData, {
+						collapseGroups: true,
+						comparisonSeriesItems: perMetricLabel,
+						seriesColors,
+					} ),
+				{ wrapper }
+			);
+
+			expect( result.current.map( item => item.color ) ).toEqual( [
+				'#111111',
+				'#333333',
+				'#222222',
+				'#444444',
+			] );
+		} );
+
 		test( 'adds nothing when no series is a comparison', () => {
 			const { result } = renderHook(
 				() => useChartLegendItems( [ comparisonData[ 0 ] ], { comparisonItem: true } ),
@@ -600,5 +620,15 @@ describe( 'useChartLegendItems', () => {
 				expect( result.current[ 1 ].seriesLabels ).toEqual( [ 'Two' ] );
 			} );
 		} );
+	} );
+} );
+
+describe( 'getComparisonItemLabel', () => {
+	it.each( [
+		[ 'Prev. 7 days', 'Prev. 7 days' ],
+		[ true, 'Comparison period' ],
+		[ '', 'Comparison period' ],
+	] )( 'names a comparisonItem of %p %p', ( comparisonItem, label ) => {
+		expect( getComparisonItemLabel( comparisonItem ) ).toBe( label );
 	} );
 } );

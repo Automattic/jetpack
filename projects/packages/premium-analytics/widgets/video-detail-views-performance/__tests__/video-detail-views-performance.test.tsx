@@ -5,10 +5,13 @@ import { getDefaultQueryParams, queryClient } from '@jetpack-premium-analytics/d
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
+import { getSettings, setSettings } from '@wordpress/date';
 import type { ReactNode } from 'react';
 /**
  * Internal dependencies
  */
+import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
+import { captureCsvDownloads } from '../../test-utils';
 import VideoDetailViewsPerformanceWidget from '../render';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -20,22 +23,31 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 	MetricTabsChart: ( {
 		metrics,
 		chartType,
+		tickResolution,
+		chartTitle,
 		empty,
+		hideSingleMetricLabel,
 	}: {
 		metrics: {
 			key: string;
 			label: string;
 			value: number;
-			current: { date: Date; value: number }[];
+			current: { date: Date; endDate?: Date; value: number }[];
 			countLabel?: ( count: number ) => string;
 			dataFormat?: { type: string };
 		}[];
 		chartType?: string;
+		tickResolution?: string;
+		chartTitle?: string;
 		empty?: ReactNode;
+		hideSingleMetricLabel?: boolean;
 	} ) => (
 		<div
 			data-testid="metric-tabs-chart"
 			data-chart-type={ String( chartType ) }
+			data-tick-resolution={ tickResolution }
+			data-chart-title={ chartTitle }
+			data-hide-single-metric-label={ String( hideSingleMetricLabel ) }
 			data-metrics={ JSON.stringify(
 				metrics.map( metric => ( {
 					key: metric.key,
@@ -46,6 +58,11 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 					values: metric.current.map( point => point.value ),
 					firstDate: metric.current[ 0 ]?.date.toISOString(),
 					days: metric.current.map( point => point.date.getDate() ),
+					spans: metric.current.map( point =>
+						[ point.date, point.endDate ]
+							.map( day => day?.toISOString().slice( 0, 10 ) )
+							.join( '/' )
+					),
 				} ) )
 			) }
 		>
@@ -69,6 +86,7 @@ type ChartedMetric = {
 	values: number[];
 	firstDate?: string;
 	days: number[];
+	spans: string[];
 };
 
 /**
@@ -242,6 +260,36 @@ describe( 'VideoDetailViewsPerformanceWidget', () => {
 		expect( retention.values[ 2 ] ).toBe( 0 );
 	} );
 
+	it( 'carries the days of a month the window cuts, so its tooltip does not name the whole month', async () => {
+		mockApiFetch.mockImplementation( respondByWindow( { '2026-06-20': WEEKLY_WINDOW_RESPONSE } ) );
+
+		render(
+			<VideoDetailViewsPerformanceWidget
+				attributes={ {
+					reportParams: {
+						...DEFAULT_PARAMS,
+						from: '2026-06-20T00:00:00.000+00:00',
+						to: '2026-10-10T23:59:59.999+00:00',
+						interval: 'month',
+						post_id: 105,
+					},
+				} }
+			/>
+		);
+
+		const chart = await screen.findByTestId( 'metric-tabs-chart' );
+		const [ views ] = chartedMetrics( chart );
+		// Declared, since a cut first bucket no longer sits a month from the next.
+		expect( chart ).toHaveAttribute( 'data-tick-resolution', 'month' );
+		expect( views.spans ).toEqual( [
+			'2026-06-20/2026-06-30',
+			'2026-07-01/2026-07-31',
+			'2026-08-01/2026-08-31',
+			'2026-09-01/2026-09-30',
+			'2026-10-01/2026-10-10',
+		] );
+	} );
+
 	it( 'draws a line when the chartType attribute says so', async () => {
 		mockApiFetch.mockImplementation( respondByWindow( { '2026-07-01': PRIMARY_WINDOW_RESPONSE } ) );
 
@@ -360,5 +408,62 @@ describe( 'VideoDetailViewsPerformanceWidget', () => {
 			screen.findByText( "You don't have access to this data." )
 		).resolves.toBeInTheDocument();
 		expect( screen.queryByRole( 'button', { name: 'Retry' } ) ).not.toBeInTheDocument();
+	} );
+	describe( 'CSV download', () => {
+		let downloads: ReturnType< typeof captureCsvDownloads > | undefined;
+		let defaultSettings: ReturnType< typeof getSettings >;
+
+		beforeEach( () => {
+			defaultSettings = getSettings();
+			setSettings( {
+				...defaultSettings,
+				timezone: { string: 'Pacific/Kiritimati', offset: 14, offsetFormatted: '14', abbr: '' },
+			} );
+		} );
+
+		afterEach( () => {
+			downloads?.restore();
+			downloads = undefined;
+			setSettings( defaultSettings );
+		} );
+
+		it( 'saves every tab per bucket, with retention as a percentage', async () => {
+			downloads = captureCsvDownloads();
+			mockApiFetch.mockImplementation(
+				respondByWindow( {
+					'2026-07-01': buildSingleVideoResponse( [
+						[ '2026-07-02', 5, 51.3 ],
+						[ '2026-07-04', 7, 60 ],
+					] ),
+				} )
+			);
+
+			const { findDeclaredAction } = renderWithActionsHost(
+				<VideoDetailViewsPerformanceWidget attributes={ { reportParams: WINDOW_PARAMS } } />
+			);
+			await downloads.runAndSave( await findDeclaredAction( 'download-csv' ) );
+			const lines = await downloads.lines();
+
+			expect( downloads.files[ 0 ].filename ).toBe(
+				'video-105-performance-2026-07-01_2026-07-07.csv'
+			);
+			expect( lines.slice( 0, 3 ) ).toEqual( [
+				'"Date","Views","Impressions","Hours watched","Retention rate (%)"',
+				'"2026-07-01","0","0","0","0"',
+				'"2026-07-02","5","10","1.25","51.3"',
+			] );
+			expect( lines ).toHaveLength( 8 );
+		} );
+
+		it( 'offers no download for a window without plays', async () => {
+			mockApiFetch.mockImplementation( respondByWindow( {} ) );
+
+			const { declaredAction } = renderWithActionsHost(
+				<VideoDetailViewsPerformanceWidget attributes={ { reportParams: WINDOW_PARAMS } } />
+			);
+			await expect( screen.findByTestId( 'metric-tabs-chart' ) ).resolves.toBeInTheDocument();
+
+			expect( declaredAction( 'download-csv' ) ).toBeUndefined();
+		} );
 	} );
 } );

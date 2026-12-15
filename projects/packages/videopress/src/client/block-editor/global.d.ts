@@ -18,6 +18,8 @@ declare global {
 			trimCutEnabled?: boolean | '' | '1';
 			// Site setting that hides the share menu on every video; stringified like chaptersEditorEnabled.
 			shareMenuDisabled?: boolean | '' | '1';
+			// Site setting that turns off downloads on every video; stringified like shareMenuDisabled.
+			downloadDisabled?: boolean | '' | '1';
 			jetpackVideoPressSettingUrl: string;
 			imagesURLBase: string;
 			playerBridgeUrl: string;

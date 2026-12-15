@@ -2,7 +2,6 @@
 /* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-to-have-text-content */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { DataSyncError, useDataSyncAction } from '@automattic/jetpack-react-data-sync-client';
-import { ModuleSurfaceProvider } from '$features/module/surface';
 import CriticalCssProvider from './critical-css-context-provider';
 import CriticalCssMeta from '../critical-css-meta/critical-css-meta';
 import { runLocalGenerator } from '../lib/generate-critical-css';
@@ -25,15 +24,19 @@ jest.mock( '../lib/stores/critical-css-state', () => ( {
 	useSetProviderCssAction: () => ( { mutateAsync: mockSetProviderCss } ),
 	useSetProviderErrorsAction: () => ( { mutateAsync: mockSetProviderErrors } ),
 	useRegenerateCriticalCssAction: () => ( { mutate: mockRegenerate } ),
+	useRegenerateRefusal: () => null,
 } ) );
 jest.mock( '../lib/generate-critical-css', () => ( { runLocalGenerator: jest.fn() } ) );
 jest.mock( '..', () => ( {
 	RegenerateCriticalCssSuggestion: () => null,
 	useRegenerationReason: () => [ { data: null } ],
 } ) );
-jest.mock( '../status/status', () => ( props: { cssState: CriticalCssState } ) => (
-	<div data-testid="status">{ props.cssState.status_error }</div>
-) );
+jest.mock(
+	'../show-stopper-error/show-stopper-error',
+	() => ( props: { cssState: CriticalCssState } ) => (
+		<div data-testid="status">{ props.cssState.status_error }</div>
+	)
+);
 
 const mockRunLocalGenerator = runLocalGenerator as jest.Mock;
 
@@ -121,6 +124,45 @@ describe( 'Local Critical CSS generator failures', () => {
 		}
 	);
 
+	it( 'reports the error-save failure without an earlier CSS-save refusal', async () => {
+		const refused = new DataSyncError( 'DS request failed: 502', {
+			location: 'set-provider-css',
+			status: 'response_not_ok',
+			namespace: 'jetpack_boost_ds',
+			key: 'critical_css_state',
+			data: {
+				status: 502,
+				statusText: 'Bad Gateway',
+				clone: () => ( { text: async () => 'Bad Gateway' } ),
+			},
+		} );
+		const stopped = new DataSyncError( 'Could not save provider errors', {
+			location: 'set-provider-errors',
+			status: 'error_with_message',
+			namespace: 'jetpack_boost_ds',
+			key: 'critical_css_state',
+			data: 'Could not save provider errors',
+		} );
+		mockSetProviderCss.mockRejectedValueOnce( refused );
+		mockSetProviderErrors.mockRejectedValueOnce( stopped );
+		const showState = mountMeta();
+
+		await expect(
+			lastRunCallbacks().setProviderCss( 'core_front_page', '.top{color:red}' )
+		).rejects.toBe( refused );
+		await expect( lastRunCallbacks().setProviderErrors( 'core_front_page', [] ) ).rejects.toBe(
+			stopped
+		);
+		await failRunAndRollBack( showState, stopped );
+
+		expect( screen.getByTestId( 'status' ).textContent ).toBe( stopped.message );
+		expect( mockSetCssState ).toHaveBeenLastCalledWith( {
+			status: 'error',
+			status_error: stopped.message,
+			providers: [],
+		} );
+	} );
+
 	it( 'does not restart a failed run when its error save rolls the state back', async () => {
 		const showState = mountMeta();
 		expect( mockRunLocalGenerator ).toHaveBeenCalledTimes( 1 );
@@ -171,24 +213,7 @@ describe( 'Local Critical CSS generator failures', () => {
 	} );
 } );
 
-test( 'waits for Generate before starting initial generation on the modern surface', () => {
-	jest.clearAllMocks();
-	mockCssState = { status: 'not_generated', providers: [] };
-	render(
-		<ModuleSurfaceProvider value="row">
-			<CriticalCssProvider>
-				<CriticalCssMeta />
-			</CriticalCssProvider>
-		</ModuleSurfaceProvider>
-	);
-	expect( mockRegenerate ).not.toHaveBeenCalled();
-	expect( screen.queryByRole( 'progressbar' ) ).toBeNull();
-	// eslint-disable-next-line testing-library/prefer-user-event -- This project does not provide user-event.
-	fireEvent.click( screen.getByRole( 'button', { name: 'Generate' } ) );
-	expect( mockRegenerate ).toHaveBeenCalledTimes( 1 );
-} );
-
-test( 'starts initial generation automatically on the legacy surface', () => {
+test( 'waits for Generate before starting initial generation', () => {
 	jest.clearAllMocks();
 	mockCssState = { status: 'not_generated', providers: [] };
 	render(
@@ -196,6 +221,9 @@ test( 'starts initial generation automatically on the legacy surface', () => {
 			<CriticalCssMeta />
 		</CriticalCssProvider>
 	);
-	expect( screen.queryByRole( 'button', { name: 'Generate' } ) ).toBeNull();
+	expect( mockRegenerate ).not.toHaveBeenCalled();
+	expect( screen.queryByRole( 'progressbar' ) ).toBeNull();
+	// eslint-disable-next-line testing-library/prefer-user-event -- This project does not provide user-event.
+	fireEvent.click( screen.getByRole( 'button', { name: 'Generate' } ) );
 	expect( mockRegenerate ).toHaveBeenCalledTimes( 1 );
 } );

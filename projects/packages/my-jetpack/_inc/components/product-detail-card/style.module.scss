@@ -1,14 +1,27 @@
+@use "@wordpress/base-styles/breakpoints";
+
 .card {
 	background-color: var(--jp-white);
+	container: product-detail-card / inline-size;
 	height: 100%;
-	padding: calc(var(--spacing-base) * 8);
+	padding-block: calc(var(--spacing-base) * 8);
 	position: relative;
+	width: 100%;
 }
 
 .container {
 	height: 100%;
 	display: flex;
 	flex-direction: column;
+	padding-inline: calc(var(--spacing-base) * 3);
+}
+
+// Follows the card, not the viewport: narrow sidebars need this padding too.
+@container product-detail-card (min-width: 25rem) {
+
+	.container {
+		padding-inline: calc(var(--spacing-base) * 8);
+	}
 }
 
 .card-header {
@@ -25,6 +38,23 @@
 	width: 100%;
 }
 
+.bundle-pricing-header {
+	// Start a new column even when the standalone product has fewer features.
+	grid-row: 1;
+	position: relative;
+	padding-block-start: var(--wpds-dimension-gap-2xl);
+
+	@media (min-width: breakpoints.$break-xlarge) {
+		display: grid;
+		padding-block-start: 0;
+
+		.card-header {
+			inset-block-start: auto;
+			inset-block-end: 100%;
+		}
+	}
+}
+
 .product-bundle-icon {
 	color: var(--jp-white);
 	margin-right: var(--spacing-base);
@@ -34,8 +64,18 @@
 .product-icon {
 	display: flex;
 	align-items: center;
-	height: calc(var(--spacing-base) * 4);
+	min-height: calc(var(--spacing-base) * 4);
 	margin-bottom: calc(var(--spacing-base) * 4);
+}
+
+.product-bundle-icons {
+	flex-wrap: wrap;
+	row-gap: var(--spacing-base);
+}
+
+.product-bundle-icon-item {
+	display: inline-flex;
+	align-items: center;
 }
 
 .plus-icon {
@@ -154,4 +194,9 @@
 
 .tos-container {
 	margin-bottom: calc(var(--spacing-base) * 4);
+}
+
+.skeleton-card {
+	width: 100%;
+	align-self: stretch;
 }

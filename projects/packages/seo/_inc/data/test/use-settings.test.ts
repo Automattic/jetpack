@@ -11,7 +11,11 @@ const mockApiFetch = jest.fn< ( options: unknown ) => Promise< unknown > >();
 const createInfoNotice = jest.fn();
 const createSuccessNotice = jest.fn();
 const createErrorNotice = jest.fn();
-const setSettings = jest.fn();
+// The settings store keeps its latest snapshot, so a test can see what another form instance left there.
+let storeState: SettingsResponse;
+const setSettings = jest.fn( ( next: SettingsResponse ) => {
+	storeState = next;
+} );
 const recordSeoEvent = jest.fn();
 
 const SEED: SettingsResponse = {
@@ -21,14 +25,18 @@ const SEED: SettingsResponse = {
 	title_separator: '-',
 	title_formats_editable: true,
 	verification_tools_active: true,
+	seo_tools_active: true,
 	verification: { google: '', bing: '', pinterest: '', yandex: '', facebook: '' },
 	search_engines_visible: true,
 	site_is_private: false,
+	site_is_coming_soon: false,
+	site_visibility_url: '',
 	sitemap_active: false,
 	sitemap_switchable: true,
 	sitemap_url: '',
 	canonical_active: false,
 	canonical_switchable: true,
+	canonical_conflicted: false,
 	schema: makeSchemaSettings(),
 };
 
@@ -39,7 +47,8 @@ jest.unstable_mockModule( '../settings-store', () => ( { settingsStore: SETTINGS
 jest.unstable_mockModule( '../record-seo-event', () => ( { recordSeoEvent } ) );
 jest.unstable_mockModule( '@wordpress/notices', () => ( { store: 'core/notices' } ) );
 jest.unstable_mockModule( '@wordpress/data', () => ( {
-	select: ( store: string ) => ( store === SETTINGS_STORE ? { getSettings: () => SEED } : {} ),
+	select: ( store: string ) =>
+		store === SETTINGS_STORE ? { getSettings: () => storeState } : {},
 	useDispatch: ( store: string ) =>
 		store === SETTINGS_STORE
 			? { setSettings }
@@ -51,7 +60,60 @@ const { useSettingsForm } = await import( '../use-settings' );
 describe( 'useSettingsForm', () => {
 	beforeEach( () => {
 		jest.clearAllMocks();
+		storeState = SEED;
 		mockApiFetch.mockResolvedValue( {} );
+	} );
+
+	it.each( [
+		[ 'replacement', true ],
+		[ 'replacement', false ],
+		[ 'removal', true ],
+		[ 'removal', false ],
+	] )(
+		'restores the previous share image after failed %s when the refresh succeeds: %s',
+		async ( action, refreshSucceeds ) => {
+			const previous = { id: 1, src: 'https://example.com/old.jpg', alt_text: '' };
+			storeState = { ...SEED, default_share_image: previous, share_image_preview: previous.src };
+			mockApiFetch
+				.mockRejectedValueOnce( { message: 'Image was rejected' } )
+				.mockImplementationOnce( () =>
+					refreshSucceeds ? Promise.resolve( storeState ) : Promise.reject( { message: 'Offline' } )
+				);
+			const { result } = renderHook( () => useSettingsForm() );
+			act( () => result.current.setField( { front_page_description: 'Unsaved description' } ) );
+			act( () =>
+				result.current.commit( {
+					default_share_image:
+						action === 'removal'
+							? null
+							: { id: 2, src: 'https://example.com/new.jpg', alt_text: '' },
+				} )
+			);
+			await waitFor( () => expect( createErrorNotice ).toHaveBeenCalled() );
+			await waitFor( () => expect( result.current.isSaving ).toBe( false ) );
+			expect( result.current.local?.default_share_image ).toEqual( previous );
+			expect( result.current.local?.share_image_preview ).toEqual( previous.src );
+			expect( result.current.local?.front_page_description ).toBe( 'Unsaved description' );
+			expect( mockApiFetch.mock.calls[ 0 ][ 0 ] ).toMatchObject( {
+				data: { jetpack_seo_default_share_image: action === 'removal' ? 0 : 2 },
+			} );
+		}
+	);
+
+	it( 'keeps a saved share image when its confirmation refresh fails', async () => {
+		const previous = { id: 1, src: 'https://example.com/old.jpg', alt_text: '' };
+		const next = { id: 2, src: 'https://example.com/new.jpg', alt_text: '' };
+		storeState = { ...SEED, default_share_image: previous, share_image_preview: previous.src };
+		mockApiFetch
+			.mockResolvedValueOnce( { jetpack_seo_default_share_image: next.id } )
+			.mockRejectedValueOnce( { message: 'Offline' } );
+		const { result } = renderHook( () => useSettingsForm() );
+		act( () => result.current.commit( { default_share_image: next } ) );
+
+		await waitFor( () => expect( result.current.isSaving ).toBe( false ) );
+		expect( result.current.local?.default_share_image ).toEqual( next );
+		expect( storeState.default_share_image ).toEqual( next );
+		expect( storeState.share_image_preview ).toBeUndefined();
 	} );
 
 	it( 'reports a section dirty only once its field diverges from the baseline', () => {
@@ -362,6 +424,243 @@ describe( 'useSettingsForm', () => {
 		expect( mockApiFetch ).not.toHaveBeenCalled();
 	} );
 
+	const GOOGLE_SET = {
+		setting: 'site_verification',
+		verification_service: 'google',
+		setting_value: 'set',
+	};
+
+	it( 'saveVerification saves one code and adopts it as saved in the form and the store', async () => {
+		const { result } = renderHook( () => useSettingsForm() );
+
+		await act( () => result.current.saveVerification( 'google', 'tok' ) );
+
+		expect( mockApiFetch ).toHaveBeenCalledWith( {
+			path: '/wp/v2/settings',
+			method: 'POST',
+			data: { verification_services_codes: { google: 'tok' } },
+		} );
+		expect( result.current.local?.verification.google ).toBe( 'tok' );
+		expect( result.current.isDirty( [ 'verification' ] ) ).toBe( false );
+		expect( setSettings ).toHaveBeenCalledWith( {
+			...SEED,
+			verification: { ...SEED.verification, google: 'tok' },
+		} );
+	} );
+
+	const CODE_POST = expect.objectContaining( {
+		data: { verification_services_codes: { google: 'tok' } },
+	} );
+	const SETTINGS_READ = expect.objectContaining( { path: '/jetpack/v4/seo/settings' } );
+	const STALE_READ = { ...SEED, verification: { ...SEED.verification, bing: 'abc' } };
+
+	it( 'saveVerification waits for a form save in flight, then locks the form while it saves', async () => {
+		let finishSave: ( response: unknown ) => void = () => undefined;
+		let finishCode: ( response: unknown ) => void = () => undefined;
+		mockApiFetch.mockImplementation( options => {
+			const request = JSON.stringify( options );
+			if ( request.includes( 'advanced_seo_front_page_description' ) ) {
+				return new Promise( resolve => {
+					finishSave = resolve;
+				} );
+			}
+			if ( request.includes( '"google"' ) ) {
+				return new Promise( resolve => {
+					finishCode = resolve;
+				} );
+			}
+			return Promise.resolve( {} );
+		} );
+		const { result } = renderHook( () => useSettingsForm() );
+		act( () => result.current.setField( { front_page_description: 'New description.' } ) );
+		act( () => result.current.commitFields( [ 'front_page_description' ] ) );
+
+		let saved: Promise< void > = Promise.resolve();
+		act( () => {
+			saved = result.current.saveVerification( 'google', 'tok' );
+		} );
+		await act( async () => undefined );
+		expect( mockApiFetch ).not.toHaveBeenCalledWith( CODE_POST );
+
+		await act( async () => finishSave( {} ) );
+		await waitFor( () => expect( mockApiFetch ).toHaveBeenCalledWith( CODE_POST ) );
+		expect( result.current.isSaving ).toBe( true );
+
+		await act( async () => {
+			finishCode( {} );
+			await saved;
+		} );
+		expect( result.current.isSaving ).toBe( false );
+		expect( result.current.isDirty( [ 'verification' ] ) ).toBe( false );
+		expect( storeState.verification.google ).toBe( 'tok' );
+	} );
+
+	it( 'a form save started during saveVerification waits for it, and the form stays locked until both finish', async () => {
+		let finishCode: ( response: unknown ) => void = () => undefined;
+		let finishBing: ( response: unknown ) => void = () => undefined;
+		mockApiFetch.mockImplementation( options => {
+			const request = JSON.stringify( options );
+			if ( request.includes( '"google"' ) ) {
+				return new Promise( resolve => {
+					finishCode = resolve;
+				} );
+			}
+			if ( request.includes( '"bing"' ) ) {
+				return new Promise( resolve => {
+					finishBing = resolve;
+				} );
+			}
+			return Promise.resolve( {} );
+		} );
+		const bingPost = expect.objectContaining( {
+			data: { verification_services_codes: { bing: 'abc' } },
+		} );
+		const { result } = renderHook( () => useSettingsForm() );
+		act( () => result.current.setVerification( 'bing', 'abc' ) );
+		let saved: Promise< void > = Promise.resolve();
+		act( () => {
+			saved = result.current.saveVerification( 'google', 'tok' );
+		} );
+		await waitFor( () => expect( mockApiFetch ).toHaveBeenCalledWith( CODE_POST ) );
+
+		// The blur the lock fires on a focused code field.
+		act( () => result.current.commitFields( [ 'verification' ] ) );
+		await act( async () => undefined );
+		expect( mockApiFetch ).not.toHaveBeenCalledWith( bingPost );
+
+		await act( async () => {
+			finishCode( {} );
+			await saved;
+		} );
+		await waitFor( () => expect( mockApiFetch ).toHaveBeenCalledWith( bingPost ) );
+		expect( result.current.isSaving ).toBe( true );
+
+		await act( async () => finishBing( {} ) );
+		await waitFor( () => expect( result.current.isSaving ).toBe( false ) );
+		expect( result.current.isDirty( [ 'verification' ] ) ).toBe( false );
+		expect( storeState.verification ).toEqual( {
+			...SEED.verification,
+			google: 'tok',
+			bing: 'abc',
+		} );
+	} );
+
+	it( 'a re-read that returns after saveVerification was called does not roll back the code', async () => {
+		let finishRead: ( response: unknown ) => void = () => undefined;
+		mockApiFetch.mockImplementation( options =>
+			( options as { path: string } ).path === '/jetpack/v4/seo/settings'
+				? new Promise( resolve => {
+						finishRead = resolve;
+					} )
+				: Promise.resolve( {} )
+		);
+		const { result } = renderHook( () => useSettingsForm() );
+		act( () => result.current.setVerification( 'bing', 'abc' ) );
+		act( () => result.current.commitFields( [ 'verification' ] ) );
+		await waitFor( () => expect( mockApiFetch ).toHaveBeenCalledWith( SETTINGS_READ ) );
+
+		let saved: Promise< void > = Promise.resolve();
+		act( () => {
+			saved = result.current.saveVerification( 'google', 'tok' );
+		} );
+		await act( async () => {
+			finishRead( STALE_READ );
+			await saved;
+		} );
+
+		const expected = { ...SEED.verification, google: 'tok', bing: 'abc' };
+		expect( result.current.local?.verification ).toEqual( expected );
+		expect( result.current.isDirty( [ 'verification' ] ) ).toBe( false );
+		expect( storeState.verification ).toEqual( expected );
+	} );
+
+	it( 'a re-read from a form that was left does not roll back a code a newer form adopted', async () => {
+		let finishRead: ( response: unknown ) => void = () => undefined;
+		mockApiFetch.mockImplementation( options =>
+			( options as { path: string } ).path === '/jetpack/v4/seo/settings'
+				? new Promise( resolve => {
+						finishRead = resolve;
+					} )
+				: Promise.resolve( {} )
+		);
+		const { result: leftForm } = renderHook( () => useSettingsForm() );
+		act( () => leftForm.current.setVerification( 'bing', 'abc' ) );
+		act( () => leftForm.current.commitFields( [ 'verification' ] ) );
+		await waitFor( () => expect( mockApiFetch ).toHaveBeenCalledWith( SETTINGS_READ ) );
+		const { result: newForm } = renderHook( () => useSettingsForm() );
+
+		await act( () => newForm.current.saveVerification( 'google', 'tok' ) );
+		await act( async () => finishRead( STALE_READ ) );
+		await waitFor( () => expect( leftForm.current.isSaving ).toBe( false ) );
+
+		expect( storeState.verification ).toEqual( {
+			...SEED.verification,
+			google: 'tok',
+			bing: 'abc',
+		} );
+	} );
+
+	it( 'a save from a form that was left does not roll back a code a newer form adopted', async () => {
+		let finishSave: ( response: unknown ) => void = () => undefined;
+		mockApiFetch.mockImplementation( options =>
+			JSON.stringify( options ).includes( 'advanced_seo_front_page_description' )
+				? new Promise( resolve => {
+						finishSave = resolve;
+					} )
+				: Promise.resolve( {} )
+		);
+		const { result: leftForm } = renderHook( () => useSettingsForm() );
+		act( () => leftForm.current.setField( { front_page_description: 'New description.' } ) );
+		act( () => leftForm.current.commitFields( [ 'front_page_description' ] ) );
+		const { result: newForm } = renderHook( () => useSettingsForm() );
+
+		await act( () => newForm.current.saveVerification( 'google', 'tok' ) );
+		await act( async () => finishSave( {} ) );
+		await waitFor( () => expect( leftForm.current.isSaving ).toBe( false ) );
+
+		expect( storeState.verification.google ).toBe( 'tok' );
+		expect( storeState.front_page_description ).toBe( 'New description.' );
+	} );
+
+	it.each< [ string, () => void, unknown[][] ] >( [
+		[
+			'a code that changed',
+			() => mockApiFetch.mockResolvedValueOnce( {} ),
+			[ [ 'jetpack_seo_setting_updated', 'settings', GOOGLE_SET ] ],
+		],
+		[
+			'a failure when the save fails',
+			() => mockApiFetch.mockRejectedValueOnce( { message: 'Nope.' } ),
+			[ [ 'jetpack_seo_setting_update_failed', 'settings', GOOGLE_SET ] ],
+		],
+	] )( 'saveVerification records %s', async ( _label, respond, calls ) => {
+		respond();
+		const { result } = renderHook( () => useSettingsForm() );
+
+		await act( () => result.current.saveVerification( 'google', 'tok' ).catch( () => undefined ) );
+
+		expect( recordSeoEvent.mock.calls ).toEqual( calls );
+	} );
+
+	it.each( [
+		[ 'succeeds', () => mockApiFetch.mockResolvedValueOnce( {} ) ],
+		[ 'fails', () => mockApiFetch.mockRejectedValueOnce( { message: 'Nope.' } ) ],
+	] )(
+		'saveVerification records nothing when a retry of the same code %s',
+		async ( _label, respond ) => {
+			const { result } = renderHook( () => useSettingsForm() );
+			await act( () => result.current.saveVerification( 'google', 'tok' ) );
+			recordSeoEvent.mockClear();
+			respond();
+
+			await act( () =>
+				result.current.saveVerification( 'google', 'tok' ).catch( () => undefined )
+			);
+
+			expect( recordSeoEvent ).not.toHaveBeenCalled();
+		}
+	);
+
 	it.each< [ string, ( form: () => SettingsForm ) => void, Record< string, unknown > ] >( [
 		[
 			'a toggle, with its new value',
@@ -402,6 +701,65 @@ describe( 'useSettingsForm', () => {
 		expect( recordSeoEvent.mock.calls ).toEqual( [
 			[ 'jetpack_seo_setting_updated', 'settings', props ],
 		] );
+	} );
+
+	it.each< [ string, Record< string, boolean >, unknown[][] ] >( [
+		[
+			'records the SEO tools switch under its own event',
+			{ seo_tools_active: false },
+			[ [ 'jetpack_seo_tools_toggled', 'settings', { enabled: false } ] ],
+		],
+		[ 'records nothing when the module route refuses SEO tools', {}, [] ],
+	] )( '%s', async ( _label, applied, calls ) => {
+		mockApiFetch.mockResolvedValueOnce( applied );
+		const { result } = renderHook( () => useSettingsForm() );
+
+		act( () => result.current.commit( { seo_tools_active: false } ) );
+
+		await waitFor( () => expect( result.current.isSaving ).toBe( false ) );
+		expect( mockApiFetch.mock.calls[ 0 ][ 0 ] ).toMatchObject( {
+			path: '/jetpack/v4/seo/modules',
+			data: { seo_tools_active: false },
+		} );
+		expect( recordSeoEvent.mock.calls ).toEqual( calls );
+	} );
+
+	it( 'switches SEO tools only after a sitemap save in flight lands, without undoing it', async () => {
+		// A fake server, so the post-save re-reads report what each write left there.
+		const server: SettingsResponse = { ...SEED, sitemap_active: true };
+		storeState = { ...server };
+		let releaseSitemap = () => {};
+		mockApiFetch.mockImplementation( options => {
+			const { path, data } = options as { path: string; data?: Record< string, boolean > };
+			if ( path !== '/jetpack/v4/seo/modules' ) {
+				return Promise.resolve( { ...server } );
+			}
+			const write = () => Object.assign( server, data ) && data;
+			return data && 'sitemap_active' in data
+				? new Promise( resolve => {
+						releaseSitemap = () => resolve( write() );
+					} )
+				: Promise.resolve( write() );
+		} );
+		const { result } = renderHook( () => useSettingsForm() );
+
+		act( () => result.current.commit( { sitemap_active: false } ) );
+		await waitFor( () => expect( mockApiFetch ).toHaveBeenCalledTimes( 1 ) );
+		act( () => result.current.commit( { seo_tools_active: false } ) );
+		expect( mockApiFetch ).toHaveBeenCalledTimes( 1 );
+
+		act( () => releaseSitemap() );
+		await waitFor( () => expect( result.current.isSaving ).toBe( false ) );
+
+		const moduleWrites = mockApiFetch.mock.calls
+			.map( ( [ options ] ) => options as { path: string; data?: unknown } )
+			.filter( ( { path } ) => path === '/jetpack/v4/seo/modules' )
+			.map( ( { data } ) => data );
+		expect( moduleWrites ).toEqual( [ { sitemap_active: false }, { seo_tools_active: false } ] );
+		expect( result.current.local ).toMatchObject( {
+			sitemap_active: false,
+			seo_tools_active: false,
+		} );
 	} );
 
 	const CANONICAL_ON = { setting: 'canonical', verification_service: 'none', setting_value: true };

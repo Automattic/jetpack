@@ -1,8 +1,9 @@
+import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
 import { __, _n, _x, sprintf } from '@wordpress/i18n';
-import { LinkButton, Notice, Stack } from '@wordpress/ui';
+import { ButtonLink, Notice, Stack } from '@wordpress/ui';
 import { DifmOfferBanner, type DifmOffer } from '../difm-offer/difm-offer-banner.tsx';
 import { createAboutPage } from '../lib/about-page.ts';
 import { fireConfetti } from '../lib/confetti.ts';
@@ -28,6 +29,7 @@ import {
 	nextIncompleteId,
 	isCompleteOnClickTask,
 	isTaskActionable,
+	recordsWizardCompleted,
 	resolveCtaUrl,
 	tasksFromFixture,
 	type EnrichedTask,
@@ -71,6 +73,9 @@ interface Props {
 
 	// The site-language copy the page tasks write into the pages they create.
 	copy: SiteCopy;
+
+	// Set only when pendingTailor came from a finished wizard, so bypassed loads record no completion.
+	fromWizard?: boolean;
 }
 
 /**
@@ -85,9 +90,17 @@ interface Props {
  * @param props.site          - Site context for the preview (always supplied by the host).
  * @param props.goal          - The wizard goal (wizard→list path), for the heading.
  * @param props.copy          - Site-language copy for the pages the tasks create.
+ * @param props.fromWizard    - Whether pendingTailor came from the wizard.
  * @return The tailored-list element.
  */
-export function TailoredList( { pendingTailor, initialData, site, goal, copy }: Props ) {
+export function TailoredList( {
+	pendingTailor,
+	initialData,
+	site,
+	goal,
+	copy,
+	fromWizard = false,
+}: Props ) {
 	// Returning users seed straight from initialData so the first frame isn't the
 	// loading copy. The wizard→list path has no initialData and starts as loading.
 	const [ tasks, setTasks ] = useState< EnrichedTask[] | null >( () => initialData?.tasks ?? null );
@@ -205,7 +218,7 @@ export function TailoredList( { pendingTailor, initialData, site, goal, copy }: 
 			// render) so the event carries the freshly inferred props instead of
 			// waiting a render cycle. An empty landing (tailor and read both failed)
 			// is an error state, not a tasklist — no completion is recorded for it.
-			if ( pendingTailor && nextTasks.length > 0 ) {
+			if ( recordsWizardCompleted( fromWizard, !! pendingTailor, nextTasks.length ) ) {
 				setTracksContext( contextFromInferred( nextOutput?.inferred ) );
 				setTracksContext( contextFromTaskIds( nextTasks.map( task => task.id ) ) );
 				trackWizardCompleted();
@@ -214,7 +227,7 @@ export function TailoredList( { pendingTailor, initialData, site, goal, copy }: 
 		return () => {
 			cancelled = true;
 		};
-	}, [ pendingTailor, initialData, savedOnRetry ] );
+	}, [ pendingTailor, initialData, savedOnRetry, fromWizard ] );
 
 	useEffect( () => {
 		if ( ! allDone ) {
@@ -265,6 +278,23 @@ export function TailoredList( { pendingTailor, initialData, site, goal, copy }: 
 	// Prefer the goal from the loaded AI output; fall back to the wizard's.
 	const effectiveGoal = output?.inferred?.goal ?? goal ?? null;
 
+	const saveErrorTitle = __( "We couldn't save your checklist.", 'jetpack-mu-wpcom' );
+	const saveErrorDescription = retryFailed
+		? __( "It still didn't save. Check your connection, then try again.", 'jetpack-mu-wpcom' )
+		: __(
+				'Your checklist is ready, but saving it failed. Check your connection, then try again.',
+				'jetpack-mu-wpcom'
+			);
+	const saveErrorMessage =
+		saveError && ! savedOnRetry ? `${ saveErrorTitle } ${ saveErrorDescription }` : null;
+	// Polite: the user is waiting on this result, not interrupted by it. The description
+	// changes after a failed retry, which announces it again.
+	useEffect( () => {
+		if ( saveErrorMessage ) {
+			speak( saveErrorMessage, 'polite' );
+		}
+	}, [ saveErrorMessage ] );
+
 	if ( saveError && ! savedOnRetry ) {
 		const handleRetry = async () => {
 			setRetrying( true );
@@ -289,23 +319,9 @@ export function TailoredList( { pendingTailor, initialData, site, goal, copy }: 
 				siteTitle={ siteTitle }
 				siteEditUrl={ siteEditUrl }
 			>
-				{ /* Polite: the user is waiting on this result, not interrupted by it. The description
-				changes after a failed retry, which announces it again. */ }
-				<Notice.Root intent="error" politeness="polite">
-					<Notice.Title>
-						{ __( "We couldn't save your checklist.", 'jetpack-mu-wpcom' ) }
-					</Notice.Title>
-					<Notice.Description>
-						{ retryFailed
-							? __(
-									"It still didn't save. Check your connection, then try again.",
-									'jetpack-mu-wpcom'
-								)
-							: __(
-									'Your checklist is ready, but saving it failed. Check your connection, then try again.',
-									'jetpack-mu-wpcom'
-								) }
-					</Notice.Description>
+				<Notice.Root intent="error">
+					<Notice.Title>{ saveErrorTitle }</Notice.Title>
+					<Notice.Description>{ saveErrorDescription }</Notice.Description>
 					<Notice.Actions>
 						<Notice.ActionButton
 							variant="solid"
@@ -494,9 +510,9 @@ export function TailoredList( { pendingTailor, initialData, site, goal, copy }: 
 				{ /* The div keeps the button as wide as its label instead of stretching with the column. */ }
 				{ allDone && (
 					<div>
-						<LinkButton variant="solid" href={ DASHBOARD_URL }>
+						<ButtonLink variant="solid" href={ DASHBOARD_URL }>
 							{ __( 'Go to Dashboard now', 'jetpack-mu-wpcom' ) }
-						</LinkButton>
+						</ButtonLink>
 					</div>
 				) }
 				{ difmOffer && ! allDone && (

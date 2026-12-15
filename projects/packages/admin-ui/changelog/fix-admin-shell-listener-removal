@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Admin shell: Make sure a dashboard that stops listening for a window event no longer hears it.

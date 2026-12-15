@@ -1,9 +1,10 @@
 import { PatternLines, PatternCircles, PatternWaves, PatternHexagons } from '@visx/pattern';
-import { Axis, BarSeries, BarGroup, Grid, XYChart } from '@visx/xychart';
+import { Axis, Grid, XYChart } from '@visx/xychart';
 import { __, sprintf } from '@wordpress/i18n';
 import clsx from 'clsx';
-import { useCallback, useContext, useState, useRef, useMemo } from 'react';
-import { Legend, useChartLegendItems } from '../../components/legend';
+import { Fragment, useCallback, useContext, useState, useRef, useMemo } from 'react';
+import { Legend } from '../../components/legend';
+import { getComparisonItemLabel } from '../../components/legend/hooks/use-chart-legend-items';
 import { XYChartTooltip, useKeyboardNavigation } from '../../components/tooltip';
 import {
 	useXYChartTheme,
@@ -26,29 +27,42 @@ import { useChartChildren } from '../private/chart-composition';
 import { ChartInstanceContext } from '../private/chart-instance-context';
 import { ChartLayout } from '../private/chart-layout';
 import { formatReading, isInvalidReading } from '../private/readings';
+import { useSeriesEmphasis } from '../private/series-emphasis';
 import { getAllHiddenMessage, SvgEmptyState } from '../private/svg-empty-state';
-import { hasOnlyWholeNumbers, WholeNumberTicks } from '../private/whole-number-ticks';
+import { getTickDecimals, hasOnlyWholeNumbers, TickDecimals } from '../private/tick-decimals';
+import { useCompactWhenShort } from '../private/use-compact-when-short';
 import { withResponsive } from '../private/with-responsive';
 import plotStyles from '../private/xy-plot/xy-plot.module.scss';
 import styles from './bar-chart.module.scss';
+import { COMPARISON_TOTAL_KEY } from './constants';
 import {
 	useBarChartOptions,
 	BandHighlight,
 	BandTooltip,
-	ClassifiedBarSeries,
+	BarLayer,
 	ComparisonBars,
 	DEFAULT_COMPARISON_WIDTH_FACTOR,
 	COMPARISON_INNER_GAP,
 	MAX_GROUP_PADDING,
 	COMPARISON_TICK_GAP_FACTOR,
 	BASE_BAND_PADDING_INNER,
-	countRenderedBars,
+	COMPARISON_SLOT,
+	isComparisonSeries,
 	isBarRendered,
+	SlotTooltipMembers,
+	useBarStops,
+	useBarSlots,
+	getSelectedSlot,
+	isSameCategory,
+	membersAt,
 } from './private';
-import type { ComparisonSeriesEntry } from './private';
+import { useBarColors } from './use-bar-colors';
+import { useBarLegendItems } from './use-bar-legend-items';
+import type { ComparisonSeriesEntry, SelectedBar } from './private';
 import type { BarChartProps } from './types';
 import type { DataPointDate, SeriesData, Optional } from '../../types';
 import type { RenderTooltipParams } from '../../visx/types';
+import type { GetSeriesOpacity } from '../private/series-emphasis';
 import type { ResponsiveConfig } from '../private/with-responsive';
 import type { FC, ComponentType } from 'react';
 
@@ -98,37 +112,71 @@ const renderTooltipRow = ( label: string | undefined, value: string ) => (
 	</div>
 );
 
-const BarChartInternal: FC< BarChartProps > = ( {
-	data,
-	ariaLabel,
-	chartId: providedChartId,
-	width,
-	height,
-	className,
-	margin,
-	withTooltips = false,
-	showLegend = false,
-	legend = {},
-	gridVisibility: gridVisibilityProp,
-	renderTooltip,
-	tooltipPlacement,
-	tooltipAnchorTop,
-	tooltipStyle,
-	barClassName,
-	options = {},
-	orientation = 'vertical',
-	withPatterns = false,
-	showZeroValues = false,
-	withBandHighlight = false,
-	onBandHighlightChange,
-	defaultHiddenSeries,
-	animation,
-	children,
-	gap = 'md',
-	onPointerDown,
-	onPointerUp,
-	onDatumActivate,
-} ) => {
+const BarChartInternal: FC< BarChartProps > = props => {
+	const {
+		data,
+		ariaLabel,
+		chartId: providedChartId,
+		width,
+		height,
+		className,
+		margin,
+		withTooltips = false,
+		showLegend = false,
+		legend = {},
+		gridVisibility: gridVisibilityProp,
+		renderTooltip,
+		tooltipPlacement,
+		tooltipAnchorTop,
+		tooltipStyle,
+		barClassName,
+		options = {},
+		orientation = 'vertical',
+		layout = 'grouped',
+		withPatterns = false,
+		showZeroValues = false,
+		withBandHighlight = false,
+		onBandHighlightChange,
+		defaultHiddenSeries,
+		emphasizedSeries,
+		animation,
+		children,
+		gap = 'md',
+		compactWhenShort = false,
+		onPointerDown,
+		onPointerUp,
+		onDatumActivate,
+	} = props;
+	// visx's own grouped bars take no per-series opacity, so a host that passes `emphasizedSeries`
+	// at all, undefined included, gets them drawn here and keeps their identity as it changes.
+	const drawsEmphasis = 'emphasizedSeries' in props;
+	if ( layout === 'stacked' && showZeroValues ) {
+		warnOnce(
+			'bar-chart-stacked-zero-values',
+			'BarChart: showZeroValues has no effect in a stacked layout.'
+		);
+	}
+	const valueScaleOptions = orientation === 'horizontal' ? options.xScale : options.yScale;
+	if ( layout === 'stacked' && valueScaleOptions?.type && valueScaleOptions.type !== 'linear' ) {
+		warnOnce(
+			`bar-chart-stacked-${ valueScaleOptions.type }-scale`,
+			`BarChart: a stacked layout draws on a linear value scale, so the ${ valueScaleOptions.type } scale is ignored.`
+		);
+	}
+	if ( layout === 'stacked' && valueScaleOptions?.zero === false && ! valueScaleOptions.domain ) {
+		warnOnce(
+			'bar-chart-stacked-zero',
+			'BarChart: every stack starts at zero, so zero: false has no effect in a stacked layout.'
+		);
+	}
+
+	if ( layout === 'stacked' && legend.comparisonSeriesItems ) {
+		warnOnce(
+			'bar-chart-stacked-comparison-series-items',
+			'BarChart: a stacked layout sums its comparisons into one bar, so legend.comparisonSeriesItems is ignored; name that bar with legend.comparisonItem.'
+		);
+	}
+
 	if ( ! withTooltips && ( withBandHighlight || onBandHighlightChange ) ) {
 		warnOnce(
 			'bar-chart-band-highlight-without-tooltips',
@@ -141,6 +189,8 @@ const BarChartInternal: FC< BarChartProps > = ( {
 	const legendComparisonItem = legend.comparisonItem ?? false;
 	const legendComparisonSeriesItems = legend.comparisonSeriesItems;
 	const horizontal = orientation === 'horizontal';
+	const isOverlap = layout === 'overlap';
+	const isStacked = layout === 'stacked';
 	const chartId = useChartId( providedChartId );
 	const hiddenSeries = useDefaultHiddenSeries( chartId, defaultHiddenSeries );
 	const isSeriesVisible = useCallback(
@@ -154,22 +204,23 @@ const BarChartInternal: FC< BarChartProps > = ( {
 	// Transform data to add a small value for zero bars to make them visible
 	// For vertical bars, height determines bar pixel height; for horizontal bars, width does
 	const dataWithVisibleZeros = useZeroValueDisplay( dataSorted, {
-		enabled: showZeroValues,
+		enabled: showZeroValues && ! isStacked,
 		valueAxisLength: horizontal ? width : height,
 	} );
 
-	// Create legend items using the reusable hook
-	const legendOptions = useMemo(
-		() => ( {
-			collapseGroups: legendCollapseGroups,
-			comparisonItem: legendComparisonItem,
-			comparisonSeriesItems: legendComparisonSeriesItems,
-		} ),
-		[ legendCollapseGroups, legendComparisonItem, legendComparisonSeriesItems ]
+	const { getElementStyles, theme: providerTheme } = useGlobalChartsContext();
+	const getBarColors = useBarColors();
+	const barColors = useMemo(
+		() => getBarColors( dataSorted, { layout } ),
+		[ layout, getBarColors, dataSorted ]
 	);
-	const legendItems = useChartLegendItems( dataSorted, legendOptions );
 
-	const { getElementStyles } = useGlobalChartsContext();
+	if ( providerTheme.barChart?.barStyles?.comparison?.opacity !== undefined ) {
+		warnOnce(
+			'bar-chart-comparison-opacity',
+			'BarChart: theme.barChart.barStyles.comparison.opacity is deprecated. Comparison bars are opaque; leave it unset.'
+		);
+	}
 
 	// A hidden series is unmounted, so it is not on the band scale either — the
 	// axis has to choose its tick values from what is left. Visibility is owned by
@@ -184,18 +235,87 @@ const BarChartInternal: FC< BarChartProps > = ( {
 		[ dataSorted, isSeriesRendered ]
 	);
 
+	const { isCompact, compactMargin } = useCompactWhenShort(
+		compactWhenShort && ! horizontal,
+		height
+	);
+	const resolvedOptions = useMemo(
+		() =>
+			isCompact
+				? {
+						...options,
+						axis: {
+							...options.axis,
+							x: { ...options.axis?.x, display: false },
+							y: { ...options.axis?.y, display: false },
+						},
+					}
+				: options,
+		[ isCompact, options ]
+	);
+
+	// Add visibility information from the shared legend state.
+	const seriesWithVisibility = useMemo(
+		() =>
+			dataWithVisibleZeros.map( ( series, index ) => ( {
+				series,
+				index,
+				isVisible: isSeriesRendered( series ),
+			} ) ),
+		[ dataWithVisibleZeros, isSeriesRendered ]
+	);
+
+	// Derive primary vs comparison entries for comparison mode support.
+	const primaryEntries = useMemo(
+		() =>
+			seriesWithVisibility.filter(
+				( { isVisible, series } ) => isVisible && series.options?.type !== 'comparison'
+			),
+		[ seriesWithVisibility ]
+	);
+
+	const barSlots = useBarSlots( layout, seriesWithVisibility );
+
+	// A stack's comparisons leave with their primaries, so it is empty once it draws nothing.
+	const allSeriesHidden =
+		barSlots?.kind === 'stacked'
+			? barSlots.entries.length === 0
+			: seriesWithVisibility.every( ( { isVisible } ) => ! isVisible );
+
+	// A stack's comparison item names its total bar, so it leaves the legend whenever that bar does.
+	const hasComparisonTotal = !! barSlots?.slotKeys.includes( COMPARISON_SLOT );
+	const legendOptions = useMemo(
+		() => ( {
+			collapseGroups: legendCollapseGroups,
+			comparisonItem: isStacked && ! hasComparisonTotal ? false : legendComparisonItem,
+			comparisonSeriesItems: legendComparisonSeriesItems,
+			layout,
+		} ),
+		[
+			legendCollapseGroups,
+			legendComparisonItem,
+			legendComparisonSeriesItems,
+			layout,
+			isStacked,
+			hasComparisonTotal,
+		]
+	);
+	const legendItems = useBarLegendItems( dataSorted, legendOptions );
+
 	const chartOptions = useBarChartOptions(
 		dataWithVisibleZeros,
 		horizontal,
-		options,
-		isSeriesRendered
+		resolvedOptions,
+		isSeriesRendered,
+		barSlots?.kind === 'stacked' ? barSlots.stack : undefined
 	);
 	const valueAxis = horizontal ? chartOptions.axis.x : chartOptions.axis.y;
 	const callerValueDomain = horizontal ? options.xScale?.domain : options.yScale?.domain;
-	const wholeNumberTicksProps = {
+	const valueTickDecimals = getTickDecimals( hasWholeNumberValues, chartOptions.valueTickDecimals );
+	const tickDecimalsProps = {
 		axis: horizontal ? ( 'x' as const ) : ( 'y' as const ),
 		numTicks: valueAxis.numTicks,
-		enabled: hasWholeNumberValues && ! valueAxis.tickValues && ! callerValueDomain,
+		decimals: ! valueAxis.tickValues && ! callerValueDomain ? valueTickDecimals : undefined,
 	};
 	const defaultMargin = useChartMargin( height, chartOptions, dataSorted, theme, horizontal );
 	const chartRef = useRef< HTMLDivElement >( null );
@@ -214,69 +334,24 @@ const BarChartInternal: FC< BarChartProps > = ( {
 	const [ selectedIndex, setSelectedIndex ] = useState< number | undefined >( undefined );
 	const [ isNavigating, setIsNavigating ] = useState( false );
 
-	// Add visibility information from the shared legend state.
-	const seriesWithVisibility = useMemo(
-		() =>
-			dataWithVisibleZeros.map( ( series, index ) => ( {
-				series,
-				index,
-				isVisible: isSeriesRendered( series ),
-			} ) ),
-		[ dataWithVisibleZeros, isSeriesRendered ]
-	);
-
-	// Check if all series are hidden
-	const allSeriesHidden = useMemo( () => {
-		return seriesWithVisibility.every( ( { isVisible } ) => ! isVisible );
-	}, [ seriesWithVisibility ] );
-
-	// Derive primary vs comparison entries for comparison mode support.
-	const primaryEntries = useMemo(
-		() =>
-			seriesWithVisibility.filter(
-				( { isVisible, series } ) => isVisible && series.options?.type !== 'comparison'
-			),
-		[ seriesWithVisibility ]
-	);
-
-	const totalPoints =
-		Math.max( 0, ...primaryEntries.map( e => e.series.data.length ) ) * primaryEntries.length;
-
 	const primaryKeys = useMemo(
 		() => primaryEntries.map( ( { series } ) => series.label ),
 		[ primaryEntries ]
 	);
 
-	// The keyboard-navigation index space and the highlight CSS both stride over primary
-	// bars only; `XYChartTooltip` must use the same list, or its datum diverges from
-	// the highlighted bar once a comparison series shifts the indices.
-	const primarySeries = useMemo(
-		() => primaryEntries.map( ( { series } ) => series ),
-		[ primaryEntries ]
-	);
+	// The keyboard index space, the highlight and `XYChartTooltip` must share these stops, or the tooltip's datum diverges from the highlighted bar.
+	const stops = useBarStops( barSlots, primaryEntries );
+	const { barAt, stopOf } = stops;
 
-	// Walks the selected index the way the highlight style does — series-major
-	// within each data point — so the bar handed on is the one outlined.
 	const activateSelectedBar = useCallback(
-		( index: number ) => {
-			const primaryCount = primaryEntries.length;
-
-			if ( ! primaryCount ) {
-				return;
-			}
-
-			const dataPointIndex = Math.floor( index / primaryCount );
-			const series = primaryEntries[ index % primaryCount ]?.series;
-			const datum = series?.data[ dataPointIndex ];
-
-			if ( series && datum ) {
-				onDatumActivate?.( { datum, index: dataPointIndex, key: series.label } );
+		( stop: number ) => {
+			const bar = barAt( stop );
+			if ( bar ) {
+				onDatumActivate?.( bar );
 			}
 		},
-		[ primaryEntries, onDatumActivate ]
+		[ barAt, onDatumActivate ]
 	);
-
-	const visibleSeriesKey = useMemo( () => JSON.stringify( primaryKeys ), [ primaryKeys ] );
 
 	const { tooltipRef, onChartFocus, onChartBlur, onChartKeyDown, onChartPointerMove } =
 		useKeyboardNavigation( {
@@ -285,22 +360,27 @@ const BarChartInternal: FC< BarChartProps > = ( {
 			isNavigating,
 			setIsNavigating,
 			chartRef,
-			totalPoints,
+			totalPoints: stops.count,
 			onActivate: activateSelectedBar,
-			visibleSeriesKey,
+			visibleSeriesKey: stops.key,
 		} );
 
 	const handlePointerMove = useCallback(
 		( { key, index }: { key: string; index: number } ) => {
-			const seriesIndex = primaryKeys.indexOf( key );
-			if ( seriesIndex >= 0 ) {
-				onChartPointerMove( index * primaryKeys.length + seriesIndex );
+			const stop = stopOf( key, index );
+			if ( stop !== undefined ) {
+				onChartPointerMove( stop );
 			}
 		},
-		[ primaryKeys, onChartPointerMove ]
+		[ stopOf, onChartPointerMove ]
 	);
 
 	const comparisonEntries = useMemo( () => {
+		// An overlap layout draws its comparisons as slotted bars, and a stacked one sums them into one.
+		if ( barSlots ) {
+			return [];
+		}
+
 		const primaryByGroup = new Map< string | undefined, { label: string; index: number } >(
 			primaryEntries.map( ( { series, index } ) => [
 				series.group,
@@ -321,10 +401,10 @@ const BarChartInternal: FC< BarChartProps > = ( {
 			if ( ! primary || ! primaryKeys.includes( primary.label ) ) {
 				return;
 			}
-			entries.push( { series, index, primaryKey: primary.label, primaryIndex: primary.index } );
+			entries.push( { series, index, primaryKey: primary.label } );
 		} );
 		return entries;
-	}, [ seriesWithVisibility, primaryEntries, primaryKeys ] );
+	}, [ barSlots, seriesWithVisibility, primaryEntries, primaryKeys ] );
 
 	// Comparison widthFactor (how much wider the shadow is than the primary) drives both the
 	// shadow width (in ComparisonBars) and the primary narrowing.
@@ -372,22 +452,121 @@ const BarChartInternal: FC< BarChartProps > = ( {
 			: { xScale: tighten( chartOptions.xScale ), yScale: chartOptions.yScale };
 	}, [ comparisonEntries.length, chartOptions.xScale, chartOptions.yScale, horizontal ] );
 
+	const getSeriesOpacity = useSeriesEmphasis( data, emphasizedSeries );
+
+	// The stacked total sums every comparison, so it stays while any of them is at full strength.
+	const getBarOpacity = useCallback< GetSeriesOpacity >(
+		label => {
+			if ( label !== COMPARISON_TOTAL_KEY ) {
+				return getSeriesOpacity( label );
+			}
+			const hasFullComparison = data.some(
+				series =>
+					series.options?.type === 'comparison' && getSeriesOpacity( series.label ) === undefined
+			);
+			return hasFullComparison ? undefined : getSeriesOpacity( label );
+		},
+		[ getSeriesOpacity, data ]
+	);
+
 	const getBarBackground = useCallback(
 		( index: number ) => ( datum: DataPointDate ) =>
 			withPatterns
 				? `url(#${ getPatternId( chartId, index ) })`
-				: ( datum.color ?? getElementStyles( { data: dataSorted[ index ], index } ).color ),
-		[ withPatterns, getElementStyles, dataSorted, chartId ]
+				: ( datum.color ?? barColors[ index ] ?? '' ),
+		[ withPatterns, barColors, chartId ]
 	);
 
-	// Comparison shadow fill: when patterns are on, reuse the paired primary's pattern so the
-	// shadow reads as the same series; otherwise use the comparison series' resolved color.
 	const resolveComparisonFill = useCallback(
-		( entry: ComparisonSeriesEntry ) =>
+		( entry: ComparisonSeriesEntry, datum: DataPointDate ) =>
 			withPatterns
-				? `url(#${ getPatternId( chartId, entry.primaryIndex ) })`
-				: getElementStyles( { data: entry.series, index: entry.index } ).color,
-		[ withPatterns, chartId, getElementStyles ]
+				? `url(#${ getPatternId( chartId, entry.index ) })`
+				: ( datum.color ?? barColors[ entry.index ] ?? '' ),
+		[ withPatterns, chartId, barColors ]
+	);
+
+	// Lists every series with a point at the hovered category, in the order of the data.
+	const renderOverlapTooltip = useCallback(
+		( { tooltipData }: RenderTooltipParams< DataPointDate > ) => {
+			const nearestDatum = tooltipData?.nearestDatum?.datum;
+			if ( ! nearestDatum ) return null;
+
+			const datumByKey = tooltipData?.datumByKey ?? {};
+			const categoryLabel = chartOptions.tooltip.labelFormatter(
+				nearestDatum.label || ( nearestDatum.date ? nearestDatum.date.getTime() : 0 ),
+				0,
+				[]
+			);
+
+			return (
+				<div className={ styles[ 'bar-chart__tooltip' ] }>
+					<div className={ styles[ 'bar-chart__tooltip-header' ] }>{ categoryLabel }</div>
+					{ dataSorted.flatMap( ( { label } ) => {
+						const datum = datumByKey[ label ]?.datum;
+						return datum
+							? [
+									<Fragment key={ label }>
+										{ renderTooltipRow( label, formatReading( datum.value ) ) }
+									</Fragment>,
+								]
+							: [];
+					} ) }
+				</div>
+			);
+		},
+		[ chartOptions.tooltip, dataSorted ]
+	);
+
+	const comparisonTotalLabel = getComparisonItemLabel( legendComparisonItem );
+	// Lists the stack last series first, a null reading as "No data", then the total and the comparison total.
+	const renderStackedTooltip = useCallback(
+		( { tooltipData }: RenderTooltipParams< DataPointDate > ) => {
+			const nearestDatum = tooltipData?.nearestDatum?.datum;
+			if ( ! nearestDatum || barSlots?.kind !== 'stacked' ) return null;
+
+			const datumByKey = tooltipData?.datumByKey ?? {};
+			const categoryLabel = chartOptions.tooltip.labelFormatter(
+				nearestDatum.label || ( nearestDatum.date ? nearestDatum.date.getTime() : 0 ),
+				0,
+				[]
+			);
+
+			const datumOf = ( { series }: { series: SeriesData } ) => {
+				const datum = datumByKey[ series.label ]?.datum;
+				return datum ? [ { label: series.label, datum } ] : [];
+			};
+			const isPrimary = ( { series }: { series: SeriesData } ) =>
+				barSlots.slotOf( series.label ) !== COMPARISON_SLOT;
+			const rows = barSlots.entries.filter( isPrimary ).reverse().flatMap( datumOf );
+			const comparisonRows = barSlots.entries
+				.filter( entry => ! isPrimary( entry ) )
+				.flatMap( datumOf )
+				.filter( ( { datum } ) => isBarRendered( datum ) );
+			const readings = rows.filter( ( { datum } ) => isBarRendered( datum ) ).length;
+			const [ negative, positive ] = barSlots.stack.extentAt( nearestDatum );
+
+			return (
+				<div className={ styles[ 'bar-chart__tooltip' ] }>
+					<div className={ styles[ 'bar-chart__tooltip-header' ] }>{ categoryLabel }</div>
+					{ rows.map( ( { label, datum } ) => (
+						<Fragment key={ label }>
+							{ renderTooltipRow( label, formatReading( datum.value ) ) }
+						</Fragment>
+					) ) }
+					{ readings > 1 &&
+						renderTooltipRow(
+							__( 'Total', 'jetpack-charts' ),
+							formatReading( negative + positive )
+						) }
+					{ comparisonRows.map( ( { label, datum } ) => (
+						<Fragment key={ label }>
+							{ renderTooltipRow( comparisonTotalLabel, formatReading( datum.value ) ) }
+						</Fragment>
+					) ) }
+				</div>
+			);
+		},
+		[ chartOptions.tooltip, barSlots, comparisonTotalLabel ]
 	);
 
 	const renderDefaultTooltip = useCallback(
@@ -405,12 +584,9 @@ const BarChartInternal: FC< BarChartProps > = ( {
 			// Find the comparison value paired with the hovered primary series (same group)
 			// at the same category, so the tooltip can show both periods at once.
 			const comparisonEntry = comparisonEntries.find( entry => entry.primaryKey === primaryKey );
-			const comparisonDatum = comparisonEntry?.series.data.find( point => {
-				const p = point as DataPointDate;
-				return nearestDatum.label != null
-					? p.label === nearestDatum.label
-					: !! nearestDatum.date && !! p.date && p.date.getTime() === nearestDatum.date.getTime();
-			} ) as DataPointDate | undefined;
+			const comparisonDatum = comparisonEntry?.series.data.find( point =>
+				isSameCategory( point as DataPointDate, nearestDatum )
+			) as DataPointDate | undefined;
 
 			// With a paired comparison value, show the category as the header and one row
 			// per period (primary + comparison).
@@ -437,9 +613,20 @@ const BarChartInternal: FC< BarChartProps > = ( {
 		[ chartOptions.tooltip, comparisonEntries ]
 	);
 
+	// A stack patterns its primaries by their place among the primaries, as it colors them, and its total next.
+	const patternTypes = useMemo( () => {
+		const primaries = dataSorted.filter( series => ! isComparisonSeries( series ) );
+		return dataSorted.map( ( series, index ) => {
+			if ( ! isStacked ) {
+				return index;
+			}
+			return isComparisonSeries( series ) ? primaries.length : primaries.indexOf( series );
+		} );
+	}, [ dataSorted, isStacked ] );
+
 	const renderPattern = useCallback(
 		( index: number, color: string ) => {
-			const patternType = index % 4;
+			const patternType = ( patternTypes[ index ] ?? index ) % 4;
 			const id = getPatternId( chartId, index );
 			const commonProps = {
 				id,
@@ -470,7 +657,7 @@ const BarChartInternal: FC< BarChartProps > = ( {
 					return <PatternHexagons key={ id } { ...commonProps } size={ 8 } height={ 3 } />;
 			}
 		},
-		[ chartId ]
+		[ chartId, patternTypes ]
 	);
 
 	const createPatternBorderStyle = useCallback(
@@ -489,44 +676,40 @@ const BarChartInternal: FC< BarChartProps > = ( {
 		[ chartId ]
 	);
 
-	const createKeyboardHighlightStyle = useCallback( () => {
-		if ( selectedIndex === undefined ) return '';
+	const barBandSlots = useMemo(
+		() =>
+			barSlots && {
+				keys: barSlots.slotKeys,
+				slotOf: barSlots.slotOf,
+				stack: barSlots.kind === 'stacked' ? barSlots.stack : undefined,
+			},
+		[ barSlots ]
+	);
 
-		// Use only primary entries: comparison series have no .visx-bar elements, so
-		// their indices must not appear in the nth-child selector.
-		// Pattern: [series1[0], series2[0], series3[0], series1[1], series2[1], series3[1], ...]
-		const primaryCount = primaryEntries.length;
-		if ( ! primaryCount ) {
-			return '';
+	const selectedSlot = useMemo(
+		() => getSelectedSlot( barSlots, selectedIndex ),
+		[ barSlots, selectedIndex ]
+	);
+
+	const selectedGroup = useMemo( () => {
+		const stop = barSlots || selectedIndex === undefined ? undefined : barAt( selectedIndex );
+		if ( ! stop ) {
+			return undefined;
 		}
-		const dataPointIndex = Math.floor( selectedIndex / primaryCount );
-		const seriesIndex = selectedIndex % primaryCount;
-		const seriesData = primaryEntries[ seriesIndex ]?.series;
-		const datum = seriesData?.data[ dataPointIndex ];
+		return membersAt( primaryEntries, stop.datum, stop.key );
+	}, [ barSlots, selectedIndex, barAt, primaryEntries ] );
 
-		if ( ! seriesData || ! datum || ! isBarRendered( datum ) ) {
-			return '';
+	const selectedMembers = selectedSlot?.members ?? selectedGroup;
+
+	const selectedBar = useMemo( (): SelectedBar | undefined => {
+		if ( barSlots ) {
+			return selectedSlot;
 		}
-
-		// The single .visx-bar-group holds series after series, and only the points visx drew a bar for.
-		const domBarIndex =
-			primaryEntries
-				.slice( 0, seriesIndex )
-				.reduce( ( count, { series } ) => count + countRenderedBars( series.data ), 0 ) +
-			countRenderedBars( seriesData.data.slice( 0, dataPointIndex ) );
-
-		// Use a CSS class selector instead of ID since useId() generates invalid CSS ID characters
-		const generatedStyles = `
-			.bar-chart[data-chart-id="bar-chart-${ chartId }"] .visx-bar-group .visx-bar:nth-child(${
-				domBarIndex + 1
-			}) {
-				stroke: #005fcc;
-				stroke-width: 2px;
-			}
-		`;
-
-		return generatedStyles;
-	}, [ selectedIndex, primaryEntries, chartId ] );
+		const bar = selectedIndex === undefined ? undefined : barAt( selectedIndex );
+		return bar && isBarRendered( bar.datum )
+			? { data: [ bar.datum ], slotKey: bar.key, thickness: 1 }
+			: undefined;
+	}, [ barSlots, selectedSlot, selectedIndex, barAt ] );
 
 	// Validate data first
 	const error = validateData( dataSorted );
@@ -556,11 +739,10 @@ const BarChartInternal: FC< BarChartProps > = ( {
 		return <div className={ clsx( 'bar-chart', styles[ 'bar-chart' ] ) }>{ error }</div>;
 	}
 
-	const gridVisibility = gridVisibilityProp ?? chartOptions.gridVisibility;
-	const highlightedBarStyle = createKeyboardHighlightStyle();
+	const gridVisibility = isCompact ? 'none' : ( gridVisibilityProp ?? chartOptions.gridVisibility );
 
 	const legendPosition = legend.position ?? 'bottom';
-	const legendElement = showLegend && (
+	const legendElement = showLegend && ! isCompact && (
 		<Legend
 			orientation={ legend.orientation ?? 'horizontal' }
 			position={ legendPosition }
@@ -583,17 +765,20 @@ const BarChartInternal: FC< BarChartProps > = ( {
 				isSeriesVisible,
 				chartWidth: width,
 				chartHeight: measuredChartHeight || 0,
+				legendItems,
+				chartType: 'bar',
 			} }
 		>
 			<ChartLayout
 				legendPosition={ legendPosition }
 				legendElement={ legendElement }
-				legendChildren={ legendChildren }
+				legendChildren={ isCompact ? [] : legendChildren }
 				gap={ gap }
 				className={ clsx(
 					'bar-chart',
 					styles[ 'bar-chart' ],
 					{
+						[ styles[ 'bar-chart--stacked' ] ]: isStacked,
 						[ styles[ `bar-chart--animated${ horizontal ? '-horizontal' : '' }` ] ]:
 							animation && ! prefersReducedMotion,
 					},
@@ -628,6 +813,7 @@ const BarChartInternal: FC< BarChartProps > = ( {
 										height={ chartHeight }
 										margin={ {
 											...defaultMargin,
+											...compactMargin,
 											...margin,
 										} }
 										xScale={ xScale }
@@ -644,7 +830,7 @@ const BarChartInternal: FC< BarChartProps > = ( {
 										) }
 
 										{ ! allSeriesHidden && (
-											<WholeNumberTicks { ...wholeNumberTicksProps }>
+											<TickDecimals { ...tickDecimalsProps }>
 												{ valueTicks => (
 													<>
 														{ /* Visx forwards tickValues to its grid primitives but omits it from GridProps. */ }
@@ -670,34 +856,20 @@ const BarChartInternal: FC< BarChartProps > = ( {
 														/>
 													</>
 												) }
-											</WholeNumberTicks>
+											</TickDecimals>
 										) }
 
 										{ withPatterns && (
 											<>
 												<defs data-testid="bar-chart-patterns">
-													{ dataSorted.map( ( seriesData, index ) =>
-														renderPattern(
-															index,
-															getElementStyles( { data: seriesData, index } ).color
-														)
-													) }
+													{ barColors.map( ( color, index ) => renderPattern( index, color ) ) }
 												</defs>
 												<style>
-													{ dataSorted.map( ( seriesData, index ) =>
-														createPatternBorderStyle(
-															index,
-															getElementStyles( { data: seriesData, index } ).color
-														)
+													{ barColors.map( ( color, index ) =>
+														createPatternBorderStyle( index, color )
 													) }
 												</style>
 											</>
-										) }
-
-										{ highlightedBarStyle && (
-											<style data-testid="bar-chart-keyboard-highlight">
-												{ highlightedBarStyle }
-											</style>
 										) }
 
 										{ allSeriesHidden ? (
@@ -707,7 +879,7 @@ const BarChartInternal: FC< BarChartProps > = ( {
 												width={ width }
 												height={ chartHeight }
 											>
-												{ getAllHiddenMessage( legendInteractive, 'series' ) }
+												{ getAllHiddenMessage( legendInteractive && ! isCompact, 'series' ) }
 											</SvgEmptyState>
 										) : null }
 
@@ -724,42 +896,29 @@ const BarChartInternal: FC< BarChartProps > = ( {
 											}
 											getElementStyles={ getElementStyles }
 											resolveFill={ resolveComparisonFill }
+											getSeriesOpacity={ getSeriesOpacity }
 										/>
 
-										{ barClassName ? (
-											<g className="visx-bar-group">
-												{ primaryEntries.map( ( { series: seriesData, index } ) => (
-													<ClassifiedBarSeries
-														key={ seriesData.label }
-														dataKey={ seriesData.label }
-														data={ seriesData.data as DataPointDate[] }
-														xAccessor={ chartOptions.accessors.xAccessor }
-														yAccessor={ chartOptions.accessors.yAccessor }
-														colorAccessor={ getBarBackground( index ) }
-														barClassName={ barClassName }
-														primaryKeys={ primaryKeys }
-														groupPadding={ groupPadding }
-													/>
-												) ) }
-											</g>
-										) : (
-											<BarGroup padding={ groupPadding }>
-												{ primaryEntries.map( ( { series: seriesData, index } ) => (
-													<BarSeries
-														key={ seriesData?.label }
-														dataKey={ seriesData?.label }
-														data={ seriesData.data as DataPointDate[] }
-														yAccessor={ chartOptions.accessors.yAccessor }
-														xAccessor={ chartOptions.accessors.xAccessor }
-														colorAccessor={ getBarBackground( index ) }
-													/>
-												) ) }
-											</BarGroup>
-										) }
+										<BarLayer
+											chartId={ chartId }
+											barSlots={ barSlots }
+											selectedBar={ selectedBar }
+											primaryEntries={ primaryEntries }
+											primaryKeys={ primaryKeys }
+											getBarBackground={ getBarBackground }
+											getSeriesOpacity={ getBarOpacity }
+											drawsEmphasis={ drawsEmphasis }
+											barClassName={ barClassName }
+											groupPadding={ groupPadding }
+											horizontal={ horizontal }
+											xAccessor={ chartOptions.accessors.xAccessor }
+											yAccessor={ chartOptions.accessors.yAccessor }
+										/>
 										{ /* Do not reorder: for one key the last showTooltip wins, so this must run after the primary series. */ }
 										{ ( withTooltips || onPointerDown || onPointerUp ) && (
 											<BandTooltip
-												keys={ primaryKeys }
+												keys={ barSlots?.keys ?? primaryKeys }
+												slots={ barBandSlots }
 												groupPadding={ groupPadding }
 												withTooltips={ withTooltips }
 												onPointerDown={ onPointerDown }
@@ -772,7 +931,7 @@ const BarChartInternal: FC< BarChartProps > = ( {
 										     visx collapses the domain and the axes render squished at the top. Drop them
 										     while the empty state stands in. */ }
 										{ ! allSeriesHidden && (
-											<WholeNumberTicks { ...wholeNumberTicksProps }>
+											<TickDecimals { ...tickDecimalsProps }>
 												{ valueTicks => (
 													<>
 														{ chartOptions.axis.x.display !== false && (
@@ -793,9 +952,12 @@ const BarChartInternal: FC< BarChartProps > = ( {
 														) }
 													</>
 												) }
-											</WholeNumberTicks>
+											</TickDecimals>
 										) }
 
+										{ withTooltips && selectedMembers && (
+											<SlotTooltipMembers members={ selectedMembers } />
+										) }
 										{ withTooltips && (
 											<XYChartTooltip
 												tooltipPlacement={ tooltipPlacement }
@@ -804,13 +966,16 @@ const BarChartInternal: FC< BarChartProps > = ( {
 												detectBounds
 												snapTooltipToDatumX
 												snapTooltipToDatumY
-												renderTooltip={ renderTooltip || renderDefaultTooltip }
+												renderTooltip={
+													renderTooltip ||
+													( isStacked && renderStackedTooltip ) ||
+													( isOverlap ? renderOverlapTooltip : renderDefaultTooltip )
+												}
 												selectedIndex={ selectedIndex }
 												tooltipRef={ tooltipRef }
 												keyboardFocusedClassName={
 													styles[ 'bar-chart__tooltip--keyboard-focused' ]
 												}
-												series={ primarySeries }
 												mode="individual"
 											/>
 										) }

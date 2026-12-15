@@ -4,6 +4,7 @@ namespace Automattic\Jetpack\Stats_Admin;
 
 use Automattic\Jetpack\Stats\Options as Stats_Options;
 use Automattic\Jetpack\Stats_Admin\TestCase as Stats_TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WP_REST_Request;
 use WP_REST_Server;
 
@@ -334,7 +335,7 @@ class REST_Controller_Test extends Stats_TestCase {
 		}
 
 		$error = $get_wp_error->invoke(
-			$this->rest_controller,
+			null,
 			array(
 				'error'   => 'err1',
 				'message' => 'msg1',
@@ -347,7 +348,7 @@ class REST_Controller_Test extends Stats_TestCase {
 		);
 
 		$error = $get_wp_error->invoke(
-			$this->rest_controller,
+			null,
 			array(
 				'code'    => 'err2',
 				'message' => 'msg1',
@@ -360,7 +361,7 @@ class REST_Controller_Test extends Stats_TestCase {
 		);
 
 		$error = $get_wp_error->invoke(
-			$this->rest_controller,
+			null,
 			array(
 				'code' => 'err2',
 			),
@@ -379,7 +380,7 @@ class REST_Controller_Test extends Stats_TestCase {
 
 		$this->assertSame( 200, $response->get_status() );
 		$data = $response->get_data();
-		$this->assertSame( array( 'admin_bar', 'roles', 'count_roles', 'wpcom_reader_views_enabled' ), array_keys( $data['settings'] ) );
+		$this->assertSame( array( 'admin_bar', 'roles', 'count_roles' ), array_keys( $data['settings'] ) );
 		$this->assertContains( 'editor', wp_list_pluck( $data['roles'], 'slug' ) );
 	}
 
@@ -410,15 +411,6 @@ class REST_Controller_Test extends Stats_TestCase {
 		$this->assertSame( array( 'administrator' ), Stats_Options::get_option( 'roles' ) );
 	}
 
-	public function test_settings_save_turns_reader_views_off() {
-		wp_set_current_user( $this->admin_id );
-
-		$response = $this->dispatch_settings_request( 'POST', array( 'wpcom_reader_views_enabled' => false ) );
-
-		$this->assertSame( 200, $response->get_status() );
-		$this->assertFalse( $response->get_data()['settings']['wpcom_reader_views_enabled'] );
-	}
-
 	public function test_settings_save_refused_for_editor_who_can_view_stats() {
 		wp_set_current_user( $this->editor_id );
 		$grant_view_stats = static function ( $caps ) {
@@ -432,6 +424,232 @@ class REST_Controller_Test extends Stats_TestCase {
 
 		$this->assertSame( 403, $response->get_status() );
 		$this->assertSame( array( 'administrator' ), Stats_Options::get_option( 'roles' ) );
+	}
+
+	public function test_per_post_stats_read_as_unknown_to_a_stats_viewer_who_cannot_open_the_post() {
+		$reader_id = wp_insert_user(
+			array(
+				'user_login' => 'stats_post_reader',
+				'user_pass'  => 'pass',
+				'role'       => 'subscriber',
+			)
+		);
+		wp_set_current_user( $reader_id );
+		$grant_view_stats = static function ( $caps ) {
+			$caps['view_stats'] = true;
+			return $caps;
+		};
+		add_filter( 'user_has_cap', $grant_view_stats );
+		register_post_type( 'stats_response', array( 'public' => false ) );
+		$status_of = function ( string $path, string $post_status, string $post_type = 'post' ) {
+			$post_id = wp_insert_post(
+				array(
+					'post_title'  => 'Plans',
+					'post_status' => $post_status,
+					'post_type'   => $post_type,
+					'post_author' => $this->admin_id,
+				)
+			);
+			// The post a template would be showing, which is what get_post( 0 ) reads.
+			$GLOBALS['post'] = get_post( $post_id );
+			return $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/' . sprintf( $path, $post_id ) ) )->get_status();
+		};
+
+		$private_post       = $status_of( 'post/%d', 'private' );
+		$private_video      = $status_of( 'video/%d', 'draft' );
+		$form_response      = $status_of( 'post/%d', 'publish', 'stats_response' );
+		$public_post        = $status_of( 'post/%d', 'publish' );
+		$email_opens        = $status_of( 'opens/emails/%d/rate', 'private' );
+		$email_clicks       = $status_of( 'clicks/emails/%d/link', 'draft' );
+		$email_time_series  = $status_of( 'opens/emails/%d', 'private' );
+		$public_email_click = $status_of( 'clicks/emails/%d/link', 'publish' );
+		wp_set_current_user( $this->editor_id );
+		$editor_private = $status_of( 'post/%d', 'private' );
+		wp_set_current_user( $reader_id );
+		$status_of( 'post/%d', 'private' );
+		$homepage = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/post/0' ) )->get_status();
+		unset( $GLOBALS['post'] );
+		remove_filter( 'user_has_cap', $grant_view_stats );
+		unregister_post_type( 'stats_response' );
+
+		$this->assertSame( 404, $private_post );
+		$this->assertSame( 404, $private_video );
+		$this->assertSame( 404, $form_response );
+		$this->assertNotSame( 404, $public_post );
+		$this->assertSame( 404, $email_opens );
+		$this->assertSame( 404, $email_clicks );
+		$this->assertSame( 404, $email_time_series );
+		$this->assertNotSame( 404, $public_email_click );
+		$this->assertNotSame( 404, $editor_private, 'an editor may read a private post' );
+		$this->assertNotSame( 404, $homepage );
+	}
+
+	/**
+	 * Data provider for test_post_lists_leave_out_posts_a_stats_viewer_cannot_open.
+	 *
+	 * @return array
+	 */
+	public static function provide_post_lists(): array {
+		return array(
+			'top posts'         => array( 'stats/top-posts', 'summary.postviews', 'id' ),
+			'top authors'       => array( 'stats/top-authors', 'summary.authors.0.posts', 'id' ),
+			'comments'          => array( 'stats/comments', 'posts', 'id' ),
+			'comment followers' => array( 'stats/comment-followers', 'posts', 'id' ),
+			'video plays'       => array( 'stats/video-plays', 'days.2026-12-01.data', 'post_id' ),
+			'email summary'     => array( 'stats/emails/summary', 'posts', 'id' ),
+			'UTM'               => array( 'stats/utm/utm_source', 'top_posts', 'id' ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_post_lists
+	 *
+	 * @param string $path     The stats path, as WPCOM and this route share it.
+	 * @param string $list     Dotted path to the post list in the reply.
+	 * @param string $id_field Each row's post ID field.
+	 */
+	#[DataProvider( 'provide_post_lists' )]
+	public function test_post_lists_leave_out_posts_a_stats_viewer_cannot_open( string $path, string $list, string $id_field ) {
+		$post_of = function ( string $status ) {
+			return wp_insert_post(
+				array(
+					'post_title'  => 'Plans',
+					'post_status' => $status,
+					'post_author' => $this->admin_id,
+				)
+			);
+		};
+		$public  = $post_of( 'publish' );
+		$private = $post_of( 'private' );
+		$keys    = explode( '.', $list );
+		$body    = array( array( $id_field => 0 ), array( $id_field => $private ), array( $id_field => $public ) );
+		foreach ( array_reverse( $keys ) as $key ) {
+			$body = array( $key => $body );
+		}
+		$wpcom = function ( $response, $args, $url ) use ( $path, $body ) {
+			if ( false === strpos( $url, '/' . $path . '?' ) ) {
+				return $response;
+			}
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => (string) wp_json_encode( $body, JSON_UNESCAPED_SLASHES ),
+				'headers'  => array(),
+			);
+		};
+		add_filter( 'pre_http_request', $wpcom, 11, 3 );
+		$this->sign_in_stats_reader();
+
+		$data = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/' . $path ) )->get_data();
+		remove_filter( 'pre_http_request', $wpcom, 11 );
+
+		$rows = json_decode( (string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES ), true );
+		foreach ( $keys as $key ) {
+			$rows = $rows[ $key ] ?? null;
+		}
+		$this->assertSame( array( 0, $public ), array_column( (array) $rows, $id_field ) );
+	}
+
+	public function test_utm_of_a_post_a_stats_viewer_cannot_open_reads_as_missing() {
+		$private = wp_insert_post(
+			array(
+				'post_title'  => 'Plans',
+				'post_status' => 'private',
+				'post_author' => $this->admin_id,
+			)
+		);
+		$this->sign_in_stats_reader();
+
+		foreach ( array( $private, array( $private ) ) as $post_id ) {
+			$utm = new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/utm/utm_source' );
+			$utm->set_query_params( array( 'post_id' => $post_id ) );
+
+			$this->assertSame( 404, $this->server->dispatch( $utm )->get_status() );
+		}
+	}
+
+	public function test_video_pages_leave_out_posts_a_stats_viewer_cannot_open() {
+		$private = wp_insert_post(
+			array(
+				'post_title'  => 'Plans',
+				'post_status' => 'private',
+				'post_author' => $this->admin_id,
+			)
+		);
+		$video   = wp_insert_post( array( 'post_type' => 'attachment' ) );
+		$pages   = array( home_url( '/?p=' . $private ), home_url( '/' ) );
+		$wpcom   = function ( $response, $args, $url ) use ( $pages ) {
+			if ( false === strpos( $url, '/stats/video/' ) ) {
+				return $response;
+			}
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => (string) wp_json_encode( array( 'pages' => $pages ), JSON_UNESCAPED_SLASHES ),
+				'headers'  => array(),
+			);
+		};
+		add_filter( 'pre_http_request', $wpcom, 11, 3 );
+		$this->sign_in_stats_reader();
+
+		$data = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/video/' . $video ) )->get_data();
+		remove_filter( 'pre_http_request', $wpcom, 11 );
+
+		$reply = (array) json_decode( (string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES ), true );
+		$this->assertSame( array( home_url( '/' ) ), $reply['pages'] ?? null );
+	}
+
+	/**
+	 * Sign in a subscriber who has Stats access.
+	 */
+	private function sign_in_stats_reader(): void {
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'stats_list_reader',
+				'user_pass'  => 'pass',
+				'role'       => 'subscriber',
+			)
+		);
+		( new \WP_User( $user_id ) )->add_cap( 'view_stats' );
+		wp_set_current_user( $user_id );
+	}
+
+	public function test_single_post_reads_as_missing_to_a_stats_viewer_who_cannot_open_it() {
+		$reader_id = wp_insert_user(
+			array(
+				'user_login' => 'stats_reader',
+				'user_pass'  => 'pass',
+				'role'       => 'subscriber',
+			)
+		);
+		wp_set_current_user( $reader_id );
+		$grant_view_stats = static function ( $caps ) {
+			$caps['view_stats'] = true;
+			return $caps;
+		};
+		add_filter( 'user_has_cap', $grant_view_stats );
+		register_post_type( 'feedback', array( 'public' => false ) );
+		$read = function ( string $status, string $type = 'post' ) {
+			$post_id = wp_insert_post(
+				array(
+					'post_title'  => 'Plans',
+					'post_type'   => $type,
+					'post_status' => $status,
+					'post_author' => $this->admin_id,
+				)
+			);
+			return $this->server->dispatch( new WP_REST_Request( 'GET', "/jetpack/v4/stats-app/sites/999/posts/$post_id" ) )->get_data();
+		};
+
+		$private  = $read( 'private' );
+		$draft    = $read( 'draft' );
+		$feedback = $read( 'publish', 'feedback' );
+		$public   = $read( 'publish' );
+		remove_filter( 'user_has_cap', $grant_view_stats );
+		unregister_post_type( 'feedback' );
+
+		$this->assertNull( $private );
+		$this->assertNull( $draft );
+		$this->assertNull( $feedback );
+		$this->assertSame( 'Plans', $public['title'] );
 	}
 
 	public function test_settings_read_leaves_out_roles_hidden_from_editable_roles() {
@@ -454,19 +672,6 @@ class REST_Controller_Test extends Stats_TestCase {
 		$response = $this->dispatch_settings_request( 'POST', array( 'adminbar' => false ) );
 
 		$this->assertSame( 400, $response->get_status() );
-	}
-
-	public function test_settings_save_reports_reader_views_that_did_not_persist() {
-		wp_set_current_user( $this->admin_id );
-		$keep_stored = static function ( $value, $old_value ) {
-			return $old_value;
-		};
-		add_filter( 'pre_update_option_wpcom_reader_views_enabled', $keep_stored, 10, 2 );
-
-		$response = $this->dispatch_settings_request( 'POST', array( 'wpcom_reader_views_enabled' => false ) );
-		remove_filter( 'pre_update_option_wpcom_reader_views_enabled', $keep_stored, 10 );
-
-		$this->assertSame( 500, $response->get_status() );
 	}
 
 	/**

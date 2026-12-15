@@ -6,9 +6,12 @@
  */
 
 require_once __DIR__ . '/../../../../modules/subscriptions/abilities/class-newsletter-abilities.php';
+require_once __DIR__ . '/../../../../modules/subscriptions/newsletter-widget/class-jetpack-newsletter-dashboard-widget.php';
 
+use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Plugin\Abilities\Newsletter_Abilities;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * @covers \Automattic\Jetpack\Plugin\Abilities\Newsletter_Abilities
@@ -184,16 +187,26 @@ class Newsletter_Abilities_Test extends WP_UnitTestCase {
 	}
 
 	public function test_get_settings_reflects_stored_options() {
+		update_option( 'jetpack_subscriptions_subscribe_post_end_enabled', 1 );
 		update_option( 'stb_enabled', 0 );
 		update_option( 'social_notifications_subscribe', 'off' );
 		update_option( 'jetpack_subscriptions_reply_to', 'author' );
 		update_option( 'jetpack_subscriptions_from_name', 'My Sender' );
 
 		$result = Newsletter_Abilities::get_settings();
-		$this->assertFalse( $result['subscribe_post_end_enabled'] );
+		$this->assertTrue( $result['subscribe_post_end_enabled'] );
 		$this->assertFalse( $result['notify_admin_on_subscribe'] );
 		$this->assertSame( 'author', $result['reply_to'] );
 		$this->assertSame( 'My Sender', $result['from_name'] );
+	}
+
+	public function test_get_settings_defaults_subscribe_post_end_to_false_when_unset() {
+		// stb_enabled is the comment-form option; it must not leak into the end-of-post field.
+		delete_option( 'jetpack_subscriptions_subscribe_post_end_enabled' );
+		update_option( 'stb_enabled', 1 );
+
+		$result = Newsletter_Abilities::get_settings();
+		$this->assertFalse( $result['subscribe_post_end_enabled'] );
 	}
 
 	public function test_update_settings_with_empty_input_is_noop() {
@@ -229,20 +242,22 @@ class Newsletter_Abilities_Test extends WP_UnitTestCase {
 	}
 
 	public function test_update_settings_translates_booleans_to_storage_form() {
+		update_option( 'stb_enabled', 1 );
 		Newsletter_Abilities::update_settings(
 			array(
-				'subscribe_post_end_enabled' => false,
+				'subscribe_post_end_enabled' => true,
 				'notify_admin_on_subscribe'  => false,
 			)
 		);
 
-		// Booleans persist as 1/0 for stb_enabled, 'on'/'off' for social_notifications_subscribe.
-		$this->assertSame( '0', (string) get_option( 'stb_enabled' ) );
+		// Booleans persist as 1/0 for the end-of-post option, 'on'/'off' for social_notifications_subscribe.
+		$this->assertSame( '1', (string) get_option( 'jetpack_subscriptions_subscribe_post_end_enabled' ) );
 		$this->assertSame( 'off', get_option( 'social_notifications_subscribe' ) );
+		$this->assertSame( '1', (string) get_option( 'stb_enabled' ), 'The comment form follow-blog option must be left alone.' );
 
 		// And the public response casts them back to bool.
 		$result = Newsletter_Abilities::get_settings();
-		$this->assertFalse( $result['subscribe_post_end_enabled'] );
+		$this->assertTrue( $result['subscribe_post_end_enabled'] );
 		$this->assertFalse( $result['notify_admin_on_subscribe'] );
 	}
 
@@ -357,15 +372,165 @@ class Newsletter_Abilities_Test extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * @dataProvider subscriber_stats_responses_provider
+	 * @param array $counts Subscriber counts returned by the API.
+	 * @param int   $expected_paid_subscribers Expected paid subscriber count.
+	 */
+	#[DataProvider( 'subscriber_stats_responses_provider' )]
+	public function test_dashboard_and_ability_share_cached_subscriber_stats( $counts, $expected_paid_subscribers ) {
+		delete_transient( 'jetpack_newsletter_subscriber_stats_data' );
+		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
+		$previous_site_id = Jetpack_Options::get_option( 'id' );
+		Jetpack_Options::update_option( 'id', 123 );
+		$requests = 0;
+		$body     = array(
+			'counts'    => $counts,
+			'aggregate' => array(
+				'2026-01-01' => array(
+					'all'  => 120,
+					'paid' => 20,
+				),
+			),
+		);
+		$mock     = \Patchwork\redefine(
+			Client::class . '::wpcom_json_api_request_as_blog',
+			static function () use ( &$requests, &$body ) {
+				++$requests;
+				return array(
+					'response' => array( 'code' => 200 ),
+					'body'     => wp_json_encode( $body, JSON_UNESCAPED_SLASHES ),
+				);
+			}
+		);
+
+		try {
+			$dashboard = Jetpack_Newsletter_Dashboard_Widget::get_config_data();
+			$this->assertSame( 120, $dashboard['allSubscribers'] );
+			$this->assertSame( 100, $dashboard['emailSubscribers'] );
+			$this->assertSame( $expected_paid_subscribers, $dashboard['paidSubscribers'] );
+			$this->assertTrue( $dashboard['showChart'] );
+			$this->assertTrue( $dashboard['isWidgetVisible'] );
+			$this->assertSame(
+				array(
+					'2026-01-01' => array(
+						'all'  => 120,
+						'paid' => 20,
+					),
+				),
+				$dashboard['subscriberTotalsByDate']
+			);
+			$this->assertSame(
+				array(
+					'all'   => 120,
+					'email' => 100,
+					'paid'  => $expected_paid_subscribers,
+				),
+				Newsletter_Abilities::get_subscriber_stats()
+			);
+			$this->assertSame( $dashboard, Jetpack_Newsletter_Dashboard_Widget::get_config_data() );
+			$this->assertSame( 1, $requests );
+
+			delete_transient( 'jetpack_newsletter_subscriber_stats_data' );
+			$body['counts']['all_subscribers']   = 130;
+			$body['counts']['email_subscribers'] = 105;
+			$body['counts']['paid_subscribers']  = 25;
+			$body['aggregate']['2026-01-02']     = array(
+				'all'  => 130,
+				'paid' => 25,
+			);
+
+			$dashboard = Jetpack_Newsletter_Dashboard_Widget::get_config_data();
+			$this->assertSame( 130, $dashboard['allSubscribers'] );
+			$this->assertSame( 105, $dashboard['emailSubscribers'] );
+			$this->assertSame( 25, $dashboard['paidSubscribers'] );
+			$this->assertSame(
+				array(
+					'2026-01-01' => array(
+						'all'  => 120,
+						'paid' => 20,
+					),
+					'2026-01-02' => array(
+						'all'  => 130,
+						'paid' => 25,
+					),
+				),
+				$dashboard['subscriberTotalsByDate']
+			);
+			$this->assertSame(
+				array(
+					'all'   => 130,
+					'email' => 105,
+					'paid'  => 25,
+				),
+				Newsletter_Abilities::get_subscriber_stats()
+			);
+			$this->assertSame( $dashboard, Jetpack_Newsletter_Dashboard_Widget::get_config_data() );
+			$this->assertSame( 2, $requests );
+		} finally {
+			if ( null !== $mock ) {
+				\Patchwork\restore( $mock );
+			}
+			remove_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
+			Jetpack_Options::update_option( 'id', $previous_site_id );
+			delete_transient( 'jetpack_newsletter_subscriber_stats_data' );
+		}
+	}
+
+	public function test_failed_subscriber_stats_request_is_not_repeated_on_every_load() {
+		delete_transient( 'jetpack_newsletter_subscriber_stats_data' );
+		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
+		$previous_site_id = Jetpack_Options::get_option( 'id' );
+		Jetpack_Options::update_option( 'id', 123 );
+		$requests = 0;
+		$mock     = \Patchwork\redefine(
+			Client::class . '::wpcom_json_api_request_as_blog',
+			static function () use ( &$requests ) {
+				++$requests;
+				return array(
+					'response' => array( 'code' => 400 ),
+					'body'     => '',
+				);
+			}
+		);
+
+		try {
+			$this->assertFalse( Jetpack_Newsletter_Dashboard_Widget::get_config_data()['isWidgetVisible'] );
+			$this->assertSame( 0, Jetpack_Newsletter_Dashboard_Widget::get_config_data()['allSubscribers'] );
+			$this->assertSame( 'jetpack_newsletter_subscriber_stats_unavailable', Newsletter_Abilities::get_subscriber_stats()->get_error_code() );
+			$this->assertSame( 1, $requests );
+		} finally {
+			if ( null !== $mock ) {
+				\Patchwork\restore( $mock );
+			}
+			remove_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
+			Jetpack_Options::update_option( 'id', $previous_site_id );
+			delete_transient( 'jetpack_newsletter_subscriber_stats_data' );
+		}
+	}
+
+	public static function subscriber_stats_responses_provider() {
+		$counts = array(
+			'all_subscribers'   => 120,
+			'email_subscribers' => 100,
+		);
+		return array(
+			'complete counts' => array( $counts + array( 'paid_subscribers' => 20 ), 20 ),
+			'missing paid'    => array( $counts, 0 ),
+			'null paid'       => array( $counts + array( 'paid_subscribers' => null ), 0 ),
+		);
+	}
+
 	public function test_get_subscriber_stats_returns_cached_response_without_remote_call() {
-		// Pre-seed the transient so the callback's short-circuit returns it
-		// without hitting wpcom or any class_exists/connection check.
 		set_transient(
-			'jetpack_newsletter_subscriber_stats',
+			'jetpack_newsletter_subscriber_stats_data',
 			array(
-				'all'   => 1234,
-				'email' => 1000,
-				'paid'  => 234,
+				'counts'    => array(
+					'all_subscribers'   => 1234,
+					'email_subscribers' => 1000,
+					'paid_subscribers'  => 234,
+				),
+				'aggregate' => array(),
 			),
 			HOUR_IN_SECONDS
 		);
@@ -376,13 +541,13 @@ class Newsletter_Abilities_Test extends WP_UnitTestCase {
 		$this->assertSame( 1000, $result['email'] );
 		$this->assertSame( 234, $result['paid'] );
 
-		delete_transient( 'jetpack_newsletter_subscriber_stats' );
+		delete_transient( 'jetpack_newsletter_subscriber_stats_data' );
 	}
 
 	public function test_get_subscriber_stats_returns_wp_error_when_disconnected() {
 		// No cached stats and Jetpack reports as disconnected — must surface a
 		// jetpack_newsletter_not_connected error so the agent stops calling.
-		delete_transient( 'jetpack_newsletter_subscriber_stats' );
+		delete_transient( 'jetpack_newsletter_subscriber_stats_data' );
 		add_filter( 'jetpack_is_connection_ready', '__return_false' );
 
 		$result = Newsletter_Abilities::get_subscriber_stats();
@@ -395,6 +560,9 @@ class Newsletter_Abilities_Test extends WP_UnitTestCase {
 
 	public function test_every_ability_opts_into_mcp_as_public_tool() {
 		foreach ( Newsletter_Abilities::get_abilities() as $slug => $spec ) {
+			$this->assertArrayHasKey( 'public', $spec['meta'], "{$slug} must declare meta.public." );
+			$this->assertTrue( $spec['meta']['public'], "{$slug} must be marked public." );
+			$this->assertTrue( $spec['meta']['show_in_rest'], "{$slug} must be exposed through the Abilities REST API." );
 			$this->assertArrayHasKey( 'mcp', $spec['meta'], "{$slug} must publish meta.mcp." );
 			$this->assertTrue( $spec['meta']['mcp']['public'], "{$slug} must opt into MCP." );
 			$this->assertSame( 'tool', $spec['meta']['mcp']['type'], "{$slug} must be exposed as an MCP tool." );

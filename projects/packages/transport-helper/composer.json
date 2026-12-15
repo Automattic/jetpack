@@ -52,15 +52,9 @@
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-transport-helper/compare/v${old}...v${new}"
 		},
-		"autotagger": true,
 		"branch-alias": {
-			"dev-trunk": "0.3.x-dev"
+			"dev-trunk": "0.4.x-dev"
 		},
 		"textdomain": "jetpack-transport-helper"
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
-		}
 	}
 }

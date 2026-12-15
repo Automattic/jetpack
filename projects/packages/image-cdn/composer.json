@@ -44,18 +44,12 @@
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-image-cdn/compare/v${old}...v${new}"
 		},
-		"autotagger": true,
 		"branch-alias": {
 			"dev-trunk": "0.8.x-dev"
 		},
 		"textdomain": "jetpack-image-cdn",
 		"version-constants": {
 			"::PACKAGE_VERSION": "src/class-image-cdn.php"
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
 		}
 	}
 }

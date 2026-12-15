@@ -237,7 +237,7 @@ class Post_By_Email_API_Test extends Jetpack_REST_TestCase {
 
 		// Set host and URL for Jetpack_Signature::sign_current_request.
 		$_SERVER['HTTP_HOST']      = 'example.org';
-		$_SERVER['REQUEST_URI']    = $this->request->get_route() . '?qstest=yep';
+		$_SERVER['REQUEST_URI']    = $this->request->get_route() . '?' . http_build_query( array( 'qstest' => 'yep' ) + $_GET );
 		$_SERVER['REQUEST_METHOD'] = $this->request->get_method();
 		$user_id                   = apply_filters( 'determine_current_user', false );
 
@@ -339,26 +339,9 @@ class Post_By_Email_API_Test extends Jetpack_REST_TestCase {
 		$this->request->set_body( $body );
 		$_GET['body-hash'] = Jetpack::connection()->sha1_base64( $body );
 
-		$dataset = array(
-			$_GET['token'],
-			$_GET['timestamp'],
-			$_GET['nonce'],
-			$_GET['body-hash'],
-			'POST',
-			'example.org',
-			'80',
-			self::PBE_API_ENDPOINT,
-			'qstest=yep',
-		);
-
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode( "\n", $dataset ) . "\n",
-				'secret',
-				true
-			)
-		);
+		$query             = http_build_query( array( 'qstest' => 'yep' ) + array_diff_key( $_GET, array( 'signature' => true ) ) );
+		$signer            = new \Jetpack_Signature( 'pretend_this_is_valid.secret', 0 );
+		$_GET['signature'] = $signer->sign_request( $_GET['token'], (int) $_GET['timestamp'], $_GET['nonce'], $_GET['body-hash'], 'POST', 'http://example.org' . self::PBE_API_ENDPOINT . '?' . $query, $body, false );
 
 		return $this->server->dispatch( $this->request );
 	}

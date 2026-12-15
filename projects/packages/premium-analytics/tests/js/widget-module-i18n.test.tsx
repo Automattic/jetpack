@@ -1,10 +1,18 @@
+import analytics from '@automattic/jetpack-analytics';
 import {
 	loadBundleI18nCatalog,
 	loadI18nManifest,
 } from '@automattic/jetpack-wp-build-polyfills/src/js/load-i18n-catalogs';
-import { renderHook, waitFor } from '@testing-library/react';
+import { render, renderHook, waitFor } from '@testing-library/react';
 import { useEffect, useState } from '@wordpress/element';
 import { useWidgetTypes } from '@wordpress/widget-primitives';
+import { reportError } from '@jetpack-premium-analytics/error-reporting';
+import {
+	TrackingPageProvider,
+	useTrackWidgetEvent,
+} from '@jetpack-premium-analytics/widgets-toolkit';
+import { LOCKED_RENDER_MODULE_PREFIX } from '../../routes/plan-locked-widgets';
+import { parseTrackedRenderModule, withTrackedRenderModules } from '../../routes/tracked-widgets';
 import {
 	createWidgetModuleResolver,
 	preloadWidgetModuleCatalogs,
@@ -12,7 +20,12 @@ import {
 	useWidgetTypesWithI18n,
 	widgetModuleBundlePath,
 } from '../../routes/widget-module-i18n';
-import type { ResolveWidgetModule, WidgetModuleRecord } from '@wordpress/widget-primitives';
+import type {
+	ResolveWidgetModule,
+	WidgetModuleRecord,
+	WidgetType,
+} from '@wordpress/widget-primitives';
+import type { ReactElement } from 'react';
 
 type WidgetModule = Awaited< ReturnType< ResolveWidgetModule > >;
 
@@ -23,6 +36,10 @@ jest.mock( '@automattic/jetpack-wp-build-polyfills/src/js/load-i18n-catalogs', (
 
 jest.mock( '@wordpress/widget-primitives', () => ( {
 	useWidgetTypes: jest.fn(),
+} ) );
+
+jest.mock( '@jetpack-premium-analytics/error-reporting', () => ( {
+	reportError: jest.fn(),
 } ) );
 
 const loadCatalogMock = loadBundleI18nCatalog as jest.Mock;
@@ -68,6 +85,7 @@ beforeEach( () => {
 	loadManifestMock.mockClear();
 	useWidgetTypesMock.mockClear();
 	useWidgetTypesMock.mockImplementation( useWidgetTypesSyncStandIn );
+	jest.mocked( reportError ).mockClear();
 
 	idleCallbacks = [];
 	globalThis.requestIdleCallback = ( ( callback: () => void ) => {
@@ -162,6 +180,22 @@ describe( 'resolveWidgetModuleWithI18n', () => {
 		);
 	} );
 
+	it( 'reports a module that fails to load and still rejects, so the host can fall back', async () => {
+		const failure = new TypeError( 'Failed to fetch dynamically imported module' );
+		const importModule = jest.fn( () => Promise.reject( failure ) );
+
+		// React.lazy takes the rejection, so no window handler ever sees this one.
+		await expect(
+			resolveWidgetModuleWithI18n(
+				'jetpack-premium-analytics/widgets/search-terms/render',
+				importModule
+			)
+		).rejects.toBe( failure );
+		expect( reportError ).toHaveBeenCalledWith( failure, 'module', {
+			module: 'jetpack-premium-analytics/widgets/search-terms/render',
+		} );
+	} );
+
 	it( 'imports non-widget module ids without a catalog request', async () => {
 		const importModule = jest.fn( () =>
 			Promise.resolve( { default: () => null } as unknown as WidgetModule )
@@ -223,6 +257,44 @@ describe( 'createWidgetModuleResolver', () => {
 			'jetpack-premium-analytics-pkg',
 			'build/widgets/a/render.js'
 		);
+	} );
+
+	it( 'names the widget type, variant included, to the events its render records', async () => {
+		const recordEvent = jest.spyOn( analytics.tracks, 'recordEvent' ).mockImplementation();
+		const Probe = () => {
+			const trackWidgetEvent = useTrackWidgetEvent();
+			useEffect( () => trackWidgetEvent( 'probe' ), [ trackWidgetEvent ] );
+			return null;
+		};
+		const importModule = jest.fn( () =>
+			Promise.resolve( { default: Probe } as unknown as WidgetModule )
+		);
+		const [ variant, locked ] = withTrackedRenderModules( [
+			{ name: 'jpa/a--post', renderModule: 'jetpack-premium-analytics/widgets/a/render' },
+			{ name: 'jpa/b', renderModule: `${ LOCKED_RENDER_MODULE_PREFIX }jpa/b` },
+		] as WidgetType[] );
+
+		const { default: Render } = await createWidgetModuleResolver(
+			RECORDS,
+			importModule
+		)( variant.renderModule );
+		render(
+			<TrackingPageProvider surface="dashboard">
+				<Render attributes={ {} } />
+			</TrackingPageProvider>
+		);
+
+		expect( importModule ).toHaveBeenCalledWith( 'jetpack-premium-analytics/widgets/a/render' );
+		expect( loadCatalogMock ).toHaveBeenCalledWith(
+			'jetpack-premium-analytics-pkg',
+			'build/widgets/a/render.js'
+		);
+		expect( recordEvent ).toHaveBeenCalledWith( 'probe', {
+			widget_type: 'jpa/a--post',
+			surface: 'dashboard',
+		} );
+		expect( locked.renderModule ).toBe( `${ LOCKED_RENDER_MODULE_PREFIX }jpa/b` );
+		recordEvent.mockRestore();
 	} );
 
 	it( "treats a module no record claims as one of the package's own", async () => {
@@ -812,5 +884,66 @@ describe( 'useWidgetTypesWithI18n', () => {
 				} )
 			).toEqual( [] );
 		} );
+	} );
+} );
+
+describe( 'plan-locked widgets', () => {
+	const RECORDS = [
+		{
+			name: 'jpa/a',
+			widget_module: 'jetpack-premium-analytics/widgets/a/widget',
+			render_module: 'jetpack-premium-analytics/widgets/a/render',
+		},
+	] as WidgetModuleRecord[];
+
+	beforeEach( () => {
+		window.JetpackScriptData = {
+			premium_analytics: {
+				plan_gates: {
+					tier: 'paid',
+					locked_features: { utm: { description: '', support_url: '', upgrade_url: '' } },
+					locked_widget_types: { 'jpa/a': 'utm' },
+				},
+			},
+		} as unknown as typeof window.JetpackScriptData;
+	} );
+
+	afterEach( () => {
+		delete window.JetpackScriptData;
+	} );
+
+	it( 'points a locked type at the locked module, and any other at one naming its type', async () => {
+		useWidgetTypesMock.mockImplementation( records => [
+			records
+				? [
+						{ name: 'jpa/a', renderModule: 'jetpack-premium-analytics/widgets/a/render' },
+						{ name: 'jpa/c', renderModule: 'jetpack-premium-analytics/widgets/c/render' },
+					]
+				: [],
+			! records,
+		] );
+
+		const { result } = renderHook( () => useWidgetTypesWithI18n( RECORDS ) );
+
+		await waitFor( () =>
+			expect( result.current[ 0 ][ 0 ]?.renderModule ).toBe(
+				`${ LOCKED_RENDER_MODULE_PREFIX }jpa/a`
+			)
+		);
+		expect( parseTrackedRenderModule( result.current[ 0 ][ 1 ].renderModule ) ).toEqual( {
+			widgetType: 'jpa/c',
+			moduleId: 'jetpack-premium-analytics/widgets/c/render',
+		} );
+	} );
+
+	it( 'resolves the locked module without importing the widget or its catalog', async () => {
+		const importModule = jest.fn( () => Promise.resolve( {} as WidgetModule ) );
+		const resolve = createWidgetModuleResolver( RECORDS, importModule );
+
+		const locked = await resolve( `${ LOCKED_RENDER_MODULE_PREFIX }jpa/a` );
+
+		expect( importModule ).not.toHaveBeenCalled();
+		expect( loadCatalogMock ).not.toHaveBeenCalled();
+		expect( ( locked.default as () => ReactElement )().props ).toEqual( { feature: 'utm' } );
 	} );
 } );

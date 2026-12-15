@@ -1,6 +1,12 @@
 // Charts
 export { AreaChart, AreaChartUnresponsive } from './charts/area-chart';
-export { BarChart, BarChartUnresponsive } from './charts/bar-chart';
+export {
+	BarChart,
+	BarChartUnresponsive,
+	COMPARISON_TOTAL_KEY,
+	useBarColors,
+	useBarLegendItems,
+} from './charts/bar-chart';
 export { BarListChart, BarListChartUnresponsive } from './charts/bar-list-chart';
 export { ConversionFunnelChart } from './charts/conversion-funnel-chart';
 export { GeoChart, GeoChartUnresponsive } from './charts/geo-chart';
@@ -24,6 +30,7 @@ export { Sparkline, SparklineUnresponsive } from './charts/sparkline';
 export { BaseTooltip, TooltipBox } from './components/tooltip';
 export { Legend, useChartLegendItems } from './components/legend';
 export { TrendIndicator } from './components/trend-indicator';
+export { DIMMED_SERIES_OPACITY } from './constants';
 
 // Compositions
 
@@ -51,6 +58,7 @@ export type {
 	GeoData,
 	DataPointDate,
 	LeaderboardEntry,
+	LeaderboardFigure,
 	GradientStop,
 	SeriesDataOptions,
 	SeriesData,
@@ -70,12 +78,14 @@ export type {
 	SeriesChartLegendConfig,
 	ComparisonItemLabel,
 	SeriesVisibilityProps,
+	SeriesEmphasisProps,
 	BaseChartProps,
 	GoogleDataTableColumn,
 	GoogleDataTableRow,
 	LegendShape,
 	LegendShapeLabel,
 	LegendShapeRenderProps,
+	BarChartLayout,
 } from './types';
 export type * from './visx/types';
 export type { PieChartProps, PieChartRenderTooltipParams } from './charts/pie-chart';
@@ -109,7 +119,7 @@ export type { LegendProps, BaseLegendProps, ChartLegendOptions } from './compone
 
 // Previously available via '@automattic/charts/bar-chart', '@automattic/charts/line-chart', etc.
 export type { AreaChartProps } from './charts/area-chart';
-export type { BarChartProps, BandHighlightSelection } from './charts/bar-chart';
+export type { BarChartProps, BandHighlightSelection, BarLegendOptions } from './charts/bar-chart';
 export type {
 	BarListChartProps,
 	RenderLabelProps,
@@ -118,6 +128,8 @@ export type {
 export type {
 	ConversionFunnelChartProps,
 	FunnelStep,
+	FunnelTooltipContent,
+	FunnelTooltipRow,
 	StepLabelRenderProps,
 	StepRateRenderProps,
 	MainMetricRenderProps,
@@ -135,7 +147,7 @@ export type {
 	MonthCalendarHeatmapRange,
 	MonthCalendarHeatmapResult,
 } from './charts/heatmap-chart';
-export type { LeaderboardChartProps } from './charts/leaderboard-chart';
+export type { LeaderboardChartProps, LeaderboardFigureColumn } from './charts/leaderboard-chart';
 export type {
 	LineChartProps,
 	LineChartAnnotationProps,

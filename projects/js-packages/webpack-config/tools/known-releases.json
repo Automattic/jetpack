@@ -1,0 +1,18 @@
+{
+	"7.1": [
+		"es.promise.try",
+		"es.promise.with-resolvers",
+		"web.dom-exception.stack",
+		"web.structured-clone",
+		"web.url.can-parse",
+		"web.url.parse"
+	],
+	"7.2": [
+		"es.promise.try",
+		"es.promise.with-resolvers",
+		"web.dom-exception.stack",
+		"web.structured-clone",
+		"web.url.can-parse",
+		"web.url.parse"
+	]
+}

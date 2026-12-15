@@ -13,11 +13,21 @@ import { __, _n } from '@wordpress/i18n';
  */
 import { ReportMetricChart } from '../../src/components/report-metric-chart';
 import { useReportOrders } from '../../src/reports';
-import type { OrdersOverTimeAttributes } from './widget';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
+
+/**
+ * @property chartType - How the series is drawn. Defaults to `line`.
+ */
+export type OrdersOverTimeAttributes = {
+	chartType?: ChartDisplayChartType;
+};
 
 type OrdersOverTimeRenderAttributes = OrdersOverTimeAttributes &
 	Partial< ReportParamsFieldAttributes >;
+
+const FIELD = 'orders_no';
+// Follows the site's report source, and names the one field the chart reads.
+const REQUEST = { provider: 'auto', reportFields: [ FIELD ] } as const;
 
 const countLabel = ( count: number ) =>
 	/* translators: %s: number of orders. */
@@ -35,9 +45,9 @@ function OrdersOverTime( { chartType }: { chartType?: ChartDisplayChartType } ) 
 
 	return (
 		<ReportMetricChart
-			report={ useReportOrders( reportParams ) }
+			report={ useReportOrders( reportParams, REQUEST ) }
 			chartType={ chartType }
-			field="orders_no"
+			field={ FIELD }
 			label={ __( 'Orders', 'jetpack-woocommerce-stats-pkg' ) }
 			countLabel={ countLabel }
 			dataFormat={ { type: 'number' } }

@@ -18,6 +18,7 @@ import {
 	CustomSelectControl,
 	Notice,
 	PanelBody,
+	Placeholder,
 	SelectControl,
 	Spinner,
 	TextControl,
@@ -26,8 +27,7 @@ import {
 	ToolbarButton,
 	ToolbarGroup,
 } from '@wordpress/components';
-import { useDispatch, useSelect } from '@wordpress/data';
-import { store as editorStore } from '@wordpress/editor';
+import { dispatch } from '@wordpress/data';
 import {
 	createInterpolateElement,
 	useState,
@@ -38,7 +38,7 @@ import {
 	useSyncExternalStore,
 } from '@wordpress/element';
 import { __, isRTL, sprintf } from '@wordpress/i18n';
-import { chevronLeft, chevronRight } from '@wordpress/icons';
+import { chevronLeft, chevronRight, pencil, update } from '@wordpress/icons';
 import { Link } from '@wordpress/ui';
 import clsx from 'clsx';
 import GridiconPlus from 'gridicons/dist/plus-small';
@@ -49,25 +49,32 @@ import ConnectionWizard, { OnboardingFrame } from './components/connection-wizar
 import ExistingLinksStep from './components/existing-links-step';
 import PayPalFormatControls from './components/format-controls';
 import LegacyBlock from './components/legacy-block';
-import LinkDetails from './components/link-details';
+import LinkDetails, { LinkDetailsList } from './components/link-details';
 import PayPalButtonPreview from './components/paypal-button-preview';
+import ProductImages from './components/product-images';
+import ReadOnlyBlock from './components/read-only-block';
 import VariantBuilder, {
 	getComparisonPrice,
 	isVariantPricingOn,
 	validateCustomerNotes,
 	validateVariants,
 } from './components/variant-builder';
-import PayPalInspectorControls from './controls';
 import { useExistingLinks } from './hooks/use-existing-links';
 import { broadcastConnectionChange, usePayPalConnection } from './hooks/use-paypal-connection';
 import { usePayPalResource } from './hooks/use-paypal-resource';
+import PayPalIcon from './icon';
 import { API_BASE } from './utils/api-base';
 import { SUPPORTED_CURRENCIES } from './utils/currencies';
 import { CURRENCY_SYMBOLS, getPricePlaceholder, getPriceStep } from './utils/currency-symbols';
 import { markExistingLinksDirty, removeExistingLink } from './utils/existing-links';
 import { withPartnerAttribution } from './utils/partner-attribution';
-import { getPostSaveCount, subscribeToPostSaves } from './utils/register-save-sync';
 import {
+	getPostSaveCount,
+	savePaymentButton,
+	subscribeToPostSaves,
+} from './utils/register-save-sync';
+import {
+	emptyBlock,
 	isSameValue,
 	PAYMENT_ATTRIBUTES,
 	PAYPAL_SET_ATTRIBUTES,
@@ -75,19 +82,24 @@ import {
 	resetToDefaults,
 	turnGateOff,
 } from './utils/resource-sync';
-import { recordPaymentRead } from './utils/sync-on-save';
+import { isLegacyBlock, recordPaymentRead } from './utils/sync-on-save';
 import { toast } from './utils/toast';
 import {
+	CHARACTER_LIMIT_ERROR,
 	getUserFriendlyError,
 	getValidationErrors,
 	hasBlockingError,
 	hasCheckoutOptionError,
 	isNotFound,
+	MAX_CUSTOMER_NOTE_LABEL_LENGTH,
 	MAX_CUSTOMER_NOTES,
 	MAX_DESCRIPTION_LENGTH,
 	MAX_NAME_LENGTH,
 	MAX_PRODUCT_ID_LENGTH,
+	MAX_QUANTITY,
+	REQUIRED_FIELD_ERROR,
 	SHIPPING_MODES_WITH_FEE,
+	validateMaxQuantity,
 } from './utils/validation';
 
 // Button type is always 'single' — the hosted payment page handles
@@ -113,6 +125,8 @@ const helpQuantity = __( 'Fixed at 1 unit per purchase', 'jetpack-paypal-payment
 // i18n-check-webpack-plugin then rejects the build, so each branch gets its own const.
 const placeholderTaxRate = __( 'Enter tax rate', 'jetpack-paypal-payments' );
 const placeholderTaxValue = __( 'Enter tax value', 'jetpack-paypal-payments' );
+const labelCreateButton = __( 'Create payment button', 'jetpack-paypal-payments' );
+const labelSaveButton = __( 'Save payment button', 'jetpack-paypal-payments' );
 
 // FLAT and PERCENTAGE are PayPal's own values, so the select writes them straight to
 // the attribute. CustomSelectControl renders each option's hint as a second line.
@@ -219,6 +233,11 @@ function linkPayPalUrls( text ) {
 	);
 }
 
+/** Opens the Block tab in the settings sidebar. */
+function openBlockSettings() {
+	dispatch( 'core/interface' )?.enableComplementaryArea( 'core', 'edit-post/block' );
+}
+
 /**
  * API-managed PayPal Payment Buttons edit component.
  *
@@ -238,8 +257,6 @@ export default function ApiManagedEdit( {
 } ) {
 	const {
 		isApiManaged,
-		scriptSrc,
-		hostedButtonId,
 		buttonText,
 		linkText,
 		resourceId,
@@ -250,6 +267,7 @@ export default function ApiManagedEdit( {
 		productDescription,
 		productId,
 		imageUrl,
+		images,
 		returnUrl,
 		variantsEnabled,
 		variants,
@@ -290,6 +308,7 @@ export default function ApiManagedEdit( {
 	const {
 		isConnected,
 		setIsConnected,
+		canManageConnection,
 		environment,
 		setEnvironment,
 		connectionLoading,
@@ -355,20 +374,20 @@ export default function ApiManagedEdit( {
 
 	// Confirmation dialog state for destructive actions.
 	const [ showDeleteConfirm, setShowDeleteConfirm ] = useState( false );
-	const [ showDisconnectConfirm, setShowDisconnectConfirm ] = useState( false );
 	const [ showLogOutConfirm, setShowLogOutConfirm ] = useState( false );
 
 	// Inline validation state — track which fields have been touched.
 	//
-	// A note row that opens blank gets marked touched up front, so its error shows
-	// without a blur. A block saved that way has no resourceId, so hasButton misses it.
-	const [ touchedFields, setTouchedFields ] = useState( () =>
-		Object.fromEntries(
+	// A blank note row or a bad maximum quantity starts touched, so its error shows at once.
+	// A block saved that way has no resourceId, so hasButton alone would hide it.
+	const [ touchedFields, setTouchedFields ] = useState( () => ( {
+		maxQuantity: !! validateMaxQuantity( attributes.maxQuantity ),
+		...Object.fromEntries(
 			( attributes.customerNotes || [] )
 				.map( ( note, i ) => ( note.label?.trim() ? null : [ noteFieldKey( i ), true ] ) )
 				.filter( Boolean )
-		)
-	);
+		),
+	} ) );
 
 	/**
 	 * Mark a field as touched (user has interacted with it).
@@ -421,7 +440,7 @@ export default function ApiManagedEdit( {
 	);
 
 	/**
-	 * Customer note errors, one per row with a blank label (empty array if valid).
+	 * Customer note errors, at most one per row (empty array if valid).
 	 */
 	const customerNoteErrors = useMemo(
 		() => validateCustomerNotes( customerNotes ),
@@ -433,8 +452,7 @@ export default function ApiManagedEdit( {
 	 */
 	const hasButton = !! ( isApiManaged && resourceId && paymentLink );
 
-	// A paste-code block, drawn by LegacyBlock.
-	const isLegacy = ! isApiManaged && !! ( scriptSrc || hostedButtonId );
+	const isLegacy = isLegacyBlock( attributes );
 
 	/**
 	 * Show a field's error once the merchant leaves it, or right away on a saved
@@ -477,32 +495,16 @@ export default function ApiManagedEdit( {
 	} );
 
 	/**
-	 * Handle PayPal disconnect with confirmation.
-	 * Triggers a ConfirmDialog — actual disconnect runs in executeDisconnect().
-	 */
-	const handleDisconnect = useCallback( () => {
-		setShowDisconnectConfirm( true );
-	}, [] );
-
-	/**
 	 * Execute the PayPal disconnect after the user confirms.
 	 */
 	const executeDisconnect = useCallback( () => {
-		setShowDisconnectConfirm( false );
-
 		const doDisconnect = () => {
 			setIsConnected( false );
 			setWizardStep( 'welcome' );
 			setShowReconnect( false );
 			broadcastConnectionChange( false );
 			// Clear block attributes so the block shows the connect wizard.
-			setAttributes( {
-				// Back to block.json defaults, so reconnecting starts the next payment clean.
-				...resetToDefaults( ...PAYMENT_ATTRIBUTES ),
-				// The image is block-owned and has no default to read.
-				imageUrl: undefined,
-				imageId: undefined,
-			} );
+			setAttributes( emptyBlock() );
 			toast( 'success', __( 'PayPal account disconnected.', 'jetpack-paypal-payments' ) );
 		};
 
@@ -516,15 +518,20 @@ export default function ApiManagedEdit( {
 
 	/**
 	 * Show a row's error once the merchant leaves the field, or right away on a saved
-	 * button - the same rule as VariantBuilder's showAll.
+	 * button - the same rule as VariantBuilder's showAll. A blank label shows its own
+	 * message; a label over the limit shows PayPal's copy.
 	 *
 	 * @param {number} noteIndex - Which row.
 	 * @return {string|undefined} The message, or undefined while it is still hidden.
 	 */
-	const noteErrorFor = noteIndex =>
-		hasButton || touchedFields[ noteFieldKey( noteIndex ) ]
-			? customerNoteErrors.find( e => e.index === noteIndex )?.message
-			: undefined;
+	const noteErrorFor = noteIndex => {
+		const message =
+			hasButton || touchedFields[ noteFieldKey( noteIndex ) ]
+				? customerNoteErrors.find( e => e.index === noteIndex )?.message
+				: undefined;
+
+		return message && message !== REQUIRED_FIELD_ERROR ? CHARACTER_LIMIT_ERROR : message;
+	};
 
 	/**
 	 * Patch one note row.
@@ -581,30 +588,25 @@ export default function ApiManagedEdit( {
 		} );
 	};
 
-	// A saved link opens on its details; the form is a menu click away. A link
-	// with something to fix opens on the form instead, or the error would be
-	// hidden behind a view that cannot show it. Decided once, as the block first
-	// sees the link - re-reading validity every render would pull the form away
-	// on the keystroke that fixes the error.
-	const formIsValid = useRef( isFormValid );
-	formIsValid.current = isFormValid;
-	const [ isEditing, setIsEditing ] = useState( ! isFormValid );
+	// A saved link opens on its details; the form is a menu click away.
+	const [ isEditing, setIsEditing ] = useState( false );
+	// Set by toolbar Change item. Opens Change item after the form closes.
+	const leaveToPicker = useRef( false );
 	// A saved link can be switched for another of the account's links from its
 	// details menu. A new link, however it arrived, closes the picker.
 	const [ isSwitching, setIsSwitching ] = useState( false );
 	useEffect( () => {
-		setIsEditing( ! formIsValid.current );
+		setIsEditing( false );
 		setIsSwitching( false );
 		setShowUnsavedConfirm( false );
+		leaveToPicker.current = false;
 	}, [ resourceId ] );
-	// An undo, or a read writing back a value that fails validation, can break the
-	// link later on, and the details have nowhere to show it. Opening only, so the
-	// form stays put while the merchant works through the error.
+	// A link with errors opens the form, where they show. Only while PayPal is connected.
 	useEffect( () => {
-		if ( ! isFormValid ) {
+		if ( isConnected && ! isFormValid ) {
 			setIsEditing( true );
 		}
-	}, [ isFormValid ] );
+	}, [ isConnected, isFormValid, resourceId ] );
 	const showDetails = hasButton && ! isEditing;
 	const showSwitch = hasButton && isSwitching;
 
@@ -620,23 +622,29 @@ export default function ApiManagedEdit( {
 		}
 	}, [ isEditing, paymentChanged, postSaves ] );
 	const [ showUnsavedConfirm, setShowUnsavedConfirm ] = useState( false );
+
+	/** Closes the form. Opens Change item next if leaveToPicker is set. */
+	const closeForm = useCallback( () => {
+		setShowUnsavedConfirm( false );
+		setIsEditing( false );
+		if ( leaveToPicker.current ) {
+			leaveToPicker.current = false;
+			setIsSwitching( true );
+		}
+	}, [] );
+
 	// A post save while the dialog is open saves the changes it asks about, so leave.
 	const dialogOpen = useRef( showUnsavedConfirm );
 	dialogOpen.current = showUnsavedConfirm;
 	useEffect( () => {
 		if ( dialogOpen.current ) {
-			setShowUnsavedConfirm( false );
-			setIsEditing( false );
+			closeForm();
 		}
-	}, [ postSaves ] );
-	const [ isSavingFromModal, setIsSavingFromModal ] = useState( false );
-	// savePost() returns at once while another save runs, so the dialog's buttons stay
-	// disabled until it ends.
-	const isSavingPost = useSelect( select => select( editorStore ).isSavingPost(), [] );
-	const { savePost } = useDispatch( editorStore );
+	}, [ postSaves, closeForm ] );
+	const [ isSavingButton, setIsSavingButton ] = useState( false );
 
 	/**
-	 * Back from the form to the details, asking first when there is something to lose.
+	 * Closes the form. Asks first if there are unsaved changes.
 	 * Compared on the click, since the snapshot is retaken in an effect after the render.
 	 */
 	const leaveForm = () => {
@@ -647,7 +655,7 @@ export default function ApiManagedEdit( {
 		if ( hasUnsavedChanges ) {
 			setShowUnsavedConfirm( true );
 		} else {
-			setIsEditing( false );
+			closeForm();
 		}
 	};
 
@@ -656,23 +664,18 @@ export default function ApiManagedEdit( {
 	 */
 	const discardChanges = () => {
 		setAttributes( formOpenedWith.current );
-		setShowUnsavedConfirm( false );
-		setIsEditing( false );
+		closeForm();
 	};
 
 	/**
-	 * Save the post, which writes the payment to PayPal on the way, and leave once
-	 * it is saved. The editor reports the save and anything that went wrong in it.
+	 * Saves the form to PayPal, then closes it. Doesn't save the post.
 	 */
 	const saveChanges = async () => {
-		const saves = getPostSaveCount();
-		setIsSavingFromModal( true );
-		await savePost();
-		setIsSavingFromModal( false );
-		setShowUnsavedConfirm( false );
-		// savePost() resolves on a failed save too, so leave only if the save count went up.
-		if ( getPostSaveCount() > saves ) {
-			setIsEditing( false );
+		setIsSavingButton( true );
+		const saved = await savePaymentButton( { clientId: blockClientId, attributes }, environment );
+		setIsSavingButton( false );
+		if ( saved ) {
+			closeForm();
 		}
 	};
 
@@ -773,7 +776,7 @@ export default function ApiManagedEdit( {
 					resourceId: link.id,
 					...linkAttributes,
 				} );
-				toast( 'success', __( 'Payment link updated.', 'jetpack-paypal-payments' ) );
+				toast( 'success', __( 'Payment button updated.', 'jetpack-paypal-payments' ) );
 			} ),
 		[ blockClientId, readLink, setAttributes ]
 	);
@@ -820,13 +823,18 @@ export default function ApiManagedEdit( {
 	 * payment the block points at, so Create new opens empty again.
 	 */
 	const returnToPicker = useCallback( () => {
-		setAttributes( {
-			...resetToDefaults( ...PAYMENT_ATTRIBUTES ),
-			imageUrl: undefined,
-			imageId: undefined,
-		} );
+		setAttributes( emptyBlock() );
 		setShowPicker( true );
 	}, [ setAttributes ] );
+
+	/**
+	 * Delete the payment button at PayPal, then reset the block the way the New payment
+	 * button does, so the next save keeps it deleted.
+	 */
+	const deleteButton = useCallback(
+		() => executeDeleteButton().then( deleted => deleted && returnToPicker() ),
+		[ executeDeleteButton, returnToPicker ]
+	);
 
 	/**
 	 * Leave the picker for an empty form. A pick read back with an empty link still
@@ -862,6 +870,37 @@ export default function ApiManagedEdit( {
 		);
 	}
 
+	// A user who may not manage PayPal (anyone without manage_options) gets the
+	// saved button to look at, and no control that would be refused.
+	if ( ! canManageConnection ) {
+		if ( hasButton ) {
+			return (
+				<ReadOnlyBlock
+					attributes={ attributes }
+					message={ __(
+						'Only a site administrator can edit this payment button.',
+						'jetpack-paypal-payments'
+					) }
+				/>
+			);
+		}
+
+		return (
+			<div { ...blockProps }>
+				<Placeholder
+					className="jetpack-paypal-payment-buttons__placeholder"
+					icon={ PayPalIcon }
+					label={ __( 'PayPal Payment Button', 'jetpack-paypal-payments' ) }
+				>
+					{ __(
+						'Only a site administrator can connect PayPal and create payment buttons.',
+						'jetpack-paypal-payments'
+					) }
+				</Placeholder>
+			</div>
+		);
+	}
+
 	// Not connected — the canvas says what the block is for and the sidebar
 	// carries the connection wizard. A block that already holds a saved button
 	// keeps showing its preview instead (e.g. demo posts in Playground, or a
@@ -870,15 +909,18 @@ export default function ApiManagedEdit( {
 	if ( ! isConnected && ( ! hasButton || showReconnect ) ) {
 		return (
 			<div { ...blockProps }>
-				<div className="jetpack-paypal-payment-buttons__placeholder">
-					<h4>{ __( 'PayPal Payment Button', 'jetpack-paypal-payments' ) }</h4>
-					<p>
-						{ __(
-							'Log in to or create a PayPal business account to use payment buttons',
-							'jetpack-paypal-payments'
-						) }
-					</p>
-				</div>
+				<Placeholder
+					className="jetpack-paypal-payment-buttons__placeholder"
+					icon={ PayPalIcon }
+					label={ __( 'PayPal Payment Button', 'jetpack-paypal-payments' ) }
+				>
+					{ /* Copy goes in children: core hides instructions when the box is
+					     under 480px wide. */ }
+					{ __(
+						'Connect your PayPal business account to accept payments via PayPal.',
+						'jetpack-paypal-payments'
+					) }
+				</Placeholder>
 				<OnboardingFrame
 					signupUrl={ signupUrl }
 					isOverlayOpen={ isOverlayOpen }
@@ -888,7 +930,6 @@ export default function ApiManagedEdit( {
 				/>
 				<InspectorControls>
 					<ConnectionWizard
-						setIsConnected={ setIsConnected }
 						environment={ environment }
 						setEnvironment={ setEnvironment }
 						showReconnect={ showReconnect }
@@ -921,13 +962,43 @@ export default function ApiManagedEdit( {
 		);
 	}
 
-	// Toolbar control to delete the payment button.
+	// Toolbar Edit: opens the form.
+	const openForm = () => {
+		openBlockSettings();
+		setIsSwitching( false );
+		setIsEditing( true );
+	};
+
+	// Toolbar Change item: opens Change item. Asks first if the form has unsaved changes.
+	const openPicker = () => {
+		openBlockSettings();
+		if ( isEditing && ! isSwitching ) {
+			leaveToPicker.current = true;
+			leaveForm();
+		} else {
+			setIsSwitching( true );
+		}
+	};
+
+	// Toolbar controls to edit, change or delete the payment button.
 	const toolbarControls = hasButton ? (
 		<BlockControls>
 			<ToolbarGroup>
 				<ToolbarButton
+					icon={ pencil }
+					label={ __( 'Edit', 'jetpack-paypal-payments' ) }
+					onClick={ openForm }
+					disabled={ ! isConnected }
+				/>
+				<ToolbarButton
+					icon={ update }
+					label={ __( 'Change item', 'jetpack-paypal-payments' ) }
+					onClick={ openPicker }
+					disabled={ ! canChangeLink }
+				/>
+				<ToolbarButton
 					icon="trash"
-					label={ __( 'Delete payment link', 'jetpack-paypal-payments' ) }
+					label={ __( 'Delete payment button', 'jetpack-paypal-payments' ) }
 					onClick={ handleDeleteButton }
 					disabled={ isBusy || ! isConnected }
 					isDestructive
@@ -947,42 +1018,14 @@ export default function ApiManagedEdit( {
 		/>
 	) : null;
 
-	// The connection panel sits last in the Settings tab, under whichever view is showing.
-	const connectionPanel = (
-		<PayPalInspectorControls
-			isConnected={ isConnected }
-			environment={ environment }
-			setShowReconnect={ setShowReconnect }
-			isBusy={ isBusy }
-			handleDeleteButton={ handleDeleteButton }
-			handleDisconnect={ handleDisconnect }
-			hasButton={ hasButton }
-		/>
-	);
-
-	// The Styles tab — Embed as and the format's own controls — is a fill of its own.
-	// Only once there is a link, so the editor hides the tab bar until then.
-	const formatControls = hasButton ? (
-		<PayPalFormatControls
-			format={ activeFormat }
-			attributes={ attributes }
-			setAttributes={ setAttributes }
-			paymentUrl={ linkDeleted ? '' : withPartnerAttribution( paymentLink, partnerAttributionId ) }
-			disabled={ isBusy }
-			environment={ environment }
-		/>
-	) : null;
-
 	// Shared confirmation dialogs — extracted so they render regardless of which return branch is active.
 	const confirmDialogs = (
 		<ConfirmDialogs
 			showDeleteConfirm={ showDeleteConfirm }
 			setShowDeleteConfirm={ setShowDeleteConfirm }
-			showDisconnectConfirm={ showDisconnectConfirm }
-			setShowDisconnectConfirm={ setShowDisconnectConfirm }
 			showLogOutConfirm={ showLogOutConfirm }
 			setShowLogOutConfirm={ setShowLogOutConfirm }
-			executeDeleteButton={ executeDeleteButton }
+			executeDeleteButton={ deleteButton }
 			executeDisconnect={ executeDisconnect }
 		/>
 	);
@@ -1004,7 +1047,7 @@ export default function ApiManagedEdit( {
 			] }
 		>
 			{ __(
-				'Your PayPal account is disconnected. This payment link still works for buyers, but you need to reconnect before you can edit or delete it.',
+				'Your PayPal account is disconnected. This payment button still works for buyers, but you need to reconnect before you can edit or delete it.',
 				'jetpack-paypal-payments'
 			) }
 		</Notice>
@@ -1022,7 +1065,7 @@ export default function ApiManagedEdit( {
 	const sharedResourceNotice = hasButton ? (
 		<p className="jetpack-paypal-payment-buttons__shared-link-note">
 			{ __(
-				'Changes made will apply to all payment buttons with this link.',
+				'Changes made will apply to every block using this payment button.',
 				'jetpack-paypal-payments'
 			) }
 		</p>
@@ -1033,7 +1076,7 @@ export default function ApiManagedEdit( {
 	const paymentChangedNotice = paymentChanged ? (
 		<Notice status="warning" isDismissible={ false }>
 			{ __(
-				'This payment link was updated elsewhere and this block has been updated to match. Save the post so this page shows the change.',
+				'This payment button was updated elsewhere and this block has been updated to match. Save the post so this page shows the change.',
 				'jetpack-paypal-payments'
 			) }
 		</Notice>
@@ -1073,14 +1116,30 @@ export default function ApiManagedEdit( {
 	);
 
 	const detailsView = (
-		<LinkDetails
-			attributes={ attributes }
-			resource={ resource }
-			notices={ paymentChangedNotice }
-			onEdit={ () => setIsEditing( true ) }
-			onChangeLink={ () => setIsSwitching( true ) }
-			canChangeLink={ canChangeLink }
-		/>
+		<>
+			<LinkDetails
+				attributes={ attributes }
+				notices={ paymentChangedNotice }
+				onEdit={ () => setIsEditing( true ) }
+				canEdit={ isConnected }
+				onChangeLink={ () => setIsSwitching( true ) }
+				canChangeLink={ canChangeLink }
+				onDelete={ handleDeleteButton }
+				canDelete={ isConnected && ! isBusy }
+			/>
+			{ /* The style controls show in the details view only. */ }
+			<PayPalFormatControls
+				format={ activeFormat }
+				attributes={ attributes }
+				setAttributes={ setAttributes }
+				paymentUrl={
+					linkDeleted ? '' : withPartnerAttribution( paymentLink, partnerAttributionId )
+				}
+				disabled={ isBusy }
+				environment={ environment }
+			/>
+			<LinkDetailsList attributes={ attributes } resource={ resource } />
+		</>
 	);
 
 	const formPanels = (
@@ -1105,7 +1164,7 @@ export default function ApiManagedEdit( {
 							onClick={ returnToPicker }
 							className="jetpack-paypal-payment-buttons__back-to-details"
 						>
-							{ __( 'New payment link', 'jetpack-paypal-payments' ) }
+							{ __( 'New payment button', 'jetpack-paypal-payments' ) }
 						</Button>
 					) }
 					{ sharedResourceNotice }
@@ -1195,20 +1254,40 @@ export default function ApiManagedEdit( {
 							: undefined
 					}
 				/>
+
+				<ProductImages
+					images={ images || [] }
+					onChange={ next => setAttributes( { images: next } ) }
+					disabled={ isBusy }
+					hasPayment={ !! resourceId }
+				/>
 			</PanelBody>
-			{ /* A closed panel renders no children, so open it when an option needs
-			     fixing - otherwise the error is invisible on a saved button. */ }
+			{ /* A closed panel renders nothing, so it opens itself when the Product ID or a
+			     variant needs fixing, putting a saved button's error on screen. */ }
 			<PanelBody
 				title={ __( 'Product Options', 'jetpack-paypal-payments' ) }
-				initialOpen={ ! hasButton || variantErrors.length > 0 }
+				initialOpen={ ! hasButton || variantErrors.length > 0 || !! validationErrors.productId }
 			>
 				<TextControl
 					label={ __( 'Product ID (optional)', 'jetpack-paypal-payments' ) }
 					value={ productId || '' }
 					onChange={ value => setAttributes( { productId: value } ) }
+					onBlur={ () => markTouched( 'productId' ) }
 					disabled={ isBusy }
-					maxLength={ MAX_PRODUCT_ID_LENGTH }
 					placeholder={ __( 'SKU number or other identifiers', 'jetpack-paypal-payments' ) }
+					help={
+						// Product ID's only error is its length, so show PayPal's copy.
+						( errorFor( 'productId' ) && CHARACTER_LIMIT_ERROR ) ||
+						sprintf(
+							/* translators: 1: current character count, 2: maximum allowed */
+							__( '%1$d / %2$d characters', 'jetpack-paypal-payments' ),
+							( productId || '' ).length,
+							MAX_PRODUCT_ID_LENGTH
+						)
+					}
+					className={
+						errorFor( 'productId' ) ? 'jetpack-paypal-payment-buttons__has-error' : undefined
+					}
 				/>
 				<VariantBuilder
 					enabled={ variantsEnabled }
@@ -1222,6 +1301,7 @@ export default function ApiManagedEdit( {
 					// there is no blur coming - the same reason the panel opens below.
 					showAll={ hasButton }
 					onTouch={ markTouched }
+					hasPayment={ !! resourceId }
 				/>
 			</PanelBody>
 			{ /* `initialOpen`, so the panel opens itself on a checkout-field error and the
@@ -1275,7 +1355,15 @@ export default function ApiManagedEdit( {
 										onChange={ value => updateNote( noteIndex, { label: value } ) }
 										placeholder={ __( 'For example: Gift message', 'jetpack-paypal-payments' ) }
 										onBlur={ () => markTouched( noteFieldKey( noteIndex ) ) }
-										help={ noteError }
+										help={
+											noteError ||
+											sprintf(
+												/* translators: 1: current character count, 2: maximum allowed */
+												__( '%1$d / %2$d characters', 'jetpack-paypal-payments' ),
+												( note.label || '' ).length,
+												MAX_CUSTOMER_NOTE_LABEL_LENGTH
+											)
+										}
 										className={ clsx( 'jetpack-paypal-payment-buttons__field', {
 											'jetpack-paypal-payment-buttons__has-error': noteError,
 										} ) }
@@ -1334,19 +1422,25 @@ export default function ApiManagedEdit( {
 				/>
 				{ adjustableQuantity && (
 					<TextControl
-						className="jetpack-paypal-payment-buttons__field"
+						className={ clsx( 'jetpack-paypal-payment-buttons__field', {
+							'jetpack-paypal-payment-buttons__has-error': errorFor( 'maxQuantity' ),
+						} ) }
 						label={ __( 'Maximum quantity', 'jetpack-paypal-payments' ) }
-						value={ maxQuantity || '' }
-						onChange={ value =>
-							setAttributes( {
-								maxQuantity: parseInt( value, 10 ) || resetToDefaults( 'maxQuantity' ).maxQuantity,
-							} )
-						}
+						value={ maxQuantity ?? '' }
+						// Empty stays empty, so the merchant can type the next number.
+						onChange={ value => {
+							const num = parseInt( value, 10 );
+							setAttributes( { maxQuantity: Number.isNaN( num ) ? undefined : num } );
+						} }
+						onBlur={ () => markTouched( 'maxQuantity' ) }
 						type="number"
-						min={ 2 }
-						max={ 999 }
+						min={ 1 }
+						max={ MAX_QUANTITY }
 						disabled={ isBusy }
-						help={ __( 'Customers can buy up to this number', 'jetpack-paypal-payments' ) }
+						help={
+							errorFor( 'maxQuantity' ) ||
+							__( 'Customers can buy up to this number', 'jetpack-paypal-payments' )
+						}
 					/>
 				) }
 
@@ -1614,6 +1708,17 @@ export default function ApiManagedEdit( {
 					/>
 				</div>
 			</PanelBody>
+			<div className="jetpack-paypal-payment-buttons__form-footer">
+				<Button
+					__next40pxDefaultSize
+					variant="primary"
+					onClick={ saveChanges }
+					disabled={ ! isFormValid || isBusy || isSavingButton }
+					isBusy={ isSavingButton }
+				>
+					{ hasButton ? labelSaveButton : labelCreateButton }
+				</Button>
+			</div>
 		</>
 	);
 
@@ -1629,15 +1734,11 @@ export default function ApiManagedEdit( {
 	return (
 		<div { ...blockProps }>
 			{ toolbarControls }
-			{ /* One fill for the whole Settings tab. Separate fills portal into the same
-			     container, so the sidebar orders them by which mounted last rather than
-			     by source. */ }
-			<InspectorControls>
-				{ sidebar }
-				{ connectionPanel }
-			</InspectorControls>
+			{ /* One fill for the sidebar panels, so they show in source order.
+			     Separate fills portal into the same container and show in the
+			     order they mounted. */ }
+			<InspectorControls>{ sidebar }</InspectorControls>
 			{ accountHeader }
-			{ formatControls }
 
 			{ /* The inspector only mounts when the block is selected, so these notices go
 			     on the canvas. */ }
@@ -1647,7 +1748,7 @@ export default function ApiManagedEdit( {
 			{ linkDeleted && (
 				<Notice status="warning" isDismissible={ false }>
 					{ __(
-						'This payment link was deleted from PayPal, so the published button shows nothing. Updating the post creates a new link with a new URL and QR code. Remove the block instead if you no longer sell this.',
+						'This payment button was deleted from PayPal, so the published block shows nothing. Updating the post creates a new payment button with a new link and QR code. Remove the block instead if you no longer sell this.',
 						'jetpack-paypal-payments'
 					) }
 				</Notice>
@@ -1658,7 +1759,7 @@ export default function ApiManagedEdit( {
 					{ sprintf(
 						/* translators: %s: the error message from PayPal. */
 						__(
-							'This payment link could not be loaded from PayPal: %s Changes to it will not be saved until it loads. Reload the post to try again.',
+							'This payment button could not be loaded from PayPal: %s Changes to it will not be saved until it loads. Reload the post to try again.',
 							'jetpack-paypal-payments'
 						),
 						readError
@@ -1669,7 +1770,7 @@ export default function ApiManagedEdit( {
 			{ showLinkStep ? (
 				<p className="jetpack-paypal-payment-buttons__links-hint">
 					{ __(
-						'Choose a payment link you already have, or create a new one, in the block settings.',
+						'Choose a payment button you already have, or create a new one, in the block settings.',
 						'jetpack-paypal-payments'
 					) }
 				</p>
@@ -1700,10 +1801,13 @@ export default function ApiManagedEdit( {
 			{ showUnsavedConfirm && (
 				<UnsavedChangesDialog
 					canSave={ isFormValid }
-					isSaving={ isSavingFromModal || isSavingPost }
+					isSaving={ isSavingButton }
 					onSave={ saveChanges }
 					onDiscard={ discardChanges }
-					onCancel={ () => setShowUnsavedConfirm( false ) }
+					onCancel={ () => {
+						leaveToPicker.current = false;
+						setShowUnsavedConfirm( false );
+					} }
 				/>
 			) }
 		</div>

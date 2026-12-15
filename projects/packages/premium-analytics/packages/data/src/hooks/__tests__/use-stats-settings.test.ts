@@ -2,8 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { useStatsSettings } from '../use-stats-settings';
 
 type Site = {
-	stats_options?: { admin_bar: boolean; roles: string[]; count_roles: string[] };
-	wpcom_reader_views_enabled?: boolean;
+	stats_options?: { admin_bar?: boolean; roles?: string[]; count_roles?: string[] };
 };
 
 const mockSite: {
@@ -69,10 +68,30 @@ describe( 'useStatsSettings', () => {
 	beforeEach( () => {
 		mockSite.stored = {
 			stats_options: { admin_bar: true, roles: [ 'administrator' ], count_roles: [] },
-			wpcom_reader_views_enabled: true,
 		};
 		mockSite.edits = {};
 		mockSite.saves = [];
+	} );
+
+	it.each( [
+		[
+			'loads the admin bar setting alone when the site offers only it',
+			{ stats_options: { admin_bar: false } },
+			[ 'admin_bar' ] as const,
+			false,
+		],
+		[
+			'reports an error when the site leaves out a setting it offers',
+			{ stats_options: { admin_bar: false } },
+			undefined,
+			true,
+		],
+	] )( '%s', ( _title, stored, offered, isError ) => {
+		mockSite.stored = stored;
+
+		const { result } = renderHook( () => useStatsSettings( offered ) );
+
+		expect( result.current.isError ).toBe( isError );
 	} );
 
 	it( 'saves a setting changed back to its stored value while its first save is pending', async () => {
@@ -92,18 +111,6 @@ describe( 'useStatsSettings', () => {
 		expect( mockEdited().stats_options?.admin_bar ).toBe( true );
 		mockSite.saves[ 1 ].resolve();
 		await second;
-	} );
-
-	it( 'keeps a pending change when an earlier save fails', async () => {
-		const { result } = renderHook( () => useStatsSettings() );
-
-		const first = result.current.saveChange( { admin_bar: false } );
-		result.current.saveChange( { wpcom_reader_views_enabled: false } );
-		await sent();
-		mockSite.saves[ 0 ].reject( new Error( 'refused' ) );
-		await expect( first ).rejects.toThrow( 'refused' );
-
-		expect( mockEdited().wpcom_reader_views_enabled ).toBe( false );
 	} );
 
 	it( 'keeps a newer pending edit to the same setting when an earlier save fails', async () => {

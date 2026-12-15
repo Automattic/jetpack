@@ -106,6 +106,44 @@ class Playlist_Block_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A playlist the URL picks is not recorded as embedded in the post it renders on.
+	 *
+	 * @dataProvider provider_recorded_sources
+	 *
+	 * @param string $source   The block's `source` attribute.
+	 * @param bool   $recorded Whether the rendered GUIDs join the post's cached list.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'provider_recorded_sources' )]
+	public function test_render_records_guids_unless_the_url_picked_the_playlist( $source, $recorded ) {
+		$post_id                                = wp_insert_post(
+			array(
+				'post_title'  => 'Page',
+				'post_status' => 'publish',
+			)
+		);
+		$GLOBALS['post']                        = get_post( $post_id );
+		$GLOBALS['wp_query']->is_singular       = true;
+		$GLOBALS['wp_query']->queried_object    = $GLOBALS['post'];
+		$GLOBALS['wp_query']->queried_object_id = $post_id;
+
+		VideoPress_Initializer::render_videopress_playlist_block( $this->attributes( array( 'source' => $source ) ) );
+
+		$this->assertSame( $recorded, in_array( 'abcDEF12', (array) get_transient( 'videopress_guids_' . $post_id ), true ) );
+	}
+
+	/**
+	 * Playlist sources and whether their rendered GUIDs are recorded.
+	 *
+	 * @return array
+	 */
+	public static function provider_recorded_sources() {
+		return array(
+			'own'     => array( 'own', true ),
+			'queried' => array( 'queried', false ),
+		);
+	}
+
+	/**
 	 * Entries without a valid 8-character alphanumeric GUID are dropped.
 	 */
 	public function test_render_drops_invalid_guids() {
@@ -338,8 +376,8 @@ class Playlist_Block_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Entries mapped to a page on this site open in the same tab and mark the
-	 * video being viewed; videopress.com keeps a new tab.
+	 * Entries mapped to a page on this site open in the same tab, keep the
+	 * playlist context and mark the video being viewed; videopress.com keeps a new tab.
 	 */
 	public function test_render_without_player_keeps_site_links_in_the_tab() {
 		add_filter(
@@ -354,10 +392,17 @@ class Playlist_Block_Test extends BaseTestCase {
 		set_query_var( \Automattic\Jetpack\VideoPress\Channel::QUERY_VAR, 1 );
 		$GLOBALS['post'] = get_post( $this->video_attachment( 'abcDEF12' ) ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 
-		$markup = VideoPress_Initializer::render_videopress_playlist_block( $this->attributes( array( 'showPlayer' => false ) ) );
+		$markup = VideoPress_Initializer::render_videopress_playlist_block(
+			$this->attributes(
+				array(
+					'showPlayer'        => false,
+					'videopressListKey' => 'mc',
+				)
+			)
+		);
 
 		$this->assertStringContainsString(
-			'<a class="videopress-playlist__select is-current" href="' . esc_url( home_url( '/videopress/?v=abcDEF12' ) ) . '" aria-current="true" data-guid="abcDEF12"',
+			'<a class="videopress-playlist__select is-current" href="' . esc_url( home_url( '/videopress/?v=abcDEF12&list=mc' ) ) . '" aria-current="true" data-guid="abcDEF12"',
 			$markup
 		);
 		$this->assertStringContainsString( '<li class="videopress-playlist__entry is-current">', $markup );
@@ -366,6 +411,20 @@ class Playlist_Block_Test extends BaseTestCase {
 			$markup
 		);
 		$this->assertSame( 1, substr_count( $markup, 'target="_blank"' ) );
+	}
+
+	/**
+	 * Entries carrying views and an upload time get the meta line; stored entries do not.
+	 */
+	public function test_render_entry_stats() {
+		$videos                   = $this->attributes()['videos'];
+		$videos[0]['views']       = 12345;
+		$videos[0]['publishedAt'] = time() - 3 * DAY_IN_SECONDS;
+
+		$markup = VideoPress_Initializer::render_videopress_playlist_block( $this->attributes( array( 'videos' => $videos ) ) );
+
+		$this->assertStringContainsString( '<span class="videopress-playlist__entry-stats">12K views · 3 days ago</span>', $markup );
+		$this->assertSame( 1, substr_count( $markup, 'videopress-playlist__entry-stats' ) );
 	}
 
 	/**
@@ -544,6 +603,10 @@ class Playlist_Block_Test extends BaseTestCase {
 		$this->assertSame(
 			array( VideoPress_Initializer::class, 'render_videopress_playlist_block' ),
 			$block_type->render_callback
+		);
+		$this->assertSame(
+			array( VideoPress\Playlist_Block_Email_Renderer::class, 'render' ),
+			$block_type->render_email_callback
 		);
 
 		// A second call must not fatal on the already-registered block.

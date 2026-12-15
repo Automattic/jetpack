@@ -14,6 +14,11 @@ type FormatMetricValueOptions = NonNullable< Parameters< typeof formatMetricValu
 export type DataFormat = {
 	type: MetricFormat;
 	options?: FormatMetricValueOptions;
+	/**
+	 * Show the exact figure, and the compact one from `options.useMultipliers`
+	 * only where the exact figure would be clipped (STATS-549).
+	 */
+	preferExact?: boolean;
 };
 
 /**
@@ -22,6 +27,20 @@ export type DataFormat = {
  * Whole-number counts only: the form follows the raw value, not a rounded one shown.
  */
 export type CountLabel = ( count: number ) => TransformedText< `%s ${ string }` >;
+
+/**
+ * What a metric shows in place of its value when it cannot have one, whatever the reason.
+ */
+export type MetricMessage = {
+	/**
+	 * A few words in place of the value. Without it the metric shows a dash.
+	 */
+	title?: string;
+	/**
+	 * Why the metric has no value, shown in a tooltip and read out with the metric.
+	 */
+	description: string;
+};
 
 /**
  * What a widget kind knows about its request, in the data layer's terms: the fields the

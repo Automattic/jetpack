@@ -1,13 +1,25 @@
 export { AnalyticsQueryClientProvider, queryClient } from './providers/query-client-provider';
-export { ReportScopeProvider, useReportScope, type ReportScope } from './providers/report-scope';
+export {
+	ReportScopeProvider,
+	useReportScope,
+	useScopeLockedIntervals,
+	type DateLimits,
+	type DateLimitUpsellCopy,
+	type OpenPeriodOptions,
+	type ReportScope,
+} from './providers/report-scope';
 export {
 	PERIOD_CHANGE_ATTENTION_MS,
 	PeriodChangeSignalProvider,
 	postSurface,
 	useRaisePeriodChange,
 	useSettlePeriodChange,
+	type PeriodChange,
 } from './providers/period-change-signal';
 export * from './hooks';
+export { STATS_SITE_SUMMARY_FIELDS } from './queries/stats-site-query';
+export { STATS_DEVICES_PERIODS, type StatsDevicesPeriod } from './queries/stats-devices-query';
+export { EDGE_ROLLUP_MAX_DAYS } from './queries/edge-window';
 export { ensureDashboardEntities } from './entities/dashboard-entities';
 export { latestPostQuery, postContentQuery, postsContentQuery } from './queries/latest-post-query';
 export type { LatestPost, LatestPostResponse } from './processing/latest-post';
@@ -15,6 +27,7 @@ export { authorPostsQuery } from './queries/author-posts-query';
 export type { AuthorPostsRecord } from './processing/author';
 export { statsInsightsQuery } from './queries/stats-insights-query';
 export {
+	fetchStatsAiCompanies,
 	fetchStatsArchivesRows,
 	fetchStatsClicksRows,
 	fetchStatsComments,
@@ -25,6 +38,7 @@ export {
 	fetchStatsReferrersRows,
 	fetchStatsSearchTermsReport,
 	fetchStatsTagsRows,
+	fetchStatsTopAiUrls,
 	fetchStatsTopAuthorsRows,
 	fetchStatsTopPostsRows,
 	fetchStatsUtmRows,
@@ -39,6 +53,7 @@ export {
 	getStatsChartBucketKey,
 	getStatsReportItems,
 	selectStatsCommentsRows,
+	selectStatsTagsItemsByType,
 	STATS_CHART_BUCKET_PERIODS,
 } from './processing/stats';
 export type { FlattenStatsLeavesContext, FlattenStatsLeavesOptions } from './processing/stats';
@@ -63,10 +78,17 @@ export {
 	ensureCoreSettingsReady,
 	isSelectablePreset,
 	computeDateRangeFromPreset,
+	decodeHtmlText,
 	getApiErrorCode,
 	getApiErrorStatus,
+	emailSendWindowParams,
+	emailSendWindowRange,
+	readEmailSendWindow,
+	type EmailSendWindow,
 	findAuthorRow,
 	isAccessDenied,
+	isAnalyticsSchemaOutdated,
+	isAnalyticsTablesNotReady,
 	isUserRetryableError,
 	saveBlob,
 	shouldRetryApiError,
@@ -78,18 +100,77 @@ export {
 } from './utils';
 export {
 	getAllowedIntervalsForPreset,
+	getDaysBetweenInclusive,
 	getDefaultIntervalForPeriod,
 	resolveIntervalForPresetChange,
 	resolveIntervalForRange,
 } from './utils/interval';
-export type { IntervalType } from './utils/interval';
-export { chartInterval, defaultPeriodForInterval, drawableIntervals } from './utils/periods';
+export type { IntervalType, LockableInterval } from './utils/interval';
+export {
+	chartInterval,
+	defaultPeriodForInterval,
+	drawableIntervals,
+	intervalMenuOptions,
+	type IntervalExtension,
+	type IntervalRange,
+} from './utils/periods';
+export {
+	isDashboardSectionAvailable,
+	isPostDetailAvailable,
+	POST_DETAIL_SECTION,
+	type DashboardSectionSlug,
+} from './utils/dashboard-sections';
+export { getPostReportKind } from './utils/single-report-pages';
+export { toAiCompanyScope } from './utils/ai-company';
+export { DASHBOARD_ONBOARDING_KEY, DASHBOARD_STORE_ONBOARDING_KEY } from './utils/onboarding-keys';
+export {
+	getLockedFeature,
+	getLockedSection,
+	getLockedWidgetFeature,
+	isStatsFeatureLocked,
+	type LockedSectionGate,
+	type StatsFeatureKey,
+} from './utils/plan-gates';
+export {
+	getPromosForPlacement,
+	isFinalClose,
+	isPromoDismissed,
+	pickPromo,
+	type Promo,
+	type PromoCtaVariant,
+	type PromoDismissal,
+	type PromoPlacement,
+} from './utils/promos';
+export { getStatsCheckoutUrl } from './utils/stats-checkout-url';
+export {
+	datePolicyFromDataPolicy,
+	reportScopeFromDatePolicy,
+	type ReportDataPolicy,
+} from './utils/report-data-policy';
+export {
+	applyStatsDatePolicy,
+	getPolicyDefaultPreset,
+	getSectionDatePolicy,
+	getStatsDatePolicy,
+	isDateLimitedPolicy,
+	isPlanDateLimitedSection,
+	isPresetLockedByPolicy,
+	OPEN_DATE_POLICY,
+	startsBeforePolicy,
+	type DateLimitFeature,
+	type StatsDatePolicy,
+} from './utils/stats-date-policy';
 export {
 	DASHBOARD_PREFERENCES_SCOPE,
+	deriveComparisonRange,
 	getDefaultPreset,
 	getDefaultQueryParams,
 	getDefaultReportParams,
+	getSectionOrder,
+	orderSections,
+	rememberComparison,
 	rememberPreset,
+	setSectionOrder,
 	withDefaultComparison,
 } from './defaults';
 export { downloadReport, fetchStatsProxy } from './api';
@@ -125,6 +206,12 @@ export type {
 	StatsEmailBreakdownItem,
 	StatsDevicesComparisonItem,
 	StatsDevicesItem,
+	EdgeRequestSource,
+	StatsAiCompany,
+	StatsAiCompanyComparison,
+	StatsTopAiUrl,
+	StatsTopAiUrlComparison,
+	StatsBotActivityComparisonGroup,
 	StatsFileDownloadsComparisonItem,
 	StatsFileDownloadsItem,
 	StatsFollowersItem,
@@ -160,6 +247,7 @@ export type {
 	StatsTagsRawItem,
 	StatsTagsRawResponse,
 	StatsTagsRawTag,
+	StatsTagsTermType,
 	StatsTimeSeriesDataPoint,
 	StatsTimeSeriesReport,
 	StatsTopAuthorsComparisonItem,
@@ -175,7 +263,12 @@ export type {
 	StatsVideoPlaysComparisonItem,
 	StatsVideoPlaysItem,
 } from './processing/stats';
-export { compareEmailBreakdownItems } from './processing/stats';
+export {
+	AI_BOT_UNKNOWN,
+	AI_COMPANY_UNKNOWN_KEY,
+	compareEmailBreakdownItems,
+	EDGE_REQUEST_SOURCES,
+} from './processing/stats';
 export type { StatsReportParams } from './queries/stats-query';
 export {
 	getStatsPeriodFromInterval,

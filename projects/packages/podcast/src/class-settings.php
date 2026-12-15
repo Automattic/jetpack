@@ -39,6 +39,7 @@ class Settings {
 			'music.amazon.ca',
 			'music.amazon.es',
 		),
+		'iheartradio'  => array( 'iheart.com' ),
 		'podcastindex' => array( 'podcastindex.org' ),
 	);
 
@@ -66,6 +67,7 @@ class Settings {
 		'podcasting_summary',
 		'podcasting_copyright',
 		'podcasting_explicit',
+		'podcasting_show_type',
 		'podcasting_image',
 		'podcasting_image_id',
 		'podcasting_category_1',
@@ -146,6 +148,16 @@ class Settings {
 			)
 		);
 
+		register_setting(
+			'media',
+			'podcasting_show_type',
+			array(
+				'type'              => 'string',
+				'default'           => 'episodic',
+				'sanitize_callback' => array( __CLASS__, 'sanitize_show_type' ),
+			)
+		);
+
 		// Registered under WP core's `options` group: settings WPCOM never wired
 		// into a Settings API form.
 		register_setting(
@@ -221,6 +233,7 @@ class Settings {
 			'podcasting_summary'     => (string) get_option( 'podcasting_summary', '' ),
 			'podcasting_copyright'   => (string) get_option( 'podcasting_copyright', '' ),
 			'podcasting_explicit'    => self::sanitize_explicit( get_option( 'podcasting_explicit', false ) ),
+			'podcasting_show_type'   => self::show_type(),
 			'podcasting_image'       => self::raw_show_image_url(),
 			'podcasting_image_id'    => (int) get_option( 'podcasting_image_id', 0 ),
 			'podcasting_category_1'  => (string) get_option( 'podcasting_category_1', '' ),
@@ -291,6 +304,7 @@ class Settings {
 			'podcasting_summary'     => array( 'type' => 'string' ),
 			'podcasting_copyright'   => array( 'type' => 'string' ),
 			'podcasting_explicit'    => array( 'type' => array( 'boolean', 'string' ) ),
+			'podcasting_show_type'   => array( 'type' => 'string' ),
 			'podcasting_image'       => array( 'type' => 'string' ),
 			'podcasting_image_id'    => array( 'type' => 'integer' ),
 			'podcasting_category_1'  => array( 'type' => 'string' ),
@@ -334,6 +348,26 @@ class Settings {
 			return in_array( strtolower( $value ), array( 'yes', 'true', '1' ), true );
 		}
 		return true === $value || 1 === $value;
+	}
+
+	/**
+	 * `'serial'` (any case) stays serial; everything else is `'episodic'`.
+	 *
+	 * @param mixed $value Raw input.
+	 * @return string
+	 */
+	public static function sanitize_show_type( $value ) {
+		return is_string( $value ) && 'serial' === strtolower( $value ) ? 'serial' : 'episodic';
+	}
+
+	/**
+	 * Stored show type, sanitized on read because Sync writes on shadow blogs
+	 * never hit the registered `sanitize_callback`.
+	 *
+	 * @return string
+	 */
+	public static function show_type(): string {
+		return self::sanitize_show_type( get_option( 'podcasting_show_type', 'episodic' ) );
 	}
 
 	/**

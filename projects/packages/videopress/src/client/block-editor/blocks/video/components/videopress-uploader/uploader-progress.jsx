@@ -15,7 +15,7 @@ import { filesize } from 'filesize';
 import useMetaUpdate from '../../../../../hooks/use-meta-update.js';
 import usePosterImage from '../../../../../hooks/use-poster-image.js';
 import usePosterUpload from '../../../../../hooks/use-poster-upload.js';
-import { removeFileNameExtension } from '../../../../../lib/url';
+import { getGuidPathSegment, removeFileNameExtension } from '../../../../../lib/url';
 import { PlaceholderWrapper } from '../../edit';
 import UploadingEditor from './uploader-editor.jsx';
 
@@ -69,11 +69,12 @@ const usePosterAndTitleUpdate = ( { setAttributes, videoData, onDone } ) => {
 
 	const getPosterImage = () => {
 		return new Promise( ( resolve, reject ) => {
+			const guidSegment = getGuidPathSegment( guid );
 			videoPressGetPoster( guid )
 				.then( response => resolve( response ) )
 				.catch( () => {
 					apiFetch( {
-						path: `/videos/${ guid }/poster`,
+						path: `/videos/${ guidSegment }/poster`,
 						apiNamespace: 'rest/v1.1',
 						global: true,
 						method: 'GET',
@@ -111,13 +112,14 @@ const usePosterAndTitleUpdate = ( { setAttributes, videoData, onDone } ) => {
 
 	const sendUpdatePoster = data => {
 		return new Promise( ( resolve, reject ) => {
+			const guidSegment = getGuidPathSegment( guid );
 			videoPressUploadPoster( data )
 				.then( result => {
 					updatePoster( result ).then( resolve );
 				} )
 				.catch( () => {
 					apiFetch( {
-						path: `/videos/${ guid }/poster`,
+						path: `/videos/${ guidSegment }/poster`,
 						apiNamespace: 'rest/v1.1',
 						method: 'POST',
 						global: true,

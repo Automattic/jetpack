@@ -127,7 +127,7 @@ export function usePayPalResource( {
 	}, [ isConnected, isApiManaged, resourceId, clientId, setAttributes ] );
 
 	/**
-	 * Request delete confirmation via ConfirmDialog.
+	 * Request delete confirmation via DeleteLinkDialog.
 	 * Actual deletion runs in executeDeleteButton().
 	 */
 	const handleDeleteButton = useCallback( () => {
@@ -139,28 +139,15 @@ export function usePayPalResource( {
 
 	/**
 	 * Execute the button deletion after the user confirms.
+	 *
+	 * @return {Promise<boolean>} Whether the link is gone, including when PayPal had already deleted it.
 	 */
 	const executeDeleteButton = useCallback( () => {
 		setShowDeleteConfirm( false );
 		setIsBusy( true );
 
-		deleteExistingLink( resourceId )
-			.then( deleted => {
-				// Also true when PayPal had already deleted the link.
-				if ( deleted ) {
-					setAttributes( {
-						isApiManaged: false,
-						resourceId: undefined,
-						paymentLink: undefined,
-						scriptSrc: undefined,
-						integrationMode: undefined,
-					} );
-				}
-			} )
-			.finally( () => {
-				setIsBusy( false );
-			} );
-	}, [ resourceId, setAttributes, setShowDeleteConfirm ] );
+		return deleteExistingLink( resourceId ).finally( () => setIsBusy( false ) );
+	}, [ resourceId, setShowDeleteConfirm ] );
 
 	return {
 		resource,

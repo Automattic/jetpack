@@ -1,14 +1,16 @@
 import { getRedirectUrl } from '@automattic/jetpack-components';
 import { useCallback } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, _x } from '@wordpress/i18n';
 import { connect } from 'react-redux';
 import Card from 'components/card';
 import QuerySite from 'components/data/query-site';
+import PointerCard from 'components/pointer-card';
 import SettingsCard from 'components/settings-card';
 import SettingsGroup from 'components/settings-group';
 import { getSupportUrl, openWpcomSupportDoc } from 'components/support-link';
 import analytics from 'lib/analytics';
 import { FEATURE_SIMPLE_PAYMENTS_JETPACK } from 'lib/plans/constants';
+import { getAdsSettingsUrl, getMonetizePaymentsUrl, isMovedOut } from 'lib/settings-consolidation';
 import {
 	hasConnectedOwner as hasConnectedOwnerSelector,
 	isOfflineMode,
@@ -86,7 +88,7 @@ export function EarnFeatureButton( props ) {
  * @param {object} props - Component props.
  * @return {import('react').Component} Earn settings component.
  */
-function Earn( props ) {
+export function Earn( props ) {
 	const {
 		active,
 		hasConnectedOwner,
@@ -102,12 +104,20 @@ function Earn( props ) {
 		return null;
 	}
 
-	const foundAds = isModuleFound( 'wordads' ),
-		foundEarnBlocks = isModuleFound( 'earn' );
+	// Once the Ads settings have a new home, only a search shows their pointer here.
+	const adsSettingsUrl = getAdsSettingsUrl(),
+		foundAds = isModuleFound( 'wordads' ) && ( ! adsSettingsUrl || Boolean( searchTerm ) ),
+		foundEarnBlocks = ! isMovedOut( 'earn' ) && isModuleFound( 'earn' );
 
 	if ( ! foundAds && ! foundEarnBlocks ) {
 		return null;
 	}
+
+	const paymentsUrl =
+		getMonetizePaymentsUrl() ||
+		getRedirectUrl( 'wpcom-earn-payments', {
+			site: blogID ?? siteRawUrl,
+		} );
 
 	const paymentBlocks = () => {
 		if ( isOffline ) {
@@ -139,9 +149,7 @@ function Earn( props ) {
 					title={ __( 'Collect payments', 'jetpack' ) }
 					supportLink={ getRedirectUrl( 'jetpack-support-jetpack-blocks-payments-block' ) }
 					wpcomSupportLink="https://wordpress.com/support/wordpress-editor/blocks/payments/"
-					infoLink={ getRedirectUrl( 'wpcom-earn-payments', {
-						site: blogID ?? siteRawUrl,
-					} ) }
+					infoLink={ paymentsUrl }
 					infoDescription={ __(
 						'Let visitors pay for digital goods and services or make quick, pre-set donations by enabling the Payment Button block.',
 						'jetpack'
@@ -154,9 +162,7 @@ function Earn( props ) {
 					title={ __( 'Accept donations and tips', 'jetpack' ) }
 					supportLink={ getRedirectUrl( 'jetpack-support-jetpack-blocks-donations-block' ) }
 					wpcomSupportLink="https://wordpress.com/support/wordpress-editor/blocks/donations/"
-					infoLink={ getRedirectUrl( 'wpcom-earn-payments', {
-						site: blogID ?? siteRawUrl,
-					} ) }
+					infoLink={ paymentsUrl }
 					infoDescription={ __(
 						'Accept one-time and recurring donations by enabling the Donations Form block.',
 						'jetpack'
@@ -186,16 +192,17 @@ function Earn( props ) {
 		<div>
 			<QuerySite />
 			<h1 className="screen-reader-text">{ __( 'Jetpack Earn Settings', 'jetpack' ) }</h1>
-			<h2 className="jp-settings__section-title">
-				{ searchTerm
-					? __( 'Earn', 'jetpack' )
-					: __(
-							'Explore tools to earn money with your site.',
-							'jetpack',
-							/* dummy arg to avoid bad minification */ 0
-						) }
-			</h2>
-			{ foundAds && (
+			{ searchTerm && <h2 className="jp-settings__section-title">{ __( 'Earn', 'jetpack' ) }</h2> }
+			{ foundAds && adsSettingsUrl && (
+				<PointerCard
+					header={ _x( 'Ads', 'Ads header', 'jetpack' ) }
+					href={ adsSettingsUrl }
+					linkText={ __( 'Open Ads settings', 'jetpack' ) }
+				>
+					{ __( 'Your ads settings are on the Monetize page.', 'jetpack' ) }
+				</PointerCard>
+			) }
+			{ foundAds && ! adsSettingsUrl && (
 				<Ads
 					{ ...props }
 					configureUrl={ getRedirectUrl( 'calypso-stats-ads-day', {

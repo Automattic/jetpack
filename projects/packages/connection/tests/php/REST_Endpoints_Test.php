@@ -309,6 +309,7 @@ class REST_Endpoints_Test extends TestCase {
 
 			$this->assertFalse( $data['isActive'] );
 			$this->assertFalse( $data['isRegistered'] );
+			$this->assertFalse( $data['isInSafeMode'] );
 			$this->assertTrue( $data['offlineMode']['isActive'] );
 		} finally {
 			remove_filter( 'jetpack_offline_mode', '__return_true' );
@@ -1004,6 +1005,7 @@ class REST_Endpoints_Test extends TestCase {
 		$this->assertArrayHasKey( 'login', $candidates[0] );
 		$this->assertArrayHasKey( 'displayName', $candidates[0] );
 		$this->assertArrayHasKey( 'email', $candidates[0] );
+		$this->assertArrayHasKey( 'avatar', $candidates[0] );
 	}
 
 	/**
@@ -1628,6 +1630,8 @@ class REST_Endpoints_Test extends TestCase {
 				'isMaster'              => false,
 				'username'              => $user->user_login,
 				'id'                    => $user->ID,
+				'displayName'           => $user->display_name,
+				'email'                 => $user->user_email,
 				'blogId'                => false,
 				'wpcomUser'             => array(
 					'avatar' => false,
@@ -1675,6 +1679,8 @@ class REST_Endpoints_Test extends TestCase {
 				'isMaster'              => false,
 				'username'              => $user->user_login,
 				'id'                    => $user->ID,
+				'displayName'           => $user->display_name,
+				'email'                 => $user->user_email,
 				'blogId'                => self::BLOG_ID,
 				'wpcomUser'             => array(
 					'avatar' => false,
@@ -1731,6 +1737,8 @@ class REST_Endpoints_Test extends TestCase {
 				'isMaster'              => true,
 				'username'              => $user->user_login,
 				'id'                    => $user->ID,
+				'displayName'           => $user->display_name,
+				'email'                 => $user->user_email,
 				'blogId'                => self::BLOG_ID,
 				'wpcomUser'             => $dummy_wpcom_user_data,
 				'permissions'           => array(
@@ -2333,9 +2341,10 @@ class REST_Endpoints_Test extends TestCase {
 			'headers'  => new CaseInsensitiveDictionary( array( 'content-type' => 'application/json' ) ),
 			'body'     => wp_json_encode(
 				array(
-					'access_token' => 'mock.token',
-					'token_type'   => 'X_JETPACK',
-					'scope'        => ( new Manager() )->sign_role( 'administrator' ),
+					'access_token'     => 'mock.token',
+					'token_type'       => 'X_JETPACK',
+					'scope'            => ( new Manager() )->sign_role( 'administrator' ),
+					'connection_owner' => true,
 				),
 				JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
 			),
@@ -2628,31 +2637,15 @@ class REST_Endpoints_Test extends TestCase {
 
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 
-		$_GET['_for']      = 'jetpack';
-		$_GET['token']     = $token;
-		$_GET['timestamp'] = $timestamp;
-		$_GET['nonce']     = $nonce;
-		$_GET['body-hash'] = $body_hash;
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					$data  = array(
-						$token,
-						$timestamp,
-						$nonce,
-						$body_hash,
-						'POST',
-						'anything.example',
-						'80',
-						'',
-					)
-				) . "\n",
-				'blogtoken',
-				true
-			)
-		);
+		$_GET['_for']            = 'jetpack';
+		$_GET['token']           = $token;
+		$_GET['timestamp']       = $timestamp;
+		$_GET['nonce']           = $nonce;
+		$_GET['body-hash']       = $body_hash;
+		$_SERVER['HTTP_HOST']    = 'anything.example';
+		$_SERVER['REQUEST_URI']  = '/?' . http_build_query( array_diff_key( $_GET, array( 'signature' => true ) ) );
+		$_GET['signature']       = ( new \Jetpack_Signature( strtok( $_GET['token'], ':' ) . '.blogtoken', 0 ) )->sign_request( $_GET['token'], (int) $_GET['timestamp'], $_GET['nonce'], $_GET['body-hash'], 'POST', 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'], null, false );
+		$_SERVER['REQUEST_URI'] .= '&signature=' . rawurlencode( $_GET['signature'] );
 
 		Connection_Rest_Authentication::init()->wp_rest_authenticate( false );
 	}

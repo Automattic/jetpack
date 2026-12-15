@@ -13,7 +13,6 @@
 
 namespace Automattic\Jetpack\SEO;
 
-use Jetpack_SEO_Posts;
 use WP_Post;
 
 /**
@@ -45,8 +44,7 @@ class Post_Schema_Node {
 			return null;
 		}
 
-		// @phan-suppress-next-line PhanUndeclaredClassMethod -- Jetpack_SEO_Posts lives in plugins/jetpack; Schema_Builder::emit() guards on class_exists.
-		$override = Jetpack_SEO_Posts::get_post_schema_type( $post );
+		$override = Post_Seo::get_schema_type( $post );
 		$type     = '' !== $override ? $override : self::default_schema_for_post( $post );
 
 		switch ( $type ) {
@@ -61,15 +59,26 @@ class Post_Schema_Node {
 
 	/**
 	 * Default Schema type for a post when the user has not set an override:
-	 * Article for standard posts, none for pages, attachments, or custom types.
+	 * Article for standard posts and post types opted in through the filter.
 	 *
 	 * @param WP_Post $post The post.
 	 * @return string
 	 */
 	private static function default_schema_for_post( WP_Post $post ) {
-		// Only standard posts get Article schema by default; everything else
-		// (pages, attachments, custom post types) requires an explicit override.
-		return 'post' === $post->post_type ? 'article' : '';
+		$default = 'post' === $post->post_type ? 'article' : '';
+
+		/**
+		 * Filters the default schema type for a post without a saved override.
+		 * Return 'article' to emit Article schema. Other values emit no default schema.
+		 *
+		 * @since 0.14.0
+		 *
+		 * @param string  $default `article`, or '' for none.
+		 * @param WP_Post $post    The post.
+		 */
+		$type = apply_filters( 'jetpack_seo_default_schema_type', $default, $post );
+
+		return 'article' === $type ? 'article' : '';
 	}
 
 	/**
@@ -81,7 +90,7 @@ class Post_Schema_Node {
 	private static function build_article( WP_Post $post ) {
 		$node = array(
 			'@type'            => 'Article',
-			'headline'         => wp_strip_all_tags( get_the_title( $post ) ),
+			'headline'         => \WP_HTML_Decoder::decode_text_node( wp_strip_all_tags( get_the_title( $post ) ) ),
 			'datePublished'    => get_post_time( 'c', true, $post ),
 			'dateModified'     => get_post_modified_time( 'c', true, $post ),
 			'mainEntityOfPage' => array(
@@ -95,12 +104,12 @@ class Post_Schema_Node {
 			$node['image'] = $image;
 		}
 
-		// @phan-suppress-next-line PhanUndeclaredClassMethod -- Jetpack_SEO_Posts lives in plugins/jetpack; Schema_Builder::emit() guards on class_exists.
-		$description = Jetpack_SEO_Posts::get_post_description( $post );
+		$description = Post_Seo::get_description( $post );
 		if ( $description ) {
-			// Cap it: get_post_description() falls back to full post_content, which
-			// would otherwise dump the whole body into the markup.
-			$node['description'] = wp_trim_words( wp_strip_all_tags( $description ), self::DESCRIPTION_MAX_WORDS, '' );
+			// Cap it: get_description() falls back to full post_content, which
+			// would otherwise dump the whole body into the markup. Decode last, or
+			// wp_trim_words() would strip decoded text such as "<div>".
+			$node['description'] = \WP_HTML_Decoder::decode_text_node( wp_trim_words( wp_strip_all_tags( $description ), self::DESCRIPTION_MAX_WORDS, '' ) );
 		}
 
 		return $node;
@@ -129,7 +138,7 @@ class Post_Schema_Node {
 			if ( 'core/details' !== ( $block['blockName'] ?? '' ) ) {
 				continue;
 			}
-			$question = trim( html_entity_decode( wp_strip_all_tags( (string) ( $block['innerHTML'] ?? '' ) ), ENT_QUOTES, 'UTF-8' ) );
+			$question = trim( \WP_HTML_Decoder::decode_text_node( wp_strip_all_tags( (string) ( $block['innerHTML'] ?? '' ) ) ) );
 
 			// Render only the inner blocks for the answer. Rendering the whole
 			// core/details block would re-include the <summary> (the question).
@@ -137,7 +146,7 @@ class Post_Schema_Node {
 			foreach ( $block['innerBlocks'] ?? array() as $inner_block ) {
 				$answer_html .= render_block( $inner_block );
 			}
-			$answer = trim( html_entity_decode( wp_strip_all_tags( $answer_html ), ENT_QUOTES, 'UTF-8' ) );
+			$answer = trim( \WP_HTML_Decoder::decode_text_node( wp_strip_all_tags( $answer_html ) ) );
 			if ( '' === $question || '' === $answer ) {
 				continue;
 			}

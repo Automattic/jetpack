@@ -21,8 +21,10 @@ require_once dirname( __DIR__, 2 ) . '/lib/Jetpack_REST_TestCase.php';
  * Class WPCOM_REST_API_V2_Endpoint_AI_Test
  *
  * @covers \WPCOM_REST_API_V2_Endpoint_AI
+ * @covers \Jetpack_AI_Helper
  */
 #[CoversClass( WPCOM_REST_API_V2_Endpoint_AI::class )]
+#[CoversClass( Jetpack_AI_Helper::class )]
 class WPCOM_REST_API_V2_Endpoint_AI_Test extends Jetpack_REST_TestCase {
 
 	use \Activates_Ai_Module;
@@ -155,6 +157,20 @@ class WPCOM_REST_API_V2_Endpoint_AI_Test extends Jetpack_REST_TestCase {
 
 		$this->assertSame( 400, $response->get_status() );
 		$this->assertSame( 'invalid_ask_response', $response->get_data()['code'] );
+	}
+
+	/**
+	 * A user without a WordPress.com connection gets a 403 with a specific code, not a 500.
+	 */
+	public function test_ai_assistant_feature_returns_403_for_user_without_connection() {
+		$this->simulate_connection();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+
+		$this->register_routes_on_fresh_server();
+		$response = $this->server->dispatch( new WP_REST_Request( 'GET', self::BASIC_ROUTE ) );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'jetpack_ai_user_not_connected', $response->get_data()['code'] );
 	}
 
 	/**
