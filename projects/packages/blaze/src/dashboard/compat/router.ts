@@ -131,7 +131,7 @@ page.redirect = ( path: string ) => {
 	sync();
 };
 page.replace = page.redirect;
-page.show = page.redirect;
+page.show = page;
 page.back = () => window.history.back();
 
 /**
