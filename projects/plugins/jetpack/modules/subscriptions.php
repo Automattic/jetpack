@@ -347,6 +347,13 @@ class Jetpack_Subscriptions {
 		return $flags;
 	}
 
+	/**
+	 * Resolve newsletter access when paywall rules are enabled.
+	 *
+	 * @param WP_Post $post    Post to check.
+	 * @param bool    $refresh Clear cached access after saving terms and metadata.
+	 * @return array|null Resolved access, or null for other post types or a disabled feature.
+	 */
 	private function get_newsletter_access( $post, $refresh = false ) {
 		if ( 'post' !== $post->post_type ) {
 			return null;
