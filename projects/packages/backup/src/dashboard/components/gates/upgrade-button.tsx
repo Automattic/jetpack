@@ -1,7 +1,7 @@
 import getRedirectUrl from '@automattic/jetpack-components/tools/jp-redirect';
 import { useCallback } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { LinkButton } from '@wordpress/ui';
+import { ButtonLink } from '@wordpress/ui';
 import { useAnalytics } from '../../hooks/use-analytics';
 import { useSiteSuffix } from '../../hooks/use-connection';
 
@@ -24,7 +24,7 @@ export default function UpgradeButton() {
 	const upgradeUrl = getRedirectUrl( 'backup-plugin-upgrade-10gb', site ? { site } : {} );
 
 	const recordClick = useCallback( () => {
-		// Same name and payload legacy records from `no-backup-capabilities.jsx`.
+		// Keeps the event name and payload the legacy dashboard recorded.
 		analytics.tracks.recordEvent(
 			'jetpack_backup_plugin_upgrade_click',
 			site ? { site } : undefined
@@ -32,8 +32,8 @@ export default function UpgradeButton() {
 	}, [ analytics, site ] );
 
 	return (
-		<LinkButton variant="solid" tone="brand" href={ upgradeUrl } onClick={ recordClick }>
+		<ButtonLink variant="solid" tone="brand" href={ upgradeUrl } onClick={ recordClick }>
 			{ __( 'Get VaultPress Backup', 'jetpack-backup-pkg' ) }
-		</LinkButton>
+		</ButtonLink>
 	);
 }

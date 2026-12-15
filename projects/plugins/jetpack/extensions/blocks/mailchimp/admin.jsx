@@ -2,7 +2,7 @@ import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useState } from '@wordpress/element';
 import { addFilter } from '@wordpress/hooks';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import './admin.scss';
 
@@ -13,6 +13,7 @@ const MailchimpSettings = ( { isConnected } ) => {
 	const [ saveError, setSaveError ] = useState( '' );
 	const [ isSaving, setIsSaving ] = useState( false );
 	const [ isSaved, setIsSaved ] = useState( false );
+	const [ subscribeFailure, setSubscribeFailure ] = useState( null );
 
 	useEffect( () => {
 		if ( ! isConnected ) {
@@ -20,6 +21,7 @@ const MailchimpSettings = ( { isConnected } ) => {
 		}
 		setIsLoading( true );
 		apiFetch( { path: '/wpcom/v2/mailchimp/settings', method: 'GET' } ).then( response => {
+			setSubscribeFailure( response.subscribe_failure ?? null );
 			if ( ! response.audiences ) {
 				return;
 			}
@@ -55,7 +57,11 @@ const MailchimpSettings = ( { isConnected } ) => {
 			method: 'POST',
 			data: { follower_list_id: audience },
 		} )
-			.then( () => setIsSaved( true ) )
+			.then( () => {
+				setIsSaved( true );
+				// Saving the settings clears the failure on WordPress.com.
+				setSubscribeFailure( null );
+			} )
 			.catch( error => {
 				const message = error?.message || __( 'Settings save failed.', 'jetpack' );
 				setSelectedAudience( previousAudience );
@@ -67,6 +73,25 @@ const MailchimpSettings = ( { isConnected } ) => {
 
 	return (
 		<div className="jetpack-mailchimp-settings">
+			{ subscribeFailure && (
+				<div className="notice notice-warning inline">
+					<p>
+						{ __(
+							"Visitors can't sign up through your Mailchimp blocks right now. To fix it, choose your audience again, or disconnect and reconnect Mailchimp.",
+							'jetpack'
+						) }
+					</p>
+					{ subscribeFailure.message && (
+						<p>
+							{ sprintf(
+								/* translators: %s is the error message from Mailchimp, in English. */
+								__( 'Error: %s', 'jetpack' ),
+								subscribeFailure.message
+							) }
+						</p>
+					) }
+				</div>
+			) }
 			<label htmlFor="jetpack-mailchimp-audience">
 				{ __( 'Audience that your visitors can subscribe to:', 'jetpack' ) }
 				<select

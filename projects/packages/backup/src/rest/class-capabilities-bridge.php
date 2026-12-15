@@ -5,8 +5,9 @@
  * @package automattic/jetpack-backup-plugin
  */
 
-namespace Automattic\Jetpack\Backup\V0005\REST;
+namespace Automattic\Jetpack\Backup\V0006\REST;
 
+use Automattic\Jetpack\Backup\V0006\Jetpack_Backup;
 use Automattic\Jetpack\Connection\Client;
 use WP_Error;
 use WP_REST_Server;
@@ -41,8 +42,7 @@ class Capabilities_Bridge {
 	 * Proxy `/sites/{id}/rewind/capabilities` (v2, as_user) and project
 	 * the response into the shape the React layer expects.
 	 *
-	 * This is the same endpoint the legacy `/jetpack/v4/backup-capabilities`
-	 * route hits — it returns a flat `{ capabilities: [...] }` envelope.
+	 * This endpoint returns a flat `{ capabilities: [...] }` envelope.
 	 * The earlier `/rewind?force=wpcom` variant returns site *state*, not
 	 * a capabilities list, and on some plan shapes (e.g. Jetpack Complete)
 	 * the `capabilities` key is missing entirely, which produced a false
@@ -54,6 +54,11 @@ class Capabilities_Bridge {
 		$blog_id = Rest_Controller::get_blog_id_or_error();
 		if ( is_wp_error( $blog_id ) ) {
 			return $blog_id;
+		}
+
+		$cached = get_transient( Jetpack_Backup::CAPABILITIES_TRANSIENT );
+		if ( is_array( $cached ) ) {
+			return rest_ensure_response( $cached );
 		}
 
 		$response = Client::wpcom_json_api_request_as_user(
@@ -125,12 +130,16 @@ class Capabilities_Bridge {
 		}
 
 		$capabilities = $body['capabilities'];
-
-		return rest_ensure_response(
-			array(
-				'hasBackupPlan' => in_array( 'backup', $capabilities, true ),
-				'hasScan'       => in_array( 'scan', $capabilities, true ),
-			)
+		$projected    = array(
+			'hasBackupPlan' => in_array( 'backup', $capabilities, true ),
+			'hasScan'       => in_array( 'scan', $capabilities, true ),
 		);
+
+		// A "no plan" answer is not kept: a reader back from buying one must not meet the upsell again.
+		if ( $projected['hasBackupPlan'] ) {
+			set_transient( Jetpack_Backup::CAPABILITIES_TRANSIENT, $projected, Jetpack_Backup::REWIND_READ_CACHE_TTL );
+		}
+
+		return rest_ensure_response( $projected );
 	}
 }

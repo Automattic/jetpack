@@ -1,71 +1,27 @@
-import { useCallback } from '@wordpress/element';
+import { useCallback, useLayoutEffect, useRef } from '@wordpress/element';
 import { __, _x } from '@wordpress/i18n';
-import { info } from '@wordpress/icons';
 import { useNavigate } from '@wordpress/route';
-import { Icon, Popover, Tabs, VisuallyHidden } from '@wordpress/ui';
-import { isGated } from '../data/is-gated';
+import { Tabs } from '@wordpress/ui';
 import type { ReactNode } from 'react';
 
-export type SeoTab = 'overview' | 'settings' | 'content' | 'ai';
+export type SeoTab = 'overview' | 'settings' | 'content' | 'geo';
 
 // Each tab is its own wp-build route; selecting one navigates there. Overview is
 // the default route, so it lives at the bare page URL (`/`).
-const ROUTE_BY_TAB: Record< SeoTab, string > = {
+export const ROUTE_BY_TAB: Record< SeoTab, string > = {
 	overview: '/',
 	settings: '/settings',
 	content: '/content',
-	ai: '/ai',
+	geo: '/geo',
 };
 
-const geoInfotipLabel = __( 'What is GEO?', 'jetpack-seo' );
-
-/**
- * An "infotip" explaining the GEO acronym, sat beside the GEO tab.
- *
- * A `Popover` with `openOnHover` rather than a `Tooltip`, following the design
- * system's own guidance: tooltip popups aren't exposed to assistive technologies
- * (only the trigger's accessible name is) and are disabled outright on touch
- * devices, so a tooltip would show this to sighted mouse users only. A popover
- * opens on hover, click and tap, and its content is announced.
- *
- * It renders *after* `Tabs.List` rather than inside it. `Tabs.Tab` is a
- * `<button>`, so nesting the trigger in the GEO tab would put a button inside a
- * button — invalid, and it would break the list's arrow-key navigation. A
- * non-tab child of the `tablist` has the same problem. Sitting outside the list
- * still reads as belonging to the GEO tab because **GEO is the last tab**; a tab
- * added after it would need this moved (or promoted to a per-tab affordance).
- *
- * @return The GEO infotip.
- */
-const GeoInfotip = () => (
-	<Popover.Root>
-		<Popover.Trigger
-			openOnHover
-			delay={ 200 }
-			closeDelay={ 200 }
-			aria-label={ geoInfotipLabel }
-			className="jetpack-seo-tabs-strip__infotip"
-		>
-			<Icon icon={ info } size={ 20 } />
-		</Popover.Trigger>
-		<Popover.Popup className="jetpack-seo-tabs-strip__infotip-popup">
-			<Popover.Arrow />
-			<VisuallyHidden render={ <Popover.Title /> }>{ geoInfotipLabel }</VisuallyHidden>
-			<Popover.Description>
-				{ __(
-					'GEO stands for generative engine optimization. These settings control how AI sees and uses your site.',
-					'jetpack-seo'
-				) }
-			</Popover.Description>
-		</Popover.Popup>
-	</Popover.Root>
-);
+const isSeoTab = ( value: string | null ): value is SeoTab =>
+	value !== null && Object.hasOwn( ROUTE_BY_TAB, value );
 
 /**
  * The SEO dashboard's top navigation — a `@wordpress/ui` tab bar that drives
- * route-based navigation (no `Tabs.Panel`; each tab's content is its route's
- * stage). The active tab is supplied by the current route's stage rather than
- * derived from the URL, mirroring the Jetpack Forms dashboard.
+ * route-based navigation. Every tab has an associated panel, with only the active
+ * route content mounted.
  *
  * The route's content is rendered as `children` INSIDE `Tabs.Root`, so the
  * sticky tab strip's containing block spans the full page height and stays
@@ -75,20 +31,78 @@ const GeoInfotip = () => (
  *
  * @param props          - Component props.
  * @param props.active   - The tab for the currently rendered route.
+ * @param props.showTabs - Whether to show the tab strip (default true).
  * @param props.children - The route's content, rendered inside `Tabs.Root`.
  * @return The dashboard tab navigation wrapping the route content.
  */
-const DashboardNav = ( { active, children }: { active: SeoTab; children: ReactNode } ) => {
+const DashboardNav = ( {
+	active,
+	showTabs = true,
+	children,
+}: {
+	active: SeoTab;
+	showTabs?: boolean;
+	children: ReactNode;
+} ) => {
 	const navigate = useNavigate();
+	const rootRef = useRef< HTMLDivElement >( null );
 
-	// On plan-gated sites (below-Premium WordPress.com) the Content and GEO tabs are
-	// paid features, so only Overview + Settings show. Their routes also redirect to
-	// Overview if reached directly (see the route stages).
-	const gated = isGated();
+	useLayoutEffect( () => {
+		const root = rootRef.current;
+		if ( ! root ) {
+			return;
+		}
+		const ownerDocument = root.ownerDocument;
+		const body = ownerDocument.body;
+		// Each route mounts its own nav, so the focus handoff lives on the body.
+		const previousFocus = body.dataset.jetpackSeoTabFocus;
+		delete body.dataset.jetpackSeoTabFocus;
+		let focusFrame = 0;
+		const focusAtMount = ownerDocument.activeElement;
+		if ( previousFocus ) {
+			const selectedTab = root.querySelector< HTMLElement >( '[role="tab"][aria-selected="true"]' );
+			// DataViews can focus its filter toggle while the Content route mounts.
+			if (
+				( selectedTab?.id === previousFocus ||
+					( isSeoTab( previousFocus ) && previousFocus !== active ) ) &&
+				( focusAtMount === body || root.contains( focusAtMount ) )
+			) {
+				// Let the tabs register their keyboard order before moving focus.
+				focusFrame = requestAnimationFrame( () => {
+					focusFrame = 0;
+					if (
+						ownerDocument.activeElement === focusAtMount ||
+						ownerDocument.activeElement === body
+					) {
+						selectedTab?.focus();
+					}
+				} );
+			}
+		}
+
+		return () => {
+			if ( focusFrame ) {
+				cancelAnimationFrame( focusFrame );
+				if ( previousFocus && ownerDocument.activeElement === body ) {
+					body.dataset.jetpackSeoTabFocus = previousFocus;
+				}
+			}
+			const focused = ownerDocument.activeElement;
+			if ( ! focused || ! root.contains( focused ) ) {
+				return;
+			}
+			if ( focused.getAttribute( 'role' ) === 'tab' ) {
+				body.dataset.jetpackSeoTabFocus = focused.id;
+			} else if ( focused.matches( ':focus-visible' ) ) {
+				// Keyboard actions such as the coverage rings can switch tabs from inside a panel.
+				body.dataset.jetpackSeoTabFocus = active;
+			}
+		};
+	}, [ active ] );
 
 	const onTabChange = useCallback(
 		( next: string | null ) => {
-			if ( next === 'overview' || next === 'settings' || next === 'content' || next === 'ai' ) {
+			if ( isSeoTab( next ) ) {
 				navigate( { href: ROUTE_BY_TAB[ next ] } );
 			}
 		},
@@ -96,26 +110,48 @@ const DashboardNav = ( { active, children }: { active: SeoTab; children: ReactNo
 	);
 
 	return (
-		<Tabs.Root className="jetpack-seo-tabs" value={ active } onValueChange={ onTabChange }>
-			<div className="jp-admin-page-tabs jp-admin-page-tabs--minimal jetpack-seo-tabs-strip">
-				<Tabs.List variant="minimal">
-					<Tabs.Tab value="overview">{ __( 'Overview', 'jetpack-seo' ) }</Tabs.Tab>
-					<Tabs.Tab value="settings">{ __( 'Settings', 'jetpack-seo' ) }</Tabs.Tab>
-					{ ! gated && <Tabs.Tab value="content">{ __( 'Content', 'jetpack-seo' ) }</Tabs.Tab> }
-					{ ! gated && (
-						<Tabs.Tab value="ai">
-							{ _x(
-								'GEO',
-								'Generative Engine Optimization; the SEO dashboard tab label',
-								'jetpack-seo'
-							) }
-						</Tabs.Tab>
-					) }
+		<Tabs.Root
+			ref={ rootRef }
+			className="jetpack-seo-tabs"
+			value={ active }
+			onValueChange={ onTabChange }
+		>
+			{ /* Keep the tabs mounted to label their panels. */ }
+			<div
+				className={ showTabs ? 'jp-admin-page-tabs jp-admin-page-tabs--minimal' : undefined }
+				hidden={ ! showTabs }
+			>
+				<Tabs.List variant="minimal" aria-label={ __( 'SEO sections', 'jetpack-seo' ) }>
+					<Tabs.Tab id="jetpack-seo-tab-overview" value="overview">
+						{ __( 'Overview', 'jetpack-seo' ) }
+					</Tabs.Tab>
+					<Tabs.Tab id="jetpack-seo-tab-content" value="content">
+						{ __( 'Content', 'jetpack-seo' ) }
+					</Tabs.Tab>
+					<Tabs.Tab id="jetpack-seo-tab-geo" value="geo">
+						{ _x(
+							'GEO',
+							'Generative Engine Optimization; the SEO dashboard tab label',
+							'jetpack-seo'
+						) }
+					</Tabs.Tab>
+					<Tabs.Tab id="jetpack-seo-tab-settings" value="settings">
+						{ __( 'Settings', 'jetpack-seo' ) }
+					</Tabs.Tab>
 				</Tabs.List>
-				{ /* Same gate as the tab it explains — no orphaned icon on gated sites. */ }
-				{ ! gated && <GeoInfotip /> }
 			</div>
-			{ children }
+			{ ( Object.keys( ROUTE_BY_TAB ) as SeoTab[] ).map( tab => (
+				<Tabs.Panel
+					key={ tab }
+					value={ tab }
+					keepMounted
+					// Every panel starts with focusable content, so the panel is not a tab stop.
+					tabIndex={ -1 }
+					className="jetpack-seo-tab-panel"
+				>
+					{ active === tab && children }
+				</Tabs.Panel>
+			) ) }
 		</Tabs.Root>
 	);
 };

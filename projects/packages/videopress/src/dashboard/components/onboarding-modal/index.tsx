@@ -3,7 +3,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { Icon, cloudUpload, share, video } from '@wordpress/icons';
 import { useNavigate, useSearch } from '@wordpress/route';
 import { ThemeProvider } from '@wordpress/theme';
-import { Button, Dialog, LinkButton, Text } from '@wordpress/ui';
+import { Button, Dialog, ButtonLink, Text } from '@wordpress/ui';
 // The dismissal flag lives with the other first-run storage helpers so the
 // redirect and the modal can't drift onto different keys.
 import {
@@ -238,11 +238,10 @@ const VALUE_CARDS: ValueCard[] = [
  */
 export default function OnboardingModal(): ReactElement | null {
 	const [ isDismissed, setIsDismissed ] = useState( () => hasSeenOnboarding() );
-	const { videoPressCount, localCount, isSettled } = useOnboardingCounts();
 	// Observer instance, like `useFreeTier`'s: the queue lives in a shared
 	// window-scoped store, so reading it here starts nothing and owns nothing.
 	const { uploadQueue } = useUpload();
-	const intakeFiles = useUploadIntake();
+	const intakeFiles = useUploadIntake( 'onboarding_intake' );
 	const { isFree, isUnlimited } = useFreeTier();
 	const navigate = useNavigate();
 	const search = useSearch( { strict: false } ) as Record< string, unknown >;
@@ -263,6 +262,10 @@ export default function OnboardingModal(): ReactElement | null {
 	// of the same load and owns visibility — see the two flags above.
 	const [ isPreview ] = useState( () => consumeWelcomeParam( search?.welcome === '1' ) );
 	const [ isWelcomeSession ] = useState( isWelcomeLoad );
+	// The local count only labels a button, so skip it when `isOpen` below cannot come true.
+	const { videoPressCount, localCount, isSettled } = useOnboardingCounts( {
+		includeLocal: ! isDismissed && ( isWelcomeSession || ! hasPublishedVideo() ),
+	} );
 
 	// The stored flag was already cleared at consume time (see
 	// consumeWelcomeParam); this only fixes up the in-memory copy, which the
@@ -411,7 +414,7 @@ export default function OnboardingModal(): ReactElement | null {
 					 * affordance still positions against the band itself.
 					 */ }
 					<BandTheme>
-						<Dialog.CloseIcon
+						<Dialog.CloseIconButton
 							className="vp-onboarding-modal__close"
 							label={ __( 'Close', 'jetpack-videopress-pkg' ) }
 						/>
@@ -485,9 +488,9 @@ export default function OnboardingModal(): ReactElement | null {
 							) }
 						</Button>
 					) : (
-						<LinkButton variant="minimal" tone="neutral" href={ LEARN_MORE_URL } openInNewTab>
+						<ButtonLink variant="minimal" tone="neutral" href={ LEARN_MORE_URL } openInNewTab>
 							{ __( 'Learn more', 'jetpack-videopress-pkg' ) }
-						</LinkButton>
+						</ButtonLink>
 					) }
 					{ /*
 					 * Neutral solid to match the spec's dark primary; the DS

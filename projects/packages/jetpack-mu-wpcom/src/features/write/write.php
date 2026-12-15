@@ -19,7 +19,7 @@ use Automattic\Jetpack\Status\Host;
 
 if ( ! defined( 'WPCOM_WRITE_VERSION' ) ) {
 	// Use file modification time to bust CDN caches when files change.
-	define( 'WPCOM_WRITE_VERSION', (string) max( filemtime( __DIR__ . '/view.js' ), filemtime( __DIR__ . '/style.css' ), filemtime( __DIR__ . '/undo-history.js' ), filemtime( __DIR__ . '/image-format.js' ), filemtime( __DIR__ . '/text-helpers.js' ), filemtime( __DIR__ . '/quote-editing.js' ), filemtime( __DIR__ . '/post-publish-checklist.js' ), filemtime( __DIR__ . '/post-publish-checklist.css' ), filemtime( __DIR__ . '/post-publish-survey.js' ), filemtime( __DIR__ . '/post-publish-survey.css' ) ) );
+	define( 'WPCOM_WRITE_VERSION', (string) max( filemtime( __DIR__ . '/view.js' ), filemtime( __DIR__ . '/style.css' ), filemtime( __DIR__ . '/undo-history.js' ), filemtime( __DIR__ . '/image-format.js' ), filemtime( __DIR__ . '/text-helpers.js' ), filemtime( __DIR__ . '/quote-editing.js' ), filemtime( __DIR__ . '/block-serializer.js' ), filemtime( __DIR__ . '/post-publish-checklist.js' ), filemtime( __DIR__ . '/post-publish-checklist.css' ), filemtime( __DIR__ . '/post-publish-survey.js' ), filemtime( __DIR__ . '/post-publish-survey.css' ) ) );
 }
 
 if ( ! defined( 'WPCOM_WRITE_BLOCK_EDITOR_PREFERRED_COOKIE' ) ) {
@@ -205,6 +205,12 @@ add_action(
 			WPCOM_WRITE_VERSION
 		);
 		wp_register_script_module(
+			'wpcom-write/block-serializer',
+			wpcom_write_asset_url( 'block-serializer.js' ),
+			array(),
+			WPCOM_WRITE_VERSION
+		);
+		wp_register_script_module(
 			'wpcom-write/view',
 			wpcom_write_asset_url( 'view.js' ),
 			array(
@@ -213,6 +219,7 @@ add_action(
 				'wpcom-write/image-format',
 				'wpcom-write/text-helpers',
 				'wpcom-write/quote-editing',
+				'wpcom-write/block-serializer',
 			),
 			WPCOM_WRITE_VERSION
 		);
@@ -475,7 +482,7 @@ function wpcom_write_convert_video_embeds( $content ) {
  * Return the per-block-type attribute allowlist for Write.
  *
  * Attributes listed here are safe for Write to handle — either preserved by
- * convertToBlocks() in view.js or metadata that doesn't affect visible
+ * convertToBlocks() in block-serializer.js or metadata that doesn't affect visible
  * content.  Keep this in sync with convertToBlocks(); a PHPUnit test
  * cross-checks that both sides list the same block types.
  *
@@ -505,7 +512,7 @@ function wpcom_write_allowed_block_attrs() {
  * Detect whether a post contains features the Write editor cannot preserve.
  *
  * Uses parse_blocks() to inspect block types and attributes against an
- * allowlist derived from what convertToBlocks() in view.js can round-trip.
+ * allowlist derived from what convertToBlocks() in block-serializer.js can round-trip.
  * Any block type or attribute not in the allowlist will trigger a warning.
  *
  * @param string $content Raw post_content (block markup).
@@ -762,7 +769,7 @@ function wpcom_write_alignment_classes_to_inline( $html ) {
  *
  * Write edits colors as spans, saves colors as Gutenberg marks.
  * On load, marks are converted back to spans so foreColor can interact
- * with existing colors. normalizeColorMarkup() in view.js reverses this.
+ * with existing colors. normalizeColorMarkup() in block-serializer.js reverses this.
  *
  * @param string $html Rendered HTML content.
  * @return string HTML with inline-color marks replaced by color spans.
@@ -786,17 +793,54 @@ function wpcom_write_inline_color_marks_to_spans( $html ) {
 }
 
 /**
+ * Sanitize, balance, and strip Interactivity API directives from editor content.
+ *
+ * Filters HTML via wp_kses_post(), balances tags with the HTML5 processor (falling
+ * back to force_balance_tags()), and strips data-wp-* attributes before output.
+ *
+ * @since $$next-version$$
+ *
+ * @param string $html Rendered post content HTML (may include video placeholder comments).
+ * @return string Balanced, directive-free HTML safe to echo inside .bw-content-inner.
+ */
+function wpcom_write_sanitize_editor_content( $html ) {
+	$sanitized = wp_kses_post( $html );
+
+	if ( class_exists( 'WP_HTML_Processor' ) && method_exists( 'WP_HTML_Processor', 'normalize' ) ) {
+		$normalized = WP_HTML_Processor::normalize( $sanitized );
+		$sanitized  = $normalized ?? force_balance_tags( $sanitized );
+	} else {
+		$sanitized = force_balance_tags( $sanitized );
+	}
+
+	if ( class_exists( 'WP_HTML_Tag_Processor' ) ) {
+		$tags = new WP_HTML_Tag_Processor( $sanitized );
+		while ( $tags->next_tag() ) {
+			$attr_names = $tags->get_attribute_names_with_prefix( 'data-wp-' );
+			if ( is_array( $attr_names ) ) {
+				foreach ( $attr_names as $attr_name ) {
+					$tags->remove_attribute( $attr_name );
+				}
+			}
+		}
+		$sanitized = $tags->get_updated_html();
+	}
+
+	return $sanitized;
+}
+
+/**
  * Build the seed content for a post that answers a daily writing prompt.
  *
  * Write can't hold the jetpack/blogging-prompt block — it round-trips only a
  * fixed block vocabulary (see wpcom_write_allowed_block_attrs()), so the prompt
- * is seeded as a quote block. convertToBlocks() in view.js turns a top-level
+ * is seeded as a quote block. convertToBlocks() in block-serializer.js turns a top-level
  * <blockquote class="wp-block-quote"> back into a wp:quote block on save, and
  * preserves a <cite> as the quote's citation. When a responses link is
  * available it becomes the citation, so the published quote points readers at
  * the other answers — the one piece of the blogging-prompt block worth keeping.
  *
- * @since $$next-version$$
+ * @since 6.11.0
  *
  * @param string $prompt_text   The prompt text from the blogging-prompts endpoint.
  * @param string $citation_text Optional citation text (e.g. the responses link text).
@@ -1305,7 +1349,7 @@ function wpcom_write_template( $edit_title = '', $edit_content = '', $edit_post_
 				<?php echo 'publish' === $post_status ? 'hidden' : ''; ?>
 			><?php esc_html_e( 'Save draft', 'jetpack-mu-wpcom' ); ?></button>
 			<button
-				class="bw-btn bw-btn-publish"
+				class="bw-btn bw-btn-publish bw-topbar-publish"
 				data-wp-on--click="actions.publish"
 				data-wp-bind--disabled="state.isSaving"
 			><?php echo 'publish' === $post_status ? esc_html__( 'Update', 'jetpack-mu-wpcom' ) : esc_html__( 'Publish', 'jetpack-mu-wpcom' ); ?></button>
@@ -1329,13 +1373,13 @@ function wpcom_write_template( $edit_title = '', $edit_content = '', $edit_post_
 						<?php echo 'publish' === $post_status ? 'hidden' : ''; ?>
 					><?php esc_html_e( 'Save draft', 'jetpack-mu-wpcom' ); ?></button>
 					<button
-						class="bw-more-menu-item"
+						class="bw-more-menu-item bw-more-open-block-editor"
 						role="menuitem"
 						tabindex="-1"
 						data-wp-on--click="actions.openInBlockEditor"
 					><?php esc_html_e( 'Open in Block editor', 'jetpack-mu-wpcom' ); ?></button>
 					<button
-						class="bw-more-menu-item"
+						class="bw-more-menu-item bw-more-preview"
 						role="menuitem"
 						tabindex="-1"
 						data-wp-on--click="actions.previewPost"
@@ -1563,14 +1607,15 @@ function wpcom_write_template( $edit_title = '', $edit_content = '', $edit_post_
 				// existing colors.  Done before kses so the simpler span+hex
 				// format passes through without needing a custom kses filter.
 				$edit_content = wpcom_write_inline_color_marks_to_spans( $edit_content );
-				// Sanitize through wp_kses_post — video embed tokens (HTML comments)
+				// Sanitize through wp_kses_post, balance markup, and strip
+				// data-wp-* attributes — video embed tokens (HTML comments)
 				// pass through untouched, then we swap them for the real iframe HTML.
 				// This avoids the pre_kses filter that converts iframes to shortcodes.
-				$sanitized = wp_kses_post( $edit_content );
+				$sanitized = wpcom_write_sanitize_editor_content( $edit_content );
 				if ( $video_placeholders ) {
 					$sanitized = str_replace( array_keys( $video_placeholders ), array_values( $video_placeholders ), $sanitized );
 				}
-				echo $sanitized; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized by wp_kses_post; iframe HTML is self-constructed with esc_url/esc_attr.
+				echo $sanitized; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized, balanced, and stripped of data-wp-* directives by wpcom_write_sanitize_editor_content(); iframe HTML is self-constructed with esc_url/esc_attr.
 			} else {
 				echo '<p><br></p>';
 			}

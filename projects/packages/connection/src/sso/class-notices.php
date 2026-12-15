@@ -22,7 +22,7 @@ class Notices {
 	 * the user's account on WordPress.com does not have two step enabled.
 	 *
 	 * @since jetpack-2.7
-	 * @since $$next-version$$ Added the `$user_data` parameter.
+	 * @since 9.10.0 Added the `$user_data` parameter.
 	 * @param string      $message   Error message.
 	 * @param object|null $user_data WordPress.com user information returned by the SSO attempt.
 	 * @return string
@@ -171,7 +171,7 @@ class Notices {
 
 	/**
 	 * Message displayed when the site admin has disabled the default WordPress
-	 * login form in Settings > General > Secure Sign On
+	 * login form in Settings > General > WordPress.com login
 	 *
 	 * @since jetpack-2.7
 	 * @param string $message Error message.

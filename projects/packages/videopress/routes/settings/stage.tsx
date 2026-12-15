@@ -27,6 +27,7 @@ const SettingsForm = () => {
 	const playerPreloadDisabled = settings.data?.videoPressPlayerPreloadDisabled ?? false;
 	const inlinePlayerEnabled = settings.data?.videoPressInlinePlayerEnabled ?? false;
 	const shareMenuDisabled = settings.data?.videoPressShareMenuDisabled ?? false;
+	const downloadDisabled = settings.data?.videoPressDownloadDisabled ?? false;
 	const disabled = settings.isLoading || update.isPending;
 
 	// The mutation rolls the optimistic value back on failure; without a notice
@@ -92,6 +93,17 @@ const SettingsForm = () => {
 					/>
 					<ToggleControl
 						__nextHasNoMarginBottom
+						label={ __( 'Allow downloads', 'jetpack-videopress-pkg' ) }
+						help={ __(
+							'When enabled, each video’s own Allow download setting decides whether viewers can download it. Turn it off to stop downloads on every video and stop it from being turned on for individual videos.',
+							'jetpack-videopress-pkg'
+						) }
+						checked={ ! downloadDisabled }
+						disabled={ disabled }
+						onChange={ next => save( { videoPressDownloadDisabled: ! next } ) }
+					/>
+					<ToggleControl
+						__nextHasNoMarginBottom
 						label={ __(
 							'Automatically generate subtitles for new videos',
 							'jetpack-videopress-pkg'
@@ -139,12 +151,18 @@ const StageInner = () => {
 	// Settings has no upload button of its own, but a free user who has used
 	// their upload otherwise reaches this tab with no upgrade path in sight —
 	// surface the same at-limit notice the Library shows (VIDP-311).
-	const { isAtLimit } = useFreeTier();
+	const { isAtLimit, videoCount, videoCountKnown } = useFreeTier();
 
 	return (
 		<DashboardLayout activeTab="settings">
 			<div className="jp-videopress-settings">
-				{ isAtLimit && <FreeTierNotice message={ FREE_TIER_AT_LIMIT_MESSAGE } /> }
+				{ isAtLimit && (
+					<FreeTierNotice
+						location="settings_at_limit"
+						message={ FREE_TIER_AT_LIMIT_MESSAGE }
+						videoCount={ videoCountKnown ? videoCount : undefined }
+					/>
+				) }
 				<SettingsForm />
 			</div>
 		</DashboardLayout>
@@ -152,7 +170,7 @@ const StageInner = () => {
 };
 
 const Stage = () => (
-	<QueryClientWrapper>
+	<QueryClientWrapper route="settings">
 		<StageInner />
 	</QueryClientWrapper>
 );

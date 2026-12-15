@@ -15,10 +15,15 @@ export type JetpackModuleSlug = ( typeof JETPACK_MODULES )[ number ];
 
 export type MyJetpackModule = {
 	available: boolean;
+	requires_user_connection?: boolean;
+	module_tags?: string[];
+	unavailable_reason?: string | false;
 	module: string;
 	name: string;
 	activated: boolean;
 	override?: false | 'active' | 'inactive';
+	// Forced on only by its own active standalone plugin.
+	forcedOnByPlugin?: true;
 	// Jetpack's settings search for the module unless the module points somewhere of its own.
 	configure_url?: string;
 	// Keyed by option name; PHP sends an empty array when the module has none.

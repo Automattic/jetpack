@@ -11,9 +11,22 @@ import {
 	ToolbarGroup,
 	VisuallyHidden,
 } from '@wordpress/components';
-import { renderToString, useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import {
+	RawHTML,
+	renderToString,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from '@wordpress/element';
 import { __, _x, sprintf } from '@wordpress/i18n';
-import type { EmbedAttributes, EmbedEditProps, EmbedLookup, EmbedPreview } from './types';
+import type {
+	EditorProps,
+	EmbedAttributes,
+	EmbedEditProps,
+	EmbedLookup,
+	EmbedPreview,
+} from './types';
 import type { EditorLabels } from '../shared/types';
 import type { ChangeEvent, FormEvent } from 'react';
 
@@ -22,6 +35,7 @@ const NAME = 'core/embed';
 let labels: EditorLabels;
 // Off on the edit-comment screen, where a provider's markup would share wp-admin's origin and the URL is enough.
 let previewEmbeds = true;
+let fetchEmbed: EditorProps[ 'fetchEmbed' ];
 
 // Module scope, where Terser cannot fold the two calls into one `_x( failed ? … : … )`.
 const embedLabel = _x( 'Embed', 'button label', 'default' );
@@ -34,6 +48,13 @@ const hostOf = ( url: string ) => {
 	} catch {
 		return url;
 	}
+};
+
+// The pointer meets the overlay; this keeps Tab off the card's link too, which would leave the form mid-comment.
+const unfocusLinks = ( node: HTMLDivElement | null ) => {
+	node?.querySelectorAll( 'a' ).forEach( link => {
+		link.tabIndex = -1;
+	} );
 };
 
 const toParagraph = ( url: string ) =>
@@ -61,9 +82,15 @@ const Edit = ( { attributes: { url }, setAttributes, isSelected, onReplace }: Em
 		let stale = false;
 		setPreview( null );
 		setFailed( false );
-		const target = new URL( labels.embedUrl, window.location.href );
-		target.searchParams.set( 'url', url );
-		fetch( target.toString(), { credentials: 'omit' } )
+		const lookup = () => {
+			if ( fetchEmbed ) {
+				return fetchEmbed( url );
+			}
+			const target = new URL( labels.embedUrl, window.location.href );
+			target.searchParams.set( 'url', url );
+			return fetch( target.toString(), { credentials: 'omit' } );
+		};
+		lookup()
 			.then( ( response ): Promise< EmbedLookup > | EmbedLookup => {
 				if ( response.status >= 400 && response.status < 500 && response.status !== 429 ) {
 					return 'unsupported';
@@ -176,19 +203,26 @@ const Edit = ( { attributes: { url }, setAttributes, isSelected, onReplace }: Em
 			{ controls }
 			<figure { ...blockProps }>
 				<div className="wp-block-embed__wrapper">
-					{ /* Same-origin, as core previews embeds, for the Referer YouTube wants. The route sanitizes the provider's HTML, so the frame holds markup alone. */ }
-					<SandBox
-						allowSameOrigin
-						html={ preview.html }
-						title={ sprintf(
-							/* translators: %s: host providing embed content e.g: www.youtube.com */
-							__( 'Embedded content from %s', 'default' ),
-							hostOf( url )
-						) }
-						onFocus={ onInteract }
-					/>
-					{ /* Catches the first click, so the block is selected before the frame gets the pointer. */ }
-					{ ! interactive && (
+					{ preview.card ? (
+						// The route builds the card from escaped text alone, as the comment will show it.
+						<div ref={ unfocusLinks }>
+							<RawHTML>{ preview.html }</RawHTML>
+						</div>
+					) : (
+						// Same-origin, as core previews embeds, for the Referer YouTube wants. The route sanitizes the provider's HTML, so the frame holds markup alone.
+						<SandBox
+							allowSameOrigin
+							html={ preview.html }
+							title={ sprintf(
+								/* translators: %s: host providing embed content e.g: www.youtube.com */
+								__( 'Embedded content from %s', 'default' ),
+								hostOf( url )
+							) }
+							onFocus={ onInteract }
+						/>
+					) }
+					{ /* Catches the first click, so the block is selected before the frame gets the pointer. A card's link stays covered. */ }
+					{ ( preview.card || ! interactive ) && (
 						// eslint-disable-next-line jsx-a11y/no-static-element-interactions
 						<div className="jetpack-comments__embed-overlay" onMouseUp={ onInteract } />
 					) }
@@ -204,18 +238,39 @@ const Edit = ( { attributes: { url }, setAttributes, isSelected, onReplace }: Em
  *
  * @param editorLabels - The editor's labels, with the route.
  * @param preview      - Whether to fetch and draw provider previews. Off, the block shows its URL.
+ * @param fetcher      - Asks for a preview in place of an unsigned fetch of the route.
  */
-export const registerEmbedBlock = ( editorLabels: EditorLabels, preview = true ) => {
+export const registerEmbedBlock = (
+	editorLabels: EditorLabels,
+	preview = true,
+	fetcher?: EditorProps[ 'fetchEmbed' ]
+) => {
 	labels = editorLabels;
 	previewEmbeds = preview;
+	fetchEmbed = fetcher;
 
 	if ( ! labels.embedUrl || getBlockType( NAME ) ) {
 		return;
 	}
 
 	registerBlockType< EmbedAttributes >( NAME, {
+		apiVersion: 3,
 		title: _x( 'Embed', 'block title', 'default' ),
 		category: 'embed',
+		// Core's embed block finds these through its provider variations, which this one has none of.
+		keywords: [
+			_x( 'video', 'block keyword', 'default' ),
+			_x( 'audio', 'block keyword', 'default' ),
+			'YouTube',
+			'Vimeo',
+			'X',
+			'Twitter',
+			'Spotify',
+			'SoundCloud',
+			'TikTok',
+			'Flickr',
+			'Reddit',
+		],
 		icon: embedContentIcon,
 		attributes: { url: { type: 'string' } },
 		edit: Edit,

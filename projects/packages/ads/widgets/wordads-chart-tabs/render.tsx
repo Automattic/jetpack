@@ -63,6 +63,7 @@ function WordAdsChartTabsInner( { chartType }: { chartType?: ChartDisplayChartTy
 					metrics={ metrics }
 					dataFormat={ DATA_FORMAT }
 					chartType={ chartType }
+					tickResolution={ period }
 					groupLabel={ __( 'WordAds metric', 'jetpack-ads-pkg' ) }
 					// As the classic chart: one hover reads out all three, whichever tab is up.
 					tooltipMetrics="all"

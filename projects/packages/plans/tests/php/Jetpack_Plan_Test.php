@@ -10,6 +10,7 @@ use Automattic\Jetpack\Current_Plan as Jetpack_Plan;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionClassConstant;
 use ReflectionProperty;
 use WP_Error;
 
@@ -17,6 +18,30 @@ use WP_Error;
  * Contains the tests for the Jetpack_Plan class.
  */
 class Jetpack_Plan_Test extends TestCase {
+
+	/**
+	 * Pro must retain paid capabilities while keeping its own plan classification.
+	 *
+	 * @dataProvider pro_plans
+	 * @param string $slug Store product slug.
+	 */
+	#[DataProvider( 'pro_plans' )]
+	public function test_pro_classification_and_capabilities( $slug ) {
+		Jetpack_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => $slug ) ) );
+		$plan = Jetpack_Plan::get();
+		$this->assertSame( 'pro', $plan['class'] );
+		$this->assertContains( 'field-file', $plan['supports'] );
+		$this->assertContains( 'social-image-generator', $plan['supports'] );
+	}
+
+	/**
+	 * All subscription terms, regardless of purchase availability.
+	 *
+	 * @return array
+	 */
+	public static function pro_plans() {
+		return array( array( 'jetpack_pro_yearly' ), array( 'jetpack_pro_bi_yearly' ), array( 'jetpack_pro_monthly' ) );
+	}
 
 	/**
 	 * Blog ID the connection state and the cached site record are keyed on.
@@ -52,6 +77,8 @@ class Jetpack_Plan_Test extends TestCase {
 	public function tearDown(): void {
 		Jetpack_Options::delete_option( array( 'id', 'blog_token' ) );
 		delete_transient( Manager::SITE_DATA_TRANSIENT_PREFIX . self::TEST_BLOG_ID );
+		delete_transient( self::plan_constant( 'FRESH_PLAN_TRANSIENT' ) );
+		delete_transient( self::plan_constant( 'STALE_PLAN_REFRESH_TRANSIENT' ) );
 		Constants::clear_constants();
 
 		parent::tearDown();
@@ -122,13 +149,7 @@ class Jetpack_Plan_Test extends TestCase {
 	 * revert the plan this fetch just stored — the case a plan purchase hits.
 	 */
 	public function test_a_refresh_drops_the_cached_site_record() {
-		Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
-		Jetpack_Options::update_option( 'id', self::TEST_BLOG_ID );
-		( new Manager() )->reset_connection_status();
-
-		// Signing needs an absolute URL, so the API base has to resolve.
-		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
-		Constants::set_constant( 'JETPACK__API_VERSION', 1 );
+		$this->connect( true );
 
 		$transient_key = Manager::SITE_DATA_TRANSIENT_PREFIX . self::TEST_BLOG_ID;
 		set_transient( $transient_key, array( 'body' => wp_json_encode( array( 'plan' => self::get_free_plan() ), JSON_UNESCAPED_SLASHES ) ) );
@@ -189,12 +210,7 @@ class Jetpack_Plan_Test extends TestCase {
 	 * request arguments fatals the daily refresh on every site.
 	 */
 	public function test_a_refresh_survives_being_fired_as_an_action() {
-		Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
-		Jetpack_Options::update_option( 'id', self::TEST_BLOG_ID );
-		( new Manager() )->reset_connection_status();
-
-		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
-		Constants::set_constant( 'JETPACK__API_VERSION', 1 );
+		$this->connect( true );
 
 		$serve_personal_plan = function () {
 			return array(
@@ -210,6 +226,116 @@ class Jetpack_Plan_Test extends TestCase {
 		remove_filter( 'pre_http_request', $serve_personal_plan );
 
 		$this->assertSame( 'jetpack_personal', Jetpack_Plan::get()['product_slug'] );
+	}
+
+	/**
+	 * A stale plan is fetched at most once a day, and a fetch that finds it unchanged still makes it fresh.
+	 *
+	 * @dataProvider stale_plan_refreshes
+	 * @param bool $succeeds Whether WordPress.com answers with the plan already cached.
+	 */
+	#[DataProvider( 'stale_plan_refreshes' )]
+	public function test_a_stale_plan_is_refreshed_once_a_day( $succeeds ) {
+		update_option( 'jetpack_active_plan', self::get_personal_plan() );
+		$this->connect( true );
+
+		$requests = 0;
+		$respond  = function () use ( $succeeds, &$requests ) {
+			++$requests;
+			return $succeeds
+				? array(
+					'response' => array( 'code' => 200 ),
+					'body'     => wp_json_encode( array( 'plan' => self::get_personal_plan() ), JSON_UNESCAPED_SLASHES ),
+				)
+				: new WP_Error( 'http_request_failed' );
+		};
+
+		add_filter( 'pre_http_request', $respond );
+		$fresh = array( Jetpack_Plan::refresh_if_stale(), Jetpack_Plan::refresh_if_stale() );
+		remove_filter( 'pre_http_request', $respond );
+
+		$this->assertSame( array( $succeeds, $succeeds ), $fresh );
+		$this->assertSame( 1, $requests );
+	}
+
+	/**
+	 * Whether the refresh succeeds.
+	 *
+	 * @return array
+	 */
+	public static function stale_plan_refreshes() {
+		return array(
+			'unchanged plan' => array( true ),
+			'failed request' => array( false ),
+		);
+	}
+
+	/**
+	 * Every read of the cached site record stores its plan, and must not push the freshness forward each time.
+	 */
+	public function test_a_plan_already_fresh_keeps_its_expiry() {
+		$fresh = self::plan_constant( 'FRESH_PLAN_TRANSIENT' );
+		set_transient( $fresh, 1, MINUTE_IN_SECONDS );
+		$expiry = get_option( '_transient_timeout_' . $fresh );
+
+		Jetpack_Plan::update_from_site_record( array( 'plan' => self::get_personal_plan() ) );
+
+		$this->assertSame( $expiry, get_option( '_transient_timeout_' . $fresh ) );
+	}
+
+	/**
+	 * A disconnected site keeps its blog ID, and must not start the throttle that would skip the first call after reconnecting.
+	 */
+	public function test_a_disconnected_site_does_not_start_the_refresh_throttle() {
+		update_option( 'jetpack_active_plan', self::get_personal_plan() );
+		$this->connect( false );
+
+		$requests = 0;
+		$respond  = function () use ( &$requests ) {
+			++$requests;
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => wp_json_encode( array( 'plan' => self::get_personal_plan() ), JSON_UNESCAPED_SLASHES ),
+			);
+		};
+
+		add_filter( 'pre_http_request', $respond );
+		$disconnected = Jetpack_Plan::refresh_if_stale();
+		$this->connect( true );
+		$reconnected = Jetpack_Plan::refresh_if_stale();
+		remove_filter( 'pre_http_request', $respond );
+
+		$this->assertSame( array( false, true ), array( $disconnected, $reconnected ) );
+		$this->assertSame( 1, $requests );
+	}
+
+	/**
+	 * Store the blog ID a disconnected site keeps, and the blog token only when connected.
+	 *
+	 * @param bool $connected Whether the site holds a blog token.
+	 */
+	private function connect( $connected ) {
+		Jetpack_Options::update_option( 'id', self::TEST_BLOG_ID );
+		if ( $connected ) {
+			Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
+		} else {
+			Jetpack_Options::delete_option( 'blog_token' );
+		}
+		( new Manager() )->reset_connection_status();
+
+		// Signing needs an absolute URL, so the API base has to resolve.
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		Constants::set_constant( 'JETPACK__API_VERSION', 1 );
+	}
+
+	/**
+	 * Read a private constant of the class under test.
+	 *
+	 * @param string $name Constant name.
+	 * @return mixed
+	 */
+	private static function plan_constant( $name ) {
+		return ( new ReflectionClassConstant( Jetpack_Plan::class, $name ) )->getValue();
 	}
 
 	public function test_update_from_sites_response_failure_to_update() {

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Admin shell: Stop announcing "Loading…" to screen readers after the title of the page you switched to, unless loading is slow.

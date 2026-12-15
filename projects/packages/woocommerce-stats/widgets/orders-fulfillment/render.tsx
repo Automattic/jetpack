@@ -10,7 +10,6 @@ import {
 	type ReportParamsFieldAttributes,
 } from '@automattic/jetpack-premium-analytics-sdk';
 import { __ } from '@wordpress/i18n';
-import { box } from '@wordpress/icons';
 import { useCallback, useMemo } from 'react';
 /**
  * Internal dependencies
@@ -20,8 +19,13 @@ import {
 	UNFULFILLED_ORDERS_FILTER,
 	useReportOrders,
 } from '../../src/reports';
-import type { OrdersFulfillmentAttributes } from './widget';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
+
+/**
+ * No configurable attributes; the empty record allows host-provided fields, such as the report
+ * params.
+ */
+export type OrdersFulfillmentAttributes = Record< never, never >;
 
 type OrdersFulfillmentRenderAttributes = OrdersFulfillmentAttributes &
 	Partial< ReportParamsFieldAttributes >;
@@ -41,8 +45,10 @@ function OrdersFulfillment() {
 	} );
 	const fulfilledSummary = fulfilled.primary.data?.summary;
 	const unfulfilledSummary = unfulfilled.primary.data?.summary;
-	const fulfilledPrevious = fulfilled.comparison.data?.summary;
-	const unfulfilledPrevious = unfulfilled.comparison.data?.summary;
+	// The comparisons land separately; the total's delta would read a missing one as zero orders.
+	const bothPrevious = fulfilled.comparison.data && unfulfilled.comparison.data;
+	const fulfilledPrevious = bothPrevious ? fulfilled.comparison.data?.summary : undefined;
+	const unfulfilledPrevious = bothPrevious ? unfulfilled.comparison.data?.summary : undefined;
 
 	const segments = useMemo< DonutSegmentInput[] >(
 		() => [
@@ -87,10 +93,6 @@ function OrdersFulfillment() {
 				),
 				onRetry: refetch,
 			} ) }
-			empty={ {
-				icon: box,
-				description: __( 'No orders in this period.', 'jetpack-woocommerce-stats-pkg' ),
-			} }
 		/>
 	);
 }

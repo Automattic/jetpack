@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { useReportScope } from '@jetpack-premium-analytics/data';
+import { useReportScope, type LockableInterval } from '@jetpack-premium-analytics/data';
 import {
 	isComparisonPresetId,
 	isPrimaryPreset,
@@ -9,6 +9,7 @@ import {
 	type IntervalType,
 	type PrimaryPresetId,
 	type QuickSurfacePresetId,
+	type StepDirection,
 } from '@jetpack-premium-analytics/datetime';
 import { Stack } from '@jetpack-premium-analytics/externals';
 import { BaseControl } from '@wordpress/components';
@@ -18,7 +19,10 @@ import { useMemo, useCallback, useState } from 'react';
  */
 import { DateComparisonDropdown } from '../date-comparison-dropdown';
 import { DateIntervalDropdown } from '../date-interval-dropdown';
+import { DateLimitUpsell } from '../date-limit-upsell';
 import { DatePeriodDropdown } from '../date-period-dropdown';
+import { DatePeriodNavigation } from '../date-period-navigation';
+import { DateZoomOut, type ZoomOutTarget } from '../date-zoom-out';
 import { useComparisonDatePresets } from '../use-comparison-date-presets';
 import type { DateControlTriggerProps } from '../utils/date-control-trigger';
 
@@ -27,6 +31,17 @@ import './date-filters-panel.scss';
 type DatePeriodDropdownProps = Parameters< typeof DatePeriodDropdown >[ 0 ];
 
 export type DateRange = DatePeriodDropdownProps[ 'range' ];
+
+/**
+ * The step the arrows offer, and whether each has somewhere to go, as the date
+ * filters decided it: the plan's earliest date behind, a window that has begun
+ * ahead. An arrow with nowhere to go is disabled, not hidden.
+ */
+export type DateStepping = {
+	onStep: ( direction: StepDirection ) => void;
+	canStepBackward: boolean;
+	canStepForward: boolean;
+};
 
 export type DateFiltersPanelProps = {
 	range: DateRange;
@@ -51,8 +66,8 @@ export type DateFiltersPanelProps = {
 
 	/**
 	 * The periods the menu offers. Defaults to every selectable preset; a detail
-	 * page adds all time (`DETAIL_SURFACE_PRESETS`). The menu keeps its own
-	 * order whatever order they arrive in, so its grouping by scale holds.
+	 * or report page adds all time (`MENU_SURFACE_PRESETS_WITH_ALL_TIME`). The menu keeps
+	 * its own order whatever order they arrive in, so its grouping by scale holds.
 	 */
 	presetIds?: readonly QuickSurfacePresetId[];
 
@@ -61,6 +76,9 @@ export type DateFiltersPanelProps = {
 	 * `presetIds` includes it.
 	 */
 	allTimeStart?: Date;
+
+	/** Whether WPCOM picks where all time starts; see `DatePeriodDropdown`. */
+	allTimeStartsOnServer?: boolean;
 
 	/**
 	 * Whether to offer Custom range at the end of the menu. On by default; a
@@ -87,11 +105,27 @@ export type DateFiltersPanelProps = {
 	 */
 	intervalOptions?: readonly IntervalType[];
 
+	/** The buckets the range would allow but the plan locks, listed with a lock. */
+	lockedIntervalOptions?: readonly LockableInterval[];
+
 	onChange: DatePeriodDropdownProps[ 'onChange' ];
 
 	onComparisonChange: ( range: DateRange | undefined, presetId?: ComparisonPresetId ) => void;
 
 	onIntervalChange?: ( interval: IntervalType ) => void;
+
+	/**
+	 * The arrows that step the applied window by its own length. Left out, they
+	 * are not rendered at all: a surface whose range is not a movable window has
+	 * nowhere to step.
+	 */
+	stepping?: DateStepping;
+
+	/**
+	 * The window a widget zoomed in from, offered as a zoom back out before the
+	 * arrows. Left out, or while there is none, nothing is rendered.
+	 */
+	zoomOut?: ZoomOutTarget;
 
 	/**
 	 * Props for the date range popover.
@@ -110,10 +144,7 @@ export type DateFiltersPanelProps = {
 
 	canApply?: boolean;
 
-	/**
-	 * IANA timezone string (e.g., 'America/New_York', 'Europe/London').
-	 * Required for proper date/time handling.
-	 */
+	/** The site's zone: an IANA name, or a `±HH:MM` offset. */
 	timeZone: string;
 
 	/**
@@ -140,13 +171,17 @@ export function DateFiltersPanel( {
 	comparisonPresetId,
 	presetIds,
 	allTimeStart,
+	allTimeStartsOnServer,
 	withCustomRange = true,
 	withIntervalControl = false,
 	interval,
 	intervalOptions,
+	lockedIntervalOptions,
 	onChange,
 	onComparisonChange,
 	onIntervalChange,
+	stepping,
+	zoomOut,
 	rangeControlProps = {
 		label: null,
 		help: null,
@@ -167,7 +202,7 @@ export function DateFiltersPanel( {
 	 * Read rather than a prop, so this and the widgets share one declaration —
 	 * a header can never offer a comparison the widgets below aren't fetching.
 	 */
-	const { offersComparison } = useReportScope();
+	const { offersComparison, dateLimits } = useReportScope();
 
 	// Unknown values (e.g. garbage from the URL) become undefined, which the
 	// dropdown reads as the custom preset.
@@ -244,23 +279,48 @@ export function DateFiltersPanel( {
 		]
 	);
 
+	const navigationControl = useMemo(
+		() => ( stepping ? <DatePeriodNavigation { ...stepping } disabled={ disabled } /> : null ),
+		[ disabled, stepping ]
+	);
+
+	const zoomOutControl = useMemo(
+		() => ( zoomOut ? <DateZoomOut { ...zoomOut } disabled={ disabled } /> : null ),
+		[ disabled, zoomOut ]
+	);
+
 	const intervalControl = useMemo(
 		() =>
 			withIntervalControl && intervalOptions && onIntervalChange ? (
 				<DateIntervalDropdown
 					options={ intervalOptions }
+					lockedOptions={ lockedIntervalOptions }
+					lockUpsell={ dateLimits?.intervalUpsell }
 					value={ interval }
 					disabled={ disabled }
 					triggerProps={ triggerProps }
 					onChange={ onIntervalChange }
 				/>
 			) : null,
-		[ withIntervalControl, interval, intervalOptions, disabled, triggerProps, onIntervalChange ]
+		[
+			withIntervalControl,
+			interval,
+			intervalOptions,
+			lockedIntervalOptions,
+			dateLimits?.intervalUpsell,
+			disabled,
+			triggerProps,
+			onIntervalChange,
+		]
 	);
 
 	return (
 		<div className="date-filters-panel">
 			<Stack className="date-filters-panel__row" direction="row" gap="sm">
+				{ /* First, so the arrows keep their place when it comes and goes: the row is end-aligned. */ }
+				{ zoomOutControl }
+				{ navigationControl }
+
 				<BaseControl
 					className="date-filters-panel__primary"
 					label={ rangeControlProps.label }
@@ -285,8 +345,12 @@ export function DateFiltersPanel( {
 						onOpenChange={ clearDraft }
 						presetIds={ presetIds }
 						allTimeStart={ allTimeStart }
+						allTimeStartsOnServer={ allTimeStartsOnServer }
 						withCustomRange={ withCustomRange }
 						attentionId={ attentionId }
+						lockedPresetIds={ dateLimits?.lockedPresetIds }
+						earliestDate={ dateLimits?.earliestDate }
+						lockNotice={ dateLimits?.upsell && <DateLimitUpsell upsell={ dateLimits.upsell } /> }
 					/>
 				</BaseControl>
 

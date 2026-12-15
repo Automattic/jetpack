@@ -26,6 +26,8 @@ function jetpack_is_internal_testing_environment() {
 
 class Jetpack {
 
+	const BACKUP_FOLLOWS_PLAN = true;
+
 	static $active_modules = array();
 	static $available_modules = array( 'ai' );
 
@@ -81,9 +83,11 @@ class Jetpack {
 	}
 
 	public static function is_connection_ready() {
-		return true;
+		return apply_filters( 'jetpack_is_connection_ready', true, new \Automattic\Jetpack\Connection\Manager() );
 	}
 }
+
+class Jetpack_AI_Page {}
 
 class Jetpack_AI_Settings {
 	public static function is_feature_enabled( $feature ) {

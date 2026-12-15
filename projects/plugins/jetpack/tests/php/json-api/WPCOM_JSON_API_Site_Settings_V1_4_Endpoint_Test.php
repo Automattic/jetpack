@@ -284,6 +284,59 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Data provider for allow lists the endpoint must reject.
+	 *
+	 * @return array<string,array{array,string}> [ $allow_list, $expected_error_code ]
+	 */
+	public static function invalid_protect_allow_lists() {
+		return array(
+			'nested entry'    => array( array( array( '198.51.100.1' ) ), 'invalid_input' ),
+			'invalid address' => array( array( '198.51.100.1', 'not-an-ip' ), 'invalid_ip' ),
+		);
+	}
+
+	/**
+	 * An invalid allow list is rejected without changing the stored list.
+	 *
+	 * @dataProvider invalid_protect_allow_lists
+	 *
+	 * @param array  $allow_list          The posted allow list.
+	 * @param string $expected_error_code The expected error code.
+	 */
+	#[DataProvider( 'invalid_protect_allow_lists' )]
+	public function test_post_rejects_invalid_protect_allow_list( $allow_list, $expected_error_code ) {
+		update_option( 'jetpack_waf_ip_allow_list', '203.0.113.5' );
+
+		$response = $this->make_post_request( wp_json_encode( array( 'jetpack_protect_whitelist' => $allow_list ), JSON_UNESCAPED_SLASHES ) );
+
+		$this->assertWPError( $response );
+		$this->assertSame( $expected_error_code, $response->get_error_code() );
+		$this->assertSame( '203.0.113.5', get_option( 'jetpack_waf_ip_allow_list' ) );
+	}
+
+	/**
+	 * Test POST `sites/%s/settings` turns on the AI Launchpad.
+	 */
+	public function test_post_turns_on_the_ai_launchpad() {
+		$response = $this->make_post_request( wp_json_encode( array( 'wpcom_ai_launchpad_enabled' => true ), JSON_UNESCAPED_SLASHES ) );
+
+		$this->assertTrue( $response['updated']['wpcom_ai_launchpad_enabled'] );
+		$this->assertSame( '1', (string) get_option( 'wpcom_ai_launchpad_enabled' ) );
+	}
+
+	/**
+	 * Test POST `sites/%s/settings` can't turn off the AI Launchpad.
+	 */
+	public function test_post_does_not_turn_off_the_ai_launchpad() {
+		update_option( 'wpcom_ai_launchpad_enabled', 1 );
+
+		$response = $this->make_post_request( wp_json_encode( array( 'wpcom_ai_launchpad_enabled' => false ), JSON_UNESCAPED_SLASHES ) );
+
+		$this->assertArrayNotHasKey( 'wpcom_ai_launchpad_enabled', $response['updated'] );
+		$this->assertSame( '1', (string) get_option( 'wpcom_ai_launchpad_enabled' ) );
+	}
+
+	/**
 	 * The free tier description is capped to 500 characters to match the
 	 * paid-tier description field.
 	 */
@@ -681,9 +734,13 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 					'posts_per_page'                       => '(int) Number of posts to show on blog pages',
 					'posts_per_rss'                        => '(int) Number of posts to show in the RSS feed',
 					'rss_use_excerpt'                      => '(bool) Whether the RSS feed will use post excerpts',
+					'wpcom_ai_launchpad_enabled'           => '(bool) Turn on the AI Launchpad (Site Setup)',
 					'show_on_front'                        => '(string) Whether homepage should display related posts or a static page. The expected value is \'posts\' or \'page\'.',
 					'page_on_front'                        => '(string) The page ID of the page to use as the site\'s homepage. It will apply only if \'show_on_front\' is set to \'page\'.',
 					'page_for_posts'                       => '(string) The page ID of the page to use as the site\'s posts page. It will apply only if \'show_on_front\' is set to \'page\'.',
+					'jetpack_subscribe_overlay_rules'      => '(array) Subscribe overlay rules',
+					'jetpack_subscribe_modal_rules'        => '(array) Subscribe modal rules',
+					'jetpack_subscribe_floating_button_rules' => '(array) Floating subscribe button rules',
 					'subscription_options'                 => '(array) Array of options used in subscription email templates and the Subscribe block: \'invitation\', \'welcome\', \'comment_follow\' and \'subscribe_modal_heading\' strings.',
 					'mcp_abilities'                        => '(array) List of MCP Abilities',
 				),
@@ -711,6 +768,23 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 	public static function setting_default_key_values() {
 		return array(
 			'woocommerce_store_address'        => array( 'woocommerce_store_address', '' ),
+			'jetpack_subscribe_overlay_rules'  => array(
+				'jetpack_subscribe_overlay_rules',
+				array(
+					'delay'        => 0,
+					'scroll'       => null,
+					'dismiss_wait' => 'session',
+				),
+			),
+			'jetpack_subscribe_modal_rules'    => array(
+				'jetpack_subscribe_modal_rules',
+				array(
+					'delay'        => 60,
+					'scroll'       => 50,
+					'dismiss_wait' => 'day',
+					'terms'        => array(),
+				),
+			),
 			'woocommerce_store_address_2'      => array( 'woocommerce_store_address_2', '' ),
 			'woocommerce_store_city'           => array( 'woocommerce_store_city', '' ),
 			'woocommerce_default_country'      => array( 'woocommerce_default_country', '' ),
@@ -813,6 +887,71 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 			'woocommerce_onboarding_profile bool'       => array( 'woocommerce_onboarding_profile', true, array( true ) ),
 			'woocommerce_onboarding_profile example'    => array( 'woocommerce_onboarding_profile', static::$onboarding_profile_example, static::$onboarding_profile_example ),
 			'show_on_front'                             => array( 'show_on_front', 'page', 'page' ),
+			'jetpack_subscribe_modal_rules'             => array(
+				'jetpack_subscribe_modal_rules',
+				array(
+					'dismiss_wait' => 'forever',
+					'terms'        => array(
+						array(
+							'taxonomy' => 'category',
+							'mode'     => 'include',
+							'ids'      => array( '1' ),
+						),
+					),
+				),
+				array(
+					'delay'        => 60,
+					'scroll'       => 50,
+					'dismiss_wait' => 'forever',
+					'terms'        => array(
+						array(
+							'taxonomy' => 'category',
+							'mode'     => 'include',
+							'ids'      => array( 1 ),
+						),
+					),
+				),
+			),
+			'jetpack_subscribe_overlay_rules'           => array(
+				'jetpack_subscribe_overlay_rules',
+				array( 'scroll' => '40' ),
+				array(
+					'delay'        => 0,
+					'scroll'       => 40,
+					'dismiss_wait' => 'session',
+				),
+			),
+			'jetpack_subscribe_floating_button_rules'   => array(
+				'jetpack_subscribe_floating_button_rules',
+				array(
+					'terms' => array(
+						array(
+							'taxonomy' => 'category',
+							'mode'     => 'include',
+							'ids'      => array( '1' ),
+						),
+					),
+				),
+				array(
+					'terms' => array(
+						array(
+							'taxonomy' => 'category',
+							'mode'     => 'include',
+							'ids'      => array( 1 ),
+						),
+					),
+				),
+			),
+			'jetpack_protect_whitelist'                 => array(
+				'jetpack_protect_whitelist',
+				array( '203.0.113.5', '198.51.100.1-198.51.100.20' ),
+				array( 'local' => array( '203.0.113.5', '198.51.100.1 - 198.51.100.20' ) ),
+			),
+			'jetpack_protect_whitelist GET shape'       => array(
+				'jetpack_protect_whitelist',
+				array( 'local' => array( '203.0.113.5' ) ),
+				array( 'local' => array( '203.0.113.5' ) ),
+			),
 			'subscription_options html'                 => array(
 				'subscription_options',
 				array(

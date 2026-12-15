@@ -31,7 +31,9 @@ const dom = new JSDOM( `<!doctype html><form id="plugin-filter"><div id="the-lis
 	${ card( 'bookings', 'data-installed="false" data-requires-label="Additional plugins will be installed"' ) }
 	${ card( 'nelio', 'data-installed="false"' ) }
 	${ card( 'akismet', '' ) }
-</div></form>` );
+</div></form>
+<div id="plugin-information-footer"></div>
+<template id="wpcom-marketplace-details-footer"><a class="button" target="_parent">Purchase</a></template>` );
 const { document } = dom.window;
 const parsed = new Promise( resolve => document.addEventListener( 'DOMContentLoaded', resolve ) );
 
@@ -45,13 +47,24 @@ function query( selector: string ) {
 	return document.querySelector( selector ) as HTMLElement;
 }
 
+// A tab opened by another page.
+const tab = { opener: {} };
+
 describe( 'Marketplace cards', () => {
 	before( async () => {
 		// jsdom fires its own DOMContentLoaded too early for the script, so the page is loaded again once it is in.
 		await parsed;
-		Object.assign( globalThis, { document, MutationObserver: dom.window.MutationObserver } );
+		Object.assign( globalThis, {
+			document,
+			MutationObserver: dom.window.MutationObserver,
+			window: tab,
+		} );
 		await import( './marketplace-cards.js' );
 		document.dispatchEvent( new dom.window.Event( 'DOMContentLoaded' ) );
+	} );
+
+	it( "drops the tab's opener, so checkout's Back leaves instead of messaging it", () => {
+		assert.equal( tab.opener, null );
 	} );
 
 	it( 'swaps our strip into Marketplace cards and leaves WordPress.org cards alone', () => {
@@ -85,6 +98,13 @@ describe( 'Marketplace cards', () => {
 
 		assert.equal( heading( 'bookings' ), 'Additional plugins will be installed' );
 		assert.equal( heading( 'nelio' ), 'Additional plugins are required' );
+	} );
+
+	it( "fills a details modal's empty footer from its template", () => {
+		assert.equal(
+			query( '#plugin-information-footer' ).innerHTML,
+			'<a class="button" target="_parent">Purchase</a>'
+		);
 	} );
 
 	it( 'finishes the cards live search brings in', async () => {

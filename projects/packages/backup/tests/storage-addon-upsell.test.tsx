@@ -22,11 +22,17 @@ jest.mock( '@wordpress/api-fetch', () => ( {
 	default: ( ...args: unknown[] ) => mockApiFetch( ...args ),
 } ) );
 
+jest.mock( '@wordpress/a11y', () => {
+	const actual = jest.requireActual( '@wordpress/a11y' );
+	return { ...actual, speak: jest.fn( actual.speak ) };
+} );
+
 // Imports must come after the jest.mock factories above.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { speak } from '@wordpress/a11y';
+import { useRef, useState } from 'react';
 import RealStorageSpace, { StorageNotice } from '../src/dashboard/components/storage-space';
 import { useStorageAddonOffer } from '../src/dashboard/hooks/use-storage-addon-offer';
 import type { ReactNode } from 'react';
@@ -39,15 +45,16 @@ const SITE = 'example.wordpress.com';
 const SPEECH = '.a11y-speak-region';
 
 /**
- * The notice and the row, as the Overview places them.
+ * The notice and the row, as the Overview places and wires them.
  *
  * @return The pair.
  */
 function StorageSpace() {
+	const storageRef = useRef< HTMLElement >( null );
 	return (
 		<>
-			<StorageNotice />
-			<RealStorageSpace />
+			<StorageNotice returnFocusTo={ storageRef } />
+			<RealStorageSpace ref={ storageRef } />
 		</>
 	);
 }
@@ -174,6 +181,7 @@ async function settle(): Promise< void > {
 beforeEach( () => {
 	mockApiFetch.mockReset();
 	mockRecordEvent.mockReset();
+	( speak as jest.Mock ).mockClear();
 	mockEndpoints();
 	window.JP_CONNECTION_INITIAL_STATE = {
 		...window.JP_CONNECTION_INITIAL_STATE,
@@ -256,6 +264,17 @@ describe( 'when the upsell appears', () => {
 		expect(
 			screen.getByText( /Upgrade to add additional 100GB of storage\./, { ignore: SPEECH } )
 		).toBeInTheDocument();
+	} );
+
+	it( 'announces the warning once, though the add-on size arrives after it', async () => {
+		renderWithClient( <StorageSpace /> );
+
+		await expect( offerLink() ).resolves.toBeInTheDocument();
+		await settle();
+		const spoken = ( speak as jest.Mock ).mock.calls.filter( ( [ text ] ) =>
+			text.startsWith( 'You are close to reaching your storage limit' )
+		);
+		expect( spoken ).toHaveLength( 1 );
 	} );
 
 	it( 'still warns when the offer never arrives', async () => {
@@ -343,6 +362,51 @@ describe( 'what the offer says', () => {
 	} );
 } );
 
+describe( 'the Learn more link', () => {
+	const HREF =
+		'https://jetpack.com/redirect/?source=jetpack-backup-storage-retention&site=example.wordpress.com';
+
+	it.each( [
+		[ 'near full', { size: 70 * GB } ],
+		[ 'full', { size: 100 * GB, days_of_backups_saved: 3 } ],
+		[
+			'old backups removed',
+			{ size: 70 * GB, days_of_backups_saved: 10, min_days_of_backups_allowed: 5 },
+		],
+	] )( 'opens the retention guide in a new tab when storage is %s', async ( _label, size ) => {
+		mockEndpoints( { size } );
+		renderWithClient( <StorageSpace /> );
+
+		const link = await screen.findByRole( 'link', { name: /^Learn more/ } );
+		expect( link ).toHaveAttribute( 'href', HREF );
+		expect( link ).toHaveAttribute( 'target', '_blank' );
+	} );
+
+	it( 'still shows when the offer never arrives', async () => {
+		// The checkout button is gone then, and the actions slot must not go with it.
+		mockApiFetch.mockImplementation( ( options: { path?: string } ) => {
+			const path = options?.path ?? '';
+			if ( path.includes( '/site/backup/addon-offer' ) ) {
+				return Promise.reject( new Error( 'catalogue unavailable' ) );
+			}
+			if ( path.includes( '/site/backup/policies' ) ) {
+				return Promise.resolve( { policies: { storage_limit_bytes: CRITICAL.limit } } );
+			}
+			if ( path.includes( '/site/backup/size' ) ) {
+				return Promise.resolve( { ok: true, size: CRITICAL.size, days_of_backups_saved: 14 } );
+			}
+			return Promise.resolve( {} );
+		} );
+		renderWithClient( <StorageSpace /> );
+
+		await expect( screen.findByRole( 'link', { name: /^Learn more/ } ) ).resolves.toHaveAttribute(
+			'href',
+			HREF
+		);
+		expect( screen.queryByRole( 'link', { name: /Upgrade now/ } ) ).not.toBeInTheDocument();
+	} );
+} );
+
 describe( 'the checkout link', () => {
 	it( 'names the product and the site, and comes back here afterwards', async () => {
 		renderWithClient( <StorageSpace /> );
@@ -353,9 +417,14 @@ describe( 'the checkout link', () => {
 			`https://wordpress.com/checkout/${ SITE }/jetpack_backup_addon_storage_100gb_monthly`
 		);
 		expect( href.searchParams.get( 'site' ) ).toBe( SITE );
-		// The page the reader is standing on: the modernized dashboard emits no admin
-		// URL, and legacy's rebuilt one resolves to the same place.
-		expect( href.searchParams.get( 'redirect_to' ) ).toBe( window.location.href );
+		/* The page the reader is standing on: the modernized dashboard emits no admin URL,
+		   and legacy's rebuilt one resolves to the same place. The flag makes the server
+		   read the storage figures again. */
+		const back = new URL( href.searchParams.get( 'redirect_to' ) as string );
+		expect( back.origin + back.pathname ).toBe(
+			new URL( window.location.href ).origin + new URL( window.location.href ).pathname
+		);
+		expect( back.searchParams.get( 'storage_purchased' ) ).toBe( '1' );
 	} );
 
 	it( 'shows no link at all when the connection global carries no site slug', async () => {
@@ -506,6 +575,15 @@ describe( 'dismissal', () => {
 		mockEndpoints( { size: { size: 85 * GB } } );
 		renderWithClient( <StorageSpace /> );
 		await expect( warning( /^You are close to reaching/ ) ).resolves.toBeInTheDocument();
+	} );
+
+	it( 'hands focus to the storage row when closed', async () => {
+		mockEndpoints( { size: { size: 70 * GB } } );
+		renderWithClient( <StorageSpace /> );
+		await warning( /^You are close to reaching/ );
+		await userEvent.click( closeButton() as HTMLElement );
+
+		expect( screen.getByRole( 'region', { name: 'Backup storage' } ) ).toHaveFocus();
 	} );
 
 	it( 'forgets a dismissal once usage is back to Normal', async () => {

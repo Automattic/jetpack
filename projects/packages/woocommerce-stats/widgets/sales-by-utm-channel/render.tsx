@@ -9,9 +9,13 @@ import {
  * Internal dependencies
  */
 import { UtmLeaderboard } from '../../src/components/utm-leaderboard';
-import { channel } from '../../src/icons/channel';
-import type { SalesByUtmChannelAttributes } from './widget';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
+
+/**
+ * No configurable attributes; the empty record allows host-provided fields, such as the report
+ * params.
+ */
+export type SalesByUtmChannelAttributes = Record< never, never >;
 
 type SalesByUtmChannelRenderAttributes = SalesByUtmChannelAttributes &
 	Partial< ReportParamsFieldAttributes >;
@@ -27,7 +31,7 @@ export default function SalesByUtmChannelRender( {
 }: WidgetRenderProps< SalesByUtmChannelRenderAttributes > ) {
 	return (
 		<WidgetRoot attributes={ attributes }>
-			<UtmLeaderboard view="channel" emptyIcon={ channel } />
+			<UtmLeaderboard view="channel" />
 		</WidgetRoot>
 	);
 }

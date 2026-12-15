@@ -11,14 +11,18 @@ import {
 	type ReportParamsFieldAttributes,
 } from '@automattic/jetpack-premium-analytics-sdk';
 import { __ } from '@wordpress/i18n';
-import { calendar } from '@wordpress/icons';
 import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
 import { useReportBookings } from '../../src/reports';
-import type { BookingsByStatusAttributes } from './widget';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
+
+/**
+ * No configurable attributes; the empty record allows host-provided fields, such as the report
+ * params.
+ */
+export type BookingsByStatusAttributes = Record< never, never >;
 
 type BookingsByStatusRenderAttributes = BookingsByStatusAttributes &
 	Partial< ReportParamsFieldAttributes >;
@@ -107,10 +111,6 @@ function BookingsByStatus() {
 				),
 				onRetry: refetch,
 			} ) }
-			empty={ {
-				icon: calendar,
-				description: __( 'No bookings in this period.', 'jetpack-woocommerce-stats-pkg' ),
-			} }
 			format={ COUNT_FORMAT }
 		/>
 	);

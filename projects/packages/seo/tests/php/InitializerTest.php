@@ -8,8 +8,10 @@
 
 namespace Automattic\Jetpack\SEO;
 
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Current_Plan;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -26,45 +28,273 @@ class InitializerTest extends TestCase {
 	}
 
 	/**
-	 * The feature gates use the expected slugs.
+	 * Disconnected sites must not need a plan refresh to expose the SEO page.
 	 */
-	public function test_feature_gate_constants_are_defined() {
-		$this->assertSame( 'seo-admin-ui', Initializer::FEATURE_SLUG );
-		$this->assertSame( 'rsm_jetpack_seo', Initializer::FEATURE_FILTER );
-	}
-
-	/**
-	 * Either the existing filter or the WordPress.com site feature can make SEO
-	 * available; neither path is required when the other is enabled.
-	 */
-	public function test_is_available_uses_filter_or_site_feature() {
+	public function test_is_available_without_plan_features() {
 		$plan                       = Current_Plan::get();
 		$plan['features']['active'] = array();
 		update_option( Current_Plan::PLAN_OPTION, $plan );
 		self::reset_current_plan_cache();
+		$this->assertTrue( Initializer::is_available() );
+		delete_option( Current_Plan::PLAN_OPTION );
+		self::reset_current_plan_cache();
+	}
 
-		// The rollout feature deliberately uses the active feature list rather than
-		// WordPress.com's separate plan-entitlement check.
-		\Wpcom_Test_Features::$known    = array( Initializer::FEATURE_SLUG );
-		\Wpcom_Test_Features::$entitled = array();
+	public function test_vip_is_excluded_before_registering_seo_hooks() {
+		$hooks = array_map(
+			static function ( $hook ) {
+				return clone $hook;
+			},
+			$GLOBALS['wp_filter']
+		);
+
+		$visibility  = get_option( 'jetpack_seo_surface_visible_v2', null );
+		$initialized = new \ReflectionProperty( Initializer::class, 'initialized' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$initialized->setAccessible( true );
+		}
+		$was_initialized = $initialized->getValue();
+		$initialized->setValue( null, false );
+		Constants::set_constant( 'WPCOM_IS_VIP_ENV', true );
 
 		try {
 			$this->assertFalse( Initializer::is_available() );
+			delete_option( 'jetpack_seo_surface_visible_v2' );
 
-			add_filter( Initializer::FEATURE_FILTER, '__return_true' );
-			$this->assertTrue( Initializer::is_available() );
-			remove_filter( Initializer::FEATURE_FILTER, '__return_true' );
+			update_option( 'jetpack_seo_surface_visible_v2', '1' );
+			foreach ( array( 'rest_api_init', 'admin_menu', 'jetpack_deactivate_module_sitemaps', 'redirect_canonical', 'old_slug_redirect_url', 'jetpack_get_available_modules' ) as $hook ) {
+				unset( $GLOBALS['wp_filter'][ $hook ] );
+			}
+			Initializer::init();
 
-			$plan['features']['active'] = array( Initializer::FEATURE_SLUG );
-			update_option( Current_Plan::PLAN_OPTION, $plan );
-			self::reset_current_plan_cache();
-			$this->assertTrue( Initializer::is_available() );
+			$this->assertFalse( has_action( 'admin_menu', array( Admin_Page::class, 'add_menu_item' ) ) );
+			$this->assertFalse( has_action( 'jetpack_deactivate_module_sitemaps', array( Initializer::class, 'flag_sitemap_user_disabled' ) ) );
+			$this->assertFalse( has_filter( 'redirect_canonical', array( Llms_Txt::class, 'preserve_llms_txt_request' ) ) );
+			$this->assertFalse( has_filter( 'old_slug_redirect_url', array( Llms_Txt::class, 'preserve_llms_txt_request' ) ) );
+			// No SEO switch in Jetpack's module list, where it would turn nothing on.
+			$this->assertSame(
+				array( 'stats' => '1.0' ),
+				apply_filters(
+					'jetpack_get_available_modules',
+					array(
+						'stats'                       => '1.0',
+						Initializer::DASHBOARD_MODULE => '16.5',
+					)
+				)
+			);
 		} finally {
-			remove_filter( Initializer::FEATURE_FILTER, '__return_true' );
-			delete_option( Current_Plan::PLAN_OPTION );
-			self::reset_current_plan_cache();
-			\Wpcom_Test_Features::reset();
+			Constants::clear_single_constant( 'WPCOM_IS_VIP_ENV' );
+			$GLOBALS['wp_filter'] = $hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			if ( null === $visibility ) {
+				delete_option( 'jetpack_seo_surface_visible_v2' );
+			} else {
+				update_option( 'jetpack_seo_surface_visible_v2', $visibility );
+			}
+			$initialized->setValue( null, $was_initialized );
 		}
+	}
+
+	/**
+	 * An old discoverability value cannot block independent settings or activate modules.
+	 *
+	 * @dataProvider migration_states
+	 * @param string|null $visibility Saved discoverability value.
+	 * @param bool        $seo_active Whether SEO Tools was already active.
+	 */
+	#[DataProvider( 'migration_states' )]
+	public function test_migration_registers_independent_settings_without_activating_seo( $visibility, $seo_active ) {
+		$hooks            = array_map(
+			static function ( $hook ) {
+				return clone $hook;
+			},
+			$GLOBALS['wp_filter']
+		);
+		$previous         = get_option( 'jetpack_seo_surface_visible_v2', null );
+		$previous_modules = get_option( 'jetpack_active_modules', null );
+		$modules          = $seo_active ? array( 'seo-tools', 'verification-tools' ) : array( 'verification-tools', 'sitemaps' );
+		$module_filter    = static function () use ( $modules ) {
+			return $modules;
+		};
+		$initialized      = new \ReflectionProperty( Initializer::class, 'initialized' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$initialized->setAccessible( true );
+		}
+		$was_initialized = $initialized->getValue();
+		$initialized->setValue( null, false );
+		if ( null === $visibility ) {
+			delete_option( 'jetpack_seo_surface_visible_v2' );
+		} else {
+			update_option( 'jetpack_seo_surface_visible_v2', $visibility );
+		}
+		update_option( 'jetpack_active_modules', $modules );
+		add_filter( 'jetpack_active_modules', $module_filter );
+		$callbacks = array(
+			array( 'rest_api_init', array( Dashboard_Data::class, 'register_rest_settings' ), 5 ),
+			array( 'rest_api_init', array( Dashboard_Data::class, 'register_module_routes' ), 10 ),
+			array( 'wp_head', array( Schema_Builder::class, 'emit' ), 10 ),
+			array( 'template_redirect', array( Llms_Txt::class, 'maybe_serve' ), 10 ),
+		);
+		foreach ( $callbacks as $callback ) {
+			remove_action( $callback[0], $callback[1], $callback[2] );
+		}
+		try {
+			Initializer::init();
+			$this->assertSame( 5, has_action( 'rest_api_init', array( Dashboard_Data::class, 'register_rest_settings' ) ) );
+			$this->assertSame( 10, has_action( 'rest_api_init', array( Dashboard_Data::class, 'register_module_routes' ) ) );
+			$this->assertNotFalse( has_action( 'admin_menu', array( Admin_Page::class, 'maybe_load_wp_build' ) ) );
+			$this->assertSame( $visibility, get_option( 'jetpack_seo_surface_visible_v2', null ) );
+			$this->assertSame( $modules, get_option( 'jetpack_active_modules' ) );
+			if ( ! $seo_active ) {
+				$this->assertFalse( has_action( 'wp_head', array( Schema_Builder::class, 'emit' ) ) );
+				$this->assertFalse( has_action( 'template_redirect', array( Llms_Txt::class, 'maybe_serve' ) ) );
+			}
+		} finally {
+			$GLOBALS['wp_filter'] = $hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			foreach ( array(
+				'jetpack_seo_surface_visible_v2' => $previous,
+				'jetpack_active_modules'         => $previous_modules,
+			) as $key => $value ) {
+				if ( null === $value ) {
+					delete_option( $key );
+				} else {
+					update_option( $key, $value );
+				}
+			}
+			$initialized->setValue( null, $was_initialized );
+		}
+	}
+
+	/**
+	 * Turning the SEO switch off pauses the SEO modules without changing their saved states, except on VIP.
+	 *
+	 * @dataProvider provide_dashboard_states
+	 * @param bool $switch_on Whether the SEO switch is on.
+	 * @param bool $vip       Whether the site is on VIP, which has no SEO page.
+	 * @param bool $paused    Whether the SEO modules should be held off.
+	 */
+	#[DataProvider( 'provide_dashboard_states' )]
+	public function test_seo_switch_pauses_the_seo_modules( $switch_on, $vip, $paused ) {
+		$hooks       = array_map(
+			static function ( $hook ) {
+				return clone $hook;
+			},
+			$GLOBALS['wp_filter']
+		);
+		$previous    = get_option( 'jetpack_active_modules', null );
+		$saved       = $switch_on ? array( 'seo-tools', 'sitemaps', Initializer::DASHBOARD_MODULE ) : array( 'seo-tools', 'sitemaps' );
+		$initialized = new \ReflectionProperty( Initializer::class, 'initialized' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$initialized->setAccessible( true );
+		}
+		$was_initialized = $initialized->getValue();
+		$initialized->setValue( null, false );
+		add_filter(
+			'jetpack_get_available_standalone_modules',
+			static function ( $modules ) {
+				return array_merge( (array) $modules, array( 'seo-tools', 'sitemaps', Initializer::DASHBOARD_MODULE ) );
+			}
+		);
+		update_option( 'jetpack_active_modules', $saved );
+		remove_filter( 'jetpack_active_modules', 'jetpack_seo_test_switch_on', 1000 );
+		if ( $vip ) {
+			Constants::set_constant( 'WPCOM_IS_VIP_ENV', true );
+		}
+		remove_action( 'admin_menu', array( Admin_Page::class, 'add_menu_item' ) );
+		remove_action( 'wp_head', array( Schema_Builder::class, 'emit' ) );
+
+		try {
+			Initializer::init();
+
+			$this->assertSame( $paused ? Initializer::SEO_MODULES : array(), Initializer::get_paused_modules() );
+			$this->assertSame( ! $paused, Initializer::is_seo_tools_active() );
+			$this->assertSame( ! $paused && ! $vip, false !== has_action( 'admin_menu', array( Admin_Page::class, 'add_menu_item' ) ) );
+			$this->assertSame( ! $paused && ! $vip, false !== has_action( 'wp_head', array( Schema_Builder::class, 'emit' ) ) );
+			$this->assertSame( $saved, get_option( 'jetpack_active_modules' ) );
+		} finally {
+			Constants::clear_single_constant( 'WPCOM_IS_VIP_ENV' );
+			$GLOBALS['wp_filter'] = $hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			if ( null === $previous ) {
+				delete_option( 'jetpack_active_modules' );
+			} else {
+				update_option( 'jetpack_active_modules', $previous );
+			}
+			$initialized->setValue( null, $was_initialized );
+		}
+	}
+
+	/** @return array Whether the SEO switch is on and the site is on VIP; then whether the modules pause. */
+	public static function provide_dashboard_states() {
+		return array(
+			'switch on'              => array( true, false, false ),
+			'switch off'             => array( false, false, true ),
+			'switch off, but on VIP' => array( false, true, false ),
+		);
+	}
+
+	/** @return array Saved state combinations from existing installs. */
+	public static function migration_states() {
+		return array(
+			'absent, SEO off' => array( null, false ),
+			'false, SEO off'  => array( '0', false ),
+			'true, SEO off'   => array( '1', false ),
+			'absent, SEO on'  => array( null, true ),
+			'false, SEO on'   => array( '0', true ),
+			'true, SEO on'    => array( '1', true ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_hidden_output_states
+	 * @param bool $visible Whether the dashboard is visible.
+	 * @param bool $active Whether SEO Tools is active.
+	 */
+	#[DataProvider( 'provide_hidden_output_states' )]
+	public function test_redirect_protection_precedes_output_gates( $visible, $active ) {
+		$hooks       = array_map(
+			static function ( $hook ) {
+				return clone $hook;
+			},
+			$GLOBALS['wp_filter']
+		);
+		$visibility  = get_option( 'jetpack_seo_surface_visible_v2', null );
+		$initialized = new \ReflectionProperty( Initializer::class, 'initialized' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$initialized->setAccessible( true );
+		}
+		$was_initialized = $initialized->getValue();
+		$initialized->setValue( null, false );
+		$modules = static function () use ( $active ) {
+			return $active ? array( 'seo-tools' ) : array();
+		};
+		add_filter( 'jetpack_active_modules', $modules );
+		update_option( 'jetpack_seo_surface_visible_v2', $visible );
+		foreach ( array( 'template_redirect', 'redirect_canonical', 'old_slug_redirect_url' ) as $hook ) {
+			unset( $GLOBALS['wp_filter'][ $hook ] );
+		}
+		try {
+			Initializer::init();
+			$this->assertSame( 10, has_filter( 'redirect_canonical', array( Llms_Txt::class, 'preserve_llms_txt_request' ) ) );
+			$this->assertSame( 10, has_filter( 'old_slug_redirect_url', array( Llms_Txt::class, 'preserve_llms_txt_request' ) ) );
+			$this->assertSame( $active ? 10 : false, has_action( 'template_redirect', array( Llms_Txt::class, 'maybe_serve' ) ) );
+		} finally {
+			$GLOBALS['wp_filter'] = $hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			if ( null === $visibility ) {
+				delete_option( 'jetpack_seo_surface_visible_v2' );
+			} else {
+				update_option( 'jetpack_seo_surface_visible_v2', $visibility );
+			}
+			$initialized->setValue( null, $was_initialized );
+		}
+	}
+
+	/**
+	 * @return array Legacy visibility preferences and SEO Tools activation states.
+	 */
+	public static function provide_hidden_output_states() {
+		return array(
+			'module off'               => array( true, false ),
+			'legacy hidden preference' => array( false, true ),
+		);
 	}
 
 	/**
@@ -81,31 +311,14 @@ class InitializerTest extends TestCase {
 	/**
 	 * The surface visibility contract remains available on Initializer.
 	 */
-	public function test_cross_plugin_contract_is_kept_on_initializer() {
-		$this->assertSame( 'jetpack_seo_surface_visible', Initializer::VISIBILITY_OPTION );
-
-		$this->assertTrue( method_exists( Initializer::class, 'is_available' ) );
-		$this->assertTrue( method_exists( Initializer::class, 'is_optin_available' ) );
-
-		// The delegators track Surface_Visibility's answer, not a stale copy of it.
-		delete_option( Initializer::VISIBILITY_OPTION );
-		try {
-			$this->assertFalse( Initializer::is_seo_surface_visible() );
-
-			update_option( Initializer::VISIBILITY_OPTION, '1' );
-			$this->assertTrue( Initializer::is_seo_surface_visible() );
-			$this->assertFalse( Initializer::is_optin_available() );
-		} finally {
-			delete_option( Initializer::VISIBILITY_OPTION );
-		}
+	public function test_cross_plugin_visibility_contract_is_kept_on_initializer() {
+		$this->assertTrue( method_exists( Initializer::class, 'is_seo_surface_visible' ) );
+		$this->assertTrue( Initializer::is_seo_surface_visible() );
 	}
 
 	/**
-	 * With the feature flag on, the surface discoverable, and the `seo-tools` module
-	 * active, `init()` registers the front-end schema, GEO, and admin/REST hooks.
-	 * We drive module state through the `jetpack_active_modules` filter (the package test
-	 * context has no on-disk modules), mark the cohort surface visible so init() passes
-	 * its discoverability gate, and reset the one-shot `$initialized` guard so the body runs.
+	 * With SEO Tools active, init() registers the front-end schema, GEO, and admin/REST hooks.
+	 * Module state is supplied through a filter because the package has no on-disk modules.
 	 */
 	public function test_init_registers_schema_and_hooks_when_enabled() {
 		$initialized = new \ReflectionProperty( Initializer::class, 'initialized' );
@@ -117,10 +330,7 @@ class InitializerTest extends TestCase {
 		$enable_module = static function () {
 			return array( 'seo-tools' );
 		};
-		add_filter( 'rsm_jetpack_seo', '__return_true' );
 		add_filter( 'jetpack_active_modules', $enable_module );
-		// Past the discoverability cohort gate (self-hosted opted-in / fresh install).
-		update_option( Initializer::VISIBILITY_OPTION, '1' );
 
 		try {
 			Initializer::init();
@@ -139,8 +349,16 @@ class InitializerTest extends TestCase {
 			$this->assertNotFalse(
 				has_action( 'admin_menu', array( Admin_Page::class, 'maybe_load_wp_build' ) )
 			);
-			$this->assertNotFalse(
+			// Settings register on `rest_api_init`, after every chance a conflicting SEO
+			// plugin has to filter `jetpack_disable_seo_tools` and change which option the
+			// front page description belongs in, and before core builds the settings route
+			// from the registry at priority 99.
+			$this->assertSame(
+				5,
 				has_action( 'rest_api_init', array( Dashboard_Data::class, 'register_rest_settings' ) )
+			);
+			$this->assertNotFalse(
+				has_action( 'rest_api_init', array( Dashboard_Data::class, 'register_module_routes' ) )
 			);
 
 			// The coverage cache is invalidated from writes that happen anywhere — the block
@@ -159,10 +377,37 @@ class InitializerTest extends TestCase {
 				);
 			}
 		} finally {
-			remove_filter( 'rsm_jetpack_seo', '__return_true' );
 			remove_filter( 'jetpack_active_modules', $enable_module );
-			delete_option( Initializer::VISIBILITY_OPTION );
 			$initialized->setValue( null, false );
+		}
+	}
+
+	/**
+	 * WordPress.com's API requests call register_write_hooks() without init(), so it alone must
+	 * register the "Always include" field and hook the coverage and llms.txt clearing.
+	 */
+	public function test_write_hooks_register_without_init() {
+		$hooks = array_map(
+			static function ( $hook ) {
+				return clone $hook;
+			},
+			$GLOBALS['wp_filter']
+		);
+		unset( $GLOBALS['wp_filter']['transition_post_status'], $GLOBALS['wp_filter']['clean_post_cache'] );
+		unregister_meta_key( 'post', Llms_Txt::META_ALWAYS_INCLUDE );
+		remove_action( 'wp_after_insert_post', array( Indexnow_Events::class, 'saved' ) );
+		remove_action( Indexnow_Queue::HOOK, array( Indexnow_Queue::class, 'work' ) );
+		try {
+			Initializer::register_write_hooks();
+			$this->assertTrue( registered_meta_key_exists( 'post', Llms_Txt::META_ALWAYS_INCLUDE ) );
+			$this->assertNotFalse(
+				has_action( 'transition_post_status', array( Content_Coverage::class, 'invalidate_on_status_change' ) )
+			);
+			$this->assertNotFalse( has_action( 'clean_post_cache', array( Llms_Txt::class, 'clear_cache_for_post' ) ) );
+			$this->assertNotFalse( has_action( 'wp_after_insert_post', array( Indexnow_Events::class, 'saved' ) ) );
+			$this->assertNotFalse( has_action( Indexnow_Queue::HOOK, array( Indexnow_Queue::class, 'work' ) ) );
+		} finally {
+			$GLOBALS['wp_filter'] = $hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		}
 	}
 
@@ -192,17 +437,11 @@ class InitializerTest extends TestCase {
 	}
 
 	/**
-	 * Run `init()` with the surface visible and the `seo-tools` module active, and
-	 * report whether the two GEO-tab front-end services hooked themselves.
+	 * Run init() with SEO Tools active and Simple's canonical switch on.
 	 *
-	 * Mirrors test_init_registers_schema_and_hooks_when_enabled()'s setup: module
-	 * state is driven through `jetpack_active_modules` (the package test context has
-	 * no on-disk modules), the cohort surface is marked visible, and the one-shot
-	 * `$initialized` guard is reset so the body runs.
-	 *
-	 * @return array{llms_txt: bool, ai_crawlers: bool}
+	 * @return array{llms_txt: bool, ai_crawlers: bool, canonical: bool} Registered services.
 	 */
-	private function init_and_check_geo_services() {
+	private function init_and_check_services() {
 		$initialized = new \ReflectionProperty( Initializer::class, 'initialized' );
 		if ( PHP_VERSION_ID < 80100 ) {
 			$initialized->setAccessible( true );
@@ -212,14 +451,14 @@ class InitializerTest extends TestCase {
 		$enable_module = static function () {
 			return array( 'seo-tools' );
 		};
-		add_filter( 'rsm_jetpack_seo', '__return_true' );
 		add_filter( 'jetpack_active_modules', $enable_module );
-		update_option( Initializer::VISIBILITY_OPTION, '1' );
+		update_option( Canonical_Urls::OPTION, 1 );
 
-		// Both services self-hook on init(), so a stale registration from an earlier
+		// The services self-hook on init(), so a stale registration from an earlier
 		// test would mask a missing one here.
 		remove_action( 'template_redirect', array( Llms_Txt::class, 'maybe_serve' ) );
-		remove_filter( 'robots_txt', array( Ai_Crawlers::class, 'append_directives' ), 10 );
+		remove_filter( 'robots_txt', array( Ai_Crawlers::class, 'append_directives' ), Ai_Crawlers::ROBOTS_TXT_PRIORITY );
+		remove_action( 'after_setup_theme', array( Canonical_Urls::class, 'load_module' ) );
 
 		try {
 			Initializer::init();
@@ -227,71 +466,56 @@ class InitializerTest extends TestCase {
 			return array(
 				'llms_txt'    => false !== has_action( 'template_redirect', array( Llms_Txt::class, 'maybe_serve' ) ),
 				'ai_crawlers' => false !== has_filter( 'robots_txt', array( Ai_Crawlers::class, 'append_directives' ) ),
+				'canonical'   => false !== has_action( 'after_setup_theme', array( Canonical_Urls::class, 'load_module' ) ),
 			);
 		} finally {
-			remove_filter( 'rsm_jetpack_seo', '__return_true' );
 			remove_filter( 'jetpack_active_modules', $enable_module );
-			delete_option( Initializer::VISIBILITY_OPTION );
+			delete_option( Canonical_Urls::OPTION );
+			remove_action( 'after_setup_theme', array( Canonical_Urls::class, 'load_module' ) );
 			$initialized->setValue( null, false );
 		}
 	}
 
-	/**
-	 * A self-hosted (never-gated) site registers both GEO-tab front-end services:
-	 * /llms.txt is served and the AI-crawler robots.txt directives are appended.
-	 */
-	public function test_init_registers_geo_services_when_not_gated() {
-		$hooked = $this->init_and_check_geo_services();
+	public function test_init_registers_services_on_self_hosted_sites() {
+		$hooked = $this->init_and_check_services();
 
 		$this->assertTrue( $hooked['llms_txt'] );
 		$this->assertTrue( $hooked['ai_crawlers'] );
 	}
 
-	/**
-	 * A WordPress.com site entitled to `advanced-seo` (Premium and above) is not
-	 * gated, so it too registers both GEO services — gating keys off entitlement,
-	 * not merely off being on WordPress.com.
-	 */
-	public function test_init_registers_geo_services_on_entitled_wpcom_site() {
+	public function test_init_registers_services_on_entitled_wpcom_site() {
 		$this->simulate_wpcom_site( true );
 
 		try {
-			$hooked = $this->init_and_check_geo_services();
+			$hooked = $this->init_and_check_services();
 
 			$this->assertTrue( $hooked['llms_txt'] );
 			$this->assertTrue( $hooked['ai_crawlers'] );
+			$this->assertTrue( $hooked['canonical'] );
 		} finally {
 			$this->reset_wpcom_site();
 		}
 	}
 
-	/**
-	 * A plan-gated WordPress.com site must not merely hide the GEO tab — it must stop
-	 * running the services behind it, or it would keep serving /llms.txt and emitting
-	 * AI-crawler robots.txt directives it isn't entitled to.
-	 */
-	public function test_init_skips_geo_services_when_gated() {
+	public function test_init_registers_services_without_wpcom_entitlement() {
 		$this->simulate_wpcom_site( false );
 
 		try {
-			$hooked = $this->init_and_check_geo_services();
+			$hooked = $this->init_and_check_services();
 
-			$this->assertFalse( $hooked['llms_txt'] );
-			$this->assertFalse( $hooked['ai_crawlers'] );
+			$this->assertTrue( $hooked['llms_txt'] );
+			$this->assertTrue( $hooked['ai_crawlers'] );
+			$this->assertTrue( $hooked['canonical'] );
 		} finally {
 			$this->reset_wpcom_site();
 		}
 	}
 
-	/**
-	 * Gating only suppresses the GEO-tab services — the schema output and the admin
-	 * surface still register, so a gated site keeps the free subset of the dashboard.
-	 */
-	public function test_init_still_registers_schema_and_menu_when_gated() {
+	public function test_init_registers_schema_and_menu_without_wpcom_entitlement() {
 		$this->simulate_wpcom_site( false );
 
 		try {
-			$this->init_and_check_geo_services();
+			$this->init_and_check_services();
 
 			$this->assertNotFalse( has_action( 'wp_head', array( Schema_Builder::class, 'emit' ) ) );
 			$this->assertNotFalse(
@@ -303,28 +527,25 @@ class InitializerTest extends TestCase {
 	}
 
 	/**
-	 * Run init() with the given deliberate-off flag state and surface visibility, and
+	 * Run init() with the given deliberate-off flag and legacy discoverability value, and
 	 * report whether it suppressed WordPress core's own sitemap (registered the
 	 * `wp_sitemaps_enabled` → false filter). Mirrors the schema/GEO test setup.
 	 *
-	 * @param bool $user_disabled   Whether SUPPRESS_WP_SITEMAP_OPTION (deliberate off) is set.
-	 * @param bool $surface_visible Whether the SEO dashboard surface is visible. Sitemap
-	 *                              suppression is tied to the feature, not the surface, so
-	 *                              a set flag must be honored either way.
+	 * @param bool $user_disabled  Whether SUPPRESS_WP_SITEMAP_OPTION (deliberate off) is set.
+	 * @param bool $legacy_visible Whether the old discoverability preference is set.
 	 * @return bool Whether init() registered the core-sitemap-suppression filter.
 	 */
-	private function init_and_report_core_sitemaps_disabled( $user_disabled, $surface_visible = true ) {
+	private function init_and_report_core_sitemaps_disabled( $user_disabled, $legacy_visible = true ) {
 		$initialized = new \ReflectionProperty( Initializer::class, 'initialized' );
 		if ( PHP_VERSION_ID < 80100 ) {
 			$initialized->setAccessible( true );
 		}
 		$initialized->setValue( null, false );
 
-		add_filter( 'rsm_jetpack_seo', '__return_true' );
-		if ( $surface_visible ) {
-			update_option( Initializer::VISIBILITY_OPTION, '1' );
+		if ( $legacy_visible ) {
+			update_option( 'jetpack_seo_surface_visible_v2', '1' );
 		} else {
-			delete_option( Initializer::VISIBILITY_OPTION );
+			delete_option( 'jetpack_seo_surface_visible_v2' );
 		}
 		if ( $user_disabled ) {
 			update_option( Initializer::SUPPRESS_WP_SITEMAP_OPTION, true );
@@ -338,10 +559,9 @@ class InitializerTest extends TestCase {
 			Initializer::init();
 			return false !== has_filter( 'wp_sitemaps_enabled', '__return_false' );
 		} finally {
-			remove_filter( 'rsm_jetpack_seo', '__return_true' );
 			remove_filter( 'wp_sitemaps_enabled', '__return_false' );
 			$this->remove_sitemap_toggle_hooks();
-			delete_option( Initializer::VISIBILITY_OPTION );
+			delete_option( 'jetpack_seo_surface_visible_v2' );
 			delete_option( Initializer::SUPPRESS_WP_SITEMAP_OPTION );
 			$initialized->setValue( null, false );
 		}
@@ -378,12 +598,9 @@ class InitializerTest extends TestCase {
 	}
 
 	/**
-	 * A deliberate-off flag is honored even when the SEO dashboard is still hidden — the
-	 * suppression is tied to the SEO feature, not the admin surface. This covers the site
-	 * that turned the sitemap off while visible and later had the surface hidden, and the
-	 * install that toggled it off from a legacy surface before opting into the dashboard.
+	 * An older unset discoverability preference must not weaken a deliberate sitemap-off choice.
 	 */
-	public function test_init_suppresses_core_sitemaps_when_off_even_if_surface_hidden() {
+	public function test_init_suppresses_core_sitemaps_with_legacy_visibility_unset() {
 		$this->assertTrue( $this->init_and_report_core_sitemaps_disabled( true, false ) );
 	}
 
@@ -399,8 +616,7 @@ class InitializerTest extends TestCase {
 		}
 		$initialized->setValue( null, false );
 
-		add_filter( 'rsm_jetpack_seo', '__return_true' );
-		update_option( Initializer::VISIBILITY_OPTION, '1' );
+		update_option( 'jetpack_seo_surface_visible_v2', '1' );
 		delete_option( Initializer::SUPPRESS_WP_SITEMAP_OPTION );
 		$this->remove_sitemap_toggle_hooks();
 
@@ -415,11 +631,118 @@ class InitializerTest extends TestCase {
 			do_action( 'jetpack_activate_module_sitemaps' );
 			$this->assertFalse( get_option( Initializer::SUPPRESS_WP_SITEMAP_OPTION, false ) );
 		} finally {
-			remove_filter( 'rsm_jetpack_seo', '__return_true' );
 			$this->remove_sitemap_toggle_hooks();
-			delete_option( Initializer::VISIBILITY_OPTION );
+			delete_option( 'jetpack_seo_surface_visible_v2' );
 			delete_option( Initializer::SUPPRESS_WP_SITEMAP_OPTION );
 			$initialized->setValue( null, false );
 		}
+	}
+
+	/**
+	 * Run init() with either legacy visibility preference, and return the "Configure" URL
+	 * each SEO module resolves to.
+	 *
+	 * @param bool $legacy_visible Whether the old discoverability preference is set.
+	 * @return array<string, string> Module slug => configuration URL.
+	 */
+	private function init_and_get_configuration_urls( $legacy_visible ) {
+		$initialized = new \ReflectionProperty( Initializer::class, 'initialized' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$initialized->setAccessible( true );
+		}
+		$initialized->setValue( null, false );
+
+		$modules = array( 'seo-tools', 'verification-tools', 'sitemaps' );
+		if ( $legacy_visible ) {
+			update_option( 'jetpack_seo_surface_visible_v2', '1' );
+		} else {
+			delete_option( 'jetpack_seo_surface_visible_v2' );
+		}
+		// Discard registrations left by other initialization tests.
+		foreach ( $modules as $module ) {
+			remove_filter( 'jetpack_module_configuration_url_' . $module, array( Admin_Page::class, 'get_url' ) );
+		}
+
+		try {
+			Initializer::init();
+
+			$urls = array();
+			foreach ( $modules as $module ) {
+				$urls[ $module ] = apply_filters( 'jetpack_module_configuration_url_' . $module, 'default' );
+			}
+			return $urls;
+		} finally {
+			foreach ( $modules as $module ) {
+				remove_filter( 'jetpack_module_configuration_url_' . $module, array( Admin_Page::class, 'get_url' ) );
+			}
+			$this->remove_sitemap_toggle_hooks();
+			delete_option( 'jetpack_seo_surface_visible_v2' );
+			$initialized->setValue( null, false );
+		}
+	}
+
+	/**
+	 * Once the surface is visible, "Configure" for each SEO module opens the SEO page
+	 * instead of the legacy Traffic settings, which only point to it.
+	 */
+	public function test_configuration_urls_point_to_seo_page_when_surface_visible() {
+		$seo_page = admin_url( 'admin.php?page=jetpack-seo' );
+
+		$this->assertSame(
+			array(
+				'seo-tools'          => $seo_page,
+				'verification-tools' => $seo_page,
+				'sitemaps'           => $seo_page,
+			),
+			$this->init_and_get_configuration_urls( true )
+		);
+	}
+
+	/**
+	 * An older hidden preference must not keep configuration links on the legacy settings.
+	 */
+	public function test_configuration_urls_use_the_dashboard_for_existing_installs() {
+		$this->assertSame(
+			array(
+				'seo-tools'          => Admin_Page::get_url(),
+				'verification-tools' => Admin_Page::get_url(),
+				'sitemaps'           => Admin_Page::get_url(),
+			),
+			$this->init_and_get_configuration_urls( false )
+		);
+	}
+
+	/**
+	 * The admin shell lists SEO only when init() registers the SEO page.
+	 *
+	 * @dataProvider surface_visibility
+	 *
+	 * @param bool $surface_visible Whether the SEO dashboard surface is visible.
+	 */
+	#[DataProvider( 'surface_visibility' )]
+	public function test_admin_shell_member_registers_with_the_page( $surface_visible ) {
+		remove_filter( 'jetpack_admin_shell_members', array( Admin_Page::class, 'add_admin_shell_member' ) );
+		$this->init_and_get_configuration_urls( $surface_visible );
+
+		try {
+			$this->assertSame(
+				true,
+				false !== has_filter( 'jetpack_admin_shell_members', array( Admin_Page::class, 'add_admin_shell_member' ) )
+			);
+		} finally {
+			remove_filter( 'jetpack_admin_shell_members', array( Admin_Page::class, 'add_admin_shell_member' ) );
+		}
+	}
+
+	/**
+	 * Surface visibility cases.
+	 *
+	 * @return array<string, array{bool}>
+	 */
+	public static function surface_visibility() {
+		return array(
+			'visible' => array( true ),
+			'hidden'  => array( false ),
+		);
 	}
 }

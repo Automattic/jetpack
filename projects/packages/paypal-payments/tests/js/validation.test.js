@@ -18,6 +18,8 @@ import {
 	validatePrice,
 	validateProductName,
 	validateDescription,
+	validateProductId,
+	validateMaxQuantity,
 	validateMoney,
 	validatePercentage,
 	validateDiscountPercentage,
@@ -25,6 +27,8 @@ import {
 	validateReturnUrl,
 	sanitizePayPalUrl,
 	getUserFriendlyError,
+	getValidationErrors,
+	ADDRESS_REQUIRED_ERROR,
 	MAX_NAME_LENGTH,
 	MAX_DESCRIPTION_LENGTH,
 	REQUIRED_FIELD_ERROR,
@@ -149,6 +153,35 @@ describe( 'validateDescription', () => {
 	} );
 	it( 'accepts a description padded with blank lines', () => {
 		expect( validateDescription( `\n\n${ 'D'.repeat( MAX_DESCRIPTION_LENGTH ) }\n\n` ) ).toBeNull();
+	} );
+} );
+
+describe( 'validateProductId', () => {
+	it( 'returns null when value is null or empty (product id is optional)', () => {
+		expect( validateProductId( null ) ).toBeNull();
+		expect( validateProductId( '' ) ).toBeNull();
+	} );
+
+	it( 'accepts a product id of exactly 50 characters, and rejects one more', () => {
+		const atLimit = 'a'.repeat( 50 );
+		expect( validateProductId( atLimit ) ).toBeNull();
+		expect( validateProductId( `${ atLimit }a` ) ).toBe(
+			'Product ID must be 50 characters or fewer.'
+		);
+	} );
+} );
+
+describe( 'validateMaxQuantity', () => {
+	it.each( [ 1, 100 ] )( 'accepts %p', value => {
+		expect( validateMaxQuantity( value ) ).toBeNull();
+	} );
+
+	it.each( [ 0, -1 ] )( 'asks for at least 1 when given %p', value => {
+		expect( validateMaxQuantity( value ) ).toBe( 'Maximum quantity must be at least 1.' );
+	} );
+
+	it( 'asks for a maximum when given undefined', () => {
+		expect( validateMaxQuantity( undefined ) ).toBe( 'Add a maximum quantity to continue.' );
 	} );
 } );
 
@@ -381,6 +414,82 @@ describe( 'sanitizePayPalUrl', () => {
 	// JSON cannot carry `undefined`, so the no-argument call stays out of the fixture.
 	it( 'refuses a missing argument', () => {
 		expect( sanitizePayPalUrl() ).toBe( '' );
+	} );
+} );
+
+describe( 'getValidationErrors', () => {
+	const product = { productName: 'Test Widget', price: '29.99', currencyCode: 'USD' };
+	const profileTax = { taxEnabled: true, taxType: 'PREFERENCE', taxValue: '' };
+	const profileShipping = { shippingEnabled: true, shippingMode: 'PROFILE' };
+
+	it( 'returns the address error for a profile tax with the address off', () => {
+		const errors = getValidationErrors( {
+			...product,
+			...profileTax,
+			collectShippingAddress: false,
+		} );
+
+		expect( errors.taxType ).toBe( ADDRESS_REQUIRED_ERROR );
+		expect( errors.shippingMode ).toBeNull();
+	} );
+
+	it( 'returns the address error for PROFILE shipping with the address off', () => {
+		const errors = getValidationErrors( {
+			...product,
+			...profileShipping,
+			collectShippingAddress: false,
+		} );
+
+		expect( errors.shippingMode ).toBe( ADDRESS_REQUIRED_ERROR );
+		expect( errors.taxType ).toBeNull();
+	} );
+
+	it( 'returns null for a profile tax and PROFILE shipping with the address on', () => {
+		const errors = getValidationErrors( {
+			...product,
+			...profileTax,
+			...profileShipping,
+			collectShippingAddress: true,
+		} );
+
+		expect( errors.taxType ).toBeNull();
+		expect( errors.shippingMode ).toBeNull();
+	} );
+
+	it( 'returns null for FREE shipping with the address off', () => {
+		const errors = getValidationErrors( {
+			...product,
+			shippingEnabled: true,
+			shippingMode: 'FREE',
+			shippingValue: '5.00',
+			collectShippingAddress: false,
+		} );
+
+		expect( errors.shippingMode ).toBeNull();
+	} );
+
+	it( 'returns null for a profile tax and PROFILE shipping with their toggles off', () => {
+		const errors = getValidationErrors( {
+			...product,
+			...profileTax,
+			...profileShipping,
+			taxEnabled: false,
+			shippingEnabled: false,
+			collectShippingAddress: false,
+		} );
+
+		expect( errors.taxType ).toBeNull();
+		expect( errors.shippingMode ).toBeNull();
+	} );
+
+	it( 'accepts a maximum quantity over 100 with the toggle off', () => {
+		const errors = getValidationErrors( {
+			...product,
+			adjustableQuantity: false,
+			maxQuantity: 150,
+		} );
+
+		expect( errors.maxQuantity ).toBeNull();
 	} );
 } );
 

@@ -44,6 +44,13 @@ class Shortcodes_Test extends TestCase {
 	}
 
 	/**
+	 * Test extracting a YouTube video ID from a live URL.
+	 */
+	public function test_get_youtube_id_with_live_url() {
+		$this->assertSame( 'VIDEO_ID', Shortcodes::get_youtube_id( 'https://www.youtube.com/live/VIDEO_ID?si=SHARE_ID' ) );
+	}
+
+	/**
 	 * Test extracting a YouTube video ID from a youtu.be short URL.
 	 */
 	public function test_get_youtube_id_with_short_url() {
@@ -57,6 +64,31 @@ class Shortcodes_Test extends TestCase {
 	public function test_get_youtube_id_with_v_path_url() {
 		$url = 'https://www.youtube.com/v/dQw4w9WgXcQ?fs=1&hl=en_US';
 		$this->assertSame( 'dQw4w9WgXcQ', Shortcodes::get_youtube_id( $url ) );
+	}
+
+	/**
+	 * Test that array query values are ignored.
+	 *
+	 * @dataProvider provide_youtube_array_query_urls
+	 *
+	 * @param string       $url      YouTube URL.
+	 * @param string|false $expected Expected ID.
+	 */
+	#[DataProvider( 'provide_youtube_array_query_urls' )]
+	public function test_get_youtube_id_ignores_array_query_values( $url, $expected ) {
+		$this->assertSame( $expected, Shortcodes::get_youtube_id( $url ) );
+	}
+
+	/**
+	 * Data provider for test_get_youtube_id_ignores_array_query_values.
+	 *
+	 * @return array
+	 */
+	public static function provide_youtube_array_query_urls() {
+		return array(
+			'array list with valid v' => array( 'https://www.youtube.com/watch?v=snAvGxz7D04&list[]=PL56C3506BBE979C1B', 'snAvGxz7D04' ),
+			'array v alone'           => array( 'https://www.youtube.com/watch?v[]=snAvGxz7D04', false ),
+		);
 	}
 
 	/**

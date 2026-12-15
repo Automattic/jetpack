@@ -73,11 +73,12 @@ if ( ! function_exists( 'wpcom_ai_launchpad_resolve_goal' ) ) {
 
 if ( ! function_exists( 'wpcom_ai_launchpad_to_simple_plugins_path' ) ) {
 	/**
-	 * On Simple sites, rewrite a wp-admin plugins-screen CTA to its Calypso equivalent.
+	 * On Simple sites, rewrite a wp-admin plugins-screen CTA to where that site's Plugins menu leads.
 	 *
-	 * Simple sites have no reachable wp-admin plugins UI, so any task whose CTA lands on `plugins.php` or
-	 * `plugin-install.php` would dead-end. Those are mapped to the Calypso plugins page — a specific plugin
-	 * when a slug is given, otherwise the site's plugins list. Non-plugin paths and Atomic sites pass through.
+	 * Simple has no core `plugins.php` list or `plugin-install.php`. With the Classic interface, its menu leads to
+	 * Add Plugins at `plugins.php?page=wpcom-install-plugin`, so the CTA goes there, searching for the plugin when
+	 * a slug is given (the `plugin-install.php` redirect drops the query). With Default, the menu leads to Calypso,
+	 * so the CTA goes to that plugin's Calypso page, or the plugins list. Non-plugin paths and Atomic pass through.
 	 *
 	 * Shared rather than private to AI_Launchpad_REST because both task sources need it and each resolves its
 	 * CTA in a different place: the catalog's path is rewritten as build_tasks() enriches it, while a registry
@@ -85,7 +86,7 @@ if ( ! function_exists( 'wpcom_ai_launchpad_to_simple_plugins_path' ) ) {
 	 * itself. Two implementations would be one host check away from disagreeing.
 	 *
 	 * @param string|null $path        The resolved CTA path.
-	 * @param string      $plugin_slug Optional plugin slug to deep-link to on Calypso.
+	 * @param string      $plugin_slug Optional plugin slug to search for, or deep-link to on Calypso.
 	 * @return string|null
 	 */
 	function wpcom_ai_launchpad_to_simple_plugins_path( $path, $plugin_slug = '' ) {
@@ -97,8 +98,24 @@ if ( ! function_exists( 'wpcom_ai_launchpad_to_simple_plugins_path' ) ) {
 			return $path;
 		}
 
-		$slug_segment = '' !== $plugin_slug ? rawurlencode( $plugin_slug ) . '/' : '';
-		return '/plugins/' . $slug_segment . rawurlencode( wpcom_get_site_slug() );
+		// The same check wpcom_add_plugins_menu() uses to show or hide Add Plugin.
+		$uses_wp_admin = function_exists( 'wpcom_launchpad_should_use_wp_admin_link' )
+			? wpcom_launchpad_should_use_wp_admin_link()
+			: 'wp-admin' === get_option( 'wpcom_admin_interface' );
+
+		if ( ! $uses_wp_admin ) {
+			$slug_segment = '' !== $plugin_slug ? rawurlencode( $plugin_slug ) . '/' : '';
+			return '/plugins/' . $slug_segment . rawurlencode( wpcom_get_site_slug() );
+		}
+
+		$args = array( 'page' => 'wpcom-install-plugin' );
+		if ( '' !== $plugin_slug ) {
+			$args['s']    = rawurlencode( $plugin_slug );
+			$args['tab']  = 'search';
+			$args['type'] = 'term';
+		}
+
+		return add_query_arg( $args, admin_url( 'plugins.php' ) );
 	}
 }
 
@@ -256,6 +273,8 @@ if ( ! function_exists( 'wpcom_ai_launchpad_standard_props' ) ) {
 			'source'        => $source,
 			'outcome'       => $outcome,
 			'ai_session_id' => $ai_session_id,
+			// The goal a signup flow declared, which preselects the wizard goal when it is a goal slug.
+			'site_intent'   => $string_or_none( get_option( 'site_intent' ) ),
 		);
 	}
 }
@@ -384,11 +403,11 @@ if ( ! function_exists( 'wpcom_ai_launchpad_get_ai_task_ids' ) ) {
 
 		$task_ids = array_values( array_unique( $task_ids ) );
 
-		// Sell sites always render a Choose-a-theme task (see AI_Launchpad_REST::get_current_tasks), so the
-		// switch_theme listener and skip validation must count it even when the AI did not pick one — and
-		// even when a partial write left the payload with an inferred goal but no task list. Resolved
-		// through the shared helper so this mirror cannot disagree with the list it is mirroring.
-		if ( 'sell' === wpcom_ai_launchpad_resolve_goal( $payload ) && ! in_array( 'site_theme_selected', $task_ids, true ) ) {
+		// Sell sites render a Choose-a-theme task unless their list was tailored for an AI-built site (see
+		// AI_Launchpad_REST::get_current_tasks), so the switch_theme listener and skip validation must count it
+		// even when the AI did not pick one — and even when a partial write left the payload with an inferred
+		// goal but no task list. Resolved through the shared helpers so this mirror cannot disagree with the list.
+		if ( 'sell' === wpcom_ai_launchpad_resolve_goal( $payload ) && ! wpcom_ai_launchpad_is_list_ai_built() && ! in_array( 'site_theme_selected', $task_ids, true ) ) {
 			$task_ids[] = 'site_theme_selected';
 		}
 
@@ -502,50 +521,152 @@ if ( ! function_exists( 'wpcom_ai_launchpad_site_copy' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wpcom_ai_launchpad_script_translations' ) ) {
+if ( ! function_exists( 'wpcom_ai_launchpad_builder_spec' ) ) {
 	/**
-	 * Inline JS that installs the translation catalogs of the page's wp-build bundles into `wp.i18n`.
+	 * The site spec the user confirmed in the AI Website Builder chat, or null when there is none.
 	 *
-	 * Core's `load_script_textdomain()` on a registered, never-enqueued handle per bundle picks up the
-	 * platform filters that point this package's catalogs at `languages/mu-plugins/`, which no URL
-	 * serves for the client-side loader the other wp-build dashboards use.
+	 * The option holds a JSON string or an array; a spec without a siteType is just the builder's defaults.
 	 *
-	 * @param string $manifest_file Path to the build's `i18n-manifest.json` (from `stamp-textdomains`).
-	 * @param string $build_url     URL of the build directory the bundles are served from.
-	 * @param string $route         The wp-build route whose bundles to cover, besides the shared modules and scripts.
-	 * @param string $domain        The text domain.
-	 * @return string|null The inline script, or null when no bundle has a catalog for this locale.
+	 * @return array|null
 	 */
-	function wpcom_ai_launchpad_script_translations( $manifest_file, $build_url, $route = 'site-setup', $domain = 'jetpack-mu-wpcom' ) {
-		if ( ! is_readable( $manifest_file ) ) {
+	function wpcom_ai_launchpad_builder_spec() {
+		// The option can grow large with editor state, and one request reads it several times.
+		static $cache = array(
+			'raw'  => null,
+			'spec' => null,
+		);
+
+		$raw = get_option( 'big_sky_site_metadata' );
+		if ( null !== $cache['raw'] && $raw === $cache['raw'] ) {
+			return $cache['spec'];
+		}
+
+		$spec = is_string( $raw ) ? json_decode( $raw, true ) : $raw;
+		if ( ! is_array( $spec ) || empty( $spec['siteType'] ) || ! is_string( $spec['siteType'] ) ) {
+			$spec = null;
+		}
+
+		$cache = array(
+			'raw'  => $raw,
+			'spec' => $spec,
+		);
+		return $spec;
+	}
+}
+
+if ( ! function_exists( 'wpcom_ai_launchpad_is_ai_built' ) ) {
+	/**
+	 * Whether the user confirmed a site spec in the AI Website Builder chat, which hides the tasks the builder already did.
+	 *
+	 * @return bool
+	 */
+	function wpcom_ai_launchpad_is_ai_built() {
+		return null !== wpcom_ai_launchpad_builder_spec();
+	}
+}
+
+if ( ! function_exists( 'wpcom_ai_launchpad_goal_from_builder_spec' ) ) {
+	/**
+	 * Maps a builder spec to a wizard goal slug.
+	 *
+	 * @param array $spec The builder spec.
+	 * @return string One of sell, write, portfolio, educate or build.
+	 */
+	function wpcom_ai_launchpad_goal_from_builder_spec( $spec ) {
+		$type = isset( $spec['siteType'] ) && is_string( $spec['siteType'] ) ? $spec['siteType'] : '';
+
+		// Features arrive as a list of names or as a name => enabled map.
+		$features = array();
+		if ( isset( $spec['siteFeatures'] ) && is_array( $spec['siteFeatures'] ) ) {
+			foreach ( $spec['siteFeatures'] as $key => $value ) {
+				if ( is_int( $key ) && is_string( $value ) ) {
+					$features[] = $value;
+				} elseif ( is_string( $key ) && $value ) {
+					$features[] = $key;
+				}
+			}
+		}
+		$goals = isset( $spec['siteGoals'] ) && is_array( $spec['siteGoals'] ) ? $spec['siteGoals'] : array();
+
+		if (
+			'store' === $type
+			|| in_array( 'sell_physical_goods', $features, true )
+			|| in_array( 'sell_services', $features, true )
+			|| in_array( 'sell_services', $goals, true )
+		) {
+			return 'sell';
+		}
+		if ( in_array( $type, array( 'blog', 'news', 'personal' ), true ) ) {
+			return 'write';
+		}
+		if ( in_array( $type, array( 'portfolio', 'photography', 'art', 'music', 'fashion' ), true ) ) {
+			return 'portfolio';
+		}
+		if ( 'education' === $type ) {
+			return 'educate';
+		}
+		return 'build';
+	}
+}
+
+if ( ! function_exists( 'wpcom_ai_launchpad_builder_input' ) ) {
+	/**
+	 * The wizard input inferred from the builder spec, or null when the site is not AI-built.
+	 *
+	 * @return array|null An array with goal, site_name and description.
+	 */
+	function wpcom_ai_launchpad_builder_input() {
+		$spec = wpcom_ai_launchpad_builder_spec();
+		if ( null === $spec ) {
 			return null;
 		}
-		$manifest = json_decode( (string) file_get_contents( $manifest_file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local build artifact.
-		$bundles  = is_array( $manifest ) && isset( $manifest['bundles'] ) && is_array( $manifest['bundles'] ) ? $manifest['bundles'] : array();
 
-		$scripts = array();
-		foreach ( $bundles as $index => $bundle ) {
-			// The manifest lists paths under the build directory's own name, e.g. `build/routes/x/content.js`.
-			if ( ! is_string( $bundle ) || ! preg_match( '#^[^/]+/(routes/' . preg_quote( $route, '#' ) . '|scripts|modules)/#', $bundle ) ) {
-				continue;
+		$lines = array();
+		if ( ! empty( $spec['siteDescription'] ) && is_string( $spec['siteDescription'] ) ) {
+			$lines[] = $spec['siteDescription'];
+		}
+		if ( ! empty( $spec['topic'] ) && is_string( $spec['topic'] ) && 'General' !== $spec['topic'] ) {
+			$lines[] = 'Topic: ' . $spec['topic'];
+		}
+		if ( ! empty( $spec['siteGoals'] ) && is_array( $spec['siteGoals'] ) ) {
+			$goals = array_filter( $spec['siteGoals'], 'is_string' );
+			if ( $goals ) {
+				$lines[] = 'Goals: ' . implode( '; ', $goals );
 			}
-			$handle = 'wpcom-ai-launchpad-i18n-' . $index;
-			wp_register_script( $handle, trailingslashit( $build_url ) . substr( $bundle, strpos( $bundle, '/' ) + 1 ), array(), false, false ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.NoExplicitVersion -- Never printed; only registered so core can locate its catalog.
-			$json = load_script_textdomain( $handle, $domain );
-			wp_deregister_script( $handle );
-			if ( ! $json ) {
-				continue;
-			}
-
-			$data     = json_decode( $json, true );
-			$messages = $data['locale_data'][ $domain ] ?? $data['locale_data']['messages'] ?? null;
-			if ( ! is_array( $messages ) || array() === $messages ) {
-				continue;
-			}
-			// HEX_TAG keeps a literal "</script>" in a translation from closing the inline script tag.
-			$scripts[] = 'wp.i18n.setLocaleData( ' . wp_json_encode( $messages, JSON_HEX_TAG | JSON_HEX_AMP ) . ', ' . wp_json_encode( $domain, JSON_HEX_TAG | JSON_HEX_AMP ) . ' );';
 		}
 
-		return $scripts ? implode( "\n", $scripts ) : null;
+		$description = trim( implode( "\n", $lines ) );
+		// The spec always has a siteType, so an AI-built site never falls back to the wizard.
+		if ( '' === $description ) {
+			$title       = isset( $spec['siteTitle'] ) && is_string( $spec['siteTitle'] ) ? trim( $spec['siteTitle'] ) : '';
+			$description = '' === $title ? $spec['siteType'] : $title . ' (' . $spec['siteType'] . ')';
+		}
+		$description = function_exists( 'mb_substr' ) ? mb_substr( $description, 0, 1000, 'UTF-8' ) : substr( $description, 0, 1000 );
+
+		$site_name = trim( wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES ) );
+		if ( '' === $site_name && isset( $spec['siteTitle'] ) && is_string( $spec['siteTitle'] ) ) {
+			$site_name = $spec['siteTitle'];
+		}
+		$site_name = function_exists( 'mb_substr' ) ? mb_substr( $site_name, 0, 200, 'UTF-8' ) : substr( $site_name, 0, 200 );
+
+		return array(
+			'goal'        => wpcom_ai_launchpad_goal_from_builder_spec( $spec ),
+			'site_name'   => $site_name,
+			'description' => $description,
+		);
+	}
+}
+
+if ( ! function_exists( 'wpcom_ai_launchpad_is_list_ai_built' ) ) {
+	/**
+	 * Whether the saved list was tailored for an AI-built site.
+	 *
+	 * Read from the list, not the live option, so a site marked later keeps the list it already has.
+	 *
+	 * @return bool
+	 */
+	function wpcom_ai_launchpad_is_list_ai_built() {
+		$ai_output = get_option( 'wpcom_ai_launchpad_ai_output' );
+		return is_array( $ai_output ) && ! empty( $ai_output['ai_built'] );
 	}
 }

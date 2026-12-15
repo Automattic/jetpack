@@ -7,30 +7,32 @@
  * Menu_Renderer emits a hidden `[data-jp-menu-badge="my-jetpack"]` element on
  * the current page.
  *
- * This request warms the red-bubble transient (the REST callback recomputes and
- * re-caches it, see `Red_Bubble_Notifications::get_red_bubble_alerts()`) and,
+ * This request warms the red-bubble transient (on a cache miss the REST callback
+ * computes and caches it, see `Red_Bubble_Notifications::get_red_bubble_alerts()`) and,
  * with the fresh alerts it gets back, lights up that placeholder via
  * `window.jetpackMenuBadges.setCount()` — so the badge appears on the current
  * page without waiting for a reload. The next page load takes the cached-alerts
  * path and re-registers the authoritative per-alert counts server-side.
  */
 import apiFetch from '@wordpress/api-fetch';
+import getDismissalCookies from './get-dismissal-cookies';
 
 apiFetch< RedBubbleAlerts >( {
 	path: 'my-jetpack/v1/red-bubble-notifications',
 	method: 'POST',
+	data: { dismissal_cookies: getDismissalCookies() },
 } )
 	.then( alerts => {
 		if ( typeof window.jetpackMenuBadges?.setCount !== 'function' ) {
 			return;
 		}
-		// Count the alerts that would show a badge (server-side registration skips
-		// `is_silent` ones). This is a transient client-side estimate; the next page
-		// load re-registers the authoritative count server-side, which also handles
-		// the Protect-standalone de-dup this can't see.
+		// Count the alerts that would show a badge, skipping the same ones as the
+		// server-side registration; the next page load re-registers the authoritative count.
+		const excluded = window.myJetpackNotificationBubble?.excludedAlerts ?? [];
 		const count = alerts
-			? Object.values( alerts ).filter(
-					alert => ! ( alert as { is_silent?: boolean } | null )?.is_silent
+			? Object.entries( alerts ).filter(
+					( [ slug, alert ] ) =>
+						! excluded.includes( slug ) && ! ( alert as { is_silent?: boolean } | null )?.is_silent
 				).length
 			: 0;
 		window.jetpackMenuBadges.setCount( 'my-jetpack', count );

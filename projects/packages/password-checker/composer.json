@@ -38,7 +38,6 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"autotagger": true,
 		"mirror-repo": "Automattic/jetpack-password-checker",
 		"textdomain": "jetpack-password-checker",
 		"changelogger": {
@@ -46,11 +45,6 @@
 		},
 		"branch-alias": {
 			"dev-trunk": "0.5.x-dev"
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
 		}
 	}
 }

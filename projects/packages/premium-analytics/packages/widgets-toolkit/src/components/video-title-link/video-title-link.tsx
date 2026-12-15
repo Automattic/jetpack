@@ -5,6 +5,7 @@ import { safeHttpUrl } from '@jetpack-premium-analytics/ui';
 /**
  * Internal dependencies
  */
+import { toDetailId } from '../../helpers/detail-id';
 import { ExternalLink } from '../external-link';
 import { InternalLink } from '../internal-link';
 import type { JSX, ReactNode } from 'react';
@@ -23,6 +24,9 @@ export type VideoTitleLinkProps = {
 		text?: string;
 	};
 	title?: string;
+
+	/** The id of an element that describes the link; the plain text takes none. */
+	ariaDescribedBy?: string;
 	/** Replaces the default label text inside the link or plain wrapper. */
 	children?: ReactNode;
 };
@@ -38,18 +42,20 @@ export function VideoTitleLink( {
 	search,
 	classNames,
 	title,
+	ariaDescribedBy,
 	children,
 }: VideoTitleLinkProps ): JSX.Element {
-	const videoId = Number( id );
+	const videoId = toDetailId( id );
 	const content = children ?? <span className={ classNames?.text }>{ label }</span>;
 
-	if ( Number.isInteger( videoId ) && videoId > 0 ) {
+	if ( videoId !== undefined ) {
 		return (
 			<InternalLink
 				className={ classNames?.internal }
 				title={ title }
-				to="/video/$videoId"
-				params={ { videoId: String( videoId ) } }
+				ariaDescribedBy={ ariaDescribedBy }
+				to="/report/$kind/$id"
+				params={ { kind: 'video', id: String( videoId ) } }
 				search={ search }
 			>
 				{ content }
@@ -63,7 +69,12 @@ export function VideoTitleLink( {
 
 	if ( href ) {
 		return (
-			<ExternalLink className={ classNames?.external } href={ href } title={ title }>
+			<ExternalLink
+				className={ classNames?.external }
+				href={ href }
+				title={ title }
+				ariaDescribedBy={ ariaDescribedBy }
+			>
 				{ content }
 			</ExternalLink>
 		);

@@ -7,6 +7,8 @@
 
 use Automattic\Jetpack\Device_Detection\User_Agent_Info;
 use Automattic\Jetpack\Post_Media\Images;
+use Automattic\Jetpack\SEO\Content_Gate;
+use Automattic\Jetpack\Sharing_Likes\Share_Destination;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -88,6 +90,17 @@ abstract class Sharing_Source {
 	 * @return bool
 	 */
 	public function is_deprecated() {
+		return false;
+	}
+
+	/**
+	 * Whether the service still works on sites that use it, but is no longer offered to others.
+	 *
+	 * @since 16.4
+	 *
+	 * @return bool
+	 */
+	public function is_legacy() {
 		return false;
 	}
 
@@ -1134,6 +1147,17 @@ class Share_Twitter extends Sharing_Source {
 	 */
 	public function get_name() {
 		return __( 'X', 'jetpack' );
+	}
+
+	/**
+	 * Share_X has the same name and icon, so only sites already using this button keep it.
+	 *
+	 * @since 16.4
+	 *
+	 * @return bool
+	 */
+	public function is_legacy() {
+		return true;
 	}
 
 	/**
@@ -2379,7 +2403,9 @@ class Share_Custom extends Sharing_Advanced_Source {
 		if ( strpos( $url, '%post_excerpt%' ) !== false ) {
 			$url_excerpt = $post->post_excerpt;
 			if ( empty( $url_excerpt ) ) {
-				$url_excerpt = $post->post_content;
+				$url_excerpt = Content_Gate::is_gated( $post )
+					? Content_Gate::public_teaser( $post )
+					: $post->post_content;
 			}
 
 			$url_excerpt = wp_strip_all_tags( strip_shortcodes( $url_excerpt ) );
@@ -2693,7 +2719,17 @@ class Share_Pinterest extends Sharing_Source {
 	 * @return string
 	 */
 	public function get_image( $post ) {
-		$image = Images::get_image( $post->ID, array( 'fallback_to_avatars' => true ) );
+		$args = array( 'fallback_to_avatars' => true );
+		if ( Content_Gate::is_gated( $post ) ) {
+			$args += array(
+				'from_slideshow'  => false,
+				'from_gallery'    => false,
+				'from_attachment' => false,
+				'from_blocks'     => false,
+				'from_html'       => false,
+			);
+		}
+		$image = Images::get_image( $post->ID, $args );
 		if ( ! empty( $image ) ) {
 			return $image['src'];
 		}
@@ -2750,6 +2786,29 @@ class Share_Pinterest extends Sharing_Source {
 		 * @param string $type Pinterest widget type. Default of 'buttonPin' for single-image selection. 'buttonBookmark' for multi-image modal.
 		 */
 		return apply_filters( 'jetpack_sharing_pinterest_widget_type', 'buttonPin' );
+	}
+
+	/**
+	 * AMP display for Pinterest.
+	 *
+	 * AMP's Pinterest share has no default image, so without data-param-media
+	 * Pinterest asks the visitor to upload one. Pass the same image the
+	 * non-AMP button uses.
+	 *
+	 * @param \WP_Post|null $post The current post being viewed.
+	 *
+	 * @return bool|string
+	 */
+	public function get_amp_display( $post ) {
+		if ( empty( $post ) ) {
+			return false;
+		}
+
+		return $this->build_amp_markup(
+			array(
+				'data-param-media' => $this->get_image( $post ),
+			)
+		);
 	}
 
 	/**
@@ -3117,9 +3176,23 @@ class Share_Mastodon extends Sharing_Source {
 
 		check_admin_referer( 'jetpack_share_mastodon_instance' );
 
-		$mastodon_instance = isset( $_POST['jetpack-mastodon-instance'] )
-			? trailingslashit( sanitize_text_field( wp_unslash( $_POST['jetpack-mastodon-instance'] ) ) )
-			: null;
+		// Another plugin's autoloader can serve a jetpack-sharing-likes release from before Share_Destination.
+		if ( class_exists( Share_Destination::class ) ) {
+			$share_endpoint = is_string( $_POST['jetpack-mastodon-instance'] )
+				? Share_Destination::get_endpoint(
+					wp_unslash( $_POST['jetpack-mastodon-instance'] ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Share_Destination validates and rebuilds the URL.
+					'share',
+					Share_Destination::UPGRADE_HTTP
+				)
+				: null;
+
+			if ( null === $share_endpoint ) {
+				wp_safe_redirect( Share_Destination::get_prompt_url( $post->ID, $this->shortname ) );
+				exit( 0 );
+			}
+		} else {
+			$share_endpoint = trailingslashit( sanitize_text_field( wp_unslash( $_POST['jetpack-mastodon-instance'] ) ) ) . 'share';
+		}
 
 		$post_title = $this->get_share_title( $post->ID );
 		$post_link  = $this->get_share_url( $post->ID );
@@ -3143,8 +3216,8 @@ class Share_Mastodon extends Sharing_Source {
 		);
 
 		$share_url = sprintf(
-			'%1$sshare?text=%2$s',
-			$mastodon_instance,
+			'%1$s?text=%2$s',
+			$share_endpoint,
 			rawurlencode( $shared_message )
 		);
 

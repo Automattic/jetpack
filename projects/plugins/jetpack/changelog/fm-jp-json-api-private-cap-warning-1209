@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+JSON API: Fix a PHP warning when listing posts on sites with certain custom post types.

@@ -14,7 +14,6 @@ import {
 	setReportMockState,
 } from '../../../packages/widgets-toolkit/src/stories/mocks/register-report-mocks';
 import SubscribersListRender from '../render';
-import widgetDefinition from '../widget';
 import widgetManifest from '../widget.json';
 import type { Meta, StoryObj } from '@storybook/react';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
@@ -46,7 +45,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					'Dashboard widget listing the most recent subscribers (avatar + name + relative "since" time) with an "N more" footer. Data comes from the designated `useStatsFollowers` hook; in Storybook it is served by `registerReportMocks`.',
+					'Dashboard widget listing the most recent subscribers (avatar + name + relative "since" time). Data comes from the designated `useStatsFollowers` hook; in Storybook it is served by `registerReportMocks`.',
 			},
 		},
 	},
@@ -95,8 +94,7 @@ export const Error: Story = {
 };
 
 /**
- * Resolved with no rows: the widget shows its empty state (the neutral customer
- * glyph and "No subscribers yet.").
+ * Resolved with no rows: the widget shows its empty state.
  */
 export const Empty: Story = {
 	render: () => <SubscribersListRender attributes={ {} } />,
@@ -112,10 +110,11 @@ export const Empty: Story = {
  * Renders the real registered widget through the shared dashboard harness.
  */
 export const WidgetDashboardWithWidget: DashboardStory = {
+	tags: [ 'widget-dashboard' ],
 	render: args => (
 		<WidgetDashboardWithWidgetStory
 			{ ...args }
-			widgetType={ createStoryWidgetType( widgetManifest, widgetDefinition ) }
+			widgetType={ createStoryWidgetType( widgetManifest ) }
 			renderModule={ SUBSCRIBERS_LIST_RENDER_MODULE }
 			renderComponent={ SubscribersListRender as ComponentType< WidgetRenderProps< unknown > > }
 			attributes={ {} }

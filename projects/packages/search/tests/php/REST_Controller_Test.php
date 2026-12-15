@@ -4,6 +4,7 @@ namespace Automattic\Jetpack\Search;
 
 use Automattic\Jetpack\Connection\Rest_Authentication as Connection_Rest_Authentication;
 use Automattic\Jetpack\Search\TestCase as Search_TestCase;
+use Automattic\Jetpack\Status\Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -174,6 +175,55 @@ class REST_Controller_Test extends Search_TestCase {
 		$response = $this->server->dispatch( $request );
 		$this->assertEquals( 200, $response->get_status() );
 		$this->assertTrue( $response->get_data()['supports_search'] );
+	}
+
+	/**
+	 * @dataProvider provide_search_plan_offline_states
+	 *
+	 * @param bool $offline Whether the site is offline.
+	 * @param bool $stored Whether a plan is stored.
+	 * @param int  $status Expected response status.
+	 * @param int  $attempts Expected HTTP attempts.
+	 */
+	#[DataProvider( 'provide_search_plan_offline_states' )]
+	public function test_search_plan_offline_states( $offline, $stored, $status, $attempts ) {
+		wp_set_current_user( $this->admin_id );
+		Cache::set( 'is_offline_mode', $offline );
+		$cached_plan = array( 'supports_search' => true );
+		if ( $stored ) {
+			update_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY, $cached_plan );
+		}
+		$requests = 0;
+		$spy      = function ( $preempt ) use ( &$requests ) {
+			++$requests;
+			return $preempt;
+		};
+		add_filter( 'pre_http_request', $spy, 5 );
+
+		try {
+			$response = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/search/plan' ) );
+			$this->assertSame( $status, $response->get_status() );
+			$this->assertSame( $attempts, $requests );
+			if ( 503 === $status ) {
+				$this->assertSame( 'site_offline', $response->get_data()['code'] );
+				$this->assertFalse( get_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY ) );
+			} else {
+				$expected = $offline ? $cached_plan : json_decode( self::PLAN_INFO_FIXTURE, true );
+				$this->assertSame( $expected, $response->get_data() );
+				$this->assertSame( $expected, get_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY ) );
+			}
+		} finally {
+			remove_filter( 'pre_http_request', $spy, 5 );
+			Cache::set( 'is_offline_mode', null );
+		}
+	}
+
+	public static function provide_search_plan_offline_states() {
+		return array(
+			'offline with stored plan'     => array( true, true, 200, 0 ),
+			'offline without stored plan'  => array( true, false, 503, 0 ),
+			'online refreshes stored plan' => array( false, true, 200, 1 ),
+		);
 	}
 
 	/**
@@ -1453,31 +1503,15 @@ class REST_Controller_Test extends Search_TestCase {
 
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 
-		$_GET['_for']      = 'jetpack';
-		$_GET['token']     = $token;
-		$_GET['timestamp'] = $timestamp;
-		$_GET['nonce']     = $nonce;
-		$_GET['body-hash'] = $body_hash;
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					array(
-						$token,
-						$timestamp,
-						$nonce,
-						$body_hash,
-						'POST',
-						'anything.example',
-						'80',
-						'',
-					)
-				) . "\n",
-				'blogtoken',
-				true
-			)
-		);
+		$_GET['_for']            = 'jetpack';
+		$_GET['token']           = $token;
+		$_GET['timestamp']       = $timestamp;
+		$_GET['nonce']           = $nonce;
+		$_GET['body-hash']       = $body_hash;
+		$_SERVER['HTTP_HOST']    = 'anything.example';
+		$_SERVER['REQUEST_URI']  = '/?' . http_build_query( array_diff_key( $_GET, array( 'signature' => true ) ) );
+		$_GET['signature']       = ( new \Jetpack_Signature( strtok( $_GET['token'], ':' ) . '.blogtoken', 0 ) )->sign_request( $_GET['token'], (int) $_GET['timestamp'], $_GET['nonce'], $_GET['body-hash'], 'POST', 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'], null, false );
+		$_SERVER['REQUEST_URI'] .= '&signature=' . rawurlencode( $_GET['signature'] );
 
 		$jp_connection_auth = Connection_Rest_Authentication::init();
 		$jp_connection_auth->wp_rest_authenticate( false );

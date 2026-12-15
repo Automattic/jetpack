@@ -51,15 +51,35 @@ export function resetAnalyticsForTesting(): void {
 }
 
 /**
+ * Identify the connected WordPress.com user to Tracks, once per page load.
+ *
+ * A plain function so the error boundary can call it too: a render crash
+ * discards the hook's effect, and the crash event would go out anonymous.
+ */
+export function identifyReader(): void {
+	if ( hasIdentified ) {
+		return;
+	}
+
+	const state = typeof window !== 'undefined' ? window.JP_CONNECTION_INITIAL_STATE : undefined;
+	const wpcomUser = state?.userConnectionData?.currentUser?.wpcomUser as
+		WpcomUserIdentity | undefined;
+
+	if ( ! wpcomUser?.ID || ! wpcomUser?.login ) {
+		return;
+	}
+
+	hasIdentified = true;
+	jetpackAnalytics.initialize( wpcomUser.ID, wpcomUser.login );
+}
+
+/**
  * The Tracks client for the modernized dashboard.
  *
- * Deliberately not a port of `src/js/hooks/useAnalytics.js`. That one
- * reads the API root and nonce out of the legacy Redux store and hands
- * them to `@automattic/jetpack-connection`'s `useConnection()`, which
- * fetches the connected user over REST. Neither is available here: there
- * is no store, and `use-connection.ts` documents why this package cannot
- * import that package's hooks at all — its barrel pulls in SCSS that
- * wp-build's bundler will not resolve.
+ * There is no store and no REST request: `use-connection.ts` documents
+ * why this package cannot import `@automattic/jetpack-connection`'s
+ * hooks — its barrel pulls in SCSS that wp-build's bundler will not
+ * resolve.
  *
  * `@automattic/jetpack-analytics` itself is safe to import: a single
  * `.` export pointing at one JSX file, with no stylesheet anywhere in
@@ -67,7 +87,7 @@ export function resetAnalyticsForTesting(): void {
  *
  * The identity is read synchronously from the same
  * `JP_CONNECTION_INITIAL_STATE` global `useConnection()` uses, so this
- * costs no request where legacy costs one.
+ * costs no request.
  *
  * Identification is skipped when the site has no connected WordPress.com
  * user. Recording still works — the events simply carry no identity —
@@ -81,21 +101,7 @@ export function resetAnalyticsForTesting(): void {
  * @return The analytics client, whose `tracks.recordEvent()` sends events.
  */
 export function useAnalytics() {
-	const state = typeof window !== 'undefined' ? window.JP_CONNECTION_INITIAL_STATE : undefined;
-	const wpcomUser = state?.userConnectionData?.currentUser?.wpcomUser as
-		WpcomUserIdentity | undefined;
-
-	const userId = wpcomUser?.ID;
-	const login = wpcomUser?.login;
-
-	useEffect( () => {
-		if ( hasIdentified || ! userId || ! login ) {
-			return;
-		}
-
-		hasIdentified = true;
-		jetpackAnalytics.initialize( userId, login );
-	}, [ userId, login ] );
+	useEffect( identifyReader, [] );
 
 	return jetpackAnalytics;
 }

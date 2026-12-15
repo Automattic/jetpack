@@ -8,6 +8,7 @@ import { useCallback, useMemo, useState } from 'react';
  * Internal dependencies
  */
 import { RESIZE_DEBOUNCE_MS } from '../../constants';
+import { useMapName } from '../../hooks/use-chart-name';
 import { buildLocationsGeoChart } from './build-geo-data';
 import type { LocationsGeoFocusCountry, LocationsGeoMode, LocationsGeoRow } from './build-geo-data';
 
@@ -34,6 +35,10 @@ export interface LocationsGeoChartProps {
 	focusCountry?: LocationsGeoFocusCountry;
 	/** Debounce for the chart's own resize observer, in milliseconds. */
 	resizeDebounceTime?: number;
+	/** What the figure is, as the tooltip names it. Defaults to Views. */
+	valueLabel?: string;
+	/** What the map shows, when that is not the widget title; the map is named "Map: <title>". */
+	chartTitle?: string;
 }
 
 /**
@@ -50,7 +55,10 @@ export function LocationsGeoChart( {
 	mode,
 	focusCountry,
 	resizeDebounceTime = RESIZE_DEBOUNCE_MS,
+	valueLabel,
+	chartTitle,
 }: LocationsGeoChartProps ) {
+	const mapName = useMapName( chartTitle );
 	const [ unsupportedProvinceMapCountries, setUnsupportedProvinceMapCountries ] = useState<
 		Set< string >
 	>( () => new Set( runtimeUnsupportedProvinceMapCountries ) );
@@ -61,8 +69,8 @@ export function LocationsGeoChart( {
 		? ! unsupportedProvinceMapCountries.has( focusCountryCode )
 		: true;
 	const { data, region, resolution, displayMode } = useMemo(
-		() => buildLocationsGeoChart( { rows, mode, focusCountry, provinceMapSupported } ),
-		[ focusCountry, mode, provinceMapSupported, rows ]
+		() => buildLocationsGeoChart( { rows, mode, focusCountry, provinceMapSupported, valueLabel } ),
+		[ focusCountry, mode, provinceMapSupported, rows, valueLabel ]
 	);
 	const useProvinceMap = resolution === 'provinces';
 
@@ -109,6 +117,7 @@ export function LocationsGeoChart( {
 	return (
 		<GeoChart
 			data={ data }
+			ariaLabel={ mapName }
 			resizeDebounceTime={ resizeDebounceTime }
 			region={ region }
 			resolution={ resolution }

@@ -7,38 +7,24 @@
  * @package automattic/jetpack-mu-wpcom
  */
 
-use Automattic\Jetpack\Connection\Urls;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
 use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Status;
 
-// The $icon-color variable for admin color schemes.
-// See: https://github.com/WordPress/wordpress-develop/blob/679cc0c4a261a77bd8fdb140cd9b0b2ff80ebf37/src/wp-admin/css/colors/_variables.scss#L9
-// Only Core schemes are listed here. Calypso schemes all use #ffffff.
-const WPCOM_ADMIN_ICON_COLORS = array(
-	'blue'      => '#e5f8ff',
-	'coffee'    => '#f3f2f1',
-	'ectoplasm' => '#ece6f6',
-	'midnight'  => '#f3f2f1',
-	'fresh'     => '#a7aaad',
-	'ocean'     => '#f2fcff',
-	'light'     => '#999',
-	'modern'    => '#f3f1f1',
-	'sunrise'   => '#f3f1f1',
-);
-
 /**
- * Adds the origin_site_id query parameter to a URL.
+ * Whether the site is being viewed in a support session.
  *
- * @deprecated 6.10.0 Use Automattic\Jetpack\Connection\Urls::maybe_add_origin_site_id instead.
- *
- * @param string $url The URL to add the query param to.
- * @return string The URL with the origin_site_id query parameter maybe added.
+ * @return bool
  */
-function maybe_add_origin_site_id_to_url( $url ) {
-	_deprecated_function( __FUNCTION__, 'jetpack-mu-wpcom-6.10.0', 'Automattic\Jetpack\Connection\Urls::maybe_add_origin_site_id' );
-	return Urls::maybe_add_origin_site_id( $url );
+function wpcom_is_support_session() {
+	if ( defined( 'WPCOM_SUPPORT_SESSION' ) && WPCOM_SUPPORT_SESSION ) {
+		return true;
+	}
+
+	return defined( 'AT_PROXIED_REQUEST' ) && AT_PROXIED_REQUEST
+		&& class_exists( 'WPCOMSH_Support_Session_Detect' )
+		&& WPCOMSH_Support_Session_Detect::is_probably_support_session();
 }
 
 /**
@@ -65,6 +51,15 @@ function wpcom_enqueue_admin_bar_assets() {
 		$asset_file['version'] ?? filemtime( Jetpack_Mu_Wpcom::BASE_DIR . 'build/wpcom-admin-bar/wpcom-admin-bar.css' )
 	);
 
+	if ( wpcom_is_support_session() ) {
+		wp_enqueue_style(
+			'wpcom-admin-bar-support-session',
+			plugins_url( 'build/wpcom-admin-bar-support-session/wpcom-admin-bar-support-session.css', Jetpack_Mu_Wpcom::BASE_FILE ),
+			array( 'wpcom-admin-bar' ),
+			Jetpack_Mu_Wpcom::PACKAGE_VERSION
+		);
+	}
+
 	/**
 	 * Force the Atomic debug bar menu to be the first menu at the top-right.
 	 */
@@ -82,30 +77,6 @@ function wpcom_enqueue_admin_bar_assets() {
 CSS
 		);
 	}
-
-	$admin_color      = is_admin() ? get_user_option( 'admin_color' ) : 'fresh';
-	$admin_icon_color = WPCOM_ADMIN_ICON_COLORS[ $admin_color ] ?? '#ffffff';
-
-	// Force the icon colors to have desktop color even on mobile viewport.
-	wp_add_inline_style(
-		'wpcom-admin-bar',
-		<<<CSS
-			#wpadminbar.mobile .quicklinks li:not(#wpwrap.wp-responsive-open #wp-admin-bar-menu-toggle) .ab-icon::before,
-			#wpadminbar.mobile .quicklinks li:not(#wpwrap.wp-responsive-open #wp-admin-bar-menu-toggle) .ab-item::before {
-				color: $admin_icon_color !important;
-			}
-CSS
-	);
-
-	// Force wpcom icons to have consistent color.
-	wp_add_inline_style(
-		'wpcom-admin-bar',
-		<<<CSS
-			:where(#wpadminbar .ab-icon) {
-				color: $admin_icon_color;
-			}
-CSS
-	);
 }
 add_action( 'wp_enqueue_scripts', 'wpcom_enqueue_admin_bar_assets' );
 add_action( 'admin_enqueue_scripts', 'wpcom_enqueue_admin_bar_assets' );
@@ -151,11 +122,13 @@ function wpcom_replace_wp_logo_with_wpcom_logo_menu( $wp_admin_bar ) {
 	$wp_admin_bar->add_node(
 		array(
 			'id'    => 'wp-logo',
+			// WordPress 7.2+ renders the icon slot from `icon`; older versions ignore it and use the empty `.ab-icon` in the title.
+			'icon'  => 'core-admin/wordpress',
 			'title' => '<span class="ab-icon" aria-hidden="true"></span><span class="screen-reader-text">' .
 						/* translators: Hidden accessibility text. */
 						'WordPress.com' .
 						'</span>',
-			'href'  => Urls::maybe_add_origin_site_id( 'https://my.wordpress.com/sites' ),
+			'href'  => 'https://my.wordpress.com/sites',
 			'meta'  => array(
 				'menu_title' => 'WordPress.com',
 			),
@@ -167,7 +140,7 @@ function wpcom_replace_wp_logo_with_wpcom_logo_menu( $wp_admin_bar ) {
 			'parent' => 'wp-logo',
 			'id'     => 'wpcom-sites',
 			'title'  => __( 'Sites', 'jetpack-mu-wpcom' ),
-			'href'   => Urls::maybe_add_origin_site_id( 'https://my.wordpress.com/sites' ),
+			'href'   => 'https://my.wordpress.com/sites',
 		)
 	);
 
@@ -176,7 +149,7 @@ function wpcom_replace_wp_logo_with_wpcom_logo_menu( $wp_admin_bar ) {
 			'parent' => 'wp-logo',
 			'id'     => 'wpcom-domains',
 			'title'  => __( 'Domains', 'jetpack-mu-wpcom' ),
-			'href'   => Urls::maybe_add_origin_site_id( 'https://my.wordpress.com/domains' ),
+			'href'   => 'https://my.wordpress.com/domains',
 		)
 	);
 
@@ -185,7 +158,7 @@ function wpcom_replace_wp_logo_with_wpcom_logo_menu( $wp_admin_bar ) {
 			'parent' => 'wp-logo',
 			'id'     => 'wpcom-emails',
 			'title'  => __( 'Emails', 'jetpack-mu-wpcom' ),
-			'href'   => Urls::maybe_add_origin_site_id( 'https://my.wordpress.com/emails' ),
+			'href'   => 'https://my.wordpress.com/emails',
 		)
 	);
 
@@ -194,7 +167,7 @@ function wpcom_replace_wp_logo_with_wpcom_logo_menu( $wp_admin_bar ) {
 			'parent' => 'wp-logo',
 			'id'     => 'wpcom-plugins',
 			'title'  => __( 'Plugins', 'jetpack-mu-wpcom' ),
-			'href'   => Urls::maybe_add_origin_site_id( 'https://my.wordpress.com/plugins' ),
+			'href'   => 'https://my.wordpress.com/plugins',
 		)
 	);
 
@@ -258,16 +231,18 @@ function wpcom_add_shopping_cart( $wp_admin_bar ) {
 		return;
 	}
 
+	$icon = function_exists( 'wp_is_valid_icon_name' ) ? 'core-admin/cart' : false;
+
 	// Add the cart menu item to the WordPress admin bar.
 	$wp_admin_bar->add_menu(
 		array(
 			'id'     => 'cart', // Unique ID for the cart menu item.
-			'title'  => '<span class="ab-item cart-icon" aria-hidden="true"></span>' .
-						'<div class="cart-icon__dot"></div>' .
+			'title'  => ( $icon ? '' : '<span class="ab-item cart-icon" aria-hidden="true"></span><div class="cart-icon__dot"></div>' ) .
 						'<span class="screen-reader-text">' .
 						/* translators: Hidden accessibility text. */
 						__( 'Cart', 'jetpack-mu-wpcom' ) .
 						'</span>',
+			'icon'   => $icon,
 			'href'   => 'https://wordpress.com/checkout/' . esc_attr( $calypso_site_slug ), // Link to the checkout page.
 			'meta'   => array(
 				'class' => 'wp-admin-bar-cart', // Custom class for styling the cart menu item.
@@ -303,13 +278,12 @@ function wpcom_replace_edit_profile_menu_to_me( $wp_admin_bar ) {
 
 	$edit_profile_node = $wp_admin_bar->get_node( 'user-info' );
 	if ( $edit_profile_node ) {
-		$edit_profile_node->href  = Urls::maybe_add_origin_site_id( 'https://my.wordpress.com/me/account' );
-		$edit_profile_node->title = preg_replace( "/(<span class='display-name edit-profile'>)(.*?)(<\/span>)/", '$1' . __( 'My Profile', 'jetpack-mu-wpcom' ) . '$3', $edit_profile_node->title );
+		$edit_profile_node->href = 'https://my.wordpress.com/me/account';
 		$wp_admin_bar->add_node( (array) $edit_profile_node );
 	}
 	$my_account_node = $wp_admin_bar->get_node( 'my-account' );
 	if ( $my_account_node ) {
-		$my_account_node->href = Urls::maybe_add_origin_site_id( 'https://my.wordpress.com/me/account' );
+		$my_account_node->href = 'https://my.wordpress.com/me/account';
 		$wp_admin_bar->add_node( (array) $my_account_node );
 	}
 }
@@ -340,7 +314,7 @@ function wpcom_add_my_wpcom_account_submenu( $wp_admin_bar ) {
 			'parent' => 'wpcom-account',
 			'id'     => 'my-wpcom-account',
 			'title'  => '<span class="button wpcom-button">' . $button_text . '</span>',
-			'href'   => Urls::maybe_add_origin_site_id( 'https://my.wordpress.com/me/account' ),
+			'href'   => 'https://my.wordpress.com/me/account',
 		)
 	);
 }

@@ -16,9 +16,11 @@
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\PremiumAnalytics\Classic_Stats;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Stats\Main as Stats;
 use Automattic\Jetpack\Stats\Options as Stats_Options;
+use Automattic\Jetpack\Stats\Post_Access;
 use Automattic\Jetpack\Stats\Tracking_Pixel as Stats_Tracking_Pixel;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
 use Automattic\Jetpack\Stats\XMLRPC_Provider as Stats_XMLRPC;
@@ -60,7 +62,10 @@ function stats_load() {
 	Stats_Admin_Bar::init();
 	Admin_Post_List_Column::register();
 
-	add_action( 'jetpack_admin_menu', 'stats_admin_menu' );
+	// Keep the classic page unless Stats v2 can take over; old links then open it via Stats_Links::open_retired_stats_page().
+	if ( ! class_exists( Classic_Stats::class ) || ! Classic_Stats::is_retired() || ! Jetpack::is_premium_analytics_enabled() ) {
+		add_action( 'jetpack_admin_menu', 'stats_admin_menu' );
+	}
 
 	// Filter for adding the Jetpack plugin version to tracking stats.
 	add_filter( 'stats_array', 'filter_stats_array_add_jp_version' );
@@ -695,6 +700,25 @@ function stats_convert_post_titles( $html ) {
 }
 
 /**
+ * Whether the current user may open a post, so Stats can name it to them.
+ *
+ * @access private
+ * @since $$next-version$$
+ *
+ * @param WP_Post|int $post The post or its ID.
+ * @return bool
+ */
+function _jetpack_stats_can_open_post( $post ) {
+	$post = get_post( $post );
+	// An older jetpack-stats loaded by another plugin has no shared check.
+	if ( ! method_exists( Post_Access::class, 'can_open' ) ) {
+		return $post instanceof WP_Post && current_user_can( 'read_post', $post->ID );
+	}
+
+	return Post_Access::can_open( $post );
+}
+
+/**
  * Stats Convert Post Title Matches.
  *
  * @access public
@@ -747,6 +771,11 @@ function stats_admin_bar_head() {
  */
 function stats_get_image_chart_src( $chart, $args = array() ) {
 	_deprecated_function( __FUNCTION__, 'jetpack-16.3', 'Automattic\Jetpack\Stats_Admin\Admin_Bar::get_chart_src' );
+
+	// The admin bar chart handler takes no extra arguments, so `$args` is dropped for these charts.
+	if ( in_array( $chart, Stats_Admin_Bar::CHARTS, true ) ) {
+		return Stats_Admin_Bar::get_chart_src( $chart );
+	}
 
 	$url = add_query_arg( 'page', 'stats', admin_url( 'admin.php' ) );
 
@@ -948,12 +977,13 @@ function stats_dashboard_widget_controls_html( $intervals, $periods, $options ) 
 /**
  * Jetpack Stats Dashboard Widget.
  *
- * TODO: This should be moved into class-jetpack-stats-dashboard-widget.php.
+ * @deprecated 16.5 The dashboard widget renders WP_Dashboard_Odyssey_Widget::render() instead.
  *
  * @access public
  * @return void
  */
 function stats_jetpack_dashboard_widget() {
+	_deprecated_function( __FUNCTION__, 'jetpack-16.5', 'Automattic\\Jetpack\\Stats_Admin\\WP_Dashboard_Odyssey_Widget::render' );
 	?>
 	<form id="stats_dashboard_widget_control" action="<?php echo esc_url( admin_url() ); ?>" method="post">
 		<?php stats_dashboard_widget_control(); ?>
@@ -1049,6 +1079,14 @@ function stats_dashboard_widget_content() {
 	// Cache.
 	get_posts( array( 'include' => implode( ',', array_unique( $post_ids ) ) ) );
 
+	// Before the empty check, so a reader shown none gets "nothing to report".
+	$top_posts = array_filter(
+		$top_posts,
+		static function ( $post ) {
+			return _jetpack_stats_can_open_post( $post['post_id'] );
+		}
+	);
+
 	$searches     = array();
 	$search_terms = stats_get_csv( 'searchterms', "days=$options[search]$csv_args[search]" );
 	foreach ( $search_terms as $search_term ) {
@@ -1080,9 +1118,6 @@ function stats_dashboard_widget_content() {
 					<?php
 				} else {
 					foreach ( $top_posts as $post ) {
-						if ( ! get_post( $post['post_id'] ) ) {
-							continue;
-						}
 						?>
 						<p>
 						<?php
@@ -1179,7 +1214,7 @@ function stats_print_wp_remote_error( $get, $url ) {
 			$content_length = strlen( wp_remote_retrieve_body( $get ) );
 			?>
 				Response code: "<?php print esc_html( $get_code ); ?>"
-				Content length: "<?php print esc_html( $content_length ); ?>"
+				Content length: "<?php print (int) $content_length; // @phan-suppress-current-line PhanRedundantCondition -- Redundant cast to make phpcs happy. ?>"
 			<?php
 		}
 		?>

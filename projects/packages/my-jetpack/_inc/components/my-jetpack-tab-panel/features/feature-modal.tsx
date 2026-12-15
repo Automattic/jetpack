@@ -3,7 +3,6 @@ import { __, isRTL, sprintf } from '@wordpress/i18n';
 import { check, chevronLeft, chevronRight } from '@wordpress/icons';
 import { Badge, Dialog, IconButton, Stack, Text } from '@wordpress/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getActivationStatusLabel } from '../utils';
 import { getArrowStep, getStepKey } from './arrow-navigation';
 import { getBandStyle } from './band-palette';
 import { FeatureBand } from './feature-band';
@@ -14,6 +13,8 @@ import { FeatureInstallNotice } from './feature-install-notice';
 import { FeatureLinks } from './feature-links';
 import { FeatureModalActions } from './feature-modal-actions';
 import { FeaturePaid } from './feature-paid';
+import { isPlanLocked } from './feature-state';
+import { getFeatureStatusLabel, getFeatureUnavailableReason } from './module-availability';
 import styles from './styles.module.scss';
 import type { FeatureState } from './feature-state';
 
@@ -119,8 +120,11 @@ export function FeatureModal( {
 	onClose,
 }: FeatureModalProps ) {
 	const { feature, product } = state;
-	const isActive = state.status === 'active';
-	const freeHighlights = feature.free_highlights ?? [];
+	const unavailable = getFeatureUnavailableReason( state );
+	const isActive = ! unavailable && state.status === 'active';
+	const statusLabel = getFeatureStatusLabel( state );
+	// A plan that locks the feature can't run it at all, so there is no free tier to describe.
+	const freeHighlights = isPlanLocked( state ) ? [] : ( feature.free_highlights ?? [] );
 	const pricingNotes = feature.pricing_notes ?? [];
 
 	const onOpenChange = useCallback(
@@ -224,7 +228,7 @@ export function FeatureModal( {
 			>
 				{ /* Close renders before the artwork so a keyboard user reaches it in one Tab. */ }
 				<div className={ styles[ 'modal-band' ] } style={ getBandStyle( feature.slug ) }>
-					<Dialog.CloseIcon className={ styles[ 'modal-band__close' ] } />
+					<Dialog.CloseIconButton className={ styles[ 'modal-band__close' ] } />
 					<div className={ styles[ 'modal-band__art' ] }>
 						<FeatureBand key={ feature.slug } feature={ feature } />
 					</div>
@@ -237,14 +241,18 @@ export function FeatureModal( {
 					<div className={ styles[ 'modal-header__main' ] }>
 						<Stack direction="column" gap="xs" className={ styles[ 'modal-heading' ] }>
 							<Dialog.Title>{ feature.name }</Dialog.Title>
-							<Stack direction="row" align="center" gap="sm" wrap="wrap">
-								<Badge intent={ isActive ? 'stable' : 'draft' }>
-									{ getActivationStatusLabel( isActive ) }
-								</Badge>
-								{ feature.essential ? (
-									<Badge intent="informational">{ __( 'Essential', 'jetpack-my-jetpack' ) }</Badge>
-								) : null }
-							</Stack>
+							{ statusLabel || feature.essential ? (
+								<Stack direction="row" align="center" gap="sm" wrap="wrap">
+									{ statusLabel ? (
+										<Badge intent={ isActive ? 'stable' : 'draft' }>{ statusLabel }</Badge>
+									) : null }
+									{ feature.essential ? (
+										<Badge intent="informational">
+											{ __( 'Essential', 'jetpack-my-jetpack' ) }
+										</Badge>
+									) : null }
+								</Stack>
+							) : null }
 						</Stack>
 
 						<Stack

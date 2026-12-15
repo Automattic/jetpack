@@ -122,6 +122,7 @@ async function updateSettingsViaWpcomApi(
 export interface Category {
 	id: number;
 	name: string;
+	parent?: number;
 }
 
 /**
@@ -155,11 +156,11 @@ async function fetchCategoriesViaWpcomApi( blogId: number ): Promise< Category[]
 		const result = ( await apiFetch( {
 			path: `/rest/v1.1/sites/${ blogId }/taxonomies/category/terms?page=${ page }&number=100`,
 			method: 'GET',
-		} ) ) as { terms?: Array< { ID: number; name: string } >; found?: number };
+		} ) ) as { terms?: Array< { ID: number; name: string; parent: number } >; found?: number };
 
 		const terms = result.terms || [];
 		// WordPress.com API returns ID (uppercase), normalize to id (lowercase)
-		allCategories.push( ...terms.map( term => ( { id: term.ID, name: term.name } ) ) );
+		allCategories.push( ...terms.map( ( { ID, name, parent } ) => ( { id: ID, name, parent } ) ) );
 
 		// Check if there are more pages
 		const found = result.found || 0;
@@ -189,7 +190,7 @@ async function fetchCategoriesViaWpApi(): Promise< Category[] > {
 		} ) ) as Response;
 
 		const categories: Category[] = await result.json();
-		allCategories.push( ...categories.map( cat => ( { id: cat.id, name: cat.name } ) ) );
+		allCategories.push( ...categories.map( ( { id, name, parent } ) => ( { id, name, parent } ) ) );
 
 		// Check if there are more pages
 		const totalPages = parseInt( result.headers.get( 'X-WP-TotalPages' ) || '1', 10 );
@@ -242,4 +243,72 @@ async function createCategoryViaWpApi( name: string ): Promise< Category > {
 	} ) ) as { id: number; name: string };
 
 	return { id: category.id, name: category.name };
+}
+
+/**
+ * Fetch a taxonomy's terms: the first 100, those matching a search, or the ones with given IDs.
+ *
+ * @param {string}   restBase     - The taxonomy's REST base, e.g. `tags`.
+ * @param {object}   query        - What to fetch.
+ * @param {string}   query.search - Text the term names contain.
+ * @param {number[]} query.ids    - Term IDs.
+ * @return {Promise<Category[]>} Matching terms, at most 100.
+ */
+export async function fetchTerms(
+	restBase: string,
+	query: { search?: string; ids?: number[] } = {}
+): Promise< Category[] > {
+	const params = new URLSearchParams( { per_page: '100', _fields: 'id,name' } );
+	if ( query.search ) {
+		params.set( 'search', query.search );
+	}
+	if ( query.ids ) {
+		params.set( 'include', query.ids.join( ',' ) );
+	}
+	const terms = ( await apiFetch( { path: `/wp/v2/${ restBase }?${ params }` } ) ) as Category[];
+	return terms.map( term => ( { id: term.id, name: term.name } ) );
+}
+
+/** A taxonomy the subscribe form rules can use, with the labels the Edit rules dialog shows. */
+export type RuleTaxonomy = {
+	slug: string;
+	restBase: string;
+	hierarchical: boolean;
+	name: string;
+	allItems: string;
+	searchItems: string;
+};
+
+type RestTaxonomy = {
+	slug: string;
+	rest_base: string;
+	hierarchical: boolean;
+	name: string;
+	labels?: { all_items?: string; search_items?: string };
+	visibility?: { public?: boolean };
+};
+
+/**
+ * Fetch the public taxonomies on posts, which Subscribe_Form_Rules::is_usable_taxonomy() accepts.
+ *
+ * @return {Promise<RuleTaxonomy[]>} The taxonomies.
+ */
+export async function fetchRuleTaxonomies(): Promise< RuleTaxonomy[] > {
+	const taxonomies = ( await apiFetch( {
+		path: '/wp/v2/taxonomies?type=post&context=edit',
+	} ) ) as Record< string, RestTaxonomy >;
+
+	return (
+		Object.values( taxonomies )
+			// Post formats follow the theme, not the post's subject, so they make poor rules.
+			.filter( taxonomy => taxonomy.visibility?.public && 'post_format' !== taxonomy.slug )
+			.map( taxonomy => ( {
+				slug: taxonomy.slug,
+				restBase: taxonomy.rest_base,
+				hierarchical: taxonomy.hierarchical,
+				name: taxonomy.name,
+				allItems: taxonomy.labels?.all_items ?? taxonomy.name,
+				searchItems: taxonomy.labels?.search_items ?? taxonomy.name,
+			} ) )
+	);
 }

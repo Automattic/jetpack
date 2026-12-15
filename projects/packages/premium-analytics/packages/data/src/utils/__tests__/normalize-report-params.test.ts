@@ -94,6 +94,26 @@ describe( 'normalizeReportParams', () => {
 		expect( result.preset ).toBeUndefined();
 	} );
 
+	// An unencoded `+` in a pasted link reaches the router as a space.
+	it( 'restores the plus a querystring decoded away from explicit dates', () => {
+		const result = normalizeReportParams( {
+			from: '2026-01-20T00:00:00.000 05:00',
+			to: '2026-02-18T23:59:59.999 05:00',
+			interval: 'day',
+			comp: '1',
+			compare_from: '2025-12-21T00:00:00.000 05:00',
+			compare_to: '2026-01-19T23:59:59.999 05:00',
+		} );
+
+		expect( result ).toMatchObject( {
+			from: '2026-01-20T00:00:00.000+05:00',
+			to: '2026-02-18T23:59:59.999+05:00',
+			interval: 'day',
+			compare_from: '2025-12-21T00:00:00.000+05:00',
+			compare_to: '2026-01-19T23:59:59.999+05:00',
+		} );
+	} );
+
 	it( 'uses explicit dates as-is when preset is custom', () => {
 		const customFrom = '2026-01-01T00:00:00.000-05:00';
 		const customTo = '2026-01-31T23:59:59.999-05:00';
@@ -109,28 +129,73 @@ describe( 'normalizeReportParams', () => {
 		expect( result.preset ).toBeUndefined();
 	} );
 
-	it( 'recalculates primary but preserves comparison from URL', () => {
-		const compFrom = '2025-12-20T00:00:00.000-05:00';
-		const compTo = '2026-01-18T23:59:59.999-05:00';
+	it.each( [
+		[ 'with a hand-picked window', { preset: 'custom', step: 'P1M' }, 'P1M' ],
+		[
+			'with a preset, which steps by its own unit',
+			{ preset: 'last-7-days', step: 'P1M' },
+			undefined,
+		],
+		[ 'it cannot read', { preset: 'custom', step: 'P1W' }, undefined ],
+	] as const )( 'carries the step the arrows set %s', ( _name, extra, step ) => {
+		const result = normalizeReportParams( {
+			from: '2026-01-01T00:00:00.000-05:00',
+			to: '2026-01-31T23:59:59.999-05:00',
+			...extra,
+		} );
 
+		expect( result.step ).toBe( step );
+	} );
+
+	it.each( [
+		[ 'the comparison preset from the recomputed primary', 'previous-period' ],
+		[ 'the previous period for a comparison preset the primary does not offer', 'previous-week' ],
+	] as const )( 'measures %s', ( _name, comparePreset ) => {
 		const result = normalizeReportParams( {
 			from: STALE_FROM,
 			to: STALE_TO,
 			preset: 'last-30-days',
 			interval: 'day',
 			comp: '1',
-			compare_from: compFrom,
-			compare_to: compTo,
-			compare_preset: 'previous-period',
+			compare_from: '2025-12-20T00:00:00.000-05:00',
+			compare_to: '2026-01-18T23:59:59.999-05:00',
+			compare_preset: comparePreset,
 		} );
 
 		expect( result.from ).toBe( FRESH_FROM );
 		expect( result.to ).toBe( FRESH_TO );
 
 		expect( result.comp ).toBe( '1' );
+		expect( result.compare_from ).toBe( '2025-12-21T00:00:00.000-05:00' );
+		expect( result.compare_to ).toBe( '2026-01-19T23:59:59.999-05:00' );
+		expect( result.compare_preset ).toBe( 'previous-period' );
+	} );
+
+	it.each( [
+		[
+			'a hand-picked window’s comparison, even one its length no longer offers',
+			{ preset: 'custom', compare_preset: 'previous-week' },
+			'previous-week',
+		],
+		[ 'comparison dates that no preset names', { preset: 'last-30-days' }, undefined ],
+	] as const )( 'keeps %s as given', ( _name, extra, comparePreset ) => {
+		const compFrom = '2025-12-20T00:00:00.000-05:00';
+		const compTo = '2026-01-18T23:59:59.999-05:00';
+
+		const result = normalizeReportParams( {
+			from: STALE_FROM,
+			to: STALE_TO,
+			interval: 'day',
+			comp: '1',
+			compare_from: compFrom,
+			compare_to: compTo,
+			...extra,
+		} );
+
+		expect( result.comp ).toBe( '1' );
 		expect( result.compare_from ).toBe( compFrom );
 		expect( result.compare_to ).toBe( compTo );
-		expect( result.compare_preset ).toBe( 'previous-period' );
+		expect( result.compare_preset ).toBe( comparePreset );
 	} );
 
 	// The router JSON-parses search values, so an unquoted URL (hand-edited or
@@ -148,7 +213,6 @@ describe( 'normalizeReportParams', () => {
 			comp: 1 as unknown as '1',
 			compare_from: compFrom,
 			compare_to: compTo,
-			compare_preset: 'previous-period',
 		} );
 
 		expect( result.comp ).toBe( '1' );
@@ -264,6 +328,26 @@ describe( 'normalizeReportParams', () => {
 		expect( result.to ).toBe( FRESH_TO );
 	} );
 
+	it.each( [
+		[ 'cannot be read', '2023-01-01T00:00:00.000+99:00' ],
+		[ 'is after its end', '2026-03-01T00:00:00.000-05:00' ],
+	] )( 'keeps the comparison as given when the all-time start %s', ( _name, from ) => {
+		const result = normalizeReportParams( {
+			from,
+			to: STALE_TO,
+			preset: 'all-time',
+			interval: 'day',
+			comp: '1',
+			compare_from: '2025-12-20T00:00:00.000-05:00',
+			compare_to: '2026-01-18T23:59:59.999-05:00',
+			compare_preset: 'previous-period',
+		} );
+
+		expect( result.compare_from ).toBe( '2025-12-20T00:00:00.000-05:00' );
+		expect( result.compare_to ).toBe( '2026-01-18T23:59:59.999-05:00' );
+		expect( result.compare_preset ).toBe( 'previous-period' );
+	} );
+
 	it( 'rebuilds a year preset that arrives without its range', () => {
 		const result = normalizeReportParams( { preset: 'year-2025' } );
 
@@ -299,6 +383,19 @@ describe( 'normalizeReportParams', () => {
 		expect( result.post_id ).toBeUndefined();
 	} );
 
+	it.each( [
+		[ 'bright-data', 'bright-data' ],
+		[ 'Bright Data', undefined ],
+		[ 'other', undefined ],
+	] )(
+		'keeps the company %p only as a key the edge makes for one company',
+		( company, expected ) => {
+			const result = normalizeReportParams( { from: FRESH_FROM, to: FRESH_TO, company } );
+
+			expect( result.company ).toBe( expected );
+		}
+	);
+
 	it( 'carries a valid author_id through as a number', () => {
 		const result = normalizeReportParams( {
 			from: FRESH_FROM,
@@ -317,5 +414,13 @@ describe( 'normalizeReportParams', () => {
 		} );
 
 		expect( result.author_id ).toBeUndefined();
+	} );
+
+	it( 'keeps a locked range on days instead of resolving it to weeks', () => {
+		expect(
+			normalizeReportParams( { from: '2026-01-01', to: '2026-06-30', interval: 'day' }, undefined, {
+				lockedIntervals: [ 'week', 'month', 'year' ],
+			} ).interval
+		).toBe( 'day' );
 	} );
 } );

@@ -13,6 +13,15 @@ export function isPremiumAnalyticsSiteConnected(): boolean {
 }
 
 /**
+ * Slugs of the dashboard tabs that work while the site has no Jetpack connection.
+ *
+ * @return The slugs; empty when every tab needs the connection.
+ */
+export function getConnectionlessSectionSlugs(): string[] {
+	return getScriptData()?.premium_analytics?.connectionless_sections ?? [];
+}
+
+/**
  * Check whether Premium Analytics can treat the initial sync as finished.
  *
  * @return Whether initial sync is finished for Premium Analytics.
@@ -34,26 +43,4 @@ export function isPremiumAnalyticsInitialSyncFinished(): boolean {
  */
 export function isVideoPressAvailable(): boolean {
 	return getScriptData()?.premium_analytics?.has_videopress ?? false;
-}
-
-/**
- * URL-facing slug of a dashboard tab, e.g. `traffic`. The server registers the tabs, so
- * this is an open string: a surface behind a slug the server does not publish is hidden
- * by `isDashboardSectionAvailable()` rather than refused at compile time.
- */
-export type DashboardSectionSlug = string;
-
-/**
- * Check whether the dashboard exposes a section.
- *
- * Defaults to true, so a build whose server never published the list keeps every surface:
- * an absent list is "unknown", not "nothing is available".
- *
- * @param section - Slug of the section the surface belongs to.
- * @return Whether the dashboard exposes the section.
- */
-export function isDashboardSectionAvailable( section: DashboardSectionSlug ): boolean {
-	const sections = getScriptData()?.premium_analytics?.sections;
-
-	return ! Array.isArray( sections ) || sections.includes( section );
 }

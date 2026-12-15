@@ -63,12 +63,28 @@ Jetpack_Application_Password_Extras::init();
 // Simple this bootstrap never runs. The class self-initializes when loaded.
 require_once JETPACK__PLUGIN_DIR . '_inc/lib/class-jetpack-ai-settings.php';
 require_once JETPACK__PLUGIN_DIR . '_inc/lib/class-jetpack-ai-feature-flags.php';
-require_once JETPACK__PLUGIN_DIR . '_inc/lib/class-jetpack-settings-feature-flags.php';
 require_once JETPACK__PLUGIN_DIR . '_inc/lib/class-jetpack-protect-dashboard-feature-flags.php';
+require_once JETPACK__PLUGIN_DIR . '_inc/lib/class-jetpack-monetize-feature-flags.php';
+require_once JETPACK__PLUGIN_DIR . '_inc/lib/class-jetpack-ads-settings-home.php';
+require_once JETPACK__PLUGIN_DIR . '_inc/lib/class-jetpack-privacy-settings-home.php';
 
 // Another plugin may have loaded an older version of this class, so only call the method if it exists.
 if ( method_exists( \Automattic\Jetpack\Newsletter\Settings::class, 'register_feature_flags' ) ) {
 	\Automattic\Jetpack\Newsletter\Settings::register_feature_flags();
+}
+
+// An older Premium Analytics package, loaded by another plugin, predates the classic Stats retirement flag.
+if ( class_exists( \Automattic\Jetpack\PremiumAnalytics\Classic_Stats::class ) ) {
+	\Automattic\Jetpack\PremiumAnalytics\Classic_Stats::register_feature_flag();
+}
+
+// An older Admin UI package, loaded by another plugin, predates the admin shell.
+if ( method_exists( \Automattic\Jetpack\Admin_UI\Admin_Shell::class, 'register_feature_flag' ) ) {
+	\Automattic\Jetpack\Admin_UI\Admin_Shell::register_feature_flag();
+}
+// Here too, not only in Admin_Menu: admin-ajax requests never build the menu, and the guest endpoint lives there.
+if ( method_exists( \Automattic\Jetpack\Admin_UI\Admin_Shell::class, 'init' ) ) {
+	\Automattic\Jetpack\Admin_UI\Admin_Shell::init();
 }
 
 if ( is_admin() ) {
@@ -98,13 +114,15 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 
 require_once JETPACK__PLUGIN_DIR . '_inc/lib/class.core-rest-api-endpoints.php';
 require_once JETPACK__PLUGIN_DIR . '_inc/blogging-prompts.php';
+if ( method_exists( '\Automattic\Jetpack\Knowledge', 'init' ) ) {
+	\Automattic\Jetpack\Knowledge::init();
+}
 if ( is_admin() ) {
 	require_once JETPACK__PLUGIN_DIR . '_inc/content-guidelines-ai.php';
 }
 
 add_action( 'updating_jetpack_version', array( 'Jetpack', 'activate_subscriptions_module_for_existing_sites' ), 10, 2 );
 add_action( 'updating_jetpack_version', array( 'Jetpack', 'cleanup_seo_module_state_options' ) );
-add_action( 'updating_jetpack_version', array( 'Jetpack', 'seed_seo_visibility_cohort' ), 10, 2 );
 add_filter( 'is_jetpack_site', '__return_true' );
 
 require_once JETPACK__PLUGIN_DIR . '3rd-party/3rd-party.php';

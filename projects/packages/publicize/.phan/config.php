@@ -17,6 +17,10 @@ return make_phan_config(
 		'exclude_file_regex' => array(
 			'build/',
 		),
+		'exclude_file_list'  => array(
+			// Testing mock that overrides the wpcom stubs.
+			'tests/php/files/class-publicize-actions.php',
+		),
 		'parse_file_list'    => array(
 			// Reference files to handle code checking for stuff from Jetpack-the-plugin or other in-monorepo plugins.
 			// Wherever feasible we should really clean up this sort of thing instead of adding stuff here.

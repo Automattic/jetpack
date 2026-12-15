@@ -1,8 +1,12 @@
 import { getRedirectUrl } from '@automattic/jetpack-components';
 import { ConnectionError } from '@automattic/jetpack-connection';
+import { CONNECTION_FROM } from '@automattic/jetpack-connection/connection-from';
+import { speak } from '@wordpress/a11y';
+import { useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Notice } from '@wordpress/ui';
-import { GATED_VIEWS } from '../../constants';
+import { getAccountConnectionUrl, getSiteConnectionUrl } from '../../connect-url';
+import { NOTICE_VIEWS } from '../../constants';
 
 // Listed in the order getPageNoticeState resolves them.
 const PAGE_NOTICE_STATES = {
@@ -14,6 +18,25 @@ const PAGE_NOTICE_STATES = {
 	USER_UNLINKED: 'user-unlinked',
 	MASTER_OFF: 'master-off',
 };
+
+// The states about the connection itself rather than about AI. MCP rides the
+// same connection, so on the MCP view one of these speaks for the whole view.
+const CONNECTION_NOTICE_STATES = [
+	PAGE_NOTICE_STATES.OFFLINE_MODE,
+	PAGE_NOTICE_STATES.SITE_DISCONNECTED,
+	PAGE_NOTICE_STATES.USER_UNLINKED,
+];
+
+/**
+ * Whether a resolved state is about the connection rather than about AI.
+ *
+ * @param {string|null} state - The state from getPageNoticeState.
+ * @return {boolean} True for offline mode, a disconnected site or an unlinked account.
+ */
+export function isConnectionNoticeState( state ) {
+	return CONNECTION_NOTICE_STATES.includes( state );
+}
+
 /**
  * Decide which site-state notice the page owes the reader, if any.
  *
@@ -22,7 +45,7 @@ const PAGE_NOTICE_STATES = {
  *
  * @param {object}  options                      - Options.
  * @param {string}  options.view                 - The view being rendered.
- * @param {number}  [options.blogId]             - Site's blog ID; falsy when not connected.
+ * @param {number}  [options.blogId]             - Site's blog ID; falsy when not registered.
  * @param {boolean} [options.isUserConnected]    - Whether this user's account is linked.
  * @param {boolean} [options.isConnected]        - Whether the site has a connected owner.
  * @param {boolean} [options.isOfflineMode]      - Whether the site is in offline mode.
@@ -32,6 +55,7 @@ const PAGE_NOTICE_STATES = {
  *                                               off; empty when none does.
  * @param {boolean} [options.hasConnectionError] - Whether the connection store reports a
  *                                               connection the site cannot use.
+ * @param {boolean} [options.showFeaturesView]   - Whether this host shows the AI features section.
  * @return {string|null} The state to render, or null.
  */
 export function getPageNoticeState( {
@@ -44,8 +68,10 @@ export function getPageNoticeState( {
 	masterEnabled,
 	masterForcedOff,
 	hasConnectionError,
+	showFeaturesView = true,
 } ) {
-	if ( ! GATED_VIEWS.includes( view ) ) {
+	// Where the AI features section is hidden, Settings keeps MCP's own connection asks.
+	if ( ! NOTICE_VIEWS.includes( view ) || ( ! showFeaturesView && view !== 'overview' ) ) {
 		return null;
 	}
 
@@ -76,7 +102,7 @@ export function getPageNoticeState( {
 		return PAGE_NOTICE_STATES.USER_UNLINKED;
 	}
 
-	if ( masterEnabled === false ) {
+	if ( masterEnabled === false && showFeaturesView ) {
 		return PAGE_NOTICE_STATES.MASTER_OFF;
 	}
 
@@ -115,8 +141,14 @@ function getSiteDisconnectedAction( pageData ) {
 		};
 	}
 
+	const from = CONNECTION_FROM.jetpackAiHubNoticeSite;
+
+	// The direct link bounces a viewer who is already linked straight back; My Jetpack's screen re-authorizes them.
 	return {
-		href: pageData.userConnectionUrl,
+		href:
+			pageData.blogId && pageData.isUserConnected === false
+				? getAccountConnectionUrl( from, pageData )
+				: getSiteConnectionUrl( from, pageData ),
 		label: __( 'Connect Jetpack', 'jetpack' ),
 	};
 }
@@ -155,7 +187,7 @@ function getNoticeContent( state, pageData ) {
 
 		case PAGE_NOTICE_STATES.OFFLINE_MODE:
 			return {
-				title: __( 'Jetpack AI is not available in offline mode.', 'jetpack' ),
+				title: __( 'Jetpack AI is not available in Offline Mode.', 'jetpack' ),
 				action: {
 					href: getRedirectUrl( OFFLINE_SLUG ),
 					label: __( 'Learn more', 'jetpack' ),
@@ -166,10 +198,14 @@ function getNoticeContent( state, pageData ) {
 		case PAGE_NOTICE_STATES.SITE_DISCONNECTED:
 			return {
 				title: __( 'This site is not connected to WordPress.com.', 'jetpack' ),
-				description: __(
-					'Your feature settings are saved and will apply again once the site is connected.',
-					'jetpack'
-				),
+				// The settings it names are the AI features section's.
+				description:
+					pageData.showFeaturesView === false
+						? undefined
+						: __(
+								'Your feature settings are saved and will apply again once the site is connected.',
+								'jetpack'
+							),
 				action: getSiteDisconnectedAction( pageData ),
 			};
 
@@ -177,7 +213,7 @@ function getNoticeContent( state, pageData ) {
 			return {
 				title: __( 'Your WordPress.com account isn’t connected.', 'jetpack' ),
 				action: {
-					href: pageData.userConnectionUrl,
+					href: getAccountConnectionUrl( CONNECTION_FROM.jetpackAiHubNoticeUser, pageData ),
 					label: __( 'Connect account', 'jetpack' ),
 				},
 			};
@@ -203,31 +239,50 @@ function getNoticeContent( state, pageData ) {
 }
 
 /**
- * The one site-state notice the Jetpack AI Hub shows, above whichever view is
- * active. Nothing else on the page renders these states.
+ * The one site-state notice the Jetpack AI Hub shows: above Overview, and on
+ * the MCP view either at the top of the view (the connection states, which
+ * stand in for MCP's own connection asks) or at the head of its AI features
+ * section (the rest). Nothing else on the page renders these states.
  *
  * @param {object}      props                     - Component props.
  * @param {string|null} props.state               - The resolved state, from getPageNoticeState.
  * @param {string}      [props.masterForcedOff]   - Which hook custom code used to hold AI off.
- * @param {string}      [props.userConnectionUrl] - Where this host links an account.
+ * @param {number}      [props.blogId]            - Site's blog ID; falsy when not registered.
+ * @param {boolean}     [props.isUserConnected]   - Whether this user's account is linked.
+ * @param {string}      [props.userConnectionUrl] - My Jetpack's connection screen, or the host's own page.
  * @param {string}      [props.manageUrl]         - Where this host manages the AI module.
  * @param {boolean}     [props.hasMyJetpack]      - Whether My Jetpack is loaded on this host.
  * @param {boolean}     [props.canConnectSite]    - Whether this user may connect the site.
+ * @param {boolean}     [props.showFeaturesView]  - Whether this host shows the AI features section.
  * @return {object|null} Component markup.
  */
 export default function PageNotice( props ) {
 	const { state } = props;
+	const content = getNoticeContent( state, props );
+	// Not static: the state follows the view and the connection store, so each
+	// new message is announced.
+	const message = content
+		? [ content.title, content.description ].filter( Boolean ).join( ' ' )
+		: '';
+
+	useEffect( () => {
+		if ( message ) {
+			speak( message, 'polite' );
+		}
+	}, [ message ] );
 
 	// The shared notice brings no page spacing of its own.
 	if ( state === PAGE_NOTICE_STATES.CONNECTION_ERROR ) {
 		return (
 			<div className="jetpack-ai-admin__page-notice">
-				<ConnectionError trackingContext="jetpack-ai" />
+				<ConnectionError
+					trackingContext="jetpack-ai"
+					reconnectFrom={ CONNECTION_FROM.jetpackAiHubNoticeReconnect }
+					reconnectRedirectUrl={ window.location.href }
+				/>
 			</div>
 		);
 	}
-
-	const content = getNoticeContent( state, props );
 
 	if ( ! content ) {
 		return null;
@@ -235,14 +290,8 @@ export default function PageNotice( props ) {
 
 	const { title, description, action } = content;
 
-	// Announce a plain string: the default serializes children mid-render, which
-	// corrupts the Notice's own hook order when the children change shape.
 	return (
-		<Notice.Root
-			intent="warning"
-			className="jetpack-ai-admin__page-notice"
-			spokenMessage={ [ title, description ].filter( Boolean ).join( ' ' ) }
-		>
+		<Notice.Root intent="warning" className="jetpack-ai-admin__page-notice">
 			{ title && <Notice.Title>{ title }</Notice.Title> }
 			{ description && <Notice.Description>{ description }</Notice.Description> }
 			{ action && (

@@ -14,6 +14,7 @@ use Automattic\Jetpack\IP\Utils as IP_Utils;
 use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Waf\Waf_Compatibility;
 use Automattic\Jetpack\Waf\Waf_Constants;
+use Automattic\Jetpack\Waf\Waf_Multisite;
 use Automattic\Jetpack\Waf\Waf_Rules_Manager;
 use Jetpack_IXR_Client;
 use Jetpack_Options;
@@ -102,11 +103,11 @@ class Brute_Force_Protection {
 	public $last_response;
 
 	/**
-	 * Block login with math, default is 1.
+	 * Block login with math, default is 0.
 	 *
 	 * @var int
 	 */
-	private $block_login_with_math;
+	private $block_login_with_math = 0;
 
 	/**
 	 * Singleton implementation
@@ -114,7 +115,7 @@ class Brute_Force_Protection {
 	 * @return object
 	 */
 	public static function instance() {
-		if ( ! is_a( self::$instance, 'Brute_Force_Protection' ) ) {
+		if ( ! self::$instance instanceof self ) {
 			self::$instance = new Brute_Force_Protection();
 		}
 
@@ -142,6 +143,7 @@ class Brute_Force_Protection {
 
 		// This is a backup in case $pagenow fails for some reason.
 		add_action( 'login_form', array( $this, 'check_login_ability' ), 1 );
+		add_action( 'login_form', array( $this, 'render_login_attempt_token' ), 2 );
 
 		// Runs a script every day to clean up expired transients so they don't
 		// clog up our users' databases.
@@ -345,13 +347,13 @@ class Brute_Force_Protection {
 	public function admin_jetpack_manage_notice() {
 		?>
 		<div class="jetpack-protect-warning notice notice-warning is-dismissible" data-dismiss-nonce="<?php echo esc_attr( wp_create_nonce( 'jetpack_protect_multisite_banner_opt_out' ) ); ?>">
-			<h2><?php esc_html_e( 'Brute Force Protection cannot keep your site secure', 'jetpack-waf' ); ?></h2>
+			<h2><?php esc_html_e( 'Login protection cannot keep your site secure', 'jetpack-waf' ); ?></h2>
 
 			<p>
 			<?php
 			printf(
 				/* Translators: placeholder is a plugin name (Jetpack Protect or Jetpack). */
-				esc_html__( 'Thanks for activating the Brute Force Protection feature! To start protecting your whole WordPress Multisite Network, please network activate the %1$s plugin. Due to the way logins are handled on WordPress Multisite Networks, %1$s must be network activated in order for the Brute Force Protection feature to work properly.', 'jetpack-waf' ),
+				esc_html__( 'Thanks for turning on login protection! To start protecting your whole WordPress Multisite Network, please network activate the %1$s plugin. Due to the way logins are handled on WordPress Multisite Networks, %1$s must be network activated in order for login protection to work properly.', 'jetpack-waf' ),
 				defined( 'JETPACK_PROTECT_NAME' ) ? esc_html( JETPACK_PROTECT_NAME ) : 'Jetpack'
 			);
 			?>
@@ -600,26 +602,43 @@ class Brute_Force_Protection {
 	 *
 	 * If we are using our math fallback, authenticate via math-fallback.php
 	 *
-	 * @param string $user     - the user.
+	 * @param mixed  $user     - the current authentication result.
 	 * @param string $username - the username.
 	 * @param string $password - the password.
 	 *
-	 * @return string $user
+	 * @return mixed $user
 	 */
 	public function check_preauth( $user = 'Not Used By Protect', $username = 'Not Used By Protect', $password = 'Not Used By Protect' ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		$allow_login = $this->check_login_ability( true );
-		$use_math    = $this->get_transient( 'brute_use_math' );
-
-		if ( ! $allow_login ) {
+		if ( ! $this->check_login_ability( true ) ) {
 			$this->block_with_math();
 		}
 
-		if ( ( 1 == $use_math || 1 == $this->block_login_with_math ) && isset( $_POST['log'] ) ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual, WordPress.Security.NonceVerification.Missing -- POST request just determines if we use math authentication.
+		if ( $this->math_required() && isset( $_POST['log'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- POST request just determines if we use math authentication.
 
 			Brute_Force_Protection_Math_Authenticate::math_authenticate();
 		}
 
 		return $user;
+	}
+
+	/**
+	 * Add a token to a login form that Protect is not asking to solve math for.
+	 */
+	public function render_login_attempt_token() {
+		if ( $this->math_required() ) {
+			return;
+		}
+
+		( new Brute_Force_Protection_Login_Attempt_Token( $this ) )->render_field();
+	}
+
+	/**
+	 * Whether this request must pass the math check, after a soft block or an unreachable Protect API.
+	 *
+	 * @return bool
+	 */
+	private function math_required() {
+		return 1 === $this->block_login_with_math || 1 === (int) $this->get_transient( 'brute_use_math' );
 	}
 
 	/**
@@ -664,7 +683,13 @@ class Brute_Force_Protection {
 	 * @return bool
 	 */
 	public static function ip_allow_list_enabled() {
-		return get_option( Waf_Rules_Manager::IP_ALLOW_LIST_ENABLED_OPTION_NAME, true );
+		// On multisite, every site uses its network's main site's setting. A missing one is on.
+		return Waf_Multisite::on_main_site(
+			static function () {
+				return get_option( Waf_Rules_Manager::IP_ALLOW_LIST_ENABLED_OPTION_NAME, true );
+			},
+			true
+		);
 	}
 
 	/**
@@ -697,7 +722,7 @@ class Brute_Force_Protection {
 			return false;
 		}
 
-		$allow_list = Brute_Force_Protection_Shared_Functions::get_local_allow_list();
+		$allow_list = Waf_Multisite::on_main_site( array( Brute_Force_Protection_Shared_Functions::class, 'get_local_allow_list' ), array() );
 
 		if ( is_multisite() ) {
 			$allow_list = array_merge( $allow_list, get_site_option( 'jetpack_protect_global_whitelist', array() ) );
@@ -710,8 +735,9 @@ class Brute_Force_Protection {
 					return true;
 				}
 
-				if ( $item->range && isset( $item->range_low ) && isset( $item->range_high ) ) {
-					if ( IP_Utils::ip_address_is_in_range( $ip, $item->range_low, $item->range_high ) ) {
+				// A CIDR entry carries no range_high.
+				if ( $item->range && isset( $item->range_low ) ) {
+					if ( IP_Utils::ip_address_is_in_range( $ip, $item->range_low, $item->range_high ?? null ) ) {
 						return true;
 					}
 				}
@@ -887,7 +913,7 @@ class Brute_Force_Protection {
 	 *
 	 * Core moves the key from the link into a cookie on the first request, so both are checked.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.29.3
 	 *
 	 * @return bool
 	 */
@@ -990,15 +1016,11 @@ class Brute_Force_Protection {
 	 * @return int
 	 */
 	public function get_main_blog_jetpack_id() {
-		if ( ! is_main_site() ) {
-			switch_to_blog( $this->get_main_blog_id() );
-			$id = Jetpack_Options::get_option( 'id', false );
-			restore_current_blog();
-		} else {
-			$id = Jetpack_Options::get_option( 'id' );
-		}
-
-		return $id;
+		return $this->on_main_site(
+			static function () {
+				return Jetpack_Options::get_option( 'id' );
+			}
+		);
 	}
 
 	/**
@@ -1145,15 +1167,60 @@ class Brute_Force_Protection {
 	 * @return bool False if value was not set and true if value was set.
 	 */
 	public function set_transient( $transient, $value, $expiration ) {
-		if ( is_multisite() && ! is_main_site() ) {
-			switch_to_blog( $this->get_main_blog_id() );
-			$return = set_transient( $transient, $value, $expiration );
-			restore_current_blog();
+		return $this->on_main_site(
+			static function () use ( $transient, $value, $expiration ) {
+				return set_transient( $transient, $value, $expiration );
+			}
+		);
+	}
 
-			return $return;
+	/**
+	 * Claim a login attempt token, succeeding only for the first request that claims it.
+	 *
+	 * Writes the options table directly: add_option() upserts, so concurrent claims could all succeed.
+	 *
+	 * @param string $claim_name Claim name, stored as a transient the daily purge removes.
+	 * @param int    $expiration Time until expiration in seconds.
+	 *
+	 * @return bool Whether this request made the claim.
+	 */
+	public function add_login_attempt_claim( $claim_name, $expiration ) {
+		return $this->on_main_site(
+			static function () use ( $claim_name, $expiration ) {
+				global $wpdb;
+
+				$insert = "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')";
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- Atomic insert-if-absent has no core API; $insert is prepared here.
+				$wpdb->query( $wpdb->prepare( $insert, '_transient_' . $claim_name, '1' ) );
+				if ( 1 !== (int) $wpdb->rows_affected ) {
+					return false;
+				}
+
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- See above.
+				$wpdb->query( $wpdb->prepare( $insert, '_transient_timeout_' . $claim_name, (string) ( time() + $expiration ) ) );
+
+				return true;
+			}
+		);
+	}
+
+	/**
+	 * Run a callback on the network's main site, where Protect keeps its transients.
+	 *
+	 * @param callable $callback Callback to run.
+	 *
+	 * @return mixed The callback's return value.
+	 */
+	private function on_main_site( $callback ) {
+		if ( ! is_multisite() || is_main_site() ) {
+			return $callback();
 		}
 
-		return set_transient( $transient, $value, $expiration );
+		switch_to_blog( $this->get_main_blog_id() );
+		$return = $callback();
+		restore_current_blog();
+
+		return $return;
 	}
 
 	/**
@@ -1165,15 +1232,11 @@ class Brute_Force_Protection {
 	 * @return bool true if successful, false otherwise
 	 */
 	public function delete_transient( $transient ) {
-		if ( is_multisite() && ! is_main_site() ) {
-			switch_to_blog( $this->get_main_blog_id() );
-			$return = delete_transient( $transient );
-			restore_current_blog();
-
-			return $return;
-		}
-
-		return delete_transient( $transient );
+		return $this->on_main_site(
+			static function () use ( $transient ) {
+				return delete_transient( $transient );
+			}
+		);
 	}
 
 	/**
@@ -1185,15 +1248,11 @@ class Brute_Force_Protection {
 	 * @return mixed Value of transient.
 	 */
 	public function get_transient( $transient ) {
-		if ( is_multisite() && ! is_main_site() ) {
-			switch_to_blog( $this->get_main_blog_id() );
-			$return = get_transient( $transient );
-			restore_current_blog();
-
-			return $return;
-		}
-
-		return get_transient( $transient );
+		return $this->on_main_site(
+			static function () use ( $transient ) {
+				return get_transient( $transient );
+			}
+		);
 	}
 
 	/**

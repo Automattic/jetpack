@@ -2,17 +2,17 @@
 /**
  * Tests for the Jetpack AI admin page script data.
  *
- * The Overview and AI Features views are public on self-hosted sites, gated on
- * Atomic, and remain filterable by the host.
+ * The AI features section is public on self-hosted sites, gated on Atomic, and
+ * remains filterable by the host.
  *
  * @package automattic/jetpack
  */
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\PreserveGlobalState;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once JETPACK__PLUGIN_DIR . '_inc/lib/admin-pages/class-jetpack-ai-page.php';
 
@@ -57,8 +57,46 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 		Constants::clear_constants();
 		Jetpack_Options::delete_option( 'id' );
 		delete_site_transient( 'jetpack_activity_log_has_access_1234' );
+		// Current_Plan memoises the plan in statics that the DB rollback does not reset.
+		$this->set_current_plan_cache( 'active_plan_cache', null );
+		$this->set_current_plan_cache( 'simple_site_specific_features', array() );
 
 		parent::tear_down();
+	}
+
+	/**
+	 * Overwrite one of Current_Plan's private static caches.
+	 *
+	 * @param string $property Static property name.
+	 * @param mixed  $value    Value to store.
+	 */
+	private function set_current_plan_cache( $property, $value ) {
+		$cache = new \ReflectionProperty( \Automattic\Jetpack\Current_Plan::class, $property );
+		// @todo Remove this call once we no longer need to support PHP <8.1.
+		if ( PHP_VERSION_ID < 80100 ) {
+			$cache->setAccessible( true );
+		}
+		$cache->setValue( null, $value );
+	}
+
+	/**
+	 * Look like a Simple site with no site-specific features.
+	 *
+	 * Seeds the feature cache because the billing store that fills it exists only on WordPress.com.
+	 */
+	private function given_simple_site() {
+		Constants::set_constant( 'IS_WPCOM', true );
+		$this->set_current_plan_cache(
+			'simple_site_specific_features',
+			array(
+				get_current_blog_id() => array(
+					'full' => array(
+						'active'    => array(),
+						'available' => array(),
+					),
+				),
+			)
+		);
 	}
 
 	/**
@@ -114,6 +152,22 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * A WordPress.com Business plan alongside a Jetpack AI subscription.
+	 *
+	 * @return object[]
+	 */
+	private function business_site_purchases() {
+		return array(
+			$this->jetpack_ai_purchase(),
+			(object) array(
+				'product_slug'  => 'business-bundle',
+				'product_name'  => 'WordPress.com Business',
+				'expiry_status' => 'active',
+			),
+		);
+	}
+
+	/**
 	 * Run page_admin_scripts() against a fresh scripts registry and decode the
 	 * jetpackAiSettings payload it injects.
 	 *
@@ -153,12 +207,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 
 	/**
 	 * The standalone page registers through the shared Jetpack admin menu.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 */
-	#[RunInSeparateProcess]
-	#[PreserveGlobalState( false )]
 	public function test_get_page_hook_registers_jetpack_ai_menu() {
 		$this->assertSame( 'jetpack_page_jetpack-ai', ( new Jetpack_AI_Page() )->get_page_hook() );
 	}
@@ -182,7 +231,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	 * Simple sites keep the Hub's own layout without the standalone base stylesheet.
 	 */
 	public function test_add_actions_skips_standalone_styles_on_simple() {
-		Constants::set_constant( 'IS_WPCOM', true );
+		$this->given_simple_site();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
 
@@ -258,7 +307,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The Overview and AI Features views render publicly on self-hosted sites.
+	 * The AI features section renders publicly on self-hosted sites.
 	 */
 	public function test_features_view_flag_is_on_for_self_hosted_site() {
 		$this->given_woa( false );
@@ -347,6 +396,22 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * The admin shell loads the page over admin-ajax, which never builds the menu; the link follows Search's own registration.
+	 */
+	public function test_search_settings_url_without_a_built_menu() {
+		$GLOBALS['submenu'] = array();
+		$dashboard          = $this->createMock( \Automattic\Jetpack\Search\Dashboard::class );
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_action( 'admin_menu', array( $dashboard, 'add_wp_admin_submenu' ) );
+
+		$settings = $this->get_injected_settings();
+
+		remove_action( 'admin_menu', array( $dashboard, 'add_wp_admin_submenu' ) );
+		remove_filter( 'wp_doing_ajax', '__return_true' );
+		$this->assertSame( admin_url( 'admin.php?page=jetpack-search#/ai-answers' ), $settings['searchSettingsUrl'] );
+	}
+
+	/**
 	 * VIP removes the page on admin_menu; the row then gets no link rather than a dead one.
 	 */
 	public function test_search_settings_url_is_empty_when_the_page_was_removed() {
@@ -357,6 +422,43 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 		$settings = $this->get_injected_settings();
 
 		$this->assertSame( '', $settings['searchSettingsUrl'] );
+	}
+
+	/**
+	 * The SEO row opens the Jetpack SEO page only where that page registers.
+	 *
+	 * @dataProvider seo_settings_url_cases
+	 *
+	 * @param string[] $features   Active plan features.
+	 * @param bool     $is_visible Whether this install shows the SEO page.
+	 * @param string   $expected   Admin path the link should open.
+	 */
+	#[DataProvider( 'seo_settings_url_cases' )]
+	public function test_seo_settings_url_follows_the_seo_page( array $features, $is_visible, $expected ) {
+		\Automattic\Jetpack\Current_Plan::update_from_site_record(
+			array(
+				'plan' => array(
+					'product_slug' => 'jetpack_free',
+					'features'     => array( 'active' => $features ),
+				),
+			)
+		);
+		update_option( 'jetpack_seo_surface_visible_v2', $is_visible );
+
+		$settings = $this->get_injected_settings();
+
+		$this->assertSame( admin_url( $expected ), $settings['seoSettingsUrl'] );
+	}
+
+	/**
+	 * @return array Plan features, visibility, and the expected link.
+	 */
+	public static function seo_settings_url_cases() {
+		return array(
+			'visible surface with plan features'    => array( array( 'unrelated-feature' ), true, 'admin.php?page=jetpack-seo' ),
+			'existing install not opted in'         => array( array( 'unrelated-feature' ), false, 'admin.php?page=jetpack-seo' ),
+			'visible surface without plan features' => array( array(), true, 'admin.php?page=jetpack-seo' ),
+		);
 	}
 
 	/**
@@ -434,6 +536,8 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 		$this->assertSame( '', $settings['userConnectionUrl'] );
 		$this->assertSame( '', $settings['manageUrl'] );
 		$this->assertFalse( $settings['canConnectSite'] );
+		$this->assertTrue( $settings['isSelfHosted'] );
+		$this->assertSame( Redirect::get_url( 'jetpack-ai-hub-upgrade' ), $settings['upgradeUrl'] );
 	}
 
 	/**
@@ -485,7 +589,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Internal self-hosted requests still present the views as public UI.
+	 * Internal self-hosted requests still present the AI features section as public UI.
 	 */
 	public function test_self_hosted_internal_request_has_no_a12s_badge() {
 		$this->given_woa( false );
@@ -499,7 +603,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The views remain hidden from an ordinary Atomic request.
+	 * The AI features section stays hidden from an ordinary Atomic request.
 	 */
 	public function test_features_view_flag_is_off_for_ordinary_woa_site() {
 		$this->given_woa( true );
@@ -512,7 +616,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * VIP sites get the views like any other self-hosted site.
+	 * VIP sites get the AI features section like any other self-hosted site.
 	 */
 	public function test_features_view_flag_is_on_for_vip_site() {
 		$this->given_woa( false );
@@ -525,10 +629,10 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The views remain hidden from Simple sites, including internal requests.
+	 * The AI features section stays hidden from Simple sites, including internal requests.
 	 */
 	public function test_features_view_flag_is_off_for_simple_site() {
-		Constants::set_constant( 'IS_WPCOM', true );
+		$this->given_simple_site();
 		$this->given_woa( false );
 		$_SERVER['A8C_PROXIED_REQUEST'] = '1';
 
@@ -537,6 +641,56 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 		$this->assertFalse( $settings['showFeaturesView'] );
 		$this->assertFalse( $settings['showA12sBadge'] );
 		$this->assertTrue( $settings['isTest'] );
+	}
+
+	/**
+	 * The upgrade URL follows the host.
+	 *
+	 * @dataProvider data_upgrade_url
+	 *
+	 * @param string $host     Host to simulate.
+	 * @param string $expected Redirect source the URL should use.
+	 */
+	#[DataProvider( 'data_upgrade_url' )]
+	public function test_upgrade_url_follows_the_host( $host, $expected ) {
+		if ( 'simple' === $host ) {
+			$this->given_simple_site();
+		}
+		$this->given_woa( 'woa' === $host );
+
+		$settings = $this->get_injected_settings();
+
+		$this->assertSame( Redirect::get_url( $expected ), $settings['upgradeUrl'] );
+	}
+
+	/**
+	 * The upgrade URL and the page's wording read the same host answer.
+	 */
+	public function test_upgrade_url_follows_a_filtered_host() {
+		$as_wpcom = static function ( $config ) {
+			$config['isSelfHosted'] = false;
+			return $config;
+		};
+		add_filter( 'jetpack_ai_admin_config', $as_wpcom );
+
+		$settings = $this->get_injected_settings();
+
+		remove_filter( 'jetpack_ai_admin_config', $as_wpcom );
+		$this->assertFalse( $settings['isSelfHosted'] );
+		$this->assertSame( Redirect::get_url( 'jetpack-ai-hub-upgrade-wpcom' ), $settings['upgradeUrl'] );
+	}
+
+	/**
+	 * Hosts for test_upgrade_url_follows_the_host.
+	 *
+	 * @return array[]
+	 */
+	public static function data_upgrade_url() {
+		return array(
+			'simple'      => array( 'simple', 'jetpack-ai-hub-upgrade-wpcom' ),
+			'woa'         => array( 'woa', 'jetpack-ai-hub-upgrade-wpcom' ),
+			'self-hosted' => array( 'self-hosted', 'jetpack-ai-hub-upgrade' ),
+		);
 	}
 
 	/**
@@ -555,7 +709,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Hosts retain final control over the views.
+	 * Hosts retain final control over the AI features section.
 	 */
 	public function test_features_view_flag_can_be_filtered_by_the_host() {
 		$this->given_woa( false );
@@ -571,7 +725,85 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 		$settings = $this->get_injected_settings();
 
 		$this->assertFalse( $settings['showFeaturesView'] );
-		$this->assertSame( '', $settings['planName'] );
+	}
+
+	/**
+	 * Only sites off the WordPress.com platform count as self-hosted.
+	 *
+	 * @param string $host            Host to simulate: self-hosted, vip, woa or simple.
+	 * @param mixed  $filtered_value  Value a host filter sets, or null for no filter.
+	 * @param bool   $expected        Expected isSelfHosted setting.
+	 *
+	 * @dataProvider is_self_hosted_provider
+	 */
+	#[DataProvider( 'is_self_hosted_provider' )]
+	public function test_is_self_hosted_setting( $host, $filtered_value, $expected ) {
+		$this->given_woa( 'woa' === $host );
+		if ( 'vip' === $host ) {
+			Constants::set_constant( 'WPCOM_IS_VIP_ENV', true );
+		}
+		if ( 'simple' === $host ) {
+			$this->given_simple_site();
+		}
+		if ( null !== $filtered_value ) {
+			add_filter(
+				'jetpack_ai_admin_config',
+				function ( $config ) use ( $filtered_value ) {
+					$config['isSelfHosted'] = $filtered_value;
+
+					return $config;
+				}
+			);
+		}
+
+		$this->assertSame( $expected, $this->get_injected_settings()['isSelfHosted'] );
+	}
+
+	/**
+	 * Data provider for test_is_self_hosted_setting.
+	 *
+	 * @return array
+	 */
+	public static function is_self_hosted_provider() {
+		return array(
+			'self-hosted'                    => array( 'self-hosted', null, true ),
+			'VIP'                            => array( 'vip', null, true ),
+			'WoA'                            => array( 'woa', null, false ),
+			'Simple'                         => array( 'simple', null, false ),
+			'host switches to WordPress.com' => array( 'vip', false, false ),
+			'unknown filtered value'         => array( 'self-hosted', 'yes', false ),
+		);
+	}
+
+	/**
+	 * Atomic sites list their own abilities too, as Calypso does; only Simple sites don't.
+	 *
+	 * @param string $host     Host to simulate: self-hosted, woa or simple.
+	 * @param bool   $expected Expected showSiteAbilities setting.
+	 *
+	 * @dataProvider show_site_abilities_provider
+	 */
+	#[DataProvider( 'show_site_abilities_provider' )]
+	public function test_show_site_abilities_setting( $host, $expected ) {
+		$this->given_woa( 'woa' === $host );
+		if ( 'simple' === $host ) {
+			$this->given_simple_site();
+		}
+
+		$this->assertSame( $expected, $this->get_injected_settings()['showSiteAbilities'] );
+	}
+
+	/**
+	 * Data provider for test_show_site_abilities_setting.
+	 *
+	 * @return array
+	 */
+	public static function show_site_abilities_provider() {
+		return array(
+			'self-hosted' => array( 'self-hosted', true ),
+			'WoA'         => array( 'woa', true ),
+			'Simple'      => array( 'simple', false ),
+		);
 	}
 
 	/**
@@ -616,6 +848,29 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 			),
 			\Automattic\Jetpack\Feature_Flags\Feature_Flags::get( Jetpack_AI_Feature_Flags::SCHEDULED_TASKS )
 		);
+	}
+
+	/**
+	 * The page data carries the skill index only when it is already cached.
+	 */
+	public function test_skill_index_is_injected_only_from_cache() {
+		$index = array(
+			'categories' => array(),
+			'skills'     => array( array( 'slug' => 'site-seo-audit' ) ),
+		);
+		set_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT, $index );
+
+		$this->assertSame( $index, $this->get_injected_settings()['skills'] );
+
+		// Uncached, the page leaves the index to the client rather than fetch it.
+		delete_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
+		$fail_on_request = static function () {
+			return new WP_Error( 'unexpected_request', 'The page load fetched the catalog.' );
+		};
+		add_filter( 'pre_http_request', $fail_on_request );
+		$this->assertNull( $this->get_injected_settings()['skills'] );
+		$this->assertFalse( get_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT ) );
+		remove_filter( 'pre_http_request', $fail_on_request );
 	}
 
 	/**
@@ -885,27 +1140,35 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * A WordPress.com site names its own plan, never the Jetpack purchase that
-	 * happens to grant AI.
+	 * An Atomic site names its own plan, never the Jetpack purchase that happens
+	 * to grant AI, whether or not it shows the AI features section.
+	 *
+	 * @dataProvider woa_request_cases
+	 *
+	 * @param bool $is_proxied Whether the request is internal and proxied.
 	 */
-	public function test_wpcom_site_shows_its_own_plan() {
-		$_SERVER['A8C_PROXIED_REQUEST'] = '1';
+	#[DataProvider( 'woa_request_cases' )]
+	public function test_wpcom_site_shows_its_own_plan( $is_proxied ) {
+		if ( $is_proxied ) {
+			$_SERVER['A8C_PROXIED_REQUEST'] = '1';
+		}
 		$this->given_woa( true );
-		$this->given_site(
-			array(
-				$this->jetpack_ai_purchase(),
-				(object) array(
-					'product_slug'  => 'business-bundle',
-					'product_name'  => 'WordPress.com Business',
-					'expiry_status' => 'active',
-				),
-			),
-			'business-bundle'
-		);
+		$this->given_site( $this->business_site_purchases(), 'business-bundle' );
 
 		$settings = $this->get_injected_settings();
 
+		$this->assertSame( $is_proxied, $settings['showFeaturesView'] );
 		$this->assertSame( 'Business', $settings['planName'] );
+	}
+
+	/**
+	 * @return array Whether the Atomic request is internal and proxied.
+	 */
+	public static function woa_request_cases() {
+		return array(
+			'internal testing' => array( true ),
+			'ordinary'         => array( false ),
+		);
 	}
 
 	/**
@@ -968,15 +1231,16 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Atomic skips the plan lookup while the views remain gated.
+	 * Simple sites skip the plan lookup.
 	 */
-	public function test_plan_name_is_absent_on_ordinary_woa_site() {
-		$this->given_woa( true );
-		$this->given_site( array( $this->jetpack_ai_purchase() ) );
+	public function test_plan_name_is_not_looked_up_on_simple_site() {
+		$this->given_simple_site();
+		$this->given_woa( false );
+		$this->given_site( $this->business_site_purchases(), 'business-bundle' );
 
 		$settings = $this->get_injected_settings();
 
-		$this->assertSame( '', $settings['planName'] );
+		$this->assertNull( $settings['planName'] );
 	}
 
 	/**
@@ -1150,7 +1414,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	 */
 	public function test_activity_log_url_filters_to_ai_agents_on_wpcom_for_simple() {
 		$this->skip_when_wpcomsh_is_active();
-		Constants::set_constant( 'IS_WPCOM', true );
+		$this->given_simple_site();
 		$this->given_active_modules( array( 'activity-log' ) );
 		$this->given_full_activity_log( true );
 
@@ -1165,7 +1429,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	 * A WordPress.com plan without the full Activity Log gets the plain link.
 	 */
 	public function test_activity_log_url_is_plain_on_wpcom_without_full_activity_log() {
-		Constants::set_constant( 'IS_WPCOM', true );
+		$this->given_simple_site();
 		$this->given_full_activity_log( false );
 
 		$settings = $this->get_injected_settings();

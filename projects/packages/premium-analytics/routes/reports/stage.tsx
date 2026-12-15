@@ -1,34 +1,27 @@
 /**
  * External dependencies
  */
-import { AnalyticsQueryClientProvider, ReportScopeProvider } from '@jetpack-premium-analytics/data';
-import { Stack } from '@jetpack-premium-analytics/externals';
-import { ChartsProvider } from '@jetpack-premium-analytics/widgets-toolkit';
-import { Spinner } from '@wordpress/components';
-import { lazy, Suspense, useMemo } from '@wordpress/element';
-import { useParams } from '@wordpress/route';
+import {
+	AnalyticsQueryClientProvider,
+	isPlanDateLimitedSection,
+	isStatsFeatureLocked,
+	ReportScopeProvider,
+} from '@jetpack-premium-analytics/data';
+import { StatsErrorBoundary } from '@jetpack-premium-analytics/error-reporting';
+import { ChartsProvider, useTrackView } from '@jetpack-premium-analytics/widgets-toolkit';
+import { useParams, useSearch } from '@wordpress/route';
 /**
  * Internal dependencies
  */
+import { useDateWindowNotice } from '../date-window-notice';
+import { useStatsDateLimits } from '../use-stats-date-limits';
+import { LockedReportPage } from './locked-report-page';
 import { route } from './package.json';
 import { getReportDefinition } from './registry';
-import styles from './stage.module.scss';
+import { getReportPage } from './report-pages';
 import type { JSX, ReactNode } from 'react';
 
 const ROUTE_FROM = route.path;
-
-/**
- * Centered loading fallback shown while a report's page module loads.
- *
- * @return {JSX.Element} The loading state.
- */
-function ReportLoading(): JSX.Element {
-	return (
-		<Stack justify="center" align="center" className={ styles.loading }>
-			<Spinner />
-		</Stack>
-	);
-}
 
 /**
  * Dispatcher for the `/reports/$report` route.
@@ -38,28 +31,40 @@ function ReportLoading(): JSX.Element {
  *
  * @return {JSX.Element} The report page.
  */
-function ReportDispatcher(): JSX.Element {
+function ReportDispatcher(): JSX.Element | null {
 	const { report } = useParams( { from: ROUTE_FROM } ) as { report?: string };
 
 	const definition = getReportDefinition( report );
+	const lockedFeature =
+		definition?.feature && isStatsFeatureLocked( definition.feature ) ? definition.feature : null;
 
-	// `React.lazy` memoizes by component identity, so a fresh `lazy()` per definition is what
-	// lets switching reports mount a different page; `key` below makes the remount explicit.
-	const LazyReport = useMemo(
-		() => ( definition ? lazy( definition.load ) : null ),
-		[ definition ]
+	const search = useSearch( { strict: false } ) as Record< string, unknown > | undefined;
+	const urlSection = typeof search?.section === 'string' ? search.section : undefined;
+	// The tab the report shows, which a URL naming none leaves to the report's default.
+	const section = definition?.resolveSection ? definition.resolveSection( urlSection ) : urlSection;
+	useTrackView(
+		'jetpack_premium_analytics_page_view',
+		definition ? `${ definition.id }:${ section ?? '' }` : null,
+		{
+			surface: `${ definition?.id }_report`,
+			...( section ? { section } : {} ),
+			...( lockedFeature ? { locked: true } : {} ),
+		}
 	);
 
-	if ( ! LazyReport ) {
-		// Unreachable: beforeLoad guarantees a valid report before this renders.
-		return <ReportLoading />;
+	// The report's page is never rendered, so neither are its requests.
+	if ( definition && lockedFeature ) {
+		return <LockedReportPage label={ definition.getLabel() } feature={ lockedFeature } />;
 	}
 
-	return (
-		<Suspense fallback={ <ReportLoading /> }>
-			<LazyReport key={ report } />
-		</Suspense>
-	);
+	const ReportPage = definition ? getReportPage( definition.id ) : undefined;
+
+	if ( ! ReportPage ) {
+		// Unreachable: beforeLoad guarantees a valid report before this renders.
+		return null;
+	}
+
+	return <ReportPage key={ report } />;
 }
 
 /**
@@ -71,6 +76,13 @@ function ReportDispatcher(): JSX.Element {
  * @return {JSX.Element} The wrapped report page.
  */
 function ReportProviders( { children }: { children: ReactNode } ): JSX.Element {
+	const { report } = useParams( { from: ROUTE_FROM } ) as { report?: string };
+	const definition = getReportDefinition( report );
+	const { dateLimits } = useStatsDateLimits(
+		isPlanDateLimitedSection( definition?.dashboardSection )
+	);
+	useDateWindowNotice();
+
 	return (
 		<AnalyticsQueryClientProvider>
 			<ChartsProvider>
@@ -78,7 +90,9 @@ function ReportProviders( { children }: { children: ReactNode } ): JSX.Element {
 				 * A report names no compared period, so nothing below may fetch or
 				 * draw one. The params stay on the URL for the dashboard.
 				 */ }
-				<ReportScopeProvider offersComparison={ false }>{ children }</ReportScopeProvider>
+				<ReportScopeProvider offersComparison={ false } dateLimits={ dateLimits }>
+					{ children }
+				</ReportScopeProvider>
 			</ChartsProvider>
 		</AnalyticsQueryClientProvider>
 	);
@@ -91,8 +105,10 @@ function ReportProviders( { children }: { children: ReactNode } ): JSX.Element {
  */
 export function stage(): JSX.Element {
 	return (
-		<ReportProviders>
-			<ReportDispatcher />
-		</ReportProviders>
+		<StatsErrorBoundary>
+			<ReportProviders>
+				<ReportDispatcher />
+			</ReportProviders>
+		</StatsErrorBoundary>
 	);
 }

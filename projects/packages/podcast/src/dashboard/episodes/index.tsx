@@ -8,7 +8,7 @@ import { useCallback, useMemo, useState } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
 import { __, sprintf } from '@wordpress/i18n';
 import { useNavigate } from '@wordpress/route';
-import { EmptyState, LinkButton, Stack } from '@wordpress/ui';
+import { EmptyState, ButtonLink, Stack } from '@wordpress/ui';
 import { usePodcastSettings } from '../hooks/use-podcast-settings';
 import LockedPreview from '../locked-preview';
 import './style.scss';
@@ -41,9 +41,9 @@ const EmptyEpisodes = () => (
 				) }
 			</EmptyState.Description>
 			<EmptyState.Actions>
-				<LinkButton variant="solid" href={ NEW_EPISODE_URL }>
+				<ButtonLink variant="solid" href={ NEW_EPISODE_URL }>
 					{ __( 'Create episode', 'jetpack-podcast' ) }
-				</LinkButton>
+				</ButtonLink>
 			</EmptyState.Actions>
 		</EmptyState.Root>
 	</Stack>
@@ -55,7 +55,7 @@ interface EpisodeRow {
 	date: string;
 	status: string;
 	link: string;
-	featuredMediaUrl: string;
+	coverArtUrl: string;
 	playsAll: number;
 	durationSeconds: number | null;
 }
@@ -195,13 +195,6 @@ const EpisodesTab = () => {
 
 	const rows = useMemo< EpisodeRow[] >( () => {
 		return posts.map( post => {
-			const media = post._embedded?.[ 'wp:featuredmedia' ]?.[ 0 ];
-			const sizes = media?.media_details?.sizes;
-			const thumbnail =
-				sizes?.thumbnail?.source_url ??
-				sizes?.medium?.source_url ??
-				media?.source_url ??
-				showCoverImage;
 			const stat = statsByPostId.get( post.id );
 			return {
 				id: post.id,
@@ -209,7 +202,7 @@ const EpisodesTab = () => {
 				date: post.date,
 				status: post.status,
 				link: post.link,
-				featuredMediaUrl: thumbnail,
+				coverArtUrl: post.jetpack_podcast_cover_art || showCoverImage,
 				playsAll: stat?.plays_all ?? 0,
 				durationSeconds: stat?.duration_seconds ?? null,
 			};
@@ -220,12 +213,12 @@ const EpisodesTab = () => {
 		() => [
 			{
 				id: 'media',
-				label: __( 'Featured image', 'jetpack-podcast' ),
-				getValue: ( { item }: { item: EpisodeRow } ) => item.featuredMediaUrl,
+				label: __( 'Cover art', 'jetpack-podcast' ),
+				getValue: ( { item }: { item: EpisodeRow } ) => item.coverArtUrl,
 				render: ( { item }: { item: EpisodeRow } ) =>
-					item.featuredMediaUrl ? (
+					item.coverArtUrl ? (
 						<div className="podcast__episode-thumb">
-							<img src={ item.featuredMediaUrl } alt="" className="podcast__episode-thumb__image" />
+							<img src={ item.coverArtUrl } alt="" className="podcast__episode-thumb__image" />
 						</div>
 					) : (
 						<div

@@ -6,10 +6,6 @@ import {
 	ToolbarButton,
 	ToolbarGroup,
 	RangeControl,
-	SVG,
-	G,
-	Polygon,
-	Path,
 	// eslint-disable-next-line @wordpress/no-unsafe-wp-apis
 	__experimentalNumberControl as NumberControl,
 	// eslint-disable-next-line @wordpress/no-unsafe-wp-apis
@@ -18,6 +14,7 @@ import {
 	__experimentalToggleGroupControlOption as ToggleGroupControlOption,
 } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
+import { SVG, G, Polygon, Path } from '@wordpress/primitives';
 import { Link } from '@wordpress/ui';
 import Locations from './locations';
 
@@ -41,6 +38,7 @@ const markerIcon = (
 export default ( {
 	attributes,
 	setAttributes,
+	onSetPoints,
 	apiKey,
 	apiKeySource,
 	apiKeyControl,
@@ -140,12 +138,7 @@ export default ( {
 			</PanelBody>
 			{ attributes.points.length ? (
 				<PanelBody title={ __( 'Markers', 'jetpack' ) } initialOpen={ false }>
-					<Locations
-						points={ attributes.points }
-						onChange={ value => {
-							setAttributes( { points: value } );
-						} }
-					/>
+					<Locations points={ attributes.points } onChange={ onSetPoints } />
 				</PanelBody>
 			) : null }
 			{ mapProvider === 'mapbox' ? (

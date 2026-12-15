@@ -99,6 +99,22 @@ Zoom behaviour:
 - Areas are clipped to the plot area whenever `zoomable` is set, keeping the zoom-out animation within the axes.
 - `zoomable` chains with your own `onPointerDown`/`onPointerMove`/`onPointerUp` handlers rather than replacing them.
 
+## Emphasized Series
+
+Set `emphasizedSeries` to the label of a primary series to bring it out: every other area dims to `DIMMED_SERIES_OPACITY` (0.25, exported by the package), its stroke included. A comparison series follows the primary it shadows. Drive it from your own control, such as a total or legend item the reader hovers or presses, and pass `null` to let the emphasis go. A label no primary series carries dims nothing and warns in development.
+
+<Canvas of={ AreaChartStories.EmphasizedSeries } />
+
+<Source
+	language="jsx"
+	code={ `<AreaChart
+		data={ data }
+		emphasizedSeries={ pressedSeries ?? null }
+	/>` }
+/>
+
+The fade honors `prefers-reduced-motion`. Dimmed series keep their tooltips and keyboard navigation, so an emphasis never hides data.
+
 ## Error Handling
 
 The chart gracefully handles common edge cases:
@@ -150,6 +166,22 @@ By default, charts **fill their parent container's dimensions**. The parent must
 
 For more details on responsive behavior, see the [Responsive Design section](./?path=/docs/js-packages-charts-library-introduction--docs#responsive-design) in the introduction.
 
+### Compact When Short
+
+Set `compactWhenShort` to drop the axes, grid and legend while the chart is shorter than `theme.compactWhenShort.below` (140px by default). Only the areas remain, and they keep their tooltips and keyboard navigation. The chart compares the height it was given, legend included, so hiding the legend never flips it back. Series hidden through the legend stay hidden until the chart is tall enough to show the legend again.
+
+<Canvas of={ AreaChartStories.CompactWhenShort } />
+
+In compact mode the margin defaults to `theme.compactWhenShort.margin`, and any side you pass through `margin` still wins. To change the threshold, set it on the theme:
+
+<Source
+	language="jsx"
+	code={ `// Applies to every chart under this provider
+	<GlobalChartsProvider theme={ { compactWhenShort: { below: 180 } } }>
+		<AreaChart data={ data } compactWhenShort />
+	</GlobalChartsProvider>` }
+/>
+
 ## Animation
 
 The Area Chart supports an optional entry animation:
@@ -162,8 +194,8 @@ The Area Chart supports an optional entry animation:
 
 ## Accessibility
 
-- Chart container has `role="application"` and an `aria-label` of `"Area chart"`, so screen readers pass arrow keys through to the chart's point navigation.
-- Set `ariaLabel` to name the chart after what it shows, so a screen reader user with several charts on a page can tell them apart.
+- Chart container has `role="application"`, so screen readers pass arrow keys through to the chart's point navigation.
+- Set `ariaLabel` to name the chart. See [Accessible names](./?path=/docs/js-packages-charts-library-introduction--docs#accessible-names).
 - Tab to focus the chart; arrow keys navigate data points; tooltips are announced to screen readers.
 - **Escape**: Close a keyboard-opened tooltip and return focus to the chart
 - All series colors can be overridden through the palette custom properties; do not rely on color alone to distinguish series.
