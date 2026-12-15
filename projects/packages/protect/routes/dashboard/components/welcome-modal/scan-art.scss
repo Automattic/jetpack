@@ -1,4 +1,4 @@
-// Jetpack green, as SafeShield draws it; the design system has no token for it.
+// Jetpack green, as SafeShield draws it; no design token holds this color.
 $green: #069e08;
 $edge: rgba(6, 158, 8, 0.35);
 $trail: rgba(6, 158, 8, 0);
@@ -69,6 +69,8 @@ $trail: rgba(6, 158, 8, 0);
 
 		// The icon draws in currentColor, so this is what makes the tick white.
 		color: #fff;
+
+		// The overshoot makes the check pop; no motion token has one.
 		animation:
 			jp-protect-scan-pop var(--wpds-motion-duration-xl)
 			cubic-bezier(0.34, 1.56, 0.64, 1) calc(0.45s + var(--jp-protect-delay)) 1 both;
