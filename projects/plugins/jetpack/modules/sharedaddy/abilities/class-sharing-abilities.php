@@ -345,13 +345,13 @@ class Sharing_Abilities extends Registrar {
 		$label    = $global['sharing_label'] ?? null;
 
 		return array(
-			// Re-indexed, because older saves can leave gaps in the keys.
+			// Re-indexed, because saves that drop a service keep the other keys.
 			'visible_services'      => isset( $services['visible'] ) && is_array( $services['visible'] ) ? array_values( $services['visible'] ) : null,
 			'hidden_services'       => isset( $services['hidden'] ) && is_array( $services['hidden'] ) ? array_values( $services['hidden'] ) : null,
 			'button_style'          => $global['button_style'] ?? null,
-			// The sharing code reads a missing label, false and "Share this:" all as the default.
+			// A missing label, false, "Share this:" and the translated default all save or read as the default.
 			'sharing_label'         => in_array( $label, array( null, false, 'Share this:', __( 'Share this:', 'jetpack' ) ), true ) ? false : $label,
-			'show'                  => $global['show'] ?? null,
+			'show'                  => isset( $global['show'] ) ? Placement_Section::normalize_show( $global['show'] ) : null,
 			// Booleans, because a stored "0", 0 and a missing option all mean off.
 			'likes_enabled'         => (bool) get_option( 'disabled_likes' ),
 			'comment_likes_enabled' => array( in_array( 'comment-likes', $modules, true ), (bool) get_option( 'jetpack_comment_likes_enabled' ) ),

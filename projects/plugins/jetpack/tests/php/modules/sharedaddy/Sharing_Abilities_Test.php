@@ -142,20 +142,20 @@ class Sharing_Abilities_Test extends Jetpack_REST_TestCase {
 
 	public static function provide_settings_stored_in_another_form() {
 		return array(
-			'Likes saved as text'           => array(
+			'Likes saved as text'                => array(
 				function ( $test ) {
 					$test->connect_site( array( 'likes' ) );
 					update_option( 'disabled_likes', '0' );
 				},
 				array( 'likes_enabled' => true ),
 			),
-			'default label saved as text'   => array(
+			'default label saved as text'        => array(
 				function () {
 					Sharing_Abilities::get_settings();
 				},
 				array( 'sharing_label' => 'Share this:' ),
 			),
-			'lists with gaps in their keys' => array(
+			'lists with gaps in their keys'      => array(
 				function () {
 					update_option(
 						'sharing-services',
@@ -173,7 +173,35 @@ class Sharing_Abilities_Test extends Jetpack_REST_TestCase {
 					'hidden_services'  => array( 'email' ),
 				),
 			),
+			'placements with gaps in their keys' => array(
+				function () {
+					self::store_show(
+						array(
+							0 => 'post',
+							2 => 'page',
+						)
+					);
+				},
+				array( 'show' => array( 'post', 'page' ) ),
+			),
+			'placement saved as an old keyword'  => array(
+				function () {
+					self::store_show( 'posts' );
+				},
+				array( 'show' => array( 'post', 'page' ) ),
+			),
 		);
+	}
+
+	/**
+	 * Store placements without going through the settings save.
+	 *
+	 * @param array|string $show Stored placements.
+	 */
+	private static function store_show( $show ) {
+		$options                   = get_option( 'sharing-options', array() );
+		$options['global']['show'] = $show;
+		update_option( 'sharing-options', $options );
 	}
 
 	public function test_changed_lists_a_placement_saved_for_the_first_time() {
@@ -366,7 +394,7 @@ class Sharing_Abilities_Test extends Jetpack_REST_TestCase {
 	 *
 	 * @param string[] $modules Active modules.
 	 */
-	public function connect_site( array $modules ) {
+	private function connect_site( array $modules ) {
 		remove_filter( 'jetpack_offline_mode', '__return_true' );
 		Jetpack_Options::update_option( 'id', 12345 );
 		Jetpack_Options::update_option( 'blog_token', 'blog.token' );
