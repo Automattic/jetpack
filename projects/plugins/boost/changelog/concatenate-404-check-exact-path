@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Concatenate JS/CSS: Fix combined CSS and JavaScript files failing to load on some servers after the check for how to serve them passed by mistake.
