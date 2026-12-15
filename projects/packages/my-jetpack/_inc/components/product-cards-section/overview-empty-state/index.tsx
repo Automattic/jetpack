@@ -20,6 +20,7 @@ type EmptyProps = {
  * The shell both Overview empty states are rendered in, matching the Features tab's empty states.
  *
  * @param {EmptyProps} props          - The component props.
+ * @param {AriaRole}   props.role     - The state's accessibility role.
  * @param {ReactNode}  props.mark     - What sits above the heading.
  * @param {string}     props.heading  - The state, in one line.
  * @param {string}     props.body     - Why, or what to do about it.
