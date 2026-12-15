@@ -6,9 +6,10 @@ import { MyJetpackRoutes } from '../../../constants';
 import { reloadPage } from '../../../utils/reload-page';
 import { getMyJetpackRouteUrl } from '../../../utils/route-href';
 import styles from './style.module.scss';
-import type { ReactNode } from 'react';
+import type { AriaRole, ReactNode } from 'react';
 
 type EmptyProps = {
+	role?: AriaRole;
 	mark?: ReactNode;
 	heading: string;
 	body: string;
@@ -25,9 +26,9 @@ type EmptyProps = {
  * @param {ReactNode}  props.children - The way out of this state.
  * @return The rendered component.
  */
-function Empty( { mark, heading, body, children }: EmptyProps ) {
+function Empty( { role, mark, heading, body, children }: EmptyProps ) {
 	return (
-		<EmptyState.Root className={ styles[ 'empty-state' ] }>
+		<EmptyState.Root role={ role } className={ styles[ 'empty-state' ] }>
 			{ mark }
 			{ /* h3, not h2: the tab panel restyles every h2 as a page heading. */ }
 			<EmptyState.Title render={ <h3 /> }>{ heading }</EmptyState.Title>
@@ -78,6 +79,7 @@ export function OverviewEmptyHint() {
 export function OverviewLoadError() {
 	return (
 		<Empty
+			role="alert"
 			heading={ __( 'We couldn’t load your features.', 'jetpack-my-jetpack' ) }
 			body={ __( 'Refresh the page, or try again in a moment.', 'jetpack-my-jetpack' ) }
 		>
