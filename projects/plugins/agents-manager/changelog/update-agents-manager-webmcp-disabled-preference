@@ -1,4 +1,4 @@
 Significance: patch
 Type: added
 
-Respect the setting that turns off the site tools for AI agents in your browser. Until the setting can be read, the editor offers no site tools.
+Respect the setting that turns off the site tools for AI agents in your browser. When the setting can't be read, the site tools stay off.
