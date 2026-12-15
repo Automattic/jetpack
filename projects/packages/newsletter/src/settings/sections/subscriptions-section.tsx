@@ -140,7 +140,7 @@ export function SubscriptionsSection( {
 		? data[ RULES_SETTING_BY_PLACEMENT[ editingRules ] ]
 		: undefined;
 	const rulesDialogReady = !! editingRulesValue && !! ruleTaxonomies;
-	const trackedForm = newsletterScriptData?.canSendTracks && rulesDialogReady ? editingRules : null;
+	const trackedForm = rulesDialogReady ? editingRules : null;
 
 	useEffect( () => {
 		if ( trackedForm ) {

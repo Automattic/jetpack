@@ -27,15 +27,11 @@ const forms = [
 	{ form: 'floating_button', key: 'jetpack_subscribe_floating_button_enabled' },
 ] as const;
 
-const renderRules = (
-	{ form, key }: ( typeof forms )[ number ],
-	editable = false,
-	canSendTracks = true
-) => {
+const renderRules = ( { form, key }: ( typeof forms )[ number ], editable = false ) => {
 	jest.mocked( getNewsletterScriptData ).mockReturnValue( {
 		formRulesEnabled: true,
 		subscribeFormRulesSupported: editable,
-		canSendTracks,
+		tracksUserData: false,
 	} as NewsletterScriptData );
 	const data = {
 		[ key ]: true,
@@ -105,12 +101,5 @@ describe( 'Edit rules Tracks events', () => {
 			[ 'jetpack_newsletter_form_rules_upgrade_click', properties ],
 		] );
 		expect( window.open ).toHaveBeenCalledTimes( 2 );
-	} );
-
-	it( 'still opens Plans when tracking is disabled', async () => {
-		renderRules( forms[ 0 ], false, false );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Upgrade to Business' } ) );
-		expect( window.open ).toHaveBeenCalledTimes( 1 );
-		expect( analytics.tracks.recordEvent ).not.toHaveBeenCalled();
 	} );
 } );

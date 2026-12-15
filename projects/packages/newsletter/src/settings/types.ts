@@ -70,7 +70,6 @@ export interface NewsletterScriptData {
 	isSitePublic: boolean;
 	/** Whether the plan lets the site edit the form rules; missing when the Jetpack plugin is too old. */
 	subscribeFormRulesSupported?: boolean;
-	canSendTracks?: boolean;
 	tracksUserData?:
 		| {
 				userid: number;
