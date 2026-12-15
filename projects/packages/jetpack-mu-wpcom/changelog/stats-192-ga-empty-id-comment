@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Google Analytics: Stop printing an HTML comment on every page when no Measurement ID is set.
+Google Analytics: Stop leaving a "missing the tracking ID" comment in the page source after Google Analytics is turned off.

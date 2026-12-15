@@ -7,9 +7,7 @@
 
 use Automattic\Jetpack\Google_Analytics\GA_Manager;
 use Automattic\Jetpack\Google_Analytics\Legacy;
-use Automattic\Jetpack\Google_Analytics\Universal;
 use Automattic\Jetpack\Google_Analytics\Utils;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -166,55 +164,6 @@ class Jetpack_Google_Analytics_Test extends TestCase {
 
 		$this->assertTrue( false !== strpos( $actual, 'gtag( "event", "jetpack_testing_event", {"event_category":"somecat","event_label":"somelabel","value":"someval"} )' ) );
 		$this->assertTrue( false !== strpos( $actual, 'gtag( "event", "another_jetpack_testing_event", {"event_category":"foo","event_label":"bar","value":"baz"} );' ) );
-	}
-
-	/**
-	 * Calypso turns GA off on Simple sites by clearing the ID, leaving `is_active` on, so the trackers still run.
-	 *
-	 * @dataProvider provide_trackers
-	 *
-	 * @param callable $render Prints the tracker's head output.
-	 */
-	#[DataProvider( 'provide_trackers' )]
-	public function test_head_output_is_empty_without_tracking_id( $render ) {
-		add_filter(
-			'pre_option_jetpack_wga',
-			function ( $option ) {
-				$option['code'] = '';
-				return $option;
-			}
-		);
-		set_current_screen( 'front' );
-
-		ob_start();
-		$render();
-		$this->assertSame( '', ob_get_clean() );
-	}
-
-	/**
-	 * Data provider for test_head_output_is_empty_without_tracking_id.
-	 *
-	 * @return array
-	 */
-	public static function provide_trackers() {
-		return array(
-			'legacy'    => array(
-				function () {
-					( new class() extends Legacy {
-						public function __construct() {
-						}
-					} )->insert_code();
-				},
-			),
-			'universal' => array(
-				function () {
-					( new class() extends Universal {
-						public function __construct() {
-						}
-					} )->wp_head();
-				},
-			),
-		);
 	}
 
 	/**

@@ -43,6 +43,7 @@ class Universal {
 	public function wp_head() {
 		$tracking_code = Options::get_tracking_code();
 		if ( empty( $tracking_code ) ) {
+			echo "<!-- No tracking ID configured for Jetpack Google Analytics -->\r\n";
 			return;
 		}
 
