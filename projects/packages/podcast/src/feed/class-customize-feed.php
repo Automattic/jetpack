@@ -474,8 +474,8 @@ class Customize_Feed {
 	/**
 	 * SQL keeping out the episodes whose whole body is gated, so they don't count toward the page either.
 	 *
-	 * A Paid Content block gates only what it wraps, so an episode with one stays in when its body holds one of its
-	 * enclosure URLs, and {@see self::filter_posts_with_enclosure()} decides whether that URL sits outside the block.
+	 * An episode with Paid Content stays in when its body holds one of its enclosure URLs, for
+	 * {@see self::filter_posts_with_enclosure()} to judge.
 	 *
 	 * @return string
 	 */
@@ -545,8 +545,12 @@ class Customize_Feed {
 					}
 
 					$enclosures = get_post_meta( $post->ID, 'enclosure', false );
-					if ( empty( $enclosures ) || ! class_exists( Content_Gate::class ) ) {
-						return ! empty( $enclosures );
+					if ( empty( $enclosures ) ) {
+						return false;
+					}
+
+					if ( ! class_exists( Content_Gate::class ) ) {
+						return true;
 					}
 
 					// A gated episode's audio is withheld, which would leave it without an enclosure.
