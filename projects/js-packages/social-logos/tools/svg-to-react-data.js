@@ -7,7 +7,6 @@ const srcDataFile = 'src/react/social-logo-data.tsx';
 const fs = require( 'fs' );
 const path = require( 'path' );
 const process = require( 'process' );
-const { glob } = require( 'glob' );
 const xml2js = require( 'xml2js' );
 
 // Start in the right folder.
@@ -32,7 +31,7 @@ fs.mkdirSync( destReactDir, { recursive: true } );
 let socialLogoData = `/** This is a generated file. Do not edit. */
 export const SocialLogoData = [`;
 
-const files = glob.sync( svgDir + '/*.svg' );
+const files = fs.globSync( svgDir + '/*.svg' );
 
 // Sort for consistency.
 files.sort();
