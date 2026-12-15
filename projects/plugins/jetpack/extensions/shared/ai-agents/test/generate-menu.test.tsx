@@ -250,13 +250,16 @@ describe( 'GenerateMenu', () => {
 			}
 		);
 
-		it( 'hands nothing off when the dialog is closed with Escape', async () => {
+		it.each( [
+			[ 'Escape', user => user.keyboard( '{Escape}' ) ],
+			[ 'the close button', user => user.click( screen.getByRole( 'button', { name: 'Close' } ) ) ],
+		] )( 'hands nothing off when the dialog is closed with %s', async ( _label, close ) => {
 			mockIsLive = true;
 			const user = await openMenu();
 
 			await user.click( screen.getByRole( 'menuitem', { name: /Open in Claude/ } ) );
 			await expect( screen.findByRole( 'alertdialog' ) ).resolves.toBeInTheDocument();
-			await user.keyboard( '{Escape}' );
+			await close( user );
 
 			expect( mockSavePost ).not.toHaveBeenCalled();
 			expect( window.open ).not.toHaveBeenCalled();

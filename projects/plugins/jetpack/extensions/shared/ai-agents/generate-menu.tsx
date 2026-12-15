@@ -1,7 +1,8 @@
 import { __ } from '@wordpress/i18n';
-import { chevronDown, copy } from '@wordpress/icons';
-import { AlertDialog, Button, Icon, Menu, VisuallyHidden } from '@wordpress/ui';
+import { chevronDown, closeSmall, copy } from '@wordpress/icons';
+import { AlertDialog, Button, Icon, IconButton, Menu, VisuallyHidden } from '@wordpress/ui';
 import clsx from 'clsx';
+import { useRef } from 'react';
 import bigSkyIcon from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/big-sky-icon';
 import { canConnectAgent, getAgentLogoUrl } from './connect-agents';
 import { EXTERNAL_AGENTS } from './external-agents';
@@ -101,6 +102,7 @@ export default function GenerateMenu( {
 	const isAgentReady = useIsAgentReady();
 	const needsAgentSetup = needsWordPressAgentSetup();
 	const { send, record, unsavedChanges } = useSendToAgent( { placement } );
+	const dialogRef = useRef< HTMLDivElement >( null );
 
 	const generateWithJetpackAi = () => {
 		record( 'jetpack-ai', tasks );
@@ -275,6 +277,13 @@ export default function GenerateMenu( {
 				} }
 			>
 				<AlertDialog.Popup
+					ref={ dialogRef }
+					// The close button comes first in the dialog, so focus would land there.
+					initialFocus={ () =>
+						dialogRef.current?.querySelector< HTMLElement >(
+							'button:not(.jetpack-ai-generate-menu__dialog-close)'
+						) ?? true
+					}
 					title={ __( 'Update the post first?', 'jetpack' ) }
 					description={ __(
 						'Your agent reads the saved post, so it won’t see the changes you haven’t saved. Updating makes them live.',
@@ -282,7 +291,17 @@ export default function GenerateMenu( {
 					) }
 					confirmButtonText={ __( 'Update and continue', 'jetpack' ) }
 					cancelButtonText={ __( 'Continue without updating', 'jetpack' ) }
-				/>
+				>
+					<IconButton
+						className="jetpack-ai-generate-menu__dialog-close"
+						variant="minimal"
+						tone="neutral"
+						size="compact"
+						icon={ closeSmall }
+						label={ __( 'Close', 'jetpack' ) }
+						onClick={ () => unsavedChanges?.cancel() }
+					/>
+				</AlertDialog.Popup>
 			</AlertDialog.Root>
 		</>
 	);
