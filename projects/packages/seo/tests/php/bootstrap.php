@@ -9,10 +9,15 @@ require_once __DIR__ . '/../../vendor/autoload.php';
 
 define( 'WP_DEBUG', true );
 
-// SQLite rather than the default dbless engine: the Overview's content-coverage counts
-// are a single SQL aggregate over wp_posts/wp_postmeta, and dbless has no database for it
-// to run against — every count would be zero no matter what the query said.
-\Automattic\Jetpack\Test_Environment::init( null, 'sqlite' );
+// The Overview's aggregate queries need SQLite. Its startup diagnostics on stderr
+// fail PHPUnit's isolated preview test, which only needs WorDBless post fixtures.
+if ( function_exists( '__phpunit_run_isolated_test' ) ) {
+	// PHPUnit pipes the child script through stdin, leaving wp_guess_url() without a path on PHP 7.
+	$_SERVER['SCRIPT_FILENAME'] = __FILE__;
+	\Automattic\Jetpack\Test_Environment::init();
+} else {
+	\Automattic\Jetpack\Test_Environment::init( null, 'sqlite' );
+}
 
 // Older SQLite libraries do not provide MySQL's byte-length function.
 if ( isset( $GLOBALS['@pdo'] ) ) {
