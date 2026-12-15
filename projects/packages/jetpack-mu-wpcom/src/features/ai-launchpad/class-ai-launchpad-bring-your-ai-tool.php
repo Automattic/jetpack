@@ -31,8 +31,8 @@ class AI_Launchpad_Bring_Your_AI_Tool {
 	/**
 	 * The user's variation, or null for a user the experiment is not for.
 	 *
-	 * Only an administrator of a Free Simple site is assigned, and eligibility is checked first. From
-	 * TREATMENT_FOR_ALL_FROM, an English user gets the treatment without ExPlat; anyone else gets null.
+	 * Only an administrator of a Free Simple site is assigned. Eligibility is checked first, then the override
+	 * filter. From TREATMENT_FOR_ALL_FROM, an English user gets the treatment without ExPlat; anyone else gets null.
 	 *
 	 * @param int|null $now Unix time to compare with TREATMENT_FOR_ALL_FROM. Defaults to time().
 	 * @return string|null
