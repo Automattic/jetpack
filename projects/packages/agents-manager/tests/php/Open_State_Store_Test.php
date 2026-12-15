@@ -11,6 +11,7 @@ use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Status\Cache;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once __DIR__ . '/../../src/class-open-state-store.php';
 
@@ -83,6 +84,20 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Invoke the private decode_response() method.
+	 *
+	 * @param array|\WP_Error $body The wpcom response.
+	 * @return array|\WP_Error The decoded state, or WP_Error.
+	 */
+	private function decode_response( $body ) {
+		$method = new \ReflectionMethod( Open_State_Store::class, 'decode_response' );
+		if ( PHP_VERSION_ID < 80500 ) {
+			$method->setAccessible( true );
+		}
+		return $method->invoke( null, $body );
+	}
+
+	/**
 	 * Mock a user connection by seeding the connection tokens.
 	 *
 	 * @param int $user_id User ID.
@@ -99,6 +114,57 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	public function test_normalize_keeps_the_webmcp_preference() {
 		$this->assertTrue( $this->normalize( array( 'agents_manager_webmcp_disabled' => true ) )['agents_manager_webmcp_disabled'] );
 		$this->assertFalse( $this->normalize( array() )['agents_manager_webmcp_disabled'] );
+	}
+
+	/**
+	 * Tests that decode_response() turns a failed or malformed wpcom response into an error, so it
+	 * never reads as the default state.
+	 *
+	 * @dataProvider data_failed_responses
+	 *
+	 * @param array|\WP_Error $body The wpcom response.
+	 */
+	#[DataProvider( 'data_failed_responses' )]
+	public function test_decode_response_returns_an_error_for_a_failed_response( $body ) {
+		$this->assertInstanceOf( \WP_Error::class, $this->decode_response( $body ) );
+	}
+
+	/**
+	 * Failed wpcom responses.
+	 *
+	 * @return array[]
+	 */
+	public static function data_failed_responses() {
+		return array(
+			'request error' => array( new \WP_Error( 'http_request_failed' ) ),
+			'HTTP error'    => array(
+				array(
+					'response' => array( 'code' => 500 ),
+					'body'     => '{"code":"error"}',
+				),
+			),
+			'malformed'     => array(
+				array(
+					'response' => array( 'code' => 200 ),
+					'body'     => 'not json',
+				),
+			),
+		);
+	}
+
+	/**
+	 * Tests that decode_response() returns the decoded state of a successful response.
+	 */
+	public function test_decode_response_returns_the_state() {
+		$this->assertSame(
+			array( 'agents_manager_open' => true ),
+			$this->decode_response(
+				array(
+					'response' => array( 'code' => 200 ),
+					'body'     => '{"agents_manager_open":true}',
+				)
+			)
+		);
 	}
 
 	/**

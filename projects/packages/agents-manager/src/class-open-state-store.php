@@ -56,12 +56,13 @@ class Open_State_Store {
 			array( 'method' => 'GET' )
 		);
 
-		if ( is_wp_error( $body ) ) {
-			return $body;
+		$response = self::decode_response( $body );
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
 		}
 
-		$response = json_decode( wp_remote_retrieve_body( $body ), true );
-		$state    = self::normalize( is_array( $response ) ? $response : array() );
+		$state = self::normalize( $response );
 
 		self::cache( $state );
 
@@ -82,18 +83,10 @@ class Open_State_Store {
 			array( 'state' => $state )
 		);
 
-		if ( is_wp_error( $body ) ) {
-			return $body;
-		}
+		$response = self::decode_response( $body );
 
-		$response = json_decode( wp_remote_retrieve_body( $body ), true );
-
-		if ( ! is_array( $response ) ) {
-			return new \WP_Error(
-				'invalid_response',
-				'Invalid response from WPCOM endpoint',
-				array( 'status' => 500 )
-			);
+		if ( is_wp_error( $response ) ) {
+			return $response;
 		}
 
 		$normalized = self::normalize( $response );
@@ -145,6 +138,31 @@ class Open_State_Store {
 		$cached = get_transient( self::cache_key( $user_id ) );
 
 		return is_array( $cached ) ? $cached : null;
+	}
+
+	/**
+	 * Decode a wpcom response, or return an error when the request failed or returned no state, so an
+	 * error never reads as the default state.
+	 *
+	 * @param array|\WP_Error $body The wpcom response.
+	 * @return array|\WP_Error The decoded state, or WP_Error.
+	 */
+	private static function decode_response( $body ) {
+		if ( is_wp_error( $body ) ) {
+			return $body;
+		}
+
+		$response = json_decode( wp_remote_retrieve_body( $body ), true );
+
+		if ( 200 !== wp_remote_retrieve_response_code( $body ) || ! is_array( $response ) ) {
+			return new \WP_Error(
+				'invalid_response',
+				'Invalid response from WPCOM endpoint',
+				array( 'status' => 500 )
+			);
+		}
+
+		return $response;
 	}
 
 	/**
