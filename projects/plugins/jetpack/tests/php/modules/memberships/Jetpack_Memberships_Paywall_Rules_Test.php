@@ -15,14 +15,23 @@ require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/acces
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service as Service;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Jetpack_Token_Subscription_Service;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * @covers Jetpack_Memberships_Paywall_Rules
  * @covers Jetpack_Memberships
+ * @covers \Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service
+ * @covers ::Automattic\Jetpack\Extensions\Premium_Content\check_subscription_plan_access
+ * @covers ::Automattic\Jetpack\Extensions\Subscriptions\filter_activitypub_attachments
+ * @covers ::Automattic\Jetpack\Extensions\Subscriptions\render_for_website
  */
 #[CoversClass( Jetpack_Memberships_Paywall_Rules::class )]
 #[CoversClass( Jetpack_Memberships::class )]
+#[CoversClass( Service::class )]
+#[CoversFunction( 'Automattic\Jetpack\Extensions\Premium_Content\check_subscription_plan_access' )]
+#[CoversFunction( 'Automattic\Jetpack\Extensions\Subscriptions\filter_activitypub_attachments' )]
+#[CoversFunction( 'Automattic\Jetpack\Extensions\Subscriptions\render_for_website' )]
 class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
