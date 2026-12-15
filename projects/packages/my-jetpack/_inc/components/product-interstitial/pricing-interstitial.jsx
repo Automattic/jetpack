@@ -38,6 +38,7 @@ import CantInstallPluginNotice, { isPluginInstallBlocked } from '../cant-install
 import GoBackLink from '../go-back-link';
 import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
 import ProductDetailCard from '../product-detail-card';
+import ComparisonPrice from '../product-detail-card/comparison-price';
 import ProductDetailCardSkeleton from '../product-detail-card/skeleton';
 import BundlePricingTable from './bundle-pricing-table';
 import { getProductConfigs } from './config';
@@ -458,7 +459,9 @@ export default function PricingInterstitial( { slug } ) {
 	);
 	const paidHeader = (
 		<PricingTableHeader title={ config.tiers.paid.name }>
-			{ productPricing ? (
+			{ ! productPricing && <Spinner className={ styles.spinner } /> }
+			{ productPricing && compareBundle && <ComparisonPrice pricing={ productPricing } /> }
+			{ productPricing && ! compareBundle && (
 				<ProductPrice
 					price={ productPricing.fullPricePerMonth }
 					offPrice={
@@ -466,17 +469,11 @@ export default function PricingInterstitial( { slug } ) {
 							? null
 							: productPricing.discountPricePerMonth
 					}
-					legend={
-						compareBundle
-							? __( '/month, paid yearly', 'jetpack-my-jetpack' )
-							: '/month, billed yearly'
-					}
+					legend="/month, billed yearly"
 					currency={ currencyCode }
 					hidePriceFraction
 					variant="simple"
 				/>
-			) : (
-				<Spinner className={ styles.spinner } />
 			) }
 			<Button
 				className={ styles[ 'tier-cta' ] }

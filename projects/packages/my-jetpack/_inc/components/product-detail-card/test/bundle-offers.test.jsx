@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import useProduct from '../../../data/products/use-product';
 import { getMyJetpackWindowInitialState } from '../../../data/utils/get-my-jetpack-window-state';
+import { prepareProductData } from '../../../data/utils/prepare-product-data';
 import ProductDetailCard from '../index';
 
 jest.mock( '../../../data/products/use-product' );
@@ -145,24 +146,25 @@ it( 'uses the catalog default in a pricing table without offering a term selecto
 } );
 
 it.each( [
-	[ null, '50% off the first year' ],
-	[ { intervalUnit: 'month', intervalCount: 1 }, null ],
+	[ 119.88, 59.94, null, '50% off the first year' ],
+	[ 348, 208.8, null, '40% off the first year' ],
+	[ 239.88, 179.91, null, '25% off the first year' ],
+	[ 348, 295.8, null, '15% off the first year' ],
+	[ 120, 10, { interval_unit: 'month', interval_count: 1 }, null ],
 ] )(
-	'shows the correct annual discount for introductory offer %j',
-	( introductoryOffer, expected ) => {
-		useProduct.mockReturnValue( {
-			detail: {
-				...detail,
-				pricingForUi: {
-					...terms[ 0 ],
-					fullPrice: 119.4,
-					discountPrice: 59.7,
-					fullPricePerMonth: 9.95,
-					discountPricePerMonth: 4.98,
-					introductoryOffer,
-				},
+	'shows the correct first-year discount from %p to %p with offer %j',
+	( fullPrice, discountPrice, introductoryOffer, expected ) => {
+		const { pricingForUi } = prepareProductData( {
+			pricing_for_ui: {
+				available: true,
+				product_term: 'year',
+				currency_code: 'USD',
+				full_price: fullPrice,
+				discount_price: discountPrice,
+				introductory_offer: introductoryOffer,
 			},
 		} );
+		useProduct.mockReturnValue( { detail: { ...detail, pricingForUi } } );
 		render( <ProductDetailCard slug="pro" isUpsell asPricingHeader onClick={ onClick } /> );
 		expect( screen.queryByText( /% off the first year/ )?.textContent ?? null ).toBe( expected );
 	}
