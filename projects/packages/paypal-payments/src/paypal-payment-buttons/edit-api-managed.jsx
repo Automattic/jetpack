@@ -74,6 +74,7 @@ import {
 	subscribeToPostSaves,
 } from './utils/register-save-sync';
 import {
+	emptyBlock,
 	isSameValue,
 	PAYMENT_ATTRIBUTES,
 	PAYPAL_SET_ATTRIBUTES,
@@ -81,19 +82,24 @@ import {
 	resetToDefaults,
 	turnGateOff,
 } from './utils/resource-sync';
-import { recordPaymentRead } from './utils/sync-on-save';
+import { isLegacyBlock, recordPaymentRead } from './utils/sync-on-save';
 import { toast } from './utils/toast';
 import {
+	CHARACTER_LIMIT_ERROR,
 	getUserFriendlyError,
 	getValidationErrors,
 	hasBlockingError,
 	hasCheckoutOptionError,
 	isNotFound,
+	MAX_CUSTOMER_NOTE_LABEL_LENGTH,
 	MAX_CUSTOMER_NOTES,
 	MAX_DESCRIPTION_LENGTH,
 	MAX_NAME_LENGTH,
 	MAX_PRODUCT_ID_LENGTH,
+	MAX_QUANTITY,
+	REQUIRED_FIELD_ERROR,
 	SHIPPING_MODES_WITH_FEE,
+	validateMaxQuantity,
 } from './utils/validation';
 
 // Button type is always 'single' — the hosted payment page handles
@@ -251,8 +257,6 @@ export default function ApiManagedEdit( {
 } ) {
 	const {
 		isApiManaged,
-		scriptSrc,
-		hostedButtonId,
 		buttonText,
 		linkText,
 		resourceId,
@@ -374,15 +378,16 @@ export default function ApiManagedEdit( {
 
 	// Inline validation state — track which fields have been touched.
 	//
-	// A note row that opens blank gets marked touched up front, so its error shows
-	// without a blur. A block saved that way has no resourceId, so hasButton misses it.
-	const [ touchedFields, setTouchedFields ] = useState( () =>
-		Object.fromEntries(
+	// A blank note row or a bad maximum quantity starts touched, so its error shows at once.
+	// A block saved that way has no resourceId, so hasButton alone would hide it.
+	const [ touchedFields, setTouchedFields ] = useState( () => ( {
+		maxQuantity: !! validateMaxQuantity( attributes.maxQuantity ),
+		...Object.fromEntries(
 			( attributes.customerNotes || [] )
 				.map( ( note, i ) => ( note.label?.trim() ? null : [ noteFieldKey( i ), true ] ) )
 				.filter( Boolean )
-		)
-	);
+		),
+	} ) );
 
 	/**
 	 * Mark a field as touched (user has interacted with it).
@@ -435,7 +440,7 @@ export default function ApiManagedEdit( {
 	);
 
 	/**
-	 * Customer note errors, one per row with a blank label (empty array if valid).
+	 * Customer note errors, at most one per row (empty array if valid).
 	 */
 	const customerNoteErrors = useMemo(
 		() => validateCustomerNotes( customerNotes ),
@@ -447,8 +452,7 @@ export default function ApiManagedEdit( {
 	 */
 	const hasButton = !! ( isApiManaged && resourceId && paymentLink );
 
-	// A paste-code block, drawn by LegacyBlock.
-	const isLegacy = ! isApiManaged && !! ( scriptSrc || hostedButtonId );
+	const isLegacy = isLegacyBlock( attributes );
 
 	/**
 	 * Show a field's error once the merchant leaves it, or right away on a saved
@@ -500,13 +504,7 @@ export default function ApiManagedEdit( {
 			setShowReconnect( false );
 			broadcastConnectionChange( false );
 			// Clear block attributes so the block shows the connect wizard.
-			setAttributes( {
-				// Back to block.json defaults, so reconnecting starts the next payment clean.
-				...resetToDefaults( ...PAYMENT_ATTRIBUTES ),
-				// The image is block-owned and has no default to read.
-				imageUrl: undefined,
-				imageId: undefined,
-			} );
+			setAttributes( emptyBlock() );
 			toast( 'success', __( 'PayPal account disconnected.', 'jetpack-paypal-payments' ) );
 		};
 
@@ -520,15 +518,20 @@ export default function ApiManagedEdit( {
 
 	/**
 	 * Show a row's error once the merchant leaves the field, or right away on a saved
-	 * button - the same rule as VariantBuilder's showAll.
+	 * button - the same rule as VariantBuilder's showAll. A blank label shows its own
+	 * message; a label over the limit shows PayPal's copy.
 	 *
 	 * @param {number} noteIndex - Which row.
 	 * @return {string|undefined} The message, or undefined while it is still hidden.
 	 */
-	const noteErrorFor = noteIndex =>
-		hasButton || touchedFields[ noteFieldKey( noteIndex ) ]
-			? customerNoteErrors.find( e => e.index === noteIndex )?.message
-			: undefined;
+	const noteErrorFor = noteIndex => {
+		const message =
+			hasButton || touchedFields[ noteFieldKey( noteIndex ) ]
+				? customerNoteErrors.find( e => e.index === noteIndex )?.message
+				: undefined;
+
+		return message && message !== REQUIRED_FIELD_ERROR ? CHARACTER_LIMIT_ERROR : message;
+	};
 
 	/**
 	 * Patch one note row.
@@ -585,33 +588,25 @@ export default function ApiManagedEdit( {
 		} );
 	};
 
-	// A saved link opens on its details; the form is a menu click away. A link
-	// with something to fix opens on the form instead, or the error would be
-	// hidden behind a view that cannot show it. Decided once, as the block first
-	// sees the link - re-reading validity every render would pull the form away
-	// on the keystroke that fixes the error.
-	const formIsValid = useRef( isFormValid );
-	formIsValid.current = isFormValid;
-	const [ isEditing, setIsEditing ] = useState( ! isFormValid );
+	// A saved link opens on its details; the form is a menu click away.
+	const [ isEditing, setIsEditing ] = useState( false );
 	// Set by toolbar Change item. Opens Change item after the form closes.
 	const leaveToPicker = useRef( false );
 	// A saved link can be switched for another of the account's links from its
 	// details menu. A new link, however it arrived, closes the picker.
 	const [ isSwitching, setIsSwitching ] = useState( false );
 	useEffect( () => {
-		setIsEditing( ! formIsValid.current );
+		setIsEditing( false );
 		setIsSwitching( false );
 		setShowUnsavedConfirm( false );
 		leaveToPicker.current = false;
 	}, [ resourceId ] );
-	// An undo, or a read writing back a value that fails validation, can break the
-	// link later on, and the details have nowhere to show it. Opening only, so the
-	// form stays put while the merchant works through the error.
+	// A link with errors opens the form, where they show. Only while PayPal is connected.
 	useEffect( () => {
-		if ( ! isFormValid ) {
+		if ( isConnected && ! isFormValid ) {
 			setIsEditing( true );
 		}
-	}, [ isFormValid ] );
+	}, [ isConnected, isFormValid, resourceId ] );
 	const showDetails = hasButton && ! isEditing;
 	const showSwitch = hasButton && isSwitching;
 
@@ -828,13 +823,18 @@ export default function ApiManagedEdit( {
 	 * payment the block points at, so Create new opens empty again.
 	 */
 	const returnToPicker = useCallback( () => {
-		setAttributes( {
-			...resetToDefaults( ...PAYMENT_ATTRIBUTES ),
-			imageUrl: undefined,
-			imageId: undefined,
-		} );
+		setAttributes( emptyBlock() );
 		setShowPicker( true );
 	}, [ setAttributes ] );
+
+	/**
+	 * Delete the payment button at PayPal, then reset the block the way the New payment
+	 * button does, so the next save keeps it deleted.
+	 */
+	const deleteButton = useCallback(
+		() => executeDeleteButton().then( deleted => deleted && returnToPicker() ),
+		[ executeDeleteButton, returnToPicker ]
+	);
 
 	/**
 	 * Leave the picker for an empty form. A pick read back with an empty link still
@@ -988,6 +988,7 @@ export default function ApiManagedEdit( {
 					icon={ pencil }
 					label={ __( 'Edit', 'jetpack-paypal-payments' ) }
 					onClick={ openForm }
+					disabled={ ! isConnected }
 				/>
 				<ToolbarButton
 					icon={ update }
@@ -1024,7 +1025,7 @@ export default function ApiManagedEdit( {
 			setShowDeleteConfirm={ setShowDeleteConfirm }
 			showLogOutConfirm={ showLogOutConfirm }
 			setShowLogOutConfirm={ setShowLogOutConfirm }
-			executeDeleteButton={ executeDeleteButton }
+			executeDeleteButton={ deleteButton }
 			executeDisconnect={ executeDisconnect }
 		/>
 	);
@@ -1120,6 +1121,7 @@ export default function ApiManagedEdit( {
 				attributes={ attributes }
 				notices={ paymentChangedNotice }
 				onEdit={ () => setIsEditing( true ) }
+				canEdit={ isConnected }
 				onChangeLink={ () => setIsSwitching( true ) }
 				canChangeLink={ canChangeLink }
 				onDelete={ handleDeleteButton }
@@ -1260,19 +1262,32 @@ export default function ApiManagedEdit( {
 					hasPayment={ !! resourceId }
 				/>
 			</PanelBody>
-			{ /* A closed panel renders no children, so open it when an option needs
-			     fixing - otherwise the error is invisible on a saved button. */ }
+			{ /* A closed panel renders nothing, so it opens itself when the Product ID or a
+			     variant needs fixing, putting a saved button's error on screen. */ }
 			<PanelBody
 				title={ __( 'Product Options', 'jetpack-paypal-payments' ) }
-				initialOpen={ ! hasButton || variantErrors.length > 0 }
+				initialOpen={ ! hasButton || variantErrors.length > 0 || !! validationErrors.productId }
 			>
 				<TextControl
 					label={ __( 'Product ID (optional)', 'jetpack-paypal-payments' ) }
 					value={ productId || '' }
 					onChange={ value => setAttributes( { productId: value } ) }
+					onBlur={ () => markTouched( 'productId' ) }
 					disabled={ isBusy }
-					maxLength={ MAX_PRODUCT_ID_LENGTH }
 					placeholder={ __( 'SKU number or other identifiers', 'jetpack-paypal-payments' ) }
+					help={
+						// Product ID's only error is its length, so show PayPal's copy.
+						( errorFor( 'productId' ) && CHARACTER_LIMIT_ERROR ) ||
+						sprintf(
+							/* translators: 1: current character count, 2: maximum allowed */
+							__( '%1$d / %2$d characters', 'jetpack-paypal-payments' ),
+							( productId || '' ).length,
+							MAX_PRODUCT_ID_LENGTH
+						)
+					}
+					className={
+						errorFor( 'productId' ) ? 'jetpack-paypal-payment-buttons__has-error' : undefined
+					}
 				/>
 				<VariantBuilder
 					enabled={ variantsEnabled }
@@ -1340,7 +1355,15 @@ export default function ApiManagedEdit( {
 										onChange={ value => updateNote( noteIndex, { label: value } ) }
 										placeholder={ __( 'For example: Gift message', 'jetpack-paypal-payments' ) }
 										onBlur={ () => markTouched( noteFieldKey( noteIndex ) ) }
-										help={ noteError }
+										help={
+											noteError ||
+											sprintf(
+												/* translators: 1: current character count, 2: maximum allowed */
+												__( '%1$d / %2$d characters', 'jetpack-paypal-payments' ),
+												( note.label || '' ).length,
+												MAX_CUSTOMER_NOTE_LABEL_LENGTH
+											)
+										}
 										className={ clsx( 'jetpack-paypal-payment-buttons__field', {
 											'jetpack-paypal-payment-buttons__has-error': noteError,
 										} ) }
@@ -1399,19 +1422,25 @@ export default function ApiManagedEdit( {
 				/>
 				{ adjustableQuantity && (
 					<TextControl
-						className="jetpack-paypal-payment-buttons__field"
+						className={ clsx( 'jetpack-paypal-payment-buttons__field', {
+							'jetpack-paypal-payment-buttons__has-error': errorFor( 'maxQuantity' ),
+						} ) }
 						label={ __( 'Maximum quantity', 'jetpack-paypal-payments' ) }
-						value={ maxQuantity || '' }
-						onChange={ value =>
-							setAttributes( {
-								maxQuantity: parseInt( value, 10 ) || resetToDefaults( 'maxQuantity' ).maxQuantity,
-							} )
-						}
+						value={ maxQuantity ?? '' }
+						// Empty stays empty, so the merchant can type the next number.
+						onChange={ value => {
+							const num = parseInt( value, 10 );
+							setAttributes( { maxQuantity: Number.isNaN( num ) ? undefined : num } );
+						} }
+						onBlur={ () => markTouched( 'maxQuantity' ) }
 						type="number"
-						min={ 2 }
-						max={ 999 }
+						min={ 1 }
+						max={ MAX_QUANTITY }
 						disabled={ isBusy }
-						help={ __( 'Customers can buy up to this number', 'jetpack-paypal-payments' ) }
+						help={
+							errorFor( 'maxQuantity' ) ||
+							__( 'Customers can buy up to this number', 'jetpack-paypal-payments' )
+						}
 					/>
 				) }
 

@@ -8,6 +8,8 @@ The `Registrar` base class owns the boilerplate every consumer would otherwise h
 
 Extend `Registrar`, override the three static getters and `enabled_by_default()`, and call `init()` from the consumer's bootstrap.
 
+Translate the `label`, which people see. Write `description` strings, in the ability and in its input and output schemas, as plain English: agents read them over MCP and the Abilities REST API, and no Jetpack screen shows them. Translating them sends long, often-edited text to paid translation for no reader.
+
 ```php
 use Automattic\Jetpack\WP_Abilities\Registrar;
 
@@ -24,7 +26,7 @@ class My_Plugin_Abilities extends Registrar {
 	public static function get_category_definition(): array {
 		return array(
 			'label'       => 'My Plugin',
-			'description' => __( 'Abilities for My Plugin.', 'my-plugin' ),
+			'description' => 'Abilities for My Plugin.',
 		);
 	}
 
@@ -32,7 +34,7 @@ class My_Plugin_Abilities extends Registrar {
 		return array(
 			'my-plugin/get-things' => array(
 				'label'               => __( 'List things', 'my-plugin' ),
-				'description'         => __( 'Return the list of things the user can access.', 'my-plugin' ),
+				'description'         => 'Return the list of things the user can access.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),

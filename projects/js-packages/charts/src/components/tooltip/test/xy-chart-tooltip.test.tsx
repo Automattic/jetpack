@@ -135,6 +135,32 @@ describe( 'XYChartTooltip', () => {
 		}
 	} );
 
+	// A browser refuses focus to a hidden box, and focusing it unplaced would scroll to the wrong spot.
+	it.each( [ 'auto', 'below-axis' ] as const )(
+		'focuses a %s keyboard tooltip only once its box is placed',
+		async placement => {
+			const hiddenOnFocus: boolean[] = [];
+			const recordVisibility = ( event: FocusEvent ) => {
+				if ( ( event.target as HTMLElement ).getAttribute( 'role' ) === 'tooltip' ) {
+					hiddenOnFocus.push(
+						screen.getByTestId( 'bounded-tooltip' ).style.visibility === 'hidden'
+					);
+				}
+			};
+			document.addEventListener( 'focusin', recordVisibility );
+			try {
+				renderChart( undefined, placement );
+				await openTooltip();
+				await userEvent.setup().keyboard( '{ArrowRight}' );
+
+				expect( screen.getByTestId( 'chart-tooltip-1' ) ).toHaveFocus();
+				expect( hiddenOnFocus ).toEqual( [ false, false ] );
+			} finally {
+				document.removeEventListener( 'focusin', recordVisibility );
+			}
+		}
+	);
+
 	it.each( [
 		[ 'Tab', '{Tab}' ],
 		[ 'Escape', '{Escape}' ],
@@ -205,6 +231,19 @@ describe( 'XYChartTooltip', () => {
 			previousGlyph
 		);
 	} );
+
+	it( 'closes a pointer tooltip when a series it shows is replaced', async () => {
+		const user = userEvent.setup();
+
+		render( <ReplacedSeriesHarness /> );
+		await expect( screen.findByTestId( 'rows' ) ).resolves.toHaveTextContent(
+			'Previous period=30'
+		);
+
+		await user.click( screen.getByRole( 'button', { name: 'replace' } ) );
+
+		expect( screen.queryByTestId( 'rows' ) ).not.toBeInTheDocument();
+	} );
 } );
 
 const april = { date: new Date( '2025-04-01' ), value: 10 };
@@ -264,6 +303,33 @@ const PointerHarness = ( distances: PointerDistances ) => (
 		</XYChart>
 	</GlobalChartsProvider>
 );
+
+const ReplacedSeriesHarness = () => {
+	const [ comparisonLabel, setComparisonLabel ] = useState( 'Previous period' );
+	const replace = useCallback( () => setComparisonLabel( 'Previous year' ), [] );
+	const series = [
+		{ label: 'Views', data: [ april, may ], options: {} },
+		{ label: comparisonLabel, data: [ previousMay ], options: {} },
+	];
+	return (
+		<GlobalChartsProvider>
+			<button onClick={ replace }>replace</button>
+			<XYChart width={ 300 } height={ 200 } xScale={ timeScale } yScale={ yScale }>
+				{ series.map( ( { label, data } ) => (
+					<LineSeries
+						key={ label }
+						dataKey={ label }
+						data={ data }
+						xAccessor={ dateAccessor }
+						yAccessor={ yAccessor }
+					/>
+				) ) }
+				<ReportPointer viewsDistance={ 90 } previousDistance={ 0 } />
+				<XYChartTooltip series={ series } renderTooltip={ renderRows } />
+			</XYChart>
+		</GlobalChartsProvider>
+	);
+};
 
 // Mirrors the charts' markup: the focusable chart container wraps the element `chartRef` points at.
 const NavigationHarness = ( {

@@ -169,6 +169,12 @@ $hover-reserve: var(--wpds-dimension-gap-2xl);
 	text-align: center;
 }
 
+// Set apart from the pair before it, so the columns read as separate figures.
+.figureValue {
+	margin-inline-start: var(--wpds-dimension-gap-md);
+	font-variant-numeric: tabular-nums;
+}
+
 .overlayLabel {
 	align-items: center;
 }

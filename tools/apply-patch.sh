@@ -42,7 +42,7 @@ elif [[ $pr_or_commit =~ ^https://github\.com/([^/]+/[^/]+)/commit/([0-9a-f]+)$ 
 	diff=$(gh api "repos/${BASH_REMATCH[1]}/commits/${BASH_REMATCH[2]}" -H 'Accept: application/vnd.github.diff')
 elif [[ $pr_or_commit =~ ^[0-9a-f]+$ ]]; then
 	# Only a full SHA can be fetched directly.
-	if [[ ${#pr_or_commit} == 40 ]]; then
+	if [[ ${#pr_or_commit} == 40 || ${#pr_or_commit} == 64 ]]; then
 		git fetch -q origin "$pr_or_commit" || true
 	else
 		git fetch -q origin || true

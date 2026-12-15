@@ -1,4 +1,0 @@
-Significance: patch
-Type: changed
-
-Admin shell: Stop sending each dashboard the shared script data the current page already has.

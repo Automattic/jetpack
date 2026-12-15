@@ -728,9 +728,31 @@ class PayPal_API_Client_Test extends TestCase {
 			)
 		);
 
+		// The 401 triggers one token refresh. Fail it so the client returns the original error.
+		$token_requests = 0;
+		add_filter(
+			'pre_http_request',
+			function ( $preempt, $args, $url ) use ( &$token_requests ) {
+				if ( strpos( $url, '/v1/oauth2/token' ) === false ) {
+					return $preempt;
+				}
+				++$token_requests;
+				return array(
+					'response' => array(
+						'code'    => 401,
+						'message' => '',
+					),
+					'body'     => '',
+				);
+			},
+			10,
+			3
+		);
+
 		$result = PayPal_API_Client::get_resource( 'PLB-AUTH123' );
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 1, $token_requests, 'The 401 should refresh the token once.' );
 
 		// The token cache should have been cleared by the 401 handler.
 		$this->assertFalse( get_transient( PayPal_OAuth::TOKEN_TRANSIENT_KEY ) );

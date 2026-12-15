@@ -7,8 +7,10 @@ import {
 	storyReportParams,
 	WidgetDashboardWithWidget as WidgetDashboardWithWidgetStory,
 	widgetDashboardWithWidgetArgTypes,
+	withinWidgetCanvas,
 	withStoryRouter,
 	withWidgetCanvas,
+	WOO_REPORT_PATHS,
 	type WidgetDashboardWithWidgetControls,
 } from '../../stories/shared';
 import TopPerformingProductsRender from '../render';
@@ -20,7 +22,7 @@ import type { ComponentProps, ComponentType } from 'react';
 registerWooReportMocks();
 
 const TOP_PERFORMING_PRODUCTS_RENDER_MODULE = 'storybook/top-performing-products';
-const PRODUCTS_REPORT_PATH = 'analytics/reports/products';
+const PRODUCTS_REPORT_PATH = WOO_REPORT_PATHS.products;
 
 const storyWidgetType = createStoryWidgetType( widgetManifest );
 
@@ -110,7 +112,7 @@ export const Default: Story = {
 	args: { withComparison: false },
 	decorators: [ withWidgetCanvas, withStoryRouter ],
 	play: async ( { canvasElement } ) => {
-		const canvas = within( canvasElement );
+		const canvas = withinWidgetCanvas( canvasElement );
 		await canvas.findAllByRole( 'listitem' );
 
 		await waitFor( () =>
@@ -134,7 +136,7 @@ export const Loading: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( PRODUCTS_REPORT_PATH, 'loading' ),
+	...forceWooReportState( PRODUCTS_REPORT_PATH, 'loading' ),
 };
 
 export const Empty: Story = {
@@ -142,7 +144,7 @@ export const Empty: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( PRODUCTS_REPORT_PATH, 'empty' ),
+	...forceWooReportState( PRODUCTS_REPORT_PATH, 'empty' ),
 };
 
 export const ErrorState: Story = {
@@ -150,7 +152,7 @@ export const ErrorState: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( PRODUCTS_REPORT_PATH, 'error' ),
+	...forceWooReportState( PRODUCTS_REPORT_PATH, 'error' ),
 };
 
 export const ErrorRetryable: Story = {
@@ -158,7 +160,7 @@ export const ErrorRetryable: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( PRODUCTS_REPORT_PATH, 'error-retryable' ),
+	...forceWooReportState( PRODUCTS_REPORT_PATH, 'error-retryable' ),
 };
 
 export const WidgetDashboardWithWidget: DashboardStory = {

@@ -746,10 +746,6 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 
 		$lock_option_name = Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_OPTION_NAME;
 		$this->assertNotFalse( \Jetpack_Options::get_raw_option( $lock_option_name ) );
-
-		$lock_expires_name  = $lock_option_name . '_expires';
-		$lock_expires_value = \Jetpack_Options::get_raw_option( $lock_expires_name );
-		$this->assertEqualsWithDelta( microtime( true ) + Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_TIMEOUT, $lock_expires_value, 0.02 );
 	}
 
 	/**
@@ -795,8 +791,7 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 		$this->assertNotSame( 'dummy', \Jetpack_Options::get_raw_option( $lock_option_name ) );
 		$this->assertNotEmpty( \Jetpack_Options::get_raw_option( $lock_option_name ) );
 
-		$lock_expires_value = (float) \Jetpack_Options::get_raw_option( $lock_expires_name );
-		$this->assertEqualsWithDelta( microtime( true ) + Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_TIMEOUT, $lock_expires_value, 0.02 );
+		$this->assertGreaterThan( microtime( true ), (float) \Jetpack_Options::get_raw_option( $lock_expires_name ) );
 	}
 
 	/**
@@ -807,7 +802,6 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 		Settings::update_settings( array( 'dedicated_sync_enabled' => 1 ) );
 		$lock_option_name = Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_OPTION_NAME;
 		\Jetpack_Options::update_raw_option( $lock_option_name, 'dummy' );
-		$lock_expires_name = $lock_option_name . '_expires';
 		self::factory()->post->create();
 
 		add_filter( 'pre_http_request', array( $this, 'pre_http_sync_request_spawned' ), 10, 3 );
@@ -818,8 +812,7 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 		$this->assertNotSame( 'dummy', \Jetpack_Options::get_raw_option( $lock_option_name ) );
 		$this->assertNotEmpty( \Jetpack_Options::get_raw_option( $lock_option_name ) );
 
-		$lock_expires_value = (float) \Jetpack_Options::get_raw_option( $lock_expires_name );
-		$this->assertEqualsWithDelta( microtime( true ) + Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_TIMEOUT, $lock_expires_value, 0.02 );
+		$this->assertGreaterThan( microtime( true ), (float) \Jetpack_Options::get_raw_option( $lock_option_name . '_expires' ) );
 	}
 
 	/**

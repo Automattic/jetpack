@@ -1,0 +1,4 @@
+Significance: patch
+Type: other
+
+Abilities: Remove the always-true module_active and user_connected fields from the Monitor status.

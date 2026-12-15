@@ -51,11 +51,12 @@ function jetpack_boost_handle_minify_request( $request_uri ) {
 }
 
 /**
- * Using a crafted request, we can check if is_404() is working in wp-content/
- * The constant JETPACK_BOOST_STATIC_CACHE_404_TESTER_PATH is the path to the file that will be requested.
+ * Writes the /404 file when a request for the 404 tester path reaches WordPress as a 404.
  */
 function jetpack_boost_check_404_handler( $request_uri ) {
-	if ( ! str_contains( strtolower( $request_uri ), JETPACK_BOOST_STATIC_CACHE_404_TESTER_PATH ) ) {
+	$tester_path = wp_parse_url( home_url( JETPACK_BOOST_STATIC_CACHE_404_TESTER_PATH ), PHP_URL_PATH );
+	// Compare the raw request path: wp_parse_url() would read a leading //host/ as a host.
+	if ( explode( '?', $request_uri )[0] !== $tester_path ) {
 		return;
 	}
 
@@ -87,6 +88,7 @@ function jetpack_boost_404_tester_cron() {
  * This function is used to test if is_404() is working in wp-content/
  * It sends a request to a non-existent URL, that will execute the 404 handler
  * in jetpack_boost_check_404_handler().
+ * If it cannot delete a /404 file left by an earlier request, that file counts as a pass only when this function's request writes it again.
  * Define the constant JETPACK_BOOST_DISABLE_404_TESTER to disable this.
  * The constant JETPACK_BOOST_STATIC_CACHE_404_TESTER_PATH is the path to the file that will be requested.
  *
@@ -98,8 +100,14 @@ function jetpack_boost_404_tester() {
 	}
 
 	$minification_enabled = '';
+	wp_delete_file( Config::get_static_cache_dir_path() . '/404' );
+	clearstatcache();
+	$marker_mtime_before = file_exists( Config::get_static_cache_dir_path() . '/404' ) ? filemtime( Config::get_static_cache_dir_path() . '/404' ) : false;
 	wp_remote_get( home_url( JETPACK_BOOST_STATIC_CACHE_404_TESTER_PATH ) );
-	if ( file_exists( Config::get_static_cache_dir_path() . '/404' ) ) {
+	clearstatcache();
+	if ( file_exists( Config::get_static_cache_dir_path() . '/404' )
+		&& ( false === $marker_mtime_before || filemtime( Config::get_static_cache_dir_path() . '/404' ) > $marker_mtime_before )
+	) {
 		wp_delete_file( Config::get_static_cache_dir_path() . '/404' );
 		$minification_enabled = 1;
 	} else {
@@ -325,13 +333,13 @@ function jetpack_boost_build_minify_output( $request_uri ) {
 			}
 			$output .= "$buf";
 		} else {
-			// If filename indicates it's already minified, don't minify it again.
-			if ( ! jetpack_boost_page_optimize_is_already_minified( $fullpath ) ) {
+			// If the filename or the content shows it's already minified, don't minify it again.
+			if ( ! jetpack_boost_page_optimize_is_already_minified( $fullpath ) && ! jetpack_boost_page_optimize_is_minified_js( $buf ) ) {
 				// Minify JS
 				$buf = Minify::js( $buf );
 			}
 
-			$output .= "$buf;\n";
+			$output .= "$buf\n;\n";
 		}
 
 		jetpack_boost_page_optimize_check_output_size( strlen( $pre_output ) + strlen( $output ) );

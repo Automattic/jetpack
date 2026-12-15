@@ -78,6 +78,8 @@ class Schema_Builder {
 		if ( is_author() ) {
 			$person = self::build_person_node( get_queried_object(), null !== $organization );
 			if ( null !== $person ) {
+				// Define the Organization here so the author's worksFor resolves within this page.
+				$graph->add( $organization );
 				$graph->add( $person );
 				$graph->add( Author_Schema_Node::build_profile_page( get_queried_object() ) );
 			}
@@ -91,8 +93,8 @@ class Schema_Builder {
 				if ( 'Article' === ( $post_node['@type'] ?? '' ) ) {
 					if ( $has_site_entity ) {
 						$post_node['publisher'] = array( '@id' => $publisher_id );
-						if ( null === $organization && ! is_front_page() ) {
-							// Define the Person here so the publisher resolves within this page.
+						if ( ! is_front_page() ) {
+							// Define the publisher here so references to it resolve within this page.
 							$graph->add( $site_entity );
 						}
 					}
@@ -106,7 +108,7 @@ class Schema_Builder {
 					 * Nodes are output as given: pass plain-text names and absolute URLs. For
 					 * WordPress users, reuse {@see self::build_person_node()} for publisher links.
 					 *
-					 * @since $$next-version$$
+					 * @since 0.14.0
 					 *
 					 * @param array[]|array $authors Person nodes, each with an `@id`, or a single node. Defaults to the post author.
 					 * @param \WP_Post      $post    The post the Article describes.
@@ -124,13 +126,12 @@ class Schema_Builder {
 						}
 					}
 
-					// The site entity is already in the graph on the front page, and always for a person site.
-					$site_entity_in_graph = $has_site_entity && ( is_front_page() || null === $organization );
-					$author_refs          = array();
+					$author_refs = array();
 					foreach ( $authors_by_id as $author ) {
 						$author_id     = $author['@id'];
 						$author_refs[] = array( '@id' => $author_id );
-						if ( ! ( $site_entity_in_graph && $publisher_id === $author_id ) ) {
+						// The site entity is already in the graph as the publisher.
+						if ( ! ( $has_site_entity && $publisher_id === $author_id ) ) {
 							$graph->add( $author );
 						}
 					}
@@ -245,7 +246,7 @@ class Schema_Builder {
 	 * Build the author Person node, wiring `worksFor` to the site Organization's
 	 * stable `@id` when the Organization node resolves.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.14.0
 	 *
 	 * @param \WP_User|int|null $user             User object or ID.
 	 * @param bool              $has_organization Whether an Organization publisher resolves; false for Person publishers.

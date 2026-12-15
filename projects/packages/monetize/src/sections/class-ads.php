@@ -86,8 +86,8 @@ class Ads implements Dashboard_Section {
 		WPCOM_Proxy::register_route( 'wpcom/v2', 'wordads/earnings', 'GET' );
 		WPCOM_Proxy::register_route( 'wpcom/v2', 'wordads/payments', 'GET' );
 
-		// Approval and whether WordPress.com considers the site safe for ads.
-		WPCOM_Proxy::register_route( 'rest/v1.1', 'wordads/account', 'GET' );
+		// Approval and whether WordPress.com considers the site safe for ads. The site's token, since v1.1 refuses Jetpack user tokens.
+		WPCOM_Proxy::register_route( 'rest/v1.1', 'wordads/account', 'GET', array(), 'blog' );
 
 		register_rest_route(
 			WPCOM_Proxy::REST_NAMESPACE,

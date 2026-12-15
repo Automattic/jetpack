@@ -43,6 +43,7 @@ class Dashboard_Test extends BaseTestCase {
 		remove_all_actions( 'admin_menu' );
 		remove_all_actions( 'admin_enqueue_scripts' );
 		remove_all_filters( 'jetpack_admin_shell_members' );
+		remove_all_filters( 'jetpack_newsletter_payment_plans_url' );
 		unset( $GLOBALS['submenu']['jetpack'] );
 		wp_set_current_user( 0 );
 		Constants::clear_constants();
@@ -311,6 +312,12 @@ class Dashboard_Test extends BaseTestCase {
 		$this->assertSame( admin_url( $path ), Dashboard::get_tab_url( $tab ) );
 	}
 
+	public function test_init_points_newsletter_plans_at_the_payments_tab() {
+		Dashboard::init();
+
+		$this->assertSame( Dashboard::get_tab_url( 'payments' ), apply_filters( 'jetpack_newsletter_payment_plans_url', 'https://wordpress.com/earn/payments/example.com' ) );
+	}
+
 	public function test_init_registers_each_section_once() {
 		$doing_it_wrong = new \ArrayObject();
 		add_filter( 'doing_it_wrong_trigger_error', '__return_false' );
@@ -395,32 +402,31 @@ class Dashboard_Test extends BaseTestCase {
 		}
 	}
 
-	public function test_upgrade_url_defaults_to_jetpack_creator() {
-		$this->assertStringContainsString( 'source=jetpack-creator-cta', Dashboard::get_upgrade_url() );
+	public function test_upgrade_url_defaults_to_jetpack_pro() {
+		$this->assertStringContainsString( 'source=jetpack-monetize-pro-cta', Dashboard::get_upgrade_url() );
 	}
 
 	/**
-	 * A connection state, and whether the upgrade link should say the user is unlinked and carry a purchase token. Every link returns to the dashboard.
+	 * A connection state, and whether the upgrade link should say the user is unlinked. Every link returns to the dashboard.
 	 *
 	 * @return array[]
 	 */
 	public static function provide_connections() {
 		return array(
-			'not connected'   => array( 'none', true, false ),
-			'site connection' => array( 'site', true, true ),
-			'connected user'  => array( 'user', false, false ),
+			'not connected'   => array( 'none', true ),
+			'site connection' => array( 'site', true ),
+			'connected user'  => array( 'user', false ),
 		);
 	}
 
 	/**
 	 * @dataProvider provide_connections
 	 *
-	 * @param string $connection     'none', 'site' or 'user'.
-	 * @param bool   $unlinked       Whether the link should say the user is unlinked.
-	 * @param bool   $purchase_token Whether the link should carry a purchase token.
+	 * @param string $connection 'none', 'site' or 'user'.
+	 * @param bool   $unlinked   Whether the link should say the user is unlinked.
 	 */
 	#[DataProvider( 'provide_connections' )]
-	public function test_upgrade_url_carries_the_checkout_arguments_for_the_connection( $connection, $unlinked, $purchase_token ) {
+	public function test_upgrade_url_carries_the_checkout_arguments_for_the_connection( $connection, $unlinked ) {
 		$user_id = wp_insert_user(
 			array(
 				'user_login' => 'admin',
@@ -445,10 +451,6 @@ class Dashboard_Test extends BaseTestCase {
 
 		$this->assertSame( $unlinked, isset( $checkout['unlinked'] ) );
 		$this->assertSame( admin_url( 'admin.php?page=jetpack-monetize' ), $checkout['redirect_to'] );
-		$this->assertSame( $purchase_token, ! empty( $checkout['purchasetoken'] ) );
-		if ( $purchase_token ) {
-			$this->assertSame( \Jetpack_Options::get_option( 'purchase_token' ), $checkout['purchasetoken'] );
-		}
 	}
 
 	/**

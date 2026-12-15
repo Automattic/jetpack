@@ -9,9 +9,16 @@ body.jetpack_page_jetpack-monetize {
 .jp-monetize-dashboard__body {
 	box-sizing: border-box;
 	inline-size: 100%;
-	max-inline-size: 1184px;
+	// A 1120px column, plus the padding.
+	max-inline-size: calc(1120px + 2 * 24px);
 	margin-inline: auto;
 	padding: 24px;
+}
+
+// The 660px column of the other Jetpack settings screens.
+.jp-monetize-dashboard__settings {
+	max-inline-size: 660px;
+	margin-inline: auto;
 }
 
 .jp-monetize-connection-gate {
@@ -21,6 +28,19 @@ body.jetpack_page_jetpack-monetize {
 	margin-inline: auto;
 	padding-block: 48px;
 	padding-inline: 24px;
+}
+
+// DataViews keeps cells on one line, so long text pushes the last column out.
+.jp-monetize-cell-text {
+	white-space: normal;
+	overflow-wrap: anywhere;
+
+	// As wide as its text, up to a limit: DataViews would squeeze the column.
+	&--fit {
+		display: block;
+		inline-size: max-content;
+		max-inline-size: 24ch;
+	}
 }
 
 .jp-monetize-loading {

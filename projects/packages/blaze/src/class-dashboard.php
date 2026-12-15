@@ -23,7 +23,7 @@ class Dashboard {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.30.0';
+	const PACKAGE_VERSION = '0.30.4';
 
 	/**
 	 * List of dependencies needed to render the dashboard in wp-admin.

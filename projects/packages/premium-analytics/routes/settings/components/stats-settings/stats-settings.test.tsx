@@ -1,6 +1,8 @@
 import { act, render, screen } from '@testing-library/react';
 import { resetPromoDismissalForTesting } from '../../../../packages/widgets-toolkit/src/hooks/use-promo-slot';
+import { makePromo } from '../../../../tests/js/promo-test-utils';
 import { StatsSettingsPanel } from './stats-settings';
+import type { Promo } from '@jetpack-premium-analytics/data';
 
 const mockUsePlanUsage = jest.fn();
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
@@ -26,7 +28,7 @@ jest.mock( '../settings-form', () => ( {
 const setScriptData = (
 	featuresUrl: string | null,
 	featuresScreen: 'features' | 'modules' | null = null,
-	promos: Array< Record< string, unknown > > = [],
+	promos: Promo[] = [],
 	isWpcomPlatform = false
 ) => {
 	window.JetpackScriptData = {
@@ -42,19 +44,7 @@ const setScriptData = (
 	} as typeof window.JetpackScriptData;
 };
 
-const settingsPromo = {
-	slug: 'upgrade',
-	placement: 'settings',
-	target: null,
-	order: 0,
-	title: 'Upgrade',
-	description: '',
-	cta_label: 'Go',
-	cta_url: 'https://example.com',
-	cta_variant: 'primary',
-	dismissible: true,
-	snooze_days: 7,
-};
+const settingsPromo = makePromo( { slug: 'upgrade' } );
 
 describe( 'StatsSettingsPanel', () => {
 	beforeEach( () => {

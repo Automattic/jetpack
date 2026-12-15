@@ -234,18 +234,89 @@ describe( 'validateVariants', () => {
 		] );
 	} );
 
-	it( 'still requires group names and option labels', () => {
+	it( 'flags each blank variant or option name as required', () => {
 		const errors = validateVariants( true, {
-			dimensions: [ { name: '', primary: true, options: [ { label: '' } ] } ],
+			dimensions: [
+				{ name: '', primary: true, options: [ { label: '' } ] },
+				{ name: ' ', options: [ { label: '' }, { label: ' ' } ] },
+			],
 		} );
 
 		// The group name error belongs to no single option, so it carries option: null.
-		// The group is primary, so its option needs a price too.
+		// The first group is primary, so its option needs a price too.
+		// Each blank name gets the required error, even when two match.
 		expect( errors ).toEqual( [
 			{ group: 0, option: null, field: 'name', message: 'Variant name is required.' },
 			{ group: 0, option: 0, field: 'label', message: 'Option name is required.' },
 			{ group: 0, option: 0, field: 'price', message: 'Price is required.' },
+			{ group: 1, option: null, field: 'name', message: 'Variant name is required.' },
+			{ group: 1, option: 0, field: 'label', message: 'Option name is required.' },
+			{ group: 1, option: 1, field: 'label', message: 'Option name is required.' },
 		] );
+	} );
+
+	// Names match after trimming and lowercasing.
+	it.each( [
+		[
+			'three variants share it',
+			[
+				{ name: 'Shirt', options: [ { label: 'Red' } ] },
+				{ name: 'Shirt', options: [ { label: 'Blue' } ] },
+				{ name: 'Shirt', options: [ { label: 'Green' } ] },
+			],
+			[
+				{ group: 0, option: null, field: 'name', message: 'That variant name is already in use.' },
+				{ group: 1, option: null, field: 'name', message: 'That variant name is already in use.' },
+				{ group: 2, option: null, field: 'name', message: 'That variant name is already in use.' },
+			],
+		],
+		[
+			'only the spaces around it differ',
+			[
+				{ name: ' Shirt', options: [ { label: ' Red ' }, { label: 'Red' } ] },
+				{ name: 'Shirt ', options: [ { label: 'Blue' } ] },
+			],
+			[
+				{ group: 0, option: null, field: 'name', message: 'That variant name is already in use.' },
+				{ group: 0, option: 0, field: 'label', message: 'That option name is already in use.' },
+				{ group: 0, option: 1, field: 'label', message: 'That option name is already in use.' },
+				{ group: 1, option: null, field: 'name', message: 'That variant name is already in use.' },
+			],
+		],
+		[
+			'only its case differs',
+			[
+				{ name: 'Shirt', options: [ { label: 'red' }, { label: 'Red' } ] },
+				{ name: 'shirt', options: [ { label: 'Blue' } ] },
+			],
+			[
+				{ group: 0, option: null, field: 'name', message: 'That variant name is already in use.' },
+				{ group: 0, option: 0, field: 'label', message: 'That option name is already in use.' },
+				{ group: 0, option: 1, field: 'label', message: 'That option name is already in use.' },
+				{ group: 1, option: null, field: 'name', message: 'That variant name is already in use.' },
+			],
+		],
+		[
+			'two options in one variant share it',
+			[ { name: 'Shirt', options: [ { label: 'Red' }, { label: 'Blue' }, { label: 'Red' } ] } ],
+			[
+				{ group: 0, option: 0, field: 'label', message: 'That option name is already in use.' },
+				{ group: 0, option: 2, field: 'label', message: 'That option name is already in use.' },
+			],
+		],
+	] )( 'flags every use of a repeated name when %s', ( _label, dimensions, expected ) => {
+		expect( validateVariants( true, { dimensions } ) ).toEqual( expected );
+	} );
+
+	it( 'accepts the same option name in two variants', () => {
+		const errors = validateVariants( true, {
+			dimensions: [
+				{ name: 'Shirt', options: [ { label: 'Red' } ] },
+				{ name: 'Pant', options: [ { label: 'Red' } ] },
+			],
+		} );
+
+		expect( errors ).toEqual( [] );
 	} );
 
 	it( 'returns no errors when variants are disabled', () => {

@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+Comment: E2E tests: wait for the Jetpack connection before expecting the premium getting started redirect.
+

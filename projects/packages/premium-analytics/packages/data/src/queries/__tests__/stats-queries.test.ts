@@ -7,6 +7,7 @@ import { getSettings, setSettings } from '@wordpress/date';
 /**
  * Internal dependencies
  */
+import { statsAiCompaniesQuery } from '../stats-ai-companies-query';
 import { statsAppNoticesQuery, updateStatsAppNotice } from '../stats-app-notices-query';
 import { statsAppPurchasesQuery } from '../stats-app-purchases-query';
 import { statsAppProxyQuery } from '../stats-app-query';
@@ -16,9 +17,10 @@ import {
 } from '../stats-app-referrers-spam-query';
 import { statsArchivesQuery } from '../stats-archives-query';
 import { statsAuthorAllTimeOrApproximateQuery, statsAuthorQuery } from '../stats-author-query';
+import { statsBotActivityQuery } from '../stats-bot-activity-query';
 import { statsClicksQuery } from '../stats-clicks-query';
 import { statsCountryViewsQuery } from '../stats-country-views-query';
-import { statsDevicesQuery } from '../stats-devices-query';
+import { statsDevicesPeriodsQuery, statsDevicesQuery } from '../stats-devices-query';
 import { statsEdgeBotRequestsQuery } from '../stats-edge-bot-requests-query';
 import {
 	statsEmailClicksBreakdownQuery,
@@ -42,6 +44,7 @@ import { statsSingleVideoQuery } from '../stats-single-video-query';
 import { statsStreakQuery } from '../stats-streak-query';
 import { statsSubscribersQuery, statsSubscribersReportQuery } from '../stats-subscribers-query';
 import { statsTagsQuery } from '../stats-tags-query';
+import { isTopAiUrlsRangeTooLong, statsTopAiUrlsQuery } from '../stats-top-ai-urls-query';
 import { statsTopAuthorsQuery } from '../stats-top-authors-query';
 import { statsTopPostsQuery } from '../stats-top-posts-query';
 import { statsUtmQuery } from '../stats-utm-query';
@@ -808,6 +811,28 @@ describe( 'Stats query factories', () => {
 		);
 	} );
 
+	// A shared key would hand the semi-circle's totals to the bars, and `summarize` would collapse the buckets.
+	it( 'asks devices for buckets of the interval under a key of their own', () => {
+		const query = statsDevicesPeriodsQuery( {
+			from: '2026-01-01',
+			to: '2026-06-07',
+			interval: 'week',
+			period: 'week',
+		} );
+
+		expect( query.queryKey ).toEqual( [
+			'stats',
+			'devices-screensize-periods',
+			'1.1',
+			'stats/devices/screensize',
+			'GET',
+			{ unit: 'week', date: '2026-06-07', start_date: '2026-01-01' },
+			undefined,
+			'devicesPeriods',
+			'UTC',
+		] );
+	} );
+
 	it( 'keeps list reports day-bucketed when the dashboard interval is coarser', () => {
 		const query = statsTopPostsQuery( {
 			from: '2026-01-01',
@@ -1436,27 +1461,57 @@ describe( 'Stats query factories', () => {
 		} );
 	} );
 
-	// The endpoint's `end` is exclusive. Days go out as the site's own; hours go
-	// out as the UTC days around the site's window, from the raw table.
+	// The endpoint's `end` is exclusive, and it counts both on the site's clock.
 	it.each( [
-		[ 'day', 'rollup', '2026-11-01' ],
-		[ 'hour', 'raw', '2026-10-31' ],
-	] as const )( 'asks for edge requests by %s from the %s table', ( granularity, table, start ) => {
-		const query = statsEdgeBotRequestsQuery( {
-			from: '2026-11-01T00:00:00+08:00',
-			to: '2026-11-07T23:59:59+08:00',
+		[ 'day', 'Asia/Taipei', '+08:00', '+08:00' ],
+		[ 'hour', 'Asia/Taipei', '+08:00', '+08:00' ],
+		[ 'hour', 'America/New_York', '-04:00', '-05:00' ],
+	] as const )(
+		"asks for edge requests by %s, in %s's days, leaving the table to the endpoint",
+		( granularity, timezone, fromOffset, toOffset ) => {
+			const query = statsEdgeBotRequestsQuery( {
+				from: `2026-11-01T00:00:00${ fromOffset }`,
+				to: `2026-11-07T23:59:59${ toOffset }`,
+				interval: 'day',
+				period: granularity,
+				timezone,
+			} );
+
+			expect( query.queryKey[ 3 ] ).toBe( 'stats/ua-queries' );
+			expect( query.queryKey[ 5 ] ).toEqual( {
+				template: 'edge-bot-requests',
+				start: '2026-11-01',
+				end: '2026-11-08',
+				granularity,
+			} );
+		}
+	);
+
+	it.each( [
+		[ 'edge-bot-requests', statsEdgeBotRequestsQuery ],
+		[ 'top-ai-urls', statsTopAiUrlsQuery ],
+		[ 'bot-activity', statsBotActivityQuery ],
+	] as const )( "counts only the page's company in %s", ( _template, query ) => {
+		const { queryKey } = query( {
+			from: '2026-11-01',
+			to: '2026-11-07',
 			interval: 'day',
-			period: granularity,
+			company: 'openai',
 		} );
 
-		expect( query.queryKey[ 3 ] ).toBe( 'stats/ua-queries' );
-		expect( query.queryKey[ 5 ] ).toEqual( {
-			template: 'edge-bot-requests',
-			start,
-			end: '2026-11-08',
-			granularity,
-			table,
-		} );
+		expect( queryKey[ 5 ] ).toMatchObject( { company: 'openai' } );
+	} );
+
+	// The endpoint picks raw or rollup itself and ignores `table`.
+	it.each( [
+		[ 'edge-bot-requests', statsEdgeBotRequestsQuery ],
+		[ 'top-ai-urls', statsTopAiUrlsQuery ],
+		[ 'bot-activity', statsBotActivityQuery ],
+		[ 'ai-companies', statsAiCompaniesQuery ],
+	] as const )( 'leaves the table to the endpoint in %s', ( _template, query ) => {
+		const { queryKey } = query( { from: '2026-11-01', to: '2026-11-07', interval: 'day' } );
+
+		expect( queryKey[ 5 ] ).not.toHaveProperty( 'table' );
 	} );
 
 	it( 'closes an hourly window with a bare `to` at the end of that day', () => {
@@ -1484,7 +1539,7 @@ describe( 'Stats query factories', () => {
 				period,
 			} );
 
-			expect( query.queryKey[ 5 ] ).toMatchObject( { granularity: 'day', table: 'rollup' } );
+			expect( query.queryKey[ 5 ] ).toMatchObject( { granularity: 'day' } );
 			expect( query.queryKey[ 5 ] ).not.toHaveProperty( 'bucket' );
 			expect( query.queryKey[ 8 ] ).toEqual( { bucket: period } );
 		}
@@ -1492,7 +1547,7 @@ describe( 'Stats query factories', () => {
 
 	it.each( [
 		[ 'a year', '2025-11-08', true ],
-		[ 'more than the rollup table serves', '2023-11-08', false ],
+		[ 'more than the endpoint serves', '2023-11-08', false ],
 	] )( 'sends an edge request for %s: %s', ( _, from, enabled ) => {
 		const query = statsEdgeBotRequestsQuery( { from, to: '2026-11-07', interval: 'day' } );
 
@@ -1692,6 +1747,57 @@ describe( 'Stats query factories', () => {
 			endpoint: 'stats/referrers/spam/delete',
 			method: 'POST',
 			params: { domain: 'spam.example' },
+		} );
+	} );
+
+	describe( 'statsAiCompaniesQuery', () => {
+		it( 'asks for the window as whole days with an exclusive end', () => {
+			const query = statsAiCompaniesQuery( {
+				from: '2026-11-01T00:00:00+08:00',
+				to: '2026-11-07T23:59:59+08:00',
+				interval: 'day',
+			} );
+
+			expect( query.enabled ).toBe( true );
+			expect( query.queryKey[ 5 ] ).toEqual( {
+				template: 'ai-companies',
+				start: '2026-11-01',
+				end: '2026-11-08',
+				limit: 100,
+			} );
+		} );
+
+		it( 'sends nothing for a window longer than the table serves', () => {
+			const tooLong = { from: '2025-11-01', to: '2026-11-07', interval: 'day' } as const;
+
+			expect( statsAiCompaniesQuery( tooLong ).enabled ).toBe( false );
+		} );
+	} );
+
+	describe( 'statsTopAiUrlsQuery', () => {
+		it( 'asks for the window as whole days, with the row count', () => {
+			const query = statsTopAiUrlsQuery( {
+				from: '2026-11-01T00:00:00+08:00',
+				to: '2026-11-07T23:59:59+08:00',
+				interval: 'day',
+				limit: 10,
+			} );
+
+			expect( query.enabled ).toBe( true );
+			expect( query.queryKey[ 5 ] ).toEqual( {
+				template: 'top-ai-urls',
+				start: '2026-11-01',
+				end: '2026-11-08',
+				limit: 10,
+			} );
+		} );
+
+		it( 'sends nothing for a window longer than the table serves', () => {
+			const tooLong = { from: '2025-11-01', to: '2026-11-07', interval: 'day' } as const;
+
+			expect( isTopAiUrlsRangeTooLong( tooLong ) ).toBe( true );
+			expect( statsTopAiUrlsQuery( tooLong ).enabled ).toBe( false );
+			expect( isTopAiUrlsRangeTooLong( { from: '2025-11-08', to: '2026-11-07' } ) ).toBe( false );
 		} );
 	} );
 } );

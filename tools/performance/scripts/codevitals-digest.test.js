@@ -13,6 +13,7 @@ const SCRIPT = path.join( import.meta.dirname, 'codevitals-digest.js' );
 
 const D = 864e5;
 const NOW = Date.parse( '2026-08-24T15:00:00Z' );
+const SHA256_HASH = 'a'.repeat( 64 );
 // Injective for the short labels fixtures use: hex chars pass through (a rendered hash prefix
 // like "feedbeef" stays assertable), other chars become their two-digit char code, and an "f"
 // terminator lands before the zero padding so "c1" and "c10" stay distinct. A colliding label
@@ -178,6 +179,9 @@ const SCENARIOS = {
 		return fixture;
 	},
 	firstKeptFlag: () => ( { series: { 301: [ pt( 0.5, 115, 'firstflag', true, 15 ) ] } } ),
+	sha256Hash: () => ( {
+		series: { 301: [ { ...pt( 0.5, 115, 'firstflag', true, 15 ), hash: SHA256_HASH } ] },
+	} ),
 	backend: () => ( {
 		metrics: [
 			{ ...metricRow( 401, 'PHP total', 'admin-wp-total-staging' ), unit: 'ms' },
@@ -1051,6 +1055,9 @@ const SCENARIOS = {
 		series: {
 			301: [ ...steady( 12, 5, 100 ), { ...pt( 0.5, 100, 'x1', false ), hash: [ hx( 'x1' ) ] } ],
 		},
+	} ),
+	invalidHashLength: () => ( {
+		series: { 301: [ { ...pt( 0.5, 100, 'x1', false ), hash: 'a'.repeat( 50 ) } ] },
 	} ),
 	// 12 older confirmed changes: the joined block must cap its entries and say how many were
 	// cut, so the header count and the body always agree.
@@ -2956,6 +2963,19 @@ const CASES = [
 		out: [ 'Could not read metric 301' ],
 		err: [ 'not oldest-first' ],
 		errNot: [ 'duplicate row' ],
+	},
+	{
+		n: 'sha256-hash-links-to-full-commit',
+		sc: 'sha256Hash',
+		exit: 0,
+		out: [ `/commit/${ SHA256_HASH }|` ],
+	},
+	{
+		n: '50-character-hash-is-malformed',
+		sc: 'invalidHashLength',
+		exit: 1,
+		out: [ 'Skipped malformed data point', 'MALFORMED DATA SKIPPED' ],
+		err: [ 'malformed point' ],
 	},
 	{
 		// A non-string hash (e.g. an array) passes RegExp coercion: it must go down the

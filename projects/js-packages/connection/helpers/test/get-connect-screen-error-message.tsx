@@ -251,6 +251,7 @@ describe( 'getRegistrationErrorDisplay', () => {
 		( status, message ) => {
 			expect(
 				getRegistrationErrorDisplay( {
+					status,
 					response: {
 						code: 'invalid_user_permission_jetpack_connect',
 						message: '',
@@ -261,12 +262,10 @@ describe( 'getRegistrationErrorDisplay', () => {
 		}
 	);
 
-	it( 'reads no status from bare-number error data, the shape WordPress.com errors use', () => {
-		expect(
-			getRegistrationErrorDisplay( {
-				response: { code: 'invalid_user_permission_jetpack_connect', message: '', data: 401 },
-			} ).message
-		).toBe( getConnectScreenErrorMessage( 'invalid_user_permission_jetpack_connect' ) );
+	it( 'reads a non-JSON answer by its status', () => {
+		expect( getRegistrationErrorDisplay( { name: 'JsonParseError', status: 403 } ).message ).toBe(
+			getSiteRequestFailureMessage( 'blocked' )
+		);
 	} );
 
 	it( 'shows only our copy for a mapped code', () => {
@@ -281,6 +280,17 @@ describe( 'getRegistrationErrorDisplay', () => {
 			message: 'Please contact your host.',
 			isMapped: false,
 		} );
+		// The status of a REST error with another plugin's code doesn't replace its own text.
+		expect(
+			getRegistrationErrorDisplay( {
+				response: {
+					code: 'my_plugin_blocked',
+					message: 'Blocked by My Plugin.',
+					data: { status: 403 },
+				},
+				status: 403,
+			} ).message
+		).toBe( 'Blocked by My Plugin.' );
 		expect( display( 'cannot_save_secrets', '' ) ).toEqual( {
 			message: undefined,
 			isMapped: false,

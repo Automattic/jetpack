@@ -181,3 +181,16 @@ export function withSkipPricing( url ) {
 		return url;
 	}
 }
+
+/**
+ * Drop the arguments the admin bar's Safe Mode link adds.
+ *
+ * @param {string} url - The page's address.
+ * @return {string} The address without `jetpack_idc_clear_confirmation` and `_wpnonce`.
+ */
+export function withoutClearConfirmation( url ) {
+	const parsed = new URL( url );
+	parsed.searchParams.delete( 'jetpack_idc_clear_confirmation' );
+	parsed.searchParams.delete( '_wpnonce' );
+	return parsed.toString();
+}

@@ -11,6 +11,8 @@ use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_State;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_Storage;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Data_Sync\Data_Sync_Schema;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Data_Sync_Actions\Set_Provider_CSS;
+use Automattic\Jetpack_Boost\Lib\Critical_CSS\Source_Providers\Providers\Taxonomy_Provider;
+use Automattic\Jetpack_Boost\Lib\Critical_CSS\Source_Providers\Source_Providers;
 use Automattic\Jetpack_Boost\Lib\Storage_Post_Type;
 use Automattic\Jetpack_Boost\REST_API\Endpoints\Update_Cloud_CSS;
 use Automattic\Jetpack_Boost\Tests\Lib\Mocks\Boost_POI_Test_Gadget;
@@ -24,9 +26,10 @@ require_once dirname( __DIR__, 4 ) . '/wp-js-data-sync.php';
 /**
  * Class Critical_CSS_Storage_Test
  *
- * Covers the save/load round-trip and the PHP Object Injection fix (CWE-502):
- * the cache post types deny all access, and get() refuses stored content that
- * declares a PHP object.
+ * Covers saving and loading CSS, clearing the store with a persistent
+ * object cache, and preventing PHP object injection (CWE-502).
+ * The cache post types deny all access, and get() refuses stored content
+ * that declares a PHP object.
  *
  * @see https://github.com/Automattic/jetpack/issues/42321
  */
@@ -50,6 +53,13 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 		// Unconditional, so a test that fails part-way cannot leave a user logged in
 		// for every test after it.
 		wp_set_current_user( 0 );
+
+		// Undo the taxonomy archive request and registrations, so later tests do not inherit them.
+		$GLOBALS['wp_query'] = $GLOBALS['wp_the_query'];
+		unset( $GLOBALS['post'] );
+		unregister_taxonomy( 'product_cat' );
+		unregister_taxonomy( 'pa_color' );
+		unregister_post_type( 'product' );
 
 		remove_filter( 'posts_pre_query', array( $this, 'emulate_name_query' ), 10 );
 		\WorDBless\Posts::init()->clear_all_posts();
@@ -166,6 +176,83 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 		$this->assertIsArray( $result );
 		$this->assertSame( 'core_front_page', $result['key'] );
 		$this->assertSame( $css, $result['css'] );
+	}
+
+	/**
+	 * A taxonomy archive serves its taxonomy's CSS ahead of its post type's archive CSS,
+	 * and falls back to the archive CSS when its taxonomy has none.
+	 *
+	 * @dataProvider provide_taxonomy_archives
+	 * @param array  $query_vars Archive query variables.
+	 * @param string $taxonomy   Queried taxonomy.
+	 * @param string $post_type  Post type in the archive.
+	 * @param string $expected   CSS the page should get.
+	 */
+	#[DataProvider( 'provide_taxonomy_archives' )]
+	public function test_taxonomy_archives_prefer_taxonomy_css_over_archive_css( $query_vars, $taxonomy, $post_type, $expected ) {
+		register_post_type(
+			'product',
+			array(
+				'public'      => true,
+				'has_archive' => true,
+			)
+		);
+		register_taxonomy( 'product_cat', 'product', array( 'show_in_rest' => true ) );
+		register_taxonomy( 'pa_color', 'product', array( 'show_in_rest' => false ) );
+		$GLOBALS['wp_query'] = new \WP_Query();
+		$GLOBALS['wp_query']->parse_query( $query_vars );
+		$GLOBALS['wp_query']->queried_object = new \WP_Term( (object) array( 'taxonomy' => $taxonomy ) );
+		$GLOBALS['post']                     = new \WP_Post(
+			(object) array(
+				'post_type' => $post_type,
+				'filter'    => 'raw',
+			)
+		);
+
+		$storage = new Critical_CSS_Storage();
+		$storage->store_css( 'archive_' . $post_type, '.archive { color: red; }' );
+		// Generation skips taxonomies hidden from the REST API, so those have no taxonomy CSS stored.
+		if ( in_array( $taxonomy, Taxonomy_Provider::get_available_taxonomies(), true ) ) {
+			$storage->store_css( 'taxonomy_' . $taxonomy, '.term { color: blue; }' );
+		}
+
+		$keys = array();
+		foreach ( ( new Source_Providers() )->get_providers() as $provider ) {
+			$keys = array_merge( $keys, $provider::get_current_storage_keys() );
+		}
+		$result = $storage->get_css( $keys );
+
+		$this->assertIsArray( $result );
+		$this->assertSame( $expected, $result['css'] );
+	}
+
+	/**
+	 * Tag and custom taxonomy archives, with the CSS each should get.
+	 *
+	 * @return array
+	 */
+	public static function provide_taxonomy_archives() {
+		return array(
+			'post tag'                      => array( array( 'tag' => 'featured' ), 'post_tag', 'post', '.term { color: blue; }' ),
+			'product category'              => array(
+				array(
+					'taxonomy' => 'product_cat',
+					'term'     => 'featured',
+				),
+				'product_cat',
+				'product',
+				'.term { color: blue; }',
+			),
+			'taxonomy hidden from REST API' => array(
+				array(
+					'taxonomy' => 'pa_color',
+					'term'     => 'red',
+				),
+				'pa_color',
+				'product',
+				'.archive { color: red; }',
+			),
+		);
 	}
 
 	/**
@@ -328,6 +415,92 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 
 		$this->assertIsArray( $result );
 		$this->assertSame( $css, $result['css'] );
+	}
+
+	/**
+	 * The first read after a clear discards cached CSS whose storage post is already gone.
+	 */
+	public function test_clear_discards_orphaned_css_transients_on_first_access() {
+		$storage  = new Critical_CSS_Storage();
+		$posts    = new Storage_Post_Type( 'css' );
+		$lcp      = new Storage_Post_Type( 'lcp' );
+		$key      = 'orphan_probe';
+		$external = wp_using_ext_object_cache();
+		wp_using_ext_object_cache( true );
+
+		try {
+			$storage->store_css( $key, '.old {}' );
+			$this->assertSame( '.old {}', $storage->get_css( array( $key ) )['css'] );
+			set_transient( 'unrelated_' . $key, 'unrelated' );
+			$lcp->set( $key, 'lcp' );
+			$this->assertSame( 'lcp', $lcp->get( $key, false ) );
+
+			// Simulate an earlier release deleting the row while leaving its transients behind.
+			$id = $posts->get_post_by_name( $key )->ID;
+			unset( \WorDBless\Posts::init()->posts[ $id ] );
+			$storage->clear();
+
+			$this->assertFalse( $storage->get_css( array( $key ) ) );
+			$this->assertFalse( get_transient( self::transient_key( $key ) ) );
+			$this->assertSame( 'lcp', $lcp->get( $key, false ) );
+			$this->assertSame( 'unrelated', get_transient( 'unrelated_' . $key ) );
+		} finally {
+			delete_transient( self::transient_key( $key ) );
+			delete_transient( 'unrelated_' . $key );
+			$lcp->delete( $key );
+			wp_using_ext_object_cache( $external );
+		}
+	}
+
+	/**
+	 * Clearing a store with a cached post lookup lets the next write save fresh CSS.
+	 */
+	public function test_bulk_clear_allows_replacing_cached_css() {
+		$storage = new Storage_Post_Type( 'css' );
+		$key     = 'cornerstone_test';
+		$storage->set( $key, 'old' );
+		$id = $storage->get_post_by_name( $key )->ID;
+
+		// Let WP_Query cache the lookup and emulate the storage SQL that WorDBless skips.
+		remove_filter( 'posts_pre_query', array( $this, 'emulate_name_query' ), 10 );
+		$query_results = static function ( $results, $sql ) {
+			if ( ! str_contains( $sql, "'jb_store_css'" ) ) {
+				return $results;
+			}
+			$posts = \WorDBless\Posts::init();
+			if ( str_starts_with( $sql, 'DELETE' ) ) {
+				$posts->clear_all_posts();
+			}
+			if ( str_starts_with( $sql, 'SELECT' ) ) {
+				return array_map( 'get_post', array_keys( $posts->posts ) );
+			}
+			return $results;
+		};
+		add_filter( 'wordbless_wpdb_query_results', $query_results, 10, 2 );
+		$external = wp_using_ext_object_cache();
+		wp_using_ext_object_cache( true );
+		try {
+			$this->assertSame( 'old', $storage->get( $key, false ) );
+			$changed = wp_cache_get_last_changed( 'posts' );
+			$storage->clear();
+
+			$this->assertFalse( $storage->get_post_by_name( $key ) );
+			$this->assertFalse( wp_cache_get( $id, 'posts' ) );
+			$this->assertNotSame( $changed, wp_cache_get_last_changed( 'posts' ) );
+			$this->assertFalse( get_transient( self::transient_key( $key ) ) );
+
+			$storage->set( $key, 'new' );
+			$this->assertSame( 'new', $storage->get( $key, false ) );
+
+			// Simulate an earlier release deleting the row without invalidating the cached lookup.
+			\WorDBless\Posts::init()->clear_all_posts();
+			$storage->clear();
+			$this->assertFalse( $storage->get_post_by_name( $key ) );
+		} finally {
+			delete_transient( self::transient_key( $key ) );
+			wp_using_ext_object_cache( $external );
+			remove_filter( 'wordbless_wpdb_query_results', $query_results, 10 );
+		}
 	}
 
 	/**

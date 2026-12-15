@@ -14,7 +14,7 @@ import {
 } from '@jetpack-premium-analytics/datetime';
 import { encodeDateToSearchParam } from '@jetpack-premium-analytics/routing';
 import { useMemo } from '@wordpress/element';
-import type { SectionWidget } from '../adapter';
+import type { SectionWidget } from '../../../components';
 
 /**
  * The window the email tabs report over, and the report params that carry it

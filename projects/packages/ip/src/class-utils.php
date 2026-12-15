@@ -12,7 +12,7 @@ namespace Automattic\Jetpack\IP;
  */
 class Utils {
 
-	const PACKAGE_VERSION = '0.8.0';
+	const PACKAGE_VERSION = '0.8.1';
 
 	/**
 	 * Get the current user's IP address.
@@ -765,7 +765,8 @@ class Utils {
 	/**
 	 * Checks that a given IP address is within a given range.
 	 *
-	 * Supports CIDR notation and hyphenated ranges for both IPv4 and IPv6.
+	 * Supports CIDR notation and hyphenated ranges for both IPv4 and IPv6. An address only matches a range of
+	 * the same IP version; in hyphenated ranges, IPv4-mapped IPv6 addresses count as IPv4.
 	 *
 	 * @param string      $ip        IP address.
 	 * @param string      $range_low Range low or CIDR notation.
@@ -797,12 +798,32 @@ class Utils {
 			return false; // Invalid parameters
 		}
 
-		$ip_num  = inet_pton( $ip );
-		$ip_low  = inet_pton( $range_low );
-		$ip_high = inet_pton( $range_high );
-		if ( $ip_num && $ip_low && $ip_high && strcmp( $ip_num, $ip_low ) >= 0 && strcmp( $ip_num, $ip_high ) <= 0 ) {
-			return true;
+		$ip_num  = self::pack_ip_address( $ip );
+		$ip_low  = self::pack_ip_address( $range_low );
+		$ip_high = self::pack_ip_address( $range_high );
+		if ( ! $ip_num || ! $ip_low || ! $ip_high ) {
+			return false;
 		}
-		return false;
+
+		// Packed addresses only have the same length when they are the same IP version.
+		if ( strlen( $ip_num ) !== strlen( $ip_low ) || strlen( $ip_num ) !== strlen( $ip_high ) ) {
+			return false;
+		}
+
+		return strcmp( $ip_num, $ip_low ) >= 0 && strcmp( $ip_num, $ip_high ) <= 0;
+	}
+
+	/**
+	 * Packs an IP address, treating an IPv4-mapped IPv6 address (::ffff:0:0/96) as IPv4.
+	 *
+	 * @param string $ip IP address.
+	 * @return string|false 4 bytes for IPv4, 16 bytes for IPv6, or false if invalid.
+	 */
+	private static function pack_ip_address( $ip ) {
+		$packed = inet_pton( $ip );
+		if ( false !== $packed && 16 === strlen( $packed ) && "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff" === substr( $packed, 0, 12 ) ) {
+			return substr( $packed, 12 );
+		}
+		return $packed;
 	}
 }

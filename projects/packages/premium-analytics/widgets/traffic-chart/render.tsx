@@ -17,14 +17,15 @@ import {
 	type ReportParamsFieldAttributes,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 /**
  * Internal dependencies
  */
 import { useNoPublishedPosts } from '../use-no-published-posts';
+import { usePreviousPeriodShown } from '../use-previous-period-shown';
 import { trafficIntervalExtension } from './interval-extension';
+import { saveStatsV1ChartType } from './stats-v1-chart-type';
 import styles from './style.module.css';
-import { usePreviousPeriodShown } from './use-previous-period-shown';
 import useTrafficChart from './use-traffic-chart';
 import { TRAFFIC_PERIODS, defaultChartType } from './widget';
 import type { TrafficChartAttributes, TrafficChartGranularity, TrafficChartType } from './widget';
@@ -58,7 +59,9 @@ type TrafficChartInnerProps = {
 function TrafficChartInner( { chartType, interval }: TrafficChartInnerProps ) {
 	const { reportParams } = useWidgetRootContext();
 	const lockedIntervals = useScopeLockedIntervals();
-	const [ previousPeriodShown, setPreviousPeriodShown ] = usePreviousPeriodShown();
+	const [ previousPeriodShown, setPreviousPeriodShown ] = usePreviousPeriodShown(
+		'trafficChartPreviousPeriod'
+	);
 	const period: TrafficChartGranularity = chartInterval(
 		{ ...reportParams, interval },
 		TRAFFIC_PERIODS,
@@ -164,6 +167,14 @@ function TrafficChartInner( { chartType, interval }: TrafficChartInnerProps ) {
 }
 
 export default function TrafficChart( { attributes = {}, setError }: TrafficChartWidgetProps ) {
+	const savedChartType = attributes.chartType;
+	// The admin bar's Stats chart reads this browser's copy, which can lag the layout's choice.
+	useEffect( () => {
+		if ( savedChartType ) {
+			saveStatsV1ChartType( savedChartType );
+		}
+	}, [ savedChartType ] );
+
 	return (
 		<WidgetRoot attributes={ attributes } setError={ setError } options={ { from: '/' } }>
 			<TrafficChartInner

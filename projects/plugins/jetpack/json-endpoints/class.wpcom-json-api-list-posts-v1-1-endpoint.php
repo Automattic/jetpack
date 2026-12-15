@@ -213,6 +213,14 @@ class WPCOM_JSON_API_List_Posts_v1_1_Endpoint extends WPCOM_JSON_API_Post_v1_1_E
 			);
 		}
 
+		$status = $this->filter_readable_post_statuses( $status, $args['type'] );
+		if ( null === $status ) {
+			return array(
+				'found' => 0,
+				'posts' => array(),
+			);
+		}
+
 		$query = array(
 			'posts_per_page' => $args['number'],
 			'order'          => $args['order'],
@@ -388,10 +396,12 @@ class WPCOM_JSON_API_List_Posts_v1_1_Endpoint extends WPCOM_JSON_API_Post_v1_1_E
 			$query['column'] = $args['column'];
 		}
 
+		$this->limit_private_posts_to_readable( $query );
 		$this->performed_query = $query;
 		add_filter( 'posts_orderby', array( $this, 'handle_orderby_for_page_handle' ) );
 
 		$wp_query = new WP_Query( $query );
+		$this->remove_private_posts_limit();
 
 		remove_filter( 'posts_orderby', array( $this, 'handle_orderby_for_page_handle' ) );
 

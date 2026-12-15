@@ -1,9 +1,7 @@
 /**
  * Internal dependencies
  */
-import { deviceNetSales, windowOf } from './device-net-sales';
-
-const NET_SALES_TREND = { base: 1400, growth: 10, amplitude: 150 };
+import { attributionNetSales, STORE_NET_SALES_TREND, windowOf } from './attribution-net-sales';
 
 const DEVICES = [
 	{ item: 'Mobile', share: 0.52 },
@@ -29,8 +27,8 @@ export function buildOrderAttributionDeviceResponse( query: URLSearchParams ): u
 		order_by: 'net_sales',
 		data: DEVICES.map( ( { item, share } ) => ( {
 			item,
-			current_period: deviceNetSales( primary, NET_SALES_TREND, share ),
-			previous_period: deviceNetSales( comparison, NET_SALES_TREND, share ),
+			current_period: attributionNetSales( primary, STORE_NET_SALES_TREND, share ),
+			previous_period: attributionNetSales( comparison, STORE_NET_SALES_TREND, share ),
 		} ) ),
 	};
 }

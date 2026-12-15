@@ -1,4 +1,4 @@
-import { expect, within } from 'storybook/test';
+import { expect } from 'storybook/test';
 import {
 	createStoryWidgetType,
 	DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
@@ -7,7 +7,9 @@ import {
 	storyReportParams,
 	WidgetDashboardWithWidget as WidgetDashboardWithWidgetStory,
 	widgetDashboardWithWidgetArgTypes,
+	withinWidgetCanvas,
 	withWidgetCanvas,
+	WOO_REPORT_PATHS,
 	type WidgetDashboardWithWidgetControls,
 } from '../../stories/shared';
 import SessionsByDeviceRender from '../render';
@@ -19,7 +21,7 @@ import type { ComponentProps, ComponentType } from 'react';
 registerWooReportMocks();
 
 const SESSIONS_BY_DEVICE_RENDER_MODULE = 'storybook/sessions-by-device';
-const SESSIONS_REPORT_PATH = 'analytics/reports/sessions/by-device';
+const SESSIONS_REPORT_PATH = WOO_REPORT_PATHS.sessionsByDevice;
 
 const storyWidgetType = createStoryWidgetType( widgetManifest );
 
@@ -103,7 +105,7 @@ export const Default: Story = {
 	args: { withComparison: false },
 	decorators: [ withWidgetCanvas ],
 	play: async ( { canvasElement } ) => {
-		const canvas = within( canvasElement );
+		const canvas = withinWidgetCanvas( canvasElement );
 
 		await expect( await canvas.findByText( 'Mobile' ) ).toBeVisible();
 		await expect( await canvas.findByText( 'Unknown' ) ).toBeVisible();
@@ -121,7 +123,7 @@ export const Loading: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( SESSIONS_REPORT_PATH, 'loading' ),
+	...forceWooReportState( SESSIONS_REPORT_PATH, 'loading' ),
 };
 
 export const Empty: Story = {
@@ -129,7 +131,7 @@ export const Empty: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( SESSIONS_REPORT_PATH, 'empty' ),
+	...forceWooReportState( SESSIONS_REPORT_PATH, 'empty' ),
 };
 
 export const ErrorState: Story = {
@@ -137,7 +139,7 @@ export const ErrorState: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( SESSIONS_REPORT_PATH, 'error' ),
+	...forceWooReportState( SESSIONS_REPORT_PATH, 'error' ),
 };
 
 export const ErrorRetryable: Story = {
@@ -145,7 +147,7 @@ export const ErrorRetryable: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( SESSIONS_REPORT_PATH, 'error-retryable' ),
+	...forceWooReportState( SESSIONS_REPORT_PATH, 'error-retryable' ),
 };
 
 export const WidgetDashboardWithWidget: DashboardStory = {

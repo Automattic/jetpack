@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\PremiumAnalytics;
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Status\Cache;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -99,6 +100,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 		remove_all_filters( DASHBOARD_INSERTABLE_WIDGET_TYPES_FILTER );
 		delete_option( Enablement_Setting::ENABLED_OPTION );
 		delete_option( DASHBOARD_FIRST_VISIT_OPTION );
+		unset( $_GET['page'], $GLOBALS['current_screen'] );
 
 		if ( null !== $this->available_modules_filter ) {
 			remove_filter( 'jetpack_get_available_standalone_modules', $this->available_modules_filter );
@@ -728,6 +730,10 @@ class Dashboard_Section_Test extends BaseTestCase {
 	 */
 	#[DataProvider( 'provide_built_in_section_layouts' )]
 	public function test_built_in_sections_serve_their_declared_layout( $id, $declared ) {
+		// Every AI widget is gated on the AI traffic surfaces, so without them the AI section would serve nothing to compare.
+		$this->set_admin_user();
+		add_filter( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG, '__return_true' );
+		add_filter( AI_Traffic::AVAILABLE_FILTER, '__return_true' );
 		register_default_dashboard_sections();
 
 		$section = get_registered_dashboard_section( DASHBOARD_NAME, $id );
@@ -744,8 +750,13 @@ class Dashboard_Section_Test extends BaseTestCase {
 			)
 		);
 
-		$this->assertNotEmpty( $expected );
-		$this->assertSame( array_column( $expected, 'uuid' ), array_column( $section->get_default_layout(), 'uuid' ), 'A section serves its declared layout minus what the site cannot show.' );
+		try {
+			$this->assertNotEmpty( $expected );
+			$this->assertSame( array_column( $expected, 'uuid' ), array_column( $section->get_default_layout(), 'uuid' ), 'A section serves its declared layout minus what the site cannot show.' );
+		} finally {
+			remove_all_filters( AI_Traffic::AVAILABLE_FILTER );
+			remove_all_filters( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG );
+		}
 	}
 
 	/**
@@ -1332,7 +1343,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 	}
 
 	/**
-	 * The AI tab needs its flag, a site with edge data, and a reader who may see Stats.
+	 * The AI tab needs its flag or WordPress.com feature, a site with edge data, and a reader who may see Stats.
 	 *
 	 * @dataProvider provide_ai_section_availability
 	 *
@@ -1340,11 +1351,15 @@ class Dashboard_Section_Test extends BaseTestCase {
 	 * @param bool $vip      Whether the site is a VIP site.
 	 * @param bool $is_admin Whether the reader is an administrator.
 	 * @param bool $expected Whether the tab is offered.
+	 * @param bool $feature  Whether the site's plan from WordPress.com has the AI tab feature.
 	 */
 	#[DataProvider( 'provide_ai_section_availability' )]
-	public function test_ai_section_availability( $flag, $vip, $is_admin, $expected ) {
+	public function test_ai_section_availability( $flag, $vip, $is_admin, $expected, $feature = false ) {
 		if ( $flag ) {
 			add_filter( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG, '__return_true' );
+		}
+		if ( $feature ) {
+			Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( AI_Traffic::FEATURE ) ) ) ) );
 		}
 		Constants::set_constant( 'WPCOM_IS_VIP_ENV', $vip );
 		if ( $is_admin ) {
@@ -1357,6 +1372,9 @@ class Dashboard_Section_Test extends BaseTestCase {
 			$this->assertSame( $expected, in_array( 'analytics/ai', $this->available_section_ids(), true ) );
 		} finally {
 			remove_all_filters( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG );
+			// Storing a new plan also drops Current_Plan's per-request cache.
+			Current_Plan::update_from_site_record( array( 'plan' => array() ) );
+			delete_option( 'jetpack_active_plan' );
 		}
 	}
 
@@ -1371,6 +1389,8 @@ class Dashboard_Section_Test extends BaseTestCase {
 			'flag on without edge data'        => array( true, false, true, false ),
 			'flag on, VIP site, administrator' => array( true, true, true, true ),
 			'flag on, VIP site, logged out'    => array( true, true, false, false ),
+			'feature on a VIP site'            => array( false, true, true, true, true ),
+			'feature without edge data'        => array( false, false, true, false, true ),
 		);
 	}
 
@@ -1490,6 +1510,42 @@ class Dashboard_Section_Test extends BaseTestCase {
 			array( 'traffic' ),
 			inject_dashboard_sections_script_data( array() )['premium_analytics']['plan_date_limited_sections']
 		);
+	}
+
+	/**
+	 * The dashboard gets the policy of each section that declares one, and no other screen resolves it.
+	 */
+	public function test_section_data_policies_reach_the_dashboard_for_the_sections_that_declare_one() {
+		$this->enable_every_section();
+
+		$handed  = null;
+		$section = register_dashboard_section(
+			DASHBOARD_NAME,
+			'other/store',
+			array(
+				'data_policy'    => static function ( $section ) use ( &$handed ) {
+					$handed = $section;
+
+					return array( 'period' => 'P30D' );
+				},
+				'policy_message' => array(
+					'period' => array( 'description' => 'See more.' ),
+				),
+			)
+		);
+		register_dashboard_section( DASHBOARD_NAME, 'other/open', array( 'policy_message' => array( 'period' => array( 'description' => 'See more.' ) ) ) );
+
+		$this->assertArrayNotHasKey( 'section_data_policies', inject_dashboard_sections_script_data( array() )['premium_analytics'] );
+		$this->assertNull( $handed );
+
+		$_GET['page'] = Analytics::MENU_PAGE_SLUG;
+		set_current_screen( 'toplevel_page_' . Analytics::MENU_PAGE_SLUG );
+
+		$this->assertSame(
+			'{"store":{"data_policy":{"period":[{"last":{"days":30}}]},"policy_message":{"period":{"description":"See more.","link_url":"","action":null}}}}',
+			wp_json_encode( inject_dashboard_sections_script_data( array() )['premium_analytics']['section_data_policies'], JSON_UNESCAPED_SLASHES )
+		);
+		$this->assertSame( $section, $handed );
 	}
 
 	/**

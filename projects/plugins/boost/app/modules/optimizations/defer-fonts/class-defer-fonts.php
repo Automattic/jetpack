@@ -215,7 +215,7 @@ class Defer_Fonts implements Feature, Changes_Output_On_Activation, Changes_Outp
 		/**
 		 * Filters the font-family names Defer Web Fonts loads normally, matched case-insensitively as a prefix.
 		 *
-		 * @since $$next-version$$
+		 * @since 4.10.0
 		 *
 		 * @param string[] $prefixes Font-family name prefixes from the module's settings.
 		 */
@@ -311,7 +311,7 @@ class Defer_Fonts implements Feature, Changes_Output_On_Activation, Changes_Outp
 			 *
 			 * Raise it when a slow LCP image would otherwise share bandwidth with the fonts.
 			 *
-			 * @since $$next-version$$
+			 * @since 4.10.0
 			 *
 			 * @param int $wait Milliseconds to wait. Default 3000.
 			 */

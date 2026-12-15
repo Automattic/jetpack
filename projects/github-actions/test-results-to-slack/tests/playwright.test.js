@@ -22,6 +22,22 @@ describe( 'Playwright report content', () => {
 		expect( getPlaywrightBlocks() ).toEqual( expected );
 	} );
 
+	test( 'escapes Slack control characters in test names and failure details', async () => {
+		setInputData( { playwrightReportPath: `${ rootPath }/special-characters.json` } );
+
+		const { getPlaywrightBlocks } = await import( '../src/playwright.js' );
+		const blocks = getPlaywrightBlocks();
+
+		expect( blocks[ 1 ].elements[ 0 ].text ).toBe( '- keeps &lt;!channel&gt; &amp; links as text' );
+		expect( blocks[ 3 ].elements ).toEqual( [
+			{ type: 'mrkdwn', text: '*keeps &lt;!channel&gt; &amp; links as text *' },
+			{
+				type: 'mrkdwn',
+				text: '```Expected &lt;button&gt; &amp; &lt;https://example.com|link&gt;```',
+			},
+		] );
+	} );
+
 	test.each`
 		description                    | outputPath                | attachmentPath                                             | expected
 		${ 'one file found' }          | ${ '/path/to/artefacts' } | ${ '/path/to/artefacts/spec-1-retry-1/test-failed-1.png' } | ${ `${ rootPath }/suite-2/results/spec-1-retry-1/test-failed-1.png` }

@@ -5,7 +5,7 @@ import { formatMetricValue } from '@jetpack-premium-analytics/formatters';
 import {
 	ComparativeBarChart,
 	HEADLINE_COUNT_FORMAT,
-	MetricValue,
+	MetricWithComparison,
 	SeriesIndicator,
 	StackedAreaChart,
 	WidgetRoot,
@@ -16,21 +16,20 @@ import {
 	type ReportParamsFieldAttributes,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __, sprintf } from '@wordpress/i18n';
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 /**
  * Internal dependencies
  */
 import styles from './style.module.css';
 import useRequestsBySource from './use-requests-by-source';
+import type {
+	RequestsBySourceAttributes,
+	RequestsBySourceChartType,
+	RequestsBySourcePeriod,
+} from './widget';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
+import type { RequestSource } from './use-requests-by-source';
 import type { ComponentProps } from 'react';
-
-export type RequestsBySourceChartType = 'area' | 'bar';
-
-export type RequestsBySourceAttributes = {
-	/** How the sources are drawn over time: stacked areas or stacked bars. */
-	chartType?: RequestsBySourceChartType;
-};
 
 type RequestsBySourceRenderAttributes = RequestsBySourceAttributes &
 	Partial< ReportParamsFieldAttributes >;
@@ -41,7 +40,74 @@ type RequestsBySourceProps = WidgetRenderProps< RequestsBySourceRenderAttributes
 	setError?: ComponentProps< typeof WidgetRoot >[ 'setError' ];
 };
 
-function RequestsBySourceInner( { chartType }: { chartType: RequestsBySourceChartType } ) {
+type SourceTotalProps = {
+	source: RequestSource;
+	indicatorStyle: ComponentProps< typeof SeriesIndicator >[ 'style' ];
+	chartType: RequestsBySourceChartType;
+	isPressed: boolean;
+	isDimmed: boolean;
+	onToggle: ( key: RequestSource[ 'key' ] ) => void;
+};
+
+/** A source's total, which doubles as its legend item and as the switch that brings it out. */
+function SourceTotal( {
+	source,
+	indicatorStyle,
+	chartType,
+	isPressed,
+	isDimmed,
+	onToggle,
+}: SourceTotalProps ) {
+	const toggle = useCallback( () => onToggle( source.key ), [ onToggle, source.key ] );
+
+	return (
+		<li className={ styles.totalItem }>
+			<button
+				type="button"
+				className={ styles.total }
+				aria-pressed={ isPressed }
+				onClick={ toggle }
+			>
+				<span className={ styles.label }>
+					{ /* A line for the outlined areas, a block for the bars, as the tooltip marks them. */ }
+					<SeriesIndicator
+						indicatorType={ chartType === 'bar' ? 'rect' : 'line' }
+						style={ indicatorStyle }
+						dimmed={ isDimmed }
+					/>
+					{ source.label }
+				</span>
+				<MetricWithComparison
+					value={ source.total }
+					previousValue={ source.previousTotal }
+					dataFormat={ HEADLINE_COUNT_FORMAT }
+					fontSize="2xl"
+					wrap="wrap"
+					className={ styles.figure }
+				/>
+				{ source.share !== null && (
+					<span className={ styles.share }>
+						{ sprintf(
+							/* translators: %s: a percentage, e.g. "12.5%". */
+							__( '%s of requests', 'jetpack-premium-analytics-pkg' ),
+							formatMetricValue( source.share, 'percentage', {
+								decimals: 1,
+								signDisplay: 'never',
+							} )
+						) }
+					</span>
+				) }
+			</button>
+		</li>
+	);
+}
+
+type RequestsBySourceInnerProps = {
+	chartType: RequestsBySourceChartType;
+	interval?: RequestsBySourcePeriod;
+};
+
+function RequestsBySourceInner( { chartType, interval }: RequestsBySourceInnerProps ) {
 	const { reportParams } = useWidgetRootContext();
 	const {
 		sources,
@@ -53,10 +119,17 @@ function RequestsBySourceInner( { chartType }: { chartType: RequestsBySourceChar
 		isRangeTooLong,
 		error,
 		refetch,
-	} = useRequestsBySource( reportParams );
+	} = useRequestsBySource( reportParams, interval );
 	const series = useMemo( () => sources.map( source => source.series ), [ sources ] );
 	// The totals double as the chart's legend, so they take its colors.
 	const seriesStyles = useSeriesStyles( series );
+	const [ emphasizedKey, setEmphasizedKey ] = useState< RequestSource[ 'key' ] | null >( null );
+	const toggleEmphasis = useCallback(
+		( key: RequestSource[ 'key' ] ) =>
+			setEmphasizedKey( current => ( current === key ? null : key ) ),
+		[]
+	);
+	const emphasizedLabel = sources.find( source => source.key === emphasizedKey )?.label ?? null;
 
 	return (
 		<div className={ styles.root }>
@@ -86,52 +159,40 @@ function RequestsBySourceInner( { chartType }: { chartType: RequestsBySourceChar
 				<div className={ styles.body }>
 					<ul className={ styles.totals }>
 						{ sources.map( ( source, index ) => (
-							<li key={ source.key } className={ styles.total }>
-								<span className={ styles.label }>
-									{ /* A line for the outlined areas, a block for the bars, as the tooltip marks them. */ }
-									<SeriesIndicator
-										indicatorType={ chartType === 'bar' ? 'rect' : 'line' }
-										style={ seriesStyles[ index ] }
-									/>
-									{ source.label }
-								</span>
-								<MetricValue
-									value={ source.total }
-									dataFormat={ HEADLINE_COUNT_FORMAT }
-									fontSize="2xl"
-								/>
-								{ source.share !== null && (
-									<span className={ styles.share }>
-										{ sprintf(
-											/* translators: %s: a percentage, e.g. "12.5%". */
-											__( '%s of requests', 'jetpack-premium-analytics-pkg' ),
-											formatMetricValue( source.share, 'percentage', {
-												decimals: 1,
-												signDisplay: 'never',
-											} )
-										) }
-									</span>
-								) }
-							</li>
+							<SourceTotal
+								key={ source.key }
+								source={ source }
+								indicatorStyle={ seriesStyles[ index ] }
+								chartType={ chartType }
+								isPressed={ source.key === emphasizedKey }
+								isDimmed={ emphasizedKey !== null && source.key !== emphasizedKey }
+								onToggle={ toggleEmphasis }
+							/>
 						) ) }
 					</ul>
-					{ chartType === 'bar' ? (
-						<ComparativeBarChart
-							className={ styles.chart }
-							series={ series }
-							layout="stacked"
-							dataFormat={ HEADLINE_COUNT_FORMAT }
-							tickResolution={ period }
-							showLegend={ false }
-						/>
-					) : (
-						<StackedAreaChart
-							className={ styles.chart }
-							series={ series }
-							dataFormat={ HEADLINE_COUNT_FORMAT }
-							tickResolution={ period }
-						/>
-					) }
+					<div className={ styles.chartArea }>
+						{ chartType === 'bar' ? (
+							<ComparativeBarChart
+								className={ styles.chart }
+								series={ series }
+								layout="stacked"
+								showLegend={ false }
+								emphasizedSeries={ emphasizedLabel }
+								dataFormat={ HEADLINE_COUNT_FORMAT }
+								tickResolution={ period }
+								compactWhenShort
+							/>
+						) : (
+							<StackedAreaChart
+								className={ styles.chart }
+								series={ series }
+								dataFormat={ HEADLINE_COUNT_FORMAT }
+								tickResolution={ period }
+								emphasizedSeries={ emphasizedLabel }
+								compactWhenShort
+							/>
+						) }
+					</div>
 				</div>
 			</WidgetState>
 		</div>
@@ -144,7 +205,7 @@ export default function RequestsBySource( { attributes = {}, setError }: Request
 
 	return (
 		<WidgetRoot attributes={ attributes } setError={ setError }>
-			<RequestsBySourceInner chartType={ chartType } />
+			<RequestsBySourceInner chartType={ chartType } interval={ attributes.chartInterval } />
 		</WidgetRoot>
 	);
 }

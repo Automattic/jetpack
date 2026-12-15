@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.49] - 2026-12-07
+### Changed
+- Update package dependencies. [#55595]
+
 ## [1.0.48] - 2026-11-23
 ### Fixed
 - Use the compilation's `webpack` instance rather than requiring our own copy. This reduces the risk of duplicate classes and such with pnpm-style peer dependencies. [#54066]
@@ -208,6 +212,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial release.
 
+[1.0.49]: https://github.com/Automattic/remove-asset-webpack-plugin/compare/v1.0.48...v1.0.49
 [1.0.48]: https://github.com/Automattic/remove-asset-webpack-plugin/compare/v1.0.47...v1.0.48
 [1.0.47]: https://github.com/Automattic/remove-asset-webpack-plugin/compare/v1.0.46...v1.0.47
 [1.0.46]: https://github.com/Automattic/remove-asset-webpack-plugin/compare/v1.0.45...v1.0.46

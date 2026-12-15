@@ -71,7 +71,7 @@ class Post_Schema_Node {
 		 * Filters the default schema type for a post without a saved override.
 		 * Return 'article' to emit Article schema. Other values emit no default schema.
 		 *
-		 * @since $$next-version$$
+		 * @since 0.14.0
 		 *
 		 * @param string  $default `article`, or '' for none.
 		 * @param WP_Post $post    The post.

@@ -258,7 +258,7 @@ export default function ChapterManagerModal( {
 		}
 	} );
 
-	const updateMediaItem = useMediaDataUpdate( attachmentId );
+	const updateMediaItem = useMediaDataUpdate( attachmentId, guid );
 
 	/*
 	 * Save, meta FIRST: serialize the session into the description and POST

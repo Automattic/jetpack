@@ -98,6 +98,15 @@ describe( 'ConnectionForm', () => {
 		expect( mockRecordEvent.mock.calls[ 0 ][ 1 ] ).not.toHaveProperty( 'error_message' );
 	} );
 
+	it( 'records the HTTP status of a non-JSON answer', () => {
+		mockRegistrationError = { name: 'JsonParseError', status: 403 };
+		render( <ConnectionForm /> );
+		expect( mockRecordEvent ).toHaveBeenCalledWith(
+			'jetpack_my_jetpack_onboarding_error',
+			expect.objectContaining( { error_code: 'JsonParseError', error_status: 403 } )
+		);
+	} );
+
 	it( 'records no_error_code when the error carries no code or name', () => {
 		mockRegistrationError = { response: { message: 'Something odd.' } };
 		render( <ConnectionForm /> );
