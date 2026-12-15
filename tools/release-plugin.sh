@@ -172,6 +172,8 @@ function generate_resume_command() {
 
 # Report the failed step and how to resume from it.
 function report_failed_step {
+	# Resuming at the first step is just a rerun.
+	(( CUR_STEP > 0 )) || return 0
 	error "Failed on step $CUR_STEP: ${STEPS[$CUR_STEP]}"
 	warn "You may restart at the failed step if desired."
 	echo "Resume at your own risk with the following:"
