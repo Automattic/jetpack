@@ -308,6 +308,11 @@ function do_changelogs {
 	ARGS+=( "$PLUGIN" )
 	tools/changelogger-release.sh "${ARGS[@]}"
 
+	# If the last version was a prerelease, squash things into the stable entry.
+	if [[ $VERSION != *-* && $(cd "$BASE/projects/$PLUGIN" && changelogger version previous) == "$VERSION"-* ]]; then
+		( cd "$BASE/projects/$PLUGIN" && changelogger squash ) || warn "Failed to squash the $PLUGIN changelog; check it before continuing."
+	fi
+
 	git add --all
 	git commit -m "$CHANGELOG_COMMIT_MSG"
 
