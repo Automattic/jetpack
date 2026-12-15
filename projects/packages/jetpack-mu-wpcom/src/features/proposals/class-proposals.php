@@ -53,7 +53,7 @@ class Proposals {
 		/**
 		 * Filters whether a user may use proposals.
 		 *
-		 * @since $$next-version$$
+		 * @since 6.12.0
 		 *
 		 * @param bool $has_access Whether the user has access.
 		 * @param int  $user_id    The user ID.
@@ -70,7 +70,7 @@ class Proposals {
 		/**
 		 * Filters the proposal handlers, keyed by item type.
 		 *
-		 * @since $$next-version$$
+		 * @since 6.12.0
 		 *
 		 * @param array<string, Proposal_Handler> $handlers Handlers.
 		 */

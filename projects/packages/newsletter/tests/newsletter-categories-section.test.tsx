@@ -14,6 +14,7 @@
  */
 
 interface TokenFieldProps {
+	disabled?: boolean;
 	label?: string;
 	placeholder?: string;
 	value: string[];
@@ -32,6 +33,7 @@ jest.mock( '@wordpress/components', () => ( {
 	// Minimal FormTokenField: an input that drives `onInputChange`, the selected
 	// tokens, and one button per suggestion that adds it via `onChange`.
 	FormTokenField: ( {
+		disabled,
 		label,
 		placeholder,
 		value,
@@ -46,6 +48,7 @@ jest.mock( '@wordpress/components', () => ( {
 			<div>
 				<input
 					aria-label={ label || placeholder }
+					disabled={ disabled }
 					// eslint-disable-next-line react/jsx-no-bind
 					onChange={ e => onInputChange?.( e.target.value ) }
 				/>
@@ -121,7 +124,6 @@ jest.mock( '@wordpress/dataviews', () => ( {
 						...field,
 						getValue: ( { item }: { item: Record< string, unknown > } ) => item[ field.id ],
 						setValue: ( { value }: { value: unknown } ) => ( { [ field.id ]: value } ),
-						isDisabled: () => false,
 					};
 					return (
 						<Edit
@@ -155,6 +157,10 @@ jest.mock( '@wordpress/ui', () => ( {
 		<button onClick={ onClick } disabled={ disabled }>
 			{ children }
 		</button>
+	),
+	SelectControl: () => null,
+	SearchableChipSelectControl: ( { value }: { value: Array< { label: string } > } ) => (
+		<span>{ value[ 0 ]?.label }</span>
 	),
 	Card: {
 		Root: ( { children }: { children: React.ReactNode } ) => <div>{ children }</div>,
@@ -202,7 +208,9 @@ import analytics from '@automattic/jetpack-analytics';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { createCategory, fetchCategories } from '../src/settings/api';
+import { CategoriesProvider } from '../src/settings/categories-context';
 import { NewsletterCategoriesSection } from '../src/settings/sections/newsletter-categories-section';
+import TermRulesField from '../src/settings/sections/term-rules-field';
 import type { NewsletterSettings } from '../src/settings/types';
 
 const mockedFetchCategories = fetchCategories as jest.MockedFunction< typeof fetchCategories >;
@@ -283,7 +291,7 @@ function renderSection( overrides: Partial< NewsletterSettings > = {} ) {
 		);
 	}
 
-	const utils = render( <Wrapper /> );
+	const utils = render( <Wrapper />, { wrapper: CategoriesProvider } );
 	return { ...utils, onChange };
 }
 
@@ -317,9 +325,17 @@ describe( 'NewsletterCategoriesSection — combined search + create (NL-785)', (
 		expect( screen.queryByRole( 'button', { name: 'Create “news”' } ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'keeps creation disabled until the initial category list can no longer overwrite it', async () => {
+		renderSection();
+		const input = screen.getByLabelText( 'Newsletter categories' );
+		expect( input ).toBeDisabled();
+		await expect( screen.findByText( 'News' ) ).resolves.toBeInTheDocument();
+		expect( input ).toBeEnabled();
+	} );
+
 	it( 'creates a category from the Create row, shows it without a refresh, and selects it', async () => {
 		mockedCreateCategory.mockResolvedValue( { id: 42, name: 'Weekly Digest' } );
-		const { onChange } = renderSection();
+		const { onChange, rerender } = renderSection();
 		await expect( screen.findByText( 'News' ) ).resolves.toBeInTheDocument();
 
 		typeSearch( 'Weekly Digest' );
@@ -336,6 +352,25 @@ describe( 'NewsletterCategoriesSection — combined search + create (NL-785)', (
 			const selected = screen.getByRole( 'list', { name: 'Selected categories' } );
 			expect( within( selected ).getByText( 'Weekly Digest' ) ).toBeInTheDocument();
 		} );
+
+		rerender(
+			<TermRulesField
+				taxonomy={ {
+					slug: 'category',
+					restBase: 'categories',
+					hierarchical: true,
+					name: 'Categories',
+					allItems: 'All Categories',
+					searchItems: 'Search Categories',
+				} }
+				mode="include"
+				ids={ [ 42 ] }
+				readOnly={ false }
+				onChange={ jest.fn() }
+			/>
+		);
+		expect( screen.getByText( 'Weekly Digest' ) ).toBeInTheDocument();
+		expect( mockedFetchCategories ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'records a tracking event when a category is created', async () => {
@@ -406,6 +441,24 @@ describe( 'NewsletterCategoriesSection — combined search + create (NL-785)', (
 				wpcom_newsletter_categories: [ '101', '102' ],
 			} )
 		);
+	} );
+
+	it( 'keeps a successfully created category available when another pasted name fails', async () => {
+		mockedCreateCategory
+			.mockRejectedValueOnce( new Error( 'Offline' ) )
+			.mockResolvedValueOnce( { id: 102, name: 'Beta' } );
+		const { onChange } = renderSection();
+		await expect( screen.findByText( 'News' ) ).resolves.toBeInTheDocument();
+
+		await act( async () => {
+			mockTokenField.onChange?.( [ 'Alpha', 'Beta' ] );
+		} );
+
+		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'Could not create the category.' );
+		expect( onChange ).not.toHaveBeenCalled();
+		clickButton( 'Beta' );
+		expect( onChange ).toHaveBeenCalledWith( { wpcom_newsletter_categories: [ '102' ] } );
+		expect( mockedCreateCategory ).toHaveBeenCalledTimes( 2 );
 	} );
 
 	it( 'surfaces the friendly duplicate message for a term_exists rejection', async () => {

@@ -43,6 +43,7 @@ class Jetpack_Sync_Comments_Test extends Jetpack_Sync_TestBase {
 	public function test_add_comment_syncs_comment_data() {
 		// post stored by server should equal post in client
 		$this->assertSame( 1, $this->server_replica_storage->comment_count() );
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		$this->assertEqualsObject( $this->comment, $this->server_replica_storage->get_comment( $this->comment->comment_ID ), 'Synced comment does not match local comment' );
 	}
 
@@ -53,6 +54,7 @@ class Jetpack_Sync_Comments_Test extends Jetpack_Sync_TestBase {
 
 		$this->sender->do_sync();
 
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		$remote_comment = $this->server_replica_storage->get_comment( $this->comment->comment_ID );
 
 		$this->assertEquals( 'foo bar baz', $remote_comment->comment_content );
@@ -215,6 +217,7 @@ class Jetpack_Sync_Comments_Test extends Jetpack_Sync_TestBase {
 
 		// Test both sync actions we're expecting
 		$this->assertSame( 0, $this->server_replica_storage->comment_count( 'approve' ) );
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		$remote_comment = $this->server_replica_storage->get_comment( $this->comment->comment_ID );
 		$this->assertSame( '0', $remote_comment->comment_approved );
 		$comment_unapproved_event = $this->server_event_storage->get_most_recent_event( $comment_action_name );
@@ -239,6 +242,7 @@ class Jetpack_Sync_Comments_Test extends Jetpack_Sync_TestBase {
 
 	public function test_trash_comment_trashes_data() {
 		$this->assertSame( 1, $this->server_replica_storage->comment_count( 'approve' ) );
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		wp_delete_comment( $this->comment->comment_ID );
 
 		$this->sender->do_sync();
@@ -250,6 +254,7 @@ class Jetpack_Sync_Comments_Test extends Jetpack_Sync_TestBase {
 	public function test_delete_comment_deletes_data() {
 		$this->assertSame( 1, $this->server_replica_storage->comment_count( 'approve' ) );
 
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		wp_delete_comment( $this->comment->comment_ID, true );
 
 		$this->sender->do_sync();
@@ -259,6 +264,7 @@ class Jetpack_Sync_Comments_Test extends Jetpack_Sync_TestBase {
 	}
 
 	public function test_wp_trash_comment() {
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		wp_trash_comment( $this->comment->comment_ID );
 
 		$this->sender->do_sync();
@@ -268,6 +274,7 @@ class Jetpack_Sync_Comments_Test extends Jetpack_Sync_TestBase {
 
 		// Test that you don't get an event back when you try to trash the same comment again
 		$this->server_event_storage->reset();
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		wp_trash_comment( $this->comment->comment_ID );
 		$this->sender->do_sync();
 		$event = $this->server_event_storage->get_most_recent_event( 'trashed_comment' );
@@ -275,6 +282,7 @@ class Jetpack_Sync_Comments_Test extends Jetpack_Sync_TestBase {
 	}
 
 	public function test_wp_untrash_comment() {
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		wp_trash_comment( $this->comment->comment_ID );
 
 		$this->sender->do_sync();
@@ -282,6 +290,7 @@ class Jetpack_Sync_Comments_Test extends Jetpack_Sync_TestBase {
 		$this->assertSame( 0, $this->server_replica_storage->comment_count( 'approve' ) );
 		$this->assertSame( 1, $this->server_replica_storage->comment_count( 'trash' ) );
 
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		wp_untrash_comment( $this->comment->comment_ID );
 
 		$this->sender->do_sync();
@@ -323,11 +332,13 @@ class Jetpack_Sync_Comments_Test extends Jetpack_Sync_TestBase {
 		$this->sender->do_sync();
 
 		$this->assertSame( 1, $this->server_replica_storage->comment_count( 'approve' ) );
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		$synced_comment = $this->server_replica_storage->get_comment( $this->comment->comment_ID );
 		$this->assertEquals( $this->comment->comment_content, $synced_comment->comment_content );
 	}
 
 	public function test_wp_spam_comment() {
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		wp_spam_comment( $this->comment->comment_ID );
 
 		$this->sender->do_sync();
@@ -337,6 +348,7 @@ class Jetpack_Sync_Comments_Test extends Jetpack_Sync_TestBase {
 	}
 
 	public function test_wp_unspam_comment() {
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		wp_spam_comment( $this->comment->comment_ID );
 
 		$this->sender->do_sync();
@@ -344,6 +356,7 @@ class Jetpack_Sync_Comments_Test extends Jetpack_Sync_TestBase {
 		$this->assertSame( 0, $this->server_replica_storage->comment_count( 'approve' ) );
 		$this->assertSame( 1, $this->server_replica_storage->comment_count( 'spam' ) );
 
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		wp_unspam_comment( $this->comment->comment_ID );
 
 		$this->sender->do_sync();
@@ -476,8 +489,11 @@ class Jetpack_Sync_Comments_Test extends Jetpack_Sync_TestBase {
 	 */
 	public function test_sync_comment_meta_known() {
 
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		add_comment_meta( $this->comment->comment_ID, 'hc_avatar', 'red' );
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		update_comment_meta( $this->comment->comment_ID, 'hc_avatar', 'blue' );
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		delete_comment_meta( $this->comment->comment_ID, 'hc_avatar' );
 		$this->sender->do_sync();
 
@@ -496,8 +512,11 @@ class Jetpack_Sync_Comments_Test extends Jetpack_Sync_TestBase {
 	 */
 	public function test_sync_comment_meta_unknown_meta() {
 
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		add_comment_meta( $this->comment->comment_ID, 'gobble', 'red' );
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		update_comment_meta( $this->comment->comment_ID, 'gobble', 'blue' );
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		delete_comment_meta( $this->comment->comment_ID, 'gobble' );
 		$this->sender->do_sync();
 

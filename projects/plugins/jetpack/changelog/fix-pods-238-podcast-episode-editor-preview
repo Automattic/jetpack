@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Podcast: Show all front-end Podcast Episode block elements in the editor preview and omit empty people lists.
