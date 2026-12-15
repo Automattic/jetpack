@@ -1,5 +1,5 @@
 import { CONNECTION_FROM } from '@automattic/jetpack-connection';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, _x, _n, sprintf } from '@wordpress/i18n';
 import { caution, error } from '@wordpress/icons';
 import { Button, Icon, Link, Stack, Text } from '@wordpress/ui';
 import clsx from 'clsx';
@@ -202,7 +202,7 @@ const PlanSummary: FC< {
 			<Text variant="heading-md">
 				{ 1 === ( purchases.length || 1 )
 					? __( 'Your plan', 'jetpack-my-jetpack' )
-					: __( 'Your plans', 'jetpack-my-jetpack' ) }
+					: _x( 'Your plans', '', 'jetpack-my-jetpack' ) }
 			</Text>
 			<ul className={ styles.plans }>
 				{ purchases.length ? (

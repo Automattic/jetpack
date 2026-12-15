@@ -116,12 +116,14 @@ const ScanAdminSectionHero: FC = () => {
 		let threatLabel: string;
 		if ( hasPlan ) {
 			threatLabel =
-				1 === numThreats ? __( 'threat', 'jetpack-protect' ) : __( 'threats', 'jetpack-protect' );
+				1 === numThreats
+					? __( 'threat', 'jetpack-protect' )
+					: _x( 'threats', '', 'jetpack-protect' );
 		} else {
 			threatLabel =
 				1 === numThreats
 					? __( 'vulnerability', 'jetpack-protect' )
-					: __( 'vulnerabilities', 'jetpack-protect' );
+					: _x( 'vulnerabilities', '', 'jetpack-protect' );
 		}
 		heading = sprintf(
 			/* translators: %1$s: the total number of threats/vulnerabilities, %2$s: the singular or plural form of "threat" or "vulnerability". */
