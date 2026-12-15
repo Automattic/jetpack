@@ -198,6 +198,27 @@ export function getLocaleSlug(): string {
 
 export const useLocale = getLocaleSlug;
 
+/**
+ * The locale slug reduced to one `Intl` accepts, since some WordPress locales (`pt-pt-ao90`) make it throw.
+ *
+ * @return BCP 47 locale.
+ */
+export function useIntlLocale(): string {
+	const slug = getLocaleSlug();
+	for ( const candidate of [
+		slug,
+		slug.split( '-' ).slice( 0, 2 ).join( '-' ),
+		slug.split( '-' )[ 0 ],
+	] ) {
+		try {
+			return Intl.getCanonicalLocales( candidate )[ 0 ];
+		} catch {
+			// Try the next, shorter tag.
+		}
+	}
+	return 'en';
+}
+
 const MAG16 = [
 	'ar',
 	'de',

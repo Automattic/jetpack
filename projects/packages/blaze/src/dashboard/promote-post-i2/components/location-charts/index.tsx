@@ -1,7 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { Button, Tooltip } from '@wordpress/ui';
 import { useState } from 'react';
-import { useLocale } from '../../../compat/utils';
+import { useIntlLocale } from '../../../compat/utils';
 import './style.scss';
 import { CampaignChartCountryData } from '../../../data/promote-post/use-campaign-chart-stats-query';
 import { formatNumber } from '../../utils';
@@ -20,7 +20,7 @@ const LocationChart = ( { stats, total, source }: Props ) => {
 	const [ showAll, setShowAll ] = useState( false );
 
 	// Translation of countries
-	const locale = useLocale();
+	const locale = useIntlLocale();
 	const regionNames = new Intl.DisplayNames( [ locale ], { type: 'region' } );
 
 	// We only show the top 5 countries by default, but allow the user to show more to see the rest

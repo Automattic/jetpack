@@ -1,7 +1,7 @@
 import { formatCurrency } from '@automattic/number-formatters';
 import { __, sprintf } from '@wordpress/i18n';
 import { ReactNode, useMemo } from 'react';
-import { useLocale } from '../../compat/utils';
+import { useIntlLocale } from '../../compat/utils';
 
 /**
  *
@@ -27,7 +27,7 @@ export const useCreditExpirationLines = (
 	sortedHistory: Array< { amount: number; expires: string } >,
 	shortText: boolean
 ): ReactNode[] | null => {
-	const locale = useLocale();
+	const locale = useIntlLocale();
 
 	return useMemo( () => {
 		if ( ! sortedHistory || sortedHistory.length === 0 ) {

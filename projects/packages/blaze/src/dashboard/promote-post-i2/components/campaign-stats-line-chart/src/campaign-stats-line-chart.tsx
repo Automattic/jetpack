@@ -2,7 +2,7 @@ import { debounce } from '@wordpress/compose';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import uPlot from 'uplot';
 import UplotReact from 'uplot-react';
-import { useLocale, capitalize, hexToRgb } from '../../../../compat/utils';
+import { useIntlLocale, capitalize, hexToRgb } from '../../../../compat/utils';
 import {
 	CampaignChartSeriesData,
 	ChartResolution,
@@ -89,7 +89,7 @@ const CampaignStatsLineChart = ( { data, source, resolution }: GraphProps ) => {
 	// Convert to uPlot's AlignedData format
 	const uplotData: uPlot.AlignedData = [ new Float64Array( labels ), new Float64Array( values ) ];
 
-	const locale = useLocale();
+	const locale = useIntlLocale();
 
 	const options = useMemo( () => {
 		const formatDate = ( date: Date, resolution: ChartResolution ) => {
