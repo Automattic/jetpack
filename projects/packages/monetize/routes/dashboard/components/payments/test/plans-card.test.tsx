@@ -138,7 +138,7 @@ describe( 'PlansCard', () => {
 
 		await expect(
 			screen.findByText(
-				"Set up a paid newsletter tier, recurring payment plan, or one-time sale. Only paid newsletter tiers unlock paid posts; donations, one-time sales, and other recurring plans don't."
+				'Set up a paid newsletter tier, recurring payment plan, or one-time sale. Only paid newsletter tiers unlock paid posts; donations, one-time sales, and other recurring plans don’t.'
 			)
 		).resolves.toBeVisible();
 	} );
