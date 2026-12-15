@@ -30,9 +30,9 @@ For rollback or testing, disable the controls with `add_filter( 'jetpack_feature
 
 ### Managing features
 
-When Overview has no feature cards other than inactive Stats, it shows a hint above that card; users who cannot view Stats see the hint alone. Administrators can choose **Go to Features** to turn features on, while other users are directed to an administrator. Where the Stats chart is available, activating Stats replaces the hint and inactive card with the chart. The hint is enabled without a feature flag.
+When Overview has no feature cards other than inactive Stats, it shows a banner about turning features on, above that card. Where the inactive Stats card does not show, such as for users who cannot view Stats or on sites without the Jetpack or Stats plugin, the banner shows alone. Administrators can choose **Explore features** to open the Features tab, while other users are directed to an administrator. Where the Stats chart is available, activating Stats replaces the banner and inactive card with the chart.
 
-If the initial products request fails, Overview shows an error with a **Reload** button. A failed refresh preserves previously loaded cards or the hint.
+If the initial products request fails, Overview shows an error with a **Reload** button. A failed refresh preserves previously loaded cards or the banner.
 
 With Jetpack active, users who can manage Jetpack modules can bulk activate or deactivate modules from the Features list even if they cannot activate plugins. Plugin rows in their batch fail individually with a permission message, without preventing permitted module changes.
 

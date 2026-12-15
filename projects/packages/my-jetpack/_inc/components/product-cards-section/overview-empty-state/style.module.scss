@@ -4,3 +4,9 @@
 	max-inline-size: var(--wpds-dimension-surface-width-md);
 	padding-block: var(--wpds-dimension-padding-3xl);
 }
+
+// The card grid's row gap, so the Stats card sits below like a second row.
+// Two classes, to beat the Features banner's margin in any load order.
+.banner:global(.jp-highlight-banner) {
+	margin-block-end: var(--wpds-dimension-gap-xl);
+}

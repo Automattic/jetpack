@@ -28,8 +28,8 @@ jest.mock( '../stats-card', () => () => <div>Stats card</div> );
 jest.mock( '../../stats-section', () => () => <div>Stats chart</div> );
 jest.mock( '../protect-card', () => () => <div>Protect card</div> );
 
-const HINT = 'See how your features are doing';
-const ADMIN_TEXT = 'Turn on features like Protect or Boost and their status will show here.';
+const HINT = 'Make this your Jetpack dashboard';
+const ADMIN_TEXT = 'Turn on Protect or Boost to see your site’s security and speed here.';
 const OTHER_TEXT =
 	'An administrator can turn on features like Protect or Boost, and their status will show here.';
 
@@ -42,7 +42,7 @@ describe( 'ProductCardsSection', () => {
 		{
 			state: 'empty, for an admin',
 			owned: [ 'brute-force' ],
-			shows: [ HINT, ADMIN_TEXT, 'Go to Features', 'Stats card' ],
+			shows: [ HINT, ADMIN_TEXT, 'Explore features', 'Stats card' ],
 			hides: [ OTHER_TEXT ],
 		},
 		{
@@ -50,7 +50,7 @@ describe( 'ProductCardsSection', () => {
 			owned: [],
 			admin: false,
 			shows: [ HINT, OTHER_TEXT, 'Stats card' ],
-			hides: [ ADMIN_TEXT, 'Go to Features' ],
+			hides: [ ADMIN_TEXT, 'Explore features' ],
 		},
 		{
 			state: 'empty, for someone who cannot view Stats',
@@ -114,7 +114,7 @@ describe( 'ProductCardsSection', () => {
 		}
 	);
 
-	it( 'links Go to Features to the Features tab', async () => {
+	it( 'links Explore features to the Features tab', async () => {
 		mockOwnership = { data: { ownedProducts: [], unownedProducts: [] }, isError: false };
 		mockStatsStatus = 'module_disabled';
 		( currentUserCan as jest.Mock ).mockReturnValue( true );
@@ -126,7 +126,7 @@ describe( 'ProductCardsSection', () => {
 		render( <ProductCardsSection /> );
 
 		await expect(
-			screen.findByRole( 'link', { name: 'Go to Features' } )
+			screen.findByRole( 'link', { name: 'Explore features' } )
 		).resolves.toHaveAttribute(
 			'href',
 			'https://example.com/wp-admin/admin.php?page=my-jetpack#/features'
