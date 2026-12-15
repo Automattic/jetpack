@@ -18,10 +18,12 @@ const FORMS = 'jetpack-forms-responses-wp-admin';
  * @param active - Whether to switch it on.
  */
 async function switchPodcast( page: Page, active: boolean ): Promise< void > {
-	await siteRest( page, '/wpcom/v2/my-jetpack/site/features/bulk', {
+	// The route answers 200 even when it refuses, listing the refusal in `failed`.
+	const { failed } = await siteRest( page, '/wpcom/v2/my-jetpack/site/features/bulk', {
 		active,
 		modules: [ 'podcast' ],
 	} );
+	expect( failed, `switching Podcast ${ active ? 'on' : 'off' }` ).toEqual( [] );
 }
 
 /**
