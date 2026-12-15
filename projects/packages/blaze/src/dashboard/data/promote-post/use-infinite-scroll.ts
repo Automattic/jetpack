@@ -14,7 +14,6 @@ export function useInfiniteScroll( options?: Options ) {
 	const { offset = '0px', shouldStop = false, onLoadMore } = options ?? {};
 
 	const [ isLoading, setIsLoading ] = useState( false );
-	const observerRef = useRef< IntersectionObserver | undefined >( undefined );
 	const targetRef = useRef( document.createElement( 'div' ) );
 
 	const containerRef: LegacyRef< HTMLElement > = container => {
@@ -35,11 +34,6 @@ export function useInfiniteScroll( options?: Options ) {
 	}, [ offset, isLoading ] );
 
 	useEffect( () => {
-		const observe = observerRef.current;
-		if ( observe ) {
-			observe.disconnect();
-		}
-
 		/**
 		 *
 		 * @param root0
@@ -48,18 +42,20 @@ export function useInfiniteScroll( options?: Options ) {
 		async function handler( [ { isIntersecting } ]: IntersectionObserverEntry[] ) {
 			if ( isIntersecting && ! isLoading && ! shouldStop && typeof onLoadMore === 'function' ) {
 				setIsLoading( true );
-				await onLoadMore();
-				setIsLoading( false );
+				try {
+					await onLoadMore();
+				} finally {
+					setIsLoading( false );
+				}
 			}
 		}
 
-		observerRef.current = new IntersectionObserver( handler as IntersectionObserverCallback, {
+		const observer = new IntersectionObserver( handler as IntersectionObserverCallback, {
 			threshold: 0,
 		} );
+		observer.observe( targetRef.current );
 
-		observerRef.current.observe( targetRef.current );
-
-		return () => observe?.disconnect();
+		return () => observer.disconnect();
 	}, [ isLoading, onLoadMore, shouldStop ] );
 
 	return {
