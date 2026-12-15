@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Add the `agents_manager_should_pre_render_sidebar` filter, so an integration whose variant mounts no app can skip the pre-rendered open sidebar, and make `passes_admin_checks()` and `is_block_editor()` public.
