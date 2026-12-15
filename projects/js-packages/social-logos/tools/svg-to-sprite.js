@@ -23,12 +23,14 @@ for ( const file of files ) {
 	// Convert `<svg>` with a `viewBox` to a `<symbol>`.
 	const id = path.basename( file, '.svg' );
 	const svg = fs.readFileSync( file, 'utf8' ).trim();
-	const viewBox = svg.match( /viewBox="[^"]*"/ )[ 0 ];
-	sprites.push(
-		svg
-			.replace( /^<svg[^>]*>/, `<symbol id="${ id }" ${ viewBox }>` )
-			.replace( /<\/svg>$/, '</symbol>' )
+	const symbolText = svg.replace(
+		/^<svg\s(?:[^>]*\s)?(viewBox="[^">]*")(?:\s[^>]*)?>(.*)<\/svg>$/s,
+		( _, viewBox, content ) => `<symbol id="${ id }" ${ viewBox }>${ content }</symbol>`
 	);
+	if ( symbolText === svg ) {
+		throw Error( `Failed to convert ${ file }` );
+	}
+	sprites.push( symbolText );
 }
 
 const svgText = `<svg xmlns="http://www.w3.org/2000/svg">${ sprites.join( '' ) }</svg>`;
