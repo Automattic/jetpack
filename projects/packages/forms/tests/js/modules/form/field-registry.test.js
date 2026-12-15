@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 
 /**
  * Tests for the shared field registry in src/modules/form/view.js — `registerField`,
@@ -261,6 +261,54 @@ describe( 'Form field registry', () => {
 			expect( validateField( 'file', [ { error: 'boom', isUploaded: false } ], true ) ).toBe(
 				'yes'
 			);
+		} );
+	} );
+
+	describe( 'text typed before the field hydrates', () => {
+		const mountField = () => {
+			const wrapper = document.createElement( 'div' );
+			wrapper.setAttribute( 'data-jp-field-id', 'field-1' );
+			wrapper.innerHTML =
+				'<input name="field-1" value="" data-wp-bind--value="state.getFieldValue" />';
+			document.body.append( wrapper );
+			mockGetElement.mockReturnValue( { ref: wrapper } );
+			return wrapper.querySelector( 'input' );
+		};
+		const type = ( input, value ) => {
+			input.value = value;
+			input.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+		};
+
+		afterEach( () => document.body.replaceChildren() );
+
+		test( 'registers the field with what the visitor typed, not the server value', () => {
+			type( mountField(), 'Ada' );
+
+			registerCurrentField();
+
+			expect( field().value ).toBe( 'Ada' );
+		} );
+
+		test( 'keeps text typed before the form script loaded', async () => {
+			mountField().value = 'Ada';
+			jest.resetModules();
+			await import( '../../../../src/modules/form/view.js' );
+
+			registerCurrentField();
+
+			expect( field().value ).toBe( 'Ada' );
+		} );
+
+		test( 'resets to the server value, not earlier typing, once the field has hydrated', () => {
+			const input = mountField();
+			type( input, 'Ada' );
+			registerCurrentField();
+			type( input, 'Grace' );
+
+			context.fields = {};
+			registerCurrentField();
+
+			expect( field().value ).toBe( '' );
 		} );
 	} );
 } );

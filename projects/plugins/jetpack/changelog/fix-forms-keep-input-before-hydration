@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Forms: Keep text a visitor typed into a form field before the form finished loading.

@@ -52,6 +52,52 @@ if ( typeof window !== 'undefined' ) {
 	} );
 }
 
+/**
+ * What a visitor typed into a field before it hydrated, by control. Hydration writes the field's
+ * server value into the control, so `callbacks.initializeField` registers this value instead.
+ */
+const valuesTypedBeforeHydration = new WeakMap();
+const hydratedFieldWrappers = new WeakSet();
+const FIELD_VALUE_CONTROLS =
+	'[data-wp-bind--value="state.getFieldValue"], [data-wp-text="state.getFieldValue"]';
+
+const recordValueTypedBeforeHydration = element => {
+	const wrapper = element?.closest?.( '[data-jp-field-id]' );
+	if (
+		wrapper &&
+		! hydratedFieldWrappers.has( wrapper ) &&
+		element.matches( FIELD_VALUE_CONTROLS )
+	) {
+		valuesTypedBeforeHydration.set( element, element.value );
+	}
+};
+
+const takeValueTypedBeforeHydration = wrapper => {
+	if ( ! wrapper ) {
+		return undefined;
+	}
+	hydratedFieldWrappers.add( wrapper );
+	const control = wrapper.querySelector( FIELD_VALUE_CONTROLS );
+	const value = control ? valuesTypedBeforeHydration.get( control ) : undefined;
+	if ( control ) {
+		valuesTypedBeforeHydration.delete( control );
+	}
+	return value;
+};
+
+if ( typeof document !== 'undefined' ) {
+	document.querySelectorAll( FIELD_VALUE_CONTROLS ).forEach( element => {
+		if ( element.value !== element.defaultValue ) {
+			recordValueTypedBeforeHydration( element );
+		}
+	} );
+	document.addEventListener(
+		'input',
+		event => recordValueTypedBeforeHydration( event.target ),
+		true
+	);
+}
+
 const NAMESPACE = 'jetpack/form';
 const config = getConfig( NAMESPACE );
 let errorTimeout = null;
@@ -919,7 +965,15 @@ const { state, actions } = store( NAMESPACE, {
 		initializeField() {
 			const context = getContext();
 			const { fieldId, fieldType, fieldLabel, fieldValue, fieldIsRequired, fieldExtra } = context;
-			registerField( fieldId, fieldType, fieldLabel, fieldValue, fieldIsRequired, fieldExtra );
+			const typedValue = takeValueTypedBeforeHydration( getElement().ref );
+			registerField(
+				fieldId,
+				fieldType,
+				fieldLabel,
+				typedValue ?? fieldValue,
+				fieldIsRequired,
+				fieldExtra
+			);
 		},
 
 		scrollToWrapper() {
