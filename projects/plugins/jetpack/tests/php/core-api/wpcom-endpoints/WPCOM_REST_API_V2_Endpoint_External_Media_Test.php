@@ -771,6 +771,91 @@ class WPCOM_REST_API_V2_Endpoint_External_Media_Test extends Jetpack_REST_TestCa
 	}
 
 	/**
+	 * A failed proxied import must not leave its temporary file behind.
+	 *
+	 * @dataProvider provide_failed_proxy_responses
+	 * @param array|WP_Error $response   Response to the proxy request.
+	 * @param string         $error_code Expected error code.
+	 */
+	#[DataProvider( 'provide_failed_proxy_responses' )]
+	public function test_copy_proxied_image_deletes_temp_file_on_failure( $response, $error_code ) {
+		global $wp_filesystem;
+
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
+
+		$temp_files    = glob( get_temp_dir() . '*.tmp' );
+		$mock_response = function () use ( $response ) {
+			return $response;
+		};
+		add_filter( 'pre_http_request', $mock_response );
+
+		// Leave a partly written file, as a full disk would.
+		$original_filesystem = $wp_filesystem;
+		$wp_filesystem       = $this->createStub( WP_Filesystem_Base::class ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$wp_filesystem->method( 'put_contents' )->willReturnCallback(
+			function ( $file ) {
+				file_put_contents( $file, 'partial' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+				return false;
+			}
+		);
+
+		$request = new WP_REST_Request( Requests::POST, '/wpcom/v2/external-media/copy/google_photos' );
+		$request->set_body_params(
+			array(
+				'should_proxy' => true,
+				'media'        => array(
+					array(
+						'guid' => wp_json_encode(
+							array(
+								'url'  => self::IMAGE_URL,
+								'name' => $this->image_name,
+							),
+							JSON_UNESCAPED_SLASHES
+						),
+					),
+				),
+			)
+		);
+
+		$data = $this->server->dispatch( $request )->get_data();
+
+		$wp_filesystem = $original_filesystem; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		remove_filter( 'pre_http_request', $mock_response );
+
+		$left_behind = array_diff( glob( get_temp_dir() . '*.tmp' ), $temp_files );
+		foreach ( $left_behind as $file ) {
+			unlink( $file );
+		}
+
+		$this->assertWPError( $data[0] );
+		$this->assertSame( $error_code, $data[0]->get_error_code() );
+		$this->assertSame( array(), $left_behind );
+	}
+
+	/**
+	 * Proxy responses that end in a failed import.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_failed_proxy_responses() {
+		return array(
+			'request fails'    => array( new WP_Error( 'http_request_failed', 'Timed out.' ), 'http_request_failed' ),
+			'file write fails' => array(
+				array(
+					'headers'  => array(),
+					'body'     => 'image data',
+					'response' => array(
+						'code'    => 200,
+						'message' => 'OK',
+					),
+				),
+				'rest_upload_error',
+			),
+		);
+	}
+
+	/**
 	 * Tests connection response for Google Photos.
 	 */
 	public function test_connection_google_photos() {

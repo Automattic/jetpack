@@ -468,6 +468,7 @@ class WPCOM_REST_API_V2_Endpoint_External_Media extends WP_REST_Controller {
 				);
 
 				if ( is_wp_error( $response ) ) {
+					wp_delete_file( $download_url );
 					$responses[] = $response;
 					continue;
 				}
@@ -475,6 +476,7 @@ class WPCOM_REST_API_V2_Endpoint_External_Media extends WP_REST_Controller {
 				$written       = $wp_filesystem->put_contents( $download_url, wp_remote_retrieve_body( $response ) );
 
 				if ( false === $written ) {
+					wp_delete_file( $download_url );
 					$responses[] = new WP_Error(
 						'rest_upload_error',
 						__( 'Could not download media file.', 'jetpack' ),
