@@ -1122,6 +1122,34 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_floating_button_rules_save_usable_taxonomies_only() {
+		$user = $this->create_and_get_user( 'administrator' );
+		wp_set_current_user( $user->ID );
+		Jetpack::update_active_modules( array( 'subscriptions' ) );
+		$terms = array(
+			array(
+				'taxonomy' => 'category',
+				'mode'     => 'include',
+				'ids'      => array( 1 ),
+			),
+		);
+
+		$response = $this->create_and_get_request( 'settings', array( 'jetpack_subscribe_floating_button_rules' => array( 'terms' => $terms ) ), 'POST' );
+		$this->assertResponseStatus( 200, $response );
+		$this->assertSame( array( 'terms' => $terms ), get_option( 'jetpack_subscribe_floating_button_rules' ) );
+
+		$nav_menu_terms = array(
+			array(
+				'taxonomy' => 'nav_menu',
+				'mode'     => 'include',
+				'ids'      => array( 1 ),
+			),
+		);
+		$response       = $this->create_and_get_request( 'settings', array( 'jetpack_subscribe_floating_button_rules' => array( 'terms' => $nav_menu_terms ) ), 'POST' );
+		$this->assertResponseStatus( 400, $response );
+		$this->assertSame( array( 'terms' => $terms ), get_option( 'jetpack_subscribe_floating_button_rules' ) );
+	}
+
 	public function test_saving_the_button_style_keeps_the_sharing_label_backslashes() {
 		$user = $this->create_and_get_user( 'administrator' );
 		wp_set_current_user( $user->ID );
