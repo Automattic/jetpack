@@ -3,7 +3,7 @@
  */
 import analytics from '@automattic/jetpack-analytics';
 import { getSiteType } from '@automattic/jetpack-script-data';
-import { Disabled, Spinner } from '@wordpress/components';
+import { Disabled } from '@wordpress/components';
 import { useDispatch } from '@wordpress/data';
 import {
 	createInterpolateElement,
@@ -15,13 +15,14 @@ import {
 } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
-import { Notice, Stack } from '@wordpress/ui';
+import { Notice, Spinner, Stack } from '@wordpress/ui';
 /**
  * Internal dependencies
  */
 import { discardedThroughShell } from '../../_inc/hooks/use-admin-shell-leave-guard';
 import { getLinkedSectionId, scrollToSection } from './anchors';
 import { fetchSettings, updateSettings } from './api';
+import { CategoriesProvider } from './categories-context';
 import { getNewsletterScriptData } from './script-data';
 import {
 	EmailContentSection,
@@ -660,7 +661,7 @@ export function NewsletterSettingsBody( {
 	}
 
 	return (
-		<>
+		<CategoriesProvider>
 			{ ! hasConnectedOwner && (
 				<div className="newsletter-settings-connect-notice">
 					<Notice.Root intent="warning">
@@ -855,6 +856,6 @@ export function NewsletterSettingsBody( {
 					) }
 				</Stack>
 			</Disabled>
-		</>
+		</CategoriesProvider>
 	);
 }

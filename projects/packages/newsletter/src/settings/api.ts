@@ -122,6 +122,7 @@ async function updateSettingsViaWpcomApi(
 export interface Category {
 	id: number;
 	name: string;
+	parent?: number;
 }
 
 /**
@@ -155,11 +156,11 @@ async function fetchCategoriesViaWpcomApi( blogId: number ): Promise< Category[]
 		const result = ( await apiFetch( {
 			path: `/rest/v1.1/sites/${ blogId }/taxonomies/category/terms?page=${ page }&number=100`,
 			method: 'GET',
-		} ) ) as { terms?: Array< { ID: number; name: string } >; found?: number };
+		} ) ) as { terms?: Array< { ID: number; name: string; parent: number } >; found?: number };
 
 		const terms = result.terms || [];
 		// WordPress.com API returns ID (uppercase), normalize to id (lowercase)
-		allCategories.push( ...terms.map( term => ( { id: term.ID, name: term.name } ) ) );
+		allCategories.push( ...terms.map( ( { ID, name, parent } ) => ( { id: ID, name, parent } ) ) );
 
 		// Check if there are more pages
 		const found = result.found || 0;
@@ -189,7 +190,7 @@ async function fetchCategoriesViaWpApi(): Promise< Category[] > {
 		} ) ) as Response;
 
 		const categories: Category[] = await result.json();
-		allCategories.push( ...categories.map( cat => ( { id: cat.id, name: cat.name } ) ) );
+		allCategories.push( ...categories.map( ( { id, name, parent } ) => ( { id, name, parent } ) ) );
 
 		// Check if there are more pages
 		const totalPages = parseInt( result.headers.get( 'X-WP-TotalPages' ) || '1', 10 );
