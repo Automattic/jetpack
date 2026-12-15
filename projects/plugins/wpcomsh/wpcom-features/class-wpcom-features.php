@@ -49,6 +49,12 @@ class WPCOM_Features {
 	public const STICKER_STATS_AI_TAB_BETA = 'stats-ai-tab-beta';
 
 	/**
+	 * Sticker opting a site out of the AI tab in Jetpack Stats. Jetpack hides the tab when it sees
+	 * the feature this grants, whatever else turns the tab on.
+	 */
+	public const STICKER_STATS_AI_TAB_DISABLED = 'stats-ai-tab-disabled';
+
+	/**
 	 * First blog ID guaranteed to carry `gating-business-q1` from creation, after the universal
 	 * creation hook was deployed. Using blog ID since we can't get
 	 * the blog creation date on WPCloud sites.
@@ -557,6 +563,7 @@ class WPCOM_Features {
 	public const SSH                               = 'ssh';
 	public const STAGING_SITES                     = 'staging-sites';
 	public const STATS_AI_TAB                      = 'stats-ai-tab';
+	public const STATS_AI_TAB_OPT_OUT              = 'stats-ai-tab-opt-out';
 	public const STATS_BASIC_TEMP                  = 'stats-basic';
 	public const STATS_COMMERCIAL                  = 'stats-commercial';
 	public const STATS_FREE                        = 'stats-free';
@@ -1540,6 +1547,14 @@ class WPCOM_Features {
 		self::STATS_AI_TAB                      => array(
 			array(
 				'required_sticker' => self::STICKER_STATS_AI_TAB_BETA,
+				self::JETPACK_ALL_SITES,
+				self::WPCOM_ALL_SITES,
+			),
+		),
+		// Opts a site out of the AI tab in Jetpack Stats. A feature of its own, since a sticker can grant a feature but not take one away.
+		self::STATS_AI_TAB_OPT_OUT              => array(
+			array(
+				'required_sticker' => self::STICKER_STATS_AI_TAB_DISABLED,
 				self::JETPACK_ALL_SITES,
 				self::WPCOM_ALL_SITES,
 			),

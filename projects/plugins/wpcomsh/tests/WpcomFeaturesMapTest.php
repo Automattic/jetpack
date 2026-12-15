@@ -280,32 +280,39 @@ class WpcomFeaturesMapTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Catches a map entry that grants the AI tab beta to a plan or a site type without the sticker.
+	 * Catches a map entry that grants an AI tab feature to a plan or a site type without its sticker.
 	 *
 	 * @dataProvider stats_ai_tab_site_provider
 	 * @param string $site_type 'jetpack' or 'wpcom'.
 	 * @param string $slug      Plan purchased on the site.
+	 * @param string $which     'beta' or 'opt-out'.
 	 */
 	#[DataProvider( 'stats_ai_tab_site_provider' )]
-	public function test_stats_ai_tab_needs_the_beta_sticker( $site_type, $slug ) {
+	public function test_stats_ai_tab_features_need_their_sticker( $site_type, $slug, $which = 'beta' ) {
+		list( $feature, $sticker ) = 'opt-out' === $which
+			? array( WPCOM_Features::STATS_AI_TAB_OPT_OUT, WPCOM_Features::STICKER_STATS_AI_TAB_DISABLED )
+			: array( WPCOM_Features::STATS_AI_TAB, WPCOM_Features::STICKER_STATS_AI_TAB_BETA );
+
 		$purchases = array( $this->purchase( $slug ) );
 		WPCOM_Features::add_free_plan_purchase( $purchases, $site_type, '2026-01-01 00:00:00' );
 
-		$this->assertFalse( WPCOM_Features::has_feature( WPCOM_Features::STATS_AI_TAB, $purchases, $site_type ) );
+		$this->assertFalse( WPCOM_Features::has_feature( $feature, $purchases, $site_type ) );
 
-		$this->add_sticker( WPCOM_Features::STICKER_STATS_AI_TAB_BETA );
-		$this->assertTrue( WPCOM_Features::has_feature( WPCOM_Features::STATS_AI_TAB, $purchases, $site_type ) );
+		$this->add_sticker( $sticker );
+		$this->assertTrue( WPCOM_Features::has_feature( $feature, $purchases, $site_type ) );
 	}
 
 	/**
-	 * Sites checked against the AI tab beta sticker.
+	 * Sites checked against the AI tab stickers.
 	 *
 	 * @return array
 	 */
 	public static function stats_ai_tab_site_provider() {
 		return array(
-			'jetpack site, complete' => array( 'jetpack', 'jetpack_complete' ),
-			'simple site, commerce'  => array( 'wpcom', 'ecommerce-bundle' ),
+			'jetpack site, complete'          => array( 'jetpack', 'jetpack_complete' ),
+			'simple site, commerce'           => array( 'wpcom', 'ecommerce-bundle' ),
+			'jetpack site, complete, opt-out' => array( 'jetpack', 'jetpack_complete', 'opt-out' ),
+			'simple site, commerce, opt-out'  => array( 'wpcom', 'ecommerce-bundle', 'opt-out' ),
 		);
 	}
 
