@@ -17,8 +17,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
-require_once __DIR__ . '/../../extensions/blocks/subscriptions/constants.php';
-
 /**
  * Stores paywall rules in one site option and finds the strictest rule covering a post.
  */
@@ -165,6 +163,12 @@ class Jetpack_Memberships_Paywall_Rules {
 	 * @param string    $key     Meta key.
 	 */
 	public static function on_access_meta_change( $meta_id, $post_id, $key ) {
+		if ( ! str_starts_with( $key, '_jetpack_newsletter_' ) ) {
+			return;
+		}
+
+		require_once __DIR__ . '/../../extensions/blocks/subscriptions/constants.php';
+
 		if ( ! in_array( $key, array( META_NAME_FOR_POST_ACCESS_SET_BY_HAND, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, META_NAME_FOR_POST_TIER_ID_SETTINGS ), true ) ) {
 			return;
 		}
