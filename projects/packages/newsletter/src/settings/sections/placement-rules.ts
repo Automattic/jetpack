@@ -11,7 +11,7 @@ export type TermMode = 'include' | 'exclude';
 export type TermRule = { taxonomy: string; mode: TermMode; ids: number[] };
 
 /** Groups of rules; each form takes some of them, matching Subscribe_Form_Rules::GROUPS. */
-export type RuleGroup = 'timing' | 'dismiss' | 'where';
+export type RuleGroup = 'timing' | 'dismiss' | 'where' | 'other_pages';
 
 /** A form's rules as saved, holding only the fields of its groups. Null switches a trigger off. */
 export type SubscribeFormRules = {
@@ -19,6 +19,7 @@ export type SubscribeFormRules = {
 	scroll?: number | null;
 	dismiss_wait?: DismissWait;
 	terms?: TermRule[];
+	show_on_other_pages?: boolean;
 };
 
 /** The dialog's values, where an empty box switches that trigger off. */
@@ -27,6 +28,7 @@ export type RulesDraft = {
 	scroll: string;
 	dismissWait: DismissWait;
 	terms: TermRule[];
+	showOnOtherPages: boolean;
 };
 
 export type RulesPlacement = 'overlay' | 'modal' | 'floating_button';
@@ -34,7 +36,7 @@ export type RulesPlacement = 'overlay' | 'modal' | 'floating_button';
 export const RULE_GROUPS: Record< RulesPlacement, RuleGroup[] > = {
 	overlay: [ 'timing', 'dismiss' ],
 	modal: [ 'timing', 'dismiss', 'where' ],
-	floating_button: [ 'where' ],
+	floating_button: [ 'where', 'other_pages' ],
 };
 
 /** Today's fixed behaviour, for settings saved before the rules existed. */
@@ -46,7 +48,7 @@ export const DEFAULT_RULES: Record< RulesPlacement, SubscribeFormRules > = {
 		dismiss_wait: 'day',
 		terms: [],
 	},
-	floating_button: { terms: [] },
+	floating_button: { terms: [], show_on_other_pages: false },
 };
 
 /** The waits each form offers; must match Subscribe_Form_Rules::get_dismiss_waits(). */
@@ -112,6 +114,9 @@ const toBox = ( value: number | null | undefined ): string =>
 const fromBox = ( value: string ): number | null =>
 	'' === value.trim() ? null : Number( value.trim() );
 
+export const hasIncludedTerms = ( terms: TermRule[] ) =>
+	terms.some( rule => rule.mode === 'include' && rule.ids.length > 0 );
+
 /**
  * Turn saved rules into the dialog's values. Fields of groups the form lacks get neutral values.
  *
@@ -119,11 +124,14 @@ const fromBox = ( value: string ): number | null =>
  * @return The dialog's values.
  */
 export function toDraft( rules: SubscribeFormRules ): RulesDraft {
+	const terms = rules.terms ?? [];
 	return {
 		seconds: toBox( rules.delay ),
 		scroll: toBox( rules.scroll ),
 		dismissWait: rules.dismiss_wait ?? 'session',
-		terms: rules.terms ?? [],
+		terms,
+		// New Include rules start checked, but saved ones must keep their original targeting.
+		showOnOtherPages: hasIncludedTerms( terms ) ? ( rules.show_on_other_pages ?? false ) : true,
 	};
 }
 
@@ -142,6 +150,8 @@ export function fromDraft( draft: RulesDraft, groups: RuleGroup[] ): SubscribeFo
 		} ),
 		...( groups.includes( 'dismiss' ) && { dismiss_wait: draft.dismissWait } ),
 		...( groups.includes( 'where' ) && { terms: draft.terms } ),
+		...( groups.includes( 'other_pages' ) &&
+			hasIncludedTerms( draft.terms ) && { show_on_other_pages: draft.showOnOtherPages } ),
 	};
 }
 

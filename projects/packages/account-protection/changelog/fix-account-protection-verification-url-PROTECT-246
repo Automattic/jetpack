@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Fix the login verification page not being found when the WordPress Address and Site Address are different.
