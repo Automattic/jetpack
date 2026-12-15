@@ -134,7 +134,7 @@ class Contact_Form_Block_Test extends BaseTestCase {
 			)
 		);
 
-		$this->assertNotSame( '<div>rendered by someone else</div>', $rendered, 'The ref path should have rendered the form' );
+		$this->assertNotSame( '<div>rendered by someone else</div>', $rendered, 'The ref path should short-circuit on the frontend' );
 		// gutenblock_render_form() ran as part of the ref path and removed the filter.
 		$this->assertSame( 'a', apply_filters( 'jetpack_button_default_element', 'a' ) );
 	}
