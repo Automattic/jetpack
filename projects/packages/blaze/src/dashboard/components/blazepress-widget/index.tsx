@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BlankCanvas } from '../../compat/components/blank-canvas';
 import { useGridiconsSprite } from '../../compat/gridicons';
 import { useRouteModal } from '../../compat/route-modal';
-import page from '../../compat/router';
+import page, { getRouteState } from '../../compat/router';
 import {
 	useDispatch,
 	useSelector,
@@ -42,7 +42,8 @@ export type BlazePressPromotionProps = {
  *
  */
 export function goToOriginalEndpoint() {
-	const { pathname } = window.location;
+	// The route lives in the hashbang, not in window.location.pathname.
+	const { pathname } = getRouteState();
 	const index = pathname.indexOf( '/promote/' );
 	page( index < 0 ? pathname : pathname.replace( /\/promote\/.*?\//, '/' ) );
 }
