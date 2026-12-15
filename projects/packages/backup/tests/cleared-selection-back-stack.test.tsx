@@ -179,6 +179,9 @@ beforeEach( () => {
 	mockApiFetch.mockReset();
 	mockEndpoints();
 
+	// jsdom has no scrollTo; admin-ui Page scrolls the region into view on mount.
+	jest.spyOn( window, 'scrollTo' ).mockImplementation();
+
 	window.JP_CONNECTION_INITIAL_STATE = {
 		...window.JP_CONNECTION_INITIAL_STATE,
 		connectionStatus: CONNECTED,

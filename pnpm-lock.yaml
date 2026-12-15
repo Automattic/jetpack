@@ -2263,8 +2263,8 @@ importers:
         specifier: 7.29.16
         version: 7.29.16
       '@tanstack/react-router':
-        specifier: ^1.167.1
-        version: 1.167.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        specifier: ^1.171.0
+        version: 1.171.0(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2
@@ -3004,7 +3004,7 @@ importers:
         version: 7.29.16
       '@tanstack/react-router':
         specifier: ^1.139.12
-        version: 1.167.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 1.171.0(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2
