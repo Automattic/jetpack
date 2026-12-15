@@ -337,8 +337,55 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 			'only a category and a tag, has just one'   => array( $news_featured, 'news', false ),
 			'except a category and a tag, has just one' => array( $except_both, 'tagged', false ),
 			'a taxonomy no longer registered'           => array( array( 'gone' => array( 'include', array( 'news' ) ) ), 'tagged', true ),
-			'only a deleted category'                   => array( array( 'category' => array( 'include', array( 'deleted' ) ) ), 'tagged', true ),
+			'empty selection'                           => array( array( 'category' => array( 'include', array() ) ), 'tagged', true ),
+			'only a deleted category'                   => array( array( 'category' => array( 'include', array( 'deleted' ) ) ), 'tagged', false ),
+			'except a deleted category'                 => array( array( 'category' => array( 'exclude', array( 'deleted' ) ) ), 'tagged', true ),
+			'a surviving category covers children'      => array( array( 'category' => array( 'include', array( 'deleted', 'news' ) ) ), 'news-local', true ),
+			'outside the surviving category'            => array( array( 'category' => array( 'include', array( 'deleted', 'news' ) ) ), 'tagged', false ),
+			'matching tag and deleted category'         => array( array( 'category' => array( 'include', array( 'deleted' ) ) ) + $news_featured, 'tagged', false ),
 		);
+	}
+
+	/**
+	 * @dataProvider provide_forms_with_term_rules
+	 *
+	 * @param string $form Form key.
+	 */
+	#[DataProvider( 'provide_forms_with_term_rules' )]
+	public function test_deleting_the_last_included_tag_matches_no_posts_until_cleared( $form ) {
+		$tag    = self::factory()->tag->create( array( 'slug' => 'featured' ) );
+		$tagged = self::factory()->post->create( array( 'tags_input' => array( 'featured' ) ) );
+		$other  = self::factory()->post->create( array( 'tags_input' => array( 'other' ) ) );
+		$option = Subscribe_Form_Rules::get_option_name( $form );
+		$terms  = array(
+			array(
+				'taxonomy' => 'post_tag',
+				'mode'     => 'include',
+				'ids'      => array( $tag ),
+			),
+		);
+		update_option( $option, Subscribe_Form_Rules::sanitize( $form, array( 'terms' => $terms ) ) );
+		$this->go_to( get_permalink( $tagged ) );
+		$this->assertTrue( Subscribe_Form_Rules::shows_on_current_page( $form ) );
+		$this->go_to( get_permalink( $other ) );
+		$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( $form ) );
+
+		wp_delete_term( $tag, 'post_tag' );
+		$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( $form ) );
+		$this->go_to( get_permalink( $tagged ) );
+		$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( $form ) );
+
+		$rules = Subscribe_Form_Rules::get_saved( $form );
+		update_option( $option, Subscribe_Form_Rules::sanitize( $form, $rules ) );
+		$this->assertSame( $terms, Subscribe_Form_Rules::get_saved( $form )['terms'] );
+		$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( $form ) );
+
+		update_option( $option, Subscribe_Form_Rules::sanitize( $form, array( 'terms' => array() ) ) );
+		$this->assertTrue( Subscribe_Form_Rules::shows_on_current_page( $form ) );
+	}
+
+	public static function provide_forms_with_term_rules() {
+		return array( array( 'modal' ), array( 'floating_button' ) );
 	}
 
 	public function test_the_floating_button_leaves_excluded_posts_only_on_the_plan() {

@@ -252,13 +252,21 @@ async function createCategoryViaWpApi( name: string ): Promise< Category > {
  * @param {object}   query        - What to fetch.
  * @param {string}   query.search - Text the term names contain.
  * @param {number[]} query.ids    - Term IDs.
- * @return {Promise<Category[]>} Matching terms, at most 100.
+ * @return {Promise<Category[]>} Matching terms.
  */
 export async function fetchTerms(
 	restBase: string,
 	query: { search?: string; ids?: number[] } = {}
 ): Promise< Category[] > {
-	const params = new URLSearchParams( { per_page: '100', _fields: 'id,name' } );
+	const limit = 100;
+	if ( query.ids && query.ids.length > limit ) {
+		const requests = [];
+		for ( let i = 0; i < query.ids.length; i += limit ) {
+			requests.push( fetchTerms( restBase, { ...query, ids: query.ids.slice( i, i + limit ) } ) );
+		}
+		return ( await Promise.all( requests ) ).flat();
+	}
+	const params = new URLSearchParams( { per_page: String( limit ), _fields: 'id,name' } );
 	if ( query.search ) {
 		params.set( 'search', query.search );
 	}

@@ -3,7 +3,7 @@
  * On plans without rules it is read-only with an upgrade note.
  */
 import { getSiteData } from '@automattic/jetpack-script-data';
-import { useCallback, useState } from '@wordpress/element';
+import { useCallback, useMemo, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Button, Dialog, InputControl, Notice, SelectControl, Stack } from '@wordpress/ui';
 import {
@@ -18,7 +18,8 @@ import {
 	type DismissWait,
 	type RulesPlacement,
 	type SubscribeFormRules,
-	type TermMode,
+	type TermRuleChange,
+	type TermLookup,
 } from './placement-rules';
 import TermRulesField from './term-rules-field';
 import type { RuleTaxonomy } from '../api';
@@ -140,10 +141,28 @@ export default function PlacementRulesDialog( {
 	onUpgradeClick,
 	readOnly = false,
 }: Props ): JSX.Element {
-	const [ draft, setDraft ] = useState( () => toDraft( rules ) );
+	const [ draft, setDraft ] = useState( () => toDraft( rules, taxonomies ) );
+	const [ lookups, setLookups ] = useState( () => new Map< string, TermLookup >() );
 	const copy = COPY[ placement ];
 	const groups = RULE_GROUPS[ placement ];
 	const error = getDraftError( draft, groups );
+	const terms = useMemo( () => {
+		const result = [];
+		for ( const rule of draft.terms ) {
+			const lookup = lookups.get( rule.taxonomy );
+			// Keep hidden rules and failed lookups unchanged. Pending lookups cannot confirm a match.
+			if ( lookup === null || ! taxonomies.some( taxonomy => taxonomy.slug === rule.taxonomy ) ) {
+				result.push( rule );
+				continue;
+			}
+			const ids = rule.ids.filter( id => lookup?.has( id ) );
+			if ( ! ids.length ) {
+				return null;
+			}
+			result.push( { ...rule, ids } );
+		}
+		return result;
+	}, [ draft.terms, lookups, taxonomies ] );
 
 	const handleOpenChange = useCallback(
 		( open: boolean ) => {
@@ -153,10 +172,11 @@ export default function PlacementRulesDialog( {
 		},
 		[ onClose ]
 	);
-	const handleSave = useCallback(
-		() => onSave( fromDraft( draft, groups ) ),
-		[ draft, groups, onSave ]
-	);
+	const handleSave = useCallback( () => {
+		if ( terms ) {
+			onSave( fromDraft( { ...draft, terms }, groups ) );
+		}
+	}, [ draft, groups, terms, onSave ] );
 	const handleUpgradeClick = useCallback( () => {
 		onUpgradeClick?.();
 		openPlans();
@@ -176,13 +196,16 @@ export default function PlacementRulesDialog( {
 	);
 
 	const handleTermsChange = useCallback(
-		( taxonomy: string, patch: { mode?: TermMode; ids?: number[] } ) =>
+		( taxonomy: string, patch: TermRuleChange ) =>
 			setDraft( current => ( {
 				...current,
 				terms: setTermRule( current.terms, taxonomy, patch ),
 			} ) ),
 		[]
 	);
+	const handleLookup = useCallback( ( taxonomy: string, lookup: TermLookup ) => {
+		setLookups( current => new Map( current ).set( taxonomy, lookup ) );
+	}, [] );
 
 	const dismissWaitItems = DISMISS_WAIT_ITEMS.filter( item =>
 		DISMISS_WAITS[ placement ].includes( item.value )
@@ -264,10 +287,11 @@ export default function PlacementRulesDialog( {
 											<TermRulesField
 												key={ taxonomy.slug }
 												taxonomy={ taxonomy }
-												mode={ rule.mode }
-												ids={ rule.ids }
+												mode={ rule?.mode ?? 'all' }
+												ids={ rule?.ids ?? [] }
 												readOnly={ readOnly }
 												onChange={ handleTermsChange }
+												onLookup={ handleLookup }
 											/>
 										);
 									} ) }
@@ -296,7 +320,7 @@ export default function PlacementRulesDialog( {
 							<Button variant="outline" onClick={ onClose }>
 								{ __( 'Cancel', 'jetpack-newsletter' ) }
 							</Button>
-							<Button onClick={ handleSave } disabled={ null !== error }>
+							<Button onClick={ handleSave } disabled={ null !== error || ! terms }>
 								{ __( 'Save rules', 'jetpack-newsletter' ) }
 							</Button>
 						</>

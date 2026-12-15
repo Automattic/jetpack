@@ -6,6 +6,8 @@
 export type DismissWait = 'session' | 'day' | 'week' | 'month' | 'forever';
 
 export type TermMode = 'include' | 'exclude';
+export type TermLookup = ReadonlyMap< number, unknown > | null | undefined;
+export type TermRuleChange = { mode?: TermMode | 'all'; ids?: number[] };
 
 /** Limits a form to posts with one of the terms (`include`), or keeps it off them (`exclude`). */
 export type TermRule = { taxonomy: string; mode: TermMode; ids: number[] };
@@ -115,15 +117,20 @@ const fromBox = ( value: string ): number | null =>
 /**
  * Turn saved rules into the dialog's values. Fields of groups the form lacks get neutral values.
  *
- * @param rules - Saved rules.
+ * @param rules      - Saved rules.
+ * @param taxonomies - Taxonomies shown in the dialog.
  * @return The dialog's values.
  */
-export function toDraft( rules: SubscribeFormRules ): RulesDraft {
+export function toDraft( rules: SubscribeFormRules, taxonomies?: { slug: string }[] ): RulesDraft {
 	return {
 		seconds: toBox( rules.delay ),
 		scroll: toBox( rules.scroll ),
 		dismissWait: rules.dismiss_wait ?? 'session',
-		terms: rules.terms ?? [],
+		// An empty saved selection means All. Keep rules the dialog cannot edit intact.
+		terms: ( rules.terms ?? [] ).filter(
+			rule =>
+				rule.ids.length || ( taxonomies && ! taxonomies.some( t => t.slug === rule.taxonomy ) )
+		),
 	};
 }
 
@@ -172,14 +179,14 @@ export function getDraftError(
 }
 
 /**
- * A taxonomy's rule, or one that sets no limit when there is none.
+ * A taxonomy's rule, if the creator chose Include or Exclude.
  *
  * @param terms    - Term rules.
  * @param taxonomy - Taxonomy name, e.g. `category`.
  * @return The rule.
  */
-export function getTermRule( terms: TermRule[], taxonomy: string ): TermRule {
-	return terms.find( rule => rule.taxonomy === taxonomy ) ?? { taxonomy, mode: 'include', ids: [] };
+export function getTermRule( terms: TermRule[], taxonomy: string ): TermRule | undefined {
+	return terms.find( rule => rule.taxonomy === taxonomy );
 }
 
 /**
@@ -193,10 +200,18 @@ export function getTermRule( terms: TermRule[], taxonomy: string ): TermRule {
 export function setTermRule(
 	terms: TermRule[],
 	taxonomy: string,
-	patch: Partial< Pick< TermRule, 'mode' | 'ids' > >
+	patch: TermRuleChange
 ): TermRule[] {
-	const rule = { ...getTermRule( terms, taxonomy ), ...patch };
-	return terms.some( current => current.taxonomy === taxonomy )
+	if ( patch.mode === 'all' ) {
+		return terms.filter( rule => rule.taxonomy !== taxonomy );
+	}
+	const previous = getTermRule( terms, taxonomy );
+	const rule = {
+		taxonomy,
+		mode: patch.mode ?? previous?.mode ?? 'include',
+		ids: patch.ids ?? previous?.ids ?? [],
+	};
+	return previous
 		? terms.map( current => ( current.taxonomy === taxonomy ? rule : current ) )
 		: [ ...terms, rule ];
 }
