@@ -522,6 +522,7 @@ function do_create_backport_PR {
 		if version_compare "$VERSION" "$stable"; then
 			sed -i.bak -e "s/^Stable tag: .*/Stable tag: $VERSION/" "$readme"
 			rm -f "$readme.bak"
+			tools/plugin-changelog-to-readme.sh -v "$VERSION" "$PLUGIN"
 		fi
 	fi
 
