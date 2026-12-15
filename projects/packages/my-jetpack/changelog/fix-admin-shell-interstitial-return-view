@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Admin shell: Record a product page view when the shell shows a product page again.

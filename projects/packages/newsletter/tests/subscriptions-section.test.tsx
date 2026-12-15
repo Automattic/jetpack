@@ -1,3 +1,4 @@
+/* eslint-disable testing-library/prefer-user-event -- user-event is not a dependency of this package. */
 /**
  * Tests for the Subscriptions section.
  *
@@ -60,17 +61,20 @@ jest.mock( '@wordpress/ui', () => ( {
 		href,
 		openInNewTab,
 		onClick,
+		'data-placement': placement,
 	}: {
 		children: React.ReactNode;
 		href?: string;
 		openInNewTab?: boolean;
 		onClick?: () => void;
+		'data-placement'?: string;
 	} ) => (
 		<a
 			href={ href }
 			target={ openInNewTab ? '_blank' : undefined }
 			rel="noreferrer"
 			onClick={ onClick }
+			data-placement={ placement }
 		>
 			{ children }
 		</a>
@@ -179,6 +183,19 @@ jest.mock( '../src/settings/script-data', () => ( {
 	} ) ),
 } ) );
 
+// Stand-in for the dialog: one button that saves the rules it was opened with.
+jest.mock( '../src/settings/sections/placement-rules-dialog', () => ( {
+	__esModule: true,
+	default: ( { rules, onSave }: { rules: object; onSave: ( rules: object ) => void } ) => (
+		// eslint-disable-next-line react/jsx-no-bind -- Test stub.
+		<button onClick={ () => onSave( rules ) }>Save rules</button>
+	),
+} ) );
+
+jest.mock( '../src/settings/sections/term-rules-field', () => ( {
+	useRuleTaxonomies: () => [],
+} ) );
+
 import analytics from '@automattic/jetpack-analytics';
 import { isSimpleSite, isWoASite } from '@automattic/jetpack-script-data';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -223,6 +240,7 @@ function renderSection(
 			data={ data }
 			savedData={ savedData }
 			onChange={ jest.fn() }
+			onSaveRules={ jest.fn() }
 			onSave={ jest.fn() }
 			isSaving={ false }
 			hasChanges={ false }
@@ -381,7 +399,7 @@ describe( 'SubscriptionsSection — Action Bar toggle', () => {
 		const onChange = jest.fn();
 		renderSection( { data: buildData( { wpcom_hide_action_bar: false } ), onChange } );
 		// user-event is not a dependency of this package.
-		// eslint-disable-next-line testing-library/prefer-user-event
+
 		fireEvent.click( screen.getByRole( 'checkbox', { name: LABEL } ) );
 		expect( onChange ).toHaveBeenCalledWith( { wpcom_hide_action_bar: true } );
 	} );
@@ -391,7 +409,7 @@ describe( 'SubscriptionsSection — Action Bar toggle', () => {
 		const onChange = jest.fn();
 		renderSection( { data: buildData( { wpcom_hide_action_bar: true } ), onChange } );
 		// user-event is not a dependency of this package.
-		// eslint-disable-next-line testing-library/prefer-user-event
+
 		fireEvent.click( screen.getByRole( 'checkbox', { name: LABEL } ) );
 		expect( onChange ).toHaveBeenCalledWith( { wpcom_hide_action_bar: false } );
 	} );
@@ -470,9 +488,62 @@ describe( 'SubscriptionsSection — Post-comment subscribe modal toggle', () => 
 			data: buildData( { comments: true, jetpack_verbum_subscription_modal: initial } ),
 			onChange,
 		} );
-		// user-event is not a dependency of this package.
-		// eslint-disable-next-line testing-library/prefer-user-event
 		fireEvent.click( screen.getByRole( 'checkbox', { name: LABEL } ) );
 		expect( onChange ).toHaveBeenCalledWith( { jetpack_verbum_subscription_modal: next } );
+	} );
+} );
+
+describe( 'SubscriptionsSection — Edit rules', () => {
+	const overlayRules = { delay: null, scroll: 50, dismiss_wait: 'day' };
+	const modalRules = { delay: 30, scroll: null, dismiss_wait: 'week', terms: [] };
+	const floatingButtonRules = { terms: [ { taxonomy: 'category', mode: 'exclude', ids: [ 3 ] } ] };
+	const data = buildData( {
+		[ OVERLAY_KEY ]: true,
+		jetpack_subscribe_overlay_rules: overlayRules,
+		sm_enabled: true,
+		jetpack_subscribe_modal_rules: modalRules,
+		jetpack_subscribe_floating_button_enabled: true,
+		jetpack_subscribe_floating_button_rules: floatingButtonRules,
+	} as Partial< NewsletterSettings > );
+
+	beforeEach( () => {
+		jest.mocked( getNewsletterScriptData ).mockReturnValue( {
+			formRulesEnabled: true,
+		} as ReturnType< typeof getNewsletterScriptData > );
+	} );
+
+	afterEach( () => {
+		jest.mocked( getNewsletterScriptData ).mockReturnValue( {
+			isBlockTheme: true,
+			themeStylesheet: 'twentytwentyfive',
+			isSubscriptionSiteEditSupported: true,
+		} as ReturnType< typeof getNewsletterScriptData > );
+	} );
+
+	it( 'hides the link while the newsletter-form-rules flag is off', () => {
+		jest.mocked( getNewsletterScriptData ).mockReturnValue( {
+			formRulesEnabled: false,
+		} as ReturnType< typeof getNewsletterScriptData > );
+		renderSection( { data } );
+
+		expect( screen.queryByRole( 'link', { name: 'Edit rules' } ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		[ 'overlay', { jetpack_subscribe_overlay_rules: overlayRules } ],
+		[ 'modal', { jetpack_subscribe_modal_rules: modalRules } ],
+		[ 'floating_button', { jetpack_subscribe_floating_button_rules: floatingButtonRules } ],
+	] )( 'saves the %s rules through onSaveRules, not as a staged change', ( placement, saved ) => {
+		const onChange = jest.fn();
+		const onSaveRules = jest.fn();
+		const { container } = renderSection( { data, onChange, onSaveRules } );
+
+		expect( screen.getAllByRole( 'link', { name: 'Edit rules' } ) ).toHaveLength( 3 );
+		// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- The links share a name.
+		fireEvent.click( container.querySelector( `[data-placement="${ placement }"]` ) as Element );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save rules' } ) );
+
+		expect( onSaveRules ).toHaveBeenCalledWith( saved );
+		expect( onChange ).not.toHaveBeenCalled();
 	} );
 } );
