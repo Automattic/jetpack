@@ -22,4 +22,41 @@ class FatalErrorEmailTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'signature=', $message );
 		$this->assertMatchesRegularExpression( '#https://my\.wordpress\.com/sites/[^/"\s]+/critical-error#', $message );
 	}
+
+	/**
+	 * The email names the wp-admin screen that crashed, and nothing else from the request.
+	 *
+	 * @dataProvider provide_requests
+	 *
+	 * @param string $request_uri Request that crashed.
+	 * @param string $expected    Screen named in the email, or '' for none.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'provide_requests' )]
+	public function test_email_names_the_admin_screen_that_crashed( $request_uri, $expected ) {
+		$_SERVER['REQUEST_URI'] = $request_uri;
+		parse_str( (string) wp_parse_url( $request_uri, PHP_URL_QUERY ), $_GET );
+
+		$message = wpcomsh_fatal_build_email_message( home_url( '/' ), '', null );
+
+		preg_match( '#<code>(.*?)</code>#', $message, $matches );
+		$this->assertSame( $expected, $matches[1] ?? '' );
+		$this->assertStringNotContainsString( 'SECRET', $message );
+	}
+
+	/**
+	 * Requests that crashed, and the screen the email should name.
+	 *
+	 * @return array
+	 */
+	public static function provide_requests() {
+		return array(
+			'core screen'         => array( '/wp-admin/edit.php?post_type=page&_wpnonce=SECRET', '/wp-admin/edit.php' ),
+			'plugin screen'       => array( '/wp-admin/admin.php?page=wc-settings&token=SECRET', '/wp-admin/admin.php?page=wc-settings' ),
+			'free text in page'   => array( '/wp-admin/admin.php?page=Call%20us%20now', '/wp-admin/admin.php' ),
+			'file path in page'   => array( '/wp-admin/admin.php?page=my-plugin/admin_page.php', '/wp-admin/admin.php?page=my-plugin/admin_page.php' ),
+			'admin-post.php'      => array( '/wp-admin/admin-post.php?page=x&token=SECRET', '' ),
+			'admin-ajax.php'      => array( '/wp-admin/admin-ajax.php?page=x&token=SECRET', '' ),
+			'signed REST request' => array( '/?rest_route=%2Fwpcom%2Fv2%2Fadmin-menu&page=x&signature=SECRET', '' ),
+		);
+	}
 }
