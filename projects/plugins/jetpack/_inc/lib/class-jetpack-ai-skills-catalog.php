@@ -88,13 +88,7 @@ class Jetpack_AI_Skills_Catalog {
 			return $cached;
 		}
 
-		$last_good = get_site_transient( self::LAST_GOOD_TRANSIENT );
-		$last_good = is_array( $last_good ) ? $last_good : self::empty_index();
-
-		// Offline Mode sends nothing out, and caches nothing, so leaving it fetches at once.
-		if ( ( new Status() )->is_offline_mode() ) {
-			return $last_good;
-		}
+		$last_good = self::get_last_good_index();
 
 		// WordPress.com sites (Simple and Atomic) get `wpcom` skills, self-hosted sites `jetpack` ones.
 		$index = self::fetch_index( ( new Host() )->is_wpcom_platform() ? 'wpcom' : 'jetpack' );
@@ -110,13 +104,28 @@ class Jetpack_AI_Skills_Catalog {
 	}
 
 	/**
-	 * The index as cached, without asking the catalog.
+	 * The index without asking the catalog: the cached one, or in Offline Mode the last that loaded.
 	 *
-	 * @return array|null The index, or null when none is cached.
+	 * @return array|null The index, or null when the catalog has to be asked.
 	 */
 	public static function get_cached_index() {
 		$cached = get_site_transient( self::INDEX_TRANSIENT );
-		return is_array( $cached ) ? $cached : null;
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+
+		// Offline Mode sends nothing out, and caches nothing, so leaving it fetches at once.
+		return ( new Status() )->is_offline_mode() ? self::get_last_good_index() : null;
+	}
+
+	/**
+	 * The last index that loaded, or an empty one.
+	 *
+	 * @return array
+	 */
+	private static function get_last_good_index() {
+		$last_good = get_site_transient( self::LAST_GOOD_TRANSIENT );
+		return is_array( $last_good ) ? $last_good : self::empty_index();
 	}
 
 	/**

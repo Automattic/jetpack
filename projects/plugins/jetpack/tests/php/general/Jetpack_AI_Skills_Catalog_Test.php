@@ -261,8 +261,9 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 		$this->go_offline();
 
 		$this->assertSame( $expected, Jetpack_AI_Skills_Catalog::get_index() );
+		$this->assertSame( $expected, Jetpack_AI_Skills_Catalog::get_cached_index(), 'The page gets it too.' );
 		$this->assertSame( array(), $this->requests );
-		$this->assertNull( Jetpack_AI_Skills_Catalog::get_cached_index() );
+		$this->assertFalse( get_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT ) );
 	}
 
 	/**

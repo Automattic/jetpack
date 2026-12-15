@@ -202,6 +202,19 @@ describe( 'Discover', () => {
 		);
 	} );
 
+	test( 'in Offline Mode with no saved list, says when skills load and reports no failure', () => {
+		window.jetpackAiSettings.skills = { categories: [], skills: [] };
+		window.jetpackAiSettings.isOfflineMode = true;
+		renderDiscover();
+
+		expect( screen.getByText( 'Skills load once Offline Mode is off' ) ).toBeVisible();
+		expect( screen.queryByText( 'Skills couldn’t be loaded' ) ).not.toBeInTheDocument();
+		expect( analytics.tracks.recordEvent ).not.toHaveBeenCalledWith(
+			'jetpack_ai_hub_discover_load_failed',
+			expect.anything()
+		);
+	} );
+
 	test( 'a category pill narrows the list under its heading, scrolls up and reports it', async () => {
 		renderDiscover();
 
