@@ -5,7 +5,7 @@ namespace Automattic\Jetpack_Boost\Lib\Critical_CSS\Data_Sync;
 use Automattic\Jetpack\Schema\Schema;
 
 /**
- * Registers data sync for the Critical CSS and Cloud CSS modules; after an upgrade, a site Boost first saw on the free plan has both available until Cloud CSS has a saved choice.
+ * Registers data sync for the Critical CSS and Cloud CSS modules.
  */
 class Data_Sync_Schema {
 	/**

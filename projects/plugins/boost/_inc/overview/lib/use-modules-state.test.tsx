@@ -113,7 +113,7 @@ it( 'includes active manual CSS progress when available cloud CSS is off', async
 	await act( async () => {
 		queryClient.setQueryData( [ 'critical_css_state' ], { status: 'generated', updated: 2 } );
 	} );
-	expect( result.current.isPending ).toBe( false );
+	await waitFor( () => expect( result.current.isPending ).toBe( false ) );
 	expect( JSON.parse( result.current.config! )[ 1 ] ).toBe( 2 );
 	fetchMock.mockClear();
 	Object.defineProperty( globalThis, 'Jetpack_Boost', { value: { site: { online: false } } } );
