@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Pass on whether the user turned off the site tools for AI agents, so the editor respects it.

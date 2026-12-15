@@ -69,6 +69,20 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Invoke the private normalize() method.
+	 *
+	 * @param array $response Raw endpoint response.
+	 * @return array Normalized state.
+	 */
+	private function normalize( array $response ): array {
+		$method = new \ReflectionMethod( Open_State_Store::class, 'normalize' );
+		if ( PHP_VERSION_ID < 80500 ) {
+			$method->setAccessible( true );
+		}
+		return $method->invoke( null, $response );
+	}
+
+	/**
 	 * Mock a user connection by seeding the connection tokens.
 	 *
 	 * @param int $user_id User ID.
@@ -76,6 +90,15 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	private function connect_user( int $user_id ) {
 		\Jetpack_Options::update_option( 'user_tokens', array( $user_id => 'test.token.' . $user_id ) );
 		\Jetpack_Options::update_option( 'id', 12345 );
+	}
+
+	/**
+	 * Tests that normalize() keeps the user's choice to turn off the WebMCP site tools, which are on
+	 * by default.
+	 */
+	public function test_normalize_keeps_the_webmcp_preference() {
+		$this->assertTrue( $this->normalize( array( 'agents_manager_webmcp_disabled' => true ) )['agents_manager_webmcp_disabled'] );
+		$this->assertFalse( $this->normalize( array() )['agents_manager_webmcp_disabled'] );
 	}
 
 	/**
