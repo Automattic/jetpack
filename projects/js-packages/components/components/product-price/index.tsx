@@ -21,6 +21,7 @@ import type { FC, ReactNode } from 'react';
 const ProductPrice: FC< ProductPriceProps > = ( {
 	price,
 	offPrice,
+	discountPercentage,
 	currency = '',
 	showNotOffPrice = true,
 	hideDiscountLabel = true,
@@ -38,9 +39,10 @@ const ProductPrice: FC< ProductPriceProps > = ( {
 	showNotOffPrice = showNotOffPrice && offPrice != null;
 
 	const discount =
-		typeof price === 'number' && typeof offPrice === 'number'
+		discountPercentage ??
+		( typeof price === 'number' && typeof offPrice === 'number'
 			? Math.floor( ( ( price - offPrice ) / price ) * 100 )
-			: 0;
+			: 0 );
 
 	const showDiscountLabel = ! hideDiscountLabel && discount && discount > 0;
 
