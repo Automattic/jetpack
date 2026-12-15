@@ -2,9 +2,8 @@
 /**
  * Stand-in for the Jetpack plugin's main class, so `class_exists( 'Jetpack' )` takes the plugin branch.
  *
- * Only require this from a test running in a separate process.
+ * Only require this from a test running in a separate process. Phan skips it; see .phan/config.php.
  *
- * @phan-file-suppress PhanRedefineClass -- Loaded only in a separate test process, where the real class is absent.
  * @package automattic/jetpack-forms
  */
 class Jetpack {}
