@@ -329,7 +329,9 @@ class Jetpack_Boost {
 		jetpack_boost_page_optimize_deactivate();
 
 		Regenerate_Admin_Notice::dismiss();
-		Analytics::record_user_event( 'deactivate_plugin' );
+		if ( ! doing_action( 'uninstall_' . JETPACK_BOOST_PLUGIN_BASE ) ) {
+			Analytics::record_user_event( 'deactivate_plugin' );
+		}
 		Page_Cache_Setup::deactivate();
 
 		// Clean up Image Size Analysis data.
