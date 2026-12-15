@@ -13,3 +13,11 @@ it( 'page.show adds a history entry, so Back returns to the list', async () => {
 
 	expect( getRouteState().path ).toBe( '/advertising/campaigns/example.com' );
 } );
+
+it( 'page.redirect keeps the previous route, so quitting a redirected deep link stays in the dashboard', () => {
+	page( '/advertising/posts/example.com' );
+	page( '/advertising/example.com/posts/promote/post-1' );
+	page.redirect( '/advertising/posts/promote/post-1/example.com' );
+
+	expect( getRouteState().previousPath ).toBe( '/advertising/posts/example.com' );
+} );

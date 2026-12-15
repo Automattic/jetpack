@@ -18,6 +18,8 @@ type Listener = () => void;
 const listeners = new Set< Listener >();
 let active = isOwnPage();
 let state: RouteState = read( null );
+// Set while page.redirect() rewrites the URL: a replaced entry isn't a route the user can go back to.
+let replacing = false;
 
 /**
  * Whether the URL is this dashboard's admin page, rather than another one the admin shell shows.
@@ -71,7 +73,7 @@ function update() {
 		}
 		next = { ...state, active: false };
 	} else {
-		next = read( state.path || null );
+		next = read( replacing ? state.previousPath : state.path || null );
 		if ( next.path === state.path && state.active ) {
 			return;
 		}
@@ -128,7 +130,12 @@ function page( path: string ) {
  */
 page.redirect = ( path: string ) => {
 	window.history.replaceState( null, '', hrefFor( path ) );
-	sync();
+	replacing = true;
+	try {
+		sync();
+	} finally {
+		replacing = false;
+	}
 };
 page.replace = page.redirect;
 page.show = page;
