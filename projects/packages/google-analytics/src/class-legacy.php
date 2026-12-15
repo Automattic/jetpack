@@ -62,7 +62,6 @@ class Legacy {
 	public function insert_code() {
 		$tracking_id = Options::get_tracking_code();
 		if ( empty( $tracking_id ) ) {
-			echo "<!-- Your Google Analytics Plugin is missing the tracking ID -->\r\n";
 			return;
 		}
 

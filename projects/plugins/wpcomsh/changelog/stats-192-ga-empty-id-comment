@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Google Analytics: Stop printing an HTML comment on every page when no Measurement ID is set.
