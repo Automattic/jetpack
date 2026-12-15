@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Forms: Keep the default rating or slider value when retyping the maximum unless the final maximum is lower than the default.

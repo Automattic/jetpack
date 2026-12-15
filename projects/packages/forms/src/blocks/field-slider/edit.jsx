@@ -199,6 +199,7 @@ export default function SliderFieldEdit( props ) {
 										label={ __( 'Max value', 'jetpack-forms' ) }
 										max={ Number.MAX_SAFE_INTEGER }
 										min={ min }
+										isPressEnterToChange
 										onChange={ onChangeMax }
 										value={ max }
 										spinControls="custom"
