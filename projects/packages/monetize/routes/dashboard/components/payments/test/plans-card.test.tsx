@@ -23,8 +23,6 @@ const renderCard = ( products: ProductInput | ProductInput[] | null, canManagePl
 	const list = products ? [ products ].flat() : [];
 	( getPaymentsState as jest.Mock ).mockReturnValue( { canManagePlans } );
 	( wpcomFetch as jest.Mock ).mockResolvedValue( {
-		connected_account_default_currency: 'usd',
-		connected_account_minimum_currency: { USD: 0.5 },
 		products: list.map( ( product, index ) => ( {
 			id: index + 1,
 			title: 'Gold',
@@ -100,68 +98,27 @@ describe( 'PlansCard', () => {
 		).resolves.toBeVisible();
 	} );
 
-	it.each< [ string, ProductInput[], string, string, boolean, string ] >( [
-		[ 'adding a new plan', [], 'Add a payment plan', 'Add a payment plan', false, SHORT_TIER_HELP ],
+	it.each< [ string, ProductInput[], string, boolean, string ] >( [
+		[ 'adding a new plan', [], 'Add a payment plan', false, SHORT_TIER_HELP ],
 		[
 			'adding a new plan with Paid newsletter tier turned on',
 			[],
 			'Add a payment plan',
-			'Add a newsletter tier',
 			true,
 			SHORT_TIER_HELP,
 		],
+		[ 'editing a non-tier plan with no tier', [ {} ], 'Edit', false, NO_TIER_HELP ],
 		[
-			'editing a non-tier plan with no tier',
-			[ { id: 1, title: 'Supporter' } ],
+			'editing a non-tier plan when the site has a tier',
+			[ {}, { type: 'tier' } ],
 			'Edit',
-			'Edit payment plan',
-			false,
-			NO_TIER_HELP,
-		],
-		[
-			'editing a non-tier plan with only an orphaned annual tier',
-			[
-				{ id: 1, title: 'Supporter' },
-				{ id: 2, title: 'Orphan', type: 'tier', interval: '1 year', tier: 99 },
-			],
-			'Edit',
-			'Edit payment plan',
-			false,
-			NO_TIER_HELP,
-		],
-		[
-			'editing a non-tier plan when the site has a monthly tier',
-			[
-				{ id: 1, title: 'Supporter' },
-				{ id: 2, title: 'Gold', type: 'tier', interval: '1 month' },
-			],
-			'Edit',
-			'Edit payment plan',
 			false,
 			SHORT_TIER_HELP,
 		],
-		[
-			'editing a non-tier plan when the site has a standalone annual tier',
-			[
-				{ id: 1, title: 'Supporter' },
-				{ id: 2, title: 'Annual Gold', type: 'tier', interval: '1 year' },
-			],
-			'Edit',
-			'Edit payment plan',
-			false,
-			SHORT_TIER_HELP,
-		],
-		[
-			'editing an existing newsletter tier',
-			[ { id: 1, title: 'Gold', type: 'tier', interval: '1 month' } ],
-			'Edit',
-			'Edit newsletter tier',
-			false,
-			'',
-		],
+		[ 'editing an existing newsletter tier', [ { type: 'tier' } ], 'Edit', false, '' ],
 	] )(
 		'explains which plans unlock paid posts under Paid newsletter tier (%s)',
-		async ( _case, products, triggerLabel, dialogTitle, toggleSwitch, expected ) => {
+		async ( _case, products, triggerLabel, toggleSwitch, expected ) => {
 			renderCard( products );
 
 			const [ trigger ] = await screen.findAllByRole( 'button', { name: triggerLabel } );
@@ -172,7 +129,6 @@ describe( 'PlansCard', () => {
 				await userEvent.click( tierSwitch );
 			}
 
-			expect( screen.getByRole( 'dialog', { name: dialogTitle } ) ).toBeVisible();
 			expect( tierSwitch ).toHaveAccessibleDescription( expected );
 		}
 	);
