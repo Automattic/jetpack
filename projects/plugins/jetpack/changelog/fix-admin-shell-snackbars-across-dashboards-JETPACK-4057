@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Dashboard: Keep a message from one Jetpack page, such as a save confirmation, from showing on the next page you open.

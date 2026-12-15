@@ -26,12 +26,20 @@ import {
 } from './constants';
 import { getAccessDescription } from './newsletter-copy';
 import {
+	getAskAdminForPaidText,
 	getPaidAccessState,
 	getPaidPlanLink,
 	getShowMisconfigurationWarning,
 	MisconfigurationWarning,
 } from './utils';
 import type { ReactElement } from 'react';
+
+// The setter writes the whole meta object back, so unlisted keys ride along as unknown.
+type PostMeta = Record< string, unknown > & {
+	[ META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS ]?: string;
+	[ META_NAME_FOR_POST_TIER_ID_SETTINGS ]?: number | string | null;
+	[ META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS ]?: boolean;
+};
 
 interface ReachForAccessLevelKeyArgs {
 	accessLevel: string;
@@ -63,7 +71,7 @@ export function getReachForAccessLevelKey( {
 
 export function useSetAccess(): ( value: string ) => void {
 	const postType = useSelect( select => select( editorStore ).getCurrentPostType(), [] );
-	const [ metas, setPostMeta ] = useEntityProp( 'postType', postType, 'meta' );
+	const [ metas, setPostMeta ] = useEntityProp< PostMeta >( 'postType', postType, 'meta' );
 	return value => {
 		// We are removing the tier ID meta
 		delete metas[ META_NAME_FOR_POST_TIER_ID_SETTINGS ];
@@ -81,7 +89,7 @@ export function useSetAccess(): ( value: string ) => void {
  */
 export function useSetTier(): ( value: number | string | null ) => void {
 	const postType = useSelect( select => select( editorStore ).getCurrentPostType(), [] );
-	const [ metas, setPostMeta ] = useEntityProp( 'postType', postType, 'meta' );
+	const [ metas, setPostMeta ] = useEntityProp< PostMeta >( 'postType', postType, 'meta' );
 	return value => {
 		setPostMeta( {
 			...metas,
@@ -133,7 +141,7 @@ function TierSelector() {
 	// Find the current tier meta
 	const postType = useSelect( select => select( editorStore ).getCurrentPostType(), [] );
 	// Destructure the tierId from the meta (set tierId using the META_NAME_FOR_POST_TIER_ID_SETTINGS constant)
-	const [ { [ META_NAME_FOR_POST_TIER_ID_SETTINGS ]: tierId } ] = useEntityProp(
+	const [ { [ META_NAME_FOR_POST_TIER_ID_SETTINGS ]: tierId } ] = useEntityProp< PostMeta >(
 		'postType',
 		postType,
 		'meta'
@@ -341,6 +349,7 @@ export function NewsletterAccessRadioButtons( {
 	const groupName = `${ instanceId }-group`;
 	const paywallNoticeId = `${ instanceId }-paywall-notice`;
 	const setupLinkId = `${ instanceId }-paid-setup-link`;
+	const paidPlanLink = getPaidPlanLink( hasTierPlans );
 
 	const options: Array< {
 		value: string;
@@ -399,11 +408,16 @@ export function NewsletterAccessRadioButtons( {
 					) ) }
 				</div>
 			</fieldset>
-			{ showSetupPrompt && (
-				<Link id={ setupLinkId } openInNewTab href={ getPaidPlanLink( hasTierPlans ) }>
-					{ __( 'Turn on paid subscribers', 'jetpack' ) }
-				</Link>
-			) }
+			{ showSetupPrompt &&
+				( paidPlanLink ? (
+					<Link id={ setupLinkId } openInNewTab href={ paidPlanLink }>
+						{ __( 'Turn on paid subscribers', 'jetpack' ) }
+					</Link>
+				) : (
+					<p id={ setupLinkId } className="jetpack-newsletter-access-radio-buttons__description">
+						{ getAskAdminForPaidText() }
+					</p>
+				) ) }
 			{ isPaidSelected && isPaidAvailable && <TierSelector></TierSelector> }
 			<p className="jetpack-newsletter-access-radio-buttons__description">
 				{ getAccessDescription( accessLevel, !! postHasPaywallBlock ) }
@@ -473,7 +487,7 @@ export function NewsletterAccessDocumentSettings( { accessLevel }: { accessLevel
 export function useSetSendEmail(): ( sendEmail: boolean ) => void {
 	const postType = useSelect( select => select( editorStore ).getCurrentPostType(), [] );
 	const { saveEditedEntityRecord } = useDispatch( coreDataStore );
-	const [ postMeta, setPostMeta ] = useEntityProp( 'postType', postType, 'meta' );
+	const [ postMeta, setPostMeta ] = useEntityProp< PostMeta >( 'postType', postType, 'meta' );
 	const postId = useEntityId( 'postType', postType );
 
 	return sendEmail => {

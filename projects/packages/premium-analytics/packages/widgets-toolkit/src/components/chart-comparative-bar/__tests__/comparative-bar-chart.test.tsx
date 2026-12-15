@@ -10,9 +10,7 @@ import {
 	mockBarChartLegendSpy,
 	mockBarChartSpy,
 	mockOverlapBarColor,
-	mockSparklineMargin,
 	resetMockCharts,
-	setMockChartHeight,
 	setMockElementStyles,
 	setMockHiddenSeries,
 } from '../../../../../../tests/js/chart-test-utils';
@@ -120,6 +118,7 @@ function recordedProps(): {
 		interactive: boolean;
 	};
 	gridVisibility?: string;
+	compactWhenShort?: boolean;
 	showZeroValues?: boolean;
 	withTooltips: boolean;
 	renderTooltip: ( params: unknown ) => { props: DatedTooltipProps } | null;
@@ -192,6 +191,7 @@ describe( 'ComparativeBarChart', () => {
 
 	afterEach( () => {
 		setSettings( originalSettings );
+		delete window.JetpackScriptData;
 	} );
 
 	it( 'names the chart from chartTitle', () => {
@@ -206,6 +206,23 @@ describe( 'ComparativeBarChart', () => {
 		expect( mockBarChartSpy ).toHaveBeenLastCalledWith(
 			expect.objectContaining( { ariaLabel: 'Chart: Traffic summary' } )
 		);
+	} );
+
+	it( 'leaves the legend out when the widget names the series itself', () => {
+		render(
+			<ComparativeBarChart series={ SERIES } dataFormat={ DATA_FORMAT } showLegend={ false } />
+		);
+
+		expect( screen.queryByTestId( 'bar-chart-legend' ) ).not.toBeInTheDocument();
+	} );
+
+	it( "holds store money ticks to the store's decimals", () => {
+		window.JetpackScriptData = {
+			premium_analytics: { store_currency: { code: 'USD', symbol: '$', precision: 3 } },
+		} as unknown as typeof window.JetpackScriptData;
+		render( <ComparativeBarChart series={ SERIES } dataFormat={ { type: 'currency' } } /> );
+
+		expect( recordedOptions().axis.y.tickDecimals ).toBe( 3 );
 	} );
 
 	it( 'passes no x tickFormat when no tick format is requested', () => {
@@ -502,10 +519,10 @@ describe( 'ComparativeBarChart', () => {
 		expect( tickFormat( 18432 ) ).toBe( '18.4K' );
 	} );
 
-	it( 'draws zero-value bars so a quiet day reads as zero, not missing data', () => {
+	it( 'leaves zero-value buckets empty so an hour without views does not look like one', () => {
 		render( <ComparativeBarChart series={ SERIES } dataFormat={ DATA_FORMAT } /> );
 
-		expect( recordedProps().showZeroValues ).toBe( true );
+		expect( recordedProps().showZeroValues ).toBeFalsy();
 	} );
 
 	describe( 'pinned y-axis domains', () => {
@@ -528,6 +545,33 @@ describe( 'ComparativeBarChart', () => {
 			expect( recordedOptions().yScale?.domain ).toEqual( [ 0, 1 ] );
 		} );
 
+		it( 'scales a percentage metric to the data once a value passes 100%', () => {
+			render(
+				<ComparativeBarChart
+					series={ [ { label: 'July', group: 'rate', data: [ { date: JULY_1, value: 32.5 } ] } ] }
+					dataFormat={ { type: 'percentage' } }
+				/>
+			);
+
+			// Pinned at 100%, a 3,250% bar would run off the top of the plot.
+			expect( recordedOptions() ).not.toHaveProperty( 'yScale' );
+		} );
+
+		it( 'pins the rates left on 0-100% when the legend hides the one past 100%', () => {
+			setMockHiddenSeries( [ 'Retention' ] );
+			render(
+				<ComparativeBarChart
+					series={ [
+						{ label: 'Rate', group: 'rate', data: [ { date: JULY_1, value: 0.4 } ] },
+						{ label: 'Retention', group: 'retention', data: [ { date: JULY_1, value: 32.5 } ] },
+					] }
+					dataFormat={ { type: 'percentage' } }
+				/>
+			);
+
+			expect( recordedOptions().yScale?.domain ).toEqual( [ 0, 1 ] );
+		} );
+
 		it( 'leaves the pinned domain to size its own gutter', () => {
 			render( <ComparativeBarChart series={ ZERO_SERIES } dataFormat={ DATA_FORMAT } /> );
 
@@ -546,40 +590,16 @@ describe( 'ComparativeBarChart', () => {
 		} );
 	} );
 
-	describe( 'compactWhenShort', () => {
-		it( 'degrades to a sparkline on a short tile', () => {
-			setMockChartHeight( 80 );
-			render(
-				<ComparativeBarChart series={ SERIES } dataFormat={ DATA_FORMAT } compactWhenShort />
-			);
+	it.each( [ true, false ] )( 'forwards compactWhenShort=%s to the chart', compactWhenShort => {
+		render(
+			<ComparativeBarChart
+				series={ SERIES }
+				dataFormat={ DATA_FORMAT }
+				compactWhenShort={ compactWhenShort }
+			/>
+		);
 
-			expect( recordedOptions().axis.x.display ).toBe( false );
-			expect( recordedOptions().axis.y.display ).toBe( false );
-			expect( recordedProps().gridVisibility ).toBe( 'none' );
-			expect( recordedProps().margin ).toBe( mockSparklineMargin );
-			expect( screen.queryByTestId( 'bar-chart-legend' ) ).not.toBeInTheDocument();
-		} );
-
-		it( 'keeps the axis, grid, and legend when the tile is tall enough', () => {
-			setMockChartHeight( 400 );
-			render(
-				<ComparativeBarChart series={ SERIES } dataFormat={ DATA_FORMAT } compactWhenShort />
-			);
-
-			expect( recordedOptions().axis.x ).not.toHaveProperty( 'display' );
-			expect( recordedOptions().axis.y ).not.toHaveProperty( 'display' );
-			expect( recordedProps().gridVisibility ).toBeUndefined();
-			expect( recordedProps().margin ).toBeUndefined();
-			expect( screen.getByTestId( 'bar-chart-legend' ) ).toBeInTheDocument();
-		} );
-
-		it( 'ignores the breakpoint when not opted in', () => {
-			setMockChartHeight( 80 );
-			render( <ComparativeBarChart series={ SERIES } dataFormat={ DATA_FORMAT } /> );
-
-			expect( recordedOptions().axis.y ).not.toHaveProperty( 'display' );
-			expect( recordedProps().gridVisibility ).toBeUndefined();
-		} );
+		expect( recordedProps().compactWhenShort ).toBe( compactWhenShort );
 	} );
 } );
 
@@ -637,5 +657,18 @@ describe( 'ComparativeBarChart tooltip extras', () => {
 			/>
 		);
 		expect( recordedProps().withTooltips ).toBe( true );
+	} );
+
+	it( 'hands the series to bring out to the chart by its label', () => {
+		render(
+			<ComparativeBarChart
+				series={ SERIES }
+				dataFormat={ DATA_FORMAT }
+				tickResolution="day"
+				emphasizedSeries="July"
+			/>
+		);
+
+		expect( mockBarChartSpy.mock.calls.at( -1 )?.[ 0 ].emphasizedSeries ).toBe( 'July' );
 	} );
 } );

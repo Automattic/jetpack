@@ -5,6 +5,79 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.19.3] - 2026-12-10
+### Changed
+- Update package dependencies. [#56042]
+
+## [4.19.2] - 2026-12-10
+### Changed
+- Build: Ship one file per module, so bundlers can leave out the charts a consumer does not import. [#55934]
+- Leaderboard chart: Fold pinned rows into the overflow row, and fill the room they leave, when keeping them would leave no other row in view. [#55828]
+
+### Fixed
+- Fix a line chart crash when the series change while a tooltip is open, and close a line or area chart's pointer tooltip when its series is replaced. [#55971]
+
+## [4.19.1] - 2026-12-07
+### Fixed
+- Geo chart: Retry Google's chart loader script when it fails to download, including once the browser is back online or the tab is shown again, instead of showing the loading placeholder until the page is reloaded. [#55832]
+
+## [4.19.0] - 2026-12-04
+### Added
+- Leaderboard chart: Add `getOverflowEntry`, which folds the rows a fitted chart hides into one row, and `pinned` on an entry to keep it last. [#55630]
+
+### Changed
+- Update package dependencies. [#55619] [#55621]
+
+## [4.18.0] - 2026-12-01
+### Added
+- Area and bar charts: Add `emphasizedSeries` to bring one series out and dim the others, comparison bars included. [#55501]
+- Leaderboard chart: Add `figureColumns`, which draws further figures and their change in columns after the value, from the `figures` on each entry. [#55557]
+
+## [4.17.0] - 2026-11-30
+### Added
+- Bar chart: Sum comparison series into one bar beside each stack in the stacked layout, keyed `COMPARISON_TOTAL_KEY` and colored by the new `--a8c-charts-color-comparison` role. [#54731]
+
+### Fixed
+- Keep a hidden legend item from showing through a tooltip that covers it in bar, line and area charts. [#55532]
+- Tooltips: Stop a tooltip at the edge of a scrolling card from adding scrollbars that resize the chart, as it appears, changes, or sits flush with the edge. [#54776]
+
+## [4.16.2] - 2026-11-23
+### Changed
+- Remove five dependencies the package does not use. [#55224]
+
+## [4.16.1] - 2026-11-17
+### Changed
+- Update dependencies.
+
+## [4.16.0] - 2026-11-16
+### Changed
+- Heatmap Chart: Add `scale="log"` and `scale="buckets"` to color cells by their distance in log space or by their rank, keeping the existing placement by distance as the default, darken the top of the color range, and leave incomplete periods off the color scale with a hatched pattern. [#54838]
+- Update package dependencies. [#54703] [#54704]
+- Warn when a chart's parent cannot give it a width, and document the container a responsive chart needs. [#54720]
+
+### Fixed
+- Wait for a chart's size before drawing it, so charts and their legends no longer jump into place as a page loads. [#54720]
+
+## [4.15.2] - 2026-11-09
+### Fixed
+- Pie and semi-circle charts: Name each segment, so a screen reader reads the breakdown instead of an empty chart. [#54599]
+
+## [4.15.1] - 2026-11-06
+### Removed
+- Leaderboard: Lay out rows with CSS grid, so the package no longer ships its own copy of the WordPress components Grid and the Emotion runtime.
+
+### Fixed
+- Leaderboard chart: Keep an interactive row's label clear of its value on hover and focus, without rewrapping it.
+
+## [4.15.0] - 2026-11-04
+### Added
+- Axis: Add a `tickDecimals` option that keeps value-axis ticks to a number of decimal places, so rounded labels never repeat. [#54399]
+- Bar chart: Add a stacked layout. [#54447]
+- Line, area and bar charts: Add `compactWhenShort`, which drops the axes, grid and legend while the chart is shorter than the new `theme.compactWhenShort.below` (140px by default). [#54338]
+
+### Changed
+- Update package dependencies. [#54391] [#54512]
+
 ## [4.14.0] - 2026-11-02
 ### Added
 - Leaderboard chart: Derive bar shares and percentage change from the values when an entry omits them, and add a `negativeBars` option to draw negative values as empty bars. [#54250]
@@ -1220,6 +1293,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed lints following ESLint rule changes for TS [#40584]
 - Fixing a bug in Chart storybook data. [#40640]
 
+[4.19.3]: https://github.com/Automattic/charts/compare/v4.19.2...v4.19.3
+[4.19.2]: https://github.com/Automattic/charts/compare/v4.19.1...v4.19.2
+[4.19.1]: https://github.com/Automattic/charts/compare/v4.19.0...v4.19.1
+[4.19.0]: https://github.com/Automattic/charts/compare/v4.18.0...v4.19.0
+[4.18.0]: https://github.com/Automattic/charts/compare/v4.17.0...v4.18.0
+[4.17.0]: https://github.com/Automattic/charts/compare/v4.16.2...v4.17.0
+[4.16.2]: https://github.com/Automattic/charts/compare/v4.16.1...v4.16.2
+[4.16.1]: https://github.com/Automattic/charts/compare/v4.16.0...v4.16.1
+[4.16.0]: https://github.com/Automattic/charts/compare/v4.15.2...v4.16.0
+[4.15.2]: https://github.com/Automattic/charts/compare/v4.15.1...v4.15.2
+[4.15.1]: https://github.com/Automattic/charts/compare/v4.15.0...v4.15.1
+[4.15.0]: https://github.com/Automattic/charts/compare/v4.14.0...v4.15.0
 [4.14.0]: https://github.com/Automattic/charts/compare/v4.13.0...v4.14.0
 [4.13.0]: https://github.com/Automattic/charts/compare/v4.12.0...v4.13.0
 [4.12.0]: https://github.com/Automattic/charts/compare/v4.11.1...v4.12.0

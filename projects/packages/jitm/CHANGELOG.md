@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.1.15] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [5.1.14] - 2026-12-09
+### Fixed
+- Require a logged-in user to fetch messages from the REST API.
+
+## [5.1.13] - 2026-12-04
+### Changed
+- Update dependencies. [#55748]
+
+## [5.1.12] - 2026-12-01
+### Changed
+- Update package dependencies. [#55595]
+
+## [5.1.11] - 2026-11-23
+### Fixed
+- Show the JITM for the dashboard the admin shell switches to, rather than for the page that was loaded. [#55075]
+
+## [5.1.10] - 2026-11-16
+### Changed
+- Update dependencies.
+
+## [5.1.9] - 2026-11-04
+### Changed
+- Update dependencies. [#54497]
+- Update package dependencies. [#54512]
+
 ## [5.1.8] - 2026-11-02
 ### Changed
 - Keep per-screen messages on My Jetpack working once it keeps its route in the p query argument. [#54296]
@@ -1241,6 +1270,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Update Jetpack to use new JITM package
 
+[5.1.15]: https://github.com/Automattic/jetpack-jitm/compare/v5.1.14...v5.1.15
+[5.1.14]: https://github.com/Automattic/jetpack-jitm/compare/v5.1.13...v5.1.14
+[5.1.13]: https://github.com/Automattic/jetpack-jitm/compare/v5.1.12...v5.1.13
+[5.1.12]: https://github.com/Automattic/jetpack-jitm/compare/v5.1.11...v5.1.12
+[5.1.11]: https://github.com/Automattic/jetpack-jitm/compare/v5.1.10...v5.1.11
+[5.1.10]: https://github.com/Automattic/jetpack-jitm/compare/v5.1.9...v5.1.10
+[5.1.9]: https://github.com/Automattic/jetpack-jitm/compare/v5.1.8...v5.1.9
 [5.1.8]: https://github.com/Automattic/jetpack-jitm/compare/v5.1.7...v5.1.8
 [5.1.7]: https://github.com/Automattic/jetpack-jitm/compare/v5.1.6...v5.1.7
 [5.1.6]: https://github.com/Automattic/jetpack-jitm/compare/v5.1.5...v5.1.6

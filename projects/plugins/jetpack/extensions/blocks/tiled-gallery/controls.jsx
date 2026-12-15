@@ -30,6 +30,7 @@ export const TiledGalleryBlockControls = ( {
 	<BlockControls>
 		{ !! images.length && (
 			<Fragment>
+				<FilterToolbar value={ imageFilter } onChange={ onFilterChange } />
 				<ToolbarGroup>
 					<ToolbarItem>
 						{ () => (
@@ -46,7 +47,6 @@ export const TiledGalleryBlockControls = ( {
 						) }
 					</ToolbarItem>
 				</ToolbarGroup>
-				<FilterToolbar value={ imageFilter } onChange={ onFilterChange } />
 			</Fragment>
 		) }
 	</BlockControls>

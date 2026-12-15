@@ -62,7 +62,7 @@ class WP_REST_WPCOM_Block_Editor_Recommended_Tags_Modal_Controller extends \WP_R
 	 */
 	public function set_wpcom_recommended_tags_modal_dismissed( $request ) {
 		$params = $request->get_json_params();
-		update_option( 'wpcom_recommended_tags_modal_dismissed', $params['wpcom_recommended_tags_modal_dismissed'] );
+		update_option( 'wpcom_recommended_tags_modal_dismissed', $params['wpcom_recommended_tags_modal_dismissed'] ?? null );
 		return rest_ensure_response( array( 'wpcom_recommended_tags_modal_dismissed' => $this->get_wpcom_recommended_tags_modal_dismissed() ) );
 	}
 }

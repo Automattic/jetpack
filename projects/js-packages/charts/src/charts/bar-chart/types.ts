@@ -5,6 +5,8 @@ import type {
 	SeriesData,
 	SeriesChartLegendConfig,
 	SeriesVisibilityProps,
+	SeriesEmphasisProps,
+	CompactWhenShortProps,
 } from '../../types';
 import type { RenderTooltipParams } from '../../visx/types';
 import type { CSSProperties, ReactNode } from 'react';
@@ -19,7 +21,12 @@ export type BandHighlightSelection = {
 	height: number;
 };
 
-export interface BarChartProps extends BaseChartProps< SeriesData[] >, SeriesVisibilityProps {
+export interface BarChartProps
+	extends
+		BaseChartProps< SeriesData[] >,
+		SeriesVisibilityProps,
+		SeriesEmphasisProps,
+		CompactWhenShortProps {
 	/**
 	 * Legend configuration. Supports `collapseGroups` on top of the shared options.
 	 */
@@ -42,5 +49,10 @@ export interface BarChartProps extends BaseChartProps< SeriesData[] >, SeriesVis
 	withBandHighlight?: boolean;
 	/** Receive active band bounds in SVG coordinates, or null when dismissed. */
 	onBandHighlightChange?: ( selection: BandHighlightSelection | null ) => void;
+	/**
+	 * As `SeriesEmphasisProps` describes it; the stacked layout's comparison total stays while
+	 * the emphasized series has a comparison in it.
+	 */
+	emphasizedSeries?: string | null;
 	children?: ReactNode;
 }

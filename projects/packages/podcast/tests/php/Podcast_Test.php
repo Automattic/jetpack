@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use WorDBless\BaseTestCase;
 use WorDBless\Options as WorDBless_Options;
 use WorDBless\Users as WorDBless_Users;
+use WP_Term;
 
 /**
  * @covers \Automattic\Jetpack\Podcast\Podcast
@@ -42,6 +43,35 @@ class Podcast_Test extends BaseTestCase {
 	 */
 	public function test_package_version_constant_is_defined() {
 		$this->assertNotEmpty( Podcast::PACKAGE_VERSION );
+	}
+
+	public function test_add_episode_post_state_marks_only_podcast_category_posts() {
+		$category_id = 42;
+		// WorDBless has no term tables, so prime the caches `has_category()` reads.
+		wp_cache_set(
+			$category_id,
+			new WP_Term(
+				(object) array(
+					'term_id'          => $category_id,
+					'name'             => 'Podcast',
+					'slug'             => 'podcast',
+					'taxonomy'         => 'category',
+					'term_taxonomy_id' => $category_id,
+				)
+			),
+			'terms'
+		);
+		$in_category = wp_insert_post( array( 'post_title' => 'Episode' ) );
+		$outside     = wp_insert_post( array( 'post_title' => 'Other' ) );
+		wp_cache_set( $in_category, array( $category_id ), 'category_relationships' );
+		wp_cache_set( $outside, array(), 'category_relationships' );
+
+		$this->assertSame( array(), Podcast::add_episode_post_state( array(), get_post( $in_category ) ) );
+
+		update_option( 'podcasting_category_id', $category_id );
+
+		$this->assertArrayHasKey( 'jetpack_podcast_episode', Podcast::add_episode_post_state( array(), get_post( $in_category ) ) );
+		$this->assertSame( array(), Podcast::add_episode_post_state( array(), get_post( $outside ) ) );
 	}
 
 	/**

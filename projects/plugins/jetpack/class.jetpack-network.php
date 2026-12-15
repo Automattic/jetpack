@@ -117,7 +117,7 @@ class Jetpack_Network {
 	 * @param WP_Site $site the WordPress site object.
 	 **/
 	public function do_automatically_add_new_site( $site ) {
-		if ( is_a( $site, 'WP_Site' ) ) {
+		if ( $site instanceof \WP_Site ) {
 			$this->do_subsiteregister( $site->id );
 		}
 	}
@@ -144,7 +144,7 @@ class Jetpack_Network {
 	 * @return Jetpack_Network
 	 */
 	public static function init() {
-		if ( ! self::$instance || ! is_a( self::$instance, 'Jetpack_Network' ) ) {
+		if ( ! self::$instance || ! self::$instance instanceof \Jetpack_Network ) {
 			self::$instance = new Jetpack_Network();
 		}
 
@@ -587,7 +587,7 @@ class Jetpack_Network {
 		$jp = Jetpack::init();
 
 		// We should be, but ensure we are on the main blog.
-		switch_to_blog( $current_site->blog_id );
+		switch_to_blog( (int) $current_site->blog_id );
 		$main_active = $jp->is_connection_ready();
 		restore_current_blog();
 

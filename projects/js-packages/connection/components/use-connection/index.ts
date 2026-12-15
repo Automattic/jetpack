@@ -1,10 +1,11 @@
 import restApi from '@automattic/jetpack-api';
 import { getScriptData } from '@automattic/jetpack-script-data';
 import { useSelect, useDispatch } from '@wordpress/data';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { STORE_ID } from '../../state/store.jsx';
 import { isConnectionOwner } from '../../types.ts';
 import type {
+	ConnectError,
 	RegistrationError,
 	UserConnectionData,
 	UseConnectionProps,
@@ -44,6 +45,9 @@ export default function useConnection( {
 	redirectUri,
 	autoTrigger,
 	from,
+	trackingContext,
+	trackingPlacement,
+	trackingCallback,
 	skipUserConnection,
 	skipPricingPage,
 }: UseConnectionProps = {} ): UseConnectionReturn {
@@ -57,6 +61,7 @@ export default function useConnection( {
 	const {
 		siteIsRegistering,
 		userIsConnecting,
+		userConnectionError,
 		userConnectionData,
 		connectedPlugins,
 		connectionOwner,
@@ -73,6 +78,10 @@ export default function useConnection( {
 		return {
 			siteIsRegistering: select( STORE_ID ).getSiteIsRegistering() as boolean,
 			userIsConnecting: select( STORE_ID ).getUserIsConnecting() as boolean,
+			// Optional-call too: an older bundled copy of this store can be the one registered.
+			userConnectionError:
+				( select( STORE_ID ).getUserConnectionError?.() as ConnectError | undefined ) ||
+				( false as const ),
 			// The assertion sits on the selector call — the one untyped step — so the
 			// fallback stays a real `UserConnectionData` rather than an empty object
 			// asserted into one.
@@ -90,21 +99,39 @@ export default function useConnection( {
 		};
 	}, [] );
 
+	const connectError = registrationError || userConnectionError;
+
 	/**
 	 * User register process handler.
 	 *
 	 * @return Promise when running the user connection process. Otherwise, nothing.
 	 */
-	const handleConnectUser = (): Promise< unknown > => {
+	const handleConnectUser = useCallback( (): Promise< unknown > => {
 		if ( ! skipUserConnection ) {
-			return connectUser( { from, redirectUri, skipPricingPage } );
+			return connectUser( {
+				from,
+				redirectUri,
+				skipPricingPage,
+				trackingContext,
+				trackingPlacement,
+				trackingCallback,
+			} );
 		} else if ( redirectUri ) {
 			window.location.href = redirectUri;
 			return Promise.resolve( redirectUri );
 		}
 
 		return Promise.resolve();
-	};
+	}, [
+		skipUserConnection,
+		connectUser,
+		from,
+		redirectUri,
+		skipPricingPage,
+		trackingContext,
+		trackingPlacement,
+		trackingCallback,
+	] );
 
 	/**
 	 * Site register process handler.
@@ -118,17 +145,35 @@ export default function useConnection( {
 	 * @param {Event} [e] - Event that dispatched handleRegisterSite
 	 * @return Promise when running the site connection process. Otherwise, nothing.
 	 */
-	const handleRegisterSite = ( e?: Event | SyntheticEvent ): Promise< unknown > => {
-		e && e.preventDefault();
+	const handleRegisterSite = useCallback(
+		( e?: Event | SyntheticEvent ): Promise< unknown > => {
+			e && e.preventDefault();
 
-		if ( isRegistered ) {
-			return handleConnectUser();
-		}
+			if ( isRegistered ) {
+				return handleConnectUser();
+			}
 
-		return registerSite( { registrationNonce, redirectUri, from } ).then( () => {
-			return handleConnectUser();
-		} );
-	};
+			return registerSite( {
+				registrationNonce,
+				redirectUri,
+				from,
+				trackingContext,
+				trackingPlacement,
+				trackingCallback,
+			} ).then( handleConnectUser );
+		},
+		[
+			isRegistered,
+			registerSite,
+			registrationNonce,
+			redirectUri,
+			from,
+			trackingContext,
+			trackingPlacement,
+			trackingCallback,
+			handleConnectUser,
+		]
+	);
 
 	/**
 	 * Initialize/Setup the REST API.
@@ -156,6 +201,7 @@ export default function useConnection( {
 		siteIsRegistering,
 		userIsConnecting,
 		registrationError,
+		connectError,
 		userConnectionData,
 		connectionOwner,
 		hasConnectedOwner,

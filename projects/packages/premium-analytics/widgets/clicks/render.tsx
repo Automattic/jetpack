@@ -162,7 +162,6 @@ export function ClicksLeaderboard( {
 }: ClicksLeaderboardProps ) {
 	return (
 		<LeaderboardChart
-			chartTitle={ __( 'Top links clicked', 'jetpack-premium-analytics-pkg' ) }
 			data={ buildLeaderboardData( rows, onDrillDown ) }
 			withComparison={ withComparison }
 			withOverlayLabel
@@ -235,7 +234,7 @@ function ClicksInner() {
 	useReportActions( {
 		csv: {
 			exporter: clicksCsvExporter,
-			status: { isLoading, isFetching, isError: primary.isError },
+			status: { isLoading, isError: primary.isError },
 			rowCount: rows.length,
 		},
 	} );

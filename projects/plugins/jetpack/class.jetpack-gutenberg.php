@@ -26,6 +26,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 // Required directly so the AI master-gate helper is available regardless of
 // which loader pulled this class in.
 require_once __DIR__ . '/_inc/lib/class-jetpack-ai-settings.php';
+// Simple loads this class without load-jetpack.php, which requires the other.
+require_once __DIR__ . '/_inc/lib/class-jetpack-monetize-feature-flags.php';
 
 /**
  * General Gutenberg editor specific functionality
@@ -141,7 +143,6 @@ class Jetpack_Gutenberg {
 		'google-docs-embed',
 		'image-compare',
 		'like',
-		'markdown',
 		'nextdoor',
 		'payments-intro',
 		'pinterest',
@@ -444,7 +445,7 @@ class Jetpack_Gutenberg {
 	 * @return array A list of blocks: eg array( 'publicize', 'markdown' )
 	 */
 	public static function get_available_extensions( $allowed_extensions = null ) {
-		$exclusions         = get_option( 'jetpack_excluded_extensions', array() );
+		$exclusions         = self::get_excluded_extensions();
 		$allowed_extensions = $allowed_extensions === null ? self::get_jetpack_gutenberg_extensions_allowed_list() : $allowed_extensions;
 
 		// Avoid errors if option data is not as expected.
@@ -453,6 +454,20 @@ class Jetpack_Gutenberg {
 		}
 
 		return array_diff( $allowed_extensions, $exclusions );
+	}
+
+	/**
+	 * Returns the extensions a site has excluded via the `jetpack_excluded_extensions` option.
+	 *
+	 * @return mixed The stored option value, or an empty array when none is set.
+	 */
+	private static function get_excluded_extensions() {
+		// Without a persistent object cache, a missing option costs a query on every request, so store the empty default.
+		if ( ! wp_using_ext_object_cache() ) {
+			return Jetpack_Options::get_option_and_ensure_autoload( 'jetpack_excluded_extensions', array() );
+		}
+
+		return get_option( 'jetpack_excluded_extensions', array() );
 	}
 
 	/**
@@ -959,6 +974,12 @@ class Jetpack_Gutenberg {
 				// this is the equivalent of JP initial state siteData.showMyJetpack (class-jetpack-redux-state-helper)
 				// used to determine if we can link to My Jetpack from the block editor
 				'is_my_jetpack_available'       => My_Jetpack_Initializer::should_initialize(),
+				// The Monetize page's tabs, '' where the current user can't open them.
+				'has_monetize_page'             => Jetpack_Monetize_Feature_Flags::has_page(),
+				'monetize_urls'                 => array(
+					'overview' => Jetpack_Monetize_Feature_Flags::get_tab_url( 'overview' ),
+					'payments' => Jetpack_Monetize_Feature_Flags::get_tab_url( 'payments' ),
+				),
 				'jetpack_plan'                  => array(
 					'data' => $jetpack_plan['product_slug'],
 				),

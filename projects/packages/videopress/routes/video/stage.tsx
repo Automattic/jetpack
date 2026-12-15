@@ -10,6 +10,7 @@ import { __ } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import { Link, useNavigate, useParams } from '@wordpress/route';
 import { Card, Stack, Text } from '@wordpress/ui';
+import clsx from 'clsx';
 import CaptionManagerModal from '../../src/client/components/caption-manager-modal/lazy';
 import { getVideoInfoQueryKeyPrefix } from '../../src/client/components/caption-manager-modal/use-video-tracks';
 import { DeleteVideoConfirmationDialog } from '../../src/dashboard/components/delete-video-confirmation-modal';
@@ -26,6 +27,7 @@ import { useVideoDetailsForm } from '../../src/dashboard/components/video-detail
 import VideoDetailsCard from '../../src/dashboard/components/video-details/video-details-card';
 import VideoInfoCard from '../../src/dashboard/components/video-details/video-info-card';
 import VideoNav from '../../src/dashboard/components/video-nav';
+import { useAdminShellLeaveGuard } from '../../src/dashboard/hooks/use-admin-shell-leave-guard';
 import { useDeleteVideo } from '../../src/dashboard/hooks/use-delete-video';
 import { useSettings } from '../../src/dashboard/hooks/use-settings';
 import { useUpdateChapters } from '../../src/dashboard/hooks/use-update-chapters';
@@ -34,6 +36,7 @@ import { useUpload } from '../../src/dashboard/hooks/use-upload';
 import { useUploadUnloadGuard } from '../../src/dashboard/hooks/use-upload-unload-guard';
 import { useInvalidateVideo, useVideo } from '../../src/dashboard/hooks/use-video';
 import { isChaptersEditorEnabled } from '../../src/dashboard/utils/chapters-editor';
+import { getVideoPressPlanAccess } from '../../src/dashboard/utils/plan-access';
 import { isTrimCutEnabled } from '../../src/dashboard/utils/trim-cut';
 import { uploadToLibraryItem } from '../../src/dashboard/utils/upload-to-library-item';
 import './style.scss';
@@ -111,7 +114,8 @@ type EditorProps = UploadEditorProps & {
 	video: LibraryItem;
 	onSave: (
 		values: ReturnType< typeof useVideoDetailsForm >[ 'values' ],
-		reset: ReturnType< typeof useVideoDetailsForm >[ 'reset' ]
+		reset: ReturnType< typeof useVideoDetailsForm >[ 'reset' ],
+		previousPrivacy: ReturnType< typeof useVideoDetailsForm >[ 'previousPrivacy' ]
 	) => void;
 	isSaving: boolean;
 	onDelete: () => void;
@@ -149,7 +153,7 @@ const Editor = ( {
 	hasVideoError,
 	onRetryVideo,
 }: EditorProps ) => {
-	const { values, update, isDirty, reset } = useVideoDetailsForm( video, {
+	const { values, update, isDirty, reset, previousPrivacy } = useVideoDetailsForm( video, {
 		uploadId,
 		draft: upload?.details,
 	} );
@@ -157,6 +161,7 @@ const Editor = ( {
 	const { createInfoNotice } = useDispatch( noticesStore );
 	const { hasConnectionError } = useConnectionErrorNotice();
 	const shareMenuDisabled = useSettings().data?.videoPressShareMenuDisabled ?? false;
+	const downloadDisabled = useSettings().data?.videoPressDownloadDisabled ?? false;
 	const isPendingUpload = Boolean( upload && video.id === upload.id );
 	const showVideoNav = isChaptersEditorEnabled() || isTrimCutEnabled();
 
@@ -197,7 +202,7 @@ const Editor = ( {
 			);
 			return;
 		}
-		onSave( values, reset );
+		onSave( values, reset, previousPrivacy );
 	}, [
 		isPendingUpload,
 		upload,
@@ -207,6 +212,7 @@ const Editor = ( {
 		onSave,
 		values,
 		reset,
+		previousPrivacy,
 	] );
 	const confirmNavigation = useCallback( () => {
 		return (
@@ -220,6 +226,7 @@ const Editor = ( {
 			)
 		);
 	}, [ isDirty ] );
+	useAdminShellLeaveGuard( () => isDirty );
 
 	let progressStatus: UploadProgressStatus = 'pending';
 	let onRetry: ( () => void ) | undefined;
@@ -309,7 +316,9 @@ const Editor = ( {
 						) }
 					</div>
 					<section
-						className="vp-video-details__player-slot"
+						className={ clsx( 'vp-video-details__player-slot', {
+							'is-portrait': video.orientation === 'portrait',
+						} ) }
 						aria-label={ __( 'Video preview', 'jetpack-videopress-pkg' ) }
 					>
 						{ isPendingUpload ? (
@@ -337,6 +346,10 @@ const Editor = ( {
 							displayEmbed={ values.displayEmbed }
 							allowDownloads={ values.allowDownloads }
 							shareMenuDisabledForSite={ shareMenuDisabled }
+							downloadDisabledForSite={ downloadDisabled }
+							showPlanChangeNotice={
+								video.privacy === 'private' && getVideoPressPlanAccess() === false
+							}
 							onChange={ update }
 						/>
 						<RatingCard value={ values.rating } onChange={ onRatingChange } />
@@ -361,7 +374,7 @@ const StageReady = ( { video, ...uploadProps }: StageReadyProps ) => {
 	const navigate = useNavigate();
 	const invalidateVideo = useInvalidateVideo();
 	const { mutate: updateMeta, isPending: isSaving } = useUpdateVideoMeta();
-	const { syncChapters } = useUpdateChapters();
+	const { syncChapters } = useUpdateChapters( 'dashboard_details' );
 	const { mutateAsync: deleteVideo, isPending: isDeleting } = useDeleteVideo();
 	const { createSuccessNotice, createErrorNotice, createInfoNotice } = useDispatch( noticesStore );
 	const [ chaptersOpen, setChaptersOpen ] = useState( false );
@@ -409,7 +422,7 @@ const StageReady = ( { video, ...uploadProps }: StageReadyProps ) => {
 		// Promise chain rather than mutate-level callbacks: those are
 		// dropped when the component unmounts mid-flight, which would
 		// orphan the explicitDismiss notice above forever.
-		deleteVideo( Number( video.id ) )
+		deleteVideo( [ { id: video.id, type: video.type } ] )
 			.then( () => {
 				createSuccessNotice( __( 'Video deleted.', 'jetpack-videopress-pkg' ), {
 					id: deletingNoticeId( video.id ),
@@ -436,9 +449,13 @@ const StageReady = ( { video, ...uploadProps }: StageReadyProps ) => {
 				// disabled so a slow delete can't be raced by a meta update
 				// against the attachment being removed.
 				isSaving={ isSaving || isDeleting }
-				onSave={ ( values, reset ) => {
+				onSave={ ( values, reset, previousPrivacy ) => {
 					updateMeta(
-						{ id: video.id, patch: values },
+						{
+							id: video.id,
+							patch: values,
+							previousPrivacy: video.type === 'videopress' ? previousPrivacy : undefined,
+						},
 						{
 							onSuccess: () => {
 								// The description is the single source of truth for the
@@ -556,7 +573,7 @@ const StageInner = () => {
 };
 
 const Stage = () => (
-	<QueryClientWrapper>
+	<QueryClientWrapper route="video">
 		<StageInner />
 	</QueryClientWrapper>
 );

@@ -55,14 +55,13 @@ function MostCommentedAuthorsInner() {
 	useReportActions( {
 		csv: {
 			exporter: commentsAuthorsCsvExporter,
-			status: { isLoading, isFetching, isError },
+			status: { isLoading, isError },
 			rowCount: rows.length,
 		},
 	} );
 
 	return (
 		<Leaderboard
-			chartTitle={ __( 'All-time most commented authors', 'jetpack-premium-analytics-pkg' ) }
 			rows={ leaderboardRows }
 			columns={ { label: __( 'Authors', 'jetpack-premium-analytics-pkg' ), metric: 'comments' } }
 			status={ { isLoading, isFetching, isError, refetch } }

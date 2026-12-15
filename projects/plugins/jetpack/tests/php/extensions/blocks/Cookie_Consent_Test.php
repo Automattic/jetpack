@@ -6,6 +6,7 @@
  */
 
 use Automattic\Jetpack\Extensions\CookieConsent;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/cookie-consent/cookie-consent.php';
 
@@ -84,11 +85,9 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Render the saved template with Custom CSS on a page whose head already printed.
-	 *
-	 * @return string The footer output.
+	 * Register the block with its real render callback.
 	 */
-	private function render_footer_with_custom_css() {
+	private function register_block() {
 		register_block_type(
 			'jetpack/cookie-consent',
 			array(
@@ -101,6 +100,15 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 				),
 			)
 		);
+	}
+
+	/**
+	 * Render the saved template with Custom CSS on a page whose head already printed.
+	 *
+	 * @return string The footer output.
+	 */
+	private function render_footer_with_custom_css() {
+		$this->register_block();
 		update_option(
 			'cookie_consent_template',
 			'<!-- wp:jetpack/cookie-consent {"style":{"css":"border-radius: 10px;"}} --><div class="wp-block-jetpack-cookie-consent" role="dialog" aria-modal="true"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->'
@@ -128,6 +136,128 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		$tags->next_tag();
 		$this->assertSame( 'dialog', $tags->get_attribute( 'role' ) );
 		$this->assertTrue( $tags->has_class( $matches[1] ) );
+	}
+
+	/**
+	 * Templates for the sanitizing tests.
+	 *
+	 * Fragments rather than exact markup, since kses output (attribute order, script text) varies by WordPress version.
+	 *
+	 * @return array[] Saved template, and fragments the result must keep; none means the result is empty.
+	 */
+	public static function provide_templates() {
+		return array(
+			'banner kept'         => array(
+				'<!-- wp:jetpack/cookie-consent {"consentExpiryDays":30} --><div class="wp-block-jetpack-cookie-consent alignwide has-text-color has-background" style="color:var(--wp--preset--color--contrast);background-color:var(--wp--preset--color--tertiary);padding-top:1em" role="dialog" aria-modal="true"><p>Privacy &amp; Cookies: see <a href="https://example.com/cookies/">Cookie Policy</a>.</p><!-- wp:button --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button">Accept</a></div><!-- /wp:button --><span>30</span></div><!-- /wp:jetpack/cookie-consent -->',
+				array( 'role="dialog"', 'aria-modal="true"', 'style="color:var(--wp--preset--color--contrast', 'Privacy &amp; Cookies', '<a href="https://example.com/cookies/">Cookie Policy</a>', '<a class="wp-block-button__link wp-element-button">Accept</a>', '<span>30</span>' ),
+			),
+			'handler stripped'    => array(
+				'<!-- wp:jetpack/cookie-consent --><div class="wp-block-jetpack-cookie-consent"><img src="x" onerror="alert(1)"><script>alert(2)</script></div><!-- /wp:jetpack/cookie-consent -->',
+				array( '<div class="wp-block-jetpack-cookie-consent">', '<img src="x">' ),
+			),
+			'other block dropped' => array( '<!-- wp:html --><script>alert(1)</script><!-- /wp:html -->', array() ),
+			'freeform dropped'    => array( '<script>alert(1)</script>', array() ),
+		);
+	}
+
+	/**
+	 * Assert the markup has no script and keeps every fragment.
+	 *
+	 * @param string[] $fragments Fragments the markup must keep; none means it must be empty.
+	 * @param string   $markup    Sanitized or rendered markup.
+	 */
+	private function assert_filtered( $fragments, $markup ) {
+		if ( ! $fragments ) {
+			$this->assertSame( '', $markup );
+			return;
+		}
+		$this->assertStringNotContainsString( 'onerror', $markup );
+		$this->assertStringNotContainsString( '<script', $markup );
+		foreach ( $fragments as $fragment ) {
+			$this->assertStringContainsString( $fragment, $markup );
+		}
+	}
+
+	/**
+	 * The setting keeps only a filtered Cookie Consent block.
+	 *
+	 * @dataProvider provide_templates
+	 *
+	 * @param string   $template  Saved template.
+	 * @param string[] $fragments Fragments the result must keep.
+	 */
+	#[DataProvider( 'provide_templates' )]
+	public function test_sanitize_template( $template, $fragments ) {
+		CookieConsent\cookie_consent_register_settings();
+		update_option( 'cookie_consent_template', $template );
+
+		$this->assert_filtered( $fragments, get_option( 'cookie_consent_template' ) );
+	}
+
+	/**
+	 * A template saved before the setting was sanitized is filtered when it renders.
+	 *
+	 * @dataProvider provide_templates
+	 *
+	 * @param string   $template  Saved template.
+	 * @param string[] $fragments Fragments the result must keep.
+	 */
+	#[DataProvider( 'provide_templates' )]
+	public function test_render_filters_unsanitized_template( $template, $fragments ) {
+		$this->register_block();
+		// Bypass the sanitize callback, as a value stored before it existed would.
+		remove_all_filters( 'sanitize_option_cookie_consent_template' );
+		update_option( 'cookie_consent_template', $template );
+
+		ob_start();
+		CookieConsent\render_cookie_consent_template();
+
+		$this->assert_filtered( $fragments, ob_get_clean() );
+	}
+
+	/**
+	 * Block Custom CSS is kept only for users who can edit CSS, as core does for posts.
+	 *
+	 * @dataProvider provide_edit_css
+	 *
+	 * @param bool $can_edit_css Whether the saving user can edit CSS.
+	 */
+	#[DataProvider( 'provide_edit_css' )]
+	public function test_sanitize_template_custom_css( $can_edit_css ) {
+		if ( $can_edit_css ) {
+			// Run last: jetpack-mu-wpcom remaps edit_css to edit_theme_options at priority 20.
+			add_filter(
+				'map_meta_cap',
+				static function ( $caps, $cap ) {
+					return 'edit_css' === $cap ? array( 'exist' ) : $caps;
+				},
+				PHP_INT_MAX,
+				2
+			);
+			wp_set_current_user( self::factory()->user->create() );
+		}
+		CookieConsent\cookie_consent_register_settings();
+		update_option(
+			'cookie_consent_template',
+			'<!-- wp:jetpack/cookie-consent {"style":{"css":"body { display: none; }"}} --><div class="wp-block-jetpack-cookie-consent"><p>Hi</p><!-- wp:button {"style":{"css":"color: red;"}} --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button">Accept</a></div><!-- /wp:button --></div><!-- /wp:jetpack/cookie-consent -->'
+		);
+
+		$blocks = parse_blocks( get_option( 'cookie_consent_template' ) );
+		$this->assertSame( 'jetpack/cookie-consent', $blocks[0]['blockName'] );
+		$this->assertSame( $can_edit_css ? 'body { display: none; }' : null, $blocks[0]['attrs']['style']['css'] ?? null );
+		$this->assertSame( $can_edit_css ? 'color: red;' : null, $blocks[0]['innerBlocks'][0]['attrs']['style']['css'] ?? null );
+	}
+
+	/**
+	 * Whether the saving user can edit CSS.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_edit_css() {
+		return array(
+			'cannot edit css' => array( false ),
+			'can edit css'    => array( true ),
+		);
 	}
 
 	/**

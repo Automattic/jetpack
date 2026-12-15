@@ -20,6 +20,7 @@ use Automattic\Jetpack\Licensing;
 use Automattic\Jetpack\Licensing\Endpoints as Licensing_Endpoints;
 use Automattic\Jetpack\My_Jetpack\Initializer as My_Jetpack_Initializer;
 use Automattic\Jetpack\Partner;
+use Automattic\Jetpack\Plugin\Jetpack_Script_Data;
 use Automattic\Jetpack\Publicize\Keyring_Helper;
 use Automattic\Jetpack\Stats\Options as Stats_Options;
 use Automattic\Jetpack\Status;
@@ -72,6 +73,7 @@ class Jetpack_Redux_State_Helper {
 		require_once JETPACK__PLUGIN_DIR . '_inc/lib/core-api/class.jetpack-core-api-xmlrpc-consumer-endpoint.php';
 		require_once JETPACK__PLUGIN_DIR . '_inc/lib/core-api/class.jetpack-core-api-module-endpoints.php';
 		require_once JETPACK__PLUGIN_DIR . '_inc/lib/core-api/class.jetpack-core-api-site-endpoints.php';
+		require_once __DIR__ . '/class-jetpack-settings-react-page.php';
 
 		$module_list_endpoint = new Jetpack_Core_API_Module_List_Endpoint();
 		$modules              = $module_list_endpoint->get_modules();
@@ -109,14 +111,6 @@ class Jetpack_Redux_State_Helper {
 
 		// Get information about current theme.
 		$current_theme = wp_get_theme();
-
-		// Get all themes that Infinite Scroll provides support for natively.
-		$inf_scr_support_themes = array();
-		foreach ( Jetpack::glob_php( JETPACK__PLUGIN_DIR . 'modules/infinite-scroll/themes' ) as $path ) {
-			if ( is_readable( $path ) ) {
-				$inf_scr_support_themes[] = basename( $path, '.php' );
-			}
-		}
 
 		// Get last post, to build the link to Customizer in the Related Posts module.
 		$last_post = get_posts( array( 'posts_per_page' => 1 ) );
@@ -206,6 +200,11 @@ class Jetpack_Redux_State_Helper {
 				'isMultisite'                => is_multisite(),
 				// Set when Jetpack or the standalone plugin registered the Backup page on this request.
 				'hasBackupPage'              => (bool) did_action( 'jetpack_backup_initialized' ),
+				// Set when Jetpack or the Protect plugin registered the Protect page on this request.
+				'hasProtectPage'             => (bool) did_action( 'jetpack_protect_dashboard_initialized' ),
+				'hasSocialPage'              => self::has_social_page(),
+				'hostUpgradeUrls'            => self::get_host_upgrade_urls(),
+				'settingsTabs'               => Jetpack_Settings_React_Page::get_remaining_tabs(),
 				'dateFormat'                 => get_option( 'date_format' ),
 				'isSharingBlockAvailable'    => isset( $block_availability['sharing-buttons'] )
 					&& $block_availability['sharing-buttons']['available'],
@@ -219,7 +218,7 @@ class Jetpack_Redux_State_Helper {
 				'hasUpdate'    => (bool) get_theme_update_available( $current_theme ),
 				'isBlockTheme' => (bool) $current_theme->is_block_theme(),
 				'support'      => array(
-					'infinite-scroll' => current_theme_supports( 'infinite-scroll' ) || in_array( $current_theme->get_stylesheet(), $inf_scr_support_themes, true ),
+					'infinite-scroll' => Jetpack_Script_Data::theme_supports_infinite_scroll(),
 					'widgets'         => current_theme_supports( 'widgets' ),
 					'webfonts'        => wp_theme_has_theme_json()
 						&& ( function_exists( 'wp_register_webfont_provider' ) || function_exists( 'wp_register_webfonts' ) ),
@@ -231,7 +230,8 @@ class Jetpack_Redux_State_Helper {
 				'errorDescription' => Jetpack::state( 'error_description' ),
 			),
 			'tracksUserData'                       => Jetpack_Tracks_Client::get_connected_user_tracks_identity(),
-			'currentIp'                            => IP_Utils::get_ip(),
+			// Don't suggest the fallback address when the configured trusted header can't be resolved.
+			'currentIp'                            => method_exists( IP_Utils::class, 'is_trusted_header_unresolved' ) && IP_Utils::is_trusted_header_unresolved() ? false : IP_Utils::get_ip(),
 			'lastPostUrl'                          => esc_url( $last_post ),
 			'externalServicesConnectUrls'          => self::get_external_services_connect_urls(),
 			'calypsoEnv'                           => ( new Host() )->get_calypso_env(),
@@ -352,6 +352,56 @@ class Jetpack_Redux_State_Helper {
 	}
 
 	/**
+	 * Where Settings' Ads and Google Analytics upgrades go when the host sends them to its own plans.
+	 *
+	 * Each is the host's URL, '' when the host sells nothing on this site, or null to keep Jetpack's checkout.
+	 *
+	 * @since 16.5
+	 *
+	 * @return array{ads: ?string, googleAnalytics: ?string}
+	 */
+	public static function get_host_upgrade_urls() {
+		return array(
+			// The Monetize page's slug: both sell Jetpack Creator's ads.
+			'ads'             => self::get_host_upgrade_url( 'monetize-dashboard', 'Jetpack Creator', 'earn' ),
+			'googleAnalytics' => self::get_host_upgrade_url( 'google-analytics', 'Jetpack Security', 'traffic' ),
+		);
+	}
+
+	/**
+	 * Ask the host where one upgrade goes, as the Monetize page does.
+	 *
+	 * @param string $slug The feature slug passed to `jetpack_feature_upgrade`.
+	 * @param string $name The Jetpack product the upgrade sells. Product name, do not translate.
+	 * @param string $tab  The Settings tab the upgrade sits on, for the host flow to return to.
+	 * @return string|null
+	 */
+	private static function get_host_upgrade_url( $slug, $name, $tab ) {
+		/** This filter is documented in projects/packages/my-jetpack/src/class-main-features.php */
+		$upgrade = apply_filters(
+			'jetpack_feature_upgrade',
+			array(
+				'path'     => '',
+				'name'     => $name,
+				'back_url' => admin_url( 'admin.php?page=jetpack-settings#/' . $tab ),
+			),
+			$slug,
+			false
+		);
+
+		if ( ! is_array( $upgrade ) || ! isset( $upgrade['url'] ) ) {
+			return null;
+		}
+
+		if ( '' === $upgrade['url'] ) {
+			return '';
+		}
+
+		$url = esc_url_raw( (string) $upgrade['url'] );
+		return '' === $url ? null : $url;
+	}
+
+	/**
 	 * Get external services connect URLs.
 	 */
 	public static function get_external_services_connect_urls() {
@@ -405,6 +455,21 @@ class Jetpack_Redux_State_Helper {
 		// Get the dynamic image generated for the Open Graph Meta tags.
 		require_once JETPACK__PLUGIN_DIR . 'functions.opengraph.php';
 		return jetpack_og_get_fallback_social_image( 200, 200 )['src'];
+	}
+
+	/**
+	 * Whether the Jetpack Social page is in the Jetpack menu for this user.
+	 *
+	 * Publicize skips it when `jetpack_publicize_should_load` is false, even on a connected site, so this reads the built menu.
+	 *
+	 * @since 16.5
+	 *
+	 * @return bool
+	 */
+	private static function has_social_page() {
+		global $submenu;
+
+		return in_array( 'jetpack-social', array_column( $submenu['jetpack'] ?? array(), 2 ), true );
 	}
 }
 

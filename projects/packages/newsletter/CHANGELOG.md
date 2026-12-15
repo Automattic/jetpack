@@ -5,6 +5,57 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.20.0] - 2026-12-07
+### Added
+- Add a `jetpack_newsletter_payment_plans_url` filter for where the Paid newsletter card's plan buttons go, and open the new-tier form from "Add plans". [#55612]
+- Show a notice on the Subscribers and Settings tabs when the site owner's unconfirmed account email is blocking new subscribers. [#55686]
+
+### Changed
+- Subscribers: Tell owners that paid subscribers are not refunded in the bulk remove dialog. [#55869]
+- Update package dependencies. [#55595] [#55619] [#55621]
+
+### Fixed
+- Subscribers: Fix bulk remove restart advice, stalled job handling, and the typed count confirmation. [#55804]
+- Subscribers: Inset the bulk remove notice and give its progress bar a visible height. [#55868]
+
+## [0.19.2] - 2026-11-30
+### Changed
+- Admin shell: Decide whether the dashboard joins the shell with the same check that registers its page. [#55310]
+
+### Fixed
+- Subscribers: Show "Remove subscribers" on the bulk removal button until the count loads, say why a click before then does nothing, and stop retrying a removal status check that cannot succeed. [#54992]
+
+## [0.19.1] - 2026-11-23
+### Changed
+- Admin shell: Let Newsletter join the shell on WordPress.com Simple sites too. [#55085]
+- Admin shell: Record one tab view, not two, when the shell reopens Newsletter at another tab. [#55089]
+- Admin shell: Record the tab view again when the shell shows the Newsletter page again. [#55078]
+
+### Fixed
+- Action Bar: Show an Undo notice after unsubscribing, ignore repeat clicks while a request is in flight, and switch the button to Subscribed once a subscribe goes through. [#54999]
+- Admin shell: Don't ask a second time about unsaved settings when the shell already asked before loading the page. [#55111]
+
+## [0.19.0] - 2026-11-16
+### Added
+- Join the admin shell, so switching to and from other Jetpack dashboards skips the page load when the admin shell flag is on. [#54768]
+- Subscribers: Add Remove all and Remove matching, which remove subscribers in the background after saving a backup. [#54799]
+
+### Changed
+- Admin shell: Declare the page title and subtitle shown while the dashboard opens, when the admin shell flag is on. [#54945]
+- Update package dependencies. [#54703]
+
+### Fixed
+- Clarify that the subscriber sent count includes only newsletters and keep its label readable on narrow screens. [#54899]
+- Settings: Ask before the Jetpack admin shell opens Newsletter at another tab while settings are unsaved. [#54951]
+- Subscribers: Keep the list working when the API returns a display name as a number. [#54700]
+
+## [0.18.5] - 2026-11-09
+### Changed
+- Update package dependencies. [#54391] [#54512]
+
+### Fixed
+- Subscribers: Restore the subscriber wording in the list footer. [#54512]
+
 ## [0.18.4] - 2026-11-02
 ### Changed
 - Update package dependencies. [#53869]
@@ -473,6 +524,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Update package dependencies. [#46143]
 
+[0.20.0]: https://github.com/Automattic/jetpack-newsletter/compare/v0.19.2...v0.20.0
+[0.19.2]: https://github.com/Automattic/jetpack-newsletter/compare/v0.19.1...v0.19.2
+[0.19.1]: https://github.com/Automattic/jetpack-newsletter/compare/v0.19.0...v0.19.1
+[0.19.0]: https://github.com/Automattic/jetpack-newsletter/compare/v0.18.5...v0.19.0
+[0.18.5]: https://github.com/Automattic/jetpack-newsletter/compare/v0.18.4...v0.18.5
 [0.18.4]: https://github.com/Automattic/jetpack-newsletter/compare/v0.18.3...v0.18.4
 [0.18.3]: https://github.com/Automattic/jetpack-newsletter/compare/v0.18.2...v0.18.3
 [0.18.2]: https://github.com/Automattic/jetpack-newsletter/compare/v0.18.1...v0.18.2

@@ -11,6 +11,7 @@ import useProduct from '../../../data/products/use-product';
 import useSimpleQuery from '../../../data/use-simple-query';
 import useAnalytics from '../../../hooks/use-analytics';
 import useMyJetpackConnection from '../../../hooks/use-my-jetpack-connection';
+import { hostSellsNothing } from '../../../utils/host-sells-nothing';
 import { isJetpackPluginActive } from '../../../utils/is-jetpack-plugin-active';
 import OverviewItem, { isHealthyStatus } from '../overview-item';
 import useOverviewLoadEvent from '../overview-item/use-overview-load-event';
@@ -45,12 +46,20 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 	// Show a count only while Protect is running on a connected site; otherwise it is off.
 	let label: string;
 	let count: number | undefined;
+	let isScanPending = false;
 	let action: OverviewItemLink | undefined;
 	let upgrade: OverviewItemLink | undefined;
 	let failureReason: string;
 	if ( hasPaidPlanForProduct ) {
 		label = __( 'Threats found', 'jetpack-my-jetpack' );
-		count = isPluginActive && isSiteConnected ? ( data?.scanData?.num_threats ?? 0 ) : undefined;
+		count =
+			isPluginActive && isSiteConnected
+				? ( data?.threatCount ?? data?.scanData?.threats?.length )
+				: undefined;
+		// A newer scan date paired with an older zero count would hide the pending state.
+		const lastChecked =
+			data?.threatCount != null ? data.storedLastChecked : data?.scanData?.last_checked;
+		isScanPending = count === 0 && ! lastChecked;
 		if ( manageUrl ) {
 			action = {
 				label: count
@@ -71,14 +80,16 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 			isSiteConnected &&
 			data?.wafConfig?.brute_force_protection;
 		count = canBlockLogins ? ( data?.wafConfig?.blocked_logins ?? 0 ) : undefined;
-		upgrade = {
-			label: __( 'Scan threats', 'jetpack-my-jetpack' ),
-			href: `#${ generatePath( MyJetpackRoutes.AddProtect ) }`,
-			onClick: () =>
-				recordEvent( 'jetpack_myjetpack_product_card_add_click', {
-					product: PRODUCT_SLUGS.PROTECT,
-				} ),
-		};
+		upgrade = hostSellsNothing( detail?.hostPurchaseUrl )
+			? undefined
+			: {
+					label: __( 'Add malware scanning', 'jetpack-my-jetpack' ),
+					href: detail?.hostPurchaseUrl || `#${ generatePath( MyJetpackRoutes.AddProtect ) }`,
+					onClick: () =>
+						recordEvent( 'jetpack_myjetpack_product_card_add_click', {
+							product: PRODUCT_SLUGS.PROTECT,
+						} ),
+				};
 		failureReason = __( 'Failed to load blocked logins', 'jetpack-my-jetpack' );
 	}
 
@@ -93,11 +104,11 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 			slug={ PRODUCT_SLUGS.PROTECT }
 			admin={ admin }
 			label={ label }
-			value={ count !== undefined ? formatNumberCompact( count ) : undefined }
+			value={ count !== undefined && ! isScanPending ? formatNumberCompact( count ) : undefined }
 			badge={
-				count === undefined
-					? { label: __( 'Off', 'jetpack-my-jetpack' ), intent: 'none' }
-					: undefined
+				isScanPending
+					? { label: __( 'Scan pending', 'jetpack-my-jetpack' ), intent: 'draft' }
+					: { label: __( 'Off', 'jetpack-my-jetpack' ), intent: 'none' }
 			}
 			action={ isHealthyStatus( PRODUCT_SLUGS.PROTECT, status ) ? action : statusAction }
 			upgrade={ upgrade }

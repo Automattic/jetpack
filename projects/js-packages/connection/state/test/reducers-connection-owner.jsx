@@ -44,6 +44,23 @@ describe( 'setConnectionOwner', () => {
 		expect( data.connectionOwner ).toBe( 'Kazz' );
 	} );
 
+	it( 'reports the current user as the owner when they took it over', () => {
+		const id = storeWith(
+			{
+				...initialState,
+				userConnectionData: {
+					...initialState.userConnectionData,
+					currentUser: { id: 7, isMaster: false, isConnected: true },
+				},
+			},
+			'test/owner-self'
+		);
+
+		dispatch( id ).setConnectionOwner( { id: 7, displayName: 'Kazz' } );
+
+		expect( select( id ).getUserConnectionData().currentUser.isMaster ).toBe( true );
+	} );
+
 	it( 'stops answering whether the owner is the protected owner', () => {
 		const id = storeWith( { ...initialState, hasProtectedOwner: true }, 'test/owner-protected' );
 

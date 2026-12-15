@@ -16,6 +16,7 @@ let mockPostId = 42;
 const mockMediaPlaceholder = jest.fn( ( { children } ) => <div>{ children }</div> );
 const mockUploadError = jest.fn( () => null );
 const mockUploadProgress = jest.fn( () => null );
+const mockLockSaving = jest.fn();
 const mockRecordingFile = new File( [ 'recorded video' ], 'recording.mp4', { type: 'video/mp4' } );
 
 jest.mock( '../../../../../../components/video-recording', () => ( {
@@ -72,6 +73,10 @@ jest.mock( '../../../../../../hooks/use-resumable-uploader', () => options => {
 		error: null,
 	};
 } );
+jest.mock(
+	'../../../../../../hooks/use-lock-saving-while-uploading',
+	() => isUploading => mockLockSaving( isUploading )
+);
 jest.mock( '../../../../../../hooks/use-uploader', () => ( {
 	uploadFromLibrary: ( ...args ) => mockUploadFromLibrary( ...args ),
 } ) );
@@ -173,6 +178,18 @@ describe( 'VideoPressUploader — direct uploads', () => {
 		}
 	);
 
+	it( 'holds saving while the upload runs and releases it when the upload fails', async () => {
+		mockUploadHandler.mockImplementation( () => {} );
+		renderUploader();
+		expect( mockLockSaving ).toHaveBeenLastCalledWith( false );
+
+		await act( async () => lastProps( mockMediaPlaceholder ).onSelect( file ) );
+		expect( mockLockSaving ).toHaveBeenLastCalledWith( true );
+
+		await act( async () => lastProps( mockResumableUploader ).onError( new Error( 'Network' ) ) );
+		expect( mockLockSaving ).toHaveBeenLastCalledWith( false );
+	} );
+
 	it.each( [
 		{ code: 'rest_cannot_edit', data: { status: 403 } },
 		{ code: 'rest_post_invalid_id', data: { status: 404 } },
@@ -240,7 +257,7 @@ describe( 'VideoPressUploader — media library selection', () => {
 			lastProps( mockMediaPlaceholder ).onSelect( libraryAttachment );
 		} );
 
-		expect( mockPromoteOnSimple ).toHaveBeenCalledWith( 10 );
+		expect( mockPromoteOnSimple ).toHaveBeenCalledWith( 10, 'block_editor' );
 		// The videopress/v1 probe 404s at the public-api router on Simple —
 		// the whole point of the promote branch is that it never fires.
 		expect( mockApiFetch ).not.toHaveBeenCalled();
@@ -269,7 +286,7 @@ describe( 'VideoPressUploader — media library selection', () => {
 		expect( mockApiFetch ).toHaveBeenCalledWith(
 			expect.objectContaining( { path: 'videopress/v1/upload/10', method: 'GET' } )
 		);
-		expect( mockUploadFromLibrary ).toHaveBeenCalledWith( 10 );
+		expect( mockUploadFromLibrary ).toHaveBeenCalledWith( 10, 'block_editor' );
 		expect( mockPromoteOnSimple ).not.toHaveBeenCalled();
 	} );
 
@@ -295,7 +312,7 @@ describe( 'VideoPressUploader — media library selection', () => {
 		} );
 
 		expect( mockPromoteOnSimple ).toHaveBeenCalledTimes( 2 );
-		expect( mockPromoteOnSimple ).toHaveBeenLastCalledWith( 10 );
+		expect( mockPromoteOnSimple ).toHaveBeenLastCalledWith( 10, 'block_editor' );
 	} );
 
 	it( 'Retry with nothing stored resets to the picker instead of crashing', async () => {

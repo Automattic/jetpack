@@ -28,6 +28,34 @@ class Backup extends Hybrid_Product {
 	public const PLAN_REFRESH_MISS_TRANSIENT_KEY = 'my-jetpack-backup-plan-refresh-miss';
 
 	/**
+	 * Prefix of the per-site, per-user transient that keeps the undo event, since WPCOM answers as that user
+	 *
+	 * @var string
+	 */
+	public const UNDO_EVENT_TRANSIENT_PREFIX = 'my-jetpack-backup-undo-event-';
+
+	/**
+	 * How long, in seconds, the undo event is reused
+	 *
+	 * @var int
+	 */
+	public const UNDO_EVENT_CACHE_DURATION = 5 * MINUTE_IN_SECONDS;
+
+	/**
+	 * Prefix of the per-site transient that keeps the latest backup summary
+	 *
+	 * @var string
+	 */
+	public const LATEST_BACKUP_TRANSIENT_PREFIX = 'my-jetpack-backup-latest-';
+
+	/**
+	 * How long, in seconds, the latest backup summary is reused, kept short so a running backup shows up soon
+	 *
+	 * @var int
+	 */
+	public const LATEST_BACKUP_CACHE_DURATION = 30;
+
+	/**
 	 * The product slug
 	 *
 	 * @var string
@@ -101,13 +129,12 @@ class Backup extends Hybrid_Product {
 	 */
 	public static function register_endpoints(): void {
 		parent::register_endpoints();
-		// Get backup undo event
 		register_rest_route(
 			'my-jetpack/v1',
-			'/site/backup/undo-event',
+			'/site/backup/latest',
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
-				'callback'            => __CLASS__ . '::get_site_backup_undo_event',
+				'callback'            => __CLASS__ . '::get_site_backup_latest',
 				'permission_callback' => __CLASS__ . '::permissions_callback',
 			)
 		);
@@ -220,10 +247,20 @@ class Backup extends Hybrid_Product {
 	 * This will fetch the last rewindable event from the Activity Log and
 	 * the last rewind_id prior to that.
 	 *
+	 * @deprecated 6.21.0 Its REST route is gone; use get_site_backup_latest() for the Backup card's data.
+	 *
 	 * @return array|WP_Error|null
 	 */
 	public static function get_site_backup_undo_event() {
-		$blog_id = \Jetpack_Options::get_option( 'id' );
+		_deprecated_function( __METHOD__, 'jetpack-my-jetpack-6.21.0', __CLASS__ . '::get_site_backup_latest' );
+
+		$blog_id       = \Jetpack_Options::get_option( 'id' );
+		$transient_key = self::UNDO_EVENT_TRANSIENT_PREFIX . (int) $blog_id . '-' . get_current_user_id();
+
+		$cached = get_transient( $transient_key );
+		if ( is_array( $cached ) ) {
+			return rest_ensure_response( $cached );
+		}
 
 		$response = Client::wpcom_json_api_request_as_user(
 			'/sites/' . $blog_id . '/activity/rewindable?force=wpcom',
@@ -276,7 +313,91 @@ class Backup extends Hybrid_Product {
 			}
 		}
 
+		set_transient( $transient_key, $undo_event, self::UNDO_EVENT_CACHE_DURATION );
+
 		return rest_ensure_response( $undo_event );
+	}
+
+	/**
+	 * Report when the site last finished a backup, and whether one is running now.
+	 *
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public static function get_site_backup_latest() {
+		$transient_key = self::LATEST_BACKUP_TRANSIENT_PREFIX . (int) \Jetpack_Options::get_option( 'id' );
+
+		$cached = get_transient( $transient_key );
+		if ( is_array( $cached ) ) {
+			return rest_ensure_response( $cached );
+		}
+
+		$backups = self::get_latest_backups();
+
+		if ( is_wp_error( $backups ) || ! is_array( $backups ) ) {
+			return new WP_Error(
+				'backup_latest_fetch_failed',
+				__( 'Could not fetch the latest backups.', 'jetpack-my-jetpack' ),
+				array( 'status' => 502 )
+			);
+		}
+
+		$summary = self::summarize_latest_backups( $backups );
+		set_transient( $transient_key, $summary, self::LATEST_BACKUP_CACHE_DURATION );
+
+		return rest_ensure_response( $summary );
+	}
+
+	/**
+	 * Summarize the backup records WordPress.com lists, newest first, as the Backup dashboard's summarizeBackups() does.
+	 *
+	 * @param array $backups Backup records from `/sites/%d/rewind/backups`.
+	 * @return array{state: string, last_backup_time: ?string} The state is one of `no_backups`, `in_progress`,
+	 *               `will_retry`, `no_good_backups` or `complete`; the time is ISO 8601.
+	 */
+	public static function summarize_latest_backups( array $backups ) {
+		// Scan records share the list.
+		$backups = array_values(
+			array_filter(
+				array_map(
+					function ( $backup ) {
+						return (object) $backup;
+					},
+					$backups
+				),
+				function ( $backup ) {
+					return ! empty( $backup->is_backup );
+				}
+			)
+		);
+
+		$usable = null;
+		foreach ( $backups as $backup ) {
+			if ( 'finished' === ( $backup->status ?? '' ) && ! empty( (array) ( $backup->stats ?? array() ) ) && empty( $backup->discarded ) ) {
+				$usable = $backup;
+				break;
+			}
+		}
+
+		// WordPress.com reports times in UTC without saying so.
+		$finished_at = isset( $usable->last_updated ) ? strtotime( $usable->last_updated . ' UTC' ) : false;
+		$newest      = (string) ( $backups[0]->status ?? '' );
+
+		if ( ! $backups ) {
+			$state = 'no_backups';
+		} elseif ( 'started' === $newest ) {
+			$state = 'in_progress';
+		} elseif ( ! $usable && str_ends_with( $newest, '-will-retry' ) ) {
+			$state = 'will_retry';
+		} elseif ( $usable ) {
+			$state = 'complete';
+		} else {
+			$state = 'no_good_backups';
+		}
+
+		return array(
+			'state'            => $state,
+			'last_backup_time' => $finished_at ? gmdate( 'c', $finished_at ) : null,
+		);
 	}
 
 	/**
@@ -329,7 +450,7 @@ class Backup extends Hybrid_Product {
 		$response = Client::wpcom_json_api_request_as_blog(
 			sprintf( '/sites/%d/rewind/backups', $site_id ) . '?force=wpcom',
 			'2',
-			array( 'timeout' => 2 ),
+			array( 'timeout' => 5 ),
 			null,
 			'wpcom'
 		);
@@ -476,6 +597,17 @@ class Backup extends Hybrid_Product {
 			// The Jetpack plugin hosts the dashboard wherever it initialized the package, or will on
 			// the next request when this one learned of the plan after Jetpack checked for it.
 			if ( did_action( 'jetpack_backup_initialized' ) || ( static::is_plan_driven() && static::plan_opens_jetpack_dashboard() ) ) {
+				return admin_url( 'admin.php?page=jetpack-backup' );
+			}
+
+			/**
+			 * Filters whether the host serves its own page at `admin.php?page=jetpack-backup` where the Jetpack plugin's dashboard is off.
+			 *
+			 * @since 6.21.0
+			 *
+			 * @param bool $provided Whether the host serves the Backup page. Default false.
+			 */
+			if ( apply_filters( 'jetpack_backup_page_provided_by_host', false ) ) {
 				return admin_url( 'admin.php?page=jetpack-backup' );
 			}
 

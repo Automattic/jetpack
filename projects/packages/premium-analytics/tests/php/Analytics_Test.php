@@ -128,6 +128,7 @@ class Analytics_Test extends TestCase {
 		$this->set_analytics_property( 'resolved_menu_title', null );
 		$this->set_analytics_property( 'replaces_pre_connection_stats_page', false );
 		$this->set_analytics_property( 'build_entry', null );
+		$this->set_static_property( Dashboard_Support::class, 'modules_entry', null );
 	}
 
 	/**
@@ -137,7 +138,18 @@ class Analytics_Test extends TestCase {
 	 * @param mixed  $value Value to set.
 	 */
 	private function set_analytics_property( $name, $value ) {
-		$property = new \ReflectionProperty( Analytics::class, $name );
+		$this->set_static_property( Analytics::class, $name, $value );
+	}
+
+	/**
+	 * Set a private static of a class.
+	 *
+	 * @param string $class_name Class name.
+	 * @param string $name       Property name.
+	 * @param mixed  $value      Value to set.
+	 */
+	private function set_static_property( $class_name, $name, $value ) {
+		$property = new \ReflectionProperty( $class_name, $name );
 		if ( PHP_VERSION_ID < 80500 ) {
 			$property->setAccessible( true );
 		}
@@ -370,6 +382,25 @@ class Analytics_Test extends TestCase {
 	}
 
 	/**
+	 * A wp-admin request registers the SDK alias other plugins' widgets import.
+	 *
+	 * It loads apart from the build entry, so no other test notices it missing.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_admin_request_registers_the_sdk_alias() {
+		$this->use_fixture_build();
+		set_current_screen( self::MENU_HOOKNAME );
+
+		Analytics::init();
+
+		$this->assertSame( 20, has_action( 'wp_default_scripts', __NAMESPACE__ . '\\register_sdk_script_module' ) );
+	}
+
+	/**
 	 * The build's full-page interceptor is unhooked.
 	 *
 	 * @runInSeparateProcess
@@ -417,6 +448,36 @@ class Analytics_Test extends TestCase {
 		do_action( 'init' );
 
 		$this->assertArrayNotHasKey( 'jpa_test_build_loaded', $GLOBALS );
+	}
+
+	/**
+	 * The admin shell's guest endpoint is admin-ajax, where the dashboard surface never loaded.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_admin_shell_guest_endpoint_loads_the_dashboard() {
+		$this->use_fixture_build();
+		$this->connect_site();
+		$this->login_as( 'administrator' );
+		set_current_screen( 'admin-ajax' );
+		define( 'DOING_AJAX', true );
+		$_REQUEST['action'] = \Automattic\Jetpack\Admin_UI\Admin_Shell::GUEST_ACTION;
+		$_GET['member']     = self::MENU_SLUG;
+
+		Analytics::init();
+		do_action( 'init' );
+		$member = apply_filters( 'jetpack_admin_shell_members', array() )[ self::MENU_SLUG ] ?? array();
+
+		$this->assertTrue( current_user_can( $member['capability'] ?? 'do_not_allow' ), 'The endpoint checks the capability before it loads the guest.' );
+		$this->assertSame( 20, has_filter( 'jetpack_admin_js_script_data', array( Stats_Settings::class, 'add_script_data' ) ), 'Hooks scoped to the dashboard at init are on.' );
+		call_user_func( $member['load'] );
+		$this->assertNotFalse( has_action( 'admin_enqueue_scripts', array( Analytics::class, 'enqueue_tracks_transport' ) ), 'The dashboard surface loaded.' );
+		$this->assertFalse( get_option( DASHBOARD_FIRST_VISIT_OPTION ), 'A menu hover preloads the guest, so loading it is not a visit.' );
+		$this->assertTrue( Analytics::renders_dashboard() );
+		$this->assertFalse( Analytics::is_dashboard_request(), 'Code that marks a visit or writes, such as the plan refresh, stays off on a hover.' );
 	}
 
 	/**
@@ -539,6 +600,28 @@ class Analytics_Test extends TestCase {
 		$_GET['page'] = self::MENU_SLUG;
 
 		$this->assertFalse( Analytics::is_dashboard_request() );
+	}
+
+	/**
+	 * Calypso's sidebar comes from the admin-menu endpoint, which replays wp-admin/menu.php over REST.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_a_menu_replayed_outside_wp_admin_lists_the_dashboard_without_its_build() {
+		Analytics::init();
+
+		$GLOBALS['menu'] = array();
+		$this->connect_site();
+		add_filter( 'user_has_cap', array( $this, 'grant_manage_options' ) );
+		add_filter( 'jetpack_premium_analytics_widgets_manifest_path', array( $this, 'use_fixture_widget_manifest' ) );
+		$this->capture_doing_it_wrong();
+		do_action( 'admin_menu' );
+
+		$this->assertContains( self::MENU_SLUG, array_column( $GLOBALS['menu'], 2 ) );
+		$this->assertSame( array(), $this->doing_it_wrong );
 	}
 
 	/**
@@ -730,6 +813,40 @@ class Analytics_Test extends TestCase {
 		$menu_item = $this->register_admin_menu_without_build();
 
 		$this->assertSame( $expected, $menu_item[0] ?? null );
+	}
+
+	/**
+	 * Asking for the Dashboard's own position would get a hashed fraction from core, long enough
+	 * for the menu's natural sort to put the entry after Upgrades, whichever label it carries.
+	 *
+	 * @dataProvider provide_classic_stats_states
+	 *
+	 * @param bool   $retired Whether the classic Stats page is retired.
+	 * @param string $label   The label the entry carries, which core hashes into that fraction.
+	 */
+	#[DataProvider( 'provide_classic_stats_states' )]
+	public function test_register_admin_menu_sits_between_my_home_and_hosting( $retired, $label ) {
+		add_filter( 'jetpack_feature_flag_enabled_' . Classic_Stats::RETIRED_FLAG, $retired ? '__return_true' : '__return_false' );
+		// The neighbours WordPress.com gives it, at the positions jetpack-mu-wpcom registers them.
+		add_action(
+			'admin_menu',
+			function () {
+				$GLOBALS['menu'][2] = array( 'Dashboard', 'read', 'index.php' );
+				add_menu_page( 'My Home', 'My Home', 'read', 'my-home', '__return_null', '', 2.01 );
+				add_menu_page( 'Hosting', 'Hosting', 'read', 'hosting', '__return_null', '', 2.98 );
+				add_menu_page( 'Upgrades', 'Upgrades', 'read', 'upgrades', '__return_null', '', 2.99 );
+			}
+		);
+
+		$this->register_admin_menu_without_build();
+		$sorted = $GLOBALS['menu'];
+		// As wp-admin/menu.php orders the menu before drawing it.
+		uksort( $sorted, 'strnatcasecmp' );
+
+		$this->assertSame(
+			array( 'Dashboard', 'My Home', $label, 'Hosting', 'Upgrades' ),
+			array_column( $sorted, 0 )
+		);
 	}
 
 	/**
@@ -1014,10 +1131,11 @@ class Analytics_Test extends TestCase {
 	}
 
 	/**
-	 * Point the build loader at the fixture build, which records that it ran.
+	 * Point the build loaders at the fixture build, which records that it ran.
 	 */
 	private function use_fixture_build() {
 		$this->set_analytics_property( 'build_entry', __DIR__ . '/fixtures/build-entry/build.php' );
+		$this->set_static_property( Dashboard_Support::class, 'modules_entry', __DIR__ . '/fixtures/build-entry/modules.php' );
 	}
 
 	/**
@@ -1278,6 +1396,33 @@ class Analytics_Test extends TestCase {
 			),
 			'The Tracks identity is published after the connection fills current_user in.'
 		);
+	}
+
+	/**
+	 * Without this registration the script data key disappears and the error reporter reads
+	 * `undefined` as its gate.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_dashboard_request_publishes_the_error_reporting_script_data() {
+		$this->use_fixture_build();
+		$_GET['page'] = self::MENU_SLUG;
+		set_current_screen( self::MENU_HOOKNAME );
+
+		Analytics::init();
+		do_action( 'init' );
+
+		$this->assertSame(
+			20,
+			has_filter( 'jetpack_admin_js_script_data', __NAMESPACE__ . '\\add_error_reporting_script_data' )
+		);
+
+		$data = apply_filters( 'jetpack_admin_js_script_data', array() );
+
+		$this->assertArrayHasKey( 'error_reporting', $data['premium_analytics'] );
 	}
 
 	/**

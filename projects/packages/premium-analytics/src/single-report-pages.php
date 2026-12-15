@@ -13,17 +13,9 @@ namespace Automattic\Jetpack\PremiumAnalytics;
 require_once __DIR__ . '/dashboard-grammar.php';
 require_once __DIR__ . '/class-single-report-page.php';
 require_once __DIR__ . '/class-single-report-page-registry.php';
-
-// Guarded on a symbol the file declares, so a second copy of the package can't redeclare it.
-if ( ! function_exists( __NAMESPACE__ . '\\get_dashboard_default_widget_instance' ) ) {
-	require_once __DIR__ . '/dashboard-layout.php';
-}
-
+require_once __DIR__ . '/dashboard-layout.php';
 // A page icon is a widget icon: the same registered-name grammar, the same sanitizer.
-if ( ! function_exists( __NAMESPACE__ . '\\sanitize_widget_icon' ) ) {
-	require_once __DIR__ . '/widget-types.php';
-}
-
+require_once __DIR__ . '/widget-types.php';
 require_once __DIR__ . '/rest-namespace.php';
 
 /**
@@ -108,7 +100,7 @@ function configure_single_report_pages_script_data() {
  * @return array
  */
 function inject_single_report_pages_script_data( array $data ): array {
-	if ( ! Analytics::is_dashboard_request() ) {
+	if ( ! Analytics::renders_dashboard() ) {
 		return $data;
 	}
 
@@ -140,27 +132,7 @@ function check_single_report_pages_permission() {
  * @return array
  */
 function get_single_report_page_controls_schema() {
-	return array(
-		'type'  => array( 'array', 'null' ),
-		'items' => array(
-			'type'       => 'object',
-			'properties' => array(
-				'id'       => array( 'type' => 'string' ),
-				'type'     => array( 'type' => 'string' ),
-				'label'    => array( 'type' => 'string' ),
-				'elements' => array(
-					'type'  => 'array',
-					'items' => array(
-						'type'       => 'object',
-						'properties' => array(
-							'value' => array( 'type' => array( 'string', 'number', 'boolean', 'null' ) ),
-							'label' => array( 'type' => 'string' ),
-						),
-					),
-				),
-			),
-		),
-	);
+	return Report_Page::get_controls_schema();
 }
 
 /**
@@ -175,6 +147,14 @@ function get_single_report_page_schema() {
 		'type'       => 'object',
 		'properties' => array(
 			'id'                => array( 'type' => 'string' ),
+			'entity'            => array(
+				'type'       => array( 'object', 'null' ),
+				'properties' => array(
+					'kind' => array( 'type' => 'string' ),
+					'name' => array( 'type' => 'string' ),
+					'key'  => array( 'type' => 'string' ),
+				),
+			),
 			'path'              => array( 'type' => 'string' ),
 			'label'             => array( 'type' => 'string' ),
 			'dashboard_section' => array( 'type' => array( 'string', 'null' ) ),
@@ -185,6 +165,8 @@ function get_single_report_page_schema() {
 			'controls'          => get_single_report_page_controls_schema(),
 			'reports_page'      => array( 'type' => array( 'string', 'null' ) ),
 			'preferences_scope' => array( 'type' => 'string' ),
+			'data_policy'       => Report_Data_Policy::get_schema(),
+			'policy_message'    => Report_Data_Policy::get_message_schema(),
 			'default_layout'    => array(
 				'type'  => 'array',
 				'items' => array( 'type' => 'object' ),

@@ -191,6 +191,18 @@ export type DataPointDate = {
 	color?: string;
 };
 
+export type LeaderboardFigure = {
+	value: number;
+	/**
+	 * The figure in the previous period. Omit when the row has no match there.
+	 */
+	previousValue?: number;
+	/**
+	 * Percentage change. Derived from the values when omitted; a passed value wins.
+	 */
+	delta?: number;
+};
+
 type LeaderboardEntryFields = {
 	/**
 	 * Unique internal key (e.g., 'key-direct')
@@ -228,6 +240,11 @@ type LeaderboardEntryFields = {
 	 * Percentage change. Derived from the values when omitted; a passed value wins.
 	 */
 	delta?: number;
+	/**
+	 * Further figures of the entry, keyed by the `id` of the column in `figureColumns` that
+	 * draws them, e.g. the requests blocked next to the requests served.
+	 */
+	figures?: Record< string, LeaderboardFigure >;
 
 	/**
 	 * Optional color for the entry's image/icon
@@ -259,6 +276,12 @@ type LeaderboardEntryFields = {
 	 * label — to give assistive tech a deterministic, human-readable name.
 	 */
 	ariaLabel?: string;
+
+	/**
+	 * With `fitRows`, keeps the row when others are hidden for lack of room, after them and
+	 * after the overflow row. Folds into the overflow row when keeping it would leave no other row.
+	 */
+	pinned?: 'end';
 };
 
 export type LeaderboardEntry = LeaderboardEntryFields &
@@ -317,9 +340,9 @@ export type BarStyles = {
 };
 
 /**
- * How a bar chart places its series in a category. `grouped` puts each primary series in a slot of its own; `overlap` puts every primary in one slot and every comparison in a second, and overlaps the `group`s within each slot.
+ * How a bar chart places its series in a category. `grouped` puts each primary series in a slot of its own; `overlap` puts every primary in one slot and every comparison in a second, and overlaps the `group`s within each slot; `stacked` stacks every primary in one bar, the first series at the bottom, and sums every comparison into one bar in a second slot.
  */
-export type BarChartLayout = 'grouped' | 'overlap';
+export type BarChartLayout = 'grouped' | 'overlap' | 'stacked';
 
 export type MultipleDataPointsDate = {
 	label: string;
@@ -437,6 +460,18 @@ export type ChartTheme = {
 		/** Stroke width for the sparkline line */
 		strokeWidth?: number;
 	};
+	/** Compact mode for `compactWhenShort` line, area and bar charts */
+	compactWhenShort?: {
+		/** Height (px) below which the chart turns compact */
+		below?: number;
+		/** Margin the chart defaults to while compact */
+		margin?: {
+			top?: number;
+			right?: number;
+			bottom?: number;
+			left?: number;
+		};
+	};
 	/**
 	 * HeatmapChart settings. Cell gap, radius, value size and the selection ring come from
 	 * WPDS tokens in CSS, so only the compact sizing lives here.
@@ -466,6 +501,9 @@ export type CompleteChartTheme = Required< ChartTheme > & {
 	legend: Required< NonNullable< ChartTheme[ 'legend' ] > >;
 	sparkline: Required< NonNullable< ChartTheme[ 'sparkline' ] > > & {
 		margin: Required< NonNullable< ChartTheme[ 'sparkline' ] >[ 'margin' ] >;
+	};
+	compactWhenShort: Required< NonNullable< ChartTheme[ 'compactWhenShort' ] > > & {
+		margin: Required< NonNullable< ChartTheme[ 'compactWhenShort' ] >[ 'margin' ] >;
 	};
 	heatmapChart: Required< NonNullable< ChartTheme[ 'heatmapChart' ] > >;
 };
@@ -520,6 +558,12 @@ export type AxisOptions = {
 	 * so callers can force a specific axis (e.g. integer-only steps on a sparse chart).
 	 */
 	tickValues?: ScaleInput< AxisScale >[];
+	/**
+	 * Most decimal places a value-axis tick may carry, so labels rounded to that precision never repeat;
+	 * an axis holding fewer than two steps widens to the nearest ones. Whole-number data always uses 0.
+	 * Ignored on a log scale, or when `tickValues` or the value scale's `domain` is set. Line and bar charts only.
+	 */
+	tickDecimals?: number;
 	axisClassName?: string;
 	axisLineClassName?: string;
 	labelClassName?: string;
@@ -710,6 +754,28 @@ export interface SeriesVisibilityProps {
 }
 
 /**
+ * Compact mode for cartesian charts placed in short containers.
+ */
+export interface CompactWhenShortProps {
+	/**
+	 * Drop the axes, grid and legend, and default to `theme.compactWhenShort.margin`, while the
+	 * chart is shorter than `theme.compactWhenShort.below`. Series hidden through the legend stay
+	 * hidden until the chart is tall again. Horizontal bar charts ignore it.
+	 */
+	compactWhenShort?: boolean;
+}
+
+export interface SeriesEmphasisProps {
+	/**
+	 * Label of the primary series to bring out. Every other series dims to
+	 * `DIMMED_SERIES_OPACITY`, a comparison series along with the primary it shadows. Null
+	 * leaves every series at full strength, as does a label no primary carries, which warns in
+	 * development.
+	 */
+	emphasizedSeries?: string | null;
+}
+
+/**
  * Base properties shared across all chart components
  */
 export type BaseChartProps< T = DataPoint | DataPointDate | LeaderboardEntry > = {
@@ -771,7 +837,8 @@ export type BaseChartProps< T = DataPoint | DataPointDate | LeaderboardEntry > =
 	/**
 	 * Callback for Enter or Space on the point keyboard navigation has selected:
 	 * the keyboard counterpart of a click. `index` is the point's position in its
-	 * series and `key` the series label.
+	 * series and `key` the series label. A stacked bar chart's comparison total reports
+	 * `COMPARISON_TOTAL_KEY` and its summed point.
 	 */
 	onDatumActivate?: ( params: {
 		datum: DataPoint | DataPointDate;

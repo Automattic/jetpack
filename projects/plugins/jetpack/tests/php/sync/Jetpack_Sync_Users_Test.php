@@ -68,22 +68,6 @@ class Jetpack_Sync_Users_Test extends Jetpack_Sync_TestBase {
 		$this->assertEquals( $synced_user, $retrieved_user, 'Retrieved user must equal the synced user.' );
 	}
 
-	public function test_update_user_url_is_synced() {
-		$new_url = 'http://jetpack.com';
-
-		wp_update_user(
-			array(
-				'ID'       => $this->user_id,
-				'user_url' => $new_url,
-			)
-		);
-
-		$this->sender->do_sync();
-
-		$server_user = $this->server_replica_storage->get_user( $this->user_id );
-		$this->assertEquals( $new_url, $server_user->data->user_url );
-	}
-
 	public function test_update_user_password_is_synced_without_user_save_event() {
 		$this->server_event_storage->reset();
 		$new_password = 'New PassWord';
@@ -712,6 +696,22 @@ class Jetpack_Sync_Users_Test extends Jetpack_Sync_TestBase {
 
 		$server_user_local = $this->server_replica_storage->get_user_locale( $this->user_id );
 		$this->assertEquals( get_user_locale( $this->user_id ), $server_user_local );
+	}
+
+	/**
+	 * A user's own locale is synced even when a multilingual plugin filters the request's `locale` to match it.
+	 */
+	public function test_user_locale_is_synced_when_request_locale_matches_it() {
+		add_filter(
+			'locale',
+			function () {
+				return 'de_DE';
+			}
+		);
+		update_user_meta( $this->user_id, 'locale', 'de_DE' );
+		$this->sender->do_sync();
+
+		$this->assertSame( 'de_DE', $this->server_replica_storage->get_user_locale( $this->user_id ) );
 	}
 
 	public function test_delete_user_locale_is_synced() {

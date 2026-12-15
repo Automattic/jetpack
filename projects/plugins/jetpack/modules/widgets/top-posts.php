@@ -14,6 +14,7 @@
 
 use Automattic\Jetpack\Post_Media\Images;
 use Automattic\Jetpack\Redirect;
+use Automattic\Jetpack\SEO\Content_Gate;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
@@ -256,13 +257,7 @@ class Jetpack_Top_Posts_Widget extends WP_Widget {
 			? 'likes'
 			: 'views';
 
-		$allowed_post_types = array_values( get_post_types( array( 'public' => true ) ) );
-		$instance['types']  = $new_instance['types'];
-		foreach ( $new_instance['types'] as $key => $type ) {
-			if ( ! in_array( $type, $allowed_post_types, true ) ) {
-				unset( $new_instance['types'][ $key ] );
-			}
-		}
+		$instance['types'] = self::filter_types( $new_instance['types'] ?? array() );
 
 		if ( isset( $new_instance['display'] ) && in_array( $new_instance['display'], array( 'grid', 'list', 'text' ), true ) ) {
 			$instance['display'] = $new_instance['display'];
@@ -639,6 +634,17 @@ class Jetpack_Top_Posts_Widget extends WP_Widget {
 	}
 
 	/**
+	 * Keep only public post types, falling back to posts and pages when none are left.
+	 *
+	 * @param string[] $types Post types.
+	 * @return string[]
+	 */
+	private static function filter_types( $types ) {
+		$types = array_values( array_intersect( array_filter( (array) $types, 'is_string' ), get_post_types( array( 'public' => true ) ) ) );
+		return $types ? $types : array( 'post', 'page' );
+	}
+
+	/**
 	 * Get most liked posts
 	 *
 	 * ONLY TO BE USED IN WPCOM
@@ -748,9 +754,7 @@ class Jetpack_Top_Posts_Widget extends WP_Widget {
 	public function get_fallback_posts( $count = 10, $types = array( 'post', 'page' ) ) {
 		$post_query = new WP_Query();
 
-		if ( ! is_array( $types ) || empty( $types ) ) {
-			$types = array( 'post', 'page' );
-		}
+		$types = self::filter_types( $types );
 
 		$posts = $post_query->query(
 			array(
@@ -782,9 +786,7 @@ class Jetpack_Top_Posts_Widget extends WP_Widget {
 	public function get_posts( $post_ids, $count, $types = array( 'post', 'page' ) ) {
 		$counter = 0;
 
-		if ( ! is_array( $types ) || empty( $types ) ) {
-			$types = array( 'post', 'page' );
-		}
+		$types = self::filter_types( $types );
 
 		$posts = array();
 		foreach ( (array) $post_ids as $post_id ) {
@@ -814,7 +816,9 @@ class Jetpack_Top_Posts_Widget extends WP_Widget {
 			}
 
 			// Both get HTML stripped etc on display.
-			if ( empty( $post->post_title ) ) {
+			if ( empty( $post->post_title ) && Content_Gate::is_gated( $post ) ) {
+				$title = __( 'Untitled Post', 'jetpack' );
+			} elseif ( empty( $post->post_title ) ) {
 				$title_source = $post->post_content;
 				$title        = wp_html_excerpt( $title_source, 50 );
 				$title       .= '&hellip;';

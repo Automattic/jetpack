@@ -23,12 +23,12 @@ jest.mock( '@jetpack-premium-analytics/data', () => ( {
 	isStatsFeatureLocked: jest.fn( () => false ),
 } ) );
 
-jest.mock( '@jetpack-premium-analytics/externals', () => ( {
-	Stack: ( { children }: { children: ReactNode } ) => <div>{ children }</div>,
-} ) );
+const mockUseTrackView = jest.fn();
+let mockOrigin: Record< string, string > = {};
 
 jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 	useTrackEvent: () => jest.fn(),
+	useTrackView: ( ...args: unknown[] ) => mockUseTrackView( ...args ),
 	ChartsProvider: ( { children }: { children: ReactNode } ) => (
 		<div data-testid="charts-provider">{ children }</div>
 	),
@@ -47,10 +47,6 @@ jest.mock( './locked-report-page', () => ( {
 	LockedReportPage: ( { feature }: { feature: string } ) => <span>{ `locked: ${ feature }` }</span>,
 } ) );
 
-jest.mock( '@wordpress/components', () => ( {
-	Spinner: () => null,
-} ) );
-
 jest.mock( '@wordpress/route', () => ( {
 	useParams: () => ( { report: 'posts' } ),
 	useSearch: () => ( {
@@ -62,6 +58,7 @@ jest.mock( '@wordpress/route', () => ( {
 		compare_from: '2026-05-02T00:00:00+00:00',
 		compare_to: '2026-05-31T23:59:59+00:00',
 		compare_preset: 'previous-period',
+		...mockOrigin,
 	} ),
 } ) );
 
@@ -82,28 +79,59 @@ function MockScopeProbe() {
 	);
 }
 
-const mockLoad = jest.fn( () => Promise.resolve( { default: MockScopeProbe } ) );
-const mockGetReportDefinition = jest.fn(
-	() => ( { load: mockLoad } ) as Record< string, unknown >
-);
+const mockGetReportPage = jest.fn< typeof MockScopeProbe, [ string ] >( () => MockScopeProbe );
+const mockGetReportDefinition = jest.fn( () => ( { id: 'mock' } ) as Record< string, unknown > );
 
 jest.mock( './registry', () => ( {
 	getReportDefinition: () => mockGetReportDefinition(),
+} ) );
+
+jest.mock( './report-pages', () => ( {
+	getReportPage: ( id: string ) => mockGetReportPage( id ),
 } ) );
 
 describe( 'Report stage report scope', () => {
 	afterEach( () => {
 		jest.mocked( isStatsFeatureLocked ).mockReturnValue( false );
 		jest.mocked( useStatsDateLimits ).mockReturnValue( { offersComparison: true } );
-		mockGetReportDefinition.mockReturnValue( { load: mockLoad } );
-		mockLoad.mockClear();
+		mockGetReportDefinition.mockReturnValue( { id: 'mock' } );
+		mockGetReportPage.mockClear();
+		mockOrigin = {};
 		delete window.JetpackScriptData;
 	} );
 
-	it( 'shows the locked page instead of loading a report the plan lacks', async () => {
+	it( 'records the report view with the tab its URL names', () => {
+		mockOrigin = { section: 'by-bot', ds: 'ai', ref: 'posts' };
+		mockGetReportDefinition.mockReturnValue( { id: 'ai-companies' } );
+
+		render( <ReportStage /> );
+
+		expect( mockUseTrackView ).toHaveBeenLastCalledWith(
+			'jetpack_premium_analytics_page_view',
+			'ai-companies:by-bot',
+			{ surface: 'ai-companies_report', section: 'by-bot' }
+		);
+	} );
+
+	it( 'records the tab a report shows when the URL names none', () => {
+		mockGetReportDefinition.mockReturnValue( {
+			id: 'posts',
+			resolveSection: ( value?: string ) => value ?? 'posts-pages',
+		} );
+
+		render( <ReportStage /> );
+
+		expect( mockUseTrackView ).toHaveBeenLastCalledWith(
+			'jetpack_premium_analytics_page_view',
+			'posts:posts-pages',
+			expect.objectContaining( { surface: 'posts_report', section: 'posts-pages' } )
+		);
+	} );
+
+	it( 'shows the locked page instead of rendering a report the plan lacks', async () => {
 		jest.mocked( isStatsFeatureLocked ).mockReturnValue( true );
 		mockGetReportDefinition.mockReturnValue( {
-			load: mockLoad,
+			id: 'mock',
 			feature: 'utm',
 			getLabel: () => 'UTM',
 		} );
@@ -111,7 +139,7 @@ describe( 'Report stage report scope', () => {
 		render( <ReportStage /> );
 
 		await expect( screen.findByText( 'locked: utm' ) ).resolves.toBeInTheDocument();
-		expect( mockLoad ).not.toHaveBeenCalled();
+		expect( mockGetReportPage ).not.toHaveBeenCalled();
 	} );
 
 	it( 'renders the report inside the charts provider, with no comparison', async () => {
@@ -122,6 +150,13 @@ describe( 'Report stage report scope', () => {
 		expect( provider ).toContainElement( await screen.findByText( 'no comparison' ) );
 	} );
 
+	it( 'selects the registered page by the report definition id', () => {
+		render( <ReportStage /> );
+
+		expect( screen.getByText( 'no comparison' ) ).toBeInTheDocument();
+		expect( mockGetReportPage ).toHaveBeenCalledWith( 'mock' );
+	} );
+
 	it.each( [
 		[ 'traffic', true ],
 		[ 'ads', false ],
@@ -129,7 +164,7 @@ describe( 'Report stage report scope', () => {
 		window.JetpackScriptData = {
 			premium_analytics: { plan_date_limited_sections: [ 'traffic' ] },
 		} as typeof window.JetpackScriptData;
-		mockGetReportDefinition.mockReturnValue( { load: mockLoad, dashboardSection: section } );
+		mockGetReportDefinition.mockReturnValue( { id: 'mock', dashboardSection: section } );
 		jest.mocked( useStatsDateLimits ).mockImplementation( limited =>
 			limited
 				? {

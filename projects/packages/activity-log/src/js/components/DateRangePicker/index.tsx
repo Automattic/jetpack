@@ -9,11 +9,13 @@
  * remounted whenever the committed range changes (via the `resetKey`)
  * so draft edits don't linger across opens.
  */
-import { Dropdown, Tooltip, Button } from '@wordpress/components';
+import { Dropdown, Button } from '@wordpress/components';
 import { useMediaQuery, useInstanceId } from '@wordpress/compose';
 import { __, sprintf } from '@wordpress/i18n';
 import { calendar } from '@wordpress/icons';
+import { Tooltip } from '@wordpress/ui';
 import { useMemo, useState } from 'react';
+import { LockedControl } from '../LockedControl';
 import { DateRangeContent } from './date-range-content';
 import { parseYmdLocal, formatYmd, formatSiteYmd } from './datetime';
 import { formatLabel } from './utils';
@@ -80,8 +82,8 @@ export function DateRangePicker( {
 		<Dropdown
 			popoverProps={ { className: 'daterange-popover' } }
 			renderToggle={ ( { onToggle, isOpen } ) => (
-				<Tooltip text={ __( 'Select a date range', 'jetpack-activity-log' ) } placement="top">
-					<div className="daterange-input__toggle">
+				<Tooltip.Root>
+					<Tooltip.Trigger render={ <div className="daterange-input__toggle" /> }>
 						<Button
 							type="button"
 							variant="tertiary"
@@ -101,8 +103,9 @@ export function DateRangePicker( {
 								{ label }
 							</span>
 						</Button>
-					</div>
-				</Tooltip>
+					</Tooltip.Trigger>
+					<Tooltip.Popup>{ __( 'Select a date range', 'jetpack-activity-log' ) }</Tooltip.Popup>
+				</Tooltip.Root>
 			) }
 			renderContent={ ( { onClose } ) => (
 				<DateRangePickerInner
@@ -127,31 +130,25 @@ export function DateRangePicker( {
 }
 
 /**
- * A disabled stand-in for the picker on plans without date filtering. It has no
+ * A locked stand-in for the picker on plans without date filtering. It has no
  * range of its own, so the usable picker never needs an empty state.
  *
- * @param props             - Component props.
- * @param props.tooltipText - Explains why the picker is unavailable.
+ * @return The locked control.
  */
-export function DateRangePickerPlaceholder( { tooltipText }: { tooltipText: string } ) {
+export function DateRangePickerPlaceholder() {
+	const label = __( 'Select a date range', 'jetpack-activity-log' );
+
 	return (
-		<Tooltip text={ tooltipText } placement="top">
-			<div className="daterange-input__toggle">
-				<Button
-					type="button"
-					variant="tertiary"
-					disabled
-					accessibleWhenDisabled
-					className="daterange-input__field daterange-input__field--placeholder"
-					icon={ calendar }
-					iconPosition="right"
-				>
-					<span className="daterange-input__text">
-						{ __( 'Select a date range', 'jetpack-activity-log' ) }
-					</span>
-				</Button>
-			</div>
-		</Tooltip>
+		<LockedControl
+			name={ label }
+			explanation={ __( 'Upgrade your plan to filter by date.', 'jetpack-activity-log' ) }
+			variant="tertiary"
+			className="daterange-input__field daterange-input__field--placeholder"
+			icon={ calendar }
+			iconPosition="right"
+		>
+			<span className="daterange-input__text">{ label }</span>
+		</LockedControl>
 	);
 }
 

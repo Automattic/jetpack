@@ -1,23 +1,28 @@
 import { JetpackLogo, TermsOfService } from '@automattic/jetpack-components';
-import { useConnection } from '@automattic/jetpack-connection';
-import { __ } from '@wordpress/i18n';
+import {
+	CONNECTION_FROM,
+	useConnection,
+	getRegistrationErrorDisplay,
+} from '@automattic/jetpack-connection';
+import { __, _x } from '@wordpress/i18n';
 import { ThemeProvider } from '@wordpress/theme';
 import { Button, Icon, Notice, Text } from '@wordpress/ui';
 import clsx from 'clsx';
-import { useCallback, useRef, useState } from 'react';
-import useAnalytics from '../../../../hooks/use-analytics';
+import { useCallback, useRef } from 'react';
 import {
-	CONNECTION_FROM,
+	BRAND_COLOR,
 	CONNECTION_RETURN_URL,
 	connectionErrorCode,
 	connectionErrorDetail,
 	startBenefits,
 } from '../lib';
 import styles from '../styles.module.scss';
+import { WIZARD_EVENTS, useWizardTracks } from '../telemetry';
+import { markConnecting } from '../use-just-connected';
 import { useRestoredConnection } from '../use-restored-connection';
 
 type StartStepProps = {
-	// Owned by the wizard so the panel region can be labelled by the heading.
+	// Owned by the wizard so the panel region can be labeled by the heading.
 	titleId: string;
 	title: string;
 	description: string;
@@ -26,41 +31,36 @@ type StartStepProps = {
 /**
  * The start screen: what Jetpack does for the site, and the way in.
  *
- * "Get started" registers the site and then hands the browser to WordPress.com to
- * create or sign in to an account, because the features this wizard turns on need
- * an owner: Newsletter keeps its subscribers behind a user token, and Activity
- * Log's permission callback requires one outright. `redirectUri` brings them back
- * to the wizard, which resumes past this step from the connection itself.
- *
- * `skipPricingPage` is what makes that return actually happen. Without it
- * WordPress.com shows its plans page after the authorization, and that page does
- * not carry `redirect_after_auth`, so the user lands on My Jetpack and the wizard
- * is over. Every one of the six features this wizard offers is free, so there is
- * nothing to choose there anyway.
+ * "Get started" registers the site and hands the browser to WordPress.com for an
+ * account, which the features need an owner for. `skipPricingPage` is what makes
+ * the return happen: the plans page does not carry `redirect_after_auth`, so
+ * without it the user lands on My Jetpack and the wizard is over.
  *
  * @param props             - The component props.
- * @param props.titleId     - The id the panel region is labelled by.
+ * @param props.titleId     - The id the panel region is labeled by.
  * @param props.title       - The screen's heading.
  * @param props.description - The line under the heading.
  * @return The rendered step.
  */
 export function StartStep( { titleId, title, description }: StartStepProps ) {
-	const { handleRegisterSite, siteIsRegistering, userIsConnecting, registrationError } =
+	const { handleRegisterSite, siteIsRegistering, userIsConnecting, connectError, isOfflineMode } =
 		useConnection( {
-			from: CONNECTION_FROM,
+			from: CONNECTION_FROM.myJetpackOnboarding,
 			redirectUri: CONNECTION_RETURN_URL,
 			skipPricingPage: true,
 		} );
-	const { recordEvent } = useAnalytics();
+	// The same bundle the rest of the flow carries, so the connection is part of
+	// the funnel rather than two loose events beside it.
+	const track = useWizardTracks( 'start' );
 
-	// Only registration failures reach the store. Fetching the authorization URL can
-	// fail too, and that rejection is ours to hold or the screen says nothing.
-	const [ handoffError, setHandoffError ] = useState< unknown >( null );
-
-	// A hand-off rejection leaves `userIsConnecting` set in the store (CONNECT-499),
-	// so on a real site the button stays busy and the retry below is unreachable.
 	const isConnecting = siteIsRegistering || userIsConnecting;
-	const error = registrationError || handoffError;
+
+	// The summary falls back to the server's raw text, so only a mapped message says what to do.
+	const errorDisplay = connectError
+		? getRegistrationErrorDisplay( connectError, isOfflineMode )
+		: null;
+	const errorSummary = errorDisplay?.message ?? null;
+	const hasMappedMessage = errorDisplay?.isMapped ?? false;
 
 	// Named once: the terms sentence has to say the same words as the button it is about.
 	const primaryLabel = __( 'Get started', 'jetpack-my-jetpack' );
@@ -82,23 +82,26 @@ export function StartStep( { titleId, title, description }: StartStepProps ) {
 			return;
 		}
 		inFlight.current = true;
-		setHandoffError( null );
 
-		// The name the single-screen flow already reports, so the two are one funnel.
-		recordEvent( 'jetpack_my_jetpack_onboarding_click', { flow: 'wizard' } );
+		// Set before we leave, read once on the way back: it is how the step we
+		// return to knows to say the connection worked.
+		markConnecting();
+
+		// `flow` is what tells this run from the single-screen flow, which reports
+		// the click under the same name.
+		track( WIZARD_EVENTS.connectClick, { flow: 'wizard' } );
 
 		// No success event: this resolves as the browser leaves for WordPress.com,
 		// which is not the same thing as anyone having connected.
 		handleRegisterSite().catch( ( caught: unknown ) => {
 			inFlight.current = false;
-			setHandoffError( caught );
 			// The code only: the message interpolates the server's prose, which
 			// can carry the site's own URL.
-			recordEvent( 'jetpack_my_jetpack_onboarding_connect_error', {
+			track( WIZARD_EVENTS.connectError, {
 				error_code: connectionErrorCode( caught ),
 			} );
 		} );
-	}, [ handleRegisterSite, recordEvent ] );
+	}, [ handleRegisterSite, track ] );
 
 	return (
 		<div className={ styles.start }>
@@ -134,27 +137,29 @@ export function StartStep( { titleId, title, description }: StartStepProps ) {
 			</ul>
 
 			<div className={ clsx( styles.wave, styles[ 'start-actions' ] ) }>
-				{ /*
-				 * Above the control it is about, so it is read before the retry.
-				 * A sentence a person can act on, and the server's own words under
-				 * it: mapping the causes to better copy is its own piece of work.
-				 */ }
-				{ error && (
+				{ /* Above the control it is about, so it is read before the retry. */ }
+				{ connectError && (
 					<Notice.Root intent="error" className={ styles[ 'start-error' ] }>
 						<Notice.Title>
-							{ __( 'We could not connect this site. Please try again.', 'jetpack-my-jetpack' ) }
+							{ hasMappedMessage
+								? __( 'We could not connect this site.', 'jetpack-my-jetpack' )
+								: _x(
+										'We could not connect this site. Please try again.',
+										'',
+										'jetpack-my-jetpack'
+									) }
 						</Notice.Title>
 						<Notice.Description className={ styles[ 'start-error__detail' ] }>
-							{ connectionErrorDetail( error ) }
+							{ errorSummary || connectionErrorDetail( connectError ) }
 						</Notice.Description>
 					</Notice.Root>
 				) }
 
 				{ /* Square corners from the theme's own radius scale, not a hardcoded zero. */ }
-				<ThemeProvider cornerRadius="none">
+				<ThemeProvider color={ BRAND_COLOR } cornerRadius="none">
 					<Button
 						variant="solid"
-						className={ clsx( styles[ 'primary-green' ], styles[ 'start-primary' ] ) }
+						className={ styles[ 'start-primary' ] }
 						onClick={ handleConnect }
 						loading={ isConnecting }
 						loadingAnnouncement={ __( 'Connecting your site…', 'jetpack-my-jetpack' ) }

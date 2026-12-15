@@ -1,3 +1,5 @@
+import { CONNECTION_FROM } from '@automattic/jetpack-connection/connection-from';
+import { getUserConnectionUrl } from '@automattic/jetpack-connection/get-user-connection-url';
 import apiFetch from '@wordpress/api-fetch';
 import { getSettings, gmdateI18n } from '@wordpress/date';
 import { useCallback, useEffect, useState } from '@wordpress/element';
@@ -15,10 +17,15 @@ import type { CardStatus } from '../../components/card';
 import './style.scss';
 
 const UPTIME_PATH = '/jetpack/v4/protect-dashboard/uptime';
-const CONNECT_URL = 'admin.php?page=my-jetpack#/connection';
+const CONNECT_FROM = CONNECTION_FROM.jetpackProtectDashboardMonitor;
+// A site that isn't registered needs the Connectors card, which records the Terms of Service.
+const SITE_CONNECT_URL = 'options-connectors.php?connector=wordpress_com';
 const MINUTES_PER_DAY = 1440;
 const onConnect = () =>
-	recordEvent( 'jetpack_protect_monitor_connect_link_click', { use_beacon: true } );
+	recordEvent( 'jetpack_protect_monitor_connect_link_click', {
+		from: CONNECT_FROM,
+		use_beacon: true,
+	} );
 const PERCENT = { style: 'percent', maximumFractionDigits: 3 } as const;
 
 /** Opens the Settings tab at this section's card. */
@@ -168,6 +175,19 @@ export default function MonitorCard( { state: monitor, settings, openTab }: Moni
 
 	const title = __( 'Downtime monitoring', 'jetpack-protect-pkg' );
 	const { data: toggleData } = useMonitorToggleData( settings );
+	// Nothing can connect in offline mode, and the direct link doesn't check for it.
+	const connectLink = monitor?.offlineMode ? null : (
+		<Link
+			href={
+				monitor?.siteConnected
+					? getUserConnectionUrl( { from: CONNECT_FROM, redirect_url: window.location.href } )
+					: SITE_CONNECT_URL
+			}
+			onClick={ onConnect }
+		>
+			{ __( 'Connect your account', 'jetpack-protect-pkg' ) }
+		</Link>
+	);
 
 	if ( ! available ) {
 		return <UnavailableCard icon={ gauge } title={ title } />;
@@ -185,7 +205,10 @@ export default function MonitorCard( { state: monitor, settings, openTab }: Moni
 			<SettingsErrorRow settings={ settings } keys={ MONITOR_KEYS } />
 			{ ! active && (
 				<CardRow>
-					<MonitorToggle data={ toggleData } available />
+					<Stack direction="column" gap="md" align="start">
+						<MonitorToggle data={ toggleData } available userConnected={ connected } />
+						{ ! connected && connectLink }
+					</Stack>
 				</CardRow>
 			) }
 			{ active && (
@@ -205,7 +228,7 @@ export default function MonitorCard( { state: monitor, settings, openTab }: Moni
 							) : (
 								<Text variant="body-md">
 									{ __(
-										'Your site is being monitored. Connect your WordPress.com account to see its uptime history.',
+										'Downtime monitoring is on. Connect your WordPress.com account to get alerts and see uptime history.',
 										'jetpack-protect-pkg'
 									) }
 								</Text>
@@ -217,13 +240,7 @@ export default function MonitorCard( { state: monitor, settings, openTab }: Moni
 								{ status && <Badge intent={ status.intent }>{ status.label }</Badge> }
 							</Stack>
 						</Stack>
-						{ ! connected && (
-							<div>
-								<Link href={ CONNECT_URL } onClick={ onConnect }>
-									{ __( 'Connect your account', 'jetpack-protect-pkg' ) }
-								</Link>
-							</div>
-						) }
+						{ ! connected && <div>{ connectLink }</div> }
 						{ failed && (
 							<Stack direction="row" gap="sm" align="center">
 								<Text variant="body-md">

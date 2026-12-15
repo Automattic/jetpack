@@ -1,4 +1,10 @@
 import restApi from '@automattic/jetpack-api';
+import {
+	CONNECTION_EVENTS,
+	placementProps,
+	trackConnectionEvent,
+} from '../helpers/connection-tracking';
+import { getRegistrationErrorCode } from '../helpers/get-connect-screen-error-message';
 
 const SET_CONNECTION_STATUS = 'SET_CONNECTION_STATUS';
 const SET_CONNECTION_STATUS_IS_FETCHING = 'SET_CONNECTION_STATUS_IS_FETCHING';
@@ -7,6 +13,8 @@ const SET_SITE_IS_REGISTERING = 'SET_SITE_IS_REGISTERING';
 const SET_USER_IS_CONNECTING = 'SET_USER_IS_CONNECTING';
 const SET_REGISTRATION_ERROR = 'SET_REGISTRATION_ERROR';
 const CLEAR_REGISTRATION_ERROR = 'CLEAR_REGISTRATION_ERROR';
+const SET_USER_CONNECTION_ERROR = 'SET_USER_CONNECTION_ERROR';
+const CLEAR_USER_CONNECTION_ERROR = 'CLEAR_USER_CONNECTION_ERROR';
 const REGISTER_SITE = 'REGISTER_SITE';
 const SET_AUTHORIZATION_URL = 'SET_AUTHORIZATION_URL';
 const CONNECT_USER = 'CONNECT_USER';
@@ -17,6 +25,8 @@ const REFRESH_CONNECTED_PLUGINS = 'REFRESH_CONNECTED_PLUGINS';
 const SET_CONNECTION_ERRORS = 'SET_CONNECTION_ERRORS';
 const SET_IS_OFFLINE_MODE = 'SET_IS_OFFLINE_MODE';
 const SET_CONNECTION_OWNER = 'SET_CONNECTION_OWNER';
+const SET_IDENTITY_CRISIS_DISCONNECTED = 'SET_IDENTITY_CRISIS_DISCONNECTED';
+const SET_IDENTITY_CRISIS_RESOLVED = 'SET_IDENTITY_CRISIS_RESOLVED';
 
 /**
  * Record that ownership of the connection has moved.
@@ -32,6 +42,24 @@ const SET_CONNECTION_OWNER = 'SET_CONNECTION_OWNER';
  */
 const setConnectionOwner = owner => {
 	return { type: SET_CONNECTION_OWNER, owner };
+};
+
+/**
+ * Record that a failed fresh connection from Safe Mode left the site disconnected.
+ *
+ * @return {object} The action.
+ */
+const setIdentityCrisisDisconnected = () => {
+	return { type: SET_IDENTITY_CRISIS_DISCONNECTED };
+};
+
+/**
+ * Record that the server refused a fresh connection or a confirmation because the site is no longer in Safe Mode.
+ *
+ * @return {object} The action.
+ */
+const setIdentityCrisisResolved = () => {
+	return { type: SET_IDENTITY_CRISIS_RESOLVED };
 };
 
 const setConnectionStatus = connectionStatus => {
@@ -76,6 +104,14 @@ const clearRegistrationError = () => {
 	return { type: CLEAR_REGISTRATION_ERROR };
 };
 
+const setUserConnectionError = userConnectionError => {
+	return { type: SET_USER_CONNECTION_ERROR, userConnectionError };
+};
+
+const clearUserConnectionError = () => {
+	return { type: CLEAR_USER_CONNECTION_ERROR };
+};
+
 const setAuthorizationUrl = authorizationUrl => {
 	return { type: SET_AUTHORIZATION_URL, authorizationUrl };
 };
@@ -92,14 +128,6 @@ const setConnectionErrors = connectionErrors => {
 	return { type: SET_CONNECTION_ERRORS, connectionErrors };
 };
 
-/**
- * No-op kept for older bundles that still call it against this shared store.
- *
- * @deprecated 2.10.0 Connection health-check errors are no longer surfaced in notices.
- * @return {Function} Thunk resolving with an empty error map.
- */
-const runConnectionHealthCheck = () => async () => ( {} );
-
 const setIsOfflineMode = isOfflineMode => {
 	return { type: SET_IS_OFFLINE_MODE, isOfflineMode };
 };
@@ -107,31 +135,74 @@ const setIsOfflineMode = isOfflineMode => {
 /**
  * Connect site with wp.com user
  *
- * @param {object}   Object                   - contains from and redirectFunc
- * @param {string}   Object.from              - Value that represents the redirect origin
- * @param {Function} Object.redirectFunc      - A function to handle the redirect, defaults to location.assign
- * @param {string}   [Object.redirectUri]     - A URI that the user will be redirected to
- * @param {boolean}  [Object.skipPricingPage] - A flag to skip the pricing page in the connection flow
+ * On failure the error is recorded, `userIsConnecting` is reset and the promise rejects.
+ * On success `userIsConnecting` stays set, so the UI stays busy while the browser leaves.
+ *
+ * @param {object}   Object                     - contains from and redirectFunc
+ * @param {string}   Object.from                - Value that represents the redirect origin
+ * @param {Function} Object.redirectFunc        - A function to handle the redirect, defaults to location.assign
+ * @param {string}   [Object.redirectUri]       - A URI that the user will be redirected to
+ * @param {boolean}  [Object.skipPricingPage]   - A flag to skip the pricing page in the connection flow
+ * @param {string}   [Object.trackingContext]   - The page reporting the failure
+ * @param {string}   [Object.trackingPlacement] - Where on the page the flow starts
+ * @param {Function} [Object.trackingCallback]  - Consumer analytics override
  * @yield {object} Action object that will be yielded
+ * @return {Promise|undefined} A rejected promise on failure, otherwise nothing
  */
-function* connectUser( { from, redirectFunc, redirectUri, skipPricingPage } = {} ) {
+function* connectUser( {
+	from,
+	redirectFunc,
+	redirectUri,
+	skipPricingPage,
+	trackingContext,
+	trackingPlacement,
+	trackingCallback,
+} = {} ) {
+	yield clearUserConnectionError();
 	yield setUserIsConnecting( true );
-	yield { type: CONNECT_USER, from, redirectFunc, redirectUri, skipPricingPage };
+
+	try {
+		yield { type: CONNECT_USER, from, redirectFunc, redirectUri, skipPricingPage };
+	} catch ( error ) {
+		trackConnectionEvent(
+			CONNECTION_EVENTS.registrationError,
+			trackingContext,
+			{
+				error_code: getRegistrationErrorCode( error ) ?? 'unknown',
+				...placementProps( trackingPlacement ),
+			},
+			trackingCallback
+		);
+		yield setUserConnectionError( error );
+		yield setUserIsConnecting( false );
+		return Promise.reject( error );
+	}
 }
 
 /**
  *
  * Register an site into jetpack
  *
- * @param {object} Object                   - contains registrationNonce and redirectUri
- * @param {string} Object.registrationNonce - Registration nonce
- * @param {string} Object.redirectUri       - URI that user will be redirected
- * @param {string} [Object.from]            - Value that represents the origin of the request (optional)
+ * @param {object}   Object                     - contains registrationNonce and redirectUri
+ * @param {string}   Object.registrationNonce   - Registration nonce
+ * @param {string}   Object.redirectUri         - URI that user will be redirected
+ * @param {string}   [Object.from]              - Value that represents the origin of the request (optional)
+ * @param {string}   [Object.trackingContext]   - The page reporting the failure
+ * @param {string}   [Object.trackingPlacement] - Where on the page the flow starts
+ * @param {Function} [Object.trackingCallback]  - Consumer analytics override
  * @yield {object} Action object that will be yielded
  * @return {Promise} Resolved or rejected value of registerSite
  */
-function* registerSite( { registrationNonce, redirectUri, from = '' } ) {
+function* registerSite( {
+	registrationNonce,
+	redirectUri,
+	from = '',
+	trackingContext,
+	trackingPlacement,
+	trackingCallback,
+} ) {
 	yield clearRegistrationError();
+	yield clearUserConnectionError();
 	yield setSiteIsRegistering( true );
 
 	try {
@@ -141,6 +212,15 @@ function* registerSite( { registrationNonce, redirectUri, from = '' } ) {
 		yield setSiteIsRegistering( false );
 		return Promise.resolve( response );
 	} catch ( error ) {
+		trackConnectionEvent(
+			CONNECTION_EVENTS.registrationError,
+			trackingContext,
+			{
+				error_code: getRegistrationErrorCode( error ) ?? 'unknown',
+				...placementProps( trackingPlacement ),
+			},
+			trackingCallback
+		);
 		yield setRegistrationError( error );
 		yield setSiteIsRegistering( false );
 		return Promise.reject( error );
@@ -206,6 +286,8 @@ const unlinkUser =
 
 const actions = {
 	setConnectionOwner,
+	setIdentityCrisisDisconnected,
+	setIdentityCrisisResolved,
 	setConnectionStatus,
 	setConnectionStatusIsFetching,
 	fetchConnectionStatus,
@@ -214,6 +296,8 @@ const actions = {
 	setUserIsConnecting,
 	setRegistrationError,
 	clearRegistrationError,
+	setUserConnectionError,
+	clearUserConnectionError,
 	setAuthorizationUrl,
 	registerSite,
 	connectUser,
@@ -223,7 +307,6 @@ const actions = {
 	refreshConnectedPlugins,
 	refreshConnectionStatus,
 	setConnectionErrors,
-	runConnectionHealthCheck,
 	setIsOfflineMode,
 };
 
@@ -236,6 +319,8 @@ export {
 	SET_USER_IS_CONNECTING,
 	SET_REGISTRATION_ERROR,
 	CLEAR_REGISTRATION_ERROR,
+	SET_USER_CONNECTION_ERROR,
+	CLEAR_USER_CONNECTION_ERROR,
 	REGISTER_SITE,
 	SET_AUTHORIZATION_URL,
 	CONNECT_USER,
@@ -245,5 +330,7 @@ export {
 	SET_CONNECTION_ERRORS,
 	SET_IS_OFFLINE_MODE,
 	SET_CONNECTION_OWNER,
+	SET_IDENTITY_CRISIS_DISCONNECTED,
+	SET_IDENTITY_CRISIS_RESOLVED,
 	actions as default,
 };

@@ -5,6 +5,43 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.8] - 2026-12-10
+### Changed
+- Update dependencies. [#56025]
+
+## [1.5.7] - 2026-12-07
+### Changed
+- Update dependencies. [#55644]
+- Update package dependencies. [#55621]
+
+### Fixed
+- Show the version an automatic update will install in the fix description. [#55543]
+
+## [1.5.6] - 2026-11-30
+### Changed
+- Update dependencies. [#55587]
+
+## [1.5.5] - 2026-11-23
+### Changed
+- Update dependencies. [#55058]
+
+## [1.5.4] - 2026-11-16
+### Changed
+- Update dependencies.
+
+## [1.5.3] - 2026-11-06
+### Added
+- Add lastScanFailed to the ScanStatus type.
+
+### Changed
+- Describe the threat fixer button status to screen readers.
+- Sort a threat with no severity just above Low instead of below it.
+- Update package dependencies.
+- Use the design system tooltip for the threat fixer button.
+
+### Fixed
+- Show no severity badge for a threat without a severity, instead of labeling it Low.
+
 ## [1.5.2] - 2026-11-02
 ### Changed
 - Update package dependencies. [#53869]
@@ -283,6 +320,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Updated dependencies. [#39754]
 
+[1.5.8]: https://github.com/Automattic/jetpack-scan/compare/v1.5.7...v1.5.8
+[1.5.7]: https://github.com/Automattic/jetpack-scan/compare/v1.5.6...v1.5.7
+[1.5.6]: https://github.com/Automattic/jetpack-scan/compare/v1.5.5...v1.5.6
+[1.5.5]: https://github.com/Automattic/jetpack-scan/compare/v1.5.4...v1.5.5
+[1.5.4]: https://github.com/Automattic/jetpack-scan/compare/v1.5.3...v1.5.4
+[1.5.3]: https://github.com/Automattic/jetpack-scan/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/Automattic/jetpack-scan/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/Automattic/jetpack-scan/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/Automattic/jetpack-scan/compare/v1.4.25...v1.5.0

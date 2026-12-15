@@ -9,6 +9,8 @@ namespace Automattic\Jetpack\VideoPress;
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Constants;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WorDBless\BaseTestCase;
@@ -355,5 +357,119 @@ class Admin_UI_Test extends BaseTestCase {
 
 		Admin_UI::enable_menu();
 		$this->assertTrue( apply_filters( 'jetpack_display_jitms_on_screen', true, 'jetpack_page_jetpack-videopress' ) );
+	}
+
+	/**
+	 * The page leaves the media library to the thumbnail picker, which loads it when clicked.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_enqueue_admin_scripts_does_not_load_the_media_library() {
+		Admin_UI::enqueue_admin_scripts();
+
+		$this->assertSame( 0, did_action( 'wp_enqueue_media' ) );
+	}
+
+	/**
+	 * The picker's endpoint is hooked without the admin menu, which admin-ajax never builds.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_init_hooks_the_media_library_endpoint() {
+		Admin_UI::init();
+
+		$this->assertNotFalse( has_action( 'wp_ajax_jetpack_media_library' ) );
+	}
+
+	/**
+	 * Data provider for test_shell_header_subtitle_drops_the_learn_more_link.
+	 *
+	 * @return array[] Translated dashboard string, expected subtitle.
+	 */
+	public static function provide_subtitle_translations() {
+		return array(
+			'English'  => array( 'Host and track your videos. <link>Learn more</link>.', 'Host and track your videos.' ),
+			'Japanese' => array( '動画をホストして追跡します。<link>詳細</link>。', '動画をホストして追跡します。' ),
+		);
+	}
+
+	/**
+	 * The shell header's subtitle is the dashboard's, translated, without its link and the stop after it.
+	 *
+	 * @dataProvider provide_subtitle_translations
+	 *
+	 * @param string $translated Translated dashboard string.
+	 * @param string $expected   Expected subtitle.
+	 */
+	#[DataProvider( 'provide_subtitle_translations' )]
+	public function test_shell_header_subtitle_drops_the_learn_more_link( $translated, $expected ) {
+		$translate = static function ( $translation, $text, $domain ) use ( $translated ) {
+			return 'jetpack-videopress-pkg' === $domain && str_contains( $text, '<link>' ) ? $translated : $translation;
+		};
+		add_filter( 'gettext', $translate, 10, 3 );
+		$method = new \ReflectionMethod( Admin_UI::class, 'shell_header_subtitle' );
+		if ( \PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+
+		try {
+			$this->assertSame( $expected, $method->invoke( null ) );
+		} finally {
+			remove_filter( 'gettext', $translate, 10 );
+		}
+	}
+
+	/**
+	 * Sites with VideoPress feature flags, and whether each joins the admin shell on Simple.
+	 *
+	 * @return array
+	 */
+	public static function provide_simple_site_features() {
+		return array(
+			'with the VideoPress feature'    => array( array( 'videopress' ), true ),
+			'without the VideoPress feature' => array( array(), false ),
+		);
+	}
+
+	/**
+	 * On Simple, the dashboard joins the shell exactly when wpcom-admin-menu.php registers its page.
+	 *
+	 * @dataProvider provide_simple_site_features
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param string[] $features Site features.
+	 * @param bool     $expected Whether VideoPress joins the shell.
+	 */
+	#[DataProvider( 'provide_simple_site_features' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_add_admin_shell_member_on_simple_follows_the_videopress_feature( $features, $expected ) {
+		require_once __DIR__ . '/mocks/wpcom-site-has-feature.php';
+		Constants::set_constant( 'IS_WPCOM', true );
+		$GLOBALS['videopress_test_site_features'] = $features;
+		// CI runs unbuilt, and the member needs the build; a stand-in is only made, and removed, when there is none.
+		$build    = dirname( __DIR__, 2 ) . '/build/build.php';
+		$stand_in = ! file_exists( $build );
+		if ( $stand_in ) {
+			wp_mkdir_p( dirname( $build ) );
+			file_put_contents( $build, '<?php' );
+		}
+
+		try {
+			$members = Admin_UI::add_admin_shell_member( array() );
+		} finally {
+			if ( $stand_in ) {
+				wp_delete_file( $build );
+			}
+		}
+
+		$this->assertSame( $expected, isset( $members[ Admin_UI::ADMIN_PAGE_SLUG ] ) );
 	}
 }

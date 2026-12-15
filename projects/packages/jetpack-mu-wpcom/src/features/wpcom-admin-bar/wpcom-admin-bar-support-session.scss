@@ -1,0 +1,99 @@
+@use "sass:color";
+@use "@automattic/color-studio/dist/color-variables" as studio;
+
+$background: studio.$studio-orange;
+$active-background: studio.$studio-orange-60;
+$secondary-group-background: color.mix(studio.$studio-white, $active-background, 15%);
+$text: studio.$studio-white;
+$highlight-text: studio.$studio-orange-10;
+
+#wpadminbar#wpadminbar {
+	color: $text;
+	background: $background !important;
+	box-shadow: none;
+
+	.ab-item,
+	a.ab-item,
+	> #wp-toolbar span.ab-label,
+	> #wp-toolbar span.noticon,
+	.ab-icon,
+	.ab-icon::before,
+	.ab-item::before,
+	.ab-item::after,
+	#adminbarsearch::before {
+		color: $text;
+	}
+
+	a:focus,
+	.ab-item[tabindex="0"]:focus {
+		outline-color: $text;
+	}
+
+	&:not(.mobile) .ab-top-menu > li:hover > .ab-item,
+	&:not(.mobile) .ab-top-menu > li > .ab-item:focus,
+	&.nojq .quicklinks .ab-top-menu > li > .ab-item:focus,
+	&.nojs .ab-top-menu > li.menupop:hover > .ab-item,
+	.ab-top-menu > li.hover > .ab-item,
+	.ab-top-menu > li.wpnt-show > .ab-item {
+		color: $text;
+		background: transparent !important;
+	}
+
+	&:not(.mobile) .ab-top-menu > li:hover,
+	.ab-top-menu > li.hover,
+	.ab-top-menu > li.wpnt-show {
+		background: $active-background;
+	}
+
+	&:not(.mobile) > #wp-toolbar li:hover span.ab-label,
+	&:not(.mobile) > #wp-toolbar li.hover span.ab-label,
+	&:not(.mobile) > #wp-toolbar a:focus span.ab-label,
+	&:not(.mobile) li:hover .ab-icon,
+	&:not(.mobile) li:hover .ab-icon::before,
+	&:not(.mobile) li:hover .ab-item::before,
+	&:not(.mobile) li:hover .ab-item::after,
+	&:not(.mobile) li:hover #adminbarsearch::before {
+		color: $text;
+	}
+
+	.menupop .ab-sub-wrapper {
+		background: $active-background;
+	}
+
+	.quicklinks .menupop ul.ab-sub-secondary,
+	.quicklinks .menupop ul.ab-sub-secondary .ab-submenu {
+		background: $secondary-group-background;
+	}
+
+	.quicklinks li#wp-admin-bar-my-account.with-avatar > a img,
+	#wp-admin-bar-my-account.with-avatar > .ab-empty-item img {
+		border-color: $active-background;
+		background-color: $active-background;
+	}
+
+	.ab-submenu .ab-item,
+	.quicklinks .menupop ul li a,
+	.quicklinks .menupop.hover ul li a,
+	&.nojs .quicklinks .menupop:hover ul li a,
+	.quicklinks li .blavatar,
+	.menupop .menupop > .ab-item::before,
+	#wp-admin-bar-user-info .display-name,
+	#wp-admin-bar-user-info .username {
+		color: $text;
+	}
+
+	.quicklinks .menupop ul li a:hover,
+	.quicklinks .menupop ul li a:focus,
+	.quicklinks .menupop ul li a:hover strong,
+	.quicklinks .menupop ul li a:focus strong,
+	.quicklinks .ab-sub-wrapper .menupop.hover > a,
+	.quicklinks .menupop.hover ul li a:hover,
+	.quicklinks .menupop.hover ul li a:focus,
+	&.nojs .quicklinks .menupop:hover ul li a:hover,
+	&.nojs .quicklinks .menupop:hover ul li a:focus,
+	.quicklinks li a:hover .blavatar,
+	.quicklinks li a:focus .blavatar,
+	.menupop .menupop > .ab-item:hover::before {
+		color: $highlight-text;
+	}
+}
