@@ -18,7 +18,7 @@ import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
-import { isConnectToUnlockError, type ReportMeta } from '../reports/fetch-report';
+import { getReportRefusal, type ReportMeta } from '../reports/fetch-report';
 import styles from './report-metric-chart.module.css';
 
 /** What the chart reads from a report's rows and summary. */
@@ -71,10 +71,11 @@ export function ReportMetricChart( {
 	// The queries keep the previous range's rows on screen, so a failure only shows without them.
 	const hasFailed = report.isError && ! report.hasData;
 	// `hasData` counts the comparison period too, while the error is the primary request's.
-	const needsConnection = report.isError && ! primary && isConnectToUnlockError( report.error );
-	const isUnsupported = !! primary?.meta?.unsupportedFields.includes( field );
+	const refusal = report.isError && ! primary ? getReportRefusal( report.error ) : null;
+	const isUnsupported =
+		refusal === 'unsupported' || !! primary?.meta?.unsupportedFields.includes( field );
 	let unavailable: { description: string } | undefined;
-	if ( needsConnection ) {
+	if ( refusal === 'needs-connection' ) {
 		unavailable = {
 			description: __(
 				'Connect Jetpack to WordPress.com to see this data.',
@@ -122,7 +123,7 @@ export function ReportMetricChart( {
 			<WidgetState
 				isLoading={ report.isLoading }
 				isFetching={ report.isFetching }
-				isError={ hasFailed && ! needsConnection }
+				isError={ hasFailed && ! refusal }
 				isEmpty={ !! unavailable || ! primary?.data?.length }
 				empty={ unavailable }
 				error={ describeError( report.error, {

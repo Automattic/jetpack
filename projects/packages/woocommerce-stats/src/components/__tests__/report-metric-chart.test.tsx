@@ -193,7 +193,7 @@ describe( 'a field the site cannot read', () => {
 			undefined,
 			false,
 		],
-		[ 'a refusal by the local source', failed( 'unsupported_fields' ), CONNECT, false ],
+		[ 'a refusal by the local source', failed( 'unsupported_fields' ), UNSUPPORTED, false ],
 		[ 'a missing connection', failed( 'needs_connection' ), CONNECT, false ],
 		[
 			'a missing connection beside a cached comparison',

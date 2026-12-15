@@ -5,7 +5,7 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
-import { fetchReport, fetchReportWithMeta, isConnectToUnlockError } from '../fetch-report';
+import { fetchReport, fetchReportWithMeta, getReportRefusal } from '../fetch-report';
 import type { ReportRequestOptions, ReportRequestParams } from '../fetch-report';
 
 jest.mock( '@wordpress/api-fetch' );
@@ -280,16 +280,16 @@ describe( 'fetchReportWithMeta', () => {
 	} );
 } );
 
-describe( 'isConnectToUnlockError', () => {
+describe( 'getReportRefusal', () => {
 	it.each( [
-		[ 'needs_connection', true ],
-		[ 'unsupported_fields', true ],
-		[ 'unsupported_parameter', true ],
-		[ 'unsupported_provider', true ],
-		[ 'local_unavailable', false ],
-		[ 'unknown_field', false ],
-		[ 'contract_violation', false ],
+		[ 'needs_connection', 'needs-connection' ],
+		[ 'unsupported_fields', 'unsupported' ],
+		[ 'unsupported_parameter', 'unsupported' ],
+		[ 'unsupported_provider', 'unsupported' ],
+		[ 'local_unavailable', null ],
+		[ 'unknown_field', null ],
+		[ 'contract_violation', null ],
 	] )( '%s: %s', ( code, expected ) => {
-		expect( isConnectToUnlockError( { code, data: { status: 422 } } ) ).toBe( expected );
+		expect( getReportRefusal( { code, data: { status: 422 } } ) ).toBe( expected );
 	} );
 } );

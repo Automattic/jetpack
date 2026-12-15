@@ -37,13 +37,8 @@ type ReportWithMeta< TResponse > = { body: TResponse; meta: ReportMeta };
 
 // Final whatever their status: the site is not set up, or the provider broke the contract.
 const FINAL_ERROR_CODES = [ 'local_unavailable', 'needs_connection', 'contract_violation' ];
-// The site's sources cannot serve the request, and only a source a connection unlocks can.
-const CONNECT_TO_UNLOCK_CODES = [
-	'needs_connection',
-	'unsupported_fields',
-	'unsupported_parameter',
-	'unsupported_provider',
-];
+// No source on the site can serve the request; a connection would not change that.
+const UNSUPPORTED_CODES = [ 'unsupported_fields', 'unsupported_parameter', 'unsupported_provider' ];
 const TEMPORARY_CLIENT_STATUSES = [ 408, 429 ];
 // The dashboard's `shouldRetryApiError` reads the same key; see `ReportQuery` in the SDK.
 const NO_RETRY = Symbol.for( 'jetpack-premium-analytics.no-retry' );
@@ -81,17 +76,19 @@ export function normalizeReportOptions(
 }
 
 /**
- * Whether a report failed because only WordPress.com can serve it, so a connection unlocks it.
+ * Why the site refused a report: it needs a connection, or none of its sources serves the request.
  *
  * @param error - The error a report request threw.
- * @return Whether the error asks for WordPress.com.
+ * @return The refusal, or null for any other error.
  */
-export function isConnectToUnlockError( error: unknown ): boolean {
-	return (
-		isPlainErrorBody( error ) &&
-		typeof error.code === 'string' &&
-		CONNECT_TO_UNLOCK_CODES.includes( error.code )
-	);
+export function getReportRefusal( error: unknown ): 'needs-connection' | 'unsupported' | null {
+	if ( ! isPlainErrorBody( error ) || typeof error.code !== 'string' ) {
+		return null;
+	}
+	if ( error.code === 'needs_connection' ) {
+		return 'needs-connection';
+	}
+	return UNSUPPORTED_CODES.includes( error.code ) ? 'unsupported' : null;
 }
 
 function isFinalReportError( error: Record< string, unknown > ): boolean {
