@@ -14,7 +14,7 @@
 	"prefer-stable": true,
 	"require": {
 		"ext-json": "*",
-		"automattic/jetpack-activity-log": "^0.7.9",
+		"automattic/jetpack-activity-log": "^0.7.9.1",
 		"automattic/jetpack-admin-ui": "^0.17.0",
 		"automattic/jetpack-assets": "^5.0.22",
 		"automattic/jetpack-autoloader": "^6.0.4",

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "25ad856e757420905575bccde89abed3",
+    "content-hash": "f953f4e9570fee7b6ebeea9e183964ee",
     "packages": [
         {
             "name": "automattic/jetpack-a8c-mc-stats",
@@ -58,16 +58,16 @@
         },
         {
             "name": "automattic/jetpack-activity-log",
-            "version": "v0.7.9",
+            "version": "v0.7.9.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/jetpack-activity-log.git",
-                "reference": "9e9c7bdf710bade228b665761be9c3a8dfeb7d63"
+                "reference": "feff8046d68302f3f63a450ace7f4479eca87cfe"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/jetpack-activity-log/zipball/9e9c7bdf710bade228b665761be9c3a8dfeb7d63",
-                "reference": "9e9c7bdf710bade228b665761be9c3a8dfeb7d63",
+                "url": "https://api.github.com/repos/Automattic/jetpack-activity-log/zipball/feff8046d68302f3f63a450ace7f4479eca87cfe",
+                "reference": "feff8046d68302f3f63a450ace7f4479eca87cfe",
                 "shasum": ""
             },
             "require": {
@@ -118,10 +118,10 @@
             ],
             "description": "Activity Log UI for the Jetpack plugin in wp-admin.",
             "support": {
-                "source": "https://github.com/Automattic/jetpack-activity-log/tree/v0.7.9"
+                "source": "https://github.com/Automattic/jetpack-activity-log/tree/v0.7.9.1"
             },
-            "time": "2026-12-01T13:22:24+00:00",
-            "published-time": "2026-12-01T13:22:42+00:00"
+            "time": "2026-12-15T11:34:33+00:00",
+            "published-time": "2026-12-15T11:34:47+00:00"
         },
         {
             "name": "automattic/jetpack-admin-ui",
@@ -883,16 +883,16 @@
         },
         {
             "name": "automattic/jetpack-ip",
-            "version": "v0.8.0",
+            "version": "v0.8.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/jetpack-ip.git",
-                "reference": "05db2b92e47ba66a37d6824ba631f4fb09428b27"
+                "reference": "3114d87ac71a8124af52d0197dc1d15432684eed"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/jetpack-ip/zipball/05db2b92e47ba66a37d6824ba631f4fb09428b27",
-                "reference": "05db2b92e47ba66a37d6824ba631f4fb09428b27",
+                "url": "https://api.github.com/repos/Automattic/jetpack-ip/zipball/3114d87ac71a8124af52d0197dc1d15432684eed",
+                "reference": "3114d87ac71a8124af52d0197dc1d15432684eed",
                 "shasum": ""
             },
             "require": {
@@ -931,10 +931,10 @@
             ],
             "description": "Utilities for working with IP addresses.",
             "support": {
-                "source": "https://github.com/Automattic/jetpack-ip/tree/v0.8.0"
+                "source": "https://github.com/Automattic/jetpack-ip/tree/v0.8.1"
             },
-            "time": "2026-11-16T15:45:21+00:00",
-            "published-time": "2026-11-16T15:45:35+00:00"
+            "time": "2026-12-09T16:21:39+00:00",
+            "published-time": "2026-12-09T16:21:54+00:00"
         },
         {
             "name": "automattic/jetpack-jitm",
@@ -1452,16 +1452,16 @@
         },
         {
             "name": "automattic/jetpack-protect-models",
-            "version": "v0.7.6",
+            "version": "v0.7.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/jetpack-protect-models.git",
-                "reference": "a4338771684477e364e33f612770aec072b4e8f6"
+                "reference": "3dd77c4708d0783781d452dcbbccd173b9039c98"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/jetpack-protect-models/zipball/a4338771684477e364e33f612770aec072b4e8f6",
-                "reference": "a4338771684477e364e33f612770aec072b4e8f6",
+                "url": "https://api.github.com/repos/Automattic/jetpack-protect-models/zipball/3dd77c4708d0783781d452dcbbccd173b9039c98",
+                "reference": "3dd77c4708d0783781d452dcbbccd173b9039c98",
                 "shasum": ""
             },
             "require": {
@@ -1500,10 +1500,10 @@
             ],
             "description": "This package contains the models used in Protect. ",
             "support": {
-                "source": "https://github.com/Automattic/jetpack-protect-models/tree/v0.7.6"
+                "source": "https://github.com/Automattic/jetpack-protect-models/tree/v0.7.7"
             },
-            "time": "2026-12-01T13:20:52+00:00",
-            "published-time": "2026-12-01T13:21:10+00:00"
+            "time": "2026-12-07T17:55:08+00:00",
+            "published-time": "2026-12-07T17:55:23+00:00"
         },
         {
             "name": "automattic/jetpack-protect-status",
