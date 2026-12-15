@@ -327,10 +327,14 @@ function wpcomsh_fatal_admin_screen() {
 		return '';
 	}
 
+	// A logged-out visitor can choose the URL, so free text must not reach the email.
+	if ( ! preg_match( '#^[^.]*/wp-admin(/[\w-]+\.php)?$#D', $context['path'] ) ) {
+		return '';
+	}
+
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only names the screen in the email.
 	$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
 
-	// A logged-out visitor can choose this value, so free text must not reach the email.
 	return $context['path'] . ( preg_match( '#^[\w./-]{1,100}$#D', $page ) ? '?page=' . $page : '' );
 }
 

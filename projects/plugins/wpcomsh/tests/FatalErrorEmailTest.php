@@ -52,6 +52,8 @@ class FatalErrorEmailTest extends WP_UnitTestCase {
 		return array(
 			'core screen'         => array( '/wp-admin/edit.php?post_type=page&_wpnonce=SECRET', '/wp-admin/edit.php' ),
 			'plugin screen'       => array( '/wp-admin/admin.php?page=wc-settings&token=SECRET', '/wp-admin/admin.php?page=wc-settings' ),
+			'dashboard'           => array( '/wp-admin/', '/wp-admin' ),
+			'free text in path'   => array( '/wp-admin/edit.php/Some-text', '' ),
 			'free text in page'   => array( '/wp-admin/admin.php?page=Call%20us%20now', '/wp-admin/admin.php' ),
 			'file path in page'   => array( '/wp-admin/admin.php?page=my-plugin/admin_page.php', '/wp-admin/admin.php?page=my-plugin/admin_page.php' ),
 			'admin-post.php'      => array( '/wp-admin/admin-post.php?page=x&token=SECRET', '' ),
