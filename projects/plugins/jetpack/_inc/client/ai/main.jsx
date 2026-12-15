@@ -772,6 +772,7 @@ export default function App() {
 					! getSiteLevelEnabled( mcpAbilities ?? {}, blogId ) && (
 						<AccessOffNotice
 							className="jetpack-ai-admin__page-notice"
+							announce
 							action={
 								<Notice.ActionLink
 									href={ getViewHref( 'mcp' ) }

@@ -262,21 +262,30 @@ function CopyFallback( { failure } ) {
 /**
  * Warning shown while MCP access is off.
  *
- * @param {object} props             - Component props.
- * @param {object} props.action      - The notice's action: a Notice.ActionButton or Notice.ActionLink.
- * @param {string} [props.className] - Extra class for the notice.
+ * @param {object}  props             - Component props.
+ * @param {object}  props.action      - The notice's action: a Notice.ActionButton or Notice.ActionLink.
+ * @param {string}  [props.className] - Extra class for the notice.
+ * @param {boolean} [props.announce]  - Whether to announce the warning when it appears.
  * @return {object} Component markup.
  */
-export function AccessOffNotice( { action, className } ) {
+export function AccessOffNotice( { action, className, announce = false } ) {
+	const title = __( 'MCP access is off', 'jetpack' );
+	const description = __(
+		'Agents can still connect, but they can’t read or change this site until you turn it on.',
+		'jetpack'
+	);
+
+	// A lone Notice.Root has no live region, so nothing else would announce it.
+	useEffect( () => {
+		if ( announce ) {
+			speak( `${ title }. ${ description }`, 'polite' );
+		}
+	}, [ announce, title, description ] );
+
 	return (
 		<Notice.Root intent="warning" className={ className }>
-			<Notice.Title>{ __( 'MCP access is off', 'jetpack' ) }</Notice.Title>
-			<Notice.Description>
-				{ __(
-					'Agents can still connect, but they can’t read or change this site until you turn it on.',
-					'jetpack'
-				) }
-			</Notice.Description>
+			<Notice.Title>{ title }</Notice.Title>
+			<Notice.Description>{ description }</Notice.Description>
 			<Notice.Actions>{ action }</Notice.Actions>
 		</Notice.Root>
 	);

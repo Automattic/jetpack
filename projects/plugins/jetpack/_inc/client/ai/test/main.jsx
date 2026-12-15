@@ -1826,6 +1826,8 @@ describe( 'Discover tab (main.jsx)', () => {
 
 describe( 'Skills tab notices (main.jsx)', () => {
 	const MCP_OFF = 'MCP access is off';
+	const MCP_OFF_DESCRIPTION =
+		'Agents can still connect, but they can’t read or change this site until you turn it on.';
 	const OFFLINE = 'Jetpack AI is not available in Offline Mode.';
 	const mcpGetWith = siteLevelEnabled => {
 		const mcpGet = connectedMcpGet();
@@ -1879,6 +1881,18 @@ describe( 'Skills tab notices (main.jsx)', () => {
 		expect( screen.queryByText( MCP_OFF ) ).not.toBeInTheDocument();
 	} );
 
+	test( 'MCP access off: the warning is announced', async () => {
+		window.jetpackAiSettings = { showFeaturesView: false, blogId: 1, skills: SKILLS_INDEX };
+		mockApiFetch( { mcpGet: mcpGetWith( false ) } );
+
+		render( <App /> );
+
+		// Title and description render apart, so only the spoken copy holds them as one line.
+		await expect(
+			screen.findByText( `${ MCP_OFF }. ${ MCP_OFF_DESCRIPTION }` )
+		).resolves.toBeInTheDocument();
+	} );
+
 	test( 'MCP access off: warns, and its link moves focus to the Settings tab', async () => {
 		window.jetpackAiSettings = { showFeaturesView: false, blogId: 1, skills: SKILLS_INDEX };
 		mockApiFetch( { mcpGet: mcpGetWith( false ) } );
@@ -1886,7 +1900,7 @@ describe( 'Skills tab notices (main.jsx)', () => {
 
 		render( <App /> );
 
-		await expect( screen.findByText( MCP_OFF ) ).resolves.toBeVisible();
+		await expect( screen.findByText( MCP_OFF, IGNORE_A11Y ) ).resolves.toBeVisible();
 		await user.click( screen.getByRole( 'link', { name: 'Turn on in Settings' } ) );
 		expect( window.location.hash ).toBe( '#/mcp' );
 		expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).toHaveFocus();
