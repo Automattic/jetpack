@@ -329,8 +329,9 @@ function LeftOutNotice( { threats }: { threats: ScanThreat[] } ) {
 							'Auto-fix can’t fix this selected threat in bulk, since it needs its own confirmation. Fix it on its own:',
 							'jetpack-protect-pkg'
 						)
-					: __(
+					: _x(
 							'Auto-fix can’t fix these selected threats in bulk, since each one needs its own confirmation. Fix them one at a time:',
+							'',
 							'jetpack-protect-pkg'
 						) }
 				<ul className="jp-protect-threats__left-out-list">

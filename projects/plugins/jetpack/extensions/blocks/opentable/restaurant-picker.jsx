@@ -1,6 +1,6 @@
 import { Button, FormTokenField } from '@wordpress/components';
 import { useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, _x } from '@wordpress/i18n';
 import { isEmpty } from 'lodash';
 
 export const possibleEmbed = /^\s*(http[s]?:\/\/|<script)/;
@@ -42,7 +42,7 @@ export default function RestaurantPicker( props ) {
 			label={
 				1 === selectedRestaurants.length
 					? __( 'Restaurant ID', 'jetpack' )
-					: __( 'Restaurant IDs', 'jetpack' )
+					: _x( 'Restaurant IDs', '', 'jetpack' )
 			}
 			{ ...props }
 			onChange={ onChange }

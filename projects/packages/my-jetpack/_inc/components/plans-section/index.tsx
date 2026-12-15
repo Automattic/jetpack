@@ -208,7 +208,7 @@ const PlanSectionHeader: FC< PlanSectionHeaderAndFooterProps > = ( { numberOfPur
 			<h3>
 				{ 1 === ( numberOfPurchases || 1 )
 					? __( 'Plan', 'jetpack-my-jetpack' )
-					: __( 'Plans', 'jetpack-my-jetpack' ) }
+					: _x( 'Plans', '', 'jetpack-my-jetpack' ) }
 			</h3>
 			<div className={ styles.logo }>
 				<PlanLogo />
@@ -276,7 +276,7 @@ export const PlanSectionFooter: FC< PlanSectionFooterProps > = ( {
 	const planManageDescription =
 		1 === numberOfPurchases
 			? __( 'Manage your plan', 'jetpack-my-jetpack' )
-			: __( 'Manage your plans', 'jetpack-my-jetpack' );
+			: _x( 'Manage your plans', '', 'jetpack-my-jetpack' );
 
 	const {
 		loadAddLicenseScreen = '',
