@@ -42,6 +42,9 @@ class Jetpack_Mu_Wpcom {
 			require_once __DIR__ . '/features/plugin-conflicts-guardian/probe-confirm-bootstrap.php';
 		}
 
+		// View tokens have to read the request before anything determines the current user.
+		self::load_view_token();
+
 		/*
 		 * Feature flag overrides answer the jetpack-feature-flags resolution
 		 * filter, and a flag can be checked well before plugins_loaded, so this
@@ -715,6 +718,14 @@ class Jetpack_Mu_Wpcom {
 		) {
 			require_once __DIR__ . '/features/coming-soon/coming-soon.php';
 		}
+	}
+
+	/**
+	 * Load view tokens, which let the owner's apps frame their site past Coming Soon.
+	 */
+	public static function load_view_token() {
+		require_once __DIR__ . '/features/wpcom-view-token/class-view-token-request.php';
+		\Automattic\Jetpack\Jetpack_Mu_Wpcom\View_Token_Request::init();
 	}
 
 	/**

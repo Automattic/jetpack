@@ -99,6 +99,12 @@ async function fixDeps( pkg ) {
 		}
 	}
 
+	// Rolldown 1.5+ starts reading `customConditions` from tsconfig, which breaks premium-analytics's wp-build build because it doesn't include the sass plugin for "bundling packages".
+	// p1797270496110489-slack-C0CFC7JLTRS
+	if ( pkg.name === '@wordpress/build' && pkg.dependencies?.rolldown ) {
+		pkg.dependencies.rolldown += ' <1.5.0';
+	}
+
 	// Update localtunnel axios dep to avoid CVE
 	// https://github.com/localtunnel/localtunnel/issues/632
 	if ( pkg.name === 'localtunnel' && pkg.dependencies.axios === '0.21.4' ) {
