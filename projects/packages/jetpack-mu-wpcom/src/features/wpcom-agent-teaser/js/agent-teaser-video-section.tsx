@@ -14,7 +14,7 @@ declare global {
 }
 
 export interface AgentTeaserVideoSectionProps {
-	section: 'site-setup-dialog';
+	section: 'site-setup-dialog' | 'ai-editor-page';
 	renderTitle: ReactElement< Record< string, unknown > >;
 	upgradeUrl: string;
 	videoUrl: string;

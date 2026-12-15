@@ -1,0 +1,13 @@
+// Route-level styles for the AI Editor page.
+
+.wpcom-agent-teaser-ai-editor-page {
+	padding: var(--wpds-dimension-padding-2xl);
+}
+
+// As wide as the Site Setup dialog at most. The video section's layout follows
+// this card's width.
+.wpcom-agent-teaser-ai-editor-page__card {
+	container: wpcom-agent-teaser-video-section / inline-size;
+	max-inline-size: var(--wpds-dimension-surface-width-2xl);
+	margin-inline: auto;
+}
