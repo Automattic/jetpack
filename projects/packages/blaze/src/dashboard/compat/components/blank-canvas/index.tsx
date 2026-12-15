@@ -4,6 +4,7 @@ import { createPortal } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { chevronLeft } from '@wordpress/icons';
 import { useEffect, type MouseEventHandler, type PropsWithChildren, type ReactNode } from 'react';
+import { useRoute } from '../../router';
 
 import './wordpress-logo.scss';
 import './style.scss';
@@ -26,13 +27,24 @@ interface Props {
 }
 
 const BlankCanvasComponent = ( { className = '', children }: Props ) => {
+	// The admin shell keeps the dashboard mounted while it shows another page, so step aside then.
+	const { active } = useRoute();
+
 	useEffect( () => {
+		if ( ! active ) {
+			return;
+		}
 		document.documentElement.classList.add( 'has-blank-canvas' );
 		return () => document.documentElement.classList.remove( 'has-blank-canvas' );
-	}, [] );
+	}, [ active ] );
 
 	return createPortal(
-		<div className={ `blank-canvas ${ className }` }>{ children }</div>,
+		<div
+			className={ `blank-canvas ${ className }` }
+			style={ active ? undefined : { display: 'none' } }
+		>
+			{ children }
+		</div>,
 		document.body
 	);
 };
