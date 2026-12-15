@@ -1,0 +1,5 @@
+Significance: patch
+Type: fixed
+Comment: Fix new jsdoc lints. Comments only, no change to functionality.
+
+
