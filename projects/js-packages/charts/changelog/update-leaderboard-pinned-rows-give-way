@@ -1,4 +1,0 @@
-Significance: patch
-Type: changed
-
-Leaderboard chart: Fold pinned rows into the overflow row, and fill the room they leave, when keeping them would leave no other row in view.

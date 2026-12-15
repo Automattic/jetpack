@@ -177,6 +177,12 @@ jest.mock( '../../../src/dashboard/components/video-details/subtitles-card', () 
 	__esModule: true,
 	default: () => <div data-testid="subtitles-card" />,
 } ) );
+// The privacy card's plan-change notice wires the upgrade checkout, which
+// pulls in the connection package. Stage tests don't exercise the notice.
+jest.mock( '../../../src/dashboard/components/free-tier-notice', () => ( {
+	__esModule: true,
+	default: () => null,
+} ) );
 jest.mock( '../../../src/dashboard/components/video-details/privacy-sharing-card', () => {
 	const Component = jest.requireActual(
 		'../../../src/dashboard/components/video-details/privacy-sharing-card'

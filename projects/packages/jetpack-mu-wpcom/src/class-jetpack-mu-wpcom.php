@@ -14,7 +14,7 @@ define( 'WPCOM_ADMIN_BAR_UNIFICATION', true );
  * Jetpack_Mu_Wpcom main class.
  */
 class Jetpack_Mu_Wpcom {
-	const PACKAGE_VERSION = '6.11.0';
+	const PACKAGE_VERSION = '6.12.0';
 	const PKG_DIR         = __DIR__ . '/../';
 	const BASE_DIR        = __DIR__ . '/';
 	const BASE_FILE       = __FILE__;
@@ -41,6 +41,9 @@ class Jetpack_Mu_Wpcom {
 		if ( Constants::is_true( 'IS_ATOMIC' ) ) {
 			require_once __DIR__ . '/features/plugin-conflicts-guardian/probe-confirm-bootstrap.php';
 		}
+
+		// View tokens have to read the request before anything determines the current user.
+		self::load_view_token();
 
 		/*
 		 * Feature flag overrides answer the jetpack-feature-flags resolution
@@ -718,6 +721,14 @@ class Jetpack_Mu_Wpcom {
 	}
 
 	/**
+	 * Load view tokens, which let the owner's apps frame their site past Coming Soon.
+	 */
+	public static function load_view_token() {
+		require_once __DIR__ . '/features/wpcom-view-token/class-view-token-request.php';
+		\Automattic\Jetpack\Jetpack_Mu_Wpcom\View_Token_Request::init();
+	}
+
+	/**
 	 * Load the Launchpad feature.
 	 */
 	public static function load_launchpad() {
@@ -966,7 +977,7 @@ class Jetpack_Mu_Wpcom {
 	/**
 	 * Start the Jetpack admin shell, which stays inert until its `jetpack-admin-shell` flag is on.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 *
 	 * @return void
 	 */
@@ -984,7 +995,7 @@ class Jetpack_Mu_Wpcom {
 	/**
 	 * Load the Monetize page on Simple while its feature flag is on.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 *
 	 * @return void
 	 */
@@ -1039,7 +1050,7 @@ class Jetpack_Mu_Wpcom {
 	/**
 	 * Limit the Premium Analytics Settings tab on Simple to the Stats settings WordPress.com honors there.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 */
 	public static function load_premium_analytics_stats_settings_fields() {
 		require_once __DIR__ . '/features/premium-analytics/stats-settings-fields.php';

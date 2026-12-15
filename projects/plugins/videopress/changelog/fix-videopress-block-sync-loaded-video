@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Video block: Wait for a video's details to load before they can be edited, and save only the details changed in the block settings.

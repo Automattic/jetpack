@@ -150,14 +150,16 @@ describe( 'TrafficChart inherited Stats v1 choice', () => {
 
 		expect( drawnChartType() ).toBe( 'line' );
 		expect( setAttributes ).not.toHaveBeenCalled();
+		expect( window.localStorage.getItem( V1_KEY ) ).toBe( 'line' );
 	} );
 
-	it( 'lets a chart type set on the widget win', () => {
+	it( 'lets a chart type set on the widget win, and copies it where Stats v1 keeps it', () => {
 		window.localStorage.setItem( V1_KEY, 'line' );
 
 		render( <TrafficChartRender attributes={ { ...attributes, chartType: 'bar' } } /> );
 
 		expect( drawnChartType() ).toBe( 'bar' );
+		expect( window.localStorage.getItem( V1_KEY ) ).toBe( 'bar' );
 	} );
 
 	it( 'ignores a saved value that is not a chart type', () => {
@@ -226,8 +228,15 @@ describe( 'Traffic chart type switch', () => {
 		 ).setValue( { item: {}, value } );
 	}
 
-	it( 'saves a choice where Stats v1 keeps it, as well as on the widget', () => {
+	it( 'saves a choice where Stats v1 keeps it, as well as on the widget, and announces it', () => {
+		// Records what a listener reads, so announcing before saving would hand it the old value.
+		const seen: Array< string | null > = [];
+		const onChange = () => seen.push( window.localStorage.getItem( V1_KEY ) );
+		window.addEventListener( 'jetpack-stats-chart-type-change', onChange );
+
 		expect( switchChartType( 'line' ) ).toEqual( { chartType: 'line' } );
+		window.removeEventListener( 'jetpack-stats-chart-type-change', onChange );
+		expect( seen ).toEqual( [ 'line' ] );
 		expect( window.localStorage.getItem( V1_KEY ) ).toBe( 'line' );
 
 		expect( switchChartType( 'bar' ) ).toEqual( { chartType: 'bar' } );
