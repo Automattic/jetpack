@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: Satisfy @wordpress/i18n-plural-placeholder (eslint-plugin 29).
+
+

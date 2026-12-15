@@ -4,7 +4,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { InspectorControls, RichText, useBlockProps } from '@wordpress/block-editor';
 import { useSelect } from '@wordpress/data';
 import { useEffect, useState } from '@wordpress/element';
-import { __, _n } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { BlogStatsInspectorControls } from './controls';
 import { InactiveStatsPlaceholder } from './inactive-placeholder';
 
@@ -58,11 +58,11 @@ function BlogStatsEdit( { attributes, className, setAttributes } ) {
 
 	const visitorsPlaceholder =
 		/* Translators: Number of visitors */
-		_n( 'visitor', 'visitors', parseInt( stats ), 'jetpack', 0 );
+		1 === parseInt( stats ) ? __( 'visitor', 'jetpack' ) : __( 'visitors', 'jetpack' );
 
 	const viewsPlaceholder =
 		/* Translators: Number of views */
-		_n( 'hit', 'hits', parseInt( stats ), 'jetpack', 0 );
+		1 === parseInt( stats ) ? __( 'hit', 'jetpack' ) : __( 'hits', 'jetpack' );
 
 	return (
 		<div { ...blockProps }>

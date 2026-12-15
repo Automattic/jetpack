@@ -2,7 +2,7 @@ import { useLocale } from '@automattic/i18n-utils';
 import { Button, FormTokenField } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useEffect, useState } from '@wordpress/element';
-import { __, _n } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import { memo } from 'react';
 import { wpcomTrackEvent } from '../../../../common/tracks';
@@ -68,7 +68,9 @@ function SuggestedTags( props: SuggestedTagsProps ): JSX.Element {
 		if ( numAddedTags > 0 ) {
 			createNotice(
 				'success',
-				_n( 'Tag Added.', 'Tags Added.', numAddedTags, 'jetpack-mu-wpcom' ),
+				1 === numAddedTags
+					? __( 'Tag Added.', 'jetpack-mu-wpcom' )
+					: __( 'Tags Added.', 'jetpack-mu-wpcom' ),
 				{
 					type: 'snackbar',
 				}
