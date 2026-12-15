@@ -125,7 +125,7 @@ class Contact_Form_Block_Test extends BaseTestCase {
 	public function test_pre_render_contact_form_synced_form_does_not_leak_the_filter() {
 		add_filter( 'wp_doing_ajax', '__return_false' );
 
-		Contact_Form_Block::pre_render_contact_form(
+		$rendered = Contact_Form_Block::pre_render_contact_form(
 			'<div>rendered by someone else</div>',
 			array(
 				'blockName'   => 'jetpack/contact-form',
@@ -134,6 +134,7 @@ class Contact_Form_Block_Test extends BaseTestCase {
 			)
 		);
 
+		$this->assertNotSame( '<div>rendered by someone else</div>', $rendered, 'The ref path should have rendered the form' );
 		// gutenblock_render_form() ran as part of the ref path and removed the filter.
 		$this->assertSame( 'a', apply_filters( 'jetpack_button_default_element', 'a' ) );
 	}
