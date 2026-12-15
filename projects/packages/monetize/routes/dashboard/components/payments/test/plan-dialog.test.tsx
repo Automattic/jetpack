@@ -96,7 +96,7 @@ describe( 'PlanDialog', () => {
 		[ 'new tier opened directly', null, true, false, true ],
 		[ 'edited tier', TIER, false, false, false ],
 	] )(
-		'shows the live-on-save notice only when adding a newsletter tier (%s)',
+		'shows the live-on-save notice and links it to Save only when adding a newsletter tier (%s)',
 		async ( _name, plan, startAsTier, toggleTier, expectNotice ) => {
 			openDialog( plan, startAsTier );
 			if ( toggleTier ) {
@@ -104,6 +104,9 @@ describe( 'PlanDialog', () => {
 			}
 
 			expect( screen.queryByText( /live right away/i ) !== null ).toBe( expectNotice );
+			expect( screen.getByRole( 'button', { name: 'Save' } ) ).toHaveAccessibleDescription(
+				expectNotice ? /live right away/i : ''
+			);
 		}
 	);
 } );
