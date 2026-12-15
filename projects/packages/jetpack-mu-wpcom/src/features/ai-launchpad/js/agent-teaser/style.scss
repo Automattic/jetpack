@@ -1,0 +1,32 @@
+// The picture is a 9:5 still of the demo, so it keeps that ratio instead of
+// the DIFM card's crop: at the DIFM card's width on a narrow banner, and at
+// the prototype's 180px on a wide one. The breakpoint is the DIFM card's, so
+// the two cards switch layout together.
+.ai-launchpad-agent-teaser .ai-launchpad-difm-offer__image {
+	height: auto;
+	aspect-ratio: 9 / 5;
+
+	@container ( min-width: 480px ) {
+		width: 180px;
+	}
+}
+
+// The video section's layout follows the popup, whose width a scrollbar in the
+// content doesn't change.
+.ai-launchpad-agent-teaser__popup {
+	container: wpcom-agent-teaser-video-section / inline-size;
+}
+
+// The video section runs edge to edge: no header bar, and none of the
+// content's padding, which sits in a cascade layer that this rule outranks.
+.ai-launchpad-agent-teaser__dialog-content {
+	padding: 0;
+}
+
+// Over the section, and pinned to the popup while the content scrolls.
+.ai-launchpad-agent-teaser__close {
+	position: absolute;
+	inset-block-start: var(--wpds-dimension-padding-sm);
+	inset-inline-end: var(--wpds-dimension-padding-sm);
+	z-index: 1;
+}

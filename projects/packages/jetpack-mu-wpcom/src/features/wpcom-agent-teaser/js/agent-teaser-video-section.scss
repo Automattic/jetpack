@@ -1,0 +1,150 @@
+// The plugin and theme banners' Recoleta file, under a name of its own, so it
+// can't change which file other Recoleta text on the page uses.
+@font-face {
+	font-display: swap;
+	font-family: wpcom-agent-teaser-recoleta;
+	font-weight: 400;
+	src:
+		url(https://s1.wp.com/i/fonts/recoleta/400.woff2) format("woff2"),
+		url(https://s1.wp.com/i/fonts/recoleta/400.woff) format("woff");
+}
+
+.wpcom-agent-teaser-video-section {
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	// For the narrow glow, whose size follows the content width.
+	container-type: inline-size;
+	gap: var(--wpds-dimension-gap-2xl);
+	padding: 48px var(--wpds-dimension-padding-2xl) var(--wpds-dimension-padding-2xl);
+	background: var(--wpds-color-background-surface-neutral-strong);
+	// All text takes the strong colour: the weak one, and the design's
+	// #4c4c4c, drop below 4.5:1 over the glow.
+	color: var(--wpds-color-foreground-content-neutral);
+
+	// Decorative layers behind the content and clipped by the section: the
+	// glow, and the plus pattern over it. The pattern's image is inlined
+	// because wp-build injects this stylesheet into the page, where a
+	// relative URL would resolve against the admin page instead.
+	&::before,
+	&::after {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		pointer-events: none;
+	}
+
+	// Narrow screens get the design's smaller glow, scaled by the content
+	// width (at most 480px) over 1152 and anchored to the content's bottom.
+	&::before {
+		--wpcom-agent-teaser-glow-scale: calc(min(480px, 100cqi) / 1152);
+		inset-block-end: calc(var(--wpds-dimension-padding-2xl) - 290.4 * var(--wpcom-agent-teaser-glow-scale));
+		inset-inline-start: calc(50% - 1084 * var(--wpcom-agent-teaser-glow-scale));
+		inline-size: calc(2168 * var(--wpcom-agent-teaser-glow-scale));
+		block-size: calc(1272 * var(--wpcom-agent-teaser-glow-scale));
+		// One soft blue ellipse for the design's blurred star: full at the
+		// centre, a shoulder at 23%, then a long fade. Without `at center`,
+		// cssnano reads 31% as a stop and moves the 23% stop to 0.
+		background: radial-gradient(34% 31% at center, rgb(0 17 255 / 0.59), rgb(0 17 255 / 0.49) 23%, rgb(0 17 255 / 0.11) 69%, transparent);
+	}
+
+	// One white plus, 28 by 2 units, centred in a 128-unit tile.
+	&::after {
+		inset: 0;
+		// The offsets keep the pluses on the design's grid.
+		background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cpath fill='%23fff' d='M63 50h2v28h-2zM50 63h28v2H50z'/%3E%3C/svg%3E") calc(50% + 12px) 15px / 24px;
+		opacity: 0.8;
+	}
+
+	// Nested, to outrank the unlayered heading and paragraph resets that
+	// `Text` brings against WP Admin's styles.
+	& &__title {
+		max-inline-size: 582px;
+		font-family: wpcom-agent-teaser-recoleta, Georgia, serif;
+		font-size: 40px;
+		font-weight: var(--wpds-typography-font-weight-default);
+		line-height: 44px;
+		letter-spacing: 0.2px;
+		text-wrap: balance;
+
+		// Focused only from script, when the dialog opens.
+		&:focus {
+			outline: none;
+		}
+	}
+
+	&__description {
+		text-wrap: pretty;
+	}
+
+	&__header {
+		flex-direction: column;
+	}
+
+	&__action {
+		max-inline-size: 100%;
+		align-items: flex-start;
+	}
+
+	&__video {
+		position: relative;
+		overflow: hidden;
+		aspect-ratio: 9 / 5;
+		border-radius: var(--wpds-border-radius-lg);
+		background: var(--wpds-color-background-surface-neutral-weak);
+		box-shadow: 0 0 6px rgba(0, 0, 0, 0.25);
+
+		video {
+			display: block;
+			inline-size: 100%;
+			block-size: 100%;
+			object-fit: cover;
+		}
+	}
+
+	&__playback {
+		position: absolute;
+		inset-block-end: var(--wpds-dimension-padding-md);
+		inset-inline-end: var(--wpds-dimension-padding-md);
+	}
+
+	// The design's 600, 768 and 904px breakpoints, as widths of the host's
+	// container (the dialog's popup is 50px under the viewport). The host names
+	// it because a scrollbar in the dialog makes the section narrower than that.
+	@container wpcom-agent-teaser-video-section (min-width: 550px) {
+		padding-inline: 48px;
+	}
+
+	@container wpcom-agent-teaser-video-section (min-width: 718px) {
+		gap: var(--wpds-dimension-gap-3xl);
+
+		&::before {
+			inset-block: -75px auto;
+			inset-inline-start: calc(50% - 1084px);
+			inline-size: 2168px;
+			block-size: 1272px;
+		}
+
+		& &__title {
+			font-size: 50px;
+			line-height: 55px;
+		}
+	}
+
+	@container wpcom-agent-teaser-video-section (min-width: 854px) {
+
+		&__header {
+			flex-direction: row;
+		}
+
+		&__action {
+			flex: 0 0 auto;
+			align-items: flex-end;
+		}
+
+		&__note {
+			white-space: nowrap;
+			text-align: end;
+		}
+	}
+}

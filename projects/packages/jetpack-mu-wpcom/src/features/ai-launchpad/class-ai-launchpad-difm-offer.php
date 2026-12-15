@@ -186,18 +186,20 @@ class AI_Launchpad_Difm_Offer {
 	}
 
 	/**
-	 * Whether the user dismissed the offer on any surface. Fails closed when the preferences are unreadable.
+	 * Whether the user dismissed this offer, or the one `$preference` records, on any surface. Fails closed
+	 * when the preferences are unreadable.
 	 *
+	 * @param string $preference The Calypso preference that records the dismissal; this offer's by default.
 	 * @return bool
 	 */
-	private static function is_dismissed() {
+	public static function is_dismissed( $preference = self::DISMISSED_PREFERENCE ) {
 		if ( ! function_exists( 'get_user_attribute' ) ) {
 			return true;
 		}
 
 		$preferences = get_user_attribute( get_current_user_id(), 'calypso_preferences' );
 
-		return is_array( $preferences ) && ! empty( $preferences[ self::DISMISSED_PREFERENCE ] );
+		return is_array( $preferences ) && ! empty( $preferences[ $preference ] );
 	}
 
 	/**
