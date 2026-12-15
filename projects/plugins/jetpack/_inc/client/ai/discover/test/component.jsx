@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import { SnackbarNotices } from '@wordpress/notices';
 import analytics from 'lib/analytics';
-import Discover from '../index';
+import Discover, { SEARCH_SETTLE_MS } from '../index';
 import { resetCatalog } from '../skills';
 import { SEO_PROMPT, SKILLS_INDEX } from './fixtures';
 
@@ -67,6 +67,9 @@ describe( 'Discover', () => {
 			writable: true,
 		} );
 		analytics.tracks.recordEvent.mockClear();
+		// The live regions outlive each test; empty them so no test passes on another's announcement.
+		// eslint-disable-next-line testing-library/no-node-access
+		document.querySelectorAll( '.a11y-speak-region' ).forEach( node => ( node.textContent = '' ) );
 	} );
 
 	afterEach( () => {
@@ -335,6 +338,49 @@ describe( 'Discover', () => {
 		);
 		expect( searches ).toHaveLength( 1 );
 		expect( JSON.stringify( searches ) ).not.toContain( 'zzzz' );
+	} );
+
+	test.each( [
+		[ 'inbox', '1 skill found.' ],
+		[ 'zzzz', '0 skills found.' ],
+	] )( 'a search for "%s" announces "%s" once typing settles', async ( text, announcement ) => {
+		renderDiscover();
+
+		await user.type( screen.getByRole( 'searchbox', { name: 'Search skills' } ), text );
+
+		const region = await screen.findByText( announcement, {}, { timeout: 3000 } );
+		expect( region ).toHaveAttribute( 'aria-live', 'polite' );
+	} );
+
+	test( 'a search typed while the catalog loads announces the count once it arrives', async () => {
+		let arrive;
+		window.jetpackAiSettings.skills = null;
+		apiFetch.mockImplementation( () => new Promise( resolve => ( arrive = resolve ) ) );
+		renderDiscover();
+
+		await user.type( screen.getByRole( 'searchbox', { name: 'Search skills' } ), 'inbox' );
+		await act( () => new Promise( resolve => setTimeout( resolve, SEARCH_SETTLE_MS + 200 ) ) );
+		expect( screen.queryByText( '0 skills found.' ) ).not.toBeInTheDocument();
+
+		await act( async () => arrive( SKILLS_INDEX ) );
+		await expect(
+			screen.findByText( '1 skill found.', {}, { timeout: 3000 } )
+		).resolves.toBeInTheDocument();
+	} );
+
+	test.each( [
+		[ 'couldn’t be loaded', false, 'Skills couldn’t be loaded' ],
+		[ 'is empty in Offline Mode', true, 'Skills load once Offline Mode is off' ],
+	] )( 'a search over a catalog that %s announces nothing', async ( _, isOffline, title ) => {
+		window.jetpackAiSettings.skills = { categories: [], skills: [] };
+		window.jetpackAiSettings.isOfflineMode = isOffline;
+		renderDiscover();
+
+		await user.type( screen.getByRole( 'searchbox', { name: 'Search skills' } ), 'inbox' );
+		await act( () => new Promise( resolve => setTimeout( resolve, SEARCH_SETTLE_MS + 200 ) ) );
+
+		expect( screen.getByText( title ) ).toBeVisible();
+		expect( screen.queryByText( '0 skills found.' ) ).not.toBeInTheDocument();
 	} );
 
 	test( 'the clear button empties the search and keeps focus in it', async () => {

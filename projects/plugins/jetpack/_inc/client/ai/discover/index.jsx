@@ -5,9 +5,10 @@
  * opens it in the side panel beside the catalog (skill-panel.jsx).
  */
 
+import { speak } from '@wordpress/a11y';
 import { getScrollContainer } from '@wordpress/dom';
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { closeSmall, search } from '@wordpress/icons';
 import {
 	ButtonLink,
@@ -54,8 +55,8 @@ const getSuggestion = () => ( {
 } );
 export const CATALOG_URL = 'https://agentskills.wordpress.com/';
 
-// How long the search box must sit still before a search is recorded.
-const SEARCH_SETTLE_MS = 1000;
+// How long the search box must sit still before its result count is announced and recorded.
+export const SEARCH_SETTLE_MS = 1000;
 
 /**
  * Scroll the page back to its top: AdminPage's scrolling middle, or the window.
@@ -205,18 +206,26 @@ export default function Discover() {
 			: inCategory( searched, category );
 	}
 
-	// One event per search, once typing settles; the text itself is never sent.
+	// Once a search settles or its category changes, announce the count and record one event;
+	// the text itself is never sent. A loading or empty catalog has no count to give.
 	const resultCount = matching.length;
+	const hasCatalog = catalog.length > 0;
 	useEffect( () => {
-		if ( ! needle ) {
+		if ( ! needle || isLoading || ! hasCatalog ) {
 			return;
 		}
-		const timer = setTimeout(
-			() => recordAiHubEvent( EVENTS.DISCOVER_SEARCHED, { results: resultCount, category } ),
-			SEARCH_SETTLE_MS
-		);
+		const timer = setTimeout( () => {
+			speak(
+				sprintf(
+					/* translators: %d: how many skills match the search. */
+					_n( '%d skill found.', '%d skills found.', resultCount, 'jetpack' ),
+					resultCount
+				)
+			);
+			recordAiHubEvent( EVENTS.DISCOVER_SEARCHED, { results: resultCount, category } );
+		}, SEARCH_SETTLE_MS );
 		return () => clearTimeout( timer );
-	}, [ needle, resultCount, category ] );
+	}, [ needle, resultCount, category, isLoading, hasCatalog ] );
 
 	// Offline Mode fetches nothing, so an empty catalog there is expected, not a failure.
 	const isOffline = window?.jetpackAiSettings?.isOfflineMode === true;
