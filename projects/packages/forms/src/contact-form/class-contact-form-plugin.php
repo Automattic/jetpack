@@ -3876,6 +3876,11 @@ class Contact_Form_Plugin {
 				return;
 			}
 
+			// Without a stored wpcom ID, Tracks resolves the master's identity remotely or from the visitor's cookie.
+			if ( $is_logged_out_visitor && ! get_user_meta( $event_user->ID, 'jetpack_tracks_wpcom_id', true ) ) {
+				return;
+			}
+
 			$tracking = new Tracking();
 
 			if ( $is_logged_out_visitor ) {
@@ -4491,6 +4496,12 @@ class Contact_Form_Plugin {
 		}
 		$this->track_spam_status( $new_status, $old_status, $post->ID );
 		$this->track_recount_unread( $new_status, $old_status, $post );
+
+		// The recorded rejection reason no longer describes a response that is no longer rejected.
+		$rejected = array( 'spam', 'trash' );
+		if ( in_array( $old_status, $rejected, true ) && ! in_array( $new_status, $rejected, true ) ) {
+			delete_post_meta( $post->ID, '_feedback_spam_verdict' );
+		}
 	}
 
 	/**

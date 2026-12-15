@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\Forms\ContactForm;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 use WorDBless\Posts;
 
@@ -171,9 +172,6 @@ class Spam_Verdict_Test extends BaseTestCase {
 		);
 	}
 
-	/**
-	 * An accepted submission records no verdict at all.
-	 */
 	public function test_accepted_submission_records_no_verdict() {
 		$feedback = $this->submit();
 
@@ -182,9 +180,6 @@ class Spam_Verdict_Test extends BaseTestCase {
 		$this->assertSame( array(), $this->logged );
 	}
 
-	/**
-	 * The verdict source does not leak from one submission into the next.
-	 */
 	public function test_verdict_source_resets_between_submissions() {
 		update_option( 'disallowed_keys', "iPhone\n" );
 		$this->submit();
@@ -200,10 +195,81 @@ class Spam_Verdict_Test extends BaseTestCase {
 	}
 
 	/**
+	 * @dataProvider provide_status_changes
+	 *
+	 * @param string $from     Status the response was stored with.
+	 * @param string $to       Status it is moved to.
+	 * @param string $expected Verdict meta left afterwards.
+	 */
+	#[DataProvider( 'provide_status_changes' )]
+	public function test_verdict_is_kept_only_while_the_response_stays_rejected( $from, $to, $expected ) {
+		$post_id = wp_insert_post(
+			array(
+				'post_type'   => 'feedback',
+				'post_status' => $from,
+				'post_title'  => 'Response',
+			)
+		);
+		update_post_meta( $post_id, '_feedback_spam_verdict', 'akismet' );
+
+		wp_update_post(
+			array(
+				'ID'          => $post_id,
+				'post_status' => $to,
+			)
+		);
+
+		$this->assertSame( $expected, get_post_meta( $post_id, '_feedback_spam_verdict', true ) );
+	}
+
+	/**
+	 * Data provider for test_verdict_is_kept_only_while_the_response_stays_rejected.
+	 *
+	 * @return array
+	 */
+	public static function provide_status_changes() {
+		return array(
+			'spam marked not spam' => array( 'spam', 'publish', '' ),
+			'trash restored'       => array( 'trash', 'publish', '' ),
+			'spam moved to trash'  => array( 'spam', 'trash', 'akismet' ),
+			'trash marked as spam' => array( 'trash', 'spam', 'akismet' ),
+		);
+	}
+
+	/**
 	 * The event is attributed to the master user, and carries nothing describing the
 	 * logged-out visitor who triggered it.
 	 */
 	public function test_tracks_event_is_attributed_to_the_master_user_for_a_logged_out_visitor() {
+		$pixel_url = $this->record_logged_out_tracks_event( true );
+
+		$this->assertNotSame(
+			'',
+			$pixel_url,
+			'A Tracks event should be recorded for an anonymous visitor when the site has a connected owner.'
+		);
+
+		$query = array();
+		parse_str( (string) wp_parse_url( $pixel_url, PHP_URL_QUERY ), $query );
+
+		$this->assertSame( 'wpcom:user_id', $query['_ut'] ?? null );
+		$this->assertSame( '99001', $query['_ui'] ?? null );
+		$this->assertArrayNotHasKey( '_via_ip', $query, 'The visitor address must not be sent with an event attributed to the master user.' );
+		$this->assertStringNotContainsString( '203.0.113.9', $pixel_url );
+	}
+
+	public function test_tracks_event_is_skipped_for_a_logged_out_visitor_when_the_master_wpcom_id_is_unknown() {
+		$this->assertSame( '', $this->record_logged_out_tracks_event( false ) );
+	}
+
+	/**
+	 * Record a Tracks event as a logged-out visitor on a site with a connected master user.
+	 *
+	 * @param bool $master_has_wpcom_id Whether the master user's wpcom ID is already stored.
+	 *
+	 * @return string URL of the first outgoing request, or '' when none was made.
+	 */
+	private function record_logged_out_tracks_event( $master_has_wpcom_id ) {
 		$owner_id = wp_insert_user(
 			array(
 				'user_email' => 'master@example.com',
@@ -217,7 +283,9 @@ class Spam_Verdict_Test extends BaseTestCase {
 		Jetpack_Options::update_option( 'user_tokens', array( $owner_id => 'token.secret.' . $owner_id ) );
 		Jetpack_Options::update_option( 'id', 1234 );
 		update_option( 'jetpack_tos_agreed', true );
-		update_user_meta( $owner_id, 'jetpack_tracks_wpcom_id', '99001' );
+		if ( $master_has_wpcom_id ) {
+			update_user_meta( $owner_id, 'jetpack_tracks_wpcom_id', '99001' );
+		}
 
 		wp_set_current_user( 0 );
 		$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
@@ -240,18 +308,6 @@ class Spam_Verdict_Test extends BaseTestCase {
 
 		Contact_Form_Plugin::init()->record_tracks_event( 'forms_spam_verdict_probe', array() );
 
-		$this->assertNotSame(
-			'',
-			$pixel_url,
-			'A Tracks event should be recorded for an anonymous visitor when the site has a connected owner.'
-		);
-
-		$query = array();
-		parse_str( (string) wp_parse_url( $pixel_url, PHP_URL_QUERY ), $query );
-
-		$this->assertSame( 'wpcom:user_id', $query['_ut'] ?? null );
-		$this->assertSame( '99001', $query['_ui'] ?? null );
-		$this->assertArrayNotHasKey( '_via_ip', $query, 'The visitor address must not be sent with an event attributed to the master user.' );
-		$this->assertStringNotContainsString( '203.0.113.9', $pixel_url );
+		return $pixel_url;
 	}
 }
