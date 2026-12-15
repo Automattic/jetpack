@@ -471,7 +471,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/blaze",
-                "reference": "1a65d63846aad4e39e40ec23ff8979d97d83984e"
+                "reference": "6b7e766364cef40ec74383e44665a0f9b27c3e25"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -521,6 +521,12 @@
                 ],
                 "test-php-coverage": [
                     "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
+                ],
+                "test-js": [
+                    "pnpm run test"
+                ],
+                "test-js-coverage": [
+                    "pnpm run test-coverage"
                 ],
                 "build-production": [
                     "pnpm run build-production"
