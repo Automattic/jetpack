@@ -572,6 +572,7 @@ class Jetpack_Mu_Wpcom {
 			\Automattic\Jetpack\Agents_Manager\Agents_Manager::init();
 			require_once __DIR__ . '/features/wpcom-agents-manager/wpcom-agents-manager.php';
 			require_once __DIR__ . '/features/wpcom-agent-teaser/class-wpcom-agent-teaser.php';
+			require_once __DIR__ . '/features/wpcom-agent-teaser/class-wpcom-agent-teaser-ai-editor-page.php';
 		}
 	}
 
