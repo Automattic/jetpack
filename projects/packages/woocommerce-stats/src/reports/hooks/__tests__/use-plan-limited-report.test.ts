@@ -45,6 +45,7 @@ describe( 'usePlanLimitedReport', () => {
 			icon: 'jpa/lock',
 			badge: 'Unlock',
 			description,
+			action: { label: 'Upgrade', onClick: expect.any( Function ) },
 		} );
 	} );
 
