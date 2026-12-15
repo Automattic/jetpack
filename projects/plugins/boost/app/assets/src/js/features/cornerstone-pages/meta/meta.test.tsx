@@ -1,3 +1,4 @@
+import type { ModulesState } from '$features/module/lib/stores';
 import { MODERN_ROOT_ID } from '$lib/modern/mode';
 /* No jest-dom or user-event in this project. */
 /* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-to-have-attribute, jest-dom/prefer-to-have-value, testing-library/prefer-user-event */
@@ -8,21 +9,26 @@ import {
 	CornerstonePagesUpgradeCTA,
 } from './meta';
 
+const mockRegenerate = jest.fn();
+const mockRefetchReason = jest.fn();
+const mockSavePages = jest.fn( ( _pages: string[], onSuccess: () => void ) => onSuccess() );
+let mockModulesState: ModulesState;
+
 jest.mock( '../lib/stores/cornerstone-pages', () => ( {
 	useCornerstonePagesProperties: () => mockProperties,
-	useCustomCornerstonePages: () => [ [ 'https://example.com/about' ], jest.fn() ],
+	useCustomCornerstonePages: () => [ [ 'https://example.com/about' ], mockSavePages ],
 } ) );
 jest.mock( '$features/critical-css/lib/stores/critical-css-state', () => ( {
-	useRegenerateCriticalCssAction: () => ( { mutate: jest.fn() } ),
+	useRegenerateCriticalCssAction: () => ( { mutate: mockRegenerate } ),
 } ) );
 jest.mock( '$features/critical-css/lib/stores/suggest-regenerate', () => ( {
-	useRegenerationReason: () => [ { refetch: jest.fn() } ],
+	useRegenerationReason: () => [ { refetch: mockRefetchReason } ],
 } ) );
 jest.mock( '$features/lcp/lib/stores/lcp-state', () => ( {
 	useLcpState: () => [ { refetch: jest.fn() } ],
 } ) );
 jest.mock( '$features/module/lib/stores', () => ( {
-	useModulesState: () => [ { data: {} } ],
+	useModulesState: () => [ { data: mockModulesState } ],
 } ) );
 jest.mock( '$features/notice/context', () => ( {
 	useNotices: () => ( { setNotice: jest.fn() } ),
@@ -54,6 +60,7 @@ describe( 'Cornerstone Pages meta', () => {
 			default_pages: [ 'https://example.com/' ],
 			predefined_pages: [ 'https://example.com/' ],
 		};
+		mockModulesState = {};
 		mockPremiumFeatures = [];
 		( globalThis as unknown as { Jetpack_Boost: unknown } ).Jetpack_Boost = {
 			site: {
@@ -86,6 +93,32 @@ describe( 'Cornerstone Pages meta', () => {
 			'https://example.com/about'
 		);
 	} );
+
+	it.each( [
+		[ true, false, 0 ],
+		[ true, true, 1 ],
+		[ false, true, 0 ],
+	] as const )(
+		'gates automatic regeneration on premium %s and active cloud CSS %s',
+		( premium, active, calls ) => {
+			mockPremiumFeatures = premium ? [ 'cornerstone-10-pages' ] : [];
+			mockModulesState = {
+				cloud_css: { available: true, active },
+				critical_css: { available: true, active: true },
+			};
+			render( <CornerstonePagesEditor /> );
+			fireEvent.change( screen.getByRole( 'textbox' ), {
+				target: { value: 'https://example.com/new-page' },
+			} );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+			expect( mockSavePages ).toHaveBeenCalledWith(
+				[ 'https://example.com/new-page' ],
+				expect.any( Function )
+			);
+			expect( mockRefetchReason ).toHaveBeenCalledTimes( 1 );
+			expect( mockRegenerate ).toHaveBeenCalledTimes( calls );
+		}
+	);
 
 	it( 'falls back to an error notice when the properties fail to load', () => {
 		mockProperties = undefined;

@@ -96,7 +96,9 @@ it( 'waits for modules and ignores image guide and object ordering in refresh co
 	expect( fetchMock ).not.toHaveBeenCalled();
 } );
 
-it( 'selects available cloud CSS over local CSS and gates generation requests offline', () => {
+it( 'includes active manual CSS progress when available cloud CSS is off', async () => {
+	window.jetpack_boost_ds!.critical_css_state = { nonce: 'css-nonce', value: undefined };
+	fetchMock.mockResolvedValue( { status: 'success', JSON: { status: 'pending', updated: 1 } } );
 	const { result, rerender } = renderHook( useScoreRefreshState, {
 		wrapper,
 		initialProps: {
@@ -105,8 +107,15 @@ it( 'selects available cloud CSS over local CSS and gates generation requests of
 			lcp: { active: false, available: true },
 		},
 	} );
+	expect( result.current.isPending ).toBe( true );
+	await waitFor( () => expect( fetchMock ).toHaveBeenCalledTimes( 1 ) );
+	await waitFor( () => expect( result.current.config ).toBeDefined() );
+	await act( async () => {
+		queryClient.setQueryData( [ 'critical_css_state' ], { status: 'generated', updated: 2 } );
+	} );
 	expect( result.current.isPending ).toBe( false );
-	expect( fetchMock ).not.toHaveBeenCalled();
+	expect( JSON.parse( result.current.config! )[ 1 ] ).toBe( 2 );
+	fetchMock.mockClear();
 	Object.defineProperty( globalThis, 'Jetpack_Boost', { value: { site: { online: false } } } );
 	rerender( {
 		cloud_css: { active: false, available: false },

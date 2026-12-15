@@ -494,6 +494,7 @@ class Premium_Features_Test extends Base_TestCase {
 			'plan lapsed with Cloud CSS saved on'     => array( array(), 'free', true, true ),
 		);
 	}
+
 	/**
 	 * @dataProvider provide_guest_endpoint_refreshes
 	 * @param bool       $connected     Whether the site is connected.
