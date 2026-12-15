@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: Align @tanstack/react-router with @wordpress/route for Storybook router context.
+
+
