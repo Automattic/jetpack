@@ -5,7 +5,6 @@ import fs from 'fs';
 import path from 'path';
 import process from 'process';
 import { fileURLToPath } from 'url';
-import { glob } from 'glob';
 import svg2ttf from 'svg2ttf';
 import { SVGIcons2SVGFontStream } from 'svgicons2svgfont';
 import wawoff2 from 'wawoff2';
@@ -122,7 +121,7 @@ fontStream
 		throw err;
 	} );
 
-const files = glob.sync( svgDir + '/*.svg' );
+const files = fs.globSync( svgDir + '/*.svg' );
 
 // Sort for consistency.
 files.sort();
