@@ -26,7 +26,7 @@ function describePlanRefusal( error: Record< string, unknown > ): string {
 
 	if ( typeof earliestDate !== 'string' || ! DAY_PATTERN.test( earliestDate ) ) {
 		return __(
-			"Your plan doesn't include this data. Upgrade to unlock it.",
+			"Your plan doesn't include this data. Upgrade to access it.",
 			'jetpack-woocommerce-stats-pkg'
 		);
 	}
@@ -37,7 +37,7 @@ function describePlanRefusal( error: Record< string, unknown > ): string {
 	return sprintf(
 		/* translators: %s: a date, such as "November 11, 2026". */
 		__(
-			'Your plan includes this data from %s. Upgrade to unlock your full history.',
+			'Your plan includes this data from %s. Upgrade to access your full history.',
 			'jetpack-woocommerce-stats-pkg'
 		),
 		day
@@ -57,7 +57,7 @@ export function planRefusalMessage( error: unknown ): ReportMessage | undefined 
 
 	return {
 		icon: 'jpa/lock',
-		badge: __( 'Unlock', 'jetpack-woocommerce-stats-pkg' ),
+		badge: __( 'Upgrade', 'jetpack-woocommerce-stats-pkg' ),
 		description: describePlanRefusal( error ),
 		// Leads nowhere for now: the upgrade URL must come from this package, which has none yet.
 		action: {

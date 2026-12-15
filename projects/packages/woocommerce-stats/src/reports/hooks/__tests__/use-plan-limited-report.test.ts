@@ -31,19 +31,19 @@ describe( 'usePlanLimitedReport', () => {
 		[
 			'from the first day the plan covers',
 			{ earliest_date: '2026-11-11' },
-			'Your plan includes this data from November 11, 2026. Upgrade to unlock your full history.',
+			'Your plan includes this data from November 11, 2026. Upgrade to access your full history.',
 		],
 		[
 			'with no day when the refusal names none',
 			{},
-			"Your plan doesn't include this data. Upgrade to unlock it.",
+			"Your plan doesn't include this data. Upgrade to access it.",
 		],
 	] )( 'words a refusal %s', ( _case, data, description ) => {
 		const { result } = renderHook( () => usePlanLimitedReport( refusal( data ) ) );
 
 		expect( result.current.message ).toEqual( {
 			icon: 'jpa/lock',
-			badge: 'Unlock',
+			badge: 'Upgrade',
 			description,
 			action: { label: 'Upgrade', onClick: expect.any( Function ) },
 		} );
