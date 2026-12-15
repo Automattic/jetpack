@@ -213,6 +213,20 @@ describe( 'PricingInterstitial free tier for Search', () => {
 	} );
 } );
 
+it( 'names every desktop Free and Social status without a Pro offer', () => {
+	mockIsDesktop = true;
+	useProduct.mockImplementation( slug => ( {
+		detail: { ...searchDetail, slug },
+		isLoading: false,
+	} ) );
+	render( <PricingInterstitial slug="social" /> );
+	const statuses = screen.getAllByText( /^(Included|Not included)$/ );
+	expect( statuses ).toHaveLength( 22 );
+	for ( const status of statuses ) {
+		expect( status ).toHaveTextContent( /.+ (Included|Not included)$/ );
+	}
+} );
+
 it( 'names the paid Social features on mobile without a Pro offer', () => {
 	useProduct.mockImplementation( slug => ( {
 		detail: { ...searchDetail, slug },

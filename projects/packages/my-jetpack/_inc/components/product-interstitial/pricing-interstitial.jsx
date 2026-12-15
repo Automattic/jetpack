@@ -17,6 +17,7 @@ import {
 } from '@automattic/jetpack-components/bundle-pricing-table';
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
 import { getScriptData, getMyJetpackUrl } from '@automattic/jetpack-script-data';
+import { useViewportMatch } from '@wordpress/compose';
 import { __ } from '@wordpress/i18n';
 import { Button, ButtonLink, Spinner } from '@wordpress/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -58,6 +59,7 @@ import styles from './style.module.scss';
  */
 export default function PricingInterstitial( { slug } ) {
 	const config = getProductConfigs()[ slug ];
+	const isDesktop = useViewportMatch( 'xlarge' );
 	const { detail, isLoading: isProductLoading } = useProduct( slug );
 	const {
 		bundleSlug,
@@ -462,6 +464,22 @@ export default function PricingInterstitial( { slug } ) {
 			hideTOS={ compareBundle }
 		/>
 	);
+	const getTierLabel = ( name, tier ) => {
+		if ( ! tier ) {
+			return '';
+		}
+		if ( slug !== 'social' || ! isDesktop ) {
+			return tier.label;
+		}
+		return (
+			<>
+				<span className="screen-reader-text">{ name } </span>
+				{ tier.included
+					? __( 'Included', 'jetpack-my-jetpack' )
+					: __( 'Not included', 'jetpack-my-jetpack' ) }
+			</>
+		);
+	};
 	const freeHeader = config.tiers.free && (
 		<PricingTableHeader title={ config.tiers.free.name }>
 			<ProductPrice
@@ -575,7 +593,7 @@ export default function PricingInterstitial( { slug } ) {
 											<PricingTableItem
 												key={ index }
 												isIncluded={ feature.free?.included || false }
-												label={ feature.free ? feature.free.label : '' }
+												label={ getTierLabel( feature.name, feature.free ) }
 											/>
 										) ) }
 									</PricingTableColumn>
@@ -586,7 +604,7 @@ export default function PricingInterstitial( { slug } ) {
 										<PricingTableItem
 											key={ index }
 											isIncluded={ feature.paid.included }
-											label={ feature.paid.label }
+											label={ getTierLabel( feature.name, feature.paid ) }
 										/>
 									) ) }
 								</PricingTableColumn>
