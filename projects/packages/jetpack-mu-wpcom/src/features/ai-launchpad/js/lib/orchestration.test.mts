@@ -39,10 +39,17 @@ describe( 'startsOnAiTool', () => {
 
 describe( 'readPath', () => {
 	for ( const [ search, path ] of [
-		[ '?page=site-setup-wp-admin', '/wpcom/v2/ai-launchpad' ],
-		[ '?page=site-setup-wp-admin&all_tasks=1', '/wpcom/v2/ai-launchpad?all_tasks=1' ],
-		[ '?page=site-setup-wp-admin&start=ai-tool', '/wpcom/v2/ai-launchpad?start=ai-tool' ],
-		[ '?page=site-setup-wp-admin&start=other', '/wpcom/v2/ai-launchpad' ],
+		[ '?page=site-setup-wp-admin', '/wpcom/v2/ai-launchpad?agent_teaser=1' ],
+		[
+			'?page=site-setup-wp-admin&all_tasks=1',
+			'/wpcom/v2/ai-launchpad?all_tasks=1&agent_teaser=1',
+		],
+		[
+			'?page=site-setup-wp-admin&start=ai-tool',
+			'/wpcom/v2/ai-launchpad?start=ai-tool&agent_teaser=1',
+		],
+		[ '?page=site-setup-wp-admin&start=other', '/wpcom/v2/ai-launchpad?agent_teaser=1' ],
+		[ '', '/wpcom/v2/ai-launchpad?agent_teaser=1' ],
 	] as const ) {
 		it( `reads ${ path } for ${ search }`, () => {
 			assert.equal( readPath( search ), path );
