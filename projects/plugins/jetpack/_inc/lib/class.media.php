@@ -447,14 +447,6 @@ class Jetpack_Media {
 	public static function edit_media_file( $media_id, $file_array ) {
 		$media_item         = get_post( $media_id );
 		$has_original_media = self::get_original_media( $media_id );
-		$original_snapshot  = null;
-
-		if ( ! $has_original_media ) {
-
-			// The first time that the media is updated
-			// the original media is stored into the revision_history.
-			$original_snapshot = self::get_snapshot( $media_item );
-		}
 
 		// Save temporary file in the correct location.
 		$uploaded_file = self::save_temporary_file( $file_array, $media_id );
@@ -464,8 +456,8 @@ class Jetpack_Media {
 		}
 
 		// Store it only now, so a failed edit doesn't leave a snapshot behind.
-		if ( $original_snapshot ) {
-			add_post_meta( $media_id, self::WP_ORIGINAL_MEDIA, $original_snapshot, true );
+		if ( ! $has_original_media ) {
+			add_post_meta( $media_id, self::WP_ORIGINAL_MEDIA, self::get_snapshot( $media_item ), true );
 		}
 
 		// Revision_history control.

@@ -426,13 +426,6 @@ class WPCOM_JSON_API_Edit_Media_v1_2_Endpoint extends WPCOM_JSON_API_Update_Medi
 			}
 
 			$has_original_media = Jetpack_Media::get_original_media( $media_id );
-			$original_snapshot  = null;
-
-			if ( ! $has_original_media ) {
-				// The first time that the media is updated
-				// the original media is stored into the revision_history.
-				$original_snapshot = $this->get_snapshot( $media_item );
-			}
 
 			// save the temporal file locally.
 			$is_upload     = (bool) $media_file;
@@ -454,8 +447,8 @@ class WPCOM_JSON_API_Edit_Media_v1_2_Endpoint extends WPCOM_JSON_API_Update_Medi
 			}
 
 			// Store it only now: a snapshot left by a failed edit would turn a `media_url` retry into a restore.
-			if ( $original_snapshot ) {
-				add_post_meta( $media_id, Jetpack_Media::WP_ORIGINAL_MEDIA, $original_snapshot, true );
+			if ( ! $has_original_media ) {
+				add_post_meta( $media_id, Jetpack_Media::WP_ORIGINAL_MEDIA, $this->get_snapshot( $media_item ), true );
 			}
 
 			// revision_history control.
