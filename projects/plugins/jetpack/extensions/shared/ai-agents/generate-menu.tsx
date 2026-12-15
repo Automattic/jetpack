@@ -259,7 +259,17 @@ export default function GenerateMenu( {
 			</Menu.Root>
 			<AlertDialog.Root
 				open={ !! unsavedChanges }
-				onOpenChange={ isOpen => ! isOpen && unsavedChanges?.cancel() }
+				onOpenChange={ ( isOpen, details ) => {
+					if ( isOpen ) {
+						return;
+					}
+					// The dialog's second button closes it; Escape closes it too, and only cancels.
+					if ( details?.reason === 'close-press' ) {
+						unsavedChanges?.continue( false );
+					} else {
+						unsavedChanges?.cancel();
+					}
+				} }
 				onConfirm={ () => {
 					unsavedChanges?.continue( true );
 				} }
@@ -271,16 +281,8 @@ export default function GenerateMenu( {
 						'jetpack'
 					) }
 					confirmButtonText={ __( 'Update and continue', 'jetpack' ) }
-				>
-					<Button
-						className="jetpack-ai-generate-menu__keep-unsaved"
-						variant="minimal"
-						tone="brand"
-						onClick={ () => unsavedChanges?.continue( false ) }
-					>
-						{ __( 'Continue without updating', 'jetpack' ) }
-					</Button>
-				</AlertDialog.Popup>
+					cancelButtonText={ __( 'Continue without updating', 'jetpack' ) }
+				/>
 			</AlertDialog.Root>
 		</>
 	);

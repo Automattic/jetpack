@@ -233,7 +233,6 @@ describe( 'GenerateMenu', () => {
 		it.each( [
 			[ 'Update and continue', 1, 1 ],
 			[ 'Continue without updating', 0, 1 ],
-			[ 'Cancel', 0, 0 ],
 		] )(
 			'asks before touching a live post, and "%s" does only that',
 			async ( choice, saves, opens ) => {
@@ -250,5 +249,17 @@ describe( 'GenerateMenu', () => {
 				expect( window.open ).toHaveBeenCalledTimes( opens );
 			}
 		);
+
+		it( 'hands nothing off when the dialog is closed with Escape', async () => {
+			mockIsLive = true;
+			const user = await openMenu();
+
+			await user.click( screen.getByRole( 'menuitem', { name: /Open in Claude/ } ) );
+			await expect( screen.findByRole( 'alertdialog' ) ).resolves.toBeInTheDocument();
+			await user.keyboard( '{Escape}' );
+
+			expect( mockSavePost ).not.toHaveBeenCalled();
+			expect( window.open ).not.toHaveBeenCalled();
+		} );
 	} );
 } );
