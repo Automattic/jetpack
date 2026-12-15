@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Forms: Keep the default rating or slider value when retyping the maximum unless the final maximum is lower than the default.
+Forms: Keep the default rating or slider value while retyping the minimum or maximum, unless the new range no longer includes it.
