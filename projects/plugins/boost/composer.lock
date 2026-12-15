@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1ef5bd1ff3d5836512a87489fa514b1d",
+    "content-hash": "cc5e5bf10b1c5474bfa1bd38c5464ce0",
     "packages": [
         {
             "name": "automattic/jetpack-a8c-mc-stats",
