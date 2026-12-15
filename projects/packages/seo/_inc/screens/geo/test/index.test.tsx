@@ -398,10 +398,12 @@ describe( 'GeoScreen (GEO tab) — module titles', () => {
 			/>
 		);
 
-		// The class name is hashed by the CSS-module build, so match the stable suffix
-		// rather than a literal. Asserted on `className` (a string) instead of via
-		// `toHaveClass`, whose types don't admit a pattern.
-		expect( screen.getByText( 'Partly blocked' ).className ).toMatch( /is-medium-intent/ );
+		// Badge puts the intent class on the root; the text sits on an inner label.
+		// Match the hashed CSS-module suffix rather than a literal class name.
+
+		expect( screen.getByText( 'Partly blocked' ).parentElement?.className ).toMatch(
+			/is-medium-intent/
+		);
 	} );
 
 	// The badge must stay visible — this is an accessibility relocation, not a
