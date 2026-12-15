@@ -3,11 +3,26 @@ import {
 	installShellProbe,
 	menuLink,
 	openMember,
+	siteRest,
 	switchTo,
 } from '../../helpers/admin-shell-helper';
 
 const MJ = 'my-jetpack';
 const SEARCH = 'jetpack-search';
+const FORMS = 'jetpack-forms-responses-wp-admin';
+
+/**
+ * Switch Podcast on or off as the Features tab does, from the signed-in session.
+ *
+ * @param page   - Page under test.
+ * @param active - Whether to switch it on.
+ */
+async function switchPodcast( page: Page, active: boolean ): Promise< void > {
+	await siteRest( page, '/wpcom/v2/my-jetpack/site/features/bulk', {
+		active,
+		modules: [ 'podcast' ],
+	} );
+}
 
 /**
  * Read or write Search's settings from the signed-in session.
@@ -67,6 +82,36 @@ test.describe(
 
 			await switchTo( page, MJ );
 			await expect( searchSwitch( page ) ).not.toBeChecked();
+		} );
+	}
+);
+
+test.describe(
+	'Admin shell: My Jetpack after a feature is switched off elsewhere',
+	{ tag: '@alone' },
+	() => {
+		const podcastSwitch = ( page: Page ) =>
+			page.getByRole( 'switch', { name: 'Toggle Podcast module' } );
+
+		test.beforeEach( async ( { page } ) => {
+			await installShellProbe( page );
+		} );
+
+		test.afterEach( async ( { page } ) => {
+			await switchPodcast( page, true );
+		} );
+
+		test( 'shows Podcast off once it is turned off while another dashboard is shown', async ( {
+			page,
+		} ) => {
+			await openMember( page, MJ, '&p=%2Ffeatures' );
+			await expect( podcastSwitch( page ) ).toBeChecked();
+
+			await switchTo( page, FORMS );
+			await switchPodcast( page, false );
+
+			await switchTo( page, MJ );
+			await expect( podcastSwitch( page ) ).not.toBeChecked();
 		} );
 	}
 );
