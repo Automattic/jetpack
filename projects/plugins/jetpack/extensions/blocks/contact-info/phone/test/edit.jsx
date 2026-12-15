@@ -62,17 +62,18 @@ describe( 'Phone', () => {
 		expect( screen.getByText( 'call me on:' ) ).toBeInTheDocument();
 	} );
 
-	test.each( [ '+1 (555) 010-0100 ext. 22', '+1 (555) 010-0100 x22' ] )(
-		'keeps the extension out of the dialled number for %s',
-		phone => {
-			render( <PhoneEdit { ...defaultProps } attributes={ { phone } } /> );
+	test.each( [
+		'+1 (555) 010-0100 ext. 22',
+		'+1 (555) 010-0100 x22',
+		'+1 (555) 010-0100 extension 22',
+	] )( 'keeps the extension out of the dialled number for %s', phone => {
+		render( <PhoneEdit { ...defaultProps } attributes={ { phone } } /> );
 
-			expect( screen.getByRole( 'link', { name: phone } ) ).toHaveAttribute(
-				'href',
-				'tel:+15550100100;ext=22'
-			);
-		}
-	);
+		expect( screen.getByRole( 'link', { name: phone } ) ).toHaveAttribute(
+			'href',
+			'tel:+15550100100,22'
+		);
+	} );
 
 	test( 'entering value into the phone field updates the phone attribute', async () => {
 		const user = userEvent.setup();

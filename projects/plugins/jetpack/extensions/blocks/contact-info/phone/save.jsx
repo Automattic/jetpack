@@ -13,9 +13,9 @@ export function renderPhone( inputText ) {
 	let phoneNumber = indexOfFirstNumber ? inputText.substring( indexOfFirstNumber - 1 ) : inputText;
 	let prefix = indexOfFirstNumber ? inputText.substring( 0, indexOfFirstNumber ) : '';
 
-	// Keep the extension separate from the main number in the tel: URI (RFC 3966).
+	// Dial the extension after a pause (`,`), which Android and iOS support, rather than RFC 3966 `;ext=`.
 	const [ , mainNumber, extension ] = phoneNumber.match(
-		/^(.*[\d)])\s*(?:ext\.?|extension|x)\s*(\d+)\s*$/is
+		/^(.*[\d)])\s*(?:ext\.?|extension|x)\s*(\d+)\s*$/i
 	) || [ null, phoneNumber ];
 	let justNumber = mainNumber.replace( /\D/g, '' );
 	// Phone numbers starting with + should be part of the number.
@@ -37,7 +37,7 @@ export function renderPhone( inputText ) {
 	) : null;
 	return [
 		prefixSpan,
-		<a key="phoneNumber" href={ `tel:${ justNumber }${ extension ? `;ext=${ extension }` : '' }` }>
+		<a key="phoneNumber" href={ `tel:${ justNumber }${ extension ? `,${ extension }` : '' }` }>
 			{ phoneNumber }
 		</a>,
 	];
