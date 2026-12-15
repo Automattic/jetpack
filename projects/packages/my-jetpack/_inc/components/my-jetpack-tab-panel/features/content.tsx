@@ -235,9 +235,7 @@ function FeaturesTabContent() {
 		[ countable, filters ]
 	);
 
-	const open =
-		results?.find( item => item.feature.slug === openSlug ) ??
-		states.find( item => item.feature.slug === openSlug );
+	const open = states.find( item => item.feature.slug === openSlug );
 
 	// Set by the grid and the modal's arrows so the view event can tell them from a link
 	// opened straight to a feature, which the URL alone cannot.

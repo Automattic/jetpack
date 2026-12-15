@@ -20,11 +20,6 @@ export const route = {
 	 * Runs on every navigation, so an in-page `#/add-backup` anchor is redirected too.
 	 */
 	beforeLoad: () => {
-		// The admin shell keeps My Jetpack mounted while another dashboard owns the hash.
-		if ( new URLSearchParams( window.location.search ).get( 'page' ) !== 'my-jetpack' ) {
-			return;
-		}
-
 		const href = getLegacyHashHref( window.location.hash );
 
 		if ( href ) {

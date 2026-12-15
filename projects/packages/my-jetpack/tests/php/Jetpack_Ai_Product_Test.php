@@ -218,7 +218,9 @@ class Jetpack_Ai_Product_Test extends TestCase {
 		$this->assertTrue( Initializer::get_my_jetpack_flags()['showAiModuleToggle'] );
 		$this->assertSame( admin_url( 'admin.php?page=jetpack-ai' ), $manage_url );
 		$this->assertStringNotContainsString( 'page=my-jetpack', (string) $manage_url );
-		$this->assertStringContainsString( 'MCP', array_column( Main_Features::get_features( true ), 'search_terms', 'slug' )['jetpack-ai'] );
+		$card = array_column( Main_Features::get_features( true ), null, 'slug' )['jetpack-ai'];
+		$this->assertStringContainsString( 'MCP', $card['search_terms'] );
+		$this->assertStringContainsString( 'MCP', $card['description'] );
 	}
 
 	/**
@@ -230,7 +232,9 @@ class Jetpack_Ai_Product_Test extends TestCase {
 		$this->assertFalse( Jetpack_Ai::is_feature_ui_enabled() );
 		$this->assertFalse( Initializer::get_my_jetpack_flags()['showAiModuleToggle'] );
 		$this->assertSame( admin_url( 'admin.php?page=my-jetpack#/jetpack-ai' ), Jetpack_Ai::get_manage_url() );
-		$this->assertStringNotContainsString( 'MCP', array_column( Main_Features::get_features( true ), 'search_terms', 'slug' )['jetpack-ai'] );
+		$card = array_column( Main_Features::get_features( true ), null, 'slug' )['jetpack-ai'];
+		$this->assertStringNotContainsString( 'MCP', $card['search_terms'] );
+		$this->assertStringNotContainsString( 'MCP', $card['description'] );
 	}
 
 	/**

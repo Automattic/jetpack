@@ -24,20 +24,15 @@ describe( 'dashboard route', () => {
 		[ '#/connection?skip_pricing=true', '/connection?skip_pricing=%22true%22' ],
 		[ '#/features?search=1.0&feature=stats', '/features?search=%221.0%22&feature=stats' ],
 	] )( 'replaces %s with its route', ( hash, href ) => {
-		window.history.replaceState( null, '', `?page=my-jetpack${ hash }` );
+		window.location.hash = hash;
 
 		expect( thrownBy( route.beforeLoad ) ).toEqual( { redirect: { href, replace: true } } );
-	} );
-
-	it( 'leaves the AI dashboard’s MCP route alone when the admin shell switches pages', () => {
-		window.history.replaceState( null, '', '?page=jetpack-ai#/mcp' );
-		expect( route.beforeLoad() ).toBeUndefined();
 	} );
 
 	it.each( [ '#wpbody-content', '#/', '#//example.com/x', '#/\\example.com/x' ] )(
 		'leaves %p alone',
 		hash => {
-			window.history.replaceState( null, '', `?page=my-jetpack${ hash }` );
+			window.location.hash = hash;
 
 			expect( route.beforeLoad() ).toBeUndefined();
 		}

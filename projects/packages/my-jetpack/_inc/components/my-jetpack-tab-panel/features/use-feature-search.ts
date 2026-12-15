@@ -35,12 +35,6 @@ export function useFeatureSearch(
 				{ value: state.feature.description, weight: 1 },
 				...( module ? moduleFields( module, true ) : [] ),
 			];
-		} ).map( ( { item } ) => {
-			const { feature } = item;
-			if ( feature.slug === 'jetpack-ai' && terms.some( term => term.text === 'mcp' ) ) {
-				return { ...item, feature: { ...feature, manage_url: `${ feature.manage_url }#/mcp` } };
-			}
-			return item;
-		} );
+		} ).map( ( { item } ) => item );
 	}, [ search, states, modules ] );
 }

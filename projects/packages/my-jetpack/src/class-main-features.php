@@ -294,7 +294,6 @@ class Main_Features {
 				'description'      => __( 'Turn your ideas into ready-to-publish content without leaving the editor.', 'jetpack-my-jetpack' ),
 				'long_description' => __( 'Generate posts, tables, forms and images from a prompt, then change the tone, translate, or fix unclear sentences to make your writing easier to read. Before you publish, improve your title and create a featured image in one click.', 'jetpack-my-jetpack' ),
 				'icon'             => 'star',
-				'search_terms'     => 'MCP',
 				'product'          => 'jetpack-ai',
 				'off_pages'        => array( 'jetpack-ai' ),
 				'needs_account'    => true,
@@ -1429,8 +1428,9 @@ class Main_Features {
 				// Read even without Jetpack, whose module list would otherwise say so.
 				'needs_account'    => ! empty( $definition['needs_account'] ),
 			);
-			if ( 'jetpack-ai' === $slug && admin_url( 'admin.php?page=jetpack-ai' ) !== $feature['manage_url'] ) {
-				$feature['search_terms'] = '';
+			if ( 'jetpack-ai' === $slug && admin_url( 'admin.php?page=jetpack-ai' ) === $feature['manage_url'] ) {
+				$feature['search_terms'] = 'MCP';
+				$feature['description'] .= ' ' . __( 'Connect AI tools to your site via MCP.', 'jetpack-my-jetpack' );
 			}
 			// Only the catalog's own line follows pricing: a host may have replaced or removed it.
 			if ( 'activity-log' === $slug && ! $local && self::get_activity_log_history_line() === ( $feature['paid_highlights'][0] ?? null ) ) {
