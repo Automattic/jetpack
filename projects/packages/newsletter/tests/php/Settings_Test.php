@@ -83,6 +83,7 @@ class Settings_Test extends BaseTestCase {
 	public function tear_down() {
 		\Jetpack_Options::delete_option( 'id' );
 		\Jetpack_Options::delete_option( 'blog_token' );
+		\Jetpack_Options::delete_option( 'tos_agreed' );
 		( new Connection_Manager() )->reset_connection_status();
 
 		unset( $_GET['page'] );
@@ -364,6 +365,19 @@ class Settings_Test extends BaseTestCase {
 
 		add_filter( 'jetpack_feature_flag_enabled_' . Settings::FORM_RULES_FEATURE_FLAG, '__return_true' );
 		$this->assertTrue( ( new Settings() )->add_script_data( array() )['newsletter']['formRulesEnabled'] );
+	}
+
+	public function test_add_script_data_allows_tracks_with_consent_even_without_a_connected_user() {
+		$settings = new Settings();
+		$this->assertFalse( $settings->add_script_data( array() )['newsletter']['canSendTracks'] );
+
+		\Jetpack_Options::update_option( 'tos_agreed', true );
+		$this->assertTrue( $settings->add_script_data( array() )['newsletter']['canSendTracks'] );
+	}
+
+	public function test_add_script_data_allows_tracks_on_simple_without_jetpack_terms() {
+		\Automattic\Jetpack\Constants::set_constant( 'IS_WPCOM', true );
+		$this->assertTrue( ( new Settings() )->add_script_data( array() )['newsletter']['canSendTracks'] );
 	}
 
 	/**

@@ -117,6 +117,7 @@ type Props = {
 	taxonomies: RuleTaxonomy[];
 	onSave: ( rules: SubscribeFormRules ) => void;
 	onClose: () => void;
+	onUpgradeClick?: () => void;
 	/** Shows the dialog read-only with an upgrade note, for plans without rules. */
 	readOnly?: boolean;
 };
@@ -133,6 +134,7 @@ export default function PlacementRulesDialog( {
 	taxonomies,
 	onSave,
 	onClose,
+	onUpgradeClick,
 	readOnly = false,
 }: Props ): JSX.Element {
 	const [ draft, setDraft ] = useState( () => toDraft( rules ) );
@@ -152,6 +154,10 @@ export default function PlacementRulesDialog( {
 		() => onSave( fromDraft( draft, groups ) ),
 		[ draft, groups, onSave ]
 	);
+	const handleUpgradeClick = useCallback( () => {
+		onUpgradeClick?.();
+		openPlans();
+	}, [ onUpgradeClick ] );
 	const handleSecondsChange = useCallback(
 		( value: string ) => setDraft( current => ( { ...current, seconds: value } ) ),
 		[]
@@ -209,7 +215,7 @@ export default function PlacementRulesDialog( {
 								</Notice.Title>
 								<Notice.Description>{ copy.upgradeNote }</Notice.Description>
 								<Notice.Actions>
-									<Notice.ActionButton onClick={ openPlans }>
+									<Notice.ActionButton onClick={ handleUpgradeClick }>
 										{ __( 'Upgrade to Business', 'jetpack-newsletter' ) }
 									</Notice.ActionButton>
 								</Notice.Actions>

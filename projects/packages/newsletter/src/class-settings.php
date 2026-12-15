@@ -16,6 +16,8 @@ use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
+use Automattic\Jetpack\Terms_Of_Service;
+use Automattic\Jetpack\Tracking;
 use Jetpack_Tracks_Client;
 
 /**
@@ -461,6 +463,7 @@ class Settings {
 			'isSubscriptionSiteEditSupported' => $is_block_theme,
 			'setupPaymentPlansUrl'            => $setup_payment_plan_url,
 			'isSitePublic'                    => ! $status->is_private_site() && ! $status->is_coming_soon(),
+			'canSendTracks'                   => $host->is_wpcom_simple() || ( new Tracking( 'jetpack', new Connection_Manager( 'jetpack' ) ) )->should_enable_tracking( new Terms_Of_Service(), $status ),
 			'tracksUserData'                  => Jetpack_Tracks_Client::get_connected_user_tracks_identity(),
 		);
 
