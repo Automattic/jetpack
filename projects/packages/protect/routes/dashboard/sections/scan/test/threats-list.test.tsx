@@ -32,7 +32,9 @@ const vulnerable = (
 const selectAll = async ( threats: ScanThreat[] ) => {
 	for ( const threat of threats ) {
 		await userEvent.click(
-			screen.getByRole( 'checkbox', { name: `Vulnerable plugin: Plugin ${ threat.id } (1.0)` } )
+			screen.getByRole( 'checkbox', {
+				name: `Select Vulnerable plugin: Plugin ${ threat.id } (1.0)`,
+			} )
 		);
 	}
 	// eslint-disable-next-line testing-library/no-node-access -- DataViews gives its bulk toolbar no role.
@@ -227,7 +229,7 @@ describe( 'ThreatsList', () => {
 		await selectAll( threats );
 
 		expect(
-			screen.getAllByRole( 'checkbox', { name: /^Vulnerable plugin/, checked: true } )
+			screen.getAllByRole( 'checkbox', { name: /^Select Vulnerable plugin/, checked: true } )
 		).toHaveLength( 2 );
 		delete window.jetpackProtectDashboard;
 		resetScan();
