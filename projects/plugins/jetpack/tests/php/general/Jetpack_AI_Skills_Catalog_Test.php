@@ -211,6 +211,7 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 
 		$this->assertCount( 1, $this->requests );
 		$expires = (int) get_site_option( '_site_transient_timeout_' . Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
+		$this->assertGreaterThan( time(), $expires );
 		$this->assertLessThanOrEqual( time() + Jetpack_AI_Skills_Catalog::FAILURE_CACHE_TTL, $expires );
 	}
 
@@ -241,6 +242,7 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 
 		$this->assertCount( 1, $this->requests );
 		$expires = (int) get_site_option( '_site_transient_timeout_' . Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
+		$this->assertGreaterThan( time(), $expires );
 		$this->assertLessThanOrEqual( time() + Jetpack_AI_Skills_Catalog::FAILURE_CACHE_TTL, $expires );
 	}
 

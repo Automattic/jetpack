@@ -1834,7 +1834,7 @@ describe( 'Skills tab notices (main.jsx)', () => {
 		mcpGet.mcp_abilities.sites[ 0 ].site_level_enabled = siteLevelEnabled;
 		return mcpGet;
 	};
-	// Settles once the MCP settings have loaded and the hub has had its chance to render.
+	// Settles once the MCP settings request has gone out; each test then waits for what it checks.
 	const settled = () =>
 		waitFor( () =>
 			expect( apiFetch ).toHaveBeenCalledWith(

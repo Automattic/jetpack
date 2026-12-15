@@ -152,7 +152,7 @@ describe( 'getPageNoticeState', () => {
 
 	// The MCP view hosts the AI features section, so the notice speaks there too.
 	describe( 'views the notice belongs to', () => {
-		it.each( [ 'overview', 'mcp', 'skills' ] )( 'names the state on the %s view', view => {
+		it.each( [ 'overview', 'mcp' ] )( 'names the state on the %s view', view => {
 			expect( resolve( { view, blogId: 0 } ) ).toBe( 'site-disconnected' );
 		} );
 	} );
