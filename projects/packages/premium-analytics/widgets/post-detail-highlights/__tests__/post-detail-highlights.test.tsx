@@ -5,6 +5,7 @@ import { getDefaultQueryParams, queryClient } from '@jetpack-premium-analytics/d
 import { act, render, screen, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
 import { addFilter, removeFilter } from '@wordpress/hooks';
+import { useState } from 'react';
 /**
  * Internal dependencies
  */
@@ -336,5 +337,44 @@ describe( 'PostDetailHighlights', () => {
 
 		act( () => removeFilter( POST_HIGHLIGHTS_METRICS_FILTER, 'test/shares' ) );
 		expect( tile( 'Shares' ) ).toBeUndefined();
+	} );
+
+	it( 'runs a metric’s new hook when a filter swaps it under the same id', async () => {
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+			Promise.resolve( path.includes( 'ua-queries' ) ? [] : STATS_POST_RESPONSE )
+		);
+		const settled = { isLoading: false, isFetching: false, isError: false, hasData: true };
+		let useValue: PostHighlightsMetric[ 'useValue' ] = () => ( {
+			...settled,
+			value: 3,
+			refetch: () => undefined,
+		} );
+		addFilter( POST_HIGHLIGHTS_METRICS_FILTER, 'test/shares', ( metrics: unknown[] ) => [
+			...metrics,
+			{ id: 'my-plugin/shares', label: 'Shares', useValue },
+		] );
+
+		try {
+			render(
+				<PostDetailHighlights
+					attributes={ { reportParams: { ...getDefaultQueryParams(), post_id: '779' } } }
+				/>
+			);
+			await waitFor( () => expect( tile( 'Shares' ) ).toHaveTextContent( /3$/ ) );
+
+			// The new hook calls one more React hook than the old one did.
+			useValue = () => {
+				const [ value ] = useState( 5 );
+				return { ...settled, value, refetch: () => undefined };
+			};
+			act( () => addFilter( POST_HIGHLIGHTS_METRICS_FILTER, 'test/noop', metrics => metrics ) );
+
+			await waitFor( () => expect( tile( 'Shares' ) ).toHaveTextContent( /5$/ ) );
+		} finally {
+			act( () => {
+				removeFilter( POST_HIGHLIGHTS_METRICS_FILTER, 'test/shares' );
+				removeFilter( POST_HIGHLIGHTS_METRICS_FILTER, 'test/noop' );
+			} );
+		}
 	} );
 } );

@@ -41,6 +41,24 @@ type MetricValueReportProps = {
 	onChange: ( id: string, state: PostHighlightsMetricValue | null ) => void;
 };
 
+const hookIds = new WeakMap< PostHighlightsMetric[ 'useValue' ], number >();
+let nextHookId = 0;
+
+/**
+ * Keys a metric's child on its hook as well as its id, so a filter that swaps the hook under the same id remounts the child instead of changing the hooks it calls.
+ *
+ * @param metric - The metric.
+ * @return The key.
+ */
+function metricKey( metric: PostHighlightsMetric ): string {
+	let hookId = hookIds.get( metric.useValue );
+	if ( hookId === undefined ) {
+		hookId = nextHookId++;
+		hookIds.set( metric.useValue, hookId );
+	}
+	return `${ metric.id }:${ hookId }`;
+}
+
 /**
  * Runs one metric's hook. The metrics are a list a plugin can add to, and hooks cannot run in a
  * loop, so each metric gets a child that hands its value to the grid by its fields.
@@ -154,7 +172,7 @@ function PostDetailHighlightsInner() {
 			{ postId > 0 &&
 				metrics.map( metric => (
 					<MetricValueReport
-						key={ metric.id }
+						key={ metricKey( metric ) }
 						metric={ metric }
 						reportParams={ reportParams }
 						onChange={ onValueChange }
