@@ -175,7 +175,7 @@ class Password_Detection {
 	 * @return never
 	 */
 	protected function redirect_and_exit( string $redirect_location ) {
-		// wp_safe_redirect() only trusts the Site Address host, but wp-login.php is on the WordPress Address host.
+		// Allow the WordPress Address host, where wp-login.php is: wp_safe_redirect() only allows the Site Address host, which can differ.
 		add_filter(
 			'allowed_redirect_hosts',
 			static function ( $hosts ) {
