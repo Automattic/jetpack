@@ -271,7 +271,7 @@ function CopyFallback( { failure } ) {
 export function AccessOffNotice( { action, className, announce = false } ) {
 	const title = __( 'MCP access is off', 'jetpack' );
 	const description = __(
-		'Agents can still connect, but they can’t read or change this site until you turn it on.',
+		'External agents can still connect, but they can’t read or change this site until you turn it on.',
 		'jetpack'
 	);
 

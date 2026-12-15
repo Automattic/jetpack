@@ -765,7 +765,7 @@ export default function App() {
 
 				{ ( view !== 'mcp' || isMcpConnectionNotice ) && pageNotice }
 
-				{ /* Skills hands prompts to agents, which reach the site only with MCP access on. */ }
+				{ /* External agents reach the site only with MCP access on; the WordPress Agent doesn't need it. */ }
 				{ view === 'skills' &&
 					! noticeState &&
 					hasHub &&

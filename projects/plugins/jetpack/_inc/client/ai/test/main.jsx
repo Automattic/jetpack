@@ -1827,7 +1827,7 @@ describe( 'Discover tab (main.jsx)', () => {
 describe( 'Skills tab notices (main.jsx)', () => {
 	const MCP_OFF = 'MCP access is off';
 	const MCP_OFF_DESCRIPTION =
-		'Agents can still connect, but they can’t read or change this site until you turn it on.';
+		'External agents can still connect, but they can’t read or change this site until you turn it on.';
 	const OFFLINE = 'Jetpack AI is not available in Offline Mode.';
 	const mcpGetWith = siteLevelEnabled => {
 		const mcpGet = connectedMcpGet();
