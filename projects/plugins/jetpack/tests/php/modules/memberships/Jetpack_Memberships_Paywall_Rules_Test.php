@@ -508,8 +508,8 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 	public function test_delayed_cache_fill_cannot_reopen_a_restricted_post( $missing ) {
 		$option  = Jetpack_Memberships_Paywall_Rules::OPTION;
 		$post_id = $this->create_post();
-		$using   = wp_using_ext_object_cache();
-		wp_using_ext_object_cache( true );
+		// The initial value can be null, which would read the setting instead of restoring it.
+		$using = (bool) wp_using_ext_object_cache( true );
 		try {
 			if ( ! $missing ) {
 				add_option( $option, array(), '', false );
@@ -538,7 +538,7 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		add_option( $option, array(), '', false );
 		$rules = array( array( 'id' => 'from-host' ) );
 		add_filter( 'option_' . $option, static fn() => $rules );
-		$using = wp_using_ext_object_cache( true );
+		$using = (bool) wp_using_ext_object_cache( true );
 		Constants::set_constant( 'IS_WPCOM', true );
 		try {
 			$this->assertSame( $rules, Jetpack_Memberships_Paywall_Rules::get() );
