@@ -5,7 +5,7 @@
 import { useBlockProps } from '@wordpress/block-editor';
 import { getBlockType, registerBlockType } from '@wordpress/blocks';
 import { Button } from '@wordpress/components';
-import { useDispatch } from '@wordpress/data';
+import { dispatch, useDispatch } from '@wordpress/data';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { ContactFormPlaceholder } from './components/jetpack-contact-form-placeholder.jsx';
@@ -15,16 +15,33 @@ import { baseSettings, blockName } from './settings-base.js';
 // The jetpack-shared-stores modules store, by ID: importing it pulls a large barrel into this bundle.
 const MODULES_STORE = 'jetpack-modules';
 
+const SAVE_LOCK = 'jetpack-forms-activate';
+
 let fullEditorLoaded;
 let fullEditorFailed = false;
+
+/**
+ * Lock or unlock saving. While the Form block type is swapped out, a save would write every form as empty.
+ *
+ * @param {boolean} locked - Whether to lock.
+ */
+function setSavingLocked( locked ) {
+	const editor = dispatch( 'core/editor' );
+	editor?.[ locked ? 'lockPostSaving' : 'unlockPostSaving' ]?.( SAVE_LOCK );
+	editor?.[ locked ? 'lockPostAutosaving' : 'unlockPostAutosaving' ]?.( SAVE_LOCK );
+}
 
 /**
  * Swap in the full Form block without a reload. Shared, so several placeholders load it once.
  *
  * @return {Promise<boolean>} Whether the full editor loaded.
  */
-function loadFullEditor() {
-	fullEditorLoaded ??= loadFullEditorAssets()
+export function loadFullEditor() {
+	if ( fullEditorLoaded ) {
+		return fullEditorLoaded;
+	}
+	setSavingLocked( true );
+	fullEditorLoaded = loadFullEditorAssets( LoadingFormEdit )
 		.catch( error => {
 			// eslint-disable-next-line no-console
 			console.error( error );
@@ -35,9 +52,23 @@ function loadFullEditor() {
 			if ( ! getBlockType( blockName ) ) {
 				registerPlaceholderBlock();
 			}
+			setSavingLocked( false );
 			return loaded;
 		} );
 	return fullEditorLoaded;
+}
+
+/**
+ * Busy placeholder shown while the full Form block loads.
+ *
+ * @return {import("react").ReactNode} The placeholder.
+ */
+function LoadingFormEdit() {
+	return (
+		<div { ...useBlockProps() }>
+			<ContactFormPlaceholder changeStatus={ () => {} } isLoading isModuleActive={ false } />
+		</div>
+	);
 }
 
 /**
@@ -92,7 +123,9 @@ function InactiveFormEdit() {
  * Register the placeholder-only Form block.
  */
 function registerPlaceholderBlock() {
-	registerBlockType( blockName, { ...baseSettings, edit: InactiveFormEdit } );
+	// No deprecations: their migrations need the field blocks, which aren't registered yet, so a
+	// legacy form stays invalid and keeps its markup unchanged until Forms is on.
+	registerBlockType( blockName, { ...baseSettings, deprecated: [], edit: InactiveFormEdit } );
 }
 
 registerPlaceholderBlock();
