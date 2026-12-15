@@ -100,6 +100,7 @@ jest.mock( '@automattic/jetpack-components/bundle-pricing-table', () => {
 } );
 
 jest.mock( '@wordpress/ui', () => ( {
+	Spinner: () => null,
 	Button: ( { children, onClick, disabled } ) => (
 		<button onClick={ onClick } disabled={ disabled }>
 			{ children }
@@ -258,6 +259,33 @@ it.each( [ 'backup', 'social' ] )(
 				? 'Cloud backup storage 10 GB'
 				: 'Customize each post per network Not included'
 		);
+	}
+);
+
+it.each( [
+	[ 49.5, null, '50% off the first year', '$4.13' ],
+	[ 1, { interval_unit: 'month', interval_count: 1 }, null, '$1' ],
+] )(
+	'shows the Backup discount for %p with offer %j alongside Pro',
+	( amount, offer, expected, monthlyPrice ) => {
+		const backup = prepareProductData( {
+			slug: 'backup',
+			pricing_for_ui: {
+				product_term: 'year',
+				currency_code: 'USD',
+				full_price: 99,
+				discount_price: amount,
+				introductory_offer: offer,
+			},
+		} );
+		const pro = { pricingForUi: { catalogAvailable: true, available: true } };
+		useProduct.mockImplementation( slug => ( {
+			detail: slug === 'pro' ? pro : backup,
+			isLoading: false,
+		} ) );
+		render( <PricingInterstitial slug="backup" /> );
+		expect( screen.getByTestId( 'pricing-table' ) ).toHaveTextContent( monthlyPrice );
+		expect( screen.queryByText( /% off the first year/ )?.textContent ?? null ).toBe( expected );
 	}
 );
 

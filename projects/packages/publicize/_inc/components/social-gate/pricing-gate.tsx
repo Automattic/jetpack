@@ -2,7 +2,7 @@ import { PricingTableHeader, ProductPrice, ThemeProvider } from '@automattic/jet
 import {
 	BundlePricingHeader,
 	BundlePricingTable,
-	getComparisonPrice,
+	ComparisonPrice,
 	getSocialConfig,
 } from '@automattic/jetpack-components/bundle-pricing-table';
 import getRedirectUrl from '@automattic/jetpack-components/tools/jp-redirect';
@@ -19,18 +19,25 @@ import { getRefreshPlanQuery, getSocialAdminPageUrl, getSocialScriptData } from 
 import type { PricingInfo, ProOffer } from '../../hooks/use-product-info/types';
 import type { JSX } from 'react';
 
-const getPriceProps = ( pricing: PricingInfo ) => {
+const getComparisonPricing = ( pricing: PricingInfo ) => {
 	const offer = pricing.introductory_offer;
-	return getComparisonPrice( {
+	const months = pricing.product_term === 'two years' ? 24 : 12;
+	return {
+		currencyCode: pricing.currency_code || 'USD',
+		fullPricePerMonth: Math.round( ( pricing.full_price / months ) * 100 ) / 100,
+		discountPricePerMonth:
+			pricing.discount_price == null
+				? undefined
+				: Math.round( ( pricing.discount_price / months ) * 100 ) / 100,
 		fullPrice: pricing.full_price,
 		discountPrice: pricing.discount_price,
-		productTerm: pricing.product_term,
+		productTerm: pricing.product_term ?? 'year',
 		introductoryOffer: offer && {
 			reason: offer.reason,
 			intervalUnit: offer.interval_unit,
 			intervalCount: offer.interval_count,
 		},
-	} );
+	};
 };
 
 /**
@@ -42,7 +49,6 @@ const getPriceProps = ( pricing: PricingInfo ) => {
  */
 function ProHeader( { offer }: { offer: ProOffer } ) {
 	const pricing = offer.pricing_for_ui;
-	const yearly = pricing.product_term === 'year';
 	const nonce = getSocialScriptData().nonces?.refresh_plan;
 	const { run, hasCheckoutStarted } = useProductCheckoutWorkflow( {
 		productSlug: pricing.wpcom_product_slug,
@@ -58,17 +64,7 @@ function ProHeader( { offer }: { offer: ProOffer } ) {
 	return (
 		<BundlePricingHeader>
 			<PricingTableHeader title="Jetpack Pro">
-				<ProductPrice
-					{ ...getPriceProps( pricing ) }
-					currency={ pricing.currency_code }
-					legend={
-						yearly
-							? __( '/month, paid yearly', 'jetpack-publicize-pkg' )
-							: __( '/month, paid every two years', 'jetpack-publicize-pkg' )
-					}
-					hidePriceFraction
-					variant="simple"
-				/>
+				<ComparisonPrice pricing={ getComparisonPricing( pricing ) } />
 				<Button
 					variant="outline"
 					onClick={ run }
@@ -156,15 +152,7 @@ export default function PricingGate( { onDismiss }: { onDismiss: VoidFunction } 
 					}
 					productHeader={
 						<PricingTableHeader title={ tiers.paid.name }>
-							{ social && (
-								<ProductPrice
-									{ ...getPriceProps( social ) }
-									currency={ currency }
-									hidePriceFraction
-									variant="simple"
-									legend={ __( '/month, paid yearly', 'jetpack-publicize-pkg' ) }
-								/>
-							) }
+							{ social && <ComparisonPrice pricing={ getComparisonPricing( social ) } /> }
 							<ButtonLink variant="solid" href={ getSocialUrl }>
 								{ tiers.paid.cta }
 							</ButtonLink>

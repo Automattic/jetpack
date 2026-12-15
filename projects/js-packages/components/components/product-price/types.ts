@@ -12,6 +12,11 @@ export type ProductPriceProps = {
 	offPrice?: number;
 
 	/**
+	 * Percentage calculated before rounding prices for display, e.g. 40 for 40% off.
+	 */
+	discountPercentage?: number;
+
+	/**
 	 * Product currency code.
 	 */
 	currency?: string;

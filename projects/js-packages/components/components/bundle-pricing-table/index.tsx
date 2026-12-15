@@ -13,37 +13,7 @@ import type { ReactElement, ReactNode } from 'react';
 export { BundleCardHeader, BundlePricingHeader } from './header.tsx';
 export { getSocialConfig } from './social.ts';
 
-type ComparisonPricing = {
-	fullPrice: number;
-	discountPrice?: number;
-	productTerm?: 'year' | 'two years';
-	introductoryOffer?: {
-		reason?: string;
-		intervalUnit?: string;
-		intervalCount?: number;
-	} | null;
-};
-
-/**
- * Keep monthly amounts unrounded and reserve the first-year badge for annual offers.
- *
- * @param pricing - Catalog pricing for the selected term.
- * @return Monthly amounts for ProductPrice.
- */
-export function getComparisonPrice( pricing: ComparisonPricing ) {
-	const { fullPrice, discountPrice, productTerm, introductoryOffer: offer } = pricing;
-	const months = productTerm === 'two years' ? 24 : 12;
-	const price = fullPrice / months;
-	const discounted = discountPrice == null ? price : discountPrice / months;
-	if ( offer?.reason || ! ( discounted > 0 && discounted < price ) ) {
-		return { price };
-	}
-	const annual =
-		! offer ||
-		( offer.intervalUnit === 'year' && offer.intervalCount === 1 ) ||
-		( offer.intervalUnit === 'month' && offer.intervalCount === 12 );
-	return months === 12 && annual ? { price, offPrice: discounted } : { price: discounted };
-}
+export { ComparisonPrice, getPriceDescription } from './comparison-price.tsx';
 
 type Tier = { included: boolean; label?: string };
 type Feature = {

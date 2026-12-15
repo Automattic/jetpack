@@ -13,13 +13,12 @@ import {
 } from '@automattic/jetpack-components';
 import {
 	BundlePricingTable,
-	getComparisonPrice,
+	ComparisonPrice,
 } from '@automattic/jetpack-components/bundle-pricing-table';
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
 import { getScriptData, getMyJetpackUrl } from '@automattic/jetpack-script-data';
-import { Spinner } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
-import { Button, ButtonLink } from '@wordpress/ui';
+import { Button, ButtonLink, Spinner } from '@wordpress/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 /**
  * Internal dependencies
@@ -31,6 +30,7 @@ import useBundleOffer from '../../data/products/use-bundle-offer';
 import useProduct from '../../data/products/use-product';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import { tierPricePerMonth } from '../../data/utils/prepare-product-data';
+import useAdminShellScreenReturn from '../../hooks/use-admin-shell-screen-return';
 import useAnalytics from '../../hooks/use-analytics';
 import { useGoBack } from '../../hooks/use-go-back';
 import { useInterstitialsState } from '../../hooks/use-interstitials-state';
@@ -142,10 +142,6 @@ export default function PricingInterstitial( { slug } ) {
 
 	// Handle tiered pricing like trunk does - check for tiers.upgraded first
 	const productPricing = useMemo( () => {
-		if ( slug === 'social' && detail?.pricingForUi?.fullPrice != null ) {
-			const { price, offPrice } = getComparisonPrice( detail.pricingForUi );
-			return { ...detail.pricingForUi, fullPricePerMonth: price, discountPricePerMonth: offPrice };
-		}
 		return detail?.pricingForUi?.tiers?.upgraded
 			? {
 					...detail.pricingForUi.tiers.upgraded,
@@ -156,15 +152,17 @@ export default function PricingInterstitial( { slug } ) {
 					),
 				}
 			: detail?.pricingForUi;
-	}, [ detail?.pricingForUi, slug ] );
+	}, [ detail?.pricingForUi ] );
 
 	const bundlePricing = useMemo( () => {
 		return bundleDetail?.pricingForUi;
 	}, [ bundleDetail?.pricingForUi ] );
 
-	useEffect( () => {
+	const recordView = useCallback( () => {
 		recordEvent( 'jetpack_myjetpack_product_interstitial_view', { product: slug } );
 	}, [ recordEvent, slug ] );
+	useEffect( recordView, [ recordView ] );
+	useAdminShellScreenReturn( recordView );
 
 	// Reset loading button when activation completes or site registration completes
 	useEffect( () => {
@@ -484,9 +482,12 @@ export default function PricingInterstitial( { slug } ) {
 			</Button>
 		</PricingTableHeader>
 	);
+	const showComparisonPrice = compareBundle || slug === 'social';
 	const paidHeader = (
 		<PricingTableHeader title={ config.tiers.paid.name }>
-			{ productPricing ? (
+			{ ! productPricing && <Spinner className={ styles.spinner } /> }
+			{ productPricing && showComparisonPrice && <ComparisonPrice pricing={ productPricing } /> }
+			{ productPricing && ! showComparisonPrice && (
 				<ProductPrice
 					price={ productPricing.fullPricePerMonth }
 					offPrice={
@@ -494,17 +495,11 @@ export default function PricingInterstitial( { slug } ) {
 							? null
 							: productPricing.discountPricePerMonth
 					}
-					legend={
-						compareBundle
-							? __( '/month, paid yearly', 'jetpack-my-jetpack' )
-							: '/month, billed yearly'
-					}
+					legend="/month, billed yearly"
 					currency={ currencyCode }
 					hidePriceFraction
 					variant="simple"
 				/>
-			) : (
-				<Spinner className={ styles.spinner } />
 			) }
 			<Button
 				className={ styles[ 'tier-cta' ] }

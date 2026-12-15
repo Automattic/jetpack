@@ -3,13 +3,14 @@ import {
 	getIconBySlug,
 	getRedirectUrl,
 	PricingTableHeader,
-	ProductPrice,
 	Text as JetpackText,
 	TermsOfService,
 } from '@automattic/jetpack-components';
 import {
 	BundleCardHeader,
 	BundlePricingHeader,
+	ComparisonPrice,
+	getPriceDescription,
 } from '@automattic/jetpack-components/bundle-pricing-table';
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
 import { formatCurrency, getCurrencyObject } from '@automattic/number-formatters';
@@ -20,7 +21,6 @@ import clsx from 'clsx';
 import { Fragment, useCallback, useState, useEffect } from 'react';
 import useProduct from '../../data/products/use-product';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
-import { tierPricePerMonth } from '../../data/utils/prepare-product-data';
 import useAnalytics from '../../hooks/use-analytics';
 import { useRedirectToReferrer } from '../../hooks/use-redirect-to-referrer';
 import CantInstallPluginNotice, { isPluginInstallBlocked } from '../cant-install-plugin-notice';
@@ -156,7 +156,6 @@ const ProductDetailCard = ( {
 		wpcomProductSlug,
 		wpcomFreeProductSlug,
 		introductoryOffer,
-		productTerm,
 	} = selectedPricing || {};
 
 	const { recordEvent } = useAnalytics();
@@ -234,25 +233,6 @@ const ProductDetailCard = ( {
 					</span>
 				) )
 		: null;
-
-	let priceDescription;
-	if ( introductoryOffer?.intervalUnit === 'month' && introductoryOffer?.intervalCount === 1 ) {
-		priceDescription = sprintf(
-			// translators: %s is the monthly price for a product
-			__( 'trial for the first month, then $%s /month, billed yearly', 'jetpack-my-jetpack' ),
-			price
-		);
-	} else if ( productTerm === 'two years' ) {
-		priceDescription = __( '/month, paid every two years', 'jetpack-my-jetpack' );
-	} else if ( productTerm === 'year' ) {
-		priceDescription = __( '/month, paid yearly', 'jetpack-my-jetpack' );
-	} else {
-		priceDescription = __(
-			'/month',
-			'jetpack-my-jetpack',
-			/* dummy arg to avoid bad minification */ 0
-		);
-	}
 
 	const disclaimerClickHandler = useCallback(
 		id => {
@@ -335,12 +315,6 @@ const ProductDetailCard = ( {
 	}, [ onClick, trackButtonClick, trialCheckoutRedirect, wpcomFreeProductSlug, detail ] );
 
 	const productPrice = introductoryOffer?.reason ? price : discountPrice;
-	const showAnnualDiscount =
-		productTerm === 'year' &&
-		productPrice < price &&
-		( ! introductoryOffer ||
-			( introductoryOffer.intervalUnit === 'year' && introductoryOffer.intervalCount === 1 ) ||
-			( introductoryOffer.intervalUnit === 'month' && introductoryOffer.intervalCount === 12 ) );
 
 	if ( isBundleUpsell && bundleUnavailable ) {
 		return null;
@@ -355,23 +329,7 @@ const ProductDetailCard = ( {
 		<>
 			{ isProductLoading && <LoadingBlock width="100%" height="70px" spaceBelow /> }
 			{ asPricingHeader && needsPurchase && ! bundleUnavailable && productPrice && (
-				<ProductPrice
-					// ProductPrice calculates the percentage before formatting the monthly amounts.
-					price={
-						showAnnualDiscount
-							? ( tierPricePerMonth( selectedPricing.fullPrice ) ?? price )
-							: productPrice
-					}
-					offPrice={
-						showAnnualDiscount
-							? ( tierPricePerMonth( selectedPricing.discountPrice ) ?? productPrice )
-							: null
-					}
-					currency={ currencyCode }
-					legend={ priceDescription }
-					hidePriceFraction
-					variant="simple"
-				/>
+				<ComparisonPrice pricing={ selectedPricing } />
 			) }
 
 			{ isBundle && needsPurchase && availableTerms.length > 0 && (
@@ -424,7 +382,7 @@ const ProductDetailCard = ( {
 						style={ {
 							margin: '0 0 var(--wpds-dimension-gap-xl, 24px)',
 						} }
-						render={ <p>{ priceDescription }</p> }
+						render={ <p>{ getPriceDescription( selectedPricing ) }</p> }
 					></Text>
 				</>
 			) }

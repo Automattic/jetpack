@@ -95,6 +95,18 @@ describe( 'PricingGate', () => {
 		expect( mockCheckout ).toHaveBeenCalledTimes( 1 );
 	} );
 
+	it( 'shows a first-month Social trial at its actual price without an annual discount', () => {
+		mockProductInfo = {
+			...mockProductInfo,
+			discount_price: 1,
+			introductory_offer: { interval_unit: 'month', interval_count: 1 },
+		};
+		render( <PricingGate onDismiss={ jest.fn() } /> );
+		expect( screen.getByText( '$1' ) ).toBeInTheDocument();
+		expect( screen.getByText( /trial for the first month, then \$10/ ) ).toBeInTheDocument();
+		expect( screen.queryByText( /% off the first year/ ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'renders the formatted price', () => {
 		render( <PricingGate onDismiss={ jest.fn() } /> );
 		// $10/mo formatting — assert the amount is present in the document.

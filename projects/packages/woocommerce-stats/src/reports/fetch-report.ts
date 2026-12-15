@@ -18,14 +18,27 @@ type ReportParamValue =
 export type ReportRequestParams = Record< string, ReportParamValue >;
 
 export type ReportRequestOptions = {
-	/** A registered provider, such as `wpcom` or `local`, or `auto` to follow the site setting. */
-	provider?: string;
+	/** A provider this package registers, or `auto` to follow the site setting. */
+	provider?: 'auto' | 'wpcom' | 'local';
 	/** The summary fields the caller reads, checked against the report's contract. */
 	reportFields?: readonly string[];
 };
 
+/** Where a report came from, and the contract fields that source does not serve. */
+export type ReportMeta = {
+	/** The provider that served the report, which may be one another plugin registered; null when the response does not say. */
+	provider: string | null;
+	/** The report's contract as `id@version`; null when the response does not say. */
+	contract: string | null;
+	unsupportedFields: string[];
+};
+
+type ReportWithMeta< TResponse > = { body: TResponse; meta: ReportMeta };
+
 // Final whatever their status: the site is not set up, or the provider broke the contract.
 const FINAL_ERROR_CODES = [ 'local_unavailable', 'needs_connection', 'contract_violation' ];
+// No source on the site can serve the request; a connection would not change that.
+const UNSUPPORTED_CODES = [ 'unsupported_fields', 'unsupported_parameter', 'unsupported_provider' ];
 const TEMPORARY_CLIENT_STATUSES = [ 408, 429 ];
 // The dashboard's `shouldRetryApiError` reads the same key; see `ReportQuery` in the SDK.
 const NO_RETRY = Symbol.for( 'jetpack-premium-analytics.no-retry' );
@@ -60,6 +73,22 @@ export function normalizeReportOptions(
 	}
 
 	return Object.keys( normalized ).length ? normalized : undefined;
+}
+
+/**
+ * Why the site refused a report: it needs a connection, or none of its sources serves the request.
+ *
+ * @param error - The error a report request threw.
+ * @return The refusal, or null for any other error.
+ */
+export function getReportRefusal( error: unknown ): 'needs-connection' | 'unsupported' | null {
+	if ( ! isPlainErrorBody( error ) || typeof error.code !== 'string' ) {
+		return null;
+	}
+	if ( error.code === 'needs_connection' ) {
+		return 'needs-connection';
+	}
+	return UNSUPPORTED_CODES.includes( error.code ) ? 'unsupported' : null;
 }
 
 function isFinalReportError( error: Record< string, unknown > ): boolean {
@@ -144,17 +173,19 @@ async function toError( response: Response, wrapBareBody: boolean ): Promise< un
 	return 'status' in body ? body : { ...body, status: response.status };
 }
 
+type FetchedReport< TResponse > = { body: TResponse; headers?: Headers };
+
 /**
  * Request through apiFetch without its parse step, so a failure keeps its HTTP status.
  *
  * @param path         - REST path of the request, query string included.
  * @param wrapBareBody - Whether an error body that is not an object is wrapped to keep its status.
- * @return The parsed response body.
+ * @return The parsed response body, with the headers when apiFetch handed back a `Response`.
  */
 async function fetchPreservingStatus< TResponse >(
 	path: string,
 	wrapBareBody = false
-): Promise< TResponse > {
+): Promise< FetchedReport< TResponse > > {
 	let result: unknown;
 
 	try {
@@ -169,7 +200,7 @@ async function fetchPreservingStatus< TResponse >(
 
 		// apiFetch only refreshes a stale nonce when it parses the response itself.
 		if ( isPlainErrorBody( error ) && error.code === 'rest_cookie_invalid_nonce' ) {
-			return ( await apiFetch( { path } ) ) as TResponse;
+			return { body: ( await apiFetch( { path } ) ) as TResponse };
 		}
 
 		throw error;
@@ -177,10 +208,25 @@ async function fetchPreservingStatus< TResponse >(
 
 	// A middleware that resolves plain data, as a mock does, has already parsed it.
 	if ( ! isResponse( result ) ) {
-		return result as TResponse;
+		return { body: result as TResponse };
 	}
 
-	return ( result.status === 204 ? null : await parseJson( result ) ) as TResponse;
+	return {
+		body: ( result.status === 204 ? null : await parseJson( result ) ) as TResponse,
+		headers: result.headers,
+	};
+}
+
+function readMeta( { body, headers }: FetchedReport< unknown > ): ReportMeta {
+	const unsupported = isPlainErrorBody( body ) ? body.unsupported_fields : undefined;
+
+	return {
+		provider: headers?.get( 'X-Jetpack-Report-Provider' ) ?? null,
+		contract: headers?.get( 'X-Jetpack-Report-Contract' ) ?? null,
+		unsupportedFields: Array.isArray( unsupported )
+			? unsupported.filter( ( field ): field is string => typeof field === 'string' )
+			: [],
+	};
 }
 
 /**
@@ -198,6 +244,32 @@ export async function fetchReport< TResponse = unknown >(
 	params?: ReportRequestParams,
 	options?: ReportRequestOptions
 ): Promise< TResponse > {
+	return ( await requestReport< TResponse >( endpoint, params, options ) ).body;
+}
+
+/**
+ * Fetch a report as `fetchReport` does, with the source that served it.
+ *
+ * @param endpoint - Report endpoint below `analytics/reports`, e.g. `orders/by-date`.
+ * @param params   - Query params of the report request.
+ * @param options  - Where to read the report from, and the fields the caller reads.
+ * @return The report response and its meta.
+ */
+export async function fetchReportWithMeta< TResponse = unknown >(
+	endpoint: string,
+	params?: ReportRequestParams,
+	options?: ReportRequestOptions
+): Promise< ReportWithMeta< TResponse > > {
+	const fetched = await requestReport< TResponse >( endpoint, params, options );
+
+	return { body: fetched.body, meta: readMeta( fetched ) };
+}
+
+async function requestReport< TResponse >(
+	endpoint: string,
+	params?: ReportRequestParams,
+	options?: ReportRequestOptions
+): Promise< FetchedReport< TResponse > > {
 	const path = `${ REPORTS_PATH }/${ endpoint.replace( /^\/+/, '' ) }`;
 	const normalized = normalizeReportOptions( options );
 	const query = cleanQueryParams(
