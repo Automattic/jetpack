@@ -125,7 +125,7 @@ class Logo {
 	 *
 	 * This mirrors the fallback order in WordPress's wp_color_scheme_settings(), whose
 	 * JavaScript output recolors data URI SVG icons after the page loads. On WordPress 7.2
-	 * and later the logo is drawn at the size of core's own menu icons.
+	 * and later the logo uses a smaller mark that sits better beside core's line icons.
 	 *
 	 * @since 4.0.1
 	 *
@@ -168,7 +168,8 @@ class Logo {
 		} elseif ( ! empty( $_wp_admin_css_colors['modern']->icon_colors['base'] ) ) {
 			$color = $_wp_admin_css_colors['modern']->icon_colors['base'];
 		} else {
-			$color = '#a7aaad';
+			// Core's last-resort icon color changed in 7.2.
+			$color = self::has_line_style_menu_icons() ? '#c3c4c7' : '#a7aaad';
 		}
 
 		if ( self::has_line_style_menu_icons() ) {
@@ -193,7 +194,7 @@ class Logo {
 	}
 
 	/**
-	 * Return a base64 encoded SVG of the Jetpack logo sized like WordPress's 24px admin menu icons.
+	 * Return a base64 encoded SVG of the Jetpack mark on core's 24px icon grid, drawn about 13px wide in the menu.
 	 *
 	 * @since $$next-version$$
 	 *
@@ -210,7 +211,7 @@ class Logo {
 	/**
 	 * Keep the Jetpack menu icon vertically centered with core's icons in the folded and mobile menus.
 	 *
-	 * Core shrinks the box of data URI menu icons to 30px there, while its own icons keep 34px.
+	 * Core shrinks the box of data URI menu icons to 30px there, while its other icons stay centered in 34px.
 	 *
 	 * @since $$next-version$$
 	 *
