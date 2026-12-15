@@ -206,23 +206,29 @@ export default function Discover() {
 			: inCategory( searched, category );
 	}
 
-	// Once a search settles or its category changes, announce the count and record one event;
-	// the text itself is never sent. A loading or empty catalog has no count to give.
+	// Once a search settles, changes category or is cleared, announce the count, and record a
+	// search but never its text. A loading or empty catalog has no count to give.
 	const resultCount = matching.length;
 	const hasCatalog = catalog.length > 0;
+	const wasSearching = useRef( false );
 	useEffect( () => {
-		if ( ! needle || isLoading || ! hasCatalog ) {
+		if ( isLoading || ! hasCatalog || ! ( needle || wasSearching.current ) ) {
 			return;
 		}
 		const timer = setTimeout( () => {
+			wasSearching.current = !! needle;
 			speak(
-				sprintf(
-					/* translators: %d: how many skills match the search. */
-					_n( '%d skill found.', '%d skills found.', resultCount, 'jetpack' ),
-					resultCount
-				)
+				resultCount
+					? sprintf(
+							/* translators: %d: how many skills match the search. */
+							_n( '%d skill found.', '%d skills found.', resultCount, 'jetpack' ),
+							resultCount
+						)
+					: __( 'No skills found.', 'jetpack' )
 			);
-			recordAiHubEvent( EVENTS.DISCOVER_SEARCHED, { results: resultCount, category } );
+			if ( needle ) {
+				recordAiHubEvent( EVENTS.DISCOVER_SEARCHED, { results: resultCount, category } );
+			}
 		}, SEARCH_SETTLE_MS );
 		return () => clearTimeout( timer );
 	}, [ needle, resultCount, category, isLoading, hasCatalog ] );
