@@ -565,10 +565,19 @@ class LCP_Optimize_Img_Tag_Test extends BaseTestCase {
 	 */
 	#[DataProvider( 'missing_dimension_cases' )]
 	public function test_an_unsized_local_image_gets_its_file_dimensions( $src, $attributes, $expected ) {
-		$tag  = '<img class="wp-post-image" id="test-img" src="' . str_replace( '{content}', get_site_url() . '/wp-content', $src ) . '"' . $attributes . '>';
+		// WorDBless clears the uploads directory between tests, so the upload original is written here.
+		$original = realpath( WP_CONTENT_DIR ) . '/' . wp_basename( wp_get_upload_dir()['basedir'] ) . '/lcp-dimensions/hero.png';
+		wp_mkdir_p( dirname( $original ) );
+		copy( realpath( WP_CONTENT_DIR ) . '/themes/lcp-dimensions/hero.png', $original );
+
+		$tag  = '<img class="wp-post-image" id="test-img" src="' . str_replace( array( '{content}', '{uploads}' ), array( get_site_url() . '/wp-content', wp_get_upload_dir()['baseurl'] ), $src ) . '"' . $attributes . '>';
 		$data = array_merge( $this->create_lcp_data( $this->get_default_optimizations() ), array( 'html' => $tag ) );
 
-		$result = new WP_HTML_Tag_Processor( ( new LCP_Optimize_Img_Tag( $data ) )->optimize_buffer( '<html><body>' . $tag . '</body></html>' ) );
+		try {
+			$result = new WP_HTML_Tag_Processor( ( new LCP_Optimize_Img_Tag( $data ) )->optimize_buffer( '<html><body>' . $tag . '</body></html>' ) );
+		} finally {
+			wp_delete_file( $original );
+		}
 		$result->next_tag( 'img' );
 
 		$this->assertSame( $expected, array( $result->get_attribute( 'width' ), $result->get_attribute( 'height' ) ) );
@@ -580,6 +589,7 @@ class LCP_Optimize_Img_Tag_Test extends BaseTestCase {
 			'author-set width is left alone'  => array( '{content}/themes/lcp-dimensions/hero.png', ' width="300"', array( '300', null ) ),
 			'image on another host'           => array( 'https://wordpress.org/wp-content/themes/lcp-dimensions/hero.png', '', array( null, null ) ),
 			'path climbing out of wp-content' => array( '{content}/../outside.png', '', array( null, null ) ),
+			'a size of an upload: its suffix' => array( '{uploads}/lcp-dimensions/hero-300x200.png', '', array( '300', '200' ) ),
 		);
 	}
 }
