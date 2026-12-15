@@ -230,7 +230,7 @@ class Current_Plan {
 			return false;
 		}
 
-		// A cached site record arrives here on every read, so only the first one in a day writes.
+		// Cached site record reads land here too, and skipping the rewrite saves a database write on each.
 		if ( ! get_transient( self::FRESH_PLAN_TRANSIENT ) ) {
 			set_transient( self::FRESH_PLAN_TRANSIENT, 1, DAY_IN_SECONDS );
 		}
