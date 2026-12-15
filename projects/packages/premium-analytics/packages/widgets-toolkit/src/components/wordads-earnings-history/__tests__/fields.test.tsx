@@ -23,16 +23,20 @@ describe( 'getEarningsStatus', () => {
 describe( 'EarningsStatusBadge', () => {
 	it( 'is focusable only when there is a tooltip to reach', () => {
 		render( <EarningsStatusBadge status={ 0 } /> );
-		expect( screen.getByText( 'Unpaid' ) ).toHaveAttribute( 'tabindex', '0' );
+		// Badge puts the trigger attrs on the root; the text sits on an inner label.
+		// eslint-disable-next-line testing-library/no-node-access -- tabIndex lands on the Badge root.
+		expect( screen.getByText( 'Unpaid' ).parentElement ).toHaveAttribute( 'tabindex', '0' );
 
 		render( <EarningsStatusBadge status={ 2 } /> );
-		expect( screen.getByText( 'a8c-only' ) ).not.toHaveAttribute( 'tabindex' );
+		// eslint-disable-next-line testing-library/no-node-access -- tabIndex would land on the Badge root.
+		expect( screen.getByText( 'a8c-only' ).parentElement ).not.toHaveAttribute( 'tabindex' );
 	} );
 
 	it( 'puts a pending reason in an info button beside a one-word badge', async () => {
 		render( <EarningsStatusBadge status={ 3 } /> );
 
-		expect( screen.getByText( 'Pending' ) ).not.toHaveAttribute( 'tabindex' );
+		// eslint-disable-next-line testing-library/no-node-access -- tabIndex would land on the Badge root.
+		expect( screen.getByText( 'Pending' ).parentElement ).not.toHaveAttribute( 'tabindex' );
 
 		await userEvent.click( screen.getByRole( 'button', { name: 'Missing tax info' } ) );
 

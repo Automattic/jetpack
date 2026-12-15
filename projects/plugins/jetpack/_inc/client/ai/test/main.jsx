@@ -1008,12 +1008,14 @@ describe( 'AI admin page (main.jsx)', () => {
 		).resolves.toBeInTheDocument();
 		// Only the section is internal: every tab, Overview included, is public.
 		expect( screen.getAllByText( 'A12s only' ) ).toHaveLength( 1 );
-		const badge = within( featuresSection() ).getByText( 'A12s only' );
-		expect( badge ).toHaveClass( 'jetpack-ai-admin__tab-badge' );
+		// Badge puts className on the root; the text sits on an inner label.
+		const badgeLabel = within( featuresSection() ).getByText( 'A12s only' );
+		// eslint-disable-next-line testing-library/no-node-access -- className lands on the Badge root.
+		expect( badgeLabel.parentElement ).toHaveClass( 'jetpack-ai-admin__tab-badge' );
 		// Beside the heading, not inside it: the section keeps its plain name.
 		const heading = within( featuresSection() ).getByRole( 'heading', AI_FEATURES_HEADING );
 		expect( heading ).toHaveTextContent( /^AI features$/ );
-		expect( heading ).not.toContainElement( badge );
+		expect( heading ).not.toContainElement( badgeLabel );
 	} );
 
 	test( 'scheduled tasks flag: exposes the gated hash route and Figma empty state', async () => {
