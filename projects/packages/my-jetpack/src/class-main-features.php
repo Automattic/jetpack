@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\My_Jetpack;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Plugins_Installer;
+use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 
 /**
@@ -293,7 +294,7 @@ class Main_Features {
 				'docs_url'         => 'https://jetpack.com/support/create-better-content-with-jetpack-ai/',
 				'name'             => __( 'Jetpack AI', 'jetpack-my-jetpack' ),
 				'description'      => self::get_ai_description(),
-				'long_description' => __( 'Generate posts, tables, forms and images from a prompt, then change the tone, translate, or fix unclear sentences to make your writing easier to read. Before you publish, improve your title and create a featured image in one click.', 'jetpack-my-jetpack' ),
+				'long_description' => self::get_ai_long_description(),
 				'icon'             => 'star',
 				'product'          => 'jetpack-ai',
 				'off_pages'        => array( 'jetpack-ai' ),
@@ -1394,9 +1395,14 @@ class Main_Features {
 
 			if ( 'jetpack-ai' === $slug && self::has_ai_hub() ) {
 				$definition['admin_page']   = 'jetpack-ai';
-				$definition['search_terms'] = _x( 'MCP, Model Context Protocol, AI agents, MCP and Connectors, MCP access, ChatGPT, Claude', 'Comma-separated search keywords for Jetpack AI', 'jetpack-my-jetpack' );
-				if ( self::get_ai_description() === $definition['description'] ) {
-					$definition['description'] .= ' ' . __( 'Connect AI agents to your site via MCP.', 'jetpack-my-jetpack' );
+				$definition['search_terms'] = _x( 'MCP, Model Context Protocol, AI agents, MCP and Connectors, MCP access, MCP server, ChatGPT, Claude Code, Cursor, OpenAI', 'Comma-separated search keywords for Jetpack AI', 'jetpack-my-jetpack' );
+				if ( ! ( new Status() )->is_offline_mode() ) {
+					if ( self::get_ai_description() === $definition['description'] ) {
+						$definition['description'] .= ' ' . __( 'Connect AI agents to your site via MCP.', 'jetpack-my-jetpack' );
+					}
+					if ( self::get_ai_long_description() === $definition['long_description'] ) {
+						$definition['long_description'] .= ' ' . __( 'Open Jetpack AI and go to Settings to manage what AI agents can read and write via MCP.', 'jetpack-my-jetpack' );
+					}
 				}
 			}
 
@@ -1467,7 +1473,7 @@ class Main_Features {
 	 * @return bool
 	 */
 	private static function has_ai_hub() {
-		if ( ! method_exists( '\\Jetpack', 'is_connection_ready' ) || ! \Jetpack::is_connection_ready() ) {
+		if ( ! current_user_can( 'manage_options' ) || ! method_exists( '\\Jetpack', 'is_connection_ready' ) || ! \Jetpack::is_connection_ready() ) {
 			return false;
 		}
 
@@ -1491,6 +1497,15 @@ class Main_Features {
 	 */
 	private static function get_ai_description() {
 		return __( 'Turn your ideas into ready-to-publish content without leaving the editor.', 'jetpack-my-jetpack' );
+	}
+
+	/**
+	 * Default AI dialog copy before a host replaces it.
+	 *
+	 * @return string
+	 */
+	private static function get_ai_long_description() {
+		return __( 'Generate posts, tables, forms and images from a prompt, then change the tone, translate, or fix unclear sentences to make your writing easier to read. Before you publish, improve your title and create a featured image in one click.', 'jetpack-my-jetpack' );
 	}
 
 	/**

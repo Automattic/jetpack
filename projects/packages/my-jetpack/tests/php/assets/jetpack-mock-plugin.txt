@@ -87,6 +87,8 @@ class Jetpack {
 	}
 }
 
+class Jetpack_AI_Page {}
+
 class Jetpack_AI_Settings {
 	public static function is_feature_enabled( $feature ) {
 		return true;

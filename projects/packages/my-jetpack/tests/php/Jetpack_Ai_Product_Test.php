@@ -229,6 +229,42 @@ class Jetpack_Ai_Product_Test extends TestCase {
 		$card = array_column( Main_Features::get_features( true ), null, 'slug' )['jetpack-ai'];
 		$this->assertStringContainsString( 'MCP and Connectors', $card['search_terms'] );
 		$this->assertStringContainsString( 'MCP', $card['description'] );
+		$this->assertStringContainsString( 'Settings', $card['long_description'] );
+	}
+
+	/**
+	 * Simple shows Features to editors who cannot open the AI Hub.
+	 */
+	public function test_simple_editor_cannot_open_the_ai_hub() {
+		Constants::set_constant( 'IS_WPCOM', true );
+		activate_plugins( 'jetpack/jetpack.php' );
+		$admin = array_column( Main_Features::get_features(), null, 'slug' )['jetpack-ai'];
+		$this->assertSame( admin_url( 'admin.php?page=jetpack-ai' ), $admin['manage_url'] );
+
+		wp_get_current_user()->set_role( 'editor' );
+		$card = array_column( Main_Features::get_features(), null, 'slug' )['jetpack-ai'];
+		$this->assertNotSame( $admin['manage_url'], $card['manage_url'] );
+		$this->assertStringNotContainsString( 'MCP', $card['search_terms'] );
+		$this->assertStringNotContainsString( 'MCP', $card['description'] );
+		$this->assertStringNotContainsString( 'MCP', $card['long_description'] );
+	}
+
+	/**
+	 * Offline sites with a stored connection can find MCP without being prompted to use it.
+	 */
+	public function test_offline_mcp_search_keeps_only_the_keywords() {
+		activate_plugins( 'jetpack/jetpack.php' );
+		$this->connect_site_and_owner();
+		add_filter( 'jetpack_offline_mode', '__return_true' );
+		StatusCache::clear();
+		try {
+			$card = array_column( Main_Features::get_features( true ), null, 'slug' )['jetpack-ai'];
+			$this->assertStringContainsString( 'MCP server', $card['search_terms'] );
+			$this->assertStringNotContainsString( 'MCP', $card['description'] );
+			$this->assertStringNotContainsString( 'MCP', $card['long_description'] );
+		} finally {
+			remove_filter( 'jetpack_offline_mode', '__return_true' );
+		}
 	}
 
 	/**
@@ -238,13 +274,15 @@ class Jetpack_Ai_Product_Test extends TestCase {
 		activate_plugins( 'jetpack/jetpack.php' );
 		$this->connect_site_and_owner();
 		$host = static function ( $definitions ) {
-			$definitions['jetpack-ai']['description'] = 'Host copy.';
+			$definitions['jetpack-ai']['description']      = 'Host copy.';
+			$definitions['jetpack-ai']['long_description'] = 'Host details.';
 			return $definitions;
 		};
 		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
 		try {
 			$card = array_column( Main_Features::get_features( true ), null, 'slug' )['jetpack-ai'];
 			$this->assertSame( 'Host copy.', $card['description'] );
+			$this->assertSame( 'Host details.', $card['long_description'] );
 			$this->assertStringContainsString( 'MCP', $card['search_terms'] );
 		} finally {
 			remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
