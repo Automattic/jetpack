@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Admin shell: Open the Boost dashboard, not Getting Started, when you switch to Boost from another Jetpack dashboard after buying a plan that includes Boost.

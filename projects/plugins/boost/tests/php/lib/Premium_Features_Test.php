@@ -8,6 +8,7 @@ use Automattic\Jetpack\Boost_Core\Lib\Transient;
 use Automattic\Jetpack\Connection\Manager;
 use Automattic\Jetpack\My_Jetpack\Product;
 use Automattic\Jetpack_Boost\Admin\Admin;
+use Automattic\Jetpack_Boost\Data_Sync\Getting_Started_Entry;
 use Automattic\Jetpack_Boost\Data_Sync\Modules_State_Entry;
 use Automattic\Jetpack_Boost\Data_Sync\Performance_History_Entry;
 use Automattic\Jetpack_Boost\Lib\Analytics;
@@ -440,6 +441,25 @@ class Premium_Features_Test extends Base_TestCase {
 			'site features failed' => array( $cached, null, true, 1 ),
 			'site disconnected'    => array( $cached, $same, false, 1 ),
 		);
+	}
+
+	public function test_refresh_after_upgrade_ends_getting_started_and_leaves_cloud_css_to_boost_page() {
+		\Patchwork\redefine( \Automattic\Jetpack\Status::class . '::is_offline_mode', \Patchwork\always( false ) );
+		\Patchwork\redefine( \Automattic\Jetpack\Status::class . '::is_private_site', \Patchwork\always( false ) );
+		$this->observe_plan( array() );
+		$this->options['jb_get_started'] = true;
+		$this->assertTrue( ( new Getting_Started_Entry() )->get() );
+
+		$this->start_new_request();
+		$this->api_response  = array( Premium_Features::CLOUD_CSS );
+		$this->site_features = array( 'active' => array( Premium_Features::CLOUD_CSS ) );
+		( new Admin() )->refresh_premium_features();
+
+		$this->assertFalse( ( new Getting_Started_Entry() )->get() );
+		$this->assertFalse( ( new Status( 'cloud_css' ) )->get() );
+
+		$this->dashboard_admin( true )->admin_init();
+		$this->assertTrue( ( new Status( 'cloud_css' ) )->get() );
 	}
 
 	public function test_upgrade_cached_by_another_request_still_enables_cloud_css() {
