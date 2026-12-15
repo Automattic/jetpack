@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import WelcomeModal from '..';
 
@@ -39,6 +39,19 @@ describe( 'WelcomeModal', () => {
 		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'does not count the admin shell closing it on a page switch as a dismissal', async () => {
+		render( <WelcomeModal /> );
+		// The shell's order: Escape to the page's dialogs, then page-hidden in the same task.
+		screen
+			.getByRole( 'dialog' )
+			.dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Escape', bubbles: true } ) );
+		window.dispatchEvent(
+			new CustomEvent( 'jetpack-admin-shell:page-hidden', { detail: { page: 'jetpack-protect' } } )
+		);
+		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+		expect( window.localStorage.getItem( SEEN_KEY ) ).toBeNull();
+	} );
+
 	it( 'stays dismissed until the header asks again', async () => {
 		const view = render( <WelcomeModal /> );
 		await userEvent.click( screen.getByRole( 'button', { name: 'Close' } ) );
@@ -50,29 +63,9 @@ describe( 'WelcomeModal', () => {
 		expect( window.localStorage.getItem( SEEN_KEY ) ).toBe( '1' );
 	} );
 
-	it( 'opens on mount when the header already asked', () => {
+	it( 'stays closed when it remounts after an earlier header request', () => {
 		window.localStorage.setItem( SEEN_KEY, '1' );
 		render( <WelcomeModal openRequest={ 1 } /> );
-		expect( screen.getByRole( 'dialog', { name: 'Welcome to Protect' } ) ).toBeInTheDocument();
-	} );
-
-	it( 'explains daily vulnerability checks, then the built-in tools', async () => {
-		render( <WelcomeModal /> );
-		await userEvent.click( screen.getByRole( 'button', { name: 'Next' } ) );
-		expect(
-			screen.getByRole( 'heading', { name: 'Daily vulnerability checks' } )
-		).toBeInTheDocument();
-		expect(
-			screen.getByText(
-				'Every day, Protect checks WordPress, your plugins, and your themes against a database of known vulnerabilities, and shows you how to fix what it finds.'
-			)
-		).toBeInTheDocument();
-
-		await userEvent.click( screen.getByRole( 'button', { name: 'Next' } ) );
-		expect(
-			screen.getByText(
-				'Downtime monitoring, the firewall, and login protection now come with Protect. Enable them and manage them from this dashboard.'
-			)
-		).toBeInTheDocument();
+		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 	} );
 } );

@@ -8,6 +8,9 @@ import './style.scss';
 import type { ReactElement, ReactNode } from 'react';
 
 const SEEN_KEY = `jetpack-protect-welcome-seen-${ window.location.host }`;
+const SHELL_PAGE = 'jetpack-protect';
+const PAGE_HIDDEN = 'jetpack-admin-shell:page-hidden';
+const PAGE_SHOWN = 'jetpack-admin-shell:page-shown';
 
 /**
  * Whether the welcome guide was already dismissed in this browser.
@@ -90,11 +93,10 @@ export default function WelcomeModal( {
 }: { deferred?: boolean; openRequest?: number } = {} ): ReactElement | null {
 	const [ isOpen, setIsOpen ] = useState(
 		() =>
-			openRequest > 0 ||
 			new URLSearchParams( window.location.search ).get( 'welcome' ) === '1' ||
 			( ! deferred && ! hasSeenWelcome() )
 	);
-	// The mount value is already applied above; only a later change should open it.
+	// A request from before this mount was already answered, so only a later one opens the guide.
 	const seenRequest = useRef( openRequest );
 
 	useEffect( () => {
@@ -105,8 +107,33 @@ export default function WelcomeModal( {
 		setIsOpen( true );
 	}, [ openRequest ] );
 
+	/*
+	 * The admin shell closes a page's dialogs with Escape as it hides the page; the close lands after page-hidden.
+	 * That is leaving the page, not dismissing the guide, so it doesn't count.
+	 */
+	const leaving = useRef( false );
+	useEffect( () => {
+		if ( ! isOpen ) {
+			return;
+		}
+		const onSwitch = ( event: Event ) => {
+			if ( ( event as CustomEvent ).detail?.page === SHELL_PAGE ) {
+				leaving.current = event.type === PAGE_HIDDEN;
+			}
+		};
+		leaving.current = false;
+		window.addEventListener( PAGE_HIDDEN, onSwitch );
+		window.addEventListener( PAGE_SHOWN, onSwitch );
+		return () => {
+			window.removeEventListener( PAGE_HIDDEN, onSwitch );
+			window.removeEventListener( PAGE_SHOWN, onSwitch );
+		};
+	}, [ isOpen ] );
+
 	const dismiss = useCallback( () => {
-		saveDismissal();
+		if ( ! leaving.current ) {
+			saveDismissal();
+		}
 		setIsOpen( false );
 	}, [] );
 
