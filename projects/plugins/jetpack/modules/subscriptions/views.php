@@ -343,9 +343,6 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 				case 'pending':
 					$message = __( 'It seems you already tried to subscribe. We just sent you another email so you can confirm the subscription.', 'jetpack' );
 					break;
-				case 'confirmed':
-					$message = __( 'Cool! You are now subscribed. Now you can check your email for more details and how to manage the subscription.', 'jetpack' );
-					break;
 			}
 
 			$border_color = isset( $themecolors['border'] ) ? " #{$themecolors['border']}" : '';
@@ -410,7 +407,8 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 			$post_id = (int) get_queried_object_id();
 		}
 
-		if ( self::is_wpcom() && ! self::wpcom_has_status_message() ) {
+		// After ?blogsub=confirmed the toast shows the message, so the form stays hidden.
+		if ( self::is_wpcom() && ! self::wpcom_has_status_message() && ! Jetpack_Subscribe_Confirmation_Toast::is_blogsub_confirmed() ) {
 			global $current_blog;
 
 			$url     = defined( 'SUBSCRIBE_BLOG_URL' ) ? SUBSCRIBE_BLOG_URL : '';
@@ -656,7 +654,6 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 					'spammed',
 					'subscribed',
 					'pending',
-					'confirmed',
 				),
 				true
 			);
@@ -1064,3 +1061,6 @@ function subscription_options_fallback( $default, $option, $passed_default ) {
 }
 
 add_filter( 'default_option_subscription_options', 'subscription_options_fallback', 10, 3 );
+
+// Loaded here so WordPress.com Simple (which requires views.php directly) also renders the confirmation toast.
+require_once __DIR__ . '/subscribe-confirmation-toast/class-jetpack-subscribe-confirmation-toast.php';

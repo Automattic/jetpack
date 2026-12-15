@@ -4,6 +4,7 @@ import {
 	createInterpolateElement,
 	useCallback,
 	useEffect,
+	useMemo,
 	useRef,
 	useState,
 } from '@wordpress/element';
@@ -16,8 +17,8 @@ import {
 	isNarrowed,
 	isTypedCountConfirmed,
 } from '../../lib/bulk-remove-scope';
+import { getCsvDownloadUrl, recordCsvDownload } from '../../lib/csv-export';
 import { recordTracksEvent } from '../../lib/tracks';
-import { getCsvDownloadUrl } from '../header-actions';
 import type { SubscribersExportQuery } from '../../data/types';
 import type { BulkRemoveError, BulkRemoveScope } from '../../data/use-bulk-remove';
 import type { JetpackBlogId } from '../../lib/site';
@@ -96,17 +97,16 @@ export default function BulkRemoveModal( {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ isOpen, isAll ] );
 
-	const csvQuery: SubscribersExportQuery = isAll ? { ...query, filters: [], search: '' } : query;
+	const csvQuery = useMemo< SubscribersExportQuery >(
+		() => ( isAll ? { ...query, filters: [], search: '' } : query ),
+		[ isAll, query ]
+	);
 	const csvUrl = blogId ? getCsvDownloadUrl( blogId, csvQuery ) : null;
 
 	const handleDownload = useCallback( () => {
-		recordTracksEvent( 'jetpack_subscribers_export_downloaded', {
-			filters: csvQuery.filters.join( ',' ) || 'all',
-			has_search: csvQuery.search ? 1 : 0,
-			source: 'bulk_remove_modal',
-		} );
+		recordCsvDownload( csvQuery, 'bulk_remove_modal' );
 		setCsvDownloaded( true );
-	}, [ csvQuery.filters, csvQuery.search ] );
+	}, [ csvQuery ] );
 
 	// The switch button goes away with the warning, so focus moves to the confirm field instead.
 	const inputRef = useRef< HTMLInputElement >( null );
@@ -346,7 +346,7 @@ export default function BulkRemoveModal( {
 				{ counts.data && countsReady ? (
 					<Stack direction="column" gap="md">
 						{ scopeLines.length ? (
-							<div className="jetpack-newsletter__bulk-remove-scope">
+							<div>
 								<Text variant="body-md">
 									<strong>{ __( 'Everyone who matches:', 'jetpack-newsletter' ) }</strong>
 								</Text>

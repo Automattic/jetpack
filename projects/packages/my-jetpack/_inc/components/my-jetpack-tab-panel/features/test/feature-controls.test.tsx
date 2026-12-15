@@ -371,6 +371,14 @@ describe( 'FeatureAction', () => {
 } );
 
 describe( 'FeatureModalActions', () => {
+	it( 'opens the AI Hub even when the editor tools are inactive', () => {
+		const manage_url = '/wp-admin/admin.php?page=jetpack-ai';
+		const feature = buildFeature( { slug: 'jetpack-ai', manage_url } );
+		render( <FeatureModalActions state={ buildState( { kind: 'none' }, { feature } ) } /> );
+
+		expect( screen.getByRole( 'link', { name: 'Open' } ) ).toHaveAttribute( 'href', manage_url );
+	} );
+
 	it( 'offers Upgrade in the header beside the switch', () => {
 		render(
 			<FeatureModalActions
