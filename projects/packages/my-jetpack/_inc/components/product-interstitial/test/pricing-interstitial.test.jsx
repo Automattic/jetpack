@@ -51,7 +51,8 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 	getScriptData: () => ( {
 		site: { admin_url: 'https://example.org/wp-admin/', suffix: 'example.org' },
 	} ),
-	getMyJetpackUrl: () => 'https://example.org/wp-admin/admin.php?page=my-jetpack',
+	getMyJetpackUrl: ( section = '' ) =>
+		`https://example.org/wp-admin/admin.php?page=my-jetpack${ section }`,
 } ) );
 
 jest.mock( '../config', () => ( {
@@ -299,6 +300,31 @@ it.each( [
 		expect( screen.getByRole( 'button', { name: 'Get complete' } ) ).toBeEnabled();
 	}
 );
+
+it.each( [
+	[
+		'boost',
+		'https://example.org/wp-admin/admin.php?page=my-jetpack#/add-boost?return_feature=boost',
+	],
+	[ 'search', undefined ],
+] )( 'gives checkout a Back URL only for Boost (%s)', ( slug, backUrl ) => {
+	const route = `/add-${ slug }?return_feature=${ slug }&connect_intent=1`;
+	window.history.replaceState(
+		null,
+		'',
+		`/wp-admin/admin.php?${ new URLSearchParams( { page: 'my-jetpack', p: route } ) }`
+	);
+
+	try {
+		render( <PricingInterstitial slug={ slug } /> );
+	} finally {
+		window.history.replaceState( null, '', '/' );
+	}
+
+	const options = useProductCheckoutWorkflow.mock.calls.map( ( [ props ] ) => props );
+	expect( options ).not.toHaveLength( 0 );
+	options.forEach( props => expect( props.checkoutBackUrl ).toBe( backUrl ) );
+} );
 
 it( 'records its view again when the admin shell shows My Jetpack again', () => {
 	render( <PricingInterstitial slug="search" /> );
