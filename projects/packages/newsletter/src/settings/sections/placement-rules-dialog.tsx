@@ -2,6 +2,7 @@
  * "Edit rules" dialog for the subscribe forms that show by themselves, with the rule groups each form takes.
  * On plans without rules it is read-only with an upgrade note.
  */
+import { getSiteData } from '@automattic/jetpack-script-data';
 import { useCallback, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Button, Dialog, InputControl, Notice, SelectControl, Stack } from '@wordpress/ui';
@@ -107,7 +108,9 @@ const diamondIcon = (
  * Opens the WordPress.com plans page in a new tab.
  */
 function openPlans(): void {
-	window.open( 'https://wordpress.com/plans/', '_blank' );
+	const site = getSiteData();
+	const siteSlug = site?.suffix || site?.wpcom?.blog_id || '';
+	window.open( `https://wordpress.com/plans/${ siteSlug }`, '_blank' );
 }
 
 type Props = {
