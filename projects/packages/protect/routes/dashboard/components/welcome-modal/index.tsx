@@ -62,9 +62,9 @@ const getPages = (): WelcomePage[] => [
 	},
 	{
 		art: <ScanArt />,
-		title: __( 'Daily vulnerability checks', 'jetpack-protect-pkg' ),
+		title: __( 'Vulnerability checks', 'jetpack-protect-pkg' ),
 		body: __(
-			'Every day, Protect checks WordPress, your plugins, and your themes against a database of known vulnerabilities, and shows you how to fix what it finds.',
+			'Protect checks WordPress, your plugins, and your themes against a database of known vulnerabilities, and shows you how to fix what it finds.',
 			'jetpack-protect-pkg'
 		),
 	},
@@ -72,7 +72,7 @@ const getPages = (): WelcomePage[] => [
 		art: <FeaturesArt />,
 		title: __( 'More protection, now built in', 'jetpack-protect-pkg' ),
 		body: __(
-			'Downtime monitoring, the firewall, and login protection now come with Protect. Enable them and manage them from this dashboard.',
+			'Downtime monitoring, the firewall, and login protection are now part of Protect. Manage the ones your site supports from this dashboard.',
 			'jetpack-protect-pkg'
 		),
 	},
