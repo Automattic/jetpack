@@ -1,10 +1,12 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import StatsCards from '../cards.jsx';
 
 const HREF = 'admin.php?page=stats&force_refresh=1';
 
 const noop = () => {};
+
+const EMPTY_WEEK = { fields: [ 'period', 'views' ], data: [ [ '2026-12-01', 0 ] ] };
 
 const renderCards = ( props = {} ) =>
 	render(
@@ -30,14 +32,31 @@ describe( 'StatsCards detailed stats link', () => {
 		);
 	} );
 
-	// Without a label the link is named by its content: the empty-state copy or the axis ticks.
-	it( 'names the chart link by its destination', () => {
+	// The chart wraps its own focusable element, so it can't be a link; the heading is the route.
+	it( 'leaves the heading as the only link and the metric cards outside a list', () => {
 		renderCards();
 
-		expect( screen.getByRole( 'link', { name: 'View detailed stats' } ) ).toHaveAttribute(
-			'href',
-			HREF
-		);
+		expect( screen.getAllByRole( 'link' ) ).toHaveLength( 1 );
+		expect( screen.queryByRole( 'list' ) ).not.toBeInTheDocument();
+		expect( screen.getAllByRole( 'button', { pressed: false } ) ).toHaveLength( 3 );
+	} );
+
+	it.each( [
+		[ 'a click', 'click', {}, [ HREF, '_self' ] ],
+		[ 'a Cmd-click', 'click', { metaKey: true }, [ HREF, '_blank', 'noopener' ] ],
+		[ 'a middle click', 'auxclick', { button: 1 }, [ HREF, '_blank', 'noopener' ] ],
+	] )( 'follows %s on the chart like a link would', ( _, type, init, openArgs ) => {
+		const onDetailedStatsClick = jest.fn();
+		const open = jest.spyOn( window, 'open' ).mockReturnValue( null );
+		renderCards( { onDetailedStatsClick, chartData: EMPTY_WEEK } );
+
+		const chart = screen.getByText( 'No data in this period' );
+		fireEvent( chart, new MouseEvent( type, { bubbles: true, ...init } ) );
+
+		const opened = [ ...open.mock.calls ];
+		open.mockRestore();
+		expect( onDetailedStatsClick ).toHaveBeenCalledTimes( 1 );
+		expect( opened ).toEqual( [ openArgs ] );
 	} );
 
 	// The card is inside a "slim" ProductCard, which renders no action buttons, so these
