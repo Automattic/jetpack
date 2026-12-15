@@ -1467,6 +1467,10 @@ class Main_Features {
 	 * @return bool
 	 */
 	private static function has_ai_hub() {
+		if ( ! method_exists( '\\Jetpack', 'is_connection_ready' ) || ! \Jetpack::is_connection_ready() ) {
+			return false;
+		}
+
 		if ( ( new Host() )->is_wpcom_simple() ) {
 			// Simple loads the page through its optional mu-plugin integration.
 			return class_exists( 'Jetpack_AI_Page', false );
@@ -1540,6 +1544,11 @@ class Main_Features {
 			// Protect's normal destination depends on ownership, which is unknown offline.
 			if ( $local && 'protect' === ( $definition['product'] ?? '' ) ) {
 				return Products\Protect::has_protect_page() ? admin_url( 'admin.php?page=jetpack-protect' ) : '';
+			}
+
+			// The AI product may still link to the Hub when the host prevents page registration.
+			if ( 'jetpack-ai' === ( $definition['product'] ?? '' ) ) {
+				return $local ? '' : admin_url( 'admin.php?page=my-jetpack#/jetpack-ai' );
 			}
 
 			$url = (string) $product_class::get_manage_url();

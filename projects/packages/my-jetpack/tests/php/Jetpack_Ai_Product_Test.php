@@ -308,6 +308,38 @@ class Jetpack_Ai_Product_Test extends TestCase {
 	}
 
 	/**
+	 * @dataProvider connection_not_ready_sites
+	 * @param bool $atomic Whether the site is on Atomic.
+	 */
+	#[DataProvider( 'connection_not_ready_sites' )]
+	public function test_features_skip_the_hub_when_the_connection_is_not_ready( $atomic ) {
+		if ( $atomic ) {
+			$this->set_atomic_site();
+		}
+		activate_plugins( 'jetpack/jetpack.php' );
+		$this->connect_site_and_owner();
+		add_filter( 'jetpack_is_connection_ready', '__return_false' );
+		try {
+			$card = array_column( Main_Features::get_features(), null, 'slug' )['jetpack-ai'];
+			$this->assertSame( admin_url( 'admin.php?page=my-jetpack#/jetpack-ai' ), $card['manage_url'] );
+			$this->assertStringNotContainsString( 'MCP', $card['search_terms'] );
+			$this->assertStringNotContainsString( 'MCP', $card['description'] );
+		} finally {
+			remove_filter( 'jetpack_is_connection_ready', '__return_false' );
+		}
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function connection_not_ready_sites() {
+		return array(
+			'Atomic'      => array( true ),
+			'self-hosted' => array( false ),
+		);
+	}
+
+	/**
 	 * WordPress.com Simple keeps the existing My Jetpack card action even for
 	 * internal requests.
 	 */
