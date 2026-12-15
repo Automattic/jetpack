@@ -27,6 +27,7 @@ import useBundleOffer from '../../data/products/use-bundle-offer';
 import useProduct from '../../data/products/use-product';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import { tierPricePerMonth } from '../../data/utils/prepare-product-data';
+import useAdminShellScreenReturn from '../../hooks/use-admin-shell-screen-return';
 import useAnalytics from '../../hooks/use-analytics';
 import { useGoBack } from '../../hooks/use-go-back';
 import { useInterstitialsState } from '../../hooks/use-interstitials-state';
@@ -154,9 +155,11 @@ export default function PricingInterstitial( { slug } ) {
 		return bundleDetail?.pricingForUi;
 	}, [ bundleDetail?.pricingForUi ] );
 
-	useEffect( () => {
+	const recordView = useCallback( () => {
 		recordEvent( 'jetpack_myjetpack_product_interstitial_view', { product: slug } );
 	}, [ recordEvent, slug ] );
+	useEffect( recordView, [ recordView ] );
+	useAdminShellScreenReturn( recordView );
 
 	// Reset loading button when activation completes or site registration completes
 	useEffect( () => {

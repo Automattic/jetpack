@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.2] - 2026-12-11
+### Changed
+- Update dependencies. [#56025]
+
+### Fixed
+- Podcast Episode block: Keep episode text and links readable on dark themes. [#55690]
+
 ## [2.3.1] - 2026-12-09
 ### Fixed
 - Feed: Leave episodes restricted to subscribers or paywalled out of the podcast feed.
@@ -371,6 +378,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboard: Replace the wp-build placeholder with page chrome and tab navigation. [#48559]
 - Dashboard: Slim down wp-build wiring to the Backup pattern. [#48600]
 
+[2.3.2]: https://github.com/Automattic/jetpack-podcast/compare/v2.3.1...v2.3.2
 [2.3.1]: https://github.com/Automattic/jetpack-podcast/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/Automattic/jetpack-podcast/compare/v2.2.9...v2.3.0
 [2.2.9]: https://github.com/Automattic/jetpack-podcast/compare/v2.2.8...v2.2.9

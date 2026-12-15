@@ -9,7 +9,12 @@ import { VIDEOPRESS_ADMIN_PAGE } from '../utils/constants';
 const UPGRADE_CLICK_EVENT = 'jetpack_videopress_upgrade_trigger_link_click';
 
 export type UpgradeLocation =
-	'overview' | 'library_at_limit' | 'settings_at_limit' | 'upload_limit' | 'pricing_upsell';
+	| 'overview'
+	| 'library_at_limit'
+	| 'settings_at_limit'
+	| 'upload_limit'
+	| 'pricing_upsell'
+	| 'video_privacy';
 
 /**
  * Record an upgrade action without changing its checkout workflow.

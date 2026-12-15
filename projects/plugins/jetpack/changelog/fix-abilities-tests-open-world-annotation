@@ -1,0 +1,4 @@
+Significance: patch
+Type: other
+Comment: Tests: Compare only the ability annotations Jetpack sets, so a new core annotation does not fail them.
+

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { LOCATION_EVENTS } from '../../../../../../_inc/runtime-contract';
+import { isBoostPage, LOCATION_EVENTS } from '../../../../../../_inc/runtime-contract';
 import { resolveRoute } from './routes';
 import type { ModernRoute } from './routes';
 
@@ -24,6 +24,9 @@ export function useModernRoute(): ModernRoute {
 
 	useEffect( () => {
 		const onLocationChange = () => {
+			if ( ! isBoostPage() ) {
+				return;
+			}
 			const { route: next, normalizedUrl } = resolveRoute();
 
 			if ( normalizedUrl ) {

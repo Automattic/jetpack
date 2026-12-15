@@ -447,6 +447,14 @@ class Podcast_Episode_Block {
 		$alternate_enclosures = isset( $attributes['alternateEnclosures'] ) && is_array( $attributes['alternateEnclosures'] ) ? $attributes['alternateEnclosures'] : array();
 
 		// Drop incomplete rows up front so an all-empty list doesn't enqueue the seek script or emit a bare <ul>.
+		$people               = array_values(
+			array_filter(
+				$people,
+				static function ( $person ) {
+					return is_array( $person ) && isset( $person['name'] ) && is_string( $person['name'] ) && '' !== trim( $person['name'] );
+				}
+			)
+		);
 		$soundbites           = array_values(
 			array_filter(
 				$soundbites,
@@ -744,10 +752,7 @@ class Podcast_Episode_Block {
 						<ul class="jetpack-podcast-episode__people">
 							<?php
 							foreach ( $people as $person ) :
-								if ( ! is_array( $person ) || empty( $person['name'] ) ) {
-									continue;
-								}
-								$person_name = (string) $person['name'];
+								$person_name = $person['name'];
 								$person_role = isset( $person['role'] ) ? (string) $person['role'] : '';
 								$person_href = isset( $person['href'] ) ? esc_url_raw( $person['href'] ) : '';
 								$person_img  = isset( $person['img'] ) ? esc_url_raw( $person['img'] ) : '';
