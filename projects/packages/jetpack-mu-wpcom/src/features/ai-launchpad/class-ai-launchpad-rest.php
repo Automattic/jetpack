@@ -261,8 +261,7 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 	 * WordPress.com only writes `launch-status` for a site created private or coming soon, as `unlaunched`, and flips
 	 * it to `launched` at launch. A public site without it never had anything to launch.
 	 *
-	 * Limited to sites from `LAUNCHED_AT_CREATION_MIN_BLOG_ID`, so the launch task of an older site doesn't flip to
-	 * done (and report a completion) on deploy.
+	 * Limited to sites from `LAUNCHED_AT_CREATION_MIN_BLOG_ID`.
 	 *
 	 * @return bool
 	 */
