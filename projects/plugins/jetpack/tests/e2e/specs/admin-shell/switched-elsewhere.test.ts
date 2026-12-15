@@ -3,11 +3,13 @@ import {
 	installShellProbe,
 	menuLink,
 	openMember,
+	switchModule,
 	switchTo,
 } from '../../helpers/admin-shell-helper';
 
 const MJ = 'my-jetpack';
 const SEARCH = 'jetpack-search';
+const FORMS = 'jetpack-forms-responses-wp-admin';
 
 /**
  * Read or write Search's settings from the signed-in session.
@@ -67,6 +69,36 @@ test.describe(
 
 			await switchTo( page, MJ );
 			await expect( searchSwitch( page ) ).not.toBeChecked();
+		} );
+	}
+);
+
+test.describe(
+	'Admin shell: My Jetpack after a feature is switched off elsewhere',
+	{ tag: '@alone' },
+	() => {
+		const podcastSwitch = ( page: Page ) =>
+			page.getByRole( 'switch', { name: 'Toggle Podcast module' } );
+
+		test.beforeEach( async ( { page } ) => {
+			await installShellProbe( page );
+		} );
+
+		test.afterEach( async ( { page } ) => {
+			await switchModule( page, 'podcast', true );
+		} );
+
+		test( 'shows Podcast off once it is turned off while another dashboard is shown', async ( {
+			page,
+		} ) => {
+			await openMember( page, MJ, '&p=%2Ffeatures' );
+			await expect( podcastSwitch( page ) ).toBeChecked();
+
+			await switchTo( page, FORMS );
+			await switchModule( page, 'podcast', false );
+
+			await switchTo( page, MJ );
+			await expect( podcastSwitch( page ) ).not.toBeChecked();
 		} );
 	}
 );
