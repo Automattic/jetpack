@@ -5,7 +5,7 @@ import analytics from '@automattic/jetpack-analytics';
 import CheckboxCard, { CheckboxCardGrid } from '@automattic/jetpack-components/checkbox-card';
 import { getAdminUrl, getSiteType, isSimpleSite, isWoASite } from '@automattic/jetpack-script-data';
 import { ToggleControl } from '@wordpress/components';
-import { useCallback, useState } from '@wordpress/element';
+import { useCallback, useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Button, Card, Fieldset, Link, Stack, Text } from '@wordpress/ui';
 import { addQueryArgs } from '@wordpress/url';
@@ -139,6 +139,26 @@ export function SubscriptionsSection( {
 	const editingRulesValue = editingRules
 		? data[ RULES_SETTING_BY_PLACEMENT[ editingRules ] ]
 		: undefined;
+	const rulesDialogReady = !! editingRulesValue && !! ruleTaxonomies;
+	const trackedForm = rulesDialogReady ? editingRules : null;
+
+	useEffect( () => {
+		if ( trackedForm ) {
+			analytics.tracks.recordEvent( 'jetpack_newsletter_form_rules_open', {
+				site_type: siteType,
+				form: trackedForm,
+			} );
+		}
+	}, [ siteType, trackedForm ] );
+
+	const handleRulesUpgradeClick = useCallback( () => {
+		if ( trackedForm ) {
+			analytics.tracks.recordEvent( 'jetpack_newsletter_form_rules_upgrade_click', {
+				site_type: siteType,
+				form: trackedForm,
+			} );
+		}
+	}, [ siteType, trackedForm ] );
 
 	// Translation strings for save button.
 	const savingText = __( 'Saving…', 'jetpack-newsletter' );
@@ -495,7 +515,7 @@ export function SubscriptionsSection( {
 						{ saveText }
 					</Button>
 				</div>
-				{ editingRules && editingRulesValue && ruleTaxonomies && (
+				{ editingRules && rulesDialogReady && (
 					<PlacementRulesDialog
 						key={ editingRules }
 						placement={ editingRules }
@@ -503,6 +523,7 @@ export function SubscriptionsSection( {
 						taxonomies={ ruleTaxonomies }
 						onSave={ saveRules }
 						onClose={ closeRules }
+						onUpgradeClick={ handleRulesUpgradeClick }
 						readOnly={ rulesReadOnly }
 					/>
 				) }
