@@ -258,6 +258,7 @@ export function guessTimezone(): string | null {
 /**
  * No-op `debug` factory.
  *
+ * @param _namespace - Ignored namespace.
  * @return Logger that does nothing.
  */
 /* eslint-disable @typescript-eslint/no-unused-vars -- No-ops keep the signatures they stand in for. */
