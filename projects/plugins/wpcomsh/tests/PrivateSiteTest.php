@@ -297,7 +297,7 @@ class PrivateSiteTest extends WP_UnitTestCase {
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider( 'provide_upload_requests' )]
 	public function test_logged_out_visitors_can_only_load_the_site_icon( $file, $expected ) {
-		$icon_id = self::factory()->attachment->create_object( '2026/12/cropped-logo.png' );
+		$icon_id = self::factory()->attachment->create_object( array( 'file' => '2026/12/cropped-logo.png' ) );
 		update_option( 'site_icon', $icon_id );
 
 		$data = apply_filters(
