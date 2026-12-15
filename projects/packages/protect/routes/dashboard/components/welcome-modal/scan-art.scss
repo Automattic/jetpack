@@ -1,3 +1,4 @@
+// Jetpack green, as SafeShield draws it; the design system has no token for it.
 $green: #069e08;
 $edge: rgba(6, 158, 8, 0.35);
 $trail: rgba(6, 158, 8, 0);
@@ -45,7 +46,7 @@ $trail: rgba(6, 158, 8, 0);
 		block-size: 36px;
 		margin: -18px;
 		border-radius: 50%;
-		background: #fff;
+		background: var(--wpds-color-background-surface-neutral-strong);
 		box-shadow: 0 4px 12px rgba(0, 48, 16, 0.12);
 		transform:
 			rotate(var(--jp-protect-angle)) translate(80px)
@@ -64,16 +65,16 @@ $trail: rgba(6, 158, 8, 0);
 		block-size: 18px;
 		border-radius: 50%;
 		background: $green;
-		box-shadow: 0 0 0 2px #fff;
+		box-shadow: 0 0 0 2px var(--wpds-color-background-surface-neutral-strong);
 
 		// The icon draws in currentColor, so this is what makes the tick white.
 		color: #fff;
 		animation:
-			jp-protect-scan-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)
-			calc(0.45s + var(--jp-protect-delay)) 1 both;
+			jp-protect-scan-pop var(--wpds-motion-duration-xl)
+			cubic-bezier(0.34, 1.56, 0.64, 1) calc(0.45s + var(--jp-protect-delay)) 1 both;
 	}
 
-	@media (prefers-reduced-motion: reduce) {
+	@media ( prefers-reduced-motion: reduce ) {
 
 		&__sweep {
 			display: none;
