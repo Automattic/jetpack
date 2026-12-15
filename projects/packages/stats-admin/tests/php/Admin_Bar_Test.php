@@ -131,6 +131,7 @@ class Admin_Bar_Test extends Stats_TestCase {
 
 	public function test_chart_link_follows_the_stats_url_filter() {
 		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
+		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_false' );
 		$this->point_dashboard_view_at_new_stats();
 
 		$node = $this->render_chart_node();
@@ -141,6 +142,7 @@ class Admin_Bar_Test extends Stats_TestCase {
 
 	public function test_hours_chart_gives_clients_that_cannot_show_its_image_a_text_label_and_no_seven_day_data() {
 		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
+		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_false' );
 
 		$node = $this->render_chart_node();
 
@@ -239,6 +241,7 @@ class Admin_Bar_Test extends Stats_TestCase {
 		$config = (array) json_decode( substr( $inline, strlen( 'window.jetpackStatsAdminBar = ' ), -1 ), true );
 
 		$this->assertSame( $expected, $config['visits'] ?? null );
+		$this->assertSame( null === $expected ? null : get_current_blog_id(), $config['blogId'] ?? null );
 		$this->assertArrayNotHasKey( 'restUrl', $config );
 	}
 
@@ -391,6 +394,7 @@ class Admin_Bar_Test extends Stats_TestCase {
 		$this->assertMatchesRegularExpression( '/^window\.jetpackStatsAdminBar = (\{.*\});$/', $inline );
 		$config = (array) json_decode( substr( $inline, strlen( 'window.jetpackStatsAdminBar = ' ), -1 ), true );
 		$this->assertArrayNotHasKey( 'visits', $config );
+		$this->assertSame( 999, $config['blogId'] );
 		$this->assertSame( wp_create_nonce( 'wp_rest' ), $config['nonce'] );
 		$this->assertSame(
 			rest_url( 'jetpack/v4/stats-app/sites/999/stats/visits' ),
@@ -415,6 +419,7 @@ class Admin_Bar_Test extends Stats_TestCase {
 
 	public function test_chart_styles_added_to_admin_bar_stylesheet_for_user_who_can_view_stats() {
 		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
+		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_false' );
 
 		$this->assertStringContainsString( '#wp-admin-bar-stats', $this->admin_bar_inline_styles() );
 	}

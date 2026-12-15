@@ -1,5 +1,9 @@
+import { addFilter, hasFilter, removeFilter } from '@wordpress/hooks';
 import { expect, within } from 'storybook/test';
+import { bookingsMetric } from '../../../packages/store-performance-bookings/src/bookings-metric';
+import { STORE_PERFORMANCE_METRICS_FILTER } from '../../../src/store-performance/metric';
 import {
+	AppDashboardWithWidget as AppDashboardWithWidgetStory,
 	createStoryWidgetType,
 	DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
 	forceWooReportStates,
@@ -8,6 +12,8 @@ import {
 	WidgetDashboardWithWidget as WidgetDashboardWithWidgetStory,
 	widgetDashboardWithWidgetArgTypes,
 	withinWidgetCanvas,
+	withMockedSite,
+	withRealToday,
 	withWidgetCanvas,
 	WOO_REPORT_PATHS,
 	type WidgetDashboardWithWidgetControls,
@@ -31,11 +37,16 @@ const STORE_PERFORMANCE_REPORT_PATHS = [
 	WOO_REPORT_PATHS.sessionsByDate,
 ];
 
+const STORY_PLUGIN_NAMESPACE = 'storybook/store-performance-bookings';
+
+const addBookingsMetric = ( metrics: unknown[] ) => [ ...metrics, bookingsMetric() ];
+
 const storyWidgetType = createStoryWidgetType( widgetManifest, widgetDefinition );
 
 interface StorePerformanceStoryControls {
 	withComparison: boolean;
 	chartType: 'line' | 'bar';
+	days?: number;
 }
 
 interface StorePerformanceDashboardStoryProps
@@ -51,7 +62,28 @@ const storyControlArgTypes = {
 		options: [ 'line', 'bar' ],
 		description: 'How the selected metric is drawn.',
 	},
+	days: {
+		control: 'inline-radio',
+		options: [ 30, 90 ],
+		description: 'How many days the report params ask for.',
+	},
 } as const;
+
+/**
+ * Story `beforeEach` that offers the Bookings metric as a plugin does, on the widget's metrics
+ * filter. A control or toolbar change runs it again, hence the guard.
+ *
+ * @return Cleanup removing the filter.
+ */
+function withBookingsMetric() {
+	if ( ! hasFilter( STORE_PERFORMANCE_METRICS_FILTER, STORY_PLUGIN_NAMESPACE ) ) {
+		addFilter( STORE_PERFORMANCE_METRICS_FILTER, STORY_PLUGIN_NAMESPACE, addBookingsMetric );
+	}
+
+	return () => {
+		removeFilter( STORE_PERFORMANCE_METRICS_FILTER, STORY_PLUGIN_NAMESPACE );
+	};
+}
 
 /**
  * Renders the widget close-up with the story controls as its attributes.
@@ -59,15 +91,17 @@ const storyControlArgTypes = {
  * @param controls                - The story controls.
  * @param controls.withComparison - Whether the report params carry a comparison window.
  * @param controls.chartType      - How the selected metric is drawn.
+ * @param controls.days           - How many days the report params ask for.
  * @return The widget.
  */
 function renderStorePerformanceWidget( {
 	withComparison,
 	chartType,
+	days,
 }: StorePerformanceStoryControls ) {
 	return (
 		<StorePerformanceRender
-			attributes={ { reportParams: storyReportParams( { withComparison } ), chartType } }
+			attributes={ { reportParams: storyReportParams( { withComparison, days } ), chartType } }
 		/>
 	);
 }
@@ -78,11 +112,13 @@ function renderStorePerformanceWidget( {
  * @param props                - The dashboard controls plus the story controls.
  * @param props.withComparison - Whether the report params carry a comparison window.
  * @param props.chartType      - How the selected metric is drawn.
+ * @param props.days           - How many days the report params ask for.
  * @return The dashboard.
  */
 function StorePerformanceDashboardStory( {
 	withComparison,
 	chartType,
+	days,
 	...dashboardArgs
 }: StorePerformanceDashboardStoryProps ) {
 	return (
@@ -91,7 +127,7 @@ function StorePerformanceDashboardStory( {
 			widgetType={ storyWidgetType }
 			renderModule={ STORE_PERFORMANCE_RENDER_MODULE }
 			renderComponent={ StorePerformanceRender as ComponentType< WidgetRenderProps< unknown > > }
-			attributes={ { reportParams: storyReportParams( { withComparison } ), chartType } }
+			attributes={ { reportParams: storyReportParams( { withComparison, days } ), chartType } }
 		/>
 	);
 }
@@ -99,8 +135,10 @@ function StorePerformanceDashboardStory( {
 const meta = {
 	title: 'Packages/WooCommerce Stats/Widgets/StorePerformance',
 	component: StorePerformanceRender,
-	tags: [ 'autodocs' ],
+	tags: [ 'autodocs', 'mocked-site' ],
+	args: { days: 30 },
 	argTypes: storyControlArgTypes,
+	beforeEach: withMockedSite,
 	parameters: {
 		docs: {
 			description: {
@@ -170,6 +208,14 @@ export const ErrorRetryable: Story = {
 	...forceWooReportStates( STORE_PERFORMANCE_REPORT_PATHS, 'error-retryable' ),
 };
 
+export const WithRegisteredMetric: Story = {
+	render: renderStorePerformanceWidget,
+	args: { withComparison: false, chartType: 'line' },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	beforeEach: withBookingsMetric,
+};
+
 export const WidgetDashboardWithWidget: DashboardStory = {
 	tags: [ 'widget-dashboard' ],
 	render: args => <StorePerformanceDashboardStory { ...args } />,
@@ -194,4 +240,26 @@ export const WidgetDashboardWithWidget: DashboardStory = {
 			'2.2%'
 		);
 	},
+};
+
+export const AppDashboard: StoryObj< Record< never, never > > = {
+	tags: [ 'widget-dashboard', '!autodocs' ],
+	render: () => (
+		<AppDashboardWithWidgetStory
+			widgetType={ storyWidgetType }
+			renderModule={ STORE_PERFORMANCE_RENDER_MODULE }
+			renderComponent={ StorePerformanceRender as ComponentType< WidgetRenderProps< unknown > > }
+			// The section and the default instance `Analytics_Dashboard` registers.
+			section={ {
+				id: 'woocommerce-analytics/woocommerce',
+				slug: 'woocommerce',
+				label: 'WooCommerce',
+				order: 5,
+			} }
+			placement={ { width: 'full', height: 2, order: 0 } }
+		/>
+	),
+	beforeEach: withRealToday,
+	// The canvas owns every control: the window, edit mode, and the widget's size and settings.
+	parameters: { layout: 'fullscreen', controls: { disable: true } },
 };
