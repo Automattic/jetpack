@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import WelcomeModal from '..';
 
@@ -42,12 +42,16 @@ describe( 'WelcomeModal', () => {
 	it( 'does not count the admin shell closing it on a page switch as a dismissal', async () => {
 		render( <WelcomeModal /> );
 		// The shell's order: Escape to the page's dialogs, then page-hidden in the same task.
-		screen
-			.getByRole( 'dialog' )
-			.dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Escape', bubbles: true } ) );
-		window.dispatchEvent(
-			new CustomEvent( 'jetpack-admin-shell:page-hidden', { detail: { page: 'jetpack-protect' } } )
-		);
+		act( () => {
+			screen
+				.getByRole( 'dialog' )
+				.dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Escape', bubbles: true } ) );
+			window.dispatchEvent(
+				new CustomEvent( 'jetpack-admin-shell:page-hidden', {
+					detail: { page: 'jetpack-protect' },
+				} )
+			);
+		} );
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		expect( window.localStorage.getItem( SEEN_KEY ) ).toBeNull();
 	} );
