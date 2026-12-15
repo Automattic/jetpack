@@ -162,12 +162,15 @@ class Functions_Global_Test extends WP_UnitTestCase {
 	 * @return array
 	 */
 	public static function provide_feed_enclosure_gates() {
+		$audio = '<!-- wp:audio --><figure class="wp-block-audio"><audio controls src="https://example.com/episode.mp3"></audio></figure><!-- /wp:audio -->';
+		$paid  = '<!-- wp:premium-content/container --><div class="wp-block-premium-content-container">%s</div><!-- /wp:premium-content/container -->';
+
 		return array(
 			'public'                     => array( 'Body', 'everybody', true ),
 			'subscribers access'         => array( 'Body', 'subscribers', false ),
 			'paywall block'              => array( 'Teaser<!-- wp:jetpack/paywall /-->Body', 'everybody', false ),
-			'audio outside paid content' => array( '<!-- wp:audio --><figure class="wp-block-audio"><audio controls src="https://example.com/episode.mp3"></audio></figure><!-- /wp:audio --><!-- wp:premium-content/container --><div class="wp-block-premium-content-container"><!-- wp:paragraph --><p>Paid notes.</p><!-- /wp:paragraph --></div><!-- /wp:premium-content/container -->', 'everybody', true ),
-			'audio inside paid content'  => array( '<!-- wp:premium-content/container --><div class="wp-block-premium-content-container"><!-- wp:audio --><figure class="wp-block-audio"><audio controls src="https://example.com/episode.mp3"></audio></figure><!-- /wp:audio --></div><!-- /wp:premium-content/container -->', 'everybody', false ),
+			'audio outside paid content' => array( $audio . sprintf( $paid, '<!-- wp:paragraph --><p>Paid notes.</p><!-- /wp:paragraph -->' ), 'everybody', true ),
+			'audio inside paid content'  => array( sprintf( $paid, $audio ), 'everybody', false ),
 		);
 	}
 }
