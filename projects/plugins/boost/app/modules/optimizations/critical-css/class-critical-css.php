@@ -69,9 +69,11 @@ class Critical_CSS implements Feature, Changes_Output_After_Activation, Optimiza
 	}
 
 	public static function is_available() {
-		// A paid site keeps manual Critical CSS until Cloud CSS has a saved choice; after an upgrade, Boost's own page saves one.
+		// A site Boost first saw on the free plan keeps manual Critical CSS after an upgrade until Cloud CSS
+		// has a saved choice, which Boost's own page saves when it turns Cloud CSS on.
 		return true !== Premium_Features::has_feature( Premium_Features::CLOUD_CSS )
-			|| null === get_option( Status::get_option_name( Cloud_CSS::get_slug() ), null );
+			|| ( 'free' === get_option( Premium_Features::CLOUD_CSS_BASELINE_OPTION )
+				&& null === get_option( Status::get_option_name( Cloud_CSS::get_slug() ), null ) );
 	}
 
 	/**

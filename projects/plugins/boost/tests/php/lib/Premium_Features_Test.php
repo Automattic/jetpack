@@ -467,13 +467,33 @@ class Premium_Features_Test extends Base_TestCase {
 		$this->assertFalse( Critical_CSS::is_available() );
 	}
 
-	public function test_paid_site_with_cloud_css_saved_off_keeps_critical_css_unavailable() {
-		$this->options[ Status::get_option_name( 'cloud_css' ) ] = false;
-		Transient::set( Premium_Features::TRANSIENT_KEY, array( Premium_Features::CLOUD_CSS ), 3600 );
+	/**
+	 * @dataProvider provide_critical_css_availability
+	 * @param string[]  $cached       Cached plan features.
+	 * @param string    $baseline     Plan Boost first saw: 'free' or 'premium'.
+	 * @param bool|null $cloud_status Saved Cloud CSS status, or null for no saved choice.
+	 * @param bool      $available    Whether manual Critical CSS is available.
+	 */
+	#[DataProvider( 'provide_critical_css_availability' )]
+	public function test_critical_css_availability( $cached, $baseline, $cloud_status, $available ) {
+		Transient::set( Premium_Features::TRANSIENT_KEY, $cached, 3600 );
+		$this->options[ Premium_Features::CLOUD_CSS_BASELINE_OPTION ] = $baseline;
+		if ( null !== $cloud_status ) {
+			$this->options[ Status::get_option_name( 'cloud_css' ) ] = $cloud_status;
+		}
 
-		$this->assertFalse( Critical_CSS::is_available() );
+		$this->assertSame( $available, Critical_CSS::is_available() );
 	}
 
+	public static function provide_critical_css_availability() {
+		$paid = array( Premium_Features::CLOUD_CSS );
+		return array(
+			'upgraded from free, no Cloud CSS choice' => array( $paid, 'free', null, true ),
+			'first seen as paid'                      => array( $paid, 'premium', null, false ),
+			'Cloud CSS saved off'                     => array( $paid, 'free', false, false ),
+			'plan lapsed with Cloud CSS saved on'     => array( array(), 'free', true, true ),
+		);
+	}
 	/**
 	 * @dataProvider provide_guest_endpoint_refreshes
 	 * @param bool       $connected     Whether the site is connected.

@@ -525,7 +525,6 @@ class Admin_Test extends Base_TestCase {
 			$this->assertNotFalse( has_action( 'admin_enqueue_scripts', array( My_Jetpack_Initializer::class, 'enqueue_scripts' ) ) );
 			$data_sync = Data_Sync::get_instance( JETPACK_BOOST_DATASYNC_NAMESPACE );
 			$this->assertNotFalse( has_action( 'admin_enqueue_scripts', array( $data_sync, '_print_options_script_tag' ) ) );
-			// DataSync adds the page data at the default priority, so the plan refresh runs first, at priority 1.
 			$this->assertTrue( has_action( 'admin_enqueue_scripts', array( Premium_Features::class, 'refresh_if_contradicted' ), 1 ) );
 		} finally {
 			unlink( $build_file );

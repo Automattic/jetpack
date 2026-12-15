@@ -38,6 +38,10 @@ jest.mock( '$features/module/lib/stores', () => ( {
 jest.mock( '$lib/stores/premium-features', () => ( { usePremiumFeatures: () => [] } ) );
 jest.mock( 'jetpackConfig', () => ( { consumer_slug: 'jetpack-boost' } ), { virtual: true } );
 
+afterEach( () => {
+	jest.mocked( useSingleModuleState ).mockReturnValue( [ undefined, jest.fn() ] );
+} );
+
 test( 'routes the Critical CSS notice to the upgrade page without inline license redemption', () => {
 	Object.assign( globalThis, {
 		Jetpack_Boost: { site: { online: true, myJetpack: true, host: 'other' } },
@@ -85,5 +89,4 @@ test( 'hides the upgrade notice once the plan includes Cloud CSS', () => {
 	render( <div id={ MODERN_ROOT_ID } data-testid="dashboard-root" /> );
 	render( <CriticalCssModule />, { container: screen.getByTestId( 'dashboard-root' ) } );
 	expect( screen.queryByRole( 'link', { name: 'Upgrade now' } ) ).toBeNull();
-	jest.mocked( useSingleModuleState ).mockReturnValue( [ undefined, jest.fn() ] );
 } );
