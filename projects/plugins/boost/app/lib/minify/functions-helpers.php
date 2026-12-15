@@ -32,7 +32,7 @@ function jetpack_boost_minify_cache_buster() {
  * Get the cache buster for a list of files, so script bundles can get new URLs without
  * rebuilding stylesheet bundles.
  *
- * @since $$next-version$$
+ * @since 4.10.1
  *
  * @param string[] $paths File paths in list order. A list holds files of one type.
  *
@@ -74,7 +74,7 @@ function jetpack_boost_page_optimize_is_already_minified( $fullpath ) {
  * Re-minifying it saves almost nothing and the bundled minifier can break it. Lines of 500+
  * bytes must hold over half its bytes; source map comment lines are not counted.
  *
- * @since $$next-version$$
+ * @since 4.10.1
  *
  * @param string $js The script's content.
  *

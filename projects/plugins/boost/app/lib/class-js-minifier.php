@@ -14,7 +14,7 @@ use MatthiasMullie\Minify\JS;
  *
  * The parent deletes every `else;`, turning `let t=this.else;if(t){` into invalid JS.
  *
- * @since $$next-version$$
+ * @since 4.10.1
  */
 class Js_Minifier extends JS {
 
