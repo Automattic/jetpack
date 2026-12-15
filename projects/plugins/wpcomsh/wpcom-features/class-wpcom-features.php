@@ -50,8 +50,9 @@ class WPCOM_Features {
 	public const FEATURE_GATING_2026_CUTOFF_BLOG_ID = 256966305;
 
 	/**
-	 * Free sites registered before this day keep full Stats history; from this day on they get a
-	 * limited window. A far-future placeholder until the launch date is set.
+	 * Free sites registered before this day keep full Stats history. From this day on, free sites get
+	 * a limited window and self-hosted sites get the advanced modules. A far-future placeholder until
+	 * the launch date is set.
 	 */
 	public const STATS_FREE_LIMITS_CUTOFF_DATE = '2099-01-01';
 
@@ -572,6 +573,7 @@ class WPCOM_Features {
 	public const SPACE_UPGRADED_STORAGE            = 'space-upgraded-storage';
 	public const SSH                               = 'ssh';
 	public const STAGING_SITES                     = 'staging-sites';
+	public const STATS_ADVANCED_MODULES            = 'stats-advanced-modules';
 	public const STATS_BASIC_TEMP                  = 'stats-basic';
 	public const STATS_COMMERCIAL                  = 'stats-commercial';
 	public const STATS_FREE                        = 'stats-free';
@@ -1601,6 +1603,14 @@ class WPCOM_Features {
 				'before' => self::STATS_FREE_LIMITS_CUTOFF_DATE . ' -1 second',
 				self::JETPACK_ALL_SITES,
 				self::WPCOM_ALL_SITES,
+			),
+		),
+		// UTM, devices and regions/cities for self-hosted sites registered from the cutoff on, whatever
+		// their plan. Other sites keep reaching those modules through stats-paid / stats-commercial.
+		self::STATS_ADVANCED_MODULES            => array(
+			array(
+				'after' => self::STATS_FREE_LIMITS_CUTOFF_DATE,
+				self::JETPACK_ALL_SITES,
 			),
 		),
 		self::STUDIO_SYNC                       => array(
