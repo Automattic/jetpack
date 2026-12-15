@@ -499,7 +499,7 @@ function do_create_backport_PR {
 	yellow "Bringing over changelogs."
 
 	# Backport each released project's changelogs, skipping four-point package releases.
-	while read -r file; do
+	while read -r -u 3 file; do
 		dir=${file%/CHANGELOG.md}
 		# Note that `sed` reads to the end, as quitting early would SIGPIPE `git show`.
 		ver=$(git show "$RELEASE_BRANCH:$file" | sed -n -E -e 's/^## \[?([0-9.]+(-[a-zA-Z0-9.+-]*)?)\]? - .*$/\1/p' -e 'tq' -e 'd' -e ':q' -e 'n' -e 'bq')
@@ -514,8 +514,19 @@ function do_create_backport_PR {
 		if [[ -n "$change_files" ]]; then
 			git rm --ignore-unmatch --pathspec-from-file=- <<<"$change_files"
 		fi
-		git diff "$changelog_commit^" "$RELEASE_BRANCH" -- "$file" | git apply
-	done < <(git diff --name-only "$changelog_commit^" "$RELEASE_BRANCH" -- '*/CHANGELOG.md')
+		# Conflicts if trunk added sections since, e.g. an alpha above a point release.
+		if ! git diff "$changelog_commit^" "$RELEASE_BRANCH" -- "$file" | git apply -3; then
+			warn "Merge conflict in $file!"
+			echo "In another terminal, resolve it, keeping the newest version on top."
+			while
+				proceed_p "" "Continue?" Y || die 'Aborted while bringing over changelogs.'
+				[[ $(git diff --check HEAD -- "$file") =~ 'leftover conflict marker' ]]
+			do
+				warn "Conflict markers remain."
+			done
+			git add "$file"
+		fi
+	done 3< <(git diff --name-only "$changelog_commit^" "$RELEASE_BRANCH" -- '*/CHANGELOG.md')
 
 	readme="$BASE/projects/$PLUGIN/readme.txt"
 	if [[ $VERSION != *-* && -f $readme ]]; then
