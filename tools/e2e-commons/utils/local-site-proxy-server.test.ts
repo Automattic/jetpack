@@ -93,14 +93,19 @@ test( 'shutdown closes an open CONNECT tunnel without waiting for the client', a
 
 for ( const scheme of [ 'http', 'https' ] ) {
 	test( `Playwright preserves the public site URL for ${ scheme } POST requests`, async t => {
+		let received: unknown;
 		const site = http.createServer( async ( req, res ) => {
 			let body = '';
 			for await ( const chunk of req ) {
 				body += chunk;
 			}
-			res.end(
-				JSON.stringify( [ req.headers[ 'x-forwarded-proto' ], req.headers.host, req.url, body ] )
-			);
+			received = {
+				protocol: req.headers[ 'x-forwarded-proto' ],
+				host: req.headers.host,
+				url: req.url,
+				body,
+			};
+			res.end();
 		} );
 		const { port } = await startProxy( t, site );
 		const client = await playwrightRequest.newContext( {
@@ -109,14 +114,14 @@ for ( const scheme of [ 'http', 'https' ] ) {
 			timeout: 3000,
 		} );
 		t.after( () => client.dispose() );
-		const response = await client.post( `${ scheme }://site.test/wp-login.php?a=b`, {
+		await client.post( `${ scheme }://site.test/wp-login.php?a=b`, {
 			data: 'example',
 		} );
-		expect( await response.json() ).toStrictEqual( [
-			scheme,
-			'site.test',
-			'/wp-login.php?a=b',
-			'example',
-		] );
+		expect( received ).toStrictEqual( {
+			protocol: scheme,
+			host: 'site.test',
+			url: '/wp-login.php?a=b',
+			body: 'example',
+		} );
 	} );
 }
