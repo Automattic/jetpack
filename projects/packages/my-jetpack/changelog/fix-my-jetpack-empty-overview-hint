@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Overview: Show the inactive Stats card and a hint on turning features on when no feature has a card yet, and an error with a Reload button when features can't be loaded.

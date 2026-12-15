@@ -28,7 +28,7 @@ const useProductsByOwnership = () => {
 		unownedProducts: [],
 	} );
 
-	const { data, refetch, isLoading } = useFetchProductsByOwnership();
+	const { data, refetch, isLoading, isError } = useFetchProductsByOwnership();
 
 	useEffect( () => {
 		if ( ! isLoading && data ) {
@@ -41,6 +41,8 @@ const useProductsByOwnership = () => {
 		refetch,
 		data: productsOwnership,
 		isLoading,
+		// Only when nothing ever loaded: a failed refetch keeps the last list it got.
+		isError: isError && ! data,
 	};
 };
 

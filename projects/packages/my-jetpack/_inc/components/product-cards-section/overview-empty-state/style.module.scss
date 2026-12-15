@@ -1,0 +1,6 @@
+// The same centring and spacing as the Features tab's empty states.
+.empty-state {
+	margin-inline: auto;
+	max-inline-size: var(--wpds-dimension-surface-width-md);
+	padding-block: var(--wpds-dimension-padding-3xl);
+}

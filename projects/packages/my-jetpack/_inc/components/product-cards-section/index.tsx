@@ -11,6 +11,7 @@ import AntiSpamCard from './anti-spam-card';
 import BackupCard from './backup-card';
 import BoostCard from './boost-card';
 import CrmCard from './crm-card';
+import { OverviewEmptyHint, OverviewLoadError } from './overview-empty-state';
 import ProtectCard from './protect-card';
 import SearchCard from './search-card';
 import SocialCard from './social-card';
@@ -22,6 +23,7 @@ import type { FC, ReactNode } from 'react';
 type DisplayItemsProps = {
 	slugs: JetpackModule[];
 	isLoading: boolean;
+	isError: boolean;
 };
 
 type DisplayItemType = Record<
@@ -78,7 +80,7 @@ export const shouldShowCompactStatsCard = (
 	statsStatus !== undefined &&
 	! shouldShowFullStatsCard( showFullJetpackStatsCard, canUserViewStats, statsStatus );
 
-const DisplayItems: FC< DisplayItemsProps > = ( { slugs, isLoading } ) => {
+const DisplayItems: FC< DisplayItemsProps > = ( { slugs, isLoading, isError } ) => {
 	const { showFullJetpackStatsCard = false } = getMyJetpackWindowInitialState( 'myJetpackFlags' );
 	const loadingPlaceholders = Array.from( { length: 9 } );
 	const { userIsAdmin = false, canUserViewStats = false } = getMyJetpackWindowInitialState();
@@ -126,8 +128,18 @@ const DisplayItems: FC< DisplayItemsProps > = ( { slugs, isLoading } ) => {
 		return true;
 	} );
 
+	// Without the products list the page can't tell an empty site from a failed request, so it shows
+	// the error instead of the hint, alone: any card would refetch the failed list and loop back to loading.
+	if ( ! isLoading && isError ) {
+		return <OverviewLoadError />;
+	}
+
+	const hasGridCards = showCompactStatsCard || filteredSlugs.length > 0;
+	const showHint = ! isLoading && ! showFullStatsCard && filteredSlugs.length === 0;
+
 	return (
 		<>
+			{ showHint && <OverviewEmptyHint /> }
 			{ isLoading && (
 				<Col className={ styles.fullStatsCard }>
 					<LoadingBlock width="100%" height="350px" />
@@ -138,38 +150,40 @@ const DisplayItems: FC< DisplayItemsProps > = ( { slugs, isLoading } ) => {
 					<StatsSection />
 				</Col>
 			) }
-			<Container
-				className={ styles.cardlist }
-				tagName="ul"
-				fluid
-				horizontalSpacing={ 0 }
-				horizontalGap={ 3 }
-			>
-				{ isLoading ? (
-					loadingPlaceholders.map( ( _, index ) => (
-						<Col tagName="li" sm={ 4 } md={ 4 } lg={ 4 } key={ index }>
-							<LoadingBlock width="100%" height="200px" />
-						</Col>
-					) )
-				) : (
-					<>
-						{ showCompactStatsCard && (
-							<Col tagName="li" sm={ 4 } md={ 4 } lg={ 4 } key="stats">
-								<StatsCard admin={ isAdmin } />
+			{ ( isLoading || hasGridCards ) && (
+				<Container
+					className={ styles.cardlist }
+					tagName="ul"
+					fluid
+					horizontalSpacing={ 0 }
+					horizontalGap={ 3 }
+				>
+					{ isLoading ? (
+						loadingPlaceholders.map( ( _, index ) => (
+							<Col tagName="li" sm={ 4 } md={ 4 } lg={ 4 } key={ index }>
+								<LoadingBlock width="100%" height="200px" />
 							</Col>
-						) }
-						{ filteredSlugs.map( product => {
-							const Item = items[ product ];
-
-							return (
-								<Col tagName="li" sm={ 4 } md={ 4 } lg={ 4 } key={ product }>
-									<Item admin={ isAdmin } />
+						) )
+					) : (
+						<>
+							{ showCompactStatsCard && (
+								<Col tagName="li" sm={ 4 } md={ 4 } lg={ 4 } key="stats">
+									<StatsCard admin={ isAdmin } />
 								</Col>
-							);
-						} ) }
-					</>
-				) }
-			</Container>
+							) }
+							{ filteredSlugs.map( product => {
+								const Item = items[ product ];
+
+								return (
+									<Col tagName="li" sm={ 4 } md={ 4 } lg={ 4 } key={ product }>
+										<Item admin={ isAdmin } />
+									</Col>
+								);
+							} ) }
+						</>
+					) }
+				</Container>
+			) }
 		</>
 	);
 };
@@ -179,22 +193,18 @@ interface ProductCardsSectionProps {
 }
 
 const ProductCardsSection: FC< ProductCardsSectionProps > = ( { noticeMessage } ) => {
-	const { filteredOwnedProducts, isLoading } = useFilteredProducts();
+	const { filteredOwnedProducts, isLoading, isError } = useFilteredProducts();
 
 	return (
-		<>
-			{ ( isLoading || filteredOwnedProducts.length > 0 ) && (
-				<Container
-					horizontalSpacing={ 0 }
-					horizontalGap={ noticeMessage ? 3 : 6 }
-					className={ styles[ 'products-container' ] }
-				>
-					<Col>
-						<DisplayItems isLoading={ isLoading } slugs={ filteredOwnedProducts } />
-					</Col>
-				</Container>
-			) }
-		</>
+		<Container
+			horizontalSpacing={ 0 }
+			horizontalGap={ noticeMessage ? 3 : 6 }
+			className={ styles[ 'products-container' ] }
+		>
+			<Col>
+				<DisplayItems isLoading={ isLoading } isError={ isError } slugs={ filteredOwnedProducts } />
+			</Col>
+		</Container>
 	);
 };
 
