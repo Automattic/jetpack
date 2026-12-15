@@ -1429,7 +1429,7 @@ class Main_Features {
 				'needs_account'    => ! empty( $definition['needs_account'] ),
 			);
 			if ( 'jetpack-ai' === $slug && admin_url( 'admin.php?page=jetpack-ai' ) === $feature['manage_url'] ) {
-				$feature['search_terms'] = 'MCP';
+				$feature['search_terms'] = _x( 'MCP, Model Context Protocol, AI agents, Connectors, MCP access, ChatGPT, Claude', 'Comma-separated search keywords for Jetpack AI', 'jetpack-my-jetpack' );
 				$feature['description'] .= ' ' . __( 'Connect AI tools to your site via MCP.', 'jetpack-my-jetpack' );
 			}
 			// Only the catalog's own line follows pricing: a host may have replaced or removed it.
