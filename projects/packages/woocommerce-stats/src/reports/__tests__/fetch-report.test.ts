@@ -189,7 +189,7 @@ describe( 'fetchReport options', () => {
 		{ label: 'a core 503', thrown: wpError( 503, 'service_unavailable' ), retried: true },
 		{
 			label: 'a WordPress.com 503',
-			thrown: response( 503, async () => ( { error: 'woocommerce_analytics_tables_not_ready' } ) ),
+			thrown: wpError( 503, 'woocommerce_analytics_tables_not_ready' ),
 			retried: true,
 		},
 		{ label: 'a 422 with a bare body', thrown: response( 422, async () => [] ), retried: false },

@@ -122,8 +122,8 @@ async function parseJson( response: Response ): Promise< unknown > {
 /**
  * Turn a failed `Response` into the error to throw, with its HTTP status attached.
  *
- * WordPress.com errors pass through shaped `{ error, message }`, with no status in the
- * body, and the dashboard's retry and error handling read the status.
+ * A body that is not a REST error, such as an HTML page, has no status in it, and the
+ * dashboard's retry and error handling read the status.
  *
  * @param response     - The failed response.
  * @param wrapBareBody - Whether to wrap a body that is not an object, so it keeps the status too.
