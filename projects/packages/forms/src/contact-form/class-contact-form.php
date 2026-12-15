@@ -1767,6 +1767,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 				method='post'
 				class='" . esc_attr( $form_classes ) . "' $form_aria_label
 				data-wp-on--submit=\"actions.onFormSubmit\"
+				data-wp-init=\"callbacks.markFormReady\"
 				data-wp-on--reset=\"actions.onFormReset\"
 				data-wp-class--submission-success=\"context.submissionSuccess\"
 				data-wp-class--is-first-step=\"state.isFirstStep\"

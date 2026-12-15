@@ -156,10 +156,10 @@ function wpcom_shortcodereverse_getty( $content ) {
 
 			$shortcode = '[getty src="' . esc_attr( $ids ) . '"';
 			if ( ! empty( $width ) ) {
-				$shortcode .= ' width="' . esc_attr( $width ) . '"';
+				$shortcode .= ' width="' . ( (int) $width ) . '"'; // @phan-suppress-current-line PhanRedundantConditionInLoop -- Redundant cast to make phpcs happy.
 			}
 			if ( ! empty( $height ) ) {
-				$shortcode .= ' height="' . esc_attr( $height ) . '"';
+				$shortcode .= ' height="' . ( (int) $height ) . '"'; // @phan-suppress-current-line PhanRedundantConditionInLoop -- Redundant cast to make phpcs happy.
 			}
 
 			/*

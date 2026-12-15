@@ -17,6 +17,8 @@ use Automattic\Jetpack_Boost\Modules\Optimizations\Minify\Minify_JS;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Cache_Preload;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Page_Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WorDBless\BaseTestCase;
 
 // Include the main plugin file to load all functions and classes
@@ -89,6 +91,25 @@ class Jetpack_Boost_Test extends BaseTestCase {
 			'parents disabled' => array( false ),
 			'parents enabled'  => array( true ),
 		);
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_uninstall_cleans_up_without_activating_activity_log() {
+		update_site_option( 'jetpack_boost_404_tester_last_run', 123 );
+		update_option( 'jetpack_active_modules', array() );
+
+		$hook = 'uninstall_' . JETPACK_BOOST_PLUGIN_BASE;
+		add_action( $hook, get_option( 'uninstall_plugins' )[ JETPACK_BOOST_PLUGIN_BASE ] );
+		do_action( $hook );
+
+		$this->assertFalse( get_site_option( 'jetpack_boost_404_tester_last_run' ) );
+		$this->assertSame( array(), get_option( 'jetpack_active_modules' ) );
+		$this->assertSame( 0, did_action( 'pre_update_jetpack_option_activity_log_default_activated' ) );
 	}
 
 	/**

@@ -28,6 +28,7 @@ import {
 	DisconnectDialog,
 	DisconnectUserDialog,
 	getProtectedOwnerConfirmationCopy,
+	getRegistrationErrorCode,
 	getRegistrationErrorDisplay,
 	getTracksIdentity,
 	IdentityCrisis,
@@ -126,6 +127,7 @@ function useCardConnection() {
 		isOfflineMode,
 		blogId,
 		canTakeOwnerSlot,
+		canChangeOwner,
 		identityCrisis,
 	} = useSelect( select => {
 		const store = select( CONNECTION_STORE_ID );
@@ -138,6 +140,7 @@ function useCardConnection() {
 			blogId: store.getBlogId() || null,
 			// Optional: an older shared connection bundle has no such selector.
 			canTakeOwnerSlot: store.getCanTakeOwnerSlot?.(),
+			canChangeOwner: store.getCanChangeOwner?.(),
 			identityCrisis: store.getIdentityCrisis?.(),
 		};
 	}, [] );
@@ -159,6 +162,7 @@ function useCardConnection() {
 			...connection,
 			hasJetpackPlugin: includesJetpackPlugin( connection.connectedPlugins ),
 			canTakeOwnerSlot,
+			canChangeOwner: canChangeOwner ?? null,
 			// Checked as a function too: an older shared connection bundle has no such component.
 			useNewSafeModeScreen:
 				Boolean( identityCrisis?.useNewScreen ) && typeof IdentityCrisis === 'function',
@@ -179,6 +183,7 @@ function useCardConnection() {
 		isOfflineMode,
 		blogId,
 		canTakeOwnerSlot,
+		canChangeOwner,
 		identityCrisis,
 	] );
 }
@@ -240,7 +245,7 @@ async function apiRequest( endpoint, { method = 'GET', body = null, fallbackErro
 	try {
 		response = await window.fetch( apiRoot + endpoint, options );
 	} catch {
-		throw new Error( errorMessage );
+		throw Object.assign( new Error( errorMessage ), { name: 'FetchNetworkError' } );
 	}
 
 	if ( ! response.ok ) {
@@ -296,7 +301,9 @@ async function startConnectionFlow( siteRegistered ) {
 		);
 		const authorizeUrl = authData?.authorizeUrl || authData;
 		if ( typeof authorizeUrl !== 'string' || ! authorizeUrl ) {
-			throw new Error( 'No authorization URL received' );
+			throw Object.assign( new Error( 'No authorization URL received' ), {
+				name: 'missing_authorize_url',
+			} );
 		}
 		window.location.href = decorateAuthUrl( authorizeUrl );
 		return;
@@ -314,7 +321,9 @@ async function startConnectionFlow( siteRegistered ) {
 	} );
 
 	if ( ! result?.authorizeUrl ) {
-		throw new Error( 'No authorization URL received' );
+		throw Object.assign( new Error( 'No authorization URL received' ), {
+			name: 'missing_authorize_url',
+		} );
 	}
 
 	window.location.href = decorateAuthUrl( result.authorizeUrl );
@@ -1609,6 +1618,7 @@ function ExpandedDetails( {
 		isOwnerConnectionBroken,
 		isOfflineMode,
 		viewerConnectionType,
+		canChangeOwner,
 	} = useCardConnection();
 	const [ isDisconnectUserOpen, setIsDisconnectUserOpen ] = useState( false );
 	const [ showDetailsModal, setShowDetailsModal ] = useState( false );
@@ -1619,6 +1629,8 @@ function ExpandedDetails( {
 	const detailsLinkRef = useRef( null );
 	const transferOwnershipRef = useRef( null );
 	const transferredRef = useRef( false );
+	// The server decides; an older one sends no answer, so only the owner is offered it, as before.
+	const canOfferTransfer = Boolean( viewer ) && ( canChangeOwner ?? viewer.isOwner );
 	const confirmTriggerRef = useRef( null );
 	const disconnectAccountRef = useRef( null );
 
@@ -1659,7 +1671,7 @@ function ExpandedDetails( {
 									// The links right-align themselves; an alignment prop here would fight the mobile reset.
 									VStack,
 									{ spacing: 1 },
-									viewer.isOwner
+									canOfferTransfer
 										? createElement(
 												Button,
 												{
@@ -1821,10 +1833,12 @@ function ExpandedDetails( {
 						setIsDisconnectUserOpen( false );
 						focusWhenReady( disconnectAccountRef.current );
 					},
-					onTransferOwnership: () => {
-						setIsDisconnectUserOpen( false );
-						setIsTransferOpen( true );
-					},
+					onTransferOwnership: canOfferTransfer
+						? () => {
+								setIsDisconnectUserOpen( false );
+								setIsTransferOpen( true );
+							}
+						: undefined,
 				} )
 			: null,
 		isTransferOpen
@@ -1946,6 +1960,9 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 				)
 			);
 			setIsConnecting( false );
+			track( CONNECTION_EVENTS?.registrationError, {
+				error_code: getRegistrationErrorCode?.( err ) ?? 'unknown',
+			} );
 		}
 	};
 
