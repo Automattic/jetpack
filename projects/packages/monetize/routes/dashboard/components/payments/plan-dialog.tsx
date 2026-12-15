@@ -275,6 +275,16 @@ export default function PlanDialog( { plan, currencies, startAsTier = false, onC
 							onCheckedChange={ onTierChange }
 							disabled={ isEditing || isPending }
 						/>
+						{ ! isEditing && form.isTier && (
+							<Notice.Root intent="info">
+								<Notice.Description>
+									{ __(
+										'Saving this tier makes it live right away, and visitors will see it when they subscribe.',
+										'jetpack-monetize'
+									) }
+								</Notice.Description>
+							</Notice.Root>
+						) }
 						{ form.isTier && (
 							<TextareaControl
 								label={ __( 'What subscribers get at this tier', 'jetpack-monetize' ) }

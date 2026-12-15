@@ -19,11 +19,16 @@ const TIER: Plan = {
 	annual: product( { id: 2, type: 'tier', interval: '1 year', price: 50, tier: 1 } ),
 };
 
-const openDialog = ( plan: Plan | null ) => {
+const openDialog = ( plan: Plan | null, startAsTier?: boolean ) => {
 	const onClose = jest.fn();
 	render(
 		<QueryClientProvider client={ new QueryClient() }>
-			<PlanDialog plan={ plan } currencies={ CURRENCIES } onClose={ onClose } />
+			<PlanDialog
+				plan={ plan }
+				currencies={ CURRENCIES }
+				{ ...( startAsTier !== undefined && { startAsTier } ) }
+				onClose={ onClose }
+			/>
 		</QueryClientProvider>
 	);
 	return onClose;
@@ -84,4 +89,26 @@ describe( 'PlanDialog', () => {
 		expect( amount ).toHaveValue( null );
 		expect( screen.getByText( 'Enter a price of at least $0.50.' ) ).toBeVisible();
 	} );
+
+	it.each< [ string, Plan | null, boolean | undefined, boolean, boolean ] >( [
+		[ 'new payment plan', null, undefined, false, false ],
+		[ 'new payment plan toggled to tier', null, undefined, true, true ],
+		[ 'new tier opened directly', null, true, false, true ],
+		[ 'edited tier', TIER, undefined, false, false ],
+	] )(
+		'shows the live-on-save notice only when adding a newsletter tier (%s)',
+		async ( _name, plan, startAsTier, toggleTier, expectNotice ) => {
+			openDialog( plan, startAsTier );
+			if ( toggleTier ) {
+				await userEvent.click( screen.getByRole( 'switch', { name: 'Paid newsletter tier' } ) );
+			}
+
+			const notice = screen.queryByText( /live right away/i );
+			expect( notice?.textContent ?? null ).toBe(
+				expectNotice
+					? 'Saving this tier makes it live right away, and visitors will see it when they subscribe.'
+					: null
+			);
+		}
+	);
 } );
