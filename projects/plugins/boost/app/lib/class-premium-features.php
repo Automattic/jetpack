@@ -151,7 +151,8 @@ class Premium_Features {
 	/**
 	 * Whether the cached features match the site features My Jetpack fetches for the same page.
 	 *
-	 * A mismatch, or no answer from My Jetpack, means the cache needs a fresh fetch. My Jetpack keeps
+	 * On Boost's own page load, anything but a match means the cache needs a fresh fetch; the guest endpoint
+	 * uses is_cache_contradicted(), which is true only on a mismatch. My Jetpack keeps
 	 * its answer for 15 seconds, so a plan change can take that long to show.
 	 *
 	 * @since 4.10.0
@@ -159,14 +160,36 @@ class Premium_Features {
 	 * @return bool
 	 */
 	public static function is_cache_confirmed() {
+		return true === self::compare_cache_with_site_features();
+	}
+
+	/**
+	 * Whether My Jetpack answered with site features that differ from the cached ones.
+	 *
+	 * False when there is no cache, no connection or no answer from My Jetpack.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function is_cache_contradicted() {
+		return false === self::compare_cache_with_site_features();
+	}
+
+	/**
+	 * Compare the cached features with the site features My Jetpack fetches.
+	 *
+	 * @return bool|null True when they match, false when they differ, null when there is no cache, no connection or no answer from My Jetpack.
+	 */
+	private static function compare_cache_with_site_features() {
 		$cached = Transient::get( self::TRANSIENT_KEY, false );
 		if ( ! is_array( $cached ) || ! is_callable( array( Product::class, 'get_site_features_from_wpcom' ) ) || ! ( new Connection() )->is_connected() ) {
-			return false;
+			return null;
 		}
 
 		$site_features = Product::get_site_features_from_wpcom();
 		if ( ! is_array( $site_features ) || ! isset( $site_features['active'] ) || ! is_array( $site_features['active'] ) ) {
-			return false;
+			return null;
 		}
 
 		foreach ( array_unique( array_merge( self::ALL_FEATURES, $cached ) ) as $feature ) {

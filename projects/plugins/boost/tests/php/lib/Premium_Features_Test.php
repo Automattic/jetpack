@@ -34,14 +34,16 @@ class Premium_Features_Test extends Base_TestCase {
 	private $api_calls;
 	private $original_get;
 	private $site_features;
+	private $site_feature_lookups;
 
 	protected function set_up() {
 		parent::set_up();
-		$this->options       = array();
-		$this->api_calls     = 0;
-		$this->original_get  = $_GET;
-		$this->api_response  = array();
-		$this->site_features = null;
+		$this->options              = array();
+		$this->api_calls            = 0;
+		$this->original_get         = $_GET;
+		$this->api_response         = array();
+		$this->site_features        = null;
+		$this->site_feature_lookups = 0;
 		if ( ! defined( 'DAY_IN_SECONDS' ) ) {
 			define( 'DAY_IN_SECONDS', 86400 );
 		}
@@ -59,6 +61,7 @@ class Premium_Features_Test extends Base_TestCase {
 		\Patchwork\redefine(
 			Product::class . '::get_site_features_from_wpcom',
 			function () {
+				++$this->site_feature_lookups;
 				return $this->site_features;
 			}
 		);
@@ -460,6 +463,39 @@ class Premium_Features_Test extends Base_TestCase {
 
 		$this->dashboard_admin( true )->admin_init();
 		$this->assertTrue( ( new Status( 'cloud_css' ) )->get() );
+	}
+
+	/**
+	 * @dataProvider provide_guest_endpoint_refreshes
+	 * @param bool       $connected     Whether the site is connected.
+	 * @param array|null $site_features What My Jetpack reports for the site.
+	 * @param bool       $cleared       Whether the cached features are cleared.
+	 * @param int        $lookups       Expected My Jetpack lookups.
+	 */
+	#[DataProvider( 'provide_guest_endpoint_refreshes' )]
+	public function test_guest_endpoint_refresh_clears_cache_only_when_site_features_disagree( $connected, $site_features, $cleared, $lookups ) {
+		\Patchwork\redefine( Connection::class . '::is_connected', \Patchwork\always( $connected ) );
+		$this->site_features = $site_features;
+		$options             = $this->options;
+
+		( new Admin() )->refresh_premium_features();
+
+		$this->assertSame( $lookups, $this->site_feature_lookups );
+		if ( $cleared ) {
+			$this->assertFalse( Transient::get( Premium_Features::TRANSIENT_KEY, false ) );
+		} else {
+			$this->assertSame( $options, $this->options );
+		}
+	}
+
+	public static function provide_guest_endpoint_refreshes() {
+		$paid = array( 'active' => array( Premium_Features::CLOUD_CSS ) );
+		return array(
+			'plan changed'         => array( true, $paid, true, 1 ),
+			'same plan'            => array( true, array( 'active' => array() ), false, 1 ),
+			'site features failed' => array( true, null, false, 1 ),
+			'site disconnected'    => array( false, $paid, false, 0 ),
+		);
 	}
 
 	public function test_upgrade_cached_by_another_request_still_enables_cloud_css() {

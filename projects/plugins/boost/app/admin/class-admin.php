@@ -91,8 +91,8 @@ class Admin {
 	/**
 	 * Ready Boost's routes and page data while another dashboard's page is open, without the screen ID alias.
 	 *
-	 * Leaves admin_init()'s Cloud CSS activation to Boost's own page load. The plan refresh is hooked to admin_enqueue_scripts,
-	 * so the shell removes it on a host page and it runs only on the guest endpoint, which hovering over a menu link can also request.
+	 * Leaves admin_init()'s refetch of the premium features and its Cloud CSS activation to Boost's own page load.
+	 * Here, refresh_premium_features() clears the cached features only when My Jetpack reports different ones.
 	 *
 	 * @since 4.9.0
 	 *
@@ -106,8 +106,7 @@ class Admin {
 		}
 		$this->register_wp_build();
 
-		// On the host page the shell removes these again; the guest endpoint runs them.
-		// Without the refresh, a site that just bought a plan opens Boost on Getting Started.
+		// On the host page the shell removes these again; the guest endpoint, which a menu hover also requests, runs them.
 		add_action( 'admin_enqueue_scripts', array( $this, 'refresh_premium_features' ), 1 );
 		$this->add_enqueue_hooks();
 		// Boost's own page attaches the DataSync state when it renders the page body, which the guest endpoint doesn't print.
@@ -260,7 +259,11 @@ class Admin {
 	 * Enqueue scripts and styles for the admin page.
 	 */
 	public function admin_init() {
-		$cache_confirmed = $this->refresh_premium_features();
+		// Refetch the premium features unless the site features this page loads anyway still match them.
+		$cache_confirmed = Premium_Features::is_cache_confirmed();
+		if ( ! $cache_confirmed ) {
+			Premium_Features::clear_cache();
+		}
 		if ( current_user_can( 'manage_options' ) ) {
 			$already_activated = get_option( Premium_Features::CLOUD_CSS_ACTIVATED_OPTION );
 			Premium_Features::enable_cloud_css_after_upgrade( $cache_confirmed );
@@ -273,18 +276,18 @@ class Admin {
 	}
 
 	/**
-	 * Clear the cached premium features unless they match the site features My Jetpack reports, so the next check fetches them again.
+	 * Clear the cached premium features when My Jetpack reports different ones, so a site that just bought a plan opens Boost on its dashboard, not Getting Started.
+	 *
+	 * Unlike admin_init(), keeps the cache when the site isn't connected or My Jetpack gives no answer, so a failed lookup on a menu hover can't make a paid site look free.
 	 *
 	 * @since $$next-version$$
 	 *
-	 * @return bool Whether the cached features were confirmed and kept.
+	 * @return void
 	 */
 	public function refresh_premium_features() {
-		$cache_confirmed = Premium_Features::is_cache_confirmed();
-		if ( ! $cache_confirmed ) {
+		if ( Premium_Features::is_cache_contradicted() ) {
 			Premium_Features::clear_cache();
 		}
-		return $cache_confirmed;
 	}
 
 	/**
