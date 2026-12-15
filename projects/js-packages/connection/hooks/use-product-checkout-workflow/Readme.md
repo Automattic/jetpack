@@ -11,9 +11,9 @@ The hook expects a `props` object argument with the following specs:
 
 #### productSlug
 this is the WordPress.com product slug.
-For instance, for security bundle it's usually defined with `jetpack_security_t1_yearly`.
 #### redirectUrl
 The URL to redirect to after checkout.
+For instance, for security bundle it's usually defined with `jetpack_security_t1_yearly`.
 #### siteSuffix (optional)
 Site slug suffix to be used as part of Calypso URLs. As default, tt's defined by the [get_site_suffix()](../../../../packages/status/src/class-status.php#L327) backend helper.
 #### checkoutBackUrl (optional)
