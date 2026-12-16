@@ -49,8 +49,8 @@ class WPCOM_Features {
 	public const STICKER_STATS_AI_TAB_BETA = 'stats-ai-tab-beta';
 
 	/**
-	 * Sticker opting a site out of the AI tab in Jetpack Stats. Jetpack hides the tab when it sees
-	 * the feature this grants, whatever else turns the tab on.
+	 * Sticker opting a site out of the AI tab in Jetpack Stats. It withholds the stats-ai-tab
+	 * feature whatever else grants it.
 	 */
 	public const STICKER_STATS_AI_TAB_DISABLED = 'stats-ai-tab-disabled';
 
@@ -587,7 +587,6 @@ class WPCOM_Features {
 	public const STAGING_SITES                     = 'staging-sites';
 	public const STATS_ADVANCED_MODULES            = 'stats-advanced-modules';
 	public const STATS_AI_TAB                      = 'stats-ai-tab';
-	public const STATS_AI_TAB_OPT_OUT              = 'stats-ai-tab-opt-out';
 	public const STATS_BASIC_TEMP                  = 'stats-basic';
 	public const STATS_COMMERCIAL                  = 'stats-commercial';
 	public const STATS_FREE                        = 'stats-free';
@@ -1570,18 +1569,11 @@ class WPCOM_Features {
 			),
 			self::WPCOM_FLEX_CACHE_SITE_FREE_PLANS,
 		),
-		// Beta list for the AI tab in Jetpack Stats; VIP sites read it from /sites/%d. The sticker alone grants it, no plan does.
+		// Beta list for the AI tab in Jetpack Stats; VIP sites read it from /sites/%d. Only the stickers decide, no plan does.
 		self::STATS_AI_TAB                      => array(
 			array(
-				'required_sticker' => self::STICKER_STATS_AI_TAB_BETA,
-				self::JETPACK_ALL_SITES,
-				self::WPCOM_ALL_SITES,
-			),
-		),
-		// Opts a site out of the AI tab in Jetpack Stats. A feature of its own, since a sticker can grant a feature but not take one away.
-		self::STATS_AI_TAB_OPT_OUT              => array(
-			array(
-				'required_sticker' => self::STICKER_STATS_AI_TAB_DISABLED,
+				'required_sticker'    => self::STICKER_STATS_AI_TAB_BETA,
+				'sticker_not_present' => self::STICKER_STATS_AI_TAB_DISABLED,
 				self::JETPACK_ALL_SITES,
 				self::WPCOM_ALL_SITES,
 			),
