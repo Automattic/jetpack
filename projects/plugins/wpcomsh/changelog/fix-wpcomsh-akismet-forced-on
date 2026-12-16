@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+My Jetpack: Show Akismet as enabled by the host instead of offering a switch that turns itself back on.
