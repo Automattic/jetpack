@@ -68,6 +68,7 @@ class Table_Checksum_Usermeta extends Table_Checksum_Users {
 		$chunked_user_ids = array_chunk( $user_ids, 500 );
 
 		$checksum_entries = array();
+		$site_locale      = Sync\Functions::get_site_locale();
 
 		foreach ( $chunked_user_ids as $user_ids_chunk ) {
 			$user_objects = $this->get_user_objects_by_ids( $user_ids_chunk );
@@ -97,7 +98,7 @@ class Table_Checksum_Usermeta extends Table_Checksum_Users {
 						);
 					}
 					// Explicitly check that locale is not same as site locale.
-					if ( ! empty( $user_object->locale ) && get_locale() !== $user_object->locale ) {
+					if ( ! empty( $user_object->locale ) && $site_locale !== $user_object->locale ) {
 						$checksum_entry += crc32(
 							implode(
 								'#',

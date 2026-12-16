@@ -137,6 +137,23 @@ function register_block() {
 		)
 	);
 
+	if ( \Jetpack_Memberships_Paywall_Rules::is_enabled() ) {
+		register_post_meta(
+			'post',
+			META_NAME_FOR_POST_ACCESS_SET_BY_HAND,
+			array(
+				'show_in_rest'  => true,
+				'single'        => true,
+				'type'          => 'boolean',
+				/* translators: Keep the quoted values and meta keys in English. */
+				'description'   => __( 'True when the creator picked this post\'s _jetpack_newsletter_access and _jetpack_newsletter_tier_id by hand, so site-wide paywall rules do not apply to it. False or unset means a paywall rule that covers the post decides who can read it. Set it only for a choice the creator made for this post.', 'jetpack' ),
+				'auth_callback' => function () {
+					return wp_get_current_user()->has_cap( 'edit_posts' );
+				},
+			)
+		);
+	}
+
 	register_post_meta(
 		'post',
 		META_NAME_CONTAINS_PAYWALLED_CONTENT,
@@ -921,6 +938,8 @@ function render_for_website( $data, $classes, $styles ) {
 	$is_subscribed         = Jetpack_Memberships::is_current_user_subscribed();
 	$button_text           = get_submit_button_text( $data );
 	$show_subscriber_count = $data['show_subscribers_total'] && $data['subscribers_total'] && ! $is_subscribed;
+	$has_logged_in_email   = ! $is_subscribed && ! empty( $data['subscribe_email'] );
+	$submit_description_id = $form_id . '-submit-description';
 
 	ob_start();
 
@@ -968,22 +987,23 @@ function render_for_website( $data, $classes, $styles ) {
 								for="<?php echo esc_attr( $subscribe_field_id ); ?>"
 								class="screen-reader-text"
 							>
-								<?php echo esc_html( $data['subscribe_placeholder'] ); ?>
+								<?php echo esc_html__( 'Email address', 'jetpack' ); ?>
 							</label>
 							<?php
 							printf(
 								'<input
-									aria-required="true"
+									%1$s
 									type="email"
 									name="email"
 									autocomplete="email"
-									%1$s
-									style="%2$s"
-									placeholder="%3$s"
-									value="%4$s"
-									id="%5$s"
-									%6$s
+									%2$s
+									style="%3$s"
+									%4$s
+									value="%5$s"
+									id="%6$s"
+									%7$s
 								/>',
+								empty( $data['subscribe_email'] ) ? 'aria-required="true"' : '',
 								( ! empty( $classes['email_field'] )
 									? 'class="' . esc_attr( $classes['email_field'] ) . '"'
 									: ''
@@ -992,7 +1012,10 @@ function render_for_website( $data, $classes, $styles ) {
 									? esc_attr( $styles['email_field'] )
 									: 'width: 95%; padding: 1px 10px'
 								),
-								esc_attr( $data['subscribe_placeholder'] ),
+								( empty( $data['subscribe_email'] ) && '' !== (string) $data['subscribe_placeholder']
+									? 'placeholder="' . esc_attr( $data['subscribe_placeholder'] ) . '"'
+									: ''
+								),
 								esc_attr( $data['subscribe_email'] ),
 								esc_attr( $subscribe_field_id ),
 								( ! empty( $data['subscribe_email'] )
@@ -1037,10 +1060,24 @@ function render_for_website( $data, $classes, $styles ) {
 								<?php if ( ! empty( $styles['submit_button'] ) ) : ?>
 									style="<?php echo esc_attr( $styles['submit_button'] ); ?>"
 								<?php endif; ?>
+								<?php if ( $has_logged_in_email ) : ?>
+									aria-describedby="<?php echo esc_attr( $submit_description_id ); ?>"
+								<?php endif; ?>
 								name="jetpack_subscriptions_widget"
 							>
 								<?php echo sanitize_submit_text( $button_text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 							</button>
+							<?php if ( $has_logged_in_email ) : ?>
+								<span id="<?php echo esc_attr( $submit_description_id ); ?>" hidden>
+									<?php
+									printf(
+										/* translators: %s: logged-in user's email address. */
+										esc_html__( "You'll subscribe with %s, the email you're logged in with.", 'jetpack' ),
+										esc_html( $data['subscribe_email'] )
+									);
+									?>
+								</span>
+							<?php endif; ?>
 						</p>
 					</div>
 				</form>
@@ -1549,7 +1586,7 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 		}
 
 		$checked = array_merge( $checked, $post_ids );
-		_prime_post_caches( $post_ids, false, true );
+		_prime_post_caches( $post_ids, \Jetpack_Memberships_Paywall_Rules::is_enabled(), true );
 		$newly_hidden = array();
 		foreach ( $post_ids as $post_id ) {
 			if ( ! Jetpack_Memberships::user_can_view_post( $post_id ) ) {
