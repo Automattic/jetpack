@@ -9,6 +9,8 @@ import { date } from '@wordpress/date';
 // This import pulls @jetpack-premium-analytics/data into woo's Jest program, so a woo test
 // failure can originate in Premium Analytics source with nothing in this package to say so.
 import { resetForcedStateQueries } from '../../../../premium-analytics/packages/widgets-toolkit/src/stories/mocks/register-report-mocks';
+// The refusals the proxy answers: `Api_Proxy_Controller_Test` holds the proxy to this same file.
+import refusals from '../../../tests/fixtures/report-refusals.json';
 import { storyReportParams } from '../story-report-params';
 import {
 	buildBookingsByDateResponse,
@@ -153,6 +155,12 @@ const matchedOverrides = new Set< string >();
 const queryOf = ( requestPath: string ) =>
 	new URLSearchParams( requestPath.split( '?' )[ 1 ] ?? '' );
 
+// A copy per request: the report client marks the error it is handed.
+const refusalOf = ( code: keyof typeof refusals ) => ( {
+	...refusals[ code ],
+	data: { ...refusals[ code ].data },
+} );
+
 // Matched at the end of the path, so forcing `coupons/` leaves `coupons/by-date` alone.
 const requestsPath = ( requestPath: string, fragment: string ) =>
 	requestPath.split( '?' )[ 0 ].endsWith( fragment );
@@ -199,10 +207,12 @@ function planRefusal( requestPath: string ): object | undefined {
 		return undefined;
 	}
 
+	const refusal = refusalOf( 'jetpack_stats_requires_plan' );
+
 	return {
-		code: 'jetpack_stats_requires_plan',
+		...refusal,
 		message: `This store's plan covers the last ${ days } days of this report, from ${ earliestDate }.`,
-		data: { status: 403, feature: 'history', earliest_date: earliestDate },
+		data: { ...refusal.data, earliest_date: earliestDate },
 	};
 }
 
@@ -229,11 +239,7 @@ function forcedResponse( requestPath: string ): Promise< unknown > | undefined {
 			);
 		}
 		if ( state === 'needs-connection' ) {
-			return Promise.reject( {
-				code: 'needs_connection',
-				message: 'Connect this site to WordPress.com to see this report.',
-				data: { status: 503 },
-			} );
+			return Promise.reject( refusalOf( 'needs_connection' ) );
 		}
 		if ( state === 'error-retryable' ) {
 			return Promise.reject( {

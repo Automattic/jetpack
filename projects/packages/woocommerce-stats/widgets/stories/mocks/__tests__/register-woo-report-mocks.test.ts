@@ -23,6 +23,7 @@ import {
 	BOOKINGS_FILTER,
 	PHYSICAL_PRODUCTS_FILTER,
 } from '../../../../src/reports/utils/product-filters';
+import refusals from '../../../../tests/fixtures/report-refusals.json';
 import { storyReportParams } from '../../story-report-params';
 import {
 	forceWooReportState,
@@ -759,6 +760,12 @@ describe( 'setWooReportMockState', () => {
 		} );
 	} );
 
+	it( 'rejects with the refusal the proxy answers for `needs-connection`', async () => {
+		setWooReportMockState( 'orders/by-date', 'needs-connection' );
+
+		await expect( request( PRIMARY_ORDERS ) ).rejects.toEqual( refusals.needs_connection );
+	} );
+
 	it( 'resolves with no rows for `empty`', async () => {
 		setWooReportMockState( 'orders/by-date', 'empty' );
 
@@ -807,7 +814,10 @@ describe( 'setWooReportMockPlan', () => {
 
 		await expect( request( visitorsPath( COMPARISON_WINDOW ) ) ).rejects.toMatchObject( {
 			code: 'jetpack_stats_requires_plan',
-			data: { status: 403, earliest_date: PRIMARY_WINDOW.from.slice( 0, 10 ) },
+			data: {
+				...refusals.jetpack_stats_requires_plan.data,
+				earliest_date: PRIMARY_WINDOW.from.slice( 0, 10 ),
+			},
 		} );
 		await expect( request( visitorsPath( PRIMARY_WINDOW ) ) ).resolves.toHaveProperty( 'data' );
 		await expect( request( ordersPath( COMPARISON_WINDOW ) ) ).resolves.toHaveProperty( 'data' );
