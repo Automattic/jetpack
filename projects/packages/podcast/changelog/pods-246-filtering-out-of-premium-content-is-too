@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Feed: Keep episodes whose audio sits outside a Paid Content block.

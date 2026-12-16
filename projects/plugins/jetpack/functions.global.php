@@ -466,18 +466,21 @@ function jetpack_is_frontend() {
  * @return string
  */
 function jetpack_withhold_gated_feed_enclosure( $enclosure ) {
-	if (
-		'' === $enclosure
-		|| ! class_exists( \Automattic\Jetpack\SEO\Content_Gate::class )
-		|| ! \Automattic\Jetpack\SEO\Content_Gate::is_gated( get_post() )
-	) {
+	if ( '' === $enclosure || ! class_exists( \Automattic\Jetpack\SEO\Content_Gate::class ) ) {
 		return $enclosure;
 	}
 
-	return '';
+	if ( ! method_exists( \Automattic\Jetpack\SEO\Content_Gate::class, 'withholds_media' ) ) {
+		return \Automattic\Jetpack\SEO\Content_Gate::is_gated( get_post() ) ? '' : $enclosure;
+	}
+
+	$url = preg_match( '/\b(?:url|href)="([^"]*)"/i', $enclosure, $match ) ? html_entity_decode( $match[1], ENT_QUOTES ) : '';
+
+	return \Automattic\Jetpack\SEO\Content_Gate::withholds_media( get_post(), $url ) ? '' : $enclosure;
 }
-add_filter( 'rss_enclosure', 'jetpack_withhold_gated_feed_enclosure', PHP_INT_MAX );
-add_filter( 'atom_enclosure', 'jetpack_withhold_gated_feed_enclosure', PHP_INT_MAX );
+// Runs before other filters, as the podcast feed swaps the enclosure URL for a stats URL the post body doesn't hold.
+add_filter( 'rss_enclosure', 'jetpack_withhold_gated_feed_enclosure', PHP_INT_MIN );
+add_filter( 'atom_enclosure', 'jetpack_withhold_gated_feed_enclosure', PHP_INT_MIN );
 
 if ( ! function_exists( 'jetpack_mastodon_get_instance_list' ) ) {
 	/**
