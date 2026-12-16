@@ -30,13 +30,18 @@ class FatalErrorEmailTest extends WP_UnitTestCase {
 	 *
 	 * @param string $request_uri Request that crashed.
 	 * @param string $expected    Screen named in the email, or '' for none.
+	 * @param bool   $logged_in   Whether the request was logged in.
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider( 'provide_requests' )]
-	public function test_email_names_the_admin_screen_that_crashed( $request_uri, $expected ) {
+	public function test_email_names_the_admin_screen_that_crashed( $request_uri, $expected, $logged_in = true ) {
+		if ( $logged_in ) {
+			$_COOKIE[ LOGGED_IN_COOKIE ] = wp_generate_auth_cookie( self::factory()->user->create(), time() + HOUR_IN_SECONDS, 'logged_in' );
+		}
 		$_SERVER['REQUEST_URI'] = $request_uri;
 		parse_str( (string) wp_parse_url( $request_uri, PHP_URL_QUERY ), $_GET );
 
 		$message = wpcomsh_fatal_build_email_message( home_url( '/' ), '', null );
+		unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
 
 		preg_match( '#<code>(.*?)</code>#', $message, $matches );
 		$this->assertSame( $expected, $matches[1] ?? '' );
@@ -54,6 +59,8 @@ class FatalErrorEmailTest extends WP_UnitTestCase {
 			'plugin screen'       => array( '/wp-admin/admin.php?page=wc-settings&token=SECRET', '/wp-admin/admin.php?page=wc-settings' ),
 			'dashboard'           => array( '/wp-admin/', '/wp-admin' ),
 			'free text in path'   => array( '/wp-admin/edit.php/Some-text', '' ),
+			'encoded dot in path' => array( '/wp-admin/edit%2Ephp/Some-text/wp-admin', '' ),
+			'logged out'          => array( '/wp-admin/admin.php?page=example.com', '', false ),
 			'free text in page'   => array( '/wp-admin/admin.php?page=Call%20us%20now', '/wp-admin/admin.php' ),
 			'file path in page'   => array( '/wp-admin/admin.php?page=my-plugin/admin_page.php', '/wp-admin/admin.php?page=my-plugin/admin_page.php' ),
 			'admin-post.php'      => array( '/wp-admin/admin-post.php?page=x&token=SECRET', '' ),

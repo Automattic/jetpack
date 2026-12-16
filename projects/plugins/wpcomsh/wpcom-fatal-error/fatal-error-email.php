@@ -319,7 +319,7 @@ function wpcomsh_fatal_dashboard_url() {
  * The wp-admin screen that crashed, as a path plus its `page` value. The rest of the query string
  * is dropped because it can hold tokens, nonces and signatures.
  *
- * @return string Empty when the request was not for a wp-admin screen.
+ * @return string Empty when the request was logged out or not for a wp-admin screen.
  */
 function wpcomsh_fatal_admin_screen() {
 	$context = wpcomsh_fatal_request_context();
@@ -327,8 +327,13 @@ function wpcomsh_fatal_admin_screen() {
 		return '';
 	}
 
-	// A logged-out visitor can choose the URL, so free text must not reach the email.
-	if ( ! preg_match( '#^[^.]*/wp-admin(/[\w-]+\.php)?$#D', $context['path'] ) ) {
+	// A logged-out visitor can choose the URL, so their text must not reach the email.
+	if ( ! wpcomsh_fatal_current_user_id() ) {
+		return '';
+	}
+
+	$admin_path = rtrim( (string) wp_parse_url( admin_url(), PHP_URL_PATH ), '/' );
+	if ( ! preg_match( '#^' . preg_quote( $admin_path, '#' ) . '(/[\w-]+\.php)?$#D', $context['path'] ) ) {
 		return '';
 	}
 
