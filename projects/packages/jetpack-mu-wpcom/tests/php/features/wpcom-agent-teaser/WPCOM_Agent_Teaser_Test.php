@@ -10,6 +10,7 @@ use Automattic\Jetpack\Agents_Manager\Sidebar_Open_Preservation;
 use Automattic\Jetpack\Constants;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -29,10 +30,12 @@ require_once ABSPATH . 'wp-includes/class-wp-admin-bar.php';
  * ExPlat\assign_current_user(), and other features change behaviour once those exist.
  *
  * @covers \WPCOM_Agent_Teaser
+ * @covers ::wpcom_site_has_free_plan
  * @runTestsInSeparateProcesses
  * @preserveGlobalState disabled
  */
 #[CoversClass( WPCOM_Agent_Teaser::class )]
+#[CoversFunction( 'wpcom_site_has_free_plan' )]
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState( false )]
 class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
