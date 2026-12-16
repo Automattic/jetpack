@@ -986,6 +986,20 @@ class Contact_Form_Block_Test extends BaseTestCase {
 	}
 
 	/**
+	 * The email renderer skips its own block gap for blocks with a render_email_callback.
+	 */
+	public function test_render_email_keeps_the_email_block_gap() {
+		$parsed_block = array(
+			'attrs'       => array(),
+			'email_attrs' => array( 'margin-top' => '20px' ),
+		);
+
+		$result = Contact_Form_Block::render_email( '', $parsed_block, (object) array() );
+
+		$this->assertStringStartsWith( '<div style="margin-top:20px;"><div class="wp-block-jetpack-contact-form">', $result );
+	}
+
+	/**
 	 * Test that ::disable_field_visibility_support turns off the visibility
 	 * support on every field, input, and choice/option block, and leaves the
 	 * label and non-forms blocks untouched. See FORMS-694.

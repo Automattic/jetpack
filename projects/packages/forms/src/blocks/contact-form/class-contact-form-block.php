@@ -956,9 +956,7 @@ class Contact_Form_Block {
 	 *
 	 * Note: The $block_content and $rendering_context parameters are required by the
 	 * render_email_callback signature but are intentionally unused here. We only need the
-	 * block attributes from $parsed_block to generate the fallback HTML, and we don't need
-	 * to process the block content or use email-specific rendering context since we're
-	 * always returning a simple fallback.
+	 * block attributes and email_attrs from $parsed_block to generate the fallback HTML.
 	 *
 	 * @param string $block_content     The original block HTML content. Unused - we always return a fallback.
 	 * @param array  $parsed_block      The parsed block data including attributes.
@@ -967,9 +965,16 @@ class Contact_Form_Block {
 	 * @return string HTML fallback with link to submit the form on the website.
 	 */
 	public static function render_email( $block_content, array $parsed_block, $rendering_context ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		$atts = $parsed_block['attrs'] ?? array();
+		$atts     = $parsed_block['attrs'] ?? array();
+		$fallback = self::render_fallback( $atts );
 
-		return self::render_fallback( $atts );
+		// The engine adds its block gap only to blocks it renders itself, so apply the margin-top it set here.
+		$gap_style = (string) \WP_Style_Engine::compile_css( array_intersect_key( $parsed_block['email_attrs'] ?? array(), array_flip( array( 'margin-top' ) ) ), '' );
+		if ( '' === $gap_style ) {
+			return $fallback;
+		}
+
+		return sprintf( '<div style="%1$s">%2$s</div>', esc_attr( $gap_style ), $fallback );
 	}
 
 	/**
