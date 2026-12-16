@@ -244,6 +244,23 @@ function wpcomsh_ensure_critical_plugins_active( $value ) {
 add_filter( 'pre_update_option_active_plugins', 'wpcomsh_ensure_critical_plugins_active', 10, 2 );
 
 /**
+ * Keep Akismet in the active plugins on read too, which is how My Jetpack knows the host forces it on.
+ *
+ * Not for Jetpack: the Jetpack Beta plugin drops `jetpack/jetpack.php` to run its own copy.
+ *
+ * @param mixed $value The active plugins.
+ * @return mixed The active plugins, with Akismet.
+ */
+function wpcomsh_force_akismet_active( $value ) {
+	if ( is_array( $value ) && ! in_array( 'akismet/akismet.php', $value, true ) ) {
+		$value[] = 'akismet/akismet.php';
+	}
+
+	return $value;
+}
+add_filter( 'option_active_plugins', 'wpcomsh_force_akismet_active' );
+
+/**
  * Hide the Jetpack version number from the plugin list.
  * That version is managed by the Atomic platform.
  *

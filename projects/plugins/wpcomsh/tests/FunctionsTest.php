@@ -111,6 +111,16 @@ class FunctionsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests that reading the active plugins adds Akismet, but not Jetpack, which Jetpack Beta replaces.
+	 */
+	public function test_active_plugins_read_forces_akismet_only() {
+		$result = apply_filters( 'option_active_plugins', array( 'jetpack-dev/jetpack.php' ), 'active_plugins' );
+
+		$this->assertContains( 'akismet/akismet.php', $result );
+		$this->assertNotContains( 'jetpack/jetpack.php', $result );
+	}
+
+	/**
 	 * Tests that wpcomsh_ensure_critical_plugins_active works with an empty input array.
 	 */
 	public function test_ensure_critical_plugins_active_empty_array() {
