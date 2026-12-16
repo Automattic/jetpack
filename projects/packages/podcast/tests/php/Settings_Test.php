@@ -76,9 +76,6 @@ class Settings_Test extends BaseTestCase {
 		foreach ( Settings::OPTION_NAMES as $name ) {
 			$this->assertContains( $name, $whitelist );
 		}
-		$this->assertNotFalse( has_action( 'add_option_podcasting_redirect_url', array( Settings::class, 'purge_feed_cache' ) ) );
-		$this->assertNotFalse( has_action( 'update_option_podcasting_redirect_url', array( Settings::class, 'purge_feed_cache' ) ) );
-		$this->assertNotFalse( has_action( 'delete_option_podcasting_redirect_url', array( Settings::class, 'purge_feed_cache' ) ) );
 	}
 
 	/**
@@ -206,18 +203,20 @@ class Settings_Test extends BaseTestCase {
 	public function test_sanitize_redirect_url_rejects_self_redirect_to_current_feed( string $candidate, ?string $pretty_feed ) {
 		$cat_id = $this->seed_category_term( 9 );
 		update_option( 'podcasting_category_id', $cat_id );
+		$feed_filter = null;
 		if ( null !== $pretty_feed ) {
-			add_filter(
-				'category_feed_link',
-				static function () use ( $pretty_feed ) {
-					return $pretty_feed;
-				}
-			);
+			$feed_filter = static function () use ( $pretty_feed ) {
+				return $pretty_feed;
+			};
+			add_filter( 'category_feed_link', $feed_filter );
 		}
 
 		try {
 			$this->assertSame( '', Settings::sanitize_redirect_url( $candidate ) );
 		} finally {
+			if ( null !== $feed_filter ) {
+				remove_filter( 'category_feed_link', $feed_filter );
+			}
 			wp_cache_flush();
 		}
 	}
@@ -394,6 +393,7 @@ class Settings_Test extends BaseTestCase {
 		$cat_id = $this->seed_category_term( 9 );
 		update_option( 'podcasting_category_id', $cat_id );
 
+		/** @var array<int, string[]> $purged */
 		$purged       = array();
 		$purge_action = static function ( $urls ) use ( &$purged ) {
 			$purged[] = $urls;
@@ -418,11 +418,14 @@ class Settings_Test extends BaseTestCase {
 			$this->assertContains( Settings::feed_url(), $plain_urls );
 			$this->assertCount( 2, $purged );
 
-			Settings::register();
-			update_option( 'podcasting_redirect_url', 'https://feeds.transistor.fm/my-show' );
-			update_option( 'podcasting_redirect_url', '' );
 			delete_option( 'podcasting_redirect_url' );
-			$this->assertGreaterThanOrEqual( 4, count( $purged ) );
+			Settings::register();
+			add_option( 'podcasting_redirect_url', 'https://feeds.transistor.fm/my-show' );
+			$this->assertCount( 3, $purged );
+			update_option( 'podcasting_redirect_url', '' );
+			$this->assertCount( 4, $purged );
+			delete_option( 'podcasting_redirect_url' );
+			$this->assertCount( 5, $purged );
 
 			delete_option( 'podcasting_category_id' );
 			$this->assertSame( array(), Settings::purge_feed_cache() );

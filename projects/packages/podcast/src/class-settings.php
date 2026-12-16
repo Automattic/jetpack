@@ -389,6 +389,7 @@ class Settings {
 		}
 		if ( $clear_url ) {
 			foreach ( $urls as $cached_url ) {
+				// @phan-suppress-next-line PhanUndeclaredFunctionInCallable -- Optional Batcache/Pressable cache API, guarded by function_exists() above.
 				$clear_url( $cached_url );
 			}
 		}

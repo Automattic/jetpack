@@ -227,6 +227,7 @@ class Podcast_Settings_Endpoint_Test extends BaseTestCase {
 			}
 			return $terms;
 		};
+		/** @var array<int, string[]> $purged */
 		$purged       = array();
 		$purge_action = static function ( $urls ) use ( &$purged ) {
 			$purged[] = $urls;

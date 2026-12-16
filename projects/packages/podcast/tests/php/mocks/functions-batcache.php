@@ -3,7 +3,6 @@
  * Batcache function mock for isolated cache-purge tests.
  *
  * @package automattic/jetpack-podcast
- * @phan-file-suppress PhanRedefineFunction
  */
 
 if ( ! function_exists( 'batcache_clear_url' ) ) {
