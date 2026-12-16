@@ -97,7 +97,15 @@ function jetpack_googlemaps_embed_to_short_code_callback( $match ) {
 	/** This action is documented in modules/shortcodes/youtube.php */
 	do_action( 'jetpack_embed_to_shortcode', 'googlemaps', $url );
 
-	return "[googlemaps $url]";
+	// Only the iframe tag itself, so a title on a link in the trailing caption isn't picked up.
+	$iframe_tag = preg_split( '/>|&gt;/', $match[0], 2 )[0];
+	$title      = '';
+	if ( preg_match( '/(?<![\w-])title=([\'"])(.*?)\1/i', $iframe_tag, $title_match ) && '' !== trim( $title_match[2] ) ) {
+		// Brackets would end the shortcode early.
+		$title = ' title="' . str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), esc_attr( trim( $title_match[2] ) ) ) . '"';
+	}
+
+	return "[googlemaps $url$title]";
 }
 
 if ( jetpack_shortcodes_should_hook_pre_kses() ) {
@@ -188,13 +196,14 @@ function jetpack_googlemaps_shortcode( $atts ) {
 
 		return sprintf(
 			'<div class="%1$s">
-				<iframe width="%2$s" height="%3$d" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" %5$s src="%4$s"></iframe>
+				<iframe title="%6$s" width="%2$s" height="%3$d" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" %5$s src="%4$s"></iframe>
 			</div>',
 			esc_attr( $css_class ),
 			esc_attr( (string) $width ),
 			absint( $height ),
 			esc_url( $url ),
-			$sandbox
+			$sandbox,
+			! empty( $atts['title'] ) ? esc_attr( $atts['title'] ) : esc_attr__( 'Google Maps', 'jetpack' )
 		);
 	}
 }
