@@ -87,13 +87,20 @@ export function getAvailableStaticFilters( variation ) {
 /**
  * Get the wider scope offered when a scoped search finds nothing.
  *
- * A static filter opts in with `widen_scope: { value, label }`, where `value` is one of its own values.
+ * A visible `group_id` static filter opts in with `widen_scope: { value, label }`, where `value` is one of its own values.
  *
  * @param {object} selectedStaticFilters - Static filter values currently in the store.
  * @return {object|null} `{ filterId, value, label, currentName }`, or null when no wider scope is available.
  */
 export function getWidenScope( selectedStaticFilters = {} ) {
 	for ( const filter of getAvailableStaticFilters() ) {
+		// buildStaticFilters() in api.js sends only group_id, so no other key can widen the request.
+		if (
+			filter.filter_id !== 'group_id' ||
+			( Object.hasOwn( filter, 'visible' ) && ! filter.visible )
+		) {
+			continue;
+		}
 		const { value, label } = filter.widen_scope ?? {};
 		if ( typeof value !== 'string' || typeof label !== 'string' || label === '' ) {
 			continue;

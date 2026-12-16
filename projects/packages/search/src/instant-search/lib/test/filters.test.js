@@ -310,6 +310,8 @@ describe( 'getWidenScope', () => {
 	test.each( [
 		[ 'the filter has no widen_scope', { ...groupFilter, widen_scope: undefined }, {} ],
 		[ 'widen_scope has no label', { ...groupFilter, widen_scope: { value: '__NO_GROUP__' } }, {} ],
+		[ 'the filter is not group_id', { ...groupFilter, filter_id: 'post_types' }, {} ],
+		[ 'the filter is hidden', { ...groupFilter, visible: false }, {} ],
 		[ 'the wider value is already selected', groupFilter, { group_id: '__NO_GROUP__' } ],
 		[ 'the wider value is the default', { ...groupFilter, selected: '__NO_GROUP__' }, {} ],
 		[

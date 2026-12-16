@@ -68,14 +68,16 @@ class SearchResults extends Component {
 		return getWidenScope( this.props.staticFilters );
 	}
 
-	onClickWidenScope = () => {
+	onClickWidenScope = event => {
 		const widenScope = this.getEmptyStateWidenScope();
 		if ( ! widenScope ) {
 			return;
 		}
 		this.props.onWidenScope( widenScope.filterId, widenScope.value );
-		// The button unmounts after this click, so keep keyboard focus in the overlay.
-		document.getElementsByClassName( OVERLAY_SEARCH_BOX_INPUT_CLASS_NAME )[ 0 ]?.focus();
+		// Keep keyboard focus in the overlay once the button unmounts; on a tap it would open the phone keyboard.
+		if ( event?.detail === 0 ) {
+			document.getElementsByClassName( OVERLAY_SEARCH_BOX_INPUT_CLASS_NAME )[ 0 ]?.focus();
+		}
 	};
 
 	/**

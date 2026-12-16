@@ -261,6 +261,12 @@ $colophon-height: 40px;
 	padding: 0;
 }
 
+.jetpack-instant-search__search-results-title {
+	// Lets a long query with no spaces wrap.
+	overflow-wrap: anywhere;
+	min-inline-size: 0;
+}
+
 .jetpack-instant-search__search-results-unused-query {
 	margin: 0 helper.$results-margin-lg 1em;
 

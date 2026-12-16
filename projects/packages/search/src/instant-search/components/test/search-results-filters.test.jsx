@@ -78,16 +78,18 @@ describe( 'widen-scope empty state', () => {
 		searchInput = document.createElement( 'input' );
 		searchInput.className = OVERLAY_SEARCH_BOX_INPUT_CLASS_NAME;
 		document.body.appendChild( searchInput );
+		// The P2 shape: `__NO_GROUP__` searches only the current site and sends no group_id.
 		window[ SERVER_OBJECT_NAME ] = {
 			staticFilters: [
 				{
 					filter_id: 'group_id',
-					selected: 'team',
+					type: 'group',
+					selected: '__NO_GROUP__',
 					values: [
-						{ name: 'Team site', value: 'team' },
-						{ name: 'Everywhere', value: '__NO_GROUP__' },
+						{ name: 'Team P2', value: '__NO_GROUP__' },
+						{ name: 'Whole workspace', value: 'hub' },
 					],
-					widen_scope: { value: '__NO_GROUP__', label: 'Search everywhere' },
+					widen_scope: { value: 'hub', label: 'Search the whole workspace' },
 				},
 			],
 		};
@@ -98,25 +100,40 @@ describe( 'widen-scope empty state', () => {
 		delete window[ SERVER_OBJECT_NAME ];
 	} );
 
-	it( 'names the scope, switches the scoped filter and keeps focus in the overlay on a zero-result search', async () => {
-		const user = userEvent.setup();
-		const onWidenScope = jest.fn();
+	const showEmptyState = onWidenScope => {
 		render(
 			<SearchResults
 				response={ { total: 0, results: [] } }
 				searchQuery="roadmap"
-				staticFilters={ { group_id: 'team' } }
+				staticFilters={ { group_id: '__NO_GROUP__' } }
 				onWidenScope={ onWidenScope }
 				highlightColor="#ffffff"
 			/>
 		);
+		return screen.getByRole( 'button', { name: 'Search the whole workspace' } );
+	};
+
+	it( 'names the scope, widens it and moves focus to the search box on a keyboard press', async () => {
+		const user = userEvent.setup();
+		const onWidenScope = jest.fn();
+		const widenButton = showEmptyState( onWidenScope );
 
 		expect( screen.getByRole( 'heading' ) ).toHaveTextContent(
-			'Nothing in Team site matches “roadmap”'
+			'Nothing in Team P2 matches “roadmap”'
 		);
-		await user.click( screen.getByRole( 'button', { name: 'Search everywhere' } ) );
-		expect( onWidenScope ).toHaveBeenCalledWith( 'group_id', '__NO_GROUP__' );
+		widenButton.focus();
+		await user.keyboard( '{Enter}' );
+		expect( onWidenScope ).toHaveBeenCalledWith( 'group_id', 'hub' );
 		expect( searchInput ).toHaveFocus();
+	} );
+
+	it( 'widens the scope and leaves focus alone on a tap', async () => {
+		const user = userEvent.setup();
+		const onWidenScope = jest.fn();
+		await user.click( showEmptyState( onWidenScope ) );
+
+		expect( onWidenScope ).toHaveBeenCalledWith( 'group_id', 'hub' );
+		expect( searchInput ).not.toHaveFocus();
 	} );
 
 	it.each( [
@@ -127,12 +144,14 @@ describe( 'widen-scope empty state', () => {
 			<SearchResults
 				response={ response }
 				searchQuery={ searchQuery }
-				staticFilters={ { group_id: 'team' } }
+				staticFilters={ { group_id: '__NO_GROUP__' } }
 				onWidenScope={ jest.fn() }
 				highlightColor="#ffffff"
 			/>
 		);
 
-		expect( screen.queryByRole( 'button', { name: 'Search everywhere' } ) ).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'button', { name: 'Search the whole workspace' } )
+		).not.toBeInTheDocument();
 	} );
 } );

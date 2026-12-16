@@ -197,7 +197,7 @@ class SearchApp extends Component {
 	};
 
 	widenScope = ( filterName, filterValue ) => {
-		recordStaticFilterSelect( { filterName, filterValue } );
+		recordStaticFilterSelect( { filterName, filterValue, source: 'widen_scope_button' } );
 		this.props.setStaticFilter( filterName, filterValue );
 	};
 
