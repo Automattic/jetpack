@@ -4,9 +4,6 @@ set -eo pipefail
 
 BASE="$PWD"
 
-# ShellCheck test: SC2068 (error), unquoted "$@" re-splits arguments.
-printf '%s\n' $@ > /dev/null
-
 EXIT=0
 for FILE in $(git -c core.quotepath=off ls-files 'composer.lock' '**/composer.lock'); do
 	DIR="$(dirname "$FILE")"

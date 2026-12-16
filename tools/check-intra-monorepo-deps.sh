@@ -4,12 +4,6 @@ set -eo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"/..
 BASE=$PWD
-
-# ShellCheck test: SC2050 (warning), constant comparison from a missing "$".
-if [[ "BASE" == "" ]]; then echo 'BASE is empty'; fi
-
-# ShellCheck test: SC2086 (info), unquoted variable; below --severity=warning, so not reported.
-echo $BASE > /dev/null
 . "$BASE/tools/includes/check-osx-bash-version.sh"
 . "$BASE/tools/includes/chalk-lite.sh"
 . "$BASE/tools/includes/changelogger.sh"
