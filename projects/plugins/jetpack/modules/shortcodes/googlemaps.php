@@ -104,7 +104,15 @@ function jetpack_googlemaps_embed_to_short_code_callback( $match ) {
 		// Core's shortcode parser decodes \xNN escapes (stripcslashes); unlike entities, they survive the Classic editor's Visual tab.
 		// Decoding first means an encoded bracket, quote or backslash is escaped too, not left as an entity.
 		$text  = esc_attr( html_entity_decode( trim( $title_match[2] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-		$title = ' title="' . strtr( $text, array( '\\' => '\x5c', '&quot;' => '\x22', '[' => '\x5b', ']' => '\x5d' ) ) . '"';
+		$title = ' title="' . strtr(
+			$text,
+			array(
+				'\\'     => '\x5c',
+				'&quot;' => '\x22',
+				'['      => '\x5b',
+				']'      => '\x5d',
+			)
+		) . '"';
 	}
 
 	return "[googlemaps $url$title]";
