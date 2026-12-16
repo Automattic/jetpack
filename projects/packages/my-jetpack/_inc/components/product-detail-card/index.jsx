@@ -6,6 +6,12 @@ import {
 	Text as JetpackText,
 	TermsOfService,
 } from '@automattic/jetpack-components';
+import {
+	BundleCardHeader,
+	BundlePricingHeader,
+	ComparisonPrice,
+	getPriceDescription,
+} from '@automattic/jetpack-components/bundle-pricing-table';
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
 import { formatCurrency, getCurrencyObject } from '@automattic/number-formatters';
 import { __, sprintf } from '@wordpress/i18n';
@@ -21,8 +27,6 @@ import CantInstallPluginNotice, { isPluginInstallBlocked } from '../cant-install
 import LoadingBlock from '../loading-block';
 import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
 import ProductDetailButton from '../product-detail-button';
-import BundleCardHeader from './bundle-card-header';
-import ComparisonPrice, { getPriceDescription } from './comparison-price';
 import styles from './style.module.scss';
 
 /**
@@ -504,14 +508,7 @@ const ProductDetailCard = ( {
 		const header = (
 			<PricingTableHeader title={ productMoniker }>{ purchaseControls }</PricingTableHeader>
 		);
-		return isBundleUpsell ? (
-			<div className={ styles[ 'bundle-pricing-header' ] }>
-				<BundleCardHeader />
-				{ header }
-			</div>
-		) : (
-			header
-		);
+		return isBundleUpsell ? <BundlePricingHeader>{ header }</BundlePricingHeader> : header;
 	}
 
 	return (
