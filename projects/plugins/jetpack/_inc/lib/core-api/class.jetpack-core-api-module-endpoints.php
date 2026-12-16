@@ -1859,7 +1859,7 @@ class Jetpack_Core_API_Module_Data_Endpoint {
 	 * decides if the current user has enough privileges to act.
 	 *
 	 * @since 4.3.0
-	 * @since $$next-version$$ Checks each module's own capability.
+	 * @since 16.5.1 Checks each module's own capability.
 	 *
 	 * @param WP_REST_Request|null $request The request sent to the WP REST API.
 	 *

@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Subscribe overlay: Allow custom template part designs wider than 400px while keeping the default 400px layout width.
