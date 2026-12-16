@@ -340,12 +340,6 @@ function do_readme {
 	esac
 	pnpm jetpack release "$PLUGIN" readme "${ARGS[@]}"
 
-	# If we're releasing Jetpack and it's a beta, amend the readme.txt
-	if [[ $PLUGIN == plugins/jetpack && $VERSION == *-beta ]]; then
-		yellow "Releasing a beta for Jetpack, amending the readme.txt"
-		pnpm jetpack changelog squash plugins/jetpack readme
-	fi
-
 	if ! git diff --quiet; then
 		git commit -am "Update readme.txt"
 	fi
