@@ -20,12 +20,14 @@ export type AbbreviatedTextProps = {
 	exact: string;
 	/** Restored in place of `exact`, e.g. `'18,432 opens'`; assistive tech only when nothing was shortened. */
 	restored?: string;
+	/** Shown in the tooltip in place of the full text, even when nothing was shortened, e.g. `'527 blocked requests'`. */
+	tooltip?: string;
 	className?: string;
 };
 
 /**
  * Shows the shortened text and restores the full one in a tooltip and for
- * assistive tech; no tooltip when nothing was shortened.
+ * assistive tech; no tooltip when nothing was shortened, unless `tooltip` asks for one.
  *
  * @param {AbbreviatedTextProps}          props - The text to show and restore.
  * @param {ForwardedRef<HTMLSpanElement>} ref   - Forwarded to the element holding the text, for a caller that measures it.
@@ -35,10 +37,10 @@ function UnforwardedAbbreviatedText(
 	props: AbbreviatedTextProps,
 	ref: ForwardedRef< HTMLSpanElement >
 ) {
-	const { display, exact, restored, className } = props;
+	const { display, exact, restored, tooltip, className } = props;
 	const full = restored ?? exact;
 
-	if ( display === full ) {
+	if ( display === full && ! tooltip ) {
 		return (
 			<span ref={ ref } className={ className }>
 				{ display }
@@ -47,7 +49,7 @@ function UnforwardedAbbreviatedText(
 	}
 
 	// Sighted users get the unit from the column header, which assistive tech doesn't tie to the value.
-	if ( display === exact ) {
+	if ( display === exact && ! tooltip ) {
 		return (
 			<span ref={ ref } className={ className }>
 				<span aria-hidden="true">{ display }</span>
@@ -65,8 +67,14 @@ function UnforwardedAbbreviatedText(
 					<span ref={ ref } className={ clsx( styles.anchor, className ) } tabIndex={ -1 } />
 				}
 			>
-				<span aria-hidden="true">{ display }</span>
-				<VisuallyHidden render={ <span /> }>{ full }</VisuallyHidden>
+				{ display === full ? (
+					display
+				) : (
+					<>
+						<span aria-hidden="true">{ display }</span>
+						<VisuallyHidden render={ <span /> }>{ full }</VisuallyHidden>
+					</>
+				) }
 			</Tooltip.Trigger>
 			{ /* Hidden from assistive tech, which already has the figure above; the popup props match MetricNoteTooltip. */ }
 			<Tooltip.Popup
@@ -75,7 +83,7 @@ function UnforwardedAbbreviatedText(
 				data-testid="abbreviated-value-tooltip"
 				positioner={ <Tooltip.Positioner side="bottom" /> }
 			>
-				{ full }
+				{ tooltip ?? full }
 			</Tooltip.Popup>
 		</Tooltip.Root>
 	);
@@ -100,6 +108,9 @@ export type AbbreviatedValueProps = {
 	/** Builds the text restored in place of the exact figure, e.g. `'18,432 opens'`. */
 	formatRestored?: ( exact: string ) => string;
 
+	/** Builds a tooltip shown even when nothing was shortened, e.g. `'527 blocked requests'` for a figure without a visible name. */
+	formatTooltip?: ( exact: string ) => string;
+
 	className?: string;
 };
 
@@ -113,6 +124,7 @@ export function AbbreviatedValue( {
 	dataFormat = { type: 'number' },
 	currencyCode,
 	formatRestored,
+	formatTooltip,
 	className,
 }: AbbreviatedValueProps ) {
 	const { display, exact } = useMemo( () => {
@@ -132,6 +144,7 @@ export function AbbreviatedValue( {
 			display={ preferExact && ! isClipped ? exact : display }
 			exact={ exact }
 			restored={ formatRestored?.( exact ) }
+			tooltip={ formatTooltip?.( exact ) }
 			className={ className }
 		/>
 	);
