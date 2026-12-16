@@ -157,10 +157,16 @@ class LCP_State {
 			&& self::ANALYSIS_STATES['analyzed'] === $this->state['status'];
 	}
 
+	/**
+	 * Whether an analysis is running. A pending state an hour old has lost its callback, so it doesn't count.
+	 *
+	 * @return bool
+	 */
 	public function is_pending() {
 		return ! empty( $this->state )
 			&& isset( $this->state['status'] )
-			&& self::ANALYSIS_STATES['pending'] === $this->state['status'];
+			&& self::ANALYSIS_STATES['pending'] === $this->state['status']
+			&& microtime( true ) - (float) ( $this->state['updated'] ?? 0 ) < HOUR_IN_SECONDS;
 	}
 
 	public function prepare_request() {

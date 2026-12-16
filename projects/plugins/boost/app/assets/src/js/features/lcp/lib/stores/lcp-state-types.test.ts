@@ -187,4 +187,13 @@ describe( 'LcpStateSchema', () => {
 		expect( result.pages ).toHaveLength( 2 );
 		expect( result.pages.every( page => page.status === 'success' ) ).toBe( true );
 	} );
+
+	it.each( [
+		[ 'running', 60, 'pending' ],
+		[ 'abandoned for over an hour', 2 * 3600, 'error' ],
+	] )( 'reads a pending analysis that is %s as it should show', ( _case, age, status ) => {
+		const state = { status: 'pending', pages: [], updated: Date.now() / 1000 - age };
+
+		expect( LcpStateSchema.parse( state ).status ).toBe( status );
+	} );
 } );

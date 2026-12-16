@@ -156,15 +156,13 @@ class LCP_Invalidator {
 	 * @return void
 	 */
 	public static function reanalyze_cornerstone_pages() {
-		$state = ( new LCP_State() )->get();
-		if ( empty( $state['pages'] ) ) {
+		$state = new LCP_State();
+		if ( empty( $state->get()['pages'] ) ) {
 			return;
 		}
 
 		// The cloud drops a request while the site has an LCP job queued, leaving pages it doesn't cover pending.
-		// A pending state an hour old has lost its callback, so run anyway.
-		$updated = isset( $state['updated'] ) ? (float) $state['updated'] : 0.0;
-		if ( LCP_State::ANALYSIS_STATES['pending'] === ( $state['status'] ?? null ) && microtime( true ) - $updated < HOUR_IN_SECONDS ) {
+		if ( $state->is_pending() ) {
 			self::schedule_style_reanalysis();
 			return;
 		}

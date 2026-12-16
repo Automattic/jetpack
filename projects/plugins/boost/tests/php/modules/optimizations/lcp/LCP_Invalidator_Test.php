@@ -13,6 +13,7 @@ use Automattic\Jetpack_Boost\Lib\Cornerstone\Cornerstone_Utils;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\Lcp;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\LCP_Invalidator;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\LCP_State;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\Optimize_LCP_Endpoint;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 
@@ -273,6 +274,45 @@ class LCP_Invalidator_Test extends BaseTestCase {
 			'an analysis already running: tried again later' => array( $pending, 60, 200, $pending, 0, true ),
 			'pending for over an hour: runs anyway'    => array( $pending, 2 * HOUR_IN_SECONDS, 200, $pending, 1, false ),
 			'never analysed: left alone'               => array( null, 0, 200, LCP_State::ANALYSIS_STATES['not_analyzed'], 0, false ),
+		);
+	}
+
+	/**
+	 * @dataProvider optimize_cases
+	 */
+	#[DataProvider( 'optimize_cases' )]
+	public function test_optimize_starts_unless_an_analysis_is_running( $seeded_age, $cloud_status, $expected_status, $requests ) {
+		update_option( 'jetpack_boost_status_lcp', true );
+		jetpack_boost_ds_set(
+			'lcp_state',
+			array(
+				'status'  => LCP_State::ANALYSIS_STATES['pending'],
+				'pages'   => array( array_merge( Cornerstone_Utils::prepare_provider_data( $this->url ), array( 'status' => LCP_State::PAGE_STATES['pending'] ) ) ),
+				'created' => 1.0,
+				'updated' => microtime( true ) - $seeded_age,
+			)
+		);
+		$this->cloud_status = $cloud_status;
+
+		$result = ( new Optimize_LCP_Endpoint() )->handle( null, new \WP_REST_Request() );
+
+		$this->assertTrue( $result['success'] );
+		$this->assertSame( $expected_status, $result['state']['status'] );
+		$this->assertSame( $requests, $this->lcp_requests );
+	}
+
+	/**
+	 * Age in seconds of the pending state, the cloud's answer, then the expected status and requests.
+	 *
+	 * @return array[]
+	 */
+	public static function optimize_cases() {
+		$pending = LCP_State::ANALYSIS_STATES['pending'];
+
+		return array(
+			'already running: no new request'      => array( 60, 200, $pending, 0 ),
+			'pending for over an hour: runs again' => array( 2 * HOUR_IN_SECONDS, 200, $pending, 1 ),
+			'the cloud refuses: an error'          => array( 2 * HOUR_IN_SECONDS, 429, LCP_State::ANALYSIS_STATES['error'], 1 ),
 		);
 	}
 }

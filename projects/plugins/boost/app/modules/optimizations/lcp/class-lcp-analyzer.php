@@ -36,16 +36,13 @@ class LCP_Analyzer {
 			->set_pending_pages( $pages )
 			->save();
 
-		// Get the data
-		$data = $this->state->get();
-
 		// Start the analysis process
-		$this->analyze_pages( $pages );
+		$this->request_analysis( $pages );
 
 		// Clear previous LCP analysis data from storage
 		$this->storage->clear();
 
-		return $data;
+		return $this->state->get();
 	}
 
 	/**
@@ -67,12 +64,7 @@ class LCP_Analyzer {
 			->set_pending_pages( $pages )
 			->save();
 
-		$response = $this->analyze_pages( $pages );
-
-		// No callback follows a refused request, so the pages would otherwise stay pending.
-		if ( is_wp_error( $response ) ) {
-			$this->state->set_error( $response->get_error_message() )->save();
-		}
+		$this->request_analysis( $pages );
 
 		// @todo - Clear previous LCP analysis data from storage for pages in the $pages array.
 		// We currently don't have a way to do this.
@@ -94,6 +86,20 @@ class LCP_Analyzer {
 		}
 
 		return $pages;
+	}
+
+	/**
+	 * Request an analysis of the given pages, saving an error if the request is refused.
+	 *
+	 * @param array $pages Pages to analyze.
+	 */
+	private function request_analysis( $pages ) {
+		$response = $this->analyze_pages( $pages );
+
+		// No callback follows a refused request, so the pages would otherwise stay pending.
+		if ( is_wp_error( $response ) ) {
+			$this->state->set_error( $response->get_error_message() )->save();
+		}
 	}
 
 	/**
