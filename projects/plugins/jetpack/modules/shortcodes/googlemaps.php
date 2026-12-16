@@ -102,9 +102,9 @@ function jetpack_googlemaps_embed_to_short_code_callback( $match ) {
 	$title      = '';
 	if ( preg_match( '/(?<![\w-])title=([\'"])(.*?)\1/i', $iframe_tag, $title_match ) && '' !== trim( $title_match[2] ) ) {
 		// Core's shortcode parser decodes \xNN escapes (stripcslashes); unlike entities, they survive the Classic editor's Visual tab.
-		$text  = str_replace( '\\', '\x5c', esc_attr( trim( $title_match[2] ) ) );
-		$text  = preg_replace( '/&(?:quot|#0*34|#x0*22);/i', '\\\\x22', $text );
-		$title = ' title="' . str_replace( array( '[', ']' ), array( '\x5b', '\x5d' ), $text ) . '"';
+		// Decoding first means an encoded bracket, quote or backslash is escaped too, not left as an entity.
+		$text  = esc_attr( html_entity_decode( trim( $title_match[2] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+		$title = ' title="' . strtr( $text, array( '\\' => '\x5c', '&quot;' => '\x22', '[' => '\x5b', ']' => '\x5d' ) ) . '"';
 	}
 
 	return "[googlemaps $url$title]";
