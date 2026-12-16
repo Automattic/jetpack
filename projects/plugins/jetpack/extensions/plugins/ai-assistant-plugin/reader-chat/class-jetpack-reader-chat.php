@@ -413,7 +413,8 @@ JS;
 		 * @param array $display Display overrides. Default empty.
 		 */
 		$display = apply_filters( 'jetpack_site_chat_display_config', array() );
-		$heading = is_array( $display ) ? sanitize_text_field( $display['emptyViewHeading'] ?? '' ) : '';
+		$heading = is_array( $display ) ? ( $display['emptyViewHeading'] ?? '' ) : '';
+		$heading = is_string( $heading ) ? sanitize_text_field( $heading ) : '';
 		if ( '' !== $heading ) {
 			$config['display'] = array( 'emptyViewHeading' => $heading );
 		}

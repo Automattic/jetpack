@@ -900,18 +900,36 @@ class Jetpack_Reader_Chat_Test extends WP_UnitTestCase {
 
 	/**
 	 * Test that an invalid heading leaves display out of the config.
+	 *
+	 * @dataProvider provide_invalid_headings
+	 *
+	 * @param mixed $heading Heading returned by the filter.
 	 */
-	public function test_config_has_no_display_when_heading_is_invalid() {
+	#[DataProvider( 'provide_invalid_headings' )]
+	public function test_config_has_no_display_when_heading_is_invalid( $heading ) {
 		add_filter(
 			'jetpack_site_chat_display_config',
-			function () {
-				return array( 'emptyViewHeading' => array( 'Not a string' ) );
+			function () use ( $heading ) {
+				return array( 'emptyViewHeading' => $heading );
 			}
 		);
 
 		$config = $this->get_enqueued_config();
 
 		$this->assertArrayNotHasKey( 'display', $config );
+	}
+
+	/**
+	 * Data provider for invalid headings.
+	 *
+	 * @return array
+	 */
+	public static function provide_invalid_headings() {
+		return array(
+			'array'  => array( array( 'Not a string' ) ),
+			'number' => array( 123 ),
+			'true'   => array( true ),
+		);
 	}
 
 	/**
