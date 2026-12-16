@@ -203,7 +203,7 @@ function jetpack_googlemaps_shortcode( $atts ) {
 			absint( $height ),
 			esc_url( $url ),
 			$sandbox,
-			! empty( $atts['title'] ) ? esc_attr( $atts['title'] ) : esc_attr__( 'Google Maps', 'jetpack' )
+			'' !== trim( (string) ( $atts['title'] ?? '' ) ) ? esc_attr( $atts['title'] ) : esc_attr__( 'Google Maps', 'jetpack' )
 		);
 	}
 }
