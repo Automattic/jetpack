@@ -28,6 +28,11 @@
 			"types": "./build/components/admin-page/index.d.ts",
 			"default": "./build/components/admin-page/index.js"
 		},
+		"./bundle-pricing-table": {
+			"jetpack:src": "./components/bundle-pricing-table/index.tsx",
+			"types": "./build/components/bundle-pricing-table/index.d.ts",
+			"default": "./build/components/bundle-pricing-table/index.js"
+		},
 		"./button": {
 			"jetpack:src": "./components/button/index.tsx",
 			"types": "./build/components/button/index.d.ts",

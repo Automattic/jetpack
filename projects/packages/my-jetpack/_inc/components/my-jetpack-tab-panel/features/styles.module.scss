@@ -17,7 +17,9 @@ $band-ground: #f8f8f8;
 	padding-block-end: var(--wpds-dimension-padding-3xl);
 }
 
-// Jetpack components' HighlightBanner, larger for this page's only heading.
+// Jetpack components' HighlightBanner, larger for the Features page's only
+// heading.
+// OverviewEmptyHint reuses it to match.
 .banner {
 	margin-block-end: var(--wpds-dimension-gap-sm);
 

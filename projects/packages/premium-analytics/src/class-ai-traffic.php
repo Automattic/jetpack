@@ -26,6 +26,11 @@ final class AI_Traffic {
 	const FEATURE = 'stats-ai-tab';
 
 	/**
+	 * WordPress.com feature that opts a site out of the AI tab, over its flag and FEATURE.
+	 */
+	const OPT_OUT_FEATURE = 'stats-ai-tab-opt-out';
+
+	/**
 	 * Filter through which the availability of the AI and bot traffic surfaces is resolved.
 	 */
 	const AVAILABLE_FILTER = 'jetpack_premium_analytics_ai_traffic_available';
@@ -56,11 +61,15 @@ final class AI_Traffic {
 	}
 
 	/**
-	 * Whether the site has the AI tab turned on, by its flag or by a WordPress.com feature.
+	 * Whether the site has the AI tab turned on, by its flag or by a WordPress.com feature, and has not opted out.
 	 *
 	 * @return bool
 	 */
 	private static function is_turned_on() {
+		if ( Current_Plan::supports( self::OPT_OUT_FEATURE ) ) {
+			return false;
+		}
+
 		return Feature_Flags::is_enabled( self::FLAG ) || Current_Plan::supports( self::FEATURE );
 	}
 

@@ -12,7 +12,7 @@ import {
 	SwitchControl,
 	TextareaControl,
 } from '@wordpress/ui';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useSavePlan } from '../../data/memberships';
 import { showSuccessSnackbar } from '../../data/notices';
 import { trackPaymentsEvent } from '../../data/tracking';
@@ -112,6 +112,8 @@ export default function PlanDialog( {
 	const { mutate, isPending, isError, error } = useSavePlan();
 	const errors = validate( form, currencies );
 	const minimum = formatCurrency( minimumPrice( currencies, form.currency ), form.currency );
+	const showTierLiveNotice = ! isEditing && form.isTier;
+	const tierLiveNoticeId = useId();
 	const priceChanged =
 		isEditing &&
 		( form.price !== initial.price || ( form.isTier && form.annualPrice !== initial.annualPrice ) );
@@ -296,6 +298,16 @@ export default function PlanDialog( {
 							onCheckedChange={ onTierChange }
 							disabled={ isEditing || isPending }
 						/>
+						{ showTierLiveNotice && (
+							<Notice.Root id={ tierLiveNoticeId } intent="info">
+								<Notice.Description>
+									{ __(
+										'Saving this tier makes it live right away, and visitors will see it when they subscribe.',
+										'jetpack-monetize'
+									) }
+								</Notice.Description>
+							</Notice.Root>
+						) }
 						{ form.isTier && (
 							<TextareaControl
 								label={ __( 'What subscribers get at this tier', 'jetpack-monetize' ) }
@@ -452,6 +464,7 @@ export default function PlanDialog( {
 						onClick={ onSave }
 						disabled={ errors.length > 0 || isPending }
 						loading={ isPending }
+						aria-describedby={ showTierLiveNotice ? tierLiveNoticeId : undefined }
 					>
 						{ __( 'Save', 'jetpack-monetize' ) }
 					</Button>

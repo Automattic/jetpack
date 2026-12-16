@@ -11,11 +11,15 @@ import {
 	PricingTableItem,
 	ProductPrice,
 } from '@automattic/jetpack-components';
+import {
+	BundlePricingTable,
+	ComparisonPrice,
+} from '@automattic/jetpack-components/bundle-pricing-table';
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
 import { getScriptData, getMyJetpackUrl } from '@automattic/jetpack-script-data';
-import { Spinner } from '@wordpress/components';
+import { useViewportMatch } from '@wordpress/compose';
 import { __ } from '@wordpress/i18n';
-import { Button, ButtonLink } from '@wordpress/ui';
+import { Button, ButtonLink, Spinner } from '@wordpress/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 /**
  * Internal dependencies
@@ -39,9 +43,7 @@ import CantInstallPluginNotice, { isPluginInstallBlocked } from '../cant-install
 import GoBackLink from '../go-back-link';
 import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
 import ProductDetailCard from '../product-detail-card';
-import ComparisonPrice from '../product-detail-card/comparison-price';
 import ProductDetailCardSkeleton from '../product-detail-card/skeleton';
-import BundlePricingTable from './bundle-pricing-table';
 import { getProductConfigs } from './config';
 import InterstitialHeading from './interstitial-heading';
 import ProductInterstitial from './product-interstitial';
@@ -57,6 +59,7 @@ import styles from './style.module.scss';
  */
 export default function PricingInterstitial( { slug } ) {
 	const config = getProductConfigs()[ slug ];
+	const isDesktop = useViewportMatch( 'xlarge' );
 	const { detail, isLoading: isProductLoading } = useProduct( slug );
 	const {
 		bundleSlug,
@@ -449,7 +452,8 @@ export default function PricingInterstitial( { slug } ) {
 		isNewBundleOffer &&
 		( bundleDetail?.pricingForUi?.available === true || bundleDetail?.hasPaidPlanForProduct );
 	const compareBundle =
-		slug === 'backup' && ( isBundleOfferResolving || ( bundleSlug === 'pro' && showBundleOffer ) );
+		( slug === 'backup' || slug === 'social' ) &&
+		( isBundleOfferResolving || ( bundleSlug === 'pro' && showBundleOffer ) );
 	const bundleOffer = showBundleOffer && (
 		<ProductDetailCard
 			slug={ bundleSlug }
@@ -460,11 +464,48 @@ export default function PricingInterstitial( { slug } ) {
 			hideTOS={ compareBundle }
 		/>
 	);
+	const getTierLabel = ( name, tier ) => {
+		if ( ! tier ) {
+			return '';
+		}
+		if ( slug !== 'social' || ! isDesktop ) {
+			return tier.label;
+		}
+		return (
+			<>
+				<span className="screen-reader-text">{ name } </span>
+				{ tier.included
+					? __( 'Included', 'jetpack-my-jetpack' )
+					: __( 'Not included', 'jetpack-my-jetpack' ) }
+			</>
+		);
+	};
+	const freeHeader = config.tiers.free && (
+		<PricingTableHeader title={ config.tiers.free.name }>
+			<ProductPrice
+				price={ 0 }
+				legend=""
+				currency={ currencyCode }
+				hidePriceFraction
+				variant="simple"
+			/>
+			<Button
+				className={ styles[ 'tier-cta' ] }
+				variant="outline"
+				onClick={ handleFreeActivation }
+				loading={ loadingButton === 'free' }
+				disabled={ buttonsDisabled || cantInstallPlugin }
+			>
+				{ config.tiers.free.cta }
+			</Button>
+		</PricingTableHeader>
+	);
+	const showComparisonPrice = compareBundle || slug === 'social';
 	const paidHeader = (
 		<PricingTableHeader title={ config.tiers.paid.name }>
 			{ ! productPricing && <Spinner className={ styles.spinner } /> }
-			{ productPricing && compareBundle && <ComparisonPrice pricing={ productPricing } /> }
-			{ productPricing && ! compareBundle && (
+			{ productPricing && showComparisonPrice && <ComparisonPrice pricing={ productPricing } /> }
+			{ productPricing && ! showComparisonPrice && (
 				<ProductPrice
 					price={ productPricing.fullPricePerMonth }
 					offPrice={
@@ -533,6 +574,7 @@ export default function PricingInterstitial( { slug } ) {
 								features={ config.features }
 								isLoading={ isBundleOfferResolving }
 								bundleFeatures={ bundleDetail?.features }
+								freeHeader={ freeHeader }
 								productHeader={ paidHeader }
 								bundleHeader={ bundleOffer }
 							/>
@@ -546,29 +588,12 @@ export default function PricingInterstitial( { slug } ) {
 							>
 								{ config.tiers.free && (
 									<PricingTableColumn className={ styles[ 'pricing-column' ] }>
-										<PricingTableHeader title={ config.tiers.free.name }>
-											<ProductPrice
-												price={ 0 }
-												legend=""
-												currency={ currencyCode }
-												hidePriceFraction
-												variant="simple"
-											/>
-											<Button
-												className={ styles[ 'tier-cta' ] }
-												variant="outline"
-												onClick={ handleFreeActivation }
-												loading={ loadingButton === 'free' }
-												disabled={ buttonsDisabled || cantInstallPlugin }
-											>
-												{ config.tiers.free.cta }
-											</Button>
-										</PricingTableHeader>
+										{ freeHeader }
 										{ config.features.map( ( feature, index ) => (
 											<PricingTableItem
 												key={ index }
 												isIncluded={ feature.free?.included || false }
-												label={ feature.free?.label || '' }
+												label={ getTierLabel( feature.name, feature.free ) }
 											/>
 										) ) }
 									</PricingTableColumn>
@@ -579,7 +604,7 @@ export default function PricingInterstitial( { slug } ) {
 										<PricingTableItem
 											key={ index }
 											isIncluded={ feature.paid.included }
-											label={ feature.paid.label }
+											label={ getTierLabel( feature.name, feature.paid ) }
 										/>
 									) ) }
 								</PricingTableColumn>

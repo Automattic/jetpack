@@ -5,7 +5,15 @@
 import { getSiteData } from '@automattic/jetpack-script-data';
 import { useCallback, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Button, Dialog, InputControl, Notice, SelectControl, Stack } from '@wordpress/ui';
+import {
+	Button,
+	CheckboxControl,
+	Dialog,
+	InputControl,
+	Notice,
+	SelectControl,
+	Stack,
+} from '@wordpress/ui';
 import {
 	DISMISS_WAITS,
 	MAX_DELAY,
@@ -13,6 +21,7 @@ import {
 	fromDraft,
 	getDraftError,
 	getTermRule,
+	hasIncludedTerms,
 	setTermRule,
 	toDraft,
 	type DismissWait,
@@ -183,6 +192,10 @@ export default function PlacementRulesDialog( {
 			} ) ),
 		[]
 	);
+	const handleOtherPagesChange = useCallback(
+		( showOnOtherPages: boolean ) => setDraft( current => ( { ...current, showOnOtherPages } ) ),
+		[]
+	);
 
 	const dismissWaitItems = DISMISS_WAIT_ITEMS.filter( item =>
 		DISMISS_WAITS[ placement ].includes( item.value )
@@ -271,6 +284,17 @@ export default function PlacementRulesDialog( {
 											/>
 										);
 									} ) }
+									{ groups.includes( 'other_pages' ) && hasIncludedTerms( draft.terms ) && (
+										<CheckboxControl
+											label={ __(
+												'Also show on your homepage, pages and archives',
+												'jetpack-newsletter'
+											) }
+											checked={ draft.showOnOtherPages }
+											disabled={ readOnly }
+											onCheckedChange={ handleOtherPagesChange }
+										/>
+									) }
 								</Stack>
 							</div>
 						) }

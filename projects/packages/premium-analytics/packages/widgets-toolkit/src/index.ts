@@ -26,8 +26,6 @@ export {
 	MetricTabsChart,
 	MetricTabsChartSkeleton,
 	type MetricTab,
-	type MetricTabDatum,
-	type MetricTabsChartProps,
 	type MetricTabsChartType,
 	ChartsProvider,
 	WidgetRoot,

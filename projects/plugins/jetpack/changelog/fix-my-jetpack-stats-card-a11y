@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+My Jetpack: Fix the Stats card's chart and metric cards for screen readers and keyboard users.
