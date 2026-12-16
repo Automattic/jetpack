@@ -50,11 +50,10 @@ class WPCOM_Feature_Definitions {
 					__( 'Filter events by activity type and date range', 'jetpack-mu-wpcom' ),
 				),
 			),
-			// Personal and Premium back up daily, not in real time.
+			// Personal and Premium back up daily, and restores, downloads and moves need `backups-self-serve`, which starts at Pro.
 			'backup'        => array(
 				'included_highlights' => array(
-					__( 'One-click restores, even from the Jetpack mobile app', 'jetpack-mu-wpcom' ),
-					__( 'Move your site to any host without a developer', 'jetpack-mu-wpcom' ),
+					__( 'Automatic backups of your site', 'jetpack-mu-wpcom' ),
 				),
 			),
 			// Every paid plan includes AI, but only Business and up include priority support.

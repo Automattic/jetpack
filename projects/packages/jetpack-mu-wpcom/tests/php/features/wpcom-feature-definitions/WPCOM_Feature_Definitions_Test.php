@@ -92,7 +92,7 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 			),
 			'backup'           => array(
 				'backup',
-				array( 'included_highlights' => array( 'One-click restores, even from the Jetpack mobile app', 'Move your site to any host without a developer' ) ),
+				array( 'included_highlights' => array( 'Automatic backups of your site' ) ),
 			),
 			'jetpack-ai'       => array(
 				'jetpack-ai',
