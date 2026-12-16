@@ -21,7 +21,7 @@ class WpcomFeaturesTest extends WP_UnitTestCase {
 		$this->assertTrue( wpcom_site_has_feature( WPCOM_Features::FREE_BLOG ) );
 
 		$this->assertFalse( wpcom_site_has_feature( WPCOM_Features::PREMIUM_THEMES ) );
-		$this->assertFalse( wpcom_site_has_feature( 'paywall-rules' ) );
+		$this->assertFalse( wpcom_site_has_feature( WPCOM_Features::PAYWALL_RULES ) );
 		$this->assertFalse( WPCOM_Features::has_feature( WPCOM_Features::PREMIUM_THEMES, array(), true ) );
 	}
 
@@ -34,7 +34,7 @@ class WpcomFeaturesTest extends WP_UnitTestCase {
 
 		try {
 			$this->assertTrue( wpcom_site_has_feature( WPCOM_Features::CONCIERGE_BUSINESS ) );
-			$this->assertTrue( wpcom_site_has_feature( 'paywall-rules' ) );
+			$this->assertTrue( wpcom_site_has_feature( WPCOM_Features::PAYWALL_RULES ) );
 			$this->assertFalse( wpcom_site_has_feature( WPCOM_Features::ECOMMERCE_MANAGED_PLUGINS ) );
 		} finally {
 			Atomic_Persistent_Data::delete( 'WPCOM_PURCHASES' );

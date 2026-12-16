@@ -44,7 +44,7 @@ trait Paywall_Rules_Fixtures {
 			array(
 				'plan' => array(
 					'product_slug' => $eligible ? 'business-bundle' : 'jetpack_free',
-					'features'     => array( 'active' => $eligible ? array( 'paywall-rules' ) : array() ),
+					'features'     => array( 'active' => $eligible ? array( Jetpack_Memberships_Paywall_Rules::PLAN_FEATURE ) : array() ),
 				),
 			)
 		);
