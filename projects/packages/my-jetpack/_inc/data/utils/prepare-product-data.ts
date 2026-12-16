@@ -43,6 +43,11 @@ export const prepareProductData = ( product: ProductSnakeCase ) => {
 
 	if ( camelProduct.pricingForUi ) {
 		camelProduct.pricingForUi = preparePricing( camelProduct.pricingForUi );
+		const upgraded = camelProduct.pricingForUi.tiers?.upgraded;
+		if ( upgraded ) {
+			upgraded.fullPrice = catalogPrice( upgraded.fullPrice );
+			upgraded.discountPrice = catalogPrice( upgraded.discountPrice );
+		}
 		camelProduct.pricingForUi.terms = camelProduct.pricingForUi.terms?.map( term =>
 			preparePricing( term as ProductCamelCase[ 'pricingForUi' ] )
 		);
