@@ -73,14 +73,7 @@ export const LcpStateSchema = z
 		created: z.coerce.number().optional(),
 		updated: z.coerce.number().optional(),
 	} )
-	.catch( { pages: [], status: 'not_analyzed', created: 0, updated: 0 } )
-	// An analysis that lost its callback stays pending forever, which would keep Optimize disabled.
-	// Keep the hour in step with LCP_State::is_pending().
-	.transform( state =>
-		state.status === 'pending' && state.updated && Date.now() / 1000 - state.updated >= 3600
-			? { ...state, status: 'error' as const }
-			: state
-	);
+	.catch( { pages: [], status: 'not_analyzed', created: 0, updated: 0 } );
 
 /**
  * Infer Zod Types

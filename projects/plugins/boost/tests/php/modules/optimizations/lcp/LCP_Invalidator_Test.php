@@ -11,6 +11,7 @@ use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\WP_JS_Data_Sync\Data_Sync;
 use Automattic\Jetpack_Boost\Lib\Cornerstone\Cornerstone_Utils;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\Lcp;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\LCP_Analyzer;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\LCP_Invalidator;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\LCP_State;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\Optimize_LCP_Endpoint;
@@ -44,6 +45,13 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	 * @var int
 	 */
 	private $lcp_requests = 0;
+
+	/**
+	 * The URLs in the last LCP request.
+	 *
+	 * @var string[]
+	 */
+	private $requested_urls = array();
 
 	/**
 	 * Set up test environment
@@ -101,6 +109,8 @@ class LCP_Invalidator_Test extends BaseTestCase {
 		}
 
 		++$this->lcp_requests;
+		$body                 = json_decode( $args['body'], true );
+		$this->requested_urls = array_column( $body['pages'] ?? array(), 'url' );
 
 		return array(
 			'response' => array( 'code' => $this->cloud_status ),
@@ -314,5 +324,32 @@ class LCP_Invalidator_Test extends BaseTestCase {
 			'pending for over an hour: runs again' => array( 2 * HOUR_IN_SECONDS, 200, $pending, 1 ),
 			'the cloud refuses: an error'          => array( 2 * HOUR_IN_SECONDS, 429, LCP_State::ANALYSIS_STATES['error'], 1 ),
 		);
+	}
+
+	public function test_a_stale_pending_state_reads_as_an_error() {
+		$state = array(
+			'status'  => LCP_State::ANALYSIS_STATES['pending'],
+			'pages'   => array(),
+			'created' => 1.0,
+			'updated' => microtime( true ) - 60,
+		);
+		jetpack_boost_ds_set( 'lcp_state', $state );
+		$this->assertSame( 'pending', ( new LCP_State() )->get()['status'] );
+
+		$state['updated'] -= HOUR_IN_SECONDS;
+		jetpack_boost_ds_set( 'lcp_state', $state );
+		$this->assertSame( 'error', ( new LCP_State() )->get()['status'] );
+	}
+
+	public function test_a_partial_analysis_includes_pages_a_refused_run_left_pending() {
+		$pages = array_map( array( Cornerstone_Utils::class, 'prepare_provider_data' ), array( 'https://example.org/a/', 'https://example.org/b/', 'https://example.org/c/' ) );
+		$state = new LCP_State();
+		$state->prepare_request()->set_pages( $pages )->set_pending_pages( $pages );
+		$state->set_page_success( $pages[2]['key'] );
+		$state->set_error( 'Too Many Requests' )->save();
+
+		( new LCP_Analyzer() )->start_partial_analysis( array( $pages[0] ) );
+
+		$this->assertSame( array( 'https://example.org/a/', 'https://example.org/b/' ), $this->requested_urls );
 	}
 }
