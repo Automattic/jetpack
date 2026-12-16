@@ -2263,6 +2263,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 			$this->assertStringContainsString( 'data-subscriber_email="pending@example.com"', $rendered );
 			$this->assertStringNotContainsString( 'type="email"', $rendered );
 			$this->assertStringNotContainsString( 'is-not-subscriber', $rendered );
+			$this->assertStringNotContainsString( 'aria-describedby', $rendered );
 		} else {
 			$this->assertStringContainsString( 'Confirm your subscription to continue reading', $rendered );
 			$this->assertStringNotContainsString( 'Upgrade subscription', $rendered );
