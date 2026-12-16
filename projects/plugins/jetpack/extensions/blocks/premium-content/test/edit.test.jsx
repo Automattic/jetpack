@@ -10,7 +10,9 @@ jest.mock( '@wordpress/block-editor', () => ( {
 	InnerBlocks: () => null,
 } ) );
 
-jest.mock( '@wordpress/editor', () => ( { store: { name: 'core/editor' } } ) );
+jest.mock( '../../../store/membership-products', () => ( {
+	store: { name: 'jetpack/membership-products' },
+} ) );
 jest.mock( '../../../shared/components/product-management-controls', () => () => null );
 jest.mock( '../../../shared/components/stripe-nudge', () => ( {
 	StripeNudge: () => null,
