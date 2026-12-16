@@ -340,6 +340,12 @@ function do_readme {
 	esac
 	pnpm jetpack release "$PLUGIN" readme "${ARGS[@]}"
 
+	# If running a beta, squash changelog entries into the readme.
+	if [[ $VERSION == *-beta && $(cd "$BASE/projects/$PLUGIN" && changelogger version previous) == "${VERSION%-beta}"-* ]]; then
+		yellow "Squashing $PLUGIN prereleases into the beta's readme.txt entry."
+		pnpm jetpack changelog squash "$PLUGIN" readme || warn "Failed to squash the $PLUGIN readme; check it before continuing."
+	fi
+
 	if ! git diff --quiet; then
 		git commit -am "Update readme.txt"
 	fi
