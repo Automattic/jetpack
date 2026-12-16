@@ -100,13 +100,17 @@ function jetpack_googlemaps_embed_to_short_code_callback( $match ) {
 	// Only the iframe up to its closing tag, so a title on a link in the trailing caption isn't picked up.
 	$iframe_tag = preg_split( '#</iframe|&lt;/iframe#i', $match[0], 2 )[0];
 	$title      = '';
-	if ( preg_match( '/(?<![\w-])title=([\'"])(.*?)\1/i', $iframe_tag, $title_match ) && '' !== trim( $title_match[2] ) ) {
-		// Core's shortcode parser decodes \xNN escapes (stripcslashes); unlike entities, they survive the Classic editor's Visual tab.
+	$text       = '';
+	if ( preg_match( '/(?<![\w-])title=([\'"])(.*?)\1/is', $iframe_tag, $title_match ) ) {
 		// Decode twice (an iframe pasted as text is encoded once more) so no entity is left for the Visual tab to turn into a bracket.
-		$text  = trim( html_entity_decode( html_entity_decode( $title_match[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-		$text  = esc_attr( $text );
+		$text = html_entity_decode( html_entity_decode( $title_match[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		// A line break would become a literal <br /> once wpautop() runs.
+		$text = trim( (string) preg_replace( '/[\s\x{00A0}]+/u', ' ', $text ) );
+	}
+	if ( '' !== $text ) {
+		// Core's shortcode parser decodes \xNN escapes (stripcslashes); unlike entities, they survive the Classic editor's Visual tab.
 		$title = ' title="' . strtr(
-			$text,
+			esc_attr( $text ),
 			array(
 				'\\'     => '\x5c',
 				'&quot;' => '\x22',
