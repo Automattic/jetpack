@@ -16,7 +16,6 @@
 	"projects/js-packages/components/components/navigator-modal/screen.tsx",
 	"projects/js-packages/components/components/navigator-modal/stories/index.stories.tsx",
 	"projects/js-packages/components/components/upsell-banner/index.tsx",
-	"projects/js-packages/connection/components/connect-screen/required-plan/visual.tsx",
 	"projects/js-packages/connection/components/connection-error-notice/index.tsx",
 	"projects/js-packages/connection/components/protected-owner-confirmation/index.tsx",
 	"projects/js-packages/connection/components/protected-owner-release/index.tsx",

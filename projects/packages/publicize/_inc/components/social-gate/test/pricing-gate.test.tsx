@@ -76,8 +76,8 @@ describe( 'PricingGate', () => {
 		mockPro = {
 			features: [ 'Social' ],
 			pricing_for_ui: {
-				full_price: 1200,
-				discount_price: 960,
+				full_price: '1200',
+				discount_price: '960',
 				product_term: 'two years',
 				currency_code: 'USD',
 				wpcom_product_slug: 'jetpack_pro_bi_yearly',
@@ -106,6 +106,35 @@ describe( 'PricingGate', () => {
 		expect( screen.getByText( /trial for the first month, then \$10/ ) ).toBeInTheDocument();
 		expect( screen.queryByText( /% off the first year/ ) ).not.toBeInTheDocument();
 	} );
+
+	it.each( [
+		[ 100, 51, 50, null, '50% off the first year' ],
+		[ 120, 48, 20, { interval_unit: 'year', interval_count: 1 }, '60% off the first year' ],
+		[
+			120,
+			5,
+			undefined,
+			{ interval_unit: 'month', interval_count: 1, transition_after_renewal_count: 5 },
+			/for 6 months .*monthly.*then/,
+		],
+	] )(
+		'shows matching Social and Pro offers for %p reduced to %p',
+		( fullPrice, discountPrice, coupon, offer, expected ) => {
+			mockProductInfo = {
+				currency_code: 'USD',
+				full_price: fullPrice,
+				discount_price: discountPrice,
+				coupon_discount: coupon,
+				introductory_offer: offer,
+			};
+			mockPro = {
+				features: [ 'Social' ],
+				pricing_for_ui: { ...mockProductInfo, wpcom_product_slug: 'jetpack_pro_yearly' },
+			};
+			render( <PricingGate onDismiss={ jest.fn() } /> );
+			expect( screen.getAllByText( expected ) ).toHaveLength( 2 );
+		}
+	);
 
 	it( 'renders the formatted price', () => {
 		render( <PricingGate onDismiss={ jest.fn() } /> );

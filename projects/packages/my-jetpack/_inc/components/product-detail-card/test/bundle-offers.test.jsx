@@ -251,3 +251,28 @@ it( 'preserves annual legacy bundle checkout without the new term controls', asy
 	await userEvent.click( screen.getByRole( 'button', { name: 'Get Security' } ) );
 	expect( mockCheckout ).toHaveBeenCalledWith( 'jetpack_security_t1_yearly' );
 } );
+
+it.each( [
+	[ 0, 1, 0, /trial for the first month/ ],
+	[ 1, 1, 1, /trial for the first month/ ],
+	[ 10, 1, 10, /for 1 month/ ],
+	[ 30, 6, 5, /for 6 months .*\$30.*upfront/ ],
+] )(
+	'shows a $%i introductory payment for %i months separately from the annual term',
+	( discountPrice, intervalCount, monthlyPrice, caption ) => {
+		const term = {
+			...terms[ 0 ],
+			fullPrice: 120,
+			fullPricePerMonth: 10,
+			discountPrice,
+			introductoryOffer: { intervalUnit: 'month', intervalCount },
+		};
+		useProduct.mockReturnValue( {
+			detail: { ...detail, pricingForUi: { ...term, terms: [ term, terms[ 1 ] ] } },
+		} );
+		render( <ProductDetailCard slug="pro" onClick={ onClick } /> );
+		expect( screen.getByText( String( monthlyPrice ), { selector: 'p' } ) ).toBeInTheDocument();
+		expect( screen.getByText( caption ) ).toBeInTheDocument();
+		expect( screen.queryByText( /billed per term/ ) ).not.toBeInTheDocument();
+	}
+);

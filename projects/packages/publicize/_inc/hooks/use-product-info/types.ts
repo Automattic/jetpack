@@ -1,11 +1,13 @@
 export type PricingInfo = {
 	full_price: number;
 	discount_price?: number;
+	coupon_discount?: number;
 	product_term?: 'year' | 'two years';
 	currency_code?: string | null;
 	introductory_offer?: {
 		interval_unit?: string;
 		interval_count?: number;
+		transition_after_renewal_count?: number;
 		reason?: string;
 	} | null;
 };
