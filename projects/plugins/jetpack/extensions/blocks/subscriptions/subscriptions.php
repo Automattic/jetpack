@@ -219,6 +219,12 @@ function register_block() {
 
 	add_filter( 'rest_pre_insert_post', __NAMESPACE__ . '\reject_unknown_access_level', 10, 2 );
 
+	// On WordPress.com, public-api and async jobs run `init` on their own blog, so the default registered
+	// above isn't the site's. Priority 11 runs after core's filter_default_metadata().
+	if ( ( new Host() )->is_wpcom_simple() ) {
+		add_filter( 'default_post_metadata', __NAMESPACE__ . '\get_dont_email_post_to_subs_default', 11, 4 );
+	}
+
 	add_filter(
 		'jetpack_options_whitelist',
 		function ( $options ) {
@@ -252,6 +258,25 @@ add_filter( 'pre_do_shortcode_tag', __NAMESPACE__ . '\skip_full_post_list_shortc
 
 // Outside register_block(), as Paid Content doesn't need the Subscriptions module.
 add_action( 'wp_after_insert_post', __NAMESPACE__ . '\update_gated_content_post_meta_of_pattern_users', 99, 4 );
+
+/**
+ * Defaults the "don't email" flag of a post from the newsletter settings of the site the post is read on.
+ *
+ * @param mixed  $value     Default value so far.
+ * @param int    $object_id Post ID.
+ * @param string $meta_key  Meta key being read.
+ * @param bool   $single    Whether a single value was requested.
+ * @return mixed
+ */
+function get_dont_email_post_to_subs_default( $value, $object_id, $meta_key, $single ) {
+	if ( META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS !== $meta_key || 'post' !== get_post_type( $object_id ) ) {
+		return $value;
+	}
+
+	$dont_email = ! get_option( 'wpcom_newsletter_send_default', true );
+
+	return $single ? $dont_email : array( $dont_email );
+}
 
 /**
  * Returns true when in a WP.com environment.
