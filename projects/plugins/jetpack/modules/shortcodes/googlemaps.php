@@ -102,8 +102,9 @@ function jetpack_googlemaps_embed_to_short_code_callback( $match ) {
 	$title      = '';
 	if ( preg_match( '/(?<![\w-])title=([\'"])(.*?)\1/i', $iframe_tag, $title_match ) && '' !== trim( $title_match[2] ) ) {
 		// Core's shortcode parser decodes \xNN escapes (stripcslashes); unlike entities, they survive the Classic editor's Visual tab.
-		// Decoding first means an encoded bracket, quote or backslash is escaped too, not left as an entity.
-		$text  = esc_attr( html_entity_decode( trim( $title_match[2] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+		// Decode twice (an iframe pasted as text is encoded once more) so no entity is left for the Visual tab to turn into a bracket.
+		$text  = trim( html_entity_decode( html_entity_decode( $title_match[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+		$text  = esc_attr( $text );
 		$title = ' title="' . strtr(
 			$text,
 			array(
