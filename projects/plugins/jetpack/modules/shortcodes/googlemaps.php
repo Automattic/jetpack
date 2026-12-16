@@ -97,8 +97,8 @@ function jetpack_googlemaps_embed_to_short_code_callback( $match ) {
 	/** This action is documented in modules/shortcodes/youtube.php */
 	do_action( 'jetpack_embed_to_shortcode', 'googlemaps', $url );
 
-	// Only the iframe tag itself, so a title on a link in the trailing caption isn't picked up.
-	$iframe_tag = preg_split( '/>|&gt;/', $match[0], 2 )[0];
+	// Only the iframe up to its closing tag, so a title on a link in the trailing caption isn't picked up.
+	$iframe_tag = preg_split( '#</iframe|&lt;/iframe#i', $match[0], 2 )[0];
 	$title      = '';
 	if ( preg_match( '/(?<![\w-])title=([\'"])(.*?)\1/i', $iframe_tag, $title_match ) && '' !== trim( $title_match[2] ) ) {
 		// Brackets would end the shortcode early.
