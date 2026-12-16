@@ -2301,6 +2301,24 @@ importers:
       '@automattic/jetpack-shared-extension-utils':
         specifier: workspace:*
         version: link:../../js-packages/shared-extension-utils
+      '@automattic/number-formatters':
+        specifier: workspace:*
+        version: link:../../js-packages/number-formatters
+      '@jetpack-blaze/init':
+        specifier: link:packages/init
+        version: link:packages/init
+      '@tanstack/react-query':
+        specifier: ^5.90.8
+        version: 5.102.8(react@19.3.0)
+      '@wordpress/admin-ui':
+        specifier: 3.2.0
+        version: 3.2.0(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@wordpress/api-fetch':
+        specifier: 8.2.0
+        version: 8.2.0
+      '@wordpress/base-styles':
+        specifier: 15.1.0
+        version: 15.1.0
       '@wordpress/block-editor':
         specifier: 20.1.0
         version: 20.1.0(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -2334,16 +2352,46 @@ importers:
       '@wordpress/primitives':
         specifier: 5.2.0
         version: 5.2.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@wordpress/route':
+        specifier: 0.26.0
+        version: 0.26.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@wordpress/ui':
+        specifier: 0.27.0
+        version: 0.27.0(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@wordpress/url':
+        specifier: 5.2.0
+        version: 5.2.0
+      clsx:
+        specifier: 2.1.1
+        version: 2.1.1
+      cookie:
+        specifier: 1.0.2
+        version: 1.0.2
+      moment:
+        specifier: 2.31.0
+        version: 2.31.0
       react:
         specifier: 19.3.0
         version: 19.3.0
       react-dom:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
+      uplot:
+        specifier: 1.6.31
+        version: 1.6.31
+      uplot-react:
+        specifier: 1.1.4
+        version: 1.1.4(react@19.3.0)(uplot@1.6.31)
     devDependencies:
+      '@automattic/jetpack-base-styles':
+        specifier: workspace:*
+        version: link:../../js-packages/base-styles
       '@automattic/jetpack-webpack-config':
         specifier: workspace:*
         version: link:../../js-packages/webpack-config
+      '@automattic/jetpack-wp-build-polyfills':
+        specifier: workspace:*
+        version: link:../wp-build-polyfills
       '@babel/core':
         specifier: 7.29.16
         version: 7.29.16(supports-color@10.2.2)
@@ -2353,9 +2401,27 @@ importers:
       '@types/react':
         specifier: 19.3.3
         version: 19.3.3
+      '@typescript/native-preview':
+        specifier: 7.0.0-dev.20260707.2
+        version: 7.0.0-dev.20260707.2
       '@wordpress/browserslist-config':
         specifier: 7.2.0
         version: 7.2.0
+      '@wordpress/build':
+        specifier: 0.28.0
+        version: 0.28.0(patch_hash=400d15975e2251e440e1593b3db32fe0b5eebdd38a9d89551d39fe64d2d41eb8)(@wordpress/theme@5.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(esbuild@0.28.2)(lightningcss@1.33.0)(stylelint@17.14.1(supports-color@10.2.2)(typescript@6.0.3))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.97.3)(terser@5.51.4)(yaml@2.8.3))
+      '@wordpress/theme':
+        specifier: 5.0.0
+        version: 5.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      browserslist:
+        specifier: ^4.24.0
+        version: 4.28.9
+      concurrently:
+        specifier: 10.0.5
+        version: 10.0.5
+      jest:
+        specifier: 30.5.2
+        version: 30.5.2(@types/node@24.19.4)(supports-color@10.2.2)
       sass-embedded:
         specifier: 1.97.3
         version: 1.97.3
@@ -17943,6 +18009,16 @@ packages:
     peerDependencies:
       browserslist: '>= 4.21.0'
 
+  uplot-react@1.1.4:
+    resolution: {integrity: sha512-qO1UkQwjVKdj5vTm3O3yldvu1T6hwY4++rH4KznLhjqpnLdncq1zsRxq/zQz/HUHPVD0j7WBcEISbNM61JsuAQ==}
+    engines: {node: '>=8.10'}
+    peerDependencies:
+      react: '>=16.8.6'
+      uplot: ^1.6.7
+
+  uplot@1.6.31:
+    resolution: {integrity: sha512-sQZqSwVCbJGnFB4IQjQYopzj5CoTZJ4Br1fG/xdONimqgHmsacvCjNesdGDypNKFbrhLGIeshYhy89FxPF+H+w==}
+
   upper-case-first@2.0.2:
     resolution: {integrity: sha512-514ppYHBaKwfJRK/pNC6c/OxfGa0obSnAl106u97Ed0I625Nin96KAjttZF6ZL3e1XLtphxnqrOi9iWgm+u+bg==}
 
@@ -31015,6 +31091,13 @@ snapshots:
       browserslist: 4.29.6
       escalade: 3.2.0
       picocolors: 1.1.1
+
+  uplot-react@1.1.4(react@19.3.0)(uplot@1.6.31):
+    dependencies:
+      react: 19.3.0
+      uplot: 1.6.31
+
+  uplot@1.6.31: {}
 
   upper-case-first@2.0.2:
     dependencies:

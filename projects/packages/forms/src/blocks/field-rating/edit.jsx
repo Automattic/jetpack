@@ -100,6 +100,7 @@ export default function RatingFieldEdit( props ) {
 									label={ __( 'Maximum rating', 'jetpack-forms' ) }
 									max={ MAX_RATING_ICONS }
 									min={ 2 }
+									isPressEnterToChange
 									onChange={ updateMax }
 									spinControls="custom"
 									value={ max }
