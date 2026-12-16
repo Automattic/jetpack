@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Overview: Show "Scan pending" instead of 0 under "Threats found" in the Protect item until the first scan finishes (behind the Overview v1 feature flag).

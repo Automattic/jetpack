@@ -5,9 +5,10 @@
  * opens it in the side panel beside the catalog (skill-panel.jsx).
  */
 
+import { speak } from '@wordpress/a11y';
 import { getScrollContainer } from '@wordpress/dom';
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { closeSmall, search } from '@wordpress/icons';
 import {
 	ButtonLink,
@@ -54,8 +55,8 @@ const getSuggestion = () => ( {
 } );
 export const CATALOG_URL = 'https://agentskills.wordpress.com/';
 
-// How long the search box must sit still before a search is recorded.
-const SEARCH_SETTLE_MS = 1000;
+// How long the search box must sit still before its result count is announced and recorded.
+export const SEARCH_SETTLE_MS = 1000;
 
 /**
  * Scroll the page back to its top: AdminPage's scrolling middle, or the window.
@@ -205,20 +206,36 @@ export default function Discover() {
 			: inCategory( searched, category );
 	}
 
-	// One event per search, once typing settles; the text itself is never sent.
+	// Once a search settles, changes category or is cleared, announce the count, and record a
+	// search but never its text. A loading or empty catalog has no count to give.
 	const resultCount = matching.length;
+	const hasCatalog = catalog.length > 0;
+	const wasSearching = useRef( false );
 	useEffect( () => {
-		if ( ! needle ) {
+		if ( isLoading || ! hasCatalog || ! ( needle || wasSearching.current ) ) {
 			return;
 		}
-		const timer = setTimeout(
-			() => recordAiHubEvent( EVENTS.DISCOVER_SEARCHED, { results: resultCount, category } ),
-			SEARCH_SETTLE_MS
-		);
+		const timer = setTimeout( () => {
+			wasSearching.current = !! needle;
+			speak(
+				resultCount
+					? sprintf(
+							/* translators: %d: how many skills match the search. */
+							_n( '%d skill found.', '%d skills found.', resultCount, 'jetpack' ),
+							resultCount
+						)
+					: __( 'No skills found.', 'jetpack' )
+			);
+			if ( needle ) {
+				recordAiHubEvent( EVENTS.DISCOVER_SEARCHED, { results: resultCount, category } );
+			}
+		}, SEARCH_SETTLE_MS );
 		return () => clearTimeout( timer );
-	}, [ needle, resultCount, category ] );
+	}, [ needle, resultCount, category, isLoading, hasCatalog ] );
 
-	const hasFailed = ! isLoading && ! catalog.length;
+	// Offline Mode fetches nothing, so an empty catalog there is expected, not a failure.
+	const isOffline = window?.jetpackAiSettings?.isOfflineMode === true;
+	const hasFailed = ! isLoading && ! catalog.length && ! isOffline;
 	useEffect( () => {
 		if ( hasFailed ) {
 			recordAiHubEvent( EVENTS.DISCOVER_LOAD_FAILED );
@@ -226,8 +243,19 @@ export default function Discover() {
 	}, [ hasFailed ] );
 
 	let emptyTitle = __( 'No skills match', 'jetpack' );
-	if ( ! catalog.length ) {
+	let emptyDescription = __(
+		'Tell us what you need, or browse everything in the public catalog.',
+		'jetpack'
+	);
+	if ( ! catalog.length && isOffline ) {
+		emptyTitle = __( 'Skills load once Offline Mode is off', 'jetpack' );
+		emptyDescription = __( 'Until then, browse everything in the public catalog.', 'jetpack' );
+	} else if ( ! catalog.length ) {
 		emptyTitle = __( 'Skills couldn’t be loaded', 'jetpack' );
+		emptyDescription = __(
+			'Try again later, or browse everything in the public catalog.',
+			'jetpack'
+		);
 	} else if ( trimmed ) {
 		emptyTitle = sprintf(
 			/* translators: %s: what the user searched for. */
@@ -341,18 +369,7 @@ export default function Discover() {
 				<EmptyState.Root className="jetpack-ai-discover__empty">
 					<EmptyState.Icon icon={ search } />
 					<EmptyState.Title>{ emptyTitle }</EmptyState.Title>
-					<EmptyState.Description>
-						{ catalog.length
-							? __(
-									'Tell us what you need, or browse everything in the public catalog.',
-									'jetpack'
-								)
-							: __(
-									'Try again later, or browse everything in the public catalog.',
-									'jetpack',
-									/* dummy arg to avoid bad minification */ 0
-								) }
-					</EmptyState.Description>
+					<EmptyState.Description>{ emptyDescription }</EmptyState.Description>
 					<EmptyState.Actions>
 						<SendToAgentMenu
 							variant="solid"

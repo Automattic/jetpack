@@ -27,6 +27,7 @@ export type Props = {
 	priceBefore: number;
 	// Price after discount
 	priceAfter: number;
+	priceDetails?: string;
 	// The Currency code, eg 'USD'
 	pricingCurrencyCode?: string;
 	// The WordPress.com product slug. If specified, the connection/authorization flow will go

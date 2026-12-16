@@ -21,12 +21,23 @@ const perMonth = ( price: number | null | undefined, months: number ) => {
 export const tierPricePerMonth = ( price: number | null | undefined ) =>
 	rawPricePerMonth( price, 12 );
 
+const catalogPrice = ( value: number | string ) => {
+	if ( typeof value === 'string' ) {
+		return value.trim() ? Number( value ) : NaN;
+	}
+	return value;
+};
+
 const preparePricing = ( pricing: ProductCamelCase[ 'pricingForUi' ] ) => {
 	const months = monthsByTerm[ pricing.productTerm ] || 1;
+	const fullPrice = catalogPrice( pricing.fullPrice );
+	const discountPrice = catalogPrice( pricing.discountPrice );
 	return {
 		...pricing,
-		fullPricePerMonth: perMonth( pricing.fullPrice, months ),
-		discountPricePerMonth: perMonth( pricing.discountPrice, months ),
+		fullPrice,
+		discountPrice,
+		fullPricePerMonth: perMonth( fullPrice, months ),
+		discountPricePerMonth: perMonth( discountPrice, months ),
 	};
 };
 
