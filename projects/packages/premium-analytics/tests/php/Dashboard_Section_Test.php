@@ -1352,14 +1352,15 @@ class Dashboard_Section_Test extends BaseTestCase {
 	 * @param bool $is_admin Whether the reader is an administrator.
 	 * @param bool $expected Whether the tab is offered.
 	 * @param bool $feature  Whether the site's plan from WordPress.com has the AI tab feature.
-	 * @param bool $opt_out  Whether the site's plan from WordPress.com has the opt-out feature.
 	 */
 	#[DataProvider( 'provide_ai_section_availability' )]
-	public function test_ai_section_availability( $flag, $vip, $is_admin, $expected, $feature = false, $opt_out = false ) {
+	public function test_ai_section_availability( $flag, $vip, $is_admin, $expected, $feature = false ) {
 		if ( $flag ) {
 			add_filter( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG, '__return_true' );
 		}
-		$this->set_ai_plan_features( $feature, $opt_out );
+		if ( $feature ) {
+			Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( AI_Traffic::FEATURE ) ) ) ) );
+		}
 		Constants::set_constant( 'WPCOM_IS_VIP_ENV', $vip );
 		if ( $is_admin ) {
 			$this->set_admin_user();
@@ -1390,8 +1391,6 @@ class Dashboard_Section_Test extends BaseTestCase {
 			'flag on, VIP site, logged out'    => array( true, true, false, false ),
 			'feature on a VIP site'            => array( false, true, true, true, true ),
 			'feature without edge data'        => array( false, false, true, false, true ),
-			'flag on, opted out'               => array( true, true, true, false, false, true ),
-			'feature on, opted out'            => array( false, true, true, false, true, true ),
 		);
 	}
 
@@ -1403,14 +1402,12 @@ class Dashboard_Section_Test extends BaseTestCase {
 	 * @param bool $flag     Whether the flag is on.
 	 * @param bool $is_admin Whether the reader is an administrator.
 	 * @param bool $expected Whether the surfaces are available with the filter returning true.
-	 * @param bool $opt_out  Whether the site's plan from WordPress.com has the opt-out feature.
 	 */
 	#[DataProvider( 'provide_ai_availability_filter_limits' )]
-	public function test_ai_availability_filter_limits( $flag, $is_admin, $expected, $opt_out = false ) {
+	public function test_ai_availability_filter_limits( $flag, $is_admin, $expected ) {
 		if ( $flag ) {
 			add_filter( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG, '__return_true' );
 		}
-		$this->set_ai_plan_features( false, $opt_out );
 		if ( $is_admin ) {
 			$this->set_admin_user();
 		}
@@ -1421,8 +1418,6 @@ class Dashboard_Section_Test extends BaseTestCase {
 		} finally {
 			remove_all_filters( AI_Traffic::AVAILABLE_FILTER );
 			remove_all_filters( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG );
-			Current_Plan::update_from_site_record( array( 'plan' => array() ) );
-			delete_option( 'jetpack_active_plan' );
 		}
 	}
 
@@ -1436,28 +1431,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 			'flag on, logged out'                      => array( true, false, false ),
 			'flag off, administrator'                  => array( false, true, false ),
 			'flag on, administrator, no edge data yet' => array( true, true, true ),
-			'flag on, administrator, opted out'        => array( true, true, false, true ),
 		);
-	}
-
-	/**
-	 * Store a plan from WordPress.com with the AI tab's features.
-	 *
-	 * @param bool $feature Whether the plan has the AI tab feature.
-	 * @param bool $opt_out Whether the plan has the opt-out feature.
-	 */
-	private function set_ai_plan_features( $feature, $opt_out ) {
-		$active = array_keys(
-			array_filter(
-				array(
-					AI_Traffic::FEATURE         => $feature,
-					AI_Traffic::OPT_OUT_FEATURE => $opt_out,
-				)
-			)
-		);
-		if ( $active ) {
-			Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => $active ) ) ) );
-		}
 	}
 
 	/**

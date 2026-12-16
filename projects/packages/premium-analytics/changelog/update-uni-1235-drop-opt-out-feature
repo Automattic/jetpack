@@ -1,0 +1,5 @@
+Significance: patch
+Type: removed
+Comment: Remove the unreleased stats-ai-tab-opt-out check; WordPress.com now withholds stats-ai-tab instead.
+
+
