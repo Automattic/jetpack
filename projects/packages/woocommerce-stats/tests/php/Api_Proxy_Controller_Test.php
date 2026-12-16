@@ -367,6 +367,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 
 		$this->assertSame( 422, $response->get_status() );
 		$this->assertSame( 'unsupported_provider', $response->get_data()['code'] );
+		$this->assertSame( 'source', $response->get_data()['data']['refusal'] );
 		$this->assertSame( array(), $this->requests );
 	}
 
@@ -389,6 +390,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 
 		$this->assertSame( 503, $response->get_status() );
 		$this->assertSame( 'needs_connection', $response->get_data()['code'] );
+		$this->assertSame( 'connection', $response->get_data()['data']['refusal'] );
 	}
 
 	/**
@@ -740,6 +742,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		$this->assertSame( $status, $response->get_status() );
 		if ( null !== $code ) {
 			$this->assertSame( $code, $response->get_data()['code'] );
+			$this->assertSame( 'source', $response->get_data()['data']['refusal'] );
 		}
 	}
 
