@@ -818,10 +818,13 @@ class WPCOM_REST_API_V2_Endpoint_External_Media_Test extends Jetpack_REST_TestCa
 			)
 		);
 
-		$data = $this->server->dispatch( $request )->get_data();
-
-		$wp_filesystem = $original_filesystem; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-		remove_filter( 'pre_http_request', $mock_response );
+		$data = array();
+		try {
+			$data = $this->server->dispatch( $request )->get_data();
+		} finally {
+			$wp_filesystem = $original_filesystem; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			remove_filter( 'pre_http_request', $mock_response );
+		}
 
 		$left_behind = array_diff( glob( get_temp_dir() . '*.tmp' ), $temp_files );
 		foreach ( $left_behind as $file ) {
