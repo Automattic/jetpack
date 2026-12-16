@@ -7,7 +7,7 @@ import {
 import { DataViews, filterSortAndPaginate, type Field, type View } from '@wordpress/dataviews';
 import { dateI18n } from '@wordpress/date';
 import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
-import { __, _n, _x, sprintf } from '@wordpress/i18n';
+import { __, _x, sprintf } from '@wordpress/i18n';
 import { chevronDown } from '@wordpress/icons';
 import { Collapsible, Icon, Notice, Spinner, Stack } from '@wordpress/ui';
 import useArrowKeyNavigation from '../../components/use-arrow-key-navigation';
@@ -324,13 +324,16 @@ function LeftOutNotice( { threats }: { threats: ScanThreat[] } ) {
 		<Notice.Root intent="info" className="jp-protect-threats__left-out">
 			{ /* A div, as Text's default span can't hold a list. */ }
 			<Notice.Description render={ <div /> }>
-				{ /* eslint-disable-next-line @wordpress/i18n-plural-placeholder -- number is not part of the string */ }
-				{ _n(
-					'Auto-fix can’t fix this selected threat in bulk, since it needs its own confirmation. Fix it on its own:',
-					'Auto-fix can’t fix these selected threats in bulk, since each one needs its own confirmation. Fix them one at a time:',
-					threats.length,
-					'jetpack-protect-pkg'
-				) }
+				{ 1 === threats.length
+					? __(
+							'Auto-fix can’t fix this selected threat in bulk, since it needs its own confirmation. Fix it on its own:',
+							'jetpack-protect-pkg'
+						)
+					: _x(
+							'Auto-fix can’t fix these selected threats in bulk, since each one needs its own confirmation. Fix them one at a time:',
+							'',
+							'jetpack-protect-pkg'
+						) }
 				<ul className="jp-protect-threats__left-out-list">
 					{ threats.map( threat => (
 						<li key={ threat.id }>{ getThreatLabel( threat ).subject || threat.title }</li>
