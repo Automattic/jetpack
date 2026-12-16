@@ -19,23 +19,26 @@ import { getRefreshPlanQuery, getSocialAdminPageUrl, getSocialScriptData } from 
 import type { PricingInfo, ProOffer } from '../../hooks/use-product-info/types';
 import type { JSX } from 'react';
 
+const catalogAmount = ( amount?: number | string ) => {
+	if ( typeof amount === 'string' ) {
+		return amount.trim() ? Number( amount ) : undefined;
+	}
+	return amount;
+};
+
 const getComparisonPricing = ( pricing: PricingInfo ) => {
 	const offer = pricing.introductory_offer;
-	const months = pricing.product_term === 'two years' ? 24 : 12;
 	return {
 		currencyCode: pricing.currency_code || 'USD',
-		fullPricePerMonth: Math.round( ( pricing.full_price / months ) * 100 ) / 100,
-		discountPricePerMonth:
-			pricing.discount_price == null
-				? undefined
-				: Math.round( ( pricing.discount_price / months ) * 100 ) / 100,
-		fullPrice: pricing.full_price,
-		discountPrice: pricing.discount_price,
+		couponDiscount: catalogAmount( pricing.coupon_discount ),
+		fullPrice: catalogAmount( pricing.full_price ) ?? NaN,
+		discountPrice: catalogAmount( pricing.discount_price ),
 		productTerm: pricing.product_term ?? 'year',
 		introductoryOffer: offer && {
 			reason: offer.reason,
 			intervalUnit: offer.interval_unit,
 			intervalCount: offer.interval_count,
+			transitionAfterRenewalCount: offer.transition_after_renewal_count,
 		},
 	};
 };

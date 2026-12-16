@@ -12,6 +12,7 @@ import {
 	ComparisonPrice,
 	getPriceDescription,
 } from '@automattic/jetpack-components/bundle-pricing-table';
+import { getProductPrice } from '@automattic/jetpack-components/product-price';
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
 import { formatCurrency, getCurrencyObject } from '@automattic/number-formatters';
 import { __, sprintf } from '@wordpress/i18n';
@@ -39,7 +40,7 @@ import styles from './style.module.scss';
  * @return {object}                Price react component.
  */
 function Price( { value, currency, isOld } ) {
-	if ( ! value || ! currency ) {
+	if ( value == null || ! currency ) {
 		return null;
 	}
 
@@ -147,16 +148,8 @@ const ProductDetailCard = ( {
 
 	const isBundleUpsell = isBundle && isUpsell;
 
-	const {
-		isFree,
-		trialAvailable,
-		fullPricePerMonth: price,
-		currencyCode,
-		discountPricePerMonth: discountPrice,
-		wpcomProductSlug,
-		wpcomFreeProductSlug,
-		introductoryOffer,
-	} = selectedPricing || {};
+	const { isFree, trialAvailable, currencyCode, wpcomProductSlug, wpcomFreeProductSlug } =
+		selectedPricing || {};
 
 	const { recordEvent } = useAnalytics();
 
@@ -314,7 +307,9 @@ const ProductDetailCard = ( {
 		onClick?.( trialCheckoutRedirect, detail );
 	}, [ onClick, trackButtonClick, trialCheckoutRedirect, wpcomFreeProductSlug, detail ] );
 
-	const productPrice = introductoryOffer?.reason ? price : discountPrice;
+	const display = getProductPrice( selectedPricing || {} );
+	const { price, offPrice, introMonths, firstYear } = display;
+	const productPrice = offPrice ?? price;
 
 	if ( isBundleUpsell && bundleUnavailable ) {
 		return null;
@@ -328,7 +323,7 @@ const ProductDetailCard = ( {
 	const purchaseControls = (
 		<>
 			{ isProductLoading && <LoadingBlock width="100%" height="70px" spaceBelow /> }
-			{ asPricingHeader && needsPurchase && ! bundleUnavailable && productPrice && (
+			{ asPricingHeader && needsPurchase && ! bundleUnavailable && productPrice != null && (
 				<ComparisonPrice pricing={ selectedPricing } />
 			) }
 
@@ -358,14 +353,14 @@ const ProductDetailCard = ( {
 					</Notice.Description>
 				</Notice.Root>
 			) }
-			{ ! asPricingHeader && needsPurchase && ! bundleUnavailable && productPrice && (
+			{ ! asPricingHeader && needsPurchase && ! bundleUnavailable && productPrice != null && (
 				<>
-					{ isBundle && availableTerms.length > 0 && (
+					{ isBundle && availableTerms.length > 0 && ( ! introMonths || firstYear ) && (
 						<p>
 							{ sprintf(
 								/* translators: %s: the total price charged for the billing term. */
 								__( '%s billed per term', 'jetpack-my-jetpack' ),
-								formatCurrency( selectedPricing.discountPrice, currencyCode )
+								formatCurrency( display.termPrice, currencyCode )
 							) }
 						</p>
 					) }
@@ -382,7 +377,7 @@ const ProductDetailCard = ( {
 						style={ {
 							margin: '0 0 var(--wpds-dimension-gap-xl, 24px)',
 						} }
-						render={ <p>{ getPriceDescription( selectedPricing ) }</p> }
+						render={ <p>{ getPriceDescription( selectedPricing, display ) }</p> }
 					></Text>
 				</>
 			) }

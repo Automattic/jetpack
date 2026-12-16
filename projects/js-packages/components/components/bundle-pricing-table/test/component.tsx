@@ -70,17 +70,30 @@ describe( 'ComparisonPrice', () => {
 		}
 	);
 
-	it.each( [ 1, 6, 12 ] )( 'uses the correct discount period for a %i-month offer', months => {
-		const introductoryOffer = { intervalUnit: 'month', intervalCount: months };
-		render(
-			<ComparisonPrice pricing={ { ...pricing, discountPrice: months * 5, introductoryOffer } } />
-		);
-		expect( screen.getByText( '$5' ) ).toBeInTheDocument();
-		expect( screen.queryAllByText( /off the first year/ ) ).toHaveLength( months === 12 ? 1 : 0 );
-		expect( screen.queryAllByText( /trial for the first month/ ) ).toHaveLength(
-			months === 1 ? 1 : 0
-		);
-	} );
+	it.each( [
+		[ 1, 0, /trial for the first month, then \$10/ ],
+		[ 6, 0, /for 6 months .*\$30.*upfront.*then \$10.*paid yearly/ ],
+		[ 1, 5, /for 6 months .*\$5.*monthly.*then \$10.*paid yearly/ ],
+		[ 12, 0, /50% off the first year/ ],
+		[ 12, 1, /for 24 months .*\$60.*every 12 months.*then \$10.*paid yearly/ ],
+	] as const )(
+		'describes a %i-month interval with %i extra renewals',
+		( months, renewals, caption ) => {
+			const introductoryOffer = {
+				intervalUnit: 'month',
+				intervalCount: months,
+				transitionAfterRenewalCount: renewals,
+			};
+			render(
+				<ComparisonPrice pricing={ { ...pricing, discountPrice: months * 5, introductoryOffer } } />
+			);
+			expect( screen.getByText( '$5' ) ).toBeInTheDocument();
+			expect( screen.getByText( caption ) ).toBeInTheDocument();
+			expect( screen.queryAllByText( /off the first year/ ) ).toHaveLength(
+				months === 12 && ! renewals ? 1 : 0
+			);
+		}
+	);
 
 	it( 'removes both the trial price and trial wording for an ineligible first month', () => {
 		const introductoryOffer = { intervalUnit: 'month', intervalCount: 1, reason: 'already_used' };
@@ -90,3 +103,48 @@ describe( 'ComparisonPrice', () => {
 		expect( screen.getByText( '/month, paid yearly' ) ).toBeInTheDocument();
 	} );
 } );
+
+it.each( [
+	[ 49.5, null, 119.88, 59.94, '50% off the first year', '50% off the first year' ],
+	[
+		1,
+		{ intervalUnit: 'month', intervalCount: 1 },
+		348,
+		208.8,
+		'trial for the first month',
+		'40% off the first year',
+	],
+] as const )(
+	'compares Backup at %p with the annual Pro offer',
+	( discountPrice, introductoryOffer, proPrice, proSale, backupLabel, proLabel ) => {
+		const common = { productTerm: 'year', currencyCode: 'USD' };
+		render(
+			<BundlePricingTable
+				title="Backup"
+				features={ [] }
+				isLoading={ false }
+				productHeader={
+					<div data-testid="backup">
+						<ComparisonPrice
+							pricing={ { ...common, fullPrice: 99, discountPrice, introductoryOffer } }
+						/>
+					</div>
+				}
+				bundleHeader={
+					<div data-testid="pro">
+						<ComparisonPrice
+							pricing={ { ...common, fullPrice: proPrice, discountPrice: proSale } }
+						/>
+					</div>
+				}
+			/>
+		);
+		const backup = screen.getByTestId( 'backup' );
+		expect( backup ).toHaveTextContent( backupLabel );
+		expect( screen.getByTestId( 'pro' ) ).toHaveTextContent( proLabel );
+		expect( screen.getAllByText( '/month, paid yearly' ) ).toHaveLength(
+			introductoryOffer ? 1 : 2
+		);
+		expect( screen.getAllByText( /off the first year/ ) ).toHaveLength( introductoryOffer ? 1 : 2 );
+	}
+);
