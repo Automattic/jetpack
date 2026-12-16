@@ -121,7 +121,14 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertInstanceOf( \WP_Error::class, Open_State_Store::fetch() );
 		$this->assertInstanceOf( \WP_Error::class, Open_State_Store::update( array( 'agents_manager_open' => false ) ) );
-		$this->assertTrue( Open_State_Store::get_cached()['agents_manager_open'] );
+		$this->assertSame(
+			array(
+				'agents_manager_open'      => true,
+				'agents_manager_docked'    => false,
+				'agents_manager_minimized' => false,
+			),
+			Open_State_Store::get_cached()
+		);
 	}
 
 	/**
@@ -162,7 +169,14 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 		);
 
 		$this->assertTrue( Open_State_Store::fetch()['agents_manager_open'] );
-		$this->assertTrue( Open_State_Store::get_cached()['agents_manager_open'] );
+		$this->assertSame(
+			array(
+				'agents_manager_open'      => true,
+				'agents_manager_docked'    => false,
+				'agents_manager_minimized' => false,
+			),
+			Open_State_Store::get_cached()
+		);
 	}
 
 	/**
