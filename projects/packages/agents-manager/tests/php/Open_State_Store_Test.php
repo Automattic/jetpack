@@ -71,20 +71,6 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Invoke the private normalize() method.
-	 *
-	 * @param array $response Raw endpoint response.
-	 * @return array Normalized state.
-	 */
-	private function normalize( array $response ): array {
-		$method = new \ReflectionMethod( Open_State_Store::class, 'normalize' );
-		if ( PHP_VERSION_ID < 80500 ) {
-			$method->setAccessible( true );
-		}
-		return $method->invoke( null, $response );
-	}
-
-	/**
 	 * Mock a user connection by seeding the connection tokens.
 	 *
 	 * @param int $user_id User ID.
@@ -93,15 +79,6 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 		\Jetpack_Options::update_option( 'user_tokens', array( $user_id => 'test.token.' . $user_id ) );
 		\Jetpack_Options::update_option( 'id', 12345 );
 		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
-	}
-
-	/**
-	 * Tests that normalize() keeps the user's choice to turn off the WebMCP site tools, which are on
-	 * by default.
-	 */
-	public function test_normalize_keeps_the_webmcp_preference() {
-		$this->assertTrue( $this->normalize( array( 'agents-manager-webmcp-disabled' => true ) )['agents-manager-webmcp-disabled'] );
-		$this->assertFalse( $this->normalize( array() )['agents-manager-webmcp-disabled'] );
 	}
 
 	/**
@@ -155,20 +132,36 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Tests that fetch() returns and caches the state from a successful response.
+	 * Tests that fetch() returns and caches the state from a successful response, including the user's
+	 * choice to turn off the WebMCP site tools, which are on when it's not set.
+	 *
+	 * @dataProvider provide_webmcp_preferences
+	 *
+	 * @param string $body            The wpcom response body.
+	 * @param bool   $webmcp_disabled Whether the WebMCP site tools are off.
 	 */
-	public function test_fetch_returns_and_caches_the_state() {
+	#[DataProvider( 'provide_webmcp_preferences' )]
+	public function test_fetch_returns_and_caches_the_state( string $body, bool $webmcp_disabled ) {
 		wp_set_current_user( $this->user_id );
 		$this->connect_user( $this->user_id );
 		add_filter(
 			'pre_http_request',
 			fn() => array(
 				'response' => array( 'code' => 200 ),
-				'body'     => '{"agents_manager_open":true}',
+				'body'     => $body,
 			)
 		);
 
-		$this->assertTrue( Open_State_Store::fetch()['agents_manager_open'] );
+		$this->assertSame(
+			array(
+				'agents_manager_open'              => true,
+				'agents_manager_docked'            => false,
+				'agents_manager_minimized'         => false,
+				'agents_manager_floating_position' => 'right',
+				'agents-manager-webmcp-disabled'   => $webmcp_disabled,
+			),
+			Open_State_Store::fetch()
+		);
 		$this->assertSame(
 			array(
 				'agents_manager_open'      => true,
@@ -176,6 +169,18 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 				'agents_manager_minimized' => false,
 			),
 			Open_State_Store::get_cached()
+		);
+	}
+
+	/**
+	 * Successful wpcom responses, with and without the WebMCP site tools setting.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_webmcp_preferences() {
+		return array(
+			'turned off' => array( '{"agents_manager_open":true,"agents-manager-webmcp-disabled":true}', true ),
+			'not set'    => array( '{"agents_manager_open":true}', false ),
 		);
 	}
 
