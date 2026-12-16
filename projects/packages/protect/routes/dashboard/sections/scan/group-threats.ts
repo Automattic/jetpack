@@ -54,7 +54,14 @@ export function groupThreats( ids: string[], sources: ThreatSources ): ThreatGro
 		new Map( threats.map( item => [ String( item.id ), item ] ) );
 	const activeById = byId( active ?? [] );
 	const ignoredById = byId( ignored ?? history?.filter( item => item.status === 'ignored' ) ?? [] );
-	const fixedById = byId( history?.filter( item => item.status === 'fixed' ) ?? [] );
+	const fixed = history?.filter( item => item.status === 'fixed' ) ?? [];
+	// Links name the original id, so it wins over another threat's history id with the same number.
+	const fixedById = new Map( [
+		...byId( fixed ),
+		...fixed.flatMap( item =>
+			item.originalId ? [ [ String( item.originalId ), item ] as const ] : []
+		),
+	] );
 
 	const groups: ThreatGroups = { active: [], fixed: [], ignored: [], notFound: [], pending: [] };
 	// Do not reorder: a threat fixed or ignored, then found again, is active.
