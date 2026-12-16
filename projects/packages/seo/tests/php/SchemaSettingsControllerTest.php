@@ -352,6 +352,16 @@ class SchemaSettingsControllerTest extends TestCase {
 		$this->assertSame( '', $data['localBusiness']['priceRange'] );
 	}
 
+	/** A bad identifier fails without clearing the previous value. */
+	public function test_update_item_rejects_non_http_person_identifier() {
+		$identifier = 'https://jane.example/about/#person';
+		Schema_Settings::update( array( 'person' => array( 'identifier' => $identifier ) ) );
+		$request = new WP_REST_Request( 'POST', '/jetpack/v4/seo/schema-settings' );
+		$request->set_body_params( array( 'person' => array( 'identifier' => 'ftp://jane.example/profile' ) ) );
+		$this->assertSame( 'jetpack_seo_invalid_person_identifier', Schema_Settings_Controller::update_item( $request )->get_error_code() );
+		$this->assertSame( $identifier, Schema_Settings_Controller::get_item()->get_data()['person']['identifier'] );
+	}
+
 	/**
 	 * Posting only Organization preserves other stored schema settings.
 	 */

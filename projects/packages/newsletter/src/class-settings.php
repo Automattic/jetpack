@@ -94,7 +94,7 @@ class Settings {
 		Feature_Flags::register(
 			self::FORM_RULES_FEATURE_FLAG,
 			array(
-				'default'     => false,
+				'default'     => true,
 				'description' => 'Show "Edit rules" for when the subscribe overlay, pop-up and floating button appear.',
 				'owner'       => 'jetpack-newsletter',
 			)
