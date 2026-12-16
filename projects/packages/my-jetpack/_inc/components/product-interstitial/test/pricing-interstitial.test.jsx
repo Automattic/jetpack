@@ -133,14 +133,6 @@ jest.mock( '@wordpress/ui', () => ( {
 	Text: ( { render: element } ) => element,
 } ) );
 
-jest.mock( '@wordpress/components', () => ( {
-	Button: ( { children, onClick, disabled } ) => (
-		<button onClick={ onClick } disabled={ disabled }>
-			{ children }
-		</button>
-	),
-	Spinner: () => <div />,
-} ) );
 jest.mock( '../product-interstitial', () => () => <div data-testid="legacy-interstitial" /> );
 jest.mock( '../../go-back-link', () => () => <div /> );
 // Tests that click the card's own checkout set this to render the real card instead of the stand-in.
