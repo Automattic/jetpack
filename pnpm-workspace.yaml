@@ -37,6 +37,7 @@ minimumReleaseAgeExclude:
   - '@woocommerce/*'
   - '@wordpress/*'
   - 'gridicons'
+  - 'newspack-components'
   - 'wpcom-proxy-request'
   # Renovate security update: minimatch@11.0.10
   - minimatch@11.0.10
