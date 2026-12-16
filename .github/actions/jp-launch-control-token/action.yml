@@ -1,0 +1,38 @@
+name: "Get a JP Launch Control app token via OIDC"
+description: "Get a JP Launch Control app token via OIDC"
+inputs:
+  endpoint:
+    description: "App endpoint."
+outputs:
+  token:
+    description: "Access token."
+    value: ${{ steps.run.outputs.token }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        ENDPOINT: ${{ inputs.endpoint }}
+      run: |
+        echo "::add-mask::$ENDPOINT"
+
+        function fail {
+          echo "::error::$1"
+          echo "$JSON"
+          exit 1
+        }
+
+        echo "Fetching OIDC token"
+        JSON=$( curl -sS --fail -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" --url "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=jp-launch-control" ) || fail "Failed to get OIDC token"
+        OIDC_TOKEN=$( jq -r '.value // ""' <<<"$JSON" )
+        [[ -n "$OIDC_TOKEN" ]] || fail "Failed to get OIDC token"
+        echo "::add-mask::$OIDC_TOKEN"
+
+        echo "Fetching app access token"
+        JSON=$( curl -sS --fail -X POST -H "Authorization: Bearer $OIDC_TOKEN" "$ENDPOINT" ) || fail "Failed to get app access token"
+        APP_TOKEN=$( jq -r '.token // ""' <<<"$JSON" )
+        [[ -n "$APP_TOKEN" ]] || fail "Failed to get app access token"
+        echo "::add-mask::$APP_TOKEN"
+        echo "token=$APP_TOKEN" >> "$GITHUB_OUTPUT"
+        echo "Got token, expires $( jq -r '.expires_at | todate' <<<"$JSON" )"
