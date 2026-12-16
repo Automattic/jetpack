@@ -1,5 +1,3 @@
 Significance: patch
 Type: changed
-Comment: E2E: Reach the local site directly from the browser and make the gates spec setup reliable. No product change.
-
-
+Comment: E2E: Isolate Backup gate tests from leftover users and cached capabilities. No product change.
