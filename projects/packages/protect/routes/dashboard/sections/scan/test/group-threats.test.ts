@@ -69,6 +69,16 @@ describe( 'groupThreats', () => {
 			},
 			{ active: [ '1' ], fixed: [ '20' ], ignored: [], notFound: [], pending: [] },
 		],
+		[
+			'leaves an original id pending when the active list failed to load, since the threat may still be open',
+			[ '7' ],
+			{
+				active: null,
+				ignored: undefined,
+				history: [ threat( 20, 'fixed', 7 ), threat( 7, 'fixed', 30 ) ],
+			},
+			{ active: [], fixed: [], ignored: [], notFound: [], pending: [ '7' ] },
+		],
 	] )( '%s', ( _name, requested, sources, expected ) => {
 		const groups = groupThreats( requested, sources );
 		expect( {
