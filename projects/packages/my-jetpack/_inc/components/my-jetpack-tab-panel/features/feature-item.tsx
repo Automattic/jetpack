@@ -212,7 +212,7 @@ export function FeatureItem( {
 		state.control.kind === 'module' &&
 		! getForcedReason( state ) &&
 		Boolean( getProtectPageUrl( state.control.module.module ) );
-	// Nor does a plan lock get one: its note and disabled control already say it is off, and why.
+	// No badge for a plan lock: its note and disabled control already say it is off, and why.
 	const statusLabel = migration || locked ? null : getFeatureStatusLabel( state, linksToProtect );
 	// A card with details keeps its manage link in the modal; the stretched title would cover one here.
 	// A migration notice says the legacy settings no longer apply, so it gets no link either.
