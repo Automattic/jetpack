@@ -4,6 +4,7 @@ namespace Automattic\Jetpack_Boost\Tests;
 
 use Automattic\Jetpack\Boost_Speed_Score\Speed_Score_History;
 use Automattic\Jetpack_Boost\Jetpack_Boost;
+use Automattic\Jetpack_Boost\Lib\Analytics;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_State;
 use Automattic\Jetpack_Boost\Lib\Minify\Config;
 use Automattic\Jetpack_Boost\Lib\Status;
@@ -16,6 +17,7 @@ use Automattic\Jetpack_Boost\Modules\Optimizations\Minify\Minify_CSS;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Minify\Minify_JS;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Cache_Preload;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Page_Cache;
+use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -99,7 +101,23 @@ class Jetpack_Boost_Test extends BaseTestCase {
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_uninstall_cleans_up_without_activating_activity_log() {
+	public function test_deactivation_records_the_deactivate_plugin_event_once() {
+		$analytics = Mockery::spy( 'alias:' . Analytics::class );
+
+		( new Jetpack_Boost() )->deactivate();
+
+		$analytics->shouldHaveReceived( 'record_user_event', array( 'deactivate_plugin' ) )->once();
+		$this->addToAssertionCount( 1 );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_uninstall_cleans_up_without_starting_activity_log_or_tracking_deactivation() {
+		$analytics = Mockery::spy( 'alias:' . Analytics::class );
 		update_site_option( 'jetpack_boost_404_tester_last_run', 123 );
 		update_option( 'jetpack_active_modules', array() );
 
@@ -107,6 +125,7 @@ class Jetpack_Boost_Test extends BaseTestCase {
 		add_action( $hook, get_option( 'uninstall_plugins' )[ JETPACK_BOOST_PLUGIN_BASE ] );
 		do_action( $hook );
 
+		$analytics->shouldNotHaveReceived( 'record_user_event', array( 'deactivate_plugin' ) );
 		$this->assertFalse( get_site_option( 'jetpack_boost_404_tester_last_run' ) );
 		$this->assertSame( array(), get_option( 'jetpack_active_modules' ) );
 		$this->assertSame( 0, did_action( 'pre_update_jetpack_option_activity_log_default_activated' ) );

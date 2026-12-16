@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Newsletter: Wait for the first scroll or the configured delay before showing the subscription pop-up on short posts.

@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import useProduct from '../../../data/products/use-product';
 import { getMyJetpackWindowInitialState } from '../../../data/utils/get-my-jetpack-window-state';
+import { prepareProductData } from '../../../data/utils/prepare-product-data';
 import ProductDetailCard from '../index';
 
 jest.mock( '../../../data/products/use-product' );
@@ -24,6 +25,8 @@ jest.mock( '@automattic/jetpack-components', () => ( {
 		<Component { ...props }>{ children }</Component>
 	),
 	TermsOfService: () => null,
+	PricingTableHeader: ( { children } ) => <div>{ children }</div>,
+	ProductPrice: jest.requireActual( '@automattic/jetpack-components/product-price' ).default,
 	getIconBySlug: jest.fn( slug => ( slug === 'jetpack-ai' ? null : () => null ) ),
 	getRedirectUrl: jest.fn( slug => `https://jetpack.com/redirect/?source=${ slug }` ),
 } ) );
@@ -133,6 +136,39 @@ it( 'checks out the selected two-year term and shows its actual billed total', a
 	await user.click( screen.getByRole( 'button', { name: 'Get Jetpack Pro' } ) );
 	expect( mockCheckout ).toHaveBeenCalledWith( 'jetpack_pro_bi_yearly' );
 } );
+
+it( 'uses the catalog default in a pricing table without offering a term selector', async () => {
+	render( <ProductDetailCard slug="pro" isUpsell asPricingHeader onClick={ onClick } /> );
+	expect( screen.queryByRole( 'combobox' ) ).not.toBeInTheDocument();
+	expect( screen.getByText( '/month, paid yearly' ) ).toBeInTheDocument();
+	await userEvent.click( screen.getByRole( 'button', { name: 'Get Jetpack Pro' } ) );
+	expect( mockCheckout ).toHaveBeenCalledWith( 'jetpack_pro_yearly' );
+} );
+
+it.each( [
+	[ 119.88, 59.94, null, '50% off the first year' ],
+	[ 348, 208.8, null, '40% off the first year' ],
+	[ 239.88, 179.91, null, '25% off the first year' ],
+	[ 348, 295.8, null, '15% off the first year' ],
+	[ 120, 10, { interval_unit: 'month', interval_count: 1 }, null ],
+] )(
+	'shows the correct first-year discount from %p to %p with offer %j',
+	( fullPrice, discountPrice, introductoryOffer, expected ) => {
+		const { pricingForUi } = prepareProductData( {
+			pricing_for_ui: {
+				available: true,
+				product_term: 'year',
+				currency_code: 'USD',
+				full_price: fullPrice,
+				discount_price: discountPrice,
+				introductory_offer: introductoryOffer,
+			},
+		} );
+		useProduct.mockReturnValue( { detail: { ...detail, pricingForUi } } );
+		render( <ProductDetailCard slug="pro" isUpsell asPricingHeader onClick={ onClick } /> );
+		expect( screen.queryByText( /% off the first year/ )?.textContent ?? null ).toBe( expected );
+	}
+);
 
 it( 'renders the bundle upsell with the AI product icon', () => {
 	useProduct.mockReturnValue( {

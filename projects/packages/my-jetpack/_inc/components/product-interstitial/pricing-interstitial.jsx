@@ -11,11 +11,15 @@ import {
 	PricingTableItem,
 	ProductPrice,
 } from '@automattic/jetpack-components';
+import {
+	BundlePricingTable,
+	ComparisonPrice,
+} from '@automattic/jetpack-components/bundle-pricing-table';
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
 import { getScriptData, getMyJetpackUrl } from '@automattic/jetpack-script-data';
-import { Spinner } from '@wordpress/components';
+import { useViewportMatch } from '@wordpress/compose';
 import { __ } from '@wordpress/i18n';
-import { Button, ButtonLink } from '@wordpress/ui';
+import { Button, ButtonLink, Spinner } from '@wordpress/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 /**
  * Internal dependencies
@@ -55,6 +59,7 @@ import styles from './style.module.scss';
  */
 export default function PricingInterstitial( { slug } ) {
 	const config = getProductConfigs()[ slug ];
+	const isDesktop = useViewportMatch( 'xlarge' );
 	const { detail, isLoading: isProductLoading } = useProduct( slug );
 	const {
 		bundleSlug,
@@ -442,6 +447,89 @@ export default function PricingInterstitial( { slug } ) {
 	// Get currency code with USD fallback
 	const currencyCode = productPricing?.currencyCode || bundlePricing?.currencyCode || 'USD';
 
+	const showBundleOffer =
+		! isBundleOfferResolving &&
+		isNewBundleOffer &&
+		( bundleDetail?.pricingForUi?.available === true || bundleDetail?.hasPaidPlanForProduct );
+	const compareBundle =
+		( slug === 'backup' || slug === 'social' ) &&
+		( isBundleOfferResolving || ( bundleSlug === 'pro' && showBundleOffer ) );
+	const bundleOffer = showBundleOffer && (
+		<ProductDetailCard
+			slug={ bundleSlug }
+			isUpsell
+			onClick={ handleGetBundleOffer }
+			isFetching={ buttonsDisabled }
+			asPricingHeader={ compareBundle }
+			hideTOS={ compareBundle }
+		/>
+	);
+	const getTierLabel = ( name, tier ) => {
+		if ( ! tier ) {
+			return '';
+		}
+		if ( slug !== 'social' || ! isDesktop ) {
+			return tier.label;
+		}
+		return (
+			<>
+				<span className="screen-reader-text">{ name } </span>
+				{ tier.included
+					? __( 'Included', 'jetpack-my-jetpack' )
+					: __( 'Not included', 'jetpack-my-jetpack' ) }
+			</>
+		);
+	};
+	const freeHeader = config.tiers.free && (
+		<PricingTableHeader title={ config.tiers.free.name }>
+			<ProductPrice
+				price={ 0 }
+				legend=""
+				currency={ currencyCode }
+				hidePriceFraction
+				variant="simple"
+			/>
+			<Button
+				className={ styles[ 'tier-cta' ] }
+				variant="outline"
+				onClick={ handleFreeActivation }
+				loading={ loadingButton === 'free' }
+				disabled={ buttonsDisabled || cantInstallPlugin }
+			>
+				{ config.tiers.free.cta }
+			</Button>
+		</PricingTableHeader>
+	);
+	const showComparisonPrice = compareBundle || slug === 'social';
+	const paidHeader = (
+		<PricingTableHeader title={ config.tiers.paid.name }>
+			{ ! productPricing && <Spinner className={ styles.spinner } /> }
+			{ productPricing && showComparisonPrice && <ComparisonPrice pricing={ productPricing } /> }
+			{ productPricing && ! showComparisonPrice && (
+				<ProductPrice
+					price={ productPricing.fullPricePerMonth }
+					offPrice={
+						productPricing.discountPricePerMonth === productPricing.fullPricePerMonth
+							? null
+							: productPricing.discountPricePerMonth
+					}
+					legend="/month, billed yearly"
+					currency={ currencyCode }
+					hidePriceFraction
+					variant="simple"
+				/>
+			) }
+			<Button
+				className={ styles[ 'tier-cta' ] }
+				onClick={ handleGetProduct }
+				loading={ loadingButton === 'paid' }
+				disabled={ buttonsDisabled || cantInstallPlugin }
+			>
+				{ config.tiers.paid.cta }
+			</Button>
+		</PricingTableHeader>
+	);
+
 	return (
 		<>
 			<InterstitialHeading name={ detail?.title } />
@@ -479,131 +567,90 @@ export default function PricingInterstitial( { slug } ) {
 						</Col>
 					) }
 					<Col>
-						<PricingTable
-							title={ config.title }
-							items={ config.features }
-							showIntroOfferDisclaimer={ false }
-							headerLogo={ config.logo ? <config.logo height={ 32 } /> : null }
-							breakpoint="xlarge"
-						>
-							{ config.tiers.free && (
-								<PricingTableColumn className={ styles[ 'pricing-column' ] }>
-									<PricingTableHeader title={ config.tiers.free.name }>
-										<ProductPrice
-											price={ 0 }
-											legend=""
-											currency={ currencyCode }
-											hidePriceFraction
-											variant="simple"
-										/>
-										<Button
-											className={ styles[ 'tier-cta' ] }
-											variant="outline"
-											onClick={ handleFreeActivation }
-											loading={ loadingButton === 'free' }
-											disabled={ buttonsDisabled || cantInstallPlugin }
-										>
-											{ config.tiers.free.cta }
-										</Button>
-									</PricingTableHeader>
-									{ config.features.map( ( feature, index ) => (
-										<PricingTableItem
-											key={ index }
-											isIncluded={ feature.free?.included || false }
-											label={ feature.free?.label || '' }
-										/>
-									) ) }
-								</PricingTableColumn>
-							) }
-							<PricingTableColumn primary className={ styles[ 'pricing-column' ] }>
-								<PricingTableHeader title={ config.tiers.paid.name }>
-									{ productPricing ? (
-										<ProductPrice
-											price={ productPricing.fullPricePerMonth }
-											offPrice={
-												productPricing.discountPricePerMonth === productPricing.fullPricePerMonth
-													? null
-													: productPricing.discountPricePerMonth
-											}
-											legend="/month, billed yearly"
-											currency={ currencyCode }
-											hidePriceFraction
-											variant="simple"
-										/>
-									) : (
-										<Spinner className={ styles.spinner } />
-									) }
-									<Button
-										className={ styles[ 'tier-cta' ] }
-										onClick={ handleGetProduct }
-										loading={ loadingButton === 'paid' }
-										disabled={ buttonsDisabled || cantInstallPlugin }
-									>
-										{ config.tiers.paid.cta }
-									</Button>
-								</PricingTableHeader>
-								{ config.features.map( ( feature, index ) => (
-									<PricingTableItem
-										key={ index }
-										isIncluded={ feature.paid.included }
-										label={ feature.paid.label }
-									/>
-								) ) }
-							</PricingTableColumn>
-							{ ! isBundleOfferResolving && ! isNewBundleOffer && (
-								<PricingTableColumn className={ styles[ 'pricing-column' ] }>
-									<PricingTableHeader title={ config.tiers.bundle.name }>
-										{ bundlePricing ? (
-											<ProductPrice
-												price={ bundlePricing.fullPricePerMonth }
-												offPrice={ bundlePricing.discountPricePerMonth }
-												legend="/month, billed yearly"
-												currency={ currencyCode }
-												hidePriceFraction
-												variant="simple"
+						{ compareBundle ? (
+							<BundlePricingTable
+								title={ config.title }
+								headerLogo={ config.logo && <config.logo height={ 32 } /> }
+								features={ config.features }
+								isLoading={ isBundleOfferResolving }
+								bundleFeatures={ bundleDetail?.features }
+								freeHeader={ freeHeader }
+								productHeader={ paidHeader }
+								bundleHeader={ bundleOffer }
+							/>
+						) : (
+							<PricingTable
+								title={ config.title }
+								items={ config.features }
+								showIntroOfferDisclaimer={ false }
+								headerLogo={ config.logo ? <config.logo height={ 32 } /> : null }
+								breakpoint="xlarge"
+							>
+								{ config.tiers.free && (
+									<PricingTableColumn className={ styles[ 'pricing-column' ] }>
+										{ freeHeader }
+										{ config.features.map( ( feature, index ) => (
+											<PricingTableItem
+												key={ index }
+												isIncluded={ feature.free?.included || false }
+												label={ getTierLabel( feature.name, feature.free ) }
 											/>
-										) : (
-											<Spinner className={ styles.spinner } />
-										) }
-										<Button
-											className={ styles[ 'tier-cta' ] }
-											variant="outline"
-											onClick={ handleGetBundle }
-											loading={ loadingButton === 'bundle' }
-											disabled={ buttonsDisabled || isBundleLoading }
-										>
-											{ config.tiers.bundle.cta }
-										</Button>
-									</PricingTableHeader>
+										) ) }
+									</PricingTableColumn>
+								) }
+								<PricingTableColumn primary className={ styles[ 'pricing-column' ] }>
+									{ paidHeader }
 									{ config.features.map( ( feature, index ) => (
 										<PricingTableItem
 											key={ index }
-											isIncluded={ feature.bundle.included }
-											label={ feature.bundle.label }
+											isIncluded={ feature.paid.included }
+											label={ getTierLabel( feature.name, feature.paid ) }
 										/>
 									) ) }
 								</PricingTableColumn>
-							) }
-						</PricingTable>
+								{ ! isBundleOfferResolving && ! isNewBundleOffer && (
+									<PricingTableColumn className={ styles[ 'pricing-column' ] }>
+										<PricingTableHeader title={ config.tiers.bundle.name }>
+											{ bundlePricing ? (
+												<ProductPrice
+													price={ bundlePricing.fullPricePerMonth }
+													offPrice={ bundlePricing.discountPricePerMonth }
+													legend="/month, billed yearly"
+													currency={ currencyCode }
+													hidePriceFraction
+													variant="simple"
+												/>
+											) : (
+												<Spinner className={ styles.spinner } />
+											) }
+											<Button
+												className={ styles[ 'tier-cta' ] }
+												variant="outline"
+												onClick={ handleGetBundle }
+												loading={ loadingButton === 'bundle' }
+												disabled={ buttonsDisabled || isBundleLoading }
+											>
+												{ config.tiers.bundle.cta }
+											</Button>
+										</PricingTableHeader>
+										{ config.features.map( ( feature, index ) => (
+											<PricingTableItem
+												key={ index }
+												isIncluded={ feature.bundle.included }
+												label={ feature.bundle.label }
+											/>
+										) ) }
+									</PricingTableColumn>
+								) }
+							</PricingTable>
+						) }
 					</Col>
-					{ isBundleOfferResolving && (
+					{ isBundleOfferResolving && ! compareBundle && (
 						<Col>
 							<ProductDetailCardSkeleton />
 						</Col>
 					) }
-					{ ! isBundleOfferResolving &&
-						isNewBundleOffer &&
-						( bundleDetail?.pricingForUi?.available === true ||
-							bundleDetail?.hasPaidPlanForProduct ) && (
-							<Col>
-								<ProductDetailCard
-									slug={ bundleSlug }
-									isUpsell
-									onClick={ handleGetBundleOffer }
-									isFetching={ buttonsDisabled }
-								/>
-							</Col>
-						) }
+					{ showBundleOffer && ! compareBundle && <Col>{ bundleOffer }</Col> }
 				</Container>
 			</AdminPage>
 		</>

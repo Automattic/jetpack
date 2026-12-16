@@ -143,7 +143,8 @@ const inMenu = async ( page: Page, slugs: string[] ) => {
 	return slugs.filter( ( slug, i ) => slug !== HOST && linked[ i ] > 0 );
 };
 
-test.describe( 'Admin shell: stand-in header', () => {
+// Alone for its memory: in CI, WebKit's process grew to 10 GB over this test's page loads.
+test.describe( 'Admin shell: stand-in header', { tag: '@alone' }, () => {
 	test.beforeEach( async ( { page } ) => {
 		await installShellProbe( page );
 		await page.route( /admin-ajax\.php\?.*action=jetpack_admin_shell_guest/, async route => {

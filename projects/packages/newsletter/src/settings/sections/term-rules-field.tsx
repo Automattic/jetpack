@@ -2,16 +2,12 @@
  * Include or exclude a taxonomy's terms, for the "where it shows" rules in the Edit rules dialog.
  */
 import { useDebounce } from '@wordpress/compose';
-import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { useCallback, useContext, useEffect, useMemo, useState } from '@wordpress/element';
+import { decodeEntities } from '@wordpress/html-entities';
+import { __, _x, sprintf } from '@wordpress/i18n';
 import { SearchableChipSelectControl, SelectControl } from '@wordpress/ui';
-import {
-	fetchCategories,
-	fetchRuleTaxonomies,
-	fetchTerms,
-	type Category,
-	type RuleTaxonomy,
-} from '../api';
+import { fetchRuleTaxonomies, fetchTerms, type Category, type RuleTaxonomy } from '../api';
+import { CategoriesContext } from '../categories-context';
 import type { TermMode } from './placement-rules';
 import type { JSX } from 'react';
 import './term-rules-field.scss';
@@ -85,6 +81,11 @@ const BUILT_IN_COPY: Record< string, Copy > = {
 };
 
 // Separate strings, not a ternary around __(): minifying would merge the calls into one non-literal msgid.
+const CATEGORY_PLACEHOLDERS = {
+	error: __( 'Failed to load categories', 'jetpack-newsletter' ),
+	loading: __( 'Loading categories…', 'jetpack-newsletter' ),
+};
+
 const OTHER_HELP = {
 	hierarchical: {
 		include: __(
@@ -173,6 +174,57 @@ const HELP_STYLE = {
 const isSameTerm = ( item: { value: string }, chosen: { value: string } ) =>
 	item.value === chosen.value;
 
+type TermItem = { value: string; label: string; description?: string };
+
+const getCategoryItems = ( categories: Category[] ) => {
+	const byId = new Map( categories.map( category => [ category.id, category ] ) );
+	const items = new Map< number, TermItem >();
+	for ( const { id, name, parent } of categories ) {
+		const visited = new Set( [ id ] );
+		let parentId = parent;
+		let description: string | undefined;
+		while ( parentId && ! visited.has( parentId ) ) {
+			const ancestor = byId.get( parentId );
+			if ( ! ancestor ) {
+				break;
+			}
+			visited.add( parentId );
+			const label = decodeEntities( ancestor.name );
+			description = description
+				? sprintf(
+						/* translators: 1: Parent category, 2: Path to its descendant. */
+						_x( '%1$s › %2$s', 'category ancestors', 'jetpack-newsletter' ),
+						label,
+						description
+					)
+				: label;
+			parentId = ancestor.parent;
+		}
+		items.set( id, { value: String( id ), label: decodeEntities( name ), description } );
+	}
+	return items;
+};
+
+const renderCategoryChips = ( selected: TermItem[] ) =>
+	selected.map( ( { value, label, description } ) => (
+		<SearchableChipSelectControl.ChipWithRemove
+			key={ value }
+			aria-label={
+				description
+					? sprintf(
+							/* translators: 1: Category name, 2: Ancestor categories. */
+							_x( '%1$s (%2$s)', 'category chip', 'jetpack-newsletter' ),
+							label,
+							description
+						)
+					: undefined
+			}
+		>
+			{ label }
+			{ description && <span className="jetpack-rules-terms__path">{ description }</span> }
+		</SearchableChipSelectControl.ChipWithRemove>
+	) );
+
 /**
  * Terms the field can name: every category, or the first terms, the chosen ones and those matching the search.
  *
@@ -185,14 +237,15 @@ function useTerms(
 	taxonomy: RuleTaxonomy,
 	ids: number[],
 	search: string
-): { terms: Map< number, string >; loaded: boolean } {
-	const [ terms, setTerms ] = useState( () => new Map< number, string >() );
+): { terms: Map< number, TermItem >; loaded: boolean; error?: string | null } {
+	const { categories, error, loadCategories } = useContext( CategoriesContext );
+	const [ terms, setTerms ] = useState( () => new Map< number, TermItem >() );
 	const [ loaded, setLoaded ] = useState( false );
 	const addTerms = useCallback(
 		( found: Category[] ) =>
 			setTerms( current => {
 				const next = new Map( current );
-				found.forEach( term => next.set( term.id, term.name ) );
+				found.forEach( ( { id, name } ) => next.set( id, { value: String( id ), label: name } ) );
 				return next;
 			} ),
 		[]
@@ -200,21 +253,23 @@ function useTerms(
 
 	// The chosen terms only need naming once; later choices come from the suggestions.
 	const [ initialIds ] = useState( ids );
+	const [ failedOnOpen ] = useState( !! error );
 	const { slug, restBase } = taxonomy;
 	useEffect( () => {
-		// Categories have their own loader, which also works on WordPress.com Simple sites.
-		const requests =
-			'category' === slug
-				? [ fetchCategories() ]
-				: [
-						fetchTerms( restBase ),
-						initialIds.length ? fetchTerms( restBase, { ids: initialIds } ) : Promise.resolve( [] ),
-					];
-		Promise.all( requests )
+		if ( 'category' === slug ) {
+			if ( failedOnOpen ) {
+				loadCategories();
+			}
+			return;
+		}
+		Promise.all( [
+			fetchTerms( restBase ),
+			initialIds.length ? fetchTerms( restBase, { ids: initialIds } ) : Promise.resolve( [] ),
+		] )
 			.then( results => results.forEach( addTerms ) )
 			.catch( () => undefined )
 			.finally( () => setLoaded( true ) );
-	}, [ slug, restBase, initialIds, addTerms ] );
+	}, [ slug, restBase, initialIds, addTerms, failedOnOpen, loadCategories ] );
 
 	useEffect( () => {
 		if ( 'category' !== slug && search ) {
@@ -224,7 +279,13 @@ function useTerms(
 		}
 	}, [ slug, restBase, search, addTerms ] );
 
-	return { terms, loaded };
+	const categoryItems = useMemo(
+		() => ( 'category' === slug && categories ? getCategoryItems( categories ) : null ),
+		[ slug, categories ]
+	);
+	return 'category' === slug
+		? { terms: categoryItems ?? terms, loaded: !! categoryItems, error }
+		: { terms, loaded };
 }
 
 type Props = {
@@ -252,32 +313,37 @@ export default function TermRulesField( {
 	const { slug } = taxonomy;
 	const [ search, setSearch ] = useState( '' );
 	const debouncedSetSearch = useDebounce( setSearch, 300 );
-	const { terms, loaded } = useTerms( taxonomy, ids, search );
+	const { terms, loaded, error } = useTerms( taxonomy, ids, search );
+	const categoriesUnavailable = 'category' === slug && ! loaded;
+	const disabled = readOnly || categoriesUnavailable;
+	let placeholder = copy[ mode ].placeholder;
+	if ( categoriesUnavailable ) {
+		placeholder = error ? CATEGORY_PLACEHOLDERS.error : CATEGORY_PLACEHOLDERS.loading;
+	}
 
 	// A chosen term that no longer exists keeps a chip, so the creator can see and remove it.
-	const labelFor = useCallback(
-		( id: number ): string =>
-			terms.get( id ) ??
-			( loaded
-				? sprintf(
-						/* translators: %d: ID of a category, tag or other term that was deleted. */
-						__( 'Deleted (#%d)', 'jetpack-newsletter' ),
-						id
-					)
-				: `#${ id }` ),
-		[ terms, loaded ]
-	);
-	const value = useMemo(
-		() => ids.map( id => ( { value: String( id ), label: labelFor( id ) } ) ),
-		[ ids, labelFor ]
-	);
+	const value = useMemo( () => {
+		if ( categoriesUnavailable ) {
+			return [];
+		}
+		return ids.map(
+			id =>
+				terms.get( id ) ?? {
+					value: String( id ),
+					label: loaded
+						? sprintf(
+								/* translators: %d: ID of a category, tag or other term that was deleted. */
+								__( 'Deleted (#%d)', 'jetpack-newsletter' ),
+								id
+							)
+						: `#${ id }`,
+				}
+		);
+	}, [ ids, terms, loaded, categoriesUnavailable ] );
 	// Chosen terms stay in the list even when a search does not return them.
 	const items = useMemo( () => {
 		const chosen = new Set( value.map( item => item.value ) );
-		const others = Array.from( terms, ( [ id, name ] ) => ( {
-			value: String( id ),
-			label: name,
-		} ) );
+		const others = Array.from( terms.values() );
 		return [ ...value, ...others.filter( item => ! chosen.has( item.value ) ) ];
 	}, [ terms, value ] );
 
@@ -304,7 +370,7 @@ export default function TermRulesField( {
 						hideLabelFromVision
 						items={ MODE_ITEMS }
 						value={ modeItem }
-						disabled={ readOnly }
+						disabled={ disabled }
 						onValueChange={ handleModeChange }
 					/>
 				</div>
@@ -313,13 +379,14 @@ export default function TermRulesField( {
 						className="jetpack-rules-terms"
 						label={ copy.label }
 						hideLabelFromVision
-						searchPlaceholder={ copy[ mode ].placeholder }
+						searchPlaceholder={ placeholder }
 						items={ items }
 						value={ value }
+						chipsContent={ 'category' === slug ? renderCategoryChips : undefined }
 						isItemEqualToValue={ isSameTerm }
 						onValueChange={ handleValueChange }
 						onInputValueChange={ debouncedSetSearch }
-						disabled={ readOnly }
+						disabled={ disabled }
 					/>
 				</div>
 			</div>
