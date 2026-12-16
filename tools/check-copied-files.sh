@@ -7,6 +7,9 @@ cd "$( dirname "${BASH_SOURCE[0]}" )/.."
 
 EXIT=0
 
+# ShellCheck test: SC2034 (warning), variable is never used.
+unused_var=1
+
 # Compare two files, with optional delimiters.
 # $1 - First file.
 # $2 - Second file.
