@@ -1456,10 +1456,9 @@ abstract class WPCOM_JSON_API_Endpoint {
 		$url        = null;
 		$ip_address = $author->comment_author_IP ?? '';
 		$site_id    = -1;
-		$comment    = null;
+		$comment    = isset( $author->comment_author_email ) ? $author : null;
 
 		if ( isset( $author->comment_author_email ) ) {
-			$comment    = $author;
 			$id         = empty( $author->user_id ) ? 0 : (int) $author->user_id;
 			$login      = '';
 			$email      = $author->comment_author_email;
