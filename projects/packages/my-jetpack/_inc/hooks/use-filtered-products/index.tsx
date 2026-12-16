@@ -10,12 +10,13 @@ import {
 /**
  * Hook for loading and filtering Jetpack products.
  *
- * @return {object} Object containing filtered products and loading state
+ * @return {object} Object containing filtered products, loading state and whether the products failed to load
  */
 const useFilteredProducts = () => {
 	const {
 		data: { ownedProducts, unownedProducts },
 		isLoading,
+		isLoadingError,
 	} = useProductsByOwnership();
 
 	const [ isLoadingProducts, setIsLoadingProducts ] = useState( true );
@@ -75,6 +76,7 @@ const useFilteredProducts = () => {
 		filteredOwnedProducts,
 		filteredUnownedProducts,
 		isLoading: isLoading || isLoadingProducts,
+		isLoadingError,
 	};
 };
 
