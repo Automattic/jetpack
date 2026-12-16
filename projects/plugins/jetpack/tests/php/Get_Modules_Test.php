@@ -221,7 +221,7 @@ class Get_Modules_Test extends WP_UnitTestCase {
 		StatusCache::clear();
 
 		$dummy_module['module'] = 'woocommerce-analytics';
-		$this->assertSame( 'Requires WooCommerce 3+ plugin', Jetpack_Admin::get_module_unavailable_reason( $dummy_module ) );
+		$this->assertSame( 'Requires WooCommerce 7.5+ plugin', Jetpack_Admin::get_module_unavailable_reason( $dummy_module ) );
 
 		$dummy_module['module'] = 'vaultpress';
 		$this->assertSame( '', Jetpack_Admin::get_module_unavailable_reason( $dummy_module ) );
