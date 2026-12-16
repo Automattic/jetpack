@@ -177,6 +177,12 @@ body.enable-search-modal .cover-modal.show-modal.search-modal.active {
 		}
 	}
 
+	.jetpack-instant-search__search-results
+	.jetpack-instant-search__search-results-widen-scope
+	button.jetpack-instant-search__search-results-widen-scope-button {
+		color: helper.$color-dark-text-lighter;
+	}
+
 	.jetpack-instant-search__search-result-product-img--placeholder {
 		color: helper.$studio-gray-80;
 	}
