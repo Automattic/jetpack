@@ -177,7 +177,7 @@ class Open_State_Store {
 			'agents_manager_docked'            => (bool) ( $response['agents_manager_docked'] ?? self::DEFAULTS['agents_manager_docked'] ),
 			'agents_manager_minimized'         => (bool) ( $response['agents_manager_minimized'] ?? self::DEFAULTS['agents_manager_minimized'] ),
 			'agents_manager_floating_position' => $response['agents_manager_floating_position'] ?? self::DEFAULTS['agents_manager_floating_position'],
-			// Read-only here: kept out of DEFAULTS, so a site can't write it.
+			// Kebab case, like most user preferences. Kept out of DEFAULTS, so a site can't write it.
 			'agents-manager-webmcp-disabled'   => (bool) ( $response['agents-manager-webmcp-disabled'] ?? false ),
 		);
 	}
