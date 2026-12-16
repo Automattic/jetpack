@@ -85,3 +85,29 @@
 	align-items: center;
 	justify-content: center;
 }
+
+.wp-block-premium-content-container {
+
+	.wp-premium-content-logged-out-view:not([hidden]) {
+		background-color: color-mix(in sRGB, currentColor 5%, transparent);
+		border: 2px dashed color-mix(in sRGB, currentColor 35%, transparent);
+		border-radius: 4px;
+		padding-block: 0 16px;
+		padding-inline: 16px;
+	}
+
+	.wp-premium-content-logged-out-view__header {
+		background-color: color-mix(in sRGB, currentColor 8%, transparent);
+		border-block-end: 1px dashed color-mix(in sRGB, currentColor 25%, transparent);
+		color: currentColor;
+		font-family: variables.$default-font;
+		font-size: variables.$default-font-size;
+		font-weight: 600;
+		line-height: 1.4;
+		margin-block: 0 16px;
+		margin-inline: -16px;
+		padding-block: 8px;
+		padding-inline: 16px;
+		user-select: none;
+	}
+}

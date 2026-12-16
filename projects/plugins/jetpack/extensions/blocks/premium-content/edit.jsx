@@ -60,7 +60,7 @@ const BLOCK_NAME = 'premium-content';
 function Edit( { clientId, isSelected, attributes, setAttributes } ) {
 	const { isPreview, selectedPlanIds } = attributes;
 
-	const [ selectedTab, selectTab ] = useState( tabs[ WALL_TAB ] );
+	const [ selectedTab, selectTab ] = useState( tabs[ CONTENT_TAB ] );
 	const blockProps = useBlockProps();
 	const isUserConnected = useIsUserConnected();
 
