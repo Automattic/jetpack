@@ -426,7 +426,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	public static function data_refusals_the_story_mocks_answer() {
 		return array(
 			'no connection'                   => array( 'no_connection', false, array() ),
-			'no connection, a named provider' => array( 'needs_connection', false, array( 'provider' => 'wpcom' ) ),
+			'no connection, a named provider' => array( 'needs_connection', false, array( 'provider' => 'auto' ) ),
 			'a plan refusal of WordPress.com' => array( 'jetpack_stats_requires_plan', true, array() ),
 		);
 	}
