@@ -266,7 +266,6 @@ function do_apply_patches {
 
 	local pr_or_commit commits
 
-	START_COMMIT=$(git rev-parse HEAD)
 	while true; do
 		read -rep "PR or commit to cherry-pick, or 'done' if finished: " pr_or_commit
 		[[ $pr_or_commit == "done" ]] && break
@@ -278,12 +277,12 @@ function do_apply_patches {
 		fi
 	done
 
-	commits=$(git log --reverse --format='  %h %s' "$START_COMMIT..HEAD")
+	commits=$(git log --reverse --format='  %h %s' "origin/$BASE_BRANCH..HEAD")
 	echo 'Commits added:'
 	echo "${commits:-  (none)}"
 
 	# Add changelogs for any projects that need them.
-	pnpm jetpack changelog add --base-ref="$START_COMMIT"
+	pnpm jetpack changelog add --base-ref="origin/$BASE_BRANCH"
 }
 
 function do_changelogs {
