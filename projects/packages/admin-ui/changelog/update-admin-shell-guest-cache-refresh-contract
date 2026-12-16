@@ -1,5 +1,3 @@
 Significance: patch
 Type: changed
 Comment: Document that a member's admin_enqueue_scripts callbacks may refresh its caches on the guest endpoint but must keep one when a lookup fails.
-
-
