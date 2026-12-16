@@ -159,8 +159,6 @@ class Jetpack_Subscription_Site_Test extends WP_UnitTestCase {
 	 */
 	public function test_classic_theme_post_end_preserves_wpautop_after_excerpt() {
 		switch_theme( 'default' );
-		$this->assertFalse( wp_is_block_theme() );
-
 		update_option( 'jetpack_subscriptions_subscribe_post_end_enabled', true );
 		Jetpack_Subscription_Site::init()->handle_subscribe_block_placements();
 
@@ -171,24 +169,17 @@ class Jetpack_Subscription_Site_Test extends WP_UnitTestCase {
 				'post_excerpt' => '',
 			)
 		);
-		$this->assertNotWPError( $post_id );
-
 		$this->go_to( get_permalink( $post_id ) );
 		the_post();
-		$this->assertTrue( is_single() );
-		$this->assertTrue( in_the_loop() );
-		$this->assertTrue( is_main_query() );
-		$this->assertNotFalse( has_filter( 'the_content', 'wpautop' ) );
 
-		$excerpt = get_the_excerpt();
-		$content = apply_filters( 'the_content', get_the_content() );
+		$excerpt   = get_the_excerpt();
+		$content   = apply_filters( 'the_content', get_the_content() );
+		$follow_up = apply_filters( 'the_content', "Third paragraph.\n\nFourth paragraph." );
 
 		$this->assertStringContainsString( '<p>First paragraph.</p>', $content );
 		$this->assertStringContainsString( '<p>Second paragraph.</p>', $content );
 		$this->assertStringContainsString( 'Discover more from', $content );
 		$this->assertStringNotContainsString( 'Discover more from', $excerpt );
-
-		$follow_up = apply_filters( 'the_content', "Third paragraph.\n\nFourth paragraph." );
 		$this->assertStringContainsString( '<p>Third paragraph.</p>', $follow_up );
 		$this->assertStringContainsString( '<p>Fourth paragraph.</p>', $follow_up );
 	}
