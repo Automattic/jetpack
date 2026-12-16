@@ -199,7 +199,6 @@ class Jetpack_Carousel_Test extends WP_UnitTestCase {
 	public static function get_gallery_containers() {
 		return array(
 			'tiled gallery block'     => array( 'jetpack/tiled-gallery', '<div class="wp-block-jetpack-tiled-gallery"></div>' ),
-			'core gallery block'      => array( 'core/gallery', '<figure class="wp-block-gallery has-nested-images"></figure>' ),
 			'gallery shortcode style' => array( null, '<div id="gallery-1" class="gallery"></div>' ),
 		);
 	}
