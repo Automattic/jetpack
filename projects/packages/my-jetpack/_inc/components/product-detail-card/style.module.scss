@@ -1,3 +1,5 @@
+@use "@wordpress/base-styles/breakpoints";
+
 .card {
 	background-color: var(--jp-white);
 	container: product-detail-card / inline-size;
@@ -34,6 +36,23 @@
 	top: 0;
 	left: 0;
 	width: 100%;
+}
+
+.bundle-pricing-header {
+	// Start a new column even when the standalone product has fewer features.
+	grid-row: 1;
+	position: relative;
+	padding-block-start: var(--wpds-dimension-gap-2xl);
+
+	@media (min-width: breakpoints.$break-xlarge) {
+		display: grid;
+		padding-block-start: 0;
+
+		.card-header {
+			inset-block-start: auto;
+			inset-block-end: 100%;
+		}
+	}
 }
 
 .product-bundle-icon {

@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Monetize: Load the Monetize page in WordPress.com API requests on sites that have its feature flag on, so Calypso links to it.

@@ -44,6 +44,7 @@ use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Page_Cache;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Page_Cache_Setup;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache_Settings;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache_Utils;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Storage\File_Storage;
 use Automattic\Jetpack_Boost\REST_API\Endpoints\List_Cornerstone_Pages;
 use Automattic\Jetpack_Boost\REST_API\Endpoints\List_LCP_Analysis;
@@ -144,8 +145,11 @@ class Jetpack_Boost {
 
 		My_Jetpack_Initializer::init();
 
-		// Activity Log. No-ops while the `activity-log` module is off.
-		Jetpack_Activity_Log::initialize();
+		// Boost is inactive during uninstall, so an older Jetpack_Options from another plugin may be the one loaded.
+		// It can't read Activity Log's flag, and initializing here would turn Activity Log back on.
+		if ( ! doing_action( 'uninstall_' . JETPACK_BOOST_PLUGIN_BASE ) ) {
+			Jetpack_Activity_Log::initialize();
+		}
 
 		Deactivation_Handler::init( $this->plugin_name, __DIR__ . '/admin/deactivation-dialog.php' );
 
@@ -217,14 +221,9 @@ class Jetpack_Boost {
 			( new Cache_Preload() )->schedule_cornerstone_cronjob();
 		}
 
-		$home_url  = home_url();
-		$home_host = wp_parse_url( $home_url, PHP_URL_HOST );
-		if ( is_string( $home_host ) ) {
-			$home_port = wp_parse_url( $home_url, PHP_URL_PORT );
-			if ( is_int( $home_port ) ) {
-				$home_host .= ':' . $home_port;
-			}
-			( new Boost_Cache( new File_Storage( strtolower( $home_host ) ) ) )->delete_recursive( $home_url );
+		$home_host = Boost_Cache_Utils::get_home_host();
+		if ( false !== $home_host ) {
+			( new Boost_Cache( new File_Storage( $home_host ) ) )->delete_recursive( home_url() );
 		}
 
 		// Setup a cleanup job
@@ -330,7 +329,13 @@ class Jetpack_Boost {
 		jetpack_boost_page_optimize_deactivate();
 
 		Regenerate_Admin_Notice::dismiss();
-		Analytics::record_user_event( 'deactivate_plugin' );
+
+		// Deactivation already tries to record this event, and repeating the call during uninstall
+		// can stop cleanup if another plugin loaded an older Jetpack_Options.
+		if ( ! doing_action( 'uninstall_' . JETPACK_BOOST_PLUGIN_BASE ) ) {
+			Analytics::record_user_event( 'deactivate_plugin' );
+		}
+
 		Page_Cache_Setup::deactivate();
 
 		// Clean up Image Size Analysis data.

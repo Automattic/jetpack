@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 11.0.0 - 2026-12-10
+### Changed
+- General: Update minimum WordPress version to 7.1, tested up to 7.2. [#55960]
+- My Jetpack: When deactivating features in bulk, name the plugins that were deactivated with them. [#55838]
+- Update package dependencies. [#55889]
+
+### Fixed
+- Check media with no recorded file size against each network's limits, instead of asking to upload it again. [#55831]
+- Open Graph: Avoid leaving a partial HTML entity at the end of a shortened description, which showed up as "&#8217" in share previews. [#55954]
+- Social Notes: Fix share titles that ended in a partial HTML entity, or came out broken for long notes in languages such as Japanese. [#55954]
+
 ## 10.1.0 - 2026-12-04
 ### Added
 - Add abilities that let AI agents list a post's share history and the site's scheduled shares. [#55706]

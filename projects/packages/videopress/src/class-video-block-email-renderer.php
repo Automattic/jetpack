@@ -42,7 +42,15 @@ class Video_Block_Email_Renderer {
 			return self::render_link( $parsed_block );
 		}
 
-		$poster = self::get_poster_url( $attributes, self::layout_width( $parsed_block, $rendering_context ) );
+		// A video withheld from visitors (private, rated 17+ or no longer served) gets the same link,
+		// whatever poster the block saved. So does one whose details can't be looked up, since it may
+		// be withheld too. The oEmbed fallback below would show its thumbnail.
+		$details = Channel_Data::public_video_details( $attributes['guid'] );
+		if ( ! $details ) {
+			return self::render_link( $parsed_block );
+		}
+
+		$poster = self::get_poster_url( $attributes, $details, self::layout_width( $parsed_block, $rendering_context ) );
 
 		if ( '' !== $poster && class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Video' ) ) {
 			return self::render_poster( $poster, $videopress_url, $parsed_block['email_attrs'] ?? array(), $rendering_context );
@@ -112,18 +120,18 @@ class Video_Block_Email_Renderer {
 	/**
 	 * The block's poster, else the video's own, resized for 2x screens; '' when there is neither.
 	 *
-	 * @param array $attributes Block attributes, with a valid guid.
-	 * @param int   $width      Block width in the email, in pixels.
+	 * @param array       $attributes Block attributes, with a valid guid.
+	 * @param object|null $details    The video's public details, if any.
+	 * @param int         $width      Block width in the email, in pixels.
 	 *
 	 * @return string
 	 */
-	private static function get_poster_url( $attributes, $width ) {
+	private static function get_poster_url( $attributes, $details, $width ) {
 		$poster = isset( $attributes['poster'] ) && is_string( $attributes['poster'] ) ? $attributes['poster'] : '';
 
 		// Blocks uploaded without a custom poster don't save one.
 		if ( '' === $poster ) {
-			$details = self::get_public_video_details( $attributes['guid'] );
-			$poster  = $details && ! empty( $details->poster ) && is_string( $details->poster ) ? $details->poster : '';
+			$poster = is_object( $details ) && ! empty( $details->poster ) && is_string( $details->poster ) ? $details->poster : '';
 		}
 
 		$poster = esc_url_raw( $poster, array( 'http', 'https' ) );
@@ -143,19 +151,6 @@ class Video_Block_Email_Renderer {
 		}
 
 		return (string) apply_filters( 'jetpack_photon_url', $poster, $args );
-	}
-
-	/**
-	 * A video's details as anyone may see them, or null when they can't be looked up or the video is private.
-	 *
-	 * @param string $guid Video GUID.
-	 *
-	 * @return object|null
-	 */
-	public static function get_public_video_details( $guid ) {
-		$details = function_exists( 'videopress_get_video_details' ) ? videopress_get_video_details( $guid ) : null;
-
-		return is_object( $details ) && ! is_wp_error( $details ) && empty( $details->is_private ) ? $details : null;
 	}
 
 	/**

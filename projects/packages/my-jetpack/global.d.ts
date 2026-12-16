@@ -422,7 +422,7 @@ type ProtectData = {
 		error_message?: string;
 		files: string[];
 		has_unchecked_items?: boolean;
-		last_checked: string;
+		last_checked: string | null;
 		last_scan_failed?: boolean;
 		num_plugins_threats: number;
 		num_themes_threats: number;
@@ -436,6 +436,8 @@ type ProtectData = {
 	threatCount: number | null;
 	// How many of those are critical; null when threatCount is.
 	criticalThreatCount: number | null;
+	// Date of the last check in the stored status those counts use; null until there is one, or when threatCount is null.
+	storedLastChecked: string | null;
 	// Fields marked optional are only sent to users with `manage_options`.
 	wafConfig: {
 		automatic_rules_available?: boolean;
@@ -652,6 +654,10 @@ interface Window {
 		myJetpackUrl: string;
 		myJetpackVersion: string;
 		planSlug?: string;
+		tracks?: {
+			isA11n: boolean;
+			isTest: boolean;
+		};
 		plugins: {
 			[ key: string ]: {
 				Name: string;

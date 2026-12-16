@@ -371,6 +371,14 @@ describe( 'FeatureAction', () => {
 } );
 
 describe( 'FeatureModalActions', () => {
+	it( 'opens the AI Hub even when the editor tools are inactive', () => {
+		const manage_url = '/wp-admin/admin.php?page=jetpack-ai';
+		const feature = buildFeature( { slug: 'jetpack-ai', manage_url } );
+		render( <FeatureModalActions state={ buildState( { kind: 'none' }, { feature } ) } /> );
+
+		expect( screen.getByRole( 'link', { name: 'Open' } ) ).toHaveAttribute( 'href', manage_url );
+	} );
+
 	it( 'offers Upgrade in the header beside the switch', () => {
 		render(
 			<FeatureModalActions
@@ -1294,6 +1302,49 @@ describe( 'a feature the plan lacks', () => {
 		expect(
 			screen.queryByRole( 'switch', { name: 'Activate VideoPress' } )
 		).not.toBeInTheDocument();
+	} );
+
+	it.each< [ string, FeatureState[ 'control' ], FeatureState[ 'status' ], boolean ] >( [
+		[
+			'hidden beside Install',
+			{ kind: 'install-plugin', plugin: 'jetpack-videopress' },
+			'inactive',
+			false,
+		],
+		[
+			'hidden beside Activate',
+			{ kind: 'plugin', plugin: 'jetpack-videopress' },
+			'inactive',
+			false,
+		],
+		[
+			'kept where the plugin can’t be installed',
+			{ kind: 'install-plugin', plugin: 'jetpack-videopress', blocked: 'disabled' },
+			'inactive',
+			true,
+		],
+		[
+			'kept beside the running plugin',
+			{ kind: 'plugin', plugin: 'jetpack-videopress' },
+			'active',
+			true,
+		],
+	] )( 'the module’s limitation is %s', ( _where, control, status, shown ) => {
+		const state = buildState( control, {
+			feature: videoPress( jetpackUpgrade ),
+			moduleUnavailableReason: notSupported,
+			status,
+		} );
+		render(
+			<>
+				<FeatureItem state={ state } onOpen={ jest.fn() } />
+				<FeatureDelivery state={ state } />
+			</>
+		);
+
+		expect( screen.queryAllByText( `Jetpack module: ${ notSupported }` ) ).toHaveLength(
+			shown ? 2 : 0
+		);
 	} );
 
 	it.each( [
