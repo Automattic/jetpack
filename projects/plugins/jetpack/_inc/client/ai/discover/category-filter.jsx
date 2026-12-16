@@ -149,7 +149,7 @@ export default function CategoryFilter( { value, counts, onChange } ) {
 										// Picking a category is the whole job of this menu.
 										closeOnClick
 										prefix={ <Menu.PrefixIcon icon={ getCategoryIcon( key ) } size={ 20 } /> }
-										suffix={ <span className="jetpack-ai-discover__muted">{ counts[ key ] }</span> }
+										suffix={ counts[ key ] }
 									>
 										<Menu.ItemLabel>{ labelFor( key ) }</Menu.ItemLabel>
 									</Menu.RadioItem>

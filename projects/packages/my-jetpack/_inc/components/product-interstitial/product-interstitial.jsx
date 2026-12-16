@@ -2,6 +2,7 @@
  * External dependencies
  */
 import { AdminPage, Col, Container, TermsOfService } from '@automattic/jetpack-components';
+import { BundlePricingTable } from '@automattic/jetpack-components/bundle-pricing-table';
 import { getMyJetpackUrl } from '@automattic/jetpack-script-data';
 import { __, sprintf } from '@wordpress/i18n';
 import { ButtonLink } from '@wordpress/ui';
@@ -25,7 +26,6 @@ import GoBackLink from '../go-back-link';
 import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
 import ProductDetailCard from '../product-detail-card';
 import ProductDetailCardSkeleton from '../product-detail-card/skeleton';
-import BundlePricingTable from './bundle-pricing-table';
 import InterstitialHeading from './interstitial-heading';
 import { reloadIfActivationChangesAdminMenu } from './reload-after-activation';
 import styles from './style.module.scss';

@@ -115,7 +115,7 @@ const StageInner = () => {
 	// table) until the post-delete refetch removes them from the listing.
 	const [ deletingIds, setDeletingIds ] = useState< Set< string > >( () => new Set() );
 
-	const { uploadQueue, retryUpload } = useUpload();
+	const { uploadQueue, cancelUpload, retryUpload } = useUpload();
 	// Every byte is sent but the server is still creating the attachment, which
 	// a poll would list half-made; the upload's response triggers the refetch.
 	const isFinalizingUpload = uploadQueue.some( u => u.status === 'uploading' && u.progress >= 1 );
@@ -144,7 +144,11 @@ const StageInner = () => {
 	const { mutateAsync: deleteVideo } = useDeleteVideo();
 	const { mutateAsync: setPrivacyAsync } = useSetPrivacy();
 	const { mutateAsync: uploadFromLibrary } = useUploadFromLibrary();
-	const { isAtLimit, isFree, isUnlimited, videoCount, videoCountKnown } = useFreeTier();
+	const { isAtLimit, isFree, isUnlimited, limit, videoCount, videoCountKnown } = useFreeTier();
+	// Several files at once, unless the plan hosts a single video. The free tier
+	// hosts `limit` videos, and the upload intake keeps a selection to the slots
+	// left, so a larger pick ends in one skipped-files notice, not a failure.
+	const allowsSeveralFiles = ! isFree || isUnlimited || limit > 1;
 	const runUpgrade = useVideoPressUpgrade( 'library_at_limit' );
 
 	const onChangeView = useCallback(
@@ -231,6 +235,7 @@ const StageInner = () => {
 		() =>
 			buildLibraryActions( {
 				promoteLocal,
+				cancelUpload,
 				retryUpload,
 				openVideoDetails,
 				manageCaptions: ( item: LibraryItem ) => {
@@ -371,6 +376,7 @@ const StageInner = () => {
 			} ),
 		[
 			promoteLocal,
+			cancelUpload,
 			retryUpload,
 			deleteVideo,
 			setPrivacyAsync,
@@ -497,7 +503,7 @@ const StageInner = () => {
 								onFiles={ handleFilesSelected }
 								onRefused={ onUploadRefused }
 								disabled={ isAtLimit }
-								allowMultiple={ ! isFree || isUnlimited }
+								allowMultiple={ allowsSeveralFiles }
 								onUpgrade={ runUpgrade }
 							/>
 						</Card.Content>
@@ -526,10 +532,9 @@ const StageInner = () => {
 							aria-label={ __( 'Choose videos', 'jetpack-videopress-pkg' ) }
 							type="file"
 							accept="video/*"
-							// The capped free tier can only ever host `limit` videos, so
-							// multi-select there would only produce skipped-file notices;
-							// paid and grandfathered-unlimited plans get bulk selection.
-							multiple={ ! isFree || isUnlimited }
+							// See `allowsSeveralFiles`: bulk selection unless the plan
+							// hosts a single video.
+							multiple={ allowsSeveralFiles }
 							style={ { display: 'none' } }
 							onChange={ onFilePicked }
 						/>
@@ -570,7 +575,9 @@ const StageInner = () => {
 					/>
 				</div>
 			) }
-			<UploadActionsProvider value={ { promoteLocal, retryUpload, openVideoDetails } }>
+			<UploadActionsProvider
+				value={ { promoteLocal, cancelUpload, retryUpload, openVideoDetails } }
+			>
 				<div className={ `vp-library__viewport vp-library__viewport--${ view.type }` }>
 					<DropZone
 						label={ __( 'Drop videos to upload', 'jetpack-videopress-pkg' ) }

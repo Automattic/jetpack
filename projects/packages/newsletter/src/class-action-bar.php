@@ -177,7 +177,6 @@ class Action_Bar {
 				break;
 			case 'confirmed':
 				$status_subscribed = true;
-				$status_message    = '<div>' . __( 'Congrats, you’re subscribed! You’ll get an email with the details of your subscription and an unsubscribe link', 'jetpack-newsletter' ) . '</div>';
 				break;
 		}
 

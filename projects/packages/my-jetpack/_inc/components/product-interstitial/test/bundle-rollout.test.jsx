@@ -31,11 +31,8 @@ jest.mock( '@automattic/jetpack-components', () => ( {
 	Col: ( { children } ) => <div>{ children }</div>,
 	Container: ( { children } ) => <div>{ children }</div>,
 	TermsOfService: () => null,
-	PricingTable: ( { children } ) => <div>{ children }</div>,
-	PricingTableColumn: ( { children } ) => <div>{ children }</div>,
-	PricingTableItem: ( { label } ) => <span>{ label }</span>,
 } ) );
-jest.mock( '@wordpress/ui', () => ( { ButtonLink: () => null } ) );
+jest.mock( '@wordpress/ui', () => ( { ButtonLink: () => null, Text: () => null } ) );
 jest.mock( '../../product-detail-card/skeleton', () => () => (
 	<span data-testid="offer-skeleton" />
 ) );
@@ -122,7 +119,7 @@ it.each( [
 		} ) );
 		render( <ProductInterstitial slug="scan" bundle="security" /> );
 		expect( screen.queryByTestId( 'bundle' )?.textContent ?? null ).toBe( expected );
-		expect( Boolean( screen.queryByTestId( 'offer-skeleton' ) ) ).toBe( isLoading );
+		expect( Boolean( screen.queryByRole( 'generic', { busy: true } ) ) ).toBe( isLoading );
 		expect( Boolean( screen.queryByText( 'Scan' ) ) ).toBe( expected === 'pro' );
 		expect( screen.getByTestId( 'product' ) ).toHaveAttribute( 'data-hide-tos', productHidesTOS );
 	}
