@@ -1,5 +1,4 @@
 // Map from browserslist browser codes to MDN browser codes.
-// Runtimes browserslist lacks, such as Deno and Bun, are passed via the `browsers` option of `getRules` instead.
 // @see https://github.com/browserslist/browserslist#browsers
 // @see https://github.com/mdn/browser-compat-data/blob/main/schemas/compat-data-schema.md#browser-identifiers
 module.exports = {
@@ -23,4 +22,5 @@ module.exports = {
 	op_mob: 'opera_android',
 	safari: 'safari',
 	samsung: 'samsunginternet_android',
+	// ???: 'deno',
 };
