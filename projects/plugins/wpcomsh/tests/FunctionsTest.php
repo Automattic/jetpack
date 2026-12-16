@@ -115,16 +115,14 @@ class FunctionsTest extends WP_UnitTestCase {
 	 */
 	public function test_active_plugins_read_forces_akismet_only() {
 		$file    = WP_PLUGIN_DIR . '/akismet/akismet.php';
-		$stored  = array( 'jetpack-dev/jetpack.php' );
 		$missing = ! file_exists( $file );
 
 		if ( $missing ) {
-			$this->assertSame( $stored, apply_filters( 'option_active_plugins', $stored, 'active_plugins' ) );
 			wp_mkdir_p( dirname( $file ) );
 			touch( $file );
 		}
 
-		$result = apply_filters( 'option_active_plugins', $stored, 'active_plugins' );
+		$result = apply_filters( 'option_active_plugins', array( 'jetpack-dev/jetpack.php' ), 'active_plugins' );
 
 		if ( $missing ) {
 			unlink( $file );
@@ -132,6 +130,18 @@ class FunctionsTest extends WP_UnitTestCase {
 		}
 
 		$this->assertSame( array( 'jetpack-dev/jetpack.php', 'akismet/akismet.php' ), $result );
+	}
+
+	/**
+	 * Tests that reading the active plugins leaves out an Akismet that isn't installed.
+	 */
+	public function test_active_plugins_read_skips_missing_akismet() {
+		if ( file_exists( WP_PLUGIN_DIR . '/akismet/akismet.php' ) ) {
+			$this->markTestSkipped( 'Akismet is installed here.' );
+		}
+
+		$stored = array( 'jetpack-dev/jetpack.php' );
+		$this->assertSame( $stored, apply_filters( 'option_active_plugins', $stored, 'active_plugins' ) );
 	}
 
 	/**

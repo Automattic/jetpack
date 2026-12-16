@@ -262,7 +262,8 @@ function wpcomsh_force_akismet_active( $value ) {
 
 	return $value;
 }
-add_filter( 'option_active_plugins', 'wpcomsh_force_akismet_active' );
+// Early, so a later filter can still unload Akismet for one request, as Health Check's troubleshooting mode does.
+add_filter( 'option_active_plugins', 'wpcomsh_force_akismet_active', 0 );
 
 /**
  * Hide the Jetpack version number from the plugin list.
