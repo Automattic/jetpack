@@ -286,7 +286,7 @@ const BarWithLabel = ( {
 			data-testid={ divergingScale ? 'leaderboard-chart-diverging-row' : undefined }
 		>
 			<BarLabel label={ entry.label } isInteractiveRow={ Boolean( entry.onClick ) } />
-			{ bars }
+			{ ! entry.heading && bars }
 		</div>
 	);
 };
@@ -772,7 +772,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 										role="listitem"
 										{ ...rowMarker }
 										style={ rowStyle }
-										className={ styles.row }
+										className={ clsx( styles.row, entry.heading && styles.headingRow ) }
 									>
 										{ rowCells }
 									</div>

@@ -216,6 +216,32 @@ export const WithOverlayLabel: Story = {
 	render: args => <LeaderboardChartWithOverlayLabel { ...args } />,
 };
 
+const sectionData: LeaderboardEntry[] = [
+	{ id: 'ai', label: 'AI', currentValue: 1252, previousValue: 1300, heading: true },
+	{ id: 'ai-search', label: 'AI search', currentValue: 1100, previousValue: 1068 },
+	{ id: 'ai-agents', label: 'AI assistants & agents', currentValue: 151, previousValue: 148 },
+	{ id: 'other', label: 'Other', currentValue: 34700, previousValue: 31300, heading: true },
+	{ id: 'identified', label: 'Identified bots', currentValue: 22700, previousValue: 18760 },
+	{ id: 'search-engines', label: 'Search engines', currentValue: 9400, previousValue: 9400 },
+];
+
+export const WithSections: Story = {
+	args: {
+		data: sectionData,
+		withComparison: true,
+		withOverlayLabel: true,
+	},
+	render: args => <LeaderboardChartWithOverlayLabel { ...args } />,
+	parameters: {
+		docs: {
+			description: {
+				story:
+					'An entry with `heading: true` starts a section. It draws its label, value and change without a bar, and the bars after it scale against the largest row of their own section.',
+			},
+		},
+	},
+};
+
 const zeroChangeData: LeaderboardEntry[] = sampleData.map( ( entry, index ) =>
 	index === 0
 		? {
