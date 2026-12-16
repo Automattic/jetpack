@@ -26,7 +26,7 @@ if [[ $# -ne 1 || $1 == -h || $1 == --help ]]; then
 	usage
 fi
 # Paths typed at the release script's prompt don't get `~` expanded, so swap it for $HOME.
-pr_or_commit_or_file=${1/#\~/$HOME}
+pr_or_commit_or_file=${1/#\~\//$HOME/}
 
 if [[ $pr_or_commit_or_file =~ ^https://github\.com/[^/]+/[^/]+/pull/[0-9]+$ ]]; then
 	# Using `reviews`, since `reviewDecision` is empty when reviews are not required, and `latestReviews` returns COMMENTED if that's the last review action.
