@@ -273,6 +273,8 @@ export const PlanSectionFooter: FC< PlanSectionFooterProps > = ( {
 	const { isUserConnected } = useMyJetpackConnection();
 	const connectFrom = from ?? 'my-jetpack';
 
+	// Prefer 1 === n over _n when the count is not in the string.
+	// https://github.com/Automattic/jetpack/issues/27672#issuecomment-1334099804
 	const planManageDescription =
 		1 === numberOfPurchases
 			? __( 'Manage your plan', 'jetpack-my-jetpack' )

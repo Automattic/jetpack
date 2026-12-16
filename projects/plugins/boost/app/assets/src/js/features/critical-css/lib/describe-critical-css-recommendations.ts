@@ -108,6 +108,8 @@ function httpErrorSuggestion( code: number, count: number ): Suggestion {
 
 		case 404:
 			return {
+				// Prefer 1 === n over _n when the count is not in the string.
+				// https://github.com/Automattic/jetpack/issues/27672#issuecomment-1334099804
 				paragraph:
 					1 === count
 						? __(
