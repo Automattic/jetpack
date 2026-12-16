@@ -152,6 +152,7 @@ jobs:
               - added|modified:
                 - '**.sh'
               - '.shellcheckrc'
+              - '.github/matchers/shellcheck-problem-matcher.json'
             misc_php:
               # If composer, phpcs config, or the codesniffer package itself changed, there may be a new standard.
               - 'composer.json'
@@ -509,7 +510,10 @@ jobs:
       - name: Run shellcheck
         run: |
           shellcheck --version
-          shellcheck --severity=warning $(git -c core.quotepath=off ls-files '*.sh') && echo 'Everything checks out!'
+          echo "::add-matcher::.github/matchers/shellcheck-problem-matcher.json"
+          shellcheck --severity=warning -f gcc $(git -c core.quotepath=off ls-files '*.sh')
+          echo "::remove-matcher owner=shellcheck::"
+          echo 'Everything checks out!'
 
   ### Checks that copied files (e.g. readme, license) are in sync
   # Local equivalent: `./tools/check-copied-files.sh`
