@@ -71,7 +71,7 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Mock a user connection by seeding the connection tokens.
+	 * Mock a user connection by seeding the connection tokens and the wpcom API base.
 	 *
 	 * @param int $user_id User ID.
 	 */
