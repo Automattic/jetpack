@@ -200,6 +200,8 @@ const PlanSummary: FC< {
 	return (
 		<Stack direction="column" gap="md">
 			<Text variant="heading-md">
+				{ /* Prefer 1 === n over _n when the count is not in the string.
+				https://github.com/Automattic/jetpack/issues/27672#issuecomment-1334099804 */ }
 				{ 1 === ( purchases.length || 1 )
 					? __( 'Your plan', 'jetpack-my-jetpack' )
 					: _x( 'Your plans', '', 'jetpack-my-jetpack' ) }

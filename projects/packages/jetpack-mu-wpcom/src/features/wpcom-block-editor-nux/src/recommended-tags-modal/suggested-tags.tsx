@@ -66,6 +66,8 @@ function SuggestedTags( props: SuggestedTagsProps ): JSX.Element {
 		};
 		wpcomTrackEvent( 'calypso_editor_recommended_tags_add_tags', eventProps );
 		if ( numAddedTags > 0 ) {
+			// Prefer 1 === n over _n when the count is not in the string.
+			// https://github.com/Automattic/jetpack/issues/27672#issuecomment-1334099804
 			createNotice(
 				'success',
 				1 === numAddedTags
