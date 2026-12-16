@@ -15,6 +15,7 @@ import {
 	Button as JetpackButton,
 	ThemeProvider,
 } from '@automattic/jetpack-components';
+import { getPriceDescription, getProductPrice } from '@automattic/jetpack-components/product-price';
 import { ConnectionError, useConnectionErrorNotice } from '@automattic/jetpack-connection';
 import { formatNumberCompact } from '@automattic/number-formatters';
 import { Button } from '@wordpress/components';
@@ -158,9 +159,8 @@ export default function UpsellPage( { isLoading = false } ) {
 
 const OldPricingComponent = ( { sendToCart } ) => {
 	// For old pricing card
-	const priceBefore = useSelect( select => select( STORE_ID ).getPriceBefore() / 12, [] );
-	const priceAfter = useSelect( select => select( STORE_ID ).getPriceAfter() / 12, [] );
-	const priceCurrencyCode = useSelect( select => select( STORE_ID ).getPriceCurrencyCode(), [] );
+	const pricing = useSelect( select => select( STORE_ID ).getProductPricing(), [] );
+	const { price, offPrice } = getProductPrice( pricing );
 	const basicInfoText = __( '14 day money back guarantee.', 'jetpack-search-pkg' );
 	const onSaleInfoText = __(
 		'Special introductory pricing, all renewals are at full price. 14 day money back guarantee.',
@@ -184,11 +184,16 @@ const OldPricingComponent = ( { sendToCart } ) => {
 				<PricingCard
 					ctaText={ __( 'Get Jetpack Search', 'jetpack-search-pkg' ) }
 					icon="data:image/svg+xml,%3Csvg width='32' height='32' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M21 19l-5.154-5.154C16.574 12.742 17 11.42 17 10c0-3.866-3.134-7-7-7s-7 3.134-7 7 3.134 7 7 7c1.42 0 2.742-.426 3.846-1.154L19 21l2-2zM5 10c0-2.757 2.243-5 5-5s5 2.243 5 5-2.243 5-5 5-5-2.243-5-5z' fill='%23000'/%3E%3C/svg%3E"
-					infoText={ priceAfter === priceBefore ? basicInfoText : onSaleInfoText }
+					infoText={
+						offPrice == null || pricing.introductoryOffer?.transitionAfterRenewalCount
+							? basicInfoText
+							: onSaleInfoText
+					}
 					onCtaClick={ sendToCart }
-					priceAfter={ priceAfter }
-					priceBefore={ priceBefore }
-					currencyCode={ priceCurrencyCode }
+					priceAfter={ offPrice ?? price }
+					priceBefore={ price }
+					priceDetails={ getPriceDescription( pricing ) }
+					currencyCode={ pricing.currencyCode }
 					title={ __( 'Jetpack Search', 'jetpack-search-pkg' ) }
 				/>
 			</Col>
@@ -199,13 +204,8 @@ const OldPricingComponent = ( { sendToCart } ) => {
 const NewPricingComponent = ( { sendToCartPaid, activateFree } ) => {
 	const siteDomain = useSelect( select => select( STORE_ID ).getCalypsoSlug(), [] );
 	const localeSlug = getUserLocale();
-	const priceBefore = useSelect( select => select( STORE_ID ).getPriceBefore() / 12, [] );
-	const priceAfter = useSelect( select => select( STORE_ID ).getPriceAfter() / 12, [] );
-	const priceCurrencyCode = useSelect( select => select( STORE_ID ).getPriceCurrencyCode(), [] );
-	const discountPercentage = useSelect(
-		select => select( STORE_ID ).getPricingDiscountPercentage(),
-		[]
-	);
+	const pricing = useSelect( select => select( STORE_ID ).getProductPricing(), [] );
+	const priceCurrencyCode = pricing.currencyCode;
 	const { hasConnectionError } = useConnectionErrorNotice();
 
 	const isSearchBlocksEnabled = useSelect(
@@ -261,23 +261,12 @@ const NewPricingComponent = ( { sendToCartPaid, activateFree } ) => {
 					<PricingTable { ...pricingArgs }>
 						<PricingTableColumn primary>
 							<PricingTableHeader>
-								<ProductPrice
-									price={ priceBefore }
-									offPrice={ discountPercentage > 0 ? priceAfter : null }
-									currency={ priceCurrencyCode }
-									legend=""
-									promoLabel={
-										discountPercentage > 0 &&
-										sprintf(
-											// translators: %s: the discount percentage (e.g. 50%).
-											__( '%s off', 'jetpack-search-pkg' ),
-											`${ discountPercentage }%`
-										)
-									}
-								>
+								<ProductPrice pricing={ pricing } hideDiscountLabel={ false }>
 									<div className="price-tip">
 										<span className="price-tip-text">
-											{ __( 'Starting price per month, billed yearly', 'jetpack-search-pkg' ) }
+											{ pricing.introductoryOffer
+												? getPriceDescription( pricing )
+												: __( 'Starting price per month, billed yearly', 'jetpack-search-pkg' ) }
 										</span>
 										<IconTooltip
 											placement={ 'bottom-end' }

@@ -61,12 +61,6 @@ export const BoostPricingTable = ( {
 	const pricing = usePricing();
 	const product = useProduct();
 
-	// If the first year discount ends, we want to show the default label.
-	const legend = pricing?.isIntroductoryOffer
-		? __( '/month for the first year, billed yearly', 'jetpack-boost' )
-		: undefined;
-
-	const isDiscounted = pricing?.priceBefore && pricing?.priceBefore > pricing?.priceAfter;
 	const featuresByTier = product?.features_by_tier ?? [];
 
 	return (
@@ -101,11 +95,19 @@ export const BoostPricingTable = ( {
 					{ [
 						<PricingTableHeader key="premium-header">
 							<ProductPrice
-								price={ ( pricing?.priceBefore ?? 0 ) / 12 }
-								offPrice={ isDiscounted ? ( pricing?.priceAfter ?? 0 ) / 12 : undefined }
-								currency={ pricing?.currencyCode }
+								pricing={
+									pricing && {
+										fullPrice: pricing.priceBefore,
+										discountPrice: pricing.priceAfter,
+										couponDiscount: pricing.couponDiscount,
+										currencyCode: pricing.currencyCode,
+										introductoryOffer:
+											pricing.isIntroductoryOffer && pricing.introductoryOffer === undefined
+												? { intervalUnit: 'year', intervalCount: 1 }
+												: pricing.introductoryOffer,
+									}
+								}
 								hideDiscountLabel={ false }
-								legend={ legend }
 							/>
 							<Button
 								onClick={ onPremiumCTA }
