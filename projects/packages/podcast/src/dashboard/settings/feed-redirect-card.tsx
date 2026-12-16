@@ -14,10 +14,27 @@ const parseUrl = ( raw: string ): URL | null => {
 		return null;
 	}
 };
-const isSameFeed = ( target: URL, current: URL, categoryId: number ): boolean => {
-	const host = ( u: URL ) => u.hostname.replace( /^www\./, '' ).replace( /\.+$/, '' );
+const normalizeHost = ( value: string ): string =>
+	value
+		.trim()
+		.toLowerCase()
+		.replace( /^www\./, '' )
+		.replace( /\.+$/, '' );
+const isSameFeed = (
+	target: URL,
+	current: URL,
+	categoryId: number,
+	siteHosts: readonly string[] = []
+): boolean => {
 	const port = ( u: URL ) => ( u.port === '80' || u.port === '443' ? '' : u.port );
-	if ( host( target ) !== host( current ) || port( target ) !== port( current ) ) {
+	const allowedHosts = new Set( [
+		normalizeHost( current.hostname ),
+		...siteHosts.map( normalizeHost ).filter( Boolean ),
+	] );
+	if (
+		! allowedHosts.has( normalizeHost( target.hostname ) ) ||
+		port( target ) !== port( current )
+	) {
 		return false;
 	}
 	const cPath = current.pathname.replace( /\/+$/, '' ).toLowerCase();
@@ -40,7 +57,12 @@ const isSameFeed = ( target: URL, current: URL, categoryId: number ): boolean =>
 					encodeURIComponent( catName.toLowerCase() ).toLowerCase() === slug ) ) )
 	);
 };
-const validateUrl = ( raw: string, feedUrl: string, categoryId: number ): string | null => {
+const validateUrl = (
+	raw: string,
+	feedUrl: string,
+	categoryId: number,
+	siteHosts: readonly string[] = []
+): string | null => {
 	const trimmed = raw.trim();
 	const target = trimmed.length <= REDIRECT_URL_MAX_LENGTH ? parseUrl( trimmed ) : null;
 	const host = target?.hostname.replace( /\.+$/, '' ) ?? '';
@@ -48,14 +70,14 @@ const validateUrl = ( raw: string, feedUrl: string, categoryId: number ): string
 	const okHost = /^[^.]+\..*[^.]$/.test( host ) && ! host.includes( '..' );
 	if ( ! target || ! okProto || target.username || target.password || ! okHost ) {
 		return __(
-			'Enter a valid HTTP or HTTPS URL (for example, https://feeds.example.com/podcast).',
+			'Enter a valid URL starting with https:// or http:// (for example, https://feeds.example.com/your-podcast).',
 			'jetpack-podcast'
 		);
 	}
 	const current = parseUrl( feedUrl );
-	if ( current && isSameFeed( target, current, categoryId ) ) {
+	if ( current && isSameFeed( target, current, categoryId, siteHosts ) ) {
 		return __(
-			'The redirect URL cannot be the same as your current podcast feed URL.',
+			'The redirect URL cannot be the same as your current podcast feed.',
 			'jetpack-podcast'
 		);
 	}
@@ -65,12 +87,14 @@ const FeedRedirectCard = ( {
 	redirectUrl,
 	feedUrl,
 	categoryId,
+	siteHosts = [],
 	disabled = false,
 	onSave,
 }: {
 	redirectUrl: string;
 	feedUrl: string;
 	categoryId: number;
+	siteHosts?: readonly string[];
 	disabled?: boolean;
 	onSave: ( url: string ) => Promise< string | null >;
 } ) => {
@@ -112,11 +136,11 @@ const FeedRedirectCard = ( {
 	const handleSubmit = useCallback(
 		( event: FormEvent< HTMLFormElement > ) => {
 			event.preventDefault();
-			const err = validateUrl( inputUrl, feedUrl, categoryId );
+			const err = validateUrl( inputUrl, feedUrl, categoryId, siteHosts );
 			setError( err );
 			setPendingUrl( err ? null : normalizedInput );
 		},
-		[ inputUrl, feedUrl, categoryId, normalizedInput ]
+		[ inputUrl, feedUrl, categoryId, siteHosts, normalizedInput ]
 	);
 	const closeConfirm = useCallback( () => setPendingUrl( null ), [] );
 	const handleConfirm = useCallback( () => {
@@ -130,10 +154,6 @@ const FeedRedirectCard = ( {
 	// Hoisted so terser cannot fold them into `__(cond ? 'a' : 'b')`.
 	const redirectLabel = __( 'Redirect feed', 'jetpack-podcast' );
 	const updateLabel = __( 'Update redirect', 'jetpack-podcast' );
-	const platformWarning = __(
-		'Spotify, TuneIn, and iHeartRadio do not honor HTTP 301 redirects. Update your feed URL manually on those platforms.',
-		'jetpack-podcast'
-	);
 
 	return (
 		<>
@@ -147,7 +167,7 @@ const FeedRedirectCard = ( {
 					<Stack direction="column" gap="lg">
 						<Text>
 							{ __(
-								'Move your podcast to another host with an HTTP 301 redirect and the new feed URL tag for directories like Apple Podcasts.',
+								'Move your podcast to another host by permanently redirecting your feed (HTTP 301) so podcast apps like Apple Podcasts pick up your new feed URL.',
 								'jetpack-podcast'
 							) }
 						</Text>
@@ -170,7 +190,10 @@ const FeedRedirectCard = ( {
 									inputMode="url"
 									label={ __( 'New feed URL', 'jetpack-podcast' ) }
 									placeholder="https://feeds.example.com/your-podcast"
-									description={ platformWarning }
+									description={ __(
+										'Paste the RSS feed URL from your new podcast host.',
+										'jetpack-podcast'
+									) }
 									value={ inputUrl }
 									onValueChange={ handleChange }
 									disabled={ isBusy }
@@ -221,13 +244,18 @@ const FeedRedirectCard = ( {
 							{ sprintf(
 								/* translators: %s: destination RSS feed URL. */
 								__(
-									'Your podcast feed will permanently redirect (HTTP 301) to %s. Once podcast directories pick up the new address, this change is hard to undo.',
+									'Your podcast feed will permanently redirect (HTTP 301) to %s. Once podcast apps pick up the new address, this change is hard to undo.',
 									'jetpack-podcast'
 								),
 								pendingUrl
 							) }
 						</p>
-						<p>{ platformWarning }</p>
+						<p>
+							{ __(
+								"Some podcast apps don't follow redirects. Check each app where your show is listed and update the feed URL there if needed.",
+								'jetpack-podcast'
+							) }
+						</p>
 						<Stack direction="row" gap="md" justify="flex-end">
 							<Button variant="tertiary" onClick={ closeConfirm }>
 								{ __( 'Cancel', 'jetpack-podcast' ) }

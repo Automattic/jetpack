@@ -259,6 +259,38 @@ class Customize_Feed_Test extends BaseTestCase {
 		);
 	}
 
+	public function test_maybe_redirect_feed_skips_mapped_domain_alias_loop() {
+		$this->set_global_feed_query( 17, true );
+		update_option( 'podcasting_category_id', 17 );
+		update_option( 'podcasting_redirect_url', 'https://myshow.wordpress.com/category/podcast/feed/' );
+
+		$called       = false;
+		$feed_filter  = static function () {
+			return 'https://myshow.com/category/podcast/feed/';
+		};
+		$hosts_filter = static function ( $hosts ) {
+			$hosts[] = 'myshow.wordpress.com';
+			return $hosts;
+		};
+		$redirect_spy = static function () use ( &$called ) {
+			$called = true;
+			return false;
+		};
+		add_filter( 'category_feed_link', $feed_filter );
+		add_filter( 'jetpack_podcast_redirect_site_hosts', $hosts_filter );
+		add_filter( 'wp_redirect', $redirect_spy );
+
+		try {
+			$headers = array( 'ETag' => '"abc"' );
+			$this->assertSame( $headers, Customize_Feed::maybe_redirect_feed( $headers ) );
+			$this->assertFalse( $called, 'Expected wp_redirect() not to fire for a mapped-domain alias.' );
+		} finally {
+			remove_filter( 'category_feed_link', $feed_filter );
+			remove_filter( 'jetpack_podcast_redirect_site_hosts', $hosts_filter );
+			remove_filter( 'wp_redirect', $redirect_spy );
+		}
+	}
+
 	public function test_feed_description_replaces_only_description_field() {
 		update_option( 'podcasting_summary', 'Our weekly podcast.' );
 

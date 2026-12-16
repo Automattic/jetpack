@@ -89,6 +89,9 @@ class Settings {
 		add_action( 'admin_init', array( __CLASS__, 'register_settings' ) );
 		add_action( 'rest_api_init', array( __CLASS__, 'register_settings' ) );
 		add_filter( 'jetpack_sync_options_whitelist', array( __CLASS__, 'add_to_sync_whitelist' ) );
+		add_action( 'add_option_podcasting_redirect_url', array( __CLASS__, 'purge_feed_cache' ), 10, 0 );
+		add_action( 'update_option_podcasting_redirect_url', array( __CLASS__, 'purge_feed_cache' ), 10, 0 );
+		add_action( 'delete_option_podcasting_redirect_url', array( __CLASS__, 'purge_feed_cache' ), 10, 0 );
 	}
 
 	/**
@@ -274,6 +277,34 @@ class Settings {
 	}
 
 	/**
+	 * Resolve the configured podcast category ID. Prefers the numeric
+	 * `podcasting_category_id`, falling back to a slug lookup against the
+	 * legacy `podcasting_archive` option — older sites pre-date numeric
+	 * storage and only have the slug. Returns 0 when neither resolves.
+	 *
+	 * A numeric ID whose term was deleted means "not configured" — the slug
+	 * is not consulted in that case.
+	 *
+	 * @since $$next-version$$
+	 * @return int
+	 */
+	public static function resolve_category_id(): int {
+		$category_id = (int) get_option( 'podcasting_category_id', 0 );
+		if ( $category_id > 0 ) {
+			$category = get_category( $category_id );
+			return ( $category && ! is_wp_error( $category ) && isset( $category->term_id ) ) ? (int) $category->term_id : 0;
+		}
+
+		$slug = (string) get_option( 'podcasting_archive', '' );
+		if ( '' === $slug ) {
+			return 0;
+		}
+
+		$term = get_term_by( 'slug', $slug, 'category' );
+		return ( $term && ! is_wp_error( $term ) && isset( $term->term_id ) ) ? (int) $term->term_id : 0;
+	}
+
+	/**
 	 * Canonical RSS feed URL for the configured podcast category. Derived
 	 * read-only field on the settings payload — not a stored option.
 	 *
@@ -283,10 +314,11 @@ class Settings {
 	 * category feed is actually served at — the SPA must not reconstruct it by
 	 * string-appending `feed/` to the archive link.
 	 *
+	 * @param int|null $category_id Optional category ID; defaults to {@see self::resolve_category_id()}.
 	 * @return string Feed URL, or '' when no valid category is configured.
 	 */
-	public static function feed_url(): string {
-		$category_id = (int) get_option( 'podcasting_category_id', 0 );
+	public static function feed_url( ?int $category_id = null ): string {
+		$category_id = null === $category_id ? self::resolve_category_id() : $category_id;
 		if ( $category_id <= 0 ) {
 			return '';
 		}
@@ -300,6 +332,78 @@ class Settings {
 		// decode it back to a literal URL — otherwise `?feed=rss2&amp;cat=N` loses
 		// the `cat` filter and serves the whole-site feed instead of the category.
 		return html_entity_decode( $link, ENT_QUOTES );
+	}
+
+	/**
+	 * Podcast feed URLs (canonical and common WordPress feed variants) to purge
+	 * from page and edge caches when the feed redirect changes.
+	 *
+	 * @since $$next-version$$
+	 * @param int|null $category_id Optional category ID; defaults to {@see self::resolve_category_id()}.
+	 * @return string[]
+	 */
+	public static function feed_cache_urls( ?int $category_id = null ): array {
+		$resolved_id = null === $category_id ? self::resolve_category_id() : $category_id;
+		$feed_url    = self::feed_url( $resolved_id );
+		if ( '' === $feed_url ) {
+			return array();
+		}
+
+		$urls = array( $feed_url );
+		$path = (string) wp_parse_url( $feed_url, PHP_URL_PATH );
+		if ( 1 === preg_match( '#/feed/?$#', $path ) ) {
+			$no_slash = untrailingslashit( $feed_url );
+			$urls[]   = $no_slash;
+			foreach ( array( 'rss2', 'atom', 'rss', 'rdf' ) as $format ) {
+				$urls[] = $no_slash . '/' . $format . '/';
+				$urls[] = $no_slash . '/' . $format;
+			}
+		} else {
+			foreach ( array( 'atom', 'rss', 'rdf' ) as $format ) {
+				$variant = get_term_feed_link( $resolved_id, 'category', $format );
+				if ( is_string( $variant ) && '' !== $variant ) {
+					$urls[] = html_entity_decode( $variant, ENT_QUOTES );
+				}
+			}
+		}
+
+		return array_values( array_unique( $urls ) );
+	}
+
+	/**
+	 * Purge cached podcast feed responses from Batcache and the host edge cache.
+	 *
+	 * @since $$next-version$$
+	 * @param int|null $category_id Optional category ID; defaults to {@see self::resolve_category_id()}.
+	 * @return string[] Purged URLs.
+	 */
+	public static function purge_feed_cache( ?int $category_id = null ): array {
+		$urls = self::feed_cache_urls( $category_id );
+		if ( empty( $urls ) ) {
+			return array();
+		}
+
+		$clear_url = function_exists( 'batcache_clear_url' ) ? 'batcache_clear_url' : null;
+		if ( ! $clear_url && function_exists( 'pcm_flush_batcache_url' ) ) {
+			$clear_url = 'pcm_flush_batcache_url';
+		}
+		if ( $clear_url ) {
+			foreach ( $urls as $cached_url ) {
+				$clear_url( $cached_url );
+			}
+		}
+
+		/**
+		 * Purge specific URLs from the host's edge cache when the podcast feed redirect changes.
+		 *
+		 * Handled by the WP Cloud / Atomic edge-cache mu-plugin; a no-op where not hooked.
+		 *
+		 * @since $$next-version$$
+		 * @param string[] $urls Podcast feed URLs to purge.
+		 */
+		do_action( 'edge_cache_purge_uris', $urls );
+
+		return $urls;
 	}
 
 	/**
@@ -412,7 +516,53 @@ class Settings {
 	}
 
 	/**
-	 * Whether `$url` points back to `$current_feed` (including `www.` and WordPress canonical feed variants).
+	 * Normalized hostnames belonging to this site (used to block redirect loops
+	 * through primary or alias domains).
+	 *
+	 * @since $$next-version$$
+	 * @param string $current_feed Optional canonical podcast feed URL.
+	 * @return string[]
+	 */
+	public static function site_hosts( string $current_feed = '' ): array {
+		$hosts = array();
+		foreach ( array( $current_feed, home_url(), site_url() ) as $url ) {
+			$host = '' !== $url ? wp_parse_url( $url, PHP_URL_HOST ) : '';
+			if ( is_string( $host ) && '' !== $host ) {
+				$hosts[] = $host;
+			}
+		}
+		$site = is_multisite() ? get_site() : null;
+		if ( $site instanceof \WP_Site && '' !== $site->domain ) {
+			$hosts[] = $site->domain;
+		}
+
+		/**
+		 * Filters the hostnames treated as belonging to this site when checking
+		 * whether a podcast feed redirect URL would loop back to the same site.
+		 *
+		 * Hosts are normalized (`www.` stripped, lowercased, trailing dots removed)
+		 * after filtering. Hosting platforms with mapped domains or aliases (such as
+		 * WordPress.com) can append those hostnames here.
+		 *
+		 * @since $$next-version$$
+		 * @param string[] $hosts        Hostnames belonging to the site.
+		 * @param string   $current_feed Canonical podcast feed URL.
+		 */
+		$filtered = (array) apply_filters( 'jetpack_podcast_redirect_site_hosts', $hosts, $current_feed );
+
+		$normalized = array();
+		foreach ( $filtered as $host ) {
+			$clean = is_string( $host ) ? self::normalize_host( $host ) : '';
+			if ( '' !== $clean ) {
+				$normalized[] = $clean;
+			}
+		}
+
+		return array_values( array_unique( $normalized ) );
+	}
+
+	/**
+	 * Whether `$url` points back to `$current_feed` (including `www.`, alias hosts, and WordPress canonical feed variants).
 	 *
 	 * @param string $url          Candidate redirect URL.
 	 * @param string $current_feed Canonical podcast feed URL.
@@ -421,10 +571,13 @@ class Settings {
 	private static function points_to_current_feed( string $url, string $current_feed ): bool {
 		$candidate = self::normalize_url_for_comparison( $url );
 		$current   = self::normalize_url_for_comparison( $current_feed );
-		if ( null === $candidate || null === $current || $candidate['host'] !== $current['host'] || $candidate['port'] !== $current['port'] ) {
+		if ( null === $candidate || null === $current || $candidate['port'] !== $current['port'] ) {
 			return false;
 		}
-		if ( $candidate === $current ) {
+		if ( ! in_array( $candidate['host'], self::site_hosts( $current_feed ), true ) ) {
+			return false;
+		}
+		if ( $candidate['path'] === $current['path'] && $candidate['query'] === $current['query'] ) {
 			return true;
 		}
 		$feed_param = $candidate['query']['feed'] ?? null;
@@ -437,7 +590,7 @@ class Settings {
 				return true;
 			}
 		}
-		$category_id = (int) get_option( 'podcasting_category_id', 0 );
+		$category_id = self::resolve_category_id();
 		if ( $category_id <= 0 || ! $has_feed ) {
 			return false;
 		}
@@ -504,11 +657,26 @@ class Settings {
 			ksort( $query );
 		}
 		return array(
-			'host'  => (string) preg_replace( '/^www\./', '', rtrim( strtolower( (string) $parsed['host'] ), '.' ) ),
+			'host'  => self::normalize_host( (string) $parsed['host'] ),
 			'port'  => ( 80 === $port || 443 === $port ) ? null : $port,
 			'path'  => untrailingslashit( (string) ( $parsed['path'] ?? '' ) ),
 			'query' => $query,
 		);
+	}
+
+	/**
+	 * Normalize a hostname (or full URL) to lowercase with `www.` and trailing dots removed.
+	 *
+	 * @param string $host Hostname or URL.
+	 * @return string
+	 */
+	private static function normalize_host( string $host ): string {
+		$host = trim( $host );
+		if ( false !== strpos( $host, '://' ) ) {
+			$parsed = wp_parse_url( $host, PHP_URL_HOST );
+			$host   = is_string( $parsed ) ? $parsed : '';
+		}
+		return (string) preg_replace( '/^www\./', '', rtrim( strtolower( $host ), '.' ) );
 	}
 
 	/**

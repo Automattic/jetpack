@@ -7,6 +7,7 @@ const renderCard = (
 		redirectUrl: string;
 		feedUrl: string;
 		categoryId: number;
+		siteHosts: readonly string[];
 		disabled: boolean;
 		onSave: jest.Mock< Promise< string | null >, [ string ] >;
 	} > = {}
@@ -17,6 +18,7 @@ const renderCard = (
 			redirectUrl={ overrides.redirectUrl ?? '' }
 			feedUrl={ overrides.feedUrl ?? 'https://example.com/category/podcast/feed/' }
 			categoryId={ overrides.categoryId ?? 17 }
+			siteHosts={ overrides.siteHosts ?? [ 'myshow.wordpress.com' ] }
 			disabled={ overrides.disabled ?? false }
 			onSave={ onSave }
 		/>
@@ -29,42 +31,47 @@ describe( 'FeedRedirectCard', () => {
 		[
 			'non-HTTP(S) scheme',
 			'ftp://feeds.example.com/podcast.xml',
-			/Enter a valid HTTP or HTTPS URL/i,
+			/Enter a valid URL starting with https:\/\/ or http:\/\//i,
 		],
 		[
 			'self-redirect rss2 suffix',
 			'https://example.com/category/podcast/feed/rss2/',
-			/cannot be the same as your current podcast feed URL/i,
+			/cannot be the same as your current podcast feed/i,
 		],
 		[
 			'self-redirect archive rss2 segment',
 			'https://example.com/category/podcast/rss2/',
-			/cannot be the same as your current podcast feed URL/i,
+			/cannot be the same as your current podcast feed/i,
 		],
 		[
 			'self-redirect www host alias',
 			'https://www.example.com/category/podcast/feed/',
-			/cannot be the same as your current podcast feed URL/i,
+			/cannot be the same as your current podcast feed/i,
+		],
+		[
+			'self-redirect site alias host',
+			'https://myshow.wordpress.com/category/podcast/feed/',
+			/cannot be the same as your current podcast feed/i,
 		],
 		[
 			'self-redirect archive query feed',
 			'https://example.com/category/podcast/?feed=rss2',
-			/cannot be the same as your current podcast feed URL/i,
+			/cannot be the same as your current podcast feed/i,
 		],
 		[
 			'self-redirect plain category feed',
 			'https://example.com/?cat=17&feed=atom',
-			/cannot be the same as your current podcast feed URL/i,
+			/cannot be the same as your current podcast feed/i,
 		],
 		[
 			'self-redirect feed path with cat query',
 			'https://example.com/feed/?cat=17',
-			/cannot be the same as your current podcast feed URL/i,
+			/cannot be the same as your current podcast feed/i,
 		],
 		[
 			'self-redirect category slug query feed',
 			'https://example.com/?category_name=podcast&feed=rss2',
-			/cannot be the same as your current podcast feed URL/i,
+			/cannot be the same as your current podcast feed/i,
 		],
 	] )(
 		'rejects %s before opening the confirmation modal',
@@ -108,7 +115,7 @@ describe( 'FeedRedirectCard', () => {
 
 		const dialog = screen.getByRole( 'dialog', { name: 'Redirect your podcast feed?' } );
 		expect( dialog ).toHaveTextContent( 'https://feeds.transistor.fm/my-show' );
-		expect( dialog ).toHaveTextContent( /Spotify, TuneIn, and iHeartRadio/i );
+		expect( dialog ).toHaveTextContent( /Some podcast apps don't follow redirects/i );
 		expect( onSave ).not.toHaveBeenCalled();
 
 		await user.click( screen.getByRole( 'button', { name: 'Confirm redirect' } ) );

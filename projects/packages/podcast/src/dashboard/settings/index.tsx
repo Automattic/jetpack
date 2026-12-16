@@ -40,6 +40,7 @@ const SHOW_TYPE_OPTIONS: Array< { label: string; value: string } > = [
 ];
 
 const feedLimitMax = getScriptData()?.podcast?.feed_limit_max;
+const redirectSiteHosts = getScriptData()?.podcast?.redirect_site_hosts;
 
 // Flatten the Apple Podcasts topic tree into one searchable token list for
 // `FormTokenField`. Display strings use `Primary » Subtopic` (matching
@@ -412,16 +413,30 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 				acceptSaved( record );
 				if ( url && url !== previousUrl && record.podcasting_redirect_url === previousUrl ) {
 					return __(
-						'We could not save this redirect URL. Enter a valid HTTP or HTTPS URL that is not your current podcast feed.',
+						"Could not save this redirect URL. Enter a valid URL starting with https:// or http:// that isn't your current podcast feed.",
 						'jetpack-podcast'
 					);
 				}
-				const enabledMsg = __( 'Feed redirect enabled.', 'jetpack-podcast' );
-				const removedMsg = __( 'Feed redirect removed.', 'jetpack-podcast' );
+				const enabledMsg = __(
+					'Feed redirect saved. Your feed may take a few minutes to update.',
+					'jetpack-podcast'
+				);
+				const removedMsg = __(
+					'Feed redirect removed. Your feed may take a few minutes to update.',
+					'jetpack-podcast'
+				);
 				createSuccessNotice( url ? enabledMsg : removedMsg, { type: 'snackbar' } );
 				return null;
 			} catch {
-				return __( 'We could not save this redirect URL. Please try again.', 'jetpack-podcast' );
+				const saveErrorMsg = __(
+					'Could not save this redirect URL. Please try again.',
+					'jetpack-podcast'
+				);
+				const removeErrorMsg = __(
+					'Could not remove the feed redirect. Please try again.',
+					'jetpack-podcast'
+				);
+				return url ? saveErrorMsg : removeErrorMsg;
 			}
 		},
 		[ mutateAsync, acceptSaved, createSuccessNotice ]
@@ -622,13 +637,18 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 				</Card.Content>
 			</Card.Root>
 
-			<FeedRedirectCard
-				redirectUrl={ draft.podcasting_redirect_url }
-				feedUrl={ draft.podcasting_feed_url }
-				categoryId={ draft.podcasting_category_id }
-				disabled={ isLocked }
-				onSave={ handleRedirectSave }
-			/>
+			{ ( draft.podcasting_category_id > 0 ||
+				Boolean( draft.podcasting_feed_url ) ||
+				Boolean( draft.podcasting_redirect_url ) ) && (
+				<FeedRedirectCard
+					redirectUrl={ draft.podcasting_redirect_url }
+					feedUrl={ draft.podcasting_feed_url }
+					categoryId={ draft.podcasting_category_id }
+					siteHosts={ redirectSiteHosts }
+					disabled={ isLocked }
+					onSave={ handleRedirectSave }
+				/>
+			) }
 
 			<Card.Root>
 				<Card.Header>

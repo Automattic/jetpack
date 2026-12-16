@@ -8,6 +8,8 @@ namespace Automattic\Jetpack\Podcast\Tests;
 use Automattic\Jetpack\Podcast\Settings;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WorDBless\BaseTestCase;
 
 /**
@@ -74,6 +76,9 @@ class Settings_Test extends BaseTestCase {
 		foreach ( Settings::OPTION_NAMES as $name ) {
 			$this->assertContains( $name, $whitelist );
 		}
+		$this->assertNotFalse( has_action( 'add_option_podcasting_redirect_url', array( Settings::class, 'purge_feed_cache' ) ) );
+		$this->assertNotFalse( has_action( 'update_option_podcasting_redirect_url', array( Settings::class, 'purge_feed_cache' ) ) );
+		$this->assertNotFalse( has_action( 'delete_option_podcasting_redirect_url', array( Settings::class, 'purge_feed_cache' ) ) );
 	}
 
 	/**
@@ -296,6 +301,165 @@ class Settings_Test extends BaseTestCase {
 				false,
 			),
 		);
+	}
+
+	public function test_legacy_archive_slug_resolves_feed_url_and_blocks_self_redirect() {
+		$expected_term_id = 4242;
+		$term             = new \WP_Term(
+			(object) array(
+				'term_id'          => $expected_term_id,
+				'name'             => 'Legacy Podcast',
+				'slug'             => 'legacy-podcast',
+				'taxonomy'         => 'category',
+				'term_taxonomy_id' => $expected_term_id,
+			)
+		);
+		if ( ! taxonomy_exists( 'category' ) ) {
+			register_taxonomy( 'category', 'post', array( 'hierarchical' => true ) );
+		}
+		wp_cache_set( $expected_term_id, $term, 'terms' );
+
+		$terms_filter = static function ( $terms, $query ) use ( $term ) {
+			if ( isset( $query->query_vars['slug'] ) && 'legacy-podcast' === $query->query_vars['slug'][0] ) {
+				return array( $term );
+			}
+			return $terms;
+		};
+		$feed_filter  = static function () {
+			return 'https://example.org/category/legacy-podcast/feed/';
+		};
+		add_filter( 'terms_pre_query', $terms_filter, 10, 2 );
+		add_filter( 'category_feed_link', $feed_filter );
+
+		update_option( 'podcasting_category_id', 0 );
+		update_option( 'podcasting_archive', 'legacy-podcast' );
+
+		try {
+			$this->assertSame( $expected_term_id, Settings::resolve_category_id() );
+			$this->assertSame( 'https://example.org/category/legacy-podcast/feed/', Settings::feed_url() );
+			$this->assertSame( '', Settings::sanitize_redirect_url( 'https://example.org/category/legacy-podcast/feed/rss2/' ) );
+			$this->assertSame( '', Settings::sanitize_redirect_url( 'https://example.org/?cat=4242&feed=rss2' ) );
+			$this->assertSame(
+				'https://feeds.transistor.fm/my-show',
+				Settings::sanitize_redirect_url( 'https://feeds.transistor.fm/my-show' )
+			);
+		} finally {
+			remove_filter( 'terms_pre_query', $terms_filter, 10 );
+			remove_filter( 'category_feed_link', $feed_filter );
+			delete_option( 'podcasting_category_id' );
+			delete_option( 'podcasting_archive' );
+			wp_cache_flush();
+		}
+	}
+
+	public function test_site_hosts_filter_blocks_same_site_alias_redirects() {
+		$cat_id = $this->seed_category_term( 9 );
+		update_option( 'podcasting_category_id', $cat_id );
+
+		$feed_filter  = static function () {
+			return 'https://myshow.com/category/podcast/feed/';
+		};
+		$hosts_filter = static function ( $hosts ) {
+			$hosts[] = 'www.MyShow.wordpress.com.';
+			$hosts[] = 'https://alias.wpcomstaging.com/extra';
+			$hosts[] = '';
+			$hosts[] = 123;
+			return $hosts;
+		};
+		add_filter( 'category_feed_link', $feed_filter );
+		add_filter( 'jetpack_podcast_redirect_site_hosts', $hosts_filter );
+
+		try {
+			$hosts = Settings::site_hosts( 'https://myshow.com/category/podcast/feed/' );
+			$this->assertContains( 'myshow.com', $hosts );
+			$this->assertContains( 'myshow.wordpress.com', $hosts );
+			$this->assertContains( 'alias.wpcomstaging.com', $hosts );
+
+			$this->assertSame( '', Settings::sanitize_redirect_url( 'https://myshow.wordpress.com/category/podcast/feed/' ) );
+			$this->assertSame( '', Settings::sanitize_redirect_url( 'https://www.myshow.wordpress.com/category/podcast/feed/rss2/' ) );
+			$this->assertSame( '', Settings::sanitize_redirect_url( 'https://alias.wpcomstaging.com/?cat=9&feed=rss2' ) );
+			$this->assertSame(
+				'https://other-show.wordpress.com/category/podcast/feed/',
+				Settings::sanitize_redirect_url( 'https://other-show.wordpress.com/category/podcast/feed/' )
+			);
+		} finally {
+			remove_filter( 'category_feed_link', $feed_filter );
+			remove_filter( 'jetpack_podcast_redirect_site_hosts', $hosts_filter );
+			delete_option( 'podcasting_category_id' );
+			wp_cache_flush();
+		}
+	}
+
+	public function test_purge_feed_cache_purges_pretty_and_plain_feed_variants() {
+		$cat_id = $this->seed_category_term( 9 );
+		update_option( 'podcasting_category_id', $cat_id );
+
+		$purged       = array();
+		$purge_action = static function ( $urls ) use ( &$purged ) {
+			$purged[] = $urls;
+		};
+		$feed_filter  = static function () {
+			return 'https://example.org/category/podcast/feed/';
+		};
+		add_action( 'edge_cache_purge_uris', $purge_action );
+		add_filter( 'category_feed_link', $feed_filter );
+
+		try {
+			$pretty_urls = Settings::purge_feed_cache();
+			$this->assertContains( 'https://example.org/category/podcast/feed/', $pretty_urls );
+			$this->assertContains( 'https://example.org/category/podcast/feed', $pretty_urls );
+			$this->assertContains( 'https://example.org/category/podcast/feed/rss2/', $pretty_urls );
+			$this->assertContains( 'https://example.org/category/podcast/feed/rss2', $pretty_urls );
+			$this->assertCount( 1, $purged );
+			$this->assertSame( $pretty_urls, $purged[0] );
+
+			remove_filter( 'category_feed_link', $feed_filter );
+			$plain_urls = Settings::purge_feed_cache();
+			$this->assertContains( Settings::feed_url(), $plain_urls );
+			$this->assertCount( 2, $purged );
+
+			Settings::register();
+			update_option( 'podcasting_redirect_url', 'https://feeds.transistor.fm/my-show' );
+			update_option( 'podcasting_redirect_url', '' );
+			delete_option( 'podcasting_redirect_url' );
+			$this->assertGreaterThanOrEqual( 4, count( $purged ) );
+
+			delete_option( 'podcasting_category_id' );
+			$this->assertSame( array(), Settings::purge_feed_cache() );
+		} finally {
+			remove_action( 'add_option_podcasting_redirect_url', array( Settings::class, 'purge_feed_cache' ), 10 );
+			remove_action( 'update_option_podcasting_redirect_url', array( Settings::class, 'purge_feed_cache' ), 10 );
+			remove_action( 'delete_option_podcasting_redirect_url', array( Settings::class, 'purge_feed_cache' ), 10 );
+			remove_action( 'edge_cache_purge_uris', $purge_action );
+			remove_filter( 'category_feed_link', $feed_filter );
+			delete_option( 'podcasting_category_id' );
+			delete_option( 'podcasting_redirect_url' );
+			wp_cache_flush();
+		}
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_purge_feed_cache_clears_batcache_urls_when_available() {
+		$GLOBALS['jetpack_podcast_test_batcache_urls'] = array();
+		require_once __DIR__ . '/mocks/functions-batcache.php';
+
+		$cat_id = $this->seed_category_term( 9 );
+		update_option( 'podcasting_category_id', $cat_id );
+		add_filter(
+			'category_feed_link',
+			static function () {
+				return 'https://example.org/category/podcast/feed/';
+			}
+		);
+
+		$urls = Settings::purge_feed_cache();
+
+		$this->assertSame( $urls, $GLOBALS['jetpack_podcast_test_batcache_urls'] );
 	}
 
 	public function test_feed_limit_clamps_stored_values_on_read() {

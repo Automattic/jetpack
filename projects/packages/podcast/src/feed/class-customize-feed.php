@@ -23,6 +23,12 @@ use WP_Post;
 class Customize_Feed {
 
 	/**
+	 * Short Cache-Control TTL (in seconds) for the 301 feed redirect so mistakes
+	 * clear quickly from browsers and caches that don't receive edge purges.
+	 */
+	const REDIRECT_CACHE_MAX_AGE = 60;
+
+	/**
 	 * Enclosure URLs already emitted in the current feed render, keyed by post
 	 * ID then URL. Reset on `rss2_head` so each feed starts clean — see
 	 * {@see self::reset_render_state()}.
@@ -162,7 +168,12 @@ class Customize_Feed {
 		}
 		// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- External podcast host URL is validated by Settings::validate_redirect_url().
 		if ( wp_redirect( $redirect_url, 301, 'Jetpack Podcast' ) ) {
-			exit; // @codeCoverageIgnore -- tests unwind from the wp_redirect filter before this line.
+			// @codeCoverageIgnoreStart -- tests unwind from the wp_redirect filter before exit.
+			if ( ! headers_sent() ) {
+				header( 'Cache-Control: public, max-age=' . self::REDIRECT_CACHE_MAX_AGE );
+			}
+			exit;
+			// @codeCoverageIgnoreEnd
 		}
 		return $headers;
 	}
@@ -634,30 +645,13 @@ class Customize_Feed {
 	}
 
 	/**
-	 * Resolve the configured podcast category ID. Prefers the numeric
-	 * `podcasting_category_id`, falling back to a slug lookup against the
-	 * legacy `podcasting_archive` option — older sites pre-date numeric
-	 * storage and only have the slug. Returns 0 when neither resolves.
+	 * Resolve the configured podcast category ID.
 	 *
-	 * A numeric ID whose term was deleted means "not configured" — the slug
-	 * is not consulted in that case.
-	 *
+	 * @see Settings::resolve_category_id()
 	 * @return int
 	 */
 	public static function resolve_category_id(): int {
-		$category_id = (int) get_option( 'podcasting_category_id', 0 );
-		if ( $category_id > 0 ) {
-			$category = get_category( $category_id );
-			return ( $category && ! is_wp_error( $category ) && isset( $category->term_id ) ) ? (int) $category->term_id : 0;
-		}
-
-		$slug = (string) get_option( 'podcasting_archive', '' );
-		if ( '' === $slug ) {
-			return 0;
-		}
-
-		$term = get_term_by( 'slug', $slug, 'category' );
-		return ( $term && ! is_wp_error( $term ) && isset( $term->term_id ) ) ? (int) $term->term_id : 0;
+		return Settings::resolve_category_id();
 	}
 
 	/**
