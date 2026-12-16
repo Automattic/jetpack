@@ -17,7 +17,7 @@ type Props = { item: LibraryItem };
  * @return The thumbnail element.
  */
 export default function ThumbnailField( { item }: Props ) {
-	const { promoteLocal, retryUpload, openVideoDetails } = useUploadActions();
+	const { promoteLocal, cancelUpload, retryUpload, openVideoDetails } = useUploadActions();
 	const { type, upload, durationSeconds, id, guid, title, isPrivate, isProcessing } = item;
 	const posterUrl = usePosterUrl( item );
 
@@ -141,6 +141,11 @@ export default function ThumbnailField( { item }: Props ) {
 							<Progress.Indicator />
 						</Progress.Track>
 					</Progress.Root>
+					{ id.startsWith( 'upload-' ) && upload.progress < 100 ? (
+						<Button variant="outline" size="compact" onClick={ () => cancelUpload( id ) }>
+							{ __( 'Cancel', 'jetpack-videopress-pkg' ) }
+						</Button>
+					) : null }
 				</Stack>
 			) : null }
 
