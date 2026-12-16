@@ -117,7 +117,6 @@
 	"projects/packages/newsletter/_inc/subscribers/components/modals/comp-modal.tsx",
 	"projects/packages/newsletter/src/settings/components/radio.tsx",
 	"projects/packages/newsletter/src/settings/components/toggle.tsx",
-	"projects/packages/newsletter/src/settings/newsletter-settings.tsx",
 	"projects/packages/newsletter/src/settings/sections/email-defaults-section.tsx",
 	"projects/packages/newsletter/src/settings/sections/newsletter-section.tsx",
 	"projects/packages/newsletter/src/settings/sections/subscriptions-section.tsx",

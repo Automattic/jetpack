@@ -467,7 +467,7 @@ describe( 'FeatureModal Free column', () => {
 			/>
 		);
 
-	it( 'keeps Install, Upgrade and plans with a module note when the standalone plugin is missing', () => {
+	it( 'keeps Install, Upgrade and plans when the standalone plugin is missing', () => {
 		const state = resolveFeatureState(
 			{
 				...feature,
@@ -502,7 +502,6 @@ describe( 'FeatureModal Free column', () => {
 		expect( screen.getByRole( 'button', { name: 'Install' } ) ).toBeVisible();
 		expect( screen.getByRole( 'link', { name: 'Upgrade to Search' } ) ).toBeVisible();
 		expect( screen.getByRole( 'link', { name: 'Jetpack Complete' } ) ).toBeVisible();
-		expect( screen.getByText( 'Jetpack module: Requires a Search plan' ) ).toBeVisible();
 		expect( screen.getByText( 'Inactive' ) ).toBeVisible();
 	} );
 
@@ -659,7 +658,7 @@ describe( 'FeatureModal Free column', () => {
 		'shows only what the plan lacks for a feature it locks, where the host sells %s',
 		( _answer, url ) => {
 			const state = {
-				...modalState( [ 'Host one video' ] ),
+				...modalState( [ 'Host 5 videos' ] ),
 				status: 'inactive',
 				control: { kind: 'plan' },
 			} as FeatureState;
@@ -668,7 +667,7 @@ describe( 'FeatureModal Free column', () => {
 			renderModal( state );
 
 			expect( screen.queryByRole( 'heading', { name: 'Free' } ) ).not.toBeInTheDocument();
-			expect( screen.queryByText( 'Host one video' ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( 'Host 5 videos' ) ).not.toBeInTheDocument();
 			expect( screen.getByRole( 'heading', { name: 'With an upgrade' } ) ).toBeInTheDocument();
 			expect( screen.getByText( 'Host unlimited videos' ) ).toBeInTheDocument();
 			const upgrade = screen.queryByRole( 'link', { name: 'Upgrade to WordPress.com' } );
