@@ -111,13 +111,27 @@ class FunctionsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests that reading the active plugins adds Akismet, but not Jetpack, which Jetpack Beta replaces.
+	 * Tests that reading the active plugins adds an installed Akismet, but not Jetpack, which Jetpack Beta replaces.
 	 */
 	public function test_active_plugins_read_forces_akismet_only() {
-		$result = apply_filters( 'option_active_plugins', array( 'jetpack-dev/jetpack.php' ), 'active_plugins' );
+		$file    = WP_PLUGIN_DIR . '/akismet/akismet.php';
+		$stored  = array( 'jetpack-dev/jetpack.php' );
+		$missing = ! file_exists( $file );
 
-		$this->assertContains( 'akismet/akismet.php', $result );
-		$this->assertNotContains( 'jetpack/jetpack.php', $result );
+		if ( $missing ) {
+			$this->assertSame( $stored, apply_filters( 'option_active_plugins', $stored, 'active_plugins' ) );
+			wp_mkdir_p( dirname( $file ) );
+			touch( $file );
+		}
+
+		$result = apply_filters( 'option_active_plugins', $stored, 'active_plugins' );
+
+		if ( $missing ) {
+			unlink( $file );
+			rmdir( dirname( $file ) );
+		}
+
+		$this->assertSame( array( 'jetpack-dev/jetpack.php', 'akismet/akismet.php' ), $result );
 	}
 
 	/**

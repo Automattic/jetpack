@@ -249,10 +249,14 @@ add_filter( 'pre_update_option_active_plugins', 'wpcomsh_ensure_critical_plugins
  * Not for Jetpack: the Jetpack Beta plugin drops `jetpack/jetpack.php` to run its own copy.
  *
  * @param mixed $value The active plugins.
- * @return mixed The active plugins, with Akismet.
+ * @return mixed The active plugins, with Akismet if it is installed.
  */
 function wpcomsh_force_akismet_active( $value ) {
-	if ( is_array( $value ) && ! in_array( 'akismet/akismet.php', $value, true ) ) {
+	if (
+		is_array( $value )
+		&& ! in_array( 'akismet/akismet.php', $value, true )
+		&& file_exists( WP_PLUGIN_DIR . '/akismet/akismet.php' )
+	) {
 		$value[] = 'akismet/akismet.php';
 	}
 
