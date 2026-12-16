@@ -4,6 +4,7 @@
  * dialog there (see main.jsx).
  */
 
+import { speak } from '@wordpress/a11y';
 import { useViewportMatch } from '@wordpress/compose';
 import { useCallback, useEffect, useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
@@ -66,7 +67,15 @@ function PanelSection( { title, action, children } ) {
  * @return {object} Component markup.
  */
 function SkillInstructions( { skill } ) {
-	const { body, isLoading, hasError } = useSkillBody( skill.slug );
+	const { body, isLoading, hasError, error } = useSkillBody( skill.slug );
+	const failedText = __( 'The instructions couldn’t be loaded.', 'jetpack' );
+
+	useEffect( () => {
+		if ( hasError ) {
+			recordAiHubEvent( EVENTS.DISCOVER_SKILL_LOAD_FAILED, { skill: skill.slug, reason: error } );
+			speak( failedText );
+		}
+	}, [ hasError, error, skill.slug, failedText ] );
 
 	if ( isLoading ) {
 		return <LoadingSpinner />;
@@ -74,7 +83,7 @@ function SkillInstructions( { skill } ) {
 	if ( hasError ) {
 		return (
 			<Text render={ <p /> } variant="body-md">
-				{ __( 'The instructions couldn’t be loaded.', 'jetpack' ) }
+				{ failedText }
 			</Text>
 		);
 	}
@@ -196,7 +205,8 @@ export function SkillPanel( {
 				</PanelSection>
 
 				<PanelSection title={ __( 'Instructions', 'jetpack' ) }>
-					<SkillInstructions skill={ skill } />
+					{ /* Keyed, so a skill's earlier failure isn't shown, or recorded again, while it refetches. */ }
+					<SkillInstructions key={ skill.slug } skill={ skill } />
 				</PanelSection>
 			</Stack>
 		</section>
