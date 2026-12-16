@@ -92,7 +92,10 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 			),
 			'backup'           => array(
 				'backup',
-				array( 'included_highlights' => array( 'Automatic backups of your site' ) ),
+				array(
+					'included_long_description' => 'Your site is backed up automatically and stored off-site.',
+					'included_highlights'       => array( 'Automatic backups of your site' ),
+				),
 			),
 			'jetpack-ai'       => array(
 				'jetpack-ai',

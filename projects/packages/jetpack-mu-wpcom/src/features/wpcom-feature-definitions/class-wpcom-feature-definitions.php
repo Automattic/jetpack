@@ -52,7 +52,8 @@ class WPCOM_Feature_Definitions {
 			),
 			// Personal and Premium back up daily, and restores, downloads and moves need `backups-self-serve`, which starts at Pro.
 			'backup'        => array(
-				'included_highlights' => array(
+				'included_long_description' => __( 'Your site is backed up automatically and stored off-site.', 'jetpack-mu-wpcom' ),
+				'included_highlights'       => array(
 					__( 'Automatic backups of your site', 'jetpack-mu-wpcom' ),
 				),
 			),
