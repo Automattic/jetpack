@@ -192,6 +192,45 @@ class Jetpack_Carousel_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Gets galleries rendered through each container path.
+	 *
+	 * @return array
+	 */
+	public static function get_gallery_containers() {
+		return array(
+			'tiled gallery block'     => array( 'jetpack/tiled-gallery', '<div class="wp-block-jetpack-tiled-gallery"></div>' ),
+			'core gallery block'      => array( 'core/gallery', '<figure class="wp-block-gallery has-nested-images"></figure>' ),
+			'gallery shortcode style' => array( null, '<div id="gallery-1" class="gallery"></div>' ),
+		);
+	}
+
+	/**
+	 * A homepage on a site with no posts has no global post, but its galleries must still open the carousel (JETPACK-1255).
+	 *
+	 * @dataProvider get_gallery_containers
+	 * @param string|null $block_name The block being rendered, or null for the gallery shortcode.
+	 * @param string      $html       The gallery's rendered HTML.
+	 */
+	#[DataProvider( 'get_gallery_containers' )]
+	public function test_container_gets_carousel_data_without_global_post( $block_name, $html ) {
+		$this->go_to( home_url( '/' ) );
+		$this->assertNull( $GLOBALS['post'] );
+
+		$output = null === $block_name
+			? $this->instance->add_data_to_container( $html )
+			: $this->instance->filter_gallery_block_render( $html, array( 'blockName' => $block_name ) );
+
+		$this->assertSame( 1, preg_match( "/data-carousel-extra='([^']+)'/", $output, $matches ) );
+		$this->assertSame(
+			array(
+				'blog_id'   => get_current_blog_id(),
+				'permalink' => home_url( '/' ),
+			),
+			json_decode( html_entity_decode( $matches[1], ENT_QUOTES ), true )
+		);
+	}
+
+	/**
 	 * When the EXIF display option is enabled (the default), add_data_to_images()
 	 * should include the data-image-meta attribute.
 	 */
