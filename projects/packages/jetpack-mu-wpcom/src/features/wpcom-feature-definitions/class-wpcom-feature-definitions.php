@@ -68,7 +68,14 @@ class WPCOM_Feature_Definitions {
 			'jetpack-forms' => array(
 				'description'               => __( 'Build contact forms and get every response by email and in your dashboard.', 'jetpack-mu-wpcom' ),
 				'long_description'          => __( 'Get every response by email and in your dashboard, with no limit on responses. Upgrade your plan to add file uploads, multi-step forms, conditional logic and integrations.', 'jetpack-mu-wpcom' ),
-				'included_long_description' => __( 'Get every response by email and in your dashboard, with no limit on responses. Your plan includes file uploads, multi-step forms, conditional logic and integrations.', 'jetpack-mu-wpcom' ),
+				// File uploads also make Forms paid on Pro and older Personal and Premium sites, which lack conditional logic and webhooks.
+				'included_long_description' => __( 'Get every response by email and in your dashboard, with no limit on responses. Your plan includes file uploads, multi-step forms and integrations.', 'jetpack-mu-wpcom' ),
+				'included_highlights'       => array(
+					__( 'Unlimited responses, by email and in your dashboard', 'jetpack-mu-wpcom' ),
+					__( 'Secure file uploads that keep harmful files off your server', 'jetpack-mu-wpcom' ),
+					__( 'Multi-step forms with a progress bar', 'jetpack-mu-wpcom' ),
+					__( 'Send responses to Google Sheets, Salesforce and other apps', 'jetpack-mu-wpcom' ),
+				),
 				'free_highlights'           => array(
 					__( 'Unlimited responses, by email and in your dashboard', 'jetpack-mu-wpcom' ),
 				),

@@ -103,7 +103,13 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 				array(
 					'description'               => 'Build contact forms and get every response by email and in your dashboard.',
 					'long_description'          => 'Get every response by email and in your dashboard, with no limit on responses. Upgrade your plan to add file uploads, multi-step forms, conditional logic and integrations.',
-					'included_long_description' => 'Get every response by email and in your dashboard, with no limit on responses. Your plan includes file uploads, multi-step forms, conditional logic and integrations.',
+					'included_long_description' => 'Get every response by email and in your dashboard, with no limit on responses. Your plan includes file uploads, multi-step forms and integrations.',
+					'included_highlights'       => array(
+						'Unlimited responses, by email and in your dashboard',
+						'Secure file uploads that keep harmful files off your server',
+						'Multi-step forms with a progress bar',
+						'Send responses to Google Sheets, Salesforce and other apps',
+					),
 					'free_highlights'           => array( 'Unlimited responses, by email and in your dashboard' ),
 					'paid_highlights'           => array(
 						'Secure file uploads that keep harmful files off your server',
