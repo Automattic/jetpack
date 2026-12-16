@@ -480,11 +480,7 @@ class WPCOM_REST_API_V2_Endpoint_External_Media extends WP_REST_Controller {
 
 				if ( false === $written ) {
 					wp_delete_file( $download_url );
-					$responses[] = new WP_Error(
-						'rest_upload_error',
-						__( 'Could not download media file.', 'jetpack' ),
-						array( 'status' => 400 )
-					);
+					$responses[] = $this->download_failed_error();
 					continue;
 				}
 			} else {

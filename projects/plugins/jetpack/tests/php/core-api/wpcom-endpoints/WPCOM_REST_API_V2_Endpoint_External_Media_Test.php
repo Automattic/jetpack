@@ -904,7 +904,7 @@ class WPCOM_REST_API_V2_Endpoint_External_Media_Test extends Jetpack_REST_TestCa
 		}
 
 		$this->assertWPError( $data[0] );
-		$this->assertSame( 'Could not download media file.', $data[0]->get_error_message() );
+		$this->assertSame( 'Could not download the media file.', $data[0]->get_error_message() );
 		$this->assertSame( array(), $left_behind );
 	}
 
