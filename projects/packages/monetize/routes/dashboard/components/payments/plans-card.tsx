@@ -114,7 +114,7 @@ export default function PlansCard() {
 		content = (
 			<Text>
 				{ __(
-					'Set up a paid newsletter tier, recurring payment plan, or one-time sale. Only paid newsletter tiers unlock paid posts; donations, one-time sales, and other recurring plans don’t.',
+					'Set up a paid newsletter tier, recurring payment plan, or one-time sale. Only paid newsletter tiers unlock full posts.',
 					'jetpack-monetize'
 				) }
 			</Text>

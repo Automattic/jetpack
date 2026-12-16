@@ -155,12 +155,12 @@ describe( 'PromoCards', () => {
 		expect( screen.getByText( 'Available with Jetpack Pro and other paid plans.' ) ).toBeVisible();
 	} );
 
-	it( 'explains which plans unlock paid posts on the subscriber-only content card', async () => {
+	it( 'explains which plans unlock full posts on the subscriber-only content card', async () => {
 		setup();
 
 		await expect(
 			screen.findByText(
-				'Gate access to text, video, image, or any other kind of content with a paid plan. Whole paid-only posts require a paid newsletter tier. Donations, one-time sales, and other recurring plans don’t unlock paid posts.'
+				'Use the Paid Content block to restrict parts of a post or page with any payment plan. Only paid newsletter tiers unlock full posts.'
 			)
 		).resolves.toBeVisible();
 	} );

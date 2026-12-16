@@ -250,10 +250,10 @@ export default function PlanDialog( {
 		tierDescription =
 			isEditing && hasNewsletterTier === false
 				? __(
-						'Only paid newsletter tiers unlock paid posts. To offer a paid tier in newsletter signup, add a new payment plan with Paid newsletter tier turned on.',
+						'Only paid newsletter tiers unlock full posts. To set one up, add a new payment plan and turn on Paid newsletter tier.',
 						'jetpack-monetize'
 					)
-				: __( 'Only paid newsletter tiers unlock paid posts for subscribers.', 'jetpack-monetize' );
+				: __( 'Only paid newsletter tiers unlock full posts.', 'jetpack-monetize' );
 	}
 
 	const priceError = sprintf(

@@ -15,9 +15,9 @@ jest.mock( '../../../data/free-tier', () => ( { useFreeTier: () => ( { data: und
 
 type ProductInput = Record< string, unknown >;
 
-const SHORT_TIER_HELP = 'Only paid newsletter tiers unlock paid posts for subscribers.';
+const SHORT_TIER_HELP = 'Only paid newsletter tiers unlock full posts.';
 const NO_TIER_HELP =
-	'Only paid newsletter tiers unlock paid posts. To offer a paid tier in newsletter signup, add a new payment plan with Paid newsletter tier turned on.';
+	'Only paid newsletter tiers unlock full posts. To set one up, add a new payment plan and turn on Paid newsletter tier.';
 
 const renderCard = ( products: ProductInput | ProductInput[] | null, canManagePlans = true ) => {
 	const list = products ? [ products ].flat() : [];
@@ -133,12 +133,12 @@ describe( 'PlansCard', () => {
 		}
 	);
 
-	it( 'explains which plans unlock paid posts in the empty plan list', async () => {
+	it( 'explains which plans unlock full posts in the empty plan list', async () => {
 		renderCard( [] );
 
 		await expect(
 			screen.findByText(
-				'Set up a paid newsletter tier, recurring payment plan, or one-time sale. Only paid newsletter tiers unlock paid posts; donations, one-time sales, and other recurring plans don’t.'
+				'Set up a paid newsletter tier, recurring payment plan, or one-time sale. Only paid newsletter tiers unlock full posts.'
 			)
 		).resolves.toBeVisible();
 	} );

@@ -101,7 +101,7 @@ describe( 'PlanDialog', () => {
 			const tierSwitch = screen.getByRole( 'switch', { name: 'Paid newsletter tier' } );
 			expect( tierSwitch ).not.toBeChecked();
 			expect( tierSwitch ).toHaveAccessibleDescription(
-				'Only paid newsletter tiers unlock paid posts for subscribers.'
+				'Only paid newsletter tiers unlock full posts.'
 			);
 		}
 	);
