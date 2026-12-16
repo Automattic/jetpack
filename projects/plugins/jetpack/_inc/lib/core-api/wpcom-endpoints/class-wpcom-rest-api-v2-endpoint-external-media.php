@@ -472,8 +472,11 @@ class WPCOM_REST_API_V2_Endpoint_External_Media extends WP_REST_Controller {
 					$responses[] = $response;
 					continue;
 				}
-				$wp_filesystem = $this->get_wp_filesystem();
-				$written       = $wp_filesystem->put_contents( $download_url, wp_remote_retrieve_body( $response ) );
+
+				$written = false;
+				if ( 200 === wp_remote_retrieve_response_code( $response ) ) {
+					$written = $this->get_wp_filesystem()->put_contents( $download_url, wp_remote_retrieve_body( $response ) );
+				}
 
 				if ( false === $written ) {
 					wp_delete_file( $download_url );
