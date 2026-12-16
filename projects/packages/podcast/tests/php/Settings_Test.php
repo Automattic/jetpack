@@ -393,7 +393,6 @@ class Settings_Test extends BaseTestCase {
 		$cat_id = $this->seed_category_term( 9 );
 		update_option( 'podcasting_category_id', $cat_id );
 
-		/** @var array<int, string[]> $purged */
 		$purged       = array();
 		$purge_action = static function ( $urls ) use ( &$purged ) {
 			$purged[] = $urls;
@@ -410,8 +409,7 @@ class Settings_Test extends BaseTestCase {
 			$this->assertContains( 'https://example.org/category/podcast/feed', $pretty_urls );
 			$this->assertContains( 'https://example.org/category/podcast/feed/rss2/', $pretty_urls );
 			$this->assertContains( 'https://example.org/category/podcast/feed/rss2', $pretty_urls );
-			$this->assertCount( 1, $purged );
-			$this->assertSame( $pretty_urls, $purged[0] );
+			$this->assertSame( array( $pretty_urls ), $purged );
 
 			remove_filter( 'category_feed_link', $feed_filter );
 			$plain_urls = Settings::purge_feed_cache();

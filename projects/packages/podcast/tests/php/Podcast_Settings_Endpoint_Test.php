@@ -227,7 +227,6 @@ class Podcast_Settings_Endpoint_Test extends BaseTestCase {
 			}
 			return $terms;
 		};
-		/** @var array<int, string[]> $purged */
 		$purged       = array();
 		$purge_action = static function ( $urls ) use ( &$purged ) {
 			$purged[] = $urls;
@@ -245,8 +244,7 @@ class Podcast_Settings_Endpoint_Test extends BaseTestCase {
 			$this->assertSame( 200, $response->get_status() );
 			$this->assertFalse( get_option( 'podcasting_archive', false ) );
 			$this->assertSame( 0, Settings::resolve_category_id() );
-			$this->assertCount( 1, $purged );
-			$this->assertNotEmpty( $purged[0] );
+			$this->assertSame( array( Settings::feed_cache_urls( 55 ) ), $purged );
 		} finally {
 			remove_filter( 'terms_pre_query', $terms_filter, 10 );
 			remove_action( 'edge_cache_purge_uris', $purge_action );
