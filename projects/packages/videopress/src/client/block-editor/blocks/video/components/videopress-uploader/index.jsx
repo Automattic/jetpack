@@ -15,6 +15,8 @@ import { store as noticesStore } from '@wordpress/notices';
  * Internal dependencies
  */
 import { Link } from '@wordpress/ui';
+import RecordVideoButton from '../../../../../components/video-recording';
+import useLockSavingWhileUploading from '../../../../../hooks/use-lock-saving-while-uploading';
 import useResumableUploader from '../../../../../hooks/use-resumable-uploader';
 import { uploadFromLibrary } from '../../../../../hooks/use-uploader';
 import { isSiteConnected } from '../../../../../lib/connection';
@@ -53,6 +55,15 @@ const VideoPressUploader = ( {
 	const { createWarningNotice } = useDispatch( noticesStore );
 
 	/*
+	 * Tracking error data
+	 */
+	const [ uploadErrorData, setUploadErrorDataState ] = useState( null );
+
+	useLockSavingWhileUploading(
+		( isUploadingInProgress || isVerifyingLocalMedia ) && ! uploadErrorData
+	);
+
+	/*
 	 * When the file to upload is set, start the upload process
 	 * just after the component is mounted.
 	 */
@@ -81,11 +92,6 @@ const VideoPressUploader = ( {
 	const setUploadingProgress = useCallback( function ( ...args ) {
 		setUploadingProgressState( args );
 	}, [] );
-
-	/*
-	 * Tracking error data
-	 */
-	const [ uploadErrorData, setUploadErrorDataState ] = useState( null );
 
 	// Define a memoized function to register the error data.
 	const setUploadErrorData = useCallback( function ( error ) {
@@ -181,7 +187,7 @@ const VideoPressUploader = ( {
 	};
 
 	const startUploadFromLibrary = attachmentId => {
-		uploadFromLibrary( attachmentId )
+		uploadFromLibrary( attachmentId, 'block_editor' )
 			.then( result => {
 				setUploadedVideoData( result );
 			} )
@@ -256,7 +262,7 @@ const VideoPressUploader = ( {
 			if ( isSimpleSite() ) {
 				setUploadingProgress( 1, 1 );
 				setIsUploadingInProgress( true );
-				promoteOnSimple( media.id )
+				promoteOnSimple( media.id, 'block_editor' )
 					.then( ( { guid, mediaId } ) => {
 						setUploadedVideoData( { guid, id: mediaId, src: media.url } );
 					} )
@@ -441,7 +447,9 @@ const VideoPressUploader = ( {
 				noticeOperations.removeAllNotices();
 				noticeOperations.createErrorNotice( error );
 			} }
-		/>
+		>
+			<RecordVideoButton __next40pxDefaultSize onRecorded={ onSelectVideo } />
+		</MediaPlaceholder>
 	);
 };
 

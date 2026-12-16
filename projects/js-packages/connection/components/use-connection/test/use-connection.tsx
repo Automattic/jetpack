@@ -22,6 +22,7 @@ interface StoreSelect {
 	getSiteIsRegistering: () => boolean;
 	getUserIsConnecting: () => boolean;
 	getConnectionStatus: () => Record< string, unknown >;
+	getUserConnectionError?: () => unknown;
 }
 
 describe( 'useConnection', () => {
@@ -66,6 +67,24 @@ describe( 'useConnection', () => {
 			spySetApiNonce,
 		};
 	};
+
+	it.each( [
+		[ 'reports the store error', () => 'failed', 'failed' ],
+		[ 'reports false when an older store lacks the selector', undefined, false ],
+	] )( '%s', ( _name, selector, expected ) => {
+		let storeSelect: StoreSelect;
+		renderHook( () => useSelect( select => ( storeSelect = select( STORE_ID ) as StoreSelect ) ) );
+		const original = storeSelect.getUserConnectionError;
+		storeSelect.getUserConnectionError = selector;
+
+		try {
+			const { result } = renderHook( () => useConnection() );
+
+			expect( result.current.connectError ).toBe( expected );
+		} finally {
+			storeSelect.getUserConnectionError = original;
+		}
+	} );
 
 	it( 'set api root and nonce on start', () => {
 		const { spySetApiRoot, spySetApiNonce } = setupStubs();
@@ -116,11 +135,15 @@ describe( 'useConnection', () => {
 
 	// eslint-disable-next-line jest/no-done-callback
 	it( 'calls connectUser after register site', done => {
-		const { stubConnectUser } = setupStubs();
-		const initialProps = {
+		const { stubConnectUser, stubRegisterSite } = setupStubs();
+		const trackingCallback = jest.fn();
+		const initialProps: UseConnectionProps = {
 			registrationNonce: 'REGISTRATION',
 			redirectUri: 'REDIRECT',
 			from: 'JETPACK',
+			trackingContext: 'my-jetpack',
+			trackingPlacement: 'page_modal',
+			trackingCallback,
 		};
 		const { result } = renderHook( ( props: UseConnectionProps ) => useConnection( props ), {
 			initialProps,
@@ -129,10 +152,14 @@ describe( 'useConnection', () => {
 		result.current.handleRegisterSite();
 
 		setTimeout( () => {
+			expect( stubRegisterSite ).toHaveBeenCalledWith( initialProps );
 			expect( stubConnectUser ).toHaveBeenCalledTimes( 1 );
 			expect( stubConnectUser ).toHaveBeenCalledWith( {
 				from: 'JETPACK',
 				redirectUri: 'REDIRECT',
+				trackingContext: 'my-jetpack',
+				trackingPlacement: 'page_modal',
+				trackingCallback,
 			} );
 			done();
 		}, 100 );

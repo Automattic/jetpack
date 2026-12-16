@@ -7,6 +7,7 @@
 
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Common;
+use Automattic\Jetpack\Status\Host;
 
 // @codeCoverageIgnoreStart -- shadowed by the test stub in tests/lib/functions-wordpress.php.
 if ( ! function_exists( 'wpcom_themes_get_purchases' ) ) {
@@ -57,7 +58,7 @@ function wpcom_themes_tab_register_flag() {
 	Feature_Flags::register(
 		WPCOM_THEMES_TAB_FLAG,
 		array(
-			'default'     => false,
+			'default'     => true,
 			'description' => 'Show WordPress.com themes as a tab on the Add Themes screen.',
 			'owner'       => 'jetpack-mu-wpcom',
 		)
@@ -68,13 +69,13 @@ wpcom_themes_tab_register_flag();
 /**
  * Whether to show the tab on this site.
  *
- * Atomic only for now: Simple has no Add Themes screen to add a tab to, and this package ships
- * there too, so the host is checked rather than left to the screen's absence.
+ * Core's Add Themes screen can't be reached on Simple, so there the tab goes on WordPress.com's
+ * own copy of it, which asks this before it draws.
  *
  * @return bool
  */
 function wpcom_themes_tab_enabled() {
-	return is_woa_site() && Feature_Flags::is_enabled( WPCOM_THEMES_TAB_FLAG );
+	return ( new Host() )->is_wpcom_platform() && Feature_Flags::is_enabled( WPCOM_THEMES_TAB_FLAG );
 }
 
 /**
@@ -115,17 +116,22 @@ function wpcom_themes_tab_enqueue_script() {
 			'allPlans'       => __( 'All plans', 'jetpack-mu-wpcom' ),
 			'included'       => WPCOM_THEMES_TAB_INCLUDED,
 			'includedLabel'  => __( 'Included with my plan', 'jetpack-mu-wpcom' ),
+			'searchLabel'    => __( 'Search Themes', 'jetpack-mu-wpcom' ),
 			'products'       => WPCom_Themes_Store::PRODUCTS_URL,
 			/* translators: %s: Price per month, for example $7.20. */
 			'price'          => __( '%s/mo, billed annually', 'jetpack-mu-wpcom' ),
 			/* translators: 1: Price per month, for example $7.20. 2: Plan name, for example Personal plan. */
 			'priceWithPlan'  => __( '%1$s/mo, billed annually + %2$s', 'jetpack-mu-wpcom' ),
+			'previewDemo'    => __( 'Preview demo site', 'jetpack-mu-wpcom' ),
+			'newTab'         => __( '(opens in a new tab)', 'jetpack-mu-wpcom' ),
+			/* translators: %s: Theme name. */
+			'screenshotAlt'  => __( 'Screenshot of the %s theme', 'jetpack-mu-wpcom' ),
 		)
 	);
 	wp_enqueue_style(
 		'wpcom-themes-tab',
 		plugins_url( 'css/themes-tab.css', __FILE__ ),
-		array(),
+		array( 'wp-admin' ),
 		(string) filemtime( __DIR__ . '/css/themes-tab.css' )
 	);
 
@@ -267,9 +273,16 @@ function wpcom_themes_tab_add_subscription( $theme ) {
 	$slug         = (string) ( $theme->slug ?? '' );
 	$subscription = wpcom_themes_tab_subscription( $slug );
 
-	// A theme already paid for is core's to install, and one the store does not sell is not ours
-	// to sell. Both are left to core's own button, which a partner theme still defeats. DOTCOM-18722.
-	if ( array() === $subscription || $subscription['owned'] ) {
+	// A theme the store does not sell, or that a failed lookup hides, is not ours to sell.
+	if ( array() === $subscription ) {
+		return $theme;
+	}
+
+	// A theme already paid for is core's to install. wpcom reads the flag to offer Install, because
+	// a missing purchase_url alone cannot tell owned from unsold. DOTCOM-18722.
+	if ( $subscription['owned'] ) {
+		$theme->wpcom_owned = true;
+
 		return $theme;
 	}
 
@@ -428,8 +441,22 @@ function wpcom_themes_tab_serve_themes_api( $result, $action, $args ) {
 		);
 	}
 
-	$page   = isset( $args->page ) ? max( 1, (int) $args->page ) : 1;
 	$mapper = wpcom_themes_tab_mapper();
+
+	// Core's Feature Filter: as on WordPress.org, a theme has to carry every tag asked for.
+	$tags = isset( $args->tag ) ? array_filter( (array) $args->tag, 'is_string' ) : array();
+	if ( array() !== $tags ) {
+		$themes = array_values(
+			array_filter(
+				$themes,
+				static function ( $theme ) use ( $mapper, $tags ) {
+					return array() === array_diff( $tags, $mapper->build_theme_tags( $theme ) );
+				}
+			)
+		);
+	}
+
+	$page = isset( $args->page ) ? max( 1, (int) $args->page ) : 1;
 
 	// Only the page core asked for is mapped: mapping reads each theme from disk to say whether it
 	// is installed.
@@ -548,3 +575,51 @@ function wpcom_themes_tab_splice_search_partners( $result, $action, $args ) {
 	return $result;
 }
 add_filter( 'themes_api_result', 'wpcom_themes_tab_splice_search_partners', 10, 3 );
+
+/**
+ * Shows WordPress.com's copy of a theme both directories list, on Simple.
+ *
+ * A Simple site can activate ours without moving to Atomic, so it takes the WordPress.org card's
+ * place. Not a partner theme's slug, which WordPress.org uses for another author's theme.
+ *
+ * @param object|WP_Error $result Themes API response.
+ * @param string          $action Themes API action.
+ * @return object|WP_Error
+ */
+function wpcom_themes_tab_prefer_wpcom_copies( $result, $action ) {
+	if (
+		'query_themes' !== $action
+		|| ! is_object( $result )
+		|| ! isset( $result->themes )
+		|| ! is_array( $result->themes )
+		|| ! ( new Host() )->is_wpcom_simple()
+		|| ! wpcom_themes_tab_enabled()
+	) {
+		return $result;
+	}
+
+	$ours = array();
+	foreach ( wpcom_themes_tab_catalog() as $theme ) {
+		if ( WPCom_Themes_Tiers::PARTNER !== WPCom_Themes_Tiers::tier_of( $theme ) ) {
+			$ours[ $theme->id ] = $theme;
+		}
+	}
+
+	foreach ( $result->themes as $i => $theme ) {
+		$slug = is_object( $theme ) && empty( $theme->is_wpcom_theme ) ? ( $theme->slug ?? null ) : null;
+
+		if ( ! is_string( $slug ) || ! isset( $ours[ $slug ] ) ) {
+			continue;
+		}
+
+		$copy = wpcom_themes_tab_add_plan( wpcom_themes_tab_mapper()->map_wpcom_to_wporg( $ours[ $slug ] ) );
+
+		// Listed by core's tab, which installs and purchase clicks are attributed to.
+		$copy->wpcom_marketplace_tab = false;
+
+		$result->themes[ $i ] = $copy;
+	}
+
+	return $result;
+}
+add_filter( 'themes_api_result', 'wpcom_themes_tab_prefer_wpcom_copies', 10, 2 );

@@ -4,6 +4,7 @@
 import {
 	useStatsArchives,
 	useStatsTopPosts,
+	type ReportParams,
 	type StatsArchivesComparisonItem,
 	type StatsTopPostsComparisonItem,
 } from '@jetpack-premium-analytics/data';
@@ -16,18 +17,16 @@ import {
 	WidgetState,
 	archivesCsvExporter,
 	buildLeaderboardRow,
-	calculateDelta,
 	getArchiveGroupLabel,
 	getArchiveTypeLabel,
-	getCombinedPeriodMax,
 	postsPagesCsvExporter,
 	safeHttpUrl,
-	sharePercentage,
+	toDay,
 	useWidgetDrillDown,
 	useWidgetNavigationSearch,
 	useWidgetRootContext,
 	type LeaderboardChartData,
-	type LeaderboardRowAction,
+	type LeaderboardRowActionWithTrailing,
 	type ReportParamsFieldAttributes,
 	useReportActions,
 } from '@jetpack-premium-analytics/widgets-toolkit';
@@ -73,6 +72,11 @@ export type TopPostRow = {
 	 */
 	type: string;
 	/**
+	 * Whether the post went live inside the selected period. Such rows carry a
+	 * mark, as classic Stats drew them.
+	 */
+	publishedInPeriod?: boolean;
+	/**
 	 * Child rows to drill into (the Archives view's grouped items). Rows with
 	 * children render as drill-down rows instead of links.
 	 */
@@ -91,9 +95,15 @@ function resolveRowAction(
 	row: TopPostRow,
 	detailSearch: Record< string, unknown >,
 	onDrillDown?: ( row: TopPostRow ) => void
-): LeaderboardRowAction {
+): LeaderboardRowActionWithTrailing {
 	if ( ! row.children?.length ) {
-		return { kind: 'postLink', id: row.postId, href: row.href, search: detailSearch };
+		return {
+			kind: 'postLink',
+			id: row.postId,
+			href: row.href,
+			postType: row.type,
+			search: detailSearch,
+		};
 	}
 
 	if ( ! onDrillDown ) {
@@ -113,43 +123,30 @@ function resolveRowAction(
 
 /**
  * Maps normalized top-posts rows onto the shape `LeaderboardChart` expects.
- * Shares use the largest value across both periods as one denominator, so
- * equal-width bars represent equal values.
  */
 function buildLeaderboardData(
 	rows: TopPostRow[],
-	withComparison: boolean,
 	detailSearch: Record< string, unknown >,
 	onDrillDown?: ( row: TopPostRow ) => void
 ): LeaderboardChartData {
-	const maxViews = getCombinedPeriodMax(
-		rows.map( row => row.value ),
-		withComparison ? rows.map( row => row.previousValue ) : []
-	);
-
 	return rows.map( ( row, index ) => {
-		const previousValue = row.previousValue;
+		const base = { label: row.label, media: { kind: 'none' as const } };
+		const action = resolveRowAction( row, detailSearch, onDrillDown );
 
 		return {
 			id: `${ index }-${ row.href ?? row.label }`,
-			...buildLeaderboardRow( {
-				label: row.label,
-				media: { kind: 'none' },
-				action: resolveRowAction( row, detailSearch, onDrillDown ),
-			} ),
+			// The mark needs a title link beside it, which only a post's own row has.
+			...buildLeaderboardRow(
+				action.kind === 'postLink' && row.publishedInPeriod
+					? {
+							...base,
+							action,
+							indicator: __( 'Published in this period', 'jetpack-premium-analytics-pkg' ),
+						}
+					: { ...base, action }
+			),
 			currentValue: row.value,
-			currentShare: sharePercentage( row.value, maxViews ),
-			// Rows without a comparison-period match keep `undefined` so the chart
-			// renders a placeholder instead of a fabricated delta (see AGENTS.md).
-			previousValue,
-			previousShare:
-				withComparison && previousValue !== undefined
-					? sharePercentage( previousValue, maxViews )
-					: undefined,
-			delta:
-				withComparison && previousValue !== undefined
-					? calculateDelta( row.value, previousValue )
-					: undefined,
+			previousValue: row.previousValue,
 		};
 	} );
 }
@@ -195,8 +192,7 @@ export const TopPostsLeaderboard = ( {
 }: TopPostsLeaderboardProps ) => {
 	return (
 		<LeaderboardChart
-			chartTitle={ __( 'Top pages', 'jetpack-premium-analytics-pkg' ) }
-			data={ buildLeaderboardData( rows, withComparison, detailSearch, onDrillDown ) }
+			data={ buildLeaderboardData( rows, detailSearch, onDrillDown ) }
 			withComparison={ withComparison }
 			withOverlayLabel
 			showLegend={ false }
@@ -207,10 +203,26 @@ export const TopPostsLeaderboard = ( {
 };
 
 /**
+ * Whether a post date, as the API sends it (`YYYY-MM-DD HH:MM:SS`, site time), falls on
+ * a day of the window, both ends included. The window's ends arrive as ISO timestamps,
+ * so all three are cut to their day first. The homepage and archive rows have no date.
+ */
+function isPublishedWithin( date: unknown, { from, to }: Pick< ReportParams, 'from' | 'to' > ) {
+	const day = typeof date === 'string' ? toDay( date ) : undefined;
+	const firstDay = toDay( from );
+	const lastDay = toDay( to );
+
+	return !! day && !! firstDay && !! lastDay && day >= firstDay && day <= lastDay;
+}
+
+/**
  * Maps merged top-posts rows to leaderboard shape. With `skip_archives=1` the
  * API still returns a link-less "Homepage (Latest posts)" entry, kept unlinked.
  */
-function toTopPostRows( items: StatsTopPostsComparisonItem[] ): TopPostRow[] {
+function toTopPostRows(
+	items: StatsTopPostsComparisonItem[],
+	window: Pick< ReportParams, 'from' | 'to' >
+): TopPostRow[] {
 	return items.map( item => {
 		const postId = Number( item.id );
 		const href = safeHttpUrl( item.link );
@@ -224,6 +236,7 @@ function toTopPostRows( items: StatsTopPostsComparisonItem[] ): TopPostRow[] {
 			// The homepage entry (id 0) has no post-detail page.
 			...( Number.isFinite( postId ) && postId > 0 ? { postId } : {} ),
 			type: String( item.type ?? '' ),
+			...( isPublishedWithin( item.date, window ) ? { publishedInPeriod: true } : {} ),
 		};
 	} );
 }
@@ -245,7 +258,10 @@ function TopPostsReport() {
 	const { primary, comparisonRows, hasComparison, isLoading, isFetching, isError, refetch } =
 		useStatsTopPosts( statsParams, { maxRows: WIDGET_ROW_LIMIT } );
 
-	const rows = useMemo( () => toTopPostRows( comparisonRows?.rows ?? [] ), [ comparisonRows ] );
+	const rows = useMemo(
+		() => toTopPostRows( comparisonRows?.rows ?? [], reportParams ),
+		[ comparisonRows, reportParams ]
+	);
 	const detailSearch = useWidgetNavigationSearch( {
 		origin: { report: 'posts', section: 'posts-pages' },
 	} );
@@ -256,7 +272,7 @@ function TopPostsReport() {
 		section: 'posts-pages',
 		csv: {
 			exporter: postsPagesCsvExporter,
-			status: { isLoading, isFetching, isError: primary.isError },
+			status: { isLoading, isError: primary.isError },
 			rowCount: rows.length,
 		},
 	} );
@@ -404,7 +420,7 @@ function ArchivesReport() {
 		section: 'archives',
 		csv: {
 			exporter: archivesCsvExporter,
-			status: { isLoading, isFetching, isError: primary.isError },
+			status: { isLoading, isError: primary.isError },
 			rowCount: rows.length,
 		},
 	} );

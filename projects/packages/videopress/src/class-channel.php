@@ -30,6 +30,7 @@ class Channel {
 	const TEMPLATE           = 'videopress-video';
 	const PLAYLIST_QUERY_VAR = 'videopress_playlist';
 	const LIST_VAR           = 'list';
+	const START_VAR          = 't';
 	const PLAYLIST_TEMPLATE  = 'videopress-playlist';
 	const PLAYLIST_SOURCES   = array( 'own', 'queried', 'index' );
 
@@ -109,6 +110,10 @@ class Channel {
 			return '';
 		}
 		$guid = (string) get_post_meta( $post->ID, 'videopress_guid', true );
+		// Check the post meta row only: the fallbacks below have no row for attachment_has_guid() to find.
+		if ( '' !== $guid && ! Utils::attachment_has_guid( $post->ID, $guid ) ) {
+			return '';
+		}
 		if ( '' === $guid ) {
 			$meta = wp_get_attachment_metadata( $post->ID );
 			$guid = isset( $meta['videopress']['guid'] ) ? (string) $meta['videopress']['guid'] : '';
@@ -380,17 +385,36 @@ class Channel {
 			$parsed_block['attrs']['guid'] = '';
 			return $parsed_block;
 		}
-		$details = function_exists( 'videopress_get_video_details' ) ? videopress_get_video_details( $guid ) : null;
-		$details = is_object( $details ) && ! is_wp_error( $details ) ? $details : null;
+		$details = Channel_Data::public_video_details( $guid );
 
-		$parsed_block['attrs']['guid']  = $guid;
-		$parsed_block['attrs']['id']    = $post->ID;
-		$parsed_block['attrs']['src']   = 'https://videopress.com/v/' . $guid;
+		$parsed_block['attrs']['guid'] = $guid;
+		$parsed_block['attrs']['id']   = $post->ID;
+		$parsed_block['attrs']['src']  = 'https://videopress.com/v/' . $guid;
+		$start                         = ! empty( $parsed_block['attrs']['useQueriedVideo'] ) ? self::queried_start() : 0;
+		if ( $start > 0 ) {
+			$parsed_block['attrs']['at'] = $start;
+		}
+		if ( false === $details ) {
+			// A withheld video still plays for whoever may watch it, but shows no title or poster.
+			unset( $parsed_block['attrs']['title'], $parsed_block['attrs']['poster'] );
+			$parsed_block['attrs']['isPrivate'] = true;
+			return $parsed_block;
+		}
 		$parsed_block['attrs']['title'] = $details && ! empty( $details->title ) ? (string) $details->title : get_the_title( $post );
 		if ( $details && ! empty( $details->poster ) ) {
 			$parsed_block['attrs']['poster'] = (string) $details->poster;
 		}
 		return $parsed_block;
+	}
+
+	/**
+	 * The second a video page asks playback to start at ( `&t=72` ), or 0.
+	 *
+	 * @return int
+	 */
+	public static function queried_start() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only playback position, like a share link.
+		return self::is_video_page() && isset( $_GET[ self::START_VAR ] ) && is_string( $_GET[ self::START_VAR ] ) ? absint( $_GET[ self::START_VAR ] ) : 0;
 	}
 
 	/**

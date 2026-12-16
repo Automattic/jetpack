@@ -4,6 +4,7 @@ import getDiff from '../../utils/get-diff.ts';
 import getLabels from '../../utils/labels/get-labels.ts';
 import createLinearIssue from '../../utils/linear/create-linear-issue.ts';
 import sendOpenAiRequest from '../../utils/openai/send-request.ts';
+import escapeMrkdwn from '../../utils/slack/escape-mrkdwn.ts';
 import sendSlackMessage from '../../utils/slack/send-slack-message.ts';
 import type { OctokitClient, PullRequestEvent } from '../../types.ts';
 import type { LinearIssueDetails } from '../../utils/linear/create-linear-issue.ts';
@@ -442,7 +443,7 @@ async function checkIfDocsNeeded(
 		if ( slackProductAmbassadorsChannel && slackToken ) {
 			debug( `check-if-docs-needed: Sending Slack notification for PR #${ number }.` );
 
-			let slackMessage = `This PR was flagged as requiring documentation updates. Please review and update the docs if needed.\n\n*AI reasoning:* ${ reason }`;
+			let slackMessage = `This PR was flagged as requiring documentation updates. Please review and update the docs if needed.\n\n*AI reasoning:* ${ escapeMrkdwn( reason ) }`;
 
 			if ( linearIssue ) {
 				slackMessage += `\n\nA Linear issue was created to track this: *<${ linearIssue.url }|${ linearIssue.identifier }>*`;

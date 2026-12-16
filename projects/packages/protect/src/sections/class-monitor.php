@@ -11,6 +11,7 @@ use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Protect\Dashboard;
 use Automattic\Jetpack\Protect\Dashboard_Section;
+use Automattic\Jetpack\Status;
 use Jetpack_Options;
 use WP_Error;
 use WP_REST_Request;
@@ -59,16 +60,23 @@ class Monitor implements Dashboard_Section {
 	}
 
 	/**
-	 * Whether Monitor can run here and is on, the days of uptime shown, and whether the user can reach WordPress.com.
+	 * Whether Monitor can run here and is on, the days of uptime shown, whether the site and the user can reach WordPress.com,
+	 * whether the site is in offline mode, and the email address of their WordPress.com account, where their alerts go (null when unknown).
 	 *
 	 * @return array
 	 */
 	public function get_state() {
+		$manager        = new Connection_Manager();
+		$user_connected = $manager->is_user_connected();
+		$wpcom_user     = $user_connected ? $manager->get_connected_user_data() : false;
 		return array_merge(
 			Dashboard::get_module_state( 'monitor' ),
 			array(
 				'uptimeDays'    => self::UPTIME_DAYS,
-				'userConnected' => ( new Connection_Manager() )->is_user_connected(),
+				'siteConnected' => $manager->is_connected(),
+				'offlineMode'   => ( new Status() )->is_offline_mode(),
+				'userConnected' => $user_connected,
+				'alertEmail'    => is_array( $wpcom_user ) && is_email( $wpcom_user['email'] ?? '' ) ? $wpcom_user['email'] : null,
 			)
 		);
 	}

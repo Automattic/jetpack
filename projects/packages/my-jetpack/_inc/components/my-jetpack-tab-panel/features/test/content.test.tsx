@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
+import useAnalytics from '../../../../hooks/use-analytics';
 import {
 	ConnectResume,
 	rememberConnectIntent,
@@ -15,7 +16,7 @@ import type { FeatureState } from '../feature-state';
 import type { MoreFeaturesGroup } from '../use-more-features';
 
 const activeStats = {
-	feature: { slug: 'stats', name: 'Stats', description: '', plans: [] },
+	feature: { slug: 'stats', name: 'Stats', description: '', plans: [], groups: [] },
 	status: 'active',
 	control: { kind: 'none' },
 } as unknown as FeatureState;
@@ -37,7 +38,7 @@ let mockMainFeatures: Record< string, unknown > = {
 let mockModules: Record< string, MyJetpackModule > = {};
 let mockModulesLoaded = true;
 let mockModulesFailed = false;
-const mockRecordEvent = jest.fn();
+const mockRecordEvent = jest.mocked( jest.mocked( useAnalytics )().recordEvent );
 jest.mock( '../use-all-jetpack-modules', () => ( {
 	useAllJetpackModules: () => ( {
 		modules: mockModules,
@@ -63,13 +64,6 @@ jest.mock( '../../../module-toggle', () => ( {
 } ) );
 
 let mockIsLoading = false;
-
-// The tab mounts its tracking provider, which would otherwise reach the connection and
-// analytics packages for a test about which layout renders.
-jest.mock( '../../../../hooks/use-analytics', () => ( {
-	__esModule: true,
-	default: () => ( { recordEvent: mockRecordEvent } ),
-} ) );
 
 jest.mock( '../feature-state', () => ( {
 	...jest.requireActual( '../feature-state' ),
@@ -182,6 +176,21 @@ describe( 'FeaturesContent', () => {
 		} finally {
 			window.history.replaceState( {}, '', original );
 		}
+	} );
+
+	it.each( [
+		[ 'Sitemaps, open graph', 'open graph' ],
+		[ 'MCP and Connectors', 'mcp and connectors' ],
+		[ 'MCP and Connectors', 'connectors' ],
+	] )( 'finds a feature with keywords %s by searching for %s', ( keywords, search ) => {
+		mockStates = [
+			{
+				...activeStats,
+				feature: { ...activeStats.feature, search_terms: keywords },
+			} as FeatureState,
+		];
+		renderAt( `/features?search=${ encodeURIComponent( search ) }` );
+		expect( screen.getByText( 'grid card' ) ).toBeInTheDocument();
 	} );
 
 	it.each( [
@@ -335,6 +344,34 @@ describe( 'FeaturesContent', () => {
 			'aria-pressed',
 			'true'
 		);
+	} );
+
+	it( 'reopens on the layout chosen last when the route names none', async () => {
+		const { unmount } = renderAt( '/features' );
+		await userEvent.click( screen.getByRole( 'button', { name: 'List view' } ) );
+		unmount();
+
+		const { unmount: unmountList } = renderAt( '/features' );
+		expect( screen.getByText( 'list rows' ) ).toBeInTheDocument();
+		await userEvent.click( screen.getByRole( 'button', { name: 'Grid view' } ) );
+		unmountList();
+
+		renderAt( '/features' );
+		expect( screen.getByText( 'grid card' ) ).toBeInTheDocument();
+	} );
+
+	it.each( [
+		[ 'list', 'grid', 'grid card' ],
+		[ 'grid', 'list', 'list rows' ],
+	] )( 'lets the route override a remembered %s layout', async ( stored, routed, shown ) => {
+		const { unmount } = renderAt( '/features' );
+		await userEvent.click(
+			screen.getByRole( 'button', { name: stored === 'list' ? 'List view' : 'Grid view' } )
+		);
+		unmount();
+
+		renderAt( `/features?view=${ routed }` );
+		expect( screen.getByText( shown ) ).toBeInTheDocument();
 	} );
 
 	it( 'names the filter that matched nothing and switches back from the empty state', async () => {
@@ -511,6 +548,39 @@ describe( 'FeaturesContent', () => {
 		expect( screen.getByText( 'grid card' ) ).toBeInTheDocument();
 	} );
 
+	it.each( [
+		[ 'a filter', 'hidden', 40, 1 ],
+		[ 'a search', 'hidden', 40, 1 ],
+		[ 'a filter', 'in view', 140, 0 ],
+	] )(
+		'after %s, with the start of the list %s, scrolls to it %d time(s)',
+		async ( trigger, _where, listTop, scrolls ) => {
+			const scrollIntoView = jest.fn();
+			Element.prototype.scrollIntoView = scrollIntoView;
+			// The toolbar is the one holding the search box; the list start is the only other box read.
+			const boxes = jest
+				.spyOn( HTMLElement.prototype, 'getBoundingClientRect' )
+				.mockImplementation( function ( this: HTMLElement ) {
+					// eslint-disable-next-line testing-library/no-node-access -- jsdom has no layout, so boxes are told apart by content.
+					const isToolbar = this.querySelector( 'input[type="search"]' ) !== null;
+					return ( isToolbar ? { top: 0, bottom: 100, height: 100 } : { top: listTop } ) as DOMRect;
+				} );
+			try {
+				renderAt( '/features' );
+				if ( trigger === 'a filter' ) {
+					await userEvent.click( screen.getByRole( 'button', { name: /^Available/ } ) );
+				} else {
+					await userEvent.type( screen.getByRole( 'searchbox', { name: 'Search features' } ), 's' );
+				}
+
+				expect( scrollIntoView ).toHaveBeenCalledTimes( scrolls );
+			} finally {
+				boxes.mockRestore();
+				delete ( Element.prototype as Partial< Element > ).scrollIntoView;
+			}
+		}
+	);
+
 	it( 'opens on the list when the URL asks for it', () => {
 		renderAt( '/features?view=list' );
 
@@ -659,7 +729,7 @@ describe( 'FeaturesContent', () => {
 describe( 'FeaturesContent after connecting the account', () => {
 	const off = ( slug: string, control: FeatureState[ 'control' ], overrides = {} ) =>
 		( {
-			feature: { slug, name: slug, plans: [] },
+			feature: { slug, name: slug, plans: [], groups: [] },
 			status: 'inactive',
 			control,
 			...overrides,
@@ -757,6 +827,23 @@ describe( 'FeaturesContent after connecting the account', () => {
 		expect( requests() ).toEqual( [] );
 	} );
 
+	it.each( [
+		[
+			'turns on an available module that is off',
+			monitor,
+			[ [ 'monitor', true, { reload: false } ] ],
+		],
+		[ 'leaves off a module still waiting for an account', { ...monitor, accountNeeded: true }, [] ],
+	] as const )( "%s after Jetpack's reload, with no account linked", ( _, state, expected ) => {
+		mockConnected = false;
+		mockStates = [ state ] as FeatureState[];
+		const id = rememberConnectIntent( 'monitor', 'reload' );
+
+		renderAt( `/features?connect_intent=${ id }` );
+
+		expect( requests() ).toEqual( expected );
+	} );
+
 	it( 'forgets the click on a return with the flag off, so a reload with it on turns nothing on', () => {
 		mockStates = [ monitor ];
 		const id = rememberConnectIntent( 'monitor' );
@@ -825,6 +912,7 @@ describe( 'FeaturesContent after connecting the account', () => {
 	} );
 
 	it( 'finds a More Features row after loading and never replays the click', () => {
+		mockStates = [];
 		mockIsLoading = true;
 		mockGroups = [ { label: 'Other', states: [ monitor ] } ];
 		const id = rememberConnectIntent( 'monitor' );

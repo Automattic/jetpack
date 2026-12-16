@@ -28,15 +28,35 @@ export { INTERVAL_TYPES, isIntervalType, type IntervalType } from './interval';
 
 export { getDateRangeSpan, type DateRangeSpan, type DateRangeSpanUnit } from './date-range-span';
 
-export { drillDateRange } from './drill-date-range';
+export {
+	bucketStepId,
+	parseDateStepId,
+	type DateStepId,
+	type StepDirection,
+} from './step-date-range';
+export { planDateStep, type DateStep, type DateStepContext } from './plan-date-step';
+
+export { drillDateRange, isDrillableInterval, type DrillableInterval } from './drill-date-range';
 
 export { toBucketStamp, resolveBucketStamp } from './bucket-stamp';
+
+export { isRepeatedHour } from './repeated-hour';
+
+export {
+	clipBucketToRange,
+	getRangeBuckets,
+	type DayRange,
+	type RangeBucket,
+	type RangeBucketPeriod,
+} from './range-buckets';
 
 export { parseSiteDateTime } from './site-datetime';
 
 export { readSiteTimestamp, type SiteTimestamp, type TimestampParts } from './site-timestamp';
 
 export { reportingTimeZone, localTZDate, dateToISOStringWithLocalTZ } from './reporting-time-zone';
+
+export { calendarTimeZone } from './calendar-time-zone';
 
 export {
 	formatDatePartWithTime,
@@ -62,6 +82,7 @@ export {
 	PRESET_YEAR_TO_DATE,
 	PRESET_LAST_12_MONTHS,
 	PRESET_LAST_YEAR,
+	PRESET_LAST_3_YEARS,
 	PRESET_CUSTOM,
 	PRESET_ALL_TIME,
 	MENU_SURFACE_PRESETS,

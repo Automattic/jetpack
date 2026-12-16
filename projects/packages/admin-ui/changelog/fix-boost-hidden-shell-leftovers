@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: Document waiting on page-shown for a listener added while another dashboard mounts.
+
+

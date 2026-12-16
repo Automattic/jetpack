@@ -1,8 +1,15 @@
 /* eslint-disable react/jsx-no-bind */
 
-import { TextControl, TextareaControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
-import { Button, ButtonLink, Link, Stack, Text } from '@wordpress/ui';
+import {
+	Button,
+	ButtonLink,
+	InputControl,
+	Link,
+	Stack,
+	Text,
+	TextareaControl,
+} from '@wordpress/ui';
 import ProfileUrlList, { hasProfileUrlErrors } from './profile-url-list';
 import styles from './style.module.scss';
 import type { AuthorProfileForm } from '../../../data/use-author-profile';
@@ -13,6 +20,7 @@ const saveLabel = __( 'Save', 'jetpack-seo' );
 interface Props {
 	/** The author-profile form controller, owned by the Author profile card. */
 	form: AuthorProfileForm;
+	disabled?: boolean;
 }
 
 /**
@@ -25,11 +33,12 @@ interface Props {
  * controller (so the header status and this form share one state) and passes it
  * in via `form`.
  *
- * @param props      - Component props.
- * @param props.form - The author-profile form controller from the card.
+ * @param props          - Component props.
+ * @param props.form     - The author-profile form controller from the card.
+ * @param props.disabled - Whether editing is disabled.
  * @return The Author profile form.
  */
-const AuthorProfileSection: FC< Props > = ( { form } ) => {
+const AuthorProfileSection: FC< Props > = ( { form, disabled = false } ) => {
 	const {
 		profile,
 		avatarUrl,
@@ -42,7 +51,7 @@ const AuthorProfileSection: FC< Props > = ( { form } ) => {
 		save,
 	} = form;
 	const { name, description, url, jobTitle, sameAs } = profile;
-	const disabled = isLoading || isSaving || hasLoadError;
+	const controlsDisabled = disabled || isLoading || isSaving || hasLoadError;
 	const accountOwned = '' !== accountProfileUrl;
 	const hasNameError = ! accountOwned && ! isLoading && ! hasLoadError && '' === name.trim();
 	const hasProfileErrors = hasProfileUrlErrors( sameAs );
@@ -114,34 +123,29 @@ const AuthorProfileSection: FC< Props > = ( { form } ) => {
 				</div>
 			) : (
 				<>
-					<TextControl
+					<InputControl
 						label={ __( 'Name', 'jetpack-seo' ) }
 						value={ name }
-						onChange={ next => setProfileField( { name: next } ) }
-						disabled={ disabled }
-						help={ hasNameError ? __( 'Name is required.', 'jetpack-seo' ) : undefined }
+						onValueChange={ next => setProfileField( { name: next } ) }
+						disabled={ controlsDisabled }
+						description={ hasNameError ? __( 'Name is required.', 'jetpack-seo' ) : undefined }
 						aria-invalid={ hasNameError }
-						__next40pxDefaultSize
-						__nextHasNoMarginBottom
 					/>
 
 					<TextareaControl
 						label={ __( 'Bio', 'jetpack-seo' ) }
 						value={ description }
-						onChange={ next => setProfileField( { description: next } ) }
+						onValueChange={ next => setProfileField( { description: next } ) }
 						rows={ 3 }
-						disabled={ disabled }
-						__nextHasNoMarginBottom
+						disabled={ controlsDisabled }
 					/>
 
-					<TextControl
+					<InputControl
 						label={ __( 'Website', 'jetpack-seo' ) }
 						type="url"
 						value={ url }
-						onChange={ next => setProfileField( { url: next } ) }
-						disabled={ disabled }
-						__next40pxDefaultSize
-						__nextHasNoMarginBottom
+						onValueChange={ next => setProfileField( { url: next } ) }
+						disabled={ controlsDisabled }
 					/>
 
 					<Stack direction="column" gap="sm">
@@ -153,13 +157,11 @@ const AuthorProfileSection: FC< Props > = ( { form } ) => {
 				</>
 			) }
 
-			<TextControl
+			<InputControl
 				label={ __( 'Job title', 'jetpack-seo' ) }
 				value={ jobTitle }
-				onChange={ next => setProfileField( { jobTitle: next } ) }
-				disabled={ disabled }
-				__next40pxDefaultSize
-				__nextHasNoMarginBottom
+				onValueChange={ next => setProfileField( { jobTitle: next } ) }
+				disabled={ controlsDisabled }
 			/>
 
 			<ProfileUrlList
@@ -167,13 +169,13 @@ const AuthorProfileSection: FC< Props > = ( { form } ) => {
 				help={ __( 'Links to your public profiles — Facebook, X, LinkedIn.', 'jetpack-seo' ) }
 				urls={ sameAs }
 				onChange={ next => setProfileField( { sameAs: next } ) }
-				disabled={ disabled }
+				disabled={ controlsDisabled }
 			/>
 
 			<Stack direction="row" justify="flex-end">
 				<Button
 					onClick={ save }
-					disabled={ disabled || ! isDirty || hasNameError || hasProfileErrors }
+					disabled={ controlsDisabled || ! isDirty || hasNameError || hasProfileErrors }
 					aria-label={ __( 'Save author profile', 'jetpack-seo' ) }
 				>
 					{ saveLabel }

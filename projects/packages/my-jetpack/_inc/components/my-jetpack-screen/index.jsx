@@ -1,14 +1,14 @@
 /*
  * External dependencies
  */
-import { ActionButton, AdminPage } from '@automattic/jetpack-components';
+import { AdminPage } from '@automattic/jetpack-components';
 import JitmSlot from '@automattic/jetpack-components/jitm-slot';
 import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { __ } from '@wordpress/i18n';
 import { Notice } from '@wordpress/ui';
 import clsx from 'clsx';
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router';
+import { useContext, useEffect } from 'react';
+import { useLocation, useParams } from 'react-router';
 /*
  * Internal dependencies
  */
@@ -25,6 +25,7 @@ import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import useNotificationWatcher from '../../hooks/use-notification-watcher';
 import { useQueryParameter } from '../../hooks/use-query-parameter';
 import { useReplayPendingNotice } from '../../utils/pending-notice';
+import { toRouteHref } from '../../utils/route-href';
 import EvaluationRecommendations from '../evaluation-recommendations';
 import { getHeaderControls } from '../header-controls';
 import IDCModal from '../idc-modal';
@@ -33,6 +34,7 @@ import { getModulesManagementUrl, resolveMyJetpackSection } from '../my-jetpack-
 import OnboardingTour from '../onboarding-tour';
 import buildOptionalMenuItems from './build-optional-menu-items';
 import styles from './styles.module.scss';
+import usePageView from './use-page-view';
 
 // Named export for testability: it has its own mount effect (Tracks view event) worth
 // covering without mounting the whole screen.
@@ -47,11 +49,29 @@ export const GlobalNotice = ( { message, title, options } ) => {
 		} );
 	}, [ options.id, recordEvent, options?.tracksArgs ] );
 
-	const actionButtons = options.actions?.map( action => {
-		return (
-			<ActionButton key={ action.key || action.label } customClass={ styles.cta } { ...action } />
-		);
-	} );
+	const actionButtons = options.actions?.map( action =>
+		action.isExternalLink ? (
+			<Notice.ActionLink
+				key={ action.key || action.label }
+				href={ action.url }
+				openInNewTab
+				onClick={ action.onClick }
+			>
+				{ action.label }
+			</Notice.ActionLink>
+		) : (
+			<Notice.ActionButton
+				key={ action.key || action.label }
+				variant={ action.variant === 'secondary' ? 'outline' : 'solid' }
+				onClick={ action.onClick }
+				disabled={ action.isDisabled }
+				loading={ action.isLoading }
+				loadingAnnouncement={ action.loadingText }
+			>
+				{ action.label }
+			</Notice.ActionButton>
+		)
+	);
 
 	// Watchers pass `hideCloseButton: false` plus `onClose` to override this default.
 	const hideCloseButton = options.hideCloseButton ?? true;
@@ -109,60 +129,48 @@ export default function MyJetpackScreen() {
 	const updateHistoricallyActiveModules = useUpdateHistoricallyActiveModules();
 
 	useEffect( () => {
-		updateHistoricallyActiveModules();
+		if ( getMyJetpackWindowInitialState( 'lifecycleStats' )?.historicallyActiveModulesRefreshDue ) {
+			updateHistoricallyActiveModules();
+		}
 	}, [ updateHistoricallyActiveModules ] );
 
 	const isNewUser = useIsJetpackUserNew();
 
 	const { recordEvent } = useAnalytics();
-	const [ reloading, setReloading ] = useState( false );
 	const params = useParams();
-	const previousTabRef = useRef( null );
+	const routeLocation = useLocation();
 
-	// useLayoutEffect gets called before useEffect.
-	// We are using it here to ensure the `page_view` event gets triggered first.
 	// Determine current tab
 	const currentTab = resolveMyJetpackSection( params.section );
 
-	useLayoutEffect( () => {
-		let customTracksData = {};
-
-		if ( ! isRedBubbleAlertsError && Object.keys( redBubbleAlerts )?.length ) {
-			customTracksData = {
-				red_bubble_alerts: Object.keys( redBubbleAlerts ).join( ',' ),
-			};
-		}
-
-		if ( ! isRedBubbleAlertsLoading ) {
-			recordEvent( 'jetpack_myjetpack_page_view', {
-				...customTracksData,
-				tab_name: currentTab,
-				previous_tab: previousTabRef.current,
-			} );
-
-			// Update previous tab for next navigation
-			previousTabRef.current = currentTab;
-		}
-	}, [
-		recordEvent,
+	usePageView( currentTab, {
 		redBubbleAlerts,
-		isRedBubbleAlertsError,
 		isRedBubbleAlertsLoading,
-		currentTab,
-	] );
+		isRedBubbleAlertsError,
+	} );
 
-	if ( window.location.hash.includes( '?reload=true' ) ) {
-		// Clears the query string and reloads the page.
-		window.history.replaceState( null, '', window.location.href.replace( '?reload=true', '' ) );
-		window.location.reload();
+	const { pathname: routePath, search: routeSearch } = routeLocation;
+	const shouldReload = new URLSearchParams( routeSearch ).get( 'reload' ) === 'true';
 
-		setReloading( true );
-	}
+	useEffect( () => {
+		if ( shouldReload ) {
+			// Clears the flag from the route and reloads the page.
+			const routeParams = new URLSearchParams( routeSearch );
+			routeParams.delete( 'reload' );
+			const url = new URL( window.location.href );
+			url.searchParams.set(
+				'p',
+				toRouteHref( { pathname: routePath, search: routeParams.toString() } )
+			);
+			window.history.replaceState( null, '', url );
+			window.location.reload();
+		}
+	}, [ shouldReload, routePath, routeSearch ] );
 
 	// show welcome tour if user is redirected from the onboarding flow
 	const isRedirectingFromOnboarding = useQueryParameter( 'from' ) === 'jetpack-onboarding';
 
-	if ( reloading ) {
+	if ( shouldReload ) {
 		return null;
 	}
 
@@ -188,6 +196,7 @@ export default function MyJetpackScreen() {
 			title="Jetpack"
 			globalControls={ getHeaderControls() }
 			optionalMenuItems={ optionalMenuItems }
+			showFooterFeaturesLink={ false }
 			className={ styles[ 'my-jetpack-screen' ] }
 			showBottomBorder={ false }
 		>

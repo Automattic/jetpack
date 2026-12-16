@@ -16,6 +16,7 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 } ) );
 
 jest.mock( '../src/settings/api', () => ( {
+	fetchCategories: jest.fn().mockResolvedValue( [] ),
 	fetchSettings: jest.fn(),
 	updateSettings: jest.fn(),
 } ) );
@@ -36,7 +37,6 @@ jest.mock( '@wordpress/data', () => ( {
 
 jest.mock( '@wordpress/components', () => ( {
 	Disabled: ( { children } ) => <div>{ children }</div>,
-	Spinner: () => <div role="status" />,
 } ) );
 
 jest.mock( '@wordpress/notices', () => ( {
@@ -114,8 +114,10 @@ jest.mock( '../src/settings/sections', () => ( {
 	},
 } ) );
 
+import analytics from '@automattic/jetpack-analytics';
 import { useConnection } from '@automattic/jetpack-connection';
 import { act, render, screen, waitFor } from '@testing-library/react';
+import { useAdminShellLeaveGuard } from '../_inc/hooks/use-admin-shell-leave-guard';
 import { NewsletterSettingsApp } from '../src/settings';
 import { fetchSettings, updateSettings } from '../src/settings/api';
 import {
@@ -377,8 +379,34 @@ describe( 'NewsletterSettingsApp', () => {
 			expect( leavePage() ).toBe( true );
 		} );
 
+		it.each( [
+			[ 'leaves the page load to the admin shell once the user discarded there', true, false ],
+			[ 'still asks when the admin shell had nothing to ask about', false, true ],
+		] )( '%s, then asks again', async ( _, guardIsDirty, asks ) => {
+			const confirm = jest.spyOn( window, 'confirm' ).mockReturnValue( true );
+			const Guard = () => {
+				useAdminShellLeaveGuard( () => guardIsDirty );
+				return null;
+			};
+			render( <Guard /> );
+			await stageSubscribeModalChange();
+
+			window.dispatchEvent(
+				new CustomEvent( 'jetpack-admin-shell:before-leave', {
+					detail: { page: 'jetpack-newsletter' },
+					cancelable: true,
+				} )
+			);
+			expect( leavePage() ).toBe( asks );
+
+			await act( () => new Promise( resolve => setTimeout( resolve ) ) );
+			expect( leavePage() ).toBe( true );
+			confirm.mockRestore();
+		} );
+
 		it( 'asks before leaving while the sender name has unsaved changes', async () => {
-			render( <NewsletterSettingsApp /> );
+			const onDirtyChange = jest.fn();
+			render( <NewsletterSettingsBody onDirtyChange={ onDirtyChange } /> );
 			await waitFor( () => expect( senderSettingsProps.current ).not.toBeNull() );
 
 			await act( async () => {
@@ -388,6 +416,7 @@ describe( 'NewsletterSettingsApp', () => {
 			} );
 			await waitFor( () => expect( senderSettingsProps.current.hasChanges ).toBe( true ) );
 
+			expect( onDirtyChange ).toHaveBeenLastCalledWith( true );
 			expect( leavePage() ).toBe( true );
 		} );
 
@@ -598,6 +627,72 @@ describe( 'NewsletterSettingsApp', () => {
 				} );
 			} );
 		} );
+	} );
+
+	it( "saves the section's staged changes along with a form's rules", async () => {
+		updateSettings.mockResolvedValue( {} );
+		render( <NewsletterSettingsBody isModernized /> );
+
+		await waitFor( () => expect( subscriptionsProps.current ).not.toBeNull() );
+		act( () => subscriptionsProps.current.onChange( { sm_enabled: true } ) );
+		await waitFor( () => expect( subscriptionsProps.current.hasChanges ).toBe( true ) );
+		const rules = { jetpack_subscribe_modal_rules: { delay: 30, scroll: null } };
+		act( () => subscriptionsProps.current.onSaveRules( rules ) );
+
+		await waitFor( () => expect( subscriptionsProps.current.hasChanges ).toBe( false ) );
+		expect( updateSettings ).toHaveBeenCalledWith( { sm_enabled: true, ...rules } );
+	} );
+
+	it( "records each saved form's rules, without term IDs", async () => {
+		updateSettings.mockResolvedValue( {} );
+		render( <NewsletterSettingsBody isModernized /> );
+
+		await waitFor( () => expect( subscriptionsProps.current ).not.toBeNull() );
+		act( () =>
+			subscriptionsProps.current.onSaveRules( {
+				jetpack_subscribe_overlay_rules: { delay: 30, scroll: null, dismiss_wait: 'week' },
+				jetpack_subscribe_modal_rules: {
+					delay: 60,
+					scroll: 50,
+					dismiss_wait: 'day',
+					terms: [ { taxonomy: 'post_tag', mode: 'exclude', ids: [ 5 ] } ],
+				},
+				jetpack_subscribe_floating_button_rules: {
+					terms: [
+						{ taxonomy: 'category', mode: 'include', ids: [ 4, 7 ] },
+						{ taxonomy: 'genre', mode: 'exclude', ids: [ 9 ] },
+						{ taxonomy: 'post_tag', mode: 'include', ids: [] },
+					],
+				},
+			} )
+		);
+
+		await waitFor( () => expect( analytics.tracks.recordEvent ).toHaveBeenCalledTimes( 3 ) );
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_newsletter_form_rules_save',
+			{ site_type: 'jetpack', form: 'overlay', delay: 30, scroll: 'off', dismiss_wait: 'week' }
+		);
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_newsletter_form_rules_save',
+			{
+				site_type: 'jetpack',
+				form: 'modal',
+				delay: 60,
+				scroll: 50,
+				dismiss_wait: 'day',
+				terms_count: 1,
+				taxonomies: 'post_tag:exclude',
+			}
+		);
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_newsletter_form_rules_save',
+			{
+				site_type: 'jetpack',
+				form: 'floating_button',
+				terms_count: 2,
+				taxonomies: 'category:include,genre:exclude',
+			}
+		);
 	} );
 
 	describe( 'EmailSenderSettingsSection wiring', () => {

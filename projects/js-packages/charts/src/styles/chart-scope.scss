@@ -50,6 +50,8 @@
 	--a8c-charts-color-trend-up: var(--wpds-color-foreground-content-success-weak);
 	--a8c-charts-color-trend-down: var(--wpds-color-foreground-content-error-weak);
 	--a8c-charts-color-trend-neutral: var(--wpds-color-foreground-content-neutral-weak);
+	// A stacked bar chart's comparison total, toned at runtime to 3:1.
+	--a8c-charts-color-comparison: var(--wpds-color-foreground-content-neutral-weak);
 	--a8c-charts-color-background: var(--wpds-color-background-surface-neutral-strong);
 	// Surfaces floating over the chart — the annotation label, the zoom-reset
 	// control. Same WPDS token as --a8c-charts-color-background but
@@ -87,6 +89,7 @@
 
 	--a8c-charts-dimension-leaderboard-row-gap: var(--wpds-dimension-gap-md);
 	--a8c-charts-dimension-leaderboard-column-gap: var(--wpds-dimension-gap-xs);
+	--a8c-charts-dimension-leaderboard-label-inset: var(--wpds-dimension-padding-sm);
 	--a8c-charts-dimension-legend-column-gap: var(--wpds-dimension-gap-lg);
 	--a8c-charts-dimension-legend-row-gap: var(--wpds-dimension-gap-sm);
 }

@@ -1,7 +1,6 @@
-/* eslint-disable jest-dom/prefer-in-document -- The legacy Boost Jest project does not load jest-dom. */
 /* eslint-disable testing-library/prefer-user-event -- This project does not provide user-event. */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { LEGACY_ROOT_ID, MODERN_ROOT_ID } from '$lib/modern/mode';
+import { MODERN_ROOT_ID } from '$lib/modern/mode';
 import { usePremiumFeatures } from '$lib/stores/premium-features';
 import { getUpgradeURL } from '$lib/stores/connection';
 import { useGettingStarted } from '$lib/stores/getting-started';
@@ -25,7 +24,7 @@ jest.mock( '$lib/stores/getting-started', () => ( {
 	useGettingStarted: jest.fn(),
 } ) );
 jest.mock( '$lib/navigation/navigation-context', () => ( {
-	useBoostNavigation: () => ( { returnToSettings: jest.fn() } ),
+	useBoostNavigation: () => ( { returnToSettings: mockReturnToSettings } ),
 } ) );
 jest.mock( '$features/module/lib/stores', () => ( {
 	useSingleModuleState: () => [ false, jest.fn() ],
@@ -36,11 +35,14 @@ jest.mock( '../../../../../../_inc/overview/lib/upgrade-bridge', () => ( {
 	upgradeHref: '#shared-boost-upgrade',
 } ) );
 
+const BOOST_GETTING_STARTED = '/wp-admin/admin.php?page=jetpack-boost#/getting-started';
 const mockMarkGettingStartedComplete = jest.fn();
+const mockCancelReturn = jest.fn();
+const mockReturnToSettings = jest.fn( () => mockCancelReturn );
 
 beforeEach( () => {
 	jest.clearAllMocks();
-	window.history.replaceState( null, '', '/wp-admin/admin.php?page=my-jetpack' );
+	window.history.replaceState( null, '', BOOST_GETTING_STARTED );
 	jest.mocked( useGettingStarted ).mockReturnValue( {
 		shouldGetStarted: true,
 		markGettingStartedComplete: mockMarkGettingStartedComplete,
@@ -58,7 +60,6 @@ function renderFreeSite(
 				domain: 'example.com',
 				online: true,
 				myJetpack: true,
-				addLicense: true,
 				host: 'other',
 				...siteOverrides,
 			},
@@ -70,31 +71,6 @@ function renderFreeSite(
 }
 
 test.each( [
-	{ rootId: MODERN_ROOT_ID, features: [], links: 0 },
-	{ rootId: LEGACY_ROOT_ID, features: [], links: 1 },
-] )(
-	'leaves license redemption on the modern upgrade page and preserves the legacy header (%o)',
-	( { rootId, features, links } ) => {
-		renderFreeSite( rootId, { host: 'unknown' }, features );
-
-		expect( screen.getByRole( 'button', { name: 'Get Boost' } ) ).toBeTruthy();
-		const found = screen.queryAllByRole( 'link', { name: 'Use license key' } );
-		expect( found ).toHaveLength( links );
-		expect( found[ 0 ]?.getAttribute( 'href' ) ).toBe(
-			links ? 'admin.php?page=my-jetpack#/add-license' : undefined
-		);
-	}
-);
-
-test.each( [
-	{ rootId: LEGACY_ROOT_ID, myJetpack: false, addLicense: true },
-	{ rootId: LEGACY_ROOT_ID, myJetpack: true, addLicense: false },
-] )( 'hides unavailable license screens (%o)', ( { rootId, myJetpack, addLicense } ) => {
-	renderFreeSite( rootId, { myJetpack, addLicense, host: 'unknown' } );
-	expect( screen.queryByRole( 'link', { name: 'Use license key' } ) ).toBeNull();
-} );
-
-test.each( [
 	{
 		rootId: MODERN_ROOT_ID,
 		myJetpack: true,
@@ -103,11 +79,6 @@ test.each( [
 	{
 		rootId: MODERN_ROOT_ID,
 		myJetpack: false,
-		destination: '#checkout',
-	},
-	{
-		rootId: LEGACY_ROOT_ID,
-		myJetpack: true,
 		destination: '#checkout',
 	},
 ] )(
@@ -139,3 +110,48 @@ test( 'keeps the modern premium selection tracking event and properties', async 
 	);
 	expect( recordBoostEvent ).toHaveBeenCalledTimes( 1 );
 } );
+
+test( 'returns to Settings from Getting Started, and cancels a return still waiting on unmount', async () => {
+	const view = renderFreeSite( MODERN_ROOT_ID, {}, [ 'cloud-css' ] );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Get Boost' } ) );
+	await waitFor( () => expect( mockMarkGettingStartedComplete ).toHaveBeenCalled() );
+	jest.mocked( useGettingStarted ).mockReturnValue( {
+		shouldGetStarted: false,
+		markGettingStartedComplete: mockMarkGettingStartedComplete,
+	} );
+	view.rerender( <GettingStarted /> );
+	expect( mockReturnToSettings ).toHaveBeenCalledWith( { replace: true, from: 'getting-started' } );
+
+	view.unmount();
+
+	expect( mockCancelReturn ).toHaveBeenCalledTimes( 1 );
+} );
+
+test.each( [
+	{ backOn: BOOST_GETTING_STARTED, hash: '#checkout' },
+	{ backOn: '/wp-admin/admin.php?page=jetpack-boost#/cache-debug-log', hash: '#/cache-debug-log' },
+] )(
+	"waits for Boost's page before opening checkout from another dashboard (%o)",
+	async ( { backOn, hash } ) => {
+		const view = renderFreeSite( MODERN_ROOT_ID, { myJetpack: false } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Get Boost' } ) );
+		await waitFor( () => expect( mockMarkGettingStartedComplete ).toHaveBeenCalled() );
+		window.history.pushState( null, '', '/wp-admin/admin.php?page=jetpack-social' );
+		jest.mocked( useGettingStarted ).mockReturnValue( {
+			shouldGetStarted: false,
+			markGettingStartedComplete: mockMarkGettingStartedComplete,
+		} );
+		view.rerender( <GettingStarted /> );
+		expect( window.location.search ).toBe( '?page=jetpack-social' );
+		expect( window.location.hash ).toBe( '' );
+
+		window.history.pushState( null, '', backOn );
+		window.dispatchEvent(
+			new CustomEvent( 'jetpack-admin-shell:page-shown', { detail: { page: 'jetpack-boost' } } )
+		);
+
+		expect( window.location.search ).toBe( '?page=jetpack-boost' );
+		expect( window.location.hash ).toBe( hash );
+		view.unmount();
+	}
+);

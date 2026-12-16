@@ -13,6 +13,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\DataProvider;
 
+require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-themes/wpcom-themes.php';
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-themes/wpcom-themes-tab.php';
 
 /**
@@ -125,10 +126,15 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 		Constants::clear_constants();
 		// Host memoizes is_woa_site past clear_constants().
 		Cache::clear();
-		wp_deregister_script( 'wpcom-themes-tab' );
+		// Deregistering leaves a handle in the queue, which wp_script_is( 'enqueued' ) reads.
+		foreach ( array( 'wpcom-themes-tab', 'wpcom-themes-banner' ) as $handle ) {
+			wp_dequeue_script( $handle );
+			wp_deregister_script( $handle );
+		}
 
-		// The shared reader caches in the object cache.
+		// The shared reader caches in the object cache, and remembers failures for the request.
 		wp_cache_flush();
+		\WPCom_Themes_Cache::forget_failures();
 
 		unset( $GLOBALS['wpcom_get_site_purchases_test_value'] );
 		if ( $this->mocking ) {
@@ -152,6 +158,16 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Turn the flag off on a host that would otherwise show the tab.
+	 *
+	 * @return void
+	 */
+	private function disable_tab() {
+		$this->pretend_atomic();
+		add_filter( self::FLAG_FILTER, '__return_false' );
+	}
+
+	/**
 	 * Make is_woa_site() true, which the tab requires.
 	 *
 	 * @return void
@@ -161,6 +177,16 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 		Constants::set_constant( 'ATOMIC_CLIENT_ID', 456 );
 		Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', 'wpcomsh.php' );
 		// Host memoizes the answer, so a cached one from another test would stick.
+		Cache::clear();
+	}
+
+	/**
+	 * Make the site a Simple one.
+	 *
+	 * @return void
+	 */
+	private function pretend_simple() {
+		Constants::set_constant( 'IS_WPCOM', true );
 		Cache::clear();
 	}
 
@@ -361,6 +387,63 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Core's Feature Filter, applied on the tab, narrows the tab's catalog as WordPress.org would.
+	 *
+	 * @param string[] $tags   Tags checked in the filter drawer.
+	 * @param string[] $listed Slugs the tab lists.
+	 * @dataProvider provide_feature_filters
+	 */
+	#[DataProvider( 'provide_feature_filters' )]
+	public function test_the_feature_filter_lists_themes_with_every_tag( array $tags, array $listed ) {
+		$this->enable_tab();
+		$this->answer_with_themes(
+			array(
+				array_merge(
+					self::THEME,
+					array(
+						'id'         => 'cafe',
+						'taxonomies' => array(
+							'theme_subject' => array( array( 'slug' => 'restaurant' ) ),
+							'theme_feature' => array( array( 'slug' => 'one-column' ) ),
+						),
+					)
+				),
+				array_merge(
+					self::THEME,
+					array(
+						'id'         => 'diary',
+						'taxonomies' => array( 'theme_feature' => array( array( 'slug' => 'one-column' ) ) ),
+					)
+				),
+				array_merge( self::THEME, array( 'id' => 'plain' ) ),
+			)
+		);
+
+		$result = $this->query(
+			array(
+				'browse' => WPCOM_THEMES_TAB,
+				'tag'    => $tags,
+			)
+		);
+
+		$this->assertSame( $listed, array_column( $result->themes, 'slug' ) );
+		$this->assertSame( count( $listed ), $result->info['results'] );
+	}
+
+	/**
+	 * Feature filters, and what each leaves on the tab.
+	 *
+	 * @return array<string, array>
+	 */
+	public static function provide_feature_filters(): array {
+		return array(
+			'one tag'                                   => array( array( 'one-column' ), array( 'cafe', 'diary' ) ),
+			'every tag, not any of them'                => array( array( 'one-column', 'food-and-drink' ), array( 'cafe' ) ),
+			'a subject named as WordPress.org names it' => array( array( 'food-and-drink' ), array( 'cafe' ) ),
+		);
+	}
+
+	/**
 	 * A second view within the cache window does not call WordPress.com again.
 	 */
 	public function test_caches_the_catalog() {
@@ -381,7 +464,8 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 		$this->enable_tab();
 		$this->answer_wpcom_with( 500, '{}' );
 
-		$first  = $this->query( array( 'browse' => WPCOM_THEMES_TAB ) );
+		$first = $this->query( array( 'browse' => WPCOM_THEMES_TAB ) );
+		\WPCom_Themes_Cache::forget_failures();
 		$second = $this->query( array( 'browse' => WPCOM_THEMES_TAB ) );
 
 		$this->assertSame( array(), $first->themes );
@@ -410,6 +494,40 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * A partner's demo is linked to as it is, with the screenshot the preview shows in its place.
+	 *
+	 * @dataProvider provide_partner_screenshots
+	 *
+	 * @param array  $screenshots The theme's `screenshots` field, if it has one.
+	 * @param string $expected    The screenshot the preview should show.
+	 */
+	#[DataProvider( 'provide_partner_screenshots' )]
+	public function test_a_partner_demo_is_linked_rather_than_framed( array $screenshots, string $expected ) {
+		$this->enable_tab();
+		$this->answer_with_theme( array_merge( self::THEME, array( 'theme_type' => 'managed-external' ), $screenshots ) );
+
+		$theme = $this->query( array( 'theme' => 'organic-stax' ) )->themes[0];
+
+		$this->assertTrue( $theme->is_externally_managed );
+		$this->assertSame( self::THEME['demo_uri'], $theme->preview_url );
+		$this->assertSame( $expected, $theme->preview_screenshot_url );
+	}
+
+	/**
+	 * The theme endpoint carries a full-length screenshot, but the catalog does not.
+	 *
+	 * @return array
+	 */
+	public static function provide_partner_screenshots() {
+		$full = 'https://i0.wp.com/theme.wordpress.com/wp-content/uploads/2023/02/stax-screenshot.png?ssl=1';
+
+		return array(
+			'full-length screenshot' => array( array( 'screenshots' => array( $full ) ), $full ),
+			'card screenshot'        => array( array(), self::THEME['screenshot'] ),
+		);
+	}
+
+	/**
 	 * A preview link for a theme WordPress.com does not have is left to WordPress.org.
 	 */
 	public function test_leaves_other_preview_links_to_core() {
@@ -428,6 +546,7 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertFalse( $this->query( array( 'browse' => 'popular' ) ) );
 		$this->assertFalse( $this->query( array( 'search' => 'blog' ) ) );
+		$this->assertFalse( $this->query( array( 'tag' => array( 'blog' ) ) ) );
 		$this->assertFalse( wpcom_themes_tab_serve_themes_api( false, 'theme_information', (object) array( 'slug' => 'organic-stax' ) ) );
 		$this->assertSame( array(), $this->requests );
 	}
@@ -436,6 +555,7 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	 * With the flag off, neither the tab nor its results appear, and nothing is fetched.
 	 */
 	public function test_does_nothing_when_flag_is_off() {
+		$this->disable_tab();
 		$this->answer_with_themes( array( self::THEME ), 1 );
 
 		$this->assertFalse( $this->query( array( 'browse' => WPCOM_THEMES_TAB ) ) );
@@ -467,6 +587,38 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * The theme showcase banner shows only while the tab is off.
+	 *
+	 * @dataProvider provide_banner_cases
+	 *
+	 * @param bool $tab_on Whether the tab is enabled.
+	 * @param bool $banner Whether the banner is expected.
+	 */
+	#[DataProvider( 'provide_banner_cases' )]
+	public function test_banner_shows_only_without_the_tab( bool $tab_on, bool $banner ) {
+		update_option( 'wpcom_admin_interface', 'wp-admin' );
+		if ( $tab_on ) {
+			$this->enable_tab();
+		}
+
+		wpcom_themes_show_banner();
+
+		$this->assertSame( $banner, wp_script_is( 'wpcom-themes-banner', 'enqueued' ) );
+	}
+
+	/**
+	 * Data provider for test_banner_shows_only_without_the_tab.
+	 *
+	 * @return array
+	 */
+	public static function provide_banner_cases() {
+		return array(
+			'tab off' => array( false, true ),
+			'tab on'  => array( true, false ),
+		);
+	}
+
+	/**
 	 * A bare Add Themes request lands on this tab, which core would otherwise route to Popular.
 	 */
 	public function test_bare_request_defaults_to_the_tab() {
@@ -492,16 +644,41 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	 * With the flag off the screen keeps core's own default view.
 	 */
 	public function test_no_default_view_when_flag_is_off() {
+		$this->disable_tab();
+
 		$this->assertFalse( wpcom_themes_tab_is_default_view( array() ) );
 	}
 
 	/**
-	 * The tab is Atomic only, so the flag alone does not turn it on elsewhere.
+	 * The flag turns the tab on only where WordPress.com hosts the site.
+	 *
+	 * @param string $host    `self-hosted`, `atomic` or `simple`.
+	 * @param bool   $enabled Whether the tab should show.
+	 * @dataProvider provide_hosts
 	 */
-	public function test_flag_alone_does_not_enable_the_tab_off_atomic() {
+	#[DataProvider( 'provide_hosts' )]
+	public function test_the_flag_enables_the_tab_on_wpcom_hosts_only( string $host, bool $enabled ) {
+		if ( 'atomic' === $host ) {
+			$this->pretend_atomic();
+		} elseif ( 'simple' === $host ) {
+			$this->pretend_simple();
+		}
 		add_filter( self::FLAG_FILTER, '__return_true' );
 
-		$this->assertFalse( wpcom_themes_tab_enabled() );
+		$this->assertSame( $enabled, wpcom_themes_tab_enabled() );
+	}
+
+	/**
+	 * Hosts, and whether the flag shows the tab on each.
+	 *
+	 * @return array<string, array{0: string, 1: bool}>
+	 */
+	public static function provide_hosts(): array {
+		return array(
+			'self-hosted' => array( 'self-hosted', false ),
+			'Atomic'      => array( 'atomic', true ),
+			'Simple'      => array( 'simple', true ),
+		);
 	}
 
 	/**
@@ -558,6 +735,7 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 		// The theme lists its monthly product first, and the one to quote is still the yearly one.
 		$this->assertSame( 'theme_stax_yearly', $theme->price_product );
 		$this->assertSame( '', $theme->required_plan );
+		$this->assertFalse( isset( $theme->wpcom_owned ) );
 		$this->assertStringContainsString( 'theme_stax_yearly', $theme->purchase_url );
 		$this->assertStringContainsString(
 			'redirect_to=' . rawurlencode( admin_url( 'theme-install.php?theme=organic-stax' ) ),
@@ -582,15 +760,34 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * A theme the site already subscribes to is core's to install, so it is not sold again.
+	 * Simple sites can't request the store, so wpcom supplies it through the filter instead.
 	 */
-	public function test_a_subscribed_partner_theme_claims_nothing() {
+	public function test_a_partner_theme_is_sold_from_the_supplied_store() {
+		$this->site_has_plan( true );
+		$this->answer_wpcom( array( 'tier=partner' => array( 'body' => self::PARTNER_THEMES ) ) );
+		$supplied = static function () {
+			return self::STORE_PRODUCTS + array( 'personal-bundle' => array( 'product_type' => 'bundle' ) );
+		};
+
+		add_filter( 'wpcom_marketplace_store_products', $supplied );
+		$theme = $this->add_plan_to_partner_theme();
+		remove_filter( 'wpcom_marketplace_store_products', $supplied );
+
+		$this->assertSame( 'theme_stax_yearly', $theme->price_product );
+		$this->assertSame( array(), preg_grep( '#/products#', $this->requests ) );
+	}
+
+	/**
+	 * A theme the site already subscribes to is flagged as owned, so it is not sold again.
+	 */
+	public function test_a_subscribed_partner_theme_is_owned_and_not_sold() {
 		$this->answer_with_partner_prices();
 		// Matched on the billing slug, so the monthly subscription answers for the yearly product.
 		$GLOBALS['wpcom_get_site_purchases_test_value'] = array( (object) array( 'billing_product_slug' => 'theme-stax' ) );
 
 		$theme = $this->add_plan_to_partner_theme();
 
+		$this->assertTrue( $theme->wpcom_owned );
 		$this->assertFalse( isset( $theme->price_product ) );
 		$this->assertFalse( isset( $theme->purchase_url ) );
 	}
@@ -605,6 +802,7 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertFalse( isset( $theme->price_product ) );
 		$this->assertFalse( isset( $theme->purchase_url ) );
+		$this->assertFalse( isset( $theme->wpcom_owned ) );
 	}
 
 	/**
@@ -619,6 +817,23 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertFalse( isset( $theme->price_product ) );
 		$this->assertFalse( isset( $theme->purchase_url ) );
+		$this->assertFalse( isset( $theme->wpcom_owned ) );
+	}
+
+	/**
+	 * A failed lookup is neither owned nor sold, and is not asked again for the rest of the request.
+	 */
+	public function test_a_failed_lookup_is_asked_once_per_request() {
+		$this->answer_wpcom_with( 500, '{}' );
+
+		foreach ( array( 'first', 'second' ) as $card ) {
+			$theme = $this->add_plan_to_partner_theme();
+
+			$this->assertFalse( isset( $theme->wpcom_owned ), "The $card card." );
+			$this->assertFalse( isset( $theme->purchase_url ), "The $card card." );
+		}
+		$this->assertCount( 1, preg_grep( '#tier=partner#', $this->requests ) );
+		$this->assertCount( 1, preg_grep( '#/products#', $this->requests ) );
 	}
 
 	/**
@@ -807,8 +1022,9 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 
 		foreach ( array( 'first', 'second' ) as $call ) {
 			$this->assertNull( wpcom_themes_tab_api()->fetch_wporg_slugs( array( 'theme-1' ) ), "The $call call." );
+			\WPCom_Themes_Cache::forget_failures();
 		}
-		// Two for the first call; the second asks again, which a cached failure would not.
+		// Two for the first call; the second request asks again, which a cached failure would not.
 		$this->assertSame( 3, $count->n );
 	}
 
@@ -949,6 +1165,99 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 			'a term too short'     => array( array( 'search' => 'po' ), true ),
 			'a browse tab'         => array( array( 'browse' => 'popular' ), true ),
 			'the tab switched off' => array( array( 'search' => 'portfolio' ), false ),
+		);
+	}
+
+	/**
+	 * Answers the catalog with a free and a partner theme.
+	 *
+	 * @return object A core tab's result: WordPress.org's copies of both, then a theme only it lists.
+	 */
+	private function answer_with_twins() {
+		$this->answer_with_themes(
+			array(
+				array_merge(
+					self::THEME,
+					array(
+						'id'         => 'twentytwentyfive',
+						'stylesheet' => 'pub/twentytwentyfive',
+						'name'       => 'Twenty Twenty-Five',
+						'theme_tier' => array( 'slug' => 'free' ),
+					)
+				),
+				array_merge(
+					self::THEME,
+					array(
+						'id'         => 'restaurant-block',
+						'theme_tier' => array( 'slug' => 'partner' ),
+					)
+				),
+			)
+		);
+
+		return (object) array(
+			'info'   => array( 'results' => 3 ),
+			'themes' => array(
+				(object) array( 'slug' => 'twentytwentyfive' ),
+				(object) array( 'slug' => 'restaurant-block' ),
+				(object) array( 'slug' => 'from-wporg' ),
+			),
+		);
+	}
+
+	/**
+	 * On Simple, our copy of a shared theme takes the WordPress.org card's place, but not a partner theme's.
+	 */
+	public function test_simple_shows_our_copy_of_a_shared_theme() {
+		$this->pretend_simple();
+		add_filter( self::FLAG_FILTER, '__return_true' );
+		$from_wporg = $this->answer_with_twins();
+		$others     = array_slice( $from_wporg->themes, 1 );
+
+		$result = wpcom_themes_tab_prefer_wpcom_copies( $from_wporg, 'query_themes' );
+
+		$ours = $result->themes[0];
+		$this->assertTrue( $ours->is_wpcom_theme );
+		$this->assertSame( 'twentytwentyfive', $ours->slug );
+		$this->assertSame( 'pub/twentytwentyfive', $ours->wpcom_stylesheet );
+		$this->assertSame( 'Included with plan', $ours->plan_badge );
+		$this->assertFalse( $ours->wpcom_marketplace_tab );
+		$this->assertSame( $others, array_slice( $result->themes, 1 ) );
+		$this->assertSame( 3, $result->info['results'] );
+	}
+
+	/**
+	 * Elsewhere WordPress.org's copy stays, as it does on Atomic.
+	 *
+	 * @param string $host        `atomic` or `simple`.
+	 * @param bool   $tab_enabled Whether the Marketplace tab is on.
+	 * @dataProvider provide_copies_left_alone
+	 */
+	#[DataProvider( 'provide_copies_left_alone' )]
+	public function test_wporg_copies_stay_elsewhere( string $host, bool $tab_enabled ) {
+		if ( 'atomic' === $host ) {
+			$this->pretend_atomic();
+		} else {
+			$this->pretend_simple();
+		}
+		add_filter( self::FLAG_FILTER, $tab_enabled ? '__return_true' : '__return_false' );
+		$from_wporg = $this->answer_with_twins();
+		$themes     = $from_wporg->themes;
+
+		$result = wpcom_themes_tab_prefer_wpcom_copies( $from_wporg, 'query_themes' );
+
+		$this->assertSame( $themes, $result->themes );
+	}
+
+	/**
+	 * Where WordPress.org's copy is left in place.
+	 *
+	 * @return array<string, array{0: string, 1: bool}>
+	 */
+	public static function provide_copies_left_alone(): array {
+		return array(
+			'Atomic'                  => array( 'atomic', true ),
+			'Simple with the tab off' => array( 'simple', false ),
 		);
 	}
 }

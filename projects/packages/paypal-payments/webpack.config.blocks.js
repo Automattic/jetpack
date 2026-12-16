@@ -1,5 +1,5 @@
 /**
- *WARNING: No ES6 modules here. Not transpiled! ****
+ * WARNING: No ES6 modules here. Not transpiled! ****
  */
 
 const path = require( 'path' );
@@ -69,7 +69,8 @@ const sharedWebpackConfig = {
 						options: {
 							postcssOptions: {
 								plugins: [
-									require( '@wordpress/theme/postcss-plugins/postcss-ds-token-fallbacks' ).default,
+									require( '@wordpress/theme-build-tools/postcss-plugins/postcss-ds-token-fallbacks' )
+										.default,
 									require( 'autoprefixer' ),
 								],
 							},

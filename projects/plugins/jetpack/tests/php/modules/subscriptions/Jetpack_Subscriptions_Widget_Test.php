@@ -21,9 +21,20 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 #[CoversClass( Jetpack_Subscriptions_Widget::class )]
 class Jetpack_Subscriptions_Widget_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
-	use Without_WPCOM_Include_Warning;
 
 	const SUBSCRIBER_EMAIL = 'reader@example.org';
+
+	public static function set_up_before_class() {
+		parent::set_up_before_class();
+
+		$file = WP_CONTENT_DIR . '/mu-plugins/email-subscriptions/subscriptions.php';
+		if ( ! is_dir( dirname( $file ) ) ) {
+			mkdir( dirname( $file ), 0777, true );
+		}
+		if ( ! file_exists( $file ) ) {
+			file_put_contents( $file, "<?php\n" );
+		}
+	}
 
 	/**
 	 * @runInSeparateProcess
@@ -47,7 +58,7 @@ class Jetpack_Subscriptions_Widget_Test extends WP_UnitTestCase {
 		// On WordPress.com the check ignores ?subscribe=success, so seeding it must not flip the result.
 		$_GET['subscribe'] = 'success';
 
-		$subscribed = $this->run_without_wpcom_include_warning( array( Jetpack_Subscriptions_Widget::class, 'is_current_user_subscribed' ) );
+		$subscribed = Jetpack_Subscriptions_Widget::is_current_user_subscribed();
 
 		$this->assertSame( $expected, $subscribed );
 	}
@@ -62,6 +73,48 @@ class Jetpack_Subscriptions_Widget_Test extends WP_UnitTestCase {
 			'Reader follower with no email subscription' => array( true, true, true ),
 			'logged-in reader who does not follow'       => array( false, true, false ),
 			'logged out, even after ?subscribe=success'  => array( true, false, false ),
+		);
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 * @dataProvider provide_wpcom_blogsub_states
+	 *
+	 * @param string|null $blogsub        Value for $_GET['blogsub'], or null to leave it unset.
+	 * @param bool        $expects_form   Whether the subscribe form should render.
+	 * @param bool        $expects_notice Whether the inline status notice should render.
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	#[DataProvider( 'provide_wpcom_blogsub_states' )]
+	public function test_wpcom_widget_form_and_notice_by_blogsub( $blogsub, $expects_form, $expects_notice ) {
+		define( 'IS_WPCOM', true );
+		require_once __DIR__ . '/mocks/wpcom-reach-total-for-blog.php';
+		$GLOBALS['current_blog']                         = (object) array( 'blog_id' => get_current_blog_id() );
+		$GLOBALS['wpcom_subs_is_subscribed_mock_return'] = false;
+		if ( null !== $blogsub ) {
+			$_GET['blogsub'] = $blogsub;
+		}
+
+		ob_start();
+		( new Jetpack_Subscriptions_Widget() )->widget( array(), array() );
+		$output = ob_get_clean();
+
+		$this->assertSame( $expects_form, str_contains( $output, '<form' ) );
+		$this->assertSame( $expects_notice, str_contains( $output, 'class="jetpack-sub-notification"' ) );
+	}
+
+	/**
+	 * Data provider for test_wpcom_widget_form_and_notice_by_blogsub.
+	 *
+	 * @return array
+	 */
+	public static function provide_wpcom_blogsub_states() {
+		return array(
+			'no blogsub: form, no notice'        => array( null, true, false ),
+			'confirmed: no form, no notice'      => array( 'confirmed', false, false ),
+			'confirming: inline notice, no form' => array( 'confirming', false, true ),
 		);
 	}
 }

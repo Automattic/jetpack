@@ -6,7 +6,7 @@ import {
 	type GetElementStylesParams,
 	type ElementStyles,
 } from '../../../providers';
-import { formatPercentage } from '../../../utils';
+import { formatDataPointValue } from '../../../utils';
 import type {
 	ComparisonItemLabel,
 	SeriesData,
@@ -15,11 +15,12 @@ import type {
 	LegendShape,
 	SeriesChartLegendConfig,
 } from '../../../types';
+import type { LegendValueDisplay } from '../../../utils';
 import type { BaseLegendItem } from '../types';
 import type { GlyphProps } from '@visx/xychart';
 import type { ReactNode } from 'react';
 
-export type LegendValueDisplay = 'percentage' | 'value' | 'valueDisplay' | 'none';
+export type { LegendValueDisplay };
 
 export interface ChartLegendOptions {
 	withGlyph?: boolean;
@@ -43,6 +44,18 @@ export interface ChartLegendOptions {
 	comparisonSeriesItems?: SeriesChartLegendConfig[ 'comparisonSeriesItems' ];
 	/** Each series' swatch color, by index, in place of its series color. */
 	seriesColors?: string[];
+}
+
+/**
+ * Names the comparison: the `comparisonItem` string, or "Comparison period".
+ *
+ * @param comparisonItem - The legend's `comparisonItem` option.
+ * @return The label.
+ */
+export function getComparisonItemLabel( comparisonItem?: boolean | string ): string {
+	return typeof comparisonItem === 'string' && comparisonItem
+		? comparisonItem
+		: __( 'Comparison period', 'jetpack-charts' );
 }
 
 /**
@@ -80,16 +93,7 @@ function formatPointValue(
 
 	// Handle DataPointPercentageCalculated (pie chart data with calculated percentage)
 	if ( 'percentage' in point ) {
-		switch ( legendValueDisplay ) {
-			case 'percentage':
-				return formatPercentage( point.percentage );
-			case 'value':
-				return formatNumber( point.value );
-			case 'valueDisplay':
-				return point.valueDisplay || formatNumber( point.value );
-			default:
-				return '';
-		}
+		return formatDataPointValue( point, legendValueDisplay );
 	}
 
 	// Handle DataPointDate (time series data)
@@ -449,9 +453,7 @@ export function useChartLegendItems<
 				? buildComparisonLegendItem(
 						seriesData,
 						items,
-						typeof comparisonItem === 'string'
-							? comparisonItem
-							: __( 'Comparison period', 'jetpack-charts' ),
+						getComparisonItemLabel( comparisonItem ),
 						getElementStyles,
 						legendShape
 					)

@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-11
+### Changed
+- PingHub: Require the ID of the post being edited when issuing a token, and check that the user can edit that post. [#55927]
+- Update package dependencies. [#53004] [#53806] [#53869] [#54118] [#54512] [#54703] [#55595] [#55619] [#55621]
+
 ## [0.2.0] - 2026-10-14
 ### Added
 - RTC: add a jetpack_rtc_blocked Tracks event recorded when a client is turned away because the per-room contributor limit was reached. [#49579]
@@ -18,22 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - RTC: Re-enable real-time collaboration by default on WP.com sites. [#49915]
 - RTC: Re-enable RTC by default on WoW sites [#48639]
 - RTC: Skip unnecessary eligibility checks when real-time collaboration is disabled. [#52146]
-- Update package dependencies. [#48106]
-- Update package dependencies. [#48405]
-- Update package dependencies. [#49273]
-- Update package dependencies. [#49631]
-- Update package dependencies. [#49691]
-- Update package dependencies. [#49757]
-- Update package dependencies. [#49831]
-- Update package dependencies. [#50097]
-- Update package dependencies. [#50183]
-- Update package dependencies. [#50529]
-- Update package dependencies. [#50751]
-- Update package dependencies. [#51701]
-- Update package dependencies. [#51802]
-- Update package dependencies. [#52187]
-- Update package dependencies. [#52297]
-- Update package dependencies. [#52999]
+- Update package dependencies. [#48106] [#48405] [#49273] [#49631] [#49691] [#49757] [#49831] [#50097] [#50183] [#50529] [#50751] [#51701] [#51802] [#52187] [#52297] [#52999]
 
 ### Removed
 - Minimum supported PHP version is now 7.4. [#51515]
@@ -64,4 +54,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PingHub: support root/comment entity type so collaborative notes sync in real time over WebSockets [#47833]
 - Skip attachment entities in PingHub provider to avoid excessive WebSocket connections on media-heavy sites [#47917]
 
+[0.2.1]: https://github.com/Automattic/jetpack-rtc/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Automattic/jetpack-rtc/compare/v0.1.0...v0.2.0

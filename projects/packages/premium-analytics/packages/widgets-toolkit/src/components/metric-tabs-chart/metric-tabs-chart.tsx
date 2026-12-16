@@ -2,15 +2,18 @@
  * External dependencies
  */
 import {
+	Badge,
+	Icon,
 	SelectControl,
-	Tabs,
+	Stack,
 	Text,
 	VisuallyHidden,
 	mixHexColors,
 	useBarColors,
 	useGlobalChartsContext,
-	type TickResolution,
 } from '@jetpack-premium-analytics/externals';
+import { lookupWidgetIcon } from '@jetpack-premium-analytics/icons';
+import { CardTabs } from '@jetpack-premium-analytics/ui';
 import { useResizeObserver } from '@wordpress/compose';
 import { __ } from '@wordpress/i18n';
 import clsx from 'clsx';
@@ -22,12 +25,14 @@ import {
 	formatComparisonSeriesLabel,
 	getComparisonPeriodLabel,
 	isEmptyChartData,
+	type BucketResolution,
 	type ChartBaseline,
 } from '../../helpers';
+import { hasSeries } from '../../helpers/metric-tab-has-series';
 import { useSeriesStyles } from '../../hooks';
 import { ComparativeBarChart } from '../chart-comparative-bar';
-import { ComparativeLineChart } from '../chart-comparative-line';
-import { exactFormatOf } from '../chart-tooltip/utils';
+import { ComparativeLineChart, type ComparativeLineChartProps } from '../chart-comparative-line';
+import { ChartEmptyState, type ChartEmptyStateProps } from '../chart-empty-state';
 import { MetricWithComparison } from '../metric-with-comparison';
 import { WidgetRootContext } from '../widget-root/context';
 import styles from './metric-tabs-chart.module.scss';
@@ -44,10 +49,14 @@ import type { ComponentProps, CSSProperties, ReactNode } from 'react';
  */
 const MIN_TAB_WIDTH = 120;
 
-/** Narrowest card (px) before the cards wrap; keep in step with `.tabs` in the stylesheet. */
+/**
+ * Narrowest card (px) before the cards wrap, handed to the list as `--jpa-card-tabs-min-inline-size`.
+ */
 const MIN_CARD_WIDTH = 160;
 
-/** The gap (px) between cards, `--wpds-dimension-gap-sm`. */
+/**
+ * The gap (px) between cards, `--wpds-dimension-gap-sm`.
+ */
 const CARD_GAP = 8;
 
 /**
@@ -56,15 +65,22 @@ const CARD_GAP = 8;
  */
 const CLICK_DRAG_TOLERANCE_PX = 6;
 
+/**
+ * How far a line chart blends the accent toward black for the counterpart's line.
+ */
 const LINE_COUNTERPART_SHADE_BLEND = 0.5;
 
-/** An empty pair whose front bar charts tones as it tones a front metric's. */
+/**
+ * An empty pair whose front bar charts tones as it tones a front metric's.
+ */
 const FRONT_TONE_PROBE = [
 	{ label: 'back', group: 'back', data: [] },
 	{ label: 'front', group: 'front', data: [] },
 ];
 
-/** The previous period's grays when bars overlap. A chart that pairs metrics is light behind and darker in front, and any other chart takes the solid gray. */
+/**
+ * The previous period's grays when bars overlap. A chart that pairs metrics is light behind and darker in front, and any other chart takes the solid gray.
+ */
 const PREVIOUS_PERIOD_GRAYS = {
 	alone: 'var(--wpds-color-stroke-surface-neutral-strong, #8d8d8d)',
 	// No WPDS gray sits between `#dbdbdb` and `#8d8d8d`; this is the darkest that keeps 3:1 against the front gray.
@@ -72,26 +88,104 @@ const PREVIOUS_PERIOD_GRAYS = {
 	front: 'var(--wpds-color-foreground-content-neutral-weak, #707070)',
 };
 
-/** The pointer-event payload both comparative charts report. */
+/**
+ * The pointer-event payload both comparative charts report.
+ */
 type ChartPointerParams = Parameters<
-	NonNullable< ComponentProps< typeof ComparativeLineChart >[ 'onPointerUp' ] >
+	NonNullable< ComparativeLineChartProps[ 'onPointerUp' ] >
 >[ 0 ];
 
-/** The keyboard activation payload both comparative charts report. */
+/**
+ * The keyboard activation payload both comparative charts report.
+ */
 type ChartActivateParams = Parameters<
-	NonNullable< ComponentProps< typeof ComparativeLineChart >[ 'onDatumActivate' ] >
+	NonNullable< ComparativeLineChartProps[ 'onDatumActivate' ] >
 >[ 0 ];
 
+/**
+ * A point of a metric's series: a bucket and its reading.
+ */
 export interface MetricTabDatum {
+	/**
+	 * The bucket's start, where the chart places the point.
+	 */
 	date: Date;
-	/** The last instant of the bucket, for a tooltip that names a week's days. */
+
+	/**
+	 * A comparison point's own bucket start, when `date` places it on the current bucket it pairs with.
+	 */
+	realDate?: Date;
+
+	/**
+	 * The last instant of the bucket, for a tooltip that names a week's days.
+	 */
 	endDate?: Date;
-	/** Null for a bucket with no reading, which the chart draws as a gap. */
+
+	/**
+	 * Null for a bucket with no reading, which the chart draws as a gap.
+	 */
 	value: number | null;
-	/** Read out by the tooltip in place of the missing reading, e.g. why it is missing. */
+
+	/**
+	 * Read out by the tooltip in place of the missing reading, e.g. why it is missing.
+	 */
 	note?: string;
-	/** A bucket with no reading drawn at its `value` to keep the line whole; the tooltip reads no value. */
+
+	/**
+	 * A bucket with no reading drawn at its `value` to keep the line whole; the tooltip reads no value.
+	 */
 	missing?: boolean;
+}
+
+/**
+ * The bucket a chart click lands on, in the period of the series it was drawn in.
+ */
+export interface ClickedBucket {
+	/**
+	 * The bucket's start.
+	 */
+	date: Date;
+
+	/**
+	 * The bucket's last instant, when the report states it.
+	 */
+	endDate?: Date;
+
+	/**
+	 * A click on the previous-period series, whose bucket lies in the comparison range.
+	 */
+	isComparison: boolean;
+}
+
+/**
+ * What a metric shows in place of its data.
+ */
+interface MetricTabMessage {
+	/**
+	 * Names the icon that stands in for the value on the card and heads the message in the
+	 * chart area, as `jpa/lock`. Without it the card shows a dash.
+	 */
+	icon?: string;
+
+	/**
+	 * A few words beside the icon on the card, and over the description in the chart area.
+	 */
+	title?: string;
+
+	/**
+	 * A word or two in a badge on the card, where the change would be.
+	 */
+	badge?: string;
+
+	/**
+	 * Why the metric is not drawn, shown in the chart area and read out on the card.
+	 */
+	description: string;
+
+	/**
+	 * What the reader can do about it, offered under the description.
+	 */
+	action?: ChartEmptyStateProps[ 'action' ];
 }
 
 /**
@@ -99,25 +193,57 @@ export interface MetricTabDatum {
  * (and optional previous) period series for the chart.
  */
 export interface MetricTab {
-	/** Stable key; also the chart `group`, so a metric's current and previous lines share a colour. */
+	/**
+	 * Stable key; also the chart `group`, so a metric's current and previous lines share a colour.
+	 */
 	key: string;
+
+	/**
+	 * Label for the metric.
+	 */
 	label: string;
+
 	/**
 	 * Headline value for the card (the consumer decides whether that's a sum, a latest total, …);
 	 * null for a period with no reading, which the card shows as a placeholder without a delta.
 	 */
 	value: number | null;
-	/** Previous-period headline for the delta; omit/null to hide the delta. */
+
+	/**
+	 * Previous-period headline for the delta; omit/null to hide the delta.
+	 */
 	previousValue?: number | null;
-	/** Current-period chart points, oldest first. */
+
+	/**
+	 * Current-period chart points, oldest first.
+	 */
 	current: MetricTabDatum[];
-	/** Previous-period chart points; rendered as a same-colour dashed overlay when present. */
+
+	/**
+	 * Previous-period chart points; rendered as a same-colour dashed overlay when present.
+	 */
 	previous?: MetricTabDatum[];
-	/** Per-metric format override (e.g. percentage); falls back to the chart-level `dataFormat`. */
+
+	/**
+	 * Set when `previous` already sits on the current points it pairs with, so the chart keeps its dates.
+	 */
+	previousAligned?: boolean;
+
+	/**
+	 * Per-metric format override (e.g. percentage); falls back to the chart-level `dataFormat`.
+	 */
 	dataFormat?: DataFormat;
+
+	/**
+	 * The metric's unit in the plural form for a count, read by the tooltip; without one, `label` is the unit.
+	 */
 	countLabel?: CountLabel;
-	/** Optional explanatory text, surfaced as the card's tooltip. */
+
+	/**
+	 * Optional explanatory text, surfaced as the card's tooltip.
+	 */
 	description?: string;
+
 	/**
 	 * Rows the chart's tooltip reads out at the hovered date while this metric is
 	 * drawn, after the other metrics `tooltipMetrics` lists: derived figures such
@@ -125,34 +251,47 @@ export interface MetricTab {
 	 * otherwise empty chart up.
 	 */
 	tooltipExtras?: TooltipExtraSeries[];
+
 	/**
 	 * Key of the metric to draw beside this one, visible from the start unless
 	 * `counterpartHidden` is set. A key naming no metric in the list, the metric
 	 * itself, or a metric without a series, is ignored.
 	 */
 	counterpartKey?: string;
-	/** Start the counterpart hidden, so the legend offers it as a one-click comparison. */
+
+	/**
+	 * Start the counterpart hidden, so the legend offers it as a one-click comparison.
+	 */
 	counterpartHidden?: boolean;
+
 	/**
 	 * Why this metric has no data for the current window. Set it and the card
 	 * shows a placeholder instead of a value, and the chart the reason instead of
 	 * a flat zero line. The tab stays selectable, so the reason is reachable.
 	 */
 	unavailable?: string;
+
 	/**
 	 * Why the chart has no series for this metric while the card still shows its
 	 * value: a total the endpoint serves, but not at this bucket size.
 	 */
 	seriesUnavailable?: string;
+
+	/**
+	 * Shown in place of the metric's data, whatever the reason. The card draws the icon, the
+	 * title and the badge instead of a value, and the chart area the description over its
+	 * action. The tab stays selectable.
+	 */
+	message?: MetricTabMessage;
 }
 
 /**
  * How many card columns to lay out, spreading the cards evenly over the fewest
  * rows so a last row is never left with a lone card (six cards: 3 + 3, not 4 + 2).
  *
- * @param count - The number of cards.
- * @param width - The width (px) the cards share.
- * @return The column count.
+ * @param {number} count - The number of cards.
+ * @param {number} width - The width (px) the cards share.
+ * @return {number} The column count.
  */
 function getBalancedColumns( count: number, width: number ): number {
 	const fit = Math.max( 1, Math.floor( ( width + CARD_GAP ) / ( MIN_CARD_WIDTH + CARD_GAP ) ) );
@@ -160,20 +299,10 @@ function getBalancedColumns( count: number, width: number ): number {
 }
 
 /**
- * Whether a metric has a series the chart can draw.
- *
- * @param metric - The metric to check.
- * @return False when the metric, or only its series, is unavailable.
- */
-function hasSeries( metric: MetricTab ): boolean {
-	return ! metric.unavailable && ! metric.seriesUnavailable;
-}
-
-/**
  * The sum of a series' readings.
  *
- * @param data - The series.
- * @return The sum, counting a missing reading as zero.
+ * @param {MetricTabDatum[]} data - The series.
+ * @return {number} The sum, counting a missing reading as zero.
  */
 function sumOf( data: MetricTabDatum[] ): number {
 	return data.reduce( ( sum, datum ) => sum + ( datum.value ?? 0 ), 0 );
@@ -185,50 +314,91 @@ function sumOf( data: MetricTabDatum[] ): number {
  */
 export type MetricTabsChartType = 'line' | 'bar';
 
-export interface MetricTabsChartProps {
-	/** Metrics to expose as selectable cards; the first is selected by default. */
+interface MetricTabsChartProps {
+	/**
+	 * Metrics to expose as selectable cards; the first is selected by default.
+	 */
 	metrics: MetricTab[];
-	/** Default value/axis format for the cards and chart. */
+
+	/**
+	 * Default value/axis format for the cards and chart.
+	 */
 	dataFormat: DataFormat;
-	/** How to draw the selected metric. Defaults to `line`. */
+
+	/**
+	 * How to draw the selected metric. Defaults to `line`.
+	 */
 	chartType?: MetricTabsChartType;
-	/** Initially selected metric key (defaults to the first metric). */
+
+	/**
+	 * Initially selected metric key (defaults to the first metric).
+	 */
 	defaultMetricKey?: string;
-	/** Called when the selected metric changes. */
+
+	/**
+	 * Called when the selected metric changes.
+	 */
 	onMetricChange?: ( key: string ) => void;
-	/** Header-right slot for widget-specific controls (e.g. a granularity dropdown). */
+
+	/**
+	 * Header-right slot for widget-specific controls (e.g. a granularity dropdown).
+	 */
 	controls?: ReactNode;
-	/** Accessible label for the metric tab list. */
+
+	/**
+	 * Accessible label for the metric tab list.
+	 */
 	groupLabel?: string;
-	/** Visually hide the label in the static single-metric headline. */
+
+	/**
+	 * Visually hide the label in the static single-metric headline.
+	 */
 	hideSingleMetricLabel?: boolean;
-	/** What the chart shows, such as the widget title; the chart is named "Chart: <title>". */
+
+	/**
+	 * What the chart shows, when that is not the widget title; the chart is named "Chart: <title>".
+	 */
 	chartTitle?: string;
+
 	/**
 	 * The series' bucket size, declared to the x-axis so tick formats follow the
 	 * known granularity rather than being inferred from point spacing.
 	 */
-	tickResolution?: TickResolution;
+	tickResolution?: BucketResolution;
+
 	/**
 	 * A click on the plot, or Enter on the keyboard-selected point, carrying the
-	 * date of that bucket. Omit to leave the chart non-interactive.
+	 * bucket under it. Omit to leave the chart non-interactive.
 	 */
-	onDatumClick?: ( date: Date ) => void;
+	onDatumClick?: ( clicked: ClickedBucket ) => void;
+
 	/**
 	 * Which metrics the tooltip reads out at the hovered date: the drawn one
 	 * (`active`, the default), or every metric in the list (`all`), the way the
 	 * classic WordAds chart lists ads served, CPM and revenue whichever tab is up.
 	 */
 	tooltipMetrics?: 'active' | 'all';
+
 	/**
 	 * Where a line chart's value axis starts; see `ComparativeLineChart`. Bars
 	 * pick their own baseline; see `ComparativeBarChart`.
 	 */
 	baseline?: ChartBaseline;
+
 	/**
 	 * Drawn in the plot, in place of the chart, for a metric with no non-zero reading in either period, so a window without data does not read as a flat zero line. The tabs stay, showing their zeros. Omit to draw that line.
 	 */
 	empty?: ReactNode;
+
+	/**
+	 * Bars only; see `ComparativeBarChart`.
+	 */
+	previousPeriodShown?: boolean;
+
+	/**
+	 * Bars only: called when the reader shows or hides the previous period from the legend.
+	 */
+	onPreviousPeriodShownChange?: ( shown: boolean ) => void;
 }
 
 /**
@@ -236,11 +406,11 @@ export interface MetricTabsChartProps {
  * previous period as a same-`group` comparison series. A line needs its area
  * fill suppressed — that gradient would erase the bar chart's shadow fill.
  *
- * @param metric         - The metric to draw.
- * @param chartType      - How the metric is drawn.
- * @param stroke         - The color of the current period, or none for the chart's own.
- * @param previousStroke - The color of the previous period.
- * @return The chart series.
+ * @param {MetricTab}           metric         - The metric to draw.
+ * @param {MetricTabsChartType} chartType      - How the metric is drawn.
+ * @param {string | undefined}  stroke         - The color of the current period, or none for the chart's own.
+ * @param {string | undefined}  previousStroke - The color of the previous period.
+ * @return {ComparativeLineChartSeries[]} The chart series.
  */
 function buildSeries(
 	metric: MetricTab,
@@ -263,6 +433,7 @@ function buildSeries(
 			label: formatComparisonSeriesLabel( metric.label ),
 			group: metric.key,
 			data: metric.previous,
+			...( metric.previousAligned ? { aligned: true } : {} ),
 			options:
 				chartType === 'bar'
 					? { type: 'comparison', stroke: previousStroke }
@@ -283,11 +454,34 @@ function buildSeries(
 }
 
 /**
+ * The props `MetricTabsChart` forwards as they come, the two it defaults, and what it resolves for the metric.
+ */
+type MetricChartProps = Pick<
+	MetricTabsChartProps,
+	| 'metrics'
+	| 'dataFormat'
+	| 'baseline'
+	| 'chartTitle'
+	| 'tickResolution'
+	| 'onDatumClick'
+	| 'empty'
+	| 'previousPeriodShown'
+	| 'onPreviousPeriodShownChange'
+> &
+	Required< Pick< MetricTabsChartProps, 'chartType' | 'tooltipMetrics' > > & {
+		metric: MetricTab;
+		counterpart?: MetricTab;
+		chartId: string;
+		comparisonLabel?: string;
+	};
+
+/**
  * The chart for a single metric — the current period with its previous-period
  * overlay, drawn as lines or bars. A `counterpart` is drawn alongside it, seeded
  * hidden only when the metric sets `counterpartHidden`.
  *
- * @return The chart for the metric.
+ * @param {MetricChartProps} props - The component props.
+ * @return {JSX.Element} The chart for the metric.
  */
 function MetricChart( {
 	metric,
@@ -303,21 +497,9 @@ function MetricChart( {
 	baseline,
 	comparisonLabel,
 	empty,
-}: {
-	metric: MetricTab;
-	counterpart?: MetricTab;
-	metrics: MetricTab[];
-	tooltipMetrics: 'active' | 'all';
-	dataFormat: DataFormat;
-	chartType: MetricTabsChartType;
-	baseline?: ChartBaseline;
-	chartId: string;
-	chartTitle?: string;
-	tickResolution?: TickResolution;
-	onDatumClick?: ( date: Date ) => void;
-	comparisonLabel?: string;
-	empty?: ReactNode;
-} ) {
+	previousPeriodShown,
+	onPreviousPeriodShownChange,
+}: MetricChartProps ) {
 	// Every other metric's current period, each in its own format. A counterpart
 	// is included too: the chart lists a drawn series once, so revealing it from
 	// the legend does not duplicate its row, and hiding it again lists it as a
@@ -363,18 +545,24 @@ function MetricChart( {
 			metrics.some( candidate => candidate.key === item.counterpartKey )
 	);
 
-	const { series, defaultHiddenSeries } = useMemo( () => {
+	// The previous period's label is seeded even before it arrives, as the chart applies its hidden series only on first sight of the chart ID.
+	const defaultHiddenSeries = useMemo(
+		() =>
+			counterpart && metric.counterpartHidden
+				? [ counterpart.label, formatComparisonSeriesLabel( counterpart.label ) ]
+				: undefined,
+		[ counterpart, metric.counterpartHidden ]
+	);
+
+	const series = useMemo( () => {
 		// An unstroked current period is toned by charts from the accent: the back metric takes the tint and a front metric the shade.
 		if ( isOverlap && ! counterpart ) {
-			return {
-				series: buildSeries(
-					metric,
-					chartType,
-					pairsMetrics ? shades.barFront : shades.accent,
-					pairsMetrics ? PREVIOUS_PERIOD_GRAYS.front : PREVIOUS_PERIOD_GRAYS.alone
-				),
-				defaultHiddenSeries: undefined,
-			};
+			return buildSeries(
+				metric,
+				chartType,
+				pairsMetrics ? shades.barFront : shades.accent,
+				pairsMetrics ? PREVIOUS_PERIOD_GRAYS.front : PREVIOUS_PERIOD_GRAYS.alone
+			);
 		}
 
 		if ( isOverlap && counterpart ) {
@@ -382,41 +570,33 @@ function MetricChart( {
 				sumOf( counterpart.current ) > sumOf( metric.current )
 					? [ counterpart, metric ]
 					: [ metric, counterpart ];
-			const backSeries = buildSeries( back, chartType, undefined, PREVIOUS_PERIOD_GRAYS.back );
-			const frontSeries = buildSeries( front, chartType, undefined, PREVIOUS_PERIOD_GRAYS.front );
-			const counterpartSeries = back === counterpart ? backSeries : frontSeries;
 
-			return {
-				series: [ ...backSeries, ...frontSeries ],
-				defaultHiddenSeries: metric.counterpartHidden
-					? counterpartSeries.map( item => item.label )
-					: undefined,
-			};
+			return [
+				...buildSeries( back, chartType, undefined, PREVIOUS_PERIOD_GRAYS.back ),
+				...buildSeries( front, chartType, undefined, PREVIOUS_PERIOD_GRAYS.front ),
+			];
 		}
 
 		const active = buildSeries( metric, chartType, shades.accent );
 
-		if ( ! counterpart ) {
-			return { series: active, defaultHiddenSeries: undefined };
-		}
-
-		const paired = buildSeries( counterpart, chartType, shades.lineCounterpart );
-		return {
-			series: [ ...active, ...paired ],
-			defaultHiddenSeries: metric.counterpartHidden ? paired.map( item => item.label ) : undefined,
-		};
+		return counterpart
+			? [ ...active, ...buildSeries( counterpart, chartType, shades.lineCounterpart ) ]
+			: active;
 	}, [ metric, counterpart, chartType, shades, isOverlap, pairsMetrics ] );
 
 	const pointerDownRef = useRef< { x: number; y: number } | null >( null );
 
 	const reportDatum = useCallback(
 		( datum: unknown ) => {
-			// `alignSeriesDates` rewrites a comparison point's date to the primary point
-			// it is drawn under, so either series' datum carries the current-period date.
-			const date = ( datum as { date?: unknown } | undefined )?.date;
+			const point = datum as Partial< MetricTabDatum > | undefined;
 
-			if ( date instanceof Date ) {
-				onDatumClick?.( date );
+			if ( point?.date instanceof Date ) {
+				// A comparison point is drawn under the current bucket it pairs with, so its own start is `realDate`.
+				onDatumClick?.( {
+					date: point.realDate ?? point.date,
+					endDate: point.endDate,
+					isComparison: point.realDate !== undefined,
+				} );
 			}
 		},
 		[ onDatumClick ]
@@ -473,11 +653,24 @@ function MetricChart( {
 	// periods collapsed — and clicking it would only empty the chart.
 	const legendInteractive = !! counterpart;
 
+	if ( metric.message ) {
+		const { icon, title, description, action } = metric.message;
+
+		return (
+			<ChartEmptyState
+				icon={ icon ? lookupWidgetIcon( icon ) : null }
+				title={ title }
+				text={ description }
+				action={ action }
+			/>
+		);
+	}
+
 	if ( ! hasSeries( metric ) ) {
 		return (
-			<div className={ styles.unavailableChart }>
+			<Stack align="center" justify="center" className={ styles.unavailableChart }>
 				{ metric.unavailable ?? metric.seriesUnavailable }
-			</div>
+			</Stack>
 		);
 	}
 
@@ -502,6 +695,8 @@ function MetricChart( {
 			comparisonLabel={ comparisonLabel }
 			tickResolution={ tickResolution }
 			tooltipExtras={ tooltipExtras }
+			previousPeriodShown={ previousPeriodShown }
+			onPreviousPeriodShownChange={ onPreviousPeriodShownChange }
 			layout="overlap"
 			primarySeries={ metric.label }
 			compactWhenShort
@@ -526,11 +721,25 @@ function MetricChart( {
 	);
 }
 
+type MetricTabContentProps = {
+	metric: MetricTab;
+	dataFormat: DataFormat;
+	fontSize?: ComponentProps< typeof MetricWithComparison >[ 'fontSize' ];
+	withDescription?: boolean;
+	hideLabelFromVision?: boolean;
+
+	/**
+	 * Spell the value out in full, for a layout with room for it; compact only where even that layout clips it.
+	 */
+	exact?: boolean;
+};
+
 /**
  * A metric's card face, shared by the tab, single-metric, and dropdown-trigger
  * layouts so the three cannot drift apart.
  *
- * @return The card's content.
+ * @param {MetricTabContentProps} props - The component props.
+ * @return {JSX.Element} The card's content.
  */
 function MetricTabContent( {
 	metric,
@@ -539,38 +748,44 @@ function MetricTabContent( {
 	withDescription = false,
 	hideLabelFromVision = false,
 	exact = false,
-}: {
-	metric: MetricTab;
-	dataFormat: DataFormat;
-	fontSize?: ComponentProps< typeof MetricWithComparison >[ 'fontSize' ];
-	withDescription?: boolean;
-	hideLabelFromVision?: boolean;
-	/** Spell the value out in full, for a layout with room for it. */
-	exact?: boolean;
-} ) {
+}: MetricTabContentProps ) {
 	const format = metric.dataFormat ?? dataFormat;
 	const valueFormat = useMemo(
-		() => ( exact ? exactFormatOf( format ) : format ),
+		() => ( exact ? { ...format, preferExact: true } : format ),
 		[ exact, format ]
 	);
 	// The description is opt-in: a tab already carries it on `title`, and in the
 	// dropdown trigger a hidden node would join the button's accessible name.
+	const { message } = metric;
+	const messageIcon = message?.icon ? lookupWidgetIcon( message.icon ) : null;
 	const note =
+		message?.description ??
 		metric.unavailable ??
 		( metric.value === null ? __( 'No data', 'jetpack-premium-analytics-pkg' ) : undefined ) ??
 		( withDescription ? metric.description : undefined );
 
 	return (
-		<span className={ styles.tabContent }>
+		<Stack
+			render={ <span /> }
+			direction="column"
+			gap="sm"
+			align="flex-start"
+			className={ styles.tabContent }
+		>
 			{ hideLabelFromVision ? (
-				<VisuallyHidden>{ metric.label }</VisuallyHidden>
+				<VisuallyHidden render={ <span /> }>{ metric.label }</VisuallyHidden>
 			) : (
 				<Text className={ styles.tabLabel }>{ metric.label }</Text>
 			) }
-			{ metric.unavailable || metric.value === null ? (
+			{ message || metric.unavailable || metric.value === null ? (
 				// Sized off the same token as the value it stands in for: the tab and
 				// trigger layouts ask for different ones, so a fixed size misreads in one.
-				<span
+				<Stack
+					render={ <span /> }
+					direction="row"
+					gap="xs"
+					align="center"
+					wrap="wrap"
 					className={ styles.unavailableValue }
 					style={
 						{
@@ -579,12 +794,20 @@ function MetricTabContent( {
 							} )`,
 						} as CSSProperties
 					}
-					aria-hidden="true"
 				>
-					&mdash;
-				</span>
+					<span aria-hidden="true">
+						{ messageIcon ? (
+							<Icon className={ styles.messageIcon } icon={ messageIcon } />
+						) : (
+							<>&mdash;</>
+						) }
+					</span>
+					{ message?.title && <Text>{ message.title }</Text> }
+					{ message?.badge && <Badge>{ message.badge }</Badge> }
+				</Stack>
 			) : (
 				<MetricWithComparison
+					render={ <span /> }
 					className={ styles.metricComparison }
 					value={ metric.value }
 					previousValue={ metric.previousValue }
@@ -592,10 +815,11 @@ function MetricTabContent( {
 					fontSize={ fontSize }
 					direction="row"
 					align="flex-end"
+					wrap="wrap"
 				/>
 			) }
-			{ note && <VisuallyHidden>{ note }</VisuallyHidden> }
-		</span>
+			{ note && <VisuallyHidden render={ <span /> }>{ note }</VisuallyHidden> }
+		</Stack>
 	);
 }
 
@@ -605,7 +829,7 @@ function MetricTabContent( {
  * this owns selection, series building, and layout.
  *
  * @param {MetricTabsChartProps} props - The component props.
- * @return The metric tabs + chart.
+ * @return {JSX.Element} The metric tabs + chart.
  */
 export function MetricTabsChart( {
 	metrics,
@@ -622,8 +846,11 @@ export function MetricTabsChart( {
 	tooltipMetrics = 'active',
 	baseline,
 	empty,
+	previousPeriodShown,
+	onPreviousPeriodShownChange,
 }: MetricTabsChartProps ) {
 	const [ selectedKey, setSelectedKey ] = useState( defaultMetricKey ?? metrics[ 0 ]?.key );
+
 	const reportParams = useContext( WidgetRootContext )?.reportParams;
 	const comparisonLabel = useMemo(
 		() => reportParams && getComparisonPeriodLabel( reportParams ),
@@ -700,8 +927,15 @@ export function MetricTabsChart( {
 
 	if ( metrics.length === 1 && activeMetric ) {
 		return (
-			<div className={ styles.root }>
-				<div className={ styles.header }>
+			<Stack direction="column" gap="md" className={ styles.root }>
+				<Stack
+					direction="row"
+					wrap="wrap"
+					justify="space-between"
+					align="flex-start"
+					gap="md"
+					className={ styles.header }
+				>
 					<div className={ clsx( styles.tabs, styles.singleMetric ) }>
 						<div className={ styles.tab }>
 							<MetricTabContent
@@ -714,7 +948,8 @@ export function MetricTabsChart( {
 						</div>
 					</div>
 					{ controls }
-				</div>
+				</Stack>
+
 				<div className={ clsx( styles.chart, onDatumClick && styles.drillable ) }>
 					<MetricChart
 						metric={ activeMetric }
@@ -730,9 +965,11 @@ export function MetricTabsChart( {
 						onDatumClick={ onDatumClick }
 						comparisonLabel={ comparisonLabel }
 						empty={ empty }
+						previousPeriodShown={ previousPeriodShown }
+						onPreviousPeriodShownChange={ onPreviousPeriodShownChange }
 					/>
 				</div>
-			</div>
+			</Stack>
 		);
 	}
 
@@ -742,12 +979,18 @@ export function MetricTabsChart( {
 			metricItems.find( item => item.value === activeMetric?.key ) ?? metricItems[ 0 ];
 
 		return (
-			<div ref={ measureRef } className={ styles.root }>
-				<div className={ styles.header }>
+			<Stack ref={ measureRef } direction="column" gap="md" className={ styles.root }>
+				<Stack
+					direction="row"
+					wrap="wrap"
+					justify="space-between"
+					align="flex-start"
+					gap="md"
+					className={ styles.header }
+				>
 					{ /* Stops pointer-down from starting a widget drag. Mouse-only supplement —
 					     keyboard users open the select through the trigger button itself. */ }
-					{ /* eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events */ }
-					<div
+					<Stack
 						className={ styles.picker }
 						onPointerDown={ event => event.stopPropagation() }
 						onMouseDown={ event => event.stopPropagation() }
@@ -780,15 +1023,18 @@ export function MetricTabsChart( {
 								}
 								setIsDropdownOpen( false );
 							} }
-							triggerContent={
-								activeMetric && (
-									<MetricTabContent metric={ activeMetric } dataFormat={ dataFormat } exact />
-								)
+							trigger={
+								<SelectControl.Trigger>
+									{ activeMetric && (
+										<MetricTabContent metric={ activeMetric } dataFormat={ dataFormat } exact />
+									) }
+								</SelectControl.Trigger>
 							}
 						/>
-					</div>
+					</Stack>
 					{ controls }
-				</div>
+				</Stack>
+
 				<div className={ clsx( styles.chart, onDatumClick && styles.drillable ) }>
 					{ activeMetric && (
 						<MetricChart
@@ -805,46 +1051,58 @@ export function MetricTabsChart( {
 							onDatumClick={ onDatumClick }
 							comparisonLabel={ comparisonLabel }
 							empty={ empty }
+							previousPeriodShown={ previousPeriodShown }
+							onPreviousPeriodShownChange={ onPreviousPeriodShownChange }
 						/>
 					) }
 				</div>
-			</div>
+			</Stack>
 		);
 	}
 
 	return (
-		<Tabs.Root
+		<CardTabs.Root
 			ref={ measureRef }
+			render={ <Stack direction="column" gap="md" /> }
 			value={ activeMetric?.key }
 			onValueChange={ handleValueChange }
 			className={ styles.root }
 		>
-			<div className={ styles.header }>
-				<Tabs.List
-					variant="minimal"
+			<Stack
+				direction="row"
+				wrap="wrap"
+				justify="space-between"
+				align="flex-start"
+				gap="md"
+				className={ styles.header }
+			>
+				<CardTabs.List
 					className={ styles.tabs }
 					style={
-						columns ? ( { '--jpa-metric-tabs-columns': columns } as CSSProperties ) : undefined
+						{
+							'--jpa-card-tabs-min-inline-size': `${ MIN_CARD_WIDTH }px`,
+							...( columns ? { '--jpa-card-tabs-columns': columns } : {} ),
+						} as CSSProperties
 					}
 					aria-label={ groupLabel }
 				>
 					{ metrics.map( metric => (
-						<Tabs.Tab
+						<CardTabs.Tab
 							key={ metric.key }
 							value={ metric.key }
 							className={ styles.tab }
-							title={ metric.unavailable ?? metric.description }
+							title={ metric.message?.description ?? metric.unavailable ?? metric.description }
 						>
 							<MetricTabContent metric={ metric } dataFormat={ dataFormat } fontSize="2xl" />
-						</Tabs.Tab>
+						</CardTabs.Tab>
 					) ) }
-				</Tabs.List>
+				</CardTabs.List>
 				{ controls }
-			</div>
-			{ /* One panel per tab (WAI-ARIA + @wordpress/ui parity). Only the active
-			     metric's panel renders its chart; the rest stay empty. */ }
+			</Stack>
+
+			{ /* One panel per tab, as WAI-ARIA asks; Base UI mounts only the selected one. */ }
 			{ metrics.map( metric => (
-				<Tabs.Panel
+				<CardTabs.Panel
 					key={ metric.key }
 					value={ metric.key }
 					className={ clsx( styles.chart, onDatumClick && styles.drillable ) }
@@ -863,9 +1121,11 @@ export function MetricTabsChart( {
 						onDatumClick={ onDatumClick }
 						comparisonLabel={ comparisonLabel }
 						empty={ empty }
+						previousPeriodShown={ previousPeriodShown }
+						onPreviousPeriodShownChange={ onPreviousPeriodShownChange }
 					/>
-				</Tabs.Panel>
+				</CardTabs.Panel>
 			) ) }
-		</Tabs.Root>
+		</CardTabs.Root>
 	);
 }

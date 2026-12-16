@@ -23,8 +23,20 @@ function should_show_coming_soon_page() {
 
 	$share_code = get_share_code();
 	if ( is_accessed_by_valid_share_link( $share_code ) ) {
-		track_preview_link_event();
-		setcookie( 'wp_share_code', $share_code, time() + 3600, '/', '', is_ssl(), true );
+		track_preview_link_event( get_share_visit_properties() );
+		$secure = is_ssl();
+		// SameSite=None lets the share link keep working when the site is previewed in a cross-site iframe.
+		setcookie(
+			'wp_share_code',
+			$share_code,
+			array(
+				'expires'  => time() + 3600,
+				'path'     => '/',
+				'secure'   => $secure,
+				'httponly' => true,
+				'samesite' => $secure ? 'None' : 'Lax',
+			)
+		);
 		return false;
 	}
 
@@ -96,17 +108,39 @@ function maybe_add_x_robots_headers( $headers ) {
 add_filter( 'wp_headers', __NAMESPACE__ . '\maybe_add_x_robots_headers' );
 
 /**
+ * Describes how a share link visit reached the site.
+ *
+ * A visit whose code came from the URL without the cookie, referred by a page of this site, is one
+ * where the browser dropped the share cookie between pages.
+ *
+ * @return array Tracks event properties.
+ */
+function get_share_visit_properties() {
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only, used for analytics.
+	$referer_host = wp_parse_url( (string) wp_get_raw_referer(), PHP_URL_HOST );
+
+	return array(
+		'share_source'   => isset( $_GET['share'] ) ? 'url' : 'cookie',
+		'has_cookie'     => isset( $_COOKIE['wp_share_code'] ),
+		'from_same_site' => strtolower( (string) $referer_host ) === strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ),
+		'sec_fetch_dest' => isset( $_SERVER['HTTP_SEC_FETCH_DEST'] ) ? sanitize_key( wp_unslash( $_SERVER['HTTP_SEC_FETCH_DEST'] ) ) : '',
+	);
+	// phpcs:enable WordPress.Security.NonceVerification.Recommended
+}
+
+/**
  * Track site preview event.
  *
+ * @param array $properties The event properties.
  * @return void
  */
-function track_preview_link_event() {
+function track_preview_link_event( $properties = array() ) {
 	$event_name = 'wpcom_site_previewed';
 	if ( function_exists( 'wpcomsh_record_tracks_event' ) ) {
-		wpcomsh_record_tracks_event( $event_name, array() );
+		wpcomsh_record_tracks_event( $event_name, $properties );
 	} else {
 		require_lib( 'tracks/client' );
-		tracks_record_event( get_current_user_id(), $event_name, array() );
+		tracks_record_event( get_current_user_id(), $event_name, $properties );
 	}
 }
 
@@ -144,7 +178,23 @@ function render_fallback_coming_soon_page() {
 	add_filter( 'jetpack_twitter_cards_image_default', __NAMESPACE__ . '\coming_soon_share_image' ); // Set the default Twitter Card image.
 	wp_enqueue_style( 'recoleta-font', '//s1.wp.com/i/fonts/recoleta/css/400.min.css', array(), Jetpack_Mu_Wpcom::PACKAGE_VERSION );
 
+	// The page is not the site, so the theme's and plugins' styles would only restyle it.
+	add_action( 'wp_enqueue_scripts', __NAMESPACE__ . '\dequeue_site_styles', PHP_INT_MAX );
+	add_action( 'wp_footer', __NAMESPACE__ . '\dequeue_site_styles', 19 );
+	remove_action( 'wp_head', 'wp_custom_css_cb', 101 );
+
 	include __DIR__ . '/fallback-coming-soon-page.php';
+}
+
+/**
+ * Keeps only the styles the coming soon page itself needs, plus the admin bar's for logged-in viewers
+ * and the debug bar's, which hosts such as WordPress.com on Atomic print over the page for their staff.
+ *
+ * Runs again before the footer prints late styles, as styles such as global styles are also enqueued there.
+ */
+function dequeue_site_styles() {
+	$styles        = wp_styles();
+	$styles->queue = array_values( array_intersect( $styles->queue, array( 'recoleta-font', 'admin-bar', 'dashicons', 'debug-bar' ) ) );
 }
 
 /**

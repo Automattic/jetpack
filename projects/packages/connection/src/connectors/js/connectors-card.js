@@ -20,20 +20,31 @@
  */
 
 import {
+	bumpConnectionStat,
+	CONNECTION_EVENTS,
+	CONNECTION_FROM,
 	CONNECTION_STORE_ID,
 	ConnectionErrorView,
 	DisconnectDialog,
 	DisconnectUserDialog,
 	getProtectedOwnerConfirmationCopy,
+	getRegistrationErrorCode,
 	getRegistrationErrorDisplay,
 	getTracksIdentity,
+	IdentityCrisis,
 	initializeTracksIdentity,
+	onIdentityCrisisActionSuccess,
 	ProtectedOwnerConfirmation,
 	ProtectedOwnerRelease,
 	TermsOfService,
 	TransferConnectionOwnership,
+	trackConnectionEvent,
+	trackIdentityCrisisEvent,
 	getUserConnectKind,
 	getUserConnectMessage,
+	// Aliased: the card's connection state keeps the results under these names.
+	hasJetpackPlugin as includesJetpackPlugin,
+	hasWooPlugin as includesWooPlugin,
 	useConnectionErrorNotice,
 } from '@automattic/jetpack-connection';
 import * as components from '@wordpress/components';
@@ -44,6 +55,7 @@ import { useSelect } from '@wordpress/data';
 import {
 	createElement,
 	createInterpolateElement,
+	Fragment,
 	useState,
 	useEffect,
 	useMemo,
@@ -51,6 +63,13 @@ import {
 } from '@wordpress/element';
 import { __, _x, sprintf } from '@wordpress/i18n';
 import { getAccountSections } from './account-sections.mjs';
+import {
+	decorateAuthUrl,
+	getCardConnection,
+	getProtectedOwnerStatus,
+	withoutClearConfirmation,
+	withSkipPricing,
+} from './card-state.mjs';
 import { createRequestError, getConnectErrorDisplay } from './connect-error.mjs';
 
 const registerConnector =
@@ -63,6 +82,10 @@ const VStack = components.__experimentalVStack || components.VStack;
 const Text = components.__experimentalText || components.Text;
 
 const MODULE_ID = '@automattic/jetpack-connection-connectors';
+const CONNECTOR_ID = 'wordpress_com';
+// Links such as My Jetpack's "Manage connection" add ?connector=wordpress_com to open the details.
+const isLinkedTo =
+	new URLSearchParams( window.location.search ).get( 'connector' ) === CONNECTOR_ID;
 const dataEl = document.getElementById( `wp-script-module-data-${ MODULE_ID }` );
 const data = JSON.parse( dataEl?.textContent ?? '{}' );
 
@@ -85,32 +108,10 @@ const CONNECTOR_LOGO = data.connectorLogoUrl
 const ssoStatus = data.ssoStatus ?? null;
 const isSafeModeConfirmed = Boolean( data.isSafeModeConfirmed );
 const idc = data.idc || null;
+// `platform` matches what the Identity Crisis screen sends with the same jetpack_idc_* events.
+const idcTrackingProps = idc?.platform ? { platform: idc.platform } : {};
 const protectedOwner = data.protectedOwner || null;
-
-/**
- * The viewer's account row, or null when they have no user connection.
- *
- * WordPress.com values win; the local name and email fill in when the WordPress.com lookup failed.
- *
- * @param {object}  currentUser     - userConnectionData.currentUser from the store.
- * @param {boolean} isUserConnected - Whether the viewer holds a user token.
- * @return {object|null} Viewer row data.
- */
-function buildViewer( currentUser, isUserConnected ) {
-	if ( ! isUserConnected || ! currentUser ) {
-		return null;
-	}
-
-	const wpcomUser = currentUser.wpcomUser || {};
-
-	return {
-		displayName: wpcomUser.display_name || currentUser.displayName || currentUser.username || '',
-		login: wpcomUser.login || currentUser.username || '',
-		email: wpcomUser.email || currentUser.email || '',
-		avatar: currentUser.gravatar || '',
-		isOwner: Boolean( currentUser.isMaster ),
-	};
-}
+const protectedOwnerStatus = getProtectedOwnerStatus( protectedOwner );
 
 /**
  * Connection state for the card, read from the jetpack-connection store.
@@ -125,6 +126,9 @@ function useCardConnection() {
 		plugins,
 		isOfflineMode,
 		blogId,
+		canTakeOwnerSlot,
+		canChangeOwner,
+		identityCrisis,
 	} = useSelect( select => {
 		const store = select( CONNECTION_STORE_ID );
 		return {
@@ -134,68 +138,36 @@ function useCardConnection() {
 			plugins: store.getConnectedPlugins(),
 			isOfflineMode: store.getIsOfflineMode(),
 			blogId: store.getBlogId() || null,
+			// Optional: an older shared connection bundle has no such selector.
+			canTakeOwnerSlot: store.getCanTakeOwnerSlot?.(),
+			canChangeOwner: store.getCanChangeOwner?.(),
+			identityCrisis: store.getIdentityCrisis?.(),
 		};
 	}, [] );
 
 	return useMemo( () => {
-		const isRegistered = Boolean( connectionStatus.isRegistered );
-		const isConnected = isRegistered && Boolean( connectionStatus.hasConnectedOwner );
-		const currentUser = userConnectionData?.currentUser || null;
-		// The store's owner comes from the master_user option, so it still names an owner whose token
-		// is broken; the card flags them so the rows and prompt can say who has to reconnect.
-		let owner = isRegistered ? storeOwner : null;
-		const isOwnerConnectionBroken = Boolean( owner ) && ! isConnected;
-		// Without jetpack_connect (offline mode, network-restricted site admins) the store withholds the
-		// owner object, but userConnectionData still names the connected owner.
-		if ( isConnected && ! owner && userConnectionData?.connectionOwner ) {
-			owner = { id: null, displayName: userConnectionData.connectionOwner };
-		}
-		// Not gated on isConnected, so a healthy viewer keeps their row when the owner's token breaks.
-		const viewer = isRegistered
-			? buildViewer( currentUser, Boolean( connectionStatus.isUserConnected ) )
-			: null;
-		// The initial state sends a WP_Error object when the plugin list can't be read.
-		const connectedPlugins = ( Array.isArray( plugins ) ? plugins : [] ).map( plugin => ( {
-			name: plugin.name || plugin.slug,
-			slug: plugin.slug,
-			logoUrl: pluginLogos[ plugin.slug ] || null,
-		} ) );
-		// Per the Jetpack Connection language guidelines, use "store" whenever a
-		// WooCommerce-family plugin is connected (Woo is the user's primary context),
-		// and "site" otherwise.
-		const hasWooPlugin = connectedPlugins.some( plugin => plugin.slug.startsWith( 'woocommerce' ) );
+		const connection = getCardConnection(
+			{
+				connectionStatus,
+				userConnectionData,
+				owner: storeOwner,
+				plugins,
+				isOfflineMode,
+				blogId,
+			},
+			{ pluginLogos, ownerEditUrl: connectionOwnerEditUrl }
+		);
 
 		return {
-			isRegistered,
-			isConnected,
-			isOfflineMode: Boolean( isOfflineMode ),
-			isFirstConnection: ! isRegistered && ! blogId,
-			isInSafeMode: isRegistered && Boolean( connectionStatus.isInSafeMode ),
-			blogId,
-			currentUser,
-			tracksIdentity: getTracksIdentity( currentUser ),
-			viewer,
-			owner: owner
-				? {
-						id: owner.id,
-						displayName: owner.displayName,
-						avatar: owner.avatar || '',
-						editUrl: connectionOwnerEditUrl,
-					}
-				: null,
-			isOwnerConnectionBroken,
-			ownerIsViewer: owner?.id
-				? Boolean( currentUser && owner.id === currentUser.id )
-				: Boolean( owner && currentUser?.isMaster ),
-			connectedPlugins,
-			// Stats and Backups are Jetpack-plugin features, so only cite them as examples
-			// of paused features when a Jetpack-family plugin is actually connected.
-			// Other plugin families (WooCommerce, Automattic for Agencies) fall back to the
-			// generic "features that sync with WordPress.com" wording.
-			hasJetpackPlugin: connectedPlugins.some(
-				plugin => plugin.slug === 'jetpack' || plugin.slug.startsWith( 'jetpack-' )
-			),
-			subjectNoun: hasWooPlugin
+			...connection,
+			hasJetpackPlugin: includesJetpackPlugin( connection.connectedPlugins ),
+			canTakeOwnerSlot,
+			canChangeOwner: canChangeOwner ?? null,
+			// Checked as a function too: an older shared connection bundle has no such component.
+			useNewSafeModeScreen:
+				Boolean( identityCrisis?.useNewScreen ) && typeof IdentityCrisis === 'function',
+			tracksIdentity: getTracksIdentity( connection.currentUser ),
+			subjectNoun: includesWooPlugin( connection.connectedPlugins )
 				? _x(
 						'store',
 						'The thing connected to WordPress.com, in a WooCommerce context.',
@@ -203,7 +175,45 @@ function useCardConnection() {
 					)
 				: _x( 'site', 'The thing connected to WordPress.com.', 'jetpack-connection' ),
 		};
-	}, [ connectionStatus, userConnectionData, storeOwner, plugins, isOfflineMode, blogId ] );
+	}, [
+		connectionStatus,
+		userConnectionData,
+		storeOwner,
+		plugins,
+		isOfflineMode,
+		blogId,
+		canTakeOwnerSlot,
+		canChangeOwner,
+		identityCrisis,
+	] );
+}
+
+const TRACKING_CONTEXT = 'connectors';
+
+/**
+ * Tracks recording for the card, silent in offline mode where every action is disabled.
+ *
+ * Every event carries the viewer's `viewer_connection_type` from useCardConnection(). `track` is a no-op when an
+ * older shared bundle lacks the helper.
+ *
+ * @param {object}  connection                      - Values from the caller's useCardConnection().
+ * @param {boolean} connection.isOfflineMode        - Whether the site is in offline mode.
+ * @param {string}  connection.viewerConnectionType - The viewer's connection: owner, user or site_only.
+ * @return {{trackingContext: (string|undefined), track: Function}} Context for the shared dialogs, and a recorder.
+ */
+function useTracking( { isOfflineMode, viewerConnectionType } ) {
+	return useMemo( () => {
+		const trackingContext = isOfflineMode ? undefined : TRACKING_CONTEXT;
+		const track = ( event, props ) => {
+			if ( trackingContext && event && typeof trackConnectionEvent === 'function' ) {
+				trackConnectionEvent( event, trackingContext, {
+					...props,
+					viewer_connection_type: viewerConnectionType,
+				} );
+			}
+		};
+		return { trackingContext, track };
+	}, [ isOfflineMode, viewerConnectionType ] );
 }
 
 /**
@@ -235,41 +245,18 @@ async function apiRequest( endpoint, { method = 'GET', body = null, fallbackErro
 	try {
 		response = await window.fetch( apiRoot + endpoint, options );
 	} catch {
-		throw new Error( errorMessage );
+		throw Object.assign( new Error( errorMessage ), { name: 'FetchNetworkError' } );
 	}
 
 	if ( ! response.ok ) {
 		const errBody = await response.json().catch( () => null );
-		throw createRequestError( errBody, errorMessage );
+		throw createRequestError( errBody, errorMessage, response.status );
 	}
 
 	// Some endpoints (e.g. disconnect) return an empty body on success; treat
 	// an unparseable body as a successful no-content response rather than a
 	// failure.
 	return response.json().catch( () => null );
-}
-
-/**
- * Decorate a Calypso authorize URL with the params every connector flow needs:
- * `from=jetpack-connector` so Calypso returns the user to the Connectors page,
- * and `skip_pricing` so the post-auth redirect honours redirect_after_auth
- * instead of routing through the Calypso plans page.
- *
- * TEMPORARY: `skip_pricing` can be dropped once Calypso recognises
- * `from=jetpack-connector` natively and redirects to redirectAfterAuth.
- *
- * @param {string} url - Calypso authorize URL.
- * @return {string} Decorated URL (unchanged if it can't be parsed).
- */
-function decorateAuthUrl( url ) {
-	try {
-		const parsed = new URL( url );
-		parsed.searchParams.set( 'from', 'jetpack-connector' );
-		parsed.searchParams.set( 'skip_pricing', 'true' );
-		return parsed.toString();
-	} catch {
-		return url;
-	}
 }
 
 /**
@@ -314,7 +301,9 @@ async function startConnectionFlow( siteRegistered ) {
 		);
 		const authorizeUrl = authData?.authorizeUrl || authData;
 		if ( typeof authorizeUrl !== 'string' || ! authorizeUrl ) {
-			throw new Error( 'No authorization URL received' );
+			throw Object.assign( new Error( 'No authorization URL received' ), {
+				name: 'missing_authorize_url',
+			} );
 		}
 		window.location.href = decorateAuthUrl( authorizeUrl );
 		return;
@@ -332,10 +321,34 @@ async function startConnectionFlow( siteRegistered ) {
 	} );
 
 	if ( ! result?.authorizeUrl ) {
-		throw new Error( 'No authorization URL received' );
+		throw Object.assign( new Error( 'No authorization URL received' ), {
+			name: 'missing_authorize_url',
+		} );
 	}
 
 	window.location.href = decorateAuthUrl( result.authorizeUrl );
+}
+
+/**
+ * After a Safe Mode action, do what the shared Safe Mode screen does by default.
+ *
+ * @param {object} result - The action's result.
+ */
+function finishIdentityCrisisAction( result ) {
+	// Optional: an older shared connection bundle has no such helper.
+	if ( typeof onIdentityCrisisActionSuccess === 'function' ) {
+		onIdentityCrisisActionSuccess( result );
+		return;
+	}
+	if ( result.action !== 'confirm-safe-mode' ) {
+		return;
+	}
+	const url = withoutClearConfirmation( window.location.href );
+	if ( url === window.location.href ) {
+		window.location.reload();
+	} else {
+		window.location.replace( url );
+	}
 }
 
 /**
@@ -589,7 +602,7 @@ function SectionHeading( { title, showShield = false } ) {
 function ProtectedOwnerShield() {
 	// Shared with the confirmation dialog, so the badge and the dialog describe one lock.
 	const { lockedNotice, pendingLockNotice } = getProtectedOwnerConfirmationCopy();
-	const notice = protectedOwnerState()?.anchored ? lockedNotice : pendingLockNotice;
+	const notice = protectedOwnerStatus.anchored ? lockedNotice : pendingLockNotice;
 	const icon = createElement( 'span', {
 		className: 'dashicons dashicons-shield jetpack-connector__protected-owner-shield',
 		role: 'img',
@@ -615,41 +628,11 @@ function connectedAccountTitle( user ) {
 		return __( 'Connected as', 'jetpack-connection' );
 	}
 
-	if ( protectedOwnerIsPending() ) {
+	if ( protectedOwnerStatus.isPending ) {
 		return __( 'Connection owner — unconfirmed', 'jetpack-connection' );
 	}
 
 	return __( 'Connected as owner', 'jetpack-connection' );
-}
-
-/**
- * What each Manager::PO_STATE_* value means for the card: which slot it asks for, and whether
- * an anchor is stored. A status missing here, such as `NOT_ELIGIBLE`, leaves the card as it is.
- */
-const PROTECTED_OWNER_STATES = {
-	CAN_ESTABLISH: { slot: 'confirm', anchored: false },
-	NEEDS_CONNECT_TO_ESTABLISH: { slot: 'connect', anchored: false },
-	NEEDS_OWNER_RECONNECT: { slot: 'reconnect', anchored: true },
-	NEEDS_DIFFERENT_OWNER: { slot: 'other-owner', anchored: true },
-	RE_EVALUATE: { slot: null, anchored: true },
-};
-
-/**
- * What the card should do about this site's protected owner.
- *
- * @return {object|null} Entry from PROTECTED_OWNER_STATES, or null when there is nothing to do.
- */
-function protectedOwnerState() {
-	return ( protectedOwner && PROTECTED_OWNER_STATES[ protectedOwner.status ] ) || null;
-}
-
-/**
- * Which protected-owner slot to render, if any.
- *
- * @return {string|null} `confirm`, `connect`, `reconnect`, `other-owner`, or null.
- */
-function protectedOwnerSlotKind() {
-	return protectedOwnerState()?.slot || null;
 }
 
 /**
@@ -666,30 +649,7 @@ function supportLink() {
 }
 
 /**
- * Whether a protected owner is requested or stored but not yet the connection owner.
- *
- * Derived from the same table as the slot so the two cannot disagree about one site.
- *
- * @return {boolean} True while the connection owner is unconfirmed.
- */
-function protectedOwnerIsPending() {
-	return protectedOwnerSlotKind() !== null;
-}
-
-/**
- * Whether the connection owner is the protected owner the anchor names.
- *
- * @return {boolean} True once a protected owner is settled.
- */
-function protectedOwnerIsEstablished() {
-	return Boolean( protectedOwnerState()?.anchored ) && ! protectedOwnerIsPending();
-}
-
-/**
  * Whether the viewer can give up this site's protected ownership.
- *
- * Only the confirmed owner, and only once ownership is settled: every pending state already
- * offers its own slot, and releasing from one of those would unlock a lock nobody holds yet.
  *
  * @param {object|null} viewer - The viewer's row data from useCardConnection().
  * @return {boolean} True when the release row should be shown.
@@ -697,11 +657,7 @@ function protectedOwnerIsEstablished() {
 function canReleaseProtectedOwner( viewer ) {
 	// Holding the connection too, which is the gate the release endpoint applies: a settled site
 	// has the anchored owner there, and a shared binding alone would earn a 403.
-	return (
-		protectedOwnerIsEstablished() &&
-		Boolean( protectedOwner?.viewerIsConfirmedOwner ) &&
-		Boolean( viewer?.isOwner )
-	);
+	return protectedOwnerStatus.canRelease && Boolean( viewer?.isOwner );
 }
 
 /**
@@ -713,7 +669,8 @@ function canReleaseProtectedOwner( viewer ) {
  */
 function ReleaseOwnershipSection( { isBusy = false } ) {
 	const [ isReleaseOpen, setIsReleaseOpen ] = useState( false );
-	const { isOfflineMode, subjectNoun } = useCardConnection();
+	const { isOfflineMode, subjectNoun, viewerConnectionType } = useCardConnection();
+	const { trackingContext, track } = useTracking( { isOfflineMode, viewerConnectionType } );
 
 	return createElement(
 		VStack,
@@ -724,7 +681,10 @@ function ReleaseOwnershipSection( { isBusy = false } ) {
 				variant: 'link',
 				className: 'jetpack-connector__inline-action',
 				disabled: isBusy || isOfflineMode,
-				onClick: () => setIsReleaseOpen( true ),
+				onClick: () => {
+					track( CONNECTION_EVENTS?.cardActionClick, { action: 'release_protected_owner' } );
+					setIsReleaseOpen( true );
+				},
 			},
 			__( 'Release ownership', 'jetpack-connection' )
 		),
@@ -734,6 +694,7 @@ function ReleaseOwnershipSection( { isBusy = false } ) {
 					apiRoot,
 					apiNonce,
 					subject: subjectNoun,
+					trackingContext,
 					onClose: () => setIsReleaseOpen( false ),
 					onReleased: () => window.location.reload(),
 				} )
@@ -748,8 +709,9 @@ function ReleaseOwnershipSection( { isBusy = false } ) {
  */
 function ProtectedOwnerSection() {
 	const [ isConfirmOpen, setIsConfirmOpen ] = useState( false );
-	const { subjectNoun } = useCardConnection();
-	const kind = protectedOwnerSlotKind();
+	const { subjectNoun, isOfflineMode, viewerConnectionType } = useCardConnection();
+	const { trackingContext, track } = useTracking( { isOfflineMode, viewerConnectionType } );
+	const kind = protectedOwnerStatus.slot;
 	let title;
 	let body;
 
@@ -821,7 +783,10 @@ function ProtectedOwnerSection() {
 				{
 					variant: 'link',
 					className: 'jetpack-connector__inline-action',
-					onClick: () => setIsConfirmOpen( true ),
+					onClick: () => {
+						track( CONNECTION_EVENTS?.cardActionClick, { action: 'confirm_protected_owner' } );
+						setIsConfirmOpen( true );
+					},
 				},
 				sprintf(
 					// translators: %s: "site" or "store".
@@ -856,6 +821,7 @@ function ProtectedOwnerSection() {
 					apiRoot,
 					apiNonce,
 					subject: subjectNoun,
+					trackingContext,
 					onClose: () => setIsConfirmOpen( false ),
 					onConfirmed: () => window.location.reload(),
 				} )
@@ -872,12 +838,14 @@ function ProtectedOwnerSection() {
  * @return {object} React element.
  */
 function ConnectPrompt( { onConnect, isConnecting } ) {
-	const { isRegistered, isConnected, isOfflineMode, owner, currentUser } = useCardConnection();
+	const { isRegistered, isConnected, isOfflineMode, owner, currentUser, canTakeOwnerSlot } =
+		useCardConnection();
 	const promptKind = getUserConnectKind( {
 		isRegistered,
 		hasConnectedOwner: isConnected,
 		owner,
 		currentUserId: currentUser?.id,
+		canTakeOwnerSlot,
 	} );
 	const isReconnectingOwner = 'reconnect-owner' === promptKind;
 	const promptText = getUserConnectMessage( promptKind );
@@ -978,6 +946,7 @@ function ConfirmationModal( { title, message, onConfirm, onCancel } ) {
  */
 function TransferOwnershipModal( { onClose, onTransferred } ) {
 	const [ isTransferring, setIsTransferring ] = useState( false );
+	const { trackingContext } = useTracking( useCardConnection() );
 
 	return createElement(
 		Modal,
@@ -997,6 +966,7 @@ function TransferOwnershipModal( { onClose, onTransferred } ) {
 			apiNonce,
 			onBusyChange: setIsTransferring,
 			onTransferred,
+			trackingContext,
 		} )
 	);
 }
@@ -1128,9 +1098,19 @@ function IDCPanel() {
 	const [ error, setError ] = useState( null );
 	const [ pendingConfirm, setPendingConfirm ] = useState( null );
 	const [ showWhy, setShowWhy ] = useState( false );
-	const { hasJetpackPlugin, subjectNoun } = useCardConnection();
+	const { hasJetpackPlugin, subjectNoun, isOfflineMode, viewerConnectionType } =
+		useCardConnection();
+	const { track, trackingContext } = useTracking( { isOfflineMode, viewerConnectionType } );
+	// Also bumps the `jetpack-idc` MC stat the Identity Crisis screen bumps, when the site allows tracking.
+	const trackIdc = ( event, stat ) => {
+		track( event, idcTrackingProps );
+		if ( stat && trackingContext && idc?.bumpStats && typeof bumpConnectionStat === 'function' ) {
+			bumpConnectionStat( 'jetpack-idc', stat );
+		}
+	};
 
 	const handleMigrate = async () => {
+		trackIdc( 'jetpack_idc_migrate', 'migrate' );
 		setBusyAction( 'migrate' );
 		setError( null );
 		try {
@@ -1151,6 +1131,7 @@ function IDCPanel() {
 	};
 
 	const handleStartFresh = async () => {
+		trackIdc( 'jetpack_idc_start_fresh', 'start-fresh' );
 		setBusyAction( 'start-fresh' );
 		setError( null );
 		try {
@@ -1171,20 +1152,27 @@ function IDCPanel() {
 	};
 
 	const handleStaySafe = async () => {
+		trackIdc( 'jetpack_idc_confirm_safe_mode', 'confirm-safe-mode' );
 		setBusyAction( 'safe-mode' );
 		setError( null );
 		try {
 			await postIdcAction( 'confirm-safe-mode' );
-			window.location.reload();
 		} catch ( err ) {
-			setError(
-				err?.message || __( 'Failed to confirm Safe Mode. Please try again.', 'jetpack-connection' )
-			);
-			setBusyAction( null );
+			if ( err?.response?.code !== 'confirm_safe_mode_not_in_safe_mode' ) {
+				setError(
+					err?.message ||
+						__( 'Failed to confirm Safe Mode. Please try again.', 'jetpack-connection' )
+				);
+				setBusyAction( null );
+				return;
+			}
 		}
+		// Not a bare reload: the admin bar link's arguments would clear the confirmation again.
+		finishIdentityCrisisAction( { action: 'confirm-safe-mode' } );
 	};
 
 	const executeDisconnect = async () => {
+		trackIdc( 'jetpack_idc_disconnect_site' );
 		setPendingConfirm( null );
 		setBusyAction( 'disconnect' );
 		setError( null );
@@ -1204,6 +1192,7 @@ function IDCPanel() {
 	};
 
 	const handleDisconnect = () => {
+		track( CONNECTION_EVENTS?.cardActionClick, { action: 'safe_mode_disconnect_site' } );
 		setPendingConfirm( {
 			title: sprintf(
 				// translators: %s: "site" or "store".
@@ -1514,6 +1503,98 @@ function IDCPanel() {
 	);
 }
 
+/**
+ * Disconnect site, and the dialog it opens. In Safe Mode the server only clears this site's tokens.
+ *
+ * @param {object}  props            - Component props.
+ * @param {boolean} props.isSafeMode - On the Safe Mode screen, where Disconnect records Safe Mode's events.
+ * @return {object} React element.
+ */
+function DisconnectSite( { isSafeMode = false } ) {
+	const [ isDialogOpen, setIsDialogOpen ] = useState( false );
+	const { isOfflineMode, tracksIdentity, connectedPlugins, viewerConnectionType } =
+		useCardConnection();
+	const { track } = useTracking( { isOfflineMode, viewerConnectionType } );
+	const buttonRef = useRef( null );
+
+	return createElement(
+		Fragment,
+		null,
+		createElement(
+			Button,
+			{
+				ref: buttonRef,
+				variant: 'secondary',
+				isDestructive: true,
+				size: 'compact',
+				disabled: isOfflineMode,
+				onClick: () => {
+					track( CONNECTION_EVENTS?.cardActionClick, {
+						action: isSafeMode ? 'safe_mode_disconnect_site' : 'disconnect_site',
+					} );
+					setIsDialogOpen( true );
+				},
+				className: 'jetpack-connector__disconnect-site',
+			},
+			__( 'Disconnect site', 'jetpack-connection' )
+		),
+		// Mounted only while open, so a reopened dialog starts again at its first step.
+		isDialogOpen
+			? createElement( DisconnectDialog, {
+					apiRoot,
+					apiNonce,
+					connectedPlugins,
+					// No connectedSiteId: without it the dialog skips the disconnect survey.
+					connectedUser: tracksIdentity,
+					context: TRACKING_CONTEXT,
+					isOpen: true,
+					// The dialog disconnects on its first step; the reload waits for its closing steps.
+					onDisconnected: () => {
+						if ( isSafeMode && typeof trackIdentityCrisisEvent === 'function' ) {
+							trackIdentityCrisisEvent( CONNECTION_EVENTS.idcDisconnectSite, TRACKING_CONTEXT, {
+								use_beacon: true,
+							} );
+						}
+						window.location.reload();
+					},
+					onClose: () => {
+						setIsDialogOpen( false );
+						focusWhenReady( buttonRef.current );
+					},
+				} )
+			: null
+	);
+}
+
+/**
+ * The new Safe Mode screen, behind the `connection-idc-screen` flag. It replaces IDCPanel and reads the shared state.
+ *
+ * @param {object}   props            - Component props.
+ * @param {Function} props.onMigrated - Called once a migrate succeeds.
+ * @return {object} React element.
+ */
+function SafeModeScreen( { onMigrated } ) {
+	return createElement( IdentityCrisis, {
+		context: 'connectors',
+		showHeader: false,
+		redirectUri: redirectUri || undefined,
+		from: CONNECTION_FROM.connectionSafeModeConnectors,
+		hostActions: isManagedPlatformSite
+			? null
+			: createElement( DisconnectSite, { isSafeMode: true } ),
+		onActionSuccess: result => {
+			if ( result.action === 'start-fresh' ) {
+				window.location.href = withSkipPricing( result.connectUrl );
+				return;
+			}
+			if ( result.action === 'migrate' ) {
+				onMigrated();
+			}
+			finishIdentityCrisisAction( result );
+		},
+	} );
+}
+
 /* ── Expanded details panel ─────────────────────────────────────── */
 
 /**
@@ -1536,20 +1617,21 @@ function ExpandedDetails( {
 		ownerIsViewer,
 		isOwnerConnectionBroken,
 		isOfflineMode,
-		tracksIdentity,
-		connectedPlugins,
+		viewerConnectionType,
+		canChangeOwner,
 	} = useCardConnection();
 	const [ isDisconnectUserOpen, setIsDisconnectUserOpen ] = useState( false );
 	const [ showDetailsModal, setShowDetailsModal ] = useState( false );
 	const [ isTransferOpen, setIsTransferOpen ] = useState( false );
-	const [ isDisconnectDialogOpen, setIsDisconnectDialogOpen ] = useState( false );
 	const [ pendingConfirm, setPendingConfirm ] = useState( null );
 	const [ actionError, setActionError ] = useState( null );
+	const { track } = useTracking( { isOfflineMode, viewerConnectionType } );
 	const detailsLinkRef = useRef( null );
 	const transferOwnershipRef = useRef( null );
 	const transferredRef = useRef( false );
+	// The server decides; an older one sends no answer, so only the owner is offered it, as before.
+	const canOfferTransfer = Boolean( viewer ) && ( canChangeOwner ?? viewer.isOwner );
 	const confirmTriggerRef = useRef( null );
-	const disconnectSiteRef = useRef( null );
 	const disconnectAccountRef = useRef( null );
 
 	const isErrorBannerShown = Boolean( connectionErrorNotice?.hasConnectionError );
@@ -1560,7 +1642,7 @@ function ExpandedDetails( {
 		isOwnerConnectionBroken,
 		canConnect: Boolean( onConnect ),
 		isErrorBannerShown,
-		isProtectedOwnerPending: protectedOwnerIsPending(),
+		isProtectedOwnerPending: protectedOwnerStatus.isPending,
 	} );
 
 	return createElement(
@@ -1581,7 +1663,7 @@ function ExpandedDetails( {
 					user: viewer,
 					// This row stands in for the connection-owner row when the viewer is the
 					// owner, so it carries the shield the other row would have shown.
-					showShield: viewer.isOwner && protectedOwnerIsEstablished(),
+					showShield: viewer.isOwner && protectedOwnerStatus.isEstablished,
 					actionSlot:
 						isManagedPlatformSite && viewer.isOwner
 							? null
@@ -1589,7 +1671,7 @@ function ExpandedDetails( {
 									// The links right-align themselves; an alignment prop here would fight the mobile reset.
 									VStack,
 									{ spacing: 1 },
-									viewer.isOwner
+									canOfferTransfer
 										? createElement(
 												Button,
 												{
@@ -1597,7 +1679,12 @@ function ExpandedDetails( {
 													variant: 'link',
 													className: 'jetpack-connector__inline-action',
 													disabled: isOfflineMode,
-													onClick: () => setIsTransferOpen( true ),
+													onClick: () => {
+														track( CONNECTION_EVENTS?.cardActionClick, {
+															action: 'transfer_ownership',
+														} );
+														setIsTransferOpen( true );
+													},
 												},
 												__( 'Transfer ownership', 'jetpack-connection' )
 											)
@@ -1609,7 +1696,12 @@ function ExpandedDetails( {
 											variant: 'link',
 											isDestructive: true,
 											disabled: isOfflineMode,
-											onClick: () => setIsDisconnectUserOpen( true ),
+											onClick: () => {
+												track( CONNECTION_EVENTS?.cardActionClick, {
+													action: 'disconnect_account',
+												} );
+												setIsDisconnectUserOpen( true );
+											},
 											className: 'jetpack-connector__inline-action',
 										},
 										__( 'Disconnect account', 'jetpack-connection' )
@@ -1638,7 +1730,7 @@ function ExpandedDetails( {
 				} )
 			: null,
 
-		protectedOwnerSlotKind() ? createElement( ProtectedOwnerSection ) : null,
+		protectedOwnerStatus.slot ? createElement( ProtectedOwnerSection ) : null,
 
 		// Connection owner, once a protected owner is established or was never requested.
 		sections.ownerRow
@@ -1646,7 +1738,7 @@ function ExpandedDetails( {
 					title: __( 'Connection owner', 'jetpack-connection' ),
 					user: owner,
 					subtitle: false,
-					showShield: protectedOwnerIsEstablished(),
+					showShield: protectedOwnerStatus.isEstablished,
 				} )
 			: null,
 
@@ -1677,6 +1769,7 @@ function ExpandedDetails( {
 								variant: 'link',
 								onClick: e => {
 									e.currentTarget.blur();
+									track( CONNECTION_EVENTS?.cardActionClick, { action: 'details_modal' } );
 									setShowDetailsModal( true );
 								},
 								className: 'jetpack-connector__details-link',
@@ -1690,27 +1783,15 @@ function ExpandedDetails( {
 							{
 								variant: 'link',
 								href: connectedUsersUrl,
+								onClick: () =>
+									track( CONNECTION_EVENTS?.cardActionClick, { action: 'connected_users' } ),
 								className: 'jetpack-connector__connected-users-link',
 							},
 							__( 'Connected users', 'jetpack-connection' )
 						)
 					: null
 			),
-			isManagedPlatformSite
-				? null
-				: createElement(
-						Button,
-						{
-							ref: disconnectSiteRef,
-							variant: 'secondary',
-							isDestructive: true,
-							size: 'compact',
-							disabled: isOfflineMode,
-							onClick: () => setIsDisconnectDialogOpen( true ),
-							className: 'jetpack-connector__disconnect-site',
-						},
-						__( 'Disconnect site', 'jetpack-connection' )
-					)
+			isManagedPlatformSite ? null : createElement( DisconnectSite )
 		),
 
 		// Modals (rendered but visually hidden until triggered).
@@ -1733,30 +1814,12 @@ function ExpandedDetails( {
 					},
 				} )
 			: null,
-		// Mounted only while open, so a reopened dialog starts again at its first step.
-		isDisconnectDialogOpen
-			? createElement( DisconnectDialog, {
-					apiRoot,
-					apiNonce,
-					connectedPlugins,
-					// No connectedSiteId: without it the dialog skips the disconnect survey.
-					connectedUser: tracksIdentity,
-					context: 'connectors',
-					isOpen: true,
-					// The dialog disconnects on its first step; the reload waits for its closing steps.
-					onDisconnected: () => window.location.reload(),
-					onClose: () => {
-						setIsDisconnectDialogOpen( false );
-						focusWhenReady( disconnectSiteRef.current );
-					},
-				} )
-			: null,
 		isDisconnectUserOpen
 			? createElement( DisconnectUserDialog, {
 					isOpen: true,
 					apiRoot,
 					apiNonce,
-					context: 'connectors',
+					context: TRACKING_CONTEXT,
 					// The unlink already recorded itself in the store, which a non-owner's row reads
 					// from. Otherwise card-only data such as protectedOwner changed too, so reload.
 					onUnlinked: () => {
@@ -1770,10 +1833,12 @@ function ExpandedDetails( {
 						setIsDisconnectUserOpen( false );
 						focusWhenReady( disconnectAccountRef.current );
 					},
-					onTransferOwnership: () => {
-						setIsDisconnectUserOpen( false );
-						setIsTransferOpen( true );
-					},
+					onTransferOwnership: canOfferTransfer
+						? () => {
+								setIsDisconnectUserOpen( false );
+								setIsTransferOpen( true );
+							}
+						: undefined,
 				} )
 			: null,
 		isTransferOpen
@@ -1816,18 +1881,23 @@ function ExpandedDetails( {
 function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 	const connectorName = name || label;
 	const connectorLogo = logo || icon || CONNECTOR_LOGO;
-	const [ isExpanded, setIsExpanded ] = useState( false );
+	const [ isExpanded, setIsExpanded ] = useState( isLinkedTo );
+	const [ hasBeenExpanded, setHasBeenExpanded ] = useState( isLinkedTo );
+	const isMigrated = useRef( false );
 	const {
 		isConnected,
 		isRegistered: isSiteRegistered,
 		isOfflineMode,
 		isFirstConnection,
 		isInSafeMode,
+		useNewSafeModeScreen,
 		isOwnerConnectionBroken,
 		viewer,
 		currentUser,
 		tracksIdentity,
+		viewerConnectionType,
 	} = useCardConnection();
+	const { track } = useTracking( { isOfflineMode, viewerConnectionType } );
 	const [ isConnecting, setIsConnecting ] = useState( false );
 	// Identify the viewer once here, so every dialog the card opens records events under them.
 	useEffect( () => {
@@ -1838,13 +1908,25 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 		data.authError ? { message: data.authError, detail: null } : null
 	);
 	const errorNotice = useConnectionErrorNotice( {
-		trackingContext: 'connectors',
+		trackingContext: TRACKING_CONTEXT,
 		reconnectRedirectUrl: connectorsUrl,
 		reconnectFrom: 'jetpack-connector',
 	} );
 	// Hidden in offline mode, where the card disables connection actions.
 	const connectionErrorNotice = isOfflineMode ? null : errorNotice;
 	const connectionErrorSeverity = connectionErrorNotice?.severity ?? null;
+
+	// The denominator for every other event: once per page load, however often the card re-renders.
+	const hasTrackedView = useRef( false );
+	useEffect( () => {
+		if ( hasTrackedView.current || isOfflineMode ) {
+			return;
+		}
+		hasTrackedView.current = true;
+		track( CONNECTION_EVENTS?.cardView );
+		// Deliberately once: later changes to these values are not new views.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [] );
 	// Reset "Connecting…" state when the page is restored from bfcache
 	// (e.g. user hits Back after being redirected to the auth page).
 	useEffect( () => {
@@ -1861,6 +1943,9 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 		if ( isOfflineMode ) {
 			return;
 		}
+		track( CONNECTION_EVENTS?.cardActionClick, {
+			action: isSiteRegistered ? 'connect_authorize' : 'connect_register',
+		} );
 		setIsConnecting( true );
 		setConnectError( null );
 
@@ -1875,6 +1960,9 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 				)
 			);
 			setIsConnecting( false );
+			track( CONNECTION_EVENTS?.registrationError, {
+				error_code: getRegistrationErrorCode?.( err ) ?? 'unknown',
+			} );
 		}
 	};
 
@@ -1922,7 +2010,24 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 		const toggleProps = {
 			variant: 'secondary',
 			size: 'compact',
-			onClick: () => setIsExpanded( ! isExpanded ),
+			onClick: () => {
+				// After a migrate, the page says Safe Mode until it reloads.
+				if ( isMigrated.current ) {
+					if ( isExpanded && isLinkedTo ) {
+						// Keep the card closed after the reload.
+						const url = new URL( window.location.href );
+						url.searchParams.delete( 'connector' );
+						window.history.replaceState( window.history.state, '', url );
+					}
+					window.location.reload();
+					return;
+				}
+				if ( ! isExpanded ) {
+					track( CONNECTION_EVENTS?.cardActionClick, { action: 'details_open' } );
+				}
+				setIsExpanded( ! isExpanded );
+				setHasBeenExpanded( true );
+			},
 			'aria-expanded': isExpanded,
 		};
 		let toggleLabel = isExpanded
@@ -1940,15 +2045,24 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 			createElement( Button, toggleProps, toggleLabel )
 		);
 
-		if ( isExpanded ) {
+		// Close only hides the new screen: unmounting it would lose track of an action still running.
+		const keepsSafeModeScreen = isInSafeMode && useNewSafeModeScreen && hasBeenExpanded;
+		if ( isExpanded || keepsSafeModeScreen ) {
 			const needsUserConnection = ! viewer;
+			const safeModeContent = useNewSafeModeScreen
+				? createElement( SafeModeScreen, {
+						onMigrated: () => {
+							isMigrated.current = true;
+						},
+					} )
+				: createElement( IDCPanel );
 			expandedContent = createElement(
 				'div',
-				{ className: 'jetpack-connector__expanded' },
+				{ className: 'jetpack-connector__expanded', hidden: ! isExpanded },
 				// While in Safe Mode, the identity-crisis resolution options
 				// replace the standard connection details.
 				isInSafeMode
-					? createElement( IDCPanel )
+					? safeModeContent
 					: createElement( ExpandedDetails, {
 							isConnecting: needsUserConnection ? isConnecting : false,
 							onConnect: needsUserConnection ? handleConnect : null,
@@ -2006,7 +2120,7 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 	);
 }
 
-registerConnector( 'wordpress_com', {
+registerConnector( CONNECTOR_ID, {
 	name: data.connectorName ?? 'Jetpack Connection',
 	label: data.connectorName ?? 'Jetpack Connection',
 	description:

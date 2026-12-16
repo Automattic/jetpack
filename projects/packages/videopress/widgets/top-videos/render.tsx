@@ -135,7 +135,7 @@ function TopVideosReport() {
 	useReportActions( {
 		csv: {
 			report: 'videos',
-			status: { isLoading: isInitialLoading, isFetching, isError: primary.isError },
+			status: { isLoading: isInitialLoading, isError: primary.isError },
 			rowCount: rows.length,
 		},
 	} );
@@ -148,7 +148,6 @@ function TopVideosReport() {
 
 	return (
 		<Leaderboard
-			chartTitle={ __( 'Top videos', 'jetpack-videopress-pkg' ) }
 			rows={ rows }
 			columns={ { label: __( 'Videos', 'jetpack-videopress-pkg' ), metric: 'views' } }
 			status={ {

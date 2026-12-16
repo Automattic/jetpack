@@ -1,12 +1,14 @@
 import { needsReportDateParamsSeed } from '@jetpack-premium-analytics/data';
 import {
+	getConnectionlessSectionSlugs,
 	isPremiumAnalyticsInitialSyncFinished,
 	isPremiumAnalyticsSiteConnected,
 } from '../site-readiness';
+import { WIDGET_MODULES_QUERY } from '../use-widget-modules';
+import { DASHBOARD_SECTIONS_QUERY } from './hooks/use-dashboard-sections';
 import { route } from './route';
 
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
-	ensureCoreSettingsReady: jest.fn( () => Promise.resolve() ),
 	getPolicyDefaultPreset: jest.fn( () => undefined ),
 	getSectionDatePolicy: () => ( { lockedIntervals: [] } ),
 	isPresetLockedByPolicy: () => true,
@@ -41,6 +43,7 @@ jest.mock( '@jetpack-premium-analytics/data', () => ( {
 } ) );
 
 jest.mock( '../site-readiness', () => ( {
+	getConnectionlessSectionSlugs: jest.fn( () => [] ),
 	isPremiumAnalyticsSiteConnected: jest.fn( () => true ),
 	isPremiumAnalyticsInitialSyncFinished: jest.fn( () => true ),
 } ) );
@@ -50,6 +53,18 @@ jest.mock( '../stats-date-window', () => ( {
 	limitStatsDateSearch: jest.fn( () => undefined ),
 	dateWindowNotice: () => undefined,
 	withoutCarriedYearWindow: ( search: object ) => ( { ...search } ),
+} ) );
+
+const mockGetEntityRecords = jest.fn( () => Promise.resolve( [] ) );
+
+jest.mock( '@wordpress/data', () => ( {
+	resolveSelect: () => ( { getEntityRecords: mockGetEntityRecords } ),
+	useSelect: jest.fn(),
+} ) );
+
+jest.mock( '@wordpress/core-data', () => ( {
+	store: 'core',
+	useEntityRecords: jest.fn(),
 } ) );
 
 jest.mock( '@wordpress/route', () => ( {
@@ -75,6 +90,25 @@ describe( 'dashboard route.beforeLoad', () => {
 		( isPremiumAnalyticsSiteConnected as jest.Mock ).mockReturnValueOnce( false );
 
 		await expect( beforeLoad( settledSearch ) ).rejects.toMatchObject( { to: '/connect' } );
+	} );
+
+	it( 'opens on a disconnected site with a tab that runs without a connection', async () => {
+		( isPremiumAnalyticsSiteConnected as jest.Mock ).mockReturnValueOnce( false );
+		( getConnectionlessSectionSlugs as jest.Mock ).mockReturnValueOnce( [ 'woocommerce' ] );
+
+		await expect( beforeLoad( settledSearch ) ).resolves.toBeUndefined();
+	} );
+
+	it( 'sends a link to the former Settings tab to the Settings page, with the rest of its search', async () => {
+		await expect( beforeLoad( { ...settledSearch, section: 'settings' } ) ).rejects.toEqual(
+			expect.objectContaining( { to: '/settings', replace: true, search: settledSearch } )
+		);
+	} );
+
+	it( 'drops a company scope, which only the AI company page owns, keeping the rest of the search', async () => {
+		await expect( beforeLoad( { ...settledSearch, company: 'openai' } ) ).rejects.toEqual(
+			expect.objectContaining( { to: '/', replace: true, search: settledSearch } )
+		);
 	} );
 
 	// Only the store section's data waits on the analytics sync, so an unfinished
@@ -146,5 +180,22 @@ describe( 'dashboard route.beforeLoad', () => {
 		} );
 
 		expect( search ).toMatchObject( { comp: '1', compare_preset: 'previous-period' } );
+	} );
+} );
+
+describe( 'dashboard route.loader', () => {
+	it( 'requests the dashboard sections and widget modules', () => {
+		route.loader();
+
+		expect( mockGetEntityRecords ).toHaveBeenCalledWith(
+			'root',
+			'dashboardSection',
+			DASHBOARD_SECTIONS_QUERY
+		);
+		expect( mockGetEntityRecords ).toHaveBeenCalledWith(
+			'root',
+			'widgetModule',
+			WIDGET_MODULES_QUERY
+		);
 	} );
 } );

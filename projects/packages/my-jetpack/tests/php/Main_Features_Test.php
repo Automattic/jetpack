@@ -34,11 +34,21 @@ class Main_Features_Test extends TestCase {
 		$plugins = function () {
 			return array( 'jetpack-boost-dev/jetpack-boost.php' => array( 'Name' => 'Boost' ) );
 		};
+		// The SEO card shows only where Jetpack offers its module, with or without the mock plugin loaded.
+		$seo_module         = static function ( $modules ) {
+			return array_merge( (array) $modules, array( Main_Features::SEO_MODULE ) );
+		};
+		$seo_module_version = static function ( $modules ) {
+			return array_merge( (array) $modules, array( Main_Features::SEO_MODULE => '1.0' ) );
+		};
 		add_filter( 'all_plugins', $plugins );
+		add_filter( 'jetpack_get_available_standalone_modules', $seo_module );
+		add_filter( 'jetpack_get_available_modules', $seo_module_version );
 		try {
 			$state    = Main_Features::get_state( true );
 			$features = array_column( $state['features'], null, 'slug' );
-			$this->assertSame( array_keys( Main_Features::get_feature_definitions() ), array_keys( array_intersect_key( Main_Features::get_feature_definitions(), $features ) ) );
+			$offered  = array_filter( Main_Features::get_feature_definitions(), fn( $definition ) => $definition['delivery']['jetpack'] || '' !== $definition['delivery']['plugin'] );
+			$this->assertSame( array_keys( $offered ), array_keys( array_intersect_key( $offered, $features ) ) );
 			$this->assertSame( Main_Features::PLUGIN_INACTIVE, $features['boost']['plugin_status'] );
 			$this->assertSame( 'jetpack-boost-dev/jetpack-boost.php', Main_Features::get_plugin_file( 'jetpack-boost', Products\Boost::class ) );
 			$this->assertSame( admin_url( 'admin.php?page=jetpack-boost' ), $features['boost']['manage_url'] );
@@ -54,6 +64,8 @@ class Main_Features_Test extends TestCase {
 			}
 		} finally {
 			remove_filter( 'all_plugins', $plugins );
+			remove_filter( 'jetpack_get_available_standalone_modules', $seo_module );
+			remove_filter( 'jetpack_get_available_modules', $seo_module_version );
 		}
 	}
 
@@ -106,6 +118,23 @@ class Main_Features_Test extends TestCase {
 		add_filter( 'pre_http_request', $filter );
 		Wpcom_Products::get_products( true );
 		remove_filter( 'pre_http_request', $filter );
+	}
+
+	/**
+	 * Runs $callback under a locale of its own, so the definitions are built afresh.
+	 *
+	 * @param string   $locale   A locale no other test uses.
+	 * @param callable $callback What to run.
+	 * @return mixed What $callback returns.
+	 */
+	private function in_fresh_locale( $locale, callable $callback ) {
+		$filter = static fn() => $locale;
+		add_filter( 'locale', $filter );
+		try {
+			return $callback();
+		} finally {
+			remove_filter( 'locale', $filter );
+		}
 	}
 
 	/**
@@ -177,14 +206,63 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * Brute Force Protection sits with Security, Shortlinks with Engagement, and Infinite Scroll in Other.
+	 * Login protection sits with Protect, under the Security filter, Shortlinks with Engagement, and Infinite Scroll in Other.
 	 */
 	public function test_module_groups_place_the_regrouped_modules() {
 		$groups = array_column( Main_Features::get_module_groups(), 'modules', 'label' );
 
-		$this->assertContains( 'protect', $groups['Security'] );
+		$this->assertContains( 'protect', $groups['Protect'] );
+		$this->assertSame( array( 'security' ), array_column( Main_Features::get_module_groups(), 'groups', 'label' )['Protect'] );
 		$this->assertContains( 'shortlinks', $groups['Engagement'] );
 		$this->assertNotContains( 'infinite-scroll', array_merge( ...array_values( $groups ) ) );
+	}
+
+	/**
+	 * Features lists either the SEO card or its modules' rows, never both and never neither.
+	 *
+	 * @dataProvider provide_seo_card_cases
+	 * @param bool $offered    Whether Jetpack offers the SEO card's module.
+	 * @param bool $host_hides Whether the host hides the SEO card.
+	 */
+	#[DataProvider( 'provide_seo_card_cases' )]
+	public function test_seo_card_replaces_its_module_rows_only_where_it_shows( $offered, $host_hides ) {
+		$standalone = static fn( $modules ) => array_merge( (array) $modules, array( Main_Features::SEO_MODULE ) );
+		$versioned  = static fn( $modules ) => array_merge( (array) $modules, array( Main_Features::SEO_MODULE => '1.0' ) );
+		$visibility = static fn( $states ) => array_merge( (array) $states, array( 'seo' => 'hidden' ) );
+		if ( $offered ) {
+			add_filter( 'jetpack_get_available_standalone_modules', $standalone );
+			add_filter( 'jetpack_get_available_modules', $versioned );
+		}
+		if ( $host_hides ) {
+			add_filter( 'jetpack_my_jetpack_feature_visibility', $visibility );
+		}
+		try {
+			$state = Main_Features::get_state( true );
+			$shows = in_array( 'seo', array_column( $state['features'], 'slug' ), true );
+
+			$this->assertSame( $offered && ! $host_hides, $shows );
+			$this->assertSame(
+				$shows ? Main_Features::SEO_CARD_MODULES : array(),
+				array_values( array_intersect( Main_Features::SEO_CARD_MODULES, $state['hidden_modules'] ) )
+			);
+			// The rows' words still find their switch.
+			$this->assertSame( $shows, str_contains( array_column( $state['features'], 'search_terms', 'slug' )['seo'] ?? '', 'Sitemaps' ) );
+		} finally {
+			remove_filter( 'jetpack_get_available_standalone_modules', $standalone );
+			remove_filter( 'jetpack_get_available_modules', $versioned );
+			remove_filter( 'jetpack_my_jetpack_feature_visibility', $visibility );
+		}
+	}
+
+	/**
+	 * @return array<string, array{bool, bool}>
+	 */
+	public static function provide_seo_card_cases() {
+		return array(
+			'not offered'         => array( false, false ),
+			'offered'             => array( true, false ),
+			'offered, host hides' => array( true, true ),
+		);
 	}
 
 	/**
@@ -209,6 +287,25 @@ class Main_Features_Test extends TestCase {
 		sort( $slugs );
 
 		$this->assertSame( array( 'activity-log', 'backup', 'jetpack-ai', 'newsletter', 'social' ), $slugs );
+	}
+
+	/**
+	 * @dataProvider provide_local_flags
+	 * @param bool $local Whether the catalog is built for offline Features.
+	 */
+	#[DataProvider( 'provide_local_flags' )]
+	public function test_forms_names_its_cloud_parts_only_offline( $local ) {
+		$forms = array_column( Main_Features::get_features( $local ), 'long_description', 'slug' )['jetpack-forms'];
+
+		$this->assertSame( $local, str_contains( $forms, 'need a WordPress.com connection' ) );
+		$this->assertSame( ! $local, str_contains( $forms, 'Upgrade' ) );
+	}
+
+	public static function provide_local_flags() {
+		return array(
+			'offline' => array( true ),
+			'online'  => array( false ),
+		);
 	}
 
 	/**
@@ -445,11 +542,11 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * The pills filter on plan membership, so every feature has to carry the key they read.
+	 * The pills filter on feature groups, so every feature has to carry the key they read.
 	 */
 	public function test_every_feature_carries_the_keys_the_grid_reads() {
 		foreach ( Main_Features::get_features() as $feature ) {
-			foreach ( array( 'slug', 'name', 'description', 'icon', 'essential', 'plans', 'in_jetpack', 'plugin', 'plugin_status' ) as $key ) {
+			foreach ( array( 'slug', 'name', 'description', 'icon', 'essential', 'plans', 'groups', 'in_jetpack', 'plugin', 'plugin_status' ) as $key ) {
 				$this->assertArrayHasKey( $key, $feature, "Feature {$feature['slug']} is missing {$key}" );
 			}
 
@@ -503,10 +600,31 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * A feature Jetpack does not switch must have a plugin to install instead.
+	 * With every gated module on offer, a feature Jetpack does not switch must have a plugin to install instead.
 	 */
 	public function test_every_feature_can_be_switched_somewhere() {
-		foreach ( Main_Features::get_feature_definitions() as $slug => $definition ) {
+		$gated = array( 'monetize', 'protect-dashboard' );
+		$offer = static function ( $modules ) use ( $gated ) {
+			return array_merge( (array) $modules, $gated );
+		};
+		// Earlier tests may load the mock Jetpack plugin, which moves get_available() off the standalone filter.
+		$jetpack_offer = static function ( $modules ) use ( $gated ) {
+			return array_merge( (array) $modules, array_fill_keys( $gated, '1.0' ) );
+		};
+		// Definitions are memoized per locale, so a locale nothing else uses gets a fresh build.
+		$locale = static function () {
+			return 'every_module_on_offer';
+		};
+		add_filter( 'jetpack_get_available_standalone_modules', $offer );
+		add_filter( 'jetpack_get_available_modules', $jetpack_offer, PHP_INT_MAX );
+		add_filter( 'locale', $locale );
+
+		$definitions = Main_Features::get_feature_definitions();
+
+		remove_filter( 'jetpack_get_available_standalone_modules', $offer );
+		remove_filter( 'jetpack_get_available_modules', $jetpack_offer, PHP_INT_MAX );
+		remove_filter( 'locale', $locale );
+		foreach ( $definitions as $slug => $definition ) {
 			$this->assertTrue(
 				$definition['delivery']['jetpack'] || '' !== $definition['delivery']['plugin'],
 				"Feature {$slug} can be switched neither in Jetpack nor by a plugin"
@@ -640,7 +758,7 @@ class Main_Features_Test extends TestCase {
 	 *
 	 * @param string[]    $owned    The products the site pays for.
 	 * @param string      $url      The URL the host sends.
-	 * @param string|null $expected The URL the feature carries, or null for none.
+	 * @param string|null $expected The URL the feature carries, '' when the host sells nothing, or null for none.
 	 */
 	#[DataProvider( 'provide_host_upgrade_urls' )]
 	public function test_host_upgrade_url( $owned, $url, $expected ) {
@@ -648,10 +766,10 @@ class Main_Features_Test extends TestCase {
 		$send_to_host = static function ( $upgrade ) use ( $url ) {
 			return array_merge( $upgrade, array( 'url' => $url ) );
 		};
-		add_filter( 'jetpack_my_jetpack_feature_upgrade', $send_to_host );
+		add_filter( 'jetpack_feature_upgrade', $send_to_host );
 
 		$upgrades = array_column( Main_Features::get_features(), 'upgrade', 'slug' );
-		remove_filter( 'jetpack_my_jetpack_feature_upgrade', $send_to_host );
+		remove_filter( 'jetpack_feature_upgrade', $send_to_host );
 
 		$this->assertSame( $expected, $upgrades['backup']['url'] ?? null );
 	}
@@ -665,8 +783,123 @@ class Main_Features_Test extends TestCase {
 		return array(
 			'no plan'         => array( array(), 'https://example.com/plans', 'https://example.com/plans' ),
 			'owns Complete'   => array( array( 'jetpack_complete' ), 'https://example.com/plans', null ),
-			'javascript: URL' => array( array(), 'javascript:alert(1)', '' ),
+			'javascript: URL' => array( array(), 'javascript:alert(1)', null ),
+			'sells nothing'   => array( array(), '', '' ),
 		);
+	}
+
+	/**
+	 * A host's documentation URL reaches only the feature it names, and only as a web address.
+	 *
+	 * @dataProvider provide_host_docs_urls
+	 *
+	 * @param string $url      The URL the host sends for the Backup feature.
+	 * @param string $expected The docs URL the Backup feature carries.
+	 */
+	#[DataProvider( 'provide_host_docs_urls' )]
+	public function test_host_docs_url( $url, $expected ) {
+		$send_to_host = static function ( $docs_url, $slug ) use ( $url ) {
+			return 'backup' === $slug ? $url : $docs_url;
+		};
+		add_filter( 'jetpack_my_jetpack_feature_docs_url', $send_to_host, 10, 2 );
+
+		$docs_urls = array_column( Main_Features::get_features(), 'docs_url', 'slug' );
+		remove_filter( 'jetpack_my_jetpack_feature_docs_url', $send_to_host, 10 );
+
+		$this->assertSame( $expected, $docs_urls['backup'] );
+		$this->assertSame( 'https://jetpack.com/support/blaze/', $docs_urls['blaze'] );
+	}
+
+	/**
+	 * Data provider for test_host_docs_url.
+	 *
+	 * @return array
+	 */
+	public static function provide_host_docs_urls() {
+		return array(
+			'host URL'        => array( 'https://example.com/backups/', 'https://example.com/backups/' ),
+			'javascript: URL' => array( 'javascript:alert(1)', 'https://jetpack.com/support/backup/' ),
+			'mailto: URL'     => array( 'mailto:support@example.com', 'https://jetpack.com/support/backup/' ),
+		);
+	}
+
+	/**
+	 * A product's purchase link follows its feature's host URL, asked for from the Overview once per
+	 * description; a bundle's never does.
+	 *
+	 * @dataProvider provide_host_upgrade_urls
+	 *
+	 * @param string[]    $owned       The products the site pays for.
+	 * @param string      $url         The URL the host sends.
+	 * @param string|null $feature_url The URL the feature carries, '' when the host sells nothing, or null for none.
+	 */
+	#[DataProvider( 'provide_host_upgrade_urls' )]
+	public function test_host_purchase_url_for_a_product( $owned, $url, $feature_url ) {
+		$this->own( $owned );
+		$asked        = array();
+		$send_to_host = static function ( $upgrade, $slug ) use ( $url, &$asked ) {
+			$asked[ $slug ][] = $upgrade['back_url'] ?? null;
+			return array_merge( $upgrade, array( 'url' => $url ) );
+		};
+		add_filter( 'jetpack_feature_upgrade', $send_to_host, 10, 2 );
+
+		$info       = Products\Backup::get_wpcom_info();
+		$bundle_url = Products\Complete::get_purchase_url();
+		$asked_once = $asked;
+		$later_url  = Products\Backup::get_purchase_url();
+		remove_filter( 'jetpack_feature_upgrade', $send_to_host, 10 );
+
+		$this->assertSame( $feature_url, $info['purchase_url'] );
+		$this->assertSame( $feature_url, $info['host_purchase_url'] );
+		$this->assertNull( $bundle_url );
+		$this->assertSame( array( 'backup' => array( admin_url( 'admin.php?page=my-jetpack' ) ) ), $asked_once );
+		$this->assertSame( $feature_url, $later_url );
+		$this->assertCount( 2, $asked['backup'] ?? array() );
+	}
+
+	/**
+	 * The info every page load builds says a host may sell a product without asking the host.
+	 */
+	public function test_static_product_info_flags_a_listening_host_without_asking_it() {
+		$asked = 0;
+		$spy   = static function ( $upgrade ) use ( &$asked ) {
+			++$asked;
+			return $upgrade;
+		};
+
+		$unheard = Products\Backup::get_info();
+		add_filter( 'jetpack_feature_upgrade', $spy );
+		$product = Products\Backup::get_info();
+		$bundle  = Products\Complete::get_info();
+		remove_filter( 'jetpack_feature_upgrade', $spy );
+
+		$this->assertSame( 0, $asked );
+		$this->assertArrayNotHasKey( 'host_purchase_url', $product );
+		$this->assertTrue( $product['host_may_sell'] );
+		$this->assertFalse( $bundle['host_may_sell'] );
+		$this->assertFalse( $unheard['host_may_sell'] );
+	}
+
+	/**
+	 * A host is told the link is on My Jetpack's Features tab and comes from My Jetpack; both stay out of the feature's data.
+	 */
+	public function test_upgrade_filter_gets_the_features_tab_as_back_url() {
+		$back_urls = array();
+		$sources   = array();
+		$record    = static function ( $upgrade ) use ( &$back_urls, &$sources ) {
+			$back_urls[] = $upgrade['back_url'] ?? null;
+			$sources[]   = $upgrade['source'] ?? null;
+			return $upgrade;
+		};
+		add_filter( 'jetpack_feature_upgrade', $record );
+
+		$upgrades = array_column( Main_Features::get_features(), 'upgrade', 'slug' );
+		remove_filter( 'jetpack_feature_upgrade', $record );
+
+		$this->assertSame( array( admin_url( 'admin.php?page=my-jetpack#/features' ) ), array_values( array_unique( $back_urls ) ) );
+		$this->assertSame( array( 'my-jetpack' ), array_values( array_unique( $sources ) ) );
+		$this->assertArrayNotHasKey( 'back_url', $upgrades['backup'] );
+		$this->assertArrayNotHasKey( 'source', $upgrades['backup'] );
 	}
 
 	/**
@@ -674,12 +907,106 @@ class Main_Features_Test extends TestCase {
 	 */
 	public function test_non_array_upgrade_filter_keeps_the_upgrade() {
 		$before = array_column( Main_Features::get_features(), 'upgrade', 'slug' );
-		add_filter( 'jetpack_my_jetpack_feature_upgrade', '__return_empty_string' );
+		add_filter( 'jetpack_feature_upgrade', '__return_empty_string' );
 
 		$after = array_column( Main_Features::get_features(), 'upgrade', 'slug' );
-		remove_filter( 'jetpack_my_jetpack_feature_upgrade', '__return_empty_string' );
+		remove_filter( 'jetpack_feature_upgrade', '__return_empty_string' );
 
 		$this->assertSame( $before, $after );
+	}
+
+	/**
+	 * A host's changes apply to the read that builds the catalog and to the cached one, and leave with the host's filter.
+	 */
+	public function test_host_changes_apply_on_every_read_and_are_never_cached() {
+		$host  = static function ( $definitions ) {
+			$definitions['newsletter']['paid_feature']    = 'recurring-payments';
+			$definitions['newsletter']['free_highlights'] = array( 'fee' => 'The plan sets the fee' );
+			return $definitions;
+		};
+		$reads = $this->in_fresh_locale(
+			'host_listens_before_the_first_read',
+			static function () use ( $host ) {
+				add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+				$reads = array(
+					'first read'  => Main_Features::get_feature_definitions()['newsletter'],
+					'cached read' => Main_Features::get_feature_definitions()['newsletter'],
+				);
+				remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+				return $reads + array( 'host gone' => Main_Features::get_feature_definitions()['newsletter'] );
+			}
+		);
+
+		foreach ( array( 'first read', 'cached read' ) as $read ) {
+			$this->assertSame( 'recurring-payments', $reads[ $read ]['paid_feature'], $read );
+			$this->assertSame( array( 'The plan sets the fee' ), $reads[ $read ]['free_highlights'], $read );
+		}
+		$this->assertArrayNotHasKey( 'paid_feature', $reads['host gone'] );
+		$this->assertNotContains( 'The plan sets the fee', $reads['host gone']['free_highlights'] );
+	}
+
+	/**
+	 * A host callback that reads the catalog gets it unfiltered instead of running again, and its own changes still apply.
+	 */
+	public function test_host_callback_can_read_the_catalog() {
+		$catalog = Main_Features::get_feature_definitions()['newsletter']['description'];
+		$entries = 0;
+		$inner   = null;
+		$host    = static function ( $definitions ) use ( &$entries, &$inner ) {
+			// Do not remove: without this return, a missing guard recurses until memory runs out.
+			if ( ++$entries > 1 ) {
+				return $definitions;
+			}
+			$inner                                    = Main_Features::get_feature_definitions()['newsletter']['description'];
+			$definitions['newsletter']['description'] = 'Host description';
+			return $definitions;
+		};
+		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		try {
+			$outer = Main_Features::get_feature_definitions()['newsletter']['description'];
+		} finally {
+			remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		}
+
+		$this->assertSame( 1, $entries, 'The filter ran inside its own callback' );
+		$this->assertSame( $catalog, $inner );
+		$this->assertSame( 'Host description', $outer );
+	}
+
+	/**
+	 * Host results the catalog ignores.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_ignored_host_changes() {
+		return array(
+			'an object, not an array'     => array( static fn( $d ) => (object) $d ),
+			'an entry that is an object'  => array( static fn( $d ) => array_replace( $d, array( 'newsletter' => (object) $d['newsletter'] ) ) ),
+			'a dropped feature'           => array( static fn( $d ) => array_diff_key( $d, array( 'newsletter' => true ) ) ),
+			'an added feature'            => array( static fn( $d ) => $d + array( 'example' => $d['newsletter'] ) ),
+			'a field hosts cannot change' => array( static fn( $d ) => array_replace_recursive( $d, array( 'boost' => array( 'delivery' => array( 'plugin' => 'hello-dolly' ) ) ) ) ),
+			'a removed or mistyped field' => array( static fn( $d ) => array_replace( $d, array( 'newsletter' => array( 'paid_highlights' => 'One line' ) + array_diff_key( $d['newsletter'], array( 'description' => true ) ) ) ) ),
+			'a string field given a bool' => array( static fn( $d ) => array_replace_recursive( $d, array( 'newsletter' => array( 'paid_feature' => true ) ) ) ),
+			'a line that is not a string' => array( static fn( $d ) => array_replace_recursive( $d, array( 'newsletter' => array( 'paid_highlights' => array( array( 'text' => 'One line' ) ) ) ) ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_ignored_host_changes
+	 *
+	 * @param callable $host The host's filter callback.
+	 */
+	#[DataProvider( 'provide_ignored_host_changes' )]
+	public function test_host_changes_the_catalog_ignores( $host ) {
+		$catalog = Main_Features::get_feature_definitions();
+		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		try {
+			$filtered = Main_Features::get_feature_definitions();
+		} finally {
+			remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		}
+
+		$this->assertSame( $catalog, $filtered );
 	}
 
 	/**
@@ -767,6 +1094,26 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
+	 * A plan the card doesn't sell still counts as paying for the feature.
+	 */
+	public function test_monetize_is_included_with_creator() {
+		$this->own( array( 'jetpack_creator_yearly' ) );
+		$offer         = static fn( $modules ) => array_merge( (array) $modules, array( 'monetize' ) );
+		$jetpack_offer = static fn( $modules ) => array_merge( (array) $modules, array( 'monetize' => '1.0' ) );
+		$locale        = static fn() => 'monetize_creator';
+		add_filter( 'jetpack_get_available_standalone_modules', $offer );
+		add_filter( 'jetpack_get_available_modules', $jetpack_offer, PHP_INT_MAX );
+		add_filter( 'locale', $locale );
+
+		$monetize = array_column( Main_Features::get_features(), null, 'slug' )['monetize'];
+
+		remove_filter( 'jetpack_get_available_standalone_modules', $offer );
+		remove_filter( 'jetpack_get_available_modules', $jetpack_offer, PHP_INT_MAX );
+		remove_filter( 'locale', $locale );
+		$this->assertTrue( $monetize['included'] );
+	}
+
+	/**
 	 * Marked per plan, not per feature: a site on one bundle still has the others to buy,
 	 * so only the plan it holds stops being a link to its own checkout.
 	 */
@@ -805,6 +1152,47 @@ class Main_Features_Test extends TestCase {
 		$upgrades = array_column( Main_Features::get_features(), 'upgrade', 'slug' );
 
 		$this->assertSame( '', $upgrades['activity-log']['path'] );
+	}
+
+	/**
+	 * The site feature a host names for a card, the site feature the site has, the card, and whether the plan includes it.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_paid_site_features() {
+		return array(
+			'host plan with podcasting'                    => array( 'podcasting', 'podcasting', 'podcast', true ),
+			'no host, so every site has podcasting'        => array( '', 'podcasting', 'podcast', false ),
+			'file uploads, which the catalog names itself' => array( '', 'field-file', 'jetpack-forms', true ),
+		);
+	}
+
+	/**
+	 * A plan includes a feature when the site has the site feature the catalog, or a host, names for it.
+	 *
+	 * @dataProvider provide_paid_site_features
+	 *
+	 * @param string $host_feature The site feature a host names through the definitions filter, or '' for no host.
+	 * @param string $site_feature The site feature WordPress.com reports as active.
+	 * @param string $slug         The feature card.
+	 * @param bool   $expected     Whether the card counts as included in the plan.
+	 */
+	#[DataProvider( 'provide_paid_site_features' )]
+	public function test_included_follows_the_paid_site_feature( $host_feature, $site_feature, $slug, $expected ) {
+		set_transient( Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY, array( 'active' => array( $site_feature ) ), HOUR_IN_SECONDS );
+		$host = static function ( $definitions ) use ( $slug, $host_feature ) {
+			$definitions[ $slug ]['paid_feature'] = $host_feature;
+			return $definitions;
+		};
+		if ( '' !== $host_feature ) {
+			add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		}
+
+		try {
+			$this->assertSame( $expected, array_column( Main_Features::get_features(), 'included', 'slug' )[ $slug ] );
+		} finally {
+			remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		}
 	}
 
 	/**
@@ -881,6 +1269,8 @@ class Main_Features_Test extends TestCase {
 		$features = array_column( Main_Features::get_features(), null, 'slug' );
 		$this->assertNotContains( 'security', array_column( $features['backup']['plans'], 'slug' ) );
 		$this->assertNotContains( 'growth', array_column( $features['podcast']['plans'], 'slug' ) );
+		$this->assertSame( array( 'security' ), $features['backup']['groups'] );
+		$this->assertSame( array( 'growth' ), $features['podcast']['groups'] );
 		$this->assertSame( '/add-pro', $features['podcast']['upgrade']['path'] );
 		$this->own( array( 'jetpack_security_t1_yearly' ) );
 		$features = array_column( Main_Features::get_features(), null, 'slug' );
@@ -899,6 +1289,24 @@ class Main_Features_Test extends TestCase {
 		$copy     = $features['activity-log']['paid_highlights'][0];
 		$this->assertSame( $available, false !== strpos( $copy, 'Jetpack Pro' ) );
 		$this->assertSame( ! $available, false !== strpos( $copy, 'Jetpack Security' ) );
+	}
+
+	/**
+	 * The history line follows pricing only while it is the catalog's own, never a line a host put first.
+	 */
+	public function test_activity_log_keeps_a_host_first_line() {
+		$this->set_pro_available( true );
+		$host = static function ( $definitions ) {
+			$definitions['activity-log']['paid_highlights'] = array( 'A year of history on every plan' );
+			return $definitions;
+		};
+		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		try {
+			$features = array_column( Main_Features::get_features(), null, 'slug' );
+			$this->assertSame( array( 'A year of history on every plan' ), $features['activity-log']['paid_highlights'] );
+		} finally {
+			remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		}
 	}
 
 	/**
@@ -925,27 +1333,31 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * The modules on offer, whether the site is WordPress.com Simple, and whether Protect should then ship in Jetpack.
+	 * The feature, the modules on offer, whether the site is WordPress.com Simple, and whether the feature should then ship in Jetpack.
 	 *
 	 * @return array[]
 	 */
-	public static function provide_protect_dashboard_offers() {
+	public static function provide_gated_module_offers() {
 		return array(
-			'module on offer'                 => array( array( 'protect-dashboard' ), false, true ),
-			'nothing on offer'                => array( array(), false, false ),
-			'module on offer on WPCOM Simple' => array( array( 'protect-dashboard' ), true, false ),
+			'Protect module on offer'                  => array( 'protect-dashboard', array( 'protect-dashboard' ), false, true ),
+			'Protect, nothing on offer'                => array( 'protect-dashboard', array(), false, false ),
+			'Protect module on offer on WPCOM Simple'  => array( 'protect-dashboard', array( 'protect-dashboard' ), true, false ),
+			'Monetize module on offer'                 => array( 'monetize', array( 'monetize' ), false, true ),
+			'Monetize, nothing on offer'               => array( 'monetize', array(), false, false ),
+			'Monetize module on offer on WPCOM Simple' => array( 'monetize', array( 'monetize' ), true, false ),
 		);
 	}
 
 	/**
-	 * @dataProvider provide_protect_dashboard_offers
+	 * @dataProvider provide_gated_module_offers
 	 *
+	 * @param string   $slug      Feature slug.
 	 * @param string[] $modules   Modules on offer.
 	 * @param bool     $is_simple Whether the site is WordPress.com Simple.
-	 * @param bool     $expected  Whether Protect ships in Jetpack.
+	 * @param bool     $expected  Whether the feature ships in Jetpack.
 	 */
-	#[DataProvider( 'provide_protect_dashboard_offers' )]
-	public function test_protect_ships_in_jetpack_only_while_its_module_is_on_offer( $modules, $is_simple, $expected ) {
+	#[DataProvider( 'provide_gated_module_offers' )]
+	public function test_gated_features_ship_in_jetpack_only_while_their_module_is_on_offer( $slug, $modules, $is_simple, $expected ) {
 		if ( $is_simple ) {
 			Constants::set_constant( 'IS_WPCOM', true );
 		}
@@ -957,14 +1369,14 @@ class Main_Features_Test extends TestCase {
 			return array_fill_keys( $modules, '1.0' );
 		};
 		// Definitions are memoized per locale, so a locale nothing else uses gets a fresh build.
-		$locale = static function () use ( $modules, $is_simple ) {
-			return 'protect_dashboard_' . count( $modules ) . ( $is_simple ? '_simple' : '' );
+		$locale = static function () use ( $slug, $modules, $is_simple ) {
+			return str_replace( '-', '_', $slug ) . '_' . count( $modules ) . ( $is_simple ? '_simple' : '' );
 		};
 		add_filter( 'jetpack_get_available_standalone_modules', $offer );
 		add_filter( 'jetpack_get_available_modules', $jetpack_offer, PHP_INT_MAX );
 		add_filter( 'locale', $locale );
 
-		$delivery = Main_Features::get_feature_definitions()['protect-dashboard']['delivery']['jetpack'];
+		$delivery = Main_Features::get_feature_definitions()[ $slug ]['delivery']['jetpack'];
 
 		remove_filter( 'jetpack_get_available_standalone_modules', $offer );
 		remove_filter( 'jetpack_get_available_modules', $jetpack_offer, PHP_INT_MAX );

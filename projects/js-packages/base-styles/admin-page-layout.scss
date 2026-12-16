@@ -22,6 +22,11 @@
 //                                                    by <AdminPage>; admin-ui
 //                                                    2.0.0 forwards it onto
 //                                                    the page's outer node)
+//   <AdminPage> content:     .jp-admin-page__content   (the container that
+//                                                       scrolls between the
+//                                                       header and footer;
+//                                                       absent when
+//                                                       `unwrapped`)
 //   admin-ui's header:       <header> element rendered by admin-ui's <Page>
 //                            inside `.jp-admin-page__page` (no class hooks —
 //                            we anchor structurally to the HTML5 element)
@@ -46,6 +51,7 @@ $jp-sidebar-width-folded: 36px;                // .folded preference OR .auto-fo
 $jp-sidebar-width-nav-unification: 272px;      // body.is-nav-unification (WP.com wp-admin)
 $jp-admin-bar-height-desktop: 32px;
 $jp-admin-bar-height-mobile: 46px;
+$jp-overlay-scrollbar-reserve: 15px;           // room for an overlay window scrollbar
 
 // Viewport breakpoints WP itself uses:
 //   ≤ 960px → WP toggles `.auto-fold` on <body>, narrows the sidebar to 36px
@@ -165,6 +171,17 @@ $jp-breakpoint-mobile: 782px;
 		}
 	}
 
+	// A sidebar taller than the viewport makes core drop `.sticky-menu` and
+	// scroll the window, whose overlay scrollbar would cover this column's.
+	// `100vw - 100%` is a classic window scrollbar's width; it is 0 with an
+	// overlay scrollbar or when the window doesn't scroll.
+	@media (min-width: #{$jp-breakpoint-mobile + 1px}) {
+
+		&:not(.sticky-menu) #wpbody-content {
+			inset-inline-end: max(0px, #{$jp-overlay-scrollbar-reserve} - (100vw - 100%));
+		}
+	}
+
 	// Flex AdminPage's ancestors up to Boot's stage without stacking its
 	// outer layout. Only stages containing AdminPage count: a video preview
 	// inside the page must not break the flex chain.
@@ -175,6 +192,12 @@ $jp-breakpoint-mobile: 782px;
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
+
+		// The stage shares Boot's row with the inspector: keep Boot's zero basis,
+		// or the stage takes its content's width and starves the inspector.
+		&:is(.boot-layout__stage, [class*="__stage"]) {
+			flex-basis: 0%;
+		}
 	}
 
 	// ── <AdminPage> root ──────────────────────────────────────────────
@@ -397,6 +420,41 @@ $jp-breakpoint-mobile: 782px;
 	// still scrolls to focused content.
 	#wpbody-content :is(.boot-layout__stage, [class*="__stage"]):has(.jp-admin-page) {
 		overflow: clip;
+	}
+
+	// Boot pins its snackbars across the whole viewport, so they center
+	// left of the page. Give them the content column's insets.
+	#wpbody-content .components-snackbar-list {
+		inset-inline-start: $jp-sidebar-width-expanded;
+		inset-inline-end: 0;
+		width: auto;
+	}
+
+	&.folded #wpbody-content .components-snackbar-list {
+		inset-inline-start: $jp-sidebar-width-folded;
+	}
+
+	@media (max-width: #{$jp-breakpoint-auto-fold}) {
+
+		&.auto-fold #wpbody-content .components-snackbar-list {
+			inset-inline-start: $jp-sidebar-width-folded;
+		}
+	}
+
+	@media (min-width: #{$jp-breakpoint-auto-fold + 1px}) {
+
+		&.is-nav-unification:not(.folded) #wpbody-content .components-snackbar-list {
+			inset-inline-start: $jp-sidebar-width-nav-unification;
+		}
+	}
+
+	@media (max-width: #{$jp-breakpoint-mobile}) {
+
+		#wpbody-content .components-snackbar-list,
+		&.folded #wpbody-content .components-snackbar-list,
+		&.auto-fold #wpbody-content .components-snackbar-list {
+			inset-inline-start: 0;
+		}
 	}
 
 	// admin-ui's `<Breadcrumbs>` renders semantic `<ul>/<li>/<a>` so it

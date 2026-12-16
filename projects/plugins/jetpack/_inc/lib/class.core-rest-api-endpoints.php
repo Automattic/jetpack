@@ -13,8 +13,8 @@ use Automattic\Jetpack\Connection\REST_Jetpack_AI_JWT;
 use Automattic\Jetpack\Connection\SSO;
 use Automattic\Jetpack\Jetpack_CRM_Data;
 use Automattic\Jetpack\Plugins_Installer;
+use Automattic\Jetpack\Protect\Sections\Firewall as Protect_Firewall;
 use Automattic\Jetpack\Stats\Options as Stats_Options;
-use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Status\Visitor;
 use Automattic\Jetpack\Waf\Brute_Force_Protection\Brute_Force_Protection_Shared_Functions;
 use Automattic\Jetpack\Waf\Waf_Compatibility;
@@ -34,6 +34,7 @@ add_action( 'rest_api_init', array( 'Jetpack_Core_Json_Api_Endpoints', 'register
 require_once JETPACK__PLUGIN_DIR . '_inc/lib/core-api/load-wpcom-endpoints.php';
 
 require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-settings.php';
+require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-subscribe-form-rules.php';
 
 /**
  * Class Jetpack_Core_Json_Api_Endpoints
@@ -112,7 +113,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 			array(
 				'methods'             => WP_REST_Server::READABLE,
 				'callback'            => __CLASS__ . '::get_rewind_data',
-				'permission_callback' => __CLASS__ . '::view_admin_page_permission_check',
+				'permission_callback' => __CLASS__ . '::view_backup_state_permission_check',
 			)
 		);
 
@@ -122,7 +123,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 			array(
 				'methods'             => WP_REST_Server::READABLE,
 				'callback'            => __CLASS__ . '::get_scan_state',
-				'permission_callback' => __CLASS__ . '::view_admin_page_permission_check',
+				'permission_callback' => __CLASS__ . '::view_scan_state_permission_check',
 			)
 		);
 
@@ -400,7 +401,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 			array(
 				'methods'             => WP_REST_Server::READABLE,
 				'callback'            => __CLASS__ . '::get_plugin_update_count',
-				'permission_callback' => __CLASS__ . '::view_admin_page_permission_check',
+				'permission_callback' => __CLASS__ . '::view_plugin_updates_permission_check',
 			)
 		);
 
@@ -411,7 +412,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 			array(
 				'methods'             => WP_REST_Server::EDITABLE,
 				'callback'            => __CLASS__ . '::dismiss_notice',
-				'permission_callback' => __CLASS__ . '::view_admin_page_permission_check',
+				'permission_callback' => __CLASS__ . '::manage_modules_permission_check',
 			)
 		);
 
@@ -623,6 +624,11 @@ class Jetpack_Core_Json_Api_Endpoints {
 						'type'              => 'string',
 						'format'            => 'uri',
 					),
+					'silent'       => array(
+						'description' => __( 'Whether to return to the site without a token instead of failing.', 'jetpack' ),
+						'type'        => 'boolean',
+						'default'     => false,
+					),
 				),
 			)
 		);
@@ -691,10 +697,11 @@ class Jetpack_Core_Json_Api_Endpoints {
 		$subscription_service = \Automattic\Jetpack\Extensions\Premium_Content\subscription_service();
 		// Note: get_and_set_token_from_request() sets the subscriber cookie as a side effect.
 		// The cookie is set regardless of the redirect target below; only the redirect is gated.
-		$token          = $subscription_service->get_and_set_token_from_request();
-		$payload        = $subscription_service->decode_token( $token );
-		$is_valid_token = ! empty( $payload );
-		if ( ! $is_valid_token ) {
+		$token   = $subscription_service->get_and_set_token_from_request();
+		$payload = $subscription_service->decode_token( $token );
+
+		// A silent check from the paywall goes back to the post whether or not it brought a token.
+		if ( empty( $payload ) && empty( $request['silent'] ) ) {
 			return new WP_Error( 'invalid-token', 'Invalid Token', array( 'status' => 403 ) );
 		}
 
@@ -920,7 +927,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 			array(
 				'user_id'    => get_current_user_id(),
 				'service'    => $request['service'],
-				'keyring_id' => $params['keyring_id'],
+				'keyring_id' => $params['keyring_id'] ?? null,
 			)
 		);
 
@@ -1079,6 +1086,63 @@ class Jetpack_Core_Json_Api_Endpoints {
 
 		return new WP_Error(
 			'invalid_user_permission_view_admin',
+			REST_Connector::get_user_permissions_error_msg(),
+			array( 'status' => rest_authorization_required_code() )
+		);
+	}
+
+	/**
+	 * Verify that user can view the number of plugin updates.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool|WP_Error Whether user has the capability 'update_plugins'.
+	 */
+	public static function view_plugin_updates_permission_check() {
+		if ( current_user_can( 'update_plugins' ) ) {
+			return true;
+		}
+
+		return new WP_Error(
+			'invalid_user_permission_view_plugin_updates',
+			REST_Connector::get_user_permissions_error_msg(),
+			array( 'status' => rest_authorization_required_code() )
+		);
+	}
+
+	/**
+	 * Verify that user can view the Backup state, the same users who see the Backup settings.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool|WP_Error Whether user has the capability 'manage_options'.
+	 */
+	public static function view_backup_state_permission_check() {
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+
+		return new WP_Error(
+			'invalid_user_permission_view_backup_state',
+			REST_Connector::get_user_permissions_error_msg(),
+			array( 'status' => rest_authorization_required_code() )
+		);
+	}
+
+	/**
+	 * Verify that user can view the Scan state, the same users who see the Protect menu and the admin bar notice.
+	 *
+	 * @since 16.4
+	 *
+	 * @return bool|WP_Error Whether user has the capability 'manage_options'.
+	 */
+	public static function view_scan_state_permission_check() {
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+
+		return new WP_Error(
+			'invalid_user_permission_view_scan_state',
 			REST_Connector::get_user_permissions_error_msg(),
 			array( 'status' => rest_authorization_required_code() )
 		);
@@ -1281,9 +1345,6 @@ class Jetpack_Core_Json_Api_Endpoints {
 		$scan_state = self::scan_state();
 
 		if ( ! is_wp_error( $scan_state ) ) {
-			if ( ( new Host() )->is_woa_site() && ! empty( $scan_state->threats ) ) {
-				$scan_state->threats = array();
-			}
 			return rest_ensure_response(
 				array(
 					'code'    => 'success',
@@ -1692,7 +1753,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 					)
 				),
 				'type'              => 'boolean',
-				'default'           => 0,
+				'default'           => 1,
 				'validate_callback' => __CLASS__ . '::validate_boolean',
 				'jp_group'          => 'carousel',
 			),
@@ -1785,7 +1846,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'description'       => esc_html__( 'Blocked IP addresses', 'jetpack' ),
 				'type'              => 'string',
 				'default'           => '',
-				'validate_callback' => __CLASS__ . '::validate_string',
+				'validate_callback' => __CLASS__ . '::validate_waf_ip_block_list',
 				'sanitize_callback' => 'esc_textarea',
 				'jp_group'          => 'waf',
 			),
@@ -1939,12 +2000,20 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'jp_group'          => 'protect',
 			),
 			'jetpack_protect_global_whitelist'          => array(
-				'description'       => esc_html__( 'Protect global IP allow list', 'jetpack' ),
+				'description'       => esc_html__( 'Deprecated. Use jetpack_waf_ip_allow_list instead. Writing this key replaces the site IP allow list.', 'jetpack' ),
 				'type'              => 'string',
 				'default'           => '',
 				'validate_callback' => __CLASS__ . '::validate_string',
 				'sanitize_callback' => 'esc_textarea',
 				'jp_group'          => 'protect',
+			),
+			// Not a module option: the free check runs without the Brute Force Protection module.
+			'jetpack_protect_vulnerability_checks'      => array(
+				'description'       => esc_html__( 'Check the site every day for known vulnerabilities in WordPress, plugins and themes.', 'jetpack' ),
+				'type'              => 'boolean',
+				'default'           => 1,
+				'validate_callback' => __CLASS__ . '::validate_boolean',
+				'jp_group'          => 'settings',
 			),
 
 			// Sharing.
@@ -2061,6 +2130,13 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'validate_callback' => __CLASS__ . '::validate_boolean',
 				'jp_group'          => 'subscriptions',
 			),
+			'jetpack_verbum_subscription_modal'         => array(
+				'description'       => esc_html__( 'Show subscription pop-up after commenting on a post', 'jetpack' ),
+				'type'              => 'boolean',
+				'default'           => 1,
+				'validate_callback' => __CLASS__ . '::validate_boolean',
+				'jp_group'          => 'subscriptions',
+			),
 			'wpcom_newsletter_categories'               => array(
 				'description'       => esc_html__( 'Array of post category ids that are marked as newsletter categories', 'jetpack' ),
 				'type'              => 'array',
@@ -2117,6 +2193,13 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'validate_callback' => __CLASS__ . '::validate_boolean',
 				'jp_group'          => 'subscriptions',
 			),
+			'wpcom_subscription_emails_only_track_if_allowed' => array(
+				'description'       => esc_html__( 'Whether to only track newsletter email opens and clicks for subscribers who allow it', 'jetpack' ),
+				'type'              => 'boolean',
+				'default'           => 0,
+				'validate_callback' => __CLASS__ . '::validate_boolean',
+				'jp_group'          => 'subscriptions',
+			),
 			'jetpack_subscriptions_reply_to'            => array(
 				'description'       => esc_html__( 'Reply to email behaviour for newsletters emails', 'jetpack' ),
 				'type'              => 'string',
@@ -2143,6 +2226,27 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'type'              => 'boolean',
 				'default'           => 0,
 				'validate_callback' => __CLASS__ . '::validate_boolean',
+				'jp_group'          => 'subscriptions',
+			),
+			'jetpack_subscribe_overlay_rules'           => array(
+				'description'       => esc_html__( 'When the subscribe overlay opens and how long it stays away once seen: delay (seconds), scroll (percent) and dismiss_wait.', 'jetpack' ),
+				'type'              => 'object',
+				'default'           => Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_defaults( 'overlay' ),
+				'validate_callback' => __CLASS__ . '::validate_subscribe_form_rules',
+				'jp_group'          => 'subscriptions',
+			),
+			'jetpack_subscribe_modal_rules'             => array(
+				'description'       => esc_html__( 'When and where the subscribe pop-up in posts opens, and how long it stays away once closed: delay (seconds), scroll (percent), dismiss_wait, and terms, a list of rules each with a taxonomy, a mode (include or exclude) and ids (term IDs).', 'jetpack' ),
+				'type'              => 'object',
+				'default'           => Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_defaults( 'modal' ),
+				'validate_callback' => __CLASS__ . '::validate_subscribe_form_rules',
+				'jp_group'          => 'subscriptions',
+			),
+			'jetpack_subscribe_floating_button_rules'   => array(
+				'description'       => esc_html__( 'Where the floating subscribe button shows: terms (a list of rules with taxonomy, mode and ids) and show_on_other_pages (whether to also show it on the homepage, posts index, pages and archives).', 'jetpack' ),
+				'type'              => 'object',
+				'default'           => Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_defaults( 'floating_button' ),
+				'validate_callback' => __CLASS__ . '::validate_subscribe_floating_button_rules',
 				'jp_group'          => 'subscriptions',
 			),
 			'jetpack_subscribe_floating_button_enabled' => array(
@@ -2541,18 +2645,6 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'default'           => 0,
 				'validate_callback' => __CLASS__ . '::validate_boolean',
 				'jp_group'          => 'seo-tools',
-			),
-
-			// GEO tab (Jetpack > SEO). Sparse per-crawler override map the SEO
-			// package reads to emit robots.txt directives for blocked AI crawlers.
-			// Stored as `slug => bool` (true = blocked); catalog validation and
-			// default-pruning happen in `Ai_Crawlers::get_overrides()`.
-			'jetpack_seo_ai_crawler_overrides'          => array(
-				'description'       => esc_html__( 'AI crawler allow/block overrides.', 'jetpack' ),
-				'type'              => 'object',
-				'default'           => array(),
-				'jp_group'          => 'seo-tools',
-				'sanitize_callback' => __CLASS__ . '::sanitize_ai_crawler_overrides',
 			),
 
 			// VideoPress.
@@ -3159,6 +3251,28 @@ class Jetpack_Core_Json_Api_Endpoints {
 	}
 
 	/**
+	 * Validates the firewall's IP block list, refusing one that would block the user saving it.
+	 *
+	 * @since 16.4
+	 *
+	 * @param string          $value Value to check.
+	 * @param WP_REST_Request $request The request sent to the WP REST API.
+	 * @param string          $param Name of the parameter passed to endpoint holding $value.
+	 *
+	 * @return bool|WP_Error
+	 */
+	public static function validate_waf_ip_block_list( $value, $request, $param ) {
+		$is_string = self::validate_string( $value, $request, $param );
+		// Another plugin can load an older Protect package without the check.
+		if ( true !== $is_string || ! method_exists( Protect_Firewall::class, 'validate_ip_block_list' ) ) {
+			return $is_string;
+		}
+
+		// Check the list as the sanitize_callback will store it, since the firewall reads the stored copy.
+		return Protect_Firewall::validate_ip_block_list( esc_textarea( $value ) );
+	}
+
+	/**
 	 * Validates that the parameter is a string.
 	 *
 	 * @since 4.3.0
@@ -3201,6 +3315,37 @@ class Jetpack_Core_Json_Api_Endpoints {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Validates a subscribe form's rules, e.g. the jetpack_subscribe_overlay_rules parameter.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array           $value   Changed rules.
+	 * @param WP_REST_Request $request The request sent to the WP REST API.
+	 * @param string          $param   Name of the parameter passed to endpoint holding $value.
+	 * @return bool|WP_Error
+	 */
+	public static function validate_subscribe_form_rules( $value, $request, $param ) {
+		$form  = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_form_for_option( $param );
+		$rules = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( $form, $value );
+
+		return is_wp_error( $rules ) ? $rules : true;
+	}
+
+	/**
+	 * Validates the jetpack_subscribe_floating_button_rules parameter.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $value Changed rules.
+	 * @return bool|WP_Error
+	 */
+	public static function validate_subscribe_floating_button_rules( $value ) {
+		$rules = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( 'floating_button', $value );
+
+		return is_wp_error( $rules ) ? $rules : true;
 	}
 
 	/**
@@ -3277,29 +3422,6 @@ class Jetpack_Core_Json_Api_Endpoints {
 	}
 
 	/**
-	 * Sanitize the AI crawler override map.
-	 *
-	 * Keeps the value package-agnostic: each key is normalized with sanitize_key()
-	 * and each value cast to bool. Catalog validation and default-pruning happen in
-	 * `Automattic\Jetpack\SEO\Ai_Crawlers::get_overrides()`.
-	 *
-	 * @param mixed $value The submitted override map.
-	 *
-	 * @return array<string, bool> Sanitized `slug => bool` map.
-	 */
-	public static function sanitize_ai_crawler_overrides( $value ) {
-		if ( ! is_array( $value ) ) {
-			return array();
-		}
-
-		$sanitized = array();
-		foreach ( $value as $k => $v ) {
-			$sanitized[ sanitize_key( $k ) ] = (bool) $v;
-		}
-		return $sanitized;
-	}
-
-	/**
 	 * Get the currently accessed route and return the module slug in it.
 	 *
 	 * @since 4.3.0
@@ -3365,11 +3487,8 @@ class Jetpack_Core_Json_Api_Endpoints {
 	/**
 	 * Remove options the current user cannot read.
 	 *
-	 * Covers every `jetpack_waf_*` option, plus the two Protect options that expose the
-	 * same data under a different name: `jetpack_protect_global_whitelist` is populated
-	 * from `jetpack_waf_ip_allow_list`, and `jetpack_protect_key` is a shared secret.
-	 *
 	 * @since 16.2
+	 * @since $$next-version$$ Returns only the options that screens open to users without `manage_options` read.
 	 *
 	 * @param array $options Option definitions keyed by option name.
 	 * @return array
@@ -3379,19 +3498,16 @@ class Jetpack_Core_Json_Api_Endpoints {
 			return $options;
 		}
 
-		$restricted = array(
-			'jetpack_protect_key',
-			'jetpack_protect_global_whitelist',
+		/*
+		 * The user's own Post by Email address, shown under Writing, and the SEO enhancer
+		 * toggle that the block editor reads.
+		 */
+		$readable = array(
+			'post_by_email_address',
+			'ai_seo_enhancer_enabled',
 		);
 
-		return array_filter(
-			$options,
-			static function ( $option_name ) use ( $restricted ) {
-				return 0 !== strpos( $option_name, 'jetpack_waf_' )
-					&& ! in_array( $option_name, $restricted, true );
-			},
-			ARRAY_FILTER_USE_KEY
-		);
+		return array_intersect_key( $options, array_flip( $readable ) );
 	}
 
 	/**
@@ -3477,6 +3593,13 @@ class Jetpack_Core_Json_Api_Endpoints {
 					$options[ $key ]['current_value'] = self::cast_value( $current_value, $options[ $key ] );
 				}
 		}
+
+		// When code forces matching by email, report the forced value and lock the setting.
+		if ( 'sso' === $module && isset( $options['jetpack_sso_match_by_email'] ) && SSO\Helpers::is_match_by_email_checkbox_disabled() ) {
+			$options['jetpack_sso_match_by_email']['current_value'] = SSO\Helpers::match_by_email();
+			$options['jetpack_sso_match_by_email']['locked']        = true;
+		}
+
 		// At this point some options have current_value not set because they're options
 		// that only get written on update, so we set current_value to the default one.
 		foreach ( $options as $key => $value ) {
@@ -3602,7 +3725,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 				if ( is_wp_error( $value ) ) {
 					return false;
 				}
-				// update_option() won't create an option whose value is `false`.
+				// An integer, as in Monitor::save_notifications_copy().
 				$value = (int) (bool) $value;
 				break;
 

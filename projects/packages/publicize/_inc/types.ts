@@ -71,3 +71,8 @@ export interface SocialScriptData {
 	upgrade?: SocialUpgrade;
 	urls: SocialUrls;
 }
+
+/** What the Social page gets instead of `SocialScriptData` when Social doesn't load on the site. */
+export type UnavailableSocialScriptData = {
+	unavailable: 'private' | 'disabled';
+};

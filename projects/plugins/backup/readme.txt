@@ -1,10 +1,10 @@
 === Jetpack VaultPress Backup ===
 Contributors: automattic, bjorsch, fgiannar, initsogar, jeherve, jwebbdev, kraftbj, macbre, pypt, samiff, sermitr, williamvianas
 Tags: jetpack, backup, restore
-Requires at least: 7.0
+Requires at least: 7.1
 Requires PHP: 7.4
-Tested up to: 7.1
-Stable tag: 3.9
+Tested up to: 7.2
+Stable tag: 4.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -175,19 +175,70 @@ No, Jetpack VaultPress Backup does not currently support split site or split hom
 2. Your site backups are stored in multiple locations on our world-class cloud infrastructure so you can recover them at any moment.
 
 == Changelog ==
-### 3.9 - 2026-08-11
+### 4.1 - 2026-12-10
 #### Added
-- Add the Activity Log page to wp-admin, so it is available without the Jetpack plugin installed.
+- Connection: Note that moving a Jetpack plan is an additional step when transferring connection ownership, and link to the support doc on transferring a plan.
+- Connection: Tell administrators when the connection owner is no longer an administrator, and let them take over the connection where the site allows it.
+- Site Health: Add Jetpack connection details to the Info tab and the copied site info report.
 
 #### Changed
-- General: Update composer.lock files.
-- General: Update minimum WordPress version to 6.9.
-- Tested up to WordPress 7.0.
-- Update composer.lock files.
-- Updated package dependencies.
+- Abilities: Make Backup's abilities available to AI agents by default.
+- Connection: Offer to transfer ownership when deleting the connection owner from the Users screen.
+- Dashboard: Switch between My Jetpack and the Backup dashboard without a page load.
+- General: Update minimum WordPress version to 7.1, tested up to 7.2.
+- Load the Backup page faster on return visits by caching the storage figures and plan check for five minutes.
+- My Jetpack: Call the header's connection panel and its button "Jetpack Connection", without repeating it in the button's name during a connection error.
+- My Jetpack: Highlight expiring and expired plans in the account panel under your avatar, list them first with a renew link, and show other plans as active until their renewal date.
+- My Jetpack: On sites with Jetpack Pro, replace "Purchase a plan" with "Upgrade to Complete", which goes straight to checkout.
+- My Jetpack: Remember whether you last picked the grid or the list layout on the Features tab, and open the tab in that layout next time.
+- My Jetpack: Remove the Features link from the footer, since the header already links to it.
+- My Jetpack: Return to the license screen after you connect your account from "Activate a license", and show the WordPress.com connection screen made for your site's plugins.
+- My Jetpack: Return to the page you were on after you connect your account or restore the connection from the header, and show the WordPress.com connection screen made for your site's plugins.
+- My Jetpack: Show the last backup time on the Backup card.
+- My Jetpack: Show the WordPress.com connection screen made for your site's plugins when you connect your account from a product card.
+- My Jetpack: Show the WordPress.com connection screen made for your site's plugins when you connect your account from the Features tab.
+- My Jetpack: When deactivating features in bulk, name the plugins that were deactivated with them.
+- Safe Mode: Show the Jetpack Safe Mode admin bar item while the choice is still pending, style it on the front end of the site too, and have it open My Jetpack from Jetpack pages that can't show the Safe Mode screen.
+- Update package dependencies.
+
+#### Removed
+- Remove the legacy dashboard. The `rsm_jetpack_ui_modernization_backup` filter no longer restores it.
 
 #### Fixed
-- Fix fatal error on My Jetpack when the current stable Jetpack plugin is active.
+- Activity Log: Fix a loop that could flood the database with writes when the Activity Log is first switched on.
+- Activity Log: On the free plan, explain why search, filters and the date picker are locked.
+- Connection: Keep a Safe Mode screen left open, for example in another tab, from disconnecting a site that is no longer in Safe Mode.
+- Connection: Keep the progress indicator on screen after clicking Restore Connection until the redirect to WordPress.com.
+- Connection: Keep the site's https URLs when they are reported to WordPress.com during command-line cron or WP-CLI runs.
+- Connection: Let a second administrator fix a broken connection owner by connecting their own account, which makes them the new owner.
+- Connection: Restore the connect button and explain what went wrong when the connection to WordPress.com fails to start.
+- Connection: Say a firewall or security plugin may be blocking the connect request when it answers with its own page, instead of suggesting to deactivate plugins.
+- Connection: Show clearer messages when the connect request to your site fails, for example because its REST API is disabled or a PHP error broke the response.
+- Connection: Stop showing a connection error notice for a request signature mismatch, which reconnecting rarely fixes.
+- Connection screen: Show an error with a retry when the plan check fails, instead of redirecting to checkout.
+- Dashboard: When backups have stopped for lack of storage, show the storage-full notice and the backup list instead of the whole-page backup error or first-backup progress.
+- Footer: Show the Features link to administrators only.
+- Format numbers in the site's full locale, so Traditional Chinese sites read 萬 instead of 万.
+- Hide the "Use license key" link where it can't be used, such as in Offline Mode.
+- My Jetpack: Announce the same connection status on the header's account button as in its panel, and read that status first when the panel opens from the keyboard.
+- My Jetpack: Don't install a product's plugin when plugin installs are turned off or the user can't install plugins.
+- My Jetpack: Explain why a Jetpack Pro license can't be activated on a site.
+- My Jetpack: Fill checked checkboxes in the Features list with the selected filter's color, show their focus ring only for keyboard focus, and show one focus ring per control instead of two.
+- My Jetpack: Fix oversized text and buttons in notices.
+- My Jetpack: Fix the Learn more, Manage and Connect buttons on recommendation cards, which did nothing.
+- My Jetpack: Fix the Overview showing a product's old status after a feature is switched on or off on the Features tab.
+- My Jetpack: Fix the Security and Growth filters on the Features tab showing no features.
+- My Jetpack: Give each purchase page a heading for screen readers.
+- My Jetpack: Give the connection screen a heading for screen readers.
+- My Jetpack: Keep Connect disabled in VaultPress Backup's details while the Backup plugin is being activated.
+- My Jetpack: Keep the purchase buttons in line on upgrade pages when prices cannot be loaded.
+- My Jetpack: Line up the last feature row's name with its values on upgrade pages.
+- My Jetpack: Show the manual-install notice and disable the install buttons on product pricing pages when the site cannot install plugins.
+- Safe Mode: Check again whether the site still needs Safe Mode when an admin reopens it from the admin bar, and don't treat a later Safe Mode as already confirmed after an earlier one ended.
+- Safe Mode: Don't end Safe Mode during a WP-CLI run that can't tell the site's address, on sites that build their address from the requested host name.
+- Safe Mode: Show the WordPress.com address correctly instead of reversed after Safe Mode checks the connection again.
+- Show the known-threats warning in the backup details and on the restore screen. Before, it only appeared when a restore point was exactly the start of its backup.
+- Stop the upgrade screen from briefly offering Jetpack Security before Jetpack Pro.
 
 --------
 

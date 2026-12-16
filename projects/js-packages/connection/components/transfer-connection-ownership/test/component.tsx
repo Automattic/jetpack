@@ -5,7 +5,13 @@ import userEvent from '@testing-library/user-event';
 // ESM test: static jest.mock does not work under --experimental-vm-modules, so mock the module
 // with unstable_mockModule (must run before the dynamic import of the component below).
 const mockFetchCandidates = jest.fn< () => Promise< unknown > >();
+const mockRecordEvent = jest.fn();
 const mockSetConnectionOwner = jest.fn< ( id: number ) => Promise< unknown > >();
+
+jest.unstable_mockModule( '@automattic/jetpack-analytics', () => ( {
+	__esModule: true,
+	default: { tracks: { recordEvent: mockRecordEvent }, initialize: jest.fn() },
+} ) );
 
 jest.unstable_mockModule( '@automattic/jetpack-api', () => ( {
 	__esModule: true,
@@ -19,6 +25,7 @@ jest.unstable_mockModule( '@automattic/jetpack-api', () => ( {
 
 window.JP_CONNECTION_INITIAL_STATE = {
 	hasProtectedOwner: false,
+	userConnectionData: { currentUser: { id: 1, isMaster: true } },
 } as typeof window.JP_CONNECTION_INITIAL_STATE;
 
 const { default: TransferConnectionOwnership } = await import( '../index' );
@@ -98,6 +105,18 @@ describe( 'TransferConnectionOwnership', () => {
 		);
 	} );
 
+	it( 'leaves out the administrators the host excludes', async () => {
+		const user = userEvent.setup();
+		render( <TransferConnectionOwnership { ...props } excludeCandidateIds={ [ 9 ] } /> );
+
+		await user.click( await screen.findByRole( 'combobox', { name: /New connection owner/ } ) );
+
+		await expect(
+			screen.findByRole( 'option', { name: 'Kazz (kazz@example.com)' } )
+		).resolves.toBeInTheDocument();
+		expect( screen.queryByRole( 'option', { name: /Alex Moreno/ } ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'cannot continue until somebody is chosen', async () => {
 		render( <TransferConnectionOwnership { ...props } /> );
 		await expect(
@@ -120,6 +139,7 @@ describe( 'TransferConnectionOwnership', () => {
 		await expect(
 			screen.findByText( /will become the connection owner/ )
 		).resolves.toBeInTheDocument();
+		expect( screen.getByText( "You'll stay connected as a regular user." ) ).toBeInTheDocument();
 		expect( mockSetConnectionOwner ).not.toHaveBeenCalled();
 	} );
 
@@ -168,11 +188,36 @@ describe( 'TransferConnectionOwnership', () => {
 		await waitFor( () => expect( onTransferred ).toHaveBeenCalledWith( 7 ) );
 
 		// findAllBy: Notice also announces itself into the a11y-speak live region.
-		await expect( screen.findAllByText( /is now the connection owner/ ) ).resolves.not.toHaveLength(
-			0
-		);
+		await expect(
+			screen.findAllByText( /is now the connection owner\. You're still connected/ )
+		).resolves.not.toHaveLength( 0 );
 		// Leaving is the surrounding surface's business, so the step offers no way out.
 		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
+	} );
+
+	describe( 'plan ownership note', () => {
+		const noteLink = () =>
+			screen.getByRole( 'link', { name: /how Jetpack plans can be transferred/ } );
+
+		it( 'links to the plan transfer docs on both steps', async () => {
+			const user = userEvent.setup();
+			render( <TransferConnectionOwnership { ...props } /> );
+			await chooseKazz( user );
+			await user.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+			await expect(
+				screen.findByRole( 'button', { name: 'Transfer ownership' } )
+			).resolves.toBeInTheDocument();
+			expect( noteLink() ).toBeInTheDocument();
+
+			await user.click( screen.getByRole( 'button', { name: 'Transfer ownership' } ) );
+			await expect(
+				screen.findAllByText( /is now the connection owner/ )
+			).resolves.not.toHaveLength( 0 );
+
+			const url = new URL( noteLink().getAttribute( 'href' ) as string );
+			expect( url.searchParams.get( 'source' ) ).toBe( 'jetpack-transfer-connection' );
+			expect( url.searchParams.get( 'anchor' ) ).toMatch( /^transfer-a-plan-yourself/ );
+		} );
 	} );
 
 	it( 'leaves the protected owner warning out when it does not apply', async () => {
@@ -244,6 +289,20 @@ describe( 'TransferConnectionOwnership', () => {
 		expect( screen.getByText( /will become the connection owner/ ) ).toBeInTheDocument();
 	} );
 
+	it( 'decodes the HTML-encoded display names WordPress stores', async () => {
+		mockFetchCandidates.mockResolvedValue( [
+			{ ...candidates[ 0 ], displayName: 'O&#039;Neil &amp; Sons &lt;3' },
+		] );
+		const user = userEvent.setup();
+		render( <TransferConnectionOwnership { ...props } /> );
+
+		await user.click( await screen.findByRole( 'combobox', { name: /New connection owner/ } ) );
+
+		await expect(
+			screen.findByRole( 'option', { name: "O'Neil & Sons <3 (kazz@example.com)" } )
+		).resolves.toBeInTheDocument();
+	} );
+
 	it( 'says so when the candidates cannot be loaded', async () => {
 		mockFetchCandidates.mockRejectedValue( new Error( 'Network down' ) );
 		render( <TransferConnectionOwnership { ...props } /> );
@@ -268,5 +327,72 @@ describe( 'TransferConnectionOwnership', () => {
 		).not.toBeInTheDocument();
 		// The chooser prompt would be pointing at a list that is not there.
 		expect( screen.queryByText( /Choose a connected administrator/ ) ).not.toBeInTheDocument();
+	} );
+
+	describe( 'tracking', () => {
+		const transfer = async ( user: ReturnType< typeof userEvent.setup > ) => {
+			await chooseKazz( user );
+			await user.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+			await user.click( screen.getByRole( 'button', { name: 'Transfer ownership' } ) );
+		};
+
+		it( 'reports the attempt and the success for a tracking context', async () => {
+			const user = userEvent.setup();
+			render( <TransferConnectionOwnership { ...props } trackingContext="connectors" /> );
+			await transfer( user );
+
+			await waitFor( () =>
+				expect( mockRecordEvent ).toHaveBeenCalledWith(
+					'jetpack_connection_owner_transfer_success',
+					{ context: 'connectors' }
+				)
+			);
+			expect( mockRecordEvent ).toHaveBeenCalledWith( 'jetpack_connection_owner_transfer_attempt', {
+				context: 'connectors',
+			} );
+		} );
+
+		it.each( [
+			[ 'ownership_locked', 'ownership_locked' ],
+			[ 'new_owner_not_admin', 'new_owner_not_admin' ],
+			[ 'new_owner_not_connected', 'new_owner_not_connected' ],
+			[ 'new_owner_is_existing_owner', 'new_owner_is_existing_owner' ],
+			[ 'something_new', 'unknown' ],
+		] )( 'reports a %s refusal with reason %s', async ( code, reason ) => {
+			mockSetConnectionOwner.mockRejectedValue( apiError( code, 'Raw server text' ) );
+			const user = userEvent.setup();
+			render( <TransferConnectionOwnership { ...props } trackingContext="connectors" /> );
+			await transfer( user );
+
+			await waitFor( () =>
+				expect( mockRecordEvent ).toHaveBeenCalledWith( 'jetpack_connection_owner_transfer_error', {
+					reason,
+					context: 'connectors',
+				} )
+			);
+		} );
+
+		it( 'reports a candidate list that could not load', async () => {
+			mockFetchCandidates.mockRejectedValue( new Error( 'offline' ) );
+			render( <TransferConnectionOwnership { ...props } trackingContext="connectors" /> );
+
+			await waitFor( () =>
+				expect( mockRecordEvent ).toHaveBeenCalledWith( 'jetpack_connection_owner_transfer_error', {
+					reason: 'candidates_load_failed',
+					context: 'connectors',
+				} )
+			);
+		} );
+
+		it( 'reports a null context when none is passed', async () => {
+			const user = userEvent.setup();
+			render( <TransferConnectionOwnership { ...props } /> );
+			await transfer( user );
+
+			await waitFor( () => expect( mockSetConnectionOwner ).toHaveBeenCalled() );
+			expect( mockRecordEvent ).toHaveBeenCalledWith( 'jetpack_connection_owner_transfer_attempt', {
+				context: null,
+			} );
+		} );
 	} );
 } );

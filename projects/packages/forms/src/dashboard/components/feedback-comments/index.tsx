@@ -10,6 +10,7 @@ import { store as noticesStore } from '@wordpress/notices';
 /**
  * Internal dependencies
  */
+import { NOTE_COMMENT_TYPE } from '../../constants';
 import CommentItem from './comment-item';
 import type { FeedbackComment } from '../../../types';
 import type { JSX } from 'react';
@@ -51,19 +52,21 @@ const FeedbackComments = ( { postId }: FeedbackCommentsProps ): JSX.Element => {
 		isLoadingComments,
 	} = useSelect(
 		select => {
-			const commentsData = select( coreStore ).getEntityRecords( 'root', 'comment', {
+			// Notes have their own type, which core only returns when asked. `all` also keeps a note a moderator approved.
+			// One shared query so the total comes from the same request as the records.
+			const query = {
 				per_page: perPage,
 				page,
+				post: postId,
+				status: 'all',
+				type: NOTE_COMMENT_TYPE,
 				orderby: 'date',
 				order: 'asc',
-				post: postId,
-			} ) as FeedbackComment[] | null | undefined;
+			};
+			const commentsData = select( coreStore ).getEntityRecords( 'root', 'comment', query ) as
+				FeedbackComment[] | null | undefined;
 
-			const total = select( coreStore ).getEntityRecordsTotalItems( 'root', 'comment', {
-				per_page: perPage,
-				page,
-				post: postId,
-			} );
+			const total = select( coreStore ).getEntityRecordsTotalItems( 'root', 'comment', query );
 
 			return {
 				comments: commentsData,
@@ -136,10 +139,10 @@ const FeedbackComments = ( { postId }: FeedbackCommentsProps ): JSX.Element => {
 		setError( null );
 
 		try {
-			const saved = await saveEntityRecord( 'root', 'comment', {
+			const saved = ( await saveEntityRecord( 'root', 'comment', {
 				post: postId,
 				content: newComment,
-			} );
+			} ) ) as unknown as FeedbackComment | undefined;
 
 			if ( saved === undefined ) {
 				setError( __( 'Failed to save the note. Please try again.', 'jetpack-forms' ) );
@@ -153,16 +156,15 @@ const FeedbackComments = ( { postId }: FeedbackCommentsProps ): JSX.Element => {
 			// Append the newly saved comment to the client-only list so it appears
 			// after the "Load more comments" button.
 			setClientAddedComments( prev => {
-				if ( ! saved || ! ( saved as FeedbackComment ).id ) {
+				if ( ! saved || ! saved.id ) {
 					return prev;
 				}
 
-				const savedComment = saved as FeedbackComment;
 				const existing = new Set( prev.map( c => c.id ) );
-				if ( existing.has( savedComment.id ) ) {
+				if ( existing.has( saved.id ) ) {
 					return prev;
 				}
-				return prev.concat( savedComment );
+				return prev.concat( saved );
 			} );
 			scrollToBottom();
 			// eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -201,7 +203,14 @@ const FeedbackComments = ( { postId }: FeedbackCommentsProps ): JSX.Element => {
 				return next;
 			} );
 			try {
-				await deleteEntityRecord( 'root', 'comment', commentId, {}, { throwOnError: true } );
+				// Notes have no Trash view to restore them from, so delete them outright.
+				await deleteEntityRecord(
+					'root',
+					'comment',
+					commentId,
+					{ force: true },
+					{ throwOnError: true }
+				);
 				createSuccessNotice( __( 'Note deleted.', 'jetpack-forms' ) );
 				// Remove deleted comment from local lists so UI updates immediately.
 				setLoadedComments( prev => prev.filter( c => c.id !== commentId ) );

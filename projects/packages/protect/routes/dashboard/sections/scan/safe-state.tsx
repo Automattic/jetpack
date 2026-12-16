@@ -1,6 +1,7 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { Stack, Text } from '@wordpress/ui';
-import { getCheckedCounts } from './labels';
+import { getExtensionCounts } from './labels';
+import { useLastScannedTime } from './last-scanned';
 import type { ScanState } from './types';
 import type { CSSProperties } from 'react';
 
@@ -83,7 +84,8 @@ type Props = {
  * @return The empty state.
  */
 export default function SafeState( { scan, justScanned = false }: Props ) {
-	const counts = getCheckedCounts( scan );
+	const counts = getExtensionCounts( scan.pluginsChecked, scan.themesChecked );
+	const lastChecked = useLastScannedTime( scan.lastScanFailed ? null : scan.lastChecked );
 
 	// The free check only compares versions with known vulnerabilities, so it can't call the site safe.
 	const copy = scan.hasPlan
@@ -95,6 +97,7 @@ export default function SafeState( { scan, justScanned = false }: Props ) {
 					counts.plugins,
 					counts.themes
 				),
+				next: __( 'Your site is scanned automatically every day.', 'jetpack-protect-pkg' ),
 			}
 		: {
 				title: __( 'No vulnerabilities found', 'jetpack-protect-pkg' ),
@@ -107,6 +110,7 @@ export default function SafeState( { scan, justScanned = false }: Props ) {
 					counts.plugins,
 					counts.themes
 				),
+				next: __( 'Vulnerabilities are checked automatically every day.', 'jetpack-protect-pkg' ),
 			};
 
 	return (
@@ -124,6 +128,30 @@ export default function SafeState( { scan, justScanned = false }: Props ) {
 				<Text variant="body-md" className="jp-protect-safe__details">
 					{ copy.details }
 				</Text>
+				<Text variant="body-md" className="jp-protect-safe__details">
+					{ copy.next }
+				</Text>
+				{ lastChecked && (
+					<Text
+						variant="body-md"
+						className="jp-protect-safe__details"
+						render={
+							<time dateTime={ lastChecked.date.toISOString() } title={ lastChecked.title } />
+						}
+					>
+						{ scan.hasPlan
+							? sprintf(
+									/* translators: %s is how long ago, such as "2 hours ago". */
+									__( 'Last scanned %s.', 'jetpack-protect-pkg' ),
+									lastChecked.ago
+								)
+							: sprintf(
+									/* translators: %s is how long ago, such as "2 hours ago". */
+									__( 'Last checked %s.', 'jetpack-protect-pkg' ),
+									lastChecked.ago
+								) }
+					</Text>
+				) }
 			</Stack>
 		</Stack>
 	);

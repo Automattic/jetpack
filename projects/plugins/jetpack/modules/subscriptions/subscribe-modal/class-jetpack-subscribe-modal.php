@@ -7,7 +7,14 @@
  */
 
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service;
+use Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules;
 use const Automattic\Jetpack\Extensions\Subscriptions\META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
+require_once __DIR__ . '/../class-subscribe-form-rules.php';
 
 /**
  * Jetpack_Subscribe_Modal class.
@@ -61,49 +68,79 @@ class Jetpack_Subscribe_Modal {
 	public function enqueue_assets() {
 		if ( $this->should_user_see_modal() ) {
 			wp_enqueue_style( 'subscribe-modal-css', plugins_url( 'subscribe-modal.css', __FILE__ ), array(), JETPACK__VERSION );
-			wp_enqueue_script( 'subscribe-modal-js', plugins_url( 'subscribe-modal.js', __FILE__ ), array( 'wp-dom-ready' ), JETPACK__VERSION, true );
-
-			/**
-			 * Filter how many milliseconds until the Subscribe Modal appears.
-			 *
-			 * @module subscriptions
-			 *
-			 * @since 13.4
-			 *
-			 * @param int 60000 Time in milliseconds for the Subscribe Modal to appear.
-			 */
-			$load_time = absint( apply_filters( 'jetpack_subscribe_modal_load_time', 60000 ) );
-
-			/**
-			 * Filter how many percentage of the page should be scrolled before the Subscribe Modal appears.
-			 *
-			 * @module subscriptions
-			 *
-			 * @since 13.6
-			 *
-			 * @param int Percentage of the page scrolled before the Subscribe Modal appears.
-			 */
-			$scroll_threshold = absint( apply_filters( 'jetpack_subscribe_modal_scroll_threshold', 50 ) );
-
-			/**
-			 * Filter to control the interval at which the subscribe modal is shown to the same user.  The default interval is 24 hours.
-			 *
-			 * @since 13.7
-			 *
-			 * @param int 24 Hours before we show the same user the Subscribe Modal to again.
-			 */
-			$modal_interval = absint( apply_filters( 'jetpack_subscribe_modal_interval', 24 ) );
+			$background_css = self::get_global_styles_background_css();
+			if ( $background_css ) {
+				wp_add_inline_style( 'subscribe-modal-css', $background_css );
+			}
+			wp_enqueue_script( 'subscribe-modal-js', plugins_url( 'subscribe-modal.js', __FILE__ ), array( 'wp-dom-ready', 'jetpack-subscribe-form-rules' ), JETPACK__VERSION, true );
+			Subscribe_Form_Rules::enqueue_script_data( 'modal', 'subscribe-modal-js', 'JetpackSubscribeModal' );
 
 			wp_localize_script(
 				'subscribe-modal-js',
 				'Jetpack_Subscriptions',
 				array(
-					'modalLoadTime'        => $load_time,
-					'modalScrollThreshold' => $scroll_threshold,
-					'modalInterval'        => ( $modal_interval * HOUR_IN_SECONDS * 1000 ),
+					'modalLabel' => __( 'Subscribe', 'jetpack' ),
 				)
 			);
 		}
+	}
+
+	/**
+	 * Gives the modal the site's Global Styles page background, so the text it inherits from the page stays readable.
+	 *
+	 * @since 16.4
+	 *
+	 * @return string CSS, or an empty string to keep the stylesheet's background.
+	 */
+	public static function get_global_styles_background_css() {
+		// Read the whole tree: for a missing path, wp_get_global_styles() returns every style instead of null.
+		$styles = wp_get_global_styles();
+		// The server cannot tell what a page image shows. Removing a theme's image stores 'none'.
+		$image = $styles['background']['backgroundImage'] ?? null;
+		if ( ! empty( $image ) && 'none' !== $image ) {
+			return '';
+		}
+
+		$declarations = wp_style_engine_get_styles(
+			array(
+				'color'      => array(
+					'background' => $styles['color']['background'] ?? null,
+					'gradient'   => $styles['color']['gradient'] ?? null,
+				),
+				'background' => array( 'gradient' => $styles['background']['gradient'] ?? null ),
+			)
+		)['declarations'] ?? array();
+		foreach ( $declarations as $property => $value ) {
+			// The style engine returns values unfiltered, so only accept those core's CSS filter leaves intact.
+			$declaration = $property . ': ' . $value;
+			if ( esc_html( $declaration ) !== $declaration || safecss_filter_attr( $declaration ) !== $declaration ) {
+				return '';
+			}
+		}
+
+		$css = array();
+		if ( isset( $declarations['background-color'] ) ) {
+			$css[] = '--jetpack-subscribe-modal--page-background: ' . $declarations['background-color'] . ';';
+		}
+		// A color.gradient value is a `background` shorthand, which resets the color the stylesheet sets.
+		if ( isset( $declarations['background'] ) ) {
+			$css[] = 'background: ' . $declarations['background'] . ';';
+			$css[] = 'background-color: var(--jetpack-subscribe-modal--page-background, #fefefe);';
+		}
+		if ( isset( $declarations['background-image'] ) ) {
+			$css[] = 'background-image: ' . $declarations['background-image'] . ';';
+		}
+		if ( ! $css ) {
+			return '';
+		}
+
+		// A saved template whose blocks set their own colors was styled against the light panel.
+		$template = get_block_template( self::get_block_template_part_id(), 'wp_template_part' );
+		if ( $template && 'plugin' !== $template->source && preg_match( '/\bhas-(?:text-color|link-color|inline-color|background)(?![\w-])/', $template->content ) ) {
+			return '';
+		}
+
+		return '.jetpack-subscribe-modal__modal-content { ' . implode( ' ', $css ) . ' }';
 	}
 
 	/**
@@ -238,6 +275,9 @@ HTML;
 		if ( ! $post instanceof WP_Post ) {
 			return false;
 		}
+		if ( ! Subscribe_Form_Rules::shows_on_current_page( 'modal' ) ) {
+			return false;
+		}
 		if ( defined( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS' ) ) {
 			$access_level = get_post_meta( $post->ID, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, true );
 		} else {
@@ -249,9 +289,9 @@ HTML;
 			return false;
 		}
 
-		// Don't show if user is subscribed to blog.
+		// Don't show if user is subscribed to blog or awaiting subscription confirmation.
 		require_once __DIR__ . '/../views.php';
-		if ( ! class_exists( 'Jetpack_Memberships' ) || Jetpack_Memberships::is_current_user_subscribed() ) {
+		if ( ! class_exists( 'Jetpack_Memberships' ) || Jetpack_Memberships::is_current_user_subscribed() || Jetpack_Memberships::user_is_pending_subscriber() ) {
 			return false;
 		}
 		return true;

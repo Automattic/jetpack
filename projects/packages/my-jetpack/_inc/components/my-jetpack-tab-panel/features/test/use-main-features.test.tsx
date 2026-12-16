@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
+import { queueActivationRequest } from '../../../../data/queue-activation-request';
 import {
 	clearRequestedSwitch,
 	pluginSwitchKey,
@@ -8,20 +9,20 @@ import {
 } from '../../../../data/requested-switch-state';
 import { reloadPage } from '../../../../utils/reload-page';
 import { useFeatureStates } from '../feature-state';
-import { useFeaturePlugin, useInstallError, useMainFeatures } from '../use-main-features';
+import { useBulkFeatureSwitch } from '../use-bulk-feature-switch';
+import {
+	QUERY_KEY as FEATURES_KEY,
+	useFeaturePlugin,
+	useInstallError,
+	useMainFeatures,
+} from '../use-main-features';
 import type { ReactNode } from 'react';
 
 jest.mock( '@wordpress/api-fetch' );
 jest.mock( '../../../../utils/reload-page', () => ( { reloadPage: jest.fn() } ) );
 
 const mockCreateErrorNotice = jest.fn();
-
-jest.mock( '@automattic/jetpack-components', () => ( {
-	useGlobalNotices: () => ( {
-		createSuccessNotice: jest.fn(),
-		createErrorNotice: mockCreateErrorNotice,
-	} ),
-} ) );
+const mockFetchModules = jest.fn().mockResolvedValue( true );
 
 jest.mock( '@automattic/jetpack-shared-stores', () => ( { store: 'modules-store' } ) );
 jest.mock( '@wordpress/notices', () => ( { store: 'core/notices' } ) );
@@ -31,7 +32,11 @@ jest.mock( '@automattic/jetpack-connection/use-connection-error-notice', () => (
 } ) );
 
 jest.mock( '@wordpress/data', () => ( {
-	useDispatch: () => ( { invalidateResolution: jest.fn() } ),
+	useDispatch: () => ( {
+		fetchModules: mockFetchModules,
+		createSuccessNotice: jest.fn(),
+		createErrorNotice: mockCreateErrorNotice,
+	} ),
 	useSelect: () => undefined,
 	createReduxStore: jest.fn(),
 	register: jest.fn(),
@@ -97,6 +102,7 @@ const renderTab = () => {
 beforeEach( () => {
 	mockApiFetch.mockReset();
 	mockCreateErrorNotice.mockClear();
+	mockFetchModules.mockClear();
 	window.myJetpackInitialState = { mainFeatures: pageState } as Window[ 'myJetpackInitialState' ];
 } );
 
@@ -283,15 +289,16 @@ describe( 'useFeaturePlugin', () => {
 	);
 
 	it.each( [
-		[ 'reloads the page', false, 1 ],
-		[ 'leaves the page to a caller that navigates away', true, 0 ],
-	] )( '%s once Jetpack is on', async ( _, leavesPage, reloads ) => {
+		[ 'reloads the page', 'jetpack', false, 1 ],
+		[ 'leaves the page to a caller that navigates away', 'jetpack', true, 0 ],
+		[ 'leaves the page to connect a standalone plugin', 'jetpack-videopress', true, 0 ],
+	] )( '%s without refreshing modules', async ( _, plugin, leavesPage, reloads ) => {
 		( reloadPage as jest.Mock ).mockClear();
 		mockApiFetch.mockImplementation( ( { method }: { method?: string } ) =>
 			method === 'POST' ? Promise.resolve( pageState ) : new Promise( () => undefined )
 		);
 		const client = new QueryClient( { defaultOptions: { mutations: { retry: false } } } );
-		const { result } = renderHook( () => useFeaturePlugin( 'jetpack', 'Jetpack' ), {
+		const { result } = renderHook( () => useFeaturePlugin( plugin, plugin ), {
 			wrapper: wrapper( client ),
 		} );
 
@@ -302,6 +309,27 @@ describe( 'useFeaturePlugin', () => {
 
 		expect( done ).toBe( true );
 		expect( reloadPage ).toHaveBeenCalledTimes( reloads );
+		expect( mockFetchModules ).not.toHaveBeenCalled();
+	} );
+
+	it.each( [
+		[ 'succeeds', () => Promise.resolve( pageState ) ],
+		[ 'fails', () => Promise.reject( new Error( 'Nope.' ) ) ],
+	] )( 'marks product ownership stale when a switch %s', async ( _, post ) => {
+		mockApiFetch.mockImplementation( ( { method }: { method?: string } ) =>
+			method === 'POST' ? post() : Promise.resolve( pageState )
+		);
+		const client = new QueryClient( { defaultOptions: { mutations: { retry: false } } } );
+		const invalidate = jest.spyOn( client, 'invalidateQueries' );
+		const { result } = renderHook( () => useFeaturePlugin( 'akismet', 'Akismet' ), {
+			wrapper: wrapper( client ),
+		} );
+
+		await act( async () => void ( await result.current.run( 'activate' ) ) );
+
+		await waitFor( () =>
+			expect( invalidate ).toHaveBeenCalledWith( { queryKey: [ 'product ownership' ] } )
+		);
 	} );
 
 	it( 'looks busy while another caller, such as a bulk switch, has asked for the plugin', () => {
@@ -365,6 +393,114 @@ describe( 'useFeaturePlugin', () => {
 
 		await waitFor( () => expect( result.current.status( 'anti-spam' ) ).toBe( 'inactive' ) );
 		await waitFor( () => expect( result.current.status( 'anti-spam' ) ).toBe( 'active' ) );
+	} );
+
+	it( 'shows a failed switch’s notice before the refresh, and stays busy until the refresh lands', async () => {
+		let settleRead: () => void = () => undefined;
+		let settleModules: () => void = () => undefined;
+		mockApiFetch.mockImplementation( ( { method }: { method?: string } ) =>
+			method === 'POST'
+				? Promise.reject( new Error( 'nope' ) )
+				: new Promise( resolve => ( settleRead = () => resolve( pageState ) ) )
+		);
+		mockFetchModules.mockImplementationOnce(
+			() => new Promise( resolve => ( settleModules = () => resolve( true ) ) )
+		);
+
+		const { result } = renderTab();
+
+		act( () => void result.current.akismet.run( 'deactivate' ) );
+
+		await waitFor( () =>
+			expect( mockCreateErrorNotice ).toHaveBeenCalledWith( 'nope', { type: 'snackbar' } )
+		);
+		expect( mockFetchModules ).not.toHaveBeenCalled();
+		expect( result.current.akismet.isBusy ).toBe( true );
+
+		await act( async () => settleRead() );
+		await waitFor( () => expect( mockFetchModules ).toHaveBeenCalledTimes( 1 ) );
+		expect( result.current.akismet.isBusy ).toBe( true );
+
+		await act( async () => settleModules() );
+		await waitFor( () => expect( result.current.akismet.isBusy ).toBe( false ) );
+	} );
+
+	it( 'shows a failed bulk run’s notice before the refresh, and keeps running until the refresh lands', async () => {
+		let settleRead: () => void = () => undefined;
+		let settleModules: () => void = () => undefined;
+		mockApiFetch.mockImplementation( ( { method }: { method?: string } ) =>
+			method === 'POST'
+				? Promise.reject( new Error( 'Server error.' ) )
+				: new Promise( resolve => ( settleRead = () => resolve( pageState ) ) )
+		);
+		mockFetchModules.mockImplementationOnce(
+			() => new Promise( resolve => ( settleModules = () => resolve( true ) ) )
+		);
+		const client = new QueryClient( { defaultOptions: { mutations: { retry: false } } } );
+		const { result } = renderHook(
+			() => ( {
+				states: useFeatureStates( useMainFeatures() ).states,
+				bulk: useBulkFeatureSwitch(),
+			} ),
+			{ wrapper: wrapper( client ) }
+		);
+
+		act( () => void result.current.bulk.run( result.current.states, false ) );
+
+		await waitFor( () =>
+			expect( mockCreateErrorNotice ).toHaveBeenCalledWith( 'Server error.', { type: 'snackbar' } )
+		);
+		expect( mockFetchModules ).not.toHaveBeenCalled();
+		expect( result.current.bulk.isRunning ).toBe( true );
+
+		await act( async () => settleRead() );
+		await waitFor( () => expect( mockFetchModules ).toHaveBeenCalledTimes( 1 ) );
+		expect( result.current.bulk.isRunning ).toBe( true );
+
+		await act( async () => settleModules() );
+		await waitFor( () => expect( result.current.bulk.isRunning ).toBe( false ) );
+	} );
+
+	it.each( [
+		[ 'a plugin switch', 'plugin' ],
+		[ 'a bulk switch', 'bulk' ],
+	] )( 'drops a read started by a request queued ahead of %s', async ( _, kind ) => {
+		let finishRead!: ( state: MainFeaturesState ) => void;
+		mockApiFetch.mockImplementation( ( { method }: { method?: string } ) => {
+			if ( method !== 'POST' ) {
+				return new Promise( resolve => ( finishRead = resolve ) );
+			}
+			return Promise.resolve( kind === 'bulk' ? { state: akismetOff, failed: [] } : akismetOff );
+		} );
+		const client = new QueryClient();
+		client.setQueryData( FEATURES_KEY, pageState );
+		const { result } = renderHook(
+			() => ( {
+				states: useFeatureStates( useMainFeatures() ).states,
+				plugin: useFeaturePlugin( 'akismet', 'Akismet' ),
+				bulk: useBulkFeatureSwitch(),
+			} ),
+			{ wrapper: wrapper( client ) }
+		);
+		let release!: () => void;
+		queueActivationRequest( () => new Promise< void >( resolve => ( release = resolve ) ) );
+		queueActivationRequest( async () => {
+			client.invalidateQueries( { queryKey: FEATURES_KEY } );
+		} );
+
+		await act( async () => {
+			const switching: Promise< unknown > =
+				kind === 'bulk'
+					? result.current.bulk.run( result.current.states.slice( 0, 1 ), false )
+					: result.current.plugin.run( 'deactivate' );
+			// Let anything the click does at once happen before the queue moves on.
+			await new Promise( resolve => setTimeout( resolve ) );
+			release();
+			await switching;
+			finishRead( pageState );
+		} );
+
+		expect( client.getQueryData( FEATURES_KEY ) ).toEqual( akismetOff );
 	} );
 
 	it( 'leaves a feature that is still being switched alone when another answers', async () => {

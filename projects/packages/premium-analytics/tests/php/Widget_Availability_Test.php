@@ -83,22 +83,6 @@ class Widget_Availability_Test extends BaseTestCase {
 				'category' => 'traffic',
 			),
 			array(
-				'name'     => 'jpa/total-views',
-				'category' => 'stats',
-			),
-			array(
-				'name'     => 'jpa/total-visitors',
-				'category' => 'stats',
-			),
-			array(
-				'name'     => 'jpa/popular-days',
-				'category' => 'stats',
-			),
-			array(
-				'name'     => 'jpa/popular-hours',
-				'category' => 'stats',
-			),
-			array(
 				'name'     => 'jpa/hello-world',
 				'category' => 'demo',
 			),
@@ -167,19 +151,6 @@ class Widget_Availability_Test extends BaseTestCase {
 	 */
 	public function test_type_policy_keeps_file_downloads_on_simple() {
 		$this->assertContains( 'jpa/file-downloads', $this->available_names( true ) );
-	}
-
-	/**
-	 * The period widgets are held back regardless of host or features (WOOA7S-2020).
-	 */
-	public function test_type_policy_removes_period_widgets_everywhere() {
-		$period = array( 'jpa/total-views', 'jpa/total-visitors', 'jpa/popular-days', 'jpa/popular-hours' );
-
-		foreach ( $period as $name ) {
-			$this->assertNotContains( $name, $this->available_names( false, false ), $name );
-			$this->assertNotContains( $name, $this->available_names( true, true ), $name );
-		}
-		$this->assertContains( 'jpa/hello-world', $this->available_names( false, false ) );
 	}
 
 	/**
@@ -273,15 +244,52 @@ class Widget_Availability_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Every held period type names a real manifest, so a renamed or moved widget
-	 * cannot lift the hold while the absence assertions stay green.
+	 * Every type in the `ai-traffic` namespace, including one added later, is available exactly where the AI and bot traffic surfaces are.
+	 *
+	 * @dataProvider provide_ai_traffic_support
+	 *
+	 * @param bool     $has_ai_traffic Whether the site and reader get the AI traffic surfaces.
+	 * @param string[] $expected       The widget types left available.
 	 */
-	public function test_period_widget_types_match_the_manifest() {
-		$names = $this->manifest_widget_names();
+	#[DataProvider( 'provide_ai_traffic_support' )]
+	public function test_type_policy_gates_the_ai_traffic_namespace( $has_ai_traffic, $expected ) {
+		$candidates = array_map(
+			static function ( $name ) {
+				return array(
+					'name'     => $name,
+					'category' => 'traffic',
+				);
+			},
+			array( 'ai-traffic/top-ai-companies', 'ai-traffic/not-yet-listed', 'jpa/top-posts' )
+		);
 
-		foreach ( PERIOD_WIDGET_TYPES as $held ) {
-			$this->assertContains( $held, $names, "$held is held back but no manifest declares it." );
-		}
+		$this->assertSame(
+			$expected,
+			array_column(
+				remove_unsupported_widget_items(
+					$candidates,
+					'name',
+					array(
+						'is_wpcom_simple' => true,
+						'has_videopress'  => true,
+						'has_ai_traffic'  => $has_ai_traffic,
+					)
+				),
+				'name'
+			)
+		);
+	}
+
+	/**
+	 * Data provider for test_type_policy_gates_the_ai_traffic_namespace.
+	 *
+	 * @return array
+	 */
+	public static function provide_ai_traffic_support() {
+		return array(
+			'with the AI traffic surfaces'    => array( true, array( 'ai-traffic/top-ai-companies', 'ai-traffic/not-yet-listed', 'jpa/top-posts' ) ),
+			'without the AI traffic surfaces' => array( false, array( 'jpa/top-posts' ) ),
+		);
 	}
 
 	/**

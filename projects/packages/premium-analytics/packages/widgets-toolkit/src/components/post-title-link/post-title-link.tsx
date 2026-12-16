@@ -1,11 +1,12 @@
 /**
  * External dependencies
  */
-import { isPostDetailAvailable } from '@jetpack-premium-analytics/data';
+import { getPostReportKind, isPostDetailAvailable } from '@jetpack-premium-analytics/data';
 import { safeHttpUrl } from '@jetpack-premium-analytics/ui';
 /**
  * Internal dependencies
  */
+import { toDetailId } from '../../helpers/detail-id';
 import { ExternalLink } from '../external-link';
 import { InternalLink } from '../internal-link';
 import type { JSX, ReactNode } from 'react';
@@ -20,11 +21,27 @@ import type { JSX, ReactNode } from 'react';
  */
 export const POST_URL_SEARCH_PARAM = 'post_url';
 
+/**
+ * The post detail route's ID for a row, so a row's links agree on whether its title opens that page.
+ *
+ * @param id - The row's post or page ID.
+ * @return The ID, or undefined when the row has no detail page or the reader cannot open post details.
+ */
+export function toPostDetailId( id?: number | string | null ): number | undefined {
+	return isPostDetailAvailable() ? toDetailId( id ) : undefined;
+}
+
 export type PostTitleLinkProps = {
 	/**
 	 * Post or page ID. Links to the internal detail route when the reader can open it.
 	 */
 	id?: number | string;
+
+	/**
+	 * Post type of the row. A type with a report page of its own links there; the rest
+	 * link to the post page.
+	 */
+	postType?: string;
 
 	label: string;
 
@@ -56,6 +73,9 @@ export type PostTitleLinkProps = {
 	 */
 	title?: string;
 
+	/** The id of an element that describes the link; the plain text takes none. */
+	ariaDescribedBy?: string;
+
 	/** Replaces the default label text inside the link or plain wrapper. */
 	children?: ReactNode;
 };
@@ -65,8 +85,8 @@ export type PostTitleLinkProps = {
  * link, or plain text.
  *
  * Rows with a post ID, read by someone who can open post details, stay inside
- * the app: they navigate to `/post/{postId}` through the router, so the
- * dashboard does not reload. They carry no outbound
+ * the app: they navigate to `/report/{kind}/{postId}` through the router, the page
+ * of the row's post type, so the dashboard does not reload. They carry no outbound
  * marker — it marks a destination outside the app, and the detail page holds the
  * link out to the live post. Such a row still passes its public URL along in
  * `POST_URL_SEARCH_PARAM`, because the detail page cannot resolve a permalink
@@ -78,26 +98,29 @@ export type PostTitleLinkProps = {
  */
 export function PostTitleLink( {
 	id,
+	postType,
 	label,
 	link,
 	search,
 	classNames,
 	title,
+	ariaDescribedBy,
 	children,
 }: PostTitleLinkProps ): JSX.Element {
-	const postId = Number( id );
+	const postId = toPostDetailId( id );
 	const content = children ?? <span className={ classNames?.text }>{ label }</span>;
 	// Callers pass `link` straight from report data, so the scheme is guarded
 	// here at the sink rather than in each consuming widget or route.
 	const href = safeHttpUrl( link );
 
-	if ( Number.isInteger( postId ) && postId > 0 && isPostDetailAvailable() ) {
+	if ( postId !== undefined ) {
 		return (
 			<InternalLink
 				className={ classNames?.internal }
 				title={ title }
-				to="/post/$postId"
-				params={ { postId: String( postId ) } }
+				ariaDescribedBy={ ariaDescribedBy }
+				to="/report/$kind/$id"
+				params={ { kind: getPostReportKind( postType ), id: String( postId ) } }
 				search={ href ? { ...search, [ POST_URL_SEARCH_PARAM ]: href } : search }
 			>
 				{ content }
@@ -107,7 +130,12 @@ export function PostTitleLink( {
 
 	if ( href ) {
 		return (
-			<ExternalLink className={ classNames?.external } href={ href } title={ title }>
+			<ExternalLink
+				className={ classNames?.external }
+				href={ href }
+				title={ title }
+				ariaDescribedBy={ ariaDescribedBy }
+			>
 				{ content }
 			</ExternalLink>
 		);

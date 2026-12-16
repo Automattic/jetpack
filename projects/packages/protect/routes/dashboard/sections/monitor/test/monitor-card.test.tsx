@@ -10,6 +10,17 @@ jest.mock( '@wordpress/api-fetch', () => ( { __esModule: true, default: jest.fn(
 
 const mockApiFetch = apiFetch as unknown as jest.Mock;
 
+// The connect link's query: who sent it, and where it returns.
+const connectQuery = ( link: HTMLElement ) =>
+	Object.fromEntries( new URL( link.getAttribute( 'href' ), 'https://example.com/' ).searchParams );
+
+const CONNECT_QUERY = {
+	page: 'jetpack',
+	connect_url_redirect: '1',
+	from: 'jetpack_protect_dashboard_monitor',
+	redirect_after_auth: window.location.href,
+};
+
 const days: UptimeDay[] = [
 	{ date: '2026-03-12', status: 'monitor_inactive', downtimeInMinutes: 0 },
 	{ date: '2026-03-13', status: 'down', downtimeInMinutes: 12 },
@@ -23,7 +34,16 @@ const renderCard = (
 ) =>
 	render(
 		<MonitorCard
-			state={ { available: true, active: true, uptimeDays: 40, userConnected: true, ...state } }
+			state={ {
+				available: true,
+				active: true,
+				uptimeDays: 40,
+				siteConnected: true,
+				offlineMode: false,
+				userConnected: true,
+				alertEmail: null,
+				...state,
+			} }
 			settings={
 				{
 					settings: null,
@@ -98,20 +118,56 @@ describe( 'MonitorCard', () => {
 		[ 'at page load', { userConnected: false }, 0 ],
 		[ 'since page load', {}, 1 ],
 	] )(
-		'points a user who is not connected %s to the connection page',
+		'starts the account connection for a user who is not connected %s',
 		async ( _name, state, requests ) => {
 			mockApiFetch.mockRejectedValue( { code: 'not_connected' } );
 			renderCard( {}, state );
 
-			await expect(
-				screen.findByRole( 'link', { name: 'Connect your account' } )
-			).resolves.toHaveAttribute( 'href', 'admin.php?page=my-jetpack#/connection' );
+			const link = await screen.findByRole( 'link', { name: 'Connect your account' } );
+			expect( connectQuery( link ) ).toMatchObject( CONNECT_QUERY );
 			expect( screen.getByText( 'On' ) ).toBeInTheDocument();
+			expect(
+				screen.getByText( /^Downtime monitoring is on\. .* get alerts/ )
+			).toBeInTheDocument();
 			expect( screen.queryByText( /days uptime$/ ) ).not.toBeInTheDocument();
 			expect( screen.queryByRole( 'button', { name: 'Try again' } ) ).not.toBeInTheDocument();
 			expect( mockApiFetch ).toHaveBeenCalledTimes( requests );
 		}
 	);
+
+	it( 'keeps Monitor from being turned on until the user connects their account', () => {
+		renderCard( {}, { active: false, userConnected: false } );
+
+		const toggle = screen.getByRole( 'switch', { name: 'Enable downtime monitoring' } );
+		expect( toggle ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect(
+			screen.getByText( 'Connect your WordPress.com account to turn on downtime monitoring.' )
+		).toBeInTheDocument();
+		expect(
+			connectQuery( screen.getByRole( 'link', { name: 'Connect your account' } ) )
+		).toMatchObject( CONNECT_QUERY );
+	} );
+
+	// The direct link would register the site without recording the Terms of Service.
+	it( 'sends a site that is not registered to the Connectors card', () => {
+		renderCard( {}, { active: false, siteConnected: false, userConnected: false } );
+
+		expect( screen.getByRole( 'link', { name: 'Connect your account' } ) ).toHaveAttribute(
+			'href',
+			'options-connectors.php?connector=wordpress_com'
+		);
+	} );
+
+	it( 'offers no connect link in offline mode', () => {
+		renderCard( {}, { active: false, userConnected: false, offlineMode: true } );
+
+		expect(
+			screen.getByText( 'Connect your WordPress.com account to turn on downtime monitoring.' )
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'link', { name: 'Connect your account' } )
+		).not.toBeInTheDocument();
+	} );
 
 	it( 'offers the toggle when the server says Monitor was turned off elsewhere', async () => {
 		mockApiFetch.mockRejectedValue( { code: 'monitor_inactive' } );
@@ -120,7 +176,15 @@ describe( 'MonitorCard', () => {
 			const refresh = useCallback( async () => setLive( { monitor: false } ), [] );
 			return (
 				<MonitorCard
-					state={ { available: true, active: true, uptimeDays: 40, userConnected: true } }
+					state={ {
+						available: true,
+						active: true,
+						uptimeDays: 40,
+						siteConnected: true,
+						offlineMode: false,
+						userConnected: true,
+						alertEmail: null,
+					} }
 					settings={
 						{ settings: live, isSaving: () => false, refresh } as unknown as ProtectSettingsData
 					}

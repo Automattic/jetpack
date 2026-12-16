@@ -31,6 +31,8 @@ capability-gated admin page serves the dashboard.
   to the client and rendered, and how another plugin registers one.
 - [Dashboard widget types](docs/dashboard-widgets.md): how a widget type is registered, filtered,
   served to the client and imported, and how another plugin registers one.
+- [Report data policy](docs/report-data-policy.md): how a consumer says what the data of a report
+  offers, and how the date controls reflect it.
 
 ## Extending the dashboard from another plugin
 
@@ -52,7 +54,7 @@ Your widgets import the dashboard through `@automattic/jetpack-premium-analytics
 
 `projects/packages/ads`: the Ads section and its three widgets, called by the WordAds module of the Jetpack plugin and by `jetpack-mu-wpcom`. The shape for a feature that brings its own section.
 
-`projects/packages/videopress`: the Top videos widget, registered with its former name `jpa/videopress` and seeded into the bundled Traffic section's default layout, called by the package's initializer and by `jetpack-mu-wpcom`. The shape for a widget inside a section this package owns, and for a widget that moved out of this package.
+`projects/packages/videopress`: the Top videos widget, registered with its former name `jpa/videopress` and seeded into the bundled Traffic section's default layout, and the video player the video report composes, both called by the package's initializer and by `jetpack-mu-wpcom`. The shape for a widget inside a section this package owns, for a widget that moved out of this package, and for a widget a detail page composes.
 
 Report pages and detail routes are the next contract; today they are the package's own.
 

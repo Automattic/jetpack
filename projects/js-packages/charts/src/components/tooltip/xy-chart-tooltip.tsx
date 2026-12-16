@@ -6,6 +6,7 @@ import { useGlobalChartsContext } from '../../providers/chart-context/hooks/use-
 import { CATALOG_POINTERS } from '../../providers/chart-context/private/catalog-pointers';
 import { useChartScopeElement, useStandaloneScopeClass } from '../../providers/chart-scope';
 import { resolveCssVariable } from '../../utils';
+import { getKeyboardStops } from './private/keyboard-stops';
 import { XyChartTooltipOverlay } from './private/xy-chart-tooltip-overlay';
 import type { SeriesData, DataPointDate } from '../../types';
 import type { RenderTooltipParams, XyChartTooltipProps } from '../../visx/types';
@@ -34,7 +35,7 @@ interface XYChartTooltipProps extends Omit<
 	 */
 	tooltipData?: FlattenedTooltipData[];
 	/**
-	 * For line charts: series data to show all series at selected data point
+	 * For line charts: series data to show every series at the selected date
 	 * When provided, shows all series instead of individual tooltips
 	 */
 	series?: SeriesData[];
@@ -99,6 +100,8 @@ export const XYChartTooltip: React.FC< XYChartTooltipProps > = ( {
 		return flattened;
 	}, [ series, mode ] );
 
+	const stops = useMemo( () => getKeyboardStops( series ), [ series ] );
+
 	// Tracks whether this effect opened a tooltip, so it only closes its own.
 	const hasKeyboardSelection = useRef( false );
 
@@ -120,21 +123,26 @@ export const XYChartTooltip: React.FC< XYChartTooltipProps > = ( {
 	const hiddenSeriesKey = chartId
 		? JSON.stringify( [ ...getHiddenSeries( chartId ) ].sort() )
 		: undefined;
-	const lastHiddenSeriesKey = useRef( hiddenSeriesKey );
+	const seriesLabelsKey = useMemo(
+		() => JSON.stringify( series.map( ( { label } ) => label ) ),
+		[ series ]
+	);
+	const shownSeriesKey = `${ hiddenSeriesKey }|${ seriesLabelsKey }`;
+	const lastShownSeriesKey = useRef( shownSeriesKey );
 
-	// Hiding a series re-points every tooltip index at a different series, so a tooltip opened by
-	// the pointer would keep showing a datum that is no longer on the chart. Nothing else closes
-	// it: the pointer has not moved, so visx never fires the leave that would.
+	// Hiding or replacing a series re-points every tooltip index at a different series, so a tooltip
+	// opened by the pointer would keep showing a datum that is no longer on the chart. Nothing else
+	// closes it: the pointer has not moved, so visx never fires the leave that would.
 	useEffect( () => {
-		const changed = lastHiddenSeriesKey.current !== hiddenSeriesKey;
-		lastHiddenSeriesKey.current = hiddenSeriesKey;
+		const changed = lastShownSeriesKey.current !== shownSeriesKey;
+		lastShownSeriesKey.current = shownSeriesKey;
 
 		// A keyboard selection is reconciled by `useKeyboardNavigation` instead, which either
 		// re-shows the tooltip at a valid index or clears the selection for the branch below.
 		if ( changed && selectedIndex === undefined ) {
 			closeTooltipNow();
 		}
-	}, [ hiddenSeriesKey, selectedIndex, closeTooltipNow ] );
+	}, [ shownSeriesKey, selectedIndex, closeTooltipNow ] );
 
 	// Handle tooltip highlighting for keyboard navigation
 	useEffect( () => {
@@ -154,22 +162,15 @@ export const XYChartTooltip: React.FC< XYChartTooltipProps > = ( {
 		if ( mode === 'group' ) {
 			// visx merges each shown datum into the previous tooltip data, so start empty or a series dropped from `series` keeps its row.
 			closeTooltipNow();
-			series.forEach( ( s, index ) => {
-				if ( selectedIndex < s.data.length ) {
-					const datum = s.data[ selectedIndex ];
-
-					tooltipContext?.showTooltip( {
-						datum,
-						key: s.label,
-						index,
-					} );
-				}
+			stops.membersAt( selectedIndex ).forEach( ( { series: member, datum, index } ) => {
+				tooltipContext?.showTooltip( { datum, key: member.label, index } );
 			} );
 		} else if ( mode === 'individual' ) {
 			// Show individual tooltips for each datapoint from each series.
 			if ( selectedIndex < tooltipData.length ) {
 				const tooltipItem = tooltipData[ selectedIndex ];
 
+				tooltipContext?.updateTooltip( state => ( { ...state, tooltipData: undefined } ) );
 				tooltipContext?.showTooltip( {
 					datum: tooltipItem.datum,
 					key: tooltipItem.seriesLabel,
@@ -180,7 +181,7 @@ export const XYChartTooltip: React.FC< XYChartTooltipProps > = ( {
 
 		// Don't include tooltipContext in the dependency array to avoid loop.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [ selectedIndex, tooltipData, series ] );
+	}, [ selectedIndex, tooltipData, stops ] );
 
 	// Create a focusable renderTooltip that includes accessibility features
 	const focusableRenderTooltip = useMemo( () => {
@@ -280,11 +281,16 @@ export const useKeyboardNavigation = ( {
 		[ preventTooltipScroll ]
 	);
 
-	// Focus the tooltip as soon as it is rendered
+	// A new tooltip is hidden, so unfocusable, until BoundedTooltip's layout effect places it.
+	// React commits that placement before the current commit returns, so a microtask sees the placed box.
 	const tooltipRef = useCallback(
 		( element: HTMLDivElement | null ) => {
 			if ( element && selectedIndex !== undefined ) {
-				focusWithoutScrollIfNeeded( element );
+				queueMicrotask( () => {
+					if ( element.isConnected ) {
+						focusWithoutScrollIfNeeded( element );
+					}
+				} );
 			}
 		},
 		[ focusWithoutScrollIfNeeded, selectedIndex ]
