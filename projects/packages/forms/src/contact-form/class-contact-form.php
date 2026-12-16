@@ -4277,7 +4277,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 	/**
 	 * The fields a form with no fields of its own shows, the same as the original Grunion v1 form.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.6.0
 	 *
 	 * @param bool $show_subject Whether to include a Subject field.
 	 * @return array[] Each field's `type`, `label` and `required`.

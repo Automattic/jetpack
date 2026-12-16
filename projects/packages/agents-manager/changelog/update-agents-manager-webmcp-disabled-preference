@@ -1,4 +1,0 @@
-Significance: minor
-Type: added
-
-Pass on whether the user turned off the site tools for AI agents. A failed request for the state now returns an error instead of the defaults.

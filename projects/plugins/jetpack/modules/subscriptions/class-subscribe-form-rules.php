@@ -17,7 +17,7 @@ use WP_Term;
 /**
  * Each form keeps its rules in one array option. The defaults reproduce the form's fixed behaviour.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  */
 class Subscribe_Form_Rules {
 
@@ -375,7 +375,7 @@ class Subscribe_Form_Rules {
 		/**
 		 * Whether the site can change when the subscribe forms open and how long they stay away.
 		 *
-		 * @since $$next-version$$
+		 * @since 16.5.1
 		 *
 		 * @param bool $supported Whether the site's plan includes the rules.
 		 */

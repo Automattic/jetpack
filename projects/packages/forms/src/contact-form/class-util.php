@@ -563,7 +563,7 @@ class Util {
 	 *
 	 * Safe in text and attribute values, where browsers and the HTML API decode the entities back; not in `<style>`.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.6.0
 	 *
 	 * @param string $html HTML that may hold submitted values.
 	 * @return string

@@ -1,4 +1,0 @@
-Significance: minor
-Type: enhancement
-
-Forms: Add a filter to allow webhook URLs that validation would otherwise skip.

@@ -11,7 +11,7 @@ namespace Automattic\Jetpack\PremiumAnalytics;
  * Resolves the report data policy and the message a section or a page declares into what the
  * client reads. docs/report-data-policy.md describes the language.
  *
- * @since $$next-version$$
+ * @since 0.22.0
  */
 class Report_Data_Policy {
 
@@ -46,7 +46,7 @@ class Report_Data_Policy {
 	 * A dimension that cannot be read stays declared and allows nothing, and one it does not know
 	 * closes the period, so the limit fails closed.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.22.0
 	 *
 	 * @param mixed       $declared A policy, a callable returning one, or null for no limit.
 	 * @param object|null $surface  The section or page, handed to the callable.
@@ -102,7 +102,7 @@ class Report_Data_Policy {
 	/**
 	 * The copy the client shows beside what a policy locks, by dimension.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.22.0
 	 *
 	 * @param mixed       $declared The copy by dimension, or a callable returning it.
 	 * @param object|null $surface  The section or page, handed to the callable.
@@ -137,7 +137,7 @@ class Report_Data_Policy {
 	/**
 	 * The REST schema of a resolved policy.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.22.0
 	 *
 	 * @return array
 	 */
@@ -180,7 +180,7 @@ class Report_Data_Policy {
 	/**
 	 * The REST schema of a resolved message.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.22.0
 	 *
 	 * @return array
 	 */
@@ -388,6 +388,6 @@ class Report_Data_Policy {
 	 * @param string $message What is wrong with it.
 	 */
 	private static function report_misuse( $message ) {
-		_doing_it_wrong( __CLASS__ . '::resolve', esc_html( $message ), 'jetpack-premium-analytics-$$next-version$$' );
+		_doing_it_wrong( __CLASS__ . '::resolve', esc_html( $message ), 'jetpack-premium-analytics-0.22.0' );
 	}
 }

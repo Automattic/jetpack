@@ -1,4 +1,0 @@
-Significance: patch
-Type: enhancement
-
-Agents Manager: Respect the setting that turns off its site tools for AI agents in your browser. When the setting can't be read, the site tools stay off.
