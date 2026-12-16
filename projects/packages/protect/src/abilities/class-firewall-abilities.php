@@ -151,7 +151,7 @@ class Firewall_Abilities extends Registrar {
 			),
 			'jetpack-protect/update-firewall' => array(
 				'label'               => __( 'Update firewall settings', 'jetpack-protect-pkg' ),
-				'description'         => 'Change the Jetpack Protect firewall settings on the site: turn the firewall (WAF), its automatic rules or brute force login protection on or off, turn the IP allow or block list on or off, and add or remove IP addresses, CIDR blocks or ranges on those lists. A list takes effect only while it is on. Lists change by adding and removing entries, so other entries stay. Refuses to save or turn on a block list that covers the address this request comes from, when that address is known. Settings already as requested are left alone. Returns the settings after the change, with what changed.',
+				'description'         => 'Change the Jetpack Protect firewall settings on the site: turn the firewall (WAF), its automatic rules or brute force login protection on or off, turn the IP allow or block list on or off, and add or remove IP addresses, CIDR blocks or ranges on those lists. A list takes effect only while it is on. Lists change by adding and removing entries, so other entries stay. Refuses entries that cover every IPv4 or IPv6 address, or every public IPv6 address, and a block list that covers the address this request comes from, when that address is known. Settings already as requested are left alone.',
 				'input_schema'        => self::update_input_schema(),
 				'output_schema'       => self::status_schema(
 					array(
@@ -391,10 +391,48 @@ class Firewall_Abilities extends Registrar {
 					array( 'status' => 400 )
 				);
 			}
+			if ( $is_added && self::covers_every_visitor( $entry ) ) {
+				return new WP_Error(
+					'jetpack_protect_ip_entry_too_broad',
+					sprintf(
+						/* translators: %s is what was sent as an IP list entry. */
+						__( '“%s” covers every IPv4 or IPv6 address, or every public IPv6 address, so it would apply to every visitor. Add a smaller CIDR block or range. Nothing was changed.', 'jetpack-protect-pkg' ),
+						$entry
+					),
+					array( 'status' => 400 )
+				);
+			}
+			// The firewall matches a single address only as the same text as the visitor's, which servers report in this form.
+			if ( $is_added && false === strpbrk( $entry, '/-' ) ) {
+				$entry = (string) inet_ntop( (string) inet_pton( $entry ) );
+			}
 			$entries[] = $entry;
 		}
 
 		return array_unique( $entries );
+	}
+
+	/**
+	 * Whether a valid entry covers every IPv4 or IPv6 address, or every public IPv6 address (2000::/3).
+	 *
+	 * @param string $entry An IP address, CIDR block or range.
+	 * @return bool
+	 */
+	private static function covers_every_visitor( $entry ) {
+		// Split as the firewall does to match a visitor; a block or range holding both ends holds everything between.
+		list( $low, $high ) = false !== strpos( $entry, '/' ) ? array( $entry, null ) : explode( '-', $entry ) + array( 1 => null );
+
+		$all = array(
+			array( '0.0.0.0', '255.255.255.255' ),
+			array( '::', 'ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff' ),
+			array( '2000::', '3fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff' ),
+		);
+		foreach ( $all as list( $first, $last ) ) {
+			if ( IP_Utils::ip_address_is_in_range( $first, $low, $high ) && IP_Utils::ip_address_is_in_range( $last, $low, $high ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -494,7 +532,7 @@ class Firewall_Abilities extends Registrar {
 						'description' => sprintf( 'Turn the %s on or off.', $name ),
 					),
 					'add'     => $entries + array(
-						'description' => 'IP addresses, CIDR blocks (such as 192.0.2.0/24) or ranges (such as 192.0.2.1-192.0.2.9) to add. Entries already on the list are skipped.',
+						'description' => 'IP addresses, CIDR blocks (such as 192.0.2.0/24) or ranges (such as 192.0.2.1-192.0.2.9) to add. A single address is saved in its standard form, such as 2001:db8::1, because the firewall matches it as written. Entries already on the list are skipped.',
 					),
 					'remove'  => $entries + array(
 						'description' => 'Entries to remove, written as the list holds them. Entries not on the list are skipped.',

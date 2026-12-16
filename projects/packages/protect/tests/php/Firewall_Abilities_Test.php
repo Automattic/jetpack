@@ -180,6 +180,14 @@ class Firewall_Abilities_Test extends BaseTestCase {
 		$this->assertSame( "198.51.100.1\n198.51.100.3", get_option( Waf_Rules_Manager::IP_BLOCK_LIST_OPTION_NAME ) );
 	}
 
+	public function test_added_entries_are_saved_as_the_firewall_matches_them() {
+		update_option( Waf_Rules_Manager::IP_BLOCK_LIST_OPTION_NAME, '2001:db8::1' );
+
+		self::call_ability( 'update-firewall', array( 'ip_block_list' => array( 'add' => array( '2001:DB8:0::1', '2001:0db8::2', '0.0.0.0/1', '2000::/4' ) ) ) );
+
+		$this->assertSame( "2001:db8::1\n2001:db8::2\n0.0.0.0/1\n2000::/4", get_option( Waf_Rules_Manager::IP_BLOCK_LIST_OPTION_NAME ) );
+	}
+
 	public function test_an_entry_the_firewall_ignores_can_still_be_removed() {
 		update_option( Waf_Rules_Manager::IP_ALLOW_LIST_OPTION_NAME, '192.0.2.1 typo' );
 
@@ -235,6 +243,10 @@ class Firewall_Abilities_Test extends BaseTestCase {
 				'jetpack_protect_conflicting_ip_changes',
 				400,
 			),
+			'every IPv4 address'          => array( $with( array( 'ip_block_list' => array( 'add' => array( '0.0.0.0/0' ) ) ) ), 'jetpack_protect_ip_entry_too_broad', 400 ),
+			'every IPv6 address, allowed' => array( $with( array( 'ip_allow_list' => array( 'add' => array( '::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff' ) ) ) ), 'jetpack_protect_ip_entry_too_broad', 400 ),
+			'every public IPv6 address'   => array( $with( array( 'ip_block_list' => array( 'add' => array( '2000::/3' ) ) ) ), 'jetpack_protect_ip_entry_too_broad', 400 ),
+			'a block holding them all'    => array( $with( array( 'ip_block_list' => array( 'add' => array( '::/1' ) ) ) ), 'jetpack_protect_ip_entry_too_broad', 400 ),
 			'blocks the caller'           => array( $with( array( 'ip_block_list' => array( 'add' => array( '203.0.113.0/24' ) ) ) ), 'jetpack_protect_self_lockout', 409 ),
 			'automatic rules, no Scan'    => array( $with( array( 'automatic_rules' => array( 'enabled' => true ) ) ), 'jetpack_protect_scan_plan_required', 403 ),
 			'nothing to change'           => array( array(), 'jetpack_protect_missing_change', 400 ),
