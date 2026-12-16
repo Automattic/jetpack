@@ -125,7 +125,9 @@ class Contact_Form_Block_Test extends BaseTestCase {
 	 * block — it is removed again by the time we return.
 	 */
 	public function test_pre_render_contact_form_synced_form_does_not_leak_the_filter() {
-		Contact_Form_Block::pre_render_contact_form(
+		add_filter( 'wp_doing_ajax', '__return_false' );
+
+		$rendered = Contact_Form_Block::pre_render_contact_form(
 			'<div>rendered by someone else</div>',
 			array(
 				'blockName'   => 'jetpack/contact-form',
@@ -134,7 +136,30 @@ class Contact_Form_Block_Test extends BaseTestCase {
 			)
 		);
 
+		$this->assertNotSame( '<div>rendered by someone else</div>', $rendered, 'The ref path should short-circuit on the frontend' );
 		// gutenblock_render_form() ran as part of the ref path and removed the filter.
+		$this->assertSame( 'a', apply_filters( 'jetpack_button_default_element', 'a' ) );
+	}
+
+	/**
+	 * Email renderers lay blocks out in `render_block`, so a synced form's fallback link
+	 * must reach it rather than being short-circuited in `pre_render_block`.
+	 */
+	public function test_synced_form_fallback_reaches_render_block() {
+		Contact_Form_Block::register_block();
+		$filtered = '';
+		$capture  = function ( $content, $block ) use ( &$filtered ) {
+			if ( 'jetpack/contact-form' === $block['blockName'] ) {
+				$filtered = $content;
+			}
+			return $content;
+		};
+		add_filter( 'render_block', $capture, 10, 2 );
+
+		do_blocks( '<!-- wp:jetpack/contact-form {"ref":123} /-->' );
+
+		remove_filter( 'render_block', $capture, 10 );
+		$this->assertStringContainsString( 'Submit a form.', $filtered );
 		$this->assertSame( 'a', apply_filters( 'jetpack_button_default_element', 'a' ) );
 	}
 
