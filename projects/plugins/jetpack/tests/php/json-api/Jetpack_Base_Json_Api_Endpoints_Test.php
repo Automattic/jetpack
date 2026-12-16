@@ -374,7 +374,7 @@ class Jetpack_Base_Json_Api_Endpoints_Test extends WP_UnitTestCase {
 	#[DataProvider( 'provide_wpcom_author_data_cases' )]
 	public function test_get_author_wpcom_data_on_wpcom( $comment_id, $use_direct_user_id, $author_wpcom_data, $stub_resolves, $expect_wpcom_data ) {
 		if ( ! class_exists( 'Jetpack_Data' ) ) {
-			eval( // phpcs:ignore Squiz.PHP.Eval.Discouraged, MediaWiki.Usage.ForbiddenFunctions.eval
+			eval( // phpcs:ignore Squiz.PHP.Eval.Discouraged, MediaWiki.Usage.ForbiddenFunctions.eval -- Define minimal WPCOM-only Jetpack_Data stub for testing.
 				'class Jetpack_Data {
 					public static function get_comment_author( $blog_id, $comment ) {
 						return apply_filters( "jetpack_test_comment_author", false, $blog_id, $comment );
@@ -483,8 +483,7 @@ class Jetpack_Base_Json_Api_Endpoints_Test extends WP_UnitTestCase {
 		$comment_data->comment_author_IP    = '';
 		$comment                            = new WP_Comment( $comment_data );
 
-		$previous_user_id = get_current_user_id();
-		$transient_key    = 'jetpack_connected_user_data_' . self::$super_admin_user_id;
+		$transient_key = 'jetpack_connected_user_data_' . self::$super_admin_user_id;
 		try {
 			wp_set_current_user( self::$super_admin_user_id );
 			Jetpack_Options::update_option(
@@ -511,9 +510,6 @@ class Jetpack_Base_Json_Api_Endpoints_Test extends WP_UnitTestCase {
 			}
 		} finally {
 			$endpoint->api->query = array();
-			wp_set_current_user( $previous_user_id );
-			Jetpack_Options::delete_option( 'user_tokens' );
-			delete_transient( $transient_key );
 		}
 	}
 
