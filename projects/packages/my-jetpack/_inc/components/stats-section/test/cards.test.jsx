@@ -1,10 +1,12 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import StatsCards from '../cards.jsx';
 
 const HREF = 'admin.php?page=stats&force_refresh=1';
 
 const noop = () => {};
+
+const EMPTY_WEEK = { fields: [ 'period', 'views' ], data: [ [ '2026-12-01', 0 ] ] };
 
 const renderCards = ( props = {} ) =>
 	render(
@@ -30,26 +32,61 @@ describe( 'StatsCards detailed stats link', () => {
 		);
 	} );
 
-	// Without a label the link is named by its content: the empty-state copy or the axis ticks.
-	it( 'names the chart link by its destination', () => {
+	it( 'leaves the heading as the only link and the metric cards outside a list', () => {
 		renderCards();
 
-		expect( screen.getByRole( 'link', { name: 'View detailed stats' } ) ).toHaveAttribute(
-			'href',
-			HREF
-		);
+		expect( screen.getAllByRole( 'link' ) ).toHaveLength( 1 );
+		expect( screen.queryByRole( 'list' ) ).not.toBeInTheDocument();
+		expect( screen.getAllByRole( 'button', { pressed: false } ) ).toHaveLength( 3 );
+	} );
+
+	it.each( [
+		[ 'a click', 'click', {}, [ HREF, '_self' ] ],
+		[ 'a Cmd-click', 'click', { metaKey: true }, [ HREF, '_blank', 'noopener' ] ],
+		[ 'a middle click', 'auxclick', { button: 1 }, [ HREF, '_blank', 'noopener' ] ],
+	] )( 'follows %s on the chart like a link would', ( _, type, init, openArgs ) => {
+		const onDetailedStatsClick = jest.fn();
+		const open = jest.spyOn( window, 'open' ).mockReturnValue( null );
+		renderCards( { onDetailedStatsClick, chartData: EMPTY_WEEK } );
+
+		const chart = screen.getByText( 'No data in this period' );
+		fireEvent( chart, new MouseEvent( type, { bubbles: true, ...init } ) );
+
+		const opened = [ ...open.mock.calls ];
+		open.mockRestore();
+		expect( onDetailedStatsClick ).toHaveBeenCalledTimes( 1 );
+		expect( opened ).toEqual( [ openArgs ] );
+	} );
+
+	it( 'stays on the page when a click on the chart ends a text selection', () => {
+		const open = jest.spyOn( window, 'open' ).mockReturnValue( null );
+		renderCards( { chartData: EMPTY_WEEK } );
+
+		const text = screen.getByText( 'No data in this period' );
+		window.getSelection().selectAllChildren( text );
+		fireEvent( text, new MouseEvent( 'click', { bubbles: true } ) );
+
+		const opened = open.mock.calls.length;
+		window.getSelection().removeAllRanges();
+		open.mockRestore();
+		expect( opened ).toBe( 0 );
 	} );
 
 	// The card is inside a "slim" ProductCard, which renders no action buttons, so these
 	// links are the only route to the Stats page.
 	it( 'leaves nothing clickable when the product has no manage URL', async () => {
 		const onDetailedStatsClick = jest.fn();
-		renderCards( { detailedStatsHref: undefined, onDetailedStatsClick } );
+		const open = jest.spyOn( window, 'open' ).mockReturnValue( null );
+		renderCards( { detailedStatsHref: undefined, onDetailedStatsClick, chartData: EMPTY_WEEK } );
 
 		expect( screen.queryByRole( 'link' ) ).not.toBeInTheDocument();
 
 		await userEvent.click( screen.getByRole( 'heading', { name: /Views in the last 7 days/ } ) );
+		await userEvent.click( screen.getByText( 'No data in this period' ) );
 
+		const opened = open.mock.calls.length;
+		open.mockRestore();
 		expect( onDetailedStatsClick ).not.toHaveBeenCalled();
+		expect( opened ).toBe( 0 );
 	} );
 } );

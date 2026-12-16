@@ -107,7 +107,7 @@
 
 		/**
 		 * Call `open` once, when the delay ends or the reader scrolls far enough, whichever comes first.
-		 * A null `delay` or `scroll` switches that trigger off. A page too short to scroll counts as scrolled.
+		 * A null `delay` or `scroll` switches that trigger off.
 		 * When `open` returns false the form could not open, and the scroll trigger stays armed.
 		 *
 		 * @param {Function} open   - Receives `delay` or `scroll`.
@@ -120,13 +120,16 @@
 			let timer;
 
 			// How far through the scrollable distance the reader is, like the scrollbar shows.
-			const hasScrolledFarEnough = () => {
+			const hasScrolledFarEnough = ( isScrollEvent = false ) => {
 				const rect = target.getBoundingClientRect();
 				const scrollable = rect.height - window.innerHeight;
-				return scrollable <= 0 || -rect.top >= ( scrollable * scroll ) / 100;
+				if ( scrollable <= 0 ) {
+					return 'modal' !== this.form || 0 === scroll || isScrollEvent;
+				}
+				return -rect.top >= ( scrollable * scroll ) / 100;
 			};
 			const onScroll = () => {
-				window.requestAnimationFrame( () => hasScrolledFarEnough() && fire( 'scroll' ) );
+				window.requestAnimationFrame( () => hasScrolledFarEnough( true ) && fire( 'scroll' ) );
 			};
 			const cancel = () => {
 				clearTimeout( timer );

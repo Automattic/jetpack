@@ -116,7 +116,13 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 				'mode'     => 'include',
 				'ids'      => array( $term_id ),
 			);
-			update_option( 'jetpack_subscribe_modal_rules', array( 'terms' => array( $rule ) ) );
+			update_option(
+				'jetpack_subscribe_modal_rules',
+				array(
+					'terms'               => array( $rule ),
+					'show_on_other_pages' => true,
+				)
+			);
 
 			$in_term = self::factory()->post->create(
 				'category' === $field ? array( 'post_category' => array( $news ) ) : array( 'tags_input' => array( 'featured' ) )
@@ -341,6 +347,52 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * @dataProvider provide_other_page_rules
+	 *
+	 * @param array $options  Saved visibility settings.
+	 * @param bool  $expected Visibility outside posts.
+	 */
+	#[DataProvider( 'provide_other_page_rules' )]
+	public function test_floating_button_include_rules_on_posts_and_other_pages( $options, $expected ) {
+		$news = self::factory()->category->create();
+		$rule = array(
+			'taxonomy' => 'category',
+			'mode'     => 'include',
+			'ids'      => array( $news ),
+		);
+		update_option( 'jetpack_subscribe_floating_button_rules', array( 'terms' => array( $rule ) ) + $options );
+
+		$match = self::factory()->post->create( array( 'post_category' => array( $news ) ) );
+		$other = self::factory()->post->create();
+
+		list( $front, $index, $page ) = self::factory()->post->create_many( 3, array( 'post_type' => 'page' ) );
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $front );
+		update_option( 'page_for_posts', $index );
+
+		foreach ( array( home_url( '/' ), get_permalink( $index ), get_permalink( $page ), get_category_link( $news ) ) as $url ) {
+			$this->go_to( $url );
+			$this->assertSame( $expected, Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ), $url );
+		}
+
+		$this->go_to( get_permalink( $match ) );
+		$this->assertTrue( Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ) );
+		foreach ( array( get_permalink( $other ), home_url( '/?s=news&cat=' . $news ), home_url( '/?p=99999999' ) ) as $url ) {
+			$this->go_to( $url );
+			$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ), $url );
+		}
+	}
+
+	public static function provide_other_page_rules() {
+		return array(
+			'legacy'    => array( array(), false ),
+			'checked'   => array( array( 'show_on_other_pages' => true ), true ),
+			'unchecked' => array( array( 'show_on_other_pages' => false ), false ),
+			'malformed' => array( array( 'show_on_other_pages' => 'invalid' ), false ),
+		);
+	}
+
 	public function test_the_floating_button_leaves_excluded_posts_only_on_the_plan() {
 		$news = self::factory()->category->create();
 		$post = self::factory()->post->create( array( 'post_category' => array( $news ) ) );
@@ -357,6 +409,8 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 			)
 		);
 
+		$this->go_to( home_url( '/' ) );
+		$this->assertTrue( Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ) );
 		$this->go_to( get_permalink( $post ) );
 		$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ) );
 
@@ -370,7 +424,7 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 
 		$this->assertSame(
 			array(
-				'terms' => array(
+				'terms'               => array(
 					array(
 						'taxonomy' => 'category',
 						'mode'     => 'include',
@@ -382,6 +436,7 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 						'ids'      => array(),
 					),
 				),
+				'show_on_other_pages' => false,
 			),
 			Subscribe_Form_Rules::sanitize(
 				'floating_button',
@@ -423,7 +478,7 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 				),
 			),
 		);
-		$this->assertSame( $change, Subscribe_Form_Rules::sanitize( 'floating_button', $change ) );
+		$this->assertSame( $change + array( 'show_on_other_pages' => false ), Subscribe_Form_Rules::sanitize( 'floating_button', $change ) );
 	}
 
 	/**

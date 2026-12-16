@@ -1,9 +1,10 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
 import { SnackbarNotices } from '@wordpress/notices';
 import analytics from 'lib/analytics';
-import Discover from '../index';
+import Discover, { SEARCH_SETTLE_MS } from '../index';
 import { resetCatalog } from '../skills';
 import { SEO_PROMPT, SKILLS_INDEX } from './fixtures';
 
@@ -32,6 +33,15 @@ const cards = () =>
 
 // A good first skill also shows in its own category's row; the first copy stands in.
 const card = title => screen.getAllByRole( 'article', { name: title } )[ 0 ];
+
+const ANNOUNCEMENT = /skills? found\.$/;
+// Under fake timers, these show a search before and after it settles; empty text clears it.
+const typeSearch = async text => {
+	const typist = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
+	const box = screen.getByRole( 'searchbox', { name: 'Search skills' } );
+	await ( text ? typist.type( box, text ) : typist.clear( box ) );
+};
+const settle = ( ms = SEARCH_SETTLE_MS ) => act( () => jest.advanceTimersByTime( ms ) );
 
 let user;
 
@@ -67,9 +77,12 @@ describe( 'Discover', () => {
 			writable: true,
 		} );
 		analytics.tracks.recordEvent.mockClear();
+		// The live regions outlive each test; empty them so no test passes on another's announcement.
+		speak( '' );
 	} );
 
 	afterEach( () => {
+		jest.useRealTimers();
 		resetCatalog();
 		delete window.jetpackAiSettings;
 		delete window.__agentsManagerActions;
@@ -202,6 +215,19 @@ describe( 'Discover', () => {
 		);
 	} );
 
+	test( 'in Offline Mode with no saved list, says when skills load and reports no failure', () => {
+		window.jetpackAiSettings.skills = { categories: [], skills: [] };
+		window.jetpackAiSettings.isOfflineMode = true;
+		renderDiscover();
+
+		expect( screen.getByText( 'Skills load once Offline Mode is off' ) ).toBeVisible();
+		expect( screen.queryByText( 'Skills couldn’t be loaded' ) ).not.toBeInTheDocument();
+		expect( analytics.tracks.recordEvent ).not.toHaveBeenCalledWith(
+			'jetpack_ai_hub_discover_load_failed',
+			expect.anything()
+		);
+	} );
+
 	test( 'a category pill narrows the list under its heading, scrolls up and reports it', async () => {
 		renderDiscover();
 
@@ -322,6 +348,75 @@ describe( 'Discover', () => {
 		);
 		expect( searches ).toHaveLength( 1 );
 		expect( JSON.stringify( searches ) ).not.toContain( 'zzzz' );
+	} );
+
+	describe( 'announcements', () => {
+		beforeEach( () => jest.useFakeTimers() );
+
+		test.each( [
+			[ 'inbox', '1 skill found.' ],
+			[ 'zzzz', 'No skills found.' ],
+		] )(
+			'a search for "%s" announces "%s" only once typing settles',
+			async ( text, announcement ) => {
+				renderDiscover();
+
+				await typeSearch( text );
+				settle( SEARCH_SETTLE_MS - 1 );
+				expect( screen.queryByText( ANNOUNCEMENT ) ).not.toBeInTheDocument();
+
+				settle( 1 );
+				expect( screen.getByText( announcement ) ).toHaveAttribute( 'aria-live', 'polite' );
+			}
+		);
+
+		test( 'clearing a settled search announces the full count, and records no search', async () => {
+			renderDiscover();
+			settle();
+			expect( screen.queryByText( ANNOUNCEMENT ) ).not.toBeInTheDocument();
+
+			await typeSearch( 'inbox' );
+			settle();
+			analytics.tracks.recordEvent.mockClear();
+			await typeSearch( '' );
+			settle();
+
+			expect( screen.getByText( '7 skills found.' ) ).toBeInTheDocument();
+			expect( analytics.tracks.recordEvent ).not.toHaveBeenCalledWith(
+				'jetpack_ai_hub_discover_searched',
+				expect.anything()
+			);
+		} );
+
+		test( 'a search typed while the catalog loads announces the count once it arrives', async () => {
+			let arrive;
+			window.jetpackAiSettings.skills = null;
+			apiFetch.mockImplementation( () => new Promise( resolve => ( arrive = resolve ) ) );
+			renderDiscover();
+
+			await typeSearch( 'inbox' );
+			settle();
+			expect( screen.queryByText( ANNOUNCEMENT ) ).not.toBeInTheDocument();
+
+			await act( async () => arrive( SKILLS_INDEX ) );
+			settle();
+			expect( screen.getByText( '1 skill found.' ) ).toBeInTheDocument();
+		} );
+
+		test.each( [
+			[ 'couldn’t be loaded', false, 'Skills couldn’t be loaded' ],
+			[ 'is empty in Offline Mode', true, 'Skills load once Offline Mode is off' ],
+		] )( 'a search over a catalog that %s announces nothing', async ( _, isOffline, title ) => {
+			window.jetpackAiSettings.skills = { categories: [], skills: [] };
+			window.jetpackAiSettings.isOfflineMode = isOffline;
+			renderDiscover();
+
+			await typeSearch( 'inbox' );
+			settle();
+
+			expect( screen.getByText( title ) ).toBeVisible();
+			expect( screen.queryByText( ANNOUNCEMENT ) ).not.toBeInTheDocument();
+		} );
 	} );
 
 	test( 'the clear button empties the search and keeps focus in it', async () => {

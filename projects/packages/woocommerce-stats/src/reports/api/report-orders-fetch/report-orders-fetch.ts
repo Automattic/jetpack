@@ -1,30 +1,35 @@
 /**
  * Internal dependencies
  */
-import { fetchReport, type ReportRequestOptions } from '../../fetch-report';
+import {
+	fetchReportWithMeta,
+	type ReportMeta,
+	type ReportRequestOptions,
+} from '../../fetch-report';
 import { hasProductFilters } from '../../utils/product-filters';
 import type { FilterCondition } from '../../types/filter-condition';
 import type { BaseReportParams } from '../../utils/types';
 
+// A field the serving source does not produce is absent, not 0.
 type ReportsOrdersByDateSummary = {
-	average_order_value: string | null;
-	avg_items: string | null;
-	cogs_amount: string;
-	coupons: string;
+	average_order_value?: string | null;
+	avg_items?: string | null;
+	cogs_amount?: string;
+	coupons?: string;
 	date_end: string;
 	date_start: string;
-	orders_no: string | null;
-	orders_value_gross: string;
-	orders_value_net: string;
-	paid_orders_count: string;
-	paid_net_sales: string;
-	product_net_revenue: string;
-	profit_margin: string;
-	refunds: string;
-	total_items: string;
-	total_sales: string;
-	unpaid_orders_count: string;
-	unpaid_net_sales: string;
+	orders_no?: string | null;
+	orders_value_gross?: string;
+	orders_value_net?: string;
+	paid_orders_count?: string;
+	paid_net_sales?: string;
+	product_net_revenue?: string;
+	profit_margin?: string;
+	refunds?: string;
+	total_items?: string;
+	total_sales?: string;
+	unpaid_orders_count?: string;
+	unpaid_net_sales?: string;
 };
 
 type OrdersReportDataItem = ReportsOrdersByDateSummary & {
@@ -34,6 +39,7 @@ type OrdersReportDataItem = ReportsOrdersByDateSummary & {
 export type ReportsOrdersByDateResponse = {
 	data: OrdersReportDataItem[];
 	summary: ReportsOrdersByDateSummary;
+	meta?: ReportMeta;
 };
 
 export type RequestReportOrdersParams = BaseReportParams & {
@@ -48,7 +54,7 @@ export async function fetchReportOrders(
 		? 'orders-by-product-type/by-date'
 		: 'orders/by-date';
 
-	return fetchReport< ReportsOrdersByDateResponse >(
+	const { body, meta } = await fetchReportWithMeta< ReportsOrdersByDateResponse >(
 		endpoint,
 		{
 			from,
@@ -59,4 +65,6 @@ export async function fetchReportOrders(
 		},
 		options
 	);
+
+	return { ...body, meta };
 }

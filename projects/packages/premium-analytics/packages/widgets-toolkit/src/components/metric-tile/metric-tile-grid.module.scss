@@ -172,6 +172,15 @@ $metric-tile-list-header-min: 7rem;
 	font-weight: var(--wpds-typography-font-weight-emphasis);
 }
 
-.tile .placeholder {
+.tile .placeholder,
+.tile .message {
 	color: var(--wpds-color-foreground-content-neutral-weak);
+}
+
+/* A figure's height, so a tile without one keeps its label in place. */
+.tile .figureSlot {
+	display: flex;
+	align-items: center;
+	min-block-size: 1em;
+	white-space: normal;
 }

@@ -42,9 +42,10 @@ class Subscribe_Form_Rules {
 	 * The rule groups a form can take, by the fields that make them up. A form has a group when its defaults hold its fields.
 	 */
 	const GROUPS = array(
-		'timing'  => array( 'delay', 'scroll' ),
-		'dismiss' => array( 'dismiss_wait' ),
-		'where'   => array( 'terms' ),
+		'timing'      => array( 'delay', 'scroll' ),
+		'dismiss'     => array( 'dismiss_wait' ),
+		'where'       => array( 'terms' ),
+		'other_pages' => array( 'show_on_other_pages' ),
 	);
 
 	/**
@@ -77,10 +78,9 @@ class Subscribe_Form_Rules {
 			// A pop-up every page load of a session would be too much.
 			'waits'    => array( 'day', 'week', 'month', 'forever' ),
 		),
-		// Always on screen with no close control, so only "where" applies.
 		'floating_button' => array(
 			'option'   => 'jetpack_subscribe_floating_button_rules',
-			'defaults' => self::WHERE_DEFAULTS,
+			'defaults' => self::WHERE_DEFAULTS + array( 'show_on_other_pages' => false ),
 		),
 	);
 
@@ -271,9 +271,14 @@ class Subscribe_Form_Rules {
 			return true;
 		}
 
+		$rules   = self::get_effective( $form );
 		$post_id = is_singular( 'post' ) ? (int) get_queried_object_id() : 0;
+		if ( ! $post_id && ! empty( $rules['show_on_other_pages'] ) && ! is_search() && ! is_404()
+			&& ( is_front_page() || is_home() || is_page() || is_archive() ) ) {
+			return true;
+		}
 
-		return self::post_matches( self::get_effective( $form ), $post_id );
+		return self::post_matches( $rules, $post_id );
 	}
 
 	/**
@@ -475,6 +480,10 @@ class Subscribe_Form_Rules {
 				return new WP_Error( 'invalid_param', esc_html__( 'Each term rule needs a taxonomy, a mode of include or exclude, and a list of term IDs, with one rule per taxonomy.', 'jetpack' ) );
 			}
 			$rules['terms'] = $terms;
+		}
+
+		if ( array_key_exists( 'show_on_other_pages', $rules ) ) {
+			$rules['show_on_other_pages'] = in_array( $rules['show_on_other_pages'], array( true, 1, '1', 'true' ), true );
 		}
 
 		return $rules;
