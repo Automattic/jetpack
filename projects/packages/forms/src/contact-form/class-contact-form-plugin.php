@@ -2139,11 +2139,12 @@ class Contact_Form_Plugin {
 	 * Enforcement point for outbound-destination authorization on a submitted form.
 	 *
 	 * Destinations declared in the form content — webhooks, the legacy postToUrl attribute, the
-	 * Salesforce integration and the MailPoet / Hostinger Reach list targets — are kept only
-	 * when whoever placed the form had an administrator-level capability (an admin author for
-	 * post/page forms, or the `edit_theme_options` required to author block templates, template
-	 * parts and widgets); otherwise they are removed from the form attributes in place, before
-	 * the submission is processed and the services and integrations read those attributes. The
+	 * Salesforce integration, the MailPoet / Hostinger Reach list targets and the per-form
+	 * `integrations` settings (which carry credentials such as a Slack incoming webhook URL) —
+	 * are kept only when whoever placed the form had an administrator-level capability (an admin
+	 * author for post/page forms, or the `edit_theme_options` required to author block templates,
+	 * template parts and widgets); otherwise they are removed from the form attributes in place,
+	 * before the submission is processed and the services and integrations read those attributes. The
 	 * mutation is safe because nothing re-reads the original attribute values within the request
 	 * and the form attributes are not persisted after this point.
 	 *
@@ -2172,6 +2173,7 @@ class Contact_Form_Plugin {
 
 		if ( empty( $form->attributes['webhooks'] )
 			&& empty( $form->attributes['postToUrl'] )
+			&& empty( $form->attributes['integrations'] )
 			&& empty( $form->attributes['salesforceData'] )
 			&& ! $has_list_target ) {
 			return;
@@ -2185,6 +2187,10 @@ class Contact_Form_Plugin {
 			$form->attributes['webhooks']       = array();
 			$form->attributes['postToUrl']      = array();
 			$form->attributes['salesforceData'] = null;
+			// Dropped wholesale rather than per-integration: the container is open to
+			// third-party integrations, so there is no list of which keys carry a
+			// destination or a credential and which are inert.
+			$form->attributes['integrations'] = array();
 
 			// Keep the integration enabled, but let it fall back to its default list.
 			foreach ( $list_target_keys as $integration => $keys ) {
