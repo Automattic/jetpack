@@ -142,7 +142,12 @@ export default function ThumbnailField( { item }: Props ) {
 						</Progress.Track>
 					</Progress.Root>
 					{ id.startsWith( 'upload-' ) && upload.progress < 100 ? (
-						<Button variant="outline" size="compact" onClick={ () => cancelUpload( id ) }>
+						<Button
+							className="vp-library__cancel-upload"
+							variant="outline"
+							size="compact"
+							onClick={ () => cancelUpload( id ) }
+						>
 							{ __( 'Cancel', 'jetpack-videopress-pkg' ) }
 						</Button>
 					) : null }

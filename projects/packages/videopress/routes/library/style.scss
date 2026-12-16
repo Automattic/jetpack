@@ -1,13 +1,12 @@
-@use "sass:meta";
-@include meta.load-css("@wordpress/dataviews/build-style/style.css");
+@use 'sass:meta';
+@include meta.load-css( '@wordpress/dataviews/build-style/style.css' );
 
 .vp-library {
-
 	// `aria-disabled` rather than `disabled` so the button stays in the
 	// focus tree and the `@wordpress/ui` Tooltip can fire on
 	// hover and focus. The onClick guard in stage.tsx short-circuits the
 	// file picker when at the free-tier limit.
-	&__upload-button[aria-disabled="true"] {
+	&__upload-button[aria-disabled='true'] {
 		opacity: 0.5;
 		cursor: not-allowed;
 	}
@@ -83,7 +82,7 @@
 			bottom: 8px;
 			padding: 2px 6px;
 			border-radius: 2px;
-			background: rgba(0, 0, 0, 0.75);
+			background: rgba( 0, 0, 0, 0.75 );
 			color: #fff;
 			font-size: 11px;
 			font-variant-numeric: tabular-nums;
@@ -103,7 +102,7 @@
 		color: currentColor;
 
 		&--landscape svg {
-			transform: rotate(90deg);
+			transform: rotate( 90deg );
 		}
 	}
 
@@ -138,7 +137,7 @@
 		opacity: 0;
 		pointer-events: none;
 		transition: opacity 120ms ease-out;
-		background: rgba(240, 240, 240, 0.92);
+		background: rgba( 240, 240, 240, 0.92 );
 
 		.vp-library__thumbnail:hover &,
 		.vp-library__thumbnail:focus-within & {
@@ -180,20 +179,27 @@
 			color: #1e1e1e;
 			font-size: 13px;
 			font-weight: 500;
-			box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1);
+			box-shadow: 0 0 0 1px rgba( 0, 0, 0, 0.1 );
 		}
 
 		// Keep the keyboard focus ring visible above the overlay.
 		&:focus-visible {
-			outline: 2px solid var(--wp-admin-theme-color, #3858e9);
+			outline: 2px solid var( --wp-admin-theme-color, #3858e9 );
 			outline-offset: -2px;
 		}
+	}
+
+	// The Cancel button sits in the progress overlay, which is under the
+	// full-cover open-details button, so lift it above that button.
+	&__cancel-upload {
+		position: relative;
+		z-index: 2;
 	}
 
 	&__progress {
 		position: absolute;
 		inset: 0;
-		background: rgba(255, 255, 255, 0.92);
+		background: rgba( 255, 255, 255, 0.92 );
 		color: #1e1e1e;
 
 		&-percent {
@@ -209,20 +215,19 @@
 	&__failed {
 		position: absolute;
 		inset: 0;
-		background: rgba(204, 24, 24, 0.85);
+		background: rgba( 204, 24, 24, 0.85 );
 		color: #fff;
 		padding-inline: 8px;
 		text-align: center;
 
 		&-cause {
-
 			// Keep Retry visible; screen readers still get the cause.
 			@container (max-width: 160px) {
 				position: absolute;
 				inline-size: 1px;
 				block-size: 1px;
 				overflow: hidden;
-				clip-path: inset(50%);
+				clip-path: inset( 50% );
 				white-space: nowrap;
 			}
 		}
@@ -252,7 +257,7 @@
 
 		&:hover,
 		&:focus-visible {
-			color: var(--wp-admin-theme-color, #3858e9);
+			color: var( --wp-admin-theme-color, #3858e9 );
 			text-decoration: underline;
 		}
 	}
@@ -284,14 +289,13 @@
 		min-width: 0;
 		max-width: 100%;
 
-		> :not(:first-child) {
+		> :not( :first-child ) {
 			flex-shrink: 0;
 		}
 	}
 
 	// Table thumbnails are too small for overlays; show status in the title cell.
 	&__viewport--table & {
-
 		&__thumbnail-duration-badge,
 		&__placeholder,
 		&__hover-action,
@@ -318,7 +322,7 @@
 	// Status info (Local / Uploading 47% / Upload failed) and the local row's
 	// upload button render alongside the title. Hide them in grid view, where
 	// the per-card overlays carry the same things; the title stays visible.
-	&__viewport--grid &__title-cell > :not(:first-child) {
+	&__viewport--grid &__title-cell > :not( :first-child ) {
 		display: none;
 	}
 }
