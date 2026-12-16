@@ -101,8 +101,11 @@ function jetpack_googlemaps_embed_to_short_code_callback( $match ) {
 	$iframe_tag = preg_split( '#</iframe|&lt;/iframe#i', $match[0], 2 )[0];
 	$title      = '';
 	if ( preg_match( '/(?<![\w-])title=([\'"])(.*?)\1/i', $iframe_tag, $title_match ) && '' !== trim( $title_match[2] ) ) {
-		// Brackets would end the shortcode early, and the Classic editor's Visual tab decodes entities back to them.
-		$title = ' title="' . str_replace( array( '[', ']' ), array( '(', ')' ), esc_attr( trim( $title_match[2] ) ) ) . '"';
+		// Brackets and straight double quotes would break the shortcode, and the Classic editor's Visual tab decodes entities back to them.
+		$quote = '&(?:quot|#0*34|#x0*22);';
+		$text  = preg_replace( "/$quote(.*?)$quote/i", "\u{201C}\$1\u{201D}", esc_attr( trim( $title_match[2] ) ) );
+		$text  = preg_replace( "/$quote/i", "\u{201D}", $text );
+		$title = ' title="' . str_replace( array( '[', ']' ), array( '(', ')' ), $text ) . '"';
 	}
 
 	return "[googlemaps $url$title]";
