@@ -264,15 +264,15 @@ function do_create_release_branch_from_release_branch {
 function do_apply_patches {
 	verify_on_branch "$RELEASE_BRANCH"
 
-	local pr_or_commit commits
+	local pr_or_commit_or_file commits
 
 	while true; do
-		read -rep "PR or commit to cherry-pick, or 'done' if finished: " pr_or_commit
-		[[ $pr_or_commit == "done" ]] && break
-		[[ -n $pr_or_commit ]] || continue
+		read -rep "PR, commit, or diff file to apply, or 'done' if finished: " pr_or_commit_or_file
+		[[ $pr_or_commit_or_file == "done" ]] && break
+		[[ -n $pr_or_commit_or_file ]] || continue
 
 		# Abort if a failure left changes behind (e.g. an aborted commit).
-		if ! "$BASE/tools/apply-patch.sh" "$pr_or_commit" && [[ -n $(git status --porcelain) ]]; then
+		if ! "$BASE/tools/apply-patch.sh" "$pr_or_commit_or_file" && [[ -n $(git status --porcelain) ]]; then
 			exit 1
 		fi
 	done
