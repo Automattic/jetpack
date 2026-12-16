@@ -125,7 +125,7 @@ class Logo {
 	 *
 	 * This mirrors the fallback order in WordPress's wp_color_scheme_settings(), whose
 	 * JavaScript output recolors data URI SVG icons after the page loads. On WordPress 7.2
-	 * and later the logo uses a smaller mark that sits better beside core's line icons.
+	 * and later the logo is an outline mark that matches core's line icons.
 	 *
 	 * @since 4.0.1
 	 *
@@ -173,7 +173,7 @@ class Logo {
 		}
 
 		if ( self::has_line_style_menu_icons() ) {
-			return $this->get_base64_core_size_logo( $color );
+			return $this->get_base64_outline_logo( $color );
 		}
 
 		return $this->get_base64_logo( $color );
@@ -194,7 +194,7 @@ class Logo {
 	}
 
 	/**
-	 * Return a base64 encoded SVG of the Jetpack mark on core's 24px icon grid, drawn about 13px wide in the menu.
+	 * Return a base64 encoded SVG of the Jetpack mark as an outline ring with filled bolts, in the style of core's line icons.
 	 *
 	 * @since $$next-version$$
 	 *
@@ -202,8 +202,10 @@ class Logo {
 	 *
 	 * @return string
 	 */
-	private function get_base64_core_size_logo( $color ) {
-		$logo = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="' . $color . '" d="M12,4C7.6,4,4,7.6,4,12s3.6,8,8,8c4.4,0,8-3.6,8-8S16.4,4,12,4z M11.6,13.35h-4l4-7.75V13.35z M12.4,18.4V10.65h4L12.4,18.4z"/></svg>';
+	private function get_base64_outline_logo( $color ) {
+		// Core draws data URI icons 20px wide, so this 20-unit viewBox matches its 24px inline icons 1:1.
+		// Fill only, with the ring's hole wound in reverse: core's svg-painter.js recolors fills, not strokes.
+		$logo = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 20 20"><path fill="' . $color . '" d="M12,4A8,8,0,1,1,12,20A8,8,0,1,1,12,4Z M12,5.5A6.5,6.5,0,1,0,12,18.5A6.5,6.5,0,1,0,12,5.5Z M11.5,7V13H8.5Z M12.5,17V11H15.5Z"/></svg>';
 
 		return 'data:image/svg+xml;base64,' . base64_encode( $logo ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- The encoded version is used as data URI to use the logo in CSS.
 	}
