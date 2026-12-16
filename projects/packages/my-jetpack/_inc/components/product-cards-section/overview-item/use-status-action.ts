@@ -41,7 +41,7 @@ const useStatusAction = (
 		} ),
 		[ label, absentLabel ]
 	);
-	const { action, isBusy, forcedOffReason } = useProductStatusAction( slug, {
+	const { action, isBusy, isActing, forcedOffReason } = useProductStatusAction( slug, {
 		primaryActionOverride,
 		fixSiteConnectionHandler: connectSite,
 		tracksIdentifier: 'product_card',
@@ -50,11 +50,15 @@ const useStatusAction = (
 	} );
 
 	const status = useOverviewStatus( slug );
-	const wasRegistered = useRef( isRegistered );
+	const isConnectionError =
+		status === PRODUCT_STATUSES.SITE_CONNECTION_ERROR ||
+		status === PRODUCT_STATUSES.USER_CONNECTION_ERROR;
+
+	// A registered site can still have no connected owner.
 	const awaitsConnection =
 		detail?.status === PRODUCT_STATUSES.NEEDS_FIRST_SITE_CONNECTION ||
 		detail?.status === PRODUCT_STATUSES.SITE_CONNECTION_ERROR;
-	// Refresh Overview products after site connection or when their status still predates it.
+	const wasRegistered = useRef( isRegistered );
 	useEffect( () => {
 		if ( isRegistered && ( ! wasRegistered.current || awaitsConnection ) ) {
 			refetch();
@@ -63,9 +67,6 @@ const useStatusAction = (
 	}, [ isRegistered, awaitsConnection, refetch ] );
 
 	const { label: actionLabel, href, onClick, disabled } = action;
-	const isConnectionError =
-		status === PRODUCT_STATUSES.SITE_CONNECTION_ERROR ||
-		status === PRODUCT_STATUSES.USER_CONNECTION_ERROR;
 	const link: OverviewItemLink | undefined =
 		disabled || ! actionLabel
 			? undefined
@@ -74,6 +75,7 @@ const useStatusAction = (
 					href,
 					onClick: onClick && ( () => onClick( undefined ) ),
 					disabled: isBusy,
+					isActing,
 					// "Connect" alone is ambiguous when several sections offer it.
 					ariaLabel: isConnectionError
 						? sprintf(

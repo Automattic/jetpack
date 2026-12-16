@@ -1,0 +1,4 @@
+Significance: minor
+Type: enhancement
+
+Search: Let a scoped Instant Search offer a wider scope when it finds nothing, for sites that configure one.

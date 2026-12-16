@@ -37,10 +37,10 @@ describe( 'useStatusAction', () => {
 	const initialState = window.myJetpackInitialState;
 	const wrapper = ( { children }: PropsWithChildren ) =>
 		createElement( QueryClientProvider, { client, children } );
-	const activeProducts = {
+	const initialProducts = {
 		stats: { status: PRODUCT_STATUSES.ACTIVE },
 		boost: { status: PRODUCT_STATUSES.ACTIVE },
-		protect: { status: PRODUCT_STATUSES.ACTIVE },
+		backup: { status: PRODUCT_STATUSES.USER_CONNECTION_ERROR },
 	};
 
 	beforeEach( () => {
@@ -48,9 +48,9 @@ describe( 'useStatusAction', () => {
 		mockIsRegistered = false;
 		client = new QueryClient( { defaultOptions: { queries: { retry: false } } } );
 		window.myJetpackInitialState = {
-			products: { items: activeProducts },
+			products: { items: initialProducts },
 		} as unknown as Window[ 'myJetpackInitialState' ];
-		jest.mocked( apiFetch ).mockReset().mockResolvedValue( activeProducts );
+		jest.mocked( apiFetch ).mockReset().mockResolvedValue( initialProducts );
 	} );
 
 	afterEach( () => {
@@ -84,7 +84,7 @@ describe( 'useStatusAction', () => {
 		);
 	} );
 
-	it( 'loads products once when several rows mount on a registered site', async () => {
+	it( 'loads products once when rows mount on a registered site without a connected owner', async () => {
 		mockIsRegistered = true;
 		const { result } = renderHook( useAllProducts, { wrapper } );
 		await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
@@ -93,7 +93,7 @@ describe( 'useStatusAction', () => {
 			() => {
 				useStatusAction( 'stats', 'Activate Stats' );
 				useStatusAction( 'boost', 'Activate Boost' );
-				useStatusAction( 'protect', 'Activate Protect' );
+				useStatusAction( 'backup', 'Activate Backup' );
 			},
 			{ wrapper }
 		);
@@ -128,11 +128,12 @@ describe( 'useStatusAction', () => {
 		expect( apiFetch ).toHaveBeenCalledTimes( 2 );
 	} );
 
-	it( 'refreshes the row once when it mounts with a site connection error on a registered site', async () => {
+	it.each( [
+		PRODUCT_STATUSES.NEEDS_FIRST_SITE_CONNECTION,
+		PRODUCT_STATUSES.SITE_CONNECTION_ERROR,
+	] )( 'refreshes the row once when it mounts with %s on a registered site', async status => {
 		mockIsRegistered = true;
-		const { result: rowStatus } = await renderStatsWithInitialStatus(
-			PRODUCT_STATUSES.SITE_CONNECTION_ERROR
-		);
+		const { result: rowStatus } = await renderStatsWithInitialStatus( status );
 		expect( apiFetch ).toHaveBeenCalledTimes( 2 );
 		await waitFor( () => expect( rowStatus.current ).toBe( PRODUCT_STATUSES.ACTIVE ) );
 		expect( apiFetch ).toHaveBeenCalledTimes( 2 );

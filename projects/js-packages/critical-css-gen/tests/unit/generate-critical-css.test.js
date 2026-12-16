@@ -478,10 +478,43 @@ describe( 'Generate Critical CSS', () => {
 		it( 'Excludes irrelevant media queries', async () => {
 			await runTestSet( [
 				{
-					shouldContain: [ '@media screen', '@media all' ],
-					shouldNotContain: [ '@media print', '@media not screen' ],
+					shouldContain: [ '@media screen{', '@media all{' ],
+					shouldNotContain: [
+						'@media print',
+						'@media only print',
+						'@media not screen{',
+						'@media not all{',
+					],
 				},
 			] );
+		} );
+
+		describe( 'Media queries that can match screens', () => {
+			let css;
+
+			beforeAll( async () => {
+				const urls = [ testPageUrls.pageA ];
+				[ css ] = await generateCriticalCSS( {
+					urls,
+					viewports: [ { width: 390, height: 900 } ],
+					browserInterface: new MockedFetchInterface( browser, urls ),
+				} );
+			} );
+
+			it.each( [
+				[ 'the complement of a desktop query', 'not all and (min-width:64em)' ],
+				[ 'a negated screen query with a condition', 'not screen and (min-width:64em)' ],
+				[
+					'the screen-relevant members of a mixed list in their original order',
+					'screen and (min-width:80em),not screen and (min-width:64em),not print',
+				],
+				[
+					'a typeless query with a media type word as a feature value',
+					'(future-feature:print) or (max-width:64em)',
+				],
+			] )( 'Keeps %s', ( _description, query ) => {
+				expect( css ).toContain( `@media ${ query }{div.top::before{` );
+			} );
 		} );
 
 		// eslint-disable-next-line jest/expect-expect

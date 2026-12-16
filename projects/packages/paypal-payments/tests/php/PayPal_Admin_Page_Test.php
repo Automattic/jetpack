@@ -7,6 +7,9 @@
 
 namespace Automattic\Jetpack\PaypalPayments;
 
+use Automattic\Jetpack\Connection\Manager;
+use Automattic\Jetpack\Connection\Tokens;
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -65,6 +68,11 @@ class PayPal_Admin_Page_Test extends TestCase {
 		PayPal_OAuth::delete_credentials();
 		delete_option( PayPal_OAuth::ENVIRONMENT_OPTION_KEY );
 		delete_transient( PayPal_OAuth::TOKEN_TRANSIENT_KEY );
+		PayPal_Partner_Onboarding::cleanup();
+		delete_option( 'jetpack_private_options' );
+		\Jetpack_Options::delete_option( 'id' );
+		( new Manager() )->reset_connection_status();
+		Constants::clear_constants();
 		delete_transient( 'paypal_admin_notice_' . get_current_user_id() );
 		remove_all_filters( 'pre_http_request' );
 		remove_all_filters( 'posts_pre_query' );
@@ -561,6 +569,43 @@ class PayPal_Admin_Page_Test extends TestCase {
 		$output = ob_get_clean();
 
 		$this->assertStringContainsString( 'notice-error', $output );
+	}
+
+	/**
+	 * Test render_page shows only the unavailable notice when WordPress.com refuses live PayPal.
+	 */
+	public function test_render_page_shows_only_unavailable_notice_when_live_paypal_is_off() {
+		wp_set_current_user( $this->create_admin_user() );
+		PayPal_OAuth::set_environment( 'production' );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		( new Tokens() )->update_blog_token( 'test.blogtoken' );
+		\Jetpack_Options::update_option( 'id', 1234 );
+		update_option( PayPal_Partner_Onboarding::MERCHANT_ID_OPTION_KEY, 'MERCHANT1', false );
+		update_option( PayPal_Partner_Onboarding::ONBOARDING_METHOD_OPTION_KEY, PayPal_Partner_Onboarding::ONBOARDING_METHOD, false );
+
+		add_filter(
+			'pre_http_request',
+			function () {
+				return array(
+					'response' => array( 'code' => 403 ),
+					'body'     => wp_json_encode(
+						array(
+							'code'    => 'platform_production_not_enabled',
+							'message' => 'Live PayPal is off.',
+						),
+						JSON_UNESCAPED_SLASHES
+					),
+				);
+			}
+		);
+
+		ob_start();
+		PayPal_Admin_Page::render_page();
+		$output = ob_get_clean();
+
+		$this->assertStringContainsString( 'notice-warning', $output );
+		$this->assertStringContainsString( 'PayPal is temporarily unavailable. Please try again later.', $output );
+		$this->assertStringNotContainsString( 'wp-list-table', $output );
 	}
 
 	// --- render_page: delete confirmation ---

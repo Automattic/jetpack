@@ -28,6 +28,8 @@ import {
 	sanitizePayPalUrl,
 	getUserFriendlyError,
 	getValidationErrors,
+	isNotFound,
+	isPayPalUnavailable,
 	ADDRESS_REQUIRED_ERROR,
 	MAX_NAME_LENGTH,
 	MAX_DESCRIPTION_LENGTH,
@@ -509,5 +511,43 @@ describe( 'getUserFriendlyError', () => {
 	it( 'returns a generic fallback for unknown errors', () => {
 		const err = {};
 		expect( getUserFriendlyError( err ) ).toBe( 'An unexpected error occurred. Please try again.' );
+	} );
+} );
+
+describe( 'isNotFound', () => {
+	it.each( [
+		[ "PayPal's resource not found", { code: 'paypal_api_resource_not_found' } ],
+		[ 'any other 404', { code: 'paypal_api_invalid_resource_id', data: { status: 404 } } ],
+	] )( 'returns true for %s', ( _label, err ) => {
+		expect( isNotFound( err ) ).toBe( true );
+	} );
+
+	it( 'returns false for a 404 rest_no_route', () => {
+		expect( isNotFound( { code: 'rest_no_route', data: { status: 404 } } ) ).toBe( false );
+	} );
+} );
+
+describe( 'isPayPalUnavailable', () => {
+	const unavailable = 'platform_production_not_enabled';
+
+	it.each( [
+		[ 'the refusal', true, { code: unavailable, data: { status: 403 } } ],
+		[
+			'the refusal as the platform error code',
+			true,
+			{ code: 'paypal_referral_failed', data: { status: 403, platform_error_code: unavailable } },
+		],
+		[ 'a 403 rest_forbidden', false, { code: 'rest_forbidden', data: { status: 403 } } ],
+		[ 'a 404 rest_no_route', false, { code: 'rest_no_route', data: { status: 404 } } ],
+		[
+			'another platform error code',
+			false,
+			{
+				code: 'paypal_referral_failed',
+				data: { status: 500, platform_error_code: 'platform_partner_merchant_id_missing' },
+			},
+		],
+	] )( '%s returns %s', ( _label, expected, err ) => {
+		expect( isPayPalUnavailable( err ) ).toBe( expected );
 	} );
 } );

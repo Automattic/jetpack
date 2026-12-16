@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "87d5c56a20612f76fb2e24ac0ad4c26f",
+    "content-hash": "abe377cd13ecfb944f0cfc5759022be7",
     "packages": [
         {
             "name": "automattic/block-delimiter",
@@ -70,16 +70,16 @@
         },
         {
             "name": "automattic/custom-fonts",
-            "version": "v3.0.7",
+            "version": "v3.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/custom-fonts.git",
-                "reference": "0c178a2751be66183cf78447f3a7b9ec14e7ac33"
+                "reference": "f0d0ac9ca12c3a0bc34a5ecfc80b16ff6e3de7e6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/custom-fonts/zipball/0c178a2751be66183cf78447f3a7b9ec14e7ac33",
-                "reference": "0c178a2751be66183cf78447f3a7b9ec14e7ac33",
+                "url": "https://api.github.com/repos/Automattic/custom-fonts/zipball/f0d0ac9ca12c3a0bc34a5ecfc80b16ff6e3de7e6",
+                "reference": "f0d0ac9ca12c3a0bc34a5ecfc80b16ff6e3de7e6",
                 "shasum": ""
             },
             "require-dev": {
@@ -91,7 +91,7 @@
                 "GPL-2.0-or-later"
             ],
             "description": "A provider-agnostic WordPress plugin for changing theme fonts.",
-            "time": "2025-11-06T18:09:27+00:00"
+            "time": "2026-12-10T22:13:13+00:00"
         },
         {
             "name": "automattic/custom-fonts-typekit",
@@ -258,7 +258,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/agents-manager",
-                "reference": "d5953dbe24e985068f07cfe0e2c0fc19672aa986"
+                "reference": "8068db61a1eb9fad82aaa2622c4520c448b63643"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -279,7 +279,7 @@
             "extra": {
                 "autorelease": true,
                 "branch-alias": {
-                    "dev-trunk": "0.12.x-dev"
+                    "dev-trunk": "0.13.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-agents-manager/compare/v${old}...v${new}"
@@ -471,7 +471,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/blaze",
-                "reference": "31b10637d7c8b2ec1dd3928827d7147d69d05da1"
+                "reference": "6b7e766364cef40ec74383e44665a0f9b27c3e25"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -482,6 +482,7 @@
                 "automattic/jetpack-redirect": "@dev",
                 "automattic/jetpack-status": "@dev",
                 "automattic/jetpack-sync": "@dev",
+                "automattic/jetpack-wp-build-polyfills": "@dev",
                 "php": ">=7.4"
             },
             "require-dev": {
@@ -520,6 +521,12 @@
                 ],
                 "test-php-coverage": [
                     "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
+                ],
+                "test-js": [
+                    "pnpm run test"
+                ],
+                "test-js-coverage": [
+                    "pnpm run test-coverage"
                 ],
                 "build-production": [
                     "pnpm run build-production"
@@ -904,7 +911,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "1a2e865a8cbb891f231c6350ed6713c71d7e9659"
+                "reference": "50d658332223947d0851ab9a4c698e4b7099b154"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -941,7 +948,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "9.21.x-dev"
+                    "dev-trunk": "9.22.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -1546,6 +1553,68 @@
             }
         },
         {
+            "name": "automattic/jetpack-jwt",
+            "version": "dev-trunk",
+            "dist": {
+                "type": "path",
+                "url": "../../packages/jwt",
+                "reference": "07c016a43fa5d6a0baabee9756db279e940db8c6"
+            },
+            "require": {
+                "php": ">=7.4"
+            },
+            "require-dev": {
+                "automattic/phpunit-select-config": "@dev",
+                "yoast/phpunit-polyfills": "^4.0.0"
+            },
+            "suggest": {
+                "automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
+            },
+            "type": "jetpack-library",
+            "extra": {
+                "mirror-repo": "Automattic/jetpack-jwt",
+                "changelogger": {
+                    "link-template": "https://github.com/automattic/jetpack-jwt/compare/v${old}...v${new}"
+                },
+                "branch-alias": {
+                    "dev-trunk": "0.3.x-dev"
+                },
+                "textdomain": "jetpack-jwt",
+                "version-constants": {
+                    "::PACKAGE_VERSION": "src/class-jwt.php"
+                }
+            },
+            "autoload": {
+                "classmap": [
+                    "src/"
+                ]
+            },
+            "scripts": {
+                "build-development": [
+                    "echo 'Add your build step to composer.json, please!'"
+                ],
+                "build-production": [
+                    "echo 'Add your build step to composer.json, please!'"
+                ],
+                "phpunit": [
+                    "phpunit-select-config phpunit.#.xml.dist --colors=always"
+                ],
+                "test-php": [
+                    "@composer phpunit"
+                ],
+                "test-php-coverage": [
+                    "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
+                ]
+            },
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "description": "A JSON Web Token (JWT) implementation for Jetpack.",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
             "name": "automattic/jetpack-logo",
             "version": "dev-trunk",
             "dist": {
@@ -1683,7 +1752,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/jetpack-mu-wpcom",
-                "reference": "48fab48288cdd4c84fee34d31fd5c37cb48d539a"
+                "reference": "e5cded978b5ebafe5bf67cc1d008e2fb6a035420"
             },
             "require": {
                 "automattic/block-delimiter": "@dev",
@@ -1700,6 +1769,7 @@
                 "automattic/jetpack-feature-flags": "@dev",
                 "automattic/jetpack-google-analytics": "@dev",
                 "automattic/jetpack-help-center": "@dev",
+                "automattic/jetpack-jwt": "@dev",
                 "automattic/jetpack-masterbar": "@dev",
                 "automattic/jetpack-redirect": "@dev",
                 "automattic/jetpack-rtc": "@dev",
@@ -1852,7 +1922,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/plans",
-                "reference": "4256dde49c9c1c0661940c2664ec0b42c98c1798"
+                "reference": "73bc1ed3a826af409513189d0f85664ee91dc4fd"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -1875,7 +1945,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-plans/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.16.x-dev"
+                    "dev-trunk": "0.17.x-dev"
                 }
             },
             "autoload": {
@@ -2284,7 +2354,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/stats-admin",
-                "reference": "0712d5ad24877ba2947390c8bc5d54731f55b77d"
+                "reference": "0a87c06fd96f3ca6f29b828542dd5ec257f34cbe"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -2310,7 +2380,7 @@
             "extra": {
                 "mirror-repo": "Automattic/jetpack-stats-admin",
                 "branch-alias": {
-                    "dev-trunk": "0.42.x-dev"
+                    "dev-trunk": "0.43.x-dev"
                 },
                 "textdomain": "jetpack-stats-admin",
                 "version-constants": {
@@ -2423,7 +2493,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/sync",
-                "reference": "e0e9729519951d2b7e604ca810979287e7db2641"
+                "reference": "ab9bf9b48b15fb20842ac844db0e82d9dab951fd"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -2455,7 +2525,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-sync/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "5.8.x-dev"
+                    "dev-trunk": "5.9.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -2694,16 +2764,16 @@
         },
         {
             "name": "automattic/wc-calypso-bridge",
-            "version": "v2.11.12",
+            "version": "v2.11.13",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/wc-calypso-bridge.git",
-                "reference": "6d0c7711037b57c18cb6bbaeafa712aade290628"
+                "reference": "be5c7aab2ad8bd11e7b48f15919ac52977a267f1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/wc-calypso-bridge/zipball/6d0c7711037b57c18cb6bbaeafa712aade290628",
-                "reference": "6d0c7711037b57c18cb6bbaeafa712aade290628",
+                "url": "https://api.github.com/repos/Automattic/wc-calypso-bridge/zipball/be5c7aab2ad8bd11e7b48f15919ac52977a267f1",
+                "reference": "be5c7aab2ad8bd11e7b48f15919ac52977a267f1",
                 "shasum": ""
             },
             "require-dev": {
@@ -2745,7 +2815,7 @@
             "license": [
                 "GPL-2.0-or-later"
             ],
-            "time": "2026-12-11T13:06:03+00:00"
+            "time": "2026-12-14T15:43:38+00:00"
         },
         {
             "name": "league/uri",
