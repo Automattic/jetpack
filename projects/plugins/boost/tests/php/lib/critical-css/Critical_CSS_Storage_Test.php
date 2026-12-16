@@ -26,9 +26,10 @@ require_once dirname( __DIR__, 4 ) . '/wp-js-data-sync.php';
 /**
  * Class Critical_CSS_Storage_Test
  *
- * Covers the save/load round-trip and the PHP Object Injection fix (CWE-502):
- * the cache post types deny all access, and get() refuses stored content that
- * declares a PHP object.
+ * Covers saving and loading CSS, clearing the store with a persistent
+ * object cache, and preventing PHP object injection (CWE-502).
+ * The cache post types deny all access, and get() refuses stored content
+ * that declares a PHP object.
  *
  * @see https://github.com/Automattic/jetpack/issues/42321
  */
@@ -414,6 +415,92 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 
 		$this->assertIsArray( $result );
 		$this->assertSame( $css, $result['css'] );
+	}
+
+	/**
+	 * The first read after a clear discards cached CSS whose storage post is already gone.
+	 */
+	public function test_clear_discards_orphaned_css_transients_on_first_access() {
+		$storage  = new Critical_CSS_Storage();
+		$posts    = new Storage_Post_Type( 'css' );
+		$lcp      = new Storage_Post_Type( 'lcp' );
+		$key      = 'orphan_probe';
+		$external = wp_using_ext_object_cache();
+		wp_using_ext_object_cache( true );
+
+		try {
+			$storage->store_css( $key, '.old {}' );
+			$this->assertSame( '.old {}', $storage->get_css( array( $key ) )['css'] );
+			set_transient( 'unrelated_' . $key, 'unrelated' );
+			$lcp->set( $key, 'lcp' );
+			$this->assertSame( 'lcp', $lcp->get( $key, false ) );
+
+			// Simulate an earlier release deleting the row while leaving its transients behind.
+			$id = $posts->get_post_by_name( $key )->ID;
+			unset( \WorDBless\Posts::init()->posts[ $id ] );
+			$storage->clear();
+
+			$this->assertFalse( $storage->get_css( array( $key ) ) );
+			$this->assertFalse( get_transient( self::transient_key( $key ) ) );
+			$this->assertSame( 'lcp', $lcp->get( $key, false ) );
+			$this->assertSame( 'unrelated', get_transient( 'unrelated_' . $key ) );
+		} finally {
+			delete_transient( self::transient_key( $key ) );
+			delete_transient( 'unrelated_' . $key );
+			$lcp->delete( $key );
+			wp_using_ext_object_cache( $external );
+		}
+	}
+
+	/**
+	 * Clearing a store with a cached post lookup lets the next write save fresh CSS.
+	 */
+	public function test_bulk_clear_allows_replacing_cached_css() {
+		$storage = new Storage_Post_Type( 'css' );
+		$key     = 'cornerstone_test';
+		$storage->set( $key, 'old' );
+		$id = $storage->get_post_by_name( $key )->ID;
+
+		// Let WP_Query cache the lookup and emulate the storage SQL that WorDBless skips.
+		remove_filter( 'posts_pre_query', array( $this, 'emulate_name_query' ), 10 );
+		$query_results = static function ( $results, $sql ) {
+			if ( ! str_contains( $sql, "'jb_store_css'" ) ) {
+				return $results;
+			}
+			$posts = \WorDBless\Posts::init();
+			if ( str_starts_with( $sql, 'DELETE' ) ) {
+				$posts->clear_all_posts();
+			}
+			if ( str_starts_with( $sql, 'SELECT' ) ) {
+				return array_map( 'get_post', array_keys( $posts->posts ) );
+			}
+			return $results;
+		};
+		add_filter( 'wordbless_wpdb_query_results', $query_results, 10, 2 );
+		$external = wp_using_ext_object_cache();
+		wp_using_ext_object_cache( true );
+		try {
+			$this->assertSame( 'old', $storage->get( $key, false ) );
+			$changed = wp_cache_get_last_changed( 'posts' );
+			$storage->clear();
+
+			$this->assertFalse( $storage->get_post_by_name( $key ) );
+			$this->assertFalse( wp_cache_get( $id, 'posts' ) );
+			$this->assertNotSame( $changed, wp_cache_get_last_changed( 'posts' ) );
+			$this->assertFalse( get_transient( self::transient_key( $key ) ) );
+
+			$storage->set( $key, 'new' );
+			$this->assertSame( 'new', $storage->get( $key, false ) );
+
+			// Simulate an earlier release deleting the row without invalidating the cached lookup.
+			\WorDBless\Posts::init()->clear_all_posts();
+			$storage->clear();
+			$this->assertFalse( $storage->get_post_by_name( $key ) );
+		} finally {
+			delete_transient( self::transient_key( $key ) );
+			wp_using_ext_object_cache( $external );
+			remove_filter( 'wordbless_wpdb_query_results', $query_results, 10 );
+		}
 	}
 
 	/**

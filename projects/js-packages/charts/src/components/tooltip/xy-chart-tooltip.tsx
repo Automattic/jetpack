@@ -123,21 +123,26 @@ export const XYChartTooltip: React.FC< XYChartTooltipProps > = ( {
 	const hiddenSeriesKey = chartId
 		? JSON.stringify( [ ...getHiddenSeries( chartId ) ].sort() )
 		: undefined;
-	const lastHiddenSeriesKey = useRef( hiddenSeriesKey );
+	const seriesLabelsKey = useMemo(
+		() => JSON.stringify( series.map( ( { label } ) => label ) ),
+		[ series ]
+	);
+	const shownSeriesKey = `${ hiddenSeriesKey }|${ seriesLabelsKey }`;
+	const lastShownSeriesKey = useRef( shownSeriesKey );
 
-	// Hiding a series re-points every tooltip index at a different series, so a tooltip opened by
-	// the pointer would keep showing a datum that is no longer on the chart. Nothing else closes
-	// it: the pointer has not moved, so visx never fires the leave that would.
+	// Hiding or replacing a series re-points every tooltip index at a different series, so a tooltip
+	// opened by the pointer would keep showing a datum that is no longer on the chart. Nothing else
+	// closes it: the pointer has not moved, so visx never fires the leave that would.
 	useEffect( () => {
-		const changed = lastHiddenSeriesKey.current !== hiddenSeriesKey;
-		lastHiddenSeriesKey.current = hiddenSeriesKey;
+		const changed = lastShownSeriesKey.current !== shownSeriesKey;
+		lastShownSeriesKey.current = shownSeriesKey;
 
 		// A keyboard selection is reconciled by `useKeyboardNavigation` instead, which either
 		// re-shows the tooltip at a valid index or clears the selection for the branch below.
 		if ( changed && selectedIndex === undefined ) {
 			closeTooltipNow();
 		}
-	}, [ hiddenSeriesKey, selectedIndex, closeTooltipNow ] );
+	}, [ shownSeriesKey, selectedIndex, closeTooltipNow ] );
 
 	// Handle tooltip highlighting for keyboard navigation
 	useEffect( () => {

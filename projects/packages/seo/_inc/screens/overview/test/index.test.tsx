@@ -1,6 +1,8 @@
 import '@testing-library/jest-dom';
 import { jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react';
+import { dispatch } from '@wordpress/data';
+import { SEEDED_SETTINGS } from '../../../data/test/fixtures/store-fixtures';
 import type { OverviewResponse } from '../../../data/overview-types';
 import type { ReactNode } from 'react';
 
@@ -18,6 +20,7 @@ jest.unstable_mockModule( '@wordpress/route', () => ( {
 } ) );
 
 const { default: OverviewScreen } = await import( '../index' );
+const { settingsStore } = await import( '../../../data/settings-store' );
 
 /**
  * Build an Overview payload with SEO tools active.
@@ -59,5 +62,15 @@ describe( 'OverviewScreen', () => {
 
 		expect( screen.getByText( 'Site visibility' ) ).toBeInTheDocument();
 		expect( screen.getByText( 'Site verification' ) ).toBeInTheDocument();
+	} );
+
+	it( 'shows a code saved in Settings as set without a reload', () => {
+		dispatch( settingsStore ).setSettings( {
+			...SEEDED_SETTINGS,
+			verification: { ...SEEDED_SETTINGS.verification, google: 'abc' },
+		} );
+		render( <OverviewScreen /> );
+
+		expect( screen.getByText( 'Set' ) ).toBeInTheDocument();
 	} );
 } );

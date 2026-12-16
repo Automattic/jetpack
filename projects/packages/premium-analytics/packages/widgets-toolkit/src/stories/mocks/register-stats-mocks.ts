@@ -8,6 +8,7 @@
  */
 import apiFetch from '@wordpress/api-fetch';
 import { format, subDays } from 'date-fns';
+import { seededRandom } from './data/seeded-random';
 import type { APIFetchMiddleware, APIFetchOptions } from '@wordpress/api-fetch';
 
 const STATS_BASE = '/jetpack-premium-analytics/v1/proxy/v1.1/stats';
@@ -1441,6 +1442,100 @@ function buildEdgeBotRequestsResponse( query: URLSearchParams ) {
 	return rows;
 }
 
+/** A number from 0 to 1 that the same text always gives, so a page keeps its figures. */
+function textUnit( text: string ): number {
+	let hash = 0;
+	for ( const char of text ) {
+		hash = ( hash * 31 + char.charCodeAt( 0 ) ) % 233280;
+	}
+	return hash / 233280;
+}
+
+/** A post's human requests from the day it was published, as a share of its busiest day. */
+const POST_LAUNCH_SHARES = [ 0.35, 1, 0.45, 0.15, 0.08 ];
+
+/** People's requests by hour of the day, relative to the busiest, on a news post's day. */
+const HUMAN_HOUR_SHAPE = [
+	0.2, 0.15, 0.09, 0.08, 0.08, 0.15, 0.3, 0.9, 1, 1, 0.95, 0.8, 0.8, 0.7, 0.5, 0.5, 0.6, 0.5, 0.5,
+	0.4, 0.33, 0.37, 0.35, 0.23,
+];
+const HUMAN_HOUR_TOTAL = HUMAN_HOUR_SHAPE.reduce( ( sum, share ) => sum + share, 0 );
+
+/**
+ * One row per page and day, or page and hour, for any page asked for, shaped like a news site's edge logs. Buckets before a post's date, and buckets with no requests, have no row.
+ *
+ * @param urls  - The requested paths.
+ * @param query - The request's query string.
+ * @return The `edge-bot-requests-by-url` rows for `granularity=day` or `hour`.
+ */
+function buildEdgeBotRequestsByUrlSeries( urls: string[], query: URLSearchParams ) {
+	const dayMs = 24 * 60 * 60 * 1000;
+	const hourly = query.get( 'granularity' ) === 'hour';
+	const start = Date.parse( `${ query.get( 'start' ) }T00:00:00Z` );
+	const end = Date.parse( `${ query.get( 'end' ) }T00:00:00Z` );
+	const rows = [];
+
+	for ( const url of urls ) {
+		const unit = textUnit( url );
+		const published = url.match( /^\/(\d{4})\/(\d{2})\/(\d{2})\// );
+		const publishedDay = published
+			? Date.parse( `${ published[ 1 ] }-${ published[ 2 ] }-${ published[ 3 ] }T00:00:00Z` ) /
+				dayMs
+			: null;
+		const peak = 800 + 1600 * unit;
+		const tail = 0.02 + 0.1 * textUnit( `${ url }#tail` );
+		const aiPace = 20 + 60 * textUnit( `${ url }#ai` );
+
+		for ( let time = start; time < end; time += dayMs ) {
+			const day = time / dayMs;
+			const age = publishedDay === null ? null : day - publishedDay;
+			if ( age !== null && age < 0 ) {
+				continue;
+			}
+			const random = seededRandom( Math.floor( unit * 233280 ) + day );
+			const noise = 0.85 + 0.3 * random();
+			const weekly = 1 + 0.15 * Math.sin( ( 2 * Math.PI * day ) / 7 );
+			const share = age === null ? 0.6 : ( POST_LAUNCH_SHARES[ age ] ?? tail );
+			const human = peak * share * weekly * noise;
+			const ai = aiPace * ( age === 0 ? 0.5 : 1 ) * ( 0.9 + 0.2 * random() );
+			const other = human * 0.45 + aiPace * 1.5 * noise;
+			const blocked = random() < 0.1 ? 10 + 20 * random() : 4 * random();
+			const buckets = hourly
+				? HUMAN_HOUR_SHAPE.map( ( hourShare, hour ) => {
+						const people = hourShare / HUMAN_HOUR_TOTAL;
+						const jitter = 0.7 + 0.6 * random();
+						return {
+							time: time + hour * 60 * 60 * 1000,
+							counts: [
+								human * people,
+								( ai / 24 ) * jitter,
+								other * ( 0.6 / 24 + 0.4 * people ),
+								( blocked / 24 ) * 2 * random(),
+							],
+						};
+					} )
+				: [ { time, counts: [ human, ai, other, blocked ] } ];
+
+			for ( const bucket of buckets ) {
+				const [ humanCount, aiCount, otherCount, blockedCount ] = bucket.counts.map( Math.round );
+				if ( humanCount + aiCount + otherCount + blockedCount === 0 ) {
+					continue;
+				}
+				rows.push( {
+					url,
+					ts: new Date( bucket.time ).toISOString().slice( 0, 19 ).replace( 'T', ' ' ),
+					human_requests: String( humanCount ),
+					ai_requests: String( aiCount ),
+					other_requests: String( otherCount ),
+					blocked_requests: String( blockedCount ),
+				} );
+			}
+		}
+	}
+
+	return rows;
+}
+
 export function getStatsMock( path: string ): unknown | null {
 	const withoutBase = path.slice( STATS_BASE.length );
 	const queryIndex = withoutBase.indexOf( '?' );
@@ -1500,6 +1595,9 @@ export function getStatsMock( path: string ): unknown | null {
 		const urls = [ ...query.entries() ].flatMap( ( [ key, value ] ) =>
 			/^urls\[\d+\]$/.test( key ) ? [ value ] : []
 		);
+		if ( query.get( 'granularity' ) === 'day' || query.get( 'granularity' ) === 'hour' ) {
+			return buildEdgeBotRequestsByUrlSeries( urls, query );
+		}
 
 		return MOCK_TOP_AI_URLS.flatMap( ( row, index ) =>
 			urls.includes( String( row.url ) )

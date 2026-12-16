@@ -6,8 +6,8 @@ import { getSettings } from '@wordpress/date';
 /**
  * Get the site's timezone from WordPress date settings.
  *
- * Sites configured with a UTC offset have no timezone name, so format their
- * offset as an identifier accepted by `Intl`.
+ * Sites configured with a UTC offset have no timezone name, so return their offset
+ * as `±HH:MM`, which `Intl` in older browsers rejects (see `calendarTimeZone`).
  *
  * @return An IANA zone name, or a `±HH:MM` offset.
  */

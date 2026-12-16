@@ -4,11 +4,12 @@ import {
 	createInterpolateElement,
 	useCallback,
 	useEffect,
+	useMemo,
 	useRef,
 	useState,
 } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { AlertDialog, Button, InputControl, Notice, Stack, Text } from '@wordpress/ui';
+import { AlertDialog, Button, InputControl, Link, Notice, Stack, Text } from '@wordpress/ui';
 import { useBulkRemoveCounts, useStartBulkRemoveMutation } from '../../data/use-bulk-remove';
 import {
 	describeNarrowing,
@@ -16,8 +17,8 @@ import {
 	isNarrowed,
 	isTypedCountConfirmed,
 } from '../../lib/bulk-remove-scope';
+import { getCsvDownloadUrl, recordCsvDownload } from '../../lib/csv-export';
 import { recordTracksEvent } from '../../lib/tracks';
-import { getCsvDownloadUrl } from '../header-actions';
 import type { SubscribersExportQuery } from '../../data/types';
 import type { BulkRemoveError, BulkRemoveScope } from '../../data/use-bulk-remove';
 import type { JetpackBlogId } from '../../lib/site';
@@ -96,21 +97,16 @@ export default function BulkRemoveModal( {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ isOpen, isAll ] );
 
-	const csvQuery: SubscribersExportQuery = isAll ? { ...query, filters: [], search: '' } : query;
+	const csvQuery = useMemo< SubscribersExportQuery >(
+		() => ( isAll ? { ...query, filters: [], search: '' } : query ),
+		[ isAll, query ]
+	);
 	const csvUrl = blogId ? getCsvDownloadUrl( blogId, csvQuery ) : null;
 
 	const handleDownload = useCallback( () => {
-		if ( ! csvUrl ) {
-			return;
-		}
-		recordTracksEvent( 'jetpack_subscribers_export_downloaded', {
-			filters: csvQuery.filters.join( ',' ) || 'all',
-			has_search: csvQuery.search ? 1 : 0,
-			source: 'bulk_remove_modal',
-		} );
-		window.open( csvUrl, '_blank', 'noopener,noreferrer' );
+		recordCsvDownload( csvQuery, 'bulk_remove_modal' );
 		setCsvDownloaded( true );
-	}, [ csvUrl, csvQuery.filters, csvQuery.search ] );
+	}, [ csvQuery ] );
 
 	// The switch button goes away with the warning, so focus moves to the confirm field instead.
 	const inputRef = useRef< HTMLInputElement >( null );
@@ -288,30 +284,6 @@ export default function BulkRemoveModal( {
 
 	const remaining = Math.max( 0, listTotal - total );
 
-	// One string per state, so translators see the whole sentence. The button is the second
-	// piece in each, so React keeps the same element and focus stays on it after a download.
-	let csvSentence: string = __(
-		'Before you continue, <button>download all your subscribers as a CSV</button> so you have a copy.',
-		'jetpack-newsletter'
-	);
-	if ( csvDownloaded ) {
-		csvSentence = __(
-			'CSV downloaded. Keep it if you might want this list later. <button>Download it again</button>',
-			'jetpack-newsletter'
-		);
-	} else if ( ! isAll ) {
-		csvSentence = sprintf(
-			// translators: %s: number of subscribers. Keep the <button> tags around the link text.
-			_n(
-				'Before you continue, <button>download this %s subscriber as a CSV</button> so you have a copy.',
-				'Before you continue, <button>download these %s subscribers as a CSV</button> so you have a copy.',
-				total,
-				'jetpack-newsletter'
-			),
-			formatNumber( total )
-		);
-	}
-
 	const confirmButtonText = countsReady
 		? sprintf(
 				// translators: %s: number of subscribers.
@@ -374,7 +346,7 @@ export default function BulkRemoveModal( {
 				{ counts.data && countsReady ? (
 					<Stack direction="column" gap="md">
 						{ scopeLines.length ? (
-							<div className="jetpack-newsletter__bulk-remove-scope">
+							<div>
 								<Text variant="body-md">
 									<strong>{ __( 'Everyone who matches:', 'jetpack-newsletter' ) }</strong>
 								</Text>
@@ -424,18 +396,19 @@ export default function BulkRemoveModal( {
 								'jetpack-newsletter'
 							) }
 						</Text>
-						<Text variant="body-md">
-							{ createInterpolateElement( csvSentence, {
-								button: (
-									<Button
-										variant="minimal"
-										size="compact"
-										onClick={ handleDownload }
-										disabled={ ! csvUrl }
-									/>
-								),
-							} ) }
-						</Text>
+						{ csvUrl ? (
+							<Text variant="body-md">
+								{ createInterpolateElement(
+									__(
+										'Before you continue, consider <link>downloading these subscribers as a CSV</link>.',
+										'jetpack-newsletter'
+									),
+									{
+										link: <Link href={ csvUrl } openInNewTab onClick={ handleDownload } />,
+									}
+								) }
+							</Text>
+						) : null }
 						<InputControl
 							label={ sprintf(
 								// translators: %s: number of subscribers, e.g. "15000".

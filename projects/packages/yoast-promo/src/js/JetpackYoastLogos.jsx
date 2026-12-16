@@ -1,4 +1,4 @@
-import { SVG, Path } from '@wordpress/components';
+import { SVG, Path } from '@wordpress/primitives';
 
 export const JetpackYoastLogos = () => (
 	<SVG width={ 58 } height={ 36 } fill="none" xmlns="http://www.w3.org/2000/svg">

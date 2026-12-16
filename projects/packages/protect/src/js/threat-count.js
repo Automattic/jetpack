@@ -2,6 +2,8 @@
  * Refreshes the Protect threat count after the page loads, so rendering never waits on WordPress.com.
  *
  * Updates the Protect menu badge, then fires the configured document event for the admin bar notice.
+ *
+ * @param {object} config - `window.jetpackProtectThreatCountConfig` object.
  */
 /* eslint-disable no-var -- shipped as-is with no build step, so it stays ES5-compatible */
 ( function ( config ) {

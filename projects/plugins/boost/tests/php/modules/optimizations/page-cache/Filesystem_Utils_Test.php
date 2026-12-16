@@ -11,8 +11,11 @@ use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Path
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Path_Actions\Simple_Delete;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Request;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Storage\File_Storage;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Storage\Home_Storage;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 class Filesystem_Utils_Test extends TestCase {
@@ -27,6 +30,7 @@ class Filesystem_Utils_Test extends TestCase {
 				return $args[0];
 			}
 		);
+		Functions\when( 'is_ssl' )->justReturn( false );
 
 		if ( ! defined( 'WP_CONTENT_DIR' ) ) {
 			define( 'WP_CONTENT_DIR', '/tmp/wordpress/wp-content' );
@@ -119,6 +123,25 @@ class Filesystem_Utils_Test extends TestCase {
 		$filename = Filesystem_Utils::get_request_filename( '/first/', $parameters );
 		$this->assertNotSame( $filename, Filesystem_Utils::get_request_filename( '/second/', $parameters ) );
 		$this->assertSame( $filename, Filesystem_Utils::get_request_filename( '/first?param=value', $parameters ) );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_cache_key_keeps_the_scheme_the_request_started_with() {
+		$parameters = Request::current()->get_parameters();
+		$storage    = new File_Storage( 'example.test' );
+
+		// Plugins can mark a request as HTTPS after the cache lookup and before the page is saved.
+		Functions\when( 'is_ssl' )->justReturn( true );
+		$storage->write( '/page/', $parameters, 'http' );
+		Functions\when( 'is_ssl' )->justReturn( false );
+
+		$this->assertSame( 'http', $storage->read( '/page/', array_merge( $parameters, array( 'ssl' => false ) ) ) );
+		$this->assertFalse( $storage->read( '/page/', array_merge( $parameters, array( 'ssl' => true ) ) ) );
 	}
 
 	public function test_unparseable_request_paths_are_not_cached() {
@@ -419,23 +442,19 @@ class Filesystem_Utils_Test extends TestCase {
 		}
 	}
 
-	public function test_version_change_clears_old_cache_without_a_request_host() {
+	public function test_each_version_change_clears_the_home_host_cache() {
 		Functions\when( 'delete_site_option' )->justReturn( true );
+		Functions\when( 'delete_option' )->justReturn( true );
 		Functions\when( 'get_site_option' )->justReturn( JETPACK_BOOST_MINIFY_CACHE_RULES_VERSION );
 		Functions\when( 'jetpack_boost_ds_get' )->justReturn( false );
 		Functions\when( 'jetpack_boost_minify_is_enabled' )->justReturn( false );
 		Functions\when( 'home_url' )->justReturn( 'https://example.com:8080' );
 		Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
-		$options = array( 'jetpack_boost_page_cache_uri_keys' => false );
+		// Flag left set: the purge must not depend on it.
+		$options = array( 'jetpack_boost_page_cache_uri_keys' => 1 );
 		Functions\when( 'get_option' )->alias(
 			function ( $name, $default = false ) use ( &$options ) {
 				return $options[ $name ] ?? $default;
-			}
-		);
-		Functions\expect( 'update_option' )->once()->with( 'jetpack_boost_page_cache_uri_keys', 1, false )->andReturnUsing(
-			function ( $name, $value ) use ( &$options ) {
-				$options[ $name ] = $value;
-				return true;
 			}
 		);
 		Functions\when( 'wp_next_scheduled' )->justReturn( true );
@@ -462,13 +481,6 @@ class Filesystem_Utils_Test extends TestCase {
 		$this->assertFalse( $storage->read( '/', array() ) );
 		$this->assertFalse( $storage->read( '/page/', array() ) );
 		$this->assertSame( 'other', $other->read( '/', array() ) );
-		$this->assertSame( 1, $options['jetpack_boost_page_cache_uri_keys'] );
-
-		$storage->write( '/', array(), 'new root' );
-		$storage->write( '/page/', array(), 'new page' );
-		$plugin->handle_version_change();
-		$this->assertSame( 'new root', $storage->read( '/', array() ) );
-		$this->assertSame( 'new page', $storage->read( '/page/', array() ) );
 
 		if ( ! defined( 'JETPACK_BOOST_VERSION' ) ) {
 			define( 'JETPACK_BOOST_VERSION', '1.0.0' );
@@ -477,6 +489,10 @@ class Filesystem_Utils_Test extends TestCase {
 		$storage->write( '/', array(), 'new' );
 		$plugin->schedule_version_change();
 		$this->assertSame( 'new', $storage->read( '/', array() ) );
+
+		$plugin->handle_version_change();
+		$this->assertFalse( $storage->read( '/', array() ) );
+		$this->assertSame( 'other', $other->read( '/', array() ) );
 	}
 
 	public function test_targeted_path_purge_preserves_unrelated_pages_with_repeated_leading_slashes() {
@@ -614,12 +630,14 @@ class Filesystem_Utils_Test extends TestCase {
 	 * @dataProvider provide_request_hosts
 	 */
 	#[DataProvider( 'provide_request_hosts' )]
-	public function test_page_cache_reads_and_writes_only_for_a_plain_host_name_or_no_host_on_the_command_line( $host, $sapi, $cached ) {
+	public function test_page_cache_reads_and_writes_only_for_a_plain_host_name_or_no_host_on_the_command_line( $host, $sapi, $cached, $folder_host = null ) {
 		$parameters = array(
 			'cookies' => array(),
 			'get'     => array(),
 		);
-		$folder     = new File_Storage( $host );
+		Functions\when( 'home_url' )->justReturn( 'https://example.test:8443/' );
+		Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+		$folder = new File_Storage( $folder_host ?? $host );
 		$folder->write( '/page/', $parameters, 'stored' );
 		$saved_host = $_SERVER['HTTP_HOST'] ?? null;
 		Functions\when( 'php_sapi_name' )->justReturn( $sapi );
@@ -646,8 +664,87 @@ class Filesystem_Utils_Test extends TestCase {
 			'host with a parenthesis'     => array( 'exam(ple.test', 'fpm-fcgi', false ),
 			'host with two dots in a row' => array( 'exam..ple.test', 'fpm-fcgi', false ),
 			'no host on the web'          => array( '', 'fpm-fcgi', false ),
-			'no host on the command line' => array( '', 'cli', true ),
+			'no host on the command line' => array( '', 'cli', true, 'example.test:8443' ),
 		);
+	}
+
+	public function test_command_line_clears_reach_the_home_host_folder() {
+		$parameters = array(
+			'cookies' => array(),
+			'get'     => array(),
+		);
+		Functions\when( 'php_sapi_name' )->justReturn( 'cli' );
+		Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
+		Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+		$storage    = new File_Storage( 'example.test' );
+		$saved_host = $_SERVER['HTTP_HOST'] ?? null;
+
+		try {
+			unset( $_SERVER['HTTP_HOST'] );
+			require_once __DIR__ . '/../../../../../app/modules/optimizations/page-cache/pre-wordpress/boost-cache-actions.php';
+			$storage->write( '/page/', $parameters, 'cached' );
+			jetpack_boost_delete_cache_for_url( 'https://example.test/page/' );
+			$this->assertFalse( $storage->read( '/page/', $parameters ) );
+		} finally {
+			if ( null !== $saved_host ) {
+				$_SERVER['HTTP_HOST'] = $saved_host;
+			}
+		}
+	}
+
+	public function test_home_storage_garbage_collects_every_host_folder() {
+		$parameters = array(
+			'cookies' => array(),
+			'get'     => array(),
+		);
+		$filename   = Filesystem_Utils::get_request_filename( '/page/', $parameters );
+		foreach ( array( 'example.test', 'other.test' ) as $host ) {
+			( new File_Storage( $host ) )->write( '/page/', $parameters, $host );
+			touch( $this->boost_cache_dir . "/cache/$host/page/$filename", time() - 3600 );
+		}
+
+		$this->assertSame( 2, ( new Home_Storage() )->garbage_collect( 1800 ) );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_home_storage_created_before_home_url_clears_the_home_folder_once_it_loads() {
+		$parameters = array(
+			'cookies' => array(),
+			'get'     => array(),
+		);
+		$this->assertFalse( function_exists( 'home_url' ) );
+		$storage = new Home_Storage();
+		$home    = new File_Storage( 'example.test' );
+		$home->write( '/page/', $parameters, 'cached' );
+
+		$storage->clear( '/page/', array( 'rebuild' => false ) );
+		$this->assertSame( 'cached', $home->read( '/page/', $parameters ) );
+
+		Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
+		Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+		$storage->clear( '/page/', array( 'rebuild' => false ) );
+		$this->assertFalse( $home->read( '/page/', $parameters ) );
+	}
+
+	public function test_home_storage_without_a_home_host_leaves_the_cache_alone() {
+		$parameters = array(
+			'cookies' => array(),
+			'get'     => array(),
+		);
+		Functions\when( 'home_url' )->justReturn( '/' );
+		Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+		$top = new File_Storage( '' );
+		$top->write( '/page/', $parameters, 'top' );
+		$storage = new Home_Storage();
+
+		$storage->clear( '/page/', array( 'rebuild' => false ) );
+		$this->assertSame( 'top', $top->read( '/page/', $parameters ) );
+		$this->assertInstanceOf( Boost_Cache_Error::class, $storage->write( '/page/', $parameters, 'new' ) );
 	}
 
 	public function test_is_rebuild_file() {

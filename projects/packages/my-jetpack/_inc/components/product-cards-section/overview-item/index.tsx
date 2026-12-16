@@ -5,10 +5,11 @@ import clsx from 'clsx';
 import { useId } from 'react';
 import { PRODUCT_STATUSES } from '../../../constants';
 import { PRODUCT_SLUGS } from '../../../data/constants';
-import useProduct from '../../../data/products/use-product';
 import useProductsByOwnership from '../../../data/products/use-products-by-ownership';
+import useLoadingAnnouncement from '../../../hooks/use-loading-announcement';
 import { getStatusLabel, getStatusTone } from '../../product-card/status';
 import styles from './style.module.scss';
+import useOverviewStatus from './use-overview-status';
 import type { StatusTone } from '../../product-card/status';
 import type { ComponentProps, FC, ReactNode } from 'react';
 
@@ -26,6 +27,8 @@ export type OverviewItemLink = {
 	ariaLabel?: string;
 	// Only an action without a link can be disabled, as the product card's button is while it's busy.
 	disabled?: boolean;
+	// Whether it's busy with something the user asked for, not with loading.
+	isActing?: boolean;
 	openInNewTab?: boolean;
 	// Shown to users who can't manage the product too.
 	forEveryone?: boolean;
@@ -92,11 +95,10 @@ export const isHealthyStatus = ( slug: JetpackModuleWithCard, status?: string ):
  * @return {{badge: OverviewItemBadge, isHealthy: boolean}} The badge and whether the product is working.
  */
 const useStatusBadge = ( slug: JetpackModuleWithCard ) => {
-	const { detail } = useProduct( slug );
 	const {
 		data: { ownedProducts },
 	} = useProductsByOwnership();
-	const status = detail?.status;
+	const status = useOverviewStatus( slug );
 	const isOwned = !! ownedProducts?.includes( slug );
 
 	return {
@@ -132,6 +134,7 @@ const OverviewItem: FC< OverviewItemProps > = ( {
 } ) => {
 	const { badge: ownStatusBadge, isHealthy } = useStatusBadge( slug );
 	const reasonId = useId();
+	const loadingAnnouncement = useLoadingAnnouncement( !! action?.disabled, !! action?.isActing );
 	// A host that forced the product off has the last word, whatever the plan.
 	const lock = forcedOffReason ? null : planLock;
 	let statusBadge = ownStatusBadge;
@@ -174,6 +177,7 @@ const OverviewItem: FC< OverviewItemProps > = ( {
 									onClick={ action.onClick }
 									disabled={ action.disabled }
 									loading={ action.disabled }
+									loadingAnnouncement={ loadingAnnouncement }
 								/>
 							),
 						} ) }

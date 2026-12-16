@@ -100,6 +100,19 @@ export const Hourly: Story = {
 	decorators: [ withWidgetCanvas ],
 };
 
+/** On a post's page, only the requests for the post's path, from its permalink. */
+export const OnPostPage: StoryObj< RequestsBySourceStoryControls > = {
+	render: ( { withComparison } ) => (
+		<RequestsBySourceRender
+			attributes={ {
+				reportParams: { ...getDefaultQueryParams( withComparison, 'last-30-days' ), post_id: 779 },
+			} }
+		/>
+	),
+	args: { withComparison: false },
+	decorators: [ withWidgetCanvas ],
+};
+
 /** The chart type setting swaps the stacked areas for stacked bars. */
 export const Bars: Story = {
 	render: () => (

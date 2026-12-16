@@ -17,7 +17,7 @@ use Automattic\Jetpack\Status\Host;
  */
 class Podcast {
 
-	const PACKAGE_VERSION = '2.3.0';
+	const PACKAGE_VERSION = '2.3.2';
 
 	/**
 	 * Whether the class has been initialized.

@@ -17,6 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 const COOKIE_NAME = 'eucookielaw';
+const BLOCK_NAME  = 'jetpack/cookie-consent';
 
 /**
  * Whether the block should be registered.
@@ -138,18 +139,58 @@ function render_cookie_consent_template() {
 	}
 
 	$parsed = parse_blocks( $template );
-	if ( ! empty( $parsed[0] ) ) {
+	if ( ! empty( $parsed[0] ) && BLOCK_NAME === $parsed[0]['blockName'] ) {
 		$parsed[0]['attrs']['render_from_template'] = true;
 
 		$custom_css_before = get_custom_css_rules();
-		$banner            = render_block( $parsed[0] );
+		// Filtered here too: values written outside REST skip sanitize_template().
+		$banner = wp_kses( render_block( $parsed[0] ), get_allowed_html() );
 		if ( '' !== $banner ) {
 			print_late_custom_css_rules( $custom_css_before );
-			echo $banner; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo $banner; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Filtered by wp_kses() above.
 		}
 	}
 }
 add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
+
+/**
+ * HTML allowed in the banner: the post allowlist plus the dialog's aria-modal.
+ *
+ * @since $$next-version$$
+ *
+ * @return array Allowed tags and attributes, as wp_kses() takes them.
+ */
+function get_allowed_html() {
+	$allowed                      = wp_kses_allowed_html( 'post' );
+	$allowed['div']['aria-modal'] = true;
+	return $allowed;
+}
+
+/**
+ * Sanitize the cookie_consent_template option.
+ *
+ * @since $$next-version$$
+ *
+ * @param mixed $value Serialized block markup.
+ * @return string The markup filtered with wp_kses() and, without edit_css, stripped of block Custom CSS; '' unless its first block is a Cookie Consent block.
+ */
+function sanitize_template( $value ) {
+	if ( ! is_string( $value ) ) {
+		return '';
+	}
+
+	$parsed = parse_blocks( $value );
+	if ( empty( $parsed[0] ) || BLOCK_NAME !== $parsed[0]['blockName'] ) {
+		return '';
+	}
+
+	// Core strips block Custom CSS from posts saved without edit_css; do the same here.
+	if ( ! current_user_can( 'edit_css' ) && function_exists( 'wp_strip_custom_css_from_blocks' ) ) {
+		$value = wp_unslash( wp_strip_custom_css_from_blocks( wp_slash( $value ) ) );
+	}
+
+	return wp_kses( $value, get_allowed_html() );
+}
 
 /**
  * Get the block Custom CSS rules queued so far.
@@ -197,8 +238,9 @@ function cookie_consent_register_settings() {
 		'general',
 		'cookie_consent_template',
 		array(
-			'type'         => 'string',
-			'show_in_rest' => true,
+			'type'              => 'string',
+			'show_in_rest'      => true,
+			'sanitize_callback' => __NAMESPACE__ . '\sanitize_template',
 		)
 	);
 }

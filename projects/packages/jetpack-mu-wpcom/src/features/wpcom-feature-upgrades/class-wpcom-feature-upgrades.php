@@ -40,6 +40,13 @@ class WPCOM_Feature_Upgrades {
 	);
 
 	/**
+	 * My Jetpack features that WordPress.com sells neither in a plan nor on its own, so they get no upgrade.
+	 *
+	 * @var string[]
+	 */
+	const UNSOLD_FEATURES = array( 'crm' );
+
+	/**
 	 * The slug the Monetize page's upgrade links pass to `jetpack_feature_upgrade`.
 	 *
 	 * @var string
@@ -77,7 +84,9 @@ class WPCOM_Feature_Upgrades {
 	);
 
 	/**
-	 * Send a feature's upgrade to the WordPress.com plans that include it; a site that has it keeps Jetpack's own manage link.
+	 * Send a feature's upgrade to the WordPress.com plans that include it, or offer none for a feature in `UNSOLD_FEATURES`.
+	 *
+	 * A site that has the feature keeps Jetpack's own manage link; a site that can't buy a plan gets an empty `url`, which offers nothing.
 	 *
 	 * @param array  $upgrade          Where the upgrade goes: `path`, `name`, `back_url`, and optionally `url` and the caller's `source`.
 	 * @param string $slug             The My Jetpack feature slug.
@@ -87,6 +96,18 @@ class WPCOM_Feature_Upgrades {
 	public static function filter_feature_upgrade( $upgrade, $slug, $site_has_feature ) {
 		if ( $site_has_feature ) {
 			return $upgrade;
+		}
+
+		if ( in_array( $slug, self::UNSOLD_FEATURES, true ) ) {
+			return array( 'url' => '' ) + $upgrade;
+		}
+
+		if ( ! isset( self::PAGES[ $slug ] ) && ! isset( self::PLAN_FEATURES[ $slug ] ) ) {
+			return $upgrade;
+		}
+
+		if ( ! self::can_buy_plans() ) {
+			return array( 'url' => '' ) + $upgrade;
 		}
 
 		$back_url = (string) ( $upgrade['back_url'] ?? '' );
@@ -102,15 +123,11 @@ class WPCOM_Feature_Upgrades {
 			);
 		}
 
-		if ( isset( self::PLAN_FEATURES[ $slug ] ) ) {
-			return array(
-				'path' => '',
-				'name' => 'WordPress.com', // Product name, do not translate.
-				'url'  => self::add_source( self::get_plan_upgrade_url( self::PLAN_FEATURES[ $slug ], $back_url, admin_url( 'admin.php?page=my-jetpack' ) ), $source ),
-			);
-		}
-
-		return $upgrade;
+		return array(
+			'path' => '',
+			'name' => 'WordPress.com', // Product name, do not translate.
+			'url'  => self::add_source( self::get_plan_upgrade_url( self::PLAN_FEATURES[ $slug ], $back_url, admin_url( 'admin.php?page=my-jetpack' ) ), $source ),
+		);
 	}
 
 	/**
@@ -127,9 +144,9 @@ class WPCOM_Feature_Upgrades {
 	/**
 	 * Send the Monetize page's upgrade links to the WordPress.com plans with ads, which come back to the page.
 	 *
-	 * Staging and fully managed agency sites can't buy a plan, so they get no upgrade link, as in filter_plan_urls().
+	 * A site that can't buy a plan gets no upgrade link, as in filter_plan_urls().
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 *
 	 * @param array  $upgrade Where the upgrade goes: `path`, `name`, `back_url`, and optionally `url`.
 	 * @param string $slug    The feature slug.
@@ -140,7 +157,7 @@ class WPCOM_Feature_Upgrades {
 			return $upgrade;
 		}
 
-		if ( get_option( 'wpcom_is_staging_site' ) || is_fully_managed_agency_site() ) {
+		if ( ! self::can_buy_plans() ) {
 			return array( 'url' => '' ) + $upgrade;
 		}
 
@@ -186,7 +203,7 @@ class WPCOM_Feature_Upgrades {
 		$urls = (array) $urls;
 
 		// As the Simple My Jetpack page and the Upgrades and Purchases menus do, offer these sites no plan links.
-		if ( get_option( 'wpcom_is_staging_site' ) || is_fully_managed_agency_site() ) {
+		if ( ! self::can_buy_plans() ) {
 			$urls['purchase'] = false;
 			$urls['manage']   = false;
 
@@ -211,6 +228,15 @@ class WPCOM_Feature_Upgrades {
 		$urls['manage']   = 'https://wordpress.com/purchases/subscriptions/' . $site_slug;
 
 		return $urls;
+	}
+
+	/**
+	 * Whether the site can buy a plan: staging and fully managed agency sites can't.
+	 *
+	 * @return bool
+	 */
+	private static function can_buy_plans() {
+		return ! get_option( 'wpcom_is_staging_site' ) && ! is_fully_managed_agency_site();
 	}
 
 	/**

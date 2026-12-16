@@ -532,6 +532,11 @@ const LineChartInternal = forwardRef< ChartInstanceRef, LineChartProps >(
 						series.label === props.key || series.data.includes( props.datum as DataPointDate )
 				);
 
+				// An open tooltip outlives a data change for one render, still naming the replaced series.
+				if ( seriesIndex === -1 ) {
+					return null;
+				}
+
 				const seriesData = dataSorted[ seriesIndex ];
 
 				const { color, glyph: themeGlyph } = getElementStyles( {

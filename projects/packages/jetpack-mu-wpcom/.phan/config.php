@@ -32,9 +32,16 @@ return make_phan_config(
 			// Stands in for Domain_Mapping, which the wpcom stubs don't declare: phan would then flag the
 			// suppression in src/common/custom-domain.php as unused.
 			'tests/php/common/fixtures/class-domain-mapping.php',
+			// Stands in for wpcom_view_token_key, which the wpcom stubs don't declare yet: phan would then flag
+			// the suppression in class-view-token.php as unused.
+			'tests/php/features/wpcom-view-token/wpcom-view-token-key-stub.php',
 		),
 		'exclude_file_regex'              => array(
+			// CI analyzes an unbuilt checkout, so the generated wp-build PHP is absent there.
+			// Exclude it locally too, or the `function_exists()` guards that reference it read as
+			// unused suppressions on a built checkout only.
 			'build/',
+			'vendor/automattic/jetpack-ads/build/widgets.php',
 		),
 		'parse_file_list'                 => array(
 			// Reference files to handle code checking for stuff from Jetpack-the-plugin or other in-monorepo plugins.
