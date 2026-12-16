@@ -4,6 +4,7 @@
  */
 import {
 	bootFor,
+	importMap,
 	isolateRouters,
 	loadPage,
 	notifyRouters,
@@ -22,6 +23,7 @@ import { checkFeature, showFeatureOff } from './feature';
 import { applyGuestAssets } from './guest-assets';
 import { configureHeaders, rememberHeader, removeHeader, showHeader } from './header';
 import { removeLoader, showLoader } from './loader';
+import { moduleOwners, trackNotices } from './notices';
 import { closeDialogsOf, closeOverlayAround, showOverlaysOf, trackOverlays } from './overlays';
 
 const CONFIG_ID = 'wp-script-module-data-@automattic/jetpack-admin-shell';
@@ -331,17 +333,17 @@ const start = ( {
 			document.title = offTitleOf( slug );
 		}
 	};
-	// The page's admin title with its name swapped for the panel heading, so the tab says it's off.
+	// The tab title while the panel is up: its heading, where admin titles put the page's name.
 	const offTitleOf = slug => {
 		const heading = offPanels.get( slug )?.querySelector( 'h1' )?.textContent.trim();
-		const adminTitle = members[ slug ].adminTitle ?? '';
 		if ( ! heading ) {
-			return adminTitle;
+			return members[ slug ].adminTitle ?? '';
 		}
-		const name = [ members[ slug ].title, menuLabel( slug ) ].find(
-			candidate => candidate && adminTitle.startsWith( candidate )
-		);
-		return name ? heading + adminTitle.slice( name.length ) : heading;
+		const tabTitle = featureOff.tabTitle ?? '';
+		// An `admin_title` filter can drop the page's name, and the placeholder with it.
+		return tabTitle.includes( '{{name}}' )
+			? tabTitle.replace( '{{name}}', () => heading )
+			: heading;
 	};
 	const hideOff = slug => {
 		offPanels.get( slug )?.remove();
@@ -409,6 +411,15 @@ const start = ( {
 		markReady( app );
 	};
 
+	let noticesOf = null;
+	const moduleOwner = moduleOwners( members, importMap() );
+	// A page that isn't loaded here can't have made anything.
+	const ownerOf = url => {
+		const slug = moduleOwner( url );
+		return apps.has( slug ) ? slug : null;
+	};
+	// Started late if the page had no notices store yet: a guest's assets can bring it.
+	const trackedNotices = () => ( noticesOf ??= trackNotices( () => visible, ownerOf ) );
 	let switches = 0;
 	const show = async ( url, { push, via } ) => {
 		const slug = pageOf( url );
@@ -465,6 +476,7 @@ const start = ( {
 		hiddenAt[ previous ] ??= Date.now();
 		const dialogsClosed = closeDialogsOf( previous );
 		showOverlaysOf( slug );
+		trackedNotices()?.hide( previous );
 		if ( ! leavesPanel ) {
 			emit( 'page-hidden', {
 				page: previous,
@@ -504,12 +516,14 @@ const start = ( {
 					showOff( slug, card );
 				}
 			} );
+			// Awaited below, where a failure falls back to a page load; until then it isn't unhandled.
+			checked.catch( () => {} );
 			// Focus and speech inside a closing modal's `aria-hidden` would go unheard.
 			await dialogsClosed;
 			// A later switch, even back to this page, takes over its focus and announcement.
 			const isCurrent = () => thisSwitch === switches;
 			// Not held for the check, unless the last one said off: if it says off, focus moves on to the panel.
-			let focused = false;
+			let announced = false;
 			if (
 				isCurrent() &&
 				onScreen( slug ) &&
@@ -518,30 +532,34 @@ const start = ( {
 			) {
 				apps.get( slug ).focusHeading();
 				announcePage( members[ slug ].adminTitle );
-				focused = true;
+				announced = true;
 			}
+			// eslint-disable-next-line @wordpress/no-global-active-element -- The shell owns the whole document.
+			const focusedBefore = document.activeElement;
 			await checked;
 			const current = isCurrent();
 			if ( current && offPanels.has( slug ) ) {
 				const heading = offPanels.get( slug ).querySelector( 'h1' );
 				// eslint-disable-next-line @wordpress/no-global-active-element -- The shell owns the whole document.
 				const at = document.activeElement;
-				// Not away from the admin menu or admin bar if the user went there while the check was out.
-				if ( ! focused || ! at?.closest?.( '#adminmenu, #wpadminbar' ) ) {
+				// Not away from the admin menu or admin bar if the user went there during the wait above.
+				if ( at === focusedBefore || ! at?.closest?.( '#adminmenu, #wpadminbar' ) ) {
 					heading?.focus( { preventScroll: true } );
 				}
-				// The page's title was already spoken, so say what replaced it.
-				announcePage( ( focused && heading?.textContent.trim() ) || members[ slug ].adminTitle );
+				// If the page's title was already spoken, say only what replaced it.
+				announcePage( ( announced && heading?.textContent.trim() ) || offTitleOf( slug ) );
 			} else if ( current && apps.get( slug )?.state === 'visible' ) {
 				log(
 					'switch',
 					`${ slug } on screen ${ elapsed() } after the switch started`,
 					location.search
 				);
-				if ( ! focused ) {
+				if ( ! announced ) {
 					apps.get( slug ).focusHeading();
 					announcePage( members[ slug ].adminTitle );
 				}
+				// Not before: the check may put the turned-off panel up instead.
+				trackedNotices()?.show( slug );
 				const hiddenFor = app ? Math.max( 0, Date.now() - ( hiddenAt[ slug ] ?? Date.now() ) ) : 0;
 				delete hiddenAt[ slug ];
 				emit( 'page-shown', {
@@ -554,6 +572,9 @@ const start = ( {
 					stale: hiddenFor >= STALE_AFTER,
 					url: location.href,
 				} );
+			} else if ( onScreen( slug ) && apps.get( slug )?.state === 'visible' ) {
+				// The user left and came back while this switch was booting the page: the later one found it loading.
+				trackedNotices()?.show( slug );
 			}
 		} catch ( error ) {
 			// eslint-disable-next-line no-console -- Shown when a switch falls back to a page load.
@@ -688,6 +709,7 @@ const start = ( {
 
 	// The host boots on DOMContentLoaded, after this module runs, so its routers are tagged too.
 	trackOverlays( () => visible );
+	trackedNotices();
 	const hostApp = createApp( host, hostEl );
 	apps.set( host, hostApp );
 	const removeHostStandIn = showStandIn( host, hostEl, location.href );
@@ -705,6 +727,8 @@ const start = ( {
 			removeHostStandIn();
 			markReady( hostApp );
 			if ( onScreen( host ) ) {
+				// The user may have left and come back before it rendered.
+				trackedNotices()?.show( host );
 				emit( 'page-shown', {
 					page: host,
 					previous: null,

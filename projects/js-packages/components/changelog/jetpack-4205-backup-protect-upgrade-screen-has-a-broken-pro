@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+ProductPrice: Allow callers to provide a discount percentage calculated from unrounded prices.

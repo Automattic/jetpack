@@ -338,6 +338,16 @@ describe( 'library stage empty state', () => {
 		expect( screen.getByText( 'Drag and drop your video here' ) ).toBeInTheDocument();
 	} );
 
+	it( 'offers a multi-file picker on a free tier that hosts several videos', () => {
+		mockLibraryTotal = 0;
+		mockFreeTier = { isAtLimit: false, isFree: true, isUnlimited: false, videoCount: 0, limit: 5 };
+
+		render( <Stage /> );
+
+		expect( screen.getByText( 'Drag and drop your videos here' ) ).toBeInTheDocument();
+		expect( screen.queryByText( /^Add one video\./ ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'attributes the at-limit library notice to the library', async () => {
 		const user = userEvent.setup();
 		mockFreeTier = { isAtLimit: true, isFree: true, isUnlimited: false, videoCount: 1, limit: 1 };

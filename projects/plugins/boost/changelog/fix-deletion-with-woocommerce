@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Fix an error that prevented deleting Jetpack Boost while WooCommerce was active.

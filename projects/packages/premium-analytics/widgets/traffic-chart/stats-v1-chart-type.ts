@@ -9,7 +9,7 @@ import type { TrafficChartType } from './widget';
 
 /**
  * The key Jetpack Stats v1 saves its chart type under in this browser, per site. The wp-admin
- * dashboard's Stats widget reads it too, to draw its chart as this one.
+ * dashboard's Stats widget and the admin bar's Stats chart read it too, to draw as this one.
  *
  * @return The key, or nothing when the site id is unknown.
  */
@@ -37,8 +37,8 @@ export function readStatsV1ChartType(): TrafficChartType | undefined {
 }
 
 /**
- * Saves the chart type where Stats v1 saved it, so the Stats widget on the wp-admin dashboard
- * keeps following this chart once no Stats v1 page writes the key.
+ * Saves the chart type where Stats v1 saved it, so the wp-admin dashboard's Stats widget and the
+ * admin bar's Stats chart keep following this chart, and announces it for the admin bar to redraw.
  *
  * @param chartType - The chart type the Traffic summary switched to.
  */
@@ -50,6 +50,7 @@ export function saveStatsV1ChartType( chartType: TrafficChartType ): void {
 
 	try {
 		window.localStorage.setItem( key, chartType );
+		window.dispatchEvent( new CustomEvent( 'jetpack-stats-chart-type-change' ) );
 	} catch {
 		// Nothing to save into; the widget's own attribute still holds the choice.
 	}
