@@ -855,7 +855,7 @@ importers:
         version: 4.4.3(supports-color@10.2.2)
       semver:
         specifier: ^7.3.5
-        version: 7.7.3
+        version: 7.8.6
     devDependencies:
       '@wordpress/browserslist-config':
         specifier: 7.2.0
@@ -2966,8 +2966,8 @@ importers:
         specifier: ^4.4.5
         version: 4.4.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       semver:
-        specifier: 7.7.3
-        version: 7.7.3
+        specifier: 7.8.6
+        version: 7.8.6
       webpack:
         specifier: 5.113.0
         version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
@@ -7263,8 +7263,8 @@ importers:
         specifier: 0.11.10
         version: 0.11.10
       semver:
-        specifier: 7.7.3
-        version: 7.7.3
+        specifier: 7.8.6
+        version: 7.8.6
       tmp:
         specifier: 0.2.7
         version: 0.2.7
@@ -7506,8 +7506,8 @@ importers:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
       semver:
-        specifier: 7.7.3
-        version: 7.7.3
+        specifier: 7.8.6
+        version: 7.8.6
       storybook:
         specifier: 10.6.3
         version: 10.6.3(@types/react@19.3.3)(react@19.3.0)(wp-prettier@3.9.6)
@@ -17099,11 +17099,6 @@ packages:
     resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
     hasBin: true
 
-  semver@7.7.3:
-    resolution: {integrity: sha512-SdsKMrI9TdgjdweUSR9MweHA4EJ8YxHn8DFaDisvhVlUOe4BF1tLD7GAj0lIqWVl+dPb/rExr0Btby5loQm20Q==}
-    engines: {node: '>=10'}
-    hasBin: true
-
   semver@7.8.6:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
@@ -19596,7 +19591,7 @@ snapshots:
       chalk: 4.1.2
       find-root: 1.1.0
       lodash.groupby: 4.6.0
-      semver: 7.7.3
+      semver: 7.8.6
       webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     transitivePeerDependencies:
       - supports-color
@@ -22157,7 +22152,7 @@ snapshots:
       '@typescript-eslint/visitor-keys': 8.75.0
       debug: 4.4.3(supports-color@10.2.2)
       minimatch: 11.0.10
-      semver: 7.7.3
+      semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@6.0.3)
       typescript: 6.0.3
@@ -25073,7 +25068,7 @@ snapshots:
       postcss-modules-scope: 3.2.1(postcss@8.5.23)
       postcss-modules-values: 4.0.0(postcss@8.5.23)
       postcss-value-parser: 4.2.0
-      semver: 7.7.3
+      semver: 7.8.6
     optionalDependencies:
       webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     transitivePeerDependencies:
@@ -25730,7 +25725,7 @@ snapshots:
   eslint-compat-utils@0.5.1(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)):
     dependencies:
       eslint: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
-      semver: 7.7.3
+      semver: 7.8.6
 
   eslint-config-prettier@10.2.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)):
     dependencies:
@@ -25913,7 +25908,7 @@ snapshots:
       globrex: 0.1.2
       ignore: 5.3.2
       js-yaml: 5.4.1
-      semver: 7.7.3
+      semver: 7.8.6
     optionalDependencies:
       typescript: 6.0.3
 
@@ -26793,7 +26788,7 @@ snapshots:
 
   is-bun-module@2.0.0:
     dependencies:
-      semver: 7.7.3
+      semver: 7.8.6
 
   is-callable@1.2.7: {}
 
@@ -26966,7 +26961,7 @@ snapshots:
       '@babel/parser': 7.29.17
       '@istanbuljs/schema': 0.1.6
       istanbul-lib-coverage: 3.2.2
-      semver: 7.7.3
+      semver: 7.8.6
     transitivePeerDependencies:
       - supports-color
 
@@ -27274,7 +27269,7 @@ snapshots:
       jest-message-util: 30.5.1
       jest-util: 30.5.1
       pretty-format: 30.5.1
-      semver: 7.7.3
+      semver: 7.8.6
       synckit: 0.11.13
     transitivePeerDependencies:
       - supports-color
@@ -27703,7 +27698,7 @@ snapshots:
 
   make-dir@4.0.0:
     dependencies:
-      semver: 7.7.3
+      semver: 7.8.6
 
   mapbox-gl@1.13.3:
     dependencies:
@@ -28304,7 +28299,7 @@ snapshots:
     dependencies:
       hosted-git-info: 9.0.3
       proc-log: 6.1.0
-      semver: 7.7.3
+      semver: 7.8.6
       validate-npm-package-name: 7.0.2
 
   npm-run-path@4.0.1:
@@ -28595,7 +28590,7 @@ snapshots:
   package-json-validator@1.6.1:
     dependencies:
       npm-package-arg: 13.0.2
-      semver: 7.7.3
+      semver: 7.8.6
       validate-npm-package-license: 3.0.4
       validate-npm-package-name: 7.0.2
 
@@ -28830,7 +28825,7 @@ snapshots:
       cosmiconfig: 9.0.2(typescript@6.0.3)
       jiti: 2.7.0
       postcss: 8.5.23
-      semver: 7.7.3
+      semver: 7.8.6
     optionalDependencies:
       webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     transitivePeerDependencies:
@@ -29921,8 +29916,6 @@ snapshots:
 
   semver@6.3.2: {}
 
-  semver@7.7.3: {}
-
   semver@7.8.6: {}
 
   send@1.2.1:
@@ -30170,7 +30163,7 @@ snapshots:
       detect-newline: 4.0.1
       git-hooks-list: 4.2.1
       is-plain-obj: 4.1.0
-      semver: 7.7.3
+      semver: 7.8.6
       sort-object-keys: 2.1.0
       tinyglobby: 0.2.17
 
@@ -30278,7 +30271,7 @@ snapshots:
       oxc-parser: 0.127.0
       oxc-resolver: 11.21.2
       recast: 0.23.21
-      semver: 7.7.3
+      semver: 7.8.6
       use-sync-external-store: 1.7.0(react@19.3.0)
       ws: 8.23.1
     optionalDependencies:
@@ -30305,7 +30298,7 @@ snapshots:
       oxc-parser: 0.127.0
       oxc-resolver: 11.21.2
       recast: 0.23.21
-      semver: 7.7.3
+      semver: 7.8.6
       use-sync-external-store: 1.7.0(react@19.3.0)
       ws: 8.23.1
     optionalDependencies:
