@@ -40,6 +40,8 @@ minimumReleaseAgeExclude:
   - 'wpcom-proxy-request'
   # Renovate security update: minimatch@11.0.10
   - minimatch@11.0.10
+  # Renovate security update: semver@7.8.6
+  - semver@7.8.6
 
 trustPolicy: no-downgrade
 trustPolicyExclude:
