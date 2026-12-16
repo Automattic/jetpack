@@ -633,7 +633,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 									aria-hidden="true"
 									data-leaderboard-headings
 									data-testid="leaderboard-chart-headings"
-									className={ clsx( styles.headings, {
+									className={ clsx( styles.row, styles.headings, {
 										[ styles[ 'headings--overlay' ] ]: withOverlayLabel,
 										[ styles[ 'headings--comparison' ] ]: hasDeltaColumn,
 									} ) }
