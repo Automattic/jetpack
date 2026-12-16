@@ -5,6 +5,8 @@ import type { ReportRequestOptions } from '../fetch-report';
 
 /**
  * The orders fields the orders charts read, named together so those widgets share one request and one source.
+ *
+ * Add a field only when every source serves it: one refusal makes all seven charts unavailable.
  */
 export const ORDERS_CHART_REQUEST = {
 	provider: 'auto',

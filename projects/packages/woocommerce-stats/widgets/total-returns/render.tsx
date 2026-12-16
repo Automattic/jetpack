@@ -28,7 +28,10 @@ export type TotalReturnsAttributes = Record< never, never >;
 type TotalReturnsRenderAttributes = TotalReturnsAttributes & Partial< ReportParamsFieldAttributes >;
 
 const CURRENCY_FORMAT: DataFormat = { type: 'currency', options: { useMultipliers: true } };
-const FIELDS = [ 'total_sales', 'refunds' ] as const;
+const FIELDS = [
+	'total_sales',
+	'refunds',
+] as const satisfies readonly ( typeof ORDERS_CHART_REQUEST.reportFields )[ number ][];
 
 type OrdersSummary = { total_sales?: number; refunds?: number };
 
