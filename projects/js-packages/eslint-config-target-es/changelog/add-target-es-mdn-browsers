@@ -1,4 +1,4 @@
 Significance: minor
 Type: added
 
-Add a `browsers` option to `getAllBrowsers` and `getRules` to target MDN browser codes directly, for runtimes such as Deno and Bun that browserslist does not cover.
+Add a `browsers` option to `getRules` to target MDN browser codes directly, for runtimes such as Deno and Bun that browserslist does not cover.

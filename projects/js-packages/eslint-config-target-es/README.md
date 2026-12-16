@@ -67,14 +67,14 @@ As browserslist and MDN use different browser codes, `getAllBrowsers( { query: }
 
 `getRules( { query:, builtins: } )` will return the rules config. Set `builtins` true for "builtins", false for "language", or null/undefined for "all".
 
-Both functions also accept `browsers:`, an object mapping [MDN browser codes] to a version or array of versions. This can be used for runtimes that browserslist doesn't support, such as Deno or Bun. That might look like this:
+`getRules()` also accepts `browsers:` in place of `query:`, an object mapping [MDN browser codes] to a version or array of versions. This can be used for runtimes that browserslist doesn't support, such as Deno or Bun. That might look like this:
 ```js
 getRules( { browsers: { deno: '2.1.0', bun: [ '1.1.0' ] }, builtins: true } );
 ```
 
 Versions are coerced with semver, so `'2.1'` works too. Pass the minimum version rather than a range, as something like `'<3'` would be coerced to `3.0.0`. Unknown browser codes and unparseable versions will throw an error.
 
-If `query` is also given, the browsers from both will be combined. If only `browsers` is given, browserslist is not used at all, so your browserslist configuration won't apply, and an empty `browsers` will result in no feature checks.
+When `browsers` is given, browserslist is not used at all, so your browserslist configuration won't apply, and an empty `browsers` will result in no feature checks. Passing both `query` and `browsers` will throw an error. To combine them, pass the query to `getAllBrowsers()`, add your browsers to the returned object, and pass that to `getRules()` as `browsers`.
 
 ### Caveats
 
