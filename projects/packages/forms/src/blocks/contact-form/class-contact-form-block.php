@@ -117,6 +117,12 @@ class Contact_Form_Block {
 		add_filter( 'jetpack_block_editor_feature_flags', array( __CLASS__, 'register_feature' ) );
 		add_filter( 'pre_render_block', array( __CLASS__, 'pre_render_contact_form' ), 10, 3 );
 
+		if ( ! self::is_module_active() ) {
+			// Admins only see the "Activate Forms" placeholder, so skip the full Forms editor.
+			add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'load_inactive_editor_script' ), 9 );
+			return;
+		}
+
 		add_filter( 'block_editor_rest_api_preload_paths', array( __CLASS__, 'preload_endpoints' ) );
 
 		// Load scripts for the editing interface
@@ -993,7 +999,7 @@ class Contact_Form_Block {
 	private static function render_form( $atts, $content ) {
 		// We should not render block if the module is disabled on a site using the Jetpack plugin.
 		// Exception: allow rendering in preview mode so form previews work.
-		if ( class_exists( 'Jetpack' ) && ! ( new Modules() )->is_active( 'contact-form' ) && ! Form_Preview::is_preview_mode() ) {
+		if ( ! self::is_module_active() && ! Form_Preview::is_preview_mode() ) {
 			return '';
 		}
 		// Render fallback in other contexts than frontend (i.e. feed, emails, API, etc.), unless the form is being submitted.
@@ -1165,6 +1171,36 @@ class Contact_Form_Block {
 	}
 
 	/**
+	 * Loads the placeholder-only Form block used while the Forms module is off.
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function load_inactive_editor_script() {
+		if ( ! self::can_manage_block() ) {
+			return;
+		}
+
+		// Shared stores: the modules store the placeholder activates Forms through. Blocks editor:
+		// the Form block's category.
+		$dependencies = array( Shared_Stores_Assets::SCRIPT_HANDLE );
+		if ( ( new Modules() )->is_active( 'blocks' ) ) {
+			$dependencies[] = 'jetpack-blocks-editor';
+		}
+
+		Assets::register_script(
+			'jp-forms-blocks-inactive',
+			'../../../dist/blocks/editor-inactive.js',
+			__FILE__,
+			array(
+				'dependencies' => $dependencies,
+				'in_footer'    => true,
+				'textdomain'   => 'jetpack-forms',
+				'enqueue'      => true,
+			)
+		);
+	}
+
+	/**
 	 * Conditionally loads the AI form generation integration script.
 	 *
 	 * This script is only loaded when:
@@ -1290,6 +1326,15 @@ class Contact_Form_Block {
 	}
 
 	/**
+	 * Whether the Forms (contact-form) module is on. Always true outside the Jetpack plugin.
+	 *
+	 * @return bool
+	 */
+	private static function is_module_active() {
+		return ! class_exists( 'Jetpack' ) || ( new Modules() )->is_active( 'contact-form' );
+	}
+
+	/**
 	 * Check if the current user can view the block.
 	 * Every user can see it if the Contact Form module is active,
 	 * but if it is inactive, only admins can see it.
@@ -1317,10 +1362,6 @@ class Contact_Form_Block {
 			return true;
 		}
 
-		if ( ! class_exists( 'Jetpack' ) ) {
-			return true;
-		}
-
-		return ( new Modules() )->is_active( 'contact-form' ) || current_user_can( 'jetpack_activate_modules' );
+		return self::is_module_active() || current_user_can( 'jetpack_activate_modules' );
 	}
 }
