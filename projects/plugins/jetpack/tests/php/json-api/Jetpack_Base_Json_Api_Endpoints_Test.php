@@ -10,6 +10,7 @@
 
 use Automattic\Jetpack\Constants;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 require_once JETPACK__PLUGIN_DIR . 'class.json-api-endpoints.php';
@@ -43,6 +44,13 @@ class Jetpack_Base_Json_Api_Endpoints_Test extends WP_UnitTestCase {
 	 * @var int
 	 */
 	private static $contributor_user_id;
+
+	/**
+	 * Whether Jetpack_Data was defined by this test's stub.
+	 *
+	 * @var bool
+	 */
+	private static $jetpack_data_stubbed = false;
 
 	/**
 	 * Inserts globals needed to initialize the endpoint.
@@ -351,53 +359,118 @@ class Jetpack_Base_Json_Api_Endpoints_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test get_author resolves wpcom_id and wpcom_login for synced Jetpack comments on WordPress.com.
+	 * Test get_author() wpcom_id and wpcom_login resolution on WordPress.com.
 	 *
+	 * @dataProvider provide_wpcom_author_data_cases
 	 * @group json-api
+	 *
+	 * @param string $comment_id         Comment ID on the WP_Comment fixture.
+	 * @param bool   $use_direct_user_id Whether the comment already has a WordPress.com user_id.
+	 * @param bool   $author_wpcom_data  Value of the author_wpcom_data query parameter.
+	 * @param bool   $stub_resolves      Whether Jetpack_Data::get_comment_author() returns a user ID.
+	 * @param bool   $expect_wpcom_data  Whether wpcom_id and wpcom_login should be populated.
 	 */
 	#[Group( 'json-api' )]
-	public function test_get_author_resolves_wpcom_data_for_synced_jetpack_comment() {
+	#[DataProvider( 'provide_wpcom_author_data_cases' )]
+	public function test_get_author_wpcom_data_on_wpcom( $comment_id, $use_direct_user_id, $author_wpcom_data, $stub_resolves, $expect_wpcom_data ) {
 		if ( ! class_exists( 'Jetpack_Data' ) ) {
 			eval( // phpcs:ignore Squiz.PHP.Eval.Discouraged, MediaWiki.Usage.ForbiddenFunctions.eval
 				'class Jetpack_Data {
-					private static $test_comment_author = false;
-					private static $test_call_count     = 0;
-					private static $test_last_args      = null;
-
-					public static function set_test_comment_author( $author_id ) {
-						self::$test_comment_author = $author_id;
-					}
-
-					public static function reset_test_state() {
-						self::$test_comment_author = false;
-						self::$test_call_count     = 0;
-						self::$test_last_args      = null;
-					}
-
-					public static function get_test_call_count() {
-						return self::$test_call_count;
-					}
-
-					public static function get_test_last_args() {
-						return self::$test_last_args;
-					}
-
 					public static function get_comment_author( $blog_id, $comment ) {
-						++self::$test_call_count;
-						self::$test_last_args = array( $blog_id, $comment );
-						return self::$test_comment_author;
+						return apply_filters( "jetpack_test_comment_author", false, $blog_id, $comment );
 					}
 				}'
 			);
+			self::$jetpack_data_stubbed = true;
 		}
 
-		if ( ! method_exists( 'Jetpack_Data', 'set_test_comment_author' ) ) {
-			$this->markTestSkipped( 'Jetpack_Data is already defined without test stub methods.' );
+		if ( ! self::$jetpack_data_stubbed ) {
+			$this->markTestSkipped( 'Jetpack_Data is already defined without test stub.' );
 		}
 
-		$endpoint = new Jetpack_JSON_API_Dummy_Wpcom_Data_Endpoint(
+		$endpoint = new Jetpack_JSON_API_Dummy_Base_Endpoint(
 			array(
-				'stat' => 'dummy',
+				'stat'             => 'dummy',
+				'query_parameters' => array( 'author_wpcom_data' => '(bool)' ),
+			)
+		);
+
+		$comment_data                       = new stdClass();
+		$comment_data->comment_ID           = $comment_id;
+		$comment_data->comment_author_email = 'john.doe@example.com';
+		$comment_data->comment_author       = 'John Doe';
+		$comment_data->comment_author_url   = 'https://example.com';
+		$comment_data->user_id              = $use_direct_user_id ? (string) self::$contributor_user_id : '0';
+		$comment_data->comment_author_IP    = '';
+		$comment                            = new WP_Comment( $comment_data );
+
+		$stub_user_id = $use_direct_user_id ? self::$super_admin_user_id : self::$contributor_user_id;
+		if ( $stub_resolves ) {
+			add_filter(
+				'jetpack_test_comment_author',
+				static function ( $author_id, $blog_id, $passed_comment ) use ( $comment, $stub_user_id ) {
+					if ( get_current_blog_id() === $blog_id && $comment === $passed_comment ) {
+						return $stub_user_id;
+					}
+					return $author_id;
+				},
+				10,
+				3
+			);
+		}
+
+		try {
+			Constants::set_constant( 'IS_WPCOM', true );
+			$endpoint->api->query = array( 'author_wpcom_data' => $author_wpcom_data );
+
+			$author = $endpoint->get_author( $comment );
+
+			if ( $expect_wpcom_data ) {
+				$this->assertSame( $use_direct_user_id ? self::$contributor_user_id : 0, $author->ID );
+				$this->assertSame( $use_direct_user_id ? 'john_doe' : '', $author->login );
+				$this->assertSame( self::$contributor_user_id, $author->wpcom_id ?? null );
+				$this->assertSame( 'john_doe', $author->wpcom_login ?? null );
+			} else {
+				$this->assertObjectNotHasProperty( 'wpcom_id', $author );
+				$this->assertObjectNotHasProperty( 'wpcom_login', $author );
+			}
+		} finally {
+			Constants::clear_single_constant( 'IS_WPCOM' );
+			$endpoint->api->query = array();
+		}
+	}
+
+	/**
+	 * Data provider for test_get_author_wpcom_data_on_wpcom.
+	 *
+	 * @return array
+	 */
+	public static function provide_wpcom_author_data_cases() {
+		return array(
+			'synced jetpack comment resolves via Jetpack_Data' => array( '42', false, true, true, true ),
+			'guest comment omits wpcom data'           => array( '42', false, true, false, false ),
+			'author_wpcom_data false omits wpcom data' => array( '42', false, false, true, false ),
+			'direct user_id takes precedence over Jetpack_Data' => array( '42', true, true, true, true ),
+			'unsaved comment with empty comment_ID omits wpcom data' => array( '0', false, true, true, false ),
+		);
+	}
+
+	/**
+	 * Test get_author() on non-WPCOM Jetpack sites only resolves connected data when user_id is non-zero.
+	 *
+	 * @dataProvider provide_jetpack_author_data_cases
+	 * @group json-api
+	 *
+	 * @param bool $has_user_id       Whether the comment has a local user_id.
+	 * @param bool $expect_wpcom_data Whether wpcom_id and wpcom_login should be populated.
+	 */
+	#[Group( 'json-api' )]
+	#[DataProvider( 'provide_jetpack_author_data_cases' )]
+	public function test_get_author_wpcom_data_on_jetpack_site( $has_user_id, $expect_wpcom_data ) {
+		$endpoint = new Jetpack_JSON_API_Dummy_Base_Endpoint(
+			array(
+				'stat'             => 'dummy',
+				'query_parameters' => array( 'author_wpcom_data' => '(bool)' ),
 			)
 		);
 
@@ -406,102 +479,10 @@ class Jetpack_Base_Json_Api_Endpoints_Test extends WP_UnitTestCase {
 		$comment_data->comment_author_email = 'john.doe@example.com';
 		$comment_data->comment_author       = 'John Doe';
 		$comment_data->comment_author_url   = 'https://example.com';
-		$comment_data->user_id              = '0';
+		$comment_data->user_id              = $has_user_id ? (string) self::$super_admin_user_id : '0';
 		$comment_data->comment_author_IP    = '';
-		$synced_comment                     = new WP_Comment( $comment_data );
+		$comment                            = new WP_Comment( $comment_data );
 
-		$simple_comment_data          = clone $comment_data;
-		$simple_comment_data->user_id = (string) self::$super_admin_user_id;
-		$simple_comment               = new WP_Comment( $simple_comment_data );
-
-		$unsaved_comment_data             = clone $comment_data;
-		$unsaved_comment_data->comment_ID = '0';
-		$unsaved_comment                  = new WP_Comment( $unsaved_comment_data );
-
-		$admin_user = get_user_by( 'id', self::$super_admin_user_id );
-		$this->assertInstanceOf( WP_User::class, $admin_user );
-
-		try {
-			Constants::set_constant( 'IS_WPCOM', true );
-
-			// Synced Jetpack comment with user_id=0 resolves via Jetpack_Data::get_comment_author().
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			Jetpack_Data::reset_test_state();
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			Jetpack_Data::set_test_comment_author( self::$contributor_user_id );
-			$endpoint->author_wpcom_data = true;
-
-			$author = $endpoint->get_author( $synced_comment );
-
-			$this->assertSame( 0, $author->ID );
-			$this->assertSame( '', $author->login );
-			$this->assertSame( self::$contributor_user_id, $author->wpcom_id ?? null );
-			$this->assertSame( 'john_doe', $author->wpcom_login ?? null );
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			$this->assertSame( 1, Jetpack_Data::get_test_call_count() );
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			$this->assertSame( array( get_current_blog_id(), $synced_comment ), Jetpack_Data::get_test_last_args() );
-
-			// Guest or unverified comment (helper returns false) omits wpcom_id and wpcom_login.
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			Jetpack_Data::reset_test_state();
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			Jetpack_Data::set_test_comment_author( false );
-
-			$author = $endpoint->get_author( $synced_comment );
-
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			$this->assertSame( 1, Jetpack_Data::get_test_call_count() );
-			$this->assertObjectNotHasProperty( 'wpcom_id', $author );
-			$this->assertObjectNotHasProperty( 'wpcom_login', $author );
-
-			// author_wpcom_data=false omits both fields and skips Jetpack_Data.
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			Jetpack_Data::reset_test_state();
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			Jetpack_Data::set_test_comment_author( self::$contributor_user_id );
-			$endpoint->author_wpcom_data = false;
-
-			$author = $endpoint->get_author( $synced_comment );
-
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			$this->assertSame( 0, Jetpack_Data::get_test_call_count() );
-			$this->assertObjectNotHasProperty( 'wpcom_id', $author );
-			$this->assertObjectNotHasProperty( 'wpcom_login', $author );
-
-			// Direct user_id resolves without calling Jetpack_Data::get_comment_author().
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			Jetpack_Data::reset_test_state();
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			Jetpack_Data::set_test_comment_author( self::$contributor_user_id );
-			$endpoint->author_wpcom_data = true;
-
-			$author = $endpoint->get_author( $simple_comment );
-
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			$this->assertSame( 0, Jetpack_Data::get_test_call_count() );
-			$this->assertSame( self::$super_admin_user_id, $author->wpcom_id ?? null );
-			$this->assertSame( $admin_user->user_login, $author->wpcom_login ?? null );
-
-			// Unsaved comment with empty comment_ID skips Jetpack_Data::get_comment_author().
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			Jetpack_Data::reset_test_state();
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			Jetpack_Data::set_test_comment_author( self::$contributor_user_id );
-
-			$author = $endpoint->get_author( $unsaved_comment );
-
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			$this->assertSame( 0, Jetpack_Data::get_test_call_count() );
-			$this->assertObjectNotHasProperty( 'wpcom_id', $author );
-			$this->assertObjectNotHasProperty( 'wpcom_login', $author );
-		} finally {
-			Constants::clear_single_constant( 'IS_WPCOM' );
-			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Jetpack_Data is the stub eval'd above.
-			Jetpack_Data::reset_test_state();
-		}
-
-		// On non-WPCOM Jetpack sites, user_id=0 must not fall back to the current connected user.
 		$previous_user_id = get_current_user_id();
 		$transient_key    = 'jetpack_connected_user_data_' . self::$super_admin_user_id;
 		try {
@@ -518,21 +499,34 @@ class Jetpack_Base_Json_Api_Endpoints_Test extends WP_UnitTestCase {
 				)
 			);
 
-			$endpoint->author_wpcom_data = true;
-			$author                      = $endpoint->get_author( $synced_comment );
+			$endpoint->api->query = array( 'author_wpcom_data' => true );
+			$author               = $endpoint->get_author( $comment );
 
-			$this->assertObjectNotHasProperty( 'wpcom_id', $author );
-			$this->assertObjectNotHasProperty( 'wpcom_login', $author );
-
-			$author = $endpoint->get_author( $simple_comment );
-
-			$this->assertSame( 987654, $author->wpcom_id ?? null );
-			$this->assertSame( 'connected_admin', $author->wpcom_login ?? null );
+			if ( $expect_wpcom_data ) {
+				$this->assertSame( 987654, $author->wpcom_id ?? null );
+				$this->assertSame( 'connected_admin', $author->wpcom_login ?? null );
+			} else {
+				$this->assertObjectNotHasProperty( 'wpcom_id', $author );
+				$this->assertObjectNotHasProperty( 'wpcom_login', $author );
+			}
 		} finally {
+			$endpoint->api->query = array();
 			wp_set_current_user( $previous_user_id );
 			Jetpack_Options::delete_option( 'user_tokens' );
 			delete_transient( $transient_key );
 		}
+	}
+
+	/**
+	 * Data provider for test_get_author_wpcom_data_on_jetpack_site.
+	 *
+	 * @return array
+	 */
+	public static function provide_jetpack_author_data_cases() {
+		return array(
+			'anonymous comment does not fall back to current connected user' => array( false, false ),
+			'logged-in comment author resolves connected user data'          => array( true, true ),
+		);
 	}
 
 	/**
@@ -558,30 +552,5 @@ class Jetpack_JSON_API_Dummy_Base_Endpoint extends Jetpack_JSON_API_Endpoint {
 	 */
 	public function result() {
 		return 'success';
-	}
-}
-
-/**
- * Dummy endpoint exposing author_wpcom_data in query_args().
- */
-class Jetpack_JSON_API_Dummy_Wpcom_Data_Endpoint extends Jetpack_JSON_API_Dummy_Base_Endpoint {
-	/**
-	 * Whether author_wpcom_data is requested.
-	 *
-	 * @var bool
-	 */
-	public $author_wpcom_data = true;
-
-	/**
-	 * Return query args with author_wpcom_data.
-	 *
-	 * @param bool $return_default_values Whether to include default values.
-	 * @param bool $cast_and_filter Whether to cast and filter input.
-	 * @return array
-	 */
-	public function query_args( $return_default_values = true, $cast_and_filter = true ) {
-		$args                      = parent::query_args( $return_default_values, $cast_and_filter );
-		$args['author_wpcom_data'] = $this->author_wpcom_data;
-		return $args;
 	}
 }
