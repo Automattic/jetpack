@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Sync: Add the subheadline and newspack_post_subtitle post meta keys to the allowlist.

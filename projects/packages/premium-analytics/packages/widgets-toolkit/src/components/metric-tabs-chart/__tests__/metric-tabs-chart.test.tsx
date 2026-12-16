@@ -35,7 +35,9 @@ jest.mock(
 const mockLineSpy = jest.fn();
 const mockBarSpy = jest.fn();
 
-/** Stand the comparative charts in for prop recorders, restoring them after each test. */
+/**
+ * Stand the comparative charts in for prop recorders, restoring them after each test.
+ */
 function recordChartProps() {
 	let lineChart: jest.SpyInstance;
 	let barChart: jest.SpyInstance;
@@ -117,7 +119,9 @@ const VISITORS: MetricTab = {
 	counterpartKey: 'views',
 };
 
-/** Params for the week of 2026-10-05 compared with the given window. */
+/**
+ * Params for the week of 2026-10-05 compared with the given window.
+ */
 const comparedWith = ( preset: string, from: string, to: string ) =>
 	( {
 		from: '2026-10-05T00:00:00Z',
@@ -129,7 +133,9 @@ const comparedWith = ( preset: string, from: string, to: string ) =>
 		compare_preset: preset,
 	} ) as ReportParams;
 
-/** The props the most recent chart render received. */
+/**
+ * The props the most recent chart render received.
+ */
 function recordedProps( spy: jest.Mock ): ChartProps {
 	// Without this, a chart that never rendered yields `undefined` and the
 	// assertions below fail as a TypeError that names the wrong cause.
@@ -137,12 +143,16 @@ function recordedProps( spy: jest.Mock ): ChartProps {
 	return spy.mock.calls.at( -1 )[ 0 ];
 }
 
-/** The series the most recent chart render received. */
+/**
+ * The series the most recent chart render received.
+ */
 function recordedSeries( spy: jest.Mock ): ComparativeLineChartSeries[] {
 	return recordedProps( spy ).series;
 }
 
-/** Play a press and release over a datum, optionally moving between them. */
+/**
+ * Play a press and release over a datum, optionally moving between them.
+ */
 function pressAndRelease( spy: jest.Mock, datum: unknown, distance = 0 ) {
 	const { onPointerDown, onPointerUp } = recordedProps( spy );
 
@@ -337,6 +347,34 @@ describe( 'MetricTabsChart', () => {
 		// The headline stands down to a placeholder rather than reporting a total
 		// the endpoint never returned.
 		expect( screen.queryByText( '300' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'replaces a metric that carries a message with it', () => {
+		const description = 'This metric is not available for the selected period.';
+		const withMessage = {
+			...METRIC,
+			message: {
+				icon: 'jpa/lock',
+				title: 'Unavailable',
+				badge: 'Preview',
+				description,
+				action: { label: 'Learn more', href: 'https://example.com/learn-more' },
+			},
+		};
+
+		render( <MetricTabsChart metrics={ [ withMessage ] } dataFormat={ DATA_FORMAT } /> );
+
+		expect( screen.queryByTestId( 'line-chart' ) ).not.toBeInTheDocument();
+		// Once in the plot, once in the headline's visually hidden note.
+		expect( screen.getAllByText( description ) ).toHaveLength( 2 );
+		// Once on the card, once over the description.
+		expect( screen.getAllByText( 'Unavailable' ) ).toHaveLength( 2 );
+		expect( screen.getByText( 'Preview' ) ).toBeInTheDocument();
+		expect( screen.queryByText( '300' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: 'Learn more' } ) ).toHaveAttribute(
+			'href',
+			'https://example.com/learn-more'
+		);
 	} );
 
 	it( 'draws the previous period under a headline with no value', () => {
@@ -798,6 +836,20 @@ describe( 'MetricTabsChart', () => {
 	// The Traffic summary pairs Views with Visitors, but the hourly grain serves Views
 	// alone, so drawing the pair there offers the legend a flat zero line.
 	it.each( [
+		[ 'the icon it names, on the card and in the plot', 'jpa/lock', 2 ],
+		[ 'no icon when it names none', undefined, 0 ],
+	] )( 'draws %s for a message', ( _case, icon, count ) => {
+		const withMessage = { ...METRIC, message: { icon, description: 'No visitors yet.' } };
+
+		const { container } = render(
+			<MetricTabsChart metrics={ [ withMessage ] } dataFormat={ DATA_FORMAT } />
+		);
+
+		// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- An icon has no role to query by.
+		expect( container.querySelectorAll( 'svg' ) ).toHaveLength( count );
+	} );
+
+	it.each( [
 		[ 'a metric with no counterpart', [ METRIC ] ],
 		[ 'a counterpart key that names no metric', [ { ...METRIC, counterpartKey: 'nowhere' } ] ],
 		[
@@ -811,6 +863,10 @@ describe( 'MetricTabsChart', () => {
 		[
 			'a counterpart whose series alone is unavailable',
 			[ VIEWS, { ...VISITORS, seriesUnavailable: "Hourly data isn't available." } ],
+		],
+		[
+			'a counterpart that carries a message',
+			[ VIEWS, { ...VISITORS, message: { description: 'Visitors are not available.' } } ],
 		],
 	] )( 'draws the metric alone, with an inert legend, for %s', ( _case, metrics ) => {
 		render( <MetricTabsChart metrics={ metrics } dataFormat={ DATA_FORMAT } /> );
@@ -1013,7 +1069,9 @@ describe( 'MetricTabsChart tooltipMetrics', () => {
 		dataFormat: CURRENCY,
 	};
 
-	/** The extras the most recent chart render received. */
+	/**
+	 * The extras the most recent chart render received.
+	 */
 	function recordedExtras( spy: jest.Mock ) {
 		return ( recordedProps( spy ) as ChartProps & { tooltipExtras?: unknown } ).tooltipExtras;
 	}

@@ -207,15 +207,137 @@ function wpcom_get_site_purchases( $blog_id = 0 ) {
 
 	} else {
 		// Allow overriding the blog ID for feature checks.
-		$blog_id = apply_filters( 'wpcom_site_has_feature_blog_id', $blog_id );
+		$purchase_blog_id = apply_filters( 'wpcom_site_has_feature_blog_id', $blog_id );
+		$rows             = _wpcom_features_get_simple_site_purchases( $purchase_blog_id );
+
+		// Callers check whether the lookup finished using the blog ID they requested.
+		if ( empty( $rows ) && (int) $blog_id !== (int) $purchase_blog_id
+			&& apply_filters( 'wpcom_simple_skip_purchase_lookup', false, $purchase_blog_id )
+			&& ! apply_filters( 'wpcom_simple_skip_purchase_lookup', false, $blog_id ) ) {
+			_wpcom_features_skip_purchase_lookup_for_request( $blog_id );
+		}
 
 		$purchases = array_map(
-			static fn ( $row ) => WPCOM_Site_Purchase::from_store_row( $row, $blog_id ),
-			_wpcom_features_get_simple_site_purchases( $blog_id )
+			static fn ( $row ) => WPCOM_Site_Purchase::from_store_row( $row, $purchase_blog_id ),
+			$rows
 		);
 	}
 
 	return $purchases;
+}
+
+/**
+ * Force a direct store DB query for $blog_id, return fresh purchases array.
+ *
+ * This is code that used to be in _wpcom_features_get_simple_site_purchases(), but
+ * this function allows access to the query without the lock / fallback / caching.
+ *
+ * @param int $blog_id The blog whose purchases to read.
+ * @return array
+ */
+function wpcom_features_get_simple_site_purchases_force_db( $blog_id ) {
+	global $wpdb;
+
+	// The function will return an empty array if we're running in an Atomic context.
+	if ( defined( 'IS_ATOMIC' ) && IS_ATOMIC ) {
+		if ( function_exists( '_doing_it_wrong' ) ) {
+			_doing_it_wrong(
+				__FUNCTION__,
+				'Support for this function is only available in contexts where the WordPress.com Store databases are available.',
+				false // No version.
+			);
+		}
+		return array();
+	}
+
+	if ( ! $blog_id ) {
+		$blog_id = _wpcom_get_current_blog_id();
+	}
+
+	// Get $purchases with a direct SQL query.
+	// We are intentionally NOT using the Purchases API as this code needs to be runnable
+	// in some contexts where the billing code-base is not available.
+	// See pdqkMK-18D-p2 for more discussion and context.
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	$purchases = $wpdb->get_results(
+		$wpdb->prepare(
+			"
+					SELECT
+					    product.product_slug,
+					    product.product_id,
+					    product.billing_product_id,
+					    product.product_type,
+					    subscription.subscribed_date,
+					    subscription.expiry AS 'expiry_date',
+						subscription.id AS subscription_id,
+					    subscription.auto_renew AS user_allows_auto_renew
+					FROM `$wpdb->store_subscriptions` AS subscription
+					LEFT JOIN `$wpdb->store_products` AS product ON subscription.product_id = product.product_id
+					WHERE
+						subscription.blog_id = %d
+						AND subscription.active = 1
+					ORDER BY subscription.id DESC
+					",
+			$blog_id
+		)
+	);
+
+	static $billing_product_data = array();
+
+	$billing_product_ids          = array_unique( wp_list_pluck( $purchases, 'billing_product_id' ) );
+	$billing_product_ids_to_query = array_diff( $billing_product_ids, array_keys( $billing_product_data ) );
+	if ( ! empty( $billing_product_ids_to_query ) ) {
+		// We need to query the billing_products table via a separate query.
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$billing_products = $wpdb->get_results(
+			"
+					SELECT
+						product_id,
+						product_slug
+					FROM
+						`$wpdb->billing_products`
+					WHERE
+						" . $wpdb->build_IN_condition( 'product_id', $billing_product_ids_to_query, '%d' ) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		);
+
+		foreach ( $billing_products as $billing_product ) {
+			$billing_product_data[ $billing_product->product_id ] = $billing_product->product_slug;
+		}
+	}
+
+	// Format the dates to match WPCOMSH data.
+	foreach ( $purchases as $purchase ) {
+		$purchase->billing_product_slug   = $billing_product_data[ $purchase->billing_product_id ] ?? '';
+		$purchase->subscribed_date        = wpcom_datetime_to_iso8601( $purchase->subscribed_date );
+		$purchase->expiry_date            = wpcom_datetime_to_iso8601( $purchase->expiry_date );
+		$purchase->user_allows_auto_renew = ! empty( $purchase->user_allows_auto_renew );
+		// Ensure we remove billing_product_id from the purchase data.
+		unset( $purchase->billing_product_id );
+	}
+
+	return $purchases;
+}
+
+/**
+ * Makes `wpcom_simple_skip_purchase_lookup` skip $blog_id for the rest of this request.
+ *
+ * @param int $blog_id The blog ID to skip.
+ */
+function _wpcom_features_skip_purchase_lookup_for_request( $blog_id ) {
+	$target_blog_id = (int) $blog_id;
+	add_filter(
+		'wpcom_simple_skip_purchase_lookup',
+		function ( $skip, $checked_blog_id ) use ( $target_blog_id ) {
+			if ( is_numeric( $checked_blog_id ) && (int) $checked_blog_id === $target_blog_id ) {
+				return true; // Skip purchases lookup
+			}
+			return $skip;
+		},
+		10,
+		2
+	);
 }
 
 /**
@@ -295,18 +417,7 @@ function _wpcom_features_get_simple_site_purchases( $blog_id ) {
 
 		// It's still not there, return [] as a fallback;
 		// Also let future checks for this blog for the life of this request fail
-		$target_blog_id = $blog_id;
-		add_filter(
-			'wpcom_simple_skip_purchase_lookup',
-			function ( $skip, $checked_blog_id ) use ( $target_blog_id ) {
-				if ( $checked_blog_id === $target_blog_id ) {
-					return true; // Skip purchases lookup
-				}
-				return $skip;
-			},
-			10,
-			2
-		);
+		_wpcom_features_skip_purchase_lookup_for_request( $blog_id );
 		return array();
 	}
 
@@ -314,77 +425,30 @@ function _wpcom_features_get_simple_site_purchases( $blog_id ) {
 	// request from stacking up.
 	wp_cache_set( $lock_key, true, $wp_cache_group, 30 ); // (30 second TTL)
 
-	// Get $purchases with a direct SQL query.
-	// We are intentionally NOT using the Purchases API as this code needs to be runnable
-	// in some contexts where the billing code-base is not available.
-	// See pdqkMK-18D-p2 for more discussion and context.
+	try {
+		/**
+		 * Direct DB fetch this function with no locks or caching.
+		 */
+		$purchases = wpcom_features_get_simple_site_purchases_force_db( $blog_id );
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-	$purchases = $wpdb->get_results(
-		$wpdb->prepare(
-			"
-					SELECT
-					    product.product_slug,
-					    product.product_id,
-					    product.billing_product_id,
-					    product.product_type,
-					    subscription.subscribed_date,
-					    subscription.expiry AS 'expiry_date',
-						subscription.id AS subscription_id,
-					    subscription.auto_renew AS user_allows_auto_renew
-					FROM `$wpdb->store_subscriptions` AS subscription
-					LEFT JOIN `$wpdb->store_products` AS product ON subscription.product_id = product.product_id
-					WHERE
-						subscription.blog_id = %d
-						AND subscription.active = 1
-					ORDER BY subscription.id DESC
-					",
-			$blog_id
-		)
-	);
-
-	static $billing_product_data = array();
-
-	$billing_product_ids          = array_unique( wp_list_pluck( $purchases, 'billing_product_id' ) );
-	$billing_product_ids_to_query = array_diff( $billing_product_ids, array_keys( $billing_product_data ) );
-	if ( ! empty( $billing_product_ids_to_query ) ) {
-		// We need to query the billing_products table via a separate query.
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$billing_products = $wpdb->get_results(
-			"
-					SELECT
-						product_id,
-						product_slug
-					FROM
-						`$wpdb->billing_products`
-					WHERE
-						" . $wpdb->build_IN_condition( 'product_id', $billing_product_ids_to_query, '%d' ) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		);
-
-		foreach ( $billing_products as $billing_product ) {
-			$billing_product_data[ $billing_product->product_id ] = $billing_product->product_slug;
+		// A failed store_subscriptions read returns [] with $wpdb->last_error set; don't cache it as "no purchases".
+		if ( empty( $purchases ) && ! empty( $wpdb->last_error ) ) {
+			_wpcom_features_skip_purchase_lookup_for_request( $blog_id );
+			return array();
 		}
-	}
 
-	// Format the dates to match WPCOMSH data.
-	foreach ( $purchases as $purchase ) {
-		$purchase->billing_product_slug   = $billing_product_data[ $purchase->billing_product_id ] ?? '';
-		$purchase->subscribed_date        = wpcom_datetime_to_iso8601( $purchase->subscribed_date );
-		$purchase->expiry_date            = wpcom_datetime_to_iso8601( $purchase->expiry_date );
-		$purchase->user_allows_auto_renew = ! empty( $purchase->user_allows_auto_renew );
-		// Ensure we remove billing_product_id from the purchase data.
-		unset( $purchase->billing_product_id );
+		/*
+		* Cache the $purchases for 6-8 hours. Otherwise, the cache is invalidated when a purchase is made, using:
+		* add_action( 'subscription_changed', 'clear_wp_cache_site_purchases', 10, 1 );
+		* and
+		* add_action( 'wpcom_site_purchases_cleared', 'clear_wp_cache_site_purchases', 10, 1 );
+		* Found in ./wp-content/mu-plugins/wpcom-features.php
+		*/
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rand_mt_rand
+		wp_cache_set( $wp_cache_key, $purchases, $wp_cache_group, ( 6 * HOUR_IN_SECONDS ) + mt_rand( 1, 2 * 60 * MINUTE_IN_SECONDS ) );
+	} finally {
+		wp_cache_delete( $lock_key, $wp_cache_group ); // Release the lock telling other requests we are building purchases.
 	}
-
-	/*
-	* Cache the $purchases for 6-8 hours. Otherwise, the cache is invalidated when a purchase is made, using:
-	* add_action( 'subscription_changed', 'clear_wp_cache_site_purchases', 10, 1 );
-	* Found in ./wp-content/mu-plugins/wpcom-features.php
-	*/
-	// phpcs:ignore WordPress.WP.AlternativeFunctions.rand_mt_rand
-	wp_cache_set( $wp_cache_key, $purchases, $wp_cache_group, ( 6 * HOUR_IN_SECONDS ) + mt_rand( 1, 2 * 60 * MINUTE_IN_SECONDS ) );
-	wp_cache_delete( $lock_key, $wp_cache_group ); // Release the lock telling other requests we are building purchases.
 
 	return $purchases;
 }

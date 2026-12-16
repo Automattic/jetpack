@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Skip loading the tracker on Simple sites once Google Analytics is turned off, so no "missing the tracking ID" comment is left in the page source.
