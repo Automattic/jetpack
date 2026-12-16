@@ -60,7 +60,7 @@ export default function McpUpsell() {
 					) }
 				</p>
 				<p className="jetpack-ai-mcp__upsell-callout-description">
-					{ __( 'Upgrade your plan to give external AI agents access to your site.', 'jetpack' ) }
+					{ __( 'Upgrade your plan to give AI agents access to your site.', 'jetpack' ) }
 				</p>
 				<Button variant="primary" href={ upgradeUrl } onClick={ onClickUpgrade }>
 					{ __( 'Upgrade plan', 'jetpack' ) }

@@ -95,13 +95,16 @@ const VIEW_TITLES = {
 	mcp: __( 'MCP and Connectors', 'jetpack' ),
 	'mcp/read': __( 'Read', 'jetpack' ),
 	'mcp/write': __( 'Write', 'jetpack' ),
-	'mcp/setup': __( 'Connect external AI agent', 'jetpack' ),
+	'mcp/setup': __( 'Connect an AI agent', 'jetpack' ),
 };
 
 const SUB_VIEW_DESCRIPTIONS = {
-	'mcp/read': __( 'View your site’s content.', 'jetpack' ),
-	'mcp/write': __( 'Create, update, and manage content on your site.', 'jetpack' ),
-	'mcp/setup': __( 'Get instructions for connecting your external AI assistant.', 'jetpack' ),
+	'mcp/read': __( 'View this site’s content.', 'jetpack' ),
+	'mcp/write': __( 'Create, update, and manage content on this site.', 'jetpack' ),
+	'mcp/setup': __(
+		'Add WordPress.com to your agent, then sign in to approve the connection.',
+		'jetpack'
+	),
 };
 
 /**
@@ -300,7 +303,7 @@ export default function App() {
 				// Errors must not auto-vanish before they're read. The fixed id
 				// makes the store replace the previous outcome for this surface,
 				// so retries never show stale results alongside fresh ones.
-				createErrorNotice( __( 'Failed to save MCP settings. Please try again.', 'jetpack' ), {
+				createErrorNotice( __( 'Failed to save permissions. Please try again.', 'jetpack' ), {
 					type: 'snackbar',
 					id: 'jetpack-mcp-save-status',
 					explicitDismiss: true,
@@ -477,7 +480,7 @@ export default function App() {
 							<Notice.Root intent="warning">
 								<Notice.Description>
 									{ __(
-										'This site is not connected to WordPress.com. Please connect Jetpack to manage MCP settings.',
+										'This site is not connected to WordPress.com. Please connect Jetpack to manage AI agent access.',
 										'jetpack'
 									) }
 								</Notice.Description>

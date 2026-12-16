@@ -24,7 +24,10 @@ const renderHub = ( { siteLevelEnabled = true, activityLogFiltered = false } = {
 	);
 
 const COLUMNS = [
-	[ 'Enable MCP', 'Give your AI agent access to the site and control what it can read and write.' ],
+	[
+		'Allow access',
+		'Give your AI agent access to the site and control what it can read and write.',
+	],
 	[ 'Connect agent', 'Connect your agent of choice: Claude, ChatGPT, and others.' ],
 	[ 'Manage via chat', 'Create content, get reports, and manage your site from the conversation.' ],
 ];
@@ -54,14 +57,14 @@ describe( 'McpHub how-it-works card', () => {
 		renderHub( { siteLevelEnabled: false } );
 
 		expect( screen.getByRole( 'region', { name: 'How it works' } ) ).toBeInTheDocument();
-		expect( screen.getByRole( 'checkbox', { name: 'Enable MCP access' } ) ).not.toBeChecked();
+		expect( screen.getByRole( 'checkbox', { name: 'Allow access' } ) ).not.toBeChecked();
 	} );
 
 	test( 'sits before the access card in DOM order', () => {
 		renderHub();
 
 		const region = screen.getByRole( 'region', { name: 'How it works' } );
-		const accessHeading = screen.getByRole( 'heading', { name: 'External AI agent access' } );
+		const accessHeading = screen.getByRole( 'heading', { name: 'Permissions' } );
 		expect( region.compareDocumentPosition( accessHeading ) ).toBe(
 			Node.DOCUMENT_POSITION_FOLLOWING
 		);

@@ -11,7 +11,7 @@ const STEPS = [
 	{
 		key: 'enable',
 		icon: check,
-		title: __( 'Enable MCP', 'jetpack' ),
+		title: __( 'Allow access', 'jetpack' ),
 		description: __(
 			'Give your AI agent access to the site and control what it can read and write.',
 			'jetpack'

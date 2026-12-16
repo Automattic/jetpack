@@ -128,7 +128,7 @@ export function useMcpSettings( { skip = false } = {} ) {
 			} )
 			.catch( err => {
 				if ( ! cancelled ) {
-					setError( err?.message ?? __( 'Failed to load MCP settings.', 'jetpack' ) );
+					setError( err?.message ?? __( 'Failed to load permissions.', 'jetpack' ) );
 				}
 			} )
 			.finally( () => {
@@ -178,7 +178,7 @@ export function useMcpSettings( { skip = false } = {} ) {
 					setError( null );
 				} )
 				.catch( err => {
-					setError( err?.message ?? __( 'Failed to save MCP settings.', 'jetpack' ) );
+					setError( err?.message ?? __( 'Failed to save permissions.', 'jetpack' ) );
 					throw err;
 				} )
 				.finally( () => {

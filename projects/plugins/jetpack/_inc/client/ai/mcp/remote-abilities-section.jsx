@@ -179,7 +179,7 @@ export default function RemoteAbilitiesSection( {
 				</Text>
 				<Text variant="body-sm" className="jetpack-ai-mcp__muted">
 					{ __(
-						'Choose which abilities this site’s plugins publish to external AI agents.',
+						'Choose which abilities this site’s plugins share with connected agents.',
 						'jetpack'
 					) }
 				</Text>

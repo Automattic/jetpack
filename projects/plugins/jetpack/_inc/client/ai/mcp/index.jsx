@@ -132,7 +132,7 @@ function SummaryRow( { icon, title, badge, onClick } ) {
 }
 
 /**
- * A card row for the "Connect external AI agent" action — shows title + description.
+ * A card row for the "Connect an AI agent" action — shows title + description.
  *
  * @param {object}   props             - Component props.
  * @param {string}   props.title       - Row title.
@@ -290,18 +290,18 @@ export default function McpHub( {
 			<McpHowItWorks />
 			<Card.Root className="jetpack-ai-mcp__access-card">
 				<Card.Header>
-					<Card.Title render={ <h2 /> }>{ __( 'External AI agent access', 'jetpack' ) }</Card.Title>
+					<Card.Title render={ <h2 /> }>{ __( 'Permissions', 'jetpack' ) }</Card.Title>
 				</Card.Header>
 				<Card.Content>
 					<Stack direction="column" gap="md">
 						<Text variant="muted">
-							{ __( 'Allow external AI agents to access this site via MCP.', 'jetpack' ) }
+							{ __( 'Control how connected agents interact with this site.', 'jetpack' ) }
 						</Text>
 						<ToggleControl
 							__nextHasNoMarginBottom
 							checked={ isMcpEnabled }
 							disabled={ savingToolIds.has( '__site_level__' ) }
-							label={ __( 'Enable MCP access', 'jetpack' ) }
+							label={ __( 'Allow access', 'jetpack' ) }
 							onChange={ handleMcpToggle }
 						/>
 					</Stack>
@@ -327,9 +327,9 @@ export default function McpHub( {
 			{ isMcpEnabled && (
 				<Card.Root className="jetpack-ai-mcp__action-card">
 					<ConnectRow
-						title={ __( 'Connect external AI agent', 'jetpack' ) }
+						title={ __( 'Connect an AI agent', 'jetpack' ) }
 						description={ __(
-							'Get instructions for connecting your external AI agent.',
+							'Add WordPress.com to your agent, then sign in to approve the connection.',
 							'jetpack'
 						) }
 						onClick={ navigateToSetup }

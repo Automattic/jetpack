@@ -542,7 +542,7 @@ describe( 'AI admin page (main.jsx)', () => {
 			render( <App /> );
 
 			await expect(
-				screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
+				screen.findByRole( 'checkbox', { name: 'Allow access' } )
 			).resolves.toBeInTheDocument();
 			expect( screen.queryByText( MASTER_OFF_TITLE, IGNORE_A11Y ) ).not.toBeInTheDocument();
 			expect(
@@ -557,7 +557,7 @@ describe( 'AI admin page (main.jsx)', () => {
 
 			render( <App /> );
 
-			const mcpToggle = await screen.findByRole( 'checkbox', { name: 'Enable MCP access' } );
+			const mcpToggle = await screen.findByRole( 'checkbox', { name: 'Allow access' } );
 			expect( mcpToggle ).toBeChecked();
 			expect( mcpToggle ).toBeEnabled();
 			expect( screen.queryByText( MASTER_OFF_TITLE, IGNORE_A11Y ) ).not.toBeInTheDocument();
@@ -982,7 +982,7 @@ describe( 'AI admin page (main.jsx)', () => {
 				'admin.php?page=my-jetpack#/connection'
 			);
 			expect(
-				screen.queryByText( 'Upgrade your plan to give external AI agents access to your site.' )
+				screen.queryByText( 'Upgrade your plan to give AI agents access to your site.' )
 			).not.toBeInTheDocument();
 			expect( screen.queryByText( UPSELL_CTA ) ).not.toBeInTheDocument();
 			// The settings fetch is skipped: without a user token it can only fail.
@@ -1021,10 +1021,8 @@ describe( 'AI admin page (main.jsx)', () => {
 				screen.findByText( CONNECT_CARD_TEXT, IGNORE_A11Y )
 			).resolves.toBeInTheDocument();
 			// The skipped fetch keeps hasMcpAccess null, so the hub cannot render.
-			expect(
-				screen.queryByText( 'External AI agent access', IGNORE_A11Y )
-			).not.toBeInTheDocument();
-			expect( screen.queryByLabelText( 'Enable MCP access' ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( 'Permissions', IGNORE_A11Y ) ).not.toBeInTheDocument();
+			expect( screen.queryByLabelText( 'Allow access' ) ).not.toBeInTheDocument();
 		} );
 
 		test( 'unlinked user: no settings request escapes and no error notice appears', async () => {
@@ -1090,7 +1088,7 @@ describe( 'AI admin page (main.jsx)', () => {
 
 			await expect(
 				screen.findByText(
-					'This site is not connected to WordPress.com. Please connect Jetpack to manage MCP settings.',
+					'This site is not connected to WordPress.com. Please connect Jetpack to manage AI agent access.',
 					IGNORE_A11Y
 				)
 			).resolves.toBeInTheDocument();
@@ -1202,7 +1200,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		// not-connected notice is the view's settled state.
 		await expect(
 			screen.findByText(
-				'This site is not connected to WordPress.com. Please connect Jetpack to manage MCP settings.',
+				'This site is not connected to WordPress.com. Please connect Jetpack to manage AI agent access.',
 				IGNORE_A11Y
 			)
 		).resolves.toBeInTheDocument();
@@ -1224,7 +1222,7 @@ describe( 'AI admin page (main.jsx)', () => {
 
 		await expect(
 			screen.findByText(
-				'This site is not connected to WordPress.com. Please connect Jetpack to manage MCP settings.',
+				'This site is not connected to WordPress.com. Please connect Jetpack to manage AI agent access.',
 				IGNORE_A11Y
 			)
 		).resolves.toBeInTheDocument();
@@ -1283,7 +1281,7 @@ describe( 'AI admin page (main.jsx)', () => {
 			window.dispatchEvent( new Event( 'hashchange' ) );
 		} );
 		await expect(
-			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
+			screen.findByRole( 'checkbox', { name: 'Allow access' } )
 		).resolves.toBeInTheDocument();
 		expect( screen.queryByRole( 'link', { name: /Activity log/ } ) ).not.toBeInTheDocument();
 	} );
@@ -1297,7 +1295,7 @@ describe( 'AI admin page (main.jsx)', () => {
 
 		// The MCP hub settles — with its activity log row, exactly as today.
 		await expect(
-			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
+			screen.findByRole( 'checkbox', { name: 'Allow access' } )
 		).resolves.toBeInTheDocument();
 		expect( screen.getAllByRole( 'link', { name: /Activity log/ } ) ).toHaveLength( 1 );
 		// No Overview UI leaks through the gate.
@@ -1356,7 +1354,7 @@ describe( 'AI admin page (main.jsx)', () => {
 
 		// Settle on the hub (the site-level toggle is its stable anchor).
 		await expect(
-			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
+			screen.findByRole( 'checkbox', { name: 'Allow access' } )
 		).resolves.toBeInTheDocument();
 		expect( screen.queryByRole( 'link', { name: /Activity log/ } ) ).not.toBeInTheDocument();
 	} );
