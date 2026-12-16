@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+VideoPress library: add Cancel for uploads that are queued or still sending. A cancelled upload stops and leaves the library.

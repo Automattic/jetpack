@@ -1,7 +1,22 @@
-import { ProductPrice } from '@automattic/jetpack-components';
 import { __, sprintf } from '@wordpress/i18n';
+import ProductPrice from '../product-price/index.tsx';
 
-const isFirstMonth = offer => offer?.intervalUnit === 'month' && offer.intervalCount === 1;
+type ComparisonPricing = {
+	fullPrice: number;
+	discountPrice?: number;
+	productTerm: string;
+	currencyCode: string;
+	fullPricePerMonth: number;
+	discountPricePerMonth?: number;
+	introductoryOffer?: {
+		reason?: string;
+		intervalUnit?: string;
+		intervalCount?: number;
+	} | null;
+};
+
+const isFirstMonth = ( offer: ComparisonPricing[ 'introductoryOffer' ] ) =>
+	offer?.intervalUnit === 'month' && offer.intervalCount === 1;
 
 /**
  * Describe the selected billing interval.
@@ -9,22 +24,27 @@ const isFirstMonth = offer => offer?.intervalUnit === 'month' && offer.intervalC
  * @param {object} pricing - Catalog pricing for the selected term.
  * @return {string} Billing description.
  */
-export function getPriceDescription( pricing ) {
+export function getPriceDescription( pricing: ComparisonPricing ) {
 	const { introductoryOffer, productTerm, fullPricePerMonth } = pricing;
 	if ( ! introductoryOffer?.reason && isFirstMonth( introductoryOffer ) ) {
 		return sprintf(
 			// translators: %s is the monthly price for a product
-			__( 'trial for the first month, then $%s /month, billed yearly', 'jetpack-my-jetpack' ),
-			fullPricePerMonth
+			__( 'trial for the first month, then $%s /month, billed yearly', 'jetpack-components' ),
+			String( fullPricePerMonth )
 		);
 	}
 	if ( productTerm === 'two years' ) {
-		return __( '/month, paid every two years', 'jetpack-my-jetpack' );
+		return __( '/month, paid every two years', 'jetpack-components' );
 	}
 	if ( productTerm === 'year' ) {
-		return __( '/month, paid yearly', 'jetpack-my-jetpack' );
+		return __( '/month, paid yearly', 'jetpack-components' );
 	}
-	return __( '/month', 'jetpack-my-jetpack', /* dummy arg to avoid bad minification */ 0 );
+	return __(
+		'/month',
+		'jetpack-components',
+		// @ts-expect-error Keep the minifier from combining distinct translation calls.
+		/* dummy arg to avoid bad minification */ 0
+	);
 }
 
 /**
@@ -34,7 +54,7 @@ export function getPriceDescription( pricing ) {
  * @param {object} props.pricing - Catalog pricing for the selected term.
  * @return {object} Price and billing description.
  */
-export default function ComparisonPrice( { pricing } ) {
+export function ComparisonPrice( { pricing }: { pricing: ComparisonPricing } ) {
 	const {
 		fullPrice,
 		discountPrice,
@@ -54,7 +74,7 @@ export default function ComparisonPrice( { pricing } ) {
 			( introductoryOffer.intervalUnit === 'year' && introductoryOffer.intervalCount === 1 ) ||
 			( introductoryOffer.intervalUnit === 'month' && introductoryOffer.intervalCount === 12 ) );
 	const discountPercentage =
-		annualOffer && price < fullPricePerMonth && fullPrice > discountPrice && discountPrice != null
+		annualOffer && price < fullPricePerMonth && discountPrice != null && fullPrice > discountPrice
 			? Math.round( ( ( fullPrice - discountPrice ) / fullPrice ) * 100 )
 			: 0;
 

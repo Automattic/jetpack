@@ -1,7 +1,12 @@
 /* eslint-disable testing-library/prefer-user-event -- user-event is not a dependency of this package. */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
-import { DEFAULT_RULES, type TermRule } from '../src/settings/sections/placement-rules';
+import {
+	DEFAULT_RULES,
+	type RulesPlacement,
+	type SubscribeFormRules,
+	type TermRule,
+} from '../src/settings/sections/placement-rules';
 import PlacementRulesDialog from '../src/settings/sections/placement-rules-dialog';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -12,8 +17,71 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 } ) );
 
 describe( 'PlacementRulesDialog', () => {
+	const name = 'Also show on your homepage, pages and archives';
+	const include = { taxonomy: 'post_tag', mode: 'include' as const, ids: [ 3 ] };
+	const renderRules = (
+		rules: SubscribeFormRules,
+		placement: RulesPlacement = 'floating_button',
+		readOnly = false
+	) => {
+		const onSave = jest.fn();
+		const { unmount } = render(
+			<PlacementRulesDialog
+				placement={ placement }
+				rules={ rules }
+				taxonomies={ [] }
+				onSave={ onSave }
+				onClose={ jest.fn() }
+				readOnly={ readOnly }
+			/>
+		);
+		return { onSave, unmount };
+	};
+
 	afterEach( () => {
 		jest.restoreAllMocks();
+	} );
+
+	it.each( [
+		[ 'floating_button', { terms: [ { ...include, ids: [] } ] } ],
+		[ 'floating_button', { terms: [ { ...include, mode: 'exclude' } ] } ],
+		[ 'modal', { ...DEFAULT_RULES.modal, terms: [ include ] } ],
+	] satisfies [ RulesPlacement, SubscribeFormRules ][] )(
+		'omits the other pages option for %s with %j',
+		async ( placement, rules ) => {
+			const { onSave } = renderRules( rules, placement );
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Save rules' } ) );
+			expect( screen.queryByRole( 'checkbox', { name } ) ).not.toBeInTheDocument();
+			expect( onSave ).toHaveBeenCalledWith( rules );
+		}
+	);
+
+	it.each( [
+		[ {}, true ],
+		[ { show_on_other_pages: true }, false ],
+	] as const )(
+		'saves and restores the other pages choice starting from %j',
+		async ( saved, next ) => {
+			const terms = [ include ];
+			const { onSave, unmount } = renderRules( { terms, ...saved } );
+			fireEvent.click( await screen.findByRole( 'checkbox', { name, checked: ! next } ) );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Save rules' } ) );
+			expect( onSave ).toHaveBeenCalledWith( { terms, show_on_other_pages: next } );
+
+			unmount();
+			renderRules( onSave.mock.calls[ 0 ][ 0 ] );
+			await expect(
+				screen.findByRole( 'checkbox', { name, checked: next } )
+			).resolves.toBeInTheDocument();
+		}
+	);
+
+	it( 'shows the saved choice disabled in the read-only dialog', async () => {
+		renderRules( { terms: [ include ], show_on_other_pages: true }, 'floating_button', true );
+		await expect(
+			screen.findByRole( 'checkbox', { name, checked: true } )
+		).resolves.toHaveAttribute( 'aria-disabled', 'true' );
+		expect( screen.queryByRole( 'button', { name: 'Save rules' } ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [
@@ -25,16 +93,7 @@ describe( 'PlacementRulesDialog', () => {
 	] as const )( 'opens Plans from %s with site data %j', async ( placement, site, expected ) => {
 		mockGetSiteData.mockReturnValue( site );
 		const open = jest.spyOn( window, 'open' ).mockReturnValue( null );
-		render(
-			<PlacementRulesDialog
-				placement={ placement }
-				rules={ DEFAULT_RULES[ placement ] }
-				taxonomies={ [] }
-				onSave={ jest.fn() }
-				onClose={ jest.fn() }
-				readOnly
-			/>
-		);
+		renderRules( DEFAULT_RULES[ placement ], placement, true );
 
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Upgrade to Business' } ) );
 		expect( open ).toHaveBeenCalledWith( `https://wordpress.com/plans/${ expected }`, '_blank' );
@@ -98,7 +157,9 @@ describe( 'Where it shows', () => {
 			await selectMode( 'All tags' );
 			expect( picker() ).toBeDisabled();
 			fireEvent.click( save() );
-			expect( onSave ).toHaveBeenCalledWith( DEFAULT_RULES[ placement ] );
+			expect( onSave ).toHaveBeenCalledWith(
+				placement === 'modal' ? DEFAULT_RULES.modal : { terms: [] }
+			);
 			unmount();
 
 			renderRules( placement, onSave.mock.calls[ 0 ][ 0 ].terms );
@@ -125,6 +186,7 @@ describe( 'Where it shows', () => {
 		fireEvent.click( save() );
 		expect( onSave ).toHaveBeenCalledWith( {
 			terms: [ { ...saved, mode: label.toLowerCase(), ids: [ 5 ] } ],
+			...( label === 'Include' && { show_on_other_pages: true } ),
 		} );
 	} );
 
@@ -145,7 +207,10 @@ describe( 'Where it shows', () => {
 		await expect( screen.findByText( 'Deleted (#9)' ) ).resolves.toBeInTheDocument();
 		await waitForSave();
 		fireEvent.click( save() );
-		expect( onSave ).toHaveBeenCalledWith( { terms: [ { ...saved, ids: [ 5 ] } ] } );
+		expect( onSave ).toHaveBeenCalledWith( {
+			terms: [ { ...saved, ids: [ 5 ] } ],
+			show_on_other_pages: false,
+		} );
 	} );
 
 	it( 'preserves saved tags and hidden rules on lookup failure and retries on reopen', async () => {

@@ -596,7 +596,7 @@ class Main_Features {
 				'off_pages'        => array( 'jetpack-videopress' ),
 				'interstitial'     => '/add-videopress',
 				'free_highlights'  => array(
-					__( 'Host one video', 'jetpack-my-jetpack' ),
+					__( 'Host 5 videos', 'jetpack-my-jetpack' ),
 					__( 'Ad-free playback up to 4K', 'jetpack-my-jetpack' ),
 					__( 'Match the player to your brand', 'jetpack-my-jetpack' ),
 				),
