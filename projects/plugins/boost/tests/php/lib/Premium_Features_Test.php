@@ -35,6 +35,7 @@ class Premium_Features_Test extends Base_TestCase {
 	private $original_get;
 	private $site_features;
 	private $site_feature_lookups;
+	private $option_reads;
 
 	protected function set_up() {
 		parent::set_up();
@@ -44,6 +45,7 @@ class Premium_Features_Test extends Base_TestCase {
 		$this->api_response         = array();
 		$this->site_features        = null;
 		$this->site_feature_lookups = 0;
+		$this->option_reads         = array();
 		if ( ! defined( 'DAY_IN_SECONDS' ) ) {
 			define( 'DAY_IN_SECONDS', 86400 );
 		}
@@ -70,6 +72,7 @@ class Premium_Features_Test extends Base_TestCase {
 		Functions\when( 'get_current_blog_id' )->justReturn( 1 );
 		Functions\when( 'get_option' )->alias(
 			function ( $name, $fallback = false ) {
+				$this->option_reads[] = $name;
 				return $this->options[ $name ] ?? $fallback;
 			}
 		);
@@ -439,6 +442,7 @@ class Premium_Features_Test extends Base_TestCase {
 		$same   = array( 'active' => array( 'akismet', Premium_Features::CLOUD_CSS, 'image-size-analysis' ) );
 		return array(
 			'same plan'            => array( $cached, $same, true, 0 ),
+			"same plan, priority support only in Boost's list" => array( array_merge( $cached, array( Premium_Features::PRIORITY_SUPPORT ) ), $same, true, 0 ),
 			'plan upgraded'        => array( $cached, array( 'active' => array( Premium_Features::CLOUD_CSS, Premium_Features::PERFORMANCE_HISTORY, 'image-size-analysis' ) ), true, 1 ),
 			'plan downgraded'      => array( $cached, array( 'active' => array( 'image-size-analysis' ) ), true, 1 ),
 			'site features failed' => array( $cached, null, true, 1 ),
@@ -483,6 +487,16 @@ class Premium_Features_Test extends Base_TestCase {
 		}
 
 		$this->assertSame( $available, Critical_CSS::is_available() );
+	}
+
+	public function test_critical_css_availability_skips_baseline_when_cloud_css_choice_is_saved() {
+		Transient::set( Premium_Features::TRANSIENT_KEY, array( Premium_Features::CLOUD_CSS ), 3600 );
+		$this->options[ Premium_Features::CLOUD_CSS_BASELINE_OPTION ] = 'free';
+		$this->options[ Status::get_option_name( 'cloud_css' ) ]      = false;
+
+		Critical_CSS::is_available();
+
+		$this->assertNotContains( Premium_Features::CLOUD_CSS_BASELINE_OPTION, $this->option_reads );
 	}
 
 	public static function provide_critical_css_availability() {

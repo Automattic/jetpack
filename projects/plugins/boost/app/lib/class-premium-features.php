@@ -186,7 +186,7 @@ class Premium_Features {
 	}
 
 	/**
-	 * Compare the cached features with the site features My Jetpack fetches.
+	 * Compare the cached features, except priority support, with the site features My Jetpack fetches.
 	 *
 	 * @return bool|null True when they match, false when they differ, null when there is no cache, no connection or no answer from My Jetpack.
 	 */
@@ -201,7 +201,9 @@ class Premium_Features {
 			return null;
 		}
 
-		foreach ( array_unique( array_merge( self::ALL_FEATURES, $cached ) ) as $feature ) {
+		// My Jetpack's site features do not list priority support, so a plan that includes it would never match and would refetch on each check.
+		$compared = array_diff( array_unique( array_merge( self::ALL_FEATURES, $cached ) ), array( self::PRIORITY_SUPPORT ) );
+		foreach ( $compared as $feature ) {
 			if ( in_array( $feature, $cached, true ) !== in_array( $feature, $site_features['active'], true ) ) {
 				return false;
 			}
