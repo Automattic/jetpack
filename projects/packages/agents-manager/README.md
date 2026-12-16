@@ -38,7 +38,7 @@ Retrieves the current agents manager state from user preferences.
 }
 ```
 
-`agents-manager-webmcp-disabled` is `true` when the user turned off the site tools for AI agents in their WordPress.com preferences. It's read-only here. A failed request returns an error, not these defaults.
+`agents-manager-webmcp-disabled` is `true` when the user turned off the site tools for AI agents in their WordPress.com preferences. It's read-only here. A failed request returns an error, not the default state.
 
 #### POST `/wp-json/agents-manager/open-state`
 

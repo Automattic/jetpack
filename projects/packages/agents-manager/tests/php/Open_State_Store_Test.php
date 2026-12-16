@@ -50,6 +50,7 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	 */
 	public function tear_down() {
 		delete_transient( 'agents_manager_open_state_' . $this->user_id );
+		remove_all_filters( 'pre_http_request' );
 		wp_set_current_user( 0 );
 		Cache::clear();
 		Constants::clear_constants();
@@ -84,20 +85,6 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Invoke the private decode_response() method.
-	 *
-	 * @param array|\WP_Error $body The wpcom response.
-	 * @return array|\WP_Error The decoded state, or WP_Error.
-	 */
-	private function decode_response( $body ) {
-		$method = new \ReflectionMethod( Open_State_Store::class, 'decode_response' );
-		if ( PHP_VERSION_ID < 80500 ) {
-			$method->setAccessible( true );
-		}
-		return $method->invoke( null, $body );
-	}
-
-	/**
 	 * Mock a user connection by seeding the connection tokens.
 	 *
 	 * @param int $user_id User ID.
@@ -105,6 +92,7 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	private function connect_user( int $user_id ) {
 		\Jetpack_Options::update_option( 'user_tokens', array( $user_id => 'test.token.' . $user_id ) );
 		\Jetpack_Options::update_option( 'id', 12345 );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
 	}
 
 	/**
@@ -117,16 +105,23 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Tests that decode_response() turns a failed or malformed wpcom response into an error, so it
-	 * never reads as the default state.
+	 * Tests that fetch() and update() return a failed or malformed wpcom response as an error, so it
+	 * never reads as the default state, and keep the cached state.
 	 *
-	 * @dataProvider data_failed_responses
+	 * @dataProvider provide_failed_responses
 	 *
-	 * @param array|\WP_Error $body The wpcom response.
+	 * @param array|\WP_Error $response The wpcom response.
 	 */
-	#[DataProvider( 'data_failed_responses' )]
-	public function test_decode_response_returns_an_error_for_a_failed_response( $body ) {
-		$this->assertInstanceOf( \WP_Error::class, $this->decode_response( $body ) );
+	#[DataProvider( 'provide_failed_responses' )]
+	public function test_a_failed_response_returns_an_error( $response ) {
+		wp_set_current_user( $this->user_id );
+		$this->connect_user( $this->user_id );
+		$this->cache( array( 'agents_manager_open' => true ) );
+		add_filter( 'pre_http_request', fn() => $response );
+
+		$this->assertInstanceOf( \WP_Error::class, Open_State_Store::fetch() );
+		$this->assertInstanceOf( \WP_Error::class, Open_State_Store::update( array( 'agents_manager_open' => false ) ) );
+		$this->assertTrue( Open_State_Store::get_cached()['agents_manager_open'] );
 	}
 
 	/**
@@ -134,7 +129,7 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	 *
 	 * @return array[]
 	 */
-	public static function data_failed_responses() {
+	public static function provide_failed_responses() {
 		return array(
 			'request error' => array( new \WP_Error( 'http_request_failed' ) ),
 			'HTTP error'    => array(
@@ -153,18 +148,21 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Tests that decode_response() returns the decoded state of a successful response.
+	 * Tests that fetch() returns and caches the state from a successful response.
 	 */
-	public function test_decode_response_returns_the_state() {
-		$this->assertSame(
-			array( 'agents_manager_open' => true ),
-			$this->decode_response(
-				array(
-					'response' => array( 'code' => 200 ),
-					'body'     => '{"agents_manager_open":true}',
-				)
+	public function test_fetch_returns_and_caches_the_state() {
+		wp_set_current_user( $this->user_id );
+		$this->connect_user( $this->user_id );
+		add_filter(
+			'pre_http_request',
+			fn() => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => '{"agents_manager_open":true}',
 			)
 		);
+
+		$this->assertTrue( Open_State_Store::fetch()['agents_manager_open'] );
+		$this->assertTrue( Open_State_Store::get_cached()['agents_manager_open'] );
 	}
 
 	/**
