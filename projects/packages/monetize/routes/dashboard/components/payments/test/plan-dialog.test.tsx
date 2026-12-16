@@ -19,7 +19,7 @@ const TIER: Plan = {
 	annual: product( { id: 2, type: 'tier', interval: '1 year', price: 50, tier: 1 } ),
 };
 
-const openDialog = ( plan: Plan | null, startAsTier = false ) => {
+const openDialog = ( plan: Plan | null, startAsTier?: boolean ) => {
 	const onClose = jest.fn();
 	render(
 		<QueryClientProvider client={ new QueryClient() }>
@@ -89,6 +89,22 @@ describe( 'PlanDialog', () => {
 		expect( amount ).toHaveValue( null );
 		expect( screen.getByText( 'Enter a price of at least $0.50.' ) ).toBeVisible();
 	} );
+
+	it.each< [ string, Plan | null ] >( [
+		[ 'adding a plan without startAsTier', null ],
+		[ 'editing a non-tier plan without hasNewsletterTier', { product: product( { id: 3 } ) } ],
+	] )(
+		'explains which plans unlock paid posts when optional props are omitted (%s)',
+		( _case, plan ) => {
+			openDialog( plan );
+
+			const tierSwitch = screen.getByRole( 'switch', { name: 'Paid newsletter tier' } );
+			expect( tierSwitch ).not.toBeChecked();
+			expect( tierSwitch ).toHaveAccessibleDescription(
+				'Only paid newsletter tiers unlock full posts.'
+			);
+		}
+	);
 
 	it.each( [
 		[ 'new payment plan', null, false, false, false ],
