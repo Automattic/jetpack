@@ -65,6 +65,7 @@ class Jetpack_Reader_Chat_Test extends WP_UnitTestCase {
 		remove_all_filters( 'jetpack_reader_chat_enqueue_enabled' );
 		remove_all_filters( 'jetpack_reader_chat_has_ai_features' );
 		remove_all_filters( 'jetpack_site_chat_query_filter' );
+		remove_all_filters( 'jetpack_site_chat_display_config' );
 		delete_option( 'reader_chat_query_filter' );
 		remove_all_filters( 'jetpack_reader_chat_has_search_plan_access' );
 		remove_all_filters( 'jetpack_reader_chat_load_strategy' );
@@ -876,6 +877,41 @@ class Jetpack_Reader_Chat_Test extends WP_UnitTestCase {
 
 		remove_filter( 'locale', $set_site_locale );
 		$this->assertSame( 'nl_NL', $config['locale'] );
+	}
+
+	/**
+	 * Test that only the supported display override reaches the config.
+	 */
+	public function test_config_display_contains_filtered_heading() {
+		add_filter(
+			'jetpack_site_chat_display_config',
+			function () {
+				return array(
+					'emptyViewHeading' => 'Ask me anything about this site.',
+					'unsupported'      => 'value',
+				);
+			}
+		);
+
+		$config = $this->get_enqueued_config();
+
+		$this->assertSame( array( 'emptyViewHeading' => 'Ask me anything about this site.' ), $config['display'] ?? null );
+	}
+
+	/**
+	 * Test that an invalid heading leaves display out of the config.
+	 */
+	public function test_config_has_no_display_when_heading_is_invalid() {
+		add_filter(
+			'jetpack_site_chat_display_config',
+			function () {
+				return array( 'emptyViewHeading' => array( 'Not a string' ) );
+			}
+		);
+
+		$config = $this->get_enqueued_config();
+
+		$this->assertArrayNotHasKey( 'display', $config );
 	}
 
 	/**

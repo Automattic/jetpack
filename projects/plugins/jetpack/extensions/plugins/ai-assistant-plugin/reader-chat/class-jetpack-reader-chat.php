@@ -404,13 +404,19 @@ JS;
 		}
 
 		/**
-		 * Filter display/copy overrides for the public Reader Chat frontend.
+		 * Filter the display overrides for the public Site Chat frontend.
 		 *
-		 * Scoped to cosmetic fields only such as emptyViewHeading.
+		 * Only `emptyViewHeading` is supported: the plain-text heading of the empty chat.
 		 *
-		 * @param array $display Display overrides (e.g. emptyViewHeading).
+		 * @since $$next-version$$
+		 *
+		 * @param array $display Display overrides. Default empty.
 		 */
-		$config['display'] = apply_filters( 'jetpack_reader_chat_display_config', array() );
+		$display = apply_filters( 'jetpack_site_chat_display_config', array() );
+		$heading = is_array( $display ) ? sanitize_text_field( $display['emptyViewHeading'] ?? '' ) : '';
+		if ( '' !== $heading ) {
+			$config['display'] = array( 'emptyViewHeading' => $heading );
+		}
 
 		return $config;
 	}

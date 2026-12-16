@@ -1,4 +1,4 @@
 Significance: minor
 Type: enhancement
 
-Site Chat: Add the jetpack_reader_chat_display_config filter so sites can customize the chat heading.
+Site Chat: Add the jetpack_site_chat_display_config filter so sites can customize the chat heading.
