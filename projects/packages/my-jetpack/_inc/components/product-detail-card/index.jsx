@@ -360,10 +360,7 @@ const ProductDetailCard = ( {
 							{ sprintf(
 								/* translators: %s: the total price charged for the billing term. */
 								__( '%s billed per term', 'jetpack-my-jetpack' ),
-								formatCurrency(
-									offPrice == null ? selectedPricing.fullPrice : selectedPricing.discountPrice,
-									currencyCode
-								)
+								formatCurrency( display.termPrice, currencyCode )
 							) }
 						</p>
 					) }

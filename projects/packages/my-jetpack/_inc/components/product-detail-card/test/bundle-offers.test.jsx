@@ -276,3 +276,25 @@ it.each( [
 		expect( screen.queryByText( /billed per term/ ) ).not.toBeInTheDocument();
 	}
 );
+
+it.each( [
+	[ '60', '$60.00' ],
+	[ 119.99, '$119.99' ],
+] )( 'bills the exact introductory year price of %p', ( discountPrice, expected ) => {
+	const term = {
+		available: true,
+		wpcom_product_slug: 'jetpack_pro_yearly',
+		product_term: 'year',
+		currency_code: 'USD',
+		full_price: '120',
+		discount_price: discountPrice,
+		introductory_offer: { interval_unit: 'year', interval_count: 1 },
+	};
+	const { pricingForUi } = prepareProductData( {
+		pricing_for_ui: { ...term, terms: [ term ] },
+	} );
+	useProduct.mockReturnValue( { detail: { ...detail, pricingForUi } } );
+	render( <ProductDetailCard slug="pro" onClick={ onClick } /> );
+	expect( screen.getByText( expected + ' billed per term' ) ).toBeInTheDocument();
+	expect( screen.getByText( '/month for the first year, billed yearly' ) ).toBeInTheDocument();
+} );

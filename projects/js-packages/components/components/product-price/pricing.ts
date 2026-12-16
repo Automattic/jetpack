@@ -66,6 +66,7 @@ export function getProductPrice( pricing: ProductPricing ) {
 	) {
 		return {
 			price,
+			termPrice: fullPrice,
 			offPrice: undefined,
 			discountPercentage: 0,
 			firstYear: false,
@@ -81,20 +82,20 @@ export function getProductPrice( pricing: ProductPricing ) {
 			? pricing.discountPricePerMonth
 			: monthly( discountPrice, offerMonths );
 	const offPrice = price != null && sale != null && sale >= 0 && sale < price ? sale : undefined;
-	const differentSchedule = ! sameTerm && sale != null && sale === price;
-	const introMonths =
-		offer && ( offPrice != null || differentSchedule ) ? offerMonths * ( renewals + 1 ) : 0;
+	// Monthly rounding can hide a discount on the billed total.
+	const discountedTerm =
+		sameTerm && discountPrice != null && discountPrice >= 0 && discountPrice < fullPrice;
+	const termPrice = discountedTerm ? discountPrice : fullPrice;
+	const introductoryRate = sameTerm
+		? discountedTerm
+		: sale != null && sale >= 0 && price != null && sale <= price;
+	const introMonths = offer && introductoryRate ? offerMonths * ( renewals + 1 ) : 0;
 	const firstYear = productTerm === 'year' && ( ! offer || ( sameTerm && introMonths === 12 ) );
 	// A coupon applied to an introductory rate covers only part of the total savings.
-	const discountPercentage =
-		offPrice == null || ! sameTerm
-			? 0
-			: getDiscountPercentage(
-					fullPrice,
-					discountPrice,
-					offer ? undefined : pricing.couponDiscount
-				);
-	return { price, offPrice, discountPercentage, firstYear, introMonths, offerMonths };
+	const discountPercentage = ! discountedTerm
+		? 0
+		: getDiscountPercentage( fullPrice, discountPrice, offer ? undefined : pricing.couponDiscount );
+	return { price, termPrice, offPrice, discountPercentage, firstYear, introMonths, offerMonths };
 }
 
 /**
