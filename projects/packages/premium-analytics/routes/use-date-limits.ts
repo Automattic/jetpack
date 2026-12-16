@@ -15,8 +15,7 @@ import {
 import { useTrackEvent } from '@jetpack-premium-analytics/widgets-toolkit';
 
 /**
- * The date limits a surface declares in its report scope: those of the data policy it declares,
- * else the plan's Stats limits on a section that follows them.
+ * The date limits a surface declares in its report scope.
  *
  * @param surface - A dashboard section, or a report page.
  * @return The limits, and whether the surface may still offer a comparison.
