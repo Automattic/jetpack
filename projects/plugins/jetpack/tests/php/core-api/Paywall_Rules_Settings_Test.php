@@ -112,6 +112,23 @@ class Paywall_Rules_Settings_Test extends Jetpack_REST_TestCase {
 		);
 	}
 
+	public function test_settings_use_one_revision_during_an_overlapping_save() {
+		$rules = $this->conflicting_rules();
+		$reads = array( $rules, array(), array( self::RULE ) );
+		add_filter(
+			'pre_option_' . self::OPTION,
+			static function () use ( &$reads ) {
+				return array_shift( $reads ) ?? array();
+			},
+			1
+		);
+
+		$state = $this->request( 'v4' )[ self::OPTION ];
+		$this->assertSame( $rules, $state['rules'] );
+		$this->assertSame( md5( maybe_serialize( $rules ) ), $state['revision'] );
+		$this->assertSame( array( array( 0, 1 ) ), $state['conflicts'] );
+	}
+
 	/**
 	 * @dataProvider apis
 	 */
@@ -257,11 +274,7 @@ class Paywall_Rules_Settings_Test extends Jetpack_REST_TestCase {
 		$this->assertSame( array(), Jetpack_Memberships_Paywall_Rules::get() );
 	}
 
-	/**
-	 * @dataProvider apis
-	 */
-	#[DataProvider( 'apis' )]
-	public function test_conflict_returns_both_rule_indexes( $api ) {
+	private function conflicting_rules() {
 		self::factory()->post->create();
 		$rules = array();
 		foreach ( array( 'USD', 'EUR' ) as $currency ) {
@@ -271,7 +284,15 @@ class Paywall_Rules_Settings_Test extends Jetpack_REST_TestCase {
 				'tier_id' => $this->create_plan( '1 month', $currency ),
 			);
 		}
-		$error = $this->request( $api, $this->payload( $rules ), 400 );
+		return $rules;
+	}
+
+	/**
+	 * @dataProvider apis
+	 */
+	#[DataProvider( 'apis' )]
+	public function test_conflict_returns_both_rule_indexes( $api ) {
+		$error = $this->request( $api, $this->payload( $this->conflicting_rules() ), 400 );
 		$this->assertSame( 'paywall_rules_currency_conflict', $error['code'] ?? $error['error'] );
 		$this->assertSame( array( 0, 1 ), $error['data']['rules'] );
 		$this->assertSame( array(), Jetpack_Memberships_Paywall_Rules::get() );

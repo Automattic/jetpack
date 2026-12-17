@@ -588,15 +588,8 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		$post_id = $this->create_post( array( 'other' ) );
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
 
-		$events = array();
-		add_action(
-			'jetpack_paywall_access_changed',
-			static function ( $blog_id, $id ) use ( &$events ) {
-				$events[] = array( $blog_id, $id );
-			},
-			10,
-			2
-		);
+		$events = new MockAction();
+		add_action( 'jetpack_paywall_access_changed', array( $events, 'action' ), 10, 2 );
 		$unrelated = 'category' === $taxonomy ? self::factory()->category->create() : $this->terms['free'];
 		$purges    = did_action( 'edge_cache_purge_domain' );
 		wp_add_object_terms( $post_id, array( $unrelated ), $taxonomy );
@@ -610,14 +603,28 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		wp_add_object_terms( $post_id, $terms, $taxonomy );
 		wp_remove_object_terms( $post_id, $terms, $taxonomy );
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
-		$this->assertSame( array_fill( 0, 2, array( get_current_blog_id(), $post_id ) ), $events );
+		$this->assertSame( array_fill( 0, 2, array( get_current_blog_id(), $post_id ) ), $events->get_args() );
 
 		// The term row may already be gone when the relationship removal arrives.
 		do_action( 'deleted_term_relationships', $post_id, array( PHP_INT_MAX ), $taxonomy );
 		$this->assertSame( $purges + 3, did_action( 'edge_cache_purge_domain' ) );
 	}
 
-	public function test_later_term_error_does_not_hide_an_added_restriction() {
+	public static function provide_post_statuses() {
+		return array(
+			'published' => array( 'publish', 1 ),
+			'draft'     => array( 'draft', 0 ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_post_statuses
+	 *
+	 * @param string $status Post status.
+	 * @param int    $purges Expected access change events.
+	 */
+	#[DataProvider( 'provide_post_statuses' )]
+	public function test_later_term_error_does_not_hide_an_added_restriction( $status, $purges ) {
 		$this->set_rules(
 			array(
 				array(
@@ -628,14 +635,14 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 				),
 			)
 		);
-		$post_id = $this->create_post( array( 'other' ) );
+		$post_id = self::factory()->post->create( array( 'post_status' => $status ) );
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
 		$events = did_action( 'jetpack_paywall_access_changed' );
 		add_filter( 'pre_insert_term', static fn() => new WP_Error( 'blocked' ) );
 		$result = wp_add_object_terms( $post_id, array( $this->terms['local'], 'Blocked' ), 'category' );
 		$this->assertWPError( $result );
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
-		$this->assertSame( $events + 1, did_action( 'jetpack_paywall_access_changed' ) );
+		$this->assertSame( $events + $purges, did_action( 'jetpack_paywall_access_changed' ) );
 	}
 
 	public function test_moving_a_category_refreshes_inherited_access() {
@@ -699,7 +706,11 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
 		update_post_meta( $post_id, $manual, true );
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+
+		$events = new MockAction();
+		add_action( 'jetpack_paywall_access_changed', array( $events, 'action' ), 10, 2 );
 		delete_post_meta_by_key( $manual );
+		$this->assertSame( array( array( get_current_blog_id(), 0 ) ), $events->get_args() );
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
 	}
 

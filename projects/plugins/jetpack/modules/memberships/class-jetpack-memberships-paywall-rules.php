@@ -129,7 +129,7 @@ class Jetpack_Memberships_Paywall_Rules {
 	 * @param string $taxonomy Taxonomy slug.
 	 */
 	public static function remember_parent( $term_id, $taxonomy ) {
-		if ( 'category' === $taxonomy && self::is_enabled() && self::term_sets( 'categories' ) ) {
+		if ( 'category' === $taxonomy && self::is_enabled() && self::uses_terms( 'categories' ) ) {
 			self::$parents[ get_current_blog_id() ][ $term_id ] = get_term( $term_id, 'category' )->parent ?? -1;
 		}
 	}
@@ -150,7 +150,7 @@ class Jetpack_Memberships_Paywall_Rules {
 		if ( $parent === $current ) {
 			return;
 		}
-		if ( -1 === $parent || null === $current || self::contains_term( self::term_sets( 'categories' ), array( $parent, $current ) ) ) {
+		if ( -1 === $parent || null === $current || self::uses_terms( 'categories', array( $parent, $current ) ) ) {
 			self::purge();
 		}
 	}
@@ -176,26 +176,17 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
-	 * Collect include and exclude lists for one taxonomy.
+	 * Check include and exclude lists, including descendants.
 	 *
-	 * @param string $key Rule list name.
-	 * @return array[] Sets indexed by term ID.
-	 */
-	private static function term_sets( $key ) {
-		return array_column( array_column( self::expanded(), 'sets' ), $key );
-	}
-
-	/**
-	 * Check whether any changed term occurs in a rule.
-	 *
-	 * @param array[] $sets Sets indexed by term ID.
-	 * @param int[]   $ids  Changed terms.
+	 * @param string     $key Rule list name.
+	 * @param int[]|null $ids Term IDs, or null for any term in the list.
 	 * @return bool
 	 */
-	private static function contains_term( $sets, $ids ) {
-		$changed = array_flip( $ids );
-		foreach ( $sets as $set ) {
-			if ( array_intersect_key( $changed, $set ) ) {
+	private static function uses_terms( $key, $ids = null ) {
+		$changed = null === $ids ? null : array_flip( $ids );
+		foreach ( self::expanded() as $rule ) {
+			$set = $rule['sets'][ $key ] ?? array();
+			if ( $set && ( null === $changed || array_intersect_key( $changed, $set ) ) ) {
 				return true;
 			}
 		}
@@ -215,24 +206,30 @@ class Jetpack_Memberships_Paywall_Rules {
 		if ( null !== $taxonomy && false === $key ) {
 			return;
 		}
+
 		if ( ! $post_id ) {
 			self::flush();
 		} elseif ( class_exists( 'Jetpack_Memberships', false ) ) {
 			Jetpack_Memberships::clear_post_access_cache( $post_id );
 		}
+
 		if ( ! self::is_enabled() || ! self::expanded() ) {
 			return;
 		}
-		if ( false !== $key && $tt_ids ) {
-			$sets = self::term_sets( $key );
-			if ( ! $sets ) {
-				return;
-			}
-			// A later term can fail before wp_set_object_terms() clears these caches.
-			if ( $added ) {
-				wp_cache_delete( $post_id, $taxonomy . '_relationships' );
-				wp_cache_set_terms_last_changed();
-			}
+		$check_terms = false !== $key && $tt_ids;
+		if ( $check_terms && ! self::uses_terms( $key ) ) {
+			return;
+		}
+		// A later term can fail before wp_set_object_terms() clears these caches.
+		if ( $check_terms && $added ) {
+			wp_cache_delete( $post_id, $taxonomy . '_relationships' );
+			wp_cache_set_terms_last_changed();
+		}
+
+		if ( $post_id && ( 'post' !== get_post_type( $post_id ) || 'publish' !== get_post_status( $post_id ) ) ) {
+			return;
+		}
+		if ( $check_terms ) {
 			$ids = get_terms(
 				array(
 					'taxonomy'               => $taxonomy,
@@ -243,13 +240,11 @@ class Jetpack_Memberships_Paywall_Rules {
 					'suppress_filter'        => true,
 				)
 			);
-			if ( is_array( $ids ) && count( $ids ) === count( $tt_ids ) && ! self::contains_term( $sets, $ids ) ) {
+			if ( is_array( $ids ) && count( $ids ) === count( $tt_ids ) && ! self::uses_terms( $key, $ids ) ) {
 				return;
 			}
 		}
-		if ( ! $post_id || ( 'post' === get_post_type( $post_id ) && 'publish' === get_post_status( $post_id ) ) ) {
-			self::purge( $post_id );
-		}
+		self::purge( $post_id );
 	}
 
 	/**
@@ -305,10 +300,11 @@ class Jetpack_Memberships_Paywall_Rules {
 	/**
 	 * Fingerprint of the stored rules, so a client can tell that they changed since it read them.
 	 *
+	 * @param array[]|null $rules Rules to fingerprint. Defaults to the current stored rules.
 	 * @return string
 	 */
-	public static function revision() {
-		return md5( maybe_serialize( self::get() ) );
+	public static function revision( $rules = null ) {
+		return md5( maybe_serialize( $rules ?? self::get() ) );
 	}
 
 	/**

@@ -26,7 +26,8 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 	 */
 	public static function get() {
 		self::load();
-		return self::state( Jetpack_Memberships_Paywall_Rules::conflicts( Jetpack_Memberships_Paywall_Rules::get() ) );
+		$rules = Jetpack_Memberships_Paywall_Rules::get();
+		return self::state( $rules, Jetpack_Memberships_Paywall_Rules::conflicts( $rules ) );
 	}
 
 	/**
@@ -133,19 +134,20 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 		if ( Jetpack_Memberships_Paywall_Rules::get() !== $rules ) {
 			return new WP_Error( 'paywall_rules_not_saved', __( 'The paywall rules could not be saved.', 'jetpack' ), array( 'status' => 500 ) );
 		}
-		return self::state( $conflicts );
+		return self::state( $rules, $conflicts );
 	}
 
 	/**
 	 * Build the state returned after a read or a successful write.
 	 *
+	 * @param array[] $rules     Rules read or verified for this response.
 	 * @param array[] $conflicts Pairs of conflicting rule positions.
 	 * @return array
 	 */
-	private static function state( $conflicts ) {
+	private static function state( $rules, $conflicts ) {
 		return array(
-			'revision'  => Jetpack_Memberships_Paywall_Rules::revision(),
-			'rules'     => Jetpack_Memberships_Paywall_Rules::get(),
+			'revision'  => Jetpack_Memberships_Paywall_Rules::revision( $rules ),
+			'rules'     => $rules,
 			'conflicts' => $conflicts,
 		);
 	}
