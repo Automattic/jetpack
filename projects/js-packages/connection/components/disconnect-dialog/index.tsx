@@ -200,7 +200,8 @@ const DisconnectDialog = ( {
 	 * Disconnect the site, through the store so it records the result.
 	 */
 	const _disconnect = useCallback( () => {
-		disconnectSite()
+		// Optional: an older copy of the store, registered first by another script, has no such action.
+		( disconnectSite?.() ?? restApi.disconnectSite() )
 			.then( () => {
 				setIsDisconnecting( false );
 				setIsDisconnected( true );

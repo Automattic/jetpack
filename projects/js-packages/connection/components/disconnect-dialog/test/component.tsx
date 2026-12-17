@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { select } from '@wordpress/data';
+import { createReduxStore, createRegistry, RegistryProvider, select } from '@wordpress/data';
 
 // ESM test: static jest.mock does not work under --experimental-vm-modules, so mock the modules
 // with unstable_mockModule (must run before the dynamic import of the component below).
@@ -140,6 +140,25 @@ describe( 'DisconnectDialog', () => {
 				screen.findByText( /Jetpack has been successfully disconnected/i )
 			).resolves.toBeInTheDocument();
 			expect( select( STORE_ID ).getConnectionStatus().isRegistered ).toBe( false );
+		} );
+
+		it( 'advances to the confirm step when the registered store has no disconnectSite action', async () => {
+			mockDisconnectSite.mockResolvedValueOnce( undefined );
+			const registry = createRegistry();
+			registry.register( createReduxStore( STORE_ID, { reducer: ( state = {} ) => state } ) );
+			const user = userEvent.setup();
+			render(
+				<RegistryProvider value={ registry }>
+					<DisconnectDialog { ...testProps } />
+				</RegistryProvider>
+			);
+
+			await user.click( screen.getByRole( 'button', { name: 'Disconnect' } ) );
+
+			await expect(
+				screen.findByText( /Jetpack has been successfully disconnected/i )
+			).resolves.toBeInTheDocument();
+			expect( mockDisconnectSite ).toHaveBeenCalledTimes( 1 );
 		} );
 	} );
 
