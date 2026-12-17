@@ -210,9 +210,15 @@ class Report_Data_Policy {
 	 * The windows a declared period allows: those of each value that can be read.
 	 *
 	 * @param mixed $declared One ISO 8601 value, or a list of them.
-	 * @return array[] The windows, empty when no value can be read.
+	 * @return array[] The windows, empty when no value can be read or the values carry keys.
 	 */
 	private static function resolve_period( $declared ) {
+		if ( is_array( $declared ) && ! wp_is_numeric_array( $declared ) ) {
+			self::report_misuse( __( 'The period of a report data policy must be one ISO 8601 value, or a list of them.', 'jetpack-premium-analytics-pkg' ) );
+
+			return array();
+		}
+
 		$windows = array();
 
 		foreach ( is_array( $declared ) ? $declared : array( $declared ) as $value ) {

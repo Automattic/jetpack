@@ -23,6 +23,7 @@ import {
 	BOOKINGS_FILTER,
 	PHYSICAL_PRODUCTS_FILTER,
 } from '../../../../src/reports/utils/product-filters';
+import refusals from '../../../../tests/fixtures/report-refusals.json';
 import { storyReportParams } from '../../story-report-params';
 import {
 	forceWooReportState,
@@ -759,6 +760,12 @@ describe( 'setWooReportMockState', () => {
 		} );
 	} );
 
+	it( 'rejects with the refusal the proxy answers for `needs-connection`', async () => {
+		setWooReportMockState( 'orders/by-date', 'needs-connection' );
+
+		await expect( request( PRIMARY_ORDERS ) ).rejects.toEqual( refusals.needs_connection );
+	} );
+
 	it( 'resolves with no rows for `empty`', async () => {
 		setWooReportMockState( 'orders/by-date', 'empty' );
 
@@ -807,7 +814,10 @@ describe( 'setWooReportMockPlan', () => {
 
 		await expect( request( visitorsPath( COMPARISON_WINDOW ) ) ).rejects.toMatchObject( {
 			code: 'jetpack_stats_requires_plan',
-			data: { status: 403, earliest_date: PRIMARY_WINDOW.from.slice( 0, 10 ) },
+			data: {
+				...refusals.jetpack_stats_requires_plan.data,
+				earliest_date: PRIMARY_WINDOW.from.slice( 0, 10 ),
+			},
 		} );
 		await expect( request( visitorsPath( PRIMARY_WINDOW ) ) ).resolves.toHaveProperty( 'data' );
 		await expect( request( ordersPath( COMPARISON_WINDOW ) ) ).resolves.toHaveProperty( 'data' );
@@ -823,12 +833,28 @@ const outcomeOf = ( path: string ) =>
 	);
 
 describe( 'withMockedSite', () => {
+	let restore = () => {};
+
+	afterEach( () => restore() );
+
 	it.each( [
-		[ 'follows the toolbar plan on a story viewed on its own', 'free', 'story', REFUSED ],
-		[ 'sets no limit on a docs page', 'free', 'docs', 'served' ],
-		[ 'sets no limit for a value that names no plan', 'toString', 'story', 'served' ],
-	] )( '%s', async ( _name, sitePlan, viewMode, outcome ) => {
-		const restore = withMockedSite( { globals: { sitePlan }, viewMode } );
+		[
+			'follows the toolbar plan on a story viewed on its own',
+			{ sitePlan: 'free' },
+			'story',
+			REFUSED,
+		],
+		[ 'sets no limit on a docs page', { sitePlan: 'free' }, 'docs', 'served' ],
+		[ 'sets no limit for a value that names no plan', { sitePlan: 'toString' }, 'story', 'served' ],
+		[
+			'follows the toolbar connection on a story viewed on its own',
+			{ siteConnection: 'disconnected' },
+			'story',
+			'no_connection',
+		],
+		[ 'keeps the connection on a docs page', { siteConnection: 'disconnected' }, 'docs', 'served' ],
+	] )( '%s', async ( _name, globals, viewMode, outcome ) => {
+		restore = withMockedSite( { globals, viewMode } );
 
 		await expect( outcomeOf( visitorsPath( COMPARISON_WINDOW ) ) ).resolves.toBe( outcome );
 
@@ -836,6 +862,25 @@ describe( 'withMockedSite', () => {
 
 		await expect( outcomeOf( visitorsPath( COMPARISON_WINDOW ) ) ).resolves.toBe( 'served' );
 	} );
+
+	it.each( [
+		[ 'a report', PRIMARY_ORDERS, refusals.no_connection ],
+		[
+			'a report that names its provider',
+			`${ PRIMARY_ORDERS }&provider=auto`,
+			refusals.needs_connection,
+		],
+	] )(
+		'refuses %s as the proxy does on a site without a connection',
+		async ( _name, path, refusal ) => {
+			restore = withMockedSite( {
+				globals: { siteConnection: 'disconnected' },
+				viewMode: 'story',
+			} );
+
+			await expect( request( path ) ).rejects.toEqual( refusal );
+		}
+	);
 } );
 
 describe( 'withRealToday', () => {

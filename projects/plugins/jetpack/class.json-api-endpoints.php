@@ -16,6 +16,7 @@ require_once __DIR__ . '/json-api-config.php';
 require_once __DIR__ . '/sal/class.json-api-links.php';
 require_once __DIR__ . '/sal/class.json-api-metadata.php';
 require_once __DIR__ . '/sal/class.json-api-date.php';
+require_once __DIR__ . '/_inc/lib/class-jetpack-upload-limits.php';
 
 /**
  * Endpoint.
@@ -1456,6 +1457,7 @@ abstract class WPCOM_JSON_API_Endpoint {
 		$url        = null;
 		$ip_address = $author->comment_author_IP ?? '';
 		$site_id    = -1;
+		$comment    = isset( $author->comment_author_email ) ? $author : null;
 
 		if ( isset( $author->comment_author_email ) ) {
 			$id         = empty( $author->user_id ) ? 0 : (int) $author->user_id;
@@ -1600,12 +1602,26 @@ abstract class WPCOM_JSON_API_Endpoint {
 		// Only include WordPress.com user data when author_wpcom_data is enabled.
 		$args = $this->query_args();
 
-		if ( ! empty( $id ) && ! empty( $args['author_wpcom_data'] ) ) {
+		if ( ! empty( $args['author_wpcom_data'] ) ) {
 			if ( ( new Host() )->is_wpcom_simple() ) {
-				$user                  = get_user_by( 'id', $id );
-				$author['wpcom_id']    = isset( $user->ID ) ? (int) $user->ID : null;
-				$author['wpcom_login'] = $user->user_login ?? '';
-			} else {
+				$wpcom_user_id = $id;
+				// Only synced Jetpack comments need the lookup: signed-in commenters on Simple sites already have a user_id.
+				if (
+					empty( $wpcom_user_id )
+					&& ! empty( $comment->comment_ID )
+					&& method_exists( 'Jetpack_Data', 'get_comment_author' )
+					/** This filter is documented in class.json-api-endpoints.php */
+					&& true === apply_filters( 'is_jetpack_site', false, get_current_blog_id() )
+				) {
+					// @phan-suppress-next-line PhanUndeclaredStaticMethod -- wpcom-only method, guarded by method_exists().
+					$wpcom_user_id = (int) Jetpack_Data::get_comment_author( get_current_blog_id(), $comment );
+				}
+				if ( ! empty( $wpcom_user_id ) ) {
+					$user                  = get_user_by( 'id', $wpcom_user_id );
+					$author['wpcom_id']    = isset( $user->ID ) ? (int) $user->ID : null;
+					$author['wpcom_login'] = $user->user_login ?? '';
+				}
+			} elseif ( ! empty( $id ) ) {
 				// If this is a Jetpack site, use the connection manager to get the user data.
 				$wpcom_user_data = ( new Manager() )->get_connected_user_data( $id );
 				if ( $wpcom_user_data && isset( $wpcom_user_data['ID'] ) ) {
@@ -2644,7 +2660,7 @@ abstract class WPCOM_JSON_API_Endpoint {
 			return false;
 		}
 
-		$tmp = download_url( $url );
+		$tmp = Jetpack_Upload_Limits::download_within_limits( $url );
 		if ( is_wp_error( $tmp ) ) {
 			return $tmp;
 		}

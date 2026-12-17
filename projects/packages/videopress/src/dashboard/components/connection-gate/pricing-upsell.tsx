@@ -9,7 +9,7 @@ import ProductPrice from '@automattic/jetpack-components/product-price';
 import { getRegistrationErrorSummary } from '@automattic/jetpack-connection/connection-error-message';
 import useConnection from '@automattic/jetpack-connection/use-connection';
 import { useDispatch } from '@wordpress/data';
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import { Notice } from '@wordpress/ui';
 import { useEffect, useRef, useState } from 'react';
@@ -113,19 +113,15 @@ export default function PricingUpsell() {
 					<PricingTableColumn primary>
 						<PricingTableHeader>
 							<ProductPrice
-								offPrice={ yearly.discount ? yearly.salePriceByMonth : undefined }
-								price={ yearly.priceByMonth }
-								promoLabel={
-									yearly.discount
-										? sprintf(
-												/* translators: %1$s: the discount amount */
-												__( '%1$s%% off', 'jetpack-videopress-pkg' ),
-												String( yearly.discount )
-											)
-										: undefined
-								}
-								legend={ __( '/month, billed yearly', 'jetpack-videopress-pkg' ) }
-								currency={ yearly.currency }
+								pricing={ {
+									fullPrice: yearly.price,
+									discountPrice: yearly.salePrice,
+									couponDiscount: yearly.discount,
+									fullPricePerMonth: yearly.priceByMonth,
+									discountPricePerMonth: yearly.salePriceByMonth,
+									currencyCode: yearly.currency,
+								} }
+								hideDiscountLabel={ false }
 							/>
 							<Button
 								ref={ impressionRef }

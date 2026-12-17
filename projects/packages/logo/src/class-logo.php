@@ -182,7 +182,7 @@ class Logo {
 	/**
 	 * Whether WordPress draws its admin menu icons in the line style that 7.2 introduced.
 	 *
-	 * @since $$next-version$$
+	 * @since 4.0.3
 	 *
 	 * @return bool
 	 */
@@ -215,7 +215,7 @@ class Logo {
 	 *
 	 * Core shrinks the box of data URI menu icons to 30px there, while its other icons stay centered in 34px.
 	 *
-	 * @since $$next-version$$
+	 * @since 4.0.3
 	 *
 	 * @return void
 	 */

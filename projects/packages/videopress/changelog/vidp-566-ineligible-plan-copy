@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+VideoPress: Refuse uploads on WoA plans without VideoPress with the plan copy, not the free-plan limit.

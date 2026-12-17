@@ -86,7 +86,11 @@ export function loadCatalog() {
 	}
 	loadRequest ??= Promise.resolve()
 		.then( () => apiFetch( { path: ENDPOINT } ) )
-		.catch( () => null )
+		// The site's own request failed: its REST error code says why, when it has one.
+		.catch( error => ( {
+			...EMPTY_INDEX,
+			failure: typeof error?.code === 'string' ? error.code : 'rest_error',
+		} ) )
 		.then( index => {
 			loadedIndex = Array.isArray( index?.skills ) ? index : EMPTY_INDEX;
 			loadRequest = null;
@@ -106,14 +110,19 @@ export function resetCatalog() {
 /**
  * The catalog, loaded on first use when the page data left it out.
  *
- * @return {{skills: object[], isLoading: boolean}} The skills, in catalog order, empty while loading.
+ * @return {{skills: object[], isLoading: boolean, failure: string}} The skills, in catalog order,
+ * empty while loading, and why a loaded catalog is empty (`unknown` when nobody said).
  */
 export function useCatalog() {
 	useSyncExternalStore( subscribeToCatalog, getRawIndex, () => null );
 	useEffect( () => {
 		loadCatalog();
 	}, [] );
-	return { skills: getCatalog(), isLoading: isCatalogPending() };
+	return {
+		skills: getCatalog(),
+		isLoading: isCatalogPending(),
+		failure: getRawIndex()?.failure || 'unknown',
+	};
 }
 
 /**

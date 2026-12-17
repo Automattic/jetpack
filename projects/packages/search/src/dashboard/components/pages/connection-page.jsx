@@ -1,4 +1,5 @@
 import { Container, Col, AdminSectionHero, getRedirectUrl } from '@automattic/jetpack-components';
+import { getPriceDescription, getProductPrice } from '@automattic/jetpack-components/product-price';
 import { ConnectScreenRequiredPlan } from '@automattic/jetpack-connection';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
@@ -19,6 +20,8 @@ import './connection-page.scss';
 export default function ConnectionPage( { isLoading = false } ) {
 	useSelect( select => select( STORE_ID ).getSearchPricing(), [] );
 
+	const pricing = useSelect( select => select( STORE_ID ).getProductPricing(), [] );
+	const display = getProductPrice( pricing );
 	const isPageLoading = useSelect(
 		select =>
 			select( STORE_ID ).isResolving( 'getSearchPricing' ) ||
@@ -36,10 +39,15 @@ export default function ConnectionPage( { isLoading = false } ) {
 					<AdminSectionHero>
 						<Container horizontalSpacing={ 3 } horizontalGap={ 3 }>
 							<Col lg={ 12 } md={ 8 } sm={ 4 }>
-								<SearchConnectionScreen />
+								<SearchConnectionScreen pricing={ pricing } display={ display } />
 							</Col>
 							<Col lg={ 12 } md={ 8 } sm={ 4 }>
-								{ <ConnectionFooter /> }
+								<ConnectionFooter
+									hasDiscount={
+										display.offPrice != null &&
+										! pricing.introductoryOffer?.transitionAfterRenewalCount
+									}
+								/>
 							</Col>
 						</Container>
 					</AdminSectionHero>
@@ -49,14 +57,16 @@ export default function ConnectionPage( { isLoading = false } ) {
 	);
 }
 
-const ConnectionFooter = () => {
+const ConnectionFooter = ( { hasDiscount } ) => {
+	const basicInfoText = __( '14 day money back guarantee.', 'jetpack-search-pkg' );
+	const onSaleInfoText = __(
+		'Special introductory pricing, all renewals are at full price. 14 day money back guarantee.',
+		'jetpack-search-pkg'
+	);
 	return (
 		<div className="jp-search-dashboard-connection-footer">
 			<p className="jp-search-dashboard-connection-footer__text">
-				{ __(
-					'Special introductory pricing, all renewals are at full price. 14 day money back guarantee.',
-					'jetpack-search-pkg'
-				) }
+				{ hasDiscount ? onSaleInfoText : basicInfoText }
 			</p>
 			<p className="jp-search-dashboard-connection-footer__text">
 				*{ ' ' }
@@ -75,12 +85,10 @@ const ConnectionFooter = () => {
 	);
 };
 
-const SearchConnectionScreen = () => {
+const SearchConnectionScreen = ( { pricing, display } ) => {
+	const { price, offPrice } = display;
 	const APINonce = useSelect( select => select( STORE_ID ).getAPINonce(), [] );
 	const APIRoot = useSelect( select => select( STORE_ID ).getAPIRootUrl(), [] );
-	const priceBefore = useSelect( select => select( STORE_ID ).getPriceBefore(), [] );
-	const priceAfter = useSelect( select => select( STORE_ID ).getPriceAfter(), [] );
-	const priceCurrencyCode = useSelect( select => select( STORE_ID ).getPriceCurrencyCode(), [] );
 	const registrationNonce = useSelect( select => select( STORE_ID ).getRegistrationNonce(), [] );
 	const { fetchSearchPlanInfo } = useDispatch( STORE_ID );
 	const checkSiteHasSearchProduct = useCallback(
@@ -90,9 +98,10 @@ const SearchConnectionScreen = () => {
 	return (
 		<ConnectScreenRequiredPlan
 			buttonLabel={ __( 'Get Jetpack Search', 'jetpack-search-pkg' ) }
-			priceAfter={ priceAfter / 12 }
-			priceBefore={ priceBefore / 12 }
-			pricingCurrencyCode={ priceCurrencyCode }
+			priceAfter={ offPrice ?? price }
+			priceBefore={ price }
+			priceDetails={ getPriceDescription( pricing, display ) }
+			pricingCurrencyCode={ pricing.currencyCode }
 			pricingIcon="data:image/svg+xml,%3Csvg width='32' height='32' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M21 19l-5.154-5.154C16.574 12.742 17 11.42 17 10c0-3.866-3.134-7-7-7s-7 3.134-7 7 3.134 7 7 7c1.42 0 2.742-.426 3.846-1.154L19 21l2-2zM5 10c0-2.757 2.243-5 5-5s5 2.243 5 5-2.243 5-5 5-5-2.243-5-5z' fill='%23000'/%3E%3C/svg%3E"
 			pricingTitle={ __( 'Jetpack Search', 'jetpack-search-pkg' ) }
 			title={ __( 'The best WordPress search experience', 'jetpack-search-pkg' ) }

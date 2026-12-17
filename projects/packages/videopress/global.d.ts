@@ -22,6 +22,7 @@ declare global {
 					timezoneString: string;
 					locale: string;
 					hasVideoPressAccess: boolean | null;
+					isVideoPressEligible?: boolean;
 					isVideoPress1TB?: boolean | null;
 					isVideoPressUnlimited?: boolean | null;
 				};

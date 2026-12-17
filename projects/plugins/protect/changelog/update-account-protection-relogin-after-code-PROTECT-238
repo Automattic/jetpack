@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Account Protection: After a correct verification code, ask the user to log in again.

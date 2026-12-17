@@ -322,7 +322,7 @@ class WPCOM_JSON_API_Edit_Media_v1_2_Endpoint extends WPCOM_JSON_API_Update_Medi
 		}
 
 		// save the remote image into a tmp file.
-		$tmp = download_url( $url );
+		$tmp = Jetpack_Upload_Limits::download_within_limits( $url );
 		if ( is_wp_error( $tmp ) ) {
 			return $tmp;
 		}
@@ -434,20 +434,23 @@ class WPCOM_JSON_API_Edit_Media_v1_2_Endpoint extends WPCOM_JSON_API_Update_Medi
 				add_post_meta( $media_id, Jetpack_Media::WP_ORIGINAL_MEDIA, $snapshot, true );
 			}
 
-			// save the temporal file locally.
-			$is_upload     = (bool) $media_file;
-			$temporal_file = $media_file ? $media_file : $this->build_file_array_from_url( $media_id, $media_url );
-
-			if ( is_wp_error( $temporal_file ) ) {
-				return $temporal_file;
-			}
-
 			// edited media is sent as $media_file and restored media is sent as $media_url
 			$should_restore = isset( $media_url ) && ! isset( $media_file ) && $has_original_media;
 
-			$uploaded_file = $should_restore
-				? $this->restore_original( $media_id, $has_original_media )
-				: $this->save_temporary_file( $temporal_file, $media_id, $is_upload );
+			if ( $should_restore ) {
+				// The original is still on disk, so there is nothing to download.
+				$uploaded_file = $this->restore_original( $media_id, $has_original_media );
+			} else {
+				// save the temporal file locally.
+				$is_upload     = (bool) $media_file;
+				$temporal_file = $media_file ? $media_file : $this->build_file_array_from_url( $media_id, $media_url );
+
+				if ( is_wp_error( $temporal_file ) ) {
+					return $temporal_file;
+				}
+
+				$uploaded_file = $this->save_temporary_file( $temporal_file, $media_id, $is_upload );
+			}
 
 			if ( is_wp_error( $uploaded_file ) ) {
 				return $uploaded_file;
