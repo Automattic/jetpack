@@ -273,7 +273,11 @@ function get_locked_stats_features( $tier ) {
 		case STATS_TIER_LEGACY_FREE:
 			return STATS_ADVANCED_FEATURES;
 		case STATS_TIER_JETPACK_FREE:
-			return has_jetpack_stats_advanced_modules() ? array() : STATS_ADVANCED_FEATURES;
+			$locked = array();
+			if ( ! has_jetpack_stats_advanced_modules() ) {
+				$locked = array_merge( $locked, STATS_ADVANCED_FEATURES );
+			}
+			return $locked;
 		case STATS_TIER_PAID:
 			return STATS_COMMERCIAL_FEATURES;
 		case STATS_TIER_LEGACY_BASIC:

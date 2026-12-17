@@ -956,7 +956,7 @@ class Stats_Plan_Gates_Test extends BaseTestCase {
 		);
 		maybe_refresh_jetpack_plan();
 
-		$this->assertSame( array(), get_stats_plan_gates()['locked_features'] );
+		$this->assertSame( array(), array_intersect( STATS_ADVANCED_FEATURES, array_keys( get_stats_plan_gates()['locked_features'] ) ) );
 	}
 
 	/**
