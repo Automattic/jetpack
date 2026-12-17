@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Google Calendar block: Prevent the calendar from overflowing narrow phone screens.
