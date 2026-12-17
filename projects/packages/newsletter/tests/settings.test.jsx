@@ -59,6 +59,7 @@ const emailBylineProps = { current: null };
 const emailContentProps = { current: null };
 const emailDefaultsProps = { current: null };
 const emailReplyToProps = { current: null };
+const emailTrackingProps = { current: null };
 const senderSettingsProps = { current: null };
 const newsletterCategoriesProps = { current: null };
 const newsletterProps = { current: null };
@@ -82,6 +83,10 @@ jest.mock( '../src/settings/sections', () => ( {
 	EmailReplyToSettingsSection: props => {
 		emailReplyToProps.current = props;
 		return <div data-testid="email-reply-to-settings-section" />;
+	},
+	EmailTrackingSection: props => {
+		emailTrackingProps.current = props;
+		return <div data-testid="email-tracking-section" />;
 	},
 	EmailSenderSettingsSection: props => {
 		senderSettingsProps.current = props;
@@ -137,6 +142,7 @@ const defaultSettings = {
 	jetpack_subscriptions_subscribe_navigation_enabled: false,
 	wpcom_featured_image_in_email: false,
 	wpcom_subscription_emails_use_excerpt: 'full',
+	wpcom_subscription_emails_only_track_if_allowed: false,
 	jetpack_gravatar_in_email: false,
 	jetpack_author_in_email: false,
 	jetpack_post_date_in_email: false,
@@ -157,6 +163,7 @@ describe( 'NewsletterSettingsApp', () => {
 		emailContentProps.current = null;
 		emailDefaultsProps.current = null;
 		emailReplyToProps.current = null;
+		emailTrackingProps.current = null;
 		senderSettingsProps.current = null;
 		newsletterCategoriesProps.current = null;
 		newsletterProps.current = null;
@@ -796,6 +803,20 @@ describe( 'NewsletterSettingsApp', () => {
 				'Reply-to settings saved',
 				false,
 			],
+			[
+				'email tracking',
+				emailTrackingProps,
+				{ wpcom_subscription_emails_only_track_if_allowed: true },
+				'Email tracking saved',
+				false,
+			],
+			[
+				'email tracking (modernized)',
+				emailTrackingProps,
+				{ wpcom_subscription_emails_only_track_if_allowed: true },
+				'Email tracking saved',
+				true,
+			],
 		] )(
 			'names %s after auto-save',
 			async ( _section, propsRef, updates, successMessage, isModernized ) => {
@@ -943,6 +964,21 @@ describe( 'NewsletterSettingsApp', () => {
 				taxonomies: 'category:include,genre:exclude',
 			}
 		);
+	} );
+
+	describe( 'EmailTrackingSection wiring', () => {
+		it( 'defaults wpcom_subscription_emails_only_track_if_allowed to false when omitted by the API', async () => {
+			const { wpcom_subscription_emails_only_track_if_allowed: _omitted, ...withoutTracking } =
+				defaultSettings;
+			fetchSettings.mockResolvedValue( withoutTracking );
+
+			render( <NewsletterSettingsBody isModernized /> );
+
+			await waitFor( () => expect( emailTrackingProps.current ).not.toBeNull() );
+			expect(
+				emailTrackingProps.current.data.wpcom_subscription_emails_only_track_if_allowed
+			).toBe( false );
+		} );
 	} );
 
 	describe( 'EmailSenderSettingsSection wiring', () => {
