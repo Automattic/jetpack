@@ -20,7 +20,7 @@ const COOKIE_NAME = 'eucookielaw';
 const BLOCK_NAME  = 'jetpack/cookie-consent';
 const CACHE_GROUP = 'jetpack_cookie_consent';
 
-// Persistent: the template-part lookup is cached across requests.
+// Persistent: the template lookup is cached across requests.
 const PARTS_CACHE_GROUP = 'jetpack_cookie_consent_parts';
 
 wp_cache_add_non_persistent_groups( CACHE_GROUP );
@@ -62,23 +62,19 @@ add_action( 'init', __NAMESPACE__ . '\register_block' );
 /**
  * Cookie-consent block registration/dependency declaration.
  *
- * @param array     $attr    Array containing the Cookie-consent block attributes.
- * @param string    $content String containing the Cookie-consent block content.
- * @param \WP_Block $block   The block instance.
+ * @param array  $attr    Array containing the Cookie-consent block attributes.
+ * @param string $content String containing the Cookie-consent block content.
  *
  * @return string
  */
-function load_assets( $attr, $content, $block = null ) {
+function load_assets( $attr, $content ) {
 	// We want to bust the cache even if the cookie isn't set.
 	// This is needed for when the cookie expires,
 	// and we should send fresh HTML with the cookie block in it.
 	notify_batcache_that_content_changed();
 
-	// The banner prints once, in the footer; the first block on the page supplies it.
+	// The banner prints once, in the footer; see remember_rendered_block().
 	if ( empty( $attr['render_from_template'] ) ) {
-		if ( $block instanceof \WP_Block && false === wp_cache_get( 'rendered', CACHE_GROUP ) ) {
-			wp_cache_set( 'rendered', $block->parsed_block, CACHE_GROUP );
-		}
 		return '';
 	}
 
@@ -143,8 +139,9 @@ function render_cookie_consent_template() {
 	}
 
 	$parsed = wp_cache_get( 'rendered', CACHE_GROUP );
-	if ( ! $parsed ) {
-		$parsed = find_block_in_template_parts();
+	// The editor sets the option whenever it saves the block, so sites that never used it skip the lookup.
+	if ( ! $parsed && get_option( 'cookie_consent_template' ) ) {
+		$parsed = find_block_in_templates();
 	}
 	if ( ! $parsed ) {
 		return;
@@ -162,57 +159,96 @@ function render_cookie_consent_template() {
 add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
 
 /**
- * Find the Cookie Consent block in the active theme's template parts, as the Site Editor shows them.
+ * Remember the first Cookie Consent block the page renders, before core's block supports change it.
+ *
+ * Blocks in post content are skipped: the banner belongs to the site, and the inserter keeps the block in the Site Editor.
+ *
+ * @since $$next-version$$
+ *
+ * @param string|null $pre_render   The pre-rendered content, passed through.
+ * @param array       $parsed_block The block being rendered.
+ * @return string|null
+ */
+function remember_rendered_block( $pre_render, $parsed_block ) {
+	if (
+		BLOCK_NAME === $parsed_block['blockName']
+		&& empty( $parsed_block['attrs']['render_from_template'] )
+		&& ! doing_filter( 'the_content' )
+		&& false === wp_cache_get( 'rendered', CACHE_GROUP )
+	) {
+		wp_cache_set( 'rendered', $parsed_block, CACHE_GROUP );
+	}
+	return $pre_render;
+}
+add_filter( 'pre_render_block', __NAMESPACE__ . '\remember_rendered_block', 10, 2 );
+
+/**
+ * Find the Cookie Consent block in the active theme's templates and the parts they include, as the Site Editor shows them.
  *
  * Read live, so the banner follows a reset, a theme switch or an edit made outside the Site Editor.
  * Blocks inside patterns are not followed; those show only on pages that render them.
  *
  * @since $$next-version$$
  *
- * @return array|null The parsed block, or null when no part holds one.
+ * @return array|null The parsed block, or null when no template holds one.
  */
-function find_block_in_template_parts() {
+function find_block_in_templates() {
 	if ( ! wp_is_block_theme() && ! current_theme_supports( 'block-template-parts' ) ) {
 		return null;
 	}
 
-	// Any post write, template parts included, changes last_changed; the theme version covers theme updates.
-	$key   = implode( ':', array( 'part', get_stylesheet(), wp_get_theme()->get( 'Version' ), wp_cache_get_last_changed( 'posts' ) ) );
-	$found = wp_cache_get( $key, PARTS_CACHE_GROUP );
+	$theme  = wp_get_theme();
+	$parent = $theme->parent();
+	$key    = implode( ':', array( get_stylesheet(), $theme->get( 'Version' ), get_template(), $parent ? $parent->get( 'Version' ) : '' ) );
+	// Any post write, templates and parts included, changes last_changed.
+	$salt  = wp_cache_get_last_changed( 'posts' );
+	$found = wp_cache_get_salted( $key, PARTS_CACHE_GROUP, $salt );
 	if ( false === $found ) {
-		$found = array();
+		$parts = array();
 		foreach ( get_block_templates( array(), 'wp_template_part' ) as $part ) {
-			if ( has_block( BLOCK_NAME, $part->content ) ) {
-				$found = find_block( parse_blocks( $part->content ) );
+			$parts[ $part->slug ] = $part->content;
+		}
+		$found = array();
+		foreach ( get_block_templates( array(), 'wp_template' ) as $template ) {
+			$found = find_block( parse_blocks( $template->content ), $parts );
+			if ( $found ) {
 				break;
 			}
 		}
-		wp_cache_set( $key, $found, PARTS_CACHE_GROUP, HOUR_IN_SECONDS );
+		wp_cache_set_salted( $key, $found, PARTS_CACHE_GROUP, $salt, HOUR_IN_SECONDS );
 	}
 
 	return $found ? $found : null;
 }
 
 /**
- * Find the first Cookie Consent block in a block tree.
+ * Find the first Cookie Consent block in a block tree, following the template parts it includes.
  *
  * @since $$next-version$$
  *
- * @param array[] $blocks Parsed blocks.
+ * @param array[]  $blocks Parsed blocks.
+ * @param string[] $parts  Template part content by slug; each part is searched once, then dropped.
  * @return array The parsed block, or an empty array.
  */
-function find_block( $blocks ) {
+function find_block( $blocks, &$parts ) {
 	foreach ( $blocks as $block ) {
 		if ( BLOCK_NAME === $block['blockName'] ) {
 			return $block;
 		}
-		$found = find_block( $block['innerBlocks'] );
+		$inner = $block['innerBlocks'];
+		$slug  = $block['attrs']['slug'] ?? '';
+		if ( 'core/template-part' === $block['blockName'] && is_string( $slug ) && isset( $parts[ $slug ] ) ) {
+			$inner = parse_blocks( $parts[ $slug ] );
+			unset( $parts[ $slug ] );
+		}
+		$found = find_block( $inner, $parts );
 		if ( $found ) {
 			return $found;
 		}
 	}
 	return array();
 }
+
 /**
  * HTML allowed in the banner: the post allowlist plus the dialog's aria-modal.
  *

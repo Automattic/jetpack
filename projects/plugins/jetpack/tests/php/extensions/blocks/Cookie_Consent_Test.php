@@ -129,23 +129,54 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The footer prints the page's own block, else the one in the theme's template parts, and never the saved option.
+	 * Save a template or template part for the active theme.
+	 *
+	 * @param string $type    wp_template or wp_template_part.
+	 * @param string $slug    Slug.
+	 * @param string $content Block markup.
+	 * @return int Post ID.
 	 */
-	public function test_prints_the_page_block_or_the_template_part_block() {
-		$this->register_block();
-		add_theme_support( 'block-template-parts' );
-		update_option( 'cookie_consent_template', self::banner( 'Saved' ) );
-		$this->assertSame( '', $this->render_page( '' ) );
-
-		$part = self::factory()->post->create(
+	private static function create_template( $type, $slug, $content ) {
+		$id = self::factory()->post->create(
 			array(
-				'post_type'    => 'wp_template_part',
-				'post_name'    => 'footer',
-				'post_content' => '<!-- wp:group --><div class="wp-block-group">' . self::banner( 'Part' ) . '</div><!-- /wp:group -->',
+				'post_type'    => $type,
+				'post_name'    => $slug,
+				'post_content' => $content,
 			)
 		);
-		wp_set_post_terms( $part, get_stylesheet(), 'wp_theme' );
+		wp_set_post_terms( $id, get_stylesheet(), 'wp_theme' );
+		return $id;
+	}
+
+	/**
+	 * The footer prints the page's block, else the one a theme template includes, never the saved option alone.
+	 */
+	public function test_prints_the_page_block_or_the_template_block() {
+		$this->register_block();
+		add_theme_support( 'block-template-parts' );
+		$lookups = 0;
+		add_filter(
+			'pre_get_block_templates',
+			static function ( $templates ) use ( &$lookups ) {
+				++$lookups;
+				return $templates;
+			}
+		);
+		$this->render_page( '' );
+		$this->assertSame( 0, $lookups, 'A site that never saved the block skips the lookup.' );
+
+		update_option( 'cookie_consent_template', self::banner( 'Saved' ) );
+		$part = self::create_template( 'wp_template_part', 'footer', '<!-- wp:group --><div class="wp-block-group">' . self::banner( 'Part' ) . '</div><!-- /wp:group -->' );
+		$this->assertSame( '', $this->render_page( '' ), 'A part no template includes is ignored.' );
+
+		self::create_template( 'wp_template', 'index', '<!-- wp:template-part {"slug":"footer"} /-->' );
 		$this->assertStringContainsString( '<p>Part</p>', $this->render_page( '' ) );
+
+		wp_cache_delete( 'rendered', CookieConsent\CACHE_GROUP );
+		apply_filters( 'the_content', self::banner( 'Post' ) );
+		ob_start();
+		CookieConsent\render_cookie_consent_template();
+		$this->assertStringContainsString( '<p>Part</p>', ob_get_clean(), 'Post content does not replace the site banner.' );
 
 		$output = $this->render_page( self::banner( 'Page' ) . self::banner( 'Page' ) );
 		$this->assertSame( 1, substr_count( $output, 'role="dialog"' ) );
