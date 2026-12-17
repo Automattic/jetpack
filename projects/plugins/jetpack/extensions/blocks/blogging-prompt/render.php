@@ -37,8 +37,8 @@ function render_implementation( $attr, $content ) {
  * Render Blogging Prompt block for email.
  *
  * Displays the prompt label (when shown) as a heading followed by the prompt
- * text in a quote block, omitting gravatars and response links that break in
- * email clients.
+ * text in a quote block, with the "View all responses" link as the quote's
+ * citation when responses are shown. Gravatars are omitted.
  *
  * @since $$next-version$$
  *
@@ -56,8 +56,9 @@ function render_email_implementation( $block_content, array $parsed_block, $rend
 		return '';
 	}
 
-	$attrs      = is_array( $parsed_block['attrs'] ?? null ) ? $parsed_block['attrs'] : array();
-	$show_label = false !== ( $attrs['showLabel'] ?? true );
+	$attrs          = is_array( $parsed_block['attrs'] ?? null ) ? $parsed_block['attrs'] : array();
+	$show_label     = false !== ( $attrs['showLabel'] ?? true );
+	$show_responses = false !== ( $attrs['showResponses'] ?? true );
 
 	$extracted    = extract_email_prompt_fields( (string) $block_content );
 	$prompt_label = $show_label ? sanitize_email_prompt_text( $extracted['label'] ) : '';
@@ -133,7 +134,16 @@ function render_email_implementation( $block_content, array $parsed_block, $rend
 		}
 	}
 
-	$quote_html  = '<blockquote class="wp-block-quote">' . $rendered_paragraph . '</blockquote>';
+	$citation = '';
+	if ( $show_responses ) {
+		$answers_link      = esc_url( (string) $extracted['answers_link'], array( 'http', 'https' ) );
+		$answers_link_text = sanitize_email_prompt_text( $extracted['answers_link_text'] );
+		if ( '' !== $answers_link && '' !== $answers_link_text ) {
+			$citation = sprintf( '<cite><a href="%s">%s</a></cite>', $answers_link, esc_html( $answers_link_text ) );
+		}
+	}
+
+	$quote_html  = '<blockquote class="wp-block-quote">' . $rendered_paragraph . $citation . '</blockquote>';
 	$quote_block = array(
 		'blockName'   => 'core/quote',
 		'attrs'       => $quote_attrs,
@@ -202,53 +212,67 @@ function build_email_quote_attrs( array $attrs ) {
 }
 
 /**
- * Extract the saved prompt label and text HTML from block markup.
+ * Extract the saved prompt label, prompt text and responses link from block markup.
  *
- * Both attributes use `source: "html"` in block.json, so parse_blocks() leaves
- * them in the saved markup rather than in $parsed_block['attrs'].
+ * These attributes are sourced from the saved HTML in block.json, so parse_blocks()
+ * leaves them in the markup rather than in $parsed_block['attrs'].
  *
  * @since $$next-version$$
  *
  * @param string $block_content Saved block HTML.
- * @return array{label: ?string, text: ?string}
+ * @return array{label: ?string, text: ?string, answers_link: ?string, answers_link_text: ?string}
  */
 function extract_email_prompt_fields( $block_content ) {
 	$fields = array(
-		'label' => null,
-		'text'  => null,
+		'label'             => null,
+		'text'              => null,
+		'answers_link'      => null,
+		'answers_link_text' => null,
 	);
 
-	if ( '' === trim( $block_content ) || ! class_exists( '\DOMDocument' ) ) {
+	if ( '' === trim( $block_content ) ) {
 		return $fields;
 	}
 
-	$previous_libxml_state = libxml_use_internal_errors( true );
-	$dom                   = new \DOMDocument();
-	$loaded                = $dom->loadHTML( '<?xml encoding="UTF-8"><div>' . $block_content . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD );
-	libxml_clear_errors();
-	libxml_use_internal_errors( $previous_libxml_state );
+	$processor = \WP_HTML_Processor::create_fragment( $block_content );
+	if ( ! $processor ) {
+		return $fields;
+	}
 
-	if ( $loaded ) {
-		$xpath = new \DOMXPath( $dom );
-		$map   = array(
-			'label' => 'jetpack-blogging-prompt__label',
-			'text'  => 'jetpack-blogging-prompt__text',
-		);
+	$class_to_field = array(
+		'jetpack-blogging-prompt__label'        => 'label',
+		'jetpack-blogging-prompt__text'         => 'text',
+		'jetpack-blogging-prompt__answers-link' => 'answers_link_text',
+	);
+	$current_field  = null;
+	$field_depth    = 0;
 
-		foreach ( $map as $key => $class_name ) {
-			$nodes = $xpath->query( "//*[contains(concat(' ', normalize-space(@class), ' '), ' {$class_name} ')]" );
-			if ( $nodes && $nodes->length > 0 ) {
-				$element = $nodes->item( 0 );
-				if ( $element instanceof \DOMElement ) {
-					$inner_html = '';
-					foreach ( $element->childNodes as $child ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-						$saved = $dom->saveHTML( $child );
-						if ( is_string( $saved ) ) {
-							$inner_html .= $saved;
-						}
-					}
-					$fields[ $key ] = $inner_html;
+	while ( $processor->next_token() ) {
+		if ( null !== $current_field ) {
+			if ( $processor->get_current_depth() > $field_depth ) {
+				// Text tokens come back decoded; SCRIPT and STYLE contents are not #text tokens.
+				if ( '#text' === $processor->get_token_type() ) {
+					$fields[ $current_field ] .= $processor->get_modifiable_text();
 				}
+				continue;
+			}
+			$current_field = null;
+		}
+
+		if ( '#tag' !== $processor->get_token_type() || $processor->is_tag_closer() ) {
+			continue;
+		}
+
+		foreach ( $class_to_field as $class_name => $field ) {
+			if ( null === $fields[ $field ] && $processor->has_class( $class_name ) ) {
+				$fields[ $field ] = '';
+				if ( 'answers_link_text' === $field ) {
+					$href                   = $processor->get_attribute( 'href' );
+					$fields['answers_link'] = is_string( $href ) ? $href : null;
+				}
+				$current_field = $field;
+				$field_depth   = $processor->get_current_depth();
+				break;
 			}
 		}
 	}
@@ -257,14 +281,11 @@ function extract_email_prompt_fields( $block_content ) {
 }
 
 /**
- * Convert extracted prompt markup into trimmed plain text.
- *
- * Strips tags before decoding entities so escaped angle brackets (such as
- * `1 &lt; 2`) survive without being mistaken for HTML tags.
+ * Normalize extracted prompt text: turn non-breaking spaces into spaces and trim.
  *
  * @since $$next-version$$
  *
- * @param mixed $value Raw HTML string.
+ * @param mixed $value Decoded plain text.
  * @return string
  */
 function sanitize_email_prompt_text( $value ) {
@@ -272,9 +293,5 @@ function sanitize_email_prompt_text( $value ) {
 		return '';
 	}
 
-	$plain = wp_strip_all_tags( $value );
-	$plain = html_entity_decode( $plain, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-	$plain = trim( str_replace( "\xc2\xa0", ' ', $plain ) );
-
-	return $plain;
+	return trim( str_replace( "\xc2\xa0", ' ', $value ) );
 }

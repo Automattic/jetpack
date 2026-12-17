@@ -130,9 +130,9 @@ class Blogging_Prompt_Block_Email_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Renders promptLabel as a heading and promptText in a quote block, omitting gravatars and answers.
+	 * Renders promptLabel as a heading and promptText in a quote block citing the responses link, omitting gravatars.
 	 */
-	public function test_renders_heading_and_quote_without_avatars_or_answers_link() {
+	public function test_renders_heading_and_quote_with_responses_citation_and_no_avatars() {
 		$this->load_renderer_mocks();
 
 		$block_html   = self::build_saved_block_html(
@@ -187,9 +187,57 @@ class Blogging_Prompt_Block_Email_Test extends WP_UnitTestCase {
 		$this->assertNotFalse( $text_pos );
 		$this->assertLessThan( $text_pos, $heading_pos );
 
+		$this->assertStringContainsString(
+			'<cite><a href="https://wordpress.com/tag/dailyprompt-123?locale=en">View all responses</a></cite></blockquote>',
+			$quote_call['block_content']
+		);
 		$this->assertStringNotContainsString( 'gravatar', $rendered );
 		$this->assertStringNotContainsString( '<img', $rendered );
+	}
+
+	/**
+	 * Leaves out the responses citation when responses are hidden or the link is not http(s).
+	 *
+	 * @dataProvider provide_omitted_citation_cases
+	 *
+	 * @param string $block_content Saved block HTML.
+	 * @param array  $attrs         Block attributes.
+	 */
+	#[DataProvider( 'provide_omitted_citation_cases' )]
+	public function test_omits_responses_citation( $block_content, $attrs ) {
+		$this->load_renderer_mocks();
+
+		$rendered = Blogging_Prompt\render_email(
+			$block_content,
+			array( 'attrs' => $attrs ),
+			$this->create_rendering_context()
+		);
+
+		$this->assertStringContainsString( '<p>Write about today.</p>', $rendered );
+		$this->assertStringNotContainsString( '<cite', Mock_WooCommerce_Quote_Renderer::$calls[0]['block_content'] );
 		$this->assertStringNotContainsString( 'View all responses', $rendered );
+	}
+
+	/**
+	 * Data provider for test_omits_responses_citation.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_omitted_citation_cases() {
+		return array(
+			'showResponses false'  => array(
+				self::build_saved_block_html( 'Daily writing prompt', 'Write about today.' ),
+				array( 'showResponses' => false ),
+			),
+			'javascript link href' => array(
+				str_replace(
+					'https://wordpress.com/tag/dailyprompt-123?locale=en',
+					'javascript:alert(1)',
+					self::build_saved_block_html( 'Daily writing prompt', 'Write about today.' )
+				),
+				array(),
+			),
+		);
 	}
 
 	/**
