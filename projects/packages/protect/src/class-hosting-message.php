@@ -139,8 +139,8 @@ class Hosting_Message {
 		$body     = 200 === $code ? json_decode( wp_remote_retrieve_body( $response ), true ) : null;
 		$show     = is_array( $body ) && true === ( $body['show'] ?? null );
 
-		// Hide it on any failure, and ask again sooner than after a real answer.
-		set_transient( self::TRANSIENT, array( 'show' => $show ), 200 === $code ? DAY_IN_SECONDS : HOUR_IN_SECONDS );
+		// Hide it on any failure; an hour keeps WordPress.com's kill switch quick to take effect.
+		set_transient( self::TRANSIENT, array( 'show' => $show ), HOUR_IN_SECONDS );
 		return array( 'show' => $show );
 	}
 

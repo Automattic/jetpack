@@ -151,17 +151,17 @@ class Hosting_Message_Test extends BaseTestCase {
 	}
 
 	/**
-	 * WordPress.com answers, whether each shows the message, and how long it is cached.
+	 * WordPress.com answers, and whether each shows the message.
 	 *
 	 * @return array[]
 	 */
 	public static function provide_answers() {
 		return array(
-			'show'             => array( self::json_response( array( 'show' => true ) ), true, DAY_IN_SECONDS ),
-			'hide'             => array( self::json_response( array( 'show' => false ) ), false, DAY_IN_SECONDS ),
-			'not a boolean'    => array( self::json_response( array( 'show' => 'yes' ) ), false, DAY_IN_SECONDS ),
-			'endpoint missing' => array( self::json_response( array(), 404 ), false, HOUR_IN_SECONDS ),
-			'request failed'   => array( new WP_Error( 'http_request_failed', 'Timed out' ), false, HOUR_IN_SECONDS ),
+			'show'             => array( self::json_response( array( 'show' => true ) ), true ),
+			'hide'             => array( self::json_response( array( 'show' => false ) ), false ),
+			'not a boolean'    => array( self::json_response( array( 'show' => 'yes' ) ), false ),
+			'endpoint missing' => array( self::json_response( array(), 404 ), false ),
+			'request failed'   => array( new WP_Error( 'http_request_failed', 'Timed out' ), false ),
 		);
 	}
 
@@ -170,10 +170,9 @@ class Hosting_Message_Test extends BaseTestCase {
 	 *
 	 * @param array|WP_Error $response WordPress.com's answer.
 	 * @param bool           $show     Whether the message should show.
-	 * @param int            $max_ttl  The longest the answer may stay cached, in seconds.
 	 */
 	#[DataProvider( 'provide_answers' )]
-	public function test_get_message_follows_and_caches_wordpress_com( $response, $show, $max_ttl ) {
+	public function test_get_message_follows_and_caches_wordpress_com_for_an_hour( $response, $show ) {
 		$this->response = $response;
 
 		$first = Hosting_Message::get_message();
@@ -182,7 +181,7 @@ class Hosting_Message_Test extends BaseTestCase {
 
 		$this->assertSame( 1, $this->requests, 'The second call should be served from the cache.' );
 		$ttl = (int) get_option( '_transient_timeout_' . Hosting_Message::TRANSIENT ) - time();
-		$this->assertGreaterThan( $max_ttl - 10, $ttl );
-		$this->assertLessThanOrEqual( $max_ttl, $ttl );
+		$this->assertGreaterThan( HOUR_IN_SECONDS - 10, $ttl );
+		$this->assertLessThanOrEqual( HOUR_IN_SECONDS, $ttl );
 	}
 }
