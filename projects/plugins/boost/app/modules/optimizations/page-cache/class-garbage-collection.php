@@ -41,7 +41,7 @@ class Garbage_Collection {
 			$cache_ttl = time() - $older_than;
 		}
 
-		// Cron can run through PHP CGI without a host, so sweep every host folder as on the command line.
+		// Cron can run without a host, for example through PHP CGI, so sweep every host folder as on the command line.
 		if ( wp_doing_cron() && ( ! isset( $_SERVER['HTTP_HOST'] ) || '' === $_SERVER['HTTP_HOST'] ) ) {
 			( new File_Storage( '' ) )->garbage_collect( $cache_ttl );
 			return;

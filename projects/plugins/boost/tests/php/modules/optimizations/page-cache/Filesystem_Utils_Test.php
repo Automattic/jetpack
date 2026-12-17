@@ -663,12 +663,13 @@ class Filesystem_Utils_Test extends TestCase {
 	public static function provide_garbage_collection_hosts() {
 		$both = array( 'example.test', 'other.test' );
 		return array(
-			'CGI cron with no host'       => array( null, 'cgi-fcgi', true, array() ),
-			'CGI cron with an empty host' => array( '', 'cgi-fcgi', true, array() ),
-			'web request without a host'  => array( '', 'cgi-fcgi', false, $both ),
-			'command line without a host' => array( '', 'cli', false, array() ),
-			'cron with a plain host'      => array( 'example.test', 'cgi-fcgi', true, array( 'other.test' ) ),
-			'cron with an invalid host'   => array( 'example.test.', 'cgi-fcgi', true, $both ),
+			'CGI cron with no host'           => array( null, 'cgi-fcgi', true, array() ),
+			'CGI cron with an empty host'     => array( '', 'cgi-fcgi', true, array() ),
+			'web request with the host unset' => array( null, 'cgi-fcgi', false, $both ),
+			'web request without a host'      => array( '', 'cgi-fcgi', false, $both ),
+			'command line without a host'     => array( '', 'cli', false, array() ),
+			'cron with a plain host'          => array( 'example.test', 'cgi-fcgi', true, array( 'other.test' ) ),
+			'cron with an invalid host'       => array( 'example.test.', 'cgi-fcgi', true, $both ),
 		);
 	}
 
