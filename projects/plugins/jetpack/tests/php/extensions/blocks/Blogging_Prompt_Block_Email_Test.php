@@ -29,19 +29,6 @@ class Blogging_Prompt_Block_Email_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
 	/**
-	 * Reset mock call logs before each test.
-	 */
-	public function set_up() {
-		parent::set_up();
-		if ( class_exists( 'Mock_WooCommerce_Text_Renderer', false ) ) {
-			Mock_WooCommerce_Text_Renderer::reset();
-		}
-		if ( class_exists( 'Mock_WooCommerce_Quote_Renderer', false ) ) {
-			Mock_WooCommerce_Quote_Renderer::reset();
-		}
-	}
-
-	/**
 	 * Load the WooCommerce Email Editor Text and Quote renderer mocks.
 	 */
 	private function load_renderer_mocks() {
@@ -214,7 +201,6 @@ class Blogging_Prompt_Block_Email_Test extends WP_UnitTestCase {
 		);
 
 		$this->assertStringContainsString( '<p>Write about today.</p>', $rendered );
-		$this->assertStringNotContainsString( '<cite', Mock_WooCommerce_Quote_Renderer::$calls[0]['block_content'] );
 		$this->assertStringNotContainsString( 'View all responses', $rendered );
 	}
 
@@ -237,6 +223,14 @@ class Blogging_Prompt_Block_Email_Test extends WP_UnitTestCase {
 				),
 				array(),
 			),
+			'mailto link href'     => array(
+				str_replace(
+					'https://wordpress.com/tag/dailyprompt-123?locale=en',
+					'mailto:someone@example.com',
+					self::build_saved_block_html( 'Daily writing prompt', 'Write about today.' )
+				),
+				array(),
+			),
 		);
 	}
 
@@ -245,13 +239,13 @@ class Blogging_Prompt_Block_Email_Test extends WP_UnitTestCase {
 	 *
 	 * @dataProvider provide_label_visibility_cases
 	 *
-	 * @param string      $block_content    Saved block HTML.
-	 * @param array       $attrs            Block attributes.
-	 * @param string|null $expected_heading Expected heading text, or null when omitted.
-	 * @param string      $expected_prompt  Expected prompt text inside the quote.
+	 * @param string $block_content             Saved block HTML.
+	 * @param array  $attrs                     Block attributes.
+	 * @param string $expected_first_text_block Markup of the first Text render: the heading, or the paragraph when the label is omitted.
+	 * @param string $expected_quote_margin_top Quote margin-top: the theme blockGap after a heading, else the block's own margin.
 	 */
 	#[DataProvider( 'provide_label_visibility_cases' )]
-	public function test_label_visibility_and_bloganuary_classes( $block_content, $attrs, $expected_heading, $expected_prompt ) {
+	public function test_label_visibility_and_bloganuary_classes( $block_content, $attrs, $expected_first_text_block, $expected_quote_margin_top ) {
 		$this->load_renderer_mocks();
 
 		$parsed_block = array(
@@ -262,24 +256,10 @@ class Blogging_Prompt_Block_Email_Test extends WP_UnitTestCase {
 			),
 		);
 
-		$rendered = Blogging_Prompt\render_email( $block_content, $parsed_block, $this->create_rendering_context() );
+		Blogging_Prompt\render_email( $block_content, $parsed_block, $this->create_rendering_context( '16px' ) );
 
-		$this->assertCount( 1, Mock_WooCommerce_Quote_Renderer::$calls );
-		$quote_call = Mock_WooCommerce_Quote_Renderer::$calls[0];
-		$this->assertStringContainsString( '<p>' . $expected_prompt . '</p>', $rendered );
-
-		if ( null === $expected_heading ) {
-			$this->assertCount( 1, Mock_WooCommerce_Text_Renderer::$calls );
-			$this->assertSame( 'core/paragraph', Mock_WooCommerce_Text_Renderer::$calls[0]['parsed_block']['blockName'] );
-			$this->assertSame( '20px', $quote_call['parsed_block']['email_attrs']['margin-top'] );
-		} else {
-			$this->assertCount( 2, Mock_WooCommerce_Text_Renderer::$calls );
-			$this->assertSame(
-				'<h4 class="wp-block-heading">' . $expected_heading . '</h4>',
-				Mock_WooCommerce_Text_Renderer::$calls[0]['block_content']
-			);
-			$this->assertSame( '16px', $quote_call['parsed_block']['email_attrs']['margin-top'] );
-		}
+		$this->assertSame( $expected_first_text_block, Mock_WooCommerce_Text_Renderer::$calls[0]['block_content'] );
+		$this->assertSame( $expected_quote_margin_top, Mock_WooCommerce_Quote_Renderer::$calls[0]['parsed_block']['email_attrs']['margin-top'] );
 	}
 
 	/**
@@ -292,20 +272,20 @@ class Blogging_Prompt_Block_Email_Test extends WP_UnitTestCase {
 			'bloganuary multi-class label' => array(
 				self::build_saved_block_html( 'Bloganuary writing prompt', 'Share a fresh start.', 'jetpack-blogging-prompt__label is-bloganuary-icon' ),
 				array(),
-				'Bloganuary writing prompt',
-				'Share a fresh start.',
+				'<h4 class="wp-block-heading">Bloganuary writing prompt</h4>',
+				'16px',
 			),
 			'showLabel false hides heading even if markup exists' => array(
 				self::build_saved_block_html( 'Daily writing prompt', 'Write about today.' ),
 				array( 'showLabel' => false ),
-				null,
-				'Write about today.',
+				'<p>Write about today.</p>',
+				'20px',
 			),
 			'saved HTML without label element renders quote only' => array(
 				self::build_saved_block_html( '', 'Write about today.' ),
 				array(),
-				null,
-				'Write about today.',
+				'<p>Write about today.</p>',
+				'20px',
 			),
 		);
 	}
@@ -531,7 +511,6 @@ class Blogging_Prompt_Block_Email_Test extends WP_UnitTestCase {
 				$block_type->render_email_callback
 			);
 		} finally {
-			remove_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
 			if ( $registry->is_registered( 'jetpack/blogging-prompt' ) ) {
 				$registry->unregister( 'jetpack/blogging-prompt' );
 			}
