@@ -139,12 +139,12 @@ class Odyssey_Config_Data_Test extends Stats_TestCase {
 
 		try {
 			$site = ( new Odyssey_Config_Data() )->get_data()['intial_state']['sites']['items']['999'];
+
+			$this->assertTrue( $site['capabilities']['activate_plugins'] );
+			$this->assertFalse( $site['capabilities']['install_plugins'] );
 		} finally {
 			remove_filter( 'file_mod_allowed', '__return_false' );
 		}
-
-		$this->assertTrue( $site['capabilities']['activate_plugins'] );
-		$this->assertFalse( $site['capabilities']['install_plugins'] );
 	}
 
 	public function test_config_data_keeps_the_seeded_site_when_wpcom_fails() {
