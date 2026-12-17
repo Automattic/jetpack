@@ -342,12 +342,24 @@ class Block_Scanner {
 			 *
 			 * This also matches the behavior in the official block parser, though it
 			 * allows for matching invalid JSON content.
+			 *
+			 * The delimiter must also be a single complete HTML comment.
 			 */
-			$comment_closing_at = strpos( $text, '-->', $json_at );
-			if ( false === $comment_closing_at ) {
+			$after_comment_end = $this->find_html_comment_end( $comment_opening_at, $end );
+
+			// A comment that runs to the end of the text is incomplete unless it closed there.
+			if ( $after_comment_end >= $end && '-->' !== substr( $text, -3 ) && '--!>' !== substr( $text, -4 ) ) {
 				$this->last_error = self::INCOMPLETE_INPUT;
 				return false;
 			}
+
+			// Only `-->` ends a block delimiter, so skip comments ending in `--!>`.
+			if ( '!' === $text[ $after_comment_end - 2 ] ) {
+				$at = $after_comment_end;
+				continue;
+			}
+
+			$comment_closing_at = $after_comment_end - 3;
 
 			/*
 			 * It looks like this logic leaves an error in here, when the position
@@ -373,13 +385,13 @@ class Block_Scanner {
 
 				// This shouldn't be possible, but it can't be allowed regardless.
 				if ( $max_whitespace_length < 0 ) {
-					$at = $this->find_html_comment_end( $comment_opening_at, $end );
+					$at = $after_comment_end;
 					continue;
 				}
 
 				$closing_whitespace_length = strspn( $text, " \t\f\r\n", $json_at, $comment_closing_at - $json_at - $void_flag_length );
 				if ( 0 === $after_name_whitespace_length + $closing_whitespace_length ) {
-					$at = $this->find_html_comment_end( $comment_opening_at, $end );
+					$at = $after_comment_end;
 					continue;
 				}
 
@@ -407,13 +419,13 @@ class Block_Scanner {
 						break 2;
 
 					default:
-						++$at;
+						$at = $after_comment_end;
 						continue 3;
 				}
 			}
 
 			if ( 0 === $json_length || 0 === $after_json_whitespace_length ) {
-				$at = $this->find_html_comment_end( $comment_opening_at, $end );
+				$at = $after_comment_end;
 				continue;
 			}
 
@@ -473,7 +485,7 @@ class Block_Scanner {
 			$comment_starting_at + 2 + $span_of_dashes < $search_end &&
 			'>' === $text[ $comment_starting_at + 2 + $span_of_dashes ]
 		) {
-			return $comment_starting_at + $span_of_dashes + 1;
+			return $comment_starting_at + 2 + $span_of_dashes + 1;
 		}
 
 		// Otherwise, there are other characters inside the comment, find the first `-->` or `--!>`.
@@ -494,7 +506,7 @@ class Block_Scanner {
 				return $closer_must_be_at + 1;
 			}
 
-			$now_at++;
+			$now_at = $closer_must_be_at;
 		}
 
 		return $search_end;
@@ -837,6 +849,92 @@ class Block_Scanner {
 	 */
 	public function get_span(): ?WP_HTML_Span {
 		return new WP_HTML_Span( $this->delimiter_at, $this->delimiter_length );
+	}
+
+	/**
+	 * Returns the document with every block of the given type removed, nested
+	 * blocks and their inner content included.
+	 *
+	 * A line feed right after a removed block is dropped when the kept text before it
+	 * ends in one too. Blocks at the document start and CRLF line endings are left alone.
+	 * An opener with no matching closer removes everything after it.
+	 *
+	 * Example:
+	 *
+	 *     $html = "Before.\n<!-- wp:query --><div>List</div><!-- /wp:query -->\nAfter.";
+	 *     "Before.\nAfter." === Block_Scanner::remove_blocks( $html, 'query' );
+	 *
+	 * @since 0.4.3
+	 *
+	 * @param string $source_text Input document potentially containing block content.
+	 * @param string $block_type  Block type name to remove, e.g. "query" or "core/query".
+	 * @return string The document without those blocks.
+	 */
+	public static function remove_blocks( string $source_text, string $block_type ): string {
+		$scanner = self::create( $source_text );
+		if ( null === $scanner ) {
+			return $source_text;
+		}
+
+		$output   = '';
+		$offset   = 0;
+		$depth    = 0;
+		$removing = false;
+		$removed  = false;
+
+		while ( $scanner->next_delimiter() ) {
+			$span = $scanner->get_span();
+			$end  = $span->start + $span->length;
+
+			if ( ! $scanner->is_block_type( $block_type ) ) {
+				if ( ! $removing ) {
+					$output .= substr( $source_text, $offset, $end - $offset );
+					$offset  = $end;
+				}
+				continue;
+			}
+
+			$type = $scanner->get_delimiter_type();
+
+			if ( self::OPENER === $type ) {
+				if ( ! $removing ) {
+					$output  .= substr( $source_text, $offset, $span->start - $offset );
+					$removing = true;
+					$removed  = true;
+				}
+				++$depth;
+				continue;
+			}
+
+			if ( $removing ) {
+				// Inside a removed block, only the closer that balances its opener ends the removal.
+				if ( self::CLOSER !== $type || 0 !== --$depth ) {
+					continue;
+				}
+				$removing = false;
+			} elseif ( self::VOID === $type ) {
+				$output .= substr( $source_text, $offset, $span->start - $offset );
+				$removed = true;
+			} else {
+				// A closer with no opener is not a block; keep it as it is.
+				$output .= substr( $source_text, $offset, $end - $offset );
+				$offset  = $end;
+				continue;
+			}
+
+			$offset = $end;
+
+			// Removing a block that sat on its own line would otherwise leave a blank line behind.
+			if ( "\n" === ( $source_text[ $offset ] ?? '' ) && "\n" === substr( $output, -1 ) ) {
+				++$offset;
+			}
+		}
+
+		if ( ! $removed ) {
+			return $source_text;
+		}
+
+		return $removing ? $output : $output . substr( $source_text, $offset );
 	}
 
 	// Debugging methods not meant for production use.

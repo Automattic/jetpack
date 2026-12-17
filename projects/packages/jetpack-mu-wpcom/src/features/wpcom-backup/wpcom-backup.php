@@ -37,6 +37,11 @@ class WPCOM_Backup extends WPCOM_Hosting_Feature_Page {
 	const WP_BUILD_PAGE = 'wpcom-backup';
 
 	/**
+	 * Its own global, as the admin shell can hold Backup and Protect in one document.
+	 */
+	const INITIAL_STATE_VAR = 'wpcomBackupInitialState';
+
+	/**
 	 * Product name, do not translate.
 	 */
 	const PAGE_TITLE = 'Jetpack VaultPress Backup';
@@ -65,15 +70,6 @@ class WPCOM_Backup extends WPCOM_Hosting_Feature_Page {
 	}
 
 	/**
-	 * Left to wpcom_add_jetpack_submenu(), which hides the entry only where it links Calypso's Backup instead.
-	 *
-	 * @return bool
-	 */
-	public static function hides_menu_entry() {
-		return false;
-	}
-
-	/**
 	 * Keep the Jetpack plugin's Backup dashboard off a WoA site whose plan lacks backups.
 	 *
 	 * Otherwise it claims the slug first and this page's upgrade prompt steps aside.
@@ -83,6 +79,16 @@ class WPCOM_Backup extends WPCOM_Hosting_Feature_Page {
 	 */
 	public static function filter_jetpack_backup_dashboard( $enabled ) {
 		return $enabled && self::has_feature();
+	}
+
+	/**
+	 * Tell My Jetpack when this page serves the Backup slug and Backup opens in wp-admin, so its Backup links open it rather than Jetpack Cloud.
+	 *
+	 * @param bool $provided Whether a host page serves `admin.php?page=jetpack-backup`.
+	 * @return bool
+	 */
+	public static function filter_backup_page_provided_by_host( $provided ) {
+		return $provided || ( static::should_register() && static::has_build() && static::is_modernized() );
 	}
 }
 

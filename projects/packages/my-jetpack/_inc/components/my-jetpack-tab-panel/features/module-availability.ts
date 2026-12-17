@@ -20,6 +20,15 @@ export function getOverrideReason( override: 'active' | 'inactive' ) {
 }
 
 /**
+ * Why a control the plan locks is disabled.
+ *
+ * @return The note shown beside the disabled control.
+ */
+export function getPlanLockedReason() {
+	return __( 'Not included in your plan', 'jetpack-my-jetpack' );
+}
+
+/**
  * Check whether the site owner can toggle a module, and why not when they can't.
  *
  * @param {MyJetpackModule} $module - The module to check.
@@ -66,6 +75,17 @@ export function getModuleAvailability( $module: MyJetpackModule ) {
 }
 
 /**
+ * Whether the plan is what stops the module: it is unavailable, but not for multisite, and no host forces it.
+ *
+ * @param $module - The module, once a missing connection or account is ruled out, which also makes it unavailable.
+ * @return True when the module can't run on the plan.
+ */
+export function isModulePlanLocked( $module: MyJetpackModule ): boolean {
+	const { isAvailable, isMultisiteBlocked } = getModuleAvailability( $module );
+	return ! isAvailable && ! isMultisiteBlocked && ! $module.override;
+}
+
+/**
  * Why the feature cannot run on this site, if something stops it, including a missing WordPress.com account.
  *
  * @param state - The feature's live state.
@@ -109,6 +129,9 @@ export function getFeatureStatusLabel( state: FeatureState, controlIsLink = fals
 		( state.pending || ( state.control.kind !== 'none' && ! controlIsLink ) )
 	) {
 		return null;
+	}
+	if ( state.needsSetup ) {
+		return __( 'Needs setup', 'jetpack-my-jetpack' );
 	}
 	return getActivationStatusLabel( state.status === 'active' );
 }

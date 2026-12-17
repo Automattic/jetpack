@@ -1,7 +1,8 @@
 /**
  * External dependencies
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { category, tag } from '@wordpress/icons';
 /**
  * Internal dependencies
@@ -170,6 +171,10 @@ describe( 'resolveLeaderboardRowAction', () => {
 } );
 
 describe( 'buildLeaderboardRow', () => {
+	afterEach( () => {
+		jest.useRealTimers();
+	} );
+
 	it( 'wraps links and makes their media decorative', () => {
 		const row = buildLeaderboardRow( {
 			label: 'Alice',
@@ -235,16 +240,14 @@ describe( 'buildLeaderboardRow', () => {
 
 		expect( screen.getByRole( 'button', { name: 'Flag' } ) ).toBeInTheDocument();
 		expect( row ).toMatchObject( { onClick, hasInteractiveLabel: true } );
-		// eslint-disable-next-line testing-library/no-node-access -- The wrapper has no accessible query target.
-		expect( screen.getByTitle( 'example.com' ).parentElement ).toHaveClass( 'chevronReserve' );
 	} );
 
-	it( 'rejects a trailing action on a row that opens a detail page', () => {
-		// @ts-expect-error -- A title that opens a detail page has no room for another action.
+	it( 'rejects a trailing action on a row that links out as a whole', () => {
+		// @ts-expect-error -- A row that is one outbound link has no room for another action.
 		const row = buildLeaderboardRow( {
-			label: 'Hello world',
+			label: 'example.com',
 			media: { kind: 'none' },
-			action: { kind: 'postLink', id: 41, href: 'https://example.com/hello/', search: {} },
+			action: { kind: 'link', href: 'https://example.com/' },
 			trailingAction: <button>Flag</button>,
 		} );
 
@@ -303,8 +306,8 @@ describe( 'buildLeaderboardRow', () => {
 	} );
 
 	it.each( [
-		[ 'a video detail link', { kind: 'videoLink', id: 12, search: {} }, '/video/12' ],
-		[ 'a post detail link', { kind: 'postLink', id: 5, search: {} }, '/post/5' ],
+		[ 'a video detail link', { kind: 'videoLink', id: 12, search: {} }, '/report/video/12' ],
+		[ 'a post detail link', { kind: 'postLink', id: 5, search: {} }, '/report/post/5' ],
 		[
 			'a public page link',
 			{ kind: 'postLink', href: 'https://example.com/hello/', search: {} },
@@ -337,6 +340,34 @@ describe( 'buildLeaderboardRow', () => {
 		expect( screen.getByTitle( 'Hello' ) ).toContainElement( screen.getByRole( 'presentation' ) );
 	} );
 
+	it( 'opens the report page of the row post type', () => {
+		Object.defineProperty( window, 'JetpackScriptData', {
+			configurable: true,
+			value: {
+				premium_analytics: {
+					single_report_pages: [ { path: 'page', entity: { kind: 'postType', name: 'page' } } ],
+				},
+			},
+		} );
+
+		try {
+			const row = buildLeaderboardRow( {
+				label: 'About',
+				media: { kind: 'none' },
+				action: { kind: 'postLink', id: 7, postType: 'page', search: {} },
+			} );
+
+			render( row.label );
+
+			expect( screen.getByRole( 'link', { name: 'About' } ) ).toHaveAttribute(
+				'href',
+				expect.stringMatching( /^\/report\/page\/7/ )
+			);
+		} finally {
+			delete window.JetpackScriptData;
+		}
+	} );
+
 	it( 'adds a "View" action beside the title when a post row also has a public URL', () => {
 		const row = buildLeaderboardRow( {
 			label: 'Hello',
@@ -347,7 +378,7 @@ describe( 'buildLeaderboardRow', () => {
 		render( row.label );
 
 		const title = screen.getByRole( 'link', { name: 'Hello' } );
-		expect( title ).toHaveAttribute( 'href', expect.stringMatching( /^\/post\/5/ ) );
+		expect( title ).toHaveAttribute( 'href', expect.stringMatching( /^\/report\/post\/5/ ) );
 		// The tooltip stays on the title, so hovering the arrow shows only "View".
 		expect( title ).toHaveAttribute( 'title', 'Hello' );
 		const view = screen.getByRole( 'link', { name: 'View "Hello" in a new tab' } );
@@ -362,6 +393,45 @@ describe( 'buildLeaderboardRow', () => {
 		// The title stretches over the row, so the click target stays the row.
 		expect( title ).toHaveClass( 'titleLink' );
 	} );
+
+	it.each( [
+		[
+			'with a live URL',
+			{ id: 5, href: 'https://example.com/hello/' },
+			[ 'Hello', 'View "Hello" in a new tab' ],
+		],
+		[ 'without a live URL', { id: 5, href: null }, [ 'Hello' ] ],
+		[ 'without a detail route', { href: 'https://example.com/hello/' }, [ 'Hello' ] ],
+	] )(
+		'renders a trailing action after the post title %s',
+		async ( _name, target, expectedLinks ) => {
+			const onExtraClick = jest.fn();
+			render(
+				buildLeaderboardRow( {
+					label: 'Hello',
+					media: { kind: 'none' },
+					action: { kind: 'postLink', ...target, search: {} },
+					trailingAction: (
+						<button type="button" onClick={ onExtraClick }>
+							Extra
+						</button>
+					),
+				} ).label
+			);
+
+			expect( screen.getByRole( 'link', { name: /^Hello/ } ) ).toHaveClass( 'titleLink' );
+			const links = screen.getAllByRole( 'link' );
+			expect( links.map( link => link.getAttribute( 'aria-label' ) ?? link.textContent ) ).toEqual(
+				expectedLinks
+			);
+			expect(
+				links.at( -1 )?.compareDocumentPosition( screen.getByRole( 'button', { name: 'Extra' } ) )
+			).toBe( Node.DOCUMENT_POSITION_FOLLOWING );
+
+			await userEvent.click( screen.getByRole( 'button', { name: 'Extra' } ) );
+			expect( onExtraClick ).toHaveBeenCalledTimes( 1 );
+		}
+	);
 
 	it( 'links the title out, with no "View" action, when the reader cannot open post details', () => {
 		Object.defineProperty( window, 'JetpackScriptData', {
@@ -418,9 +488,80 @@ describe( 'buildLeaderboardRow', () => {
 
 		expect( screen.getAllByRole( 'link' ) ).toHaveLength( 1 );
 		const title = screen.getByRole( 'link', { name: 'Hello' } );
-		expect( title ).toHaveAttribute( 'href', '/post/5' );
+		expect( title ).toHaveAttribute( 'href', '/report/post/5' );
 		// The lone link carries the row chrome itself; a two-link wrapper would take it instead.
 		expect( title ).toHaveClass( 'rowLink' );
+	} );
+
+	it.each( [
+		[ 'internal', { kind: 'postLink' as const, id: 5, href: null, search: {} }, '/report/post/5' ],
+		[
+			'external',
+			{ kind: 'postLink' as const, href: 'https://example.com/hello', search: {} },
+			'https://example.com/hello',
+		],
+	] )( 'describes the %s title link of an indicated row with its mark', ( _kind, action, href ) => {
+		render(
+			buildLeaderboardRow( {
+				label: 'Hello',
+				media: { kind: 'none' },
+				action,
+				indicator: 'Published in this period',
+			} ).label
+		);
+
+		// An external link's name also carries the new-tab marker.
+		const title = screen.getByRole( 'link', { name: /^Hello/ } );
+		expect( title ).toHaveAttribute( 'href', href );
+		expect( title ).toHaveAccessibleDescription( 'Published in this period' );
+		// The mark moves the row chrome to a wrapper, as a "View" action does.
+		// eslint-disable-next-line testing-library/no-node-access -- The wrapper has no accessible query target.
+		const wrapper = title.parentElement;
+		expect( wrapper ).toHaveClass( 'row' );
+		expect( wrapper ).toContainElement( screen.getByTestId( 'leaderboard-row-mark' ) );
+		expect( title ).toHaveClass( 'titleLink' );
+	} );
+
+	it( 'opens the title when the mark over it is clicked, keeping a held modifier key', async () => {
+		const opened = jest.fn( ( event: MouseEvent ) => event.preventDefault() );
+		render(
+			buildLeaderboardRow( {
+				label: 'Hello',
+				media: { kind: 'none' },
+				action: { kind: 'postLink', id: 5, href: 'https://example.com/hello/', search: {} },
+				indicator: 'Published in this period',
+			} ).label
+		);
+		screen.getByRole( 'link', { name: /^Hello/ } ).addEventListener( 'click', opened );
+
+		const user = userEvent.setup();
+		await user.click( screen.getByTestId( 'leaderboard-row-mark' ) );
+		await user.keyboard( '{Meta>}' );
+		await user.click( screen.getByTestId( 'leaderboard-row-mark' ) );
+
+		expect( opened.mock.calls.map( ( [ event ] ) => event.metaKey ) ).toEqual( [ false, true ] );
+	} );
+
+	it( 'names the mark in a tooltip on hover, hidden from assistive tech', async () => {
+		jest.useFakeTimers();
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
+		render(
+			buildLeaderboardRow( {
+				label: 'Hello',
+				media: { kind: 'none' },
+				action: { kind: 'postLink', id: 5, href: null, search: {} },
+				indicator: 'Published in this period',
+			} ).label
+		);
+
+		expect( screen.queryByTestId( 'leaderboard-row-mark-tooltip' ) ).not.toBeInTheDocument();
+
+		await user.hover( screen.getByTestId( 'leaderboard-row-mark' ) );
+		await act( () => jest.runAllTimersAsync() );
+
+		const tooltip = screen.getByTestId( 'leaderboard-row-mark-tooltip' );
+		expect( tooltip ).toHaveTextContent( 'Published in this period' );
+		expect( tooltip ).toHaveAttribute( 'aria-hidden', 'true' );
 	} );
 
 	it( 'returns chart button props for a drill-down without nesting an action', () => {

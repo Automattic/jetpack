@@ -16,6 +16,89 @@ use WorDBless\BaseTestCase;
 class WP_Build_Polyfills_Test extends BaseTestCase {
 
 	/**
+	 * Registered pages retain the upstream preload first and add the 7.1 path once.
+	 */
+	public function test_registered_pages_preload_site_data_once() {
+		$pages      = array(
+			array(
+				'prefix' => 'example-plugin',
+				'slug'   => 'first-dashboard',
+			),
+			array( 'slug' => 'default-dashboard' ),
+			array(
+				'prefix' => '',
+				'slug'   => 'empty-prefix-dashboard',
+			),
+		);
+		$paths      = array(
+			'/?_fields=description,generate_animated_image_subsizes,gmt_offset,home,image_max_bit_depth,image_sizes,image_size_threshold,image_strip_meta,name,site_icon,site_icon_url,site_logo,timezone_string,url,page_for_posts,page_on_front,show_on_front',
+			array( '/wp/v2/settings', 'OPTIONS' ),
+		);
+		$expected   = $paths;
+		$expected[] = '/?_fields=description,gmt_offset,home,image_max_bit_depth,image_sizes,image_size_threshold,image_strip_meta,name,site_icon,site_icon_url,site_logo,timezone_string,url,page_for_posts,page_on_front,show_on_front';
+
+		WP_Build_Polyfills::register( 'first-consumer', array(), null, $pages );
+		WP_Build_Polyfills::register(
+			'second-consumer',
+			array(),
+			null,
+			array(
+				array(
+					'prefix' => 'other_plugin',
+					'slug'   => 'later-dashboard',
+				),
+			)
+		);
+		WP_Build_Polyfills::register( 'first-consumer', array(), null, $pages );
+
+		foreach ( array( 'example_plugin_first_dashboard', 'gutenberg_default_dashboard', 'gutenberg_empty_prefix_dashboard', 'other_plugin_later_dashboard' ) as $page ) {
+			$filter = $page . '_wp_admin_preload_paths';
+			$actual = apply_filters( $filter, $paths );
+			$this->assertSame( $expected, $actual, $filter );
+			$this->assertSame( $expected, apply_filters( $filter, $actual ), $filter );
+			$this->assertCount( 1, $GLOBALS['wp_filter'][ $filter ]->callbacks[10], $filter );
+		}
+	}
+
+	/**
+	 * A consumer without page configuration does not add a page preload hook.
+	 */
+	public function test_register_without_pages_adds_no_preload_hook() {
+		$before = preg_grep( '/_wp_admin_preload_paths$/', array_keys( $GLOBALS['wp_filter'] ) );
+		WP_Build_Polyfills::register( 'other-plugin', array() );
+		$after = preg_grep( '/_wp_admin_preload_paths$/', array_keys( $GLOBALS['wp_filter'] ) );
+		$this->assertSame( $before, $after );
+	}
+
+	/**
+	 * Malformed page entries do not add preload hooks.
+	 *
+	 * @dataProvider malformed_pages
+	 * @param mixed $page Page entry.
+	 */
+	#[DataProvider( 'malformed_pages' )]
+	public function test_register_skips_malformed_pages( $page ) {
+		$before = preg_grep( '/_wp_admin_preload_paths$/', array_keys( $GLOBALS['wp_filter'] ) );
+		WP_Build_Polyfills::register( 'example-plugin', array(), null, array( $page ) );
+		$after = preg_grep( '/_wp_admin_preload_paths$/', array_keys( $GLOBALS['wp_filter'] ) );
+		$this->assertSame( $before, $after );
+	}
+
+	/**
+	 * Malformed page entries.
+	 *
+	 * @return array Test cases.
+	 */
+	public static function malformed_pages() {
+		return array(
+			'string entry'    => array( 'example-dashboard' ),
+			'missing slug'    => array( array( 'prefix' => 'example_plugin' ) ),
+			'empty slug'      => array( array( 'slug' => '' ) ),
+			'non-string slug' => array( array( 'slug' => 123 ) ),
+		);
+	}
+
+	/**
 	 * Temporary build directory for fake asset files.
 	 *
 	 * @var ?string
@@ -860,7 +943,7 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
 	public function test_register_modules_force_replaces_widget_primitives_with_old_gutenberg() {
-		define( 'GUTENBERG_VERSION', '23.8.0' );
+		define( 'GUTENBERG_VERSION', '24.3.1' );
 
 		$GLOBALS['wp_script_modules'] = new \WP_Script_Modules();
 		wp_register_script_module( '@wordpress/widget-primitives', 'https://example.com/old-gutenberg-widget-primitives.js', array(), '1.0.0-gutenberg' );
@@ -886,7 +969,7 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
 	public function test_register_modules_does_not_replace_widget_primitives_with_supported_gutenberg() {
-		define( 'GUTENBERG_VERSION', '24.1.0' );
+		define( 'GUTENBERG_VERSION', '24.4.0' );
 
 		$GLOBALS['wp_script_modules'] = new \WP_Script_Modules();
 		wp_register_script_module( '@wordpress/widget-primitives', 'https://example.com/gutenberg-widget-primitives.js', array(), '1.0.0-gutenberg' );
@@ -903,6 +986,46 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 		$module = $this->get_module_data( '@wordpress/widget-primitives' );
 		$this->assertNotNull( $module );
 		$this->assertSame( '1.0.0-gutenberg', $module['version'] );
+	}
+
+	/**
+	 * Core registers widget-primitives from WP 7.2, from a Gutenberg branch older than the bundled
+	 * copy, so with no Gutenberg active the bundled copy has to displace it (STATS-620).
+	 */
+	public function test_register_modules_replaces_core_widget_primitives_without_gutenberg() {
+		$GLOBALS['wp_script_modules'] = new \WP_Script_Modules();
+		wp_register_script_module( '@wordpress/widget-primitives', includes_url( 'js/dist/script-modules/widget-primitives/index.js' ), array(), '1.0.0-core' );
+
+		$this->invoke_register_modules( $this->make_widget_primitives_build( '0.11.0', 'bundled' ) );
+
+		$this->assert_widget_primitives_from( 'bundled' );
+	}
+
+	/**
+	 * A copy released before the Core check records its version even where Core won the ID, so
+	 * the recorded version says the module is served when Core's copy is what the page gets.
+	 */
+	public function test_register_modules_replaces_core_widget_primitives_despite_a_recorded_version() {
+		$GLOBALS['wp_script_modules'] = new \WP_Script_Modules();
+		wp_register_script_module( '@wordpress/widget-primitives', includes_url( 'js/dist/script-modules/widget-primitives/index.js' ), array(), '1.0.0-core' );
+		$GLOBALS[ WP_Build_Polyfills::MODULE_VERSIONS_GLOBAL ] = array( '@wordpress/widget-primitives' => '0.11.0' );
+
+		$this->invoke_register_modules( $this->make_widget_primitives_build( '0.11.0', 'bundled' ) );
+
+		$this->assert_widget_primitives_from( 'bundled' );
+	}
+
+	/**
+	 * Nothing exposes the package version behind a registration, so a copy from outside
+	 * wp-includes could be newer than the bundled one and keeps first-wins.
+	 */
+	public function test_register_modules_keeps_third_party_widget_primitives_without_gutenberg() {
+		$GLOBALS['wp_script_modules'] = new \WP_Script_Modules();
+		wp_register_script_module( '@wordpress/widget-primitives', 'https://example.com/other-plugin-widget-primitives.js', array(), '1.0.0-third-party' );
+
+		$this->invoke_register_modules( $this->make_widget_primitives_build( '0.11.0', 'bundled' ) );
+
+		$this->assert_widget_primitives_from( '1.0.0-third-party' );
 	}
 
 	/**
@@ -959,7 +1082,7 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
 	public function test_register_modules_newer_copy_leaves_supported_gutenberg_copy() {
-		define( 'GUTENBERG_VERSION', '24.1.0' );
+		define( 'GUTENBERG_VERSION', '24.4.0' );
 
 		$GLOBALS['wp_script_modules'] = new \WP_Script_Modules();
 		wp_register_script_module( '@wordpress/widget-primitives', 'https://example.com/gutenberg-widget-primitives.js', array(), '1.0.0-gutenberg' );

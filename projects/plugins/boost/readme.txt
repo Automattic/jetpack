@@ -2,10 +2,10 @@
 Contributors: automattic, xwp, adnan007, bjorsch, danwalmsley, davidlonjon, dilirity, donncha, ebinnion, exelero, jeherve, jpolakovic, karthikbhatb, kraftbj, lsarsfield, luchad0res, pyronaur, rheinardkorf, scruffian, thingalon, dlocc
 Donate link: https://automattic.com
 Tags: performance, speed, web vitals, critical css, cache
-Requires at least: 7.0
-Tested up to: 7.1
+Requires at least: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 4.8.1
+Stable tag: 4.10.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -191,9 +191,12 @@ If you run into compatibility issues, please do let us know. You can drop us a l
 4. Historical performance tracking with the upgraded plan.
 
 == Changelog ==
-### 4.8.1 - 2026-10-08
+### 4.10.2 - 2026-12-17
 #### Fixed
-- Page Cache: Improve cache key handling and URL purges for unusual request URIs and parameters. Clear old cached pages once after updating.
+- Admin shell: Open the Boost dashboard, not Getting Started, when you switch to Boost from another Jetpack dashboard after buying a plan that includes Boost.
+- Critical CSS: Keep serving manual Critical CSS after a site's first upgrade from the free plan, until automatic Critical CSS is turned on, without offering an upgrade.
+- Dashboard: Load the Boost page faster on plans that include priority support, by skipping the plan features lookup when the plan hasn't changed.
+- Fix an error that prevented deleting Jetpack Boost while WooCommerce was active.
 
 --------
 

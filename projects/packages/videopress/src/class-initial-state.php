@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\VideoPress;
 
 use Automattic\Jetpack\Connection\Initial_State as Connection_Initial_State;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\My_Jetpack\Product;
 use Automattic\Jetpack\My_Jetpack\Products as My_Jetpack_Products;
 use Automattic\Jetpack\Status;
@@ -79,14 +80,35 @@ class Initial_State {
 			return;
 		}
 
-		wp_add_inline_script( self::SCRIPT_HANDLE, ( new self() )->render(), 'before' );
+		self::attach_to( self::SCRIPT_HANDLE );
+	}
 
+	/**
+	 * Inline the initial-state payload, and the connection state, before a script.
+	 *
+	 * @since 0.63.0
+	 *
+	 * @param string $handle A registered script handle.
+	 * @return void
+	 */
+	public static function attach_to( $handle ) {
+		wp_add_inline_script( $handle, self::get_script(), 'before' );
+	}
+
+	/**
+	 * The initial-state payload and the connection state, as one inline script.
+	 *
+	 * @since 0.64.0
+	 *
+	 * @return string
+	 */
+	public static function get_script() {
 		// Hydrate the JP connection store (`window.JP_CONNECTION_INITIAL_STATE`)
 		// so shared connection-aware hooks — notably
 		// `useProductCheckoutWorkflow`, which powers the upgrade CTA — work on
 		// the modernized dashboard exactly as they do on the legacy one. This
 		// also sets `window.jpTracksContext.blog_id` for `@automattic/jetpack-analytics`.
-		Connection_Initial_State::render_script( self::SCRIPT_HANDLE );
+		return ( new self() )->render() . "\n" . Connection_Initial_State::render();
 	}
 
 	/**
@@ -127,6 +149,9 @@ class Initial_State {
 				// cache miss this issues a synchronous WPCOM request that blocks
 				// page rendering until it returns.
 				'hasVideoPressAccess'   => self::has_videopress_access(),
+				// False on WoA plans without VideoPress (e.g. Personal). Those sites can't
+				// upload at all, so the dashboard must not describe them as the free plan.
+				'isVideoPressEligible'  => self::is_videopress_eligible(),
 				'isVideoPress1TB'       => self::has_videopress_feature( 'videopress-1tb-storage' ),
 				'isVideoPressUnlimited' => self::has_videopress_feature( 'videopress-unlimited-storage' ),
 			),
@@ -206,6 +231,22 @@ class Initial_State {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether the site's plan can upload VideoPress videos at all.
+	 *
+	 * Only WoA sites are gated by plan here. Elsewhere Current_Plan::supports()
+	 * reports the free tier as available to every plan, so the check is true.
+	 *
+	 * @return bool
+	 */
+	public static function is_videopress_eligible() {
+		if ( ! ( new Host() )->is_woa_site() ) {
+			return true;
+		}
+
+		return (bool) Current_Plan::supports( 'videopress' );
 	}
 
 	/**

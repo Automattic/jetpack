@@ -88,6 +88,7 @@ class Defaults {
 		'jetpack_premium_analytics_enabled',
 		'jetpack_protect_global_whitelist',
 		'jetpack_protect_key',
+		'jetpack_protect_vulnerability_checks',
 		'jetpack_publicize_options',
 		'jetpack_relatedposts',
 		'jetpack_social_message_template',
@@ -173,6 +174,7 @@ class Defaults {
 		'videopress_player_preload_disabled',
 		'videopress_playlist_index',
 		'videopress_private_enabled_for_site',
+		'videopress_download_disabled',
 		'videopress_share_menu_disabled',
 		'wordads_ccpa_enabled',
 		'wordads_ccpa_privacy_policy_url',
@@ -208,9 +210,11 @@ class Defaults {
 		'wpcom_reader_views_enabled',
 		'wpcom_site_setup',
 		'wpcom_subscription_emails_use_excerpt',
+		'wpcom_subscription_emails_only_track_if_allowed',
 		'jetpack_subscriptions_reply_to',
 		'jetpack_subscriptions_from_name',
 		'jetpack_verbum_subscription_modal',
+		'jetpack_email_design_enabled',
 		'jetpack_blocks_disabled',
 		'jetpack_newsletters_publishing_default_frequency',
 		'jetpack_scheduled_plugins_update',
@@ -343,7 +347,7 @@ class Defaults {
 		'is_main_network'                   => array( __CLASS__, 'is_multi_network' ),
 		'is_multi_site'                     => 'is_multisite',
 		'is_version_controlled'             => array( 'Automattic\\Jetpack\\Sync\\Functions', 'is_version_controlled' ),
-		'locale'                            => 'get_locale',
+		'locale'                            => array( 'Automattic\\Jetpack\\Sync\\Functions', 'get_site_locale' ),
 		'main_network_site'                 => array( 'Automattic\\Jetpack\\Connection\\Urls', 'main_network_site_url' ),
 		'main_network_site_wpcom_id'        => array( 'Automattic\\Jetpack\\Sync\\Functions', 'main_network_site_wpcom_id' ),
 		'paused_plugins'                    => array( 'Automattic\\Jetpack\\Sync\\Functions', 'get_paused_plugins' ),
@@ -479,6 +483,7 @@ class Defaults {
 		'od_url_metrics', // Optimization Detective - Log URL metrics.
 		'ap_outbox', // ActivityPub Outbox; only used for broadcasting ActivityPub activity to followers.
 		'shop_order_placehold', // WooCommerce placeholder - Used to maintain compatibility and references when switching between WP Posts-based order storage and the newer HPOS tables.
+		'vp_caption_track', // VideoPress caption tracks: a video's full spoken text, read on the site only.
 	);
 
 	/**
@@ -501,6 +506,7 @@ class Defaults {
 		'avatar_comment_types',
 		'avatar_data',
 		'avatar_url',
+		'blog',
 		'bloginfo_rss',
 		'blogs_of_user',
 		'bookmark_link',
@@ -576,6 +582,8 @@ class Defaults {
 		'post_galleries',
 		'post_gallery',
 		'post_link',
+		'post_meta',
+		'post_metadata',
 		'post_modified_time',
 		'post_status',
 		'post_time',
@@ -630,11 +638,14 @@ class Defaults {
 		'user',
 		'user_created_user',
 		'user_form',
+		'user_meta',
+		'user_metadata',
 		'user_profile',
 		'user_profile_update',
 		'usermeta',
 		'usernumposts',
 		'users_drafts',
+		'webauthn_device',
 		'webhook',
 		'widget',
 		'woocommerce_archive',
@@ -804,6 +815,8 @@ class Defaults {
 		'vimeo_poster_image',
 		'_jetpack_blogging_prompt_key',
 		'footnotes', // Core footnotes block
+		'subheadline', // MediaNews Group. Needed for the WordPress.com Reader subtitle.
+		'newspack_post_subtitle', // Newspack. Needed for the WordPress.com Reader subtitle.
 	);
 
 	/**

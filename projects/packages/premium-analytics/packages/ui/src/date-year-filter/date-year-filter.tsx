@@ -32,9 +32,7 @@ export type DateYearFilterProps = {
 	 */
 	onSelect: ( range: DateRange, id: YearSurfacePresetId ) => void;
 
-	/**
-	 * IANA timezone string (e.g., 'America/New_York').
-	 */
+	/** The site's zone: an IANA name, or a `±HH:MM` offset. */
 	timeZone: string;
 
 	/**

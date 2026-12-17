@@ -15,6 +15,8 @@ jest.mock( '@automattic/jetpack-analytics', () => ( {
 		tracks: { recordEvent: ( ...args: unknown[] ) => mockRecordEvent( ...args ) },
 	},
 } ) );
+// tests/jest.setup.js mocks this hook for every other test file.
+jest.unmock( '../index' );
 
 // Imports must come after the jest.mock factory above.
 import { CONNECTION_STORE_ID } from '@automattic/jetpack-connection';
@@ -33,6 +35,7 @@ import useAnalytics from '../index';
 function connectionSelectors() {
 	return select( CONNECTION_STORE_ID ) as unknown as {
 		getUserConnectionData: () => unknown;
+		getConnectedPlugins: () => unknown;
 	};
 }
 
@@ -124,5 +127,88 @@ describe( 'useAnalytics', () => {
 		} );
 
 		expect( mockInitialize ).toHaveBeenCalledWith( 99999, 'bobsacramento' );
+	} );
+
+	describe( 'default properties', () => {
+		const initialState = window.myJetpackInitialState;
+
+		afterEach( () => {
+			window.myJetpackInitialState = initialState;
+			delete window.JetpackScriptData;
+		} );
+
+		/**
+		 * Records an event from a page loaded with the given host and plan.
+		 *
+		 * @param scriptHost - The `site.host` value the script data reports.
+		 * @param planSlug   - The plan slug the initial state carries.
+		 * @param properties - Properties the caller passes to `recordEvent`.
+		 * @param state      - Other initial state the page carries.
+		 * @return The properties that reached `@automattic/jetpack-analytics`.
+		 */
+		function recordFrom(
+			scriptHost: string,
+			planSlug: string,
+			properties?: Record< string, unknown >,
+			state: Partial< typeof window.myJetpackInitialState > = {}
+		) {
+			window.myJetpackInitialState = { ...initialState, planSlug, ...state };
+			window.JetpackScriptData = {
+				site: { host: scriptHost },
+			} as unknown as typeof window.JetpackScriptData;
+
+			const { result } = renderHook( () => useAnalytics() );
+			result.current.recordEvent( 'jetpack_myjetpack_page_view', properties );
+
+			return mockRecordEvent.mock.calls[ 0 ][ 1 ];
+		}
+
+		it.each( [
+			[ 'woa', 'personal-bundle', 'atomic' ],
+			[ 'wpcom', 'value_bundle', 'simple' ],
+			[ 'unknown', 'jetpack_free', 'self-hosted' ],
+			[ 'atomic', 'jetpack_complete', 'self-hosted' ],
+		] )( 'reports the %s host with plan %s as %s', ( scriptHost, plan, siteType ) => {
+			expect( recordFrom( scriptHost, plan ) ).toMatchObject( { plan, site_type: siteType } );
+		} );
+
+		it.each( [
+			[ 'staff on a production site', { isA11n: true, isTest: false }, true, false ],
+			[ 'a customer on a test site', { isA11n: false, isTest: true }, false, true ],
+			[ 'a page rendered without the flags', undefined, false, false ],
+		] )( 'reports the staff and test flags for %s', ( _site, tracks, isA11n, isTest ) => {
+			expect( recordFrom( 'woa', 'personal-bundle', undefined, { tracks } ) ).toMatchObject( {
+				is_a11n: isA11n,
+				is_test: isTest,
+			} );
+		} );
+
+		it( 'lets a caller override the defaults', () => {
+			expect(
+				recordFrom( 'woa', 'personal-bundle', { plan: 'custom', site_type: 'custom' } )
+			).toMatchObject( { plan: 'custom', site_type: 'custom' } );
+		} );
+	} );
+
+	// The connection package's initial state lists `{ name, slug }`; Backup's page keys them by slug.
+	it.each( [
+		[
+			'a list',
+			[
+				{ name: 'Jetpack Boost', slug: 'jetpack-boost' },
+				{ name: 'Jetpack', slug: 'jetpack' },
+				{ name: 'Jetpack VaultPress Backup', slug: 'jetpack-backup' },
+			],
+			'jetpack,backup,boost',
+		],
+		[ 'a map keyed by slug', { 'jetpack-boost': {}, jetpack: {} }, 'jetpack,boost' ],
+		[ 'nothing yet', {}, '' ],
+	] )( 'reports connected plugins given as %s by slug', ( _shape, plugins, expected ) => {
+		jest.spyOn( connectionSelectors(), 'getConnectedPlugins' ).mockReturnValue( plugins );
+
+		const { result } = renderHook( () => useAnalytics() );
+		result.current.recordEvent( 'jetpack_myjetpack_page_view' );
+
+		expect( mockRecordEvent.mock.calls[ 0 ][ 1 ] ).toMatchObject( { referring_plugins: expected } );
 	} );
 } );

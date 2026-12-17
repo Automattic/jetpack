@@ -8,9 +8,13 @@
 namespace Automattic\Jetpack\Protect;
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
+use Automattic\Jetpack\Admin_UI\Admin_Shell;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Modules;
+use Automattic\Jetpack\Protect\Abilities\Protect_Abilities;
 use Automattic\Jetpack\Protect_Status\Plan;
+use Automattic\Jetpack\Protect_Status\Scan_Status;
+use Automattic\Jetpack\Protect_Status\Status as Protect_Status;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Terms_Of_Service;
@@ -32,7 +36,7 @@ class Dashboard {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.5.0';
+	const PACKAGE_VERSION = '0.7.6';
 
 	/**
 	 * Sidebar menu slug, shared with the Jetpack Protect plugin so the page address never changes.
@@ -55,6 +59,11 @@ class Dashboard {
 	 * @var string
 	 */
 	const RENDER_FUNCTION = 'jetpack_protect_jetpack_protect_dashboard_wp_admin_render_page';
+
+	/**
+	 * Sets the flag the page's Tracks client records under.
+	 */
+	const TRACKS_STATE_SCRIPT = 'window.jetpackProtectTracks = true;';
 
 	/**
 	 * The settings section that owns each Jetpack security module, for links from other screens.
@@ -113,7 +122,19 @@ class Dashboard {
 		// Before Admin_Menu registers its items at 1000, and after the Protect plugin adds its own on `_admin_menu`.
 		add_action( 'admin_menu', array( __CLASS__, 'add_menu' ), 999 );
 		add_action( 'rest_api_init', array( __CLASS__, 'register_rest_routes' ) );
+		if ( class_exists( Admin_Shell::class ) ) {
+			add_filter( 'jetpack_admin_shell_members', array( __CLASS__, 'add_admin_shell_member' ) );
+		}
 		Threat_Count::init();
+		Settings::init();
+		// On plugins_loaded, so any plugin can turn abilities off with `jetpack_wp_abilities_enabled`.
+		if ( did_action( 'plugins_loaded' ) ) {
+			Protect_Abilities::init();
+		} else {
+			add_action( 'plugins_loaded', array( Protect_Abilities::class, 'init' ) );
+		}
+		add_action( 'add_option_' . Scan_Status::OPTION_NAME, array( Dashboard_Threats::class, 'prune_on_stored_scan' ), 10, 2 );
+		add_action( 'update_option_' . Scan_Status::OPTION_NAME, array( Dashboard_Threats::class, 'prune_on_stored_scan' ), 10, 2 );
 
 		foreach ( array_keys( self::MODULE_SECTIONS ) as $module ) {
 			add_filter( self::CONFIGURATION_URL_FILTER . $module, array( __CLASS__, 'filter_module_configuration_url' ) );
@@ -181,7 +202,7 @@ class Dashboard {
 		$key = $section->get_key();
 		if ( isset( self::$sections[ $key ] ) ) {
 			/* translators: %s is a dashboard section key. */
-			$message = sprintf( __( 'A Protect dashboard section with the key "%s" is already registered.', 'jetpack-protect-pkg' ), $key );
+			$message = sprintf( __( 'A Protect page section with the key "%s" is already registered.', 'jetpack-protect-pkg' ), $key );
 			_doing_it_wrong( __METHOD__, esc_html( $message ), '0.1.0' );
 			return;
 		}
@@ -218,8 +239,17 @@ class Dashboard {
 	 * @return void
 	 */
 	public static function print_initial_state() {
+		wp_print_inline_script_tag( self::get_initial_state_script() );
+	}
+
+	/**
+	 * The script that sets `window.jetpackProtectDashboard`.
+	 *
+	 * @return string
+	 */
+	private static function get_initial_state_script() {
 		$state = wp_json_encode( (object) self::get_initial_state(), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP );
-		wp_print_inline_script_tag( 'window.jetpackProtectDashboard = ' . ( false === $state ? '{}' : $state ) . ';' );
+		return 'window.jetpackProtectDashboard = ' . ( false === $state ? '{}' : $state ) . ';';
 	}
 
 	/**
@@ -339,6 +369,93 @@ class Dashboard {
 	}
 
 	/**
+	 * Register Protect with the admin shell, which switches between Jetpack dashboards without a page load.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param array $members Shell members keyed by admin page slug.
+	 * @return array
+	 */
+	public static function add_admin_shell_member( $members ) {
+		if ( ( new Host() )->is_wpcom_simple() || ! file_exists( dirname( __DIR__ ) . '/build/build.php' ) ) {
+			return $members;
+		}
+
+		$members[ self::MENU_SLUG ] = array(
+			'build_prefix' => 'jetpack_protect',
+			'build_page'   => self::WP_BUILD_PAGE_ID,
+			'init_modules' => array( '@jetpack-protect/init' ),
+			// "Protect" is a product name and is not translated.
+			'title'        => 'Protect',
+			'header'       => array(
+				'title'    => 'Protect',
+				'subtitle' => '',
+			),
+			'capability'   => 'manage_options',
+			'handles'      => array( 'jetpack-script-data', 'jp-tracks', 'wp-jp-i18n-loader' ),
+			'data'         => array( __CLASS__, 'get_guest_data_script' ),
+			'load'         => array( __CLASS__, 'load_as_admin_shell_guest' ),
+		);
+		return $members;
+	}
+
+	/**
+	 * Ready the Protect routes and page data while another dashboard's page is open, without the screen ID alias.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @return void
+	 */
+	public static function load_as_admin_shell_guest() {
+		// A menu hover readies the page and may fetch the report; the page's own load caches it.
+		if ( self::is_admin_shell_guest_request() ) {
+			$keep_stored = static function ( $value, $old_value ) {
+				return $old_value;
+			};
+			foreach ( array( Scan_Status::class, \Automattic\Jetpack\Protect_Status\Protect_Status::class ) as $status ) {
+				add_filter( 'pre_update_option_' . $status::OPTION_NAME, $keep_stored, 10, 2 );
+				add_filter( 'pre_update_option_' . $status::OPTION_TIMESTAMP_NAME, $keep_stored, 10, 2 );
+			}
+		}
+
+		if ( ! self::load_wp_build( dirname( __DIR__ ) . '/build/build.php', false ) ) {
+			return;
+		}
+		add_filter( 'jetpack_admin_js_script_data', array( __CLASS__, 'add_tracks_identity' ), 20 );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_tracks_transport' ) );
+	}
+
+	/**
+	 * Whether this is the admin shell's hover request, not another dashboard's page readying Protect for a switch.
+	 *
+	 * @return bool
+	 */
+	private static function is_admin_shell_guest_request() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared only; the shell checks the nonce.
+		return wp_doing_ajax() && isset( $_GET['action'] ) && Admin_Shell::GUEST_ACTION === wp_unslash( $_GET['action'] );
+	}
+
+	/**
+	 * What render() prints in the page body, for the admin shell's guest endpoint, which prints no body.
+	 *
+	 * @since 0.7.2
+	 *
+	 * @return string
+	 */
+	public static function get_guest_data_script() {
+		// The build failed to load, so the page can't boot and its state needn't be built.
+		if ( ! function_exists( self::RENDER_FUNCTION ) ) {
+			return '';
+		}
+
+		$script = self::get_initial_state_script();
+		if ( self::can_use_analytics() ) {
+			$script .= "\n" . self::TRACKS_STATE_SCRIPT;
+		}
+		return $script;
+	}
+
+	/**
 	 * Load the Tracks script that sends queued events; other packages only load it for some plans.
 	 *
 	 * @return void
@@ -385,8 +502,7 @@ class Dashboard {
 	 * @return bool
 	 */
 	public static function is_dashboard_request() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading the page slug only.
-		return isset( $_GET['page'] ) && self::MENU_SLUG === sanitize_text_field( wp_unslash( $_GET['page'] ) );
+		return Protect_Status::is_protect_page();
 	}
 
 	/**
@@ -434,10 +550,13 @@ class Dashboard {
 	/**
 	 * Load a wp-build index and, if it can render the page, its scripts and polyfills.
 	 *
+	 * @since 0.7.0 Added the `$alias` parameter.
+	 *
 	 * @param string $build_index Path to the generated build.php.
+	 * @param bool   $alias       Whether to alias the screen ID. Pass false to ready the routes on another page, which must not boot it.
 	 * @return bool Whether the build can render the page.
 	 */
-	public static function load_wp_build( $build_index ) {
+	public static function load_wp_build( $build_index, $alias = true ) {
 		if ( ! file_exists( $build_index ) ) {
 			return false;
 		}
@@ -446,14 +565,16 @@ class Dashboard {
 			require_once $build_index;
 		};
 
-		// Fallback: an older wp-build-polyfills under the jetpack-autoloader may predate load_with_alias().
-		if ( method_exists( WP_Build_Screen_Id::class, 'load_with_alias' ) ) {
+		if ( ! $alias ) {
+			$load_wp_build();
+		} elseif ( method_exists( WP_Build_Screen_Id::class, 'load_with_alias' ) ) {
 			WP_Build_Screen_Id::load_with_alias(
 				array( __CLASS__, 'alias_screen_id' ),
 				array( __CLASS__, 'restore_screen_id' ),
 				$load_wp_build
 			);
 		} else {
+			// An older wp-build-polyfills under the jetpack-autoloader may predate load_with_alias().
 			add_action( 'admin_enqueue_scripts', array( __CLASS__, 'alias_screen_id' ) );
 			$load_wp_build();
 			add_action( 'admin_enqueue_scripts', array( __CLASS__, 'restore_screen_id' ) );
@@ -474,7 +595,14 @@ class Dashboard {
 
 		WP_Build_Polyfills::register(
 			'jetpack-protect',
-			array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS )
+			array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS ),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_protect',
+					'slug'   => self::WP_BUILD_PAGE_ID,
+				),
+			)
 		);
 
 		return true;
@@ -543,7 +671,7 @@ class Dashboard {
 	 */
 	public static function print_tracks_state() {
 		if ( self::can_use_analytics() ) {
-			wp_print_inline_script_tag( 'window.jetpackProtectTracks = true;' );
+			wp_print_inline_script_tag( self::TRACKS_STATE_SCRIPT );
 		}
 	}
 
@@ -592,7 +720,7 @@ class Dashboard {
 
 		printf(
 			'<div class="wrap"><h1>Protect</h1><div class="notice notice-error"><p>%s</p></div></div>',
-			esc_html__( 'The Protect dashboard could not be loaded because its assets are missing.', 'jetpack-protect-pkg' )
+			esc_html__( 'The Protect page could not be loaded because its assets are missing.', 'jetpack-protect-pkg' )
 		);
 	}
 }

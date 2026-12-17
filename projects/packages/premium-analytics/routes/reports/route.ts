@@ -72,7 +72,7 @@ export const route = {
 			!! definition.resolveSection &&
 			resolvedSection !== currentSearch.section;
 
-		const limited = await dateWindowRedirect( currentSearch, policy, {
+		const limited = dateWindowRedirect( currentSearch, policy, {
 			seed: () => {
 				// Allowlist the params this page owns rather than spreading `currentSearch`
 				// wholesale, so foreign params a link carried in aren't persisted.
@@ -82,12 +82,17 @@ export const route = {
 					...( resolvedSection ? { section: resolvedSection } : {} ),
 				};
 				// Reports are site-wide: drop the detail-page scopes `normalizeReportParams`
-				// keeps, so a link carrying one can't scope a report to a post or author.
+				// keeps, so a link carrying one can't scope a report to a post, author or company.
 				delete seeded.post_id;
 				delete seeded.author_id;
+				delete seeded.company;
 				return seeded;
 			},
-			needsSeed: needsSectionSeed,
+			needsSeed:
+				needsSectionSeed ||
+				'post_id' in currentSearch ||
+				'author_id' in currentSearch ||
+				'company' in currentSearch,
 			requested: currentSearch,
 		} );
 		if ( limited ) {

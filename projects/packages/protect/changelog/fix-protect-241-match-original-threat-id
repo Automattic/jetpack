@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Scan: Show a threat from an alert email as fixed in the report after Scan gives it a new ID.

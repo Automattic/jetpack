@@ -140,9 +140,11 @@ if (
 
 			$regexes = array();
 
-			$regexes[] = '#<script[^>]+?src="https?://(secure|static)\.polldaddy\.com/p/([0-9]+)\.js"[^>]*+>\s*?</script>\r?\n?(<noscript>.*?</noscript>)?#i';
+			$src = 'src="https?://(?:secure|static)\.polldaddy\.com/p/[0-9]++\.js"';
 
-			$regexes[] = '#&lt;script(?:[^&]|&(?!gt;))+?src="https?://(secure|static)\.polldaddy\.com/p/([0-9]+)\.js"(?:[^&]|&(?!gt;))*+&gt;\s*?&lt;/script&gt;\r?\n?(&lt;noscript&gt;.*?&lt;/noscript&gt;)?#i';
+			$regexes[] = '#<script(?:(?!<script|' . $src . ')[^>])++src="https?://(secure|static)\.polldaddy\.com/p/([0-9]++)\.js"(?:(?!<script)[^>])*+>\s*+</script>\r?\n?(<noscript>(?:(?!<script|</noscript>).)*+</noscript>)?#i';
+
+			$regexes[] = '#&lt;script(?:(?!&gt;|&lt;script|' . $src . ')[\s\S])++src="https?://(secure|static)\.polldaddy\.com/p/([0-9]++)\.js"(?:(?!&gt;|&lt;script)[\s\S])*+&gt;\s*+&lt;/script&gt;\r?\n?(&lt;noscript&gt;(?:(?!&lt;script|&lt;/noscript&gt;).)*+&lt;/noscript&gt;)?#i';
 
 			foreach ( $regexes as $regex ) {
 				if ( ! preg_match_all( $regex, $content, $matches, PREG_SET_ORDER ) ) {
@@ -736,6 +738,10 @@ if (
 		 * @param string $content Post content.
 		 */
 		function crowdsignal_link( $content ) {
+			if ( ! is_string( $content ) ) {
+				return $content;
+			}
+
 			if (
 				class_exists( 'Jetpack_AMP_Support' )
 				&& Jetpack_AMP_Support::is_amp_request()
@@ -744,18 +750,22 @@ if (
 			}
 
 			// Replace poll links.
-			$content = jetpack_preg_replace_outside_tags(
-				'!(?:\n|\A)https?://(polldaddy\.com/poll|poll\.fm)/([0-9]+?)(/.*)?(?:\n|\Z)!i',
-				'[crowdsignal poll=$2]',
-				$content
-			);
+			if ( stripos( $content, '://polldaddy.com/poll/' ) !== false || stripos( $content, '://poll.fm/' ) !== false ) {
+				$content = jetpack_preg_replace_outside_tags(
+					'!(?:\n|\A)https?://(polldaddy\.com/poll|poll\.fm)/([0-9]+?)(/.*)?(?:\n|\Z)!i',
+					'[crowdsignal poll=$2]',
+					$content
+				);
+			}
 
 			// Replace survey.fm links.
-			$content = jetpack_preg_replace_outside_tags(
-				'!(?:\n|\A)https?:\/\/([^"\'.]+)\.survey\.fm\/([^"\'\/\s]+)(?:\/.*)?(?:\n|\Z)!i',
-				'[crowdsignal type="iframe" survey="true" height="auto" domain="$1" id="$2"]',
-				$content
-			);
+			if ( stripos( $content, '.survey.fm/' ) !== false ) {
+				$content = jetpack_preg_replace_outside_tags(
+					'!(?:\n|\A)https?:\/\/([^"\'.\n]++)\.survey\.fm\/([^"\'\/\s]+)(?:\/.*)?(?:\n|\Z)!i',
+					'[crowdsignal type="iframe" survey="true" height="auto" domain="$1" id="$2"]',
+					$content
+				);
+			}
 
 			return $content;
 		}

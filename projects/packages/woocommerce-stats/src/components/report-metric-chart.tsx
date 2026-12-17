@@ -4,23 +4,28 @@
 import {
 	buildMetricTab,
 	ChartEmptyState,
+	describeError,
 	MetricTabsChart,
+	useOpenChartBucket,
+	useWidgetRootContext,
 	WidgetState,
 	type ChartDisplayChartType,
 	type DataFormat,
 	type ReportResult,
 } from '@automattic/jetpack-premium-analytics-sdk';
-import { __ } from '@wordpress/i18n';
 import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
+import { getReportAvailability } from './report-availability';
 import styles from './report-metric-chart.module.css';
+import type { ReportMeta } from '../reports/fetch-report';
 
 /** What the chart reads from a report's rows and summary. */
 type Report = {
 	summary?: Record< string, unknown >;
 	data?: Array< { date_start: string } >;
+	meta?: Pick< ReportMeta, 'unsupportedFields' >;
 };
 
 type ReportMetricChartProps = {
@@ -36,8 +41,6 @@ type ReportMetricChartProps = {
 	dataFormat: DataFormat;
 	/** How the series is drawn. `MetricTabsChart` owns the default. */
 	chartType?: ChartDisplayChartType;
-	/** What the chart shows, such as the widget title; the chart is named "Chart: <title>". */
-	chartTitle: string;
 	errorText: string;
 	/** Shown in place of the value when the summary has no reading, e.g. an average over no orders. */
 	noDataLabel?: string;
@@ -47,7 +50,7 @@ type ReportMetricChartProps = {
  * One metric of a report over time, with the previous period when the report compares.
  *
  * @param {ReportMetricChartProps} props - The component props.
- * @return {JSX.Element} The chart, or the loading, error or empty state of its report.
+ * @return {JSX.Element} The chart, or the loading, error, empty or unavailable state of its report.
  */
 export function ReportMetricChart( {
 	report,
@@ -56,13 +59,17 @@ export function ReportMetricChart( {
 	countLabel,
 	dataFormat,
 	chartType,
-	chartTitle,
 	errorText,
 	noDataLabel,
 }: ReportMetricChartProps ) {
 	const primary = report.primary.data;
 	const comparison = report.comparison.data;
 	const { hasComparison, timezone, periodStarts } = report;
+	const { reportParams } = useWidgetRootContext();
+	const openBucket = useOpenChartBucket( reportParams.interval );
+	// The queries keep the previous range's rows on screen, so a failure only shows without them.
+	const hasFailed = report.isError && ! report.hasData;
+	const { isRefused, unavailable } = getReportAvailability( report, [ field ] );
 
 	const metrics = useMemo(
 		() => [
@@ -96,15 +103,13 @@ export function ReportMetricChart( {
 			<WidgetState
 				isLoading={ report.isLoading }
 				isFetching={ report.isFetching }
-				// The queries keep the previous range's rows on screen, so an error only shows without them.
-				isError={ report.isError && ! report.hasData }
-				isEmpty={ ! primary?.data?.length }
-				error={ {
-					description: errorText,
-					actions: [
-						{ label: __( 'Retry', 'jetpack-woocommerce-stats-pkg' ), onClick: report.refetch },
-					],
-				} }
+				isError={ hasFailed && ! isRefused }
+				isEmpty={ !! unavailable || ! primary?.data?.length }
+				empty={ unavailable }
+				error={ describeError( report.error, {
+					retryDescription: errorText,
+					onRetry: report.refetch,
+				} ) }
 			>
 				<MetricTabsChart
 					metrics={ metrics }
@@ -112,7 +117,7 @@ export function ReportMetricChart( {
 					chartType={ chartType }
 					empty={ <ChartEmptyState /> }
 					hideSingleMetricLabel
-					chartTitle={ chartTitle }
+					onDatumClick={ openBucket }
 				/>
 			</WidgetState>
 		</div>

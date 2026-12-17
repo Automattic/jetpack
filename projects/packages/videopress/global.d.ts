@@ -1,4 +1,4 @@
-export declare global {
+declare global {
 	const JPVIDEOPRESS_INITIAL_STATE:
 		| undefined
 		| {
@@ -22,6 +22,7 @@ export declare global {
 					timezoneString: string;
 					locale: string;
 					hasVideoPressAccess: boolean | null;
+					isVideoPressEligible?: boolean;
 					isVideoPress1TB?: boolean | null;
 					isVideoPressUnlimited?: boolean | null;
 				};
@@ -54,3 +55,5 @@ export declare global {
 				};
 		  };
 }
+
+export {};

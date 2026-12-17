@@ -5,6 +5,272 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.23.4] - 2026-12-16
+### Changed
+- Social: Compare Free, Social and Jetpack Pro in one table when Pro is available. [#56157]
+- Update package dependencies. [#55217]
+- VideoPress: the free plan now hosts 5 videos. [#56093]
+
+### Fixed
+- Admin shell: Record a product page view when the shell shows a product page again. [#56096]
+- Admin shell: Show features switched on another Jetpack page when returning to My Jetpack. [#56098]
+- Admin shell: Stop announcing "Loading…" to screen readers after the title of the page you switched to, unless loading is slow. [#56163]
+- Features: Align the info icon with the text in the feature details note. [#56140]
+- Features: Show Jetpack AI when searching for MCP. [#56193]
+- Features: Stop showing a Jetpack module's restriction beside Install or Activate for its standalone plugin, such as Search without a Search plan. [#56109]
+- Overview: Show "Scan pending" instead of 0 under "Threats found" in the Protect item until the first scan finishes (behind the Overview v1 feature flag). [#56178]
+- Overview: Show a banner about turning features on when no feature has a card yet, with the inactive Stats card below it for users who can view Stats on sites with the Jetpack or Stats plugin. Show an error with a Reload button when features can't be loaded. [#56182]
+- Pricing: Show the introductory payment and renewal schedule on plan detail cards. [#56253]
+- Record one page view per visit when the red bubble alerts fail to load. [#56095]
+- Record only one page view when the notification alerts load again while the same tab is open. [#56175]
+- Stats: Fix the Stats card's chart and metric cards for screen readers and keyboard users. [#56223]
+- Upgrade screens: Show Jetpack Pro alongside Backup and Scan in the pricing table and keep the "Popular upgrade" label readable. [#56154]
+
+## [6.23.3] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [6.23.2] - 2026-12-10
+### Changed
+- Internal updates.
+
+## [6.23.1] - 2026-12-10
+### Changed
+- Jetpack AI: Call the product Jetpack AI rather than Jetpack AI Assistant. [#53942]
+
+## [6.23.0] - 2026-12-10
+### Added
+- Abilities: Add a read-only ability, for host plugins to register, that lists the site's Jetpack products and their status. [#55826]
+- Analytics: Flag Tracks events from Automatticians and test sites. [#55962]
+
+### Changed
+- Features: Take WordPress.com's feature copy from the host instead of building it in. [#55961]
+- Notifications: Reuse each user's cached alerts when My Jetpack loads instead of recomputing them on every visit, and leave dismissed notices out of the menu badge. [#55315]
+- Overview: Show Search and VideoPress as on or off, not Connect, on a site with no connected account. [#55558]
+
+### Deprecated
+- Notifications: Deprecate the bypass_cache argument of Red_Bubble_Notifications::get_red_bubble_alerts(). [#55315]
+
+### Fixed
+- Analytics: Report connected plugins by slug in Tracks events. [#55969]
+- Product cards: Show Search and VideoPress as not included in the plan, rather than asking to connect, when a host's plan can't run them on a site with no connected account. [#55558]
+
+## [6.22.1] - 2026-12-09
+### Security
+- Only refresh the cached menu alerts when an administrator loads them.
+
+### Added
+- Analytics: Flag Tracks events from Automatticians and test sites.
+
+## [6.22.0] - 2026-12-07
+### Added
+- Add Main_Features::offers_google_analytics_upgrade(), so Jetpack › Settings can drop its Google Analytics upsell where Features sells it. [#55852]
+- Features: Add a filter that lets a host change feature definitions. [#55851]
+- Onboarding: Build the setup wizard's feature and finish steps, switching Jetpack's modules on and reporting what happened. [#52775]
+- Onboarding: Offer SEO in the setup wizard and keep it on when the wizard connects a site, leaving it out where another SEO plugin runs. [#52775]
+
+### Changed
+- Features: On a host that sells its own plans, show a feature the plan lacks with its control disabled and an Upgrade link beside it. [#55853]
+- Features: When deactivating features in bulk, name the plugins that were deactivated with them. [#55838]
+- Onboarding: Download the setup wizard only on sites where it is switched on. [#52775]
+- Onboarding: Offer Social and AI in the setup wizard, keep login protection and the activity log on, list only what setup switched on, and finish on the Features page. [#52775]
+- Overview: On a host that sells its own plans, show a product the plan can't run with its action disabled and an Upgrade link beside it. [#55859]
+
+### Fixed
+- Features: Show "Enabled by your host or site administrator" for a module a host forces on while its standalone plugin is active, instead of a switch that turns the plugin off. [#55898]
+- Onboarding: Keep the features step's modules off when the setup wizard connects the site, and switch Jetpack's defaults back on if setup is skipped. [#52775]
+- Overview: Show a product card as not included in the plan, rather than Active, when a host's plan can't run the product's module. [#55875]
+- Search: Count posts for Search pricing with a much faster query, and cache the count for 12 hours. [#55784]
+
+## [6.21.0] - 2026-12-04
+### Added
+- Add a filter for a host to change where a feature's documentation link goes. [#55737]
+- Features: Offer an upgrade for Google Analytics on hosting plans that don't include it. [#55810]
+
+### Changed
+- Analytics: Add the site's plan and site type to My Jetpack's Tracks events. [#55749]
+- Backup card: Show when the last backup finished, or whether one is running, and link straight to the Backup dashboard. [#55272]
+- Features: Name My Jetpack as the source when asking the host for a feature upgrade. [#55750]
+- Features: Restyle the Monetize artwork. [#55729]
+- Onboarding: Record the HTTP status of a failed connection request. [#55634]
+- Overview: Show the protection and status sections side by side on wide screens. [#55719]
+- Overview: Welcome people by their WordPress.com account name, or with no name when no account is connected. [#55718]
+- Protect: Name WordPress.com as the firewall provider in the Firewall tooltip on WordPress.com sites. [#55307]
+- Update package dependencies. [#55619] [#55621] [#55624] [#55736]
+
+### Removed
+- Remove the `my-jetpack/v1/site/backup/undo-event` REST route and deprecate the method behind it. [#55272]
+
+### Fixed
+- Backup: Link the card and the Features row to the Backup page a host serves in wp-admin, not to Jetpack Cloud. [#55769]
+- Connection and Golden Token screens: Give each screen a page heading, so the dashboard's progress bar disappears as soon as the screen shows. [#55778]
+- Features: Stop listing multi-step forms as free on WordPress.com, and name every Forms feature a plan upgrade adds. [#55675]
+- Features: Turn VideoPress off from its switch while the Jetpack VideoPress plugin is active. [#55680]
+- Overview: Show a green tile instead of a broken image when a What's new thumbnail fails to load, behind the Overview v1 feature flag. [#55677]
+- Purchase pages: Give each page a heading for screen readers, so the dashboard's progress bar disappears as soon as the page shows. [#55754]
+- Stop showing Jetpack pricing pages on a host that sells its own plans: bundle routes open the host's plans, and a product with nothing left to buy opens the Overview. [#55770]
+- Upgrade pages: Keep the purchase buttons in line across columns when prices cannot be loaded. [#55688]
+
+## [6.20.1] - 2026-12-01
+### Changed
+- Features: Restyle the SEO artwork. [#55469]
+- Overview: Leave products that only need a connected account out of the status section. [#55554]
+- Update package dependencies. [#55595]
+
+### Fixed
+- Features: Stop naming Jetpack bundles in the Activity Log details on WordPress.com. [#55562]
+- Fix oversized text and buttons in notices. [#55509]
+
+## [6.20.0] - 2026-11-30
+### Added
+- Features: Add an SEO card that turns the SEO page and its features on or off. [#55276]
+- Features: Add artwork for the Monetize feature. [#55409]
+- Features: List Monetize once its dashboard is available. [#55320]
+- Let a host say it sells nothing on a site, which leaves out the upgrade and purchase buttons and the Jetpack plans. [#55395]
+- Overview: Show the change from the previous period under the Stats values. [#55267]
+- Safe Mode: Show the new Safe Mode screen in the Safe Mode window behind a feature flag. [#55380]
+
+### Changed
+- Features: Open feature settings in a panel from Configure, and show the notices from Jetpack › Settings on Overview. [#55325]
+- Features: Remove the separate SEO Tools, Sitemaps, Canonical URLs, and Site Verification switches where the SEO card is shown. Each one stays in Jetpack › SEO › Settings. [#55368]
+- Header: Call the connection panel and its button "Jetpack Connection", without repeating it in the button's name during a connection error. [#55434]
+- Label the Overview v1 Protect upsell on free plans "Add malware scanning", shown only while the Overview v1 feature flag is on. [#55301]
+- Onboarding: Tell an administrator whose session expired to reload, instead of saying only administrators can connect. [#55435]
+- Overview: Show What's new thumbnails uncropped and hand-written excerpts in full, and make each post row clickable. [#55302]
+- Remove the Features link from the footer, since the header already links to it. [#55266]
+- Reuse the Search pricing for a day and the Backup undo event for five minutes, so a repeat visit makes fewer WordPress.com requests. [#55312]
+
+### Fixed
+- Anti-spam: Count every WordPress.com plan as including Anti-spam, since each gets the full Akismet service. [#55391]
+- Features: Keep Connect disabled in a feature's details while the feature is being turned on or off. [#55465]
+- Features: Recognize WordPress.com plans that include Podcast and Forms file uploads. [#55252]
+- Features: Show Newsletter as included on WordPress.com plans instead of offering Jetpack Pro, and leave out the Jetpack fees there. [#55513]
+- Features: Stop naming Jetpack plans in feature details on WordPress.com sites. [#55512]
+- Header: Announce the same connection status on the account button as in its panel, and read that status first when the panel opens from the keyboard. [#55431]
+- Overview: Match the Protect threat count, leaving out threats the site has fixed since the last scan (behind the Overview v1 feature flag). [#55432]
+- Protect card: Leave threats the site has fixed since the last scan out of the threat count, the critical count and the tooltip. [#55445]
+- Safe Mode: Keep the Safe Mode window the same width while moving through the new screen. [#55460]
+- Show Social in the Jetpack menu, and stop offering upgrades on paid plans, on WordPress.com Simple sites. [#55343]
+- Show the manual-install notice and disable the install buttons on product pricing pages when the site cannot install plugins. [#54825]
+- Threats notice: Keep showing the stored threats when refreshing the Scan status fails. [#55504]
+- Threats notice: Stop counting threats the site has fixed since the last scan, and hide the notice once none are left. [#55499]
+
+## [6.19.0] - 2026-11-23
+### Added
+- Admin shell: Show the turned-off feature card in place of a page whose feature is off, including for Jetpack AI, Social and Search. [#55003]
+- Plans: Add the jetpack_my_jetpack_plan_urls filter, so a host can send the "Purchase a plan" and "Manage your plan" links to its own plans, or hide either link. [#55176]
+- Report whether the host shows My Jetpack, so Jetpack footers can link to it on WordPress.com sites that have it. [#55174]
+- Show a page that turns a switched-off feature back on, instead of an error, when one of its admin pages is opened. [#55037]
+- Tracks: Record header connection opens and clicks, and Renew and Resume clicks on plans. [#55246]
+
+### Changed
+- Admin shell: Record one page view, not two, when the shell reopens My Jetpack at another tab. [#55088]
+- Admin shell: Record the page view again when the shell shows the My Jetpack page again. [#55079]
+- Comment: Drop a connection status card test that asserted copy the card no longer shows, from an un-awaited timer that could fail other tests. [#55285]
+- Features: Say which parts of Forms need a WordPress.com connection on an offline site. [#55154]
+- Help: Link to WordPress.com support and contact pages on WordPress.com sites, and hide the Jetpack for developers card there. [#55173]
+- Let a host send product purchase buttons to its own plans. [#55179]
+- Overview: Count connections started from an Overview item under its own name, instead of the product card's. [#54986]
+- Overview: Show the last 30 days of Stats by default. [#55303]
+- Settings panel: Record Tracks events for option changes, panel open and close, and links. [#55100]
+- VideoPress: Turn on the VideoPress module instead of installing the VideoPress plugin when Jetpack is active and you start for free. [#55346]
+
+### Fixed
+- Fix the Site Accelerator and Newsletter descriptions, which showed Related Posts text. [#55065]
+- Overview: Call the AI row Jetpack AI, as Features and the admin menu do. [#55243]
+- Protect card: Show the same threat count as the Protect page, one per vulnerable plugin or theme. [#55248]
+- Recommendations: Fix the Learn more, Manage and Connect buttons on recommendation cards, which did nothing. [#55177]
+- Site Accelerator: Fix the product status and activation, which pointed to a module that does not exist. [#55216]
+
+## [6.18.2] - 2026-11-17
+### Changed
+- Use WordPress Design System tokens for the info popover trigger styles. [#55046]
+- Use `@wordpress/notices` directly instead of the deprecated global notices hook. [#55007]
+
+### Fixed
+- Show the account issue tooltip above the header's connection panel instead of behind it. [#54989]
+
+## [6.18.1] - 2026-11-16
+### Changed
+- Internal updates.
+
+## [6.18.0] - 2026-11-16
+### Added
+- Join the admin shell, so switching to and from other Jetpack dashboards skips the page load when the admin shell flag is on. [#54708]
+- Settings panel: Add Google Analytics to Features on WordPress.com plans that include it, when the settings consolidation flag is on. [#54823]
+
+### Changed
+- Admin shell: Declare the page title and subtitle shown while the dashboard opens, when the admin shell flag is on. [#54945]
+- Connection: Show the WordPress.com connection screen made for the site's plugins when connecting an account, connecting the site or restoring the connection from the header, and return to the page the header is on. [#54748]
+- Connection: Show the WordPress.com connection screen made for the site's plugins when connecting an account from a product card or a recommendation. [#54615]
+- Connection: Show the WordPress.com connection screen made for the site's plugins when connecting an account from the Features tab. [#54867]
+- Connection: Show the WordPress.com connection screen made for the site's plugins when connecting an account or restoring the connection from the Overview's Connection card. [#54682]
+- Features: Remember whether you last picked the grid or the list layout on the Features tab, and open the tab in that layout next time. [#54925]
+- Features: Use the shared HighlightBanner from Jetpack components for the banner above the features grid. [#54518]
+- Header: Highlight expiring and expired plans in the account panel, list them first with a renew link, and show other plans as active until their renewal date. [#54781]
+- On sites with Jetpack Pro, replace "Purchase a plan" with "Upgrade to Complete", which goes straight to checkout. [#54862]
+- Protect: Show Scan as off on the Protect card while the daily vulnerability check is turned off. [#54600]
+- Return to the license screen after connecting an account from "Activate a license", and show the WordPress.com connection screen made for the site's plugins. [#54697]
+- Update package dependencies. [#54703]
+
+### Removed
+- Jetpack Manage: Remove the sidebar link. The agency dashboard is reached through Automattic for Agencies. [#54381]
+
+### Fixed
+- Features: Fill checked checkboxes in the Features list with the selected filter's color, show their focus ring only for keyboard focus, and show one focus ring per control instead of two. [#54608]
+- Onboarding wizard: Let the user retry, and explain what went wrong, after the hand-off to WordPress.com fails. [#54613]
+- Show a lapsed Scan purchase as Expired, with a link to resume it and an expired-plan notice, instead of offering an upgrade. [#54698]
+- Upgrade screens: Keep the Jetpack Pro card inside narrow columns and phone screens. [#54841]
+- Upgrade screens: Show a placeholder instead of a retired bundle while plan prices load. [#54839]
+
+## [6.17.1] - 2026-11-09
+### Changed
+- Connection: Return to My Jetpack after connecting from the connection screen, instead of showing the plans page. [#54572]
+- Connection: Show the WordPress.com connection screen made for the site's plugins when connecting an account from the missing user connection or connection error notice. [#54580]
+- Protect: Use the Protect page's feature names on the Protect card, its product page and the Features tab. [#54592]
+- Reduce repeated requests on page load: reuse product ownership data and refresh the historically active modules list at most hourly. [#54322]
+- Scan: Read the Scan product slug prefix from Protect Status instead of keeping a separate list. [#54590]
+- Show the firewall, login protection and other Protect modules under the Security filter on the Features tab. [#54677]
+
+### Fixed
+- Features: Move a wide card button under the text instead of squeezing the text. [#54586]
+- Fix the Overview showing a product's old status after a feature is switched on or off on the Features tab. [#54311]
+- Fix the Security and Growth filters on the Features tab showing no features. [#54496]
+- Settings panel: Keep the Post by Email Copy button on one line and announce the copy result, behind the settings consolidation flag. [#54617]
+
+## [6.17.0] - 2026-11-06
+### Added
+- Settings panel: Add the Infinite Scroll settings, behind the settings consolidation flag.
+- Settings panel: Add the Post by Email settings, behind the settings consolidation flag.
+- Settings panel: Record Tracks events when a module or option is switched, behind the settings consolidation flag.
+
+### Changed
+- Scan: Decide whether the site owns Scan with the same check as the Protect card and page.
+
+### Fixed
+- Protect card: Show that a site with Scan hasn't been scanned yet instead of calling it secure.
+- Protect card: Show when the last scan didn't complete instead of calling the site secure.
+- Settings panel: Record the Tracks event for the Post by Email switch, behind the settings consolidation flag.
+
+## [6.16.0] - 2026-11-04
+### Added
+- Add a settings panel that Configure on a More Features row opens, behind a feature flag that is off by default. [#54431]
+- Settings panel: Add the Carousel settings, behind the settings consolidation flag. [#54499]
+- Settings panel: Add the Related Posts options, behind the settings flag. [#54435]
+- Settings panel: Add the SEO opt-in invitation, behind the settings flag. [#54436]
+- Settings panel: Lock the settings of a feature the site cannot use, and say why, behind the settings flag. [#54489]
+
+### Changed
+- Products: Point the Creator and VideoPress manage links at their new homes, behind the settings flag. [#54503]
+- Protect: On WordPress.com sites without the Protect page, send Scan's manage links to the WordPress.com dashboard instead of Jetpack Cloud. [#54243]
+- Protect: Open the Protect page from My Jetpack on WordPress.com sites that have it, rather than WordPress.com's Scan. The `jetpack_feature_upgrade` filter no longer reads `manage_url`. [#54243]
+- Update package dependencies. [#54512]
+- Use the design system switch for module and feature toggles. [#54512]
+
+### Fixed
+- Connection: Stop sending a broken return URL when connecting the site from a product card or notice. [#54420]
+- Stop showing $0 and NaN for paid plans on the Boost, Protect and Jetpack AI upgrade pages, and $0.00 on recommendation cards, when prices cannot be loaded. [#54458]
+
 ## [6.15.0] - 2026-11-02
 ### Added
 - Add a feature flag for consolidating settings in My Jetpack, off by default. [#54376]
@@ -3196,6 +3462,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created package
 
+[6.23.4]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.3...6.23.4
+[6.23.3]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.2...6.23.3
+[6.23.2]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.1...6.23.2
+[6.23.1]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.0...6.23.1
+[6.23.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.22.1...6.23.0
+[6.22.1]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.22.0...6.22.1
+[6.22.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.21.0...6.22.0
+[6.21.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.20.1...6.21.0
+[6.20.1]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.20.0...6.20.1
+[6.20.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.19.0...6.20.0
+[6.19.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.18.2...6.19.0
+[6.18.2]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.18.1...6.18.2
+[6.18.1]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.18.0...6.18.1
+[6.18.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.17.1...6.18.0
+[6.17.1]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.17.0...6.17.1
+[6.17.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.16.0...6.17.0
+[6.16.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.15.0...6.16.0
 [6.15.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.14.0...6.15.0
 [6.14.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.13.0...6.14.0
 [6.13.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.12.0...6.13.0

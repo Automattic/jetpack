@@ -15,6 +15,7 @@ require_once __DIR__ . '/dashboard-grammar.php';
 require_once __DIR__ . '/rest-namespace.php';
 require_once __DIR__ . '/class-dashboard-section.php';
 require_once __DIR__ . '/class-dashboard-section-registry.php';
+require_once __DIR__ . '/dashboard-first-visit.php';
 
 /**
  * Registers a dashboard section.
@@ -50,51 +51,6 @@ function get_available_dashboard_sections( $dashboard_name ) {
 }
 
 /**
- * Slugs of the tabs the dashboard exposes, for the client's report routes.
- *
- * Reads the same sections the tab list does, so a report cannot outlive the tab it sits
- * behind. Null, never `array()`, while nothing is registered: an empty array means no
- * tab is available.
- *
- * @since 0.6.0
- *
- * @return string[]|null
- */
-function get_available_dashboard_section_slugs() {
-	$registry = Dashboard_Section_Registry::get_instance();
-
-	if ( empty( $registry->get_all_registered( DASHBOARD_NAME ) ) ) {
-		return null;
-	}
-
-	return array_map(
-		static function ( Dashboard_Section $section ) {
-			return $section->slug;
-		},
-		$registry->get_available_sections( DASHBOARD_NAME )
-	);
-}
-
-/**
- * Slugs of the available tabs whose window follows the plan's Stats date limits.
- *
- * @since 0.14.0
- *
- * @return string[]
- */
-function get_plan_date_limited_section_slugs() {
-	$slugs = array();
-
-	foreach ( Dashboard_Section_Registry::get_instance()->get_available_sections( DASHBOARD_NAME ) as $section ) {
-		if ( $section->follows_plan_date_limits ) {
-			$slugs[] = $section->slug;
-		}
-	}
-
-	return $slugs;
-}
-
-/**
  * Configures the section script data.
  *
  * @since 0.6.0
@@ -106,7 +62,9 @@ function configure_dashboard_sections_script_data() {
 }
 
 /**
- * Injects the available section slugs, those the plan's date limits apply to, and whether the reader may see Stats, into JetpackScriptData.
+ * Injects the available section slugs, those the plan's date limits apply to, those that open
+ * without a connection, the report data policy of those that declare one, and whether the reader
+ * may see Stats, into JetpackScriptData.
  *
  * The same list travels over REST for the tab bar, but a report route reads no REST before
  * choosing its redirect, so it reads the slugs from boot data instead.
@@ -125,32 +83,50 @@ function inject_dashboard_sections_script_data( array $data ): array {
 	$data['premium_analytics']['can_view_stats'] = Capabilities::current_user_can_view_stats();
 
 	// Switching the dashboard off sends the reader to classic Stats, so the client is told where that is.
-	$data['premium_analytics']['classic_stats_url'] = get_classic_stats_url();
+	$data['premium_analytics']['classic_stats_url'] = Classic_Stats::page_url();
 
-	$sections = get_available_dashboard_section_slugs();
+	// Once classic Stats is retired, Stats v2 stops asking for feedback.
+	$data['premium_analytics']['classic_stats_retired'] = Classic_Stats::is_retired();
 
-	if ( null !== $sections ) {
+	$registry = Dashboard_Section_Registry::get_instance();
+
+	if ( ! empty( $registry->get_all_registered( DASHBOARD_NAME ) ) ) {
+		// One pass over the availability callbacks for all three lists.
+		$sections       = array();
+		$limited        = array();
+		$connectionless = array();
+		$data_policies  = array();
+		$reads_policies = Analytics::renders_dashboard();
+		foreach ( $registry->get_available_sections( DASHBOARD_NAME ) as $section ) {
+			$sections[] = $section->slug;
+			if ( $section->follows_plan_date_limits ) {
+				$limited[] = $section->slug;
+			}
+			if ( ! $section->requires_connection ) {
+				$connectionless[] = $section->slug;
+			}
+
+			$data_policy = $reads_policies ? $section->get_data_policy() : null;
+			if ( null !== $data_policy ) {
+				$data_policies[ $section->slug ] = array(
+					'data_policy'    => $data_policy,
+					'policy_message' => $section->get_policy_message(),
+				);
+			}
+		}
+
 		$data['premium_analytics']['sections']                   = $sections;
-		$data['premium_analytics']['plan_date_limited_sections'] = get_plan_date_limited_section_slugs();
+		$data['premium_analytics']['plan_date_limited_sections'] = $limited;
+		// Only when there is one, so a site without leaves its script data as it was.
+		if ( $connectionless ) {
+			$data['premium_analytics']['connectionless_sections'] = $connectionless;
+		}
+		if ( $data_policies ) {
+			$data['premium_analytics']['section_data_policies'] = $data_policies;
+		}
 	}
 
 	return $data;
-}
-
-/**
- * The URL of the classic Stats page, or null while no plugin registers a `stats` menu page.
- *
- * Read from the menu rather than `$admin_page_hooks`, which keys top-level pages only: with
- * Odyssey Stats off, the Jetpack plugin registers the page under its own menu.
- *
- * @since 0.14.0
- *
- * @return string|null
- */
-function get_classic_stats_url(): ?string {
-	$url = function_exists( 'menu_page_url' ) ? menu_page_url( 'stats', false ) : '';
-
-	return '' === $url ? null : $url;
 }
 
 /**
@@ -296,6 +272,11 @@ function get_dashboard_section_schema() {
  * @return \WP_REST_Response
  */
 function get_dashboard_sections_response( $request ) {
+	// Only a rendering dashboard asks for its sections, so this also counts a visit through the admin shell.
+	if ( DASHBOARD_NAME === $request['name'] ) {
+		store_dashboard_first_visit();
+	}
+
 	$sections = array_map(
 		static function ( Dashboard_Section $section ) {
 			return $section->to_array();

@@ -68,7 +68,6 @@ class Checkpoint {
 	private function __construct() {
 		add_action( 'pre_comment_on_post', array( $this, 'admit' ), 20 );
 		add_filter( 'preprocess_comment', array( $this, 'attribute' ), 0 );
-		add_action( 'comment_post', array( $this, 'record' ) );
 		add_filter( 'akismet_request_args', array( $this, 'akismet_request_args' ), 10, 2 );
 
 		Checkpoint_Endpoint::init();
@@ -234,7 +233,7 @@ class Checkpoint {
 	 * @return void
 	 */
 	public function admit( $comment_post_id = 0 ) {
-		if ( ! Comment_Form::enabled_for_post_type( $comment_post_id ) || is_user_logged_in() ) {
+		if ( ! Comment_Form::enabled_for_post_type( $comment_post_id ) ) {
 			return;
 		}
 
@@ -242,6 +241,20 @@ class Checkpoint {
 		$code        = isset( $_POST[ self::CODE_FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ self::CODE_FIELD ] ) ) : '';
 		$on_passport = ! empty( $_POST[ self::PASSPORT_FIELD ] );
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		// Simple's remote login can land between the popup and submit, and dies with the WordPress.com
+		// session. Host-only: on *.wordpress.com the passport would span every site and skip Batcache.
+		if ( is_user_logged_in() ) {
+			if ( '' !== $code && ! COOKIE_DOMAIN && self::is_same_site_request() ) {
+				$identity = self::exchange( $code );
+
+				if ( ! is_wp_error( $identity ) ) {
+					Passport::issue( $identity );
+				}
+			}
+
+			return;
+		}
 
 		if ( '' === $code && ! $on_passport ) {
 			return;
@@ -260,6 +273,7 @@ class Checkpoint {
 				self::refuse( $identity );
 			}
 
+			// Ahead of core's checks. The code is spent, so a rejected comment must not cost the sign-in.
 			Passport::issue( $identity );
 		} else {
 			$identity = Passport::read();
@@ -269,6 +283,16 @@ class Checkpoint {
 			if ( null === $identity ) {
 				self::refuse( new WP_Error( 'code_expired', '', array( 'status' => 403 ) ) );
 			}
+
+			// Core fires this only once the submitted comment saves, so the passport lapses after LIFETIME without one.
+			add_action(
+				'set_comment_cookies',
+				static function ( $comment ) use ( $identity ) {
+					if ( $comment instanceof \WP_Comment && ! in_array( $comment->comment_approved, array( 'spam', 'trash' ), true ) ) {
+						Passport::issue( $identity );
+					}
+				}
+			);
 		}
 
 		$this->identity = $identity;
@@ -335,7 +359,7 @@ class Checkpoint {
 	 * Turn the comment away. Does not return.
 	 *
 	 * @param WP_Error $error From exchange().
-	 * @return void
+	 * @return never
 	 */
 	private static function refuse( WP_Error $error ) {
 		$data   = (array) $error->get_error_data();
@@ -401,6 +425,17 @@ class Checkpoint {
 		$commentdata['user_id'] = $user_id;
 		$commentdata['user_ID'] = $user_id;
 
+		// Core adds comment_meta before wp_insert_comment fires, so Sync queues it ahead of the comment.
+		$meta = array_filter(
+			array(
+				self::META_ID     => $this->identity['site_commenter_id'],
+				self::META_AVATAR => $this->identity['avatar'],
+			),
+			'strlen'
+		);
+
+		$commentdata['comment_meta'] = array_merge( is_array( $commentdata['comment_meta'] ?? null ) ? $commentdata['comment_meta'] : array(), $meta );
+
 		return $commentdata;
 	}
 
@@ -427,23 +462,5 @@ class Checkpoint {
 		}
 
 		return $args;
-	}
-
-	/**
-	 * Record who left the comment, from the identity admitted on this request rather than $_POST.
-	 *
-	 * @param int $comment_id The comment ID.
-	 * @return void
-	 */
-	public function record( $comment_id ) {
-		if ( null === $this->identity ) {
-			return;
-		}
-
-		add_comment_meta( $comment_id, self::META_ID, $this->identity['site_commenter_id'], true );
-
-		if ( '' !== $this->identity['avatar'] ) {
-			add_comment_meta( $comment_id, self::META_AVATAR, $this->identity['avatar'], true );
-		}
 	}
 }

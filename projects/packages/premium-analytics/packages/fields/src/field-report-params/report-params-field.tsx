@@ -5,18 +5,21 @@ import {
 	ReportScopeProvider,
 	useReportScope,
 	chartInterval,
+	deriveComparisonRange,
 	getDefaultPreset,
 	getDefaultReportParams,
 	hasComparisonEnabled,
 	intervalMenuOptions,
 	normalizeReportParams,
 	useScopeLockedIntervals,
+	useSiteDay,
 	type StatsPeriod,
 } from '@jetpack-premium-analytics/data';
 import {
 	type ComparisonPresetId,
 	type IntervalType,
 	MENU_SURFACE_PRESET_GROUPS,
+	PRESET_CUSTOM,
 	QUICK_SURFACE_PRESETS,
 	type QuickSurfacePresetId,
 	parseSiteDateTime,
@@ -26,7 +29,6 @@ import {
 } from '@jetpack-premium-analytics/datetime';
 import {
 	decodeDateSearchParam,
-	deriveComparisonRange,
 	encodeDateToSearchParam,
 	encodeRangeToSearchParams,
 	hasPrimaryDateDraft,
@@ -247,6 +249,8 @@ function ReportParamsControl( {
 
 	const defaultPreset = getDefaultPreset();
 	const lockedIntervals = useScopeLockedIntervals();
+	// Not memoized below, so subscribing alone re-reads the window when the day changes.
+	useSiteDay();
 
 	const reportParams = normalizeReportParams( stagedReportParams, defaultPreset, {
 		lockedIntervals,
@@ -260,6 +264,8 @@ function ReportParamsControl( {
 	// What the widget is actually showing. Without it an open draft clears the
 	// preset, and the pill row reports no selection at all.
 	const appliedParams = normalizeReportParams( committed, defaultPreset );
+	// Normalizing reads a custom range as no preset; the menu needs the name to reopen on the calendar.
+	const appliedPresetId = committed.preset === PRESET_CUSTOM ? PRESET_CUSTOM : appliedParams.preset;
 
 	const appliedRange = {
 		from: decodeDateSearchParam( appliedParams.from ),
@@ -390,7 +396,7 @@ function ReportParamsControl( {
 		<DateFiltersPanel
 			range={ range }
 			attentionId={ attentionId }
-			appliedPresetId={ appliedParams.preset }
+			appliedPresetId={ appliedPresetId }
 			appliedRange={ appliedRange }
 			comparisonPresetId={
 				hasComparisonEnabled( stagedReportParams ) ? stagedReportParams.compare_preset : undefined

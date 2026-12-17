@@ -78,7 +78,6 @@ class Jetpack_Plugin_Compatibility {
 		'wp-rss-feed-to-post/wp-rss-feed-to-post.php'     => '"wp-rss-feed-to-post" has been deactivated, it is known to cause severe database performance issues and is not supported.',
 		'wp-rss-wordai/wp-rss-wordai.php'                 => '"wp-rss-wordai" has been deactivated, it is known to cause severe database performance issues and is not supported.',
 		'wp-session-manager/wp-session-manager.php'       => '"wp-session-manager" has been deactivated, it is known to cause severe database performance issues and is not supported.',
-		'wp-slimstat/wp-slimstat.php'                     => '"wp-slimstat" has been deactivated, plugins that insert or update the database on page load can cause severe performance issues for your site and are not supported.',
 		'WPRobot5/wprobot.php'                            => '"WPRobot5" has been deactivated, plugins that insert or update the database on page load can cause severe performance issues for your site and are not supported.',
 
 		// Security.

@@ -13,8 +13,10 @@ import {
 	forgetPostSaves,
 	getPostSaveCount,
 	registerSaveSync,
+	savePaymentButton,
 	subscribeToPostSaves,
 } from '../../src/paypal-payment-buttons/utils/register-save-sync';
+import { resetToDefaults } from '../../src/paypal-payment-buttons/utils/resource-sync';
 import {
 	forgetSyncedRequests,
 	recordPaymentRead,
@@ -38,6 +40,17 @@ jest.mock( '@automattic/jetpack-analytics', () => ( {
 const mockToast = jest.fn();
 jest.mock( '../../src/paypal-payment-buttons/utils/toast', () => ( {
 	toast: ( ...args ) => mockToast( ...args ),
+} ) );
+
+// What editor.js needs to load, for the save sync it registers.
+jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( { hasFeatureFlag: () => true } ) );
+jest.mock( '../../src/block/register-jetpack-block', () => ( {
+	registerJetpackBlockFromMetadata: jest.fn(),
+} ) );
+jest.mock( '../../src/paypal-payment-buttons/edit', () => ( {
+	__esModule: true,
+	default: () => null,
+	API_MANAGED_BUTTONS_FLAG: 'paypal-payments-api-managed-buttons',
 } ) );
 
 // What the stub stores answer with. Set per test.
@@ -149,8 +162,7 @@ beforeEach( () => {
 	// An unchanged block is not re-sent, and that memo outlives a test.
 	forgetSyncedRequests();
 	forgetPostSaves();
-	// isConnected() runs before the sync, so the connection has to answer yes for a
-	// test to reach what it measures.
+	// The connection check runs first. Answer connected so each test reaches the sync.
 	apiFetch.mockImplementation( ( { path } ) =>
 		Promise.resolve( path === `${ API_BASE }/connection` ? { connected: true } : {} )
 	);
@@ -221,6 +233,17 @@ describe( 'registerSaveSync', () => {
 		expect( apiFetch ).not.toHaveBeenCalled();
 	} );
 
+	it( 'shows the save error when the connection check fails', async () => {
+		blocks.set( 'a', payPalBlock( 'a', 'PLB-A1' ) );
+		apiFetch.mockRejectedValue( { code: 'paypal_error', message: 'Nope.' } );
+
+		await runSaveFilter( { content: blockComment( 'PLB-A1' ) } );
+
+		expect( mockToast.mock.calls ).toEqual( [
+			[ 'error', 'PayPal did not save "Widget": Nope.', 'jetpack-paypal-sync-a' ],
+		] );
+	} );
+
 	// The only path that rewrites what the editor is about to save, so a filter that
 	// returned the wrong thing here would empty the post.
 	it( 'saves the content carrying a new payment id', async () => {
@@ -246,6 +269,71 @@ describe( 'registerSaveSync', () => {
 			expect.objectContaining( { path: `${ API_BASE }/buttons`, method: 'POST' } )
 		);
 		expect( result.content ).toBe( synced );
+	} );
+
+	describe( 'which blocks a save sends', () => {
+		// What the editor has once the post loads: the saved attributes over the defaults.
+		const block = attributes => ( {
+			clientId: 'a',
+			name: metadata.name,
+			attributes: { ...resetToDefaults( ...Object.keys( metadata.attributes ) ), ...attributes },
+		} );
+		const sdk = 'https://www.paypal.com/sdk/js?client-id=test&components=hosted-buttons';
+		const single = block( {
+			buttonType: 'single',
+			hostedButtonId: 'ABC123DEF',
+			buttonText: 'Buy Now',
+		} );
+		const stacked = block( {
+			buttonType: 'stacked',
+			scriptSrc: sdk,
+			hostedButtonId: 'XYZ789GHI',
+		} );
+		const firstPartOnly = block( { scriptSrc: sdk } );
+		const newButton = block( { productName: 'Widget', price: '29.99' } );
+		const stackedButton = block( {
+			isApiManaged: true,
+			resourceId: 'PLB-A1',
+			paymentLink: 'https://www.paypal.com/ncp/payment/PLB-A1',
+			scriptSrc: sdk,
+			format: 'STACKED',
+			productName: 'Widget',
+			price: '29.99',
+		} );
+
+		it.each( [
+			[ 'a single button', single ],
+			[ 'stacked buttons', stacked ],
+			[ 'only part 1 of stacked buttons', firstPartOnly ],
+		] )( 'skips PayPal quietly for a paste-code block with %s', async ( _, pasteCode ) => {
+			blocks.set( 'a', pasteCode );
+
+			await runSaveFilter( { content: '' } );
+
+			expect( mockToast ).not.toHaveBeenCalled();
+			expect( apiFetch ).not.toHaveBeenCalled();
+		} );
+
+		it( 'sends a new block before it is API-managed', async () => {
+			blocks.set( 'a', newButton );
+
+			await runSaveFilter( { content: '' } );
+
+			expect( apiFetch ).toHaveBeenCalledWith(
+				expect.objectContaining( { path: `${ API_BASE }/buttons`, method: 'POST' } )
+			);
+		} );
+
+		it( 'sends an API-managed stacked block with a script URL', async () => {
+			blocks.set( 'a', stackedButton );
+			recordPaymentRead( 'a', 'PLB-A1' );
+
+			await runSaveFilter( { content: '' } );
+
+			expect( apiFetch ).toHaveBeenCalledWith(
+				expect.objectContaining( { path: `${ API_BASE }/buttons/PLB-A1`, method: 'PUT' } )
+			);
+		} );
 	} );
 
 	it( 'counts each post save and skips an autosave', () => {
@@ -576,5 +664,108 @@ describe( 'registerSaveSync', () => {
 				expect( recordEvent ).not.toHaveBeenCalled();
 			} );
 		} );
+	} );
+} );
+
+describe( 'the save sync editor.js registers', () => {
+	it( 'stops sending to PayPal once PayPal is unavailable', async () => {
+		require( '../../src/paypal-payment-buttons/editor' );
+		const [ middleware ] = apiFetch.use.mock.calls[ 0 ];
+		const [ , , callback ] = addFilter.mock.calls.find(
+			( [ hook ] ) => 'editor.preSavePost' === hook
+		);
+		blocks.set( 'a', payPalBlock( 'a', 'PLB-A1' ) );
+		recordPaymentRead( 'a', 'PLB-A1' );
+		const edits = { content: blockComment( 'PLB-A1' ) };
+
+		await callback( edits, {} );
+		expect( apiFetch ).toHaveBeenCalled();
+		apiFetch.mockClear();
+
+		const refusal = { code: 'platform_production_not_enabled', data: { status: 403 } };
+		await expect(
+			middleware( { path: `${ API_BASE }/buttons/PLB-A1` }, () => Promise.reject( refusal ) )
+		).rejects.toBe( refusal );
+		await callback( edits, {} );
+
+		expect( apiFetch ).not.toHaveBeenCalled();
+	} );
+} );
+
+describe( 'savePaymentButton', () => {
+	const saved = message => [ 'success', message, 'jetpack-paypal-saved' ];
+	// The connection check the post save runs; a create answers with the new id.
+	const connectedApi = ( { path } ) =>
+		Promise.resolve(
+			path === `${ API_BASE }/connection` ? { connected: true } : { id: 'PLB-NEW1' }
+		);
+
+	it( 'creates the payment and says so at once', async () => {
+		apiFetch.mockImplementation( connectedApi );
+
+		await expect( savePaymentButton( payPalBlock( 'a' ), 'sandbox' ) ).resolves.toBe( true );
+
+		expect( apiFetch ).toHaveBeenCalledWith(
+			expect.objectContaining( { path: `${ API_BASE }/buttons`, method: 'POST' } )
+		);
+		expect( mockToast.mock.calls ).toEqual( [ saved( 'Payment button successfully created.' ) ] );
+		expect( jetpackAnalytics.tracks.recordEvent ).not.toHaveBeenCalled();
+	} );
+
+	it( 'neither sends nor announces the payment again when the post saves', async () => {
+		apiFetch.mockImplementation( connectedApi );
+		await savePaymentButton( payPalBlock( 'a' ), 'sandbox' );
+		apiFetch.mockClear();
+		// The create wrote the new id onto the block.
+		blocks.set( 'a', payPalBlock( 'a', 'PLB-NEW1' ) );
+
+		await runSaveFilter( { content: blockComment( 'PLB-NEW1' ) } );
+		runSavedAction();
+
+		expect( apiFetch.mock.calls.map( ( [ { path } ] ) => path ) ).toEqual( [
+			`${ API_BASE }/connection`,
+		] );
+		expect( mockToast ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'says the changes are saved and records the update', async () => {
+		recordPaymentRead( 'a', 'PLB-A1' );
+
+		await expect( savePaymentButton( payPalBlock( 'a', 'PLB-A1' ), 'sandbox' ) ).resolves.toBe(
+			true
+		);
+
+		expect( apiFetch ).toHaveBeenCalledWith(
+			expect.objectContaining( { path: `${ API_BASE }/buttons/PLB-A1`, method: 'PUT' } )
+		);
+		expect( mockToast.mock.calls ).toEqual( [ saved( 'Payment button changes saved.' ) ] );
+		expect( jetpackAnalytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_paypal_button_updated',
+			{ environment: 'sandbox' }
+		);
+	} );
+
+	it( 'resolves false when PayPal refuses the request', async () => {
+		recordPaymentRead( 'a', 'PLB-A1' );
+		apiFetch.mockRejectedValue( { code: 'paypal_error', message: 'Nope.' } );
+
+		await expect( savePaymentButton( payPalBlock( 'a', 'PLB-A1' ), 'sandbox' ) ).resolves.toBe(
+			false
+		);
+
+		expect( mockToast.mock.calls ).toEqual( [
+			[ 'error', expect.stringContaining( 'Nope.' ), 'jetpack-paypal-sync-a' ],
+		] );
+	} );
+
+	it( 'resolves false while the payment has not been read', async () => {
+		await expect( savePaymentButton( payPalBlock( 'a', 'PLB-A1' ), 'sandbox' ) ).resolves.toBe(
+			false
+		);
+
+		expect( apiFetch ).not.toHaveBeenCalled();
+		expect( mockToast.mock.calls ).toEqual( [
+			[ 'warning', expect.any( String ), 'jetpack-paypal-held-back-a' ],
+		] );
 	} );
 } );

@@ -16,7 +16,15 @@ const card = ( {
 	refresh = jest.fn(),
 } = {} ) => (
 	<MonitorSettingsCard
-		state={ { available, active: monitor, uptimeDays: 40, userConnected, alertEmail } }
+		state={ {
+			available,
+			active: monitor,
+			uptimeDays: 40,
+			siteConnected: true,
+			offlineMode: false,
+			userConnected,
+			alertEmail,
+		} }
 		settings={
 			{
 				settings: { monitor, monitor_receive_notifications: true },
@@ -38,6 +46,12 @@ describe( 'MonitorSettingsCard', () => {
 		[ 'Monitor is unavailable', { available: false, monitor: false }, false, false ],
 		[ 'Monitor is unavailable but still set', { available: false }, false, false ],
 		[ 'the user has no WordPress.com connection', { userConnected: false }, true, false ],
+		[
+			'Monitor is off and the user has no WordPress.com connection',
+			{ userConnected: false, monitor: false },
+			false,
+			false,
+		],
 	] )( 'enables the right toggles when %s', ( _name, options, canToggle, canEmail ) => {
 		renderCard( options );
 

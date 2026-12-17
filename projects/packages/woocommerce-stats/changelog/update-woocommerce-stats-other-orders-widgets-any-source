@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Orders widgets: Read Net sales, Gross sales and Total sales over time, Average order value, Average items per order and Total returns from the site's report source, and show data that source can't serve as unavailable instead of 0.

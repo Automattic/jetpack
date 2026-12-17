@@ -119,7 +119,7 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 
 		$settings = ( new Jetpack_Core_API_Data() )->get_all_options()->get_data();
 
-		$this->assertArrayHasKey( 'wpcom_reader_views_enabled', $settings );
+		$this->assertArrayHasKey( 'ai_seo_enhancer_enabled', $settings );
 		$this->assertArrayNotHasKey( $option, $settings );
 	}
 
@@ -164,6 +164,46 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 		$this->assertSame( 200, $result->get_status() );
 		$this->assertSame( 'success', $result->get_data()['code'] );
 		$this->assertSame( 0, get_option( $option_name ) );
+	}
+
+	/**
+	 * On multisite, only a network administrator can change the allow list.
+	 */
+	private function use_network_administrator() {
+		if ( is_multisite() ) {
+			$user_id = self::factory()->user->create();
+			grant_super_admin( $user_id );
+			wp_set_current_user( $user_id );
+		}
+	}
+
+	public function test_update_protect_global_whitelist_is_deprecated_but_still_saves() {
+		$this->use_network_administrator();
+		$this->setExpectedDeprecated( 'jetpack/v4/settings' );
+
+		$request = new WP_REST_Request();
+		$request->set_body_params( array( 'jetpack_protect_global_whitelist' => '3.3.3.3' ) );
+
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+		$this->assertSame( 'success', $result->get_data()['code'] );
+		$this->assertSame( '3.3.3.3', get_option( 'jetpack_waf_ip_allow_list' ) );
+	}
+
+	public function test_update_protect_global_whitelist_reports_invalid_ip() {
+		$this->use_network_administrator();
+		$this->setExpectedDeprecated( 'jetpack/v4/settings' );
+		update_option( 'jetpack_waf_ip_allow_list', '1.1.1.1' );
+
+		$request = new WP_REST_Request();
+		$request->set_body_params( array( 'jetpack_protect_global_whitelist' => 'not-an-ip' ) );
+
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'some_updated', $result->get_error_code() );
+		$this->assertSame( 400, $result->get_error_data()['status'] );
+		$this->assertSame( '1.1.1.1', get_option( 'jetpack_waf_ip_allow_list' ) );
 	}
 
 	/**
@@ -508,5 +548,60 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 			delete_option( Jetpack_SEO_Utils::LEGACY_META_OPTION );
 			delete_option( Jetpack_SEO_Utils::FRONT_PAGE_META_OPTION );
 		}
+	}
+
+	/**
+	 * The post-comment subscription modal option must be exposed on `/jetpack/v4/settings`
+	 * and default to true when unset.
+	 */
+	public function test_verbum_subscription_modal_defaults_to_true_in_settings_api() {
+		$option_name = 'jetpack_verbum_subscription_modal';
+		delete_option( $option_name );
+
+		$settings = ( new Jetpack_Core_API_Data() )->get_all_options()->get_data();
+
+		$this->assertArrayHasKey( $option_name, $settings );
+		$this->assertTrue( $settings[ $option_name ] );
+	}
+
+	/**
+	 * Updating `jetpack_verbum_subscription_modal` via `/jetpack/v4/settings` persists 0 or 1
+	 * (including first-time false when the option does not exist yet) and reads back as a boolean.
+	 *
+	 * @dataProvider provider_verbum_subscription_modal_updates
+	 *
+	 * @param int|null $initial           Existing option value, or null when unset.
+	 * @param bool     $new_value         Boolean value sent to update_data().
+	 * @param int      $expected_stored   Expected stored integer option value.
+	 * @param bool     $expected_returned Expected boolean read back from get_all_options().
+	 */
+	#[DataProvider( 'provider_verbum_subscription_modal_updates' )]
+	public function test_verbum_subscription_modal_updates_via_settings_api( $initial, $new_value, $expected_stored, $expected_returned ) {
+		$option_name = 'jetpack_verbum_subscription_modal';
+		delete_option( $option_name );
+		if ( null !== $initial ) {
+			update_option( $option_name, $initial );
+		}
+
+		$request = new WP_REST_Request();
+		$request->set_body_params( array( $option_name => $new_value ) );
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+		$this->assertInstanceOf( WP_REST_Response::class, $result );
+		$this->assertSame( 200, $result->get_status() );
+		$this->assertSame( $expected_stored, get_option( $option_name ) );
+		$this->assertSame( $expected_returned, ( new Jetpack_Core_API_Data() )->get_all_options()->get_data()[ $option_name ] );
+	}
+
+	/**
+	 * Cases for test_verbum_subscription_modal_updates_via_settings_api.
+	 *
+	 * @return array[]
+	 */
+	public static function provider_verbum_subscription_modal_updates() {
+		return array(
+			'unset option turned off'   => array( null, false, 0, false ),
+			'disabled option turned on' => array( 0, true, 1, true ),
+		);
 	}
 }

@@ -44,7 +44,15 @@ jest.mock(
 	'@wordpress/route',
 	() => jest.requireActual( './route-test-utils' ).mockWordPressRoute
 );
-jest.mock( '@wordpress/admin-ui', () => ( { Breadcrumbs: () => null } ) );
+jest.mock( '@wordpress/admin-ui', () => ( {
+	Breadcrumbs: () => null,
+	Page: ( { actions, children }: { actions?: ReactNode; children: ReactNode } ) => (
+		<>
+			{ actions }
+			{ children }
+		</>
+	),
+} ) );
 jest.mock( '@automattic/jetpack-script-data', () => ( {
 	...jest.requireActual( '@automattic/jetpack-script-data' ),
 	getScriptData: () => undefined,
@@ -59,7 +67,6 @@ jest.mock( '@jetpack-premium-analytics/ui', () => ( {
 	...jest.requireActual( '@jetpack-premium-analytics/ui' ),
 	DateFiltersPanel: () => null,
 	StatsBreadcrumbs: () => null,
-	StatsPageIcon: () => null,
 } ) );
 jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 	...jest.requireActual( '@jetpack-premium-analytics/widgets-toolkit' ),
@@ -69,12 +76,6 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 	ReportLocationsMap: () => null,
 	ReportRecordsTable: MockRecordsTable,
 	ReportPageLayout: ( { children }: { children: ReactNode } ) => <>{ children }</>,
-	ReportPageShell: ( { actions, children }: { actions?: ReactNode; children: ReactNode } ) => (
-		<>
-			{ actions }
-			{ children }
-		</>
-	),
 	ReportPageTabs: () => null,
 } ) );
 
@@ -301,13 +302,18 @@ const RESPONSES: Record< string, unknown | ( ( path: string ) => unknown ) > = {
 			link: `https://example.com/post-${ index }/`,
 		} ) ),
 	},
+	// Half tags, half categories, so each narrowed view has rows of its own.
 	'stats/tags': {
-		tags: Array.from( { length: 12 }, ( _, index ) => ( {
-			tags: [
-				{ type: 'tag', name: `tag-${ index }`, link: `https://example.com/tag/${ index }/` },
-			],
-			views: ( ( index * 5 ) % 12 ) + 1,
-		} ) ),
+		tags: Array.from( { length: 24 }, ( _, index ) => {
+			const type = index % 2 ? 'category' : 'tag';
+
+			return {
+				tags: [
+					{ type, name: `${ type }-${ index }`, link: `https://example.com/${ type }/${ index }/` },
+				],
+				views: ( ( index * 5 ) % 24 ) + 1,
+			};
+		} ),
 	},
 	// Honors `max` as the endpoint does, so a download reusing the widget's 10-row query fails.
 	'stats/utm/': ( path: string ) => {
@@ -523,17 +529,26 @@ describe( 'Widget and report CSV parity', () => {
 	);
 
 	// Dated like the CASES above, but with no comparison to fail.
-	it( 'downloads the same tags-and-categories CSV from the widget as from the report page', async () => {
-		const reportFile = await download( <TagsReportPage /> );
-		queryClient.clear();
-		const widgetFile = await download(
-			<TagsWidget attributes={ { reportParams: REPORT_PARAMS } } />
-		);
+	it.each( [
+		[ 'all', undefined, 'tags-and-categories', 25 ],
+		[ 'tags', 'tag', 'tags', 13 ],
+		[ 'categories', 'category', 'categories', 13 ],
+	] as const )(
+		'downloads the same CSV from the widget as from the %s tab of the Tags report',
+		async ( section, termType, prefix, lines ) => {
+			mockUseSectionTab.mockReturnValue( [ section, jest.fn() ] );
 
-		expect( widgetFile ).toEqual( reportFile );
-		expect( widgetFile.filename ).toBe( 'tags-and-categories-2026-03-01_2026-03-10.csv' );
-		expect( widgetFile.csv.replace( '\ufeff', '' ).split( '\n' ).length ).toBeGreaterThan( 11 );
-	} );
+			const reportFile = await download( <TagsReportPage /> );
+			queryClient.clear();
+			const widgetFile = await download(
+				<TagsWidget attributes={ { reportParams: REPORT_PARAMS, termType } } />
+			);
+
+			expect( widgetFile ).toEqual( reportFile );
+			expect( widgetFile.filename ).toBe( `${ prefix }-2026-03-01_2026-03-10.csv` );
+			expect( widgetFile.csv.replace( '\ufeff', '' ).split( '\n' ) ).toHaveLength( lines );
+		}
+	);
 
 	it.each( [
 		[ 'annual-insights.csv', AnnualInsightsReportPage, AnnualHighlightsWidget, undefined ],

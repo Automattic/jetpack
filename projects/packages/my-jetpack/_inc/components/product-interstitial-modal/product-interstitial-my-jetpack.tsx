@@ -1,7 +1,7 @@
 import { ProductPrice, getRedirectUrl } from '@automattic/jetpack-components';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createInterpolateElement } from '@wordpress/element';
-import { __, _x, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { Link } from '@wordpress/ui';
 import { useCallback } from 'react';
 import useProduct from '../../data/products/use-product';
@@ -69,55 +69,12 @@ const ProductInterstitialPlugin: FC< ProductInterstitialPluginProps > = ( {
 	const modalDescription = description || detailDescription;
 	const modalFeatures = features || detailFeatures;
 
-	// Get pricing for a plugin - TODO: extract price to a hook or a component
 	const priceSource = slug === 'boost' ? pricingForUi?.tiers?.upgraded : pricingForUi;
-	let price, discountPrice;
-
-	if ( slug === 'boost' ) {
-		// component price structure
-		price = priceSource?.fullPrice / 12;
-		discountPrice = priceSource?.discountPrice / 12;
-	} else {
-		price = priceSource?.fullPricePerMonth;
-		discountPrice = priceSource?.discountPricePerMonth;
-	}
-
-	const { currencyCode, introductoryOffer, productTerm } = priceSource || {};
-
-	let priceDescription;
-	if ( introductoryOffer?.intervalUnit === 'month' && introductoryOffer?.intervalCount === 1 ) {
-		priceDescription = sprintf(
-			// translators: %s is the monthly price for a product
-			__( 'trial for the first month, then $%s /month, billed yearly', 'jetpack-my-jetpack' ),
-			price
-		);
-	} else if ( productTerm === 'year' ) {
-		priceDescription = __( '/month, paid yearly', 'jetpack-my-jetpack' );
-	} else {
-		priceDescription = _x(
-			'/month',
-			'Price description representing "per month" price',
-			'jetpack-my-jetpack'
-		);
-	}
-
-	const productPrice = introductoryOffer?.reason ? price : discountPrice;
-
-	// TODO: check referrer url from product-details-card
 
 	const priceComponent = isLoading ? (
 		<LoadingBlock width="100%" height="100px" />
 	) : (
-		<ProductPrice
-			currency={ currencyCode }
-			price={ price }
-			offPrice={ productPrice }
-			showNotOffPrice={ price > productPrice } // show discounted price only if the new price is greater than the product price
-			isNotConvenientPrice={ false }
-			hidePriceFraction={ false }
-			hideDiscountLabel={ productPrice >= price }
-			legend={ priceDescription }
-		/>
+		<ProductPrice pricing={ priceSource } hideDiscountLabel={ false } />
 	);
 
 	const handleOpen = useCallback( () => {

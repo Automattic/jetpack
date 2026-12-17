@@ -13,6 +13,7 @@ import { FeatureInstallNotice } from './feature-install-notice';
 import { FeatureLinks } from './feature-links';
 import { FeatureModalActions } from './feature-modal-actions';
 import { FeaturePaid } from './feature-paid';
+import { isPlanLocked } from './feature-state';
 import { getFeatureStatusLabel, getFeatureUnavailableReason } from './module-availability';
 import styles from './styles.module.scss';
 import type { FeatureState } from './feature-state';
@@ -121,8 +122,10 @@ export function FeatureModal( {
 	const { feature, product } = state;
 	const unavailable = getFeatureUnavailableReason( state );
 	const isActive = ! unavailable && state.status === 'active';
-	const statusLabel = getFeatureStatusLabel( state );
-	const freeHighlights = feature.free_highlights ?? [];
+	const locked = isPlanLocked( state );
+	const statusLabel = locked ? null : getFeatureStatusLabel( state );
+	// A plan that locks the feature can't run it at all, so there is no free tier to describe.
+	const freeHighlights = locked ? [] : ( feature.free_highlights ?? [] );
 	const pricingNotes = feature.pricing_notes ?? [];
 
 	const onOpenChange = useCallback(

@@ -174,7 +174,6 @@ export function AuthorsLeaderboard( {
 				renderLoading={ <LeaderboardSkeleton rows={ WIDGET_ROW_LIMIT } /> }
 			>
 				<LeaderboardChart
-					chartTitle={ __( 'Popular authors', 'jetpack-premium-analytics-pkg' ) }
 					data={ chartData }
 					withComparison={ withComparison }
 					withOverlayLabel
@@ -225,7 +224,7 @@ function AuthorsReport() {
 	useReportActions( {
 		csv: {
 			exporter: authorsCsvExporter,
-			status: { isLoading: isInitialLoading, isFetching, isError: primary.isError },
+			status: { isLoading: isInitialLoading, isError: primary.isError },
 			rowCount: rows.length,
 		},
 	} );

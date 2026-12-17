@@ -7,11 +7,15 @@ import {
 	DISCONNECT_USER_SUCCESS,
 	CLEAR_REGISTRATION_ERROR,
 	SET_REGISTRATION_ERROR,
+	CLEAR_USER_CONNECTION_ERROR,
+	SET_USER_CONNECTION_ERROR,
 	SET_AUTHORIZATION_URL,
 	SET_CONNECTED_PLUGINS,
 	SET_CONNECTION_ERRORS,
 	SET_IS_OFFLINE_MODE,
 	SET_CONNECTION_OWNER,
+	SET_IDENTITY_CRISIS_DISCONNECTED,
+	SET_IDENTITY_CRISIS_RESOLVED,
 } from './actions';
 
 const connectionStatus = ( state = {}, action ) => {
@@ -78,6 +82,17 @@ const registrationError = ( state, action ) => {
 	}
 };
 
+const userConnectionError = ( state, action ) => {
+	switch ( action.type ) {
+		case CLEAR_USER_CONNECTION_ERROR:
+			return false;
+		case SET_USER_CONNECTION_ERROR:
+			return action.userConnectionError;
+		default:
+			return state;
+	}
+};
+
 const authorizationUrl = ( state, action ) => {
 	switch ( action.type ) {
 		case SET_AUTHORIZATION_URL:
@@ -104,10 +119,13 @@ const userConnectionData = ( state, action ) => {
 				...( action.wasConnectionOwner ? { connectionOwner: null } : {} ),
 			};
 		case SET_CONNECTION_OWNER:
-			// Whoever transferred is no longer the owner: handing it to yourself is refused.
+			// Any admin can transfer, including to themselves, so the viewer is the owner only if they were chosen.
 			return {
 				...state,
-				currentUser: { ...state?.currentUser, isMaster: false },
+				currentUser: {
+					...state?.currentUser,
+					isMaster: action.owner.id === state?.currentUser?.id,
+				},
 				connectionOwner: action.owner.displayName,
 			};
 		default:
@@ -148,6 +166,21 @@ const requiresProtectedOwner = ( state = null ) => state;
 
 const useDefaultProtectedOwnerUi = ( state = null ) => state;
 
+// Server-decided too, so pass-throughs for the same reason.
+const canTakeOwnerSlot = ( state = null ) => state;
+const canChangeOwner = ( state = null ) => state;
+// `useIdentityCrisisActions()` marks how a fresh connection ended here, so a remounted screen still knows.
+const identityCrisis = ( state = null, action ) => {
+	switch ( action.type ) {
+		case SET_IDENTITY_CRISIS_DISCONNECTED:
+			return state && ! state.isDisconnected ? { ...state, isDisconnected: true } : state;
+		case SET_IDENTITY_CRISIS_RESOLVED:
+			return state && ! state.isResolved ? { ...state, isResolved: true } : state;
+		default:
+			return state;
+	}
+};
+
 const connectionErrors = ( state = {}, action ) => {
 	switch ( action.type ) {
 		case SET_CONNECTION_ERRORS:
@@ -172,6 +205,7 @@ const reducers = combineReducers( {
 	siteIsRegistering,
 	userIsConnecting,
 	registrationError,
+	userConnectionError,
 	authorizationUrl,
 	userConnectionData,
 	connectedPlugins,
@@ -179,6 +213,9 @@ const reducers = combineReducers( {
 	hasProtectedOwner,
 	requiresProtectedOwner,
 	useDefaultProtectedOwnerUi,
+	canTakeOwnerSlot,
+	canChangeOwner,
+	identityCrisis,
 	connectionErrors,
 	isOfflineMode,
 } );

@@ -9,11 +9,13 @@ import ProductPrice from '@automattic/jetpack-components/product-price';
 import { getRegistrationErrorSummary } from '@automattic/jetpack-connection/connection-error-message';
 import useConnection from '@automattic/jetpack-connection/use-connection';
 import { useDispatch } from '@wordpress/data';
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import { Notice } from '@wordpress/ui';
 import { useEffect, useRef, useState } from 'react';
 import useVideoPressCheckout from '../../../client/hooks/use-videopress-checkout';
+import { useUpsellImpression } from '../../hooks/use-upsell-impression';
+import { recordVideoPressUpgradeClick } from '../../hooks/use-videopress-upgrade';
 import { VIDEOPRESS_ADMIN_PAGE } from '../../utils/constants';
 import PageSubTitle from '../page-subtitle';
 import './style.scss';
@@ -37,6 +39,8 @@ export default function PricingUpsell() {
 	const pricing = state?.pricing;
 	const siteSuffix = state?.jetpackStatus?.calypsoSlug ?? '';
 	const redirectUrl = VIDEOPRESS_ADMIN_PAGE;
+	// eslint-disable-next-line @wordpress/no-unused-vars-before-return -- Hooks must run before the missing-pricing guard.
+	const impressionRef = useUpsellImpression< HTMLButtonElement >( 'pricing_upsell' );
 
 	// These hooks must run unconditionally (Rules of Hooks) and therefore precede
 	// the `! pricing` guard below, which the gate already makes unreachable in
@@ -109,22 +113,22 @@ export default function PricingUpsell() {
 					<PricingTableColumn primary>
 						<PricingTableHeader>
 							<ProductPrice
-								offPrice={ yearly.discount ? yearly.salePriceByMonth : undefined }
-								price={ yearly.priceByMonth }
-								promoLabel={
-									yearly.discount
-										? sprintf(
-												/* translators: %1$s: the discount amount */
-												__( '%1$s%% off', 'jetpack-videopress-pkg' ),
-												String( yearly.discount )
-											)
-										: undefined
-								}
-								legend={ __( '/month, billed yearly', 'jetpack-videopress-pkg' ) }
-								currency={ yearly.currency }
+								pricing={ {
+									fullPrice: yearly.price,
+									discountPrice: yearly.salePrice,
+									couponDiscount: yearly.discount,
+									fullPricePerMonth: yearly.priceByMonth,
+									discountPricePerMonth: yearly.salePriceByMonth,
+									currencyCode: yearly.currency,
+								} }
+								hideDiscountLabel={ false }
 							/>
 							<Button
-								onClick={ () => run() }
+								ref={ impressionRef }
+								onClick={ () => {
+									recordVideoPressUpgradeClick( 'pricing_upsell' );
+									run();
+								} }
 								isLoading={ hasCheckoutStarted }
 								fullWidth
 								disabled={ isConnecting || hasCheckoutStarted || userIsConnecting }
@@ -155,7 +159,7 @@ export default function PricingUpsell() {
 						</PricingTableHeader>
 						<PricingTableItem
 							isIncluded={ false }
-							label={ <strong>{ __( 'Upload one video', 'jetpack-videopress-pkg' ) }</strong> }
+							label={ <strong>{ __( 'Upload 5 videos', 'jetpack-videopress-pkg' ) }</strong> }
 						/>
 						<PricingTableItem isIncluded />
 						<PricingTableItem isIncluded={ false } />

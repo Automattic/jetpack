@@ -5,13 +5,15 @@ import {
 	buildMetricTab,
 	ChartEmptyState,
 	type ChartDisplayChartType,
+	describeError,
 	MetricTabsChart,
 	MetricTabsChartSkeleton,
+	Stack,
+	useOpenChartBucket,
 	useWidgetRootContext,
 	WidgetRoot,
 	WidgetState,
 	type ReportParamsFieldAttributes,
-	type ReportResult,
 } from '@automattic/jetpack-premium-analytics-sdk';
 import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -22,10 +24,15 @@ import styles from './store-performance.module.css';
 import { useStorePerformanceMetrics } from './use-store-performance-metrics';
 import type { StorePerformanceAttributes } from './widget';
 import type { ReportParams } from '../../src/reports';
-import type { StorePerformanceMetric } from '../../src/store-performance/metric';
+import type {
+	StorePerformanceMetric,
+	StorePerformanceReport,
+} from '../../src/store-performance/metric';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 
-/** Chart format for the metrics that set none. */
+/**
+ * Chart format for the metrics that set none.
+ */
 const DEFAULT_DATA_FORMAT = {
 	type: 'number' as const,
 	options: { useMultipliers: true, decimals: 0 },
@@ -34,18 +41,12 @@ const DEFAULT_DATA_FORMAT = {
 type StorePerformanceRenderAttributes = StorePerformanceAttributes &
 	Partial< ReportParamsFieldAttributes >;
 
-/** What the chart reads of a metric's report. */
-type MetricReportState = {
+/**
+ * What the chart reads of a metric's report: its fields, with each period reduced to its data.
+ */
+type MetricReportState = Omit< StorePerformanceReport, 'primary' | 'comparison' > & {
 	primary: unknown;
 	comparison: unknown;
-	hasComparison: boolean;
-	periodStarts?: ReportResult< unknown >[ 'periodStarts' ];
-	timezone: string;
-	isLoading: boolean;
-	isFetching: boolean;
-	isError: boolean;
-	hasData: boolean;
-	refetch: () => Promise< unknown >;
 };
 
 type MetricReportProps = {
@@ -72,8 +73,10 @@ function MetricReport( { metric, params, onChange }: MetricReportProps ) {
 		isLoading,
 		isFetching,
 		isError,
+		error,
 		hasData,
 		refetch,
+		message,
 	} = report;
 	const primary = report.primary.data;
 	const comparison = report.comparison.data;
@@ -88,8 +91,10 @@ function MetricReport( { metric, params, onChange }: MetricReportProps ) {
 			isLoading,
 			isFetching,
 			isError,
+			error,
 			hasData,
 			refetch,
+			message,
 		} ),
 		[
 			primary,
@@ -100,8 +105,10 @@ function MetricReport( { metric, params, onChange }: MetricReportProps ) {
 			isLoading,
 			isFetching,
 			isError,
+			error,
 			hasData,
 			refetch,
+			message,
 		]
 	);
 
@@ -115,9 +122,14 @@ function MetricReport( { metric, params, onChange }: MetricReportProps ) {
 }
 
 type StorePerformanceProps = {
-	/** The metrics switched off, by id. */
+	/**
+	 * The metrics switched off, by id.
+	 */
 	hiddenMetricIds?: string[];
-	/** How the selected metric is drawn. */
+
+	/**
+	 * How the selected metric is drawn.
+	 */
 	chartType?: ChartDisplayChartType;
 };
 
@@ -131,6 +143,7 @@ type StorePerformanceProps = {
 function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps ) {
 	const { reportParams } = useWidgetRootContext();
 	const offered = useStorePerformanceMetrics();
+	const openBucket = useOpenChartBucket( reportParams.interval );
 
 	// Resolved against the list on offer, so a metric registered later shows unless hidden.
 	const metrics = useMemo( () => {
@@ -169,6 +182,19 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 					return [];
 				}
 
+				if ( report.message ) {
+					return [
+						{
+							key: metric.id,
+							label: metric.label,
+							description: metric.description,
+							value: null,
+							current: [],
+							message: report.message,
+						},
+					];
+				}
+
 				return [
 					{
 						...buildMetricTab( {
@@ -192,26 +218,40 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 	);
 
 	// A failed report shows its error beside the others' charts only once it has nothing to show.
-	const isError = reportList.some( report => report.isError && ! report.hasData );
+	// One that carries a message is no failure: its metric stays, with the message.
+	const failedReports = reportList.filter(
+		report => report.isError && ! report.hasData && ! report.message
+	);
 	// Retry re-runs every report, not only the failed one.
 	const refetch = useCallback(
 		() => Promise.all( reportList.map( report => report.refetch() ) ),
 		[ reportList ]
 	);
+	const errorStates = failedReports.map( report =>
+		describeError( report.error, {
+			retryDescription: __(
+				"We couldn't load store performance data. Please try again in a moment.",
+				'jetpack-woocommerce-stats-pkg'
+			),
+			onRetry: refetch,
+		} )
+	);
+	// A failure that cannot recover, such as an outdated schema, must not hide Retry from one that can.
+	const errorState = errorStates.find( state => state.actions?.length ) ?? errorStates[ 0 ];
 
 	// Not a data state: every metric was switched off in the widget settings.
 	if ( metrics.length === 0 ) {
 		return (
-			<div className={ styles.root }>
+			<Stack direction="column" className={ styles.root }>
 				<ChartEmptyState
 					text={ __( 'Select at least one metric to display.', 'jetpack-woocommerce-stats-pkg' ) }
 				/>
-			</div>
+			</Stack>
 		);
 	}
 
 	return (
-		<div className={ styles.root }>
+		<Stack direction="column" className={ styles.root }>
 			{ metrics.map( metric => (
 				<MetricReport
 					key={ metric.id }
@@ -220,19 +260,14 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 					onChange={ onReportChange }
 				/>
 			) ) }
+
 			<WidgetState
 				isLoading={
 					reportList.length < metrics.length || reportList.some( report => report.isLoading )
 				}
 				isFetching={ reportList.some( report => report.isFetching ) }
-				isError={ isError }
-				error={ {
-					description: __(
-						"We couldn't load store performance data. Please try again in a moment.",
-						'jetpack-woocommerce-stats-pkg'
-					),
-					actions: [ { label: __( 'Retry', 'jetpack-woocommerce-stats-pkg' ), onClick: refetch } ],
-				} }
+				isError={ failedReports.length > 0 }
+				error={ errorState }
 				renderLoading={ <MetricTabsChartSkeleton /> }
 			>
 				<MetricTabsChart
@@ -240,11 +275,11 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 					chartType={ chartType }
 					dataFormat={ DEFAULT_DATA_FORMAT }
 					groupLabel={ __( 'Store metric', 'jetpack-woocommerce-stats-pkg' ) }
-					chartTitle={ __( 'Store performance', 'jetpack-woocommerce-stats-pkg' ) }
+					onDatumClick={ openBucket }
 					empty={ <ChartEmptyState /> }
 				/>
 			</WidgetState>
-		</div>
+		</Stack>
 	);
 }
 

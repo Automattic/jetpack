@@ -41,6 +41,13 @@ export const PRODUCT_MODULES: {
 };
 
 /**
+ * Modules listed under More Features that are sold with a main feature, so a plan that lacks one offers that feature's upgrade.
+ */
+export const MODULE_UPGRADE_FEATURES: Record< string, string > = {
+	wordads: 'monetize',
+};
+
+/**
  * The product-to-module map to build cards from.
  *
  * Remove the AI pre-release gate when its settings page goes public, with the Jetpack AI
@@ -49,14 +56,22 @@ export const PRODUCT_MODULES: {
  * @return The map, without the AI entry while the control is gated.
  */
 export function getProductModules() {
-	const { showAiModuleToggle = false } = getMyJetpackWindowInitialState( 'myJetpackFlags' );
-	if ( showAiModuleToggle ) {
+	if ( isAiModuleToggleShown() ) {
 		return PRODUCT_MODULES;
 	}
 
 	const gated = { ...PRODUCT_MODULES };
 	delete gated[ 'jetpack-ai' ];
 	return gated;
+}
+
+/**
+ * Whether Jetpack AI's switch is past its pre-release gate. The setup wizard offers AI on the same terms.
+ *
+ * @return Whether surfaces may offer the AI module's switch.
+ */
+export function isAiModuleToggleShown(): boolean {
+	return Boolean( getMyJetpackWindowInitialState( 'myJetpackFlags' ).showAiModuleToggle );
 }
 
 /**

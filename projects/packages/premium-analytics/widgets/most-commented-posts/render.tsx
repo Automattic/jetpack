@@ -61,7 +61,7 @@ function MostCommentedPostsInner() {
 	useReportActions( {
 		csv: {
 			exporter: commentsPostsCsvExporter,
-			status: { isLoading, isFetching, isError },
+			status: { isLoading, isError },
 			rowCount: rows.length,
 		},
 	} );
@@ -90,7 +90,6 @@ function MostCommentedPostsInner() {
 					renderLoading={ <LeaderboardSkeleton rows={ WIDGET_ROW_LIMIT } /> }
 				>
 					<LeaderboardChart
-						chartTitle={ __( 'All-time most commented posts', 'jetpack-premium-analytics-pkg' ) }
 						data={ leaderboardData }
 						withOverlayLabel
 						showLegend={ false }

@@ -8,16 +8,27 @@ const perMonth = ( price: number | null | undefined, months: number ) => {
 	if ( price == null ) {
 		return undefined;
 	}
-	const monthly = Math.round( ( price / months ) * 100 ) / 100;
-	return Number.isFinite( monthly ) ? monthly : undefined;
+	const monthly = price / months;
+	return Number.isFinite( monthly ) ? Math.round( monthly * 100 ) / 100 : undefined;
+};
+
+const catalogPrice = ( value: number | string ) => {
+	if ( typeof value === 'string' ) {
+		return value.trim() ? Number( value ) : NaN;
+	}
+	return value;
 };
 
 const preparePricing = ( pricing: ProductCamelCase[ 'pricingForUi' ] ) => {
 	const months = monthsByTerm[ pricing.productTerm ] || 1;
+	const fullPrice = catalogPrice( pricing.fullPrice );
+	const discountPrice = catalogPrice( pricing.discountPrice );
 	return {
 		...pricing,
-		fullPricePerMonth: perMonth( pricing.fullPrice, months ),
-		discountPricePerMonth: perMonth( pricing.discountPrice, months ),
+		fullPrice,
+		discountPrice,
+		fullPricePerMonth: perMonth( fullPrice, months ),
+		discountPricePerMonth: perMonth( discountPrice, months ),
 	};
 };
 
@@ -32,6 +43,11 @@ export const prepareProductData = ( product: ProductSnakeCase ) => {
 
 	if ( camelProduct.pricingForUi ) {
 		camelProduct.pricingForUi = preparePricing( camelProduct.pricingForUi );
+		const upgraded = camelProduct.pricingForUi.tiers?.upgraded;
+		if ( upgraded ) {
+			upgraded.fullPrice = catalogPrice( upgraded.fullPrice );
+			upgraded.discountPrice = catalogPrice( upgraded.discountPrice );
+		}
 		camelProduct.pricingForUi.terms = camelProduct.pricingForUi.terms?.map( term =>
 			preparePricing( term as ProductCamelCase[ 'pricingForUi' ] )
 		);

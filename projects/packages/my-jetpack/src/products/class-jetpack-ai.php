@@ -258,7 +258,7 @@ class Jetpack_Ai extends Module_Product {
 	public static function get_long_description_by_usage_tier( $tier ) {
 		switch ( (int) $tier ) {
 			case 1:
-				return __( 'Jetpack AI Assistant brings the power of AI right into your WordPress editor, letting your content creation soar to new heights.', 'jetpack-my-jetpack' );
+				return __( 'Jetpack AI brings the power of AI right into your WordPress editor, letting your content creation soar to new heights.', 'jetpack-my-jetpack' );
 			case 100:
 				return __( 'The most advanced AI technology Jetpack has to offer.', 'jetpack-my-jetpack' );
 			default:
@@ -627,6 +627,18 @@ class Jetpack_Ai extends Module_Product {
 		$is_enabled = apply_filters( 'jetpack_ai_enabled', true );
 
 		return $is_enabled && parent::is_active();
+	}
+
+	/**
+	 * Whether `jetpack_ai_enabled` holds AI off: the site's master switch, its host, or custom code.
+	 *
+	 * @since 6.19.0
+	 *
+	 * @return bool
+	 */
+	public static function is_held_off() {
+		/** This filter is documented in projects/packages/my-jetpack/src/products/class-jetpack-ai.php */
+		return ! apply_filters( 'jetpack_ai_enabled', true );
 	}
 
 	/**

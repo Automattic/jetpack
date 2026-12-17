@@ -468,18 +468,19 @@ class WPCOM_REST_API_V2_Endpoint_External_Media extends WP_REST_Controller {
 				);
 
 				if ( is_wp_error( $response ) ) {
+					wp_delete_file( $download_url );
 					$responses[] = $response;
 					continue;
 				}
-				$wp_filesystem = $this->get_wp_filesystem();
-				$written       = $wp_filesystem->put_contents( $download_url, wp_remote_retrieve_body( $response ) );
+
+				$written = false;
+				if ( 200 === wp_remote_retrieve_response_code( $response ) ) {
+					$written = $this->get_wp_filesystem()->put_contents( $download_url, wp_remote_retrieve_body( $response ) );
+				}
 
 				if ( false === $written ) {
-					$responses[] = new WP_Error(
-						'rest_upload_error',
-						__( 'Could not download media file.', 'jetpack' ),
-						array( 'status' => 400 )
-					);
+					wp_delete_file( $download_url );
+					$responses[] = $this->download_failed_error();
 					continue;
 				}
 			} else {
