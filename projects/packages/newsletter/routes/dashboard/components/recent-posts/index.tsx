@@ -29,6 +29,15 @@ type Props = {
 	onRetry: () => void;
 };
 
+const formatTrackedRate = ( post: RecentPost, rate: number | null ): string =>
+	post.trackingDisabled
+		? _x(
+				'Tracking off',
+				'email open and click tracking disabled for a post',
+				'jetpack-newsletter'
+			)
+		: formatRate( rate );
+
 const formatDate = ( date: string ): string =>
 	new Intl.DateTimeFormat( undefined, { dateStyle: 'medium' } ).format( new Date( date ) );
 
@@ -196,14 +205,10 @@ function getRecentPostsContent( {
 								{ formatMetric( post.recipients ) }
 							</td>
 							<td className="jetpack-newsletter-recent-posts__metric">
-								{ post.trackingDisabled
-									? __( 'Tracking off', 'jetpack-newsletter' )
-									: formatRate( post.openRatePercent ) }
+								{ formatTrackedRate( post, post.openRatePercent ) }
 							</td>
 							<td className="jetpack-newsletter-recent-posts__metric">
-								{ post.trackingDisabled
-									? __( 'Tracking off', 'jetpack-newsletter' )
-									: formatRate( post.clickRatePercent ) }
+								{ formatTrackedRate( post, post.clickRatePercent ) }
 							</td>
 						</tr>
 					) ) }
