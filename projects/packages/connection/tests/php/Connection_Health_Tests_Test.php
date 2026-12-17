@@ -1023,6 +1023,7 @@ class Connection_Health_Tests_Test extends TestCase {
 			'untrusted issuer'     => array( 'cURL error 60: SSL certificate problem: unable to get local issuer certificate' ),
 			'unreadable CA bundle' => array( 'cURL error 77: error setting certificate verify locations: CAfile: /tmp/ca.crt' ),
 			'wrong clock, no code' => array( 'SSL certificate problem: certificate is not yet valid' ),
+			'non-cURL transport'   => array( 'SSL operation failed with code 1. OpenSSL Error messages: error:0A000086:SSL routines::certificate verify failed' ),
 		);
 	}
 

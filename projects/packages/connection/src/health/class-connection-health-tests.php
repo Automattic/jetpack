@@ -661,8 +661,9 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 			return false;
 		}
 
+		// The last needle is OpenSSL's own wording, which the non-cURL transport reports.
 		$message = $error->get_error_message();
-		foreach ( array( 'cURL error 60:', 'cURL error 77:', 'SSL certificate problem', 'error setting certificate verify locations' ) as $needle ) {
+		foreach ( array( 'cURL error 60:', 'cURL error 77:', 'SSL certificate problem', 'error setting certificate verify locations', 'certificate verify failed' ) as $needle ) {
 			if ( str_contains( $message, $needle ) ) {
 				return true;
 			}
