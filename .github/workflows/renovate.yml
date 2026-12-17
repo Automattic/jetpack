@@ -7,6 +7,8 @@ on:
         type: choice
         default: debug
         options:
+          - warn
+          - info
           - debug
           - trace
       dryRun:
