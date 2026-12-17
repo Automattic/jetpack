@@ -103,8 +103,6 @@ describe( 'useConnectSite', () => {
 				error_code: 'Error',
 				context: 'my-jetpack',
 				placement: 'product_card',
-				is_site_connected: false,
-				is_user_connected: false,
 			}
 		);
 	} );
