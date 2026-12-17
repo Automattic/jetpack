@@ -319,28 +319,33 @@ function wpcomsh_fatal_dashboard_url() {
  * The wp-admin screen that crashed, as a path plus its `page` value. The rest of the query string
  * is dropped because it can hold tokens, nonces and signatures.
  *
- * @return string Empty when the request was logged out or not for a wp-admin screen.
+ * @return string Empty when the request was not an administrator's or not for a wp-admin screen.
  */
 function wpcomsh_fatal_admin_screen() {
-	$context = wpcomsh_fatal_request_context();
-	if ( 'wp-admin' !== $context['kind'] || str_ends_with( $context['path'], '/admin-post.php' ) ) {
+	try {
+		$context = wpcomsh_fatal_request_context();
+		if ( 'wp-admin' !== $context['kind'] || str_ends_with( $context['path'], '/admin-post.php' ) ) {
+			return '';
+		}
+
+		// Whoever makes the request chooses the URL, so only an administrator's may reach the email.
+		$user_id = wpcomsh_fatal_current_user_id();
+		if ( ! $user_id || ! user_can( $user_id, 'manage_options' ) ) {
+			return '';
+		}
+
+		$admin_path = rtrim( (string) wp_parse_url( admin_url(), PHP_URL_PATH ), '/' );
+		if ( ! preg_match( '#^' . preg_quote( $admin_path, '#' ) . '(/[\w-]+\.php)?$#D', $context['path'] ) ) {
+			return '';
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only names the screen in the email.
+		$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
+
+		return $context['path'] . ( preg_match( '#^[\w./-]{1,100}$#D', $page ) ? '?page=' . $page : '' );
+	} catch ( \Throwable $e ) { // A misbehaving filter must not cost the owner the email.
 		return '';
 	}
-
-	// A logged-out visitor can choose the URL, so their text must not reach the email.
-	if ( ! wpcomsh_fatal_current_user_id() ) {
-		return '';
-	}
-
-	$admin_path = rtrim( (string) wp_parse_url( admin_url(), PHP_URL_PATH ), '/' );
-	if ( ! preg_match( '#^' . preg_quote( $admin_path, '#' ) . '(/[\w-]+\.php)?$#D', $context['path'] ) ) {
-		return '';
-	}
-
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only names the screen in the email.
-	$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
-
-	return $context['path'] . ( preg_match( '#^[\w./-]{1,100}$#D', $page ) ? '?page=' . $page : '' );
 }
 
 /**

@@ -30,12 +30,12 @@ class FatalErrorEmailTest extends WP_UnitTestCase {
 	 *
 	 * @param string $request_uri Request that crashed.
 	 * @param string $expected    Screen named in the email, or '' for none.
-	 * @param bool   $logged_in   Whether the request was logged in.
+	 * @param string $role        Role of the logged-in user, or '' for a logged-out request.
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider( 'provide_requests' )]
-	public function test_email_names_the_admin_screen_that_crashed( $request_uri, $expected, $logged_in = true ) {
-		if ( $logged_in ) {
-			$_COOKIE[ LOGGED_IN_COOKIE ] = wp_generate_auth_cookie( self::factory()->user->create(), time() + HOUR_IN_SECONDS, 'logged_in' );
+	public function test_email_names_the_admin_screen_that_crashed( $request_uri, $expected, $role = 'administrator' ) {
+		if ( $role ) {
+			$_COOKIE[ LOGGED_IN_COOKIE ] = wp_generate_auth_cookie( self::factory()->user->create( array( 'role' => $role ) ), time() + HOUR_IN_SECONDS, 'logged_in' );
 		}
 		$_SERVER['REQUEST_URI'] = $request_uri;
 		parse_str( (string) wp_parse_url( $request_uri, PHP_URL_QUERY ), $_GET );
@@ -46,6 +46,27 @@ class FatalErrorEmailTest extends WP_UnitTestCase {
 		preg_match( '#<code>(.*?)</code>#', $message, $matches );
 		$this->assertSame( $expected, $matches[1] ?? '' );
 		$this->assertStringNotContainsString( 'SECRET', $message );
+	}
+
+	/**
+	 * A filter that throws while the screen is resolved must not stop the email.
+	 */
+	public function test_email_is_built_when_a_filter_throws() {
+		$_COOKIE[ LOGGED_IN_COOKIE ] = wp_generate_auth_cookie( self::factory()->user->create( array( 'role' => 'administrator' ) ), time() + HOUR_IN_SECONDS, 'logged_in' );
+		$_SERVER['REQUEST_URI']      = '/wp-admin/admin.php?page=wc-settings';
+		$_GET                        = array( 'page' => 'wc-settings' );
+		add_filter(
+			'sanitize_text_field',
+			/** @return never */
+			function () {
+				throw new Error( 'Broken filter' );
+			}
+		);
+
+		$message = wpcomsh_fatal_build_email_message( home_url( '/' ), '', null );
+		unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
+
+		$this->assertStringNotContainsString( '<code>', $message );
 	}
 
 	/**
@@ -60,7 +81,8 @@ class FatalErrorEmailTest extends WP_UnitTestCase {
 			'dashboard'           => array( '/wp-admin/', '/wp-admin' ),
 			'free text in path'   => array( '/wp-admin/edit.php/Some-text', '' ),
 			'encoded dot in path' => array( '/wp-admin/edit%2Ephp/Some-text/wp-admin', '' ),
-			'logged out'          => array( '/wp-admin/admin.php?page=example.com', '', false ),
+			'logged out'          => array( '/wp-admin/admin.php?page=example.com', '', '' ),
+			'subscriber'          => array( '/wp-admin/admin.php?page=example.com', '', 'subscriber' ),
 			'free text in page'   => array( '/wp-admin/admin.php?page=Call%20us%20now', '/wp-admin/admin.php' ),
 			'file path in page'   => array( '/wp-admin/admin.php?page=my-plugin/admin_page.php', '/wp-admin/admin.php?page=my-plugin/admin_page.php' ),
 			'admin-post.php'      => array( '/wp-admin/admin-post.php?page=x&token=SECRET', '' ),
