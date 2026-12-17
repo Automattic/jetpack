@@ -49,7 +49,7 @@ class Local_Report_Test extends BaseTestCase {
 	/**
 	 * Fields the local handler serves.
 	 */
-	const FIELDS = 'orders_no,orders_value_net,orders_value_gross,total_sales,average_order_value,avg_items,coupons,refunds';
+	const FIELDS = 'orders_no,orders_value_net,orders_value_gross,total_sales,average_order_value,avg_items,coupons,refunds,total_items';
 
 	/**
 	 * Query params of each request that reached core.
@@ -123,6 +123,7 @@ class Local_Report_Test extends BaseTestCase {
 				'avg_items'           => '1.5',
 				'coupons'             => '4',
 				'refunds'             => '5',
+				'total_items'         => '6',
 				'date_start'          => '2026-10-01T00:00:00+00:00',
 				'date_end'            => '2026-10-02T23:59:59+00:00',
 			),
@@ -138,7 +139,7 @@ class Local_Report_Test extends BaseTestCase {
 		);
 		$this->assertNull( $data['data'][1]['average_order_value'] );
 		$this->assertNull( $data['data'][1]['avg_items'] );
-		$this->assertContains( 'total_items', $data['unsupported_fields'] );
+		$this->assertContains( 'total_items_refunded', $data['unsupported_fields'] );
 		$this->assertSame( 'local', $response->get_headers()['X-Jetpack-Report-Provider'] );
 		$this->assertSame( array(), $this->wpcom_requests );
 	}
@@ -468,7 +469,7 @@ class Local_Report_Test extends BaseTestCase {
 
 		return array(
 			'response' => array( 'code' => 200 ),
-			'body'     => '{"summary":{"orders_no":"2","orders_value_net":"1","orders_value_gross":"1","total_sales":"1","average_order_value":"1","avg_items":"1","coupons":"0","refunds":"0"},"data":[]}',
+			'body'     => '{"summary":{"orders_no":"2","orders_value_net":"1","orders_value_gross":"1","total_sales":"1","average_order_value":"1","avg_items":"1","coupons":"0","refunds":"0","total_items":"0"},"data":[]}',
 			'headers'  => array(),
 		);
 	}
