@@ -2,6 +2,7 @@ import analytics from '@automattic/jetpack-analytics';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
+import { FREE_TIER_AT_LIMIT_MESSAGE } from '../../../src/dashboard/components/free-tier-notice/constants';
 import { makeLibraryItem } from '../../../src/dashboard/test-utils/library-item';
 import { makeVideoFile } from '../../../src/dashboard/test-utils/video-file';
 import { stage as Stage } from '../stage';
@@ -346,6 +347,27 @@ describe( 'library stage empty state', () => {
 
 		expect( screen.getByText( 'Drag and drop your videos here' ) ).toBeInTheDocument();
 		expect( screen.queryByText( /^Add one video\./ ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'says the plan lacks VideoPress, not the free limit, on an ineligible empty library', async () => {
+		mockLibraryTotal = 0;
+		mockFreeTier = {
+			isAtLimit: false,
+			isIneligible: true,
+			isFree: true,
+			isUnlimited: false,
+			videoCount: 0,
+			limit: 5,
+		};
+		render( <Stage /> );
+		expect(
+			screen.getByText( 'VideoPress isn’t included in your plan. Upgrade to add videos.' )
+		).toBeInTheDocument();
+		expect( screen.queryByText( FREE_TIER_AT_LIMIT_MESSAGE ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Select videos to upload' } ) ).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
 	} );
 
 	it( 'attributes the at-limit library notice to the library', async () => {
