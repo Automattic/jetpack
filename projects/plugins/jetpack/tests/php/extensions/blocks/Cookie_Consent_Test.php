@@ -103,10 +103,16 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Render the placed block, as a template part holding it would before the footer.
+	 * The saved banner is queued for the footer only on a page that renders the block.
 	 */
-	private function render_placed_block() {
+	public function test_queues_banner_only_where_the_block_renders() {
+		$this->register_block();
+		$callback = 'Automattic\Jetpack\Extensions\CookieConsent\render_cookie_consent_template';
+		$this->assertFalse( has_action( 'wp_footer', $callback ) );
+
 		do_blocks( '<!-- wp:jetpack/cookie-consent /-->' );
+
+		$this->assertSame( 10, has_action( 'wp_footer', $callback ) );
 	}
 
 	/**
@@ -121,94 +127,10 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 			'<!-- wp:jetpack/cookie-consent {"style":{"css":"border-radius: 10px;"}} --><div class="wp-block-jetpack-cookie-consent" role="dialog" aria-modal="true"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->'
 		);
 		wp_styles()->done[] = self::HANDLE;
-		$this->render_placed_block();
 
 		ob_start();
 		CookieConsent\render_cookie_consent_template();
 		return ob_get_clean();
-	}
-
-	/**
-	 * A saved banner whose block was removed outside the editor canvas no longer renders.
-	 */
-	public function test_prints_nothing_without_a_placed_block() {
-		$this->register_block();
-		self::factory()->post->create(
-			array(
-				'post_type'    => 'wp_block',
-				'post_content' => '<!-- wp:jetpack/cookie-consent /-->',
-			)
-		);
-		update_option( 'cookie_consent_template', '<!-- wp:jetpack/cookie-consent --><div class="wp-block-jetpack-cookie-consent" role="dialog"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->' );
-
-		ob_start();
-		CookieConsent\render_cookie_consent_template();
-
-		$this->assertSame( '', ob_get_clean() );
-	}
-
-	/**
-	 * A page whose template leaves out the block still gets the banner, until the block is removed from where it was placed.
-	 *
-	 * @dataProvider provide_placements
-	 *
-	 * @param string      $post_type     Post type holding the block.
-	 * @param string|null $referenced_by Post type that references it, as a synced pattern needs.
-	 */
-	#[DataProvider( 'provide_placements' )]
-	public function test_prints_banner_while_the_block_is_placed( $post_type, $referenced_by ) {
-		$this->register_block();
-		update_option( 'cookie_consent_template', '<!-- wp:jetpack/cookie-consent --><div class="wp-block-jetpack-cookie-consent" role="dialog"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->' );
-		$placement = self::factory()->post->create(
-			array(
-				'post_type'    => $post_type,
-				'post_content' => '<!-- wp:group --><div class="wp-block-group"><!-- wp:jetpack/cookie-consent /--></div><!-- /wp:group -->',
-			)
-		);
-		$part      = $referenced_by ? self::factory()->post->create(
-			array(
-				'post_type'    => $referenced_by,
-				'post_content' => '<!-- wp:block {"ref":' . $placement . '} /-->',
-			)
-		) : $placement;
-		wp_set_post_terms( $part, get_stylesheet(), 'wp_theme' );
-
-		ob_start();
-		CookieConsent\render_cookie_consent_template();
-		$this->assertStringContainsString( 'role="dialog"', ob_get_clean() );
-
-		wp_update_post(
-			array(
-				'ID'           => $placement,
-				'post_content' => '<!-- wp:paragraph --><p>Footer</p><!-- /wp:paragraph -->',
-			)
-		);
-
-		// The footer render above counts as a block render, so ask the lookup directly.
-		$this->assertFalse( CookieConsent\is_block_placed() );
-	}
-
-	/**
-	 * Places the Site Editor can put the block.
-	 *
-	 * @return array[]
-	 */
-	public static function provide_placements() {
-		return array(
-			'template part'                => array( 'wp_template_part', null ),
-			'page'                         => array( 'page', null ),
-			'synced pattern in a template' => array( 'wp_block', 'wp_template_part' ),
-			'synced pattern in a page'     => array( 'wp_block', 'page' ),
-		);
-	}
-
-	/**
-	 * Sites without a saved banner skip the placement lookup.
-	 */
-	public function test_skips_placement_lookup_without_a_saved_banner() {
-		CookieConsent\render_cookie_consent_template();
-
-		$this->assertFalse( get_transient( CookieConsent\PLACED_KEY ) );
 	}
 
 	/**
@@ -299,7 +221,6 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		// Bypass the sanitize callback, as a value stored before it existed would.
 		remove_all_filters( 'sanitize_option_cookie_consent_template' );
 		update_option( 'cookie_consent_template', $template );
-		$this->render_placed_block();
 
 		ob_start();
 		CookieConsent\render_cookie_consent_template();

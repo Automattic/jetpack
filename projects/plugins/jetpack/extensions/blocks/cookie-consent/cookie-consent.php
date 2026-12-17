@@ -18,7 +18,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 const COOKIE_NAME = 'eucookielaw';
 const BLOCK_NAME  = 'jetpack/cookie-consent';
-const PLACED_KEY  = 'jetpack_cookie_consent_placed';
 
 /**
  * Whether the block should be registered.
@@ -63,6 +62,11 @@ add_action( 'init', __NAMESPACE__ . '\register_block' );
  * @return string
  */
 function load_assets( $attr, $content ) {
+	// Like core's Image lightbox, print the saved banner only where the block renders, so removing the block removes it.
+	if ( empty( $attr['render_from_template'] ) ) {
+		add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
+	}
+
 	// We want to bust the cache even if the cookie isn't set.
 	// This is needed for when the cookie expires,
 	// and we should send fresh HTML with the cookie block in it.
@@ -139,11 +143,6 @@ function render_cookie_consent_template() {
 		return;
 	}
 
-	// The option outlives the block when it's removed outside the editor canvas.
-	if ( ! did_filter( 'render_block_' . BLOCK_NAME ) && ! is_block_placed() ) {
-		return;
-	}
-
 	$parsed = parse_blocks( $template );
 	if ( ! empty( $parsed[0] ) && BLOCK_NAME === $parsed[0]['blockName'] ) {
 		$parsed[0]['attrs']['render_from_template'] = true;
@@ -157,111 +156,6 @@ function render_cookie_consent_template() {
 		}
 	}
 }
-add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
-
-/**
- * Whether the active theme's templates or parts, or a published page, holds the block.
- *
- * @since $$next-version$$
- *
- * @return bool
- */
-function is_block_placed() {
-	$theme  = get_stylesheet();
-	$cached = get_transient( PLACED_KEY );
-	// Recompute for another theme, so a theme preview or switch never reuses this answer.
-	if ( ! is_array( $cached ) || ( $cached['theme'] ?? null ) !== $theme ) {
-		$cached = array(
-			'theme'  => $theme,
-			'placed' => find_block_placement(),
-		);
-		// Expiry catches edits that skip forget_block_placement(), such as direct database writes.
-		set_transient( PLACED_KEY, $cached, DAY_IN_SECONDS );
-	}
-	return (bool) $cached['placed'];
-}
-
-/**
- * Look for the block wherever the Site Editor can place it.
- *
- * @since $$next-version$$
- *
- * @return bool
- */
-function find_block_placement() {
-	foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
-		foreach ( get_block_templates( array(), $type ) as $template ) {
-			if ( blocks_hold_block( parse_blocks( (string) $template->content ) ) ) {
-				return true;
-			}
-		}
-	}
-
-	// Walks every published page that holds the block or a synced pattern; look up the holding patterns first if that grows slow.
-	global $wpdb;
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached by is_block_placed().
-	$pages = $wpdb->get_col(
-		$wpdb->prepare(
-			"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status = 'publish' AND ( post_content LIKE %s OR post_content LIKE %s )",
-			'%' . $wpdb->esc_like( '<!-- wp:' . BLOCK_NAME ) . '%',
-			'%' . $wpdb->esc_like( '<!-- wp:block ' ) . '%'
-		)
-	);
-	foreach ( $pages as $page_id ) {
-		$page = get_post( (int) $page_id );
-		if ( $page && blocks_hold_block( parse_blocks( $page->post_content ) ) ) {
-			return true;
-		}
-	}
-	return false;
-}
-
-/**
- * Whether parsed blocks hold the block, following synced and registered pattern references.
- *
- * Only referenced patterns count, so a copy left in the pattern library doesn't keep an orphaned banner alive.
- *
- * @since $$next-version$$
- *
- * @param array $blocks Parsed blocks.
- * @param int[] $seen   Synced pattern IDs already followed, to stop reference loops.
- * @return bool
- */
-function blocks_hold_block( $blocks, &$seen = array() ) {
-	foreach ( resolve_pattern_blocks( $blocks ) as $block ) {
-		if ( BLOCK_NAME === $block['blockName'] ) {
-			return true;
-		}
-		$ref = $block['attrs']['ref'] ?? 0;
-		if ( 'core/block' === $block['blockName'] && is_int( $ref ) && ! in_array( $ref, $seen, true ) ) {
-			$seen[]  = $ref;
-			$pattern = get_post( $ref );
-			if ( $pattern && 'wp_block' === $pattern->post_type && 'publish' === $pattern->post_status && blocks_hold_block( parse_blocks( $pattern->post_content ), $seen ) ) {
-				return true;
-			}
-		}
-		if ( ! empty( $block['innerBlocks'] ) && blocks_hold_block( $block['innerBlocks'], $seen ) ) {
-			return true;
-		}
-	}
-	return false;
-}
-
-/**
- * Forget the cached placement when a post type that can hold the block changes.
- *
- * @since $$next-version$$
- *
- * @param int      $post_id Post ID.
- * @param \WP_Post $post    Post object.
- */
-function forget_block_placement( $post_id, $post ) {
-	if ( in_array( $post->post_type, array( 'wp_template', 'wp_template_part', 'page', 'wp_block' ), true ) ) {
-		delete_transient( PLACED_KEY );
-	}
-}
-add_action( 'clean_post_cache', __NAMESPACE__ . '\forget_block_placement', 10, 2 );
-
 /**
  * HTML allowed in the banner: the post allowlist plus the dialog's aria-modal.
  *
