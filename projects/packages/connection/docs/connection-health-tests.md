@@ -34,8 +34,8 @@ Extends `Connection_Health_Test_Base` with all the connection-specific tests. It
 | `test__master_user_exists_on_site` | Connection owner exists locally |
 | `test__master_user_can_manage_options` | Connection owner is an administrator |
 | `test__identity_crisis` | No URL mismatch with WordPress.com |
-| `test__connection_token_health` | Connection tokens are valid |
-| `test__wpcom_connection_test` | WordPress.com can reach the site. Also keeps the `xmlrpc_request_blocked` and `wpcom_ssl_verification_failed` connection errors in sync: a result carrying one of those codes reports the matching error, a passing result clears both (see [error handling](error-handling.md)) |
+| `test__connection_token_health` | Connection tokens are valid. Skipped when the check's request fails, since that proves nothing about the tokens |
+| `test__wpcom_connection_test` | WordPress.com can reach the site. Also keeps the `xmlrpc_request_blocked` and `wpcom_ssl_verification_failed` connection errors in sync: a result carrying one of those codes reports the matching error, a passing result clears both. Reports `outbound_wpcom_ssl_verification_failed` when the site cannot verify WordPress.com's certificate, and clears it on any reply. Offers Reconnect only when it could fix the failure: never for a request that did not reach WordPress.com (see [error handling](error-handling.md)) |
 | `test__server_port_value` | Server port is standard |
 | `test__xml_parser_available` | PHP XML extension is available |
 
@@ -47,7 +47,7 @@ Integrates the health tests into WordPress Site Health. It:
 - Registers an async test suite entry (`jetpack-connection-health`) with a corresponding AJAX handler.
 - Defers to the legacy Jetpack debugger when an old Jetpack version is active (detected via `has_filter( 'site_status_tests', 'jetpack_debugger_site_status_tests' )`).
 - Adds the Jetpack Connection section to the Info tab via the `debug_information` filter (see `Debug_Data`). It defers when an old Jetpack plugin hooks `Jetpack_Debug_Data::core_debug_data` to add its own.
-- Runs `test__wpcom_connection_test` once a day via `do_daily_connection_check()` on the `jetpack_heartbeat` cron action, so the `xmlrpc_request_blocked` and `wpcom_ssl_verification_failed` connection errors stay fresh while their conditions persist and clear within a day of being resolved. The hook is deliberately the cron-only `jetpack_heartbeat` action, not `jetpack_heartbeat_stats_array`, which also fires in synchronous request contexts (XML-RPC, REST, WP-CLI) where a remote test would be slow and an amplification vector.
+- Runs `test__wpcom_connection_test` once a day via `do_daily_connection_check()` on the `jetpack_heartbeat` cron action, so the `xmlrpc_request_blocked`, `wpcom_ssl_verification_failed` and `outbound_wpcom_ssl_verification_failed` connection errors stay fresh while their conditions persist and clear within a day of being resolved. The hook is deliberately the cron-only `jetpack_heartbeat` action, not `jetpack_heartbeat_stats_array`, which also fires in synchronous request contexts (XML-RPC, REST, WP-CLI) where a remote test would be slow and an amplification vector.
 
 ## When tests run
 
@@ -206,7 +206,7 @@ return self::connection_failing_test(
 The framework and individual tests are covered by PHPUnit tests in `tests/php/`:
 
 - **`Connection_Health_Test_Base_Test.php`** — Tests the base framework: test registration, execution, result helpers, output methods, encryption, filters, and the subclass extension pattern.
-- **`Connection_Health_Tests_Test.php`** — Tests individual health test methods: verifies skipped/pass/fail paths for each built-in test using partial mocks for helper methods, including the reporting/clearing of the `xmlrpc_request_blocked` and `wpcom_ssl_verification_failed` connection errors by the WP.com connection test.
+- **`Connection_Health_Tests_Test.php`** — Tests individual health test methods: verifies skipped/pass/fail paths for each built-in test using partial mocks for helper methods, including the reporting/clearing of the `xmlrpc_request_blocked`, `wpcom_ssl_verification_failed` and `outbound_wpcom_ssl_verification_failed` connection errors by the WP.com connection test.
 - **`Debug_Data_Test.php`** — Tests the Info tab section: deferral to the legacy Jetpack callback, token keys reported without their secret, and the `jetpack_connection_debug_data` filter, including its non-array fallback.
 - **`Site_Health_Test.php`** — Tests Site Health integration: registration, legacy Jetpack detection, direct test callback invocation, AJAX action registration, and the daily heartbeat check wiring.
 

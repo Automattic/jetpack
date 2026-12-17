@@ -2213,14 +2213,15 @@ class Error_Handler_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Builds the SSL-verification error the connection health tests report.
+	 * Builds an SSL-verification error the connection health tests report.
 	 *
+	 * @param string $error_code The error code.
 	 * @return \WP_Error
 	 */
-	private function get_ssl_verification_error() {
+	private function get_ssl_verification_error( $error_code ) {
 		return Error_Handler::build_connection_wp_error(
-			'wpcom_ssl_verification_failed',
-			'WordPress.com cannot verify the SSL certificate of the site',
+			$error_code,
+			'An SSL certificate could not be verified',
 			array( 'token' => '' ),
 			Error_Handler::ERROR_TYPE_LOCAL_STATE,
 			'',
@@ -2232,18 +2233,35 @@ class Error_Handler_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Test the SSL-verification error is displayable with its own message and no reconnect CTA.
+	 * The SSL-verification error codes, one per direction.
+	 *
+	 * @return array
 	 */
-	public function test_displayable_errors_wpcom_ssl_verification_failed() {
+	public static function ssl_verification_error_codes() {
+		return array(
+			'WP.com cannot verify the site' => array( 'wpcom_ssl_verification_failed' ),
+			'the site cannot verify WP.com' => array( 'outbound_wpcom_ssl_verification_failed' ),
+		);
+	}
+
+	/**
+	 * Test the SSL-verification error is displayable with its own message and no reconnect CTA.
+	 *
+	 * @dataProvider ssl_verification_error_codes
+	 *
+	 * @param string $error_code The error code.
+	 */
+	#[DataProvider( 'ssl_verification_error_codes' )]
+	public function test_displayable_errors_ssl_verification_failed( $error_code ) {
 		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
 
-		$this->error_handler->report_error( $this->get_ssl_verification_error(), false, true );
+		$this->error_handler->report_error( $this->get_ssl_verification_error( $error_code ), false, true );
 
 		$displayable_errors = $this->error_handler->get_displayable_errors();
 
-		$this->assertArrayHasKey( 'wpcom_ssl_verification_failed', $displayable_errors );
+		$this->assertArrayHasKey( $error_code, $displayable_errors );
 
-		$error = $displayable_errors['wpcom_ssl_verification_failed']['0'];
+		$error = $displayable_errors[ $error_code ]['0'];
 
 		// The message is deliberately brief — Site Health carries the detailed
 		// diagnosis — but names the condition and points there.
@@ -2261,11 +2279,16 @@ class Error_Handler_Test extends BaseTestCase {
 
 	/**
 	 * Test the admin notice provides a default message for the SSL-verification error.
+	 *
+	 * @dataProvider ssl_verification_error_codes
+	 *
+	 * @param string $error_code The error code.
 	 */
-	public function test_generic_admin_notice_default_message_for_ssl_verification() {
+	#[DataProvider( 'ssl_verification_error_codes' )]
+	public function test_generic_admin_notice_default_message_for_ssl_verification( $error_code ) {
 		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
 
-		$this->error_handler->report_error( $this->get_ssl_verification_error(), false, true );
+		$this->error_handler->report_error( $this->get_ssl_verification_error( $error_code ), false, true );
 
 		$user_id = wp_insert_user(
 			array(
