@@ -164,20 +164,6 @@ function render_cookie_consent_template() {
 add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
 
 /**
- * Drop the saved copy when leaving a block theme, where it may hold a banner since removed from the theme's templates.
- *
- * @param string    $new_name  New theme name.
- * @param \WP_Theme $new_theme New theme.
- * @param \WP_Theme $old_theme Old theme.
- */
-function forget_block_theme_banner( $new_name, $new_theme, $old_theme ) {
-	if ( $old_theme instanceof \WP_Theme && $old_theme->is_block_theme() && ! $new_theme->is_block_theme() ) {
-		delete_option( 'cookie_consent_template' );
-	}
-}
-add_action( 'switch_theme', __NAMESPACE__ . '\forget_block_theme_banner', 10, 3 );
-
-/**
  * Remember the first Cookie Consent block the page renders, before core's block supports change it.
  *
  * A block in post content is kept apart, so it shows only when no template supplies the site's banner.
@@ -190,6 +176,10 @@ add_action( 'switch_theme', __NAMESPACE__ . '\forget_block_theme_banner', 10, 3 
  */
 function remember_rendered_block( $pre_render, $parsed_block ) {
 	$key = doing_filter( 'the_content' ) ? 'rendered_in_content' : 'rendered';
+	// A Query Loop runs the_content for every post it lists; only the page's own post counts.
+	if ( 'rendered_in_content' === $key && get_the_ID() && get_the_ID() !== get_queried_object_id() ) {
+		return $pre_render;
+	}
 	if (
 		BLOCK_NAME === $parsed_block['blockName']
 		&& empty( $parsed_block['attrs']['render_from_template'] )
@@ -219,7 +209,9 @@ function find_block_in_templates() {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only preview detection.
 	$preview = is_customize_preview() || ! empty( $_GET['wp_theme_preview'] );
 	$cached  = $preview ? false : get_option( LOOKUP_OPTION );
-	$found   = is_array( $cached ) && $cached['key'] === $key ? $cached['found'] : false;
+	// A found block also expires, so a theme file edited in place without a version bump drops it within the hour.
+	$fresh = is_array( $cached ) && $cached['key'] === $key && ( ! $cached['found'] || $cached['expires'] > time() );
+	$found = $fresh ? $cached['found'] : false;
 	if ( false === $found ) {
 		$parts = array();
 		foreach ( get_block_templates( array(), 'wp_template_part' ) as $part ) {
@@ -233,7 +225,8 @@ function find_block_in_templates() {
 			}
 		}
 		if ( ! $preview ) {
-			update_option( LOOKUP_OPTION, compact( 'key', 'found' ), true );
+			$expires = time() + HOUR_IN_SECONDS;
+			update_option( LOOKUP_OPTION, compact( 'key', 'found', 'expires' ), true );
 		}
 	}
 
@@ -267,6 +260,14 @@ function clear_lookup_for_theme_terms( $object_id, $terms, $tt_ids, $taxonomy ) 
 	}
 }
 add_action( 'set_object_terms', __NAMESPACE__ . '\clear_lookup_for_theme_terms', 10, 4 );
+add_action(
+	'deleted_term_relationships',
+	static function ( $object_id, $tt_ids, $taxonomy ) {
+		clear_lookup_for_theme_terms( $object_id, array(), $tt_ids, $taxonomy );
+	},
+	10,
+	3
+);
 
 /**
  * Find the first Cookie Consent block in a block tree, following the template parts it includes.
