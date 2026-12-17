@@ -157,19 +157,15 @@ function render_cookie_consent_template() {
 add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
 
 /**
- * Keep the saved banner in step with the block: delete it once no copy is left, and restore it when a template brings one back.
+ * Delete the saved banner once no copy of the block is left, and restore it when switching back to a theme whose templates hold it.
  *
  * The editor saves it only from the Site Editor canvas; this covers resets, theme switches and edits made elsewhere.
  *
  * @since $$next-version$$
  *
- * @param int|string              $post_id Post ID, or the old theme name on a theme switch.
- * @param \WP_Post|\WP_Theme|null $post    Post saved or deleted, or the old theme on a theme switch.
+ * @param \WP_Post|string|null $post Post that held the block, or the old theme name on a theme switch.
  */
-function sync_saved_banner( $post_id = 0, $post = null ) {
-	if ( $post instanceof \WP_Post && ! in_array( $post->post_type, array( 'wp_template', 'wp_template_part', 'page', 'post', 'wp_block' ), true ) ) {
-		return;
-	}
+function sync_saved_banner( $post = null ) {
 	// The next regular save catches up, so skip the scan during imports.
 	if ( defined( 'WP_IMPORTING' ) && WP_IMPORTING ) {
 		return;
@@ -178,24 +174,43 @@ function sync_saved_banner( $post_id = 0, $post = null ) {
 	if ( get_option( 'cookie_consent_template' ) ) {
 		if ( ! find_template_block() && ! post_holds_block() ) {
 			delete_option( 'cookie_consent_template' );
+			update_option( 'cookie_consent_template_removed', 1, false );
 			record_sync_event( 'deleted', $post );
 		}
 		return;
 	}
 
-	// Restore only from the active theme's templates: post content can come from users who can't manage site settings.
-	if ( $post instanceof \WP_Post && ! in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) ) {
+	// Only undo this cleanup: a block placed in one template, with no saved banner, stays local to that template.
+	if ( 'after_switch_theme' !== current_action() || ! get_option( 'cookie_consent_template_removed' ) ) {
 		return;
 	}
 	$block = find_template_block();
 	if ( $block ) {
 		update_option( 'cookie_consent_template', serialize_block( $block ) );
+		delete_option( 'cookie_consent_template_removed' );
 		record_sync_event( 'restored', $post );
 	}
 }
-add_action( 'save_post', __NAMESPACE__ . '\sync_saved_banner', 10, 2 );
-add_action( 'deleted_post', __NAMESPACE__ . '\sync_saved_banner', 10, 2 );
-add_action( 'after_switch_theme', __NAMESPACE__ . '\sync_saved_banner', 10, 2 );
+add_action( 'after_switch_theme', __NAMESPACE__ . '\sync_saved_banner' );
+
+/**
+ * Re-check the saved banner when a post of any type that held the block is updated, trashed or deleted.
+ *
+ * Other writes can't remove a copy, so they skip the scan.
+ *
+ * @since $$next-version$$
+ *
+ * @param int           $post_id     Post ID.
+ * @param \WP_Post      $post        Post after the update, or the deleted post.
+ * @param \WP_Post|null $post_before Post before the update.
+ */
+function sync_after_post_change( $post_id, $post, $post_before = null ) {
+	if ( has_block( BLOCK_NAME, ( $post_before ?? $post )->post_content ) ) {
+		sync_saved_banner( $post );
+	}
+}
+add_action( 'post_updated', __NAMESPACE__ . '\sync_after_post_change', 10, 3 );
+add_action( 'deleted_post', __NAMESPACE__ . '\sync_after_post_change', 10, 2 );
 
 /**
  * The first copy of the block in the active theme's templates or parts, including patterns they use.
@@ -262,8 +277,8 @@ function find_block( $blocks ) {
  *
  * @since $$next-version$$
  *
- * @param string                  $action 'deleted' or 'restored'.
- * @param \WP_Post|\WP_Theme|null $post   Post saved or deleted, or the old theme on a theme switch.
+ * @param string               $action 'deleted' or 'restored'.
+ * @param \WP_Post|string|null $post   Post that held the block, or the old theme name on a theme switch.
  */
 function record_sync_event( $action, $post ) {
 	$is_cli = defined( 'WP_CLI' ) && WP_CLI;

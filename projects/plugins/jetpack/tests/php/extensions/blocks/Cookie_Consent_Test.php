@@ -135,7 +135,7 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * A part holding the block restores a banner deleted earlier, as when switching back to a theme.
+	 * Switching back to a theme whose part holds the block restores only a banner this cleanup deleted.
 	 */
 	public function test_restores_banner_when_the_block_returns() {
 		$part = self::factory()->post->create(
@@ -148,20 +148,13 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		delete_option( 'cookie_consent_template' );
 
 		wp_update_post( array( 'ID' => $part ) );
+		do_action( 'after_switch_theme', 'old-theme', wp_get_theme() );
+		$this->assertFalse( get_option( 'cookie_consent_template' ), 'A template-local block must not become site-wide.' );
 
+		update_option( 'cookie_consent_template_removed', 1 );
+		do_action( 'after_switch_theme', 'old-theme', wp_get_theme() );
 		$blocks = parse_blocks( get_option( 'cookie_consent_template' ) );
 		$this->assertSame( 30, $blocks[0]['attrs']['consentExpiryDays'] );
-	}
-
-	/**
-	 * Post content never seeds the site-wide banner: its author may not be allowed to manage site settings.
-	 */
-	public function test_post_does_not_seed_banner() {
-		delete_option( 'cookie_consent_template' );
-
-		self::factory()->post->create( array( 'post_content' => '<!-- wp:jetpack/cookie-consent /-->' ) );
-
-		$this->assertFalse( get_option( 'cookie_consent_template' ) );
 	}
 
 	/**
