@@ -315,14 +315,16 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	/**
 	 * Tests blog token against WP.com's check-token-health endpoint.
 	 *
+	 * Skips on any WP_Error. Besides a failed request, the only one is `malformed_token` (a corrupted blog token),
+	 * an edge case not worth offering Reconnect for.
+	 *
 	 * @return array
 	 */
 	protected function check_blog_token_health() {
 		$name  = 'test__connection_token_health';
 		$valid = ( new Tokens() )->validate_blog_token();
 
-		// No usable answer proves nothing about the token, but a signing error means it is broken.
-		if ( is_wp_error( $valid ) && ( self::is_transport_error( $valid ) || 'blog_token_check_failed' === $valid->get_error_code() ) ) {
+		if ( is_wp_error( $valid ) ) {
 			return self::skipped_test(
 				array(
 					'name'              => $name,
