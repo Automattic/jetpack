@@ -39,12 +39,16 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		$this->register_block();
 		$block = '<!-- wp:jetpack/cookie-consent --><div class="wp-block-jetpack-cookie-consent" role="dialog"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->';
 		update_option( 'cookie_consent_template', $block );
-		if ( 'post saved' === $state ) {
-			self::factory()->post->create();
+		if ( 'unrelated post saved' === $state ) {
+			wp_update_post( array( 'ID' => self::factory()->post->create() ) );
+		} elseif ( 'template part saved' === $state ) {
+			self::factory()->post->create( array( 'post_type' => 'wp_template_part' ) );
 		} elseif ( 'other theme' === $state ) {
 			update_option( 'cookie_consent_seen', 'another-theme' );
+		} elseif ( 'never recorded' === $state ) {
+			delete_option( 'cookie_consent_seen' );
 		} elseif ( 'block rendered again' === $state ) {
-			self::factory()->post->create();
+			self::factory()->post->create( array( 'post_type' => 'wp_template_part' ) );
 			render_block( parse_blocks( $block )[0] );
 		}
 
@@ -60,8 +64,10 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	 */
 	public static function provide_seen_states() {
 		return array(
-			'post saved'           => array( 'post saved', false ),
+			'unrelated post saved' => array( 'unrelated post saved', true ),
+			'template part saved'  => array( 'template part saved', false ),
 			'other theme'          => array( 'other theme', false ),
+			'never recorded'       => array( 'never recorded', true ),
 			'block rendered again' => array( 'block rendered again', true ),
 		);
 	}

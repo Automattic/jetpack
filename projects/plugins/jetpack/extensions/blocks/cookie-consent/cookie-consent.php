@@ -68,7 +68,7 @@ function load_assets( $attr, $content ) {
 	notify_batcache_that_content_changed();
 
 	// The footer's own render of the saved banner sets render_from_template, so it can't keep the banner alive.
-	if ( empty( $attr['render_from_template'] ) && get_option( 'cookie_consent_seen' ) !== get_stylesheet() ) {
+	if ( empty( $attr['render_from_template'] ) && is_public_render() ) {
 		update_option( 'cookie_consent_seen', get_stylesheet() );
 	}
 
@@ -139,8 +139,9 @@ function render_cookie_consent_template() {
 
 	$template = get_option( 'cookie_consent_template' );
 
-	// Print only while the block itself renders on this theme, so removing it by any route removes the banner.
-	if ( empty( $template ) || get_option( 'cookie_consent_seen' ) !== get_stylesheet() ) {
+	// Print only while the block itself renders on this theme. Never recorded (sites from before this check) means print, as before.
+	$seen = get_option( 'cookie_consent_seen' );
+	if ( empty( $template ) || ( false !== $seen && get_stylesheet() !== $seen ) ) {
 		return;
 	}
 
@@ -160,24 +161,58 @@ function render_cookie_consent_template() {
 add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
 
 /**
- * Forget where the block rendered once content changes; the next page that renders it records it again.
+ * Whether this render is of public content: REST responses, admin screens and previews can render content visitors don't see.
  *
  * @since $$next-version$$
  *
- * @param int|mixed     $post_id Post ID, or other hook data.
- * @param \WP_Post|null $post    Post saved or deleted.
+ * @return bool
  */
-function forget_seen_banner( $post_id = 0, $post = null ) {
-	// Orders, logs and other posts without editable content can't remove the block, and some plugins write them on every request.
-	if ( $post instanceof \WP_Post && ! post_type_supports( $post->post_type, 'editor' ) ) {
+function is_public_render() {
+	if ( is_admin() || wp_is_serving_rest_request() || wp_doing_ajax() || is_preview() ) {
+		return false;
+	}
+	return ! is_singular() || 'publish' === get_post_status( get_queried_object() );
+}
+
+/**
+ * Forget where the block rendered once a change could have removed it; the next page that renders it records it again.
+ *
+ * @since $$next-version$$
+ *
+ * @param int           $post_id     Post ID.
+ * @param \WP_Post      $post        Post saved or deleted.
+ * @param \WP_Post|null $post_before Post before an update.
+ */
+function forget_seen_banner( $post_id, $post, $post_before = null ) {
+	if ( 'revision' === $post->post_type ) {
 		return;
 	}
-	delete_option( 'cookie_consent_seen' );
+	// A template can drop the part holding the block without naming it; any other post must have held the block.
+	if ( ! in_array( $post->post_type, array( 'wp_template', 'wp_template_part', 'wp_block' ), true ) && ! has_block( BLOCK_NAME, ( $post_before ?? $post )->post_content ) ) {
+		return;
+	}
+	update_option( 'cookie_consent_seen', '' );
 }
-add_action( 'save_post', __NAMESPACE__ . '\forget_seen_banner', 10, 2 );
+add_action( 'post_updated', __NAMESPACE__ . '\forget_seen_banner', 10, 3 );
 add_action( 'deleted_post', __NAMESPACE__ . '\forget_seen_banner', 10, 2 );
-add_action( 'update_option_widget_block', __NAMESPACE__ . '\forget_seen_banner' );
-add_action( 'upgrader_process_complete', __NAMESPACE__ . '\forget_seen_banner' );
+// The first customization of a theme-file template or part is an insert, not an update.
+add_action( 'save_post_wp_template', __NAMESPACE__ . '\forget_seen_banner', 10, 2 );
+add_action( 'save_post_wp_template_part', __NAMESPACE__ . '\forget_seen_banner', 10, 2 );
+
+/**
+ * Forget where the block rendered after a theme update, which can change the theme's own templates.
+ *
+ * @since $$next-version$$
+ *
+ * @param \WP_Upgrader $upgrader   Upgrader.
+ * @param array        $hook_extra Details of the update.
+ */
+function forget_seen_banner_after_theme_update( $upgrader, $hook_extra ) {
+	if ( 'theme' === ( $hook_extra['type'] ?? '' ) ) {
+		update_option( 'cookie_consent_seen', '' );
+	}
+}
+add_action( 'upgrader_process_complete', __NAMESPACE__ . '\forget_seen_banner_after_theme_update', 10, 2 );
 
 /**
  * HTML allowed in the banner: the post allowlist plus the dialog's aria-modal.
