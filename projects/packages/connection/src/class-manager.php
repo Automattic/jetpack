@@ -4294,13 +4294,13 @@ class Manager {
 	/**
 	 * Hands the connection to the connected administrator with the lowest user ID other than its owner, as Sync used to pick.
 	 *
-	 * Where ownership is locked, nobody can take over, or the switch is refused, the owner stays.
+	 * Where ownership is locked, the site is on VIP, nobody can take over, or the switch is refused, the owner stays.
 	 *
 	 * @since $$next-version$$
 	 */
 	public function maybe_transfer_owner_to_another_admin() {
 		// A protected owner locks ownership to the current owner, whatever their role or connection.
-		if ( ! $this->is_ownership_transferable() ) {
+		if ( ! $this->is_ownership_transferable() || ( new Host() )->is_vip_site() ) {
 			return;
 		}
 

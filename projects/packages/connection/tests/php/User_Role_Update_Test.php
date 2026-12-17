@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\Connection;
 
+use Automattic\Jetpack\Constants;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -43,6 +44,13 @@ class User_Role_Update_Test extends BaseTestCase {
 
 		Manager::configure();
 		XMLRPC_Async_Call::$clients = array();
+	}
+
+	/**
+	 * Clear the VIP constant.
+	 */
+	public function tear_down() {
+		Constants::clear_single_constant( 'WPCOM_IS_VIP_ENV' );
 	}
 
 	/**
@@ -137,6 +145,7 @@ class User_Role_Update_Test extends BaseTestCase {
 			'lowest user ID, whoever made the change' => array( 'admin_high', 'demote owner', '', 'admin_low' ),
 			'nobody logged in'                        => array( null, 'demote owner', '', 'admin_low' ),
 			'locked to a protected owner'             => array( null, 'demote owner', 'locked', null ),
+			'on VIP'                                  => array( null, 'demote owner', 'vip', null ),
 			'owner still an administrator'            => array( null, 'give owner a second role', '', null ),
 			'another administrator demoted'           => array( null, 'demote admin_high', '', null ),
 		);
@@ -149,7 +158,7 @@ class User_Role_Update_Test extends BaseTestCase {
 	 *
 	 * @param string|null $current_user   Who made the change.
 	 * @param string      $change         The role change.
-	 * @param string      $site           'locked' for a protected owner, or ''.
+	 * @param string      $site           'locked' for a protected owner, 'vip' for VIP, or ''.
 	 * @param string|null $expected_owner Who should become the owner, or null for no transfer.
 	 */
 	#[DataProvider( 'provide_successors' )]
@@ -169,6 +178,8 @@ class User_Role_Update_Test extends BaseTestCase {
 		Jetpack_Options::update_option( 'master_user', $this->user_id );
 		if ( 'locked' === $site ) {
 			Protected_Owner::set( 4242, $this->user_id );
+		} elseif ( 'vip' === $site ) {
+			Constants::set_constant( 'WPCOM_IS_VIP_ENV', true );
 		}
 		wp_set_current_user( $current_user ? $users[ $current_user ] : 0 );
 
