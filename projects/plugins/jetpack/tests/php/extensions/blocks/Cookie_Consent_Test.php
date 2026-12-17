@@ -103,6 +103,13 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * Render the placed block, as a template part holding it would before the footer.
+	 */
+	private function render_placed_block() {
+		do_blocks( '<!-- wp:jetpack/cookie-consent /-->' );
+	}
+
+	/**
 	 * Render the saved template with Custom CSS on a page whose head already printed.
 	 *
 	 * @return string The footer output.
@@ -114,10 +121,24 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 			'<!-- wp:jetpack/cookie-consent {"style":{"css":"border-radius: 10px;"}} --><div class="wp-block-jetpack-cookie-consent" role="dialog" aria-modal="true"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->'
 		);
 		wp_styles()->done[] = self::HANDLE;
+		$this->render_placed_block();
 
 		ob_start();
 		CookieConsent\render_cookie_consent_template();
 		return ob_get_clean();
+	}
+
+	/**
+	 * A saved banner whose block was removed outside the editor canvas no longer renders.
+	 */
+	public function test_prints_nothing_without_a_placed_block() {
+		$this->register_block();
+		update_option( 'cookie_consent_template', '<!-- wp:jetpack/cookie-consent --><div class="wp-block-jetpack-cookie-consent" role="dialog"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->' );
+
+		ob_start();
+		CookieConsent\render_cookie_consent_template();
+
+		$this->assertSame( '', ob_get_clean() );
 	}
 
 	/**
@@ -208,6 +229,7 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		// Bypass the sanitize callback, as a value stored before it existed would.
 		remove_all_filters( 'sanitize_option_cookie_consent_template' );
 		update_option( 'cookie_consent_template', $template );
+		$this->render_placed_block();
 
 		ob_start();
 		CookieConsent\render_cookie_consent_template();

@@ -132,6 +132,11 @@ function render_cookie_consent_template() {
 		return;
 	}
 
+	// The option outlives the block when it's removed outside the editor canvas, so show it only where the block rendered.
+	if ( ! did_filter( 'render_block_' . BLOCK_NAME ) ) {
+		return;
+	}
+
 	$template = get_option( 'cookie_consent_template' );
 
 	if ( empty( $template ) ) {
