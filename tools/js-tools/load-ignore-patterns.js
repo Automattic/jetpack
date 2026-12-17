@@ -1,9 +1,9 @@
 const { execFileSync } = require( 'child_process' );
 const fs = require( 'fs' );
 const path = require( 'path' );
-const debugload = require( 'debug' )( 'load-eslint-ignore:load' );
-const debugrp = require( 'debug' )( 'load-eslint-ignore:rule-process' );
-const debugrules = require( 'debug' )( 'load-eslint-ignore:rules' );
+const debugload = require( 'debug' )( 'load-ignore-patterns:load' );
+const debugrp = require( 'debug' )( 'load-ignore-patterns:rule-process' );
+const debugrules = require( 'debug' )( 'load-ignore-patterns:rules' );
 const makeIgnore = require( 'ignore' );
 
 const rootdir = path.resolve( __dirname, '../..' ) + '/';
@@ -39,12 +39,13 @@ function findGitInfoExclude( dir ) {
 }
 
 /**
- * Load `.gitignore` and `.eslintignore` recursively.
+ * Load patterns from `.gitignore`-type files, recursively.
  *
- * @param {string} basedir - Base directory to start from.
+ * @param {string}   basedir     - Base directory to start from.
+ * @param {string[]} ignorefiles - Ignorefile file names.
  * @return {string[]} Ignore patterns.
  */
-function loadIgnorePatterns( basedir ) {
+function loadIgnorePatterns( basedir, ignorefiles ) {
 	const ignore = makeIgnore();
 	const rules = [];
 
@@ -157,11 +158,13 @@ function loadIgnorePatterns( basedir ) {
 			addIgnoreFile( findGitInfoExclude( dir ), dir );
 		}
 
-		addIgnoreFile( path.join( dir, '.gitignore' ) );
-		if ( dir === rootdir ) {
-			addIgnoreFile( path.join( dir, '.eslintignore.root' ) );
-		} else {
-			addIgnoreFile( path.join( dir, '.eslintignore' ) );
+		for ( const ignorefile of ignorefiles ) {
+			// Special hack for eslint.
+			if ( dir === rootdir && ignorefile === '.eslintignore' ) {
+				addIgnoreFile( path.join( dir, ignorefile + '.root' ) );
+			} else {
+				addIgnoreFile( path.join( dir, ignorefile ) );
+			}
 		}
 
 		for ( const d of fs.readdirSync( dir, { withFileTypes: true } ) ) {
@@ -173,17 +176,6 @@ function loadIgnorePatterns( basedir ) {
 				( subdir.startsWith( basedir ) || basedir.startsWith( subdir ) )
 			) {
 				stack.push( subdir );
-			}
-		}
-	}
-
-	if ( process.env.ESLINT_IGNORE_REQUIRED ) {
-		for ( const file of JSON.parse(
-			fs.readFileSync( path.join( __dirname, '../eslint-excludelist.json' ) )
-		) ) {
-			const f = path.relative( basedir, path.resolve( rootdir, file ) );
-			if ( ! f.startsWith( '../' ) ) {
-				rules.push( f );
 			}
 		}
 	}
