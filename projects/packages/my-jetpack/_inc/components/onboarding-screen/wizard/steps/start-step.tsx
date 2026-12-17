@@ -9,7 +9,7 @@ import { ThemeProvider } from '@wordpress/theme';
 import { Button, Icon, Notice, Text } from '@wordpress/ui';
 import clsx from 'clsx';
 import { useCallback, useRef } from 'react';
-import useConnectionErrorTracking from '../../../../hooks/use-connection-error-tracking';
+import { useMyJetpackConnectionTracking } from '../../../../hooks/use-connection-error-tracking';
 import {
 	BRAND_COLOR,
 	CONNECTION_RETURN_URL,
@@ -44,14 +44,13 @@ type StartStepProps = {
  * @return The rendered step.
  */
 export function StartStep( { titleId, title, description }: StartStepProps ) {
-	const trackingCallback = useConnectionErrorTracking();
+	const tracking = useMyJetpackConnectionTracking();
 	const { handleRegisterSite, siteIsRegistering, userIsConnecting, connectError, isOfflineMode } =
 		useConnection( {
 			from: CONNECTION_FROM.myJetpackOnboarding,
 			redirectUri: CONNECTION_RETURN_URL,
 			skipPricingPage: true,
-			trackingCallback,
-			trackingContext: 'my-jetpack',
+			...tracking,
 			trackingPlacement: 'onboarding',
 		} );
 	// The same bundle the rest of the flow carries, so the connection is part of

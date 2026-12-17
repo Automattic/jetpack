@@ -1,7 +1,7 @@
 import { Container, Col, AdminPage } from '@automattic/jetpack-components';
 import { CONNECTION_FROM, isStandardEntryPoint } from '@automattic/jetpack-connection';
 import { __ } from '@wordpress/i18n';
-import useConnectionErrorTracking from '../../hooks/use-connection-error-tracking';
+import { useMyJetpackConnectionTracking } from '../../hooks/use-connection-error-tracking';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import useMyJetpackReturnToPage from '../../hooks/use-my-jetpack-return-to-page';
 import { useRouteSearch } from '../../router-bridge';
@@ -22,7 +22,7 @@ const ConnectionScreen: FC = () => {
 			? search.from
 			: ( CONNECTION_FROM?.myJetpackConnectionScreen ?? 'my-jetpack' );
 	const returnToPage = useMyJetpackReturnToPage();
-	const trackingCallback = useConnectionErrorTracking();
+	const tracking = useMyJetpackConnectionTracking();
 	const { apiRoot, apiNonce, registrationNonce } = useMyJetpackConnection();
 	return (
 		<AdminPage className="jp-my-jetpack-connection" showHeader={ false } showBackground={ false }>
@@ -44,8 +44,7 @@ const ConnectionScreen: FC = () => {
 						registrationNonce={ registrationNonce }
 						skipPricingPage={ shouldSkipPricing }
 						footer={ <ConnectionScreenFooter /> }
-						trackingCallback={ trackingCallback }
-						trackingContext="my-jetpack"
+						{ ...tracking }
 						trackingPlacement="connection_screen"
 					/>
 				</Col>

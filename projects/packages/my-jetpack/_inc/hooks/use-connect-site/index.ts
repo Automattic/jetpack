@@ -7,7 +7,7 @@ import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import { leavePageFor } from '../../utils/reload-page';
 import useAnalytics from '../use-analytics';
-import useConnectionErrorTracking from '../use-connection-error-tracking';
+import { useMyJetpackConnectionTracking } from '../use-connection-error-tracking';
 import type { TracksEvent, TracksProperties } from '../use-analytics';
 import type { MyJetpackConnectionOptions } from '../use-my-jetpack-connection';
 import type { MouseEvent } from 'react';
@@ -36,7 +36,7 @@ const useConnectSite = ( { tracksInfo, from, trackingPlacement }: useConnectSite
 	const { setNotice, resetNotice } = useContext( NoticeContext );
 
 	const { recordEvent } = useAnalytics();
-	const trackingCallback = useConnectionErrorTracking();
+	const tracking = useMyJetpackConnectionTracking();
 	const { refetch: refetchOwnershipData } = useProductsByOwnership();
 
 	const { siteSuffix, adminUrl, myJetpackCheckoutUri } = getMyJetpackWindowInitialState();
@@ -51,8 +51,7 @@ const useConnectSite = ( { tracksInfo, from, trackingPlacement }: useConnectSite
 	const { handleRegisterSite } = useMyJetpackConnection( {
 		skipUserConnection: true,
 		from,
-		trackingCallback,
-		trackingContext: 'my-jetpack',
+		...tracking,
 		trackingPlacement,
 	} );
 

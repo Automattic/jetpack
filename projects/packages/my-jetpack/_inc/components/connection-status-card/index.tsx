@@ -18,7 +18,7 @@ import { useAllProducts } from '../../data/products/use-all-products';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import getProductSlugsThatRequireUserConnection from '../../data/utils/get-product-slugs-that-require-user-connection';
 import useAnalytics from '../../hooks/use-analytics';
-import useConnectionErrorTracking from '../../hooks/use-connection-error-tracking';
+import { useMyJetpackConnectionTracking } from '../../hooks/use-connection-error-tracking';
 import { canManageConnection, useConnectionState } from '../../hooks/use-connection-state';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import { assignLocation } from '../../hooks/use-notification-watcher/assignLocation';
@@ -137,7 +137,7 @@ const ConnectionStatusCard: ConnectionStatusCardType = ( {
 	// The same package data the My Jetpack connection error notice runs on, so the
 	// card describes a live error in the notice's words and offers its CTAs, rather
 	// than a second account of the same fault.
-	const connectionErrorTrackingCallback = useConnectionErrorTracking();
+	const tracking = useMyJetpackConnectionTracking();
 	const {
 		hasConnectionError,
 		connectionErrorMessage,
@@ -148,8 +148,7 @@ const ConnectionStatusCard: ConnectionStatusCardType = ( {
 		trackNoticeLinkClick,
 		trackSupportLinkClick,
 	} = useConnectionErrorNotice( {
-		trackingCallback: connectionErrorTrackingCallback,
-		trackingContext: 'my-jetpack',
+		...tracking,
 		trackingPlacement: 'connection_card',
 		navigate: assignLocation,
 		reconnectFrom: CONNECTION_FROM?.myJetpackConnectionCardReconnect,

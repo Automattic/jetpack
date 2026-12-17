@@ -50,3 +50,16 @@ export default function useConnectionErrorTracking(): ConnectionErrorTrackingCal
 		[ recordEvent, registry ]
 	);
 }
+
+/**
+ * My Jetpack's tracking options for the connection package, to spread into `useConnection()`,
+ * `useConnectionErrorNotice()` or `ConnectScreen` beside the caller's own `trackingPlacement`.
+ *
+ * @return {object} `trackingCallback` and `trackingContext`.
+ */
+export function useMyJetpackConnectionTracking(): {
+	trackingCallback: ConnectionErrorTrackingCallback;
+	trackingContext: 'my-jetpack';
+} {
+	return { trackingCallback: useConnectionErrorTracking(), trackingContext: 'my-jetpack' };
+}

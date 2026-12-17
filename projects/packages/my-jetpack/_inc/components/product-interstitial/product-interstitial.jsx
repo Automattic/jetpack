@@ -17,7 +17,7 @@ import useBundleOffer from '../../data/products/use-bundle-offer';
 import useProduct from '../../data/products/use-product';
 import useAdminShellScreenReturn from '../../hooks/use-admin-shell-screen-return';
 import useAnalytics from '../../hooks/use-analytics';
-import useConnectionErrorTracking from '../../hooks/use-connection-error-tracking';
+import { useMyJetpackConnectionTracking } from '../../hooks/use-connection-error-tracking';
 import { useGoBack } from '../../hooks/use-go-back';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import useMyJetpackNavigate from '../../hooks/use-my-jetpack-navigate';
@@ -92,13 +92,12 @@ export default function ProductInterstitial( {
 	const { recordEvent } = useAnalytics();
 	const { onClickGoBack, backTo } = useGoBack( { slug, fallback: MyJetpackRoutes.Features } );
 	const myJetpackCheckoutUri = getFeatureCheckoutReturnUrl() || getMyJetpackUrl();
-	const connectionErrorTrackingCallback = useConnectionErrorTracking();
+	const tracking = useMyJetpackConnectionTracking();
 	const { siteIsRegistering, handleRegisterSite } = useMyJetpackConnection( {
 		skipUserConnection: true,
 		redirectUri,
 		from: productsFrom( slug ),
-		trackingCallback: connectionErrorTrackingCallback,
-		trackingContext: 'my-jetpack',
+		...tracking,
 		trackingPlacement: 'product_interstitial',
 	} );
 	const showBundledTOS =

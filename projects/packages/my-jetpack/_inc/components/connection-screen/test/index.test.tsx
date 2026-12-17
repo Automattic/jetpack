@@ -29,7 +29,12 @@ jest.mock(
 );
 jest.mock( '../../close-link', () => () => null );
 const mockTrackingCallback = jest.fn();
-jest.mock( '../../../hooks/use-connection-error-tracking', () => () => mockTrackingCallback );
+jest.mock( '../../../hooks/use-connection-error-tracking', () => ( {
+	useMyJetpackConnectionTracking: () => ( {
+		trackingCallback: mockTrackingCallback,
+		trackingContext: 'my-jetpack',
+	} ),
+} ) );
 
 const renderedFrom = () => mockConnectScreen.mock.lastCall[ 0 ].from;
 
