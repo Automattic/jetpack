@@ -116,28 +116,42 @@ describe( 'ChapterSuggestions', () => {
 		} );
 	} );
 
-	it( 'tells the server only once no suggestion is left on offer, then offers to suggest again', async () => {
-		answer( { GET: [ AVAILABLE ], DELETE: [ { enabled: true, status: 'dismissed' } ] } );
-		const user = userEvent.setup();
-		render( <Harness /> );
+	it.each( [
+		[ 'accepting first', [ 'Accept “Setting up”', 'Dismiss “Results”', 'Dismiss “Introduction”' ] ],
+		[
+			'dismissing first',
+			[ 'Dismiss “Results”', 'Dismiss “Introduction”', 'Accept “Setting up”' ],
+		],
+	] )(
+		'tells the server once nothing is left on offer, and undo still offers an accepted one (%s)',
+		async ( _order, clicks ) => {
+			answer( { GET: [ AVAILABLE ], DELETE: [ { enabled: true, status: 'dismissed' } ] } );
+			const user = userEvent.setup();
+			render( <Harness /> );
 
-		await user.click( await screen.findByRole( 'button', { name: 'Accept “Setting up”' } ) );
-		await user.click( screen.getByRole( 'button', { name: 'Dismiss “Results”' } ) );
-		const methodsBeforeTheLast = fetchMock.mock.calls.map( ( [ { method } ] ) => method );
-		await user.click( screen.getByRole( 'button', { name: 'Dismiss “Introduction”' } ) );
+			await user.click( await screen.findByRole( 'button', { name: clicks[ 0 ] } ) );
+			await user.click( screen.getByRole( 'button', { name: clicks[ 1 ] } ) );
+			const methodsBeforeTheLast = fetchMock.mock.calls.map( ( [ { method } ] ) => method );
+			await user.click( screen.getByRole( 'button', { name: clicks[ 2 ] } ) );
+			const last = fetchMock.mock.lastCall?.[ 0 ];
+			const offeredAfterTheLast = screen.queryByTestId( 'chapters-suggestions' );
+			await user.click( screen.getByRole( 'button', { name: 'Undo' } ) );
 
-		expect( {
-			methodsBeforeTheLast,
-			last: fetchMock.mock.lastCall?.[ 0 ],
-			chapters: chapters(),
-			section: screen.getByTestId( 'chapters-suggestions' ).textContent,
-		} ).toEqual( {
-			methodsBeforeTheLast: [ 'GET' ],
-			last: { path: PATH, method: 'DELETE' },
-			chapters: [ '0 Chapter 1', '95000 Setting up' ],
-			section: 'Suggest chapters',
-		} );
-	} );
+			expect( {
+				methodsBeforeTheLast,
+				last,
+				offeredAfterTheLast,
+				offeredAfterUndo: screen
+					.getAllByRole( 'button', { name: /^Accept “/ } )
+					.map( button => button.getAttribute( 'aria-label' ) ),
+			} ).toEqual( {
+				methodsBeforeTheLast: [ 'GET' ],
+				last: { path: PATH, method: 'DELETE' },
+				offeredAfterTheLast: null,
+				offeredAfterUndo: [ 'Accept “Setting up”' ],
+			} );
+		}
+	);
 
 	it( 'asks for a suggestion and stages it once it is ready', async () => {
 		jest.useFakeTimers();

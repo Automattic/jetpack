@@ -140,10 +140,15 @@ export function useChapterSuggestions(
 			.finally( () => setRequesting( false ) );
 	}, [ guid, response?.status ] );
 
-	const dismissRemotely = useCallback( () => {
-		setResponse( answer => answer && { enabled: answer.enabled, status: 'dismissed' } );
-		dismissChapterSuggestions( guid ).catch( () => undefined );
-	}, [ guid ] );
+	// Dismissals stay local until nothing is left on offer, so undoing an accept still offers it.
+	const settle = useCallback(
+		( remaining: number, nextDismissed: ReadonlySet< string > ) => {
+			if ( remaining === 0 && nextDismissed.size > 0 ) {
+				dismissChapterSuggestions( guid ).catch( () => undefined );
+			}
+		},
+		[ guid ]
+	);
 
 	const acceptOne = useCallback(
 		( key: string ) => {
@@ -154,9 +159,10 @@ export function useChapterSuggestions(
 					accepted_count: 1,
 					offered_count: staged.length,
 				} );
+				settle( staged.length - 1, dismissed );
 			}
 		},
-		[ staged, dispatch ]
+		[ staged, dispatch, dismissed, settle ]
 	);
 
 	const acceptAll = useCallback( () => {
@@ -172,7 +178,8 @@ export function useChapterSuggestions(
 			accepted_count: staged.length,
 			offered_count: staged.length,
 		} );
-	}, [ staged, dispatch ] );
+		settle( 0, dismissed );
+	}, [ staged, dispatch, dismissed, settle ] );
 
 	const dismissOne = useCallback(
 		( key: string ) => {
@@ -182,20 +189,20 @@ export function useChapterSuggestions(
 				dismissed_count: 1,
 				offered_count: staged.length,
 			} );
-			if ( staged.every( suggestion => next.has( suggestion.key ) ) ) {
-				dismissRemotely();
-			}
+			settle( staged.filter( suggestion => ! next.has( suggestion.key ) ).length, next );
 		},
-		[ dismissed, staged, dismissRemotely ]
+		[ dismissed, staged, settle ]
 	);
 
 	const dismissAll = useCallback( () => {
+		const next = new Set( [ ...dismissed, ...staged.map( suggestion => suggestion.key ) ] );
+		setDismissed( next );
 		analytics.tracks.recordEvent( 'jetpack_videopress_chapters_suggestions_dismissed', {
 			dismissed_count: staged.length,
 			offered_count: staged.length,
 		} );
-		dismissRemotely();
-	}, [ staged.length, dismissRemotely ] );
+		settle( 0, next );
+	}, [ dismissed, staged, settle ] );
 
 	return {
 		enabled: response?.enabled ?? false,
