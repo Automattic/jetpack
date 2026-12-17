@@ -23,6 +23,7 @@ class Wpcom_PayPal_Buttons_Rollout {
 
 	/**
 	 * Kill option (network option `wpcom_paypal_buttons_kill_switch`). Truthy turns the flag off on every Simple site and refuses live PayPal. Atomic uses KILLED.
+	 * Keep it saved as 0 when off, so reads come from the cache.
 	 */
 	const KILL_SWITCH_OPTION = 'wpcom_paypal_buttons_kill_switch';
 
@@ -78,7 +79,7 @@ class Wpcom_PayPal_Buttons_Rollout {
 	 * @return bool Whether the flag is enabled.
 	 */
 	public static function apply_kill_switch( $enabled ) {
-		return self::is_killed() ? false : (bool) $enabled;
+		return $enabled && ! self::is_killed();
 	}
 
 	/**
