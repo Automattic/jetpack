@@ -893,6 +893,31 @@ class Manager {
 	}
 
 	/**
+	 * The connected administrators other than the owner, who are the users update_connection_owner() accepts as a new owner.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return WP_User[]
+	 */
+	public function get_owner_candidates() {
+		$admin_cap = ( new Roles() )->translate_role_to_cap( 'administrator' );
+		if ( ! $admin_cap ) {
+			return array();
+		}
+
+		$owner_id = (int) $this->get_connection_owner_id();
+
+		return array_values(
+			array_filter(
+				$this->get_connected_users( $admin_cap ),
+				function ( $user ) use ( $owner_id ) {
+					return (int) $user->ID !== $owner_id;
+				}
+			)
+		);
+	}
+
+	/**
 	 * Returns true if the site has a connected Blog owner (master_user).
 	 *
 	 * @access public
@@ -4279,14 +4304,7 @@ class Manager {
 			return;
 		}
 
-		$owner_id  = (int) $this->get_connection_owner_id();
-		$admin_ids = array();
-		foreach ( $this->get_connected_users( ( new Roles() )->translate_role_to_cap( 'administrator' ) ) as $user ) {
-			if ( $user->ID !== $owner_id ) {
-				$admin_ids[] = $user->ID;
-			}
-		}
-
+		$admin_ids = wp_list_pluck( $this->get_owner_candidates(), 'ID' );
 		if ( ! $admin_ids ) {
 			return;
 		}
