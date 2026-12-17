@@ -126,7 +126,7 @@ class Actions {
 		add_action( 'jetpack_user_authorized', array( __CLASS__, 'do_initial_sync' ), 10, 0 );
 
 		// Connection sends role changes itself; an older Connection still needs Sync to.
-		if ( ! method_exists( Jetpack_Connection::class, 'update_user_role_on_wpcom' ) ) {
+		if ( ! method_exists( Jetpack_Connection::class, 'send_user_role_changes' ) ) {
 			Users::init();
 		}
 

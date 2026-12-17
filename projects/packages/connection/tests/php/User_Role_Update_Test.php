@@ -36,14 +36,7 @@ class User_Role_Update_Test extends BaseTestCase {
 	 * Connect the site and configure the connection hooks.
 	 */
 	public function set_up() {
-		$this->user_id = wp_insert_user(
-			array(
-				'user_login' => 'role_user',
-				'user_pass'  => 'pass',
-				'user_email' => 'role_user@example.com',
-				'role'       => 'editor',
-			)
-		);
+		$this->user_id = $this->create_user( 'role_user', 'editor' );
 
 		Jetpack_Options::update_option( 'blog_token', 'blogkey.blogsecret' );
 		Jetpack_Options::update_option( 'id', 1234 );
@@ -53,35 +46,44 @@ class User_Role_Update_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Role changes made through each role API.
+	 * Role changes made in one request, and the role WordPress.com should receive, or null for none.
 	 *
 	 * @return array
 	 */
 	public static function provide_role_changes() {
 		return array(
-			'set_role'    => array( 'set_role', 'author', 'author' ),
-			'add_role'    => array( 'add_role', 'administrator', 'administrator' ),
+			'set_role'                       => array( array( array( 'set_role', 'author' ) ), 'author' ),
+			'add_role'                       => array( array( array( 'add_role', 'administrator' ) ), 'administrator' ),
 			// Leaves the user with no Jetpack role, which WordPress.com takes as an empty role.
-			'remove_role' => array( 'remove_role', 'editor', '' ),
+			'remove_role'                    => array( array( array( 'remove_role', 'editor' ) ), '' ),
+			'changed twice'                  => array( array( array( 'set_role', 'author' ), array( 'set_role', 'administrator' ) ), 'administrator' ),
+			'role taken away and given back' => array( array( array( 'remove_role', 'editor' ), array( 'add_role', 'editor' ) ), null ),
+			'a second, lower role'           => array( array( array( 'add_role', 'subscriber' ) ), null ),
 		);
 	}
 
 	/**
-	 * A connected user's role change is sent signed with the blog token, whoever made it.
+	 * A connected user's role at the end of the request is sent once, signed with the blog token, if it changed.
 	 *
 	 * @dataProvider provide_role_changes
 	 *
-	 * @param string $method        The WP_User role method to call.
-	 * @param string $role          The role to pass it.
-	 * @param string $expected_role The role WordPress.com should receive.
+	 * @param array       $changes       The WP_User role methods to call, with the role to pass each.
+	 * @param string|null $expected_role The role WordPress.com should receive, or null for no call.
 	 */
 	#[DataProvider( 'provide_role_changes' )]
-	public function test_role_change_of_connected_user_is_sent_with_blog_token( $method, $role, $expected_role ) {
+	public function test_role_the_request_ends_with_is_sent( $changes, $expected_role ) {
 		Jetpack_Options::update_option( 'user_tokens', array( $this->user_id => 'userkey.usersecret.' . $this->user_id ) );
 
-		get_userdata( $this->user_id )->$method( $role );
+		foreach ( $changes as list( $method, $role ) ) {
+			get_userdata( $this->user_id )->$method( $role );
+		}
+		( new Manager() )->send_user_role_changes();
 
 		$calls = $this->get_queued_calls();
+		if ( null === $expected_role ) {
+			$this->assertSame( array(), $calls );
+			return;
+		}
 		$this->assertSame( array( 0 ), array_keys( $calls ), 'The call should be signed with the blog token only.' );
 		$this->assertCount( 1, $calls[0] );
 		$this->assertSame( 'jetpack.updateRole', $calls[0][0]['methodName'] );
@@ -92,56 +94,48 @@ class User_Role_Update_Test extends BaseTestCase {
 	}
 
 	/**
-	 * A user without a WordPress.com connection has no role there to update.
+	 * Sites that must not speak for the connection.
+	 *
+	 * @return array
 	 */
-	public function test_role_change_of_unconnected_user_is_not_sent() {
+	public static function provide_silent_sites() {
+		return array(
+			'user not connected' => array( null ),
+		);
+	}
+
+	/**
+	 * Nothing is sent for a user without a WordPress.com connection, or from a site in offline mode or Safe Mode.
+	 *
+	 * @dataProvider provide_silent_sites
+	 *
+	 * @param string|null $mode_filter The filter that puts the site in its mode, or null to leave the user unconnected.
+	 */
+	#[DataProvider( 'provide_silent_sites' )]
+	public function test_role_change_is_not_sent( $mode_filter ) {
+		if ( $mode_filter ) {
+			add_filter( $mode_filter, '__return_true' );
+			Jetpack_Options::update_option( 'user_tokens', array( $this->user_id => 'userkey.usersecret.' . $this->user_id ) );
+		}
+
 		get_userdata( $this->user_id )->set_role( 'author' );
+		( new Manager() )->send_user_role_changes();
 
 		$this->assertSame( array(), $this->get_queued_calls() );
 	}
 
 	/**
-	 * Demoting the owner schedules a transfer; demoting anyone else does not.
-	 *
-	 * @dataProvider provide_owner_flags
-	 *
-	 * @param bool $is_owner Whether the demoted user owns the connection.
-	 */
-	#[DataProvider( 'provide_owner_flags' )]
-	public function test_demotion_schedules_owner_transfer_only_for_the_owner( $is_owner ) {
-		Jetpack_Options::update_option( 'user_tokens', array( $this->user_id => 'userkey.usersecret.' . $this->user_id ) );
-		if ( $is_owner ) {
-			Jetpack_Options::update_option( 'master_user', $this->user_id );
-		}
-
-		get_userdata( $this->user_id )->set_role( 'author' );
-
-		$this->assertSame( $is_owner, $this->is_owner_transfer_scheduled() );
-	}
-
-	/**
-	 * Whether the demoted user owns the connection.
-	 *
-	 * @return array
-	 */
-	public static function provide_owner_flags() {
-		return array(
-			'owner'     => array( true ),
-			'not owner' => array( false ),
-		);
-	}
-
-	/**
-	 * Who takes over from a demoted owner.
+	 * Who takes over after a role change.
 	 *
 	 * @return array
 	 */
 	public static function provide_successors() {
 		return array(
-			'lowest user ID, whoever made the change' => array( 'admin_high', false, true, 'admin_low' ),
-			'nobody logged in'                        => array( null, false, true, 'admin_low' ),
-			'locked to a protected owner'             => array( null, true, true, null ),
-			'owner still an administrator'            => array( null, false, false, null ),
+			'lowest user ID, whoever made the change' => array( 'admin_high', 'demote owner', '', 'admin_low' ),
+			'nobody logged in'                        => array( null, 'demote owner', '', 'admin_low' ),
+			'locked to a protected owner'             => array( null, 'demote owner', 'locked', null ),
+			'owner still an administrator'            => array( null, 'give owner a second role', '', null ),
+			'another administrator demoted'           => array( null, 'demote admin_high', '', null ),
 		);
 	}
 
@@ -151,17 +145,17 @@ class User_Role_Update_Test extends BaseTestCase {
 	 * @dataProvider provide_successors
 	 *
 	 * @param string|null $current_user   Who made the change.
-	 * @param bool        $locked         Whether a protected owner locks ownership.
-	 * @param bool        $demote_owner   Whether the owner is demoted.
+	 * @param string      $change         The role change.
+	 * @param string      $site           'locked' for a protected owner, or ''.
 	 * @param string|null $expected_owner Who should become the owner, or null for no transfer.
 	 */
 	#[DataProvider( 'provide_successors' )]
-	public function test_demoted_owner_is_replaced( $current_user, $locked, $demote_owner, $expected_owner ) {
+	public function test_owner_is_replaced_after_a_demotion( $current_user, $change, $site, $expected_owner ) {
 		$users = array(
 			'admin_low'  => $this->create_user( 'admin_low', 'administrator' ),
 			'admin_high' => $this->create_user( 'admin_high', 'administrator' ),
 		);
-		get_userdata( $this->user_id )->set_role( $demote_owner ? 'editor' : 'administrator' );
+		get_userdata( $this->user_id )->set_role( 'administrator' );
 
 		// Tokens in reverse ID order, so picking the first connected admin would fail.
 		$tokens = array( $this->user_id => 'userkey.usersecret.' . $this->user_id );
@@ -170,10 +164,18 @@ class User_Role_Update_Test extends BaseTestCase {
 		}
 		Jetpack_Options::update_option( 'user_tokens', $tokens );
 		Jetpack_Options::update_option( 'master_user', $this->user_id );
-		if ( $locked ) {
+		if ( 'locked' === $site ) {
 			Protected_Owner::set( 4242, $this->user_id );
 		}
 		wp_set_current_user( $current_user ? $users[ $current_user ] : 0 );
+
+		if ( 'demote owner' === $change ) {
+			get_userdata( $this->user_id )->set_role( 'editor' );
+		} elseif ( 'give owner a second role' === $change ) {
+			get_userdata( $this->user_id )->add_role( 'subscriber' );
+		} else {
+			get_userdata( $users['admin_high'] )->set_role( 'editor' );
+		}
 
 		$manager = $this->getMockBuilder( Manager::class )->onlyMethods( array( 'update_connection_owner' ) )->getMock();
 		if ( null === $expected_owner ) {
@@ -182,6 +184,7 @@ class User_Role_Update_Test extends BaseTestCase {
 			$manager->expects( $this->once() )->method( 'update_connection_owner' )->with( $users[ $expected_owner ], 0 );
 		}
 
+		$manager->send_user_role_changes();
 		$manager->maybe_replace_demoted_owner();
 	}
 
@@ -189,14 +192,17 @@ class User_Role_Update_Test extends BaseTestCase {
 	 * A demoted owner with no other connected administrator keeps the connection.
 	 */
 	public function test_demoted_owner_without_successor_is_kept() {
-		get_userdata( $this->user_id )->set_role( 'editor' );
+		get_userdata( $this->user_id )->set_role( 'administrator' );
 		Jetpack_Options::update_option( 'user_tokens', array( $this->user_id => 'userkey.usersecret.' . $this->user_id ) );
 		Jetpack_Options::update_option( 'master_user', $this->user_id );
 		wp_set_current_user( $this->create_user( 'admin_unconnected', 'administrator' ) );
 
+		get_userdata( $this->user_id )->set_role( 'editor' );
+
 		$manager = $this->getMockBuilder( Manager::class )->onlyMethods( array( 'update_connection_owner' ) )->getMock();
 		$manager->expects( $this->never() )->method( 'update_connection_owner' );
 
+		$manager->send_user_role_changes();
 		$manager->maybe_replace_demoted_owner();
 	}
 
@@ -216,25 +222,6 @@ class User_Role_Update_Test extends BaseTestCase {
 				'role'       => $role,
 			)
 		);
-	}
-
-	/**
-	 * Whether a demoted-owner transfer is hooked to shutdown.
-	 *
-	 * @return bool
-	 */
-	private function is_owner_transfer_scheduled() {
-		global $wp_filter;
-
-		foreach ( $wp_filter['shutdown']->callbacks ?? array() as $callbacks ) {
-			foreach ( $callbacks as $callback ) {
-				if ( is_array( $callback['function'] ) && 'maybe_replace_demoted_owner' === $callback['function'][1] ) {
-					return true;
-				}
-			}
-		}
-
-		return false;
 	}
 
 	/**

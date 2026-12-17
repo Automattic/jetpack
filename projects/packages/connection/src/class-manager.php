@@ -116,11 +116,11 @@ class Manager {
 	private static $disconnected_users = array();
 
 	/**
-	 * Signed roles already queued for WordPress.com this request, by user ID.
+	 * Connected users' roles before their first change this request, by blog ID and user ID.
 	 *
 	 * @var array
 	 */
-	private static $queued_user_roles = array();
+	private static $user_roles_before = array();
 
 	/**
 	 * Cached connection status.
@@ -217,9 +217,7 @@ class Manager {
 		add_action( 'deleted_user', array( $manager, 'disconnect_user_force' ), 9, 1 );
 		add_action( 'remove_user_from_blog', array( $manager, 'disconnect_user_force' ), 9, 1 );
 
-		foreach ( array( 'set_user_role', 'add_user_role', 'remove_user_role' ) as $role_hook ) {
-			add_action( $role_hook, array( $manager, 'update_user_role_on_wpcom' ), 10, 1 );
-		}
+		add_action( 'update_user_meta', array( $manager, 'remember_user_role' ), 10, 3 );
 
 		// Add hooks for cleaning up account mismatch transients
 		$user_account_status = new User_Account_Status();
@@ -4180,49 +4178,89 @@ class Manager {
 	}
 
 	/**
-	 * Sends a connected user's current role to WordPress.com, signed with the blog token so it does not matter who changed it.
+	 * Remembers a connected user's role before its first change this request, and schedules sending the changes.
 	 *
-	 * If they own the connection, it also schedules maybe_replace_demoted_owner().
+	 * Runs before the capabilities meta is written, while get_userdata() still reads the old roles.
 	 *
+	 * @internal Hooked on `update_user_meta`.
 	 * @since $$next-version$$
 	 *
-	 * @param int $user_id The ID of the user whose role changed.
+	 * @param int    $meta_id  The meta ID.
+	 * @param int    $user_id  The user whose meta is about to change.
+	 * @param string $meta_key The meta key.
 	 */
-	public function update_user_role_on_wpcom( $user_id ) {
+	public function remember_user_role( $meta_id, $user_id, $meta_key ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		global $wpdb;
+
+		$blog_id = get_current_blog_id();
 		$user_id = (int) $user_id;
+		if ( $wpdb->get_blog_prefix() . 'capabilities' !== $meta_key || isset( self::$user_roles_before[ $blog_id ][ $user_id ] ) ) {
+			return;
+		}
+
 		if ( ! $this->is_user_connected( $user_id ) ) {
 			return;
 		}
 
-		// A user left with no Jetpack role is sent as an empty role, which WordPress.com accepts.
-		$role        = (string) ( new Roles() )->translate_user_to_role( get_userdata( $user_id ) );
-		$signed_role = $this->sign_role( $role, $user_id );
+		self::$user_roles_before[ $blog_id ][ $user_id ] = (string) ( new Roles() )->translate_user_to_role( get_userdata( $user_id ) );
 
-		// One set_role() fires three role hooks, so the same role arrives several times.
-		if ( ! $signed_role || ( self::$queued_user_roles[ $user_id ] ?? null ) === $signed_role ) {
-			return;
-		}
-		self::$queued_user_roles[ $user_id ] = $signed_role;
-
-		XMLRPC_Async_Call::add_call( 'jetpack.updateRole', 0, $user_id, $signed_role );
-
-		if ( $this->is_connection_owner( $user_id ) && ! has_action( 'shutdown', array( $this, 'maybe_replace_demoted_owner' ) ) ) {
-			add_action( 'shutdown', array( $this, 'maybe_replace_demoted_owner' ) );
+		// Queued before XMLRPC_Async_Call sends its calls at the default priority, and the handover follows them.
+		if ( ! has_action( 'shutdown', array( $this, 'send_user_role_changes' ) ) ) {
+			add_action( 'shutdown', array( $this, 'send_user_role_changes' ), 9 );
+			add_action( 'shutdown', array( $this, 'maybe_replace_demoted_owner' ), 11 );
 		}
 	}
 
 	/**
-	 * Hands the connection on if its owner ended the request no longer an administrator.
+	 * Sends WordPress.com the role of each connected user whose role changed this request, signed with the blog token so it does not matter who changed it.
+	 *
+	 * Compared once the request is done, so a role taken away and given back, or a second role, sends nothing.
+	 *
+	 * @internal Hooked on `shutdown` by remember_user_role().
+	 * @since $$next-version$$
+	 */
+	public function send_user_role_changes() {
+		foreach ( self::$user_roles_before as $blog_id => $roles_before ) {
+			$switched = get_current_blog_id() !== $blog_id && switch_to_blog( $blog_id );
+
+			foreach ( $roles_before as $user_id => $role_before ) {
+				$user = get_userdata( $user_id );
+				// A user left with no Jetpack role is sent as an empty role, which WordPress.com accepts.
+				$role        = $user ? (string) ( new Roles() )->translate_user_to_role( $user ) : $role_before;
+				$signed_role = $role === $role_before ? false : $this->sign_role( $role, $user_id );
+
+				if ( $signed_role ) {
+					XMLRPC_Async_Call::add_call( 'jetpack.updateRole', 0, $user_id, $signed_role );
+				} else {
+					unset( self::$user_roles_before[ $blog_id ][ $user_id ] );
+				}
+			}
+
+			if ( $switched ) {
+				restore_current_blog();
+			}
+		}
+	}
+
+	/**
+	 * Hands the connection on where its owner's role was sent this request and they are no longer an administrator.
 	 *
 	 * Where it can't be handed on, the `connection_owner_not_admin` error tells the other administrators.
 	 *
-	 * @internal Hooked on `shutdown` by update_user_role_on_wpcom().
+	 * @internal Hooked on `shutdown` by remember_user_role().
 	 * @since $$next-version$$
 	 */
 	public function maybe_replace_demoted_owner() {
-		// Any role change on the owner schedules this, including one that leaves them an administrator.
-		if ( $this->is_connection_owner_not_admin() ) {
-			$this->maybe_transfer_owner_to_another_admin();
+		foreach ( self::$user_roles_before as $blog_id => $sent_roles ) {
+			$switched = get_current_blog_id() !== $blog_id && switch_to_blog( $blog_id );
+
+			if ( isset( $sent_roles[ (int) $this->get_connection_owner_id() ] ) && $this->is_connection_owner_not_admin() ) {
+				$this->maybe_transfer_owner_to_another_admin();
+			}
+
+			if ( $switched ) {
+				restore_current_blog();
+			}
 		}
 	}
 
