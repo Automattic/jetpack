@@ -209,62 +209,29 @@ The new Jetpack Protect plugin is different from the Jetpack feature formerly kn
 6. Block brute force attacks, protect accounts with weak or leaked passwords, and let users log in with WordPress.com.
 
 == Changelog ==
-### 8.0.0 - 2026-12-10
+### 8.1.0 - 2026-12-17
+#### Security
+- Firewall: Harden handling of automatic rules.
+
 #### Added
-- Connection: Tell administrators when the connection owner is no longer an administrator, and let them take over the connection where the site allows it.
+- Add abilities that let AI agents check scan results, list threats, start a scan, and ignore or unignore threats.
 
 #### Changed
-- Account Protection: Run login checks after a correct verification code, and explain when one of them stops the login.
-- Brute force protection: Use each network's main site's allow list for logins on every site in a multisite network.
-- Clarify the advice for a vulnerability whose report names no fixed version, and suggest contacting the developer about a suspected false positive.
-- Connection: Offer to transfer ownership when deleting the connection owner from the Users screen.
-- Dashboard: Say when the site was last checked in the all-clear message, and say "Last checked" rather than "Last scan" in the title badge on sites without Scan.
-- Dashboard: Switch between My Jetpack and the Protect dashboard without a page load.
-- Firewall: Name WordPress.com as the firewall provider on WordPress.com sites.
-- Firewall: Use the main site's firewall settings for the firewall files a multisite network shares.
-- General: Update minimum WordPress version to 7.1, tested up to 7.2.
-- Monitor: Return to the Protect dashboard after connecting a WordPress.com account from the Downtime monitoring card.
-- My Jetpack: Call the header's connection panel and its button "Jetpack Connection", without repeating it in the button's name during a connection error.
-- My Jetpack: Remove the Features link from the footer, since the header already links to it.
-- My Jetpack: When deactivating features in bulk, name the plugins that were deactivated with them.
-- Safe Mode: Show the Jetpack Safe Mode admin bar item while the choice is still pending, style it on the front end of the site too, and have it open My Jetpack from Jetpack pages that can't show the Safe Mode screen.
-- Update dependencies.
+- Account Protection: After a correct verification code, ask the user to log in again.
+- Admin menu: Draw a smaller Jetpack menu icon on WordPress 7.2 and later, so it sits better beside the new line icons, and center it vertically in the folded and mobile menus.
+- Connection: Let any connected administrator transfer connection ownership, not only the current owner.
+- My Jetpack: Compare free and paid Social features alongside Jetpack Pro when available.
 - Update package dependencies.
-- Update the plugin description, FAQ and screenshots to cover the new dashboard and downtime monitoring.
 
 #### Fixed
-- Activity Log: Fix a loop that could flood the database with writes when the Activity Log is first switched on.
-- Activity Log: On the free plan, explain why search, filters and the date picker are locked.
-- Connection: Keep a Safe Mode screen left open, for example in another tab, from disconnecting a site that is no longer in Safe Mode.
-- Connection: Keep the site's https URLs when they are reported to WordPress.com during command-line cron or WP-CLI runs.
-- Connection: Say a firewall or security plugin may be blocking the connect request when it answers with its own page, instead of suggesting to deactivate plugins.
-- Connection: Show clearer messages when the connect request to your site fails, for example because its REST API is disabled or a PHP error broke the response.
-- Dashboard: Center notifications at the bottom of the screen over the page content, not under the admin menu edge.
-- Dashboard: Stop counting plugins and themes installed since the last free daily check as checked.
-- Firewall: Match IPv4-mapped IPv6 addresses to IPv4 entries in the allow and block lists, and check them when saving the block list.
-- Firewall and Login protection: Match IP addresses only against IP ranges of the same IP version.
-- Fix the daily vulnerability check switch so it shows the correct state and saves changes.
-- Format numbers in the site's full locale, so Traditional Chinese sites read 萬 instead of 万.
-- Hide the "Use license key" link where it can't be used, such as in Offline Mode.
-- My Jetpack: Announce the same connection status on the header's account button as in its panel, and read that status first when the panel opens from the keyboard.
-- My Jetpack: Don't install a product's plugin when plugin installs are turned off or the user can't install plugins.
-- My Jetpack: Explain why a Jetpack Pro license can't be activated on a site.
-- My Jetpack: Fix oversized text and buttons in notices.
-- My Jetpack: Fix the Learn more, Manage and Connect buttons on recommendation cards, which did nothing.
-- My Jetpack: Give each purchase page a heading for screen readers.
-- My Jetpack: Give the connection screen a heading for screen readers.
-- My Jetpack: Keep the "Scan found threats" notice and the Protect card warning when refreshing the Scan status fails.
-- My Jetpack: Keep the purchase buttons in line on the Protect upgrade page when prices cannot be loaded.
-- My Jetpack: Match the Protect card's threat counts to the Protect page after the site fixes a threat, before the next scan.
-- My Jetpack: Show the manual-install notice and disable the install buttons on product pricing pages when the site cannot install plugins.
-- My Jetpack: Show the same threat count on the Protect card as the Protect page, one per vulnerable plugin or theme.
-- My Jetpack: Stop counting threats the site has fixed since the last scan in the "Scan found threats" notice and the Protect card, so they turn from an error to a warning once the critical ones are fixed, and go away once all are.
-- Pricing table: Line up the last feature row's name with its values.
-- Safe Mode: Check again whether the site still needs Safe Mode when an admin reopens it from the admin bar, and don't treat a later Safe Mode as already confirmed after an earlier one ended.
-- Safe Mode: Don't end Safe Mode during a WP-CLI run that can't tell the site's address, on sites that build their address from the requested host name.
-- Safe Mode: Show the WordPress.com address correctly instead of reversed after Safe Mode checks the connection again.
-- Safe Mode: Stop showing the Safe Mode screen to non-admins once an admin has chosen to stay in Safe Mode.
-- Show update and delete options when a plugin or theme from outside WordPress.org has a known fix. Name the version Auto-fix installs. Show known fixed versions in Scan history.
-- Stop recommending an update for a threat when one of its vulnerabilities has no fix.
-- WordPress.com login: Fix the hidden code field on the Two-Factor plugin's login step.
+- Account Protection: Fix the login verification page not being found when the WordPress Address and Site Address are different.
+- Connection: Improve the security of requests to WordPress.com.
+- Firewall: Create the block log table with the site's database charset and collation.
+- Firewall: Improve how the log of blocked requests is stored, and remove the log file left by earlier versions.
+- Login protection: Tighten how saved login attempts are handled after a block.
+- My Jetpack: Show an error with a Reload button when the Overview can't load the site's features.
+- My Jetpack: Show Jetpack Pro alongside Scan in the pricing table and keep the "Popular upgrade" label readable.
+- Pricing: Fix discounts that appeared one percentage point too low and show the correct introductory offer period.
+- Pricing table: Line up the purchase button with the free plan's button on Protect's own pricing page when prices cannot be loaded.
+- Show a threat as fixed in the report opened from an alert email, instead of as no longer detected.
 
