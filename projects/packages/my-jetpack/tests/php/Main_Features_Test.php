@@ -799,6 +799,7 @@ class Main_Features_Test extends TestCase {
 	 */
 	#[DataProvider( 'provide_info_url_sources' )]
 	public function test_info_url_is_a_redirect( $is_wpcom, $source ) {
+		$info_urls = array();
 		Constants::set_constant( 'IS_WPCOM', $is_wpcom );
 		try {
 			$info_urls = array_column( Main_Features::get_features(), 'info_url', 'slug' );
