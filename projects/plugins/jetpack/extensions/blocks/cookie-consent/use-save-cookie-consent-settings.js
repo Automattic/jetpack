@@ -35,17 +35,6 @@ export function useSaveCookieConsentSettings( clientId ) {
 	);
 
 	useEffect( () => {
-		return () => {
-			const block = getBlockById( clientId );
-
-			if ( ! block ) {
-				saveTemplate( null );
-			}
-		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] );
-
-	useEffect( () => {
 		if ( postHasBeenJustSaved && ! isSavingSetting ) {
 			saveTemplate( serialize( [ getBlockById( clientId ) ] ) );
 		}

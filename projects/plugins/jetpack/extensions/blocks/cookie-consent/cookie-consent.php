@@ -138,7 +138,7 @@ function render_cookie_consent_template() {
 	}
 
 	$parsed = wp_cache_get( 'rendered', CACHE_GROUP );
-	// The editor sets the option whenever it saves the block, so sites that never used it skip the lookup.
+	// The editor sets the option whenever it saves the block and never clears it, so sites that never used it skip the lookup.
 	if ( ! $parsed && get_option( 'cookie_consent_template' ) ) {
 		$parsed = find_block_in_templates();
 	}
@@ -202,15 +202,17 @@ function find_block_in_templates() {
 	$theme  = wp_get_theme();
 	$parent = $theme->parent();
 	$key    = implode( ':', array( get_stylesheet(), $theme->get( 'Version' ), get_template(), $parent ? $parent->get( 'Version' ) : '' ) );
-	// Saving, resetting or trashing a template or part changes this, so it also holds without an object cache.
+	// Saving, resetting or trashing a template or part changes the salt; without an object cache, a cheap query stands in for last_changed.
 	global $wpdb;
-	$salt   = implode(
-		':',
-		(array) $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A cache key, read once per footer.
-			"SELECT COUNT(*), MAX(post_modified_gmt) FROM $wpdb->posts WHERE post_type IN ( 'wp_template', 'wp_template_part' ) AND post_status = 'publish'",
-			ARRAY_N
-		)
-	);
+	$salt   = wp_using_ext_object_cache()
+		? wp_cache_get_last_changed( 'posts' )
+		: implode(
+			':',
+			(array) $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A cache key, read once per footer.
+				"SELECT COUNT(*), MAX(post_modified_gmt) FROM $wpdb->posts WHERE post_type IN ( 'wp_template', 'wp_template_part' ) AND post_status = 'publish'",
+				ARRAY_N
+			)
+		);
 	$cached = get_transient( LOOKUP_TRANSIENT );
 	$found  = is_array( $cached ) && $cached['key'] === $key && $cached['salt'] === $salt ? $cached['found'] : false;
 	if ( false === $found ) {
