@@ -44,6 +44,7 @@ jobs:
         run: |
           mv monorepo /tmp/monorepo
           sudo chown -R 1000:root /tmp/monorepo/
+          sudo chmod +x /tmp/monorepo/.github/renovate-entrypoint.sh
           printf "%s" "$DO_OSV" > /tmp/.do-osv
       - name: Check rate limit pre-run
         env:
@@ -53,6 +54,7 @@ jobs:
       - uses: renovatebot/github-action@cd01a7e29b5091242878d716318b19d554f7ee30 # v48.0.3
         with:
           configurationFile: /tmp/monorepo/.github/renovate-config.js
+          docker-cmd-file: /tmp/monorepo/.github/renovate-entrypoint.sh
           token: ${{ secrets.RENOVATE_TOKEN }}
           mount-docker-socket: true
           renovate-version: 45.39.1
