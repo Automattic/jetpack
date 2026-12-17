@@ -9,6 +9,8 @@ import { date } from '@wordpress/date';
 // This import pulls @jetpack-premium-analytics/data into woo's Jest program, so a woo test
 // failure can originate in Premium Analytics source with nothing in this package to say so.
 import { resetForcedStateQueries } from '../../../../premium-analytics/packages/widgets-toolkit/src/stories/mocks/register-report-mocks';
+// What the store serves itself: `Local_Report_Test` holds the local handlers to this same file.
+import localReports from '../../../tests/fixtures/local-reports.json';
 // The refusals the proxy answers: `Api_Proxy_Controller_Test` holds the proxy to this same file.
 import refusals from '../../../tests/fixtures/report-refusals.json';
 import { storyReportParams } from '../story-report-params';
@@ -29,6 +31,7 @@ import {
 	buildVisitorsByDateResponse,
 	buildVisitorsByLocationResponse,
 } from './data';
+import { resolveProviders, type Provider } from './site-providers';
 import type { APIFetchMiddleware, APIFetchOptions } from '@wordpress/api-fetch';
 
 const REPORTS_FRAGMENT = 'analytics/reports/';
@@ -136,8 +139,9 @@ const UNLIMITED_PLAN: WooReportMockPlan = 'paid';
 
 let mockPlan: WooReportMockPlan = UNLIMITED_PLAN;
 
-// The providers WordPress.com serves on the mocked site, which keeps the default provider setting.
-const WPCOM_PROVIDERS: readonly string[] = [ 'auto', 'wpcom' ];
+const DEFAULT_PROVIDERS: readonly Provider[] = [ 'wpcom' ];
+
+let mockProviders = DEFAULT_PROVIDERS;
 
 let mockIsConnected = true;
 
@@ -221,25 +225,151 @@ function planRefusal( requestPath: string ): object | undefined {
 	};
 }
 
+// The params the proxy reads for itself, which no provider has to cover.
+const PROXY_PARAMS = [ 'provider', 'report_fields', 'force_refresh', '_locale' ];
+
+const subPathOfRequest = ( requestPath: string ) =>
+	requestPath.slice( REPORTS_PATH.length ).split( '?' )[ 0 ];
+
 /**
- * The refusal a mocked site without a connection owes a report: `needs_connection` from the
- * provider the request names, `no_connection` from the proxy when it names none.
+ * Whether the mocked store covers a report request from its own data: the report, every field it
+ * names and every param. A request that names no field asks for the whole report.
  *
  * @param {string} requestPath - The request path, query string included.
- * @return {object|undefined} The error body, or undefined when the site can serve the request.
+ * @return {boolean} Whether the store covers it.
  */
-function connectionRefusal( requestPath: string ): object | undefined {
-	if ( mockIsConnected || ! requestPath.startsWith( REPORTS_PATH ) ) {
+function isCoveredLocally( requestPath: string ): boolean {
+	const capability = new Map( Object.entries( localReports ) ).get(
+		subPathOfRequest( requestPath )
+	);
+	const query = queryOf( requestPath );
+	const fields = query.get( 'report_fields' )?.split( ',' );
+
+	return (
+		!! capability &&
+		!! fields &&
+		fields.every( field => capability.fields.includes( field ) ) &&
+		[ ...query.keys() ].every(
+			param => PROXY_PARAMS.includes( param ) || capability.params.includes( param )
+		)
+	);
+}
+
+/**
+ * The provider that answers a report request on the mocked site, chosen as the proxy does: by what
+ * each one covers, never by whether it is ready.
+ *
+ * @param {string} requestPath - The request path, query string included.
+ * @return {Provider|undefined} The provider, or undefined when none covers the request.
+ */
+function providerFor( requestPath: string ): Provider | undefined {
+	const requested = queryOf( requestPath ).get( 'provider' );
+
+	if ( requested === null ) {
+		return 'wpcom';
+	}
+
+	const providers =
+		requested === 'auto'
+			? mockProviders
+			: ( [ 'local', 'wpcom' ] as const ).filter( name => name === requested );
+
+	return providers.find( provider => provider === 'wpcom' || isCoveredLocally( requestPath ) );
+}
+
+/**
+ * The refusal the mocked site owes a report request.
+ *
+ * @param {string}             requestPath - The request path, query string included.
+ * @param {Provider|undefined} provider    - The provider that answers it.
+ * @return {object|undefined} The error body, or undefined when the site serves the report.
+ */
+function refusalFor( requestPath: string, provider: Provider | undefined ): object | undefined {
+	if ( ! provider ) {
+		return refusalOf( 'unsupported_provider' );
+	}
+	if ( provider === 'local' ) {
 		return undefined;
 	}
-
-	const provider = queryOf( requestPath ).get( 'provider' );
-
-	if ( provider === null ) {
-		return refusalOf( 'no_connection' );
+	// WordPress.com decides the plan refusal, so a site without a connection never gets to it.
+	if ( ! mockIsConnected ) {
+		return refusalOf(
+			queryOf( requestPath ).has( 'provider' ) ? 'needs_connection' : 'no_connection'
+		);
 	}
 
-	return WPCOM_PROVIDERS.includes( provider ) ? refusalOf( 'needs_connection' ) : undefined;
+	return planRefusal( requestPath );
+}
+
+/** One report the story on screen requested, as the toolbar's "Data served by" lists it. */
+type ServedReport = {
+	report: string;
+	period: string;
+	/** The fields it named, or null when it asked for the whole report. */
+	fields: string | null;
+	provider: Provider | null;
+	/** Why the site refused it, or null when it served it. */
+	refusal: string | null;
+};
+
+// Read by manager.mjs.
+const SERVED_REPORTS_EVENT = 'jetpack/mocked-site/served-reports';
+
+const servedReports = new Map< string, ServedReport >();
+
+/**
+ * Tells the toolbar which reports the story requested. Outside Storybook there is no channel.
+ *
+ * @return {void}
+ */
+function emitServedReports(): void {
+	(
+		globalThis as {
+			__STORYBOOK_ADDONS_CHANNEL__?: { emit: ( event: string, reports: ServedReport[] ) => void };
+		}
+	 ).__STORYBOOK_ADDONS_CHANNEL__?.emit( SERVED_REPORTS_EVENT, [ ...servedReports.values() ] );
+}
+
+/**
+ * Notes who answered a report request, for the toolbar.
+ *
+ * @param {string}             requestPath - The request path, query string included.
+ * @param {Provider|undefined} provider    - The provider that answered it.
+ * @param {object|undefined}   refusal     - The refusal it got, if any.
+ * @return {void}
+ */
+function noteServedReport(
+	requestPath: string,
+	provider: Provider | undefined,
+	refusal: object | undefined
+): void {
+	const query = queryOf( requestPath );
+	const report = subPathOfRequest( requestPath );
+	const period = [ 'from', 'to' ]
+		.map( bound => query.get( bound )?.slice( 0, 10 ) )
+		.filter( Boolean )
+		.join( ' – ' );
+
+	// By the whole request: two can read one report and period from different providers.
+	servedReports.set( requestPath, {
+		report,
+		period,
+		fields: query.get( 'report_fields' )?.replaceAll( ',', ', ' ) ?? null,
+		provider: provider ?? null,
+		refusal: ( refusal as { data: { refusal: string } } | undefined )?.data.refusal ?? null,
+	} );
+	emitServedReports();
+}
+
+/**
+ * Forgets the reports the last story requested and drops the cache, so the next one asks again.
+ *
+ * @return {void}
+ */
+function resetServedReports(): void {
+	servedReports.clear();
+	emitServedReports();
+	resetForcedStateQueries();
 }
 
 /**
@@ -292,13 +422,6 @@ const wooReportMocksMiddleware: APIFetchMiddleware = async ( options: APIFetchOp
 		return forced;
 	}
 
-	// WordPress.com decides the plan refusal, so a site without a connection never gets to it.
-	const refusal = connectionRefusal( requestPath ) ?? planRefusal( requestPath );
-
-	if ( refusal ) {
-		return Promise.reject( refusal );
-	}
-
 	if ( requestPath.startsWith( WC_PRODUCTS_PATH ) ) {
 		const include = queryOf( requestPath ).get( 'include' );
 
@@ -306,9 +429,16 @@ const wooReportMocksMiddleware: APIFetchMiddleware = async ( options: APIFetchOp
 	}
 
 	if ( requestPath.startsWith( REPORTS_PATH ) ) {
-		const respond = reportResponders.get(
-			requestPath.slice( REPORTS_PATH.length ).split( '?' )[ 0 ]
-		);
+		const provider = providerFor( requestPath );
+		const refusal = refusalFor( requestPath, provider );
+
+		noteServedReport( requestPath, provider, refusal );
+
+		if ( refusal ) {
+			return Promise.reject( refusal );
+		}
+
+		const respond = reportResponders.get( subPathOfRequest( requestPath ) );
 
 		if ( respond ) {
 			return respond( queryOf( requestPath ) );
@@ -370,7 +500,7 @@ export function setWooReportMockPlan( plan: WooReportMockPlan | null ): void {
 	}
 
 	mockPlan = nextPlan;
-	resetForcedStateQueries();
+	resetServedReports();
 }
 
 /**
@@ -385,35 +515,61 @@ function setMockIsConnected( isConnected: boolean ): void {
 	}
 
 	mockIsConnected = isConnected;
-	resetForcedStateQueries();
+	resetServedReports();
+}
+
+/**
+ * Sets the providers the mocked site reads a `provider=auto` report from.
+ *
+ * @param {Provider[]} providers - The providers, in order of preference.
+ * @return {void}
+ */
+function setMockProviders( providers: readonly Provider[] ): void {
+	if ( providers.join() === mockProviders.join() ) {
+		return;
+	}
+
+	mockProviders = providers;
+	resetServedReports();
 }
 
 const isMockPlan = ( value: unknown ): value is WooReportMockPlan =>
 	typeof value === 'string' && Object.hasOwn( PLAN_HISTORY_DAYS, value );
 
 type MockedSiteContext = {
+	id?: string;
 	globals: Record< string, unknown >;
 	viewMode?: string;
 };
 
+let mockedStoryId: string | undefined;
+
 /**
- * Story `beforeEach` that gives the mocked store the plan and the connection of the toolbar's "Site
- * plan" and "Site connection" controls. The controls show on stories tagged `mocked-site`, and only
- * a story viewed on its own follows them.
+ * Story `beforeEach` that gives the mocked store the plan, the connection and the data source of the
+ * toolbar's "Site" controls. The controls show on stories tagged `mocked-site`, and only a story
+ * viewed on its own follows them.
  *
- * @param {MockedSiteContext} context - The story context, read for its globals and view mode.
+ * @param {MockedSiteContext} context - The story context, read for its id, globals and view mode.
  * @return {Function} Cleanup restoring a connected store on the plan with no limit.
  */
-export function withMockedSite( { globals, viewMode }: MockedSiteContext ): () => void {
+export function withMockedSite( { id, globals, viewMode }: MockedSiteContext ): () => void {
 	const isOwnStory = viewMode === 'story';
 	const plan = isOwnStory ? globals.sitePlan : undefined;
 
 	setWooReportMockPlan( isMockPlan( plan ) ? plan : null );
 	setMockIsConnected( ! isOwnStory || globals.siteConnection !== 'disconnected' );
+	setMockProviders( isOwnStory ? resolveProviders( globals ) : DEFAULT_PROVIDERS );
+
+	// A docs page keeps its cache: its stories are on screen together.
+	if ( isOwnStory && id !== mockedStoryId ) {
+		mockedStoryId = id;
+		resetServedReports();
+	}
 
 	return () => {
 		setWooReportMockPlan( null );
 		setMockIsConnected( true );
+		setMockProviders( DEFAULT_PROVIDERS );
 	};
 }
 
