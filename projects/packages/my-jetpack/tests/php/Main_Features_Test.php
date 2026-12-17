@@ -144,7 +144,7 @@ class Main_Features_Test extends TestCase {
 	 */
 	public function test_every_feature_carries_the_required_fields() {
 		foreach ( Main_Features::get_feature_definitions() as $slug => $feature ) {
-			foreach ( array( 'name', 'description', 'long_description', 'icon', 'info_url', 'docs_url', 'delivery' ) as $key ) {
+			foreach ( array( 'name', 'description', 'long_description', 'icon', 'docs_url', 'delivery' ) as $key ) {
 				$this->assertNotEmpty( $feature[ $key ] ?? null, "Feature {$slug} has no {$key}." );
 			}
 
@@ -347,7 +347,6 @@ class Main_Features_Test extends TestCase {
 	public function test_urls_are_absolute_https() {
 		foreach ( Main_Features::get_feature_definitions() as $slug => $feature ) {
 			$urls = array(
-				'info_url'   => $feature['info_url'],
 				'docs_url'   => $feature['docs_url'],
 				'plugin_url' => $feature['delivery']['plugin_url'] ?? '',
 			);
@@ -787,6 +786,38 @@ class Main_Features_Test extends TestCase {
 			'owns Complete'   => array( array( 'jetpack_complete' ), 'https://example.com/plans', null ),
 			'javascript: URL' => array( array(), 'javascript:alert(1)', null ),
 			'sells nothing'   => array( array(), '', '' ),
+		);
+	}
+
+	/**
+	 * The Learn more link goes through a redirect, with its own source on WordPress.com.
+	 *
+	 * @dataProvider provide_info_url_sources
+	 *
+	 * @param bool   $is_wpcom Whether the site is on WordPress.com.
+	 * @param string $source   The redirect source the Backup feature carries.
+	 */
+	#[DataProvider( 'provide_info_url_sources' )]
+	public function test_info_url_is_a_redirect( $is_wpcom, $source ) {
+		Constants::set_constant( 'IS_WPCOM', $is_wpcom );
+		try {
+			$info_urls = array_column( Main_Features::get_features(), 'info_url', 'slug' );
+		} finally {
+			Constants::clear_single_constant( 'IS_WPCOM' );
+		}
+
+		$this->assertStringStartsWith( "https://jetpack.com/redirect/?source={$source}&", $info_urls['backup'] );
+	}
+
+	/**
+	 * Data provider for test_info_url_is_a_redirect.
+	 *
+	 * @return array
+	 */
+	public static function provide_info_url_sources() {
+		return array(
+			'self-hosted'   => array( false, 'my-jetpack-learn-more-backup' ),
+			'WordPress.com' => array( true, 'my-jetpack-learn-more-wpcom-backup' ),
 		);
 	}
 
