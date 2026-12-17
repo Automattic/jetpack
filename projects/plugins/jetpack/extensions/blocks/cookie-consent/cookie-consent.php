@@ -142,6 +142,11 @@ function render_cookie_consent_template() {
 	if ( ! $parsed && get_option( 'cookie_consent_template' ) ) {
 		$parsed = find_block_in_templates();
 	}
+	if ( ! $parsed && ! wp_is_block_theme() && ! current_theme_supports( 'block-template-parts' ) ) {
+		// Classic themes have no templates to search: the block lives in a post, so keep printing the copy the editor saved.
+		$saved  = parse_blocks( (string) get_option( 'cookie_consent_template' ) );
+		$parsed = isset( $saved[0] ) && BLOCK_NAME === $saved[0]['blockName'] ? $saved[0] : null;
+	}
 	if ( ! $parsed ) {
 		$parsed = wp_cache_get( 'rendered_in_content', CACHE_GROUP );
 	}
@@ -215,7 +220,7 @@ function find_block_in_templates() {
 			ARRAY_N
 		)
 	);
-	// Autoloaded, so a cache hit costs no query; the expiry still picks up theme files edited in place.
+	// Autoloaded, so the salt is the only query on a hit; the expiry still picks up theme files edited in place.
 	$cached = get_option( LOOKUP_OPTION );
 	$found  = is_array( $cached ) && $cached['key'] === $key && $cached['salt'] === $salt && $cached['expires'] > time() ? $cached['found'] : false;
 	if ( false === $found ) {

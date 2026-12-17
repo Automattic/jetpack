@@ -157,6 +157,9 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	 */
 	public function test_prints_the_page_block_or_the_template_block() {
 		$this->register_block();
+		update_option( 'cookie_consent_template', self::banner( 'Saved' ) );
+		$this->assertStringContainsString( '<p>Saved</p>', $this->render_page( '' ), 'A classic theme keeps the saved banner.' );
+		delete_option( 'cookie_consent_template' );
 		add_theme_support( 'block-template-parts' );
 		$lookups = 0;
 		add_filter(
