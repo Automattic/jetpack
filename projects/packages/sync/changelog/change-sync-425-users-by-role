@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Full Sync and checksums: Select users by role instead of user level, and include users hidden from user queries.
