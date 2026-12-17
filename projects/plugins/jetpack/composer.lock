@@ -4467,7 +4467,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/videopress",
-                "reference": "e3608f1708ce4b0ddf2d953815db29f6b5e1a7ef"
+                "reference": "0383b5cc6d3a8844ce275bc0b3768f9b23f0ab15"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -4476,6 +4476,7 @@
                 "automattic/jetpack-my-jetpack": "@dev",
                 "automattic/jetpack-plans": "@dev",
                 "automattic/jetpack-status": "@dev",
+                "automattic/jetpack-wp-abilities": "@dev",
                 "automattic/jetpack-wp-build-polyfills": "@dev",
                 "php": ">=7.4"
             },
