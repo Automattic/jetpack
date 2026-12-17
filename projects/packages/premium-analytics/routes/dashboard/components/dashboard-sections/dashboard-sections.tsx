@@ -1,7 +1,8 @@
 import { SectionTabs } from '@jetpack-premium-analytics/ui';
+import { useMemo } from 'react';
 import styles from './dashboard-sections.module.scss';
 import type { DashboardSection, DashboardSectionId } from '../../config';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 type DashboardSectionsProps = {
 	/**
@@ -23,6 +24,11 @@ type DashboardSectionsProps = {
 	 * Section panel content.
 	 */
 	children?: ReactNode;
+
+	/**
+	 * Receives the tab list wrapper, for the onboarding tour.
+	 */
+	tabListRef?: Ref< HTMLDivElement >;
 };
 
 /**
@@ -35,11 +41,7 @@ type DashboardSectionsProps = {
  * Tabs are keyed by the section `slug` (the URL-facing identifier the active
  * section state uses), not the namespaced `id`.
  *
- * @param props          - Component props.
- * @param props.sections - The sections to render, in order.
- * @param props.value    - The currently active section ID.
- * @param props.onChange - Called with the new section ID when the user selects a different section.
- * @param props.children - Section panel content.
+ * @param {DashboardSectionsProps} props - The props for the DashboardSections component.
  * @return The section tab bar element.
  */
 export function DashboardSections( {
@@ -47,14 +49,20 @@ export function DashboardSections( {
 	value,
 	onChange,
 	children,
+	tabListRef,
 }: DashboardSectionsProps ) {
+	const tabs = useMemo(
+		() => sections.map( ( { slug, label } ) => ( { id: slug, label } ) ),
+		[ sections ]
+	);
+
 	return (
 		<SectionTabs
-			tabs={ sections.map( ( { slug, label } ) => ( { id: slug, label } ) ) }
+			tabs={ tabs }
 			value={ value }
 			onChange={ onChange }
 			rootClassName={ styles.root }
-			className={ styles.tabList }
+			tabListRef={ tabListRef }
 		>
 			{ children }
 		</SectionTabs>

@@ -60,6 +60,7 @@ class Write_Test extends \WorDBless\BaseTestCase {
 	public function tear_down() {
 		wp_set_current_user( 0 );
 		delete_option( 'wpcom_write_rewrite_version' );
+		Jetpack_Options::delete_option( 'id' );
 		parent::tear_down();
 	}
 
@@ -89,6 +90,40 @@ class Write_Test extends \WorDBless\BaseTestCase {
 			'https://wordpress.com/reader',
 			wpcom_write_resolve_back_url( 'reader' )
 		);
+	}
+
+	/**
+	 * Test that the prompt cards' per-surface tokens return the user to the
+	 * Calypso surface they came from rather than to wp-admin.
+	 */
+	public function test_resolve_back_url_maps_writing_prompt_surfaces() {
+		$this->assertSame( 1, get_current_blog_id(), 'Fixture expects the local blog ID to be 1.' );
+		Jetpack_Options::update_option( 'id', 123456 );
+
+		$this->assertSame(
+			'https://wordpress.com/home/123456',
+			wpcom_write_resolve_back_url( 'writing_prompt_home' )
+		);
+		$this->assertSame(
+			'https://wordpress.com/reader',
+			wpcom_write_resolve_back_url( 'writing_prompt_reader' )
+		);
+	}
+
+	/**
+	 * Test that My Home falls back to the dashboard when the wpcom blog ID is unknown.
+	 */
+	public function test_resolve_back_url_falls_back_when_blog_id_unknown() {
+		$this->assertSame( 0, wpcom_write_wpcom_blog_id(), 'Fixture expects no wpcom blog ID.' );
+
+		$this->assertSame( admin_url(), wpcom_write_resolve_back_url( 'writing_prompt_home' ) );
+	}
+
+	/**
+	 * Test that the bare token the wp-admin prompt widget sends still resolves to the dashboard.
+	 */
+	public function test_resolve_back_url_keeps_dashboard_for_wp_admin_prompt_widget() {
+		$this->assertSame( admin_url(), wpcom_write_resolve_back_url( 'writing_prompt' ) );
 	}
 
 	/**
@@ -254,6 +289,78 @@ class Write_Test extends \WorDBless\BaseTestCase {
 		$this->assertStringContainsString( 'libraryNoResults', $output );
 		$this->assertStringContainsString( 'libraryLoadFailed', $output );
 		$this->assertStringContainsString( 'window.wpcomWriteStrings', $output );
+	}
+
+	/**
+	 * Run wpcom_write_remove_admin_notices() for a given page with one notice
+	 * registered on each notice hook, and report which hooks still have it.
+	 *
+	 * @param string $page Value of the `page` query arg.
+	 * @return array<string,bool> Hook name => whether the notice survived.
+	 */
+	private function notices_surviving_on_page( $page ) {
+		global $wp_filter;
+
+		$hooks  = array( 'admin_notices', 'all_admin_notices', 'network_admin_notices', 'user_admin_notices' );
+		$backup = array();
+		foreach ( $hooks as $hook ) {
+			$backup[ $hook ] = isset( $wp_filter[ $hook ] ) ? clone $wp_filter[ $hook ] : null;
+			add_action( $hook, 'wpcom_expiry_notices_render_admin_banner' );
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$_GET['page'] = $page;
+		wpcom_write_remove_admin_notices();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		unset( $_GET['page'] );
+
+		$surviving = array();
+		foreach ( $hooks as $hook ) {
+			$surviving[ $hook ] = false !== has_action( $hook, 'wpcom_expiry_notices_render_admin_banner' );
+			if ( null === $backup[ $hook ] ) {
+				unset( $wp_filter[ $hook ] );
+			} else {
+				$wp_filter[ $hook ] = $backup[ $hook ]; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			}
+		}
+		return $surviving;
+	}
+
+	/**
+	 * Test that admin notices are removed on the Write page.
+	 */
+	public function test_admin_notices_removed_on_write_page() {
+		$this->assertSame(
+			array(
+				'admin_notices'         => false,
+				'all_admin_notices'     => false,
+				'network_admin_notices' => false,
+				'user_admin_notices'    => false,
+			),
+			$this->notices_surviving_on_page( 'write' )
+		);
+	}
+
+	/**
+	 * Test that admin notices are left alone on other admin pages.
+	 */
+	public function test_admin_notices_kept_on_other_pages() {
+		$this->assertSame(
+			array(
+				'admin_notices'         => true,
+				'all_admin_notices'     => true,
+				'network_admin_notices' => true,
+				'user_admin_notices'    => true,
+			),
+			$this->notices_surviving_on_page( 'jetpack' )
+		);
+	}
+
+	/**
+	 * Test that the notice removal is hooked right before admin-header.php prints notices.
+	 */
+	public function test_admin_notice_removal_is_hooked() {
+		$this->assertSame( PHP_INT_MAX, has_action( 'in_admin_header', 'wpcom_write_remove_admin_notices' ) );
 	}
 
 	/**
@@ -498,7 +605,7 @@ class Write_Test extends \WorDBless\BaseTestCase {
 		$this->assertStringContainsString( 'actions.toggleMoreMenu', $output );
 		$this->assertStringContainsString( 'actions.openInBlockEditor', $output );
 		$this->assertStringContainsString( 'actions.previewPost', $output );
-		$this->assertStringContainsString( 'Open in block editor', $output );
+		$this->assertStringContainsString( 'Open in Block editor', $output );
 		$this->assertStringContainsString( '>Preview<', $output );
 	}
 
@@ -579,6 +686,76 @@ class Write_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertStringContainsString( '#tag', $output );
 		$this->assertStringContainsString( 'assigns them to the post on save', $output );
+	}
+
+	/**
+	 * Test that the Tips panel carries the permanent "you're using Write" note.
+	 */
+	public function test_help_modal_contains_editor_note() {
+		wp_set_current_user( $this->admin_id );
+
+		$output = $this->render_template();
+
+		$this->assertStringContainsString( 'class="bw-help-note"', $output );
+		$this->assertStringContainsString( 'class="bw-help-note-button"', $output );
+		$this->assertStringContainsString( 'actions.switchToBlockEditor', $output );
+
+		// The panel and the first-visit note share one sentence, so they share one
+		// translation — which only holds while both link "Write" to the guide.
+		$this->assertMatchesRegularExpression(
+			'#You’re using <a (?=[^>]*target="_blank")(?=[^>]*rel="noopener noreferrer")class="bw-help-note-guide" data-target="wpcom-help-center" href="https://wordpress\.com/support/editors/write-editor/"[^>]*>Write</a>, a simple editor for writing\.#',
+			$output
+		);
+	}
+
+	/**
+	 * Test that the first-visit note markup is present but hidden on the server.
+	 */
+	public function test_template_contains_first_visit_note() {
+		wp_set_current_user( $this->admin_id );
+
+		$output = $this->render_template();
+
+		$this->assertStringContainsString( 'class="bw-editor-note"', $output );
+		$this->assertStringContainsString( 'actions.openInBlockEditorFromNote', $output );
+		$this->assertStringContainsString( 'actions.dismissEditorNote', $output );
+		$this->assertStringContainsString( 'Use the Block editor', $output );
+		$this->assertStringContainsString( 'Got it', $output );
+		$this->assertMatchesRegularExpression( '/class="bw-editor-note"[^>]*\shidden[\s>]/s', $output );
+
+		// The guide link runs through wp_kses, which drops any attribute missing
+		// from the allow-list — including the one that routes it to the Help Center.
+		// Matched on the note's own anchor: the Tips panel prints a second,
+		// non-kses'd link to the same guide that a page-wide assertion would hit.
+		$this->assertStringContainsString(
+			'<a class="bw-editor-note-guide" data-target="wpcom-help-center" href="https://wordpress.com/support/editors/write-editor/"',
+			$output
+		);
+
+		// Focus moves to the dialog itself on first visit, so it needs to be
+		// focusable and to point at the message screen readers should hear.
+		$this->assertMatchesRegularExpression( '/class="bw-editor-note"[^>]*\stabindex="-1"/s', $output );
+		$this->assertMatchesRegularExpression(
+			'/class="bw-editor-note"[^>]*\saria-describedby="bw-editor-note-text"/s',
+			$output
+		);
+		$this->assertStringContainsString( 'id="bw-editor-note-text"', $output );
+	}
+
+	/**
+	 * Test that the first-visit note starts hidden in the Interactivity state.
+	 */
+	public function test_interactivity_state_includes_editor_note() {
+		wp_set_current_user( $this->admin_id );
+
+		ob_start();
+		wpcom_write_render_admin_page();
+		ob_end_clean();
+
+		$state = wp_interactivity_state( 'wpcom-write' );
+
+		$this->assertArrayHasKey( 'showEditorNote', $state );
+		$this->assertFalse( $state['showEditorNote'] );
 	}
 
 	/**
@@ -1310,30 +1487,40 @@ class Write_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Verify that the PHP allowlist stays in sync with convertToBlocks() in
-	 * view.js.
+	 * block-serializer.js.
 	 *
 	 * Block types are extracted directly from the `<!-- wp:type -->` comment
 	 * literals that convertToBlocks() emits, so no manual annotations are
-	 * needed for that axis.
+	 * needed for that axis.  The scan starts at serializeList(), the list
+	 * serializer convertToBlocks() delegates to, which sits immediately above
+	 * it, so that both functions' literals are covered.
 	 *
 	 * Attribute-level sync uses a hardcoded map of what convertToBlocks()
-	 * outputs per block type.  When you add attribute support in view.js,
+	 * outputs per block type.  When you add attribute support in block-serializer.js,
 	 * update both wpcom_write_allowed_block_attrs() in write.php and
 	 * $js_attrs below.
 	 */
 	public function test_allowed_block_types_in_sync_with_convert_to_blocks() {
 		// -- Block-type sync (automatic from JS source) --
 
-		$view_js_path = dirname( __DIR__, 4 ) . '/src/features/write/view.js';
-		$view_js      = file_get_contents( $view_js_path );
-		$this->assertNotEmpty( $view_js, 'Could not read view.js at ' . $view_js_path );
+		$serializer_js_path = dirname( __DIR__, 4 ) . '/src/features/write/block-serializer.js';
+		$serializer_js      = file_get_contents( $serializer_js_path );
+		$this->assertNotEmpty( $serializer_js, 'Could not read block-serializer.js at ' . $serializer_js_path );
 
-		$fn_start = strpos( $view_js, 'function convertToBlocks(' );
-		$this->assertNotFalse( $fn_start, 'convertToBlocks() not found in view.js' );
-		// Read enough of the function body to capture all block types.
-		// If convertToBlocks() grows past this, the assertion below will
-		// catch missing types. Increase as needed.
-		$fn_body = substr( $view_js, $fn_start, 10000 );
+		// Scan from serializeList(), the list serializer convertToBlocks()
+		// delegates to, through the end of convertToBlocks() itself -- which is
+		// its closing `return blocks.join(...)`.  Bounding the scan on that
+		// statement rather than a character count keeps unrelated code further
+		// down the file from being mistaken for block types the serializer
+		// emits, and keeps the region correct as either function grows.
+		$this->assertStringContainsString( 'function serializeList(', $serializer_js );
+		$this->assertStringContainsString( 'function convertToBlocks(', $serializer_js );
+		$this->assertStringContainsString( 'return blocks.join', $serializer_js );
+
+		$fn_start = strpos( $serializer_js, 'function serializeList(' );
+		$fn_end   = strpos( $serializer_js, 'return blocks.join', $fn_start );
+		$this->assertGreaterThan( $fn_start, $fn_end, 'convertToBlocks() should follow serializeList() in block-serializer.js' );
+		$fn_body = substr( $serializer_js, $fn_start, $fn_end - $fn_start );
 
 		// Match opening block comments only (negative lookbehind skips closing <!-- /wp:... -->).
 		preg_match_all( '/<!-- (?!\/)wp:([a-z][a-z0-9-]*)/', $fn_body, $matches );
@@ -1349,7 +1536,7 @@ class Write_Test extends \WorDBless\BaseTestCase {
 			$js_types,
 			$php_types,
 			sprintf(
-				"Block types are out of sync.\nJS (view.js):  [%s]\nPHP (write.php): [%s]",
+				"Block types are out of sync.\nJS (block-serializer.js):  [%s]\nPHP (write.php): [%s]",
 				implode( ', ', $js_types ),
 				implode( ', ', $php_types )
 			)
@@ -2073,5 +2260,78 @@ class Write_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertSame( 0, $state['editPostId'] );
 		$this->assertNotEmpty( $state['openPostError'] );
+	}
+
+	/**
+	 * Test that unbalanced closing tags and Interactivity directives in post
+	 * content stay contained inside .bw-content-inner with data-wp-* stripped.
+	 */
+	public function test_template_keeps_unbalanced_content_inside_ignored_wrapper_and_strips_directives() {
+		wp_set_current_user( $this->admin_id );
+
+		$content = '<p>draft</p>'
+			. '</div></div>'
+			. '<span id="after-close" data-wp-init="actions.publish" data-wp-watch="callbacks.syncComboboxAria" data-wp-on--click="actions.saveDraft" DATA-WP-BIND--HIDDEN="state.isSaving" data-keep="ok">marker</span>'
+			. '<ul><li><div><li></div></ul>'
+			. '<span id="after-list" data-wp-init="actions.saveDraft">nested</span>';
+
+		$output = $this->render_template( 'Balanced check', $content, 42, array(), 'pending' );
+
+		$processor    = WP_HTML_Processor::create_fragment( $output );
+		$in_inner     = false;
+		$inner_depth  = null;
+		$found_spans  = array();
+		$found_wp_dir = array();
+
+		while ( $processor->next_token() ) {
+			$depth = $processor->get_current_depth();
+
+			if ( '#tag' === $processor->get_token_type() ) {
+				if ( ! $processor->is_tag_closer() && $processor->has_class( 'bw-content-inner' ) ) {
+					$in_inner    = true;
+					$inner_depth = $depth;
+					continue;
+				}
+
+				if ( $in_inner && $processor->is_tag_closer() && $depth < $inner_depth ) {
+					$in_inner = false;
+					continue;
+				}
+
+				if ( ! $processor->is_tag_closer() ) {
+					$id = $processor->get_attribute( 'id' );
+					if ( 'after-close' === $id || 'after-list' === $id ) {
+						$found_spans[ $id ] = array(
+							'in_inner'  => $in_inner,
+							'data_keep' => $processor->get_attribute( 'data-keep' ),
+						);
+						$wp_attrs           = $processor->get_attribute_names_with_prefix( 'data-wp-' );
+						if ( is_array( $wp_attrs ) ) {
+							$found_wp_dir = array_merge( $found_wp_dir, $wp_attrs );
+						}
+					}
+				}
+			}
+		}
+
+		$this->assertArrayHasKey( 'after-close', $found_spans );
+		$this->assertArrayHasKey( 'after-list', $found_spans );
+		$this->assertTrue( $found_spans['after-close']['in_inner'], 'Markup after stray closing div must stay inside .bw-content-inner.' );
+		$this->assertTrue( $found_spans['after-list']['in_inner'], 'Markup after misnested list/div must stay inside .bw-content-inner.' );
+		$this->assertSame( 'ok', $found_spans['after-close']['data_keep'], 'Non-directive data attributes should be preserved.' );
+		$this->assertSame( array(), $found_wp_dir, 'All data-wp-* directive attributes must be stripped from post content.' );
+	}
+
+	/**
+	 * Test that wpcom_write_sanitize_editor_content() preserves video placeholder
+	 * comment tokens and plain-text directive mentions while stripping attributes.
+	 */
+	public function test_sanitize_editor_content_preserves_video_tokens_and_directive_text() {
+		$token     = '<!--WRITE_VIDEO_0123456789abcdef0123456789abcdef-->';
+		$sanitized = wpcom_write_sanitize_editor_content( '<p data-wp-init="actions.publish">Docs mention data-wp-init in text.</p>' . $token );
+
+		$this->assertStringContainsString( 'Docs mention data-wp-init in text.', $sanitized );
+		$this->assertStringContainsString( $token, $sanitized );
+		$this->assertStringNotContainsString( 'actions.publish', $sanitized );
 	}
 }

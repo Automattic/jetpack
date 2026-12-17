@@ -16,8 +16,13 @@ The URL to redirect to after checkout.
 For instance, for security bundle it's usually defined with `jetpack_security_t1_yearly`.
 #### siteSuffix (optional)
 Site slug suffix to be used as part of Calypso URLs. As default, tt's defined by the [get_site_suffix()](../../../../packages/status/src/class-status.php#L327) backend helper.
+#### siteProductAvailabilityHandler (optional)
+A function that resolves `true` when the site already has the product, which skips checkout and connects the user instead. If it rejects or throws, the hook doesn't guess: it neither connects nor redirects, and reports the failure as `checkoutError` so the user can retry.
 
 And it returns also an object with the following keys:
+
+#### checkoutError
+The message of the last failure (site registration or product lookup), or `null`. `run` clears it, and `hasCheckoutStarted` goes back to `false` on failure.
 
 #### run
 helper function to run the checkout process. Usually, you'd like to asign this function as to an event callback.

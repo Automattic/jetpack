@@ -1,16 +1,16 @@
 import { getRedirectUrl } from '@automattic/jetpack-components';
-import { ToggleControl } from '@wordpress/components';
-import clsx from 'clsx';
 import { useEffect } from 'react';
 import { useSingleModuleState } from './lib/stores';
 import styles from './module.module.scss';
 import ErrorBoundary from '$features/error-boundary/error-boundary';
 import { __ } from '@wordpress/i18n';
-import { isWoaHosting } from '$lib/utils/hosting';
+import { isAtomicPlatform } from '$lib/utils/hosting';
 import { useNotices } from '$features/notice/context';
 import { createInterpolateElement } from '@wordpress/element';
 import { Notice, Link } from '@wordpress/ui';
 import Pill from '$features/ui/pill/pill';
+import ModuleRow from './module-row';
+import { recordBoostEvent } from '$lib/utils/analytics';
 import type { ReactNode } from 'react';
 
 type ModuleProps = {
@@ -57,9 +57,9 @@ const Module = ( {
 	} );
 	const isModuleActive = status?.active ?? false;
 	const isModuleAvailable = status?.available ?? false;
-	// Page Cache is not available for WoA sites, but since WoA sites
-	// have their own caching, we want to show that Page Cache is active.
-	const isFakeActive = ! isModuleAvailable && isWoaHosting() && slug === 'page_cache';
+	const canManage = status?.can_manage !== false;
+	// When the Atomic platform's own cache makes Page Cache unavailable, show the module as active.
+	const isFakeActive = ! isModuleAvailable && isAtomicPlatform() && slug === 'page_cache';
 
 	const showOfflineMessage = ! site.online && ! worksOffline;
 	const offlineMessage = (
@@ -77,6 +77,7 @@ const Module = ( {
 
 	const handleToggle = () => {
 		const newState = ! isModuleActive;
+		recordBoostEvent( 'module_toggle_clicked', { module: slug, status: newState ? 'on' : 'off' } );
 		const deactivateMessage = __( 'Deactivating module', 'jetpack-boost' );
 		const activateMessage = __( 'Activating module', 'jetpack-boost' );
 
@@ -93,7 +94,8 @@ const Module = ( {
 	};
 
 	useEffect( () => {
-		if ( isModuleActive ) {
+		// Skip the on-load setup for a user who may not manage the module; the server would refuse it.
+		if ( isModuleActive && canManage ) {
 			onMountEnable?.();
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -104,73 +106,70 @@ const Module = ( {
 		return null;
 	}
 
-	return (
-		<div className={ styles.module } data-testid={ `module-${ slug }` }>
-			<div className={ styles.toggle }>
-				{ toggle && (
-					<ToggleControl
-						className={ clsx( `jb-feature-toggle-${ slug }`, styles.small ) }
-						checked={ isModuleActive || isFakeActive }
-						disabled={ ! isModuleAvailable }
-						onChange={ handleToggle }
-						__nextHasNoMarginBottom={ true }
-					/>
-				) }
-			</div>
-
-			<div className={ styles.content }>
-				<h3>
-					{ title }
-					{ Jetpack_Boost.developmentFeatures.includes( slug ) && (
-						<Pill text={ __( 'Under Development', 'jetpack-boost' ) } variant="red" />
-					) }
-				</h3>
-
-				<div className={ styles.description }>{ description }</div>
-
-				{ showOfflineMessage ? offlineMessage : isModuleActive && children }
-			</div>
-		</div>
-	);
-};
-
-export default ( props: ModuleProps ) => {
-	return (
-		<ErrorBoundary
-			fallback={ error => (
-				<div>
-					<div>
-						<h3>{ props.title }</h3>
-
-						<div className={ styles[ 'failed-module-notice' ] }>
-							<Notice.Root intent="error">
-								<Notice.Title>{ __( 'Failed to load module', 'jetpack-boost' ) }</Notice.Title>
-								<Notice.Description>
-									<p>
-										{ createInterpolateElement(
-											__(
-												'We encountered an error while loading this module. Please refresh the page and try again. If the issue persists, <link>click here</link> to get help.',
-												'jetpack-boost'
-											),
-											{
-												link: (
-													<Link
-														openInNewTab
-														href={ getRedirectUrl( 'jetpack-boost-help-module-load-failed' ) }
-													/>
-												),
-											}
-										) }
-									</p>
-									<code>{ `${ error.constructor.name }: ${ error.message }` }</code>
-								</Notice.Description>
-							</Notice.Root>
-						</div>
-					</div>
-				</div>
+	const label = (
+		<>
+			{ title }
+			{ Jetpack_Boost.developmentFeatures.includes( slug ) && (
+				<Pill text={ __( 'Under Development', 'jetpack-boost' ) } variant="red" />
 			) }
+		</>
+	);
+	const extras = showOfflineMessage ? offlineMessage : isModuleActive && canManage && children;
+
+	return (
+		<ModuleRow
+			testId={ `module-${ slug }` }
+			label={ label }
+			description={ description }
+			toggle={
+				toggle
+					? {
+							className: `jb-feature-toggle-${ slug }`,
+							checked: isModuleActive || isFakeActive,
+							disabled: ! isModuleAvailable || ! canManage,
+							onChange: handleToggle,
+						}
+					: undefined
+			}
 		>
-			<Module { ...props } />
-		</ErrorBoundary>
+			{ extras }
+		</ModuleRow>
 	);
 };
+
+const FailedModuleNotice = ( { error }: { error: Error } ) => (
+	<Notice.Root intent="error">
+		<Notice.Title>{ __( 'Failed to load module', 'jetpack-boost' ) }</Notice.Title>
+		<Notice.Description>
+			<p>
+				{ createInterpolateElement(
+					__(
+						'We encountered an error while loading this module. Please refresh the page and try again. If the issue persists, <link>click here</link> to get help.',
+						'jetpack-boost'
+					),
+					{
+						link: (
+							<Link
+								openInNewTab
+								href={ getRedirectUrl( 'jetpack-boost-help-module-load-failed' ) }
+							/>
+						),
+					}
+				) }
+			</p>
+			<code>{ `${ error.constructor.name }: ${ error.message }` }</code>
+		</Notice.Description>
+	</Notice.Root>
+);
+
+const ModuleWithErrorBoundary = ( props: ModuleProps ) => (
+	<ErrorBoundary
+		fallback={ error => (
+			<ModuleRow label={ props.title } description={ <FailedModuleNotice error={ error } /> } />
+		) }
+	>
+		<Module { ...props } />
+	</ErrorBoundary>
+);
+
+export default ModuleWithErrorBoundary;

@@ -15,6 +15,7 @@
  * Load `WPCOM_Features` class.
  */
 require_once __DIR__ . '/class-wpcom-features.php';
+require_once __DIR__ . '/class-wpcom-site-purchase.php';
 
 /**
  * Internal function to retrieve the current WP.com blog ID depending on the environment.
@@ -27,9 +28,19 @@ function _wpcom_get_current_blog_id() {
 	}
 
 	/*
-	 * Atomic sites have the WP.com blog ID stored as a Jetpack option. This code deliberately
-	 * doesn't use `Jetpack_Options::get_option` so it works even when Jetpack has not been loaded.
+	 * Atomic sites have the WP.com blog ID stored as a Jetpack option. `Jetpack_Options` reads it
+	 * from the platform's external storage first, then from the `jetpack_options` row. The row
+	 * alone is not enough: after a site migration, the row comes from the source site's database
+	 * and has no `id`. get_wpcom_blog_id() in jetpack-mu-wpcom returns this value too.
 	 */
+	if ( class_exists( 'Jetpack_Options' ) ) {
+		$blog_id = (int) Jetpack_Options::get_option( 'id' );
+		if ( $blog_id > 0 ) {
+			return $blog_id;
+		}
+	}
+
+	// Read the row directly, so that this works when Jetpack is not loaded.
 	$jetpack_options = get_option( 'jetpack_options' );
 	if ( is_array( $jetpack_options ) && isset( $jetpack_options['id'] ) ) {
 		return (int) $jetpack_options['id'];
@@ -79,6 +90,22 @@ function wpcom_site_has_feature( $feature, $blog_id = 0 ) {
 	 */
 	if ( $feature === WPCOM_Features::CLASSIC_SEARCH && ( function_exists( 'wpcom_is_wporg_jp_index' ) && wpcom_is_wporg_jp_index( $blog_id ) ) ) {
 		return true;
+	}
+
+	/*
+	 * Sites carrying the 'wordads-free-access' sticker have WordAds regardless of plan.
+	 * The wpcom features list honours that sticker separately, but Jetpack gates module
+	 * activation through its plan check, which defers here, so without this the sticker
+	 * has no effect on Atomic.
+	 */
+	if ( in_array( $feature, array( WPCOM_Features::WORDADS, WPCOM_Features::WORDADS_JETPACK ), true ) ) {
+		if ( defined( 'IS_ATOMIC' ) && IS_ATOMIC && function_exists( 'wpcomsh_is_site_sticker_active' ) ) {
+			if ( wpcomsh_is_site_sticker_active( 'wordads-free-access' ) ) {
+				return true;
+			}
+		} elseif ( function_exists( 'has_blog_sticker' ) && has_blog_sticker( 'wordads-free-access', $blog_id ) ) {
+			return true;
+		}
 	}
 
 	$purchases = wpcom_get_site_purchases( $blog_id );
@@ -140,7 +167,7 @@ function wpcom_site_can_upload_videos( $blog_id = 0 ) {
  *
  * @param int $blog_id Optional. Blog ID. Defaults to current blog.
  *
- * @return array An array of product objects containing product_slug, product_id, subscribed_date, and expiry_date.
+ * @return array An array of WPCOM_Site_Purchase objects.
  */
 function wpcom_get_site_purchases( $blog_id = 0 ) {
 	if ( ! $blog_id ) {
@@ -148,6 +175,14 @@ function wpcom_get_site_purchases( $blog_id = 0 ) {
 	}
 
 	if ( defined( 'IS_ATOMIC' ) && IS_ATOMIC ) {
+		/*
+		 * The local blog ID can only mean this site. An older jetpack-mu-wpcom reads only the
+		 * `jetpack_options` row, which can lack the ID after a site migration, and then passes it.
+		 */
+		if ( get_current_blog_id() === (int) $blog_id ) {
+			$blog_id = _wpcom_get_current_blog_id();
+		}
+
 		if ( _wpcom_get_current_blog_id() !== $blog_id ) {
 			throw new Error(
 				'Atomic sites do not support looking up features for sites other than the current site.'
@@ -155,22 +190,154 @@ function wpcom_get_site_purchases( $blog_id = 0 ) {
 		}
 
 		// Atomic site (WPCOMSH) purchases are stored in Atomic Persistent Data as a JSON encoded string.
-		$persistent_data = new Atomic_Persistent_Data();
+		$persistent_data = wpcomsh_get_atomic_persistent_data();
 
 		if ( ! $persistent_data->WPCOM_PURCHASES ) { // phpcs:ignore WordPress.NamingConventions
 			return array();
 		}
 
-		$purchases = (array) json_decode( $persistent_data->WPCOM_PURCHASES ); // phpcs:ignore WordPress.NamingConventions
+		// An entry that is not an object cannot be a purchase. Skipping keeps a payload of the
+		// wrong shape a degraded answer rather than a fatal on a near-universal code path.
+		$entries = array_filter( (array) json_decode( $persistent_data->WPCOM_PURCHASES ), 'is_object' ); // phpcs:ignore WordPress.NamingConventions
+
+		$purchases = array_map(
+			static fn ( $entry ) => WPCOM_Site_Purchase::from_synced_payload( $entry, $blog_id ),
+			array_values( $entries )
+		);
 
 	} else {
 		// Allow overriding the blog ID for feature checks.
-		$blog_id = apply_filters( 'wpcom_site_has_feature_blog_id', $blog_id );
+		$purchase_blog_id = apply_filters( 'wpcom_site_has_feature_blog_id', $blog_id );
+		$rows             = _wpcom_features_get_simple_site_purchases( $purchase_blog_id );
 
-		$purchases = _wpcom_features_get_simple_site_purchases( $blog_id );
+		// Callers check whether the lookup finished using the blog ID they requested.
+		if ( empty( $rows ) && (int) $blog_id !== (int) $purchase_blog_id
+			&& apply_filters( 'wpcom_simple_skip_purchase_lookup', false, $purchase_blog_id )
+			&& ! apply_filters( 'wpcom_simple_skip_purchase_lookup', false, $blog_id ) ) {
+			_wpcom_features_skip_purchase_lookup_for_request( $blog_id );
+		}
+
+		$purchases = array_map(
+			static fn ( $row ) => WPCOM_Site_Purchase::from_store_row( $row, $purchase_blog_id ),
+			$rows
+		);
 	}
 
 	return $purchases;
+}
+
+/**
+ * Force a direct store DB query for $blog_id, return fresh purchases array.
+ *
+ * This is code that used to be in _wpcom_features_get_simple_site_purchases(), but
+ * this function allows access to the query without the lock / fallback / caching.
+ *
+ * @param int $blog_id The blog whose purchases to read.
+ * @return array
+ */
+function wpcom_features_get_simple_site_purchases_force_db( $blog_id ) {
+	global $wpdb;
+
+	// The function will return an empty array if we're running in an Atomic context.
+	if ( defined( 'IS_ATOMIC' ) && IS_ATOMIC ) {
+		if ( function_exists( '_doing_it_wrong' ) ) {
+			_doing_it_wrong(
+				__FUNCTION__,
+				'Support for this function is only available in contexts where the WordPress.com Store databases are available.',
+				false // No version.
+			);
+		}
+		return array();
+	}
+
+	if ( ! $blog_id ) {
+		$blog_id = _wpcom_get_current_blog_id();
+	}
+
+	// Get $purchases with a direct SQL query.
+	// We are intentionally NOT using the Purchases API as this code needs to be runnable
+	// in some contexts where the billing code-base is not available.
+	// See pdqkMK-18D-p2 for more discussion and context.
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	$purchases = $wpdb->get_results(
+		$wpdb->prepare(
+			"
+					SELECT
+					    product.product_slug,
+					    product.product_id,
+					    product.billing_product_id,
+					    product.product_type,
+					    subscription.subscribed_date,
+					    subscription.expiry AS 'expiry_date',
+						subscription.id AS subscription_id,
+					    subscription.auto_renew AS user_allows_auto_renew
+					FROM `$wpdb->store_subscriptions` AS subscription
+					LEFT JOIN `$wpdb->store_products` AS product ON subscription.product_id = product.product_id
+					WHERE
+						subscription.blog_id = %d
+						AND subscription.active = 1
+					ORDER BY subscription.id DESC
+					",
+			$blog_id
+		)
+	);
+
+	static $billing_product_data = array();
+
+	$billing_product_ids          = array_unique( wp_list_pluck( $purchases, 'billing_product_id' ) );
+	$billing_product_ids_to_query = array_diff( $billing_product_ids, array_keys( $billing_product_data ) );
+	if ( ! empty( $billing_product_ids_to_query ) ) {
+		// We need to query the billing_products table via a separate query.
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$billing_products = $wpdb->get_results(
+			"
+					SELECT
+						product_id,
+						product_slug
+					FROM
+						`$wpdb->billing_products`
+					WHERE
+						" . $wpdb->build_IN_condition( 'product_id', $billing_product_ids_to_query, '%d' ) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		);
+
+		foreach ( $billing_products as $billing_product ) {
+			$billing_product_data[ $billing_product->product_id ] = $billing_product->product_slug;
+		}
+	}
+
+	// Format the dates to match WPCOMSH data.
+	foreach ( $purchases as $purchase ) {
+		$purchase->billing_product_slug   = $billing_product_data[ $purchase->billing_product_id ] ?? '';
+		$purchase->subscribed_date        = wpcom_datetime_to_iso8601( $purchase->subscribed_date );
+		$purchase->expiry_date            = wpcom_datetime_to_iso8601( $purchase->expiry_date );
+		$purchase->user_allows_auto_renew = ! empty( $purchase->user_allows_auto_renew );
+		// Ensure we remove billing_product_id from the purchase data.
+		unset( $purchase->billing_product_id );
+	}
+
+	return $purchases;
+}
+
+/**
+ * Makes `wpcom_simple_skip_purchase_lookup` skip $blog_id for the rest of this request.
+ *
+ * @param int $blog_id The blog ID to skip.
+ */
+function _wpcom_features_skip_purchase_lookup_for_request( $blog_id ) {
+	$target_blog_id = (int) $blog_id;
+	add_filter(
+		'wpcom_simple_skip_purchase_lookup',
+		function ( $skip, $checked_blog_id ) use ( $target_blog_id ) {
+			if ( is_numeric( $checked_blog_id ) && (int) $checked_blog_id === $target_blog_id ) {
+				return true; // Skip purchases lookup
+			}
+			return $skip;
+		},
+		10,
+		2
+	);
 }
 
 /**
@@ -250,18 +417,7 @@ function _wpcom_features_get_simple_site_purchases( $blog_id ) {
 
 		// It's still not there, return [] as a fallback;
 		// Also let future checks for this blog for the life of this request fail
-		$target_blog_id = $blog_id;
-		add_filter(
-			'wpcom_simple_skip_purchase_lookup',
-			function ( $skip, $checked_blog_id ) use ( $target_blog_id ) {
-				if ( $checked_blog_id === $target_blog_id ) {
-					return true; // Skip purchases lookup
-				}
-				return $skip;
-			},
-			10,
-			2
-		);
+		_wpcom_features_skip_purchase_lookup_for_request( $blog_id );
 		return array();
 	}
 
@@ -269,77 +425,30 @@ function _wpcom_features_get_simple_site_purchases( $blog_id ) {
 	// request from stacking up.
 	wp_cache_set( $lock_key, true, $wp_cache_group, 30 ); // (30 second TTL)
 
-	// Get $purchases with a direct SQL query.
-	// We are intentionally NOT using the Purchases API as this code needs to be runnable
-	// in some contexts where the billing code-base is not available.
-	// See pdqkMK-18D-p2 for more discussion and context.
+	try {
+		/**
+		 * Direct DB fetch this function with no locks or caching.
+		 */
+		$purchases = wpcom_features_get_simple_site_purchases_force_db( $blog_id );
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-	$purchases = $wpdb->get_results(
-		$wpdb->prepare(
-			"
-					SELECT
-					    product.product_slug,
-					    product.product_id,
-					    product.billing_product_id,
-					    product.product_type,
-					    subscription.subscribed_date,
-					    subscription.expiry AS 'expiry_date',
-						subscription.id AS subscription_id,
-					    subscription.auto_renew AS user_allows_auto_renew
-					FROM `$wpdb->store_subscriptions` AS subscription
-					LEFT JOIN `$wpdb->store_products` AS product ON subscription.product_id = product.product_id
-					WHERE
-						subscription.blog_id = %d
-						AND subscription.active = 1
-					ORDER BY subscription.id DESC
-					",
-			$blog_id
-		)
-	);
-
-	static $billing_product_data = array();
-
-	$billing_product_ids          = array_unique( wp_list_pluck( $purchases, 'billing_product_id' ) );
-	$billing_product_ids_to_query = array_diff( $billing_product_ids, array_keys( $billing_product_data ) );
-	if ( ! empty( $billing_product_ids_to_query ) ) {
-		// We need to query the billing_products table via a separate query.
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$billing_products = $wpdb->get_results(
-			"
-					SELECT
-						product_id,
-						product_slug
-					FROM
-						`$wpdb->billing_products`
-					WHERE
-						" . $wpdb->build_IN_condition( 'product_id', $billing_product_ids_to_query, '%d' ) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		);
-
-		foreach ( $billing_products as $billing_product ) {
-			$billing_product_data[ $billing_product->product_id ] = $billing_product->product_slug;
+		// A failed store_subscriptions read returns [] with $wpdb->last_error set; don't cache it as "no purchases".
+		if ( empty( $purchases ) && ! empty( $wpdb->last_error ) ) {
+			_wpcom_features_skip_purchase_lookup_for_request( $blog_id );
+			return array();
 		}
-	}
 
-	// Format the dates to match WPCOMSH data.
-	foreach ( $purchases as $purchase ) {
-		$purchase->billing_product_slug   = $billing_product_data[ $purchase->billing_product_id ] ?? '';
-		$purchase->subscribed_date        = wpcom_datetime_to_iso8601( $purchase->subscribed_date );
-		$purchase->expiry_date            = wpcom_datetime_to_iso8601( $purchase->expiry_date );
-		$purchase->user_allows_auto_renew = ! empty( $purchase->user_allows_auto_renew );
-		// Ensure we remove billing_product_id from the purchase data.
-		unset( $purchase->billing_product_id );
+		/*
+		* Cache the $purchases for 6-8 hours. Otherwise, the cache is invalidated when a purchase is made, using:
+		* add_action( 'subscription_changed', 'clear_wp_cache_site_purchases', 10, 1 );
+		* and
+		* add_action( 'wpcom_site_purchases_cleared', 'clear_wp_cache_site_purchases', 10, 1 );
+		* Found in ./wp-content/mu-plugins/wpcom-features.php
+		*/
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rand_mt_rand
+		wp_cache_set( $wp_cache_key, $purchases, $wp_cache_group, ( 6 * HOUR_IN_SECONDS ) + mt_rand( 1, 2 * 60 * MINUTE_IN_SECONDS ) );
+	} finally {
+		wp_cache_delete( $lock_key, $wp_cache_group ); // Release the lock telling other requests we are building purchases.
 	}
-
-	/*
-	* Cache the $purchases for 6-8 hours. Otherwise, the cache is invalidated when a purchase is made, using:
-	* add_action( 'subscription_changed', 'clear_wp_cache_site_purchases', 10, 1 );
-	* Found in ./wp-content/mu-plugins/wpcom-features.php
-	*/
-	// phpcs:ignore WordPress.WP.AlternativeFunctions.rand_mt_rand
-	wp_cache_set( $wp_cache_key, $purchases, $wp_cache_group, ( 6 * HOUR_IN_SECONDS ) + mt_rand( 1, 2 * 60 * MINUTE_IN_SECONDS ) );
-	wp_cache_delete( $lock_key, $wp_cache_group ); // Release the lock telling other requests we are building purchases.
 
 	return $purchases;
 }
@@ -461,32 +570,39 @@ function wpcom_get_product_features( $product ) {
 	$cache_group = 'site_purchases';
 	$cache_found = false;
 
-	// Include sticker status in cache key only for Personal and Premium plans since they're affected by feature gating experiments.
-	$sticker_cache_suffix = '';
-	// @phan-suppress-next-line PhanRedundantCondition
-	if ( function_exists( 'has_blog_sticker' ) && $purchase ) {
-		// Use existing WPCOM_Store helper methods to check plan types
-		$is_personal_or_premium_plan = false;
-		if ( isset( $purchase->product_id ) ) {
-			$is_personal_or_premium_plan = WPCOM_Store::is_wpcom_personal_plan( $purchase->product_id ) || WPCOM_Store::is_wpcom_premium_plan( $purchase->product_id );
-		}
-
-		if ( $is_personal_or_premium_plan ) {
-			$current_blog_id = get_current_blog_id();
-			if ( has_blog_sticker( 'gating-business-q1', $current_blog_id ) ) {
-				$sticker_cache_suffix .= '_gatingbq1';
-			}
-		}
+	/*
+	Adjust the cache key to include site legacy/gating_2026 status. Applying it to all plans
+	 * and not just Personal/Premium to make it future-proof and avoid issue like
+	 * WPCOM_Store::get_wpcom_personal_plans() not returning the Personal trial plan.
+	 *
+	 * The cohort is not the only per-site input: `required_sticker` branches read stickers too, and
+	 * `site_purchases` is a global cache group. WPCOM_Features builds the whole suffix because it
+	 * owns the map that decides what varies.
+	 *
+	 * method_exists() covers the deploy window, when this file can land before the class does. The
+	 * class that lacks the method still carries the pre-2026 map, which varies only on
+	 * `gating-business-q1`, so the fallback keys on that rather than dropping the cohort from the
+	 * key entirely -- an empty suffix would let two Personal/Premium sites in different cohorts
+	 * share one entry. Drop the guard once the class change is fully deployed.
+	 */
+	$blog_id_for_gating = _wpcom_get_current_blog_id();
+	if ( method_exists( 'WPCOM_Features', 'get_site_gating_cache_suffix' ) ) {
+		$gating_cache_suffix = WPCOM_Features::get_site_gating_cache_suffix( $blog_id_for_gating );
+	} elseif ( function_exists( 'has_blog_sticker' ) && has_blog_sticker( 'gating-business-q1', $blog_id_for_gating ) ) {
+		$gating_cache_suffix = '_gatingbq1';
+	} else {
+		$gating_cache_suffix = '';
 	}
 
-	$cache_key = $purchase->product_slug . $sticker_cache_suffix . filemtime( __DIR__ . '/class-wpcom-features.php' );
+	$cache_key = $purchase->product_slug
+		. $gating_cache_suffix
+		. filemtime( __DIR__ . '/class-wpcom-features.php' );
 	$features  = wp_cache_get( $cache_key, $cache_group, false, $cache_found );
 
 	if ( false === $cache_found ) {
 		$features = array();
 
 		foreach ( WPCOM_Features::get_feature_slugs() as $feature ) {
-			// @phan-suppress-next-line PhanTypeMismatchArgumentNullable
 			if ( wpcom_purchase_has_feature( $purchase, $feature ) ) {
 				$features[] = $feature;
 			}

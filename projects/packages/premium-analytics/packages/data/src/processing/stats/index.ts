@@ -1,5 +1,4 @@
 export {
-	combineStatsNormalizedReports,
 	flattenStatsLeaves,
 	getStatsReportItems,
 	mergeStatsComparisonRows,
@@ -11,7 +10,11 @@ export type {
 	FlattenStatsLeavesOptions,
 	StatsComparisonRowContext,
 } from './utils';
-export { bucketStatsTimeSeries, getStatsChartBucketKey } from './chart-buckets';
+export {
+	bucketStatsTimeSeries,
+	getStatsChartBucketKey,
+	STATS_CHART_BUCKET_PERIODS,
+} from './chart-buckets';
 export type { StatsChartBucketPeriod } from './chart-buckets';
 export { aggregateStatsDrilldownRows } from './drilldown-rows';
 export type {
@@ -40,10 +43,10 @@ export { sanitizeStatsHighlightsResponse } from './highlights';
 export { mergeStatsLocationsComparisonRows, sanitizeStatsLocationsResponse } from './locations';
 export { mergeStatsVideoPlaysComparisonRows, sanitizeStatsVideoPlaysResponse } from './video-plays';
 export {
-	isStatsTimeSeriesPayload,
 	sanitizeStatsTimeSeriesResponse,
 	sanitizeStatsEmailTimeSeriesResponse,
 } from './time-series';
+export { toStatsBucketWindowParams, windowEndHour, type StatsBucketFilter } from './bucket-window';
 export { sanitizeStatsVisitsResponse } from './visits';
 export { sanitizeStatsInsightsResponse } from './insights';
 export { mergeStatsUtmComparisonRows, sanitizeStatsUtmResponse } from './utm';
@@ -52,24 +55,63 @@ export { compareEmailBreakdownItems, sanitizeStatsEmailBreakdownResponse } from 
 export { mergeStatsArchivesComparisonRows, sanitizeStatsArchivesResponse } from './archives';
 export { sanitizeStatsCommentFollowersResponse } from './comment-followers';
 export { sanitizeStatsFollowersResponse } from './followers';
-export { sanitizeStatsCommentsResponse } from './comments';
+export { sanitizeStatsCommentsResponse, selectStatsCommentsRows } from './comments';
 export {
 	sanitizeStatsSubscribersResponse,
 	sanitizeStatsSubscribersCountsResponse,
 } from './subscribers';
 export { sanitizeStatsStreakResponse } from './streak';
-export { sanitizeStatsTagsResponse } from './tags';
-export { mergeStatsDevicesComparisonRows, sanitizeStatsDevicesResponse } from './devices';
-export { sanitizeStatsPublicizeResponse } from './publicize';
+export { sanitizeStatsTagsResponse, selectStatsTagsItemsByType } from './tags';
 export {
-	sanitizeStatsWordAdsStatsResponse,
-	sanitizeStatsWordAdsEarningsResponse,
-	sliceWordAdsStatsReport,
-} from './wordads';
+	mergeStatsDevicesComparisonRows,
+	sanitizeStatsDevicesPeriodsResponse,
+	sanitizeStatsDevicesResponse,
+} from './devices';
+export {
+	AI_BOT_UNKNOWN,
+	AI_COMPANY_OTHER_KEY,
+	AI_COMPANY_UNKNOWN_KEY,
+	mergeStatsAiCompaniesComparisonRows,
+	sanitizeStatsAiCompaniesResponse,
+} from './ai-companies';
+export type {
+	StatsAiCompany,
+	StatsAiCompanyBot,
+	StatsAiCompanyComparison,
+	StatsAiCompanyComparisonBot,
+	StatsAiCompaniesReport,
+} from './ai-companies';
+export {
+	mergeStatsTopAiUrlsComparisonRows,
+	sanitizeStatsAiUrlRequestsResponse,
+	sanitizeStatsTopAiUrlsResponse,
+} from './top-ai-urls';
+export type {
+	StatsAiUrlRequestsReport,
+	StatsTopAiUrl,
+	StatsTopAiUrlComparison,
+	StatsTopAiUrlsReport,
+} from './top-ai-urls';
+export {
+	mergeStatsBotActivityComparisonRows,
+	sanitizeStatsBotActivityResponse,
+} from './bot-activity';
+export type {
+	StatsBotActivityBot,
+	StatsBotActivityComparisonGroup,
+	StatsBotActivityGroup,
+	StatsBotActivityReport,
+} from './bot-activity';
+export { EDGE_REQUEST_SOURCES, sanitizeStatsEdgeBotRequestsResponse } from './edge-bot-requests';
+export type {
+	EdgeRequestSource,
+	StatsEdgeBotRequestsDataPoint,
+	StatsEdgeBotRequestsReport,
+} from './edge-bot-requests';
+export { sanitizeStatsWordAdsStatsResponse, sanitizeStatsWordAdsEarningsResponse } from './wordads';
 export { sanitizeStatsSingleVideoResponse } from './single-video';
-export { sanitizeStatsSummaryResponse } from './summary';
+export { sanitizeStatsAuthorResponse } from './author';
 export type { StatsTopPostsComparisonItem, StatsTopPostsItem } from './top-posts';
-export type { StatsSummaryResponse } from './summary';
 export type {
 	StatsPostDay,
 	StatsPostMeta,
@@ -99,7 +141,11 @@ export type {
 	StatsHighlightsRawResponse,
 	StatsHighlightsResponse,
 } from './highlights';
-export type { StatsLocationsComparisonItem, StatsLocationsItem } from './locations';
+export type {
+	StatsLocationCoordinates,
+	StatsLocationsComparisonItem,
+	StatsLocationsItem,
+} from './locations';
 export type { StatsVideoPlaysComparisonItem, StatsVideoPlaysItem } from './video-plays';
 export type {
 	StatsInsightsHourlyViews,
@@ -130,17 +176,13 @@ export type {
 } from './comment-followers';
 export type { StatsDevicesComparisonItem, StatsDevicesItem } from './devices';
 export type {
-	StatsPublicizeApiResponse,
-	StatsPublicizeItem,
-	StatsPublicizeService,
-} from './publicize';
-export type {
 	StatsFollowersItem,
 	StatsFollowersRawItem,
 	StatsFollowersRawResponse,
 } from './followers';
 export type {
 	StatsCommentsAuthorItem,
+	StatsCommentsGroup,
 	StatsCommentsGroupItem,
 	StatsCommentsItem,
 	StatsCommentsPostItem,
@@ -149,6 +191,7 @@ export type {
 	StatsCommentsRawPost,
 	StatsCommentsRawResponse,
 	StatsCommentsResponse,
+	StatsCommentsRow,
 } from './comments';
 export type {
 	StatsSubscribersCounts,
@@ -165,6 +208,7 @@ export type {
 	StatsTagsRawItem,
 	StatsTagsRawResponse,
 	StatsTagsRawTag,
+	StatsTagsTermType,
 } from './tags';
 export type {
 	StatsWordAdsEarnings,
@@ -185,6 +229,7 @@ export type {
 	StatsSingleVideoPage,
 	StatsSingleVideoPost,
 	StatsSingleVideoReport,
+	StatsSingleVideoTotals,
 } from './single-video';
 export type {
 	StatsItemAction,

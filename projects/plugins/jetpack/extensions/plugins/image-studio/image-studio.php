@@ -18,9 +18,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once __DIR__ . '/../../shared/cdn-locale.php';
+// Required directly rather than relying on the plugin bootstrap: on
+// WordPress.com Simple the extension files load through wpcom's own loader
+// and load-jetpack.php never runs.
+require_once __DIR__ . '/../../../_inc/lib/class-jetpack-ai-settings.php';
 
 const FEATURE_NAME           = 'image-studio';
-const FEATURE_CLIP_META_KEY  = '_jetpack_feature_clip_id';
 const ASSET_BASE_PATH        = 'widgets.wp.com/agents-manager/';
 const ASSET_JS_URL           = 'https://' . ASSET_BASE_PATH . 'image-studio.min.js';
 const ASSET_CSS_URL          = 'https://' . ASSET_BASE_PATH . 'image-studio.css';
@@ -31,27 +34,42 @@ const ASSET_TRANSLATIONS_URL = 'https://' . ASSET_BASE_PATH . 'languages/';
 const ASSET_TRANSIENT        = 'jetpack_image_studio_asset';
 
 /**
- * Check whether Image Studio is offered on this site.
+ * Whether the environment offers Image Studio at all: the host and master
+ * gates plus the platform checks, with no per-feature toggles.
+ *
+ * @return bool
+ */
+function is_image_studio_environment_available() {
+	// The host and master switches win over every environment-based enable
+	// below: off must mean Jetpack loads nothing, even in Big Sky or CIAB.
+	if ( ! \Jetpack_AI_Settings::apply_master_gates( true ) ) {
+		return false;
+	}
+
+	if ( is_ciab_environment() || is_big_sky_enabled() ) {
+		return true;
+	}
+
+	return has_jetpack_ai_features();
+}
+
+/**
+ * Check whether Image Studio's image surfaces are offered on this site.
  *
  * This is a site-level ownership check and intentionally does not consider the
  * current user's connection (see is_current_user_connected() for that). It
  * drives the Big Sky stand-down signal and the suppression of the legacy AI
  * image extensions, so it must stay true for the whole site even when a given
- * visitor can't use the feature. Enabled in CIAB and Big Sky contexts, or when
- * the site has Jetpack AI features available.
+ * visitor can't use the feature.
  *
  * @return bool
  */
 function is_image_studio_enabled() {
-	if ( is_ciab_environment() || is_big_sky_enabled() ) {
-		return true;
-	}
-
-	if ( ! has_jetpack_ai_features() ) {
-		return false;
-	}
-
-	return true;
+	// The image editor toggle on the AI settings page wins over every
+	// environment-based enable: off must mean no Jetpack image surfaces,
+	// even when Big Sky or CIAB would otherwise turn Image Studio on.
+	return \Jetpack_AI_Settings::is_feature_enabled( 'image_editor' )
+		&& is_image_studio_environment_available();
 }
 
 /**
@@ -130,45 +148,7 @@ function has_jetpack_ai_features() {
 
 	return ( new Connection_Manager( 'jetpack' ) )->has_connected_owner()
 		&& ! ( new Status() )->is_offline_mode()
-		&& apply_filters( 'jetpack_ai_enabled', true );
-}
-
-/**
- * Check whether the video clip generation flow can run on the current site.
- *
- * Image Studio enablement is always required — video clip generation is only
- * offered on the same plans/environments that surface Image Studio itself,
- * on WPCOM and off. On WPCOM the helper also mirrors the server-side
- * `wpcom_site_can_upload_videos()` capability check so the client and server
- * agree. Off-WPCOM (self-hosted Jetpack, standalone VideoPress, dev
- * environments) that helper isn't loaded, so only the Image Studio gate
- * applies; the server is the source of truth if generation is unsupported.
- *
- * @return bool
- */
-function image_studio_can_generate_video_clips() {
-	if ( ! is_image_studio_enabled() ) {
-		return false;
-	}
-
-	if ( function_exists( 'wpcom_site_can_upload_videos' ) && ! wpcom_site_can_upload_videos() ) {
-		return false;
-	}
-
-	/**
-	 * Filter the video clip generation capability. Consulted only after the
-	 * Image Studio and `wpcom_site_can_upload_videos()` hard gates pass.
-	 *
-	 * @since 15.9
-	 *
-	 * @param bool|null $override Override value, or null to use default detection.
-	 */
-	$override = apply_filters( 'jetpack_image_studio_can_generate_video_clips', null );
-	if ( null !== $override ) {
-		return (bool) $override;
-	}
-
-	return true;
+		&& \Jetpack_AI_Settings::is_ai_enabled();
 }
 
 /**
@@ -215,51 +195,6 @@ function register_plugin() {
 	\Jetpack_Gutenberg::set_extension_available( FEATURE_NAME );
 }
 add_action( 'jetpack_register_gutenberg_extensions', __NAMESPACE__ . '\register_plugin' );
-
-/**
- * Permission check for reading or writing the feature clip meta on a given
- * post. WordPress runs `auth_callback` for both REST GET and POST against the
- * meta key, so this gate determines visibility as well as mutability.
- *
- * @param bool   $allowed   Whether the user is allowed (unused — recomputed here).
- * @param string $meta_key  Meta key being checked.
- * @param int    $object_id Post ID.
- * @return bool
- */
-function feature_clip_meta_auth_callback( $allowed, $meta_key, $object_id ) {
-	unset( $allowed, $meta_key );
-	return current_user_can( 'edit_post', (int) $object_id );
-}
-
-/**
- * Register the post meta that links a generated video clip to a post.
- *
- * Stored as the attachment ID; the URL is resolved client-side via the
- * Media Library so deletes/replacements stay consistent. Registered for
- * `post` only — pages can be added later if there's a use case.
- *
- * @return void
- */
-function register_feature_clip_post_meta() {
-	if ( ! is_image_studio_enabled() ) {
-		return;
-	}
-
-	register_post_meta(
-		'post',
-		FEATURE_CLIP_META_KEY,
-		array(
-			'type'              => 'integer',
-			'description'       => 'Attachment ID of the generated video clip designated as this post\'s feature clip.',
-			'single'            => true,
-			'default'           => 0,
-			'show_in_rest'      => true,
-			'sanitize_callback' => 'absint',
-			'auth_callback'     => __NAMESPACE__ . '\feature_clip_meta_auth_callback',
-		)
-	);
-}
-add_action( 'init', __NAMESPACE__ . '\register_feature_clip_post_meta' );
 
 /**
  * Fetch and cache the remote asset manifest.
@@ -381,14 +316,17 @@ function get_tracking_site_type() {
  * @return bool True when the current visitor is an Automattician.
  */
 function is_tracking_automattician() {
-	if ( function_exists( 'wpcom_is_proxied_request' )
-		&& \wpcom_is_proxied_request()
-		&& function_exists( 'is_automattician' )
-	) {
-		return (bool) \is_automattician();
+	$visitor = new Visitor();
+
+	// Another plugin can supply an older copy of jetpack-status through its own
+	// autoloader, where this method does not exist yet.
+	if ( ! method_exists( $visitor, 'is_tracking_automattician' ) ) {
+		return ( function_exists( 'is_automattician' ) && \is_automattician() )
+			|| ( function_exists( 'wpcom_is_proxied_request' ) && \wpcom_is_proxied_request() )
+			|| ( defined( 'AT_PROXIED_REQUEST' ) && AT_PROXIED_REQUEST );
 	}
 
-	return ( new Visitor() )->is_automattician_feature_flags_only();
+	return $visitor->is_tracking_automattician();
 }
 
 /**
@@ -434,13 +372,12 @@ function do_enqueue_assets() {
 	);
 
 	$image_studio_data = array(
-		'enabled'               => true,
-		'version'               => '1.0',
-		'blogId'                => get_tracking_blog_id(),
-		'siteType'              => get_tracking_site_type(),
-		'isA11n'                => is_tracking_automattician(),
-		'isDevMode'             => jetpack_is_internal_testing_environment(),
-		'canGenerateVideoClips' => image_studio_can_generate_video_clips(),
+		'enabled'   => true,
+		'version'   => '1.0',
+		'blogId'    => get_tracking_blog_id(),
+		'siteType'  => get_tracking_site_type(),
+		'isA11n'    => is_tracking_automattician(),
+		'isDevMode' => jetpack_is_internal_testing_environment(),
 	);
 
 	wp_add_inline_script(
@@ -583,3 +520,15 @@ function disable_jetpack_ai_image_extensions() {
 }
 // Priority 99 ensures this runs after all AI extensions are registered at default priority.
 add_action( 'jetpack_register_gutenberg_extensions', __NAMESPACE__ . '\disable_jetpack_ai_image_extensions', 99 );
+
+/**
+ * Check whether the video clip generation flow can run on the current site.
+ *
+ * @deprecated 16.5.1 Video clip generation was removed.
+ *
+ * @return bool Always false.
+ */
+function image_studio_can_generate_video_clips() {
+	_deprecated_function( __FUNCTION__, 'jetpack-16.5.1' );
+	return false;
+}

@@ -297,7 +297,7 @@ The response is huge. Try it on your browser's console for discovery. Here's a c
 ```json
 {
 	"protect": {
-	        "name": "Protect",
+	        "name": "Login protection",
 		"description": "Block suspicious-looking sign in activity",
 		"sort": 1,
 		"recommendation_order": 4,
@@ -487,6 +487,8 @@ Operations related to information about the site.
 
 Get current site data.
 The string value in `data` is a stringified JSON object with data coming from the WordPress.com API about the site.
+
+Registered by the `automattic/jetpack-connection` package, so any plugin bundling that package serves this route.
 
 **Example response**
 

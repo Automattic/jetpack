@@ -1,5 +1,7 @@
 <?php
 
+use PHPUnit\Framework\Attributes\DataProvider;
+
 require __DIR__ . '/../../../../modules/related-posts.php';
 
 class Jetpack_RelatedPosts_Test extends WP_UnitTestCase {
@@ -265,5 +267,241 @@ class Jetpack_RelatedPosts_Test extends WP_UnitTestCase {
 		);
 
 		$this->assertEquals( $empty_options, Jetpack_RelatedPosts::init()->parse_options( $options ) );
+	}
+
+	private const GATED_BODY = 'Secret paragraph that paying subscribers alone are supposed to read. It runs well past the fifty word trim so the leak is visible in the excerpt: alpha bravo charlie delta echo foxtrot golf hotel india juliett kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu one two three four five six seven eight nine ten.';
+
+	/**
+	 * Creates a post and gives it a Newsletter access level.
+	 *
+	 * @param array  $args   Arguments for the post factory.
+	 * @param string $access Newsletter access level, or '' to leave the post ungated.
+	 * @return int Post ID.
+	 */
+	private function create_post( array $args = array(), $access = 'subscribers' ) {
+		$post_id = self::factory()->post->create(
+			array_merge(
+				array(
+					'post_title'   => 'A gated post',
+					'post_content' => self::GATED_BODY,
+					'post_excerpt' => '',
+				),
+				$args
+			)
+		);
+
+		if ( '' !== $access ) {
+			update_post_meta( $post_id, '_jetpack_newsletter_access', $access );
+		}
+
+		return $post_id;
+	}
+
+	public function test_gated_post_excerpt_is_not_built_from_the_body() {
+		$data = Jetpack_RelatedPosts::init()->get_related_post_data_for_post( $this->create_post(), 0, 0 );
+
+		$this->assertSame( '', $data['excerpt'] );
+	}
+
+	public function test_ungated_post_excerpt_is_still_built_from_the_body() {
+		$data = Jetpack_RelatedPosts::init()->get_related_post_data_for_post( $this->create_post( array(), '' ), 0, 0 );
+
+		$this->assertStringContainsString( 'Secret paragraph', $data['excerpt'] );
+	}
+
+	public function test_gated_post_keeps_its_manual_excerpt() {
+		$post_id = $this->create_post( array( 'post_excerpt' => 'A summary the author chose to publish.' ) );
+
+		$data = Jetpack_RelatedPosts::init()->get_related_post_data_for_post( $post_id, 0, 0 );
+
+		$this->assertSame( 'A summary the author chose to publish.', $data['excerpt'] );
+	}
+
+	/**
+	 * Escaped text in an excerpt is decoded without turning into tags.
+	 *
+	 * @dataProvider provide_escaped_excerpts
+	 * @param string $stored   The excerpt as stored.
+	 * @param string $expected The excerpt Related Posts returns.
+	 */
+	#[DataProvider( 'provide_escaped_excerpts' )]
+	public function test_escaped_markup_in_the_excerpt_is_not_decoded_into_tags( $stored, $expected ) {
+		$post_id = $this->create_post( array( 'post_excerpt' => $stored ), '' );
+
+		$data = Jetpack_RelatedPosts::init()->get_related_post_data_for_post( $post_id, 0, 0 );
+
+		$this->assertSame( $expected, $data['excerpt'] );
+	}
+
+	/**
+	 * Data provider for test_escaped_markup_in_the_excerpt_is_not_decoded_into_tags.
+	 *
+	 * @return array
+	 */
+	public static function provide_escaped_excerpts() {
+		return array(
+			'img tag'                  => array( '&lt;img src=x onerror=alert(1)&gt; Tom &amp; Jerry, a &lt; b', 'Tom & Jerry, a < b' ),
+			'tag rebuilt by stripping' => array( '&lt;&lt;b&gt;img src=x onerror=alert(1)&gt;Text', 'img src=x onerror=alert(1)>Text' ),
+			'less-than before a digit' => array( 'If x &lt;10 then y.', 'If x <10 then y.' ),
+			'heart'                    => array( 'I &lt;3 cats &gt; dogs', 'I <3 cats > dogs' ),
+			'less-than-or-equal'       => array( 'x &lt;= y', 'x <= y' ),
+		);
+	}
+
+	public function test_gated_post_title_does_not_fall_back_to_the_body() {
+		$post_id = $this->create_post( array( 'post_title' => '' ) );
+
+		$data = Jetpack_RelatedPosts::init()->get_related_post_data_for_post( $post_id, 0, 0 );
+
+		$this->assertSame( 'Untitled Post', $data['title'] );
+	}
+
+	public function test_untitled_ungated_post_title_still_falls_back_to_the_body() {
+		$post_id = $this->create_post( array( 'post_title' => '' ), '' );
+
+		$data = Jetpack_RelatedPosts::init()->get_related_post_data_for_post( $post_id, 0, 0 );
+
+		$this->assertStringContainsString( 'Secret', $data['title'] );
+	}
+
+	public function test_gated_post_image_is_not_taken_from_the_body() {
+		$post_id = $this->create_post(
+			array( 'post_content' => '<img src="https://example.org/in-the-body.jpg" width="800" height="600" alt="In the body" />' )
+		);
+
+		$data = Jetpack_RelatedPosts::init()->get_related_post_data_for_post( $post_id, 0, 0 );
+
+		$this->assertSame( '', $data['img']['src'] );
+		$this->assertSame( '', $data['img']['alt_text'] );
+	}
+
+	public function test_ungated_post_image_is_still_taken_from_the_body() {
+		$post_id = $this->create_post(
+			array( 'post_content' => '<img src="https://example.org/in-the-body.jpg" width="800" height="600" alt="In the body" />' ),
+			''
+		);
+
+		$data = Jetpack_RelatedPosts::init()->get_related_post_data_for_post( $post_id, 0, 0 );
+
+		$this->assertStringContainsString( 'in-the-body.jpg', $data['img']['src'] );
+	}
+
+	/**
+	 * Bodies of the requests sent to the WordPress.com related posts API.
+	 *
+	 * @var array[]
+	 */
+	private $api_requests = array();
+
+	/**
+	 * Answers related posts API requests with the given posts, in order, and records each request body.
+	 *
+	 * @param int[] $hits Post IDs the API returns.
+	 */
+	private function stub_related_posts_api( array $hits ) {
+		remove_filter( 'jetpack_relatedposts_filter_options', '__return_null' );
+
+		add_filter(
+			'pre_http_request',
+			function ( $pre, $args ) use ( $hits ) {
+				$this->api_requests[] = $args['body'];
+				$found                = array();
+				foreach ( array_slice( $hits, 0, $args['body']['size'] ) as $hit ) {
+					$found[] = array( 'fields' => array( 'post_id' => $hit ) );
+				}
+
+				return array(
+					'headers'  => array(),
+					'body'     => wp_json_encode( array( 'hits' => $found ), JSON_UNESCAPED_SLASHES ),
+					'response' => array(
+						'code'    => 200,
+						'message' => 'OK',
+					),
+					'cookies'  => array(),
+					'filename' => null,
+				);
+			},
+			10,
+			2
+		);
+	}
+
+	public function test_origin_post_is_dropped_after_one_cached_lookup() {
+		$post_id = self::factory()->post->create();
+		$hits    = self::factory()->post->create_many( 4 );
+		$this->stub_related_posts_api( $hits );
+
+		$related_posts = Jetpack_RelatedPosts::init();
+		$first         = $related_posts->get_for_post_id( $post_id, array( 'origin_post_id' => $hits[1] ) );
+		$second        = $related_posts->get_for_post_id( $post_id, array( 'origin_post_id' => 987654 ) );
+
+		$this->assertCount( 1, $this->api_requests, 'A different origin should reuse the cached lookup.' );
+		$this->assertSame( 4, $this->api_requests[0]['size'] );
+		$this->assertSame( array( $hits[0], $hits[2], $hits[3] ), wp_list_pluck( $first, 'id' ) );
+		$this->assertSame( array( 0, 1, 2 ), array_column( wp_list_pluck( $first, 'url_meta' ), 'position' ) );
+		$this->assertSame( array_slice( $hits, 0, 3 ), wp_list_pluck( $second, 'id' ) );
+	}
+
+	public function test_hits_filter_gets_the_configured_count_without_the_origin() {
+		$post_id = self::factory()->post->create();
+		$hits    = self::factory()->post->create_many( 4 );
+		$this->stub_related_posts_api( $hits );
+		add_filter(
+			'jetpack_relatedposts_filter_hits',
+			static function ( $found ) {
+				return array_slice( $found, 0, 3 );
+			}
+		);
+
+		$related = Jetpack_RelatedPosts::init()->get_for_post_id( $post_id, array( 'origin_post_id' => $hits[0] ) );
+
+		$this->assertSame( array( $hits[1], $hits[2], $hits[3] ), wp_list_pluck( $related, 'id' ) );
+	}
+
+	public function test_lookup_inside_a_hits_filter_keeps_its_usual_results() {
+		$post_id       = self::factory()->post->create();
+		$other_post_id = self::factory()->post->create();
+		$hits          = self::factory()->post->create_many( 4 );
+		$this->stub_related_posts_api( $hits );
+		$related_posts = Jetpack_RelatedPosts::init();
+		$inner         = array();
+		$nested        = false;
+		add_filter(
+			'jetpack_relatedposts_filter_hits',
+			static function ( $found ) use ( $related_posts, $other_post_id, &$inner, &$nested ) {
+				if ( ! $nested ) {
+					$nested = true;
+					$inner  = $related_posts->get_for_post_id( $other_post_id, array() );
+				}
+				return $found;
+			}
+		);
+
+		$outer = $related_posts->get_for_post_id( $post_id, array( 'origin_post_id' => $hits[0] ) );
+
+		$this->assertSame( array( $hits[1], $hits[2], $hits[3] ), wp_list_pluck( $outer, 'id' ) );
+		$this->assertSame( array( $hits[0], $hits[1], $hits[2] ), wp_list_pluck( $inner, 'id' ) );
+	}
+
+	public function test_block_drops_the_origin_post_from_the_url() {
+		add_filter( 'jetpack_is_frontend', '__return_true' );
+		$hits            = self::factory()->post->create_many( 4 );
+		$GLOBALS['post'] = get_post( self::factory()->post->create() );
+		$this->stub_related_posts_api( $hits );
+
+		$_GET['relatedposts_origin'] = (string) $hits[0];
+		$output                      = Jetpack_RelatedPosts::init()->render_block(
+			array(
+				'isServerRendered'  => true,
+				'displayThumbnails' => false,
+				'displayDate'       => false,
+			),
+			''
+		);
+		unset( $_GET['relatedposts_origin'] );
+
+		$this->assertSame( 4, $this->api_requests[0]['size'] );
+		$this->assertStringNotContainsString( 'href="' . esc_url( get_permalink( $hits[0] ) ) . '"', $output );
+		$this->assertStringContainsString( 'href="' . esc_url( get_permalink( $hits[3] ) ) . '"', $output );
 	}
 }

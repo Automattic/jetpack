@@ -52,6 +52,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 						'type'        => 'integer',
 						'required'    => true,
 					),
+					'guid'            => array(
+						'description' => __( 'The VideoPress GUID the attachment must have. The update is rejected when it does not match.', 'jetpack-videopress-pkg' ),
+						'type'        => 'string',
+					),
 					'title'           => array(
 						'description'       => __( 'The title of the video.', 'jetpack-videopress-pkg' ),
 						'type'              => 'string',
@@ -92,8 +96,18 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 				),
 				'methods'             => WP_REST_Server::EDITABLE,
 				'callback'            => array( $this, 'videopress_block_update_meta' ),
-				'permission_callback' => function () {
-					return Data::can_perform_action() && current_user_can( 'edit_posts' );
+				'permission_callback' => function ( $request ) {
+					if ( ! Data::can_perform_action() ) {
+						return false;
+					}
+					// Authorize against the specific attachment the request targets,
+					// not just the generic edit_posts capability. `id` is read from
+					// the JSON body to match videopress_block_update_meta(), so a
+					// Contributor cannot modify (or, via a privacy downgrade, expose)
+					// another user's video.
+					$params  = $request->get_json_params();
+					$post_id = isset( $params['id'] ) ? (int) $params['id'] : 0;
+					return current_user_can( 'edit_post', $post_id );
 				},
 			)
 		);
@@ -113,8 +127,19 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'videopress_block_get_poster' ),
-					'permission_callback' => function () {
-						return current_user_can( 'read' );
+					'permission_callback' => function ( $request ) {
+						// Reading a poster/frame exposes video content, so require the
+						// same per-video view authorization as playback in addition to
+						// `read`. This closes a Subscriber+ read of any private video's
+						// poster/frame by guid.
+						//
+						// `read` is kept because is_current_user_authed_for_video() has
+						// no logged-out bail and returns true for an effectively public
+						// video, so dropping it would make this route reachable
+						// anonymously -- an unauthenticated amplifier for the two
+						// outbound WordPress.com requests the handler makes.
+						return current_user_can( 'read' )
+							&& Access_Control::instance()->is_current_user_authed_for_video( $request->get_param( 'video_guid' ), 0 );
 					},
 				),
 				array(
@@ -134,8 +159,29 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 					),
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => array( $this, 'videopress_block_update_poster' ),
-					'permission_callback' => function () {
-						return Data::can_perform_action() && current_user_can( 'upload_files' );
+					'permission_callback' => function ( $request ) {
+						// Authorize the poster write against the specific video rather
+						// than the site-wide upload_files capability alone, so an author
+						// cannot overwrite the poster of another user's video by guid.
+						//
+						// upload_files is kept as a floor: for an attachment
+						// (post_status 'inherit') core maps edit_post to edit_posts for
+						// the post author, which a Contributor has and which does not
+						// imply the media rights this route needs.
+						if ( ! Data::can_perform_action() || ! current_user_can( 'upload_files' ) ) {
+							return false;
+						}
+
+						$attachment_id = self::get_video_attachment_id( $request->get_param( 'video_guid' ) );
+						if ( ! $attachment_id ) {
+							return new WP_Error(
+								'videopress_attachment_not_found',
+								__( 'This video could not be found in the Media Library. Restore it from the trash, if available, and try again.', 'jetpack-videopress-pkg' ),
+								array( 'status' => 403 )
+							);
+						}
+
+						return current_user_can( 'edit_post', $attachment_id );
 					},
 				),
 			)
@@ -187,10 +233,20 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 			$this->rest_base . '/playback-jwt/(?P<video_guid>[A-Za-z0-9]{8})',
 			array(
 				'args'                => array(
-					'video_guid' => array(
+					'video_guid'           => array(
 						'description' => __( 'The VideoPress GUID.', 'jetpack-videopress-pkg' ),
 						'type'        => 'string',
 						'required'    => true,
+					),
+					'post_id'              => array(
+						'description' => __( 'The post the video is embedded in, used to authorize access.', 'jetpack-videopress-pkg' ),
+						'type'        => 'integer',
+						'required'    => false,
+					),
+					'subscription_plan_id' => array(
+						'description' => __( 'The subscription plan the premium-content block gating the video uses.', 'jetpack-videopress-pkg' ),
+						'type'        => 'integer',
+						'required'    => false,
 					),
 				),
 				'methods'             => \WP_REST_Server::EDITABLE,
@@ -231,6 +287,22 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 							'description' => __( 'If auto-generated subtitles should be skipped for new videos', 'jetpack-videopress-pkg' ),
 							'type'        => 'boolean',
 						),
+						'videopress_player_preload_disabled' => array(
+							'description' => __( 'If embedded players should wait for playback before preloading video data', 'jetpack-videopress-pkg' ),
+							'type'        => 'boolean',
+						),
+						'videopress_inline_player_enabled' => array(
+							'description' => __( 'If videos should render an inline player from one shared script instead of one frame per video', 'jetpack-videopress-pkg' ),
+							'type'        => 'boolean',
+						),
+						'videopress_download_disabled'     => array(
+							'description' => __( 'If downloads should be turned off for every video, overriding each video’s own setting', 'jetpack-videopress-pkg' ),
+							'type'        => 'boolean',
+						),
+						'videopress_share_menu_disabled'   => array(
+							'description' => __( 'If the share menu should be hidden on every video, overriding each video’s own setting', 'jetpack-videopress-pkg' ),
+							'type'        => 'boolean',
+						),
 					),
 				),
 			)
@@ -254,11 +326,24 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 						'type'        => 'integer',
 						'required'    => true,
 					),
+					'source'        => array(
+						'description' => __( 'The entry surface that initiated this promotion.', 'jetpack-videopress-pkg' ),
+						'type'        => 'string',
+						'enum'        => array( 'dashboard_promote', 'block_editor' ),
+					),
 				),
 				'methods'             => WP_REST_Server::EDITABLE,
 				'callback'            => array( $this, 'videopress_promote_attachment' ),
-				'permission_callback' => function () {
-					return Data::can_perform_action() && current_user_can( 'upload_files' );
+				'permission_callback' => function ( $request ) {
+					// videopress/v1/upload (the self-hosted equivalent) never reaches
+					// the REST dispatcher on WordPress.com Simple; promotion is the
+					// Simple path and acts on a caller-supplied attachment id, so in
+					// addition to upload_files it needs the same per-object check to
+					// avoid a cross-user IDOR.
+					if ( ! Data::can_perform_action() || ! current_user_can( 'upload_files' ) ) {
+						return false;
+					}
+					return current_user_can( 'edit_post', (int) $request->get_param( 'attachment_id' ) );
 				},
 			)
 		);
@@ -281,7 +366,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 	 * Updates the VideoPress site settings.
 	 *
 	 * Mirrors `VideoPress_Rest_Api_V1_Settings::update_settings()`, except
-	 * on WPCOM only `videopress_auto_subtitles_disabled` is honored:
+	 * on WPCOM `videopress_videos_private_for_site` is not honored:
 	 * `videopress_private_enabled_for_site` is a dead option on Simple,
 	 * where the site-default privacy derives from the site's own privacy
 	 * setting. When a caller supplies that param on WPCOM it is not
@@ -294,6 +379,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 	public function videopress_update_settings( $request ) {
 		$private_for_site        = $request->get_param( 'videopress_videos_private_for_site' );
 		$auto_subtitles_disabled = $request->get_param( 'videopress_auto_subtitles_disabled' );
+		$player_preload_disabled = $request->get_param( 'videopress_player_preload_disabled' );
+		$inline_player_enabled   = $request->get_param( 'videopress_inline_player_enabled' );
+		$download_disabled       = $request->get_param( 'videopress_download_disabled' );
+		$share_menu_disabled     = $request->get_param( 'videopress_share_menu_disabled' );
 
 		$ignored = array();
 
@@ -314,6 +403,22 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 
 		if ( null !== $auto_subtitles_disabled ) {
 			update_option( 'videopress_auto_subtitles_disabled', $auto_subtitles_disabled );
+		}
+
+		if ( null !== $player_preload_disabled ) {
+			update_option( 'videopress_player_preload_disabled', $player_preload_disabled );
+		}
+
+		if ( null !== $inline_player_enabled ) {
+			update_option( 'videopress_inline_player_enabled', $inline_player_enabled );
+		}
+
+		if ( null !== $download_disabled ) {
+			update_option( 'videopress_download_disabled', $download_disabled );
+		}
+
+		if ( null !== $share_menu_disabled ) {
+			update_option( 'videopress_share_menu_disabled', $share_menu_disabled );
 		}
 
 		$response = array(
@@ -463,6 +568,19 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 			);
 		}
 
+		// A competing promotion may have finished between the first lookup and acquiring the lock.
+		$info = $this->promote_video_info( $blog_id, $attachment_id );
+		if ( $info && ! empty( $info->guid ) ) {
+			wp_cache_delete( $promote_lock, 'video-info' );
+			return rest_ensure_response(
+				array(
+					'guid'               => $info->guid,
+					'media_id'           => $attachment_id,
+					'already_videopress' => true,
+				)
+			);
+		}
+
 		/*
 		 * Creates the videos-table row (video_create_info()) and enqueues
 		 * the async transcode job. The fresh-upload path sleep(3)s before
@@ -486,6 +604,17 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 				array( 'status' => 500 )
 			);
 		}
+
+		/**
+		 * Fires after a new in-process VideoPress registration is verified, before processing completes.
+		 *
+		 * @since 0.62.0
+		 *
+		 * @param object      $info    Canonical video registration.
+		 * @param int         $blog_id Site where the attachment was promoted.
+		 * @param string|null $source  Client-reported entry surface, or null when omitted.
+		 */
+		do_action( 'jetpack_videopress_attachment_promoted', $info, $blog_id, $request->get_param( 'source' ) );
 
 		return rest_ensure_response(
 			array(
@@ -672,6 +801,39 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 	}
 
 	/**
+	 * Resolve a VideoPress guid to its local attachment id on the current site.
+	 *
+	 * Returns 0 when the GUID does not belong to the current site.
+	 *
+	 * @internal
+	 *
+	 * @param string $video_guid The VideoPress GUID.
+	 * @return int The attachment/post id, or 0 if it cannot be resolved.
+	 */
+	public static function get_video_attachment_id( $video_guid ) {
+		if ( empty( $video_guid ) ) {
+			return 0;
+		}
+
+		if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
+			$video_info = video_get_info_by_guid( $video_guid );
+			if ( empty( $video_info ) || (int) $video_info->blog_id !== get_current_blog_id() ) {
+				return 0;
+			}
+			return (int) $video_info->post_id;
+		}
+
+		// utility-functions.php is not loaded in every configuration, so fail
+		// closed rather than fatal if the resolver is unavailable.
+		if ( ! function_exists( 'videopress_get_post_by_guid' ) ) {
+			return 0;
+		}
+
+		$attachment = videopress_get_post_by_guid( $video_guid );
+		return $attachment ? (int) $attachment->ID : 0;
+	}
+
+	/**
 	 * Update the a poster image via the WPCOM REST API.
 	 *
 	 * @param WP_REST_Request $request The request object.
@@ -690,6 +852,8 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 					'content-type'  => 'application/json',
 					'Authorization' => 'X_UPLOAD_TOKEN token="' . $token . '" blog_id="' . $blog_id . '"',
 				),
+				// The WordPress.com poster update fetches and processes the image, which routinely exceeds WordPress's 5-second default timeout.
+				'timeout' => 30,
 			);
 
 			return $this->wpcom_poster_request(
@@ -711,6 +875,13 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 	public function videopress_block_get_poster( $request ) {
 		$video_guid = $request->get_param( 'video_guid' );
 		$jwt        = VideoPressToken::videopress_playback_jwt( $video_guid );
+
+		// videopress_playback_jwt() returns rather than throws on a transport
+		// failure or a missing blog token, so surface the error instead of
+		// interpolating a WP_Error into the query string below (a fatal on PHP 8).
+		if ( is_wp_error( $jwt ) ) {
+			return rest_ensure_response( $jwt );
+		}
 
 		$args = array(
 			'method' => 'GET',
@@ -802,9 +973,24 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 
 		try {
 			$video_guid = $request->get_param( 'video_guid' );
-			$token      = VideoPressToken::videopress_playback_jwt( $video_guid );
-			$status     = 200;
-			$data       = array(
+
+			// Authorize the caller for this specific video before minting a token.
+			// The route only requires `read`, so without this a subscriber could
+			// obtain a playback token for any guid on the site (private or
+			// paywalled) by calling this endpoint directly, bypassing the
+			// front-end player's per-video access check. post_id/subscription_plan_id
+			// carry the embedding context the same way the AJAX player does.
+			$embedded_post_id = (int) $request->get_param( 'post_id' );
+			$selected_plan_id = (int) $request->get_param( 'subscription_plan_id' );
+			if ( ! Access_Control::instance()->is_current_user_authed_for_video( $video_guid, $embedded_post_id, $selected_plan_id ) ) {
+				return rest_ensure_response(
+					new WP_Error( 'unauthorized', __( 'You cannot view this video.', 'jetpack-videopress-pkg' ), array( 'status' => 403 ) )
+				);
+			}
+
+			$token  = VideoPressToken::videopress_playback_jwt( $video_guid );
+			$status = 200;
+			$data   = array(
 				'playback_token' => $token,
 			);
 		} catch ( \Exception $e ) {
@@ -828,10 +1014,23 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 	 */
 	public function videopress_block_update_meta( $request ) {
 		$json_params = $request->get_json_params();
-		$post_id     = $json_params['id'];
+		$post_id     = $json_params['id'] ?? null;
+
+		// The site setting overrides every video, so drop attempts to turn sharing on and keep the stored value.
+		if ( ! empty( $json_params['display_embed'] ) && Data::get_videopress_share_menu_disabled() ) {
+			unset( $json_params['display_embed'] );
+		}
+
+		// Likewise, the download setting overrides every video: drop attempts to allow downloads and keep the stored value.
+		if ( ! empty( $json_params['allow_download'] ) && Data::get_videopress_download_disabled() ) {
+			unset( $json_params['allow_download'] );
+		}
 
 		if ( ! defined( 'IS_WPCOM' ) || ! IS_WPCOM ) {
 			$guid = get_post_meta( $post_id, 'videopress_guid', true );
+			if ( $guid && ! Utils::attachment_has_guid( $post_id, $guid ) ) {
+				$guid = '';
+			}
 		} else {
 			$blog_id = get_current_blog_id();
 			$info    = video_get_info_by_blogpostid( $blog_id, $post_id );
@@ -844,6 +1043,15 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 					'error',
 					__( 'This attachment cannot be updated yet.', 'jetpack-videopress-pkg' )
 				)
+			);
+		}
+
+		// Callers that only know the id (dashboard, uploader) send no guid.
+		if ( isset( $json_params['guid'] ) && $json_params['guid'] !== $guid ) {
+			return new WP_Error(
+				'videopress_guid_mismatch',
+				__( 'The video does not match this attachment.', 'jetpack-videopress-pkg' ),
+				array( 'status' => 400 )
 			);
 		}
 
@@ -928,7 +1136,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 					$should_update_meta                  = true;
 				}
 
-				if ( isset( $json_params['rating'] ) && isset( $meta['videopress']['rating'] ) && videopress_is_valid_video_rating( $json_params['rating'] ) ) {
+				if ( isset( $json_params['rating'] ) && videopress_is_valid_video_rating( $json_params['rating'] ) ) {
 					$meta['videopress']['rating'] = $json_params['rating'];
 					$should_update_meta           = true;
 
@@ -987,12 +1195,25 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 					'data'    => 200,
 				)
 			);
-		} else {
+		} elseif ( is_object( $response_body ) && ! empty( $response_body->code ) && is_string( $response_body->code ) ) {
+			// WP_REST_Server reads the status only from an array; wpcom sends `{ status }` or a bare status code.
+			$error_data = $response_body->data ?? null;
+			if ( is_object( $error_data ) ) {
+				$error_data = (array) $error_data;
+			} elseif ( is_int( $error_data ) ) {
+				$error_data = array( 'status' => $error_data );
+			}
 			return rest_ensure_response(
-				new WP_Error(
-					$response_body->code,
-					$response_body->message,
-					$response_body->data
+				new WP_Error( $response_body->code, $response_body->message ?? '', $error_data )
+			);
+		} else {
+			// An HTML or empty body would otherwise build a WP_Error with no code.
+			return new WP_Error(
+				'videopress_meta_update_failed',
+				__( 'WordPress.com did not confirm the video update.', 'jetpack-videopress-pkg' ),
+				array(
+					'status'          => 502,
+					'upstream_status' => wp_remote_retrieve_response_code( $result ),
 				)
 			);
 		}

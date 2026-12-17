@@ -1,7 +1,10 @@
 import '@testing-library/jest-dom';
 import { jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react';
+import { dispatch } from '@wordpress/data';
+import { SEEDED_SETTINGS } from '../../../data/test/fixtures/store-fixtures';
 import type { OverviewResponse } from '../../../data/overview-types';
+import type { ReactNode } from 'react';
 
 // `--experimental-vm-modules` (true ESM): mock with `jest.unstable_mockModule`
 // and import the component under test dynamically after the mocks are registered.
@@ -13,37 +16,11 @@ jest.unstable_mockModule( '../../../data/get-overview', () => ( {
 
 jest.unstable_mockModule( '@wordpress/route', () => ( {
 	useNavigate: () => jest.fn(),
-} ) );
-
-// The off-ramp's only non-presentational dependency; stubbed so the Overview can
-// render without the module-toggle REST plumbing (matches the sibling
-// `disable-seo-tools` test).
-jest.unstable_mockModule( '../../../data/use-seo-tools-toggle', () => ( {
-	default: () => ( { isToggling: false, setActive: jest.fn() } ),
+	Link: ( { children }: { children?: ReactNode } ) => <a href="#">{ children }</a>,
 } ) );
 
 const { default: OverviewScreen } = await import( '../index' );
-
-const OFF_RAMP_TEXT = 'Using a different SEO solution?';
-
-/**
- * Flip the dashboard into WordPress.com Simple mode by seeding the
- * `JetpackScriptData` global that `isSimpleSite()` reads. Mirrors VideoPress's
- * `setSimpleSite()` test util — seeding the real global rather than mocking the
- * module keeps `isSimpleSite()` itself in the code path under test.
- */
-const setSimpleSite = () => {
-	( window as unknown as { JetpackScriptData?: unknown } ).JetpackScriptData = {
-		site: { host: 'wpcom' },
-	};
-};
-
-/**
- * Remove the script-data global so the test runs in self-hosted mode.
- */
-const unsetSimpleSite = () => {
-	delete ( window as unknown as { JetpackScriptData?: unknown } ).JetpackScriptData;
-};
+const { settingsStore } = await import( '../../../data/settings-store' );
 
 /**
  * Build an Overview payload with SEO tools active.
@@ -53,6 +30,7 @@ const unsetSimpleSite = () => {
 const buildOverview = (): OverviewResponse => ( {
 	site_visibility: {
 		search_engines_visible: true,
+		site_is_private: false,
 		sitemap_active: true,
 		seo_tools_active: true,
 	},
@@ -70,41 +48,29 @@ const buildOverview = (): OverviewResponse => ( {
 		with_description: 5,
 		with_search_visible: 5,
 	},
-	plan: {
-		seo_enabled_for_site: true,
-	},
+	verification_switchable: true,
 } );
 
-describe( 'OverviewScreen — disable-SEO off-ramp', () => {
+describe( 'OverviewScreen', () => {
 	beforeEach( () => {
 		jest.clearAllMocks();
 		getOverview.mockReturnValue( buildOverview() );
 	} );
 
-	afterEach( () => {
-		unsetSimpleSite();
-	} );
-
-	it( 'renders the off-ramp when the site is not WordPress.com Simple', () => {
-		render( <OverviewScreen /> );
-
-		expect( screen.getByText( OFF_RAMP_TEXT ) ).toBeInTheDocument();
-	} );
-
-	it( 'hides the off-ramp on WordPress.com Simple, where SEO tools cannot be disabled', () => {
-		setSimpleSite();
-
-		render( <OverviewScreen /> );
-
-		expect( screen.queryByText( OFF_RAMP_TEXT ) ).not.toBeInTheDocument();
-	} );
-
-	it( 'still renders the rest of the Overview on Simple', () => {
-		setSimpleSite();
-
+	it( 'renders its cards', () => {
 		render( <OverviewScreen /> );
 
 		expect( screen.getByText( 'Site visibility' ) ).toBeInTheDocument();
 		expect( screen.getByText( 'Site verification' ) ).toBeInTheDocument();
+	} );
+
+	it( 'shows a code saved in Settings as set without a reload', () => {
+		dispatch( settingsStore ).setSettings( {
+			...SEEDED_SETTINGS,
+			verification: { ...SEEDED_SETTINGS.verification, google: 'abc' },
+		} );
+		render( <OverviewScreen /> );
+
+		expect( screen.getByText( 'Set' ) ).toBeInTheDocument();
 	} );
 } );

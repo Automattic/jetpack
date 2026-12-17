@@ -66,7 +66,10 @@ const sbconfig = {
 					name: 'premium-analytics-source-package-imports',
 					enforce: 'pre',
 					async resolveId( id, importer ) {
-						const match = id.match( /^@jetpack-premium-analytics\/([^/]+)$/ );
+						const match =
+							id.match( /^@jetpack-premium-analytics\/([^/]+)$/ ) ??
+							// The `@jetpack-premium-analytics` alias runs first and hands over the package's folder.
+							( path.dirname( id ) === premiumAnalyticsPackagesDir && [ id, path.basename( id ) ] );
 
 						if ( ! match ) {
 							return;
@@ -76,6 +79,26 @@ const sbconfig = {
 							path.join( premiumAnalyticsPackagesDir, match[ 1 ], 'src/index.ts' ),
 							importer,
 							{ skipSelf: true }
+						);
+					},
+				},
+
+				// The published SDK is a stub that throws; the dashboard registers the real module at runtime.
+				// Stories bundle the facade source instead, so they cannot catch version skew or externalisation failures.
+				{
+					name: 'premium-analytics-sdk-facade-source',
+					enforce: 'pre',
+					async resolveId( id, importer ) {
+						if ( id !== '@automattic/jetpack-premium-analytics-sdk' ) {
+							return;
+						}
+
+						return this.resolve(
+							path.join( premiumAnalyticsPackagesDir, 'sdk/src/index.ts' ),
+							importer,
+							{
+								skipSelf: true,
+							}
 						);
 					},
 				},
@@ -163,8 +186,15 @@ const sbconfig = {
 			},
 			resolve: {
 				conditions: [ 'jetpack:src' ],
-				// Somehow or other vitest blows up trying to process `node_modules/storybook/dist/manager-api/index.js` unless we set this.
-				dedupe: [ 'react', 'react-dom' ],
+				dedupe: [
+					// Somehow or other vitest blows up trying to process `node_modules/storybook/dist/manager-api/index.js` unless we set this.
+					'react',
+					'react-dom',
+
+					// Certain Gutenberg packages are sensitive to duplication.
+					'@wordpress/data',
+					'@wordpress/notices',
+				],
 				alias: {
 					...config.resolve?.alias,
 

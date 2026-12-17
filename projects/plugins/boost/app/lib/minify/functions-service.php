@@ -43,18 +43,20 @@ function jetpack_boost_handle_minify_request( $request_uri ) {
 			$cache_dir       = Config::get_static_cache_dir_path();
 			$cache_file_path = $cache_dir . '/' . $file_parts['file_name'] . '.min.' . $file_parts['file_extension'];
 
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-			file_put_contents( $cache_file_path, $content );
+			if ( jetpack_boost_page_optimize_cache_has_room( $cache_dir . '/*.min.*', strlen( $content ) ) ) {
+				jetpack_boost_page_optimize_write_cache_file( $cache_file_path, $content );
+			}
 		}
 	}
 }
 
 /**
- * Using a crafted request, we can check if is_404() is working in wp-content/
- * The constant JETPACK_BOOST_STATIC_CACHE_404_TESTER_PATH is the path to the file that will be requested.
+ * Writes the /404 file when a request for the 404 tester path reaches WordPress as a 404.
  */
 function jetpack_boost_check_404_handler( $request_uri ) {
-	if ( ! str_contains( strtolower( $request_uri ), JETPACK_BOOST_STATIC_CACHE_404_TESTER_PATH ) ) {
+	$tester_path = wp_parse_url( home_url( JETPACK_BOOST_STATIC_CACHE_404_TESTER_PATH ), PHP_URL_PATH );
+	// Compare the raw request path: wp_parse_url() would read a leading //host/ as a host.
+	if ( explode( '?', $request_uri )[0] !== $tester_path ) {
 		return;
 	}
 
@@ -86,6 +88,7 @@ function jetpack_boost_404_tester_cron() {
  * This function is used to test if is_404() is working in wp-content/
  * It sends a request to a non-existent URL, that will execute the 404 handler
  * in jetpack_boost_check_404_handler().
+ * If it cannot delete a /404 file left by an earlier request, that file counts as a pass only when this function's request writes it again.
  * Define the constant JETPACK_BOOST_DISABLE_404_TESTER to disable this.
  * The constant JETPACK_BOOST_STATIC_CACHE_404_TESTER_PATH is the path to the file that will be requested.
  *
@@ -97,8 +100,14 @@ function jetpack_boost_404_tester() {
 	}
 
 	$minification_enabled = '';
+	wp_delete_file( Config::get_static_cache_dir_path() . '/404' );
+	clearstatcache();
+	$marker_mtime_before = file_exists( Config::get_static_cache_dir_path() . '/404' ) ? filemtime( Config::get_static_cache_dir_path() . '/404' ) : false;
 	wp_remote_get( home_url( JETPACK_BOOST_STATIC_CACHE_404_TESTER_PATH ) );
-	if ( file_exists( Config::get_static_cache_dir_path() . '/404' ) ) {
+	clearstatcache();
+	if ( file_exists( Config::get_static_cache_dir_path() . '/404' )
+		&& ( false === $marker_mtime_before || filemtime( Config::get_static_cache_dir_path() . '/404' ) > $marker_mtime_before )
+	) {
 		wp_delete_file( Config::get_static_cache_dir_path() . '/404' );
 		$minification_enabled = 1;
 	} else {
@@ -185,7 +194,6 @@ function jetpack_boost_minify_remove_stale_static_files() {
 }
 
 function jetpack_boost_build_minify_output( $request_uri ) {
-	$utils                             = new Utils();
 	$jetpack_boost_page_optimize_types = jetpack_boost_page_optimize_types();
 
 	// Config
@@ -193,30 +201,29 @@ function jetpack_boost_build_minify_output( $request_uri ) {
 	$concat_unique    = true;
 
 	$file_parts = jetpack_boost_minify_get_file_parts( $request_uri );
-	if ( ! $file_parts ) {
+	// This route has only ever been given stored IDs, so it needs none of the older URL forms.
+	if ( ! $file_parts || ! File_Paths::is_id( $file_parts['file_name'] ) ) {
 		jetpack_boost_page_optimize_status_exit( 404 );
 	}
 
-	$file_paths = jetpack_boost_page_optimize_get_file_paths( $file_parts['file_name'] );
+	$file_paths = jetpack_boost_page_optimize_get_issued_list( $file_parts['file_name'] )->get_paths();
 
 	// file_paths contain something like array( '/foo/bar.css', '/foo1/bar/baz.css' )
 	if ( count( $file_paths ) > $concat_max_files ) {
 		jetpack_boost_page_optimize_status_exit( 400 );
 	}
 
+	jetpack_boost_page_optimize_check_files_size( $file_paths );
+
 	// If we're in a subdirectory context, use that as the root.
 	// We can't assume that the root serves the same content as the subdir.
-	$subdir_path_prefix = '';
-	$request_path       = $utils->parse_url( $request_uri, PHP_URL_PATH );
-	$_static_index      = strpos( $request_path, jetpack_boost_get_static_prefix() );
-	if ( $_static_index > 0 ) {
-		$subdir_path_prefix = substr( $request_path, 0, $_static_index );
-	}
-	unset( $request_path, $_static_index );
+	$subdir_path_prefix = jetpack_boost_page_optimize_get_subdir_prefix( $request_uri );
 
 	$last_modified = 0;
 	$pre_output    = '';
 	$output        = '';
+	$total_bytes   = 0;
+	$limits        = jetpack_boost_page_optimize_limits();
 
 	$mime_type = '';
 
@@ -242,6 +249,11 @@ function jetpack_boost_build_minify_output( $request_uri ) {
 			}
 		}
 
+		// The web server serves the stored file by its extension, so that must match the list.
+		if ( $jetpack_boost_page_optimize_types[ $file_parts['file_extension'] ] !== $mime_type ) {
+			jetpack_boost_page_optimize_status_exit( 404 );
+		}
+
 		$stat = stat( $fullpath );
 		if ( false === $stat ) {
 			jetpack_boost_page_optimize_status_exit( 500 );
@@ -249,6 +261,11 @@ function jetpack_boost_build_minify_output( $request_uri ) {
 
 		if ( $stat['mtime'] > $last_modified ) {
 			$last_modified = $stat['mtime'];
+		}
+
+		$total_bytes += $stat['size'];
+		if ( $total_bytes > $limits['files_read'] ) {
+			jetpack_boost_page_optimize_status_exit( 400 );
 		}
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
@@ -307,6 +324,8 @@ function jetpack_boost_build_minify_output( $request_uri ) {
 				);
 			}
 
+			jetpack_boost_page_optimize_check_output_size( strlen( $pre_output ) + strlen( $output ) + strlen( $buf ) );
+
 			// If filename indicates it's already minified, don't minify it again.
 			if ( ! jetpack_boost_page_optimize_is_already_minified( $fullpath ) ) {
 				// Minify CSS.
@@ -314,14 +333,16 @@ function jetpack_boost_build_minify_output( $request_uri ) {
 			}
 			$output .= "$buf";
 		} else {
-			// If filename indicates it's already minified, don't minify it again.
-			if ( ! jetpack_boost_page_optimize_is_already_minified( $fullpath ) ) {
+			// If the filename or the content shows it's already minified, don't minify it again.
+			if ( ! jetpack_boost_page_optimize_is_already_minified( $fullpath ) && ! jetpack_boost_page_optimize_is_minified_js( $buf ) ) {
 				// Minify JS
 				$buf = Minify::js( $buf );
 			}
 
-			$output .= "$buf;\n";
+			$output .= "$buf\n;\n";
 		}
+
+		jetpack_boost_page_optimize_check_output_size( strlen( $pre_output ) + strlen( $output ) );
 	}
 
 	// Don't let trailing whitespace ruin everyone's day. Seems to get stripped by batcache
@@ -366,10 +387,12 @@ function jetpack_boost_minify_get_file_parts( $request_uri ) {
 		return false;
 	}
 
-	// The base name (without the extension) might contain ".min".
-	// Example - 777873a36e.min
+	// Boost only links to <id>.min.<ext>, so any other name would rebuild on every request.
 	$file_name_parts = explode( '.', $file_info['basename'] );
 	$file_name       = $file_name_parts[0];
+	if ( $file_info['basename'] !== $file_name . '.min.' . $file_info['extension'] ) {
+		return false;
+	}
 
 	return array(
 		'file_name'      => $file_name,

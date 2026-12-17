@@ -1,6 +1,7 @@
 /**
  * Maximum number of rating icons to render.
  * Used to prevent DOM bloat from malformed or excessively large values.
+ * Mirrored by `Feedback_Field::MAX_RATING_ICONS`, which a PHP test pins to this value.
  */
 export const MAX_RATING_ICONS = 10;
 
@@ -24,14 +25,22 @@ export const RATING_ICONS = {
  * @return {string} HTML string containing SVG icons.
  */
 export function renderRatingIconsHtml( rating, maxRating, iconStyle, screenReaderText = '' ) {
-	const iconPath = RATING_ICONS[ iconStyle ] || RATING_ICONS.stars;
+	// Callers pass a rating object read from the page, so treat every part of it as untrusted.
+	const iconPath = Object.hasOwn( RATING_ICONS, iconStyle )
+		? RATING_ICONS[ iconStyle ]
+		: RATING_ICONS.stars;
 
-	// Add screen reader text if provided.
-	let iconsHtml = screenReaderText
-		? `<span class="screen-reader-text">${ screenReaderText }</span>`
-		: '';
+	let iconsHtml = '';
+	if ( screenReaderText ) {
+		const label = document.createElement( 'span' );
+		label.className = 'screen-reader-text';
+		label.textContent = screenReaderText;
+		iconsHtml = label.outerHTML;
+	}
 
-	for ( let i = 1; i <= maxRating; i++ ) {
+	const cappedMax = Math.min( maxRating, MAX_RATING_ICONS );
+
+	for ( let i = 1; i <= cappedMax; i++ ) {
 		const filledClass = i <= rating ? 'is-filled' : '';
 		iconsHtml += `<svg class="field-rating__icon ${ filledClass }" viewBox="0 0 24 24" aria-hidden="true"><path d="${ iconPath }"></path></svg>`;
 	}

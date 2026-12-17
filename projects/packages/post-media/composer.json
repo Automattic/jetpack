@@ -4,7 +4,7 @@
 	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
 	"require": {
-		"php": ">=7.2",
+		"php": ">=7.4",
 		"automattic/block-delimiter": "@dev",
 		"automattic/jetpack-connection": "@dev",
 		"automattic/jetpack-image-cdn": "@dev"
@@ -12,7 +12,8 @@
 	"require-dev": {
 		"yoast/phpunit-polyfills": "^4.0.0",
 		"automattic/phpunit-select-config": "@dev",
-		"automattic/jetpack-test-environment": "@dev"
+		"automattic/jetpack-test-environment": "@dev",
+		"automattic/jetpack-seo": "@dev"
 	},
 	"autoload": {
 		"classmap": [
@@ -40,9 +41,8 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"autotagger": true,
 		"branch-alias": {
-			"dev-trunk": "0.1.x-dev"
+			"dev-trunk": "0.3.x-dev"
 		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-post-media/compare/v${old}...v${new}"

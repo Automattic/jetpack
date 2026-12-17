@@ -34,17 +34,20 @@ import {
 	createRef,
 	Fragment,
 	useEffect,
-	useCallback,
+	useMemo,
 } from '@wordpress/element';
 import { escapeHTML } from '@wordpress/escape-html';
 import { __, _x, sprintf } from '@wordpress/i18n';
 import { Icon } from '@wordpress/icons';
 import { Link } from '@wordpress/ui';
 import clsx from 'clsx';
+import { isEqual } from 'lodash';
 import { VideoPressBlockProvider } from './components';
 import { VIDEO_PRIVACY } from './constants';
+import { isVideoPressGuid } from './guid';
 import Loading from './loading';
 import ResumableUpload from './resumable-upload';
+import { getVideoPressSandboxScripts } from './sandbox-scripts';
 import SeekbarColorSettings from './seekbar-color-settings';
 import TracksEditor from './tracks-editor';
 import { UploadingEditor } from './uploading-editor';
@@ -273,7 +276,7 @@ const VideoPressEdit = CoreVideoEdit =>
 		setTracks = guid => {
 			const { setAttributes } = this.props;
 
-			if ( ! guid ) {
+			if ( ! isVideoPressGuid( guid ) ) {
 				return;
 			}
 
@@ -295,7 +298,10 @@ const VideoPressEdit = CoreVideoEdit =>
 						} );
 					}
 				} );
-				setAttributes( { videoPressTracks: tracks } );
+				// A new but equal array would still mark the post or template as edited.
+				if ( ! isEqual( tracks, this.props.attributes.videoPressTracks ?? [] ) ) {
+					setAttributes( { videoPressTracks: tracks } );
+				}
 			} );
 		};
 
@@ -340,7 +346,7 @@ const VideoPressEdit = CoreVideoEdit =>
 				? __(
 						'Note: Automatically downloading videos may cause issues if there are many videos displayed on the same page.',
 						'jetpack'
-				  )
+					)
 				: null;
 		}
 
@@ -409,7 +415,7 @@ const VideoPressEdit = CoreVideoEdit =>
 
 		updateMetaApiCall = ( requestData, onBeforeApiCall, onRevert, onAfterApiCall ) => {
 			const { invalidateCachedEmbedPreview, url } = this.props;
-			const { id } = this.props.attributes;
+			const { id, guid } = this.props.attributes;
 
 			if ( ! id ) {
 				return;
@@ -418,6 +424,10 @@ const VideoPressEdit = CoreVideoEdit =>
 			onBeforeApiCall();
 
 			const apiRequestData = { id: id };
+			// With the guid, the server rejects an id that belongs to a different video.
+			if ( guid && typeof guid === 'string' ) {
+				apiRequestData.guid = guid;
+			}
 			Object.assign( apiRequestData, requestData );
 
 			apiFetch( {
@@ -597,7 +607,7 @@ const VideoPressEdit = CoreVideoEdit =>
 															'Replace image',
 															'jetpack',
 															/* dummy arg to avoid bad minification */ 0
-													  ) }
+														) }
 											</Button>
 										) }
 									/>
@@ -607,7 +617,7 @@ const VideoPressEdit = CoreVideoEdit =>
 													/* translators: %s: an image URL. */
 													__( 'The current poster image url is %s', 'jetpack' ),
 													poster ?? videoPosterImageData
-											  )
+												)
 											: __( 'There is no poster image currently selected', 'jetpack' ) }
 									</p>
 									{ hasPoster && (
@@ -803,6 +813,11 @@ const VideoPressEdit = CoreVideoEdit =>
 			};
 
 			const getPosterImage = () => {
+				if ( ! isVideoPressGuid( guid ) ) {
+					// An empty result ends the polling.
+					return Promise.resolve( {} );
+				}
+
 				if ( shouldUseJetpackVideoFetch() ) {
 					return window.videoPressGetPoster( guid );
 				}
@@ -828,6 +843,10 @@ const VideoPressEdit = CoreVideoEdit =>
 			};
 
 			const __sendUpdatePoster = data => {
+				if ( ! isVideoPressGuid( guid ) ) {
+					return;
+				}
+
 				if ( shouldUseJetpackVideoFetch() ) {
 					return window
 						.videoPressUploadPoster( guid, data )
@@ -911,6 +930,27 @@ const VideoPressEdit = CoreVideoEdit =>
 			const displayCoreVideoBlock =
 				renderCoreVideoAndLoadingBlocks && ! isUploading && ! isFetchingVideo;
 
+			// Plain core videos skip the wrapper divs, which would break the theme's `> .alignwide` selectors.
+			if (
+				renderCoreVideoAndLoadingBlocks &&
+				! guid &&
+				! isUploading &&
+				! isFetchingVideo &&
+				! fallback
+			) {
+				const coreVideo = <CoreVideoEdit { ...this.props } />;
+				return resumableUploadEnabled ? (
+					<VideoPressBlockProvider
+						onFilesSelected={ filesSelected }
+						onMediaItemSelected={ mediaItemSelected }
+					>
+						{ coreVideo }
+					</VideoPressBlockProvider>
+				) : (
+					coreVideo
+				);
+			}
+
 			// In order for the media placeholder to keep its state for error messages, we need to keep the CoreVideoEdit component in the tree during file uploads.
 			// Keep this section separate so the CoreVideoEdit stays in the tree, once we have a video, we don't need it anymore.
 			const coreVideoFragment = (
@@ -924,7 +964,7 @@ const VideoPressEdit = CoreVideoEdit =>
 											'Generating preview…',
 											'jetpack',
 											/* dummy arg to avoid bad minification */ 0
-									  )
+										)
 							}
 						/>
 					</div>
@@ -1063,26 +1103,9 @@ export const VpBlock = props => {
 		} ),
 	} );
 
-	const getSandboxScripts = useCallback( () => {
-		const sandboxScripts = Array.isArray( scripts ) ? scripts : [];
-
-		if ( window.videopressAjax ) {
-			const videopresAjaxURLBlob = new Blob(
-				[ `var videopressAjax = ${ JSON.stringify( window.videopressAjax ) };` ],
-				{
-					type: 'text/javascript',
-				}
-			);
-
-			return [
-				...sandboxScripts,
-				URL.createObjectURL( videopresAjaxURLBlob ),
-				window.videopressAjax.bridgeUrl,
-			];
-		}
-
-		return sandboxScripts;
-	}, [ scripts ] );
+	// Memoized so loading-state re-renders don't mint a new (never-revoked)
+	// blob URL each time — getVideoPressSandboxScripts calls URL.createObjectURL.
+	const sandboxScripts = useMemo( () => getVideoPressSandboxScripts( scripts ), [ scripts ] );
 
 	if ( shouldRenderLoadingBlock ) {
 		return (
@@ -1120,7 +1143,12 @@ export const VpBlock = props => {
 					style={ { margin: 'auto' } }
 					onResizeStop={ onBlockResize }
 				>
-					<SandBox html={ html } scripts={ getSandboxScripts() } type={ videoPressClassNames } />
+					<SandBox
+						html={ html }
+						scripts={ sandboxScripts }
+						type={ videoPressClassNames }
+						allowSameOrigin
+					/>
 				</ResizableBox>
 			</div>
 

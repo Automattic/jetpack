@@ -47,6 +47,7 @@ export default function useProductCheckoutWorkflow(
 	debug( 'siteSuffix is %s', siteSuffix );
 	debug( 'from is %s', from );
 	const [ hasCheckoutStarted, setCheckoutStarted ] = useState( false );
+	const [ checkoutError, setCheckoutError ] = useState< string | null >( null );
 	const { registerSite } = useDispatch( STORE_ID );
 
 	const blogID = useSelect(
@@ -119,27 +120,28 @@ export default function useProductCheckoutWorkflow(
 	debug( 'connectAfterCheckout is %s', connectAfterCheckout );
 	debug( 'checkoutUrl is %s', checkoutUrl );
 
-	const handleAfterRegistration = ( redirect = null ) => {
-		return Promise.resolve(
-			siteProductAvailabilityHandler && siteProductAvailabilityHandler()
-		).then( siteHasWpcomProduct => {
-			if ( redirect ) {
-				checkoutUrl.searchParams.set( 'redirect_to', redirect );
-			}
+	// Inside the chain so a sync throw is caught too.
+	const handleAfterRegistration = ( redirect: string | null = null ) => {
+		return Promise.resolve()
+			.then( () => siteProductAvailabilityHandler?.() )
+			.then( siteHasWpcomProduct => {
+				if ( redirect ) {
+					checkoutUrl.searchParams.set( 'redirect_to', redirect );
+				}
 
-			if ( siteHasWpcomProduct ) {
-				debug( 'handleAfterRegistration: Site has a product associated' );
-				return handleConnectUser();
-			}
-			debug(
-				'handleAfterRegistration: Site does not have a product associated. Redirecting to checkout %s',
-				checkoutUrl
-			);
-			window.location.href = checkoutUrl.toString();
-		} );
+				if ( siteHasWpcomProduct ) {
+					debug( 'handleAfterRegistration: Site has a product associated' );
+					return handleConnectUser();
+				}
+				debug(
+					'handleAfterRegistration: Site does not have a product associated. Redirecting to checkout %s',
+					checkoutUrl
+				);
+				window.location.href = checkoutUrl.toString();
+			} );
 	};
 
-	const connectAfterCheckoutFlow = ( redirect = null ) => {
+	const connectAfterCheckoutFlow = ( redirect: string | null = null ) => {
 		if ( redirect ) {
 			checkoutUrl.searchParams.set( 'redirect_to', redirect );
 		}
@@ -155,11 +157,19 @@ export default function useProductCheckoutWorkflow(
 	 * @param {object}   [event]              - Event that dispatched run.
 	 * @param {Function} event.preventDefault - Prevents the default event behavior.
 	 * @param {string}   redirect             - A possible redirect URL to go to after the checkout.
-	 * @return {void} Nothing.
+	 * @return {Promise<void>|void} Never rejects: a failure sets `checkoutError` instead.
 	 */
 	const run = ( event?: { preventDefault: () => void }, redirect: string | null = null ) => {
 		event && event.preventDefault();
 		setCheckoutStarted( true );
+		setCheckoutError( null );
+
+		const handleFailure = ( error: unknown ) => {
+			debug( 'run: workflow failed %o', error );
+			setCheckoutError( error instanceof Error ? error.message : String( error ) );
+			setCheckoutStarted( false );
+		};
+
 		// By default we will connect first prior to checkout unless `props.connectAfterCheckout`
 		// is set (true), in which we will connect after purchase is completed.
 		if ( connectAfterCheckout ) {
@@ -167,12 +177,12 @@ export default function useProductCheckoutWorkflow(
 		}
 
 		if ( isRegistered ) {
-			return handleAfterRegistration( redirect );
+			return handleAfterRegistration( redirect ).catch( handleFailure );
 		}
 
-		registerSite( { registrationNonce, redirectUri: redirectUrl } ).then( () =>
-			handleAfterRegistration( redirect )
-		);
+		return registerSite( { registrationNonce, redirectUri: redirectUrl } )
+			.then( () => handleAfterRegistration( redirect ) )
+			.catch( handleFailure );
 	};
 
 	// Initialize/Setup the REST API.
@@ -185,5 +195,6 @@ export default function useProductCheckoutWorkflow(
 		run,
 		isRegistered,
 		hasCheckoutStarted,
+		checkoutError,
 	};
 }

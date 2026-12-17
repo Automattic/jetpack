@@ -1,10 +1,11 @@
 import { Text, Button } from '@automattic/jetpack-components';
 import { Notice, Spinner } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
-import { Icon, cautionFilled as warning } from '@wordpress/icons';
+import { Icon, caution as warning } from '@wordpress/icons';
 import { useContext } from 'react';
 import { ThreatModalContext } from './index.tsx';
 import styles from './styles.module.scss';
+import type { JSX } from 'react';
 
 /**
  * ThreatNotice component

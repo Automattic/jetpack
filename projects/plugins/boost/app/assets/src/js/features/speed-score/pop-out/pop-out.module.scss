@@ -1,30 +1,48 @@
-.wrapper {
-	width: 420px;
+@use "@wordpress/base-styles/variables" as wpvariables;
+
+.modern-wrapper {
 	position: absolute;
-	top: 40px;
-	right: 0;
+	inset-block-start: var(--wpds-dimension-size-lg);
+	inset-inline-end: 0;
 	z-index: 60;
+	inline-size: min(100%, var(--wpds-dimension-surface-width-sm));
 	overflow: hidden;
-	padding: 20px 0 20px 20px;
+	padding: var(--wpds-dimension-padding-lg);
+	box-sizing: border-box;
 	pointer-events: none;
 }
 
-.card {
-	box-shadow: 0 0 20px 0 rgb(170 170 170 / 28%);
-
+.modern-card {
+	--wp-ui-card-padding: var(--wpds-dimension-padding-lg);
 	position: relative;
-	right: -100%;
-	padding: 24px;
-
-	background-color: #fff;
-	pointer-events: all;
+	box-shadow: wpvariables.$elevation-medium;
+	pointer-events: auto;
 }
 
-.dismiss-button {
-	margin-top: 10px !important;
-	float: right;
+.modern-body p {
+	margin: 0;
+	font: inherit;
+	color: inherit;
+
+	+ p {
+		margin-block-start: var(--wpds-dimension-gap-md);
+	}
 }
 
-.headline {
-	margin-right: 21px;
+@media ( prefers-reduced-motion: no-preference ) {
+
+	.modern-card {
+		animation: modern-entry var(--wpds-motion-duration-md) var(--wpds-motion-easing-balanced);
+	}
+}
+
+@keyframes modern-entry {
+
+	from {
+		opacity: 0;
+	}
+
+	to {
+		opacity: 1;
+	}
 }

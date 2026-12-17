@@ -4,6 +4,12 @@ import { addFilter, removeFilter } from '@wordpress/hooks';
 import { DEFAULT_FONTSIZE_VALUE } from '../constants';
 import SubscriptionsInspectorControls from '../controls';
 
+// The popover interactions here can exceed jest's 5s default under coverage
+// instrumentation on a loaded CI runner. A mid-interaction timeout also leaks
+// pending Tabs state updates into the NEXT test, failing it on an act()
+// console.error — so one slow test read as two unrelated failures.
+jest.setTimeout( 30_000 );
+
 // These settings need to be set. Easiest way to do that seems to be to use a hook.
 const overrideSettings = {
 	'typography.customFontSize': true,
@@ -47,15 +53,10 @@ jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
 	} ),
 } ) );
 
-// Mock @automattic/jetpack-script-data functions used by the controls.
-jest.mock( '@automattic/jetpack-script-data', () => {
-	const isSimpleSite = jest.fn().mockReturnValue( false );
-	const getAdminUrl = jest.fn( path => `https://admin.example.com/${ path }` );
-	return {
-		isSimpleSite,
-		getAdminUrl,
-	};
-} );
+jest.mock( '@automattic/jetpack-script-data', () => ( {
+	...jest.requireActual( '@automattic/jetpack-script-data' ),
+	getAdminUrl: jest.fn( path => `https://admin.example.com/${ path }` ),
+} ) );
 
 const setButtonBackgroundColor = jest.fn();
 const setGradient = jest.fn();
@@ -311,6 +312,15 @@ describe( 'Inspector controls', () => {
 			} );
 		} );
 
+		test( 'does not render the success message setting', async () => {
+			const user = userEvent.setup();
+			render( <SubscriptionsInspectorControls { ...defaultProps } /> );
+			await user.click( screen.getByRole( 'button', { name: 'Settings' } ) );
+
+			expect( screen.getByLabelText( 'Input placeholder text' ) ).toBeInTheDocument();
+			expect( screen.queryByLabelText( 'Success message' ) ).not.toBeInTheDocument();
+		} );
+
 		describe( 'Pre-select newsletter categories', () => {
 			test( 'displays newsletter category controls when enabled', async () => {
 				const user = userEvent.setup();
@@ -463,7 +473,7 @@ describe( 'Inspector controls', () => {
 				expect( link ).toBeInTheDocument();
 				expect( link ).toHaveAttribute(
 					'href',
-					'https://admin.example.com/admin.php?page=jetpack-newsletter'
+					'https://admin.example.com/admin.php?page=jetpack-newsletter&p=%2F%3Ftab%3Dsettings'
 				);
 			} );
 		} );

@@ -13,32 +13,18 @@ import { createTestQueryClient, createTestWrapper } from '../../test-utils/query
 import { useFreeTier } from '../use-free-tier';
 import { useUpload } from '../use-upload';
 
-/**
- * Reset the upload store between tests by clearing the window-attached
- * queue directly, rather than going through use-upload.ts's exported
- * helper. This keeps the test loadable against the pre-fix version of
- * use-upload.ts so the failure mode (videoCount stuck at 0) is provably
- * the original bug rather than a missing test helper.
- */
-function resetUploadStore() {
-	const STORE_KEY = '__jetpackVideopressUploadStore';
-	if ( ( window as unknown as Record< string, unknown > )[ STORE_KEY ] ) {
-		( window as unknown as Record< string, { queue: unknown[] } > )[ STORE_KEY ].queue = [];
-	}
-}
-
 const mockUploadHandler = jest.fn();
+const resetUploadStore = () => {
+	delete window.__jetpackVideopressUploadStore;
+};
 
-jest.mock( '../../../client/hooks/use-resumable-uploader', () => ( {
+jest.mock( '../../../client/lib/get-media-token', () => ( {
 	__esModule: true,
-	default: jest.fn( () => ( {
-		onUploadHandler: jest.fn(),
-		uploadHandler: mockUploadHandler,
-		resumeHandler: undefined,
-		uploadingData: { bytesSent: 0, bytesTotal: 0, percent: 0, status: 'idle' },
-		media: undefined,
-		error: null,
-	} ) ),
+	default: jest.fn( async () => ( { token: 'token' } ) ),
+} ) );
+jest.mock( '../../../client/lib/resumable-file-uploader', () => ( {
+	__esModule: true,
+	default: ( ...args: unknown[] ) => mockUploadHandler( ...args ),
 } ) );
 
 jest.mock( '@automattic/jetpack-script-data', () => ( {
@@ -65,7 +51,7 @@ describe( 'useFreeTier + useUpload integration', () => {
 			if ( parse === false ) {
 				return {
 					headers: {
-						get: ( key: string ) => ( key === 'X-WP-Total' ? '0' : '0' ),
+						get: ( key: string ) => ( key === 'X-WP-Total' ? '4' : '0' ),
 					},
 					json: async () => [],
 				};
@@ -85,18 +71,18 @@ describe( 'useFreeTier + useUpload integration', () => {
 		const { result: freeTier } = renderHook( () => useFreeTier(), { wrapper } );
 		const { result: uploader } = renderHook( () => useUpload(), { wrapper } );
 
-		// Wait until the free-tier query has settled with 0 server videos.
-		await waitFor( () => expect( freeTier.current.videoCount ).toBe( 0 ) );
+		// Wait until the free-tier query has settled with 4 server videos.
+		await waitFor( () => expect( freeTier.current.videoCount ).toBe( 4 ) );
 		expect( freeTier.current.isAtLimit ).toBe( false );
 
 		act( () => {
 			uploader.current.startUpload( new File( [ 'x' ], 'a.mp4', { type: 'video/mp4' } ) );
 		} );
 
-		// 0 completed (server) + 1 in-flight (shared queue) = 1; free tier
-		// limit = 1 → at limit. The observer instance sees the upload via
+		// 4 completed (server) + 1 in-flight (shared queue) = 5; free tier
+		// limit = 5 → at limit. The observer instance sees the upload via
 		// the shared window store.
-		await waitFor( () => expect( freeTier.current.videoCount ).toBe( 1 ) );
+		await waitFor( () => expect( freeTier.current.videoCount ).toBe( 5 ) );
 		expect( freeTier.current.isAtLimit ).toBe( true );
 	} );
 } );

@@ -1,14 +1,7 @@
 /**
- * The stories mount the data-connected "Email performance" widget; a mocked
- * `stats/opens|clicks/emails/{id}?stats_fields=timeline` response from
- * `registerReportMocks` supplies daily buckets spanning the requested window.
- * `WidgetDashboardWithWidget` mounts the real dashboard so it renders exactly
- * as it does in product.
- *
- * The timeline is scoped to a single email via a mocked `reportParams.post_id`.
- * The endpoint has no comparison mode, but it accepts any window, so with the
- * date picker's comparison on the widget fetches the compare window as a
- * second request and draws it as a dashed overlay.
+ * The post detail design has no period-over-period comparison, so the widget maps
+ * no comparison rows; the dashboard story still passes comparison params so the
+ * widget stays covered against inventing an overlay when a host supplies them.
  */
 /**
  * External dependencies
@@ -30,10 +23,16 @@ import {
 } from '../../stories/widget-dashboard-with-widget';
 import { createStoryWidgetType } from '../../stories/create-story-widget-type';
 import { withWidgetCanvas } from '../../stories/with-widget-canvas';
+import {
+	siteTimeZoneArgTypes,
+	withSiteTimeZone,
+	type SiteTimeZoneControls,
+} from '../../stories/with-site-time-zone';
 import EmailTimeSeriesRender from '../render';
 import widgetDefinition from '../widget';
 import widgetManifest from '../widget.json';
-import type { EmailTimeSeriesGranularity, EmailTimeSeriesMetric } from '../widget';
+import type { EmailSendWindow } from '@jetpack-premium-analytics/data';
+import type { EmailTimeSeriesChartType, EmailTimeSeriesMetric } from '../widget';
 import type { Meta, StoryObj } from '@storybook/react';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 import type { ComponentProps, ComponentType } from 'react';
@@ -45,50 +44,41 @@ const EMAIL_TIME_SERIES_RENDER_MODULE = 'storybook/email-time-series';
 // A representative email whose timeline the mocks return data for.
 const MOCK_EMAIL_ID = 1234;
 
-/**
- * Read an attribute's declared element values off the widget definition, so the
- * story controls always mirror the schema.
- *
- * @param id - The attribute id on the widget definition.
- * @return The attribute's element values.
- */
-function attributeElementValues< Value extends string >( id: string ): Value[] {
-	return (
-		widgetDefinition.attributes
-			.find( attribute => attribute.id === id )
-			?.elements?.map( element => element.value as Value ) ?? []
-	);
-}
+// `metric` is pinned per email tab by the post detail layout rather than
+// exposed as a user-facing attribute, so the story enumerates the union
+// directly to preview both tab instances.
+const METRIC_OPTIONS: EmailTimeSeriesMetric[] = [ 'opens', 'clicks' ];
+const SEND_WINDOW_OPTIONS = widgetManifest.attributes[ 0 ].elements.map(
+	element => element.value
+) as EmailSendWindow[];
 
-const METRIC_OPTIONS: EmailTimeSeriesMetric[] =
-	attributeElementValues< EmailTimeSeriesMetric >( 'metric' );
-const GRANULARITY_OPTIONS: EmailTimeSeriesGranularity[] =
-	attributeElementValues< EmailTimeSeriesGranularity >( 'granularity' );
-
-/**
- * Widget-specific controls: the comparison toggle, the opens/clicks metric,
- * and the bucket granularity.
- */
-interface EmailTimeSeriesStoryControls {
-	withComparison: boolean;
+interface EmailTimeSeriesStoryControls extends SiteTimeZoneControls {
 	metric: EmailTimeSeriesMetric;
-	granularity: EmailTimeSeriesGranularity;
+	sendWindow: EmailSendWindow;
+	chartType: EmailTimeSeriesChartType;
 }
 
-function renderEmailTimeSeries( {
-	withComparison,
-	metric,
-	granularity,
-}: EmailTimeSeriesStoryControls ) {
-	return (
-		<EmailTimeSeriesRender
-			attributes={ {
-				reportParams: { ...getDefaultQueryParams( withComparison ), post_id: MOCK_EMAIL_ID },
-				metric,
-				granularity,
-			} }
-		/>
-	);
+/**
+ * Comparison stays a parameter so the dashboard story can pass host comparison
+ * params without duplicating the scoping rule.
+ */
+function getEmailTimeSeriesAttributes(
+	{ metric, sendWindow, chartType }: EmailTimeSeriesStoryControls,
+	withComparison = false
+): ComponentProps< typeof EmailTimeSeriesRender >[ 'attributes' ] {
+	return {
+		reportParams: {
+			...getDefaultQueryParams( withComparison ),
+			post_id: MOCK_EMAIL_ID,
+		},
+		metric,
+		sendWindow,
+		chartType,
+	};
+}
+
+function renderEmailTimeSeries( controls: EmailTimeSeriesStoryControls ) {
+	return <EmailTimeSeriesRender attributes={ getEmailTimeSeriesAttributes( controls ) } />;
 }
 
 // Renders the widget against a distinct email ID so the forced-state stories
@@ -100,7 +90,6 @@ function renderEmailTimeSeriesForState( postId: number ) {
 			attributes={ {
 				reportParams: { ...getDefaultQueryParams( false ), post_id: postId },
 				metric: 'opens',
-				granularity: 'day',
 			} }
 		/>
 	);
@@ -111,19 +100,20 @@ const meta = {
 	component: EmailTimeSeriesRender,
 	tags: [ 'autodocs' ],
 	argTypes: {
-		withComparison: { control: 'boolean' },
+		...siteTimeZoneArgTypes,
 		metric: { control: 'select', options: METRIC_OPTIONS },
-		granularity: { control: 'select', options: GRANULARITY_OPTIONS },
+		sendWindow: { control: 'select', options: SEND_WINDOW_OPTIONS },
+		chartType: { control: 'radio', options: [ 'line', 'bar' ] },
 	},
 	parameters: {
 		docs: {
 			description: {
 				component:
-					"The \"Email performance\" widget. Draws a single sent email's opens or clicks per day as a line chart, spanning the dashboard date range — the chart section of the legacy email detail page. The `granularity` attribute (`relevance: 'high'`) is exposed as a control by the widget host; weekly grouping aggregates the daily buckets client-side because the endpoint only reports hourly/daily. Scoped to one email via a mocked `reportParams.post_id`. With the date picker's comparison on, the compare window is fetched as a second request and drawn as a dashed overlay with date-range legend labels.",
+					'The "Email performance" widget. Draws a single sent email\'s opens or clicks since it was sent — the chart section of the legacy email detail page. Its own "Time since send" control picks the window and with it the bucket: the first 24 hours by the hour, the first week or first 30 days by the day, all time by the month, each as the endpoint returns it. The window is counted from the start of the host\'s range, which the post page pins to the send day. Scoped to one email via a mocked `reportParams.post_id`. The post detail page has no comparison control, so comparison report params are ignored.',
 			},
 		},
 	},
-	decorators: [ withChartTheme ],
+	decorators: [ withChartTheme, withSiteTimeZone ],
 } satisfies Meta< ComponentProps< typeof EmailTimeSeriesRender > & EmailTimeSeriesStoryControls >;
 
 export default meta;
@@ -131,21 +121,11 @@ export default meta;
 type Story = StoryObj< EmailTimeSeriesStoryControls >;
 
 /**
- * Default populated state — the selected email's opens per day.
+ * Default populated state — the selected email's opens per day over its first 30 days.
  */
 export const Default: Story = {
 	render: renderEmailTimeSeries,
-	args: { withComparison: false, metric: 'opens', granularity: 'day' },
-	decorators: [ withWidgetCanvas ],
-};
-
-/**
- * Comparison from the date picker: the compare window fetches as a second
- * request and draws as a dashed overlay, with date-range legend labels.
- */
-export const WithComparison: Story = {
-	render: renderEmailTimeSeries,
-	args: { withComparison: true, metric: 'opens', granularity: 'day' },
+	args: { metric: 'opens', sendWindow: 'first-30-days', chartType: 'line' },
 	decorators: [ withWidgetCanvas ],
 };
 
@@ -154,16 +134,27 @@ export const WithComparison: Story = {
  */
 export const Clicks: Story = {
 	render: renderEmailTimeSeries,
-	args: { withComparison: false, metric: 'clicks', granularity: 'day' },
+	args: { metric: 'clicks', sendWindow: 'first-30-days', chartType: 'line' },
 	decorators: [ withWidgetCanvas ],
 };
 
 /**
- * Weekly grouping: the daily buckets aggregate client-side into ISO weeks.
+ * All time: one bucket per calendar month, from the month of the send.
  */
-export const ByWeeks: Story = {
+export const AllTime: Story = {
 	render: renderEmailTimeSeries,
-	args: { withComparison: false, metric: 'opens', granularity: 'week' },
+	args: { metric: 'opens', sendWindow: 'all-time', chartType: 'line' },
+	decorators: [ withWidgetCanvas ],
+};
+
+/**
+ * The first 24 hours. The endpoint anchors its hourly buckets on the start
+ * day's midnight, so the mock returns buckets from before the window opens and
+ * the data layer trims them (WOOA7S-1840).
+ */
+export const FirstTwentyFourHours: Story = {
+	render: renderEmailTimeSeries,
+	args: { metric: 'opens', sendWindow: 'first-24-hours', chartType: 'line' },
 	decorators: [ withWidgetCanvas ],
 };
 
@@ -223,13 +214,17 @@ export const NoEmailSelected: Story = {
 };
 
 interface EmailTimeSeriesDashboardStoryProps
-	extends WidgetDashboardWithWidgetControls,
-		EmailTimeSeriesStoryControls {}
+	extends WidgetDashboardWithWidgetControls, EmailTimeSeriesStoryControls {}
 
+/**
+ * Mounts the real `WidgetDashboard`. It passes comparison params
+ * unconditionally, so the widget stays covered against crashing or inventing
+ * an overlay when a host supplies comparison dates.
+ */
 function EmailTimeSeriesDashboardStory( {
-	withComparison,
 	metric,
-	granularity,
+	sendWindow,
+	chartType,
 	...dashboardArgs
 }: EmailTimeSeriesDashboardStoryProps ) {
 	return (
@@ -238,27 +233,24 @@ function EmailTimeSeriesDashboardStory( {
 			widgetType={ createStoryWidgetType( widgetManifest, widgetDefinition ) }
 			renderModule={ EMAIL_TIME_SERIES_RENDER_MODULE }
 			renderComponent={ EmailTimeSeriesRender as ComponentType< WidgetRenderProps< unknown > > }
-			attributes={ {
-				reportParams: { ...getDefaultQueryParams( withComparison ), post_id: MOCK_EMAIL_ID },
-				metric,
-				granularity,
-			} }
+			attributes={ getEmailTimeSeriesAttributes( { metric, sendWindow, chartType }, true ) }
 		/>
 	);
 }
 
 export const WidgetDashboardWithWidget: StoryObj< EmailTimeSeriesDashboardStoryProps > = {
+	tags: [ 'widget-dashboard' ],
 	render: args => <EmailTimeSeriesDashboardStory { ...args } />,
 	args: {
 		...DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
-		withComparison: true,
 		metric: 'opens',
-		granularity: 'day',
+		sendWindow: 'first-30-days',
+		chartType: 'line',
 	},
 	argTypes: {
 		...widgetDashboardWithWidgetArgTypes,
-		withComparison: { control: 'boolean' },
 		metric: { control: 'select', options: METRIC_OPTIONS },
-		granularity: { control: 'select', options: GRANULARITY_OPTIONS },
+		sendWindow: { control: 'select', options: SEND_WINDOW_OPTIONS },
+		chartType: { control: 'radio', options: [ 'line', 'bar' ] },
 	},
 };

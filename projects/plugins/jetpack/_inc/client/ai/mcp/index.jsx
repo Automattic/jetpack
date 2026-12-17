@@ -1,36 +1,31 @@
 /**
- * MCP Settings hub — main view shown at wp-admin/admin.php?page=jetpack-ai.
- * Shows the enable/disable toggle and navigation to Read, Write, and Setup sub-views.
+ * Settings hub — the Settings tab's main view (view key `mcp`) at
+ * wp-admin/admin.php?page=jetpack-ai#/mcp. Leads with the connect card, then shows the
+ * enable/disable toggle and navigation to the Read and Write sub-views.
  */
 
 import {
-	Card,
-	CardBody,
-	CardDivider,
 	Icon,
 	ToggleControl,
 	__experimentalText as Text, // eslint-disable-line @wordpress/no-unsafe-wp-apis
 } from '@wordpress/components';
 import { useCallback } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import {
-	seen,
-	pencil,
-	connection,
-	chevronRight,
-	info,
-	published,
-	caution,
-	list,
-} from '@wordpress/icons';
-import { Badge, Button, Stack } from '@wordpress/ui';
-import analytics from 'lib/analytics';
+import { seen, pencil, chevronRight, info, published, caution } from '@wordpress/icons';
+import { Badge, Button, Card, Stack } from '@wordpress/ui';
 import { isWriteTool } from './categories';
+import McpConnectCard from './connect-card';
+import { getOrdinaryTools, getOverridesToMatch } from './group-intents';
+import { recordMcpTracksEvent } from './tracks';
 import {
 	getAccountMcpAbilities,
+	getRemoteAbilitiesDefaultEnabled,
+	getRemoteAbilityCategory,
 	getSiteContextToolIds,
 	getSiteLevelEnabled,
 	getSiteMcpAbilities,
+	getSiteRemoteGroups,
+	isRemoteAbilityEnabled,
 	mergeSiteMcpAbilities,
 } from './utils';
 
@@ -130,54 +125,24 @@ function SummaryRow( { icon, title, badge, onClick } ) {
 }
 
 /**
- * A card row for the "Connect external AI agent" action — shows title + description.
+ * Settings hub component.
  *
- * @param {object}   props             - Component props.
- * @param {string}   props.title       - Row title.
- * @param {string}   props.description - Row description.
- * @param {Function} props.onClick     - Click handler.
- * @return {object} Component markup.
- */
-function ConnectRow( { title, description, onClick } ) {
-	return (
-		<button className="jetpack-ai-mcp__connect-row" onClick={ onClick } type="button">
-			<span className="jetpack-ai-mcp__connect-row-icon">
-				<Icon icon={ connection } size={ 24 } />
-			</span>
-			<span className="jetpack-ai-mcp__connect-row-text">
-				<Text as="p" className="jetpack-ai-mcp__connect-row-title" weight={ 600 }>
-					{ title }
-				</Text>
-				<Text as="p" className="jetpack-ai-mcp__connect-row-description" variant="muted">
-					{ description }
-				</Text>
-			</span>
-			<span className="jetpack-ai-mcp__connect-row-chevron">
-				<Icon icon={ chevronRight } size={ 24 } />
-			</span>
-		</button>
-	);
-}
-
-/**
- * MCP hub component.
- *
- * @param {object}   props                - Component props.
- * @param {object}   props.mcpAbilities   - Full mcp_abilities object from API.
- * @param {number}   props.blogId         - Current site's blog ID.
- * @param {string}   props.activityLogUrl - URL for the activity log link.
- * @param {Set}      props.savingToolIds  - Set of toolIds currently being saved.
- * @param {Function} props.onNavigate     - Called with 'read' | 'write' | 'setup'.
- * @param {Function} props.onUpdate       - Called with partial mcp_abilities update.
+ * @param {object}   props                   - Component props.
+ * @param {object}   props.mcpAbilities      - Full mcp_abilities object from API.
+ * @param {number}   props.blogId            - Current site's blog ID.
+ * @param {Set}      props.savingToolIds     - Set of toolIds currently being saved.
+ * @param {Function} props.onNavigate        - Called with 'read' | 'write' | 'setup'.
+ * @param {Function} props.onUpdate          - Called with partial mcp_abilities update.
+ * @param {object}   [props.remoteAbilities] - Published-abilities state; counted in the badges when set.
  * @return {object} Component markup.
  */
 export default function McpHub( {
 	mcpAbilities,
 	blogId,
-	activityLogUrl,
 	savingToolIds,
 	onNavigate,
 	onUpdate,
+	remoteAbilities = null,
 } ) {
 	const accountAbilities = getAccountMcpAbilities( mcpAbilities ?? {} );
 	const siteContextToolIds = getSiteContextToolIds( mcpAbilities ?? {} );
@@ -185,39 +150,50 @@ export default function McpHub( {
 	const siteAccountAbilities = siteContextToolIds.size
 		? Object.fromEntries(
 				Object.entries( accountAbilities ).filter( ( [ id ] ) => siteContextToolIds.has( id ) )
-		  )
+			)
 		: accountAbilities;
 	const isMcpEnabled = getSiteLevelEnabled( mcpAbilities ?? {}, blogId );
 	const merged = mergeSiteMcpAbilities( siteAccountAbilities, siteAbilities, isMcpEnabled );
 
-	const hasSiteAbilityOverrides = Object.keys( siteAbilities ).length > 0;
 	const defaultToolEnabled = mcpAbilities?.site_level_enabled_default ?? false;
 
 	const availableTools = Object.entries( merged ).filter( ( [ , t ] ) => t.visible !== false );
 	const readTools = availableTools.filter( ( [ id, t ] ) => ! isWriteTool( id, t ) );
 	const writeTools = availableTools.filter( ( [ id, t ] ) => isWriteTool( id, t ) );
 
-	const defaultBadge = defaultToolEnabled
-		? { text: __( 'All enabled', 'jetpack' ), intent: 'success' }
-		: { text: __( 'Disabled', 'jetpack' ) };
-	const readBadge = hasSiteAbilityOverrides
-		? computeBadge( readTools, defaultToolEnabled )
-		: defaultBadge;
-	const writeBadge = hasSiteAbilityOverrides
-		? computeBadge( writeTools, defaultToolEnabled )
-		: defaultBadge;
+	// Published abilities count toward the badges, so they do not say
+	// "All enabled" while a site group is off.
+	const savedRemoteGroups = getSiteRemoteGroups( mcpAbilities ?? {}, blogId );
+	const remoteTools = { read: [], write: [] };
+	const remoteDefaults = {
+		read: getRemoteAbilitiesDefaultEnabled( readTools ),
+		write: getRemoteAbilitiesDefaultEnabled( writeTools ),
+	};
+	for ( const ability of remoteAbilities?.abilities ?? [] ) {
+		const annotations = ability.meta?.annotations;
+		const category = getRemoteAbilityCategory( ability.name, annotations );
+		remoteTools[ category ].push( [
+			ability.name,
+			{
+				enabled: isRemoteAbilityEnabled(
+					savedRemoteGroups,
+					ability.name,
+					annotations,
+					remoteDefaults[ category ],
+					mcpAbilities?.remote_abilities_requiring_opt_in
+				),
+			},
+		] );
+	}
+	const readBadge = computeBadge( [ ...readTools, ...remoteTools.read ], defaultToolEnabled );
+	const writeBadge = computeBadge( [ ...writeTools, ...remoteTools.write ], defaultToolEnabled );
 
 	const handleMcpToggle = useCallback(
-		enabled => {
-			analytics.tracks.recordEvent( 'jetpack_mcp_enabled_toggled', { enabled } );
-			const abilities = {};
-			if ( enabled ) {
-				// Enable all tools (read + write) by default, matching the backend's
-				// new default-on behavior.
-				availableTools.forEach( ( [ toolId ] ) => {
-					abilities[ toolId ] = true;
-				} );
-			}
+		( enabled, source = 'toggle' ) => {
+			recordMcpTracksEvent( 'jetpack_mcp_enabled_toggled', { enabled, source } );
+			const abilities = enabled
+				? ( getOverridesToMatch( getOrdinaryTools( readTools ), true ) ?? {} )
+				: {};
 			onUpdate( {
 				sites: [
 					{
@@ -228,89 +204,62 @@ export default function McpHub( {
 				],
 			} );
 		},
-		[ blogId, onUpdate, availableTools ]
+		[ blogId, onUpdate, readTools ]
+	);
+
+	const handleTurnOn = useCallback(
+		() => handleMcpToggle( true, 'connect_notice' ),
+		[ handleMcpToggle ]
 	);
 
 	const navigateToRead = useCallback( () => onNavigate( 'read' ), [ onNavigate ] );
 	const navigateToWrite = useCallback( () => onNavigate( 'write' ), [ onNavigate ] );
-	const navigateToSetup = useCallback( () => onNavigate( 'setup' ), [ onNavigate ] );
 
 	return (
-		<>
-			<Card className="jetpack-ai-mcp__access-card">
-				<CardBody>
-					<Stack direction="column" gap="md">
-						<Stack direction="column" gap="xs">
-							<Text as="h3" weight={ 600 }>
-								{ __( 'External AI agent access', 'jetpack' ) }
-							</Text>
-							<Text variant="muted">
-								{ __( 'Allow external AI agents to access this site via MCP.', 'jetpack' ) }
-							</Text>
-						</Stack>
-						<ToggleControl
-							__nextHasNoMarginBottom
-							checked={ isMcpEnabled }
-							disabled={ savingToolIds.has( '__site_level__' ) }
-							label={ __( 'Enable MCP access', 'jetpack' ) }
-							onChange={ handleMcpToggle }
-						/>
+		<Stack direction="column" gap="3xl">
+			<McpConnectCard
+				mcpEnabled={ isMcpEnabled }
+				onTurnOn={ handleTurnOn }
+				isTurningOn={ savingToolIds.has( '__site_level__' ) }
+				onNavigate={ onNavigate }
+			/>
+			<Card.Root className="jetpack-ai-mcp__access-card">
+				<Card.Header>
+					<Stack direction="column" gap="xs">
+						<Card.Title render={ <h2 /> }>
+							{ __( 'External AI agent access', 'jetpack' ) }
+						</Card.Title>
+						<Text variant="muted">
+							{ __( 'Allow external AI agents to access this site via MCP.', 'jetpack' ) }
+						</Text>
 					</Stack>
-				</CardBody>
-
-				{ isMcpEnabled && (
-					<>
-						<CardDivider />
-						<SummaryRow
-							icon={ seen }
-							title={ __( 'Read', 'jetpack' ) }
-							badge={ readBadge }
-							onClick={ navigateToRead }
-						/>
-						<CardDivider />
-						<SummaryRow
-							icon={ pencil }
-							title={ __( 'Write', 'jetpack' ) }
-							badge={ writeBadge }
-							onClick={ navigateToWrite }
-						/>
-					</>
-				) }
-			</Card>
-
-			{ isMcpEnabled && (
-				<Card className="jetpack-ai-mcp__action-card">
-					<ConnectRow
-						title={ __( 'Connect external AI agent', 'jetpack' ) }
-						description={ __(
-							'Get instructions for connecting your external AI agent.',
-							'jetpack'
-						) }
-						onClick={ navigateToSetup }
+				</Card.Header>
+				<Card.Content>
+					<ToggleControl
+						__nextHasNoMarginBottom
+						checked={ isMcpEnabled }
+						disabled={ savingToolIds.has( '__site_level__' ) }
+						label={ __( 'Enable MCP access', 'jetpack' ) }
+						onChange={ handleMcpToggle }
 					/>
-				</Card>
-			) }
-
-			{ isMcpEnabled && activityLogUrl && (
-				<Card className="jetpack-ai-mcp__action-card">
-					<a className="jetpack-ai-mcp__connect-row" href={ activityLogUrl }>
-						<span className="jetpack-ai-mcp__connect-row-icon">
-							<Icon icon={ list } size={ 24 } />
-						</span>
-						<span className="jetpack-ai-mcp__connect-row-text">
-							<Text as="p" className="jetpack-ai-mcp__connect-row-title" weight={ 600 }>
-								{ __( 'Activity log', 'jetpack' ) }
-							</Text>
-							<Text as="p" className="jetpack-ai-mcp__connect-row-description" variant="muted">
-								{ __( 'Review recent actions taken by AI agents on your site.', 'jetpack' ) }
-							</Text>
-						</span>
-						<span className="jetpack-ai-mcp__connect-row-chevron">
-							<Icon icon={ chevronRight } size={ 24 } />
-						</span>
-					</a>
-				</Card>
-			) }
-		</>
+					{ isMcpEnabled && (
+						<Card.FullBleed className="jetpack-ai-mcp__summary-rows">
+							<SummaryRow
+								icon={ seen }
+								title={ __( 'Read', 'jetpack' ) }
+								badge={ readBadge }
+								onClick={ navigateToRead }
+							/>
+							<SummaryRow
+								icon={ pencil }
+								title={ __( 'Write', 'jetpack' ) }
+								badge={ writeBadge }
+								onClick={ navigateToWrite }
+							/>
+						</Card.FullBleed>
+					) }
+				</Card.Content>
+			</Card.Root>
+		</Stack>
 	);
 }

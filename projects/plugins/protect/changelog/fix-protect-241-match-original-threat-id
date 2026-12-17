@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Show a threat as fixed in the report opened from an alert email, instead of as no longer detected.

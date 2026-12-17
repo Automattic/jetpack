@@ -20,7 +20,7 @@ import { withWidgetCanvas } from '../../stories/with-widget-canvas';
 import TopPostsRender from '../render';
 import widgetDefinition from '../widget';
 import widgetManifest from '../widget.json';
-import type { Decorator, Meta, StoryObj } from '@storybook/react';
+import type { Meta, StoryObj } from '@storybook/react';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 import type { ComponentProps, ComponentType } from 'react';
 
@@ -29,9 +29,8 @@ registerStatsMocks();
 
 const TOP_POSTS_RENDER_MODULE = 'storybook/top-posts';
 
-// Attribute metadata flows through from the module to drive the host-rendered
-// chrome: the high-relevance `contentView` control in the framed header and the
-// settings fields. `presentation` comes from widget.json ( 'framed' ).
+// Attribute metadata flows through to drive host chrome: the high-relevance
+// `contentView` control and settings fields. `presentation` comes from widget.json.
 const storyWidgetType = createStoryWidgetType( widgetManifest, widgetDefinition );
 
 interface TopPostsStoryControls {
@@ -40,20 +39,12 @@ interface TopPostsStoryControls {
 }
 
 interface TopPostsDashboardStoryProps
-	extends WidgetDashboardWithWidgetControls,
-		TopPostsStoryControls {}
-
-const withTopPostsCanvas: Decorator = Story => (
-	<div style={ { width: '100%', height: '340px' } }>
-		<Story />
-	</div>
-);
+	extends WidgetDashboardWithWidgetControls, TopPostsStoryControls {}
 
 function renderTopPostsWidget( { withComparison, contentView }: TopPostsStoryControls ) {
 	return (
 		<TopPostsRender
 			attributes={ {
-				max: 10,
 				contentView,
 				reportParams: getDefaultQueryParams( withComparison ),
 			} }
@@ -73,7 +64,6 @@ function TopPostsDashboardStory( {
 			renderModule={ TOP_POSTS_RENDER_MODULE }
 			renderComponent={ TopPostsRender as ComponentType< WidgetRenderProps< unknown > > }
 			attributes={ {
-				max: 10,
 				contentView,
 				reportParams: getDefaultQueryParams( withComparison ),
 			} }
@@ -115,19 +105,19 @@ type DashboardStory = StoryObj< TopPostsDashboardStoryProps >;
 export const Default: Story = {
 	render: renderTopPostsWidget,
 	args: { withComparison: false, contentView: 'posts' },
-	decorators: [ withTopPostsCanvas, withStoryRouter ],
+	decorators: [ withWidgetCanvas, withStoryRouter ],
 };
 
 export const WithComparison: Story = {
 	render: renderTopPostsWidget,
 	args: { withComparison: true, contentView: 'posts' },
-	decorators: [ withTopPostsCanvas, withStoryRouter ],
+	decorators: [ withWidgetCanvas, withStoryRouter ],
 };
 
 export const Archives: Story = {
 	render: renderTopPostsWidget,
 	args: { withComparison: true, contentView: 'archives' },
-	decorators: [ withTopPostsCanvas, withStoryRouter ],
+	decorators: [ withWidgetCanvas, withStoryRouter ],
 	parameters: {
 		docs: {
 			description: {
@@ -139,6 +129,7 @@ export const Archives: Story = {
 };
 
 export const WidgetDashboardWithWidget: DashboardStory = {
+	tags: [ 'widget-dashboard' ],
 	render: args => <TopPostsDashboardStory { ...args } />,
 	args: {
 		...DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
@@ -159,7 +150,6 @@ function renderTopPostsOnPreset( preset: PresetType ) {
 	return (
 		<TopPostsRender
 			attributes={ {
-				max: 10,
 				contentView: 'posts',
 				reportParams: getDefaultQueryParams( false, preset ),
 			} }
@@ -197,8 +187,8 @@ export const Error: Story = {
 };
 
 /**
- * Resolved with no rows: the widget shows its empty state (the neutral chart
- * glyph and "No views in this period.").
+ * Resolved with no rows: the widget shows the generic empty state (the magnifier
+ * glyph and "We couldn’t find results for this time period.").
  */
 export const Empty: Story = {
 	render: () => renderTopPostsOnPreset( 'last-365-days' ),

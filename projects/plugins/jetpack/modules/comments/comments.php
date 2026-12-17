@@ -6,6 +6,7 @@
  */
 
 require __DIR__ . '/base.php';
+use Automattic\Jetpack\Comments\Comments;
 use Automattic\Jetpack\Connection\Tokens;
 use Automattic\Jetpack\Status\Host;
 
@@ -130,6 +131,10 @@ class Jetpack_Comments extends Highlander_Comments_Base {
 	 * @since 1.4
 	 */
 	protected function setup_actions() {
+		if ( Comments::is_enabled() ) {
+			return;
+		}
+
 		parent::setup_actions();
 
 		// Selfishly remove everything from the existing comment form.
@@ -142,6 +147,7 @@ class Jetpack_Comments extends Highlander_Comments_Base {
 
 		// Before a comment is posted.
 		add_action( 'pre_comment_on_post', array( $this, 'pre_comment_on_post' ), 1 );
+		add_action( 'comment_closed', array( $this, 'retry_closed_comment_locally' ) );
 
 		// After a comment is posted.
 		add_action( 'comment_post', array( $this, 'add_comment_meta' ) );
@@ -153,6 +159,10 @@ class Jetpack_Comments extends Highlander_Comments_Base {
 	 * @since 1.6.2
 	 */
 	protected function setup_filters() {
+		if ( Comments::is_enabled() ) {
+			return;
+		}
+
 		parent::setup_filters();
 
 		add_filter( 'comment_post_redirect', array( $this, 'capture_comment_post_redirect_to_reload_parent_frame' ), 100 );
@@ -166,6 +176,10 @@ class Jetpack_Comments extends Highlander_Comments_Base {
 	 * In order for comments to work properly for password-protected posts we need to set `wp-postpass` cookie to SameSite none.
 	 */
 	public function manage_post_cookie() {
+		if ( headers_sent() ) {
+			return;
+		}
+
 		$postpass_cookie_key = 'wp-postpass_' . COOKIEHASH;
 
 		if ( empty( $_COOKIE[ $postpass_cookie_key ] ) ) {
@@ -177,7 +191,7 @@ class Jetpack_Comments extends Highlander_Comments_Base {
 		if ( empty( $_COOKIE['verbum-wp-postpass'] ) || ( $_COOKIE['verbum-wp-postpass'] !== $postpass_cookie_value ) ) {
 			$expire = apply_filters( 'post_password_expires', time() + 10 * DAY_IN_SECONDS );
 
-			jetpack_shim_setcookie(
+			setcookie(
 				$postpass_cookie_key,
 				$postpass_cookie_value,
 				array(
@@ -186,10 +200,11 @@ class Jetpack_Comments extends Highlander_Comments_Base {
 					'path'     => '/',
 					'domain'   => COOKIE_DOMAIN,
 					'secure'   => is_ssl(),
+					'httponly' => false, // phpcs:ignore Jetpack.Functions.SetCookie.FoundNonHTTPOnlyFalse -- @todo Can this be set true?
 				)
 			);
 
-			jetpack_shim_setcookie(
+			setcookie(
 				'verbum-wp-postpass',
 				$postpass_cookie_value,
 				array(
@@ -198,20 +213,19 @@ class Jetpack_Comments extends Highlander_Comments_Base {
 					'path'     => '/',
 					'domain'   => COOKIE_DOMAIN,
 					'secure'   => is_ssl(),
+					'httponly' => false, // phpcs:ignore Jetpack.Functions.SetCookie.FoundNonHTTPOnlyFalse -- @todo Can this be set true?
 				)
 			);
 		}
 	}
 
 	/**
-	 * Get the comment avatar from Gravatar or Twitter/Facebook.
-	 *
-	 * Leaving the Twitter reference for legacy comments even though support is no longer offered.
+	 * Get the comment avatar from Gravatar or Facebook.
 	 *
 	 * @since 1.4
 	 *
 	 * @param string $avatar  Current avatar URL.
-	 * @param string $comment Comment for the avatar.
+	 * @param mixed  $comment Comment, user, or email the avatar is for.
 	 * @param int    $size    Size of the avatar.
 	 *
 	 * @return string New avatar
@@ -226,12 +240,20 @@ class Jetpack_Comments extends Highlander_Comments_Base {
 		$foreign_avatar          = get_comment_meta( $comment->comment_ID, 'hc_avatar', true );
 		$foreign_avatar_hostname = wp_parse_url( $foreign_avatar, PHP_URL_HOST );
 		if ( ! $foreign_avatar_hostname ||
-			! preg_match( '/\.?(graph\.facebook\.com|twimg\.com)$/', $foreign_avatar_hostname ) ) {
+			! preg_match( '/\.?graph\.facebook\.com$/', $foreign_avatar_hostname ) ) {
 			return $avatar;
 		}
 
-		// Return the Facebook or Twitter avatar.
-		return preg_replace( '#src=([\'"])[^\'"]+\\1#', 'src=\\1' . esc_url( set_url_scheme( $this->photon_avatar( $foreign_avatar, $size ), 'https' ) ) . '\\1', $avatar );
+		// Insert the escaped URL through a callback: a preg_replace() replacement string would expand a
+		// `$1` inside it into the captured quote, breaking out of the src attribute (stored-XSS vector).
+		$photon_url = esc_url( set_url_scheme( $this->photon_avatar( $foreign_avatar, $size ), 'https' ) );
+		return preg_replace_callback(
+			'#src=([\'"])[^\'"]+\\1#',
+			static function ( $matches ) use ( $photon_url ) {
+				return 'src=' . $matches[1] . $photon_url . $matches[1];
+			},
+			$avatar
+		);
 	}
 
 	/**
@@ -641,7 +663,7 @@ HTML;
 		$post_array = stripslashes_deep( $_POST );
 
 		// Bail if missing the Jetpack token.
-		if ( ! isset( $post_array['sig'] ) || ! isset( $post_array['token_key'] ) || ! is_string( $post_array['sig'] ) ) {
+		if ( ! isset( $post_array['sig'] ) || ! isset( $post_array['token_key'] ) || ! is_string( $post_array['sig'] ) || ! is_string( $post_array['token_key'] ) ) {
 			unset( $_POST['hc_post_as'] );
 			return;
 		}
@@ -653,7 +675,7 @@ HTML;
 			wp_die( esc_html__( 'Nonce verification failed.', 'jetpack' ), 400 );
 		}
 
-		if ( is_string( $post_array['hc_avatar'] ) && str_contains( $post_array['hc_avatar'], '.gravatar.com' ) ) {
+		if ( isset( $post_array['hc_avatar'] ) && is_string( $post_array['hc_avatar'] ) && str_contains( $post_array['hc_avatar'], '.gravatar.com' ) ) {
 			$post_array['hc_avatar'] = htmlentities( $post_array['hc_avatar'], ENT_COMPAT );
 		}
 
@@ -739,6 +761,43 @@ HTML;
 		exit( 0 );
 	}
 
+	/**
+	 * Retry a signed comment form POST locally when it finds comments closed.
+	 *
+	 * Access checks in comments_open() run before pre_comment_on_post(), so the iframe's cookie-less first POST
+	 * needs the same retry here, or comments only visible to logged-in users or subscribers can't be posted.
+	 *
+	 * @since 16.5.1
+	 */
+	public function retry_closed_comment_locally() {
+		// phpcs:ignore WordPress.Security.NonceVerification -- The POST is authenticated by its signature.
+		if ( isset( $_GET['only_once'] ) || ! self::is_signed_comment_post( stripslashes_deep( $_POST ) ) ) {
+			return;
+		}
+		$this->retry_submit_comment_form_locally();
+	}
+
+	/**
+	 * Whether a comment form POST carries a valid signature from the Jetpack comment form.
+	 *
+	 * @param array $post_array Unslashed POST data.
+	 * @return bool
+	 */
+	private static function is_signed_comment_post( $post_array ) {
+		if ( ! isset( $post_array['sig'] ) || ! isset( $post_array['token_key'] ) || ! is_string( $post_array['sig'] ) || ! is_string( $post_array['token_key'] ) ) {
+			return false;
+		}
+		if ( isset( $post_array['hc_avatar'] ) && is_string( $post_array['hc_avatar'] ) && str_contains( $post_array['hc_avatar'], '.gravatar.com' ) ) {
+			$post_array['hc_avatar'] = htmlentities( $post_array['hc_avatar'], ENT_COMPAT );
+		}
+		$blog_token = ( new Tokens() )->get_access_token( false, $post_array['token_key'] );
+		if ( ! $blog_token || is_wp_error( $blog_token ) ) {
+			return false;
+		}
+		$check = self::sign_remote_comment_parameters( $post_array, $blog_token->secret );
+		return ! is_wp_error( $check ) && hash_equals( $check, $post_array['sig'] );
+	}
+
 	/** Capabilities **********************************************************/
 
 	/**
@@ -750,29 +809,38 @@ HTML;
 	 * @param int $comment_id The comment ID.
 	 */
 	public function add_comment_meta( $comment_id ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- The hc_* fields are authenticated by the HMAC check below.
+		$post_array = stripslashes_deep( $_POST );
+
+		// The hc_* identity fields are only trustworthy on a signed request. pre_comment_on_post() checks
+		// that, but only on wp-comments-post.php, so re-check here for any other producer that reaches
+		// comment_post (e.g. Carousel's unauthenticated post_attachment_comment endpoint).
+		if ( ! self::is_signed_comment_post( $post_array ) ) {
+			return;
+		}
+
 		$comment_meta = array();
 
-		// phpcs:disable WordPress.Security.NonceVerification.Missing
 		switch ( $this->is_highlander_comment_post() ) {
 			case 'facebook':
 				$comment_meta['hc_post_as']         = 'facebook';
-				$comment_meta['hc_avatar']          = isset( $_POST['hc_avatar'] ) ? filter_var( wp_unslash( $_POST['hc_avatar'] ) ) : null;
-				$comment_meta['hc_foreign_user_id'] = isset( $_POST['hc_userid'] ) ? filter_var( wp_unslash( $_POST['hc_userid'] ) ) : null;
+				$comment_meta['hc_avatar']          = isset( $_POST['hc_avatar'] ) ? esc_url_raw( wp_unslash( $_POST['hc_avatar'] ) ) : null;
+				$comment_meta['hc_foreign_user_id'] = isset( $_POST['hc_userid'] ) ? sanitize_text_field( wp_unslash( $_POST['hc_userid'] ) ) : null;
 				break;
 
 			// phpcs:ignore WordPress.WP.CapitalPDangit
 			case 'wordpress':
 				// phpcs:ignore WordPress.WP.CapitalPDangit
 				$comment_meta['hc_post_as']         = 'wordpress';
-				$comment_meta['hc_avatar']          = isset( $_POST['hc_avatar'] ) ? filter_var( wp_unslash( $_POST['hc_avatar'] ) ) : null;
-				$comment_meta['hc_foreign_user_id'] = isset( $_POST['hc_userid'] ) ? filter_var( wp_unslash( $_POST['hc_userid'] ) ) : null;
-				$comment_meta['hc_wpcom_id_sig']    = isset( $_POST['hc_wpcom_id_sig'] ) ? filter_var( wp_unslash( $_POST['hc_wpcom_id_sig'] ) ) : null; // since 1.9.
+				$comment_meta['hc_avatar']          = isset( $_POST['hc_avatar'] ) ? esc_url_raw( wp_unslash( $_POST['hc_avatar'] ) ) : null;
+				$comment_meta['hc_foreign_user_id'] = isset( $_POST['hc_userid'] ) ? sanitize_text_field( wp_unslash( $_POST['hc_userid'] ) ) : null;
+				$comment_meta['hc_wpcom_id_sig']    = isset( $_POST['hc_wpcom_id_sig'] ) ? sanitize_text_field( wp_unslash( $_POST['hc_wpcom_id_sig'] ) ) : null; // since 1.9.
 				break;
 
 			case 'jetpack':
 				$comment_meta['hc_post_as']         = 'jetpack';
-				$comment_meta['hc_avatar']          = isset( $_POST['hc_avatar'] ) ? filter_var( wp_unslash( $_POST['hc_avatar'] ) ) : null;
-				$comment_meta['hc_foreign_user_id'] = isset( $_POST['hc_userid'] ) ? filter_var( wp_unslash( $_POST['hc_userid'] ) ) : null;
+				$comment_meta['hc_avatar']          = isset( $_POST['hc_avatar'] ) ? esc_url_raw( wp_unslash( $_POST['hc_avatar'] ) ) : null;
+				$comment_meta['hc_foreign_user_id'] = isset( $_POST['hc_userid'] ) ? sanitize_text_field( wp_unslash( $_POST['hc_userid'] ) ) : null;
 				break;
 
 		}
@@ -953,6 +1021,9 @@ HTML;
 		if ( ! isset( $_GET['for'] ) || 'jetpack' !== $_GET['for'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return $url;
 		}
+
+		// We print this URL and exit before core's wp_safe_redirect() can check it.
+		$url = wp_validate_redirect( $url, home_url( '/' ) );
 
 		$should_show_subscription_modal = $this->should_show_subscription_modal();
 

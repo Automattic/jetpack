@@ -1,6 +1,7 @@
 import { getRedirectUrl } from '@automattic/jetpack-components';
 import { jest } from '@jest/globals';
 import userEvent from '@testing-library/user-event';
+import { FEATURE_GOOGLE_ANALYTICS_JETPACK, FEATURE_WORDADS_JETPACK } from 'lib/plans/constants';
 import { render, screen } from 'test/test-utils';
 import { SettingsCard } from '../index';
 
@@ -121,7 +122,7 @@ describe( 'SettingsCard', () => {
 					<Child />
 				</SettingsCard>
 			);
-			expect( screen.getByRole( 'button' ) ).toBeDisabled();
+			expect( screen.getByRole( 'button' ) ).toHaveAttribute( 'aria-disabled', 'true' );
 		} );
 
 		it( 'when saving, button label is updated to Saving…', () => {
@@ -154,6 +155,19 @@ describe( 'SettingsCard', () => {
 			);
 			expect( screen.getAllByRole( 'button' ) ).toHaveLength( 1 );
 		} );
+	} );
+
+	it( 'does not submit when there is nothing to save', async () => {
+		const user = userEvent.setup();
+		const onSubmit = jest.fn( e => e.preventDefault() );
+		render(
+			<SettingsCard { ...{ ...testProps, isDirty: () => false, onSubmit } }>
+				<Child />
+			</SettingsCard>
+		);
+
+		await user.click( screen.getByRole( 'button' ) );
+		expect( onSubmit ).not.toHaveBeenCalled();
 	} );
 
 	describe( 'When save button is clicked', () => {
@@ -193,6 +207,42 @@ describe( 'SettingsCard', () => {
 			await user.click( button );
 			await user.click( button );
 			expect( onSave ).not.toHaveBeenCalled();
+		} );
+	} );
+
+	describe( 'When the host sells nothing for a feature', () => {
+		const bannerState = {
+			jetpack: {
+				initialState: {
+					currentVersion: '16.5',
+					userData: { currentUser: { permissions: { manage_modules: true } } },
+					siteData: { showPromotions: true },
+				},
+				connection: { user: { currentUser: { isConnected: true, isMaster: true } } },
+			},
+		};
+
+		it.each( [
+			[ 'Ads', FEATURE_WORDADS_JETPACK, 'adsUpgradeUrl', 'Generate income with high-quality ads.' ],
+			[
+				'Google Analytics',
+				FEATURE_GOOGLE_ANALYTICS_JETPACK,
+				'gaUpgradeUrl',
+				'Connect your site to Google Analytics.',
+			],
+		] )( 'drops the %s upsell', ( _name, feature, urlProp, title ) => {
+			const props = { ...testProps, feature, hasConnectedOwner: true };
+			const { rerender } = render(
+				<SettingsCard
+					{ ...props }
+					{ ...{ [ urlProp ]: 'https://wordpress.com/setup/plan-upgrade' } }
+				/>,
+				{ initialState: bannerState }
+			);
+			expect( screen.getByText( title ) ).toBeInTheDocument();
+
+			rerender( <SettingsCard { ...props } { ...{ [ urlProp ]: '' } } /> );
+			expect( screen.queryByText( title ) ).not.toBeInTheDocument();
 		} );
 	} );
 

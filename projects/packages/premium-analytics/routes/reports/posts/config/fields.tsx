@@ -2,41 +2,132 @@
  * External dependencies
  */
 import {
-	flattenStatsLeaves,
 	useSiteHomeUrl,
-	type StatsArchivesItem,
-	type StatsTopPostsItem,
+	type PostThumbnailUrls,
+	type StatsTopPostsComparisonItem,
 } from '@jetpack-premium-analytics/data';
-import { formatMetricValue } from '@jetpack-premium-analytics/formatters';
+import {
+	createReportOriginSearch,
+	pickReportNavigationParams,
+} from '@jetpack-premium-analytics/routing';
 import { safeHttpUrl } from '@jetpack-premium-analytics/ui';
+import {
+	ExternalLink,
+	MetricWithComparison,
+	PostTitleLink,
+	REPORT_TITLE_LINK_CLASS_NAMES,
+	ReportThumbnail,
+} from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
-import { Icon, external } from '@wordpress/icons';
-import { Link } from '@wordpress/route';
+import { page as pageIcon, post as postIcon } from '@wordpress/icons';
+import { useSearch } from '@wordpress/route';
+import { createContext, memo, useContext, useMemo, type JSX } from 'react';
 /**
  * Internal dependencies
  */
-import styles from './fields.module.css';
-import type { Field } from '@wordpress/dataviews';
+import type { ReportPostsTabId } from './tabs';
+import type { Field } from '@jetpack-premium-analytics/externals';
+import type { ArchiveRow } from '@jetpack-premium-analytics/widgets-toolkit';
+
+const VIEWS_DATA_FORMAT = {
+	type: 'number',
+	options: { decimals: 0, useMultipliers: false },
+} as const;
+
+/** Link context every post title shares, resolved once per table rather than once per row. */
+export type PostTitleLinks = {
+	detailSearch: Record< string, unknown >;
+	homeUrl?: string;
+};
+
+type PostTitleProps = {
+	item: StatsTopPostsComparisonItem;
+	links: PostTitleLinks;
+};
 
 /**
- * Render the homepage title using the URL from core site settings.
+ * Resolve the post titles' link context: the report's date window for the detail page, and the
+ * site home for the homepage row.
  *
- * @param props       - Component props.
- * @param props.title - The homepage row title.
- * @return The linked title, or plain text while settings are unavailable.
+ * @param originSection - The active Posts & Pages report tab.
+ * @return The shared title link context.
  */
-function HomepageTitle( { title }: { title: string } ) {
+export function usePostTitleLinks( originSection: ReportPostsTabId ): PostTitleLinks {
+	const search = useSearch( { strict: false } ) as Record< string, unknown > | undefined;
 	const homeUrl = useSiteHomeUrl();
 
-	if ( ! homeUrl ) {
-		return <>{ title }</>;
-	}
+	return useMemo(
+		() => ( {
+			detailSearch: {
+				...pickReportNavigationParams( search ),
+				...createReportOriginSearch( 'posts', originSection ),
+			},
+			homeUrl,
+		} ),
+		[ search, originSection, homeUrl ]
+	);
+}
+
+/**
+ * Render a post row's title. Rows with an ID drill into the internal post/page
+ * detail page, carrying the report's current date window for its breadcrumbs
+ * to return to; the public URL is the external fallback for rows without one.
+ *
+ * The API sends no URL for homepage rows, so they take the site's home URL from
+ * the page. They never take the detail page: the homepage is not a single post.
+ *
+ * @param {PostTitleProps} props - Component props.
+ * @return The linked or plain post title.
+ */
+function PostTitle( { item, links }: PostTitleProps ): JSX.Element {
+	const { detailSearch, homeUrl } = links;
+	const isHomepage = item.type === 'homepage';
+	const title = String( item.label ?? '' );
 
 	return (
-		<a className={ styles.homepageLink } href={ homeUrl } target="_blank" rel="noopener noreferrer">
-			{ title }
-			<Icon className={ styles.externalIcon } icon={ external } size={ 16 } />
-		</a>
+		<PostTitleLink
+			id={ isHomepage ? undefined : item.id }
+			postType={ String( item.type ?? '' ) }
+			label={ title }
+			link={ isHomepage ? homeUrl : item.link }
+			search={ detailSearch }
+			classNames={ REPORT_TITLE_LINK_CLASS_NAMES }
+			title={ title }
+		/>
+	);
+}
+
+// DataViews re-renders every mounted row, each item a fresh copy, whenever a batch mounts; the
+// title link builds a router location per row, so skip it while what it shows is unchanged.
+const MemoizedPostTitle = memo(
+	PostTitle,
+	( previous, next ) =>
+		previous.links === next.links &&
+		previous.item.id === next.item.id &&
+		previous.item.label === next.item.label &&
+		previous.item.link === next.item.link &&
+		previous.item.type === next.item.type
+);
+
+// Thumbnails resolve as rows mount; read them from context so a new one does not rebuild the
+// fields, which DataViews renders as component types and would remount in every row.
+export const PostThumbnailUrlsContext = createContext< PostThumbnailUrls >( {} );
+
+/**
+ * Render a post row's featured-image thumbnail, or its post type icon.
+ *
+ * @param {object}                      props      - Component props.
+ * @param {StatsTopPostsComparisonItem} props.item - The post row.
+ * @return The thumbnail.
+ */
+function PostThumbnail( { item }: { item: StatsTopPostsComparisonItem } ): JSX.Element {
+	const thumbnailUrls = useContext( PostThumbnailUrlsContext );
+
+	return (
+		<ReportThumbnail
+			thumbnailUrl={ thumbnailUrls[ Number( item.id ) ] }
+			fallbackIcon={ item.type === 'page' ? pageIcon : postIcon }
+		/>
 	);
 }
 
@@ -47,126 +138,57 @@ function HomepageTitle( { title }: { title: string } ) {
  * i18n locale data has loaded, mirroring the tab/section definitions on the
  * other routes.
  *
+ * @param withComparison - Whether to render available period-over-period deltas.
+ * @param titleLinks     - Link context from `usePostTitleLinks`.
  * @return The field config.
  */
-export function getPostsFields(): Field< StatsTopPostsItem >[] {
+export function getPostsFields(
+	withComparison: boolean,
+	titleLinks: PostTitleLinks
+): Field< StatsTopPostsComparisonItem >[] {
 	return [
 		{
 			id: 'title',
-			label: __( 'Title', 'jetpack-premium-analytics' ),
+			label: __( 'Title', 'jetpack-premium-analytics-pkg' ),
 			enableGlobalSearch: true,
 			enableHiding: false,
 			getValue: ( { item } ) => String( item.label ?? '' ),
-			render: ( { item } ) => {
-				const title = String( item.label ?? '' );
-
-				// The API sends no URL for homepage rows, so link them to the site
-				// home resolved from core settings. Posts with an ID drill into the
-				// post/page detail page; other rows without an ID stay plain text.
-				if ( item.type === 'homepage' ) {
-					return <HomepageTitle title={ title } />;
-				}
-
-				if ( ! item.id ) {
-					return <>{ title }</>;
-				}
-
-				return (
-					<Link to="/post/$postId" params={ { postId: String( item.id ) } as unknown as never }>
-						{ title }
-					</Link>
-				);
-			},
+			render: ( { item } ) => <MemoizedPostTitle item={ item } links={ titleLinks } />,
+		},
+		{
+			id: 'thumbnail',
+			type: 'media',
+			label: __( 'Thumbnail', 'jetpack-premium-analytics-pkg' ),
+			enableHiding: false,
+			render: ( { item } ) => <PostThumbnail item={ item } />,
 		},
 		{
 			id: 'views',
-			label: __( 'Views', 'jetpack-premium-analytics' ),
+			label: __( 'Views', 'jetpack-premium-analytics-pkg' ),
 			getValue: ( { item } ) => item.views,
 			render: ( { item } ) => (
-				<>{ formatMetricValue( item.views, 'number', { decimals: 0, useMultipliers: false } ) }</>
+				<MetricWithComparison
+					value={ item.views }
+					previousValue={ withComparison ? item.previousViews : undefined }
+					dataFormat={ VIEWS_DATA_FORMAT }
+					fontSize="md"
+				/>
 			),
 		},
 	];
 }
 
 /**
- * A flattened Archives row: the normalized archives report is grouped by
- * archive type (`home`, `tax`, …) with the individual archive pages/terms as
- * children; the table shows the flat list of those entries.
- */
-export type ArchiveRow = {
-	id: string;
-	label: string;
-	views: number;
-	link?: string;
-};
-
-/**
- * Build the visible table label from an archive URL.
- *
- * @param link - The archive URL from the stats response.
- * @return The archive path and query string.
- */
-function getArchiveLinkLabel( link: string ): string | undefined {
-	try {
-		const url = new URL( link, 'https://example.com' );
-		const path = url.pathname.replace( /\/+$/, '' ) || '/';
-
-		return `${ path }${ url.search }`;
-	} catch {
-		return undefined;
-	}
-}
-
-/**
- * Build a fallback label from the normalized archive group path.
- *
- * @param parts - Archive group labels from root to leaf.
- * @return The slash-joined fallback label.
- */
-function getArchiveFallbackLabel( parts: string[] ): string {
-	return parts.filter( Boolean ).join( '/' );
-}
-
-/**
- * Flatten the archives report groups into table rows. The backend groups
- * archive entries by type/taxonomy; DataViews does not show nested rows yet,
- * so the table shows only the leaf archive entries and labels them by URL
- * path/query (`/category/news`, `/?s=analytics`, …).
- *
- * @param items - The top-level archive groups.
- * @return The flat rows.
- */
-export function flattenArchiveRows( items: StatsArchivesItem[] ): ArchiveRow[] {
-	return flattenStatsLeaves< StatsArchivesItem, ArchiveRow >( items, {
-		getChildren: item => item.children,
-		mapLeaf: ( item, { ancestors, indexPath } ) => {
-			const link = typeof item.link === 'string' ? item.link : undefined;
-			const pathLabels = [ ...ancestors, item ].map( entry => String( entry.label ?? '' ) );
-			const rootLabel = String( ( ancestors[ 0 ] ?? item ).label ?? '' );
-
-			return {
-				id: [ rootLabel, ...indexPath ].join( '-' ),
-				label: link
-					? getArchiveLinkLabel( link ) ?? getArchiveFallbackLabel( pathLabels )
-					: getArchiveFallbackLabel( pathLabels ),
-				views: item.value,
-				link,
-			};
-		},
-	} );
-}
-
-/**
  * DataViews field config for the Archives records table.
  *
+ * @param withComparison - Whether to render available period-over-period deltas.
  * @return The field config.
  */
-export function getArchivesFields(): Field< ArchiveRow >[] {
+export function getArchivesFields( withComparison = false ): Field< ArchiveRow >[] {
 	return [
 		{
 			id: 'title',
-			label: __( 'Title', 'jetpack-premium-analytics' ),
+			label: __( 'Title', 'jetpack-premium-analytics-pkg' ),
 			enableGlobalSearch: true,
 			enableHiding: false,
 			getValue: ( { item } ) => item.label,
@@ -177,19 +199,20 @@ export function getArchivesFields(): Field< ArchiveRow >[] {
 					return <>{ item.label }</>;
 				}
 
-				return (
-					<a href={ href } target="_blank" rel="noopener noreferrer">
-						{ item.label }
-					</a>
-				);
+				return <ExternalLink href={ href }>{ item.label }</ExternalLink>;
 			},
 		},
 		{
 			id: 'views',
-			label: __( 'Views', 'jetpack-premium-analytics' ),
+			label: __( 'Views', 'jetpack-premium-analytics-pkg' ),
 			getValue: ( { item } ) => item.views,
 			render: ( { item } ) => (
-				<>{ formatMetricValue( item.views, 'number', { decimals: 0, useMultipliers: false } ) }</>
+				<MetricWithComparison
+					value={ item.views }
+					previousValue={ withComparison ? item.previousViews : undefined }
+					dataFormat={ VIEWS_DATA_FORMAT }
+					fontSize="md"
+				/>
 			),
 		},
 	];

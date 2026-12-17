@@ -11,8 +11,8 @@
 	}
 
 	.label {
-		font-size: 10px;
-		color: #808080;
+		font-size: var(--wpds-typography-font-size-xs);
+		color: var(--wpds-color-foreground-content-neutral-weak);
 		position: relative;
 		left: 8px;
 		line-height: 12px;

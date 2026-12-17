@@ -1,14 +1,23 @@
 import { useState } from 'react';
 import { Button } from '@automattic/jetpack-components';
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { type Props, useMetaQuery } from '$lib/stores/minify';
 import { recordBoostEvent } from '$lib/utils/analytics';
 import styles from './minify-meta.module.scss';
 import CollapsibleMeta from '$features/ui/collapsible-meta/collapsible-meta';
+import SaveButton from '$features/ui/save-button/save-button';
 import { useNotices } from '$features/notice/context';
 import { useMinifyDefaults } from './lib/stores';
 
-const MetaComponent = ( { buttonText, placeholder, datasyncKey }: Props ) => {
+const MetaComponent = ( { placeholder, datasyncKey }: Props ) => {
+	const scriptHelp = __(
+		'Scripts listed here will be excluded from concatenation and minification. They continue loading separately.',
+		'jetpack-boost'
+	);
+	const styleHelp = __(
+		'Styles listed here will be excluded from concatenation and minification. They continue loading separately.',
+		'jetpack-boost'
+	);
 	const noticeId = `minify-meta-${ datasyncKey }`;
 
 	const [ values, updateValues ] = useMetaQuery( datasyncKey, newState => {
@@ -57,26 +66,6 @@ const MetaComponent = ( { buttonText, placeholder, datasyncKey }: Props ) => {
 
 	const htmlId = `jb-minify-meta-${ datasyncKey }`;
 
-	// Be explicit about this because the optimizer breaks the linter otherwise.
-	let summary;
-	if ( values.length > 0 ) {
-		/* Translators: %s refers to the list of excluded items. */
-		summary = sprintf( __( 'Except: %s', 'jetpack-boost' ), values.join( ', ' ) );
-	}
-
-	if ( values.length === 0 ) {
-		summary = __( 'No exceptions.', 'jetpack-boost' );
-	}
-
-	let subHeaderText = '';
-	if ( datasyncKey === 'minify_js_excludes' ) {
-		subHeaderText = __( 'Exclude JS handles:', 'jetpack-boost' );
-	}
-
-	if ( datasyncKey === 'minify_css_excludes' ) {
-		subHeaderText = __( 'Exclude CSS handles:', 'jetpack-boost' );
-	}
-
 	function loadDefaultValue() {
 		setInputValue( defaultValue );
 		/*
@@ -89,11 +78,10 @@ const MetaComponent = ( { buttonText, placeholder, datasyncKey }: Props ) => {
 
 	const content = (
 		<div className={ styles.body }>
-			<div className={ styles.section }>
-				<div className={ styles.title }>{ __( 'Exceptions', 'jetpack-boost' ) }</div>
+			<div className={ styles.section } data-except-content>
 				<div className={ styles[ 'manage-excludes' ] }>
 					<label className={ styles[ 'sub-header' ] } htmlFor={ htmlId }>
-						{ subHeaderText }
+						{ __( 'Add handles separated with a comma:', 'jetpack-boost' ) }
 					</label>
 					<input
 						type="text"
@@ -108,15 +96,13 @@ const MetaComponent = ( { buttonText, placeholder, datasyncKey }: Props ) => {
 						} }
 					/>
 					<div className={ styles.description }>
-						{ __( 'Use a comma (,) to separate the handles.', 'jetpack-boost' ) }
+						{ datasyncKey === 'minify_js_excludes' ? scriptHelp : styleHelp }
 					</div>
-					<Button
+					<SaveButton
 						disabled={ values.join( ', ' ) === inputValue }
 						className={ styles.button }
 						onClick={ save }
-					>
-						{ __( 'Save', 'jetpack-boost' ) }
-					</Button>
+					/>
 					<Button
 						disabled={ inputValue === defaultValue }
 						onClick={ loadDefaultValue }
@@ -133,8 +119,7 @@ const MetaComponent = ( { buttonText, placeholder, datasyncKey }: Props ) => {
 	return (
 		<div className={ styles.wrapper } data-testid={ `meta-${ datasyncKey }` }>
 			<CollapsibleMeta
-				headerText={ summary }
-				toggleText={ buttonText }
+				exceptions={ values }
 				tracksEvent={ togglePanelTracksEvent }
 				onToggleHandler={ onToggleHandler }
 			>

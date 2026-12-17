@@ -2,88 +2,78 @@
  * External dependencies
  */
 import {
-	normalizeReportParams,
-	type IntervalType,
-	type StatsPeriod,
-	type StatsTopPostsItem,
+	usePostThumbnails,
+	type StatsTopPostsComparisonItem,
 } from '@jetpack-premium-analytics/data';
+import { Icon } from '@jetpack-premium-analytics/externals';
+import { jetpack } from '@jetpack-premium-analytics/icons';
+import { useReportDateFilters, useSectionTab } from '@jetpack-premium-analytics/routing';
+import { ROW_BATCH_SIZE, StatsBreadcrumbs } from '@jetpack-premium-analytics/ui';
 import {
-	useDashboardLink,
-	useReportDateFilters,
-	useSectionTab,
-} from '@jetpack-premium-analytics/routing';
-import { DateFiltersPanel } from '@jetpack-premium-analytics/ui';
-import {
-	buildCsvDateRangeFilename,
-	formatLegendLabels,
-	isCsvExportEnabled,
-	ReportErrorState,
 	ReportPageLayout,
-	ReportPageShell,
+	ReportErrorState,
 	ReportPageTabs,
-	ReportPerformanceChart,
+	ReportDrilldownTable,
 	ReportRecordsTable,
-	RowsCsvDownloadButton,
-	useReportRetry,
-	type CsvColumn,
+	ExporterCsvAction,
+	StatsOptionsMenu,
+	archivesCsvExporter,
+	postsPagesCsvExporter,
+	toViewLiveUrl,
+	type ArchiveRow,
 } from '@jetpack-premium-analytics/widgets-toolkit';
-import { Breadcrumbs } from '@wordpress/admin-ui';
+import { Page } from '@wordpress/admin-ui';
 import { useCallback, useMemo, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { useNavigate, useSearch } from '@wordpress/route';
 /**
  * Internal dependencies
  */
 import { route } from '../package.json';
+import reportPageStyles from '../page.module.scss';
+import { REPORTS } from '../registry';
+import { useReportParams } from '../use-report-params';
+import { createViewLiveAction } from '../view-live-action';
 import {
 	getArchivesFields,
 	getPostsFields,
 	getReportPostsTabs,
+	getTabLabel,
+	PostThumbnailUrlsContext,
 	resolveTabId,
 	usePostsReportRecords,
-	type ArchiveRow,
+	usePostTitleLinks,
 } from './config';
+import type { JSX, ReactNode } from 'react';
 
-// Every report is served by the single dynamic route, so route-level hooks read
-// from the shared `/reports/$report` path and navigations target it with the
-// `posts` param.
+// Every report shares the single dynamic route, so route-level hooks and
+// navigations target this path with the `posts` param.
 const ROUTE_FROM = route.path;
-const REPORT_PARAMS = { report: 'posts' };
-const CHART_PERIODS = [ 'day', 'week', 'month' ] as const satisfies readonly StatsPeriod[];
-type ChartPeriod = ( typeof CHART_PERIODS )[ number ];
-
-type ReportCsvRow = {
-	title: string;
-	views: number;
-	url: string;
-};
 
 /**
- * Check whether a URL value is a supported chart period.
+ * Resolve the mounted rows' thumbnails and hand them to the table's thumbnail cells.
  *
- * @param value - The URL search value.
- * @return Whether the value is a chart period.
- */
-function isChartPeriod( value: unknown ): value is ChartPeriod {
-	return CHART_PERIODS.includes( value as ChartPeriod );
-}
-
-/**
- * Choose the chart bucket period for a report interval.
+ * Its own component so a thumbnail arriving re-renders only the cells that read it: the table,
+ * passed in as `children`, is not re-rendered with it.
  *
- * @param interval - The report date interval.
- * @return The default chart bucket period.
+ * @param {object}                        props          - Component props.
+ * @param {StatsTopPostsComparisonItem[]} props.rows     - The rows the table has mounted.
+ * @param {ReactNode}                     props.children - The records table.
+ * @return {JSX.Element} The provider.
  */
-function getDefaultChartPeriod( interval?: IntervalType ): ChartPeriod {
-	if ( interval === 'week' ) {
-		return 'week';
-	}
+function PostThumbnailsProvider( {
+	rows,
+	children,
+}: {
+	rows: StatsTopPostsComparisonItem[];
+	children: ReactNode;
+} ): JSX.Element {
+	const thumbnailUrls = usePostThumbnails( rows, ROW_BATCH_SIZE );
 
-	if ( interval === 'month' || interval === 'quarter' || interval === 'year' ) {
-		return 'month';
-	}
-
-	return 'day';
+	return (
+		<PostThumbnailUrlsContext.Provider value={ thumbnailUrls }>
+			{ children }
+		</PostThumbnailUrlsContext.Provider>
+	);
 }
 
 /**
@@ -93,7 +83,7 @@ function getDefaultChartPeriod( interval?: IntervalType ): ChartPeriod {
  * @param item - The post row.
  * @return The row id.
  */
-function getPostRowId( item: StatsTopPostsItem ): string {
+function getPostRowId( item: StatsTopPostsComparisonItem ): string {
 	return String( item.id ?? item.label );
 }
 
@@ -108,221 +98,181 @@ function getArchiveRowId( item: ArchiveRow ): string {
 }
 
 /**
- * Shared initial view for both tabs' records tables: sorted by views, with the
- * title absorbing all spare width so the metric columns shrink to their
- * content and read right-aligned — table-layout auto otherwise stretches an
- * arbitrary column to fill the table.
+ * Resolve the parent row for DataViews' archives hierarchy.
+ *
+ * @param item - The archive row.
+ * @return The parent row ID, if the row is nested.
+ */
+function getArchiveRowParentId( item: ArchiveRow ): string | undefined {
+	return item.parentId;
+}
+
+/**
+ * Shared initial view for both tabs, sorted by views. The title is the primary
+ * column on both, and absorbs the spare width so the metric column shrinks to content.
  */
 const RECORDS_VIEW = {
 	sort: { field: 'views', direction: 'desc' as const },
 	layout: {
 		styles: {
-			title: { width: '100%' },
 			views: { align: 'end' as const },
 		},
 	},
 };
 
+const POSTS_VIEW = { ...RECORDS_VIEW, titleField: 'title', mediaField: 'thumbnail' };
+
 /**
- * Premium Analytics Posts & Pages report page component.
- *
- * The second-level "view all" report for the Posts & Pages traffic module,
- * composed on the shared report-page framework: breadcrumb header, internal
- * Posts & Pages / Archives tabs, the shared date-range + comparison picker,
- * the performance chart, and a Core DataViews table of the active tab's
- * records by views for the selected range. Chart and table derive from the
- * same bucketed report, so the chart shows exactly the records listed below
- * it. Post titles drill into the post/page detail route.
+ * Second-level "view all" report for the Posts & Pages traffic module. Post titles
+ * drill into the post/page detail route.
  *
  * @return {JSX.Element} The Posts & Pages report page.
  */
 function PostsReport(): JSX.Element {
-	// The route guard guarantees the report window params are seeded, so the
-	// URL search is the single source of truth for dates, interval, and
-	// comparison — resolve it with the same normalizer the widgets use.
-	const search = useSearch( { from: ROUTE_FROM } ) as Record< string, string | undefined >;
-	const reportParams = useMemo(
-		() => normalizeReportParams( search as Parameters< typeof normalizeReportParams >[ 0 ] ),
-		[ search ]
-	);
+	// The route guard guarantees the window params are seeded, so URL search is the
+	// single source of truth — resolve it with the same normalizer the widgets use.
+	const reportParams = useReportParams();
 
 	const tabs = useMemo( () => getReportPostsTabs(), [] );
 	const [ activeTab, setActiveTab ] = useSectionTab( ROUTE_FROM, resolveTabId );
 
-	const chartPeriod = isChartPeriod( search.period )
-		? search.period
-		: getDefaultChartPeriod( reportParams.interval );
-	const records = usePostsReportRecords( activeTab, reportParams, chartPeriod );
-	const retry = useReportRetry( records.refetch );
-
-	const postsFields = useMemo( () => getPostsFields(), [] );
-	const archivesFields = useMemo( () => getArchivesFields(), [] );
-
-	const chartMetrics = useMemo(
-		() => [ { key: 'views', label: __( 'Views', 'jetpack-premium-analytics' ) } ],
-		[]
+	const records = usePostsReportRecords( activeTab, reportParams );
+	const [ visiblePostRows, setVisiblePostRows ] = useState< StatsTopPostsComparisonItem[] >( [] );
+	const handleVisiblePostRowsChange = useCallback( ( rows: StatsTopPostsComparisonItem[] ) => {
+		// Keep the array while the mounted rows are the same ones, so the thumbnail queries stay put.
+		setVisiblePostRows( previous =>
+			previous.length === rows.length && previous.every( ( row, index ) => row === rows[ index ] )
+				? previous
+				: rows
+		);
+	}, [] );
+	const titleLinks = usePostTitleLinks( activeTab );
+	const postsFields = useMemo(
+		() => getPostsFields( records.posts.hasComparison, titleLinks ),
+		[ titleLinks, records.posts.hasComparison ]
 	);
-	const chartLegendLabels = useMemo( () => formatLegendLabels( reportParams ), [ reportParams ] );
-
-	const csvColumns = useMemo< CsvColumn< ReportCsvRow >[] >(
+	const archivesFields = useMemo(
+		() => getArchivesFields( records.archives.hasComparison ),
+		[ records.archives.hasComparison ]
+	);
+	const postActions = useMemo(
 		() => [
-			{ key: 'title', label: __( 'Title', 'jetpack-premium-analytics' ) },
-			{ key: 'views', label: __( 'Views', 'jetpack-premium-analytics' ) },
-			{ key: 'url', label: __( 'URL', 'jetpack-premium-analytics' ) },
+			createViewLiveAction< StatsTopPostsComparisonItem >( item =>
+				toViewLiveUrl( 'post', item.id, item.link )
+			),
 		],
 		[]
 	);
-	const csvRows = useMemo< ReportCsvRow[] >( () => {
-		const rows =
-			activeTab === 'posts-pages'
-				? records.posts.rows.map( item => ( {
-						title: String( item.label ?? '' ),
-						views: item.views,
-						url: item.link ?? '',
-				  } ) )
-				: records.archives.rows.map( item => ( {
-						title: item.label,
-						views: item.views,
-						url: item.link ?? '',
-				  } ) );
 
-		return rows.sort( ( a, b ) => b.views - a.views );
-	}, [ activeTab, records.posts.rows, records.archives.rows ] );
-	const activeRecords = activeTab === 'posts-pages' ? records.posts : records.archives;
-	const canExport =
-		isCsvExportEnabled() &&
-		csvRows.length > 0 &&
-		! activeRecords.isLoading &&
-		! activeRecords.isFetching &&
-		! activeRecords.isError;
-	const csvFilename = buildCsvDateRangeFilename(
-		activeTab === 'posts-pages' ? 'top-posts' : 'archives',
-		reportParams
-	);
-
-	// The chart period is written to the URL and applied to the daily report
-	// data client-side rather than living in component state.
-	const navigate = useNavigate();
-	const handleIntervalChange = useCallback(
-		( interval: IntervalType ) => {
-			const period = isChartPeriod( interval ) ? interval : getDefaultChartPeriod( interval );
-			navigate( {
-				to: ROUTE_FROM,
-				/*
-				 * The router is built dynamically, so `/reports/$report` has no
-				 * statically-typed params/search schema (tanstack widens them to
-				 * `never`). Cast the same way the routing package does when it
-				 * writes the URL.
-				 */
-				params: REPORT_PARAMS as unknown as never,
-				replace: true,
-				search: ( ( current: Record< string, unknown > ) => ( {
-					...current,
-					period,
-				} ) ) as unknown as never,
-			} );
-		},
-		[ navigate ]
-	);
+	// One element per tab: the two exporters' row types cannot share one generic call.
+	const csvAction =
+		activeTab === 'posts-pages' ? (
+			<ExporterCsvAction
+				exporter={ postsPagesCsvExporter }
+				items={ records.posts.rows }
+				status={ records.posts }
+				reportParams={ reportParams }
+			/>
+		) : (
+			<ExporterCsvAction
+				exporter={ archivesCsvExporter }
+				items={ records.archives.items }
+				status={ records.archives }
+				reportParams={ reportParams }
+			/>
+		);
 
 	// Date-range state lives in the URL search params, staged and committed by
 	// the shared date-filter controller — same model as the dashboard.
 	const dateFilters = useReportDateFilters( ROUTE_FROM );
 
-	// The breadcrumb's "Stats" crumb links back to the dashboard, carrying the
-	// current date range and comparison so returning restores the same view.
-	const dashboardLink = useDashboardLink();
+	// Kept across the re-render each mounted batch causes here, which would otherwise draw every row again.
+	const postsTable = useMemo(
+		() => (
+			<ReportRecordsTable< StatsTopPostsComparisonItem >
+				key="posts-pages"
+				data={ records.posts.rows }
+				fields={ postsFields }
+				getItemId={ getPostRowId }
+				isLoading={ records.posts.isLoading }
+				isFetching={ records.posts.isFetching }
+				initialView={ POSTS_VIEW }
+				searchLabel={ __( 'Search posts', 'jetpack-premium-analytics-pkg' ) }
+				actions={ postActions }
+				onChangePageItems={ handleVisiblePostRowsChange }
+			/>
+		),
+		[
+			records.posts.rows,
+			records.posts.isLoading,
+			records.posts.isFetching,
+			postsFields,
+			postActions,
+			handleVisiblePostRowsChange,
+		]
+	);
 
-	// Container element for the date filters panel responsive layout.
-	const [ containerElement, setContainerElement ] = useState< HTMLDivElement | null >( null );
+	/*
+	 * Keyed by tab so the table's internal view state (sort, search, page)
+	 * resets when the records set changes.
+	 */
+	const recordsTable =
+		activeTab === 'posts-pages' ? (
+			<PostThumbnailsProvider rows={ visiblePostRows }>{ postsTable }</PostThumbnailsProvider>
+		) : (
+			<ReportDrilldownTable< ArchiveRow >
+				key="archives"
+				data={ records.archives.rows }
+				fields={ archivesFields }
+				getItemId={ getArchiveRowId }
+				getItemParentId={ getArchiveRowParentId }
+				isLoading={ records.archives.isLoading }
+				isFetching={ records.archives.isFetching }
+				initialView={ RECORDS_VIEW }
+				searchLabel={ __( 'Search archives', 'jetpack-premium-analytics-pkg' ) }
+				hideLevelMarkers
+				collapsible
+				defaultExpanded="none"
+			/>
+		);
+
+	const { getLabel } = REPORTS.posts;
 
 	return (
-		<ReportPageShell
-			tabbed
-			breadcrumbs={
-				<Breadcrumbs
-					items={ [
-						{ label: __( 'Stats', 'jetpack-premium-analytics' ), to: dashboardLink },
-						{ label: __( 'Posts & Pages', 'jetpack-premium-analytics' ) },
-					] }
-				/>
-			}
-			subTitle={ __( 'All your posts and archive pages.', 'jetpack-premium-analytics' ) }
+		<Page
+			className={ reportPageStyles.page }
+			visual={ <Icon icon={ jetpack } /> }
+			breadcrumbs={ <StatsBreadcrumbs items={ [ { label: getLabel() } ] } /> }
 			actions={
-				canExport ? (
-					<RowsCsvDownloadButton
-						label={ __( 'Download', 'jetpack-premium-analytics' ) }
-						variant="solid"
-						showIcon={ false }
-						columns={ csvColumns }
-						rows={ csvRows }
-						filename={ csvFilename }
-					/>
-				) : undefined
+				<>
+					{ csvAction }
+					<StatsOptionsMenu />
+				</>
 			}
 		>
 			<ReportPageLayout
+				title={ getTabLabel( activeTab ) }
 				tabs={ <ReportPageTabs tabs={ tabs } value={ activeTab } onChange={ setActiveTab } /> }
-				filters={
-					<div ref={ setContainerElement }>
-						<DateFiltersPanel { ...dateFilters } containerElement={ containerElement } />
-					</div>
-				}
+				dateFilters={ dateFilters }
+				withAllTime
 			>
-				{ records.isError ? (
-					<ReportErrorState
-						title={ __( 'Unable to load posts', 'jetpack-premium-analytics' ) }
-						onRetry={ retry }
-					/>
-				) : (
-					<>
-						<ReportPerformanceChart
-							primary={ records.chart.primary }
-							comparison={ records.chart.comparison }
-							isLoading={ records.chart.isLoading }
-							metrics={ chartMetrics }
-							interval={ chartPeriod }
-							onIntervalChange={ handleIntervalChange }
-							legendLabels={ chartLegendLabels }
-						/>
-						{ /*
-						 * Keyed by tab so the table's internal view state (sort,
-						 * search, page) resets when the records set changes.
-						 */ }
-						{ activeTab === 'posts-pages' ? (
-							<ReportRecordsTable< StatsTopPostsItem >
-								key="posts-pages"
-								data={ records.posts.rows }
-								fields={ postsFields }
-								getItemId={ getPostRowId }
-								isLoading={ records.posts.isLoading }
-								initialView={ RECORDS_VIEW }
-								searchLabel={ __( 'Search posts', 'jetpack-premium-analytics' ) }
-							/>
-						) : (
-							<ReportRecordsTable
-								key="archives"
-								data={ records.archives.rows }
-								fields={ archivesFields }
-								getItemId={ getArchiveRowId }
-								isLoading={ records.archives.isLoading }
-								initialView={ RECORDS_VIEW }
-								searchLabel={ __( 'Search archives', 'jetpack-premium-analytics' ) }
-							/>
-						) }
-					</>
-				) }
+				<ReportErrorState
+					status={ records }
+					retryDescription={ __(
+						"We couldn't load posts. Please try again in a moment.",
+						'jetpack-premium-analytics-pkg'
+					) }
+				>
+					{ recordsTable }
+				</ReportErrorState>
 			</ReportPageLayout>
-		</ReportPageShell>
+		</Page>
 	);
 }
 
 /**
- * Posts & Pages report page (default export for the report registry).
- *
- * React Query, global errors, and the chart theme are provided by the
- * `/reports/$report` stage, which renders this lazily via the registry's
- * `load` — the page mounts no providers of its own.
+ * Registry entry point; React Query and error handling come from the
+ * `/reports/$report` stage that renders this.
  *
  * @return {JSX.Element} The Posts & Pages report page.
  */

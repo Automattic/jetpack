@@ -1,6 +1,7 @@
 {
 	"name": "jpa/file-downloads",
-	"title": "File downloads",
+	"icon": "jpa/download",
+	"title": "Top downloaded",
 	"description": "Most downloaded files on your site.",
 	"help": {
 		"content": "The files your visitors downloaded most often, sorted by number of downloads.",
@@ -12,5 +13,13 @@
 		]
 	},
 	"category": "stats",
-	"presentation": "framed"
+	"presentation": "framed",
+	"actions": [
+		{
+			"id": "view-all",
+			"label": "View all",
+			"relevance": "high",
+			"href": "admin.php?page=jetpack-premium-analytics-wp-admin&p=%2Freports%2Fdownloads"
+		}
+	]
 }

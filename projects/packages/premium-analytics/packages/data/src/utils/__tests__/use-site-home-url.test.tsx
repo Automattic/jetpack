@@ -1,42 +1,29 @@
 /**
- * External dependencies
- */
-import { renderHook } from '@testing-library/react';
-/**
  * Internal dependencies
  */
 import { useSiteHomeUrl } from '../use-site-home-url';
 
-const mockGetEntityRecord = jest.fn();
-
-jest.mock( '@wordpress/core-data', () => ( {
-	store: 'core',
-} ) );
-
-jest.mock( '@wordpress/data', () => ( {
-	useSelect: ( selector: ( select: () => { getEntityRecord: jest.Mock } ) => unknown ) =>
-		selector( () => ( { getEntityRecord: mockGetEntityRecord } ) ),
-} ) );
+function setScriptData( data: Record< string, unknown > ) {
+	Object.defineProperty( window, 'JetpackScriptData', {
+		configurable: true,
+		value: data,
+	} );
+}
 
 describe( 'useSiteHomeUrl', () => {
-	beforeEach( () => {
-		mockGetEntityRecord.mockReset();
+	afterEach( () => {
+		delete window.JetpackScriptData;
 	} );
 
-	it( 'returns the site URL from the core site settings', () => {
-		mockGetEntityRecord.mockReturnValue( { url: 'https://example.com/' } );
+	it( 'reads the site URL from the script data', () => {
+		setScriptData( { premium_analytics: { home_url: 'https://example.com' } } );
 
-		const { result } = renderHook( () => useSiteHomeUrl() );
-
-		expect( mockGetEntityRecord ).toHaveBeenCalledWith( 'root', 'site' );
-		expect( result.current ).toBe( 'https://example.com/' );
+		expect( useSiteHomeUrl() ).toBe( 'https://example.com' );
 	} );
 
-	it( 'returns undefined when the site settings are unavailable', () => {
-		mockGetEntityRecord.mockReturnValue( undefined );
+	it( 'is undefined on a page that carries none', () => {
+		setScriptData( { premium_analytics: {} } );
 
-		const { result } = renderHook( () => useSiteHomeUrl() );
-
-		expect( result.current ).toBeUndefined();
+		expect( useSiteHomeUrl() ).toBeUndefined();
 	} );
 } );

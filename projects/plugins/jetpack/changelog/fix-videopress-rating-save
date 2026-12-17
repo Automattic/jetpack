@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+VideoPress: Save a video's rating on the site when its details had no rating before.

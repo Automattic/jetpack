@@ -35,7 +35,7 @@ export function getUpgradeUrl( { planSlug, plan, postId, postType } ) {
 							plan_upgraded: 1,
 						}
 					);
-			  }
+				}
 			: () => {
 					// The editor for CPTs has an `edit/` route fragment prefixed.
 					const postTypeEditorRoutePrefix = [ 'page', 'post' ].includes( postType ) ? '' : 'edit';
@@ -50,7 +50,7 @@ export function getUpgradeUrl( { planSlug, plan, postId, postType } ) {
 								{
 									plan_upgraded: 1,
 								}
-						  )
+							)
 						: addQueryArgs(
 								window.location.protocol +
 									`//${ getSiteFragment().replace( '::', '/' ) }/wp-admin/post.php`,
@@ -59,8 +59,8 @@ export function getUpgradeUrl( { planSlug, plan, postId, postType } ) {
 									post: postId,
 									plan_upgraded: 1,
 								}
-						  );
-			  }
+							);
+				}
 	)();
 
 	// Redirect to calypso plans page for WoC sites.
@@ -148,6 +148,15 @@ const usableBlockWithFreePlan = [
 		mediaReplaceFlow: true,
 		fileType: 'audio',
 		description: __( 'Upgrade your plan to upload audio', 'jetpack-shared-extension-utils' ),
+	},
+	{
+		name: 'core/video',
+		mediaPlaceholder: true,
+		mediaReplaceFlow: true,
+		fileType: 'video',
+		// The banner stays up while this attribute is empty: an empty block can only be filled by uploading.
+		bannerUntilAttribute: 'src',
+		description: __( 'Upgrade your plan to upload videos', 'jetpack-shared-extension-utils' ),
 	},
 ];
 

@@ -5,6 +5,423 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.68.0] - 2026-12-16
+### Added
+- VideoPress library: add Cancel for uploads that are queued or still sending. A cancelled upload stops and leaves the library. [#56250]
+
+### Changed
+- Explain on the video details page why a private video may have appeared after a plan change, and how to restore access. [#56146]
+- Free plan: up to 5 videos; deleting one opens a slot. Update the dashboard limit, the upgrade copy and the editor upload error. [#56093]
+- Update dependencies. [#56045]
+- Update package dependencies. [#55217]
+
+## [0.67.0] - 2026-12-10
+### Changed
+- Admin UI: Remove design token fallback for WordPress <7.1. [#55960]
+
+## [0.66.1] - 2026-12-09
+### Fixed
+- Caption manager: Allow managing a video's caption tracks only on the site that video belongs to.
+- Caption manager: Show a video's caption tracks only to people who can edit that video.
+- Channel: Show a video's transcript only to people who may watch the video.
+- Channel: Show no title, description or poster for private or 17+ videos, and none for videos from other sites.
+- Dashboard: Open a video or playlist page only when its link holds a valid ID, and show the not-found page otherwise.
+- Media Library: Match each video only to the attachment that stores its exact VideoPress ID, and keep users from changing that ID through custom fields.
+- Newsletter emails: Show a link to the post instead of a video's poster or thumbnail for a Video block whose video is private, rated 17+ or no longer served.
+- Playlist: Only load VideoPress player addresses into the playlist player.
+- Playlists: Leave playlists from password-protected, subscriber-only and paywalled posts out of the site playlist list, while keeping them in the dashboard for their editors.
+- Private videos: Apply a Paid Content block's plans to videos a Latest Videos Playlist inside it shows.
+- Private videos: Only let a post authorize the videos shown on its own page.
+- Subtitles: Send a private video's playback token only with requests for its own subtitle and chapter files, and offer Edit and Download once its track list has loaded.
+- Video block: Send poster, track and video detail requests only for a valid VideoPress ID.
+- Video block: Wait for a video's details to load before they can be edited, and save only the details changed in the block settings.
+
+## [0.66.0] - 2026-12-07
+### Added
+- Add a site setting that turns off downloads for every video and stops them from being turned on for individual videos. [#55716]
+
+### Changed
+- Update package dependencies. [#55595] [#55619] [#55621] [#55738]
+- Video block: Explain why a video preview failed to load, show the error in the standard error style, and make "Choose another video" return to the upload screen. [#55604]
+
+### Fixed
+- Newsletter: Show a sharp video thumbnail in emails. [#55728]
+- Stats: Fix an error when another plugin replaces the response from WordPress.com. [#55617]
+- VideoPress: Keep saving a video on its edit screen instead of redirecting to the VideoPress dashboard, which showed a blank or plan page. [#55775]
+
+## [0.65.0] - 2026-11-30
+### Changed
+- VideoPress block and shortcode: play videos in the page on iPhones by default, instead of opening the system fullscreen player. Turning "Play Inline" off still gets the fullscreen player. [#55068]
+
+## [0.64.0] - 2026-11-30
+### Added
+- Dashboard: Show a notice on every tab while only logged-in users can play your videos. [#55392]
+
+### Changed
+- Admin shell: Decide whether the dashboard joins the shell with the same check that registers its page. [#55310]
+- Admin shell: Open VideoPress on WordPress.com Simple sites from the Jetpack menu without a page load. [#55523]
+- Admin shell: Pass the dashboard page data through the shell member `data` key. [#55309]
+- Library: Always show the Upload to VideoPress button on local videos, in both grid and table layouts. [#55394]
+
+### Fixed
+- Dashboard: Offer an unused license in the free-plan notice instead of a second, separate license banner. [#55397]
+- Dashboard: Tell an administrator whose own WordPress.com account is not connected that only their account is missing, instead of asking them to set up VideoPress. [#55393]
+- Play private videos in block templates on views without a post, such as a 404 page. [#55496]
+- Video block: Keep the post from being saved or published while a video is still uploading, so the video is not lost. [#55492]
+
+## [0.63.1] - 2026-11-23
+### Changed
+- Admin shell: Record the page view again when the shell shows the VideoPress page again. [#55078]
+- Dashboard: Load the media library when a thumbnail upload opens it, instead of on every page load. [#55121]
+- Dashboard: Show portrait videos in a tall player on the video details page instead of a small letterboxed one. [#55298]
+- Dashboard: Skip the library count requests the Library page can answer without them. [#55210]
+- Dashboard: Tell free-plan users on the Overview tab that they have used their one video, not that one upload is allowed. [#55247]
+- Update dependencies. [#55058]
+
+### Fixed
+- Admin shell: Don't ask a second time about unsaved edits when the shell already asked before loading the page. [#55111]
+- Channel: Only match and quote private videos' transcripts in playlist searches for site members. [#55157]
+- Dashboard: Match the "Record a video" button height to the upload buttons beside it. [#55081]
+- Media Library: Delete selected VideoPress videos a few at a time, with progress and per-item errors, and stop reporting a video as deleted when WordPress.com did not confirm it. [#55197]
+- Private videos: Apply the post's password check to video access. [#55287]
+- Video block: Validate preview-on-hover timing values so incomplete block attributes no longer emit PHP warnings or invalid player data. [#55198]
+
+## [0.63.0] - 2026-11-16
+### Added
+- Channels: Find videos by words spoken in them, show the matching passage with its time, and open the video at that moment. [#54642]
+- Join the admin shell, so switching to and from other Jetpack dashboards skips the page load when the admin shell flag is on. [#54768]
+- Keep a searchable transcript of each channel video from its edited or VideoPress caption track, rebuilt when tracks change, and add a transcript REST route. [#54641]
+- Register the video single-report page on the Premium Analytics dashboard. [#54185]
+
+### Changed
+- Admin shell: Declare the page title and subtitle shown while the dashboard opens, when the admin shell flag is on. [#54945]
+- Dashboard: Switch the Library and Playlists between grid and table in one click. [#54990]
+- Latest Videos Playlist: Style the search, sort and length controls and pagination like the playlist, with the theme's font and button styles. [#54738]
+- Update package dependencies. [#54703]
+
+### Fixed
+- Dashboard: Ask before the Jetpack admin shell opens VideoPress at another screen while a video, trim, chapter or playlist edit is unsaved, and keep the trim and chapter editors from asking while another dashboard is on screen. [#54951]
+- Dashboard: Show an error when a video details or privacy change is not saved, instead of reporting success. [#54929]
+- Playlists: Load the Playlists tab on WordPress.com sites, where it showed "We couldn't load your playlists." [#54894]
+
+## [0.62.0] - 2026-11-09
+### Added
+- Dashboard: Add a Playlists tab to create, edit, publish and delete video playlists, with every Video Playlist block setting. [#54504]
+
+### Changed
+- Stats dashboard: open the Top videos list tall enough for its ten entries. [#54603]
+- Top videos widget: Take the chart's accessible name from the widget title instead of repeating it. [#54513]
+- Update package dependencies. [#54512]
+- Use the design system progress bar for the upload, processing and storage meters. [#54512]
+- Use the design system tooltip for the upload buttons. [#54512]
+
+### Fixed
+- Recording: Explain camera and microphone errors with steps to fix them, and retry once access is allowed. [#54509]
+- Uploads: Report failures when an upload cannot be initialized. [#54475]
+
+## [0.61.0] - 2026-11-02
+### Added
+- Add camera recording with selectable filters, animated controls, mirrored preview, and trim-and-cut editing before uploading from the dashboard and VideoPress block. [#54233]
+- Analytics: Play the video on its stats report. [#54291]
+
+### Changed
+- Overview: Make the date range picker keyboard-navigable with arrow keys. [#54200]
+- Show the error when connecting from the pricing table fails in a notice above the table, so it no longer pushes the paid plan's button out of line. [#54218]
+- Update package dependencies. [#53869]
+
+### Fixed
+- Stats: Fix incorrect video statistics on sites configured to use HTML query separators. [#54262]
+- Video Playlist and Latest Videos Playlist blocks: Show the first video and a grid of thumbnails linking to the post in newsletter emails. [#54261]
+
+## [0.60.1] - 2026-10-28
+### Changed
+- Update package dependencies. [#54118]
+
+## [0.60.0] - 2026-10-26
+### Added
+- Make the Trim & cut editor available by default. [#54053]
+- Top videos widget: Upload the first video from the widget's empty state and follow it while it processes. [#53887]
+
+### Changed
+- Require widget contract 2.0.0 of the Premium Analytics dashboard. [#53885]
+- Top videos widget: Show the View all link and the CSV download in the card footer. [#53881]
+- Update package dependencies. [#53951]
+
+### Fixed
+- Dashboard: Show why connecting the site failed on the pricing and connect screens. [#53289]
+- Editor: Prevent timeline handles from jumping after releasing a drag outside the timeline. [#54049]
+- Keep the playhead in place when adjusting trim handles. [#54045]
+- Top videos widget: the title, description and help note declared in widget.json reach the translation catalog. [#53850]
+- Video block: Attach newly uploaded videos to the post or page being edited. [#54044]
+
+## [0.59.0] - 2026-10-20
+### Added
+- Channel blocks: Show authors a call to action, and optionally visitors a note, while a channel has no videos or playlists. [#53510]
+
+### Changed
+- Settings: Match the card spacing and top margin of the other Jetpack settings screens. [#53607]
+
+## [0.58.0] - 2026-10-19
+### Added
+- Add a Channel Details block to channel sites, with the channel's handle, subscribers, videos, playlists, views and start date. [#53506]
+- Add an Episode Navigation block. [#53509]
+- Add a Playlist Details block. [#53508]
+- Add a Video Details block, and let the VideoPress Video block play the newest upload. [#53507]
+- Channel: Add a page per playlist. The Video Playlist block can show the playlist being viewed, its entries keep the playlist context, and All Playlists cards link to playlist pages and can hide the playlist being viewed. [#53504]
+- Channel: Add the data layer the channel blocks read: video lists, play and subscriber counts. [#53503]
+- Latest Videos Playlist: Add sorting, search and length filters, numbered pages, an option to leave out the video being viewed, and view counts with upload dates. [#53505]
+- Show an upload link in Top videos when the site has no VideoPress videos. [#53469]
+- Video Playlist block: Add a source setting to show a playlist published on the site, picked from a list and previewed in the editor. All Playlists block: Add a "Recently updated" order and an option to show each playlist's last update and length. [#53657]
+
+### Changed
+- Name the videos and their views above the Top videos list. [#53697]
+- Update package dependencies. [#53004] [#53806]
+- Use apply_shortcodes() terminology instead of do_shortcode(). [#53552]
+- Video Playlist: Open this site's video pages in the same tab, and mark the entry of the video being viewed. [#53502]
+
+### Fixed
+- Channel: Only open a channel video page for a video uploaded to this site. [#53501]
+- Name the Top videos chart after its widget, so screen readers can tell it apart from the other dashboard charts. [#53333]
+- Prevent new uploads from reusing attachment IDs retained by VideoPress after a site restore. [#53791]
+- VideoPress: Show failed conversions with delete and re-upload guidance, and retry locked resumable uploads. [#53614]
+
+## [0.57.0] - 2026-10-12
+### Added
+- Add trim and cut editing to the video block toolbar and clarify the editor tool icons. [#53100]
+
+## [0.56.0] - 2026-10-07
+### Security
+- Playback: Strengthen authorization for private videos. [#53240]
+
+### Added
+- Onboarding: Add an introductory video to the first-run welcome modal. [#53208]
+- Show video posters in the Premium Analytics Top videos widget, linked to the video detail page. [#53011]
+
+### Removed
+- Remove the legacy VideoPress dashboard. The Jetpack > VideoPress menu now shows only when the modernized dashboard is available. [#53068]
+
+### Fixed
+- Dashboard: Show an error and stop the Get VideoPress button from staying busy when checkout cannot start. [#53069]
+- Keep the editing preview on retained footage when playback reaches a trim or trailing cut. [#53219]
+- Scroll the timeline while dragging cuts beyond the visible area. [#53218]
+- Start new cuts at the playhead, or end there when it is at the end of the video, and keep a gap from existing cuts. [#53216]
+
+## [0.55.0] - 2026-10-05
+### Added
+- Add a site setting that turns off sharing for every video and stops it from being turned on for individual videos. [#52991]
+- Caption manager: Add a warning when a private video's preview may not play. [#53066]
+- Channel: Give every VideoPress video its own page at `/videopress?v=GUID` for themes that opt in, and add a "Show the video being viewed" option to the video block. [#52666]
+- Library: Add support for editing video details while uploads are in progress. [#53030]
+- Register the Top videos widget of the Premium Analytics dashboard from this package. [#52909]
+- Video Playlist block: Show the playlist title as an editable heading above the playlist, with a setting to turn it off. [#52825]
+
+### Changed
+- Overview: Show the views chart tooltip on the shared chart tooltip surface. [#52850]
+- Update package dependencies. [#52999]
+
+### Fixed
+- Latest Videos Playlist block: List the site's videos on WordPress.com Simple pages. [#53001]
+- Upgrade: Send WordPress.com sites to the Business plan instead of an incompatible VideoPress product. [#52923]
+- Video block: Offer an upgrade action when uploads require a paid plan. [#52983]
+
+## [0.54.0] - 2026-09-29
+### Added
+- Playlist blocks: Add a "Show player" setting; when off, clicking a video opens it on VideoPress. [#52808]
+
+### Changed
+- Use core SnackbarNotices instead of Jetpack GlobalNotices. [#52193]
+
+### Fixed
+- Admin: Keep the "Learn more" support link up to date through the redirect service. [#52907]
+- Dashboard: Ask before deleting videos, and warn before leaving the page while an upload is running. [#52815]
+- Dashboard: Stop logging a console error about missing Jetpack configuration. [#52809]
+
+## [0.53.0] - 2026-09-28
+### Added
+- Add an All Playlists block that lists every Video Playlist published on the site as a grid or a list. [#52724]
+- Add a site-wide playlist index option that records every published Video Playlist, and give the Video Playlist block title and description settings. [#52729]
+- Add a trim and cut editor with preview, undo and original video restoration, behind the `jetpack_videopress_trim_cut` filter. [#52857]
+
+### Fixed
+- Dashboard: Fix a just-uploaded video briefly showing up a second time as a local video in the Library. [#52822]
+- Library: Prevent the empty library prompt from appearing while videos are loading. [#52819]
+- Show Jetpack in-dashboard messages on the dashboard again. [#52641]
+- Show poster generation errors and allow retrying a failed video frame. [#52759]
+
+## [0.52.0] - 2026-09-23
+### Added
+- Add a Latest Videos Playlist block that plays the site's newest VideoPress videos, with the number of videos set in the block settings. [#52665]
+
+### Changed
+- Inline player: Draw the facade's play button like the player's and show the player's loading spinner from the click until the player has mounted. [#52574]
+- Use the shared wp-build-polyfills helper to order the screen-ID alias around wp-build's generated enqueue check. [#52583]
+
+### Fixed
+- Exclude `wordpress-augmentations.d.ts` from published package. [#52650]
+- Fix private video playback on sites using WPML. [#52659]
+- Footer: Hide Products and Help links when My Jetpack is unavailable. [#52557]
+- Inline player: Show the poster of private videos, and of videos the server could not look up, before they are played instead of a black box. [#52574]
+
+## [0.51.1] - 2026-09-21
+### Fixed
+- Chapters: Explain which formatting requirements prevent chapters in video descriptions from being saved. [#52488]
+- Dashboard: Restore the admin screen ID after the wp-build enqueue check. [#52471]
+
+## [0.51.0] - 2026-09-18
+### Added
+- Add an inline player mode that loads the VideoPress player once per page instead of once per embedded frame. [#52244]
+- Inline player: show each video's poster and load the player only when it is played. [#52011]
+- Inline player mode: the block editor previews video blocks with the same shared player instead of one frame per block. [#52052]
+
+### Changed
+- Exclude source map files from the distributed package. [#52304]
+- Update package dependencies. [#52187]
+- Welcome modal: body copy stepped up to the design system's lg size with the lede in the same colour as the value cards, and the dialog now sits at true center. Library: the upload dropzone text matches the design system's empty state, and the header's Upload button steps aside while that dropzone is the only thing to upload into. [#52061]
+
+### Fixed
+- Admin: Keep the notice, video list and video card icons colored now that @wordpress/icons 16 draws them as strokes. [#52187]
+- Dashboard: Keep the video editor footer at the bottom of the page. [#52489]
+
+## [0.50.2] - 2026-09-15
+### Added
+- Add a "Learn more" support link to the admin page. [#52111]
+
+### Changed
+- Dashboard: Display video library thumbnails in a 16:9 aspect ratio. [#52318]
+- Hide the VideoPress sidebar item when VideoPress is not active. [#52156]
+- Inline player: Let the `jetpack_videopress_player_use_iframe` filter switch video blocks, shortcodes and embeds to the shared in-page player. [#52242]
+- Update package dependencies. [#52200] [#52297]
+
+### Fixed
+- Fix selecting thumbnail frames from private videos and prefer browser-compatible video renditions. [#52158]
+- Follow the admin color scheme for the support link. [#52222]
+
+## [0.50.1] - 2026-09-09
+### Changed
+- Sidebar: Sort Jetpack menu items alphabetically, pinning My Jetpack to the top and external links and Settings to the bottom. [#52003]
+
+## [0.50.0] - 2026-09-08
+### Added
+- Add a site-wide setting to turn off player preloading for every embed. [#51991]
+
+### Changed
+- Dashboard: Open the file picker directly from the welcome modal's Upload a video button, then land on the Library to follow the upload's progress. [#51791]
+- Update package dependencies. [#51701]
+
+### Fixed
+- Avoid incorrect limits and upgrade prompts when site features cannot be loaded. [#52050]
+- Dashboard: Make the welcome=1 review parameter reopen the welcome modal after it has been dismissed. [#51791]
+- Fix the dashboard rendering blank on WordPress 7.0.x. [#51847]
+- Playlist block: Wrap long unbroken video titles and decode HTML entities in titles on the front end. [#51849]
+- Register the "Add to a post or page" default content handler when the Jetpack VideoPress module is active, not only when the standalone plugin is present. [#51996]
+
+## [0.49.0] - 2026-09-01
+### Added
+- Dashboard: Give the empty Library an upload dropzone empty state. [#51717]
+- Enable the chapters editor on all sites. [#51296]
+
+### Changed
+- Update package dependencies. [#51303] [#51802]
+
+### Fixed
+- Dashboard: Say when an upload failed because of a Jetpack connection problem, instead of only "Upload failed". [#51541]
+- Dashboard: Show the Jetpack connection error notice on the modernized dashboard. [#51541]
+- Video block: Say when an upload failed because of a Jetpack connection problem, instead of only "Failed to upload your video". [#51541]
+
+## [0.48.0] - 2026-08-26
+### Added
+- Dashboard: Add a first-run onboarding modal. [#51520]
+- Dashboard: Switch between the first-run and returning-user tab order from a single first-run state. [#51520]
+
+### Changed
+- Dashboard: Align the welcome modal with the design system: derive the media band's control colors from a ThemeProvider seed, use the dialog's own type scale, and the Jetpack brand token for the card icons. [#51567]
+- Dashboard: Rebuild the welcome modal around the brand artwork band, replacing the two-tab layout. [#51520]
+
+### Removed
+- Minimum supported PHP version is now 7.4. [#51515]
+
+### Fixed
+- Dashboard: stop greeting people who already have videos as new when they arrive on a video link in a fresh browser. [#51520]
+- Fix private video playback authorization for videos embedded through synced patterns and Video Playlist blocks, let private videos preview in the block editor canvas, load live metadata for private playlist entries for authorized viewers, and show a lock placeholder on playlist thumbnails of private videos the viewer cannot access. [#51569]
+- Welcome modal: load the artwork behind the intro film instead of falling back to a flat colour. [#51520]
+
+## [0.47.2] - 2026-08-25
+### Added
+- Video details: Move the add-to-content action into the page header, where it can now create a new page as well as a new post. [#51480]
+
+### Changed
+- Update dependencies. [#51456]
+- Video details: Group the title, description and chapters into a single card, and show the title in the page heading as you type it. [#51480]
+- Video details: Show the current thumbnail beside the control that replaces it, and give subtitles a section of their own. [#51480]
+- Video details: Widen the screen and show the video's settings beside a preview of the video rather than below it. [#51480]
+
+### Fixed
+- Fix a timeout error when updating a video poster from the media library. [#51479]
+
+## [0.47.1] - 2026-08-20
+### Changed
+- Update dependencies.
+
+## [0.47.0] - 2026-08-19
+### Added
+- Add a Video Playlist block. [#51332]
+
+### Changed
+- Chapters editor: move the chapter list into a side panel beside the preview and timeline. [#51147]
+- Update package dependencies. [#51399]
+
+### Fixed
+- Fix: Private VideoPress videos in synced patterns intermittently fail authorization by caching GUID lists at render time for fast O(1) lookup during token requests. [#51398]
+
+## [0.46.0] - 2026-08-13
+### Added
+- Show the free-plan upgrade notice on the Library and Settings tabs once the free video upload has been used. [#51186]
+
+### Changed
+- Update package dependencies. [#51125]
+
+## [0.45.0] - 2026-08-10
+### Security
+- Improve escaping of block attributes rendered into inline styles.
+- Restrict the site information endpoint to administrators.
+- Verify per-attachment permissions when uploading or promoting a video.
+- Verify per-video access before issuing a playback token via the REST endpoint.
+- Verify per-video permissions on the poster endpoint.
+- Verify per-video permissions when updating video metadata.
+
+### Added
+- Chapters: Add an Editor tab with a Chapters tool to the video dashboard and a chapter manager modal in the block editor, behind a feature flag that is off by default. [#50986]
+
+### Changed
+- Dashboard: Update the admin page subtitle copy. [#51062]
+- Update package dependencies. [#50509] [#51008]
+
+### Fixed
+- Dashboard: Fix the blank Library page on right-to-left locales caused by a missing RTL stylesheet. [#51111]
+- Dashboard: Prevent a fatal error on the VideoPress page when the WordPress.com pricing request fails on a disconnected site. [#50986]
+- Editor: Fix the age gate so the birth date can be submitted and lowering a video's rating removes the gate. [#51069]
+
+## [0.44.0] - 2026-08-03
+### Added
+- Library: Allow selecting multiple video files from the Upload video button for bulk uploading. [#50794]
+
+### Fixed
+- Block: Fix selecting an existing local video from the media library on WordPress.com Simple (promote in place instead of the unreachable videopress/v1 upload), and stop the error screen's Retry from crashing when there is no file to restart. [#50844]
+- Dashboard: Fix cramped spacing in the Chapters help modal and let long dialog content scroll. [#50968]
+- Library: Allow multi-selecting local videos; Upload to VideoPress works as a bulk action and Delete covers local rows. [#50840]
+- Load JS translation catalogs and stamp the package text domain on the wp-build dashboard bundles. [#50762]
+- Video block: Keep preview-on-hover poster and title customization in sync with the player API. [#50702]
+
+## [0.43.0] - 2026-07-27
+### Added
+- Admin menu: Keep the VideoPress item under the Jetpack menu when VideoPress is not active, linking to the My Jetpack page to activate it. [#50740]
+- Library: Show an orientation indicator icon on each video in the dashboard library. [#50793]
+- Allow promoting existing local videos to VideoPress on WordPress.com Simple via an in-process wpcom/v2 endpoint. [#50611]
+
+### Changed
+- Update package dependencies. [#50751] [#50753] [#50792]
+- Make Library the default dashboard screen and move stats to a Stats tab. [#50698]
+
 ## [0.42.0] - 2026-07-20
 ### Added
 - Library: Show live transcoding progress on processing videos after upload. [#50550]
@@ -244,7 +661,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.35.3] - 2026-03-02
 ### Changed
-- Update dependencies. [#46758]
+- Update dependencies.
 
 ## [0.35.2] - 2026-02-26
 ### Changed
@@ -326,7 +743,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.32.15] - 2025-11-18
 ### Changed
-- Update dependencies. [#45553]
+- Update dependencies.
 
 ## [0.32.14] - 2025-11-17
 ### Changed
@@ -355,11 +772,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.32.8] - 2025-09-29
 ### Changed
-- Update dependencies. [#44736]
+- Update dependencies.
 
 ## [0.32.7] - 2025-09-22
 ### Changed
-- Update dependencies. [#44736]
+- Update dependencies.
 
 ## [0.32.6] - 2025-09-19
 ### Changed
@@ -375,7 +792,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.32.3] - 2025-09-01
 ### Changed
-- Update dependencies. [#44736]
+- Update dependencies.
 
 ## [0.32.2] - 2025-08-25
 ### Changed
@@ -433,7 +850,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.30.1] - 2025-06-24
 ### Changed
-- Update dependencies. [#43885]
+- Update dependencies.
 
 ## [0.30.0] - 2025-06-23
 ### Changed
@@ -568,7 +985,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.25.11] - 2025-02-11
 ### Changed
-- Update dependencies. [#39855]
+- Update dependencies.
 
 ## [0.25.10] - 2025-02-10
 ### Changed
@@ -618,7 +1035,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.25.2] - 2024-11-26
 ### Changed
-- Update dependencies. [#39855]
+- Update dependencies.
 
 ## [0.25.1] - 2024-11-25
 ### Changed
@@ -677,7 +1094,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.24.9] - 2024-09-23
 ### Changed
-- Update dependencies. [#38595]
+- Update dependencies.
 
 ## [0.24.8] - 2024-09-16
 ### Changed
@@ -2100,6 +2517,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created empty package [#24952]
 
+[0.68.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.67.0...v0.68.0
+[0.67.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.66.1...v0.67.0
+[0.66.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.66.0...v0.66.1
+[0.66.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.65.0...v0.66.0
+[0.65.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.64.0...v0.65.0
+[0.64.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.63.1...v0.64.0
+[0.63.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.63.0...v0.63.1
+[0.63.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.62.0...v0.63.0
+[0.62.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.61.0...v0.62.0
+[0.61.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.60.1...v0.61.0
+[0.60.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.60.0...v0.60.1
+[0.60.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.59.0...v0.60.0
+[0.59.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.58.0...v0.59.0
+[0.58.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.57.0...v0.58.0
+[0.57.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.56.0...v0.57.0
+[0.56.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.55.0...v0.56.0
+[0.55.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.54.0...v0.55.0
+[0.54.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.53.0...v0.54.0
+[0.53.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.52.0...v0.53.0
+[0.52.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.51.1...v0.52.0
+[0.51.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.51.0...v0.51.1
+[0.51.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.50.2...v0.51.0
+[0.50.2]: https://github.com/Automattic/jetpack-videopress/compare/v0.50.1...v0.50.2
+[0.50.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.50.0...v0.50.1
+[0.50.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.49.0...v0.50.0
+[0.49.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.48.0...v0.49.0
+[0.48.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.47.2...v0.48.0
+[0.47.2]: https://github.com/Automattic/jetpack-videopress/compare/v0.47.1...v0.47.2
+[0.47.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.47.0...v0.47.1
+[0.47.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.46.0...v0.47.0
+[0.46.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.45.0...v0.46.0
+[0.45.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.44.0...v0.45.0
+[0.44.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.43.0...v0.44.0
+[0.43.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.39.0...v0.40.0

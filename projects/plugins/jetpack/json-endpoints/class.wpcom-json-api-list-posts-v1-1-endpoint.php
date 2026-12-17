@@ -188,7 +188,7 @@ class WPCOM_JSON_API_List_Posts_v1_1_Endpoint extends WPCOM_JSON_API_Post_v1_1_E
 		}
 
 		// let's be explicit about defaulting to 'post'.
-		$args['type'] = $args['type'] ?? 'post';
+		$args['type'] ??= 'post';
 
 		// make sure the user can read or edit the requested post type(s).
 		if ( is_array( $args['type'] ) ) {
@@ -207,6 +207,14 @@ class WPCOM_JSON_API_List_Posts_v1_1_Endpoint extends WPCOM_JSON_API_Post_v1_1_E
 			}
 			$args['type'] = $allowed_types;
 		} elseif ( ! $site->current_user_can_access_post_type( $args['type'], $args['context'] ) ) {
+			return array(
+				'found' => 0,
+				'posts' => array(),
+			);
+		}
+
+		$status = $this->filter_readable_post_statuses( $status, $args['type'] );
+		if ( null === $status ) {
 			return array(
 				'found' => 0,
 				'posts' => array(),
@@ -388,10 +396,12 @@ class WPCOM_JSON_API_List_Posts_v1_1_Endpoint extends WPCOM_JSON_API_Post_v1_1_E
 			$query['column'] = $args['column'];
 		}
 
+		$this->limit_private_posts_to_readable( $query );
 		$this->performed_query = $query;
 		add_filter( 'posts_orderby', array( $this, 'handle_orderby_for_page_handle' ) );
 
 		$wp_query = new WP_Query( $query );
+		$this->remove_private_posts_limit();
 
 		remove_filter( 'posts_orderby', array( $this, 'handle_orderby_for_page_handle' ) );
 

@@ -3,7 +3,7 @@ import { __ } from '@wordpress/i18n';
 import { IconButton } from '@wordpress/ui';
 import { useCallback, useContext, useMemo, useState } from 'react';
 import styles from './x-zoom.module.scss';
-import type { SingleChartRef } from '../single-chart-context';
+import type { ChartInstanceRef } from '../chart-instance-context';
 import type { AxisScale } from '@visx/axis';
 import type { EventHandlerParams } from '@visx/xychart';
 import type { KeyboardEvent, ReactNode, RefObject } from 'react';
@@ -38,7 +38,7 @@ export function useXZoom< T extends Date | number = Date >( {
 	userHandlers,
 }: {
 	enabled: boolean;
-	chartRef: RefObject< SingleChartRef | null >;
+	chartRef: RefObject< ChartInstanceRef | null >;
 	userHandlers?: {
 		onPointerDown?: PointerHandler;
 		onPointerMove?: PointerHandler;
@@ -79,8 +79,7 @@ export function useXZoom< T extends Date | number = Date >( {
 			const hi = Math.max( finalDrag.a, finalDrag.b );
 			if ( hi - lo < MIN_DRAG_PIXELS ) return;
 			const xScale = chartRef.current?.getScales()?.xScale as
-				| ( AxisScale & { invert?: ( v: number ) => T } )
-				| undefined;
+				( AxisScale & { invert?: ( v: number ) => T } ) | undefined;
 			if ( ! xScale || typeof xScale.invert !== 'function' ) return;
 			setDomain( [ xScale.invert( lo ), xScale.invert( hi ) ] );
 		},
@@ -172,9 +171,8 @@ export function ZoomClip( {
 
 /**
  * Visible icon-only reset control rendered as an HTML overlay on top of the
- * chart container, using the WPDS `IconButton` (built-in accessible tooltip).
- * The host should wrap its SVG in a `position: relative` container so the
- * button anchors correctly.
+ * chart container, using the WPDS `IconButton`. The host should wrap its SVG in
+ * a `position: relative` container so the button anchors correctly.
  *
  * @param props         - Props.
  * @param props.onClick - Click handler. Typically the `reset` from `useXZoom`.
@@ -193,6 +191,12 @@ export function ZoomResetButton( { onClick }: { onClick: () => void } ) {
 		<IconButton
 			className={ styles[ 'x-zoom__reset' ] }
 			onKeyDown={ stopActivationKeys }
+			label={ __( 'Reset zoom', 'jetpack-charts' ) }
+			variant="outline"
+			tone="neutral"
+			size="small"
+			onClick={ onClick }
+			data-testid="chart-zoom-reset"
 			icon={
 				<svg
 					viewBox="0 0 24 24"
@@ -205,9 +209,9 @@ export function ZoomResetButton( { onClick }: { onClick: () => void } ) {
 					focusable="false"
 				>
 					{ /*
-						IconButton renders icons edge-to-edge at 24px, so inset the
-						glyph the way @wordpress/icons glyphs do (drawn within
-						roughly 4-20 of the viewBox, ~1.5px effective stroke).
+						Icons render edge-to-edge at 24px, so inset the glyph the
+						way @wordpress/icons glyphs do (drawn within roughly 4-20
+						of the viewBox, ~1.5px effective stroke).
 					*/ }
 					<g transform="translate(2.4 2.4) scale(0.8)">
 						<circle cx="10" cy="10" r="6" />
@@ -216,12 +220,6 @@ export function ZoomResetButton( { onClick }: { onClick: () => void } ) {
 					</g>
 				</svg>
 			}
-			label={ __( 'Reset zoom', 'jetpack-charts' ) }
-			variant="outline"
-			tone="neutral"
-			size="small"
-			onClick={ onClick }
-			data-testid="chart-zoom-reset"
 		/>
 	);
 }

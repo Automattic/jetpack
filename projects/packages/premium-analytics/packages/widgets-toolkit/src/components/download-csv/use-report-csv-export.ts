@@ -1,0 +1,76 @@
+/**
+ * External dependencies
+ */
+import { useMemo } from 'react';
+/**
+ * Internal dependencies
+ */
+import { buildCsvDateRangeFilename, type CsvDateRange } from '../../helpers/build-csv';
+import { isStatsCsvExportEnabled } from './is-csv-export-enabled';
+
+export type ReportCsvExportStatus = {
+	isLoading: boolean;
+	isError: boolean;
+};
+
+/**
+ * Whether exports are enabled and the request has rows, revalidating or not: a download that
+ * unmounts during a refresh drops focus, and a widget footer left empty resizes its chart.
+ */
+export function isReportCsvReady( status: ReportCsvExportStatus, rowCount: number ): boolean {
+	return isStatsCsvExportEnabled() && rowCount > 0 && ! status.isLoading && ! status.isError;
+}
+
+export type UseReportCsvExportOptions< Row > = {
+	/** Rows already loaded in the browser to serialize. */
+	rows: Row[];
+
+	/** Report-specific prefix for the date-stamped filename. */
+	filenamePrefix: string;
+
+	/** Active report date range. Omit for reports that cover all time. */
+	range?: CsvDateRange;
+
+	/** Active report request state. */
+	status: ReportCsvExportStatus;
+
+	/**
+	 * Optional export ordering. The source rows are never mutated. Pass a stable
+	 * function reference to preserve memoization between renders.
+	 */
+	sort?: ( a: Row, b: Row ) => number;
+};
+
+export type UseReportCsvExportResult< Row > = {
+	/** Whether the report action should be rendered. */
+	canExport: boolean;
+
+	/** Rows to serialize, optionally sorted without mutating the source rows. */
+	rows: Row[];
+
+	/** Date-stamped filename without an extension. */
+	filename: string;
+};
+
+/**
+ * Build a report CSV action from loaded rows and the active request state.
+ *
+ * @return Export visibility, rows, and filename.
+ */
+export function useReportCsvExport< Row >( {
+	rows,
+	filenamePrefix,
+	range,
+	status,
+	sort,
+}: UseReportCsvExportOptions< Row > ): UseReportCsvExportResult< Row > {
+	const exportRows = useMemo( () => ( sort ? [ ...rows ].sort( sort ) : rows ), [ rows, sort ] );
+	const filename = range ? buildCsvDateRangeFilename( filenamePrefix, range ) : filenamePrefix;
+	const canExport = isReportCsvReady( status, exportRows.length );
+
+	return {
+		canExport,
+		rows: exportRows,
+		filename,
+	};
+}

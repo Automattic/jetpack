@@ -1,6 +1,5 @@
-import apiFetch from '@wordpress/api-fetch';
 import { addQueryArgs } from '@wordpress/url';
-import { getNoticesPath } from '../api/stats-proxy-fetch';
+import { fetchPreservingStatus, getNoticesPath } from '../api/stats-proxy-fetch';
 import { statsAppQueryKeyPart } from './stats-app-query';
 import type { UseQueryOptions } from '@tanstack/react-query';
 
@@ -10,6 +9,7 @@ export type StatsAppNoticeId =
 	| 'client_paid_plan_purchase_success'
 	| 'commercial_site_upgrade'
 	| 'do_you_love_jetpack_stats'
+	| 'free_site_upgrade'
 	| 'gdpr_cookie_consent'
 	| 'new_stats_feedback'
 	| 'opt_in_new_stats'
@@ -17,7 +17,8 @@ export type StatsAppNoticeId =
 	| 'show_floating_user_feedback_panel'
 	| 'tier_upgrade'
 	| 'traffic_page_highlights_module_settings'
-	| 'traffic_page_settings';
+	| 'traffic_page_settings'
+	| 'visitor_consent_setup';
 
 export type StatsAppNotices = Partial< Record< StatsAppNoticeId, boolean > >;
 
@@ -30,10 +31,10 @@ export type StatsAppNoticeStatus = 'dismissed' | 'postponed';
 export const statsAppNoticesQuery = (
 	params: StatsAppNoticesParams = {}
 ): UseQueryOptions< StatsAppNotices > => ( {
-	// Notices are served by the local plugin REST route, not the Stats proxy.
+	// Connected sites use the local plugin route; Simple uses WPCOM directly.
 	queryKey: [ 'stats-app', 'notices', statsAppQueryKeyPart( params ) ],
 	queryFn: () =>
-		apiFetch< StatsAppNotices >( {
+		fetchPreservingStatus< StatsAppNotices >( {
 			path: addQueryArgs( getNoticesPath(), params ),
 		} ),
 	placeholderData: previousData => previousData,
@@ -48,7 +49,7 @@ export type StatsAppNoticeMutationParams = {
 export type StatsAppNoticeMutationResponse = StatsAppNotices;
 
 export const updateStatsAppNotice = ( data: StatsAppNoticeMutationParams ) =>
-	apiFetch< StatsAppNoticeMutationResponse >( {
+	fetchPreservingStatus< StatsAppNoticeMutationResponse >( {
 		path: getNoticesPath(),
 		method: 'POST',
 		data,

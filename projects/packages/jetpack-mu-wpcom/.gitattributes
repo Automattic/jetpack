@@ -8,6 +8,7 @@ src/build-module/**  production-include
 # Files to exclude from the mirror repo, but included in the monorepo.
 # (see also entries in the monorepo root .gitattributes)
 # Remember to end all directories with `/**` to properly tag every file.
+/build/**/*.map            production-exclude
 bin/**                     production-exclude
 src/**/test/**             production-exclude
 src/**/tests/**            production-exclude
@@ -19,6 +20,7 @@ src/**/tsconfig.*.json     production-exclude
 verbum.webpack.config.js   production-exclude
 webpack.config.modules.js  production-exclude
 webpack-plugins/**         production-exclude
+phpunit-sqlite.*.xml.dist  production-exclude
 /routes/**                 production-exclude
 
 src/features/jetpack-global-styles/README-DATA.md  production-exclude

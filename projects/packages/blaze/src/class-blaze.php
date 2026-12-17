@@ -83,6 +83,7 @@ class Blaze {
 		add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'enqueue_block_editor_assets' ) );
 		// Add a Blaze Menu.
 		add_action( 'admin_menu', array( __CLASS__, 'enable_blaze_menu' ), 999 );
+		add_filter( 'jetpack_admin_shell_members', array( __CLASS__, 'add_admin_shell_member' ) );
 		// Redirect legacy/duplicate advertising URLs (the old tools.php location, or the
 		// admin.php?page=advertising slug when the standalone Blaze Ads plugin owns the
 		// menu). Runs late (after WooCommerce and core register their menus, so
@@ -137,8 +138,58 @@ class Blaze {
 	 * @return void
 	 */
 	public static function enable_blaze_menu() {
-		if ( ! self::should_initialize()['can_init'] ) {
+		$menu = self::get_dashboard_menu();
+		if ( null === $menu ) {
 			return;
+		}
+
+		$menu_slug       = $menu['slug'];
+		$menu_label      = $menu['label'];
+		$parent_slug     = self::get_menu_parent();
+		$blaze_dashboard = new Blaze_Dashboard( 'admin.php', $menu_slug, $menu['css_prefix'] );
+
+		if ( 'jetpack' === $parent_slug ) {
+			// Register through Admin_Menu: on WordPress.com Simple sites the Jetpack
+			// parent menu does not exist yet at this priority, and registering the
+			// submenu before its parent produces a broken menu URL.
+			$page_suffix = Admin_Menu::add_menu(
+				esc_attr( $menu_label ),
+				$menu_label,
+				'manage_options',
+				$menu_slug,
+				array( $blaze_dashboard, 'render' ),
+				null,
+				// Not $menu_slug: that is filterable, and a host naming it would lose
+				// the item the moment anything changed it.
+				array( 'key' => 'jetpack-blaze' )
+			);
+		} else {
+			// Other parents already exist at this priority, so add_submenu_page is safe.
+			$page_suffix = add_submenu_page(
+				$parent_slug,
+				esc_attr( $menu_label ),
+				$menu_label,
+				'manage_options',
+				$menu_slug,
+				array( $blaze_dashboard, 'render' ),
+				1
+			);
+		}
+		add_action( 'load-' . $page_suffix, array( $blaze_dashboard, 'admin_init' ) );
+	}
+
+	/**
+	 * The dashboard's menu slug, label and CSS prefix, or null when this package should not register it.
+	 *
+	 * @return array{slug: string, label: string, css_prefix: string}|null
+	 */
+	private static function get_dashboard_menu() {
+		if ( ! self::should_initialize()['can_init'] ) {
+			return null;
+		}
+
+		if ( ! self::is_dashboard_enabled() && ! ( new Host() )->is_wpcom_platform() ) {
+			return null;
 		}
 
 		/**
@@ -159,7 +210,7 @@ class Blaze {
 		// 'wp-blaze'), we are the only registrant and must register normally -- the
 		// non-default slug is what tells the two cases apart.
 		if ( 'advertising' === $menu_slug && self::is_standalone_blaze_ads_active() ) {
-			return;
+			return null;
 		}
 
 		/**
@@ -180,41 +231,40 @@ class Blaze {
 		 */
 		$css_prefix = apply_filters( 'jetpack_blaze_dashboard_css_prefix', 'jp-blaze' );
 
-		$parent_slug     = self::get_menu_parent();
-		$blaze_dashboard = new Blaze_Dashboard( 'admin.php', $menu_slug, $css_prefix );
+		return array(
+			'slug'       => $menu_slug,
+			'label'      => $menu_label,
+			'css_prefix' => $css_prefix,
+		);
+	}
 
-		if ( self::is_dashboard_enabled() || ( new Host() )->is_wpcom_platform() ) {
-			if ( 'jetpack' === $parent_slug ) {
-				// Register through Admin_Menu: on WordPress.com Simple sites the Jetpack
-				// parent menu does not exist yet at this priority, and registering the
-				// submenu before its parent produces a broken menu URL.
-				$page_suffix = Admin_Menu::add_menu(
-					esc_attr( $menu_label ),
-					$menu_label,
-					'manage_options',
-					$menu_slug,
-					array( $blaze_dashboard, 'render' ),
-					1
-				);
-			} else {
-				// Other parents already exist at this priority, so add_submenu_page is safe.
-				$page_suffix = add_submenu_page(
-					$parent_slug,
-					esc_attr( $menu_label ),
-					$menu_label,
-					'manage_options',
-					$menu_slug,
-					array( $blaze_dashboard, 'render' ),
-					1
-				);
-			}
-			add_action( 'load-' . $page_suffix, array( $blaze_dashboard, 'admin_init' ) );
-
-			// Temporary entry at the old Tools location; remove ~1 month after the move ships.
-			if ( 'tools.php' !== $parent_slug ) {
-				self::add_migration_notice_menu();
-			}
+	/**
+	 * Add the dashboard to the Jetpack admin shell, which switches between Jetpack dashboards without a page load.
+	 *
+	 * Hooked from init() rather than the menu, because the shell's guest endpoint is an admin-ajax request with no admin_menu.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $members Shell members keyed by admin page slug.
+	 * @return array
+	 */
+	public static function add_admin_shell_member( $members ) {
+		// Simple sites build their Jetpack menu in jetpack-mu-wpcom, outside the shell.
+		if ( ( new Host() )->is_wpcom_simple() || 'jetpack' !== self::get_menu_parent() ) {
+			return $members;
 		}
+
+		$menu = self::get_dashboard_menu();
+		if ( null === $menu ) {
+			return $members;
+		}
+
+		$member = ( new Blaze_Dashboard( 'admin.php', $menu['slug'], $menu['css_prefix'] ) )->get_admin_shell_member( $menu['label'] );
+		if ( $member ) {
+			$members[ $menu['slug'] ] = $member;
+		}
+
+		return $members;
 	}
 
 	/**
@@ -288,118 +338,6 @@ class Blaze {
 
 		/** This filter is documented above. */
 		return apply_filters( 'jetpack_blaze_menu_parent', 'tools.php' );
-	}
-
-	/**
-	 * Register a temporary "moved" notice page at the old Tools menu location.
-	 *
-	 * The menu keeps its old "Advertising" label so users who knew it by that
-	 * name still recognize it; the page itself explains the move to Blaze Ads.
-	 *
-	 * @return void
-	 */
-	public static function add_migration_notice_menu() {
-		/**
-		 * Filter whether to show the temporary migration notice at the old
-		 * Tools > Advertising location.
-		 *
-		 * @since 0.28.0
-		 *
-		 * @param bool $show_notice Whether to show the migration notice. Default true.
-		 */
-		if ( ! apply_filters( 'jetpack_blaze_show_migration_notice', true ) ) {
-			return;
-		}
-
-		add_submenu_page(
-			'tools.php',
-			esc_attr__( 'Advertising', 'jetpack-blaze' ),
-			__( 'Advertising', 'jetpack-blaze' ),
-			'manage_options',
-			'advertising-moved',
-			array( __CLASS__, 'render_migration_notice' ),
-			1
-		);
-	}
-
-	/**
-	 * Render the temporary migration notice shown at the old Tools menu location.
-	 *
-	 * @return void
-	 */
-	public static function render_migration_notice() {
-		/** This filter is documented in Blaze::enable_blaze_menu() */
-		$menu_slug = apply_filters( 'jetpack_blaze_menu_slug', 'advertising' );
-
-		$parent_slug  = self::get_menu_parent();
-		$parent_label = 'woocommerce-marketing' === $parent_slug
-			? __( 'Marketing', 'jetpack-blaze' )
-			: 'Jetpack';
-
-		$dashboard_url = admin_url( 'admin.php?page=' . $menu_slug );
-		$image_file    = 'woocommerce-marketing' === $parent_slug
-			? 'blaze-ads-moved-woo.webp'
-			: 'blaze-ads-moved.webp';
-		$image_path    = dirname( __DIR__ ) . '/assets/images/' . $image_file;
-		$image_url     = plugins_url( 'assets/images/' . $image_file, __DIR__ );
-
-		?>
-		<div class="wrap blaze-ads-migration">
-			<div class="blaze-ads-migration__header">
-				<svg class="blaze-ads-migration__logo" xmlns="http://www.w3.org/2000/svg" height="32" width="32" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-					<path d="M16,0C7.2,0,0,7.2,0,16s7.2,16,16,16s16-7.2,16-16S24.8,0,16,0z" fill="#069e08" />
-					<polygon points="15,19 7,19 15,3" fill="#fff" />
-					<polygon points="17,29 17,13 25,13" fill="#fff" />
-				</svg>
-				<span class="blaze-ads-migration__brand">Blaze Ads</span>
-			</div>
-			<h1 class="blaze-ads-migration__title">
-				<?php
-				printf(
-					/* translators: %s is the product name (not translatable). */
-					esc_html__( '%s has moved', 'jetpack-blaze' ),
-					'Blaze Ads'
-				);
-				?>
-			</h1>
-			<p class="blaze-ads-migration__subtitle">
-				<?php
-				printf(
-					/* translators: %s is the menu path where the section lives now, e.g. "Jetpack → Blaze Ads" or "Marketing → Blaze Ads". */
-					esc_html__( "Now it's part of %s", 'jetpack-blaze' ),
-					esc_html( $parent_label . ' → Blaze Ads' )
-				);
-				?>
-			</p>
-			<p>
-				<a class="button button-primary button-hero" href="<?php echo esc_url( $dashboard_url ); ?>">
-					<?php
-					printf(
-						/* translators: %s is the product name (not translatable). */
-						esc_html__( 'Check new %s', 'jetpack-blaze' ),
-						'Blaze Ads'
-					);
-					?>
-				</a>
-			</p>
-			<?php if ( file_exists( $image_path ) ) : ?>
-				<p class="blaze-ads-migration__image">
-					<img
-						src="<?php echo esc_url( $image_url ); ?>"
-						alt="<?php echo esc_attr( sprintf( /* translators: %s is the product name (not translatable). */ __( '%s has moved', 'jetpack-blaze' ), 'Blaze Ads' ) ); ?>"
-					/>
-				</p>
-			<?php endif; ?>
-		</div>
-		<style>
-			.blaze-ads-migration__header { display: flex; align-items: center; gap: 8px; margin: 16px 0 24px; }
-			.blaze-ads-migration__brand { font-size: 1.65em; font-weight: 500; line-height: 1; }
-			.blaze-ads-migration__title { font-size: 2.5em; margin-bottom: 0.25em; padding: 0; }
-			.blaze-ads-migration__subtitle { font-size: 1.4em; margin-top: 0; color: #50575e; }
-			.blaze-ads-migration__image { margin-top: 3em; }
-			.blaze-ads-migration__image img { max-width: 100%; height: auto; }
-		</style>
-		<?php
 	}
 
 	/**

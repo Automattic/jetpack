@@ -4,7 +4,6 @@
 
 import path from 'path';
 import jetpackWebpackConfig from '@automattic/jetpack-webpack-config/webpack';
-import CopyWebpackPlugin from 'copy-webpack-plugin';
 
 const __dirname = import.meta.dirname;
 
@@ -16,6 +15,7 @@ const sharedWebpackConfig = {
 	devtool: jetpackWebpackConfig.devtool,
 	entry: {
 		editor: './src/blocks/contact-form/editor.ts',
+		'editor-inactive': './src/blocks/contact-form/editor-inactive.jsx',
 		'ai-form-plugin': {
 			import: './src/blocks/contact-form/plugins/ai-form-generation.ts',
 			dependOn: 'editor',
@@ -108,17 +108,14 @@ const sharedWebpackConfig = {
 export default [
 	{
 		...sharedWebpackConfig,
-		plugins: [
-			...sharedWebpackConfig.plugins,
-			new CopyWebpackPlugin( {
-				patterns: [
-					{
-						from: 'src/blocks/**/block.json',
-						to: '[name][ext]',
-						noErrorOnMissing: true,
-					},
-				],
-			} ),
-		],
+		output: {
+			...sharedWebpackConfig.output,
+			copy: [
+				{
+					from: 'src/blocks/**/block.json',
+					filename: '[name][ext]',
+				},
+			],
+		},
 	},
 ];

@@ -1,12 +1,14 @@
 /**
  * External dependencies
  */
-import { render, screen } from '@testing-library/react';
+import { ReportDrilldownTable } from '@jetpack-premium-analytics/widgets-toolkit';
+import { render } from '@testing-library/react';
 /**
  * Internal dependencies
  */
 import { useAuthorsReportRecords } from './config';
 import AuthorsReportPage from './page';
+import type { AuthorRow } from '@jetpack-premium-analytics/widgets-toolkit';
 
 jest.mock( './config', () => ( {
 	getAuthorsFields: () => [],
@@ -14,6 +16,7 @@ jest.mock( './config', () => ( {
 } ) );
 
 jest.mock( '@jetpack-premium-analytics/routing', () => ( {
+	...jest.requireActual( '@jetpack-premium-analytics/routing' ),
 	useDashboardLink: () => '/',
 	useReportDateFilters: () => ( {} ),
 } ) );
@@ -21,6 +24,11 @@ jest.mock( '@jetpack-premium-analytics/routing', () => ( {
 jest.mock( '@jetpack-premium-analytics/ui', () => ( {
 	...jest.requireActual( '@jetpack-premium-analytics/ui' ),
 	DateFiltersPanel: () => null,
+} ) );
+
+jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
+	...jest.requireActual( '@jetpack-premium-analytics/widgets-toolkit' ),
+	ReportDrilldownTable: jest.fn( () => null ),
 } ) );
 
 // `Breadcrumbs` reaches for router context this page-level test has no need to provide.
@@ -35,6 +43,7 @@ jest.mock( '@wordpress/route', () => ( {
 } ) );
 
 const useRecordsMock = jest.mocked( useAuthorsReportRecords );
+const reportDrilldownTableMock = jest.mocked( ReportDrilldownTable );
 
 /**
  * Build a records-hook return value for the page under test.
@@ -47,6 +56,7 @@ function buildRecords( overrides: Partial< ReturnType< typeof useAuthorsReportRe
 		rows: [],
 		hasComparison: false,
 		isLoading: false,
+		isFetching: false,
 		isError: false,
 		refetch: jest.fn(),
 		...overrides,
@@ -54,26 +64,30 @@ function buildRecords( overrides: Partial< ReturnType< typeof useAuthorsReportRe
 }
 
 describe( 'AuthorsReportPage', () => {
-	it( 'surfaces the error and retry instead of stale rows', () => {
-		useRecordsMock.mockReturnValue(
-			buildRecords( {
-				rows: [
-					{
-						id: 'id:42',
-						label: 'Ada Lovelace',
-						avatarUrl: null,
-						isGroup: true,
-						views: 12,
-					},
-				],
-				isError: true,
-			} )
-		);
+	beforeEach( () => {
+		jest.clearAllMocks();
+	} );
+
+	it( 'opens folded to its top-level authors', () => {
+		const rows: AuthorRow[] = [
+			{
+				id: 'id:42',
+				label: 'Ada Lovelace',
+				avatarUrl: null,
+				isGroup: true,
+				views: 12,
+			},
+		];
+		useRecordsMock.mockReturnValue( buildRecords( { rows } ) );
 
 		render( <AuthorsReportPage /> );
 
-		expect( screen.getByText( 'Unable to load authors' ) ).toBeInTheDocument();
-		expect( screen.getByRole( 'button', { name: 'Retry' } ) ).toBeInTheDocument();
-		expect( screen.queryByText( 'Ada Lovelace' ) ).not.toBeInTheDocument();
+		expect( reportDrilldownTableMock.mock.calls[ 0 ][ 0 ] ).toEqual(
+			expect.objectContaining( {
+				data: rows,
+				collapsible: true,
+				defaultExpanded: 'none',
+			} )
+		);
 	} );
 } );

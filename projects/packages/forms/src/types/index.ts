@@ -1,4 +1,5 @@
 import type { ILanguage } from '../contact-form/libs/date-picker/interfaces.ts';
+import type { useInnerBlocksProps } from '@wordpress/block-editor';
 import type { ReactNode } from 'react';
 
 /**
@@ -116,8 +117,14 @@ export type ResponseFields = ResponseField[] | LegacyResponseFields;
 export interface FormResponse {
 	/** The unique identifier for the response. */
 	id: number;
-	/** The status of the response. */
-	status: 'publish' | 'spam' | 'trash';
+	/**
+	 * The status of the response.
+	 *
+	 * `draft` belongs to the inbox alongside `publish` — the inbox filter is
+	 * `'draft,publish'` and the counts query sums `post_status IN ('publish',
+	 * 'draft')` — so anything branching on status has to treat the two alike.
+	 */
+	status: 'publish' | 'draft' | 'spam' | 'trash';
 	/** The date and time the response was created. */
 	date: string;
 	/** The date and time the response was created in GMT. */
@@ -214,6 +221,8 @@ export interface JPFormsBlocksDefaults {
 	subject?: string;
 	/** The default recipient email address for the form. */
 	to?: string;
+	/** Which rule produced the default recipient: 'post_author' or 'site_admin'. */
+	toSource?: string;
 }
 
 /**
@@ -242,6 +251,13 @@ declare global {
 		/** Shared client for live-updating Jetpack admin-menu notification badges (automattic/jetpack-menu-badges). */
 		jetpackMenuBadges?: {
 			setCount: ( menuSlug: string, count: number ) => void;
+		};
+		/** Set by Form_Editor::enqueue_welcome_guide(); absent off the form editor. */
+		jetpackFormsWelcomeGuide?: {
+			isEligible: boolean;
+			isCoreGuidePending: boolean;
+			/** Build-dir URL webpack prepends to the guide's artwork; see welcome-guide/public-path.ts. */
+			assetsUrl?: string;
 		};
 	}
 }
@@ -311,6 +327,13 @@ export type BlockEditorStoreSelect = {
 	getBlockIndex: ( clientId: string ) => number;
 	getBlockParentsByBlockName: ( clientId: string, blockName: string ) => string[];
 };
+
+type InnerBlocksOptions = NonNullable< Parameters< typeof useInnerBlocksProps >[ 1 ] >;
+
+/**
+ * An inner blocks template, as `useInnerBlocksProps` accepts it.
+ */
+export type BlockTemplate = NonNullable< InnerBlocksOptions[ 'template' ] >;
 
 /**
  * Forms script data exposed via JetpackScriptData.forms

@@ -11,6 +11,10 @@
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * Render a page with an iframe to track and redirect user content links in emails.
  *
@@ -41,10 +45,13 @@ function jetpack_user_content_link_redirection() {
 	$query_params = sanitize_text_field( wp_unslash( $_SERVER['QUERY_STRING'] ) );
 	$iframe_url   = "https://subscribe.wordpress.com/?$query_params";
 
+	header( 'X-Robots-Tag: noindex, nofollow' );
+
 	echo <<<'EOF'
 <!DOCTYPE html>
 <html>
 <head>
+<meta name="robots" content="noindex, nofollow">
 <script>
 	let messageReceived = false;
 	window.addEventListener( 'message', function(event) {

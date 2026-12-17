@@ -3,6 +3,7 @@ import {
 	getDateIntervalDateParts,
 	getDatePart,
 } from '@jetpack-premium-analytics/datetime';
+import { StatsResponseShapeError } from '../../utils/api-error';
 import { safeParseFloat } from '../../utils/parsing';
 import type {
 	StatsIntervalFields,
@@ -13,6 +14,10 @@ import type {
 	StatsRecord,
 } from './types';
 import type { StatsQueryParams } from '../../utils/stats-params';
+
+/** Inclusive day bounds, in the offset-less second-precision shape Stats responses carry. */
+export const DAY_START_TIME = '00:00:00';
+export const DAY_END_TIME = '23:59:59';
 
 type StatsComparisonKey = string | number;
 
@@ -72,6 +77,22 @@ export function isStatsRecord( value: unknown ): value is StatsRecord {
 
 export function coerceStatsRecord( value: unknown ): StatsRecord {
 	return isStatsRecord( value ) ? value : {};
+}
+
+/**
+ * The rows of a `stats/ua-queries` answer. Its templates always answer with an array, so anything else
+ * is a response the report cannot read, not a period with no rows.
+ *
+ * @param response - The endpoint's answer.
+ * @param template - The template asked for, for the error message.
+ * @return The rows.
+ */
+export function requireUaQueriesRows( response: unknown, template: string ): unknown[] {
+	if ( ! Array.isArray( response ) ) {
+		throw new StatsResponseShapeError( `stats/ua-queries ${ template } did not return rows.` );
+	}
+
+	return response;
 }
 
 export function coerceStatsArray< T = StatsRecord >( value: unknown ): T[] {
@@ -185,12 +206,6 @@ export type FlattenStatsLeavesOptions< TItem, TRow > = {
  * the hierarchy leaves. Each leaf's ancestor chain and index path are passed
  * to `mapLeaf` so callers can derive group labels, inherited icons, or stable
  * row ids.
- *
- * @param items               - The top-level report items.
- * @param options             - The traversal callbacks.
- * @param options.getChildren - Read an item's child items.
- * @param options.mapLeaf     - Map a leaf item to a table row.
- * @return One mapped row per hierarchy leaf.
  */
 export function flattenStatsLeaves< TItem, TRow >(
 	items: readonly TItem[],
@@ -250,7 +265,7 @@ export function mergeStatsTreeComparisonRows<
 				const childContext = getChildContext?.( mappedRow, levelParentContext );
 				const children = mergeLevel(
 					getPrimaryChildren( row ) ?? [],
-					context.comparisonItem ? getComparisonChildren( context.comparisonItem ) ?? [] : [],
+					context.comparisonItem ? ( getComparisonChildren( context.comparisonItem ) ?? [] ) : [],
 					childContext
 				);
 
@@ -274,7 +289,7 @@ export function mergeStatsTreeComparisonRows<
 	};
 }
 
-function isStatsNumericSummaryValue( value: unknown ): boolean {
+export function isStatsNumericSummaryValue( value: unknown ): boolean {
 	return (
 		typeof value === 'number' ||
 		( typeof value === 'string' && value.trim() !== '' && ! Number.isNaN( Number( value ) ) )
@@ -323,8 +338,8 @@ export function getStatsIntervalFields( date: string, period?: string ): StatsIn
 
 	return {
 		time_interval: date,
-		date_start: formatDatePartWithTime( startDate, '00:00:00' ),
-		date_end: formatDatePartWithTime( endDate, '23:59:59' ),
+		date_start: formatDatePartWithTime( startDate, DAY_START_TIME ),
+		date_end: formatDatePartWithTime( endDate, DAY_END_TIME ),
 	};
 }
 
@@ -343,8 +358,8 @@ export function getStatsSummaryIntervalFields(
 	const endDate = getStatsEndDateParam( query ) ?? responseDate ?? getDatePart( query?.start_date );
 
 	return {
-		...( startDate ? { date_start: formatDatePartWithTime( startDate, '00:00:00' ) } : {} ),
-		...( endDate ? { date_end: formatDatePartWithTime( endDate, '23:59:59' ) } : {} ),
+		...( startDate ? { date_start: formatDatePartWithTime( startDate, DAY_START_TIME ) } : {} ),
+		...( endDate ? { date_end: formatDatePartWithTime( endDate, DAY_END_TIME ) } : {} ),
 	};
 }
 
@@ -378,7 +393,7 @@ export function normalizeStatsReportSummary(
 					excludedKeys
 				),
 				...getStatsSummaryIntervalFields( query, response ),
-		  }
+			}
 		: {};
 }
 
@@ -396,8 +411,17 @@ export function getStatsBuckets( response: unknown, query: StatsQueryParams = {}
 		return [ [ endDate, coerceStatsRecord( days[ endDate ] ) ] ] as const;
 	}
 
+	// A week or month bucket is keyed at its calendar start, which a window
+	// opening mid-period precedes; keep every bucket that overlaps the window.
 	return Object.entries( days )
-		.filter( ( [ key ] ) => ( ! startDate || key >= startDate ) && ( ! endDate || key <= endDate ) )
+		.filter( ( [ key ] ) => {
+			const bucket = getDateIntervalDateParts( key, query.period );
+
+			return (
+				( ! startDate || bucket.endDate >= startDate ) &&
+				( ! endDate || bucket.startDate <= endDate )
+			);
+		} )
 		.map( ( [ key, value ] ) => [ key, coerceStatsRecord( value ) ] ) as Array<
 		readonly [ string, StatsRecord ]
 	>;
@@ -441,7 +465,7 @@ export function createStatsListDataPoint< TItem extends StatsNormalizedItem >(
 					time_interval: '',
 					date_start: '',
 					date_end: '',
-			  } ),
+				} ),
 		...getStatsSummaryIntervalFields( query, response ),
 		items,
 	};
@@ -533,15 +557,5 @@ export function sanitizeStatsSiteResponse( response: unknown ) {
 	return {
 		...payload,
 		stats: normalizeStatsSummary( coerceStatsRecord( payload.stats ) ),
-	};
-}
-
-export function combineStatsNormalizedReports< TItem extends StatsNormalizedItem >(
-	summaryReport?: Pick< StatsNormalizedReport< TItem >, 'summary' | 'data' >,
-	dataReport?: Pick< StatsNormalizedReport< TItem >, 'data' >
-): StatsNormalizedReport< TItem > {
-	return {
-		summary: summaryReport?.summary ?? {},
-		data: dataReport?.data ?? summaryReport?.data ?? [],
 	};
 }

@@ -7,6 +7,8 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
+import { captureCsvDownloads } from '../../test-utils';
 import VideoDetailEmbedsWidget from '../render';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -23,12 +25,14 @@ const SINGLE_VIDEO_RESPONSE = {
 	pages: [ 'https://example.com/getting-started/', 'https://example.com/blog/weekly-recap/' ],
 };
 
-// A 403 is not retried by the data layer's `shouldRetryApiError`, so the error
-// state shows at once instead of after the query's retry backoff.
+// The WPCOM pass-through error envelope, with the status attached the way the
+// fetch layer attaches it. A 403 is not retried by the data layer's
+// `shouldRetryApiError`, so the error state shows at once instead of after the
+// query's retry backoff.
 const MOCK_API_ERROR = {
-	code: 'stats_mock_error',
+	error: 'unauthorized',
 	message: 'Mocked error response.',
-	data: { status: 403 },
+	status: 403,
 };
 
 function renderWidget( postId?: number ) {
@@ -100,5 +104,39 @@ describe( 'VideoDetailEmbedsWidget', () => {
 			screen.findByRole( 'link', { name: /getting-started/i } )
 		).resolves.toBeInTheDocument();
 		expect( mockApiFetch.mock.calls.length ).toBeGreaterThan( requestsBeforeRetry );
+	} );
+	describe( 'CSV download', () => {
+		let downloads: ReturnType< typeof captureCsvDownloads > | undefined;
+
+		afterEach( () => {
+			downloads?.restore();
+			downloads = undefined;
+		} );
+
+		function renderWithHost( response: unknown ) {
+			mockApiFetch.mockResolvedValue( response );
+
+			return renderWithActionsHost(
+				<VideoDetailEmbedsWidget
+					attributes={ {
+						reportParams: { ...getDefaultQueryParams( false, 'last-7-days' ), post_id: 105 },
+					} }
+				/>
+			);
+		}
+
+		it( 'saves every page the video is embedded on', async () => {
+			downloads = captureCsvDownloads();
+			const { findDeclaredAction } = renderWithHost( SINGLE_VIDEO_RESPONSE );
+
+			await downloads.runAndSave( await findDeclaredAction( 'download-csv' ) );
+
+			expect( downloads.files[ 0 ].filename ).toBe( 'video-105-embeds.csv' );
+			await expect( downloads.lines() ).resolves.toEqual( [
+				'"URL"',
+				'"https://example.com/getting-started/"',
+				'"https://example.com/blog/weekly-recap/"',
+			] );
+		} );
 	} );
 } );

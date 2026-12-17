@@ -1,39 +1,43 @@
 /**
- * WordPress dependencies
+ * External dependencies
  */
-import { __ } from '@wordpress/i18n';
-import { desktop } from '@wordpress/icons';
+import {
+	chartIntervalAttributeField,
+	chartIntervalElements,
+	type ChartIntervalFieldAttributes,
+} from '@jetpack-premium-analytics/fields';
+import { createElement, type ComponentType } from 'react';
+import { STATS_DEVICES_PERIODS, type StatsDevicesPeriod } from '@jetpack-premium-analytics/data';
 import type { WidgetAttributeField } from '@wordpress/widget-primitives';
 
-/**
- * Widget attributes shape.
- */
-export type DevicesAttributes = {
-	/**
-	 * Maximum rows to display (0 = all). Defaults to 5.
-	 */
-	max?: number;
-};
+export type DevicesChartGranularity = StatsDevicesPeriod;
+
+/** The share of each device over the range, or its views in each bucket of the range. */
+export type DevicesChartType = 'half-ring' | 'bar';
 
 /**
- * Devices widget type definition.
- *
- * Shows screen size breakdown (Desktop / Mobile / Tablet) via the PA proxy
- * at `stats/devices/screensize`. Date range comes from WidgetRoot's
- * reportParams (the shared dashboard date picker).
+ * @property chartType     - How the views are drawn. Defaults to `half-ring`.
+ * @property chartInterval - The bar chart's bucket size. Defaults to the one the date range suggests.
  */
+export type DevicesAttributes = ChartIntervalFieldAttributes< DevicesChartGranularity > & {
+	chartType?: DevicesChartType;
+};
+
+const intervalField = chartIntervalAttributeField< DevicesAttributes >();
+type IntervalEditProps = { data: DevicesAttributes } & Record< string, unknown >;
+const IntervalEdit = intervalField.Edit as ComponentType< IntervalEditProps >;
+
 export default {
-	icon: desktop,
 	attributes: [
 		{
-			id: 'max',
-			label: __( 'Number of results', 'jetpack-premium-analytics' ),
-			type: 'integer',
+			...intervalField,
+			elements: chartIntervalElements( STATS_DEVICES_PERIODS ),
+			// The semi-circle reads the whole range, so only the bars have a bucket to pick.
+			Edit: ( props: IntervalEditProps ) =>
+				props.data.chartType === 'bar' ? createElement( IntervalEdit, props ) : null,
 		},
-	] as WidgetAttributeField< DevicesAttributes >[],
+	] satisfies WidgetAttributeField< DevicesAttributes >[],
 	example: {
-		attributes: {
-			max: 5,
-		},
+		attributes: {},
 	},
 };

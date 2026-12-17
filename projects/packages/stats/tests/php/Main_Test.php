@@ -11,6 +11,9 @@ use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Stats\Main as Stats;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * Class to test the Main class.
@@ -19,6 +22,18 @@ use PHPUnit\Framework\Attributes\CoversClass;
  */
 #[CoversClass( Stats::class )]
 class Main_Test extends StatsBaseTestCase {
+
+	/**
+	 * Reads of the `trusted_ip_header` site option during the last
+	 * should_track_with_excluded_ips() call.
+	 *
+	 * Visitor::get_ip( true ) reads that option before it looks at anything else, so a count
+	 * of zero means the visitor address was never resolved. The skip is not observable any
+	 * other way from here.
+	 *
+	 * @var int
+	 */
+	private $visitor_lookups = 0;
 	/**
 	 * An instance of Main class.
 	 *
@@ -49,6 +64,11 @@ class Main_Test extends StatsBaseTestCase {
 		parent::tear_down();
 
 		unset( $_SERVER['HTTP_DNT'] );
+
+		// wp_styles() is a global that outlives each test, so a handle enqueued by one would
+		// otherwise be seen by the next.
+		wp_dequeue_style( 'jetpack-stats' );
+		wp_deregister_style( 'jetpack-stats' );
 
 		// Reset the REST server so the lazy-registration test below does not leak its
 		// populated server (with the stats route registered) into later tests in the suite.
@@ -133,37 +153,49 @@ class Main_Test extends StatsBaseTestCase {
 	}
 
 	/**
-	 * Test Main::init does not add the `wp_head` hook if an older version of the
+	 * Test Main::init does not add the stylesheet hook if an older version of the
 	 * Jetpack plugin is active.
 	 */
-	public function test_wp_head_hook_not_added_with_jp_version_lt_11_5_a_2() {
-		$has_action = has_action( 'wp_head', array( 'Automattic\Jetpack\Stats\Main', 'hide_smile_css' ) );
+	public function test_hide_smile_css_hook_not_added_with_jp_version_lt_11_5_a_2() {
+		$has_action = has_action( 'wp_enqueue_scripts', array( 'Automattic\Jetpack\Stats\Main', 'hide_smile_css' ) );
 		$this->assertFalse( $has_action );
 	}
 
 	/**
-	 * Test Main::init adds the `wp_head` hook.
+	 * Test Main::init adds the stylesheet hook.
 	 */
-	public function test_wp_head_hook() {
-		$has_action = has_action( 'wp_head', array( 'Automattic\Jetpack\Stats\Main', 'hide_smile_css' ) );
+	public function test_hide_smile_css_hook() {
+		$has_action = has_action( 'wp_enqueue_scripts', array( 'Automattic\Jetpack\Stats\Main', 'hide_smile_css' ) );
 		$this->assertEquals( 10, $has_action );
 	}
 
 	/**
-	 * Test Main::init does not add the `wp_head` hook if an older version of the
-	 * Jetpack plugin is active.
+	 * The rule that hides the tracking pixel goes through the stylesheet queue rather than
+	 * being printed into the page.
 	 */
-	public function test_embed_head_hook_not_added_with_jp_version_lt_11_5_a_2() {
-		$has_action = has_action( 'embed_head', array( 'Automattic\Jetpack\Stats\Main', 'hide_smile_css' ) );
-		$this->assertFalse( $has_action );
+	public function test_hide_smile_css_is_enqueued() {
+		add_filter( 'jetpack_active_modules', array( __CLASS__, 'filter_jetpack_active_modules_add_stats' ), 10, 2 );
+		Stats::hide_smile_css();
+		remove_filter( 'jetpack_active_modules', array( __CLASS__, 'filter_jetpack_active_modules_add_stats' ), 10 );
+
+		$this->assertTrue( wp_style_is( 'jetpack-stats', 'enqueued' ) );
+
+		ob_start();
+		wp_styles()->do_items( 'jetpack-stats' );
+		$output = ob_get_clean();
+
+		$this->assertMatchesRegularExpression( '/<style id=["\']jetpack-stats-inline-css["\']/', $output );
+		$this->assertStringContainsString( 'img#wpstats{display:none}', $output );
 	}
 
 	/**
-	 * Test Main::init adds the `embed_head` hook.
+	 * Nothing is enqueued on a request that is not being tracked, which is what the stats
+	 * module being inactive means here.
 	 */
-	public function test_embed_head_hook() {
-		$has_action = has_action( 'embed_head', array( 'Automattic\Jetpack\Stats\Main', 'hide_smile_css' ) );
-		$this->assertEquals( 10, $has_action );
+	public function test_hide_smile_css_is_not_enqueued_when_not_tracking() {
+		Stats::hide_smile_css();
+
+		$this->assertFalse( wp_style_is( 'jetpack-stats', 'enqueued' ) );
 	}
 
 	/**
@@ -227,6 +259,40 @@ class Main_Test extends StatsBaseTestCase {
 	}
 
 	/**
+	 * Test Main::map_meta_caps with multi-role user where admin is not the first role.
+	 */
+	public function test_view_stats_meta_mapping_multi_role() {
+		$dummy_user_id = wp_insert_user(
+			array(
+				'user_login' => 'dummy_multirole',
+				'user_pass'  => 'password',
+				'role'       => 'subscriber',
+			)
+		);
+
+		// Add administrator as a second role.
+		$user = new \WP_User( $dummy_user_id );
+		$user->add_role( 'administrator' );
+
+		$this->assertTrue( user_can( $dummy_user_id, 'view_stats' ) );
+	}
+
+	/**
+	 * Test Main::map_meta_caps does not grant access to a disallowed role.
+	 */
+	public function test_view_stats_meta_mapping_disallowed_role() {
+		$dummy_user_id = wp_insert_user(
+			array(
+				'user_login' => 'dummy_subscriber',
+				'user_pass'  => 'password',
+				'role'       => 'subscriber',
+			)
+		);
+
+		$this->assertFalse( user_can( $dummy_user_id, 'view_stats' ) );
+	}
+
+	/**
 	 * Test Main::should_track
 	 */
 	public function test_should_track_will_return_false_without_connection() {
@@ -253,6 +319,106 @@ class Main_Test extends StatsBaseTestCase {
 	}
 
 	/**
+	 * Test Main::should_track
+	 *
+	 * Visitor::get_ip() returns a normalized address, so an excluded entry written in an
+	 * equivalent form still has to match. '::ffff:203.0.113.5' reaches get_ip() as
+	 * '203.0.113.5', and the configured list has to be normalized the same way.
+	 *
+	 * The lookup count pins the probe the skip test below depends on: should the visitor
+	 * address stop being resolved through that option, this case fails rather than the skip
+	 * case passing on a measurement that no longer observes anything.
+	 */
+	public function test_should_track_is_false_for_an_excluded_ip_written_in_another_form() {
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '::ffff:203.0.113.5';
+
+		$should_track = $this->should_track_with_excluded_ips( array( __CLASS__, 'filter_jetpack_stats_excluded_ips' ) );
+
+		$this->assertFalse( $should_track );
+		$this->assertGreaterThan( 0, $this->visitor_lookups );
+	}
+
+	/**
+	 * Test Main::should_track
+	 *
+	 * A visitor who is not on the excluded list is still counted. The lookup count pins the
+	 * probe, as above.
+	 */
+	public function test_should_track_is_true_for_an_ip_that_is_not_excluded() {
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.9';
+
+		$should_track = $this->should_track_with_excluded_ips( array( __CLASS__, 'filter_jetpack_stats_excluded_ips' ) );
+
+		$this->assertTrue( $should_track );
+		$this->assertGreaterThan( 0, $this->visitor_lookups );
+	}
+
+	/**
+	 * Test Main::should_track
+	 *
+	 * Every entry of a misconfigured list can normalize away. Resolving the visitor address
+	 * reads request headers and a site option, so with nothing left to compare against the
+	 * lookup has to be skipped rather than performed and discarded.
+	 */
+	public function test_should_track_skips_the_visitor_lookup_for_a_list_that_normalizes_to_nothing() {
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.9';
+
+		$should_track = $this->should_track_with_excluded_ips( array( __CLASS__, 'filter_jetpack_stats_unusable_excluded_ips' ) );
+
+		$this->assertTrue( $should_track );
+		$this->assertSame( 0, $this->visitor_lookups );
+	}
+
+	/**
+	 * Calls Main::should_track with the stats module active and the given excluded IP list
+	 * configured, recording how often the visitor address was resolved and cleaning up the
+	 * filters and the request header afterwards.
+	 *
+	 * @param callable $excluded_ips Callback returning the excluded IP list.
+	 *
+	 * @return bool
+	 */
+	private function should_track_with_excluded_ips( $excluded_ips ) {
+		$this->visitor_lookups = 0;
+
+		$counter = function ( $pre ) {
+			++$this->visitor_lookups;
+			return $pre;
+		};
+
+		add_filter( 'jetpack_active_modules', array( __CLASS__, 'filter_jetpack_active_modules_add_stats' ), 10, 2 );
+		add_filter( 'jetpack_stats_excluded_ips', $excluded_ips );
+		add_filter( 'pre_site_option_trusted_ip_header', $counter );
+
+		$should_track = Stats::should_track();
+
+		remove_filter( 'pre_site_option_trusted_ip_header', $counter );
+		remove_filter( 'jetpack_stats_excluded_ips', $excluded_ips );
+		remove_filter( 'jetpack_active_modules', array( __CLASS__, 'filter_jetpack_active_modules_add_stats' ), 10 );
+		unset( $_SERVER['HTTP_X_FORWARDED_FOR'] );
+
+		return $should_track;
+	}
+
+	/**
+	 * Excludes one address from tracking, written with an IPv4-mapped IPv6 prefix.
+	 *
+	 * @return array
+	 */
+	public static function filter_jetpack_stats_excluded_ips() {
+		return array( '::ffff:203.0.113.5' );
+	}
+
+	/**
+	 * Excludes nothing usable: no entry survives normalization.
+	 *
+	 * @return array
+	 */
+	public static function filter_jetpack_stats_unusable_excluded_ips() {
+		return array( 42, array( '203.0.113.5' ), 'not-an-ip', '' );
+	}
+
+	/**
 	 * Test Main::template_redirect adds the `wp_footer` hook.
 	 */
 	public function test_template_redirect_adds_wp_footer_hook() {
@@ -272,6 +438,52 @@ class Main_Test extends StatsBaseTestCase {
 		$has_action = has_action( 'web_stories_print_analytics', array( Tracking_Pixel::class, 'add_amp_pixel' ) );
 		remove_filter( 'jetpack_active_modules', array( __CLASS__, 'filter_jetpack_active_modules_add_stats' ), 10 );
 		$this->assertSame( 101, $has_action );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_template_redirect_with_consent_api_skips_web_stories() {
+		require_once __DIR__ . '/mocks/wp-consent-api-mock.php';
+		add_filter( 'jetpack_active_modules', array( __CLASS__, 'filter_jetpack_active_modules_add_stats' ), 10, 2 );
+		Stats::template_redirect();
+		remove_filter( 'jetpack_active_modules', array( __CLASS__, 'filter_jetpack_active_modules_add_stats' ), 10 );
+
+		$this->assertFalse( has_action( 'web_stories_print_analytics', array( Tracking_Pixel::class, 'add_amp_pixel' ) ) );
+	}
+
+	/**
+	 * AMP sanitizers Stats adds with and without the WP Consent API.
+	 *
+	 * @return array
+	 */
+	public static function amp_sanitizers_by_consent_api() {
+		return array(
+			'without the WP Consent API' => array( false, array() ),
+			'with the WP Consent API'    => array( true, array( AMP_Consent_Sanitizer::class => array() ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider amp_sanitizers_by_consent_api
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param bool  $consent_api Whether the WP Consent API is active.
+	 * @param array $expected    Sanitizers after the filter.
+	 */
+	#[DataProvider( 'amp_sanitizers_by_consent_api' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_init_adds_amp_consent_sanitizer_only_with_consent_api( $consent_api, $expected ) {
+		if ( $consent_api ) {
+			require_once __DIR__ . '/mocks/wp-consent-api-mock.php';
+		}
+
+		$this->assertSame( $expected, apply_filters( 'amp_content_sanitizers', array() ) );
 	}
 
 	/**

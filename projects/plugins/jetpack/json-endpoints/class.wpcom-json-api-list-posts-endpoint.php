@@ -163,7 +163,7 @@ class WPCOM_JSON_API_List_Posts_Endpoint extends WPCOM_JSON_API_Post_Endpoint {
 		}
 
 		// let's be explicit about defaulting to 'post'.
-		$args['type'] = $args['type'] ?? 'post';
+		$args['type'] ??= 'post';
 
 		// make sure the user can read or edit the requested post type(s).
 		if ( is_array( $args['type'] ) ) {
@@ -182,6 +182,14 @@ class WPCOM_JSON_API_List_Posts_Endpoint extends WPCOM_JSON_API_Post_Endpoint {
 			}
 			$args['type'] = $allowed_types;
 		} elseif ( ! $this->current_user_can_access_post_type( $args['type'], $args['context'] ) ) {
+			return array(
+				'found' => 0,
+				'posts' => array(),
+			);
+		}
+
+		$status = $this->filter_readable_post_statuses( $status, $args['type'] );
+		if ( null === $status ) {
 			return array(
 				'found' => 0,
 				'posts' => array(),
@@ -230,13 +238,10 @@ class WPCOM_JSON_API_List_Posts_Endpoint extends WPCOM_JSON_API_Post_Endpoint {
 		}
 
 		$sticky = get_option( 'sticky_posts' );
-		if (
-			isset( $args['sticky'] )
-		&&
-			$sticky
-		&&
-			is_array( $sticky )
-		) {
+		if ( ! is_array( $sticky ) ) {
+			$sticky = array();
+		}
+		if ( isset( $args['sticky'] ) && $sticky ) {
 			if ( $args['sticky'] ) {
 				$query['post__in'] = isset( $args['include'] ) ? array_merge( $query['post__in'], $sticky ) : $sticky;
 			} else {
@@ -249,7 +254,7 @@ class WPCOM_JSON_API_List_Posts_Endpoint extends WPCOM_JSON_API_Post_Endpoint {
 		}
 
 		if ( isset( $args['exclude'] ) ) {
-			$query['post__not_in'] = array_merge( $query['post__not_in'], (array) $args['exclude'] );
+			$query['post__not_in'] = isset( $query['post__not_in'] ) ? array_merge( $query['post__not_in'], (array) $args['exclude'] ) : (array) $args['exclude'];
 		}
 
 		if ( isset( $args['exclude_tree'] ) && is_post_type_hierarchical( $args['type'] ) ) {
@@ -335,7 +340,9 @@ class WPCOM_JSON_API_List_Posts_Endpoint extends WPCOM_JSON_API_Post_Endpoint {
 			$query['column'] = $args['column'];
 		}
 
+		$this->limit_private_posts_to_readable( $query );
 		$wp_query = new WP_Query( $query );
+		$this->remove_private_posts_limit();
 		if ( $this->date_range ) {
 			remove_filter( 'posts_where', array( $this, 'handle_date_range' ) );
 			$this->date_range = array();

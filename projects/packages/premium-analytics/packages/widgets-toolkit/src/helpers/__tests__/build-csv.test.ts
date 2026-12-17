@@ -1,7 +1,13 @@
 /**
  * Internal dependencies
  */
-import { buildCsv, buildCsvDateRangeFilename, saveCsv, type CsvColumn } from '../build-csv';
+import {
+	buildCsv,
+	buildCsvDateRangeFilename,
+	formatCsvDate,
+	saveCsv,
+	type CsvColumn,
+} from '../build-csv';
 
 type Row = {
 	label: string;
@@ -10,9 +16,9 @@ type Row = {
 };
 
 const columns: CsvColumn< Row >[] = [
-	{ key: 'label', label: 'Title' },
-	{ key: 'value', label: 'Views' },
-	{ key: 'href', label: 'URL' },
+	{ label: 'Title', getValue: row => row.label },
+	{ label: 'Views', getValue: row => row.value },
+	{ label: 'URL', getValue: row => row.href },
 ];
 
 describe( 'buildCsv', () => {
@@ -39,8 +45,8 @@ describe( 'buildCsv', () => {
 
 	it( 'renders null and undefined cells as empty strings', () => {
 		const sparseColumns: CsvColumn< Record< string, unknown > >[] = [
-			{ key: 'a', label: 'A' },
-			{ key: 'b', label: 'B' },
+			{ label: 'A', getValue: row => row.a },
+			{ label: 'B', getValue: row => row.b },
 		];
 		const csv = buildCsv( sparseColumns, [ { a: null, b: undefined } ] );
 		expect( csv ).toBe( '"A","B"\n"",""' );
@@ -54,22 +60,22 @@ describe( 'buildCsv', () => {
 		[ '\tindented', '"\'\tindented"' ],
 		[ '\rreturn', '"\'\rreturn"' ],
 	] )( 'neutralizes formula injection for %j', ( input, expected ) => {
-		const csv = buildCsv( [ { key: 'a', label: 'A' } ], [ { a: input } ] );
+		const csv = buildCsv( [ { label: 'A', getValue: row => row.a } ], [ { a: input } ] );
 		expect( csv.split( '\n' )[ 1 ] ).toBe( expected );
 	} );
 
 	it( 'does not prefix negative numbers', () => {
-		const csv = buildCsv( [ { key: 'a', label: 'A' } ], [ { a: -12 } ] );
+		const csv = buildCsv( [ { label: 'A', getValue: row => row.a } ], [ { a: -12 } ] );
 		expect( csv.split( '\n' )[ 1 ] ).toBe( '"-12"' );
 	} );
 
 	it( 'does not prefix negative bigints', () => {
-		const csv = buildCsv( [ { key: 'a', label: 'A' } ], [ { a: -12n } ] );
+		const csv = buildCsv( [ { label: 'A', getValue: row => row.a } ], [ { a: -12n } ] );
 		expect( csv.split( '\n' )[ 1 ] ).toBe( '"-12"' );
 	} );
 
 	it( 'neutralizes non-finite numbers that start with a sign', () => {
-		const csv = buildCsv( [ { key: 'a', label: 'A' } ], [ { a: -Infinity } ] );
+		const csv = buildCsv( [ { label: 'A', getValue: row => row.a } ], [ { a: -Infinity } ] );
 		expect( csv.split( '\n' )[ 1 ] ).toBe( '"\'-Infinity"' );
 	} );
 } );
@@ -88,6 +94,18 @@ describe( 'buildCsvDateRangeFilename', () => {
 		expect( buildCsvDateRangeFilename( 'top-posts', { from: 123, to: 456 } ) ).toBe(
 			'top-posts-123_456'
 		);
+	} );
+} );
+
+describe( 'formatCsvDate', () => {
+	const INSTANT = new Date( '2026-03-01T16:30:00Z' );
+
+	it.each( [
+		[ 'Asia/Taipei', false, '2026-03-02' ],
+		[ 'Asia/Taipei', true, '2026-03-02 00:30' ],
+		[ 'America/New_York', false, '2026-03-01' ],
+	] )( 'writes the instant in %s (with time: %s) as %s', ( zone, withTime, expected ) => {
+		expect( formatCsvDate( INSTANT, zone, withTime ) ).toBe( expected );
 	} );
 } );
 

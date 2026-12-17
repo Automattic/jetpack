@@ -8,6 +8,7 @@
 
 namespace Automattic\Jetpack\SEO;
 
+use Automattic\Jetpack\Current_Plan;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -17,6 +18,30 @@ use PHPUnit\Framework\TestCase;
  */
 abstract class SeoTestCase extends TestCase {
 
+	/**
+	 * Nav menus created by {@see add_nav_menu()}.
+	 *
+	 * @var int[]
+	 */
+	private $nav_menu_ids = array();
+
+	/**
+	 * Menu locations registered by {@see add_nav_menu()}.
+	 *
+	 * @var string[]
+	 */
+	private $nav_menu_locations = array();
+
+	/**
+	 * Short-circuit filter for the active plan option.
+	 */
+	const PLAN_FILTER = 'pre_option_' . Current_Plan::PLAN_OPTION;
+
+	/**
+	 * Priority for PLAN_FILTER; later than default so the test pin wins.
+	 */
+	const PLAN_FILTER_PRIORITY = 20;
+
 	protected function setUp(): void {
 		parent::setUp();
 		$this->reset_coverage_cache();
@@ -24,6 +49,7 @@ abstract class SeoTestCase extends TestCase {
 	}
 
 	protected function tearDown(): void {
+		$this->reset_nav_menus();
 		$this->reset_content();
 		$this->reset_coverage_cache();
 		parent::tearDown();
@@ -47,6 +73,69 @@ abstract class SeoTestCase extends TestCase {
 	 */
 	protected function reset_coverage_cache() {
 		delete_transient( Content_Coverage::TRANSIENT );
+	}
+
+	/**
+	 * Undo a plan pin set by set_plan().
+	 */
+	protected static function reset_plan() {
+		remove_all_filters( self::PLAN_FILTER, self::PLAN_FILTER_PRIORITY );
+		self::reset_active_plan_cache();
+	}
+
+	/**
+	 * Clear Current_Plan::get()'s request memo so pins don't leak between tests.
+	 */
+	protected static function reset_active_plan_cache() {
+		$property = ( new \ReflectionClass( Current_Plan::class ) )->getProperty( 'active_plan_cache' );
+		// @todo Remove once we drop PHP < 8.1 support. `setAccessible()` is
+		// deprecated in 8.5 (a no-op since 8.1), so only call it where it's needed.
+		if ( PHP_VERSION_ID < 80100 ) {
+			$property->setAccessible( true );
+		}
+		$property->setValue( null, null );
+	}
+
+	/**
+	 * Put the site on a given plan, via filter so the pin also wins over an
+	 * environment's own pre_option short-circuit.
+	 *
+	 * @param string $product_slug Plan product slug.
+	 */
+	protected static function set_plan( $product_slug ) {
+		remove_all_filters( self::PLAN_FILTER, self::PLAN_FILTER_PRIORITY );
+		add_filter(
+			self::PLAN_FILTER,
+			static function () use ( $product_slug ) {
+				return array( 'product_slug' => $product_slug );
+			},
+			self::PLAN_FILTER_PRIORITY
+		);
+		self::reset_active_plan_cache();
+	}
+
+	/**
+	 * Force the seo-tools module on or off.
+	 *
+	 * Filtering is what `Modules::get_active()` applies last — after it
+	 * intersects the stored option with the available modules — so this
+	 * controls the input regardless of which modules the test context ships.
+	 *
+	 * @param bool $active Whether seo-tools should report active.
+	 */
+	protected static function set_seo_tools_active( $active ) {
+		remove_all_filters( 'jetpack_active_modules' );
+		add_filter( 'jetpack_active_modules', 'jetpack_seo_test_switch_on', 1000 );
+		add_filter(
+			'jetpack_active_modules',
+			static function ( $modules ) use ( $active ) {
+				$modules = array_diff( (array) $modules, array( 'seo-tools' ) );
+				if ( $active ) {
+					$modules[] = 'seo-tools';
+				}
+				return array_values( $modules );
+			}
+		);
 	}
 
 	/**
@@ -127,5 +216,56 @@ abstract class SeoTestCase extends TestCase {
 				'meta_value' => $value,
 			)
 		);
+	}
+
+	/**
+	 * Create a classic nav menu linking pages, optionally registering a location and
+	 * assigning the menu to it.
+	 *
+	 * @param int[]       $page_ids Pages to link, in menu order.
+	 * @param string|null $location Location slug, or null to leave the menu unassigned.
+	 * @return int Menu ID.
+	 */
+	protected function add_nav_menu( array $page_ids, $location = null ) {
+		$menu_id              = wp_create_nav_menu( 'Test menu ' . count( $this->nav_menu_ids ) );
+		$this->nav_menu_ids[] = $menu_id;
+
+		foreach ( $page_ids as $page_id ) {
+			wp_update_nav_menu_item(
+				$menu_id,
+				0,
+				array(
+					'menu-item-object-id' => $page_id,
+					'menu-item-object'    => 'page',
+					'menu-item-type'      => 'post_type',
+					'menu-item-status'    => 'publish',
+				)
+			);
+		}
+
+		if ( null !== $location ) {
+			register_nav_menus( array( $location => $location ) );
+			$this->nav_menu_locations[] = $location;
+			set_theme_mod( 'nav_menu_locations', array_merge( (array) get_theme_mod( 'nav_menu_locations', array() ), array( $location => $menu_id ) ) );
+		}
+
+		return $menu_id;
+	}
+
+	/**
+	 * Delete the menus and locations created by {@see add_nav_menu()}.
+	 *
+	 * @return void
+	 */
+	protected function reset_nav_menus() {
+		foreach ( $this->nav_menu_ids as $menu_id ) {
+			wp_delete_nav_menu( $menu_id );
+		}
+		foreach ( $this->nav_menu_locations as $location ) {
+			unregister_nav_menu( $location );
+		}
+		$this->nav_menu_ids       = array();
+		$this->nav_menu_locations = array();
+		remove_theme_mod( 'nav_menu_locations' );
 	}
 }

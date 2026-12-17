@@ -15,6 +15,8 @@ const useFetchProductsByOwnership = () => {
 		query: {
 			path: REST_API_SITE_PRODUCTS_OWNERSHIP_ENDPOINT,
 		},
+		// Without it, every card mounting after the first response refetches the same data.
+		options: { staleTime: 5 * 60 * 1000 },
 	} );
 
 	return queryResult;
@@ -26,7 +28,7 @@ const useProductsByOwnership = () => {
 		unownedProducts: [],
 	} );
 
-	const { data, refetch, isLoading } = useFetchProductsByOwnership();
+	const { data, refetch, isLoading, isLoadingError } = useFetchProductsByOwnership();
 
 	useEffect( () => {
 		if ( ! isLoading && data ) {
@@ -39,6 +41,8 @@ const useProductsByOwnership = () => {
 		refetch,
 		data: productsOwnership,
 		isLoading,
+		// Only when nothing ever loaded: a failed refetch keeps the last list it got.
+		isLoadingError,
 	};
 };
 

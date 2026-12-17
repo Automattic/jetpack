@@ -1,33 +1,47 @@
 /**
- * External dependencies
- */
-import { formatMetricValue } from '@jetpack-premium-analytics/formatters';
-import { device } from '@jetpack-premium-analytics/icons';
-/**
  * WordPress dependencies
  */
 import { __ } from '@wordpress/i18n';
 import {
-	Legend,
-	SemiCircleChart,
-	WidgetRoot,
+	STATS_DEVICES_PERIODS,
+	chartInterval,
+	useScopeLockedIntervals,
+} from '@jetpack-premium-analytics/data';
+import {
+	BarChartSkeleton,
+	ComparativeBarChart,
+	Donut,
+	HEADLINE_COUNT_FORMAT,
+	WIDGET_ROW_LIMIT,
 	WidgetState,
-	useSegmentStyles,
+	describeError,
+	formatComparisonSeriesLabel,
+	getComparisonPeriodLabel,
+	metricTabsToCsv,
+	WidgetRoot,
+	useReportActions,
 	useWidgetRootContext,
-	type LegendItem,
+	type ComparativeBarChartSeries,
+	type CsvColumn,
+	type DonutSegmentInput,
 	type ReportParamsFieldAttributes,
-	type SemiCircleChartData,
 } from '@jetpack-premium-analytics/widgets-toolkit';
+import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
-import styles from './style.module.css';
-import useDeviceViews from './use-device-views';
-import { type DevicesAttributes } from './widget';
+import { useNoViewsEmptyState } from '../use-no-views-empty-state';
+import { usePreviousPeriodShown } from '../use-previous-period-shown';
+import useDeviceColors from './use-device-colors';
+import useDeviceViews, { type DeviceView } from './use-device-views';
+import useDeviceViewsOverTime from './use-device-views-over-time';
+import type { DevicesAttributes, DevicesChartGranularity } from './widget';
 /**
  * Types
  */
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
+
+export type { DevicesAttributes } from './widget';
 
 type DevicesRenderAttributes = DevicesAttributes & Partial< ReportParamsFieldAttributes >;
 type DevicesWidgetProps = WidgetRenderProps< DevicesRenderAttributes >;
@@ -37,120 +51,212 @@ const PERCENTAGE_DATA_FORMAT = {
 	options: { decimals: 1, signDisplay: 'auto' as const },
 };
 
+const NO_VIEWS = () =>
+	__( 'You don’t have devices recorded yet.', 'jetpack-premium-analytics-pkg' );
+
+const RETRY_DESCRIPTION = () =>
+	__(
+		"We couldn't load device data. Please try again in a moment.",
+		'jetpack-premium-analytics-pkg'
+	);
+
+const DEVICE_COLUMNS: CsvColumn< DeviceView >[] = [
+	{
+		label: __( 'Screen size', 'jetpack-premium-analytics-pkg' ),
+		getValue: row => row.displayLabel,
+	},
+	{ label: __( 'Share (%)', 'jetpack-premium-analytics-pkg' ), getValue: row => row.percentage },
+];
+
 function toRatio( percentage: number ) {
 	return percentage / 100;
 }
 
-type DevicesInnerProps = {
-	/**
-	 * Max rows to display.
-	 */
-	max: number;
-};
-
-/**
- * Inner component — rendered inside WidgetRoot.
- *
- * @param {DevicesInnerProps} props - The component props.
- * @return The rendered widget content.
- */
-function DevicesInner( { max }: DevicesInnerProps ) {
+function DevicesInner() {
 	const { reportParams } = useWidgetRootContext();
-	const { data, hasComparison, isLoading, isFetching, isError, errorReason, refetch } =
-		useDeviceViews( {
-			reportParams,
-			max,
-			deviceProperty: 'screensize',
-		} );
+	const {
+		data,
+		hasComparison,
+		isLoading,
+		isFetching,
+		isError,
+		csvIsError,
+		csvIsPlaceholderData,
+		error,
+		refetch,
+	} = useDeviceViews( {
+		reportParams,
+		max: WIDGET_ROW_LIMIT,
+		deviceProperty: 'screensize',
+	} );
 
-	const chartData: SemiCircleChartData = data.map( item => ( {
-		label: item.displayLabel,
-		value: toRatio( item.percentage ),
-	} ) );
+	const deviceKeys = useMemo( () => data.map( item => item.label ), [ data ] );
+	const colors = useDeviceColors( deviceKeys );
+	const segments = useMemo< DonutSegmentInput[] >(
+		() =>
+			data.map( item => ( {
+				label: item.displayLabel,
+				color: colors.get( item.label ),
+				value: toRatio( item.percentage ),
+				previousValue:
+					item.previousPercentage === undefined ? undefined : toRatio( item.previousPercentage ),
+			} ) ),
+		[ data, colors ]
+	);
+	const isEmpty = segments.every( segment => ! segment.value );
+	const emptyState = useNoViewsEmptyState( { isLoading, isError, isEmpty }, NO_VIEWS() );
 
-	const segmentStyles = useSegmentStyles( chartData );
-
-	const legendData: LegendItem[] = data.map( item => ( {
-		label: item.displayLabel,
-		value: toRatio( item.percentage ),
-		displayValue: formatMetricValue(
-			toRatio( item.percentage ),
-			PERCENTAGE_DATA_FORMAT.type,
-			PERCENTAGE_DATA_FORMAT.options
-		),
-		comparison:
-			hasComparison && item.previousPercentage !== undefined
-				? toRatio( item.previousPercentage )
-				: undefined,
-	} ) );
-	const styledLegendData = legendData.map( ( item, index ) => ( {
-		...item,
-		color: segmentStyles[ index ]?.color,
-	} ) );
-
-	// A plan error can't be fixed by retrying, so the Retry action is only
-	// offered for regular fetch failures.
-	const isPlanError = errorReason === 'upgrade-required';
+	useReportActions( {
+		csv: {
+			rows: isEmpty ? [] : data,
+			columns: DEVICE_COLUMNS,
+			filenamePrefix: 'devices',
+			hasDateRange: true,
+			status: {
+				isLoading,
+				isError: csvIsError,
+				isPlaceholderData: csvIsPlaceholderData,
+			},
+		},
+	} );
 
 	return (
-		<div className={ styles.content }>
-			<WidgetState
-				isLoading={ isLoading }
-				isFetching={ isFetching }
-				isError={ isError }
-				isEmpty={ data.length === 0 }
-				error={ {
-					description: isPlanError
-						? __(
-								'Device stats are not included in your current plan.',
-								'jetpack-premium-analytics'
-						  )
-						: __(
-								"We couldn't load device data. Please try again in a moment.",
-								'jetpack-premium-analytics'
-						  ),
-					actions: isPlanError
-						? undefined
-						: [ { label: __( 'Retry', 'jetpack-premium-analytics' ), onClick: refetch } ],
-				} }
-				empty={ {
-					icon: device,
-					description: __( 'No device data in this period.', 'jetpack-premium-analytics' ),
-				} }
-			>
-				<div className={ styles.chartWrap }>
-					<div className={ styles.chartShell }>
-						<SemiCircleChart
-							chartData={ chartData }
-							styles={ segmentStyles }
-							showLegend={ false }
-							showMetric={ false }
-							dataFormat={ PERCENTAGE_DATA_FORMAT }
-						/>
-						<Legend items={ styledLegendData } withComparison={ hasComparison } />
-					</div>
-				</div>
-			</WidgetState>
-		</div>
+		<Donut
+			segments={ segments }
+			status={ {
+				isLoading: emptyState.isLoading,
+				isFetching,
+				isError,
+				hasComparison,
+				refetch,
+			} }
+			error={ describeError( error, { retryDescription: RETRY_DESCRIPTION(), onRetry: refetch } ) }
+			empty={ emptyState.empty }
+			format={ PERCENTAGE_DATA_FORMAT }
+			variant="half-ring"
+			withTotal={ false }
+		/>
 	);
 }
 
 /**
- * Devices widget render component.
+ * Views by screen size in each bucket of the range, stacked; the legend can add the previous period's total beside each stack.
  *
- * Shows screen size breakdown (Desktop / Mobile / Tablet) as a semi-circle chart.
- *
- * @param {DevicesWidgetProps} props - The widget render props.
- * @return The rendered widget content.
+ * @param props          - Component props.
+ * @param props.interval - The saved bucket size, if any.
+ * @return The chart.
  */
-export default function DevicesWidget( { attributes = {} }: DevicesWidgetProps ) {
-	const max = attributes?.max ?? 5;
+function DevicesBarChart( { interval }: { interval?: DevicesChartGranularity } ) {
+	const { reportParams } = useWidgetRootContext();
+	const lockedIntervals = useScopeLockedIntervals();
+	const [ previousPeriodShown, setPreviousPeriodShown ] = usePreviousPeriodShown(
+		'devicesChartPreviousPeriod'
+	);
+	const period = chartInterval(
+		{ ...reportParams, interval },
+		STATS_DEVICES_PERIODS,
+		lockedIntervals
+	);
+	const {
+		devices,
+		isLoading,
+		isFetching,
+		isError,
+		error,
+		csvIsError,
+		csvIsPlaceholderData,
+		timezone,
+		refetch,
+	} = useDeviceViewsOverTime( reportParams, period );
+
+	const deviceKeys = useMemo( () => devices.map( device => device.key ), [ devices ] );
+	const colors = useDeviceColors( deviceKeys );
+	const series = useMemo< ComparativeBarChartSeries[] >(
+		() =>
+			devices.flatMap( device => [
+				{
+					label: device.label,
+					group: device.key,
+					data: device.current,
+					options: { stroke: colors.get( device.key ) },
+				},
+				...( device.previous?.length
+					? [
+							{
+								label: formatComparisonSeriesLabel( device.label ),
+								group: device.key,
+								data: device.previous,
+								...( device.previousAligned ? { aligned: true } : {} ),
+								options: { type: 'comparison' as const },
+							},
+						]
+					: [] ),
+			] ),
+		[ devices, colors ]
+	);
+	const isEmpty = devices.every( device => ! device.value && ! device.previousValue );
+	const emptyState = useNoViewsEmptyState( { isLoading, isError, isEmpty }, NO_VIEWS() );
+
+	// Like the semi-circle's, the file holds the current period only.
+	const csv = useMemo(
+		() =>
+			devices.some( device => device.value )
+				? metricTabsToCsv( devices, {
+						zone: timezone,
+						withTime: false,
+						dateLabel: __( 'Date', 'jetpack-premium-analytics-pkg' ),
+					} )
+				: undefined,
+		[ devices, timezone ]
+	);
+	useReportActions( {
+		csv: csv && {
+			...csv,
+			filenamePrefix: 'devices-over-time',
+			hasDateRange: true,
+			status: {
+				isLoading,
+				isError: csvIsError,
+				isPlaceholderData: csvIsPlaceholderData,
+			},
+		},
+	} );
 
 	return (
+		<WidgetState
+			isLoading={ emptyState.isLoading }
+			isFetching={ isFetching }
+			isError={ isError }
+			error={ describeError( error, { retryDescription: RETRY_DESCRIPTION(), onRetry: refetch } ) }
+			isEmpty={ isEmpty }
+			empty={ emptyState.empty }
+			renderLoading={ <BarChartSkeleton /> }
+		>
+			<ComparativeBarChart
+				series={ series }
+				layout="stacked"
+				dataFormat={ HEADLINE_COUNT_FORMAT }
+				tickResolution={ period }
+				comparisonLabel={ getComparisonPeriodLabel( reportParams ) }
+				legendInteractive
+				previousPeriodShown={ previousPeriodShown }
+				onPreviousPeriodShownChange={ setPreviousPeriodShown }
+			/>
+		</WidgetState>
+	);
+}
+
+/**
+ * Shows screen size breakdown (Desktop / Mobile / Tablet) as a semi-circle chart, or as stacked bars over time.
+ */
+export default function DevicesWidget( { attributes = {} }: DevicesWidgetProps ) {
+	return (
 		<WidgetRoot attributes={ attributes }>
-			<div className={ styles.root }>
-				<DevicesInner max={ max } />
-			</div>
+			{ attributes.chartType === 'bar' ? (
+				<DevicesBarChart interval={ attributes.chartInterval } />
+			) : (
+				<DevicesInner />
+			) }
 		</WidgetRoot>
 	);
 }

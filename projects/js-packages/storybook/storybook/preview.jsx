@@ -13,7 +13,12 @@ window.wp = {
 window.JP_CONNECTION_INITIAL_STATE = {
 	userConnectionData: {
 		currentUser: {
-			wpcomUser: { Id: 99999, login: 'bobsacramento', display_name: 'Bob Sacramento' },
+			wpcomUser: {
+				ID: 99999,
+				login: 'bobsacramento',
+				display_name: 'Bob Sacramento',
+				avatar: false,
+			},
 		},
 	},
 };
@@ -54,6 +59,12 @@ const preview = {
 	},
 	initialGlobals: {
 		backgrounds: { value: 'jetpack-dashboard' },
+		// Set by the toolbar control in manager.mjs, read by the canvas that frames
+		// the Premium Analytics widget stories.
+		widgetSizes: 'single',
+		// Set by the toolbar controls in manager.mjs, read by the stories tagged `mocked-site`.
+		sitePlan: 'paid',
+		siteConnection: 'connected',
 	},
 	decorators: [
 		Story => (

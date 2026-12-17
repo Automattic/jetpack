@@ -1,12 +1,12 @@
 === PayPal Payment Buttons ===
 Contributors: paypal,automattic,woocommerce
-Tags: paypal, payments, ecommerce, blocks, checkout
-Requires at least: 6.9
-Requires PHP: 7.2
-Tested up to: 7.0
-Stable tag: 0.4.0
+Tags: paypal, payments, buy now, payment buttons, ecommerce
+Requires at least: 7.1
+Requires PHP: 7.4
+Tested up to: 7.2
+Stable tag: 0.6.0
 License: GPLv2 or later
-License URI: http://www.gnu.org/licenses/gpl-2.0.html
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Easily showcase products/services, upload images, manage variants, set pricing options, and simplify checkout with shipping and taxes.
 
@@ -80,21 +80,36 @@ By repeating the process above, you can add as many PayPal Payment Buttons block
 It is possible to perform test payments with the PayPal Payment Buttons block. To get started you would need to create a [PayPal Developer account](https://developer.paypal.com/home/). Once you are logged into your PayPal developer account, you can access or create new sandbox accounts. You will need to make note of your sandbox business account and personal account email addresses and passwords. Once you have this information, you would login to the [PayPal Sandbox site](https://www.sandbox.paypal.com/) with the sandbox business account. Create a [payment button on the PayPal sandbox site](https://www.sandbox.paypal.com/ncp/buttons/create?utm_source=wp&at_code=wp). Follow the instructions above to add the payment button code to your PayPal Payment Buttons block. Publish the post or page that contains the block. Then use the sandbox personal account to complete the purchase. All successful test payments will show up in the business sandbox account on the PayPal Sandbox.
 
 == Changelog ==
-### 0.4.0 - 2026-04-11
+### 0.6.0 - 2026-12-10
 #### Added
-- IDC: Add revalidation for IDCs.
+- Add a Create payment button action to the block settings form, so a payment button is created or saved without saving the post.
+- Add Edit and Change item to a saved payment button's block toolbar, next to Delete.
+- Add product images to a payment button, shown on the PayPal checkout page.
+- Admin: List the posts and pages using a payment button on its detail view, drafts included, with edit and view links.
+- Connection: Show connection errors on the Connectors card, and keep showing the connection owner when their account connection breaks.
+- Connection: Transfer connection ownership to another connected administrator from the Connectors page.
+- Show the discount on the button card, with the original price struck through and a discount tag.
 
 #### Changed
-- Dependencies: Update lock file to keep root requirements in sync.
-- Remove header border-bottom from the admin page for a cleaner unified header appearance.
-- Update dependencies.
-- Update design of the sidebar upsell.
+- Call a PayPal payment a payment button everywhere, and payment links and buttons where both are meant. The admin page is now PayPal Payment Buttons.
+- Connection: Show a clear message when connecting the site to WordPress.com from the Connectors card fails, instead of WordPress.com's raw error text.
+- General: Update minimum WordPress version to 7.1, tested up to 7.2.
+- Move the connection panel's actions into the menus, drop the unused connect Success step, and show Sandbox under Log out for sandbox accounts.
+- Show a saved payment link's details below the style controls instead of above them.
+- Show the PayPal logo and a clearer connect message in the block's placeholder before PayPal is connected.
+- Show the style controls in the block sidebar instead of in a Styles tab.
 - Update package dependencies.
 
-#### Removed
-- General: Update minimum WordPress version to 6.8.
-
 #### Fixed
-- Admin Page: Restore border on header component.
-- PayPal Payments Button: Fix escaping issue for stacked payments buttons.
+- Admin: Show each option's price, the handling fee and the discount on a payment button's detail view.
+- Editor: Stop replacing Jetpack's editor data, which removed the Excerpt field from the post editor on sites that also use Jetpack.
+- Keep a payment button's maximum quantity between 1 and 100, as PayPal requires.
+- Keep the fields of a payment link that the block does not edit when the block is saved.
+- Load the block stylesheet only on pages that show the block.
+- Reset the block after its payment button is deleted, so saving the post keeps the button deleted. Empty blocks and paste-code buttons are skipped quietly on save.
+- Save a payment button with unpriced variants again.
+- Show a character counter and an error for Product ID and customer note labels instead of cutting off or allowing text over PayPal's limits.
+- Show an error for a repeated variant or option name, and save names without surrounding spaces.
+- Stop showing the payment link and Copy Link button under a published QR code.
+- Stop telling editors and authors that PayPal is disconnected when they simply do not manage the connection, and stop offering them a reconnect flow they cannot complete.
 

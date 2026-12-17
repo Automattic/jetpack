@@ -172,6 +172,18 @@ function JetpackRestApiClient( root, nonce ) {
 				.then( parseJsonResponse );
 		},
 
+		fetchConnectionOwnerCandidates: () =>
+			getRequest( `${ apiRoot }jetpack/v4/connection/owner/candidates`, getParams )
+				.then( checkStatus )
+				.then( parseJsonResponse ),
+
+		setConnectionOwner: ownerId =>
+			postRequest( `${ apiRoot }jetpack/v4/connection/owner`, postParams, {
+				body: JSON.stringify( { owner: ownerId } ),
+			} )
+				.then( checkStatus )
+				.then( parseJsonResponse ),
+
 		reconnect: () =>
 			postRequest( `${ apiRoot }jetpack/v4/connection/reconnect`, postParams )
 				.then( checkStatus )
@@ -179,11 +191,6 @@ function JetpackRestApiClient( root, nonce ) {
 
 		fetchConnectedPlugins: () =>
 			getRequest( `${ apiRoot }jetpack/v4/connection/plugins`, getParams )
-				.then( checkStatus )
-				.then( parseJsonResponse ),
-
-		setHasSeenWCConnectionModal: () =>
-			postRequest( `${ apiRoot }jetpack/v4/seen-wc-connection-modal`, postParams )
 				.then( checkStatus )
 				.then( parseJsonResponse ),
 
@@ -330,11 +337,6 @@ function JetpackRestApiClient( root, nonce ) {
 				.then( parseJsonResponse )
 				.then( body => JSON.parse( body.data ) ),
 
-		fetchSiteProducts: () =>
-			getRequest( `${ apiRoot }jetpack/v4/site/products`, getParams )
-				.then( checkStatus )
-				.then( parseJsonResponse ),
-
 		fetchSitePurchases: () =>
 			getRequest( `${ apiRoot }jetpack/v4/site/purchases`, getParams )
 				.then( checkStatus )
@@ -347,44 +349,8 @@ function JetpackRestApiClient( root, nonce ) {
 				.then( parseJsonResponse )
 				.then( body => JSON.parse( body.data ) ),
 
-		fetchSiteDiscount: () =>
-			getRequest( `${ apiRoot }jetpack/v4/site/discount`, getParams )
-				.then( checkStatus )
-				.then( parseJsonResponse )
-				.then( body => body.data ),
-
 		fetchSetupQuestionnaire: () =>
 			getRequest( `${ apiRoot }jetpack/v4/setup/questionnaire`, getParams )
-				.then( checkStatus )
-				.then( parseJsonResponse ),
-
-		fetchRecommendationsData: () =>
-			getRequest( `${ apiRoot }jetpack/v4/recommendations/data`, getParams )
-				.then( checkStatus )
-				.then( parseJsonResponse ),
-
-		fetchRecommendationsProductSuggestions: () =>
-			getRequest( `${ apiRoot }jetpack/v4/recommendations/product-suggestions`, getParams )
-				.then( checkStatus )
-				.then( parseJsonResponse ),
-
-		fetchRecommendationsUpsell: () =>
-			getRequest( `${ apiRoot }jetpack/v4/recommendations/upsell`, getParams )
-				.then( checkStatus )
-				.then( parseJsonResponse ),
-
-		fetchRecommendationsConditional: () =>
-			getRequest( `${ apiRoot }jetpack/v4/recommendations/conditional`, getParams )
-				.then( checkStatus )
-				.then( parseJsonResponse ),
-
-		saveRecommendationsData: data =>
-			postRequest( `${ apiRoot }jetpack/v4/recommendations/data`, postParams, {
-				body: JSON.stringify( { data } ),
-			} ).then( checkStatus ),
-
-		fetchProducts: () =>
-			getRequest( `${ apiRoot }jetpack/v4/products`, getParams )
 				.then( checkStatus )
 				.then( parseJsonResponse ),
 
@@ -409,11 +375,6 @@ function JetpackRestApiClient( root, nonce ) {
 
 		fetchPluginsData: () =>
 			getRequest( `${ apiRoot }jetpack/v4/plugins`, getParams )
-				.then( checkStatus )
-				.then( parseJsonResponse ),
-
-		fetchIntroOffers: () =>
-			getRequest( `${ apiRoot }jetpack/v4/intro-offers`, getParams )
 				.then( checkStatus )
 				.then( parseJsonResponse ),
 
@@ -478,19 +439,15 @@ function JetpackRestApiClient( root, nonce ) {
 				.then( checkStatus )
 				.then( parseJsonResponse ),
 
-		updateRecommendationsStep: step =>
-			postRequest( `${ apiRoot }jetpack/v4/recommendations/step`, postParams, {
-				body: JSON.stringify( { step } ),
-			} ).then( checkStatus ),
-
 		confirmIDCSafeMode: () =>
 			postRequest( `${ apiRoot }jetpack/v4/identity-crisis/confirm-safe-mode`, postParams ).then(
 				checkStatus
 			),
 
-		startIDCFresh: redirectUri =>
+		startIDCFresh: ( redirectUri, from ) =>
 			postRequest( `${ apiRoot }jetpack/v4/identity-crisis/start-fresh`, postParams, {
-				body: JSON.stringify( { redirect_uri: redirectUri } ),
+				// The endpoint's `type: string` rejects a null `from` with a 400.
+				body: JSON.stringify( { redirect_uri: redirectUri, ...( from ? { from } : {} ) } ),
 			} )
 				.then( checkStatus )
 				.then( parseJsonResponse ),
@@ -507,6 +464,12 @@ function JetpackRestApiClient( root, nonce ) {
 				.then( parseJsonResponse ),
 		fetchSearchPlanInfo: () =>
 			getRequest( `${ wpcomOriginApiUrl }jetpack/v4/search/plan`, getParams )
+				.then( checkStatus )
+				.then( parseJsonResponse ),
+		activateSearchFreeProduct: source =>
+			postRequest( `${ wpcomOriginApiUrl }jetpack/v4/search/plan/activate-free`, postParams, {
+				body: JSON.stringify( source ? { source } : {} ),
+			} )
 				.then( checkStatus )
 				.then( parseJsonResponse ),
 		fetchSearchSettings: () =>
@@ -654,17 +617,19 @@ function checkStatus( response ) {
 			const err = response.redirected
 				? new Api404AfterRedirectError( response.redirected )
 				: new Api404Error();
+			err.status = 404;
 			throw err;
 		} );
 	}
 
 	return response
 		.json()
-		.catch( e => catchJsonParseError( e ) )
+		.catch( e => catchJsonParseError( e, false, undefined, response.status ) )
 		.then( json => {
 			const error = new Error( `${ json.message } (Status ${ response.status })` );
 			error.response = json;
 			error.name = 'ApiError';
+			error.status = response.status;
 			throw error;
 		} );
 }
@@ -676,7 +641,9 @@ function checkStatus( response ) {
  * @return {Promise<object>} - promise to return the parsed json object
  */
 function parseJsonResponse( response ) {
-	return response.json().catch( e => catchJsonParseError( e, response.redirected, response.url ) );
+	return response
+		.json()
+		.catch( e => catchJsonParseError( e, response.redirected, response.url, response.status ) );
 }
 
 /**
@@ -685,9 +652,13 @@ function parseJsonResponse( response ) {
  * @param {Error}   e          - the error
  * @param {boolean} redirected - are we being redirected?
  * @param {string}  url        - the URL that returned the error
+ * @param {number}  status     - the HTTP status of the response, when known
  */
-function catchJsonParseError( e, redirected, url ) {
+function catchJsonParseError( e, redirected, url, status ) {
 	const err = redirected ? new JsonParseAfterRedirectError( url ) : new JsonParseError();
+	if ( status ) {
+		err.status = status;
+	}
 	throw err;
 }
 

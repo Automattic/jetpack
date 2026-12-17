@@ -1,16 +1,20 @@
-.wrapper {
-	display: grid;
-	justify-items: end;
+@use "@wordpress/base-styles/mixins" as wp;
 
-	// Positioning
-	box-sizing: content-box;
-	position: fixed;
-	bottom: 100px;
-	right: 100px;
-	z-index: 900;
+$notice-z-index: 900;
 
-	// Space between notices
-	:global(.components-snackbar + .components-snackbar) {
-		margin-top: 16px;
+.container {
+
+	@include wp.snackbar-container();
+
+	// Follow the Settings container's inline bounds while staying viewport-fixed.
+	inset-inline: auto;
+	inline-size: 100cqi;
+	padding-inline: 0;
+	gap: var(--wpds-dimension-gap-lg);
+	z-index: $notice-z-index;
+
+	// CSS Modules hashes the mixin's Snackbar selector.
+	:global(.components-snackbar) {
+		margin-inline: auto;
 	}
 }

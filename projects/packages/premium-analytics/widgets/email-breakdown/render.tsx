@@ -5,13 +5,16 @@ import { toPostId } from '@jetpack-premium-analytics/data';
 import {
 	GeoChart,
 	LeaderboardChart,
+	WIDGET_ROW_LIMIT,
 	WidgetRoot,
 	WidgetState,
 	buildLeaderboardRow,
 	flagUrl,
 	safeHttpUrl,
-	sharePercentage,
+	useMapName,
+	useReportActions,
 	useWidgetRootContext,
+	type CsvColumn,
 	type LeaderboardChartData,
 	type LeaderboardRowMedia,
 	type GeoData,
@@ -20,7 +23,6 @@ import {
 import { useResizeObserver } from '@wordpress/compose';
 import { useMemo, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { envelope } from '@wordpress/icons';
 /**
  * Internal dependencies
  */
@@ -39,26 +41,18 @@ type EmailBreakdownWidgetProps = WidgetRenderProps< EmailBreakdownRenderAttribut
 
 const DATA_FORMAT = { type: 'number' as const, options: { useMultipliers: true, decimals: 0 } };
 
-// Mirrors the 720px container query in `style.module.css`: below it the map
-// is `display: none`, so mounting `GeoChart` there would pay the Google
-// Charts load for a chart that can never be seen. CSS still owns the visual
-// fallback; this width only gates the mount.
-const MAP_MIN_WIDTH = 720;
+// Mirrors the 720px container query in `style.module.css`, where the map is
+// `display: none`: mounting `GeoChart` below it would pay the Google Charts load
+// for a chart that can never be seen. This gates only the mount, not the visuals.
+export const MAP_MIN_WIDTH = 720;
 
-/**
- * Builds the complete country dataset consumed by `GeoChart`.
- *
- * @param rows   - All normalized rows from the country breakdown report.
- * @param metric - Whether the map represents opens or clicks.
- * @return GeoChart header and country rows.
- */
 function buildEmailGeoData( rows: EmailBreakdownRow[], metric: EmailBreakdownMetric ): GeoData {
 	return [
 		[
-			__( 'Country', 'jetpack-premium-analytics' ),
+			__( 'Country', 'jetpack-premium-analytics-pkg' ),
 			metric === 'clicks'
-				? __( 'Clicks', 'jetpack-premium-analytics' )
-				: __( 'Opens', 'jetpack-premium-analytics' ),
+				? __( 'Clicks', 'jetpack-premium-analytics-pkg' )
+				: __( 'Opens', 'jetpack-premium-analytics-pkg' ),
 		],
 		...rows
 			.filter( row => Boolean( row.countryCode ) )
@@ -66,33 +60,18 @@ function buildEmailGeoData( rows: EmailBreakdownRow[], metric: EmailBreakdownMet
 	];
 }
 
-/**
- * Maps normalized breakdown rows onto the shape `LeaderboardChart` expects.
- * Shares are relative to the highest value in the set so the top row always
- * fills. The breakdown endpoints return no comparison period, so the comparison
- * fields are zeroed and the chart renders without deltas.
- *
- * The `countries` view renders a flag next to each label; the `links` view
- * renders each row as an external link; other views render a plain label.
- *
- * @param rows - The normalized breakdown rows.
- * @param view - The active breakdown view.
- * @return The leaderboard chart data.
- */
 function buildLeaderboardData(
 	rows: EmailBreakdownRow[],
 	view: EmailBreakdownView
 ): LeaderboardChartData {
-	const maxValue = Math.max( ...rows.map( row => row.value ), 0 );
-
 	return rows.map( row => {
 		const media: LeaderboardRowMedia =
 			view === 'countries'
 				? {
 						kind: 'flag',
-						url: row.countryCode ? flagUrl( row.countryCode ) ?? undefined : undefined,
+						url: row.countryCode ? ( flagUrl( row.countryCode ) ?? undefined ) : undefined,
 						country: row.countryFull ?? row.label,
-				  }
+					}
 				: { kind: 'none' };
 		// Link rows come from remote data, so only render an anchor for safe
 		// http(s) URLs. Other link-type rows fall back to static text.
@@ -106,90 +85,86 @@ function buildLeaderboardData(
 				action: safeUrl ? { kind: 'link', href: safeUrl } : { kind: 'static' },
 			} ),
 			currentValue: row.value,
-			currentShare: sharePercentage( row.value, maxValue ),
-			previousValue: 0,
-			previousShare: 0,
-			delta: 0,
 		};
 	} );
 }
 
-/**
- * The per-view empty-state copy shown when the selected email has no data for
- * the active breakdown.
- *
- * @param view - The active breakdown view.
- * @return The empty-state text.
- */
-function emptyStateText( view: EmailBreakdownView ): string {
+function viewLabel( view: EmailBreakdownView ): string {
 	switch ( view ) {
 		case 'devices':
-			return __( 'No device data for this email yet.', 'jetpack-premium-analytics' );
+			return __( 'Devices', 'jetpack-premium-analytics-pkg' );
 		case 'clients':
-			return __( 'No email client data for this email yet.', 'jetpack-premium-analytics' );
+			return __( 'Email clients', 'jetpack-premium-analytics-pkg' );
 		case 'links':
-			return __( 'No link clicks for this email yet.', 'jetpack-premium-analytics' );
+			return __( 'Links', 'jetpack-premium-analytics-pkg' );
 		case 'countries':
 		default:
-			return __( 'No country data for this email yet.', 'jetpack-premium-analytics' );
+			return __( 'Countries', 'jetpack-premium-analytics-pkg' );
 	}
 }
 
+function emptyStateText( view: EmailBreakdownView ): string {
+	switch ( view ) {
+		case 'devices':
+			return __( 'No device data for this email yet.', 'jetpack-premium-analytics-pkg' );
+		case 'clients':
+			return __( 'No email client data for this email yet.', 'jetpack-premium-analytics-pkg' );
+		case 'links':
+			return __( 'No link clicks for this email yet.', 'jetpack-premium-analytics-pkg' );
+		case 'countries':
+		default:
+			return __( 'No country data for this email yet.', 'jetpack-premium-analytics-pkg' );
+	}
+}
+
+function csvColumns(
+	view: EmailBreakdownView,
+	metric: EmailBreakdownMetric
+): CsvColumn< EmailBreakdownRow >[] {
+	const labels: Record< EmailBreakdownView, string > = {
+		countries: __( 'Country', 'jetpack-premium-analytics-pkg' ),
+		devices: __( 'Device', 'jetpack-premium-analytics-pkg' ),
+		clients: __( 'Email client', 'jetpack-premium-analytics-pkg' ),
+		links: __( 'Link', 'jetpack-premium-analytics-pkg' ),
+	};
+	const columns: CsvColumn< EmailBreakdownRow >[] = [
+		{ label: labels[ view ] ?? labels.countries, getValue: row => row.label },
+		{
+			label:
+				view === 'links' || metric === 'clicks'
+					? __( 'Clicks', 'jetpack-premium-analytics-pkg' )
+					: __( 'Opens', 'jetpack-premium-analytics-pkg' ),
+			getValue: row => row.value,
+		},
+	];
+
+	return view === 'links'
+		? [
+				...columns,
+				{ label: __( 'URL', 'jetpack-premium-analytics-pkg' ), getValue: row => row.link ?? '' },
+			]
+		: columns;
+}
+
 type EmailBreakdownLeaderboardProps = {
-	/**
-	 * Normalized breakdown rows to render. When omitted, the empty state is shown
-	 * (unless `isLoading` is set).
-	 */
 	rows?: EmailBreakdownRow[];
-	/**
-	 * Complete row set used by the country map. This can contain more entries
-	 * than the capped leaderboard `rows`.
-	 */
+	/** Uncapped row set for the map; can hold more entries than `rows`. */
 	mapRows?: EmailBreakdownRow[];
-	/**
-	 * The active breakdown view; drives the label rendering and empty-state copy.
-	 */
 	view?: EmailBreakdownView;
-	/** Whether to render a map beside the countries leaderboard. */
 	showMap?: boolean;
-	/** Metric label to use for the map values. */
 	metric?: EmailBreakdownMetric;
-	/**
-	 * When `true` and there are no rows yet, the loading state is shown.
-	 */
 	isLoading?: boolean;
-	/**
-	 * When `true`, a non-blocking busy overlay is shown over existing rows during
-	 * a background refetch.
-	 */
 	isFetching?: boolean;
-	/**
-	 * When `true`, the error state is rendered in place of the chart.
-	 */
 	isError?: boolean;
-	/**
-	 * Whether an email is selected; drives the empty-state copy when there are no
-	 * rows (`false` prompts to select an email instead of "no data yet").
-	 */
+	/** `false` prompts to select an email instead of "no data yet". */
 	hasEmail?: boolean;
-	/**
-	 * Invoked by the error state's Retry action to re-run the queries.
-	 */
 	onRetry?: () => void;
 };
 
 /**
- * Presentational leaderboard for the "Email breakdown" widget. Lists a single
- * email's opens (or clicks) broken down by the active view.
- *
- * Takes already-fetched rows and the active view via props and renders the
- * loading, error, empty, and populated states through `WidgetState`. Exported so
- * Storybook can exercise those states with fixture rows (there is no analytics
- * backend in Storybook, so the data-connected entry point would only ever show
- * chrome).
- *
- * @param {EmailBreakdownLeaderboardProps} props - The component props.
- * @return The rendered leaderboard.
+ * Takes already-fetched rows via props, and is exported, so Storybook can
+ * exercise every state with fixture rows: there is no analytics backend there,
+ * so the data-connected entry point would only ever show chrome.
  */
 export const EmailBreakdownLeaderboard = ( {
 	rows = [],
@@ -203,6 +178,7 @@ export const EmailBreakdownLeaderboard = ( {
 	hasEmail = true,
 	onRetry,
 }: EmailBreakdownLeaderboardProps ) => {
+	const mapName = useMapName();
 	const data = useMemo( () => buildLeaderboardData( rows, view ), [ rows, view ] );
 	const geoData = useMemo( () => buildEmailGeoData( mapRows, metric ), [ mapRows, metric ] );
 
@@ -230,17 +206,16 @@ export const EmailBreakdownLeaderboard = ( {
 				error={ {
 					description: __(
 						"We couldn't load this email's breakdown. Please try again in a moment.",
-						'jetpack-premium-analytics'
+						'jetpack-premium-analytics-pkg'
 					),
 					actions: onRetry
-						? [ { label: __( 'Retry', 'jetpack-premium-analytics' ), onClick: onRetry } ]
+						? [ { label: __( 'Retry', 'jetpack-premium-analytics-pkg' ), onClick: onRetry } ]
 						: undefined,
 				} }
 				empty={ {
-					icon: envelope,
 					description: hasEmail
 						? emptyStateText( view )
-						: __( 'Select an email to see its breakdown.', 'jetpack-premium-analytics' ),
+						: __( 'Select an email to see its breakdown.', 'jetpack-premium-analytics-pkg' ),
 				} }
 			>
 				<div className={ renderMap ? styles.locationContent : styles.content }>
@@ -251,10 +226,11 @@ export const EmailBreakdownLeaderboard = ( {
 						withOverlayLabel
 						showLegend={ false }
 						dataFormat={ DATA_FORMAT }
+						columns={ { label: viewLabel( view ), metric: view === 'links' ? 'clicks' : metric } }
 					/>
 					{ renderMap && (
 						<div className={ styles.map } data-testid="email-breakdown-map">
-							<GeoChart data={ geoData } />
+							<GeoChart data={ geoData } ariaLabel={ mapName } />
 						</div>
 					) }
 				</div>
@@ -266,28 +242,46 @@ export const EmailBreakdownLeaderboard = ( {
 type EmailBreakdownReportProps = {
 	view: EmailBreakdownView;
 	metric: EmailBreakdownMetric;
-	max: number;
 	showMap: boolean;
 };
 
 /**
- * Fetches the email breakdown rows for the selected email, view, and metric,
- * then hands them to the presentational `EmailBreakdownLeaderboard`. The email
- * is scoped by the host through `reportParams.post_id` — the shared
+ * The email is scoped by the host through `reportParams.post_id` — the shared
  * single-resource "detail page" param — so the widget needs no id attribute.
- *
- * @param {EmailBreakdownReportProps} props - The component props.
- * @return The widget content.
  */
-function EmailBreakdownReport( { view, metric, max, showMap }: EmailBreakdownReportProps ) {
+function EmailBreakdownReport( { view, metric, showMap }: EmailBreakdownReportProps ) {
 	const { reportParams } = useWidgetRootContext();
 	const postId = toPostId( reportParams.post_id );
 
-	const { allRows, rows, isLoading, isFetching, isError, refetch } = useEmailBreakdownRows( {
+	const {
+		allRows,
+		rows,
+		isLoading,
+		isFetching,
+		isError,
+		csvIsError,
+		csvIsPlaceholderData,
+		refetch,
+	} = useEmailBreakdownRows( {
 		postId,
 		view,
 		metric,
-		max,
+		max: WIDGET_ROW_LIMIT,
+	} );
+
+	const columns = useMemo( () => csvColumns( view, metric ), [ view, metric ] );
+	useReportActions( {
+		csv: {
+			rows: allRows,
+			columns,
+			filenamePrefix: `email-${ postId }-${ view }-${ view === 'links' ? 'clicks' : metric }`,
+			hasDateRange: false,
+			status: {
+				isLoading,
+				isError: csvIsError,
+				isPlaceholderData: csvIsPlaceholderData,
+			},
+		},
 	} );
 
 	return (
@@ -307,28 +301,17 @@ function EmailBreakdownReport( { view, metric, max, showMap }: EmailBreakdownRep
 }
 
 /**
- * Widget render entry point.
- *
- * The breakdown is scoped to a single email by the host through
- * `reportParams.post_id` (the shared single-resource "detail page" param); the
- * `view` attribute (`relevance: 'high'`) is exposed as a control by the widget
- * host and the `metric` attribute picks opens or clicks for the dimension views.
  * The endpoints report across the whole lifetime of the email, so the date range
- * and comparison period are ignored — `reportParams` is passed into `WidgetRoot`,
- * which exposes it to the inner report, but only `post_id` is read from it.
- *
- * @param {EmailBreakdownWidgetProps} props - The widget render props.
- * @return The rendered widget.
+ * and comparison period are ignored: only `post_id` is read from `reportParams`.
  */
 export default function EmailBreakdown( { attributes = {} }: EmailBreakdownWidgetProps ) {
 	const view = attributes.view ?? 'countries';
 	const metric = attributes.metric ?? 'opens';
-	const max = attributes.max ?? 10;
 	const showMap = attributes.showMap ?? false;
 
 	return (
 		<WidgetRoot attributes={ attributes }>
-			<EmailBreakdownReport view={ view } metric={ metric } max={ max } showMap={ showMap } />
+			<EmailBreakdownReport view={ view } metric={ metric } showMap={ showMap } />
 		</WidgetRoot>
 	);
 }

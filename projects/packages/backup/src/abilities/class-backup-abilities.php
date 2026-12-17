@@ -9,13 +9,17 @@
  * @package automattic/jetpack-backup
  */
 
-namespace Automattic\Jetpack\Backup\V0005\Abilities;
+namespace Automattic\Jetpack\Backup\V0006\Abilities;
 
-use Automattic\Jetpack\Backup\V0005\Jetpack_Backup;
+use Automattic\Jetpack\Backup\V0006\Jetpack_Backup;
 use Automattic\Jetpack\My_Jetpack\Products\Backup as My_Jetpack_Backup;
 use Automattic\Jetpack\WP_Abilities\Registrar;
 use WP_Error;
 use WP_REST_Response;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
 
 /**
  * Registers Jetpack Backup abilities with the WordPress Abilities API.
@@ -31,6 +35,13 @@ class Backup_Abilities extends Registrar {
 
 	const PER_PAGE_DEFAULT = 20;
 	const PER_PAGE_MAX     = 100;
+
+	/**
+	 * {@inheritDoc}
+	 */
+	protected static function enabled_by_default(): bool {
+		return true;
+	}
 
 	/**
 	 * Return the ability category slug.
@@ -52,15 +63,14 @@ class Backup_Abilities extends Registrar {
 	public static function get_category_definition(): array {
 		return array(
 			'label'       => __( 'Site', 'jetpack-backup-pkg' ),
-			'description' => __( 'Site-wide management abilities (registered upstream).', 'jetpack-backup-pkg' ),
+			'description' => 'Site-wide management abilities (registered upstream).',
 		);
 	}
 
 	/**
 	 * Override the Registrar lifecycle so the backup abilities only register
 	 * on sites that actually have a Jetpack Backup product provisioned.
-	 * Mirrors the gating done in the Jetpack dashboard / My Jetpack — there's
-	 * no point exposing tool surfaces an agent can never use, and on free
+	 * There's no point exposing tool surfaces an agent can never use, and on free
 	 * sites the upstream wpcom endpoints either silently accept writes (e.g.
 	 * `request-backup` reported `enqueued: true`) or return null payloads
 	 * that confuse callers.
@@ -93,16 +103,10 @@ class Backup_Abilities extends Registrar {
 	/**
 	 * Is the Jetpack Backup product actually loaded on this site?
 	 *
-	 * Defaults to `My_Jetpack\Products\Backup::is_active()` — the same
-	 * boolean the Jetpack dashboard uses to decide whether the Backup
-	 * product is usable. That returns true when the plugin is active and
-	 * the site has a Backup plan (covering `STATUS_ACTIVE`,
-	 * `STATUS_EXPIRING_SOON`, and the `STATUS_NEEDS_ATTENTION__*` states),
-	 * and false for `STATUS_EXPIRED`, `STATUS_NEEDS_PLAN`,
-	 * `STATUS_MODULE_DISABLED`, and the connection-error states. The plan
-	 * lookup is cached for 15s in `MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY`,
-	 * so the cost on a real wpcom call is paid at most once per 15 seconds
-	 * across the whole My Jetpack surface.
+	 * True when a plugin that ships Backup is active and the site has a Backup plan. Deliberately
+	 * not `My_Jetpack\Products\Backup::is_active()`: next to an older Jetpack plugin that still
+	 * follows the backup module, while backups keep running on WordPress.com. The plan lookup
+	 * is cached in `MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY`.
 	 *
 	 * The `jetpack_backup_abilities_should_load` filter lets consumers and
 	 * tests override the answer without round-tripping through the My
@@ -111,11 +115,13 @@ class Backup_Abilities extends Registrar {
 	 * @return bool
 	 */
 	private static function backup_is_loaded(): bool {
-		$default = class_exists( My_Jetpack_Backup::class ) && My_Jetpack_Backup::is_active();
+		$default = class_exists( My_Jetpack_Backup::class )
+			&& My_Jetpack_Backup::is_plugin_active()
+			&& My_Jetpack_Backup::has_any_plan_for_product();
 
 		/**
 		 * Filters whether the Jetpack Backup abilities should register on
-		 * this site. Defaults to `My_Jetpack\Products\Backup::is_active()`.
+		 * this site. Defaults to whether Backup's plugin is active and the site has a Backup plan.
 		 *
 		 * @since 0.1.0
 		 *
@@ -167,10 +173,7 @@ class Backup_Abilities extends Registrar {
 		return array(
 			'jetpack-backup/get-backup-overview' => array(
 				'label'               => __( 'Get backup overview', 'jetpack-backup-pkg' ),
-				'description'         => __(
-					'Return a single-call snapshot of the site backup state: { last_backup, recent_backup_count, schedule, storage }. Use this to answer "is my site protected?" before deciding whether to call list-backups, list-restores, or request-backup. Read-only and idempotent. Fields whose backing service is unreachable come back as null rather than failing the call. Requires the manage_options capability.',
-					'jetpack-backup-pkg'
-				),
+				'description'         => 'Return a single-call snapshot of the site backup state: { last_backup, recent_backup_count, schedule, storage }. Use this to answer "is my site protected?" before deciding whether to call list-backups, list-restores, or request-backup. Read-only and idempotent. Fields whose backing service is unreachable come back as null rather than failing the call. Requires the manage_options capability.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -191,11 +194,12 @@ class Backup_Abilities extends Registrar {
 								'has_warnings'  => array( 'type' => array( 'boolean', 'null' ) ),
 							),
 						),
+						// Hour only: no WordPress.com endpoint carries a minute,
+						// so a `minute` field could only ever be null.
 						'schedule'            => array(
 							'type'       => array( 'object', 'null' ),
 							'properties' => array(
-								'hour'   => array( 'type' => array( 'integer', 'null' ) ),
-								'minute' => array( 'type' => array( 'integer', 'null' ) ),
+								'hour' => array( 'type' => array( 'integer', 'null' ) ),
 							),
 						),
 						'storage'             => array(
@@ -215,6 +219,7 @@ class Backup_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'mcp'          => array(
 						'public' => true,
 						'type'   => 'tool',
@@ -225,57 +230,54 @@ class Backup_Abilities extends Registrar {
 
 			'jetpack-backup/list-backups'        => array(
 				'label'               => __( 'List backups', 'jetpack-backup-pkg' ),
-				'description'         => __(
-					'Return zero or more backups as an array. Each item summarises one backup: { id, rewind_id, started, last_updated, status, period, is_rewindable, has_warnings }. Combine filters to narrow the result without making multiple calls. `id` returns a 0- or 1-element array for a single rewind_id. `date_from` and `date_to` window the results (ISO 8601 datetimes; server-side filter). `date` + `match` ("on_or_before" default, "on_or_after", "closest") pick a single backup near a target datetime — useful for "find a restore point near this incident"; the response stays a 0- or 1-element array. `status` filters by mapped status (e.g. "finished", "error"). `page` + `per_page` paginate the result; iterate `page=1,2,...` until you get an empty array. A page may come back with fewer than `per_page` items even when more pages exist — `status` is applied client-side, and non-backup events are filtered out — so only an empty page reliably signals end of history. Read-only and idempotent. Backed by the wpcom activity-log feed.',
-					'jetpack-backup-pkg'
-				),
+				'description'         => 'Return zero or more backups as an array. Each item summarises one backup: { id, rewind_id, started, last_updated, status, period, is_rewindable, has_warnings }. Combine filters to narrow the result without making multiple calls. `id` returns a 0- or 1-element array for a single rewind_id. `date_from` and `date_to` window the results (ISO 8601 datetimes; server-side filter). `date` + `match` ("on_or_before" default, "on_or_after", "closest") pick a single backup near a target datetime — useful for "find a restore point near this incident"; the response stays a 0- or 1-element array. `status` filters by mapped status (e.g. "finished", "error"). `page` + `per_page` paginate the result; iterate `page=1,2,...` until you get an empty array. A page may come back with fewer than `per_page` items even when more pages exist — `status` is applied client-side, and non-backup events are filtered out — so only an empty page reliably signals end of history. Read-only and idempotent. Backed by the wpcom activity-log feed.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
 					'properties'           => array(
 						'id'        => array(
 							'type'        => 'string',
-							'description' => __( 'Return only the backup with this rewind_id. Unknown ids yield an empty array.', 'jetpack-backup-pkg' ),
+							'description' => 'Return only the backup with this rewind_id. Unknown ids yield an empty array.',
 							'minLength'   => 1,
 						),
 						'date_from' => array(
 							'type'        => 'string',
 							'format'      => 'date-time',
-							'description' => __( 'Lower bound (inclusive) on backup `started` time. ISO 8601 datetime, e.g. "2026-04-01T00:00:00Z".', 'jetpack-backup-pkg' ),
+							'description' => 'Lower bound (inclusive) on backup `started` time. ISO 8601 datetime, e.g. "2026-04-01T00:00:00Z".',
 							'minLength'   => 1,
 						),
 						'date_to'   => array(
 							'type'        => 'string',
 							'format'      => 'date-time',
-							'description' => __( 'Upper bound (inclusive) on backup `started` time. ISO 8601 datetime, e.g. "2026-04-30T23:59:59Z".', 'jetpack-backup-pkg' ),
+							'description' => 'Upper bound (inclusive) on backup `started` time. ISO 8601 datetime, e.g. "2026-04-30T23:59:59Z".',
 							'minLength'   => 1,
 						),
 						'date'      => array(
 							'type'        => 'string',
 							'format'      => 'date-time',
-							'description' => __( 'Target datetime to find a single matching backup. When set, the response is a 0- or 1-element array. Pair with `match` to choose direction.', 'jetpack-backup-pkg' ),
+							'description' => 'Target datetime to find a single matching backup. When set, the response is a 0- or 1-element array. Pair with `match` to choose direction.',
 							'minLength'   => 1,
 						),
 						'match'     => array(
 							'type'        => 'string',
 							'enum'        => array( 'on_or_before', 'on_or_after', 'closest' ),
 							'default'     => 'on_or_before',
-							'description' => __( 'How to interpret `date`. "on_or_before" (default; the latest backup at or before the target — typical for restores), "on_or_after" (earliest backup at or after), or "closest" (smallest absolute time difference). Ignored when `date` is not set.', 'jetpack-backup-pkg' ),
+							'description' => 'How to interpret `date`. "on_or_before" (default; the latest backup at or before the target — typical for restores), "on_or_after" (earliest backup at or after), or "closest" (smallest absolute time difference). Ignored when `date` is not set.',
 						),
 						'status'    => array(
 							'type'        => 'string',
-							'description' => __( 'Filter by mapped status string (e.g. "finished", "error"). Applied client-side after the server query.', 'jetpack-backup-pkg' ),
+							'description' => 'Filter by mapped status string (e.g. "finished", "error"). Applied client-side after the server query.',
 							'minLength'   => 1,
 						),
 						'page'      => array(
 							'type'        => 'integer',
-							'description' => __( '1-based page number. Ignored when `id` or `date` is set (those are single-result lookups).', 'jetpack-backup-pkg' ),
+							'description' => '1-based page number. Ignored when `id` or `date` is set (those are single-result lookups).',
 							'default'     => 1,
 							'minimum'     => 1,
 						),
 						'per_page'  => array(
 							'type'        => 'integer',
-							'description' => __( 'Cap on items returned per page (default 20, max 100). Also bounds the server-side query window the date filters are evaluated against.', 'jetpack-backup-pkg' ),
+							'description' => 'Cap on items returned per page (default 20, max 100). Also bounds the server-side query window the date filters are evaluated against.',
 							'default'     => self::PER_PAGE_DEFAULT,
 							'minimum'     => 1,
 							'maximum'     => self::PER_PAGE_MAX,
@@ -295,6 +297,7 @@ class Backup_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'mcp'          => array(
 						'public' => true,
 						'type'   => 'tool',
@@ -305,28 +308,25 @@ class Backup_Abilities extends Registrar {
 
 			'jetpack-backup/list-restores'       => array(
 				'label'               => __( 'List restores', 'jetpack-backup-pkg' ),
-				'description'         => __(
-					'Return zero or more recent restore operations as an array. Each item: { id, rewind_id, started, last_updated, status, progress }. Pass id to fetch a single restore (returns 0- or 1-element array). Otherwise paginate with page and per_page (default 20, max 100). Read-only and idempotent.',
-					'jetpack-backup-pkg'
-				),
+				'description'         => 'Return zero or more recent restore operations as an array. Each item: { id, rewind_id, started, last_updated, status, progress }. Pass id to fetch a single restore (returns 0- or 1-element array). Otherwise paginate with page and per_page (default 20, max 100). Read-only and idempotent.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
 					'properties'           => array(
 						'id'       => array(
 							'type'        => 'string',
-							'description' => __( 'Return only the restore with this id. Unknown ids yield an empty array.', 'jetpack-backup-pkg' ),
+							'description' => 'Return only the restore with this id. Unknown ids yield an empty array.',
 							'minLength'   => 1,
 						),
 						'page'     => array(
 							'type'        => 'integer',
-							'description' => __( 'Page number, 1-based.', 'jetpack-backup-pkg' ),
+							'description' => 'Page number, 1-based.',
 							'default'     => 1,
 							'minimum'     => 1,
 						),
 						'per_page' => array(
 							'type'        => 'integer',
-							'description' => __( 'Items per page (default 20, max 100).', 'jetpack-backup-pkg' ),
+							'description' => 'Items per page (default 20, max 100).',
 							'default'     => self::PER_PAGE_DEFAULT,
 							'minimum'     => 1,
 							'maximum'     => self::PER_PAGE_MAX,
@@ -346,6 +346,7 @@ class Backup_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'mcp'          => array(
 						'public' => true,
 						'type'   => 'tool',
@@ -356,10 +357,7 @@ class Backup_Abilities extends Registrar {
 
 			'jetpack-backup/request-backup'      => array(
 				'label'               => __( 'Request a backup', 'jetpack-backup-pkg' ),
-				'description'         => __(
-					'Enqueue an on-demand backup of this site. Returns { enqueued: bool, message: string }. Each successful call queues a new backup job; this is a state-changing write, not idempotent. Use get-backup-overview or list-backups afterwards to track progress. Requires the manage_options capability. Returns jetpack_backup_data_unavailable when the upstream service rejects the request.',
-					'jetpack-backup-pkg'
-				),
+				'description'         => 'Enqueue an on-demand backup of this site. Returns { enqueued: bool, message: string }. Each successful call queues a new backup job; this is a state-changing write, not idempotent. Use get-backup-overview or list-backups afterwards to track progress. Requires the manage_options capability. Returns jetpack_backup_data_unavailable when the upstream service rejects the request.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -381,6 +379,7 @@ class Backup_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => false,
 					),
+					'public'       => true,
 					'mcp'          => array(
 						'public' => true,
 						'type'   => 'tool',
@@ -392,25 +391,24 @@ class Backup_Abilities extends Registrar {
 	}
 
 	/**
-	 * Permission check for read abilities. Gates on `manage_options` to
-	 * match the existing REST controller (see
-	 * Jetpack_Backup::backups_permissions_callback). Kept separate from
-	 * `can_manage_backups()` so the read and write surfaces can diverge
-	 * later without touching every spec.
+	 * Permission check for read abilities: the REST routes' own check,
+	 * Jetpack_Backup::backups_permissions_callback(), whose error names the reason.
+	 * Kept separate from `can_manage_backups()` so the read and write surfaces
+	 * can diverge later without touching every spec.
 	 *
-	 * @return bool
+	 * @return bool|WP_Error
 	 */
-	public static function can_view_backups(): bool {
-		return current_user_can( 'manage_options' );
+	public static function can_view_backups() {
+		return Jetpack_Backup::backups_permissions_callback();
 	}
 
 	/**
 	 * Permission check for write abilities. See `can_view_backups()`.
 	 *
-	 * @return bool
+	 * @return bool|WP_Error
 	 */
-	public static function can_manage_backups(): bool {
-		return current_user_can( 'manage_options' );
+	public static function can_manage_backups() {
+		return Jetpack_Backup::backups_permissions_callback();
 	}
 
 	/**
@@ -432,12 +430,16 @@ class Backup_Abilities extends Registrar {
 		$backups       = self::unwrap_response( Jetpack_Backup::get_recent_backups() );
 		$schedule_data = self::unwrap_response( Jetpack_Backup::get_site_backup_schedule_time() );
 		$size_data     = self::unwrap_response( Jetpack_Backup::get_site_backup_size() );
+		// Two round-trips because neither route describes storage alone: `/rewind/size`
+		// reports usage, `/rewind/policies` the limit. Fetched unconditionally so a
+		// usable limit still arrives when usage cannot be measured.
+		$policies_data = self::unwrap_response( Jetpack_Backup::get_site_backup_policies() );
 
 		return array(
 			'recent_backup_count' => is_array( $backups ) ? count( $backups ) : null,
 			'last_backup'         => self::summarize_last_backup( is_array( $backups ) ? ( $backups[0] ?? null ) : null ),
 			'schedule'            => self::summarize_schedule( $schedule_data ),
-			'storage'             => self::summarize_storage( $size_data ),
+			'storage'             => self::summarize_storage( $size_data, $policies_data ),
 		);
 	}
 
@@ -757,8 +759,9 @@ class Backup_Abilities extends Registrar {
 	/**
 	 * Normalize a Jetpack_Backup helper result (WP_REST_Response, array, null,
 	 * or WP_Error) to a plain value or null. Jetpack_Backup uses
-	 * `rest_ensure_response()` on success and returns null on http failure, so
-	 * abilities need both shapes flattened before summarising.
+	 * `rest_ensure_response()` on success; on failure its routes return a
+	 * WP_Error and `list_backup_events()` returns null, so abilities need
+	 * every shape flattened before summarising.
 	 *
 	 * @param mixed $maybe_response Result of a Jetpack_Backup helper call.
 	 * @return mixed
@@ -860,7 +863,11 @@ class Backup_Abilities extends Registrar {
 	}
 
 	/**
-	 * Summarize the wpcom schedule payload to `{ hour, minute }`.
+	 * Summarize the `/site/backup/schedule` payload to `{ hour }`.
+	 *
+	 * WordPress.com answers `{ ok, scheduled_hour, scheduled_by }` — the UTC hour of the
+	 * daily backup, and no minute anywhere. `ok` is its own success flag inside a 200
+	 * body, so a payload without it carries no usable hour.
 	 *
 	 * @param mixed $raw Upstream schedule payload.
 	 * @return array|null
@@ -870,30 +877,52 @@ class Backup_Abilities extends Registrar {
 			return null;
 		}
 		$raw = (array) $raw;
+		if ( empty( $raw['ok'] ) ) {
+			return null;
+		}
 		return array(
-			'hour'   => isset( $raw['hour'] ) ? (int) $raw['hour'] : null,
-			'minute' => isset( $raw['minute'] ) ? (int) $raw['minute'] : null,
+			'hour' => isset( $raw['scheduled_hour'] ) ? (int) $raw['scheduled_hour'] : null,
 		);
 	}
 
 	/**
-	 * Maps both the production wpcom field names (`size_in_bytes`, `storage_limit_bytes`)
-	 * and shorter aliases (`used_bytes`, `limit_bytes`) so the ability stays stable
-	 * if the upstream payload is renamed.
+	 * Summarize storage from the two payloads that between them describe it.
 	 *
-	 * @param mixed $raw Upstream storage payload.
+	 * Usage is `size` on `/site/backup/size`, which despite its name carries no limit;
+	 * the limit is `policies.storage_limit_bytes` on `/site/backup/policies`.
+	 *
+	 * The two are read independently, so a site whose usage could not be measured still
+	 * reports what it is allowed. That is deliberately unlike `summarize_schedule()`,
+	 * which has nothing left to report once its hour is gone.
+	 *
+	 * @param mixed $size_raw     Upstream `/site/backup/size` payload.
+	 * @param mixed $policies_raw Upstream `/site/backup/policies` payload.
 	 * @return array|null
 	 */
-	private static function summarize_storage( $raw ): ?array {
-		if ( ! is_array( $raw ) && ! is_object( $raw ) ) {
+	private static function summarize_storage( $size_raw, $policies_raw ): ?array {
+		$size     = ( is_array( $size_raw ) || is_object( $size_raw ) ) ? (array) $size_raw : null;
+		$policies = ( is_array( $policies_raw ) || is_object( $policies_raw ) ) ? (array) $policies_raw : null;
+
+		if ( null === $size && null === $policies ) {
 			return null;
 		}
-		$raw         = (array) $raw;
-		$used_bytes  = $raw['size_in_bytes'] ?? ( $raw['used_bytes'] ?? null );
-		$limit_bytes = $raw['storage_limit_bytes'] ?? ( $raw['limit_bytes'] ?? null );
+
+		$used_bytes = ( null !== $size && ! empty( $size['ok'] ) && isset( $size['size'] ) )
+			? (int) $size['size']
+			: null;
+
+		// `policies` is itself nullable inside a 200: a plan with no retention policy
+		// answers `{ "policies": null }`.
+		$policy = $policies['policies'] ?? null;
+		$policy = ( is_array( $policy ) || is_object( $policy ) ) ? (array) $policy : null;
+
+		$limit_bytes = ( null !== $policy && isset( $policy['storage_limit_bytes'] ) )
+			? (int) $policy['storage_limit_bytes']
+			: null;
+
 		return array(
-			'used_bytes'  => null === $used_bytes ? null : (int) $used_bytes,
-			'limit_bytes' => null === $limit_bytes ? null : (int) $limit_bytes,
+			'used_bytes'  => $used_bytes,
+			'limit_bytes' => $limit_bytes,
 		);
 	}
 }

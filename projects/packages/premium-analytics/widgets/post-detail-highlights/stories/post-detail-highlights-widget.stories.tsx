@@ -15,10 +15,15 @@
  * External dependencies
  */
 import { getDefaultQueryParams } from '@jetpack-premium-analytics/data';
+import { addFilter, removeFilter } from '@wordpress/hooks';
 /**
  * Internal dependencies
  */
-import { registerReportMocks } from '../../../packages/widgets-toolkit/src/stories/mocks/register-report-mocks';
+import {
+	registerReportMocks,
+	setReportMockState,
+} from '../../../packages/widgets-toolkit/src/stories/mocks/register-report-mocks';
+import { registerStatsMocks } from '../../../packages/widgets-toolkit/src/stories/mocks/register-stats-mocks';
 import {
 	DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
 	WidgetDashboardWithWidget as WidgetDashboardWithWidgetStory,
@@ -27,14 +32,15 @@ import {
 } from '../../stories/widget-dashboard-with-widget';
 import { createStoryWidgetType } from '../../stories/create-story-widget-type';
 import { withWidgetCanvas } from '../../stories/with-widget-canvas';
+import { POST_HIGHLIGHTS_METRICS_FILTER } from '../metric';
 import PostDetailHighlightsRender from '../render';
-import widgetDefinition from '../widget';
 import widgetManifest from '../widget.json';
 import type { Meta, StoryObj } from '@storybook/react';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 import type { ComponentProps, ComponentType } from 'react';
 
 registerReportMocks();
+registerStatsMocks();
 
 // Any post ID resolves to the shared `stats-post` fixture; this one matches
 // the fixture's own post row for coherence.
@@ -42,18 +48,13 @@ const MOCK_POST_ID = 779;
 
 const POST_DETAIL_HIGHLIGHTS_RENDER_MODULE = 'storybook/post-detail-highlights';
 
+const POST_STATS_REQUEST_PATH = `stats/post/${ MOCK_POST_ID }`;
+
 interface PostDetailHighlightsStoryControls {
 	withComparison: boolean;
 	hasPostScope: boolean;
 }
 
-/**
- * Builds the widget attributes: report params with the post scope the detail
- * page seeds from its URL when `hasPostScope` is on.
- *
- * @param {PostDetailHighlightsStoryControls} controls - The story controls.
- * @return The widget attributes.
- */
 function getPostDetailHighlightsAttributes( {
 	withComparison,
 	hasPostScope,
@@ -68,22 +69,41 @@ function getPostDetailHighlightsAttributes( {
 	};
 }
 
-/**
- * Renders the data-connected widget with the composed attributes.
- *
- * @param {PostDetailHighlightsStoryControls} controls - The story controls.
- * @return The rendered widget.
- */
 function renderPostDetailHighlights( controls: PostDetailHighlightsStoryControls ) {
 	return (
 		<PostDetailHighlightsRender attributes={ getPostDetailHighlightsAttributes( controls ) } />
 	);
 }
 
+/**
+ * Publish the dashboard sections the widget reads, as the server does, for one story.
+ *
+ * @param sections - The section slugs.
+ * @return The story's `beforeEach`.
+ */
+function withSections( sections: string[] ) {
+	return () => {
+		const scriptData = window.JetpackScriptData;
+		const namespace = `storybook/sections-${ sections.join( '-' ) }`;
+		window.JetpackScriptData = {
+			...scriptData,
+			premium_analytics: { ...scriptData?.premium_analytics, sections },
+		} as typeof window.JetpackScriptData;
+		// Adding and removing a filter makes the widget read its metric list again.
+		addFilter( POST_HIGHLIGHTS_METRICS_FILTER, namespace, metrics => metrics );
+		return () => {
+			window.JetpackScriptData = scriptData;
+			removeFilter( POST_HIGHLIGHTS_METRICS_FILTER, namespace );
+		};
+	};
+}
+
 const meta = {
 	title: 'Packages/Premium Analytics/Widgets/PostDetailHighlights',
 	component: PostDetailHighlightsRender,
 	tags: [ 'autodocs' ],
+	// A site without the AI tab; WithAiTraffic adds it.
+	beforeEach: withSections( [ 'traffic' ] ),
 	argTypes: {
 		withComparison: {
 			control: 'boolean',
@@ -132,6 +152,19 @@ export const WithComparison: Story = {
 };
 
 /**
+ * WithAiTraffic — a site that gets the AI tab: the AI bots and Other bots
+ * tiles sit between Views and Likes, counting the post's edge requests.
+ */
+export const WithAiTraffic: Story = {
+	render: renderPostDetailHighlights,
+	args: { withComparison: true, hasPostScope: true },
+	// Off the shared autodocs page: it changes the script data every story reads.
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	beforeEach: withSections( [ 'traffic', 'ai' ] ),
+};
+
+/**
  * NoPostScope — the widget without a `post_id` report param, as when added
  * outside a post detail page. Renders the scopeless empty state without
  * firing a stats request.
@@ -142,16 +175,79 @@ export const NoPostScope: Story = {
 	decorators: [ withWidgetCanvas ],
 };
 
+/**
+ * Loading — the first fetch is still in flight, so the tiles show their
+ * skeleton. The mock is forced to never resolve for this story.
+ */
+export const Loading: Story = {
+	render: renderPostDetailHighlights,
+	args: { withComparison: false, hasPostScope: true },
+	// Off the shared autodocs page — path-keyed override; see setReportMockState.
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	beforeEach: () => {
+		setReportMockState( POST_STATS_REQUEST_PATH, 'loading' );
+		return () => setReportMockState( POST_STATS_REQUEST_PATH, null );
+	},
+};
+
+/**
+ * Error — the fetch failed with a permission-gated 403 and there is nothing
+ * cached to keep on screen, so the widget shows the "You don't have access to
+ * this data." copy and no Retry action: retrying cannot clear the gate.
+ */
+export const Error: Story = {
+	render: renderPostDetailHighlights,
+	args: { withComparison: false, hasPostScope: true },
+	// Off the shared autodocs page — path-keyed override; see setReportMockState.
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	beforeEach: () => {
+		setReportMockState( POST_STATS_REQUEST_PATH, 'error' );
+		return () => setReportMockState( POST_STATS_REQUEST_PATH, null );
+	},
+};
+
+/**
+ * ErrorRetryable — the fetch failed in a way that can heal, the proxy's
+ * `no_connection` 403, so the widget shows its retryable copy with a Retry
+ * action.
+ */
+export const ErrorRetryable: Story = {
+	render: renderPostDetailHighlights,
+	args: { withComparison: false, hasPostScope: true },
+	// Off the shared autodocs page — path-keyed override; see setReportMockState.
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	beforeEach: () => {
+		setReportMockState( POST_STATS_REQUEST_PATH, 'error-retryable' );
+		return () => setReportMockState( POST_STATS_REQUEST_PATH, null );
+	},
+};
+
+/**
+ * Empty — a scoped post with no recorded activity: every tile reads 0. The
+ * widget's empty state covers only a missing post scope (see NoPostScope), so
+ * this is what a data-free post actually looks like.
+ */
+export const Empty: Story = {
+	render: renderPostDetailHighlights,
+	args: { withComparison: false, hasPostScope: true },
+	// Off the shared autodocs page — path-keyed override; see setReportMockState.
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	beforeEach: () => {
+		setReportMockState( POST_STATS_REQUEST_PATH, 'empty' );
+		return () => setReportMockState( POST_STATS_REQUEST_PATH, null );
+	},
+};
+
 interface PostDetailHighlightsDashboardStoryProps
-	extends WidgetDashboardWithWidgetControls,
-		PostDetailHighlightsStoryControls {}
+	extends WidgetDashboardWithWidgetControls, PostDetailHighlightsStoryControls {}
 
 /**
  * Mounts the real `WidgetDashboard` with this single widget so it renders
  * exactly as it does in product (framed card, sizing, host environment).
- *
- * @param {PostDetailHighlightsDashboardStoryProps} props - The dashboard story controls.
- * @return The widget mounted inside the real dashboard.
  */
 function PostDetailHighlightsDashboardStory( {
 	withComparison,
@@ -161,7 +257,7 @@ function PostDetailHighlightsDashboardStory( {
 	return (
 		<WidgetDashboardWithWidgetStory
 			{ ...dashboardArgs }
-			widgetType={ createStoryWidgetType( widgetManifest, widgetDefinition ) }
+			widgetType={ createStoryWidgetType( widgetManifest ) }
 			renderModule={ POST_DETAIL_HIGHLIGHTS_RENDER_MODULE }
 			renderComponent={
 				PostDetailHighlightsRender as ComponentType< WidgetRenderProps< unknown > >
@@ -172,10 +268,11 @@ function PostDetailHighlightsDashboardStory( {
 }
 
 export const WidgetDashboardWithWidget: StoryObj< PostDetailHighlightsDashboardStoryProps > = {
+	tags: [ 'widget-dashboard' ],
 	render: args => <PostDetailHighlightsDashboardStory { ...args } />,
 	args: {
 		...DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
-		widgetWidth: 4,
+		widgetWidth: 3,
 		widgetHeight: 1,
 		withComparison: true,
 		hasPostScope: true,

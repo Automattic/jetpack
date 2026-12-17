@@ -1,6 +1,8 @@
+import { WidgetCard } from '../../../stories/widget-card';
 import { withChartTheme } from '../../../stories/with-chart-theme';
 import { BarChart, type BarChartStyle } from '../bar-chart';
-import type { SeriesData } from '@automattic/charts';
+import { BarChartSkeleton } from '../bar-chart-skeleton';
+import type { SeriesData } from '@jetpack-premium-analytics/externals';
 import type { Meta, StoryObj } from '@storybook/react';
 
 const meta: Meta< typeof BarChart > = {
@@ -291,7 +293,6 @@ export const ZeroValues: Story = {
 /**
  * ComparisonWithZeroValues: Bar chart comparing current period with zero historical data
  * Demonstrates how charts handle new stores with no prior data to compare against.
- * Zero-value bars render with a small visible height for better UX.
  */
 export const ComparisonWithZeroValues: Story = {
 	args: {
@@ -316,13 +317,12 @@ export const ComparisonWithZeroValues: Story = {
 			{ stroke: '#3858E9' }, // Primary - Blueberry
 			{ stroke: '#66BDFF' }, // Comparison - Blue 30
 		],
-		showZeroValues: true,
 	},
 	parameters: {
 		docs: {
 			description: {
 				story:
-					'When comparison period has zero values (e.g., new store with no prior data), zero-value bars render with a small visible height. This provides a visual cue and allows users to hover for tooltip confirmation.',
+					'When the comparison period has zero values (e.g., new store with no prior data), no comparison bar is drawn; hovering the column still shows the zero in the tooltip.',
 			},
 		},
 	},
@@ -346,4 +346,33 @@ export const EmptyState: Story = {
 			},
 		},
 	},
+};
+
+type SkeletonStory = StoryObj< typeof BarChartSkeleton >;
+
+/**
+ * The loading shape widgets pass through `WidgetState`'s `renderLoading`: a
+ * bottom-aligned row of columns, here at the default four. Widgets that know
+ * their bar count up front pass it through `columns`; the rest keep the default
+ * rather than deriving one from a response that has not arrived, which would
+ * land as the jump the placeholder is there to prevent.
+ */
+export const Skeleton: SkeletonStory = {
+	render: () => (
+		<WidgetCard width="360px" height="260px">
+			<BarChartSkeleton />
+		</WidgetCard>
+	),
+};
+
+/**
+ * A height-1 dashboard tile. The columns are sized as a share of the body, so
+ * they shrink with it instead of pushing past the widget.
+ */
+export const SkeletonShortTile: SkeletonStory = {
+	render: () => (
+		<WidgetCard width="360px" height="140px">
+			<BarChartSkeleton />
+		</WidgetCard>
+	),
 };

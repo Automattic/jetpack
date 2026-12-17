@@ -1,8 +1,7 @@
 /**
  * External dependencies
  */
-import { BarChart as BarChartBase } from '@automattic/charts';
-import { Icon } from '@wordpress/ui';
+import { BarChart as BarChartBase, Icon } from '@jetpack-premium-analytics/externals';
 import clsx from 'clsx';
 import { useCallback, useMemo, useId } from 'react';
 /**
@@ -10,6 +9,7 @@ import { useCallback, useMemo, useId } from 'react';
  */
 import { RESIZE_DEBOUNCE_MS } from '../../constants';
 import { isEmptyChartData, getEmptyChartDomain } from '../../helpers';
+import { useChartName } from '../../hooks/use-chart-name';
 import { ChartEmptyState } from '../chart-empty-state';
 import { ChartTooltip } from '../chart-tooltip';
 import styles from './bar-chart.module.scss';
@@ -39,9 +39,6 @@ export type BarChartProps = {
 	 */
 	chartData: BarChartData;
 
-	/**
-	 * Format configuration for chart values (tooltips)
-	 */
 	dataFormat: DataFormat;
 
 	/**
@@ -50,30 +47,14 @@ export type BarChartProps = {
 	 */
 	styles?: BarChartStyle[];
 
-	/**
-	 * Optional className for the container
-	 */
 	className?: string;
 
-	/**
-	 * Icon to display in the empty state
-	 */
+	/** What the chart shows, when that is not the widget title; the chart is named "Chart: <title>". */
+	chartTitle?: string;
+
 	emptyStateIcon?: React.ComponentProps< typeof Icon >[ 'icon' ];
 
-	/**
-	 * Text to display in the empty state
-	 */
 	emptyStateText?: string;
-
-	/**
-	 * Whether to show a thin bar for zero values when the chart is rendered.
-	 * When true and the data is not considered empty, zero-value bars render
-	 * with a small visible height so users have something to hover over for
-	 * tooltips. When all values are 0 or null and the chart is treated as
-	 * empty, an empty state is shown instead and this option has no effect.
-	 * @default true
-	 */
-	showZeroValues?: boolean;
 };
 
 /**
@@ -88,12 +69,10 @@ function resolveSeriesStyles(
 	stylesFromProp: BarChartStyle[] | undefined,
 	chartData: BarChartData
 ): BarChartStyle[] {
-	// If styles prop is provided, use it directly
 	if ( stylesFromProp?.length ) {
 		return stylesFromProp;
 	}
 
-	// Fallback: extract styles from chartData options
 	return (
 		chartData?.map( series => ( {
 			stroke: series.options?.stroke ?? 'currentColor',
@@ -101,14 +80,6 @@ function resolveSeriesStyles(
 	);
 }
 
-/**
- * Applies resolved styles to chart data for the internal BarChart.
- * Sets options.stroke on each series.
- *
- * @param chartData      - Original chart data
- * @param resolvedStyles - Styles to apply
- * @return Chart data with styles applied to options
- */
 function applyStylesToSeries(
 	chartData: BarChartData,
 	resolvedStyles: BarChartStyle[]
@@ -131,59 +102,42 @@ function applyStylesToSeries(
 }
 
 /**
- * Pure BarChart component.
- * Does not depend on any context provider - all data flows through props.
- *
- * Colors can be provided via chartData[].options.stroke or via styles prop.
- * Uses RectShape from chart library for tooltip indicators.
+ * Context-free BarChart: everything, colors included, arrives through props.
+ * The `styles` prop takes priority over `chartData[].options.stroke`.
  */
 export function BarChart( {
 	chartData,
 	dataFormat,
 	styles: stylesProp,
 	className,
+	chartTitle,
 	emptyStateIcon,
 	emptyStateText,
-	showZeroValues = true,
 }: BarChartProps ) {
+	const chartName = useChartName( chartTitle );
 	const chartId = useId();
 
-	/**
-	 * Resolve styles: prop takes priority, fallback to chartData options.
-	 * This array is used for tooltip styling and to decorate chart data.
-	 */
+	// Also used for tooltip styling, not only to decorate the chart data.
 	const resolvedStyles = useMemo< BarChartStyle[] >(
 		() => resolveSeriesStyles( stylesProp, chartData ),
 		[ stylesProp, chartData ]
 	);
 
-	/**
-	 * Apply resolved styles to chart data for the internal BarChart.
-	 * Only needed when styles come from prop; otherwise chartData already has styles.
-	 */
 	const styledChartData = useMemo( () => {
-		// If no styles prop, chartData already has its styles in options
+		// Without a styles prop, chartData already carries its styles in options.
 		if ( ! stylesProp?.length ) {
 			return chartData;
 		}
 		return applyStylesToSeries( chartData, resolvedStyles );
 	}, [ stylesProp, chartData, resolvedStyles ] );
 
-	/**
-	 * Detect if chart data is empty (all values are 0).
-	 * Used to disable tooltips when there's no meaningful data to display.
-	 */
 	const isEmptyData = useMemo( () => isEmptyChartData( styledChartData ), [ styledChartData ] );
 
-	/**
-	 * Chart options for empty data state.
-	 * Sets a fixed Y-axis domain so the chart shows 0 at the bottom
-	 * with meaningful tick values instead of a flat line.
-	 */
+	// Empty data gets a fixed Y-axis domain, so the chart shows 0 at the bottom
+	// with meaningful tick values instead of a flat line.
 	const chartOptions = useMemo( () => {
 		if ( ! isEmptyData ) {
 			return {
-				// Apply ellipsis to x-axis labels when they overflow.
 				axis: {
 					x: {
 						labelOverflow: 'ellipsis' as const,
@@ -233,6 +187,7 @@ export function BarChart( {
 	return (
 		<BarChartBase
 			chartId={ chartId }
+			ariaLabel={ chartName }
 			data={ styledChartData }
 			className={ clsx( styles.chart, className ) }
 			resizeDebounceTime={ RESIZE_DEBOUNCE_MS }
@@ -240,7 +195,6 @@ export function BarChart( {
 			withTooltips={ ! isEmptyData }
 			renderTooltip={ renderTooltip }
 			options={ chartOptions }
-			showZeroValues={ showZeroValues }
 		>
 			<BarChartBase.Legend
 				shape="circle"

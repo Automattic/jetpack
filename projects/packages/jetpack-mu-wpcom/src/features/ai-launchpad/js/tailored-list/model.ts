@@ -1,8 +1,11 @@
+import { getLaunchSiteUrl } from '../../../../common/launch-site-url.ts';
+import type { DifmOffer } from '../difm-offer/difm-offer-banner.tsx';
 import type {
 	AboutPageDraft,
-	TailoredInferred,
 	TailoredOutput,
 	FirstPostDraft,
+	InferredInput,
+	SiteCopy,
 } from '../lib/types.ts';
 
 /**
@@ -41,6 +44,12 @@ export interface SiteData {
 	description?: string;
 	// The appearance-editor URL (Site Editor on block themes, Customizer on classic).
 	edit_url?: string | null;
+	// The site language (WordPress locale), which the AI output is written in.
+	language?: string;
+	// The site_intent option, which preselects the wizard goal when it matches one.
+	site_intent?: string;
+	// Copy written into the site's posts and pages, translated into the site language.
+	copy?: SiteCopy;
 }
 
 /** The slice of the `GET /ai-launchpad/` response the tailored list renders from. */
@@ -49,17 +58,53 @@ export interface LaunchpadData {
 	ai_output: {
 		payload: TailoredOutput;
 	} | null;
+	// What the AI Website Builder learned, served when an AI-built site has no list yet.
+	inferred_input?: InferredInput | null;
 	site?: SiteData;
 	// The persisted wizard input; seeds the Tracks goal before tailoring exists.
 	wizard?: { goal?: string } | null;
+	// The account language of the admin reading the page, which the AI writes task subtitles in.
+	user_language?: string;
+	// The free DIFM offer banner under the task list, or null when it must not show.
+	difm_offer?: DifmOffer | null;
+	// Whether the server has latched the list as done.
+	list_completed?: boolean;
+	// Whether the next tailoring is for an AI-built site.
+	ai_built?: boolean;
+	// The goals step's ExPlat variation, or null when the user is not in the experiment.
+	goals_variation?: string | null;
+	mcp_detection?: boolean;
+	// Whether each GET /mcp-connections asks WordPress.com over the network, as on Atomic.
+	mcp_remote?: boolean;
+	// Whether POST /mcp-access can allow full MCP access in place.
+	mcp_allow_full?: boolean;
+	// Calypso's setup chooser, where Back leads when the page opened with `start=ai-tool`; null otherwise.
+	ai_tool_back_url?: string | null;
 }
 
 /** How a task's "Get started" CTA behaves when clicked. */
-export type CtaKind = 'first_post' | 'about_page' | 'gallery_page' | 'launch' | 'deeplink';
+export type CtaKind =
+	| 'first_post'
+	| 'about_page'
+	| 'gallery_page'
+	| 'contact_page'
+	| 'events_page'
+	| 'video_page'
+	| 'portfolio_piece'
+	| 'launch'
+	| 'deeplink';
 
 const FIRST_POST_TASK_IDS = [ 'first_post_published', 'first_post_published_newsletter' ];
 // Create-content kinds are actionable only when the AI output is present.
-const CREATE_CONTENT_KINDS: CtaKind[] = [ 'first_post', 'about_page', 'gallery_page' ];
+const CREATE_CONTENT_KINDS: CtaKind[] = [
+	'first_post',
+	'about_page',
+	'gallery_page',
+	'contact_page',
+	'events_page',
+	'video_page',
+	'portfolio_piece',
+];
 // Launch tasks with no catalog deeplink: they open the wordpress.com launch flow.
 const LAUNCH_TASK_IDS = [
 	'site_launched',
@@ -70,9 +115,9 @@ const LAUNCH_TASK_IDS = [
 
 /**
  * Resolve how a task's "Get started" CTA behaves: first-creation tasks draft a
- * post, the About task writes the AI-drafted page, the gallery task builds a
- * pattern page, launch tasks open the launch flow, everything else deeplinks to
- * the catalog's `calypso_path`.
+ * post, the About task writes the AI-drafted page, the hand-authored page tasks
+ * create their page, launch tasks open the launch flow, everything else
+ * deeplinks to the catalog's `calypso_path`.
  *
  * @param taskId - The catalog task ID.
  * @return The CTA kind.
@@ -86,6 +131,18 @@ export function ctaKind( taskId: string ): CtaKind {
 	}
 	if ( 'add_gallery_page' === taskId ) {
 		return 'gallery_page';
+	}
+	if ( 'add_contact_page' === taskId ) {
+		return 'contact_page';
+	}
+	if ( 'add_events_page' === taskId ) {
+		return 'events_page';
+	}
+	if ( 'add_video_page' === taskId ) {
+		return 'video_page';
+	}
+	if ( 'add_portfolio_piece' === taskId ) {
+		return 'portfolio_piece';
 	}
 	if ( LAUNCH_TASK_IDS.includes( taskId ) ) {
 		return 'launch';
@@ -107,6 +164,7 @@ const COMPLETE_ON_CLICK_TASK_IDS = [
 	'site_monitoring_page',
 	'setup_ssh',
 	'share_site',
+	'pick_fonts_colors',
 ];
 
 /**
@@ -136,9 +194,7 @@ export function launchSiteUrl( siteUrl: string ): string | null {
 		// so the CTA is hidden rather than throwing on click.
 		return null;
 	}
-	return `https://wordpress.com/start/launch-site?siteSlug=${ encodeURIComponent(
-		slug
-	) }&ref=wp-admin`;
+	return getLaunchSiteUrl( slug, globalThis.location?.href );
 }
 
 /**
@@ -154,8 +210,20 @@ export interface CtaHandlers {
 		draft: AboutPageDraft | undefined
 	) => Promise< { page_id: number; edit_url: string } >;
 	createGalleryPage: (
-		inferred: TailoredInferred
+		intro: string | undefined
 	) => Promise< { page_id: number; edit_url: string } >;
+	createContactPage: (
+		intro: string | undefined
+	) => Promise< { page_id: number; edit_url: string } >;
+	createEventsPage: (
+		intro: string | undefined
+	) => Promise< { page_id: number; edit_url: string } >;
+	createVideoPage: (
+		intro: string | undefined
+	) => Promise< { page_id: number; edit_url: string } >;
+	// No intro parameter, alone among the page tasks: the portfolio piece carries no AI-written copy,
+	// because its subject is one project the model has never heard of.
+	createPortfolioPiece: () => Promise< { page_id: number; edit_url: string } >;
 }
 
 /**
@@ -208,7 +276,24 @@ export async function resolveCtaUrl(
 	} else if ( kind === 'about_page' && output ) {
 		url = ( await handlers.createAboutPage( output.about_page_draft ) ).edit_url;
 	} else if ( kind === 'gallery_page' && output ) {
-		url = ( await handlers.createGalleryPage( output.inferred ) ).edit_url;
+		// Its own key too. This one used to be handed `output.inferred` instead, because it scored the
+		// pattern library against the site's niche before building the page; there is no library and no
+		// scoring left, so it reads a line like every other page task.
+		url = ( await handlers.createGalleryPage( output.page_intros?.add_gallery_page ) ).edit_url;
+	} else if ( kind === 'contact_page' && output ) {
+		// Keyed by task id, so the page task reads its own line and nothing else. Undefined for an
+		// output persisted before page_intros existed, or a run where the model omitted the key —
+		// the page is still created, without the intro paragraph.
+		url = ( await handlers.createContactPage( output.page_intros?.add_contact_page ) ).edit_url;
+	} else if ( kind === 'events_page' && output ) {
+		// Its own key, for the same reasons: the events page never reads the contact page's line.
+		url = ( await handlers.createEventsPage( output.page_intros?.add_events_page ) ).edit_url;
+	} else if ( kind === 'video_page' && output ) {
+		url = ( await handlers.createVideoPage( output.page_intros?.add_video_page ) ).edit_url;
+	} else if ( kind === 'portfolio_piece' && output ) {
+		// Reads nothing out of `output`; the guard is here so this branch and isTaskActionable agree about
+		// when the CTA exists, since the piece is a create-content kind like the rest.
+		url = ( await handlers.createPortfolioPiece() ).edit_url;
 	} else if ( kind === 'launch' ) {
 		url = siteUrl ? launchSiteUrl( siteUrl ) : null;
 	} else {
@@ -306,4 +391,21 @@ function humanizeTaskId( id: string ): string {
 		.split( '_' )
 		.map( word => word.charAt( 0 ).toUpperCase() + word.slice( 1 ) )
 		.join( ' ' );
+}
+
+/**
+ * Whether a landing on the list counts as finishing the wizard: only a wizard-started run that
+ * rendered tasks does, never an automatic tailoring or an empty error state.
+ *
+ * @param fromWizard       - Whether the pending run came from the wizard.
+ * @param hasPendingTailor - Whether a tailoring run is pending.
+ * @param taskCount        - How many tasks will render.
+ * @return Whether to record wizard_completed.
+ */
+export function recordsWizardCompleted(
+	fromWizard: boolean,
+	hasPendingTailor: boolean,
+	taskCount: number
+): boolean {
+	return fromWizard && hasPendingTailor && taskCount > 0;
 }

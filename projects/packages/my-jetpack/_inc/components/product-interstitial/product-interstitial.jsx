@@ -2,9 +2,10 @@
  * External dependencies
  */
 import { AdminPage, Col, Container, TermsOfService } from '@automattic/jetpack-components';
+import { BundlePricingTable } from '@automattic/jetpack-components/bundle-pricing-table';
 import { getMyJetpackUrl } from '@automattic/jetpack-script-data';
 import { __, sprintf } from '@wordpress/i18n';
-import { Button } from '@wordpress/ui';
+import { ButtonLink } from '@wordpress/ui';
 import clsx from 'clsx';
 import { useCallback, useEffect } from 'react';
 /**
@@ -12,14 +13,21 @@ import { useCallback, useEffect } from 'react';
  */
 import { MyJetpackRoutes } from '../../constants';
 import useActivatePlugins from '../../data/products/use-activate-plugins';
+import useBundleOffer from '../../data/products/use-bundle-offer';
 import useProduct from '../../data/products/use-product';
+import useAdminShellScreenReturn from '../../hooks/use-admin-shell-screen-return';
 import useAnalytics from '../../hooks/use-analytics';
 import { useGoBack } from '../../hooks/use-go-back';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import useMyJetpackNavigate from '../../hooks/use-my-jetpack-navigate';
+import { productsFrom } from '../../utils/connect-url';
+import { getMyJetpackRouteUrl } from '../../utils/route-href';
 import GoBackLink from '../go-back-link';
+import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
 import ProductDetailCard from '../product-detail-card';
-import ProductDetailTable from '../product-detail-table';
+import ProductDetailCardSkeleton from '../product-detail-card/skeleton';
+import InterstitialHeading from './interstitial-heading';
+import { reloadIfActivationChangesAdminMenu } from './reload-after-activation';
 import styles from './style.module.scss';
 
 /**
@@ -41,11 +49,12 @@ import styles from './style.module.scss';
  * @param {boolean}                   [props.highlightLastFeature]  - Whether to highlight the last feature in the list of features
  * @param {object}                    [props.ctaCallback]           - Callback when the product CTA is clicked. Triggered before any activation/checkout process occurs
  * @param {string}                    [props.feature]               - The feature to highlight in the product detail card
+ * @param {boolean}                   [props.showHeading]           - Whether to render the page heading; off until the page is ready
  * @return {object} ProductInterstitial react component.
  */
 export default function ProductInterstitial( {
 	bundle,
-	existingLicenseKeyUrl = 'admin.php?page=my-jetpack#/add-license',
+	existingLicenseKeyUrl = getMyJetpackRouteUrl( '/add-license' ),
 	installsPlugin = false,
 	slug,
 	supportingInfo,
@@ -59,9 +68,16 @@ export default function ProductInterstitial( {
 	highlightLastFeature = false,
 	ctaCallback = null,
 	feature = null,
+	showHeading = true,
 } ) {
 	const { detail } = useProduct( slug );
-	const { detail: bundleDetail } = useProduct( bundle );
+	const {
+		bundleSlug: offeredBundle,
+		isNewBundleOffer,
+		isResolving: isBundleOfferResolving,
+	} = useBundleOffer( bundle );
+	const showSidebar = ! bundle || Boolean( offeredBundle || children );
+	const { detail: bundleDetail } = useProduct( offeredBundle );
 	const { activate, isPending: isActivating, isSuccess } = useActivatePlugins( slug );
 
 	// Get the post activation URL for the product.
@@ -71,15 +87,20 @@ export default function ProductInterstitial( {
 		redirectUri = detail.postActivationUrlsByFeature[ feature ];
 	}
 
-	const { isUpgradableByBundle, pricingForUi, isTieredPricing } = detail;
+	const { isUpgradableByBundle, pricingForUi } = detail;
 	const { recordEvent } = useAnalytics();
-	const { onClickGoBack } = useGoBack( { slug, fallback: '/products' } );
-	const myJetpackCheckoutUri = getMyJetpackUrl();
+	const { onClickGoBack, backTo } = useGoBack( { slug, fallback: MyJetpackRoutes.Features } );
+	const myJetpackCheckoutUri = getFeatureCheckoutReturnUrl() || getMyJetpackUrl();
 	const { siteIsRegistering, handleRegisterSite } = useMyJetpackConnection( {
 		skipUserConnection: true,
 		redirectUri,
+		from: productsFrom( slug ),
 	} );
-	const showBundledTOS = ! hideTOS && !! bundle;
+	const showBundledTOS =
+		! hideTOS &&
+		!! bundle &&
+		! isBundleOfferResolving &&
+		( ! isNewBundleOffer || bundleDetail?.pricingForUi?.available === true );
 	const productName = detail?.title;
 	const bundleName = bundleDetail?.title;
 	const bundledTosLabels = [
@@ -89,9 +110,11 @@ export default function ProductInterstitial( {
 		sprintf( __( 'Get %s', 'jetpack-my-jetpack' ), bundleName ),
 	];
 
-	useEffect( () => {
+	const recordView = useCallback( () => {
 		recordEvent( 'jetpack_myjetpack_product_interstitial_view', { product: slug } );
 	}, [ recordEvent, slug ] );
+	useEffect( recordView, [ recordView ] );
+	useAdminShellScreenReturn( recordView );
 
 	const getProductSlugForTrackEvent = useCallback(
 		( isFree = false ) => {
@@ -112,7 +135,7 @@ export default function ProductInterstitial( {
 	const trackProductOrBundleClick = useCallback(
 		options => {
 			const { customSlug = null, isFreePlan = false, ctaText = null } = options || {};
-			const productSlug = customSlug ? customSlug : bundle ?? slug;
+			const productSlug = customSlug ? customSlug : ( bundle ?? slug );
 			recordEvent( 'jetpack_myjetpack_product_interstitial_add_link_click', {
 				product: productSlug,
 				product_slug: getProductSlugForTrackEvent( isFreePlan ),
@@ -125,8 +148,8 @@ export default function ProductInterstitial( {
 	const navigateToMyJetpackOverviewPage = useMyJetpackNavigate( MyJetpackRoutes.Home );
 
 	const clickHandler = useCallback(
-		( checkout, product, tier ) => {
-			ctaCallback?.( { slug, product, tier } );
+		( checkout, product ) => {
+			ctaCallback?.( { slug, product } );
 
 			if ( product?.isBundle || directCheckout ) {
 				// Get straight to the checkout page.
@@ -147,12 +170,8 @@ export default function ProductInterstitial( {
 
 						// there is a separate hasRequiredTier, but it is not implemented
 						const hasPaidPlanForProduct = product?.hasPaidPlanForProduct;
-						const isFree = tier
-							? product?.pricingForUi?.tiers?.[ tier ]?.isFree
-							: product?.pricingForUi?.isFree;
-						const isUpgradeToHigherTier =
-							tier && product?.pricingForUi?.tiers?.[ tier ] && ! isFree && product?.isUpgradable;
-						const needsPurchase = ( ! isFree && ! hasPaidPlanForProduct ) || isUpgradeToHigherTier;
+						const isFree = product?.pricingForUi?.isFree;
+						const needsPurchase = ! isFree && ! hasPaidPlanForProduct;
 
 						// If the product is CRM, redirect the user to the Jetpack CRM pricing page.
 						// This is done because CRM is not part of the WP billing system
@@ -166,7 +185,10 @@ export default function ProductInterstitial( {
 						if ( ! needsPurchase ) {
 							// for free products, we still initiate the site connection
 							handleRegisterSite().then( postRegisterRedirectUri => {
-								if ( ! postRegisterRedirectUri ) {
+								if (
+									! postRegisterRedirectUri &&
+									! reloadIfActivationChangesAdminMenu( slug, productName )
+								) {
 									// Fall back to the My Jetpack overview page.
 									return navigateToMyJetpackOverviewPage();
 								}
@@ -190,102 +212,126 @@ export default function ProductInterstitial( {
 			activate,
 			handleRegisterSite,
 			navigateToMyJetpackOverviewPage,
+			productName,
 		]
 	);
 
+	const compareBundle =
+		slug === 'scan' &&
+		( isBundleOfferResolving ||
+			( offeredBundle === 'pro' && bundleDetail?.pricingForUi?.available === true ) );
+
+	const productCard = (
+		<ProductDetailCard
+			slug={ slug }
+			trackButtonClick={ trackProductOrBundleClick }
+			onClick={ installsPlugin ? clickHandler : undefined }
+			className={ isUpgradableByBundle ? styles.container : null }
+			supportingInfo={ supportingInfo }
+			preferProductName={ preferProductName }
+			ctaButtonLabel={ ctaButtonLabel }
+			asPricingHeader={ compareBundle }
+			hideTOS={ compareBundle || hideTOS || showBundledTOS }
+			quantity={ quantity }
+			highlightLastFeature={ highlightLastFeature }
+			isFetching={ isActivating || siteIsRegistering }
+			isFetchingSuccess={ isSuccess }
+		/>
+	);
+
+	const bundleCard = (
+		<ProductDetailCard
+			slug={ offeredBundle }
+			trackButtonClick={ trackProductOrBundleClick }
+			onClick={ clickHandler }
+			className={ isUpgradableByBundle ? styles.container : null }
+			asPricingHeader={ compareBundle }
+			hideTOS={ compareBundle || hideTOS || showBundledTOS }
+			quantity={ quantity }
+			highlightLastFeature={ highlightLastFeature }
+			isFetching={ isActivating }
+			isFetchingSuccess={ isSuccess }
+			isUpsell={ true }
+		/>
+	);
+
 	return (
-		<AdminPage
-			showBackground={ false }
-			breadcrumbs={
-				<GoBackLink
-					onClick={ onClickGoBack }
-					to="/products"
-					label={ __( 'My Jetpack', 'jetpack-my-jetpack' ) }
-				/>
-			}
-			actions={
-				existingLicenseKeyUrl ? (
-					<Button
-						size="compact"
-						variant="outline"
-						nativeButton={ false }
-						render={ <a href={ existingLicenseKeyUrl } /> }
+		<>
+			{ showHeading && <InterstitialHeading name={ productName } /> }
+			<AdminPage
+				showBackground={ false }
+				breadcrumbs={
+					<GoBackLink
+						onClick={ onClickGoBack }
+						to={ backTo }
+						label={ __( 'My Jetpack', 'jetpack-my-jetpack' ) }
+					/>
+				}
+				actions={
+					existingLicenseKeyUrl ? (
+						<ButtonLink size="compact" variant="outline" href={ existingLicenseKeyUrl }>
+							{ __( 'Use license key', 'jetpack-my-jetpack' ) }
+						</ButtonLink>
+					) : null
+				}
+			>
+				{ compareBundle ? (
+					<Container
+						className={ styles.interstitialContainer }
+						horizontalSpacing={ 3 }
+						horizontalGap={ 2 }
 					>
-						{ __( 'Use license key', 'jetpack-my-jetpack' ) }
-					</Button>
-				) : null
-			}
-		>
-			<Container horizontalSpacing={ 3 } horizontalGap={ 3 }>
-				<Col>
-					{ isTieredPricing ? (
-						<ProductDetailTable
-							slug={ slug }
-							clickHandler={ clickHandler }
-							onProductButtonClick={ clickHandler }
-							trackProductButtonClick={ trackProductOrBundleClick }
-							preferProductName={ preferProductName }
-							isFetching={ isActivating || siteIsRegistering }
-							isFetchingSuccess={ isSuccess }
-							feature={ feature }
-						/>
-					) : (
-						<Container
-							className={ ! isUpgradableByBundle ? styles.container : null }
-							horizontalSpacing={ 0 }
-							horizontalGap={ 0 }
-							fluid
-						>
-							<Col sm={ 4 } md={ 4 } lg={ 7 }>
-								<ProductDetailCard
-									slug={ slug }
-									trackButtonClick={ trackProductOrBundleClick }
-									onClick={ installsPlugin ? clickHandler : undefined }
-									className={ isUpgradableByBundle ? styles.container : null }
-									supportingInfo={ supportingInfo }
-									preferProductName={ preferProductName }
-									ctaButtonLabel={ ctaButtonLabel }
-									hideTOS={ hideTOS || showBundledTOS }
-									quantity={ quantity }
-									highlightLastFeature={ highlightLastFeature }
-									isFetching={ isActivating || siteIsRegistering }
-									isFetchingSuccess={ isSuccess }
-								/>
-							</Col>
-							<Col
-								sm={ 4 }
-								md={ 4 }
-								lg={ 5 }
-								className={ clsx( styles.imageContainer, imageContainerClassName ) }
+						<Col>
+							<BundlePricingTable
+								title={ detail.longDescription }
+								features={ detail.features.map( name => ( { name } ) ) }
+								isLoading={ isBundleOfferResolving }
+								bundleFeatures={ bundleDetail?.features }
+								productHeader={ productCard }
+								bundleHeader={ bundleCard }
+							/>
+						</Col>
+					</Container>
+				) : (
+					<Container horizontalSpacing={ 3 } horizontalGap={ 3 }>
+						<Col>
+							<Container
+								className={ ! isUpgradableByBundle ? styles.container : null }
+								horizontalSpacing={ 0 }
+								horizontalGap={ 0 }
+								fluid
 							>
-								{ bundle ? (
-									<ProductDetailCard
-										slug={ bundle }
-										trackButtonClick={ trackProductOrBundleClick }
-										onClick={ clickHandler }
-										className={ isUpgradableByBundle ? styles.container : null }
-										hideTOS={ hideTOS || showBundledTOS }
-										quantity={ quantity }
-										highlightLastFeature={ highlightLastFeature }
-										isFetching={ isActivating }
-										isFetchingSuccess={ isSuccess }
-										isUpsell={ true }
-									/>
-								) : (
-									children
+								<Col sm={ 4 } md={ showSidebar ? 4 : 8 } lg={ showSidebar ? 7 : 12 }>
+									{ productCard }
+								</Col>
+								{ showSidebar && (
+									<Col
+										sm={ 4 }
+										md={ 4 }
+										lg={ 5 }
+										className={ clsx( styles.imageContainer, imageContainerClassName ) }
+									>
+										{ isBundleOfferResolving && (
+											<ProductDetailCardSkeleton
+												className={ isUpgradableByBundle ? styles.container : null }
+											/>
+										) }
+										{ ! isBundleOfferResolving && bundle && offeredBundle && bundleCard }
+										{ ! isBundleOfferResolving && ! offeredBundle && children }
+									</Col>
 								) }
-							</Col>
-						</Container>
-					) }
-				</Col>
-				<Col>
-					{ showBundledTOS && (
-						<div className={ styles[ 'tos-container' ] }>
-							<TermsOfService multipleButtons={ bundledTosLabels } />
-						</div>
-					) }
-				</Col>
-			</Container>
-		</AdminPage>
+							</Container>
+						</Col>
+						<Col>
+							{ showBundledTOS && (
+								<div className={ styles[ 'tos-container' ] }>
+									<TermsOfService multipleButtons={ bundledTosLabels } />
+								</div>
+							) }
+						</Col>
+					</Container>
+				) }
+			</AdminPage>
+		</>
 	);
 }

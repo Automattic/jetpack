@@ -1,73 +1,101 @@
 /**
  * External dependencies
  */
-import { Text } from '@wordpress/ui';
+import { MENU_SURFACE_PRESETS_WITH_ALL_TIME } from '@jetpack-premium-analytics/datetime';
+import { JetpackFooter } from '@jetpack-premium-analytics/externals';
+import { DateFiltersPanel, SectionHeader } from '@jetpack-premium-analytics/ui';
+import { useResizeObserver } from '@wordpress/compose';
 import clsx from 'clsx';
+import { createContext, useContext, useRef } from 'react';
 /**
  * Internal dependencies
  */
 import styles from './report-page-layout.module.scss';
+import type { ReportDateFilters } from '@jetpack-premium-analytics/routing';
 import type { ReactNode } from 'react';
 
+// The applied date range as a key; null on a report with no period.
+const ReportPeriodContext = createContext< string | null >( null );
+
+const ALL_TIME_MENU = {
+	presetIds: MENU_SURFACE_PRESETS_WITH_ALL_TIME,
+	allTimeStartsOnServer: true,
+} as const;
+
+/**
+ * Whether the report around the caller has a date window, so copy can speak of "this time period" only where one exists.
+ *
+ * @return True only inside a `ReportPageLayout` with date filters.
+ */
+export function useReportHasPeriod(): boolean {
+	return useContext( ReportPeriodContext ) !== null;
+}
+
+/**
+ * Identify the period the report is showing, so its tables can start over when it changes, even
+ * to a period whose rows are cached and load without a loading state.
+ *
+ * @return A key that changes with the applied date range; empty on a report with no period.
+ */
+export function useReportPeriodKey(): string {
+	return useContext( ReportPeriodContext ) ?? '';
+}
+
 export interface ReportPageLayoutProps {
+	/** Heading for the section on screen: `Posts & Pages`. */
+	title: string;
+	/** Date-filter controller, from `useReportDateFilters`. Omit on a report with no date window. */
+	dateFilters?: ReportDateFilters;
 	/**
-	 * Page breadcrumbs, rendered at the top of the header. Pass `Breadcrumbs`
-	 * from `@wordpress/admin-ui`; its trailing crumb is the page's `h1`.
+	 * Offer All time. Only for a report whose query adds `getReportWindowParams()` and whose
+	 * endpoint reads `num: -1` as the whole history: `stats/video-plays` reads it as one day.
 	 */
-	breadcrumbs?: ReactNode;
-	/** Short page description shown under the breadcrumbs. */
-	description?: ReactNode;
-	/** Header-right slot for page-level actions (e.g. a Download button). */
-	actions?: ReactNode;
+	withAllTime?: boolean;
 	/** Internal tab bar for pages with multiple views (e.g. Posts & Pages / Archives). */
 	tabs?: ReactNode;
-	/** Filters row shown above the content (the date-range + comparison picker). */
-	filters?: ReactNode;
 	/** The stacked report sections (chart, records table, …). */
 	children: ReactNode;
 }
 
 /**
- * The shared second-level report page scaffold: a breadcrumb header with an
- * actions slot, optional internal tabs, a filters row, and the stacked report
- * sections. Every module report page (Posts & Pages, Referrers, …) composes
- * this layout instead of re-implementing the page chrome.
+ * Second-level report page scaffold: the scroll area below the page header,
+ * holding the tabs, the section header pinned at its top, the stacked
+ * sections and the footer. The header shows only the range — interval/comparison controls
+ * are hidden, not cleared, so they survive on the URL.
  *
  * @param {ReportPageLayoutProps} props - The component props.
  * @return The report page scaffold.
  */
 export function ReportPageLayout( {
-	breadcrumbs,
-	description,
-	actions,
+	title,
+	dateFilters,
+	withAllTime = false,
 	tabs,
-	filters,
 	children,
 }: ReportPageLayoutProps ) {
-	const hasHeader = !! ( breadcrumbs || description || actions );
+	const rootRef = useRef< HTMLDivElement >( null );
+	// Set on the element, not through state, since the band resizes on every frame it condenses.
+	const pinnedHeaderRef = useResizeObserver< HTMLDivElement >( ( [ entry ] ) => {
+		rootRef.current?.style.setProperty(
+			'--report-pinned-header-size',
+			`${ ( entry.target as HTMLElement ).offsetHeight }px`
+		);
+	} );
 
 	return (
-		<div className={ styles.root }>
-			{ hasHeader ? (
-				<header className={ styles.header }>
-					<div className={ styles.heading }>
-						{ breadcrumbs }
-						{ description ? (
-							<Text variant="body-md" className={ styles.description }>
-								{ description }
-							</Text>
-						) : null }
-					</div>
-					{ actions ? <div className={ styles.actions }>{ actions }</div> : null }
-				</header>
-			) : null }
+		<div ref={ rootRef } className={ styles.root }>
 			{ tabs }
-			{ filters ? (
-				<div className={ styles.filters }>
-					<div className={ styles.filtersContent }>{ filters }</div>
-				</div>
-			) : null }
-			<div className={ styles.sections }>{ children }</div>
+			<SectionHeader ref={ pinnedHeaderRef } title={ title } pinned>
+				{ dateFilters ? (
+					<DateFiltersPanel { ...dateFilters } { ...( withAllTime ? ALL_TIME_MENU : {} ) } />
+				) : null }
+			</SectionHeader>
+			<ReportPeriodContext.Provider
+				value={ dateFilters ? JSON.stringify( dateFilters.appliedRange ) : null }
+			>
+				<div className={ styles.sections }>{ children }</div>
+			</ReportPeriodContext.Provider>
+			<JetpackFooter />
 		</div>
 	);
 }

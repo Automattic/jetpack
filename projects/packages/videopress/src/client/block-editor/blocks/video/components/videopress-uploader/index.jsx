@@ -2,18 +2,25 @@
  * External dependencies
  */
 import { getRedirectUrl } from '@automattic/jetpack-components';
+import { isSimpleSite } from '@automattic/jetpack-script-data';
 import apiFetch from '@wordpress/api-fetch';
 import { BlockIcon, MediaPlaceholder } from '@wordpress/block-editor';
 import { Spinner, withNotices, Button } from '@wordpress/components';
+import { useDispatch, useSelect } from '@wordpress/data';
+import { store as editorStore } from '@wordpress/editor';
 import { useCallback, useState, useEffect, createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import { store as noticesStore } from '@wordpress/notices';
 /**
  * Internal dependencies
  */
 import { Link } from '@wordpress/ui';
+import RecordVideoButton from '../../../../../components/video-recording';
+import useLockSavingWhileUploading from '../../../../../hooks/use-lock-saving-while-uploading';
 import useResumableUploader from '../../../../../hooks/use-resumable-uploader';
 import { uploadFromLibrary } from '../../../../../hooks/use-uploader';
 import { isSiteConnected } from '../../../../../lib/connection';
+import { promoteOnSimple } from '../../../../../lib/promote-on-simple';
 import {
 	buildVideoPressURL,
 	buildVideoPressVideoByFileName,
@@ -44,6 +51,17 @@ const VideoPressUploader = ( {
 	const [ isVerifyingLocalMedia, setIsVerifyingLocalMedia ] = useState( false );
 
 	const hasSiteConnection = isSiteConnected();
+	const postId = useSelect( select => select( editorStore )?.getCurrentPostId?.(), [] );
+	const { createWarningNotice } = useDispatch( noticesStore );
+
+	/*
+	 * Tracking error data
+	 */
+	const [ uploadErrorData, setUploadErrorDataState ] = useState( null );
+
+	useLockSavingWhileUploading(
+		( isUploadingInProgress || isVerifyingLocalMedia ) && ! uploadErrorData
+	);
 
 	/*
 	 * When the file to upload is set, start the upload process
@@ -75,11 +93,6 @@ const VideoPressUploader = ( {
 		setUploadingProgressState( args );
 	}, [] );
 
-	/*
-	 * Tracking error data
-	 */
-	const [ uploadErrorData, setUploadErrorDataState ] = useState( null );
-
 	// Define a memoized function to register the error data.
 	const setUploadErrorData = useCallback( function ( error ) {
 		if ( error?.originalResponse ) {
@@ -97,6 +110,27 @@ const VideoPressUploader = ( {
 		setUploadErrorDataState( error );
 	}, [] );
 
+	const onUploadSuccess = async media => {
+		if ( Number.isInteger( postId ) && postId > 0 ) {
+			try {
+				await apiFetch( {
+					path: `/wp/v2/media/${ media.id }`,
+					method: 'POST',
+					data: { post: postId },
+				} );
+			} catch {
+				// The upload succeeded; retrying it would create another video.
+				createWarningNotice(
+					__(
+						'Your video was uploaded, but could not be attached to this post. It may still appear as Unattached in the Media Library.',
+						'jetpack-videopress-pkg'
+					)
+				);
+			}
+		}
+		setUploadedVideoData( media );
+	};
+
 	// Get file upload handlers, data, and error.
 	const {
 		uploadHandler,
@@ -105,7 +139,7 @@ const VideoPressUploader = ( {
 	} = useResumableUploader( {
 		onError: setUploadErrorData,
 		onProgress: setUploadingProgress,
-		onSuccess: setUploadedVideoData,
+		onSuccess: onUploadSuccess,
 	} );
 
 	/**
@@ -153,7 +187,7 @@ const VideoPressUploader = ( {
 	};
 
 	const startUploadFromLibrary = attachmentId => {
-		uploadFromLibrary( attachmentId )
+		uploadFromLibrary( attachmentId, 'block_editor' )
 			.then( result => {
 				setUploadedVideoData( result );
 			} )
@@ -216,6 +250,30 @@ const VideoPressUploader = ( {
 
 		// Handle selection of Media Library regular attachment
 		if ( media.id ) {
+			// Store the selection so the error screen's Retry can re-dispatch
+			// this flow — the library path has no File to hand to startUpload.
+			setFile( media );
+
+			// On WordPress.com Simple the videopress/v1 upload routes never
+			// reach the REST dispatcher (the public-api router 404s them).
+			// The file is already on WordPress.com storage, so promote the
+			// attachment in place with a single wpcom/v2 POST instead of
+			// probing and walking the chunked upload endpoint.
+			if ( isSimpleSite() ) {
+				setUploadingProgress( 1, 1 );
+				setIsUploadingInProgress( true );
+				promoteOnSimple( media.id, 'block_editor' )
+					.then( ( { guid, mediaId } ) => {
+						setUploadedVideoData( { guid, id: mediaId, src: media.url } );
+					} )
+					.catch( error => {
+						setUploadErrorDataState( {
+							data: { message: error?.message },
+						} );
+					} );
+				return;
+			}
+
 			const path = `videopress/v1/upload/${ media.id }`;
 
 			setIsVerifyingLocalMedia( true );
@@ -291,15 +349,26 @@ const VideoPressUploader = ( {
 
 	// Showing error if upload fails
 	if ( uploadErrorData ) {
-		const onRetry = () => {
-			startUpload( uploadFile );
-		};
-
 		const onCancel = () => {
 			setFile( null );
 			setUploadingProgress( [] );
 			setUploadErrorData( null );
 			setIsUploadingInProgress( false );
+		};
+
+		const onRetry = () => {
+			if ( ! uploadFile ) {
+				// Nothing stored to retry (e.g. the failure came from the URL
+				// path) — startUpload( null ) would crash reading file.size,
+				// so reset back to the picker instead.
+				onCancel();
+				return;
+			}
+			// Re-dispatch by shape: a File restarts the resumable upload; a
+			// media-library attachment re-runs the library flow (probe/walker,
+			// or the one-shot promote on WordPress.com Simple).
+			setUploadErrorData( null );
+			onSelectVideo( uploadFile );
 		};
 
 		return <UploadError onRetry={ onRetry } onCancel={ onCancel } errorData={ uploadErrorData } />;
@@ -378,7 +447,9 @@ const VideoPressUploader = ( {
 				noticeOperations.removeAllNotices();
 				noticeOperations.createErrorNotice( error );
 			} }
-		/>
+		>
+			<RecordVideoButton __next40pxDefaultSize onRecorded={ onSelectVideo } />
+		</MediaPlaceholder>
 	);
 };
 

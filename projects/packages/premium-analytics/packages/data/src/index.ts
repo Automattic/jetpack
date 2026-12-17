@@ -1,121 +1,60 @@
 export { AnalyticsQueryClientProvider, queryClient } from './providers/query-client-provider';
-export { GlobalErrorProvider, useGlobalError } from './providers/global-error-context';
-export { globalErrorManager, type GlobalErrorType } from './providers/global-error-manager';
-export { useReportOrders } from './hooks/use-report-orders';
-export { useReportOrderAttribution } from './hooks/use-report-order-attribution';
-export { useReportCoupons } from './hooks/use-report-coupons';
-export { useReportCouponsByDate } from './hooks/use-report-coupons-by-date';
-export { useReportCustomers } from './hooks/use-report-customers';
-export { useReportCustomersByDate } from './hooks/use-report-customers-by-date';
-export { useReportConversionRate } from './hooks/use-report-conversion-rate';
-export { useReportProducts } from './hooks/use-report-products';
-export { useProductImages } from './hooks/use-product-images';
-export { useReportVisitors } from './hooks/use-report-visitors';
-export { useReportVisitorsByLocation } from './hooks/use-report-visitors-by-location';
-export { useReportBookings } from './hooks/use-report-bookings';
-export { useReportSessionsByDevice } from './hooks/use-report-sessions-by-device';
-export { useStatsSite } from './hooks/use-stats-site';
-export { useStatsPost } from './hooks/use-stats-post';
-export type { StatsPostField, StatsPostParams, StatsPostResponse } from './hooks/use-stats-post';
-export { useStatsPostComments } from './hooks/use-stats-post-comments';
-export type {
-	StatsPostCommentsParams,
-	StatsPostCommentsResponse,
-} from './hooks/use-stats-post-comments';
-export { useStatsPostLikes } from './hooks/use-stats-post-likes';
-export type { StatsPostLikesParams, StatsPostLikesResponse } from './hooks/use-stats-post-likes';
-export { useStatsQuery } from './hooks/use-stats-query';
-export { latestPostQuery } from './queries/latest-post-query';
+export {
+	ReportScopeProvider,
+	useReportScope,
+	useScopeLockedIntervals,
+	type DateLimits,
+	type DateLimitUpsellCopy,
+	type OpenPeriodOptions,
+	type ReportScope,
+} from './providers/report-scope';
+export {
+	PERIOD_CHANGE_ATTENTION_MS,
+	PeriodChangeSignalProvider,
+	postSurface,
+	useRaisePeriodChange,
+	useSettlePeriodChange,
+	type PeriodChange,
+} from './providers/period-change-signal';
+export * from './hooks';
+export { STATS_SITE_SUMMARY_FIELDS } from './queries/stats-site-query';
+export { STATS_DEVICES_PERIODS, type StatsDevicesPeriod } from './queries/stats-devices-query';
+export { EDGE_ROLLUP_MAX_DAYS } from './queries/edge-window';
+export { ensureDashboardEntities } from './entities/dashboard-entities';
+export { latestPostQuery, postContentQuery, postsContentQuery } from './queries/latest-post-query';
 export type { LatestPost, LatestPostResponse } from './processing/latest-post';
-export { useStatsTopPosts } from './hooks/use-stats-top-posts';
-export { useStatsReferrers } from './hooks/use-stats-referrers';
-export { useStatsClicks } from './hooks/use-stats-clicks';
-export { useStatsSearchTerms } from './hooks/use-stats-search-terms';
-export { useStatsFileDownloads } from './hooks/use-stats-file-downloads';
-export { useStatsTopAuthors } from './hooks/use-stats-top-authors';
-export { useStatsLocations } from './hooks/use-stats-locations';
-export { useStatsCountryViews } from './hooks/use-stats-country-views';
-export { useStatsVideoPlays } from './hooks/use-stats-video-plays';
+export { authorPostsQuery } from './queries/author-posts-query';
+export type { AuthorPostsRecord } from './processing/author';
+export { statsInsightsQuery } from './queries/stats-insights-query';
 export {
-	useStatsVideoPlaysSummary,
-	type StatsVideoPlaysSummaryParams,
-} from './hooks/use-stats-video-plays-summary';
-export {
-	useStatsAppCommercialClassificationMutation,
-	type StatsAppCommercialClassificationParams,
-} from './hooks/use-stats-app-commercial-classification';
-export {
-	useStatsAppDashboardModuleSettings,
-	useStatsAppDashboardModuleSettingsMutation,
-} from './hooks/use-stats-app-dashboard-module-settings';
-export type { StatsAppDashboardModuleSettings } from './hooks/use-stats-app-dashboard-module-settings';
-export { useStatsAppPlanUsage } from './hooks/use-stats-app-plan-usage';
-export type {
-	StatsAppPlanPeriodUsage,
-	StatsAppPlanPriceTier,
-	StatsAppPlanUsage,
-} from './hooks/use-stats-app-plan-usage';
-export {
-	useStatsAppNotices,
-	useStatsAppNoticeMutation,
-	type StatsAppNoticeId,
-	type StatsAppNoticeMutationParams,
-	type StatsAppNoticeMutationResponse,
-	type StatsAppNotices,
-	type StatsAppNoticesParams,
-	type StatsAppNoticeStatus,
-} from './hooks/use-stats-app-notices';
-export {
-	useStatsAppPurchases,
-	type StatsAppPurchase,
-	type StatsAppPurchaseExpiryStatus,
-	type StatsAppPurchasesParams,
-	type StatsAppPurchasesResponse,
-} from './hooks/use-stats-app-purchases';
-export { useStatsArchives, type StatsArchivesResponse } from './hooks/use-stats-archives';
-export {
-	useStatsCommentFollowers,
-	useStatsCommentFollowersAllPages,
-	type StatsCommentFollowersResponse,
-} from './hooks/use-stats-comment-followers';
-export { useStatsFollowers } from './hooks/use-stats-followers';
-export type { StatsFollowersParams, StatsFollowersResponse } from './hooks/use-stats-followers';
-export { useStatsPublicize } from './hooks/use-stats-publicize';
-export type { StatsPublicizeParams, StatsPublicizeResponse } from './hooks/use-stats-publicize';
-export {
-	useStatsComments,
-	type StatsCommentsParams,
-	type StatsCommentsResponse,
-} from './hooks/use-stats-comments';
-export {
-	useStatsSubscribersCounts,
-	useStatsSubscribersReport,
-	type StatsSubscribersCounts,
-	type StatsSubscribersCountsParams,
-	type StatsSubscribersCountsResponse,
-	type StatsSubscribersParams,
-	type StatsSubscribersResponse,
-	type StatsSubscribersUnit,
-} from './hooks/use-stats-subscribers';
-export {
-	useStatsStreak,
-	type StatsStreakParams,
-	type StatsStreakResponse,
-} from './hooks/use-stats-streak';
-export {
-	useStatsVisits,
-	type StatsVisitsParams,
-	type StatsVisitsResponse,
-	type StatsVisitsStatField,
-	type StatsVisitsStatFields,
-} from './hooks/use-stats-visits';
+	fetchStatsAiCompanies,
+	fetchStatsArchivesRows,
+	fetchStatsClicksRows,
+	fetchStatsComments,
+	fetchStatsEmailSummaryRows,
+	fetchStatsFileDownloadsRows,
+	fetchStatsInsightsYears,
+	fetchStatsLocationsRows,
+	fetchStatsReferrersRows,
+	fetchStatsSearchTermsReport,
+	fetchStatsTagsRows,
+	fetchStatsTopAiUrls,
+	fetchStatsTopAuthorsRows,
+	fetchStatsTopPostsRows,
+	fetchStatsUtmRows,
+	fetchStatsVideoPlaysRows,
+} from './queries/fetch-stats-report-rows';
+export { type StatsLocationsParams } from './queries/stats-locations-query';
+export { type StatsVideoPlaysSummaryParams } from './queries/stats-video-plays-summary-query';
 export {
 	aggregateStatsDrilldownRows,
 	bucketStatsTimeSeries,
 	flattenStatsLeaves,
 	getStatsChartBucketKey,
 	getStatsReportItems,
-	sliceWordAdsStatsReport,
+	selectStatsCommentsRows,
+	selectStatsTagsItemsByType,
+	STATS_CHART_BUCKET_PERIODS,
 } from './processing/stats';
 export type { FlattenStatsLeavesContext, FlattenStatsLeavesOptions } from './processing/stats';
 export type {
@@ -125,142 +64,124 @@ export type {
 	StatsDrilldownRowContext,
 	StatsDrilldownSourceReport,
 } from './processing/stats';
-export {
-	useStatsSummary,
-	type StatsSummaryParams,
-	type StatsSummaryResponse,
-} from './hooks/use-stats-summary';
-export { useStatsInsights } from './hooks/use-stats-insights';
-export type {
-	StatsInsightsParams,
-	StatsInsightsResponse,
-	StatsInsightsYear,
-} from './hooks/use-stats-insights';
-export { useStatsUtm } from './hooks/use-stats-utm';
-export type { StatsUtmParams, StatsUtmResponse } from './hooks/use-stats-utm';
-export { useStatsHighlights } from './hooks/use-stats-highlights';
-export type { StatsHighlightsParams, StatsHighlightsResponse } from './hooks/use-stats-highlights';
-export { useStatsTags, type StatsTagsParams, type StatsTagsResponse } from './hooks/use-stats-tags';
-export { useStatsDevices } from './hooks/use-stats-devices';
-export {
-	useStatsAppSiteHasNeverPublishedPost,
-	type StatsAppSiteHasNeverPublishedPostParams,
-	type StatsAppSiteHasNeverPublishedPostResponse,
-} from './hooks/use-stats-app-site-has-never-published-post';
-export {
-	useStatsWordAdsStats,
-	useStatsWordAdsEarnings,
-	type StatsWordAdsEarnings,
-	type StatsWordAdsEarningsBreakdown,
-	type StatsWordAdsEarningsParams,
-	type StatsWordAdsEarningsPeriod,
-	type StatsWordAdsEarningsRaw,
-	type StatsWordAdsEarningsRawBreakdown,
-	type StatsWordAdsEarningsRawPeriod,
-	type StatsWordAdsEarningsRawResponse,
-	type StatsWordAdsEarningsResponse,
-	type StatsWordAdsDataPoint,
-	type StatsWordAdsParams,
-	type StatsWordAdsRawField,
-	type StatsWordAdsRawResponse,
-	type StatsWordAdsResponse,
-} from './hooks/use-stats-wordads';
-export {
-	useStatsAppReferrersSpam,
-	useStatsAppReferrersMarkSpamMutation,
-	useStatsAppReferrersUnmarkSpamMutation,
-} from './hooks/use-stats-app-referrers-spam';
-export type {
-	StatsAppReferrersSpamMutationParams,
-	StatsAppReferrersSpamMutationResponse,
-	StatsAppReferrersSpamResponse,
-} from './hooks/use-stats-app-referrers-spam';
-export {
-	useStatsEmailOpensBreakdown,
-	useStatsEmailClicksBreakdown,
-	type StatsEmailBreakdown,
-	type StatsEmailClicksBreakdown,
-	type StatsEmailOpensBreakdown,
-} from './hooks/use-stats-email-breakdown';
-export {
-	useStatsEmailSummary,
-	type StatsEmailSummary,
-	type StatsEmailSummaryParams,
-	type StatsEmailSummarySortField,
-} from './hooks/use-stats-email-summary';
 export type { StatsEmailSummaryItem } from './processing/stats';
-export {
-	useStatsSingleVideo,
-	type StatsSingleVideoDataPoint,
-	type StatsSingleVideoPage,
-	type StatsSingleVideoPost,
-	type StatsSingleVideoParams,
-	type StatsSingleVideoResponse,
-} from './hooks/use-stats-single-video';
-export {
-	useStatsEmailOpensTimeSeries,
-	useStatsEmailClicksTimeSeries,
-	type StatsEmailTimeSeriesParams,
-	type StatsEmailTimeSeriesPeriod,
-	type StatsEmailTimeSeriesReport,
-	type StatsEmailTimeSeriesDataPoint,
-	type StatsEmailTimeSeriesSummary,
-} from './hooks/use-stats-email-time-series';
-export {
-	useStatsAppDashboardModules,
-	useStatsAppDashboardModulesMutation,
-} from './hooks/use-stats-app-dashboard-modules';
-export type {
-	StatsAppDashboardModules,
-	StatsAppDashboardModulesMutationResponse,
-	StatsAppDashboardModuleValue,
-	StatsAppDashboardTrafficModule,
-	StatsAppDashboardInsightsModule,
-	StatsAppDashboardSubscribersModule,
-	StatsAppDashboardWordAdsModule,
-	StatsAppDashboardStoreModule,
-} from './hooks/use-stats-app-dashboard-modules';
 export type { StatsDeviceProperty } from './queries/stats-devices-query';
-export type { UseStatsOptions } from './hooks/use-stats-report';
-export { prefetchReport } from './prefetch';
 export {
 	normalizeReportParams,
+	needsReportDateParamsSeed,
 	hasComparisonEnabled,
-	type IntervalType,
 	type PresetType,
 	type ReportParams,
+	type ReportPresetId,
 } from './utils/search';
 export {
-	dateToISOStringWithLocalTZ,
 	ensureCoreSettingsReady,
-	getSiteTimezone,
-	getSiteGmtOffset,
-	localTZDate,
-	hasProductFilters,
 	isSelectablePreset,
 	computeDateRangeFromPreset,
+	decodeHtmlText,
 	getApiErrorCode,
 	getApiErrorStatus,
-	getStatsPlanErrorReason,
+	emailSendWindowParams,
+	emailSendWindowRange,
+	readEmailSendWindow,
+	type EmailSendWindow,
+	findAuthorRow,
+	isAccessDenied,
+	isAnalyticsSchemaOutdated,
+	isAnalyticsTablesNotReady,
+	isUserRetryableError,
 	saveBlob,
 	shouldRetryApiError,
+	StatsResponseShapeError,
+	toAuthorId,
 	toPostId,
 	useSiteHomeUrl,
+	withoutComparison,
 } from './utils';
-export type { StatsPlanErrorReason } from './utils';
-export type { ReportDataMap } from './types';
-export type { ReportQueryParams } from './api';
-export type { FilterCondition } from './types/filter-condition';
-export type { ProductType } from './types/product-type';
-export { ORDER_ATTRIBUTION_VIEWS } from './api/report-order-attribution-summary-fetch';
-export { getDefaultIntervalForPeriod, getDateFormatFromInterval } from './utils/interval';
-export { getDefaultPreset, getDefaultQueryParams } from './defaults';
-export { downloadReport, exportReport, fetchStatsProxy, getStatsProxyPath } from './api';
+export {
+	getAllowedIntervalsForPreset,
+	getDaysBetweenInclusive,
+	getDefaultIntervalForPeriod,
+	resolveIntervalForPresetChange,
+	resolveIntervalForRange,
+} from './utils/interval';
+export type { IntervalType, LockableInterval } from './utils/interval';
+export {
+	chartInterval,
+	defaultPeriodForInterval,
+	drawableIntervals,
+	intervalMenuOptions,
+	type IntervalExtension,
+	type IntervalRange,
+} from './utils/periods';
+export {
+	isDashboardSectionAvailable,
+	isPostDetailAvailable,
+	POST_DETAIL_SECTION,
+	type DashboardSectionSlug,
+} from './utils/dashboard-sections';
+export { getPostReportKind } from './utils/single-report-pages';
+export { toAiCompanyScope } from './utils/ai-company';
+export { DASHBOARD_ONBOARDING_KEY, DASHBOARD_STORE_ONBOARDING_KEY } from './utils/onboarding-keys';
+export {
+	getLockedFeature,
+	getLockedSection,
+	getLockedWidgetFeature,
+	isStatsFeatureLocked,
+	type LockedSectionGate,
+	type StatsFeatureKey,
+} from './utils/plan-gates';
+export {
+	getPromosForPlacement,
+	isFinalClose,
+	isPromoDismissed,
+	pickPromo,
+	type Promo,
+	type PromoCtaVariant,
+	type PromoDismissal,
+	type PromoPlacement,
+} from './utils/promos';
+export { getStatsCheckoutUrl } from './utils/stats-checkout-url';
+export {
+	datePolicyFromDataPolicy,
+	reportScopeFromDatePolicy,
+	type ReportDataPolicy,
+} from './utils/report-data-policy';
+export {
+	getSectionDatePolicy,
+	getSurfaceDatePolicy,
+	type DataPolicyDeclaration,
+} from './utils/surface-date-policy';
+export {
+	applyStatsDatePolicy,
+	getPolicyDefaultPreset,
+	getStatsDatePolicy,
+	isDateLimitedPolicy,
+	isPresetLockedByPolicy,
+	OPEN_DATE_POLICY,
+	startsBeforePolicy,
+	type DateLimitFeature,
+	type StatsDatePolicy,
+} from './utils/stats-date-policy';
+export {
+	DASHBOARD_PREFERENCES_SCOPE,
+	deriveComparisonRange,
+	getDefaultPreset,
+	getDefaultQueryParams,
+	getDefaultReportParams,
+	getSectionOrder,
+	orderSections,
+	rememberComparison,
+	rememberPreset,
+	setSectionOrder,
+	withDefaultComparison,
+} from './defaults';
+export { downloadReport, fetchStatsProxy } from './api';
+export { disableDashboard } from './api';
+export { submitStatsUserFeedback, type StatsFeedbackRating, type StatsUserFeedback } from './api';
 export type {
 	DownloadReportParams,
 	DownloadReportResponse,
-	ExportReportParams,
-	ExportReportResponse,
 	StatsProxyFetchParams,
 	StatsProxyMethod,
 	StatsProxyParams,
@@ -276,6 +197,7 @@ export type {
 	StatsCommentFollowersRawPost,
 	StatsCommentFollowersRawResponse,
 	StatsCommentsAuthorItem,
+	StatsCommentsGroup,
 	StatsCommentsGroupItem,
 	StatsCommentsItem,
 	StatsCommentsPostItem,
@@ -283,15 +205,23 @@ export type {
 	StatsCommentsRawFollowData,
 	StatsCommentsRawPost,
 	StatsCommentsRawResponse,
+	StatsCommentsRow,
 	StatsEmailBreakdownItem,
 	StatsDevicesComparisonItem,
 	StatsDevicesItem,
+	EdgeRequestSource,
+	StatsAiCompany,
+	StatsAiCompanyComparison,
+	StatsTopAiUrl,
+	StatsTopAiUrlComparison,
+	StatsBotActivityComparisonGroup,
 	StatsFileDownloadsComparisonItem,
 	StatsFileDownloadsItem,
 	StatsFollowersItem,
 	StatsFollowersRawItem,
 	StatsFollowersRawResponse,
 	StatsItemAction,
+	StatsLocationCoordinates,
 	StatsLocationsComparisonItem,
 	StatsLocationsItem,
 	StatsNormalizedDataPoint,
@@ -306,9 +236,6 @@ export type {
 	StatsPostWeek,
 	StatsPostWeekDay,
 	StatsPostYear,
-	StatsPublicizeApiResponse,
-	StatsPublicizeItem,
-	StatsPublicizeService,
 	StatsReferrersComparisonItem,
 	StatsReferrersItem,
 	StatsSearchTermsComparisonItem,
@@ -323,6 +250,7 @@ export type {
 	StatsTagsRawItem,
 	StatsTagsRawResponse,
 	StatsTagsRawTag,
+	StatsTagsTermType,
 	StatsTimeSeriesDataPoint,
 	StatsTimeSeriesReport,
 	StatsTopAuthorsComparisonItem,
@@ -338,8 +266,12 @@ export type {
 	StatsVideoPlaysComparisonItem,
 	StatsVideoPlaysItem,
 } from './processing/stats';
-export { compareEmailBreakdownItems } from './processing/stats';
-export type { StatsCommentFollowersParams } from './queries/stats-comment-followers-query';
+export {
+	AI_BOT_UNKNOWN,
+	AI_COMPANY_UNKNOWN_KEY,
+	compareEmailBreakdownItems,
+	EDGE_REQUEST_SOURCES,
+} from './processing/stats';
 export type { StatsReportParams } from './queries/stats-query';
 export {
 	getStatsPeriodFromInterval,

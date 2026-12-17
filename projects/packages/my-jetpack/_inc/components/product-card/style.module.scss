@@ -36,6 +36,13 @@ $status-size: 8px;
 	display: flex;
 	justify-content: flex-start;
 	gap: var(--spacing-base);
+
+	// Keeps the host's reason beside the status instead of under it.
+	&.is-forced-off {
+		flex: 1 1 0;
+		min-width: 0;
+		margin-inline-end: calc(var(--spacing-base) * 2);
+	}
 }
 
 .title {
@@ -54,6 +61,7 @@ $status-size: 8px;
 
 .priceContainer {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: baseline;
 	gap: calc(var(--spacing-base) * 0.5);
 	margin-bottom: var(--spacing-base);

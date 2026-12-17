@@ -1,31 +1,40 @@
-import { __, sprintf } from '@wordpress/i18n';
-import { Badge, Card, CollapsibleCard, Stack } from '@wordpress/ui';
+import { __ } from '@wordpress/i18n';
+import { commentAuthorAvatar } from '@wordpress/icons';
+import { Card, CollapsibleCard, Stack } from '@wordpress/ui';
+import CardTitleIcon from '../../components/card-title-icon';
+import PausedNote from '../../components/paused-note';
+import StatusIndicator from '../../components/status-indicator';
 import { useAuthorProfile } from '../../data/use-author-profile';
 import AuthorProfileSection from './schema-settings/author-profile-section';
+import type { SettingStatus } from '../../components/status-indicator';
 
-const notSetLabel = __( 'Not set', 'jetpack-seo' );
+interface Props {
+	disabled?: boolean;
+}
 
 /**
  * Per-user Author profile settings card.
  *
  * Holds the form behind the Person / ProfilePage schema for the signed-in
- * user: name, bio, website, and avatar come from (and write back to) the
- * WordPress user profile, plus the Jetpack-owned job title and social profile
- * fields. Site-level schema entities live in the Schema card; this card is
- * about the current user only.
+ * user: name, bio, website, and avatar from the WordPress user profile, plus
+ * the Jetpack-owned job title and social profile fields. Site-level schema
+ * entities live in the Schema card; this card is about the current user only.
  *
  * Collapsed by default and built from the shared `CollapsibleCard` compound,
  * matching the other Settings modules (Canonical URLs, Title structure, Site
  * verification, Schema).
  *
+ * @param props          - Component props.
+ * @param props.disabled - Whether editing is locked while Jetpack's SEO output is paused.
  * @return The Author profile settings card.
  */
-function AuthorProfileCard() {
+function AuthorProfileCard( { disabled = false }: Props ) {
 	const form = useAuthorProfile();
 	const { profile, isLoading, hasLoadError } = form;
 
-	// Fields the header badge counts as "set": the optional ones an author fills
-	// in (name and avatar are always present). Hidden until the profile loads.
+	// Fields the header status counts as "set": the optional ones an author fills
+	// in (name and avatar are always present, so they'd never discriminate).
+	// Hidden until the profile loads.
 	const fieldsSet = [
 		profile.description,
 		profile.url,
@@ -34,27 +43,43 @@ function AuthorProfileCard() {
 	];
 	const setCount = fieldsSet.filter( Boolean ).length;
 
+	let profileStatus: SettingStatus = 'not-started';
+	if ( disabled ) {
+		profileStatus = 'paused';
+	} else if ( setCount === fieldsSet.length ) {
+		profileStatus = 'complete';
+	} else if ( setCount > 0 ) {
+		profileStatus = 'incomplete';
+	}
+
 	return (
 		<CollapsibleCard.Root defaultOpen={ false }>
-			<CollapsibleCard.Header>
+			<CollapsibleCard.Header render={ <h2 /> }>
 				<Stack direction="row" justify="space-between" align="center" gap="sm">
-					<Card.Title>{ __( 'Author profile', 'jetpack-seo' ) }</Card.Title>
+					<Card.Title>
+						<CardTitleIcon
+							icon={ commentAuthorAvatar }
+							title={ __( 'Author profile', 'jetpack-seo' ) }
+						/>
+					</Card.Title>
 					{ ! isLoading && ! hasLoadError && (
-						<Badge intent={ setCount === fieldsSet.length ? 'stable' : 'draft' }>
-							{ setCount > 0
-								? sprintf(
-										/* translators: %1$d: number of filled author profile fields. %2$d: total number of fields. */
-										__( '%1$d of %2$d set', 'jetpack-seo' ),
-										setCount,
-										fieldsSet.length
-								  )
-								: notSetLabel }
-						</Badge>
+						<CollapsibleCard.HeaderDescription>
+							<StatusIndicator status={ profileStatus } />
+						</CollapsibleCard.HeaderDescription>
 					) }
 				</Stack>
 			</CollapsibleCard.Header>
 			<CollapsibleCard.Content>
-				<AuthorProfileSection form={ form } />
+				<Stack
+					direction="column"
+					gap="lg"
+					role="group"
+					aria-label={ __( 'Author profile settings', 'jetpack-seo' ) }
+					aria-describedby={ disabled ? 'jetpack-seo-author-profile-disabled' : undefined }
+				>
+					{ disabled && <PausedNote id="jetpack-seo-author-profile-disabled" /> }
+					<AuthorProfileSection form={ form } disabled={ disabled } />
+				</Stack>
 			</CollapsibleCard.Content>
 		</CollapsibleCard.Root>
 	);

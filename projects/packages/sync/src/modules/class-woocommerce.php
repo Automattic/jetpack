@@ -803,7 +803,7 @@ class WooCommerce extends Module {
 	 * @return array Updated options whitelist.
 	 */
 	public function add_woocommerce_options_whitelist( $list ) {
-		return array_merge( $list, self::$wc_options_whitelist );
+		return array_values( array_unique( array_merge( $list, self::$wc_options_whitelist ) ) );
 	}
 
 	/**
@@ -919,6 +919,7 @@ class WooCommerce extends Module {
 		'woocommerce_store_address_2',
 		'woocommerce_store_city',
 		'woocommerce_store_postcode',
+		'woocommerce_store_id',
 		'woocommerce_admin_install_timestamp',
 		'woocommerce_enable_signup_from_checkout_for_subscriptions', // This and the below options relate to the WooCommerce Accounts and Privacy settings page. Required for the Activity Log.
 		'woocommerce_enable_myaccount_registration',
@@ -971,6 +972,7 @@ class WooCommerce extends Module {
 		'woocommerce_checkout_pay_endpoint',
 		'woocommerce_custom_orders_table_data_sync_enabled',
 		'woocommerce_custom_orders_table_enabled',
+		'woocommerce_date_type',
 		'woocommerce_feature_block_email_editor_enabled',
 		'woocommerce_feature_blueprint_enabled',
 		'woocommerce_feature_cost_of_goods_sold_enabled',

@@ -7,6 +7,7 @@ use Automattic\Jetpack_Boost\Tests\Base_TestCase;
 use Brain\Monkey\Actions;
 use MatthiasMullie\Minify\JS as JSMinifier;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Class Minify_Test
@@ -103,6 +104,47 @@ var three = "three";';
 		}
 	}
 
+	/**
+	 * @dataProvider provide_else_cases
+	 */
+	#[DataProvider( 'provide_else_cases' )]
+	public function test_js_removes_only_empty_else_statements( $source, $expected ) {
+		$this->assertSame( $expected, Minify::js( $source ) );
+	}
+
+	public static function provide_else_cases() {
+		return array(
+			'property read'                      => array( "let t = this.else;\nf();", 'let t=this.else;f()' ),
+			'space after the dot'                => array( "let t = this. else;\nf();", 'let t=this.else;f()' ),
+			'line break after the dot'           => array( "let t = this.\nelse;\nf();", 'let t=this.else;f()' ),
+			'optional chaining'                  => array( "let t = this?.else;\nf();", 'let t=this?.else;f()' ),
+			'name ending in else'                => array( "let x = foo_else;\nf();", 'let x=foo_else;f()' ),
+			'Unicode name ending in else'        => array( 'var café=1,caféelse=2;function read(){return caféelse;}', 'var café=1,caféelse=2;function read(){return caféelse}' ),
+			'empty else after nonbreaking space' => array( "if(a){b()}\u{00A0}else;c()", "if(a){b()}\u{00A0}c()" ),
+			'private name'                       => array( "let t = this.#else;\nf();", 'let t=this.#else;f()' ),
+			'WooCommerce 11.3.1 schema parser'   => array(
+				'let t=this.else;if(t){const e=t.optimizeNodes();t=this.else=Array.isArray(e)?new g(e):e}',
+				'let t=this.else;if(t){const e=t.optimizeNodes();t=this.else=Array.isArray(e)?new g(e):e}',
+			),
+			'empty else statement'               => array( 'if(true){if(true)console.log("test")else;}', 'if(!0){if(!0)console.log("test")}' ),
+			// Served as it is rather than have the placeholder turned into else.
+			'code using the placeholder name'    => array( "jetpack_boost_kept_word = 1;\nf();", "jetpack_boost_kept_word = 1;\nf();" ),
+		);
+	}
+
+	public function test_js_whitespace_guard_preserves_invalid_utf8_behavior() {
+		$minifier = new \Automattic\Jetpack_Boost\Lib\Js_Minifier();
+		$method   = new \ReflectionMethod( $minifier, 'stripWhitespace' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+
+		$this->assertSame(
+			"var caf\xe9else=1;let t=this.else;f()",
+			$method->invoke( $minifier, "var caf\xe9else = 1;\nlet t = this.else;\nf();" )
+		);
+	}
+
 	public function test_js_handles_empty_input() {
 		$this->assertSame( '', Minify::js( '' ) );
 	}
@@ -129,14 +171,6 @@ var three = "three";';
 	 * via the hook and still falls back to the original rather than white-screening.
 	 */
 	public function test_js_reports_error_subclasses_and_falls_back() {
-		// The stdClass-to-string cast only raises a catchable \Error on PHP 7.4+;
-		// on 7.2/7.3 it is a recoverable error PHPUnit surfaces as an \Exception, so
-		// the catch(\Error) arm is genuinely unreachable there. Skip rather than
-		// assert a path the older runtimes cannot take.
-		if ( PHP_VERSION_ID < 70400 ) {
-			$this->markTestSkipped( 'Requires PHP 7.4+: the \Error catch arm is unreachable on older versions.' );
-		}
-
 		// A non-stringable object makes the minifier constructor raise an \Error
 		// ("Object of class stdClass could not be converted to string"). The point
 		// is the catch(\Error) arm and its distinct hook reason, not this specific

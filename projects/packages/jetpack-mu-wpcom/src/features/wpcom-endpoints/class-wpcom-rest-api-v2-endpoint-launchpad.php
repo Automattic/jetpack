@@ -88,6 +88,7 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad extends WP_REST_Controller {
 									'description' => 'Checklist slug',
 									'type'        => 'string',
 									'enum'        => $this->get_checklist_slug_enums(),
+									'required'    => true,
 								),
 								'is_dismissed' => array(
 									'type'     => 'boolean',
@@ -235,14 +236,32 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad extends WP_REST_Controller {
 	 * Updates Launchpad-related options and returns the result
 	 *
 	 * @param WP_REST_Request $request Request object.
-	 * @return array Associative array with updated site options.
+	 * @return array|WP_Error Associative array with updated site options, or an
+	 *                        error if the request has a key the route doesn't declare.
 	 */
 	public function update_site_options( $request ) {
 		$updated = array();
 		$input   = $request->get_json_params();
+		$input   = is_array( $input ) ? $input : array();
+
+		$undeclared_keys = array_keys( array_diff_key( $input, $request->get_attributes()['args'] ?? array() ) );
+		if ( $undeclared_keys ) {
+			return new WP_Error(
+				'rest_invalid_param',
+				/* translators: %s: List of invalid parameters. */
+				sprintf( __( 'Invalid parameter(s): %s', 'jetpack-mu-wpcom' ), implode( ', ', $undeclared_keys ) ),
+				array( 'status' => 400 )
+			);
+		}
 
 		foreach ( $input as $key => $value ) {
 			switch ( $key ) {
+				case 'launchpad_screen':
+					if ( update_option( 'launchpad_screen', $value ) ) {
+						$updated[ $key ] = $value;
+					}
+					break;
+
 				case 'checklist_statuses':
 					$updated[ $key ] = wpcom_launchpad_update_task_status( $value );
 
@@ -261,12 +280,6 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad extends WP_REST_Controller {
 				case 'hide_fse_next_steps_modal':
 					$value = (bool) $value;
 					if ( wpcom_launchpad_set_fse_next_steps_modal_hidden( $value ) ) {
-						$updated[ $key ] = $value;
-					}
-					break;
-
-				default:
-					if ( update_option( $key, $value ) ) {
 						$updated[ $key ] = $value;
 					}
 					break;

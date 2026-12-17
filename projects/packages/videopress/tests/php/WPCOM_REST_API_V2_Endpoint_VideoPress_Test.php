@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\VideoPress;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\Tokens;
+use Automattic\Jetpack\Constants;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 use WorDBless\Users as WorDBless_Users;
@@ -29,6 +30,13 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	private const ROUTE_PLAYBACK_JWT    = '/wpcom/v2/videopress/playback-jwt/(?P<video_guid>[A-Za-z0-9]{8})';
 	private const ROUTE_SETTINGS        = '/wpcom/v2/videopress/settings';
 	private const ROUTE_PROMOTE         = '/wpcom/v2/videopress/promote/(?P<attachment_id>\d+)';
+
+	/**
+	 * The attachment send_meta_update() last updated.
+	 *
+	 * @var int
+	 */
+	private $meta_post_id = 0;
 
 	/**
 	 * Set up the test environment.
@@ -121,6 +129,9 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 
 		$this->assertArrayHasKey( 'videopress_videos_private_for_site', $data );
 		$this->assertArrayHasKey( 'videopress_auto_subtitles_disabled', $data );
+		$this->assertArrayHasKey( 'videopress_player_preload_disabled', $data );
+		$this->assertArrayHasKey( 'videopress_inline_player_enabled', $data );
+		$this->assertArrayHasKey( 'videopress_share_menu_disabled', $data );
 		$this->assertArrayHasKey( 'site_is_private', $data );
 		$this->assertArrayHasKey( 'site_type', $data );
 	}
@@ -133,10 +144,16 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	public function test_update_settings_persists_options() {
 		delete_option( 'videopress_private_enabled_for_site' );
 		delete_option( 'videopress_auto_subtitles_disabled' );
+		delete_option( 'videopress_player_preload_disabled' );
+		delete_option( 'videopress_inline_player_enabled' );
+		delete_option( 'videopress_share_menu_disabled' );
 
 		$request = new \WP_REST_Request( 'POST', self::ROUTE_SETTINGS );
 		$request->set_param( 'videopress_videos_private_for_site', true );
 		$request->set_param( 'videopress_auto_subtitles_disabled', true );
+		$request->set_param( 'videopress_player_preload_disabled', true );
+		$request->set_param( 'videopress_inline_player_enabled', true );
+		$request->set_param( 'videopress_share_menu_disabled', true );
 
 		$endpoint = new WPCOM_REST_API_V2_Endpoint_VideoPress();
 		$response = $endpoint->videopress_update_settings( $request );
@@ -146,6 +163,11 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 		$this->assertArrayNotHasKey( 'ignored', $response->get_data() );
 		$this->assertTrue( (bool) get_option( 'videopress_private_enabled_for_site' ) );
 		$this->assertTrue( (bool) get_option( 'videopress_auto_subtitles_disabled' ) );
+		$this->assertTrue( (bool) get_option( 'videopress_player_preload_disabled' ) );
+		$this->assertTrue( (bool) get_option( 'videopress_inline_player_enabled' ) );
+		$this->assertTrue( (bool) get_option( 'videopress_share_menu_disabled' ) );
+		delete_option( 'videopress_inline_player_enabled' );
+		delete_option( 'videopress_share_menu_disabled' );
 	}
 
 	/**
@@ -154,6 +176,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	public function test_update_settings_ignores_absent_params() {
 		update_option( 'videopress_private_enabled_for_site', true );
 		update_option( 'videopress_auto_subtitles_disabled', false );
+		update_option( 'videopress_player_preload_disabled', true );
 
 		$request = new \WP_REST_Request( 'POST', self::ROUTE_SETTINGS );
 		$request->set_param( 'videopress_auto_subtitles_disabled', true );
@@ -163,6 +186,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 
 		$this->assertTrue( (bool) get_option( 'videopress_private_enabled_for_site' ) );
 		$this->assertTrue( (bool) get_option( 'videopress_auto_subtitles_disabled' ) );
+		$this->assertTrue( (bool) get_option( 'videopress_player_preload_disabled' ) );
 	}
 
 	/**
@@ -307,21 +331,98 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Test that a connected uploader clears the permission callback and the
-	 * handler then reports the endpoint unavailable off-WPCOM: promotion is
-	 * in-process on WordPress.com Simple only (self-hosted promotes walk
-	 * videopress/v1/upload/{id} instead), and IS_WPCOM can't be simulated
-	 * in this environment.
+	 * A connected author with upload_files must still be denied when the promote
+	 * target is an attachment they cannot edit. promote/{id} is the WordPress.com
+	 * Simple equivalent of the videopress/v1/upload IDOR: it acts on a
+	 * caller-supplied attachment id, so it needs a per-object capability check.
 	 */
-	public function test_promote_dispatch_reports_not_available_off_wpcom() {
+	public function test_promote_dispatch_requires_edit_post_on_target() {
+		$author_id = $this->login_as( 'author' );
+		$this->mock_connection( $author_id );
+
+		// An attachment owned by a different author.
+		$other_author_id   = wp_insert_user(
+			array(
+				'user_login' => 'promote_other_author',
+				'user_pass'  => 'password',
+				'role'       => 'author',
+			)
+		);
+		$victim_attachment = wp_insert_post(
+			array(
+				'post_type'   => 'attachment',
+				'post_status' => 'inherit',
+				'post_author' => $other_author_id,
+				'post_title'  => 'Victim video',
+			)
+		);
+
+		$request  = new \WP_REST_Request( 'POST', "/wpcom/v2/videopress/promote/{$victim_attachment}" );
+		$response = rest_get_server()->dispatch( $request );
+		$this->assertSame( 403, $response->get_status(), "An author must not promote another user's attachment." );
+
+		// The same connected author clears the permission check for their own
+		// attachment (the handler then reports the endpoint unavailable off-WPCOM).
+		$own_attachment = wp_insert_post(
+			array(
+				'post_type'   => 'attachment',
+				'post_status' => 'inherit',
+				'post_author' => $author_id,
+				'post_title'  => 'My video',
+			)
+		);
+		$request2       = new \WP_REST_Request( 'POST', "/wpcom/v2/videopress/promote/{$own_attachment}" );
+		$response2      = rest_get_server()->dispatch( $request2 );
+		$this->assertSame( 404, $response2->get_status(), 'The author should clear the permission check and reach the off-WPCOM handler.' );
+	}
+
+	/**
+	 * Invalid sources must be rejected before the host-specific handler runs.
+	 *
+	 * @dataProvider promotion_dispatch_sources
+	 * @param mixed  $source Request source, or null to omit it.
+	 * @param int    $status Expected response status.
+	 * @param string $code Expected error code.
+	 */
+	#[DataProvider( 'promotion_dispatch_sources' )]
+	public function test_promote_dispatch_validates_source_before_host_check( $source, $status, $code ) {
 		$user_id = $this->login_as( 'author' );
 		$this->mock_connection( $user_id );
 
-		$request  = new \WP_REST_Request( 'POST', '/wpcom/v2/videopress/promote/123' );
+		// Promote an attachment the author owns, so the per-object permission check
+		// passes and the handler is reached (it then reports unavailable off-WPCOM).
+		$attachment_id = wp_insert_post(
+			array(
+				'post_type'   => 'attachment',
+				'post_status' => 'inherit',
+				'post_author' => $user_id,
+				'post_title'  => 'My video',
+			)
+		);
+
+		$request = new \WP_REST_Request( 'POST', "/wpcom/v2/videopress/promote/{$attachment_id}" );
+		if ( null !== $source ) {
+			$request->set_param( 'source', $source );
+		}
 		$response = rest_get_server()->dispatch( $request );
 
-		$this->assertSame( 404, $response->get_status() );
-		$this->assertSame( 'videopress_promote_not_available', $response->get_data()['code'] );
+		$this->assertSame( $status, $response->get_status() );
+		$this->assertSame( $code, $response->get_data()['code'] );
+	}
+
+	/**
+	 * Promotion source requests accepted or rejected by the REST schema.
+	 *
+	 * @return array
+	 */
+	public static function promotion_dispatch_sources() {
+		return array(
+			'omitted'   => array( null, 404, 'videopress_promote_not_available' ),
+			'dashboard' => array( 'dashboard_promote', 404, 'videopress_promote_not_available' ),
+			'editor'    => array( 'block_editor', 404, 'videopress_promote_not_available' ),
+			'unknown'   => array( 'unknown', 400, 'rest_invalid_param' ),
+			'array'     => array( array( 'block_editor' ), 400, 'rest_invalid_param' ),
+		);
 	}
 
 	/**
@@ -444,11 +545,19 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	/**
 	 * Test that an attachment already on VideoPress reports success
 	 * idempotently without invoking the primitive.
+	 *
+	 * @dataProvider existing_promotion_timing
+	 * @param bool $created_while_waiting Whether the video appeared after the first read.
 	 */
-	public function test_promote_orchestration_is_idempotent_for_live_videos() {
+	#[DataProvider( 'existing_promotion_timing' )]
+	public function test_promote_orchestration_is_idempotent_for_live_videos( $created_while_waiting ) {
+		$actions_before        = did_action( 'jetpack_videopress_attachment_promoted' );
 		$endpoint              = $this->make_promote_double();
 		$endpoint->video_infos = array( (object) array( 'guid' => 'AbCd1234' ) );
-		$attachment_id         = $this->make_attachment();
+		if ( $created_while_waiting ) {
+			array_unshift( $endpoint->video_infos, false );
+		}
+		$attachment_id = $this->make_attachment();
 
 		$result = $endpoint->videopress_promote_attachment( $this->promote_request( $attachment_id ) );
 
@@ -462,6 +571,20 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 			$result->get_data()
 		);
 		$this->assertSame( array(), $endpoint->transcoded );
+		$this->assertSame( $actions_before, did_action( 'jetpack_videopress_attachment_promoted' ) );
+		$this->assertFalse( wp_cache_get( $endpoint->lock_key( get_current_blog_id(), $attachment_id ), 'video-info' ) );
+	}
+
+	/**
+	 * A competing promotion can finish before this request acquires the lock.
+	 *
+	 * @return array
+	 */
+	public static function existing_promotion_timing() {
+		return array(
+			'already present'        => array( false ),
+			'appeared while waiting' => array( true ),
+		);
 	}
 
 	/**
@@ -521,14 +644,36 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	/**
 	 * Test the fresh-promote happy path: the primitive runs once, the
 	 * verification read supplies the new guid, and the lock is released.
+	 *
+	 * @dataProvider promotion_sources
+	 * @param string|null $source Entry surface, or null when omitted.
 	 */
-	public function test_promote_orchestration_promotes_and_releases_the_lock() {
+	#[DataProvider( 'promotion_sources' )]
+	public function test_promote_orchestration_promotes_and_releases_the_lock( $source ) {
 		$endpoint              = $this->make_promote_double();
-		$endpoint->video_infos = array( false, (object) array( 'guid' => 'Ne3w1234' ) );
 		$attachment_id         = $this->make_attachment();
+		$info                  = (object) array(
+			'guid'    => 'Ne3w1234',
+			'blog_id' => get_current_blog_id(),
+			'post_id' => $attachment_id,
+		);
+		$endpoint->video_infos = array( false, false, $info );
 		$lock                  = $endpoint->lock_key( get_current_blog_id(), $attachment_id );
+		$request               = $this->promote_request( $attachment_id );
+		if ( null !== $source ) {
+			$request->set_param( 'source', $source );
+		}
+		$promotions = array();
+		$record     = static function ( ...$args ) use ( &$promotions ) {
+			$promotions[] = $args;
+		};
+		add_action( 'jetpack_videopress_attachment_promoted', $record, 10, 3 );
 
-		$result = $endpoint->videopress_promote_attachment( $this->promote_request( $attachment_id ) );
+		try {
+			$result = $endpoint->videopress_promote_attachment( $request );
+		} finally {
+			remove_action( 'jetpack_videopress_attachment_promoted', $record );
+		}
 
 		$this->assertInstanceOf( \WP_REST_Response::class, $result );
 		$this->assertSame(
@@ -540,6 +685,16 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 		);
 		$this->assertSame( array( $attachment_id ), $endpoint->transcoded );
 		$this->assertFalse( wp_cache_get( $lock, 'video-info' ), 'The promote lock should be released after success.' );
+		$this->assertSame( array( array( $info, get_current_blog_id(), $source ) ), $promotions );
+	}
+
+	/**
+	 * Known and omitted entry surfaces for successful promotions.
+	 *
+	 * @return array
+	 */
+	public static function promotion_sources() {
+		return array( array( null ), array( 'dashboard_promote' ), array( 'block_editor' ) );
 	}
 
 	/**
@@ -548,9 +703,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	 * releases the lock.
 	 */
 	public function test_promote_orchestration_reports_failure_and_releases_the_lock() {
-		$endpoint      = $this->make_promote_double();
-		$attachment_id = $this->make_attachment();
-		$lock          = $endpoint->lock_key( get_current_blog_id(), $attachment_id );
+		$actions_before = did_action( 'jetpack_videopress_attachment_promoted' );
+		$endpoint       = $this->make_promote_double();
+		$attachment_id  = $this->make_attachment();
+		$lock           = $endpoint->lock_key( get_current_blog_id(), $attachment_id );
 
 		$result = $endpoint->videopress_promote_attachment( $this->promote_request( $attachment_id ) );
 
@@ -558,6 +714,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 		$this->assertSame( 500, $result->get_error_data()['status'] );
 		$this->assertSame( array( $attachment_id ), $endpoint->transcoded );
 		$this->assertFalse( wp_cache_get( $lock, 'video-info' ), 'The promote lock should be released after failure.' );
+		$this->assertSame( $actions_before, did_action( 'jetpack_videopress_attachment_promoted' ) );
 	}
 
 	/**
@@ -710,5 +867,719 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 
 		$this->assertArrayHasKey( 'post_id', $args );
 		$this->assertSame( 'integer', $args['post_id']['type'] );
+	}
+
+	/**
+	 * An author must not be able to update the metadata of somebody else's video.
+	 *
+	 * The route used to require only the generic edit_posts capability, so any
+	 * contributor could target an arbitrary attachment id -- including flipping
+	 * a video's privacy_setting from private to public. Dispatching the real
+	 * route pins the per-object check: against the unfixed callback this
+	 * reaches the handler instead of being rejected.
+	 */
+	public function test_meta_dispatch_rejects_author_for_another_users_video() {
+		$user_id = $this->login_as( 'author' );
+		$this->mock_connection( $user_id );
+		$victim_attachment = $this->create_attachment_owned_by( $user_id + 1000 );
+
+		$response = $this->dispatch_meta_update( $victim_attachment );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'rest_forbidden', $response->get_data()['code'] );
+	}
+
+	/**
+	 * The owner of a video still clears the permission check.
+	 *
+	 * Guards the other direction: the per-object check must not stop people
+	 * editing their own videos. The update itself cannot complete under test
+	 * (request signing fails against the fixture blog token), so this asserts
+	 * only that the caller is not rejected.
+	 */
+	public function test_meta_dispatch_allows_owner_of_the_video() {
+		$user_id = $this->login_as( 'author' );
+		$this->mock_connection( $user_id );
+		$own_attachment = $this->create_attachment_owned_by( $user_id );
+
+		$response = $this->dispatch_meta_update( $own_attachment );
+		$this->assertNotSame(
+			403,
+			$response->get_status(),
+			'The owner must clear the permission check for their own video.'
+		);
+	}
+
+	/**
+	 * Data provider for test_meta_update_reports_unconfirmed_upstream_replies.
+	 *
+	 * @return array<string, array{int, string, string, int}>
+	 */
+	public static function provide_unconfirmed_upstream_replies() {
+		return array(
+			'HTML error page' => array( 503, '<html>Service Unavailable</html>', 'videopress_meta_update_failed', 502 ),
+			'false body'      => array( 200, 'false', 'videopress_meta_update_failed', 502 ),
+			'REST error'      => array( 400, '{"code":"invalid_guid","message":"Bad guid","data":{"status":400}}', 'invalid_guid', 400 ),
+			'bare status'     => array( 500, '{"code":"unknown_media","message":"Not found","data":404}', 'unknown_media', 404 ),
+		);
+	}
+
+	/**
+	 * An upstream reply that does not confirm the update must reach the dashboard as an error with a code.
+	 *
+	 * @param int    $upstream_status HTTP status WordPress.com answers with.
+	 * @param string $upstream_body   Body WordPress.com answers with.
+	 * @param string $code            Expected REST error code.
+	 * @param int    $status          Expected HTTP status.
+	 * @dataProvider provide_unconfirmed_upstream_replies
+	 */
+	#[DataProvider( 'provide_unconfirmed_upstream_replies' )]
+	public function test_meta_update_reports_unconfirmed_upstream_replies( $upstream_status, $upstream_body, $code, $status ) {
+		$user_id = $this->login_as( 'administrator' );
+		$this->mock_connection( $user_id );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$attachment_id = $this->create_attachment_owned_by( $user_id );
+		update_post_meta( $attachment_id, 'videopress_guid', 'aBcDeFgH' );
+
+		$reply = function () use ( $upstream_status, $upstream_body ) {
+			return array(
+				'headers'  => array(),
+				'body'     => $upstream_body,
+				'response' => array(
+					'code'    => $upstream_status,
+					'message' => '',
+				),
+				'cookies'  => array(),
+			);
+		};
+		add_filter( 'pre_http_request', $reply );
+		$response = $this->dispatch_meta_update( $attachment_id );
+		remove_filter( 'pre_http_request', $reply );
+		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+
+		$this->assertSame( $status, $response->get_status() );
+		$this->assertSame( $code, $response->get_data()['code'] );
+	}
+
+	/**
+	 * Data provider for test_meta_update_checks_the_guid_when_sent.
+	 *
+	 * @return array<string, array{?string, int}>
+	 */
+	public static function provide_meta_update_guids() {
+		return array(
+			'no guid'                  => array( null, 200 ),
+			'matching guid'            => array( 'aBcDeFgH', 200 ),
+			'another video guid'       => array( 'zYxWvU98', 400 ),
+			'same guid, other letters' => array( 'abcdefgh', 400 ),
+		);
+	}
+
+	/**
+	 * A guid sent with a meta update must be the attachment's own; an update without one still goes through.
+	 *
+	 * @param string|null $guid   Guid to send, or null to send none.
+	 * @param int         $status Expected HTTP status.
+	 * @dataProvider provide_meta_update_guids
+	 */
+	#[DataProvider( 'provide_meta_update_guids' )]
+	public function test_meta_update_checks_the_guid_when_sent( $guid, $status ) {
+		$user_id = $this->login_as( 'administrator' );
+		$this->mock_connection( $user_id );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$attachment_id = $this->create_videopress_attachment( 'aBcDeFgH', \VIDEOPRESS_PRIVACY::IS_PRIVATE, $user_id );
+
+		$sent   = false;
+		$reply  = function () use ( &$sent ) {
+			$sent = true;
+			return array(
+				'headers'  => array(),
+				'body'     => 'true',
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+				'cookies'  => array(),
+			);
+		};
+		$params = array(
+			'id'              => $attachment_id,
+			'privacy_setting' => \VIDEOPRESS_PRIVACY::IS_PUBLIC,
+		);
+		if ( null !== $guid ) {
+			$params['guid'] = $guid;
+		}
+		$request = new \WP_REST_Request( 'POST', self::ROUTE_META );
+		$request->set_header( 'content-type', 'application/json' );
+		$request->set_body( wp_json_encode( $params, JSON_UNESCAPED_SLASHES ) );
+
+		add_filter( 'pre_http_request', $reply );
+		$response = rest_get_server()->dispatch( $request );
+		remove_filter( 'pre_http_request', $reply );
+		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+
+		$this->assertSame( $status, $response->get_status() );
+		$this->assertSame( 200 === $status, $sent, 'Only an accepted update may reach WordPress.com.' );
+	}
+
+	/**
+	 * The poster read must stay closed to logged-out visitors.
+	 *
+	 * Per-video authorization alone does not close this route to anonymous
+	 * callers: is_current_user_authed_for_video() has no logged-out bail and
+	 * returns true for an effectively public video, which would leave the
+	 * handler's outbound WordPress.com requests reachable unauthenticated.
+	 * Anonymous access was not possible before the per-video check was
+	 * introduced, and must not become possible because of it.
+	 */
+	public function test_poster_read_rejects_anonymous_request() {
+		$guid = 'pUbLiC01';
+		wp_set_current_user( 0 );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PUBLIC );
+
+		$response = rest_get_server()->dispatch(
+			new \WP_REST_Request( 'GET', '/wpcom/v2/videopress/' . $guid . '/poster' )
+		);
+
+		$this->assertSame( 401, $response->get_status() );
+	}
+
+	/**
+	 * A subscriber must not be able to read the poster of a private video.
+	 *
+	 * The route used to require only `read`, so any logged-in user could read
+	 * the poster -- and, via the at_time parameter, scrape arbitrary frames --
+	 * of any video on the site by guid.
+	 */
+	public function test_poster_read_rejects_subscriber_for_private_video() {
+		$guid = 'pRiVaTe3';
+		$this->login_as( 'subscriber' );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PRIVATE );
+
+		$response = rest_get_server()->dispatch(
+			new \WP_REST_Request( 'GET', '/wpcom/v2/videopress/' . $guid . '/poster' )
+		);
+
+		$this->assertSame( 403, $response->get_status() );
+	}
+
+	/**
+	 * A user who can edit the site's videos still clears the poster read check.
+	 *
+	 * The outbound request cannot complete under test, so this asserts only
+	 * that the caller is not rejected by the permission callback.
+	 */
+	public function test_poster_read_allows_user_who_can_edit_videos() {
+		$guid    = 'pRiVaTe4';
+		$user_id = $this->login_as( 'administrator' );
+		$this->mock_connection( $user_id );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PRIVATE );
+
+		$response = rest_get_server()->dispatch(
+			new \WP_REST_Request( 'GET', '/wpcom/v2/videopress/' . $guid . '/poster' )
+		);
+
+		$this->assertNotSame( 401, $response->get_status() );
+		$this->assertNotSame( 403, $response->get_status() );
+	}
+
+	/**
+	 * An author must not be able to overwrite the poster of another user's video.
+	 *
+	 * The route used to require only the site-wide upload_files capability,
+	 * which every author has, so any author could target any guid.
+	 */
+	public function test_poster_write_rejects_author_for_another_users_video() {
+		$guid    = 'pOsTeR01';
+		$user_id = $this->login_as( 'author' );
+		$this->mock_connection( $user_id );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PUBLIC, $user_id + 1000 );
+
+		$response = rest_get_server()->dispatch(
+			new \WP_REST_Request( 'POST', '/wpcom/v2/videopress/' . $guid . '/poster' )
+		);
+
+		$this->assertSame( 403, $response->get_status() );
+	}
+
+	/**
+	 * The owner of a video still clears the poster write check.
+	 */
+	public function test_poster_write_allows_owner_of_the_video() {
+		$guid    = 'pOsTeR02';
+		$user_id = $this->login_as( 'administrator' );
+		$this->mock_connection( $user_id );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PUBLIC, $user_id );
+
+		$response = rest_get_server()->dispatch(
+			new \WP_REST_Request( 'POST', '/wpcom/v2/videopress/' . $guid . '/poster' )
+		);
+
+		$this->assertNotSame(
+			403,
+			$response->get_status(),
+			'The owner must clear the permission check for their own video.'
+		);
+	}
+
+	/**
+	 * An unresolved attachment has a distinct error without allowing a poster write.
+	 *
+	 * @dataProvider unresolved_poster_attachments
+	 * @param string $role The caller's role.
+	 * @param string $state The local attachment state.
+	 */
+	#[DataProvider( 'unresolved_poster_attachments' )]
+	public function test_poster_write_reports_unresolved_attachment( $role, $state ) {
+		$guid    = 'mIsSiNg1';
+		$user_id = $this->login_as( $role );
+		$this->mock_connection( $user_id );
+
+		if ( 'missing' !== $state ) {
+			$attachment_id = $this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PUBLIC, $user_id );
+			if ( 'trash' === $state ) {
+				wp_update_post(
+					array(
+						'ID'          => $attachment_id,
+						'post_status' => 'trash',
+					)
+				);
+			} else {
+				wp_delete_attachment( $attachment_id, true );
+			}
+		}
+		delete_transient( 'videopress_get_post_id_by_guid_' . $guid );
+		wp_cache_delete( 'get_post_by_guid_' . $guid, 'videopress' );
+
+		add_filter(
+			'pre_http_request',
+			function () {
+				$this->fail( 'An unresolved attachment must not trigger an upstream poster request.' );
+			}
+		);
+
+		$response = rest_get_server()->dispatch(
+			new \WP_REST_Request( 'POST', '/wpcom/v2/videopress/' . $guid . '/poster' )
+		);
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'videopress_attachment_not_found', $response->get_data()['code'] );
+		$this->assertStringContainsString( 'Media Library', $response->get_data()['message'] );
+	}
+
+	/**
+	 * Unresolved attachment cases for poster updates.
+	 *
+	 * @return array
+	 */
+	public static function unresolved_poster_attachments() {
+		return array(
+			'author, missing' => array( 'author', 'missing' ),
+			'admin, missing'  => array( 'administrator', 'missing' ),
+			'admin, trashed'  => array( 'administrator', 'trash' ),
+			'admin, deleted'  => array( 'administrator', 'deleted' ),
+		);
+	}
+
+	/**
+	 * An attachment author without upload rights still receives the generic denial.
+	 */
+	public function test_poster_write_requires_upload_capability() {
+		$guid    = 'nOuPlOaD';
+		$user_id = $this->login_as( 'contributor' );
+		$this->mock_connection( $user_id );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PUBLIC, $user_id );
+
+		$response = rest_get_server()->dispatch(
+			new \WP_REST_Request( 'POST', '/wpcom/v2/videopress/' . $guid . '/poster' )
+		);
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'rest_forbidden', $response->get_data()['code'] );
+	}
+
+	/**
+	 * A disconnected caller is denied before resolving the attachment.
+	 */
+	public function test_poster_write_requires_connection_before_resolving_attachment() {
+		$this->login_as( 'administrator' );
+
+		$response = rest_get_server()->dispatch(
+			new \WP_REST_Request( 'POST', '/wpcom/v2/videopress/mIsSiNg2/poster' )
+		);
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'rest_forbidden', $response->get_data()['code'] );
+	}
+
+	/**
+	 * Create an attachment owned by the given user.
+	 *
+	 * @param int $author_id The owning user id.
+	 * @return int The attachment post id.
+	 */
+	private function create_attachment_owned_by( $author_id ) {
+		return (int) wp_insert_post(
+			array(
+				'post_type'      => 'attachment',
+				'post_status'    => 'inherit',
+				'post_mime_type' => 'video/videopress',
+				'post_author'    => $author_id,
+				'post_title'     => 'Video ' . $author_id,
+			)
+		);
+	}
+
+	/**
+	 * Dispatch a metadata update for the given attachment id.
+	 *
+	 * The id travels in the JSON body, matching videopress_block_update_meta().
+	 *
+	 * @param int $attachment_id The attachment to target.
+	 * @return \WP_REST_Response
+	 */
+	private function dispatch_meta_update( $attachment_id ) {
+		$request = new \WP_REST_Request( 'POST', self::ROUTE_META );
+		$request->set_header( 'content-type', 'application/json' );
+		$request->set_body( wp_json_encode( array( 'id' => $attachment_id ), JSON_UNESCAPED_SLASHES ) );
+
+		return rest_get_server()->dispatch( $request );
+	}
+
+	/**
+	 * A subscriber must not receive a playback token for a private video.
+	 *
+	 * The route's permission callback only requires `read`, which every logged-in
+	 * user has, so the per-video authorization in the handler is the only thing
+	 * between an arbitrary subscriber and a token for an arbitrary guid. This
+	 * dispatches the real route so the whole chain stays covered; without the
+	 * authorization check it returns 200 and a playback_token.
+	 */
+	public function test_playback_jwt_dispatch_rejects_subscriber_for_private_video() {
+		$guid    = 'pRiVaTe1';
+		$user_id = $this->login_as( 'subscriber' );
+		$this->mock_connection( $user_id );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PRIVATE, $user_id );
+
+		$request  = new \WP_REST_Request( 'POST', '/wpcom/v2/videopress/playback-jwt/' . $guid );
+		$response = rest_get_server()->dispatch( $request );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'unauthorized', $response->get_data()['code'] );
+		$this->assertArrayNotHasKey(
+			'playback_token',
+			$response->get_data(),
+			'An unauthorized caller must not be handed a playback token.'
+		);
+	}
+
+	/**
+	 * A user who can edit the site's videos still clears the authorization check.
+	 *
+	 * Guards the other direction: the check must not lock out the VideoPress
+	 * dashboard, whose preview player is the only in-tree caller of this route.
+	 * The token itself cannot be minted under test (the blog token is a
+	 * fixture, so request signing fails), so this asserts only that the caller
+	 * reaches the token-issuing path rather than being rejected.
+	 */
+	public function test_playback_jwt_dispatch_allows_user_who_can_edit_videos() {
+		$guid    = 'pRiVaTe2';
+		$user_id = $this->login_as( 'administrator' );
+		$this->mock_connection( $user_id );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PRIVATE, $user_id );
+
+		$request  = new \WP_REST_Request( 'POST', '/wpcom/v2/videopress/playback-jwt/' . $guid );
+		$response = rest_get_server()->dispatch( $request );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertArrayHasKey( 'playback_token', $response->get_data() );
+	}
+
+	/**
+	 * Provide unpublished embedding contexts and caller-selected subscription plans.
+	 *
+	 * @return array[] Test cases.
+	 */
+	public static function unpublished_playback_context_provider(): array {
+		return array(
+			'draft'                  => array( 'draft', 0 ),
+			'pending'                => array( 'pending', 0 ),
+			'draft with a plan ID'   => array( 'draft', 123 ),
+			'pending with a plan ID' => array( 'pending', 123 ),
+		);
+	}
+
+	/**
+	 * @param string $post_status          The embedding post's status.
+	 * @param int    $subscription_plan_id The caller-selected subscription plan.
+	 * @dataProvider unpublished_playback_context_provider
+	 */
+	#[DataProvider( 'unpublished_playback_context_provider' )]
+	public function test_playback_jwt_dispatch_rejects_unpublished_embed( $post_status, $subscription_plan_id ) {
+		$guid     = 'dRaFt001';
+		$owner_id = $this->login_as( 'administrator' );
+		$this->mock_connection( $owner_id );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PRIVATE, $owner_id );
+		$user_id = $this->login_as( 'contributor' );
+		$post_id = $this->create_playback_embedding_post( $guid, $user_id, $post_status );
+
+		$this->assertTrue( current_user_can( 'read_post', $post_id ) );
+		$this->assertTrue( current_user_can( 'edit_post', $post_id ) );
+		$this->assertFalse( current_user_can( 'upload_files' ) );
+		$this->assertSame( array( $guid ), Access_Control::build_and_cache_post_guids( $post_id ) );
+
+		list( $response, $request_count ) = $this->dispatch_playback_jwt_with_mocked_token( $guid, $post_id, $subscription_plan_id );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'unauthorized', $response->get_data()['code'] );
+		$this->assertArrayNotHasKey( 'playback_token', $response->get_data() );
+		$this->assertSame( 0, $request_count, 'Denied playback must not request a token from WordPress.com.' );
+	}
+
+	public function test_playback_jwt_dispatch_allows_published_embed() {
+		$guid     = 'pUbLiS01';
+		$owner_id = $this->login_as( 'administrator' );
+		$this->mock_connection( $owner_id );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PRIVATE, $owner_id );
+		$post_id = $this->create_playback_embedding_post( $guid, $owner_id, 'publish' );
+		$this->login_as( 'subscriber' );
+
+		list( $response, $request_count ) = $this->dispatch_playback_jwt_with_mocked_token( $guid, $post_id );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'playback-token-fixture', $response->get_data()['playback_token'] );
+		$this->assertSame( 1, $request_count );
+	}
+
+	public function test_playback_jwt_dispatch_allows_uploader_draft_preview() {
+		$guid    = 'pReViE01';
+		$user_id = $this->login_as( 'author' );
+		$this->mock_connection( $user_id );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PRIVATE, $user_id );
+		$post_id = $this->create_playback_embedding_post( $guid, $user_id, 'draft' );
+
+		list( $response, $request_count ) = $this->dispatch_playback_jwt_with_mocked_token( $guid, $post_id );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'playback-token-fixture', $response->get_data()['playback_token'] );
+		$this->assertSame( 1, $request_count );
+	}
+
+	/**
+	 * Create a post containing the requested video block.
+	 *
+	 * @param string $guid        The video guid to embed.
+	 * @param int    $author_id   The post's author.
+	 * @param string $post_status The post's status.
+	 * @return int The post id.
+	 */
+	private function create_playback_embedding_post( $guid, $author_id, $post_status ) {
+		kses_remove_filters();
+
+		return (int) wp_insert_post(
+			array(
+				'post_title'   => 'Video embedding fixture',
+				'post_author'  => $author_id,
+				'post_status'  => $post_status,
+				'post_content' => '<!-- wp:videopress/video {"guid":"' . $guid . '"} /-->',
+			)
+		);
+	}
+
+	/**
+	 * Dispatch playback with a mocked token response and count outbound requests.
+	 *
+	 * @param string $guid                 The requested video guid.
+	 * @param int    $post_id              The embedding post id.
+	 * @param int    $subscription_plan_id The caller-selected subscription plan.
+	 * @return array The REST response and token request count.
+	 */
+	private function dispatch_playback_jwt_with_mocked_token( $guid, $post_id, $subscription_plan_id = 0 ) {
+		$request_count = 0;
+		$mock_token    = static function () use ( &$request_count ) {
+			++$request_count;
+			return array(
+				'headers'  => array(),
+				'body'     => wp_json_encode( array( 'metadata_token' => 'playback-token-fixture' ), JSON_UNESCAPED_SLASHES ),
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+			);
+		};
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		add_filter( 'pre_http_request', $mock_token );
+		try {
+			$request = new \WP_REST_Request( 'POST', '/wpcom/v2/videopress/playback-jwt/' . $guid );
+			$request->set_param( 'post_id', $post_id );
+			$request->set_param( 'subscription_plan_id', $subscription_plan_id );
+			$response = rest_get_server()->dispatch( $request );
+			return array( $response, $request_count );
+		} finally {
+			remove_filter( 'pre_http_request', $mock_token );
+			Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+		}
+	}
+
+	/**
+	 * Create a VideoPress attachment with a given privacy setting.
+	 *
+	 * @param string   $guid            The VideoPress guid to associate.
+	 * @param int      $privacy_setting The privacy setting constant to seed.
+	 * @param int|null $author_id       Optional owning user id.
+	 * @return int The attachment post id.
+	 */
+	private function create_videopress_attachment( $guid, $privacy_setting, $author_id = null ) {
+		$attachment_id = (int) wp_insert_post(
+			array(
+				'post_title'     => $guid,
+				'post_status'    => 'inherit',
+				'post_type'      => 'attachment',
+				'post_mime_type' => 'video/videopress',
+				'post_author'    => (int) $author_id,
+			)
+		);
+		update_post_meta( $attachment_id, 'videopress_guid', $guid );
+		wp_update_attachment_metadata(
+			$attachment_id,
+			array(
+				'videopress' => array(
+					'privacy_setting' => $privacy_setting,
+				),
+			)
+		);
+
+		// WorDBless does not fully emulate WP_Query meta_query; seed the guid->id cache that
+		// videopress_get_post_id_by_guid() consults before querying.
+		set_transient( 'videopress_get_post_id_by_guid_' . $guid, $attachment_id, HOUR_IN_SECONDS );
+		wp_cache_delete( 'get_post_by_guid_' . $guid, 'videopress' );
+
+		return $attachment_id;
+	}
+
+	/**
+	 * Send a meta update for a local VideoPress attachment and return the body sent to WordPress.com.
+	 *
+	 * @param array $params Meta params, without the attachment id.
+	 * @return array The decoded request body.
+	 */
+	private function send_meta_update( array $params ) {
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		\Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
+		\Jetpack_Options::update_option( 'id', 1234 );
+
+		$post_id = wp_insert_attachment(
+			array(
+				'post_title'     => 'Share test',
+				'post_mime_type' => 'video/videopress',
+			)
+		);
+		update_post_meta( $post_id, 'videopress_guid', 'abcDEF12' );
+		wp_update_attachment_metadata( $post_id, array( 'videopress' => array( 'display_embed' => true ) ) );
+		$this->meta_post_id = $post_id;
+
+		$sent    = null;
+		$capture = function ( $preempt, $args ) use ( &$sent ) {
+			$sent = json_decode( $args['body'], true );
+			return array(
+				'headers'  => array(),
+				'body'     => 'true',
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+			);
+		};
+		add_filter( 'pre_http_request', $capture, 10, 2 );
+
+		$request = new \WP_REST_Request( 'POST', self::ROUTE_META );
+		$request->set_header( 'content-type', 'application/json' );
+		$request->set_body( wp_json_encode( array_merge( array( 'id' => $post_id ), $params ), JSON_UNESCAPED_SLASHES ) );
+		( new WPCOM_REST_API_V2_Endpoint_VideoPress() )->videopress_block_update_meta( $request );
+
+		remove_filter( 'pre_http_request', $capture, 10 );
+		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+		$this->assertIsArray( $sent, 'The meta update was not sent to WordPress.com.' );
+		return (array) $sent;
+	}
+
+	/**
+	 * A rating saves on the site even when the video's metadata has none yet.
+	 */
+	public function test_update_meta_saves_a_rating_the_metadata_lacks() {
+		$this->send_meta_update( array( 'rating' => 'PG-13' ) );
+
+		$this->assertSame( 'PG-13', wp_get_attachment_metadata( $this->meta_post_id )['videopress']['rating'] );
+		$this->assertSame( 'PG-13', get_post_meta( $this->meta_post_id, 'videopress_rating', true ) );
+	}
+
+	/**
+	 * Test that a video can't turn sharing on while the site setting hides the share menu.
+	 */
+	public function test_update_meta_drops_share_on_while_site_disables_sharing() {
+		update_option( 'videopress_share_menu_disabled', true );
+
+		$sent = $this->send_meta_update(
+			array(
+				'display_embed' => true,
+				'title'         => 'Renamed',
+			)
+		);
+
+		$this->assertArrayNotHasKey( 'display_embed', $sent );
+		$this->assertSame( 'Renamed', $sent['title'] );
+		delete_option( 'videopress_share_menu_disabled' );
+	}
+
+	/**
+	 * Test that a video can still turn sharing off while the site setting hides the share menu.
+	 */
+	public function test_update_meta_keeps_share_off_while_site_disables_sharing() {
+		update_option( 'videopress_share_menu_disabled', true );
+
+		$sent = $this->send_meta_update( array( 'display_embed' => false ) );
+
+		$this->assertFalse( $sent['display_embed'] );
+		delete_option( 'videopress_share_menu_disabled' );
+	}
+
+	/**
+	 * Test that each video controls its own sharing while the site allows it.
+	 */
+	public function test_update_meta_sends_share_on_while_site_allows_sharing() {
+		delete_option( 'videopress_share_menu_disabled' );
+
+		$sent = $this->send_meta_update( array( 'display_embed' => true ) );
+
+		$this->assertTrue( $sent['display_embed'] );
+	}
+
+	/**
+	 * Test that a video can't allow downloads while the site setting turns them off.
+	 */
+	public function test_update_meta_drops_allow_download_on_while_site_disables_downloads() {
+		update_option( 'videopress_download_disabled', true );
+
+		$sent = $this->send_meta_update(
+			array(
+				'allow_download' => true,
+				'title'          => 'Renamed',
+			)
+		);
+
+		$this->assertArrayNotHasKey( 'allow_download', $sent );
+		$this->assertSame( 'Renamed', $sent['title'] );
+		delete_option( 'videopress_download_disabled' );
+	}
+
+	/**
+	 * Test that each video controls its own downloads while the site allows them.
+	 */
+	public function test_update_meta_sends_allow_download_on_while_site_allows_downloads() {
+		delete_option( 'videopress_download_disabled' );
+
+		$sent = $this->send_meta_update( array( 'allow_download' => true ) );
+
+		$this->assertTrue( $sent['allow_download'] );
 	}
 }

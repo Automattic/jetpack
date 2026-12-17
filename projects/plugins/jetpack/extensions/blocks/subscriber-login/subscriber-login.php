@@ -30,8 +30,12 @@ require_once __DIR__ . '/class-jetpack-subscription-site.php';
  * registration if we need to.
  */
 function register_block() {
+	if ( ! Jetpack::is_module_active( 'subscriptions' ) ) {
+		Jetpack_Gutenberg::set_extension_unavailable( 'subscriber-login', 'missing_module', array( 'module' => 'subscriptions' ) );
+		return;
+	}
+
 	if (
-		! Jetpack::is_module_active( 'subscriptions' ) ||
 		! class_exists( 'Jetpack_Memberships' ) ||
 		! class_exists( 'Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service' )
 	) {
@@ -52,8 +56,8 @@ function register_block() {
 		}
 	);
 
-	// If called via REST API, we need to register later in the lifecycle
-	if ( ( new Host() )->is_wpcom_platform() && ! Request::is_frontend() ) {
+	// The WordPress.com Simple JSON API loads the theme late and replays `init` as `restapi_theme_init`.
+	if ( ( new Host() )->is_wpcom_simple() && ! Request::is_frontend() ) {
 		add_action(
 			'restapi_theme_init',
 			function () {
@@ -113,12 +117,15 @@ function get_subscriber_login_url( $redirect ) {
 }
 
 /**
- * Determines whether the current visitor is a logged in user or a subscriber.
+ * Determines whether the visitor has a subscriber session for the login UI.
+ *
+ * WordPress sessions count on Simple; other hosts require the subscriber cookie.
+ * Content access validates the token separately.
  *
  * @return bool
  */
 function is_subscriber_logged_in() {
-	return is_user_logged_in() || Abstract_Token_Subscription_Service::has_token_from_cookie();
+	return ( ( new Host() )->is_wpcom_simple() && is_user_logged_in() ) || Abstract_Token_Subscription_Service::has_token_from_cookie();
 }
 
 /**

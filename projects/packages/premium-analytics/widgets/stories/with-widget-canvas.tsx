@@ -1,20 +1,40 @@
+import { useElementSize } from '@jetpack-premium-analytics/widgets-toolkit';
 import { useLayoutEffect, useRef } from 'react';
-import type { Decorator } from '@storybook/react';
+import { within } from 'storybook/test';
+import type { Decorator, StoryContext } from '@storybook/react';
 import type { ReactNode } from 'react';
 
-// Frame the widget root the way the dashboard host cell does at runtime, so the
-// loading / error / empty states render correctly in the close-up card:
-// - `position: relative` gives the absolute `WidgetLoadingOverlay` a frame to
-//   fill instead of escaping to the Storybook page and centering off-card.
-// - `justify-content: safe center` vertically centers a state shorter than the
-//   frame (the `height: 100%` error/empty boxes otherwise cling to the top);
-//   `safe` falls back to top alignment when content is taller, so a full
-//   leaderboard is never clipped at the top.
-//
-// The styles are applied to the widget's own root (the element WidgetRoot marks
-// with `container-name: widget`) rather than via a CSS descendant selector,
-// because Storybook inserts a `display: contents` wrapper of varying depth
-// between the card and the widget that makes positional selectors unreliable.
+// `@automattic/number-formatters` takes the WP user locale from `wp.date`, which Storybook does not
+// define, so without this each reader's own browser locale formats the numbers and the currency.
+if ( typeof window !== 'undefined' && ! window.wp?.date?.getSettings ) {
+	window.wp = {
+		...window.wp,
+		date: { ...window.wp?.date, getSettings: () => ( { l10n: { locale: 'en_US' } } ) },
+	};
+}
+
+const WIDGET_CANVAS_TEST_ID = 'widget-canvas';
+
+// The card's own inset in pixels: a widget gets the card minus this on each side.
+const CANVAS_PADDING = 16;
+const CANVAS_BORDER = 1;
+const CANVAS_INSET = CANVAS_PADDING + CANVAS_BORDER;
+
+// Boxes a widget is handed in the size matrix, as [ inline, block ] pixels. The
+// short row is the body of the dashboard's smallest cell, one row at the small
+// row height.
+const MATRIX_SIZES = [
+	[ 320, 110 ],
+	[ 520, 110 ],
+	[ 760, 110 ],
+	[ 320, 400 ],
+	[ 520, 400 ],
+	[ 760, 400 ],
+] as const;
+
+// Frames the widget root like the dashboard host cell: `safe center` vertically
+// centers short states without clipping a taller one. Applied to the widget's own
+// root, not a CSS descendant selector, since Storybook's wrapper depth varies.
 function frameWidgetRoot( host: HTMLElement | null ) {
 	if ( ! host ) {
 		return;
@@ -31,10 +51,22 @@ function frameWidgetRoot( host: HTMLElement | null ) {
 	widgetRoot.style.justifyContent = 'safe center';
 }
 
-// A white, widget-sized card that frames a story the way the dashboard host frames a
-// widget in product, so each state (ready / loading / error / empty) reads as a real
-// dashboard widget rather than a bare fragment on the Storybook canvas.
-export function WidgetCanvas( { children }: { children: ReactNode } ) {
+// A white, widget-sized card that frames a story like the dashboard host frames a
+// widget in product, so every state reads as a real widget, not a bare fragment.
+export function WidgetCanvas( {
+	children,
+	width = '380px',
+	height = '440px',
+	resizable = false,
+}: {
+	children: ReactNode;
+	/** Card width. Defaults to a one-column dashboard cell. */
+	width?: string;
+	/** Card height. */
+	height?: string;
+	/** Lets the reader resize the card by its corner. */
+	resizable?: boolean;
+} ) {
 	const hostRef = useRef< HTMLDivElement >( null );
 	useLayoutEffect( () => {
 		frameWidgetRoot( hostRef.current );
@@ -42,16 +74,18 @@ export function WidgetCanvas( { children }: { children: ReactNode } ) {
 	return (
 		<div
 			ref={ hostRef }
+			data-testid={ WIDGET_CANVAS_TEST_ID }
 			style={ {
-				width: '380px',
-				height: '440px',
+				width,
+				height,
 				margin: '0 auto',
-				padding: '16px',
+				padding: `${ CANVAS_PADDING }px`,
 				boxSizing: 'border-box',
 				background: '#fff',
-				border: '1px solid #e0e0e0',
+				border: `${ CANVAS_BORDER }px solid #e0e0e0`,
 				borderRadius: '8px',
 				overflow: 'hidden',
+				...( resizable && { resize: 'both', minWidth: '160px', minHeight: '100px' } ),
 			} }
 		>
 			{ children }
@@ -59,9 +93,109 @@ export function WidgetCanvas( { children }: { children: ReactNode } ) {
 	);
 }
 
-// Decorator form of WidgetCanvas for the close-up widget stories.
-export const withWidgetCanvas: Decorator = Story => (
-	<WidgetCanvas>
+// A WidgetCanvas captioned with the box the widget inside it gets, measured so
+// the caption follows the card while the reader resizes it.
+function SizedWidgetCanvas( {
+	children,
+	width,
+	height,
+	resizable,
+}: {
+	children: ReactNode;
+	width?: string;
+	height?: string;
+	resizable?: boolean;
+} ) {
+	const [ cardRef, card ] = useElementSize< HTMLDivElement >();
+	const inlineSize = Math.max( 0, card.width - CANVAS_INSET * 2 );
+	const blockSize = Math.max( 0, card.height - CANVAS_INSET * 2 );
+
+	return (
+		<figure style={ { margin: 0 } }>
+			<figcaption
+				style={ { marginBlockEnd: '8px', font: '12px/1.5 monospace', textAlign: 'center' } }
+			>
+				{ `${ inlineSize } × ${ blockSize } px` }
+			</figcaption>
+			<div ref={ cardRef } style={ { inlineSize: 'fit-content', marginInline: 'auto' } }>
+				<WidgetCanvas width={ width } height={ height } resizable={ resizable }>
+					{ children }
+				</WidgetCanvas>
+			</div>
+		</figure>
+	);
+}
+
+// Frames a story the way the toolbar's "Widget sizes" mode asks: once in the
+// usual card, once per box of the size matrix, or in a card the reader resizes.
+export function WidgetSizesCanvas( {
+	children,
+	mode,
+	width,
+}: {
+	children: ReactNode;
+	/** The `widgetSizes` global; any other value frames the story once. */
+	mode?: unknown;
+	/** Card width outside the size matrix. */
+	width?: string;
+} ) {
+	if ( mode === 'matrix' ) {
+		return (
+			<div style={ { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '24px' } }>
+				{ MATRIX_SIZES.map( ( [ inlineSize, blockSize ] ) => (
+					<SizedWidgetCanvas
+						key={ `${ inlineSize }x${ blockSize }` }
+						width={ `${ inlineSize + CANVAS_INSET * 2 }px` }
+						height={ `${ blockSize + CANVAS_INSET * 2 }px` }
+					>
+						{ children }
+					</SizedWidgetCanvas>
+				) ) }
+			</div>
+		);
+	}
+
+	if ( mode === 'resizable' ) {
+		return (
+			<SizedWidgetCanvas width={ width } resizable>
+				{ children }
+			</SizedWidgetCanvas>
+		);
+	}
+
+	return <WidgetCanvas width={ width }>{ children }</WidgetCanvas>;
+}
+
+// The mode applies to a story viewed on its own, where the toolbar offers it. A
+// Docs page renders every story of a widget at once and keeps the usual card.
+export function getWidgetSizesMode( {
+	globals,
+	viewMode,
+}: Pick< StoryContext, 'globals' | 'viewMode' > ) {
+	return viewMode === 'story' ? globals.widgetSizes : undefined;
+}
+
+// Decorator form of WidgetSizesCanvas for the close-up widget stories.
+export const withWidgetCanvas: Decorator = ( Story, context ) => (
+	<WidgetSizesCanvas mode={ getWidgetSizesMode( context ) }>
 		<Story />
-	</WidgetCanvas>
+	</WidgetSizesCanvas>
 );
+
+// The scope a `play` assertion needs: the size matrix mounts the story in every box at once, so the
+// whole canvas matches once per box. Take the largest, since the shortest boxes drop content on
+// purpose, a leaderboard's rows included.
+export function withinWidgetCanvas( canvasElement: HTMLElement ) {
+	const canvas = within( canvasElement );
+	const cards = canvas.queryAllByTestId( WIDGET_CANVAS_TEST_ID );
+	const largest = cards.reduce< HTMLElement | undefined >(
+		( largestSoFar, card ) =>
+			! largestSoFar ||
+			card.clientWidth * card.clientHeight > largestSoFar.clientWidth * largestSoFar.clientHeight
+				? card
+				: largestSoFar,
+		undefined
+	);
+
+	return largest ? within( largest ) : canvas;
+}

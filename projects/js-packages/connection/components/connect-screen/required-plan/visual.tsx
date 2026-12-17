@@ -1,13 +1,13 @@
 import { PricingCard, TermsOfService } from '@automattic/jetpack-components';
-import { Spinner } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Button, Stack } from '@wordpress/ui';
+import { Button, Spinner, Stack } from '@wordpress/ui';
 import clsx from 'clsx';
 import debugFactory from 'debug';
 import ConnectScreenAction from '../action';
 import ConnectScreenLayout from '../layout';
 import type { Props as ConnectScreenRequiredPlanProps } from './types';
+import type { RegistrationErrorDisplay } from '../../../helpers/get-connect-screen-error-message';
 import type { MouseEventHandler } from 'react';
 import './style.scss';
 
@@ -20,6 +20,7 @@ type SharedProps = Pick<
 	| 'children'
 	| 'priceBefore'
 	| 'priceAfter'
+	| 'priceDetails'
 	| 'pricingIcon'
 	| 'pricingTitle'
 	| 'pricingCurrencyCode'
@@ -35,6 +36,8 @@ type OwnProps = {
 	displayButtonError?: boolean;
 	// The connection error code
 	errorCode?: string;
+	// What to show for the registration error, from getRegistrationErrorDisplay()
+	errorDisplay?: RegistrationErrorDisplay;
 	// Whether the button loading state is active or not
 	buttonIsLoading?: boolean;
 	// Whether the site is in offline mode
@@ -56,6 +59,7 @@ function ConnectScreenRequiredPlanVisual( props: Props ) {
 		children,
 		priceBefore,
 		priceAfter,
+		priceDetails,
 		pricingIcon,
 		pricingTitle,
 		pricingCurrencyCode = 'USD',
@@ -63,6 +67,7 @@ function ConnectScreenRequiredPlanVisual( props: Props ) {
 		handleButtonClick = () => {},
 		displayButtonError = false,
 		errorCode,
+		errorDisplay,
 		buttonIsLoading = false,
 		logo,
 		isOfflineMode,
@@ -71,6 +76,7 @@ function ConnectScreenRequiredPlanVisual( props: Props ) {
 
 	debug( 'props are %o', props );
 
+	const loginLabel = __( 'Log in to get started', 'jetpack-connection-js' );
 	const withSubscription = createInterpolateElement(
 		__( 'Already have a subscription? <connectButton/>', 'jetpack-connection-js' ),
 		{
@@ -81,8 +87,9 @@ function ConnectScreenRequiredPlanVisual( props: Props ) {
 					onClick={ handleButtonClick }
 					disabled={ buttonIsLoading }
 					aria-busy={ buttonIsLoading }
+					aria-label={ buttonIsLoading ? loginLabel : undefined }
 				>
-					{ buttonIsLoading ? <Spinner /> : __( 'Log in to get started', 'jetpack-connection-js' ) }
+					{ buttonIsLoading ? <Spinner /> : loginLabel }
 				</Button>
 			),
 		}
@@ -109,6 +116,7 @@ function ConnectScreenRequiredPlanVisual( props: Props ) {
 						priceBefore={ priceBefore }
 						currencyCode={ pricingCurrencyCode }
 						priceAfter={ priceAfter }
+						priceDetails={ priceDetails }
 					>
 						<TermsOfService agreeButtonLabel={ buttonLabel } />
 						<ConnectScreenAction
@@ -117,6 +125,7 @@ function ConnectScreenRequiredPlanVisual( props: Props ) {
 							buttonIsLoading={ buttonIsLoading }
 							displayButtonError={ displayButtonError }
 							errorCode={ errorCode }
+							errorDisplay={ errorDisplay }
 							isOfflineMode={ isOfflineMode }
 						/>
 					</PricingCard>

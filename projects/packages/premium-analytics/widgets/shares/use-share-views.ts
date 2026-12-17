@@ -12,21 +12,10 @@ export interface ShareView {
 	 * Service slug (e.g. `facebook`), taken from the `shares_<service>` key.
 	 */
 	service: string;
-	/**
-	 * Human-readable network name.
-	 */
+	/** Human-readable network name. */
 	label: string;
-	/**
-	 * Number of times content was shared to this network.
-	 */
+	/** Number of times content was shared to this network. */
 	value: number;
-}
-
-interface UseShareViewsArgs {
-	/**
-	 * Maximum rows to display; `0` means all.
-	 */
-	max: number;
 }
 
 interface ShareViewsState {
@@ -34,12 +23,16 @@ interface ShareViewsState {
 	isLoading: boolean;
 	isFetching: boolean;
 	isError: boolean;
+	/** The request's own error, which `isError` hides while rows stay on screen. */
+	csvIsError: boolean;
+	csvIsPlaceholderData: boolean;
 	refetch: () => void;
 }
 
 const SHARES_PREFIX = 'shares_';
 
-// Display names for the known sharing services. Unlisted services fall back to a
+// Display names for the known sharing services. Brand names stay untranslated; the
+// generic sharing destinations are translatable. Unlisted services fall back to a
 // humanized slug, so a new network still renders a sensible label.
 const SERVICE_LABELS: Record< string, string > = {
 	facebook: 'Facebook',
@@ -53,10 +46,10 @@ const SERVICE_LABELS: Record< string, string > = {
 	whatsapp: 'WhatsApp',
 	skype: 'Skype',
 	google_plus: 'Google+',
-	print: 'Print',
-	email: 'Email',
-	press_this: 'Press This',
-	custom: __( 'Custom share buttons', 'jetpack-premium-analytics' ),
+	print: __( 'Print', 'jetpack-premium-analytics-pkg' ),
+	email: __( 'Email', 'jetpack-premium-analytics-pkg' ),
+	press_this: __( 'Press This', 'jetpack-premium-analytics-pkg' ),
+	custom: __( 'Custom share buttons', 'jetpack-premium-analytics-pkg' ),
 };
 
 function canonicalService( service: string ): string {
@@ -88,7 +81,7 @@ function serviceLabel( service: string ): string {
 	);
 }
 
-export function buildShareViews( summary: Record< string, unknown >, max: number ): ShareView[] {
+export function buildShareViews( summary: Record< string, unknown > ): ShareView[] {
 	const byService = new Map< string, ShareView >();
 
 	Object.entries( summary ).forEach( ( [ key, value ] ) => {
@@ -111,9 +104,7 @@ export function buildShareViews( summary: Record< string, unknown >, max: number
 		} );
 	} );
 
-	return [ ...byService.values() ]
-		.sort( ( a, b ) => b.value - a.value )
-		.slice( 0, max > 0 ? max : undefined );
+	return [ ...byService.values() ].sort( ( a, b ) => b.value - a.value );
 }
 
 /**
@@ -121,17 +112,15 @@ export function buildShareViews( summary: Record< string, unknown >, max: number
  *
  * The counts live on the site summary (`stats` endpoint) as `shares_<service>`
  * fields, so this delegates to `useStatsSite`. The summary is all-time and has no
- * comparison period; rows are sorted by share count and trimmed to `max`.
- *
- * @param {UseShareViewsArgs} args - Hook arguments.
- * @return The current data/loading/error state.
+ * comparison period; every network with shares comes back, most shared first.
  */
-export default function useShareViews( { max }: UseShareViewsArgs ): ShareViewsState {
-	const { data, isLoading, isFetching, isError, refetch } = useStatsSite();
+export default function useShareViews(): ShareViewsState {
+	// No `stat_fields`: it takes exact keys, and the site's `shares_<service>` keys are not known up front.
+	const { data, isLoading, isFetching, isError, isPlaceholderData, refetch } = useStatsSite();
 
 	const summary = ( data as { stats?: Record< string, unknown > } | undefined )?.stats ?? {};
 
-	const items = buildShareViews( summary, max );
+	const items = buildShareViews( summary );
 
 	return {
 		data: items,
@@ -141,6 +130,8 @@ export default function useShareViews( { max }: UseShareViewsArgs ): ShareViewsS
 		// keep showing prior rows on a transient refetch failure and only surface the
 		// error when there's nothing to show.
 		isError: items.length === 0 && isError,
+		csvIsError: isError,
+		csvIsPlaceholderData: isPlaceholderData,
 		refetch,
 	};
 }

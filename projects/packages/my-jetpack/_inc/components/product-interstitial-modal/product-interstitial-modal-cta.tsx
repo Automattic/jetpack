@@ -1,10 +1,11 @@
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
 import { __ } from '@wordpress/i18n';
-import { Button } from '@wordpress/ui';
+import { Button, ButtonLink } from '@wordpress/ui';
 import { useCallback, type FC } from 'react';
 import useProduct from '../../data/products/use-product';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import { useRedirectToReferrer } from '../../hooks/use-redirect-to-referrer';
+import { hostSellsNothing } from '../../utils/host-sells-nothing';
 
 interface ProductInterstitialModalCtaProps {
 	slug: string;
@@ -32,7 +33,7 @@ const ProductInterstitialModalCta: FC< ProductInterstitialModalCtaProps > = ( {
 
 	const { detail, isLoading: isProductLoading } = useProduct( slug );
 
-	const { pricingForUi, postCheckoutUrl } = detail;
+	const { pricingForUi, postCheckoutUrl, hostPurchaseUrl } = detail;
 
 	const { wpcomProductSlug, tiers } = pricingForUi || {};
 	// Boost pricing information is stored in the `tiers` object
@@ -77,26 +78,29 @@ const ProductInterstitialModalCta: FC< ProductInterstitialModalCtaProps > = ( {
 	const isLoading = isProductLoading || hasMainCheckoutStarted;
 	const label = buttonLabel || __( 'Upgrade', 'jetpack-my-jetpack' );
 
-	if ( href ) {
+	if ( hostSellsNothing( hostPurchaseUrl ) ) {
+		return null;
+	}
+
+	// A host that sells the product takes the place of Jetpack's checkout.
+	if ( hostPurchaseUrl && ! isDisabled && ! isLoading ) {
 		return (
-			<Button
+			<ButtonLink variant="solid" href={ hostPurchaseUrl }>
+				{ label }
+			</ButtonLink>
+		);
+	}
+
+	if ( href && ! isDisabled && ! isLoading ) {
+		return (
+			<ButtonLink
 				variant="solid"
-				loading={ isLoading }
+				href={ href }
+				openInNewTab={ isExternalLink }
 				onClick={ mainCheckoutRedirect }
-				disabled={ isDisabled }
-				nativeButton={ false }
-				render={
-					<a
-						href={ href }
-						{ ...( isExternalLink && {
-							target: '_blank',
-							rel: 'noopener noreferrer',
-						} ) }
-					/>
-				}
 			>
 				{ label }
-			</Button>
+			</ButtonLink>
 		);
 	}
 

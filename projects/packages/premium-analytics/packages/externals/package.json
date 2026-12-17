@@ -1,0 +1,14 @@
+{
+	"name": "@automattic/jetpack-premium-analytics-externals",
+	"private": true,
+	"type": "module",
+	"main": "src/index.ts",
+	"module": "build-module/index.mjs",
+	"wpScriptModuleExports": "./build-module/index.mjs",
+	"types": "src/index.ts",
+	"sideEffects": [
+		"*.css",
+		"*.scss",
+		"src/index.ts"
+	]
+}

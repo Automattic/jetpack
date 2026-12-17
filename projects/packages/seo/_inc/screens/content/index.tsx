@@ -1,8 +1,8 @@
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews';
 import { useCallback, useMemo, useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { pencil } from '@wordpress/icons';
-import { useNavigate } from '@wordpress/route';
+import { useNavigate, useSearch } from '@wordpress/route';
 import { Badge, IconButton, Link } from '@wordpress/ui';
 import useSeoPosts from '../../data/use-seo-posts';
 import styles from './style.module.scss';
@@ -20,6 +20,10 @@ const DESCRIPTION_FIELD = 'description';
 // Filter-only field id for search visibility; the displayed column is
 // 'searchVisibility'.
 const SEARCH_FIELD = 'searchFilter';
+// Filter-only field id for SEO-title set/not-set; the displayed column is
+// 'seoTitle'. Lets the Overview "SEO title set" ring deep-link to the rows
+// that still need a title.
+const TITLE_FIELD = 'titleFilter';
 
 // Schema filter sentinel for the no-override rows. The schema column's raw
 // value for those rows is '' (empty meta); the filter element uses this value
@@ -34,8 +38,8 @@ const articleLabel = __( 'Article', 'jetpack-seo' );
 const faqLabel = __( 'FAQ', 'jetpack-seo' );
 const setLabel = __( 'Set', 'jetpack-seo' );
 const notSetLabel = __( 'Not set', 'jetpack-seo' );
-const visibleLabel = __( 'Visible', 'jetpack-seo' );
-const hiddenLabel = __( 'Hidden', 'jetpack-seo' );
+const indexingAllowedLabel = __( 'Allowed', 'jetpack-seo' );
+const indexingExcludedLabel = __( 'Excluded', 'jetpack-seo' );
 const noTitleLabel = __( '(no title)', 'jetpack-seo' );
 const editSeoLabel = __( 'Edit SEO', 'jetpack-seo' );
 
@@ -53,6 +57,32 @@ const DEFAULT_VIEW: View = {
 
 const defaultLayouts = { table: {} };
 
+// The Overview's coverage rings deep-link here via `?needs=` (see needsToFilter).
+type ContentSearch = Record< string, unknown > & { needs?: string };
+type ViewFilter = NonNullable< View[ 'filters' ] >[ number ];
+
+/**
+ * Map an Overview `?needs=` value to the DataViews filter that narrows the list
+ * to the rows still missing that field.
+ *
+ * @param needs - The `?needs=` query value (schema | title | description | search).
+ * @return The matching filter, or null when the value is absent or unrecognized.
+ */
+function needsToFilter( needs: string | undefined ): ViewFilter | null {
+	switch ( needs ) {
+		case 'schema':
+			return { field: SCHEMA_FIELD, operator: 'is', value: SCHEMA_DEFAULT };
+		case 'title':
+			return { field: TITLE_FIELD, operator: 'is', value: 'not_set' };
+		case 'description':
+			return { field: DESCRIPTION_FIELD, operator: 'is', value: 'not_set' };
+		case 'search':
+			return { field: SEARCH_FIELD, operator: 'is', value: 'hidden' };
+		default:
+			return null;
+	}
+}
+
 interface EditButtonProps {
 	item: ContentRow;
 	onEdit: ( item: ContentRow ) => void;
@@ -63,7 +93,12 @@ const EditButton: FC< EditButtonProps > = ( { item, onEdit } ) => {
 	return (
 		<IconButton
 			icon={ pencil }
-			label={ editSeoLabel }
+			label={ sprintf(
+				/* translators: %s: post title. */
+				__( 'Edit SEO for %s', 'jetpack-seo' ),
+				item.title || noTitleLabel
+			) }
+			data-jetpack-seo-edit-post={ item.id }
 			size="small"
 			variant="minimal"
 			tone="neutral"
@@ -100,8 +135,19 @@ function schemaLabel( schemaType: ContentRow[ 'schemaType' ] ): string {
  * @return The Content stage content.
  */
 const ContentScreen: FC = () => {
-	const [ view, setView ] = useState< View >( DEFAULT_VIEW );
 	const navigate = useNavigate();
+
+	// Overview coverage rings deep-link here with `?needs=` to pre-filter the list
+	// to the rows still missing that field. Seed the initial view once from it; the
+	// filter then behaves like any user-applied filter (visible chip, dismissable).
+	const search = useSearch( {
+		from: '/content' as unknown as never,
+		strict: false,
+	} ) as ContentSearch;
+	const [ view, setView ] = useState< View >( () => {
+		const filter = needsToFilter( search.needs );
+		return filter ? { ...DEFAULT_VIEW, filters: [ filter ] } : DEFAULT_VIEW;
+	} );
 
 	const { items, isLoading, postTypeOptions } = useSeoPosts();
 
@@ -110,9 +156,10 @@ const ContentScreen: FC = () => {
 	const onEdit = useCallback(
 		( item: ContentRow ) =>
 			navigate( {
-				href: `/content?postId=${ item.id }&postType=${ encodeURIComponent( item.type ) }`,
+				to: '/content',
+				search: { ...search, postId: item.id, postType: item.type } as never,
 			} ),
-		[ navigate ]
+		[ navigate, search ]
 	);
 
 	const fields: Field< ContentRow >[] = useMemo(
@@ -179,6 +226,19 @@ const ContentScreen: FC = () => {
 				),
 			},
 			{
+				id: TITLE_FIELD,
+				label: __( 'SEO title set', 'jetpack-seo' ),
+				elements: [
+					{ value: 'set', label: setLabel },
+					{ value: 'not_set', label: notSetLabel },
+				],
+				filterBy: { operators: [ 'is' ] as Operator[] },
+				enableSorting: false,
+				enableHiding: false,
+				render: () => null,
+				getValue: ( { item } ) => ( item.hasCustomTitle ? 'set' : 'not_set' ),
+			},
+			{
 				id: 'metaDescription',
 				label: __( 'Meta description', 'jetpack-seo' ),
 				enableSorting: false,
@@ -205,21 +265,21 @@ const ContentScreen: FC = () => {
 			},
 			{
 				id: 'searchVisibility',
-				label: __( 'Search', 'jetpack-seo' ),
+				label: __( 'Indexing preference', 'jetpack-seo' ),
 				enableSorting: false,
 				getValue: ( { item } ) => ( item.noindex ? 'hidden' : 'visible' ),
 				render: ( { item } ) => (
 					<Badge intent={ item.noindex ? 'draft' : 'stable' }>
-						{ item.noindex ? hiddenLabel : visibleLabel }
+						{ item.noindex ? indexingExcludedLabel : indexingAllowedLabel }
 					</Badge>
 				),
 			},
 			{
 				id: SEARCH_FIELD,
-				label: __( 'Search visibility', 'jetpack-seo' ),
+				label: __( 'Indexing preference', 'jetpack-seo' ),
 				elements: [
-					{ value: 'visible', label: visibleLabel },
-					{ value: 'hidden', label: hiddenLabel },
+					{ value: 'visible', label: indexingAllowedLabel },
+					{ value: 'hidden', label: indexingExcludedLabel },
 				],
 				filterBy: { operators: [ 'is' ] as Operator[] },
 				enableSorting: false,
@@ -246,11 +306,32 @@ const ContentScreen: FC = () => {
 		[ items, view, fields ]
 	);
 
-	const onChangeView = useCallback( ( next: View ) => setView( next ), [] );
+	const onChangeView = useCallback(
+		( next: View ) => {
+			setView( next );
+			const filter = needsToFilter( search.needs );
+			if (
+				filter &&
+				! next.filters?.some(
+					( { field, operator, value } ) =>
+						field === filter.field && operator === filter.operator && value === filter.value
+				)
+			) {
+				navigate( {
+					to: '/content',
+					search: { ...search, needs: undefined } as never,
+					replace: true,
+					resetScroll: false,
+				} );
+			}
+		},
+		[ navigate, search ]
+	);
 	const getItemId = useCallback( ( item: ContentRow ) => String( item.id ), [] );
 
 	return (
 		<div className={ styles.root }>
+			<h2 className="screen-reader-text">{ __( 'Content SEO', 'jetpack-seo' ) }</h2>
 			<DataViews
 				data={ data }
 				fields={ fields as Field< unknown >[] }

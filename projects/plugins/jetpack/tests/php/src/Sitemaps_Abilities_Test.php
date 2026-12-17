@@ -5,8 +5,6 @@
  * @package automattic/jetpack
  */
 
-// @phan-file-suppress PhanUndeclaredFunction, PhanUndeclaredClassMethod @phan-suppress-current-line UnusedSuppression -- Abilities API added in WP 6.9.
-
 // The Sitemaps_Abilities class lives under modules/sitemaps/abilities/ rather
 // than src/, so Composer's classmap autoloader does not see it. Pull it in
 // explicitly — mirrors the Newsletter_Abilities test convention.
@@ -650,6 +648,9 @@ class Sitemaps_Abilities_Test extends WP_UnitTestCase {
 
 	public function test_every_ability_opts_into_mcp_as_public_tool() {
 		foreach ( Sitemaps_Abilities::get_abilities() as $slug => $spec ) {
+			$this->assertArrayHasKey( 'public', $spec['meta'], "{$slug} must declare meta.public." );
+			$this->assertTrue( $spec['meta']['public'], "{$slug} must be marked public." );
+			$this->assertTrue( $spec['meta']['show_in_rest'], "{$slug} must be exposed through the Abilities REST API." );
 			$this->assertArrayHasKey( 'mcp', $spec['meta'], "{$slug} must publish meta.mcp." );
 			$this->assertTrue( $spec['meta']['mcp']['public'], "{$slug} must opt into MCP." );
 			$this->assertSame( 'tool', $spec['meta']['mcp']['type'], "{$slug} must be exposed as an MCP tool." );

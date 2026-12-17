@@ -1,7 +1,6 @@
 import { ToggleControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import styles from './image-cdn-liar.module.scss';
-import ModuleSubsection from '$features/ui/module-subsection/module-subsection';
 import { recordBoostEvent } from '$lib/utils/analytics';
 import { useMutationNotice } from '$features/ui/mutation-notice/mutation-notice';
 import { useModulesState } from '$features/module/lib/stores';
@@ -39,24 +38,17 @@ export default function ImageCdnLiar( { isPremium }: ImageCdnLiarProps ) {
 	};
 
 	return (
-		<ModuleSubsection>
-			<div className={ styles.wrapper }>
-				<div className={ styles.title }>
-					<h4>{ __( 'Auto-Resize Lazy Images', 'jetpack-boost' ) }</h4>
-					<ToggleControl
-						className={ styles[ 'toggle-control' ] }
-						checked={ imageCdnLiar }
-						onChange={ handleToggle }
-						__nextHasNoMarginBottom={ true }
-					/>
-				</div>
-			</div>
-			<div className={ styles.description }>
-				{ __(
-					'Automatically resize images that are lazily loaded to fit the exact dimensions they occupy on the page.',
+		<div className={ styles.well }>
+			<ToggleControl
+				label={ __( 'Auto-Resize Lazy Images', 'jetpack-boost' ) }
+				help={ __(
+					'Resize lazy-loaded images to match their displayed dimensions.',
 					'jetpack-boost'
 				) }
-			</div>
-		</ModuleSubsection>
+				checked={ imageCdnLiar }
+				onChange={ handleToggle }
+				__nextHasNoMarginBottom
+			/>
+		</div>
 	);
 }

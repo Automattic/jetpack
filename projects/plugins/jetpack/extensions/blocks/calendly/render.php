@@ -77,7 +77,8 @@ function render( $attr, $content ) {
 			$content = deprecated_render_button_v1( $attr, $block_id, $classes, $url );
 		} else {
 			$content = str_replace( 'calendly-widget-id', esc_attr( $block_id ), $content );
-			$content = str_replace( $base_url, $url, $content );
+			// Escape both sides: the button prints esc_url() output, and add_query_arg() decodes query keys.
+			$content = str_replace( esc_url( $base_url ), esc_url( $url ), $content );
 		}
 
 		if ( ! $is_amp_request ) {
@@ -91,7 +92,7 @@ function render( $attr, $content ) {
 			'<div class="%1$s" id="%2$s"><a href="%3$s" role="button" target="_blank">%4$s</a></div>',
 			esc_attr( Blocks::classes( Blocks::get_block_feature( __DIR__ ), $attr ) ),
 			esc_attr( $block_id ),
-			esc_attr( $url ),
+			esc_url( $url ),
 			wp_kses_post( get_attribute( $attr, 'submitButtonText' ) )
 		);
 	} else {
@@ -247,7 +248,7 @@ function deprecated_render_button_v1( $attributes, $block_id, $classes, $url ) {
 		esc_attr( $classes ),
 		esc_attr( $block_id ),
 		! empty( $submit_button_classes ) ? esc_attr( $submit_button_classes ) : 'wp-block-button__link',
-		esc_attr( $url ),
+		esc_url( $url ),
 		wp_kses_post( $submit_button_text )
 	);
 }
