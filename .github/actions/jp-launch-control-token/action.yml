@@ -24,13 +24,13 @@ runs:
         }
 
         echo "Fetching OIDC token"
-        JSON=$( curl -sS --fail -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" --url "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=jp-launch-control" ) || fail "Failed to get OIDC token"
+        JSON=$( curl -sS --fail-with-body -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" --url "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=jp-launch-control" ) || fail "Failed to get OIDC token"
         OIDC_TOKEN=$( jq -r '.value // ""' <<<"$JSON" )
         [[ -n "$OIDC_TOKEN" ]] || fail "Failed to get OIDC token"
         echo "::add-mask::$OIDC_TOKEN"
 
         echo "Fetching app access token"
-        JSON=$( curl -sS --fail -X POST -H "Authorization: Bearer $OIDC_TOKEN" "$ENDPOINT" ) || fail "Failed to get app access token"
+        JSON=$( curl -sS --fail-with-body -X POST -H "Authorization: Bearer $OIDC_TOKEN" "$ENDPOINT" ) || fail "Failed to get app access token"
         APP_TOKEN=$( jq -r '.token // ""' <<<"$JSON" )
         [[ -n "$APP_TOKEN" ]] || fail "Failed to get app access token"
         echo "::add-mask::$APP_TOKEN"
