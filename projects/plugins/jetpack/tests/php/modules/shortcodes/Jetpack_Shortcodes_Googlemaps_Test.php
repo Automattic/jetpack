@@ -215,7 +215,7 @@ class Jetpack_Shortcodes_Googlemaps_Test extends WP_UnitTestCase {
 			'other source attribute'     => array( '<iframe data-src="https://example.com/" src="' . $url . '"></iframe>', $default ),
 			'new embed URL'              => array( '<iframe src="https://www.google.com/maps/embed?pb=1"></iframe>', '[googlemaps https://www.google.com/maps/embed?pb=1&amp;w=425&amp;h=350]' ),
 			'Google URL in another host' => array( '<iframe src="https://maps.google.com/maps?q=www.google.com/a?b"></iframe>', '[googlemaps https://maps.google.com/maps?q=www.google.com/a?b&amp;w=425&amp;h=350]' ),
-			'title'                      => array( '<iframe title="Map [1] &amp; more" src="' . $url . '"></iframe><br /><small><a title="Not this" href="' . $url . '">View larger</a></small>', '[googlemaps ' . $url . '&amp;w=425&amp;h=350 title="Map \x5b1\x5d &amp; more"]' ),
+			'title'                      => array( '<iframe title="Map &quot;[1]&quot; &amp; more" src="' . $url . '"></iframe><br /><small><a title="Not this" href="' . $url . '">View larger</a></small>', '[googlemaps ' . $url . '&amp;w=425&amp;h=350 title="Map \x22\x5b1\x5d\x22 &amp; more"]' ),
 			'another site'               => array( '<iframe src="https://example.com/maps.google.com"></iframe>', '<iframe src="https://example.com/maps.google.com"></iframe>' ),
 		);
 	}

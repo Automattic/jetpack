@@ -97,8 +97,15 @@ function jetpack_googlemaps_embed_to_short_code_callback( $match ) {
 	/** This action is documented in modules/shortcodes/youtube.php */
 	do_action( 'jetpack_embed_to_shortcode', 'googlemaps', $url );
 
-	// An iframe pasted as text is encoded once more.
-	$html  = str_starts_with( $match[0], '&lt;' ) ? html_entity_decode( $match[0], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) : $match[0];
+	// Undo only what pasting as text adds, so a &quot; inside the title can't end it early.
+	$html  = str_starts_with( $match[0], '&lt;' ) ? strtr(
+		$match[0],
+		array(
+			'&lt;'  => '<',
+			'&gt;'  => '>',
+			'&amp;' => '&',
+		)
+	) : $match[0];
 	$tags  = new WP_HTML_Tag_Processor( $html );
 	$text  = $tags->next_tag( 'iframe' ) ? $tags->get_attribute( 'title' ) : null;
 	$title = '';
