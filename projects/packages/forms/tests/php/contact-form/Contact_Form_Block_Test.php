@@ -589,6 +589,11 @@ class Contact_Form_Block_Test extends BaseTestCase {
 			$supports['background'],
 			'Background support does not match the expected values'
 		);
+		$this->assertContains(
+			Contact_Form_Block::EDITOR_STYLE_HANDLE,
+			$registry->get_registered( 'jetpack/contact-form' )->editor_style_handles,
+			'The editor stylesheet should load in the editor canvas.'
+		);
 	}
 
 	/**

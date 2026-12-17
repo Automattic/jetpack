@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Form block: Load the editor styles in the editor canvas when they come from another domain, such as a CDN.
