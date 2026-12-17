@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Subscribe block: Keep email placeholder and logged-in email text readable on dark pages and white-text sections.
