@@ -184,6 +184,7 @@ jobs:
               - .stylelintignore
               - stylelint.config.mjs
               - '**/stylelint.config.{js,mjs,cjs}'
+              - tools/js-tools/build-stylelintignore.mjs
               - tools/js-tools/stylelint.config.base.mjs
             misc_phan:
               # If root composer changed, there may be new stub packages.
