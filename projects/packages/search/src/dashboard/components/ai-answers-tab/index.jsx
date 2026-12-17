@@ -2,9 +2,13 @@ import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { getSiteFragment } from '@automattic/jetpack-shared-extension-utils';
 import { TextareaControl, ToggleControl } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { Button, Notice, Stack } from '@wordpress/ui';
-import { EXPERIENCE, buildSearchTemplateUrl } from 'components/experience-selector/constants';
+import {
+	EXPERIENCE,
+	buildSearchTemplateUrl,
+	getExperienceLabel,
+} from 'components/experience-selector/constants';
 import useAiAnswersSettings, { DEFAULT_PERSONALITY } from 'hooks/use-ai-answers-settings';
 import useProductCheckoutWorkflow from 'hooks/use-product-checkout-workflow';
 import useSearchSettings from 'hooks/use-search-settings';
@@ -39,6 +43,7 @@ export default function AiAnswersTab() {
 		isAiAnswersEnabled,
 		activeExperience,
 		canShowAiAnswers,
+		isSearchBlocksEnabled,
 		isAiMasterEnabled,
 		isAiAnswersSaved,
 		setAiAnswersEnabled,
@@ -60,7 +65,7 @@ export default function AiAnswersTab() {
 			label: __( 'Edit the Search overlay', 'jetpack-search-pkg' ),
 			href: overlayTemplateEditorUrl,
 		};
-	} else if ( activeExperience === EXPERIENCE.EMBEDDED ) {
+	} else if ( activeExperience === EXPERIENCE.EMBEDDED && canShowAiAnswers ) {
 		templateLink = {
 			label: __( 'Edit search template', 'jetpack-search-pkg' ),
 			href: isBlockTheme
@@ -68,6 +73,9 @@ export default function AiAnswersTab() {
 				: searchTemplateEditorUrl,
 		};
 	}
+
+	const showBlockGuidance =
+		supportsInstantSearch && ! isFreePlan && isAiMasterEnabled && templateLink;
 
 	const { run: sendToCart } = useProductCheckoutWorkflow( {
 		productSlug: 'jetpack_search',
@@ -159,11 +167,18 @@ export default function AiAnswersTab() {
 										) }
 									</Notice.Title>
 									<Notice.Description>
-										{ __( 'Select Overlay search on the Settings tab.', 'jetpack-search-pkg' ) }
+										{ isSearchBlocksEnabled
+											? sprintf(
+													/* translators: %1$s and %2$s are search experience names, e.g. "Embedded search" and "Overlay search". */
+													__( 'Select %1$s or %2$s on the Settings tab.', 'jetpack-search-pkg' ),
+													getExperienceLabel( EXPERIENCE.EMBEDDED ),
+													getExperienceLabel( EXPERIENCE.OVERLAY )
+												)
+											: __( 'Enable Instant Search on the Settings tab.', 'jetpack-search-pkg' ) }
 									</Notice.Description>
 								</Notice.Root>
 							) }
-							{ supportsInstantSearch && isAiMasterEnabled && templateLink && (
+							{ showBlockGuidance && (
 								<Notice.Root intent="info">
 									<Notice.Title>
 										{ __(
@@ -190,6 +205,14 @@ export default function AiAnswersTab() {
 							) }
 							<ToggleControl
 								label={ __( 'Enable AI Answers', 'jetpack-search-pkg' ) }
+								help={
+									showBlockGuidance
+										? __(
+												'The AI Answer block shows answers wherever it is placed. Turn this on so the block uses your Personality. To stop answers, remove the block.',
+												'jetpack-search-pkg'
+											)
+										: undefined
+								}
 								checked={ isToggleChecked }
 								onChange={ setAiAnswersEnabled }
 								className="jp-search-dashboard-toggle lg-col-span-12 md-col-span-8 sm-col-span-4"

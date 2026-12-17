@@ -70,6 +70,7 @@ class REST_Controller_Test extends Search_TestCase {
 		delete_option( 'reader_chat' );
 		$this->remove_ai_master_filters();
 		remove_all_filters( 'jetpack_search_overlay_block_template_enabled' );
+		remove_all_filters( 'jetpack_search_blocks_enabled' );
 		unset( $GLOBALS['jetpack_search_test_internal_env'] );
 		Search_Blocks::reset_supports_paid_search_cache();
 		parent::tearDown();
@@ -781,14 +782,14 @@ class REST_Controller_Test extends Search_TestCase {
 	 * @param string $experience     Saved experience.
 	 * @param array  $extra_settings Legacy fields sent alongside `ai_answers_enabled`.
 	 * @param int    $status         Expected response status.
-	 * @param bool   $block_overlay  Whether the blocks overlay filter stays on after saving.
+	 * @param array  $filters_off    Filters turned off after saving.
 	 */
 	#[DataProvider( 'provide_ai_answers_experiences' )]
-	public function test_update_settings_enables_ai_answers_only_where_an_experience_shows_them( $experience, $extra_settings, $status, $block_overlay = true ) {
+	public function test_update_settings_enables_ai_answers_only_where_an_experience_shows_them( $experience, $extra_settings, $status, $filters_off = array() ) {
 		wp_set_current_user( $this->admin_id );
 		$this->set_experience( $experience );
-		if ( ! $block_overlay ) {
-			add_filter( 'jetpack_search_overlay_block_template_enabled', '__return_false' );
+		foreach ( $filters_off as $filter ) {
+			add_filter( $filter, '__return_false' );
 		}
 
 		$request = new WP_REST_Request( 'POST', '/jetpack/v4/search/settings' );
@@ -815,7 +816,10 @@ class REST_Controller_Test extends Search_TestCase {
 			'theme search, turning overlay on'     => array( 'inline', array( 'instant_search_enabled' => true ), 200 ),
 			'embedded, turning instant search off' => array( 'embedded', array( 'instant_search_enabled' => false ), 400 ),
 			'embedded, turning the module off'     => array( 'embedded', array( 'module_active' => false ), 400 ),
-			'blocks overlay, filtered off'         => array( 'overlay_blocks', array(), 400, false ),
+			'blocks overlay, filtered off'         => array( 'overlay_blocks', array(), 400, array( 'jetpack_search_overlay_block_template_enabled' ) ),
+			'embedded, search blocks off'          => array( 'embedded', array(), 400, array( 'jetpack_search_blocks_enabled' ) ),
+			'blocks overlay, search blocks off'    => array( 'overlay_blocks', array(), 400, array( 'jetpack_search_blocks_enabled' ) ),
+			'overlay, search blocks off'           => array( 'overlay', array(), 200, array( 'jetpack_search_blocks_enabled' ) ),
 		);
 	}
 

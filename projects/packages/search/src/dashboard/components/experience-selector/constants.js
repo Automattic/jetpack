@@ -21,14 +21,27 @@ export const EXPERIENCE = Object.freeze( {
 /**
  * Whether an experience can show AI Answers, matching `Module_Control::can_show_ai_answers()`.
  *
- * @param {string}  experience            - One of the EXPERIENCE values.
- * @param {boolean} isBlockOverlayEnabled - Whether the blocks overlay filter is on.
+ * @param {string}  experience                    - One of the EXPERIENCE values.
+ * @param {object}  filters                       - Server filter states.
+ * @param {boolean} filters.isSearchBlocksEnabled - Whether the search blocks filter is on.
+ * @param {boolean} filters.isBlockOverlayEnabled - Whether the blocks overlay filter is on.
  * @return {boolean} Whether AI Answers can show.
  */
-export const canShowAiAnswers = ( experience, isBlockOverlayEnabled ) =>
-	experience === EXPERIENCE.OVERLAY_BLOCKS
-		? isBlockOverlayEnabled
-		: experience === EXPERIENCE.OVERLAY || experience === EXPERIENCE.EMBEDDED;
+export const canShowAiAnswers = (
+	experience,
+	{ isSearchBlocksEnabled, isBlockOverlayEnabled }
+) => {
+	if ( experience === EXPERIENCE.OVERLAY ) {
+		return true;
+	}
+	if ( ! isSearchBlocksEnabled ) {
+		return false;
+	}
+	return (
+		experience === EXPERIENCE.EMBEDDED ||
+		( experience === EXPERIENCE.OVERLAY_BLOCKS && isBlockOverlayEnabled )
+	);
+};
 
 // Site Editor template IDs are `<stylesheet>//<slug>`, even for plugin templates.
 // Falls back to the Templates list without a stylesheet.

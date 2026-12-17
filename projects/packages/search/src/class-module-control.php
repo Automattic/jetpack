@@ -189,11 +189,24 @@ class Module_Control {
 	 * @return bool
 	 */
 	public static function can_show_ai_answers( $experience ) {
-		if ( self::EXPERIENCE_OVERLAY_BLOCKS === $experience ) {
-			// A saved blocks overlay falls back to theme search while its filter is off.
-			return Search_Blocks::is_block_template_overlay_filter_on();
+		return self::EXPERIENCE_OVERLAY === $experience || in_array( $experience, self::get_enabled_block_experiences(), true );
+	}
+
+	/**
+	 * The blocks-powered experiences that their filters leave on.
+	 *
+	 * @return string[] Experience values.
+	 */
+	public static function get_enabled_block_experiences() {
+		/** This filter is documented in src/initializers/class-initializer.php */
+		if ( ! apply_filters( 'jetpack_search_blocks_enabled', true ) ) {
+			return array();
 		}
-		return self::EXPERIENCE_OVERLAY === $experience || self::EXPERIENCE_EMBEDDED === $experience;
+		$experiences = array( self::EXPERIENCE_EMBEDDED );
+		if ( Search_Blocks::is_block_template_overlay_filter_on() ) {
+			$experiences[] = self::EXPERIENCE_OVERLAY_BLOCKS;
+		}
+		return $experiences;
 	}
 
 	/**
