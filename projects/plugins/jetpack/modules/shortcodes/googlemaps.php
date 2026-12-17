@@ -214,6 +214,10 @@ function jetpack_googlemaps_shortcode( $atts ) {
 			? 'sandbox="allow-popups allow-scripts allow-same-origin"'
 			: '';
 
+		$title = (string) ( $atts['title'] ?? '' );
+		// Decoded first, so a title of only &nbsp; still gets the default.
+		$title = preg_match( '/[^\s\x{00A0}]/u', html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ? $title : __( 'Google Maps', 'jetpack' );
+
 		return sprintf(
 			'<div class="%1$s">
 				<iframe title="%6$s" width="%2$s" height="%3$d" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" %5$s src="%4$s"></iframe>
@@ -223,7 +227,7 @@ function jetpack_googlemaps_shortcode( $atts ) {
 			absint( $height ),
 			esc_url( $url ),
 			$sandbox,
-			'' !== trim( (string) ( $atts['title'] ?? '' ) ) ? esc_attr( $atts['title'] ) : esc_attr__( 'Google Maps', 'jetpack' )
+			esc_attr( $title )
 		);
 	}
 }
