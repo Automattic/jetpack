@@ -2,7 +2,7 @@ import { getProductCheckoutUrl } from '@automattic/jetpack-components';
 import { CONNECTION_FROM } from '@automattic/jetpack-connection';
 import { getMyJetpackUrl } from '@automattic/jetpack-script-data';
 import { dateI18n, getDate } from '@wordpress/date';
-import { __, _n, _x, sprintf } from '@wordpress/i18n';
+import { __, _x, sprintf } from '@wordpress/i18n';
 import { Link, Text } from '@wordpress/ui';
 import clsx from 'clsx';
 import { useCallback } from 'react';
@@ -206,13 +206,9 @@ const PlanSectionHeader: FC< PlanSectionHeaderAndFooterProps > = ( { numberOfPur
 	return (
 		<>
 			<h3>
-				{ _n(
-					'Plan',
-					'Plans',
-					// Fallback to 1 if numberOfPurchases is 0 to ensure that it's "Plan".
-					numberOfPurchases || 1,
-					'jetpack-my-jetpack'
-				) }
+				{ 1 === ( numberOfPurchases || 1 )
+					? __( 'Plan', 'jetpack-my-jetpack' )
+					: _x( 'Plans', '', 'jetpack-my-jetpack' ) }
 			</h3>
 			<div className={ styles.logo }>
 				<PlanLogo />
@@ -277,12 +273,12 @@ export const PlanSectionFooter: FC< PlanSectionFooterProps > = ( {
 	const { isUserConnected } = useMyJetpackConnection();
 	const connectFrom = from ?? 'my-jetpack';
 
-	const planManageDescription = _n(
-		'Manage your plan',
-		'Manage your plans',
-		numberOfPurchases,
-		'jetpack-my-jetpack'
-	);
+	// Prefer 1 === n over _n when the count is not in the string.
+	// https://github.com/Automattic/jetpack/issues/27672#issuecomment-1334099804
+	const planManageDescription =
+		1 === numberOfPurchases
+			? __( 'Manage your plan', 'jetpack-my-jetpack' )
+			: _x( 'Manage your plans', '', 'jetpack-my-jetpack' );
 
 	const {
 		loadAddLicenseScreen = '',

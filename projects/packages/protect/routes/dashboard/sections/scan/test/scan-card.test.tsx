@@ -66,8 +66,11 @@ describe( 'ScanCard without Scan', () => {
 		// The all-clear message below says the same, ending with a period.
 		const badge = screen.queryByText( /^Last checked [^.]*$/ );
 		expect( badge?.textContent ?? null ).toBe( text );
-		expect( badge?.getAttribute( 'datetime' ) ?? null ).toBe( dateTime );
-		expect( badge?.getAttribute( 'title' ) ?? null ).toEqual( title );
+		// Badge 0.28 puts the label text on an inner span; datetime/title stay on the <time> root.
+		// eslint-disable-next-line testing-library/no-node-access -- attributes live on the render=<time> root.
+		const time = badge?.closest( 'time' ) ?? null;
+		expect( time?.getAttribute( 'datetime' ) ?? null ).toBe( dateTime );
+		expect( time?.getAttribute( 'title' ) ?? null ).toEqual( title );
 	} );
 
 	it( 'says what the free check covered without claiming the site is safe or scanned', () => {

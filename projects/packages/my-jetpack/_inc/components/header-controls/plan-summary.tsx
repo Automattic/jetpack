@@ -1,5 +1,5 @@
 import { CONNECTION_FROM } from '@automattic/jetpack-connection';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, _x, _n, sprintf } from '@wordpress/i18n';
 import { caution, error } from '@wordpress/icons';
 import { Button, Icon, Link, Stack, Text } from '@wordpress/ui';
 import clsx from 'clsx';
@@ -200,7 +200,11 @@ const PlanSummary: FC< {
 	return (
 		<Stack direction="column" gap="md">
 			<Text variant="heading-md">
-				{ _n( 'Your plan', 'Your plans', purchases.length || 1, 'jetpack-my-jetpack' ) }
+				{ /* Prefer 1 === n over _n when the count is not in the string.
+				https://github.com/Automattic/jetpack/issues/27672#issuecomment-1334099804 */ }
+				{ 1 === ( purchases.length || 1 )
+					? __( 'Your plan', 'jetpack-my-jetpack' )
+					: _x( 'Your plans', '', 'jetpack-my-jetpack' ) }
 			</Text>
 			<ul className={ styles.plans }>
 				{ purchases.length ? (

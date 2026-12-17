@@ -17,6 +17,14 @@ lockfile:
 pmOnFail: ignore
 preferWorkspacePackages: true
 
+# editor/block-library declare ^3.3.0/^17.3.0; without overrides pnpm
+# resolves patterns@3.4.1 which pulls a second private-apis and breaks unlock().
+overrides:
+  '@wordpress/blocks': 17.3.0
+  '@wordpress/patterns': 3.3.0
+  '@wordpress/private-apis': 3.3.0
+  '@wordpress/sync': 3.3.0
+
 # Be strict about peer deps
 autoInstallPeers: false
 dedupePeers: false

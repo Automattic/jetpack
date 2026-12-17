@@ -14,7 +14,10 @@ describe( 'StatusIndicator', () => {
 	] as const )( 'renders the %s state as a "%s" badge', ( status, label, intent ) => {
 		render( <StatusIndicator status={ status } /> );
 
-		// The Badge exposes its intent only as a class (e.g. `…__is-stable-intent`).
-		expect( screen.getByText( label ).className ).toMatch( new RegExp( `is-${ intent }-intent` ) );
+		// Badge puts the intent class on the root; the text sits on an inner label.
+
+		expect( screen.getByText( label ).parentElement?.className ).toMatch(
+			new RegExp( `is-${ intent }-intent` )
+		);
 	} );
 } );
