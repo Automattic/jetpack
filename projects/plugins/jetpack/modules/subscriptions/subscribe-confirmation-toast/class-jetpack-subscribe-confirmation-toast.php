@@ -3,7 +3,7 @@
  * Shows a confirmation toast when a page loads with ?blogsub=confirmed.
  *
  * @package automattic/jetpack
- * @since $$next-version$$
+ * @since 16.5.1
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Jetpack_Subscribe_Confirmation_Toast class.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  */
 class Jetpack_Subscribe_Confirmation_Toast {
 	/**
@@ -33,7 +33,7 @@ class Jetpack_Subscribe_Confirmation_Toast {
 	/**
 	 * Initialize the singleton instance.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5.1
 	 *
 	 * @return Jetpack_Subscribe_Confirmation_Toast
 	 */
@@ -62,7 +62,7 @@ class Jetpack_Subscribe_Confirmation_Toast {
 	 * query string, so a "next page" link would otherwise carry `blogsub=confirmed` and show the toast
 	 * again. `$_GET['blogsub']` is left alone so the toast still renders.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5.1
 	 *
 	 * @return void
 	 */
@@ -78,7 +78,7 @@ class Jetpack_Subscribe_Confirmation_Toast {
 	/**
 	 * Remove every `blogsub` parameter from a URI without re-encoding the others, unlike `remove_query_arg()`.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5.1
 	 *
 	 * @param string $uri Request URI, e.g. `/page/?utm_source=x&blogsub=confirmed`.
 	 * @return string
@@ -102,7 +102,7 @@ class Jetpack_Subscribe_Confirmation_Toast {
 	/**
 	 * Whether the confirmation toast should show on this request.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5.1
 	 *
 	 * @return bool
 	 */
@@ -122,7 +122,7 @@ class Jetpack_Subscribe_Confirmation_Toast {
 	/**
 	 * Whether the request carries `?blogsub=confirmed`, the flag set by the subscription confirmation redirect.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5.1
 	 *
 	 * @return bool
 	 */
@@ -134,7 +134,7 @@ class Jetpack_Subscribe_Confirmation_Toast {
 	/**
 	 * Build the plain-text confirmation message for the current site.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5.1
 	 *
 	 * @return string
 	 */
@@ -151,7 +151,7 @@ class Jetpack_Subscribe_Confirmation_Toast {
 	/**
 	 * Enqueue the toast stylesheet and dismiss script when the toast is shown.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5.1
 	 *
 	 * @return void
 	 */
@@ -179,7 +179,7 @@ class Jetpack_Subscribe_Confirmation_Toast {
 	/**
 	 * Render the confirmation toast markup in the page footer.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5.1
 	 *
 	 * @return void
 	 */

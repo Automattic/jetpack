@@ -1094,7 +1094,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 	/**
 	 * Verify that user can view the number of plugin updates.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5.1
 	 *
 	 * @return bool|WP_Error Whether user has the capability 'update_plugins'.
 	 */
@@ -1113,7 +1113,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 	/**
 	 * Verify that user can view the Backup state, the same users who see the Backup settings.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5.1
 	 *
 	 * @return bool|WP_Error Whether user has the capability 'manage_options'.
 	 */
@@ -3320,7 +3320,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 	/**
 	 * Validates a subscribe form's rules, e.g. the jetpack_subscribe_overlay_rules parameter.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5.1
 	 *
 	 * @param array           $value   Changed rules.
 	 * @param WP_REST_Request $request The request sent to the WP REST API.
@@ -3337,7 +3337,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 	/**
 	 * Validates the jetpack_subscribe_floating_button_rules parameter.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5.1
 	 *
 	 * @param array $value Changed rules.
 	 * @return bool|WP_Error
@@ -3488,7 +3488,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 	 * Remove options the current user cannot read.
 	 *
 	 * @since 16.2
-	 * @since $$next-version$$ Returns only the options that screens open to users without `manage_options` read.
+	 * @since 16.5.1 Returns only the options that screens open to users without `manage_options` read.
 	 *
 	 * @param array $options Option definitions keyed by option name.
 	 * @return array

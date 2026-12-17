@@ -470,7 +470,13 @@ class Initializer_Test extends BaseTestCase {
 						'methods'             => 'GET',
 						'permission_callback' => '__return_true',
 						'callback'            => function () {
-							return rest_ensure_response( array( get_option( 'monitor_receive_notifications', 'does_not_exist' ), get_option( 'post_by_email_address' . get_current_user_id(), 'does_not_exist' ) ) );
+							return rest_ensure_response(
+								array(
+									get_option( 'monitor_receive_notifications', 'does_not_exist' ),
+									get_option( 'monitor_receive_notifications' . get_current_user_id(), 'does_not_exist' ),
+									get_option( 'post_by_email_address' . get_current_user_id(), 'does_not_exist' ),
+								)
+							);
 						},
 					)
 				);
@@ -478,8 +484,9 @@ class Initializer_Test extends BaseTestCase {
 			add_action( 'rest_api_init', $register_modules );
 			do_action( 'rest_api_init' );
 			remove_action( 'rest_api_init', $register_modules );
-			$this->assertSame( array( false, false ), $server->dispatch( new \WP_REST_Request( 'GET', '/jetpack/v4/module/all' ) )->get_data() );
+			$this->assertSame( array( false, false, false ), $server->dispatch( new \WP_REST_Request( 'GET', '/jetpack/v4/module/all' ) )->get_data() );
 			$this->assertSame( 'does_not_exist', get_option( 'monitor_receive_notifications', 'does_not_exist' ) );
+			$this->assertSame( 'does_not_exist', get_option( 'monitor_receive_notifications' . get_current_user_id(), 'does_not_exist' ) );
 			$this->assertSame( 'does_not_exist', get_option( 'post_by_email_address' . get_current_user_id(), 'does_not_exist' ) );
 			$this->assertSame( array(), $attempts );
 		} finally {

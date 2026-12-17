@@ -55,7 +55,7 @@ class Current_Plan {
 	/**
 	 * Transient set while the site's plan was received from WordPress.com within the last day.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.17.0
 	 *
 	 * @var string
 	 */
@@ -64,7 +64,7 @@ class Current_Plan {
 	/**
 	 * Transient throttling the refresh of a stale plan.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.17.0
 	 *
 	 * @var string
 	 */
@@ -334,7 +334,7 @@ class Current_Plan {
 	 * A cached plan lacks any feature WordPress.com added after it was received, so call this before limiting a site
 	 * on a missing feature.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.17.0
 	 *
 	 * @param array $args Request arguments, as `refresh_from_wpcom()` accepts them.
 	 * @return bool Whether the plan was received from WordPress.com within the last day.

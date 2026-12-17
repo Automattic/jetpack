@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-My Jetpack: Show a banner about turning features on when no feature has an Overview card yet, with the inactive Stats card below it for users who can view Stats. Show an error with a Reload button when features can't be loaded.

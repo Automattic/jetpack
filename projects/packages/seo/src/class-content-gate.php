@@ -101,7 +101,7 @@ class Content_Gate {
 	 * such block stays public. Every other gate withholds the whole body, and a URL
 	 * that can't be found in the body counts as withheld.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.17.0
 	 *
 	 * @param \WP_Post|int|null $post Post, post ID, or null for the global post.
 	 * @param string            $url  Media URL, such as a feed enclosure's.
@@ -253,7 +253,7 @@ class Content_Gate {
 	/**
 	 * Whether parsed blocks hold a URL outside every `premium-content` block, directly or inside the synced patterns they reference.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.17.0
 	 *
 	 * @param string $url     URL to look for.
 	 * @param array  $blocks  Parsed blocks.
@@ -284,7 +284,7 @@ class Content_Gate {
 	 *
 	 * Patterns are followed whatever their status, so a gate in a draft pattern errs toward withholding.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.17.0
 	 *
 	 * @param array $block   Parsed block.
 	 * @param array $visited Pattern IDs already searched, keyed by ID, so reference loops end.

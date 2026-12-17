@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Sync: Report the Site Language setting to WordPress.com instead of the language a multilingual plugin picked for the current page, and keep users' own language choice.

@@ -219,7 +219,7 @@ class Form_Webhooks {
 		 * is never reached for an address rejected here. Core's ranges also need that filter unless the
 		 * webhook host is the site's own host, and core refuses IPv6 literal hosts whatever filters say.
 		 *
-		 * @since $$next-version$$
+		 * @since 8.6.0
 		 *
 		 * @param bool   $blocked Whether the address is blocked.
 		 * @param string $ip      The address being checked.

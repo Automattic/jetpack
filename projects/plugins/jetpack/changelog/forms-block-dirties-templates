@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Forms: Stop the form block from marking a post, template, or template part as having unsaved changes the moment it loads.

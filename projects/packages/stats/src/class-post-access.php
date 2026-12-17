@@ -90,7 +90,7 @@ class Post_Access {
 	/**
 	 * Whether the current user may see what a WPCOM stats path returns, when it names posts.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.27.2
 	 *
 	 * @param string $path  The stats path after the site, such as `stats/post/12` or `stats/utm/utm_source`.
 	 * @param array  $query The query params sent with it.
@@ -124,7 +124,7 @@ class Post_Access {
 	 *
 	 * Leaves the response it was given untouched, since a cache can share its objects.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.27.2
 	 *
 	 * @param mixed $data A decoded stats response, as arrays or objects.
 	 * @return mixed

@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Leave posts the user cannot open out of the abilities' post lists, and let editors see the stats of a post whose type is no longer registered.
