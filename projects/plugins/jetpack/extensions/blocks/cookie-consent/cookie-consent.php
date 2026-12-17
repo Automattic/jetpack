@@ -62,9 +62,6 @@ add_action( 'init', __NAMESPACE__ . '\register_block' );
  * @return string
  */
 function load_assets( $attr, $content ) {
-	// Like core's Image lightbox, print the saved banner only where the block renders, so removing the block removes it.
-	add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
-
 	// We want to bust the cache even if the cookie isn't set.
 	// This is needed for when the cookie expires,
 	// and we should send fresh HTML with the cookie block in it.
@@ -154,6 +151,59 @@ function render_cookie_consent_template() {
 		}
 	}
 }
+add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
+
+/**
+ * Delete the saved banner once no copy of the block is left.
+ *
+ * The editor clears it only when the block is deleted in the canvas; this covers resets, theme switches and edits made elsewhere.
+ * A block still placed somewhere renders its own banner while the option is empty, so a wrong delete can't hide one.
+ *
+ * @since $$next-version$$
+ *
+ * @param int|string              $post_id Post ID, or the old theme name on a theme switch.
+ * @param \WP_Post|\WP_Theme|null $post    Post saved or deleted, or the old theme on a theme switch.
+ */
+function delete_orphaned_template( $post_id = 0, $post = null ) {
+	if ( $post instanceof \WP_Post && ! in_array( $post->post_type, array( 'wp_template', 'wp_template_part', 'page', 'wp_block' ), true ) ) {
+		return;
+	}
+	if ( empty( get_option( 'cookie_consent_template' ) ) || is_block_placed() ) {
+		return;
+	}
+	delete_option( 'cookie_consent_template' );
+}
+add_action( 'save_post', __NAMESPACE__ . '\delete_orphaned_template', 10, 2 );
+add_action( 'deleted_post', __NAMESPACE__ . '\delete_orphaned_template', 10, 2 );
+add_action( 'after_switch_theme', __NAMESPACE__ . '\delete_orphaned_template', 10, 2 );
+
+/**
+ * Whether the active theme's templates or parts, a published page, or a published pattern holds the block.
+ *
+ * @since $$next-version$$
+ *
+ * @return bool
+ */
+function is_block_placed() {
+	foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
+		foreach ( get_block_templates( array(), $type ) as $template ) {
+			$blocks = resolve_pattern_blocks( parse_blocks( (string) $template->content ) );
+			if ( has_block( BLOCK_NAME, serialize_blocks( $blocks ) ) ) {
+				return true;
+			}
+		}
+	}
+
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Runs only on saves, deletes and theme switches.
+	return (bool) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT ID FROM {$wpdb->posts} WHERE post_type IN ( 'page', 'wp_block' ) AND post_status = 'publish' AND post_content LIKE %s LIMIT 1",
+			'%' . $wpdb->esc_like( '<!-- wp:' . BLOCK_NAME ) . '%'
+		)
+	);
+}
+
 /**
  * HTML allowed in the banner: the post allowlist plus the dialog's aria-modal.
  *

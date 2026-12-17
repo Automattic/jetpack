@@ -103,16 +103,47 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The saved banner is queued for the footer only on a page that renders the block.
+	 * Resetting the part that held the block deletes the saved banner, unless a copy is left elsewhere.
+	 *
+	 * @dataProvider provide_other_copies
+	 *
+	 * @param bool $copy_in_page Whether a published page also holds the block.
 	 */
-	public function test_queues_banner_only_where_the_block_renders() {
-		$this->register_block();
-		$callback = 'Automattic\Jetpack\Extensions\CookieConsent\render_cookie_consent_template';
-		$this->assertFalse( has_action( 'wp_footer', $callback ) );
+	#[DataProvider( 'provide_other_copies' )]
+	public function test_reset_deletes_orphaned_banner( $copy_in_page ) {
+		$block = '<!-- wp:jetpack/cookie-consent --><div class="wp-block-jetpack-cookie-consent" role="dialog"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->';
+		$part  = self::factory()->post->create(
+			array(
+				'post_type'    => 'wp_template_part',
+				'post_content' => $block,
+			)
+		);
+		wp_set_post_terms( $part, get_stylesheet(), 'wp_theme' );
+		if ( $copy_in_page ) {
+			self::factory()->post->create(
+				array(
+					'post_type'    => 'page',
+					'post_content' => $block,
+				)
+			);
+		}
+		update_option( 'cookie_consent_template', $block );
 
-		do_blocks( '<!-- wp:jetpack/cookie-consent /-->' );
+		wp_delete_post( $part, true );
 
-		$this->assertSame( 10, has_action( 'wp_footer', $callback ) );
+		$this->assertSame( $copy_in_page, (bool) get_option( 'cookie_consent_template' ) );
+	}
+
+	/**
+	 * Whether another copy of the block is left after the reset.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_other_copies() {
+		return array(
+			'no other copy' => array( false ),
+			'copy in page'  => array( true ),
+		);
 	}
 
 	/**
