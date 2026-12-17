@@ -968,13 +968,21 @@ class Contact_Form_Block {
 		$atts     = $parsed_block['attrs'] ?? array();
 		$fallback = self::render_fallback( $atts );
 
-		// The engine adds its block gap only to blocks it renders itself, so apply the margin-top it set here.
-		$gap_style = (string) \WP_Style_Engine::compile_css( array_intersect_key( $parsed_block['email_attrs'] ?? array(), array_flip( array( 'margin-top' ) ) ), '' );
-		if ( '' === $gap_style ) {
+		if ( ! class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Utils\Table_Wrapper_Helper' ) ) {
 			return $fallback;
 		}
 
-		return sprintf( '<div style="%1$s">%2$s</div>', esc_attr( $gap_style ), $fallback );
+		// The engine sets margin-top on every block after the first, but only its own renderers apply it.
+		$margin_style = (string) \WP_Style_Engine::compile_css( array_intersect_key( $parsed_block['email_attrs'] ?? array(), array_flip( array( 'margin-top' ) ) ), '' );
+
+		// @phan-suppress-next-line PhanUndeclaredClassMethod -- Optional WooCommerce dependency, checked with class_exists() above.
+		return \Automattic\WooCommerce\EmailEditor\Integrations\Utils\Table_Wrapper_Helper::render_table_wrapper(
+			$fallback,
+			array(
+				'width' => '100%',
+				'style' => trim( $margin_style . ' border-collapse: separate;' ),
+			)
+		);
 	}
 
 	/**
