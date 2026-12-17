@@ -19,96 +19,6 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	const HANDLE = 'wp-block-custom-css';
 
 	/**
-	 * Mark the block as rendered on the active theme, as a page holding it would.
-	 */
-	public function set_up() {
-		parent::set_up();
-		update_option( 'cookie_consent_seen', get_stylesheet() );
-	}
-
-	/**
-	 * The footer prints the saved banner only while the block itself renders on the active theme.
-	 *
-	 * @dataProvider provide_seen_states
-	 *
-	 * @param string $state    What happened since the block last rendered.
-	 * @param bool   $expected Whether the banner prints.
-	 */
-	#[DataProvider( 'provide_seen_states' )]
-	public function test_prints_banner_only_where_block_renders( $state, $expected ) {
-		$this->register_block();
-		$block = '<!-- wp:jetpack/cookie-consent --><div class="wp-block-jetpack-cookie-consent" role="dialog"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->';
-		update_option( 'cookie_consent_template', $block );
-		if ( 'unrelated post saved' === $state ) {
-			wp_update_post( array( 'ID' => self::factory()->post->create() ) );
-		} elseif ( 'template part saved' === $state ) {
-			self::factory()->post->create( array( 'post_type' => 'wp_template_part' ) );
-		} elseif ( 'other theme' === $state ) {
-			update_option( 'cookie_consent_seen', 'another-theme' );
-		} elseif ( 'never recorded' === $state ) {
-			delete_option( 'cookie_consent_seen' );
-		} elseif ( 'template part saved, page holds the block' === $state ) {
-			self::factory()->post->create(
-				array(
-					'post_type'    => 'page',
-					'post_content' => $block,
-				)
-			);
-			self::factory()->post->create( array( 'post_type' => 'wp_template_part' ) );
-		} elseif ( 'draft with the block saved' === $state ) {
-			wp_update_post(
-				array(
-					'ID' => self::factory()->post->create(
-						array(
-							'post_status'  => 'draft',
-							'post_content' => $block,
-						)
-					),
-				)
-			);
-		} elseif ( 'inactive theme updated' === $state ) {
-			CookieConsent\forget_seen_banner_after_theme_update(
-				null,
-				array(
-					'type'  => 'theme',
-					'theme' => 'an-inactive-theme',
-				)
-			);
-		} elseif ( 'switched away before any record' === $state ) {
-			delete_option( 'cookie_consent_seen' );
-			do_action( 'switch_theme', 'New', wp_get_theme(), wp_get_theme( 'the-old-theme' ) );
-		} elseif ( 'block rendered again' === $state ) {
-			self::factory()->post->create( array( 'post_type' => 'wp_template_part' ) );
-			// A theme-rendered page; firing the action would also run core's redirects.
-			$GLOBALS['wp_actions']['template_redirect'] = 1;
-			render_block( parse_blocks( $block )[0] );
-		}
-
-		ob_start();
-		CookieConsent\render_cookie_consent_template();
-		$this->assertSame( $expected, str_contains( ob_get_clean(), 'role="dialog"' ) );
-	}
-
-	/**
-	 * What happened since the block last rendered.
-	 *
-	 * @return array[]
-	 */
-	public static function provide_seen_states() {
-		return array(
-			'unrelated post saved'                      => array( 'unrelated post saved', true ),
-			'template part saved'                       => array( 'template part saved', false ),
-			'other theme'                               => array( 'other theme', false ),
-			'never recorded'                            => array( 'never recorded', true ),
-			'template part saved, page holds the block' => array( 'template part saved, page holds the block', true ),
-			'draft with the block saved'                => array( 'draft with the block saved', true ),
-			'inactive theme updated'                    => array( 'inactive theme updated', true ),
-			'switched away before any record'           => array( 'switched away before any record', false ),
-			'block rendered again'                      => array( 'block rendered again', true ),
-		);
-	}
-
-	/**
 	 * Reset the core handle between tests.
 	 */
 	public function tear_down() {
@@ -190,6 +100,19 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 				),
 			)
 		);
+	}
+
+	/**
+	 * The saved banner is queued for the footer only on a page that renders the block.
+	 */
+	public function test_queues_banner_only_where_the_block_renders() {
+		$this->register_block();
+		$callback = 'Automattic\Jetpack\Extensions\CookieConsent\render_cookie_consent_template';
+		$this->assertFalse( has_action( 'wp_footer', $callback ) );
+
+		do_blocks( '<!-- wp:jetpack/cookie-consent /-->' );
+
+		$this->assertSame( 10, has_action( 'wp_footer', $callback ) );
 	}
 
 	/**

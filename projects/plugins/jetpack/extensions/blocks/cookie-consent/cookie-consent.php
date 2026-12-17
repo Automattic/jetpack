@@ -62,20 +62,13 @@ add_action( 'init', __NAMESPACE__ . '\register_block' );
  * @return string
  */
 function load_assets( $attr, $content ) {
+	// Like core's Image lightbox, print the saved banner only where the block renders, so removing the block removes it.
+	add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
+
 	// We want to bust the cache even if the cookie isn't set.
 	// This is needed for when the cookie expires,
 	// and we should send fresh HTML with the cookie block in it.
 	notify_batcache_that_content_changed();
-
-	// The footer's own render of the saved banner sets render_from_template, so it can't keep the banner alive.
-	$seen = get_option( 'cookie_consent_seen' );
-	if ( empty( $attr['render_from_template'] ) && get_stylesheet() !== $seen && is_public_render() ) {
-		update_option( 'cookie_consent_seen', get_stylesheet() );
-		// Pages cached while the record was cleared lack the banner.
-		if ( false !== $seen ) {
-			clear_page_caches();
-		}
-	}
 
 	if (
 		/**
@@ -143,13 +136,8 @@ function render_cookie_consent_template() {
 	}
 
 	$template = get_option( 'cookie_consent_template' );
-	if ( empty( $template ) ) {
-		return;
-	}
 
-	// Print only while the block itself renders on this theme. Never recorded (sites from before this check) means print, as before.
-	$seen = get_option( 'cookie_consent_seen' );
-	if ( false !== $seen && get_stylesheet() !== $seen ) {
+	if ( empty( $template ) ) {
 		return;
 	}
 
@@ -166,165 +154,6 @@ function render_cookie_consent_template() {
 		}
 	}
 }
-add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
-
-/**
- * Whether this render is of public content: REST responses, admin screens and previews can render content visitors don't see.
- *
- * @since $$next-version$$
- *
- * @return bool
- */
-function is_public_render() {
-	// Only theme-rendered pages: API, cron and CLI renders can include content visitors don't see.
-	if ( ! did_action( 'template_redirect' ) || is_admin() || wp_is_serving_rest_request() || wp_doing_ajax() || is_preview() || is_customize_preview() ) {
-		return false;
-	}
-	return ! is_singular() || 'publish' === get_post_status( get_queried_object() );
-}
-
-/**
- * Forget where the block rendered once a change could have removed it; the next page that renders it records it again.
- *
- * @since $$next-version$$
- *
- * @param int           $post_id     Post ID.
- * @param \WP_Post      $post        Post saved or deleted.
- * @param bool|null     $update      Whether a save updated an existing post.
- * @param \WP_Post|null $post_before Post before an update.
- */
-function forget_seen_banner( $post_id, $post, $update = null, $post_before = null ) {
-	if ( 'revision' === $post->post_type ) {
-		return;
-	}
-	// A template can drop the part holding the block without naming it; any other post must have shown the block publicly.
-	$old = $post_before ?? $post;
-	if ( ! in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) && ( 'publish' !== $old->post_status || ! has_block( BLOCK_NAME, $old->post_content ) ) ) {
-		return;
-	}
-	forget_seen_banner_now();
-}
-add_action( 'wp_after_insert_post', __NAMESPACE__ . '\forget_seen_banner', 10, 4 );
-add_action( 'deleted_post', __NAMESPACE__ . '\forget_seen_banner', 10, 2 );
-
-/**
- * Forget where the block rendered, unless a published post still holds it: posts render it on any theme, and a cached copy can't record it again.
- *
- * @since $$next-version$$
- */
-function forget_seen_banner_now() {
-	if ( ! get_option( 'cookie_consent_template' ) ) {
-		return;
-	}
-	$seen = published_post_holds_block() ? get_stylesheet() : '';
-	if ( get_option( 'cookie_consent_seen' ) !== $seen ) {
-		update_option( 'cookie_consent_seen', $seen );
-		// A cached page holding the block could otherwise never record it again.
-		clear_page_caches();
-	}
-}
-
-/**
- * Clear this site's full-page caches, so pages cached with or without the banner render again.
- *
- * @since $$next-version$$
- */
-function clear_page_caches() {
-	global $wpdb;
-	// WordPress.com's edge cache, as the Forms package does; a no-op elsewhere.
-	do_action( 'edge_cache_purge_domain' );
-	// On path-based networks these clear a directory that also holds other sites' caches.
-	if ( is_multisite() ) {
-		return;
-	}
-	do_action( 'jetpack_boost_clear_page_cache_all' );
-	if ( function_exists( 'wp_cache_clear_cache' ) ) {
-		// 0 on single-site; a blog ID there reaches get_blog_option(), which only multisite defines.
-		wp_cache_clear_cache( $wpdb->blogid );
-	}
-}
-
-/**
- * Whether a published post of any type holds the block; templates and patterns render it only where something uses them.
- *
- * @since $$next-version$$
- *
- * @return bool
- */
-function published_post_holds_block() {
-	global $wpdb;
-	// Reuse a miss for the rest of a bulk request; a copy published later in it is recorded again when it renders.
-	wp_cache_add_non_persistent_groups( 'jetpack_cookie_consent' );
-	if ( wp_cache_get( 'none_left', 'jetpack_cookie_consent' ) ) {
-		return false;
-	}
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Runs only on changes that could remove the block, not on page views.
-	$none_left = ! $wpdb->get_var(
-		$wpdb->prepare(
-			"SELECT ID FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type NOT IN ( 'wp_template', 'wp_template_part', 'wp_block' ) AND post_content LIKE %s LIMIT 1",
-			'%' . $wpdb->esc_like( '<!-- wp:' . BLOCK_NAME ) . '%'
-		)
-	);
-	if ( $none_left ) {
-		wp_cache_set( 'none_left', true, 'jetpack_cookie_consent' );
-	}
-	return ! $none_left;
-}
-
-/**
- * Forget where the block rendered after a theme update, which can change the theme's own templates.
- *
- * @since $$next-version$$
- *
- * @param \WP_Upgrader $upgrader   Upgrader.
- * @param array        $hook_extra Details of the update.
- */
-function forget_seen_banner_after_theme_update( $upgrader, $hook_extra ) {
-	$themes = $hook_extra['themes'] ?? array( $hook_extra['theme'] ?? '' );
-	if ( 'theme' === ( $hook_extra['type'] ?? '' ) && array_intersect( (array) $themes, array( get_stylesheet(), get_template() ) ) ) {
-		forget_seen_banner_now();
-	}
-}
-add_action( 'upgrader_process_complete', __NAMESPACE__ . '\forget_seen_banner_after_theme_update', 10, 2 );
-
-/**
- * Forget where the block rendered when a published page moves to another template.
- *
- * @since $$next-version$$
- *
- * @param int    $meta_id  Meta ID.
- * @param int    $post_id  Post ID.
- * @param string $meta_key Meta key.
- */
-function forget_seen_banner_on_template_change( $meta_id, $post_id, $meta_key ) {
-	if ( '_wp_page_template' === $meta_key && 'publish' === get_post_status( $post_id ) ) {
-		forget_seen_banner_now();
-	}
-}
-add_action( 'updated_post_meta', __NAMESPACE__ . '\forget_seen_banner_on_template_change', 10, 3 );
-add_action( 'added_post_meta', __NAMESPACE__ . '\forget_seen_banner_on_template_change', 10, 3 );
-
-/**
- * Tie a banner saved before the render record existed to the theme being left, so the new theme doesn't inherit it.
- *
- * @since $$next-version$$
- *
- * @param string    $new_name  New theme name.
- * @param \WP_Theme $new_theme New theme.
- * @param \WP_Theme $old_theme Old theme.
- */
-function remember_banner_theme_on_switch( $new_name, $new_theme, $old_theme ) {
-	if ( ! get_option( 'cookie_consent_template' ) ) {
-		return;
-	}
-	if ( published_post_holds_block() ) {
-		update_option( 'cookie_consent_seen', get_stylesheet() );
-	} elseif ( false === get_option( 'cookie_consent_seen' ) && $old_theme instanceof \WP_Theme ) {
-		update_option( 'cookie_consent_seen', $old_theme->get_stylesheet() );
-	}
-}
-add_action( 'switch_theme', __NAMESPACE__ . '\remember_banner_theme_on_switch', 10, 3 );
-
 /**
  * HTML allowed in the banner: the post allowlist plus the dialog's aria-modal.
  *
