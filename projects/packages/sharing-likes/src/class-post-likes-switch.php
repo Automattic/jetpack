@@ -9,6 +9,7 @@ declare( strict_types = 1 );
 
 namespace Automattic\Jetpack\Sharing_Likes;
 
+use Automattic\Jetpack\Sharing_Likes\Hooked_Blocks\Hooked_Blocks;
 use Automattic\Jetpack\Sharing_Likes\Settings\Likes_Options;
 
 /**
@@ -90,6 +91,35 @@ final class Post_Likes_Switch {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Whether visitors see a Like button on the post: the legacy one, or the Like block that replaced it.
+	 *
+	 * Call it switched to the post's blog. Switching to the Like block turns legacy Likes off sitewide,
+	 * so that setting alone can't answer. Templates saved in the Site Editor aren't read, to keep it cheap.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param \WP_Post $post The post.
+	 */
+	public static function post_shows_like_button( \WP_Post $post ): bool {
+		if ( '' !== $post->post_password ) {
+			return false;
+		}
+
+		$switched = get_post_meta( $post->ID, self::META_KEY, true );
+
+		// The legacy rule the WordPress.com post API reports as `likes_enabled`, so any truthy switch forces Likes on.
+		if ( $switched || ( Likes_Options::likes_enabled_sitewide() && '0' !== $switched ) ) {
+			return true;
+		}
+
+		if ( '0' === $switched ) {
+			return false;
+		}
+
+		return has_block( Block_Names::LIKE, $post->post_content ) || Hooked_Blocks::adds_block_to_post( Block_Names::LIKE, $post );
 	}
 
 	/**

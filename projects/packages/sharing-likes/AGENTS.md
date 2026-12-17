@@ -106,6 +106,12 @@ Simple loads that `sharing.php` too, but neither Likes module, so
 there. The `jetpack_post_likes_*` and `jetpack_post_sharing_*` functions those
 files still define are deprecated wrappers around these classes.
 
+`Post_Likes_Switch::post_shows_like_button()` says whether visitors see a Like
+button at all, legacy or block, which WordPress.com's post API and Reader read.
+Its block half asks `Hooked_Blocks::adds_block_to_post()`, which applies the
+hook's own gates but reads no template, so a template saved in the Site Editor
+can make it wrong.
+
 They are namespaced classes rather than a file both environments include because
 WordPress.com Simple defines same-named global Likes functions in
 `wp-content/mu-plugins/likes/jetpack-likes.php`; a shared file of functions would

@@ -9,11 +9,15 @@ declare( strict_types = 1 );
 
 namespace Automattic\Jetpack\Sharing_Likes;
 
+use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Sharing_Likes\Hooked_Blocks\Template_Placements;
+use Automattic\Jetpack\Sharing_Likes\Settings\Section_Environment;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 
 require_once __DIR__ . '/lib/trait-post-switch-helpers.php';
+require_once __DIR__ . '/lib/trait-section-environment.php';
 
 /**
  * @covers \Automattic\Jetpack\Sharing_Likes\Post_Likes_Switch
@@ -22,6 +26,7 @@ require_once __DIR__ . '/lib/trait-post-switch-helpers.php';
 class Post_Likes_Switch_Test extends BaseTestCase {
 
 	use Post_Switch_Helpers;
+	use Section_Environment;
 
 	/**
 	 * Start every case from a published post and the extra post types.
@@ -37,6 +42,12 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 	 */
 	public function tear_down() {
 		$this->tear_down_post_switch();
+		$this->tear_down_site();
+		Constants::clear_constants();
+
+		foreach ( array( 'disabled_likes', 'disabled_reblogs', Template_Placements::OPTIONS[ Template_Placements::FEATURE_LIKES ] ) as $option ) {
+			delete_option( $option );
+		}
 
 		parent::tear_down();
 	}
@@ -201,5 +212,55 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 
 		$this->assertTrue( Post_Likes_Switch::update_value( true, get_post( $this->post_id ) ) );
 		$this->assertFalse( Post_Likes_Switch::update_value( true, get_post( $this->post_id ) ) );
+	}
+
+	/**
+	 * Stored switch, options, post fields, and whether visitors see a Like button.
+	 *
+	 * @return array<string, array{0: ?string, 1: array<string, int>, 2: array<string, string>, 3: bool}>
+	 */
+	public static function provide_like_buttons(): array {
+		$switched_to_block = array(
+			'disabled_likes'   => 1,
+			'disabled_reblogs' => 1,
+		);
+
+		return array(
+			'legacy Likes on'                => array( null, array(), array(), true ),
+			'password protected'             => array( null, array(), array( 'post_password' => 'secret' ), false ),
+			// Reblog keeps the legacy widget, so only the block in the content shows a Like button.
+			'Like block in the content'      => array( null, array( 'disabled_likes' => 1 ), array( 'post_content' => '<!-- wp:jetpack/like /-->' ), true ),
+			'Like block hooked'              => array( null, $switched_to_block, array(), true ),
+			'Reblog still on'                => array( null, array( 'disabled_likes' => 1 ), array(), false ),
+			'Likes switched off on the post' => array( '0', $switched_to_block, array( 'post_content' => '<!-- wp:jetpack/like /-->' ), false ),
+		);
+	}
+
+	/**
+	 * On a Simple site with a block theme whose template placements put the Like block after the content.
+	 *
+	 * @param string|null           $switched Stored `switch_like_status`, or null for none.
+	 * @param array<string, int>    $options  Options to store.
+	 * @param array<string, string> $fields   Post fields.
+	 * @param bool                  $expected Whether visitors see a Like button.
+	 * @dataProvider provide_like_buttons
+	 */
+	#[DataProvider( 'provide_like_buttons' )]
+	public function test_post_shows_like_button( ?string $switched, array $options, array $fields, bool $expected ): void {
+		$this->set_up_site();
+		$this->given_block_theme();
+		Constants::set_constant( 'IS_WPCOM', true );
+		Template_Placements::update( Template_Placements::FEATURE_LIKES, array( Template_Placements::AFTER_CONTENT ) );
+		foreach ( $options as $name => $value ) {
+			update_option( $name, $value );
+		}
+		if ( null !== $switched ) {
+			update_post_meta( $this->post_id, 'switch_like_status', $switched );
+		}
+		if ( $fields ) {
+			wp_update_post( array_merge( array( 'ID' => $this->post_id ), $fields ) );
+		}
+
+		$this->assertSame( $expected, Post_Likes_Switch::post_shows_like_button( get_post( $this->post_id ) ) );
 	}
 }
