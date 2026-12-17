@@ -427,9 +427,8 @@ class Local_Report_Test extends BaseTestCase {
 		$third_hour  = array( '2026-11-01 02:00:00', '2026-11-01 02:59:59' );
 		// Core lists the repeated hour once when it has orders, and twice when it has none.
 		$this->core_pages = array(
-			$this->customers_page( 5, array( array( $first_hour, 1 ), array( $second_hour, 4 ), array( $third_hour, 0 ) ) ),
-			$this->customers_page( 3, array( array( $first_hour, 2 ), array( $second_hour, 0 ), array( $second_hour, 0 ), array( $third_hour, 2 ) ) ),
-			$this->customers_page( 6, array( array( $first_hour, 2 ), array( $second_hour, 4 ), array( $third_hour, 2 ) ) ),
+			$this->customers_page( 3, array( array( $first_hour, 1 ), array( $second_hour, 0 ), array( $second_hour, 0 ), array( $third_hour, 2 ) ) ),
+			$this->customers_page( 7, array( array( $first_hour, 1 ), array( $second_hour, 4 ), array( $third_hour, 3 ) ) ),
 		);
 
 		$response = $this->get_local(
@@ -446,19 +445,19 @@ class Local_Report_Test extends BaseTestCase {
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame(
 			array(
-				'new_customers'       => '5',
-				'returning_customers' => '3',
-				'total_customers'     => '6',
+				'new_customers'       => '3',
+				'total_customers'     => '7',
 				'date_start'          => '2026-11-01T00:00:00-04:00',
 				'date_end'            => '2026-11-01T02:59:59-05:00',
+				'returning_customers' => '4',
 			),
 			$data['summary']
 		);
 		$this->assertSame(
 			array(
-				array( '2026-11-01 00', '1', '2', '2' ),
-				array( '2026-11-01 01', '4', '0', '4' ),
-				array( '2026-11-01 02', '0', '2', '2' ),
+				array( '2026-11-01 00', '1', '0', '1' ),
+				array( '2026-11-01 01', '0', '4', '4' ),
+				array( '2026-11-01 02', '2', '1', '3' ),
 			),
 			array_map(
 				static fn( $row ) => array( $row['time_interval'], $row['new_customers'], $row['returning_customers'], $row['total_customers'] ),
@@ -471,6 +470,39 @@ class Local_Report_Test extends BaseTestCase {
 	}
 
 	/**
+	 * @dataProvider data_returning_customers
+	 *
+	 * @param array       $new_totals Core's totals for the new customers.
+	 * @param array       $all_totals Core's totals for every customer.
+	 * @param string|null $returning  The returning customers expected, or null for a refused answer.
+	 */
+	#[DataProvider( 'data_returning_customers' )]
+	public function test_takes_returning_customers_as_those_who_are_not_new( array $new_totals, array $all_totals, $returning ) {
+		$this->core_pages = array(
+			array( 'totals' => $new_totals ) + $this->customers_page( 0 ),
+			array( 'totals' => $all_totals ) + $this->customers_page( 0 ),
+		);
+
+		$response = $this->get_local( array( 'report_fields' => 'returning_customers' ), 'customers/by-date' );
+		$data     = $response->get_data();
+
+		$this->assertSame( null === $returning ? 502 : 200, $response->get_status() );
+		$this->assertSame( $returning, $data['summary']['returning_customers'] ?? null );
+	}
+
+	/**
+	 * @return array<string, array{0: array, 1: array, 2: string|null}>
+	 */
+	public static function data_returning_customers() {
+		return array(
+			'a first and a repeat order in the period' => array( array( 'total_customers' => 1 ), array( 'total_customers' => 1 ), '0' ),
+			'only a refund in the period'              => array( array( 'total_customers' => 0 ), array( 'total_customers' => 0 ), '0' ),
+			'no count of new customers'                => array( array(), array( 'total_customers' => 4 ), null ),
+			'no count of all customers'                => array( array( 'total_customers' => 4 ), array(), null ),
+		);
+	}
+
+	/**
 	 * @dataProvider data_customer_runs
 	 *
 	 * @param string $fields The `report_fields` param.
@@ -478,12 +510,13 @@ class Local_Report_Test extends BaseTestCase {
 	 */
 	#[DataProvider( 'data_customer_runs' )]
 	public function test_runs_core_only_for_the_customer_counts_asked_for( $fields, array $runs ) {
-		$this->core_pages = array_fill( 0, 3, $this->customers_page( 1 ) );
+		$this->core_pages = array_fill( 0, 2, $this->customers_page( 1 ) );
 
 		$response = $this->get_local( array( 'report_fields' => $fields ), 'customers/by-date' );
 
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( $runs, array_map( static fn( $query ) => $query['customer_type'] ?? null, $this->core_queries ) );
+		$this->assertSame( array_fill( 0, count( $runs ), 'none' ), array_column( $this->core_queries, 'refunds' ) );
 	}
 
 	/**
@@ -491,9 +524,10 @@ class Local_Report_Test extends BaseTestCase {
 	 */
 	public static function data_customer_runs() {
 		return array(
-			'both types'     => array( 'new_customers,returning_customers', array( 'new', 'returning' ) ),
-			'one type'       => array( 'returning_customers', array( 'returning' ) ),
-			'only the total' => array( 'total_customers', array( null ) ),
+			'both types'         => array( 'new_customers,returning_customers', array( 'new', null ) ),
+			'only the returning' => array( 'returning_customers', array( 'new', null ) ),
+			'only the new'       => array( 'new_customers', array( 'new' ) ),
+			'only the total'     => array( 'total_customers', array( null ) ),
 		);
 	}
 

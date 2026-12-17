@@ -84,34 +84,13 @@ it.each( [
 	expect( props.status.isError ).toBe( isError );
 } );
 
-it.each( [
-	[ 'states the total of customers who are both new and returning', 3, 5, 6 ],
-	[ 'leaves the total out for a period with only refunds, so it reads as empty', 0, 0, undefined ],
-] )( '%s', ( _, newCustomers, returningCustomers, total ) => {
-	const summary = {
-		new_customers: newCustomers,
-		returning_customers: returningCustomers,
-		total_customers: 6,
-	};
-	mockUseReportCustomersByDate.mockReturnValue( {
-		...loaded( [] ),
-		primary: { data: { summary, data: [] } },
-		comparison: { data: { summary: { ...summary, total_customers: 4 } } },
-		hasComparison: true,
-	} );
-
-	render( <NewVsReturningCustomerRender attributes={ {} } /> );
-
-	expect( mockDonut.mock.lastCall[ 0 ] ).toMatchObject( { total, previousTotal: 4 } );
-} );
-
-it( 'reads the counts from the source the site allows', () => {
+it( 'reads both counts from the source the site allows', () => {
 	mockUseReportCustomersByDate.mockReturnValue( loaded( [] ) );
 
 	render( <NewVsReturningCustomerRender attributes={ {} } /> );
 
 	expect( mockUseReportCustomersByDate.mock.lastCall[ 1 ] ).toEqual( {
 		provider: 'auto',
-		reportFields: [ 'new_customers', 'returning_customers', 'total_customers' ],
+		reportFields: [ 'new_customers', 'returning_customers' ],
 	} );
 } );
