@@ -28,6 +28,7 @@ require_once ABSPATH . 'wp-admin/includes/plugin.php';
  * @covers ::Automattic\Jetpack\PremiumAnalytics\has_cached_jetpack_plan
  * @covers ::Automattic\Jetpack\PremiumAnalytics\has_jetpack_stats_commercial_purchase
  * @covers ::Automattic\Jetpack\PremiumAnalytics\has_jetpack_stats_product
+ * @covers ::Automattic\Jetpack\PremiumAnalytics\has_jetpack_stats_advanced_modules
  * @covers ::Automattic\Jetpack\PremiumAnalytics\offers_free_site_upgrade
  * @covers ::Automattic\Jetpack\PremiumAnalytics\get_dashboard_first_visit
  * @covers ::Automattic\Jetpack\PremiumAnalytics\get_locked_stats_features
@@ -49,6 +50,7 @@ require_once ABSPATH . 'wp-admin/includes/plugin.php';
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\has_cached_jetpack_plan' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\has_jetpack_stats_commercial_purchase' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\has_jetpack_stats_product' )]
+#[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\has_jetpack_stats_advanced_modules' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\offers_free_site_upgrade' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\get_dashboard_first_visit' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\get_locked_stats_features' )]
@@ -318,16 +320,17 @@ class Stats_Plan_Gates_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Stats counts PWYW as paid and stops its upgrade prompts, while the free Stats product still gets the offer.
+	 * Stats counts PWYW as paid and stops its upgrade prompts, while the free Stats product still gets the offer unless its plan opens what the banner sells.
 	 *
 	 * @dataProvider provide_free_site_upgrade_products
 	 *
-	 * @param string $slug     The site's Stats product.
-	 * @param bool   $expected Whether the plan is offered.
+	 * @param string   $slug     The site's Stats product.
+	 * @param string[] $features The cached plan's active features.
+	 * @param bool     $expected Whether the plan is offered.
 	 */
 	#[DataProvider( 'provide_free_site_upgrade_products' )]
-	public function test_free_site_upgrade_follows_stats_product( $slug, $expected ) {
-		update_option( 'jetpack_active_plan', self::FREE_PLAN );
+	public function test_free_site_upgrade_follows_stats_product( $slug, $features, $expected ) {
+		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => $features ) ) + self::FREE_PLAN );
 		update_option( 'jetpack_site_products', array( array( 'product_slug' => $slug ) ) );
 		update_option( DASHBOARD_FIRST_VISIT_OPTION, time() - 31 * DAY_IN_SECONDS );
 
@@ -341,8 +344,9 @@ class Stats_Plan_Gates_Test extends BaseTestCase {
 	 */
 	public static function provide_free_site_upgrade_products() {
 		return array(
-			'PWYW Stats' => array( 'jetpack_stats_pwyw_yearly', false ),
-			'free Stats' => array( 'jetpack_stats_free_yearly', true ),
+			'PWYW Stats'                           => array( 'jetpack_stats_pwyw_yearly', array( 'akismet' ), false ),
+			'free Stats'                           => array( 'jetpack_stats_free_yearly', array( 'akismet' ), true ),
+			'free Stats with the advanced modules' => array( 'jetpack_stats_free_yearly', array( 'akismet', 'stats-advanced-modules' ), false ),
 		);
 	}
 
@@ -937,6 +941,25 @@ class Stats_Plan_Gates_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A plan cached before WordPress.com added the feature lacks it.
+	 */
+	public function test_a_stale_plan_refreshed_with_the_advanced_modules_opens_them() {
+		update_option( 'jetpack_active_plan', self::FREE_PLAN );
+		$this->assertArrayHasKey( 'utm', get_stats_plan_gates()['locked_features'] );
+
+		$plan = array( 'features' => array( 'active' => array( 'stats-advanced-modules' ) ) ) + self::FREE_PLAN;
+		$this->open_dashboard_with_counted_plan_fetches(
+			array(
+				'response' => array( 'code' => 200 ),
+				'body'     => wp_json_encode( array( 'plan' => $plan ), JSON_UNESCAPED_SLASHES ),
+			)
+		);
+		maybe_refresh_jetpack_plan();
+
+		$this->assertSame( array(), get_stats_plan_gates()['locked_features'] );
+	}
+
+	/**
 	 * Coming back from checkout refreshes again, even right after the empty-cache refresh.
 	 */
 	public function test_purchase_return_refreshes_after_an_empty_cache_refresh() {
@@ -944,7 +967,7 @@ class Stats_Plan_Gates_Test extends BaseTestCase {
 		maybe_refresh_jetpack_plan();
 		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- The second load is the throttle under test.
 		maybe_refresh_jetpack_plan();
-		$this->assertSame( 1, $this->plan_requests, 'A cached plan is left alone.' );
+		$this->assertSame( 1, $this->plan_requests, 'A fresh plan is left alone.' );
 
 		$_GET['statsPurchaseSuccess'] = 'paid';
 		maybe_refresh_jetpack_plan();
