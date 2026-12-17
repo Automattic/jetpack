@@ -191,15 +191,12 @@ If you run into compatibility issues, please do let us know. You can drop us a l
 4. Historical performance tracking with the upgraded plan.
 
 == Changelog ==
-### 4.10.1 - 2026-12-15
-#### Security
-- Concatenate JS/CSS: Fix combined CSS and JavaScript files failing to load on some servers after the check for how to serve them passed by mistake.
-- Page Cache: Improve how debug log files are written.
-
+### 4.10.2 - 2026-12-17
 #### Fixed
-- Activity Log: Fix a loop that could flood the database with writes when the Activity Log is first switched on.
-- Activity Log: Fix an issue that could prevent deleting Boost or turn Activity Log back on during removal.
-- Concatenate JS: Fix script errors that could stop features from loading, such as the WooCommerce Checkout block.
+- Admin shell: Open the Boost dashboard, not Getting Started, when you switch to Boost from another Jetpack dashboard after buying a plan that includes Boost.
+- Critical CSS: Keep serving manual Critical CSS after a site's first upgrade from the free plan, until automatic Critical CSS is turned on, without offering an upgrade.
+- Dashboard: Load the Boost page faster on plans that include priority support, by skipping the plan features lookup when the plan hasn't changed.
+- Fix an error that prevented deleting Jetpack Boost while WooCommerce was active.
 
 --------
 
