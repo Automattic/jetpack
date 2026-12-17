@@ -254,6 +254,43 @@ class Wpcom_PayPal_Buttons_Rollout_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Sites with the flag off skip the kill switch check.
+	 *
+	 * @dataProvider provide_kill_switch_checks
+	 *
+	 * @param int $percent  The rollout percent.
+	 * @param int $expected How many times the kill switch is checked.
+	 */
+	#[DataProvider( 'provide_kill_switch_checks' )]
+	public function test_only_sites_with_the_flag_on_check_the_kill_switch( $percent, $expected ) {
+		$this->given( false, 12345, $percent );
+		$checks = 0;
+		add_filter(
+			'wpcom_paypal_buttons_kill_switch',
+			static function ( $killed ) use ( &$checks ) {
+				++$checks;
+				return $killed;
+			}
+		);
+
+		Feature_Flags::is_enabled( self::FLAG );
+
+		$this->assertSame( $expected, $checks );
+	}
+
+	/**
+	 * Data for test_only_sites_with_the_flag_on_check_the_kill_switch().
+	 *
+	 * @return array<string, array{int, int}>
+	 */
+	public static function provide_kill_switch_checks() {
+		return array(
+			'flag off' => array( 0, 0 ),
+			'flag on'  => array( 100, 1 ),
+		);
+	}
+
+	/**
 	 * KILLED or the kill option turns the kill switch on. Subclasses set KILLED.
 	 *
 	 * @dataProvider provide_kill_switch
