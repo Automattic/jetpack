@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-Cookie Consent: Remove the banner when its block is removed outside the Site Editor canvas, such as by resetting a template part or switching themes.
+Cookie Consent: Stop showing the banner once its block is no longer on the site, such as after resetting a template part or switching themes.

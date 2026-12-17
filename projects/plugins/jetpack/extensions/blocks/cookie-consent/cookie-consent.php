@@ -10,9 +10,6 @@
 namespace Automattic\Jetpack\Extensions\CookieConsent;
 
 use Automattic\Jetpack\Blocks;
-use Automattic\Jetpack\Status\Host;
-use Automattic\Jetpack\Tracking;
-use Jetpack;
 use Jetpack_Gutenberg;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -69,6 +66,11 @@ function load_assets( $attr, $content ) {
 	// This is needed for when the cookie expires,
 	// and we should send fresh HTML with the cookie block in it.
 	notify_batcache_that_content_changed();
+
+	// The footer's own render of the saved banner sets render_from_template, so it can't keep the banner alive.
+	if ( empty( $attr['render_from_template'] ) && get_option( 'cookie_consent_seen' ) !== get_stylesheet() ) {
+		update_option( 'cookie_consent_seen', get_stylesheet() );
+	}
 
 	if (
 		/**
@@ -137,7 +139,8 @@ function render_cookie_consent_template() {
 
 	$template = get_option( 'cookie_consent_template' );
 
-	if ( empty( $template ) ) {
+	// Print only while the block itself renders on this theme, so removing it by any route removes the banner.
+	if ( empty( $template ) || get_option( 'cookie_consent_seen' ) !== get_stylesheet() ) {
 		return;
 	}
 
@@ -157,186 +160,24 @@ function render_cookie_consent_template() {
 add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
 
 /**
- * Delete the saved banner once no copy of the block is left, and restore it when switching back to a theme whose templates hold it.
- *
- * The editor saves it only from the Site Editor canvas; this covers resets, theme switches and edits made elsewhere.
+ * Forget where the block rendered once content changes; the next page that renders it records it again.
  *
  * @since $$next-version$$
  *
- * @param \WP_Post|string|null $post Post that held the block, or the old theme name on a theme switch.
+ * @param int|mixed     $post_id Post ID, or other hook data.
+ * @param \WP_Post|null $post    Post saved or deleted.
  */
-function sync_saved_banner( $post = null ) {
-	if ( defined( 'WP_IMPORTING' ) && WP_IMPORTING ) {
+function forget_seen_banner( $post_id = 0, $post = null ) {
+	// Orders, logs and other posts without editable content can't remove the block, and some plugins write them on every request.
+	if ( $post instanceof \WP_Post && ! post_type_supports( $post->post_type, 'editor' ) ) {
 		return;
 	}
-	$is_switch = 'after_switch_theme' === current_action();
-	// Classic themes have no Site Editor to add the block back, so keep their banner as before.
-	if ( $is_switch && ! wp_is_block_theme() ) {
-		return;
-	}
-
-	if ( get_option( 'cookie_consent_template' ) ) {
-		if ( ! find_template_block() && ! post_holds_block() ) {
-			delete_option( 'cookie_consent_template' );
-			if ( $is_switch ) {
-				// Core keeps the outgoing stylesheet here until this hook has run.
-				update_option( 'cookie_consent_template_removed', get_option( 'theme_switched' ), false );
-			}
-			record_sync_event( 'deleted', $post );
-		}
-		return;
-	}
-
-	// Only undo this cleanup, on returning to the theme that lost the banner: other template blocks stay local.
-	if ( ! $is_switch || get_stylesheet() !== get_option( 'cookie_consent_template_removed' ) ) {
-		return;
-	}
-	$block = find_template_block();
-	if ( $block ) {
-		update_option( 'cookie_consent_template', serialize_block( $block ) );
-		record_sync_event( 'restored', $post );
-	}
+	delete_option( 'cookie_consent_seen' );
 }
-add_action( 'after_switch_theme', __NAMESPACE__ . '\sync_saved_banner' );
-
-/**
- * Forget a pending restore once the banner is written, by the Site Editor or by the restore itself.
- *
- * @since $$next-version$$
- */
-function forget_removed_banner() {
-	delete_option( 'cookie_consent_template_removed' );
-}
-add_action( 'add_option_cookie_consent_template', __NAMESPACE__ . '\forget_removed_banner' );
-add_action( 'update_option_cookie_consent_template', __NAMESPACE__ . '\forget_removed_banner' );
-
-/**
- * Re-check the saved banner when a post of any type that held the block is updated, trashed or deleted.
- *
- * Other writes can't remove a copy, so they skip the scan.
- *
- * @since $$next-version$$
- *
- * @param int           $post_id     Post ID.
- * @param \WP_Post      $post        Post after the update, or the deleted post.
- * @param \WP_Post|null $post_before Post before the update.
- */
-function sync_after_post_change( $post_id, $post, $post_before = null ) {
-	// Revisions never count as a copy, so writing one can't remove the last.
-	if ( 'revision' === $post->post_type ) {
-		return;
-	}
-	$old  = ( $post_before ?? $post )->post_content;
-	$held = has_block( BLOCK_NAME, $old );
-	// Templates can hold the block through a registered pattern, which the scan also counts.
-	if ( ! $held && in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) ) {
-		$held = (bool) find_block( resolve_pattern_blocks( parse_blocks( $old ) ) );
-	}
-	if ( $held ) {
-		sync_saved_banner( $post );
-	}
-}
-add_action( 'post_updated', __NAMESPACE__ . '\sync_after_post_change', 10, 3 );
-add_action( 'deleted_post', __NAMESPACE__ . '\sync_after_post_change', 10, 2 );
-
-/**
- * The first copy of the block in the active theme's templates or parts, including patterns they use.
- *
- * @since $$next-version$$
- *
- * @return array|null Parsed block, or null when none holds it.
- */
-function find_template_block() {
-	foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
-		foreach ( get_block_templates( array(), $type ) as $template ) {
-			$block = find_block( resolve_pattern_blocks( parse_blocks( (string) $template->content ) ) );
-			if ( $block ) {
-				return $block;
-			}
-		}
-	}
-	return null;
-}
-
-/**
- * Whether any post of any type, other than a template or one in the trash, holds the block.
- *
- * Errs toward keeping the banner, so drafts, private posts and custom post types count.
- *
- * @since $$next-version$$
- *
- * @return bool
- */
-function post_holds_block() {
-	global $wpdb;
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Runs only on sites with a saved banner, on content writes.
-	return (bool) $wpdb->get_var(
-		$wpdb->prepare(
-			"SELECT ID FROM {$wpdb->posts} WHERE post_type NOT IN ( 'wp_template', 'wp_template_part', 'revision' ) AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' ) AND post_content LIKE %s LIMIT 1",
-			'%' . $wpdb->esc_like( '<!-- wp:' . BLOCK_NAME ) . '%'
-		)
-	);
-}
-
-/**
- * The first Cookie Consent block in parsed blocks, searching inner blocks.
- *
- * @since $$next-version$$
- *
- * @param array $blocks Parsed blocks.
- * @return array|null
- */
-function find_block( $blocks ) {
-	foreach ( $blocks as $block ) {
-		if ( BLOCK_NAME === $block['blockName'] ) {
-			return $block;
-		}
-		$inner = find_block( $block['innerBlocks'] ?? array() );
-		if ( $inner ) {
-			return $inner;
-		}
-	}
-	return null;
-}
-
-/**
- * Record which change deleted or restored the saved banner, on WordPress.com and Atomic only.
- *
- * @since $$next-version$$
- *
- * @param string               $action 'deleted' or 'restored'.
- * @param \WP_Post|string|null $post   Post that held the block, or the old theme name on a theme switch.
- */
-function record_sync_event( $action, $post ) {
-	$is_cli = defined( 'WP_CLI' ) && WP_CLI;
-	// Core runs a theme switch's hooks on the next page load, which can be anyone's; never attribute it to them.
-	if ( ! $is_cli && ( ! is_user_logged_in() || ( 'after_switch_theme' === current_action() && ! current_user_can( 'switch_themes' ) ) ) ) {
-		return;
-	}
-	if ( $is_cli ) {
-		$via = 'cli';
-	} elseif ( wp_is_serving_rest_request() ) {
-		$via = 'rest';
-	} elseif ( wp_doing_cron() ) {
-		$via = 'cron';
-	} else {
-		$via = is_admin() ? 'admin' : 'other';
-	}
-	$props = array(
-		'action'    => $action,
-		'trigger'   => current_action(),
-		'post_type' => $post instanceof \WP_Post ? $post->post_type : '',
-		'via'       => $via,
-	);
-
-	// Tracking::record_user_event() adds the jetpack_ prefix itself; tracks_record_event() does not.
-	if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
-		require_lib( 'tracks/client' );
-		tracks_record_event( wp_get_current_user(), 'jetpack_cookie_consent_template_synced', $props );
-	} elseif ( ( new Host() )->is_woa_site() && Jetpack::is_connection_ready() ) {
-		( new Tracking() )->record_user_event( 'cookie_consent_template_synced', $props );
-	}
-}
+add_action( 'save_post', __NAMESPACE__ . '\forget_seen_banner', 10, 2 );
+add_action( 'deleted_post', __NAMESPACE__ . '\forget_seen_banner', 10, 2 );
+add_action( 'update_option_widget_block', __NAMESPACE__ . '\forget_seen_banner' );
+add_action( 'upgrader_process_complete', __NAMESPACE__ . '\forget_seen_banner' );
 
 /**
  * HTML allowed in the banner: the post allowlist plus the dialog's aria-modal.

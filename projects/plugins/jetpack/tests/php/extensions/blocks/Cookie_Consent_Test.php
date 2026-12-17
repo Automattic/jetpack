@@ -19,6 +19,54 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	const HANDLE = 'wp-block-custom-css';
 
 	/**
+	 * Mark the block as rendered on the active theme, as a page holding it would.
+	 */
+	public function set_up() {
+		parent::set_up();
+		update_option( 'cookie_consent_seen', get_stylesheet() );
+	}
+
+	/**
+	 * The footer prints the saved banner only while the block itself renders on the active theme.
+	 *
+	 * @dataProvider provide_seen_states
+	 *
+	 * @param string $state    What happened since the block last rendered.
+	 * @param bool   $expected Whether the banner prints.
+	 */
+	#[DataProvider( 'provide_seen_states' )]
+	public function test_prints_banner_only_where_block_renders( $state, $expected ) {
+		$this->register_block();
+		$block = '<!-- wp:jetpack/cookie-consent --><div class="wp-block-jetpack-cookie-consent" role="dialog"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->';
+		update_option( 'cookie_consent_template', $block );
+		if ( 'post saved' === $state ) {
+			self::factory()->post->create();
+		} elseif ( 'other theme' === $state ) {
+			update_option( 'cookie_consent_seen', 'another-theme' );
+		} elseif ( 'block rendered again' === $state ) {
+			self::factory()->post->create();
+			render_block( parse_blocks( $block )[0] );
+		}
+
+		ob_start();
+		CookieConsent\render_cookie_consent_template();
+		$this->assertSame( $expected, str_contains( ob_get_clean(), 'role="dialog"' ) );
+	}
+
+	/**
+	 * What happened since the block last rendered.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_seen_states() {
+		return array(
+			'post saved'           => array( 'post saved', false ),
+			'other theme'          => array( 'other theme', false ),
+			'block rendered again' => array( 'block rendered again', true ),
+		);
+	}
+
+	/**
 	 * Reset the core handle between tests.
 	 */
 	public function tear_down() {
@@ -99,80 +147,6 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 					),
 				),
 			)
-		);
-	}
-
-	/**
-	 * Resetting the part that held the block deletes the saved banner, unless a copy is left elsewhere.
-	 *
-	 * @dataProvider provide_other_copies
-	 *
-	 * @param bool $copy_in_page Whether a published page also holds the block.
-	 */
-	#[DataProvider( 'provide_other_copies' )]
-	public function test_reset_deletes_orphaned_banner( $copy_in_page ) {
-		$block = '<!-- wp:jetpack/cookie-consent --><div class="wp-block-jetpack-cookie-consent" role="dialog"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->';
-		$part  = self::factory()->post->create(
-			array(
-				'post_type'    => 'wp_template_part',
-				'post_content' => $block,
-			)
-		);
-		wp_set_post_terms( $part, get_stylesheet(), 'wp_theme' );
-		if ( $copy_in_page ) {
-			self::factory()->post->create(
-				array(
-					'post_type'    => 'page',
-					'post_content' => $block,
-				)
-			);
-		}
-		update_option( 'cookie_consent_template', $block );
-
-		wp_delete_post( $part, true );
-
-		$this->assertSame( $copy_in_page, (bool) get_option( 'cookie_consent_template' ) );
-	}
-
-	/**
-	 * Switching back restores only a banner this cleanup deleted from this theme and nothing has written since.
-	 */
-	public function test_restores_banner_when_the_block_returns() {
-		register_theme_directory( DIR_TESTDATA . '/themedir1' );
-		switch_theme( 'block-theme' );
-		$part = self::factory()->post->create(
-			array(
-				'post_type'    => 'wp_template_part',
-				'post_content' => '<!-- wp:jetpack/cookie-consent {"consentExpiryDays":30} /-->',
-			)
-		);
-		wp_set_post_terms( $part, get_stylesheet(), 'wp_theme' );
-		delete_option( 'cookie_consent_template' );
-
-		update_option( 'cookie_consent_template_removed', 'another-theme' );
-		do_action( 'after_switch_theme', 'old-theme', wp_get_theme() );
-		$this->assertFalse( get_option( 'cookie_consent_template' ), 'Another theme lost the banner.' );
-
-		update_option( 'cookie_consent_template_removed', get_stylesheet() );
-		update_option( 'cookie_consent_template', '' );
-		do_action( 'after_switch_theme', 'old-theme', wp_get_theme() );
-		$this->assertSame( '', get_option( 'cookie_consent_template' ), 'The Site Editor cleared the banner since.' );
-
-		update_option( 'cookie_consent_template_removed', get_stylesheet() );
-		do_action( 'after_switch_theme', 'old-theme', wp_get_theme() );
-		$blocks = parse_blocks( get_option( 'cookie_consent_template' ) );
-		$this->assertSame( 30, $blocks[0]['attrs']['consentExpiryDays'] );
-	}
-
-	/**
-	 * Whether another copy of the block is left after the reset.
-	 *
-	 * @return array[]
-	 */
-	public static function provide_other_copies() {
-		return array(
-			'no other copy' => array( false ),
-			'copy in page'  => array( true ),
 		);
 	}
 
