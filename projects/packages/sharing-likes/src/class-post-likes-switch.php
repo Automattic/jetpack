@@ -117,13 +117,14 @@ final class Post_Likes_Switch {
 	/**
 	 * Whether the legacy Like button shows where a post without a password shows alone.
 	 *
-	 * Copies `is_post_likeable()` and the placement part of `is_likes_module_enabled()`, not its publish check or request-bound
-	 * filters. Exact on Simple; elsewhere the module state isn't read and filters are the caller's (see AGENTS.md).
+	 * Copies `is_post_likeable()`, the module state, and the placement part of `is_likes_module_enabled()`, not its publish
+	 * check or request-bound filters. Exact on Simple; elsewhere filters are the caller's (see AGENTS.md).
 	 *
 	 * @param \WP_Post $post The post.
 	 */
 	private static function legacy_like_button_shows( \WP_Post $post ): bool {
-		if ( ! Likes_Options::likes_shown_on_post( $post ) ) {
+		// Jetpack and Atomic switch to the Like block by turning the module off.
+		if ( ! Environment::likes_module_active_read_only() || ! Likes_Options::likes_shown_on_post( $post ) ) {
 			return false;
 		}
 

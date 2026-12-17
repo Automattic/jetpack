@@ -115,8 +115,13 @@ follows the `index` setting), which this package cannot call, so change them
 together. It leaves out that method's publish check, since callers ask about
 published posts, and its `sharing_show` and `wpl_is_likes_visible` filters,
 which read the front-end request. The answer is exact on Simple. On Jetpack and
-Atomic, wpcom has no synced Likes module state to read, and every filter it
-applies comes from the request that calls it, not from the site. Its hooked-block
+Atomic, switching to the Like block turns the Likes module off, so the legacy
+half reads it from `jetpack_active_modules` with
+`Environment::likes_module_active_read_only()`, skipping
+`Modules::get_available()`, which can rewrite its cache. On the site itself
+that is the site's own state. From a WordPress.com request about a Jetpack site
+it is whatever module state that request can see, and every filter comes from
+the calling request, not from the site. Its hooked-block
 half asks `Hooked_Blocks::adds_block_to_post()`, which applies the hook's own
 gates but reads no template, so a template saved in the Site Editor can make it
 wrong. It runs on Reader requests across many blogs, so it reads the sitewide
