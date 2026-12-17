@@ -788,13 +788,14 @@ class Users extends Module {
 	 *
 	 * @since $$next-version$$
 	 *
-	 * @param string $alias Optional usermeta table alias.
+	 * @param string $alias Optional usermeta table alias: letters, digits and underscores.
 	 * @return string SQL condition.
 	 */
 	public static function get_synced_user_meta_sql( $alias = '' ) {
 		global $wpdb;
 
-		$column = $alias ? "{$alias}." : '';
+		// Any other alias is dropped so it never reaches the SQL.
+		$column = preg_match( '/^\w+$/', (string) $alias ) ? "{$alias}." : '';
 		$roles  = self::get_roles_with_user_level();
 		if ( ! $roles ) {
 			// Broken roles must not match no users: the checksum repair would delete them all from WordPress.com.
