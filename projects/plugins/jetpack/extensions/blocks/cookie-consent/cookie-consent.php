@@ -157,9 +157,9 @@ function render_cookie_consent_template() {
 add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
 
 /**
- * Keep the saved banner in step with the block: delete it once no copy is left, and restore it when one comes back.
+ * Keep the saved banner in step with the block: delete it once no copy is left, and restore it when a template brings one back.
  *
- * The editor saves it only from the Site Editor canvas; this covers resets, theme switches, trash and edits made elsewhere.
+ * The editor saves it only from the Site Editor canvas; this covers resets, theme switches and edits made elsewhere.
  *
  * @since $$next-version$$
  *
@@ -170,20 +170,91 @@ function sync_saved_banner( $post_id = 0, $post = null ) {
 	if ( $post instanceof \WP_Post && ! in_array( $post->post_type, array( 'wp_template', 'wp_template_part', 'page', 'post', 'wp_block' ), true ) ) {
 		return;
 	}
-	// The next regular save catches up, so skip the per-post scan during imports.
+	// The next regular save catches up, so skip the scan during imports.
 	if ( defined( 'WP_IMPORTING' ) && WP_IMPORTING ) {
 		return;
 	}
 
-	$block = find_placed_block();
-	$saved = get_option( 'cookie_consent_template' );
-	if ( ! $block && $saved ) {
-		delete_option( 'cookie_consent_template' );
-		record_sync_event( 'deleted', $post );
-	} elseif ( $block && ! $saved ) {
+	if ( get_option( 'cookie_consent_template' ) ) {
+		if ( ! find_template_block() && ! post_holds_block() ) {
+			delete_option( 'cookie_consent_template' );
+			record_sync_event( 'deleted', $post );
+		}
+		return;
+	}
+
+	// Restore only from the active theme's templates: post content can come from users who can't manage site settings.
+	if ( $post instanceof \WP_Post && ! in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) ) {
+		return;
+	}
+	$block = find_template_block();
+	if ( $block ) {
 		update_option( 'cookie_consent_template', serialize_block( $block ) );
 		record_sync_event( 'restored', $post );
 	}
+}
+add_action( 'save_post', __NAMESPACE__ . '\sync_saved_banner', 10, 2 );
+add_action( 'deleted_post', __NAMESPACE__ . '\sync_saved_banner', 10, 2 );
+add_action( 'after_switch_theme', __NAMESPACE__ . '\sync_saved_banner', 10, 2 );
+
+/**
+ * The first copy of the block in the active theme's templates or parts, including patterns they use.
+ *
+ * @since $$next-version$$
+ *
+ * @return array|null Parsed block, or null when none holds it.
+ */
+function find_template_block() {
+	foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
+		foreach ( get_block_templates( array(), $type ) as $template ) {
+			$block = find_block( resolve_pattern_blocks( parse_blocks( (string) $template->content ) ) );
+			if ( $block ) {
+				return $block;
+			}
+		}
+	}
+	return null;
+}
+
+/**
+ * Whether any post of any type, other than a template or one in the trash, holds the block.
+ *
+ * Errs toward keeping the banner, so drafts, private posts and custom post types count.
+ *
+ * @since $$next-version$$
+ *
+ * @return bool
+ */
+function post_holds_block() {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Runs only on sites with a saved banner, on content writes.
+	return (bool) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT ID FROM {$wpdb->posts} WHERE post_type NOT IN ( 'wp_template', 'wp_template_part', 'revision' ) AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' ) AND post_content LIKE %s LIMIT 1",
+			'%' . $wpdb->esc_like( '<!-- wp:' . BLOCK_NAME ) . '%'
+		)
+	);
+}
+
+/**
+ * The first Cookie Consent block in parsed blocks, searching inner blocks.
+ *
+ * @since $$next-version$$
+ *
+ * @param array $blocks Parsed blocks.
+ * @return array|null
+ */
+function find_block( $blocks ) {
+	foreach ( $blocks as $block ) {
+		if ( BLOCK_NAME === $block['blockName'] ) {
+			return $block;
+		}
+		$inner = find_block( $block['innerBlocks'] ?? array() );
+		if ( $inner ) {
+			return $inner;
+		}
+	}
+	return null;
 }
 
 /**
@@ -195,7 +266,12 @@ function sync_saved_banner( $post_id = 0, $post = null ) {
  * @param \WP_Post|\WP_Theme|null $post   Post saved or deleted, or the old theme on a theme switch.
  */
 function record_sync_event( $action, $post ) {
-	if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	$is_cli = defined( 'WP_CLI' ) && WP_CLI;
+	// Core runs a theme switch's hooks on the next page load, which can be a visitor's; never attribute it to them.
+	if ( ! $is_cli && ! is_user_logged_in() ) {
+		return;
+	}
+	if ( $is_cli ) {
 		$via = 'cli';
 	} elseif ( wp_is_serving_rest_request() ) {
 		$via = 'rest';
@@ -218,58 +294,6 @@ function record_sync_event( $action, $post ) {
 	} elseif ( ( new Host() )->is_woa_site() && Jetpack::is_connection_ready() ) {
 		( new Tracking() )->record_user_event( 'cookie_consent_template_synced', $props );
 	}
-}
-add_action( 'save_post', __NAMESPACE__ . '\sync_saved_banner', 10, 2 );
-add_action( 'deleted_post', __NAMESPACE__ . '\sync_saved_banner', 10, 2 );
-add_action( 'after_switch_theme', __NAMESPACE__ . '\sync_saved_banner', 10, 2 );
-
-/**
- * The first copy of the block in the active theme's templates or parts, or in a published post, page or pattern.
- *
- * @since $$next-version$$
- *
- * @return array|null Parsed block, or null when none is left.
- */
-function find_placed_block() {
-	foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
-		foreach ( get_block_templates( array(), $type ) as $template ) {
-			$block = find_block( resolve_pattern_blocks( parse_blocks( (string) $template->content ) ) );
-			if ( $block ) {
-				return $block;
-			}
-		}
-	}
-
-	global $wpdb;
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Runs on content writes only, not page views.
-	$content = $wpdb->get_var(
-		$wpdb->prepare(
-			"SELECT post_content FROM {$wpdb->posts} WHERE post_type IN ( 'page', 'post', 'wp_block' ) AND post_status = 'publish' AND post_content LIKE %s LIMIT 1",
-			'%' . $wpdb->esc_like( '<!-- wp:' . BLOCK_NAME ) . '%'
-		)
-	);
-	return $content ? find_block( parse_blocks( $content ) ) : null;
-}
-
-/**
- * The first Cookie Consent block in parsed blocks, searching inner blocks.
- *
- * @since $$next-version$$
- *
- * @param array $blocks Parsed blocks.
- * @return array|null
- */
-function find_block( $blocks ) {
-	foreach ( $blocks as $block ) {
-		if ( BLOCK_NAME === $block['blockName'] ) {
-			return $block;
-		}
-		$inner = find_block( $block['innerBlocks'] ?? array() );
-		if ( $inner ) {
-			return $inner;
-		}
-	}
-	return null;
 }
 
 /**

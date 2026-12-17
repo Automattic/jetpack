@@ -154,6 +154,17 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * Post content never seeds the site-wide banner: its author may not be allowed to manage site settings.
+	 */
+	public function test_post_does_not_seed_banner() {
+		delete_option( 'cookie_consent_template' );
+
+		self::factory()->post->create( array( 'post_content' => '<!-- wp:jetpack/cookie-consent /-->' ) );
+
+		$this->assertFalse( get_option( 'cookie_consent_template' ) );
+	}
+
+	/**
 	 * Whether another copy of the block is left after the reset.
 	 *
 	 * @return array[]
