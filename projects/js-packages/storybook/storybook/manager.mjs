@@ -1,8 +1,9 @@
 import { createElement } from 'react';
-import { Select } from 'storybook/internal/components';
+import { Button, PopoverProvider, Select } from 'storybook/internal/components';
 import {
 	addons,
 	types,
+	useAddonState,
 	useGlobals,
 	useStorybookApi,
 	useStorybookState,
@@ -97,6 +98,15 @@ const MOCKED_SITE_CONTROLS = [
 			{ value: 'disconnected', title: 'Site connection: disconnected' },
 		],
 	},
+	{
+		name: 'siteDataSource',
+		title: 'Site data source',
+		options: [
+			{ value: 'auto', title: 'Site data source: auto' },
+			{ value: 'wpcom', title: 'Site data source: wpcom' },
+			{ value: 'local', title: 'Site data source: local' },
+		],
+	},
 ];
 
 /**
@@ -142,5 +152,79 @@ MOCKED_SITE_CONTROLS.forEach( control => {
 			match: ( { viewMode, tabId } ) => viewMode === 'story' && ! tabId,
 			render: () => createElement( MockedSiteTool, { control } ),
 		} );
+	} );
+} );
+
+const SERVED_REPORTS_ID = 'jetpack/mocked-site/served-reports';
+
+/**
+ * Toolbar summary of where the data of the story on screen came from, opening the list of the
+ * reports it requested. Each report has its own source, so a story can show several.
+ *
+ * @return {object|null} The summary, or nothing on a story without the `mocked-site` tag.
+ */
+function ServedReportsTool() {
+	const api = useStorybookApi();
+	const { storyId } = useStorybookState();
+	const [ reports ] = useAddonState( SERVED_REPORTS_ID, [] );
+
+	if ( ! api.getData( storyId )?.tags?.includes( MOCKED_SITE_TAG ) ) {
+		return null;
+	}
+
+	const answers = reports.map( ( { provider, refusal } ) =>
+		[ provider ?? 'none', refusal && `(refused: ${ refusal })` ].filter( Boolean ).join( ' ' )
+	);
+	const summary = [ ...new Set( answers ) ].sort().join( ', ' ) || 'no request';
+	const cell = ( tag, text, key ) =>
+		createElement( tag, { key, style: { padding: '4px 12px', textAlign: 'start' } }, text );
+
+	return createElement(
+		PopoverProvider,
+		{
+			ariaLabel: 'Data served by',
+			popover: createElement(
+				'table',
+				null,
+				createElement(
+					'thead',
+					null,
+					createElement(
+						'tr',
+						null,
+						[ 'Report', 'Fields', 'Period', 'Served by' ].map( text => cell( 'th', text, text ) )
+					)
+				),
+				createElement(
+					'tbody',
+					null,
+					reports.map( ( { report, fields, period }, index ) =>
+						createElement(
+							'tr',
+							{ key: index },
+							[ report, fields ?? 'all', period, answers[ index ] ].map( ( text, column ) =>
+								cell( 'td', text, column )
+							)
+						)
+					)
+				)
+			),
+		},
+		createElement(
+			Button,
+			{ variant: 'ghost', size: 'small', ariaLabel: false, disabled: ! reports.length },
+			`Data served by: ${ summary }`
+		)
+	);
+}
+
+addons.register( SERVED_REPORTS_ID, api => {
+	// Emitted by the mocks, which know who answers each request.
+	api.on( SERVED_REPORTS_ID, reports => api.setAddonState( SERVED_REPORTS_ID, reports ) );
+	addons.add( SERVED_REPORTS_ID, {
+		title: 'Data served by',
+		type: types.TOOL,
+		match: ( { viewMode, tabId } ) => viewMode === 'story' && ! tabId,
+		render: ServedReportsTool,
 	} );
 } );
