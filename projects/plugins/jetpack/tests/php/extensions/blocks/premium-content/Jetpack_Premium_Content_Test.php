@@ -1879,7 +1879,7 @@ class Jetpack_Premium_Content_Test extends WP_UnitTestCase {
 				'post_content' => wp_slash( $content ),
 			)
 		);
-		delete_transient( 'videopress_guids_' . $post_id );
+		delete_transient( 'videopress_guids_v2_' . $post_id );
 		$this->assertContains( $guid, Access_Control::build_and_cache_post_guids( $post_id ) );
 		add_filter( 'jetpack_active_modules', array( $this, 'activate_videopress_subscriptions' ) );
 		try {

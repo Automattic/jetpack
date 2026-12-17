@@ -258,6 +258,72 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 	}
 
 	/**
+	 * Data provider for valid hosted button ids, as the editor has saved them.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_valid_hosted_button_ids() {
+		return array(
+			'plain'                  => array( 'AB-12_cd' ),
+			'padded with whitespace' => array( " AB-12_cd \n" ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_valid_hosted_button_ids
+	 *
+	 * @param string $hosted_button_id The saved id.
+	 */
+	#[DataProvider( 'provide_valid_hosted_button_ids' )]
+	public function test_a_legacy_single_button_posts_to_its_paypal_payment_page( $hosted_button_id ) {
+		$html = PayPal_Payment_Buttons::render_block(
+			array(
+				'buttonType'     => 'single',
+				'buttonText'     => 'Pay',
+				'hostedButtonId' => $hosted_button_id,
+			),
+			''
+		);
+
+		$this->assertStringContainsString( 'action="https://www.paypal.com/ncp/payment/AB-12_cd?at_code=', $html );
+		$this->assertStringContainsString( 'class="pp-AB-12_cd"', $html );
+	}
+
+	/**
+	 * Data provider for hosted button ids that do not match PayPal's id format.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_invalid_hosted_button_ids() {
+		return array(
+			'css breakout'   => array( 'x{}body{background:red!important}.y' ),
+			'path traversal' => array( '../../signin' ),
+			'space'          => array( 'ABC 123' ),
+			'semicolon'      => array( 'ABC;123' ),
+			'non-string'     => array( array( 'ABC123' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_invalid_hosted_button_ids
+	 *
+	 * @param mixed $hosted_button_id The invalid id.
+	 */
+	#[DataProvider( 'provide_invalid_hosted_button_ids' )]
+	public function test_a_legacy_single_button_with_an_invalid_hosted_button_id_renders_nothing( $hosted_button_id ) {
+		$html = PayPal_Payment_Buttons::render_block(
+			array(
+				'buttonType'     => 'single',
+				'buttonText'     => 'Pay',
+				'hostedButtonId' => $hosted_button_id,
+			),
+			''
+		);
+
+		$this->assertEmpty( $html );
+	}
+
+	/**
 	 * A `file:` asset field here makes core register the editor bundle a second time,
 	 * on top of the copy load_editor_scripts() already enqueues.
 	 */

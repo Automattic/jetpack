@@ -221,7 +221,7 @@ class Waf_Helper {
 		<hr>
 
 		<h2>Blocklog</h2>
-		<?php $this->render_waf_file( 'waf-blocklog' ); ?>
+		<?php $this->render_waf_file( 'waf-blocklog.php' ); ?>
 
 		<hr>
 

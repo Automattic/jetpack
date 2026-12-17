@@ -1119,7 +1119,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/classic-theme-helper",
-                "reference": "9694ed3bc8b0cde13866cf0f55ea77652759ed34"
+                "reference": "332fbbedadb23217eb71cd4c44c2281c07bce11f"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -1128,6 +1128,7 @@
                 "php": ">=7.4"
             },
             "require-dev": {
+                "automattic/jetpack-seo": "@dev",
                 "automattic/jetpack-test-environment": "@dev",
                 "automattic/phpunit-select-config": "@dev",
                 "yoast/phpunit-polyfills": "^4.0.0"
@@ -1422,7 +1423,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "26df669d3bd31b9a543a14b422ce4fdbcc994821"
+                "reference": "02a0882b7ff0f69be323a64187ab01261afacacb"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -1459,7 +1460,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "9.22.x-dev"
+                    "dev-trunk": "9.23.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -1806,7 +1807,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/external-media",
-                "reference": "fbf576ceca06f03820c9f5785dd0596610b0fed8"
+                "reference": "572d2516c33251e9cbddd0d78f3b9bc333300be1"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -1855,6 +1856,12 @@
                 ],
                 "phpunit": [
                     "phpunit-select-config phpunit.#.xml.dist --colors=always"
+                ],
+                "test-js": [
+                    "pnpm run test"
+                ],
+                "test-js-coverage": [
+                    "pnpm run test-coverage"
                 ],
                 "test-php": [
                     "@composer phpunit"
@@ -2082,7 +2089,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/import",
-                "reference": "86ca05f457330f45322860e43e6a8e760d74632f"
+                "reference": "e90580fde42827a44ed330039c2902f2457023dc"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -2090,6 +2097,7 @@
                 "php": ">=7.4"
             },
             "require-dev": {
+                "automattic/jetpack-test-environment": "@dev",
                 "automattic/phpunit-select-config": "@dev",
                 "yoast/phpunit-polyfills": "^4.0.0"
             },
@@ -4556,13 +4564,14 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/waf",
-                "reference": "292e94a16ac37c0218498ed474aa0f42d6f91c92"
+                "reference": "d7cd3aa7a72db17d56fa3e6bf14e2c257bc043af"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
                 "automattic/jetpack-constants": "@dev",
                 "automattic/jetpack-ip": "@dev",
                 "automattic/jetpack-status": "@dev",
+                "ext-tokenizer": "*",
                 "php": ">=7.4",
                 "wikimedia/aho-corasick": "^1.0"
             },

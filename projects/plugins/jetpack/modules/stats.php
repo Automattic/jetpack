@@ -729,7 +729,7 @@ function stats_convert_post_title( $matches ) {
 	global $stats_posts;
 	$post_id = $matches[1];
 	if ( isset( $stats_posts[ $post_id ] ) ) {
-		return '<a href="' . get_permalink( $post_id ) . '" target="_blank">' . get_the_title( $post_id ) . '</a>';
+		return '<a href="' . esc_url( get_permalink( $post_id ) ) . '" target="_blank">' . esc_html( get_the_title( $post_id ) ) . '</a>';
 	}
 	return $matches[0];
 }
