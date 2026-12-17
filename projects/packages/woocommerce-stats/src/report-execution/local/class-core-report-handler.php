@@ -103,10 +103,11 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 			return true;
 		}
 
-		return new WP_Error(
+		return Report_Refusal::create_error(
+			Report_Refusal::SOURCE,
 			'local_unavailable',
 			__( 'This version of WooCommerce does not provide this report.', 'jetpack-woocommerce-stats-pkg' ),
-			array( 'status' => 503 )
+			503
 		);
 	}
 
@@ -327,11 +328,12 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	 * @return WP_Error
 	 */
 	private static function too_many_intervals() {
-		return new WP_Error(
+		return Report_Refusal::create_error(
+			Report_Refusal::SOURCE,
 			'too_many_intervals',
 			/* translators: %d: the most intervals allowed. */
 			sprintf( __( 'This range needs more than %d intervals. Pick a shorter range or a larger interval.', 'jetpack-woocommerce-stats-pkg' ), self::MAX_INTERVALS ),
-			array( 'status' => 422 )
+			422
 		);
 	}
 
@@ -362,10 +364,11 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 
 		$error = $response->as_error();
 		if ( 404 === $response->get_status() && 'rest_no_route' === $error->get_error_code() ) {
-			return new WP_Error(
+			return Report_Refusal::create_error(
+				Report_Refusal::SOURCE,
 				'local_unavailable',
 				__( 'WooCommerce does not serve this report on this site.', 'jetpack-woocommerce-stats-pkg' ),
-				array( 'status' => 503 )
+				503
 			);
 		}
 

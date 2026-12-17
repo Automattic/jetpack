@@ -164,6 +164,7 @@ class Local_Report_Test extends BaseTestCase {
 		$this->assertSame( $status, $response->get_status() );
 		if ( 422 === $status ) {
 			$this->assertSame( 'too_many_intervals', $response->get_data()['code'] );
+			$this->assertSame( 'source', $response->get_data()['data']['refusal'] );
 		}
 		$this->assertCount( $requests, $this->core_queries );
 	}
@@ -292,12 +293,13 @@ class Local_Report_Test extends BaseTestCase {
 	/**
 	 * @dataProvider data_unready_sites
 	 *
-	 * @param string $site   What the site lacks.
-	 * @param int    $status Expected status.
-	 * @param string $code   Expected error code.
+	 * @param string      $site    What the site lacks.
+	 * @param int         $status  Expected status.
+	 * @param string      $code    Expected error code.
+	 * @param string|null $refusal Expected refusal, null for an error that is not one.
 	 */
 	#[DataProvider( 'data_unready_sites' )]
-	public function test_answers_when_local_data_cannot_be_served( $site, $status, $code ) {
+	public function test_answers_when_local_data_cannot_be_served( $site, $status, $code, $refusal ) {
 		if ( 'analytics off' === $site ) {
 			$GLOBALS['woocommerce_stats_mock_analytics_off'] = true;
 		} elseif ( 'no core route' === $site ) {
@@ -331,18 +333,19 @@ class Local_Report_Test extends BaseTestCase {
 
 		$this->assertSame( $status, $response->get_status() );
 		$this->assertSame( $code, $response->get_data()['code'] );
+		$this->assertSame( $refusal, $response->get_data()['data']['refusal'] ?? null );
 		$this->assertSame( array(), $this->core_queries );
 	}
 
 	/**
-	 * @return array<string, array{0: string, 1: int, 2: string}>
+	 * @return array<string, array{0: string, 1: int, 2: string, 3: string|null}>
 	 */
 	public static function data_unready_sites() {
 		return array(
-			'analytics off'                        => array( 'analytics off', 503, 'local_unavailable' ),
-			'no core route'                        => array( 'no core route', 503, 'local_unavailable' ),
-			'an older WooCommerce'                 => array( 'an older WooCommerce', 503, 'local_unavailable' ),
-			'a reader without the WooCommerce cap' => array( 'a reader without the WooCommerce cap', 403, 'woocommerce_rest_cannot_view' ),
+			'analytics off'                        => array( 'analytics off', 503, 'local_unavailable', 'source' ),
+			'no core route'                        => array( 'no core route', 503, 'local_unavailable', 'source' ),
+			'an older WooCommerce'                 => array( 'an older WooCommerce', 503, 'local_unavailable', 'source' ),
+			'a reader without the WooCommerce cap' => array( 'a reader without the WooCommerce cap', 403, 'woocommerce_rest_cannot_view', null ),
 		);
 	}
 
