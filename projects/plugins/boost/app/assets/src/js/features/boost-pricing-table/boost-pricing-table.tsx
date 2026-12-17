@@ -101,10 +101,7 @@ export const BoostPricingTable = ( {
 										discountPrice: pricing.priceAfter,
 										couponDiscount: pricing.couponDiscount,
 										currencyCode: pricing.currencyCode,
-										introductoryOffer:
-											pricing.isIntroductoryOffer && pricing.introductoryOffer === undefined
-												? { intervalUnit: 'year', intervalCount: 1 }
-												: pricing.introductoryOffer,
+										introductoryOffer: pricing.introductoryOffer,
 									}
 								}
 								hideDiscountLabel={ false }

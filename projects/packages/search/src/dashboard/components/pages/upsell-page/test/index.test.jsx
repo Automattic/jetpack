@@ -201,17 +201,33 @@ describe( 'UpsellPage — license link', () => {
 	} );
 } );
 
-test( 'shows the catalog discount beside the starting price tooltip', () => {
-	mockSelectMethods = createSelectMethods();
-	mockSelectMethods.getProductPricing.mockReturnValue( {
-		fullPrice: 99,
-		discountPrice: 49.5,
-		currencyCode: 'USD',
-	} );
-	render( <UpsellPage /> );
-	expect( screen.getByTestId( 'col-paid' ) ).toHaveTextContent( '50% off' );
-	expect( screen.getByText( 'Starting price per month, billed yearly' ) ).toBeInTheDocument();
-} );
+it.each( [
+	[ undefined, 60, '50% off' ],
+	[ { intervalUnit: 'month', intervalCount: 1 }, 1, 'trial for the first month' ],
+	[ { intervalUnit: 'month', intervalCount: 6 }, 30, 'for 6 months' ],
+	[
+		{ intervalUnit: 'month', intervalCount: 1, reason: 'already_used' },
+		1,
+		'Starting price per month, billed yearly',
+	],
+] )(
+	'keeps the starting price qualifier beside the tooltip for %j',
+	( introductoryOffer, discountPrice, expected ) => {
+		mockSelectMethods = createSelectMethods();
+		mockSelectMethods.getProductPricing.mockReturnValue( {
+			fullPrice: 120,
+			discountPrice,
+			introductoryOffer,
+			currencyCode: 'USD',
+		} );
+		render( <UpsellPage /> );
+		const paid = screen.getByTestId( 'col-paid' );
+		expect(
+			screen.getByText( /^Starting price( per month, billed yearly)?$/ )
+		).toBeInTheDocument();
+		expect( paid ).toHaveTextContent( expected );
+	}
+);
 
 it.each( [
 	[ undefined, /1 trial for the first month, then \$10/, 1 ],

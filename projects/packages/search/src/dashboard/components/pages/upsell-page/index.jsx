@@ -206,6 +206,7 @@ const NewPricingComponent = ( { sendToCartPaid, activateFree } ) => {
 	const localeSlug = getUserLocale();
 	const pricing = useSelect( select => select( STORE_ID ).getProductPricing(), [] );
 	const priceCurrencyCode = pricing.currencyCode;
+	const display = getProductPrice( pricing );
 	const { hasConnectionError } = useConnectionErrorNotice();
 
 	const isSearchBlocksEnabled = useSelect(
@@ -261,11 +262,16 @@ const NewPricingComponent = ( { sendToCartPaid, activateFree } ) => {
 					<PricingTable { ...pricingArgs }>
 						<PricingTableColumn primary>
 							<PricingTableHeader>
+								{ display.introMonths > 0 && (
+									<span className="price-tip-text">
+										{ __( 'Starting price', 'jetpack-search-pkg' ) }
+									</span>
+								) }
 								<ProductPrice pricing={ pricing } hideDiscountLabel={ false }>
 									<div className="price-tip">
 										<span className="price-tip-text">
-											{ pricing.introductoryOffer
-												? getPriceDescription( pricing )
+											{ display.introMonths > 0
+												? getPriceDescription( pricing, display )
 												: __( 'Starting price per month, billed yearly', 'jetpack-search-pkg' ) }
 										</span>
 										<IconTooltip
