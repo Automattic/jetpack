@@ -33,9 +33,9 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	private $url = 'https://example.org/cornerstone/';
 
 	/**
-	 * The HTTP status the cloud answers LCP requests with.
+	 * The HTTP status the cloud answers LCP requests with, or the code of an error without a message.
 	 *
-	 * @var int
+	 * @var int|string
 	 */
 	private $cloud_status = 200;
 
@@ -111,6 +111,10 @@ class LCP_Invalidator_Test extends BaseTestCase {
 		++$this->lcp_requests;
 		$body                 = json_decode( $args['body'], true );
 		$this->requested_urls = array_column( $body['pages'] ?? array(), 'url' );
+
+		if ( is_string( $this->cloud_status ) ) {
+			return new \WP_Error( $this->cloud_status );
+		}
 
 		return array(
 			'response' => array( 'code' => $this->cloud_status ),
@@ -279,11 +283,12 @@ class LCP_Invalidator_Test extends BaseTestCase {
 		$pending  = LCP_State::ANALYSIS_STATES['pending'];
 
 		return array(
-			'analysed: its pages go pending'           => array( $analyzed, 60, 200, $pending, 1, false ),
-			'the cloud refuses: an error, not pending' => array( $analyzed, 60, 429, LCP_State::ANALYSIS_STATES['error'], 1, false ),
+			'analysed: its pages go pending'             => array( $analyzed, 60, 200, $pending, 1, false ),
+			'the cloud refuses: an error, not pending'   => array( $analyzed, 60, 429, LCP_State::ANALYSIS_STATES['error'], 1, false ),
+			'an error without a message: still an error' => array( $analyzed, 60, 'tokens_locked', LCP_State::ANALYSIS_STATES['error'], 1, false ),
 			'an analysis already running: tried again later' => array( $pending, 60, 200, $pending, 0, true ),
-			'pending for over an hour: runs anyway'    => array( $pending, 2 * HOUR_IN_SECONDS, 200, $pending, 1, false ),
-			'never analysed: left alone'               => array( null, 0, 200, LCP_State::ANALYSIS_STATES['not_analyzed'], 0, false ),
+			'pending for over an hour: runs anyway'      => array( $pending, 2 * HOUR_IN_SECONDS, 200, $pending, 1, false ),
+			'never analysed: left alone'                 => array( null, 0, 200, LCP_State::ANALYSIS_STATES['not_analyzed'], 0, false ),
 		);
 	}
 
@@ -345,7 +350,7 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	 * @dataProvider partial_analysis_cases
 	 */
 	#[DataProvider( 'partial_analysis_cases' )]
-	public function test_a_partial_analysis_adds_only_pages_a_stopped_run_left_pending( $seeded_age, $error, $requested_urls ) {
+	public function test_a_partial_analysis_adds_pages_a_stopped_run_left_pending( $seeded_age, $error, $requested_urls ) {
 		$pages = $this->seed_a_run_with_two_pages_left( $seeded_age, $error );
 
 		( new LCP_Analyzer() )->start_partial_analysis( array( $pages[0] ) );
@@ -363,10 +368,27 @@ class LCP_Invalidator_Test extends BaseTestCase {
 		$left_page  = 'https://example.org/b/';
 
 		return array(
-			'still running: the saved page only' => array( 60, null, array( $saved_page ) ),
-			'refused: the leftover page too'     => array( 60, 'Too Many Requests', array( $saved_page, $left_page ) ),
-			'timed out: the leftover page too'   => array( 2 * HOUR_IN_SECONDS, null, array( $saved_page, $left_page ) ),
+			'refused: the leftover page too'   => array( 60, 'Too Many Requests', array( $saved_page, $left_page ) ),
+			'timed out: the leftover page too' => array( 2 * HOUR_IN_SECONDS, null, array( $saved_page, $left_page ) ),
 		);
+	}
+
+	public function test_a_cornerstone_save_during_a_run_waits_for_a_reanalysis() {
+		$post_id   = wp_insert_post(
+			array(
+				'post_status' => 'publish',
+				'post_title'  => 'Cornerstone',
+			)
+		);
+		$this->url = get_permalink( $post_id );
+		$this->seed_a_run_with_two_pages_left( 60, null );
+		$before = ( new LCP_State() )->get();
+
+		LCP_Invalidator::handle_post_update( $post_id );
+
+		$this->assertSame( 0, $this->lcp_requests );
+		$this->assertSame( $before, ( new LCP_State() )->get() );
+		$this->assertNotFalse( wp_next_scheduled( LCP_Invalidator::STYLE_REANALYSIS_HOOK ) );
 	}
 
 	/**

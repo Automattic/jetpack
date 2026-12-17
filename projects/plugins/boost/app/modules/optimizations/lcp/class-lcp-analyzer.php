@@ -48,7 +48,7 @@ class LCP_Analyzer {
 	/**
 	 * Start a partial analysis of the given pages when the saved state has pages.
 	 * Includes pages a stopped run left pending, as they would keep this one from finishing.
-	 * Otherwise return the state unchanged.
+	 * Otherwise return the state unchanged. Don't call it during a run: the cloud would drop the request.
 	 *
 	 * @param array $pages The pages to analyze.
 	 * @return array The current state data
@@ -59,16 +59,13 @@ class LCP_Analyzer {
 			return $current_state;
 		}
 
-		// While a run is going, its pending pages are already with the cloud.
-		if ( ! $this->state->is_pending() ) {
-			$keys = array_column( $pages, 'key' );
-			foreach ( $current_state['pages'] as $page ) {
-				if ( LCP_State::PAGE_STATES['pending'] === $page['status'] && ! in_array( $page['key'], $keys, true ) ) {
-					$pages[] = array(
-						'key' => $page['key'],
-						'url' => $page['url'],
-					);
-				}
+		$keys = array_column( $pages, 'key' );
+		foreach ( $current_state['pages'] as $page ) {
+			if ( LCP_State::PAGE_STATES['pending'] === $page['status'] && ! in_array( $page['key'], $keys, true ) ) {
+				$pages[] = array(
+					'key' => $page['key'],
+					'url' => $page['url'],
+				);
 			}
 		}
 
@@ -112,7 +109,9 @@ class LCP_Analyzer {
 
 		// No callback follows a refused request, so the pages would otherwise stay pending.
 		if ( is_wp_error( $response ) ) {
-			$this->state->set_error( $response->get_error_message() )->save();
+			// Some connection errors, such as `tokens_locked`, have no message.
+			$message = $response->get_error_message();
+			$this->state->set_error( $message ? $message : $response->get_error_code() )->save();
 		}
 	}
 

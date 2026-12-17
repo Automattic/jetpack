@@ -81,6 +81,12 @@ class LCP_Invalidator {
 	 */
 	public static function handle_post_update( int $post_id ) {
 		if ( Cornerstone_Utils::is_cornerstone_page( $post_id ) ) {
+			// The cloud would drop this request, as in reanalyze_cornerstone_pages().
+			if ( ( new LCP_State() )->is_pending() ) {
+				self::schedule_reanalysis();
+				return;
+			}
+
 			$url = get_permalink( $post_id );
 
 			$analyzer = new LCP_Analyzer();
@@ -107,7 +113,7 @@ class LCP_Invalidator {
 		}
 
 		// One Site Editor save writes several of these, and the cloud caps LCP URLs per hour, so wait for the last.
-		self::schedule_style_reanalysis();
+		self::schedule_reanalysis();
 	}
 
 	/**
@@ -135,16 +141,16 @@ class LCP_Invalidator {
 	 */
 	public static function handle_template_unpublish( $new_status, $old_status, $post ) {
 		if ( Environment_Change_Detector::is_template_unpublish( $new_status, $old_status, $post ) ) {
-			self::schedule_style_reanalysis();
+			self::schedule_reanalysis();
 		}
 	}
 
 	/**
-	 * Schedule the style re-analysis five minutes from now, replacing any already scheduled.
+	 * Schedule a re-analysis five minutes from now, replacing any already scheduled.
 	 *
 	 * @return void
 	 */
-	private static function schedule_style_reanalysis() {
+	private static function schedule_reanalysis() {
 		wp_clear_scheduled_hook( self::STYLE_REANALYSIS_HOOK );
 		wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, self::STYLE_REANALYSIS_HOOK );
 	}
@@ -163,7 +169,7 @@ class LCP_Invalidator {
 
 		// The cloud drops a request while the site has an LCP job queued, leaving pages it doesn't cover pending.
 		if ( $state->is_pending() ) {
-			self::schedule_style_reanalysis();
+			self::schedule_reanalysis();
 			return;
 		}
 
