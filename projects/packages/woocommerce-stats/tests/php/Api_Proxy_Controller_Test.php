@@ -405,7 +405,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	 */
 	#[DataProvider( 'data_refusals_the_story_mocks_answer' )]
 	public function test_answers_the_refusals_the_story_mocks_answer( $code, $is_connected, array $params ) {
-		$expected = json_decode( file_get_contents( dirname( __DIR__ ) . '/fixtures/report-refusals.json' ), true )[ $code ];
+		$expected = wp_json_file_decode( dirname( __DIR__ ) . '/fixtures/report-refusals.json', array( 'associative' => true ) )[ $code ];
 
 		if ( $is_connected ) {
 			// WordPress.com answers the refusal without the `refusal` the proxy adds.
