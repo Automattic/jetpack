@@ -264,18 +264,11 @@ class Wpcom_PayPal_Buttons_Rollout_Test extends \WorDBless\BaseTestCase {
 	#[DataProvider( 'provide_kill_switch_checks' )]
 	public function test_only_sites_with_the_flag_on_check_the_kill_switch( $percent, $expected ) {
 		$this->given( false, 12345, $percent );
-		$checks = 0;
-		add_filter(
-			'wpcom_paypal_buttons_kill_switch',
-			static function ( $killed ) use ( &$checks ) {
-				++$checks;
-				return $killed;
-			}
-		);
+		$before = did_filter( 'wpcom_paypal_buttons_kill_switch' );
 
 		Feature_Flags::is_enabled( self::FLAG );
 
-		$this->assertSame( $expected, $checks );
+		$this->assertSame( $expected, did_filter( 'wpcom_paypal_buttons_kill_switch' ) - $before );
 	}
 
 	/**
