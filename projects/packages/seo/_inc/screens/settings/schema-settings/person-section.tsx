@@ -1,10 +1,10 @@
 /* eslint-disable react/jsx-no-bind */
 
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { Button, InputControl, Stack, Text, TextareaControl } from '@wordpress/ui';
 import clsx from 'clsx';
 import { normalizeProfileUrl } from '../../../data/schema-settings-utils';
-import useGravatarProfileUrl from '../../../data/use-gravatar-profile-url';
+import useGravatarPrefill from '../../../data/use-gravatar-prefill';
 import ImageField from '../image-field';
 import ProfileUrlList, { hasProfileUrlErrors } from './profile-url-list';
 import styles from './style.module.scss';
@@ -38,8 +38,9 @@ const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId 
 		( ! /^https?:\/\//i.test( identifier.trim() ) || ! normalizeProfileUrl( identifier ) );
 	const hasBlockingErrors = hasIdentifierError || hasProfileUrlErrors( sameAs );
 	const saveDescriptionId = disabled ? disabledReasonId : SAVE_ERROR_ID;
-	const gravatarUrl = useGravatarProfileUrl( ! identifier.trim() );
-	const gravatarLabel = gravatarUrl.replace( /^https:\/\//, '' );
+	const isGravatarPrefill =
+		useGravatarPrefill( identifier, url => setPersonField( { identifier: url } ), ! disabled ) &&
+		isPersonDirty;
 
 	return (
 		<Stack direction="column" gap="lg">
@@ -81,36 +82,23 @@ const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId 
 					type="url"
 					placeholder="https://example.com/about/#person"
 					description={
-						hasIdentifierError
-							? __( 'Enter a valid URL that starts with http:// or https://.', 'jetpack-seo' )
-							: __(
-									'Use the same URL on each site that represents you. Leave blank to use an identifier based on this site’s address.',
-									'jetpack-seo'
-								)
+						( hasIdentifierError &&
+							__( 'Enter a valid URL that starts with http:// or https://.', 'jetpack-seo' ) ) ||
+						( isGravatarPrefill &&
+							__(
+								'Filled in from your Gravatar profile. Clear it to use this site’s address instead.',
+								'jetpack-seo'
+							) ) ||
+						__(
+							'Use the same URL on each site that represents you. Leave blank to use an identifier based on this site’s address.',
+							'jetpack-seo'
+						)
 					}
 					aria-invalid={ hasIdentifierError }
 					value={ identifier }
 					onValueChange={ next => setPersonField( { identifier: next } ) }
 					disabled={ disabled || isSaving }
 				/>
-				{ gravatarUrl && (
-					<Text variant="body-sm" className={ styles.gravatarSuggestion }>
-						{ __( 'Use your Gravatar profile:', 'jetpack-seo' ) }{ ' ' }
-						<Button
-							variant="unstyled"
-							className={ styles.inlineLink }
-							aria-label={ sprintf(
-								/* translators: %s: Gravatar profile address, such as gravatar.com/jane. */
-								__( 'Use your Gravatar profile, %s, as the Person identifier', 'jetpack-seo' ),
-								gravatarLabel
-							) }
-							onClick={ () => setPersonField( { identifier: gravatarUrl } ) }
-							disabled={ disabled || isSaving }
-						>
-							{ gravatarLabel }
-						</Button>
-					</Text>
-				) }
 			</div>
 
 			<ImageField

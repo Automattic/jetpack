@@ -178,20 +178,3 @@
 .saveError {
 	color: var(--wpds-color-foreground-content-error-weak);
 }
-
-.gravatarSuggestion {
-	display: block;
-	margin-block-start: var(--wpds-dimension-gap-xs);
-	color: var(--wpds-color-foreground-content-neutral-weak);
-}
-
-.inlineLink {
-	color: var(--wpds-color-foreground-interactive-brand);
-	text-decoration: underline;
-	cursor: pointer;
-
-	&:disabled {
-		color: inherit;
-		cursor: default;
-	}
-}

@@ -1,4 +1,4 @@
 Significance: patch
 Type: enhancement
 
-SEO: Let admins fill the Person identifier with their public Gravatar profile.
+SEO: Prefill an empty Person identifier with your public Gravatar profile.
