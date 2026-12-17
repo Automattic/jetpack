@@ -52,7 +52,8 @@ class WPCOM_Features {
 	/**
 	 * Free sites registered before this day keep full Stats history. From this day on, free sites get
 	 * a limited window and self-hosted sites get the advanced modules. A far-future placeholder until
-	 * the launch date is set.
+	 * the launch date is set. Read it through get_stats_free_limits_cutoff_date(), which applies the
+	 * `wpcom_stats_free_limits_cutoff_date` filter.
 	 */
 	public const STATS_FREE_LIMITS_CUTOFF_DATE = '2099-01-01';
 
@@ -1599,8 +1600,7 @@ class WPCOM_Features {
 		self::STATS_FULL_HISTORY                => array(
 			self::STATS_PAID_PLANS,
 			array(
-				// `before` includes the given time, so end a second early: midnight on the cutoff day counts as new.
-				'before' => self::STATS_FREE_LIMITS_CUTOFF_DATE . ' -1 second',
+				'stats_free_limits_cutoff' => 'before',
 				self::JETPACK_ALL_SITES,
 				self::WPCOM_ALL_SITES,
 			),
@@ -1609,7 +1609,7 @@ class WPCOM_Features {
 		// their plan. Other sites keep reaching those modules through stats-paid / stats-commercial.
 		self::STATS_ADVANCED_MODULES            => array(
 			array(
-				'after' => self::STATS_FREE_LIMITS_CUTOFF_DATE,
+				'stats_free_limits_cutoff' => 'after',
 				self::JETPACK_ALL_SITES,
 			),
 		),
@@ -2231,6 +2231,8 @@ class WPCOM_Features {
 	 * The products definition array ($products_map) may contain 1st-level sub-arrays with 'before' and/or 'after' keys
 	 * used to restrict access to a feature based on when the purchase was made. If the $purchase is included in
 	 * $products_map, and it was purchased within the defined date range (if a date range is defined), return true.
+	 * A 'stats_free_limits_cutoff' key of 'before' or 'after' sets that range from the filtered Stats cutoff date,
+	 * which a constant map cannot read.
 	 *
 	 * Additionally, the 1st level of the array may contain the key 'excluded_plans' which is an array of plans that
 	 * should be excluded from the feature. This is useful for when there are very specific exceptions that would
@@ -2299,6 +2301,17 @@ class WPCOM_Features {
 				unset( $product_definition['before_feature_gating_2026'] );
 			}
 
+			if ( isset( $product_definition['stats_free_limits_cutoff'] ) ) {
+				$cutoff = self::get_stats_free_limits_cutoff_date();
+				if ( 'before' === $product_definition['stats_free_limits_cutoff'] ) {
+					// `before` includes the given time, so end a second early: midnight on the cutoff day counts as new.
+					$product_definition['before'] = $cutoff . ' -1 second';
+				} else {
+					$product_definition['after'] = $cutoff;
+				}
+				unset( $product_definition['stats_free_limits_cutoff'] );
+			}
+
 			// If 'before' & 'after' are empty, this is not a legacy feature.
 			if ( empty( $product_definition['before'] ) && empty( $product_definition['after'] ) ) {
 				$purchase_eligible_by_date = true;
@@ -2340,6 +2353,23 @@ class WPCOM_Features {
 		}
 
 		return false;
+	}
+
+	/**
+	 * A filtered value strtotime() can't read falls back to the constant, so a broken callback can't
+	 * switch the limits on or off for every site.
+	 *
+	 * @return string A date strtotime() reads.
+	 */
+	public static function get_stats_free_limits_cutoff_date() {
+		/**
+		 * Filters the day free sites start getting limited Stats. Move it to a past date to test the limits.
+		 *
+		 * @param string $cutoff_date Defaults to STATS_FREE_LIMITS_CUTOFF_DATE.
+		 */
+		$cutoff_date = apply_filters( 'wpcom_stats_free_limits_cutoff_date', self::STATS_FREE_LIMITS_CUTOFF_DATE );
+
+		return is_string( $cutoff_date ) && false !== strtotime( $cutoff_date ) ? $cutoff_date : self::STATS_FREE_LIMITS_CUTOFF_DATE;
 	}
 
 	/**
