@@ -17,6 +17,7 @@ export {
 } from './api/report-order-attribution-summary-fetch';
 export type { FilterCondition } from './types/filter-condition';
 export { BOOKINGS_FILTER, PHYSICAL_PRODUCTS_FILTER } from './utils/product-filters';
+export { ORDERS_CHART_REQUEST } from './utils/orders-request';
 export {
 	FULFILLED_ORDERS_FILTER,
 	PAYMENT_STATUS_FILTERS,

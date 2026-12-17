@@ -166,6 +166,8 @@ class Dashboard_Threats {
 
 		return array(
 			'id'              => $threat->id ?? null,
+			// Scan gives a threat a new id once it's fixed; this is the one links made before then use.
+			'originalId'      => $threat->original_id ?? null,
 			'signature'       => $threat->signature ?? null,
 			'title'           => $threat->title ?? null,
 			'description'     => $threat->description ?? null,
