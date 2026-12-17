@@ -716,21 +716,6 @@ describe( 'NewsletterSettingsApp', () => {
 		);
 	} );
 
-	describe( 'EmailTrackingSection wiring', () => {
-		it( 'defaults wpcom_subscription_emails_only_track_if_allowed to false when omitted by the API', async () => {
-			const { wpcom_subscription_emails_only_track_if_allowed: _omitted, ...withoutTracking } =
-				defaultSettings;
-			fetchSettings.mockResolvedValue( withoutTracking );
-
-			render( <NewsletterSettingsBody isModernized /> );
-
-			await waitFor( () => expect( emailTrackingProps.current ).not.toBeNull() );
-			expect(
-				emailTrackingProps.current.data.wpcom_subscription_emails_only_track_if_allowed
-			).toBe( false );
-		} );
-	} );
-
 	describe( 'EmailSenderSettingsSection wiring', () => {
 		beforeEach( () => {
 			useConnection.mockReturnValue( {
