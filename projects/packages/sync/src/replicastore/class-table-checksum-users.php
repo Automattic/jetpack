@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\Sync\Replicastore;
 
+use Automattic\Jetpack\Sync\Modules\Users;
 use Exception;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -78,8 +79,9 @@ class Table_Checksum_Users extends Table_Checksum {
 
 		$filter_stamenet = $this->build_filter_statement( $range_from, $range_to, $filter_values );
 
-		// usermeta join to limit on user_level.
+		// usermeta join to limit to the users full sync sends.
 		$join_statement = "JOIN {$wpdb->usermeta} as um_table ON um_table.user_id = {$this->table}.ID";
+		$user_filter    = Users::get_synced_user_meta_sql( 'um_table' );
 
 		$query = "
 			SELECT
@@ -94,8 +96,7 @@ class Table_Checksum_Users extends Table_Checksum {
 				{$join_statement}
 			 WHERE
 				{$filter_stamenet}
-				AND um_table.meta_key = '{$wpdb->prefix}user_level'
-			  	AND um_table.meta_value > 0
+				AND {$user_filter}
 		";
 
 		/**
@@ -131,12 +132,12 @@ class Table_Checksum_Users extends Table_Checksum {
 
 		$filter_statement = '';
 		if ( ! empty( $filters ) ) {
+			$user_filter      = Users::get_synced_user_meta_sql( 'um_table' );
 			$filter_statement = "
 				JOIN {$wpdb->usermeta} as um_table ON um_table.user_id = {$this->table}.ID
 				WHERE
 					{$filters}
-					AND um_table.meta_key = '{$wpdb->prefix}user_level'
-			  	    AND um_table.meta_value > 0
+					AND {$user_filter}
 			";
 		}
 

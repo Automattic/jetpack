@@ -6,7 +6,6 @@
 	"require": {
 		"php": ">=7.4",
 		"automattic/jetpack-connection": "@dev",
-		"automattic/jetpack-feature-flags": "@dev",
 		"automattic/jetpack-status": "@dev"
 	},
 	"require-dev": {

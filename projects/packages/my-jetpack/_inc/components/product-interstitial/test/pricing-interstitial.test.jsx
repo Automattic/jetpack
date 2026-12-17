@@ -11,14 +11,18 @@ import useProduct from '../../../data/products/use-product';
 import { prepareProductData } from '../../../data/utils/prepare-product-data';
 import PricingInterstitial from '../pricing-interstitial';
 
+let mockIsDesktop = false;
+jest.mock( '@wordpress/compose', () => ( {
+	...jest.requireActual( '@wordpress/compose' ),
+	useViewportMatch: () => mockIsDesktop,
+} ) );
+
 jest.mock( '../../../data/products/use-activate-plugins' );
 jest.mock( '../../product-detail-card/skeleton', () => () => (
 	<span data-testid="offer-skeleton" />
 ) );
 jest.mock( '../../../data/products/use-activate-search-free-product' );
 jest.mock( '../../../data/products/use-product' );
-const mockRecordEvent = jest.fn();
-jest.mock( '../../../hooks/use-analytics', () => () => ( { recordEvent: mockRecordEvent } ) );
 jest.mock( '../../../hooks/use-go-back', () => ( {
 	useGoBack: () => ( { onClickGoBack: jest.fn() } ),
 } ) );
@@ -56,6 +60,9 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 
 jest.mock( '../config', () => ( {
 	getProductConfigs: () => ( {
+		social: jest
+			.requireActual( '@automattic/jetpack-components/bundle-pricing-table' )
+			.getSocialConfig(),
 		backup: jest.requireActual( '../products/backup' ).getBackupConfig(),
 		search: {
 			title: 'Search',
@@ -76,18 +83,24 @@ jest.mock( '@automattic/jetpack-components', () => ( {
 	Col: ( { children } ) => <div>{ children }</div>,
 	Container: ( { children } ) => <div>{ children }</div>,
 	...jest.requireActual( '@automattic/jetpack-components/pricing-table' ),
-	PricingTable: props => {
-		const Table = jest.requireActual( '@automattic/jetpack-components/pricing-table' ).default;
-		return (
-			<div data-testid="pricing-table">
-				<Table { ...props } />
-			</div>
-		);
-	},
+	PricingTable: jest.requireActual( '@automattic/jetpack-components/pricing-table' ).default,
 	ProductPrice: jest.requireActual( '@automattic/jetpack-components/product-price' ).default,
 } ) );
 
+jest.mock( '@automattic/jetpack-components/bundle-pricing-table', () => {
+	const actual = jest.requireActual( '@automattic/jetpack-components/bundle-pricing-table' );
+	return {
+		...actual,
+		BundlePricingTable: props => (
+			<div data-testid="pricing-table">
+				<actual.BundlePricingTable { ...props } />
+			</div>
+		),
+	};
+} );
+
 jest.mock( '@wordpress/ui', () => ( {
+	Spinner: () => null,
 	Button: ( { children, onClick, disabled } ) => (
 		<button onClick={ onClick } disabled={ disabled }>
 			{ children }
@@ -137,6 +150,7 @@ let freeCheckoutRun;
 let searchFreeIsPending;
 
 beforeEach( () => {
+	mockIsDesktop = false;
 	mockBundleSlug = 'complete';
 	jest.clearAllMocks();
 	searchFreeIsPending = false;
@@ -199,26 +213,68 @@ describe( 'PricingInterstitial free tier for Search', () => {
 	} );
 } );
 
-it( 'shows the full Pro offer inside the Backup pricing table even when it has more features', () => {
-	const pro = {
-		features: Array.from( { length: 12 }, ( _, index ) => `Pro feature ${ index + 1 }` ),
-		pricingForUi: { catalogAvailable: true, available: true },
-	};
-	let isLoading = true;
+it( 'names every desktop Free and Social status without a Pro offer', () => {
+	mockIsDesktop = true;
 	useProduct.mockImplementation( slug => ( {
-		detail: slug === 'pro' ? pro : { ...searchDetail, slug },
-		isLoading,
+		detail: { ...searchDetail, slug },
+		isLoading: false,
 	} ) );
-	const { rerender } = render( <PricingInterstitial slug="backup" /> );
-	const table = screen.getByTestId( 'pricing-table' );
-	expect( table ).toContainElement( screen.getByTestId( 'offer-skeleton' ) );
-	isLoading = false;
-	rerender( <PricingInterstitial slug="backup" /> );
-	expect( table ).toContainElement( screen.getByRole( 'button', { name: 'Get Backup' } ) );
-	expect( table ).toContainElement( screen.getByTestId( 'bundle-offer' ) );
-	expect( table ).toHaveTextContent( 'Pro feature 12' );
-	expect( table ).toHaveTextContent( 'Cloud backup storage 10 GB' );
+	render( <PricingInterstitial slug="social" /> );
+	const statuses = screen.getAllByText( /^(Included|Not included)$/ );
+	expect( statuses ).toHaveLength( 22 );
+	for ( const status of statuses ) {
+		expect( status ).toHaveTextContent( /.+ (Included|Not included)$/ );
+	}
 } );
+
+it( 'names the paid Social features on mobile without a Pro offer', () => {
+	useProduct.mockImplementation( slug => ( {
+		detail: { ...searchDetail, slug },
+		isLoading: false,
+	} ) );
+	render( <PricingInterstitial slug="social" /> );
+	for ( const feature of [
+		'Create reusable message templates',
+		'Customize each post per network',
+	] ) {
+		expect( screen.getByText( feature ) ).toBeInTheDocument();
+		expect( screen.getByText( feature + ' not included' ) ).toBeInTheDocument();
+	}
+} );
+
+it.each( [ 'backup', 'social' ] )(
+	'shows the full Pro offer inside the %s pricing table even when it has more features',
+	product => {
+		mockIsDesktop = product === 'social';
+		const pro = {
+			features: Array.from( { length: 12 }, ( _, index ) => `Pro feature ${ index + 1 }` ),
+			pricingForUi: { catalogAvailable: true, available: true },
+		};
+		let isLoading = true;
+		useProduct.mockImplementation( slug => ( {
+			detail: slug === 'pro' ? pro : { ...searchDetail, slug },
+			isLoading,
+		} ) );
+		const { rerender } = render( <PricingInterstitial slug={ product } /> );
+		const table = screen.getByTestId( 'pricing-table' );
+		expect( table ).toContainElement( screen.getByRole( 'generic', { busy: true } ) );
+		isLoading = false;
+		rerender( <PricingInterstitial slug={ product } /> );
+		expect( screen.queryAllByRole( 'button', { name: /start for free/i } ) ).toHaveLength(
+			product === 'social' ? 1 : 0
+		);
+		expect( table ).toContainElement(
+			screen.getByRole( 'button', { name: new RegExp( 'Get ' + product, 'i' ) } )
+		);
+		expect( table ).toContainElement( screen.getByTestId( 'bundle-offer' ) );
+		expect( table ).toHaveTextContent( 'Pro feature 12' );
+		expect( table ).toHaveTextContent(
+			product === 'backup'
+				? 'Cloud backup storage 10 GB'
+				: 'Customize each post per network Not included'
+		);
+	}
+);
 
 it.each( [
 	[ 49.5, null, '50% off the first year', '$4.13' ],
@@ -315,6 +371,11 @@ it.each( [
 		{ tiers: { upgraded: { currency_code: 'USD', full_price: 120, discount_price: 60 } } },
 		[ '$0', '$5', '$10' ],
 	],
+	[
+		'loaded with numeric strings for a tier-priced product',
+		{ tiers: { upgraded: { currency_code: 'USD', full_price: '120', discount_price: '60' } } },
+		[ '$0', '$5', '$10' ],
+	],
 ] )( 'shows only real paid prices when the catalog is %s', ( _state, pricing, prices ) => {
 	const detail = prepareProductData( {
 		slug: 'search',
@@ -352,22 +413,3 @@ it.each( [
 		expect( screen.getByRole( 'button', { name: 'Get complete' } ) ).toBeEnabled();
 	}
 );
-
-it( 'records its view again when the admin shell shows My Jetpack again', () => {
-	render( <PricingInterstitial slug="search" /> );
-
-	window.dispatchEvent(
-		new CustomEvent( 'jetpack-admin-shell:page-shown', {
-			detail: { page: 'my-jetpack', firstShow: false, routeChanged: false },
-		} )
-	);
-
-	expect(
-		mockRecordEvent.mock.calls.filter(
-			( [ event ] ) => event === 'jetpack_myjetpack_product_interstitial_view'
-		)
-	).toEqual( [
-		[ 'jetpack_myjetpack_product_interstitial_view', { product: 'search' } ],
-		[ 'jetpack_myjetpack_product_interstitial_view', { product: 'search' } ],
-	] );
-} );

@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Stats abilities: Limit sites without the stats-full-history feature to the last 30 days, and keep full history while the cached plan is stale and cannot be refreshed.

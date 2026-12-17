@@ -262,6 +262,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 
 		$this->assertSame( 403, $response->get_status() );
 		$this->assertSame( 'no_connection', $response->get_data()['code'] );
+		$this->assertSame( 'connection', $response->get_data()['data']['refusal'] );
 		$this->assertSame( array(), $this->requests );
 	}
 
@@ -367,6 +368,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 
 		$this->assertSame( 422, $response->get_status() );
 		$this->assertSame( 'unsupported_provider', $response->get_data()['code'] );
+		$this->assertSame( 'source', $response->get_data()['data']['refusal'] );
 		$this->assertSame( array(), $this->requests );
 	}
 
@@ -389,6 +391,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 
 		$this->assertSame( 503, $response->get_status() );
 		$this->assertSame( 'needs_connection', $response->get_data()['code'] );
+		$this->assertSame( 'connection', $response->get_data()['data']['refusal'] );
 	}
 
 	/**
@@ -548,7 +551,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 					'data'    => array( 'status' => 503 ),
 				),
 			),
-			'data beside the status'  => array(
+			'a plan refusal'          => array(
 				403,
 				'{"code":"jetpack_stats_requires_plan","message":"Not in this plan.","data":{"status":403,"earliest_date":"2026-11-10"}}',
 				array(
@@ -557,6 +560,19 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 					'data'    => array(
 						'status'        => 403,
 						'earliest_date' => '2026-11-10',
+						'refusal'       => 'plan',
+					),
+				),
+			),
+			'an upstream refusal'     => array(
+				403,
+				'{"code":"jetpack_stats_requires_plan","message":"Not in this plan.","data":{"status":403,"refusal":"history"}}',
+				array(
+					'code'    => 'jetpack_stats_requires_plan',
+					'message' => 'Not in this plan.',
+					'data'    => array(
+						'status'  => 403,
+						'refusal' => 'history',
 					),
 				),
 			),
@@ -740,6 +756,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		$this->assertSame( $status, $response->get_status() );
 		if ( null !== $code ) {
 			$this->assertSame( $code, $response->get_data()['code'] );
+			$this->assertSame( 'source', $response->get_data()['data']['refusal'] );
 		}
 	}
 

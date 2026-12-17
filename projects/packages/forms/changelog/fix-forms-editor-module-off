@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Load only a small activation placeholder for the Form block in the editor while the Forms feature is off, instead of the full Forms editor.

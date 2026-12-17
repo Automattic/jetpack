@@ -88,6 +88,7 @@ class Settings_App_Test extends BaseTestCase {
 
 		$this->set_static( Settings_App::class, 'loaded', false );
 		$this->set_static( Settings_App::class, 'original_screen_id', null );
+		$this->set_static( Settings_App::class, 'original_pagenow', null );
 		foreach ( array(
 			'requested'            => array(),
 			'hooked'               => false,
@@ -233,6 +234,25 @@ class Settings_App_Test extends BaseTestCase {
 		$this->assertSame( Settings_App::WP_BUILD_PAGE, get_current_screen()->id );
 
 		Settings_App::restore_screen_id();
+		$this->assertSame( 'settings_page_sharing', get_current_screen()->id );
+	}
+
+	/**
+	 * Settings > Sharing is options-general.php, which wp-build's generated check alone would turn away.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_generated_enqueue_check_passes_on_options_general(): void {
+		$GLOBALS['pagenow'] = 'options-general.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+		Settings_App::load( self::FIXTURE_BUILD );
+		do_action( 'admin_enqueue_scripts', 'settings_page_sharing' );
+
+		$this->assertTrue( $GLOBALS['jetpack_sharing_likes_fixture_enqueued'] ?? false, 'The generated check turned the page away.' );
+		$this->assertSame( 'options-general.php', $GLOBALS['pagenow'] );
 		$this->assertSame( 'settings_page_sharing', get_current_screen()->id );
 	}
 
