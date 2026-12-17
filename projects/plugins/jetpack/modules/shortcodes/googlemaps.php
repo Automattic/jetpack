@@ -97,7 +97,28 @@ function jetpack_googlemaps_embed_to_short_code_callback( $match ) {
 	/** This action is documented in modules/shortcodes/youtube.php */
 	do_action( 'jetpack_embed_to_shortcode', 'googlemaps', $url );
 
-	return "[googlemaps $url]";
+	// Undo only what pasting as text adds, so a &quot; inside the title can't end it early.
+	$html  = str_starts_with( $match[0], '&lt;' ) ? htmlspecialchars_decode( $match[0], ENT_NOQUOTES ) : $match[0];
+	$tags  = new WP_HTML_Tag_Processor( $html );
+	$text  = $tags->next_tag( 'iframe' ) ? $tags->get_attribute( 'title' ) : null;
+	$title = '';
+	// A line break would become a literal <br /> once wpautop() runs.
+	$text = is_string( $text ) ? trim( (string) preg_replace( '/[\s\x{00A0}]+/u', ' ', $text ) ) : '';
+	if ( '' !== $text ) {
+		// Core's shortcode parser decodes \xNN escapes (stripcslashes); unlike entities, they survive the Classic editor's Visual tab.
+		$title = ' title="' . strtr(
+			// Unlike esc_attr(), encodes every & so text like "&#91;" stays literal.
+			htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' ),
+			array(
+				'\\'     => '\x5c',
+				'&quot;' => '\x22',
+				'['      => '\x5b',
+				']'      => '\x5d',
+			)
+		) . '"';
+	}
+
+	return "[googlemaps $url$title]";
 }
 
 if ( jetpack_shortcodes_should_hook_pre_kses() ) {
@@ -186,15 +207,21 @@ function jetpack_googlemaps_shortcode( $atts ) {
 			? 'sandbox="allow-popups allow-scripts allow-same-origin"'
 			: '';
 
+		// wpautop() turns line breaks typed inside the title into <br /> and <p> tags.
+		$title = trim( (string) preg_replace( '#(?:</?(?:br|p)\b[^>]*>|\s)+#i', ' ', (string) ( $atts['title'] ?? '' ) ) );
+		// Decoded first, so a title of only &nbsp; still gets the default.
+		$title = preg_match( '/[^\s\x{00A0}]/u', html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ? $title : __( 'Google Maps', 'jetpack' );
+
 		return sprintf(
 			'<div class="%1$s">
-				<iframe width="%2$s" height="%3$d" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" %5$s src="%4$s"></iframe>
+				<iframe title="%6$s" width="%2$s" height="%3$d" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" %5$s src="%4$s"></iframe>
 			</div>',
 			esc_attr( $css_class ),
 			esc_attr( (string) $width ),
 			absint( $height ),
 			esc_url( $url ),
-			$sandbox
+			$sandbox,
+			esc_attr( $title )
 		);
 	}
 }
