@@ -108,7 +108,7 @@ class Instagram_Widget_Test extends WP_UnitTestCase {
 				'count'    => 3,
 			)
 		);
-		ob_get_clean();
+		ob_end_clean();
 	}
 
 	/**
