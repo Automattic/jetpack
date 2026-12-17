@@ -201,12 +201,22 @@ export default function ChapterSuggestions( {
 				{ suggestions.timedOut ? null : <Spinner /> }
 				<Text variant="body-sm">
 					{ suggestions.timedOut
-						? __(
-								'Suggesting chapters is taking longer than usual. Check back in a few minutes.',
-								'jetpack-videopress-pkg'
-							)
+						? __( 'Suggesting chapters is taking longer than usual.', 'jetpack-videopress-pkg' )
 						: __( 'Suggesting chapters from the video’s subtitles…', 'jetpack-videopress-pkg' ) }
 				</Text>
+				{ /* A job that died stays pending until asked again; WordPress.com re-queues stale ones. */ }
+				{ suggestions.timedOut ? (
+					<Button
+						variant="secondary"
+						size="small"
+						isBusy={ suggestions.requesting }
+						disabled={ locked || suggestions.requesting }
+						accessibleWhenDisabled
+						onClick={ suggestions.suggest }
+					>
+						{ __( 'Try again', 'jetpack-videopress-pkg' ) }
+					</Button>
+				) : null }
 			</Stack>
 		);
 	}

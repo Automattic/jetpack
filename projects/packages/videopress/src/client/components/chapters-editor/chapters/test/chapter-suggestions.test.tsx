@@ -2,7 +2,7 @@ import analytics from '@automattic/jetpack-analytics';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
-import { POLL_INTERVAL_MS } from '../../suggestions/use-chapter-suggestions';
+import { POLL_INTERVAL_MS, POLL_LIMIT } from '../../suggestions/use-chapter-suggestions';
 import { useChaptersStore } from '../../use-chapters-store';
 import ChapterSuggestions from '../chapter-suggestions';
 import type { ChapterSuggestionsResponse } from '../../suggestions/api';
@@ -180,6 +180,32 @@ describe( 'ChapterSuggestions', () => {
 				ready: 'Suggested chapters',
 				methods: [ 'GET', 'POST', 'GET' ],
 			} );
+		} finally {
+			jest.useRealTimers();
+		}
+	} );
+
+	it( 'offers a retry once a pending suggestion outlasts the polling', async () => {
+		jest.useFakeTimers();
+		try {
+			answer( {
+				GET: [ { enabled: true, status: 'pending' } ],
+				POST: [ { enabled: true, status: 'pending' } ],
+			} );
+			const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
+			render( <Harness /> );
+			await expect(
+				screen.findByText( 'Suggesting chapters from the video’s subtitles…' )
+			).resolves.toBeVisible();
+			for ( let poll = 0; poll < POLL_LIMIT; poll++ ) {
+				await act( async () => {
+					jest.advanceTimersByTime( POLL_INTERVAL_MS );
+				} );
+			}
+
+			await user.click( screen.getByRole( 'button', { name: 'Try again' } ) );
+
+			expect( fetchMock.mock.lastCall?.[ 0 ] ).toEqual( { path: PATH, method: 'POST' } );
 		} finally {
 			jest.useRealTimers();
 		}
