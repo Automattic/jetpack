@@ -18,6 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 const COOKIE_NAME = 'eucookielaw';
 const BLOCK_NAME  = 'jetpack/cookie-consent';
+const PLACED_KEY  = 'jetpack_cookie_consent_placed';
 
 /**
  * Whether the block should be registered.
@@ -132,8 +133,8 @@ function render_cookie_consent_template() {
 		return;
 	}
 
-	// The option outlives the block when it's removed outside the editor canvas, so show it only where the block rendered.
-	if ( ! did_filter( 'render_block_' . BLOCK_NAME ) ) {
+	// The option outlives the block when it's removed outside the editor canvas.
+	if ( ! did_filter( 'render_block_' . BLOCK_NAME ) && ! is_block_placed() ) {
 		return;
 	}
 
@@ -157,6 +158,56 @@ function render_cookie_consent_template() {
 	}
 }
 add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
+
+/**
+ * Whether a template or template part of the active theme holds the block.
+ *
+ * @since $$next-version$$
+ *
+ * @return bool
+ */
+function is_block_placed() {
+	$placed = get_transient( PLACED_KEY );
+	if ( false === $placed ) {
+		$placed = 'no';
+		foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
+			foreach ( get_block_templates( array(), $type ) as $template ) {
+				if ( has_block( BLOCK_NAME, $template->content ) ) {
+					$placed = 'yes';
+					break 2;
+				}
+			}
+		}
+		// Expiry catches edits that skip the hooks below, such as direct database writes.
+		set_transient( PLACED_KEY, $placed, DAY_IN_SECONDS );
+	}
+	return 'yes' === $placed;
+}
+
+/**
+ * Forget the cached placement when a template or template part changes.
+ *
+ * @since $$next-version$$
+ *
+ * @param int      $post_id Post ID.
+ * @param \WP_Post $post    Post object.
+ */
+function forget_block_placement( $post_id, $post ) {
+	if ( in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) ) {
+		delete_transient( PLACED_KEY );
+	}
+}
+add_action( 'clean_post_cache', __NAMESPACE__ . '\forget_block_placement', 10, 2 );
+
+/**
+ * Forget the cached placement when the theme changes.
+ *
+ * @since $$next-version$$
+ */
+function forget_block_placement_on_theme_switch() {
+	delete_transient( PLACED_KEY );
+}
+add_action( 'switch_theme', __NAMESPACE__ . '\forget_block_placement_on_theme_switch' );
 
 /**
  * HTML allowed in the banner: the post allowlist plus the dialog's aria-modal.
