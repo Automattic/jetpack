@@ -138,15 +138,12 @@ function render_cookie_consent_template() {
 	}
 
 	$parsed = wp_cache_get( 'rendered', CACHE_GROUP );
-	// The editor sets the option whenever it saves the block and never clears it, so sites that never used it skip the lookup.
-	if ( ! $parsed && get_option( 'cookie_consent_template' ) ) {
-		if ( wp_is_block_theme() ) {
-			$parsed = find_block_in_templates();
-		} else {
-			// PHP-templated themes, including those whose theme.json grants block-templates, keep printing the copy the editor saved.
-			$saved  = parse_blocks( (string) get_option( 'cookie_consent_template' ) );
-			$parsed = isset( $saved[0] ) && BLOCK_NAME === $saved[0]['blockName'] ? $saved[0] : null;
-		}
+	if ( ! $parsed && wp_is_block_theme() ) {
+		$parsed = find_block_in_templates();
+	} elseif ( ! $parsed ) {
+		// Other themes, including classic themes whose theme.json grants block templates, print the copy the editor saved.
+		$saved  = parse_blocks( (string) get_option( 'cookie_consent_template' ) );
+		$parsed = isset( $saved[0] ) && BLOCK_NAME === $saved[0]['blockName'] ? $saved[0] : null;
 	}
 	if ( ! $parsed ) {
 		$parsed = wp_cache_get( 'rendered_in_content', CACHE_GROUP );
@@ -167,15 +164,15 @@ function render_cookie_consent_template() {
 add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
 
 /**
- * Replace the saved copy with the lookup flag when leaving a block theme, where the copy may hold a banner since removed.
+ * Drop the saved copy when leaving a block theme, where it may hold a banner since removed from the theme's templates.
  *
  * @param string    $new_name  New theme name.
  * @param \WP_Theme $new_theme New theme.
  * @param \WP_Theme $old_theme Old theme.
  */
 function forget_block_theme_banner( $new_name, $new_theme, $old_theme ) {
-	if ( $old_theme instanceof \WP_Theme && $old_theme->is_block_theme() && ! $new_theme->is_block_theme() && get_option( 'cookie_consent_template' ) ) {
-		update_option( 'cookie_consent_template', '1' );
+	if ( $old_theme instanceof \WP_Theme && $old_theme->is_block_theme() && ! $new_theme->is_block_theme() ) {
+		delete_option( 'cookie_consent_template' );
 	}
 }
 add_action( 'switch_theme', __NAMESPACE__ . '\forget_block_theme_banner', 10, 3 );
@@ -199,10 +196,6 @@ function remember_rendered_block( $pre_render, $parsed_block ) {
 		&& false === wp_cache_get( $key, CACHE_GROUP )
 	) {
 		wp_cache_set( $key, $parsed_block, CACHE_GROUP );
-		// Turns the lookup on for blocks placed without saving in the editor; '1' is no block, so it never prints as a saved copy.
-		if ( 'rendered' === $key && ! get_option( 'cookie_consent_template' ) ) {
-			update_option( 'cookie_consent_template', '1' );
-		}
 	}
 	return $pre_render;
 }
@@ -222,18 +215,11 @@ function find_block_in_templates() {
 	$theme  = wp_get_theme();
 	$parent = $theme->parent();
 	$key    = implode( ':', array( get_stylesheet(), $theme->get( 'Version' ), get_template(), $parent ? $parent->get( 'Version' ) : '' ) );
-	// Saving, resetting or trashing a template or part changes this; last_changed( 'posts' ) would also change on every post meta write.
-	global $wpdb;
-	$salt = implode(
-		':',
-		(array) $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A cache key, read once per footer.
-			"SELECT COUNT(*), MAX(post_modified_gmt) FROM $wpdb->posts WHERE post_type IN ( 'wp_template', 'wp_template_part' ) AND post_status = 'publish'",
-			ARRAY_N
-		)
-	);
-	// Autoloaded, so the salt is the only query on a hit; the expiry still picks up theme files edited in place.
-	$cached = get_option( LOOKUP_OPTION );
-	$found  = is_array( $cached ) && $cached['key'] === $key && $cached['salt'] === $salt && $cached['expires'] > time() ? $cached['found'] : false;
+	// Like Search's chrome-slug cache: stored until a template, a part or the theme changes, and bypassed in theme previews.
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only preview detection.
+	$preview = is_customize_preview() || ! empty( $_GET['wp_theme_preview'] );
+	$cached  = $preview ? false : get_option( LOOKUP_OPTION );
+	$found   = is_array( $cached ) && $cached['key'] === $key ? $cached['found'] : false;
 	if ( false === $found ) {
 		$parts = array();
 		foreach ( get_block_templates( array(), 'wp_template_part' ) as $part ) {
@@ -246,12 +232,41 @@ function find_block_in_templates() {
 				break;
 			}
 		}
-		$expires = time() + HOUR_IN_SECONDS;
-		update_option( LOOKUP_OPTION, compact( 'key', 'salt', 'found', 'expires' ), true );
+		if ( ! $preview ) {
+			update_option( LOOKUP_OPTION, compact( 'key', 'found' ), true );
+		}
 	}
 
 	return $found ? $found : null;
 }
+
+/**
+ * Clear the template lookup when a template or part is saved, reset, trashed or deleted.
+ *
+ * @param int      $post_id Post ID.
+ * @param \WP_Post $post    Post object.
+ */
+function clear_lookup_for_post( $post_id, $post ) {
+	if ( $post instanceof \WP_Post && in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) ) {
+		delete_option( LOOKUP_OPTION );
+	}
+}
+add_action( 'clean_post_cache', __NAMESPACE__ . '\clear_lookup_for_post', 10, 2 );
+
+/**
+ * Clear the template lookup when a template or part moves to another theme.
+ *
+ * @param int    $object_id Object ID.
+ * @param array  $terms     Terms.
+ * @param array  $tt_ids    Term taxonomy IDs.
+ * @param string $taxonomy  Taxonomy.
+ */
+function clear_lookup_for_theme_terms( $object_id, $terms, $tt_ids, $taxonomy ) {
+	if ( 'wp_theme' === $taxonomy ) {
+		delete_option( LOOKUP_OPTION );
+	}
+}
+add_action( 'set_object_terms', __NAMESPACE__ . '\clear_lookup_for_theme_terms', 10, 4 );
 
 /**
  * Find the first Cookie Consent block in a block tree, following the template parts it includes.

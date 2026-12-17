@@ -179,19 +179,16 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The footer prints the page's block, else the one a theme template includes, never the saved option alone.
+	 * The footer prints the page's block, else the one a theme template includes; only non-block themes print the saved option.
 	 */
 	public function test_prints_the_page_block_or_the_template_block() {
 		$this->register_block();
 		add_theme_support( 'block-templates' );
 		update_option( 'cookie_consent_template', self::banner( 'Saved' ) );
 		$this->assertStringContainsString( '<p>Saved</p>', $this->render_page( '' ), 'A classic theme, even one whose theme.json grants block templates, keeps the saved banner.' );
-		delete_option( 'cookie_consent_template' );
-		$this->render_page( self::banner( 'Widget' ) );
-		$this->assertSame( '', $this->render_page( '' ), 'A block rendered outside post content never becomes a saved copy.' );
-		delete_option( 'cookie_consent_template' );
 		$this->use_block_theme();
 		$this->assertTrue( wp_is_block_theme() );
+		$this->assertSame( '', $this->render_page( '' ), 'A block theme does not print the saved copy alone.' );
 		$lookups = 0;
 		add_filter(
 			'pre_get_block_templates',
@@ -201,10 +198,8 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 			}
 		);
 		$this->render_page( '' );
-		$this->assertSame( 0, $lookups, 'A site that never saved the block skips the lookup.' );
+		$this->assertSame( 0, $lookups, 'The template lookup is cached until a template changes.' );
 
-		$this->render_page( self::banner( 'Saved' ) );
-		$this->assertNotEmpty( get_option( 'cookie_consent_template' ), 'A block rendered outside post content turns the lookup on.' );
 		$part = self::create_template( 'wp_template_part', 'footer', '<!-- wp:group --><div class="wp-block-group">' . self::banner( 'Part' ) . '</div><!-- /wp:group -->' );
 		$this->assertSame( '', $this->render_page( '' ), 'A part no template includes is ignored.' );
 
