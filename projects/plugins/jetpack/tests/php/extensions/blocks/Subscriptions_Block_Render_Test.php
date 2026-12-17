@@ -272,20 +272,13 @@ class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 	 *
 	 * @dataProvider provide_app_source_cases
 	 *
-	 * @param array $attributes             Block attributes.
-	 * @param bool  $expects_post_end_class Whether the post-end wrapper class should be present.
+	 * @param array  $attributes Block attributes.
+	 * @param string $expected   Expected block_wrapper class list.
 	 */
 	#[DataProvider( 'provide_app_source_cases' )]
-	public function test_post_end_wrapper_class_matches_app_source( $attributes, $expects_post_end_class ) {
-		$classes         = \Automattic\Jetpack\Extensions\Subscriptions\get_element_class_names_from_attributes( $attributes );
-		$wrapper_classes = explode( ' ', $classes['block_wrapper'] );
-
-		$this->assertContains( 'wp-block-jetpack-subscriptions__supports-newline', $wrapper_classes );
-		if ( $expects_post_end_class ) {
-			$this->assertContains( 'wp-block-jetpack-subscriptions__post-end', $wrapper_classes );
-		} else {
-			$this->assertNotContains( 'wp-block-jetpack-subscriptions__post-end', $wrapper_classes );
-		}
+	public function test_post_end_wrapper_class_matches_app_source( $attributes, $expected ) {
+		$classes = \Automattic\Jetpack\Extensions\Subscriptions\get_element_class_names_from_attributes( $attributes );
+		$this->assertSame( $expected, $classes['block_wrapper'] );
 	}
 
 	/**
@@ -295,18 +288,9 @@ class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 	 */
 	public static function provide_app_source_cases() {
 		return array(
-			'post-end placement'   => array(
-				array( 'appSource' => 'subscribe-block-post-end' ),
-				true,
-			),
-			'default user block'   => array(
-				array(),
-				false,
-			),
-			'navigation placement' => array(
-				array( 'appSource' => 'subscribe-block-navigation' ),
-				false,
-			),
+			'post-end placement'   => array( array( 'appSource' => 'subscribe-block-post-end' ), 'wp-block-jetpack-subscriptions__supports-newline wp-block-jetpack-subscriptions__post-end' ),
+			'default user block'   => array( array(), 'wp-block-jetpack-subscriptions__supports-newline' ),
+			'navigation placement' => array( array( 'appSource' => 'subscribe-block-navigation' ), 'wp-block-jetpack-subscriptions__supports-newline' ),
 		);
 	}
 }
