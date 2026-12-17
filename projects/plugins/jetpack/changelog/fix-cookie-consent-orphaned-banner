@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-Cookie Consent: Stop showing the banner once its block is removed from the site, such as after resetting a template part or switching themes.
+Cookie Consent: Stop showing the banner once its block is removed from the site, such as after resetting a template part or switching themes. A banner placed in a page's content now shows only on that page; place it in a template part such as the Footer to show it on every page.
