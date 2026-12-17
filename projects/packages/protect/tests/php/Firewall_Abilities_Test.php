@@ -160,6 +160,7 @@ class Firewall_Abilities_Test extends BaseTestCase {
 		$this->assertCount( Firewall_Abilities::MAX_LIST_ENTRIES, $result['ip_allow_list']['addresses'] );
 		$this->assertTrue( $result['ip_allow_list']['truncated'] );
 		$this->assertFalse( $result['automatic_rules']['available'] );
+		$this->assertSame( array( 'last_30_days', 'all_time' ), array_keys( $result['blocked_requests'] ) );
 	}
 
 	public function test_entries_are_added_and_removed_without_replacing_the_list() {
@@ -294,6 +295,60 @@ class Firewall_Abilities_Test extends BaseTestCase {
 			'list on, firewall stays off'  => array( array(), '', $list, false ),
 			'firewall on, list stays off'  => array( array(), '', $waf, false ),
 			'list already on, nothing new' => array( array( 'waf' ), '1', $list, false ),
+		);
+	}
+
+	/**
+	 * Changing an allow list that lets a blocked caller through is refused only when it would stop doing so.
+	 *
+	 * @dataProvider provide_allow_list_changes
+	 *
+	 * @param array $input   The input.
+	 * @param bool  $refused Whether it is refused.
+	 */
+	#[DataProvider( 'provide_allow_list_changes' )]
+	public function test_changing_the_allow_list_that_lets_the_caller_through( $input, $refused ) {
+		update_option( Waf_Rules_Manager::IP_BLOCK_LIST_OPTION_NAME, '203.0.113.0/24' );
+		update_option( Waf_Rules_Manager::IP_BLOCK_LIST_ENABLED_OPTION_NAME, '1' );
+		update_option( Waf_Rules_Manager::IP_ALLOW_LIST_OPTION_NAME, "203.0.113.7\n192.0.2.1" );
+		update_option( Waf_Rules_Manager::IP_ALLOW_LIST_ENABLED_OPTION_NAME, '1' );
+		Jetpack_Options::update_option( 'active_modules', array( 'waf' ) );
+
+		$result = self::call_ability( 'update-firewall', $input );
+
+		if ( $refused ) {
+			$this->assertSame( 'jetpack_protect_self_lockout', $result->get_error_code() );
+			$this->assertSame( "203.0.113.7\n192.0.2.1", get_option( Waf_Rules_Manager::IP_ALLOW_LIST_OPTION_NAME ) );
+			$this->assertTrue( (bool) get_option( Waf_Rules_Manager::IP_ALLOW_LIST_ENABLED_OPTION_NAME ) );
+		} else {
+			$this->assertNotInstanceOf( WP_Error::class, $result );
+		}
+	}
+
+	/**
+	 * Data provider for test_changing_the_allow_list_that_lets_the_caller_through.
+	 *
+	 * @return array
+	 */
+	public static function provide_allow_list_changes() {
+		return array(
+			'allow list off'                 => array( array( 'ip_allow_list' => array( 'enabled' => false ) ), true ),
+			'caller removed'                 => array( array( 'ip_allow_list' => array( 'remove' => array( '203.0.113.7' ) ) ), true ),
+			'another entry removed'          => array( array( 'ip_allow_list' => array( 'remove' => array( '192.0.2.1' ) ) ), false ),
+			'allow list off, firewall too'   => array(
+				array(
+					'ip_allow_list' => array( 'enabled' => false ),
+					'waf_module'    => array( 'active' => false ),
+				),
+				false,
+			),
+			'allow list off, block list too' => array(
+				array(
+					'ip_allow_list' => array( 'enabled' => false ),
+					'ip_block_list' => array( 'enabled' => false ),
+				),
+				false,
+			),
 		);
 	}
 

@@ -128,7 +128,7 @@ class Firewall_Abilities extends Registrar {
 		return array(
 			'jetpack-protect/get-firewall'    => array(
 				'label'               => __( 'Get firewall settings', 'jetpack-protect-pkg' ),
-				'description'         => 'Check the Jetpack Protect firewall (web application firewall, or WAF) on the site: whether it is on and can run on this host, whether its automatic rules are on, whether brute force login protection is on, which IP addresses are on the allow and block lists and whether each list is on, and how many requests the firewall blocked in the last 30 days and in total, with the latest blocks. Changes nothing.',
+				'description'         => 'Check the Jetpack Protect firewall (web application firewall, or WAF) on the site: whether it is on and can run on this host, whether its automatic rules are on, whether brute force login protection is on, which IP addresses are on the allow and block lists and whether each list is on, and how many requests the firewall blocked in the last 30 days and in total. Changes nothing.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -147,7 +147,7 @@ class Firewall_Abilities extends Registrar {
 			),
 			'jetpack-protect/update-firewall' => array(
 				'label'               => __( 'Update firewall settings', 'jetpack-protect-pkg' ),
-				'description'         => 'Change the Jetpack Protect firewall settings on the site: turn the firewall (WAF), its automatic rules or brute force login protection on or off, turn the IP allow or block list on or off, and add or remove IP addresses, CIDR blocks or ranges on those lists. A list takes effect only while it is on. Lists change by adding and removing entries, so other entries stay. Refuses entries that cover every IPv4 or IPv6 address, or every public IPv6 address, and a block list that covers the address this request comes from, when that address is known. Settings already as requested are left alone.',
+				'description'         => 'Change the Jetpack Protect firewall settings on the site: turn the firewall (WAF), its automatic rules or brute force login protection on or off, turn the IP allow or block list on or off, and add or remove IP addresses, CIDR blocks or ranges on those lists. A list takes effect only while it is on. Lists change by adding and removing entries, so other entries stay. Refuses entries that cover every IPv4 or IPv6 address, or every public IPv6 address, and any change that would block the address this request comes from, when that address is known. Settings already as requested are left alone.',
 				'input_schema'        => self::update_input_schema(),
 				'output_schema'       => self::status_schema(
 					array(
@@ -196,18 +196,10 @@ class Firewall_Abilities extends Registrar {
 			'protect_module'   => Dashboard::get_module_state( 'protect' ),
 			'ip_allow_list'    => self::summarize_list( $rules, 'ip_allow_list' ),
 			'ip_block_list'    => self::summarize_list( $rules, 'ip_block_list' ),
+			// Counts only: a rule block's reason quotes the blocked request, which any visitor can write.
 			'blocked_requests' => array(
 				'last_30_days' => null === $state['blockedLast30Days'] ? null : (int) $state['blockedLast30Days'],
 				'all_time'     => null === $state['blockedCount'] ? null : (int) $state['blockedCount'],
-				'recent'       => array_map(
-					static function ( $block ) {
-						return array(
-							'time'   => gmdate( 'c', (int) strtotime( $block['timestamp'] ) ),
-							'reason' => (string) $block['reason'],
-						);
-					},
-					$state['recentBlocks']
-				),
 			),
 			'settings_url'     => Dashboard::get_settings_url( 'firewall' ),
 		);
@@ -338,6 +330,22 @@ class Firewall_Abilities extends Registrar {
 				return new WP_Error(
 					'jetpack_protect_self_lockout',
 					$valid->get_error_message() . ' ' . __( 'Nothing was changed.', 'jetpack-protect-pkg' ),
+					array( 'status' => 409 )
+				);
+			}
+		}
+
+		// The settings route doesn't check the allow list, but turning it off or removing from it can leave the caller blocked.
+		$allow_list = Waf_Rules_Manager::IP_ALLOW_LIST_OPTION_NAME;
+		$allow_on   = Waf_Rules_Manager::IP_ALLOW_LIST_ENABLED_OPTION_NAME;
+		if ( ( isset( $patch[ $allow_list ] ) || isset( $patch[ $allow_on ] ) ) && $final['waf'] && $final[ $block_on ] ) {
+			// validate_ip_block_list() fails for any list that covers the caller's address.
+			$blocked = is_wp_error( Firewall::validate_ip_block_list( $final[ $block_list ] ) );
+			$allowed = $final[ $allow_on ] && is_wp_error( Firewall::validate_ip_block_list( $final[ $allow_list ] ) );
+			if ( $blocked && ! $allowed ) {
+				return new WP_Error(
+					'jetpack_protect_self_lockout',
+					__( 'This change would block the address this request comes from, which is on the block list, and lock you out of your own site. Keep that address on the allow list and the allow list on, or remove it from the block list first. Nothing was changed.', 'jetpack-protect-pkg' ),
 					array( 'status' => 409 )
 				);
 			}
@@ -617,17 +625,6 @@ class Firewall_Abilities extends Registrar {
 					'properties' => array(
 						'last_30_days' => array( 'type' => array( 'integer', 'null' ) ),
 						'all_time'     => array( 'type' => array( 'integer', 'null' ) ),
-						'recent'       => array(
-							'type'        => 'array',
-							'description' => 'The latest blocked requests, newest first.',
-							'items'       => array(
-								'type'       => 'object',
-								'properties' => array(
-									'time'   => array( 'type' => 'string' ),
-									'reason' => array( 'type' => 'string' ),
-								),
-							),
-						),
 					),
 				),
 				'settings_url'     => array(
