@@ -483,12 +483,8 @@ class Proposals_Test extends Proposals_TestCase {
 			return $data;
 		};
 		add_filter( 'wp_insert_post_data', $renumber );
-
-		try {
-			$result = Proposals::apply( $proposal['id'], $proposal['hash'] );
-		} finally {
-			remove_filter( 'wp_insert_post_data', $renumber );
-		}
+		$result = Proposals::apply( $proposal['id'], $proposal['hash'] );
+		remove_filter( 'wp_insert_post_data', $renumber );
 
 		$this->assert_not_wp_error( $result );
 		$this->assertSame( array( 'post_title' ), $result['results'][0]['changed'] );
