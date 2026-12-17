@@ -583,8 +583,15 @@ class VideoPress_Abilities extends Registrar {
 		}
 
 		if ( null === $source ) {
-			// The site's copy changes only when the ability saves it, so a different poster is a new one.
-			$result = self::check_poster( $video['guid'], 1, (string) $video['poster'] );
+			$result = self::check_poster( $video['guid'], 1 );
+			// The site's copy changes only when the ability saves it, so a matching poster is not a new one.
+			if ( ! is_wp_error( $result ) && empty( $result['data']['generating'] ) && $result['data']['poster'] === $video['poster'] ) {
+				return new WP_Error(
+					'jetpack_videopress_no_new_poster',
+					__( 'WordPress.com has no new poster for this video. The site may already have it, or WordPress.com could not use the frame asked for. Try an earlier at_seconds.', 'jetpack-videopress-pkg' ),
+					array( 'status' => 400 )
+				);
+			}
 		} else {
 			$result = self::post( self::VIDEO_ROUTE . '/' . $video['guid'] . '/poster', $source );
 			if ( ! is_wp_error( $result ) && ! empty( $result['data']['generating'] ) ) {

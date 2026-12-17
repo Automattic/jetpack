@@ -741,26 +741,13 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 		$this->assertSame( $poster, self::run_ability( 'get-videos' )['videos'][0]['poster'] );
 	}
 
-	public static function provide_posters_not_ready(): array {
-		return array(
-			'still being made'           => array( true ),
-			'still the site\'s old copy' => array( false ),
-		);
-	}
-
-	/**
-	 * @dataProvider provide_posters_not_ready
-	 *
-	 * @param bool $generating What WordPress.com reports.
-	 */
-	#[DataProvider( 'provide_posters_not_ready' )]
-	public function test_set_video_poster_with_only_an_id_reports_a_poster_not_ready( bool $generating ): void {
+	public function test_set_video_poster_with_only_an_id_reports_a_poster_still_being_made(): void {
 		$id            = $this->add_video();
 		$this->replies = array(
 			'/media/token'            => array( 'upload_token' => 'token' ),
 			'videopress-playback-jwt' => array( 'metadata_token' => 'jwt' ),
 			'/poster?metadata_token'  => array(
-				'generating' => $generating,
+				'generating' => true,
 				'poster'     => 'https://videos.files.wordpress.com/abcd1234/old.jpg',
 			),
 		);
@@ -775,7 +762,24 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 			),
 			$result
 		);
-		$this->assertSame( 'https://videos.files.wordpress.com/abcd1234/old.jpg', self::run_ability( 'get-videos' )['videos'][0]['poster'] );
+	}
+
+	public function test_set_video_poster_with_only_an_id_reports_when_no_new_poster_was_made(): void {
+		$id            = $this->add_video();
+		$old           = 'https://videos.files.wordpress.com/abcd1234/old.jpg';
+		$this->replies = array(
+			'/media/token'            => array( 'upload_token' => 'token' ),
+			'videopress-playback-jwt' => array( 'metadata_token' => 'jwt' ),
+			'/poster?metadata_token'  => array(
+				'generating' => false,
+				'poster'     => $old,
+			),
+		);
+
+		$result = self::run_ability( 'set-video-poster', array( 'id' => $id ) );
+
+		$this->assert_error( 'jetpack_videopress_no_new_poster', 400, $result );
+		$this->assertSame( $old, self::run_ability( 'get-videos' )['videos'][0]['poster'] );
 	}
 
 	public function test_set_video_poster_from_an_image_saves_the_new_poster(): void {
