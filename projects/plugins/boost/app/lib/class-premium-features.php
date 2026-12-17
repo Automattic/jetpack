@@ -145,17 +145,50 @@ class Premium_Features {
 	 * @return bool
 	 */
 	public static function is_cache_confirmed() {
+		return true === self::compare_cache_with_site_features();
+	}
+
+	/**
+	 * Refetch the cached features when My Jetpack reports different ones, keeping the cache if either lookup fails.
+	 *
+	 * A menu hover in another Jetpack dashboard runs this too, so a failed lookup must not make a paid site look free.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return void
+	 */
+	public static function refresh_if_contradicted() {
+		if ( false !== self::compare_cache_with_site_features() ) {
+			return;
+		}
+
+		$features = Boost_API::get( 'features' );
+		if ( ! is_array( $features ) ) {
+			return;
+		}
+
+		Transient::set( self::TRANSIENT_KEY, $features, 3 * DAY_IN_SECONDS );
+	}
+
+	/**
+	 * Compare the cached features, except priority support, with the site features My Jetpack fetches.
+	 *
+	 * @return bool|null True when they match, false when they differ, null when there is no cache, no connection or no answer from My Jetpack.
+	 */
+	private static function compare_cache_with_site_features() {
 		$cached = Transient::get( self::TRANSIENT_KEY, false );
 		if ( ! is_array( $cached ) || ! is_callable( array( Product::class, 'get_site_features_from_wpcom' ) ) || ! ( new Connection() )->is_connected() ) {
-			return false;
+			return null;
 		}
 
 		$site_features = Product::get_site_features_from_wpcom();
 		if ( ! is_array( $site_features ) || ! isset( $site_features['active'] ) || ! is_array( $site_features['active'] ) ) {
-			return false;
+			return null;
 		}
 
-		foreach ( array_unique( array_merge( self::ALL_FEATURES, $cached ) ) as $feature ) {
+		// My Jetpack's site features do not list priority support, so a plan that includes it would never match and would refetch on each check.
+		$compared = array_diff( array_unique( array_merge( self::ALL_FEATURES, $cached ) ), array( self::PRIORITY_SUPPORT ) );
+		foreach ( $compared as $feature ) {
 			if ( in_array( $feature, $cached, true ) !== in_array( $feature, $site_features['active'], true ) ) {
 				return false;
 			}
