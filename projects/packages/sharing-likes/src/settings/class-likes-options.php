@@ -31,6 +31,16 @@ final class Likes_Options {
 	}
 
 	/**
+	 * Whether Likes are on for every post, read without `likes_enabled_sitewide()`'s write of a missing option.
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function likes_enabled_sitewide_read_only(): bool {
+		/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
+		return (bool) apply_filters( 'wpl_is_enabled_sitewide', ! get_option( 'disabled_likes' ) );
+	}
+
+	/**
 	 * Whether the Reblog button shows on posts. WordPress.com Simple only.
 	 */
 	public static function reblogs_enabled_sitewide(): bool {

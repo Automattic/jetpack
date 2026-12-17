@@ -10,6 +10,7 @@ declare( strict_types = 1 );
 namespace Automattic\Jetpack\Sharing_Likes;
 
 use Automattic\Jetpack\Sharing_Likes\Hooked_Blocks\Hooked_Blocks;
+use Automattic\Jetpack\Sharing_Likes\Settings\Environment;
 use Automattic\Jetpack\Sharing_Likes\Settings\Likes_Options;
 
 /**
@@ -94,10 +95,9 @@ final class Post_Likes_Switch {
 	}
 
 	/**
-	 * Whether visitors see a Like button on the post: the legacy one, or the Like block that replaced it.
+	 * Whether a visitor to the post sees a Like button: the legacy one, or the Like block that replaced it.
 	 *
-	 * Call it switched to the post's blog. Switching to the Like block turns legacy Likes off sitewide,
-	 * so that setting alone can't answer. Templates saved in the Site Editor aren't read, to keep it cheap.
+	 * Call it switched to the post's blog. It writes nothing, and reads no template saved in the Site Editor.
 	 *
 	 * @since $$next-version$$
 	 *
@@ -108,18 +108,28 @@ final class Post_Likes_Switch {
 			return false;
 		}
 
+		// A Like block placed by hand renders whatever the post's switch says.
+		return has_block( Block_Names::LIKE, $post->post_content )
+			|| self::legacy_like_button_shows( $post )
+			|| Hooked_Blocks::adds_block_to_post( Block_Names::LIKE, $post );
+	}
+
+	/**
+	 * Whether the legacy Like button shows on a post without a password, as `Jetpack_Likes_Settings::is_post_likeable()` decides.
+	 *
+	 * @param \WP_Post $post The post.
+	 */
+	private static function legacy_like_button_shows( \WP_Post $post ): bool {
 		$switched = get_post_meta( $post->ID, self::META_KEY, true );
+		$switched = is_array( $switched ) ? '' : $switched;
+		$sitewide = Likes_Options::likes_enabled_sitewide_read_only();
 
-		// The legacy rule the WordPress.com post API reports as `likes_enabled`, so any truthy switch forces Likes on.
-		if ( $switched || ( Likes_Options::likes_enabled_sitewide() && '0' !== $switched ) ) {
-			return true;
+		// Simple keeps the older rule, where the switch inverts the sitewide setting, on posts last edited before it changed.
+		if ( Environment::is_simple_site() && strtotime( $post->post_modified_gmt ) <= strtotime( '2019-02-22 00:40:42' ) ) {
+			return (bool) $switched xor $sitewide;
 		}
 
-		if ( '0' === $switched ) {
-			return false;
-		}
-
-		return has_block( Block_Names::LIKE, $post->post_content ) || Hooked_Blocks::adds_block_to_post( Block_Names::LIKE, $post );
+		return $switched || ( $sitewide && '0' !== $switched );
 	}
 
 	/**

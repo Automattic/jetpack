@@ -217,39 +217,45 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 	/**
 	 * Stored switch, options, post fields, and whether visitors see a Like button.
 	 *
-	 * @return array<string, array{0: ?string, 1: array<string, int>, 2: array<string, string>, 3: bool}>
+	 * @return array<string, array{0: mixed, 1: array<string, int>, 2: array<string, string>, 3: bool, 4?: bool}>
 	 */
 	public static function provide_like_buttons(): array {
 		$switched_to_block = array(
 			'disabled_likes'   => 1,
 			'disabled_reblogs' => 1,
 		);
+		$like_block        = array( 'post_content' => '<!-- wp:jetpack/like /-->' );
+		$before_2019       = array( 'post_modified_gmt' => '2019-02-22 00:40:42' );
 
 		return array(
-			'legacy Likes on'                => array( null, array(), array(), true ),
-			'password protected'             => array( null, array(), array( 'post_password' => 'secret' ), false ),
-			// Reblog keeps the legacy widget, so only the block in the content shows a Like button.
-			'Like block in the content'      => array( null, array( 'disabled_likes' => 1 ), array( 'post_content' => '<!-- wp:jetpack/like /-->' ), true ),
-			'Like block hooked'              => array( null, $switched_to_block, array(), true ),
-			'Reblog still on'                => array( null, array( 'disabled_likes' => 1 ), array(), false ),
-			'Likes switched off on the post' => array( '0', $switched_to_block, array( 'post_content' => '<!-- wp:jetpack/like /-->' ), false ),
+			'legacy Likes on'                          => array( null, array(), array(), true ),
+			'password protected'                       => array( null, array(), array( 'post_password' => 'secret' ), false ),
+			'Likes switched off on the post'           => array( '0', array(), array(), false ),
+			'Like block placed by hand, switched off'  => array( '0', array(), $like_block, true ),
+			'Like block hooked'                        => array( null, $switched_to_block, array(), true ),
+			'Reblog still on'                          => array( null, array( 'disabled_likes' => 1 ), array(), false ),
+			'switch stored as an array'                => array( array( '1' ), array( 'disabled_likes' => 1 ), array(), false ),
+			// Before the rule changed, the switch inverted the sitewide setting; only Simple kept that.
+			'switched on, last edited before 2019'     => array( '1', array(), $before_2019, false ),
+			'Jetpack, switched on, edited before 2019' => array( '1', array(), $before_2019, true, false ),
 		);
 	}
 
 	/**
-	 * On a Simple site with a block theme whose template placements put the Like block after the content.
+	 * On a block theme whose template placements put the Like block after the content.
 	 *
-	 * @param string|null           $switched Stored `switch_like_status`, or null for none.
+	 * @param mixed                 $switched Stored `switch_like_status`, or null for none.
 	 * @param array<string, int>    $options  Options to store.
 	 * @param array<string, string> $fields   Post fields.
 	 * @param bool                  $expected Whether visitors see a Like button.
+	 * @param bool                  $simple   Whether this is a Simple site.
 	 * @dataProvider provide_like_buttons
 	 */
 	#[DataProvider( 'provide_like_buttons' )]
-	public function test_post_shows_like_button( ?string $switched, array $options, array $fields, bool $expected ): void {
+	public function test_post_shows_like_button( $switched, array $options, array $fields, bool $expected, bool $simple = true ): void {
 		$this->set_up_site();
 		$this->given_block_theme();
-		Constants::set_constant( 'IS_WPCOM', true );
+		Constants::set_constant( 'IS_WPCOM', $simple );
 		Template_Placements::update( Template_Placements::FEATURE_LIKES, array( Template_Placements::AFTER_CONTENT ) );
 		foreach ( $options as $name => $value ) {
 			update_option( $name, $value );
@@ -257,10 +263,13 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 		if ( null !== $switched ) {
 			update_post_meta( $this->post_id, 'switch_like_status', $switched );
 		}
-		if ( $fields ) {
-			wp_update_post( array_merge( array( 'ID' => $this->post_id ), $fields ) );
+		$post = clone get_post( $this->post_id );
+		foreach ( $fields as $field => $value ) {
+			$post->$field = $value;
 		}
 
-		$this->assertSame( $expected, Post_Likes_Switch::post_shows_like_button( get_post( $this->post_id ) ) );
+		$this->assertSame( $expected, Post_Likes_Switch::post_shows_like_button( $post ) );
+		// Reader requests reach many blogs, so reading must not add a missing option.
+		$this->assertSame( $options['disabled_likes'] ?? false, get_option( 'disabled_likes' ) );
 	}
 }
