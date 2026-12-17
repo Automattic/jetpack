@@ -1,0 +1,4 @@
+Significance: patch
+Type: deprecated
+
+Deprecate the jetpack_stats_plan_window_start filter, which no longer has an effect.

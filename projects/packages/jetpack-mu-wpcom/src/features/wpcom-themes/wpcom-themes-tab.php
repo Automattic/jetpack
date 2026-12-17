@@ -58,7 +58,7 @@ function wpcom_themes_tab_register_flag() {
 	Feature_Flags::register(
 		WPCOM_THEMES_TAB_FLAG,
 		array(
-			'default'     => false,
+			'default'     => true,
 			'description' => 'Show WordPress.com themes as a tab on the Add Themes screen.',
 			'owner'       => 'jetpack-mu-wpcom',
 		)

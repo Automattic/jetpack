@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Reports: Name why the site cannot offer a report's data in the error, under `refusal`.

@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Respect the setting that turns off the site tools for AI agents in your browser. When the setting can't be read, the site tools stay off.

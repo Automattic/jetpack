@@ -262,6 +262,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 
 		$this->assertSame( 403, $response->get_status() );
 		$this->assertSame( 'no_connection', $response->get_data()['code'] );
+		$this->assertSame( 'connection', $response->get_data()['data']['refusal'] );
 		$this->assertSame( array(), $this->requests );
 	}
 
@@ -367,6 +368,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 
 		$this->assertSame( 422, $response->get_status() );
 		$this->assertSame( 'unsupported_provider', $response->get_data()['code'] );
+		$this->assertSame( 'source', $response->get_data()['data']['refusal'] );
 		$this->assertSame( array(), $this->requests );
 	}
 
@@ -389,6 +391,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 
 		$this->assertSame( 503, $response->get_status() );
 		$this->assertSame( 'needs_connection', $response->get_data()['code'] );
+		$this->assertSame( 'connection', $response->get_data()['data']['refusal'] );
 	}
 
 	/**
@@ -506,15 +509,83 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		$this->assertCount( 2, $this->requests );
 	}
 
-	public function test_passes_an_upstream_error_through_without_caching_it() {
-		$this->upstream = $this->upstream_response( 400, '{"code":"invalid_interval","message":"Bad interval."}' );
+	/**
+	 * @dataProvider data_upstream_failures
+	 *
+	 * @param int    $status   Status of the WordPress.com response.
+	 * @param string $body     Its body.
+	 * @param array  $expected The error body the route answers with.
+	 */
+	#[DataProvider( 'data_upstream_failures' )]
+	public function test_answers_an_upstream_failure_as_an_error_without_caching_it( $status, $body, array $expected ) {
+		$this->upstream = $this->upstream_response( $status, $body );
 
 		$response = $this->get_report();
 		$this->get_report();
 
-		$this->assertSame( 400, $response->get_status() );
-		$this->assertSame( 'invalid_interval', $response->get_data()->code );
+		$this->assertSame( $status, $response->get_status() );
+		$this->assertSame( $expected, $response->get_data() );
 		$this->assertCount( 2, $this->requests );
+	}
+
+	/**
+	 * @return array<string, array{0: int, 1: string, 2: array}>
+	 */
+	public static function data_upstream_failures() {
+		return array(
+			'a code named `code`'     => array(
+				400,
+				'{"code":"invalid_interval","message":"Bad interval.","data":{"status":400}}',
+				array(
+					'code'    => 'invalid_interval',
+					'message' => 'Bad interval.',
+					'data'    => array( 'status' => 400 ),
+				),
+			),
+			'a code named `error`'    => array(
+				503,
+				'{"error":"woocommerce_analytics_tables_not_ready","message":"Not ready yet."}',
+				array(
+					'code'    => 'woocommerce_analytics_tables_not_ready',
+					'message' => 'Not ready yet.',
+					'data'    => array( 'status' => 503 ),
+				),
+			),
+			'a plan refusal'          => array(
+				403,
+				'{"code":"jetpack_stats_requires_plan","message":"Not in this plan.","data":{"status":403,"earliest_date":"2026-11-10"}}',
+				array(
+					'code'    => 'jetpack_stats_requires_plan',
+					'message' => 'Not in this plan.',
+					'data'    => array(
+						'status'        => 403,
+						'earliest_date' => '2026-11-10',
+						'refusal'       => 'plan',
+					),
+				),
+			),
+			'an upstream refusal'     => array(
+				403,
+				'{"code":"jetpack_stats_requires_plan","message":"Not in this plan.","data":{"status":403,"refusal":"history"}}',
+				array(
+					'code'    => 'jetpack_stats_requires_plan',
+					'message' => 'Not in this plan.',
+					'data'    => array(
+						'status'  => 403,
+						'refusal' => 'history',
+					),
+				),
+			),
+			'a body that is not JSON' => array(
+				502,
+				'<html>Bad gateway</html>',
+				array(
+					'code'    => 'api_error',
+					'message' => 'WordPress.com returned an error.',
+					'data'    => array( 'status' => 502 ),
+				),
+			),
+		);
 	}
 
 	public function test_keeps_the_cause_of_a_failed_request() {
@@ -685,6 +756,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		$this->assertSame( $status, $response->get_status() );
 		if ( null !== $code ) {
 			$this->assertSame( $code, $response->get_data()['code'] );
+			$this->assertSame( 'source', $response->get_data()['data']['refusal'] );
 		}
 	}
 

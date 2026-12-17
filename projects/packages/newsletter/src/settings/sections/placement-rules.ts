@@ -6,12 +6,14 @@
 export type DismissWait = 'session' | 'day' | 'week' | 'month' | 'forever';
 
 export type TermMode = 'include' | 'exclude';
+export type TermLookup = ReadonlyMap< number, unknown > | null | undefined;
+export type TermRuleChange = { mode?: TermMode | 'all'; ids?: number[] };
 
 /** Limits a form to posts with one of the terms (`include`), or keeps it off them (`exclude`). */
 export type TermRule = { taxonomy: string; mode: TermMode; ids: number[] };
 
 /** Groups of rules; each form takes some of them, matching Subscribe_Form_Rules::GROUPS. */
-export type RuleGroup = 'timing' | 'dismiss' | 'where';
+export type RuleGroup = 'timing' | 'dismiss' | 'where' | 'other_pages';
 
 /** A form's rules as saved, holding only the fields of its groups. Null switches a trigger off. */
 export type SubscribeFormRules = {
@@ -19,6 +21,7 @@ export type SubscribeFormRules = {
 	scroll?: number | null;
 	dismiss_wait?: DismissWait;
 	terms?: TermRule[];
+	show_on_other_pages?: boolean;
 };
 
 /** The dialog's values, where an empty box switches that trigger off. */
@@ -27,6 +30,7 @@ export type RulesDraft = {
 	scroll: string;
 	dismissWait: DismissWait;
 	terms: TermRule[];
+	showOnOtherPages: boolean;
 };
 
 export type RulesPlacement = 'overlay' | 'modal' | 'floating_button';
@@ -34,7 +38,7 @@ export type RulesPlacement = 'overlay' | 'modal' | 'floating_button';
 export const RULE_GROUPS: Record< RulesPlacement, RuleGroup[] > = {
 	overlay: [ 'timing', 'dismiss' ],
 	modal: [ 'timing', 'dismiss', 'where' ],
-	floating_button: [ 'where' ],
+	floating_button: [ 'where', 'other_pages' ],
 };
 
 /** Today's fixed behaviour, for settings saved before the rules existed. */
@@ -46,7 +50,7 @@ export const DEFAULT_RULES: Record< RulesPlacement, SubscribeFormRules > = {
 		dismiss_wait: 'day',
 		terms: [],
 	},
-	floating_button: { terms: [] },
+	floating_button: { terms: [], show_on_other_pages: false },
 };
 
 /** The waits each form offers; must match Subscribe_Form_Rules::get_dismiss_waits(). */
@@ -112,18 +116,28 @@ const toBox = ( value: number | null | undefined ): string =>
 const fromBox = ( value: string ): number | null =>
 	'' === value.trim() ? null : Number( value.trim() );
 
+export const hasIncludedTerms = ( terms: TermRule[] ) =>
+	terms.some( rule => rule.mode === 'include' && rule.ids.length > 0 );
+
 /**
  * Turn saved rules into the dialog's values. Fields of groups the form lacks get neutral values.
  *
- * @param rules - Saved rules.
+ * @param rules      - Saved rules.
+ * @param taxonomies - Taxonomies shown in the dialog.
  * @return The dialog's values.
  */
-export function toDraft( rules: SubscribeFormRules ): RulesDraft {
+export function toDraft( rules: SubscribeFormRules, taxonomies?: { slug: string }[] ): RulesDraft {
+	// An empty saved selection means All. Keep rules the dialog cannot edit intact.
+	const terms = ( rules.terms ?? [] ).filter(
+		rule => rule.ids.length || ( taxonomies && ! taxonomies.some( t => t.slug === rule.taxonomy ) )
+	);
 	return {
 		seconds: toBox( rules.delay ),
 		scroll: toBox( rules.scroll ),
 		dismissWait: rules.dismiss_wait ?? 'session',
-		terms: rules.terms ?? [],
+		terms,
+		// New Include rules start checked, but saved ones must keep their original targeting.
+		showOnOtherPages: hasIncludedTerms( terms ) ? ( rules.show_on_other_pages ?? false ) : true,
 	};
 }
 
@@ -142,6 +156,8 @@ export function fromDraft( draft: RulesDraft, groups: RuleGroup[] ): SubscribeFo
 		} ),
 		...( groups.includes( 'dismiss' ) && { dismiss_wait: draft.dismissWait } ),
 		...( groups.includes( 'where' ) && { terms: draft.terms } ),
+		...( groups.includes( 'other_pages' ) &&
+			hasIncludedTerms( draft.terms ) && { show_on_other_pages: draft.showOnOtherPages } ),
 	};
 }
 
@@ -172,14 +188,14 @@ export function getDraftError(
 }
 
 /**
- * A taxonomy's rule, or one that sets no limit when there is none.
+ * A taxonomy's rule, if the creator chose Include or Exclude.
  *
  * @param terms    - Term rules.
  * @param taxonomy - Taxonomy name, e.g. `category`.
  * @return The rule.
  */
-export function getTermRule( terms: TermRule[], taxonomy: string ): TermRule {
-	return terms.find( rule => rule.taxonomy === taxonomy ) ?? { taxonomy, mode: 'include', ids: [] };
+export function getTermRule( terms: TermRule[], taxonomy: string ): TermRule | undefined {
+	return terms.find( rule => rule.taxonomy === taxonomy );
 }
 
 /**
@@ -193,10 +209,18 @@ export function getTermRule( terms: TermRule[], taxonomy: string ): TermRule {
 export function setTermRule(
 	terms: TermRule[],
 	taxonomy: string,
-	patch: Partial< Pick< TermRule, 'mode' | 'ids' > >
+	patch: TermRuleChange
 ): TermRule[] {
-	const rule = { ...getTermRule( terms, taxonomy ), ...patch };
-	return terms.some( current => current.taxonomy === taxonomy )
+	if ( patch.mode === 'all' ) {
+		return terms.filter( rule => rule.taxonomy !== taxonomy );
+	}
+	const previous = getTermRule( terms, taxonomy );
+	const rule = {
+		taxonomy,
+		mode: patch.mode ?? previous?.mode ?? 'include',
+		ids: patch.ids ?? previous?.ids ?? [],
+	};
+	return previous
 		? terms.map( current => ( current.taxonomy === taxonomy ? rule : current ) )
 		: [ ...terms, rule ];
 }

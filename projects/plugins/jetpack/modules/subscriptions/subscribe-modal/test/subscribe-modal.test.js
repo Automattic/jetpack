@@ -32,7 +32,6 @@ const loadModalScript = ( rules = {}, extra = {} ) => {
 		require( '../../subscribe-form-rules.js' );
 		require( '../subscribe-modal.js' );
 	} );
-	jest.runOnlyPendingTimers();
 };
 
 const focusPageBehind = () => document.querySelector( 'a[href="#before"]' ).focus();
@@ -188,9 +187,32 @@ describe( 'Subscribe pop-up', () => {
 			expect( isOpen() ).toBe( true );
 		} );
 
-		it( 'opens at once on a post shorter than the window', () => {
-			postHeight = window.innerHeight;
-			loadModalScript( { delay: null } );
+		it.each( [
+			[ 400, null ],
+			[ 1000, 5 ],
+		] )( 'waits for the first scroll on a %ipx post with delay %s', ( height, delay ) => {
+			postHeight = height;
+			loadModalScript( { delay } );
+			expect( isOpen() ).toBe( false );
+
+			window.scrollY = 1;
+			window.dispatchEvent( new Event( 'scroll' ) );
+			expect( isOpen() ).toBe( true );
+		} );
+
+		it( 'waits for the delay on a short post if the reader does not scroll', () => {
+			postHeight = 400;
+			loadModalScript( { delay: 5 } );
+			jest.advanceTimersByTime( 4999 );
+			expect( isOpen() ).toBe( false );
+
+			jest.advanceTimersByTime( 1 );
+			expect( isOpen() ).toBe( true );
+		} );
+
+		it( 'opens at once on a short post with a 0% scroll threshold', () => {
+			postHeight = 400;
+			loadModalScript( { delay: null, scroll: 0 } );
 
 			expect( isOpen() ).toBe( true );
 		} );

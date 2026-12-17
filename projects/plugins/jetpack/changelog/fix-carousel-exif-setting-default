@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Carousel: Fix the photo metadata setting showing as off in Jetpack settings when it was never saved.

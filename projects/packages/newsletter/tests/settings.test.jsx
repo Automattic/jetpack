@@ -16,6 +16,7 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 } ) );
 
 jest.mock( '../src/settings/api', () => ( {
+	fetchCategories: jest.fn().mockResolvedValue( [] ),
 	fetchSettings: jest.fn(),
 	updateSettings: jest.fn(),
 } ) );
@@ -36,7 +37,6 @@ jest.mock( '@wordpress/data', () => ( {
 
 jest.mock( '@wordpress/components', () => ( {
 	Disabled: ( { children } ) => <div>{ children }</div>,
-	Spinner: () => <div role="status" />,
 } ) );
 
 jest.mock( '@wordpress/notices', () => ( {

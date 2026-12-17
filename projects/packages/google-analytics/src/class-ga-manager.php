@@ -11,6 +11,7 @@
 namespace Automattic\Jetpack\Google_Analytics;
 
 use Automattic\Jetpack\Modules;
+use Automattic\Jetpack\Status\Host;
 use WP_Error;
 
 /**
@@ -74,8 +75,10 @@ class GA_Manager {
 	 */
 	private function __construct() {
 		$settings = $this->get_google_analytics_settings();
+		// Calypso turns GA off on Simple sites by clearing the ID, and leaves `is_active` on.
+		$is_off_on_simple = ( new Host() )->is_wpcom_simple() && empty( $settings['code'] );
 
-		if ( ! empty( $settings['is_active'] ) ) {
+		if ( ! empty( $settings['is_active'] ) && ! $is_off_on_simple ) {
 			// At this time, we only leverage universal analytics when enhanced ecommerce is selected and WooCommerce is active.
 			// Otherwise, don't bother emitting the tracking ID or fetching analytics.js
 			if ( class_exists( 'WooCommerce' ) && Options::enhanced_ecommerce_tracking_is_enabled() ) {

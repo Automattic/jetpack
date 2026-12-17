@@ -1,9 +1,11 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
-import { SnackbarNotices } from '@wordpress/notices';
+import { dispatch } from '@wordpress/data';
+import { SnackbarNotices, store as noticesStore } from '@wordpress/notices';
 import analytics from 'lib/analytics';
-import Discover from '../index';
+import Discover, { SEARCH_SETTLE_MS } from '../index';
 import { resetCatalog } from '../skills';
 import { SEO_PROMPT, SKILLS_INDEX } from './fixtures';
 
@@ -32,6 +34,26 @@ const cards = () =>
 
 // A good first skill also shows in its own category's row; the first copy stands in.
 const card = title => screen.getAllByRole( 'article', { name: title } )[ 0 ];
+
+const ANNOUNCEMENT = /skills? found\.$/;
+// Under fake timers, these show a search before and after it settles; empty text clears it.
+const typeSearch = async text => {
+	const typist = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
+	const box = screen.getByRole( 'searchbox', { name: 'Search skills' } );
+	await ( text ? typist.type( box, text ) : typist.clear( box ) );
+};
+const settle = ( ms = SEARCH_SETTLE_MS ) => act( () => jest.advanceTimersByTime( ms ) );
+
+// Which of the empty state's two actions comes first; the page title has a Suggest a skill too.
+const leadingEmptyAction = () => {
+	const browse = screen.getByRole( 'link', { name: /Browse the full catalog/ } );
+	const suggests = screen.getAllByRole( 'button', { name: /Suggest a skill/ } );
+	expect( suggests ).toHaveLength( 2 );
+	const suggest = suggests.at( -1 );
+	return browse.compareDocumentPosition( suggest ) === Node.DOCUMENT_POSITION_FOLLOWING
+		? 'Browse the full catalog'
+		: 'Suggest a skill';
+};
 
 let user;
 
@@ -67,9 +89,14 @@ describe( 'Discover', () => {
 			writable: true,
 		} );
 		analytics.tracks.recordEvent.mockClear();
+		// Snackbars stay in the notices store, and would announce again when the next test mounts.
+		dispatch( noticesStore ).removeAllNotices( 'snackbar' );
+		// The live regions outlive each test; empty them so no test passes on another's announcement.
+		speak( '' );
 	} );
 
 	afterEach( () => {
+		jest.useRealTimers();
 		resetCatalog();
 		delete window.jetpackAiSettings;
 		delete window.__agentsManagerActions;
@@ -171,32 +198,142 @@ describe( 'Discover', () => {
 		expect( view.compareDocumentPosition( trigger ) ).toBe( Node.DOCUMENT_POSITION_FOLLOWING );
 	} );
 
-	test.each( [
-		[ 'shows its skills', () => Promise.resolve( SKILLS_INDEX ), 'SEO audit' ],
-		[
-			'says so on failure',
-			() => Promise.reject( new Error( 'down' ) ),
-			'Skills couldn’t be loaded',
-		],
-	] )( 'a catalog the page data left out loads with the tab, and %s', async ( _, answer, text ) => {
+	test( 'a catalog the page data left out loads with the tab', async () => {
 		window.jetpackAiSettings.skills = null;
-		apiFetch.mockImplementation( answer );
+		apiFetch.mockImplementation( () => Promise.resolve( SKILLS_INDEX ) );
 		renderDiscover();
 
 		expect( screen.getByText( 'Loading…' ) ).toBeInTheDocument();
-		await expect( screen.findAllByText( text ) ).resolves.not.toHaveLength( 0 );
+		await expect( screen.findAllByText( 'SEO audit' ) ).resolves.not.toHaveLength( 0 );
 		expect( screen.queryByText( 'Loading…' ) ).not.toBeInTheDocument();
 		expect( apiFetch ).toHaveBeenCalledWith( { path: '/wpcom/v2/jetpack-ai/skills' } );
 	} );
 
-	test( 'says so when the catalog couldn’t be loaded, and reports it', () => {
-		window.jetpackAiSettings.skills = { categories: [], skills: [] };
+	const pageHas = index => () => {
+		window.jetpackAiSettings.skills = index;
+	};
+	const loadFails = rejection => () => {
+		window.jetpackAiSettings.skills = null;
+		apiFetch.mockRejectedValue( rejection );
+	};
+
+	test.each( [
+		[
+			'the server’s reason',
+			pageHas( { categories: [], skills: [], failure: 'http_503' } ),
+			'http_503',
+		],
+		[
+			'unknown, from a list cached with no reason',
+			pageHas( { categories: [], skills: [] } ),
+			'unknown',
+		],
+		[ 'api-fetch’s error code', loadFails( { code: 'fetch_error' } ), 'fetch_error', true ],
+		[
+			'rest_error, for a site error with no code',
+			loadFails( new Error( 'down' ) ),
+			'rest_error',
+			true,
+		],
+	] )(
+		'says so when the catalog couldn’t be loaded, and reports %s',
+		async ( _, setUp, reason, announced = false ) => {
+			setUp();
+			renderDiscover();
+
+			await expect( screen.findByText( 'Skills couldn’t be loaded' ) ).resolves.toBeVisible();
+			expect(
+				screen.getByText(
+					'Reload the page in a few minutes, or browse everything in the public catalog.'
+				)
+			).toBeVisible();
+			expect( cards() ).toEqual( [] );
+			expect( leadingEmptyAction() ).toBe( 'Browse the full catalog' );
+			// Focus moves only off a toolbar someone used.
+			expect(
+				screen.getByRole( 'heading', { name: 'Skills couldn’t be loaded' } )
+			).not.toHaveFocus();
+			expect( !! screen.queryByText( /^Skills couldn’t be loaded\. Reload/ ) ).toBe( announced );
+			expect( screen.queryByRole( 'searchbox' ) ).not.toBeInTheDocument();
+			expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+				'jetpack_ai_hub_discover_load_failed',
+				expect.objectContaining( { reason } )
+			);
+		}
+	);
+
+	test( 'a load that fails under the search box moves focus to the message’s heading, with no count', async () => {
+		jest.useFakeTimers();
+		window.jetpackAiSettings.skills = null;
+		let fail;
+		apiFetch.mockImplementation( () => new Promise( ( _, reject ) => ( fail = reject ) ) );
 		renderDiscover();
 
-		expect( cards() ).toEqual( [] );
-		expect( screen.getByText( 'Skills couldn’t be loaded' ) ).toBeVisible();
-		expect( screen.getByRole( 'link', { name: /Browse the full catalog/ } ) ).toBeVisible();
-		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+		await typeSearch( 'seo' );
+		await act( async () => fail( { code: 'fetch_error' } ) );
+
+		expect( screen.getByRole( 'heading', { name: 'Skills couldn’t be loaded' } ) ).toHaveFocus();
+		expect( screen.queryByText( /^Skills couldn’t be loaded\. Reload/ ) ).not.toBeInTheDocument();
+		settle();
+		expect( analytics.tracks.recordEvent ).not.toHaveBeenCalledWith(
+			'jetpack_ai_hub_discover_searched',
+			expect.anything()
+		);
+		expect( screen.queryByText( ANNOUNCEMENT ) ).not.toBeInTheDocument();
+	} );
+
+	test( 'a load that fails after focus left the search box says so and leaves focus alone', async () => {
+		window.jetpackAiSettings.skills = null;
+		let fail;
+		apiFetch.mockImplementation( () => new Promise( ( _, reject ) => ( fail = reject ) ) );
+		renderDiscover();
+
+		await user.type( screen.getByRole( 'searchbox', { name: 'Search skills' } ), 'seo' );
+		const suggest = screen.getByRole( 'button', { name: /Suggest a skill/ } );
+		act( () => suggest.focus() );
+		await act( async () => fail( { code: 'fetch_error' } ) );
+
+		expect( suggest ).toHaveFocus();
+		expect( screen.getByText( /^Skills couldn’t be loaded\. Reload/ ) ).toHaveAttribute(
+			'aria-live',
+			'polite'
+		);
+	} );
+
+	test.each( [
+		[ 'the failure screen', { categories: [], skills: [] }, false, '', 'discover_failed' ],
+		[ 'the Offline Mode screen', { categories: [], skills: [] }, true, '', 'discover_offline' ],
+		[ 'the no-results screen', SKILLS_INDEX, false, 'zzzz', 'discover' ],
+	] )(
+		'the catalog link on %s is recorded as its own',
+		async ( _, skills, isOfflineMode, search, type ) => {
+			window.jetpackAiSettings.skills = skills;
+			window.jetpackAiSettings.isOfflineMode = isOfflineMode;
+			renderDiscover();
+			if ( search ) {
+				await user.type( screen.getByRole( 'searchbox', { name: 'Search skills' } ), search );
+			}
+			const link = screen.getByRole( 'link', { name: /Browse the full catalog/ } );
+			link.addEventListener( 'click', event => event.preventDefault() );
+			await user.click( link );
+
+			expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+				'jetpack_ai_hub_link_click',
+				expect.objectContaining( { link_type: type, link: 'catalog' } )
+			);
+		}
+	);
+
+	test( 'in Offline Mode with no saved list, says when skills load and reports no failure', () => {
+		window.jetpackAiSettings.skills = { categories: [], skills: [] };
+		window.jetpackAiSettings.isOfflineMode = true;
+		renderDiscover();
+
+		expect( screen.getByText( 'Skills load once Offline Mode is off' ) ).toBeVisible();
+		expect( screen.queryByText( 'Skills couldn’t be loaded' ) ).not.toBeInTheDocument();
+		expect( leadingEmptyAction() ).toBe( 'Browse the full catalog' );
+		expect( screen.queryByRole( 'searchbox' ) ).not.toBeInTheDocument();
+		expect( analytics.tracks.recordEvent ).not.toHaveBeenCalledWith(
 			'jetpack_ai_hub_discover_load_failed',
 			expect.anything()
 		);
@@ -301,7 +438,8 @@ describe( 'Discover', () => {
 
 		expect( cards() ).toEqual( [] );
 		expect( screen.getByText( 'No skills match “zzzz”' ) ).toBeVisible();
-		expect( screen.getByRole( 'link', { name: /Browse the full catalog/ } ) ).toBeVisible();
+		expect( leadingEmptyAction() ).toBe( 'Suggest a skill' );
+		expect( screen.getByRole( 'searchbox', { name: 'Search skills' } ) ).toBeVisible();
 	} );
 
 	test( 'a search is recorded once typing settles, by its result count and never its text', async () => {
@@ -322,6 +460,86 @@ describe( 'Discover', () => {
 		);
 		expect( searches ).toHaveLength( 1 );
 		expect( JSON.stringify( searches ) ).not.toContain( 'zzzz' );
+	} );
+
+	describe( 'announcements', () => {
+		beforeEach( () => jest.useFakeTimers() );
+
+		test.each( [
+			[ 'opens while it waits is recorded but not announced', false ],
+			[ 'was already open is announced', true ],
+		] )( 'a search whose skill panel %s', async ( _, panelFirst ) => {
+			window.history.replaceState( null, '', '/wp-admin/admin.php?page=jetpack-ai#/skills' );
+			renderDiscover();
+			const typist = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
+			const openPanel = () =>
+				typist.click( within( card( 'SEO audit' ) ).getByRole( 'link', { name: /View skill/ } ) );
+			if ( panelFirst ) {
+				await openPanel();
+			}
+			await typeSearch( 'seo' );
+			if ( ! panelFirst ) {
+				await openPanel();
+			}
+			settle();
+
+			expect( !! screen.queryByText( ANNOUNCEMENT ) ).toBe( panelFirst );
+			expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+				'jetpack_ai_hub_discover_searched',
+				expect.anything()
+			);
+			window.history.replaceState( null, '', '/' );
+		} );
+
+		test.each( [
+			[ 'inbox', '1 skill found.' ],
+			[ 'zzzz', 'No skills found.' ],
+		] )(
+			'a search for "%s" announces "%s" only once typing settles',
+			async ( text, announcement ) => {
+				renderDiscover();
+
+				await typeSearch( text );
+				settle( SEARCH_SETTLE_MS - 1 );
+				expect( screen.queryByText( ANNOUNCEMENT ) ).not.toBeInTheDocument();
+
+				settle( 1 );
+				expect( screen.getByText( announcement ) ).toHaveAttribute( 'aria-live', 'polite' );
+			}
+		);
+
+		test( 'clearing a settled search announces the full count, and records no search', async () => {
+			renderDiscover();
+			settle();
+			expect( screen.queryByText( ANNOUNCEMENT ) ).not.toBeInTheDocument();
+
+			await typeSearch( 'inbox' );
+			settle();
+			analytics.tracks.recordEvent.mockClear();
+			await typeSearch( '' );
+			settle();
+
+			expect( screen.getByText( '7 skills found.' ) ).toBeInTheDocument();
+			expect( analytics.tracks.recordEvent ).not.toHaveBeenCalledWith(
+				'jetpack_ai_hub_discover_searched',
+				expect.anything()
+			);
+		} );
+
+		test( 'a search typed while the catalog loads announces the count once it arrives', async () => {
+			let arrive;
+			window.jetpackAiSettings.skills = null;
+			apiFetch.mockImplementation( () => new Promise( resolve => ( arrive = resolve ) ) );
+			renderDiscover();
+
+			await typeSearch( 'inbox' );
+			settle();
+			expect( screen.queryByText( ANNOUNCEMENT ) ).not.toBeInTheDocument();
+
+			await act( async () => arrive( SKILLS_INDEX ) );
+			settle();
+			expect( screen.getByText( '1 skill found.' ) ).toBeInTheDocument();
+		} );
 	} );
 
 	test( 'the clear button empties the search and keeps focus in it', async () => {

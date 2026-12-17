@@ -2,7 +2,7 @@
  * External dependencies
  */
 import {
-	getSectionDatePolicy,
+	getSurfaceDatePolicy,
 	isStatsFeatureLocked,
 	type StatsFeatureKey,
 } from '@jetpack-premium-analytics/data';
@@ -92,7 +92,7 @@ export const route = {
 
 		const limited = dateWindowRedirect(
 			currentSearch,
-			getSectionDatePolicy( page.dashboard_section ?? undefined ),
+			getSurfaceDatePolicy( { page } ).datePolicy,
 			{
 				seed: () => {
 					const reportParams = seedDetailDateParams( currentSearch, id, page.scope_param );

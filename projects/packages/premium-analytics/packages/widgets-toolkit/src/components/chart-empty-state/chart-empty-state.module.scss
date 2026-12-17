@@ -75,3 +75,8 @@
 	// the error state.
 	margin-block-end: var(--wpds-dimension-gap-md);
 }
+
+// The weight of the error state's title.
+.title {
+	font-weight: var(--wpds-typography-font-weight-emphasis);
+}

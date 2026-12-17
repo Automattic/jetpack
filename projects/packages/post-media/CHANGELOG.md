@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.8] - 2026-12-16
+### Changed
+- Update dependencies.
+
 ## [0.3.7] - 2026-12-10
 ### Changed
 - Update dependencies. [#56033]
@@ -73,6 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial version. [#47164]
 - Twitter Cards: Add `Twitter_Cards` class with methods for generating Twitter Card meta tags. [#47169]
 
+[0.3.8]: https://github.com/Automattic/jetpack-post-media/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/Automattic/jetpack-post-media/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/Automattic/jetpack-post-media/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/Automattic/jetpack-post-media/compare/v0.3.4...v0.3.5

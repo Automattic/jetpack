@@ -31,7 +31,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 	 * Register routes.
 	 */
 	public function register_routes() {
-		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships-paywall-rules.php';
+		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships-paywall-rules-settings.php';
 		if ( ! Jetpack_Memberships_Paywall_Rules::is_enabled() ) {
 			return;
 		}
@@ -81,16 +81,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 			return true;
 		}
 
-		$json = json_decode( $request->get_body() );
-		if ( ! is_array( $json->rules ?? null ) ) {
-			return false;
-		}
-		foreach ( $json->rules as $rule ) {
-			if ( is_object( $rule->categories->terms ?? null ) || is_object( $rule->tags->terms ?? null ) ) {
-				return false;
-			}
-		}
-		return true;
+		return Jetpack_Memberships_Paywall_Rules_Settings::valid_lists( json_decode( $request->get_body() )->rules ?? null );
 	}
 
 	/**
@@ -108,8 +99,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 	 * @return WP_REST_Response
 	 */
 	public function get_rules() {
-		self::load();
-		return $this->respond( Jetpack_Memberships_Paywall_Rules::conflicts( Jetpack_Memberships_Paywall_Rules::get() ) );
+		return rest_ensure_response( Jetpack_Memberships_Paywall_Rules_Settings::get() );
 	}
 
 	/**
@@ -119,79 +109,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function update_rules( $request ) {
-		self::load();
-		wp_cache_delete( Jetpack_Memberships_Paywall_Rules::OPTION, 'options' );
-		// Two saves in the same instant can both pass this check; only an atomic write in SQL would stop that.
-		if ( Jetpack_Memberships_Paywall_Rules::revision() !== $request['revision'] ) {
-			return new WP_Error(
-				'paywall_rules_changed',
-				__( 'The paywall rules changed since you loaded them. Reload them and try again.', 'jetpack' ),
-				array( 'status' => 409 )
-			);
-		}
-
-		$rules = Jetpack_Memberships_Paywall_Rules::sanitize( $request['rules'] );
-		if ( is_wp_error( $rules ) ) {
-			return $rules;
-		}
-
-		$stored = Jetpack_Memberships_Paywall_Rules::get();
-		$kept   = array_filter( $stored, fn( $rule ) => in_array( $rule, $rules, true ) );
-		if ( array_values( $kept ) !== $rules && ! Jetpack_Memberships_Paywall_Rules::plan_allows_editing() ) {
-			return new WP_Error(
-				'paywall_rules_plan_required',
-				__( 'Adding or changing paywall rules needs a WordPress.com Business plan or higher. You can still remove rules.', 'jetpack' ),
-				array( 'status' => 403 )
-			);
-		}
-
-		$without_name = static fn( $rule ) => array_diff_key( $rule, array( 'name' => true ) );
-		$unchanged    = array_map( $without_name, $stored );
-		$conflicts    = Jetpack_Memberships_Paywall_Rules::conflicts( $rules );
-		foreach ( $conflicts as list( $a, $b ) ) {
-			if ( in_array( $without_name( $rules[ $a ] ), $unchanged, true ) && in_array( $without_name( $rules[ $b ] ), $unchanged, true ) ) {
-				continue;
-			}
-			return new WP_Error(
-				'paywall_rules_currency_conflict',
-				/* translators: 1, 2: names of paywall rules. */
-				sprintf( __( '"%1$s" and "%2$s" cover the same posts but name plans in different currencies. Change which posts they cover, or pick plans in one currency.', 'jetpack' ), $rules[ $a ]['name'], $rules[ $b ]['name'] ),
-				array(
-					'status' => 400,
-					'rules'  => array( $a, $b ),
-				)
-			);
-		}
-
-		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, $rules, false );
-		if ( Jetpack_Memberships_Paywall_Rules::get() !== $rules ) {
-			return new WP_Error( 'paywall_rules_not_saved', __( 'The paywall rules could not be saved.', 'jetpack' ), array( 'status' => 500 ) );
-		}
-		return $this->respond( $conflicts );
-	}
-
-	/**
-	 * The stored rules, with their revision and conflicts.
-	 *
-	 * @param array[] $conflicts Pairs of conflicting rule positions.
-	 * @return WP_REST_Response
-	 */
-	private function respond( $conflicts ) {
-		return rest_ensure_response(
-			array(
-				'revision'  => Jetpack_Memberships_Paywall_Rules::revision(),
-				'rules'     => Jetpack_Memberships_Paywall_Rules::get(),
-				'conflicts' => $conflicts,
-			)
-		);
-	}
-
-	/**
-	 * Load the memberships classes.
-	 */
-	private static function load() {
-		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
-		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+		return rest_ensure_response( Jetpack_Memberships_Paywall_Rules_Settings::save( $request['revision'], $request['rules'] ) );
 	}
 }
 

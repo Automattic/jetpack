@@ -5,11 +5,11 @@
  * @package automattic/jetpack
  */
 
-use Automattic\Jetpack\Current_Plan;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once dirname( __DIR__, 2 ) . '/lib/Jetpack_REST_TestCase.php';
+require_once dirname( __DIR__, 2 ) . '/lib/trait-paywall-rules-fixtures.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
 
 /**
@@ -19,9 +19,9 @@ require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-membership
 #[CoversClass( WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules::class )]
 #[CoversClass( Jetpack_Memberships_Paywall_Rules::class )]
 class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_REST_TestCase {
+	use Paywall_Rules_Fixtures;
 
 	const ROUTE       = '/wpcom/v2/memberships/paywall-rules';
-	const PLAN_FILTER = 'pre_option_' . Current_Plan::PLAN_OPTION;
 	const FLAG_FILTER = 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG;
 
 	/**
@@ -56,42 +56,9 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 	public function tear_down() {
 		remove_all_filters( self::FLAG_FILTER );
 		delete_option( Jetpack_Memberships_Paywall_Rules::OPTION );
-		remove_all_filters( self::PLAN_FILTER, 20 );
 		remove_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
-		self::set_plan_cache( null );
+		$this->reset_paywall_plan();
 		parent::tear_down();
-	}
-
-	/**
-	 * Pin the site's plan features.
-	 *
-	 * @param bool $eligible Whether the plan includes paywall rules.
-	 */
-	private static function set_eligible( $eligible ) {
-		add_filter(
-			self::PLAN_FILTER,
-			static function () use ( $eligible ) {
-				return array(
-					'product_slug' => 'business-bundle',
-					'features'     => array( 'active' => $eligible ? array( Jetpack_Memberships_Paywall_Rules::PLAN_FEATURE ) : array() ),
-				);
-			},
-			20
-		);
-		self::set_plan_cache( null );
-	}
-
-	/**
-	 * Reset Current_Plan's per-request cache.
-	 *
-	 * @param array|null $value Value.
-	 */
-	private static function set_plan_cache( $value ) {
-		$property = ( new \ReflectionClass( Current_Plan::class ) )->getProperty( 'active_plan_cache' );
-		if ( PHP_VERSION_ID < 80100 ) {
-			$property->setAccessible( true );
-		}
-		$property->setValue( null, $value );
 	}
 
 	/**
@@ -129,23 +96,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 	private function act_as_admin( $eligible = true ) {
 		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
 		wp_set_current_user( self::$admin_id );
-		self::set_eligible( $eligible );
-	}
-
-	/**
-	 * Create a newsletter plan.
-	 *
-	 * @param string $interval Interval.
-	 * @param string $currency Currency.
-	 * @return int Plan ID.
-	 */
-	private function create_plan( $interval = '1 month', $currency = 'USD' ) {
-		$plan_id = self::factory()->post->create( array( 'post_type' => Jetpack_Memberships::$post_type_plan ) );
-		update_post_meta( $plan_id, 'jetpack_memberships_type', Jetpack_Memberships::$type_tier );
-		update_post_meta( $plan_id, 'jetpack_memberships_interval', $interval );
-		update_post_meta( $plan_id, 'jetpack_memberships_currency', $currency );
-		update_post_meta( $plan_id, 'jetpack_memberships_price', 10 );
-		return $plan_id;
+		$this->set_eligible( $eligible );
 	}
 
 	public static function provide_denied_writes() {
@@ -165,7 +116,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 	#[DataProvider( 'provide_denied_writes' )]
 	public function test_write_is_denied( $role, $eligible, $status ) {
 		wp_set_current_user( 'admin' === $role ? self::$admin_id : self::$editor_id );
-		self::set_eligible( $eligible );
+		$this->set_eligible( $eligible );
 
 		$this->assertSame( $status, $this->put( array( array( 'access' => 'subscribers' ) ) )->get_status() );
 		$this->assertSame( array(), Jetpack_Memberships_Paywall_Rules::get() );
@@ -185,7 +136,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 	public function test_admin_reads_rules_left_after_a_downgrade() {
 		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, array( array( 'id' => 'kept' ) ) );
 		wp_set_current_user( self::$admin_id );
-		self::set_eligible( false );
+		$this->set_eligible( false );
 
 		$response = $this->server->dispatch( new WP_REST_Request( 'GET', self::ROUTE ) );
 
@@ -196,7 +147,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 	public function test_downgraded_admin_can_only_remove_rules() {
 		$this->act_as_admin();
 		$rules = $this->put( array( array( 'access' => 'subscribers' ), array( 'access' => 'subscribers' ) ) )->get_data()['rules'];
-		self::set_eligible( false );
+		$this->set_eligible( false );
 
 		$this->assertSame( 403, $this->put( array( array( 'name' => 'Renamed' ) + $rules[0], $rules[1] ) )->get_status() );
 		$this->assertSame( 403, $this->put( array_reverse( $rules ) )->get_status() );
@@ -293,7 +244,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 
 	public function test_eligible_admin_saves_normalized_rules() {
 		wp_set_current_user( self::$admin_id );
-		self::set_eligible( true );
+		$this->set_eligible( true );
 		$category = self::factory()->category->create();
 
 		$response = $this->put(

@@ -1,6 +1,6 @@
 {
 	"name": "@automattic/jetpack-forms",
-	"version": "8.5.1",
+	"version": "8.6.0",
 	"private": true,
 	"description": "Jetpack Forms",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/packages/forms/#readme",
@@ -90,7 +90,7 @@
 		"photon": "4.1.1",
 		"react-router": "7.18.5",
 		"react-transition-group": "^4.4.5",
-		"semver": "7.7.3",
+		"semver": "7.8.6",
 		"webpack": "5.113.0",
 		"webpack-cli": "7.2.1"
 	},

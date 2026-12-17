@@ -110,7 +110,7 @@ class Admin_Bar {
 		Feature_Flags::register(
 			self::SEVEN_DAY_CHART_FLAG,
 			array(
-				'default'     => false,
+				'default'     => true,
 				'description' => 'Show a 7-day views chart in the admin bar, with views and visitors on hover, instead of the 48-hour image.',
 				'owner'       => 'jetpack-stats',
 			)

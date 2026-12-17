@@ -79,6 +79,17 @@ const OverviewScreen: FC = () => {
 		sitemap_active: settings?.sitemap_active ?? data.site_visibility.sitemap_active,
 	};
 
+	// Same overlay for verification codes, so a code saved in Settings shows here without a reload.
+	const siteVerificationData = settings?.verification
+		? {
+				google: !! settings.verification.google,
+				bing: !! settings.verification.bing,
+				pinterest: !! settings.verification.pinterest,
+				yandex: !! settings.verification.yandex,
+				facebook: !! settings.verification.facebook,
+			}
+		: data.site_verification;
+
 	return (
 		<>
 			<div className={ styles.grid }>
@@ -87,7 +98,7 @@ const OverviewScreen: FC = () => {
 					onManage={ () => goToSection( 'visibility' ) }
 				/>
 				<SiteVerificationCard
-					data={ data.site_verification }
+					data={ siteVerificationData }
 					active={ settings?.verification_tools_active ?? false }
 					onManage={ () => goToSection( 'verification' ) }
 				/>
