@@ -615,6 +615,19 @@ class Connection_Health_Tests_Test extends TestCase {
 		$this->assertSame( 'skipped', $result['pass'] );
 	}
 
+	/**
+	 * Test a blog token that cannot be signed with still fails with a reconnect, which replaces it.
+	 */
+	public function test_connection_token_health_offers_reconnect_when_blog_token_is_malformed() {
+		$this->connect_site_with_http_response( new \WP_Error( 'http_request_failed', 'Unreachable' ) );
+		\Jetpack_Options::update_option( 'blog_token', 'malformed' );
+
+		$result = $this->tests->run_test( 'test__connection_token_health' );
+
+		$this->assertFalse( $result['pass'] );
+		$this->assertSame( 'https://example.com/reconnect', $result['action'] );
+	}
+
 	// -------------------------------------------------------------------------
 	// test__wpcom_connection_test
 	// -------------------------------------------------------------------------

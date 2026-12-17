@@ -321,8 +321,8 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 		$name  = 'test__connection_token_health';
 		$valid = ( new Tokens() )->validate_blog_token();
 
-		// The check could not run, so it proves nothing about the token and a reconnect may not help.
-		if ( is_wp_error( $valid ) ) {
+		// No usable answer proves nothing about the token, but a signing error means it is broken.
+		if ( is_wp_error( $valid ) && ( self::is_transport_error( $valid ) || 'blog_token_check_failed' === $valid->get_error_code() ) ) {
 			return self::skipped_test(
 				array(
 					'name'              => $name,
@@ -430,7 +430,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 			$message = sprintf( __( 'Connection test failed (#%1$s: %2$s)', 'jetpack-connection' ), $response->get_error_code(), $response->get_error_message() );
 
 			// The request never reached WordPress.com, and a reconnect would travel the same way.
-			if ( in_array( $response->get_error_code(), array( 'http_request_failed', 'http_request_not_executed' ), true ) ) {
+			if ( self::is_transport_error( $response ) ) {
 				return $this->transport_failing_test( $name, $message );
 			}
 
@@ -632,6 +632,19 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 		if ( method_exists( Error_Handler::class, 'delete_error_by_code' ) ) {
 			Error_Handler::get_instance()->delete_error_by_code( $error_code );
 		}
+	}
+
+	/**
+	 * Whether a request failed before reaching WordPress.com, as opposed to failing to sign.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param \WP_Error $error The error from the request.
+	 *
+	 * @return bool
+	 */
+	private static function is_transport_error( $error ) {
+		return in_array( $error->get_error_code(), array( 'http_request_failed', 'http_request_not_executed' ), true );
 	}
 
 	/**
