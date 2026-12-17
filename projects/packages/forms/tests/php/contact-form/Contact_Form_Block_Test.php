@@ -600,8 +600,17 @@ class Contact_Form_Block_Test extends BaseTestCase {
 	 * Test that the editor stylesheet is registered without the editor UI styles it would pull into the canvas.
 	 */
 	public function test_register_editor_style() {
-		$asset      = dirname( __DIR__, 3 ) . '/dist/blocks/editor.asset.php';
+		$dist       = dirname( __DIR__, 3 ) . '/dist';
+		$asset      = "$dist/blocks/editor.asset.php";
 		$make_asset = ! file_exists( $asset );
+		$new_dirs   = array_values(
+			array_filter(
+				array( "$dist/blocks", $dist ),
+				function ( $dir ) {
+					return ! is_dir( $dir );
+				}
+			)
+		);
 		if ( $make_asset ) {
 			wp_mkdir_p( dirname( $asset ) );
 			file_put_contents( $asset, "<?php return array( 'dependencies' => array( 'wp-components', 'wp-block-editor' ), 'version' => 'test' );" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
@@ -621,6 +630,7 @@ class Contact_Form_Block_Test extends BaseTestCase {
 			if ( $make_asset ) {
 				unlink( $asset ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
 			}
+			array_map( 'rmdir', $new_dirs ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
 		}
 	}
 
