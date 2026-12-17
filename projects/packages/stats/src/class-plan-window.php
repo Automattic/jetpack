@@ -99,7 +99,13 @@ class Plan_Window {
 			if ( ! function_exists( 'wpcom_site_has_feature' ) || ( function_exists( 'wpcom_feature_exists' ) && ! \wpcom_feature_exists( self::FULL_HISTORY_FEATURE ) ) ) {
 				return true;
 			}
-			return \wpcom_site_has_feature( self::FULL_HISTORY_FEATURE );
+			if ( \wpcom_site_has_feature( self::FULL_HISTORY_FEATURE ) ) {
+				return true;
+			}
+			// wpcomsh can't match the rule for existing sites on Atomic without their registration date (UNI-1240), but the plan WordPress.com sends can.
+			if ( ! $host->is_woa_site() ) {
+				return false;
+			}
 		}
 
 		if ( ! method_exists( Current_Plan::class, 'refresh_if_stale' ) || ! Current_Plan::refresh_if_stale( array( 'timeout' => 5 ) ) ) {

@@ -1877,14 +1877,18 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	/**
 	 * Features WordPress.com knows and those the site has, with the days of history the site gets.
 	 *
-	 * @return array<string, array{0: string[], 1: string[], 2: ?int}>
+	 * @return array<string, array{0: string[], 1: string[], 2: ?int, 3?: string[]}> The last item is the active features of an Atomic site's cached plan.
 	 */
 	public static function wpcom_feature_cases(): array {
 		$feature = array( 'stats-full-history' );
+		$plan    = array( 'akismet' );
 		return array(
-			'feature not yet on WordPress.com' => array( array(), array(), null ),
-			'site has the feature'             => array( $feature, $feature, null ),
-			'site lacks the feature'           => array( $feature, array(), 30 ),
+			'feature not yet on WordPress.com'          => array( array(), array(), null ),
+			'site has the feature'                      => array( $feature, $feature, null ),
+			'site lacks the feature'                    => array( $feature, array(), 30 ),
+			'Atomic site has the feature'               => array( $feature, $feature, null, $plan ),
+			'Atomic site has the feature in its plan'   => array( $feature, array(), null, array_merge( $plan, $feature ) ),
+			'Atomic site lacks the feature in its plan' => array( $feature, array(), 30, $plan ),
 		);
 	}
 
@@ -1896,13 +1900,20 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	#[DataProvider( 'wpcom_feature_cases' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_wpcom_site_follows_the_feature( array $known, array $site, ?int $days ): void {
+	public function test_wpcom_site_follows_the_feature( array $known, array $site, ?int $days, ?array $atomic_plan = null ): void {
 		require_once dirname( __DIR__ ) . '/mocks/wpcom-features-mock.php';
 		$GLOBALS['jetpack_stats_test_wpcom_features'] = array(
 			'exists' => $known,
 			'site'   => $site,
 		);
-		Constants::set_constant( 'IS_WPCOM', true );
+		if ( null === $atomic_plan ) {
+			Constants::set_constant( 'IS_WPCOM', true );
+		} else {
+			Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
+			Constants::set_constant( 'ATOMIC_CLIENT_ID', 1 );
+			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', true );
+			Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => $atomic_plan ) ) ) );
+		}
 
 		$this->assertSame( $days, Plan_Window::get_days() );
 	}
