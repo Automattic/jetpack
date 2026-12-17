@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Options: Stop deleting the WordPress core site logo when Jetpack options are removed.

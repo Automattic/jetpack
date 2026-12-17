@@ -146,5 +146,5 @@ elif [[ "$SVN_LATEST" == "$CURRENT_STABLE_VERSION" && "$GH_LATEST" == "$CURRENT_
 	echo "All versions are the same. Nothing to update."
 	exit
 else
-	die "Something doesn’t look right with versions. Please make sure the release was creted on GH and pushed to SVN."
+	die "Something doesn’t look right with versions. Please make sure the release was created on GH and pushed to SVN."
 fi

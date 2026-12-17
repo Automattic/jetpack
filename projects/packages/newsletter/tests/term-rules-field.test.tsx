@@ -1,6 +1,7 @@
 import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { render, screen, act, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
+import { fetchTerms } from '../src/settings/api';
 import { CategoriesProvider } from '../src/settings/categories-context';
 import TermRulesField from '../src/settings/sections/term-rules-field';
 import type { ReactNode } from 'react';
@@ -42,8 +43,8 @@ const category = {
 	restBase: 'categories',
 	hierarchical: true,
 	name: 'Categories',
-	allItems: 'All Categories',
-	searchItems: 'Search Categories',
+	allItems: 'All categories',
+	searchItems: 'Search categories',
 };
 
 describe( 'TermRulesField', () => {
@@ -167,8 +168,8 @@ describe( 'TermRulesField', () => {
 					restBase: 'tags',
 					hierarchical: false,
 					name: 'Tags',
-					allItems: 'All Tags',
-					searchItems: 'Search Tags',
+					allItems: 'All tags',
+					searchItems: 'Search tags',
 				} }
 				mode="include"
 				ids={ [ 5, 9 ] }
@@ -187,7 +188,21 @@ describe( 'TermRulesField', () => {
 		expect( onChange ).toHaveBeenCalledWith( 'post_tag', { ids: [ 5 ] } );
 	} );
 
+	it( 'looks up saved tags beyond the REST API page limit', async () => {
+		const ids = Array.from( { length: 101 }, ( _, index ) => index + 1 );
+		jest.mocked( apiFetch ).mockImplementation( async ( { path } ) => {
+			const included = new URL( path!, 'https://example.com' ).searchParams.get( 'include' );
+			return included!
+				.split( ',' )
+				.slice( 0, 100 )
+				.map( id => ( { id: Number( id ), name: id } ) );
+		} );
+		const terms = await fetchTerms( 'tags', { ids } );
+		expect( terms.map( term => term.id ) ).toEqual( ids );
+	} );
+
 	it( 'names the row after another taxonomy and describes its terms without that name', async () => {
+		jest.mocked( apiFetch ).mockResolvedValue( [ { id: 2, name: 'Drama' } ] );
 		render(
 			<TermRulesField
 				taxonomy={ {
@@ -199,7 +214,7 @@ describe( 'TermRulesField', () => {
 					searchItems: 'Search Genres',
 				} }
 				mode="exclude"
-				ids={ [] }
+				ids={ [ 2 ] }
 				readOnly={ false }
 				onChange={ jest.fn() }
 			/>
@@ -207,9 +222,7 @@ describe( 'TermRulesField', () => {
 
 		expect( screen.getByRole( 'group', { name: 'Genres' } ) ).toBeInTheDocument();
 		await expect(
-			screen.findByText(
-				'Posts with any of these terms or their child terms are left out. Leave empty to leave none out.'
-			)
+			screen.findByText( 'Posts with any of these terms or their child terms are left out.' )
 		).resolves.toBeInTheDocument();
 	} );
 } );

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Carousel: Open galleries on a homepage built from a Front Page template when the site has no published posts.

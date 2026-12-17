@@ -7,7 +7,6 @@
 
 namespace Automattic\Jetpack\Help_Center;
 
-use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Status\Host;
 
 /**
@@ -36,14 +35,7 @@ class Help_Center {
 	const GET_HELP_VARIATION = 'treatment';
 
 	/**
-	 * Feature flag that, on WoA sites, runs the Help Center on WordPress.com, shown here in a frame or in its own window.
-	 *
-	 * @var string
-	 */
-	const EMBED_FLAG = 'help-center-iframe-popup';
-
-	/**
-	 * WordPress.com page that runs the Help Center behind EMBED_FLAG, in the frame and in the window.
+	 * WordPress.com page that runs the Help Center of a WoA site, in the frame and in the window.
 	 *
 	 * @var string
 	 */
@@ -238,8 +230,6 @@ class Help_Center {
 	 * @return self|null
 	 */
 	public static function init( ?Wpcom_Request_Client $wpcom_request_client = null, ?string $new_interactions_bot_slug = null, ?string $new_logged_out_interactions_bot_slug = null ) {
-		self::register_feature_flags();
-
 		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
 
 		if ( str_contains( $request_uri, 'wp-content/plugins/gutenberg-core' ) || str_contains( $request_uri, 'preview=true' ) ) {
@@ -271,27 +261,6 @@ class Help_Center {
 		}
 
 		return self::$instance;
-	}
-
-	/**
-	 * Registers the package's feature flags.
-	 *
-	 * @since $$next-version$$
-	 */
-	public static function register_feature_flags() {
-		// Elsewhere the Help Center already uses the visitor's own WordPress.com session.
-		if ( ! ( new Host() )->is_woa_site() ) {
-			return;
-		}
-
-		Feature_Flags::register(
-			self::EMBED_FLAG,
-			array(
-				'default'     => false,
-				'description' => 'Run the Help Center on WordPress.com: in a frame, or in its own window when the browser blocks third-party cookies.',
-				'owner'       => 'help-center',
-			)
-		);
 	}
 
 	/**
@@ -796,8 +765,8 @@ class Help_Center {
 	/**
 	 * Whether the Help Center runs on WordPress.com, shown here in a frame or in its own window.
 	 *
-	 * Only on WoA sites, behind the flag. A user who isn't connected keeps the link to
-	 * WordPress.com: the Help Center would not recognize the site as theirs.
+	 * Only on WoA sites: elsewhere it already uses the visitor's own WordPress.com session. A user
+	 * who isn't connected keeps the link to WordPress.com, which would not know the site as theirs.
 	 *
 	 * @since $$next-version$$
 	 *
@@ -806,7 +775,6 @@ class Help_Center {
 	public function uses_embed() {
 		return ! $this->is_support_site
 			&& ( new Host() )->is_woa_site()
-			&& Feature_Flags::is_enabled( self::EMBED_FLAG )
 			&& ! $this->is_jetpack_disconnected();
 	}
 

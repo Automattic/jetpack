@@ -22,4 +22,4 @@ export {
 	PAYMENT_STATUS_FILTERS,
 	UNFULFILLED_ORDERS_FILTER,
 } from './utils/order-filters';
-export type { DateType, ReportParams } from './utils/types';
+export type { DateType, ReportMessage, ReportParams } from './utils/types';

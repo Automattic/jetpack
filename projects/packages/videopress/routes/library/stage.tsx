@@ -115,7 +115,7 @@ const StageInner = () => {
 	// table) until the post-delete refetch removes them from the listing.
 	const [ deletingIds, setDeletingIds ] = useState< Set< string > >( () => new Set() );
 
-	const { uploadQueue, retryUpload } = useUpload();
+	const { uploadQueue, cancelUpload, retryUpload } = useUpload();
 	// Every byte is sent but the server is still creating the attachment, which
 	// a poll would list half-made; the upload's response triggers the refetch.
 	const isFinalizingUpload = uploadQueue.some( u => u.status === 'uploading' && u.progress >= 1 );
@@ -235,6 +235,7 @@ const StageInner = () => {
 		() =>
 			buildLibraryActions( {
 				promoteLocal,
+				cancelUpload,
 				retryUpload,
 				openVideoDetails,
 				manageCaptions: ( item: LibraryItem ) => {
@@ -375,6 +376,7 @@ const StageInner = () => {
 			} ),
 		[
 			promoteLocal,
+			cancelUpload,
 			retryUpload,
 			deleteVideo,
 			setPrivacyAsync,
@@ -573,7 +575,9 @@ const StageInner = () => {
 					/>
 				</div>
 			) }
-			<UploadActionsProvider value={ { promoteLocal, retryUpload, openVideoDetails } }>
+			<UploadActionsProvider
+				value={ { promoteLocal, cancelUpload, retryUpload, openVideoDetails } }
+			>
 				<div className={ `vp-library__viewport vp-library__viewport--${ view.type }` }>
 					<DropZone
 						label={ __( 'Drop videos to upload', 'jetpack-videopress-pkg' ) }

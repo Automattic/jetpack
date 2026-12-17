@@ -80,6 +80,7 @@ class Jetpack_AI_Skills_Catalog {
 	 *     @type array[] $categories Each with `slug` and `name`, in catalog order.
 	 *     @type array[] $skills     Each with `slug`, `title`, `description`, `humanDescription`, `summary`,
 	 *                               `prerequisites`, `tryPrompt` and `categories` (slugs).
+	 *     @type string  $failure    Only when the fetch failed and no list loaded before: why, for Tracks.
 	 * }
 	 */
 	public static function get_index() {
@@ -92,7 +93,10 @@ class Jetpack_AI_Skills_Catalog {
 
 		// WordPress.com sites (Simple and Atomic) get `wpcom` skills, self-hosted sites `jetpack` ones.
 		$index = self::fetch_index( ( new Host() )->is_wpcom_platform() ? 'wpcom' : 'jetpack' );
-		if ( null === $index ) {
+		if ( is_wp_error( $index ) ) {
+			if ( ! $last_good['skills'] ) {
+				$last_good['failure'] = $index->get_error_code();
+			}
 			set_site_transient( self::INDEX_TRANSIENT, $last_good, self::FAILURE_CACHE_TTL );
 			return $last_good;
 		}
@@ -175,13 +179,16 @@ class Jetpack_AI_Skills_Catalog {
 	 * Fetch the index from the catalog: the skills that apply to one host.
 	 *
 	 * @param string $host `jetpack` or `wpcom`.
-	 * @return array|null The index, or null when the request failed.
+	 * @return array|WP_Error The index, or an error whose code says why the fetch failed.
 	 */
 	private static function fetch_index( $host ) {
 		$response = self::request( '', array( 'applies_to' => $host ) );
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
 		// No skills means the host filter no longer matches, not an empty catalog: retry soon.
 		if ( empty( $response['skills'] ) || ! is_array( $response['skills'] ) ) {
-			return null;
+			return new WP_Error( 'no_skills' );
 		}
 
 		$categories = array();
@@ -220,7 +227,7 @@ class Jetpack_AI_Skills_Catalog {
 
 		// Every skill was skipped, so try again soon.
 		if ( ! $skills ) {
-			return null;
+			return new WP_Error( 'invalid_skills' );
 		}
 
 		return array(
@@ -237,7 +244,7 @@ class Jetpack_AI_Skills_Catalog {
 	 */
 	private static function fetch_body( $slug ) {
 		$skill = self::request( '/' . rawurlencode( $slug ), array() );
-		if ( empty( $skill['instructions'] ) || ! is_string( $skill['instructions'] ) ) {
+		if ( is_wp_error( $skill ) || empty( $skill['instructions'] ) || ! is_string( $skill['instructions'] ) ) {
 			return null;
 		}
 		return trim( $skill['instructions'] );
@@ -248,16 +255,20 @@ class Jetpack_AI_Skills_Catalog {
 	 *
 	 * @param string $path  Route under the catalog's API base.
 	 * @param array  $query Query args.
-	 * @return array|null The decoded object, or null on any failure.
+	 * @return array|WP_Error The decoded object, or an error: `request_failed`, `http_<status>` or `bad_response`.
 	 */
 	private static function request( $path, $query ) {
 		$response = wp_remote_get( add_query_arg( $query, self::API_BASE . $path ), array( 'timeout' => 5 ) );
-		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-			return null;
+		if ( is_wp_error( $response ) ) {
+			return new WP_Error( 'request_failed' );
+		}
+		$status = wp_remote_retrieve_response_code( $response );
+		if ( 200 !== $status ) {
+			return new WP_Error( 'http_' . $status );
 		}
 
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-		return is_array( $body ) ? $body : null;
+		return is_array( $body ) ? $body : new WP_Error( 'bad_response' );
 	}
 
 	/**
