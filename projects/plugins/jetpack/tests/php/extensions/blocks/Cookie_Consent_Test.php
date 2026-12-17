@@ -79,6 +79,8 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 			do_action( 'switch_theme', 'New', wp_get_theme(), wp_get_theme( 'the-old-theme' ) );
 		} elseif ( 'block rendered again' === $state ) {
 			self::factory()->post->create( array( 'post_type' => 'wp_template_part' ) );
+			// A theme-rendered page; firing the action would also run core's redirects.
+			$GLOBALS['wp_actions']['template_redirect'] = 1;
 			render_block( parse_blocks( $block )[0] );
 		}
 

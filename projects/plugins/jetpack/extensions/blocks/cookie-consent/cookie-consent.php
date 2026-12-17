@@ -176,7 +176,8 @@ add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
  * @return bool
  */
 function is_public_render() {
-	if ( is_admin() || wp_is_serving_rest_request() || wp_doing_ajax() || is_preview() || is_customize_preview() ) {
+	// Only theme-rendered pages: API, cron and CLI renders can include content visitors don't see.
+	if ( ! did_action( 'template_redirect' ) || is_admin() || wp_is_serving_rest_request() || wp_doing_ajax() || is_preview() || is_customize_preview() ) {
 		return false;
 	}
 	return ! is_singular() || 'publish' === get_post_status( get_queried_object() );
@@ -189,38 +190,22 @@ function is_public_render() {
  *
  * @param int           $post_id     Post ID.
  * @param \WP_Post      $post        Post saved or deleted.
+ * @param bool|null     $update      Whether a save updated an existing post.
  * @param \WP_Post|null $post_before Post before an update.
  */
-function forget_seen_banner( $post_id, $post, $post_before = null ) {
+function forget_seen_banner( $post_id, $post, $update = null, $post_before = null ) {
 	if ( 'revision' === $post->post_type ) {
 		return;
 	}
 	// A template can drop the part holding the block without naming it; any other post must have shown the block publicly.
 	$old = $post_before ?? $post;
-	if ( ! in_array( $post->post_type, array( 'wp_template', 'wp_template_part', 'wp_block' ), true ) && ( 'publish' !== $old->post_status || ! has_block( BLOCK_NAME, $old->post_content ) ) ) {
+	if ( ! in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) && ( 'publish' !== $old->post_status || ! has_block( BLOCK_NAME, $old->post_content ) ) ) {
 		return;
 	}
 	forget_seen_banner_now();
 }
-add_action( 'post_updated', __NAMESPACE__ . '\forget_seen_banner', 10, 3 );
+add_action( 'wp_after_insert_post', __NAMESPACE__ . '\forget_seen_banner', 10, 4 );
 add_action( 'deleted_post', __NAMESPACE__ . '\forget_seen_banner', 10, 2 );
-
-/**
- * Forget where the block rendered when a template or part is first customized, which inserts a post rather than updating one.
- *
- * @since $$next-version$$
- *
- * @param int      $post_id Post ID.
- * @param \WP_Post $post    Template or part.
- * @param bool     $update  Whether this is an update, which post_updated already handles.
- */
-function forget_seen_banner_on_insert( $post_id, $post, $update ) {
-	if ( ! $update ) {
-		forget_seen_banner_now();
-	}
-}
-add_action( 'save_post_wp_template', __NAMESPACE__ . '\forget_seen_banner_on_insert', 10, 3 );
-add_action( 'save_post_wp_template_part', __NAMESPACE__ . '\forget_seen_banner_on_insert', 10, 3 );
 
 /**
  * Forget where the block rendered, unless a published post still holds it: posts render it on any theme, and a cached copy can't record it again.
@@ -246,6 +231,12 @@ function forget_seen_banner_now() {
  */
 function clear_page_caches() {
 	global $wpdb;
+	// WordPress.com's edge cache, as the Forms package does; a no-op elsewhere.
+	do_action( 'edge_cache_purge_domain' );
+	// On path-based networks these clear a directory that also holds other sites' caches.
+	if ( is_multisite() ) {
+		return;
+	}
 	do_action( 'jetpack_boost_clear_page_cache_all' );
 	if ( function_exists( 'wp_cache_clear_cache' ) ) {
 		// 0 on single-site; a blog ID there reaches get_blog_option(), which only multisite defines.
@@ -262,13 +253,22 @@ function clear_page_caches() {
  */
 function published_post_holds_block() {
 	global $wpdb;
+	// Reuse a miss for the rest of a bulk request; a copy published later in it is recorded again when it renders.
+	wp_cache_add_non_persistent_groups( 'jetpack_cookie_consent' );
+	if ( wp_cache_get( 'none_left', 'jetpack_cookie_consent' ) ) {
+		return false;
+	}
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Runs only on changes that could remove the block, not on page views.
-	return (bool) $wpdb->get_var(
+	$none_left = ! $wpdb->get_var(
 		$wpdb->prepare(
 			"SELECT ID FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type NOT IN ( 'wp_template', 'wp_template_part', 'wp_block' ) AND post_content LIKE %s LIMIT 1",
 			'%' . $wpdb->esc_like( '<!-- wp:' . BLOCK_NAME ) . '%'
 		)
 	);
+	if ( $none_left ) {
+		wp_cache_set( 'none_left', true, 'jetpack_cookie_consent' );
+	}
+	return ! $none_left;
 }
 
 /**
