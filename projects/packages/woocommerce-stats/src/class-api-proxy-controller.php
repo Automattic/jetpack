@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\WooCommerceStats;
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Manager;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Executor;
+use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Refusal;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Registry;
 use Jetpack_Options;
 use WP_Error;
@@ -69,6 +70,11 @@ class Api_Proxy_Controller {
 	 * Response headers passed back to the caller.
 	 */
 	private const FORWARDED_HEADERS = array( 'x-wp-total', 'x-wp-totalpages' );
+
+	/**
+	 * Code of the error WordPress.com answers when the site's plan does not include the data.
+	 */
+	private const PLAN_REFUSAL_CODE = 'jetpack_stats_requires_plan';
 
 	/**
 	 * Path prefix of the dashboard package's proxy routes, whose `analytics` group serves store reports too.
@@ -253,7 +259,10 @@ class Api_Proxy_Controller {
 			return new WP_Error(
 				'no_connection',
 				__( 'This site is not connected to WordPress.com.', 'jetpack-woocommerce-stats-pkg' ),
-				array( 'status' => 403 )
+				array(
+					'status'  => 403,
+					'refusal' => Report_Refusal::CONNECTION,
+				)
 			);
 		}
 
@@ -300,6 +309,7 @@ class Api_Proxy_Controller {
 
 	/**
 	 * The error of a failed WordPress.com response, whose body names its code `code` or `error`.
+	 * A plan refusal gets its `refusal` here when WordPress.com names none.
 	 *
 	 * @param int   $status Status of the response.
 	 * @param mixed $body   Its decoded body.
@@ -310,6 +320,9 @@ class Api_Proxy_Controller {
 		$code    = $body['code'] ?? $body['error'] ?? null;
 		$message = $body['message'] ?? null;
 		$data    = isset( $body['data'] ) && is_object( $body['data'] ) ? get_object_vars( $body['data'] ) : array();
+		if ( self::PLAN_REFUSAL_CODE === $code && ! isset( $data['refusal'] ) ) {
+			$data['refusal'] = Report_Refusal::PLAN;
+		}
 
 		return new WP_Error(
 			is_string( $code ) && '' !== $code ? $code : 'api_error',
