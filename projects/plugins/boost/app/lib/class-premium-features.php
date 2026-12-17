@@ -56,15 +56,18 @@ class Premium_Features {
 		}
 	}
 
+	private static function has_cloud_css_choice() {
+		return null !== get_option( Status::get_option_name( Cloud_CSS::get_slug() ), null );
+	}
+
 	private static function remember_cloud_css_baseline( $features ) {
 		// A stored Cloud CSS choice survives a plan that lapsed before the first observation.
-		$has_cloud_css_choice = null !== get_option( Status::get_option_name( Cloud_CSS::get_slug() ), null );
-		$baseline             = $has_cloud_css_choice || in_array( self::CLOUD_CSS, $features, true ) ? 'premium' : 'free';
+		$baseline = self::has_cloud_css_choice() || in_array( self::CLOUD_CSS, $features, true ) ? 'premium' : 'free';
 		add_option( self::CLOUD_CSS_BASELINE_OPTION, $baseline, '', false );
 	}
 
 	/**
-	 * Enable Cloud CSS once when a free site upgrades without a saved Cloud CSS choice.
+	 * Enable Cloud CSS once when an observed free site gains the feature and has no saved Cloud CSS choice.
 	 *
 	 * @since 4.8.2
 	 *
@@ -82,7 +85,7 @@ class Premium_Features {
 		if ( ! $has_cloud_css || 'free' !== get_option( self::CLOUD_CSS_BASELINE_OPTION ) ) {
 			return;
 		}
-		if ( null !== get_option( Status::get_option_name( Cloud_CSS::get_slug() ), null ) ) {
+		if ( self::has_cloud_css_choice() ) {
 			return;
 		}
 		if ( ! ( new Module( new Cloud_CSS() ) )->is_available() ) {
