@@ -368,11 +368,12 @@ class Jetpack_Base_Json_Api_Endpoints_Test extends WP_UnitTestCase {
 	 * @param bool   $use_direct_user_id Whether the comment already has a WordPress.com user_id.
 	 * @param bool   $author_wpcom_data  Value of the author_wpcom_data query parameter.
 	 * @param bool   $stub_resolves      Whether Jetpack_Data::get_comment_author() returns a user ID.
+	 * @param bool   $is_jetpack_site    Whether the is_jetpack_site filter reports a synced Jetpack site.
 	 * @param bool   $expect_wpcom_data  Whether wpcom_id and wpcom_login should be populated.
 	 */
 	#[Group( 'json-api' )]
 	#[DataProvider( 'provide_wpcom_author_data_cases' )]
-	public function test_get_author_wpcom_data_on_wpcom( $comment_id, $use_direct_user_id, $author_wpcom_data, $stub_resolves, $expect_wpcom_data ) {
+	public function test_get_author_wpcom_data_on_wpcom( $comment_id, $use_direct_user_id, $author_wpcom_data, $stub_resolves, $is_jetpack_site, $expect_wpcom_data ) {
 		if ( ! class_exists( 'Jetpack_Data' ) ) {
 			eval( // phpcs:ignore Squiz.PHP.Eval.Discouraged, MediaWiki.Usage.ForbiddenFunctions.eval -- Define minimal WPCOM-only Jetpack_Data stub for testing.
 				'class Jetpack_Data {
@@ -419,6 +420,9 @@ class Jetpack_Base_Json_Api_Endpoints_Test extends WP_UnitTestCase {
 			);
 		}
 
+		// load-jetpack.php hooks is_jetpack_site to true, so override it at a later priority for both cases.
+		add_filter( 'is_jetpack_site', $is_jetpack_site ? '__return_true' : '__return_false', 99 );
+
 		try {
 			Constants::set_constant( 'IS_WPCOM', true );
 			$endpoint->api->query = array( 'author_wpcom_data' => $author_wpcom_data );
@@ -447,11 +451,13 @@ class Jetpack_Base_Json_Api_Endpoints_Test extends WP_UnitTestCase {
 	 */
 	public static function provide_wpcom_author_data_cases() {
 		return array(
-			'synced jetpack comment resolves via Jetpack_Data' => array( '42', false, true, true, true ),
-			'guest comment omits wpcom data'           => array( '42', false, true, false, false ),
-			'author_wpcom_data false omits wpcom data' => array( '42', false, false, true, false ),
-			'direct user_id takes precedence over Jetpack_Data' => array( '42', true, true, true, true ),
-			'unsaved comment with empty comment_ID omits wpcom data' => array( '0', false, true, true, false ),
+			'synced jetpack comment resolves via Jetpack_Data' => array( '42', false, true, true, true, true ),
+			'guest comment omits wpcom data'           => array( '42', false, true, false, true, false ),
+			'author_wpcom_data false omits wpcom data' => array( '42', false, false, true, true, false ),
+			'direct user_id takes precedence over Jetpack_Data' => array( '42', true, true, true, true, true ),
+			'unsaved comment with empty comment_ID omits wpcom data' => array( '0', false, true, true, true, false ),
+			'simple site guest comment skips Jetpack_Data lookup' => array( '42', false, true, true, false, false ),
+			'simple site direct user_id resolves'      => array( '42', true, true, true, false, true ),
 		);
 	}
 

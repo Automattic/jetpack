@@ -1604,7 +1604,14 @@ abstract class WPCOM_JSON_API_Endpoint {
 		if ( ! empty( $args['author_wpcom_data'] ) ) {
 			if ( ( new Host() )->is_wpcom_simple() ) {
 				$wpcom_user_id = $id;
-				if ( empty( $wpcom_user_id ) && ! empty( $comment->comment_ID ) && method_exists( 'Jetpack_Data', 'get_comment_author' ) ) {
+				// Only synced Jetpack comments need the lookup: signed-in commenters on Simple sites already have a user_id.
+				if (
+					empty( $wpcom_user_id )
+					&& ! empty( $comment->comment_ID )
+					&& method_exists( 'Jetpack_Data', 'get_comment_author' )
+					/** This filter is documented in class.json-api-endpoints.php */
+					&& true === apply_filters( 'is_jetpack_site', false, get_current_blog_id() )
+				) {
 					// @phan-suppress-next-line PhanUndeclaredStaticMethod -- wpcom-only method, guarded by method_exists().
 					$wpcom_user_id = (int) Jetpack_Data::get_comment_author( get_current_blog_id(), $comment );
 				}
