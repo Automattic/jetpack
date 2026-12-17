@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\VideoPress;
 
 use Automattic\Jetpack\Connection\Initial_State as Connection_Initial_State;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\My_Jetpack\Product;
 use Automattic\Jetpack\My_Jetpack\Products as My_Jetpack_Products;
 use Automattic\Jetpack\Status;
@@ -148,6 +149,9 @@ class Initial_State {
 				// cache miss this issues a synchronous WPCOM request that blocks
 				// page rendering until it returns.
 				'hasVideoPressAccess'   => self::has_videopress_access(),
+				// False on WoA plans without VideoPress (e.g. Personal). Those sites can't
+				// upload at all, so the dashboard must not describe them as the free plan.
+				'isVideoPressEligible'  => self::is_videopress_eligible(),
 				'isVideoPress1TB'       => self::has_videopress_feature( 'videopress-1tb-storage' ),
 				'isVideoPressUnlimited' => self::has_videopress_feature( 'videopress-unlimited-storage' ),
 			),
@@ -227,6 +231,22 @@ class Initial_State {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether the site's plan can upload VideoPress videos at all.
+	 *
+	 * Only WoA sites are gated by plan here. Elsewhere Current_Plan::supports()
+	 * reports the free tier as available to every plan, so the check is true.
+	 *
+	 * @return bool
+	 */
+	public static function is_videopress_eligible() {
+		if ( ! ( new Host() )->is_woa_site() ) {
+			return true;
+		}
+
+		return (bool) Current_Plan::supports( 'videopress' );
 	}
 
 	/**

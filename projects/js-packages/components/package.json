@@ -1,6 +1,6 @@
 {
 	"name": "@automattic/jetpack-components",
-	"version": "9.0.2",
+	"version": "10.0.1",
 	"description": "Jetpack Components Package",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/js-packages/components/#readme",
 	"bugs": {
@@ -27,6 +27,11 @@
 			"jetpack:src": "./components/admin-page/index.tsx",
 			"types": "./build/components/admin-page/index.d.ts",
 			"default": "./build/components/admin-page/index.js"
+		},
+		"./bundle-pricing-table": {
+			"jetpack:src": "./components/bundle-pricing-table/index.tsx",
+			"types": "./build/components/bundle-pricing-table/index.d.ts",
+			"default": "./build/components/bundle-pricing-table/index.js"
 		},
 		"./button": {
 			"jetpack:src": "./components/button/index.tsx",

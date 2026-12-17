@@ -62,6 +62,13 @@ class Contact_Form_Plugin {
 	public static $using_contact_form_field = false;
 
 	/**
+	 * Which built-in check flagged the submission currently being processed.
+	 *
+	 * @var string 'disallowed_list', 'akismet', or '' when neither has flagged it.
+	 */
+	private $spam_verdict_source = '';
+
+	/**
 	 *
 	 * The last Feedback Post ID Erased as part of the Personal Data Eraser.
 	 * Helps with pagination.
@@ -1972,16 +1979,16 @@ class Contact_Form_Plugin {
 
 			// Process the content to populate Contact_Form::$last
 			if ( $post ) {
-				if ( str_contains( $post->post_content, '<!--nextpage-->' ) ) {
-					$postdata = generate_postdata( $post );
-					$page     = isset( $_POST['page'] ) ? absint( wp_unslash( $_POST['page'] ) ) : null; // phpcs:Ignore WordPress.Security.NonceVerification.Missing
-					$paged    = $page ?? 1;
-					$content  = $postdata['pages'][ $paged - 1 ] ?? $post->post_content;
-				} else {
-					$content = $post->post_content;
+				$postdata = generate_postdata( $post );
+				if ( ! $postdata['multipage'] ) {
+					$postdata['page'] = 1;
+				} elseif ( isset( $_POST['page'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+					$postdata['page'] = max( 1, absint( wp_unslash( $_POST['page'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+				} elseif ( ! is_singular() || get_queried_object_id() !== $post->ID ) {
+					// The URL's page number belongs to whichever page received the submission.
+					$postdata['page'] = 1;
 				}
-				/** This filter is already documented in core. wp-includes/post-template.php */
-				apply_filters( 'the_content', $content );
+				$this->filter_post_content( $post, $postdata );
 			}
 		}
 
@@ -2055,6 +2062,38 @@ class Contact_Form_Plugin {
 
 		// Process the form
 		return $form->process_submission();
+	}
+
+	/**
+	 * Run the content filters on a page of a post with that post as the current one, then put the previous post back.
+	 *
+	 * Content filters such as the paywall read the current post and page, not the post the content came from.
+	 *
+	 * @param \WP_Post $source_post The post.
+	 * @param array    $postdata    The post's loop globals, from generate_postdata(), with the page to run the filters on.
+	 */
+	private function filter_post_content( $source_post, $postdata ) {
+		// Not setup_postdata(): it fires `the_post`, after which core trusts these globals even once they are put back.
+		$globals  = array( 'post' => $source_post ) + $postdata;
+		$previous = array();
+		foreach ( $globals as $name => $value ) {
+			$previous[ $name ] = $GLOBALS[ $name ] ?? null;
+			$GLOBALS[ $name ]  = $value; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
+		$loops = did_action( 'the_post' );
+
+		try {
+			/** This filter is already documented in core. wp-includes/post-template.php */
+			apply_filters( 'the_content', $postdata['pages'][ $postdata['page'] - 1 ] ?? $source_post->post_content );
+		} finally {
+			// A loop in the content, such as a Query Loop block, fires `the_post`, so set the previous post's globals up again.
+			if ( did_action( 'the_post' ) > $loops && $previous['post'] instanceof \WP_Post ) {
+				$previous = array_merge( $previous, generate_postdata( $previous['post'] ) );
+			}
+			foreach ( $previous as $name => $value ) {
+				$GLOBALS[ $name ] = $value; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			}
+		}
 	}
 
 	/**
@@ -2462,6 +2501,28 @@ class Contact_Form_Plugin {
 	}
 
 	/**
+	 * Which built-in check flagged the submission currently being processed.
+	 *
+	 * @internal Exists only so Contact_Form::process_submission() can tell the checks apart.
+	 *
+	 * @return string 'disallowed_list', 'akismet', or '' when neither has flagged it.
+	 */
+	public function get_spam_verdict_source() {
+		return $this->spam_verdict_source;
+	}
+
+	/**
+	 * Clear the recorded verdict source before a new submission is checked.
+	 *
+	 * @internal Exists only so Contact_Form::process_submission() can tell the checks apart.
+	 *
+	 * @return void
+	 */
+	public function reset_spam_verdict_source() {
+		$this->spam_verdict_source = '';
+	}
+
+	/**
 	 * Check if a submission matches the comment disallowed list.
 	 * Attached to `jetpack_contact_form_in_comment_disallowed_list`.
 	 *
@@ -2484,6 +2545,7 @@ class Contact_Form_Plugin {
 				$form['user_agent']
 			)
 		) {
+			$this->spam_verdict_source = 'disallowed_list';
 			return true;
 		}
 
@@ -2590,7 +2652,13 @@ class Contact_Form_Plugin {
 		 * @param WP_Error|bool $result Is the submitted feedback spam.
 		 * @param array|bool $form Submitted feedback.
 		 */
-		return apply_filters( 'contact_form_is_spam_akismet', $result, $form );
+		$result = apply_filters( 'contact_form_is_spam_akismet', $result, $form );
+
+		if ( true === $result ) {
+			$this->spam_verdict_source = 'akismet';
+		}
+
+		return $result;
 	}
 
 	/**
@@ -3820,19 +3888,47 @@ class Contact_Form_Plugin {
 			require_lib( 'tracks/client' );
 			tracks_record_event( $event_user, $event_name, $event_props );
 		} else {
-			$user_connected = ( new \Automattic\Jetpack\Connection\Manager( 'jetpack-forms' ) )->is_user_connected( get_current_user_id() );
-			if ( ! $user_connected ) {
-				return;
-			}
+			$is_logged_out_visitor = empty( $event_user->ID );
 			// logged out visitor, record event with Jetpack master user.
-			if ( empty( $event_user->ID ) ) {
+			if ( $is_logged_out_visitor ) {
 				$master_user_id = Jetpack_Options::get_option( 'master_user' );
 				if ( ! empty( $master_user_id ) ) {
 					$event_user = get_userdata( $master_user_id );
 				}
 			}
 
+			/*
+			 * Check the user the event will be attributed to, not the visitor: a logged-out
+			 * form visitor is never connected, so checking them dropped every anonymous
+			 * submission before the master-user fallback above could be used.
+			 */
+			if ( ! $event_user instanceof \WP_User
+				|| ! ( new \Automattic\Jetpack\Connection\Manager( 'jetpack-forms' ) )->is_user_connected( $event_user->ID )
+			) {
+				return;
+			}
+
+			// Without a stored wpcom ID, Tracks resolves the master's identity remotely or from the visitor's cookie.
+			if ( $is_logged_out_visitor && ! get_user_meta( $event_user->ID, 'jetpack_tracks_wpcom_id', true ) ) {
+				return;
+			}
+
 			$tracking = new Tracking();
+
+			if ( $is_logged_out_visitor ) {
+				/*
+				 * Skip record_user_event(): it stamps the request's IP, user agent and language
+				 * onto the event, and those describe the visitor rather than the master user the
+				 * event is attributed to. Add by hand the props it would otherwise contribute.
+				 */
+				$event_props['blog_url']        = get_option( 'siteurl' );
+				$event_props['blog_id']         = Jetpack_Options::get_option( 'id' );
+				$event_props['jetpack_version'] = defined( 'JETPACK__VERSION' ) ? JETPACK__VERSION : '0';
+
+				$tracking->tracks_record_event( $event_user, 'jetpack_' . $event_name, $event_props );
+				return;
+			}
+
 			$tracking->record_user_event( $event_name, $event_props, $event_user );
 		}
 	}
@@ -4432,6 +4528,12 @@ class Contact_Form_Plugin {
 		}
 		$this->track_spam_status( $new_status, $old_status, $post->ID );
 		$this->track_recount_unread( $new_status, $old_status, $post );
+
+		// The recorded rejection reason no longer describes a response that is no longer rejected.
+		$rejected = array( 'spam', 'trash' );
+		if ( in_array( $old_status, $rejected, true ) && ! in_array( $new_status, $rejected, true ) ) {
+			delete_post_meta( $post->ID, '_feedback_spam_verdict' );
+		}
 	}
 
 	/**

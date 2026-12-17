@@ -116,7 +116,13 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 				'mode'     => 'include',
 				'ids'      => array( $term_id ),
 			);
-			update_option( 'jetpack_subscribe_modal_rules', array( 'terms' => array( $rule ) ) );
+			update_option(
+				'jetpack_subscribe_modal_rules',
+				array(
+					'terms'               => array( $rule ),
+					'show_on_other_pages' => true,
+				)
+			);
 
 			$in_term = self::factory()->post->create(
 				'category' === $field ? array( 'post_category' => array( $news ) ) : array( 'tags_input' => array( 'featured' ) )
@@ -337,7 +343,105 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 			'only a category and a tag, has just one'   => array( $news_featured, 'news', false ),
 			'except a category and a tag, has just one' => array( $except_both, 'tagged', false ),
 			'a taxonomy no longer registered'           => array( array( 'gone' => array( 'include', array( 'news' ) ) ), 'tagged', true ),
-			'only a deleted category'                   => array( array( 'category' => array( 'include', array( 'deleted' ) ) ), 'tagged', true ),
+			'empty selection'                           => array( array( 'category' => array( 'include', array() ) ), 'tagged', true ),
+			'only a deleted category'                   => array( array( 'category' => array( 'include', array( 'deleted' ) ) ), 'tagged', false ),
+			'except a deleted category'                 => array( array( 'category' => array( 'exclude', array( 'deleted' ) ) ), 'tagged', true ),
+			'a surviving category covers children'      => array( array( 'category' => array( 'include', array( 'deleted', 'news' ) ) ), 'news-local', true ),
+			'outside the surviving category'            => array( array( 'category' => array( 'include', array( 'deleted', 'news' ) ) ), 'tagged', false ),
+			'matching tag and deleted category'         => array( array( 'category' => array( 'include', array( 'deleted' ) ) ) + $news_featured, 'tagged', false ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_forms_with_term_rules
+	 *
+	 * @param string $form Form key.
+	 */
+	#[DataProvider( 'provide_forms_with_term_rules' )]
+	public function test_deleting_the_last_included_tag_matches_no_posts_until_cleared( $form ) {
+		$tag    = self::factory()->tag->create( array( 'slug' => 'featured' ) );
+		$tagged = self::factory()->post->create( array( 'tags_input' => array( 'featured' ) ) );
+		$other  = self::factory()->post->create( array( 'tags_input' => array( 'other' ) ) );
+		$option = Subscribe_Form_Rules::get_option_name( $form );
+		$terms  = array(
+			array(
+				'taxonomy' => 'post_tag',
+				'mode'     => 'include',
+				'ids'      => array( $tag ),
+			),
+		);
+		update_option( $option, Subscribe_Form_Rules::sanitize( $form, array( 'terms' => $terms ) ) );
+		$this->go_to( get_permalink( $tagged ) );
+		$this->assertTrue( Subscribe_Form_Rules::shows_on_current_page( $form ) );
+		$this->go_to( get_permalink( $other ) );
+		$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( $form ) );
+
+		wp_delete_term( $tag, 'post_tag' );
+		$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( $form ) );
+		$this->go_to( get_permalink( $tagged ) );
+		$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( $form ) );
+
+		$rules = Subscribe_Form_Rules::get_saved( $form );
+		update_option( $option, Subscribe_Form_Rules::sanitize( $form, $rules ) );
+		$this->assertSame( $terms, Subscribe_Form_Rules::get_saved( $form )['terms'] );
+		$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( $form ) );
+
+		update_option( $option, Subscribe_Form_Rules::sanitize( $form, array( 'terms' => array() ) ) );
+		$this->assertTrue( Subscribe_Form_Rules::shows_on_current_page( $form ) );
+	}
+
+	public static function provide_forms_with_term_rules() {
+		return array( array( 'modal' ), array( 'floating_button' ) );
+	}
+
+	/**
+	 * @dataProvider provide_other_page_rules
+	 *
+	 * @param array $options  Saved visibility settings.
+	 * @param bool  $expected Visibility outside posts.
+	 */
+	#[DataProvider( 'provide_other_page_rules' )]
+	public function test_floating_button_include_rules_on_posts_and_other_pages( $options, $expected ) {
+		$news = self::factory()->category->create();
+		$rule = array(
+			'taxonomy' => 'category',
+			'mode'     => 'include',
+			'ids'      => array( $news ),
+		);
+		update_option( 'jetpack_subscribe_floating_button_rules', array( 'terms' => array( $rule ) ) + $options );
+
+		$match = self::factory()->post->create( array( 'post_category' => array( $news ) ) );
+		$other = self::factory()->post->create();
+
+		list( $front, $index, $page ) = self::factory()->post->create_many( 3, array( 'post_type' => 'page' ) );
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $front );
+		update_option( 'page_for_posts', $index );
+
+		foreach ( array( home_url( '/' ), get_permalink( $index ), get_permalink( $page ), get_category_link( $news ) ) as $url ) {
+			$this->go_to( $url );
+			$this->assertSame( $expected, Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ), $url );
+		}
+
+		$this->go_to( get_permalink( $match ) );
+		$this->assertTrue( Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ) );
+		foreach ( array( get_permalink( $other ), home_url( '/?s=news&cat=' . $news ), home_url( '/?p=99999999' ) ) as $url ) {
+			$this->go_to( $url );
+			$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ), $url );
+		}
+		wp_delete_term( $news, 'category' );
+		$this->go_to( get_permalink( $match ) );
+		$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ) );
+		$this->go_to( get_permalink( $page ) );
+		$this->assertSame( $expected, Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ) );
+	}
+
+	public static function provide_other_page_rules() {
+		return array(
+			'legacy'    => array( array(), false ),
+			'checked'   => array( array( 'show_on_other_pages' => true ), true ),
+			'unchecked' => array( array( 'show_on_other_pages' => false ), false ),
+			'malformed' => array( array( 'show_on_other_pages' => 'invalid' ), false ),
 		);
 	}
 
@@ -357,6 +461,8 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 			)
 		);
 
+		$this->go_to( home_url( '/' ) );
+		$this->assertTrue( Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ) );
 		$this->go_to( get_permalink( $post ) );
 		$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ) );
 
@@ -370,7 +476,7 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 
 		$this->assertSame(
 			array(
-				'terms' => array(
+				'terms'               => array(
 					array(
 						'taxonomy' => 'category',
 						'mode'     => 'include',
@@ -382,6 +488,7 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 						'ids'      => array(),
 					),
 				),
+				'show_on_other_pages' => false,
 			),
 			Subscribe_Form_Rules::sanitize(
 				'floating_button',
@@ -423,7 +530,7 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 				),
 			),
 		);
-		$this->assertSame( $change, Subscribe_Form_Rules::sanitize( 'floating_button', $change ) );
+		$this->assertSame( $change + array( 'show_on_other_pages' => false ), Subscribe_Form_Rules::sanitize( 'floating_button', $change ) );
 	}
 
 	/**

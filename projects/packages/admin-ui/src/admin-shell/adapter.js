@@ -28,8 +28,9 @@ export function isolateRouters( getVisible, onWrite ) {
 	const listen = window.addEventListener.bind( window );
 	const unlisten = window.removeEventListener.bind( window );
 	const gated = new WeakMap();
+	const isGatedType = type => type === 'popstate' || type === 'hashchange';
 	window.addEventListener = ( type, listener, options ) => {
-		if ( mounting() && listener && ( type === 'popstate' || type === 'hashchange' ) ) {
+		if ( mounting() && listener && isGatedType( type ) ) {
 			const owner = mounting();
 			if ( ! gated.has( listener ) ) {
 				log(
@@ -51,8 +52,13 @@ export function isolateRouters( getVisible, onWrite ) {
 		}
 		return listen( type, listener, options );
 	};
-	window.removeEventListener = ( type, listener, options ) =>
-		unlisten( type, ( listener && gated.get( listener ) ) || listener, options );
+	window.removeEventListener = ( type, listener, options ) => {
+		// The wrapper listens if it was added while an app mounted, the callback itself if added later.
+		if ( isGatedType( type ) && gated.has( listener ) ) {
+			unlisten( type, gated.get( listener ), options );
+		}
+		unlisten( type, listener, options );
+	};
 
 	const native = {};
 	for ( const method of [ 'pushState', 'replaceState' ] ) {
@@ -150,10 +156,28 @@ export function loadPage( url, { replace = false } = {} ) {
 	}
 }
 
-const importMapUrl = id =>
-	[ ...document.querySelectorAll( 'script[type="importmap"]' ) ]
-		.map( el => JSON.parse( el.textContent ).imports?.[ id ] )
-		.find( Boolean );
+/**
+ * The page's import maps, merged: the first to name a module ID wins. One that can't be parsed is skipped.
+ *
+ * @return {object} URL by module ID.
+ */
+export function importMap() {
+	const imports = {};
+	for ( const el of document.querySelectorAll( 'script[type="importmap"]' ) ) {
+		let map;
+		try {
+			map = JSON.parse( el.textContent ).imports;
+		} catch {
+			continue;
+		}
+		for ( const [ id, url ] of Object.entries( map ?? {} ) ) {
+			imports[ id ] ??= url;
+		}
+	}
+	return imports;
+}
+
+const importMapUrl = id => importMap()[ id ];
 
 /**
  * Download and parse modules without evaluating them, so a later import only has to evaluate.

@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.2] - 2026-12-17
+### Security
+- Harden handling of automatic rules.
+
+### Fixed
+- Brute Force Protection: Tighten how saved login attempts are handled after a block.
+- Improve how the log of blocked requests is stored, and remove the log file left by earlier versions.
+- Improve the security of requests to WordPress.com.
+
+## [0.33.1] - 2026-12-16
+### Changed
+- Update Phan baseline. [#55968]
+
 ## [0.33.0] - 2026-12-09
 ### Changed
 - Multisite: Use each network's main site's allow list for logins on every site in a multisite network.
@@ -634,6 +647,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Core: do not ship .phpcs.dir.xml in production builds.
 
+[0.33.2]: https://github.com/Automattic/jetpack-waf/compare/v0.33.1...v0.33.2
+[0.33.1]: https://github.com/Automattic/jetpack-waf/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/Automattic/jetpack-waf/compare/v0.32.2...v0.33.0
 [0.32.2]: https://github.com/Automattic/jetpack-waf/compare/v0.32.1...v0.32.2
 [0.32.1]: https://github.com/Automattic/jetpack-waf/compare/v0.32.0...v0.32.1

@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Activity Log: Fix an issue that could prevent deleting Boost or turn Activity Log back on during removal.

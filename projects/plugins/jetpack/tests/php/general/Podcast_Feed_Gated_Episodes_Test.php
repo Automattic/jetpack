@@ -43,12 +43,7 @@ class Podcast_Feed_Gated_Episodes_Test extends WP_UnitTestCase {
 	 */
 	#[DataProvider( 'provide_gates' )]
 	public function test_feed_page_holds_only_public_episodes( $args, $meta_key, $meta_value ) {
-		// init() registers once per process, but the test case resets hooks after every test.
-		add_action( 'pre_get_posts', array( Customize_Feed::class, 'apply_feed_limit' ), PHP_INT_MAX );
-		add_filter( 'posts_where', array( Customize_Feed::class, 'constrain_feed_query' ), 10, 2 );
-		add_filter( 'the_posts', array( Customize_Feed::class, 'filter_posts_with_enclosure' ), 10, 2 );
-		$category_id = self::factory()->category->create();
-		update_option( 'podcasting_category_id', $category_id );
+		$category_id = $this->create_podcast_category();
 		update_option( 'podcasting_feed_limit', 2 );
 
 		$public = array();
@@ -70,6 +65,56 @@ class Podcast_Feed_Gated_Episodes_Test extends WP_UnitTestCase {
 			}
 		}
 
+		$this->assertEqualsCanonicalizing( $public, $this->load_feed( $category_id ) );
+	}
+
+	/**
+	 * An episode whose audio sits outside its Paid Content block stays in the feed.
+	 *
+	 * @dataProvider provide_paid_content_episodes
+	 *
+	 * @param string $content Episode content.
+	 * @param bool   $listed  Whether the episode is in the feed.
+	 */
+	#[DataProvider( 'provide_paid_content_episodes' )]
+	public function test_feed_keeps_episodes_whose_audio_is_outside_paid_content( $content, $listed ) {
+		$category_id = $this->create_podcast_category();
+		$post_id     = self::factory()->post->create(
+			array(
+				'post_category' => array( $category_id ),
+				'post_content'  => $content,
+			)
+		);
+		add_post_meta( $post_id, 'enclosure', "https://example.com/episode.mp3\n12345\naudio/mpeg" );
+		// The Paid Content block sets this when the post is saved.
+		update_post_meta( $post_id, '_jetpack_memberships_contains_paid_content', '1' );
+
+		$this->assertSame( $listed ? array( $post_id ) : array(), $this->load_feed( $category_id ) );
+	}
+
+	/**
+	 * Hook the feed query filters and make a podcast category.
+	 *
+	 * @return int Category ID.
+	 */
+	private function create_podcast_category() {
+		// init() registers once per process, but the test case resets hooks after every test.
+		add_action( 'pre_get_posts', array( Customize_Feed::class, 'apply_feed_limit' ), PHP_INT_MAX );
+		add_filter( 'posts_where', array( Customize_Feed::class, 'constrain_feed_query' ), 10, 2 );
+		add_filter( 'the_posts', array( Customize_Feed::class, 'filter_posts_with_enclosure' ), 10, 2 );
+		$category_id = self::factory()->category->create();
+		update_option( 'podcasting_category_id', $category_id );
+
+		return $category_id;
+	}
+
+	/**
+	 * Load the category's RSS feed.
+	 *
+	 * @param int $category_id Category ID.
+	 * @return int[] IDs of the posts the feed lists.
+	 */
+	private function load_feed( $category_id ) {
 		$this->go_to(
 			add_query_arg(
 				array(
@@ -80,7 +125,22 @@ class Podcast_Feed_Gated_Episodes_Test extends WP_UnitTestCase {
 			)
 		);
 
-		$this->assertEqualsCanonicalizing( $public, wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ) );
+		return wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' );
+	}
+
+	/**
+	 * Data provider for test_feed_keeps_episodes_whose_audio_is_outside_paid_content().
+	 *
+	 * @return array
+	 */
+	public static function provide_paid_content_episodes() {
+		$audio = '<!-- wp:audio --><figure class="wp-block-audio"><audio controls src="https://example.com/episode.mp3"></audio></figure><!-- /wp:audio -->';
+		$paid  = '<!-- wp:premium-content/container --><div class="wp-block-premium-content-container"><!-- wp:premium-content/subscriber-view --><div class="wp-block-premium-content-subscriber-view">%s</div><!-- /wp:premium-content/subscriber-view --></div><!-- /wp:premium-content/container -->';
+
+		return array(
+			'audio outside paid content' => array( $audio . sprintf( $paid, '<!-- wp:paragraph --><p>Paid notes.</p><!-- /wp:paragraph -->' ), true ),
+			'audio inside paid content'  => array( sprintf( $paid, $audio ), false ),
+		);
 	}
 
 	/**

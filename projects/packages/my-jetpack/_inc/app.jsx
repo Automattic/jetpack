@@ -36,6 +36,7 @@ import RedeemTokenScreen from './components/redeem-token-screen';
 import { useSettingsPanelTracking } from './components/settings-panel/use-settings-panel-tracking';
 import { MyJetpackRoutes } from './constants';
 import { useRefreshProductsOnSwitch } from './data/products/use-refresh-products-on-switch';
+import { useRefreshOnAdminShellReturn } from './data/use-refresh-on-admin-shell-return';
 import { getMyJetpackWindowInitialState } from './data/utils/get-my-jetpack-window-state';
 import { isOfflineFeatures } from './data/utils/offline-features';
 import { usePaidMenuSync } from './hooks/use-paid-menu-sync';
@@ -94,6 +95,16 @@ function ProductsSwitchSync() {
 }
 
 /**
+ * Catch up with features switched on another dashboard while the admin shell kept this one hidden.
+ *
+ * @return {null} Renders nothing.
+ */
+function AdminShellReturnSync() {
+	useRefreshOnAdminShellReturn();
+	return null;
+}
+
+/**
  * Record a settings panel the page loaded open; later opens record at their trigger.
  *
  * @return {null} Renders nothing.
@@ -137,6 +148,7 @@ export default function App() {
 				<ScrollToTop />
 				<PaidMenuSync />
 				<ProductsSwitchSync />
+				<AdminShellReturnSync />
 				<SettingsPanelDeepLink />
 				<PartnerCouponGate>
 					<HostPurchaseGate>

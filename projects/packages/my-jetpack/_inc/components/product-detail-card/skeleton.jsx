@@ -1,6 +1,6 @@
+import { BundleCardHeader } from '@automattic/jetpack-components/bundle-pricing-table';
 import clsx from 'clsx';
 import LoadingBlock from '../loading-block';
-import BundleCardHeader from './bundle-card-header';
 import styles from './style.module.scss';
 
 /**

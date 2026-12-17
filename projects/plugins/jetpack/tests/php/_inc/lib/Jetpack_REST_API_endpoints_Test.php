@@ -1122,6 +1122,28 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_floating_button_can_toggle_other_pages_without_losing_its_terms() {
+		$user = $this->create_and_get_user( 'administrator' );
+		wp_set_current_user( $user->ID );
+		Jetpack::update_active_modules( array( 'subscriptions' ) );
+
+		$key   = 'jetpack_subscribe_floating_button_rules';
+		$terms = array(
+			array(
+				'taxonomy' => 'category',
+				'mode'     => 'include',
+				'ids'      => array( self::factory()->category->create() ),
+			),
+		);
+		update_option( $key, array( 'terms' => $terms ) );
+		foreach ( array( true, false ) as $show ) {
+			$response = $this->create_and_get_request( 'settings', array( $key => array( 'show_on_other_pages' => $show ) ), 'POST' );
+			$this->assertResponseStatus( 200, $response );
+			$this->assertSame( $show, get_option( $key )['show_on_other_pages'] );
+			$this->assertSame( $terms, get_option( $key )['terms'] );
+		}
+	}
+
 	public function test_saving_the_button_style_keeps_the_sharing_label_backslashes() {
 		$user = $this->create_and_get_user( 'administrator' );
 		wp_set_current_user( $user->ID );
