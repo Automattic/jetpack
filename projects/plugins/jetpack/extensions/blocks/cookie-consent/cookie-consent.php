@@ -18,6 +18,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 const COOKIE_NAME = 'eucookielaw';
 const BLOCK_NAME  = 'jetpack/cookie-consent';
+const CACHE_GROUP = 'jetpack_cookie_consent';
+
+// Persistent: the template-part lookup is cached across requests.
+const PARTS_CACHE_GROUP = 'jetpack_cookie_consent_parts';
+
+wp_cache_add_non_persistent_groups( CACHE_GROUP );
 
 /**
  * Whether the block should be registered.
@@ -56,19 +62,25 @@ add_action( 'init', __NAMESPACE__ . '\register_block' );
 /**
  * Cookie-consent block registration/dependency declaration.
  *
- * @param array  $attr    Array containing the Cookie-consent block attributes.
- * @param string $content String containing the Cookie-consent block content.
+ * @param array     $attr    Array containing the Cookie-consent block attributes.
+ * @param string    $content String containing the Cookie-consent block content.
+ * @param \WP_Block $block   The block instance.
  *
  * @return string
  */
-function load_assets( $attr, $content ) {
-	// Like core's Image lightbox, print the saved banner only where the block renders, so removing the block removes it.
-	add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
-
+function load_assets( $attr, $content, $block = null ) {
 	// We want to bust the cache even if the cookie isn't set.
 	// This is needed for when the cookie expires,
 	// and we should send fresh HTML with the cookie block in it.
 	notify_batcache_that_content_changed();
+
+	// The banner prints once, in the footer; the first block on the page supplies it.
+	if ( empty( $attr['render_from_template'] ) ) {
+		if ( $block instanceof \WP_Block && false === wp_cache_get( 'rendered', CACHE_GROUP ) ) {
+			wp_cache_set( 'rendered', $block->parsed_block, CACHE_GROUP );
+		}
+		return '';
+	}
 
 	if (
 		/**
@@ -85,11 +97,6 @@ function load_assets( $attr, $content ) {
 
 	// If the user has already accepted the cookie consent, don't show the block.
 	if ( isset( $_COOKIE[ COOKIE_NAME ] ) ) {
-		return '';
-	}
-
-	$option = get_option( 'cookie_consent_template' );
-	if ( ! empty( $option ) && empty( $attr['render_from_template'] ) ) {
 		return '';
 	}
 
@@ -135,24 +142,76 @@ function render_cookie_consent_template() {
 		return;
 	}
 
-	$template = get_option( 'cookie_consent_template' );
-
-	if ( empty( $template ) ) {
+	$parsed = wp_cache_get( 'rendered', CACHE_GROUP );
+	if ( ! $parsed ) {
+		$parsed = find_block_in_template_parts();
+	}
+	if ( ! $parsed ) {
 		return;
 	}
 
-	$parsed = parse_blocks( $template );
-	if ( ! empty( $parsed[0] ) && BLOCK_NAME === $parsed[0]['blockName'] ) {
-		$parsed[0]['attrs']['render_from_template'] = true;
+	$parsed['attrs']['render_from_template'] = true;
 
-		$custom_css_before = get_custom_css_rules();
-		// Filtered here too: values written outside REST skip sanitize_template().
-		$banner = wp_kses( render_block( $parsed[0] ), get_allowed_html() );
-		if ( '' !== $banner ) {
-			print_late_custom_css_rules( $custom_css_before );
-			echo $banner; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Filtered by wp_kses() above.
+	$custom_css_before = get_custom_css_rules();
+	$banner            = wp_kses( render_block( $parsed ), get_allowed_html() );
+	if ( '' !== $banner ) {
+		print_late_custom_css_rules( $custom_css_before );
+		echo $banner; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Filtered by wp_kses() above.
+	}
+}
+add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
+
+/**
+ * Find the Cookie Consent block in the active theme's template parts, as the Site Editor shows them.
+ *
+ * Read live, so the banner follows a reset, a theme switch or an edit made outside the Site Editor.
+ * Blocks inside patterns are not followed; those show only on pages that render them.
+ *
+ * @since $$next-version$$
+ *
+ * @return array|null The parsed block, or null when no part holds one.
+ */
+function find_block_in_template_parts() {
+	if ( ! wp_is_block_theme() && ! current_theme_supports( 'block-template-parts' ) ) {
+		return null;
+	}
+
+	// Any post write, template parts included, changes last_changed; the theme version covers theme updates.
+	$key   = implode( ':', array( 'part', get_stylesheet(), wp_get_theme()->get( 'Version' ), wp_cache_get_last_changed( 'posts' ) ) );
+	$found = wp_cache_get( $key, PARTS_CACHE_GROUP );
+	if ( false === $found ) {
+		$found = array();
+		foreach ( get_block_templates( array(), 'wp_template_part' ) as $part ) {
+			if ( has_block( BLOCK_NAME, $part->content ) ) {
+				$found = find_block( parse_blocks( $part->content ) );
+				break;
+			}
+		}
+		wp_cache_set( $key, $found, PARTS_CACHE_GROUP, HOUR_IN_SECONDS );
+	}
+
+	return $found ? $found : null;
+}
+
+/**
+ * Find the first Cookie Consent block in a block tree.
+ *
+ * @since $$next-version$$
+ *
+ * @param array[] $blocks Parsed blocks.
+ * @return array The parsed block, or an empty array.
+ */
+function find_block( $blocks ) {
+	foreach ( $blocks as $block ) {
+		if ( BLOCK_NAME === $block['blockName'] ) {
+			return $block;
+		}
+		$found = find_block( $block['innerBlocks'] );
+		if ( $found ) {
+			return $found;
 		}
 	}
+	return array();
 }
 /**
  * HTML allowed in the banner: the post allowlist plus the dialog's aria-modal.

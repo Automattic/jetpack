@@ -78,7 +78,7 @@ function CookieConsentBlockEdit( { clientId, attributes, setAttributes } ) {
 					/>
 					<p>
 						{ __(
-							'Note: The block position in the editor is not indicative of the position on the front end. The block will always be positioned at the bottom of the page. It shows only on pages that include it, so add it to a template part used by all your templates, like the Footer.',
+							'Note: The block position in the editor is not indicative of the position on the front end. The block will always be positioned at the bottom of the page.',
 							'jetpack'
 						) }
 					</p>

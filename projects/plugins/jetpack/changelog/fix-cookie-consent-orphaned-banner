@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-Cookie Consent: Show the banner only on pages that include the block, so removing the block also removes the banner. To show it on every page, place the block in a template part that all your templates use.
+Cookie Consent: Stop showing the banner once its block is removed from the site, such as after resetting a template part or switching themes.

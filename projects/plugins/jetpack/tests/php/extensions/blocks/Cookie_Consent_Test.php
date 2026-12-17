@@ -26,6 +26,8 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		wp_deregister_style( self::HANDLE );
 		wp_styles()->done = array_diff( wp_styles()->done, array( self::HANDLE ) );
 		unset( $_COOKIE[ CookieConsent\COOKIE_NAME ] );
+		wp_cache_delete( 'rendered', CookieConsent\CACHE_GROUP );
+		remove_theme_support( 'block-template-parts' );
 		if ( WP_Block_Type_Registry::get_instance()->is_registered( 'jetpack/cookie-consent' ) ) {
 			unregister_block_type( 'jetpack/cookie-consent' );
 		}
@@ -103,16 +105,54 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The saved banner is queued for the footer only on a page that renders the block.
+	 * Render a page's blocks, then its footer.
+	 *
+	 * @param string $content Page content.
+	 * @return string The footer output.
 	 */
-	public function test_queues_banner_only_where_the_block_renders() {
+	private function render_page( $content ) {
+		wp_cache_delete( 'rendered', CookieConsent\CACHE_GROUP );
+		do_blocks( $content );
+		ob_start();
+		CookieConsent\render_cookie_consent_template();
+		return ob_get_clean();
+	}
+
+	/**
+	 * Banner block markup.
+	 *
+	 * @param string $text Banner text.
+	 * @return string
+	 */
+	private static function banner( $text ) {
+		return '<!-- wp:jetpack/cookie-consent --><div class="wp-block-jetpack-cookie-consent" role="dialog"><p>' . $text . '</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->';
+	}
+
+	/**
+	 * The footer prints the page's own block, else the one in the theme's template parts, and never the saved option.
+	 */
+	public function test_prints_the_page_block_or_the_template_part_block() {
 		$this->register_block();
-		$callback = 'Automattic\Jetpack\Extensions\CookieConsent\render_cookie_consent_template';
-		$this->assertFalse( has_action( 'wp_footer', $callback ) );
+		add_theme_support( 'block-template-parts' );
+		update_option( 'cookie_consent_template', self::banner( 'Saved' ) );
+		$this->assertSame( '', $this->render_page( '' ) );
 
-		do_blocks( '<!-- wp:jetpack/cookie-consent /-->' );
+		$part = self::factory()->post->create(
+			array(
+				'post_type'    => 'wp_template_part',
+				'post_name'    => 'footer',
+				'post_content' => '<!-- wp:group --><div class="wp-block-group">' . self::banner( 'Part' ) . '</div><!-- /wp:group -->',
+			)
+		);
+		wp_set_post_terms( $part, get_stylesheet(), 'wp_theme' );
+		$this->assertStringContainsString( '<p>Part</p>', $this->render_page( '' ) );
 
-		$this->assertSame( 10, has_action( 'wp_footer', $callback ) );
+		$output = $this->render_page( self::banner( 'Page' ) . self::banner( 'Page' ) );
+		$this->assertSame( 1, substr_count( $output, 'role="dialog"' ) );
+		$this->assertStringContainsString( '<p>Page</p>', $output );
+
+		wp_delete_post( $part, true );
+		$this->assertSame( '', $this->render_page( '' ) );
 	}
 
 	/**
@@ -122,15 +162,9 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	 */
 	private function render_footer_with_custom_css() {
 		$this->register_block();
-		update_option(
-			'cookie_consent_template',
-			'<!-- wp:jetpack/cookie-consent {"style":{"css":"border-radius: 10px;"}} --><div class="wp-block-jetpack-cookie-consent" role="dialog" aria-modal="true"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->'
-		);
 		wp_styles()->done[] = self::HANDLE;
 
-		ob_start();
-		CookieConsent\render_cookie_consent_template();
-		return ob_get_clean();
+		return $this->render_page( '<!-- wp:jetpack/cookie-consent {"style":{"css":"border-radius: 10px;"}} --><div class="wp-block-jetpack-cookie-consent" role="dialog" aria-modal="true"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->' );
 	}
 
 	/**
@@ -208,7 +242,7 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * A template saved before the setting was sanitized is filtered when it renders.
+	 * Banner markup from a template is filtered when it prints.
 	 *
 	 * @dataProvider provide_templates
 	 *
@@ -216,16 +250,10 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	 * @param string[] $fragments Fragments the result must keep.
 	 */
 	#[DataProvider( 'provide_templates' )]
-	public function test_render_filters_unsanitized_template( $template, $fragments ) {
+	public function test_render_filters_banner_markup( $template, $fragments ) {
 		$this->register_block();
-		// Bypass the sanitize callback, as a value stored before it existed would.
-		remove_all_filters( 'sanitize_option_cookie_consent_template' );
-		update_option( 'cookie_consent_template', $template );
 
-		ob_start();
-		CookieConsent\render_cookie_consent_template();
-
-		$this->assert_filtered( $fragments, ob_get_clean() );
+		$this->assert_filtered( $fragments, $this->render_page( $template ) );
 	}
 
 	/**
