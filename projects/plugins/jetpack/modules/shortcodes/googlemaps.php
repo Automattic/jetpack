@@ -207,7 +207,8 @@ function jetpack_googlemaps_shortcode( $atts ) {
 			? 'sandbox="allow-popups allow-scripts allow-same-origin"'
 			: '';
 
-		$title = (string) ( $atts['title'] ?? '' );
+		// wpautop() turns line breaks typed inside the title into <br /> and <p> tags.
+		$title = trim( (string) preg_replace( '#(?:</?(?:br|p)\b[^>]*>|\s)+#i', ' ', (string) ( $atts['title'] ?? '' ) ) );
 		// Decoded first, so a title of only &nbsp; still gets the default.
 		$title = preg_match( '/[^\s\x{00A0}]/u', html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ? $title : __( 'Google Maps', 'jetpack' );
 
