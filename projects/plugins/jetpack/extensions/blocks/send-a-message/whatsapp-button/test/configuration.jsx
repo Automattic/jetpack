@@ -55,6 +55,20 @@ describe( 'Inspector settings', () => {
 		expect( setAttributes ).toHaveBeenCalledWith( { phoneNumber: '123456' } );
 	} );
 
+	test( 'warns when the phone number starts with 0', () => {
+		const attributes = { ...defaultAttributes, countryCode: '44GB', phoneNumber: '07700 900123' };
+		render( <WhatsAppButtonConfiguration { ...defaultProps } attributes={ attributes } /> );
+
+		expect( screen.getByText( /Remove the leading 0/ ) ).toBeInTheDocument();
+	} );
+
+	test( 'does not warn when the phone number has no leading 0', () => {
+		const attributes = { ...defaultAttributes, countryCode: '44GB', phoneNumber: '7700 900123' };
+		render( <WhatsAppButtonConfiguration { ...defaultProps } attributes={ attributes } /> );
+
+		expect( screen.queryByText( /Remove the leading 0/ ) ).not.toBeInTheDocument();
+	} );
+
 	test( 'displays default first message box', () => {
 		render( <WhatsAppButtonConfiguration { ...defaultProps } /> );
 

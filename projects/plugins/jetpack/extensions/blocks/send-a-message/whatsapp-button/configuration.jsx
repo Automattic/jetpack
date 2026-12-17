@@ -39,6 +39,12 @@ export default function WhatsAppButtonConfiguration( { attributes, setAttributes
 		return phoneNumberRegEx.test( countryCode.replace( /\D/g, '' ) + newPhoneNumber );
 	};
 
+	// A national number typed with its trunk prefix (such as 07700 900123) makes a wrong chat link,
+	// because the link is the country code followed by the digits as typed.
+	const hasLeadingZero = String( phoneNumber ?? '' )
+		.replace( /\D/g, '' )
+		.startsWith( '0' );
+
 	const setBackgroundColor = color => {
 		setAttributes( { backgroundColor: color } );
 
@@ -114,6 +120,14 @@ export default function WhatsAppButtonConfiguration( { attributes, setAttributes
 				{ ! isValidPhoneNumber && (
 					<HelpMessage isError className="jetpack-whatsapp-error">
 						{ __( 'Please enter a valid phone number.', 'jetpack' ) }
+					</HelpMessage>
+				) }
+				{ isValidPhoneNumber && hasLeadingZero && (
+					<HelpMessage className="jetpack-whatsapp-leading-zero">
+						{ __(
+							'Remove the leading 0 from the number. The country code is already added in front of it.',
+							'jetpack'
+						) }
 					</HelpMessage>
 				) }
 			</BaseControl>
