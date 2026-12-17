@@ -77,53 +77,48 @@ describe( 'Subscribe block view styles', () => {
 
 	it.each( [
 		{
-			label: 'user-placed blocks',
+			label: 'inline user-placed blocks',
 			wrapperClasses: [],
+			expectedDisplay: 'flex',
 			expectedJustifyContent: 'flex-start',
 			expectedSubmitTextAlign: 'start',
 		},
 		{
-			label: 'post-end blocks',
+			label: 'inline post-end blocks',
 			wrapperClasses: [ 'wp-block-jetpack-subscriptions__post-end' ],
+			expectedDisplay: 'flex',
 			expectedJustifyContent: 'center',
 			expectedSubmitTextAlign: 'center',
 		},
-	] )(
-		'aligns the subscribed link in inline layout for $label',
-		( { wrapperClasses, expectedJustifyContent, expectedSubmitTextAlign } ) => {
-			const { submit, control } = mountSubscribeSubmit( wrapperClasses, true );
-			const submitStyle = window.getComputedStyle( submit );
-			const linkStyle = window.getComputedStyle( control );
-
-			expect( submitStyle.display ).toBe( 'flex' );
-			expect( submitStyle.justifyContent ).toBe( expectedJustifyContent );
-			expect( submitStyle.textAlign ).toBe( expectedSubmitTextAlign );
-			expect( linkStyle.textAlign ).toBe( 'center' );
-		}
-	);
-
-	it.each( [
 		{
-			label: 'user-placed blocks',
+			label: 'newline user-placed blocks',
 			wrapperClasses: [ 'wp-block-jetpack-subscriptions__use-newline' ],
+			expectedDisplay: 'block',
+			expectedJustifyContent: undefined,
 			expectedSubmitTextAlign: 'start',
 		},
 		{
-			label: 'post-end blocks',
+			label: 'newline post-end blocks',
 			wrapperClasses: [
 				'wp-block-jetpack-subscriptions__use-newline',
 				'wp-block-jetpack-subscriptions__post-end',
 			],
+			expectedDisplay: 'block',
+			expectedJustifyContent: undefined,
 			expectedSubmitTextAlign: 'center',
 		},
 	] )(
-		'aligns the subscribed link in newline layout for $label',
-		( { wrapperClasses, expectedSubmitTextAlign } ) => {
+		'aligns the subscribed link for $label',
+		( { wrapperClasses, expectedDisplay, expectedJustifyContent, expectedSubmitTextAlign } ) => {
 			const { submit, control } = mountSubscribeSubmit( wrapperClasses, true );
 			const submitStyle = window.getComputedStyle( submit );
 			const linkStyle = window.getComputedStyle( control );
 
-			expect( submitStyle.display ).toBe( 'block' );
+			expect( submitStyle.display ).toBe( expectedDisplay );
+			if ( expectedJustifyContent !== undefined ) {
+				// eslint-disable-next-line jest/no-conditional-expect -- justify-content only applies to flex layouts.
+				expect( submitStyle.justifyContent ).toBe( expectedJustifyContent );
+			}
 			expect( submitStyle.textAlign ).toBe( expectedSubmitTextAlign );
 			expect( linkStyle.textAlign ).toBe( 'center' );
 		}
