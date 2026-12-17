@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Validate the hosted button ID before rendering a legacy button.

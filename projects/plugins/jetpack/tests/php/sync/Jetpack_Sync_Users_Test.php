@@ -2,6 +2,7 @@
 
 use Automattic\Jetpack\Connection\Manager as Jetpack_Connection;
 use Automattic\Jetpack\Connection\Protected_Owner;
+use Automattic\Jetpack\Connection\Rest_Authentication;
 use Automattic\Jetpack\Connection\Utils;
 use Automattic\Jetpack\Connection\XMLRPC_Async_Call;
 use Automattic\Jetpack\Constants;
@@ -464,6 +465,71 @@ class Jetpack_Sync_Users_Test extends Jetpack_Sync_TestBase {
 		$this->sender->do_sync();
 
 		$this->assertNull( $this->server_replica_storage->get_user( $other_blog_user_id ) );
+	}
+
+	public function test_get_object_by_id_skips_users_of_other_sites() {
+		global $wpdb;
+
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Run it in multi site mode' );
+		}
+
+		$original_blog_id = get_current_blog_id();
+
+		$suppress      = $wpdb->suppress_errors();
+		$other_blog_id = wpmu_create_blog( 'foo.com', '', 'My Blog', $this->user_id );
+		$wpdb->suppress_errors( $suppress );
+
+		$other_site_user_id = self::factory()->user->create();
+		add_user_to_blog( $other_blog_id, $other_site_user_id, 'administrator' );
+		remove_user_from_blog( $other_site_user_id, $original_blog_id );
+
+		$user_sync_module = Modules::get_module( 'users' );
+
+		$this->assertFalse( $user_sync_module->get_object_by_id( 'user', $other_site_user_id ) );
+		$this->assertSame( array(), $user_sync_module->get_objects_by_id( 'user', array( $other_site_user_id ) ) );
+		$this->assertNotFalse( $user_sync_module->get_object_by_id( 'user', $this->user_id ) );
+	}
+
+	public function test_get_object_by_id_returns_users_of_other_sites_to_wpcom() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Run it in multi site mode' );
+		}
+
+		$other_site_user_id = self::factory()->user->create();
+		remove_user_from_blog( $other_site_user_id, get_current_blog_id() );
+
+		$this->set_rest_authentication( true, 'blog' );
+		try {
+			$user = Modules::get_module( 'users' )->get_object_by_id( 'user', $other_site_user_id );
+		} finally {
+			$this->set_rest_authentication( null, null );
+		}
+
+		$this->assertInstanceOf( WP_User::class, $user );
+		$this->assertSame( $other_site_user_id, $user->ID );
+	}
+
+	/**
+	 * Set how the current request was signed.
+	 *
+	 * @param bool|null   $status Whether the signature was valid.
+	 * @param string|null $type   Token type.
+	 */
+	private function set_rest_authentication( $status, $type ) {
+		$instance   = Rest_Authentication::init();
+		$reflection = new ReflectionClass( $instance );
+		foreach ( array(
+			'rest_authentication_status' => $status,
+			'rest_authentication_type'   => $type,
+		) as $name => $value ) {
+			$property = $reflection->getProperty( $name );
+			// @todo Remove this call once we no longer need to support PHP <8.1.
+			if ( PHP_VERSION_ID < 80100 ) {
+				$property->setAccessible( true );
+			}
+			$property->setValue( $instance, $value );
+		}
 	}
 
 	public function test_syncs_users_added_to_multisite() {
