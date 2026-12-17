@@ -789,7 +789,7 @@ class Users extends Module {
 	/**
 	 * SQL condition on usermeta matching the users that full sync and checksums cover: those with a role that has a user level.
 	 *
-	 * @since $$next-version$$
+	 * @since 5.9.2
 	 *
 	 * @param string $alias Optional usermeta table alias: letters, digits and underscores.
 	 * @return string SQL condition.
@@ -833,7 +833,7 @@ class Users extends Module {
 	/**
 	 * Load users by ID, in the given order, each once, skipping IDs with no user.
 	 *
-	 * @since $$next-version$$
+	 * @since 5.9.2
 	 *
 	 * @param int[] $user_ids User IDs.
 	 * @return \WP_User[] Users.
