@@ -386,18 +386,23 @@ class Subscriber_Stats_Controller extends WP_REST_Controller {
 			}
 
 			$summary_by_id[ (int) $summary_post['id'] ] = $summary_post;
-			$email_totals['sends']                     += is_numeric( $summary_post['total_sends'] ?? null ) ? (int) $summary_post['total_sends'] : 0;
-			$email_totals['uniqueOpens']               += is_numeric( $summary_post['unique_opens'] ?? null ) ? (int) $summary_post['unique_opens'] : 0;
-			$email_totals['uniqueClicks']              += is_numeric( $summary_post['unique_clicks'] ?? null ) ? (int) $summary_post['unique_clicks'] : 0;
+			if ( ! empty( $summary_post['tracking_disabled'] ) ) {
+				continue;
+			}
+
+			$email_totals['sends']        += is_numeric( $summary_post['total_sends'] ?? null ) ? (int) $summary_post['total_sends'] : 0;
+			$email_totals['uniqueOpens']  += is_numeric( $summary_post['unique_opens'] ?? null ) ? (int) $summary_post['unique_opens'] : 0;
+			$email_totals['uniqueClicks'] += is_numeric( $summary_post['unique_clicks'] ?? null ) ? (int) $summary_post['unique_clicks'] : 0;
 		}
 
 		$posts = array();
 		foreach ( $query->posts as $post ) {
-			$metrics     = $summary_by_id[ $post->ID ] ?? null;
-			$title       = get_the_title( $post );
-			$image       = get_the_post_thumbnail_url( $post, 'thumbnail' );
-			$total_sends = is_array( $metrics ) && is_numeric( $metrics['total_sends'] ?? null ) ? (int) $metrics['total_sends'] : null;
-			$recipients  = $total_sends ? $total_sends : null;
+			$metrics           = $summary_by_id[ $post->ID ] ?? null;
+			$title             = get_the_title( $post );
+			$image             = get_the_post_thumbnail_url( $post, 'thumbnail' );
+			$total_sends       = is_array( $metrics ) && is_numeric( $metrics['total_sends'] ?? null ) ? (int) $metrics['total_sends'] : null;
+			$recipients        = $total_sends ? $total_sends : null;
+			$tracking_disabled = is_array( $metrics ) && ! empty( $metrics['tracking_disabled'] );
 
 			$posts[] = array(
 				'id'               => (int) $post->ID,
@@ -407,8 +412,9 @@ class Subscriber_Stats_Controller extends WP_REST_Controller {
 				'url'              => get_permalink( $post ),
 				'image'            => false !== $image ? $image : null,
 				'recipients'       => $recipients,
-				'openRatePercent'  => $recipients && is_array( $metrics ) && is_numeric( $metrics['opens_rate'] ?? null ) ? (float) $metrics['opens_rate'] : null,
-				'clickRatePercent' => $recipients && is_array( $metrics ) && is_numeric( $metrics['clicks_rate'] ?? null ) ? (float) $metrics['clicks_rate'] : null,
+				'openRatePercent'  => ! $tracking_disabled && $recipients && is_array( $metrics ) && is_numeric( $metrics['opens_rate'] ?? null ) ? (float) $metrics['opens_rate'] : null,
+				'clickRatePercent' => ! $tracking_disabled && $recipients && is_array( $metrics ) && is_numeric( $metrics['clicks_rate'] ?? null ) ? (float) $metrics['clicks_rate'] : null,
+				'trackingDisabled' => $tracking_disabled,
 			);
 		}
 

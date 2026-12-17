@@ -17,6 +17,7 @@ export type RecentPost = {
 	recipients: number | null;
 	openRatePercent: number | null;
 	clickRatePercent: number | null;
+	trackingDisabled?: boolean;
 };
 
 type Props = {
@@ -195,10 +196,14 @@ function getRecentPostsContent( {
 								{ formatMetric( post.recipients ) }
 							</td>
 							<td className="jetpack-newsletter-recent-posts__metric">
-								{ formatRate( post.openRatePercent ) }
+								{ post.trackingDisabled
+									? __( 'Tracking off', 'jetpack-newsletter' )
+									: formatRate( post.openRatePercent ) }
 							</td>
 							<td className="jetpack-newsletter-recent-posts__metric">
-								{ formatRate( post.clickRatePercent ) }
+								{ post.trackingDisabled
+									? __( 'Tracking off', 'jetpack-newsletter' )
+									: formatRate( post.clickRatePercent ) }
 							</td>
 						</tr>
 					) ) }
