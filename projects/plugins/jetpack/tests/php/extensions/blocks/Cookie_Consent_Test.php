@@ -152,8 +152,8 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	 *
 	 * @dataProvider provide_placements
 	 *
-	 * @param string $post_type     Post type holding the block.
-	 * @param bool   $referenced_by Whether a template part references it, as a synced pattern needs.
+	 * @param string      $post_type     Post type holding the block.
+	 * @param string|null $referenced_by Post type that references it, as a synced pattern needs.
 	 */
 	#[DataProvider( 'provide_placements' )]
 	public function test_prints_banner_while_the_block_is_placed( $post_type, $referenced_by ) {
@@ -167,7 +167,7 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		);
 		$part      = $referenced_by ? self::factory()->post->create(
 			array(
-				'post_type'    => 'wp_template_part',
+				'post_type'    => $referenced_by,
 				'post_content' => '<!-- wp:block {"ref":' . $placement . '} /-->',
 			)
 		) : $placement;
@@ -195,9 +195,10 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	 */
 	public static function provide_placements() {
 		return array(
-			'template part'                => array( 'wp_template_part', false ),
-			'page'                         => array( 'page', false ),
-			'synced pattern in a template' => array( 'wp_block', true ),
+			'template part'                => array( 'wp_template_part', null ),
+			'page'                         => array( 'page', null ),
+			'synced pattern in a template' => array( 'wp_block', 'wp_template_part' ),
+			'synced pattern in a page'     => array( 'wp_block', 'page' ),
 		);
 	}
 

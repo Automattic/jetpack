@@ -191,24 +191,33 @@ function is_block_placed() {
 function find_block_placement() {
 	foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
 		foreach ( get_block_templates( array(), $type ) as $template ) {
-			if ( blocks_hold_block( resolve_pattern_blocks( parse_blocks( (string) $template->content ) ) ) ) {
+			if ( blocks_hold_block( parse_blocks( (string) $template->content ) ) ) {
 				return true;
 			}
 		}
 	}
 
+	// Walks every published page that holds the block or a synced pattern; look up the holding patterns first if that grows slow.
 	global $wpdb;
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached by is_block_placed().
-	return (bool) $wpdb->get_var(
+	$pages = $wpdb->get_col(
 		$wpdb->prepare(
-			"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status = 'publish' AND post_content LIKE %s LIMIT 1",
-			'%' . $wpdb->esc_like( '<!-- wp:' . BLOCK_NAME ) . '%'
+			"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status = 'publish' AND ( post_content LIKE %s OR post_content LIKE %s )",
+			'%' . $wpdb->esc_like( '<!-- wp:' . BLOCK_NAME ) . '%',
+			'%' . $wpdb->esc_like( '<!-- wp:block ' ) . '%'
 		)
 	);
+	foreach ( $pages as $page_id ) {
+		$page = get_post( (int) $page_id );
+		if ( $page && blocks_hold_block( parse_blocks( $page->post_content ) ) ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /**
- * Whether parsed blocks hold the block, following synced pattern references.
+ * Whether parsed blocks hold the block, following synced and registered pattern references.
  *
  * Only referenced patterns count, so a copy left in the pattern library doesn't keep an orphaned banner alive.
  *
@@ -219,7 +228,7 @@ function find_block_placement() {
  * @return bool
  */
 function blocks_hold_block( $blocks, &$seen = array() ) {
-	foreach ( $blocks as $block ) {
+	foreach ( resolve_pattern_blocks( $blocks ) as $block ) {
 		if ( BLOCK_NAME === $block['blockName'] ) {
 			return true;
 		}
