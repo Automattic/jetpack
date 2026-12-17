@@ -2,7 +2,8 @@
  * External dependencies
  */
 import { formatMetricValue } from '@jetpack-premium-analytics/formatters';
-import { _x } from '@wordpress/i18n';
+import { __, _x } from '@wordpress/i18n';
+import type { MetricMessage } from '../types';
 import type { StatsEmailSummaryItem } from '@jetpack-premium-analytics/data';
 
 export type EmailRateSignals = {
@@ -46,6 +47,40 @@ export function getKnownEmailRate( rate: number, signals: EmailRateSignals ): nu
 }
 
 /**
+ * Short display label for email stats when open and click tracking was turned off.
+ *
+ * @return Localized "Tracking off" label.
+ */
+export function getEmailTrackingOffLabel(): string {
+	return _x(
+		'Tracking off',
+		'Email tracking disabled status in stats',
+		'jetpack-premium-analytics-pkg'
+	);
+}
+
+/**
+ * Full-sentence explanation for tooltips and screen readers when tracking was turned off.
+ *
+ * @return Localized tracking-off description.
+ */
+export function getEmailTrackingOffDescription(): string {
+	return __( 'Tracking was turned off for this email.', 'jetpack-premium-analytics-pkg' );
+}
+
+/**
+ * Tile message pair for email rate tiles when open and click tracking was turned off.
+ *
+ * @return Title and description for `MetricTileGrid`.
+ */
+export function getEmailTrackingOffMessage(): MetricMessage {
+	return {
+		title: getEmailTrackingOffLabel(),
+		description: getEmailTrackingOffDescription(),
+	};
+}
+
+/**
  * Format an email summary rate, which the endpoint reports as a 0–100 percentage.
  *
  * @param rate    - The 0–100 rate.
@@ -54,11 +89,7 @@ export function getKnownEmailRate( rate: number, signals: EmailRateSignals ): nu
  */
 export function formatEmailRate( rate: number, signals: EmailRateSignals ): string {
 	if ( signals.trackingDisabled ) {
-		return _x(
-			'Tracking off',
-			'Email tracking disabled status in stats',
-			'jetpack-premium-analytics-pkg'
-		);
+		return getEmailTrackingOffLabel();
 	}
 
 	if ( ! isEmailRateKnown( signals ) ) {

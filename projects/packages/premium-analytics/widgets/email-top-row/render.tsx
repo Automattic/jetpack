@@ -13,6 +13,7 @@ import {
 	MetricTileGridSkeleton,
 	WidgetRoot,
 	WidgetState,
+	getEmailTrackingOffMessage,
 	isEmailRateKnown,
 	useWidgetRootContext,
 	type DataFormat,
@@ -20,7 +21,7 @@ import {
 	type ReportParamsFieldAttributes,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { useCallback, useMemo } from '@wordpress/element';
-import { __, _x } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { link, people, percent, seen, send } from '@wordpress/icons';
 import { Icon, Stack } from '@jetpack-premium-analytics/externals';
 /**
@@ -206,14 +207,7 @@ export function toEmailTopRowMetrics(
 	metric: EmailMetric
 ): EmailTopRowMetric[] {
 	const trackingDisabled = Boolean( summary.tracking_disabled );
-	const trackingOffMessage: MetricMessage = {
-		title: _x(
-			'Tracking off',
-			'Email tracking disabled status in stats',
-			'jetpack-premium-analytics-pkg'
-		),
-		description: __( 'Tracking was turned off for this email.', 'jetpack-premium-analytics-pkg' ),
-	};
+	const trackingOffMessage = getEmailTrackingOffMessage();
 
 	return EMAIL_METRICS.filter(
 		spec =>
