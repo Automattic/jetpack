@@ -166,32 +166,49 @@ add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
  * @param \WP_Post|string|null $post Post that held the block, or the old theme name on a theme switch.
  */
 function sync_saved_banner( $post = null ) {
-	// The next regular save catches up, so skip the scan during imports.
 	if ( defined( 'WP_IMPORTING' ) && WP_IMPORTING ) {
+		return;
+	}
+	$is_switch = 'after_switch_theme' === current_action();
+	// Classic themes have no Site Editor to add the block back, so keep their banner as before.
+	if ( $is_switch && ! wp_is_block_theme() ) {
 		return;
 	}
 
 	if ( get_option( 'cookie_consent_template' ) ) {
 		if ( ! find_template_block() && ! post_holds_block() ) {
 			delete_option( 'cookie_consent_template' );
-			update_option( 'cookie_consent_template_removed', 1, false );
+			if ( $is_switch ) {
+				// Core keeps the outgoing stylesheet here until this hook has run.
+				update_option( 'cookie_consent_template_removed', get_option( 'theme_switched' ), false );
+			}
 			record_sync_event( 'deleted', $post );
 		}
 		return;
 	}
 
-	// Only undo this cleanup: a block placed in one template, with no saved banner, stays local to that template.
-	if ( 'after_switch_theme' !== current_action() || ! get_option( 'cookie_consent_template_removed' ) ) {
+	// Only undo this cleanup, on returning to the theme that lost the banner: other template blocks stay local.
+	if ( ! $is_switch || get_stylesheet() !== get_option( 'cookie_consent_template_removed' ) ) {
 		return;
 	}
 	$block = find_template_block();
 	if ( $block ) {
 		update_option( 'cookie_consent_template', serialize_block( $block ) );
-		delete_option( 'cookie_consent_template_removed' );
 		record_sync_event( 'restored', $post );
 	}
 }
 add_action( 'after_switch_theme', __NAMESPACE__ . '\sync_saved_banner' );
+
+/**
+ * Forget a pending restore once the banner is written, by the Site Editor or by the restore itself.
+ *
+ * @since $$next-version$$
+ */
+function forget_removed_banner() {
+	delete_option( 'cookie_consent_template_removed' );
+}
+add_action( 'add_option_cookie_consent_template', __NAMESPACE__ . '\forget_removed_banner' );
+add_action( 'update_option_cookie_consent_template', __NAMESPACE__ . '\forget_removed_banner' );
 
 /**
  * Re-check the saved banner when a post of any type that held the block is updated, trashed or deleted.
@@ -205,7 +222,17 @@ add_action( 'after_switch_theme', __NAMESPACE__ . '\sync_saved_banner' );
  * @param \WP_Post|null $post_before Post before the update.
  */
 function sync_after_post_change( $post_id, $post, $post_before = null ) {
-	if ( has_block( BLOCK_NAME, ( $post_before ?? $post )->post_content ) ) {
+	// Revisions never count as a copy, so writing one can't remove the last.
+	if ( 'revision' === $post->post_type ) {
+		return;
+	}
+	$old  = ( $post_before ?? $post )->post_content;
+	$held = has_block( BLOCK_NAME, $old );
+	// Templates can hold the block through a registered pattern, which the scan also counts.
+	if ( ! $held && in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) ) {
+		$held = (bool) find_block( resolve_pattern_blocks( parse_blocks( $old ) ) );
+	}
+	if ( $held ) {
 		sync_saved_banner( $post );
 	}
 }
@@ -282,8 +309,8 @@ function find_block( $blocks ) {
  */
 function record_sync_event( $action, $post ) {
 	$is_cli = defined( 'WP_CLI' ) && WP_CLI;
-	// Core runs a theme switch's hooks on the next page load, which can be a visitor's; never attribute it to them.
-	if ( ! $is_cli && ! is_user_logged_in() ) {
+	// Core runs a theme switch's hooks on the next page load, which can be anyone's; never attribute it to them.
+	if ( ! $is_cli && ( ! is_user_logged_in() || ( 'after_switch_theme' === current_action() && ! current_user_can( 'switch_themes' ) ) ) ) {
 		return;
 	}
 	if ( $is_cli ) {

@@ -135,9 +135,11 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Switching back to a theme whose part holds the block restores only a banner this cleanup deleted.
+	 * Switching back restores only a banner this cleanup deleted from this theme and nothing has written since.
 	 */
 	public function test_restores_banner_when_the_block_returns() {
+		register_theme_directory( DIR_TESTDATA . '/themedir1' );
+		switch_theme( 'block-theme' );
 		$part = self::factory()->post->create(
 			array(
 				'post_type'    => 'wp_template_part',
@@ -147,11 +149,16 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		wp_set_post_terms( $part, get_stylesheet(), 'wp_theme' );
 		delete_option( 'cookie_consent_template' );
 
-		wp_update_post( array( 'ID' => $part ) );
+		update_option( 'cookie_consent_template_removed', 'another-theme' );
 		do_action( 'after_switch_theme', 'old-theme', wp_get_theme() );
-		$this->assertFalse( get_option( 'cookie_consent_template' ), 'A template-local block must not become site-wide.' );
+		$this->assertFalse( get_option( 'cookie_consent_template' ), 'Another theme lost the banner.' );
 
-		update_option( 'cookie_consent_template_removed', 1 );
+		update_option( 'cookie_consent_template_removed', get_stylesheet() );
+		update_option( 'cookie_consent_template', '' );
+		do_action( 'after_switch_theme', 'old-theme', wp_get_theme() );
+		$this->assertSame( '', get_option( 'cookie_consent_template' ), 'The Site Editor cleared the banner since.' );
+
+		update_option( 'cookie_consent_template_removed', get_stylesheet() );
 		do_action( 'after_switch_theme', 'old-theme', wp_get_theme() );
 		$blocks = parse_blocks( get_option( 'cookie_consent_template' ) );
 		$this->assertSame( 30, $blocks[0]['attrs']['consentExpiryDays'] );
