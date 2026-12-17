@@ -205,18 +205,71 @@ class Proposals_REST_Controller_Test extends Proposals_TestCase {
 
 		$this->assertSame( 400, $stale->get_status() );
 		$this->assertSame( 'proposal_stale', $stale->as_error()->get_error_code() );
-		$this->assertNotEmpty( $stale->as_error()->get_error_data()['conflicts'] );
-		$this->assertSame( 404, $this->request( 'GET', '/' . ( $proposal['id'] + 1000 ) )->get_status() );
+		$this->assertSame(
+			array(
+				array(
+					'item'    => 'i1',
+					'post_id' => $page_id,
+					'reason'  => 'The post was edited.',
+				),
+			),
+			$stale->as_error()->get_error_data()['conflicts']
+		);
+	}
+
+	/**
+	 * @dataProvider hidden_proposals
+	 *
+	 * @param bool $exists Whether the proposal exists, for a user who cannot manage or review it.
+	 */
+	#[DataProvider( 'hidden_proposals' )]
+	public function test_a_proposal_the_user_cannot_see_is_not_found( bool $exists ): void {
+		$proposal = $this->create_proposal(
+			array(
+				array(
+					'post_id' => $this->create_post(),
+					'title'   => 'Plans',
+				),
+			)
+		);
+		$id       = $exists ? $proposal['id'] : $proposal['id'] + 1000;
+		wp_set_current_user( $this->user( 'author' ) );
+
+		$response = $this->request( 'GET', "/$id" );
+
+		$this->assertSame( 404, $response->get_status() );
+		$this->assertSame( 'proposal_not_found', $response->as_error()->get_error_code() );
+	}
+
+	/**
+	 * An author did not write the proposal and cannot edit the page it changes.
+	 *
+	 * @return array<string, array{bool}>
+	 */
+	public static function hidden_proposals(): array {
+		return array(
+			'an unknown ID'            => array( false ),
+			'another user\'s proposal' => array( true ),
+		);
 	}
 
 	public function test_every_route_takes_only_methods_jetpack_signs(): void {
+		$methods = array();
 		foreach ( rest_get_server()->get_routes( 'wpcom/v2' ) as $route => $handlers ) {
-			if ( ! str_starts_with( $route, '/wpcom/v2/proposals' ) ) {
-				continue;
-			}
-			foreach ( $handlers as $handler ) {
-				$this->assertSame( array(), array_diff( array_keys( $handler['methods'] ), array( 'GET', 'POST' ) ), $route );
+			if ( str_starts_with( $route, '/wpcom/v2/proposals' ) ) {
+				$methods[ $route ] = array_merge( ...array_map( fn( $handler ) => array_keys( $handler['methods'] ), $handlers ) );
 			}
 		}
+
+		$this->assertSame(
+			array(
+				'/wpcom/v2/proposals'                      => array( 'GET', 'POST' ),
+				'/wpcom/v2/proposals/(?P<id>\\d+)'         => array( 'GET', 'POST' ),
+				'/wpcom/v2/proposals/(?P<id>\\d+)/discard' => array( 'POST' ),
+				'/wpcom/v2/proposals/(?P<id>\\d+)/apply'   => array( 'POST' ),
+				'/wpcom/v2/proposals/(?P<id>\\d+)/reject'  => array( 'POST' ),
+			),
+			$methods
+		);
 	}
 }
