@@ -20,15 +20,6 @@ use Jetpack_Options;
 final class Likes_Options {
 
 	/**
-	 * Older keyword values of `sharing-options['global']['show']`, as lists.
-	 */
-	private const LEGACY_SHOW = array(
-		'posts'       => array( 'post', 'page' ),
-		'index'       => array( 'index' ),
-		'posts-index' => array( 'post', 'page', 'index' ),
-	);
-
-	/**
 	 * Whether Likes are on for every post.
 	 */
 	public static function likes_enabled_sitewide(): bool {
@@ -50,14 +41,22 @@ final class Likes_Options {
 	}
 
 	/**
-	 * Whether the Likes display settings show the legacy button on a single post of this type, as `Jetpack_Likes_Settings` decides.
+	 * Whether the Likes display settings show the legacy button where the post shows alone, as `Jetpack_Likes_Settings` decides.
 	 *
 	 * @since $$next-version$$
 	 *
-	 * @param string $post_type Post type.
+	 * @param \WP_Post $post The post.
 	 */
-	public static function likes_shown_on_single( string $post_type ): bool {
-		$shown = in_array( $post_type, self::likes_shown_where(), true );
+	public static function likes_shown_on_post( \WP_Post $post ): bool {
+		$where     = self::likes_shown_where();
+		$post_type = $post->post_type;
+		$shown     = in_array( $post_type, $where, true );
+
+		// A static front page counts as an index page, not a single page.
+		if ( 'page' === $post_type && 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === $post->ID ) {
+			/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
+			return (bool) apply_filters( 'wpl_is_index_disabled', in_array( 'index', $where, true ) );
+		}
 
 		if ( 'page' === $post_type ) {
 			/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
@@ -92,8 +91,14 @@ final class Likes_Options {
 
 			/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
 			$show = apply_filters( 'jetpack_likes_default_post_types', array_merge( array( 'post', 'page' ), array_values( $commentable ) ) );
-		} elseif ( is_string( $show ) && isset( self::LEGACY_SHOW[ $show ] ) ) {
-			$show = self::LEGACY_SHOW[ $show ];
+		} elseif ( is_scalar( $show ) ) {
+			// Loose, like the plugin's `switch`, so a malformed `true` still means posts and pages.
+			foreach ( Placement_Section::LEGACY_SHOW as $keyword => $post_types ) {
+				if ( $keyword == $show ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- Matches the plugin's switch.
+					$show = $post_types;
+					break;
+				}
+			}
 		}
 
 		$setting = array(

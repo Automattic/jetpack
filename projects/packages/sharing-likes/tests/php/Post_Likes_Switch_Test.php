@@ -29,6 +29,11 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 	use Section_Environment;
 
 	/**
+	 * Option value standing in for the test post's ID.
+	 */
+	private const THIS_POST = 'this post';
+
+	/**
 	 * Start every case from a published post and the extra post types.
 	 */
 	public function set_up() {
@@ -45,7 +50,7 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 		$this->tear_down_site();
 		Constants::clear_constants();
 
-		foreach ( array( 'disabled_likes', 'disabled_reblogs', 'sharing-options', Template_Placements::OPTIONS[ Template_Placements::FEATURE_LIKES ] ) as $option ) {
+		foreach ( array( 'disabled_likes', 'disabled_reblogs', 'sharing-options', 'show_on_front', 'page_on_front', Template_Placements::OPTIONS[ Template_Placements::FEATURE_LIKES ] ) as $option ) {
 			delete_option( $option );
 		}
 
@@ -226,6 +231,9 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 		);
 		$like_block        = array( 'post_content' => '<!-- wp:jetpack/like /-->' );
 		$before_2019       = array( 'post_modified_gmt' => '2019-02-22 00:40:42' );
+		$shown_on          = static function ( $show ): array {
+			return array( 'sharing-options' => array( 'global' => array( 'show' => $show ) ) );
+		};
 
 		return array(
 			'legacy Likes on'                          => array( null, array(), array(), true ),
@@ -238,7 +246,18 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 			// Before the rule changed, the switch inverted the sitewide setting; only Simple kept that.
 			'switched on, last edited before 2019'     => array( '1', array(), $before_2019, false ),
 			'Jetpack, switched on, edited before 2019' => array( '1', array(), $before_2019, true, false ),
-			'post type left out of the Likes display'  => array( null, array( 'sharing-options' => array( 'global' => array( 'show' => array( 'page' ) ) ) ), array(), false ),
+			'post type left out of the Likes display'  => array( null, $shown_on( array( 'page' ) ), array(), false ),
+			// The plugin maps the stored keyword with a loose `switch`.
+			'malformed `true` display setting'         => array( null, $shown_on( true ), array(), true ),
+			'static front page, archives left out'     => array(
+				null,
+				$shown_on( array( 'page' ) ) + array(
+					'show_on_front' => 'page',
+					'page_on_front' => self::THIS_POST,
+				),
+				array( 'post_type' => 'page' ),
+				false,
+			),
 		);
 	}
 
@@ -259,7 +278,7 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 		Constants::set_constant( 'IS_WPCOM', $simple );
 		Template_Placements::update( Template_Placements::FEATURE_LIKES, array( Template_Placements::AFTER_CONTENT ) );
 		foreach ( $options as $name => $value ) {
-			update_option( $name, $value );
+			update_option( $name, self::THIS_POST === $value ? $this->post_id : $value );
 		}
 		if ( null !== $switched ) {
 			update_post_meta( $this->post_id, 'switch_like_status', $switched );

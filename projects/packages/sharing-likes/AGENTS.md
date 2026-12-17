@@ -109,8 +109,14 @@ files still define are deprecated wrappers around these classes.
 `Post_Likes_Switch::post_shows_like_button()` says whether a visitor to a post
 sees a Like button at all, legacy or block, which WordPress.com's post API and
 Reader read. Its legacy half copies `Jetpack_Likes_Settings::is_post_likeable()`
-and the post-type part of its display settings (`Likes_Options::likes_shown_on_single()`),
-which this package cannot call, so change them together. Its hooked-block
+and the placement part of `is_likes_module_enabled()` for the page that shows
+the post alone (`Likes_Options::likes_shown_on_post()`, where a static front page
+follows the `index` setting), which this package cannot call, so change them
+together. It leaves out that method's publish check, since callers ask about
+published posts, and its `sharing_show` and `wpl_is_likes_visible` filters,
+which read the front-end request. The answer is exact on Simple. On Jetpack and
+Atomic, wpcom has no synced Likes module state to read, and every filter it
+applies comes from the request that calls it, not from the site. Its hooked-block
 half asks `Hooked_Blocks::adds_block_to_post()`, which applies the hook's own
 gates but reads no template, so a template saved in the Site Editor can make it
 wrong. It runs on Reader requests across many blogs, so it reads the sitewide
@@ -392,9 +398,13 @@ posts and pages, `Jetpack_Likes_Settings::get_options()` adds public commentable
 CPTs behind `jetpack_likes_default_post_types`. Read it raw and the checkboxes
 render unchecked on a site where the buttons are live — and since the next save
 posts those checkboxes back, a save the owner thinks is a no-op turns the feature
-off. `Placement_Section::selected_post_types()` is the one way in; it also maps
-the older scalar form (`posts`, `index`, `posts-index`), which is still live
-data rather than history.
+off. There are two ways in, and both map the older scalar form (`posts`,
+`index`, `posts-index`, in `Placement_Section::LEGACY_SHOW`), which is still live
+data rather than history. The settings screen reads
+`Placement_Section::selected_post_types()`. `Likes_Options::likes_shown_on_post()`
+copies `Jetpack_Likes_Settings::get_options()` exactly, filters and loose keyword
+matching included, because `post_shows_like_button()` has to agree with what the
+legacy button does on the site; don't use it for the screen.
 
 ## Testing
 
