@@ -102,11 +102,12 @@ describe( 'RecentPosts', () => {
 		);
 	} );
 
-	it( 'renders Tracking off for opens and clicks while keeping recipients when tracking is disabled', () => {
+	it( 'renders Tracking off for opens and clicks while keeping recipients and tracked rows intact', () => {
 		render(
 			<RecentPosts
 				{ ...defaultProps }
 				posts={ [
+					posts[ 0 ],
 					{
 						...posts[ 0 ],
 						id: 3,
@@ -120,6 +121,8 @@ describe( 'RecentPosts', () => {
 			/>
 		);
 
+		expect( screen.getByText( '58%' ) ).toBeInTheDocument();
+		expect( screen.getByText( '21%' ) ).toBeInTheDocument();
 		expect( screen.getByText( '80' ) ).toBeInTheDocument();
 		expect( screen.getAllByText( 'Tracking off' ) ).toHaveLength( 2 );
 		expect( screen.queryByText( '—' ) ).not.toBeInTheDocument();

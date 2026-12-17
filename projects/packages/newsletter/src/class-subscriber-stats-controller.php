@@ -403,6 +403,12 @@ class Subscriber_Stats_Controller extends WP_REST_Controller {
 			$total_sends       = is_array( $metrics ) && is_numeric( $metrics['total_sends'] ?? null ) ? (int) $metrics['total_sends'] : null;
 			$recipients        = $total_sends ? $total_sends : null;
 			$tracking_disabled = is_array( $metrics ) && ! empty( $metrics['tracking_disabled'] );
+			$open_rate         = null;
+			$click_rate        = null;
+			if ( ! $tracking_disabled && $recipients && is_array( $metrics ) ) {
+				$open_rate  = is_numeric( $metrics['opens_rate'] ?? null ) ? (float) $metrics['opens_rate'] : null;
+				$click_rate = is_numeric( $metrics['clicks_rate'] ?? null ) ? (float) $metrics['clicks_rate'] : null;
+			}
 
 			$posts[] = array(
 				'id'               => (int) $post->ID,
@@ -412,8 +418,8 @@ class Subscriber_Stats_Controller extends WP_REST_Controller {
 				'url'              => get_permalink( $post ),
 				'image'            => false !== $image ? $image : null,
 				'recipients'       => $recipients,
-				'openRatePercent'  => ! $tracking_disabled && $recipients && is_array( $metrics ) && is_numeric( $metrics['opens_rate'] ?? null ) ? (float) $metrics['opens_rate'] : null,
-				'clickRatePercent' => ! $tracking_disabled && $recipients && is_array( $metrics ) && is_numeric( $metrics['clicks_rate'] ?? null ) ? (float) $metrics['clicks_rate'] : null,
+				'openRatePercent'  => $open_rate,
+				'clickRatePercent' => $click_rate,
 				'trackingDisabled' => $tracking_disabled,
 			);
 		}
