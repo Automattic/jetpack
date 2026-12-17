@@ -8,6 +8,7 @@
 use Automattic\Jetpack\Constants;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -50,7 +51,7 @@ class AI_Launchpad_Bring_Your_AI_Tool_Test extends \WorDBless\BaseTestCase {
 	/**
 	 * Stubs an administrator of a Free Simple site whom ExPlat assigns to the treatment, with the given parts replaced.
 	 *
-	 * @param array $overrides Any of: is_simple, purchases, variation, role.
+	 * @param array $overrides Any of: is_simple, purchases, variation, role, locale.
 	 */
 	private function stub_site( array $overrides = array() ) {
 		$state = array_merge(
@@ -59,6 +60,7 @@ class AI_Launchpad_Bring_Your_AI_Tool_Test extends \WorDBless\BaseTestCase {
 				'purchases' => array(),
 				'variation' => 'bring_your_ai_tool',
 				'role'      => 'administrator',
+				'locale'    => 'en_US',
 			),
 			$overrides
 		);
@@ -72,6 +74,7 @@ class AI_Launchpad_Bring_Your_AI_Tool_Test extends \WorDBless\BaseTestCase {
 					'user_login' => 'bring_your_ai_tool_admin',
 					'user_pass'  => 'dummy_pass',
 					'role'       => $state['role'],
+					'locale'     => $state['locale'],
 				)
 			)
 		);
@@ -88,7 +91,7 @@ class AI_Launchpad_Bring_Your_AI_Tool_Test extends \WorDBless\BaseTestCase {
 	 */
 	public function test_free_site_admin_gets_the_assigned_variation() {
 		$this->stub_site();
-		$this->assertSame( 'bring_your_ai_tool', AI_Launchpad_Bring_Your_AI_Tool::get_variation() );
+		$this->assertSame( 'bring_your_ai_tool', AI_Launchpad_Bring_Your_AI_Tool::get_variation( AI_Launchpad_Bring_Your_AI_Tool::TREATMENT_FOR_ALL_FROM - 1 ) );
 	}
 
 	/**
@@ -126,11 +129,63 @@ class AI_Launchpad_Bring_Your_AI_Tool_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The override filter replaces the assignment for testing.
+	 * The override filter replaces the assignment for testing, even after the cutoff.
 	 */
 	public function test_override_filter_forces_the_variation() {
-		$this->stub_site( array( 'variation' => 'control' ) );
-		add_filter( 'wpcom_ai_launchpad_bring_your_ai_tool_override_is_treatment', '__return_true' );
-		$this->assertSame( 'bring_your_ai_tool', AI_Launchpad_Bring_Your_AI_Tool::get_variation() );
+		$this->stub_site();
+		add_filter( 'wpcom_ai_launchpad_bring_your_ai_tool_override_is_treatment', '__return_false' );
+		$this->assertSame( 'control', AI_Launchpad_Bring_Your_AI_Tool::get_variation( AI_Launchpad_Bring_Your_AI_Tool::TREATMENT_FOR_ALL_FROM ) );
+	}
+
+	/**
+	 * At the cutoff, an English eligible admin gets the treatment whatever ExPlat assigned; everyone else gets null.
+	 *
+	 * @dataProvider provide_cutoff_cases
+	 *
+	 * @param array       $site     Overrides for stub_site().
+	 * @param int         $now      Unix time.
+	 * @param string|null $expected The variation.
+	 */
+	#[DataProvider( 'provide_cutoff_cases' )]
+	public function test_variation_around_the_cutoff( array $site, $now, $expected ) {
+		$this->stub_site( $site );
+		$this->assertSame( $expected, AI_Launchpad_Bring_Your_AI_Tool::get_variation( $now ) );
+	}
+
+	/**
+	 * Data provider for test_variation_around_the_cutoff.
+	 *
+	 * @return array
+	 */
+	public static function provide_cutoff_cases() {
+		$cutoff = AI_Launchpad_Bring_Your_AI_Tool::TREATMENT_FOR_ALL_FROM;
+
+		return array(
+			'control user, en_US, at the cutoff'   => array( array( 'variation' => null ), $cutoff, 'bring_your_ai_tool' ),
+			'control user, en, at the cutoff'      => array(
+				array(
+					'variation' => null,
+					'locale'    => 'en',
+				),
+				$cutoff,
+				'bring_your_ai_tool',
+			),
+			'treatment user, en-gb, at the cutoff' => array( array( 'locale' => 'en-gb' ), $cutoff, 'bring_your_ai_tool' ),
+			'treatment user, es, at the cutoff'    => array( array( 'locale' => 'es' ), $cutoff, null ),
+			'control user, one second before'      => array( array( 'variation' => null ), $cutoff - 1, null ),
+			'paid site, at the cutoff'             => array(
+				array(
+					'purchases' => array(
+						(object) array(
+							'product_slug' => 'personal-bundle',
+							'product_type' => 'bundle',
+							'expiry_date'  => '2027-01-01 00:00:00',
+						),
+					),
+				),
+				$cutoff,
+				null,
+			),
+		);
 	}
 }

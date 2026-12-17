@@ -9,7 +9,7 @@ import usePricingData from './use-pricing-data';
 const PriceComponent = ( { slug }: { slug: string } ) => {
 	const { detail, isLoading: isProductLoading } = useProduct( slug );
 
-	const { discountPrice, fullPrice, currencyCode, isFeature, hasFreeOffering } =
+	const { discountPrice, fullPrice, currencyCode, legend, isFeature, hasFreeOffering } =
 		usePricingData( slug );
 	const isFree = ! fullPrice && ( detail.pricingForUi?.isFree || ( isFeature && hasFreeOffering ) );
 
@@ -27,18 +27,14 @@ const PriceComponent = ( { slug }: { slug: string } ) => {
 
 	return (
 		<div className={ styles.priceContainer }>
-			{ discountPrice && (
+			{ discountPrice != null && (
 				<span className={ styles.price }>{ formatCurrency( discountPrice, currencyCode ) }</span>
 			) }
-			<span className={ clsx( styles.price, { [ styles.discounted ]: discountPrice } ) }>
+			<span className={ clsx( styles.price, { [ styles.discounted ]: discountPrice != null } ) }>
 				{ ! isFree && formatCurrency( fullPrice, currencyCode ) }
 				{ isFree && __( 'Free', 'jetpack-my-jetpack' ) }
 			</span>
-			{ ! isFree && (
-				<span className={ styles.term }>
-					{ __( '/month, billed yearly', 'jetpack-my-jetpack' ) }
-				</span>
-			) }
+			{ ! isFree && <span className={ styles.term }>{ legend }</span> }
 		</div>
 	);
 };

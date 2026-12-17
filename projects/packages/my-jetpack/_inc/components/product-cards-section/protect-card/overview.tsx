@@ -46,6 +46,7 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 	// Show a count only while Protect is running on a connected site; otherwise it is off.
 	let label: string;
 	let count: number | undefined;
+	let isScanPending = false;
 	let action: OverviewItemLink | undefined;
 	let upgrade: OverviewItemLink | undefined;
 	let failureReason: string;
@@ -53,8 +54,12 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 		label = __( 'Threats found', 'jetpack-my-jetpack' );
 		count =
 			isPluginActive && isSiteConnected
-				? ( data?.threatCount ?? data?.scanData?.threats?.length ?? 0 )
+				? ( data?.threatCount ?? data?.scanData?.threats?.length )
 				: undefined;
+		// A newer scan date paired with an older zero count would hide the pending state.
+		const lastChecked =
+			data?.threatCount != null ? data.storedLastChecked : data?.scanData?.last_checked;
+		isScanPending = count === 0 && ! lastChecked;
 		if ( manageUrl ) {
 			action = {
 				label: count
@@ -99,11 +104,11 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 			slug={ PRODUCT_SLUGS.PROTECT }
 			admin={ admin }
 			label={ label }
-			value={ count !== undefined ? formatNumberCompact( count ) : undefined }
+			value={ count !== undefined && ! isScanPending ? formatNumberCompact( count ) : undefined }
 			badge={
-				count === undefined
-					? { label: __( 'Off', 'jetpack-my-jetpack' ), intent: 'none' }
-					: undefined
+				isScanPending
+					? { label: __( 'Scan pending', 'jetpack-my-jetpack' ), intent: 'draft' }
+					: { label: __( 'Off', 'jetpack-my-jetpack' ), intent: 'none' }
 			}
 			action={ isHealthyStatus( PRODUCT_SLUGS.PROTECT, status ) ? action : statusAction }
 			upgrade={ upgrade }

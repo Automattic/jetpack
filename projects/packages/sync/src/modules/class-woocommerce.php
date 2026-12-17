@@ -919,6 +919,7 @@ class WooCommerce extends Module {
 		'woocommerce_store_address_2',
 		'woocommerce_store_city',
 		'woocommerce_store_postcode',
+		'woocommerce_store_id',
 		'woocommerce_admin_install_timestamp',
 		'woocommerce_enable_signup_from_checkout_for_subscriptions', // This and the below options relate to the WooCommerce Accounts and Privacy settings page. Required for the Activity Log.
 		'woocommerce_enable_myaccount_registration',

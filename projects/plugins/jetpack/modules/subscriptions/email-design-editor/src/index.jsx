@@ -15,6 +15,8 @@
 // module scope, and a filter added any later never sees them.
 // eslint-disable-next-line import/order
 import { STYLES_SIDEBAR_ID } from './styles-sidebar-labels';
+import { CONNECTION_FROM } from '@automattic/jetpack-connection/connection-from';
+import { getUserConnectionUrl } from '@automattic/jetpack-connection/get-user-connection-url';
 import { ExperimentalEmailEditor } from '@woocommerce/email-editor';
 import apiFetch from '@wordpress/api-fetch';
 import { useBlockProps } from '@wordpress/block-editor';
@@ -1287,7 +1289,7 @@ export function reportInactiveEmailDesign( bundle ) {
  * @param {*}      props.error - What the load threw.
  * @return {import('react').ReactElement} The error notice.
  */
-function LoadError( { error } ) {
+export function LoadError( { error } ) {
 	// WordPress.com's rollout rule refused the site, so reloading would not help. NL-1201.
 	if ( error?.code === 'email_editor_not_enabled' ) {
 		return (
@@ -1300,7 +1302,20 @@ function LoadError( { error } ) {
 	// This admin's own WordPress.com account isn't connected, which the proxy needs.
 	if ( error?.code === 'rest_unauthorized' ) {
 		return (
-			<Notice status="warning" isDismissible={ false }>
+			<Notice
+				status="warning"
+				isDismissible={ false }
+				actions={ [
+					{
+						label: __( 'Connect your WordPress.com account', 'jetpack' ),
+						url: getUserConnectionUrl( {
+							from: CONNECTION_FROM.jetpackNewsletterEmailDesign,
+							redirect_url: window.location.href,
+						} ),
+						variant: 'primary',
+					},
+				] }
+			>
 				{ __( 'Connect your WordPress.com account to edit the email design.', 'jetpack' ) }
 			</Notice>
 		);

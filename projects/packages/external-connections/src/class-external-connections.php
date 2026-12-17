@@ -16,8 +16,14 @@ use Automattic\Jetpack\Status\Host;
  */
 class External_Connections {
 
-	const PACKAGE_VERSION = '0.2.13';
+	const PACKAGE_VERSION = '0.2.14';
 	const BASE_FILE       = __FILE__;
+
+	/**
+	 * Services WordPress.com lets a Jetpack token disconnect. Deleting the others' keyrings affects
+	 * the user's other sites, so outside WordPress.com Simple they link to WordPress.com instead.
+	 */
+	private const SERVICES_DISCONNECTABLE_FROM_SITE = array( 'google-drive', 'google_photos' );
 
 	/**
 	 * List of services whose connections are managed in settings pages.
@@ -257,15 +263,18 @@ class External_Connections {
 					'jetpack_external_connections_section'
 				);
 
+				$disconnects_on_site = $host->is_wpcom_simple() || in_array( $service['service'], self::SERVICES_DISCONNECTABLE_FROM_SITE, true );
+
 				$script_data[ $service['service'] ] = array(
-					'accountName'  => $connection_data['account_name'],
-					'connectUrl'   => $connect_url,
-					'deleteNonce'  => wp_create_nonce( 'jetpack_delete_external_connection_' . $service['service'] ),
-					'getNonce'     => wp_create_nonce( 'jetpack_get_external_connection_' . $service['service'] ),
-					'isConnected'  => $connection_data['is_connected'],
-					'profileImage' => $connection_data['profile_image'],
-					'supportLink'  => $support_link,
-					'signupLink'   => $service['signup_link'] ?? '',
+					'accountName'   => $connection_data['account_name'],
+					'connectUrl'    => $connect_url,
+					'deleteNonce'   => wp_create_nonce( 'jetpack_delete_external_connection_' . $service['service'] ),
+					'disconnectUrl' => $disconnects_on_site ? '' : Redirect::get_url( 'calypso-marketing-connections', array( 'query' => 'service=' . $service['service'] ) ),
+					'getNonce'      => wp_create_nonce( 'jetpack_get_external_connection_' . $service['service'] ),
+					'isConnected'   => $connection_data['is_connected'],
+					'profileImage'  => $connection_data['profile_image'],
+					'supportLink'   => $support_link,
+					'signupLink'    => $service['signup_link'] ?? '',
 				);
 
 				if ( isset( $service['script'] ) ) {

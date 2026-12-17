@@ -21,30 +21,32 @@ export function resetSkillBodies() {
  * A skill's instructions.
  *
  * @param {string} slug - The skill's slug.
- * @return {{body: string, isLoading: boolean, hasError: boolean}} The body, once loaded.
+ * @return {{body: string, isLoading: boolean, hasError: boolean, error: string}} The body, once
+ * loaded, and on failure the REST error's code (the site's or api-fetch's), `no_body` or `rest_error`.
  */
 export default function useSkillBody( slug ) {
-	const [ state, setState ] = useState( () => ( { slug, hasError: false } ) );
+	const [ state, setState ] = useState( () => ( { slug, hasError: false, error: '' } ) );
 
 	useEffect( () => {
 		if ( ! slug || bodies.has( slug ) ) {
 			return;
 		}
 		let cancelled = false;
-		setState( { slug, hasError: false } );
+		setState( { slug, hasError: false, error: '' } );
 		apiFetch( { path: ENDPOINT + encodeURIComponent( slug ) } )
 			.then( data => {
 				if ( typeof data?.body !== 'string' ) {
-					throw new Error( 'Malformed skill body' );
+					throw { code: 'no_body' };
 				}
 				bodies.set( slug, data.body );
 				if ( ! cancelled ) {
-					setState( { slug, hasError: false } );
+					setState( { slug, hasError: false, error: '' } );
 				}
 			} )
-			.catch( () => {
+			.catch( error => {
 				if ( ! cancelled ) {
-					setState( { slug, hasError: true } );
+					const code = typeof error?.code === 'string' ? error.code : 'rest_error';
+					setState( { slug, hasError: true, error: code } );
 				}
 			} );
 		return () => {
@@ -54,5 +56,10 @@ export default function useSkillBody( slug ) {
 
 	const isLoaded = bodies.has( slug );
 	const hasError = ! isLoaded && state.slug === slug && state.hasError;
-	return { body: bodies.get( slug ) ?? '', isLoading: ! isLoaded && ! hasError, hasError };
+	return {
+		body: bodies.get( slug ) ?? '',
+		isLoading: ! isLoaded && ! hasError,
+		hasError,
+		error: hasError ? state.error : '',
+	};
 }

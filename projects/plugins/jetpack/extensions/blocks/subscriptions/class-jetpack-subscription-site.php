@@ -269,13 +269,14 @@ class Jetpack_Subscription_Site {
 						is_single() &&
 						in_the_loop() &&
 						is_main_query() &&
+						! doing_filter( 'get_the_excerpt' ) &&
 						$this->user_can_view_post()
 					) {
 						// translators: %s is the name of the site.
 						$discover_more_from_text = sprintf( __( 'Discover more from %s', 'jetpack' ), get_bloginfo( 'name' ) );
 						$subscribe_text          = __( 'Subscribe to get the latest posts sent to your email.', 'jetpack' );
 
-						return $content . do_blocks(
+						$blocks = parse_blocks(
 							<<<HTML
 <!-- wp:group {"style":{"spacing":{"padding":{"top":"0px","bottom":"0px","left":"0px","right":"0px"},"margin":{"top":"32px","bottom":"32px"}},"border":{"width":"0px","style":"none"}},"className":"has-border-color","layout":{"type":"default"}} -->
 <div class="wp-block-group has-border-color" style="border-style:none;border-width:0px;margin-top:32px;margin-bottom:32px;padding-top:0px;padding-right:0px;padding-bottom:0px;padding-left:0px">
@@ -300,6 +301,10 @@ class Jetpack_Subscription_Site {
 <!-- /wp:group -->
 HTML
 						);
+
+						foreach ( $blocks as $block ) {
+							$content .= \render_block( $block );
+						}
 					}
 
 					return $content;

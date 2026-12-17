@@ -31,7 +31,7 @@ describe( 'useFreeTier', () => {
 			if ( parse === false ) {
 				return {
 					headers: {
-						get: ( key: string ) => ( key === 'X-WP-Total' ? '0' : '0' ),
+						get: ( key: string ) => ( key === 'X-WP-Total' ? '4' : '0' ),
 					},
 					json: async () => [],
 				};
@@ -42,10 +42,11 @@ describe( 'useFreeTier', () => {
 
 		const { result } = renderHook( () => useFreeTier(), { wrapper: createTestWrapper() } );
 		expect( result.current.knownVideoCount ).toBeUndefined();
-		await waitFor( () => expect( result.current.knownVideoCount ).toBe( 1 ) );
+		await waitFor( () => expect( result.current.knownVideoCount ).toBe( 5 ) );
 		await waitFor( () => expect( result.current.videoCountKnown ).toBe( true ) );
-		// 0 completed (server total) + 1 in-flight = 1; free tier limit = 1 → at limit
-		expect( result.current.videoCount ).toBe( 1 );
+		// 4 completed (server total) + 1 in-flight = 5; free tier limit = 5 → at limit
+		expect( result.current.videoCount ).toBe( 5 );
+		expect( result.current.limit ).toBe( 5 );
 		expect( result.current.isAtLimit ).toBe( true );
 	} );
 
@@ -136,6 +137,29 @@ describe( 'useFreeTier', () => {
 	// at the limit, even when the counted videos reach the free-tier cap.
 	// `isFree` and `isUnlimited` come from independent signals, so `isAtLimit`
 	// must explicitly exclude unlimited.
+	it( 'flags an ineligible WoA plan as ineligible, not at the free-plan limit', async () => {
+		const state = window as unknown as {
+			JPVIDEOPRESS_INITIAL_STATE: { siteData: Record< string, unknown > };
+		};
+		state.JPVIDEOPRESS_INITIAL_STATE.siteData.isVideoPressEligible = false;
+		mockApiFetch( async ( { parse } ) => {
+			if ( parse === false ) {
+				return {
+					headers: { get: ( key: string ) => ( key === 'X-WP-Total' ? '0' : '0' ) },
+					json: async () => [],
+				};
+			}
+			throw new Error( 'unexpected parsed request' );
+		} );
+
+		const { result } = renderHook( () => useFreeTier(), { wrapper: createTestWrapper() } );
+		await waitFor( () => expect( result.current.videoCountKnown ).toBe( true ) );
+		expect( result.current.isIneligible ).toBe( true );
+		expect( result.current.isAtLimit ).toBe( false );
+
+		delete state.JPVIDEOPRESS_INITIAL_STATE.siteData.isVideoPressEligible;
+	} );
+
 	it( 'is not at the limit on an unlimited plan even at the nominal cap', async () => {
 		const win = window as unknown as {
 			JPVIDEOPRESS_INITIAL_STATE: { siteData: unknown };

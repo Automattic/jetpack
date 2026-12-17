@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.26] - 2026-12-16
+### Changed
+- Update package dependencies. [#55217]
+
 ## [5.0.25] - 2026-12-10
 ### Changed
 - Update dependencies.
@@ -1026,6 +1030,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Statically access asset tools
 
+[5.0.26]: https://github.com/Automattic/jetpack-assets/compare/v5.0.25...v5.0.26
 [5.0.25]: https://github.com/Automattic/jetpack-assets/compare/v5.0.24...v5.0.25
 [5.0.24]: https://github.com/Automattic/jetpack-assets/compare/v5.0.23...v5.0.24
 [5.0.23]: https://github.com/Automattic/jetpack-assets/compare/v5.0.22...v5.0.23

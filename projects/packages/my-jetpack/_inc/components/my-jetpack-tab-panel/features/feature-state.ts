@@ -207,13 +207,19 @@ export function isProductPlanLocked(
 }
 
 /**
- * The module's limitation when the standalone plugin remains available.
+ * The module's limitation when the standalone plugin remains available, unless the card offers to turn that plugin on.
  *
  * @param state - The feature's live state.
  * @return The inline note, or undefined.
  */
 export function getModuleUnavailableNote( state: FeatureState ): string | undefined {
-	return state.moduleUnavailableReason && ! isPlanLocked( state )
+	const { control } = state;
+	// Beside Install or Activate it reads as blocking that action, though the plugin is the way in.
+	const offersPlugin =
+		( control.kind === 'install-plugin' && ! control.blocked ) ||
+		( control.kind === 'plugin' && state.status !== 'active' && ! control.override );
+
+	return state.moduleUnavailableReason && ! offersPlugin && ! isPlanLocked( state )
 		? sprintf(
 				/* translators: %s is why the Jetpack module is unavailable; its standalone plugin remains available. */
 				__( 'Jetpack module: %s', 'jetpack-my-jetpack' ),

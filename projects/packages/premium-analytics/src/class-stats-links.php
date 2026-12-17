@@ -289,7 +289,30 @@ class Stats_Links {
 			return '/';
 		}
 
-		return '/report/post/' . $post_id . ( '' === $section ? '' : '?section=' . $section );
+		return '/report/' . self::post_report_path( $post_id ) . '/' . $post_id . ( '' === $section ? '' : '?section=' . $section );
+	}
+
+	/**
+	 * The path of the report page a post opens on: its post type's own page, else the post page.
+	 *
+	 * @param int $post_id The post.
+	 * @return string
+	 */
+	private static function post_report_path( $post_id ) {
+		// Only admin screens and REST load the page API; these links also render on the front end and over AJAX.
+		require_once __DIR__ . '/default-single-report-pages.php';
+
+		$post_type = get_post_type( $post_id );
+
+		foreach ( get_available_single_report_pages( DASHBOARD_NAME ) as $page ) {
+			$entity = $page->entity;
+
+			if ( null !== $entity && 'postType' === $entity['kind'] && $post_type === $entity['name'] ) {
+				return $page->path;
+			}
+		}
+
+		return 'post';
 	}
 
 	/**
@@ -380,7 +403,7 @@ class Stats_Links {
 			return $url;
 		}
 
-		return self::route_url( $url, '/report/post/' . $post_id );
+		return self::route_url( $url, self::post_path( $post_id ) );
 	}
 
 	/**

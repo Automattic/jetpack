@@ -1,6 +1,6 @@
 {
 	"name": "social-logos",
-	"version": "3.4.4",
+	"version": "3.4.5",
 	"description": "A repository of all the social logos used on WordPress.com.",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/js-packages/social-logos/",
 	"author": "Automattic",
@@ -41,13 +41,11 @@
 		"@types/react": "19.3.3",
 		"@types/react-dom": "19.3.0",
 		"@typescript/native-preview": "7.0.0-dev.20260707.2",
-		"glob": "14.0.6",
 		"react": "^19.3.0",
 		"react-dom": "^19.3.0",
 		"svg2ttf": "^6.0.3",
 		"svgicons2svgfont": "^16.0.0",
 		"svgo": "^4.0.0",
-		"svgstore": "^3.0.1",
 		"wawoff2": "^2.0.1",
 		"xml2js": "^0.6.2"
 	},
