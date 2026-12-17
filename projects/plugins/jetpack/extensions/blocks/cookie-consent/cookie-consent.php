@@ -73,10 +73,7 @@ function load_assets( $attr, $content ) {
 		update_option( 'cookie_consent_seen', get_stylesheet() );
 		// Pages cached while the record was cleared lack the banner.
 		if ( false !== $seen ) {
-			do_action( 'jetpack_boost_clear_page_cache_all' );
-			if ( function_exists( 'wp_cache_clear_cache' ) ) {
-				wp_cache_clear_cache();
-			}
+			clear_page_caches();
 		}
 	}
 
@@ -146,10 +143,13 @@ function render_cookie_consent_template() {
 	}
 
 	$template = get_option( 'cookie_consent_template' );
+	if ( empty( $template ) ) {
+		return;
+	}
 
 	// Print only while the block itself renders on this theme. Never recorded (sites from before this check) means print, as before.
 	$seen = get_option( 'cookie_consent_seen' );
-	if ( empty( $template ) || ( false !== $seen && get_stylesheet() !== $seen ) ) {
+	if ( false !== $seen && get_stylesheet() !== $seen ) {
 		return;
 	}
 
@@ -204,9 +204,23 @@ function forget_seen_banner( $post_id, $post, $post_before = null ) {
 }
 add_action( 'post_updated', __NAMESPACE__ . '\forget_seen_banner', 10, 3 );
 add_action( 'deleted_post', __NAMESPACE__ . '\forget_seen_banner', 10, 2 );
-// The first customization of a theme-file template or part is an insert, not an update.
-add_action( 'save_post_wp_template', __NAMESPACE__ . '\forget_seen_banner', 10, 2 );
-add_action( 'save_post_wp_template_part', __NAMESPACE__ . '\forget_seen_banner', 10, 2 );
+
+/**
+ * Forget where the block rendered when a template or part is first customized, which inserts a post rather than updating one.
+ *
+ * @since $$next-version$$
+ *
+ * @param int      $post_id Post ID.
+ * @param \WP_Post $post    Template or part.
+ * @param bool     $update  Whether this is an update, which post_updated already handles.
+ */
+function forget_seen_banner_on_insert( $post_id, $post, $update ) {
+	if ( ! $update ) {
+		forget_seen_banner_now();
+	}
+}
+add_action( 'save_post_wp_template', __NAMESPACE__ . '\forget_seen_banner_on_insert', 10, 3 );
+add_action( 'save_post_wp_template_part', __NAMESPACE__ . '\forget_seen_banner_on_insert', 10, 3 );
 
 /**
  * Forget where the block rendered, unless a published post still holds it: posts render it on any theme, and a cached copy can't record it again.
@@ -214,11 +228,31 @@ add_action( 'save_post_wp_template_part', __NAMESPACE__ . '\forget_seen_banner',
  * @since $$next-version$$
  */
 function forget_seen_banner_now() {
-	update_option( 'cookie_consent_seen', published_post_holds_block() ? get_stylesheet() : '' );
+	if ( ! get_option( 'cookie_consent_template' ) ) {
+		return;
+	}
+	$seen = published_post_holds_block() ? get_stylesheet() : '';
+	if ( get_option( 'cookie_consent_seen' ) !== $seen ) {
+		update_option( 'cookie_consent_seen', $seen );
+		// A cached page holding the block could otherwise never record it again.
+		clear_page_caches();
+	}
 }
 
 /**
- * Whether a published post of any type, other than a template, holds the block.
+ * Clear this site's full-page caches, so pages cached with or without the banner render again.
+ *
+ * @since $$next-version$$
+ */
+function clear_page_caches() {
+	do_action( 'jetpack_boost_clear_page_cache_all' );
+	if ( function_exists( 'wp_cache_clear_cache' ) ) {
+		wp_cache_clear_cache( get_current_blog_id() );
+	}
+}
+
+/**
+ * Whether a published post of any type holds the block; templates and patterns render it only where something uses them.
  *
  * @since $$next-version$$
  *
@@ -229,7 +263,7 @@ function published_post_holds_block() {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Runs only on changes that could remove the block, not on page views.
 	return (bool) $wpdb->get_var(
 		$wpdb->prepare(
-			"SELECT ID FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type NOT IN ( 'wp_template', 'wp_template_part' ) AND post_content LIKE %s LIMIT 1",
+			"SELECT ID FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type NOT IN ( 'wp_template', 'wp_template_part', 'wp_block' ) AND post_content LIKE %s LIMIT 1",
 			'%' . $wpdb->esc_like( '<!-- wp:' . BLOCK_NAME ) . '%'
 		)
 	);
