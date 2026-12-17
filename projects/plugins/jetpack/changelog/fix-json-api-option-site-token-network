@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-JSON API: Improve permission checks for the option endpoint on multisite.

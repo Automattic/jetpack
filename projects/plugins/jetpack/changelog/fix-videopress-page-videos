@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-VideoPress: Count a private video as part of a page only when the page itself displays it.

@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Plugins API: Improve permission checks for plugin changes on multisite.

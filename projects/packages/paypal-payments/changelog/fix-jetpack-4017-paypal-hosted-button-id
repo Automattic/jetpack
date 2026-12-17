@@ -1,4 +1,0 @@
-Significance: patch
-Type: security
-
-PayPal Payment Buttons: Validate the hosted button ID before rendering a legacy button.
