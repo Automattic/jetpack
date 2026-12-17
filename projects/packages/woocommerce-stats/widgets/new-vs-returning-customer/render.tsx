@@ -29,7 +29,7 @@ type NewVsReturningCustomerRenderAttributes = NewVsReturningCustomerAttributes &
 
 const CUSTOMERS_REQUEST = {
 	provider: 'auto',
-	reportFields: [ 'new_customers', 'returning_customers' ],
+	reportFields: [ 'new_customers', 'returning_customers', 'total_customers' ],
 } as const;
 
 /**
@@ -79,10 +79,15 @@ function NewVsReturningCustomer() {
 				: [],
 		[ summary, previous, isUnavailable ]
 	);
+	// The total also counts customers with only a refund, who are in neither segment.
+	const hasSegments = segments.some( ( { value } ) => value > 0 );
 
 	return (
 		<Donut
 			segments={ segments }
+			// Stated, not summed: the store's own data counts a customer's first and repeat orders in both segments.
+			total={ hasSegments ? summary?.total_customers : undefined }
+			previousTotal={ previous?.total_customers }
 			status={ {
 				isLoading,
 				isFetching,
