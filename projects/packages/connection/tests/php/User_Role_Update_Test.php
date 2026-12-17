@@ -101,6 +101,9 @@ class User_Role_Update_Test extends BaseTestCase {
 	public static function provide_silent_sites() {
 		return array(
 			'user not connected' => array( null ),
+			'offline mode'       => array( 'jetpack_offline_mode' ),
+			// A staging copy in Safe Mode still holds production's tokens.
+			'Safe Mode'          => array( 'jetpack_is_in_safe_mode' ),
 		);
 	}
 

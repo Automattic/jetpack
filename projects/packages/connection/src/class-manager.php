@@ -4198,7 +4198,9 @@ class Manager {
 			return;
 		}
 
-		if ( ! $this->is_user_connected( $user_id ) ) {
+		// A staging copy in Safe Mode still holds production's tokens, so it must not speak for production.
+		$status = new Status();
+		if ( $status->is_offline_mode() || $status->in_safe_mode() || ! $this->is_user_connected( $user_id ) ) {
 			return;
 		}
 
