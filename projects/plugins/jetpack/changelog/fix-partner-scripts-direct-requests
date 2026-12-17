@@ -1,4 +1,0 @@
-Significance: patch
-Type: other
-
-WP-CLI: Deprecate the partner_provision and partner_cancel commands, and stop printing tokens in command output.

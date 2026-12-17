@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Improve sanitization of the current page URL in form markup.

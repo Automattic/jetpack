@@ -53,7 +53,7 @@ class Custom_CSS extends \WP_REST_Posts_Controller {
 	/**
 	 * Ensure that the user can import and edit Additional CSS, as core requires for the Customizer.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.10.4
 	 *
 	 * @return bool|WP_Error
 	 */

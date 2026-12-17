@@ -45,7 +45,7 @@ class Waf_Blocklog_Manager {
 	/**
 	 * Delete the log that earlier versions kept in a file any visitor could download.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.33.2
 	 *
 	 * @return void
 	 */

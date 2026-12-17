@@ -145,7 +145,7 @@ class Jetpack_Provision {
 	/**
 	 * Given an access token and an array of arguments, will provision a plan for this site.
 	 *
-	 * @deprecated $$next-version$$ The partner token should not reach the site. Use tools/partner-provision.sh from the Jetpack repository.
+	 * @deprecated 16.5.1 The partner token should not reach the site. Use tools/partner-provision.sh from the Jetpack repository.
 	 *
 	 * @param string $access_token The access token from the partner.
 	 * @param array  $named_args   The arguments used for registering the site and then provisioning a plan.

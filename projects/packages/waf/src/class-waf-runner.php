@@ -394,7 +394,7 @@ class Waf_Runner {
 	/**
 	 * Keep visitors out of the WAF directory on servers that read `.htaccess`. Its files must also be safe without this.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.33.2
 	 *
 	 * @return void
 	 */

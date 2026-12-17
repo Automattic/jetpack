@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Brute Force Protection: Tighten how saved login attempts are handled after a block.
