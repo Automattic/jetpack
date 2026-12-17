@@ -79,7 +79,7 @@ class Instagram_Widget_Test extends WP_UnitTestCase {
 	private function api_response( $code, $body ) {
 		return array(
 			'headers'  => array(),
-			'body'     => wp_json_encode( $body ),
+			'body'     => wp_json_encode( $body, JSON_UNESCAPED_SLASHES ),
 			'response' => array(
 				'code'    => $code,
 				'message' => '',
@@ -124,6 +124,7 @@ class Instagram_Widget_Test extends WP_UnitTestCase {
 		);
 
 		$this->render_widget();
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- The second render checks whether the status was cached.
 		$this->render_widget();
 
 		$this->assertSame( 1, $this->status_requests );
@@ -144,6 +145,7 @@ class Instagram_Widget_Test extends WP_UnitTestCase {
 		);
 
 		$this->render_widget();
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- The second render checks whether the status was cached.
 		$this->render_widget();
 
 		$this->assertSame( 1, $this->status_requests );
@@ -158,6 +160,7 @@ class Instagram_Widget_Test extends WP_UnitTestCase {
 	public function test_other_errors_are_not_cached() {
 		$this->status_response = $this->api_response( 403, array( 'code' => 'unauthorized' ) );
 		$this->render_widget();
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- The second render checks whether the status was cached.
 		$this->render_widget();
 		$this->assertSame( 2, $this->status_requests );
 		$this->assertFalse( get_transient( 'jetpack_instagram_widget_token_status_' . self::TOKEN_ID ) );
@@ -165,6 +168,7 @@ class Instagram_Widget_Test extends WP_UnitTestCase {
 		$this->status_requests = 0;
 		$this->status_response = new WP_Error( 'http_request_failed', 'Timed out.' );
 		$this->render_widget();
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- The second render checks whether the status was cached.
 		$this->render_widget();
 		$this->assertSame( 2, $this->status_requests );
 		$this->assertFalse( get_transient( 'jetpack_instagram_widget_token_status_' . self::TOKEN_ID ) );
