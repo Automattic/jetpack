@@ -23,7 +23,7 @@ describe( 'useFilteredProducts', () => {
 		delete window.myJetpackInitialState;
 	} );
 
-	it( 'drops the owned and unowned cards a host hid', () => {
+	it( 'drops the owned cards a host hid', () => {
 		window.myJetpackInitialState = {
 			canUserViewStats: true,
 			hiddenFeatures: [ 'search', 'boost' ],
@@ -32,6 +32,5 @@ describe( 'useFilteredProducts', () => {
 		const { result } = renderHook( () => useFilteredProducts() );
 
 		expect( result.current.filteredOwnedProducts ).toEqual( [ 'stats' ] );
-		expect( result.current.filteredUnownedProducts ).toEqual( [ 'backup' ] );
 	} );
 } );

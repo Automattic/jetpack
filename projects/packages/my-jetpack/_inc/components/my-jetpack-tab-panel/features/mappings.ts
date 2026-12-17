@@ -1,16 +1,16 @@
 import { getMyJetpackWindowInitialState } from '../../../data/utils/get-my-jetpack-window-state';
 import { JetpackModuleSlug, JetpackProductWithCard } from '../../../types';
-import AntiSpamIcon from '../../products-table-view/icons/anti-spam';
-import BackupIcon from '../../products-table-view/icons/backup';
-import BoostIcon from '../../products-table-view/icons/boost';
-import CrmIcon from '../../products-table-view/icons/crm';
-import FormsIcon from '../../products-table-view/icons/forms';
-import JetpackAiIcon from '../../products-table-view/icons/jetpack-ai';
-import ProtectIcon from '../../products-table-view/icons/protect';
-import SearchIcon from '../../products-table-view/icons/search';
-import SocialIcon from '../../products-table-view/icons/social';
-import StatsIcon from '../../products-table-view/icons/stats';
-import VideopressIcon from '../../products-table-view/icons/videopress';
+import AntiSpamIcon from '../../product-icons/anti-spam';
+import BackupIcon from '../../product-icons/backup';
+import BoostIcon from '../../product-icons/boost';
+import CrmIcon from '../../product-icons/crm';
+import FormsIcon from '../../product-icons/forms';
+import JetpackAiIcon from '../../product-icons/jetpack-ai';
+import ProtectIcon from '../../product-icons/protect';
+import SearchIcon from '../../product-icons/search';
+import SocialIcon from '../../product-icons/social';
+import StatsIcon from '../../product-icons/stats';
+import VideopressIcon from '../../product-icons/videopress';
 import type { ComponentType } from 'react';
 
 export const PRODUCT_ICONS: {
