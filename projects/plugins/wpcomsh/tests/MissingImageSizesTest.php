@@ -18,6 +18,8 @@ class MissingImageSizesTest extends WP_UnitTestCase {
 	 * Without sizes, the browser can only load the file in `src`.
 	 */
 	public function test_transferred_image_gets_a_srcset_at_its_chosen_size() {
+		$this->skip_on_private_site();
+
 		$id  = $this->create_image( array() );
 		$url = wp_get_attachment_url( $id );
 
@@ -33,6 +35,8 @@ class MissingImageSizesTest extends WP_UnitTestCase {
 	 * The editor builds the Resolution setting from the sizes in the REST response.
 	 */
 	public function test_rest_response_lists_the_sizes_of_a_transferred_image() {
+		$this->skip_on_private_site();
+
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id = $this->create_image( array() );
 
@@ -66,6 +70,15 @@ class MissingImageSizesTest extends WP_UnitTestCase {
 		update_option( 'site_icon', $id );
 
 		$this->assertStringEndsWith( '/photo.jpg', get_site_icon_url( 32 ) );
+	}
+
+	/**
+	 * Private sites get no sizes, and the WP Cloud test site is private.
+	 */
+	private function skip_on_private_site() {
+		if ( \Private_Site\site_is_private() ) {
+			$this->markTestSkipped( 'Missing sizes are only filled in on public sites.' );
+		}
 	}
 
 	/**
