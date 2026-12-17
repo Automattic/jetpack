@@ -28,6 +28,7 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		unset( $_COOKIE[ CookieConsent\COOKIE_NAME ] );
 		wp_cache_delete( 'rendered', CookieConsent\CACHE_GROUP );
 		wp_cache_delete( 'rendered_in_content', CookieConsent\CACHE_GROUP );
+		delete_option( CookieConsent\LOOKUP_OPTION );
 		remove_theme_support( 'block-template-parts' );
 		if ( WP_Block_Type_Registry::get_instance()->is_registered( 'jetpack/cookie-consent' ) ) {
 			unregister_block_type( 'jetpack/cookie-consent' );
@@ -168,7 +169,8 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		$this->render_page( '' );
 		$this->assertSame( 0, $lookups, 'A site that never saved the block skips the lookup.' );
 
-		update_option( 'cookie_consent_template', self::banner( 'Saved' ) );
+		$this->render_page( self::banner( 'Saved' ) );
+		$this->assertNotEmpty( get_option( 'cookie_consent_template' ), 'A block rendered outside post content turns the lookup on.' );
 		$part = self::create_template( 'wp_template_part', 'footer', '<!-- wp:group --><div class="wp-block-group">' . self::banner( 'Part' ) . '</div><!-- /wp:group -->' );
 		$this->assertSame( '', $this->render_page( '' ), 'A part no template includes is ignored.' );
 

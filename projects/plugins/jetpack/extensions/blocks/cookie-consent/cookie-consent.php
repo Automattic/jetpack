@@ -20,7 +20,7 @@ const COOKIE_NAME = 'eucookielaw';
 const BLOCK_NAME  = 'jetpack/cookie-consent';
 const CACHE_GROUP = 'jetpack_cookie_consent';
 
-const LOOKUP_TRANSIENT = 'jetpack_cookie_consent_lookup';
+const LOOKUP_OPTION = 'jetpack_cookie_consent_lookup';
 
 wp_cache_add_non_persistent_groups( CACHE_GROUP );
 
@@ -179,6 +179,10 @@ function remember_rendered_block( $pre_render, $parsed_block ) {
 		&& false === wp_cache_get( $key, CACHE_GROUP )
 	) {
 		wp_cache_set( $key, $parsed_block, CACHE_GROUP );
+		// Turns the lookup on for blocks placed without saving in the editor, such as through REST or WP-CLI.
+		if ( 'rendered' === $key && ! get_option( 'cookie_consent_template' ) ) {
+			update_option( 'cookie_consent_template', serialize_block( $parsed_block ) );
+		}
 	}
 	return $pre_render;
 }
@@ -204,7 +208,7 @@ function find_block_in_templates() {
 	$key    = implode( ':', array( get_stylesheet(), $theme->get( 'Version' ), get_template(), $parent ? $parent->get( 'Version' ) : '' ) );
 	// Saving, resetting or trashing a template or part changes the salt; without an object cache, a cheap query stands in for last_changed.
 	global $wpdb;
-	$salt   = wp_using_ext_object_cache()
+	$salt = wp_using_ext_object_cache()
 		? wp_cache_get_last_changed( 'posts' )
 		: implode(
 			':',
@@ -213,8 +217,9 @@ function find_block_in_templates() {
 				ARRAY_N
 			)
 		);
-	$cached = get_transient( LOOKUP_TRANSIENT );
-	$found  = is_array( $cached ) && $cached['key'] === $key && $cached['salt'] === $salt ? $cached['found'] : false;
+	// Autoloaded, so a cache hit costs no query; the expiry still picks up theme files edited in place.
+	$cached = get_option( LOOKUP_OPTION );
+	$found  = is_array( $cached ) && $cached['key'] === $key && $cached['salt'] === $salt && $cached['expires'] > time() ? $cached['found'] : false;
 	if ( false === $found ) {
 		$parts = array();
 		foreach ( get_block_templates( array(), 'wp_template_part' ) as $part ) {
@@ -227,7 +232,8 @@ function find_block_in_templates() {
 				break;
 			}
 		}
-		set_transient( LOOKUP_TRANSIENT, compact( 'key', 'salt', 'found' ), HOUR_IN_SECONDS );
+		$expires = time() + HOUR_IN_SECONDS;
+		update_option( LOOKUP_OPTION, compact( 'key', 'salt', 'found', 'expires' ), true );
 	}
 
 	return $found ? $found : null;
