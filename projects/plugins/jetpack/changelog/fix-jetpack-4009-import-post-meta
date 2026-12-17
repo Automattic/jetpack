@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Import: Skip protected post meta and filter meta values for users who cannot post unfiltered HTML.

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Firewall: Harden handling of automatic rules.

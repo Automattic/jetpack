@@ -57,7 +57,7 @@ class Jetpack_Waf_Shared_Files_Test extends WP_UnitTestCase {
 		parent::set_up();
 
 		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
-		$this->rules_response = array( 200, '{"data":"<?php\n\/\/ New.\n"}' );
+		$this->rules_response = array( 200, '{"data":"<?php\n$rule = \'new\';\n"}' );
 		add_filter( 'pre_http_request', array( $this, 'answer_request' ), 10, 3 );
 		if ( ! defined( 'WPCOM_JSON_API__BASE' ) ) {
 			define( 'WPCOM_JSON_API__BASE', 'public-api.wordpress.com/rest/v1' );
@@ -813,7 +813,7 @@ class Jetpack_Waf_Shared_Files_Test extends WP_UnitTestCase {
 		$this->assertWPError( Waf_REST_Controller::update_waf( self::post( array( 'jetpack_waf_automatic_rules' => true ) ) ) );
 		$this->assertStringNotContainsString( 'automatic-rules.php', $this->read_file( 'rules/rules.php' ) );
 
-		$this->rules_response = array( 200, '{"data":"<?php\n\/\/ New.\n"}' );
+		$this->rules_response = array( 200, '{"data":"<?php\n$rule = \'new\';\n"}' );
 		$this->assertTrue( Waf_Rules_Manager::update_rules_cron() );
 		$this->assertStringContainsString( 'automatic-rules.php', $this->read_file( 'rules/rules.php' ) );
 
@@ -845,7 +845,7 @@ class Jetpack_Waf_Shared_Files_Test extends WP_UnitTestCase {
 	public function test_a_later_rebuild_does_not_hide_an_earlier_failure() {
 		$this->rules_response = array( 500, '' );
 		$this->assertWPError( Waf_Rules_Manager::reactivate_on_rules_option_change() );
-		$this->rules_response = array( 200, '{"data":"<?php\n\/\/ New.\n"}' );
+		$this->rules_response = array( 200, '{"data":"<?php\n$rule = \'new\';\n"}' );
 		$this->assertTrue( Waf_Rules_Manager::reactivate_on_rules_option_change() );
 
 		$this->assertWPError( Waf_Rules_Manager::take_rebuild_error() );

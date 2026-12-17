@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Carousel: Show only basic formatting in image captions and descriptions, and show image details as plain text.

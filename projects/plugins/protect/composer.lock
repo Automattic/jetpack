@@ -2238,13 +2238,14 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/waf",
-                "reference": "292e94a16ac37c0218498ed474aa0f42d6f91c92"
+                "reference": "d7cd3aa7a72db17d56fa3e6bf14e2c257bc043af"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
                 "automattic/jetpack-constants": "@dev",
                 "automattic/jetpack-ip": "@dev",
                 "automattic/jetpack-status": "@dev",
+                "ext-tokenizer": "*",
                 "php": ">=7.4",
                 "wikimedia/aho-corasick": "^1.0"
             },

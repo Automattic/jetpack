@@ -868,10 +868,7 @@ function render_block( $attributes ) {
 		),
 		'show_subscribers_total'            => (bool) get_attribute( $attributes, 'showSubscribersTotal' ),
 		'subscribers_total'                 => get_attribute( $attributes, 'showSubscribersTotal' ) ? get_subscriber_count( $include_social_followers ) : 0,
-		'referer'                           => esc_url_raw(
-			( is_ssl() ? 'https' : 'http' ) . '://' . ( isset( $_SERVER['HTTP_HOST'] ) ? wp_unslash( $_SERVER['HTTP_HOST'] ) : '' ) .
-			( isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '' )
-		),
+		'referer'                           => Jetpack_Subscriptions_Widget::get_form_source_url(),
 		'source'                            => 'subscribe-block',
 		'app_source'                        => get_attribute( $attributes, 'appSource', null ),
 		'class_name'                        => get_attribute( $attributes, 'className' ),
@@ -1039,7 +1036,7 @@ function render_for_website( $data, $classes, $styles ) {
 							<input type="hidden" name="redirect_fragment" value="<?php echo esc_attr( $form_id ); ?>"/>
 							<input type="hidden" name="lang" value="<?php echo esc_attr( $lang ); ?>"/>
 							<?php
-							wp_nonce_field( 'blogsub_subscribe_' . $blog_id );
+							wp_nonce_field( 'blogsub_subscribe_' . $blog_id, '_wpnonce', false );
 
 							if ( ! empty( $post_id ) ) {
 								echo '<input type="hidden" name="post_id" value="' . esc_attr( $post_id ) . '"/>';

@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+After a correct verification code, ask the user to log in again.

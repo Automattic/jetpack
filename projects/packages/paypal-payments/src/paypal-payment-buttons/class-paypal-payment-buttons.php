@@ -1565,7 +1565,14 @@ class PayPal_Payment_Buttons {
 		$hosted_button_id = $attributes['hostedButtonId'] ?? '';
 		$button_text      = $attributes['buttonText'] ?? '';
 
-		if ( empty( $button_type ) || empty( $hosted_button_id ) ) {
+		if ( empty( $button_type ) ) {
+			return;
+		}
+
+		// The id lands in a CSS selector and the PayPal URL path, so allow only PayPal's id format.
+		// Trimmed first: early versions of the editor saved ids with stray whitespace.
+		$hosted_button_id = is_string( $hosted_button_id ) ? trim( $hosted_button_id ) : '';
+		if ( ! preg_match( '/^[A-Za-z0-9_-]+$/', $hosted_button_id ) ) {
 			return;
 		}
 

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Forms: Improve sanitization of the current page URL in form markup.

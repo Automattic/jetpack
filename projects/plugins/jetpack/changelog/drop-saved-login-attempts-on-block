@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Login protection: Tighten how saved login attempts are handled after a block.

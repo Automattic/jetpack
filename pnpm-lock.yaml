@@ -2803,6 +2803,12 @@ importers:
       '@wordpress/theme-build-tools':
         specifier: 1.1.0
         version: 1.1.0(@wordpress/theme@5.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(stylelint@17.14.1(supports-color@10.2.2)(typescript@6.0.3))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.97.3)(terser@5.51.4)(yaml@2.8.3))
+      babel-jest:
+        specifier: 30.5.2
+        version: 30.5.2(@babel/core@7.29.16(supports-color@10.2.2))(supports-color@10.2.2)
+      jest:
+        specifier: 30.5.2
+        version: 30.5.2(@types/node@24.19.4)(supports-color@10.2.2)
       postcss:
         specifier: 8.5.23
         version: 8.5.23

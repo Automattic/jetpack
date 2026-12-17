@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Firewall: Harden handling of automatic rules.

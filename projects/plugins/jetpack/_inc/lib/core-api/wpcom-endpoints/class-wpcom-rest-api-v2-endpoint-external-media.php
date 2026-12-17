@@ -14,6 +14,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
+require_once dirname( __DIR__, 2 ) . '/class-jetpack-upload-limits.php';
+
 /**
  * External Media helper API.
  *
@@ -454,6 +456,12 @@ class WPCOM_REST_API_V2_Endpoint_External_Media extends WP_REST_Controller {
 		$responses = array();
 
 		foreach ( $request->get_param( 'media' ) as $item ) {
+			$space_check = Jetpack_Upload_Limits::check_space_left();
+			if ( is_wp_error( $space_check ) ) {
+				$responses[] = $space_check;
+				continue;
+			}
+
 			// Download file to temp dir.
 			if ( $should_proxy ) {
 				$wpcom_path   = sprintf( '/meta/external-media/proxy/%s', $service );
@@ -831,11 +839,12 @@ class WPCOM_REST_API_V2_Endpoint_External_Media extends WP_REST_Controller {
 			$response = wp_safe_remote_get(
 				$url,
 				array(
-					'timeout'     => $remaining,
-					'stream'      => true,
-					'filename'    => $tmp_name,
+					'timeout'             => $remaining,
+					'stream'              => true,
+					'filename'            => $tmp_name,
 					// Do not let WordPress follow redirects for us; we validate each hop first.
-					'redirection' => 0,
+					'redirection'         => 0,
+					'limit_response_size' => Jetpack_Upload_Limits::get_download_limit(),
 				)
 			);
 
@@ -918,6 +927,12 @@ class WPCOM_REST_API_V2_Endpoint_External_Media extends WP_REST_Controller {
 	 * @return int|\WP_Error
 	 */
 	public function sideload_media( $file_name, $download_url, $post_id = 0 ) {
+		$upload_check = Jetpack_Upload_Limits::check_downloaded_file( $download_url );
+		if ( is_wp_error( $upload_check ) ) {
+			unlink( $download_url ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+			return $upload_check;
+		}
+
 		$file = array(
 			'name'     => sanitize_file_name( wp_basename( $file_name ) ),
 			'tmp_name' => $download_url,

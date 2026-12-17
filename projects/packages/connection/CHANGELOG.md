@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [9.23.0] - 2026-12-17
+### Fixed
+- Improve the security of requests to WordPress.com.
+
 ## [9.22.0] - 2026-12-16
 ### Added
 - Track failed connection attempts on the Connectors card, and record the connection entry point when site registration starts. [#55653]
@@ -2338,6 +2342,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Separate the connection library into its own package.
 
+[9.23.0]: https://github.com/Automattic/jetpack-connection/compare/v9.22.0...v9.23.0
 [9.22.0]: https://github.com/Automattic/jetpack-connection/compare/v9.21.3...v9.22.0
 [9.21.3]: https://github.com/Automattic/jetpack-connection/compare/v9.21.2...v9.21.3
 [9.21.2]: https://github.com/Automattic/jetpack-connection/compare/v9.21.1...v9.21.2

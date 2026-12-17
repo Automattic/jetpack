@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.8] - 2026-12-17
+### Changed
+- After a correct verification code, ask the user to log in again.
+
 ## [0.4.7] - 2026-12-16
 ### Fixed
 - Fix the login verification page not being found when the WordPress Address and Site Address are different. [#56205]
@@ -134,6 +138,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Use jetpack-config package for Account Protection initialization. [#40925]
 - Use jetpack-logo package for Account Protection logos. [#40925]
 
+[0.4.8]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.7...v0.4.8
 [0.4.7]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.6...v0.4.7
 [0.4.6]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.4...v0.4.5

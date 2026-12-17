@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Google Photos: Validate the picker session id read from the browser cookie and encode it before building the session REST path.
