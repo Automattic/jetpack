@@ -245,9 +245,11 @@ function forget_seen_banner_now() {
  * @since $$next-version$$
  */
 function clear_page_caches() {
+	global $wpdb;
 	do_action( 'jetpack_boost_clear_page_cache_all' );
 	if ( function_exists( 'wp_cache_clear_cache' ) ) {
-		wp_cache_clear_cache( get_current_blog_id() );
+		// 0 on single-site; a blog ID there reaches get_blog_option(), which only multisite defines.
+		wp_cache_clear_cache( $wpdb->blogid );
 	}
 }
 
