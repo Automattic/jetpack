@@ -16,10 +16,11 @@ import {
 	isEmailRateKnown,
 	useWidgetRootContext,
 	type DataFormat,
+	type MetricMessage,
 	type ReportParamsFieldAttributes,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { useCallback, useMemo } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, _x } from '@wordpress/i18n';
 import { link, people, percent, seen, send } from '@wordpress/icons';
 import { Icon, Stack } from '@jetpack-premium-analytics/externals';
 /**
@@ -181,6 +182,7 @@ export type EmailTopRowMetric = {
 	/** Counts are integers; rates are 0–1 fractions; `null` is unknown. */
 	value: number | null;
 	dataFormat: DataFormat;
+	message?: MetricMessage;
 };
 
 /**
@@ -190,11 +192,12 @@ export type EmailTopRowMetric = {
 export function hasEmailMetrics( summary: EmailRateSummary | undefined ): boolean {
 	return (
 		!! summary &&
-		EMAIL_METRICS.some( spec => {
-			const value = summary[ spec.key ];
+		( Boolean( summary.tracking_disabled ) ||
+			EMAIL_METRICS.some( spec => {
+				const value = summary[ spec.key ];
 
-			return value !== undefined && value !== null && Number.isFinite( Number( value ) );
-		} )
+				return value !== undefined && value !== null && Number.isFinite( Number( value ) );
+			} ) )
 	);
 }
 
@@ -202,21 +205,37 @@ export function toEmailTopRowMetrics(
 	summary: EmailRateSummary,
 	metric: EmailMetric
 ): EmailTopRowMetric[] {
+	const trackingDisabled = Boolean( summary.tracking_disabled );
+	const trackingOffMessage: MetricMessage = {
+		title: _x(
+			'Tracking off',
+			'Email tracking disabled status in stats',
+			'jetpack-premium-analytics-pkg'
+		),
+		description: __( 'Tracking was turned off for this email.', 'jetpack-premium-analytics-pkg' ),
+	};
+
 	return EMAIL_METRICS.filter(
 		spec =>
 			spec.views.includes( metric ) &&
 			! (
+				! trackingDisabled &&
 				spec.kind === 'count' &&
 				spec.uniqueOf &&
 				isUniqueCountUnknown( summary, spec.key, spec.uniqueOf )
 			)
-	).map( spec => ( {
-		key: spec.key,
-		icon: spec.icon,
-		label: spec.label(),
-		value: readTile( spec, summary ),
-		dataFormat: spec.kind === 'rate' ? RATE_FORMAT : HEADLINE_COUNT_FORMAT,
-	} ) );
+	).map( spec => {
+		const isDisabledMetric = trackingDisabled && spec.key !== 'total_sends';
+
+		return {
+			key: spec.key,
+			icon: spec.icon,
+			label: spec.label(),
+			value: isDisabledMetric ? null : readTile( spec, summary ),
+			dataFormat: spec.kind === 'rate' ? RATE_FORMAT : HEADLINE_COUNT_FORMAT,
+			...( isDisabledMetric && spec.kind === 'rate' ? { message: trackingOffMessage } : {} ),
+		};
+	} );
 }
 
 /**

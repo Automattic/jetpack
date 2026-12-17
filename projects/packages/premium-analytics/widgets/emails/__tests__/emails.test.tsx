@@ -177,6 +177,31 @@ describe( 'EmailsList', () => {
 		expect( screen.getByText( '0 opens, open rate unknown' ) ).toBeInTheDocument();
 	} );
 
+	it( 'shows an em dash and Tracking off for an email sent with tracking disabled', () => {
+		render(
+			<WidgetRoot attributes={ { reportParams: { from: '2026-06-01', to: '2026-06-30' } } }>
+				<EmailsList
+					rows={ [
+						row( {
+							id: 1,
+							label: 'Private send',
+							opens: 0,
+							uniqueOpens: 0,
+							opensRate: 0,
+							totalSends: 100,
+							trackingDisabled: true,
+						} ),
+					] }
+					metric="opens"
+				/>
+			</WidgetRoot>
+		);
+
+		expect( screen.getByText( '—' ) ).toBeInTheDocument();
+		expect( screen.getByText( 'Tracking off' ) ).toBeInTheDocument();
+		expect( screen.getByText( 'Tracking was turned off for this email.' ) ).toBeInTheDocument();
+	} );
+
 	it( 'restores the exact count and its unit behind an abbreviated one', () => {
 		render(
 			<WidgetRoot attributes={ { reportParams: { from: '2026-06-01', to: '2026-06-30' } } }>

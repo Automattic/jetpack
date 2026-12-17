@@ -1,0 +1,4 @@
+Significance: patch
+Type: enhancement
+
+Stats: show "Tracking off" instead of 0% for newsletter emails sent with open and click tracking disabled.

@@ -70,7 +70,7 @@ function routeRateResponse( options: unknown ) {
 }
 
 // The summary type is index-signature only; tests build fixtures as plain objects.
-const asSummary = ( fields: Record< string, number | null > ) =>
+const asSummary = ( fields: Record< string, number | boolean | null > ) =>
 	fields as unknown as StatsEmailBreakdown[ 'summary' ];
 
 describe( 'EmailTopRowWidget', () => {
@@ -316,6 +316,56 @@ describe( 'toEmailTopRowMetrics', () => {
 			total_opens: null,
 			total_clicks: 0,
 			clicks_rate: 0,
+		} );
+	} );
+
+	it( 'keeps Emails sent and marks rates as Tracking off when tracking is disabled', () => {
+		const opensMetrics = toEmailTopRowMetrics(
+			asSummary( {
+				total_sends: 100,
+				unique_opens: 0,
+				total_opens: 0,
+				opens_rate: 0,
+				tracking_disabled: true,
+			} ),
+			'opens'
+		);
+
+		expect(
+			Object.fromEntries( opensMetrics.map( metric => [ metric.key, metric.value ] ) )
+		).toEqual( {
+			total_sends: 100,
+			unique_opens: null,
+			total_opens: null,
+			opens_rate: null,
+		} );
+		expect( opensMetrics.find( metric => metric.key === 'opens_rate' )?.message ).toEqual( {
+			title: 'Tracking off',
+			description: 'Tracking was turned off for this email.',
+		} );
+
+		const clicksMetrics = toEmailTopRowMetrics(
+			asSummary( {
+				total_sends: 100,
+				total_opens: 0,
+				total_clicks: 0,
+				unique_clicks: 0,
+				clicks_rate: 0,
+				tracking_disabled: true,
+			} ),
+			'clicks'
+		);
+
+		expect(
+			Object.fromEntries( clicksMetrics.map( metric => [ metric.key, metric.value ] ) )
+		).toEqual( {
+			total_opens: null,
+			total_clicks: null,
+			clicks_rate: null,
+		} );
+		expect( clicksMetrics.find( metric => metric.key === 'clicks_rate' )?.message ).toEqual( {
+			title: 'Tracking off',
+			description: 'Tracking was turned off for this email.',
 		} );
 	} );
 } );
