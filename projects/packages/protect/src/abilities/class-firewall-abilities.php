@@ -48,14 +48,14 @@ class Firewall_Abilities extends Registrar {
 	/**
 	 * Each on/off setting: its field in the input and output, and the key the Protect settings route saves.
 	 *
-	 * @var array<string, string[]>
+	 * @var array<string, string>
 	 */
 	const SWITCHES = array(
-		'waf_module'      => array( 'active', 'waf' ),
-		'automatic_rules' => array( 'enabled', Waf_Rules_Manager::AUTOMATIC_RULES_ENABLED_OPTION_NAME ),
-		'protect_module'  => array( 'active', 'protect' ),
-		'ip_allow_list'   => array( 'enabled', Waf_Rules_Manager::IP_ALLOW_LIST_ENABLED_OPTION_NAME ),
-		'ip_block_list'   => array( 'enabled', Waf_Rules_Manager::IP_BLOCK_LIST_ENABLED_OPTION_NAME ),
+		'waf_module.active'       => 'waf',
+		'automatic_rules.enabled' => Waf_Rules_Manager::AUTOMATIC_RULES_ENABLED_OPTION_NAME,
+		'protect_module.active'   => 'protect',
+		'ip_allow_list.enabled'   => Waf_Rules_Manager::IP_ALLOW_LIST_ENABLED_OPTION_NAME,
+		'ip_block_list.enabled'   => Waf_Rules_Manager::IP_BLOCK_LIST_ENABLED_OPTION_NAME,
 	);
 
 	/**
@@ -147,7 +147,7 @@ class Firewall_Abilities extends Registrar {
 			),
 			'jetpack-protect/update-firewall' => array(
 				'label'               => __( 'Update firewall settings', 'jetpack-protect-pkg' ),
-				'description'         => 'Change the Jetpack Protect firewall settings on the site: turn the firewall (WAF), its automatic rules or brute force login protection on or off, turn the IP allow or block list on or off, and add or remove IP addresses, CIDR blocks or ranges on those lists. A list takes effect only while it is on. Lists change by adding and removing entries, so other entries stay. Refuses entries that cover every IPv4 or IPv6 address, or every public IPv6 address, and any change that would block the address this request comes from, when that address is known. Settings already as requested are left alone.',
+				'description'         => 'Change the Jetpack Protect firewall settings on the site: turn the firewall (WAF), its automatic rules or brute force login protection on or off, turn the IP allow or block list on or off, and add or remove IP addresses, CIDR blocks or ranges on those lists. A list takes effect only while it is on. Lists change by adding and removing entries, so other entries stay. Refuses entries that cover every IPv4 or IPv6 address, or every public IPv6 address, and changes that would block the address this request came from or put it on the block list, when that address is known. That address can be a WordPress.com or AI provider server, so make sure the person\'s own IP address is not in a blocked range. Settings already as requested are left alone.',
 				'input_schema'        => self::update_input_schema(),
 				'output_schema'       => self::status_schema(
 					array(
@@ -178,6 +178,9 @@ class Firewall_Abilities extends Registrar {
 	 * @return array
 	 */
 	public static function get_firewall() {
+		// First, because like the Protect page's settings read, it turns off automatic rules whose file is gone.
+		$rules_available = self::automatic_rules_available();
+
 		$state   = ( new Firewall() )->get_state();
 		$rules   = (array) $state['ipRules'];
 		$updated = $state['rulesUpdatedAt'];
@@ -190,7 +193,7 @@ class Firewall_Abilities extends Registrar {
 			'provided_by_host' => $state['providedByHost'],
 			'automatic_rules'  => array(
 				'enabled'      => self::get_saved( Waf_Rules_Manager::AUTOMATIC_RULES_ENABLED_OPTION_NAME ),
-				'available'    => self::automatic_rules_available( $state['hasScan'] ),
+				'available'    => $rules_available,
 				'last_updated' => null === $updated ? null : gmdate( 'c', $updated ),
 			),
 			'protect_module'   => Dashboard::get_module_state( 'protect' ),
@@ -217,7 +220,8 @@ class Firewall_Abilities extends Registrar {
 		$patch     = array();
 		$requested = false;
 
-		foreach ( self::SWITCHES as $group => list( $field, $key ) ) {
+		foreach ( self::SWITCHES as $name => $key ) {
+			list( $group, $field ) = explode( '.', $name );
 			if ( ! isset( $input[ $group ][ $field ] ) ) {
 				continue;
 			}
@@ -265,7 +269,7 @@ class Firewall_Abilities extends Registrar {
 			);
 		}
 
-		$refused = self::check_patch( $patch, $patch + $saved );
+		$refused = self::check_patch( $patch, $saved );
 		if ( $refused ) {
 			return $refused;
 		}
@@ -278,13 +282,21 @@ class Firewall_Abilities extends Registrar {
 			if ( is_wp_error( $result ) ) {
 				return $result;
 			}
+
+			// The firewall applies other changes only if it was on when the request began, so rebuild it after turning it on here.
+			if ( ! empty( $patch['waf'] ) && count( $patch ) > 1 && Waf_Runner::is_supported_environment() ) {
+				$rebuilt = Waf_Rules_Manager::reactivate_on_rules_option_change();
+				if ( is_wp_error( $rebuilt ) ) {
+					return $rebuilt;
+				}
+			}
 		}
 		$after = self::get_saved_values();
 
 		$changed = array();
-		foreach ( self::SWITCHES as $group => list( $field, $key ) ) {
+		foreach ( self::SWITCHES as $name => $key ) {
 			if ( $saved[ $key ] !== $after[ $key ] ) {
-				$changed[] = "$group.$field";
+				$changed[] = $name;
 			}
 		}
 		foreach ( self::LISTS as $group => $key ) {
@@ -300,10 +312,11 @@ class Firewall_Abilities extends Registrar {
 	 * Refuse a change the site can't make, before anything is saved.
 	 *
 	 * @param array $patch Settings to save, keyed as the Protect settings route takes them.
-	 * @param array $final Every setting as it would be after the save.
+	 * @param array $saved Every setting as saved now.
 	 * @return WP_Error|null
 	 */
-	private static function check_patch( $patch, $final ) {
+	private static function check_patch( $patch, $saved ) {
+		$final = $patch + $saved;
 		if ( array_intersect_key( $patch, array_flip( self::FIREWALL_ONLY ) ) && ! ( new Modules() )->is_module( 'waf' ) ) {
 			return new WP_Error(
 				'jetpack_protect_firewall_unavailable',
@@ -312,7 +325,7 @@ class Firewall_Abilities extends Registrar {
 			);
 		}
 
-		if ( ! empty( $patch[ Waf_Rules_Manager::AUTOMATIC_RULES_ENABLED_OPTION_NAME ] ) && ! self::automatic_rules_available( Dashboard::has_scan_plan() ) ) {
+		if ( ! empty( $patch[ Waf_Rules_Manager::AUTOMATIC_RULES_ENABLED_OPTION_NAME ] ) && ! self::automatic_rules_available() ) {
 			return new WP_Error(
 				'jetpack_protect_scan_plan_required',
 				__( 'Automatic firewall rules need a Jetpack Scan plan. Without one, the firewall still applies the IP lists. Nothing was changed.', 'jetpack-protect-pkg' ),
@@ -320,48 +333,59 @@ class Firewall_Abilities extends Registrar {
 			);
 		}
 
-		// The settings route checks a block list only when its entries are saved, not when it or the firewall is turned on.
+		// The settings route refuses these entries itself, even when the allow list covers the address too.
 		$block_list = Waf_Rules_Manager::IP_BLOCK_LIST_OPTION_NAME;
-		$block_on   = Waf_Rules_Manager::IP_BLOCK_LIST_ENABLED_OPTION_NAME;
-		$turns_on   = ! empty( $patch['waf'] ) || ! empty( $patch[ $block_on ] );
-		if ( isset( $patch[ $block_list ] ) || ( $turns_on && $final['waf'] && $final[ $block_on ] ) ) {
-			$valid = Firewall::validate_ip_block_list( $final[ $block_list ] );
-			if ( is_wp_error( $valid ) ) {
-				return new WP_Error(
-					'jetpack_protect_self_lockout',
-					$valid->get_error_message() . ' ' . __( 'Nothing was changed.', 'jetpack-protect-pkg' ),
-					array( 'status' => 409 )
-				);
-			}
+		if ( isset( $patch[ $block_list ] ) && self::covers_request_address( $final[ $block_list ] ) ) {
+			return new WP_Error(
+				'jetpack_protect_self_lockout',
+				__( 'The block list can’t include an entry or range that covers the address this request came from, even one the allow list also covers. Remove that entry or range, or add a narrower one. Nothing was changed.', 'jetpack-protect-pkg' ),
+				array( 'status' => 409 )
+			);
 		}
 
-		// The settings route doesn't check the allow list, but turning it off or removing from it can leave the caller blocked.
-		$allow_list = Waf_Rules_Manager::IP_ALLOW_LIST_OPTION_NAME;
-		$allow_on   = Waf_Rules_Manager::IP_ALLOW_LIST_ENABLED_OPTION_NAME;
-		if ( ( isset( $patch[ $allow_list ] ) || isset( $patch[ $allow_on ] ) ) && $final['waf'] && $final[ $block_on ] ) {
-			// validate_ip_block_list() fails for any list that covers the caller's address.
-			$blocked = is_wp_error( Firewall::validate_ip_block_list( $final[ $block_list ] ) );
-			$allowed = $final[ $allow_on ] && is_wp_error( Firewall::validate_ip_block_list( $final[ $allow_list ] ) );
-			if ( $blocked && ! $allowed ) {
-				return new WP_Error(
-					'jetpack_protect_self_lockout',
-					__( 'This change would block the address this request comes from, which is on the block list, and lock you out of your own site. Keep that address on the allow list and the allow list on, or remove it from the block list first. Nothing was changed.', 'jetpack-protect-pkg' ),
-					array( 'status' => 409 )
-				);
-			}
+		// As WordPress.com's firewall tool does, refuse only a change that would start blocking that address.
+		if ( self::blocks_request_address( $final ) && ! self::blocks_request_address( $saved ) ) {
+			return new WP_Error(
+				'jetpack_protect_self_lockout',
+				__( 'This change would block the address this request came from and lock the caller out of the site. Keep that address on the allow list and the allow list on, or remove the block list entry or range that covers it first. Nothing was changed.', 'jetpack-protect-pkg' ),
+				array( 'status' => 409 )
+			);
 		}
 
 		return null;
 	}
 
 	/**
-	 * Whether automatic rules can be turned on: with Scan, or with rules downloaded earlier, as the Protect page allows.
+	 * Whether these settings block the address this request came from, when that address is known.
 	 *
-	 * @param bool $has_scan Whether the site has a Jetpack Scan plan.
+	 * @param array $settings Every setting, keyed as the Protect settings route takes them.
 	 * @return bool
 	 */
-	private static function automatic_rules_available( $has_scan ) {
-		return $has_scan || ( method_exists( Waf_Runner::class, 'automatic_rules_available' ) && Waf_Runner::automatic_rules_available() );
+	private static function blocks_request_address( $settings ) {
+		return $settings['waf']
+			&& $settings[ Waf_Rules_Manager::IP_BLOCK_LIST_ENABLED_OPTION_NAME ]
+			&& self::covers_request_address( $settings[ Waf_Rules_Manager::IP_BLOCK_LIST_OPTION_NAME ] )
+			&& ! ( $settings[ Waf_Rules_Manager::IP_ALLOW_LIST_ENABLED_OPTION_NAME ] && self::covers_request_address( $settings[ Waf_Rules_Manager::IP_ALLOW_LIST_OPTION_NAME ] ) );
+	}
+
+	/**
+	 * Whether an IP list covers the address this request came from, when that address is known.
+	 *
+	 * @param string $list The list as stored.
+	 * @return bool
+	 */
+	private static function covers_request_address( $list ) {
+		// The Protect page's check fails for any list that covers it.
+		return is_wp_error( Firewall::validate_ip_block_list( $list ) );
+	}
+
+	/**
+	 * Whether automatic rules can be turned on: with Scan, or with rules downloaded earlier, as the Protect page allows.
+	 *
+	 * @return bool
+	 */
+	private static function automatic_rules_available() {
+		return Dashboard::has_scan_plan() || ( method_exists( Waf_Runner::class, 'automatic_rules_available' ) && Waf_Runner::automatic_rules_available() );
 	}
 
 	/**
@@ -374,12 +398,8 @@ class Firewall_Abilities extends Registrar {
 	 * @return string[]|WP_Error
 	 */
 	private static function read_entries( $value, $is_added ) {
-		if ( ! is_array( $value ) ) {
-			$value = array( $value );
-		}
-
 		$entries = array();
-		foreach ( $value as $entry ) {
+		foreach ( (array) $value as $entry ) {
 			$entry = is_string( $entry ) ? trim( $entry ) : '';
 			$valid = $is_added
 				? array( $entry ) === IP_Utils::get_ip_addresses_from_string( $entry )
@@ -423,8 +443,10 @@ class Firewall_Abilities extends Registrar {
 	 * @return bool
 	 */
 	private static function covers_every_visitor( $entry ) {
-		// Split as the firewall does to match a visitor; a block or range holding both ends holds everything between.
-		list( $low, $high ) = false !== strpos( $entry, '/' ) ? array( $entry, null ) : explode( '-', $entry ) + array( 1 => null );
+		// A CIDR block or single address stays whole; a block or range holding both ends holds everything between.
+		$ends = explode( '-', $entry );
+		$low  = $ends[0];
+		$high = $ends[1] ?? null;
 
 		$all = array(
 			array( '0.0.0.0', '255.255.255.255' ),
@@ -461,7 +483,7 @@ class Firewall_Abilities extends Registrar {
 		$entries = self::split_list( $rules[ self::LISTS[ $group ] ] ?? '' );
 
 		return array(
-			'enabled'   => ! empty( $rules[ self::SWITCHES[ $group ][1] ] ),
+			'enabled'   => ! empty( $rules[ self::SWITCHES[ "$group.enabled" ] ] ),
 			'entries'   => count( $entries ),
 			'addresses' => array_slice( $entries, 0, self::MAX_LIST_ENTRIES ),
 			'truncated' => count( $entries ) > self::MAX_LIST_ENTRIES,
@@ -491,7 +513,7 @@ class Firewall_Abilities extends Registrar {
 	 */
 	private static function get_saved_values() {
 		$values = array();
-		foreach ( array_merge( array_column( self::SWITCHES, 1 ), array_values( self::LISTS ) ) as $key ) {
+		foreach ( array_merge( array_values( self::SWITCHES ), array_values( self::LISTS ) ) as $key ) {
 			$values[ $key ] = self::get_saved( $key );
 		}
 		return $values;
@@ -517,17 +539,17 @@ class Firewall_Abilities extends Registrar {
 			);
 		};
 
-		$entries = array(
-			'type'     => 'array',
-			'maxItems' => self::MAX_ENTRY_CHANGES,
-			'items'    => array(
-				'type'      => 'string',
-				'minLength' => 1,
-				'maxLength' => 100,
-			),
-		);
+		$list = static function ( $name ) {
+			$entries = array(
+				'type'     => 'array',
+				'maxItems' => self::MAX_ENTRY_CHANGES,
+				'items'    => array(
+					'type'      => 'string',
+					'minLength' => 1,
+					'maxLength' => 100,
+				),
+			);
 
-		$list = static function ( $name ) use ( $entries ) {
 			return array(
 				'type'                 => 'object',
 				'properties'           => array(

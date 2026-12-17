@@ -84,6 +84,7 @@ class Firewall_Abilities_Test extends BaseTestCase {
 		foreach ( Settings::WAF_OPTIONS as $option ) {
 			delete_option( $option );
 		}
+		delete_option( Waf_Rules_Manager::AUTOMATIC_RULES_LAST_UPDATED_OPTION_NAME );
 		delete_option( Current_Plan::SITE_PRODUCTS_OPTION );
 		Jetpack_Options::delete_option( 'active_modules' );
 		wp_set_current_user( 0 );
@@ -264,11 +265,14 @@ class Firewall_Abilities_Test extends BaseTestCase {
 	 * @param string   $enabled Whether the block list is on.
 	 * @param array    $input   The input.
 	 * @param bool     $refused Whether it is refused.
+	 * @param string   $allowed The allow list, on when not empty.
 	 */
 	#[DataProvider( 'provide_block_list_switches' )]
-	public function test_turning_on_a_block_list_that_covers_the_caller( $active, $enabled, $input, $refused ) {
+	public function test_turning_on_a_block_list_that_covers_the_caller( $active, $enabled, $input, $refused, $allowed = '' ) {
 		update_option( Waf_Rules_Manager::IP_BLOCK_LIST_OPTION_NAME, '203.0.113.7' );
 		update_option( Waf_Rules_Manager::IP_BLOCK_LIST_ENABLED_OPTION_NAME, $enabled );
+		update_option( Waf_Rules_Manager::IP_ALLOW_LIST_OPTION_NAME, $allowed );
+		update_option( Waf_Rules_Manager::IP_ALLOW_LIST_ENABLED_OPTION_NAME, $allowed ? '1' : '' );
 		Jetpack_Options::update_option( 'active_modules', $active );
 
 		$result = self::call_ability( 'update-firewall', $input );
@@ -295,6 +299,7 @@ class Firewall_Abilities_Test extends BaseTestCase {
 			'list on, firewall stays off'  => array( array(), '', $list, false ),
 			'firewall on, list stays off'  => array( array(), '', $waf, false ),
 			'list already on, nothing new' => array( array( 'waf' ), '1', $list, false ),
+			'firewall on, caller allowed'  => array( array(), '1', $waf, false, '203.0.113.7' ),
 		);
 	}
 
@@ -391,6 +396,16 @@ class Firewall_Abilities_Test extends BaseTestCase {
 
 		$this->assertSame( array( 'automatic_rules.enabled' ), $result['changed'] );
 		$this->assertTrue( $result['automatic_rules']['enabled'] );
+	}
+
+	public function test_automatic_rules_whose_file_is_gone_are_reported_off() {
+		update_option( Waf_Rules_Manager::AUTOMATIC_RULES_ENABLED_OPTION_NAME, '1' );
+		update_option( Waf_Rules_Manager::AUTOMATIC_RULES_LAST_UPDATED_OPTION_NAME, time() );
+
+		$rules = self::call_ability( 'get-firewall' )['automatic_rules'];
+
+		$this->assertFalse( $rules['available'] );
+		$this->assertFalse( $rules['enabled'] );
 	}
 
 	public function test_only_administrators_can_use_the_firewall_abilities() {
