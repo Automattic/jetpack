@@ -8,7 +8,7 @@ settings:
   excludeLinksFromLockfile: false
   linkWorkspacePackages: false
 
-pnpmfileChecksum: sha256-I0MqPhuXlgC7rbksLQMxOB5q8UHvrdNy+nFgAnA817w=
+pnpmfileChecksum: sha256-2VMDD4uqVgXG3I9lHKA4qpI+YF6TzLmnninonTSihfA=
 
 patchedDependencies:
   '@wordpress/build': 400d15975e2251e440e1593b3db32fe0b5eebdd38a9d89551d39fe64d2d41eb8
