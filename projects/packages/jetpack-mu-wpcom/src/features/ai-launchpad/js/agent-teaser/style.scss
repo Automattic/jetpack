@@ -11,22 +11,11 @@
 	}
 }
 
-// The video section's layout follows the popup, whose width a scrollbar in the
-// content doesn't change.
-.ai-launchpad-agent-teaser__popup {
-	container: wpcom-agent-teaser-video-section / inline-size;
+.ai-launchpad-agent-teaser__note {
+	color: var(--wpds-color-foreground-content-neutral-weak);
 }
 
-// The video section runs edge to edge: no header bar, and none of the
-// content's padding, which sits in a cascade layer that this rule outranks.
-.ai-launchpad-agent-teaser__dialog-content {
-	padding: 0;
-}
-
-// Over the section, and pinned to the popup while the content scrolls.
-.ai-launchpad-agent-teaser__close {
-	position: absolute;
-	inset-block-start: var(--wpds-dimension-padding-sm);
-	inset-inline-end: var(--wpds-dimension-padding-sm);
-	z-index: 1;
+// On a narrow screen the two buttons don't fit on one line.
+.ai-launchpad-agent-teaser__footer {
+	flex-wrap: wrap;
 }
