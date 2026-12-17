@@ -1,0 +1,15 @@
+{
+	"orders/by-date": {
+		"fields": [
+			"orders_no",
+			"orders_value_net",
+			"orders_value_gross",
+			"total_sales",
+			"average_order_value",
+			"avg_items",
+			"coupons",
+			"refunds"
+		],
+		"params": [ "from", "to", "interval", "date_type" ]
+	}
+}

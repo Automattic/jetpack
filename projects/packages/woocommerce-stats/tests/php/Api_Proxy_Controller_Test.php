@@ -427,6 +427,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		return array(
 			'no connection'                   => array( 'no_connection', false, array() ),
 			'no connection, a named provider' => array( 'needs_connection', false, array( 'provider' => 'auto' ) ),
+			'a provider without the report'   => array( 'unsupported_provider', true, array( 'provider' => 'local' ) ),
 			'a plan refusal of WordPress.com' => array( 'jetpack_stats_requires_plan', true, array() ),
 		);
 	}

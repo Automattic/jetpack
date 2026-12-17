@@ -346,6 +346,16 @@ class Local_Report_Test extends BaseTestCase {
 		);
 	}
 
+	/**
+	 * The story mocks read what the store serves from this file, so a change here reaches them.
+	 */
+	public function test_serves_the_reports_the_story_mocks_serve_locally() {
+		$reports = wp_json_file_decode( dirname( __DIR__ ) . '/fixtures/local-reports.json', array( 'associative' => true ) );
+
+		// @phan-suppress-next-line PhanAccessMethodInternal -- The test checks the handler's own declaration.
+		$this->assertSame( array( 'orders/by-date' => ( new Core_Revenue_Stats_Handler() )->get_capability() ), $reports );
+	}
+
 	public function test_a_request_without_provider_still_goes_to_wordpress_com() {
 		$response = $this->get_report( array( 'report_fields' => self::FIELDS ) );
 
