@@ -181,10 +181,11 @@ class AutoloadGenerator {
 		}
 		$path = $filesystem->normalizePath( $path );
 
+		// Constant expressions (not $vendorDir/$baseDir) let opcache keep each manifest as an immutable array.
 		$baseDir = '';
 		if ( 0 === strpos( $path . '/', $vendorPath . '/' ) ) {
 			$path    = substr( $path, strlen( $vendorPath ) );
-			$baseDir = '$vendorDir';
+			$baseDir = 'dirname(__DIR__)';
 
 			if ( false !== $path ) {
 				$baseDir .= ' . ';
@@ -192,7 +193,7 @@ class AutoloadGenerator {
 		} else {
 			$path = $filesystem->normalizePath( $filesystem->findShortestPath( $basePath, $path, true ) );
 			if ( ! $filesystem->isAbsolutePath( $path ) ) {
-				$baseDir = '$baseDir . ';
+				$baseDir = 'dirname(__DIR__, 2) . ';
 				$path    = '/' . $path;
 			}
 		}
