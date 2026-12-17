@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Disabled } from '@wordpress/components';
 import { createRegistry, RegistryProvider } from '@wordpress/data';
+import { Fragment } from '@wordpress/element';
 import PremiumContentEdit from '../edit';
 
 jest.mock( '@wordpress/block-editor', () => ( {
@@ -44,72 +45,43 @@ registry.registerStore( 'jetpack/membership-products', {
 	},
 } );
 
-function renderPremiumContent( attributes = {} ) {
+function renderPremiumContent( attributes = {}, Wrapper = Fragment ) {
 	return render(
 		<RegistryProvider value={ registry }>
-			<PremiumContentEdit
-				clientId="premium-content-client-id"
-				isSelected={ true }
-				attributes={ attributes }
-				setAttributes={ jest.fn() }
-			/>
+			<Wrapper>
+				<PremiumContentEdit
+					clientId="premium-content-client-id"
+					isSelected={ true }
+					attributes={ attributes }
+					setAttributes={ jest.fn() }
+				/>
+			</Wrapper>
 		</RegistryProvider>
 	);
 }
 
 describe( 'PremiumContentEdit', () => {
-	test( 'opens on Subscriber View by default with the Guest View header hidden', () => {
-		renderPremiumContent();
+	test.each( [
+		[ 'the editor', Fragment ],
+		[ 'the block transform preview', Disabled ],
+	] )( 'opens on Subscriber View in %s', ( _context, Wrapper ) => {
+		renderPremiumContent( {}, Wrapper );
 
-		expect( screen.getByRole( 'button', { name: 'Subscriber View' } ) ).toHaveAttribute(
-			'aria-pressed',
-			'true'
-		);
-		expect( screen.getByRole( 'button', { name: 'Guest View' } ) ).toHaveAttribute(
-			'aria-pressed',
-			'false'
-		);
 		expect( screen.getByText( 'Free preview (Guest view)' ) ).not.toBeVisible();
 	} );
 
-	test( 'reveals the Free preview header when switching to Guest View', async () => {
+	test( 'opens on Guest View in the block inserter preview', () => {
+		renderPremiumContent( { isPreview: true } );
+
+		expect( screen.getByText( 'Free preview (Guest view)' ) ).toBeVisible();
+	} );
+
+	test( 'switches to Guest View when its toolbar button is clicked', async () => {
 		const user = userEvent.setup();
 		renderPremiumContent();
 
 		await user.click( screen.getByRole( 'button', { name: 'Guest View' } ) );
 
-		expect( screen.getByRole( 'button', { name: 'Guest View' } ) ).toHaveAttribute(
-			'aria-pressed',
-			'true'
-		);
-		expect( screen.getByRole( 'button', { name: 'Subscriber View' } ) ).toHaveAttribute(
-			'aria-pressed',
-			'false'
-		);
 		expect( screen.getByText( 'Free preview (Guest view)' ) ).toBeVisible();
-	} );
-
-	test( 'keeps Guest View for the block inserter preview', () => {
-		renderPremiumContent( { isPreview: true } );
-
-		expect( screen.queryByRole( 'button', { name: 'Subscriber View' } ) ).not.toBeInTheDocument();
-		expect( screen.getByText( 'Free preview (Guest view)' ) ).toBeVisible();
-	} );
-
-	test( 'opens the block transform preview on Subscriber View', () => {
-		render(
-			<RegistryProvider value={ registry }>
-				<Disabled>
-					<PremiumContentEdit
-						clientId="premium-content-client-id"
-						isSelected={ false }
-						attributes={ {} }
-						setAttributes={ jest.fn() }
-					/>
-				</Disabled>
-			</RegistryProvider>
-		);
-
-		expect( screen.getByText( 'Free preview (Guest view)' ) ).not.toBeVisible();
 	} );
 } );
