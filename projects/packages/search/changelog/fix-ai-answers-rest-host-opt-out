@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+AI Answers: Keep the setting off and unavailable in the dashboard when the host has turned AI off.

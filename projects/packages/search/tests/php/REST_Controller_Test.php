@@ -1014,6 +1014,28 @@ class REST_Controller_Test extends Search_TestCase {
 	}
 
 	/**
+	 * The host's AI opt-out blocks AI Answers even on a site with no master switch, as the block does.
+	 */
+	public function test_settings_follow_the_host_ai_opt_out() {
+		wp_set_current_user( $this->admin_id );
+		$this->enable_instant_search();
+		add_filter( 'wp_supports_ai', '__return_false' );
+
+		$get = new WP_REST_Request( 'GET', '/jetpack/v4/search/settings' );
+		$this->assertFalse( $this->server->dispatch( $get )->get_data()['ai_master_enabled'] );
+
+		$post = new WP_REST_Request( 'POST', '/jetpack/v4/search/settings' );
+		$post->set_header( 'content-type', 'application/json' );
+		$post->set_body( wp_json_encode( array( 'ai_answers_enabled' => true ), JSON_UNESCAPED_SLASHES ) );
+		$response = $this->server->dispatch( $post );
+
+		remove_filter( 'wp_supports_ai', '__return_false' );
+
+		$this->assertEquals( 400, $response->get_status() );
+		$this->assertFalse( (bool) get_option( 'jetpack_search_ai_answers_enabled', false ) );
+	}
+
+	/**
 	 * The reported master state is true on a site that has no master switch.
 	 */
 	public function test_get_settings_reports_the_ai_master_on_without_a_master_switch() {
