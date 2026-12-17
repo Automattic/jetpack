@@ -93,8 +93,11 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 			'backup'           => array(
 				'backup',
 				array(
+					'description'               => 'Automatic backups of your site, stored off-site.',
+					'long_description'          => 'Back up your site automatically and keep the copies off-site, safe if anything goes wrong. Higher plans also let you restore your site or download a copy of your backup.',
 					'included_long_description' => 'Your site is backed up automatically and stored off-site.',
 					'included_highlights'       => array( 'Automatic backups of your site' ),
+					'paid_highlights'           => array( 'Automatic backups of your site, stored off-site' ),
 				),
 			),
 			'jetpack-ai'       => array(
