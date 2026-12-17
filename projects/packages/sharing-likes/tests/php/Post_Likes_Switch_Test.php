@@ -45,7 +45,7 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 		$this->tear_down_site();
 		Constants::clear_constants();
 
-		foreach ( array( 'disabled_likes', 'disabled_reblogs', Template_Placements::OPTIONS[ Template_Placements::FEATURE_LIKES ] ) as $option ) {
+		foreach ( array( 'disabled_likes', 'disabled_reblogs', 'sharing-options', Template_Placements::OPTIONS[ Template_Placements::FEATURE_LIKES ] ) as $option ) {
 			delete_option( $option );
 		}
 
@@ -217,7 +217,7 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 	/**
 	 * Stored switch, options, post fields, and whether visitors see a Like button.
 	 *
-	 * @return array<string, array{0: mixed, 1: array<string, int>, 2: array<string, string>, 3: bool, 4?: bool}>
+	 * @return array<string, array{0: mixed, 1: array<string, mixed>, 2: array<string, string>, 3: bool, 4?: bool}>
 	 */
 	public static function provide_like_buttons(): array {
 		$switched_to_block = array(
@@ -238,6 +238,7 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 			// Before the rule changed, the switch inverted the sitewide setting; only Simple kept that.
 			'switched on, last edited before 2019'     => array( '1', array(), $before_2019, false ),
 			'Jetpack, switched on, edited before 2019' => array( '1', array(), $before_2019, true, false ),
+			'post type left out of the Likes display'  => array( null, array( 'sharing-options' => array( 'global' => array( 'show' => array( 'page' ) ) ) ), array(), false ),
 		);
 	}
 
@@ -245,7 +246,7 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 	 * On a block theme whose template placements put the Like block after the content.
 	 *
 	 * @param mixed                 $switched Stored `switch_like_status`, or null for none.
-	 * @param array<string, int>    $options  Options to store.
+	 * @param array<string, mixed>  $options  Options to store.
 	 * @param array<string, string> $fields   Post fields.
 	 * @param bool                  $expected Whether visitors see a Like button.
 	 * @param bool                  $simple   Whether this is a Simple site.
@@ -270,6 +271,8 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 
 		$this->assertSame( $expected, Post_Likes_Switch::post_shows_like_button( $post ) );
 		// Reader requests reach many blogs, so reading must not add a missing option.
-		$this->assertSame( $options['disabled_likes'] ?? false, get_option( 'disabled_likes' ) );
+		foreach ( array( 'disabled_likes', 'sharing-options' ) as $option ) {
+			$this->assertSame( $options[ $option ] ?? false, get_option( $option ), $option );
+		}
 	}
 }

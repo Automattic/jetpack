@@ -115,11 +115,17 @@ final class Post_Likes_Switch {
 	}
 
 	/**
-	 * Whether the legacy Like button shows on a post without a password, as `Jetpack_Likes_Settings::is_post_likeable()` decides.
+	 * Whether the legacy Like button shows on a single view of a post without a password.
+	 *
+	 * Copies `Jetpack_Likes_Settings::is_post_likeable()`, and the post-type part of its `is_likes_module_enabled()`.
 	 *
 	 * @param \WP_Post $post The post.
 	 */
 	private static function legacy_like_button_shows( \WP_Post $post ): bool {
+		if ( ! Likes_Options::likes_shown_on_single( $post->post_type ) ) {
+			return false;
+		}
+
 		$switched = get_post_meta( $post->ID, self::META_KEY, true );
 		$switched = is_array( $switched ) ? '' : $switched;
 		$sitewide = Likes_Options::likes_enabled_sitewide_read_only();

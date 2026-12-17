@@ -20,6 +20,15 @@ use Jetpack_Options;
 final class Likes_Options {
 
 	/**
+	 * Older keyword values of `sharing-options['global']['show']`, as lists.
+	 */
+	private const LEGACY_SHOW = array(
+		'posts'       => array( 'post', 'page' ),
+		'index'       => array( 'index' ),
+		'posts-index' => array( 'post', 'page', 'index' ),
+	);
+
+	/**
 	 * Whether Likes are on for every post.
 	 */
 	public static function likes_enabled_sitewide(): bool {
@@ -38,6 +47,64 @@ final class Likes_Options {
 	public static function likes_enabled_sitewide_read_only(): bool {
 		/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
 		return (bool) apply_filters( 'wpl_is_enabled_sitewide', ! get_option( 'disabled_likes' ) );
+	}
+
+	/**
+	 * Whether the Likes display settings show the legacy button on a single post of this type, as `Jetpack_Likes_Settings` decides.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $post_type Post type.
+	 */
+	public static function likes_shown_on_single( string $post_type ): bool {
+		$shown = in_array( $post_type, self::likes_shown_where(), true );
+
+		if ( 'page' === $post_type ) {
+			/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
+			return (bool) apply_filters( 'wpl_is_single_page_disabled', $shown );
+		}
+
+		/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
+		return (bool) apply_filters( "wpl_is_single_{$post_type}_disabled", $shown );
+	}
+
+	/**
+	 * Where Likes show, read without writing, with `Jetpack_Likes_Settings::get_options()`'s defaults.
+	 *
+	 * @return array Post types, plus `index` for the archive pages.
+	 */
+	private static function likes_shown_where(): array {
+		$sharing = get_option( 'sharing-options', array() );
+		$show    = is_array( $sharing ) && is_array( $sharing['global'] ?? null ) ? $sharing['global']['show'] ?? null : null;
+
+		if ( null === $show ) {
+			$commentable = array_filter(
+				get_post_types(
+					array(
+						'public'   => true,
+						'_builtin' => false,
+					)
+				),
+				static function ( $post_type ) {
+					return post_type_supports( $post_type, 'comments' );
+				}
+			);
+
+			/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
+			$show = apply_filters( 'jetpack_likes_default_post_types', array_merge( array( 'post', 'page' ), array_values( $commentable ) ) );
+		} elseif ( is_string( $show ) && isset( self::LEGACY_SHOW[ $show ] ) ) {
+			$show = self::LEGACY_SHOW[ $show ];
+		}
+
+		$setting = array(
+			'disabled' => get_option( 'disabled_likes' ),
+			'show'     => ! empty( $show ) ? (array) $show : array(),
+		);
+
+		/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
+		$setting = apply_filters( 'wpl_get_options', $setting );
+
+		return is_array( $setting['show'] ?? null ) ? $setting['show'] : array();
 	}
 
 	/**

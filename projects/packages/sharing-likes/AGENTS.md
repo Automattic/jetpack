@@ -108,8 +108,9 @@ files still define are deprecated wrappers around these classes.
 
 `Post_Likes_Switch::post_shows_like_button()` says whether a visitor to a post
 sees a Like button at all, legacy or block, which WordPress.com's post API and
-Reader read. Its legacy half copies `Jetpack_Likes_Settings::is_post_likeable()`,
-which this package cannot call, so change the two together. Its hooked-block
+Reader read. Its legacy half copies `Jetpack_Likes_Settings::is_post_likeable()`
+and the post-type part of its display settings (`Likes_Options::likes_shown_on_single()`),
+which this package cannot call, so change them together. Its hooked-block
 half asks `Hooked_Blocks::adds_block_to_post()`, which applies the hook's own
 gates but reads no template, so a template saved in the Site Editor can make it
 wrong. It runs on Reader requests across many blogs, so it reads the sitewide
