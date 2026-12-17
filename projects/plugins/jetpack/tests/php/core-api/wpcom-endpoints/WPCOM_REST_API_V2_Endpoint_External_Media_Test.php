@@ -859,6 +859,56 @@ class WPCOM_REST_API_V2_Endpoint_External_Media_Test extends Jetpack_REST_TestCa
 	}
 
 	/**
+	 * An error response from the proxy must be reported as a failed download, not saved as the photo.
+	 */
+	public function test_copy_proxied_image_reports_error_status_as_failed_download() {
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+
+		$temp_files    = glob( get_temp_dir() . '*.tmp' );
+		$mock_response = function () {
+			return array(
+				'headers'  => array(),
+				'body'     => '{"code":"request_failed","message":"Media request failed with status code: 403"}',
+				'response' => array(
+					'code'    => 500,
+					'message' => 'Internal Server Error',
+				),
+			);
+		};
+		add_filter( 'pre_http_request', $mock_response );
+
+		$request = new WP_REST_Request( Requests::POST, '/wpcom/v2/external-media/copy/google_photos' );
+		$request->set_body_params(
+			array(
+				'should_proxy' => true,
+				'media'        => array(
+					array(
+						'guid' => wp_json_encode(
+							array(
+								'url'  => self::IMAGE_URL,
+								'name' => $this->image_name . '.jpg',
+							),
+							JSON_UNESCAPED_SLASHES
+						),
+					),
+				),
+			)
+		);
+
+		$data = $this->server->dispatch( $request )->get_data();
+		remove_filter( 'pre_http_request', $mock_response );
+
+		$left_behind = array_diff( glob( get_temp_dir() . '*.tmp' ), $temp_files );
+		foreach ( $left_behind as $file ) {
+			unlink( $file );
+		}
+
+		$this->assertWPError( $data[0] );
+		$this->assertSame( 'Could not download the media file.', $data[0]->get_error_message() );
+		$this->assertSame( array(), $left_behind );
+	}
+
+	/**
 	 * Tests connection response for Google Photos.
 	 */
 	public function test_connection_google_photos() {
