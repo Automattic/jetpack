@@ -922,6 +922,12 @@ const { state, actions } = store( NAMESPACE, {
 			registerField( fieldId, fieldType, fieldLabel, fieldValue, fieldIsRequired, fieldExtra );
 		},
 
+		// Bind's first pass clears inputs filled before hydration. Runs after those inputs.
+		markFormReady() {
+			const { ref } = getElement();
+			ref?.setAttribute( 'data-jp-form-ready', 'true' );
+		},
+
 		scrollToWrapper() {
 			const context = getContext();
 

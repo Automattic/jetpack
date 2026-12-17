@@ -23,7 +23,16 @@ class Premium_Pricing {
 			return null;
 		}
 
+		$offer = $yearly_pricing['introductory_offer'] ?? null;
+
 		return array(
+			'couponDiscount'      => $yearly_pricing['coupon_discount'] ?? null,
+			'introductoryOffer'   => $offer ? array(
+				'intervalUnit'                => $offer->interval_unit ?? null,
+				'intervalCount'               => $offer->interval_count ?? null,
+				'transitionAfterRenewalCount' => $offer->transition_after_renewal_count ?? null,
+				'reason'                      => ! empty( $offer->reason ),
+			) : null,
 			'priceBefore'         => $yearly_pricing['full_price'],
 			'priceAfter'          => $yearly_pricing['discount_price'],
 			'currencyCode'        => $yearly_pricing['currency_code'],

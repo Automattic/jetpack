@@ -15,9 +15,10 @@ return make_phan_config(
 	array(
 		'+stubs'            => array( 'amp', 'wpcom' ),
 		'exclude_file_list' => array(
-			// Testing mocks that override AMP stubs.
+			// Testing mocks that override AMP and wpcom stubs.
 			'tests/php/mocks/amp-is-request-mock.php',
 			'tests/php/mocks/class-amp-base-sanitizer.php',
+			'tests/php/mocks/wpcom-features-mock.php',
 		),
 	)
 );

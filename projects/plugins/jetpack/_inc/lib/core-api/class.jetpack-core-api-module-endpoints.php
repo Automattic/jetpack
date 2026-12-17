@@ -413,10 +413,27 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 				return $this->get_module( $request );
 			}
 
-			return $this->get_all_options();
-		} else {
-			return $this->update_data( $request );
+			$response = $this->get_all_options();
+			if ( current_user_can( 'manage_options' ) ) {
+				require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships-paywall-rules-settings.php';
+				if ( Jetpack_Memberships_Paywall_Rules::is_enabled() ) {
+					$response->data['jetpack_paywall_rules'] = Jetpack_Memberships_Paywall_Rules_Settings::get();
+				}
+			}
+			return $response;
 		}
+
+		$input = $request->get_json_params() ?? $request->get_body_params();
+		if ( is_array( $input ) && array_key_exists( 'jetpack_paywall_rules', $input ) ) {
+			if ( 'POST' !== $request->get_method() || isset( $request->get_url_params()['slug'] ) ) {
+				return new WP_Error( 'invalid_paywall_rules_request', __( 'Save paywall rules with a POST to the settings endpoint.', 'jetpack' ), array( 'status' => 400 ) );
+			}
+
+			require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships-paywall-rules-settings.php';
+			return Jetpack_Memberships_Paywall_Rules_Settings::update_settings( $input, $request->is_json_content_type() ? $request->get_body() : '' );
+		}
+
+		return $this->update_data( $request );
 	}
 
 	/**
@@ -1072,6 +1089,20 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 					$updated   = (string) get_option( $option ) !== (string) $sub_value ? update_option( $option, $sub_value ) : true;
 					break;
 
+				case 'jetpack_subscribe_overlay_rules':
+				case 'jetpack_subscribe_modal_rules':
+				case 'jetpack_subscribe_floating_button_rules':
+					require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-subscribe-form-rules.php';
+					$form      = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_form_for_option( $option );
+					$sub_value = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( $form, $value );
+					if ( is_wp_error( $sub_value ) ) {
+						$error   = $sub_value->get_error_message();
+						$updated = false;
+						break;
+					}
+					$updated = get_option( $option ) !== $sub_value ? update_option( $option, $sub_value ) : true;
+					break;
+
 				case 'stb_enabled':
 				case 'stc_enabled':
 				case 'sm_enabled':
@@ -1083,6 +1114,7 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 				case 'jetpack_author_in_email':
 				case 'jetpack_post_date_in_email':
 				case 'wpcom_subscription_emails_use_excerpt':
+				case 'wpcom_subscription_emails_only_track_if_allowed':
 				case 'jetpack_subscriptions_subscribe_post_end_enabled':
 				case 'jetpack_subscriptions_login_navigation_enabled':
 				case 'jetpack_subscriptions_subscribe_navigation_enabled':
@@ -1844,7 +1876,7 @@ class Jetpack_Core_API_Module_Data_Endpoint {
 	 * decides if the current user has enough privileges to act.
 	 *
 	 * @since 4.3.0
-	 * @since $$next-version$$ Checks each module's own capability.
+	 * @since 16.5.1 Checks each module's own capability.
 	 *
 	 * @param WP_REST_Request|null $request The request sent to the WP REST API.
 	 *

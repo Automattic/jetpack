@@ -38,6 +38,8 @@ The keys name the data, not a control. A surface reflects a key in the way that 
 
 A day is a day of the site, in its timezone. A year or a month stands for all of its days, as a value and as either end of a range. A list allows the days of any of its values.
 
+A duration counts whole days: weeks alone, as `P4W`, or years, months and days in that order, as `P1Y6M`.
+
 ### What the client reads
 
 The client parses no ISO 8601. It reads `period` resolved into windows of site days, which is the `ReportDataPolicy` of the data package.
@@ -49,6 +51,41 @@ The client parses no ISO 8601. It reads `period` resolved into windows of site d
 | `2026-03-15/..` | `{ from: '2026-03-15' }`                   |
 
 A `last` window ends today, so the client works out its first day, and does it again when the site's day changes.
+
+## Declaring a policy
+
+A dashboard section, a reports page and a single-report page take a policy when they register, as `data_policy`, and the copy beside what it locks as `policy_message`.
+
+```php
+register_single_report_page(
+	DASHBOARD_NAME,
+	'my-plugin/orders',
+	array(
+		'data_policy'    => static function () {
+			return my_plugin_has_full_history() ? null : array( 'period' => 'P30D' );
+		},
+		'policy_message' => array(
+			'period' => array(
+				'description' => __( 'This report covers the last 30 days. <link>Learn more</link>', 'my-plugin' ),
+				'link_url'    => 'https://example.com/support',
+				'action'      => array(
+					'label' => __( 'Get more history', 'my-plugin' ),
+					'url'   => 'https://example.com/more-history',
+				),
+			),
+		),
+	)
+);
+```
+
+Each argument is a value, or a callable that returns it and receives the section or the page. `null` sets no limit, and so does a policy with no key.
+
+`Report_Data_Policy::resolve()` reads the policy on each request and resolves `period` into the windows the client reads. A value it cannot read is a `_doing_it_wrong()`, and it is left out rather than opened: a `period` with no readable value allows no day, and the date control then offers today alone. A key it does not know is reported too, and it closes the `period` whatever else the policy declares. A `period` written as a keyed array, such as one with `from` and `to`, is reported and allows no day: it takes one value, or a list of them.
+
+| Declared on                            | Published as                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------- |
+| A reports page or a single-report page | `data_policy` and `policy_message`, in the page's record.                       |
+| A dashboard section                    | `premium_analytics.section_data_policies`, in the script data, by section slug. |
 
 ## How the UI reflects it
 
@@ -70,24 +107,28 @@ The CSV export has no key of its own. It exports the period on screen, so `perio
 
 A provider is mounted per surface: a dashboard section, a report page, one widget. A policy reaches as far as the provider it was turned into.
 
-An inner provider replaces the outer one. The two are not merged.
+The dashboard mounts the provider of a section and of a single-report page from what each declares, and its routes keep their URLs within it. A page that declares no policy follows its section's. A section that declares one follows it instead of the date limits of the Jetpack Stats plans.
 
-## The upsell copy
+An inner provider inherits the outer scope and overrides only what it is given. One with no date limits keeps the outer ones, and one with its own replaces them whole.
+
+## The message beside a limit
 
 The copy beside the locked options is not part of the policy, because it says how a limit is presented and not what the data allows. It is where a consumer tells the reader why the limit is there, under the key it speaks for: `period` or `intervals`.
 
-It is the second argument of `reportScopeFromDatePolicy()`. A key with no copy shows its limit and no message.
+A registration declares it as `policy_message`: a `description`, where `<link>` wraps the link to `link_url`, and an `action` with a `label` and a `url`. A `link_url` or an `action` left out leaves its link out.
+
+On the client it is the second argument of `reportScopeFromDatePolicy()`. A key with no copy shows its limit and no message.
 
 ## Example
 
-A consumer that reads its own feature, and mounts a report under the policy it gets from it:
+A section or a page needs none of this, because the dashboard reads what it declares. A consumer that mounts a provider of its own, around one widget for instance, builds the scope from its policy:
 
 ```tsx
 const policy: ReportDataPolicy = hasFullHistory ? {} : { period: [ { last: { days: 30 } } ] };
 
 const datePolicy = datePolicyFromDataPolicy( policy, reportingTimeZone() );
 const scope = reportScopeFromDatePolicy( datePolicy, {
-	period: { description, supportUrl, upgradeUrl },
+	period: { description, linkUrl, action },
 } );
 
 return <ReportScopeProvider { ...scope }>{ children }</ReportScopeProvider>;

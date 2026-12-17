@@ -154,7 +154,7 @@ export function FeatureDelivery( { state }: FeatureDeliveryProps ) {
 
 	return (
 		<Stack direction="row" align="start" gap="sm" className={ styles[ 'delivery-note' ] }>
-			<Icon icon={ info } size={ 20 } className={ styles[ 'inline-icon' ] } />
+			<Icon icon={ info } size={ 16 } className={ styles[ 'inline-icon' ] } />
 			{ /* Separate sentences rather than a joined string: not every script spaces them. */ }
 			<Stack direction="column" gap="xs">
 				{ moduleNote ? <Text variant="body-sm">{ moduleNote }</Text> : null }

@@ -9,6 +9,8 @@ import { date } from '@wordpress/date';
 // This import pulls @jetpack-premium-analytics/data into woo's Jest program, so a woo test
 // failure can originate in Premium Analytics source with nothing in this package to say so.
 import { resetForcedStateQueries } from '../../../../premium-analytics/packages/widgets-toolkit/src/stories/mocks/register-report-mocks';
+// The refusals the proxy answers: `Api_Proxy_Controller_Test` holds the proxy to this same file.
+import refusals from '../../../tests/fixtures/report-refusals.json';
 import { storyReportParams } from '../story-report-params';
 import {
 	buildBookingsByDateResponse,
@@ -134,12 +136,18 @@ const UNLIMITED_PLAN: WooReportMockPlan = 'paid';
 
 let mockPlan: WooReportMockPlan = UNLIMITED_PLAN;
 
+// The providers WordPress.com serves on the mocked site, which keeps the default provider setting.
+const WPCOM_PROVIDERS: readonly string[] = [ 'auto', 'wpcom' ];
+
+let mockIsConnected = true;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Whether the mocked store's today is the site's real day, or the last day of the fixed windows.
 let mockFollowsRealDay = false;
 
-export type WooReportMockState = 'error' | 'error-retryable' | 'loading' | 'empty';
+export type WooReportMockState =
+	'error' | 'error-retryable' | 'loading' | 'empty' | 'needs-connection';
 
 export type WooReportPath = ( typeof WOO_REPORT_PATHS )[ keyof typeof WOO_REPORT_PATHS ];
 
@@ -151,6 +159,12 @@ const matchedOverrides = new Set< string >();
 
 const queryOf = ( requestPath: string ) =>
 	new URLSearchParams( requestPath.split( '?' )[ 1 ] ?? '' );
+
+// A copy per request: the report client marks the error it is handed.
+const refusalOf = ( code: keyof typeof refusals ) => ( {
+	...refusals[ code ],
+	data: { ...refusals[ code ].data },
+} );
 
 // Matched at the end of the path, so forcing `coupons/` leaves `coupons/by-date` alone.
 const requestsPath = ( requestPath: string, fragment: string ) =>
@@ -198,11 +212,34 @@ function planRefusal( requestPath: string ): object | undefined {
 		return undefined;
 	}
 
+	const refusal = refusalOf( 'jetpack_stats_requires_plan' );
+
 	return {
-		code: 'jetpack_stats_requires_plan',
+		...refusal,
 		message: `This store's plan covers the last ${ days } days of this report, from ${ earliestDate }.`,
-		data: { status: 403, feature: 'history', earliest_date: earliestDate },
+		data: { ...refusal.data, earliest_date: earliestDate },
 	};
+}
+
+/**
+ * The refusal a mocked site without a connection owes a report: `needs_connection` from the
+ * provider the request names, `no_connection` from the proxy when it names none.
+ *
+ * @param {string} requestPath - The request path, query string included.
+ * @return {object|undefined} The error body, or undefined when the site can serve the request.
+ */
+function connectionRefusal( requestPath: string ): object | undefined {
+	if ( mockIsConnected || ! requestPath.startsWith( REPORTS_PATH ) ) {
+		return undefined;
+	}
+
+	const provider = queryOf( requestPath ).get( 'provider' );
+
+	if ( provider === null ) {
+		return refusalOf( 'no_connection' );
+	}
+
+	return WPCOM_PROVIDERS.includes( provider ) ? refusalOf( 'needs_connection' ) : undefined;
 }
 
 /**
@@ -226,6 +263,9 @@ function forcedResponse( requestPath: string ): Promise< unknown > | undefined {
 			return Promise.resolve(
 				requestPath.startsWith( WC_REST_PATH ) ? [] : { summary: {}, data: [] }
 			);
+		}
+		if ( state === 'needs-connection' ) {
+			return Promise.reject( refusalOf( 'needs_connection' ) );
 		}
 		if ( state === 'error-retryable' ) {
 			return Promise.reject( {
@@ -252,7 +292,8 @@ const wooReportMocksMiddleware: APIFetchMiddleware = async ( options: APIFetchOp
 		return forced;
 	}
 
-	const refusal = planRefusal( requestPath );
+	// WordPress.com decides the plan refusal, so a site without a connection never gets to it.
+	const refusal = connectionRefusal( requestPath ) ?? planRefusal( requestPath );
 
 	if ( refusal ) {
 		return Promise.reject( refusal );
@@ -332,6 +373,21 @@ export function setWooReportMockPlan( plan: WooReportMockPlan | null ): void {
 	resetForcedStateQueries();
 }
 
+/**
+ * Says whether the mocked site is connected to WordPress.com.
+ *
+ * @param {boolean} isConnected - Whether the site is connected.
+ * @return {void}
+ */
+function setMockIsConnected( isConnected: boolean ): void {
+	if ( isConnected === mockIsConnected ) {
+		return;
+	}
+
+	mockIsConnected = isConnected;
+	resetForcedStateQueries();
+}
+
 const isMockPlan = ( value: unknown ): value is WooReportMockPlan =>
 	typeof value === 'string' && Object.hasOwn( PLAN_HISTORY_DAYS, value );
 
@@ -341,18 +397,24 @@ type MockedSiteContext = {
 };
 
 /**
- * Story `beforeEach` that gives the mocked store the plan of the toolbar's "Site plan" control. The
- * control shows on stories tagged `mocked-site`, and only a story viewed on its own follows it.
+ * Story `beforeEach` that gives the mocked store the plan and the connection of the toolbar's "Site
+ * plan" and "Site connection" controls. The controls show on stories tagged `mocked-site`, and only
+ * a story viewed on its own follows them.
  *
  * @param {MockedSiteContext} context - The story context, read for its globals and view mode.
- * @return {Function} Cleanup restoring the plan with no limit.
+ * @return {Function} Cleanup restoring a connected store on the plan with no limit.
  */
 export function withMockedSite( { globals, viewMode }: MockedSiteContext ): () => void {
-	const plan = viewMode === 'story' ? globals.sitePlan : undefined;
+	const isOwnStory = viewMode === 'story';
+	const plan = isOwnStory ? globals.sitePlan : undefined;
 
 	setWooReportMockPlan( isMockPlan( plan ) ? plan : null );
+	setMockIsConnected( ! isOwnStory || globals.siteConnection !== 'disconnected' );
 
-	return () => setWooReportMockPlan( null );
+	return () => {
+		setWooReportMockPlan( null );
+		setMockIsConnected( true );
+	};
 }
 
 /**

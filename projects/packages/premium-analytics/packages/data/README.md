@@ -188,12 +188,22 @@ publishes no gates gets `OPEN_DATE_POLICY`.
 
 ### `getSectionDatePolicy( section )`
 
-Returns `getStatsDatePolicy()` for a dashboard section whose registration sets
-`follows_plan_date_limits` (Traffic, and the reports and ranges opened on it), and
-`OPEN_DATE_POLICY` for any other.
-`isPlanDateLimitedSection( section )` answers the same question as a boolean.
+Returns the date policy a dashboard section follows: the `data_policy` its registration
+declares, else `getStatsDatePolicy()` when it sets `follows_plan_date_limits` (Traffic, and the
+reports and ranges opened on it), else `OPEN_DATE_POLICY`.
 
 **Returns:** `StatsDatePolicy`
+
+### `getSurfaceDatePolicy( surface )`
+
+Returns the date policy of a dashboard section or a report page, and the copy its registration
+declares beside what the policy locks. A page that declares no policy follows its section. See
+[Report data policy](../../docs/report-data-policy.md).
+
+- `surface.section`: `string | undefined` - A dashboard section's slug
+- `surface.page`: a page record, which carries a `DataPolicyDeclaration` and its `dashboard_section`
+
+**Returns:** `{ datePolicy, upsell? }` - `upsell` is set when the policy is a declared one
 
 ### `applyStatsDatePolicy( params, policy, landingPresetId? )`
 
@@ -234,7 +244,7 @@ comparison. `OPEN_DATE_POLICY` sets none.
 
 The date options the surface's plan locks, as `DateLimits`: the policy's `lockedPresetIds`,
 `earliestDate` and `lockedIntervals`, plus the `upsell` for locked periods and the
-`intervalUpsell` for locked chart intervals, each copy carrying its own `onUpgradeClick`.
+`intervalUpsell` for locked chart intervals, each copy carrying its own `action`.
 The date controls read it through `useReportScope()`; absent where the host applies no limits.
 
 ### `datePolicyFromDataPolicy( policy, timeZone )`
@@ -362,7 +372,7 @@ This package exports the following public API:
 - `deriveComparisonRange` - The comparison window a range offers for a comparison preset, else its previous period
 - `getStatsDatePolicy` - The date limits the site's plan sets
 - `getSectionDatePolicy` - The date limits a dashboard section follows
-- `isPlanDateLimitedSection` - Whether a dashboard section's dates follow the plan
+- `getSurfaceDatePolicy` - The date limits a dashboard section or a report page follows, and their declared copy
 - `applyStatsDatePolicy` - Keep report params within a date policy
 - `getPolicyDefaultPreset` - The preset a page opens on within a date policy
 - `isPresetLockedByPolicy` - Whether a date policy locks a preset
@@ -388,5 +398,5 @@ This package exports the following public API:
 - `StatsDatePolicy` - The date limits a plan or a data policy sets
 - `DateLimitFeature` - The Stats gate a date limit comes from
 - `DateLimits` - The date limits a report scope declares to its controls
-- `DateLimitUpsellCopy` - The copy, links and upgrade callback of an upsell beside locked date options
+- `DateLimitUpsellCopy` - The copy, link and action of an upsell beside locked date options
 - `ReportDataPolicy` - What the data of a report allows: its period, its intervals and its comparison

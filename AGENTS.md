@@ -95,10 +95,12 @@ Follow `docs/coding-guidelines.md` § "Deprecating code":
 - Use WordPress data stores (`@wordpress/data`) for state management
 - Use `@wordpress/i18n` for translations with an appropriate unique text domain
 - When using TypeScript with Webpack, use `@babel/preset-typescript` rather than `ts-loader`
+- For UI with `@wordpress/ui` or `@wordpress/components`, follow the `wp-package-ui` skill (`.agents/skills/wp-package-ui/SKILL.md`), including its migration reference
 
 ### CSS / SCSS
 
 - Use BEM-like naming conventions
+- For colors, spacing, radii, typography and motion, use `--wpds-*` design tokens as the `wp-package-theme` skill (`.agents/skills/wp-package-theme/SKILL.md`) describes
 - Use CSS logical properties instead of physical direction/dimension mappings to make styles RTL-aware by default (reference: https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Logical_Properties)
 
 ### Comments
