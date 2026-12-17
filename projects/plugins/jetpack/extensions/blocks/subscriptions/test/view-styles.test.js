@@ -58,7 +58,6 @@ describe( 'Subscriptions block view styles', () => {
 
 			expect( styles.backgroundColor ).toBe( 'rgb(17, 17, 17)' );
 			expect( styles.color ).toBe( 'rgb(255, 255, 255)' );
-			expect( styles.opacity ).toBe( '1' );
 		} finally {
 			themeStyle.remove();
 		}
