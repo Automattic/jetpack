@@ -153,7 +153,7 @@ class Premium_Features {
 	 *
 	 * A menu hover in another Jetpack dashboard runs this too, so a failed lookup must not make a paid site look free.
 	 *
-	 * @since $$next-version$$
+	 * @since 4.10.2
 	 *
 	 * @return void
 	 */
