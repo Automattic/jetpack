@@ -600,6 +600,9 @@ class Error_Handler {
 	 *   Set it only for a code that is not a token problem, and so is not waiting on
 	 *   the owner's reconnect to become actionable. Setting it does not make the code
 	 *   trigger that reduction — it only exempts it from one.
+	 * - `blocks_relink` (bool): when true, this site-audience code stops a user relinking,
+	 *   even though it survives owner promotion. Set it for a code that means the site's
+	 *   own requests to WordPress.com fail, since relinking is one of them.
 	 * - `support_link` (bool): when true, `error_data['support_link']` is set on the
 	 *   displayable error, and My Jetpack's notice appends a "Contact Jetpack
 	 *   Support" link next to the reconnect CTA. Set it only where reconnecting is
@@ -737,6 +740,7 @@ class Error_Handler {
 				'message_callback'         => array( $this, 'get_outbound_wpcom_ssl_verification_failed_message' ),
 				'default_admin_notice'     => true,
 				'survives_owner_promotion' => true,
+				'blocks_relink'            => true,
 				'notice_link'              => array(
 					'label' => __( 'Visit Site Health', 'jetpack-connection' ),
 					'url'   => admin_url( 'site-health.php' ),
@@ -853,8 +857,8 @@ class Error_Handler {
 	/**
 	 * Whether a displayable site-audience error is on record that would stop a user relinking.
 	 *
-	 * Codes that survive owner promotion are inbound failures (WordPress.com cannot reach or
-	 * verify the site), which leave the outbound, blog-token-signed relink working.
+	 * Codes that survive owner promotion are skipped unless they set `blocks_relink`: the rest
+	 * are inbound failures, which leave the outbound, blog-token-signed relink working.
 	 *
 	 * @since 9.8.0
 	 *
@@ -866,7 +870,11 @@ class Error_Handler {
 		foreach ( $verified_errors as $error_code => $users ) {
 			$display_config = $this->get_error_display_config( $error_code );
 
-			if ( null === $display_config || ! empty( $display_config['survives_owner_promotion'] ) || ! is_array( $users ) ) {
+			if ( null === $display_config || ! is_array( $users ) ) {
+				continue;
+			}
+
+			if ( ! empty( $display_config['survives_owner_promotion'] ) && empty( $display_config['blocks_relink'] ) ) {
 				continue;
 			}
 

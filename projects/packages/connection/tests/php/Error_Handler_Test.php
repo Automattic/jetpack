@@ -2938,20 +2938,37 @@ class Error_Handler_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Test that a non-admin's own error loses the reconnect CTA while a site connection error is on record.
+	 * Site-audience errors that stop a user relinking.
+	 *
+	 * @return array
 	 */
-	public function test_get_displayable_errors_withholds_non_admin_cta_while_site_connection_is_broken() {
+	public static function relink_blocking_site_errors() {
+		return array(
+			'broken blog token'                     => array( 'no_valid_blog_token' ),
+			'site cannot verify WP.com certificate' => array( 'outbound_wpcom_ssl_verification_failed' ),
+		);
+	}
+
+	/**
+	 * Test that a non-admin's own error loses the reconnect CTA while a site connection error is on record.
+	 *
+	 * @dataProvider relink_blocking_site_errors
+	 *
+	 * @param string $site_error The site-level error code on record.
+	 */
+	#[DataProvider( 'relink_blocking_site_errors' )]
+	public function test_get_displayable_errors_withholds_non_admin_cta_while_site_connection_is_broken( $site_error ) {
 		$editor_id = $this->set_up_owner_and_viewer( 'editor' );
 		$this->store_verified_errors(
 			array(
-				'no_valid_blog_token' => array( '0' ),
+				$site_error           => array( '0' ),
 				'no_valid_user_token' => array( (string) $editor_id ),
 			)
 		);
 
 		$result = $this->error_handler->get_displayable_errors();
 
-		$this->assertArrayNotHasKey( 'no_valid_blog_token', $result, 'The site error itself stays hidden from a non-admin.' );
+		$this->assertArrayNotHasKey( $site_error, $result, 'The site error itself stays hidden from a non-admin.' );
 		$displayed = $result['no_valid_user_token'][ (string) $editor_id ];
 		$this->assertSame( 'none', $displayed['error_data']['action'] );
 		$this->assertStringContainsString( 'Ask an administrator', $displayed['error_message'] );
