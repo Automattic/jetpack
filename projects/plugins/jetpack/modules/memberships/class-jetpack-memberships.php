@@ -763,7 +763,7 @@ class Jetpack_Memberships {
 	 *     @type string      $access_level Access level (see projects/plugins/jetpack/extensions/blocks/subscriptions/constants.js for the values).
 	 *     @type int         $tier_id      Newsletter plan ID a paid reader needs, or 0 for any paid plan.
 	 *     @type string|null $rule_id      ID of the paywall rule that decided, or null.
-	 *     @type bool        $conflict     Whether rules naming plans in different currencies cover the post, which locks it for everyone who can't edit it.
+	 *     @type bool        $conflict     Whether incompatible currencies or unreadable rules restrict access to people who can edit the post.
 	 * }
 	 */
 	public static function get_post_access( $post_id = null ) {
@@ -941,7 +941,7 @@ class Jetpack_Memberships {
 		}
 
 		$access       = self::get_post_access( $post_id );
-		$post_tier_id = null === $access['rule_id'] ? get_post_meta( $post_id, self::$post_access_tier_meta_name, true ) : $access['tier_id'];
+		$post_tier_id = null === $access['rule_id'] && ! $access['conflict'] ? get_post_meta( $post_id, self::$post_access_tier_meta_name, true ) : $access['tier_id'];
 		if ( empty( $post_tier_id ) ) {
 			return null;
 		}

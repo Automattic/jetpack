@@ -22,11 +22,14 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 	 * Read the current rules and their currency conflicts.
 	 *
 	 * @since $$next-version$$
-	 * @return array Stored rules, revision and conflict pairs.
+	 * @return array|WP_Error Stored rules, revision and conflict pairs, or a read error.
 	 */
 	public static function get() {
 		self::load();
 		$rules = Jetpack_Memberships_Paywall_Rules::get();
+		if ( is_wp_error( $rules ) ) {
+			return $rules;
+		}
 		return self::state( $rules, Jetpack_Memberships_Paywall_Rules::conflicts( $rules ) );
 	}
 
@@ -88,8 +91,12 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 	public static function save( $revision, $rules ) {
 		self::load();
 		wp_cache_delete( Jetpack_Memberships_Paywall_Rules::OPTION, 'options' );
+		$stored = Jetpack_Memberships_Paywall_Rules::get();
+		if ( is_wp_error( $stored ) ) {
+			return $stored;
+		}
 		// Two saves in the same instant can both pass this check; only an atomic write in SQL would stop that.
-		if ( Jetpack_Memberships_Paywall_Rules::revision() !== $revision ) {
+		if ( Jetpack_Memberships_Paywall_Rules::revision( $stored ) !== $revision ) {
 			return new WP_Error(
 				'paywall_rules_changed',
 				__( 'The paywall rules changed since you loaded them. Reload them and try again.', 'jetpack' ),
@@ -97,13 +104,12 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 			);
 		}
 
-		$rules = Jetpack_Memberships_Paywall_Rules::sanitize( $rules );
+		$rules = Jetpack_Memberships_Paywall_Rules::sanitize( $rules, $stored );
 		if ( is_wp_error( $rules ) ) {
 			return $rules;
 		}
 
-		$stored = Jetpack_Memberships_Paywall_Rules::get();
-		$kept   = array_filter( $stored, fn( $rule ) => in_array( $rule, $rules, true ) );
+		$kept = array_filter( $stored, fn( $rule ) => in_array( $rule, $rules, true ) );
 		if ( array_values( $kept ) !== $rules && ! Jetpack_Memberships_Paywall_Rules::plan_allows_editing() ) {
 			return new WP_Error(
 				'paywall_rules_plan_required',
@@ -131,7 +137,11 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 		}
 
 		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, $rules, false );
-		if ( Jetpack_Memberships_Paywall_Rules::get() !== $rules ) {
+		$saved = Jetpack_Memberships_Paywall_Rules::get();
+		if ( is_wp_error( $saved ) ) {
+			return $saved;
+		}
+		if ( $saved !== $rules ) {
 			return new WP_Error( 'paywall_rules_not_saved', __( 'The paywall rules could not be saved.', 'jetpack' ), array( 'status' => 500 ) );
 		}
 		return self::state( $rules, $conflicts );

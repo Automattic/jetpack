@@ -169,6 +169,58 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 		$this->assertSame( array(), Jetpack_Memberships_Paywall_Rules::get() );
 	}
 
+	public static function failed_reads() {
+		return array(
+			'revision check'     => array( 1, 503, false ),
+			'update_option'      => array( 2, 500, false ),
+			'write verification' => array( 3, 503, true ),
+		);
+	}
+
+	/**
+	 * @dataProvider failed_reads
+	 */
+	#[DataProvider( 'failed_reads' )]
+	public function test_failed_read_during_save( $fail_at, $status, $committed ) {
+		$this->act_as_admin();
+		$before = $this->put( array( array( 'access' => 'subscribers' ) ) )->get_data();
+		$cancel = static function ( $sql ) use ( &$fail_at ) {
+			if ( str_starts_with( $sql, 'SELECT option_value' ) && str_contains( $sql, Jetpack_Memberships_Paywall_Rules::OPTION ) && 0 === --$fail_at ) {
+				return '';
+			}
+			return $sql;
+		};
+		$using  = (bool) wp_using_ext_object_cache( true );
+		add_filter( 'query', $cancel );
+		try {
+			$this->assertSame( $status, $this->put( array(), $before['revision'] )->get_status() );
+		} finally {
+			remove_filter( 'query', $cancel );
+			wp_using_ext_object_cache( $using );
+		}
+		$this->assertSame( $committed ? array() : $before['rules'], Jetpack_Memberships_Paywall_Rules::get() );
+	}
+
+	public function test_failed_read_is_not_an_empty_rule_list() {
+		global $wpdb;
+		$this->act_as_admin();
+		$fail     = static fn( $sql ) => str_starts_with( $sql, 'SELECT option_value' ) && str_contains( $sql, Jetpack_Memberships_Paywall_Rules::OPTION ) ? 'SELECT invalid_column' : $sql;
+		$using    = (bool) wp_using_ext_object_cache( true );
+		$suppress = $wpdb->suppress_errors();
+		try {
+			$this->assertSame( array(), Jetpack_Memberships_Paywall_Rules::get() );
+			add_filter( 'query', $fail );
+			$response = $this->server->dispatch( new WP_REST_Request( 'GET', self::ROUTE ) );
+			$this->assertSame( 503, $response->get_status() );
+			$this->assertSame( 'paywall_rules_unavailable', $response->get_data()['code'] );
+		} finally {
+			remove_filter( 'query', $fail );
+			$wpdb->suppress_errors( $suppress );
+			wp_using_ext_object_cache( $using );
+		}
+		$this->assertSame( array(), Jetpack_Memberships_Paywall_Rules::get() );
+	}
+
 	public function test_failed_write_is_reported() {
 		$this->act_as_admin();
 		$keep_old = static function ( $value, $old ) {

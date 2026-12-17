@@ -13,6 +13,8 @@ use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Jetpack_Token_Subscription_Service;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * @covers Jetpack_Memberships_Paywall_Rules
@@ -531,6 +533,78 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		} finally {
 			wp_using_ext_object_cache( $using );
 		}
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_failed_lookup_protects_posts_until_the_next_request() {
+		$post   = $this->create_post( array(), array( Jetpack_Memberships::$post_access_tier_meta_name => $this->create_plan( 10 ) ) );
+		$manual = $this->create_post( array(), array( Jetpack_Memberships::$post_access_set_by_hand_meta_name => true ) );
+		$page   = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$other  = $this->create_post();
+		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$this->set_rules( array( array() ) );
+		add_filter( 'earn_premium_content_subscription_service', static fn() => new Jetpack_Token_Subscription_Service() );
+
+		if ( ! function_exists( 'batcache_cancel' ) ) {
+			// phpcs:ignore Squiz.PHP.InnerFunctions.NotAllowed -- Isolated optional-plugin stub.
+			function batcache_cancel() {
+				$GLOBALS['batcache']->cancel = true;
+			}
+		}
+		$GLOBALS['batcache'] = (object) array( 'cancel' => false );
+
+		$cancel = static fn( $sql ) => str_starts_with( $sql, 'SELECT option_value' ) && str_contains( $sql, Jetpack_Memberships_Paywall_Rules::OPTION ) ? '' : $sql;
+		$using  = (bool) wp_using_ext_object_cache( true );
+		add_filter( 'query', $cancel );
+		try {
+			$this->assert_access( $post, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS );
+			$this->assertTrue( Jetpack_Memberships::get_post_access( $post )['conflict'] );
+			$this->assertNull( Jetpack_Memberships::get_post_tier( $post ) );
+			$this->assertTrue( DONOTCACHEPAGE );
+			$this->assertTrue( $GLOBALS['batcache']->cancel );
+			$this->assert_access( $manual, Service::POST_ACCESS_LEVEL_EVERYBODY );
+			$this->assert_access( $page, Service::POST_ACCESS_LEVEL_EVERYBODY );
+			wp_set_current_user( $editor );
+			$this->assertTrue( Jetpack_Memberships::user_can_view_post( $post ) );
+			$this->assertFalse( Jetpack_Memberships::user_has_subscription_access( $post ) );
+		} finally {
+			wp_set_current_user( 0 );
+			remove_filter( 'query', $cancel );
+			wp_using_ext_object_cache( $using );
+		}
+
+		$this->assertTrue( Jetpack_Memberships::get_post_access( $other )['conflict'] );
+		Jetpack_Memberships_Paywall_Rules::flush();
+		$this->assert_access( $post, Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
+	}
+
+	public function test_unreadable_rules_still_purge_on_term_changes() {
+		$post = $this->create_post();
+		$this->set_rules(
+			array(
+				array(
+					'tags' => array(
+						'mode'  => 'include',
+						'terms' => array( 'hot' ),
+					),
+				),
+			)
+		);
+		$stored = Jetpack_Memberships_Paywall_Rules::get();
+		$fail   = static fn() => new WP_Error( 'paywall_rules_unavailable' );
+		$filter = 'pre_option_' . Jetpack_Memberships_Paywall_Rules::OPTION;
+		add_filter( $filter, $fail );
+		$events = did_action( 'jetpack_paywall_access_changed' );
+		wp_set_object_terms( $post, array( $this->terms['hot'] ), 'post_tag' );
+		$this->assertGreaterThan( $events, did_action( 'jetpack_paywall_access_changed' ) );
+		wp_delete_term( $this->terms['hot'], 'post_tag' );
+		remove_filter( $filter, $fail );
+		$this->assertSame( $stored, Jetpack_Memberships_Paywall_Rules::get() );
 	}
 
 	public function test_simple_uses_the_host_option_value_with_a_persistent_cache() {

@@ -51,6 +51,8 @@ class Jetpack_Memberships_Paywall_Rules {
 		);
 		add_action( 'delete_term', array( __CLASS__, 'on_delete_term' ), 10, 3 );
 		add_filter( 'pre_option_' . self::OPTION, array( __CLASS__, 'read_persistent_rules' ), 10, 3 );
+		// Returning the old value stops update_option() if its own read failed.
+		add_filter( 'pre_update_option_' . self::OPTION, static fn( $new, $old ) => is_wp_error( $old ) ? $old : $new, 10, 2 );
 		add_action( 'add_option_' . self::OPTION, static fn( $option, $rules ) => self::rules_changed( (bool) $rules ), 10, 2 );
 		add_action( 'update_option_' . self::OPTION, static fn( $old, $new ) => self::rules_changed( $old || $new ), 10, 2 );
 		add_action( 'delete_option_' . self::OPTION, static fn() => self::rules_changed( true ) );
@@ -89,8 +91,12 @@ class Jetpack_Memberships_Paywall_Rules {
 
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The resolver caches prepared rules per request.
-		$value = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM $wpdb->options WHERE option_name = %s", $option ) );
-		return null === $value ? $default : maybe_unserialize( $value );
+		$rows = $wpdb->query( $wpdb->prepare( "SELECT option_value FROM $wpdb->options WHERE option_name = %s", $option ) );
+		if ( false === $rows ) {
+			return new WP_Error( 'paywall_rules_unavailable', __( 'The paywall rules could not be read. Reload to check the current rules before trying again.', 'jetpack' ), array( 'status' => 503 ) );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read the buffered result without running another query.
+		return $rows ? maybe_unserialize( $wpdb->get_var() ) : $default;
 	}
 
 	/**
@@ -137,7 +143,11 @@ class Jetpack_Memberships_Paywall_Rules {
 		if ( ! self::is_enabled() ) {
 			return false;
 		}
-		foreach ( self::get() as $rule ) {
+		$rules = self::get();
+		if ( ! is_array( $rules ) ) {
+			return true; // Purge if we cannot rule out a change in access.
+		}
+		foreach ( $rules as $rule ) {
 			if ( null === $key || ! empty( $rule[ $key ]['terms'] ) ) {
 				return true;
 			}
@@ -223,21 +233,22 @@ class Jetpack_Memberships_Paywall_Rules {
 	/**
 	 * The stored rules.
 	 *
-	 * @return array
+	 * @return array|WP_Error
 	 */
 	public static function get() {
 		$rules = get_option( self::OPTION, array() );
-		return is_array( $rules ) ? $rules : array();
+		return is_array( $rules ) || is_wp_error( $rules ) ? $rules : array();
 	}
 
 	/**
 	 * Fingerprint of the stored rules, so a client can tell that they changed since it read them.
 	 *
 	 * @param array[]|null $rules Rules to fingerprint. Defaults to the current stored rules.
-	 * @return string
+	 * @return string|WP_Error
 	 */
 	public static function revision( $rules = null ) {
-		return md5( maybe_serialize( $rules ?? self::get() ) );
+		$rules ??= self::get();
+		return is_wp_error( $rules ) ? $rules : md5( maybe_serialize( $rules ) );
 	}
 
 	/**
@@ -253,11 +264,22 @@ class Jetpack_Memberships_Paywall_Rules {
 	 * The strictest rule covering a post.
 	 *
 	 * @param int $post_id Post ID.
-	 * @return array|null The rule, or null when none covers the post. Its `conflict` is true when another covering rule names a plan in a different currency.
+	 * @return array|null The rule, or null when none covers the post. Unreadable rules and incompatible currencies restrict access to editors.
 	 */
 	public static function match( $post_id ) {
+		if ( 'post' !== get_post_type( $post_id ) ) {
+			return null;
+		}
 		$rules = self::prepared();
-		if ( ! $rules || 'post' !== get_post_type( $post_id ) ) {
+		if ( ! is_array( $rules ) ) {
+			return array(
+				'id'       => null,
+				'access'   => Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS,
+				'tier_id'  => 0,
+				'conflict' => true,
+			);
+		}
+		if ( ! $rules ) {
 			return null;
 		}
 
@@ -294,15 +316,20 @@ class Jetpack_Memberships_Paywall_Rules {
 	 *
 	 * A rule identical to its stored version is kept even if its plan is gone, so it can't block unrelated changes.
 	 *
-	 * @param mixed $rules Rules to validate.
+	 * @param mixed        $rules  Rules to validate.
+	 * @param array[]|null $stored Rules used to check the revision.
 	 * @return array|WP_Error
 	 */
-	public static function sanitize( $rules ) {
+	public static function sanitize( $rules, $stored = null ) {
 		if ( ! is_array( $rules ) || ! array_is_list( $rules ) ) {
 			return self::invalid( 0, __( 'rules must be a list.', 'jetpack' ) );
 		}
 
-		$stored   = array_column( self::get(), null, 'id' );
+		$stored ??= self::get();
+		if ( is_wp_error( $stored ) ) {
+			return $stored;
+		}
+		$stored   = array_column( $stored, null, 'id' );
 		$plan_ids = null;
 		$tier_ids = null;
 		$seen_ids = array();
@@ -461,6 +488,11 @@ class Jetpack_Memberships_Paywall_Rules {
 
 		$term_id = (int) $term_id;
 		$rules   = self::get();
+		if ( ! is_array( $rules ) ) {
+			self::flush();
+			self::purge();
+			return;
+		}
 		$changed = false;
 		foreach ( $rules as $index => $rule ) {
 			$list = $rule[ $key ] ?? null;
@@ -486,7 +518,7 @@ class Jetpack_Memberships_Paywall_Rules {
 	/**
 	 * Rules sorted strictest first, with category lists widened to their sub-categories.
 	 *
-	 * @return array
+	 * @return array|WP_Error
 	 */
 	private static function prepared() {
 		$blog_id = get_current_blog_id();
@@ -495,6 +527,18 @@ class Jetpack_Memberships_Paywall_Rules {
 		}
 
 		$rules = self::get();
+		if ( ! is_array( $rules ) ) {
+			// Avoid repeating a failed connection on every post or caching a temporary paywall.
+			if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+				define( 'DONOTCACHEPAGE', true );
+			}
+			if ( function_exists( 'batcache_cancel' ) ) {
+				batcache_cancel();
+			}
+			nocache_headers();
+			self::$prepared[ $blog_id ] = $rules;
+			return $rules;
+		}
 		if ( ! $rules ) {
 			self::$prepared[ $blog_id ] = array();
 			return array();
