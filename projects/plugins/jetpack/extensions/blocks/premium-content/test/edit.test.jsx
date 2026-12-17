@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Disabled } from '@wordpress/components';
 import { createRegistry, RegistryProvider } from '@wordpress/data';
 import PremiumContentEdit from '../edit';
 
@@ -43,13 +44,13 @@ registry.registerStore( 'jetpack/membership-products', {
 	},
 } );
 
-function renderPremiumContent() {
+function renderPremiumContent( attributes = {} ) {
 	return render(
 		<RegistryProvider value={ registry }>
 			<PremiumContentEdit
 				clientId="premium-content-client-id"
 				isSelected={ true }
-				attributes={ {} }
+				attributes={ attributes }
 				setAttributes={ jest.fn() }
 			/>
 		</RegistryProvider>
@@ -86,5 +87,29 @@ describe( 'PremiumContentEdit', () => {
 			'false'
 		);
 		expect( screen.getByText( 'Free preview (Guest view)' ) ).toBeVisible();
+	} );
+
+	test( 'keeps Guest View for the block inserter preview', () => {
+		renderPremiumContent( { isPreview: true } );
+
+		expect( screen.queryByRole( 'button', { name: 'Subscriber View' } ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Free preview (Guest view)' ) ).toBeVisible();
+	} );
+
+	test( 'opens the block transform preview on Subscriber View', () => {
+		render(
+			<RegistryProvider value={ registry }>
+				<Disabled>
+					<PremiumContentEdit
+						clientId="premium-content-client-id"
+						isSelected={ false }
+						attributes={ {} }
+						setAttributes={ jest.fn() }
+					/>
+				</Disabled>
+			</RegistryProvider>
+		);
+
+		expect( screen.getByText( 'Free preview (Guest view)' ) ).not.toBeVisible();
 	} );
 } );
