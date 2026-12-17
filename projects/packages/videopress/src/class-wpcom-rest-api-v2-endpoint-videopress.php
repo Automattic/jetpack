@@ -159,31 +159,26 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 					),
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => array( $this, 'videopress_block_update_poster' ),
-					'permission_callback' => function ( $request ) {
-						// Authorize the poster write against the specific video rather
-						// than the site-wide upload_files capability alone, so an author
-						// cannot overwrite the poster of another user's video by guid.
-						//
-						// upload_files is kept as a floor: for an attachment
-						// (post_status 'inherit') core maps edit_post to edit_posts for
-						// the post author, which a Contributor has and which does not
-						// imply the media rights this route needs.
-						if ( ! Data::can_perform_action() || ! current_user_can( 'upload_files' ) ) {
-							return false;
-						}
-
-						$attachment_id = self::get_video_attachment_id( $request->get_param( 'video_guid' ) );
-						if ( ! $attachment_id ) {
-							return new WP_Error(
-								'videopress_attachment_not_found',
-								__( 'This video could not be found in the Media Library. Restore it from the trash, if available, and try again.', 'jetpack-videopress-pkg' ),
-								array( 'status' => 403 )
-							);
-						}
-
-						return current_user_can( 'edit_post', $attachment_id );
-					},
+					'permission_callback' => array( $this, 'can_edit_video' ),
 				),
+			)
+		);
+
+		// AI chapter suggestions route.
+		register_rest_route(
+			$this->namespace,
+			$this->rest_base . '/(?P<video_guid>[A-Za-z0-9]{8})/chapter-suggestions',
+			array(
+				'args'                => array(
+					'video_guid' => array(
+						'description' => __( 'The VideoPress GUID.', 'jetpack-videopress-pkg' ),
+						'type'        => 'string',
+						'required'    => true,
+					),
+				),
+				'methods'             => array( WP_REST_Server::READABLE, WP_REST_Server::CREATABLE, WP_REST_Server::DELETABLE ),
+				'callback'            => array( $this, 'videopress_chapter_suggestions' ),
+				'permission_callback' => array( $this, 'can_edit_video' ),
 			)
 		);
 
@@ -831,6 +826,79 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 
 		$attachment = videopress_get_post_by_guid( $video_guid );
 		return $attachment ? (int) $attachment->ID : 0;
+	}
+
+	/**
+	 * Whether the current user may change the video the request's guid names.
+	 *
+	 * Authorizes against the specific video rather than the site-wide
+	 * upload_files capability alone, so an author cannot change another user's
+	 * video by guid. upload_files is kept as a floor: for an attachment
+	 * (post_status 'inherit') core maps edit_post to edit_posts for the post
+	 * author, which a Contributor has and which does not imply the media rights
+	 * these routes need.
+	 *
+	 * @param WP_REST_Request $request The request object.
+	 * @return bool|WP_Error
+	 */
+	public function can_edit_video( $request ) {
+		if ( ! Data::can_perform_action() || ! current_user_can( 'upload_files' ) ) {
+			return false;
+		}
+
+		$attachment_id = self::get_video_attachment_id( $request->get_param( 'video_guid' ) );
+		if ( ! $attachment_id ) {
+			return new WP_Error(
+				'videopress_attachment_not_found',
+				__( 'This video could not be found in the Media Library. Restore it from the trash, if available, and try again.', 'jetpack-videopress-pkg' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		return current_user_can( 'edit_post', $attachment_id );
+	}
+
+	/**
+	 * Read, ask for or dismiss the video's AI chapter suggestion on WordPress.com,
+	 * which keeps it apart from the video's chapters until the creator accepts it.
+	 *
+	 * @param WP_REST_Request $request The request object.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function videopress_chapter_suggestions( $request ) {
+		$result = Client::wpcom_json_api_request_as_blog(
+			'videos/' . $request->get_param( 'video_guid' ) . '/chapter-suggestions',
+			'2',
+			array( 'method' => $request->get_method() ),
+			null,
+			'wpcom'
+		);
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		$status = (int) wp_remote_retrieve_response_code( $result );
+		$body   = json_decode( wp_remote_retrieve_body( $result ), true );
+		if ( ! is_array( $body ) ) {
+			return new WP_Error(
+				'videopress_chapter_suggestions_failed',
+				__( 'WordPress.com did not answer the chapter suggestions request.', 'jetpack-videopress-pkg' ),
+				array(
+					'status'          => 502,
+					'upstream_status' => $status,
+				)
+			);
+		}
+
+		if ( $status >= 400 ) {
+			return new WP_Error(
+				is_string( $body['code'] ?? null ) ? $body['code'] : 'videopress_chapter_suggestions_failed',
+				is_string( $body['message'] ?? null ) ? $body['message'] : '',
+				array( 'status' => $status )
+			);
+		}
+
+		return rest_ensure_response( $body );
 	}
 
 	/**

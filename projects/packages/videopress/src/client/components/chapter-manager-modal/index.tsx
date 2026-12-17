@@ -609,6 +609,7 @@ export default function ChapterManagerModal( {
 									onSeek={ onSeek }
 									locked={ chaptersLocked }
 									readOnly={ readOnly }
+									guid={ guid }
 								/>
 							</div>
 						</div>

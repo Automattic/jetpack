@@ -24,6 +24,7 @@ import { validateRows } from '../../../utils/video-chapters/description';
 import { chaptersToRows } from '../state/chapters-session';
 import { clampToDuration } from '../timeline/timeline-shell';
 import ChapterRows from './chapter-rows';
+import ChapterSuggestions from './chapter-suggestions';
 import './style.scss';
 import type { ChaptersSession, ChaptersSessionAction } from '../state/chapters-session';
 import type { HistoryAction } from '../state/history';
@@ -43,6 +44,8 @@ export type ChaptersPanelProps = {
 	 * list is replaced by a notice.
 	 */
 	readOnly?: boolean;
+	/** The video's VideoPress guid; with it, the panel offers AI chapter suggestions. */
+	guid?: string;
 };
 
 /**
@@ -54,6 +57,7 @@ export type ChaptersPanelProps = {
  * @param props.onSeek   - Seek the preview player.
  * @param props.locked   - Whether a processing job or save locks editing.
  * @param props.readOnly - Whether a manual VTT locks editing.
+ * @param props.guid     - The video's VideoPress guid, for AI suggestions.
  * @return The panel element.
  */
 function ChaptersPanel( {
@@ -62,6 +66,7 @@ function ChaptersPanel( {
 	onSeek,
 	locked = false,
 	readOnly = false,
+	guid,
 }: ChaptersPanelProps ): ReactElement {
 	const durationMs = session.durationMs;
 
@@ -156,6 +161,15 @@ function ChaptersPanel( {
 				</p>
 			) : (
 				<div className="vp-chapters-panel__list">
+					{ guid ? (
+						<ChapterSuggestions
+							guid={ guid }
+							session={ session }
+							dispatch={ dispatch }
+							onSeek={ seekClamped }
+							locked={ locked }
+						/>
+					) : null }
 					<ChapterRows
 						session={ session }
 						dispatch={ dispatch }
