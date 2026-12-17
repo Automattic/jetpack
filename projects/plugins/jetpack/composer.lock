@@ -3531,11 +3531,12 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/protect",
-                "reference": "4834e74dc8c19676e0c9826854973a76f73f196e"
+                "reference": "cbf381dbae68ce4782d3313ae52e5d6f3cd9f47a"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
                 "automattic/jetpack-connection": "@dev",
+                "automattic/jetpack-feature-flags": "@dev",
                 "automattic/jetpack-ip": "@dev",
                 "automattic/jetpack-menu-badges": "@dev",
                 "automattic/jetpack-monitor": "@dev",

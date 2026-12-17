@@ -10,6 +10,7 @@ import formatNumber from '../../components/format-number';
 import TabLink from '../../components/tab-link';
 import isModuleActive from '../../data/is-module-active';
 import { recordEvent } from '../../data/tracks';
+import HostingMessage, { hasRecentDowntime } from './hosting-message';
 import gauge from './icon';
 import MonitorToggle, { useMonitorToggleData } from './monitor-toggle';
 import type { MonitorContext, Uptime, UptimeDay } from './types';
@@ -167,6 +168,9 @@ export default function MonitorCard( { state: monitor, settings, openTab }: Moni
 	const days = uptime?.days;
 	const status = getStatus( connected, uptime, failed );
 	const uptimePercent = days ? getUptimePercent( days ) : null;
+	const showHostingMessage = Boolean(
+		monitor?.hostingMessage && days && hasRecentDowntime( days )
+	);
 	const dayLabels = days?.map( day => ( {
 		day,
 		date: formatDay( day ),
@@ -284,6 +288,7 @@ export default function MonitorCard( { state: monitor, settings, openTab }: Moni
 								</VisuallyHidden>
 							</>
 						) }
+						{ showHostingMessage && <HostingMessage /> }
 						<div>
 							<TabLink tab="settings" params={ SETTINGS_PARAMS } onOpen={ openTab }>
 								{ __( 'Configure downtime monitoring', 'jetpack-protect-pkg' ) }

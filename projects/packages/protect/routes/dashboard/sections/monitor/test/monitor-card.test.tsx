@@ -42,6 +42,7 @@ const renderCard = (
 				offlineMode: false,
 				userConnected: true,
 				alertEmail: null,
+				hostingMessage: false,
 				...state,
 			} }
 			settings={
@@ -96,6 +97,28 @@ describe( 'MonitorCard', () => {
 		expect( screen.getByText( text ) ).toBeInTheDocument();
 		expect( mockApiFetch ).not.toHaveBeenCalled();
 	} );
+
+	it.each( [
+		[ 'the site qualifies and was down long enough', true, 16, true ],
+		[ 'the site does not qualify', false, 16, false ],
+		[ 'the site was not down long enough', true, 15, false ],
+	] )(
+		'asks about the hosting message only when %s',
+		async ( _name, hostingMessage, downtimeInMinutes, asked ) => {
+			mockApiFetch.mockResolvedValue( {
+				days: [ { date: '2026-03-13', status: 'down', downtimeInMinutes } ],
+				isUp: true,
+			} );
+			renderCard( {}, { hostingMessage } );
+
+			await expect( screen.findByText( 'Operational' ) ).resolves.toBeInTheDocument();
+			expect(
+				mockApiFetch.mock.calls.some(
+					( [ { path } ] ) => path === '/jetpack/v4/protect-dashboard/hosting-message'
+				)
+			).toBe( asked );
+		}
+	);
 
 	it( 'offers a retry that skips the remembered failure when WordPress.com fails', async () => {
 		mockApiFetch.mockRejectedValueOnce( { code: 'uptime_unavailable' } );
@@ -184,6 +207,7 @@ describe( 'MonitorCard', () => {
 						offlineMode: false,
 						userConnected: true,
 						alertEmail: null,
+						hostingMessage: false,
 					} }
 					settings={
 						{ settings: live, isSaving: () => false, refresh } as unknown as ProtectSettingsData

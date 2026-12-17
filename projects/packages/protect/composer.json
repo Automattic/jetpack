@@ -7,6 +7,7 @@
 		"php": ">=7.4",
 		"automattic/jetpack-admin-ui": "@dev",
 		"automattic/jetpack-connection": "@dev",
+		"automattic/jetpack-feature-flags": "@dev",
 		"automattic/jetpack-ip": "@dev",
 		"automattic/jetpack-menu-badges": "@dev",
 		"automattic/jetpack-monitor": "@dev",

@@ -127,6 +127,7 @@ class Dashboard {
 		}
 		Threat_Count::init();
 		Settings::init();
+		Hosting_Message::register_feature_flag();
 		// On plugins_loaded, so any plugin can turn abilities off with `jetpack_wp_abilities_enabled`.
 		if ( did_action( 'plugins_loaded' ) ) {
 			Protect_Abilities::init();
