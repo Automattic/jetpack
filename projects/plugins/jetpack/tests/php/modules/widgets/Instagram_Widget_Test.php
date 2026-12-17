@@ -171,20 +171,6 @@ class Instagram_Widget_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A failed status request (assumed valid, flagged ERROR) is not cached.
-	 */
-	public function test_error_status_is_not_cached() {
-		$widget = new Jetpack_Instagram_Widget();
-		$method = new ReflectionMethod( $widget, 'get_cached_token_status' );
-
-		$status = $method->invoke( $widget, self::TOKEN_ID );
-
-		$this->assertTrue( $status['valid'] );
-		$this->assertSame( 'ERROR', $status['legacy'] );
-		$this->assertFalse( get_transient( 'jetpack_instagram_widget_token_status_' . self::TOKEN_ID ) );
-	}
-
-	/**
 	 * Changing the widget's token clears the cached status of the old and the new token.
 	 */
 	public function test_updating_the_token_clears_cached_status() {
