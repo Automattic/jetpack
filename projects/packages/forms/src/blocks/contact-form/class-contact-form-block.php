@@ -1213,14 +1213,7 @@ class Contact_Form_Block {
 		wp_register_style(
 			self::EDITOR_STYLE_HANDLE,
 			add_query_arg( 'minify', 'false', $url ),
-			array_values(
-				array_filter(
-					$asset['dependencies'],
-					function ( $dependency ) {
-						return wp_style_is( $dependency, 'registered' );
-					}
-				)
-			),
+			array(), // The script's dependencies' styles are editor UI, not for the canvas.
 			$asset['version']
 		);
 	}

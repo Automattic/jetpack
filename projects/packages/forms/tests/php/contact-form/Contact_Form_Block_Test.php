@@ -597,6 +597,34 @@ class Contact_Form_Block_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Test that the editor stylesheet is registered without the editor UI styles it would pull into the canvas.
+	 */
+	public function test_register_editor_style() {
+		$asset      = dirname( __DIR__, 3 ) . '/dist/blocks/editor.asset.php';
+		$make_asset = ! file_exists( $asset );
+		if ( $make_asset ) {
+			wp_mkdir_p( dirname( $asset ) );
+			file_put_contents( $asset, "<?php return array( 'dependencies' => array( 'wp-components', 'wp-block-editor' ), 'version' => 'test' );" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		}
+		wp_register_style( 'wp-components', false, array(), '1' );
+		wp_register_style( 'wp-block-editor', false, array(), '1' );
+		wp_deregister_style( Contact_Form_Block::EDITOR_STYLE_HANDLE );
+
+		try {
+			Contact_Form_Block::register_editor_style();
+			$style = wp_styles()->registered[ Contact_Form_Block::EDITOR_STYLE_HANDLE ] ?? null;
+
+			$this->assertNotNull( $style, 'The editor stylesheet should be registered.' );
+			$this->assertStringContainsString( 'dist/blocks/editor', $style->src );
+			$this->assertSame( array(), $style->deps );
+		} finally {
+			if ( $make_asset ) {
+				unlink( $asset ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+			}
+		}
+	}
+
+	/**
 	 * Test that ::apply_background_support puts the background on the block's own element.
 	 *
 	 * @dataProvider data_provider_test_apply_background_support
