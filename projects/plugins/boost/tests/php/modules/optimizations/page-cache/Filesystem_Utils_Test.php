@@ -644,7 +644,11 @@ class Filesystem_Utils_Test extends TestCase {
 		Functions\when( 'wp_doing_cron' )->justReturn( $cron );
 		$saved_host = $_SERVER['HTTP_HOST'] ?? null;
 		try {
-			$_SERVER['HTTP_HOST'] = $host;
+			if ( null === $host ) {
+				unset( $_SERVER['HTTP_HOST'] );
+			} else {
+				$_SERVER['HTTP_HOST'] = $host;
+			}
 			Garbage_Collection::garbage_collect();
 			$this->assertSame( $expected, array_keys( array_filter( $files, 'file_exists' ) ) );
 		} finally {
@@ -659,12 +663,35 @@ class Filesystem_Utils_Test extends TestCase {
 	public static function provide_garbage_collection_hosts() {
 		$both = array( 'example.test', 'other.test' );
 		return array(
-			'CGI cron without a host'     => array( '', 'cgi-fcgi', true, array() ),
+			'CGI cron with no host'       => array( null, 'cgi-fcgi', true, array() ),
+			'CGI cron with an empty host' => array( '', 'cgi-fcgi', true, array() ),
 			'web request without a host'  => array( '', 'cgi-fcgi', false, $both ),
 			'command line without a host' => array( '', 'cli', false, array() ),
 			'cron with a plain host'      => array( 'example.test', 'cgi-fcgi', true, array( 'other.test' ) ),
 			'cron with an invalid host'   => array( 'example.test.', 'cgi-fcgi', true, $both ),
 		);
+	}
+
+	public function test_hostless_cron_sweeps_only_files_older_than_the_one_off_cutoff() {
+		$dir    = $this->boost_cache_dir . '/cache/example.test';
+		$cutoff = time() - 60;
+		mkdir( $dir, 0755, true );
+		touch( "$dir/older.html.rebuild.html", $cutoff - 30 );
+		touch( "$dir/newer.html.rebuild.html", $cutoff + 30 );
+
+		Functions\when( 'php_sapi_name' )->justReturn( 'cgi-fcgi' );
+		Functions\when( 'wp_doing_cron' )->justReturn( true );
+		$saved_host = $_SERVER['HTTP_HOST'] ?? null;
+		try {
+			unset( $_SERVER['HTTP_HOST'] );
+			Garbage_Collection::garbage_collect( $cutoff );
+			$this->assertFileDoesNotExist( "$dir/older.html.rebuild.html" );
+			$this->assertFileExists( "$dir/newer.html.rebuild.html" );
+		} finally {
+			if ( null !== $saved_host ) {
+				$_SERVER['HTTP_HOST'] = $saved_host;
+			}
+		}
 	}
 
 	/**
