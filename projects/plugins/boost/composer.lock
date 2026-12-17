@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f953f4e9570fee7b6ebeea9e183964ee",
+    "content-hash": "8722844c25128150eb019e2a9be0c983",
     "packages": [
         {
             "name": "automattic/jetpack-a8c-mc-stats",
@@ -1240,16 +1240,16 @@
         },
         {
             "name": "automattic/jetpack-password-checker",
-            "version": "v0.5.4",
+            "version": "v0.5.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/jetpack-password-checker.git",
-                "reference": "9660340fc6ebdeee229690325b51009ec12f3ca7"
+                "reference": "3e357d597d1dbba7a782ed8a7c868d2120c8dff9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/jetpack-password-checker/zipball/9660340fc6ebdeee229690325b51009ec12f3ca7",
-                "reference": "9660340fc6ebdeee229690325b51009ec12f3ca7",
+                "url": "https://api.github.com/repos/Automattic/jetpack-password-checker/zipball/3e357d597d1dbba7a782ed8a7c868d2120c8dff9",
+                "reference": "3e357d597d1dbba7a782ed8a7c868d2120c8dff9",
                 "shasum": ""
             },
             "require": {
@@ -1284,10 +1284,10 @@
             ],
             "description": "Password Checker.",
             "support": {
-                "source": "https://github.com/Automattic/jetpack-password-checker/tree/v0.5.4"
+                "source": "https://github.com/Automattic/jetpack-password-checker/tree/v0.5.5"
             },
-            "time": "2026-12-01T13:20:17+00:00",
-            "published-time": "2026-12-01T13:20:34+00:00"
+            "time": "2026-12-16T16:57:13+00:00",
+            "published-time": "2026-12-16T16:57:29+00:00"
         },
         {
             "name": "automattic/jetpack-plans",
