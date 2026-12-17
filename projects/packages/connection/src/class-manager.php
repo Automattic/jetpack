@@ -2170,11 +2170,13 @@ class Manager {
 	 * @return true|WP_Error True if owner successfully changed, WP_Error otherwise.
 	 */
 	public function update_connection_owner( $new_owner_id, $signer_id = null ) {
+		$signer_id = null === $signer_id ? null : (int) $signer_id;
+
 		// Answered before the arguments are validated: no candidate is valid while ownership is
 		// locked, and an argument error would suggest a retry that cannot work.
 		// The anchored owner may still move it. The local check is only a hint: WordPress.com decides,
 		// marking a switch `po_signed` only when the signing token belongs to the owner of record.
-		$may_move_locked = $this->is_user_connected( get_current_user_id() ) && $this->current_user_holds_anchor();
+		$may_move_locked = null === $signer_id && $this->is_user_connected( get_current_user_id() ) && $this->current_user_holds_anchor();
 		if ( ! $this->is_ownership_transferable() && ! $may_move_locked ) {
 			return new WP_Error(
 				'ownership_locked',
