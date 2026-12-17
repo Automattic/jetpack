@@ -365,6 +365,136 @@ class Proposals_Test extends Proposals_TestCase {
 		$this->assertSame( 'stale', $this->stored( $proposal['id'] )['status'] );
 	}
 
+	public function test_a_slug_another_post_uses_is_refused(): void {
+		$this->create_post( array( 'post_name' => 'about-us' ) );
+		$page_id = $this->create_post();
+
+		$result = Proposals::create(
+			'Rename',
+			array(
+				array(
+					'post_id' => $page_id,
+					'slug'    => 'About Us',
+				),
+			)
+		);
+
+		$this->assert_wp_error_code( 'proposal_invalid_slug', $result );
+		$this->assertStringContainsString( '"about-us-2"', $result->get_error_message() );
+	}
+
+	public function test_a_slug_taken_after_the_proposal_is_a_conflict_and_nothing_is_applied(): void {
+		$page_id  = $this->create_post();
+		$original = get_post( $page_id )->post_name;
+		$proposal = $this->create_proposal(
+			array(
+				array(
+					'post_id' => $page_id,
+					'slug'    => 'contact',
+				),
+			)
+		);
+		$this->create_post( array( 'post_name' => 'contact' ) );
+
+		$result = Proposals::apply( $proposal['id'], $proposal['hash'] );
+
+		$this->assert_wp_error_code( 'proposal_stale', $result );
+		$this->assertSame( array( 'Another post now uses the proposed slug.' ), array_column( $result->get_error_data()['conflicts'], 'reason' ) );
+		$this->assertSame( $original, get_post( $page_id )->post_name );
+	}
+
+	public function test_an_unchanged_slug_is_not_checked_against_other_posts(): void {
+		$page_id = $this->create_post( array( 'post_name' => 'contact' ) );
+		// WordPress does not make draft slugs unique, so a draft can share a published page's slug.
+		$this->create_post(
+			array(
+				'post_status' => 'draft',
+				'post_name'   => 'contact',
+			)
+		);
+
+		$this->create_proposal(
+			array(
+				array(
+					'post_id' => $page_id,
+					'title'   => 'Contact us',
+					'slug'    => 'contact',
+				),
+			)
+		);
+
+		$this->assertSame( 'contact', get_post( $page_id )->post_name );
+	}
+
+	public function test_two_changes_to_the_same_slug_in_one_proposal_are_refused(): void {
+		$result = Proposals::create(
+			'Rename',
+			array(
+				array(
+					'post_id' => $this->create_post(),
+					'slug'    => 'contact',
+				),
+				array(
+					'post_id' => $this->create_post(),
+					'slug'    => 'contact',
+				),
+			)
+		);
+
+		$this->assert_wp_error_code( 'proposal_duplicate_item', $result );
+	}
+
+	public function test_applying_a_slug_marks_other_proposals_for_it_stale(): void {
+		$first  = $this->create_proposal(
+			array(
+				array(
+					'post_id' => $this->create_post(),
+					'slug'    => 'contact',
+				),
+			)
+		);
+		$second = $this->create_proposal(
+			array(
+				array(
+					'post_id' => $this->create_post(),
+					'slug'    => 'contact',
+				),
+			)
+		);
+
+		$this->assert_not_wp_error( Proposals::apply( $first['id'], $first['hash'] ) );
+
+		$this->assertSame( 'stale', $this->stored( $second['id'] )['status'] );
+	}
+
+	public function test_a_slug_wordpress_numbers_while_writing_is_reported_as_not_saved(): void {
+		$page_id  = $this->create_post();
+		$proposal = $this->create_proposal(
+			array(
+				array(
+					'post_id' => $page_id,
+					'title'   => 'Contact us',
+					'slug'    => 'contact',
+				),
+			)
+		);
+		$renumber = static function ( $data ) {
+			$data['post_name'] = 'contact-2';
+			return $data;
+		};
+		add_filter( 'wp_insert_post_data', $renumber );
+
+		try {
+			$result = Proposals::apply( $proposal['id'], $proposal['hash'] );
+		} finally {
+			remove_filter( 'wp_insert_post_data', $renumber );
+		}
+
+		$this->assert_not_wp_error( $result );
+		$this->assertSame( array( 'post_title' ), $result['results'][0]['changed'] );
+		$this->assertSame( 'Could not save post_name.', $result['results'][0]['error'] );
+	}
+
 	public function test_applying_marks_other_proposals_for_the_same_posts_stale(): void {
 		$page_id  = $this->create_post();
 		$first    = $this->create_proposal(
