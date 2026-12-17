@@ -16,6 +16,7 @@ use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Definition;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Executor;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Handler;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Provider;
+use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Refusal;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Registry;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Request;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Wpcom_Forward_Handler;
@@ -34,6 +35,7 @@ use WP_REST_Server;
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Definition
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Executor
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Registry
+ * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Refusal
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Request
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Wpcom_Forward_Handler
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Wpcom_Report_Provider
@@ -43,6 +45,7 @@ use WP_REST_Server;
 #[CoversClass( Report_Definition::class )]
 #[CoversClass( Report_Executor::class )]
 #[CoversClass( Report_Registry::class )]
+#[CoversClass( Report_Refusal::class )]
 #[CoversClass( Report_Request::class )]
 #[CoversClass( Wpcom_Forward_Handler::class )]
 #[CoversClass( Wpcom_Report_Provider::class )]

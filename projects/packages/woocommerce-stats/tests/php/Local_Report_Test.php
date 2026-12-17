@@ -15,6 +15,7 @@ use Automattic\Jetpack\WooCommerceStats\Report_Execution\Default_Reports;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Local_Report_Provider;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Provider_Setting;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Executor;
+use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Refusal;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Registry;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -33,6 +34,7 @@ use WP_REST_Server;
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Local_Report_Provider
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Provider_Setting
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Executor
+ * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Refusal
  *
  * @runTestsInSeparateProcesses
  * @preserveGlobalState disabled
@@ -42,6 +44,7 @@ use WP_REST_Server;
 #[CoversClass( Local_Report_Provider::class )]
 #[CoversClass( Provider_Setting::class )]
 #[CoversClass( Report_Executor::class )]
+#[CoversClass( Report_Refusal::class )]
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState( false )]
 class Local_Report_Test extends BaseTestCase {
