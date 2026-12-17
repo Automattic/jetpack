@@ -202,6 +202,23 @@ export const ErrorRetryable: Story = {
 	...forceWooReportStates( STORE_PERFORMANCE_REPORT_PATHS, 'error-retryable' ),
 };
 
+/** What a store without a connection serves itself, beside what it has to connect for. */
+export const Disconnected: Story = {
+	render: renderStorePerformanceWidget,
+	args: { withComparison: false, chartType: 'line' },
+	tags: [ '!autodocs' ],
+	globals: { siteConnection: 'disconnected', siteDataSource: 'auto' },
+	decorators: [ withWidgetCanvas ],
+	play: async ( { canvasElement } ) => {
+		const canvas = withinWidgetCanvas( canvasElement );
+
+		await expect( await canvas.findByText( '$76,657.87' ) ).toBeVisible();
+		await expect( canvas.getByRole( 'tab', { name: /^Store visitors/ } ) ).toHaveAccessibleName(
+			/Connect Jetpack to WordPress\.com/
+		);
+	},
+};
+
 export const WithRegisteredMetric: Story = {
 	render: renderStorePerformanceWidget,
 	args: { withComparison: false, chartType: 'line' },
