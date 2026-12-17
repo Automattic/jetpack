@@ -1,5 +1,5 @@
 import apiFetch from '@wordpress/api-fetch';
-import { useEffect, useMemo } from '@wordpress/element';
+import { useEffect, useMemo, useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { closeSmall } from '@wordpress/icons';
 import { Button, ButtonLink, Dialog, IconButton, Stack, Text } from '@wordpress/ui';
@@ -15,6 +15,7 @@ import {
 	recordDifmOfferEvent,
 } from '../difm-offer/tracks.ts';
 import { agentTeaserBannerTracksProps, agentTeaserDismissalRequest } from './tracks.ts';
+import type { RefObject } from 'react';
 
 import '../difm-offer/style.scss';
 import './style.scss';
@@ -36,11 +37,18 @@ const TEASER_SECTION = 'site-setup-dialog';
  * What the dialog shows: the teaser's video and copy, the full tour and the upgrade. The popup
  * mounts it only while the dialog is open, so its view event records each opening.
  *
- * @param props       - Component props.
- * @param props.offer - The offer from the server.
+ * @param props          - Component props.
+ * @param props.offer    - The offer from the server.
+ * @param props.titleRef - The title, which the popup focuses when it opens.
  * @return The dialog's header, content and footer.
  */
-function AgentTeaserDialog( { offer }: { offer: AgentTeaserOffer } ) {
+function AgentTeaserDialog( {
+	offer,
+	titleRef,
+}: {
+	offer: AgentTeaserOffer;
+	titleRef: RefObject< HTMLHeadingElement | null >;
+} ) {
 	useEffect( () => {
 		recordTeaserEvent( 'calypso_agents_manager_teaser_view', { section: TEASER_SECTION } );
 	}, [] );
@@ -48,7 +56,9 @@ function AgentTeaserDialog( { offer }: { offer: AgentTeaserOffer } ) {
 	return (
 		<>
 			<Dialog.Header>
-				<Dialog.Title>{ __( 'Meet the WordPress Agent', 'jetpack-mu-wpcom' ) }</Dialog.Title>
+				<Dialog.Title ref={ titleRef } tabIndex={ -1 } className="ai-launchpad-agent-teaser__title">
+					{ __( 'Meet the WordPress Agent', 'jetpack-mu-wpcom' ) }
+				</Dialog.Title>
 				<Dialog.CloseIconButton />
 			</Dialog.Header>
 			<Dialog.Content>
@@ -118,6 +128,8 @@ export function AgentTeaserBanner( { offer, onDismiss }: Props ) {
 		[ offer.variation ]
 	);
 
+	const titleRef = useRef< HTMLHeadingElement >( null );
+
 	useEffect( () => {
 		recordDifmOfferEvent( IMPRESSION_EVENT, tracksProps );
 	}, [ tracksProps ] );
@@ -159,8 +171,12 @@ export function AgentTeaserBanner( { offer, onDismiss }: Props ) {
 						{ __( 'Explore the AI Website Builder', 'jetpack-mu-wpcom' ) }
 					</Dialog.Trigger>
 					{ /* The wizard's portal class lifts the dialog and its tooltips above the admin bar and menu. */ }
-					<Dialog.Popup portal={ <Dialog.Portal className="ai-launchpad-wizard__portal" /> }>
-						<AgentTeaserDialog offer={ offer } />
+					{ /* Focus on the title: its name is read first and no control looks selected. */ }
+					<Dialog.Popup
+						initialFocus={ titleRef }
+						portal={ <Dialog.Portal className="ai-launchpad-wizard__portal" /> }
+					>
+						<AgentTeaserDialog offer={ offer } titleRef={ titleRef } />
 					</Dialog.Popup>
 				</Dialog.Root>
 			</div>

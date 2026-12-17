@@ -11,6 +11,11 @@
 	}
 }
 
+// Focused only from script, when the dialog opens.
+.ai-launchpad-agent-teaser__title:focus {
+	outline: none;
+}
+
 .ai-launchpad-agent-teaser__note {
 	color: var(--wpds-color-foreground-content-neutral-weak);
 }
