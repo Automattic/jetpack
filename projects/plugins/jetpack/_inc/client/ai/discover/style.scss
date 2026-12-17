@@ -478,8 +478,21 @@
 		margin: var(--wpds-dimension-gap-3xl) auto;
 
 		// The root's narrow width would otherwise wrap each button's label.
-		a {
+		:is(a, button) {
 			white-space: nowrap;
+		}
+	}
+
+	// Takes focus from script when the list fails, like the skill panel's title.
+	&__empty-title {
+
+		&:focus {
+			outline: none;
+		}
+
+		&:focus-visible {
+			outline: var(--wpds-border-width-focus) solid var(--wpds-color-stroke-focus);
+			outline-offset: var(--wpds-border-width-focus);
 		}
 	}
 }
