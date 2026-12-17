@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Dashboard: Load the Boost page faster on plans that include priority support, by skipping the plan features lookup when the plan hasn't changed.

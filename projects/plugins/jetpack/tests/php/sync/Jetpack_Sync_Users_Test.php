@@ -28,6 +28,27 @@ class Jetpack_Sync_Users_Test extends Jetpack_Sync_TestBase {
 		$this->sender->do_sync();
 	}
 
+	public function test_get_users_by_ids_returns_each_user_once() {
+		$users = Modules\Users::get_users_by_ids( array( $this->user_id, (string) $this->user_id ) );
+
+		$this->assertSame( array( $this->user_id ), wp_list_pluck( $users, 'ID' ) );
+	}
+
+	public function test_synced_users_fall_back_to_core_roles_when_no_role_has_a_level() {
+		global $wpdb;
+		$admin_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$roles    = wp_roles()->roles;
+		foreach ( wp_roles()->roles as $name => $role ) {
+			wp_roles()->roles[ $name ]['capabilities'] = array_diff_key( $role['capabilities'], array_flip( preg_grep( '/^level_/', array_keys( $role['capabilities'] ) ) ) );
+		}
+
+		$user_ids = $wpdb->get_col( "SELECT user_id FROM {$wpdb->usermeta} WHERE " . Modules\Users::get_synced_user_meta_sql() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+
+		wp_roles()->roles = $roles;
+
+		$this->assertContains( (string) $admin_id, $user_ids );
+	}
+
 	public function test_insert_user_is_synced() {
 		$user        = get_user_by( 'id', $this->user_id );
 		$server_user = $this->server_replica_storage->get_user( $this->user_id );
