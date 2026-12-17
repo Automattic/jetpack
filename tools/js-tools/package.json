@@ -73,7 +73,7 @@
 		"stylelint": "18.2.0",
 		"stylelint-config-recommended": "19.1.0",
 		"stylelint-config-recommended-scss": "18.0.0",
-		"stylelint-scss": "7.2.0",
+		"stylelint-scss": "7.5.0",
 		"typescript": "6.0.3",
 		"typescript-eslint": "8.75.0",
 		"yaml": "2.8.3"
