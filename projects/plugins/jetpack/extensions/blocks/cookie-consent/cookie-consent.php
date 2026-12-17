@@ -140,12 +140,13 @@ function render_cookie_consent_template() {
 	$parsed = wp_cache_get( 'rendered', CACHE_GROUP );
 	// The editor sets the option whenever it saves the block and never clears it, so sites that never used it skip the lookup.
 	if ( ! $parsed && get_option( 'cookie_consent_template' ) ) {
-		$parsed = find_block_in_templates();
-	}
-	if ( ! $parsed && ! wp_is_block_theme() && ! current_theme_supports( 'block-template-parts' ) ) {
-		// Classic themes have no templates to search: the block lives in a post, so keep printing the copy the editor saved.
-		$saved  = parse_blocks( (string) get_option( 'cookie_consent_template' ) );
-		$parsed = isset( $saved[0] ) && BLOCK_NAME === $saved[0]['blockName'] ? $saved[0] : null;
+		if ( current_theme_supports( 'block-templates' ) ) {
+			$parsed = find_block_in_templates();
+		} else {
+			// PHP-templated themes have no templates to search: keep printing the copy the editor saved.
+			$saved  = parse_blocks( (string) get_option( 'cookie_consent_template' ) );
+			$parsed = isset( $saved[0] ) && BLOCK_NAME === $saved[0]['blockName'] ? $saved[0] : null;
+		}
 	}
 	if ( ! $parsed ) {
 		$parsed = wp_cache_get( 'rendered_in_content', CACHE_GROUP );
@@ -166,6 +167,20 @@ function render_cookie_consent_template() {
 add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
 
 /**
+ * Drop the saved copy when leaving a block theme, where it may hold a banner since removed from its templates.
+ *
+ * @param string    $new_name  New theme name.
+ * @param \WP_Theme $new_theme New theme.
+ * @param \WP_Theme $old_theme Old theme.
+ */
+function forget_block_theme_banner( $new_name, $new_theme, $old_theme ) {
+	if ( $old_theme instanceof \WP_Theme && $old_theme->is_block_theme() && ! $new_theme->is_block_theme() ) {
+		delete_option( 'cookie_consent_template' );
+	}
+}
+add_action( 'switch_theme', __NAMESPACE__ . '\forget_block_theme_banner', 10, 3 );
+
+/**
  * Remember the first Cookie Consent block the page renders, before core's block supports change it.
  *
  * A block in post content is kept apart, so it shows only when no template supplies the site's banner.
@@ -184,9 +199,9 @@ function remember_rendered_block( $pre_render, $parsed_block ) {
 		&& false === wp_cache_get( $key, CACHE_GROUP )
 	) {
 		wp_cache_set( $key, $parsed_block, CACHE_GROUP );
-		// Turns the lookup on for blocks placed without saving in the editor, such as through REST or WP-CLI.
+		// Turns the lookup on for blocks placed without saving in the editor; '1' is no block, so it never prints as a saved copy.
 		if ( 'rendered' === $key && ! get_option( 'cookie_consent_template' ) ) {
-			update_option( 'cookie_consent_template', serialize_block( $parsed_block ) );
+			update_option( 'cookie_consent_template', '1' );
 		}
 	}
 	return $pre_render;
@@ -204,10 +219,6 @@ add_filter( 'pre_render_block', __NAMESPACE__ . '\remember_rendered_block', 10, 
  * @return array|null The parsed block, or null when no template holds one.
  */
 function find_block_in_templates() {
-	if ( ! wp_is_block_theme() && ! current_theme_supports( 'block-template-parts' ) ) {
-		return null;
-	}
-
 	$theme  = wp_get_theme();
 	$parent = $theme->parent();
 	$key    = implode( ':', array( get_stylesheet(), $theme->get( 'Version' ), get_template(), $parent ? $parent->get( 'Version' ) : '' ) );

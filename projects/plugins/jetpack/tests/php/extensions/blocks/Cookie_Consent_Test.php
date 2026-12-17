@@ -29,7 +29,7 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		wp_cache_delete( 'rendered', CookieConsent\CACHE_GROUP );
 		wp_cache_delete( 'rendered_in_content', CookieConsent\CACHE_GROUP );
 		delete_option( CookieConsent\LOOKUP_OPTION );
-		remove_theme_support( 'block-template-parts' );
+		remove_theme_support( 'block-templates' );
 		if ( WP_Block_Type_Registry::get_instance()->is_registered( 'jetpack/cookie-consent' ) ) {
 			unregister_block_type( 'jetpack/cookie-consent' );
 		}
@@ -160,7 +160,10 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		update_option( 'cookie_consent_template', self::banner( 'Saved' ) );
 		$this->assertStringContainsString( '<p>Saved</p>', $this->render_page( '' ), 'A classic theme keeps the saved banner.' );
 		delete_option( 'cookie_consent_template' );
-		add_theme_support( 'block-template-parts' );
+		$this->render_page( self::banner( 'Widget' ) );
+		$this->assertSame( '', $this->render_page( '' ), 'A block rendered outside post content never becomes a saved copy.' );
+		delete_option( 'cookie_consent_template' );
+		add_theme_support( 'block-templates' );
 		$lookups = 0;
 		add_filter(
 			'pre_get_block_templates',
