@@ -63,9 +63,7 @@ add_action( 'init', __NAMESPACE__ . '\register_block' );
  */
 function load_assets( $attr, $content ) {
 	// Like core's Image lightbox, print the saved banner only where the block renders, so removing the block removes it.
-	if ( empty( $attr['render_from_template'] ) ) {
-		add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
-	}
+	add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
 
 	// We want to bust the cache even if the cookie isn't set.
 	// This is needed for when the cookie expires,
