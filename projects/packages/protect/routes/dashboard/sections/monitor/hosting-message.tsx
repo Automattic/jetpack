@@ -10,8 +10,7 @@ const MESSAGE_PATH = '/jetpack/v4/protect-dashboard/hosting-message';
 const DISMISS_PATH = `${ MESSAGE_PATH }/dismiss`;
 const PLUGIN_SLUG = 'wpcom-migration';
 const PLUGIN_FILE = 'wpcom-migration/wpcom_migration';
-// Older versions of the plugin only have this page; newer ones still answer it.
-const MIGRATION_URL = 'admin.php?page=wpcom-migration';
+const MIGRATION_URL = 'admin.php?page=wpcom-migration-status';
 const PLUGIN_SEARCH_URL = 'plugin-install.php?tab=search&type=term&s=wpcom-migration';
 const RECENT_DAYS = 30;
 const DOWNTIME_THRESHOLD_MINUTES = 15;
