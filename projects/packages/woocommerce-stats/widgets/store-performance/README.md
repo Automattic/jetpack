@@ -44,7 +44,7 @@ An entry missing any of these, or with an `order` that is not a number, is dropp
 
 ## When to register
 
-Whenever the module is ready. The widget reads the list again each time the filter gains or loses a registrant (`hookAdded`, `hookRemoved`), so the chart follows it live, and only the reports of the shown metrics run. `@wordpress/hooks` is externalized to the `wp.hooks` global, so a separate script module shares the registry with the widget.
+Whenever the module is ready. The widget reads the list again each time the filter gains or loses a registrant (`hookAdded`, `hookRemoved`), so the chart follows it live, and only the reports of the shown metrics run. `@wordpress/hooks` is externalized to the `wp.hooks` global, so a separate script module shares the registry with the widget. Storybook exposes the same global in the story frame, so a metric can be tried there from the browser console.
 
 A metric registered later shows on every widget until the user unticks it: the `hiddenMetrics` attribute stores what was switched off, not what was picked.
 

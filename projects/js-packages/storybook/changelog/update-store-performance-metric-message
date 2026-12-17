@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Expose `wp.hooks` in the story frame, so a filter can be added to a story from the browser console.
