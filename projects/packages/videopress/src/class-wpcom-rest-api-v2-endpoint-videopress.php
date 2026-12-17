@@ -831,12 +831,8 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 	/**
 	 * Whether the current user may change the video the request's guid names.
 	 *
-	 * Authorizes against the specific video rather than the site-wide
-	 * upload_files capability alone, so an author cannot change another user's
-	 * video by guid. upload_files is kept as a floor: for an attachment
-	 * (post_status 'inherit') core maps edit_post to edit_posts for the post
-	 * author, which a Contributor has and which does not imply the media rights
-	 * these routes need.
+	 * Checks edit_post on the video so an author can't change another user's; upload_files stays a floor
+	 * because core maps an attachment author's edit_post to edit_posts, which Contributors have.
 	 *
 	 * @param WP_REST_Request $request The request object.
 	 * @return bool|WP_Error

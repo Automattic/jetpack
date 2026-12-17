@@ -3,8 +3,8 @@
  */
 import { Button } from '@wordpress/components';
 import { _n, sprintf, __ } from '@wordpress/i18n';
-import { check, closeSmall, Icon } from '@wordpress/icons';
-import { Spinner } from '@wordpress/ui';
+import { check, closeSmall } from '@wordpress/icons';
+import { Spinner, Stack, Text } from '@wordpress/ui';
 import { formatTimecode } from '../state/time-utils';
 import { useChapterSuggestions } from '../suggestions/use-chapter-suggestions';
 import type { ChaptersSession, ChaptersSessionAction } from '../state/chapters-session';
@@ -94,29 +94,34 @@ export default function ChapterSuggestions( {
 			return null;
 		}
 		return (
-			<section
+			<Stack
+				render={ <section /> }
+				direction="column"
+				gap="sm"
 				className="vp-chapters-suggestions"
 				aria-labelledby="vp-chapters-suggestions-title"
 				data-testid="chapters-suggestions"
 			>
-				<div className="vp-chapters-suggestions__header">
-					<h3 className="vp-chapters-suggestions__title" id="vp-chapters-suggestions-title">
+				<Stack align="center" justify="space-between" gap="sm" wrap="wrap">
+					<Text render={ <h3 /> } variant="heading-sm" id="vp-chapters-suggestions-title">
 						{ __( 'Suggested chapters', 'jetpack-videopress-pkg' ) }
-					</h3>
-					<Button
-						variant="secondary"
-						size="small"
-						disabled={ locked }
-						accessibleWhenDisabled
-						onClick={ suggestions.acceptAll }
-					>
-						{ __( 'Accept all', 'jetpack-videopress-pkg' ) }
-					</Button>
-					<Button variant="tertiary" size="small" onClick={ suggestions.dismissAll }>
-						{ __( 'Dismiss', 'jetpack-videopress-pkg' ) }
-					</Button>
-				</div>
-				<p className="vp-chapters-suggestions__help">
+					</Text>
+					<Stack align="center" gap="xs">
+						<Button
+							variant="secondary"
+							size="small"
+							disabled={ locked }
+							accessibleWhenDisabled
+							onClick={ suggestions.acceptAll }
+						>
+							{ __( 'Accept all', 'jetpack-videopress-pkg' ) }
+						</Button>
+						<Button variant="tertiary" size="small" onClick={ suggestions.dismissAll }>
+							{ __( 'Dismiss', 'jetpack-videopress-pkg' ) }
+						</Button>
+					</Stack>
+				</Stack>
+				<p className="vp-chapters__help">
 					{ sprintf(
 						/* translators: %d: number of suggested chapters. */
 						_n(
@@ -128,14 +133,22 @@ export default function ChapterSuggestions( {
 						staged.length
 					) }
 				</p>
-				<ul className="vp-chapters-suggestions__rows">
+				<Stack
+					render={ <ul /> }
+					direction="column"
+					gap="xs"
+					className="vp-chapters-suggestions__rows"
+				>
 					{ staged.map( suggestion => (
-						<li
+						<Stack
+							render={ <li /> }
 							key={ suggestion.key }
+							align="center"
+							gap="sm"
 							className="vp-chapters-suggestions__row"
 							data-testid={ `chapters-suggestion-${ suggestion.key }` }
 						>
-							<span className="vp-chapters-suggestions__row-title">{ suggestion.title }</span>
+							<Text className="vp-chapters-suggestions__row-title">{ suggestion.title }</Text>
 							<button
 								type="button"
 								className="vp-chapters__row-time"
@@ -149,9 +162,8 @@ export default function ChapterSuggestions( {
 								{ formatTimecode( suggestion.startMs ) }
 							</button>
 							<Button
-								className="vp-chapters-suggestions__row-action"
 								size="small"
-								icon={ <Icon icon={ check } size={ 20 } /> }
+								icon={ check }
 								label={ sprintf(
 									/* translators: %s: suggested chapter title. */
 									__( 'Accept “%s”', 'jetpack-videopress-pkg' ),
@@ -162,9 +174,8 @@ export default function ChapterSuggestions( {
 								onClick={ () => suggestions.acceptOne( suggestion.key ) }
 							/>
 							<Button
-								className="vp-chapters-suggestions__row-action"
 								size="small"
-								icon={ <Icon icon={ closeSmall } size={ 20 } /> }
+								icon={ closeSmall }
 								label={ sprintf(
 									/* translators: %s: suggested chapter title. */
 									__( 'Dismiss “%s”', 'jetpack-videopress-pkg' ),
@@ -172,24 +183,31 @@ export default function ChapterSuggestions( {
 								) }
 								onClick={ () => suggestions.dismissOne( suggestion.key ) }
 							/>
-						</li>
+						</Stack>
 					) ) }
-				</ul>
-			</section>
+				</Stack>
+			</Stack>
 		);
 	}
 
 	if ( response.status === 'pending' ) {
 		return (
-			<p className="vp-chapters-suggestions__status" data-testid="chapters-suggestions">
+			<Stack
+				align="center"
+				gap="sm"
+				className="vp-chapters-suggestions__status"
+				data-testid="chapters-suggestions"
+			>
 				{ suggestions.timedOut ? null : <Spinner /> }
-				{ suggestions.timedOut
-					? __(
-							'Suggesting chapters is taking longer than usual. Check back in a few minutes.',
-							'jetpack-videopress-pkg'
-						)
-					: __( 'Suggesting chapters from the video’s subtitles…', 'jetpack-videopress-pkg' ) }
-			</p>
+				<Text variant="body-sm">
+					{ suggestions.timedOut
+						? __(
+								'Suggesting chapters is taking longer than usual. Check back in a few minutes.',
+								'jetpack-videopress-pkg'
+							)
+						: __( 'Suggesting chapters from the video’s subtitles…', 'jetpack-videopress-pkg' ) }
+				</Text>
+			</Stack>
 		);
 	}
 
@@ -197,7 +215,13 @@ export default function ChapterSuggestions( {
 		response.status !== 'not_available' || ! FINAL_REASONS.has( response.reason ?? '' );
 
 	return (
-		<div className="vp-chapters-suggestions__status" data-testid="chapters-suggestions">
+		<Stack
+			direction="column"
+			align="flex-start"
+			gap="sm"
+			className="vp-chapters-suggestions__status"
+			data-testid="chapters-suggestions"
+		>
 			{ response.status === 'not_available' ? (
 				<p className="vp-chapters__help">{ reasonMessage( response.reason ) }</p>
 			) : null }
@@ -223,6 +247,6 @@ export default function ChapterSuggestions( {
 					) }
 				</p>
 			) : null }
-		</div>
+		</Stack>
 	);
 }

@@ -219,8 +219,7 @@ input[type="text"].vp-chapters__row-title {
 	}
 }
 
-.vp-chapters__row-remove.components-button,
-.vp-chapters-suggestions__row-action.components-button {
+.vp-chapters__row-remove.components-button {
 	flex: none;
 	width: 28px;
 	height: 28px;
@@ -326,69 +325,34 @@ input[type="text"].vp-chapters__row-title {
 // AI chapter suggestions, staged above the rows: dashed where the creator's
 // own chapters are solid, so nothing reads as committed until accepted.
 .vp-chapters-suggestions {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	margin-block-end: 12px;
-	padding: 8px;
-	border: 1px dashed $vp-chapters-accent;
-	border-radius: var(--vp-radius-small, 2px);
-}
-
-.vp-chapters-suggestions__header {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-
-.vp-chapters-suggestions__title {
-	flex: 1;
-	margin: 0;
-	font-size: 13px;
-	font-weight: 500;
-}
-
-.vp-chapters-suggestions__help {
-	margin: 0;
-	font-size: 12px;
-	color: var(--vp-gray-700, #757575);
+	margin-block-end: var(--wpds-dimension-gap-lg);
+	padding: var(--wpds-dimension-padding-sm);
+	border: var(--wpds-border-width-xs) dashed var(--wpds-color-stroke-interactive-brand);
+	border-radius: var(--wpds-border-radius-sm);
 }
 
 .vp-chapters-suggestions__rows {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
 .vp-chapters-suggestions__row {
-	display: flex;
-	align-items: center;
-	gap: 8px;
 	margin: 0;
-	padding: 4px 8px;
-	border: 1px dashed var(--vp-gray-400, #ccc);
-	border-radius: var(--vp-radius-small, 2px);
+	padding-block: var(--wpds-dimension-padding-xs);
+	padding-inline: var(--wpds-dimension-padding-sm);
+	border: var(--wpds-border-width-xs) dashed var(--wpds-color-stroke-surface-neutral);
+	border-radius: var(--wpds-border-radius-sm);
 }
 
 .vp-chapters-suggestions__row-title {
 	flex: 1;
-	min-width: 0;
+	min-inline-size: 0;
 	overflow: hidden;
-	font-size: 13px;
-	font-style: italic;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
 .vp-chapters-suggestions__status {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-	margin: 0 0 12px;
-	font-size: 12px;
-	color: var(--vp-gray-700, #757575);
+	margin-block-end: var(--wpds-dimension-gap-lg);
 }
