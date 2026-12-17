@@ -2225,7 +2225,7 @@ class Manager {
 
 			// Track it. A change the site signs wasn't made by a user, so it's recorded for the new owner.
 			if ( 0 === $signer_id ) {
-				( new Tracking() )->record_user_event( 'set_connection_owner_success', array( 'automatic' => true ), $new_owner_id );
+				( new Tracking() )->record_user_event( 'set_connection_owner_success', array( 'automatic' => true ), get_userdata( $new_owner_id ) );
 			} else {
 				( new Tracking() )->record_user_event( 'set_connection_owner_success' );
 			}
