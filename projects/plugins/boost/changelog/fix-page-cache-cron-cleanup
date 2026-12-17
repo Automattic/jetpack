@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Page Cache: Fix expired cache files piling up on some servers.

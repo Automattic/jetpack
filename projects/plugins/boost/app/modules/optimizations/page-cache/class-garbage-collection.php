@@ -4,6 +4,7 @@ namespace Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache;
 
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Logger;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Storage\File_Storage;
 
 class Garbage_Collection {
 	const ACTION = 'jetpack_boost_cache_garbage_collection';
@@ -38,6 +39,12 @@ class Garbage_Collection {
 		 */
 		if ( $older_than !== null ) {
 			$cache_ttl = time() - $older_than;
+		}
+
+		// Cron can run through PHP CGI without a host, so sweep every host folder as on the command line.
+		if ( wp_doing_cron() && ( ! isset( $_SERVER['HTTP_HOST'] ) || '' === $_SERVER['HTTP_HOST'] ) ) {
+			( new File_Storage( '' ) )->garbage_collect( $cache_ttl );
+			return;
 		}
 
 		$cache = new Boost_Cache();

@@ -3,6 +3,7 @@
 namespace Automattic\Jetpack_Boost\Tests\Modules\Optimizations\Page_Cache;
 
 use Automattic\Jetpack_Boost\Jetpack_Boost;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Garbage_Collection;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache_Error;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache_Utils;
@@ -624,6 +625,46 @@ class Filesystem_Utils_Test extends TestCase {
 		$plain_file = $this->boost_cache_dir . '/cache/example.test/page/' . Filesystem_Utils::get_request_filename( '/page/', $parameters );
 		$this->assertFalse( Filesystem_Utils::restore_file( $plain_file ) );
 		$this->assertSame( '<html>plain</html>', $plain_host->read( '/page/', $parameters ) );
+	}
+
+	/**
+	 * @dataProvider provide_garbage_collection_hosts
+	 */
+	#[DataProvider( 'provide_garbage_collection_hosts' )]
+	public function test_garbage_collection_sweeps_only_the_expected_host_folders( $host, $sapi, $cron, $expected ) {
+		$files = array();
+		foreach ( array( 'example.test', 'other.test' ) as $folder ) {
+			$dir = $this->boost_cache_dir . "/cache/$folder";
+			mkdir( $dir, 0755, true );
+			$files[ $folder ] = "$dir/page.html.rebuild.html";
+			touch( $files[ $folder ], time() - HOUR_IN_SECONDS - 1 );
+		}
+
+		Functions\when( 'php_sapi_name' )->justReturn( $sapi );
+		Functions\when( 'wp_doing_cron' )->justReturn( $cron );
+		$saved_host = $_SERVER['HTTP_HOST'] ?? null;
+		try {
+			$_SERVER['HTTP_HOST'] = $host;
+			Garbage_Collection::garbage_collect();
+			$this->assertSame( $expected, array_keys( array_filter( $files, 'file_exists' ) ) );
+		} finally {
+			if ( null === $saved_host ) {
+				unset( $_SERVER['HTTP_HOST'] );
+			} else {
+				$_SERVER['HTTP_HOST'] = $saved_host;
+			}
+		}
+	}
+
+	public static function provide_garbage_collection_hosts() {
+		$both = array( 'example.test', 'other.test' );
+		return array(
+			'CGI cron without a host'     => array( '', 'cgi-fcgi', true, array() ),
+			'web request without a host'  => array( '', 'cgi-fcgi', false, $both ),
+			'command line without a host' => array( '', 'cli', false, array() ),
+			'cron with a plain host'      => array( 'example.test', 'cgi-fcgi', true, array( 'other.test' ) ),
+			'cron with an invalid host'   => array( 'example.test.', 'cgi-fcgi', true, $both ),
+		);
 	}
 
 	/**
