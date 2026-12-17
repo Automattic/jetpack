@@ -118,6 +118,7 @@ const freeTierState = ( overrides: Partial< FreeTierState > = {} ): FreeTierStat
 	videoCountKnown: true,
 	limit: 1,
 	isAtLimit: false,
+	isIneligible: false,
 	...overrides,
 } );
 
