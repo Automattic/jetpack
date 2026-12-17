@@ -206,17 +206,15 @@ function find_block_in_templates() {
 	$theme  = wp_get_theme();
 	$parent = $theme->parent();
 	$key    = implode( ':', array( get_stylesheet(), $theme->get( 'Version' ), get_template(), $parent ? $parent->get( 'Version' ) : '' ) );
-	// Saving, resetting or trashing a template or part changes the salt; without an object cache, a cheap query stands in for last_changed.
+	// Saving, resetting or trashing a template or part changes this; last_changed( 'posts' ) would also change on every post meta write.
 	global $wpdb;
-	$salt = wp_using_ext_object_cache()
-		? wp_cache_get_last_changed( 'posts' )
-		: implode(
-			':',
-			(array) $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A cache key, read once per footer.
-				"SELECT COUNT(*), MAX(post_modified_gmt) FROM $wpdb->posts WHERE post_type IN ( 'wp_template', 'wp_template_part' ) AND post_status = 'publish'",
-				ARRAY_N
-			)
-		);
+	$salt = implode(
+		':',
+		(array) $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A cache key, read once per footer.
+			"SELECT COUNT(*), MAX(post_modified_gmt) FROM $wpdb->posts WHERE post_type IN ( 'wp_template', 'wp_template_part' ) AND post_status = 'publish'",
+			ARRAY_N
+		)
+	);
 	// Autoloaded, so a cache hit costs no query; the expiry still picks up theme files edited in place.
 	$cached = get_option( LOOKUP_OPTION );
 	$found  = is_array( $cached ) && $cached['key'] === $key && $cached['salt'] === $salt && $cached['expires'] > time() ? $cached['found'] : false;
