@@ -155,7 +155,7 @@ The `Connection::Manager` class gives you several methods to check on the connec
 
 ### Reconnecting
 
-There's a method that handles reconnection in case you need to refresh your connection. This will destroy the connection and start a new connection flow. Note that you still need to authorize the user after reconnecting.
+There's a method that handles reconnection in case you need to refresh your connection. It first checks that WordPress.com's registration endpoint answers; if it does not, it returns the error and keeps the current connection. Otherwise it destroys the connection and starts a new connection flow. Note that you still need to authorize the user after reconnecting.
 
 ```php
 $manager = new Manager( 'plugin-slug' );

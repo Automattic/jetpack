@@ -18,6 +18,8 @@ return make_phan_config(
 			'tests/php/integration/stubs/wp-cli.php',
 			// Test stand-in for the IP package.
 			'tests/php/unit/fixtures/class-ip-utils-byte-order.php',
+			// Test stand-in for getallheaders().
+			'tests/php/unit/functions-request-headers.php',
 		),
 	)
 );

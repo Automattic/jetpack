@@ -1,4 +1,0 @@
-Significance: minor
-Type: added
-
-Post highlights: Add AI bots and Other bots to the post page behind the AI tab feature flag, and let plugins add their own metrics through the `jetpack.premiumAnalytics.postHighlights.metrics` filter.

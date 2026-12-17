@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.6.1] - 2026-12-17
+### Fixed
+- Harden form token handling.
+- Improve sanitization of the current page URL in form markup.
+- Load a submitted form the way its own post displays it to the visitor.
+
+## [8.6.0] - 2026-12-16
+### Added
+- Abilities: Add update-form to change a form's title, status, fields, messages and notification email. Make get-form list only the fields visitors see, with their labels and choices, and return the form's messages and edit link. [#55767]
+- Webhooks: Add the jetpack_forms_webhook_blocked_ip filter, so a site can allow a webhook URL that validation would otherwise skip. [#52138]
+
+### Changed
+- Update package dependencies. [#55217] [#56240]
+- Update Phan suppressions for WP 7.2. [#55968]
+
+### Fixed
+- Stop the form block from marking a post, template, or template part as having unsaved changes the moment it loads. [#51743]
+- Webhooks: Tighten webhook URL validation. [#52138]
+
 ## [8.5.1] - 2026-12-09
 ### Security
 - Image Select field: Fix option captions when a field ID or option letter contains special characters.
@@ -2907,6 +2926,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a new jetpack/forms package [#28409]
 - Added a public load_contact_form method for initializing the contact form module. [#28416]
 
+[8.6.1]: https://github.com/automattic/jetpack-forms/compare/v8.6.0...v8.6.1
+[8.6.0]: https://github.com/automattic/jetpack-forms/compare/v8.5.1...v8.6.0
 [8.5.1]: https://github.com/automattic/jetpack-forms/compare/v8.5.0...v8.5.1
 [8.5.0]: https://github.com/automattic/jetpack-forms/compare/v8.4.2...v8.5.0
 [8.4.2]: https://github.com/automattic/jetpack-forms/compare/v8.4.1...v8.4.2

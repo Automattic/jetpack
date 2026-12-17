@@ -5,6 +5,7 @@
  * @package automattic/jetpack
  */
 
+use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -31,6 +32,13 @@ class Jetpack_AI_Skills_Catalog {
 	const INDEX_TRANSIENT = 'jetpack_ai_skills_index_v6';
 
 	/**
+	 * Site transient holding the last index that loaded, served while a refresh fails.
+	 *
+	 * @var string
+	 */
+	const LAST_GOOD_TRANSIENT = self::INDEX_TRANSIENT . '_last_good';
+
+	/**
 	 * Site transient prefix for one skill's body.
 	 *
 	 * @var string
@@ -52,6 +60,13 @@ class Jetpack_AI_Skills_Catalog {
 	const FAILURE_CACHE_TTL = 5 * MINUTE_IN_SECONDS;
 
 	/**
+	 * How long the last index that loaded is kept for a failed refresh.
+	 *
+	 * @var int
+	 */
+	const LAST_GOOD_TTL = WEEK_IN_SECONDS;
+
+	/**
 	 * Marks a cached body fetch that failed.
 	 *
 	 * @var string
@@ -65,6 +80,7 @@ class Jetpack_AI_Skills_Catalog {
 	 *     @type array[] $categories Each with `slug` and `name`, in catalog order.
 	 *     @type array[] $skills     Each with `slug`, `title`, `description`, `humanDescription`, `summary`,
 	 *                               `prerequisites`, `tryPrompt` and `categories` (slugs).
+	 *     @type string  $failure    Only when the fetch failed and no list loaded before: why, for Tracks.
 	 * }
 	 */
 	public static function get_index() {
@@ -73,24 +89,47 @@ class Jetpack_AI_Skills_Catalog {
 			return $cached;
 		}
 
-		// WordPress.com sites (Simple and Atomic) get `wpcom` skills, self-hosted sites `jetpack` ones.
-		$index  = self::fetch_index( ( new Host() )->is_wpcom_platform() ? 'wpcom' : 'jetpack' );
-		$failed = null === $index;
+		$last_good = self::get_last_good_index();
 
-		$index ??= self::empty_index();
-		set_site_transient( self::INDEX_TRANSIENT, $index, $failed ? self::FAILURE_CACHE_TTL : self::CACHE_TTL );
+		// WordPress.com sites (Simple and Atomic) get `wpcom` skills, self-hosted sites `jetpack` ones.
+		$index = self::fetch_index( ( new Host() )->is_wpcom_platform() ? 'wpcom' : 'jetpack' );
+		if ( is_wp_error( $index ) ) {
+			if ( ! $last_good['skills'] ) {
+				$last_good['failure'] = $index->get_error_code();
+			}
+			set_site_transient( self::INDEX_TRANSIENT, $last_good, self::FAILURE_CACHE_TTL );
+			return $last_good;
+		}
+
+		set_site_transient( self::INDEX_TRANSIENT, $index, self::CACHE_TTL );
+		set_site_transient( self::LAST_GOOD_TRANSIENT, $index, self::LAST_GOOD_TTL );
 
 		return $index;
 	}
 
 	/**
-	 * The index as cached, without asking the catalog.
+	 * The index without asking the catalog: the cached one, or in Offline Mode the last that loaded.
 	 *
-	 * @return array|null The index, or null when none is cached.
+	 * @return array|null The index, or null when the catalog has to be asked.
 	 */
 	public static function get_cached_index() {
 		$cached = get_site_transient( self::INDEX_TRANSIENT );
-		return is_array( $cached ) ? $cached : null;
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+
+		// Offline Mode sends nothing out, and caches nothing, so leaving it fetches at once.
+		return ( new Status() )->is_offline_mode() ? self::get_last_good_index() : null;
+	}
+
+	/**
+	 * The last index that loaded, or an empty one.
+	 *
+	 * @return array
+	 */
+	private static function get_last_good_index() {
+		$last_good = get_site_transient( self::LAST_GOOD_TRANSIENT );
+		return is_array( $last_good ) ? $last_good : self::empty_index();
 	}
 
 	/**
@@ -111,9 +150,10 @@ class Jetpack_AI_Skills_Catalog {
 			return $cached;
 		}
 
-		$body = self::UNAVAILABLE === $cached ? null : self::fetch_body( $slug );
+		$offline = ( new Status() )->is_offline_mode();
+		$body    = self::UNAVAILABLE === $cached || $offline ? null : self::fetch_body( $slug );
 		if ( null === $body ) {
-			if ( false === $cached ) {
+			if ( false === $cached && ! $offline ) {
 				set_site_transient( $transient, self::UNAVAILABLE, self::FAILURE_CACHE_TTL );
 			}
 			return new WP_Error( 'jetpack_ai_skill_unavailable', __( 'The skill’s instructions could not be loaded.', 'jetpack' ), array( 'status' => 502 ) );
@@ -139,13 +179,16 @@ class Jetpack_AI_Skills_Catalog {
 	 * Fetch the index from the catalog: the skills that apply to one host.
 	 *
 	 * @param string $host `jetpack` or `wpcom`.
-	 * @return array|null The index, or null when the request failed.
+	 * @return array|WP_Error The index, or an error whose code says why the fetch failed.
 	 */
 	private static function fetch_index( $host ) {
 		$response = self::request( '', array( 'applies_to' => $host ) );
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
 		// No skills means the host filter no longer matches, not an empty catalog: retry soon.
 		if ( empty( $response['skills'] ) || ! is_array( $response['skills'] ) ) {
-			return null;
+			return new WP_Error( 'no_skills' );
 		}
 
 		$categories = array();
@@ -184,7 +227,7 @@ class Jetpack_AI_Skills_Catalog {
 
 		// Every skill was skipped, so try again soon.
 		if ( ! $skills ) {
-			return null;
+			return new WP_Error( 'invalid_skills' );
 		}
 
 		return array(
@@ -201,7 +244,7 @@ class Jetpack_AI_Skills_Catalog {
 	 */
 	private static function fetch_body( $slug ) {
 		$skill = self::request( '/' . rawurlencode( $slug ), array() );
-		if ( empty( $skill['instructions'] ) || ! is_string( $skill['instructions'] ) ) {
+		if ( is_wp_error( $skill ) || empty( $skill['instructions'] ) || ! is_string( $skill['instructions'] ) ) {
 			return null;
 		}
 		return trim( $skill['instructions'] );
@@ -212,16 +255,20 @@ class Jetpack_AI_Skills_Catalog {
 	 *
 	 * @param string $path  Route under the catalog's API base.
 	 * @param array  $query Query args.
-	 * @return array|null The decoded object, or null on any failure.
+	 * @return array|WP_Error The decoded object, or an error: `request_failed`, `http_<status>` or `bad_response`.
 	 */
 	private static function request( $path, $query ) {
 		$response = wp_remote_get( add_query_arg( $query, self::API_BASE . $path ), array( 'timeout' => 5 ) );
-		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-			return null;
+		if ( is_wp_error( $response ) ) {
+			return new WP_Error( 'request_failed' );
+		}
+		$status = wp_remote_retrieve_response_code( $response );
+		if ( 200 !== $status ) {
+			return new WP_Error( 'http_' . $status );
 		}
 
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-		return is_array( $body ) ? $body : null;
+		return is_array( $body ) ? $body : new WP_Error( 'bad_response' );
 	}
 
 	/**

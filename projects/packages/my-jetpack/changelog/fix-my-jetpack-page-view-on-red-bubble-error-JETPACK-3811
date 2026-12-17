@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Record one page view per visit when the red bubble alerts fail to load.

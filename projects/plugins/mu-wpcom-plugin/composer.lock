@@ -210,7 +210,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/agents-manager",
-                "reference": "0a95efaf527d6b40473cb12edd7b0e6b783e5235"
+                "reference": "65c0ce06e6a26b68cf05aa5ecf09b15c7357db5d"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -231,7 +231,7 @@
             "extra": {
                 "autorelease": true,
                 "branch-alias": {
-                    "dev-trunk": "0.12.x-dev"
+                    "dev-trunk": "0.13.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-agents-manager/compare/v${old}...v${new}"
@@ -356,7 +356,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/blaze",
-                "reference": "62b0621a0a02a0e508d594d389a0e384c84c57ec"
+                "reference": "07087a7f0352421d2295f21d6aa331c91ab331eb"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -367,6 +367,7 @@
                 "automattic/jetpack-redirect": "@dev",
                 "automattic/jetpack-status": "@dev",
                 "automattic/jetpack-sync": "@dev",
+                "automattic/jetpack-wp-build-polyfills": "@dev",
                 "php": ">=7.4"
             },
             "require-dev": {
@@ -405,6 +406,12 @@
                 ],
                 "test-php-coverage": [
                     "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
+                ],
+                "test-js": [
+                    "pnpm run test"
+                ],
+                "test-js-coverage": [
+                    "pnpm run test-coverage"
                 ],
                 "build-production": [
                     "pnpm run build-production"
@@ -486,7 +493,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/classic-theme-helper",
-                "reference": "9694ed3bc8b0cde13866cf0f55ea77652759ed34"
+                "reference": "332fbbedadb23217eb71cd4c44c2281c07bce11f"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -495,6 +502,7 @@
                 "php": ">=7.4"
             },
             "require-dev": {
+                "automattic/jetpack-seo": "@dev",
                 "automattic/jetpack-test-environment": "@dev",
                 "automattic/phpunit-select-config": "@dev",
                 "yoast/phpunit-polyfills": "^4.0.0"
@@ -719,7 +727,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "c967e31cc43f97f9e88a7ab48f60df621d005829"
+                "reference": "02a0882b7ff0f69be323a64187ab01261afacacb"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -756,7 +764,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "9.21.x-dev"
+                    "dev-trunk": "9.23.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -1106,11 +1114,10 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/help-center",
-                "reference": "b33e24aa826eb6931def44cab3998d147bd5a459"
+                "reference": "f93db0fa780548217f22782ae04a66bba11f42e8"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
-                "automattic/jetpack-feature-flags": "@dev",
                 "automattic/jetpack-status": "@dev",
                 "php": ">=7.4"
             },
@@ -1731,7 +1738,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/plans",
-                "reference": "a08d9764d597fb8988b9931e5edb9a119c96e68d"
+                "reference": "b5fd3d01707ad43d34c405ef5b97fbc7dcf69200"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -1754,7 +1761,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-plans/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.16.x-dev"
+                    "dev-trunk": "0.17.x-dev"
                 }
             },
             "autoload": {
@@ -2032,12 +2039,13 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/stats",
-                "reference": "14a4ec894c2463dfd1f27f2ccf72a6c17ca2a4db"
+                "reference": "320d25a303d3fc639c706a545bf87cae6334741c"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
                 "automattic/jetpack-constants": "@dev",
                 "automattic/jetpack-ip": "@dev",
+                "automattic/jetpack-plans": "@dev",
                 "automattic/jetpack-status": "@dev",
                 "automattic/jetpack-wp-abilities": "@dev",
                 "php": ">=7.4"
@@ -2099,7 +2107,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/stats-admin",
-                "reference": "1ba8dc290625cc0a43c3dc0ca007f3cdc0b5e478"
+                "reference": "9d423349f64fb2be31f17c311248f7d82a8b497a"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -2125,7 +2133,7 @@
             "extra": {
                 "mirror-repo": "Automattic/jetpack-stats-admin",
                 "branch-alias": {
-                    "dev-trunk": "0.42.x-dev"
+                    "dev-trunk": "0.43.x-dev"
                 },
                 "textdomain": "jetpack-stats-admin",
                 "version-constants": {
@@ -2238,7 +2246,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/sync",
-                "reference": "a16f9b1ed107e4a93432c3fc338c5d9d011a2624"
+                "reference": "b10f5fa212db7a6b3fb15732ea3f13b1891258e4"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -2270,7 +2278,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-sync/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "5.8.x-dev"
+                    "dev-trunk": "5.9.x-dev"
                 },
                 "dependencies": {
                     "test-only": [

@@ -1,7 +1,6 @@
 import { currentUserCan } from '@automattic/jetpack-script-data';
 import {
 	DASHBOARD_PREFERENCES_SCOPE,
-	isPlanDateLimitedSection,
 	orderSections,
 	PeriodChangeSignalProvider,
 	queryClient,
@@ -53,7 +52,7 @@ import {
 	isPremiumAnalyticsInitialSyncFinished,
 	isPremiumAnalyticsSiteConnected,
 } from '../site-readiness';
-import { useStatsDateLimits } from '../use-stats-date-limits';
+import { useDateLimits } from '../use-date-limits';
 import { useWidgetModules } from '../use-widget-modules';
 import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../widget-module-i18n';
 import {
@@ -279,9 +278,9 @@ function Dashboard(): JSX.Element {
 		includeAll: editMode,
 	} );
 
-	const { dateLimits, offersComparison: planOffersComparison } = useStatsDateLimits(
-		isPlanDateLimitedSection( activeSection )
-	);
+	const { dateLimits, offersComparison: limitsOfferComparison } = useDateLimits( {
+		section: activeSection,
+	} );
 
 	useDateWindowNotice();
 	const lockedIntervals = dateLimits?.lockedIntervals;
@@ -302,10 +301,10 @@ function Dashboard(): JSX.Element {
 		isSectionCommitted
 	);
 
-	// Server-driven, like the surface above, and only where the plan has room for one.
+	// Server-driven, like the surface above, and only where the date limits have room for one.
 	const offersComparison =
 		offersDateComparison( dateFilterSurface, activeSectionRecord?.date_filter_options ) &&
-		planOffersComparison;
+		limitsOfferComparison;
 
 	// The tour's anchors, handed in by the elements below once they mount.
 	const [ optionsMenuFrame, setOptionsMenuFrame ] = useState< HTMLDivElement | null >( null );

@@ -41,6 +41,13 @@ export const PRODUCT_MODULES: {
 };
 
 /**
+ * Modules listed under More Features that are sold with a main feature, so a plan that lacks one offers that feature's upgrade.
+ */
+export const MODULE_UPGRADE_FEATURES: Record< string, string > = {
+	wordads: 'monetize',
+};
+
+/**
  * The product-to-module map to build cards from.
  *
  * Remove the AI pre-release gate when its settings page goes public, with the Jetpack AI

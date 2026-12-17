@@ -32,6 +32,13 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	private const ROUTE_PROMOTE         = '/wpcom/v2/videopress/promote/(?P<attachment_id>\d+)';
 
 	/**
+	 * The attachment send_meta_update() last updated.
+	 *
+	 * @var int
+	 */
+	private $meta_post_id = 0;
+
+	/**
 	 * Set up the test environment.
 	 */
 	public function setUp(): void {
@@ -1469,6 +1476,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 		);
 		update_post_meta( $post_id, 'videopress_guid', 'abcDEF12' );
 		wp_update_attachment_metadata( $post_id, array( 'videopress' => array( 'display_embed' => true ) ) );
+		$this->meta_post_id = $post_id;
 
 		$sent    = null;
 		$capture = function ( $preempt, $args ) use ( &$sent ) {
@@ -1493,6 +1501,16 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
 		$this->assertIsArray( $sent, 'The meta update was not sent to WordPress.com.' );
 		return (array) $sent;
+	}
+
+	/**
+	 * A rating saves on the site even when the video's metadata has none yet.
+	 */
+	public function test_update_meta_saves_a_rating_the_metadata_lacks() {
+		$this->send_meta_update( array( 'rating' => 'PG-13' ) );
+
+		$this->assertSame( 'PG-13', wp_get_attachment_metadata( $this->meta_post_id )['videopress']['rating'] );
+		$this->assertSame( 'PG-13', get_post_meta( $this->meta_post_id, 'videopress_rating', true ) );
 	}
 
 	/**

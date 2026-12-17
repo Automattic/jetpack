@@ -1,5 +1,3 @@
-@use "@wordpress/base-styles/breakpoints";
-
 .card {
 	background-color: var(--jp-white);
 	container: product-detail-card / inline-size;
@@ -22,42 +20,6 @@
 	.container {
 		padding-inline: calc(var(--spacing-base) * 8);
 	}
-}
-
-.card-header {
-	display: flex;
-	align-items: center;
-	background: var(--jp-black);
-	color: var(--jp-white);
-	border-radius: var(--jp-border-radius) var(--jp-border-radius) 0 0;
-	padding: 0 var(--spacing-base);
-	height: calc(var(--spacing-base) * 4);
-	position: absolute;
-	top: 0;
-	left: 0;
-	width: 100%;
-}
-
-.bundle-pricing-header {
-	// Start a new column even when the standalone product has fewer features.
-	grid-row: 1;
-	position: relative;
-	padding-block-start: var(--wpds-dimension-gap-2xl);
-
-	@media (min-width: breakpoints.$break-xlarge) {
-		display: grid;
-		padding-block-start: 0;
-
-		.card-header {
-			inset-block-start: auto;
-			inset-block-end: 100%;
-		}
-	}
-}
-
-.product-bundle-icon {
-	color: var(--jp-white);
-	margin-right: var(--spacing-base);
 }
 
 .product-bundle-icons,

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Recent Comments widget: Stop listing comments on posts that are no longer public, and on media attached to them.

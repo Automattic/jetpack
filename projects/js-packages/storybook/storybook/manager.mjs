@@ -89,6 +89,14 @@ const MOCKED_SITE_CONTROLS = [
 			{ value: 'free', title: 'Site plan: free' },
 		],
 	},
+	{
+		name: 'siteConnection',
+		title: 'Site connection',
+		options: [
+			{ value: 'connected', title: 'Site connection: connected' },
+			{ value: 'disconnected', title: 'Site connection: disconnected' },
+		],
+	},
 ];
 
 /**

@@ -1,4 +1,0 @@
-Significance: minor
-Type: added
-
-Webhooks: Add the jetpack_forms_webhook_blocked_ip filter, so a site can allow a webhook URL that validation would otherwise skip.
