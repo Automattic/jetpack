@@ -59,6 +59,8 @@ class Jetpack_Mu_Wpcom {
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_Feature_Flags::init();
 		require_once __DIR__ . '/features/wpcom-feature-flags/class-wpcom-admin-shell-rollout.php';
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_Admin_Shell_Rollout::init();
+		require_once __DIR__ . '/features/wpcom-feature-flags/class-wpcom-paypal-buttons-rollout.php';
+		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_PayPal_Buttons_Rollout::init();
 
 		// Load features that don't need any special loading considerations.
 		add_action( 'plugins_loaded', array( __CLASS__, 'load_features' ) );
@@ -499,6 +501,10 @@ class Jetpack_Mu_Wpcom {
 		// the client of an agency-managed site, is told whose plan it is, and the
 		// legacy notice the feature replaces stands down only once this has loaded.
 		require_once __DIR__ . '/features/expiry-notices/expiry-notices.php';
+		require_once __DIR__ . '/features/icann-verification-notice/icann-verification-notice.php';
+
+		// Every admin, too: whoever needs an upgrade must find the plan owner, WordPress.com user or not.
+		require_once __DIR__ . '/features/wpcom-users-plan-owner/wpcom-users-plan-owner.php';
 
 		// Its handlers check the user at event time: API and CLI requests set it after plugins_loaded.
 		require_once __DIR__ . '/features/wpcom-themes/wpcom-theme-tracking.php';

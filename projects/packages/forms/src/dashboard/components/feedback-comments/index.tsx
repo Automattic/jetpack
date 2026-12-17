@@ -189,10 +189,12 @@ const FeedbackComments = ( { postId }: FeedbackCommentsProps ): JSX.Element => {
 			// Use Shift+Enter for new lines
 			if ( event.key === 'Enter' && ! event.shiftKey ) {
 				event.preventDefault();
-				handleNewComment();
+				if ( ! isSubmitting ) {
+					handleNewComment();
+				}
 			}
 		},
-		[ handleNewComment ]
+		[ handleNewComment, isSubmitting ]
 	);
 
 	const handleDelete = useCallback(
@@ -294,7 +296,8 @@ const FeedbackComments = ( { postId }: FeedbackCommentsProps ): JSX.Element => {
 							onBlur={ scrollToBottom }
 							enterKeyHint="send"
 							rows={ 1 }
-							disabled={ isSubmitting }
+							// Read-only, not disabled: disabling drops focus to the body, where the page's j/k/# shortcuts fire.
+							readOnly={ isSubmitting }
 							placeholder={ __( 'Write a quick note…', 'jetpack-forms' ) }
 						/>
 					</div>

@@ -6,6 +6,7 @@
  */
 
 use Automattic\Jetpack\Assets\Logo;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -28,6 +29,13 @@ class Logo_Test extends TestCase {
 	private $admin_menu;
 
 	/**
+	 * Original WordPress version.
+	 *
+	 * @var mixed
+	 */
+	private $wp_version;
+
+	/**
 	 * Save the registered admin color schemes before each test.
 	 */
 	protected function setUp(): void {
@@ -35,6 +43,7 @@ class Logo_Test extends TestCase {
 
 		$this->admin_color_schemes = $GLOBALS['_wp_admin_css_colors'] ?? null;
 		$this->admin_menu          = $GLOBALS['menu'] ?? null;
+		$this->wp_version          = $GLOBALS['wp_version'] ?? null;
 	}
 
 	/**
@@ -51,6 +60,12 @@ class Logo_Test extends TestCase {
 			unset( $GLOBALS['menu'] );
 		} else {
 			$GLOBALS['menu'] = $this->admin_menu;
+		}
+
+		if ( null === $this->wp_version ) {
+			unset( $GLOBALS['wp_version'] );
+		} else {
+			$GLOBALS['wp_version'] = $this->wp_version;
 		}
 
 		parent::tearDown();
@@ -125,6 +140,53 @@ class Logo_Test extends TestCase {
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decoding a generated SVG for assertions.
 		$decoded = base64_decode( substr( $result, strlen( 'data:image/svg+xml;base64,' ) ) );
 		$this->assertStringContainsString( '#a7aaad', $decoded );
+	}
+
+	/**
+	 * Ensure only WordPress 7.2 and later, pre-releases included, get the core-size menu icon.
+	 *
+	 * @dataProvider provide_wp_versions_for_admin_menu_logo
+	 *
+	 * @param string|null $wp_version       WordPress version, or null when it is not set.
+	 * @param string      $expected_viewbox The viewBox the menu icon should use.
+	 */
+	#[DataProvider( 'provide_wp_versions_for_admin_menu_logo' )]
+	public function test_get_base64_admin_menu_logo_size_follows_wp_version( $wp_version, $expected_viewbox ) {
+		$GLOBALS['_wp_admin_css_colors'] = array(
+			'modern' => (object) array(
+				'icon_colors' => array( 'base' => '#f3f1f1' ),
+			),
+		);
+		if ( null === $wp_version ) {
+			unset( $GLOBALS['wp_version'] );
+		} else {
+			$GLOBALS['wp_version'] = $wp_version;
+		}
+
+		$result = ( new Logo() )->get_base64_admin_menu_logo( 'modern' );
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decoding a generated SVG for assertions.
+		$decoded = base64_decode( substr( $result, strlen( 'data:image/svg+xml;base64,' ) ) );
+		$this->assertStringContainsString( 'viewBox="' . $expected_viewbox . '"', $decoded );
+		$this->assertStringContainsString( 'fill="#f3f1f1"', $decoded );
+	}
+
+	/**
+	 * WordPress versions and the menu icon viewBox each should get.
+	 *
+	 * @return array
+	 */
+	public static function provide_wp_versions_for_admin_menu_logo() {
+		return array(
+			'7.1'           => array( '7.1.2', '-4 -5 41 41' ),
+			'7.2 alpha'     => array( '7.2-alpha-61234-src', '-4 -5 41 41' ),
+			'no version'    => array( null, '-4 -5 41 41' ),
+			'7.2 beta'      => array( '7.2-beta1', '0 0 24 24' ),
+			'7.2 beta src'  => array( '7.2-beta3-61500-src', '0 0 24 24' ),
+			'7.2 RC'        => array( '7.2-RC1', '0 0 24 24' ),
+			'7.2'           => array( '7.2', '0 0 24 24' ),
+			'7.2 minor'     => array( '7.2.1', '0 0 24 24' ),
+			'later release' => array( '7.3', '0 0 24 24' ),
+		);
 	}
 
 	/**

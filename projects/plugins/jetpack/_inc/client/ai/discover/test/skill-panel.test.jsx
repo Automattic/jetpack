@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
 import { useViewportMatch } from '@wordpress/compose';
 import { StrictMode } from '@wordpress/element';
@@ -22,10 +23,10 @@ jest.mock( '@wordpress/compose', () => ( {
 	useViewportMatch: jest.fn( () => false ),
 } ) );
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
-
-// Snackbars mirror their text into a hidden wp.a11y.speak live region, so a
-// bare text query matches twice. Ignore that region.
-const IGNORE_A11Y = { ignore: '.a11y-speak-region, script, style' };
+jest.mock( '@wordpress/a11y', () => ( {
+	...jest.requireActual( '@wordpress/a11y' ),
+	speak: jest.fn(),
+} ) );
 
 const PAGE = '/wp-admin/admin.php?page=jetpack-ai';
 
@@ -92,6 +93,7 @@ describe( 'Skill panel', () => {
 		// Base UI's scroll lock restores the scroll position, which jsdom lacks.
 		scrollSpy = jest.spyOn( window, 'scrollTo' ).mockImplementation( () => {} );
 		analytics.tracks.recordEvent.mockClear();
+		speak.mockClear();
 		window.history.replaceState( null, '', PAGE + '#/skills' );
 	} );
 
@@ -161,14 +163,61 @@ describe( 'Skill panel', () => {
 		expect( apiFetch ).toHaveBeenCalledTimes( 1 );
 	} );
 
-	test( 'says so when the instructions don’t load', async () => {
-		apiFetch.mockImplementation( () => Promise.reject( new Error( 'Bad gateway' ) ) );
+	test.each( [
+		[
+			'the site’s error code',
+			() => Promise.reject( { code: 'jetpack_ai_skill_unavailable' } ),
+			'jetpack_ai_skill_unavailable',
+		],
+		[ 'no_body for a reply with no body', () => Promise.resolve( {} ), 'no_body' ],
+		[
+			'rest_error for an error with no code',
+			() => Promise.reject( new Error( 'down' ) ),
+			'rest_error',
+		],
+	] )( 'says so when the instructions don’t load, and reports %s', async ( _, answer, reason ) => {
+		apiFetch.mockImplementation( answer );
 		window.history.replaceState( null, '', panelUrl( 'site-seo-audit' ) );
 		renderHub();
 
 		await expect(
 			within( panel() ).findByText( 'The instructions couldn’t be loaded.' )
 		).resolves.toBeVisible();
+		expect( speak ).toHaveBeenCalledWith( 'The instructions couldn’t be loaded.' );
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_ai_hub_discover_skill_load_failed',
+			expect.objectContaining( { skill: 'site-seo-audit', reason } )
+		);
+	} );
+
+	test( 'going back to a skill that failed records each failure once', async () => {
+		apiFetch.mockImplementation( ( { path } ) =>
+			path.endsWith( 'site-seo-audit' )
+				? Promise.reject( { code: 'jetpack_ai_skill_unavailable' } )
+				: Promise.resolve( { body: 'Steps.' } )
+		);
+		renderHub();
+		const failedCalls = () =>
+			analytics.tracks.recordEvent.mock.calls.filter(
+				( [ name ] ) => name === 'jetpack_ai_hub_discover_skill_load_failed'
+			);
+
+		for ( const title of [
+			'Write meta descriptions',
+			'SEO audit',
+			'Write meta descriptions',
+			'SEO audit',
+		] ) {
+			await user.click( viewLink( title ) );
+			await expect(
+				screen.findByText(
+					title === 'SEO audit' ? 'The instructions couldn’t be loaded.' : 'Steps.'
+				)
+			).resolves.toBeVisible();
+		}
+
+		await waitFor( () => expect( apiFetch ).toHaveBeenCalledTimes( 3 ) );
+		expect( failedCalls() ).toHaveLength( 2 );
 	} );
 
 	test( 'a link that lands open records the view as from a link, and leaves focus be', () => {
@@ -342,7 +391,7 @@ describe( 'Skill panel', () => {
 			'noopener,noreferrer'
 		);
 		await expect(
-			screen.findByText( 'Prompt copied. Opening Claude…', IGNORE_A11Y )
+			screen.findByText( 'Prompt copied. Opening Claude…' )
 		).resolves.toBeInTheDocument();
 		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
 			'jetpack_ai_hub_discover_skill_sent',
@@ -381,7 +430,7 @@ describe( 'Skill panel', () => {
 		await user.click( within( panel() ).getByRole( 'button', { name: 'Copy' } ) );
 
 		expect( writeText ).toHaveBeenCalledWith( SEO_PROMPT );
-		await expect( screen.findByText( 'Prompt copied', IGNORE_A11Y ) ).resolves.toBeInTheDocument();
+		await expect( screen.findByText( 'Prompt copied' ) ).resolves.toBeInTheDocument();
 		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
 			'jetpack_ai_hub_discover_skill_sent',
 			expect.objectContaining( {

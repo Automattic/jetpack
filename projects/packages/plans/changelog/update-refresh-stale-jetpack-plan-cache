@@ -1,4 +1,0 @@
-Significance: minor
-Type: added
-
-Add `Current_Plan::refresh_if_stale()`, which refreshes a cached plan last received from WordPress.com over a day ago.

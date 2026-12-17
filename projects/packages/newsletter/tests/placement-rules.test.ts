@@ -36,6 +36,15 @@ describe( 'placement rules', () => {
 		expect( getDraftError( draft, [ 'where' ] ) ).toBeNull();
 	} );
 
+	it( 'keeps other pages visible when the first Include term is selected', () => {
+		const draft = toDraft( DEFAULT_RULES.floating_button );
+		const terms = setTermRule( draft.terms, 'category', { ids: [ 3 ] } );
+		expect( fromDraft( { ...draft, terms }, RULE_GROUPS.floating_button ) ).toEqual( {
+			terms,
+			show_on_other_pages: true,
+		} );
+	} );
+
 	it( 'changes one taxonomy’s rule and keeps the rules of taxonomies the dialog does not show', () => {
 		const genre = { taxonomy: 'genre', mode: 'include' as const, ids: [ 9 ] };
 		const terms = setTermRule( setTermRule( [ genre ], 'post_tag', { ids: [ 7 ] } ), 'post_tag', {

@@ -71,9 +71,12 @@ export function getPageNoticeState( {
 	showFeaturesView = true,
 } ) {
 	// Where the AI features section is hidden, Settings keeps MCP's own connection asks.
-	if ( ! NOTICE_VIEWS.includes( view ) || ( ! showFeaturesView && view !== 'overview' ) ) {
+	if ( ! NOTICE_VIEWS.includes( view ) || ( ! showFeaturesView && view === 'mcp' ) ) {
 		return null;
 	}
+
+	// Send to agent needs the connection, not the AI module.
+	const aiStatesApply = view !== 'skills';
 
 	// First: offline mode is why the connection looks broken, and reconnecting is
 	// the one thing it forbids.
@@ -85,12 +88,12 @@ export function getPageNoticeState( {
 		return PAGE_NOTICE_STATES.CONNECTION_ERROR;
 	}
 
-	if ( hostAllowsAi === false ) {
+	if ( aiStatesApply && hostAllowsAi === false ) {
 		return PAGE_NOTICE_STATES.HOST_OFF;
 	}
 
 	// Below HOST_OFF: a host that offers no AI at all is the fuller answer.
-	if ( masterForcedOff ) {
+	if ( aiStatesApply && masterForcedOff ) {
 		return PAGE_NOTICE_STATES.FORCED_OFF;
 	}
 
@@ -102,7 +105,7 @@ export function getPageNoticeState( {
 		return PAGE_NOTICE_STATES.USER_UNLINKED;
 	}
 
-	if ( masterEnabled === false && showFeaturesView ) {
+	if ( aiStatesApply && masterEnabled === false && showFeaturesView ) {
 		return PAGE_NOTICE_STATES.MASTER_OFF;
 	}
 
@@ -198,9 +201,9 @@ function getNoticeContent( state, pageData ) {
 		case PAGE_NOTICE_STATES.SITE_DISCONNECTED:
 			return {
 				title: __( 'This site is not connected to WordPress.com.', 'jetpack' ),
-				// The settings it names are the AI features section's.
+				// The settings it names are the AI features section's, which Skills doesn't show.
 				description:
-					pageData.showFeaturesView === false
+					pageData.showFeaturesView === false || pageData.view === 'skills'
 						? undefined
 						: __(
 								'Your feature settings are saved and will apply again once the site is connected.',
@@ -239,13 +242,14 @@ function getNoticeContent( state, pageData ) {
 }
 
 /**
- * The one site-state notice the Jetpack AI Hub shows: above Overview, and on
+ * The one site-state notice the Jetpack AI Hub shows: above Overview and Skills, and on
  * the MCP view either at the top of the view (the connection states, which
  * stand in for MCP's own connection asks) or at the head of its AI features
  * section (the rest). Nothing else on the page renders these states.
  *
  * @param {object}      props                     - Component props.
  * @param {string|null} props.state               - The resolved state, from getPageNoticeState.
+ * @param {string}      [props.view]              - The view it renders on.
  * @param {string}      [props.masterForcedOff]   - Which hook custom code used to hold AI off.
  * @param {number}      [props.blogId]            - Site's blog ID; falsy when not registered.
  * @param {boolean}     [props.isUserConnected]   - Whether this user's account is linked.

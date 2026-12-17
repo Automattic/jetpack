@@ -7,6 +7,8 @@
 
 namespace Automattic\Jetpack\VideoPress;
 
+use Automattic\Jetpack\VideoPress\Abilities\VideoPress_Abilities;
+
 /**
  * Initialized the VideoPress package
  */
@@ -282,6 +284,7 @@ class Initializer {
 		Transcript_Index::init();
 		Playlist_Index::init();
 		Analytics_Dashboard::init();
+		VideoPress_Abilities::init();
 
 		/*
 		 * These endpoints only add their routes on REST init, so defer calling

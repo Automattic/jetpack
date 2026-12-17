@@ -329,7 +329,13 @@ class Jetpack_Boost {
 		jetpack_boost_page_optimize_deactivate();
 
 		Regenerate_Admin_Notice::dismiss();
-		Analytics::record_user_event( 'deactivate_plugin' );
+
+		// Deactivation already tries to record this event, and repeating the call during uninstall
+		// can stop cleanup if another plugin loaded an older Jetpack_Options.
+		if ( ! doing_action( 'uninstall_' . JETPACK_BOOST_PLUGIN_BASE ) ) {
+			Analytics::record_user_event( 'deactivate_plugin' );
+		}
+
 		Page_Cache_Setup::deactivate();
 
 		// Clean up Image Size Analysis data.

@@ -113,6 +113,12 @@ class Report_Data_Policy_Test extends BaseTestCase {
 			'three bounds'                       => array( '2025/2026/2027' ),
 			'free text'                          => array( 'last month' ),
 			'a number'                           => array( 30 ),
+			'a window written with keys'         => array(
+				array(
+					'from' => '2025',
+					'to'   => '2025-02-01',
+				),
+			),
 		);
 	}
 

@@ -24,7 +24,6 @@ body.jetpack-subscribe-overlay-open {
 	top: 100%;
 	margin: min(15%, 15vh) auto;
 	width: 100%;
-	max-width: 400px;
 	transition: top 0.4s, visibility 0.4s;
 	text-wrap: pretty;
 }
