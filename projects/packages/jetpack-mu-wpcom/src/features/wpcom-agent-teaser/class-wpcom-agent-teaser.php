@@ -19,7 +19,6 @@ class WPCOM_Agent_Teaser {
 
 	/**
 	 * The ExPlat experiment, on ExPlat's `calypso` platform so the Dashboard can read it too.
-	 * Placeholder until the experiment is created.
 	 */
 	const EXPERIMENT = 'calypso_site_agent_discovery_free_202612_v1';
 
