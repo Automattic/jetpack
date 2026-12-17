@@ -64,7 +64,7 @@ class Premium_Features {
 	}
 
 	/**
-	 * Enable Cloud CSS once when an observed free site gains the feature.
+	 * Enable Cloud CSS once when a free site upgrades without a saved Cloud CSS choice.
 	 *
 	 * @since 4.8.2
 	 *
@@ -80,6 +80,9 @@ class Premium_Features {
 
 		self::remember_cloud_css_baseline( $features );
 		if ( ! $has_cloud_css || 'free' !== get_option( self::CLOUD_CSS_BASELINE_OPTION ) ) {
+			return;
+		}
+		if ( null !== get_option( Status::get_option_name( Cloud_CSS::get_slug() ), null ) ) {
 			return;
 		}
 		if ( ! ( new Module( new Cloud_CSS() ) )->is_available() ) {

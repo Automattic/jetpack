@@ -222,6 +222,22 @@ class Premium_Features_Test extends Base_TestCase {
 		$this->assertFalse( get_option( 'jetpack_boost_ds_cloud_css_upgrade_notice' ) );
 	}
 
+	public function test_cloud_css_disabled_after_upgrade_stays_off_on_reload() {
+		$this->observe_plan( array() );
+		$this->api_response  = array( Premium_Features::CLOUD_CSS );
+		$this->site_features = array( 'active' => $this->api_response );
+		Premium_Features::refresh_if_contradicted();
+
+		$status = new Status( Cloud_CSS::get_slug() );
+		$status->set( true );
+		$status->set( false );
+
+		$this->start_new_request();
+		$this->dashboard_admin( true )->admin_init();
+		$this->assertFalse( $status->get() );
+		$this->assertFalse( get_option( Premium_Features::CLOUD_CSS_ACTIVATED_OPTION ) );
+	}
+
 	public function test_manual_disable_survives_refresh_and_plan_lapse_and_return() {
 		Actions\expectDone( 'jetpack_boost_module_status_updated' )->once()->with( 'cloud_css', true );
 		$this->observe_plan( array() );
