@@ -312,7 +312,7 @@ describe( 'Wizard start screen', () => {
 			skipPricingPage: true,
 			trackingCallback: expect.any( Function ),
 			trackingContext: 'my-jetpack',
-			trackingScreen: 'onboarding',
+			trackingPlacement: 'onboarding',
 		} );
 	} );
 

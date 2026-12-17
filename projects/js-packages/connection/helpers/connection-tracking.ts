@@ -87,11 +87,18 @@ export function trackConnectionEvent(
 }
 
 /**
- * Where on a page a connection surface sits, sent as `placement`. Closed so Tracks data keeps
- * one spelling per place: register a new placement here before passing it.
+ * Where a connection surface sits, sent as `placement`: a spot on the page, or the full-page view
+ * the flow fills. Closed so Tracks data keeps one spelling per place: register new ones here.
  */
 export type ConnectionPlacement =
-	'header' | 'connection_card' | 'page_notice' | 'page_modal' | 'product_card';
+	| 'header'
+	| 'connection_card'
+	| 'page_notice'
+	| 'page_modal'
+	| 'product_card'
+	| 'onboarding'
+	| 'product_interstitial'
+	| 'connection_screen';
 
 /**
  * The `placement` property for a payload, or nothing when the host gave none.
@@ -103,22 +110,6 @@ export function placementProps( placement?: ConnectionPlacement ): {
 	placement?: ConnectionPlacement;
 } {
 	return placement ? { placement } : {};
-}
-
-/**
- * A screen within the page that the connection flow fills, sent as `screen`. Closed like
- * `ConnectionPlacement`: register a new screen here before passing it.
- */
-export type ConnectionScreen = 'product_interstitial' | 'onboarding' | 'connection_screen';
-
-/**
- * The `screen` property for a payload, or nothing when the host gave none.
- *
- * @param screen - The screen the flow fills, e.g. 'onboarding'.
- * @return The property to spread into the payload.
- */
-export function screenProps( screen?: ConnectionScreen ): { screen?: ConnectionScreen } {
-	return screen ? { screen } : {};
 }
 
 /** Where the Safe Mode screen shows: its `context` prop. */

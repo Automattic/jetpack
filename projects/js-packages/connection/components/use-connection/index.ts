@@ -47,7 +47,6 @@ export default function useConnection( {
 	from,
 	trackingContext,
 	trackingPlacement,
-	trackingScreen,
 	trackingCallback,
 	skipUserConnection,
 	skipPricingPage,
@@ -115,7 +114,6 @@ export default function useConnection( {
 				skipPricingPage,
 				trackingContext,
 				trackingPlacement,
-				trackingScreen,
 				trackingCallback,
 			} );
 		} else if ( redirectUri ) {
@@ -132,7 +130,6 @@ export default function useConnection( {
 		skipPricingPage,
 		trackingContext,
 		trackingPlacement,
-		trackingScreen,
 		trackingCallback,
 	] );
 
@@ -162,7 +159,6 @@ export default function useConnection( {
 				from,
 				trackingContext,
 				trackingPlacement,
-				trackingScreen,
 				trackingCallback,
 			} ).then( handleConnectUser );
 		},
@@ -174,7 +170,6 @@ export default function useConnection( {
 			from,
 			trackingContext,
 			trackingPlacement,
-			trackingScreen,
 			trackingCallback,
 			handleConnectUser,
 		]

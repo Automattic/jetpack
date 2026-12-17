@@ -99,7 +99,7 @@ export default function ProductInterstitial( {
 		from: productsFrom( slug ),
 		trackingCallback: connectionErrorTrackingCallback,
 		trackingContext: 'my-jetpack',
-		trackingScreen: 'product_interstitial',
+		trackingPlacement: 'product_interstitial',
 	} );
 	const showBundledTOS =
 		! hideTOS &&

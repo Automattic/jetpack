@@ -38,7 +38,6 @@ describe( 'useMyJetpackConnection', () => {
 				trackingCallback,
 				trackingContext: 'my-jetpack',
 				trackingPlacement: 'product_card',
-				trackingScreen: 'onboarding',
 			} )
 		);
 
@@ -50,7 +49,6 @@ describe( 'useMyJetpackConnection', () => {
 			error_code: 'Error',
 			context: 'my-jetpack',
 			placement: 'product_card',
-			screen: 'onboarding',
 		} );
 	} );
 } );

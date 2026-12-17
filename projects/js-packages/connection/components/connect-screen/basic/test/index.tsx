@@ -22,7 +22,6 @@ describe( 'ConnectScreen', () => {
 				redirectUri="admin.php"
 				trackingContext="my-jetpack"
 				trackingPlacement="header"
-				trackingScreen="connection_screen"
 				trackingCallback={ trackingCallback }
 			/>
 		);
@@ -30,7 +29,6 @@ describe( 'ConnectScreen', () => {
 			expect.objectContaining( {
 				trackingContext: 'my-jetpack',
 				trackingPlacement: 'header',
-				trackingScreen: 'connection_screen',
 				trackingCallback,
 			} )
 		);

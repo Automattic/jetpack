@@ -143,7 +143,6 @@ describe( 'useConnection', () => {
 			from: 'JETPACK',
 			trackingContext: 'my-jetpack',
 			trackingPlacement: 'page_modal',
-			trackingScreen: 'onboarding',
 			trackingCallback,
 		};
 		const { result } = renderHook( ( props: UseConnectionProps ) => useConnection( props ), {
@@ -160,7 +159,6 @@ describe( 'useConnection', () => {
 				redirectUri: 'REDIRECT',
 				trackingContext: 'my-jetpack',
 				trackingPlacement: 'page_modal',
-				trackingScreen: 'onboarding',
 				trackingCallback,
 			} );
 			done();

@@ -19,7 +19,7 @@ const ConnectionForm = () => {
 			from: 'jetpack-onboarding',
 			trackingCallback,
 			trackingContext: 'my-jetpack',
-			trackingScreen: 'onboarding',
+			trackingPlacement: 'onboarding',
 		} );
 
 	const isConnecting = userIsConnecting || siteIsRegistering;

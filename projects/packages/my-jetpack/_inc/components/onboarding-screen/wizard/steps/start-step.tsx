@@ -52,7 +52,7 @@ export function StartStep( { titleId, title, description }: StartStepProps ) {
 			skipPricingPage: true,
 			trackingCallback,
 			trackingContext: 'my-jetpack',
-			trackingScreen: 'onboarding',
+			trackingPlacement: 'onboarding',
 		} );
 	// The same bundle the rest of the flow carries, so the connection is part of
 	// the funnel rather than two loose events beside it.

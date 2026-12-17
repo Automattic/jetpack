@@ -60,24 +60,13 @@ describe( 'actions', () => {
 		} );
 
 		it.each( [
-			[ undefined, undefined, undefined, { context: null } ],
-			[
-				'my-jetpack',
-				'page_modal',
-				'onboarding',
-				{ context: 'my-jetpack', placement: 'page_modal', screen: 'onboarding' },
-			],
-			[ 'my-jetpack', undefined, 'onboarding', { context: 'my-jetpack', screen: 'onboarding' } ],
+			[ undefined, undefined, { context: null } ],
+			[ 'my-jetpack', 'page_modal', { context: 'my-jetpack', placement: 'page_modal' } ],
 		] )(
-			'records the failure and resets retry state (context: %s, placement: %s, screen: %s)',
-			async ( trackingContext, trackingPlacement, trackingScreen, trackingProps ) => {
+			'records the failure and resets retry state (context: %s)',
+			async ( trackingContext, trackingPlacement, trackingProps ) => {
 				const error = new Error( 'failed' );
-				const action = actions.connectUser( {
-					from: 'FROM',
-					trackingContext,
-					trackingPlacement,
-					trackingScreen,
-				} );
+				const action = actions.connectUser( { from: 'FROM', trackingContext, trackingPlacement } );
 				action.next();
 				action.next();
 				action.next();
@@ -148,7 +137,6 @@ describe( 'actions', () => {
 				from,
 				trackingContext: 'my-jetpack',
 				trackingPlacement: 'page_modal',
-				trackingScreen: 'onboarding',
 				trackingCallback,
 			} );
 
@@ -178,12 +166,7 @@ describe( 'actions', () => {
 			expect( trackingCallback.mock.calls ).toStrictEqual( [
 				[
 					'jetpack_connection_registration_error',
-					{
-						context: 'my-jetpack',
-						placement: 'page_modal',
-						screen: 'onboarding',
-						error_code: 'unknown',
-					},
+					{ context: 'my-jetpack', placement: 'page_modal', error_code: 'unknown' },
 				],
 			] );
 			expect( recordEvent ).not.toHaveBeenCalled();

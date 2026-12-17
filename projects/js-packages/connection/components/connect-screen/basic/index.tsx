@@ -41,10 +41,7 @@ export type Props = {
 	footer?: ReactNode;
 	// The logo to display at the top of the component
 	logo?: ReactNode;
-} & Pick<
-	UseConnectionProps,
-	'trackingContext' | 'trackingPlacement' | 'trackingScreen' | 'trackingCallback'
->;
+} & Pick< UseConnectionProps, 'trackingContext' | 'trackingPlacement' | 'trackingCallback' >;
 
 /**
  * The Connection Screen component.
@@ -71,7 +68,6 @@ function ConnectScreen( {
 	logo,
 	trackingContext,
 	trackingPlacement,
-	trackingScreen,
 	trackingCallback,
 }: Props ) {
 	const { handleRegisterSite, siteIsRegistering, userIsConnecting, connectError, isOfflineMode } =
@@ -86,7 +82,6 @@ function ConnectScreen( {
 			skipPricingPage,
 			trackingContext,
 			trackingPlacement,
-			trackingScreen,
 			trackingCallback,
 		} );
 

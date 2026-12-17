@@ -48,8 +48,8 @@ interface ConnectScreenProps {
 	logo?: ReactNode;
 	// The page reporting connection failures
 	trackingContext?: string;
-	// The screen the connection flow fills
-	trackingScreen?: 'connection_screen';
+	// The full-page view the connection flow fills
+	trackingPlacement?: 'connection_screen';
 	// Analytics override for registration and hand-off failures
 	trackingCallback?: ConnectionErrorTrackingCallback;
 }

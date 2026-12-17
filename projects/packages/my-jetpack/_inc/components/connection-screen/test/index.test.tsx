@@ -95,7 +95,7 @@ describe( 'ConnectionScreen', () => {
 		expect( mockConnectScreen.mock.lastCall[ 0 ] ).toMatchObject( {
 			trackingCallback: mockTrackingCallback,
 			trackingContext: 'my-jetpack',
-			trackingScreen: 'connection_screen',
+			trackingPlacement: 'connection_screen',
 		} );
 	} );
 } );

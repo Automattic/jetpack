@@ -82,7 +82,7 @@ export default function PricingInterstitial( { slug } ) {
 		from: productsFrom( slug ),
 		trackingCallback: connectionErrorTrackingCallback,
 		trackingContext: 'my-jetpack',
-		trackingScreen: 'product_interstitial',
+		trackingPlacement: 'product_interstitial',
 	} );
 	const navigateToMyJetpackOverviewPage = useMyJetpackNavigate( MyJetpackRoutes.Home );
 

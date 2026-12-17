@@ -20,10 +20,7 @@ export type MyJetpackConnectionOptions = {
 	skipUserConnection?: boolean;
 	redirectUri?: string;
 	from?: string;
-} & Pick<
-	UseConnectionProps,
-	'trackingCallback' | 'trackingContext' | 'trackingPlacement' | 'trackingScreen'
->;
+} & Pick< UseConnectionProps, 'trackingCallback' | 'trackingContext' | 'trackingPlacement' >;
 
 /**
  * React custom hook to get the site connection data.
@@ -41,7 +38,6 @@ const useMyJetpackConnection = ( {
 	trackingCallback,
 	trackingContext,
 	trackingPlacement,
-	trackingScreen,
 }: MyJetpackConnectionOptions = {} ): MyJetpackConnection => {
 	const { apiRoot, apiNonce } = getMyJetpackWindowRestState();
 	const { topJetpackMenuItemUrl, blogID } = getMyJetpackWindowInitialState();
@@ -57,7 +53,6 @@ const useMyJetpackConnection = ( {
 		trackingCallback,
 		trackingContext,
 		trackingPlacement,
-		trackingScreen,
 	} );
 
 	// Alias: https://github.com/Automattic/jetpack/blob/trunk/projects/packages/connection/src/class-rest-connector.php/#L315

@@ -46,7 +46,7 @@ const ConnectionScreen: FC = () => {
 						footer={ <ConnectionScreenFooter /> }
 						trackingCallback={ trackingCallback }
 						trackingContext="my-jetpack"
-						trackingScreen="connection_screen"
+						trackingPlacement="connection_screen"
 					/>
 				</Col>
 			</Container>
