@@ -74,6 +74,9 @@ function load_assets( $attr, $content ) {
 		// Pages cached while the record was cleared lack the banner.
 		if ( false !== $seen ) {
 			do_action( 'jetpack_boost_clear_page_cache_all' );
+			if ( function_exists( 'wp_cache_clear_cache' ) ) {
+				wp_cache_clear_cache();
+			}
 		}
 	}
 
@@ -173,7 +176,7 @@ add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
  * @return bool
  */
 function is_public_render() {
-	if ( is_admin() || wp_is_serving_rest_request() || wp_doing_ajax() || is_preview() ) {
+	if ( is_admin() || wp_is_serving_rest_request() || wp_doing_ajax() || is_preview() || is_customize_preview() ) {
 		return false;
 	}
 	return ! is_singular() || 'publish' === get_post_status( get_queried_object() );
@@ -197,13 +200,40 @@ function forget_seen_banner( $post_id, $post, $post_before = null ) {
 	if ( ! in_array( $post->post_type, array( 'wp_template', 'wp_template_part', 'wp_block' ), true ) && ( 'publish' !== $old->post_status || ! has_block( BLOCK_NAME, $old->post_content ) ) ) {
 		return;
 	}
-	update_option( 'cookie_consent_seen', '' );
+	forget_seen_banner_now();
 }
 add_action( 'post_updated', __NAMESPACE__ . '\forget_seen_banner', 10, 3 );
 add_action( 'deleted_post', __NAMESPACE__ . '\forget_seen_banner', 10, 2 );
 // The first customization of a theme-file template or part is an insert, not an update.
 add_action( 'save_post_wp_template', __NAMESPACE__ . '\forget_seen_banner', 10, 2 );
 add_action( 'save_post_wp_template_part', __NAMESPACE__ . '\forget_seen_banner', 10, 2 );
+
+/**
+ * Forget where the block rendered, unless a published post still holds it: posts render it on any theme, and a cached copy can't record it again.
+ *
+ * @since $$next-version$$
+ */
+function forget_seen_banner_now() {
+	update_option( 'cookie_consent_seen', published_post_holds_block() ? get_stylesheet() : '' );
+}
+
+/**
+ * Whether a published post of any type, other than a template, holds the block.
+ *
+ * @since $$next-version$$
+ *
+ * @return bool
+ */
+function published_post_holds_block() {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Runs only on changes that could remove the block, not on page views.
+	return (bool) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT ID FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type NOT IN ( 'wp_template', 'wp_template_part' ) AND post_content LIKE %s LIMIT 1",
+			'%' . $wpdb->esc_like( '<!-- wp:' . BLOCK_NAME ) . '%'
+		)
+	);
+}
 
 /**
  * Forget where the block rendered after a theme update, which can change the theme's own templates.
@@ -216,7 +246,7 @@ add_action( 'save_post_wp_template_part', __NAMESPACE__ . '\forget_seen_banner',
 function forget_seen_banner_after_theme_update( $upgrader, $hook_extra ) {
 	$themes = $hook_extra['themes'] ?? array( $hook_extra['theme'] ?? '' );
 	if ( 'theme' === ( $hook_extra['type'] ?? '' ) && array_intersect( (array) $themes, array( get_stylesheet(), get_template() ) ) ) {
-		update_option( 'cookie_consent_seen', '' );
+		forget_seen_banner_now();
 	}
 }
 add_action( 'upgrader_process_complete', __NAMESPACE__ . '\forget_seen_banner_after_theme_update', 10, 2 );
@@ -232,7 +262,7 @@ add_action( 'upgrader_process_complete', __NAMESPACE__ . '\forget_seen_banner_af
  */
 function forget_seen_banner_on_template_change( $meta_id, $post_id, $meta_key ) {
 	if ( '_wp_page_template' === $meta_key && 'publish' === get_post_status( $post_id ) ) {
-		update_option( 'cookie_consent_seen', '' );
+		forget_seen_banner_now();
 	}
 }
 add_action( 'updated_post_meta', __NAMESPACE__ . '\forget_seen_banner_on_template_change', 10, 3 );
@@ -248,7 +278,12 @@ add_action( 'added_post_meta', __NAMESPACE__ . '\forget_seen_banner_on_template_
  * @param \WP_Theme $old_theme Old theme.
  */
 function remember_banner_theme_on_switch( $new_name, $new_theme, $old_theme ) {
-	if ( false === get_option( 'cookie_consent_seen' ) && get_option( 'cookie_consent_template' ) && $old_theme instanceof \WP_Theme ) {
+	if ( ! get_option( 'cookie_consent_template' ) ) {
+		return;
+	}
+	if ( published_post_holds_block() ) {
+		update_option( 'cookie_consent_seen', get_stylesheet() );
+	} elseif ( false === get_option( 'cookie_consent_seen' ) && $old_theme instanceof \WP_Theme ) {
 		update_option( 'cookie_consent_seen', $old_theme->get_stylesheet() );
 	}
 }

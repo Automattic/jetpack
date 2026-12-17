@@ -47,6 +47,14 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 			update_option( 'cookie_consent_seen', 'another-theme' );
 		} elseif ( 'never recorded' === $state ) {
 			delete_option( 'cookie_consent_seen' );
+		} elseif ( 'template part saved, page holds the block' === $state ) {
+			self::factory()->post->create(
+				array(
+					'post_type'    => 'page',
+					'post_content' => $block,
+				)
+			);
+			self::factory()->post->create( array( 'post_type' => 'wp_template_part' ) );
 		} elseif ( 'draft with the block saved' === $state ) {
 			wp_update_post(
 				array(
@@ -86,14 +94,15 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	 */
 	public static function provide_seen_states() {
 		return array(
-			'unrelated post saved'            => array( 'unrelated post saved', true ),
-			'template part saved'             => array( 'template part saved', false ),
-			'other theme'                     => array( 'other theme', false ),
-			'never recorded'                  => array( 'never recorded', true ),
-			'draft with the block saved'      => array( 'draft with the block saved', true ),
-			'inactive theme updated'          => array( 'inactive theme updated', true ),
-			'switched away before any record' => array( 'switched away before any record', false ),
-			'block rendered again'            => array( 'block rendered again', true ),
+			'unrelated post saved'                      => array( 'unrelated post saved', true ),
+			'template part saved'                       => array( 'template part saved', false ),
+			'other theme'                               => array( 'other theme', false ),
+			'never recorded'                            => array( 'never recorded', true ),
+			'template part saved, page holds the block' => array( 'template part saved, page holds the block', true ),
+			'draft with the block saved'                => array( 'draft with the block saved', true ),
+			'inactive theme updated'                    => array( 'inactive theme updated', true ),
+			'switched away before any record'           => array( 'switched away before any record', false ),
+			'block rendered again'                      => array( 'block rendered again', true ),
 		);
 	}
 
