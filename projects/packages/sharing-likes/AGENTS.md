@@ -118,10 +118,14 @@ which read the front-end request. The answer is exact on Simple. On Jetpack and
 Atomic, switching to the Like block turns the Likes module off, so the legacy
 half reads it from `jetpack_active_modules` with
 `Environment::likes_module_active_read_only()`, skipping
-`Modules::get_available()`, which can rewrite its cache. On the site itself
-that is the site's own state. From a WordPress.com request about a Jetpack site
-it is whatever module state that request can see, and every filter comes from
-the calling request, not from the site. Its hooked-block
+`Modules::get_available()`, which can rewrite its cache. That check only runs
+when the helper is called on the site itself: on WordPress.com, `IS_WPCOM` makes
+both `is_simple_site()` and `Modules::is_active()` true, so it never reads a
+Jetpack site's modules there. It reads the option alone, so a module left listed
+after a disconnect, in offline mode, or with the plugin removed still counts as
+on; the Like block isn't registered on those sites either, so that is a limit of
+the whole answer. Elsewhere, every filter comes from the calling request, not
+from the site. Its hooked-block
 half asks `Hooked_Blocks::adds_block_to_post()`, which applies the hook's own
 gates but reads no template, so a template saved in the Site Editor can make it
 wrong. It runs on Reader requests across many blogs, so it reads the sitewide
