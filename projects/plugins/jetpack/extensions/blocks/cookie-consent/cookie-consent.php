@@ -68,8 +68,13 @@ function load_assets( $attr, $content ) {
 	notify_batcache_that_content_changed();
 
 	// The footer's own render of the saved banner sets render_from_template, so it can't keep the banner alive.
-	if ( empty( $attr['render_from_template'] ) && is_public_render() ) {
+	$seen = get_option( 'cookie_consent_seen' );
+	if ( empty( $attr['render_from_template'] ) && get_stylesheet() !== $seen && is_public_render() ) {
 		update_option( 'cookie_consent_seen', get_stylesheet() );
+		// Pages cached while the record was cleared lack the banner.
+		if ( false !== $seen ) {
+			do_action( 'jetpack_boost_clear_page_cache_all' );
+		}
 	}
 
 	if (
@@ -187,8 +192,9 @@ function forget_seen_banner( $post_id, $post, $post_before = null ) {
 	if ( 'revision' === $post->post_type ) {
 		return;
 	}
-	// A template can drop the part holding the block without naming it; any other post must have held the block.
-	if ( ! in_array( $post->post_type, array( 'wp_template', 'wp_template_part', 'wp_block' ), true ) && ! has_block( BLOCK_NAME, ( $post_before ?? $post )->post_content ) ) {
+	// A template can drop the part holding the block without naming it; any other post must have shown the block publicly.
+	$old = $post_before ?? $post;
+	if ( ! in_array( $post->post_type, array( 'wp_template', 'wp_template_part', 'wp_block' ), true ) && ( 'publish' !== $old->post_status || ! has_block( BLOCK_NAME, $old->post_content ) ) ) {
 		return;
 	}
 	update_option( 'cookie_consent_seen', '' );
@@ -208,11 +214,45 @@ add_action( 'save_post_wp_template_part', __NAMESPACE__ . '\forget_seen_banner',
  * @param array        $hook_extra Details of the update.
  */
 function forget_seen_banner_after_theme_update( $upgrader, $hook_extra ) {
-	if ( 'theme' === ( $hook_extra['type'] ?? '' ) ) {
+	$themes = $hook_extra['themes'] ?? array( $hook_extra['theme'] ?? '' );
+	if ( 'theme' === ( $hook_extra['type'] ?? '' ) && array_intersect( (array) $themes, array( get_stylesheet(), get_template() ) ) ) {
 		update_option( 'cookie_consent_seen', '' );
 	}
 }
 add_action( 'upgrader_process_complete', __NAMESPACE__ . '\forget_seen_banner_after_theme_update', 10, 2 );
+
+/**
+ * Forget where the block rendered when a published page moves to another template.
+ *
+ * @since $$next-version$$
+ *
+ * @param int    $meta_id  Meta ID.
+ * @param int    $post_id  Post ID.
+ * @param string $meta_key Meta key.
+ */
+function forget_seen_banner_on_template_change( $meta_id, $post_id, $meta_key ) {
+	if ( '_wp_page_template' === $meta_key && 'publish' === get_post_status( $post_id ) ) {
+		update_option( 'cookie_consent_seen', '' );
+	}
+}
+add_action( 'updated_post_meta', __NAMESPACE__ . '\forget_seen_banner_on_template_change', 10, 3 );
+add_action( 'added_post_meta', __NAMESPACE__ . '\forget_seen_banner_on_template_change', 10, 3 );
+
+/**
+ * Tie a banner saved before the render record existed to the theme being left, so the new theme doesn't inherit it.
+ *
+ * @since $$next-version$$
+ *
+ * @param string    $new_name  New theme name.
+ * @param \WP_Theme $new_theme New theme.
+ * @param \WP_Theme $old_theme Old theme.
+ */
+function remember_banner_theme_on_switch( $new_name, $new_theme, $old_theme ) {
+	if ( false === get_option( 'cookie_consent_seen' ) && get_option( 'cookie_consent_template' ) && $old_theme instanceof \WP_Theme ) {
+		update_option( 'cookie_consent_seen', $old_theme->get_stylesheet() );
+	}
+}
+add_action( 'switch_theme', __NAMESPACE__ . '\remember_banner_theme_on_switch', 10, 3 );
 
 /**
  * HTML allowed in the banner: the post allowlist plus the dialog's aria-modal.
