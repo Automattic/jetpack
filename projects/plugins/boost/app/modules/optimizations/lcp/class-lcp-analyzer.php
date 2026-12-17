@@ -47,7 +47,7 @@ class LCP_Analyzer {
 
 	/**
 	 * Start a partial analysis of the given pages when the saved state has pages.
-	 * Includes pages an earlier run left pending, as they would keep this one from finishing.
+	 * Includes pages a stopped run left pending, as they would keep this one from finishing.
 	 * Otherwise return the state unchanged.
 	 *
 	 * @param array $pages The pages to analyze.
@@ -59,13 +59,16 @@ class LCP_Analyzer {
 			return $current_state;
 		}
 
-		$keys = array_column( $pages, 'key' );
-		foreach ( $current_state['pages'] as $page ) {
-			if ( LCP_State::PAGE_STATES['pending'] === $page['status'] && ! in_array( $page['key'], $keys, true ) ) {
-				$pages[] = array(
-					'key' => $page['key'],
-					'url' => $page['url'],
-				);
+		// While a run is going, its pending pages are already with the cloud.
+		if ( ! $this->state->is_pending() ) {
+			$keys = array_column( $pages, 'key' );
+			foreach ( $current_state['pages'] as $page ) {
+				if ( LCP_State::PAGE_STATES['pending'] === $page['status'] && ! in_array( $page['key'], $keys, true ) ) {
+					$pages[] = array(
+						'key' => $page['key'],
+						'url' => $page['url'],
+					);
+				}
 			}
 		}
 

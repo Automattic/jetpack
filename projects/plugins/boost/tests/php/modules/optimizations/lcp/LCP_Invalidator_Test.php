@@ -341,15 +341,76 @@ class LCP_Invalidator_Test extends BaseTestCase {
 		$this->assertSame( 'error', ( new LCP_State() )->get()['status'] );
 	}
 
-	public function test_a_partial_analysis_includes_pages_a_refused_run_left_pending() {
-		$pages = array_map( array( Cornerstone_Utils::class, 'prepare_provider_data' ), array( 'https://example.org/a/', 'https://example.org/b/', 'https://example.org/c/' ) );
-		$state = new LCP_State();
-		$state->prepare_request()->set_pages( $pages )->set_pending_pages( $pages );
-		$state->set_page_success( $pages[2]['key'] );
-		$state->set_error( 'Too Many Requests' )->save();
+	/**
+	 * @dataProvider partial_analysis_cases
+	 */
+	#[DataProvider( 'partial_analysis_cases' )]
+	public function test_a_partial_analysis_adds_only_pages_a_stopped_run_left_pending( $seeded_age, $error, $requested_urls ) {
+		$pages = $this->seed_a_run_with_two_pages_left( $seeded_age, $error );
 
 		( new LCP_Analyzer() )->start_partial_analysis( array( $pages[0] ) );
 
-		$this->assertSame( array( 'https://example.org/a/', 'https://example.org/b/' ), $this->requested_urls );
+		$this->assertSame( $requested_urls, $this->requested_urls );
+	}
+
+	/**
+	 * Age in seconds of the earlier run, its error, then the URLs to request.
+	 *
+	 * @return array[]
+	 */
+	public static function partial_analysis_cases() {
+		$saved_page = 'https://example.org/a/';
+		$left_page  = 'https://example.org/b/';
+
+		return array(
+			'still running: the saved page only' => array( 60, null, array( $saved_page ) ),
+			'refused: the leftover page too'     => array( 60, 'Too Many Requests', array( $saved_page, $left_page ) ),
+			'timed out: the leftover page too'   => array( 2 * HOUR_IN_SECONDS, null, array( $saved_page, $left_page ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider late_result_cases
+	 */
+	#[DataProvider( 'late_result_cases' )]
+	public function test_a_late_result_resumes_a_timed_out_run_only( $seeded_age, $error, $expected_status ) {
+		$pages = $this->seed_a_run_with_two_pages_left( $seeded_age, $error );
+
+		$state = new LCP_State();
+		$state->set_page_success( $pages[0]['key'] );
+		$state->save();
+
+		$this->assertSame( $expected_status, ( new LCP_State() )->get()['status'] );
+	}
+
+	/**
+	 * Age in seconds of the run, its error, then the expected status.
+	 *
+	 * @return array[]
+	 */
+	public static function late_result_cases() {
+		return array(
+			'timed out: pending again' => array( 2 * HOUR_IN_SECONDS, null, LCP_State::ANALYSIS_STATES['pending'] ),
+			'refused: still an error'  => array( 60, 'Too Many Requests', LCP_State::ANALYSIS_STATES['error'] ),
+		);
+	}
+
+	/**
+	 * Seed a three-page run where only the last page has finished.
+	 *
+	 * @param int         $age   The run's age in seconds.
+	 * @param string|null $error The error that stopped the run, if any.
+	 * @return array The run's pages.
+	 */
+	private function seed_a_run_with_two_pages_left( $age, $error ) {
+		$pages = array_map( array( Cornerstone_Utils::class, 'prepare_provider_data' ), array( 'https://example.org/a/', 'https://example.org/b/', 'https://example.org/c/' ) );
+		$state = new LCP_State();
+		$state->prepare_request()->set_pages( $pages );
+		$state->set_page_success( $pages[2]['key'] );
+		$state->set_error( $error );
+		$state->state['updated'] = microtime( true ) - $age;
+		jetpack_boost_ds_set( 'lcp_state', $state->state );
+
+		return $pages;
 	}
 }
