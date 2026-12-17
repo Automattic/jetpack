@@ -147,7 +147,7 @@ class VideoPress_Abilities extends Registrar {
 					'type' => 'string',
 					'enum' => array( 'ready', 'processing', 'failed' ),
 				),
-				'duration_seconds' => array( 'type' => array( 'integer', 'null' ) ),
+				'duration_seconds' => array( 'type' => array( 'number', 'null' ) ),
 				'poster'           => array(
 					'type'        => array( 'string', 'null' ),
 					'description' => 'URL of the poster image.',
@@ -565,18 +565,12 @@ class VideoPress_Abilities extends Registrar {
 			$source = array( 'poster_attachment_id' => $image_id );
 		} elseif ( isset( $input['at_seconds'] ) ) {
 			$at_seconds = (float) $input['at_seconds'];
-			// duration_seconds is rounded down, so the last part-second still counts.
-			if ( null !== $video['duration_seconds'] && $at_seconds >= $video['duration_seconds'] + 1 ) {
+			if ( null !== $video['duration_seconds'] && $at_seconds >= $video['duration_seconds'] ) {
 				return new WP_Error(
 					'jetpack_videopress_invalid_at_seconds',
 					sprintf(
-						/* translators: %d: length of the video in whole seconds. */
-						_n(
-							'at_seconds is past the end of the video, which is %d second long.',
-							'at_seconds is past the end of the video, which is %d seconds long.',
-							$video['duration_seconds'],
-							'jetpack-videopress-pkg'
-						),
+						/* translators: %s: length of the video in seconds, such as 8.9. */
+						__( 'at_seconds must be less than the length of the video, which is %s seconds.', 'jetpack-videopress-pkg' ),
 						$video['duration_seconds']
 					),
 					array( 'status' => 400 )
@@ -589,7 +583,8 @@ class VideoPress_Abilities extends Registrar {
 		}
 
 		if ( null === $source ) {
-			$result = self::check_poster( $video['guid'], 1 );
+			// The site's copy changes only when the ability saves it, so a different poster is a new one.
+			$result = self::check_poster( $video['guid'], 1, (string) $video['poster'] );
 		} else {
 			$result = self::post( self::VIDEO_ROUTE . '/' . $video['guid'] . '/poster', $source );
 			if ( ! is_wp_error( $result ) && ! empty( $result['data']['generating'] ) ) {
@@ -873,7 +868,7 @@ class VideoPress_Abilities extends Registrar {
 			'privacy'          => array_flip( self::PRIVACY_CODES )[ $video['privacy_setting'] ?? '' ] ?? 'site_default',
 			'is_private'       => ! empty( $video['is_private'] ),
 			'status'           => $status,
-			'duration_seconds' => is_numeric( $duration ) ? (int) floor( $duration / 1000 ) : null,
+			'duration_seconds' => is_numeric( $duration ) ? $duration / 1000 : null,
 			'poster'           => $poster ? (string) $poster : null,
 			'uploaded_at'      => empty( $item['date_gmt'] ) ? null : $item['date_gmt'] . '+00:00',
 		);
