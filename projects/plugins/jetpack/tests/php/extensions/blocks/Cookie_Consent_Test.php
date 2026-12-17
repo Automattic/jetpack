@@ -14,6 +14,27 @@ require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/cookie-consent/cookie-cons
  * Cookie Consent block tests.
  */
 class Cookie_Consent_Test extends \WP_UnitTestCase {
+
+	/**
+	 * Theme directories before use_block_theme(), or null when it did not run.
+	 *
+	 * @var array|null
+	 */
+	private $theme_directories = null;
+
+	/**
+	 * Activate a minimal on-disk block theme; the test environment's own theme is classic.
+	 */
+	private function use_block_theme() {
+		$this->theme_directories = $GLOBALS['wp_theme_directories'];
+		register_theme_directory( __DIR__ . '/fixtures/themes' );
+		search_theme_directories( true );
+		$stylesheet = static function () {
+			return 'cookie-consent-block-theme';
+		};
+		add_filter( 'stylesheet', $stylesheet );
+		add_filter( 'template', $stylesheet );
+	}
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
 	const HANDLE = 'wp-block-custom-css';
@@ -30,6 +51,11 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		wp_cache_delete( 'rendered_in_content', CookieConsent\CACHE_GROUP );
 		delete_option( CookieConsent\LOOKUP_OPTION );
 		remove_theme_support( 'block-templates' );
+		if ( null !== $this->theme_directories ) {
+			$GLOBALS['wp_theme_directories'] = $this->theme_directories;
+			$this->theme_directories         = null;
+			search_theme_directories( true );
+		}
 		if ( WP_Block_Type_Registry::get_instance()->is_registered( 'jetpack/cookie-consent' ) ) {
 			unregister_block_type( 'jetpack/cookie-consent' );
 		}
@@ -157,13 +183,15 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	 */
 	public function test_prints_the_page_block_or_the_template_block() {
 		$this->register_block();
+		add_theme_support( 'block-templates' );
 		update_option( 'cookie_consent_template', self::banner( 'Saved' ) );
-		$this->assertStringContainsString( '<p>Saved</p>', $this->render_page( '' ), 'A classic theme keeps the saved banner.' );
+		$this->assertStringContainsString( '<p>Saved</p>', $this->render_page( '' ), 'A classic theme, even one whose theme.json grants block templates, keeps the saved banner.' );
 		delete_option( 'cookie_consent_template' );
 		$this->render_page( self::banner( 'Widget' ) );
 		$this->assertSame( '', $this->render_page( '' ), 'A block rendered outside post content never becomes a saved copy.' );
 		delete_option( 'cookie_consent_template' );
-		add_theme_support( 'block-templates' );
+		$this->use_block_theme();
+		$this->assertTrue( wp_is_block_theme() );
 		$lookups = 0;
 		add_filter(
 			'pre_get_block_templates',

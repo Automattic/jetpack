@@ -34,6 +34,17 @@ export function useSaveCookieConsentSettings( clientId ) {
 		[ setIsSavingSetting, setCookieConsentTemplate, saveEditedEntityRecord ]
 	);
 
+	// Block themes only use the option to turn on a template lookup, and switching Site Editor screens unmounts the block without removing it.
+	const isBlockTheme = useSelect( select => select( coreStore ).getCurrentTheme()?.is_block_theme, [] );
+	useEffect( () => {
+		return () => {
+			if ( false === isBlockTheme && ! getBlockById( clientId ) ) {
+				saveTemplate( null );
+			}
+		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [ isBlockTheme ] );
+
 	useEffect( () => {
 		if ( postHasBeenJustSaved && ! isSavingSetting ) {
 			saveTemplate( serialize( [ getBlockById( clientId ) ] ) );

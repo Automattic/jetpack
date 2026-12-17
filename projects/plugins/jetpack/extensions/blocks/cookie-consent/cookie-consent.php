@@ -140,10 +140,10 @@ function render_cookie_consent_template() {
 	$parsed = wp_cache_get( 'rendered', CACHE_GROUP );
 	// The editor sets the option whenever it saves the block and never clears it, so sites that never used it skip the lookup.
 	if ( ! $parsed && get_option( 'cookie_consent_template' ) ) {
-		if ( current_theme_supports( 'block-templates' ) ) {
+		if ( wp_is_block_theme() ) {
 			$parsed = find_block_in_templates();
 		} else {
-			// PHP-templated themes have no templates to search: keep printing the copy the editor saved.
+			// PHP-templated themes, including those whose theme.json grants block-templates, keep printing the copy the editor saved.
 			$saved  = parse_blocks( (string) get_option( 'cookie_consent_template' ) );
 			$parsed = isset( $saved[0] ) && BLOCK_NAME === $saved[0]['blockName'] ? $saved[0] : null;
 		}
@@ -167,15 +167,15 @@ function render_cookie_consent_template() {
 add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
 
 /**
- * Drop the saved copy when leaving a block theme, where it may hold a banner since removed from its templates.
+ * Replace the saved copy with the lookup flag when leaving a block theme, where the copy may hold a banner since removed.
  *
  * @param string    $new_name  New theme name.
  * @param \WP_Theme $new_theme New theme.
  * @param \WP_Theme $old_theme Old theme.
  */
 function forget_block_theme_banner( $new_name, $new_theme, $old_theme ) {
-	if ( $old_theme instanceof \WP_Theme && $old_theme->is_block_theme() && ! $new_theme->is_block_theme() ) {
-		delete_option( 'cookie_consent_template' );
+	if ( $old_theme instanceof \WP_Theme && $old_theme->is_block_theme() && ! $new_theme->is_block_theme() && get_option( 'cookie_consent_template' ) ) {
+		update_option( 'cookie_consent_template', '1' );
 	}
 }
 add_action( 'switch_theme', __NAMESPACE__ . '\forget_block_theme_banner', 10, 3 );
