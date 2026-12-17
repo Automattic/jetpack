@@ -137,7 +137,7 @@ const ConnectionStatusCard: ConnectionStatusCardType = ( {
 	// The same package data the My Jetpack connection error notice runs on, so the
 	// card describes a live error in the notice's words and offers its CTAs, rather
 	// than a second account of the same fault.
-	const tracking = useMyJetpackConnectionTracking();
+	const tracking = useMyJetpackConnectionTracking( recordEvent );
 	const {
 		hasConnectionError,
 		connectionErrorMessage,

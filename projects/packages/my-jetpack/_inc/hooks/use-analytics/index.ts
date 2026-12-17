@@ -10,7 +10,7 @@ export type TracksProperties = Record< Lowercase< string >, unknown >; // Define
 // `getSiteType()` names the self-hosted case `jetpack`; Tracks reports it as `self-hosted`.
 const SITE_TYPES = { simple: 'simple', woa: 'atomic', jetpack: 'self-hosted' } as const;
 
-type TracksRecordEvent = ( event: TracksEvent, properties?: TracksProperties ) => void;
+export type TracksRecordEvent = ( event: TracksEvent, properties?: TracksProperties ) => void;
 
 const useAnalytics = () => {
 	const {

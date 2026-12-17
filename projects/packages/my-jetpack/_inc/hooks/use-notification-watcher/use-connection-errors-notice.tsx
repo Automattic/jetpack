@@ -12,6 +12,7 @@ import { Link, Stack, Text } from '@wordpress/ui';
 import { useContext, useEffect, useCallback, useMemo } from 'react';
 import { NOTICE_PRIORITY_HIGH } from '../../context/constants';
 import { NoticeContext } from '../../context/notices/noticeContext';
+import useAnalytics from '../use-analytics';
 import { useMyJetpackConnectionTracking } from '../use-connection-error-tracking';
 import { assignLocation } from './assignLocation';
 import type { NoticeOptions, NoticeButtonAction } from '../../context/notices/types';
@@ -57,7 +58,8 @@ const useConnectionErrorsNotice = (
 	actionHandlers: Record< string, ( error: ConnectionErrorObject ) => void > = NO_ACTION_HANDLERS
 ) => {
 	const { setNotice } = useContext( NoticeContext );
-	const tracking = useMyJetpackConnectionTracking();
+	const { recordEvent } = useAnalytics();
+	const tracking = useMyJetpackConnectionTracking( recordEvent );
 
 	// Detection, copy and action resolution are owned by the connection package;
 	// we only map what it derived into a My Jetpack notice and re-attach our own

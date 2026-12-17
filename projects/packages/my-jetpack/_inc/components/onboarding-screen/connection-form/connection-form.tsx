@@ -13,7 +13,8 @@ import preventWidows from '../../../utils/prevent-widows';
 import styles from './styles.module.scss';
 
 const ConnectionForm = () => {
-	const tracking = useMyJetpackConnectionTracking();
+	const { recordEvent } = useAnalytics();
+	const tracking = useMyJetpackConnectionTracking( recordEvent );
 	const { userIsConnecting, siteIsRegistering, handleRegisterSite, registrationError } =
 		useConnection( {
 			from: 'jetpack-onboarding',
@@ -22,8 +23,6 @@ const ConnectionForm = () => {
 		} );
 
 	const isConnecting = userIsConnecting || siteIsRegistering;
-
-	const { recordEvent } = useAnalytics();
 
 	const onClickConnect = useCallback( () => {
 		recordEvent( 'jetpack_my_jetpack_onboarding_click' );

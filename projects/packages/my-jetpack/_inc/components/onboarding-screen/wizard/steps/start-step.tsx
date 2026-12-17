@@ -9,6 +9,7 @@ import { ThemeProvider } from '@wordpress/theme';
 import { Button, Icon, Notice, Text } from '@wordpress/ui';
 import clsx from 'clsx';
 import { useCallback, useRef } from 'react';
+import useAnalytics from '../../../../hooks/use-analytics';
 import { useMyJetpackConnectionTracking } from '../../../../hooks/use-connection-error-tracking';
 import {
 	BRAND_COLOR,
@@ -44,7 +45,8 @@ type StartStepProps = {
  * @return The rendered step.
  */
 export function StartStep( { titleId, title, description }: StartStepProps ) {
-	const tracking = useMyJetpackConnectionTracking();
+	const { recordEvent } = useAnalytics();
+	const tracking = useMyJetpackConnectionTracking( recordEvent );
 	const { handleRegisterSite, siteIsRegistering, userIsConnecting, connectError, isOfflineMode } =
 		useConnection( {
 			from: CONNECTION_FROM.myJetpackOnboarding,

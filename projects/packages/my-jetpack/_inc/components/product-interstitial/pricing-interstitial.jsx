@@ -75,7 +75,7 @@ export default function PricingInterstitial( { slug } ) {
 	const { onClickGoBack, backTo } = useGoBack( { slug, fallback: MyJetpackRoutes.Features } );
 	const { activate, isPending: isActivating } = useActivatePlugins( slug );
 	const myJetpackCheckoutUri = getFeatureCheckoutReturnUrl() || getMyJetpackUrl();
-	const tracking = useMyJetpackConnectionTracking();
+	const tracking = useMyJetpackConnectionTracking( recordEvent );
 	const { siteIsRegistering, handleRegisterSite } = useMyJetpackConnection( {
 		skipUserConnection: true,
 		redirectUri: detail?.postActivationUrl || null,

@@ -36,7 +36,7 @@ const useConnectSite = ( { tracksInfo, from, trackingPlacement }: useConnectSite
 	const { setNotice, resetNotice } = useContext( NoticeContext );
 
 	const { recordEvent } = useAnalytics();
-	const tracking = useMyJetpackConnectionTracking();
+	const tracking = useMyJetpackConnectionTracking( recordEvent );
 	const { refetch: refetchOwnershipData } = useProductsByOwnership();
 
 	const { siteSuffix, adminUrl, myJetpackCheckoutUri } = getMyJetpackWindowInitialState();
