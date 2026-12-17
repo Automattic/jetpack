@@ -133,14 +133,14 @@ function render_cookie_consent_template() {
 		return;
 	}
 
-	// The option outlives the block when it's removed outside the editor canvas.
-	if ( ! did_filter( 'render_block_' . BLOCK_NAME ) && ! is_block_placed() ) {
-		return;
-	}
-
 	$template = get_option( 'cookie_consent_template' );
 
 	if ( empty( $template ) ) {
+		return;
+	}
+
+	// The option outlives the block when it's removed outside the editor canvas.
+	if ( ! did_filter( 'render_block_' . BLOCK_NAME ) && ! is_block_placed() ) {
 		return;
 	}
 
@@ -160,32 +160,52 @@ function render_cookie_consent_template() {
 add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
 
 /**
- * Whether a template or template part of the active theme holds the block.
+ * Whether the active theme's templates or parts, a published page, or a synced pattern holds the block.
  *
  * @since $$next-version$$
  *
  * @return bool
  */
 function is_block_placed() {
-	$placed = get_transient( PLACED_KEY );
+	// Keyed by theme, so a theme preview can't answer for the live theme.
+	$key    = PLACED_KEY . '_' . get_stylesheet();
+	$placed = get_transient( $key );
 	if ( false === $placed ) {
-		$placed = 'no';
-		foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
-			foreach ( get_block_templates( array(), $type ) as $template ) {
-				if ( has_block( BLOCK_NAME, $template->content ) ) {
-					$placed = 'yes';
-					break 2;
-				}
-			}
-		}
-		// Expiry catches edits that skip the hooks below, such as direct database writes.
-		set_transient( PLACED_KEY, $placed, DAY_IN_SECONDS );
+		$placed = find_block_placement() ? 'yes' : 'no';
+		// Expiry catches edits that skip forget_block_placement(), such as direct database writes.
+		set_transient( $key, $placed, DAY_IN_SECONDS );
 	}
 	return 'yes' === $placed;
 }
 
 /**
- * Forget the cached placement when a template or template part changes.
+ * Look for the block wherever the Site Editor can place it.
+ *
+ * @since $$next-version$$
+ *
+ * @return bool
+ */
+function find_block_placement() {
+	foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
+		foreach ( get_block_templates( array(), $type ) as $template ) {
+			if ( has_block( BLOCK_NAME, $template->content ) ) {
+				return true;
+			}
+		}
+	}
+
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached by is_block_placed().
+	return (bool) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT ID FROM {$wpdb->posts} WHERE post_type IN ( 'page', 'wp_block' ) AND post_status = 'publish' AND post_content LIKE %s LIMIT 1",
+			'%' . $wpdb->esc_like( '<!-- wp:' . BLOCK_NAME ) . '%'
+		)
+	);
+}
+
+/**
+ * Forget the cached placement when a post type that can hold the block changes.
  *
  * @since $$next-version$$
  *
@@ -193,21 +213,11 @@ function is_block_placed() {
  * @param \WP_Post $post    Post object.
  */
 function forget_block_placement( $post_id, $post ) {
-	if ( in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) ) {
-		delete_transient( PLACED_KEY );
+	if ( in_array( $post->post_type, array( 'wp_template', 'wp_template_part', 'page', 'wp_block' ), true ) ) {
+		delete_transient( PLACED_KEY . '_' . get_stylesheet() );
 	}
 }
 add_action( 'clean_post_cache', __NAMESPACE__ . '\forget_block_placement', 10, 2 );
-
-/**
- * Forget the cached placement when the theme changes.
- *
- * @since $$next-version$$
- */
-function forget_block_placement_on_theme_switch() {
-	delete_transient( PLACED_KEY );
-}
-add_action( 'switch_theme', __NAMESPACE__ . '\forget_block_placement_on_theme_switch' );
 
 /**
  * HTML allowed in the banner: the post allowlist plus the dialog's aria-modal.

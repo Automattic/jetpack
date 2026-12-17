@@ -142,19 +142,24 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * A page whose template leaves out the part holding the block still gets the banner, until the part drops it.
+	 * A page whose template leaves out the block still gets the banner, until the block is removed from where it was placed.
+	 *
+	 * @dataProvider provide_placements
+	 *
+	 * @param string $post_type Post type holding the block.
 	 */
-	public function test_prints_banner_while_a_template_part_holds_the_block() {
+	#[DataProvider( 'provide_placements' )]
+	public function test_prints_banner_while_the_block_is_placed( $post_type ) {
 		$this->register_block();
 		update_option( 'cookie_consent_template', '<!-- wp:jetpack/cookie-consent --><div class="wp-block-jetpack-cookie-consent" role="dialog"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->' );
-		$part = self::factory()->post->create(
+		$placement = self::factory()->post->create(
 			array(
-				'post_type'    => 'wp_template_part',
+				'post_type'    => $post_type,
 				'post_name'    => 'footer',
-				'post_content' => '<!-- wp:jetpack/cookie-consent /-->',
+				'post_content' => '<!-- wp:group --><div class="wp-block-group"><!-- wp:jetpack/cookie-consent /--></div><!-- /wp:group -->',
 			)
 		);
-		wp_set_post_terms( $part, get_stylesheet(), 'wp_theme' );
+		wp_set_post_terms( $placement, get_stylesheet(), 'wp_theme' );
 
 		ob_start();
 		CookieConsent\render_cookie_consent_template();
@@ -162,13 +167,35 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 
 		wp_update_post(
 			array(
-				'ID'           => $part,
+				'ID'           => $placement,
 				'post_content' => '<!-- wp:paragraph --><p>Footer</p><!-- /wp:paragraph -->',
 			)
 		);
 
 		// The footer render above counts as a block render, so ask the lookup directly.
 		$this->assertFalse( CookieConsent\is_block_placed() );
+	}
+
+	/**
+	 * Post types the Site Editor can place the block in.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_placements() {
+		return array(
+			'template part'  => array( 'wp_template_part' ),
+			'page'           => array( 'page' ),
+			'synced pattern' => array( 'wp_block' ),
+		);
+	}
+
+	/**
+	 * Sites without a saved banner skip the placement lookup.
+	 */
+	public function test_skips_placement_lookup_without_a_saved_banner() {
+		CookieConsent\render_cookie_consent_template();
+
+		$this->assertFalse( get_transient( CookieConsent\PLACED_KEY . '_' . get_stylesheet() ) );
 	}
 
 	/**
