@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Media: Apply a multisite network's upload limits to images added by URL or from external sources.

@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Skip protected meta keys and filter meta values for users without the unfiltered_html capability.

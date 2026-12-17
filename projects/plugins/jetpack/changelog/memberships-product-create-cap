@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Memberships: Improve permission checks for creating payment plans.

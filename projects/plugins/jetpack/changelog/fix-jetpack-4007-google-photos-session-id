@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+External Media: Validate the saved Google Photos picker session ID before reusing it.

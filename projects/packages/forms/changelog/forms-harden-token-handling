@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Harden form token handling.

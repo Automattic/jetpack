@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Harden how messages are rendered in the admin.

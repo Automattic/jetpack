@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Import: Require permission to edit Additional CSS before importing custom CSS.

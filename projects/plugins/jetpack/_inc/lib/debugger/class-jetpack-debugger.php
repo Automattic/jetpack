@@ -21,7 +21,12 @@ class Jetpack_Debugger {
 	 * Used in class.jetpack-admin.php.
 	 */
 	public static function disconnect_and_redirect() {
-		if ( ! ( isset( $_GET['nonce'] ) && wp_verify_nonce( $_GET['nonce'], 'jp_disconnect' ) ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
+		// This runs while the admin menu is built, before core checks access to the page.
+		if ( ! current_user_can( 'jetpack_disconnect' ) ) {
+			return;
+		}
+
+		if ( ! ( isset( $_GET['nonce'] ) && wp_verify_nonce( $_GET['nonce'], self::disconnect_nonce_action() ) ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
 			return;
 		}
 
@@ -32,6 +37,15 @@ class Jetpack_Debugger {
 				exit( 0 );
 			}
 		}
+	}
+
+	/**
+	 * Nonce action for the disconnect link, which is only good for the site it was shown on.
+	 *
+	 * @return string
+	 */
+	private static function disconnect_nonce_action() {
+		return 'jp_disconnect_' . get_current_blog_id();
 	}
 
 	/**
@@ -210,7 +224,7 @@ class Jetpack_Debugger {
 														'disconnect' => true,
 													)
 												),
-												'jp_disconnect',
+												self::disconnect_nonce_action(),
 												'nonce'
 											)
 										),

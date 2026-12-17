@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Debugger: Make the disconnect link work only for users who can disconnect the site it was shown on.

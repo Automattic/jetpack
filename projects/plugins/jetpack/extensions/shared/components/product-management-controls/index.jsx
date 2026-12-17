@@ -1,6 +1,7 @@
 import { BlockControls } from '@wordpress/block-editor';
 import { useSelect } from '@wordpress/data';
 import { store as membershipProductsStore } from '../../../store/membership-products';
+import { canManageProducts } from '../../../store/membership-products/utils';
 import StripeConnectToolbarButton from '../stripe-connect-toolbar-button';
 import { PRODUCT_TYPE_PAYMENT_PLAN } from './constants';
 import { ProductManagementContext } from './context';
@@ -42,7 +43,9 @@ export default function ProductManagementControls( {
 		return null;
 	}
 
+	const canManage = canManageProducts();
 	const context = {
+		canManageProducts: canManage,
 		blockName,
 		clientId,
 		products,
@@ -60,7 +63,7 @@ export default function ProductManagementControls( {
 			) }
 			{ isApiConnected && (
 				<>
-					<ProductManagementInspectorControl />
+					{ canManage && <ProductManagementInspectorControl /> }
 					<ProductManagementToolbarControl />
 				</>
 			) }

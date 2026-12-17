@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Load a submitted form the way its own post displays it to the visitor.

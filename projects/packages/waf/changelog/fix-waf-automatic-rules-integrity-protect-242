@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Harden handling of automatic rules.

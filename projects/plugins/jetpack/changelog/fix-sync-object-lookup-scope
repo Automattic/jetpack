@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Sync: Limit object lookups to the meta Sync sends for the current site's own content and, on multisite networks, to the current site's users.

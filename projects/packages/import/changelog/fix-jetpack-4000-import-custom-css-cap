@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Require the edit_css capability to import custom CSS.

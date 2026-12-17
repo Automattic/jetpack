@@ -128,7 +128,7 @@ class Playlist_Block_Test extends BaseTestCase {
 
 		VideoPress_Initializer::render_videopress_playlist_block( $this->attributes( array( 'source' => $source ) ) );
 
-		$this->assertSame( $recorded, in_array( 'abcDEF12', (array) get_transient( 'videopress_guids_' . $post_id ), true ) );
+		$this->assertSame( $recorded, in_array( 'abcDEF12', (array) get_transient( 'videopress_guids_v2_' . $post_id ), true ) );
 	}
 
 	/**
