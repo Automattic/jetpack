@@ -128,7 +128,14 @@ jest.mock( '../../../src/dashboard/hooks/use-delete-video', () => ( {
 	...jest.requireActual( '../../../src/dashboard/hooks/use-delete-video' ),
 	useDeleteVideo: () => ( { mutateAsync: jest.fn() } ),
 } ) );
-let mockFreeTier = {
+let mockFreeTier: {
+	isAtLimit: boolean;
+	isIneligible?: boolean;
+	isFree: boolean;
+	isUnlimited: boolean;
+	videoCount: number;
+	limit: number;
+} = {
 	isAtLimit: false,
 	isFree: false,
 	isUnlimited: true,
