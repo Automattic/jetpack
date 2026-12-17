@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [4.2] - 2026-12-17
+### Changed
+- Admin menu: Draw a smaller Jetpack menu icon on WordPress 7.2 and later, so it sits better beside the new line icons, and center it vertically in the folded and mobile menus. [#55594]
+- Connection: Let any connected administrator transfer connection ownership, not only the current owner. [#55900]
+- My Jetpack: Compare free and paid Social features alongside Jetpack Pro when available. [#56157]
+
+### Fixed
+- Connection: Improve the security of requests to WordPress.com. [#56328]
+- My Jetpack: Show an error with a Reload button when the Overview can't load the site's features. [#56182]
+- My Jetpack: Show consistent discount percentages and billing periods when comparing upgrade offers. [#56253]
+- My Jetpack: Show Jetpack Pro alongside Backup in the pricing table and keep the "Popular upgrade" label readable. [#56154]
+
 ## [4.1] - 2026-12-10
 ### Added
 - Connection: Note that moving a Jetpack plan is an additional step when transferring connection ownership, and link to the support doc on transferring a plan. [#54527]
@@ -555,6 +567,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Use `absoluteRuntime` in babel JS build to avoid module not found errors.
 
 [2.2-beta]: https://github.com/Automattic/jetpack-backup-plugin/compare/2.1...2.2-beta
+[4.2]: https://github.com/Automattic/jetpack-backup-plugin/compare/4.1...4.2
 [4.1]: https://github.com/Automattic/jetpack-backup-plugin/compare/4.0...4.1
 [4.0]: https://github.com/Automattic/jetpack-backup-plugin/compare/3.9...4.0
 [3.9]: https://github.com/Automattic/jetpack-backup-plugin/compare/3.8...3.9
