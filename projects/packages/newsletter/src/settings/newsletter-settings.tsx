@@ -61,9 +61,6 @@ function normalizeSettings( settings: Record< string, unknown > ): NewsletterSet
 		wpcom_subscription_emails_use_excerpt: String(
 			Number( settings.wpcom_subscription_emails_use_excerpt ) || 0
 		),
-		wpcom_subscription_emails_only_track_if_allowed: Boolean(
-			settings.wpcom_subscription_emails_only_track_if_allowed
-		),
 	};
 }
 
