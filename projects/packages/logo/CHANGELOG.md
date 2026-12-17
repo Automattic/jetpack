@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.3] - 2026-12-17
+### Changed
+- Draw a smaller admin menu logo on WordPress 7.2 and later, so it sits better beside core's line icons, and keep it vertically centered in the folded and mobile menus. [#55594]
+
 ## [4.0.2] - 2026-10-20
 ### Changed
 - Internal updates.
@@ -238,6 +242,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Packages: Add a basic Jetpack Logo package
 
+[4.0.3]: https://github.com/Automattic/jetpack-logo/compare/v4.0.2...v4.0.3
 [4.0.2]: https://github.com/Automattic/jetpack-logo/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/Automattic/jetpack-logo/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/Automattic/jetpack-logo/compare/v3.0.9...v4.0.0
