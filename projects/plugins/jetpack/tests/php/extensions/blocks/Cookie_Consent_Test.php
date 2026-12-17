@@ -135,6 +135,25 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * A part holding the block restores a banner deleted earlier, as when switching back to a theme.
+	 */
+	public function test_restores_banner_when_the_block_returns() {
+		$part = self::factory()->post->create(
+			array(
+				'post_type'    => 'wp_template_part',
+				'post_content' => '<!-- wp:jetpack/cookie-consent {"consentExpiryDays":30} /-->',
+			)
+		);
+		wp_set_post_terms( $part, get_stylesheet(), 'wp_theme' );
+		delete_option( 'cookie_consent_template' );
+
+		wp_update_post( array( 'ID' => $part ) );
+
+		$blocks = parse_blocks( get_option( 'cookie_consent_template' ) );
+		$this->assertSame( 30, $blocks[0]['attrs']['consentExpiryDays'] );
+	}
+
+	/**
 	 * Whether another copy of the block is left after the reset.
 	 *
 	 * @return array[]
