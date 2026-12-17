@@ -133,6 +133,12 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	 */
 	public function test_prints_nothing_without_a_placed_block() {
 		$this->register_block();
+		self::factory()->post->create(
+			array(
+				'post_type'    => 'wp_block',
+				'post_content' => '<!-- wp:jetpack/cookie-consent /-->',
+			)
+		);
 		update_option( 'cookie_consent_template', '<!-- wp:jetpack/cookie-consent --><div class="wp-block-jetpack-cookie-consent" role="dialog"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->' );
 
 		ob_start();
@@ -146,20 +152,26 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	 *
 	 * @dataProvider provide_placements
 	 *
-	 * @param string $post_type Post type holding the block.
+	 * @param string $post_type     Post type holding the block.
+	 * @param bool   $referenced_by Whether a template part references it, as a synced pattern needs.
 	 */
 	#[DataProvider( 'provide_placements' )]
-	public function test_prints_banner_while_the_block_is_placed( $post_type ) {
+	public function test_prints_banner_while_the_block_is_placed( $post_type, $referenced_by ) {
 		$this->register_block();
 		update_option( 'cookie_consent_template', '<!-- wp:jetpack/cookie-consent --><div class="wp-block-jetpack-cookie-consent" role="dialog"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->' );
 		$placement = self::factory()->post->create(
 			array(
 				'post_type'    => $post_type,
-				'post_name'    => 'footer',
 				'post_content' => '<!-- wp:group --><div class="wp-block-group"><!-- wp:jetpack/cookie-consent /--></div><!-- /wp:group -->',
 			)
 		);
-		wp_set_post_terms( $placement, get_stylesheet(), 'wp_theme' );
+		$part      = $referenced_by ? self::factory()->post->create(
+			array(
+				'post_type'    => 'wp_template_part',
+				'post_content' => '<!-- wp:block {"ref":' . $placement . '} /-->',
+			)
+		) : $placement;
+		wp_set_post_terms( $part, get_stylesheet(), 'wp_theme' );
 
 		ob_start();
 		CookieConsent\render_cookie_consent_template();
@@ -177,15 +189,15 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Post types the Site Editor can place the block in.
+	 * Places the Site Editor can put the block.
 	 *
 	 * @return array[]
 	 */
 	public static function provide_placements() {
 		return array(
-			'template part'  => array( 'wp_template_part' ),
-			'page'           => array( 'page' ),
-			'synced pattern' => array( 'wp_block' ),
+			'template part'                => array( 'wp_template_part', false ),
+			'page'                         => array( 'page', false ),
+			'synced pattern in a template' => array( 'wp_block', true ),
 		);
 	}
 
@@ -195,7 +207,7 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	public function test_skips_placement_lookup_without_a_saved_banner() {
 		CookieConsent\render_cookie_consent_template();
 
-		$this->assertFalse( get_transient( CookieConsent\PLACED_KEY . '_' . get_stylesheet() ) );
+		$this->assertFalse( get_transient( CookieConsent\PLACED_KEY ) );
 	}
 
 	/**

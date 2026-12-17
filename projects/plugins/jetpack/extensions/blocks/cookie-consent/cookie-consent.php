@@ -160,22 +160,25 @@ function render_cookie_consent_template() {
 add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
 
 /**
- * Whether the active theme's templates or parts, a published page, or a synced pattern holds the block.
+ * Whether the active theme's templates or parts, or a published page, holds the block.
  *
  * @since $$next-version$$
  *
  * @return bool
  */
 function is_block_placed() {
-	// Keyed by theme, so a theme preview can't answer for the live theme.
-	$key    = PLACED_KEY . '_' . get_stylesheet();
-	$placed = get_transient( $key );
-	if ( false === $placed ) {
-		$placed = find_block_placement() ? 'yes' : 'no';
+	$theme  = get_stylesheet();
+	$cached = get_transient( PLACED_KEY );
+	// Recompute for another theme, so a theme preview or switch never reuses this answer.
+	if ( ! is_array( $cached ) || ( $cached['theme'] ?? null ) !== $theme ) {
+		$cached = array(
+			'theme'  => $theme,
+			'placed' => find_block_placement(),
+		);
 		// Expiry catches edits that skip forget_block_placement(), such as direct database writes.
-		set_transient( $key, $placed, DAY_IN_SECONDS );
+		set_transient( PLACED_KEY, $cached, DAY_IN_SECONDS );
 	}
-	return 'yes' === $placed;
+	return (bool) $cached['placed'];
 }
 
 /**
@@ -188,7 +191,7 @@ function is_block_placed() {
 function find_block_placement() {
 	foreach ( array( 'wp_template', 'wp_template_part' ) as $type ) {
 		foreach ( get_block_templates( array(), $type ) as $template ) {
-			if ( has_block( BLOCK_NAME, $template->content ) ) {
+			if ( blocks_hold_block( resolve_pattern_blocks( parse_blocks( (string) $template->content ) ) ) ) {
 				return true;
 			}
 		}
@@ -198,10 +201,41 @@ function find_block_placement() {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached by is_block_placed().
 	return (bool) $wpdb->get_var(
 		$wpdb->prepare(
-			"SELECT ID FROM {$wpdb->posts} WHERE post_type IN ( 'page', 'wp_block' ) AND post_status = 'publish' AND post_content LIKE %s LIMIT 1",
+			"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status = 'publish' AND post_content LIKE %s LIMIT 1",
 			'%' . $wpdb->esc_like( '<!-- wp:' . BLOCK_NAME ) . '%'
 		)
 	);
+}
+
+/**
+ * Whether parsed blocks hold the block, following synced pattern references.
+ *
+ * Only referenced patterns count, so a copy left in the pattern library doesn't keep an orphaned banner alive.
+ *
+ * @since $$next-version$$
+ *
+ * @param array $blocks Parsed blocks.
+ * @param int[] $seen   Synced pattern IDs already followed, to stop reference loops.
+ * @return bool
+ */
+function blocks_hold_block( $blocks, &$seen = array() ) {
+	foreach ( $blocks as $block ) {
+		if ( BLOCK_NAME === $block['blockName'] ) {
+			return true;
+		}
+		$ref = $block['attrs']['ref'] ?? 0;
+		if ( 'core/block' === $block['blockName'] && is_int( $ref ) && ! in_array( $ref, $seen, true ) ) {
+			$seen[]  = $ref;
+			$pattern = get_post( $ref );
+			if ( $pattern && 'wp_block' === $pattern->post_type && 'publish' === $pattern->post_status && blocks_hold_block( parse_blocks( $pattern->post_content ), $seen ) ) {
+				return true;
+			}
+		}
+		if ( ! empty( $block['innerBlocks'] ) && blocks_hold_block( $block['innerBlocks'], $seen ) ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /**
@@ -214,7 +248,7 @@ function find_block_placement() {
  */
 function forget_block_placement( $post_id, $post ) {
 	if ( in_array( $post->post_type, array( 'wp_template', 'wp_template_part', 'page', 'wp_block' ), true ) ) {
-		delete_transient( PLACED_KEY . '_' . get_stylesheet() );
+		delete_transient( PLACED_KEY );
 	}
 }
 add_action( 'clean_post_cache', __NAMESPACE__ . '\forget_block_placement', 10, 2 );
