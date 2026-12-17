@@ -13,11 +13,13 @@ use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Tests for website rendering accessibility in the Subscribe block.
+ * Tests for website rendering in the Subscribe block.
  *
  * @covers ::Automattic\Jetpack\Extensions\Subscriptions\render_for_website
+ * @covers ::Automattic\Jetpack\Extensions\Subscriptions\get_element_class_names_from_attributes
  */
 #[CoversFunction( 'Automattic\Jetpack\Extensions\Subscriptions\render_for_website' )]
+#[CoversFunction( 'Automattic\Jetpack\Extensions\Subscriptions\get_element_class_names_from_attributes' )]
 class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
@@ -263,5 +265,48 @@ class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 		$this->assertNotSame( $first_id, $second_id );
 		$this->assertSame( 1, $first_xpath->query( '//*[@id="' . $first_id . '"]' )->length );
 		$this->assertSame( 1, $second_xpath->query( '//*[@id="' . $second_id . '"]' )->length );
+	}
+
+	/**
+	 * The post-end wrapper class is added only for the automatic end-of-post placement.
+	 *
+	 * @dataProvider provide_app_source_cases
+	 *
+	 * @param array $attributes             Block attributes.
+	 * @param bool  $expects_post_end_class Whether the post-end wrapper class should be present.
+	 */
+	#[DataProvider( 'provide_app_source_cases' )]
+	public function test_post_end_wrapper_class_matches_app_source( $attributes, $expects_post_end_class ) {
+		$classes         = \Automattic\Jetpack\Extensions\Subscriptions\get_element_class_names_from_attributes( $attributes );
+		$wrapper_classes = explode( ' ', $classes['block_wrapper'] );
+
+		$this->assertContains( 'wp-block-jetpack-subscriptions__supports-newline', $wrapper_classes );
+		if ( $expects_post_end_class ) {
+			$this->assertContains( 'wp-block-jetpack-subscriptions__post-end', $wrapper_classes );
+		} else {
+			$this->assertNotContains( 'wp-block-jetpack-subscriptions__post-end', $wrapper_classes );
+		}
+	}
+
+	/**
+	 * Data provider for appSource wrapper class cases.
+	 *
+	 * @return array
+	 */
+	public static function provide_app_source_cases() {
+		return array(
+			'post-end placement'   => array(
+				array( 'appSource' => 'subscribe-block-post-end' ),
+				true,
+			),
+			'default user block'   => array(
+				array(),
+				false,
+			),
+			'navigation placement' => array(
+				array( 'appSource' => 'subscribe-block-navigation' ),
+				false,
+			),
+		);
 	}
 }
