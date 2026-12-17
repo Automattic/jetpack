@@ -139,7 +139,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // Whether the mocked store's today is the site's real day, or the last day of the fixed windows.
 let mockFollowsRealDay = false;
 
-export type WooReportMockState = 'error' | 'error-retryable' | 'loading' | 'empty';
+export type WooReportMockState =
+	'error' | 'error-retryable' | 'loading' | 'empty' | 'needs-connection';
 
 export type WooReportPath = ( typeof WOO_REPORT_PATHS )[ keyof typeof WOO_REPORT_PATHS ];
 
@@ -226,6 +227,13 @@ function forcedResponse( requestPath: string ): Promise< unknown > | undefined {
 			return Promise.resolve(
 				requestPath.startsWith( WC_REST_PATH ) ? [] : { summary: {}, data: [] }
 			);
+		}
+		if ( state === 'needs-connection' ) {
+			return Promise.reject( {
+				code: 'needs_connection',
+				message: 'Connect this site to WordPress.com to see this report.',
+				data: { status: 503 },
+			} );
 		}
 		if ( state === 'error-retryable' ) {
 			return Promise.reject( {

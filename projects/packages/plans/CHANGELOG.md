@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.0] - 2026-12-16
+### Added
+- Add `Current_Plan::refresh_if_stale()`, which refreshes a cached plan last received from WordPress.com over a day ago. [#56144]
+
 ## [0.16.2] - 2026-12-01
 ### Changed
 - Internal updates.
@@ -299,6 +303,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Deprecated
 - Moved the options class into Connection. [#24095]
 
+[0.17.0]: https://github.com/Automattic/jetpack-plans/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/Automattic/jetpack-plans/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/Automattic/jetpack-plans/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/Automattic/jetpack-plans/compare/v0.15.0...v0.16.0

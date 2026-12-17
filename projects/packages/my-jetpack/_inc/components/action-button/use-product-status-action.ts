@@ -30,7 +30,7 @@ export type ProductStatusActionOptions = {
  *
  * @param {JetpackModule}              slug      - The product slug.
  * @param {ProductStatusActionOptions} [options] - Label overrides, the site connection handler, the Tracks prefix, the connect links' `from` (`productsFrom( slug )` by default), and whether to skip the account Search and VideoPress don't need.
- * @return {{action: Partial<SecondaryButtonProps>, isBusy: boolean, forcedOffReason: string | null}} The action, whether it is busy, and why the host keeps the product off.
+ * @return {{action: Partial<SecondaryButtonProps>, isBusy: boolean, isActing: boolean, forcedOffReason: string | null}} The action, whether it is busy, whether that is with something the user asked for, and why the host keeps the product off.
  */
 const useProductStatusAction = (
 	slug: JetpackModule,
@@ -72,13 +72,11 @@ const useProductStatusAction = (
 		status
 	);
 
-	const isBusy =
+	const isActing =
 		isActivating ||
-		isForcedOffPending ||
-		isProductDataLoading ||
-		isRefetching ||
 		isInstalling ||
 		( siteIsRegistering && status === PRODUCT_STATUSES.SITE_CONNECTION_ERROR );
+	const isBusy = isActing || isForcedOffPending || isProductDataLoading || isRefetching;
 	const isOwned = ownedProducts?.includes( slug );
 	const troubleshootBackupsUrl =
 		'https://jetpack.com/support/backup/troubleshooting-jetpack-backup/';
@@ -317,7 +315,7 @@ const useProductStatusAction = (
 		manageHandler,
 	] );
 
-	return { action, isBusy, forcedOffReason };
+	return { action, isBusy, isActing, forcedOffReason };
 };
 
 export default useProductStatusAction;

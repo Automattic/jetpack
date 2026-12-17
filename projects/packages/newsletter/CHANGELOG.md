@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.0] - 2026-12-16
+### Added
+- Add a toggle under Comments to enable or disable the post-comment subscription pop-up. [#56106]
+- Settings: Add an "Edit rules" dialog for the floating subscribe button, behind the `newsletter-form-rules` feature flag, which is off by default, and record when a form's rules are saved. [#55912]
+- Settings: Add an "Edit rules" dialog for the homepage subscription overlay, behind the `newsletter-form-rules` feature flag, which is off by default. [#55791]
+- Settings: Add an option to keep the floating Subscribe button on the homepage, pages and archives when limiting it to selected posts. [#56218]
+- Settings: Add the subscription pop-up to the "Edit rules" dialog, behind the `newsletter-form-rules` feature flag, which is off by default. [#55910]
+- Settings: Let the Edit rules dialog include or exclude categories, tags and other taxonomies on posts, for forms that take them. No form uses it yet. [#55912]
+- Subscribers: Add an Imported filter, so you can find and remove only imported subscribers. [#55966]
+
+### Changed
+- Action Bar: Remove the duplicate subscription confirmation notice now handled by the confirmation toast. [#56110]
+- Settings: Show "Preview and edit" for the homepage overlay, pop-up and floating button as soon as they are ticked, opening it in a new tab while there are unsaved changes. [#55909]
+- Subscribers: Simplify the CSV link in the bulk remove dialog, and give the notices above the subscriber list the page's side and top spacing. [#55965]
+- Update package dependencies. [#55217]
+
+### Fixed
+- Settings: Distinguish categories with the same name in subscription pop-up and floating button rules. [#56199]
+- Settings: Explain that the subscription forms under "Homepage and posts" can only be edited with a block theme. [#55928]
+- Settings: Open Plans for the current site when upgrading from subscription form rules. [#56191]
+- Subscribers: Stop polling a stalled bulk removal, and tidy the bulk remove code. [#56022]
+
 ## [0.20.0] - 2026-12-07
 ### Added
 - Add a `jetpack_newsletter_payment_plans_url` filter for where the Paid newsletter card's plan buttons go, and open the new-tier form from "Add plans". [#55612]
@@ -524,6 +546,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Update package dependencies. [#46143]
 
+[0.21.0]: https://github.com/Automattic/jetpack-newsletter/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/Automattic/jetpack-newsletter/compare/v0.19.2...v0.20.0
 [0.19.2]: https://github.com/Automattic/jetpack-newsletter/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/Automattic/jetpack-newsletter/compare/v0.19.0...v0.19.1

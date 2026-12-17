@@ -54,7 +54,7 @@ class Schema_Builder {
 		if ( 'person' === Schema_Settings::get_site_represents() ) {
 			$organization = null;
 			$site_entity  = Person_Schema_Node::build( Schema_Settings::get_person() );
-			$publisher_id = Schema_Node_Ids::site_person();
+			$publisher_id = $site_entity['@id'] ?? '';
 		} else {
 			$organization = Organization_Schema_Node::build( Schema_Settings::get_organization() );
 			$organization = Local_Business_Schema_Node::extend( $organization, Schema_Settings::get_local_business() );

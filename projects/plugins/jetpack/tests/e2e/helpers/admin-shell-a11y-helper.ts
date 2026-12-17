@@ -136,18 +136,24 @@ export function placeholderSightings( page: Page ): Promise< PlaceholderSighting
 }
 
 /**
- * Whether this browser has saved `slug`'s header: the shell shows a stand-in only for a saved one.
+ * Whether this tab has saved `slug`'s header: the shell shows a stand-in only for a saved one.
  *
  * @param page - Page under test.
  * @param slug - Member page slug.
- * @return True once the header is in local storage.
+ * @return True once the header is in the tab's saved pages.
  */
 export function hasSavedHeader( page: Page, slug: string ): Promise< boolean > {
 	return page.evaluate(
 		s =>
-			Object.keys( localStorage ).some(
-				key => key.startsWith( 'jetpack-admin-shell-header:' ) && key.endsWith( `:${ s }` )
-			),
+			Object.keys( sessionStorage )
+				.filter( key => key.startsWith( 'jetpack-admin-shell-header:' ) )
+				.some( key => {
+					try {
+						return !! JSON.parse( sessionStorage.getItem( key ) ?? '' )?.pages?.[ s ];
+					} catch {
+						return false;
+					}
+				} ),
 		slug
 	);
 }
@@ -274,18 +280,17 @@ export async function axeViolations( page: Page ): Promise< Record< string, stri
 /**
  * Violations a switch left that a full load of the same page doesn't have.
  *
- * @param page     - Page under test.
- * @param baseline - `axeViolations()` from a full load of the shown page.
- * @return Rule ID to the failing nodes the baseline doesn't have.
+ * @param afterSwitch - `axeViolations()` after a switch.
+ * @param fullLoad    - `axeViolations()` from a full load of the same page.
+ * @return Rule ID to the failing nodes the full load doesn't have.
  */
-export async function newViolations(
-	page: Page,
-	baseline: Record< string, string[] >
-): Promise< Record< string, string[] > > {
-	const now = await axeViolations( page );
+export function newViolations(
+	afterSwitch: Record< string, string[] >,
+	fullLoad: Record< string, string[] >
+): Record< string, string[] > {
 	// Match nodes by HTML, not selector: the shell's DOM shifts axe's positional selectors.
-	const added = Object.entries( now ).map( ( [ rule, nodes ] ): [ string, string[] ] => {
-		const left = [ ...( baseline[ rule ] ?? [] ) ];
+	const added = Object.entries( afterSwitch ).map( ( [ rule, nodes ] ): [ string, string[] ] => {
+		const left = [ ...( fullLoad[ rule ] ?? [] ) ];
 		return [
 			rule,
 			nodes.filter( html => {

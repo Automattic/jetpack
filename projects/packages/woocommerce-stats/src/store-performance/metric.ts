@@ -1,4 +1,4 @@
-import type { ReportParams } from '../reports';
+import type { ReportMessage, ReportParams } from '../reports';
 import type { DataFormat, ReportResult } from '@automattic/jetpack-premium-analytics-sdk';
 
 /**
@@ -8,7 +8,10 @@ import type { DataFormat, ReportResult } from '@automattic/jetpack-premium-analy
 export const STORE_PERFORMANCE_METRICS_FILTER = 'jetpack.woocommerceStats.storePerformance.metrics';
 
 /** What a metric's report hook returns, as the widget reads it. */
-export type StorePerformanceReport = ReportResult< unknown >;
+export type StorePerformanceReport = ReportResult< unknown > & {
+	/** Shown in place of the metric's data. The tab stays, and the report is no failure. */
+	message?: ReportMessage;
+};
 
 export type StorePerformanceMetric = {
 	/** Keys the tab and names the metric in the widget's `hiddenMetrics` attribute. */

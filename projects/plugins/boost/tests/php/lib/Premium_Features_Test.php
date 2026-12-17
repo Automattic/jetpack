@@ -8,6 +8,7 @@ use Automattic\Jetpack\Boost_Core\Lib\Transient;
 use Automattic\Jetpack\Connection\Manager;
 use Automattic\Jetpack\My_Jetpack\Product;
 use Automattic\Jetpack_Boost\Admin\Admin;
+use Automattic\Jetpack_Boost\Data_Sync\Getting_Started_Entry;
 use Automattic\Jetpack_Boost\Data_Sync\Modules_State_Entry;
 use Automattic\Jetpack_Boost\Data_Sync\Performance_History_Entry;
 use Automattic\Jetpack_Boost\Lib\Analytics;
@@ -33,14 +34,18 @@ class Premium_Features_Test extends Base_TestCase {
 	private $api_calls;
 	private $original_get;
 	private $site_features;
+	private $site_feature_lookups;
+	private $option_reads;
 
 	protected function set_up() {
 		parent::set_up();
-		$this->options       = array();
-		$this->api_calls     = 0;
-		$this->original_get  = $_GET;
-		$this->api_response  = array();
-		$this->site_features = null;
+		$this->options              = array();
+		$this->api_calls            = 0;
+		$this->original_get         = $_GET;
+		$this->api_response         = array();
+		$this->site_features        = null;
+		$this->site_feature_lookups = 0;
+		$this->option_reads         = array();
 		if ( ! defined( 'DAY_IN_SECONDS' ) ) {
 			define( 'DAY_IN_SECONDS', 86400 );
 		}
@@ -58,6 +63,7 @@ class Premium_Features_Test extends Base_TestCase {
 		\Patchwork\redefine(
 			Product::class . '::get_site_features_from_wpcom',
 			function () {
+				++$this->site_feature_lookups;
 				return $this->site_features;
 			}
 		);
@@ -66,6 +72,7 @@ class Premium_Features_Test extends Base_TestCase {
 		Functions\when( 'get_current_blog_id' )->justReturn( 1 );
 		Functions\when( 'get_option' )->alias(
 			function ( $name, $fallback = false ) {
+				$this->option_reads[] = $name;
 				return $this->options[ $name ] ?? $fallback;
 			}
 		);
@@ -435,10 +442,106 @@ class Premium_Features_Test extends Base_TestCase {
 		$same   = array( 'active' => array( 'akismet', Premium_Features::CLOUD_CSS, 'image-size-analysis' ) );
 		return array(
 			'same plan'            => array( $cached, $same, true, 0 ),
+			"same plan, priority support only in Boost's list" => array( array_merge( $cached, array( Premium_Features::PRIORITY_SUPPORT ) ), $same, true, 0 ),
 			'plan upgraded'        => array( $cached, array( 'active' => array( Premium_Features::CLOUD_CSS, Premium_Features::PERFORMANCE_HISTORY, 'image-size-analysis' ) ), true, 1 ),
 			'plan downgraded'      => array( $cached, array( 'active' => array( 'image-size-analysis' ) ), true, 1 ),
 			'site features failed' => array( $cached, null, true, 1 ),
 			'site disconnected'    => array( $cached, $same, false, 1 ),
+		);
+	}
+
+	public function test_refresh_after_upgrade_keeps_critical_css_until_boost_page_turns_cloud_css_on() {
+		\Patchwork\redefine( \Automattic\Jetpack\Status::class . '::is_offline_mode', \Patchwork\always( false ) );
+		\Patchwork\redefine( \Automattic\Jetpack\Status::class . '::is_private_site', \Patchwork\always( false ) );
+		$this->observe_plan( array() );
+		$this->options['jb_get_started'] = true;
+		$this->assertTrue( ( new Getting_Started_Entry() )->get() );
+
+		$this->start_new_request();
+		$this->api_response  = array( Premium_Features::CLOUD_CSS );
+		$this->site_features = array( 'active' => array( Premium_Features::CLOUD_CSS ) );
+		Premium_Features::refresh_if_contradicted();
+
+		$this->assertFalse( ( new Getting_Started_Entry() )->get() );
+		$this->assertFalse( ( new Status( 'cloud_css' ) )->get() );
+		$this->assertTrue( Critical_CSS::is_available() );
+
+		$this->dashboard_admin( true )->admin_init();
+		$this->assertTrue( ( new Status( 'cloud_css' ) )->get() );
+		$this->assertFalse( Critical_CSS::is_available() );
+	}
+
+	/**
+	 * @dataProvider provide_critical_css_availability
+	 * @param string[]  $cached       Cached plan features.
+	 * @param string    $baseline     Plan Boost first saw: 'free' or 'premium'.
+	 * @param bool|null $cloud_status Saved Cloud CSS status, or null for no saved choice.
+	 * @param bool      $available    Whether manual Critical CSS is available.
+	 */
+	#[DataProvider( 'provide_critical_css_availability' )]
+	public function test_critical_css_availability( $cached, $baseline, $cloud_status, $available ) {
+		Transient::set( Premium_Features::TRANSIENT_KEY, $cached, 3600 );
+		$this->options[ Premium_Features::CLOUD_CSS_BASELINE_OPTION ] = $baseline;
+		if ( null !== $cloud_status ) {
+			$this->options[ Status::get_option_name( 'cloud_css' ) ] = $cloud_status;
+		}
+
+		$this->assertSame( $available, Critical_CSS::is_available() );
+	}
+
+	public function test_critical_css_availability_skips_baseline_when_cloud_css_choice_is_saved() {
+		Transient::set( Premium_Features::TRANSIENT_KEY, array( Premium_Features::CLOUD_CSS ), 3600 );
+		$this->options[ Premium_Features::CLOUD_CSS_BASELINE_OPTION ] = 'free';
+		$this->options[ Status::get_option_name( 'cloud_css' ) ]      = false;
+
+		Critical_CSS::is_available();
+
+		$this->assertNotContains( Premium_Features::CLOUD_CSS_BASELINE_OPTION, $this->option_reads );
+	}
+
+	public static function provide_critical_css_availability() {
+		$paid = array( Premium_Features::CLOUD_CSS );
+		return array(
+			'upgraded from free, no Cloud CSS choice' => array( $paid, 'free', null, true ),
+			'first seen as paid'                      => array( $paid, 'premium', null, false ),
+			'Cloud CSS saved off'                     => array( $paid, 'free', false, false ),
+			'plan lapsed with Cloud CSS saved on'     => array( array(), 'free', true, true ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_guest_endpoint_refreshes
+	 * @param bool       $connected     Whether the site is connected.
+	 * @param array|null $site_features What My Jetpack reports for the site.
+	 * @param array|bool $api_response  What the Boost API returns.
+	 * @param bool       $replaced      Whether the cache is replaced with the Boost API answer.
+	 */
+	#[DataProvider( 'provide_guest_endpoint_refreshes' )]
+	public function test_guest_endpoint_replaces_cache_only_when_plan_changed_and_boost_api_answers( $connected, $site_features, $api_response, $replaced ) {
+		\Patchwork\redefine( Connection::class . '::is_connected', \Patchwork\always( $connected ) );
+		$this->site_features = $site_features;
+		$this->api_response  = $api_response;
+		$options             = $this->options;
+
+		Premium_Features::refresh_if_contradicted();
+
+		$this->assertSame( (int) $connected, $this->site_feature_lookups );
+		if ( $replaced ) {
+			$this->assertSame( $api_response, Transient::get( Premium_Features::TRANSIENT_KEY, false ) );
+		} else {
+			$this->assertSame( $options, $this->options );
+		}
+	}
+
+	public static function provide_guest_endpoint_refreshes() {
+		$paid = array( 'active' => array( Premium_Features::CLOUD_CSS ) );
+		$api  = array( Premium_Features::CLOUD_CSS );
+		return array(
+			'plan changed'                   => array( true, $paid, $api, true ),
+			'plan changed, Boost API failed' => array( true, $paid, false, false ),
+			'same plan'                      => array( true, array( 'active' => array() ), $api, false ),
+			'site features failed'           => array( true, null, $api, false ),
+			'site disconnected'              => array( false, $paid, $api, false ),
 		);
 	}
 

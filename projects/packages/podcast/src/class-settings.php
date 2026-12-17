@@ -43,7 +43,8 @@ class Settings {
 		'podcastindex' => array( 'podcastindex.org' ),
 	);
 
-	const SHOW_URL_MAX_LENGTH = 2048;
+	const SHOW_URL_MAX_LENGTH     = 2048;
+	const REDIRECT_URL_MAX_LENGTH = 2048;
 
 	/**
 	 * Fallback when neither `podcasting_feed_limit` nor `posts_per_rss` is set.
@@ -77,6 +78,7 @@ class Settings {
 		'podcasting_show_urls',
 		'podcasting_show_states',
 		'podcasting_feed_limit',
+		'podcasting_redirect_url',
 	);
 
 	/**
@@ -87,6 +89,9 @@ class Settings {
 		add_action( 'admin_init', array( __CLASS__, 'register_settings' ) );
 		add_action( 'rest_api_init', array( __CLASS__, 'register_settings' ) );
 		add_filter( 'jetpack_sync_options_whitelist', array( __CLASS__, 'add_to_sync_whitelist' ) );
+		add_action( 'add_option_podcasting_redirect_url', array( __CLASS__, 'purge_feed_cache' ), 10, 0 );
+		add_action( 'update_option_podcasting_redirect_url', array( __CLASS__, 'purge_feed_cache' ), 10, 0 );
+		add_action( 'delete_option_podcasting_redirect_url', array( __CLASS__, 'purge_feed_cache' ), 10, 0 );
 	}
 
 	/**
@@ -212,6 +217,16 @@ class Settings {
 				'sanitize_callback' => array( __CLASS__, 'sanitize_feed_limit' ),
 			)
 		);
+
+		register_setting(
+			'options',
+			'podcasting_redirect_url',
+			array(
+				'type'              => 'string',
+				'default'           => '',
+				'sanitize_callback' => array( __CLASS__, 'sanitize_redirect_url' ),
+			)
+		);
 	}
 
 	/**
@@ -227,23 +242,24 @@ class Settings {
 		$show_states = (array) get_option( 'podcasting_show_states', array() );
 
 		return array(
-			'podcasting_category_id' => (int) get_option( 'podcasting_category_id', 0 ),
-			'podcasting_title'       => (string) get_option( 'podcasting_title', '' ),
-			'podcasting_talent_name' => (string) get_option( 'podcasting_talent_name', '' ),
-			'podcasting_summary'     => (string) get_option( 'podcasting_summary', '' ),
-			'podcasting_copyright'   => (string) get_option( 'podcasting_copyright', '' ),
-			'podcasting_explicit'    => self::sanitize_explicit( get_option( 'podcasting_explicit', false ) ),
-			'podcasting_show_type'   => self::show_type(),
-			'podcasting_image'       => self::raw_show_image_url(),
-			'podcasting_image_id'    => (int) get_option( 'podcasting_image_id', 0 ),
-			'podcasting_category_1'  => (string) get_option( 'podcasting_category_1', '' ),
-			'podcasting_category_2'  => (string) get_option( 'podcasting_category_2', '' ),
-			'podcasting_category_3'  => (string) get_option( 'podcasting_category_3', '' ),
-			'podcasting_email'       => (string) get_option( 'podcasting_email', '' ),
-			'podcasting_show_urls'   => array_merge( $empty_map, array_intersect_key( $show_urls, $empty_map ) ),
-			'podcasting_show_states' => array_merge( $empty_map, array_intersect_key( $show_states, $empty_map ) ),
-			'podcasting_feed_limit'  => self::feed_limit(),
-			'podcasting_feed_url'    => self::feed_url(),
+			'podcasting_category_id'  => (int) get_option( 'podcasting_category_id', 0 ),
+			'podcasting_title'        => (string) get_option( 'podcasting_title', '' ),
+			'podcasting_talent_name'  => (string) get_option( 'podcasting_talent_name', '' ),
+			'podcasting_summary'      => (string) get_option( 'podcasting_summary', '' ),
+			'podcasting_copyright'    => (string) get_option( 'podcasting_copyright', '' ),
+			'podcasting_explicit'     => self::sanitize_explicit( get_option( 'podcasting_explicit', false ) ),
+			'podcasting_show_type'    => self::show_type(),
+			'podcasting_image'        => self::raw_show_image_url(),
+			'podcasting_image_id'     => (int) get_option( 'podcasting_image_id', 0 ),
+			'podcasting_category_1'   => (string) get_option( 'podcasting_category_1', '' ),
+			'podcasting_category_2'   => (string) get_option( 'podcasting_category_2', '' ),
+			'podcasting_category_3'   => (string) get_option( 'podcasting_category_3', '' ),
+			'podcasting_email'        => (string) get_option( 'podcasting_email', '' ),
+			'podcasting_show_urls'    => array_merge( $empty_map, array_intersect_key( $show_urls, $empty_map ) ),
+			'podcasting_show_states'  => array_merge( $empty_map, array_intersect_key( $show_states, $empty_map ) ),
+			'podcasting_feed_limit'   => self::feed_limit(),
+			'podcasting_feed_url'     => self::feed_url(),
+			'podcasting_redirect_url' => self::redirect_url(),
 		);
 	}
 
@@ -261,6 +277,34 @@ class Settings {
 	}
 
 	/**
+	 * Resolve the configured podcast category ID. Prefers the numeric
+	 * `podcasting_category_id`, falling back to a slug lookup against the
+	 * legacy `podcasting_archive` option — older sites pre-date numeric
+	 * storage and only have the slug. Returns 0 when neither resolves.
+	 *
+	 * A numeric ID whose term was deleted means "not configured" — the slug
+	 * is not consulted in that case.
+	 *
+	 * @since $$next-version$$
+	 * @return int
+	 */
+	public static function resolve_category_id(): int {
+		$category_id = (int) get_option( 'podcasting_category_id', 0 );
+		if ( $category_id > 0 ) {
+			$category = get_category( $category_id );
+			return ( $category && ! is_wp_error( $category ) && isset( $category->term_id ) ) ? (int) $category->term_id : 0;
+		}
+
+		$slug = (string) get_option( 'podcasting_archive', '' );
+		if ( '' === $slug ) {
+			return 0;
+		}
+
+		$term = get_term_by( 'slug', $slug, 'category' );
+		return ( $term && ! is_wp_error( $term ) && isset( $term->term_id ) ) ? (int) $term->term_id : 0;
+	}
+
+	/**
 	 * Canonical RSS feed URL for the configured podcast category. Derived
 	 * read-only field on the settings payload — not a stored option.
 	 *
@@ -270,10 +314,11 @@ class Settings {
 	 * category feed is actually served at — the SPA must not reconstruct it by
 	 * string-appending `feed/` to the archive link.
 	 *
+	 * @param int|null $category_id Optional category ID; defaults to {@see self::resolve_category_id()}.
 	 * @return string Feed URL, or '' when no valid category is configured.
 	 */
-	public static function feed_url(): string {
-		$category_id = (int) get_option( 'podcasting_category_id', 0 );
+	public static function feed_url( ?int $category_id = null ): string {
+		$category_id = null === $category_id ? self::resolve_category_id() : $category_id;
 		if ( $category_id <= 0 ) {
 			return '';
 		}
@@ -290,6 +335,79 @@ class Settings {
 	}
 
 	/**
+	 * Podcast feed URLs (canonical and common WordPress feed variants) to purge
+	 * from page and edge caches when the feed redirect changes.
+	 *
+	 * @since $$next-version$$
+	 * @param int|null $category_id Optional category ID; defaults to {@see self::resolve_category_id()}.
+	 * @return string[]
+	 */
+	public static function feed_cache_urls( ?int $category_id = null ): array {
+		$resolved_id = null === $category_id ? self::resolve_category_id() : $category_id;
+		$feed_url    = self::feed_url( $resolved_id );
+		if ( '' === $feed_url ) {
+			return array();
+		}
+
+		$urls = array( $feed_url );
+		$path = (string) wp_parse_url( $feed_url, PHP_URL_PATH );
+		if ( 1 === preg_match( '#/feed/?$#', $path ) ) {
+			$no_slash = untrailingslashit( $feed_url );
+			$urls[]   = $no_slash;
+			foreach ( array( 'rss2', 'atom', 'rss', 'rdf' ) as $format ) {
+				$urls[] = $no_slash . '/' . $format . '/';
+				$urls[] = $no_slash . '/' . $format;
+			}
+		} else {
+			foreach ( array( 'atom', 'rss', 'rdf' ) as $format ) {
+				$variant = get_term_feed_link( $resolved_id, 'category', $format );
+				if ( is_string( $variant ) && '' !== $variant ) {
+					$urls[] = html_entity_decode( $variant, ENT_QUOTES );
+				}
+			}
+		}
+
+		return array_values( array_unique( $urls ) );
+	}
+
+	/**
+	 * Purge cached podcast feed responses from Batcache and the host edge cache.
+	 *
+	 * @since $$next-version$$
+	 * @param int|null $category_id Optional category ID; defaults to {@see self::resolve_category_id()}.
+	 * @return string[] Purged URLs.
+	 */
+	public static function purge_feed_cache( ?int $category_id = null ): array {
+		$urls = self::feed_cache_urls( $category_id );
+		if ( empty( $urls ) ) {
+			return array();
+		}
+
+		$clear_url = function_exists( 'batcache_clear_url' ) ? 'batcache_clear_url' : null;
+		if ( ! $clear_url && function_exists( 'pcm_flush_batcache_url' ) ) {
+			$clear_url = 'pcm_flush_batcache_url';
+		}
+		if ( $clear_url ) {
+			foreach ( $urls as $cached_url ) {
+				// @phan-suppress-next-line PhanUndeclaredFunctionInCallable -- Optional Batcache/Pressable cache API, guarded by function_exists() above.
+				$clear_url( $cached_url );
+			}
+		}
+
+		/**
+		 * Purge specific URLs from the host's edge cache when the podcast feed redirect changes.
+		 *
+		 * Handled by the WP Cloud / Atomic edge-cache mu-plugin; a no-op where not hooked.
+		 *
+		 * @since $$next-version$$
+		 * @param string[] $urls Podcast feed URLs to purge.
+		 */
+		do_action( 'edge_cache_purge_uris', $urls );
+
+		return $urls;
+	}
+
+	/**
 	 * Per-key type map for the endpoint's update args. Type coercion only — the
 	 * registered `sanitize_callback`s do the real validation on write, so a single
 	 * bad field can't 400 the whole partial patch.
@@ -298,22 +416,23 @@ class Settings {
 	 */
 	public static function rest_schema_properties(): array {
 		return array(
-			'podcasting_category_id' => array( 'type' => 'integer' ),
-			'podcasting_title'       => array( 'type' => 'string' ),
-			'podcasting_talent_name' => array( 'type' => 'string' ),
-			'podcasting_summary'     => array( 'type' => 'string' ),
-			'podcasting_copyright'   => array( 'type' => 'string' ),
-			'podcasting_explicit'    => array( 'type' => array( 'boolean', 'string' ) ),
-			'podcasting_show_type'   => array( 'type' => 'string' ),
-			'podcasting_image'       => array( 'type' => 'string' ),
-			'podcasting_image_id'    => array( 'type' => 'integer' ),
-			'podcasting_category_1'  => array( 'type' => 'string' ),
-			'podcasting_category_2'  => array( 'type' => 'string' ),
-			'podcasting_category_3'  => array( 'type' => 'string' ),
-			'podcasting_email'       => array( 'type' => 'string' ),
-			'podcasting_show_urls'   => array( 'type' => 'object' ),
-			'podcasting_show_states' => array( 'type' => 'object' ),
-			'podcasting_feed_limit'  => array( 'type' => 'integer' ),
+			'podcasting_category_id'  => array( 'type' => 'integer' ),
+			'podcasting_title'        => array( 'type' => 'string' ),
+			'podcasting_talent_name'  => array( 'type' => 'string' ),
+			'podcasting_summary'      => array( 'type' => 'string' ),
+			'podcasting_copyright'    => array( 'type' => 'string' ),
+			'podcasting_explicit'     => array( 'type' => array( 'boolean', 'string' ) ),
+			'podcasting_show_type'    => array( 'type' => 'string' ),
+			'podcasting_image'        => array( 'type' => 'string' ),
+			'podcasting_image_id'     => array( 'type' => 'integer' ),
+			'podcasting_category_1'   => array( 'type' => 'string' ),
+			'podcasting_category_2'   => array( 'type' => 'string' ),
+			'podcasting_category_3'   => array( 'type' => 'string' ),
+			'podcasting_email'        => array( 'type' => 'string' ),
+			'podcasting_show_urls'    => array( 'type' => 'object' ),
+			'podcasting_show_states'  => array( 'type' => 'object' ),
+			'podcasting_feed_limit'   => array( 'type' => 'integer' ),
+			'podcasting_redirect_url' => array( 'type' => 'string' ),
 		);
 	}
 
@@ -368,6 +487,197 @@ class Settings {
 	 */
 	public static function show_type(): string {
 		return self::sanitize_show_type( get_option( 'podcasting_show_type', 'episodic' ) );
+	}
+
+	/**
+	 * Validate a feed redirect URL without DNS lookups (HTTP/HTTPS, <= REDIRECT_URL_MAX_LENGTH,
+	 * dot-separated host, no credentials, and not pointing at this site's own podcast feed).
+	 *
+	 * @since $$next-version$$
+	 * @param mixed $value Candidate URL.
+	 * @return string Sanitized URL, or `''` if invalid.
+	 */
+	public static function validate_redirect_url( $value ): string {
+		$trimmed = is_string( $value ) ? trim( $value ) : '';
+		$scheme  = '' !== $trimmed && strlen( $trimmed ) <= self::REDIRECT_URL_MAX_LENGTH ? wp_parse_url( $trimmed, PHP_URL_SCHEME ) : '';
+		if ( ! is_string( $scheme ) || ! in_array( strtolower( $scheme ), array( 'http', 'https' ), true ) ) {
+			return '';
+		}
+		$cleaned = esc_url_raw( $trimmed, array( 'http', 'https' ) );
+		$parsed  = '' !== $cleaned && false !== filter_var( $cleaned, FILTER_VALIDATE_URL ) ? wp_parse_url( $cleaned ) : false;
+		if ( ! is_array( $parsed ) || empty( $parsed['host'] ) || isset( $parsed['user'] ) || isset( $parsed['pass'] ) ) {
+			return '';
+		}
+		$host = rtrim( strtolower( (string) $parsed['host'] ), '.' );
+		if ( '' === $host || false === strpos( $host, '.' ) || 0 === strpos( $host, '.' ) || false !== strpos( $host, '..' ) || false !== strpbrk( $host, ':#?[]' ) ) {
+			return '';
+		}
+		$current_feed = self::feed_url();
+		return '' !== $current_feed && self::points_to_current_feed( $cleaned, $current_feed ) ? '' : $cleaned;
+	}
+
+	/**
+	 * Normalized hostnames belonging to this site (used to block redirect loops
+	 * through primary or alias domains).
+	 *
+	 * @since $$next-version$$
+	 * @param string $current_feed Optional canonical podcast feed URL.
+	 * @return string[]
+	 */
+	public static function site_hosts( string $current_feed = '' ): array {
+		$hosts = array();
+		foreach ( array( $current_feed, home_url(), site_url() ) as $url ) {
+			$host = '' !== $url ? wp_parse_url( $url, PHP_URL_HOST ) : '';
+			if ( is_string( $host ) && '' !== $host ) {
+				$hosts[] = $host;
+			}
+		}
+		$site = is_multisite() ? get_site() : null;
+		if ( $site instanceof \WP_Site && '' !== $site->domain ) {
+			$hosts[] = $site->domain;
+		}
+
+		/**
+		 * Filters the hostnames treated as belonging to this site when checking
+		 * whether a podcast feed redirect URL would loop back to the same site.
+		 *
+		 * Hosts are normalized (`www.` stripped, lowercased, trailing dots removed)
+		 * after filtering. Hosting platforms with mapped domains or aliases (such as
+		 * WordPress.com) can append those hostnames here.
+		 *
+		 * @since $$next-version$$
+		 * @param string[] $hosts        Hostnames belonging to the site.
+		 * @param string   $current_feed Canonical podcast feed URL.
+		 */
+		$filtered = (array) apply_filters( 'jetpack_podcast_redirect_site_hosts', $hosts, $current_feed );
+
+		$normalized = array();
+		foreach ( $filtered as $host ) {
+			$clean = is_string( $host ) ? self::normalize_host( $host ) : '';
+			if ( '' !== $clean ) {
+				$normalized[] = $clean;
+			}
+		}
+
+		return array_values( array_unique( $normalized ) );
+	}
+
+	/**
+	 * Whether `$url` points back to `$current_feed` (including `www.`, alias hosts, and WordPress canonical feed variants).
+	 *
+	 * @param string $url          Candidate redirect URL.
+	 * @param string $current_feed Canonical podcast feed URL.
+	 * @return bool
+	 */
+	private static function points_to_current_feed( string $url, string $current_feed ): bool {
+		$candidate = self::normalize_url_for_comparison( $url );
+		$current   = self::normalize_url_for_comparison( $current_feed );
+		if ( null === $candidate || null === $current || $candidate['port'] !== $current['port'] ) {
+			return false;
+		}
+		if ( ! in_array( $candidate['host'], self::site_hosts( $current_feed ), true ) ) {
+			return false;
+		}
+		if ( $candidate['path'] === $current['path'] && $candidate['query'] === $current['query'] ) {
+			return true;
+		}
+		$feed_param = $candidate['query']['feed'] ?? null;
+		$t_path     = strtolower( rawurldecode( $candidate['path'] ) );
+		$has_feed   = ( is_scalar( $feed_param ) && '' !== (string) $feed_param ) || 1 === preg_match( '#/(?:feed|rdf|rss|rss2|atom)$#', $t_path );
+		if ( '' !== $current['path'] ) {
+			$c_path  = strtolower( rawurldecode( $current['path'] ) );
+			$archive = '/feed' === substr( $c_path, -5 ) ? substr( $c_path, 0, -5 ) : '';
+			if ( $t_path === $c_path || ( '' !== $archive && $has_feed && $t_path === $archive ) || 0 === strpos( $t_path, ( '' !== $archive ? $archive : $c_path ) . '/' ) ) {
+				return true;
+			}
+		}
+		$category_id = self::resolve_category_id();
+		if ( $category_id <= 0 || ! $has_feed ) {
+			return false;
+		}
+		$cat_name = $candidate['query']['category_name'] ?? null;
+		$term     = is_scalar( $cat_name ) ? get_category( $category_id ) : null;
+		return ( isset( $candidate['query']['cat'] ) && is_scalar( $candidate['query']['cat'] ) && (int) $candidate['query']['cat'] === $category_id ) ||
+			( $term instanceof \WP_Term && sanitize_title( wp_basename( (string) $cat_name ) ) === strtolower( $term->slug ) );
+	}
+
+	/**
+	 * Sanitize `podcasting_redirect_url` on write (empty clears; invalid preserves existing).
+	 *
+	 * @since $$next-version$$
+	 * @param mixed $value Raw input.
+	 * @return string
+	 */
+	public static function sanitize_redirect_url( $value ): string {
+		if ( is_string( $value ) && '' === trim( $value ) ) {
+			return '';
+		}
+		$validated = self::validate_redirect_url( $value );
+		return '' !== $validated ? $validated : self::redirect_url();
+	}
+
+	/**
+	 * Stored feed redirect URL, validated on read (Sync writes skip sanitizers).
+	 *
+	 * @since $$next-version$$
+	 * @return string
+	 */
+	public static function redirect_url(): string {
+		return self::validate_redirect_url( get_option( 'podcasting_redirect_url', '' ) );
+	}
+
+	/**
+	 * Whether two URLs match after normalizing scheme, `www.`, default ports, trailing slashes, and `redirect`.
+	 *
+	 * @since $$next-version$$
+	 * @param string $url_a First URL.
+	 * @param string $url_b Second URL.
+	 * @return bool
+	 */
+	public static function urls_match( string $url_a, string $url_b ): bool {
+		$norm_a = self::normalize_url_for_comparison( $url_a );
+		return null !== $norm_a && $norm_a === self::normalize_url_for_comparison( $url_b );
+	}
+
+	/**
+	 * Normalize a URL into a comparable tuple (omitting scheme and `www.` to catch canonical loops).
+	 *
+	 * @param string $url URL to normalize.
+	 * @return array{host: string, port: int|null, path: string, query: array<string, mixed>}|null
+	 */
+	private static function normalize_url_for_comparison( string $url ): ?array {
+		$parsed = wp_parse_url( $url );
+		if ( ! is_array( $parsed ) || empty( $parsed['host'] ) ) {
+			return null;
+		}
+		$port  = isset( $parsed['port'] ) ? (int) $parsed['port'] : null;
+		$query = array();
+		if ( ! empty( $parsed['query'] ) ) {
+			wp_parse_str( (string) $parsed['query'], $query );
+			unset( $query['redirect'] );
+			ksort( $query );
+		}
+		return array(
+			'host'  => self::normalize_host( (string) $parsed['host'] ),
+			'port'  => ( 80 === $port || 443 === $port ) ? null : $port,
+			'path'  => untrailingslashit( (string) ( $parsed['path'] ?? '' ) ),
+			'query' => $query,
+		);
+	}
+
+	/**
+	 * Normalize a hostname (or full URL) to lowercase with `www.` and trailing dots removed.
+	 *
+	 * @param string $host Hostname or URL.
+	 * @return string
+	 */
+	private static function normalize_host( string $host ): string {
+		$host = trim( $host );
+		if ( false !== strpos( $host, '://' ) ) {
+			$parsed = wp_parse_url( $host, PHP_URL_HOST );
+			$host   = is_string( $parsed ) ? $parsed : '';
+		}
+		return (string) preg_replace( '/^www\./', '', rtrim( strtolower( $host ), '.' ) );
 	}
 
 	/**
