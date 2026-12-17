@@ -10,6 +10,9 @@
 namespace Automattic\Jetpack\Extensions\CookieConsent;
 
 use Automattic\Jetpack\Blocks;
+use Automattic\Jetpack\Status\Host;
+use Automattic\Jetpack\Tracking;
+use Jetpack;
 use Jetpack_Gutenberg;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -176,8 +179,44 @@ function sync_saved_banner( $post_id = 0, $post = null ) {
 	$saved = get_option( 'cookie_consent_template' );
 	if ( ! $block && $saved ) {
 		delete_option( 'cookie_consent_template' );
+		record_sync_event( 'deleted', $post );
 	} elseif ( $block && ! $saved ) {
 		update_option( 'cookie_consent_template', serialize_block( $block ) );
+		record_sync_event( 'restored', $post );
+	}
+}
+
+/**
+ * Record which change deleted or restored the saved banner, on WordPress.com and Atomic only.
+ *
+ * @since $$next-version$$
+ *
+ * @param string                  $action 'deleted' or 'restored'.
+ * @param \WP_Post|\WP_Theme|null $post   Post saved or deleted, or the old theme on a theme switch.
+ */
+function record_sync_event( $action, $post ) {
+	if ( defined( 'WP_CLI' ) && WP_CLI ) {
+		$via = 'cli';
+	} elseif ( wp_is_serving_rest_request() ) {
+		$via = 'rest';
+	} elseif ( wp_doing_cron() ) {
+		$via = 'cron';
+	} else {
+		$via = is_admin() ? 'admin' : 'other';
+	}
+	$props = array(
+		'action'    => $action,
+		'trigger'   => current_action(),
+		'post_type' => $post instanceof \WP_Post ? $post->post_type : '',
+		'via'       => $via,
+	);
+
+	// Tracking::record_user_event() adds the jetpack_ prefix itself; tracks_record_event() does not.
+	if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
+		require_lib( 'tracks/client' );
+		tracks_record_event( wp_get_current_user(), 'jetpack_cookie_consent_template_synced', $props );
+	} elseif ( ( new Host() )->is_woa_site() && Jetpack::is_connection_ready() ) {
+		( new Tracking() )->record_user_event( 'cookie_consent_template_synced', $props );
 	}
 }
 add_action( 'save_post', __NAMESPACE__ . '\sync_saved_banner', 10, 2 );
