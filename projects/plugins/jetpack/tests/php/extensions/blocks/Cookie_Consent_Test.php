@@ -27,6 +27,7 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		wp_styles()->done = array_diff( wp_styles()->done, array( self::HANDLE ) );
 		unset( $_COOKIE[ CookieConsent\COOKIE_NAME ] );
 		wp_cache_delete( 'rendered', CookieConsent\CACHE_GROUP );
+		wp_cache_delete( 'rendered_in_content', CookieConsent\CACHE_GROUP );
 		remove_theme_support( 'block-template-parts' );
 		if ( WP_Block_Type_Registry::get_instance()->is_registered( 'jetpack/cookie-consent' ) ) {
 			unregister_block_type( 'jetpack/cookie-consent' );
@@ -107,12 +108,14 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	/**
 	 * Render a page's blocks, then its footer.
 	 *
-	 * @param string $content Page content.
+	 * @param string $content    Page content.
+	 * @param bool   $in_content Whether to render it as post content.
 	 * @return string The footer output.
 	 */
-	private function render_page( $content ) {
+	private function render_page( $content, $in_content = false ) {
 		wp_cache_delete( 'rendered', CookieConsent\CACHE_GROUP );
-		do_blocks( $content );
+		wp_cache_delete( 'rendered_in_content', CookieConsent\CACHE_GROUP );
+		$in_content ? apply_filters( 'the_content', $content ) : do_blocks( $content );
 		ob_start();
 		CookieConsent\render_cookie_consent_template();
 		return ob_get_clean();
@@ -172,11 +175,7 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		self::create_template( 'wp_template', 'index', '<!-- wp:template-part {"slug":"footer"} /-->' );
 		$this->assertStringContainsString( '<p>Part</p>', $this->render_page( '' ) );
 
-		wp_cache_delete( 'rendered', CookieConsent\CACHE_GROUP );
-		apply_filters( 'the_content', self::banner( 'Post' ) );
-		ob_start();
-		CookieConsent\render_cookie_consent_template();
-		$this->assertStringContainsString( '<p>Part</p>', ob_get_clean(), 'Post content does not replace the site banner.' );
+		$this->assertStringContainsString( '<p>Part</p>', $this->render_page( self::banner( 'Post' ), true ), 'Post content does not replace the site banner.' );
 
 		$output = $this->render_page( self::banner( 'Page' ) . self::banner( 'Page' ) );
 		$this->assertSame( 1, substr_count( $output, 'role="dialog"' ) );
@@ -184,6 +183,7 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 
 		wp_delete_post( $part, true );
 		$this->assertSame( '', $this->render_page( '' ) );
+		$this->assertStringContainsString( '<p>Post</p>', $this->render_page( self::banner( 'Post' ), true ) );
 	}
 
 	/**

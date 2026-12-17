@@ -20,8 +20,7 @@ const COOKIE_NAME = 'eucookielaw';
 const BLOCK_NAME  = 'jetpack/cookie-consent';
 const CACHE_GROUP = 'jetpack_cookie_consent';
 
-// Persistent: the template lookup is cached across requests.
-const PARTS_CACHE_GROUP = 'jetpack_cookie_consent_parts';
+const LOOKUP_TRANSIENT = 'jetpack_cookie_consent_lookup';
 
 wp_cache_add_non_persistent_groups( CACHE_GROUP );
 
@@ -144,6 +143,9 @@ function render_cookie_consent_template() {
 		$parsed = find_block_in_templates();
 	}
 	if ( ! $parsed ) {
+		$parsed = wp_cache_get( 'rendered_in_content', CACHE_GROUP );
+	}
+	if ( ! $parsed ) {
 		return;
 	}
 
@@ -161,7 +163,7 @@ add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
 /**
  * Remember the first Cookie Consent block the page renders, before core's block supports change it.
  *
- * Blocks in post content are skipped: the banner belongs to the site, and the inserter keeps the block in the Site Editor.
+ * A block in post content is kept apart, so it shows only when no template supplies the site's banner.
  *
  * @since $$next-version$$
  *
@@ -170,13 +172,13 @@ add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
  * @return string|null
  */
 function remember_rendered_block( $pre_render, $parsed_block ) {
+	$key = doing_filter( 'the_content' ) ? 'rendered_in_content' : 'rendered';
 	if (
 		BLOCK_NAME === $parsed_block['blockName']
 		&& empty( $parsed_block['attrs']['render_from_template'] )
-		&& ! doing_filter( 'the_content' )
-		&& false === wp_cache_get( 'rendered', CACHE_GROUP )
+		&& false === wp_cache_get( $key, CACHE_GROUP )
 	) {
-		wp_cache_set( 'rendered', $parsed_block, CACHE_GROUP );
+		wp_cache_set( $key, $parsed_block, CACHE_GROUP );
 	}
 	return $pre_render;
 }
@@ -200,9 +202,17 @@ function find_block_in_templates() {
 	$theme  = wp_get_theme();
 	$parent = $theme->parent();
 	$key    = implode( ':', array( get_stylesheet(), $theme->get( 'Version' ), get_template(), $parent ? $parent->get( 'Version' ) : '' ) );
-	// Any post write, templates and parts included, changes last_changed.
-	$salt  = wp_cache_get_last_changed( 'posts' );
-	$found = wp_cache_get_salted( $key, PARTS_CACHE_GROUP, $salt );
+	// Saving, resetting or trashing a template or part changes this, so it also holds without an object cache.
+	global $wpdb;
+	$salt   = implode(
+		':',
+		(array) $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A cache key, read once per footer.
+			"SELECT COUNT(*), MAX(post_modified_gmt) FROM $wpdb->posts WHERE post_type IN ( 'wp_template', 'wp_template_part' ) AND post_status = 'publish'",
+			ARRAY_N
+		)
+	);
+	$cached = get_transient( LOOKUP_TRANSIENT );
+	$found  = is_array( $cached ) && $cached['key'] === $key && $cached['salt'] === $salt ? $cached['found'] : false;
 	if ( false === $found ) {
 		$parts = array();
 		foreach ( get_block_templates( array(), 'wp_template_part' ) as $part ) {
@@ -215,7 +225,7 @@ function find_block_in_templates() {
 				break;
 			}
 		}
-		wp_cache_set_salted( $key, $found, PARTS_CACHE_GROUP, $salt, HOUR_IN_SECONDS );
+		set_transient( LOOKUP_TRANSIENT, compact( 'key', 'salt', 'found' ), HOUR_IN_SECONDS );
 	}
 
 	return $found ? $found : null;
@@ -237,7 +247,9 @@ function find_block( $blocks, &$parts ) {
 		}
 		$inner = $block['innerBlocks'];
 		$slug  = $block['attrs']['slug'] ?? '';
-		if ( 'core/template-part' === $block['blockName'] && is_string( $slug ) && isset( $parts[ $slug ] ) ) {
+		// Core renders a part only for the active theme.
+		$theme = $block['attrs']['theme'] ?? get_stylesheet();
+		if ( 'core/template-part' === $block['blockName'] && is_string( $slug ) && isset( $parts[ $slug ] ) && get_stylesheet() === $theme ) {
 			$inner = parse_blocks( $parts[ $slug ] );
 			unset( $parts[ $slug ] );
 		}
