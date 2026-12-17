@@ -94,9 +94,7 @@ export function PostPreview( { connection, previewData }: PostPreviewProps ) {
 						address: user.externalName,
 						displayName: user.displayName,
 					} }
-					customText={ decodeEntities(
-						message || getCombinedText( title, excerpt )
-					) }
+					customText={ decodeEntities( message || getCombinedText( title, excerpt ) ) }
 					customImage={ customImage }
 				/>
 			);
