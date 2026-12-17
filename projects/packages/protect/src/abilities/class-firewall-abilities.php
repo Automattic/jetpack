@@ -93,20 +93,16 @@ class Firewall_Abilities extends Registrar {
 	 * @return string
 	 */
 	public static function get_category_slug(): string {
-		return 'jetpack-protect';
+		return Protect_Abilities::get_category_slug();
 	}
 
 	/**
-	 * Returns the category definition passed to wp_register_ability_category().
+	 * Returns the category definition, shared with Protect_Abilities.
 	 *
 	 * @return array
 	 */
 	public static function get_category_definition(): array {
-		return array(
-			// "Jetpack Protect" is a product name and should not be translated.
-			'label'       => 'Jetpack Protect',
-			'description' => 'Abilities for checking and changing the site\'s security with Jetpack Protect, such as its firewall.',
-		);
+		return Protect_Abilities::get_category_definition();
 	}
 
 	/**

@@ -91,7 +91,7 @@ class Protect_Abilities extends Registrar {
 		return array(
 			// "Jetpack Protect" is a product name and should not be translated.
 			'label'       => 'Jetpack Protect',
-			'description' => 'Abilities for checking the site\'s security scan results and acting on the threats it found.',
+			'description' => 'Abilities for checking the site\'s security scan results, acting on the threats it found, and checking and changing its firewall settings.',
 		);
 	}
 
