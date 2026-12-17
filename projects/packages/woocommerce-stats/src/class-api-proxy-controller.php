@@ -256,13 +256,11 @@ class Api_Proxy_Controller {
 		}
 
 		if ( ! ( new Manager() )->is_connected() ) {
-			return new WP_Error(
+			return Report_Refusal::create_error(
+				Report_Refusal::CONNECTION,
 				'no_connection',
 				__( 'This site is not connected to WordPress.com.', 'jetpack-woocommerce-stats-pkg' ),
-				array(
-					'status'  => 403,
-					'refusal' => Report_Refusal::CONNECTION,
-				)
+				403
 			);
 		}
 

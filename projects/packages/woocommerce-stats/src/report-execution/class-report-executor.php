@@ -160,14 +160,12 @@ class Report_Executor {
 	 * @return WP_Error
 	 */
 	private static function unsupported_provider( $name ) {
-		return new WP_Error(
+		return Report_Refusal::create_error(
+			Report_Refusal::SOURCE,
 			'unsupported_provider',
 			/* translators: %s: provider name, such as wpcom or local. */
 			sprintf( __( 'This report cannot be served by the %s provider.', 'jetpack-woocommerce-stats-pkg' ), $name ),
-			array(
-				'status'  => 422,
-				'refusal' => Report_Refusal::SOURCE,
-			)
+			422
 		);
 	}
 
@@ -220,27 +218,23 @@ class Report_Executor {
 
 		$unsupported = self::uncovered( array_keys( $request->params ), $capability['params'] );
 		if ( $unsupported ) {
-			return new WP_Error(
+			return Report_Refusal::create_error(
+				Report_Refusal::SOURCE,
 				'unsupported_parameter',
 				/* translators: %s: comma-separated query param names. */
 				sprintf( __( 'This provider cannot apply: %s.', 'jetpack-woocommerce-stats-pkg' ), implode( ', ', $unsupported ) ),
-				array(
-					'status'  => 422,
-					'refusal' => Report_Refusal::SOURCE,
-				)
+				422
 			);
 		}
 
 		$unsupported = self::uncovered( $request->get_requested_fields(), $capability['fields'] );
 		if ( $unsupported ) {
-			return new WP_Error(
+			return Report_Refusal::create_error(
+				Report_Refusal::SOURCE,
 				'unsupported_fields',
 				/* translators: %s: comma-separated field names. */
 				sprintf( __( 'This provider cannot produce: %s.', 'jetpack-woocommerce-stats-pkg' ), implode( ', ', $unsupported ) ),
-				array(
-					'status'  => 422,
-					'refusal' => Report_Refusal::SOURCE,
-				)
+				422
 			);
 		}
 

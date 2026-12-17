@@ -8,7 +8,6 @@
 namespace Automattic\Jetpack\WooCommerceStats\Report_Execution;
 
 use Automattic\Jetpack\Connection\Manager;
-use WP_Error;
 
 /**
  * The `wpcom` provider: every WordPress.com handler needs the Jetpack connection.
@@ -25,13 +24,11 @@ class Wpcom_Report_Provider implements Report_Provider {
 			return true;
 		}
 
-		return new WP_Error(
+		return Report_Refusal::create_error(
+			Report_Refusal::CONNECTION,
 			'needs_connection',
 			__( 'Connect this site to WordPress.com to see this report.', 'jetpack-woocommerce-stats-pkg' ),
-			array(
-				'status'  => 503,
-				'refusal' => Report_Refusal::CONNECTION,
-			)
+			503
 		);
 	}
 }
