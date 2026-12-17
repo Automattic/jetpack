@@ -355,7 +355,9 @@ class Initializer {
 			) {
 				\Jetpack_Modules_Overrides::instance()->clear_cache();
 			}
+			// Older Jetpack versions read a single Monitor setting for the whole site.
 			add_filter( 'default_option_monitor_receive_notifications', '__return_false' );
+			add_filter( 'default_option_monitor_receive_notifications' . get_current_user_id(), '__return_false' );
 			add_filter( 'default_option_post_by_email_address' . get_current_user_id(), '__return_false' );
 		}
 		return $response;
@@ -373,6 +375,7 @@ class Initializer {
 	public static function restore_module_options( $response, $handler, $request ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- WordPress REST filter signature.
 		if ( '/jetpack/v4/module/all' === $request->get_route() ) {
 			remove_filter( 'default_option_monitor_receive_notifications', '__return_false' );
+			remove_filter( 'default_option_monitor_receive_notifications' . get_current_user_id(), '__return_false' );
 			remove_filter( 'default_option_post_by_email_address' . get_current_user_id(), '__return_false' );
 		}
 		return $response;
