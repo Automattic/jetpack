@@ -15,7 +15,7 @@ declare global {
 
 /**
  * The AI Editor page under Appearance, for Free sites in the experiment: the WordPress Agent's video
- * section, as the Site Setup dialog shows it, with the page's own heading and upgrade link.
+ * section, with the page's own heading and upgrade link.
  *
  * @return The page.
  */

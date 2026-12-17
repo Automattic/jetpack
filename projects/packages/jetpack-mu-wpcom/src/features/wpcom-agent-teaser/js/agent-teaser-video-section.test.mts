@@ -7,10 +7,7 @@ const read = ( path: string ) => readFileSync( new URL( path, import.meta.url ),
 test( 'every host names the container the section queries', () => {
 	const [ , name ] =
 		read( './agent-teaser-video-section.scss' ).match( /@container ([\w-]+) / ) ?? [];
-	for ( const host of [
-		'../../ai-launchpad/js/agent-teaser/style.scss',
-		'../../../../routes/wpcom-agent-teaser-ai-editor/style.scss',
-	] ) {
+	for ( const host of [ '../../../../routes/wpcom-agent-teaser-ai-editor/style.scss' ] ) {
 		assert.ok( read( host ).includes( `container: ${ name } / inline-size;` ), host );
 	}
 } );

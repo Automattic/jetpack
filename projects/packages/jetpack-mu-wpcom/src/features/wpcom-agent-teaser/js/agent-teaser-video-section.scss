@@ -86,31 +86,12 @@
 		align-items: flex-start;
 	}
 
-	&__video {
-		position: relative;
-		overflow: hidden;
-		aspect-ratio: 9 / 5;
-		border-radius: var(--wpds-border-radius-lg);
-		background: var(--wpds-color-background-surface-neutral-weak);
+	.wpcom-agent-teaser-video {
 		box-shadow: 0 0 6px rgba(0, 0, 0, 0.25);
-
-		video {
-			display: block;
-			inline-size: 100%;
-			block-size: 100%;
-			object-fit: cover;
-		}
-	}
-
-	&__playback {
-		position: absolute;
-		inset-block-end: var(--wpds-dimension-padding-md);
-		inset-inline-end: var(--wpds-dimension-padding-md);
 	}
 
 	// The design's 600, 768 and 904px breakpoints, as widths of the host's
-	// container (the dialog's popup is 50px under the viewport). The host names
-	// it because a scrollbar in the dialog makes the section narrower than that.
+	// container.
 	@container wpcom-agent-teaser-video-section (min-width: 550px) {
 		padding-inline: 48px;
 	}
