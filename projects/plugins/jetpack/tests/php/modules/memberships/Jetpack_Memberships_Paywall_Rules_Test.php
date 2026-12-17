@@ -556,6 +556,21 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		$this->assertSame( $events + 1, did_action( 'jetpack_paywall_access_changed' ) );
 	}
 
+	public function test_term_change_uses_rules_enabled_by_another_request() {
+		$plans  = $this->set_mixed_currency_rules();
+		$filter = 'pre_option_' . Jetpack_Memberships_Paywall_Rules::OPTION;
+		// Expose the new rules without firing this request's option hooks.
+		add_filter( $filter, '__return_empty_array' );
+		$post_id = $this->create_post( array( 'local' ) );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+		remove_filter( $filter, '__return_empty_array' );
+
+		$purges = did_action( 'edge_cache_purge_domain' );
+		wp_add_object_terms( $post_id, $this->terms['news'], 'category' );
+		$this->assertSame( $purges + 1, did_action( 'edge_cache_purge_domain' ) );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $plans[0] );
+	}
+
 	public static function provide_term_changes() {
 		return array(
 			'category' => array( 'categories', 'category', 'news' ),
@@ -585,29 +600,35 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 				),
 			)
 		);
-		$post_id = $this->create_post( array( 'other' ) );
+		$post_id = $this->create_post();
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
 
 		$events = new MockAction();
 		add_action( 'jetpack_paywall_access_changed', array( $events, 'action' ), 10, 2 );
-		$unrelated = 'category' === $taxonomy ? self::factory()->category->create() : $this->terms['free'];
-		$purges    = did_action( 'edge_cache_purge_domain' );
+		$purges = did_action( 'edge_cache_purge_domain' );
+		if ( 'category' === $taxonomy ) {
+			wp_add_object_terms( $post_id, $this->terms['hot'], 'post_tag' );
+		} else {
+			wp_update_term( $this->terms['news'], 'category', array( 'name' => 'Renamed' ) );
+			wp_add_object_terms( $post_id, self::factory()->category->create(), 'category' );
+		}
+		$this->assertSame( $purges, did_action( 'edge_cache_purge_domain' ) );
+
+		$unrelated = $this->terms[ 'category' === $taxonomy ? 'other' : 'free' ];
 		wp_add_object_terms( $post_id, array( $unrelated ), $taxonomy );
 		wp_remove_object_terms( $post_id, array( $unrelated ), $taxonomy );
-		$this->assertSame( $purges, did_action( 'edge_cache_purge_domain' ) );
+		$this->assertSame( $purges + 2, did_action( 'edge_cache_purge_domain' ) );
 
 		$terms = array( $this->terms[ $name ] );
 		wp_set_object_terms( $post_id, $terms, $taxonomy );
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
 		wp_set_object_terms( $post_id, $terms, $taxonomy );
 		wp_add_object_terms( $post_id, $terms, $taxonomy );
+		$this->assertSame( $purges + 3, did_action( 'edge_cache_purge_domain' ) );
 		wp_remove_object_terms( $post_id, $terms, $taxonomy );
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
-		$this->assertSame( array_fill( 0, 2, array( get_current_blog_id(), $post_id ) ), $events->get_args() );
-
-		// The term row may already be gone when the relationship removal arrives.
-		do_action( 'deleted_term_relationships', $post_id, array( PHP_INT_MAX ), $taxonomy );
-		$this->assertSame( $purges + 3, did_action( 'edge_cache_purge_domain' ) );
+		$this->assertSame( array_fill( 0, 4, array( get_current_blog_id(), $post_id ) ), $events->get_args() );
+		$this->assertSame( $purges + 4, did_action( 'edge_cache_purge_domain' ) );
 	}
 
 	public static function provide_post_statuses() {
@@ -659,13 +680,15 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 				),
 			)
 		);
-		$post_id = $this->create_post( array( 'local' ) );
-		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
 		$purges = did_action( 'edge_cache_purge_domain' );
 		wp_update_term( $this->terms['news'], 'category', array( 'name' => 'Renamed' ) );
 		$unrelated = self::factory()->category->create();
 		wp_update_term( $this->terms['news'], 'category', array( 'parent' => $unrelated ) );
-		$this->assertSame( $purges, did_action( 'edge_cache_purge_domain' ) );
+		$this->assertSame( $purges + 3, did_action( 'edge_cache_purge_domain' ) );
+
+		$post_id = $this->create_post( array( 'local' ) );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
+		$purges = did_action( 'edge_cache_purge_domain' );
 		wp_update_term( $this->terms['news'], 'category', array( 'parent' => $this->terms['other'] ) );
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
 		wp_update_term( $this->terms['news'], 'category', array( 'parent' => 0 ) );
@@ -744,8 +767,10 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		$purges = did_action( 'edge_cache_purge_domain' );
 		$this->set_rules( array() );
 		$this->create_post( array( 'news' ) );
+		self::factory()->category->create();
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG );
-		$this->set_rules( array( array() ) );
+		$this->set_mixed_currency_rules();
+		wp_update_term( $this->terms['news'], 'category', array( 'name' => 'Renamed' ) );
 		$this->create_post( array( 'hot' ), array( Jetpack_Memberships::$post_access_set_by_hand_meta_name => true ) );
 		$this->assertSame( $purges, did_action( 'edge_cache_purge_domain' ) );
 	}

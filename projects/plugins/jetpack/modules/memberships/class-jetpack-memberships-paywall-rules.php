@@ -38,20 +38,6 @@ class Jetpack_Memberships_Paywall_Rules {
 	private static $prepared = array();
 
 	/**
-	 * Expanded term sets before plan lookups, keyed by blog ID.
-	 *
-	 * @var array
-	 */
-	private static $expanded = array();
-
-	/**
-	 * Category parents before an edit, by site and term.
-	 *
-	 * @var int[][]
-	 */
-	private static $parents = array();
-
-	/**
 	 * Register the feature flag and watch for changes to post access.
 	 */
 	public static function init() {
@@ -72,16 +58,15 @@ class Jetpack_Memberships_Paywall_Rules {
 		add_action(
 			'clean_taxonomy_cache',
 			static function ( $taxonomy ) {
-				if ( 'category' === $taxonomy && isset( self::$expanded[ get_current_blog_id() ] ) ) {
+				if ( 'category' === $taxonomy && self::has_rules( 'categories' ) ) {
 					self::flush();
+					self::purge();
 				}
 			}
 		);
-		add_action( 'edit_terms', array( __CLASS__, 'remember_parent' ), 10, 2 );
-		add_action( 'edited_category', array( __CLASS__, 'on_category_edit' ) );
 
-		add_action( 'added_term_relationship', static fn( $post_id, $tt_id, $taxonomy ) => self::post_changed( $post_id, $taxonomy, array( $tt_id ), true ), 10, 3 );
-		add_action( 'deleted_term_relationships', static fn( $post_id, $tt_ids, $taxonomy = null ) => self::post_changed( $post_id, $taxonomy, $tt_ids ), 10, 3 );
+		add_action( 'added_term_relationship', static fn( $post_id, $tt_id, $taxonomy ) => self::post_changed( $post_id, $taxonomy, true ), 10, 3 );
+		add_action( 'deleted_term_relationships', static fn( $post_id, $tt_ids, $taxonomy = null ) => self::post_changed( $post_id, $taxonomy ), 10, 3 );
 
 		foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) as $hook ) {
 			add_action( $hook, array( __CLASS__, 'on_access_meta_change' ), 10, 3 );
@@ -123,39 +108,6 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
-	 * Remember the previous parent so renames do not purge the site.
-	 *
-	 * @param int    $term_id  Term ID.
-	 * @param string $taxonomy Taxonomy slug.
-	 */
-	public static function remember_parent( $term_id, $taxonomy ) {
-		if ( 'category' === $taxonomy && self::is_enabled() && self::uses_terms( 'categories' ) ) {
-			self::$parents[ get_current_blog_id() ][ $term_id ] = get_term( $term_id, 'category' )->parent ?? -1;
-		}
-	}
-
-	/**
-	 * Purge inherited restrictions after WordPress rebuilds the hierarchy.
-	 *
-	 * @param int $term_id Edited category.
-	 */
-	public static function on_category_edit( $term_id ) {
-		$blog_id = get_current_blog_id();
-		if ( ! isset( self::$parents[ $blog_id ][ $term_id ] ) ) {
-			return;
-		}
-		$parent  = self::$parents[ $blog_id ][ $term_id ];
-		$current = get_term( $term_id, 'category' )->parent ?? null;
-		unset( self::$parents[ $blog_id ][ $term_id ] );
-		if ( $parent === $current ) {
-			return;
-		}
-		if ( -1 === $parent || null === $current || self::uses_terms( 'categories', array( $parent, $current ) ) ) {
-			self::purge();
-		}
-	}
-
-	/**
 	 * Handle changes to the override and its saved audience and tier.
 	 *
 	 * @param int|int[] $meta_id Meta ID or deleted IDs.
@@ -176,17 +128,17 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
-	 * Check include and exclude lists, including descendants.
+	 * Check the stored lists without expanding descendants or loading plans.
 	 *
-	 * @param string     $key Rule list name.
-	 * @param int[]|null $ids Term IDs, or null for any term in the list.
+	 * @param string|null $key Rule list name, or null for any rule.
 	 * @return bool
 	 */
-	private static function uses_terms( $key, $ids = null ) {
-		$changed = null === $ids ? null : array_flip( $ids );
-		foreach ( self::expanded() as $rule ) {
-			$set = $rule['sets'][ $key ] ?? array();
-			if ( $set && ( null === $changed || array_intersect_key( $changed, $set ) ) ) {
+	private static function has_rules( $key = null ) {
+		if ( ! self::is_enabled() ) {
+			return false;
+		}
+		foreach ( self::get() as $rule ) {
+			if ( null === $key || ! empty( $rule[ $key ]['terms'] ) ) {
 				return true;
 			}
 		}
@@ -198,12 +150,11 @@ class Jetpack_Memberships_Paywall_Rules {
 	 *
 	 * @param int         $post_id  Post ID or zero for all posts.
 	 * @param string|null $taxonomy Sync can omit the taxonomy on removal.
-	 * @param int[]       $tt_ids   Changed term taxonomy IDs.
 	 * @param bool        $added    Whether WordPress just inserted a relationship.
 	 */
-	private static function post_changed( $post_id, $taxonomy = null, $tt_ids = array(), $added = false ) {
-		$key = array_search( $taxonomy, self::LISTS, true );
-		if ( null !== $taxonomy && false === $key ) {
+	private static function post_changed( $post_id, $taxonomy = null, $added = false ) {
+		$key = null === $taxonomy ? null : array_search( $taxonomy, self::LISTS, true );
+		if ( false === $key ) {
 			return;
 		}
 
@@ -213,36 +164,19 @@ class Jetpack_Memberships_Paywall_Rules {
 			Jetpack_Memberships::clear_post_access_cache( $post_id );
 		}
 
-		if ( ! self::is_enabled() || ! self::expanded() ) {
-			return;
-		}
-		$check_terms = false !== $key && $tt_ids;
-		if ( $check_terms && ! self::uses_terms( $key ) ) {
+		// Another request may have changed the rules since this post was resolved.
+		unset( self::$prepared[ get_current_blog_id() ] );
+		if ( ! self::has_rules( $key ) ) {
 			return;
 		}
 		// A later term can fail before wp_set_object_terms() clears these caches.
-		if ( $check_terms && $added ) {
+		if ( $added ) {
 			wp_cache_delete( $post_id, $taxonomy . '_relationships' );
 			wp_cache_set_terms_last_changed();
 		}
 
 		if ( $post_id && ( 'post' !== get_post_type( $post_id ) || 'publish' !== get_post_status( $post_id ) ) ) {
 			return;
-		}
-		if ( $check_terms ) {
-			$ids = get_terms(
-				array(
-					'taxonomy'               => $taxonomy,
-					'term_taxonomy_id'       => $tt_ids,
-					'fields'                 => 'ids',
-					'hide_empty'             => false,
-					'update_term_meta_cache' => false,
-					'suppress_filter'        => true,
-				)
-			);
-			if ( is_array( $ids ) && count( $ids ) === count( $tt_ids ) && ! self::uses_terms( $key, $ids ) ) {
-				return;
-			}
 		}
 		self::purge( $post_id );
 	}
@@ -270,7 +204,6 @@ class Jetpack_Memberships_Paywall_Rules {
 	 * Forget prepared rules and resolved post access for this request.
 	 */
 	public static function flush() {
-		self::$expanded = array();
 		self::$prepared = array();
 		if ( class_exists( 'Jetpack_Memberships', false ) ) {
 			Jetpack_Memberships::clear_post_access_level_cache();
@@ -551,19 +484,19 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
-	 * Expand descendants without loading subscription plans on term writes.
+	 * Rules sorted strictest first, with category lists widened to their sub-categories.
 	 *
 	 * @return array
 	 */
-	private static function expanded() {
+	private static function prepared() {
 		$blog_id = get_current_blog_id();
-		if ( isset( self::$expanded[ $blog_id ] ) ) {
-			return self::$expanded[ $blog_id ];
+		if ( isset( self::$prepared[ $blog_id ] ) ) {
+			return self::$prepared[ $blog_id ];
 		}
 
 		$rules = self::get();
 		if ( ! $rules ) {
-			self::$expanded[ $blog_id ] = array();
+			self::$prepared[ $blog_id ] = array();
 			return array();
 		}
 
@@ -592,22 +525,6 @@ class Jetpack_Memberships_Paywall_Rules {
 			}
 		}
 
-		self::$expanded[ $blog_id ] = $rules;
-		return $rules;
-	}
-
-	/**
-	 * Rules sorted strictest first, with category lists widened to their sub-categories.
-	 *
-	 * @return array
-	 */
-	private static function prepared() {
-		$blog_id = get_current_blog_id();
-		if ( isset( self::$prepared[ $blog_id ] ) ) {
-			return self::$prepared[ $blog_id ];
-		}
-
-		$rules = self::expanded();
 		$plans = self::tier_plans( $rules );
 		$keys  = array();
 		foreach ( $rules as $index => $rule ) {
