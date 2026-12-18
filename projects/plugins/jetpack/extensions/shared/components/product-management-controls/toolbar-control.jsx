@@ -106,7 +106,8 @@ function NewProduct( { onClose } ) {
 }
 
 export default function ProductManagementToolbarControl() {
-	const { products, productType, selectedProductIds } = useProductManagementContext();
+	const { canManageProducts, products, productType, selectedProductIds } =
+		useProductManagementContext();
 
 	const selectedProducts = useSelect(
 		select => select( membershipProductsStore ).getSelectedProducts( selectedProductIds ),
@@ -142,11 +143,11 @@ export default function ProductManagementToolbarControl() {
 								<Product key={ product.id } onClose={ onClose } product={ product } />
 							) ) }
 						</MenuGroup>
-						{
+						{ canManageProducts && (
 							<MenuGroup>
 								<NewProduct onClose={ onClose } />
 							</MenuGroup>
-						}
+						) }
 					</>
 				) }
 			</ToolbarDropdownMenu>

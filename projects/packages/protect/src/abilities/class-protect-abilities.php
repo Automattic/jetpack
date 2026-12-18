@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * They read and act through the Scan section of the Protect page, so agents and the page always agree.
  *
- * @since $$next-version$$
+ * @since 0.8.0
  */
 class Protect_Abilities extends Registrar {
 

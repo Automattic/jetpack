@@ -1979,16 +1979,16 @@ class Contact_Form_Plugin {
 
 			// Process the content to populate Contact_Form::$last
 			if ( $post ) {
-				if ( str_contains( $post->post_content, '<!--nextpage-->' ) ) {
-					$postdata = generate_postdata( $post );
-					$page     = isset( $_POST['page'] ) ? absint( wp_unslash( $_POST['page'] ) ) : null; // phpcs:Ignore WordPress.Security.NonceVerification.Missing
-					$paged    = $page ?? 1;
-					$content  = $postdata['pages'][ $paged - 1 ] ?? $post->post_content;
-				} else {
-					$content = $post->post_content;
+				$postdata = generate_postdata( $post );
+				if ( ! $postdata['multipage'] ) {
+					$postdata['page'] = 1;
+				} elseif ( isset( $_POST['page'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+					$postdata['page'] = max( 1, absint( wp_unslash( $_POST['page'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+				} elseif ( ! is_singular() || get_queried_object_id() !== $post->ID ) {
+					// The URL's page number belongs to whichever page received the submission.
+					$postdata['page'] = 1;
 				}
-				/** This filter is already documented in core. wp-includes/post-template.php */
-				apply_filters( 'the_content', $content );
+				$this->filter_post_content( $post, $postdata );
 			}
 		}
 
@@ -2062,6 +2062,38 @@ class Contact_Form_Plugin {
 
 		// Process the form
 		return $form->process_submission();
+	}
+
+	/**
+	 * Run the content filters on a page of a post with that post as the current one, then put the previous post back.
+	 *
+	 * Content filters such as the paywall read the current post and page, not the post the content came from.
+	 *
+	 * @param \WP_Post $source_post The post.
+	 * @param array    $postdata    The post's loop globals, from generate_postdata(), with the page to run the filters on.
+	 */
+	private function filter_post_content( $source_post, $postdata ) {
+		// Not setup_postdata(): it fires `the_post`, after which core trusts these globals even once they are put back.
+		$globals  = array( 'post' => $source_post ) + $postdata;
+		$previous = array();
+		foreach ( $globals as $name => $value ) {
+			$previous[ $name ] = $GLOBALS[ $name ] ?? null;
+			$GLOBALS[ $name ]  = $value; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
+		$loops = did_action( 'the_post' );
+
+		try {
+			/** This filter is already documented in core. wp-includes/post-template.php */
+			apply_filters( 'the_content', $postdata['pages'][ $postdata['page'] - 1 ] ?? $source_post->post_content );
+		} finally {
+			// A loop in the content, such as a Query Loop block, fires `the_post`, so set the previous post's globals up again.
+			if ( did_action( 'the_post' ) > $loops && $previous['post'] instanceof \WP_Post ) {
+				$previous = array_merge( $previous, generate_postdata( $previous['post'] ) );
+			}
+			foreach ( $previous as $name => $value ) {
+				$GLOBALS[ $name ] = $value; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			}
+		}
 	}
 
 	/**

@@ -19,6 +19,16 @@ addFilter(
 	setBlockTransformationName
 );
 
+// Newspack's carousel styles target its original block class, which the front end keeps but the renamed block loses in the editor.
+// Consumers could previously use a different class, but that support was removed here:
+// https://github.com/Automattic/newspack-blocks/pull/2289
+addFilter(
+	'blocks.getBlockDefaultClassName',
+	'jetpack-mu-wpcom/newspack-carousel-class-name',
+	( className, blockName ) =>
+		blockName === CAROUSEL_BLOCK_NAME ? 'wp-block-newspack-blocks-carousel' : className
+);
+
 registerBlockType( CAROUSEL_BLOCK_NAME, {
 	...settings,
 	category: 'widgets',
