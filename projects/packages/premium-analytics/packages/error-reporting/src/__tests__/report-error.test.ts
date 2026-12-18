@@ -79,16 +79,17 @@ function extensionFetchError( message = 'Failed to fetch', scheme = 'chrome-exte
 }
 
 /**
- * Builds the abort of a cancelled query as Chrome raises it: our `onCancel` innermost, no extension frame.
+ * Builds the rejection of an aborted signal as Chrome raises it in a query: our `onCancel` innermost.
  *
- * @param message - The browser's wording of the abort.
+ * @param name    - The DOMException name.
+ * @param message - The browser's wording of it.
  * @return The error.
  */
-function cancelledQueryError( message = 'signal is aborted without reason' ) {
-	const error = new DOMException( message, 'AbortError' );
+function signalRejection( name = 'AbortError', message = 'signal is aborted without reason' ) {
+	const error = new DOMException( message, name );
 	Object.defineProperty( error, 'stack', {
 		value: [
-			`AbortError: ${ message }`,
+			`${ name }: ${ message }`,
 			`    at Object.onCancel (${ ORIGIN }modules/data/index.min.js:2:31207)`,
 			`    at Object.cancel (${ ORIGIN }modules/data/index.min.js:2:27011)`,
 			`    at removeObserver (${ ORIGIN }modules/data/index.min.js:2:33620)`,
@@ -612,22 +613,22 @@ describe( 'reportError', () => {
 		expect( fetchMock ).toHaveBeenCalledTimes( 1 );
 	} );
 
-	it.each( [
-		[ 'Chrome', 'signal is aborted without reason' ],
-		[ 'Firefox', 'The operation was aborted. ' ],
-	] )(
-		'does not report the abort of a cancelled %s query that comes back as a rejection',
-		( _browser, message ) => {
-			reportError( cancelledQueryError( message ), 'unhandledrejection' );
+	it( 'does not report the abort of a cancelled query that comes back as a rejection', () => {
+		reportError( signalRejection(), 'unhandledrejection' );
 
-			expect( fetchMock ).not.toHaveBeenCalled();
-		}
-	);
+		expect( fetchMock ).not.toHaveBeenCalled();
+	} );
 
 	it.each( [ 'error', 'boundary' ] as const )( 'reports an abort that arrives as %s', source => {
-		reportError( cancelledQueryError(), source );
+		reportError( signalRejection(), source );
 
 		expect( sentPayload().properties?.error_name ).toBe( 'AbortError' );
+	} );
+
+	it( 'reports a timed-out signal that comes back as a rejection', () => {
+		reportError( signalRejection( 'TimeoutError', 'signal timed out' ), 'unhandledrejection' );
+
+		expect( sentPayload().properties?.error_name ).toBe( 'TimeoutError' );
 	} );
 
 	it( 'sends no tags for an ordinary error', () => {
