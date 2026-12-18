@@ -370,7 +370,8 @@ input[type="text"].vp-chapters__row-title {
 
 	// Lines the time up with the title above it.
 	.vp-chapters__row-time {
-		margin-inline-start: -4px;
+		padding-inline: var(--wpds-dimension-padding-xs);
+		margin-inline-start: calc(-1 * var(--wpds-dimension-padding-xs));
 	}
 }
 

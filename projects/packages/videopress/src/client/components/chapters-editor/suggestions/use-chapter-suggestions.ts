@@ -42,6 +42,8 @@ export type ChapterSuggestions = {
 	failed: boolean;
 	/** True when a pending suggestion outlasted the polling. */
 	timedOut: boolean;
+	/** True when the creator asked and every suggestion matches a chapter they have. */
+	nothingNew: boolean;
 	/** Ask for a suggestion. */
 	suggest: () => void;
 	/** Accept one suggestion. */
@@ -77,10 +79,11 @@ export function useChapterSuggestions(
 	const [ dismissed, setDismissed ] = useState< ReadonlySet< string > >( () => new Set() );
 	const [ requesting, setRequesting ] = useState( false );
 	const [ failed, setFailed ] = useState( false );
+	const [ asked, setAsked ] = useState( false );
 	const [ polls, setPolls ] = useState( 0 );
 	const shownRef = useRef( false );
 
-	// A late answer for another video, or for an editor that has closed, is never shown.
+	// Never another video's answer: a dismissal would go to the wrong one.
 	const response = guid && answer?.guid === guid ? answer.response : null;
 
 	// The host outlives an editing session, so each one starts over.
@@ -89,6 +92,7 @@ export function useChapterSuggestions(
 		setDismissed( new Set() );
 		setRequesting( false );
 		setFailed( false );
+		setAsked( false );
 		setPolls( 0 );
 		shownRef.current = false;
 		if ( ! guid ) {
@@ -142,6 +146,22 @@ export function useChapterSuggestions(
 		[ response, allDismissed ]
 	);
 
+	// Dismissals stay local until nothing is left on offer, so undoing an accept still offers it.
+	// Not in the click handlers: a redo or a typed title can take the last one off offer too.
+	useEffect( () => {
+		if ( guid && allDismissed ) {
+			dismissChapterSuggestions( guid ).catch( () => undefined );
+		}
+	}, [ guid, allDismissed ] );
+
+	// With something on offer, how the last request went no longer matters.
+	useEffect( () => {
+		if ( staged.length > 0 ) {
+			setAsked( false );
+			setFailed( false );
+		}
+	}, [ staged.length, asked, failed ] );
+
 	useEffect( () => {
 		if ( staged.length > 0 && ! shownRef.current ) {
 			shownRef.current = true;
@@ -161,23 +181,17 @@ export function useChapterSuggestions(
 		} );
 		setRequesting( true );
 		setFailed( false );
-		setPolls( 0 );
+		setAsked( true );
 		setDismissed( new Set() );
 		requestChapterSuggestions( guid )
-			.then( latestResponse => setAnswer( { guid, response: latestResponse } ) )
+			.then( latestResponse => {
+				setAnswer( { guid, response: latestResponse } );
+				// Only now: a failed retry has to keep its Try again button.
+				setPolls( 0 );
+			} )
 			.catch( () => setFailed( true ) )
 			.finally( () => setRequesting( false ) );
 	}, [ guid, latest?.status ] );
-
-	// Dismissals stay local until nothing is left on offer, so undoing an accept still offers it.
-	const settle = useCallback(
-		( remaining: number, nextDismissed: ReadonlySet< string > ) => {
-			if ( guid && remaining === 0 && nextDismissed.size > 0 ) {
-				dismissChapterSuggestions( guid ).catch( () => undefined );
-			}
-		},
-		[ guid ]
-	);
 
 	const acceptOne = useCallback(
 		( key: string ) => {
@@ -188,10 +202,9 @@ export function useChapterSuggestions(
 					accepted_count: 1,
 					offered_count: staged.length,
 				} );
-				settle( staged.length - 1, dismissed );
 			}
 		},
-		[ staged, dispatch, dismissed, settle ]
+		[ staged, dispatch ]
 	);
 
 	const acceptAll = useCallback( () => {
@@ -207,34 +220,30 @@ export function useChapterSuggestions(
 			accepted_count: staged.length,
 			offered_count: staged.length,
 		} );
-		settle( 0, dismissed );
-	}, [ staged, dispatch, dismissed, settle ] );
+	}, [ staged, dispatch ] );
 
 	const dismissOne = useCallback(
 		( key: string ) => {
-			const next = new Set( dismissed ).add( key );
-			setDismissed( next );
+			setDismissed( new Set( dismissed ).add( key ) );
 			analytics.tracks.recordEvent( 'jetpack_videopress_chapters_suggestions_dismissed', {
 				dismissed_count: 1,
 				offered_count: staged.length,
 			} );
-			settle( staged.filter( suggestion => ! next.has( suggestion.key ) ).length, next );
 		},
-		[ dismissed, staged, settle ]
+		[ dismissed, staged.length ]
 	);
 
 	const dismissAll = useCallback( () => {
-		const next = new Set( [ ...dismissed, ...staged.map( suggestion => suggestion.key ) ] );
-		setDismissed( next );
+		setDismissed( new Set( [ ...dismissed, ...staged.map( suggestion => suggestion.key ) ] ) );
 		analytics.tracks.recordEvent( 'jetpack_videopress_chapters_suggestions_dismissed', {
 			dismissed_count: staged.length,
 			offered_count: staged.length,
 		} );
-		settle( 0, next );
-	}, [ dismissed, staged, settle ] );
+	}, [ dismissed, staged ] );
 
 	const enabled = response?.enabled ?? false;
 	const timedOut = pending && polls >= POLL_LIMIT;
+	const nothingNew = asked && response?.status === 'available' && staged.length === 0;
 
 	// The host re-renders on every frame of playback, and the panel is memoized on this object.
 	return useMemo(
@@ -245,6 +254,7 @@ export function useChapterSuggestions(
 			requesting,
 			failed,
 			timedOut,
+			nothingNew,
 			suggest,
 			acceptOne,
 			acceptAll,
@@ -258,6 +268,7 @@ export function useChapterSuggestions(
 			requesting,
 			failed,
 			timedOut,
+			nothingNew,
 			suggest,
 			acceptOne,
 			acceptAll,

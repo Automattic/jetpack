@@ -57,10 +57,13 @@ export function stageSuggestions(
 			continue;
 		}
 
-		const near = session.chapters.some(
-			chapter => Math.abs( chapter.startMs - startMs ) < SUGGESTION_NEAR_MS
+		// By title too: an accepted chapter may have moved since, and would be added twice.
+		const taken = session.chapters.some(
+			chapter =>
+				chapter.title === suggestion.title ||
+				Math.abs( chapter.startMs - startMs ) < SUGGESTION_NEAR_MS
 		);
-		if ( ! near ) {
+		if ( ! taken ) {
 			staged.push( { key, startMs, title: suggestion.title } );
 		}
 	}

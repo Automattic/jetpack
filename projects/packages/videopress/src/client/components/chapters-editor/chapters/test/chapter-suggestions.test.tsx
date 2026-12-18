@@ -1,5 +1,5 @@
 import analytics from '@automattic/jetpack-analytics';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, configure, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import {
@@ -10,6 +10,7 @@ import {
 import { useChaptersStore } from '../../use-chapters-store';
 import ChaptersPanel from '../chapters-panel';
 import type { ChapterSuggestionsResponse } from '../../suggestions/api';
+import type { UserEvent } from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 
 jest.mock( '@wordpress/api-fetch', () => ( { __esModule: true, default: jest.fn() } ) );
@@ -17,6 +18,9 @@ jest.mock( '@automattic/jetpack-analytics', () => ( {
 	__esModule: true,
 	default: { tracks: { recordEvent: jest.fn() } },
 } ) );
+
+// Announced texts are in the page twice: where they show, and in the live region.
+configure( { defaultIgnore: 'script, style, .a11y-speak-region' } );
 
 const GUID = 'aBcD1234';
 const PATH = `/wpcom/v2/videopress/${ GUID }/chapter-suggestions`;
@@ -49,19 +53,26 @@ function answer(
 
 /**
  * The chapters panel over a real chapters store, with the chapters and an
- * Undo button beside it.
+ * Undo and Redo buttons beside it.
  *
  * @param props             - Component props.
  * @param props.description - Chapter lines in the video description.
+ * @param props.guid        - The video's guid.
  * @return The harness.
  */
-function Harness( { description = '' }: { description?: string } ): ReactElement {
+function Harness( {
+	description = '',
+	guid = GUID,
+}: {
+	description?: string;
+	guid?: string;
+} ): ReactElement {
 	const { session, dispatch } = useChaptersStore( {
 		description,
 		durationMs: 600_000,
 		locked: false,
 	} );
-	const suggestions = useChapterSuggestions( GUID, session, dispatch );
+	const suggestions = useChapterSuggestions( guid, session, dispatch );
 	return (
 		<>
 			<ChaptersPanel
@@ -79,6 +90,9 @@ function Harness( { description = '' }: { description?: string } ): ReactElement
 			<button type="button" onClick={ () => dispatch( { type: 'UNDO' } ) }>
 				Undo
 			</button>
+			<button type="button" onClick={ () => dispatch( { type: 'REDO' } ) }>
+				Redo
+			</button>
 		</>
 	);
 }
@@ -92,6 +106,15 @@ beforeEach( () => {
 	fetchMock.mockReset();
 	recordEvent.mockReset();
 } );
+
+/**
+ * What a screen reader was last told.
+ *
+ * @return The live region's text.
+ */
+function announced(): string | null | undefined {
+	return document.getElementById( 'a11y-speak-polite' )?.textContent;
+}
 
 describe( 'ChapterSuggestions', () => {
 	it( 'stages a waiting suggestion, and accepting all is one undoable edit', async () => {
@@ -162,6 +185,69 @@ describe( 'ChapterSuggestions', () => {
 		}
 	);
 
+	it.each( [
+		[
+			'redoing an accept',
+			async ( user: UserEvent ) => {
+				await user.click( screen.getByRole( 'button', { name: 'Undo' } ) );
+				await user.click( screen.getByRole( 'button', { name: 'Dismiss “Introduction”' } ) );
+				await user.click( screen.getByRole( 'button', { name: 'Dismiss “Results”' } ) );
+				await user.click( screen.getByRole( 'button', { name: 'Redo' } ) );
+			},
+		],
+		[
+			'titling the first chapter',
+			async ( user: UserEvent ) => {
+				await user.click( screen.getByRole( 'button', { name: 'Dismiss “Results”' } ) );
+				const title = screen.getByRole( 'textbox', { name: 'Chapter 1 title' } );
+				await user.clear( title );
+				await user.type( title, 'Mine' );
+				await user.tab();
+			},
+		],
+	] )( 'tells the server when %s takes the last one off offer', async ( _case, finish ) => {
+		answer( { GET: [ AVAILABLE ], DELETE: [ { enabled: true, status: 'dismissed' } ] } );
+		const user = userEvent.setup();
+		render( <Harness /> );
+
+		await user.click( await screen.findByRole( 'button', { name: 'Accept “Setting up”' } ) );
+		await finish( user );
+
+		expect( fetchMock.mock.calls.map( ( [ { method } ] ) => method ) ).toEqual( [
+			'GET',
+			'DELETE',
+		] );
+	} );
+
+	it( 'never sends a dismissal for another video', async () => {
+		answer( { GET: [ AVAILABLE ], DELETE: [ { enabled: true, status: 'dismissed' } ] } );
+		const user = userEvent.setup();
+		const { rerender } = render( <Harness /> );
+		await user.click( await screen.findByRole( 'button', { name: 'Dismiss' } ) );
+
+		rerender( <Harness guid="eFgH5678" /> );
+		await expect(
+			screen.findByRole( 'heading', { name: '3 chapters suggested' } )
+		).resolves.toBeVisible();
+
+		expect(
+			fetchMock.mock.calls
+				.filter( ( [ { method } ] ) => method === 'DELETE' )
+				.map( ( [ { path } ] ) => path )
+		).toEqual( [ PATH ] );
+	} );
+
+	it( 'hides the seeded chapter again after the creator removes an accepted one', async () => {
+		answer( { GET: [ AVAILABLE ] } );
+		const user = userEvent.setup();
+		render( <Harness /> );
+
+		await user.click( await screen.findByRole( 'button', { name: 'Accept “Setting up”' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Remove chapter 2' } ) );
+
+		expect( screen.queryByRole( 'textbox' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'shows the seeded chapter only once no suggestion would rename it', async () => {
 		answer( { GET: [ AVAILABLE ] } );
 		const user = userEvent.setup();
@@ -226,6 +312,51 @@ describe( 'ChapterSuggestions', () => {
 		}
 	);
 
+	it( 'asks on the first press after typing a title', async () => {
+		answer( {
+			GET: [ { enabled: true, status: 'none' } ],
+			POST: [ { enabled: true, status: 'pending' } ],
+		} );
+		const user = userEvent.setup();
+		render( <Harness /> );
+
+		const suggest = await screen.findByRole( 'button', { name: 'Suggest chapters' } );
+		const title = screen.getByRole( 'textbox', { name: 'Chapter 1 title' } );
+		await user.clear( title );
+		await user.type( title, 'Intro' );
+		await user.pointer( { keys: '[MouseLeft>]', target: suggest } );
+		// Browsers fire no click when the pressed button is gone; user-event would.
+		expect( suggest ).toBeInTheDocument();
+		await user.pointer( { keys: '[/MouseLeft]', target: suggest } );
+
+		expect( fetchMock.mock.lastCall?.[ 0 ] ).toEqual( { path: PATH, method: 'POST' } );
+	} );
+
+	it( 'says so when every suggestion matches a chapter the creator has', async () => {
+		answer( { GET: [ { enabled: true, status: 'none' } ], POST: [ AVAILABLE ] } );
+		const user = userEvent.setup();
+		render( <Harness description={ '00:00 Hello\n01:33 Setup\n05:02 Outcome' } /> );
+
+		await user.click( await screen.findByRole( 'button', { name: 'Suggest chapters' } ) );
+
+		await expect(
+			screen.findByText( 'The suggested chapters match the ones you already have.' )
+		).resolves.toBeVisible();
+	} );
+
+	it( 'forgets a failed request once suggestions are on offer', async () => {
+		answer( { GET: [ AVAILABLE ], DELETE: [ { enabled: true, status: 'dismissed' } ] } );
+		const user = userEvent.setup();
+		render( <Harness /> );
+
+		await user.click( await screen.findByRole( 'button', { name: 'Dismiss' } ) );
+		fetchMock.mockRejectedValueOnce( new Error( 'offline' ) );
+		await user.click( screen.getByRole( 'button', { name: 'Suggest chapters' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Dismiss' } ) );
+
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'offers a way back as soon as everything is dismissed', async () => {
 		answer( {
 			GET: [ AVAILABLE ],
@@ -274,9 +405,11 @@ describe( 'ChapterSuggestions', () => {
 
 			expect( {
 				ready: ( await screen.findByRole( 'heading', { name: /suggested$/ } ) ).textContent,
+				announced: announced(),
 				methods: fetchMock.mock.calls.map( ( [ { method } ] ) => method ),
 			} ).toEqual( {
 				ready: '3 chapters suggested',
+				announced: '3 chapters suggested',
 				methods: [ 'GET', 'POST', 'GET' ],
 			} );
 		} finally {
@@ -302,9 +435,15 @@ describe( 'ChapterSuggestions', () => {
 				} );
 			}
 
+			fetchMock.mockRejectedValueOnce( new Error( 'offline' ) );
+			await user.click( screen.getByRole( 'button', { name: 'Try again' } ) );
+			await expect( screen.findByRole( 'alert' ) ).resolves.toBeVisible();
 			await user.click( screen.getByRole( 'button', { name: 'Try again' } ) );
 
-			expect( fetchMock.mock.lastCall?.[ 0 ] ).toEqual( { path: PATH, method: 'POST' } );
+			expect( fetchMock.mock.calls.slice( -2 ).map( ( [ { method } ] ) => method ) ).toEqual( [
+				'POST',
+				'POST',
+			] );
 		} finally {
 			jest.useRealTimers();
 		}
