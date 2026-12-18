@@ -919,7 +919,7 @@ describe( 'withMockedSite', () => {
 			[
 				'a field the store lacks',
 				{ sitePlan: 'free' },
-				`${ AUTO_ORDERS }${ LOCAL_FIELDS },total_items`,
+				`${ AUTO_ORDERS }${ LOCAL_FIELDS },total_items_refunded`,
 				'wpcom',
 				null,
 			],
@@ -958,7 +958,7 @@ describe( 'withMockedSite', () => {
 
 		it( 'lists two requests for one report and period apart', async () => {
 			const local = AUTO_ORDERS + LOCAL_FIELDS;
-			const remote = `${ AUTO_ORDERS }&report_fields=total_items`;
+			const remote = `${ AUTO_ORDERS }&report_fields=total_items_refunded`;
 			restore = withMockedSite( {
 				id: 'two-requests',
 				globals: { sitePlan: 'free' },
@@ -970,7 +970,7 @@ describe( 'withMockedSite', () => {
 
 			expect( channel.emit ).toHaveBeenLastCalledWith( expect.any( String ), [
 				expect.objectContaining( { fields: 'orders_no, total_sales', provider: 'local' } ),
-				expect.objectContaining( { fields: 'total_items', provider: 'wpcom' } ),
+				expect.objectContaining( { fields: 'total_items_refunded', provider: 'wpcom' } ),
 			] );
 		} );
 
