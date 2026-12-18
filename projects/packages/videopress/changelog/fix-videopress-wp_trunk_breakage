@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Tests: Ensure compatibility with WP 7.3+.

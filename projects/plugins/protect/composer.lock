@@ -1713,7 +1713,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/protect",
-                "reference": "4834e74dc8c19676e0c9826854973a76f73f196e"
+                "reference": "3d6c864db82f649d598b2b6625edb3b1b4aafe8c"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1741,7 +1741,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "0.7.x-dev"
+                    "dev-trunk": "0.8.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-protect/compare/v${old}...v${new}"
