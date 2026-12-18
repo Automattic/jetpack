@@ -341,7 +341,7 @@ describe( 'toEmailTopRowMetrics', () => {
 		} );
 		expect( opensMetrics.find( metric => metric.key === 'opens_rate' )?.message ).toEqual( {
 			title: 'Tracking off',
-			description: 'Tracking was turned off for this email.',
+			description: 'Open and click tracking was off when this email was sent.',
 		} );
 
 		const clicksMetrics = toEmailTopRowMetrics(
@@ -365,7 +365,7 @@ describe( 'toEmailTopRowMetrics', () => {
 		} );
 		expect( clicksMetrics.find( metric => metric.key === 'clicks_rate' )?.message ).toEqual( {
 			title: 'Tracking off',
-			description: 'Tracking was turned off for this email.',
+			description: 'Open and click tracking was off when this email was sent.',
 		} );
 	} );
 } );

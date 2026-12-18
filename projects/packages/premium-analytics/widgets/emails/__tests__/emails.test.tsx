@@ -199,7 +199,9 @@ describe( 'EmailsList', () => {
 
 		expect( screen.getByText( '—' ) ).toBeInTheDocument();
 		expect( screen.getByText( 'Tracking off' ) ).toBeInTheDocument();
-		expect( screen.getByText( 'Tracking was turned off for this email.' ) ).toBeInTheDocument();
+		expect(
+			screen.getByText( 'Open and click tracking was off when this email was sent.' )
+		).toBeInTheDocument();
 	} );
 
 	it( 'restores the exact count and its unit behind an abbreviated one', () => {

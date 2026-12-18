@@ -136,7 +136,7 @@ function describeClicks( clicks: number, exactClicks: string, rate: string, isRa
 
 function metricValues( row: EmailRow, metric: EmailMetric ) {
 	const trackingOffDescription = __(
-		'Tracking was turned off for this email.',
+		'Open and click tracking was off when this email was sent.',
 		'jetpack-premium-analytics-pkg'
 	);
 

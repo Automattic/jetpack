@@ -212,7 +212,10 @@ export function toEmailTopRowMetrics(
 			'Email tracking disabled status in stats',
 			'jetpack-premium-analytics-pkg'
 		),
-		description: __( 'Tracking was turned off for this email.', 'jetpack-premium-analytics-pkg' ),
+		description: __(
+			'Open and click tracking was off when this email was sent.',
+			'jetpack-premium-analytics-pkg'
+		),
 	};
 
 	return EMAIL_METRICS.filter(
