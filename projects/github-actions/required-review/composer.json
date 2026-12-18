@@ -3,7 +3,6 @@
 	"description": "GitHub Action to check that a Pull Request has reviews from required teams.",
 	"license": "GPL-2.0-or-later",
 	"type": "project",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

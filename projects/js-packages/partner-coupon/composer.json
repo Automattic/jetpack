@@ -3,7 +3,6 @@
 	"description": "This package aims to add components to make it easier to redeem partner coupons",
 	"license": "GPL-2.0-or-later",
 	"type": "module",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

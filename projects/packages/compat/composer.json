@@ -20,7 +20,6 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
-	"autoload": {},
 	"extra": {
 		"branch-alias": {
 			"dev-trunk": "5.0.x-dev"

@@ -3,7 +3,6 @@
 	"description": "GitHub Action to check that Pull Requests are up to date with respect to a git tag.",
 	"license": "GPL-2.0-or-later",
 	"type": "library",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

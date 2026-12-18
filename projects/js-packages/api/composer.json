@@ -2,7 +2,6 @@
 	"name": "automattic/js-api",
 	"description": "Jetpack API Library.",
 	"license": "GPL-2.0-or-later",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

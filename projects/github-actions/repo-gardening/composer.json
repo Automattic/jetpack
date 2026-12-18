@@ -3,7 +3,6 @@
 	"description": "GitHub Action to manage Pull Requests and issues in your Open Source project (automate labelling, milestones, feedback to PR authors, ...).",
 	"license": "GPL-2.0-or-later",
 	"type": "project",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

@@ -3,7 +3,6 @@
 	"description": "GitHub Action to send Slack notifications with test results",
 	"license": "GPL-2.0-or-later",
 	"type": "project",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

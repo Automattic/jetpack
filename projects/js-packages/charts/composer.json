@@ -3,7 +3,6 @@
 	"description": "Display charts within Automattic products.",
 	"license": "GPL-2.0-or-later",
 	"type": "library",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

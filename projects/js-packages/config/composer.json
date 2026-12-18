@@ -3,7 +3,6 @@
 	"description": "Handles Jetpack global configuration shared across all packages",
 	"license": "GPL-2.0-or-later",
 	"type": "library",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

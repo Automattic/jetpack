@@ -3,7 +3,6 @@
 	"description": "GitHub Action to push built versions of projects from a monorepo to mirror repos.",
 	"license": "GPL-2.0-or-later",
 	"type": "project",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

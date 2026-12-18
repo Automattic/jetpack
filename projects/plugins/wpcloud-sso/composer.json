@@ -42,6 +42,5 @@
 		"mirror-repo": "Automattic/jetpack-wpcloud-sso",
 		"release-branch-prefix": "jetpack-wpcloud-sso",
 		"wp-plugin-slug": "jetpack-wpcloud-sso"
-	},
-	"scripts": {}
+	}
 }

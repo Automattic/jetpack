@@ -3,7 +3,6 @@
 	"description": "A Webpack plugin to load WordPress i18n when Webpack lazy-loads a bundle.",
 	"license": "GPL-2.0-or-later",
 	"type": "library",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

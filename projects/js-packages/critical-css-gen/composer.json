@@ -3,7 +3,6 @@
 	"description": "A flexible Critical CSS Generator that supports multiple URLs and viewports, with both server-side and client-side generation capabilities.",
 	"license": "GPL-2.0-or-later",
 	"type": "library",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

@@ -3,7 +3,6 @@
 	"description": "Jetpack components Base Styles",
 	"license": "GPL-2.0-or-later",
 	"type": "library",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

@@ -3,7 +3,6 @@
 	"description": "Development tools for the Jetpack monorepo",
 	"license": "GPL-2.0-or-later",
 	"type": "library",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

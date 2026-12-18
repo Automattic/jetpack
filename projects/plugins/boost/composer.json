@@ -3,7 +3,6 @@
 	"description": "Boost your WordPress site's performance, from the creators of Jetpack",
 	"license": "GPL-2.0-or-later",
 	"type": "library",
-	"version": "4.10.3",
 	"authors": [
 		{
 			"name": "Automattic, Inc.",

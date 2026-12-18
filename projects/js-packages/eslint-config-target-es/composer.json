@@ -2,7 +2,6 @@
 	"name": "automattic/eslint-config-target-es",
 	"license": "MIT",
 	"type": "library",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

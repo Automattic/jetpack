@@ -2,7 +2,6 @@
 	"name": "automattic/js-number-formatters",
 	"description": "Number formatting utilities.",
 	"license": "GPL-2.0-or-later",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

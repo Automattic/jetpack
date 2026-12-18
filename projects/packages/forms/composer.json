@@ -21,7 +21,6 @@
 		"automattic/jetpack-wp-build-polyfills": "@dev"
 	},
 	"require-dev": {
-		"automattic/jetpack-connection": "@dev",
 		"automattic/jetpack-test-environment": "@dev",
 		"automattic/phpunit-select-config": "@dev",
 		"automattic/wp-feature-api": "@dev",

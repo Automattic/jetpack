@@ -3,7 +3,6 @@
 	"description": "Library of pieces for webpack config in Jetpack projects.",
 	"license": "GPL-2.0-or-later",
 	"type": "library",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",
@@ -14,6 +13,5 @@
 		}
 	],
 	"minimum-stability": "dev",
-	"prefer-stable": true,
-	"scripts": {}
+	"prefer-stable": true
 }

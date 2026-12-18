@@ -3,7 +3,6 @@
 	"description": "description",
 	"license": "GPL-2.0-or-later",
 	"type": "library",
-	"require": {},
 	"require-dev": {
 		"automattic/phpunit-select-config": "@dev",
 		"yoast/phpunit-polyfills": "^4.0.0"

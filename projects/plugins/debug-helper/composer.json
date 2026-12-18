@@ -3,7 +3,6 @@
 	"description": "A plugin for mocking various states of the plugin to aid in Jetpack development. Not for production use.",
 	"license": "GPL-2.0-or-later",
 	"type": "wordpress-plugin",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",

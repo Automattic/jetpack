@@ -3,7 +3,6 @@
 	"description": "A library to provide data for script handles and the corresponding utility functions for Jetpack.",
 	"license": "GPL-2.0-or-later",
 	"type": "library",
-	"require": {},
 	"repositories": [
 		{
 			"type": "path",
@@ -21,6 +20,5 @@
 		},
 		"mirror-repo": "Automattic/jetpack-script-data",
 		"npmjs-autopublish": true
-	},
-	"scripts": {}
+	}
 }

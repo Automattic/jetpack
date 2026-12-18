@@ -48,6 +48,5 @@
 		"version-constants": {
 			"JPBETA_VERSION": "jetpack-beta.php"
 		}
-	},
-	"scripts": {}
+	}
 }
