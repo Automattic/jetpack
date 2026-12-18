@@ -117,7 +117,7 @@ class Twitter_Cards {
 					// 300x157 is the minimum size for a summary_large_image per https://developer.twitter.com/en/docs/tweets/optimize-with-cards/overview/summary-card-with-large-image .
 					if ( (int) $post_image['src_width'] >= 300 && (int) $post_image['src_height'] >= 157 ) {
 						$card_type                = 'summary_large_image';
-						$og_tags['twitter:image'] = esc_url( add_query_arg( 'w', 640, $post_image['src'] ) );
+						$og_tags['twitter:image'] = esc_url( add_query_arg( 'w', 1200, $post_image['src'] ) );
 					} else {
 						$og_tags['twitter:image'] = esc_url( add_query_arg( 'w', 144, $post_image['src'] ) );
 					}
@@ -154,7 +154,7 @@ class Twitter_Cards {
 				} elseif ( 'video' === $extract['type'] ) {
 					// Leave as summary, but with large pict of poster frame (we know those comply to Twitter's size requirements).
 					$card_type                = 'summary_large_image';
-					$og_tags['twitter:image'] = esc_url( add_query_arg( 'w', 640, $extract['image'] ) );
+					$og_tags['twitter:image'] = esc_url( add_query_arg( 'w', 1200, $extract['image'] ) );
 				} else {
 					list( $og_tags, $card_type ) = self::twitter_cards_define_type_based_on_image_count( $og_tags, $extract );
 				}

@@ -1,7 +1,35 @@
 import { createRoot } from '@wordpress/element';
 import { act } from 'react';
 
-jest.mock( '@automattic/jetpack-idc', () => ( { IDCScreen: () => 'Safe Mode choices' } ) );
+let mockIdentityCrisis = null;
+let mockSelectors = null;
+let mockScreenProps = null;
+let mockLegacyScreenProps = null;
+const mockNewScreen = props => {
+	mockScreenProps = props;
+	return 'New Safe Mode screen';
+};
+const mockCurrentUser = { isConnected: true, wpcomUser: { ID: 42, login: 'admin' } };
+const sharedScript = {
+	CONNECTION_FROM: { connectionSafeModeNotice: 'connection_safe_mode_notice' },
+	CONNECTION_STORE_ID: 'jetpack-connection',
+	IdentityCrisis: mockNewScreen,
+	initializeTracksIdentity: jest.fn(),
+};
+
+jest.mock( '@wordpress/data', () => ( {
+	select: () =>
+		mockSelectors ?? {
+			getIdentityCrisis: () => mockIdentityCrisis,
+			getUserConnectionData: () => ( { currentUser: mockCurrentUser } ),
+		},
+} ) );
+jest.mock( '@automattic/jetpack-idc', () => ( {
+	IDCScreen: props => {
+		mockLegacyScreenProps = props;
+		return 'Safe Mode choices';
+	},
+} ) );
 jest.mock( '@wordpress/element', () => {
 	const element = jest.requireActual( '@wordpress/element' );
 	return { ...element, createRoot: jest.fn( element.createRoot ) };
@@ -38,6 +66,7 @@ describe( 'Safe Mode screen', () => {
 
 	beforeEach( () => {
 		window.JP_IDENTITY_CRISIS__INITIAL_STATE = { consumerData: {}, isSafeModeConfirmed: false };
+		window.JetpackConnection = { ...sharedScript };
 	} );
 
 	afterEach( () => {
@@ -45,6 +74,12 @@ describe( 'Safe Mode screen', () => {
 		createRoot.mockClear();
 		document.body.innerHTML = '';
 		delete window.JP_IDENTITY_CRISIS__INITIAL_STATE;
+		delete window.JetpackConnection;
+		mockIdentityCrisis = null;
+		mockSelectors = null;
+		mockScreenProps = null;
+		mockLegacyScreenProps = null;
+		jest.clearAllMocks();
 	} );
 
 	it( 'renders into a container that exists when the page loads', () => {
@@ -54,6 +89,29 @@ describe( 'Safe Mode screen', () => {
 
 		expect( container ).toHaveTextContent( 'Safe Mode choices' );
 		expect( createRoot ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it.each(
+		[
+			[ 'matched consumer page', 'my_plugin_safe_mode' ],
+			[ 'sole consumer on a shared page', undefined ],
+			[ 'ambiguous shared page', undefined ],
+			[ 'consumer without a source', '' ],
+		].flatMap( ( [ context, from ] ) =>
+			[ false, true ].map( useNewScreen => [
+				`${ context } (${ useNewScreen ? 'new' : 'legacy' } screen)`,
+				from,
+				useNewScreen,
+			] )
+		)
+	)( 'uses the server-selected source for %s', ( context, from, useNewScreen ) => {
+		mockIdentityCrisis = { useNewScreen };
+		window.JP_IDENTITY_CRISIS__INITIAL_STATE.consumerData = { from };
+		addElement( 'jp-identity-crisis-container' );
+		act( () => onLoad() );
+		const props = useNewScreen ? mockScreenProps : mockLegacyScreenProps;
+		const expected = useNewScreen ? from || 'connection_safe_mode_notice' : from;
+		expect( props.from ).toBe( expected );
 	} );
 
 	it( 'renders once into a container added after the page loads', async () => {
@@ -105,5 +163,74 @@ describe( 'Safe Mode screen', () => {
 		} finally {
 			observe.mockRestore();
 		}
+	} );
+
+	it.each( [
+		[ 'the flag is on', { useNewScreen: true }, sharedScript, undefined, 'New Safe Mode screen' ],
+		[ 'the flag is off', { useNewScreen: false }, sharedScript, undefined, 'Safe Mode choices' ],
+		[
+			'the shared script is not loaded',
+			{ useNewScreen: true },
+			undefined,
+			undefined,
+			'Safe Mode choices',
+		],
+		[
+			'the shared script has no new screen',
+			{ useNewScreen: true },
+			{ ...sharedScript, IdentityCrisis: undefined },
+			undefined,
+			'Safe Mode choices',
+		],
+		[ 'the state has no Safe Mode entry', null, sharedScript, undefined, 'Safe Mode choices' ],
+		[
+			"it is My Jetpack's container",
+			{ useNewScreen: true },
+			sharedScript,
+			lateContainerId,
+			'Safe Mode choices',
+		],
+	] )( 'shows the right screen when %s', ( _, identityCrisis, script, containerID, expected ) => {
+		mockIdentityCrisis = identityCrisis;
+		window.JetpackConnection = script;
+		window.JP_IDENTITY_CRISIS__INITIAL_STATE.containerID = containerID;
+		const container = addElement( containerID ?? 'jp-identity-crisis-container' );
+
+		act( () => onLoad() );
+
+		expect( container ).toHaveTextContent( expected );
+	} );
+
+	it( 'shows the old screen when an older store, without the selector, is registered', () => {
+		mockSelectors = {};
+		const container = addElement( 'jp-identity-crisis-container' );
+
+		act( () => onLoad() );
+
+		expect( container ).toHaveTextContent( 'Safe Mode choices' );
+	} );
+
+	describe( 'with the new screen', () => {
+		beforeEach( () => {
+			mockIdentityCrisis = { useNewScreen: true };
+			window.JP_IDENTITY_CRISIS__INITIAL_STATE.redirectUri = '/edit.php';
+			addElement( 'jp-identity-crisis-container' );
+			act( () => onLoad() );
+		} );
+
+		it( 'tells the screen where it shows', () => {
+			expect( mockScreenProps ).toMatchObject( {
+				context: 'notice',
+				from: 'connection_safe_mode_notice',
+				redirectUri: '/edit.php',
+			} );
+			// The screen's own handlers navigate.
+			expect( mockScreenProps ).not.toHaveProperty( 'onActionSuccess' );
+			expect( mockScreenProps ).not.toHaveProperty( 'onMigratedDone' );
+		} );
+
+		it( 'identifies the viewer to Tracks', () => {
+			expect( sharedScript.initializeTracksIdentity ).toHaveBeenCalledWith( mockCurrentUser );
+		} );
 	} );
 } );

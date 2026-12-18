@@ -1,6 +1,8 @@
 import '@testing-library/jest-dom';
 import { jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react';
+import { dispatch } from '@wordpress/data';
+import { SEEDED_SETTINGS } from '../../../data/test/fixtures/store-fixtures';
 import type { OverviewResponse } from '../../../data/overview-types';
 import type { ReactNode } from 'react';
 
@@ -18,6 +20,7 @@ jest.unstable_mockModule( '@wordpress/route', () => ( {
 } ) );
 
 const { default: OverviewScreen } = await import( '../index' );
+const { settingsStore } = await import( '../../../data/settings-store' );
 
 /**
  * Build an Overview payload with SEO tools active.
@@ -61,39 +64,13 @@ describe( 'OverviewScreen', () => {
 		expect( screen.getByText( 'Site verification' ) ).toBeInTheDocument();
 	} );
 
-	describe( 'while Jetpack SEO output is paused', () => {
-		afterEach( () => {
-			delete ( window as unknown as { JetpackScriptData?: unknown } ).JetpackScriptData;
+	it( 'shows a code saved in Settings as set without a reload', () => {
+		dispatch( settingsStore ).setSettings( {
+			...SEEDED_SETTINGS,
+			verification: { ...SEEDED_SETTINGS.verification, google: 'abc' },
 		} );
-
-		it.each( [
-			[
-				'names the plugin that manages SEO',
-				'Yoast SEO',
-				'Yoast SEO is managing your site’s SEO, so Jetpack has paused its SEO titles, descriptions, canonical URLs, structured data and llms.txt. Your saved settings are kept. Deactivate Yoast SEO to use them.',
-			],
-			[
-				'names what is turned off without a plugin',
-				'',
-				'Jetpack’s SEO titles, descriptions, structured data and llms.txt are turned off on this site. Your saved settings are kept.',
-			],
-		] )( '%s', ( _, plugin, banner ) => {
-			( window as unknown as { JetpackScriptData?: unknown } ).JetpackScriptData = {
-				site: { admin_url: 'https://example.com/wp-admin/' },
-				seo: { output: { paused: true, conflicting_plugin: plugin } },
-			};
-
-			render( <OverviewScreen /> );
-
-			expect( screen.getByText( banner ) ).toBeInTheDocument();
-			// The old fallback wrongly said SEO tools weren't enabled while the module was on.
-			expect( screen.queryByText( /SEO tools are not enabled/ ) ).not.toBeInTheDocument();
-		} );
-	} );
-
-	it( 'shows no banner while Jetpack owns the output', () => {
 		render( <OverviewScreen /> );
 
-		expect( screen.queryByText( /SEO titles, descriptions/ ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Set' ) ).toBeInTheDocument();
 	} );
 } );

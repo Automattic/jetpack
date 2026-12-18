@@ -1,7 +1,12 @@
 import { getScriptData, isWoASite } from '@automattic/jetpack-script-data';
 import { _x } from '@wordpress/i18n';
-import { currentThemeIsBlockTheme, userCanManageModules } from 'state/initial-state';
+import {
+	currentThemeIsBlockTheme,
+	isOdysseyStatsEnabled,
+	userCanManageModules,
+} from 'state/initial-state';
 import { isModuleActivated } from 'state/modules';
+import { hasAnalyticsDashboard } from '../../../shared/analytics-url';
 
 // The modules behind the Writing tab's Widgets card, in card order.
 export const WIDGET_MODULES = [ 'widgets', 'widget-visibility' ];
@@ -17,11 +22,26 @@ export const isSettingsConsolidationEnabled = () =>
 	Boolean( getScriptData()?.myJetpack?.settingsConsolidation );
 
 /**
+ * Whether My Jetpack shows the notices this screen did; an older My Jetpack leaves it out, which keeps them here.
+ *
+ * @return {boolean} True when the moved notices leave this screen.
+ */
+export const areSettingsNoticesInMyJetpack = () =>
+	Boolean( getScriptData()?.myJetpack?.showsSettingsNotices );
+
+/**
  * Where the Ads settings live now, from the Jetpack plugin's `Jetpack_Ads_Settings_Home`.
  *
  * @return {string|null} The URL, or null while the Ads card stays on this screen.
  */
 export const getAdsSettingsUrl = () => getScriptData()?.monetize?.adsSettingsUrl || null;
+
+/**
+ * The Monetize page's Payments tab, from the Jetpack plugin's `Jetpack_Monetize_Feature_Flags`.
+ *
+ * @return {string|null} The URL, or null where payment links still go to WordPress.com.
+ */
+export const getMonetizePaymentsUrl = () => getScriptData()?.monetize?.paymentsUrl || null;
 
 /**
  * Modules whose Settings card is gone once settings move out, with no pointer left, so a search for them finds nothing here.
@@ -44,7 +64,7 @@ export function getMovedOutModules( state ) {
 			)
 		: [];
 
-	// WoA keeps the Reader on, so a pointer to its switch would mislead there.
+	// WoA keeps the Reader on and hides its Features row, so a pointer or a search there would find nothing.
 	const offWoA = isWoASite() ? [ 'wpcom-reader' ] : [];
 
 	return [ 'earn', ...offWoA, ...hiddenInFeatures ];
@@ -69,6 +89,15 @@ export const isMovedOut = ( module, state ) => getMovedOutModules( state ).inclu
  */
 export const isInSettingsPanel = state =>
 	isSettingsConsolidationEnabled() && userCanManageModules( state );
+
+/**
+ * Whether Post by Email's card gives way to a pointer to the user's Profile page, which holds the same settings.
+ *
+ * @param {object} state - Global state tree.
+ * @return {boolean} True once settings move out, for users who cannot manage modules.
+ */
+export const isPostByEmailOnProfile = state =>
+	isSettingsConsolidationEnabled() && ! userCanManageModules( state );
 
 /**
  * Whether a module's Settings toggle gives way to its switch in My Jetpack › Features, leaving only a search result that points there.
@@ -101,6 +130,26 @@ export function isDeprecatedInFeatures( state, module ) {
 }
 
 /**
+ * Whether a search matches the Privacy card's search terms.
+ *
+ * @param {string} searchTerm - The search term.
+ * @return {boolean} True on a match.
+ */
+export const searchFindsPrivacy = searchTerm =>
+	!! searchTerm &&
+	[
+		_x( 'privacy', 'Search term.', 'jetpack' ),
+		_x( 'tracks', 'Search term.', 'jetpack' ),
+		_x( 'data', 'Search term.', 'jetpack' ),
+		_x( 'gdpr', 'Search term.', 'jetpack' ),
+		_x( 'tos', 'Search term.', 'jetpack' ),
+		_x( 'terms of service', 'Search term.', 'jetpack' ),
+	]
+		.join( ' ' )
+		.toLowerCase()
+		.includes( searchTerm.toLowerCase() );
+
+/**
  * Whether a search names Google Analytics, in English or the site's language.
  *
  * @param {string} searchTerm - The search term.
@@ -111,3 +160,14 @@ export const searchFindsGoogleAnalytics = searchTerm =>
 	`google analytics ${ _x( 'Google Analytics', 'Settings header', 'jetpack' ) }`
 		.toLowerCase()
 		.includes( searchTerm.toLowerCase() );
+
+/**
+ * Whether the Stats settings left this screen for a Stats page: the Stats dashboard's, or Stats v2's.
+ *
+ * Classic Stats keeps them here until `jetpack-stats-classic-page-retired` turns Stats v2 on for every site.
+ *
+ * @param {object} state - Global state tree.
+ * @return {boolean} True when the Stats card leaves the Traffic tab for a search result.
+ */
+export const areStatsSettingsMovedOut = state =>
+	isSettingsConsolidationEnabled() && ( isOdysseyStatsEnabled( state ) || hasAnalyticsDashboard() );

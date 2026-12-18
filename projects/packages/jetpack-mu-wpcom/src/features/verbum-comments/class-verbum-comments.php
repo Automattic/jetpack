@@ -10,8 +10,6 @@
 
 namespace Automattic\Jetpack;
 
-use WP_Error;
-
 require_once __DIR__ . '/assets/class-wpcom-rest-api-v2-verbum-auth.php';
 require_once __DIR__ . '/assets/class-wpcom-rest-api-v2-verbum-oembed.php';
 require_once __DIR__ . '/assets/class-verbum-gutenberg-editor.php';
@@ -67,7 +65,6 @@ class Verbum_Comments {
 		remove_action( 'comment_form', 'subscription_comment_form' );
 		remove_all_filters( 'comment_form_default_fields' );
 		add_filter( 'comment_form_default_fields', array( $this, 'comment_form_default_fields' ) );
-		add_action( 'clear_auth_cookie', array( $this, 'clear_fb_cookies' ) );
 
 		// Fix comment reply link when `comment_registration` is required.
 		add_filter( 'comment_reply_link', array( $this, 'comment_reply_link' ), 10, 4 );
@@ -79,8 +76,6 @@ class Verbum_Comments {
 
 		// Do things before the comment is accepted.
 		add_action( 'pre_comment_on_post', array( $this, 'check_comment_allowed' ), 10, 1 );
-		add_action( 'pre_comment_on_post', array( $this, 'allow_logged_out_user_to_comment_as_external' ), 100 ); // Set priority high to run after check to make sure they are logged in to the external service.
-		add_filter( 'preprocess_comment', array( $this, 'verify_external_account' ), 0 );
 
 		// After the comment is saved, we add meta data to the comment.
 		add_action( 'comment_post', array( $this, 'add_verbum_meta_data' ) );
@@ -108,15 +103,8 @@ class Verbum_Comments {
 	 * Load the div where Verbum app is rendered.
 	 */
 	public function verbum_render_element() {
-		$color_scheme = get_blog_option( $this->blog_id, 'jetpack_comment_form_color_scheme' );
-		$comment_url  = $this->get_form_action();
-
-		if ( ! $color_scheme ) {
-			// Default to transparent because it is more adaptable than white or dark.
-			$color_scheme = 'transparent';
-		}
-
-		$verbum = '<div class="comment-form__verbum ' . $color_scheme . '"></div>' . $this->hidden_fields();
+		$comment_url = $this->get_form_action();
+		$verbum      = '<div class="comment-form__verbum ' . esc_attr( $this->get_color_scheme() ) . '"></div>' . $this->hidden_fields();
 
 		// If the blog requires login, Verbum need to be wrapped in a <form> to work.
 		// Verbum is given `mustLogIn` to handle the login flow.
@@ -126,6 +114,18 @@ class Verbum_Comments {
 		} else {
 			return $verbum;
 		}
+	}
+
+	/**
+	 * Get the comment form color scheme. The option is synced from Jetpack sites, so it is untrusted.
+	 *
+	 * @return string
+	 */
+	private function get_color_scheme() {
+		$color_scheme = get_blog_option( $this->blog_id, 'jetpack_comment_form_color_scheme' );
+
+		// Default to transparent because it is more adaptable than white or dark.
+		return in_array( $color_scheme, array( 'light', 'dark', 'transparent' ), true ) ? $color_scheme : 'transparent';
 	}
 
 	/**
@@ -206,7 +206,6 @@ class Verbum_Comments {
 		$css_mtime        = filemtime( ABSPATH . '/widgets.wp.com/verbum-block-editor/block-editor.css' );
 		$js_mtime         = filemtime( ABSPATH . '/widgets.wp.com/verbum-block-editor/block-editor.min.js' );
 		$vbe_cache_buster = max( $js_mtime, $css_mtime );
-		$color_scheme     = get_blog_option( $this->blog_id, 'jetpack_comment_form_color_scheme' );
 
 		// Only users with unfiltered_html get this signed nonce, the closest signed proxy for admin.
 		$retirement_notice_url = '';
@@ -301,7 +300,7 @@ class Verbum_Comments {
 					'isRTL'                              => is_rtl(),
 					'vbeCacheBuster'                     => $vbe_cache_buster,
 					'iframeUniqueId'                     => $iframe_unique_id,
-					'colorScheme'                        => $color_scheme,
+					'colorScheme'                        => $this->get_color_scheme(),
 					'retirementNoticeUrl'                => $retirement_notice_url,
 				),
 				JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
@@ -344,7 +343,7 @@ class Verbum_Comments {
 				'logged_in_as'         => '',
 				'comment_notes_before' => '',
 				'comment_notes_after'  => '',
-				'title_reply'          => $title_reply,
+				'title_reply'          => esc_html( $title_reply ),
 				/* translators: % is the original posters name */
 				'title_reply_to'       => __( 'Leave a reply to %s', 'jetpack-mu-wpcom' ),
 				'cancel_reply_link'    => __( 'Cancel reply', 'jetpack-mu-wpcom' ),
@@ -421,78 +420,6 @@ HTML;
 	}
 
 	/**
-	 * Clear FB comments on logout. wp-login.php doesn't clear these by default.
-	 *
-	 * @return void
-	 */
-	public function clear_fb_cookies() {
-		setcookie( 'wpc_fbc', ' ', time() - YEAR_IN_SECONDS, COOKIEPATH, COOKIE_DOMAIN, false, true );
-	}
-
-	/**
-	 * Check Facebook token and return the user data.
-	 */
-	public static function verify_facebook_identity() {
-		$data = isset( $_COOKIE['wpc_fbc'] ) ? wp_parse_args( sanitize_text_field( wp_unslash( $_COOKIE['wpc_fbc'] ) ) ) : array();
-
-		if ( empty( $data['access_token'] ) ) {
-			return new WP_Error( 'facebook', __( 'Error: your Facebook login has expired.', 'jetpack-mu-wpcom' ) );
-		}
-
-		// Make a new request using the access token we were given.
-		$request = wp_remote_get( 'https://graph.facebook.com/v6.0/me?fields=name,email,picture,id&access_token=' . rawurlencode( $data['access_token'] ) );
-		if ( 200 !== wp_remote_retrieve_response_code( $request ) ) {
-			return new WP_Error( 'facebook', __( 'Error: your Facebook login has expired.', 'jetpack-mu-wpcom' ) );
-		}
-
-		$body = wp_remote_retrieve_body( $request );
-		$json = json_decode( $body );
-
-		if ( ! $body || ! $json ) {
-			return new WP_Error( 'facebook', __( 'Error: your Facebook login has expired.', 'jetpack-mu-wpcom' ) );
-		}
-
-		return $json;
-	}
-
-	/**
-	 * Allows a logged out user to leave a comment as a facebook credentialed user.
-	 * Overrides WordPress' core comment_registration option to treat the commenter as "registered" (verified) users.
-	 */
-	public function allow_logged_out_user_to_comment_as_external() {
-		$service = isset( $_POST['hc_post_as'] ) ? sanitize_text_field( wp_unslash( $_POST['hc_post_as'] ) ) : false; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked before saving comment
-
-		if ( $service !== 'facebook' ) {
-			return;
-		}
-
-		add_filter( 'pre_option_comment_registration', '__return_zero' );
-		add_filter( 'pre_option_require_name_email', '__return_zero' );
-	}
-
-	/**
-	 * Check if the comment is allowed by verifying the Facebook token.
-	 *
-	 * @param array $comment_data - The comment data.
-	 * @return WP_Error|array The comment data if the comment is allowed, or a WP_Error if not.
-	 */
-	public function verify_external_account( $comment_data ) {
-		$service = isset( $_POST['hc_post_as'] ) ? sanitize_text_field( wp_unslash( $_POST['hc_post_as'] ) ) : false; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked before saving comment
-
-		if ( $service === 'facebook' ) {
-			$fb_comment_data = self::verify_facebook_identity();
-
-			if ( is_wp_error( $fb_comment_data ) ) {
-				wp_die( esc_html( $fb_comment_data->get_error_message() ) );
-			}
-
-			$comment_data['highlander'] = 'facebook';
-		}
-
-		return $comment_data;
-	}
-
-	/**
 	 * Verify nonce before accepting comment.
 	 *
 	 * @param int $comment_id The comment ID.
@@ -563,8 +490,6 @@ HTML;
 		$comment_meta = array();
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce checked before saving comment
 		$allowed_subscription_modal_statuses = array( 'showed', 'hidden_is_blog_member', 'hidden_jetpack', 'hidden_disabled', 'hidden_cookies_disabled', 'hidden_subscribe_not_enabled', 'hidden_already_subscribed', 'hidden_views_limit' );
-		$hc_avatar                           = isset( $_POST['hc_avatar'] ) ? esc_url_raw( wp_unslash( $_POST['hc_avatar'] ) ) : '';
-		$hc_userid                           = isset( $_POST['hc_foreign_user_id'] ) ? sanitize_text_field( wp_unslash( $_POST['hc_foreign_user_id'] ) ) : '';
 		$service                             = isset( $_POST['hc_post_as'] ) ? sanitize_text_field( wp_unslash( $_POST['hc_post_as'] ) ) : '';
 		$verbum_loaded_editor                = isset( $_POST['verbum_loaded_editor'] ) ? sanitize_text_field( wp_unslash( $_POST['verbum_loaded_editor'] ) ) : '';
 		$verbum_subscription_modal_show      = isset( $_POST['verbum_show_subscription_modal'] ) && in_array( $_POST['verbum_show_subscription_modal'], $allowed_subscription_modal_statuses, true ) ? sanitize_text_field( wp_unslash( $_POST['verbum_show_subscription_modal'] ) ) : '';
@@ -577,14 +502,6 @@ HTML;
 			bump_stats_extras( 'verbum-subscription-modal', $verbum_subscription_modal_show );
 		}
 		switch ( $service ) {
-			case 'facebook':
-				$comment_meta['hc_post_as']         = 'facebook';
-				$comment_meta['hc_avatar']          = $hc_avatar;
-				$comment_meta['hc_foreign_user_id'] = $hc_userid;
-
-				bump_stats_extras( 'verbum-comment-posted', 'facebook' );
-				break;
-
 			case 'wordpress': // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText
 				if ( 'wpcom' === wpcom_blog_site_id_label() ) {
 					do_action( 'highlander_wpcom_post_comment_bump_stat', $comment_id );

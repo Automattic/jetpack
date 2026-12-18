@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom';
 import { jest } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
 	EMPTY_LOCAL_BUSINESS,
 	EMPTY_LOCAL_BUSINESS_DEFAULTS,
@@ -31,7 +31,7 @@ const makeForm = ( overrides: Partial< SchemaSettingsForm > = {} ): SchemaSettin
 	defaults: { name: 'Acme Co', description: 'We make things' },
 	localBusiness: EMPTY_LOCAL_BUSINESS,
 	localBusinessDefaults: EMPTY_LOCAL_BUSINESS_DEFAULTS,
-	person: { name: '', description: '', sameAs: [] },
+	person: { name: '', description: '', sameAs: [], image: null },
 	personDefaults: { name: 'Acme Co', description: 'We make things' },
 	isSaving: false,
 	isOrganizationDirty: false,
@@ -68,6 +68,11 @@ jest.unstable_mockModule( '../schema-settings/style.module.scss', () => ( {
 		dayLabel: 'schema-day-label',
 		avatar: 'schema-avatar',
 	},
+} ) );
+
+const loadMediaLibrary = jest.fn< () => Promise< void > >();
+jest.unstable_mockModule( '@automattic/jetpack-components/tools/load-media-library', () => ( {
+	loadMediaLibrary,
 } ) );
 
 const { default: schemaStyles } = await import( '../schema-settings/style.module.scss' );
@@ -114,6 +119,7 @@ describe( 'SchemaCard', () => {
 					name: 'Saved person',
 					description: 'Saved bio',
 					sameAs: [ 'https://example.test/person' ],
+					image: null,
 				},
 				isPersonDirty: true,
 				organization: {
@@ -136,10 +142,12 @@ describe( 'SchemaCard', () => {
 			).toHaveAccessibleDescription( 'Paused while Yoast SEO is active.' );
 			for ( const control of [
 				...screen.getAllByRole( 'textbox' ),
-				...screen.getAllByRole( 'checkbox' ),
 				...screen.getAllByRole( 'radio' ),
 			] ) {
 				expect( control ).toBeDisabled();
+			}
+			for ( const control of screen.getAllByRole( 'switch' ) ) {
+				expect( control ).toHaveAttribute( 'aria-disabled', 'true' );
 			}
 			const saveLabel = siteRepresents === 'person' ? 'Save person' : 'Save schema settings';
 			expect( screen.getByRole( 'button', { name: saveLabel } ) ).toHaveAttribute(
@@ -154,7 +162,7 @@ describe( 'SchemaCard', () => {
 			// eslint-disable-next-line testing-library/prefer-user-event
 			fireEvent.click( screen.getByRole( 'button', { name: saveLabel } ) );
 			// eslint-disable-next-line testing-library/prefer-user-event
-			fireEvent.click( screen.getByRole( 'checkbox', { name: 'Breadcrumbs' } ) );
+			fireEvent.click( screen.getByRole( 'switch', { name: 'Breadcrumbs' } ) );
 			// eslint-disable-next-line testing-library/prefer-user-event
 			fireEvent.click(
 				screen.getByRole( 'radio', {
@@ -304,7 +312,12 @@ describe( 'SchemaCard', () => {
 	it( 'computes the status from the Person entity when the site represents a person', () => {
 		mockForm = makeForm( {
 			siteRepresents: 'person',
-			person: { name: '', description: '', sameAs: [ 'https://linkedin.com/in/jane' ] },
+			person: {
+				name: '',
+				description: '',
+				sameAs: [ 'https://linkedin.com/in/jane' ],
+				image: null,
+			},
 		} );
 		renderCard();
 
@@ -314,7 +327,7 @@ describe( 'SchemaCard', () => {
 	it( 'does not count an empty Person profile row toward completion', () => {
 		mockForm = makeForm( {
 			siteRepresents: 'person',
-			person: { name: '', description: '', sameAs: [ '' ] },
+			person: { name: '', description: '', sameAs: [ '' ], image: null },
 		} );
 		renderCard();
 
@@ -345,7 +358,7 @@ describe( 'SchemaCard', () => {
 
 		expect( screen.getByRole( 'textbox', { name: 'Short bio' } ) ).toBeInTheDocument();
 		// No local-business affordance, and no Organization fieldset, on this branch.
-		expect( screen.queryByRole( 'checkbox', { name: /local business/ } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'switch', { name: /local business/ } ) ).not.toBeInTheDocument();
 		expect(
 			screen.queryByRole( 'group', { name: 'Organization details' } )
 		).not.toBeInTheDocument();
@@ -367,11 +380,51 @@ describe( 'SchemaCard', () => {
 		expect( savePerson ).toHaveBeenCalledTimes( 1 );
 	} );
 
+	it( 'sets and removes the Person image through the hook', async () => {
+		const image = { id: 7, src: 'https://example.test/headshot.jpg', alt_text: 'Jane' };
+		const selection = {
+			first: () => ( { toJSON: () => ( { id: image.id, url: image.src, alt: image.alt_text } ) } ),
+		};
+		// `wp.media` is missing until loaded, and its frame picks the headshot as soon as it opens.
+		let onSelect = () => {};
+		loadMediaLibrary.mockImplementation( async () => {
+			( window as unknown as { wp?: unknown } ).wp = {
+				media: () => ( {
+					on: ( _event: string, callback: () => void ) => ( onSelect = callback ),
+					open: () => onSelect(),
+					state: () => ( { get: () => selection } ),
+				} ),
+			};
+		} );
+
+		mockForm = makeForm( { siteRepresents: 'person' } );
+		const { rerender } = renderCard();
+		expandCard();
+		const field = screen.getByRole( 'group', { name: 'Person image' } );
+
+		// eslint-disable-next-line testing-library/prefer-user-event -- single click; see note above.
+		fireEvent.click( within( field ).getByRole( 'button', { name: 'Choose image' } ) );
+		await waitFor( () => expect( setPersonField ).toHaveBeenLastCalledWith( { image } ) );
+
+		mockForm = makeForm( { siteRepresents: 'person', person: { ...mockForm.person, image } } );
+		rerender( <SchemaCard initialSettings={ bootstrap } /> );
+		expect( within( field ).getByRole( 'img', { name: 'Jane' } ) ).toHaveAttribute(
+			'src',
+			image.src
+		);
+
+		// eslint-disable-next-line testing-library/prefer-user-event -- single click; see note above.
+		fireEvent.click( within( field ).getByRole( 'button', { name: 'Remove image' } ) );
+		expect( setPersonField ).toHaveBeenLastCalledWith( { image: null } );
+
+		delete ( window as unknown as { wp?: unknown } ).wp;
+	} );
+
 	it( 'disables saving a Person with an invalid social profile URL', () => {
 		mockForm = makeForm( {
 			siteRepresents: 'person',
 			isPersonDirty: true,
-			person: { name: '', description: '', sameAs: [ 'not a url' ] },
+			person: { name: '', description: '', sameAs: [ 'not a url' ], image: null },
 		} );
 		renderCard();
 		expandCard();
@@ -392,7 +445,7 @@ describe( 'SchemaCard', () => {
 		renderCard();
 		expandCard();
 
-		const toggle = screen.getByRole( 'checkbox', { name: 'Breadcrumbs' } );
+		const toggle = screen.getByRole( 'switch', { name: 'Breadcrumbs' } );
 		expect( toggle ).toBeChecked();
 
 		// eslint-disable-next-line testing-library/prefer-user-event -- single click; see note above.
@@ -407,7 +460,7 @@ describe( 'SchemaCard', () => {
 		renderCard();
 		expandCard();
 
-		const toggle = screen.getByRole( 'checkbox', { name: 'Breadcrumbs' } );
+		const toggle = screen.getByRole( 'switch', { name: 'Breadcrumbs' } );
 		expect( toggle ).not.toBeChecked();
 
 		// eslint-disable-next-line testing-library/prefer-user-event -- single click; see note above.
@@ -422,7 +475,7 @@ describe( 'SchemaCard', () => {
 		const nameField = screen.getByRole( 'textbox', { name: orgNameField } );
 		expect( nameField ).toHaveValue( '' );
 		expect( nameField ).toHaveAttribute( 'placeholder', 'Acme Co' );
-		expect( screen.getByRole( 'checkbox', { name: /local business/ } ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'switch', { name: /local business/ } ) ).toBeInTheDocument();
 	} );
 
 	it( 'adds an Organization social-profile row through the hook', () => {
@@ -456,7 +509,7 @@ describe( 'SchemaCard', () => {
 		expandCard();
 
 		// eslint-disable-next-line testing-library/prefer-user-event -- single click; see note above.
-		fireEvent.click( screen.getByRole( 'checkbox', { name: /local business/ } ) );
+		fireEvent.click( screen.getByRole( 'switch', { name: /local business/ } ) );
 
 		expect( setLocalBusinessField ).toHaveBeenCalledWith( { enabled: true } );
 	} );
@@ -520,7 +573,10 @@ describe( 'SchemaCard', () => {
 			'aria-disabled',
 			'true'
 		);
-		expect( screen.getByRole( 'checkbox', { name: 'Breadcrumbs' } ) ).toBeDisabled();
+		expect( screen.getByRole( 'switch', { name: 'Breadcrumbs' } ) ).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
 	} );
 
 	it( 'enables the Save when a valid local business and valid profile links are set', () => {

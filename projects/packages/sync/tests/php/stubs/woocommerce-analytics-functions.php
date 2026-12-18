@@ -38,14 +38,3 @@ if ( ! function_exists( 'wc_get_order' ) ) {
 		return false;
 	}
 }
-
-if ( ! function_exists( 'wc_timezone_offset' ) ) {
-	/**
-	 * Return a half-hour site offset.
-	 *
-	 * @return int
-	 */
-	function wc_timezone_offset() {
-		return 19800;
-	}
-}

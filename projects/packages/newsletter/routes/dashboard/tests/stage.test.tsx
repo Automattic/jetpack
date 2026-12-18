@@ -105,6 +105,11 @@ jest.mock( '../../../src/settings/newsletter-settings', () => ( {
 	},
 } ) );
 
+jest.mock( '../../../_inc/components/owner-email-notice', () => ( {
+	__esModule: true,
+	default: () => null,
+} ) );
+
 jest.mock( '../components/overview-body', () => ( {
 	__esModule: true,
 	default: () => <div data-testid="overview-body" />,
@@ -229,6 +234,55 @@ describe( 'Newsletter dashboard Stage analytics', () => {
 			tab: 'settings',
 			previous_tab: 'overview',
 		} );
+	} );
+
+	it( 'records the tab again when the admin shell shows the page again, not on its first show', () => {
+		mockSearch.mockReturnValue( { tab: 'settings' } );
+		render( <Stage /> );
+		const shown = ( page: string, firstShow: boolean ) =>
+			window.dispatchEvent(
+				new CustomEvent( 'jetpack-admin-shell:page-shown', { detail: { page, firstShow } } )
+			);
+
+		shown( 'jetpack-newsletter', true );
+		shown( 'my-jetpack', false );
+		shown( 'jetpack-newsletter', false );
+
+		expect( mockRecordEvent ).toHaveBeenCalledTimes( 2 );
+		expect( mockRecordEvent ).toHaveBeenLastCalledWith( 'jetpack_newsletter_tab_view', {
+			site_type: 'jetpack',
+			tab: 'settings',
+		} );
+	} );
+
+	it.each( [
+		[ 'another tab', 'settings', { tab: 'settings', previous_tab: 'overview' } ],
+		[ 'the same tab at another URL', 'stats', { tab: 'overview' } ],
+	] )( 'records one view when the admin shell shows the page again at %s', ( _, tab, view ) => {
+		const { rerender } = render( <Stage /> );
+		mockRecordEvent.mockClear();
+
+		window.dispatchEvent(
+			new CustomEvent( 'jetpack-admin-shell:page-hidden', {
+				detail: { page: 'jetpack-newsletter', next: 'my-jetpack' },
+			} )
+		);
+		mockSearch.mockReturnValue( { tab } );
+		rerender( <Stage /> );
+		window.dispatchEvent(
+			new CustomEvent( 'jetpack-admin-shell:page-shown', {
+				detail: {
+					page: 'jetpack-newsletter',
+					firstShow: false,
+					routeChanged: true,
+					url: `https://example.com/wp-admin/admin.php?page=jetpack-newsletter&p=%2F%3Ftab%3D${ tab }`,
+				},
+			} )
+		);
+
+		expect( mockRecordEvent.mock.calls ).toEqual( [
+			[ 'jetpack_newsletter_tab_view', { site_type: 'jetpack', ...view } ],
+		] );
 	} );
 
 	it( 'records an old ?tab=stats link as the Overview tab', () => {

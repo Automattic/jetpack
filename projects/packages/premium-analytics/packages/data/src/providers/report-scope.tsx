@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { type DateRange } from '@jetpack-premium-analytics/datetime';
+import { type DateRange, type DateStepId } from '@jetpack-premium-analytics/datetime';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 /**
  * Internal dependencies
@@ -9,13 +9,32 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { NO_LOCKED_INTERVALS, type LockableInterval } from '../utils/interval';
 import type { StatsDatePolicy } from '../utils/stats-date-policy';
 
-/** The copy and links of the upsell beside a control's locked options. */
+/**
+ * The copy beside a control's locked options: its description, its link and its action.
+ */
 export type DateLimitUpsellCopy = {
+	/**
+	 * Wraps in `<link>` the words that lead to `linkUrl`.
+	 */
 	description: string;
-	supportUrl: string;
-	upgradeUrl: string;
-	/** Called when the reader follows the upgrade link. */
-	onUpgradeClick?: () => void;
+
+	/**
+	 * Empty for no link.
+	 */
+	linkUrl: string;
+
+	/**
+	 * The link under the description, drawn with its own label; absent for none.
+	 */
+	action?: {
+		label: string;
+		url: string;
+
+		/**
+		 * Called when the reader follows the action.
+		 */
+		onClick?: () => void;
+	};
 };
 
 /** Date options the site's plan withholds, for the controls to show as locked. */
@@ -29,6 +48,12 @@ export type DateLimits = Pick<
 	intervalUpsell?: DateLimitUpsellCopy;
 };
 
+/** What a widget says about the period it opens. */
+export type OpenPeriodOptions = {
+	/** How the date arrows step it: the bucket's own unit, so a bar opened today steps whole. */
+	step?: DateStepId;
+};
+
 /**
  * What the surface a widget or table is rendering on offers.
  */
@@ -39,7 +64,7 @@ export type ReportScope = {
 	 * Applies a range a widget computed as the surface's period, drawing the date
 	 * control's attention to it. Absent where the host offers none.
 	 */
-	openPeriod?: ( range: Required< DateRange > ) => void;
+	openPeriod?: ( range: Required< DateRange >, options?: OpenPeriodOptions ) => void;
 	/**
 	 * The id the host's date control draws attention with while a period a widget set is
 	 * highlighted; undefined otherwise. Travels with `openPeriod`.

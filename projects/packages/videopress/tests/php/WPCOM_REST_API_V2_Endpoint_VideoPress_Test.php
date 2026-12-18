@@ -32,6 +32,13 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	private const ROUTE_PROMOTE         = '/wpcom/v2/videopress/promote/(?P<attachment_id>\d+)';
 
 	/**
+	 * The attachment send_meta_update() last updated.
+	 *
+	 * @var int
+	 */
+	private $meta_post_id = 0;
+
+	/**
 	 * Set up the test environment.
 	 */
 	public function setUp(): void {
@@ -955,6 +962,67 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Data provider for test_meta_update_checks_the_guid_when_sent.
+	 *
+	 * @return array<string, array{?string, int}>
+	 */
+	public static function provide_meta_update_guids() {
+		return array(
+			'no guid'                  => array( null, 200 ),
+			'matching guid'            => array( 'aBcDeFgH', 200 ),
+			'another video guid'       => array( 'zYxWvU98', 400 ),
+			'same guid, other letters' => array( 'abcdefgh', 400 ),
+		);
+	}
+
+	/**
+	 * A guid sent with a meta update must be the attachment's own; an update without one still goes through.
+	 *
+	 * @param string|null $guid   Guid to send, or null to send none.
+	 * @param int         $status Expected HTTP status.
+	 * @dataProvider provide_meta_update_guids
+	 */
+	#[DataProvider( 'provide_meta_update_guids' )]
+	public function test_meta_update_checks_the_guid_when_sent( $guid, $status ) {
+		$user_id = $this->login_as( 'administrator' );
+		$this->mock_connection( $user_id );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$attachment_id = $this->create_videopress_attachment( 'aBcDeFgH', \VIDEOPRESS_PRIVACY::IS_PRIVATE, $user_id );
+
+		$sent   = false;
+		$reply  = function () use ( &$sent ) {
+			$sent = true;
+			return array(
+				'headers'  => array(),
+				'body'     => 'true',
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+				'cookies'  => array(),
+			);
+		};
+		$params = array(
+			'id'              => $attachment_id,
+			'privacy_setting' => \VIDEOPRESS_PRIVACY::IS_PUBLIC,
+		);
+		if ( null !== $guid ) {
+			$params['guid'] = $guid;
+		}
+		$request = new \WP_REST_Request( 'POST', self::ROUTE_META );
+		$request->set_header( 'content-type', 'application/json' );
+		$request->set_body( wp_json_encode( $params, JSON_UNESCAPED_SLASHES ) );
+
+		add_filter( 'pre_http_request', $reply );
+		$response = rest_get_server()->dispatch( $request );
+		remove_filter( 'pre_http_request', $reply );
+		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+
+		$this->assertSame( $status, $response->get_status() );
+		$this->assertSame( 200 === $status, $sent, 'Only an accepted update may reach WordPress.com.' );
+	}
+
+	/**
 	 * The poster read must stay closed to logged-out visitors.
 	 *
 	 * Per-video authorization alone does not close this route to anonymous
@@ -1408,6 +1476,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 		);
 		update_post_meta( $post_id, 'videopress_guid', 'abcDEF12' );
 		wp_update_attachment_metadata( $post_id, array( 'videopress' => array( 'display_embed' => true ) ) );
+		$this->meta_post_id = $post_id;
 
 		$sent    = null;
 		$capture = function ( $preempt, $args ) use ( &$sent ) {
@@ -1432,6 +1501,16 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
 		$this->assertIsArray( $sent, 'The meta update was not sent to WordPress.com.' );
 		return (array) $sent;
+	}
+
+	/**
+	 * A rating saves on the site even when the video's metadata has none yet.
+	 */
+	public function test_update_meta_saves_a_rating_the_metadata_lacks() {
+		$this->send_meta_update( array( 'rating' => 'PG-13' ) );
+
+		$this->assertSame( 'PG-13', wp_get_attachment_metadata( $this->meta_post_id )['videopress']['rating'] );
+		$this->assertSame( 'PG-13', get_post_meta( $this->meta_post_id, 'videopress_rating', true ) );
 	}
 
 	/**
@@ -1473,5 +1552,34 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 		$sent = $this->send_meta_update( array( 'display_embed' => true ) );
 
 		$this->assertTrue( $sent['display_embed'] );
+	}
+
+	/**
+	 * Test that a video can't allow downloads while the site setting turns them off.
+	 */
+	public function test_update_meta_drops_allow_download_on_while_site_disables_downloads() {
+		update_option( 'videopress_download_disabled', true );
+
+		$sent = $this->send_meta_update(
+			array(
+				'allow_download' => true,
+				'title'          => 'Renamed',
+			)
+		);
+
+		$this->assertArrayNotHasKey( 'allow_download', $sent );
+		$this->assertSame( 'Renamed', $sent['title'] );
+		delete_option( 'videopress_download_disabled' );
+	}
+
+	/**
+	 * Test that each video controls its own downloads while the site allows them.
+	 */
+	public function test_update_meta_sends_allow_download_on_while_site_allows_downloads() {
+		delete_option( 'videopress_download_disabled' );
+
+		$sent = $this->send_meta_update( array( 'allow_download' => true ) );
+
+		$this->assertTrue( $sent['allow_download'] );
 	}
 }

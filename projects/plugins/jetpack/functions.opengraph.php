@@ -81,7 +81,7 @@ function jetpack_og_gate_twitter_cards( $tags ) {
 		) {
 			if ( (int) $image['src_width'] >= 300 && (int) $image['src_height'] >= 157 ) {
 				$card_type             = 'summary_large_image';
-				$tags['twitter:image'] = esc_url( add_query_arg( 'w', 640, $image['src'] ) );
+				$tags['twitter:image'] = esc_url( add_query_arg( 'w', 1200, $image['src'] ) );
 			} else {
 				$tags['twitter:image'] = esc_url( add_query_arg( 'w', 144, $image['src'] ) );
 			}
@@ -294,7 +294,11 @@ function jetpack_og_tags() {
 
 	// Shorten the description if it's too long.
 	if ( isset( $tags['og:description'] ) ) {
-		$tags['og:description'] = strlen( $tags['og:description'] ) > $description_length ? mb_substr( $tags['og:description'], 0, $description_length ) . '…' : $tags['og:description'];
+		if ( strlen( $tags['og:description'] ) > $description_length ) {
+			$tags['og:description'] = mb_substr( $tags['og:description'], 0, $description_length );
+			// Drop an HTML entity cut off by the truncation (e.g. "&#821"), so it isn't escaped into visible text later.
+			$tags['og:description'] = preg_replace( '/&#?[a-zA-Z0-9]*$/', '', $tags['og:description'] ) . '…';
+		}
 	}
 
 	// Try to add OG locale tag if the WP->FB data mapping exists.
@@ -903,6 +907,11 @@ function jetpack_og_get_description( $description = '', $data = null ) {
 	 */
 	$description = wp_trim_words( $description );
 
+	// In languages where that limit counts characters, it can cut an HTML entity in half. Drop what's left of it (e.g. "&#821").
+	if ( str_starts_with( wp_get_word_count_type(), 'characters' ) ) {
+		$description = preg_replace( '/&(?!#?[a-zA-Z0-9]+;)#?[a-zA-Z0-9]*/', '', $description );
+	}
+
 	// Let's set a default if we have no text by now.
 	if ( empty( $description ) ) {
 		/**
@@ -937,6 +946,11 @@ function jetpack_og_remove_query_blocks( $description ) {
 	// Handle non-string input
 	if ( ! is_string( $description ) ) {
 		return '';
+	}
+
+	// An older block-delimiter copy can load first and lack remove_blocks(); the loop below covers it.
+	if ( method_exists( Block_Scanner::class, 'remove_blocks' ) ) {
+		return Block_Scanner::remove_blocks( $description, 'query' );
 	}
 
 	$output         = '';

@@ -1,5 +1,4 @@
 @use "../../styles/widget-container" as *;
-@use "../../styles/widget-text" as *;
 
 // Size container so the state can shed its icon and padding on short tiles
 // (see the query below). Safe here: the empty state always sits in a
@@ -77,7 +76,7 @@
 	margin-block-end: var(--wpds-dimension-gap-md);
 }
 
-.description {
-
-	@include widget-text-weight;
+// The weight of the error state's title.
+.title {
+	font-weight: var(--wpds-typography-font-weight-emphasis);
 }

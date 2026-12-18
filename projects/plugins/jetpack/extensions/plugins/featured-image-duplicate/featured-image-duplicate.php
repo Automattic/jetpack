@@ -50,6 +50,7 @@ function can_edit_post_meta( $allowed, $meta_key, $object_id ) {
  */
 function register_meta_keys() {
 	foreach ( POST_TYPES as $post_type ) {
+		// Let REST default to false so unset metadata compares equal to the revision.
 		register_post_meta(
 			$post_type,
 			HIDE_META_KEY,
@@ -57,7 +58,6 @@ function register_meta_keys() {
 				'type'              => 'boolean',
 				'description'       => __( 'Whether to hide the featured image on this post’s own page.', 'jetpack' ),
 				'single'            => true,
-				'default'           => false,
 				'show_in_rest'      => true,
 				'revisions_enabled' => true, // Saved with autosaves, so Preview of a published post matches the checkbox.
 				'auth_callback'     => __NAMESPACE__ . '\can_edit_post_meta',

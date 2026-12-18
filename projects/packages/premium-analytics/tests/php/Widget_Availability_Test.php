@@ -244,6 +244,55 @@ class Widget_Availability_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Every type in the `ai-traffic` namespace, including one added later, is available exactly where the AI and bot traffic surfaces are.
+	 *
+	 * @dataProvider provide_ai_traffic_support
+	 *
+	 * @param bool     $has_ai_traffic Whether the site and reader get the AI traffic surfaces.
+	 * @param string[] $expected       The widget types left available.
+	 */
+	#[DataProvider( 'provide_ai_traffic_support' )]
+	public function test_type_policy_gates_the_ai_traffic_namespace( $has_ai_traffic, $expected ) {
+		$candidates = array_map(
+			static function ( $name ) {
+				return array(
+					'name'     => $name,
+					'category' => 'traffic',
+				);
+			},
+			array( 'ai-traffic/top-ai-companies', 'ai-traffic/not-yet-listed', 'jpa/top-posts' )
+		);
+
+		$this->assertSame(
+			$expected,
+			array_column(
+				remove_unsupported_widget_items(
+					$candidates,
+					'name',
+					array(
+						'is_wpcom_simple' => true,
+						'has_videopress'  => true,
+						'has_ai_traffic'  => $has_ai_traffic,
+					)
+				),
+				'name'
+			)
+		);
+	}
+
+	/**
+	 * Data provider for test_type_policy_gates_the_ai_traffic_namespace.
+	 *
+	 * @return array
+	 */
+	public static function provide_ai_traffic_support() {
+		return array(
+			'with the AI traffic surfaces'    => array( true, array( 'ai-traffic/top-ai-companies', 'ai-traffic/not-yet-listed', 'jpa/top-posts' ) ),
+			'without the AI traffic surfaces' => array( false, array( 'jpa/top-posts' ) ),
+		);
+	}
+
+	/**
 	 * The registry callback drops the video widgets when VideoPress is absent.
 	 */
 	public function test_registry_callback_removes_video_widgets_without_videopress() {

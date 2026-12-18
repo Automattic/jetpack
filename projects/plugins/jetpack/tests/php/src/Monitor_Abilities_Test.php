@@ -10,6 +10,7 @@ use Automattic\Jetpack\WP_Abilities\Registrar;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
+require_once JETPACK__PLUGIN_DIR . 'modules/monitor/abilities/class-monitor-abilities.php';
 require_once __DIR__ . '/class-monitor-abilities-test-stub.php';
 
 /**
@@ -194,8 +195,8 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Both abilities are agent-facing, so each must expose the `meta.mcp`
-	 * descriptor (public tool) alongside `show_in_rest`, matching the sibling
+	 * Both abilities are agent-facing, so each must set `meta.public` and expose the
+	 * `meta.mcp` descriptor (public tool) alongside `show_in_rest`, matching the sibling
 	 * `jetpack/get-modules` and `jetpack/set-module-status` definitions.
 	 *
 	 * @dataProvider provider_ability_slugs
@@ -205,6 +206,8 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 	#[DataProvider( 'provider_ability_slugs' )]
 	public function test_abilities_expose_public_mcp_tool_metadata( string $slug ) {
 		$meta = Monitor_Abilities::get_abilities()[ $slug ]['meta'];
+		$this->assertArrayHasKey( 'public', $meta, "{$slug} should declare meta.public." );
+		$this->assertTrue( $meta['public'], "{$slug} should be marked public." );
 		$this->assertTrue( $meta['show_in_rest'], "{$slug} should be exposed in REST." );
 		$this->assertArrayHasKey( 'mcp', $meta, "{$slug} should carry mcp metadata so MCP/agent tooling can discover it." );
 		$this->assertTrue( $meta['mcp']['public'], "{$slug} mcp metadata should be public." );
@@ -349,6 +352,22 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 		$this->assertFalse( Monitor_Abilities::can_manage_monitor() );
 	}
 
+	public function test_can_manage_monitor_denies_contributor_who_can_open_the_jetpack_admin_page() {
+		wp_set_current_user(
+			wp_insert_user(
+				array(
+					'user_login' => 'monitor_abilities_contributor_' . wp_generate_password( 8, false, false ),
+					'user_pass'  => 'pw',
+					'user_email' => 'contributor_' . wp_generate_password( 6, false, false ) . '@example.test',
+					'role'       => 'contributor',
+				)
+			)
+		);
+
+		$this->assertTrue( current_user_can( 'jetpack_admin_page' ) );
+		$this->assertFalse( Monitor_Abilities::can_manage_monitor() );
+	}
+
 	public function test_can_manage_monitor_denies_anonymous() {
 		wp_set_current_user( 0 );
 		$this->assertFalse( Monitor_Abilities::can_manage_monitor() );
@@ -364,6 +383,22 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 		wp_set_current_user( $this->admin_id );
 
 		$result = Monitor_Abilities::get_monitor_status();
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_monitor_module_inactive', $result->get_error_code() );
+	}
+
+	/**
+	 * A call without input reaches the callback (its module check) instead of failing input validation.
+	 */
+	public function test_get_monitor_status_runs_without_input() {
+		if ( ! function_exists( 'wp_get_ability' ) || ! function_exists( 'wp_register_ability' ) ) {
+			$this->markTestSkipped( 'Abilities API not available in this WP version.' );
+		}
+		wp_set_current_user( $this->admin_id );
+		$this->fire_abilities_lifecycle();
+
+		$result = wp_get_ability( 'jetpack-monitor/get-monitor-status' )->execute();
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertSame( 'jetpack_monitor_module_inactive', $result->get_error_code() );
@@ -533,9 +568,7 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 
 	/**
 	 * Happy-path: module active, user connected, both remote reads succeed.
-	 * The returned shape is the documented four-key contract with no nulls
-	 * except the (legitimate) `last_status_change=null` "no transition recorded
-	 * yet" signal.
+	 * The returned shape matches the output schema key for key.
 	 */
 	public function test_get_monitor_status_returns_full_shape_on_success() {
 		wp_set_current_user( $this->admin_id );
@@ -553,11 +586,17 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 
 		$result = Monitor_Abilities_Test_Stub::get_monitor_status();
 
-		$this->assertIsArray( $result );
-		$this->assertTrue( $result['module_active'] );
-		$this->assertTrue( $result['user_connected'] );
-		$this->assertTrue( $result['notifications_enabled'] );
-		$this->assertSame( '2024-01-15 12:34:56', $result['last_status_change'] );
+		$this->assertSame(
+			array(
+				'notifications_enabled' => true,
+				'last_status_change'    => '2024-01-15 12:34:56',
+			),
+			$result
+		);
+		$this->assertSame(
+			array_keys( Monitor_Abilities::get_abilities()['jetpack-monitor/get-monitor-status']['output_schema']['properties'] ),
+			array_keys( $result )
+		);
 	}
 
 	/**

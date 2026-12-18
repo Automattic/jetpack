@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import ConnectionScreen from '../index';
 
 const mockConnectScreen = jest.fn();
@@ -28,6 +28,13 @@ jest.mock(
 	() => () => 'admin.php?page=my-jetpack'
 );
 jest.mock( '../../close-link', () => () => null );
+const mockTrackingCallback = jest.fn();
+jest.mock( '../../../hooks/use-connection-error-tracking', () => ( {
+	useMyJetpackConnectionTracking: () => ( {
+		trackingCallback: mockTrackingCallback,
+		trackingContext: 'my-jetpack',
+	} ),
+} ) );
 
 const renderedFrom = () => mockConnectScreen.mock.lastCall[ 0 ].from;
 
@@ -38,6 +45,14 @@ beforeEach( () => {
 } );
 
 describe( 'ConnectionScreen', () => {
+	it( 'renders one page heading, Connect Jetpack, that screen readers can reach', () => {
+		render( <ConnectionScreen /> );
+
+		const headings = screen.getAllByRole( 'heading', { level: 1 } );
+		expect( headings ).toHaveLength( 1 );
+		expect( headings[ 0 ] ).toHaveTextContent( /^Connect Jetpack$/ );
+	} );
+
 	it( 'sends its own name when the link names no entry point', () => {
 		render( <ConnectionScreen /> );
 
@@ -76,6 +91,16 @@ describe( 'ConnectionScreen', () => {
 		expect( mockConnectScreen.mock.lastCall[ 0 ] ).toMatchObject( {
 			from: 'my_jetpack_header',
 			skipPricingPage: true,
+		} );
+	} );
+
+	it( 'reports registration failures as the My Jetpack connection screen', () => {
+		render( <ConnectionScreen /> );
+
+		expect( mockConnectScreen.mock.lastCall[ 0 ] ).toMatchObject( {
+			trackingCallback: mockTrackingCallback,
+			trackingContext: 'my-jetpack',
+			trackingPlacement: 'connection_screen',
 		} );
 	} );
 } );

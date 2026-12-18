@@ -17,7 +17,7 @@ const baseConfig = {
 		'plugin-wpds/no-token-fallback-values': true,
 
 		// In addition to what `@wordpress/stylelint-config/scss-stylistic` does by default, also ignore comments containing /stylelint-disable/.
-		'@stylistic/max-line-length': [
+		'@stylistic/scss/max-line-length': [
 			80,
 			{
 				ignore: 'non-comments',

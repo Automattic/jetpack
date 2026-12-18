@@ -44,10 +44,25 @@ class PayPal_REST_Controller_Test extends TestCase {
 	);
 
 	/**
+	 * Per-flag filter for the API-managed buttons flag.
+	 */
+	private const FLAG_FILTER = 'jetpack_feature_flag_enabled_' . PayPal_Payment_Buttons::API_MANAGED_BUTTONS_FLAG;
+
+	/**
+	 * Turn the API-managed buttons flag on.
+	 */
+	protected function setUp(): void {
+		parent::setUp();
+		add_filter( self::FLAG_FILTER, '__return_true' );
+	}
+
+	/**
 	 * Clean up after each test.
 	 */
 	protected function tearDown(): void {
 		parent::tearDown();
+
+		remove_all_filters( self::FLAG_FILTER );
 
 		// Clean up all options and transients.
 		delete_option( PayPal_OAuth::CREDENTIALS_OPTION_KEY );
@@ -148,10 +163,14 @@ class PayPal_REST_Controller_Test extends TestCase {
 
 	/**
 	 * Test that manage_options_permission_check returns WP_Error for unauthorized users.
+	 *
+	 * @param string $role Role of the current user. Empty for logged out.
+	 * @dataProvider unauthorized_users_provider
 	 */
-	public function test_permission_check_returns_error_for_unauthorized_user() {
+	#[DataProvider( 'unauthorized_users_provider' )]
+	public function test_permission_check_returns_error_for_unauthorized_user( $role ) {
 		// Ensure the current user does not have manage_options.
-		wp_set_current_user( 0 );
+		wp_set_current_user( $role ? self::create_user( $role ) : 0 );
 
 		$result = PayPal_REST_Controller::manage_options_permission_check();
 
@@ -160,6 +179,18 @@ class PayPal_REST_Controller_Test extends TestCase {
 
 		$data = $result->get_error_data();
 		$this->assertEquals( 403, $data['status'] );
+	}
+
+	/**
+	 * A logged-out visitor and a subscriber.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function unauthorized_users_provider() {
+		return array(
+			'logged out' => array( '' ),
+			'subscriber' => array( 'subscriber' ),
+		);
 	}
 
 	/**
@@ -486,6 +517,106 @@ class PayPal_REST_Controller_Test extends TestCase {
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertEquals( 'invalid_currency', $result->get_error_code() );
+	}
+
+	/**
+	 * Test that create and update reject a maximum quantity outside 1-100 before calling PayPal.
+	 *
+	 * @param string $method  HTTP method.
+	 * @param string $route   Route to dispatch against.
+	 * @param int    $maximum The maximum quantity sent.
+	 * @param string $code    The expected error code.
+	 * @dataProvider rejected_max_quantity_provider
+	 */
+	#[DataProvider( 'rejected_max_quantity_provider' )]
+	public function test_create_and_update_reject_max_quantity_outside_1_to_100_before_calling_paypal( $method, $route, $maximum, $code ) {
+		$this->set_up_connected_admin_state();
+		$this->register_paypal_routes();
+		$requests = array();
+		$this->mock_http_routes( array(), $requests );
+		$line_item                        = $this->one_line_item()[0];
+		$line_item['adjustable_quantity'] = array( 'maximum' => $maximum );
+
+		$response = $this->dispatch_json( $method, $route, array( 'line_items' => array( $line_item ) ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( $code, $response->get_data()['code'] );
+		$this->assertSame( array(), $requests, 'The request reached PayPal.' );
+	}
+
+	/**
+	 * Create and update with a maximum quantity over 100, and create with one below 1.
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: int, 3: string}>
+	 */
+	public static function rejected_max_quantity_provider() {
+		return array(
+			'create, over 100' => array( 'POST', '/wpcom/v2/paypal/buttons', 101, 'max_quantity_too_high' ),
+			'update, over 100' => array( 'PUT', '/wpcom/v2/paypal/buttons/PLB-CREATED123', 101, 'max_quantity_too_high' ),
+			'create, zero'     => array( 'POST', '/wpcom/v2/paypal/buttons', 0, 'max_quantity_too_low' ),
+		);
+	}
+
+	/**
+	 * Test that create and update reject a customer note label over 127 characters before calling PayPal.
+	 *
+	 * @param string $method HTTP method.
+	 * @param string $route  Route to dispatch against.
+	 * @dataProvider write_endpoints_provider
+	 */
+	#[DataProvider( 'write_endpoints_provider' )]
+	public function test_create_and_update_reject_customer_note_label_too_long_before_calling_paypal( $method, $route ) {
+		$this->set_up_connected_admin_state();
+		$this->register_paypal_routes();
+		$requests = array();
+		// Routed so a request that gets past validation fails here instead of reaching the real PayPal API.
+		$this->mock_http_routes(
+			array( '/v1/checkout/payment-resources' => $this->http_response( 422, array( 'name' => 'UNPROCESSABLE_ENTITY' ) ) ),
+			$requests
+		);
+		$line_item                   = $this->one_line_item()[0];
+		$line_item['customer_notes'] = array(
+			array(
+				'label'    => str_repeat( 'L', 128 ),
+				'required' => false,
+			),
+		);
+
+		$response = $this->dispatch_json( $method, $route, array( 'line_items' => array( $line_item ) ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'customer_note_label_too_long', $response->get_data()['code'] );
+		$this->assertSame( array(), $requests, 'The request reached PayPal.' );
+	}
+
+	/**
+	 * Create and update, for tests that stop before calling PayPal.
+	 *
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public static function write_endpoints_provider() {
+		return array(
+			'create' => array( 'POST', '/wpcom/v2/paypal/buttons' ),
+			'update' => array( 'PUT', '/wpcom/v2/paypal/buttons/PLB-CREATED123' ),
+		);
+	}
+
+	/**
+	 * Test that a create missing the maximum quantity sends PayPal the default of 10.
+	 */
+	public function test_create_with_a_missing_maximum_quantity_sends_the_default_of_10() {
+		$this->set_up_connected_admin_state();
+		$this->register_paypal_routes();
+		$store = array();
+		$this->mock_paypal_store( $store );
+		$line_item = $this->one_line_item()[0];
+		// Any key but maximum, so the sanitizer fills in its default.
+		$line_item['adjustable_quantity'] = array( 'note' => 'x' );
+
+		$response = $this->dispatch_json( 'POST', '/wpcom/v2/paypal/buttons', array( 'line_items' => array( $line_item ) ) );
+
+		$this->assertSame( 201, $response->get_status(), wp_json_encode( $response->get_data(), JSON_UNESCAPED_SLASHES ) );
+		$this->assertSame( array( 'maximum' => 10 ), $store['line_items'][0]['adjustable_quantity'] );
 	}
 
 	/**
@@ -2084,20 +2215,69 @@ class PayPal_REST_Controller_Test extends TestCase {
 	}
 
 	/**
-	 * Every registered endpoint is guarded by a permission callback.
+	 * Every registered PayPal endpoint uses the shared permission check.
 	 *
 	 * A missing permission_callback would expose merchant credentials and button
 	 * management to anonymous requests.
 	 */
-	public function test_every_registered_endpoint_has_a_permission_callback() {
-		$routes = $this->register_paypal_routes();
+	public function test_every_registered_endpoint_uses_the_shared_permission_check() {
+		$paypal_routes = array_filter(
+			$this->register_paypal_routes(),
+			function ( $route ) {
+				return 0 === strpos( $route, '/wpcom/v2/paypal/' );
+			},
+			ARRAY_FILTER_USE_KEY
+		);
 
-		foreach ( array_keys( $this->expected_routes() ) as $route ) {
-			foreach ( $routes[ '/wpcom/v2/paypal' . $route ] as $endpoint ) {
-				$this->assertArrayHasKey( 'permission_callback', $endpoint, "No permission_callback on $route." );
-				$this->assertIsCallable( $endpoint['permission_callback'], "Uncallable permission_callback on $route." );
+		$this->assertNotEmpty( $paypal_routes );
+		foreach ( $paypal_routes as $route => $endpoints ) {
+			foreach ( $endpoints as $endpoint ) {
+				$this->assertSame(
+					array( PayPal_REST_Controller::class, 'manage_options_permission_check' ),
+					$endpoint['permission_callback'] ?? null,
+					$route
+				);
 			}
 		}
+	}
+
+	/**
+	 * With the flag off, a read route and a write route answer 404 rest_no_route to any user.
+	 *
+	 * Core validates params before the permission check. These routes take none.
+	 *
+	 * @param string $role   Role of the user making the request. Empty for logged out.
+	 * @param string $method HTTP method.
+	 * @param string $route  Route to dispatch against.
+	 * @dataProvider flag_off_requests_provider
+	 */
+	#[DataProvider( 'flag_off_requests_provider' )]
+	public function test_routes_answer_404_while_the_flag_is_off( $role, $method, $route ) {
+		remove_filter( self::FLAG_FILTER, '__return_true' );
+		add_filter( self::FLAG_FILTER, '__return_false' );
+		$this->register_paypal_routes();
+		wp_set_current_user( $role ? self::create_user( $role ) : 0 );
+
+		$response = rest_get_server()->dispatch( new \WP_REST_Request( $method, $route ) );
+
+		// A matched route shows the permission check sent this 404.
+		$this->assertSame(
+			array( 404, 'rest_no_route', $route ),
+			array( $response->get_status(), $response->get_data()['code'] ?? null, $response->get_matched_route() )
+		);
+	}
+
+	/**
+	 * An administrator, a subscriber and a logged-out visitor, across a read route and a write route.
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: string}>
+	 */
+	public static function flag_off_requests_provider() {
+		return array(
+			'administrator, connection' => array( 'administrator', 'GET', '/wpcom/v2/paypal/connection' ),
+			'subscriber, disconnect'    => array( 'subscriber', 'POST', '/wpcom/v2/paypal/disconnect' ),
+			'logged out, connection'    => array( '', 'GET', '/wpcom/v2/paypal/connection' ),
+		);
 	}
 
 	/**
@@ -2467,6 +2647,42 @@ class PayPal_REST_Controller_Test extends TestCase {
 				),
 			),
 			$this->recorded_events()
+		);
+	}
+
+	/**
+	 * A signup link WordPress.com refuses hands the editor WordPress.com's error code.
+	 */
+	public function test_a_refused_signup_link_keeps_the_platform_error_code() {
+		$this->set_up_connected_admin_state();
+		$this->set_up_blog_connection();
+		$this->mock_http_routes(
+			array(
+				PayPal_Partner_Onboarding::WPCOM_SIGNUP_LINK_ROUTE => $this->http_response(
+					403,
+					array(
+						'code'    => 'platform_production_not_enabled',
+						'message' => 'PayPal is temporarily unavailable. Please try again later.',
+						'data'    => array( 'status' => 403 ),
+					)
+				),
+			)
+		);
+
+		$request = new \WP_REST_Request( 'POST', '/wpcom/v2/paypal/onboarding/signup-link' );
+		$request->set_param( 'return_url', 'https://example.com/return' );
+		$request->set_param( 'environment', 'production' );
+
+		$result = PayPal_REST_Controller::handle_generate_signup_link( $request );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'paypal_referral_failed', $result->get_error_code() );
+		$this->assertSame(
+			array(
+				'status'              => 403,
+				'platform_error_code' => 'platform_production_not_enabled',
+			),
+			$result->get_error_data()
 		);
 	}
 
@@ -3000,12 +3216,14 @@ class PayPal_REST_Controller_Test extends TestCase {
 	/**
 	 * A small PNG in the media library, as the media modal leaves one.
 	 *
-	 * @param string $mime  The attachment's MIME type.
-	 * @param int    $width The width kept in its metadata.
+	 * @param string $mime      The attachment's MIME type.
+	 * @param int    $width     The width kept in its metadata.
+	 * @param string $file_name Optional. The attachment's file name. Random by default.
 	 * @return int The attachment id.
 	 */
-	private function create_image_attachment( $mime = 'image/png', $width = 20 ) {
-		$path = tempnam( sys_get_temp_dir(), 'ppimg' );
+	private function create_image_attachment( $mime = 'image/png', $width = 20, $file_name = '' ) {
+		$path = '' === $file_name ? tempnam( sys_get_temp_dir(), 'ppimg' ) : trailingslashit( sys_get_temp_dir() ) . uniqid( 'ppimg' ) . '/' . $file_name;
+		wp_mkdir_p( dirname( $path ) );
 		imagepng( imagecreatetruecolor( 20, 20 ), $path );
 
 		$attachment_id = wp_insert_attachment(
@@ -3160,6 +3378,36 @@ class PayPal_REST_Controller_Test extends TestCase {
 		$this->assertSame( array(), $requests );
 		$this->assertSame( 'DIMENSION_OUT_OF_RANGE', $rows[0]['error']['name'] );
 		$this->assertSame( 'IMAGE_NOT_FOUND', $rows[1]['error']['name'] );
+	}
+
+	public function test_upload_images_reports_a_format_paypal_refused() {
+		$this->set_up_connected_admin_state();
+		$png      = $this->create_image_attachment( 'image/png', 20, 'photo.png' );
+		$requests = array();
+		$this->mock_http_routes(
+			array(
+				PayPal_API_Client::IMAGES_ENDPOINT => $this->upload_response(
+					array(
+						array(
+							'error'       => array( 'name' => 'UNSUPPORTED_FORMAT' ),
+							'input_index' => 0,
+						),
+					)
+				),
+			),
+			$requests
+		);
+
+		$rows = PayPal_REST_Controller::handle_upload_images( $this->upload_request( array( $png ) ) )->get_data()['images'];
+
+		$this->assertCount( 1, $requests );
+		$this->assertSame(
+			array(
+				'name'    => 'UNSUPPORTED_FORMAT',
+				'message' => 'PayPal does not accept the format of photo.png. Use a JPEG, PNG or BMP image.',
+			),
+			$rows[0]['error']
+		);
 	}
 
 	/**
@@ -3513,22 +3761,34 @@ class PayPal_REST_Controller_Test extends TestCase {
 	/**
 	 * Create an admin user for testing.
 	 *
-	 * Uses wp_insert_user directly since the WP test factory may not be
-	 * available in all test bootstrap configurations.
-	 *
 	 * @return int The user ID.
 	 */
 	private static function factory_create_admin_user() {
-		$user_id = username_exists( 'testadmin_rest_controller' );
+		return self::create_user( 'administrator' );
+	}
+
+	/**
+	 * Create a user with this role for testing.
+	 *
+	 * Uses wp_insert_user directly since the WP test factory may not be
+	 * available in all test bootstrap configurations.
+	 *
+	 * @param string $role The user's role.
+	 * @return int The user ID.
+	 */
+	private static function create_user( $role ) {
+		$user_login = "test{$role}_rest_controller";
+
+		$user_id = username_exists( $user_login );
 		if ( $user_id ) {
 			return $user_id;
 		}
 
 		$user_id = wp_insert_user(
 			array(
-				'user_login' => 'testadmin_rest_controller',
+				'user_login' => $user_login,
 				'user_pass'  => wp_generate_password(),
-				'role'       => 'administrator',
+				'role'       => $role,
 			)
 		);
 

@@ -17,7 +17,7 @@ type Props = { item: LibraryItem };
  * @return The thumbnail element.
  */
 export default function ThumbnailField( { item }: Props ) {
-	const { promoteLocal, retryUpload, openVideoDetails } = useUploadActions();
+	const { promoteLocal, cancelUpload, retryUpload, openVideoDetails } = useUploadActions();
 	const { type, upload, durationSeconds, id, guid, title, isPrivate, isProcessing } = item;
 	const posterUrl = usePosterUrl( item );
 
@@ -109,26 +109,18 @@ export default function ThumbnailField( { item }: Props ) {
 			) : null }
 
 			{ type === 'local' && upload.status === 'idle' ? (
-				<>
-					<Stack
-						direction="column"
-						align="center"
-						justify="center"
-						className="vp-library__placeholder"
-					>
-						<Text>{ __( 'Local video', 'jetpack-videopress-pkg' ) }</Text>
-					</Stack>
-					<Stack
-						direction="row"
-						align="center"
-						justify="center"
-						className="vp-library__hover-action"
-					>
-						<Button variant="outline" size="compact" onClick={ () => promoteLocal( id ) }>
-							{ __( 'Upload to VideoPress', 'jetpack-videopress-pkg' ) }
-						</Button>
-					</Stack>
-				</>
+				<Stack
+					direction="column"
+					gap="sm"
+					align="center"
+					justify="center"
+					className="vp-library__placeholder"
+				>
+					<Text>{ __( 'Local video', 'jetpack-videopress-pkg' ) }</Text>
+					<Button variant="outline" size="compact" onClick={ () => promoteLocal( id ) }>
+						{ __( 'Upload to VideoPress', 'jetpack-videopress-pkg' ) }
+					</Button>
+				</Stack>
 			) : null }
 
 			{ upload.status === 'uploading' || upload.status === 'promoting' ? (
@@ -149,6 +141,16 @@ export default function ThumbnailField( { item }: Props ) {
 							<Progress.Indicator />
 						</Progress.Track>
 					</Progress.Root>
+					{ id.startsWith( 'upload-' ) && upload.progress < 100 ? (
+						<Button
+							className="vp-library__cancel-upload"
+							variant="outline"
+							size="compact"
+							onClick={ () => cancelUpload( id ) }
+						>
+							{ __( 'Cancel', 'jetpack-videopress-pkg' ) }
+						</Button>
+					) : null }
 				</Stack>
 			) : null }
 

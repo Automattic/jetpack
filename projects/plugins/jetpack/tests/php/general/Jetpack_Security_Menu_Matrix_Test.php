@@ -5,6 +5,7 @@
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Scan;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Status\Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -40,11 +41,13 @@ class Jetpack_Security_Menu_Matrix_Test extends WP_UnitTestCase {
 		Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
 		Jetpack_Options::update_option( 'user_tokens', array( $user_id => "honey.badger.$user_id" ) );
 
-		// The Protect page is being built behind this flag, which is removed when it ships.
-		add_filter( 'jetpack_feature_flag_enabled_jetpack-protect-dashboard', '__return_true' );
-
 		// The wpcomsh run loads jetpack-mu-wpcom, which would drop the module, since the test site's plan has no Scan.
 		remove_filter( 'jetpack_get_available_modules', array( 'Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Scan', 'filter_available_modules' ) );
+
+		// It also registers its Protect upgrade page wherever the Protect page is off.
+		if ( class_exists( WPCOM_Scan::class ) ) {
+			remove_action( 'admin_menu', array( WPCOM_Scan::class, 'register_page' ), WPCOM_Scan::REGISTER_PRIORITY );
+		}
 	}
 
 	/**
@@ -64,7 +67,7 @@ class Jetpack_Security_Menu_Matrix_Test extends WP_UnitTestCase {
 	public static function provide_sites() {
 		$protect = array( array( 'Protect', 'jetpack-protect' ) );
 
-		return array(
+		$sites = array(
 			'self-hosted, no Scan'                 => array( false, false, false, true, $protect ),
 			'self-hosted, with Scan'               => array( true, false, false, true, $protect ),
 			'self-hosted, with the Protect plugin' => array( true, true, false, true, $protect ),
@@ -72,6 +75,9 @@ class Jetpack_Security_Menu_Matrix_Test extends WP_UnitTestCase {
 			'Atomic, with the Protect plugin'      => array( true, true, true, true, $protect ),
 			'Atomic, Protect page off'             => array( true, false, true, false, null ),
 		);
+
+		// Atomic sites are never multisite. Leaving those rows out saves a process each, which would only skip.
+		return is_multisite() ? array_filter( $sites, static fn( $site ) => ! $site[2] ) : $sites;
 	}
 
 	/**
@@ -87,10 +93,6 @@ class Jetpack_Security_Menu_Matrix_Test extends WP_UnitTestCase {
 	 */
 	#[DataProvider( 'provide_sites' )]
 	public function test_jetpack_menu_has_one_security_entry( $has_scan, $has_protect_plugin, $is_atomic, $protect_page_on, $expected ) {
-		if ( $is_atomic && is_multisite() ) {
-			$this->markTestSkipped( 'Atomic sites are never multisite.' );
-		}
-
 		$this->set_scan_entitlement( $has_scan );
 
 		if ( $is_atomic ) {

@@ -52,6 +52,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 						'type'        => 'integer',
 						'required'    => true,
 					),
+					'guid'            => array(
+						'description' => __( 'The VideoPress GUID the attachment must have. The update is rejected when it does not match.', 'jetpack-videopress-pkg' ),
+						'type'        => 'string',
+					),
 					'title'           => array(
 						'description'       => __( 'The title of the video.', 'jetpack-videopress-pkg' ),
 						'type'              => 'string',
@@ -291,6 +295,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 							'description' => __( 'If videos should render an inline player from one shared script instead of one frame per video', 'jetpack-videopress-pkg' ),
 							'type'        => 'boolean',
 						),
+						'videopress_download_disabled'     => array(
+							'description' => __( 'If downloads should be turned off for every video, overriding each video’s own setting', 'jetpack-videopress-pkg' ),
+							'type'        => 'boolean',
+						),
 						'videopress_share_menu_disabled'   => array(
 							'description' => __( 'If the share menu should be hidden on every video, overriding each video’s own setting', 'jetpack-videopress-pkg' ),
 							'type'        => 'boolean',
@@ -373,6 +381,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 		$auto_subtitles_disabled = $request->get_param( 'videopress_auto_subtitles_disabled' );
 		$player_preload_disabled = $request->get_param( 'videopress_player_preload_disabled' );
 		$inline_player_enabled   = $request->get_param( 'videopress_inline_player_enabled' );
+		$download_disabled       = $request->get_param( 'videopress_download_disabled' );
 		$share_menu_disabled     = $request->get_param( 'videopress_share_menu_disabled' );
 
 		$ignored = array();
@@ -402,6 +411,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 
 		if ( null !== $inline_player_enabled ) {
 			update_option( 'videopress_inline_player_enabled', $inline_player_enabled );
+		}
+
+		if ( null !== $download_disabled ) {
+			update_option( 'videopress_download_disabled', $download_disabled );
 		}
 
 		if ( null !== $share_menu_disabled ) {
@@ -1001,15 +1014,23 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 	 */
 	public function videopress_block_update_meta( $request ) {
 		$json_params = $request->get_json_params();
-		$post_id     = $json_params['id'];
+		$post_id     = $json_params['id'] ?? null;
 
 		// The site setting overrides every video, so drop attempts to turn sharing on and keep the stored value.
 		if ( ! empty( $json_params['display_embed'] ) && Data::get_videopress_share_menu_disabled() ) {
 			unset( $json_params['display_embed'] );
 		}
 
+		// Likewise, the download setting overrides every video: drop attempts to allow downloads and keep the stored value.
+		if ( ! empty( $json_params['allow_download'] ) && Data::get_videopress_download_disabled() ) {
+			unset( $json_params['allow_download'] );
+		}
+
 		if ( ! defined( 'IS_WPCOM' ) || ! IS_WPCOM ) {
 			$guid = get_post_meta( $post_id, 'videopress_guid', true );
+			if ( $guid && ! Utils::attachment_has_guid( $post_id, $guid ) ) {
+				$guid = '';
+			}
 		} else {
 			$blog_id = get_current_blog_id();
 			$info    = video_get_info_by_blogpostid( $blog_id, $post_id );
@@ -1022,6 +1043,15 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 					'error',
 					__( 'This attachment cannot be updated yet.', 'jetpack-videopress-pkg' )
 				)
+			);
+		}
+
+		// Callers that only know the id (dashboard, uploader) send no guid.
+		if ( isset( $json_params['guid'] ) && $json_params['guid'] !== $guid ) {
+			return new WP_Error(
+				'videopress_guid_mismatch',
+				__( 'The video does not match this attachment.', 'jetpack-videopress-pkg' ),
+				array( 'status' => 400 )
 			);
 		}
 
@@ -1106,7 +1136,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 					$should_update_meta                  = true;
 				}
 
-				if ( isset( $json_params['rating'] ) && isset( $meta['videopress']['rating'] ) && videopress_is_valid_video_rating( $json_params['rating'] ) ) {
+				if ( isset( $json_params['rating'] ) && videopress_is_valid_video_rating( $json_params['rating'] ) ) {
 					$meta['videopress']['rating'] = $json_params['rating'];
 					$should_update_meta           = true;
 

@@ -1,5 +1,3 @@
-@use "../../styles/widget-text" as *;
-
 /* The select popup portals to <body>, where it paints behind admin-ui's
  * `z-index: 1` Page unless this consumer opt-in variable is set (globally —
  * the popup is outside this component's subtree). 1000000 matches the
@@ -10,21 +8,12 @@
 
 .root {
 	container-type: inline-size;
-	display: flex;
-	flex-direction: column;
-	gap: var(--wpds-dimension-gap-md);
 	height: 100%;
 	min-height: 0;
 }
 
 .header {
-	display: flex;
-	flex-direction: row;
-	flex-wrap: wrap;
-	justify-content: space-between;
-	align-items: flex-start;
 	flex-shrink: 0;
-	gap: var(--wpds-dimension-gap-md);
 }
 
 /* The cards fill the room left by the controls. Until the component measures,
@@ -37,7 +26,6 @@
 
 /* Dropdown mode (narrow tiles): the selected-metric card is the trigger. */
 .picker {
-	display: flex;
 	flex: 1 1 auto;
 	min-width: 0;
 }
@@ -80,18 +68,12 @@
 /* Each card's content: label stacked over the value + delta, start-aligned
  * and growing to fill the card. */
 .tabContent {
-	display: flex;
 	flex: 1 1 auto;
-	flex-direction: column;
-	gap: var(--wpds-dimension-gap-sm);
-	align-items: flex-start;
 	min-width: 0;
 	text-align: start;
 }
 
 .tabLabel {
-
-	@include widget-text-weight;
 	display: block;
 	max-width: 100%;
 	overflow: hidden;
@@ -101,7 +83,6 @@
 
 /* Prefer moving the delta below the value over painting into the next card. */
 .metricComparison {
-	flex-wrap: wrap;
 	max-width: 100%;
 	min-width: 0;
 }
@@ -121,13 +102,17 @@
 	line-height: var(--wpds-typography-line-height-sm);
 }
 
+/* A message's icon, in the line box of the value it stands in for. */
+.messageIcon {
+	display: block;
+	block-size: var(--wpds-typography-line-height-sm);
+	inline-size: var(--wpds-typography-line-height-sm);
+}
+
 /* The same metric's chart area: the reason it has no data, centred where the
  * series would be. */
 .unavailableChart {
-	display: flex;
 	height: 100%;
-	align-items: center;
-	justify-content: center;
 	padding: var(--wpds-dimension-padding-md);
 	color: var(--wpds-color-foreground-content-neutral-weak);
 	font-size: var(--wpds-typography-font-size-md);

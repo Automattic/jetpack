@@ -4,6 +4,7 @@ import {
 	getApiRetryDelay,
 	isUserRetryableError,
 	shouldRetryApiError,
+	StatsResponseShapeError,
 } from '../api-error';
 
 // The WooCommerce report proxy passes the WordPress.com `WP_Error` body on with its status.
@@ -96,6 +97,12 @@ describe( 'shouldRetryApiError', () => {
 		expect( shouldRetryApiError( 3, { status: 500 } ) ).toBe( false );
 	} );
 
+	it( 'does not auto-retry a sanitizer parse failure', () => {
+		// Retrying verbatim reproduces the same unparsable response; only a
+		// manual Retry (e.g. after a redeploy) can actually change the outcome.
+		expect( shouldRetryApiError( 0, new StatsResponseShapeError( 'bad shape' ) ) ).toBe( false );
+	} );
+
 	it( 'still retries an ordinary transient failure', () => {
 		expect( shouldRetryApiError( 0, new Error( 'network error' ) ) ).toBe( true );
 	} );
@@ -108,6 +115,18 @@ describe( 'shouldRetryApiError', () => {
 
 	it( 'does not auto-retry an outdated analytics schema, which only the next sync upgrades', () => {
 		expect( shouldRetryApiError( 0, SCHEMA_OUTDATED ) ).toBe( false );
+	} );
+
+	it.each( [
+		[ 'a 503', { code: 'local_unavailable', status: 503 } ],
+		[ 'tables not ready', TABLES_NOT_READY ],
+	] )( 'does not retry %s its fetcher marked as final', ( _, error ) => {
+		expect(
+			shouldRetryApiError( 0, {
+				...error,
+				[ Symbol.for( 'jetpack-premium-analytics.no-retry' ) ]: true,
+			} )
+		).toBe( false );
 	} );
 } );
 

@@ -177,6 +177,12 @@ jest.mock( '../../../src/dashboard/components/video-details/subtitles-card', () 
 	__esModule: true,
 	default: () => <div data-testid="subtitles-card" />,
 } ) );
+// The privacy card's plan-change notice wires the upgrade checkout, which
+// pulls in the connection package. Stage tests don't exercise the notice.
+jest.mock( '../../../src/dashboard/components/free-tier-notice', () => ( {
+	__esModule: true,
+	default: () => null,
+} ) );
 jest.mock( '../../../src/dashboard/components/video-details/privacy-sharing-card', () => {
 	const Component = jest.requireActual(
 		'../../../src/dashboard/components/video-details/privacy-sharing-card'
@@ -730,12 +736,15 @@ describe( 'video stage', () => {
 		expect( console ).toHaveErrored();
 	} );
 
-	it( 'renders a missing temporary upload as not found without requesting an attachment', async () => {
-		mockVideoId = 'upload-missing';
-		render( <Stage /> );
-		expect( screen.getByText( "We couldn't find that video." ) ).toBeInTheDocument();
-		expect( apiFetch ).not.toHaveBeenCalled();
-	} );
+	it.each( [ 'upload-missing', '42/..', '42?a=b' ] )(
+		'renders %p as not found without requesting an attachment',
+		async id => {
+			mockVideoId = id;
+			render( <Stage /> );
+			expect( screen.getByText( "We couldn't find that video." ) ).toBeInTheDocument();
+			expect( apiFetch ).not.toHaveBeenCalled();
+		}
+	);
 
 	it( 'keeps the player out of the settings panel', async () => {
 		await renderReadyStage();
@@ -745,6 +754,22 @@ describe( 'video stage', () => {
 		expect( within( panel ).getByTestId( 'video-info-card' ) ).toBeInTheDocument();
 		expect( within( panel ).queryByTestId( 'preview-player' ) ).not.toBeInTheDocument();
 		expect( screen.getByTestId( 'preview-player' ) ).toBeInTheDocument();
+	} );
+
+	it.each( [
+		[ 'portrait', 1080, 1920, true ],
+		[ 'landscape', 1920, 1080, false ],
+		[ 'square', 1080, 1080, false ],
+	] )( 'sizes the player slot for a %s video', async ( _, width, height, isPortrait ) => {
+		const media = makeRawMedia();
+		mockApiFetch( () => ( {
+			...media,
+			media_details: { ...media.media_details, width, height },
+		} ) );
+		await renderReadyStage();
+
+		const slot = screen.getByRole( 'region', { name: 'Video preview' } );
+		expect( slot.matches( '.is-portrait' ) ).toBe( isPortrait );
 	} );
 
 	/*

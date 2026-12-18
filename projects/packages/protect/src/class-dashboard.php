@@ -11,6 +11,8 @@ use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Admin_UI\Admin_Shell;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Modules;
+use Automattic\Jetpack\Protect\Abilities\Firewall_Abilities;
+use Automattic\Jetpack\Protect\Abilities\Protect_Abilities;
 use Automattic\Jetpack\Protect_Status\Plan;
 use Automattic\Jetpack\Protect_Status\Scan_Status;
 use Automattic\Jetpack\Protect_Status\Status as Protect_Status;
@@ -35,7 +37,7 @@ class Dashboard {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.6.0';
+	const PACKAGE_VERSION = '0.8.0';
 
 	/**
 	 * Sidebar menu slug, shared with the Jetpack Protect plugin so the page address never changes.
@@ -58,11 +60,6 @@ class Dashboard {
 	 * @var string
 	 */
 	const RENDER_FUNCTION = 'jetpack_protect_jetpack_protect_dashboard_wp_admin_render_page';
-
-	/**
-	 * Carries what render() prints in the page body when the dashboard loads as an admin shell guest.
-	 */
-	const GUEST_DATA_HANDLE = 'jetpack-protect-dashboard-data';
 
 	/**
 	 * Sets the flag the page's Tracks client records under.
@@ -131,6 +128,14 @@ class Dashboard {
 		}
 		Threat_Count::init();
 		Settings::init();
+		// On plugins_loaded, so any plugin can turn abilities off with `jetpack_wp_abilities_enabled`.
+		if ( did_action( 'plugins_loaded' ) ) {
+			Protect_Abilities::init();
+			Firewall_Abilities::init();
+		} else {
+			add_action( 'plugins_loaded', array( Protect_Abilities::class, 'init' ) );
+			add_action( 'plugins_loaded', array( Firewall_Abilities::class, 'init' ) );
+		}
 		add_action( 'add_option_' . Scan_Status::OPTION_NAME, array( Dashboard_Threats::class, 'prune_on_stored_scan' ), 10, 2 );
 		add_action( 'update_option_' . Scan_Status::OPTION_NAME, array( Dashboard_Threats::class, 'prune_on_stored_scan' ), 10, 2 );
 
@@ -369,7 +374,7 @@ class Dashboard {
 	/**
 	 * Register Protect with the admin shell, which switches between Jetpack dashboards without a page load.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.7.0
 	 *
 	 * @param array $members Shell members keyed by admin page slug.
 	 * @return array
@@ -385,8 +390,13 @@ class Dashboard {
 			'init_modules' => array( '@jetpack-protect/init' ),
 			// "Protect" is a product name and is not translated.
 			'title'        => 'Protect',
+			'header'       => array(
+				'title'    => 'Protect',
+				'subtitle' => '',
+			),
 			'capability'   => 'manage_options',
-			'handles'      => array( self::GUEST_DATA_HANDLE, 'jetpack-script-data', 'jp-tracks', 'wp-jp-i18n-loader' ),
+			'handles'      => array( 'jetpack-script-data', 'jp-tracks', 'wp-jp-i18n-loader' ),
+			'data'         => array( __CLASS__, 'get_guest_data_script' ),
 			'load'         => array( __CLASS__, 'load_as_admin_shell_guest' ),
 		);
 		return $members;
@@ -395,33 +405,57 @@ class Dashboard {
 	/**
 	 * Ready the Protect routes and page data while another dashboard's page is open, without the screen ID alias.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.7.0
 	 *
 	 * @return void
 	 */
 	public static function load_as_admin_shell_guest() {
+		// A menu hover readies the page and may fetch the report; the page's own load caches it.
+		if ( self::is_admin_shell_guest_request() ) {
+			$keep_stored = static function ( $value, $old_value ) {
+				return $old_value;
+			};
+			foreach ( array( Scan_Status::class, \Automattic\Jetpack\Protect_Status\Protect_Status::class ) as $status ) {
+				add_filter( 'pre_update_option_' . $status::OPTION_NAME, $keep_stored, 10, 2 );
+				add_filter( 'pre_update_option_' . $status::OPTION_TIMESTAMP_NAME, $keep_stored, 10, 2 );
+			}
+		}
+
 		if ( ! self::load_wp_build( dirname( __DIR__ ) . '/build/build.php', false ) ) {
 			return;
 		}
 		add_filter( 'jetpack_admin_js_script_data', array( __CLASS__, 'add_tracks_identity' ), 20 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_tracks_transport' ) );
-		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_guest_initial_state' ) );
 	}
 
 	/**
-	 * Attach what render() prints in the page body to a script, since the guest endpoint prints no body.
+	 * Whether this is the admin shell's hover request, not another dashboard's page readying Protect for a switch.
 	 *
-	 * @since $$next-version$$
-	 *
-	 * @return void
+	 * @return bool
 	 */
-	public static function enqueue_guest_initial_state() {
-		wp_register_script( self::GUEST_DATA_HANDLE, false, array(), self::PACKAGE_VERSION, true );
-		wp_enqueue_script( self::GUEST_DATA_HANDLE );
-		wp_add_inline_script( self::GUEST_DATA_HANDLE, self::get_initial_state_script(), 'before' );
-		if ( self::can_use_analytics() ) {
-			wp_add_inline_script( self::GUEST_DATA_HANDLE, self::TRACKS_STATE_SCRIPT, 'before' );
+	private static function is_admin_shell_guest_request() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared only; the shell checks the nonce.
+		return wp_doing_ajax() && isset( $_GET['action'] ) && Admin_Shell::GUEST_ACTION === wp_unslash( $_GET['action'] );
+	}
+
+	/**
+	 * What render() prints in the page body, for the admin shell's guest endpoint, which prints no body.
+	 *
+	 * @since 0.7.2
+	 *
+	 * @return string
+	 */
+	public static function get_guest_data_script() {
+		// The build failed to load, so the page can't boot and its state needn't be built.
+		if ( ! function_exists( self::RENDER_FUNCTION ) ) {
+			return '';
 		}
+
+		$script = self::get_initial_state_script();
+		if ( self::can_use_analytics() ) {
+			$script .= "\n" . self::TRACKS_STATE_SCRIPT;
+		}
+		return $script;
 	}
 
 	/**
@@ -519,7 +553,7 @@ class Dashboard {
 	/**
 	 * Load a wp-build index and, if it can render the page, its scripts and polyfills.
 	 *
-	 * @since $$next-version$$ Added the `$alias` parameter.
+	 * @since 0.7.0 Added the `$alias` parameter.
 	 *
 	 * @param string $build_index Path to the generated build.php.
 	 * @param bool   $alias       Whether to alias the screen ID. Pass false to ready the routes on another page, which must not boot it.
@@ -564,7 +598,14 @@ class Dashboard {
 
 		WP_Build_Polyfills::register(
 			'jetpack-protect',
-			array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS )
+			array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS ),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_protect',
+					'slug'   => self::WP_BUILD_PAGE_ID,
+				),
+			)
 		);
 
 		return true;

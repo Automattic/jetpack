@@ -15,7 +15,6 @@ jest.mock( 'react-router', () => ( {
 	useLocation: () => ( { search: '?feature=backup' } ),
 } ) );
 jest.mock( '../../../data/products/use-activate-plugins', () => () => ( {} ) );
-jest.mock( '../../../hooks/use-analytics', () => () => ( { recordEvent: jest.fn() } ) );
 jest.mock( '../../../hooks/use-go-back', () => ( { useGoBack: () => ( {} ) } ) );
 const mockUseMyJetpackConnection = jest.fn( () => ( {} ) );
 jest.mock(
@@ -33,7 +32,7 @@ jest.mock( '@automattic/jetpack-components', () => ( {
 	Container: ( { children } ) => <div>{ children }</div>,
 	TermsOfService: () => null,
 } ) );
-jest.mock( '@wordpress/ui', () => ( { ButtonLink: () => null } ) );
+jest.mock( '@wordpress/ui', () => ( { ButtonLink: () => null, Text: () => null } ) );
 jest.mock( '../../product-detail-card/skeleton', () => () => (
 	<span data-testid="offer-skeleton" />
 ) );
@@ -99,20 +98,29 @@ it.each( [
 	[ true, false, false, 'complete', 'true' ],
 	[ undefined, true, false, 'security', 'true' ],
 	[ 'yes', true, false, 'security', 'true' ],
-	[ false, false, true, null, 'false' ],
+	[ false, false, true, null, 'true' ],
 ] )(
 	'selects %s/%s (loading %s) from the shared gate and customer eligibility',
 	( catalogAvailable, available, isLoading, expected, productHidesTOS ) => {
 		useProduct.mockImplementation( slug => ( {
 			detail:
 				slug === 'pro'
-					? { pricingForUi: { catalogAvailable, available } }
-					: { title: slug, isUpgradableByBundle: [], pricingForUi: { available: true } },
+					? {
+							features: [ 'VaultPress Backup', 'Scan' ],
+							pricingForUi: { catalogAvailable, available },
+						}
+					: {
+							title: slug,
+							features: [ 'Daily scanning' ],
+							isUpgradableByBundle: [],
+							pricingForUi: { available: true },
+						},
 			isLoading,
 		} ) );
 		render( <ProductInterstitial slug="scan" bundle="security" /> );
 		expect( screen.queryByTestId( 'bundle' )?.textContent ?? null ).toBe( expected );
-		expect( Boolean( screen.queryByTestId( 'offer-skeleton' ) ) ).toBe( isLoading );
+		expect( Boolean( screen.queryByRole( 'generic', { busy: true } ) ) ).toBe( isLoading );
+		expect( Boolean( screen.queryByText( 'Scan' ) ) ).toBe( expected === 'pro' );
 		expect( screen.getByTestId( 'product' ) ).toHaveAttribute( 'data-hide-tos', productHidesTOS );
 	}
 );
@@ -170,7 +178,12 @@ it.each( [
 
 it( 'registers the site with the product name', () => {
 	useProduct.mockImplementation( slug => ( {
-		detail: { title: slug, isUpgradableByBundle: [], pricingForUi: { available: true } },
+		detail: {
+			title: slug,
+			features: [ 'Daily scanning' ],
+			isUpgradableByBundle: [],
+			pricingForUi: { available: true },
+		},
 	} ) );
 	render( <ProductInterstitial slug="scan" bundle="security" /> );
 	expect( mockUseMyJetpackConnection ).toHaveBeenLastCalledWith(

@@ -1,9 +1,10 @@
 /* eslint-disable react/jsx-no-bind */
 
-// eslint-disable-next-line @wordpress/use-recommended-components -- Match the existing schema entity fields.
-import { TextControl, TextareaControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
-import { Button, Stack, Text } from '@wordpress/ui';
+import { Button, InputControl, Stack, Text, TextareaControl } from '@wordpress/ui';
+import clsx from 'clsx';
+import { normalizeProfileUrl } from '../../../data/schema-settings-utils';
+import ImageField from '../image-field';
 import ProfileUrlList, { hasProfileUrlErrors } from './profile-url-list';
 import styles from './style.module.scss';
 import type { SchemaSettingsForm } from '../../../data/use-schema-settings';
@@ -30,46 +31,87 @@ interface Props {
  */
 const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId } ) => {
 	const { person, personDefaults, isSaving, isPersonDirty, setPersonField, savePerson } = form;
-	const { name, description, sameAs } = person;
-	const hasBlockingErrors = hasProfileUrlErrors( sameAs );
+	const { name, description, sameAs, image, identifier = '' } = person;
+	const hasIdentifierError =
+		Boolean( identifier.trim() ) &&
+		( ! /^https?:\/\//i.test( identifier.trim() ) || ! normalizeProfileUrl( identifier ) );
+	const hasBlockingErrors = hasIdentifierError || hasProfileUrlErrors( sameAs );
 	const saveDescriptionId = disabled ? disabledReasonId : SAVE_ERROR_ID;
 
 	return (
 		<Stack direction="column" gap="lg">
 			<Text variant="body-sm" className={ styles.muted }>
-				{ __(
-					'Tell search engines and AI who this site is about. Your Site Logo or Site Icon is used as the photo.',
-					'jetpack-seo'
-				) }
+				{ __( 'Tell search engines and AI who this site is about.', 'jetpack-seo' ) }
 			</Text>
 
-			<TextControl
+			<InputControl
 				label={ __( 'Name', 'jetpack-seo' ) }
 				aria-label={ __( 'Person name', 'jetpack-seo' ) }
-				help={ __(
+				// See the Organization name field in organization-section.tsx.
+				aria-labelledby={ undefined }
+				description={ __(
 					'Your full name, as you want it to appear in search results. Leave blank to use your Site Title.',
 					'jetpack-seo'
 				) }
 				placeholder={ personDefaults.name }
 				value={ name }
-				onChange={ next => setPersonField( { name: next } ) }
+				onValueChange={ next => setPersonField( { name: next } ) }
 				disabled={ disabled || isSaving }
-				__next40pxDefaultSize
-				__nextHasNoMarginBottom
 			/>
 
 			<TextareaControl
 				label={ __( 'Short bio', 'jetpack-seo' ) }
-				help={ __(
+				description={ __(
 					'A sentence or two about who you are and what you do. Leave blank to use your site Tagline.',
 					'jetpack-seo'
 				) }
 				placeholder={ personDefaults.description }
 				value={ description }
-				onChange={ next => setPersonField( { description: next } ) }
+				onValueChange={ next => setPersonField( { description: next } ) }
 				rows={ 3 }
 				disabled={ disabled || isSaving }
-				__nextHasNoMarginBottom
+			/>
+
+			<div className={ clsx( { [ styles.fieldError ]: hasIdentifierError } ) }>
+				<InputControl
+					label={ __( 'Person identifier (@id)', 'jetpack-seo' ) }
+					type="url"
+					placeholder="https://example.com/about/#person"
+					description={
+						hasIdentifierError
+							? __( 'Enter a valid URL that starts with http:// or https://.', 'jetpack-seo' )
+							: __(
+									'Use the same URL on each site that represents you. Leave blank to use an identifier based on this site’s address.',
+									'jetpack-seo'
+								)
+					}
+					aria-invalid={ hasIdentifierError }
+					value={ identifier }
+					onValueChange={ next => setPersonField( { identifier: next } ) }
+					disabled={ disabled || isSaving }
+				/>
+			</div>
+
+			<ImageField
+				title={ __( 'Person image', 'jetpack-seo' ) }
+				label={
+					<Text variant="heading-sm" className={ styles.fieldLabel }>
+						{ __( 'Person image', 'jetpack-seo' ) }
+					</Text>
+				}
+				description={
+					<Text variant="body-sm" className={ styles.muted }>
+						{ __(
+							'A photo of you. Leave empty to use your Site Logo or Site Icon.',
+							'jetpack-seo'
+						) }
+					</Text>
+				}
+				previewAlt={ __( 'Current person image', 'jetpack-seo' ) }
+				previewWidth={ 96 }
+				image={ image }
+				onChange={ next => setPersonField( { image: next } ) }
+				disabled={ disabled || isSaving }
 			/>
 
 			<ProfileUrlList

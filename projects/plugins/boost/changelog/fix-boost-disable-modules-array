@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Prevent a fatal error on PHP 8 when the jb-disable-modules query parameter is not a string.

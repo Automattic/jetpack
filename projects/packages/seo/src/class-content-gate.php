@@ -91,20 +91,66 @@ class Content_Gate {
 			return true;
 		}
 
-		if ( ! empty( $post->post_password ) ) {
+		return self::gates_whole_body( $post ) || self::holds_paid_content( $post );
+	}
+
+	/**
+	 * Whether a media file attached to this post is withheld from an anonymous reader.
+	 *
+	 * A Paid Content block gates only what it wraps, so media placed outside every
+	 * such block stays public. Every other gate withholds the whole body, and a URL
+	 * that can't be found in the body counts as withheld.
+	 *
+	 * @since 0.17.0
+	 *
+	 * @param \WP_Post|int|null $post Post, post ID, or null for the global post.
+	 * @param string            $url  Media URL, such as a feed enclosure's.
+	 * @return bool True when the media must not be published.
+	 */
+	public static function withholds_media( $post, $url ) {
+		$post = $post instanceof \WP_Post ? $post : get_post( $post );
+
+		if ( ! $post instanceof \WP_Post || self::gates_whole_body( $post ) ) {
 			return true;
 		}
 
-		if (
-			get_post_meta( $post->ID, self::META_CONTAINS_PAID_CONTENT, true )
+		if ( ! self::holds_paid_content( $post ) ) {
+			return false;
+		}
+
+		$url = (string) $url;
+		if ( '' === $url ) {
+			return true;
+		}
+
+		$visited = array();
+		return ! self::blocks_publish( $url, parse_blocks( $post->post_content ), $visited );
+	}
+
+	/**
+	 * Whether a gate other than a Paid Content block withholds this post's whole body.
+	 *
+	 * @param \WP_Post $post Post.
+	 * @return bool
+	 */
+	private static function gates_whole_body( \WP_Post $post ) {
+		return ! empty( $post->post_password )
 			|| get_post_meta( $post->ID, self::META_CONTAINS_PAYWALLED_CONTENT, true )
-			|| has_block( self::BLOCK_PREMIUM_CONTENT, $post )
 			|| has_block( self::BLOCK_PAYWALL, $post )
-		) {
-			return true;
-		}
+			|| self::patterns_hold( array( self::BLOCK_PAYWALL ), $post->post_content )
+			|| self::ACCESS_LEVEL_EVERYBODY !== self::access_level( $post->ID );
+	}
 
-		return self::ACCESS_LEVEL_EVERYBODY !== self::access_level( $post->ID );
+	/**
+	 * Whether this post holds a Paid Content block, directly or inside a synced pattern.
+	 *
+	 * @param \WP_Post $post Post.
+	 * @return bool
+	 */
+	private static function holds_paid_content( \WP_Post $post ) {
+		return get_post_meta( $post->ID, self::META_CONTAINS_PAID_CONTENT, true )
+			|| has_block( self::BLOCK_PREMIUM_CONTENT, $post )
+			|| self::patterns_hold( array( self::BLOCK_PREMIUM_CONTENT ), $post->post_content );
 	}
 
 	/**
@@ -126,14 +172,31 @@ class Content_Gate {
 			return '';
 		}
 
-		// Split on the same delimiter the subscriptions paywall splits on, so the
-		// teaser we summarize is the one the front end actually serves.
-		$delimiter = '<!-- wp:' . self::BLOCK_PAYWALL . ' /-->';
-		if ( ! str_contains( $post->post_content, $delimiter ) ) {
-			return '';
-		}
+		if ( has_block( 'core/block', $post->post_content ) ) {
+			// A synced pattern can hold the Paywall, above or instead of one placed in the post, so cut at the
+			// first top-level block that holds one, as the subscriptions paywall does.
+			$blocks = parse_blocks( $post->post_content );
+			$teaser = null;
+			foreach ( $blocks as $index => $block ) {
+				$visited = array();
+				if ( self::blocks_hold( array( self::BLOCK_PAYWALL ), array( $block ), $visited ) ) {
+					$teaser = serialize_blocks( array_slice( $blocks, 0, $index ) );
+					break;
+				}
+			}
+			if ( null === $teaser ) {
+				return '';
+			}
+		} else {
+			// Split on the same delimiter the subscriptions paywall splits on, so the
+			// teaser we summarize is the one the front end actually serves.
+			$delimiter = '<!-- wp:' . self::BLOCK_PAYWALL . ' /-->';
+			if ( ! str_contains( $post->post_content, $delimiter ) ) {
+				return '';
+			}
 
-		$teaser = strstr( $post->post_content, $delimiter, true );
+			$teaser = strstr( $post->post_content, $delimiter, true );
+		}
 
 		// Callers summarize this without rendering it, so a block that withholds
 		// its own content at render time would publish here as plain text.
@@ -142,6 +205,104 @@ class Content_Gate {
 		}
 
 		return $teaser;
+	}
+
+	/**
+	 * Whether block markup holds one of the given blocks inside the synced patterns it references.
+	 *
+	 * @since 0.16.0
+	 *
+	 * @param string[] $block_names Full block names.
+	 * @param string   $content     Block markup.
+	 * @return bool
+	 */
+	private static function patterns_hold( array $block_names, $content ) {
+		if ( ! has_block( 'core/block', $content ) ) {
+			return false;
+		}
+
+		$visited = array();
+		return self::blocks_hold( $block_names, parse_blocks( $content ), $visited );
+	}
+
+	/**
+	 * Whether parsed blocks hold one of the given blocks, directly or inside the synced patterns they reference.
+	 *
+	 * @since 0.16.0
+	 *
+	 * @param string[] $block_names Full block names.
+	 * @param array    $blocks      Parsed blocks.
+	 * @param array    $visited     Pattern IDs already searched, keyed by ID, so reference loops end.
+	 * @return bool
+	 */
+	private static function blocks_hold( array $block_names, array $blocks, array &$visited ) {
+		foreach ( $blocks as $block ) {
+			if ( in_array( $block['blockName'] ?? null, $block_names, true ) ) {
+				return true;
+			}
+
+			$children = self::child_blocks( $block, $visited );
+			if ( $children && self::blocks_hold( $block_names, $children, $visited ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether parsed blocks hold a URL outside every `premium-content` block, directly or inside the synced patterns they reference.
+	 *
+	 * @since 0.17.0
+	 *
+	 * @param string $url     URL to look for.
+	 * @param array  $blocks  Parsed blocks.
+	 * @param array  $visited Pattern IDs already searched, keyed by ID, so reference loops end.
+	 * @return bool
+	 */
+	private static function blocks_publish( $url, array $blocks, array &$visited ) {
+		foreach ( $blocks as $block ) {
+			if ( str_starts_with( (string) ( $block['blockName'] ?? '' ), self::BLOCK_NAMESPACE_PREMIUM_CONTENT . '/' ) ) {
+				continue;
+			}
+
+			if ( str_contains( (string) ( $block['innerHTML'] ?? '' ), $url ) ) {
+				return true;
+			}
+
+			$children = self::child_blocks( $block, $visited );
+			if ( $children && self::blocks_publish( $url, $children, $visited ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * A block's inner blocks, plus the blocks of the synced pattern it references when that pattern is not yet visited.
+	 *
+	 * Patterns are followed whatever their status, so a gate in a draft pattern errs toward withholding.
+	 *
+	 * @since 0.17.0
+	 *
+	 * @param array $block   Parsed block.
+	 * @param array $visited Pattern IDs already searched, keyed by ID, so reference loops end.
+	 * @return array Parsed blocks.
+	 */
+	private static function child_blocks( array $block, array &$visited ) {
+		$children = $block['innerBlocks'] ?? array();
+
+		$ref = 'core/block' === ( $block['blockName'] ?? null ) ? (int) ( $block['attrs']['ref'] ?? 0 ) : 0;
+		if ( $ref && ! isset( $visited[ $ref ] ) ) {
+			$visited[ $ref ] = true;
+			$pattern         = get_post( $ref );
+			if ( $pattern instanceof \WP_Post && 'wp_block' === $pattern->post_type ) {
+				$children = array_merge( parse_blocks( $pattern->post_content ), $children );
+			}
+		}
+
+		return $children;
 	}
 
 	/**

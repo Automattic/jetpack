@@ -1,5 +1,6 @@
 import { needsReportDateParamsSeed } from '@jetpack-premium-analytics/data';
 import {
+	getConnectionlessSectionSlugs,
 	isPremiumAnalyticsInitialSyncFinished,
 	isPremiumAnalyticsSiteConnected,
 } from '../site-readiness';
@@ -8,7 +9,6 @@ import { DASHBOARD_SECTIONS_QUERY } from './hooks/use-dashboard-sections';
 import { route } from './route';
 
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
-	ensureCoreSettingsReady: jest.fn( () => Promise.resolve() ),
 	getPolicyDefaultPreset: jest.fn( () => undefined ),
 	getSectionDatePolicy: () => ( { lockedIntervals: [] } ),
 	isPresetLockedByPolicy: () => true,
@@ -43,6 +43,7 @@ jest.mock( '@jetpack-premium-analytics/data', () => ( {
 } ) );
 
 jest.mock( '../site-readiness', () => ( {
+	getConnectionlessSectionSlugs: jest.fn( () => [] ),
 	isPremiumAnalyticsSiteConnected: jest.fn( () => true ),
 	isPremiumAnalyticsInitialSyncFinished: jest.fn( () => true ),
 } ) );
@@ -91,9 +92,22 @@ describe( 'dashboard route.beforeLoad', () => {
 		await expect( beforeLoad( settledSearch ) ).rejects.toMatchObject( { to: '/connect' } );
 	} );
 
+	it( 'opens on a disconnected site with a tab that runs without a connection', async () => {
+		( isPremiumAnalyticsSiteConnected as jest.Mock ).mockReturnValueOnce( false );
+		( getConnectionlessSectionSlugs as jest.Mock ).mockReturnValueOnce( [ 'woocommerce' ] );
+
+		await expect( beforeLoad( settledSearch ) ).resolves.toBeUndefined();
+	} );
+
 	it( 'sends a link to the former Settings tab to the Settings page, with the rest of its search', async () => {
 		await expect( beforeLoad( { ...settledSearch, section: 'settings' } ) ).rejects.toEqual(
 			expect.objectContaining( { to: '/settings', replace: true, search: settledSearch } )
+		);
+	} );
+
+	it( 'drops a company scope, which only the AI company page owns, keeping the rest of the search', async () => {
+		await expect( beforeLoad( { ...settledSearch, company: 'openai' } ) ).rejects.toEqual(
+			expect.objectContaining( { to: '/', replace: true, search: settledSearch } )
 		);
 	} );
 

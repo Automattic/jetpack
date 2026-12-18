@@ -93,7 +93,7 @@ class The_Neverending_Home_Page {
 	 *
 	 * The Reading screen stores '' for off, and the Jetpack settings API stores '0'. Unset means on.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @return bool
 	 */
@@ -456,7 +456,7 @@ class The_Neverending_Home_Page {
 
 		// Add the setting field [infinite_scroll] and place it in Settings > Reading
 		add_settings_field( self::$option_name_enabled, '<span id="infinite-scroll-options">' . esc_html__( 'Infinite Scroll Behavior', 'jetpack' ) . '</span>', array( $this, 'infinite_setting_html' ), 'reading' );
-		register_setting( 'reading', self::$option_name_enabled, 'esc_attr' );
+		register_setting( 'reading', self::$option_name_enabled, array( 'sanitize_callback' => 'esc_attr' ) );
 	}
 
 	/**
@@ -1073,16 +1073,18 @@ class The_Neverending_Home_Page {
 	/**
 	 * Get the markup for styles printed since the initial page load.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param WP_Styles $wp_styles      Styles registry.
 	 * @param string[]  $initial_styles Handles already present on the page.
 	 * @return array[] List of arrays with `handle` and `html` keys, plus `src` and `media` for stylesheet files.
 	 */
 	public static function get_new_styles( $wp_styles, array $initial_styles ) {
-		$styles    = array();
+		$styles = array();
+		// @phan-suppress-next-line PhanDeprecatedProperty -- Deprecated in WordPress 7.2, kept for 7.1 compat. @todo Remove when we drop support for WP <7.2.
 		$do_concat = $wp_styles->do_concat;
 
+		// @phan-suppress-next-line PhanDeprecatedProperty -- Deprecated in WordPress 7.2, kept for 7.1 compat. @todo Remove when we drop support for WP <7.2.
 		$wp_styles->do_concat = false;
 		foreach ( array_unique( $wp_styles->done ) as $handle ) {
 			$is_on_page = in_array( $handle, $initial_styles, true );
@@ -1117,6 +1119,7 @@ class The_Neverending_Home_Page {
 
 			$styles[] = $style;
 		}
+		// @phan-suppress-next-line PhanDeprecatedProperty -- Deprecated in WordPress 7.2, kept for 7.1 compat. @todo Remove when we drop support for WP <7.2.
 		$wp_styles->do_concat = $do_concat;
 
 		// `global-styles` is already on the page, so send the theme.json CSS of blocks it does not cover yet.
@@ -1134,12 +1137,58 @@ class The_Neverending_Home_Page {
 	}
 
 	/**
+	 * Fire wp_footer, discarding its output except the duotone SVG filters the rendered blocks use.
+	 *
+	 * Block CSS points at these filters with `url(#id)`, so the page needs them alongside the posts.
+	 *
+	 * @since 16.5
+	 *
+	 * @return string SVG markup, or an empty string.
+	 */
+	public static function do_footer_and_get_duotone_svgs() {
+		$svgs    = '';
+		$swapped = array();
+
+		// The Gutenberg plugin replaces core's class with its own.
+		foreach ( array( 'WP_Duotone', 'WP_Duotone_Gutenberg' ) as $class ) {
+			$callback = array( $class, 'output_footer_assets' );
+			$priority = has_action( 'wp_footer', $callback );
+			if ( false === $priority ) {
+				continue;
+			}
+
+			$capture = static function () use ( $callback, &$svgs ) {
+				ob_start();
+				call_user_func( $callback );
+				$svgs .= ob_get_clean();
+			};
+			remove_action( 'wp_footer', $callback, $priority );
+			add_action( 'wp_footer', $capture, $priority );
+			$swapped[] = array( $callback, $capture, $priority );
+		}
+
+		$level = ob_get_level();
+		ob_start();
+		wp_footer();
+		while ( ob_get_level() > $level ) {
+			ob_end_clean();
+		}
+
+		foreach ( $swapped as list( $callback, $capture, $priority ) ) {
+			remove_action( 'wp_footer', $capture, $priority );
+			add_action( 'wp_footer', $callback, $priority );
+		}
+
+		return trim( $svgs );
+	}
+
+	/**
 	 * Get the theme.json styles of core blocks whose stylesheets are in the given handles.
 	 *
 	 * Core adds these to `global-styles` only for core blocks rendered in the same request.
 	 *
 	 * @see wp_add_global_styles_for_blocks()
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param string[] $handles Style handles new to the page.
 	 * @return string CSS.
@@ -1170,7 +1219,7 @@ class The_Neverending_Home_Page {
 	/**
 	 * Whether a style's handle stays the same while its inline CSS is rebuilt for each request's blocks.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param string $handle Style handle.
 	 * @return bool
@@ -1184,7 +1233,7 @@ class The_Neverending_Home_Page {
 	/**
 	 * Point the printed markup of entries whose `src` a filter rewrote at the new URL.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param array $styles    Filtered style entries.
 	 * @param array $generated Entries as built by get_new_styles().
@@ -1576,9 +1625,6 @@ class The_Neverending_Home_Page {
 						 */
 						do_action( 'infinite_scroll_render' );
 
-						// Fire wp_head to ensure that all necessary scripts are enqueued. Output isn't used, but scripts are extracted in self::action_wp_footer.
-						wp_head();
-
 						$results['html'] = ob_get_clean();
 						remove_action( 'infinite_scroll_render', $callback );
 					}
@@ -1586,6 +1632,11 @@ class The_Neverending_Home_Page {
 						break;
 					}
 				}
+
+				// Print what the callbacks enqueued so it is marked done and sent as scripts and styles. Discard the output: it describes the queried post.
+				ob_start();
+				wp_head();
+				ob_end_clean();
 			}
 
 			// If primary and fallback rendering methods fail, prevent further IS rendering attempts. Otherwise, wrap the output if requested.
@@ -1613,17 +1664,17 @@ class The_Neverending_Home_Page {
 				$results['html'] = '<div class="' . esc_attr( $wrapper_classes ) . '" id="infinite-view-' . $page . '" data-page-num="' . $page . '" role="region" aria-label="' . esc_attr( $aria_label ) . '">' . $results['html'] . '</div>';
 			}
 
-			// Fire wp_footer to ensure that all necessary scripts are enqueued. Output isn't used, but scripts are extracted in self::action_wp_footer.
-			ob_start();
-			wp_footer();
-			while ( ob_get_length() ) {
-				ob_end_clean();
-			}
+			// Fire wp_footer so scripts are enqueued (extracted in self::action_wp_footer); only the duotone SVG filters are kept.
+			$svg_filters = self::do_footer_and_get_duotone_svgs();
 
 			if ( 'success' === $results['type'] ) {
 				global $currentday;
 				$results['lastbatch']  = self::is_last_batch();
 				$results['currentday'] = $currentday;
+
+				if ( '' !== $svg_filters ) {
+					$results['svg_filters'] = $svg_filters;
+				}
 			}
 
 			// Loop through posts to capture sharing data for new posts loaded via Infinite Scroll
@@ -2117,7 +2168,7 @@ class The_Neverending_Home_Page {
 	protected function amp_footer_template() {
 		ob_start();
 		?>
-<amp-next-page max-pages="<?php echo esc_attr( static::amp_get_max_pages() ); ?>">
+<amp-next-page max-pages="<?php echo (int) static::amp_get_max_pages(); ?>">
 	<script type="application/json">
 		[
 			<?php echo wp_json_encode( $this->amp_next_page(), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ); ?>
