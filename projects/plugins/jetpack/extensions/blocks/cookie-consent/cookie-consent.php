@@ -72,8 +72,8 @@ function load_assets( $attr, $content ) {
 	// and we should send fresh HTML with the cookie block in it.
 	notify_batcache_that_content_changed();
 
-	// The banner prints once, in the footer; see remember_rendered_block().
-	if ( empty( $attr['render_from_template'] ) ) {
+	// On block themes the banner prints once, in the footer; see remember_rendered_block().
+	if ( empty( $attr['render_from_template'] ) && wp_is_block_theme() ) {
 		return '';
 	}
 
@@ -92,6 +92,11 @@ function load_assets( $attr, $content ) {
 
 	// If the user has already accepted the cookie consent, don't show the block.
 	if ( isset( $_COOKIE[ COOKIE_NAME ] ) ) {
+		return '';
+	}
+
+	// Other themes print the copy the editor saved in the footer instead, when there is one.
+	if ( empty( $attr['render_from_template'] ) && get_option( 'cookie_consent_template' ) ) {
 		return '';
 	}
 
@@ -137,16 +142,14 @@ function render_cookie_consent_template() {
 		return;
 	}
 
-	$parsed = wp_cache_get( 'rendered', CACHE_GROUP );
-	if ( ! $parsed && wp_is_block_theme() ) {
-		$parsed = find_block_in_templates();
-	} elseif ( ! $parsed ) {
+	if ( wp_is_block_theme() ) {
+		$parsed = wp_cache_get( 'rendered', CACHE_GROUP );
+		$parsed = $parsed ? $parsed : find_block_in_templates();
+		$parsed = $parsed ? $parsed : wp_cache_get( 'rendered_in_content', CACHE_GROUP );
+	} else {
 		// Other themes, including classic themes whose theme.json grants block templates, print the copy the editor saved.
 		$saved  = parse_blocks( (string) get_option( 'cookie_consent_template' ) );
 		$parsed = isset( $saved[0] ) && BLOCK_NAME === $saved[0]['blockName'] ? $saved[0] : null;
-	}
-	if ( ! $parsed ) {
-		$parsed = wp_cache_get( 'rendered_in_content', CACHE_GROUP );
 	}
 	if ( ! $parsed ) {
 		return;
@@ -175,16 +178,19 @@ add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
  * @return string|null
  */
 function remember_rendered_block( $pre_render, $parsed_block ) {
-	$key = doing_filter( 'the_content' ) ? 'rendered_in_content' : 'rendered';
-	// A Query Loop runs the_content for every post it lists; only the page's own post counts.
-	if ( 'rendered_in_content' === $key && get_the_ID() && get_the_ID() !== get_queried_object_id() ) {
+	if ( BLOCK_NAME !== $parsed_block['blockName'] || ! empty( $parsed_block['attrs']['render_from_template'] ) || ! wp_is_block_theme() ) {
 		return $pre_render;
 	}
-	if (
-		BLOCK_NAME === $parsed_block['blockName']
-		&& empty( $parsed_block['attrs']['render_from_template'] )
-		&& false === wp_cache_get( $key, CACHE_GROUP )
-	) {
+	// Latest Posts renders full posts outside the_content; like a Query Loop's other posts, they aren't this page's banner.
+	$parent = \WP_Block_Supports::$block_to_render;
+	if ( is_array( $parent ) && 'core/latest-posts' === ( $parent['blockName'] ?? '' ) ) {
+		return $pre_render;
+	}
+	$key = doing_filter( 'the_content' ) ? 'rendered_in_content' : 'rendered';
+	if ( 'rendered_in_content' === $key && get_the_ID() && ( ! is_singular() || get_the_ID() !== get_queried_object_id() ) ) {
+		return $pre_render;
+	}
+	if ( false === wp_cache_get( $key, CACHE_GROUP ) ) {
 		wp_cache_set( $key, $parsed_block, CACHE_GROUP );
 	}
 	return $pre_render;
@@ -207,7 +213,7 @@ function find_block_in_templates() {
 	$key    = implode( ':', array( get_stylesheet(), $theme->get( 'Version' ), get_template(), $parent ? $parent->get( 'Version' ) : '' ) );
 	// Like Search's chrome-slug cache: stored until a template, a part or the theme changes, and bypassed in theme previews.
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only preview detection.
-	$preview = is_customize_preview() || ! empty( $_GET['wp_theme_preview'] );
+	$preview = is_customize_preview() || ( ! empty( $_GET['wp_theme_preview'] ) && current_user_can( 'switch_themes' ) );
 	$cached  = $preview ? false : get_option( LOOKUP_OPTION );
 	// A found block also expires, so a theme file edited in place without a version bump drops it within the hour.
 	$fresh = is_array( $cached ) && $cached['key'] === $key && ( ! $cached['found'] || $cached['expires'] > time() );

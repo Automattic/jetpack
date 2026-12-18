@@ -186,6 +186,7 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 		add_theme_support( 'block-templates' );
 		update_option( 'cookie_consent_template', self::banner( 'Saved' ) );
 		$this->assertStringContainsString( '<p>Saved</p>', $this->render_page( '' ), 'A classic theme, even one whose theme.json grants block templates, keeps the saved banner.' );
+		$this->assertStringContainsString( '<p>Saved</p>', $this->render_page( self::banner( 'Live' ) ), 'On a classic theme the saved banner wins over a rendered block, as on trunk.' );
 		$this->use_block_theme();
 		$this->assertTrue( wp_is_block_theme() );
 		$this->assertSame( '', $this->render_page( '' ), 'A block theme does not print the saved copy alone.' );
@@ -224,6 +225,7 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	 */
 	private function render_footer_with_custom_css() {
 		$this->register_block();
+		$this->use_block_theme();
 		wp_styles()->done[] = self::HANDLE;
 
 		return $this->render_page( '<!-- wp:jetpack/cookie-consent {"style":{"css":"border-radius: 10px;"}} --><div class="wp-block-jetpack-cookie-consent" role="dialog" aria-modal="true"><p>Hi</p><span>30</span></div><!-- /wp:jetpack/cookie-consent -->' );
@@ -314,6 +316,7 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	#[DataProvider( 'provide_templates' )]
 	public function test_render_filters_banner_markup( $template, $fragments ) {
 		$this->register_block();
+		$this->use_block_theme();
 
 		$this->assert_filtered( $fragments, $this->render_page( $template ) );
 	}
