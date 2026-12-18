@@ -18,6 +18,7 @@ import useProduct from '../../../data/products/use-product';
 import useAdminShellScreenReturn from '../../../hooks/use-admin-shell-screen-return';
 import useAnalytics from '../../../hooks/use-analytics';
 import { useGoBack } from '../../../hooks/use-go-back';
+import useMyJetpackConnection from '../../../hooks/use-my-jetpack-connection';
 import useMyJetpackNavigate from '../../../hooks/use-my-jetpack-navigate';
 import GoBackLink from '../../go-back-link';
 import LoadingBlock from '../../loading-block';
@@ -38,6 +39,7 @@ export default function () {
 	const { detail, isLoading } = useProduct( 'jetpack-ai' );
 	const { description, aiAssistantFeature } = detail;
 	const [ showNotice, setShowNotice ] = useState( false );
+	const { isRegistered } = useMyJetpackConnection();
 
 	const videoTitleContentGeneration = __(
 		'Generate and edit content faster with Jetpack AI',
@@ -348,13 +350,16 @@ export default function () {
 											'jetpack-my-jetpack'
 										) }
 									</div>
-									<Button
-										className={ styles[ 'product-interstitial__usage-videos-link' ] }
-										icon={ plus }
-										href={ ctaURL }
-									>
-										{ __( 'Create new post', 'jetpack-my-jetpack' ) }
-									</Button>
+									{ /* Only a non-admin reaches this page unregistered, and Jetpack blocks don't load until the site connects. */ }
+									{ isRegistered && (
+										<Button
+											className={ styles[ 'product-interstitial__usage-videos-link' ] }
+											icon={ plus }
+											href={ ctaURL }
+										>
+											{ __( 'Create new post', 'jetpack-my-jetpack' ) }
+										</Button>
+									) }
 								</div>
 							</div>
 
