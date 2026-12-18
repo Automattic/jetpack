@@ -248,6 +248,26 @@ describe( 'ChapterSuggestions', () => {
 		expect( screen.queryByRole( 'textbox' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'asks for three chapters only once no suggestion is waiting', async () => {
+		answer( { GET: [ AVAILABLE ], DELETE: [ { enabled: true, status: 'dismissed' } ] } );
+		const user = userEvent.setup();
+		render( <Harness /> );
+
+		await user.click( await screen.findByRole( 'button', { name: 'Accept “Setting up”' } ) );
+		const whileWaiting = screen.getByTestId( 'chapters-validation' ).textContent;
+		await user.click( screen.getByRole( 'button', { name: 'Dismiss' } ) );
+
+		expect( {
+			chapters: chapters(),
+			whileWaiting,
+			afterDismissing: screen.getByTestId( 'chapters-validation' ).textContent,
+		} ).toEqual( {
+			chapters: [ '0 Chapter 1', '95000 Setting up' ],
+			whileWaiting: '',
+			afterDismissing: 'At least three chapters are required.',
+		} );
+	} );
+
 	it( 'shows the seeded chapter only once no suggestion would rename it', async () => {
 		answer( { GET: [ AVAILABLE ] } );
 		const user = userEvent.setup();

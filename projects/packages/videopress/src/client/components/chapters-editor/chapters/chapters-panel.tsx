@@ -11,8 +11,8 @@
  * where rule violations get fixed, so the messages sit beside them.
  * Row-scoped issues land on the offending row; issues with no row to sit on
  * (no chapters, too few) plus the untitled-chapters rollup go under the
- * header, where they read as the panel's to-do list. It is a pure read of
- * the session — nothing here gates saving, which stays a host decision.
+ * header, where they read as the panel's to-do list. It is a pure read:
+ * nothing here gates saving, which stays a host decision.
  *
  * Hosts own the panel's placement and sizing (side pane vs. stacked below
  * the timeline on narrow surfaces); the panel only promises a column layout
@@ -70,6 +70,7 @@ function ChaptersPanel( {
 	suggestions,
 }: ChaptersPanelProps ): ReactElement {
 	const durationMs = session.durationMs;
+	const suggestionsWaiting = !! suggestions?.staged.length;
 
 	// Live publish-rule check. Row-scoped issues are keyed by ROW POSITION —
 	// the same order `chaptersToRows` and the rows list walk — so they index
@@ -99,12 +100,17 @@ function ChaptersPanel( {
 		}
 		return {
 			rowIssues: perRow,
-			generalIssues: issues.filter( issue => issue.rowIndex === undefined ),
+			// Accepting suggestions one by one passes through two chapters: that isn't a mistake yet.
+			generalIssues: issues.filter(
+				issue =>
+					issue.rowIndex === undefined &&
+					! ( suggestionsWaiting && issue.code === 'too-few-chapters' )
+			),
 			// Counted from the validator's own verdicts so the rollup can never
 			// disagree with the per-row flags about what "untitled" means.
 			untitledCount: issues.filter( issue => issue.code === 'missing-title' ).length,
 		};
-	}, [ session ] );
+	}, [ session, suggestionsWaiting ] );
 
 	const seekClamped = useCallback(
 		( ms: number ) => onSeek( clampToDuration( ms, durationMs ) ),
