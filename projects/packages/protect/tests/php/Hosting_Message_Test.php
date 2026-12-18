@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\Protect;
 
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
+use Automattic\Jetpack\Status\Cache as Status_Cache;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -72,6 +73,7 @@ class Hosting_Message_Test extends BaseTestCase {
 		remove_all_filters( 'jetpack_protect_hosting_message_available' );
 		Feature_Flags::reset();
 		Constants::clear_constants();
+		Status_Cache::clear();
 		parent::tear_down();
 	}
 
@@ -125,6 +127,19 @@ class Hosting_Message_Test extends BaseTestCase {
 			'user not connected' => array(
 				function () {
 					Jetpack_Options::delete_option( 'user_tokens' );
+				},
+			),
+			'WoA site'           => array(
+				function () {
+					Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
+					Constants::set_constant( 'ATOMIC_CLIENT_ID', 2 );
+					Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', 'wpcomsh.php' );
+					Status_Cache::clear();
+				},
+			),
+			'VIP site'           => array(
+				function () {
+					Constants::set_constant( 'WPCOM_IS_VIP_ENV', true );
 				},
 			),
 			'host opted out'     => array(
