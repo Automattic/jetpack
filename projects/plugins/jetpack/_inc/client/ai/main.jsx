@@ -821,9 +821,8 @@ export default function App() {
 							<McpUpsell />
 						) }
 
-						{ /* Without the hub the connect card still shows: installing the
-						     connector happens in the agent, and the notice above says what
-						     the site needs first. */ }
+						{ /* Installing the connector happens in the agent, so the
+						     connect card can still show when settings are unavailable. */ }
 						{ view === 'mcp' && ! isLoading && ! hasHub && (
 							<McpConnectCard mcpEnabled onNavigate={ handleMcpNavigate } />
 						) }
