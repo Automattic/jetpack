@@ -41,7 +41,10 @@ import { productsFrom } from '../../utils/connect-url';
 import { getMyJetpackRouteUrl } from '../../utils/route-href';
 import CantInstallPluginNotice, { isPluginInstallBlocked } from '../cant-install-plugin-notice';
 import GoBackLink from '../go-back-link';
-import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
+import {
+	getFeatureCheckoutReturnUrl,
+	getPricingCheckoutBackUrl,
+} from '../my-jetpack-tab-panel/utils';
 import ProductDetailCard from '../product-detail-card';
 import ProductDetailCardSkeleton from '../product-detail-card/skeleton';
 import { getProductConfigs } from './config';
@@ -85,6 +88,8 @@ export default function PricingInterstitial( { slug } ) {
 	const { admin_url: adminUrl, suffix: siteSuffix } = getScriptData().site;
 	const paidCheckoutRedirectUrl = detail?.postActivationUrl || myJetpackCheckoutUri;
 	const bundleCheckoutRedirectUrl = bundleDetail?.postActivationUrl || myJetpackCheckoutUri;
+	// Only Boost names this page for checkout's Back; for other products checkout picks the page.
+	const checkoutBackUrl = slug === 'boost' ? getPricingCheckoutBackUrl() : undefined;
 
 	const { run: paidCheckoutRun } = useProductCheckoutWorkflow( {
 		productSlug:
@@ -96,6 +101,7 @@ export default function PricingInterstitial( { slug } ) {
 		connectAfterCheckout: true,
 		from: 'my-jetpack',
 		useBlogIdSuffix: true,
+		checkoutBackUrl,
 	} );
 
 	const { run: bundleCheckoutRun } = useProductCheckoutWorkflow( {
@@ -106,6 +112,7 @@ export default function PricingInterstitial( { slug } ) {
 		connectAfterCheckout: true,
 		from: 'my-jetpack',
 		useBlogIdSuffix: true,
+		checkoutBackUrl,
 	} );
 
 	const { run: freeCheckoutRun } = useProductCheckoutWorkflow( {
@@ -116,6 +123,7 @@ export default function PricingInterstitial( { slug } ) {
 		connectAfterCheckout: true,
 		from: 'my-jetpack',
 		useBlogIdSuffix: true,
+		checkoutBackUrl,
 	} );
 
 	const { run: runSearchFreeActivation, isPending: isActivatingSearchFree } =
@@ -437,6 +445,7 @@ export default function PricingInterstitial( { slug } ) {
 			isFetching={ buttonsDisabled }
 			asPricingHeader={ compareBundle }
 			hideTOS={ compareBundle }
+			checkoutBackUrl={ checkoutBackUrl }
 		/>
 	);
 	const getTierLabel = ( name, tier ) => {

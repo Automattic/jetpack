@@ -197,12 +197,13 @@ export const WithFigureColumns: Story = {
 				: { ...entry, figures: { blocked: { value, previousValue } } };
 		} ),
 		figureColumns: [ { id: 'blocked', label: 'Blocked' } ],
+		headings: { label: 'Sources', value: 'Visitors' },
 	},
 	parameters: {
 		docs: {
 			description: {
 				story:
-					'A `figureColumns` entry draws the figure each row carries under its `id` in a column after the value, and its change after that when comparing. "Referral" carries none, so its cells stay blank.',
+					'A `figureColumns` entry draws the figure each row carries under its `id` in a column after the value, and its change after that when comparing. "Referral" carries none, so its cells stay blank. `headings` names the columns in the first row of the grid, where the `Blocked` heading comes from the column\'s `label`.',
 			},
 		},
 	},

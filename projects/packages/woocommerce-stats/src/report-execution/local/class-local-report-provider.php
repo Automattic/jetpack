@@ -27,7 +27,10 @@ class Local_Report_Provider implements Report_Provider {
 			return new WP_Error(
 				'local_unavailable',
 				__( 'This report needs WooCommerce with its Analytics enabled.', 'jetpack-woocommerce-stats-pkg' ),
-				array( 'status' => 503 )
+				array(
+					'status'  => 503,
+					'refusal' => Report_Refusal::SOURCE,
+				)
 			);
 		}
 

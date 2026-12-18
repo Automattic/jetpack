@@ -38,13 +38,19 @@ const GettingStarted: FC = () => {
 		if ( ! shouldGetStarted && selectedPlan ) {
 			// Go to the purchase flow if the user doesn't have a premium plan.
 			if ( ! isPremium && selectedPlan === 'premium' ) {
-				const checkout = canOfferUpgrade()
-					? upgradeHref
-					: getUpgradeURL( domain, userConnected, wpcomBlogId ? wpcomBlogId.toString() : null );
+				const offerUpgrade = canOfferUpgrade();
 				// Waits for Boost's page, so checkout never replaces another dashboard.
 				return onBoostPage(
 					() => {
-						window.location.href = checkout;
+						// Read the URL only once Boost's page is showing, so checkout's Back returns to it.
+						window.location.href = offerUpgrade
+							? upgradeHref
+							: getUpgradeURL(
+									domain,
+									userConnected,
+									wpcomBlogId ? wpcomBlogId.toString() : null,
+									window.location.href
+								);
 					},
 					() => getSubpage( window.location.hash ) === 'getting-started'
 				);
