@@ -50,11 +50,17 @@ function getNote( usage: Usage ): string | null {
 		return isEmpty ? __( 'Limit reached', 'jetpack-my-jetpack' ) : null;
 	}
 	if ( isEmpty ) {
-		/* translators: %s is a short date, e.g. "Jan 1". */
-		return sprintf( __( 'Limit reached · resets %s', 'jetpack-my-jetpack' ), day );
+		return sprintf(
+			/* translators: %s is a short date, e.g. "Jan 1". */
+			__( 'Limit reached · resets %s', 'jetpack-my-jetpack' ),
+			day
+		);
 	}
-	/* translators: %s is a short date, e.g. "Jan 1". */
-	return sprintf( __( 'Resets %s', 'jetpack-my-jetpack' ), day );
+	return sprintf(
+		/* translators: %s is a short date, e.g. "Jan 1". */
+		__( 'Resets %s', 'jetpack-my-jetpack' ),
+		day
+	);
 }
 
 /**
