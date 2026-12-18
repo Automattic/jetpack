@@ -7,6 +7,8 @@
 
 namespace Automattic\Jetpack\Sync\Modules;
 
+use Automattic\Jetpack\Sync\Modules;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
@@ -44,6 +46,10 @@ class Meta extends Module {
 	public function get_objects_by_id( $object_type, $config ) {
 		global $wpdb;
 
+		if ( ! $this->is_site_meta_type( $object_type ) ) {
+			return array();
+		}
+
 		$table = _get_meta_table( $object_type );
 
 		if ( ! $table ) {
@@ -58,7 +64,7 @@ class Meta extends Module {
 		$object_key_pairs = array();
 
 		foreach ( $config as $item ) {
-			if ( isset( $item['id'] ) && isset( $item['meta_key'] ) ) {
+			if ( isset( $item['id'] ) && isset( $item['meta_key'] ) && $this->is_allowed_meta_key( $object_type, (string) $item['meta_key'] ) ) {
 				$object_key_pairs[ (int) $item['id'] ][] = (string) $item['meta_key'];
 			}
 		}
@@ -96,6 +102,42 @@ class Meta extends Module {
 	}
 
 	/**
+	 * Whether a meta type is stored in the current site's own tables.
+	 *
+	 * User, site and blog meta are shared by every site of a network, so they are never looked up.
+	 *
+	 * @param string $object_type Meta type.
+	 * @return bool
+	 */
+	private function is_site_meta_type( $object_type ) {
+		return in_array( $object_type, array( 'post', 'comment', 'term', 'order_item' ), true );
+	}
+
+	/**
+	 * Whether a meta key is one Sync sends for this meta type.
+	 *
+	 * Term meta has no list of its own, so every key is allowed.
+	 *
+	 * @param string $object_type Meta type.
+	 * @param string $meta_key    Meta key.
+	 * @return bool
+	 */
+	private function is_allowed_meta_key( $object_type, $meta_key ) {
+		switch ( $object_type ) {
+			case 'post':
+				$posts = Modules::get_module( 'posts' );
+				return $posts instanceof Posts && $posts->is_whitelisted_post_meta( $meta_key );
+			case 'comment':
+				$comments = Modules::get_module( 'comments' );
+				return $comments instanceof Comments && $comments->is_whitelisted_comment_meta( $meta_key );
+			case 'order_item':
+				return in_array( $meta_key, WooCommerce::$order_item_meta_whitelist, true );
+		}
+
+		return true;
+	}
+
+	/**
 	 * Get a single Meta Result.
 	 *
 	 * @param string      $object_type  post, comment, term, user.
@@ -107,7 +149,7 @@ class Meta extends Module {
 	public function get_object_by_id( $object_type, $id = null, $meta_key = null ) {
 		global $wpdb;
 
-		if ( ! is_int( $id ) || ! is_string( $meta_key ) ) {
+		if ( ! is_int( $id ) || ! is_string( $meta_key ) || ! $this->is_site_meta_type( $object_type ) || ! $this->is_allowed_meta_key( $object_type, $meta_key ) ) {
 			return null;
 		}
 
@@ -158,7 +200,12 @@ class Meta extends Module {
 			foreach ( $meta as $meta_entry ) {
 				$object_id = $meta_entry[ $object_id_column ];
 				$meta_key  = $meta_entry['meta_key'];
-				$key       = $object_id . '-' . $meta_key;
+
+				// The database can match a listed key in another case or with trailing spaces.
+				if ( ! $this->is_allowed_meta_key( $object_type, (string) $meta_key ) ) {
+					continue;
+				}
+				$key = $object_id . '-' . $meta_key;
 
 				if ( ! isset( $meta_objects[ $key ] ) ) {
 					$meta_objects[ $key ] = array();

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Fatal error email: Link to the site's WordPress.com dashboard instead of the request that caused the error.

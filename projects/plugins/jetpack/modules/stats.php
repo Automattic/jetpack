@@ -703,7 +703,7 @@ function stats_convert_post_titles( $html ) {
  * Whether the current user may open a post, so Stats can name it to them.
  *
  * @access private
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @param WP_Post|int $post The post or its ID.
  * @return bool
@@ -729,7 +729,7 @@ function stats_convert_post_title( $matches ) {
 	global $stats_posts;
 	$post_id = $matches[1];
 	if ( isset( $stats_posts[ $post_id ] ) ) {
-		return '<a href="' . get_permalink( $post_id ) . '" target="_blank">' . get_the_title( $post_id ) . '</a>';
+		return '<a href="' . esc_url( get_permalink( $post_id ) ) . '" target="_blank">' . esc_html( get_the_title( $post_id ) ) . '</a>';
 	}
 	return $matches[0];
 }

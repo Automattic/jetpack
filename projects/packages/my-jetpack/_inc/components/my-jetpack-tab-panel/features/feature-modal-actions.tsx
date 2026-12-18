@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { Badge, Button, ButtonLink, Stack } from '@wordpress/ui';
+import { getQueryArg } from '@wordpress/url';
 import { useCallback, useEffect, useId, useRef } from 'react';
 import { useModuleActivation } from '../../module-toggle';
 import { getSwitchLabel } from '../utils';
@@ -149,6 +150,9 @@ export function FeatureModalActions( { state }: FeatureModalActionsProps ) {
 	const { feature, control } = state;
 	const manageUrl = getFeatureManageUrl( state );
 	const isActive = state.status === 'active';
+	// The AI Hub also manages MCP, which works independently of the editor tools.
+	const opensAiHub =
+		feature.slug === 'jetpack-ai' && getQueryArg( manageUrl, 'page' ) === 'jetpack-ai';
 	const pluginName = feature.plugin_name || feature.name;
 	const forcedReason = getForcedReason( state );
 	const locked = isPlanLocked( state );
@@ -181,7 +185,7 @@ export function FeatureModalActions( { state }: FeatureModalActionsProps ) {
 
 	return (
 		<>
-			{ isActive && manageUrl ? (
+			{ ( isActive || opensAiHub ) && manageUrl ? (
 				<ButtonLink href={ manageUrl } variant="solid" size="compact" onClick={ onManageClick }>
 					{ __( 'Open', 'jetpack-my-jetpack' ) }
 				</ButtonLink>

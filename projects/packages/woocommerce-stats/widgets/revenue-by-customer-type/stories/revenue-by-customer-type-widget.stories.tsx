@@ -8,6 +8,7 @@ import {
 	WidgetDashboardWithWidget as WidgetDashboardWithWidgetStory,
 	widgetDashboardWithWidgetArgTypes,
 	withinWidgetCanvas,
+	withMockedSite,
 	withWidgetCanvas,
 	WOO_REPORT_PATHS,
 	type WidgetDashboardWithWidgetControls,
@@ -83,7 +84,8 @@ function RevenueByCustomerTypeDashboardStory( {
 const meta = {
 	title: 'Packages/WooCommerce Stats/Widgets/RevenueByCustomerType',
 	component: RevenueByCustomerTypeRender,
-	tags: [ 'autodocs' ],
+	tags: [ 'autodocs', 'mocked-site' ],
+	beforeEach: withMockedSite,
 	argTypes: storyControlArgTypes,
 	parameters: {
 		docs: {

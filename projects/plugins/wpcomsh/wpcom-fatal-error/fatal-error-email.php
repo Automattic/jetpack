@@ -177,7 +177,18 @@ function wpcomsh_fatal_build_email_message( $site_url, $recovery_url, $plugin, $
 	}
 
 	$body .= wpcomsh_email_template_paragraph( esc_html( $next_step ) );
-	$body .= wpcomsh_email_template_button( __( 'Fix my site', 'wpcomsh' ), wpcomsh_fatal_critical_error_url() );
+	$body .= wpcomsh_email_template_button( __( 'Fix my site', 'wpcomsh' ), wpcomsh_fatal_dashboard_url() );
+
+	$admin_screen = wpcomsh_fatal_admin_screen();
+	if ( '' !== $admin_screen ) {
+		$body .= wpcomsh_email_template_paragraph(
+			sprintf(
+				/* translators: %s: path of the wp-admin screen that crashed, such as /wp-admin/edit.php. */
+				esc_html__( 'The error happened on this admin screen: %s', 'wpcomsh' ),
+				'<code>' . esc_html( $admin_screen ) . '</code>'
+			)
+		);
+	}
 
 	if ( '' !== $recovery_url ) {
 		$body .= wpcomsh_email_template_paragraph( esc_html__( 'Can’t open your dashboard?', 'wpcomsh' ), 'margin-bottom: 8px; font-weight: 500;' );
@@ -224,13 +235,47 @@ function wpcomsh_fatal_build_email_message( $site_url, $recovery_url, $plugin, $
 }
 
 /**
- * The site's critical-error page in the WordPress.com dashboard.
+ * The site's critical-error page in the WordPress.com dashboard. The page falls back to the site
+ * overview when no fatal is recorded, so the link stays valid after the site recovers.
  *
  * @return string
  */
-function wpcomsh_fatal_critical_error_url() {
+function wpcomsh_fatal_dashboard_url() {
 	$slug = function_exists( 'wpcom_get_site_slug' ) ? wpcom_get_site_slug() : (string) wp_parse_url( home_url(), PHP_URL_HOST );
 	return 'https://my.wordpress.com/sites/' . $slug . '/critical-error';
+}
+
+/**
+ * The wp-admin screen that crashed, as a path plus its `page` value. The rest of the query string
+ * is dropped because it can hold tokens, nonces and signatures.
+ *
+ * @return string Empty when the request was not an administrator's or not for a wp-admin screen.
+ */
+function wpcomsh_fatal_admin_screen() {
+	try {
+		$context = wpcomsh_fatal_request_context();
+		if ( 'wp-admin' !== $context['kind'] || str_ends_with( $context['path'], '/admin-post.php' ) ) {
+			return '';
+		}
+
+		// Whoever makes the request chooses the URL, so only an administrator's may reach the email.
+		$user_id = wpcomsh_fatal_current_user_id();
+		if ( ! $user_id || ! user_can( $user_id, 'manage_options' ) ) {
+			return '';
+		}
+
+		$admin_path = rtrim( (string) wp_parse_url( admin_url(), PHP_URL_PATH ), '/' );
+		if ( ! preg_match( '#^' . preg_quote( $admin_path, '#' ) . '(/[\w-]+\.php)?$#D', $context['path'] ) ) {
+			return '';
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only names the screen in the email.
+		$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
+
+		return $context['path'] . ( preg_match( '#^[\w./-]{1,100}$#D', $page ) ? '?page=' . $page : '' );
+	} catch ( \Throwable $e ) { // A misbehaving filter must not cost the owner the email.
+		return '';
+	}
 }
 
 /**

@@ -209,6 +209,7 @@ jest.mock( '@automattic/jetpack-analytics', () => ( {
 } ) );
 
 jest.mock( '@automattic/jetpack-script-data', () => ( {
+	...jest.requireActual( '@automattic/jetpack-script-data' ),
 	getSiteType: () => 'jetpack',
 } ) );
 
@@ -360,6 +361,19 @@ function renderedTheErrorState() {
 	return tree.type !== undefined && tree.props?.children?.type !== MockEmailEditor;
 }
 
+/**
+ * Render the error the mount produced with this file's copy of React.
+ *
+ * The isolated tree's components would call hooks on the isolated React, which this `render()` never set up.
+ *
+ * @return {object} The `render()` result.
+ */
+function renderLoadError() {
+	const { LoadError } = jest.requireActual( '../src/index' );
+
+	return render( <LoadError { ...mockRender.mock.calls[ 0 ][ 0 ].props } /> );
+}
+
 describe( 'Email design editor entry point', () => {
 	beforeEach( () => {
 		document.body.innerHTML = `<div id="${ ELEMENT_ID }"></div>`;
@@ -493,7 +507,7 @@ describe( 'Email design editor entry point', () => {
 			window.JetpackEmailDesignEditor = pageData();
 
 			await loadEntryPoint();
-			const { container } = render( mockRender.mock.calls[ 0 ][ 0 ] );
+			const { container } = renderLoadError();
 
 			expect( container ).toHaveTextContent( text );
 			expect( container ).not.toHaveTextContent( /reload the page/ );
@@ -501,6 +515,29 @@ describe( 'Email design editor entry point', () => {
 				'jetpack_newsletter_email_design_load_error',
 				{ site_type: 'jetpack', reason: code }
 			);
+		} );
+
+		it( 'offers a connect link that returns to this screen when the account is not connected', async () => {
+			mockApiFetch.mockRejectedValue( {
+				code: 'rest_unauthorized',
+				message: 'Refused.',
+				data: { status: 401 },
+			} );
+			window.JetpackEmailDesignEditor = pageData();
+			window.JetpackScriptData = { site: { admin_url: 'https://example.org/wp-admin/' } };
+
+			await loadEntryPoint();
+			renderLoadError();
+			delete window.JetpackScriptData;
+
+			const href = new URL(
+				screen.getByRole( 'link', { name: 'Connect your WordPress.com account' } ).href
+			);
+
+			expect( href.origin + href.pathname ).toBe( 'https://example.org/wp-admin/admin.php' );
+			expect( href.searchParams.get( 'connect_url_redirect' ) ).toBe( '1' );
+			expect( href.searchParams.get( 'from' ) ).toBe( 'jetpack_newsletter_email_design' );
+			expect( href.searchParams.get( 'redirect_after_auth' ) ).toBe( window.location.href );
 		} );
 
 		it( 'shows an error when the bundle carries no template id', async () => {

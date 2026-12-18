@@ -36,7 +36,6 @@ import {
 	DEFAULT_FONTSIZE_VALUE,
 	DEFAULT_SUBSCRIBE_PLACEHOLDER,
 	DEFAULT_SUBMIT_BUTTON_LABEL,
-	DEFAULT_SUCCESS_MESSAGE,
 } from './constants';
 import SubscriptionControls from './controls';
 
@@ -101,7 +100,6 @@ export function SubscriptionEdit( props ) {
 		subscribePlaceholder = DEFAULT_SUBSCRIBE_PLACEHOLDER,
 		showSubscribersTotal,
 		buttonOnNewLine,
-		successMessage = DEFAULT_SUCCESS_MESSAGE,
 	} = validatedAttributes;
 
 	const activeStyleName = getActiveStyleName( metadata.styles, className );
@@ -276,7 +274,6 @@ export function SubscriptionEdit( props ) {
 					selectedNewsletterCategoryIds={ selectedNewsletterCategoryIds }
 					subscribePlaceholder={ subscribePlaceholder }
 					submitButtonText={ submitButtonText }
-					successMessage={ successMessage }
 				/>
 			</InspectorControls>
 			{ paidPlanLink && (

@@ -134,12 +134,17 @@ new WPCOM_JSON_API_Site_Settings_V1_4_Endpoint(
 			'sm_enabled'                                => '(bool) Whether the newsletter Subscribe Modal is enabled or not',
 			'jetpack_subscribe_overlay_enabled'         => '(bool) Whether the newsletter Subscribe Overlay is enabled or not',
 			'jetpack_subscribe_floating_button_enabled' => '(bool) Whether the newsletter floating subscribe button is enabled or not',
+			'jetpack_subscribe_floating_button_rules'   => '(array) Where the floating subscribe button shows: terms (a list of rules with taxonomy, mode and ids) and show_on_other_pages (whether to also show it on the homepage, posts index, pages and archives)',
+			'jetpack_paywall_rules'                     => '(array) Current revision and ordered paywall rules. Save separately from other settings.',
+			'jetpack_subscribe_overlay_rules'           => '(array) When the newsletter Subscribe Overlay opens and how long it stays away once seen: delay (seconds, empty for off), scroll (percent, empty for off) and dismiss_wait (session, day, week, month or forever)',
+			'jetpack_subscribe_modal_rules'             => '(array) When the newsletter Subscribe Modal opens and how long it stays away once closed: delay (seconds, empty for off), scroll (percent, empty for off) and dismiss_wait (day, week, month or forever), and terms (a list of rules each with a taxonomy, a mode of include or exclude, and ids, the term IDs)',
 			'jetpack_subscriptions_subscribe_post_end_enabled' => '(bool) Whether adding Subscribe block at the end of each post is enabled or not',
 			'jetpack_subscriptions_login_navigation_enabled' => '(bool) Whether the Subscriber Login block navigation placement is enabled or not',
 			'jetpack_subscriptions_subscribe_navigation_enabled' => '(bool) Whether the Subscribe block navigation placement is enabled or not',
 			'wpcom_gifting_subscription'                => '(bool) Whether gifting is enabled for non auto-renew sites',
 			'wpcom_reader_views_enabled'                => '(bool) Whether showing post views in WordPress.com Reader is enabled for the site',
 			'wpcom_subscription_emails_use_excerpt'     => '(bool) Whether site subscription emails (e.g. New Post email notification) will use post excerpts',
+			'wpcom_subscription_emails_only_track_if_allowed' => '(bool) Whether to only track newsletter email opens and clicks for subscribers who allow it',
 			'jetpack_subscriptions_reply_to'            => '(string) The reply to email behaviour for newsletter emails',
 			'jetpack_subscriptions_from_name'           => '(string) The from name for newsletter emails',
 			'show_on_front'                             => '(string) Whether homepage should display related posts or a static page. The expected value is \'posts\' or \'page\'.',
@@ -171,6 +176,64 @@ new WPCOM_JSON_API_Site_Settings_V1_4_Endpoint(
  * @phan-constructor-used-for-side-effects
  */
 class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint extends WPCOM_JSON_API_Site_Settings_V1_3_Endpoint {
+
+	/**
+	 * Include paywall rules for Simple sites.
+	 *
+	 * @since $$next-version$$
+	 * @return array
+	 */
+	public function get_settings_response() {
+		$response = parent::get_settings_response();
+		if ( isset( $response['settings'] ) && $this->supports_paywall_rules() ) {
+			$response['settings']['jetpack_paywall_rules'] = Jetpack_Memberships_Paywall_Rules_Settings::get();
+		}
+		return $response;
+	}
+
+	/**
+	 * Save paywall rules independently so a stale revision cannot partially apply a settings update.
+	 *
+	 * @since $$next-version$$
+	 * @return array|WP_Error
+	 */
+	public function update_settings() {
+		$input = $this->input( false, false );
+		if ( ! is_array( $input ) || ! array_key_exists( 'jetpack_paywall_rules', $input ) ) {
+			return parent::update_settings();
+		}
+
+		if ( ! $this->supports_paywall_rules() ) {
+			return new WP_Error( 'paywall_rules_disabled', __( 'Paywall rules are disabled.', 'jetpack' ), 404 );
+		}
+
+		$body   = wp_is_json_media_type( $this->api->content_type ) ? $this->api->post_body : '';
+		$result = Jetpack_Memberships_Paywall_Rules_Settings::update_settings( $input, $body );
+		if ( is_wp_error( $result ) ) {
+			$data = $result->get_error_data();
+			$result->add_data( $data['status'] ?? 400 );
+			if ( isset( $data['rules'] ) ) {
+				$result->add_data( array( 'rules' => $data['rules'] ), 'additional_data' );
+			}
+			return $result;
+		}
+		return array( 'updated' => $result );
+	}
+
+	/**
+	 * Cached reads and forced writes for Jetpack sites can reach the WordPress.com shadow site.
+	 *
+	 * @return bool
+	 */
+	private function supports_paywall_rules() {
+		/** This filter is documented in class.json-api-endpoints.php */
+		if ( apply_filters( 'is_jetpack_site', false, get_current_blog_id() ) ) {
+			return false;
+		}
+
+		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships-paywall-rules-settings.php';
+		return Jetpack_Memberships_Paywall_Rules::is_enabled();
+	}
 
 	/**
 	 * Get the defaults.

@@ -910,6 +910,14 @@ describe( 'LeaderboardChart', () => {
 			expect( screen.queryByText( '+195%' ) ).not.toBeInTheDocument();
 		} );
 
+		it( 'heads the label, the value and each figure column inside the grid, hidden from assistive tech', () => {
+			render( chart( { headings: { label: 'Sources', value: 'Views' } } ) );
+
+			const headings = within( grid() ).getByTestId( 'leaderboard-chart-headings' );
+			expect( headings ).toHaveAttribute( 'aria-hidden', 'true' );
+			expect( headings ).toHaveTextContent( 'SourcesViewsBlocked' );
+		} );
+
 		it( 'draws no figure without a column for it', () => {
 			render( chart( { withComparison: true, figureColumns: undefined } ) );
 

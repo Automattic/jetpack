@@ -1824,6 +1824,93 @@ describe( 'Discover tab (main.jsx)', () => {
 	);
 } );
 
+describe( 'Skills tab notices (main.jsx)', () => {
+	const MCP_OFF = 'MCP access is off';
+	const MCP_OFF_DESCRIPTION =
+		'External agents can still connect, but they can’t read or change this site until you turn it on.';
+	const OFFLINE = 'Jetpack AI is not available in Offline Mode.';
+	const mcpGetWith = siteLevelEnabled => {
+		const mcpGet = connectedMcpGet();
+		mcpGet.mcp_abilities.sites[ 0 ].site_level_enabled = siteLevelEnabled;
+		return mcpGet;
+	};
+	// Settles once the MCP settings request has gone out; each test then waits for what it checks.
+	const settled = () =>
+		waitFor( () =>
+			expect( apiFetch ).toHaveBeenCalledWith(
+				expect.objectContaining( { path: expect.stringContaining( 'mcp-settings' ) } )
+			)
+		);
+
+	beforeEach( () => {
+		window.location.hash = '#/skills';
+	} );
+
+	test( 'names a connection state without the gated views', async () => {
+		window.jetpackAiSettings = {
+			showFeaturesView: false,
+			skills: SKILLS_INDEX,
+			isOfflineMode: true,
+		};
+		mockApiFetch();
+
+		render( <App /> );
+
+		await expect( screen.findByText( OFFLINE, IGNORE_A11Y ) ).resolves.toBeVisible();
+	} );
+
+	test.each( [
+		[ 'MCP access on', {}, mcpGetWith( true ) ],
+		[ 'a connection notice', { isOfflineMode: true }, mcpGetWith( false ) ],
+		[ 'no MCP access on the plan', {}, { ...mcpGetWith( false ), has_mcp_access: false } ],
+	] )( 'no MCP-off warning with %s', async ( _label, pageData, mcpGet ) => {
+		window.jetpackAiSettings = {
+			showFeaturesView: false,
+			blogId: 1,
+			skills: SKILLS_INDEX,
+			...pageData,
+		};
+		mockApiFetch( { mcpGet } );
+
+		render( <App /> );
+
+		await settled();
+		await expect(
+			screen.findByRole( 'heading', { name: 'Skills for your AI agent' } )
+		).resolves.toBeInTheDocument();
+		expect( screen.queryByText( MCP_OFF ) ).not.toBeInTheDocument();
+	} );
+
+	test( 'MCP access off: the warning is announced', async () => {
+		window.jetpackAiSettings = { showFeaturesView: false, blogId: 1, skills: SKILLS_INDEX };
+		mockApiFetch( { mcpGet: mcpGetWith( false ) } );
+
+		render( <App /> );
+
+		// Title and description render apart, so only the spoken copy holds them as one line.
+		await expect(
+			screen.findByText( `${ MCP_OFF }. ${ MCP_OFF_DESCRIPTION }` )
+		).resolves.toBeInTheDocument();
+	} );
+
+	test( 'MCP access off: warns, and its link moves focus to the Settings tab', async () => {
+		window.jetpackAiSettings = { showFeaturesView: false, blogId: 1, skills: SKILLS_INDEX };
+		mockApiFetch( { mcpGet: mcpGetWith( false ) } );
+		const user = userEvent.setup();
+
+		render( <App /> );
+
+		await expect( screen.findByText( MCP_OFF, IGNORE_A11Y ) ).resolves.toBeVisible();
+		await user.click( screen.getByRole( 'link', { name: 'Turn on in Settings' } ) );
+		expect( window.location.hash ).toBe( '#/mcp' );
+		expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).toHaveFocus();
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_ai_hub_link_click',
+			expect.objectContaining( { link_type: 'skills_notice', link: 'settings' } )
+		);
+	} );
+} );
+
 describe( 'Tab order (main.jsx)', () => {
 	test.each( [
 		[ 'no flags', {}, [ 'Overview', 'Skills', 'Settings' ] ],

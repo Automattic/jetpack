@@ -137,6 +137,23 @@ function register_block() {
 		)
 	);
 
+	if ( \Jetpack_Memberships_Paywall_Rules::is_enabled() ) {
+		register_post_meta(
+			'post',
+			META_NAME_FOR_POST_ACCESS_SET_BY_HAND,
+			array(
+				'show_in_rest'  => true,
+				'single'        => true,
+				'type'          => 'boolean',
+				/* translators: Keep the quoted values and meta keys in English. */
+				'description'   => __( 'True when the creator picked this post\'s _jetpack_newsletter_access and _jetpack_newsletter_tier_id by hand, so site-wide paywall rules do not apply to it. False or unset means a paywall rule that covers the post decides who can read it. Set it only for a choice the creator made for this post.', 'jetpack' ),
+				'auth_callback' => function () {
+					return wp_get_current_user()->has_cap( 'edit_posts' );
+				},
+			)
+		);
+	}
+
 	register_post_meta(
 		'post',
 		META_NAME_CONTAINS_PAYWALLED_CONTENT,
@@ -202,6 +219,12 @@ function register_block() {
 
 	add_filter( 'rest_pre_insert_post', __NAMESPACE__ . '\reject_unknown_access_level', 10, 2 );
 
+	// On WordPress.com, public-api and async jobs run `init` on their own blog, so the default registered
+	// above isn't the site's. Priority 11 runs after core's filter_default_metadata().
+	if ( ( new Host() )->is_wpcom_simple() ) {
+		add_filter( 'default_post_metadata', __NAMESPACE__ . '\get_dont_email_post_to_subs_default', 11, 4 );
+	}
+
 	add_filter(
 		'jetpack_options_whitelist',
 		function ( $options ) {
@@ -235,6 +258,25 @@ add_filter( 'pre_do_shortcode_tag', __NAMESPACE__ . '\skip_full_post_list_shortc
 
 // Outside register_block(), as Paid Content doesn't need the Subscriptions module.
 add_action( 'wp_after_insert_post', __NAMESPACE__ . '\update_gated_content_post_meta_of_pattern_users', 99, 4 );
+
+/**
+ * Defaults the "don't email" flag of a post from the newsletter settings of the site the post is read on.
+ *
+ * @param mixed  $value     Default value so far.
+ * @param int    $object_id Post ID.
+ * @param string $meta_key  Meta key being read.
+ * @param bool   $single    Whether a single value was requested.
+ * @return mixed
+ */
+function get_dont_email_post_to_subs_default( $value, $object_id, $meta_key, $single ) {
+	if ( META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS !== $meta_key || 'post' !== get_post_type( $object_id ) ) {
+		return $value;
+	}
+
+	$dont_email = ! get_option( 'wpcom_newsletter_send_default', true );
+
+	return $single ? $dont_email : array( $dont_email );
+}
 
 /**
  * Returns true when in a WP.com environment.
@@ -357,7 +399,7 @@ function add_paywalled_content_post_meta( int $post_id, \WP_Post $post ) {
  *
  * Each meta is only recomputed where saving a post computes it.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @param mixed $post_id     Post id being saved.
  * @param mixed $post        Post being saved, which other code firing the hook may not pass as a post.
@@ -851,10 +893,7 @@ function render_block( $attributes ) {
 		),
 		'show_subscribers_total'            => (bool) get_attribute( $attributes, 'showSubscribersTotal' ),
 		'subscribers_total'                 => get_attribute( $attributes, 'showSubscribersTotal' ) ? get_subscriber_count( $include_social_followers ) : 0,
-		'referer'                           => esc_url_raw(
-			( is_ssl() ? 'https' : 'http' ) . '://' . ( isset( $_SERVER['HTTP_HOST'] ) ? wp_unslash( $_SERVER['HTTP_HOST'] ) : '' ) .
-			( isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '' )
-		),
+		'referer'                           => Jetpack_Subscriptions_Widget::get_form_source_url(),
 		'source'                            => 'subscribe-block',
 		'app_source'                        => get_attribute( $attributes, 'appSource', null ),
 		'class_name'                        => get_attribute( $attributes, 'className' ),
@@ -921,6 +960,8 @@ function render_for_website( $data, $classes, $styles ) {
 	$is_subscribed         = Jetpack_Memberships::is_current_user_subscribed();
 	$button_text           = get_submit_button_text( $data );
 	$show_subscriber_count = $data['show_subscribers_total'] && $data['subscribers_total'] && ! $is_subscribed;
+	$has_logged_in_email   = ! $is_subscribed && ! empty( $data['subscribe_email'] );
+	$submit_description_id = $form_id . '-submit-description';
 
 	ob_start();
 
@@ -968,22 +1009,23 @@ function render_for_website( $data, $classes, $styles ) {
 								for="<?php echo esc_attr( $subscribe_field_id ); ?>"
 								class="screen-reader-text"
 							>
-								<?php echo esc_html( $data['subscribe_placeholder'] ); ?>
+								<?php echo esc_html__( 'Email address', 'jetpack' ); ?>
 							</label>
 							<?php
 							printf(
 								'<input
-									aria-required="true"
+									%1$s
 									type="email"
 									name="email"
 									autocomplete="email"
-									%1$s
-									style="%2$s"
-									placeholder="%3$s"
-									value="%4$s"
-									id="%5$s"
-									%6$s
+									%2$s
+									style="%3$s"
+									%4$s
+									value="%5$s"
+									id="%6$s"
+									%7$s
 								/>',
+								empty( $data['subscribe_email'] ) ? 'aria-required="true"' : '',
 								( ! empty( $classes['email_field'] )
 									? 'class="' . esc_attr( $classes['email_field'] ) . '"'
 									: ''
@@ -992,7 +1034,10 @@ function render_for_website( $data, $classes, $styles ) {
 									? esc_attr( $styles['email_field'] )
 									: 'width: 95%; padding: 1px 10px'
 								),
-								esc_attr( $data['subscribe_placeholder'] ),
+								( empty( $data['subscribe_email'] ) && '' !== (string) $data['subscribe_placeholder']
+									? 'placeholder="' . esc_attr( $data['subscribe_placeholder'] ) . '"'
+									: ''
+								),
 								esc_attr( $data['subscribe_email'] ),
 								esc_attr( $subscribe_field_id ),
 								( ! empty( $data['subscribe_email'] )
@@ -1016,7 +1061,7 @@ function render_for_website( $data, $classes, $styles ) {
 							<input type="hidden" name="redirect_fragment" value="<?php echo esc_attr( $form_id ); ?>"/>
 							<input type="hidden" name="lang" value="<?php echo esc_attr( $lang ); ?>"/>
 							<?php
-							wp_nonce_field( 'blogsub_subscribe_' . $blog_id );
+							wp_nonce_field( 'blogsub_subscribe_' . $blog_id, '_wpnonce', false );
 
 							if ( ! empty( $post_id ) ) {
 								echo '<input type="hidden" name="post_id" value="' . esc_attr( $post_id ) . '"/>';
@@ -1037,10 +1082,24 @@ function render_for_website( $data, $classes, $styles ) {
 								<?php if ( ! empty( $styles['submit_button'] ) ) : ?>
 									style="<?php echo esc_attr( $styles['submit_button'] ); ?>"
 								<?php endif; ?>
+								<?php if ( $has_logged_in_email ) : ?>
+									aria-describedby="<?php echo esc_attr( $submit_description_id ); ?>"
+								<?php endif; ?>
 								name="jetpack_subscriptions_widget"
 							>
 								<?php echo sanitize_submit_text( $button_text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 							</button>
+							<?php if ( $has_logged_in_email ) : ?>
+								<span id="<?php echo esc_attr( $submit_description_id ); ?>" hidden>
+									<?php
+									printf(
+										/* translators: %s: logged-in user's email address. */
+										esc_html__( "You'll subscribe with %s, the email you're logged in with.", 'jetpack' ),
+										esc_html( $data['subscribe_email'] )
+									);
+									?>
+								</span>
+							<?php endif; ?>
 						</p>
 					</div>
 				</form>
@@ -1176,7 +1235,7 @@ function add_paywall( $the_content ) {
  * Keep the content above the first Paywall block, placed in the post or held by a synced pattern, and append the paywall.
  * Excerpts keep only that part. Without a Paywall, the paywall replaces the content.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @param string            $content           Post content.
  * @param string            $paywalled_content Paywall markup shown to visitors without access.
@@ -1223,7 +1282,7 @@ function apply_paywall( $content, $paywalled_content, $post = null ) {
  * the content each listed post may show, keyed by post ID and emptied once printed. `rendering`
  * holds the IDs of posts being rendered, so a post listing itself doesn't recurse.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @return array{lists: array<int, array<int, string>|null>, rendering: int[]}
  */
@@ -1239,7 +1298,7 @@ function &get_full_post_list_state() {
 /**
  * Track a Latest Posts block, and gate the posts it queries when it shows full content.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @param array $parsed_block Block being rendered.
  * @return array
@@ -1267,7 +1326,7 @@ function start_full_post_list( $parsed_block ) {
 /**
  * Stop tracking the Latest Posts block that just rendered.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @param string $block_content Rendered block.
  * @return string
@@ -1285,7 +1344,7 @@ function end_full_post_list( $block_content ) {
 /**
  * Replace the content of listed posts the visitor may only partly see.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @param \WP_Post[] $posts Posts the block queried.
  * @return \WP_Post[]
@@ -1321,7 +1380,7 @@ function gate_full_post_list_posts( $posts ) {
  *
  * Runs last and overrides other filters' output, which could otherwise come from the gated part.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @param string|null    $pre_render   Content another filter already rendered.
  * @param array          $parsed_block Block being rendered.
@@ -1346,7 +1405,7 @@ function render_full_post_list_block( $pre_render, $parsed_block, $parent_block 
  * Skip shortcodes in a gated listed post: core runs them before its blocks, and one that resets
  * the global post would hide which post those blocks belong to.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @param false|string $output Shortcode output another filter already returned.
  * @return false|string
@@ -1358,7 +1417,7 @@ function skip_full_post_list_shortcode( $output ) {
 /**
  * ID of the current post when the innermost Latest Posts block lists it with replaced content.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @return int
  */
@@ -1379,7 +1438,7 @@ function get_gated_full_post_list_post_id() {
  *
  * The access level applies only where `add_paywall()` gates the post's own page.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @param \WP_Post $post Listed post.
  * @return string|null Rendered content, or null when the post can be printed as is.
@@ -1416,7 +1475,7 @@ function get_full_post_list_content( \WP_Post $post ) {
 /**
  * The top-level blocks above the first one that holds a Paywall, directly or through synced patterns.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @param string $content Block markup.
  * @return array|null Parsed blocks, or null when no top-level block holds a Paywall.
@@ -1470,7 +1529,7 @@ function maybe_gate_existing_comments( $comment ) {
 /**
  * Whether comments are being read by a background task, such as Sync, cron or WP-CLI, rather than for a visitor.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @return bool
  */
@@ -1487,7 +1546,7 @@ function is_reading_comments_in_background() {
 /**
  * Leave comments on posts the visitor cannot view out of comment feeds, which keep the empty entries `get_comment()` returns for them.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @param string    $where WHERE clause of the comment feed query.
  * @param \WP_Query $query Feed query.
@@ -1549,7 +1608,7 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 		}
 
 		$checked = array_merge( $checked, $post_ids );
-		_prime_post_caches( $post_ids, false, true );
+		_prime_post_caches( $post_ids, \Jetpack_Memberships_Paywall_Rules::is_enabled(), true );
 		$newly_hidden = array();
 		foreach ( $post_ids as $post_id ) {
 			if ( ! Jetpack_Memberships::user_can_view_post( $post_id ) ) {
@@ -1568,7 +1627,7 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 /**
  * JOIN clauses of the comment feed queries being built, keyed by query.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @return array<int, string>
  */
@@ -1581,7 +1640,7 @@ function &get_comment_feed_joins() {
 /**
  * Keep a comment feed query's JOIN clause, which archive and search feeds need to run their WHERE clause.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @param string    $join  JOIN clause.
  * @param \WP_Query $query Query being built.
@@ -1599,7 +1658,7 @@ function remember_comment_feed_join( $join, $query ) {
  *
  * Hooked last on `rest_api_init`, so post types registered on that hook are covered too.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  */
 function register_rest_footnotes_gate() {
 	foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $post_type ) {
@@ -1611,7 +1670,7 @@ function register_rest_footnotes_gate() {
 /**
  * Blank the footnotes of a post the current user can't read, since add_paywall() only gates the content.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @param \WP_REST_Response|mixed $response Response for the post.
  * @param \WP_Post|mixed          $post     Post being prepared.
@@ -2126,7 +2185,7 @@ function get_paywall_simple(): string {
 /**
  * Hide the Footnotes block from visitors who can't view the post, since add_paywall() only gates the content.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  *
  * @param string          $block_content Rendered Footnotes block.
  * @param array           $parsed_block  Parsed block.

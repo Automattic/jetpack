@@ -165,6 +165,8 @@ function get_single_report_page_schema() {
 			'controls'          => get_single_report_page_controls_schema(),
 			'reports_page'      => array( 'type' => array( 'string', 'null' ) ),
 			'preferences_scope' => array( 'type' => 'string' ),
+			'data_policy'       => Report_Data_Policy::get_schema(),
+			'policy_message'    => Report_Data_Policy::get_message_schema(),
 			'default_layout'    => array(
 				'type'  => 'array',
 				'items' => array( 'type' => 'object' ),

@@ -133,7 +133,7 @@ class Admin_Shell {
 		 * - title (string)          Document title while the page is shown.
 		 * - header (array|false)    Optional. `title` and `subtitle` of the view a bare menu link opens, as the dashboard renders them, shown while it opens. `subtitle` is '' for none, or null when the dashboard picks it as it renders. False shows no stand-in on any of its views, for a page whose landing view has no standard page header. A malformed one is dropped, not the member.
 		 * - default_path (string)   Optional. The `p` a bare menu link opens.
-		 * - load (callable)         Loads the build that defines `<build_prefix>_get_<build_page>_wp_admin_routes()`, leaving its page init action to the shell, registers the page's scripts and prints its initial data. Must be safe to run twice, and must not redirect, print or write options. Add print hook callbacks here, not from admin_enqueue_scripts: the guest endpoint drops what those print.
+		 * - load (callable)         Loads the build that defines `<build_prefix>_get_<build_page>_wp_admin_routes()`, leaving its page init action to the shell, registers the page's scripts and prints its initial data. Must be safe to run twice, and must not redirect, print or write options. Add print hook callbacks here, not from admin_enqueue_scripts: the guest endpoint drops what those print. Callbacks it adds to admin_enqueue_scripts run only on the guest endpoint, after its member capability check, so unlike `load` they may write options to refresh the member's own caches; a menu hover also requests that endpoint, so keep a cache when any lookup fails.
 		 * - capability (string)     Optional, default `manage_options`. Required to load the page into the shell.
 		 * - handles (string[])      Optional. Script and style handles the guest endpoint prints, with their dependencies; nothing else is enqueued.
 		 * - data (callable)         Optional. Returns the inline script that sets the page data its own page prints in the body, which the guest endpoint does not print. Called after `load` and admin_enqueue_scripts, on the guest endpoint only, and printed unescaped before the member's scripts, so encode any values with wp_json_encode().
@@ -250,12 +250,11 @@ class Admin_Shell {
 			return;
 		}
 
-		add_filter(
-			$members[ $host ]['build_page'] . '-wp-admin_boot_dependencies',
-			static function ( $deps ) use ( $members, $guests ) {
-				return self::add_guest_dependencies( $deps, $members, $guests );
-			}
-		);
+		$host_deps_hook = $members[ $host ]['build_page'] . '-wp-admin_boot_dependencies';
+		$add_guests     = static function ( $deps ) use ( $members, $guests ) {
+			return self::add_guest_dependencies( $deps, $members, $guests );
+		};
+		add_filter( $host_deps_hook, $add_guests );
 
 		$config      = self::get_client_config( $host, $members, $guests );
 		$script_data = array();
@@ -269,7 +268,15 @@ class Admin_Shell {
 		);
 		add_filter(
 			'script_module_data_' . self::CLIENT_MODULE,
-			static function () use ( $config, &$script_data ) {
+			static function () use ( $config, &$script_data, $host, $members, $host_deps_hook, $add_guests ) {
+				// Its page init registers them after setup, on the same hook.
+				$config['members'][ $host ]['routes'] = self::host_routes( $members[ $host ] );
+				// The host's own modules, without the guests' the shell added.
+				remove_filter( $host_deps_hook, $add_guests );
+				foreach ( array_keys( $config['members'] ) as $slug ) {
+					$config['members'][ $slug ]['modules'] = self::own_module_ids( $members[ $slug ] );
+				}
+				add_filter( $host_deps_hook, $add_guests );
 				// Read as the client config prints, after the page has added its script data.
 				$config['printed'] = array(
 					'scriptData' => (object) $script_data,
@@ -336,13 +343,45 @@ class Admin_Shell {
 	 */
 	private static function run_page_init( $member ) {
 		$page       = str_replace( '-', '_', $member['build_page'] );
-		$get_routes = $member['build_prefix'] . '_get_' . $page . '_wp_admin_routes';
+		$get_routes = self::routes_getter( $member );
 		// A build without its route registry still defines the getter, but would open a blank page.
 		if ( ! function_exists( $get_routes ) || ! isset( $GLOBALS[ $member['build_prefix'] . '_' . $page . '_routes_data' ] ) ) {
 			return null;
 		}
 		do_action( $member['build_page'] . '-wp-admin_init' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- wp-build names this hook.
 		return $get_routes();
+	}
+
+	/**
+	 * The function a member's wp-build page defines to return its registered routes.
+	 *
+	 * @param array $member Normalized member.
+	 * @return string
+	 */
+	private static function routes_getter( $member ) {
+		return $member['build_prefix'] . '_get_' . str_replace( '-', '_', $member['build_page'] ) . '_wp_admin_routes';
+	}
+
+	/**
+	 * The routes the host's own page init registered.
+	 *
+	 * @param array $member Normalized member.
+	 * @return array[]
+	 */
+	private static function host_routes( $member ) {
+		$get_routes = self::routes_getter( $member );
+		return function_exists( $get_routes ) ? (array) $get_routes() : array();
+	}
+
+	/**
+	 * The modules a member adds to its own page's import map, such as the widgets Stats hosts, which it imports on demand.
+	 *
+	 * @param array $member Normalized member.
+	 * @return string[]
+	 */
+	private static function own_module_ids( $member ) {
+		$deps = apply_filters( $member['build_page'] . '-wp-admin_boot_dependencies', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- The member's generated wp-build hook.
+		return array_values( array_unique( array_filter( array_column( (array) $deps, 'id' ) ) ) );
 	}
 
 	/**
@@ -360,9 +399,7 @@ class Admin_Shell {
 				$ids[] = $route['route_module'] ?? null;
 				$ids[] = $route['content_module'] ?? null;
 			}
-			// Modules a guest adds to its own page's import map, such as Stats' widgets, which it imports on demand.
-			$own_deps = apply_filters( $members[ $slug ]['build_page'] . '-wp-admin_boot_dependencies', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- The guest's generated wp-build hook.
-			$ids      = array_merge( $ids, array_column( (array) $own_deps, 'id' ) );
+			$ids = array_merge( $ids, self::own_module_ids( $members[ $slug ] ) );
 			foreach ( array_unique( array_filter( $ids ) ) as $id ) {
 				$deps[] = array(
 					'import' => 'dynamic',
@@ -403,12 +440,14 @@ class Admin_Shell {
 			),
 			'featureOff'       => array(
 				/* translators: %s is a feature name, e.g. "Jetpack Forms". */
-				'heading' => __( '%s is off', 'jetpack-admin-ui' ),
-				'text'    => __( 'It was switched off in My Jetpack. Turning it on brings this page and its menu item back.', 'jetpack-admin-ui' ),
+				'heading'  => __( '%s is off', 'jetpack-admin-ui' ),
+				// The client puts the panel's heading in place of {{name}}. No `%`, as `admin_title` filters can use sprintf().
+				'tabTitle' => self::document_title( '{{name}}' ),
+				'text'     => __( 'It was switched off in My Jetpack. Turning it on brings this page and its menu item back.', 'jetpack-admin-ui' ),
 				/* translators: %s is a feature name, e.g. "Jetpack Forms". */
-				'button'  => __( 'Turn on %s', 'jetpack-admin-ui' ),
-				'busy'    => __( 'Turning on…', 'jetpack-admin-ui' ),
-				'failed'  => __( 'It could not be turned on. Try again from My Jetpack.', 'jetpack-admin-ui' ),
+				'button'   => __( 'Turn on %s', 'jetpack-admin-ui' ),
+				'busy'     => __( 'Turning on…', 'jetpack-admin-ui' ),
+				'failed'   => __( 'It could not be turned on. Try again from My Jetpack.', 'jetpack-admin-ui' ),
 			),
 			'maxLiveApps'      => self::max_live_apps(),
 		);
@@ -619,6 +658,16 @@ class Admin_Shell {
 				}
 			}
 		}
+		return self::document_title( $title );
+	}
+
+	/**
+	 * The document title core gives an admin page.
+	 *
+	 * @param string $title Page name.
+	 * @return string
+	 */
+	private static function document_title( $title ) {
 		/* translators: Admin screen title. 1: Admin screen name, 2: Network or site name. */
 		$admin_title = sprintf( __( '%1$s &lsaquo; %2$s &#8212; WordPress' ), $title, get_bloginfo( 'name' ) ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- Core's string, so the title matches the one core prints.
 		/** This filter is documented in wp-admin/admin-header.php */

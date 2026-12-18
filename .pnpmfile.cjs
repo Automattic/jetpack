@@ -99,6 +99,12 @@ async function fixDeps( pkg ) {
 		}
 	}
 
+	// Rolldown 1.5+ starts reading `customConditions` from tsconfig, which breaks premium-analytics's wp-build build because it doesn't include the sass plugin for "bundling packages".
+	// p1797270496110489-slack-C0CFC7JLTRS
+	if ( pkg.name === '@wordpress/build' && pkg.dependencies?.rolldown ) {
+		pkg.dependencies.rolldown += ' <1.5.0';
+	}
+
 	// Update localtunnel axios dep to avoid CVE
 	// https://github.com/localtunnel/localtunnel/issues/632
 	if ( pkg.name === 'localtunnel' && pkg.dependencies.axios === '0.21.4' ) {
@@ -235,9 +241,9 @@ function fixPeerDeps( pkg ) {
 		}
 	}
 
-	// @wordpress/theme includes plugins for various tools. Widen peer dependencies so it doesn't conflict.
+	// @wordpress/theme-build-tools includes plugins for various tools. Widen peer dependencies so it doesn't conflict.
 	// @see https://github.com/WordPress/gutenberg/pull/80267 for example
-	if ( pkg.name === '@wordpress/theme' ) {
+	if ( pkg.name === '@wordpress/theme-build-tools' ) {
 		for ( const dep of [ 'esbuild', 'postcss', 'stylelint', 'vite' ] ) {
 			if ( pkg.peerDependencies[ dep ] && ! pkg.peerDependencies[ dep ].startsWith( '>' ) ) {
 				pkg.peerDependencies[ dep ] = pkg.peerDependencies[ dep ].replace( /^\^?/, '>=' );
@@ -247,12 +253,6 @@ function fixPeerDeps( pkg ) {
 
 	// Bump problematic ranges for now; should be safe:
 	// p1792520152276519-slack-C05Q5HSS013
-	if (
-		pkg.name === '@wordpress/build' &&
-		pkg.peerDependencies?.[ '@wordpress/theme' ] === '>=0.8.0 <3.0.0'
-	) {
-		pkg.peerDependencies[ '@wordpress/theme' ] = '>=0.8.0 <=3.0.0';
-	}
 	if (
 		pkg.name === '@automattic/launchpad' &&
 		pkg.peerDependencies?.[ '@wordpress/i18n' ] === '^6.21.0'

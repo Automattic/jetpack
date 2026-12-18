@@ -189,6 +189,7 @@ export default function SliderFieldEdit( props ) {
 										label={ __( 'Min value', 'jetpack-forms' ) }
 										max={ max }
 										min={ Number.MIN_SAFE_INTEGER }
+										isPressEnterToChange
 										onChange={ onChangeMin }
 										value={ min }
 										spinControls="custom"
@@ -199,6 +200,7 @@ export default function SliderFieldEdit( props ) {
 										label={ __( 'Max value', 'jetpack-forms' ) }
 										max={ Number.MAX_SAFE_INTEGER }
 										min={ min }
+										isPressEnterToChange
 										onChange={ onChangeMax }
 										value={ max }
 										spinControls="custom"
