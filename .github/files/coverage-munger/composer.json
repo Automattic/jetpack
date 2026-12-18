@@ -1,5 +1,4 @@
 {
-	"name": "@automattic/_jetpack_coverage_munger",
 	"description": "Code to munge and combine coverage files.",
 	"license": "GPL-2.0-or-later",
 	"require-dev": {
