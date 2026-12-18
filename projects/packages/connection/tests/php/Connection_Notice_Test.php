@@ -221,10 +221,53 @@ class Connection_Notice_Test extends TestCase {
 	}
 
 	/**
-	 * Editing anyone but the owner prints nothing, or saving their role would warn about the owner.
+	 * Requests where no role change can demote the owner.
+	 *
+	 * @return array
 	 */
-	public function test_demote_user_notice_is_skipped_for_another_user() {
-		$this->assertSame( '', $this->render_demote_notice( 'user-edit', 777 ) );
+	public static function provide_demote_skips() {
+		return array(
+			'editing another user'        => array( 'user-edit', 'another_user' ),
+			'the owner on the Users list' => array( 'users', 'owner_viewing' ),
+			'a viewer who cannot promote' => array( 'users', 'editor_viewing' ),
+			'a site without an owner'     => array( 'users', 'no_owner' ),
+		);
+	}
+
+	/**
+	 * No demote notice is printed where the owner can't be demoted.
+	 *
+	 * @dataProvider provide_demote_skips
+	 *
+	 * @param string $base The screen base.
+	 * @param string $case What sets the request apart.
+	 */
+	#[DataProvider( 'provide_demote_skips' )]
+	public function test_demote_user_notice_is_skipped( $base, $case ) {
+		$edited = $this->fake_users[0];
+		switch ( $case ) {
+			case 'another_user':
+				$edited = 777;
+				break;
+			case 'owner_viewing':
+				wp_set_current_user( $this->fake_users[0] );
+				break;
+			case 'editor_viewing':
+				$this->fake_users[] = wp_insert_user(
+					array(
+						'user_login' => 'editor',
+						'user_pass'  => 'pass',
+						'role'       => 'editor',
+					)
+				);
+				wp_set_current_user( end( $this->fake_users ) );
+				break;
+			case 'no_owner':
+				\Jetpack_Options::delete_option( 'master_user' );
+				break;
+		}
+
+		$this->assertSame( '', $this->render_demote_notice( $base, $edited ) );
 	}
 
 	/**
