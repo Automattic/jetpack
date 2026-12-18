@@ -623,3 +623,58 @@ function wpcom_themes_tab_prefer_wpcom_copies( $result, $action ) {
 	return $result;
 }
 add_filter( 'themes_api_result', 'wpcom_themes_tab_prefer_wpcom_copies', 10, 2 );
+
+/**
+ * Where a query's themes are listed, which a purchase click sends as its `source`.
+ *
+ * @param object $args Themes API arguments.
+ * @return string A tab, `search`, or empty for a listing that is neither.
+ */
+function wpcom_themes_tab_source( $args ) {
+	$browse = isset( $args->browse ) && is_string( $args->browse ) ? $args->browse : '';
+
+	if ( WPCOM_THEMES_TAB === $browse ) {
+		return 'marketplace';
+	}
+
+	if ( in_array( $browse, array( 'popular', 'new', 'block-themes', 'favorites' ), true ) ) {
+		return $browse;
+	}
+
+	return isset( $args->search ) && is_string( $args->search ) && '' !== $args->search ? 'search' : '';
+}
+
+/**
+ * Tells every listed theme where it is listed.
+ *
+ * WordPress.com's Add Themes screen on Simple prints the same field on the links it draws itself.
+ *
+ * @param object|WP_Error $result Themes API response.
+ * @param string          $action Themes API action.
+ * @param object          $args   Themes API arguments.
+ * @return object|WP_Error
+ */
+function wpcom_themes_tab_add_source( $result, $action, $args ) {
+	if (
+		'query_themes' !== $action
+		|| ! is_object( $result )
+		|| ! isset( $result->themes )
+		|| ! is_array( $result->themes )
+		|| ! is_object( $args )
+		|| ! wpcom_themes_tab_enabled()
+	) {
+		return $result;
+	}
+
+	$source = wpcom_themes_tab_source( $args );
+
+	foreach ( $result->themes as $theme ) {
+		if ( is_object( $theme ) ) {
+			$theme->wpcom_source = $source;
+		}
+	}
+
+	return $result;
+}
+// Late, so the themes other filters add are marked too.
+add_filter( 'themes_api_result', 'wpcom_themes_tab_add_source', 100, 3 );

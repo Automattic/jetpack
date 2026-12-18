@@ -1250,6 +1250,46 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Every listed theme says where it is listed, as a purchase click's source.
+	 *
+	 * @param array  $args   Themes API arguments.
+	 * @param string $source The source each theme carries.
+	 * @dataProvider provide_sources
+	 */
+	#[DataProvider( 'provide_sources' )]
+	public function test_listed_themes_say_where_they_are_listed( array $args, string $source ) {
+		$this->enable_tab();
+		$listed = (object) array( 'themes' => array( (object) array( 'slug' => 'astra' ) ) );
+
+		$result = wpcom_themes_tab_add_source( $listed, 'query_themes', (object) $args );
+
+		$this->assertSame( $source, $result->themes[0]->wpcom_source );
+	}
+
+	/**
+	 * Requests core's theme.js sends, and the source each one is.
+	 *
+	 * @return array<string, array{0: array, 1: string}>
+	 */
+	public static function provide_sources(): array {
+		return array(
+			'the Marketplace tab'             => array( array( 'browse' => WPCOM_THEMES_TAB ), 'marketplace' ),
+			'the Marketplace tab, filtered'   => array(
+				array(
+					'browse' => WPCOM_THEMES_TAB,
+					'tag'    => array( 'blog' ),
+				),
+				'marketplace',
+			),
+			'a core tab'                      => array( array( 'browse' => 'block-themes' ), 'block-themes' ),
+			'a search'                        => array( array( 'search' => 'portfolio' ), 'search' ),
+			'a feature filter on no tab'      => array( array( 'tag' => array( 'blog' ) ), '' ),
+			'a preview link, loaded directly' => array( array( 'theme' => 'astra' ), '' ),
+			'a tab this screen does not have' => array( array( 'browse' => 'featured' ), '' ),
+		);
+	}
+
+	/**
 	 * Where WordPress.org's copy is left in place.
 	 *
 	 * @return array<string, array{0: string, 1: bool}>
