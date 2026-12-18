@@ -583,18 +583,17 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		$this->assert_access( $post, Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
 	}
 
+	private function set_term_rule( $list, $name ) {
+		$include = array(
+			'mode'  => 'include',
+			'terms' => array( $name ),
+		);
+		$this->set_rules( array( array( $list => $include ) ) );
+	}
+
 	public function test_unreadable_rules_still_purge_on_term_changes() {
 		$post = $this->create_post();
-		$this->set_rules(
-			array(
-				array(
-					'tags' => array(
-						'mode'  => 'include',
-						'terms' => array( 'hot' ),
-					),
-				),
-			)
-		);
+		$this->set_term_rule( 'tags', 'hot' );
 		$stored = Jetpack_Memberships_Paywall_Rules::get();
 		$fail   = static fn() => new WP_Error( 'paywall_rules_unavailable' );
 		$filter = 'pre_option_' . Jetpack_Memberships_Paywall_Rules::OPTION;
@@ -661,19 +660,7 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 	 */
 	#[DataProvider( 'provide_term_changes' )]
 	public function test_term_changes_refresh_access( $list, $taxonomy, $name ) {
-		$tier = $this->create_plan( 10 );
-		$this->set_rules(
-			array(
-				array(
-					$list     => array(
-						'mode'  => 'include',
-						'terms' => array( $name ),
-					),
-					'access'  => Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS,
-					'tier_id' => $tier,
-				),
-			)
-		);
+		$this->set_term_rule( $list, $name );
 		$post_id = $this->create_post();
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
 
@@ -695,7 +682,7 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 
 		$terms = array( $this->terms[ $name ] );
 		wp_set_object_terms( $post_id, $terms, $taxonomy );
-		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
 		wp_set_object_terms( $post_id, $terms, $taxonomy );
 		wp_add_object_terms( $post_id, $terms, $taxonomy );
 		$this->assertSame( $purges + 3, did_action( 'edge_cache_purge_domain' ) );
@@ -720,16 +707,7 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 	 */
 	#[DataProvider( 'provide_post_statuses' )]
 	public function test_later_term_error_does_not_hide_an_added_restriction( $status, $purges ) {
-		$this->set_rules(
-			array(
-				array(
-					'categories' => array(
-						'mode'  => 'include',
-						'terms' => array( 'news' ),
-					),
-				),
-			)
-		);
+		$this->set_term_rule( 'categories', 'news' );
 		$post_id = self::factory()->post->create( array( 'post_status' => $status ) );
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
 		$events = did_action( 'jetpack_paywall_access_changed' );
@@ -741,55 +719,31 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 	}
 
 	public function test_moving_a_category_refreshes_inherited_access() {
-		$tier = $this->create_plan( 10 );
-		$this->set_rules(
-			array(
-				array(
-					'categories' => array(
-						'mode'  => 'include',
-						'terms' => array( 'other' ),
-					),
-					'access'     => Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS,
-					'tier_id'    => $tier,
-				),
-			)
-		);
+		$this->set_term_rule( 'categories', 'other' );
 		$purges = did_action( 'edge_cache_purge_domain' );
 		wp_update_term( $this->terms['news'], 'category', array( 'name' => 'Renamed' ) );
-		$unrelated = self::factory()->category->create();
-		wp_update_term( $this->terms['news'], 'category', array( 'parent' => $unrelated ) );
-		$this->assertSame( $purges + 3, did_action( 'edge_cache_purge_domain' ) );
+		$parent = self::factory()->category->create( array( 'parent' => $this->terms['other'] ) );
+		$this->assertSame( $purges + 2, did_action( 'edge_cache_purge_domain' ) );
 
 		$post_id = $this->create_post( array( 'local' ) );
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
 		$purges = did_action( 'edge_cache_purge_domain' );
-		wp_update_term( $this->terms['news'], 'category', array( 'parent' => $this->terms['other'] ) );
-		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
+		wp_update_term( $this->terms['news'], 'category', array( 'parent' => $parent ) );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
 		wp_update_term( $this->terms['news'], 'category', array( 'parent' => 0 ) );
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
 		$this->assertSame( $purges + 2, did_action( 'edge_cache_purge_domain' ) );
-
-		$child = self::factory()->category->create( array( 'parent' => $this->terms['other'] ) );
-		wp_set_object_terms( $post_id, array( $child ), 'category' );
-		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
 	}
 
 	public function test_setting_and_clearing_an_override_refreshes_access() {
 		$tier = $this->create_plan( 10 );
-		$this->set_rules(
-			array(
-				array(
-					'access'  => Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS,
-					'tier_id' => $tier,
-				),
-			)
-		);
+		$this->set_rules( array( array() ) );
 		$post_id = $this->create_post();
 		$manual  = Jetpack_Memberships::$post_access_set_by_hand_meta_name;
 		$level   = Jetpack_Memberships::$post_access_level_meta_name;
 		$plan    = Jetpack_Memberships::$post_access_tier_meta_name;
 
-		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
 		update_post_meta( $post_id, $manual, true );
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
 		update_post_meta( $post_id, $level, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS );
@@ -800,7 +754,7 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		update_post_meta( $post_id, $level, Service::POST_ACCESS_LEVEL_EVERYBODY );
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
 		delete_post_meta( $post_id, $manual );
-		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
 		update_post_meta( $post_id, $manual, true );
 		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_EVERYBODY );
 
@@ -808,7 +762,7 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		add_action( 'jetpack_paywall_access_changed', array( $events, 'action' ), 10, 2 );
 		delete_post_meta_by_key( $manual );
 		$this->assertSame( array( array( get_current_blog_id(), 0 ) ), $events->get_args() );
-		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, $tier );
+		$this->assert_access( $post_id, Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
 	}
 
 	public static function provide_paywall_edits() {

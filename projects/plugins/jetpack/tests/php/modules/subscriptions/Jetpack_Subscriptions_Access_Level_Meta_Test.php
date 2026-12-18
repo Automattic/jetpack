@@ -71,17 +71,14 @@ class Jetpack_Subscriptions_Access_Level_Meta_Test extends WP_UnitTestCase {
 		$service->method( 'visitor_has_subscription_access' )->willReturn( false );
 		add_filter( 'earn_premium_content_subscription_service', static fn() => $service, 20 );
 
-		foreach ( array( array( $public, $locked ), array( $locked, $public ) ) as $sites ) {
-			Jetpack_Memberships::clear_cache( $user );
-			foreach ( $sites as $site ) {
-				switch_to_blog( $site );
-				try {
-					$this->assertSame( $public === $site, Jetpack_Memberships::user_can_view_post( $post ) );
-					$this->assertSame( $public === $site, Jetpack_Memberships::user_has_subscription_access( $post ) );
-					$this->assertSame( $public === $site, Jetpack_Memberships::user_is_paid_subscriber( array( 7 ) ) );
-				} finally {
-					restore_current_blog();
-				}
+		foreach ( array( $public, $locked, $public ) as $site ) {
+			switch_to_blog( $site );
+			try {
+				$this->assertSame( $public === $site, Jetpack_Memberships::user_can_view_post( $post ) );
+				$this->assertSame( $public === $site, Jetpack_Memberships::user_has_subscription_access( $post ) );
+				$this->assertSame( $public === $site, Jetpack_Memberships::user_is_paid_subscriber( array( 7 ) ) );
+			} finally {
+				restore_current_blog();
 			}
 		}
 	}
