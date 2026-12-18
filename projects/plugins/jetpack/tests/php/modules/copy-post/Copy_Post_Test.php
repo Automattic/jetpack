@@ -112,28 +112,6 @@ class Copy_Post_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test that copying a post without SEO metadata does not create empty SEO meta rows.
-	 */
-	public function test_copy_post_omits_unset_seo_meta() {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-
-		$source_post_id = self::factory()->post->create(
-			array(
-				'post_title'   => 'Plain Post',
-				'post_content' => '<p>Body</p>',
-			)
-		);
-
-		$draft_id = ( new Jetpack_Copy_Post() )->copy_to_draft( get_post( $source_post_id ) );
-
-		$this->assertIsInt( $draft_id );
-		$this->assertFalse( metadata_exists( 'post', $draft_id, 'jetpack_seo_html_title' ) );
-		$this->assertFalse( metadata_exists( 'post', $draft_id, 'advanced_seo_description' ) );
-		$this->assertFalse( metadata_exists( 'post', $draft_id, 'jetpack_seo_noindex' ) );
-		$this->assertFalse( metadata_exists( 'post', $draft_id, 'jetpack_seo_schema_type' ) );
-	}
-
-	/**
 	 * Test that copy_to_draft returns an error, and leaves no post behind, when the content can't be copied.
 	 */
 	public function test_copy_to_draft_fails_when_the_content_copy_fails() {

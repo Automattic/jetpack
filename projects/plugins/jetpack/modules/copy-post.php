@@ -364,11 +364,6 @@ class Jetpack_Copy_Post {
 
 		$results = array();
 		foreach ( $meta_keys as $meta_key ) {
-			if ( ! metadata_exists( 'post', $source_post->ID, $meta_key ) ) {
-				$results[ $meta_key ] = null;
-				continue;
-			}
-
 			$value = get_post_meta( $source_post->ID, $meta_key, true );
 			if ( '' !== $value && false !== $value ) {
 				$results[ $meta_key ] = update_post_meta( $target_post_id, $meta_key, wp_slash( $value ) );
