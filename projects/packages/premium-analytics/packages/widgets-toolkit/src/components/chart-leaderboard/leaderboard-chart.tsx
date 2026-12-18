@@ -147,12 +147,7 @@ export function LeaderboardChart( {
 					<span
 						className={ clsx( isListMetricAlarming( figureMetric, value ) && styles.alarmFigure ) }
 					>
-						<AbbreviatedValue
-							value={ value }
-							dataFormat={ dataFormat }
-							// Short tiles hide the headings, so the figure names itself on hover.
-							formatTooltip={ exact => formatListMetricCount( figureMetric, value, exact ) }
-						/>
+						<AbbreviatedValue value={ value } dataFormat={ dataFormat } />
 					</span>
 				),
 			} ) ),

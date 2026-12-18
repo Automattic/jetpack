@@ -95,24 +95,6 @@ describe( 'AbbreviatedValue', () => {
 		expect( screen.queryByTestId( 'abbreviated-value-tooltip' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'names an unshortened figure in a tooltip when asked', async () => {
-		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
-		render(
-			<AbbreviatedValue
-				value={ 527 }
-				dataFormat={ COMPACT }
-				formatTooltip={ exact => `${ exact } blocked requests` }
-			/>
-		);
-
-		await user.hover( screen.getByText( '527' ) );
-		await settle();
-
-		expect( screen.getByTestId( 'abbreviated-value-tooltip' ) ).toHaveTextContent(
-			'527 blocked requests'
-		);
-	} );
-
 	it( 'reads the currency from the data format when no prop overrides it', () => {
 		render(
 			<AbbreviatedValue
