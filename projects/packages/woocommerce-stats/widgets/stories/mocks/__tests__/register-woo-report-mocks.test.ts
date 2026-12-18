@@ -2,6 +2,7 @@
  * External dependencies
  */
 import apiFetch from '@wordpress/api-fetch';
+import { addQueryArgs } from '@wordpress/url';
 /**
  * Internal dependencies
  */
@@ -970,6 +971,21 @@ describe( 'withMockedSite', () => {
 			expect( channel.emit ).toHaveBeenLastCalledWith( expect.any( String ), [
 				expect.objectContaining( { fields: 'orders_no, total_sales', provider: 'local' } ),
 				expect.objectContaining( { fields: 'total_items', provider: 'wpcom' } ),
+			] );
+		} );
+
+		it( 'lists the filter that tells two requests for one report and period apart', async () => {
+			const interval = `interval=${ STORY_PARAMS.interval }`;
+			restore = withMockedSite( { id: 'two-filters', globals: {}, viewMode: 'story' } );
+
+			await request( addQueryArgs( AUTO_ORDERS, { filters: [ FULFILLED_ORDERS_FILTER ] } ) );
+			await request( addQueryArgs( AUTO_ORDERS, { filters: [ UNFULFILLED_ORDERS_FILTER ] } ) );
+
+			expect( channel.emit ).toHaveBeenLastCalledWith( expect.any( String ), [
+				expect.objectContaining( { params: [ interval, 'fulfillment_status = fulfilled' ] } ),
+				expect.objectContaining( {
+					params: [ interval, 'fulfillment_status IN unfulfilled, no_fulfillments' ],
+				} ),
 			] );
 		} );
 	} );
