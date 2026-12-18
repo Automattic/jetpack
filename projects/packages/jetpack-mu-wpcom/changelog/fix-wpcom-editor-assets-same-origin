@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Block editor: Fix blocks looking unstyled in the extensible site editor on Simple sites when their editor styles come from the static CDN.
