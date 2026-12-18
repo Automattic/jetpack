@@ -94,9 +94,6 @@ async function fixDeps( pkg ) {
 		if ( pkg.dependencies.cssnano === '^6.0.1' ) {
 			pkg.dependencies.cssnano = '^6 || ^7';
 		}
-		if ( pkg.dependencies.esbuild === '^0.27.2' ) {
-			pkg.dependencies.esbuild = '^0.27 || ^0.28';
-		}
 	}
 
 	// Rolldown 1.5+ starts reading `customConditions` from tsconfig, which breaks premium-analytics's wp-build build because it doesn't include the sass plugin for "bundling packages".

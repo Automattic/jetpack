@@ -58,11 +58,11 @@ jest.mock( '@automattic/jetpack-shared-extension-utils', () => {
 	};
 } );
 
-// `@wordpress/ui` isn't resolvable in the jest environment; render a plain anchor.
+// Keep the real @wordpress/ui (ToggleGroupControl needs Tooltip + hooks); only
+// swap Link (openInNewTab → target/rel) and tag VisuallyHidden for the tests that
+// assert the icon-only design-link state.
 jest.mock( '@wordpress/ui', () => ( {
-	// components 44 builds its Spinner on this one.
-	Spinner: () => <span data-testid="spinner" />,
-	// Renders its children, so the accessible name still includes the hidden label.
+	...jest.requireActual( '@wordpress/ui' ),
 	VisuallyHidden: ( { children } ) => <span data-testid="visually-hidden">{ children }</span>,
 	Link: ( { children, href, openInNewTab, onClick, 'aria-label': ariaLabel, className } ) => (
 		<a

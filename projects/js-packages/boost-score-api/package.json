@@ -30,7 +30,7 @@
 		"watch": "tsgo --project tsconfig.build.json --watch"
 	},
 	"dependencies": {
-		"@wordpress/i18n": "7.2.0",
+		"@wordpress/i18n": "7.4.1",
 		"zod": "4.6.6"
 	},
 	"devDependencies": {

@@ -1,0 +1,5 @@
+Significance: patch
+Type: fixed
+Comment: Align @tanstack/react-router with @wordpress/route so RouterProvider context resolves in tests.
+
+

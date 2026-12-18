@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+strip-unminified-prod: Handle new `SCRIPT_DEBUG` pattern in wp-build 0.29.0.

@@ -3,7 +3,7 @@ import { DropZone } from '@wordpress/components';
 import { useDispatch } from '@wordpress/data';
 import { DataViews } from '@wordpress/dataviews';
 import { useCallback, useMemo, useRef, useState } from '@wordpress/element';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, _x, _n, sprintf } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import { useNavigate } from '@wordpress/route';
 import { Button, Card, Tooltip } from '@wordpress/ui';
@@ -349,12 +349,13 @@ const StageInner = () => {
 
 							if ( succeeded.length === 0 ) {
 								createErrorNotice(
-									_n(
-										'Failed to update privacy.',
-										'Failed to update privacy for the selected videos.',
-										failed.length,
-										'jetpack-videopress-pkg'
-									),
+									1 === failed.length
+										? __( 'Failed to update privacy.', 'jetpack-videopress-pkg' )
+										: _x(
+												'Failed to update privacy for the selected videos.',
+												'',
+												'jetpack-videopress-pkg'
+											),
 									{ type: 'snackbar' }
 								);
 								return;

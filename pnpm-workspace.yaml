@@ -68,6 +68,10 @@ permissions:
   print-this:
     build: false
   # Unaudited.
+  '@tanstack/react-router':
+    skills: false
+  '@wordpress/ui':
+    skills: false
   tsdown:
     skills: false
 

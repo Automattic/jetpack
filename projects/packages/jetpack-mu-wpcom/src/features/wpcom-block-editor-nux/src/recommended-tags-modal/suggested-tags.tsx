@@ -2,7 +2,7 @@ import { useLocale } from '@automattic/i18n-utils';
 import { Button, FormTokenField } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useEffect, useState } from '@wordpress/element';
-import { __, _n } from '@wordpress/i18n';
+import { __, _x } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import { memo } from 'react';
 import { wpcomTrackEvent } from '../../../../common/tracks';
@@ -66,9 +66,13 @@ function SuggestedTags( props: SuggestedTagsProps ): JSX.Element {
 		};
 		wpcomTrackEvent( 'calypso_editor_recommended_tags_add_tags', eventProps );
 		if ( numAddedTags > 0 ) {
+			// Prefer 1 === n over _n when the count is not in the string.
+			// https://github.com/Automattic/jetpack/issues/27672#issuecomment-1334099804
 			createNotice(
 				'success',
-				_n( 'Tag Added.', 'Tags Added.', numAddedTags, 'jetpack-mu-wpcom' ),
+				1 === numAddedTags
+					? __( 'Tag Added.', 'jetpack-mu-wpcom' )
+					: _x( 'Tags Added.', '', 'jetpack-mu-wpcom' ),
 				{
 					type: 'snackbar',
 				}

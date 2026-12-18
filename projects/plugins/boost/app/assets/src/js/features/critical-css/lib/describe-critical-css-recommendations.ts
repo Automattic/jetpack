@@ -1,4 +1,4 @@
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, _x, _n, sprintf } from '@wordpress/i18n';
 import { CriticalCssErrorDetails } from './stores/critical-css-state-types';
 import { castToNumber } from '$lib/utils/cast-to-number';
 import type { ErrorSet } from './critical-css-errors';
@@ -108,12 +108,19 @@ function httpErrorSuggestion( code: number, count: number ): Suggestion {
 
 		case 404:
 			return {
-				paragraph: _n(
-					'Your WordPress site has reported that the above page does not exist. Please ensure that the URL is correct, and <retry>try again</retry>.',
-					'Your WordPress site has reported that the above pages do not exist. Please ensure that the URLs are correct, and <retry>try again</retry>.',
-					count,
-					'jetpack-boost'
-				),
+				// Prefer 1 === n over _n when the count is not in the string.
+				// https://github.com/Automattic/jetpack/issues/27672#issuecomment-1334099804
+				paragraph:
+					1 === count
+						? __(
+								'Your WordPress site has reported that the above page does not exist. Please ensure that the URL is correct, and <retry>try again</retry>.',
+								'jetpack-boost'
+							)
+						: _x(
+								'Your WordPress site has reported that the above pages do not exist. Please ensure that the URLs are correct, and <retry>try again</retry>.',
+								'',
+								'jetpack-boost'
+							),
 				list: [
 					__(
 						'Visit the link, and confirm that the page you landed on loads successfully.',
@@ -166,12 +173,17 @@ function httpErrorSuggestion( code: number, count: number ): Suggestion {
 
 		case 500:
 			return {
-				paragraph: _n(
-					'Your WordPress site encountered an error while trying to load the above page.',
-					'Your WordPress site encountered errors while trying to load the above pages.',
-					count,
-					'jetpack-boost'
-				),
+				paragraph:
+					1 === count
+						? __(
+								'Your WordPress site encountered an error while trying to load the above page.',
+								'jetpack-boost'
+							)
+						: _x(
+								'Your WordPress site encountered errors while trying to load the above pages.',
+								'',
+								'jetpack-boost'
+							),
 				list: [
 					__(
 						'Learn about the error and common solutions by <link>clicking here</link>.',
@@ -192,12 +204,17 @@ function httpErrorSuggestion( code: number, count: number ): Suggestion {
 
 		default:
 			return {
-				paragraph: _n(
-					'Please verify the link is valid and <retry>try again</retry>. We recommend the following:',
-					'Please verify each link is valid and <retry>try again</retry>. For each link, we recommend the following:',
-					count,
-					'jetpack-boost'
-				),
+				paragraph:
+					1 === count
+						? __(
+								'Please verify the link is valid and <retry>try again</retry>. We recommend the following:',
+								'jetpack-boost'
+							)
+						: _x(
+								'Please verify each link is valid and <retry>try again</retry>. For each link, we recommend the following:',
+								'',
+								'jetpack-boost'
+							),
 				list: [
 					__( 'Visit the link and check for an error.', 'jetpack-boost' ),
 					__(
@@ -284,12 +301,16 @@ const errorTypeSpecs: { [ type: string ]: ErrorTypeSpec } = {
 	HttpError: {
 		describeSet: set =>
 			requiresLogin( set )
-				? _n(
-						'This page is only shown to logged-in visitors, so Boost cannot read it:',
-						'These pages are only shown to logged-in visitors, so Boost cannot read them:',
-						urlCount( set ),
-						'jetpack-boost'
-					)
+				? 1 === urlCount( set )
+					? __(
+							'This page is only shown to logged-in visitors, so Boost cannot read it:',
+							'jetpack-boost'
+						)
+					: _x(
+							'These pages are only shown to logged-in visitors, so Boost cannot read them:',
+							'',
+							'jetpack-boost'
+						)
 				: sprintf(
 						/* translators: %d is the HTTP error code. */
 						_n(
@@ -308,12 +329,9 @@ const errorTypeSpecs: { [ type: string ]: ErrorTypeSpec } = {
 
 	RedirectError: {
 		describeSet: set =>
-			_n(
-				'This URL is redirecting to a different page:',
-				'These URLs are redirecting to different pages:',
-				urlCount( set ),
-				'jetpack-boost'
-			),
+			1 === urlCount( set )
+				? __( 'This URL is redirecting to a different page:', 'jetpack-boost' )
+				: _x( 'These URLs are redirecting to different pages:', '', 'jetpack-boost' ),
 		suggestion: _set => ( {
 			paragraph: __(
 				'This may indicate that a WordPress plugin is redirecting users who are not logged in to a different location, or it may indicate that your hosting provider is redirecting your WordPress site to a different URL.',
@@ -342,19 +360,21 @@ const errorTypeSpecs: { [ type: string ]: ErrorTypeSpec } = {
 
 	CrossDomainError: {
 		describeSet: set =>
-			_n(
-				"It looks like this URL doesn't match:",
-				"It looks like these URLs don't match:",
-				urlCount( set ),
-				'jetpack-boost'
-			),
+			1 === urlCount( set )
+				? __( "It looks like this URL doesn't match:", 'jetpack-boost' )
+				: _x( "It looks like these URLs don't match:", '', 'jetpack-boost' ),
 		suggestion: set => ( {
-			paragraph: _n(
-				'Visit the page and complete the following troubleshooting steps.',
-				'Visit each page and complete the following troubleshooting steps.',
-				urlCount( set ),
-				'jetpack-boost'
-			),
+			paragraph:
+				1 === urlCount( set )
+					? __(
+							'Visit the page and complete the following troubleshooting steps.',
+							'jetpack-boost'
+						)
+					: _x(
+							'Visit each page and complete the following troubleshooting steps.',
+							'',
+							'jetpack-boost'
+						),
 			list: [
 				__(
 					'Visit the page and look at the protocol and host name to ensure it matches the one in your <link>WordPress Administration Screen</link>.',
@@ -376,14 +396,21 @@ const errorTypeSpecs: { [ type: string ]: ErrorTypeSpec } = {
 
 	LoadTimeoutError: {
 		describeSet: set =>
-			_n( 'This page timed out:', 'These pages timed out:', urlCount( set ), 'jetpack-boost' ),
+			1 === urlCount( set )
+				? __( 'This page timed out:', 'jetpack-boost' )
+				: _x( 'These pages timed out:', '', 'jetpack-boost' ),
 		suggestion: set => ( {
-			paragraph: _n(
-				'The page timed out during load. There could be various reasons but most likely a plugin is causing this issue. Please complete the following steps.',
-				'The pages timed out during load. There could be various reasons but most likely a plugin is causing this issue. Please complete the following steps for each of the pages.',
-				urlCount( set ),
-				'jetpack-boost'
-			),
+			paragraph:
+				1 === urlCount( set )
+					? __(
+							'The page timed out during load. There could be various reasons but most likely a plugin is causing this issue. Please complete the following steps.',
+							'jetpack-boost'
+						)
+					: _x(
+							'The pages timed out during load. There could be various reasons but most likely a plugin is causing this issue. Please complete the following steps for each of the pages.',
+							'',
+							'jetpack-boost'
+						),
 			list: [
 				__( 'Clear the cache in your browser.', 'jetpack-boost' ),
 				__( 'Visit the page while not logged into WordPress.', 'jetpack-boost' ),
@@ -403,19 +430,18 @@ const errorTypeSpecs: { [ type: string ]: ErrorTypeSpec } = {
 
 	UrlVerifyError: {
 		describeSet: set =>
-			_n(
-				"Jetpack Boost couldn't verify this page:",
-				"Jetpack Boost couldn't verify these pages:",
-				urlCount( set ),
-				'jetpack-boost'
-			),
+			1 === urlCount( set )
+				? __( "Jetpack Boost couldn't verify this page:", 'jetpack-boost' )
+				: _x( "Jetpack Boost couldn't verify these pages:", '', 'jetpack-boost' ),
 		suggestion: set => ( {
-			paragraph: _n(
-				'Please follow the troubleshooting steps below for the page.',
-				'Please follow the troubleshooting steps below for each of the pages.',
-				urlCount( set ),
-				'jetpack-boost'
-			),
+			paragraph:
+				1 === urlCount( set )
+					? __( 'Please follow the troubleshooting steps below for the page.', 'jetpack-boost' )
+					: _x(
+							'Please follow the troubleshooting steps below for each of the pages.',
+							'',
+							'jetpack-boost'
+						),
 			list: [
 				__( 'Visit the page.', 'jetpack-boost' ),
 				__(
@@ -429,19 +455,25 @@ const errorTypeSpecs: { [ type: string ]: ErrorTypeSpec } = {
 
 	EmptyCSSError: {
 		describeSet: set =>
-			_n(
-				'It looks like this page does not contain any relevant CSS in its external style sheet(s):',
-				'It looks like these pages do not contain any relevant CSS in their external style sheet(s):',
-				urlCount( set ),
-				'jetpack-boost'
-			),
+			1 === urlCount( set )
+				? __(
+						'It looks like this page does not contain any relevant CSS in its external style sheet(s):',
+						'jetpack-boost'
+					)
+				: _x(
+						'It looks like these pages do not contain any relevant CSS in their external style sheet(s):',
+						'',
+						'jetpack-boost'
+					),
 		suggestion: set => ( {
-			paragraph: _n(
-				'Please follow the troubleshooting steps below for the page.',
-				'Please follow the troubleshooting steps below for each of the pages.',
-				urlCount( set ),
-				'jetpack-boost'
-			),
+			paragraph:
+				1 === urlCount( set )
+					? __( 'Please follow the troubleshooting steps below for the page.', 'jetpack-boost' )
+					: _x(
+							'Please follow the troubleshooting steps below for each of the pages.',
+							'',
+							'jetpack-boost'
+						),
 			list: [
 				__( 'Visit the page.', 'jetpack-boost' ),
 				__( 'Verify its styles load correctly, and <retry>try again</retry>.', 'jetpack-boost' ),
@@ -455,20 +487,26 @@ const errorTypeSpecs: { [ type: string ]: ErrorTypeSpec } = {
 
 	UnknownError: {
 		describeSet: set =>
-			_n(
-				'Something went wrong, which Jetpack Boost did not anticipate. An unexpected error occurred while trying to generate Critical CSS for the following page:',
-				'Something went wrong, which Jetpack Boost did not anticipate. An unexpected error occurred while trying to generate Critical CSS for the following pages:',
-				urlCount( set ),
-				'jetpack-boost'
-			),
+			1 === urlCount( set )
+				? __(
+						'Something went wrong, which Jetpack Boost did not anticipate. An unexpected error occurred while trying to generate Critical CSS for the following page:',
+						'jetpack-boost'
+					)
+				: _x(
+						'Something went wrong, which Jetpack Boost did not anticipate. An unexpected error occurred while trying to generate Critical CSS for the following pages:',
+						'',
+						'jetpack-boost'
+					),
 		rawError: set => Object.values( set.byUrl )[ 0 ].message,
 		suggestion: set => ( {
-			paragraph: _n(
-				'Please follow the troubleshooting steps below for the page.',
-				'Please follow the troubleshooting steps below for each of the pages.',
-				urlCount( set ),
-				'jetpack-boost'
-			),
+			paragraph:
+				1 === urlCount( set )
+					? __( 'Please follow the troubleshooting steps below for the page.', 'jetpack-boost' )
+					: _x(
+							'Please follow the troubleshooting steps below for each of the pages.',
+							'',
+							'jetpack-boost'
+						),
 			list: [
 				__( 'Visit the page.', 'jetpack-boost' ),
 				__( 'Verify that the page loads correctly.', 'jetpack-boost' ),
@@ -483,12 +521,16 @@ const errorTypeSpecs: { [ type: string ]: ErrorTypeSpec } = {
 
 	XFrameDenyError: {
 		describeSet: set =>
-			_n(
-				"Jetpack Boost couldn't load the following page due to its X-Frame-Options configuration:",
-				"Jetpack Boost couldn't load the following page due to their X-Frame-Options configuration:",
-				urlCount( set ),
-				'jetpack-boost'
-			),
+			1 === urlCount( set )
+				? __(
+						"Jetpack Boost couldn't load the following page due to its X-Frame-Options configuration:",
+						'jetpack-boost'
+					)
+				: _x(
+						"Jetpack Boost couldn't load the following page due to their X-Frame-Options configuration:",
+						'',
+						'jetpack-boost'
+					),
 		rawError: set => Object.values( set.byUrl )[ 0 ].message,
 		suggestion: _set => ( {
 			paragraph: __(
@@ -511,12 +553,9 @@ const errorTypeSpecs: { [ type: string ]: ErrorTypeSpec } = {
 
 	InvalidURLError: {
 		describeSet: set =>
-			_n(
-				'Jetpack Boost found an invalid URL:',
-				'Jetpack Boost found invalid URLs:',
-				urlCount( set ),
-				'jetpack-boost'
-			),
+			1 === urlCount( set )
+				? __( 'Jetpack Boost found an invalid URL:', 'jetpack-boost' )
+				: _x( 'Jetpack Boost found invalid URLs:', '', 'jetpack-boost' ),
 		suggestion: _set => ( {
 			paragraph: __(
 				'Jetpack Boost needs valid URLs in order to generate Critical CSS. It seems that one or more of the URLs you provided are invalid.',
@@ -551,12 +590,9 @@ const errorTypeSpecs: { [ type: string ]: ErrorTypeSpec } = {
 
 	ProviderError: {
 		describeSet: set =>
-			_n(
-				'Boost could not save Critical CSS for the following page:',
-				'Boost could not save Critical CSS for the following pages:',
-				urlCount( set ),
-				'jetpack-boost'
-			),
+			1 === urlCount( set )
+				? __( 'Boost could not save Critical CSS for the following page:', 'jetpack-boost' )
+				: _x( 'Boost could not save Critical CSS for the following pages:', '', 'jetpack-boost' ),
 		rawError: set => Object.values( set.byUrl )[ 0 ].message,
 		suggestion: _set => ( {
 			paragraph: __(
@@ -582,12 +618,16 @@ const errorTypeSpecs: { [ type: string ]: ErrorTypeSpec } = {
 
 	PayloadTooLargeError: {
 		describeSet: set =>
-			_n(
-				'The Critical CSS generated for the following page exceeds the inline size limit:',
-				'The Critical CSS generated for the following pages exceeds the inline size limit:',
-				urlCount( set ),
-				'jetpack-boost'
-			),
+			1 === urlCount( set )
+				? __(
+						'The Critical CSS generated for the following page exceeds the inline size limit:',
+						'jetpack-boost'
+					)
+				: _x(
+						'The Critical CSS generated for the following pages exceeds the inline size limit:',
+						'',
+						'jetpack-boost'
+					),
 		rawError: set => Object.values( set.byUrl )[ 0 ].message,
 		suggestion: _set => ( {
 			paragraph: __(
