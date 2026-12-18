@@ -245,6 +245,33 @@ class BruteForceProtectionTest extends WorDBless\BaseTestCase {
 		$this->instance->log_failed_attempt( 'username', $error );
 	}
 
+	/**
+	 * Verifies that a math pass read back as a numeric string (database-backed transient) is decremented, not revoked.
+	 *
+	 * @backupGlobals enabled
+	 */
+	#[BackupGlobals( true )]
+	public function test_log_failed_attempt_decrements_transient_stored_as_numeric_string() {
+		$error = new WP_Error( 'incorrect_password', 'Incorrect password' );
+
+		$this->instance = $this->getMockBuilder( Brute_Force_Protection::class )
+			->disableOriginalConstructor()
+			->onlyMethods( array( 'protect_call', 'get_transient', 'set_transient', 'delete_transient' ) )
+			->getMock();
+
+		$this->instance->method( 'protect_call' )->willReturn( array() );
+		$this->instance->method( 'get_transient' )->willReturn( '3' );
+
+		$this->instance->expects( $this->once() )
+			->method( 'set_transient' )
+			->with( 'jpp_math_pass_1', 2, DAY_IN_SECONDS );
+		$this->instance->expects( $this->never() )
+			->method( 'delete_transient' );
+
+		$_COOKIE['jpp_math_pass'] = 1;
+		$this->instance->log_failed_attempt( 'username', $error );
+	}
+
 	public static function non_integer_data_provider(): array {
 		return array(
 			array( true ),
