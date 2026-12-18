@@ -262,6 +262,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 
 		$this->assertSame( 403, $response->get_status() );
 		$this->assertSame( 'no_connection', $response->get_data()['code'] );
+		$this->assertSame( 'connection', $response->get_data()['data']['refusal'] );
 		$this->assertSame( array(), $this->requests );
 	}
 
@@ -367,6 +368,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 
 		$this->assertSame( 422, $response->get_status() );
 		$this->assertSame( 'unsupported_provider', $response->get_data()['code'] );
+		$this->assertSame( 'source', $response->get_data()['data']['refusal'] );
 		$this->assertSame( array(), $this->requests );
 	}
 
@@ -389,6 +391,44 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 
 		$this->assertSame( 503, $response->get_status() );
 		$this->assertSame( 'needs_connection', $response->get_data()['code'] );
+		$this->assertSame( 'connection', $response->get_data()['data']['refusal'] );
+	}
+
+	/**
+	 * The story mocks answer these refusals from the same file, so a change here reaches them.
+	 *
+	 * @dataProvider data_refusals_the_story_mocks_answer
+	 *
+	 * @param string $code         Error code of the refusal, its key in the file.
+	 * @param bool   $is_connected Whether the site is connected to WordPress.com.
+	 * @param array  $params       Query params of the request.
+	 */
+	#[DataProvider( 'data_refusals_the_story_mocks_answer' )]
+	public function test_answers_the_refusals_the_story_mocks_answer( $code, $is_connected, array $params ) {
+		$expected = wp_json_file_decode( dirname( __DIR__ ) . '/fixtures/report-refusals.json', array( 'associative' => true ) )[ $code ];
+
+		if ( $is_connected ) {
+			// WordPress.com answers the refusal without the `refusal` the proxy adds.
+			$upstream = $expected;
+			unset( $upstream['data']['refusal'] );
+			$this->upstream = $this->upstream_response( $expected['data']['status'], wp_json_encode( $upstream, JSON_UNESCAPED_SLASHES ) );
+		} else {
+			\Jetpack_Options::delete_option( 'blog_token' );
+			( new Connection_Manager() )->reset_connection_status();
+		}
+
+		$this->assertEquals( $expected, $this->get_report( 'orders/by-date', $params )->get_data() );
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: bool, 2: array}>
+	 */
+	public static function data_refusals_the_story_mocks_answer() {
+		return array(
+			'no connection'                   => array( 'no_connection', false, array() ),
+			'no connection, a named provider' => array( 'needs_connection', false, array( 'provider' => 'auto' ) ),
+			'a plan refusal of WordPress.com' => array( 'jetpack_stats_requires_plan', true, array() ),
+		);
 	}
 
 	/**
@@ -548,7 +588,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 					'data'    => array( 'status' => 503 ),
 				),
 			),
-			'data beside the status'  => array(
+			'a plan refusal'          => array(
 				403,
 				'{"code":"jetpack_stats_requires_plan","message":"Not in this plan.","data":{"status":403,"earliest_date":"2026-11-10"}}',
 				array(
@@ -557,6 +597,19 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 					'data'    => array(
 						'status'        => 403,
 						'earliest_date' => '2026-11-10',
+						'refusal'       => 'plan',
+					),
+				),
+			),
+			'an upstream refusal'     => array(
+				403,
+				'{"code":"jetpack_stats_requires_plan","message":"Not in this plan.","data":{"status":403,"refusal":"history"}}',
+				array(
+					'code'    => 'jetpack_stats_requires_plan',
+					'message' => 'Not in this plan.',
+					'data'    => array(
+						'status'  => 403,
+						'refusal' => 'history',
 					),
 				),
 			),
@@ -740,6 +793,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		$this->assertSame( $status, $response->get_status() );
 		if ( null !== $code ) {
 			$this->assertSame( $code, $response->get_data()['code'] );
+			$this->assertSame( 'source', $response->get_data()['data']['refusal'] );
 		}
 	}
 

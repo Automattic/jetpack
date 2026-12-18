@@ -33,34 +33,10 @@
 		font-size: 12px;
 		color: var(--wpds-color-foreground-content-neutral);
 	}
+}
 
-	&__price {
-		margin-bottom: 16px;
-	}
-
-	&__price-was {
-		text-decoration: line-through;
-		color: var(--wpds-color-foreground-content-neutral);
-	}
-
-	&__price-legend {
-		display: block;
-		font-size: 12px;
-		color: var(--wpds-color-foreground-content-neutral);
-	}
-
-	&__features {
-		// `Stack` sets `display: flex` from a `@layer`; this unlayered rule wins,
-		// keeping the list shrink-wrapped and centered, rows left-aligned.
-		display: inline-flex;
-		list-style: none;
-		margin: 0 0 24px;
-		padding: 0;
-		text-align: start;
-	}
-
-	&__feature svg {
-		// Keep the checkmark from shrinking when a feature label wraps to two lines.
-		flex-shrink: 0;
-	}
+.jetpack-social-pricing {
+	max-inline-size: 1280px;
+	margin-inline: auto;
+	padding: var(--wpds-dimension-padding-3xl);
 }

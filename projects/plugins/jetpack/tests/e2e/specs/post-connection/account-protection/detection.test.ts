@@ -53,12 +53,11 @@ test.describe.parallel( 'Compromised Password Detection', () => {
 
 			await submitTheVerificationCode( page, authCode );
 
-			await expect( page.getByRole( 'link', { name: 'Proceed without updating' } ) ).toBeVisible();
+			await expect( page.getByText( 'Your verification code was accepted.' ) ).toBeVisible();
 
-			// Proceed to wp-admin.
-			await page.getByRole( 'link', { name: 'Proceed without updating' } ).click();
-
-			expect( page.url() ).toContain( '/wp-admin' );
+			// The second login should go straight to wp-admin, without asking for another code.
+			await submitCredentials( page, role, 'password' );
+			await page.waitForURL( /\/wp-admin\// );
 		} );
 	}
 
@@ -72,29 +71,5 @@ test.describe.parallel( 'Compromised Password Detection', () => {
 	test( `Bypasses account protection 2FA for users with secure passwords`, async ( { page } ) => {
 		await submitCredentials( page, 'secure_user', '87h23foi2uhfljhdakdh9812df' );
 		expect( page.url() ).toContain( '/wp-admin' );
-	} );
-
-	test( 'Password reset after verification', async ( { page } ) => {
-		await submitCredentials( page, 'administrator', 'password' );
-
-		await expect( page.getByRole( 'textbox', { name: 'Enter verification code' } ) ).toBeVisible();
-
-		expect( page.url() ).toContain( 'token=' );
-
-		// Get the token and auth code.
-		const token = getAccountProtectionTokenFromUrl( page.url() );
-		const authCode = await getAccountProtectionAuthCodeFromTransient( token );
-
-		expect( authCode ).toBeTruthy();
-
-		await submitTheVerificationCode( page, authCode );
-
-		// Choose to update the password.
-		await page.getByRole( 'link', { name: 'Create a new password' } ).click();
-
-		// Wait for the navigation to complete.
-		await expect( page.getByRole( 'link', { name: 'Create a new password' } ) ).toBeHidden();
-
-		expect( page.url() ).toContain( '/profile.php#password' );
 	} );
 } );

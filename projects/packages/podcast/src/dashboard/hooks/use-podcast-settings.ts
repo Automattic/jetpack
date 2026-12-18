@@ -60,6 +60,7 @@ const PODCAST_KEYS: Array< keyof PodcastSettings > = [
 	'podcasting_show_states',
 	'podcasting_feed_limit',
 	'podcasting_feed_url',
+	'podcasting_redirect_url',
 ];
 
 // Ids from the injected map, plus the record's own keys, so a missing map never

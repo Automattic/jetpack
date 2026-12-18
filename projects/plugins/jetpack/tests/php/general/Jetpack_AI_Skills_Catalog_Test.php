@@ -29,7 +29,7 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 	private $requests = array();
 
 	/**
-	 * Responses by route, as decoded JSON, or a WP_Error to fail.
+	 * Responses by route, as decoded JSON, a raw body string, an HTTP status code, or a WP_Error to fail.
 	 *
 	 * @var array
 	 */
@@ -123,9 +123,9 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 		}
 		return array(
 			'headers'  => array(),
-			'body'     => wp_json_encode( $response, JSON_UNESCAPED_SLASHES ),
+			'body'     => is_array( $response ) ? wp_json_encode( $response, JSON_UNESCAPED_SLASHES ) : (string) $response,
 			'response' => array(
-				'code'    => 200,
+				'code'    => is_int( $response ) ? $response : 200,
 				'message' => 'OK',
 			),
 			'cookies'  => array(),
@@ -190,24 +190,24 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * A failed fetch is cached briefly, so a down catalog isn't hit on every page load.
+	 * A failed fetch is cached briefly with its reason, so a down catalog isn't hit on every page load.
 	 *
 	 * @dataProvider provide_failed_indexes
 	 *
-	 * @param array|WP_Error $answer What the catalog answers.
+	 * @param array|string|int|WP_Error $answer What the catalog answers.
+	 * @param string                    $reason The failure the index reports.
 	 */
 	#[DataProvider( 'provide_failed_indexes' )]
-	public function test_failure_is_cached_briefly( $answer ) {
+	public function test_failure_is_cached_briefly( $answer, $reason ) {
 		$this->responses[''] = $answer;
-
-		$this->assertSame(
-			array(
-				'categories' => array(),
-				'skills'     => array(),
-			),
-			Jetpack_AI_Skills_Catalog::get_index()
+		$expected            = array(
+			'categories' => array(),
+			'skills'     => array(),
+			'failure'    => $reason,
 		);
-		Jetpack_AI_Skills_Catalog::get_index();
+
+		$this->assertSame( $expected, Jetpack_AI_Skills_Catalog::get_index() );
+		$this->assertSame( $expected, Jetpack_AI_Skills_Catalog::get_index(), 'The cached failure keeps its reason.' );
 
 		$this->assertCount( 1, $this->requests );
 		$expires = (int) get_site_option( '_site_transient_timeout_' . Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
@@ -222,9 +222,11 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 	 */
 	public static function provide_failed_indexes() {
 		return array(
-			'the catalog is down'    => array( new WP_Error( 'http_request_failed', 'Down' ) ),
-			'no skills for the host' => array( array( 'skills' => array() ) ),
-			'no usable skills'       => array( array( 'skills' => array( array( 'title' => 'No slug' ) ) ) ),
+			'the catalog is down'    => array( new WP_Error( 'http_request_failed', 'Down' ), 'request_failed' ),
+			'an error status'        => array( 503, 'http_503' ),
+			'not JSON'               => array( '<html>', 'bad_response' ),
+			'no skills for the host' => array( array( 'skills' => array() ), 'no_skills' ),
+			'no usable skills'       => array( array( 'skills' => array( array( 'title' => 'No slug' ) ) ), 'invalid_skills' ),
 		);
 	}
 
@@ -337,5 +339,23 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 		Jetpack_AI_Skills_Catalog::get_index();
 
 		$this->assertSame( "## Task\n\n1. Read & fix <title>.", Jetpack_AI_Skills_Catalog::get_body( 'site-seo-audit' ) );
+	}
+
+	/**
+	 * A failed instructions fetch is an unavailable error, cached briefly.
+	 */
+	public function test_failed_body_is_unavailable() {
+		Jetpack_AI_Skills_Catalog::get_index();
+		$this->responses['/site-seo-audit'] = new WP_Error( 'http_request_failed', 'Down' );
+
+		$result = Jetpack_AI_Skills_Catalog::get_body( 'site-seo-audit' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'jetpack_ai_skill_unavailable', $result->get_error_code() );
+		$key = Jetpack_AI_Skills_Catalog::BODY_TRANSIENT_PREFIX . 'site-seo-audit';
+		$this->assertSame( Jetpack_AI_Skills_Catalog::UNAVAILABLE, get_site_transient( $key ) );
+		$expires = (int) get_site_option( '_site_transient_timeout_' . $key );
+		$this->assertGreaterThan( time(), $expires );
+		$this->assertLessThanOrEqual( time() + Jetpack_AI_Skills_Catalog::FAILURE_CACHE_TTL, $expires );
 	}
 }

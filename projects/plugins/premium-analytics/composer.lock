@@ -554,7 +554,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "c967e31cc43f97f9e88a7ab48f60df621d005829"
+                "reference": "02a0882b7ff0f69be323a64187ab01261afacacb"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -591,7 +591,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "9.21.x-dev"
+                    "dev-trunk": "9.23.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -982,7 +982,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/plans",
-                "reference": "a08d9764d597fb8988b9931e5edb9a119c96e68d"
+                "reference": "b5fd3d01707ad43d34c405ef5b97fbc7dcf69200"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -1005,7 +1005,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-plans/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.16.x-dev"
+                    "dev-trunk": "0.17.x-dev"
                 }
             },
             "autoload": {
@@ -1044,7 +1044,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/premium-analytics",
-                "reference": "7d5d7aff6b6205e0683c5e2a5f597550ca79b793"
+                "reference": "a80b8da087273beebcaf68d131093a3bef655210"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1076,7 +1076,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-premium-analytics/compare/${old}...${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.21.x-dev"
+                    "dev-trunk": "0.23.x-dev"
                 }
             },
             "autoload": {
@@ -1232,12 +1232,13 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/stats",
-                "reference": "14a4ec894c2463dfd1f27f2ccf72a6c17ca2a4db"
+                "reference": "071f45fdd66ff86410f6e8e2e3daba391f2b8942"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
                 "automattic/jetpack-constants": "@dev",
                 "automattic/jetpack-ip": "@dev",
+                "automattic/jetpack-plans": "@dev",
                 "automattic/jetpack-status": "@dev",
                 "automattic/jetpack-wp-abilities": "@dev",
                 "php": ">=7.4"
@@ -1260,7 +1261,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-stats/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.27.x-dev"
+                    "dev-trunk": "0.28.x-dev"
                 },
                 "textdomain": "jetpack-stats-pkg"
             },
@@ -1362,7 +1363,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/sync",
-                "reference": "a16f9b1ed107e4a93432c3fc338c5d9d011a2624"
+                "reference": "b10f5fa212db7a6b3fb15732ea3f13b1891258e4"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -1394,7 +1395,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-sync/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "5.8.x-dev"
+                    "dev-trunk": "5.9.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -1433,7 +1434,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/woocommerce-stats",
-                "reference": "7902fb98e50845e1bdf441922a139c3a21773e84"
+                "reference": "dc53faad7c187fd6fe96d261507385493e0f4db2"
             },
             "require": {
                 "automattic/jetpack-config": "@dev",
@@ -1457,7 +1458,7 @@
                 "autorelease": true,
                 "mirror-repo": "Automattic/jetpack-woocommerce-stats",
                 "branch-alias": {
-                    "dev-trunk": "0.7.x-dev"
+                    "dev-trunk": "0.9.x-dev"
                 },
                 "textdomain": "jetpack-woocommerce-stats-pkg",
                 "version-constants": {

@@ -122,9 +122,10 @@ export function FeatureModal( {
 	const { feature, product } = state;
 	const unavailable = getFeatureUnavailableReason( state );
 	const isActive = ! unavailable && state.status === 'active';
-	const statusLabel = getFeatureStatusLabel( state );
+	const locked = isPlanLocked( state );
+	const statusLabel = locked ? null : getFeatureStatusLabel( state );
 	// A plan that locks the feature can't run it at all, so there is no free tier to describe.
-	const freeHighlights = isPlanLocked( state ) ? [] : ( feature.free_highlights ?? [] );
+	const freeHighlights = locked ? [] : ( feature.free_highlights ?? [] );
 	const pricingNotes = feature.pricing_notes ?? [];
 
 	const onOpenChange = useCallback(

@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Abilities: Let the Monitor status be read without passing any input.

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Newsletter: Keep the subscription pop-up and floating button off unrelated posts when the last included category or tag is deleted. Choose “All categories” or “All tags” to clear a restriction.

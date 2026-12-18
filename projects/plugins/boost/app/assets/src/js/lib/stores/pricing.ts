@@ -7,6 +7,15 @@ const PricingSchema = z
 		priceAfter: z.number(),
 		currencyCode: z.string(),
 		isIntroductoryOffer: z.boolean(),
+		couponDiscount: z.number().nullish(),
+		introductoryOffer: z
+			.object( {
+				intervalUnit: z.string().nullish(),
+				intervalCount: z.number().nullish(),
+				transitionAfterRenewalCount: z.number().nullish(),
+				reason: z.boolean(),
+			} )
+			.nullish(),
 	} )
 	.nullable();
 

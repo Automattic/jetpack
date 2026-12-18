@@ -1250,6 +1250,7 @@ describe( 'a feature the plan lacks', () => {
 			expect( upgradeHref() ).toBe( url || null );
 			expect( screen.queryByRole( 'button', { name: 'Install' } ) ).not.toBeInTheDocument();
 			expect( screen.queryByText( notSupported, { exact: false } ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( 'Unavailable' ) ).not.toBeInTheDocument();
 		}
 	);
 

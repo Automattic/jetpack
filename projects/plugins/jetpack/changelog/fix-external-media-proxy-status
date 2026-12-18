@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+External Media: Show a download error when a photo can't be downloaded from Google Photos, instead of saying the file type is not allowed.

@@ -190,6 +190,13 @@
 		}
 	}
 
+	// The Cancel button sits in the progress overlay, which is under the
+	// full-cover open-details button, so lift it above that button.
+	&__cancel-upload {
+		position: relative;
+		z-index: 2;
+	}
+
 	&__progress {
 		position: absolute;
 		inset: 0;
