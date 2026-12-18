@@ -3,6 +3,7 @@
  */
 import apiFetch from '@wordpress/api-fetch';
 import { date } from '@wordpress/date';
+import { getQueryArgs } from '@wordpress/url';
 /**
  * Internal dependencies
  */
@@ -307,6 +308,8 @@ type ServedReport = {
 	period: string;
 	/** The fields it named, or null when it asked for the whole report. */
 	fields: string | null;
+	/** What else it asked for, such as `interval=day` or `fulfillment_status = fulfilled`. */
+	params: string[];
 	provider: Provider | null;
 	/** Why the site refused it, or null when it served it. */
 	refusal: string | null;
@@ -328,6 +331,31 @@ function emitServedReports(): void {
 			__STORYBOOK_ADDONS_CHANNEL__?: { emit: ( event: string, reports: ServedReport[] ) => void };
 		}
 	 ).__STORYBOOK_ADDONS_CHANNEL__?.emit( SERVED_REPORTS_EVENT, [ ...servedReports.values() ] );
+}
+
+// The params the toolbar's list shows in a column of their own, or not at all.
+const LISTED_ELSEWHERE = [ 'from', 'to', ...PROXY_PARAMS ];
+
+type RequestedFilter = { key: string; compare?: string; value: string | string[] };
+
+/**
+ * What a report request asks for besides its fields and its period, one entry per param or filter.
+ *
+ * @param {string} requestPath - The request path, query string included.
+ * @return {string[]} The entries, such as `interval=day` and `fulfillment_status = fulfilled`.
+ */
+function paramsOf( requestPath: string ): string[] {
+	const { filters = {}, ...params } = getQueryArgs( requestPath );
+	const listOf = ( value: unknown ) => [ value ].flat().join( ', ' );
+
+	return [
+		...Object.entries( params )
+			.filter( ( [ name ] ) => ! LISTED_ELSEWHERE.includes( name ) )
+			.map( ( [ name, value ] ) => `${ name }=${ listOf( value ) }` ),
+		...Object.values( filters as Record< string, RequestedFilter > ).map(
+			( { key, compare = '=', value } ) => `${ key } ${ compare } ${ listOf( value ) }`
+		),
+	];
 }
 
 /**
@@ -355,6 +383,7 @@ function noteServedReport(
 		report,
 		period,
 		fields: query.get( 'report_fields' )?.replaceAll( ',', ', ' ) ?? null,
+		params: paramsOf( requestPath ),
 		provider: provider ?? null,
 		refusal: ( refusal as { data: { refusal: string } } | undefined )?.data.refusal ?? null,
 	} );

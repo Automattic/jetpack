@@ -620,7 +620,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "26df669d3bd31b9a543a14b422ce4fdbcc994821"
+                "reference": "02a0882b7ff0f69be323a64187ab01261afacacb"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -657,7 +657,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "9.22.x-dev"
+                    "dev-trunk": "9.23.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -1902,7 +1902,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/videopress",
-                "reference": "0383b5cc6d3a8844ce275bc0b3768f9b23f0ab15"
+                "reference": "904a93a53d6e23d05cbfc903cce881b97271e0d2"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1933,7 +1933,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-videopress/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.68.x-dev"
+                    "dev-trunk": "0.69.x-dev"
                 },
                 "version-constants": {
                     "::PACKAGE_VERSION": "src/class-package-version.php"

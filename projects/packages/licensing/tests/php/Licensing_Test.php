@@ -488,4 +488,65 @@ class Licensing_Test extends BaseTestCase {
 		// Witness that initialize() ran at all, so the assertion above cannot pass vacuously.
 		$this->assertNotFalse( has_action( 'rest_api_init' ) );
 	}
+
+	/**
+	 * Runs handle_user_connected_redirect() for a user with one unattached license and returns
+	 * the plugin slug it hands to the `jetpack_connection_user_has_license` filter (null when the
+	 * filter is not called). The filter returns false, so the method never redirects or exits.
+	 *
+	 * @param string $dest_url Destination URL passed to the method.
+	 * @return string|null
+	 */
+	private function get_plugin_slug_for_dest_url( $dest_url ) {
+		$licensing = $this->createPartialMock( Licensing::class, array( 'get_user_licenses' ) );
+		$licensing->expects( $this->once() )->method( 'get_user_licenses' )->willReturn( array( (object) array( 'license_key' => 'foo' ) ) );
+
+		$plugin_slug = null;
+		$filter      = static function ( $has_license, $licenses, $slug ) use ( &$plugin_slug ) {
+			$plugin_slug = $slug;
+			return false;
+		};
+		add_filter( 'jetpack_connection_user_has_license', $filter, 10, 3 );
+
+		try {
+			$licensing->handle_user_connected_redirect( $dest_url );
+		} finally {
+			remove_filter( 'jetpack_connection_user_has_license', $filter, 10 );
+		}
+
+		return $plugin_slug;
+	}
+
+	/**
+	 * A checkout URL whose redirect_to names a Jetpack admin page yields that plugin's slug.
+	 */
+	public function test_handle_user_connected_redirect__finds_plugin_slug() {
+		$this->assertSame(
+			'jetpack-backup',
+			$this->get_plugin_slug_for_dest_url( 'https://wordpress.com/checkout/foo?redirect_to=admin.php%3Fpage%3Djetpack-backup' )
+		);
+	}
+
+	/**
+	 * A checkout URL with a query string but no redirect_to is ignored without a warning.
+	 */
+	public function test_handle_user_connected_redirect__query_without_redirect_to() {
+		$this->assertNull( $this->get_plugin_slug_for_dest_url( 'https://wordpress.com/checkout/foo?a=1' ) );
+	}
+
+	/**
+	 * A checkout URL whose redirect_to is not a string is ignored without a TypeError.
+	 */
+	public function test_handle_user_connected_redirect__redirect_to_not_a_string() {
+		$this->assertNull( $this->get_plugin_slug_for_dest_url( 'https://wordpress.com/checkout/foo?redirect_to%5B%5D=admin.php%3Fpage%3Djetpack-backup' ) );
+	}
+
+	/**
+	 * Values that worked before keep working: an empty or non-matching redirect_to finds no slug.
+	 */
+	public function test_handle_user_connected_redirect__redirect_to_without_jetpack_page() {
+		$this->assertNull( $this->get_plugin_slug_for_dest_url( 'https://wordpress.com/checkout/foo?redirect_to=' ) );
+		$this->assertNull( $this->get_plugin_slug_for_dest_url( 'https://wordpress.com/checkout/foo?redirect_to=0' ) );
+		$this->assertNull( $this->get_plugin_slug_for_dest_url( 'https://wordpress.com/checkout/foo?redirect_to=admin.php%3Fpage%3Dakismet' ) );
+	}
 }

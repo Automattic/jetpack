@@ -1,4 +1,8 @@
 {
+	"customers/by-date": {
+		"fields": [ "new_customers", "total_customers", "returning_customers" ],
+		"params": [ "from", "to", "interval", "date_type" ]
+	},
 	"orders/by-date": {
 		"fields": [
 			"orders_no",
@@ -8,7 +12,8 @@
 			"average_order_value",
 			"avg_items",
 			"coupons",
-			"refunds"
+			"refunds",
+			"total_items"
 		],
 		"params": [ "from", "to", "interval", "date_type" ]
 	}

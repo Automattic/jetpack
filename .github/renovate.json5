@@ -58,6 +58,8 @@
 			prPriority: 1,
 			// Gutenberg releases every two weeks; open the PR as soon as updates are available.
 			schedule: [ 'at any time' ],
+			// Fetching changelogs for this monorepo is slow and will be truncated anyway.
+			fetchChangeLogs: 'off',
 			// Teams that can help test the bundled packages (dataviews, ui, build, the widget
 			// dashboard...), which are not externalized to WordPress and can change product UIs.
 			additionalReviewers: [

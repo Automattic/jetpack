@@ -157,6 +157,15 @@ MOCKED_SITE_CONTROLS.forEach( control => {
 
 const SERVED_REPORTS_ID = 'jetpack/mocked-site/served-reports';
 
+// Fields and params run long, so they wrap; the other columns never do.
+const SERVED_REPORTS_COLUMNS = [
+	{ title: 'Report' },
+	{ title: 'Fields', wraps: true },
+	{ title: 'Period' },
+	{ title: 'Params', wraps: true },
+	{ title: 'Served by' },
+];
+
 /**
  * Toolbar summary of where the data of the story on screen came from, opening the list of the
  * reports it requested. Each report has its own source, so a story can show several.
@@ -176,34 +185,57 @@ function ServedReportsTool() {
 		[ provider ?? 'none', refusal && `(refused: ${ refusal })` ].filter( Boolean ).join( ' ' )
 	);
 	const summary = [ ...new Set( answers ) ].sort().join( ', ' ) || 'no request';
-	const cell = ( tag, text, key ) =>
-		createElement( tag, { key, style: { padding: '4px 12px', textAlign: 'start' } }, text );
+	const cell = ( tag, content, column ) =>
+		createElement(
+			tag,
+			{
+				key: column,
+				style: {
+					padding: '4px 12px',
+					textAlign: 'start',
+					verticalAlign: 'top',
+					borderBlockStart: tag === 'td' ? '1px solid rgba( 128, 128, 128, 0.2 )' : undefined,
+					...( SERVED_REPORTS_COLUMNS[ column ].wraps
+						? { maxWidth: 240 }
+						: { whiteSpace: 'nowrap' } ),
+				},
+			},
+			content
+		);
 
 	return createElement(
 		PopoverProvider,
 		{
 			ariaLabel: 'Data served by',
 			popover: createElement(
-				'table',
-				null,
+				'div',
+				{ style: { maxHeight: '70vh', overflowY: 'auto' } },
 				createElement(
-					'thead',
-					null,
+					'table',
+					{ style: { borderCollapse: 'collapse' } },
 					createElement(
-						'tr',
+						'thead',
 						null,
-						[ 'Report', 'Fields', 'Period', 'Served by' ].map( text => cell( 'th', text, text ) )
-					)
-				),
-				createElement(
-					'tbody',
-					null,
-					reports.map( ( { report, fields, period }, index ) =>
 						createElement(
 							'tr',
-							{ key: index },
-							[ report, fields ?? 'all', period, answers[ index ] ].map( ( text, column ) =>
-								cell( 'td', text, column )
+							null,
+							SERVED_REPORTS_COLUMNS.map( ( { title }, column ) => cell( 'th', title, column ) )
+						)
+					),
+					createElement(
+						'tbody',
+						null,
+						reports.map( ( { report, fields, period, params }, index ) =>
+							createElement(
+								'tr',
+								{ key: index },
+								[
+									report,
+									fields ?? 'all',
+									period,
+									params.map( param => createElement( 'div', { key: param }, param ) ),
+									answers[ index ],
+								].map( ( content, column ) => cell( 'td', content, column ) )
 							)
 						)
 					)

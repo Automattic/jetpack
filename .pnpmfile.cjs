@@ -241,9 +241,9 @@ function fixPeerDeps( pkg ) {
 		}
 	}
 
-	// @wordpress/theme includes plugins for various tools. Widen peer dependencies so it doesn't conflict.
+	// @wordpress/theme-build-tools includes plugins for various tools. Widen peer dependencies so it doesn't conflict.
 	// @see https://github.com/WordPress/gutenberg/pull/80267 for example
-	if ( pkg.name === '@wordpress/theme' ) {
+	if ( pkg.name === '@wordpress/theme-build-tools' ) {
 		for ( const dep of [ 'esbuild', 'postcss', 'stylelint', 'vite' ] ) {
 			if ( pkg.peerDependencies[ dep ] && ! pkg.peerDependencies[ dep ].startsWith( '>' ) ) {
 				pkg.peerDependencies[ dep ] = pkg.peerDependencies[ dep ].replace( /^\^?/, '>=' );
