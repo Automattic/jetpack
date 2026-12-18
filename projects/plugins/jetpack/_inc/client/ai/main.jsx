@@ -360,8 +360,15 @@ export default function App() {
 	// so with either one missing the MCP body gives way to a connection notice —
 	// and the settings fetch is skipped, since it could only fail.
 	const showConnectNotice = !! blogId && userUnlinked;
-	const { isLoading, savingToolIds, mcpAbilities, hasMcpAccess, error, updateMcpAbilities } =
-		useMcpSettings( { skip: showConnectNotice || ! blogId } );
+	const {
+		isLoading,
+		savingToolIds,
+		mcpAbilities,
+		hasMcpAccess,
+		needsMcpPlan,
+		error,
+		updateMcpAbilities,
+	} = useMcpSettings( { skip: showConnectNotice || ! blogId } );
 	const showRemoteAbilities = showSiteAbilities && ! showConnectNotice && !! blogId;
 	const publishedAbilities = useSiteAbilities( { enabled: showRemoteAbilities } );
 	const remoteAbilities = showRemoteAbilities ? publishedAbilities : null;
@@ -810,7 +817,7 @@ export default function App() {
 							/>
 						) }
 
-						{ ! isLoading && ! error && !! blogId && ! userUnlinked && ! hasMcpAccess && (
+						{ ! isLoading && ! error && !! blogId && ! userUnlinked && needsMcpPlan && (
 							<McpUpsell />
 						) }
 
