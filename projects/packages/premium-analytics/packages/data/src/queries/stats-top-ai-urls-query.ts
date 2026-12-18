@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { edgeCompanyFilter, edgeWindow, isEdgeWindowTooLong } from './edge-window';
+import { edgeCompanyFilter, edgeWindow } from './edge-window';
 import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 import type { ReportParams } from '../utils/search';
 
@@ -33,7 +33,7 @@ export const statsTopAiUrlsQuery = (
 			...edgeCompanyFilter( params ),
 		},
 		sanitizer: 'topAiUrls',
-		enabled: !! ( start && end ) && ! isTopAiUrlsRangeTooLong( params ),
+		enabled: !! ( start && end ),
 		windowEnd: params.to || null,
 	} );
 };
@@ -65,17 +65,7 @@ export const statsAiUrlRequestsQuery = (
 			urls: params.urls,
 		},
 		sanitizer: 'aiUrlRequests',
-		enabled: !! ( start && end ) && params.urls.length > 0 && ! isEdgeWindowTooLong( params ),
+		enabled: !! ( start && end ) && params.urls.length > 0,
 		windowEnd: params.to || null,
 	} );
 };
-
-/**
- * Whether the window is longer than the endpoint serves, so no request is worth sending.
- *
- * @param params - The report window.
- * @return True when the endpoint would refuse the range.
- */
-export function isTopAiUrlsRangeTooLong( params: Pick< ReportParams, 'from' | 'to' > ): boolean {
-	return isEdgeWindowTooLong( params );
-}
