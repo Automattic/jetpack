@@ -1,6 +1,11 @@
 const PURCHASE_EVENT = 'wpcom_marketplace_tab_theme_purchase_click';
 const PRICING_EVENT = 'wpcom_marketplace_tab_theme_pricing_filter';
 
+// Where a purchase link was listed: one of the Add Themes tabs, or the search results.
+const SOURCES = [ 'marketplace', 'popular', 'new', 'block-themes', 'favorites', 'search' ] as const;
+
+type Source = ( typeof SOURCES )[ number ] | 'tab';
+
 type Track = ( name: string, props: Record< string, unknown > ) => void;
 
 /**
@@ -18,7 +23,7 @@ export function clickEvent( dataset: DOMStringMap ):
 				action: 'upgrade' | 'subscribe';
 				required_plan: string;
 				context: 'card' | 'preview';
-				source: 'tab' | 'search';
+				source: Source;
 			},
 	  ]
 	| null {
@@ -28,6 +33,8 @@ export function clickEvent( dataset: DOMStringMap ):
 		return null;
 	}
 
+	const source = SOURCES.find( known => known === dataset.source ) ?? 'tab';
+
 	return [
 		PURCHASE_EVENT,
 		{
@@ -36,7 +43,7 @@ export function clickEvent( dataset: DOMStringMap ):
 			action,
 			required_plan: dataset.requiredPlan ?? '',
 			context: dataset.context === 'preview' ? 'preview' : 'card',
-			source: dataset.source === 'search' ? 'search' : 'tab',
+			source,
 		},
 	];
 }

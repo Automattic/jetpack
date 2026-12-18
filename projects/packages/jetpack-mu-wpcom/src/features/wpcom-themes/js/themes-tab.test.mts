@@ -183,7 +183,7 @@ it( "offers the plan a theme needs in place of core's install button", () => {
 		themeTier: 'personal',
 		requiredPlan: 'personal-bundle',
 		context: 'card',
-		source: 'tab',
+		source: 'marketplace',
 	} );
 } );
 
@@ -394,7 +394,7 @@ it( "prices a partner theme in the reader's own currency, and sells it", async (
 		themeTier: 'partner',
 		requiredPlan: 'personal-bundle',
 		context: 'card',
-		source: 'tab',
+		source: 'marketplace',
 	} );
 } );
 

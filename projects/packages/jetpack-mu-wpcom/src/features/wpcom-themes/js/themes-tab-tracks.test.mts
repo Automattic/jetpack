@@ -11,7 +11,7 @@ describe( 'clickEvent', () => {
 				themeTier: 'premium',
 				requiredPlan: 'value_bundle',
 				context: 'card',
-				source: 'tab',
+				source: 'marketplace',
 			} ),
 			[
 				'wpcom_marketplace_tab_theme_purchase_click',
@@ -21,7 +21,7 @@ describe( 'clickEvent', () => {
 					action: 'upgrade',
 					required_plan: 'value_bundle',
 					context: 'card',
-					source: 'tab',
+					source: 'marketplace',
 				},
 			]
 		);
@@ -49,6 +49,18 @@ describe( 'clickEvent', () => {
 				},
 			]
 		);
+	} );
+
+	it( 'names the tab a link was listed under, and falls back to tab for one it does not know', () => {
+		const sourceOf = ( source?: string ) =>
+			clickEvent( { wpcomThemesTrack: 'upgrade', theme: 'astra', source } )?.[ 1 ].source;
+
+		for ( const tab of [ 'marketplace', 'popular', 'new', 'block-themes', 'favorites' ] ) {
+			assert.equal( sourceOf( tab ), tab );
+		}
+
+		assert.equal( sourceOf( 'toString' ), 'tab' );
+		assert.equal( sourceOf(), 'tab' );
 	} );
 
 	it( 'ignores a link it does not know, or one with no theme', () => {
