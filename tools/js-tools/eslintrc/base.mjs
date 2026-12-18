@@ -21,6 +21,7 @@ import wordpressEslintPlugin from '@wordpress/eslint-plugin';
 import makeDebug from 'debug';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import { defaultConditionNames } from 'eslint-import-resolver-typescript';
+import eslintPluginComposerJson from 'eslint-plugin-composer-json';
 import eslintPluginImport from 'eslint-plugin-import';
 import eslintPluginLodash from 'eslint-plugin-lodash';
 import eslintPluginN from 'eslint-plugin-n';
@@ -492,6 +493,13 @@ export function makeBaseConfig( configurl, opts = {} ) {
 			plugins: { json: eslintJson },
 			language: 'json/json5',
 			extends: [ 'json/recommended' ],
+		},
+
+		// composer.json files.
+		{
+			name: 'Composer.json',
+			files: [ '**/composer.json' ],
+			extends: [ eslintPluginComposerJson.configs.recommended ],
 		},
 
 		// package.json files.
