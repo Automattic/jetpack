@@ -93,11 +93,11 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 			'backup'           => array(
 				'backup',
 				array(
-					'description'               => 'Automatic backups of your site, stored off-site.',
-					'long_description'          => 'Back up your site automatically and keep the copies off-site, safe if anything goes wrong. Higher plans also let you restore your site or download a copy of your backup.',
-					'included_long_description' => 'Your site is backed up automatically and stored off-site.',
-					'included_highlights'       => array( 'Automatic backups of your site' ),
-					'paid_highlights'           => array( 'Automatic backups of your site, stored off-site' ),
+					'description'               => 'Real-time backups and one-click restores, with the Business and Commerce plans.',
+					'long_description'          => 'Every change to your site is backed up as it happens, plus a full daily backup. Restore to any point in one click, or download a backup. Comes with the Business and Commerce plans.',
+					'included_long_description' => 'Business and Commerce plans back up every change as it happens, plus a full daily backup. Restore to any point in one click, or download a backup.',
+					'included_highlights'       => array( 'Real-time backups of every change, plus a full daily backup', 'Restore to any point in one click, or download a backup' ),
+					'paid_highlights'           => array( 'Real-time backups of every change, plus a full daily backup', 'Restore to any point in one click, or download a backup' ),
 				),
 			),
 			'jetpack-ai'       => array(
