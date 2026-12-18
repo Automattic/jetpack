@@ -39,7 +39,7 @@
 - Top Posts block: Add filters to exclude posts by category or tag, filter the list of posts, and hook into each item's output. [#54901]
 
 ### Improved compatibility
-- General: Update minimum WordPress version to 7.1, tested up to 7.2. [#55960]
+- General: Tested up to 7.2. [#55960]
 
 ### Bug fixes
 - Abilities: Let the Monitor status be read without passing any input. [#55932]
