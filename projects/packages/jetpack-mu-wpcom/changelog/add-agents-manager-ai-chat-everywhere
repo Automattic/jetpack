@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Agents Manager: Add an experiment, off by default, that shows the AI chat on non-editor wp-admin screens of sites whose plan includes the WordPress Agent.
