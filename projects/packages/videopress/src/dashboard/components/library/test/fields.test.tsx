@@ -17,6 +17,7 @@ const getField = ( id: string ): Field< LibraryItem > => {
 describe( 'title field upload pill', () => {
 	const uploadActions = {
 		promoteLocal: jest.fn(),
+		cancelUpload: jest.fn(),
 		retryUpload: jest.fn(),
 		openVideoDetails: jest.fn(),
 	};

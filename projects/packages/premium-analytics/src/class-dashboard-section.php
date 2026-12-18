@@ -157,7 +157,7 @@ final class Dashboard_Section {
 	 * What the data of the section's reports allows: a report data policy, a callable returning
 	 * one, or null for no limit.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.22.0
 	 * @var array|callable|null
 	 */
 	private $data_policy = null;
@@ -165,7 +165,7 @@ final class Dashboard_Section {
 	/**
 	 * The copy beside what the policy locks, by dimension, or a callable returning it.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.22.0
 	 * @var array|callable|null
 	 */
 	private $policy_message = null;
@@ -284,7 +284,7 @@ final class Dashboard_Section {
 	/**
 	 * Returns the section's report data policy, resolved for this request.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.22.0
 	 *
 	 * @return array|null The policy the client reads, or null when the section sets no limit.
 	 */
@@ -295,7 +295,7 @@ final class Dashboard_Section {
 	/**
 	 * Returns the copy beside what the section's policy locks, resolved for this request.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.22.0
 	 *
 	 * @return array|null The copy by dimension, or null when there is none.
 	 */

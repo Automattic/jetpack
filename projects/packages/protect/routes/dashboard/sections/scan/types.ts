@@ -6,6 +6,8 @@ export type ScanThreat = Omit< Threat, 'extension' | 'severity' > & {
 	/** Null when the free vulnerability check reports no severity. */
 	severity?: number | null;
 	source?: string | null;
+	/** The id a fixed threat had while it was active; null when Scan didn't keep it. */
+	originalId?: number | null;
 	context?: { line: number; code: string }[];
 	vulnerabilities?: { id?: string; title?: string; source?: string }[];
 	/** The table and row a database threat was found in. */

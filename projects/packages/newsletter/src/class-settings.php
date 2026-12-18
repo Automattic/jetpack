@@ -23,7 +23,7 @@ use Jetpack_Tracks_Client;
  */
 class Settings {
 
-	const PACKAGE_VERSION = '0.20.0';
+	const PACKAGE_VERSION = '0.21.0';
 
 	const ADMIN_PAGE_SLUG = 'jetpack-newsletter';
 
@@ -94,7 +94,7 @@ class Settings {
 		Feature_Flags::register(
 			self::FORM_RULES_FEATURE_FLAG,
 			array(
-				'default'     => false,
+				'default'     => true,
 				'description' => 'Show "Edit rules" for when the subscribe overlay, pop-up and floating button appear.',
 				'owner'       => 'jetpack-newsletter',
 			)

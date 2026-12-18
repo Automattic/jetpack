@@ -174,8 +174,7 @@ class Checkpoint {
 	 * @return array|WP_Error site_commenter_id, name, email, avatar, wpcom_user_id.
 	 */
 	public static function exchange( $code ) {
-		// The client stops verifying certificates for good on a host whose first request failed to.
-		// An identity must never arrive over a connection anyone on the path could have answered.
+		// Kept so that an older Connection package, which can skip certificate checks, still verifies this request.
 		add_filter( 'jetpack_client_verify_ssl_certs', '__return_true', 999 );
 
 		$response = Client::wpcom_json_api_request_as_blog(

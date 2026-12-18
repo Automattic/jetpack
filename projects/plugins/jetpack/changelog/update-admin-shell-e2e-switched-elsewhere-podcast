@@ -1,4 +1,0 @@
-Significance: patch
-Type: other
-Comment: Run the admin shell switched-elsewhere e2e test with Podcast, which the CI site has.
-

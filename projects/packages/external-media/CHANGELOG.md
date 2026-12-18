@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.19] - 2026-12-17
+### Security
+- Google Photos: Validate the picker session id read from the browser cookie and encode it before building the session REST path.
+
+## [0.9.18] - 2026-12-16
+### Changed
+- Update dependencies. [#56025]
+- Update package dependencies. [#55217]
+
 ## [0.9.17] - 2026-12-07
 ### Changed
 - Update package dependencies. [#55595] [#55619] [#55621]
@@ -492,6 +501,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix the button size in the editor for Gutenberg 18 or below. [#41619]
 - Media Library: Fix the Import Media button color in some color schemes. [#41664]
 
+[0.9.19]: https://github.com/Automattic/jetpack-external-media/compare/v0.9.18...v0.9.19
+[0.9.18]: https://github.com/Automattic/jetpack-external-media/compare/v0.9.17...v0.9.18
 [0.9.17]: https://github.com/Automattic/jetpack-external-media/compare/v0.9.16...v0.9.17
 [0.9.16]: https://github.com/Automattic/jetpack-external-media/compare/v0.9.15...v0.9.16
 [0.9.15]: https://github.com/Automattic/jetpack-external-media/compare/v0.9.14...v0.9.15

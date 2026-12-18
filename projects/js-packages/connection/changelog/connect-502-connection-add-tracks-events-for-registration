@@ -1,4 +1,0 @@
-Significance: patch
-Type: added
-
-Track site registration and connection hand-off failures by page, placement and error code.

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { wpcomFetch } from '../../../data/wpcom-fetch';
 import PlansCard from '../plans-card';
 import { getPaymentsState } from '../state';
@@ -12,10 +13,23 @@ jest.mock( '../../../data/state', () => ( {
 jest.mock( '../../../data/wpcom-fetch', () => ( { wpcomFetch: jest.fn() } ) );
 jest.mock( '../../../data/free-tier', () => ( { useFreeTier: () => ( { data: undefined } ) } ) );
 
-const renderCard = ( product: Record< string, unknown > | null, canManagePlans = true ) => {
+type ProductInput = Record< string, unknown >;
+
+const SHORT_TIER_HELP = 'Only paid newsletter tiers unlock full posts.';
+const NO_TIER_HELP =
+	'Only paid newsletter tiers unlock full posts. To set one up, add a new payment plan and turn on Paid newsletter tier.';
+
+const renderCard = ( products: ProductInput | ProductInput[] | null, canManagePlans = true ) => {
+	const list = products ? [ products ].flat() : [];
 	( getPaymentsState as jest.Mock ).mockReturnValue( { canManagePlans } );
 	( wpcomFetch as jest.Mock ).mockResolvedValue( {
-		products: product ? [ { id: 1, title: 'Gold', price: 5, currency: 'USD', ...product } ] : [],
+		products: list.map( ( product, index ) => ( {
+			id: index + 1,
+			title: 'Gold',
+			price: 5,
+			currency: 'USD',
+			...product,
+		} ) ),
 	} );
 	render(
 		<QueryClientProvider client={ new QueryClient() }>
@@ -81,6 +95,51 @@ describe( 'PlansCard', () => {
 
 		await expect(
 			screen.findByRole( 'dialog', { name: 'Add a payment plan' } )
+		).resolves.toBeVisible();
+	} );
+
+	it.each< [ string, ProductInput[], string, boolean, string ] >( [
+		[ 'adding a new plan', [], 'Add a payment plan', false, SHORT_TIER_HELP ],
+		[
+			'adding a new plan with Paid newsletter tier turned on',
+			[],
+			'Add a payment plan',
+			true,
+			SHORT_TIER_HELP,
+		],
+		[ 'editing a non-tier plan with no tier', [ {} ], 'Edit', false, NO_TIER_HELP ],
+		[
+			'editing a non-tier plan when the site has a tier',
+			[ {}, { type: 'tier' } ],
+			'Edit',
+			false,
+			SHORT_TIER_HELP,
+		],
+		[ 'editing an existing newsletter tier', [ { type: 'tier' } ], 'Edit', false, '' ],
+	] )(
+		'explains which plans unlock paid posts under Paid newsletter tier (%s)',
+		async ( _case, products, triggerLabel, toggleSwitch, expected ) => {
+			renderCard( products );
+
+			const [ trigger ] = await screen.findAllByRole( 'button', { name: triggerLabel } );
+			await userEvent.click( trigger );
+
+			const tierSwitch = screen.getByRole( 'switch', { name: 'Paid newsletter tier' } );
+			if ( toggleSwitch ) {
+				await userEvent.click( tierSwitch );
+			}
+
+			expect( tierSwitch ).toHaveAccessibleDescription( expected );
+		}
+	);
+
+	it( 'explains which plans unlock full posts in the empty plan list', async () => {
+		renderCard( [] );
+
+		await expect(
+			screen.findByText(
+				'Set up a paid newsletter tier, recurring payment plan, or one-time sale. Only paid newsletter tiers unlock full posts.'
+			)
 		).resolves.toBeVisible();
 	} );
 } );

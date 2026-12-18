@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-12-18
+### Changed
+- Orders widgets: Read Net sales, Gross sales and Total sales over time, Average order value, Average items per order and Total returns from the site's report source, and show data that source can't serve as unavailable instead of 0. [#56069]
+- Reports: Name why the site cannot offer a report's data in the error, under `refusal`. [#56268]
+
+## [0.8.0] - 2026-12-16
+### Changed
+- Orders over time: Read from the site's report source, and show a field that source can't serve as unavailable instead of 0. [#55987]
+- Reports: Answer a WordPress.com failure as a REST error, with its code, message and data. [#56206]
+- Store performance: Show a metric the site's plan does not cover as locked, and keep the other metrics on screen. [#56072]
+- Update package dependencies. [#55217]
+
 ## [0.7.1] - 2026-12-10
 ### Changed
 - Internal updates.
@@ -141,6 +153,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial version.
 
+[0.9.0]: https://github.com/Automattic/jetpack-woocommerce-stats/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/Automattic/jetpack-woocommerce-stats/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/Automattic/jetpack-woocommerce-stats/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Automattic/jetpack-woocommerce-stats/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Automattic/jetpack-woocommerce-stats/compare/v0.5.0...v0.6.0

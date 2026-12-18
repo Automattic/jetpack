@@ -1,0 +1,28 @@
+{
+	"no_connection": {
+		"code": "no_connection",
+		"message": "This site is not connected to WordPress.com.",
+		"data": {
+			"status": 403,
+			"refusal": "connection"
+		}
+	},
+	"needs_connection": {
+		"code": "needs_connection",
+		"message": "Connect this site to WordPress.com to see this report.",
+		"data": {
+			"status": 503,
+			"refusal": "connection"
+		}
+	},
+	"jetpack_stats_requires_plan": {
+		"code": "jetpack_stats_requires_plan",
+		"message": "This store's plan covers the last 30 days of this report, from 2026-11-17.",
+		"data": {
+			"status": 403,
+			"feature": "history",
+			"earliest_date": "2026-11-17",
+			"refusal": "plan"
+		}
+	}
+}

@@ -355,15 +355,12 @@ class Settings_Test extends BaseTestCase {
 		$this->assertTrue( $data['newsletter']['overviewEnabled'] );
 	}
 
-	/**
-	 * The "Edit rules" links stay hidden until the flag is turned on.
-	 */
-	public function test_add_script_data_exposes_form_rules_off_by_default_and_on_when_forced() {
+	public function test_add_script_data_exposes_form_rules_enabled_by_default_and_disabled_by_filter() {
 		Settings::register_feature_flags();
-		$this->assertFalse( ( new Settings() )->add_script_data( array() )['newsletter']['formRulesEnabled'] );
-
-		add_filter( 'jetpack_feature_flag_enabled_' . Settings::FORM_RULES_FEATURE_FLAG, '__return_true' );
 		$this->assertTrue( ( new Settings() )->add_script_data( array() )['newsletter']['formRulesEnabled'] );
+
+		add_filter( 'jetpack_feature_flag_enabled_' . Settings::FORM_RULES_FEATURE_FLAG, '__return_false' );
+		$this->assertFalse( ( new Settings() )->add_script_data( array() )['newsletter']['formRulesEnabled'] );
 	}
 
 	/**
