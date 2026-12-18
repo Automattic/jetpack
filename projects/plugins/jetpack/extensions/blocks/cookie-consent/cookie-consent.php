@@ -297,6 +297,12 @@ function find_block( $blocks, &$parts ) {
 			$inner = parse_blocks( $parts[ $slug ] );
 			unset( $parts[ $slug ] );
 		}
+		// Themes such as Ollie include the Footer through a pattern; resolve it as render_block_core_pattern() does, once.
+		if ( 'core/pattern' === $block['blockName'] && is_string( $slug ) && ! isset( $parts[ "pattern:$slug" ] ) ) {
+			$parts[ "pattern:$slug" ] = false;
+			$pattern                  = \WP_Block_Patterns_Registry::get_instance()->get_registered( $slug );
+			$inner                    = $pattern ? parse_blocks( $pattern['content'] ) : array();
+		}
 		$found = find_block( $inner, $parts );
 		if ( $found ) {
 			return $found;

@@ -367,6 +367,25 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * Without it, a theme that includes the Footer through a pattern shows no banner on a footerless page.
+	 */
+	public function test_finds_a_part_included_through_a_pattern() {
+		register_block_pattern(
+			'cookie-consent-test/page',
+			array(
+				'title'   => 'Page',
+				'content' => '<!-- wp:template-part {"slug":"footer"} /--><!-- wp:pattern {"slug":"cookie-consent-test/page"} /-->',
+			)
+		);
+		$parts = array( 'footer' => self::banner( 'Footer' ) );
+
+		$found = CookieConsent\find_block( parse_blocks( '<!-- wp:pattern {"slug":"cookie-consent-test/page"} /-->' ), $parts );
+		unregister_block_pattern( 'cookie-consent-test/page' );
+
+		$this->assertSame( CookieConsent\BLOCK_NAME, $found['blockName'] ?? null );
+	}
+
+	/**
 	 * A visitor who already accepted gets neither the banner nor its CSS.
 	 */
 	public function test_prints_nothing_once_consent_is_given() {
