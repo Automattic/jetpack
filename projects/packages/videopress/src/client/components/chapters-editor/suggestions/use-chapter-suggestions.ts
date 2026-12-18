@@ -34,7 +34,7 @@ export type ChapterSuggestions = {
 	enabled: boolean;
 	/** The server's answer plus any dismissal since, or null before the first one. */
 	response: ChapterSuggestionsResponse | null;
-	/** The suggestions to offer now. */
+	/** The suggestions to offer now; always empty while not enabled. */
 	staged: StagedSuggestion[];
 	/** True while asking for a suggestion. */
 	requesting: boolean;
@@ -64,13 +64,13 @@ type Answer = { guid: string; response: ChapterSuggestionsResponse };
 /**
  * Own the chapters panel's AI suggestions.
  *
- * @param guid     - The video's VideoPress guid.
+ * @param guid     - The video's VideoPress guid, or undefined while nothing can be suggested.
  * @param session  - The chapters session.
  * @param dispatch - Dispatch into the history-wrapped chapters reducer.
  * @return The suggestions state and actions.
  */
 export function useChapterSuggestions(
-	guid: string,
+	guid: string | undefined,
 	session: ChaptersSession,
 	dispatch: ( action: HistoryAction< ChaptersSessionAction > ) => void
 ): ChapterSuggestions {
@@ -83,10 +83,9 @@ export function useChapterSuggestions(
 	const shownRef = useRef( false );
 
 	// Never another video's answer: a dismissal would go to the wrong one.
-	const response = answer?.guid === guid ? answer.response : null;
+	const response = guid && answer?.guid === guid ? answer.response : null;
 
 	useEffect( () => {
-		let current = true;
 		setAnswer( null );
 		setDismissed( new Set() );
 		setRequesting( false );
@@ -94,6 +93,10 @@ export function useChapterSuggestions(
 		setAsked( false );
 		setPolls( 0 );
 		shownRef.current = false;
+		if ( ! guid ) {
+			return;
+		}
+		let current = true;
 		fetchChapterSuggestions( guid )
 			.then( latestResponse => current && setAnswer( { guid, response: latestResponse } ) )
 			// A failed read hides the feature: there is nothing to offer.
@@ -105,7 +108,7 @@ export function useChapterSuggestions(
 
 	const pending = response?.status === 'pending';
 	useEffect( () => {
-		if ( ! pending || polls >= POLL_LIMIT ) {
+		if ( ! guid || ! pending || polls >= POLL_LIMIT ) {
 			return;
 		}
 		let current = true;
@@ -127,7 +130,7 @@ export function useChapterSuggestions(
 
 	const staged = useMemo(
 		() =>
-			response?.status === 'available' && response.chapters
+			response?.enabled && response.status === 'available' && response.chapters
 				? stageSuggestions( session, response.chapters, dismissed )
 				: [],
 		[ response, session, dismissed ]
@@ -142,7 +145,7 @@ export function useChapterSuggestions(
 	// Dismissals stay local until nothing is left on offer, so undoing an accept still offers it.
 	// Not in the click handlers: a redo or a typed title can take the last one off offer too.
 	useEffect( () => {
-		if ( allDismissed ) {
+		if ( guid && allDismissed ) {
 			dismissChapterSuggestions( guid ).catch( () => undefined );
 		}
 	}, [ guid, allDismissed ] );
@@ -166,6 +169,9 @@ export function useChapterSuggestions(
 	}, [ staged.length, session.chapters.length ] );
 
 	const suggest = useCallback( () => {
+		if ( ! guid ) {
+			return;
+		}
 		analytics.tracks.recordEvent( 'jetpack_videopress_chapters_suggest_click', {
 			previous_status: latest?.status ?? 'none',
 		} );

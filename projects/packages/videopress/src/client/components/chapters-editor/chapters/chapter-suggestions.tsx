@@ -10,9 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatDuration } from '../../../utils/video-chapters/description';
 import sparkles from '../../icons/sparkles';
 import { defaultTitle } from '../state/chapters-session';
-import { useChapterSuggestions } from '../suggestions/use-chapter-suggestions';
-import type { ChaptersSession, ChaptersSessionAction } from '../state/chapters-session';
-import type { HistoryAction } from '../state/history';
+import type { ChaptersSession } from '../state/chapters-session';
 import type { ChapterSuggestionsResponse } from '../suggestions/api';
 import type { ChapterSuggestions as Suggestions } from '../suggestions/use-chapter-suggestions';
 import type { ReactElement, ReactNode } from 'react';
@@ -347,12 +345,10 @@ function SuggestionsStatus( {
 }
 
 export type ChapterSuggestionsProps = {
-	/** The video's VideoPress guid. */
-	guid: string;
+	/** The suggestions state and actions. */
+	suggestions: Suggestions;
 	/** The chapters session. */
 	session: ChaptersSession;
-	/** Dispatch into the history-wrapped chapters reducer. */
-	dispatch: ( action: HistoryAction< ChaptersSessionAction > ) => void;
 	/** Seek the preview player to a master-timeline ms. */
 	onSeek: ( ms: number ) => void;
 	/** True while a processing job or save locks editing. */
@@ -365,26 +361,22 @@ export type ChapterSuggestionsProps = {
  * The creator's chapter rows with the AI suggestions around them: above the rows, or as an
  * empty state below them while the seeded chapter is the only one.
  *
- * @param props          - Component props.
- * @param props.guid     - The video's VideoPress guid.
- * @param props.session  - The chapters session.
- * @param props.dispatch - Dispatch into the history-wrapped reducer.
- * @param props.onSeek   - Seek the preview player.
- * @param props.locked   - Whether a processing job or save locks editing.
- * @param props.children - The creator's own chapter rows.
+ * @param props             - Component props.
+ * @param props.suggestions - The suggestions state and actions.
+ * @param props.session     - The chapters session.
+ * @param props.onSeek      - Seek the preview player.
+ * @param props.locked      - Whether a processing job or save locks editing.
+ * @param props.children    - The creator's own chapter rows.
  * @return The rows and the suggestions.
  */
 export default function ChapterSuggestions( {
-	guid,
+	suggestions,
 	session,
-	dispatch,
 	onSeek,
 	locked,
 	children,
 }: ChapterSuggestionsProps ): ReactElement {
-	const suggestions = useChapterSuggestions( guid, session, dispatch );
-	const { enabled, response } = suggestions;
-	const offered = enabled ? suggestions.staged : [];
+	const { enabled, response, staged } = suggestions;
 	const [ rowsFocused, setRowsFocused ] = useState( false );
 	const rootRef = useRef< HTMLDivElement >( null );
 	const rowsRef = useRef< HTMLDivElement >( null );
@@ -406,7 +398,7 @@ export default function ChapterSuggestions( {
 		}
 	} );
 
-	const offer = offered.length > 0 ? offerText( offered.length ) : null;
+	const offer = staged.length > 0 ? offerText( staged.length ) : null;
 	const announcement =
 		offer ?? ( enabled && response ? statusMessage( suggestions, response ) : null );
 	useEffect( () => {
@@ -419,7 +411,7 @@ export default function ChapterSuggestions( {
 		session.chapters.length === 1 && session.chapters[ 0 ].title === defaultTitle( 1 );
 	// Hiding the rows drops a half-typed title, so never while the creator is in them.
 	const rowsReplaced =
-		untouched && ! rowsFocused && offered.some( suggestion => suggestion.renamesId );
+		untouched && ! rowsFocused && staged.some( suggestion => suggestion.renamesId );
 
 	const status =
 		enabled && response && ( response.status !== 'available' || suggestions.nothingNew ) ? (
@@ -443,7 +435,7 @@ export default function ChapterSuggestions( {
 				hadFocusRef.current = event.currentTarget.contains( event.relatedTarget );
 			} }
 		>
-			{ offered.length > 0 ? (
+			{ staged.length > 0 ? (
 				<SuggestionsOffer suggestions={ suggestions } onSeek={ onSeek } locked={ locked } />
 			) : null }
 			{ untouched ? null : status }
