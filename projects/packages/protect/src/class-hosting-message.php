@@ -10,7 +10,6 @@ namespace Automattic\Jetpack\Protect;
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
-use Automattic\Jetpack\Status\Host;
 use Jetpack_Options;
 use WP_REST_Server;
 
@@ -68,8 +67,8 @@ class Hosting_Message {
 	 * @return bool
 	 */
 	public static function is_available() {
+		// WordPress.com decides which hosts qualify.
 		$available = Feature_Flags::is_enabled( self::FLAG )
-			&& 'unknown' === ( new Host() )->get_known_host_guess()
 			&& ! class_exists( 'WooCommerce' )
 			&& current_user_can( 'install_plugins' )
 			&& current_user_can( 'activate_plugins' )
