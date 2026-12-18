@@ -110,6 +110,16 @@ function ChaptersPanel( {
 		[ onSeek, durationMs ]
 	);
 
+	const rows = (
+		<ChapterRows
+			session={ session }
+			dispatch={ dispatch }
+			onSeek={ seekClamped }
+			locked={ locked }
+			rowIssues={ rowIssues }
+		/>
+	);
+
 	return (
 		<div className="vp-chapters-panel" data-testid="chapters-panel">
 			<div className="vp-chapters-panel__header">
@@ -168,15 +178,12 @@ function ChaptersPanel( {
 							dispatch={ dispatch }
 							onSeek={ seekClamped }
 							locked={ locked }
-						/>
-					) : null }
-					<ChapterRows
-						session={ session }
-						dispatch={ dispatch }
-						onSeek={ seekClamped }
-						locked={ locked }
-						rowIssues={ rowIssues }
-					/>
+						>
+							{ rows }
+						</ChapterSuggestions>
+					) : (
+						rows
+					) }
 				</div>
 			) }
 		</div>

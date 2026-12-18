@@ -1,15 +1,20 @@
 /**
- * AI-suggested chapters, staged dashed beside the creator's own until accepted.
+ * AI-suggested chapters, staged beside the creator's own until accepted.
  */
 import { Button } from '@wordpress/components';
 import { _n, sprintf, __ } from '@wordpress/i18n';
 import { check, closeSmall } from '@wordpress/icons';
-import { Spinner, Stack, Text } from '@wordpress/ui';
-import { formatTimecode } from '../state/time-utils';
+import { EmptyState, Icon, Spinner, Stack, Text } from '@wordpress/ui';
+import { useEffect, useRef, useState } from 'react';
+import { formatDuration } from '../../../utils/video-chapters/description';
+import sparkles from '../../icons/sparkles';
+import { defaultTitle } from '../state/chapters-session';
 import { useChapterSuggestions } from '../suggestions/use-chapter-suggestions';
 import type { ChaptersSession, ChaptersSessionAction } from '../state/chapters-session';
 import type { HistoryAction } from '../state/history';
-import type { ReactElement } from 'react';
+import type { ChapterSuggestionsResponse } from '../suggestions/api';
+import type { ChapterSuggestions as Suggestions } from '../suggestions/use-chapter-suggestions';
+import type { ReactElement, ReactNode } from 'react';
 
 /**
  * Reasons asking again won't change, so no Try again button is offered.
@@ -52,13 +57,9 @@ function reasonMessage( reason: string | undefined ): string {
 	}
 }
 
-export type ChapterSuggestionsProps = {
-	/** The video's VideoPress guid. */
-	guid: string;
-	/** The chapters session. */
-	session: ChaptersSession;
-	/** Dispatch into the history-wrapped chapters reducer. */
-	dispatch: ( action: HistoryAction< ChaptersSessionAction > ) => void;
+type OfferProps = {
+	/** The suggestions state and actions. */
+	suggestions: Suggestions;
 	/** Seek the preview player to a master-timeline ms. */
 	onSeek: ( ms: number ) => void;
 	/** True while a processing job or save locks editing. */
@@ -66,101 +67,98 @@ export type ChapterSuggestionsProps = {
 };
 
 /**
- * The AI suggestions section.
+ * The suggestions on offer, to accept or dismiss together or one by one.
  *
- * @param props          - Component props.
- * @param props.guid     - The video's VideoPress guid.
- * @param props.session  - The chapters session.
- * @param props.dispatch - Dispatch into the history-wrapped reducer.
- * @param props.onSeek   - Seek the preview player.
- * @param props.locked   - Whether a processing job or save locks editing.
- * @return The section, or null when there is nothing to show.
+ * @param props             - Component props.
+ * @param props.suggestions - The suggestions state and actions.
+ * @param props.onSeek      - Seek the preview player.
+ * @param props.locked      - Whether a processing job or save locks editing.
+ * @return The section.
  */
-export default function ChapterSuggestions( {
-	guid,
-	session,
-	dispatch,
-	onSeek,
-	locked,
-}: ChapterSuggestionsProps ): ReactElement | null {
-	const suggestions = useChapterSuggestions( guid, session, dispatch );
-	const { response, staged } = suggestions;
-	if ( ! suggestions.enabled || ! response ) {
-		return null;
-	}
-
-	if ( response.status === 'available' ) {
-		if ( staged.length === 0 ) {
-			return null;
-		}
-		return (
-			<Stack
-				render={ <section /> }
-				direction="column"
-				gap="sm"
-				className="vp-chapters-suggestions"
-				aria-labelledby="vp-chapters-suggestions-title"
-				data-testid="chapters-suggestions"
-			>
-				<Stack align="center" justify="space-between" gap="sm" wrap="wrap">
-					<Text render={ <h3 /> } variant="heading-sm" id="vp-chapters-suggestions-title">
-						{ __( 'Suggested chapters', 'jetpack-videopress-pkg' ) }
+function SuggestionsOffer( { suggestions, onSeek, locked }: OfferProps ): ReactElement {
+	const { staged } = suggestions;
+	return (
+		<Stack
+			render={ <section /> }
+			direction="column"
+			gap="sm"
+			className="vp-chapters-suggestions"
+			aria-labelledby="vp-chapters-suggestions-title"
+			data-testid="chapters-suggestions"
+		>
+			<Stack direction="column" gap="sm" className="vp-chapters-suggestions__summary">
+				<Stack align="center" gap="xs">
+					<Icon icon={ sparkles } size={ 20 } />
+					<Text render={ <h3 /> } variant="heading-md" id="vp-chapters-suggestions-title">
+						{ sprintf(
+							/* translators: %d: number of suggested chapters. */
+							_n(
+								'%d chapter suggested',
+								'%d chapters suggested',
+								staged.length,
+								'jetpack-videopress-pkg'
+							),
+							staged.length
+						) }
 					</Text>
-					<Stack align="center" gap="xs">
-						<Button
-							variant="secondary"
-							size="small"
-							disabled={ locked }
-							accessibleWhenDisabled
-							onClick={ suggestions.acceptAll }
-						>
-							{ __( 'Accept all', 'jetpack-videopress-pkg' ) }
-						</Button>
-						<Button variant="tertiary" size="small" onClick={ suggestions.dismissAll }>
-							{ __( 'Dismiss', 'jetpack-videopress-pkg' ) }
-						</Button>
-					</Stack>
+				</Stack>
+				<Stack align="center" gap="xs">
+					<Button
+						variant="primary"
+						size="compact"
+						disabled={ locked }
+						accessibleWhenDisabled
+						onClick={ suggestions.acceptAll }
+					>
+						{ __( 'Accept all', 'jetpack-videopress-pkg' ) }
+					</Button>
+					<Button variant="tertiary" size="compact" onClick={ suggestions.dismissAll }>
+						{ __( 'Dismiss', 'jetpack-videopress-pkg' ) }
+					</Button>
 				</Stack>
 				<p className="vp-chapters__help">
-					{ sprintf(
-						/* translators: %d: number of suggested chapters. */
-						_n(
-							'%d chapter suggested from the video’s subtitles. Nothing changes until you accept it.',
-							'%d chapters suggested from the video’s subtitles. Nothing changes until you accept them.',
-							staged.length,
-							'jetpack-videopress-pkg'
-						),
-						staged.length
+					{ __(
+						'AI-generated titles could be inaccurate. Check them before saving.',
+						'jetpack-videopress-pkg'
 					) }
 				</p>
-				<Stack
-					render={ <ul /> }
-					direction="column"
-					gap="xs"
-					className="vp-chapters-suggestions__rows"
-				>
-					{ staged.map( suggestion => (
+			</Stack>
+			<Stack
+				render={ <ul /> }
+				direction="column"
+				gap="xs"
+				className="vp-chapters-suggestions__rows"
+			>
+				{ staged.map( suggestion => {
+					const time = formatDuration( suggestion.startMs / 1000 );
+					return (
 						<Stack
 							render={ <li /> }
 							key={ suggestion.key }
 							align="center"
-							gap="sm"
+							gap="xs"
 							className="vp-chapters-suggestions__row"
 							data-testid={ `chapters-suggestion-${ suggestion.key }` }
 						>
-							<Text className="vp-chapters-suggestions__row-title">{ suggestion.title }</Text>
-							<button
-								type="button"
-								className="vp-chapters__row-time"
-								aria-label={ sprintf(
-									/* translators: %s: chapter start timecode, e.g. "0:01:05.0". */
-									__( 'Go to %s', 'jetpack-videopress-pkg' ),
-									formatTimecode( suggestion.startMs )
-								) }
-								onClick={ () => onSeek( suggestion.startMs ) }
+							<Stack
+								direction="column"
+								align="flex-start"
+								className="vp-chapters-suggestions__row-text"
 							>
-								{ formatTimecode( suggestion.startMs ) }
-							</button>
+								<Text>{ suggestion.title }</Text>
+								<button
+									type="button"
+									className="vp-chapters__row-time"
+									aria-label={ sprintf(
+										/* translators: %s: chapter start time, e.g. "01:05". */
+										__( 'Go to %s', 'jetpack-videopress-pkg' ),
+										time
+									) }
+									onClick={ () => onSeek( suggestion.startMs ) }
+								>
+									{ time }
+								</button>
+							</Stack>
 							<Button
 								size="small"
 								icon={ check }
@@ -184,79 +182,227 @@ export default function ChapterSuggestions( {
 								onClick={ () => suggestions.dismissOne( suggestion.key ) }
 							/>
 						</Stack>
-					) ) }
-				</Stack>
+					);
+				} ) }
 			</Stack>
-		);
+		</Stack>
+	);
+}
+
+type StatusProps = {
+	/** The suggestions state and actions. */
+	suggestions: Suggestions;
+	/** The server's answer. */
+	response: ChapterSuggestionsResponse;
+	/** True while a processing job or save locks editing. */
+	locked: boolean;
+	/** True when there are no chapters yet, so there is room to explain the feature. */
+	prominent: boolean;
+};
+
+/**
+ * Where a suggestion stands while there is none to offer, and the button that asks for one.
+ *
+ * @param props             - Component props.
+ * @param props.suggestions - The suggestions state and actions.
+ * @param props.response    - The server's answer.
+ * @param props.locked      - Whether a processing job or save locks editing.
+ * @param props.prominent   - Whether to show it as the panel's empty state.
+ * @return The status.
+ */
+function SuggestionsStatus( {
+	suggestions,
+	response,
+	locked,
+	prominent,
+}: StatusProps ): ReactElement {
+	const { status, reason } = response;
+	const working = status === 'pending' && ! suggestions.timedOut;
+	// A job that died stays pending until asked again; WordPress.com re-queues stale ones.
+	const isRetry = status === 'pending' || status === 'not_available';
+	const canAsk = ! working && ! ( status === 'not_available' && FINAL_REASONS.has( reason ?? '' ) );
+
+	let message: string | null = null;
+	if ( working ) {
+		message = __( 'Suggesting chapters from the video’s subtitles…', 'jetpack-videopress-pkg' );
+	} else if ( status === 'pending' ) {
+		message = __( 'Suggesting chapters is taking longer than usual.', 'jetpack-videopress-pkg' );
+	} else if ( status === 'not_available' ) {
+		message = reasonMessage( reason );
 	}
 
-	if ( response.status === 'pending' ) {
+	const button = canAsk ? (
+		<Button
+			variant="secondary"
+			size={ prominent ? 'compact' : 'small' }
+			icon={ isRetry ? undefined : sparkles }
+			isBusy={ suggestions.requesting }
+			disabled={ locked || suggestions.requesting }
+			accessibleWhenDisabled
+			onClick={ suggestions.suggest }
+		>
+			{ isRetry
+				? __( 'Try again', 'jetpack-videopress-pkg' )
+				: __(
+						'Suggest chapters',
+						'jetpack-videopress-pkg',
+						// @ts-expect-error Dummy arg to avoid bad minification.
+						0
+					) }
+		</Button>
+	) : null;
+
+	const failure = suggestions.failed ? (
+		<p className="vp-chapters__validation-message" role="alert">
+			{ __(
+				'Chapters couldn’t be suggested right now. Try again in a moment.',
+				'jetpack-videopress-pkg'
+			) }
+		</p>
+	) : null;
+
+	if ( prominent ) {
 		return (
-			<Stack
-				align="center"
-				gap="sm"
-				className="vp-chapters-suggestions__status"
+			<EmptyState.Root
+				className="vp-chapters-suggestions__empty"
 				data-testid="chapters-suggestions"
 			>
-				{ suggestions.timedOut ? null : <Spinner /> }
-				<Text variant="body-sm">
-					{ suggestions.timedOut
-						? __( 'Suggesting chapters is taking longer than usual.', 'jetpack-videopress-pkg' )
-						: __( 'Suggesting chapters from the video’s subtitles…', 'jetpack-videopress-pkg' ) }
-				</Text>
-				{ /* A job that died stays pending until asked again; WordPress.com re-queues stale ones. */ }
-				{ suggestions.timedOut ? (
-					<Button
-						variant="secondary"
-						size="small"
-						isBusy={ suggestions.requesting }
-						disabled={ locked || suggestions.requesting }
-						accessibleWhenDisabled
-						onClick={ suggestions.suggest }
-					>
-						{ __( 'Try again', 'jetpack-videopress-pkg' ) }
-					</Button>
+				{ working ? (
+					<EmptyState.Visual>
+						<Spinner />
+					</EmptyState.Visual>
+				) : (
+					<EmptyState.Icon icon={ sparkles } />
+				) }
+				{ message === null ? (
+					<EmptyState.Title render={ <h3 /> }>
+						{ __( 'Add chapters automatically', 'jetpack-videopress-pkg' ) }
+					</EmptyState.Title>
 				) : null }
-			</Stack>
+				<EmptyState.Description>
+					{ message ??
+						__( 'Drafts chapters from the video’s subtitles.', 'jetpack-videopress-pkg' ) }
+				</EmptyState.Description>
+				{ button ? <EmptyState.Actions>{ button }</EmptyState.Actions> : null }
+				{ failure }
+			</EmptyState.Root>
 		);
 	}
-
-	const canAsk =
-		response.status !== 'not_available' || ! FINAL_REASONS.has( response.reason ?? '' );
 
 	return (
 		<Stack
 			direction="column"
 			align="flex-start"
 			gap="sm"
-			className="vp-chapters-suggestions__status"
+			className="vp-chapters-suggestions"
 			data-testid="chapters-suggestions"
 		>
-			{ response.status === 'not_available' ? (
-				<p className="vp-chapters__help">{ reasonMessage( response.reason ) }</p>
+			{ message ? (
+				<Stack align="center" gap="sm">
+					{ working ? <Spinner /> : null }
+					<p className="vp-chapters__help">{ message }</p>
+				</Stack>
 			) : null }
-			{ canAsk ? (
-				<Button
-					variant="secondary"
-					size="small"
-					isBusy={ suggestions.requesting }
-					disabled={ locked || suggestions.requesting }
-					accessibleWhenDisabled
-					onClick={ suggestions.suggest }
-				>
-					{ response.status === 'not_available'
-						? __( 'Try again', 'jetpack-videopress-pkg' )
-						: __( 'Suggest chapters', 'jetpack-videopress-pkg' ) }
-				</Button>
-			) : null }
-			{ suggestions.failed ? (
-				<p className="vp-chapters__validation-message" role="alert">
-					{ __(
-						'Chapters couldn’t be suggested right now. Try again in a moment.',
-						'jetpack-videopress-pkg'
-					) }
-				</p>
-			) : null }
+			{ button }
+			{ failure }
 		</Stack>
+	);
+}
+
+export type ChapterSuggestionsProps = {
+	/** The video's VideoPress guid. */
+	guid: string;
+	/** The chapters session. */
+	session: ChaptersSession;
+	/** Dispatch into the history-wrapped chapters reducer. */
+	dispatch: ( action: HistoryAction< ChaptersSessionAction > ) => void;
+	/** Seek the preview player to a master-timeline ms. */
+	onSeek: ( ms: number ) => void;
+	/** True while a processing job or save locks editing. */
+	locked: boolean;
+	/** The creator's own chapter rows. */
+	children: ReactNode;
+};
+
+/**
+ * The creator's chapter rows with the AI suggestions around them: above the rows, or as an
+ * empty state below them while the seeded chapter is the only one.
+ *
+ * @param props          - Component props.
+ * @param props.guid     - The video's VideoPress guid.
+ * @param props.session  - The chapters session.
+ * @param props.dispatch - Dispatch into the history-wrapped reducer.
+ * @param props.onSeek   - Seek the preview player.
+ * @param props.locked   - Whether a processing job or save locks editing.
+ * @param props.children - The creator's own chapter rows.
+ * @return The rows and the suggestions.
+ */
+export default function ChapterSuggestions( {
+	guid,
+	session,
+	dispatch,
+	onSeek,
+	locked,
+	children,
+}: ChapterSuggestionsProps ): ReactElement {
+	const suggestions = useChapterSuggestions( guid, session, dispatch );
+	const { enabled, response } = suggestions;
+	const offered = enabled ? suggestions.staged : [];
+	const [ rowsFocused, setRowsFocused ] = useState( false );
+	const rootRef = useRef< HTMLDivElement >( null );
+	const hadFocusRef = useRef( false );
+
+	// Asking or dismissing removes the focused button, and from <body> the modal can't hear Escape.
+	useEffect( () => {
+		const root = rootRef.current;
+		if (
+			root &&
+			hadFocusRef.current &&
+			root.ownerDocument.activeElement === root.ownerDocument.body
+		) {
+			root.focus( { preventScroll: true } );
+		}
+	} );
+
+	const untouched =
+		session.chapters.length === 1 && session.chapters[ 0 ].title === defaultTitle( 1 );
+	// Hiding the rows drops a half-typed title, so never while the creator is in them.
+	const rowsReplaced =
+		untouched && ! rowsFocused && offered.some( suggestion => suggestion.renamesId );
+
+	const status =
+		enabled && response && response.status !== 'available' ? (
+			<SuggestionsStatus
+				suggestions={ suggestions }
+				response={ response }
+				locked={ locked }
+				prominent={ untouched }
+			/>
+		) : null;
+
+	return (
+		<div
+			ref={ rootRef }
+			className="vp-chapters-suggestions-root"
+			tabIndex={ -1 }
+			onFocus={ () => {
+				hadFocusRef.current = true;
+			} }
+			onBlur={ event => {
+				hadFocusRef.current = event.currentTarget.contains( event.relatedTarget );
+			} }
+		>
+			{ offered.length > 0 ? (
+				<SuggestionsOffer suggestions={ suggestions } onSeek={ onSeek } locked={ locked } />
+			) : null }
+			{ untouched ? null : status }
+			<div
+				onFocus={ () => setRowsFocused( true ) }
+				onBlur={ event => setRowsFocused( event.currentTarget.contains( event.relatedTarget ) ) }
+			>
+				{ rowsReplaced ? null : children }
+			</div>
+			{ untouched ? status : null }
+		</div>
 	);
 }

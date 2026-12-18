@@ -91,14 +91,17 @@ export const BesideExistingChapters: Story = {
 	},
 };
 
+const ASKABLE: Answers = {
+	GET: { enabled: true, status: 'none' },
+	POST: { enabled: true, status: 'pending' },
+};
+
 export const NotYetSuggested: Story = {
-	args: {
-		description: '',
-		route: {
-			GET: { enabled: true, status: 'none' },
-			POST: { enabled: true, status: 'pending' },
-		},
-	},
+	args: { description: '', route: ASKABLE },
+};
+
+export const NotYetSuggestedBesideExistingChapters: Story = {
+	args: { description: '00:00 Welcome\n03:00 My own chapter', route: ASKABLE },
 };
 
 export const TooShort: Story = {

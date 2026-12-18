@@ -322,13 +322,16 @@ input[type="text"].vp-chapters__row-title {
 	overflow-y: var(--vp-chapters-panel-list-overflow, auto);
 }
 
-// AI chapter suggestions, staged above the rows: dashed where the creator's
-// own chapters are solid, so nothing reads as committed until accepted.
+// AI chapter suggestions: a dashed edge where the creator's own rows have a
+// solid one, so nothing reads as committed until accepted.
 .vp-chapters-suggestions {
 	margin-block-end: var(--wpds-dimension-gap-lg);
-	padding: var(--wpds-dimension-padding-sm);
-	border: var(--wpds-border-width-xs) dashed var(--wpds-color-stroke-interactive-brand);
-	border-radius: var(--wpds-border-radius-sm);
+}
+
+.vp-chapters-suggestions__summary {
+	padding: var(--wpds-dimension-padding-md);
+	border: var(--wpds-border-width-xs) solid var(--wpds-color-stroke-surface-neutral);
+	border-radius: var(--wpds-border-radius-lg);
 }
 
 .vp-chapters-suggestions__rows {
@@ -341,17 +344,28 @@ input[type="text"].vp-chapters__row-title {
 	margin: 0;
 	padding-block: var(--wpds-dimension-padding-xs);
 	padding-inline: var(--wpds-dimension-padding-sm);
-	border: var(--wpds-border-width-xs) dashed var(--wpds-color-stroke-surface-neutral);
-	border-radius: var(--wpds-border-radius-sm);
+	border-inline-start: 3px dashed var(--wpds-color-stroke-surface-neutral-strong);
+	background: var(--wpds-color-background-surface-neutral-weak);
 }
 
 // Wraps instead of truncating: the creator reads a title to decide on it.
-.vp-chapters-suggestions__row-title {
+.vp-chapters-suggestions__row-text {
 	flex: 1;
 	min-inline-size: 0;
 	overflow-wrap: anywhere;
+
+	// Lines the time up with the title above it.
+	.vp-chapters__row-time {
+		margin-inline-start: -4px;
+	}
 }
 
-.vp-chapters-suggestions__status {
-	margin-block-end: var(--wpds-dimension-gap-lg);
+// Focused only by script: a ring here would point at nothing to press.
+.vp-chapters-suggestions-root:focus {
+	outline: none;
+}
+
+.vp-chapters-suggestions__empty {
+	margin-inline: auto;
+	padding-block: var(--wpds-dimension-padding-3xl);
 }
