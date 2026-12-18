@@ -752,7 +752,8 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 	 * @return ?string
 	 */
 	private function token_from_cookie() {
-		if ( isset( $_COOKIE[ self::JWT_AUTH_TOKEN_COOKIE_NAME ] ) ) {
+		// A cookie sent in array form (name[a]=b) arrives as an array; JWT::decode() needs a string.
+		if ( isset( $_COOKIE[ self::JWT_AUTH_TOKEN_COOKIE_NAME ] ) && is_string( $_COOKIE[ self::JWT_AUTH_TOKEN_COOKIE_NAME ] ) ) {
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			return $_COOKIE[ self::JWT_AUTH_TOKEN_COOKIE_NAME ];
 		}
