@@ -31,7 +31,9 @@ final class Likes_Options {
 	}
 
 	/**
-	 * Whether Likes are on for every post, read without `likes_enabled_sitewide()`'s write of a missing option.
+	 * Whether Likes are on for every post, without ever writing: `likes_enabled_sitewide()` adds a missing `disabled_likes`.
+	 *
+	 * Use it where the read may run switched to another blog, such as WordPress.com building a Reader feed.
 	 *
 	 * @since $$next-version$$
 	 */
