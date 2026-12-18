@@ -60,7 +60,7 @@ class Jetpack_Memberships_Paywall_Rules {
 		add_action(
 			'clean_taxonomy_cache',
 			static function ( $taxonomy ) {
-				if ( 'category' === $taxonomy && self::has_rules( 'categories' ) ) {
+				if ( 'category' === $taxonomy && self::rules_may_apply( 'categories' ) ) {
 					self::flush();
 					self::purge();
 				}
@@ -76,8 +76,7 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
-	 * A delayed cache fill can restore old rules or mark them missing after a save.
-	 * Read the row for both resolution and update_option()'s comparison, except on WordPress.com Simple.
+	 * Bypass the persistent cache because a late read can restore old rules or mark them missing.
 	 *
 	 * @param mixed  $pre     Previously filtered option value.
 	 * @param string $option  Option name.
@@ -100,12 +99,11 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
-	 * Discard cached rules after a successful option write.
+	 * Discard cached rules because concurrent writes can update the cache out of order.
 	 *
 	 * @param bool $changed Whether either list contained rules.
 	 */
 	private static function rules_changed( $changed ) {
-		// A slower writer can populate the option cache after a later database write.
 		wp_cache_delete( self::OPTION, 'options' );
 		self::flush();
 		if ( $changed && self::is_enabled() ) {
@@ -114,7 +112,7 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
-	 * Handle changes to the override and its saved audience and tier.
+	 * Watch the manual override, audience and tier.
 	 *
 	 * @param int|int[] $meta_id Meta ID or deleted IDs.
 	 * @param int       $post_id Post ID, or zero for a bulk delete.
@@ -134,29 +132,25 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
-	 * Check the stored lists without expanding descendants or loading plans.
+	 * Assume rules may apply if the lookup fails.
 	 *
 	 * @param string|null $key Rule list name, or null for any rule.
 	 * @return bool
 	 */
-	private static function has_rules( $key = null ) {
+	private static function rules_may_apply( $key = null ) {
 		if ( ! self::is_enabled() ) {
 			return false;
 		}
+
 		$rules = self::get();
-		if ( ! is_array( $rules ) ) {
-			return true; // Purge if we cannot rule out a change in access.
-		}
-		foreach ( $rules as $rule ) {
-			if ( null === $key || ! empty( $rule[ $key ]['terms'] ) ) {
-				return true;
-			}
-		}
-		return false;
+		return is_wp_error( $rules ) || array_any(
+			$rules,
+			static fn( $rule ) => null === $key || ! empty( $rule[ $key ]['terms'] )
+		);
 	}
 
 	/**
-	 * Clear local decisions immediately, including for unpublished posts.
+	 * Refresh local access even for drafts, but purge only published posts or bulk changes.
 	 *
 	 * @param int         $post_id  Post ID or zero for all posts.
 	 * @param string|null $taxonomy Sync can omit the taxonomy on removal.
@@ -176,9 +170,10 @@ class Jetpack_Memberships_Paywall_Rules {
 
 		// Another request may have changed the rules since this post was resolved.
 		unset( self::$prepared[ get_current_blog_id() ] );
-		if ( ! self::has_rules( $key ) ) {
+		if ( ! self::rules_may_apply( $key ) ) {
 			return;
 		}
+
 		// A later term can fail before wp_set_object_terms() clears these caches.
 		if ( $added ) {
 			wp_cache_delete( $post_id, $taxonomy . '_relationships' );
@@ -192,7 +187,7 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
-	 * Notify caches that store reader-facing copies.
+	 * Purge the domain because archives and feeds can also contain the post.
 	 *
 	 * @param int $post_id Post ID or zero for all posts.
 	 */
@@ -206,7 +201,6 @@ class Jetpack_Memberships_Paywall_Rules {
 		 */
 		do_action( 'jetpack_paywall_access_changed', get_current_blog_id(), (int) $post_id );
 
-		// Archives and feeds can also contain the post. The host combines purges at shutdown.
 		do_action( 'edge_cache_purge_domain' );
 	}
 
@@ -264,7 +258,7 @@ class Jetpack_Memberships_Paywall_Rules {
 	 * The strictest rule covering a post.
 	 *
 	 * @param int $post_id Post ID.
-	 * @return array|null The rule, or null when none covers the post. Unreadable rules and incompatible currencies restrict access to editors.
+	 * @return array|null A rule or null. Unreadable rules and currency conflicts set `conflict` for editor-only access.
 	 */
 	public static function match( $post_id ) {
 		if ( 'post' !== get_post_type( $post_id ) ) {
@@ -528,7 +522,6 @@ class Jetpack_Memberships_Paywall_Rules {
 
 		$rules = self::get();
 		if ( ! is_array( $rules ) ) {
-			// Avoid repeating a failed connection on every post or caching a temporary paywall.
 			if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 				define( 'DONOTCACHEPAGE', true );
 			}
