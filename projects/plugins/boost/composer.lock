@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8722844c25128150eb019e2a9be0c983",
+    "content-hash": "76f3106ed393de6c44acab8716da091d",
     "packages": [
         {
             "name": "automattic/jetpack-a8c-mc-stats",
@@ -1055,16 +1055,16 @@
         },
         {
             "name": "automattic/jetpack-logo",
-            "version": "v4.0.2",
+            "version": "v4.0.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/jetpack-logo.git",
-                "reference": "d4db45b9a3074247ac8be84277aec7728cf32f56"
+                "reference": "45e8610e5f8fc8d3f05b4f1af12fb59d541e38b0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/jetpack-logo/zipball/d4db45b9a3074247ac8be84277aec7728cf32f56",
-                "reference": "d4db45b9a3074247ac8be84277aec7728cf32f56",
+                "url": "https://api.github.com/repos/Automattic/jetpack-logo/zipball/45e8610e5f8fc8d3f05b4f1af12fb59d541e38b0",
+                "reference": "45e8610e5f8fc8d3f05b4f1af12fb59d541e38b0",
                 "shasum": ""
             },
             "require": {
@@ -1098,10 +1098,10 @@
             ],
             "description": "A logo for Jetpack",
             "support": {
-                "source": "https://github.com/Automattic/jetpack-logo/tree/v4.0.2"
+                "source": "https://github.com/Automattic/jetpack-logo/tree/v4.0.3"
             },
-            "time": "2026-10-20T16:02:07+00:00",
-            "published-time": "2026-10-20T16:02:22+00:00"
+            "time": "2026-12-17T19:44:36+00:00",
+            "published-time": "2026-12-17T19:44:55+00:00"
         },
         {
             "name": "automattic/jetpack-menu-badges",
