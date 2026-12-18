@@ -669,6 +669,30 @@ async function copyDirectory( src, dest ) {
 }
 
 /**
+ * Replace the autorelease workflow's trunk push trigger with a cron schedule.
+ *
+ * @param {string} file - Path to the copied autorelease workflow.
+ * @param {string} cron - Cron expression.
+ */
+async function scheduleRollingRelease( file, cron ) {
+	if ( ! /^\S+( \S+){4}$/.test( cron ) ) {
+		throw new Error( `Invalid cron expression for .extra.autorelease.rolling-release: ${ cron }` );
+	}
+	const contents = await fs.readFile( file, 'utf8' );
+	const trunkPush = "    branches:\n      - 'trunk'\n";
+	const dispatch = '  workflow_dispatch:\n';
+	if ( ! contents.includes( trunkPush ) || ! contents.includes( dispatch ) ) {
+		throw new Error( `Unexpected format in ${ file }; cannot add rolling release schedule.` );
+	}
+	await fs.writeFile(
+		file,
+		contents
+			.replace( trunkPush, '' )
+			.replace( dispatch, `  schedule:\n    - cron: ${ JSON.stringify( cron ) }\n${ dispatch }` )
+	);
+}
+
+/**
  * Write a file atomically.
  *
  * Writes to a temporary file then renames, on the assumption that the latter is an atomic operation.
@@ -992,6 +1016,13 @@ async function buildProject( t ) {
 	// Copy autorelease, wp-svn-autopublish, and/or npmjs-autopublisher if enabled.
 	if ( composerJson.extra?.autorelease ) {
 		await copyDirectory( '.github/files/gh-autorelease', npath.join( buildDir, '.github' ) );
+		const cron = composerJson.extra.autorelease[ 'rolling-release' ];
+		if ( typeof cron === 'string' ) {
+			await scheduleRollingRelease(
+				npath.join( buildDir, '.github/workflows/autorelease.yml' ),
+				cron
+			);
+		}
 	}
 	if ( composerJson.extra?.[ 'wp-svn-autopublish' ] ) {
 		await copyDirectory( '.github/files/gh-wp-svn-autopublish', npath.join( buildDir, '.github' ) );
