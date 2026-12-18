@@ -15,6 +15,14 @@
 			"refusal": "connection"
 		}
 	},
+	"unsupported_provider": {
+		"code": "unsupported_provider",
+		"message": "This report cannot be served by the local provider.",
+		"data": {
+			"status": 422,
+			"refusal": "source"
+		}
+	},
 	"jetpack_stats_requires_plan": {
 		"code": "jetpack_stats_requires_plan",
 		"message": "This store's plan covers the last 30 days of this report, from 2026-11-17.",

@@ -15,7 +15,10 @@ use Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Revenue_Stats_Hand
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Default_Reports;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Local_Report_Provider;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Provider_Setting;
+use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Capability;
+use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Definition;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Executor;
+use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Handler;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Registry;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -351,6 +354,60 @@ class Local_Report_Test extends BaseTestCase {
 			'an older WooCommerce'                 => array( 'an older WooCommerce', 503, 'local_unavailable', 'source' ),
 			'a reader without the WooCommerce cap' => array( 'a reader without the WooCommerce cap', 403, 'woocommerce_rest_cannot_view', null ),
 		);
+	}
+
+	/**
+	 * The story mocks read what the store serves from this file, so a change here reaches them.
+	 */
+	public function test_serves_the_reports_the_story_mocks_serve_locally() {
+		$reports  = wp_json_file_decode( dirname( __DIR__ ) . '/fixtures/local-reports.json', array( 'associative' => true ) );
+		$registry = new class() extends Report_Registry {
+			/**
+			 * What each local handler declares, by report id.
+			 *
+			 * @var array<string, array|null>
+			 */
+			public $local = array();
+
+			/**
+			 * The route of each report, by report id.
+			 *
+			 * @var array<string, string>
+			 */
+			public $routes = array();
+
+			/**
+			 * Notes the handlers of the `local` provider.
+			 *
+			 * @param string         $report_id Report id.
+			 * @param string         $provider  Provider name.
+			 * @param Report_Handler $handler   The handler.
+			 */
+			public function register_handler( $report_id, $provider, Report_Handler $handler ) {
+				if ( 'local' === $provider ) {
+					// @phan-suppress-next-line PhanAccessMethodInternal -- The test checks the handler's own declaration.
+					$this->local[ $report_id ] = $handler instanceof Report_Capability ? $handler->get_capability() : null;
+				}
+			}
+
+			/**
+			 * Notes the route of a report.
+			 *
+			 * @param Report_Definition $definition The report.
+			 */
+			public function register_report( Report_Definition $definition ) {
+				$this->routes[ $definition->id ] = $definition->routes[0];
+			}
+		};
+		Default_Reports::register( $registry );
+
+		$served = array();
+		foreach ( $registry->local as $report_id => $capability ) {
+			$served[ $registry->routes[ $report_id ] ] = $capability;
+		}
+		ksort( $served );
+
+		$this->assertSame( $served, $reports );
 	}
 
 	public function test_a_request_without_provider_still_goes_to_wordpress_com() {
