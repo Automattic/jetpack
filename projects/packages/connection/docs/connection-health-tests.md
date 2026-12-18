@@ -34,7 +34,7 @@ Extends `Connection_Health_Test_Base` with all the connection-specific tests. It
 | `test__master_user_exists_on_site` | Connection owner exists locally |
 | `test__master_user_can_manage_options` | Connection owner is an administrator |
 | `test__identity_crisis` | No URL mismatch with WordPress.com |
-| `test__connection_token_health` | Connection tokens are valid. Skipped when the check could not run, since that proves nothing about the tokens |
+| `test__connection_token_health` | Connection tokens are valid. Skipped when the site is not registered, or when the check could not run, since that proves nothing about the tokens |
 | `test__wpcom_connection_test` | WordPress.com can reach the site. Also keeps the `xmlrpc_request_blocked` and `wpcom_ssl_verification_failed` connection errors in sync: a result carrying one of those codes reports the matching error, a passing result clears both. Reports `outbound_wpcom_ssl_verification_failed` when the site cannot verify WordPress.com's certificate, and clears it on any reply. Offers Reconnect only when it could fix the failure: never for a request that did not reach WordPress.com (see [error handling](error-handling.md)) |
 | `test__server_port_value` | Server port is standard |
 | `test__xml_parser_available` | PHP XML extension is available |

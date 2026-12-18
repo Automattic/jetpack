@@ -580,6 +580,7 @@ class Connection_Health_Tests_Test extends TestCase {
 	 * Test connection_token_health passes via blog token validation.
 	 */
 	public function test_connection_token_health_passes_with_valid_blog_token() {
+		\Jetpack_Options::update_option( 'id', 1234 );
 		$mock = $this->create_mock_with_helpers(
 			array(
 				'check_blog_token_health' => Connection_Health_Test_Base::passing_test( array( 'name' => 'test__connection_token_health' ) ),
@@ -594,6 +595,7 @@ class Connection_Health_Tests_Test extends TestCase {
 	 * Test connection_token_health fails when blog token validation fails.
 	 */
 	public function test_connection_token_health_fails_with_invalid_blog_token() {
+		\Jetpack_Options::update_option( 'id', 1234 );
 		$mock = $this->create_mock_with_helpers(
 			array(
 				'check_blog_token_health' => Connection_Health_Test_Base::connection_failing_test( 'test__connection_token_health', 'Invalid token' ),
@@ -613,6 +615,16 @@ class Connection_Health_Tests_Test extends TestCase {
 		$result = $this->tests->run_test( 'test__connection_token_health' );
 
 		$this->assertSame( 'skipped', $result['pass'] );
+	}
+
+	/**
+	 * Test connection_token_health is skipped, not failed with a reconnect, on a site that was never registered.
+	 */
+	public function test_connection_token_health_skipped_when_site_not_registered() {
+		$result = $this->tests->run_test( 'test__connection_token_health' );
+
+		$this->assertSame( 'skipped', $result['pass'] );
+		$this->assertSame( 'Your site is not connected to WordPress.com.', $result['short_description'] );
 	}
 
 	// -------------------------------------------------------------------------

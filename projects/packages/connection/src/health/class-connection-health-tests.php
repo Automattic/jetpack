@@ -288,7 +288,18 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	 * @return array
 	 */
 	protected function test__connection_token_health() {
-		$name    = 'test__connection_token_health';
+		$name = 'test__connection_token_health';
+
+		// Not helper_is_connected(): a registered site with a missing blog token must still fail with Reconnect.
+		if ( ! Jetpack_Options::get_option( 'id' ) ) {
+			return self::skipped_test(
+				array(
+					'name'              => $name,
+					'short_description' => __( 'Your site is not connected to WordPress.com.', 'jetpack-connection' ),
+				)
+			);
+		}
+
 		$m       = new Manager();
 		$user_id = get_current_user_id();
 
@@ -315,8 +326,8 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	/**
 	 * Tests blog token against WP.com's check-token-health endpoint.
 	 *
-	 * Skips on any WP_Error. Besides a failed request, the only one is `malformed_token` (a corrupted blog token),
-	 * an edge case not worth offering Reconnect for.
+	 * Only an answer from WordPress.com says anything about the token, so any WP_Error skips the test.
+	 * The WordPress.com connection test reports why a request failed.
 	 *
 	 * @return array
 	 */
