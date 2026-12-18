@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-Subscribe block: Keep email placeholder and logged-in email text readable on dark pages, white-text sections, and email fields with a custom background color.
+Subscribe block: Keep email placeholder and logged-in email text readable on dark pages, white-text sections, and email fields with a palette background color.
