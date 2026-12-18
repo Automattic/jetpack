@@ -33,6 +33,7 @@ import useProduct from '../../data/products/use-product';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import useAdminShellScreenReturn from '../../hooks/use-admin-shell-screen-return';
 import useAnalytics from '../../hooks/use-analytics';
+import { useMyJetpackConnectionTracking } from '../../hooks/use-connection-error-tracking';
 import { useGoBack } from '../../hooks/use-go-back';
 import { useInterstitialsState } from '../../hooks/use-interstitials-state';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
@@ -41,7 +42,10 @@ import { productsFrom } from '../../utils/connect-url';
 import { getMyJetpackRouteUrl } from '../../utils/route-href';
 import CantInstallPluginNotice, { isPluginInstallBlocked } from '../cant-install-plugin-notice';
 import GoBackLink from '../go-back-link';
-import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
+import {
+	getFeatureCheckoutReturnUrl,
+	getPricingCheckoutBackUrl,
+} from '../my-jetpack-tab-panel/utils';
 import ProductDetailCard from '../product-detail-card';
 import ProductDetailCardSkeleton from '../product-detail-card/skeleton';
 import { getProductConfigs } from './config';
@@ -71,10 +75,13 @@ export default function PricingInterstitial( { slug } ) {
 	const { onClickGoBack, backTo } = useGoBack( { slug, fallback: MyJetpackRoutes.Features } );
 	const { activate, isPending: isActivating } = useActivatePlugins( slug );
 	const myJetpackCheckoutUri = getFeatureCheckoutReturnUrl() || getMyJetpackUrl();
+	const tracking = useMyJetpackConnectionTracking( recordEvent );
 	const { siteIsRegistering, handleRegisterSite } = useMyJetpackConnection( {
 		skipUserConnection: true,
 		redirectUri: detail?.postActivationUrl || null,
 		from: productsFrom( slug ),
+		...tracking,
+		trackingPlacement: 'product_interstitial',
 	} );
 	const navigateToMyJetpackOverviewPage = useMyJetpackNavigate( MyJetpackRoutes.Home );
 
@@ -85,6 +92,8 @@ export default function PricingInterstitial( { slug } ) {
 	const { admin_url: adminUrl, suffix: siteSuffix } = getScriptData().site;
 	const paidCheckoutRedirectUrl = detail?.postActivationUrl || myJetpackCheckoutUri;
 	const bundleCheckoutRedirectUrl = bundleDetail?.postActivationUrl || myJetpackCheckoutUri;
+	// Only Boost names this page for checkout's Back; for other products checkout picks the page.
+	const checkoutBackUrl = slug === 'boost' ? getPricingCheckoutBackUrl() : undefined;
 
 	const { run: paidCheckoutRun } = useProductCheckoutWorkflow( {
 		productSlug:
@@ -96,6 +105,7 @@ export default function PricingInterstitial( { slug } ) {
 		connectAfterCheckout: true,
 		from: 'my-jetpack',
 		useBlogIdSuffix: true,
+		checkoutBackUrl,
 	} );
 
 	const { run: bundleCheckoutRun } = useProductCheckoutWorkflow( {
@@ -106,6 +116,7 @@ export default function PricingInterstitial( { slug } ) {
 		connectAfterCheckout: true,
 		from: 'my-jetpack',
 		useBlogIdSuffix: true,
+		checkoutBackUrl,
 	} );
 
 	const { run: freeCheckoutRun } = useProductCheckoutWorkflow( {
@@ -116,6 +127,7 @@ export default function PricingInterstitial( { slug } ) {
 		connectAfterCheckout: true,
 		from: 'my-jetpack',
 		useBlogIdSuffix: true,
+		checkoutBackUrl,
 	} );
 
 	const { run: runSearchFreeActivation, isPending: isActivatingSearchFree } =
@@ -437,6 +449,7 @@ export default function PricingInterstitial( { slug } ) {
 			isFetching={ buttonsDisabled }
 			asPricingHeader={ compareBundle }
 			hideTOS={ compareBundle }
+			checkoutBackUrl={ checkoutBackUrl }
 		/>
 	);
 	const getTierLabel = ( name, tier ) => {

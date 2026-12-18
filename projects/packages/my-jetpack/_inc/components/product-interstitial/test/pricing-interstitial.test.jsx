@@ -55,7 +55,8 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 	getScriptData: () => ( {
 		site: { admin_url: 'https://example.org/wp-admin/', suffix: 'example.org' },
 	} ),
-	getMyJetpackUrl: () => 'https://example.org/wp-admin/admin.php?page=my-jetpack',
+	getMyJetpackUrl: ( section = '' ) =>
+		`https://example.org/wp-admin/admin.php?page=my-jetpack${ section }`,
 } ) );
 
 jest.mock( '../config', () => ( {
@@ -64,6 +65,17 @@ jest.mock( '../config', () => ( {
 			.requireActual( '@automattic/jetpack-components/bundle-pricing-table' )
 			.getSocialConfig(),
 		backup: jest.requireActual( '../products/backup' ).getBackupConfig(),
+		boost: {
+			title: 'Boost',
+			logo: null,
+			bundle: mockBundleSlug,
+			features: [],
+			tiers: {
+				free: { name: 'Free', cta: 'Start for free' },
+				paid: { name: 'Boost', cta: 'Get Boost' },
+				bundle: { name: mockBundleSlug, cta: `Get ${ mockBundleSlug }` },
+			},
+		},
 		search: {
 			title: 'Search',
 			logo: null,
@@ -85,6 +97,12 @@ jest.mock( '@automattic/jetpack-components', () => ( {
 	...jest.requireActual( '@automattic/jetpack-components/pricing-table' ),
 	PricingTable: jest.requireActual( '@automattic/jetpack-components/pricing-table' ).default,
 	ProductPrice: jest.requireActual( '@automattic/jetpack-components/product-price' ).default,
+	CheckmarkIcon: () => null,
+	getIconBySlug: () => null,
+	getRedirectUrl: () => 'https://jetpack.com/redirect/',
+	Text: ( { component: Component, children, ...props } ) =>
+		Component ? <Component { ...props }>{ children }</Component> : <span>{ children }</span>,
+	TermsOfService: () => null,
 } ) );
 
 jest.mock( '@automattic/jetpack-components/bundle-pricing-table', () => {
@@ -117,9 +135,15 @@ jest.mock( '@wordpress/ui', () => ( {
 
 jest.mock( '../product-interstitial', () => () => <div data-testid="legacy-interstitial" /> );
 jest.mock( '../../go-back-link', () => () => <div /> );
-jest.mock( '../../product-detail-card', () => ( { slug } ) => (
-	<div data-testid="bundle-offer">{ slug }</div>
-) );
+// Tests that click the card's own checkout set this to render the real card instead of the stand-in.
+let mockRealDetailCard = false;
+jest.mock( '../../product-detail-card', () => props => {
+	if ( mockRealDetailCard ) {
+		const RealCard = jest.requireActual( '../../product-detail-card' ).default;
+		return <RealCard { ...props } />;
+	}
+	return <div data-testid="bundle-offer">{ props.slug }</div>;
+} );
 
 const POST_ACTIVATION_URL = 'https://example.org/wp-admin/admin.php?page=jetpack-search';
 
@@ -152,6 +176,7 @@ let searchFreeIsPending;
 beforeEach( () => {
 	mockIsDesktop = false;
 	mockBundleSlug = 'complete';
+	mockRealDetailCard = false;
 	jest.clearAllMocks();
 	searchFreeIsPending = false;
 
@@ -411,5 +436,83 @@ it.each( [
 		);
 		expect( installCtas.map( button => button.disabled ) ).toEqual( [ blocked, blocked ] );
 		expect( screen.getByRole( 'button', { name: 'Get complete' } ) ).toBeEnabled();
+	}
+);
+
+it.each( [
+	[
+		'boost',
+		'https://example.org/wp-admin/admin.php?page=my-jetpack#/add-boost?return_feature=boost',
+	],
+	[ 'search', undefined ],
+] )( 'gives checkout a Back URL only for Boost (%s)', ( slug, backUrl ) => {
+	const route = `/add-${ slug }?return_feature=${ slug }&connect_intent=1`;
+	window.history.replaceState(
+		null,
+		'',
+		`/wp-admin/admin.php?${ new URLSearchParams( { page: 'my-jetpack', p: route } ) }`
+	);
+
+	try {
+		render( <PricingInterstitial slug={ slug } /> );
+	} finally {
+		window.history.replaceState( null, '', '/' );
+	}
+
+	const options = useProductCheckoutWorkflow.mock.calls.map( ( [ props ] ) => props );
+	expect( options ).not.toHaveLength( 0 );
+	options.forEach( props => expect( props.checkoutBackUrl ).toBe( backUrl ) );
+} );
+
+it.each( [
+	[ 'boost', 'https://example.org/wp-admin/admin.php?page=my-jetpack#/add-boost' ],
+	[ 'search', undefined ],
+] )(
+	'gives the bundle offer card\u2019s checkout a Back URL only for Boost (%s)',
+	async ( slug, backUrl ) => {
+		mockRealDetailCard = true;
+		const pro = {
+			slug: 'pro',
+			title: 'Jetpack Pro',
+			isBundle: true,
+			features: [],
+			disclaimers: [],
+			supportedProducts: [],
+			hasPaidPlanForProduct: false,
+			pricingForUi: {
+				catalogAvailable: true,
+				available: true,
+				wpcomProductSlug: 'jetpack_pro',
+				currencyCode: 'USD',
+				fullPricePerMonth: 10,
+				discountPricePerMonth: 5,
+			},
+		};
+		useProduct.mockImplementation( product => ( {
+			detail: product === 'pro' ? pro : searchDetail,
+			isLoading: false,
+		} ) );
+		const started = [];
+		useProductCheckoutWorkflow.mockImplementation( props => ( {
+			run: () => started.push( props ),
+		} ) );
+		window.history.replaceState(
+			null,
+			'',
+			`/wp-admin/admin.php?${ new URLSearchParams( { page: 'my-jetpack', p: `/add-${ slug }` } ) }`
+		);
+
+		window.myJetpackInitialState = {};
+
+		try {
+			render( <PricingInterstitial slug={ slug } /> );
+			await userEvent.click( screen.getByRole( 'button', { name: 'Get Jetpack Pro' } ) );
+		} finally {
+			window.history.replaceState( null, '', '/' );
+			delete window.myJetpackInitialState;
+		}
+
+		expect( started ).toEqual( [ expect.objectContaining( { productSlug: 'jetpack_pro' } ) ] );
+		expect( started[ 0 ].checkoutBackUrl ).toBe( backUrl );
 	}
 );
