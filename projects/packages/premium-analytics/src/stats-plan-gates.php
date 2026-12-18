@@ -177,7 +177,7 @@ function has_jetpack_stats_commercial_purchase() {
 /**
  * Whether a self-hosted site's cached plan opens the advanced modules, as WordPress.com does for sites connected since the free limits launched.
  *
- * @since $$next-version$$
+ * @since 0.23.0
  *
  * @return bool
  */

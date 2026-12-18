@@ -11,7 +11,7 @@ namespace Automattic\Jetpack\WooCommerceStats\Report_Execution;
  * The reasons a report is refused for. An error that means the site cannot offer the data names
  * one in its data, under `refusal`, where the refusal is decided; an error without it is a failure.
  *
- * @since $$next-version$$
+ * @since 0.9.0
  */
 class Report_Refusal {
 
