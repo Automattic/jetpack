@@ -72,6 +72,14 @@ const rule = {
 									},
 								},
 								type: 'object',
+								anyOf: [
+									{
+										required: [ 'message' ],
+									},
+									{
+										required: [ 'messageId' ],
+									},
+								],
 							},
 						],
 					},
@@ -111,12 +119,7 @@ const rule = {
 				data: {
 					property: nodename,
 				},
-				fix:
-					cfg.fix === false
-						? undefined
-						: function* ( fixer ) {
-								yield* removeObjectMember( fixer, sourceCode, node );
-							},
+				fix: cfg.fix === false ? undefined : fixer => removeObjectMember( fixer, sourceCode, node ),
 			} );
 		};
 

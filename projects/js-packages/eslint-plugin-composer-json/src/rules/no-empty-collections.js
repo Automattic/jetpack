@@ -104,9 +104,7 @@ const rule = {
 				data: {
 					name: nodename,
 				},
-				fix: function* ( fixer ) {
-					yield* removeObjectMember( fixer, sourceCode, node );
-				},
+				fix: fixer => removeObjectMember( fixer, sourceCode, node ),
 			} );
 		};
 

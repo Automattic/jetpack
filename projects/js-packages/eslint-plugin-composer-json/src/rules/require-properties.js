@@ -1,6 +1,7 @@
 import { deepStrictEqual } from 'node:assert';
 import { docUrl, getKey } from '../utils.js';
 
+// Properties that are documented as required or highly recommended at https://getcomposer.org/doc/04-schema.md
 export const defaultOptions = {
 	name: true,
 	description: true,
@@ -56,7 +57,7 @@ const rule = {
 													description: 'Suggested value.',
 												},
 											},
-											require: [ 'desc', 'value' ],
+											required: [ 'desc', 'value' ],
 											type: 'object',
 										},
 										type: 'array',

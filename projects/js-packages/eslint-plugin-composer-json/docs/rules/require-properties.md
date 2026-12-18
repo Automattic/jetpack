@@ -29,7 +29,7 @@ The object form can also require that the property, when present, has a specific
 
 Note that only objects that already exist are checked for missing proprties: if you've configured that `config.foo` is required, but `config` itself is absent from the file, then there will be no error raised. List both `config` _and_ `config.foo` to ensure the latter is always present.
 
-Several collections are checked by default. The effective configuration works similarly to `{ ...defaults, ...userOptions }`.
+Several collections are checked by default (those that are required or highly recommended for published packages). The effective configuration works similarly to `{ ...defaults, ...userOptions }`.
 
 <!-- begin extracted defaults -->
 ```js

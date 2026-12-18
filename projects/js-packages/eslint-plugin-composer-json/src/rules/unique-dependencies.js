@@ -41,9 +41,7 @@ const rule = {
 						data: {
 							name: getSourceKey( old, sourceCode ),
 						},
-						fix: function* ( fixer ) {
-							yield* removeObjectMember( fixer, sourceCode, old );
-						},
+						fix: fixer => removeObjectMember( fixer, sourceCode, old ),
 					} );
 				}
 
@@ -80,9 +78,7 @@ const rule = {
 								data: {
 									name: getSourceKey( rm, sourceCode ),
 								},
-								fix: function* ( fixer ) {
-									yield* removeObjectMember( fixer, sourceCode, rm );
-								},
+								fix: fixer => removeObjectMember( fixer, sourceCode, rm ),
 							} );
 						}
 					}
