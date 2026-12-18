@@ -1,6 +1,7 @@
 /**
  * AI-suggested chapters, staged beside the creator's own until accepted.
  */
+import { speak } from '@wordpress/a11y';
 import { Button } from '@wordpress/components';
 import { _n, sprintf, __ } from '@wordpress/i18n';
 import { check, closeSmall } from '@wordpress/icons';
@@ -57,6 +58,54 @@ function reasonMessage( reason: string | undefined ): string {
 	}
 }
 
+/**
+ * How many suggestions are on offer, in words.
+ *
+ * @param count - Number of suggestions on offer.
+ * @return The text.
+ */
+function offerText( count: number ): string {
+	return sprintf(
+		/* translators: %d: number of suggested chapters. */
+		_n( '%d chapter suggested', '%d chapters suggested', count, 'jetpack-videopress-pkg' ),
+		count
+	);
+}
+
+/**
+ * Where a suggestion stands while there is none to offer.
+ *
+ * @param suggestions - The suggestions state and actions.
+ * @param response    - The server's answer.
+ * @return The message, or null when there is nothing to say.
+ */
+function statusMessage(
+	suggestions: Suggestions,
+	response: ChapterSuggestionsResponse
+): string | null {
+	if ( suggestions.nothingNew ) {
+		return __(
+			'The suggested chapters match the ones you already have.',
+			'jetpack-videopress-pkg'
+		);
+	}
+	switch ( response.status ) {
+		case 'pending':
+			return suggestions.timedOut
+				? __( 'Suggesting chapters is taking longer than usual.', 'jetpack-videopress-pkg' )
+				: __(
+						'Suggesting chapters from the video’s subtitles…',
+						'jetpack-videopress-pkg',
+						// @ts-expect-error Dummy arg to avoid bad minification.
+						0
+					);
+		case 'not_available':
+			return reasonMessage( response.reason );
+		default:
+			return null;
+	}
+}
+
 type OfferProps = {
 	/** The suggestions state and actions. */
 	suggestions: Suggestions;
@@ -90,16 +139,7 @@ function SuggestionsOffer( { suggestions, onSeek, locked }: OfferProps ): ReactE
 				<Stack align="center" gap="xs">
 					<Icon icon={ sparkles } size={ 20 } />
 					<Text render={ <h3 /> } variant="heading-md" id="vp-chapters-suggestions-title">
-						{ sprintf(
-							/* translators: %d: number of suggested chapters. */
-							_n(
-								'%d chapter suggested',
-								'%d chapters suggested',
-								staged.length,
-								'jetpack-videopress-pkg'
-							),
-							staged.length
-						) }
+						{ offerText( staged.length ) }
 					</Text>
 				</Stack>
 				<Stack align="center" gap="xs">
@@ -220,16 +260,11 @@ function SuggestionsStatus( {
 	const working = status === 'pending' && ! suggestions.timedOut;
 	// A job that died stays pending until asked again; WordPress.com re-queues stale ones.
 	const isRetry = status === 'pending' || status === 'not_available';
-	const canAsk = ! working && ! ( status === 'not_available' && FINAL_REASONS.has( reason ?? '' ) );
-
-	let message: string | null = null;
-	if ( working ) {
-		message = __( 'Suggesting chapters from the video’s subtitles…', 'jetpack-videopress-pkg' );
-	} else if ( status === 'pending' ) {
-		message = __( 'Suggesting chapters is taking longer than usual.', 'jetpack-videopress-pkg' );
-	} else if ( status === 'not_available' ) {
-		message = reasonMessage( reason );
-	}
+	const canAsk =
+		! working &&
+		! suggestions.nothingNew &&
+		! ( status === 'not_available' && FINAL_REASONS.has( reason ?? '' ) );
+	const message = statusMessage( suggestions, response );
 
 	const button = canAsk ? (
 		<Button
@@ -239,6 +274,8 @@ function SuggestionsStatus( {
 			isBusy={ suggestions.requesting }
 			disabled={ locked || suggestions.requesting }
 			accessibleWhenDisabled
+			// Pressing would commit a half-typed title, which can move this button before the click.
+			onMouseDown={ event => event.preventDefault() }
 			onClick={ suggestions.suggest }
 		>
 			{ isRetry
@@ -350,19 +387,33 @@ export default function ChapterSuggestions( {
 	const offered = enabled ? suggestions.staged : [];
 	const [ rowsFocused, setRowsFocused ] = useState( false );
 	const rootRef = useRef< HTMLDivElement >( null );
+	const rowsRef = useRef< HTMLDivElement >( null );
 	const hadFocusRef = useRef( false );
 
-	// Asking or dismissing removes the focused button, and from <body> the modal can't hear Escape.
+	// A removed element takes its focus along without a blur event.
 	useEffect( () => {
 		const root = rootRef.current;
-		if (
-			root &&
-			hadFocusRef.current &&
-			root.ownerDocument.activeElement === root.ownerDocument.body
-		) {
+		if ( ! root ) {
+			return;
+		}
+		const { activeElement, body } = root.ownerDocument;
+		if ( rowsFocused && ! rowsRef.current?.contains( activeElement ) ) {
+			setRowsFocused( false );
+		}
+		// From <body> the modal can't hear Escape.
+		if ( hadFocusRef.current && activeElement === body ) {
 			root.focus( { preventScroll: true } );
 		}
 	} );
+
+	const offer = offered.length > 0 ? offerText( offered.length ) : null;
+	const announcement =
+		offer ?? ( enabled && response ? statusMessage( suggestions, response ) : null );
+	useEffect( () => {
+		if ( announcement ) {
+			speak( announcement );
+		}
+	}, [ announcement ] );
 
 	const untouched =
 		session.chapters.length === 1 && session.chapters[ 0 ].title === defaultTitle( 1 );
@@ -371,7 +422,7 @@ export default function ChapterSuggestions( {
 		untouched && ! rowsFocused && offered.some( suggestion => suggestion.renamesId );
 
 	const status =
-		enabled && response && response.status !== 'available' ? (
+		enabled && response && ( response.status !== 'available' || suggestions.nothingNew ) ? (
 			<SuggestionsStatus
 				suggestions={ suggestions }
 				response={ response }
@@ -397,6 +448,7 @@ export default function ChapterSuggestions( {
 			) : null }
 			{ untouched ? null : status }
 			<div
+				ref={ rowsRef }
 				onFocus={ () => setRowsFocused( true ) }
 				onBlur={ event => setRowsFocused( event.currentTarget.contains( event.relatedTarget ) ) }
 			>

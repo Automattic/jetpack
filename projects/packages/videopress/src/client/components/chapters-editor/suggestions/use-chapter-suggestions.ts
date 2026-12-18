@@ -42,6 +42,8 @@ export type ChapterSuggestions = {
 	failed: boolean;
 	/** True when a pending suggestion outlasted the polling. */
 	timedOut: boolean;
+	/** True when the creator asked and every suggestion matches a chapter they have. */
+	nothingNew: boolean;
 	/** Ask for a suggestion. */
 	suggest: () => void;
 	/** Accept one suggestion. */
@@ -53,6 +55,11 @@ export type ChapterSuggestions = {
 	/** Dismiss every suggestion on offer. */
 	dismissAll: () => void;
 };
+
+/**
+ * An answer from the server, and the video it is about.
+ */
+type Answer = { guid: string; response: ChapterSuggestionsResponse };
 
 /**
  * Own the chapters panel's AI suggestions.
@@ -67,18 +74,28 @@ export function useChapterSuggestions(
 	session: ChaptersSession,
 	dispatch: ( action: HistoryAction< ChaptersSessionAction > ) => void
 ): ChapterSuggestions {
-	const [ response, setResponse ] = useState< ChapterSuggestionsResponse | null >( null );
+	const [ answer, setAnswer ] = useState< Answer | null >( null );
 	const [ dismissed, setDismissed ] = useState< ReadonlySet< string > >( () => new Set() );
 	const [ requesting, setRequesting ] = useState( false );
 	const [ failed, setFailed ] = useState( false );
+	const [ asked, setAsked ] = useState( false );
 	const [ polls, setPolls ] = useState( 0 );
 	const shownRef = useRef( false );
 
+	// Never another video's answer: a dismissal would go to the wrong one.
+	const response = answer?.guid === guid ? answer.response : null;
+
 	useEffect( () => {
 		let current = true;
-		setResponse( null );
+		setAnswer( null );
+		setDismissed( new Set() );
+		setRequesting( false );
+		setFailed( false );
+		setAsked( false );
+		setPolls( 0 );
+		shownRef.current = false;
 		fetchChapterSuggestions( guid )
-			.then( answer => current && setResponse( answer ) )
+			.then( latestResponse => current && setAnswer( { guid, response: latestResponse } ) )
 			// A failed read hides the feature: there is nothing to offer.
 			.catch( () => undefined );
 		return () => {
@@ -94,9 +111,9 @@ export function useChapterSuggestions(
 		let current = true;
 		const timer = setTimeout( () => {
 			fetchChapterSuggestions( guid )
-				.then( answer => {
+				.then( latestResponse => {
 					if ( current ) {
-						setResponse( answer );
+						setAnswer( { guid, response: latestResponse } );
 						setPolls( count => count + 1 );
 					}
 				} )
@@ -117,10 +134,26 @@ export function useChapterSuggestions(
 	);
 
 	// The server only reports a dismissal on the next read; without this, dismissing leaves no way back.
+	const allDismissed =
+		response?.status === 'available' && staged.length === 0 && dismissed.size > 0;
 	const latest: ChapterSuggestionsResponse | null =
-		response?.status === 'available' && staged.length === 0 && dismissed.size > 0
-			? { ...response, status: 'dismissed' }
-			: response;
+		response && allDismissed ? { ...response, status: 'dismissed' } : response;
+
+	// Dismissals stay local until nothing is left on offer, so undoing an accept still offers it.
+	// Not in the click handlers: a redo or a typed title can take the last one off offer too.
+	useEffect( () => {
+		if ( allDismissed ) {
+			dismissChapterSuggestions( guid ).catch( () => undefined );
+		}
+	}, [ guid, allDismissed ] );
+
+	// With something on offer, how the last request went no longer matters.
+	useEffect( () => {
+		if ( staged.length > 0 ) {
+			setAsked( false );
+			setFailed( false );
+		}
+	}, [ staged.length, asked, failed ] );
 
 	useEffect( () => {
 		if ( staged.length > 0 && ! shownRef.current ) {
@@ -138,23 +171,17 @@ export function useChapterSuggestions(
 		} );
 		setRequesting( true );
 		setFailed( false );
-		setPolls( 0 );
+		setAsked( true );
 		setDismissed( new Set() );
 		requestChapterSuggestions( guid )
-			.then( setResponse )
+			.then( latestResponse => {
+				setAnswer( { guid, response: latestResponse } );
+				// Only now: a failed retry has to keep its Try again button.
+				setPolls( 0 );
+			} )
 			.catch( () => setFailed( true ) )
 			.finally( () => setRequesting( false ) );
 	}, [ guid, latest?.status ] );
-
-	// Dismissals stay local until nothing is left on offer, so undoing an accept still offers it.
-	const settle = useCallback(
-		( remaining: number, nextDismissed: ReadonlySet< string > ) => {
-			if ( remaining === 0 && nextDismissed.size > 0 ) {
-				dismissChapterSuggestions( guid ).catch( () => undefined );
-			}
-		},
-		[ guid ]
-	);
 
 	const acceptOne = useCallback(
 		( key: string ) => {
@@ -165,10 +192,9 @@ export function useChapterSuggestions(
 					accepted_count: 1,
 					offered_count: staged.length,
 				} );
-				settle( staged.length - 1, dismissed );
 			}
 		},
-		[ staged, dispatch, dismissed, settle ]
+		[ staged, dispatch ]
 	);
 
 	const acceptAll = useCallback( () => {
@@ -184,31 +210,26 @@ export function useChapterSuggestions(
 			accepted_count: staged.length,
 			offered_count: staged.length,
 		} );
-		settle( 0, dismissed );
-	}, [ staged, dispatch, dismissed, settle ] );
+	}, [ staged, dispatch ] );
 
 	const dismissOne = useCallback(
 		( key: string ) => {
-			const next = new Set( dismissed ).add( key );
-			setDismissed( next );
+			setDismissed( new Set( dismissed ).add( key ) );
 			analytics.tracks.recordEvent( 'jetpack_videopress_chapters_suggestions_dismissed', {
 				dismissed_count: 1,
 				offered_count: staged.length,
 			} );
-			settle( staged.filter( suggestion => ! next.has( suggestion.key ) ).length, next );
 		},
-		[ dismissed, staged, settle ]
+		[ dismissed, staged.length ]
 	);
 
 	const dismissAll = useCallback( () => {
-		const next = new Set( [ ...dismissed, ...staged.map( suggestion => suggestion.key ) ] );
-		setDismissed( next );
+		setDismissed( new Set( [ ...dismissed, ...staged.map( suggestion => suggestion.key ) ] ) );
 		analytics.tracks.recordEvent( 'jetpack_videopress_chapters_suggestions_dismissed', {
 			dismissed_count: staged.length,
 			offered_count: staged.length,
 		} );
-		settle( 0, next );
-	}, [ dismissed, staged, settle ] );
+	}, [ dismissed, staged ] );
 
 	return {
 		enabled: response?.enabled ?? false,
@@ -217,6 +238,7 @@ export function useChapterSuggestions(
 		requesting,
 		failed,
 		timedOut: pending && polls >= POLL_LIMIT,
+		nothingNew: asked && response?.status === 'available' && staged.length === 0,
 		suggest,
 		acceptOne,
 		acceptAll,

@@ -25,6 +25,19 @@ function load( rows: ChapterRow[], durationMs = 600_000 ): ChaptersSession {
 	} );
 }
 
+/**
+ * Accept every suggestion on offer.
+ *
+ * @param session - The session.
+ * @return The session with the suggestions accepted.
+ */
+function acceptEvery( session: ChaptersSession ): ChaptersSession {
+	return stageSuggestions( session, SUGGESTED, new Set() ).reduce(
+		( next, suggestion ) => chaptersSessionReducer( next, acceptAction( suggestion ) ),
+		session
+	);
+}
+
 describe( 'stageSuggestions', () => {
 	it( 'offers every suggestion for a video without chapters, renaming the seeded first chapter', () => {
 		const session = load( [] );
@@ -55,11 +68,30 @@ describe( 'stageSuggestions', () => {
 		).toEqual( [ '0' ] );
 	} );
 
+	it( 'does not offer an accepted suggestion again once its chapter moves', () => {
+		let session = acceptEvery( load( [] ) );
+		session = chaptersSessionReducer( session, {
+			type: 'MOVE_START',
+			id: session.chapters[ 2 ].id,
+			startMs: 312_000,
+		} );
+		// Removing the first chapter moves the next one to 0:00.
+		session = chaptersSessionReducer( session, { type: 'REMOVE', id: session.chapters[ 0 ].id } );
+
+		expect( {
+			chapters: session.chapters.map( ( { startMs, title } ) => [ startMs, title ] ),
+			offered: stageSuggestions( session, SUGGESTED, new Set() ),
+		} ).toEqual( {
+			chapters: [
+				[ 0, 'Setting up' ],
+				[ 312_000, 'Results' ],
+			],
+			offered: [],
+		} );
+	} );
+
 	it( 'offers nothing more once every suggestion is accepted', () => {
-		let session = load( [] );
-		for ( const suggestion of stageSuggestions( session, SUGGESTED, new Set() ) ) {
-			session = chaptersSessionReducer( session, acceptAction( suggestion ) );
-		}
+		const session = acceptEvery( load( [] ) );
 
 		expect( {
 			chapters: session.chapters.map( ( { startMs, title } ) => [ startMs, title ] ),
