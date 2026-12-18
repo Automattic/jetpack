@@ -65,13 +65,6 @@ class Local_Report_Test extends BaseTestCase {
 	private $core_queries = array();
 
 	/**
-	 * Core report of each request that reached core: `revenue` or `orders`.
-	 *
-	 * @var string[]
-	 */
-	private $core_reports = array();
-
-	/**
 	 * Pages core answers with, in order: `totals`, `intervals` and `pages`.
 	 *
 	 * @var array[]
@@ -465,7 +458,6 @@ class Local_Report_Test extends BaseTestCase {
 			'local then wpcom, fields local serves'  => array( 'local,wpcom', null, array(), 200, 'local' ),
 			'local then wpcom, the whole contract'   => array( 'local,wpcom', null, array( 'report_fields' => null ), 200, 'wpcom' ),
 			'local then wpcom, over the cap'         => array( 'local,wpcom', null, self::range( '2025-01-01', '2026-05-16' ), 200, 'wpcom' ),
-			'local then wpcom, revenue by status'    => array( 'local,wpcom', null, array( 'filters' => self::status_filter( 'IN', array( 'wc-completed' ) ) ), 200, 'wpcom' ),
 			'wpcom then local'                       => array( 'wpcom,local', null, array(), 200, 'wpcom' ),
 			'the filter over the option, as a list'  => array( 'local', array( 'wpcom' ), array(), 200, 'wpcom' ),
 			'an unregistered provider first'         => array( 'mars,local', null, array(), 200, 'local' ),
@@ -600,117 +592,6 @@ class Local_Report_Test extends BaseTestCase {
 		);
 	}
 
-	public function test_serves_the_payment_fields_from_orders_stats_by_status() {
-		$this->core_pages = array(
-			$this->payment_page( 3, 120.5, array( array( '2026-10-01', 2, 80.5 ), array( '2026-10-02', 1, 40 ) ) ),
-			$this->payment_page( 1, 15, array( array( '2026-10-01', 0, 0 ), array( '2026-10-02', 1, 15 ) ) ),
-		);
-
-		$response = $this->get_local(
-			array(
-				'report_fields' => 'paid_net_sales,paid_orders_count,unpaid_net_sales,unpaid_orders_count',
-				'filters'       => self::status_filter( 'IN', array( 'wc-pending', 'wc-processing', 'wc-on-hold', 'wc-completed', 'wc-refunded' ) ),
-				'date_type'     => 'created',
-			)
-		);
-		$data     = $response->get_data();
-
-		$this->assertSame( 200, $response->get_status() );
-		$this->assertSame(
-			array(
-				'paid_orders_count'   => '3',
-				'paid_net_sales'      => '120.5',
-				'unpaid_orders_count' => '1',
-				'unpaid_net_sales'    => '15',
-			),
-			array_slice( $data['summary'], 0, 4 )
-		);
-		$this->assertSame(
-			array( array( '2026-10-01', '80.5', '0' ), array( '2026-10-02', '40', '15' ) ),
-			array_map( static fn( $row ) => array( $row['time_interval'], $row['paid_net_sales'], $row['unpaid_net_sales'] ), $data['data'] )
-		);
-		$this->assertSame( array( 'orders', 'orders' ), $this->core_reports );
-		$this->assertSame( array( 'date_created', 'date_created' ), array_column( $this->core_queries, 'date_type' ) );
-	}
-
-	/**
-	 * @dataProvider data_payment_statuses
-	 *
-	 * @param string     $fields   The `report_fields` param.
-	 * @param array|null $filters  The `filters` param, null for none.
-	 * @param mixed      $excluded Stored `woocommerce_excluded_report_order_statuses`, null when unset.
-	 * @param array      $runs     The `status_is` of each request core should get.
-	 */
-	#[DataProvider( 'data_payment_statuses' )]
-	public function test_reads_payment_fields_over_the_statuses_both_the_field_and_the_filter_allow( $fields, $filters, $excluded, array $runs ) {
-		if ( null !== $excluded ) {
-			update_option( 'woocommerce_excluded_report_order_statuses', $excluded );
-		}
-		$this->core_pages = array_fill( 0, 2, $this->payment_page( 0, 0 ) );
-
-		$response = $this->get_local(
-			array(
-				'report_fields' => $fields,
-				'filters'       => $filters,
-			)
-		);
-
-		$this->assertSame( 200, $response->get_status() );
-		$this->assertSame( $runs, array_column( $this->core_queries, 'status_is' ) );
-		$this->assertSame( array_fill( 0, count( $runs ), 'none' ), array_column( $this->core_queries, 'refunds' ) );
-	}
-
-	/**
-	 * @return array<string, array{0: string, 1: array|null, 2: mixed, 3: array}>
-	 */
-	public static function data_payment_statuses() {
-		$both = 'paid_net_sales,unpaid_net_sales';
-
-		return array(
-			'the payment status filter'          => array( $both, self::status_filter( 'IN', array( 'wc-pending', 'wc-processing', 'wc-on-hold', 'wc-completed', 'wc-refunded' ) ), null, array( array( 'processing', 'completed', 'refunded' ), array( 'pending', 'on-hold' ) ) ),
-			'no filter leaves out pending'       => array( $both, null, null, array( array( 'processing', 'completed', 'refunded' ), array( 'on-hold' ) ) ),
-			'no filter, the store excludes more' => array( $both, null, array( 'refunded' ), array( array( 'processing', 'completed' ), array( 'pending', 'on-hold' ) ) ),
-			'one status, by equality'            => array( 'paid_net_sales', self::status_filter( '=', 'wc-completed' ), null, array( array( 'completed' ) ) ),
-		);
-	}
-
-	/**
-	 * @dataProvider data_unapplicable_filters
-	 *
-	 * @param string $fields  The `report_fields` param.
-	 * @param mixed  $filters The `filters` param.
-	 */
-	#[DataProvider( 'data_unapplicable_filters' )]
-	public function test_refuses_a_filter_it_cannot_apply( $fields, $filters ) {
-		$response = $this->get_local(
-			array(
-				'report_fields' => $fields,
-				'filters'       => $filters,
-			)
-		);
-
-		$this->assertSame( 422, $response->get_status() );
-		$this->assertSame( 'unsupported_parameter', $response->get_data()['code'] );
-		$this->assertSame( 'source', $response->get_data()['data']['refusal'] );
-		$this->assertSame( array(), $this->core_queries );
-	}
-
-	/**
-	 * @return array<string, array{0: string, 1: mixed}>
-	 */
-	public static function data_unapplicable_filters() {
-		$paid = 'paid_net_sales';
-
-		return array(
-			'a status filter on revenue fields' => array( 'orders_no,' . $paid, self::status_filter( 'IN', array( 'wc-completed' ) ) ),
-			'another key'                       => array( $paid, self::status_filter( '=', 'fulfilled', 'fulfillment_status' ) ),
-			'a comparison it does not read'     => array( $paid, self::status_filter( 'NOT IN', array( 'wc-completed' ) ) ),
-			'a status without its prefix'       => array( $paid, self::status_filter( 'IN', array( 'completed' ) ) ),
-			'statuses the field does not read'  => array( 'unpaid_net_sales', self::status_filter( 'IN', array( 'wc-completed' ) ) ),
-			'a relation between filters'        => array( $paid, array( 'relation' => 'OR' ) + self::status_filter( 'IN', array( 'wc-completed' ) ) ),
-		);
-	}
-
 	public function test_gives_orders_stats_the_date_type_its_route_drops() {
 		update_option( 'woocommerce_date_type', 'date_created' );
 		$this->core_pages = array( $this->customers_page( 1 ) );
@@ -753,7 +634,7 @@ class Local_Report_Test extends BaseTestCase {
 	 * @return WP_REST_Response
 	 */
 	public function answer_as_core_revenue( WP_REST_Request $request ) {
-		return $this->answer_as_core( $request->get_query_params(), 'revenue' );
+		return $this->answer_as_core( $request->get_query_params() );
 	}
 
 	/**
@@ -765,19 +646,17 @@ class Local_Report_Test extends BaseTestCase {
 	public function answer_as_core_orders( WP_REST_Request $request ) {
 		$args = array_diff_key( $request->get_query_params(), array( 'date_type' => true ) );
 
-		return $this->answer_as_core( apply_filters( 'woocommerce_analytics_orders_stats_query_args', $args ), 'orders' );
+		return $this->answer_as_core( apply_filters( 'woocommerce_analytics_orders_stats_query_args', $args ) );
 	}
 
 	/**
 	 * Answer the next core page, and record the query.
 	 *
-	 * @param array  $query  Query args core reads.
-	 * @param string $report The core report answering.
+	 * @param array $query Query args core reads.
 	 * @return WP_REST_Response
 	 */
-	private function answer_as_core( array $query, $report ) {
+	private function answer_as_core( array $query ) {
 		$this->core_queries[] = $query;
-		$this->core_reports[] = $report;
 		$page                 = $this->core_pages[ count( $this->core_queries ) - 1 ];
 
 		$response = new WP_REST_Response(
@@ -879,56 +758,6 @@ class Local_Report_Test extends BaseTestCase {
 			'avg_items_per_order' => $orders ? 1.5 : 0.0,
 			'avg_order_value'     => $orders ? 45.25 : 0.0,
 			'segments'            => array(),
-		);
-	}
-
-	/**
-	 * A page of core's orders stats with the paid or unpaid orders of each day.
-	 *
-	 * @param int   $orders Orders of the period.
-	 * @param float $net    Their net sales.
-	 * @param array $days   Each `[ day, orders, net sales ]`.
-	 * @return array
-	 */
-	private function payment_page( $orders, $net, array $days = array() ) {
-		return array(
-			'totals'    => array(
-				'orders_count' => $orders,
-				'net_revenue'  => $net,
-			),
-			'intervals' => array_map(
-				static function ( $day ) {
-					return array(
-						'interval'   => $day[0],
-						'date_start' => $day[0] . ' 00:00:00',
-						'date_end'   => $day[0] . ' 23:59:59',
-						'subtotals'  => array(
-							'orders_count' => $day[1],
-							'net_revenue'  => $day[2],
-						),
-					);
-				},
-				$days
-			),
-			'pages'     => 1,
-		);
-	}
-
-	/**
-	 * A `filters` param with one filter, on the status unless it names another key.
-	 *
-	 * @param string          $compare The comparison.
-	 * @param string|string[] $value   The statuses.
-	 * @param string          $key     The key.
-	 * @return array
-	 */
-	private static function status_filter( $compare, $value, $key = 'status' ) {
-		return array(
-			array(
-				'key'     => $key,
-				'compare' => $compare,
-				'value'   => $value,
-			),
 		);
 	}
 

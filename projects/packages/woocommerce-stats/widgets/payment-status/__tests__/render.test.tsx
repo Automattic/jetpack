@@ -98,7 +98,7 @@ it( 'reads both fields by status, from the source the site allows', () => {
 	render( <PaymentStatusRender attributes={ {} } /> );
 
 	const [ params, options ] = mockUseReportOrders.mock.lastCall;
-	// The local source splits these statuses into paid and unpaid, so a missing one drops its orders.
+	// WordPress.com counts only the statuses the filter names, so a missing one drops its orders.
 	expect( params ).toMatchObject( {
 		date_type: 'created',
 		filters: [

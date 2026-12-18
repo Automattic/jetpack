@@ -13,12 +13,8 @@
 			"avg_items",
 			"coupons",
 			"refunds",
-			"total_items",
-			"paid_orders_count",
-			"paid_net_sales",
-			"unpaid_orders_count",
-			"unpaid_net_sales"
+			"total_items"
 		],
-		"params": [ "from", "to", "interval", "date_type", "filters" ]
+		"params": [ "from", "to", "interval", "date_type" ]
 	}
 }

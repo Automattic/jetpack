@@ -940,13 +940,13 @@ describe( 'withMockedSite', () => {
 			],
 			[ 'a site set to local', { siteDataSource: 'local' }, AUTO_VISITORS, null, 'source' ],
 			[
-				'a filter the store applies',
+				'the payment status, which only WordPress.com reports',
 				{ siteDataSource: 'local' },
 				addQueryArgs( `${ AUTO_ORDERS }&report_fields=paid_net_sales,unpaid_net_sales`, {
 					filters: PAYMENT_STATUS_FILTERS,
 				} ),
-				'local',
 				null,
+				'source',
 			],
 			[
 				'a request without a provider',
