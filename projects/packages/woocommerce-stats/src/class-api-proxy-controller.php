@@ -62,7 +62,7 @@ class Api_Proxy_Controller {
 	private const API_TIMEOUT = 20;
 
 	/**
-	 * Param naming the summary fields a caller reads. Not `fields`, which WordPress.com reads on its own routes and is forwarded.
+	 * Param naming the contract fields a caller reads. Not `fields`, which WordPress.com reads on its own routes and is forwarded.
 	 */
 	private const FIELDS_PARAM = 'report_fields';
 
@@ -179,7 +179,7 @@ class Api_Proxy_Controller {
 						'validate_callback' => 'rest_validate_request_arg',
 					),
 					self::FIELDS_PARAM => array(
-						'description'       => __( 'Summary fields the caller reads, comma-separated. Defaults to every field of the report.', 'jetpack-woocommerce-stats-pkg' ),
+						'description'       => __( 'Contract fields the caller reads, comma-separated. Defaults to every field of the report.', 'jetpack-woocommerce-stats-pkg' ),
 						'type'              => 'array',
 						'items'             => array( 'type' => 'string' ),
 						'validate_callback' => 'rest_validate_request_arg',
@@ -358,7 +358,7 @@ class Api_Proxy_Controller {
 	}
 
 	/**
-	 * The summary fields the request names, or null when it names none.
+	 * The contract fields the request names, or null when it names none.
 	 *
 	 * @param WP_REST_Request $request Request object.
 	 * @return string[]|null

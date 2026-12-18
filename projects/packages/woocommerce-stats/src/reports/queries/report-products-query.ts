@@ -2,6 +2,7 @@
  * Internal dependencies
  */
 import { fetchReportProducts } from '../api/report-products-fetch';
+import { normalizeReportOptions, type ReportRequestOptions } from '../fetch-report';
 import { sanitizeReportProductsResponse } from '../processing/products';
 import type { ReportQuery } from '@automattic/jetpack-premium-analytics-sdk';
 
@@ -26,15 +27,24 @@ const getReportProductsQueryKey = ( p: RequestReportProductsParams ) =>
  * The products report of a period. The images of its products are a query of their own, so the
  * rows never wait for them.
  *
- * @param params - The report request.
+ * @param params  - The report request.
+ * @param options - Where to read the report from, and the fields the caller reads.
  * @return The query the dashboard runs.
  */
 export function reportProductsQuery(
-	params: RequestReportProductsParams
+	params: RequestReportProductsParams,
+	options?: ReportRequestOptions
 ): ReportQuery< ProductsReport > {
+	const requestOptions = normalizeReportOptions( options );
+
 	return {
-		queryKey: getReportProductsQueryKey( params ),
-		queryFn: async () => sanitizeReportProductsResponse( await fetchReportProducts( params ) ),
+		// Options join the key only when set, so a plain request keeps its key.
+		queryKey: [
+			...getReportProductsQueryKey( params ),
+			...( requestOptions ? [ requestOptions ] : [] ),
+		],
+		queryFn: async () =>
+			sanitizeReportProductsResponse( await fetchReportProducts( params, requestOptions ) ),
 
 		enabled: !! ( params.from && params.to ),
 
