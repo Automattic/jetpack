@@ -126,7 +126,7 @@
 	"extra": {
 		"mirror-repo": "Automattic/wpcom-site-helper",
 		"autorelease": {
-			"rolling-release": true,
+			"rolling-release": "27 * * * *",
 			"titlefmt": "wpcomsh %s"
 		},
 		"beta-plugin-slug": "wpcomsh",
