@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Store performance: Show what the Bookings metric needs in its own tab, instead of hiding every metric on a store without a connection.

@@ -2,14 +2,17 @@
  * External dependencies
  */
 import { useReport } from '@automattic/jetpack-premium-analytics-sdk';
+import { renderHook } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
 import { removeFilter } from '@wordpress/hooks';
 /**
  * Internal dependencies
  */
+import refusals from '../../../../tests/fixtures/report-refusals.json';
 import { getStorePerformanceMetrics } from '../../../../widgets/store-performance/metrics';
 import {
 	bookingsMetric,
+	FILTER_NAMESPACE,
 	registerBookingsMetric,
 	STORE_PERFORMANCE_METRICS_FILTER,
 	type StorePerformanceMetric,
@@ -33,10 +36,7 @@ const ids = ( metrics: StorePerformanceMetric[] ) => metrics.map( item => item.i
 
 afterEach( () => {
 	jest.clearAllMocks();
-	removeFilter(
-		STORE_PERFORMANCE_METRICS_FILTER,
-		'jetpack-woocommerce-stats/store-performance-bookings'
-	);
+	removeFilter( STORE_PERFORMANCE_METRICS_FILTER, FILTER_NAMESPACE );
 } );
 
 describe( 'registerBookingsMetric', () => {
@@ -57,9 +57,52 @@ describe( 'registerBookingsMetric', () => {
 
 describe( 'bookingsMetric', () => {
 	it( 'runs the bookings report under the dashboard params', () => {
-		bookingsMetric().useReport( PERIOD );
+		mockUseReport.mockReturnValue( { isError: false, error: null } );
+
+		renderHook( () => bookingsMetric().useReport( PERIOD ) );
 
 		expect( mockUseReport ).toHaveBeenCalledWith( bookingsReportQuery, PERIOD, expect.anything() );
+	} );
+
+	it.each( [
+		[
+			'no_connection',
+			{
+				icon: 'jpa/lock',
+				badge: 'Connect',
+				description: 'Connect Jetpack to WordPress.com to see this data.',
+			},
+		],
+		[
+			'jetpack_stats_requires_plan',
+			{
+				icon: 'jpa/lock',
+				badge: 'Upgrade',
+				description: "Your plan doesn't include this data. Upgrade to access it.",
+			},
+		],
+		[ 'unsupported_provider', { description: 'This data isn’t available for your store.' } ],
+	] as const )( 'words a %s refusal, as one object while it stands', ( code, message ) => {
+		mockUseReport.mockImplementation( () => ( { isError: true, error: refusals[ code ] } ) );
+
+		const { result, rerender } = renderHook( () => bookingsMetric().useReport( PERIOD ) );
+		const first = result.current.message;
+		rerender();
+
+		expect( first ).toEqual( message );
+		expect( result.current.message ).toBe( first );
+	} );
+
+	it.each( [
+		[ 'a server failure', { code: 'invalid_json', status: 502 } ],
+		[ 'an error with no data', { code: 'rest_forbidden', data: null } ],
+		[ 'an offline request', new TypeError( 'Failed to fetch' ) ],
+	] )( 'leaves %s without a message', ( _case, error ) => {
+		mockUseReport.mockReturnValue( { isError: true, error } );
+
+		const { result } = renderHook( () => bookingsMetric().useReport( PERIOD ) );
+
+		expect( result.current.message ).toBeUndefined();
 	} );
 } );
 

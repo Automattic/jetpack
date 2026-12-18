@@ -7,6 +7,7 @@ import { __, _n } from '@wordpress/i18n';
  * Internal dependencies
  */
 import { useBookingsReport, type ReportParams } from './use-bookings-report';
+import type { MetricMessage } from './refusal-message';
 import type { DataFormat, ReportResult } from '@automattic/jetpack-premium-analytics-sdk';
 
 /** The filter Store performance reads its metrics from. */
@@ -21,10 +22,11 @@ export type StorePerformanceMetric = {
 	field: string;
 	dataFormat: DataFormat;
 	countLabel?: ( count: number ) => string;
-	useReport: ( params: ReportParams ) => ReportResult< unknown >;
+	useReport: ( params: ReportParams ) => ReportResult< unknown > & { message?: MetricMessage };
 };
 
-const FILTER_NAMESPACE = 'jetpack-woocommerce-stats/store-performance-bookings';
+/** Names this module's filter, so it can be looked up or removed. */
+export const FILTER_NAMESPACE = 'jetpack-woocommerce-stats/store-performance-bookings';
 
 /**
  * The Bookings metric, placed after Orders, built when asked so its strings read the catalog

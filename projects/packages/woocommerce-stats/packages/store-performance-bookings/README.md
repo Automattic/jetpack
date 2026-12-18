@@ -8,4 +8,6 @@ It imports nothing from the package's `src/`, on purpose: it is written as WooCo
 - The package's proxy: `orders-by-product-type/by-date` with a `product_type` filter, read for `orders_no` alone. `src/use-bookings-report.ts` is a trimmed copy of the package's orders report client (`src/reports`: the orders query, `fetchPreservingStatus` and the error shaping of `fetch-report.ts`, row parsing and the site zone).
 - The dashboard SDK: `useReport` and `toBucketStamp`.
 
+When the site cannot offer the report, the proxy's error says why in `data.refusal`: `connection`, `plan` or `source`. `src/refusal-message.ts` turns that into the `message` the metric shows in its own tab, so the other metrics keep theirs. Any other error stays a failure.
+
 Keep the copies in step when the contract, the route or the row shape changes.
