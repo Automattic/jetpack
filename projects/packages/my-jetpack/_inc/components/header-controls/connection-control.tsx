@@ -253,6 +253,7 @@ const ConnectionControl: FC< ConnectionControlProps > = ( { trackingContext } ) 
 					onUnlinked={ onUnlinked }
 					connectedPlugins={ connectedPlugins as { name: string; slug: string }[] }
 					connectedUser={ userConnectionData }
+					showSurvey={ false }
 					isOpen={ isDialogOpen }
 					onClose={ closeManageDialog }
 					context={ trackingContext }

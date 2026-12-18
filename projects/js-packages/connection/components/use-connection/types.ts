@@ -74,6 +74,8 @@ export interface UserConnectionData {
 		email?: string;
 		/** Whether the viewer holds a WordPress.com user token. */
 		isConnected?: boolean;
+		/** The site's WordPress.com blog ID. */
+		blogId?: number;
 		isMaster?: boolean;
 		permissions?: ConnectionUserPermissions;
 		possibleAccountErrors?: Record< string, unknown >;
