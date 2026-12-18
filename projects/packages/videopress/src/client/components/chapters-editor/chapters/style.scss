@@ -345,12 +345,11 @@ input[type="text"].vp-chapters__row-title {
 	border-radius: var(--wpds-border-radius-sm);
 }
 
+// Wraps instead of truncating: the creator reads a title to decide on it.
 .vp-chapters-suggestions__row-title {
 	flex: 1;
 	min-inline-size: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	overflow-wrap: anywhere;
 }
 
 .vp-chapters-suggestions__status {
