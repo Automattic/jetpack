@@ -695,6 +695,8 @@ class Jetpack_Sync_Users_Test extends Jetpack_Sync_TestBase {
 	/**
 	 * A locked protected owner anchor does not stop a demoted owner being replaced.
 	 *
+	 * Covers the deprecated Sync path only: Connection's handover keeps a locked owner.
+	 *
 	 * The anchor names a WordPress.com identity and `master_user` is a local pointer at it, so
 	 * the two are allowed to diverge: the predicates consumers gate on report the mismatch, and
 	 * the promote-on-connect hook realigns them.
