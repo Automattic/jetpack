@@ -5,6 +5,7 @@ import { getBlockDefaultClassName } from '@wordpress/blocks';
 import { Placeholder, SandBox, Button, withNotices } from '@wordpress/components';
 import { compose } from '@wordpress/compose';
 import { useEffect, useState } from '@wordpress/element';
+import { escapeAttribute } from '@wordpress/escape-html';
 import { __, _x } from '@wordpress/i18n';
 import { Link } from '@wordpress/ui';
 import { withViewportMatch } from '@wordpress/viewport';
@@ -98,7 +99,8 @@ export function GoogleCalendarEdit( props ) {
 
 	const embedUrl = getAllowedEmbedUrl( url, GOOGLE_CALENDAR_ALLOWED_HOSTS );
 
-	const html = `<iframe src="${ embedUrl }" style="border:0" scrolling="no" frameborder="0" height="${ iframeHeight }"></iframe>`;
+	const title = __( 'Google Calendar', 'jetpack' );
+	const html = `<iframe src="${ embedUrl }" title="${ escapeAttribute( title ) }" style="border:0" scrolling="no" frameborder="0" height="${ iframeHeight }"></iframe>`;
 
 	const permissionsLink = (
 		<Link openInNewTab href="https://en.support.wordpress.com/google-calendar/">
@@ -127,11 +129,7 @@ export function GoogleCalendarEdit( props ) {
 		content = (
 			<>
 				{ controls }
-				<Placeholder
-					label={ __( 'Google Calendar', 'jetpack' ) }
-					icon={ icon }
-					notices={ noticeUI }
-				>
+				<Placeholder label={ title } icon={ icon } notices={ noticeUI }>
 					<ol className={ `${ defaultClassName }-placeholder-instructions` }>
 						<li>{ permissionsLink }</li>
 						<li>
@@ -156,7 +154,11 @@ export function GoogleCalendarEdit( props ) {
 			<>
 				{ controls }
 				<div>
-					<SandBox html={ html } onFocus={ hideOverlay } />
+					<SandBox
+						title={ __( 'Google Calendar preview', 'jetpack' ) }
+						html={ html }
+						onFocus={ hideOverlay }
+					/>
 					{ ! interactive && (
 						<div className="block-library-embed__interactive-overlay" onMouseUp={ hideOverlay } />
 					) }
