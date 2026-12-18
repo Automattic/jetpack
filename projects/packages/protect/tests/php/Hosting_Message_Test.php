@@ -8,7 +8,6 @@
 namespace Automattic\Jetpack\Protect;
 
 use Automattic\Jetpack\Constants;
-use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -37,7 +36,7 @@ class Hosting_Message_Test extends BaseTestCase {
 	private $requests = 0;
 
 	/**
-	 * Start as a connected admin with the flag on and WordPress.com saying to show the message.
+	 * Start as a connected admin with WordPress.com saying to show the message.
 	 */
 	public function set_up() {
 		parent::set_up();
@@ -55,8 +54,6 @@ class Hosting_Message_Test extends BaseTestCase {
 		Jetpack_Options::update_option( 'id', 123 );
 		Jetpack_Options::update_option( 'blog_token', 'blog.token' );
 		Jetpack_Options::update_option( 'user_tokens', array( $user_id => "token.secret.$user_id" ) );
-		Hosting_Message::register_feature_flag();
-		add_filter( 'jetpack_feature_flag_enabled_' . Hosting_Message::FLAG, '__return_true' );
 
 		$this->requests = 0;
 		$this->response = self::json_response( array( 'show' => true ) );
@@ -64,14 +61,12 @@ class Hosting_Message_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Leave no cache, flags or filters behind.
+	 * Leave no cache or filters behind.
 	 */
 	public function tear_down() {
 		delete_transient( Hosting_Message::TRANSIENT );
 		remove_filter( 'pre_http_request', array( $this, 'answer_as_wpcom' ) );
-		remove_all_filters( 'jetpack_feature_flag_enabled_' . Hosting_Message::FLAG );
 		remove_all_filters( 'jetpack_protect_hosting_message_available' );
-		Feature_Flags::reset();
 		Constants::clear_constants();
 		Status_Cache::clear();
 		parent::tear_down();
@@ -114,11 +109,6 @@ class Hosting_Message_Test extends BaseTestCase {
 	 */
 	public static function provide_unavailable() {
 		return array(
-			'flag off'           => array(
-				function () {
-					add_filter( 'jetpack_feature_flag_enabled_' . Hosting_Message::FLAG, '__return_false', 20 );
-				},
-			),
 			'user dismissed it'  => array(
 				function () {
 					Hosting_Message::dismiss();

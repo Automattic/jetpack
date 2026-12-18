@@ -1,5 +1,4 @@
-Significance: patch
-Type: other
-Comment: Update package dependencies.
+Significance: minor
+Type: enhancement
 
-
+Protect: Show a message about WordPress.com hosting in the Downtime monitoring card when the site was down for an hour or more in the last 30 days.

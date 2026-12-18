@@ -9,7 +9,6 @@ namespace Automattic\Jetpack\Protect;
 
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
-use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Status\Host;
 use Jetpack_Options;
 use WP_REST_Server;
@@ -26,13 +25,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Hosting_Message {
 
 	/**
-	 * Feature flag gating the message.
-	 *
-	 * @var string
-	 */
-	const FLAG = 'protect-downtime-hosting-message';
-
-	/**
 	 * Transient caching WordPress.com's answer for this site.
 	 *
 	 * @var string
@@ -47,22 +39,6 @@ class Hosting_Message {
 	const DISMISSED_META = 'jetpack_protect_hosting_message_dismissed';
 
 	/**
-	 * Register the feature flag.
-	 *
-	 * @return void
-	 */
-	public static function register_feature_flag() {
-		Feature_Flags::register(
-			self::FLAG,
-			array(
-				'default'     => false,
-				'description' => 'Show a hosting message in the Protect dashboard to sites experiencing downtime issues.',
-				'owner'       => 'jetpack-protect',
-			)
-		);
-	}
-
-	/**
 	 * Whether this site and user could see the message, before asking WordPress.com.
 	 *
 	 * @return bool
@@ -70,8 +46,7 @@ class Hosting_Message {
 	public static function is_available() {
 		$host = new Host();
 		// WoA and VIP are ruled out here to save a request; WordPress.com decides every other host.
-		$available = Feature_Flags::is_enabled( self::FLAG )
-			&& ! $host->is_woa_site()
+		$available = ! $host->is_woa_site()
 			&& ! $host->is_vip_site()
 			&& ! class_exists( 'WooCommerce' )
 			&& current_user_can( 'install_plugins' )
