@@ -200,6 +200,16 @@ function register_block() {
 
 	// Hide existing comments
 	add_filter( 'get_comment', __NAMESPACE__ . '\maybe_gate_existing_comments' );
+	add_action(
+		'xmlrpc_call',
+		static function ( $method ) {
+			if ( 'wp.getComments' === $method ) {
+				add_action( 'metadata_lazyloader_queued_objects', __NAMESPACE__ . '\prime_xmlrpc_comment_posts', 10, 2 );
+			} else {
+				remove_action( 'metadata_lazyloader_queued_objects', __NAMESPACE__ . '\prime_xmlrpc_comment_posts' );
+			}
+		}
+	);
 	add_filter( 'comment_feed_join', __NAMESPACE__ . '\remember_comment_feed_join', PHP_INT_MAX, 2 );
 	add_filter( 'comment_feed_where', __NAMESPACE__ . '\exclude_gated_comments_from_feed', 10, 2 );
 
@@ -1508,6 +1518,30 @@ function maybe_close_comments( $default_comments_open, $post_id ) {
 
 	require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
 	return Jetpack_Memberships::user_can_view_post( (int) $post_id );
+}
+
+/**
+ * WP_Comment_Query queues comment metadata before get_comment() checks access, but primes posts afterwards.
+ *
+ * @since $$next-version$$
+ * @param int[]  $ids  Queued object IDs.
+ * @param string $type Object type.
+ */
+function prime_xmlrpc_comment_posts( $ids, $type ) {
+	if ( 'comment' !== $type ) {
+		return;
+	}
+	remove_action( 'metadata_lazyloader_queued_objects', __FUNCTION__ );
+	// A single comment already costs one post lookup.
+	if ( count( $ids ) < 2 || is_reading_comments_in_background() ) {
+		return;
+	}
+
+	_prime_comment_caches( $ids, false );
+	$post_ids = array_unique( array_column( wp_cache_get_multiple( $ids, 'comment' ), 'comment_post_ID' ) );
+	if ( $post_ids ) {
+		_prime_post_caches( $post_ids, \Jetpack_Memberships_Paywall_Rules::is_enabled(), true );
+	}
 }
 
 /**
