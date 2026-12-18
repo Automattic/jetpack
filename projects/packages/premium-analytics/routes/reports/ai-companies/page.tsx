@@ -7,7 +7,6 @@ import { useReportDateFilters } from '@jetpack-premium-analytics/routing';
 import { StatsBreadcrumbs } from '@jetpack-premium-analytics/ui';
 import {
 	ExporterCsvAction,
-	PageEmptyState,
 	ReportDrilldownTable,
 	ReportErrorState,
 	ReportPageLayout,
@@ -91,39 +90,28 @@ export default function AiCompaniesReportPage(): JSX.Element {
 				</>
 			}
 		>
-			{ /* No `withAllTime`: the endpoint serves a year at most. */ }
-			<ReportPageLayout title={ label } dateFilters={ dateFilters }>
-				{ records.isRangeTooLong ? (
-					<PageEmptyState
-						title={ __( 'Choose a shorter period', 'jetpack-premium-analytics-pkg' ) }
-						description={ __(
-							'Requests are available for up to a year at a time. Choose a shorter period.',
-							'jetpack-premium-analytics-pkg'
-						) }
+			<ReportPageLayout title={ label } dateFilters={ dateFilters } withAllTime>
+				<ReportErrorState
+					status={ records }
+					retryDescription={ __(
+						"We couldn't load the AI companies. Please try again in a moment.",
+						'jetpack-premium-analytics-pkg'
+					) }
+				>
+					<ReportDrilldownTable< AiCompanyRecord >
+						data={ records.rows }
+						fields={ fields }
+						getItemId={ getRowId }
+						getItemParentId={ getParentId }
+						hideLevelMarkers
+						collapsible
+						defaultExpanded="none"
+						isLoading={ records.isLoading }
+						isFetching={ records.isFetching }
+						initialView={ RECORDS_VIEW }
+						searchLabel={ __( 'Search companies and bots', 'jetpack-premium-analytics-pkg' ) }
 					/>
-				) : (
-					<ReportErrorState
-						status={ records }
-						retryDescription={ __(
-							"We couldn't load the AI companies. Please try again in a moment.",
-							'jetpack-premium-analytics-pkg'
-						) }
-					>
-						<ReportDrilldownTable< AiCompanyRecord >
-							data={ records.rows }
-							fields={ fields }
-							getItemId={ getRowId }
-							getItemParentId={ getParentId }
-							hideLevelMarkers
-							collapsible
-							defaultExpanded="none"
-							isLoading={ records.isLoading }
-							isFetching={ records.isFetching }
-							initialView={ RECORDS_VIEW }
-							searchLabel={ __( 'Search companies and bots', 'jetpack-premium-analytics-pkg' ) }
-						/>
-					</ReportErrorState>
-				) }
+				</ReportErrorState>
 			</ReportPageLayout>
 		</Page>
 	);

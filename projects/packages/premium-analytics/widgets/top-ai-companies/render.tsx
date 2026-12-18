@@ -1,11 +1,7 @@
 /**
  * External dependencies
  */
-import {
-	isEdgeWindowTooLong,
-	toPostId,
-	useStatsAiCompanies,
-} from '@jetpack-premium-analytics/data';
+import { toPostId, useStatsAiCompanies } from '@jetpack-premium-analytics/data';
 import {
 	Leaderboard,
 	WidgetRoot,
@@ -53,9 +49,7 @@ function TopAiCompaniesInner() {
 	const { reportParams } = useWidgetRootContext();
 	const { comparisonRows, hasComparison, isLoading, isFetching, isError, error, refetch } =
 		useStatsAiCompanies( reportParams );
-	const isRangeTooLong = isEdgeWindowTooLong( reportParams );
-	// A window too long to request still holds the previous window's rows as placeholder data.
-	const companies = isRangeTooLong ? undefined : comparisonRows?.rows;
+	const companies = comparisonRows?.rows;
 	const linkSearch = useWidgetNavigationSearch();
 	const rows = useMemo(
 		() => buildCompanyRows( companies ?? [], linkSearch ),
@@ -112,16 +106,6 @@ function TopAiCompaniesInner() {
 					),
 					onRetry: refetch,
 				} ) }
-				empty={
-					isRangeTooLong
-						? {
-								description: __(
-									'Requests are available for up to a year at a time. Choose a shorter period.',
-									'jetpack-premium-analytics-pkg'
-								),
-							}
-						: undefined
-				}
 				columns={ columns }
 				drillDown={ drillDown }
 				overflowRow={ buildOtherCompaniesRow }

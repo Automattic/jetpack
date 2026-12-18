@@ -10,8 +10,6 @@ import type { StatsBotActivityComparisonGroup, StatsBotActivityReport } from '..
 import type { StatsReportParams } from '../queries/stats-query';
 import type { ReportParams } from '../utils/search';
 
-export { isEdgeWindowTooLong } from '../queries/edge-window';
-
 export function useStatsBotActivity( params: ReportParams, options?: UseStatsOptions ) {
 	const scope = useEdgeScope( params );
 	const report = useStatsReport<

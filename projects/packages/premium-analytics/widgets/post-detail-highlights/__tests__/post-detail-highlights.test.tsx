@@ -265,45 +265,6 @@ describe( 'PostDetailHighlights', () => {
 		expect( tile( 'Views' ) ).toHaveTextContent( /—$/ );
 	} );
 
-	it( 'drops the previous range’s bot figures for a range the edge cannot serve, and says why', async () => {
-		jest.setSystemTime( new Date( '2026-07-10T12:00:00Z' ) );
-		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
-			Promise.resolve(
-				path.includes( 'ua-queries' )
-					? [
-							{
-								url: '/2026/07/01/hello/',
-								ts: '2026-07-08 00:00:00',
-								blocked_requests: '0',
-								human_requests: '0',
-								ai_requests: '7',
-								other_requests: '0',
-							},
-						]
-					: STATS_POST_RESPONSE
-			)
-		);
-		const { rerender } = render(
-			<PostDetailHighlights
-				attributes={ { reportParams: { ...getDefaultQueryParams(), post_id: '779' } } }
-			/>
-		);
-		await waitFor( () => expect( tile( 'AI bots' ) ).toHaveTextContent( /7$/ ) );
-
-		rerender(
-			<PostDetailHighlights
-				attributes={ {
-					reportParams: { ...getDefaultQueryParams( false, 'last-3-years' ), post_id: '779' },
-				} }
-			/>
-		);
-
-		await waitFor( () =>
-			expect( tile( 'AI bots' ) ).toHaveTextContent( /Available for up to a year at a time$/ )
-		);
-		expect( tile( 'AI bots' ) ).toHaveTextContent( /available for up to a year at a time/ );
-	} );
-
 	it( 'shows a metric a plugin registers after the widget mounts, and drops it when the plugin leaves', async () => {
 		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
 			Promise.resolve( path.includes( 'ua-queries' ) ? [] : STATS_POST_RESPONSE )

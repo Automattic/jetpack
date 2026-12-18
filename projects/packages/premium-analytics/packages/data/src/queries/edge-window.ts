@@ -6,42 +6,34 @@ import type { ReportParams } from '../utils/search';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-/** Days a daily or total `stats/ua-queries` range may span; a longer window gets a 400 no retry fixes. */
-export const EDGE_ROLLUP_MAX_DAYS = 366;
-
-/** Days an hourly `stats/ua-queries` series may span. */
-export const EDGE_RAW_MAX_DAYS = 30;
+/** Days the rollup keeps, and the most a daily or total `stats/ua-queries` range may span. */
+export const EDGE_ROLLUP_MAX_DAYS = 731;
 
 /**
  * A report window as the edge templates of `stats/ua-queries` take it: whole
  * days, with an exclusive `end`.
  *
+ * A window longer than the rollup keeps is cut to its last days: the requests before them have expired.
+ *
  * @param params - The report window.
  * @return The bounds, each undefined when the window has no readable day.
  */
 export function edgeWindow( params: Pick< ReportParams, 'from' | 'to' > ) {
-	const start = getDatePart( params.from ) || undefined;
+	const from = getDatePart( params.from ) || undefined;
 	const lastDay = Date.parse( `${ getDatePart( params.to ) }T00:00:00Z` );
-	const end = Number.isFinite( lastDay )
-		? new Date( lastDay + MS_PER_DAY ).toISOString().slice( 0, 10 )
-		: undefined;
+	if ( ! Number.isFinite( lastDay ) ) {
+		return { start: from, end: undefined };
+	}
 
-	return { start, end };
-}
+	const endTime = lastDay + MS_PER_DAY;
+	const earliest = new Date( endTime - EDGE_ROLLUP_MAX_DAYS * MS_PER_DAY )
+		.toISOString()
+		.slice( 0, 10 );
 
-/**
- * Whether a window is longer than `stats/ua-queries` serves, so no request is worth sending.
- *
- * @param params - The report window.
- * @return True when the endpoint would refuse the range.
- */
-export function isEdgeWindowTooLong( params: Pick< ReportParams, 'from' | 'to' > ): boolean {
-	const { start, end } = edgeWindow( params );
-	return (
-		!! start &&
-		!! end &&
-		( Date.parse( end ) - Date.parse( start ) ) / MS_PER_DAY > EDGE_ROLLUP_MAX_DAYS
-	);
+	return {
+		start: from && from < earliest ? earliest : from,
+		end: new Date( endTime ).toISOString().slice( 0, 10 ),
+	};
 }
 
 /** A report window, plus the page the edge templates count when it is scoped to one post. */

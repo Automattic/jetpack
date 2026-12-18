@@ -4,7 +4,6 @@
 import {
 	getDaysBetweenInclusive,
 	isDashboardSectionAvailable,
-	isEdgeBotRequestsRangeTooLong,
 	useStatsEdgeBotRequests,
 	type EdgeRequestSource,
 	type ReportParams,
@@ -21,7 +20,6 @@ import {
 	type PostHighlightsMetric,
 	type PostHighlightsMetricValue,
 } from './metric';
-import type { MetricMessage } from '@jetpack-premium-analytics/widgets-toolkit';
 
 /**
  * The post's edge requests from one source in the page's window.
@@ -49,30 +47,6 @@ function useEdgeSourceValue(
 		hasData,
 		refetch,
 	} = useStatsEdgeBotRequests( params );
-	const rangeTooLongMessage = useMemo< MetricMessage >(
-		() => ( {
-			title: __( 'Available for up to a year at a time', 'jetpack-premium-analytics-pkg' ),
-			description: __(
-				'Requests are available for up to a year at a time. Choose a shorter period.',
-				'jetpack-premium-analytics-pkg'
-			),
-		} ),
-		[]
-	);
-
-	// The query is switched off past a year but still hands back the previous range's figures.
-	if ( isEdgeBotRequestsRangeTooLong( params ) ) {
-		return {
-			value: null,
-			isLoading: false,
-			isFetching: false,
-			isError: false,
-			hasData: false,
-			refetch,
-			message: rangeTooLongMessage,
-		};
-	}
-
 	return {
 		value: primary.data?.summary[ source ] ?? null,
 		previousValue: hasComparison ? ( comparison.data?.summary[ source ] ?? null ) : undefined,
