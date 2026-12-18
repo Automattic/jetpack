@@ -140,7 +140,8 @@ describe( 'Business Hours', () => {
 			name: day,
 			hours: [],
 		} ) );
-		propsSelectedSingleDay.attributes.days[ 0 ].hours = [ { opening: '09:00', closing: '17:00' } ];
+		const originalHours = [ { opening: '09:00', closing: '17:00' } ];
+		propsSelectedSingleDay.attributes.days[ 0 ].hours = originalHours;
 
 		const { rerender } = render( <BusinessHours { ...propsSelectedSingleDay } /> );
 
@@ -157,6 +158,8 @@ describe( 'Business Hours', () => {
 			hours: newHours,
 			name: 'Sun',
 		} );
+		// Mutating the stored array would break Undo and leak into the shared default.
+		expect( originalHours ).toHaveLength( 1 );
 
 		propsSelectedSingleDay.attributes.days[ 0 ].hours = newHours;
 

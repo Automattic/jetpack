@@ -128,13 +128,12 @@ class DayEdit extends Component {
 	addInterval = () => {
 		const { day, attributes, setAttributes } = this.props;
 		const { days } = attributes;
-		day.hours.push( { opening: '', closing: '' } );
 		setAttributes( {
 			days: days.map( value => {
 				if ( value.name === day.name ) {
 					return {
 						...value,
-						hours: day.hours,
+						hours: [ ...value.hours, { opening: '', closing: '' } ],
 					};
 				}
 				return value;
