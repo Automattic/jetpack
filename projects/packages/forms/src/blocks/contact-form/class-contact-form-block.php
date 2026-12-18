@@ -1200,9 +1200,11 @@ class Contact_Form_Block {
 	 * Registers the Form block's editor stylesheet.
 	 *
 	 * @since $$next-version$$
+	 *
+	 * @param string|null $dir Directory of the built editor assets. Defaults to the package's `dist/blocks`.
 	 */
-	public static function register_editor_style() {
-		$dir = dirname( __DIR__, 3 ) . '/dist/blocks';
+	public static function register_editor_style( $dir = null ) {
+		$dir = $dir ?? dirname( __DIR__, 3 ) . '/dist/blocks';
 		if ( wp_style_is( self::EDITOR_STYLE_HANDLE, 'registered' ) || ! file_exists( "$dir/editor.asset.php" ) ) {
 			return;
 		}
@@ -1289,10 +1291,11 @@ class Contact_Form_Block {
 			'../../../dist/blocks/ai-form-plugin.js',
 			__FILE__,
 			array(
-				'dependencies' => array( 'jp-forms-blocks' ),
-				'in_footer'    => true,
-				'textdomain'   => 'jetpack-forms',
-				'enqueue'      => true,
+				'dependencies'     => array( 'jp-forms-blocks' ),
+				'css_dependencies' => array( self::EDITOR_STYLE_HANDLE ),
+				'in_footer'        => true,
+				'textdomain'       => 'jetpack-forms',
+				'enqueue'          => true,
 			)
 		);
 	}

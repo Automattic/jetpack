@@ -600,37 +600,34 @@ class Contact_Form_Block_Test extends BaseTestCase {
 	 * Test that the editor stylesheet is registered without the editor UI styles it would pull into the canvas.
 	 */
 	public function test_register_editor_style() {
-		$dist       = dirname( __DIR__, 3 ) . '/dist';
-		$asset      = "$dist/blocks/editor.asset.php";
-		$make_asset = ! file_exists( $asset );
-		$new_dirs   = array_values(
+		$dir = get_temp_dir() . uniqid( 'jp-forms-editor-style-' );
+		wp_mkdir_p( $dir );
+		file_put_contents( "$dir/editor.asset.php", "<?php return array( 'dependencies' => array( 'wp-components', 'wp-block-editor' ), 'version' => 'test' );" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$added_styles = array_values(
 			array_filter(
-				array( "$dist/blocks", $dist ),
-				function ( $dir ) {
-					return ! is_dir( $dir );
+				array( 'wp-components', 'wp-block-editor' ),
+				function ( $handle ) {
+					return ! wp_style_is( $handle, 'registered' );
 				}
 			)
 		);
-		if ( $make_asset ) {
-			wp_mkdir_p( dirname( $asset ) );
-			file_put_contents( $asset, "<?php return array( 'dependencies' => array( 'wp-components', 'wp-block-editor' ), 'version' => 'test' );" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		foreach ( $added_styles as $handle ) {
+			wp_register_style( $handle, false, array(), '1' );
 		}
-		wp_register_style( 'wp-components', false, array(), '1' );
-		wp_register_style( 'wp-block-editor', false, array(), '1' );
 		wp_deregister_style( Contact_Form_Block::EDITOR_STYLE_HANDLE );
 
 		try {
-			Contact_Form_Block::register_editor_style();
+			Contact_Form_Block::register_editor_style( $dir );
 			$style = wp_styles()->registered[ Contact_Form_Block::EDITOR_STYLE_HANDLE ] ?? null;
 
 			$this->assertNotNull( $style, 'The editor stylesheet should be registered.' );
 			$this->assertStringContainsString( 'dist/blocks/editor', $style->src );
 			$this->assertSame( array(), $style->deps );
 		} finally {
-			if ( $make_asset ) {
-				unlink( $asset ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-			}
-			array_map( 'rmdir', $new_dirs ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+			wp_deregister_style( Contact_Form_Block::EDITOR_STYLE_HANDLE );
+			array_map( 'wp_deregister_style', $added_styles );
+			unlink( "$dir/editor.asset.php" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+			rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
 		}
 	}
 
