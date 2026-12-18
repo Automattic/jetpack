@@ -41,9 +41,6 @@ export { compareOptionalNumbers } from './compare-optional-numbers';
 export {
 	formatEmailRate,
 	getClicksRateSignals,
-	getEmailTrackingOffDescription,
-	getEmailTrackingOffLabel,
-	getEmailTrackingOffMessage,
 	getKnownEmailRate,
 	getOpensRateSignals,
 	isEmailRateKnown,

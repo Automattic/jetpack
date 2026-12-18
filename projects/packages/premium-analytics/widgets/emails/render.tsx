@@ -8,7 +8,6 @@ import {
 	AbbreviatedValue,
 	formatEmailRate,
 	formatListMetricCount,
-	getEmailTrackingOffDescription,
 	getListMetricLabel,
 	isEmailRateKnown,
 	LeaderboardSkeleton,
@@ -136,6 +135,11 @@ function describeClicks( clicks: number, exactClicks: string, rate: string, isRa
 }
 
 function metricValues( row: EmailRow, metric: EmailMetric ) {
+	const trackingOffDescription = __(
+		'Tracking was turned off for this email.',
+		'jetpack-premium-analytics-pkg'
+	);
+
 	if ( metric === 'clicks' ) {
 		const signals = {
 			total: row.clicks,
@@ -151,7 +155,7 @@ function metricValues( row: EmailRow, metric: EmailMetric ) {
 			trackingDisabled: Boolean( row.trackingDisabled ),
 			formatRestored: ( full: string ) => formatListMetricCount( 'clicks', row.clicks, full ),
 			description: row.trackingDisabled
-				? getEmailTrackingOffDescription()
+				? trackingOffDescription
 				: describeClicks( row.clicks, exact, rate, isEmailRateKnown( signals ) ),
 		};
 	}
@@ -170,7 +174,7 @@ function metricValues( row: EmailRow, metric: EmailMetric ) {
 		trackingDisabled: Boolean( row.trackingDisabled ),
 		formatRestored: ( full: string ) => formatListMetricCount( 'opens', row.opens, full ),
 		description: row.trackingDisabled
-			? getEmailTrackingOffDescription()
+			? trackingOffDescription
 			: describeOpens( row.opens, exact, rate, isEmailRateKnown( signals ) ),
 	};
 }
