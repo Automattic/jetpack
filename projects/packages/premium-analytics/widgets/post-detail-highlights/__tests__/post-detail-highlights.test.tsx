@@ -9,6 +9,7 @@ import { useState } from 'react';
 /**
  * Internal dependencies
  */
+import { routeEdgeDataStart } from '../../../tests/js/edge-data-start-test-utils';
 import { POST_HIGHLIGHTS_METRICS_FILTER, type PostHighlightsMetric } from '../metric';
 import { getPostHighlightsMetrics } from '../metrics';
 import PostDetailHighlights from '../render';
@@ -18,7 +19,7 @@ jest.mock( '@wordpress/api-fetch', () => jest.fn() );
 // WidgetRoot reads URL search params as a fallback for report params; outside a matched route the real hook warns and throws.
 jest.mock( '@wordpress/route', () => jest.requireActual( '../../test-utils' ).mockWordPressRoute );
 
-const mockApiFetch = apiFetch as unknown as jest.Mock;
+const mockApiFetch = jest.fn();
 
 const STATS_POST_RESPONSE = {
 	data: [ [ '2026-07-01', 1234 ] ],
@@ -102,6 +103,7 @@ describe( 'PostDetailHighlights', () => {
 		jest.useFakeTimers();
 		queryClient.clear();
 		mockApiFetch.mockReset();
+		routeEdgeDataStart( apiFetch as unknown as jest.Mock, mockApiFetch );
 		setSections( [ 'traffic', 'ai' ] );
 	} );
 
