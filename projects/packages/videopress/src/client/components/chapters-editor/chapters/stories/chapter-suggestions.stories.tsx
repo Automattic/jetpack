@@ -29,6 +29,12 @@ const SUGGESTED: ChapterSuggestionsResponse = {
 	],
 };
 
+const DISMISSIBLE: Answers = {
+	GET: SUGGESTED,
+	POST: SUGGESTED,
+	DELETE: { enabled: true, status: 'dismissed' },
+};
+
 type PanelProps = {
 	/** Chapter lines in the video description. */
 	description: string;
@@ -75,13 +81,13 @@ export default meta;
 type Story = StoryObj< typeof Panel >;
 
 export const Waiting: Story = {
-	args: { description: '', route: { GET: SUGGESTED } },
+	args: { description: '', route: DISMISSIBLE },
 };
 
 export const BesideExistingChapters: Story = {
 	args: {
 		description: '00:00 Welcome\n03:00 My own chapter',
-		route: { GET: SUGGESTED },
+		route: DISMISSIBLE,
 	},
 };
 

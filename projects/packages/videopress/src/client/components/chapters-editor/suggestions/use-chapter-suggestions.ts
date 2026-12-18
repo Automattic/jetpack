@@ -32,7 +32,7 @@ export const POLL_LIMIT = 60;
 export type ChapterSuggestions = {
 	/** Whether the site may get suggestions. Nothing is shown otherwise. */
 	enabled: boolean;
-	/** The server's answer, or null before the first one. */
+	/** The server's answer plus any dismissal since, or null before the first one. */
 	response: ChapterSuggestionsResponse | null;
 	/** The suggestions to offer now. */
 	staged: StagedSuggestion[];
@@ -116,6 +116,12 @@ export function useChapterSuggestions(
 		[ response, session, dismissed ]
 	);
 
+	// The server only reports a dismissal on the next read; without this, dismissing leaves no way back.
+	const latest: ChapterSuggestionsResponse | null =
+		response?.status === 'available' && staged.length === 0 && dismissed.size > 0
+			? { ...response, status: 'dismissed' }
+			: response;
+
 	useEffect( () => {
 		if ( staged.length > 0 && ! shownRef.current ) {
 			shownRef.current = true;
@@ -128,7 +134,7 @@ export function useChapterSuggestions(
 
 	const suggest = useCallback( () => {
 		analytics.tracks.recordEvent( 'jetpack_videopress_chapters_suggest_click', {
-			previous_status: response?.status ?? 'none',
+			previous_status: latest?.status ?? 'none',
 		} );
 		setRequesting( true );
 		setFailed( false );
@@ -138,7 +144,7 @@ export function useChapterSuggestions(
 			.then( setResponse )
 			.catch( () => setFailed( true ) )
 			.finally( () => setRequesting( false ) );
-	}, [ guid, response?.status ] );
+	}, [ guid, latest?.status ] );
 
 	// Dismissals stay local until nothing is left on offer, so undoing an accept still offers it.
 	const settle = useCallback(
@@ -206,7 +212,7 @@ export function useChapterSuggestions(
 
 	return {
 		enabled: response?.enabled ?? false,
-		response,
+		response: latest,
 		staged,
 		requesting,
 		failed,

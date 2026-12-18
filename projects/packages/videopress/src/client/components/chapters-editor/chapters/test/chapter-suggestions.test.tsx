@@ -134,7 +134,9 @@ describe( 'ChapterSuggestions', () => {
 			const methodsBeforeTheLast = fetchMock.mock.calls.map( ( [ { method } ] ) => method );
 			await user.click( screen.getByRole( 'button', { name: clicks[ 2 ] } ) );
 			const last = fetchMock.mock.lastCall?.[ 0 ];
-			const offeredAfterTheLast = screen.queryByTestId( 'chapters-suggestions' );
+			const offeredAfterTheLast = within( screen.getByTestId( 'chapters-suggestions' ) )
+				.getAllByRole( 'button' )
+				.map( button => button.textContent );
 			await user.click( screen.getByRole( 'button', { name: 'Undo' } ) );
 
 			expect( {
@@ -147,11 +149,36 @@ describe( 'ChapterSuggestions', () => {
 			} ).toEqual( {
 				methodsBeforeTheLast: [ 'GET' ],
 				last: { path: PATH, method: 'DELETE' },
-				offeredAfterTheLast: null,
+				offeredAfterTheLast: [ 'Suggest chapters' ],
 				offeredAfterUndo: [ 'Accept “Setting up”' ],
 			} );
 		}
 	);
+
+	it( 'offers a way back as soon as everything is dismissed', async () => {
+		answer( {
+			GET: [ AVAILABLE ],
+			POST: [ AVAILABLE ],
+			DELETE: [ { enabled: true, status: 'dismissed' } ],
+		} );
+		const user = userEvent.setup();
+		render( <Harness /> );
+
+		await user.click( await screen.findByRole( 'button', { name: 'Dismiss' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Suggest chapters' } ) );
+
+		expect( {
+			offeredAgain: screen.getAllByRole( 'button', { name: /^Accept “/ } ).length,
+			methods: fetchMock.mock.calls.map( ( [ { method } ] ) => method ),
+			previousStatus: recordEvent.mock.calls.find(
+				( [ name ] ) => name === 'jetpack_videopress_chapters_suggest_click'
+			)?.[ 1 ],
+		} ).toEqual( {
+			offeredAgain: 3,
+			methods: [ 'GET', 'DELETE', 'POST' ],
+			previousStatus: { previous_status: 'dismissed' },
+		} );
+	} );
 
 	it( 'asks for a suggestion and stages it once it is ready', async () => {
 		jest.useFakeTimers();
