@@ -1,4 +1,5 @@
-import { render, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import GifEdit from '../edit';
 import useFetchGiphyData from '../hooks/use-fetch-giphy-data';
 import { getUrl, getPaddingTop, getEmbedUrl } from '../utils';
@@ -137,6 +138,26 @@ describe( 'GifEdit', () => {
 		expect( container.querySelector( 'figcaption' ) ).toBeInTheDocument();
 		// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
 		expect( container.querySelector( '.wp-block-jetpack-gif-wrapper iframe' ) ).toBeInTheDocument();
+	} );
+
+	test( 'moves focus to the search field only when the GIF cover is activated', async () => {
+		const user = userEvent.setup();
+		render(
+			<GifEdit
+				{ ...defaultProps }
+				isSelected
+				attributes={ { ...defaultAttributes, giphyUrl: GIPHY_DATA[ 0 ].embed_url } }
+			/>
+		);
+
+		const cover = screen.getByRole( 'button', { name: 'Search for a different GIF' } );
+		cover.focus();
+
+		await user.keyboard( 'a' );
+		expect( cover ).toHaveFocus();
+
+		await user.keyboard( '{Enter}' );
+		expect( screen.getByRole( 'textbox', { name: 'Search' } ) ).toHaveFocus();
 	} );
 
 	describe( 'does not embed stored urls that are not allowed', () => {
