@@ -794,17 +794,23 @@ class Main_Features_Test extends TestCase {
 	 *
 	 * @dataProvider provide_info_url_sources
 	 *
-	 * @param bool   $is_wpcom Whether the site is on WordPress.com.
-	 * @param string $source   The redirect source the Backup feature carries.
+	 * @param array  $constants The hosting constants the site defines.
+	 * @param string $source    The redirect source the Backup feature carries.
 	 */
 	#[DataProvider( 'provide_info_url_sources' )]
-	public function test_info_url_is_a_redirect( $is_wpcom, $source ) {
+	public function test_info_url_is_a_redirect( $constants, $source ) {
 		$info_urls = array();
-		Constants::set_constant( 'IS_WPCOM', $is_wpcom );
+		foreach ( $constants as $name => $value ) {
+			Constants::set_constant( $name, $value );
+		}
+		Cache::clear();
 		try {
 			$info_urls = array_column( Main_Features::get_features(), 'info_url', 'slug' );
 		} finally {
-			Constants::clear_single_constant( 'IS_WPCOM' );
+			foreach ( array_keys( $constants ) as $name ) {
+				Constants::clear_single_constant( $name );
+			}
+			Cache::clear();
 		}
 
 		$this->assertStringStartsWith( "https://jetpack.com/redirect/?source={$source}&", $info_urls['backup'] );
@@ -817,8 +823,16 @@ class Main_Features_Test extends TestCase {
 	 */
 	public static function provide_info_url_sources() {
 		return array(
-			'self-hosted'   => array( false, 'my-jetpack-learn-more-backup' ),
-			'WordPress.com' => array( true, 'my-jetpack-learn-more-wpcom-backup' ),
+			'self-hosted'          => array( array(), 'my-jetpack-learn-more-backup' ),
+			'WordPress.com Simple' => array( array( 'IS_WPCOM' => true ), 'my-jetpack-learn-more-wpcom-backup' ),
+			'WordPress.com Atomic' => array(
+				array(
+					'ATOMIC_SITE_ID'       => 1,
+					'ATOMIC_CLIENT_ID'     => 2,
+					'WPCOMSH__PLUGIN_FILE' => true,
+				),
+				'my-jetpack-learn-more-wpcom-backup',
+			),
 		);
 	}
 
