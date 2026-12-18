@@ -7,7 +7,6 @@ declare global {
 		videoPressEditorState: {
 			extensions: VideoPressExtensionsProps;
 			siteType: 'simple' | 'atomic' | 'jetpack';
-			myJetpackConnectUrl: string;
 			isVideoPressModuleActive: '' | '1';
 			isStandaloneActive: '' | '1';
 			// Feature gate mirrored from `Admin_UI::is_chapters_editor_enabled()`.
