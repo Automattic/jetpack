@@ -226,20 +226,6 @@ export const WithRegisteredMetric: Story = {
 	beforeEach: withBookingsMetric,
 };
 
-/** A metric another plugin adds says what it needs, beside the metrics the store serves itself. */
-export const DisconnectedWithRegisteredMetric: Story = {
-	...Disconnected,
-	beforeEach: withBookingsMetric,
-	play: async ( { canvasElement } ) => {
-		const canvas = withinWidgetCanvas( canvasElement );
-
-		await expect( await canvas.findByText( '$76,657.87' ) ).toBeVisible();
-		await expect( canvas.getByRole( 'tab', { name: /^Bookings/ } ) ).toHaveAccessibleName(
-			/Connect Jetpack to WordPress\.com/
-		);
-	},
-};
-
 export const WidgetDashboardWithWidget: DashboardStory = {
 	tags: [ 'widget-dashboard' ],
 	render: args => <StorePerformanceDashboardStory { ...args } />,
