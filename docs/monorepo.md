@@ -441,7 +441,7 @@ If `.extra.autorelease` is set to an object, the following are recognized:
 
 * `.extra.autorelease.slug`: Base name for the zip file, and the name of the base directory inside. If this is omitted, `.extra.wp-plugin-slug` or `.extra.beta-plugin-slug` will be used. If that is also not set, the portion of `.name` after the `/` will be used.
 * `.extra.autorelease.titlefmt`: Format for the release title. Must contain a single `%s`, which will be replaced with the version tagged. If omitted, the release title will simply be the version number.
-* `.extra.autorelease.rolling-release`: If `true`, every push to trunk creates a rolling release from trunk, and rolling releases older than a day are deleted. If set to a cron expression (e.g. `"0 0 * * *"`), rolling releases are created on that schedule instead of on every push. Either way, a rolling release can also be created manually by running the workflow on trunk.
+* `.extra.autorelease.rolling-release`: If `true`, every push to trunk creates a rolling release from trunk, and rolling releases older than a day are deleted. If set to a cron expression (e.g. `"0 0 * * *"`), rolling releases are created on that schedule instead of on every push. Note that crons are a best-effort and not guaranteed by GitHub to stay on schedule. Either way, a rolling release can also be created manually by running the workflow on trunk.
 
 Versions with a prerelease suffix (e.g. `1.2-beta` or `1.2-a.3`) are marked as prereleases on GitHub. This includes rolling releases, which always carry an `-alpha` suffix.
 
