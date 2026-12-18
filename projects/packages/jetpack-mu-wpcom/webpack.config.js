@@ -151,6 +151,20 @@ module.exports = async () => {
 						},
 					} ),
 
+					// newspack-components has i18n calls.
+					jetpackWebpackConfig.TranspileRule( {
+						includeNodeModules: [ 'newspack-components/' ],
+						babelOpts: {
+							configFile: false,
+							plugins: [
+								[
+									require.resolve( '@automattic/babel-plugin-replace-textdomain' ),
+									{ textdomain: 'jetpack-mu-wpcom' },
+								],
+							],
+						},
+					} ),
+
 					// Workarounds for non-extracted `@wordpress/*` packages.
 					...jetpackWebpackConfig.BundledWpPkgsTranspileRules(),
 

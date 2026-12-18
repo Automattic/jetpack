@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Plugins: Always remove temporary files after checking an uploaded plugin.

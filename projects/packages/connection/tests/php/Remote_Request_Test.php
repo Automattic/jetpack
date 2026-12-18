@@ -66,6 +66,7 @@ class Remote_Request_Test extends BaseTestCase {
 		remove_all_filters( 'jetpack_constant_default_value' );
 		Constants::clear_constants();
 		\Jetpack_Options::delete_option( 'id' );
+		\Jetpack_Options::delete_option( 'fallback_no_verify_ssl_certs' );
 
 		$this->error_handler->delete_all_errors();
 
@@ -659,6 +660,90 @@ class Remote_Request_Test extends BaseTestCase {
 		$responses = Client::wpcom_json_api_get_multiple_as_blog( array( array( 'path' => '/sites/12345/stats' ) ) );
 
 		$this->assertSame( 'http_request_not_executed', $responses[0]->get_error_code() );
+	}
+
+	/**
+	 * Test that a saved certificate fallback flag does not turn certificate checks off and is reset to 0.
+	 *
+	 * @dataProvider provide_signed_request_paths
+	 *
+	 * @param bool $batch Whether to send through the batch path.
+	 */
+	#[DataProvider( 'provide_signed_request_paths' )]
+	public function test_saved_fallback_flag_keeps_certificate_checks( $batch ) {
+		Jetpack_Options::update_option( 'blog_token', 'asdasd.123' );
+		Jetpack_Options::update_option( 'fallback_no_verify_ssl_certs', 1700000000 );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$sslverify = array();
+		add_filter(
+			'pre_http_request',
+			static function ( $response, $args ) use ( &$sslverify ) {
+				$sslverify[] = $args['sslverify'];
+				return array(
+					'headers'  => array(),
+					'body'     => '{}',
+					'response' => array( 'code' => 200 ),
+				);
+			},
+			20,
+			2
+		);
+
+		if ( $batch ) {
+			Client::wpcom_json_api_get_multiple_as_blog(
+				array(
+					'stats'  => array( 'path' => '/sites/12345/stats' ),
+					'visits' => array( 'path' => '/sites/12345/stats/visits' ),
+				)
+			);
+		} else {
+			Client::wpcom_json_api_request_as_blog( '/sites/12345/stats' );
+		}
+
+		$this->assertSame( $batch ? array( true, true ) : array( true ), $sslverify );
+		$this->assertSame( 0, Jetpack_Options::get_option( 'fallback_no_verify_ssl_certs' ) );
+	}
+
+	/**
+	 * Single and batch signed request paths.
+	 *
+	 * @return array
+	 */
+	public static function provide_signed_request_paths() {
+		return array(
+			'single' => array( false ),
+			'batch'  => array( true ),
+		);
+	}
+
+	/**
+	 * Test that a certificate failure is returned without an unverified retry or a saved fallback flag.
+	 */
+	public function test_certificate_failure_is_not_retried_without_verification() {
+		$sslverify = array();
+		add_filter(
+			'pre_http_request',
+			static function ( $response, $args ) use ( &$sslverify ) {
+				$sslverify[] = $args['sslverify'];
+				return $args['sslverify']
+					? new \WP_Error( 'http_request_failed', 'cURL error 60: Peer certificate cannot be authenticated with given CA certificates' )
+					: array(
+						'headers'  => array(),
+						'body'     => '',
+						'response' => array( 'code' => 200 ),
+					);
+			},
+			20,
+			2
+		);
+
+		// Registration passes `true` for the third argument.
+		$response = Client::_wp_remote_request( 'https://jetpack.wordpress.com/jetpack.register/1/', array( 'method' => 'POST' ), true );
+
+		$this->assertInstanceOf( 'WP_Error', $response );
+		$this->assertSame( 'http_request_failed', $response->get_error_code() );
+		$this->assertSame( array( true ), $sslverify );
+		$this->assertSame( 0, Jetpack_Options::get_option( 'fallback_no_verify_ssl_certs' ) );
 	}
 
 	/**

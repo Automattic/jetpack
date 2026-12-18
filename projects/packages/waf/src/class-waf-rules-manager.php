@@ -144,7 +144,7 @@ class Waf_Rules_Manager {
 	/**
 	 * Generate every rules file.
 	 *
-	 * On multisite, a failed rules request doesn't stop the rest, because old values from another site could stay in use.
+	 * A failed rules request doesn't stop the IP lists from being written; its error is thrown afterwards.
 	 *
 	 * @since 0.33.1
 	 *
@@ -156,7 +156,7 @@ class Waf_Rules_Manager {
 		try {
 			self::generate_automatic_rules();
 		} catch ( Waf_Exception $e ) {
-			if ( ! Waf_Multisite::is_shared() || $e instanceof File_System_Exception ) {
+			if ( $e instanceof File_System_Exception ) {
 				throw $e;
 			}
 			$api_error = $e;
@@ -233,6 +233,7 @@ class Waf_Rules_Manager {
 	 * @throws Waf_Exception       If site is not registered.
 	 * @throws Rules_API_Exception If API did not respond 200.
 	 * @throws Rules_API_Exception If data is missing from response.
+	 * @throws Rules_API_Exception If the rules use anything the rules compiler does not emit.
 	 *
 	 * @return array
 	 */
@@ -242,6 +243,9 @@ class Waf_Rules_Manager {
 			throw new Waf_Exception( 'Site is not registered' );
 		}
 
+		// So that an older Connection package, which can skip certificate checks, still verifies the rules download.
+		add_filter( 'jetpack_client_verify_ssl_certs', '__return_true', 999 );
+
 		$response = Client::wpcom_json_api_request_as_blog(
 			sprintf( '/sites/%s/waf-rules', $blog_id ),
 			'2',
@@ -249,6 +253,8 @@ class Waf_Rules_Manager {
 			null,
 			'wpcom'
 		);
+
+		remove_filter( 'jetpack_client_verify_ssl_certs', '__return_true', 999 );
 
 		$response_code = wp_remote_retrieve_response_code( $response );
 
@@ -259,8 +265,12 @@ class Waf_Rules_Manager {
 		$rules_json = wp_remote_retrieve_body( $response );
 		$rules      = json_decode( $rules_json, true );
 
-		if ( empty( $rules['data'] ) || ( Waf_Multisite::is_shared() && ! is_string( $rules['data'] ) ) ) {
+		if ( empty( $rules['data'] ) ) {
 			throw new Rules_API_Exception( 'Data missing from response.' );
+		}
+
+		if ( ! Waf_Rules_Validator::is_valid( $rules['data'] ) ) {
+			throw new Rules_API_Exception( 'Rules in response failed validation.' );
 		}
 
 		return $rules['data'];

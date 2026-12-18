@@ -243,7 +243,7 @@ class Blaze {
 	 *
 	 * Hooked from init() rather than the menu, because the shell's guest endpoint is an admin-ajax request with no admin_menu.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.31.0
 	 *
 	 * @param array $members Shell members keyed by admin page slug.
 	 * @return array

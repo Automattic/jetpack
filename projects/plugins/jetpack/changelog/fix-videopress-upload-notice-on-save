@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+VideoPress: Only show the "finish your video upload" notice when someone tries to save or publish during an upload, and stop "Save draft" from saving the post before the video is uploaded.

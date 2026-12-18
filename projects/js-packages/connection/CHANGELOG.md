@@ -2,6 +2,14 @@
 
 ### This is a list detailing changes for the Jetpack RNA Connection Component releases.
 
+## [2.23.2] - 2026-12-17
+### Changed
+- Update dependencies.
+
+## [2.23.1] - 2026-12-17
+### Changed
+- Update dependencies.
+
 ## [2.23.0] - 2026-12-16
 ### Added
 - Add a connection entry-point name for the newsletter Email Design screen. [#56167]
@@ -1695,6 +1703,8 @@
 - `Main` and `ConnectUser` components added.
 - `JetpackRestApiClient` API client added.
 
+[2.23.2]: https://github.com/Automattic/jetpack-connection-js/compare/v2.23.1...v2.23.2
+[2.23.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.23.0...v2.23.1
 [2.23.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.22.2...v2.23.0
 [2.22.2]: https://github.com/Automattic/jetpack-connection-js/compare/v2.22.1...v2.22.2
 [2.22.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.22.0...v2.22.1
