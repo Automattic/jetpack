@@ -1,6 +1,6 @@
 import apiFetch from '@wordpress/api-fetch';
 import { useCallback, useEffect, useState } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/ui';
 import formatNumber from '../../components/format-number';
 import { recordEvent, recordViewOnce } from '../../data/tracks';
@@ -13,22 +13,47 @@ const PLUGIN_FILE = 'wpcom-migration/wpcom_migration';
 const MIGRATION_URL = 'admin.php?page=wpcom-migration-status';
 const PLUGIN_SEARCH_URL = 'plugin-install.php?tab=search&type=term&s=wpcom-migration';
 const RECENT_DAYS = 30;
-const DOWNTIME_THRESHOLD_MINUTES = 15;
+const DOWNTIME_THRESHOLD_MINUTES = 60;
 // The uptime WordPress.com hosting advertises.
 const WPCOM_UPTIME = 0.9999;
 const PERCENT = { style: 'percent', maximumFractionDigits: 2 } as const;
 
 /**
+ * Minutes the site was down over the recent days.
+ *
+ * @param days - Daily uptime, oldest first.
+ * @return The minutes.
+ */
+export function getRecentDowntime( days: UptimeDay[] ): number {
+	return days
+		.slice( -RECENT_DAYS )
+		.reduce( ( sum, day ) => sum + ( day.status === 'down' ? day.downtimeInMinutes : 0 ), 0 );
+}
+
+/**
  * Whether the site was down long enough recently to offer the message.
  *
  * @param days - Daily uptime, oldest first.
- * @return Whether it was down for more than the threshold over the recent days.
+ * @return Whether it was down for at least the threshold over the recent days.
  */
 export function hasRecentDowntime( days: UptimeDay[] ): boolean {
-	const minutes = days
-		.slice( -RECENT_DAYS )
-		.reduce( ( sum, day ) => sum + ( day.status === 'down' ? day.downtimeInMinutes : 0 ), 0 );
-	return minutes > DOWNTIME_THRESHOLD_MINUTES;
+	return getRecentDowntime( days ) >= DOWNTIME_THRESHOLD_MINUTES;
+}
+
+/**
+ * A downtime as whole minutes, or as whole hours from an hour up, rounded down to keep "at least" true.
+ *
+ * @param minutes - The downtime in minutes.
+ * @return The duration.
+ */
+export function formatDowntime( minutes: number ): string {
+	if ( minutes < 60 ) {
+		/* translators: %d is a number of minutes. */
+		return sprintf( _n( '%d minute', '%d minutes', minutes, 'jetpack-protect-pkg' ), minutes );
+	}
+	const hours = Math.floor( minutes / 60 );
+	/* translators: %d is a number of hours. */
+	return sprintf( _n( '%d hour', '%d hours', hours, 'jetpack-protect-pkg' ), hours );
 }
 
 /**
@@ -56,9 +81,11 @@ async function installMigrationPlugin() {
 /**
  * Suggests WordPress.com hosting to a site experiencing downtime issues, once WordPress.com says it may.
  *
+ * @param props                 - Props.
+ * @param props.downtimeMinutes - Minutes the site was down over the last 30 days.
  * @return The notice, or nothing.
  */
-export default function HostingMessage() {
+export default function HostingMessage( { downtimeMinutes }: { downtimeMinutes: number } ) {
 	const [ show, setShow ] = useState( false );
 	const [ installing, setInstalling ] = useState( false );
 	const [ failed, setFailed ] = useState( false );
@@ -104,14 +131,17 @@ export default function HostingMessage() {
 
 	return (
 		<Notice.Root intent="info">
-			<Notice.Title>{ __( 'Your site has been going down', 'jetpack-protect-pkg' ) }</Notice.Title>
+			<Notice.Title>
+				{ __( 'Looks like your site has gone down lately', 'jetpack-protect-pkg' ) }
+			</Notice.Title>
 			<Notice.Description>
 				{ sprintf(
-					/* translators: %s is an uptime percentage, like 99.99%. */
+					/* translators: %1$s is a duration, like "2 hours". %2$s is an uptime percentage, like 99.99%. */
 					__(
-						'Your site was down for more than 15 minutes in the last 30 days. WordPress.com hosting has more than %s uptime.',
+						'We noticed your site has been down for at least %1$s over the last 30 days. We want the best for your site and recommend hosting with WordPress.com, which has over %2$s uptime. You can migrate right from your admin.',
 						'jetpack-protect-pkg'
 					),
+					formatDowntime( downtimeMinutes ),
 					formatNumber( WPCOM_UPTIME, PERCENT )
 				) }
 			</Notice.Description>

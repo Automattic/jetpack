@@ -99,9 +99,9 @@ describe( 'MonitorCard', () => {
 	} );
 
 	it.each( [
-		[ 'the site qualifies and was down long enough', true, 16, true ],
-		[ 'the site does not qualify', false, 16, false ],
-		[ 'the site was not down long enough', true, 15, false ],
+		[ 'the site qualifies and was down long enough', true, 60, true ],
+		[ 'the site does not qualify', false, 60, false ],
+		[ 'the site was not down long enough', true, 59, false ],
 	] )(
 		'asks about the hosting message only when %s',
 		async ( _name, hostingMessage, downtimeInMinutes, asked ) => {
