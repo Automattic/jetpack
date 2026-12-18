@@ -42,7 +42,7 @@ describe( 'sanitizeStatsBotActivityResponse', () => {
 } );
 
 describe( 'mergeStatsBotActivityComparisonRows', () => {
-	it( 'pairs groups by key and bots by name, leaving out what the comparison period lacks', () => {
+	it( 'pairs groups by key and bots by name, and adds the groups only the comparison period has at zero', () => {
 		const merged = mergeStatsBotActivityComparisonRows(
 			{
 				data: [
@@ -83,6 +83,13 @@ describe( 'mergeStatsBotActivityComparisonRows', () => {
 				previousValue: undefined,
 				botsHaveComparison: false,
 				bots: [ { name: 'Applebot', requests: 7, previousValue: undefined } ],
+			},
+			{
+				key: 'search_engines',
+				requests: 0,
+				previousValue: 90,
+				botsHaveComparison: true,
+				bots: [ { name: 'Googlebot', requests: 0, previousValue: 90 } ],
 			},
 		] );
 	} );
