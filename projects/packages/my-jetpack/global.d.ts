@@ -631,6 +631,7 @@ interface Window {
 		myJetpackFlags: {
 			accountConnect?: boolean;
 			headerControls?: boolean;
+			hostAllowsAi?: boolean;
 			overviewV1: boolean;
 			premiumAnalyticsEnabled: boolean;
 			showAiModuleToggle: boolean;
