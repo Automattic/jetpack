@@ -1,6 +1,10 @@
 import apiFetch from '@wordpress/api-fetch';
+import { Stack } from '@wordpress/ui';
+import { useState } from 'react';
+import { useChapterSuggestions } from '../../suggestions/use-chapter-suggestions';
 import { useChaptersStore } from '../../use-chapters-store';
 import ChaptersPanel from '../chapters-panel';
+import ChaptersTimeline from '../chapters-timeline';
 import type { ChapterSuggestionsResponse } from '../../suggestions/api';
 import type { Meta, StoryObj } from '@storybook/react';
 
@@ -35,7 +39,7 @@ const DISMISSIBLE: Answers = {
 	DELETE: { enabled: true, status: 'dismissed' },
 };
 
-type PanelProps = {
+type EditorProps = {
 	/** Chapter lines in the video description. */
 	description: string;
 	/** What the route answers, by method. */
@@ -43,42 +47,55 @@ type PanelProps = {
 };
 
 /**
- * The chapters panel over a real chapters store, as the chapter manager
- * modal hosts it.
+ * The timeline and the chapters panel over a real chapters store, as the
+ * chapter manager modal hosts them.
  *
  * @param props             - Component props.
  * @param props.description - Chapter lines in the video description.
  * @param props.route       - What the route answers, by method.
- * @return The panel.
+ * @return The editor.
  */
-function Panel( { description, route }: PanelProps ) {
+function Editor( { description, route }: EditorProps ) {
 	answers = route;
+	const [ currentMs, setCurrentMs ] = useState( 0 );
 	const { session, dispatch } = useChaptersStore( {
 		description,
 		durationMs: 640_000,
 		locked: false,
 	} );
+	const suggestions = useChapterSuggestions( 'aBcD1234', session, dispatch );
 	return (
-		<div style={ { maxWidth: 420 } }>
-			<ChaptersPanel
-				session={ session }
-				dispatch={ dispatch }
-				onSeek={ () => {} }
-				locked={ false }
-				readOnly={ false }
-				guid="aBcD1234"
-			/>
-		</div>
+		<Stack className="vp-chapters-tokens" gap="lg" align="flex-start">
+			<div style={ { flex: 1, minInlineSize: 0 } }>
+				<ChaptersTimeline
+					session={ session }
+					dispatch={ dispatch }
+					currentMs={ currentMs }
+					onSeek={ setCurrentMs }
+					onTogglePlay={ () => {} }
+					playing={ false }
+					suggestions={ suggestions.staged }
+				/>
+			</div>
+			<div style={ { inlineSize: 320 } }>
+				<ChaptersPanel
+					session={ session }
+					dispatch={ dispatch }
+					onSeek={ setCurrentMs }
+					suggestions={ suggestions }
+				/>
+			</div>
+		</Stack>
 	);
 }
 
-const meta: Meta< typeof Panel > = {
+const meta: Meta< typeof Editor > = {
 	title: 'Packages/VideoPress/Chapters/Suggestions',
-	component: Panel,
+	component: Editor,
 };
 export default meta;
 
-type Story = StoryObj< typeof Panel >;
+type Story = StoryObj< typeof Editor >;
 
 export const Waiting: Story = {
 	args: { description: '', route: DISMISSIBLE },

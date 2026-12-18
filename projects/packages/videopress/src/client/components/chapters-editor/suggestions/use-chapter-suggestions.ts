@@ -1,5 +1,5 @@
 /**
- * The chapters panel's AI suggestions. Accepting is an ordinary, undoable
+ * The chapters editor's AI suggestions. Accepting is an ordinary, undoable
  * session edit, so the server only hears about dismissals.
  */
 import analytics from '@automattic/jetpack-analytics';
@@ -34,7 +34,7 @@ export type ChapterSuggestions = {
 	enabled: boolean;
 	/** The server's answer plus any dismissal since, or null before the first one. */
 	response: ChapterSuggestionsResponse | null;
-	/** The suggestions to offer now. */
+	/** The suggestions to offer now; always empty while not enabled. */
 	staged: StagedSuggestion[];
 	/** True while asking for a suggestion. */
 	requesting: boolean;
@@ -55,30 +55,48 @@ export type ChapterSuggestions = {
 };
 
 /**
- * Own the chapters panel's AI suggestions.
+ * An answer from the server, and the video it is about.
+ */
+type Answer = { guid: string; response: ChapterSuggestionsResponse };
+
+/**
+ * Own the chapters editor's AI suggestions. Call it once per editor, in the host: the panel and
+ * the timeline both read the result.
  *
- * @param guid     - The video's VideoPress guid.
+ * @param guid     - The video's VideoPress guid, or undefined while nothing can be suggested.
  * @param session  - The chapters session.
  * @param dispatch - Dispatch into the history-wrapped chapters reducer.
- * @return The suggestions state and actions.
+ * @return The suggestions state and actions, referentially stable while nothing about them changes.
  */
 export function useChapterSuggestions(
-	guid: string,
+	guid: string | undefined,
 	session: ChaptersSession,
 	dispatch: ( action: HistoryAction< ChaptersSessionAction > ) => void
 ): ChapterSuggestions {
-	const [ response, setResponse ] = useState< ChapterSuggestionsResponse | null >( null );
+	const [ answer, setAnswer ] = useState< Answer | null >( null );
 	const [ dismissed, setDismissed ] = useState< ReadonlySet< string > >( () => new Set() );
 	const [ requesting, setRequesting ] = useState( false );
 	const [ failed, setFailed ] = useState( false );
 	const [ polls, setPolls ] = useState( 0 );
 	const shownRef = useRef( false );
 
+	// A late answer for another video, or for an editor that has closed, is never shown.
+	const response = guid && answer?.guid === guid ? answer.response : null;
+
+	// The host outlives an editing session, so each one starts over.
 	useEffect( () => {
+		setAnswer( null );
+		setDismissed( new Set() );
+		setRequesting( false );
+		setFailed( false );
+		setPolls( 0 );
+		shownRef.current = false;
+		if ( ! guid ) {
+			return;
+		}
 		let current = true;
-		setResponse( null );
 		fetchChapterSuggestions( guid )
-			.then( answer => current && setResponse( answer ) )
+			.then( latestResponse => current && setAnswer( { guid, response: latestResponse } ) )
 			// A failed read hides the feature: there is nothing to offer.
 			.catch( () => undefined );
 		return () => {
@@ -88,15 +106,15 @@ export function useChapterSuggestions(
 
 	const pending = response?.status === 'pending';
 	useEffect( () => {
-		if ( ! pending || polls >= POLL_LIMIT ) {
+		if ( ! guid || ! pending || polls >= POLL_LIMIT ) {
 			return;
 		}
 		let current = true;
 		const timer = setTimeout( () => {
 			fetchChapterSuggestions( guid )
-				.then( answer => {
+				.then( latestResponse => {
 					if ( current ) {
-						setResponse( answer );
+						setAnswer( { guid, response: latestResponse } );
 						setPolls( count => count + 1 );
 					}
 				} )
@@ -110,17 +128,19 @@ export function useChapterSuggestions(
 
 	const staged = useMemo(
 		() =>
-			response?.status === 'available' && response.chapters
+			response?.enabled && response.status === 'available' && response.chapters
 				? stageSuggestions( session, response.chapters, dismissed )
 				: [],
 		[ response, session, dismissed ]
 	);
 
 	// The server only reports a dismissal on the next read; without this, dismissing leaves no way back.
-	const latest: ChapterSuggestionsResponse | null =
-		response?.status === 'available' && staged.length === 0 && dismissed.size > 0
-			? { ...response, status: 'dismissed' }
-			: response;
+	const allDismissed =
+		response?.status === 'available' && staged.length === 0 && dismissed.size > 0;
+	const latest = useMemo< ChapterSuggestionsResponse | null >(
+		() => ( response && allDismissed ? { ...response, status: 'dismissed' } : response ),
+		[ response, allDismissed ]
+	);
 
 	useEffect( () => {
 		if ( staged.length > 0 && ! shownRef.current ) {
@@ -133,6 +153,9 @@ export function useChapterSuggestions(
 	}, [ staged.length, session.chapters.length ] );
 
 	const suggest = useCallback( () => {
+		if ( ! guid ) {
+			return;
+		}
 		analytics.tracks.recordEvent( 'jetpack_videopress_chapters_suggest_click', {
 			previous_status: latest?.status ?? 'none',
 		} );
@@ -141,7 +164,7 @@ export function useChapterSuggestions(
 		setPolls( 0 );
 		setDismissed( new Set() );
 		requestChapterSuggestions( guid )
-			.then( setResponse )
+			.then( latestResponse => setAnswer( { guid, response: latestResponse } ) )
 			.catch( () => setFailed( true ) )
 			.finally( () => setRequesting( false ) );
 	}, [ guid, latest?.status ] );
@@ -149,7 +172,7 @@ export function useChapterSuggestions(
 	// Dismissals stay local until nothing is left on offer, so undoing an accept still offers it.
 	const settle = useCallback(
 		( remaining: number, nextDismissed: ReadonlySet< string > ) => {
-			if ( remaining === 0 && nextDismissed.size > 0 ) {
+			if ( guid && remaining === 0 && nextDismissed.size > 0 ) {
 				dismissChapterSuggestions( guid ).catch( () => undefined );
 			}
 		},
@@ -210,17 +233,36 @@ export function useChapterSuggestions(
 		settle( 0, next );
 	}, [ dismissed, staged, settle ] );
 
-	return {
-		enabled: response?.enabled ?? false,
-		response: latest,
-		staged,
-		requesting,
-		failed,
-		timedOut: pending && polls >= POLL_LIMIT,
-		suggest,
-		acceptOne,
-		acceptAll,
-		dismissOne,
-		dismissAll,
-	};
+	const enabled = response?.enabled ?? false;
+	const timedOut = pending && polls >= POLL_LIMIT;
+
+	// The host re-renders on every frame of playback, and the panel is memoized on this object.
+	return useMemo(
+		() => ( {
+			enabled,
+			response: latest,
+			staged,
+			requesting,
+			failed,
+			timedOut,
+			suggest,
+			acceptOne,
+			acceptAll,
+			dismissOne,
+			dismissAll,
+		} ),
+		[
+			enabled,
+			latest,
+			staged,
+			requesting,
+			failed,
+			timedOut,
+			suggest,
+			acceptOne,
+			acceptAll,
+			dismissOne,
+			dismissAll,
+		]
+	);
 }

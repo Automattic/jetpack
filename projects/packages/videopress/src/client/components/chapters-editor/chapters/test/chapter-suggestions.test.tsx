@@ -2,7 +2,11 @@ import analytics from '@automattic/jetpack-analytics';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
-import { POLL_INTERVAL_MS, POLL_LIMIT } from '../../suggestions/use-chapter-suggestions';
+import {
+	POLL_INTERVAL_MS,
+	POLL_LIMIT,
+	useChapterSuggestions,
+} from '../../suggestions/use-chapter-suggestions';
 import { useChaptersStore } from '../../use-chapters-store';
 import ChaptersPanel from '../chapters-panel';
 import type { ChapterSuggestionsResponse } from '../../suggestions/api';
@@ -57,10 +61,11 @@ function Harness( { description = '' }: { description?: string } ): ReactElement
 		durationMs: 600_000,
 		locked: false,
 	} );
+	const suggestions = useChapterSuggestions( GUID, session, dispatch );
 	return (
 		<>
 			<ChaptersPanel
-				guid={ GUID }
+				suggestions={ suggestions }
 				session={ session }
 				dispatch={ dispatch }
 				onSeek={ () => {} }

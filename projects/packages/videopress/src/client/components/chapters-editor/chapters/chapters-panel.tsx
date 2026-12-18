@@ -28,6 +28,7 @@ import ChapterSuggestions from './chapter-suggestions';
 import './style.scss';
 import type { ChaptersSession, ChaptersSessionAction } from '../state/chapters-session';
 import type { HistoryAction } from '../state/history';
+import type { ChapterSuggestions as ChapterSuggestionsState } from '../suggestions/use-chapter-suggestions';
 import type { ReactElement } from 'react';
 
 export type ChaptersPanelProps = {
@@ -44,20 +45,20 @@ export type ChaptersPanelProps = {
 	 * list is replaced by a notice.
 	 */
 	readOnly?: boolean;
-	/** The video's VideoPress guid; with it, the panel offers AI chapter suggestions. */
-	guid?: string;
+	/** AI chapter suggestions from `useChapterSuggestions`; without them, the panel offers none. */
+	suggestions?: ChapterSuggestionsState;
 };
 
 /**
  * The chapters panel.
  *
- * @param props          - Component props.
- * @param props.session  - The chapters session.
- * @param props.dispatch - Dispatch into the history-wrapped reducer.
- * @param props.onSeek   - Seek the preview player.
- * @param props.locked   - Whether a processing job or save locks editing.
- * @param props.readOnly - Whether a manual VTT locks editing.
- * @param props.guid     - The video's VideoPress guid, for AI suggestions.
+ * @param props             - Component props.
+ * @param props.session     - The chapters session.
+ * @param props.dispatch    - Dispatch into the history-wrapped reducer.
+ * @param props.onSeek      - Seek the preview player.
+ * @param props.locked      - Whether a processing job or save locks editing.
+ * @param props.readOnly    - Whether a manual VTT locks editing.
+ * @param props.suggestions - AI chapter suggestions, when the host has them.
  * @return The panel element.
  */
 function ChaptersPanel( {
@@ -66,7 +67,7 @@ function ChaptersPanel( {
 	onSeek,
 	locked = false,
 	readOnly = false,
-	guid,
+	suggestions,
 }: ChaptersPanelProps ): ReactElement {
 	const durationMs = session.durationMs;
 
@@ -171,11 +172,10 @@ function ChaptersPanel( {
 				</p>
 			) : (
 				<div className="vp-chapters-panel__list">
-					{ guid ? (
+					{ suggestions ? (
 						<ChapterSuggestions
-							guid={ guid }
+							suggestions={ suggestions }
 							session={ session }
-							dispatch={ dispatch }
 							onSeek={ seekClamped }
 							locked={ locked }
 						>
