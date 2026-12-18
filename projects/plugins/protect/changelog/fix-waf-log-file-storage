@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Firewall: Improve how the log of blocked requests is stored, and remove the log file left by earlier versions.
