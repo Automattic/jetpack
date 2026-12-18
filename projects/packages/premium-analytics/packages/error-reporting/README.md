@@ -13,7 +13,7 @@ Every report carries one of four sources.
 - `error`: the window `error` event, installed by `installGlobalErrorHandlers()`.
 - `unhandledrejection`: the window `unhandledrejection` event, installed by the same call.
 
-The last two are dropped unless the stack has a frame inside a known dashboard script origin. A wp-admin page also runs other plugins' and browser extensions' scripts, and their errors are not ours to report. A frame of ours is not always enough: see "Errors that are not ours" for the rejection an extension raises above our frames.
+The last two are dropped unless the stack has a frame inside a known dashboard script origin. A wp-admin page also runs other plugins' and browser extensions' scripts, and their errors are not ours to report. A frame of ours is not always enough: see "Errors that are not ours" for the rejection an extension raises above our frames, and for the abort of a cancelled request.
 
 ## The gate
 
@@ -60,3 +60,5 @@ A translation tool or an extension that reparents React-managed text nodes crash
 A report whose stack has a frame from a browser extension (`chrome-extension://`, `moz-extension://`, `safari-web-extension://`, the older `safari-extension://` and `ms-browser-extension://`, and `webkit-masked-url://`, which is what Safari prints in place of an extension's URL) carries `browser-extension`. The extension took part in the call, which does not prove the fault is its own, so the report is still sent.
 
 One such case is not sent at all. Some extensions replace `window.fetch` and keep a second promise that nothing catches, so a failed request our code handles still fires `unhandledrejection`, with the extension's frame above ours. An `unhandledrejection` is dropped when its message is a browser's wording of a network failure (`Failed to fetch`, `NetworkError when attempting to fetch resource.`, `Load failed`) and its innermost frame is an extension's. A request we did leave uncaught still reaches the log from every reader without such an extension. The reporter also remembers the rejection of its own request and drops it if it comes back the same way, so a report that failed to send never becomes a report.
+
+An `unhandledrejection` named `AbortError` is not sent either. It is a request that was cancelled, such as a query whose last observer left, so nothing failed. The browser takes its stack where `abort()` ran, so when an extension's second promise raises it again, the stack shows our frames and none of the extension's, and the rule above cannot see it. An `AbortError` that arrives as `error` or `boundary` is still reported.

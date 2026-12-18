@@ -78,6 +78,25 @@ function extensionFetchError( message = 'Failed to fetch', scheme = 'chrome-exte
 	return error;
 }
 
+/**
+ * Builds the abort of a cancelled query as Chrome raises it: our `onCancel` innermost, no extension frame.
+ *
+ * @param message - The browser's wording of the abort.
+ * @return The error.
+ */
+function cancelledQueryError( message = 'signal is aborted without reason' ) {
+	const error = new DOMException( message, 'AbortError' );
+	Object.defineProperty( error, 'stack', {
+		value: [
+			`AbortError: ${ message }`,
+			`    at Object.onCancel (${ ORIGIN }modules/data/index.min.js:2:31207)`,
+			`    at Object.cancel (${ ORIGIN }modules/data/index.min.js:2:27011)`,
+			`    at removeObserver (${ ORIGIN }modules/data/index.min.js:2:33620)`,
+		].join( '\n' ),
+	} );
+	return error;
+}
+
 const fetchMock = jest.fn();
 
 /**
@@ -591,6 +610,24 @@ describe( 'reportError', () => {
 		reportError( failure, 'unhandledrejection' );
 
 		expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it.each( [
+		[ 'Chrome', 'signal is aborted without reason' ],
+		[ 'Firefox', 'The operation was aborted. ' ],
+	] )(
+		'does not report the abort of a cancelled %s query that comes back as a rejection',
+		( _browser, message ) => {
+			reportError( cancelledQueryError( message ), 'unhandledrejection' );
+
+			expect( fetchMock ).not.toHaveBeenCalled();
+		}
+	);
+
+	it.each( [ 'error', 'boundary' ] as const )( 'reports an abort that arrives as %s', source => {
+		reportError( cancelledQueryError(), source );
+
+		expect( sentPayload().properties?.error_name ).toBe( 'AbortError' );
 	} );
 
 	it( 'sends no tags for an ordinary error', () => {
