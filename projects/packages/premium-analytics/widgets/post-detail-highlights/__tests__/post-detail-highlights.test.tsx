@@ -300,6 +300,43 @@ describe( 'PostDetailHighlights', () => {
 		expect( tile( 'Shares' ) ).toBeUndefined();
 	} );
 
+	it( 'shows the message a plugin metric returns in place of its figure', async () => {
+		const message = { title: 'Connect a social account', description: 'Shares need one.' };
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+			Promise.resolve( path.includes( 'ua-queries' ) ? [] : STATS_POST_RESPONSE )
+		);
+		addFilter( POST_HIGHLIGHTS_METRICS_FILTER, 'test/shares', ( metrics: unknown[] ) => [
+			...metrics,
+			{
+				id: 'my-plugin/shares',
+				label: 'Shares',
+				useValue: () => ( {
+					value: null,
+					isLoading: false,
+					isFetching: false,
+					isError: false,
+					hasData: false,
+					refetch: () => undefined,
+					message,
+				} ),
+			},
+		] );
+
+		try {
+			render(
+				<PostDetailHighlights
+					attributes={ { reportParams: { ...getDefaultQueryParams(), post_id: '779' } } }
+				/>
+			);
+
+			await waitFor( () =>
+				expect( tile( 'Shares' ) ).toHaveTextContent( /Connect a social account$/ )
+			);
+		} finally {
+			act( () => removeFilter( POST_HIGHLIGHTS_METRICS_FILTER, 'test/shares' ) );
+		}
+	} );
+
 	it( 'runs a metric’s new hook when a filter swaps it under the same id', async () => {
 		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
 			Promise.resolve( path.includes( 'ua-queries' ) ? [] : STATS_POST_RESPONSE )
