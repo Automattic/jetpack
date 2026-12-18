@@ -500,6 +500,10 @@ export function makeBaseConfig( configurl, opts = {} ) {
 			name: 'Composer.json',
 			files: [ '**/composer.json' ],
 			extends: [ eslintPluginComposerJson.configs.recommended ],
+			rules: {
+				// Maybe someday, but not yet.
+				'composer-json/require-properties': [ 'error', { authors: false } ],
+			},
 		},
 
 		// package.json files.

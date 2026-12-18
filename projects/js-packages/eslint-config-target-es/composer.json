@@ -1,5 +1,6 @@
 {
 	"name": "automattic/eslint-config-target-es",
+	"description": "ESLint sharable config to activate eslint-plugin-es-x checks based on browserslist targets.",
 	"license": "MIT",
 	"type": "library",
 	"repositories": [
