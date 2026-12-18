@@ -1204,7 +1204,7 @@ class Contact_Form_Block {
 	 * @param string|null $dir Directory of the built editor assets. Defaults to the package's `dist/blocks`.
 	 */
 	public static function register_editor_style( $dir = null ) {
-		$dir = $dir ?? dirname( __DIR__, 3 ) . '/dist/blocks';
+		$dir ??= dirname( __DIR__, 3 ) . '/dist/blocks';
 		if ( wp_style_is( self::EDITOR_STYLE_HANDLE, 'registered' ) || ! file_exists( "$dir/editor.asset.php" ) ) {
 			return;
 		}

@@ -617,6 +617,9 @@ class Contact_Form_Block_Test extends BaseTestCase {
 		wp_deregister_style( Contact_Form_Block::EDITOR_STYLE_HANDLE );
 
 		try {
+			Contact_Form_Block::register_editor_style( "$dir/missing" );
+			$this->assertFalse( wp_style_is( Contact_Form_Block::EDITOR_STYLE_HANDLE, 'registered' ), 'Nothing should be registered without built assets.' );
+
 			Contact_Form_Block::register_editor_style( $dir );
 			$style = wp_styles()->registered[ Contact_Form_Block::EDITOR_STYLE_HANDLE ] ?? null;
 
@@ -625,7 +628,9 @@ class Contact_Form_Block_Test extends BaseTestCase {
 			$this->assertSame( array(), $style->deps );
 		} finally {
 			wp_deregister_style( Contact_Form_Block::EDITOR_STYLE_HANDLE );
-			array_map( 'wp_deregister_style', $added_styles );
+			foreach ( $added_styles as $handle ) {
+				wp_deregister_style( $handle );
+			}
 			unlink( "$dir/editor.asset.php" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
 			rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
 		}
