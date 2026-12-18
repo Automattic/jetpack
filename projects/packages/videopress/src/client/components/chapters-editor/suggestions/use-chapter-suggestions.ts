@@ -1,5 +1,5 @@
 /**
- * The chapters panel's AI suggestions. Accepting is an ordinary, undoable
+ * The chapters editor's AI suggestions. Accepting is an ordinary, undoable
  * session edit, so the server only hears about dismissals.
  */
 import analytics from '@automattic/jetpack-analytics';
@@ -62,12 +62,13 @@ export type ChapterSuggestions = {
 type Answer = { guid: string; response: ChapterSuggestionsResponse };
 
 /**
- * Own the chapters panel's AI suggestions.
+ * Own the chapters editor's AI suggestions. Call it once per editor, in the host: the panel and
+ * the timeline both read the result.
  *
  * @param guid     - The video's VideoPress guid, or undefined while nothing can be suggested.
  * @param session  - The chapters session.
  * @param dispatch - Dispatch into the history-wrapped chapters reducer.
- * @return The suggestions state and actions.
+ * @return The suggestions state and actions, referentially stable while nothing about them changes.
  */
 export function useChapterSuggestions(
 	guid: string | undefined,
@@ -85,6 +86,7 @@ export function useChapterSuggestions(
 	// Never another video's answer: a dismissal would go to the wrong one.
 	const response = guid && answer?.guid === guid ? answer.response : null;
 
+	// The host outlives an editing session, so each one starts over.
 	useEffect( () => {
 		setAnswer( null );
 		setDismissed( new Set() );
@@ -139,8 +141,10 @@ export function useChapterSuggestions(
 	// The server only reports a dismissal on the next read; without this, dismissing leaves no way back.
 	const allDismissed =
 		response?.status === 'available' && staged.length === 0 && dismissed.size > 0;
-	const latest: ChapterSuggestionsResponse | null =
-		response && allDismissed ? { ...response, status: 'dismissed' } : response;
+	const latest = useMemo< ChapterSuggestionsResponse | null >(
+		() => ( response && allDismissed ? { ...response, status: 'dismissed' } : response ),
+		[ response, allDismissed ]
+	);
 
 	// Dismissals stay local until nothing is left on offer, so undoing an accept still offers it.
 	// Not in the click handlers: a redo or a typed title can take the last one off offer too.
@@ -237,18 +241,39 @@ export function useChapterSuggestions(
 		} );
 	}, [ dismissed, staged ] );
 
-	return {
-		enabled: response?.enabled ?? false,
-		response: latest,
-		staged,
-		requesting,
-		failed,
-		timedOut: pending && polls >= POLL_LIMIT,
-		nothingNew: asked && response?.status === 'available' && staged.length === 0,
-		suggest,
-		acceptOne,
-		acceptAll,
-		dismissOne,
-		dismissAll,
-	};
+	const enabled = response?.enabled ?? false;
+	const timedOut = pending && polls >= POLL_LIMIT;
+	const nothingNew = asked && response?.status === 'available' && staged.length === 0;
+
+	// The host re-renders on every frame of playback, and the panel is memoized on this object.
+	return useMemo(
+		() => ( {
+			enabled,
+			response: latest,
+			staged,
+			requesting,
+			failed,
+			timedOut,
+			nothingNew,
+			suggest,
+			acceptOne,
+			acceptAll,
+			dismissOne,
+			dismissAll,
+		} ),
+		[
+			enabled,
+			latest,
+			staged,
+			requesting,
+			failed,
+			timedOut,
+			nothingNew,
+			suggest,
+			acceptOne,
+			acceptAll,
+			dismissOne,
+			dismissAll,
+		]
+	);
 }
