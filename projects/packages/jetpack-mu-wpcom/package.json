@@ -158,6 +158,7 @@
 		"handlePrefix": "jetpack-mu-wpcom",
 		"pages": [
 			"site-setup",
+			"wpcom-agent-teaser-ai-editor",
 			"wpcom-backup",
 			"wpcom-my-jetpack",
 			"wpcom-scan"
