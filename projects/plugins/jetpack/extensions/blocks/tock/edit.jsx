@@ -152,7 +152,11 @@ const TockPreview = ( { url, popoverAnchor } ) => {
 				// `SandBox` component won't rerun the scripts correctly when the injected `html` prop changes.
 				// To work around that, we change the key of the component to force a new one render
 			 }
-			<SandBox html={ html } key={ `tock-${ url }` } />
+			<SandBox
+				title={ __( 'Tock reservations', 'jetpack' ) }
+				html={ html }
+				key={ `tock-${ url }` }
+			/>
 			{ /* Use an overlay to prevent interactivity with the preview, since the preview does not always resize correctly. */ }
 			<div className="block-library-embed__interactive-overlay" />
 		</div>
