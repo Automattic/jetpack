@@ -20,9 +20,10 @@ jest.mock( '../../../block-editor/hooks/use-video-data-update', () => ( {
 	__esModule: true,
 	default: () => jest.fn(),
 } ) );
+// The modal passes it a ref, which React 18 only allows through forwardRef.
 jest.mock( '../../chapters-editor/preview/preview-player', () => ( {
 	__esModule: true,
-	default: () => null,
+	default: jest.requireActual( 'react' ).forwardRef( () => null ),
 } ) );
 // jsdom reports zero layout: at 1000px a 500s video draws 2px per second.
 jest.mock( '../../chapters-editor/timeline/use-element-width', () => ( {
