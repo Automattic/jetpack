@@ -280,7 +280,7 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 			$state   = new Critical_CSS_State();
 			$state->set_error( $message ? $message : $result->get_error_code() )->save();
 
-			// A refused follow-up schedules the next one, so retries go on hourly until the cloud accepts.
+			// Follow-ups also run through here, so any refused request is retried hourly until the cloud accepts.
 			Cloud_CSS_Followup::schedule();
 		} elseif ( in_array( $reason, array( self::REGENERATE_REASON_USER_REQUEST, self::REGENERATE_REASON_INVALIDATED, self::REGENERATE_REASON_CORNERSTONE_UPDATE ), true ) ) {
 			// These send every current provider, so a pending style regeneration is redundant. A follow-up resends only the stored ones.
