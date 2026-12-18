@@ -69,6 +69,13 @@ describe( 'Inspector settings', () => {
 		expect( screen.queryByText( /Remove the leading 0/ ) ).not.toBeInTheDocument();
 	} );
 
+	test( 'does not warn about a leading 0 for countries that keep it', () => {
+		const attributes = { ...defaultAttributes, countryCode: '225CI', phoneNumber: '07 07 12 34 56' };
+		render( <WhatsAppButtonConfiguration { ...defaultProps } attributes={ attributes } /> );
+
+		expect( screen.queryByText( /Remove the leading 0/ ) ).not.toBeInTheDocument();
+	} );
+
 	test( 'displays default first message box', () => {
 		render( <WhatsAppButtonConfiguration { ...defaultProps } /> );
 
