@@ -1,4 +1,4 @@
-Significance: minor
+Significance: patch
 Type: added
 
-Chapters: Suggest chapters from a video's auto-generated subtitles, staged beside your own until you accept them.
+Add a feature flag for AI chapter suggestions in the chapters editor, off by default.

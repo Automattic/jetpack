@@ -862,6 +862,16 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function videopress_chapter_suggestions( $request ) {
+		// The answer WordPress.com gives for a site without the feature: the editor shows nothing for it.
+		if ( ! Initializer::is_chapter_suggestions_enabled() ) {
+			return rest_ensure_response(
+				array(
+					'enabled' => false,
+					'status'  => 'none',
+				)
+			);
+		}
+
 		$result = Client::wpcom_json_api_request_as_blog(
 			'videos/' . $request->get_param( 'video_guid' ) . '/chapter-suggestions',
 			'2',
