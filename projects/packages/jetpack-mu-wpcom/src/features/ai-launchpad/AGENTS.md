@@ -41,7 +41,7 @@ The AI never sees or picks an id the site can't render: that is what `available-
 | `class-ai-launchpad-listeners.php` | Attaches the legacy catalog's completion listeners to AI-selected tasks. |
 | `class-ai-launchpad-*-listener.php` | One completion listener per task family (theme, social, subscribers, subscribe block, About, gallery, contact, events, video, portfolio). The first-post file only registers its marker: the legacy catalog completes `first_post_published` on any publish. |
 | `class-ai-launchpad-memberships.php` | Recomputes the payments and paid-plan tasks from local Jetpack Memberships state. |
-| `class-ai-launchpad-difm-offer.php`, `class-ai-launchpad-bring-your-ai-tool.php` | ExPlat experiments shown inside Site Setup. |
+| `class-ai-launchpad-difm-offer.php`, `class-ai-launchpad-bring-your-ai-tool.php`, `class-ai-launchpad-agent-teaser.php` | ExPlat experiments shown inside Site Setup. The WordPress Agent teaser's experiment and upgrade link belong to `WPCOM_Agent_Teaser` (`projects/packages/jetpack-mu-wpcom/src/features/wpcom-agent-teaser/`), which loads only for WordPress.com users where the Agents Manager is present; without it there is no offer. |
 | `class-ai-launchpad-dev-enable.php` | The `?enable-ai-launchpad` and `?reset-ai-launchpad` query args (see "Working on it"). |
 | `contracts/agent-output-schema.json` | The AI output contract, shared by PHP and JS. |
 
@@ -53,6 +53,7 @@ The AI never sees or picks an id the site can't render: that is what `available-
 | `wizard/` | `Wizard`, the goal and details steps, and the experiment views (setup choice, "Which AI do you use?" with MCP connection polling). Pure helpers live in `wizard/lib.ts`. |
 | `tailored-list/` | `TailoredList`, `TaskCard`, `Layout`, `SitePreview`, `skeleton`. CTA logic and shared types are in `tailored-list/model.ts`. |
 | `difm-offer/` | The "do it for me" banner and its engagement tracking. |
+| `agent-teaser/` | The WordPress Agent banner, whose button opens a dialog with the WordPress Agent teaser: the demo video (`AgentTeaserVideo`, from `projects/packages/jetpack-mu-wpcom/src/features/wpcom-agent-teaser/js/`), the copy, the full tour and the upgrade. It borrows the DIFM banner's Tracks and dismissal helpers and card styles, and the wizard's portal class (see Gotchas). |
 | `lib/` | The tailoring pipeline (`tailor`, `jwt`, `prompts`, `fallback`, `schema-validator`, `commit-tailoring`, `orchestration`, `tailoring-watch`), Tracks, and the page builders below. |
 
 **Page builders** (`lib/first-post.ts`, `about-page.ts`, `gallery-page.ts`, `contact-page.ts`, `events-page.ts`, `video-page.ts`, `portfolio-piece.ts`) create a draft through `wp/v2`, tag it with a marker meta (`_wpcom_ai_launchpad_<task>`), and return a site-relative editor link. For the page builders, the matching PHP listener completes the task when that draft is first published; the first post is completed by the legacy catalog when any post is published. `AI_Launchpad_Markers_Test` keeps the JS and PHP marker keys in sync.
@@ -63,7 +64,7 @@ Reads need `edit_posts`, writes need `manage_options`, and both need eligibility
 
 | Route | Does |
 |---|---|
-| `GET /` (`?all_tasks=1`) | The whole page state: wizard, tasks, statuses, site info and site-language copy, flags, experiment assignments. May latch completion. |
+| `GET /` (`?all_tasks=1`, `?agent_teaser=1`) | The whole page state: wizard, tasks, statuses, site info and site-language copy, flags, experiment assignments, and the banner offers, which only the list's read carries: `difm_offer`, and `agent_teaser` only for a read that asks with `agent_teaser=1`, as Site Setup's do (`readPath()`), since computing it enters the user in the experiment and the Dashboard reads this endpoint too. May latch completion. |
 | `DELETE /` | Dismiss: drops the AI output, the skipped tasks and the completion latch, and sets `wpcom_ai_launchpad_dismissed`. |
 | `PUT /wizard` | Stores goal, name, description, locales; also writes `blogname`/`blogdescription`. |
 | `GET /available-tasks?goal=` | Renderable and actionable task ids for the tailoring menu. |
@@ -137,6 +138,9 @@ Reads need `edit_posts`, writes need `manage_options`, and both need eligibility
 - **The menu and REST differ on capability:** the menu needs `manage_options`, but REST reads need only `edit_posts`.
 - **Some listeners skip the eligibility check.** The page listeners check eligibility. The theme, About, subscribe-block, social and subscriber listeners only check that the AI selected the task.
 - **The annotated menu ships on every Site Setup view.** Splitting it into a lazy chunk hasn't been tried, because nobody has checked that dynamic `import()` works under wp-build's import-map loading in wp-admin.
+- **The WordPress Agent banner (`js/agent-teaser/`) leans on two other parts of the page.**
+  - It imports the DIFM banner's Tracks and dismissal helpers (`difm-offer/tracks.ts`) and card styles (`difm-offer/style.scss`), and its offer reads the dismissal with `AI_Launchpad_Difm_Offer::is_dismissed()`, so deleting the DIFM offer when that experiment ends breaks it. Move those pieces first.
+  - Its dialog sits above the admin bar and menu only through the wizard's portal class (`ai-launchpad-wizard__portal`, in `wizard/style.scss`). Renaming that class puts the dialog behind them.
 
 ## Working on it
 
@@ -145,6 +149,7 @@ Reads need `edit_posts`, writes need `manage_options`, and both need eligibility
   - On WoA, the package ships inside wpcomsh, so sync wpcomsh (see `projects/plugins/wpcomsh/README.md`).
   - As an admin, `?enable-ai-launchpad=1` (`=0` to turn it off) and `?reset-ai-launchpad=1` (clears the wizard, output, dismissed, skipped, completed and task statuses) work on any wp-admin page, after a confirmation modal (the write needs a nonce). A reset leaves `launch-status` alone, so on a launched site Site Setup stays hidden afterwards.
   - `?all_tasks=1` on Site Setup renders every renderable task, for checking cards and CTAs.
+  - To show the WordPress Agent banner, force an administrator into the test group by returning `true` from the `wpcom_agent_teaser_override_is_treatment` filter. It can't show on a local site or on Atomic: its dismissal is read from the user's Calypso preferences with `get_user_attribute()`, which exists only on WordPress.com, and preferences it can't read count as dismissed. Try it on a Simple site, such as a sandbox.
   - Any admin can turn the feature on in production; that trade-off was accepted, because there is no reliable Automattician or sticker check on Atomic.
 - **Tests:**
   - PHP: `jp test php packages/jetpack-mu-wpcom` (`tests/php/features/ai-launchpad/`).

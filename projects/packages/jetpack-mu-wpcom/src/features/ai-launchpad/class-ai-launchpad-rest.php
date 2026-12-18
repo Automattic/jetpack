@@ -346,15 +346,22 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 					'permission_callback' => array( $this, 'can_read' ),
 					'args'                => array(
 						// Testing aid: render the full task catalog so every task can be exercised from one site.
-						'all_tasks' => array(
+						'all_tasks'    => array(
 							'description' => 'Return the full task catalog instead of the tailored list (testing aid).',
 							'type'        => 'boolean',
 							'default'     => false,
 						),
-						'start'     => array(
+						'start'        => array(
 							'description' => 'The screen Site Setup opens on: `ai-tool` for "Which AI do you use?".',
 							'type'        => 'string',
 							'enum'        => array( 'ai-tool' ),
+						),
+						// Computing the offer enters the user in the WordPress Agent experiment, so only Site Setup, which
+						// shows the banner, asks for it; the Dashboard reads this endpoint too.
+						'agent_teaser' => array(
+							'description' => 'Whether to include the WordPress Agent banner\'s offer.',
+							'type'        => 'boolean',
+							'default'     => false,
 						),
 					),
 				),
@@ -683,11 +690,12 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 		$this->maybe_mark_completed();
 
 		// The client shows the wizard when there is no AI output and ?all_tasks=1 is off (decideInitialView()
-		// in js/lib/orchestration.ts). The banner never renders there, so skip the offer and its ExPlat
-		// assignment: a user who sees only the wizard must not count as exposed. The list reads this endpoint
-		// again once the wizard finishes, and that read carries the offer.
+		// in js/lib/orchestration.ts). The banners never render there, so the offers, and the ExPlat assignments
+		// they make, are skipped while it shows. The list reads this endpoint again once the wizard finishes, and
+		// that read carries the offers.
 		$shows_wizard      = ! is_array( $ai_output ) && ! $all_tasks;
 		$starts_on_ai_tool = $request instanceof WP_REST_Request && 'ai-tool' === $request->get_param( 'start' );
+		$offers_agent      = ! $shows_wizard && $request instanceof WP_REST_Request && $request->get_param( 'agent_teaser' );
 
 		$inferred_input = null;
 		if ( $shows_wizard && current_user_can( 'manage_options' ) ) {
@@ -738,6 +746,8 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 			),
 			// The free DIFM offer banner under the task list, or null when it must not show.
 			'difm_offer'         => $shows_wizard ? null : AI_Launchpad_Difm_Offer::get_offer(),
+			// The WordPress Agent teaser banner, or null when it must not show or the read did not ask for it.
+			'agent_teaser'       => $offers_agent ? AI_Launchpad_Agent_Teaser::get_offer() : null,
 			// The goals step's experiment variation, assigned only when the wizard opens on its own first step.
 			'goals_variation'    => $assigns_goals_variation ? AI_Launchpad_Bring_Your_AI_Tool::get_variation() : null,
 			// Where Back leads from a `start=ai-tool` Site Setup; built here from an allowlisted origin.

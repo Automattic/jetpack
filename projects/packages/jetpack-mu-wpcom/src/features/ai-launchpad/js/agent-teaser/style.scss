@@ -1,0 +1,26 @@
+// The picture is a 9:5 still of the demo, so it keeps that ratio instead of
+// the DIFM card's crop: at the DIFM card's width on a narrow banner, and at
+// the prototype's 180px on a wide one. The breakpoint is the DIFM card's, so
+// the two cards switch layout together.
+.ai-launchpad-agent-teaser .ai-launchpad-difm-offer__image {
+	height: auto;
+	aspect-ratio: 9 / 5;
+
+	@container ( min-width: 480px ) {
+		width: 180px;
+	}
+}
+
+// Focused only from script, when the dialog opens.
+.ai-launchpad-agent-teaser__title:focus {
+	outline: none;
+}
+
+.ai-launchpad-agent-teaser__note {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+}
+
+// On a narrow screen the two buttons don't fit on one line.
+.ai-launchpad-agent-teaser__footer {
+	flex-wrap: wrap;
+}
