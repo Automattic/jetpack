@@ -138,10 +138,7 @@ fi
 
 echo "::group::Creating release"
 ARGS=()
-# Rolling tags have an `-alpha` suffix, but consumers rely on them being "Latest".
-if [[ -n "$ROLLING_MODE" ]]; then
-	ARGS+=( --latest )
-elif [[ "$TAG" == *-* ]]; then
+if [[ "$TAG" == *-* ]]; then
 	ARGS+=( --prerelease )
 fi
 gh release create "$TAG" "$SLUG.zip" \
