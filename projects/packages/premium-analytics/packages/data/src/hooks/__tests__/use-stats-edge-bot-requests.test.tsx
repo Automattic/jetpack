@@ -22,6 +22,35 @@ function wrapper( { children }: { children: ReactNode } ) {
 	return <QueryClientProvider client={ queryClient }>{ children }</QueryClientProvider>;
 }
 
+/**
+ * The template's rows for the window a request asks for: one per day from `firstLoggedDay`, as the edge
+ * returns no row for a day before its logs start.
+ *
+ * @param params         - The request's query.
+ * @param firstLoggedDay - The first day the edge logged.
+ * @param ai             - The AI requests on each day.
+ * @return The rows.
+ */
+function edgeRows( params: URLSearchParams, firstLoggedDay: string, ai = '2' ) {
+	const rows = [];
+	const end = params.get( 'end' ) ?? '';
+	for ( let day = params.get( 'start' ) ?? ''; day && day < end; ) {
+		if ( day >= firstLoggedDay ) {
+			rows.push( {
+				ts: `${ day } 00:00:00`,
+				human_requests: '1',
+				ai_requests: ai,
+				other_requests: '0',
+				blocked_requests: '0',
+			} );
+		}
+		day = new Date( Date.parse( `${ day }T00:00:00Z` ) + 24 * 60 * 60 * 1000 )
+			.toISOString()
+			.slice( 0, 10 );
+	}
+	return rows;
+}
+
 describe( 'useStatsEdgeBotRequests', () => {
 	afterEach( () => {
 		queryClient.clear();
@@ -29,17 +58,21 @@ describe( 'useStatsEdgeBotRequests', () => {
 		jest.useRealTimers();
 	} );
 
-	it( "on a post's page, asks for the post's path by the day, and never for the site", async () => {
+	it( "on a post's page, counts the post's path by the day, never the whole site", async () => {
 		jest.useFakeTimers().setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
-		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
-			Promise.resolve(
-				path.includes( 'stats/post/41' )
-					? { post: { permalink: 'https://example.com/2026/11/21/hello-world/' } }
-					: []
-			)
-		);
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) => {
+			if ( path.includes( 'stats/post/41' ) ) {
+				return Promise.resolve( {
+					post: { permalink: 'https://example.com/2026/11/21/hello-world/' },
+				} );
+			}
+			const params = new URL( path, 'https://x.test' ).searchParams;
+			return Promise.resolve(
+				edgeRows( params, '2026-11-01', params.get( 'urls[0]' ) ? '5' : '1000' )
+			);
+		} );
 
-		renderHook(
+		const { result } = renderHook(
 			() =>
 				useStatsEdgeBotRequests( {
 					from: '2026-11-01',
@@ -51,22 +84,67 @@ describe( 'useStatsEdgeBotRequests', () => {
 			{ wrapper }
 		);
 
-		const edgePaths = () =>
-			mockApiFetch.mock.calls
-				.map( ( [ { path } ] ) => path as string )
-				.filter( path => path.includes( 'ua-queries' ) );
-		await waitFor( () => expect( edgePaths() ).not.toHaveLength( 0 ) );
+		await waitFor( () => expect( result.current.primary.data ).toBeDefined() );
+		expect( result.current.primary.data?.summary.ai ).toBe( 35 );
+		const byUrl = mockApiFetch.mock.calls
+			.map( ( [ { path } ] ) => new URL( path, 'https://x.test' ).searchParams )
+			.find( params => params.get( 'template' ) === 'edge-bot-requests-by-url' );
+		expect( byUrl?.get( 'urls[0]' ) ).toBe( '/2026/11/21/hello-world/' );
+		expect( byUrl?.get( 'granularity' ) ).toBe( 'day' );
+	} );
+
+	it( 'starts the series on the first day the edge logged, not on zero days before it', async () => {
+		jest.useFakeTimers().setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+			Promise.resolve( edgeRows( new URL( path, 'https://x.test' ).searchParams, '2026-11-24' ) )
+		);
+
+		const { result } = renderHook(
+			() =>
+				useStatsEdgeBotRequests( {
+					from: '2026-11-20',
+					to: '2026-11-26',
+					interval: 'day',
+					period: 'day',
+				} ),
+			{ wrapper }
+		);
+
+		await waitFor( () => expect( result.current.primary.data ).toBeDefined() );
 		expect(
-			edgePaths().map( path =>
-				Object.fromEntries( new URL( path, 'https://x.test' ).searchParams )
-			)
-		).toEqual( [
-			expect.objectContaining( {
-				template: 'edge-bot-requests-by-url',
-				'urls[0]': '/2026/11/21/hello-world/',
-				granularity: 'day',
-			} ),
-		] );
+			result.current.primary.data?.data.map( point => point.date_start.slice( 0, 10 ) )
+		).toStrictEqual( [ '2026-11-24', '2026-11-25', '2026-11-26' ] );
+	} );
+
+	it.each( [
+		[ 'keeps a comparison period the edge logged from its first day', '2026-11-13', 14 ],
+		[
+			'counts a comparison period the edge logs start inside as one with no requests',
+			'2026-11-17',
+			0,
+		],
+	] )( '%s', async ( _title, firstLoggedDay, previousAi ) => {
+		jest.useFakeTimers().setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+			Promise.resolve( edgeRows( new URL( path, 'https://x.test' ).searchParams, firstLoggedDay ) )
+		);
+
+		const { result } = renderHook(
+			() =>
+				useStatsEdgeBotRequests( {
+					from: '2026-11-20',
+					to: '2026-11-26',
+					interval: 'day',
+					period: 'day',
+					comp: '1',
+					compare_from: '2026-11-13',
+					compare_to: '2026-11-19',
+				} ),
+			{ wrapper }
+		);
+
+		await waitFor( () => expect( result.current.comparison.data ).toBeDefined() );
+		expect( result.current.comparison.data?.summary.ai ).toBe( previousAi );
 	} );
 
 	it( "holds no data on a post's page whose path cannot be read, though the site's is cached", async () => {
