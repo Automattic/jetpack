@@ -285,6 +285,7 @@ const ConnectionStatusCard: ConnectionStatusCardType = ( {
 				connectedPlugins={ connectedPlugins }
 				connectedSiteId={ connectedSiteId }
 				connectedUser={ userConnectionData }
+				showSurvey={ false }
 				isOpen={ isManageConnectionDialogOpen }
 				onClose={ closeManageConnectionDialog }
 				context="my-jetpack"
