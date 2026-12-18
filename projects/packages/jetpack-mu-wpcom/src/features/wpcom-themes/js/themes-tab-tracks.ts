@@ -1,10 +1,8 @@
 const PURCHASE_EVENT = 'wpcom_marketplace_tab_theme_purchase_click';
 const PRICING_EVENT = 'wpcom_marketplace_tab_theme_pricing_filter';
 
-// Where a purchase link was listed: one of the Add Themes tabs, or the search results.
-const SOURCES = [ 'marketplace', 'popular', 'new', 'block-themes', 'favorites', 'search' ] as const;
-
-type Source = ( typeof SOURCES )[ number ] | 'tab';
+// The server decides which sources exist, in wpcom_themes_tab_source(); this only keeps junk out.
+const SOURCE_SHAPE = /^[a-z][a-z-]{0,31}$/;
 
 type Track = ( name: string, props: Record< string, unknown > ) => void;
 
@@ -23,7 +21,7 @@ export function clickEvent( dataset: DOMStringMap ):
 				action: 'upgrade' | 'subscribe';
 				required_plan: string;
 				context: 'card' | 'preview';
-				source: Source;
+				source: string;
 			},
 	  ]
 	| null {
@@ -33,7 +31,8 @@ export function clickEvent( dataset: DOMStringMap ):
 		return null;
 	}
 
-	const source = SOURCES.find( known => known === dataset.source ) ?? 'tab';
+	const named = dataset.source ?? '';
+	const source = SOURCE_SHAPE.test( named ) ? named : 'tab';
 
 	return [
 		PURCHASE_EVENT,

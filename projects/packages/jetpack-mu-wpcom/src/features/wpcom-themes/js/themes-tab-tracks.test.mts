@@ -51,16 +51,15 @@ describe( 'clickEvent', () => {
 		);
 	} );
 
-	it( 'names the tab a link was listed under, and falls back to tab for one it does not know', () => {
+	it( 'sends the source the link names, and tab for a link that names none or is malformed', () => {
 		const sourceOf = ( source?: string ) =>
 			clickEvent( { wpcomThemesTrack: 'upgrade', theme: 'astra', source } )?.[ 1 ].source;
 
-		for ( const tab of [ 'marketplace', 'popular', 'new', 'block-themes', 'favorites' ] ) {
-			assert.equal( sourceOf( tab ), tab );
-		}
-
-		assert.equal( sourceOf( 'wpcom' ), 'tab' );
+		assert.equal( sourceOf( 'block-themes' ), 'block-themes' );
 		assert.equal( sourceOf(), 'tab' );
+		assert.equal( sourceOf( '' ), 'tab' );
+		assert.equal( sourceOf( 'Popular <b>' ), 'tab' );
+		assert.equal( sourceOf( 'a'.repeat( 33 ) ), 'tab' );
 	} );
 
 	it( 'ignores a link it does not know, or one with no theme', () => {
