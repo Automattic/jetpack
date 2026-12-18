@@ -168,6 +168,117 @@ class Connection_Notice_Test extends TestCase {
 	}
 
 	/**
+	 * Which notice each Users screen gets.
+	 *
+	 * @return array
+	 */
+	public static function provide_screens() {
+		return array(
+			'deleting users' => array( 'users', 'delete', 'delete_user_update_connection_owner_notice' ),
+			'the Users list' => array( 'users', null, 'demote_user_update_connection_owner_notice' ),
+			'editing a user' => array( 'user-edit', null, 'demote_user_update_connection_owner_notice' ),
+			'another screen' => array( 'dashboard', null, null ),
+		);
+	}
+
+	/**
+	 * Each Users screen gets one notice: the delete screen never also gets the demote notice.
+	 *
+	 * @dataProvider provide_screens
+	 *
+	 * @param string      $base     The screen base.
+	 * @param string|null $action   The request's action.
+	 * @param string|null $expected The notice method hooked, or null for none.
+	 */
+	#[DataProvider( 'provide_screens' )]
+	public function test_notice_for_screen( $base, $action, $expected ) {
+		$_REQUEST['action'] = $action;
+		$notice             = new Connection_Notice();
+		$screen             = \WP_Screen::get();
+		$screen->base       = $base;
+
+		try {
+			$notice->initialize_notices( $screen );
+
+			foreach ( array( 'delete_user_update_connection_owner_notice', 'demote_user_update_connection_owner_notice' ) as $method ) {
+				$this->assertSame( $method === $expected, false !== has_action( 'admin_notices', array( $notice, $method ) ), $method );
+			}
+		} finally {
+			remove_all_actions( 'admin_notices' );
+		}
+	}
+
+	/**
+	 * Editing the owner prints the demote notice hidden, with what its script needs to show it on a role change.
+	 */
+	public function test_demote_user_notice_is_hidden_until_a_role_change() {
+		$output = $this->render_demote_notice( 'user-edit', $this->fake_users[0] );
+
+		$this->assertStringContainsString( ' hidden data-owner-id="' . $this->fake_users[0] . '"', $output );
+		$this->assertMatchesRegularExpression( '#data-admin-roles="\[[^"]*&quot;administrator&quot;#', $output );
+		$this->assertStringContainsString( 'id="jetpack-delete-owner-notice-transfer"', $output );
+		$this->assertTrue( wp_script_is( self::OWNER_SCRIPT_HANDLE, 'enqueued' ) );
+	}
+
+	/**
+	 * Editing anyone but the owner prints nothing, or saving their role would warn about the owner.
+	 */
+	public function test_demote_user_notice_is_skipped_for_another_user() {
+		$this->assertSame( '', $this->render_demote_notice( 'user-edit', 777 ) );
+	}
+
+	/**
+	 * Where the connect flow returns from each screen.
+	 *
+	 * @return array
+	 */
+	public static function provide_demote_return_screens() {
+		return array(
+			'the Users list' => array( 'users', 'users.php' ),
+			'editing a user' => array( 'user-edit', 'user-edit.php?user_id=%d' ),
+		);
+	}
+
+	/**
+	 * A viewer who must connect first comes back to the screen they changed the role on.
+	 *
+	 * @dataProvider provide_demote_return_screens
+	 *
+	 * @param string $base   The screen base.
+	 * @param string $return The admin path the connect flow should return to, with `%d` for the owner.
+	 */
+	#[DataProvider( 'provide_demote_return_screens' )]
+	public function test_demote_user_connect_notice_returns_to_the_screen( $base, $return ) {
+		$tokens = \Jetpack_Options::get_option( 'user_tokens' );
+		\Jetpack_Options::update_option( 'user_tokens', array_slice( $tokens, 0, 1, true ) );
+
+		$output = $this->render_demote_notice( $base, $this->fake_users[0] );
+
+		$this->assertStringContainsString( 'from=demote_connection_owner_notice', $output );
+		preg_match( "#href='([^']*jetpack\.authorize[^']*)'#", $output, $matches );
+		wp_parse_str( (string) wp_parse_url( html_entity_decode( $matches[1], ENT_QUOTES | ENT_HTML5 ), PHP_URL_QUERY ), $authorize_args );
+		wp_parse_str( (string) wp_parse_url( $authorize_args['redirect_uri'], PHP_URL_QUERY ), $return_args );
+		$this->assertSame( admin_url( sprintf( $return, $this->fake_users[0] ) ), $return_args['redirect'] );
+	}
+
+	/**
+	 * Render the demote notice on a screen.
+	 *
+	 * @param string $base    The screen base.
+	 * @param int    $user_id The user being edited, on the user-edit screen.
+	 * @return string
+	 */
+	private function render_demote_notice( $base, $user_id ) {
+		get_current_screen()->base = $base;
+		unset( $_REQUEST['action'], $_REQUEST['user'] );
+		$_REQUEST['user_id'] = $user_id;
+
+		ob_start();
+		( new Connection_Notice() )->demote_user_update_connection_owner_notice();
+		return ob_get_clean();
+	}
+
+	/**
 	 * Render the notice for the request set up in setUp().
 	 *
 	 * @return string
@@ -276,6 +387,7 @@ class Connection_Notice_Test extends TestCase {
 
 		unset( $_REQUEST['users'] );
 		unset( $_REQUEST['user'] );
+		unset( $_REQUEST['user_id'] );
 
 		\Jetpack_Options::delete_option( 'blog_token' );
 		\Jetpack_Options::delete_option( 'user_tokens' );

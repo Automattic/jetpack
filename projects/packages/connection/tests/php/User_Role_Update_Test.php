@@ -221,6 +221,57 @@ class User_Role_Update_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Who is deleted or removed, and who should take over.
+	 *
+	 * @return array
+	 */
+	public static function provide_removals() {
+		return array(
+			'owner removed'              => array( 'owner', null, 'admin_low' ),
+			'another admin removed'      => array( 'admin_high', null, null ),
+			'owner removed in Safe Mode' => array( 'owner', 'jetpack_is_in_safe_mode', null ),
+		);
+	}
+
+	/**
+	 * A deleted or removed owner is replaced by the lowest-ID connected administrator.
+	 *
+	 * @dataProvider provide_removals
+	 *
+	 * @param string      $removed        Who is deleted or removed.
+	 * @param string|null $mode_filter    The filter that puts the site in a mode, or null.
+	 * @param string|null $expected_owner Who should become the owner, or null for no transfer.
+	 */
+	#[DataProvider( 'provide_removals' )]
+	public function test_removed_owner_is_replaced( $removed, $mode_filter, $expected_owner ) {
+		// Before the role changes below, which read and cache the mode.
+		if ( $mode_filter ) {
+			add_filter( $mode_filter, '__return_true' );
+		}
+		$users = array(
+			'owner'      => $this->user_id,
+			'admin_low'  => $this->create_user( 'admin_low', 'administrator' ),
+			'admin_high' => $this->create_user( 'admin_high', 'administrator' ),
+		);
+		get_userdata( $this->user_id )->set_role( 'administrator' );
+		$tokens = array();
+		foreach ( $users as $user_id ) {
+			$tokens[ $user_id ] = 'userkey.usersecret.' . $user_id;
+		}
+		Jetpack_Options::update_option( 'user_tokens', $tokens );
+		Jetpack_Options::update_option( 'master_user', $this->user_id );
+
+		$manager = $this->getMockBuilder( Manager::class )->onlyMethods( array( 'update_connection_owner' ) )->getMock();
+		if ( null === $expected_owner ) {
+			$manager->expects( $this->never() )->method( 'update_connection_owner' );
+		} else {
+			$manager->expects( $this->once() )->method( 'update_connection_owner' )->with( $users[ $expected_owner ], 0 );
+		}
+
+		$manager->maybe_replace_removed_owner( $users[ $removed ] );
+	}
+
+	/**
 	 * Create a user with a role.
 	 *
 	 * @param string $login The user login.
