@@ -8,6 +8,7 @@ import {
 	WidgetDashboardWithWidget as WidgetDashboardWithWidgetStory,
 	widgetDashboardWithWidgetArgTypes,
 	withinWidgetCanvas,
+	withMockedSite,
 	withWidgetCanvas,
 	WOO_REPORT_PATHS,
 	type WidgetDashboardWithWidgetControls,
@@ -91,7 +92,8 @@ function NetSalesOverTimeDashboardStory( {
 const meta = {
 	title: 'Packages/WooCommerce Stats/Widgets/NetSalesOverTime',
 	component: NetSalesOverTimeRender,
-	tags: [ 'autodocs' ],
+	tags: [ 'autodocs', 'mocked-site' ],
+	beforeEach: withMockedSite,
 	argTypes: storyControlArgTypes,
 	parameters: {
 		docs: {

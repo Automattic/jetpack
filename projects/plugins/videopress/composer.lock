@@ -1902,7 +1902,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/videopress",
-                "reference": "39699017e31b6741d4f59e30ef725250d2c14fab"
+                "reference": "a0ebeec01f2759592db181502aec03699e184f4f"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1934,7 +1934,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-videopress/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.68.x-dev"
+                    "dev-trunk": "0.69.x-dev"
                 },
                 "version-constants": {
                     "::PACKAGE_VERSION": "src/class-package-version.php"

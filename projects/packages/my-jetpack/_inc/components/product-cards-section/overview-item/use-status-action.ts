@@ -33,6 +33,7 @@ const useStatusAction = (
 			properties: { from: connectFrom },
 		},
 		from: connectFrom,
+		trackingPlacement: 'product_card',
 	} );
 	const primaryActionOverride = useMemo(
 		() => ( {
@@ -54,9 +55,10 @@ const useStatusAction = (
 		status === PRODUCT_STATUSES.SITE_CONNECTION_ERROR ||
 		status === PRODUCT_STATUSES.USER_CONNECTION_ERROR;
 
-	// Matches the product card: any other status change already came from a products read.
+	// A registered site can still have no connected owner.
 	const awaitsConnection =
-		isConnectionError || status === PRODUCT_STATUSES.NEEDS_FIRST_SITE_CONNECTION;
+		detail?.status === PRODUCT_STATUSES.NEEDS_FIRST_SITE_CONNECTION ||
+		detail?.status === PRODUCT_STATUSES.SITE_CONNECTION_ERROR;
 	const wasRegistered = useRef( isRegistered );
 	useEffect( () => {
 		if ( isRegistered && ( ! wasRegistered.current || awaitsConnection ) ) {

@@ -294,7 +294,7 @@ class Waf_Initializer {
 	/**
 	 * Warn in Site Health when the old log still holds data, as the cleanup on each request can't report a failure.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.33.3
 	 *
 	 * @param array $tests Site Health tests.
 	 * @return array

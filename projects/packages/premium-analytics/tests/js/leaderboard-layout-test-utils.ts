@@ -26,8 +26,9 @@ export function mockLeaderboardLayout( fittingRows: number ): jest.SpyInstance {
 			return original.call( this );
 		}
 
-		// As CSS lays the grid out: by `order`, then DOM order.
+		// As CSS lays the grid out: by `order`, then DOM order. A headings row takes no room from the rows.
 		const position = Array.from( this.parentElement.children )
+			.filter( isRow )
 			.sort( ( a, b ) => orderOf( a ) - orderOf( b ) )
 			.indexOf( this );
 		const top = position * ROW_HEIGHT;

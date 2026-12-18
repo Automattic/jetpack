@@ -45,6 +45,21 @@ export function getFeatureCheckoutReturnUrl( route = getRouteHref() ) {
 		: '';
 }
 
+/**
+ * The admin URL of the pricing page on screen, for checkout's Back button.
+ *
+ * Keeps `return_feature`, so buying after going Back still returns to that feature, and drops the rest of the query.
+ *
+ * @param route - The current route, such as `/add-boost?return_feature=boost`.
+ * @return The admin URL, such as `…/admin.php?page=my-jetpack#/add-boost?return_feature=boost`.
+ */
+export function getPricingCheckoutBackUrl( route = getRouteHref() ) {
+	const [ path, query = '' ] = route.split( '#' )[ 0 ].split( '?' );
+	const feature = new URLSearchParams( query ).get( RETURN_FEATURE_PARAM );
+
+	return getMyJetpackUrl( feature ? getFeaturePricingHref( path, feature ) : `#${ path }` );
+}
+
 // What an account connection started from Features brings back: the open feature, layout, search, tag
 // and filter. A status filter is left behind, since connecting can move the feature out of it.
 const CONNECT_RETURN_PARAMS = [ 'feature', 'view', 'search', 'module_tag', 'filter' ];

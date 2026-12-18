@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Add product_card, onboarding, product_interstitial and connection_screen placements for registration failure events, and pass the tracking options through ConnectScreen.

@@ -17,4 +17,6 @@ export interface UseProductCheckoutWorkflowProps {
 	quantity?: number | null;
 	/** Use blog ID instead of site suffix in the checkout URL. */
 	useBlogIdSuffix?: boolean;
+	/** Checkout Back destination; see Readme.md#checkoutbackurl-optional for restrictions and defaults. */
+	checkoutBackUrl?: string;
 }

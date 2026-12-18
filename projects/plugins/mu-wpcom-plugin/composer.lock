@@ -356,7 +356,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/blaze",
-                "reference": "07087a7f0352421d2295f21d6aa331c91ab331eb"
+                "reference": "bb8b6311de537961c1f0f88c79a6b8136a7b6eeb"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -385,7 +385,7 @@
                     "link-template": "https://github.com/automattic/jetpack-blaze/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.30.x-dev"
+                    "dev-trunk": "0.31.x-dev"
                 },
                 "textdomain": "jetpack-blaze",
                 "version-constants": {
@@ -2039,7 +2039,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/stats",
-                "reference": "320d25a303d3fc639c706a545bf87cae6334741c"
+                "reference": "071f45fdd66ff86410f6e8e2e3daba391f2b8942"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -2068,7 +2068,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-stats/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.27.x-dev"
+                    "dev-trunk": "0.28.x-dev"
                 },
                 "textdomain": "jetpack-stats-pkg"
             },
