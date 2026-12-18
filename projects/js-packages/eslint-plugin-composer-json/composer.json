@@ -18,7 +18,8 @@
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/eslint-plugin-composer-json/compare/v${old}...v${new}"
 		},
-		"mirror-repo": "Automattic/eslint-plugin-composer-json"
+		"mirror-repo": "Automattic/eslint-plugin-composer-json",
+		"npmjs-autopublish": true
 	},
 	"scripts": {
 		"test-js": [
