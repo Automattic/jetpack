@@ -70,12 +70,12 @@ class WPCOM_REST_API_V2_Endpoint_MCP_Settings_Test extends Jetpack_REST_TestCase
 		add_filter( 'pre_http_request', $fixture, 1, 3 );
 		try {
 			$response = $this->server->dispatch( new WP_REST_Request( 'GET', self::ROUTE ) );
+
+			$this->assertSame( $expected_status, $response->get_status() );
+			$this->assertSame( $expected_data, array_intersect_key( $response->get_data(), $expected_data ) );
 		} finally {
 			remove_filter( 'pre_http_request', $fixture, 1 );
 		}
-
-		$this->assertSame( $expected_status, $response->get_status() );
-		$this->assertSame( $expected_data, array_intersect_key( $response->get_data(), $expected_data ) );
 	}
 
 	/**
