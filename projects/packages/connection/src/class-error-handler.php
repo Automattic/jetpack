@@ -219,6 +219,7 @@ class Error_Handler {
 		'connection_owner_not_admin', // The connection owner is no longer an administrator.
 		'xmlrpc_request_blocked',    // WP.com reached the site but the request was rejected (firewall, WAF, or server rule).
 		'wpcom_ssl_verification_failed',   // WP.com could not verify the site's SSL certificate when connecting to it (expired, self-signed, or incomplete chain).
+		'xmlrpc_response_invalid',   // WP.com reached the site but the response was not valid XML-RPC (maintenance mode, cache, challenge page, or PHP output).
 	);
 
 	/**
@@ -730,6 +731,17 @@ class Error_Handler {
 					'url'   => admin_url( 'site-health.php' ),
 				),
 			),
+			// Something other than Jetpack answered WP.com, or broke Jetpack's answer, so
+			// a reconnect would fail the same way. Same treatment as the two errors above.
+			'xmlrpc_response_invalid'       => array(
+				'message_callback'         => array( $this, 'get_invalid_response_message' ),
+				'default_admin_notice'     => true,
+				'survives_owner_promotion' => true,
+				'notice_link'              => array(
+					'label' => __( 'Visit Site Health', 'jetpack-connection' ),
+					'url'   => admin_url( 'site-health.php' ),
+				),
+			),
 		);
 
 		return $configs;
@@ -789,6 +801,21 @@ class Error_Handler {
 	 */
 	private function get_wpcom_ssl_verification_failed_message( $error ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 		return __( 'WordPress.com cannot securely connect to your site because its SSL certificate could not be verified. See Site Health for details and next steps.', 'jetpack-connection' );
+	}
+
+	/**
+	 * Builds the displayable message for the invalid-response error.
+	 *
+	 * Deliberately brief: Site Health holds the likely causes and the resolution
+	 * steps, so the message only names the condition and points there.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $error The stored error array (unused; part of the message_callback contract).
+	 * @return string The message.
+	 */
+	private function get_invalid_response_message( $error ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		return __( 'WordPress.com reached your site but received an unexpected response instead of Jetpack\'s. See Site Health for details and next steps.', 'jetpack-connection' );
 	}
 
 	/**
