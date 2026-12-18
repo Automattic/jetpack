@@ -59,6 +59,13 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 	const LAUNCH_TASK_IDS = array( 'site_launched', 'blog_launched', 'woo_launch_site', 'link_in_bio_launched', 'videopress_launched' );
 
 	/**
+	 * First blog ID whose launch task completes when the site was public from creation: the original no-guidance
+	 * cutoff, fixed so that moving or removing `WPCOM_LAUNCHPAD_NO_GUIDANCE_CUTOFF_BLOG_ID` can't complete older
+	 * sites' launch tasks, which also latches `OPTION_COMPLETED`.
+	 */
+	const LAUNCHED_AT_CREATION_MIN_BLOG_ID = 258712000;
+
+	/**
 	 * Tasks the AI Launchpad marks complete on CTA click, because their real signal is unreachable from wp-admin.
 	 *
 	 * Server-side allowlist so the complete-task route can only tick these ids. Mirrored client-side in model.ts.
@@ -254,8 +261,7 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 	 * WordPress.com only writes `launch-status` for a site created private or coming soon, as `unlaunched`, and flips
 	 * it to `launched` at launch. A public site without it never had anything to launch.
 	 *
-	 * Limited to sites created past the no-guidance cutoff, so the launch task of an older site doesn't flip to done
-	 * (and report a completion) on deploy.
+	 * Limited to sites from `LAUNCHED_AT_CREATION_MIN_BLOG_ID`.
 	 *
 	 * @return bool
 	 */
@@ -270,7 +276,7 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 
 		$blog_id = function_exists( 'get_wpcom_blog_id' ) ? get_wpcom_blog_id() : false;
 
-		return $blog_id && wpcom_launchpad_is_past_no_guidance_cutoff( $blog_id );
+		return $blog_id && (int) $blog_id >= self::LAUNCHED_AT_CREATION_MIN_BLOG_ID;
 	}
 
 	/**

@@ -172,6 +172,8 @@ function generate_resume_command() {
 
 # Report the failed step and how to resume from it.
 function report_failed_step {
+	# Resuming at the first step is just a rerun.
+	(( CUR_STEP > 0 )) || return 0
 	error "Failed on step $CUR_STEP: ${STEPS[$CUR_STEP]}"
 	warn "You may restart at the failed step if desired."
 	echo "Resume at your own risk with the following:"
@@ -262,26 +264,25 @@ function do_create_release_branch_from_release_branch {
 function do_apply_patches {
 	verify_on_branch "$RELEASE_BRANCH"
 
-	local pr_or_commit commits
+	local pr_or_commit_or_file commits
 
-	START_COMMIT=$(git rev-parse HEAD)
 	while true; do
-		read -rep "PR or commit to cherry-pick, or 'done' if finished: " pr_or_commit
-		[[ $pr_or_commit == "done" ]] && break
-		[[ -n $pr_or_commit ]] || continue
+		read -rep "PR, commit, or diff file to apply, or 'done' if finished: " pr_or_commit_or_file
+		[[ $pr_or_commit_or_file == "done" ]] && break
+		[[ -n $pr_or_commit_or_file ]] || continue
 
 		# Abort if a failure left changes behind (e.g. an aborted commit).
-		if ! "$BASE/tools/apply-patch.sh" "$pr_or_commit" && [[ -n $(git status --porcelain) ]]; then
+		if ! "$BASE/tools/apply-patch.sh" "$pr_or_commit_or_file" && [[ -n $(git status --porcelain) ]]; then
 			exit 1
 		fi
 	done
 
-	commits=$(git log --reverse --format='  %h %s' "$START_COMMIT..HEAD")
+	commits=$(git log --reverse --format='  %h %s' "origin/$BASE_BRANCH..HEAD")
 	echo 'Commits added:'
 	echo "${commits:-  (none)}"
 
 	# Add changelogs for any projects that need them.
-	pnpm jetpack changelog add --base-ref="$START_COMMIT"
+	pnpm jetpack changelog add --base-ref="origin/$BASE_BRANCH"
 }
 
 function do_changelogs {
@@ -305,6 +306,11 @@ function do_changelogs {
 	ARGS+=( '-r' "$VERSION" )
 	ARGS+=( "$PLUGIN" )
 	tools/changelogger-release.sh "${ARGS[@]}"
+
+	# If the last version was a prerelease, squash things into the stable entry.
+	if [[ $VERSION != *-* && $(cd "$BASE/projects/$PLUGIN" && changelogger version previous) == "$VERSION"-* ]]; then
+		( cd "$BASE/projects/$PLUGIN" && changelogger squash ) || warn "Failed to squash the $PLUGIN changelog; check it before continuing."
+	fi
 
 	git add --all
 	git commit -m "$CHANGELOG_COMMIT_MSG"
@@ -334,10 +340,10 @@ function do_readme {
 	esac
 	pnpm jetpack release "$PLUGIN" readme "${ARGS[@]}"
 
-	# If we're releasing Jetpack and it's a beta, amend the readme.txt
-	if [[ $PLUGIN == plugins/jetpack && $VERSION == *-beta ]]; then
-		yellow "Releasing a beta for Jetpack, amending the readme.txt"
-		pnpm jetpack changelog squash plugins/jetpack readme
+	# If running a beta, squash changelog entries into the readme.
+	if [[ $VERSION == *-beta && $(cd "$BASE/projects/$PLUGIN" && changelogger version previous) == "${VERSION%-beta}"-* ]]; then
+		yellow "Squashing $PLUGIN prereleases into the beta's readme.txt entry."
+		pnpm jetpack changelog squash "$PLUGIN" readme || warn "Failed to squash the $PLUGIN readme; check it before continuing."
 	fi
 
 	if ! git diff --quiet; then
@@ -433,8 +439,9 @@ function do_create_prerelease_PR {
 	git fetch
 	git merge origin/trunk
 	tools/fixup-project-versions.sh
-	if ! git diff --quiet; then
-		git commit -am 'Version bumps'
+	git add --all
+	if ! git diff --cached --quiet; then
+		git commit -m 'Version bumps'
 	fi
 	git push
 	RELEASED_PLUGIN="$(basename "$PLUGIN") $VERSION"
@@ -491,7 +498,7 @@ function do_create_backport_PR {
 	yellow "Bringing over changelogs."
 
 	# Backport each released project's changelogs, skipping four-point package releases.
-	while read -r file; do
+	while read -r -u 3 file; do
 		dir=${file%/CHANGELOG.md}
 		# Note that `sed` reads to the end, as quitting early would SIGPIPE `git show`.
 		ver=$(git show "$RELEASE_BRANCH:$file" | sed -n -E -e 's/^## \[?([0-9.]+(-[a-zA-Z0-9.+-]*)?)\]? - .*$/\1/p' -e 'tq' -e 'd' -e ':q' -e 'n' -e 'bq')
@@ -506,8 +513,19 @@ function do_create_backport_PR {
 		if [[ -n "$change_files" ]]; then
 			git rm --ignore-unmatch --pathspec-from-file=- <<<"$change_files"
 		fi
-		git diff "$changelog_commit^" "$RELEASE_BRANCH" -- "$file" | git apply
-	done < <(git diff --name-only "$changelog_commit^" "$RELEASE_BRANCH" -- '*/CHANGELOG.md')
+		# Conflicts if trunk added sections since, e.g. an alpha above a point release.
+		if ! git diff "$changelog_commit^" "$RELEASE_BRANCH" -- "$file" | git apply -3; then
+			warn "Merge conflict in $file!"
+			echo "In another terminal, resolve it, keeping the newest version on top."
+			while
+				proceed_p "" "Continue?" Y || die 'Aborted while bringing over changelogs.'
+				[[ $(git diff --check HEAD -- "$file") =~ 'leftover conflict marker' ]]
+			do
+				warn "Conflict markers remain."
+			done
+			git add "$file"
+		fi
+	done 3< <(git diff --name-only "$changelog_commit^" "$RELEASE_BRANCH" -- '*/CHANGELOG.md')
 
 	readme="$BASE/projects/$PLUGIN/readme.txt"
 	if [[ $VERSION != *-* && -f $readme ]]; then
@@ -515,6 +533,7 @@ function do_create_backport_PR {
 		if version_compare "$VERSION" "$stable"; then
 			sed -i.bak -e "s/^Stable tag: .*/Stable tag: $VERSION/" "$readme"
 			rm -f "$readme.bak"
+			tools/plugin-changelog-to-readme.sh -v "$VERSION" "$PLUGIN"
 		fi
 	fi
 
@@ -524,8 +543,9 @@ function do_create_backport_PR {
 	fi
 
 	tools/fixup-project-versions.sh
-	if [[ -n "$(git status --porcelain)" ]]; then
-		git commit -am 'Version bumps'
+	git add --all
+	if ! git diff --cached --quiet; then
+		git commit -m 'Version bumps'
 	fi
 
 	# Replaces the prerelease branch pushed from the release branch.
@@ -536,6 +556,7 @@ function do_create_backport_PR {
 }
 
 function do_final_instructions {
+	git checkout trunk
 	yellow "Release script complete!"
 
 	echo ''

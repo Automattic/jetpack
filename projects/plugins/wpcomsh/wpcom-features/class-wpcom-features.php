@@ -43,6 +43,18 @@ class WPCOM_Features {
 	public const STICKER_WOO_BUNDLE_EXPERIMENT = 'woo-bundle-experiment';
 
 	/**
+	 * Sticker marking a site on the beta list for the AI tab in Jetpack Stats. Nothing else grants
+	 * that feature.
+	 */
+	public const STICKER_STATS_AI_TAB_BETA = 'stats-ai-tab-beta';
+
+	/**
+	 * Sticker opting a site out of the AI tab in Jetpack Stats. It withholds the stats-ai-tab
+	 * feature whatever else grants it.
+	 */
+	public const STICKER_STATS_AI_TAB_DISABLED = 'stats-ai-tab-disabled';
+
+	/**
 	 * First blog ID guaranteed to carry `gating-business-q1` from creation, after the universal
 	 * creation hook was deployed. Using blog ID since we can't get
 	 * the blog creation date on WPCloud sites.
@@ -529,6 +541,7 @@ class WPCOM_Features {
 	public const PAYMENTS                          = 'payments';
 	public const PAYMENT_BUTTONS                   = 'payment-buttons';
 	public const PAYPAL_PAYMENT_BUTTONS            = 'paypal-payment-buttons';
+	public const PAYWALL_RULES                     = 'paywall-rules';
 	public const PERFORMANCE                       = 'performance';
 	public const PERFORMANCE_HISTORY               = 'performance-history';
 	public const PODCASTING                        = 'podcasting';
@@ -574,6 +587,7 @@ class WPCOM_Features {
 	public const SSH                               = 'ssh';
 	public const STAGING_SITES                     = 'staging-sites';
 	public const STATS_ADVANCED_MODULES            = 'stats-advanced-modules';
+	public const STATS_AI_TAB                      = 'stats-ai-tab';
 	public const STATS_BASIC_TEMP                  = 'stats-basic';
 	public const STATS_COMMERCIAL                  = 'stats-commercial';
 	public const STATS_FREE                        = 'stats-free';
@@ -1208,6 +1222,9 @@ class WPCOM_Features {
 			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
 			self::JETPACK_ALL_SITES,
 		),
+		self::PAYWALL_RULES                     => array(
+			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+		),
 		self::PERFORMANCE                       => array(
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
 			self::WPCOM_PRO_PLANS,
@@ -1555,6 +1572,15 @@ class WPCOM_Features {
 				self::WPCOM_ECOMMERCE_TRIAL_PLANS,
 			),
 			self::WPCOM_FLEX_CACHE_SITE_FREE_PLANS,
+		),
+		// Beta list for the AI tab in Jetpack Stats; VIP sites read it from /sites/%d. Only the stickers decide, no plan does.
+		self::STATS_AI_TAB                      => array(
+			array(
+				'required_sticker'    => self::STICKER_STATS_AI_TAB_BETA,
+				'sticker_not_present' => self::STICKER_STATS_AI_TAB_DISABLED,
+				self::JETPACK_ALL_SITES,
+				self::WPCOM_ALL_SITES,
+			),
 		),
 		// Gives near full access to all stats features. All features except new commercial level modules like UTM and device stats.
 		self::STATS_FREE                        => array(

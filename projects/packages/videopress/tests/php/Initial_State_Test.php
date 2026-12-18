@@ -42,6 +42,13 @@ class Initial_State_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Outside WoA, the plan never makes a site ineligible; the free tier applies to every plan.
+	 */
+	public function test_videopress_is_eligible_outside_woa() {
+		$this->assertTrue( Initial_State::is_videopress_eligible() );
+	}
+
+	/**
 	 * Check known free and paid feature lists.
 	 *
 	 * @dataProvider known_features_provider

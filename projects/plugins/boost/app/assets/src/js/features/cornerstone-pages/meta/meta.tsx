@@ -79,7 +79,7 @@ const CornerstonePagesContent = () => {
 
 			if ( isCriticalCssEnabled( modulesState ) ) {
 				refetchRegenerationReason();
-				if ( isPremium ) {
+				if ( isPremium && modulesState?.cloud_css?.active ) {
 					regenerateAction.mutate();
 				}
 			}

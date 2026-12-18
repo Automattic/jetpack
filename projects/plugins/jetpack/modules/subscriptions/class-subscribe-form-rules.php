@@ -17,7 +17,7 @@ use WP_Term;
 /**
  * Each form keeps its rules in one array option. The defaults reproduce the form's fixed behaviour.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  */
 class Subscribe_Form_Rules {
 
@@ -291,17 +291,13 @@ class Subscribe_Form_Rules {
 	public static function post_matches( array $rules, $post_id ) {
 		foreach ( $rules['terms'] as $rule ) {
 			// A rule on a taxonomy that is no longer registered, say after its plugin was switched off, sets no limit.
-			if ( ! taxonomy_exists( $rule['taxonomy'] ) ) {
+			if ( ! $rule['ids'] || ! taxonomy_exists( $rule['taxonomy'] ) ) {
 				continue;
 			}
 
-			// Deleted terms drop out, so an Include rule whose terms are all gone sets no limit rather than matching nothing.
-			$ids = self::existing_term_ids( $rule['taxonomy'], $rule['ids'] );
-			if ( ! $ids ) {
-				continue;
-			}
-
-			$has_term = $post_id && has_term( self::with_children( $rule['taxonomy'], $ids ), $rule['taxonomy'], $post_id );
+			// An empty list means "any term" to has_term(), but deleted terms match no post.
+			$ids      = self::existing_term_ids( $rule['taxonomy'], $rule['ids'] );
+			$has_term = $ids && $post_id && has_term( self::with_children( $rule['taxonomy'], $ids ), $rule['taxonomy'], $post_id );
 			if ( ( 'include' === $rule['mode'] ) !== $has_term ) {
 				return false;
 			}
@@ -347,9 +343,12 @@ class Subscribe_Form_Rules {
 					return new WP_Error( 'invalid_param', esc_html( sprintf( __( 'The rules cannot use the taxonomy %s: it must be public and used by posts.', 'jetpack' ), $rule['taxonomy'] ) ) );
 				}
 
-				// Deleted terms are dropped; a taxonomy that is gone keeps its IDs, since they cannot be checked.
 				if ( taxonomy_exists( $rule['taxonomy'] ) ) {
-					$rules['terms'][ $i ]['ids'] = self::existing_term_ids( $rule['taxonomy'], $rule['ids'] );
+					$ids = self::existing_term_ids( $rule['taxonomy'], $rule['ids'] );
+					// Dropping the last deleted Include ID would turn a restriction into an unrestricted rule.
+					if ( $ids || 'exclude' === $rule['mode'] ) {
+						$rules['terms'][ $i ]['ids'] = $ids;
+					}
 				}
 			}
 		}
@@ -376,7 +375,7 @@ class Subscribe_Form_Rules {
 		/**
 		 * Whether the site can change when the subscribe forms open and how long they stay away.
 		 *
-		 * @since $$next-version$$
+		 * @since 16.5.1
 		 *
 		 * @param bool $supported Whether the site's plan includes the rules.
 		 */

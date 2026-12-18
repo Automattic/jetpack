@@ -1466,6 +1466,7 @@
 }
 
 .bw-content s,
+/* stylelint-disable-next-line selector-no-deprecated */
 .bw-content strike {
 	text-decoration: line-through;
 }

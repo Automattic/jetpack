@@ -30,6 +30,10 @@ For rollback or testing, disable the controls with `add_filter( 'jetpack_feature
 
 ### Managing features
 
+On the card-based Overview (`my-jetpack-overview-v1` disabled), when there are no feature cards other than inactive Stats, a banner about turning features on appears above that card. Where the inactive Stats card does not show, such as for users who cannot view Stats or on sites without the Jetpack or Stats plugin, the banner shows alone. Administrators can choose **Explore features** to open the Features tab, while other users are directed to an administrator. Where the Stats chart is available, activating Stats replaces the banner and inactive card with the chart.
+
+In this Overview, if the initial products request fails, an error appears with a **Reload** button. A failed refresh preserves previously loaded cards or the banner.
+
 With Jetpack active, users who can manage Jetpack modules can bulk activate or deactivate modules from the Features list even if they cannot activate plugins. Plugin rows in their batch fail individually with a permission message, without preventing permitted module changes.
 
 While the Protect dashboard manages security modules, Features excludes them from bulk selection. Direct bulk module requests also refuse those entries with “Managed in Protect. Change these settings on the Protect page.” while processing other permitted modules; users without module-management permission receive the permission refusal instead. A request that also switches the Protect page off changes them once the page is off; while a host keeps the page on, they stay refused.

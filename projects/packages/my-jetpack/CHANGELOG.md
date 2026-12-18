@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.23.6] - 2026-12-17
+### Changed
+- Internal updates.
+
+## [6.23.5] - 2026-12-17
+### Fixed
+- Features: Show an Upgrade link for Ads when a WordPress.com plan does not include it. [#56261]
+- Offline mode: Stop Backup's manage link and the Monitor notification setting from contacting WordPress.com. [#56197]
+- Pricing: Show consistent discounts and billing periods across product cards and plan comparisons. [#56254]
+
+## [6.23.4] - 2026-12-16
+### Changed
+- Social: Compare Free, Social and Jetpack Pro in one table when Pro is available. [#56157]
+- Update package dependencies. [#55217]
+- VideoPress: the free plan now hosts 5 videos. [#56093]
+
+### Fixed
+- Admin shell: Record a product page view when the shell shows a product page again. [#56096]
+- Admin shell: Show features switched on another Jetpack page when returning to My Jetpack. [#56098]
+- Admin shell: Stop announcing "Loading…" to screen readers after the title of the page you switched to, unless loading is slow. [#56163]
+- Features: Align the info icon with the text in the feature details note. [#56140]
+- Features: Show Jetpack AI when searching for MCP. [#56193]
+- Features: Stop showing a Jetpack module's restriction beside Install or Activate for its standalone plugin, such as Search without a Search plan. [#56109]
+- Overview: Show "Scan pending" instead of 0 under "Threats found" in the Protect item until the first scan finishes (behind the Overview v1 feature flag). [#56178]
+- Overview: Show a banner about turning features on when no feature has a card yet, with the inactive Stats card below it for users who can view Stats on sites with the Jetpack or Stats plugin. Show an error with a Reload button when features can't be loaded. [#56182]
+- Pricing: Show the introductory payment and renewal schedule on plan detail cards. [#56253]
+- Record one page view per visit when the red bubble alerts fail to load. [#56095]
+- Record only one page view when the notification alerts load again while the same tab is open. [#56175]
+- Stats: Fix the Stats card's chart and metric cards for screen readers and keyboard users. [#56223]
+- Upgrade screens: Show Jetpack Pro alongside Backup and Scan in the pricing table and keep the "Popular upgrade" label readable. [#56154]
+
 ## [6.23.3] - 2026-12-10
 ### Changed
 - Update dependencies.
@@ -3441,6 +3472,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created package
 
+[6.23.6]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.5...6.23.6
+[6.23.5]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.4...6.23.5
+[6.23.4]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.3...6.23.4
 [6.23.3]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.2...6.23.3
 [6.23.2]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.1...6.23.2
 [6.23.1]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.0...6.23.1
