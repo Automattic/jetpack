@@ -181,29 +181,30 @@ class AutoloadGenerator {
 		}
 		$path = $filesystem->normalizePath( $path );
 
-		// Constant expressions (not $vendorDir/$baseDir) let opcache keep each manifest as an immutable array.
-		$baseDir = '';
+		// The code written before each path. Constant expressions, not the manifest's $vendorDir/$baseDir variables,
+		// let opcache keep each manifest as an immutable array.
+		$prefix = '';
 		if ( 0 === strpos( $path . '/', $vendorPath . '/' ) ) {
-			$path    = substr( $path, strlen( $vendorPath ) );
-			$baseDir = 'dirname(__DIR__)';
+			$path   = substr( $path, strlen( $vendorPath ) );
+			$prefix = 'dirname(__DIR__)';
 
 			if ( false !== $path ) {
-				$baseDir .= ' . ';
+				$prefix .= ' . ';
 			}
 		} else {
 			$path = $filesystem->normalizePath( $filesystem->findShortestPath( $basePath, $path, true ) );
 			if ( ! $filesystem->isAbsolutePath( $path ) ) {
-				$baseDir = 'dirname(__DIR__, 2) . ';
-				$path    = '/' . $path;
+				$prefix = 'dirname(__DIR__, 2) . ';
+				$path   = '/' . $path;
 			}
 		}
 
 		if ( strpos( $path, '.phar' ) !== false ) {
-			$baseDir = "'phar://' . " . $baseDir;
+			$prefix = "'phar://' . " . $prefix;
 		}
 
 		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export
-		return $baseDir . ( ( false !== $path ) ? var_export( $path, true ) : '' );
+		return $prefix . ( ( false !== $path ) ? var_export( $path, true ) : '' );
 	}
 
 	/**
