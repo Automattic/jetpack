@@ -455,7 +455,7 @@ class Jetpack_Media {
 			return $uploaded_file;
 		}
 
-		// Store it only now, so a failed edit doesn't leave a snapshot behind.
+		// Store it only now, so a failed upload doesn't leave a snapshot behind.
 		if ( ! $has_original_media ) {
 			add_post_meta( $media_id, self::WP_ORIGINAL_MEDIA, self::get_snapshot( $media_item ), true );
 		}
