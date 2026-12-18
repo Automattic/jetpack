@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Keep the location of a story that asks for it in the Storybook URL, so a reload opens the story where it was left.
