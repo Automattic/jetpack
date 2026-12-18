@@ -39,7 +39,7 @@ class Video_Authorization_Test extends BaseTestCase {
 		unregister_post_type( 'vp_test_unlisted' );
 		\WorDBless\Posts::init()->clear_all_posts();
 		// Clear cached GUID-list transients: post ids are reused across tests once the
-		// posts table is emptied, so a stale videopress_guids_{id} entry from one test
+		// posts table is emptied, so a stale videopress_guids_v2_{id} entry from one test
 		// would otherwise satisfy (or poison) the lookup in the next.
 		\WorDBless\Options::init()->clear_options();
 	}
@@ -353,7 +353,7 @@ class Video_Authorization_Test extends BaseTestCase {
 				'post_status' => 'draft',
 			)
 		);
-		set_transient( 'videopress_guids_' . $embedding, array( $guid ), HOUR_IN_SECONDS );
+		set_transient( 'videopress_guids_v2_' . $embedding, array( $guid ), HOUR_IN_SECONDS );
 		$this->assertFalse( Access_Control::instance()->is_current_user_authed_for_video( $guid, $embedding ) );
 	}
 
@@ -602,12 +602,85 @@ class Video_Authorization_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Content rendered while a submission is handled, before the page itself renders, does not vouch for its videos.
+	 *
+	 * @dataProvider request_method_provider
+	 * @param string $method   The request method.
+	 * @param bool   $expected Whether playback is allowed.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'request_method_provider' )]
+	public function test_guid_rendered_on_template_redirect_authorizes_only_outside_submissions( $method, $expected ) {
+		$guid    = 'sUbMit12';
+		$post_id = $this->create_embedding_post( 'No video embedded here.' );
+		$this->create_private_videopress_attachment( $guid );
+		$this->serve( $post_id );
+
+		$previous_method           = $_SERVER['REQUEST_METHOD'] ?? null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$_SERVER['REQUEST_METHOD'] = $method;
+		remove_all_actions( 'template_redirect' );
+		add_action(
+			'template_redirect',
+			function () use ( $post_id, $guid ) {
+				Access_Control::ensure_post_guids_cached( $post_id, $guid );
+			}
+		);
+		do_action( 'template_redirect' );
+		$_SERVER['REQUEST_METHOD'] = $previous_method;
+
+		$this->set_current_user_role( 'subscriber' );
+
+		$this->assertSame( $expected, Access_Control::instance()->is_current_user_authed_for_video( $guid, $post_id ) );
+	}
+
+	/**
+	 * A GUID list saved under an earlier version's key, which a submission could have filled, is ignored.
+	 *
+	 * @dataProvider guid_cache_key_provider
+	 * @param string $prefix   The transient key prefix the list was saved under.
+	 * @param bool   $expected Whether playback is allowed.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'guid_cache_key_provider' )]
+	public function test_guid_list_saved_by_earlier_version_is_ignored( $prefix, $expected ) {
+		$guid    = 'oLdKey12';
+		$post_id = $this->create_embedding_post( 'No video embedded here.' );
+		$this->create_private_videopress_attachment( $guid );
+		set_transient( $prefix . $post_id, array( $guid ), HOUR_IN_SECONDS );
+		$this->set_current_user_role( 'subscriber' );
+
+		$this->assertSame( $expected, Access_Control::instance()->is_current_user_authed_for_video( $guid, $post_id ) );
+	}
+
+	/**
+	 * Transient key prefixes for test_guid_list_saved_by_earlier_version_is_ignored.
+	 *
+	 * @return array
+	 */
+	public static function guid_cache_key_provider() {
+		return array(
+			'earlier version' => array( 'videopress_guids_', false ),
+			'current version' => array( 'videopress_guids_v2_', true ),
+		);
+	}
+
+	/**
+	 * Request methods for test_guid_rendered_on_template_redirect_authorizes_only_outside_submissions.
+	 *
+	 * @return array
+	 */
+	public static function request_method_provider() {
+		return array(
+			'submission'                           => array( 'POST', false ),
+			'page a plugin renders from this hook' => array( 'GET', true ),
+		);
+	}
+
+	/**
 	 * A GUID list cached for the video's own attachment, as an earlier version recorded it, is not trusted.
 	 */
 	public function test_cached_guid_on_own_attachment_does_not_authorize() {
 		$guid          = 'oWnAtt12';
 		$attachment_id = $this->create_private_videopress_attachment( $guid );
-		set_transient( 'videopress_guids_' . $attachment_id, array( $guid ), HOUR_IN_SECONDS );
+		set_transient( 'videopress_guids_v2_' . $attachment_id, array( $guid ), HOUR_IN_SECONDS );
 		$this->set_current_user_role( 'subscriber' );
 
 		$this->assertFalse( Access_Control::instance()->is_current_user_authed_for_video( $guid, $attachment_id ) );

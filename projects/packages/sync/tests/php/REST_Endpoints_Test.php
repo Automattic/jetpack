@@ -705,6 +705,44 @@ class REST_Endpoints_Test extends TestCase {
 	}
 
 	/**
+	 * Administrators can't read VaultPress secrets through the object endpoint.
+	 */
+	public function test_sync_object_hides_vaultpress_settings() {
+		$allow_vaultpress = static function ( $options ) {
+			$options[] = 'vaultpress';
+			return $options;
+		};
+		add_filter( 'jetpack_options_whitelist', $allow_vaultpress );
+		update_option( 'vaultpress', array( 'secret' => 'test-fixture' ) );
+
+		$module = Modules::get_module( 'options' );
+		'@phan-var \Automattic\Jetpack\Sync\Modules\Options $module';
+		$module->update_options_whitelist();
+		$module->set_late_default();
+
+		$user = wp_get_current_user();
+		$user->add_cap( 'manage_options' );
+
+		$request = new WP_REST_Request( 'GET', '/jetpack/v4/sync/object' );
+		$request->set_query_params(
+			array(
+				'module_name' => 'options',
+				'object_type' => 'option',
+				'object_ids'  => array( 'vaultpress' ),
+			)
+		);
+		$response = $this->server->dispatch( $request );
+
+		$user->remove_cap( 'manage_options' );
+		remove_filter( 'jetpack_options_whitelist', $allow_vaultpress );
+		$module->update_options_whitelist();
+
+		$this->assertSame( 200, $response->get_status() );
+		$objects = Sender::get_instance()->get_codec()->decode( $response->get_data()['objects'] );
+		$this->assertStringNotContainsString( 'test-fixture', wp_json_encode( $objects, JSON_UNESCAPED_SLASHES ) );
+	}
+
+	/**
 	 * Verify that Sync Endpoints require user permissions.
 	 *
 	 * @dataProvider endpoint_provider

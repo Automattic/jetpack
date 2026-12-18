@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Avoid a PHP warning, and a fatal error on PHP 8, when a checkout destination URL has no string redirect_to parameter.

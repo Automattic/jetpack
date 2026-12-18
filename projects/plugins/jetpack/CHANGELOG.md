@@ -2,7 +2,7 @@
 
 ### This is a list detailing changes for all Jetpack releases.
 
-## 16.5.1-beta - 2026-12-16
+## 16.5.1 - 2026-12-17
 ### Enhancements
 - Abilities: Let AI agents list the site's Jetpack products and their status. [#55826]
 - Agents Manager: Respect the setting that turns off its site tools for AI agents in your browser. When the setting can't be read, the site tools stay off. [#56200]
@@ -43,24 +43,42 @@
 
 ### Bug fixes
 - Abilities: Let the Monitor status be read without passing any input. [#55932]
+- Account Protection: After a correct verification code, ask the user to log in again.
 - Account Protection: Fix the login verification page not being found when the WordPress Address and Site Address are different. [#56205]
 - Activity Log: On the free plan, explain why search, filters and the date picker are locked. [#55956]
 - Backup: When backups have stopped for lack of storage, show the storage-full notice and the backup list instead of the whole-page backup error or first-backup progress. [#55949]
 - Blog Stats block: Stop showing a post's views to users who cannot open that post. [#55929]
 - Carousel: Fix the photo metadata setting showing as off in Jetpack settings when it was never saved. [#55972]
+- Carousel: Show only basic formatting in image captions and descriptions, and show image details as plain text.
 - Charts: Fix a line chart crash in Premium Analytics, VideoPress and My Jetpack when the chart data changes while a tooltip is open. [#55971]
+- Connection: Improve the security of requests to WordPress.com.
+- Content Options: Respect post access settings when showing blog excerpts.
 - Custom CSS: Redirect the legacy Additional CSS admin page to the Customizer instead of showing a blank page. [#55345]
 - Dashboard: Keep a message from one Jetpack page, such as a save confirmation, from showing on the next page you open. [#56099]
+- Debugger: Make the disconnect link work only for users who can disconnect the site it was shown on.
 - Donations Form: Fix the layout of the border and color settings in the block sidebar. [#55955]
 - Editor: Prevent duplicate revisions when saving an unchanged post or page. [#56002]
 - External Media: Delete the temporary file when a Google Photos import fails. [#56216]
+- External Media: Validate the saved Google Photos picker session ID before reusing it.
+- Firewall: Harden handling of automatic rules.
+- Firewall: Improve how the log of blocked requests is stored, and remove the log file left by earlier versions.
+- Forms: Harden form token handling.
+- Forms: Improve sanitization of the current page URL in form markup.
+- Forms: Load a submitted form the way its own post displays it to the visitor.
 - Forms: Stop the form block from marking a post, template, or template part as having unsaved changes the moment it loads. [#51743]
 - Forms: Tighten webhook URL validation. [#52138]
+- Import: Require permission to edit Additional CSS before importing custom CSS.
+- Import: Skip protected post meta and filter meta values for users who cannot post unfiltered HTML.
 - Jetpack AI: Return a 403 instead of a 500 when the user has no WordPress.com connection. [#55935]
 - Jetpack AI Assistant: Hide title optimization and featured image options when the current post type does not support those features. [#55456]
+- JITM: Harden how messages are rendered in the admin.
 - JSON API: Fix a PHP warning when listing posts on sites with certain custom post types. [#56019]
+- JSON API: Improve permission checks for the option endpoint on multisite.
 - JSON API: Improve permission checks when updating a user. [#56077]
+- Login protection: Tighten how saved login attempts are handled after a block.
 - Mailchimp, Instagram Gallery: Fix Disconnect in Settings → Writing doing nothing; it now opens WordPress.com. [#56074]
+- Media: Apply a multisite network's upload limits to images added by URL or from external sources.
+- Memberships: Improve permission checks for creating payment plans.
 - Monetize: Explain on the Monetize page that only paid newsletter tiers unlock paid posts. [#56222]
 - My Jetpack: Align the info icon with the text in the feature details note. [#56140]
 - My Jetpack: Fix the Stats card's chart and metric cards for screen readers and keyboard users. [#56223]
@@ -78,6 +96,7 @@
 - Newsletter: Explain that the subscription forms under "Homepage and posts" can only be edited with a block theme. [#55928]
 - Newsletter: Link dashboard widget subscriber counts to the Subscribers management page instead of Subscriber Stats. [#56242]
 - Newsletter: Open Plans for the current site when upgrading from subscription form rules. [#56191]
+- Newsletter: Sanitize the hidden fields in subscription forms, including the Blogroll block.
 - Newsletter: Show an error instead of a success message when a test email is requested for a post that can't be found. [#55759]
 - Newsletter: Stop search engines from indexing the email link redirect page. [#56232]
 - Newsletter: Stop the email design editor from requesting personalization tags and templates the site cannot provide. [#56127]
@@ -85,6 +104,8 @@
 - Notifications: Open the panel after clicking the bell while wp-admin is loading. [#55834]
 - Open Graph: Avoid leaving a partial HTML entity at the end of a shortened og:description in languages such as Japanese. [#55963]
 - Open Graph: Avoid leaving a partial HTML entity at the end of a truncated og:description, which showed up as "&amp;#8217" in share previews. [#55880]
+- PayPal Payment Buttons: Validate the hosted button ID before rendering a legacy button.
+- Plugins API: Improve permission checks for plugin changes on multisite.
 - Podcast: Keep free episodes in the podcast feed when only other parts of the post are behind a Paid Content block. [#56238]
 - Podcast: Keep Podcast Episode block text and links readable on dark themes. [#55690]
 - Podcast: Show all front-end Podcast Episode block elements in the editor preview and omit empty people lists. [#56113]
@@ -100,6 +121,7 @@
 - SEO: Show a saved verification code as set on the SEO dashboard's Overview without a page reload. [#56169]
 - Simple Payments: Apply standard per-post edit permissions to payment buttons and orders, so authors and contributors can only edit their own. [#55918]
 - SSO: Fix the hidden code field on the Two-Factor plugin's login step. [#55892]
+- Stats: Escape post titles in the legacy Stats dashboard widget.
 - Stats: Hide private and draft posts from Stats lists for users who cannot open them, and let editors see the stats of a post whose type is no longer registered. [#55924]
 - Stats: Leave pages the user cannot open out of the pages a video was played on. [#55985]
 - Subscribe block: Give the email input a distinct screen-reader label and announce the logged-in email address on the submit button. [#56105]
@@ -107,10 +129,14 @@
 - Subscribe overlay: Allow custom template part designs wider than 400px while keeping the default 400px layout width. [#56100]
 - Subscriptions: Hide the floating subscribe button on private sites. [#56119]
 - Subscriptions: Show a text cursor on the Subscribe block's email field instead of a pointing hand. [#55860]
+- Sync: Limit object lookups to the meta Sync sends for the current site's own content and, on multisite networks, to the current site's users.
 - Sync: Report the Site Language setting to WordPress.com instead of the language a multilingual plugin picked for the current page, and keep users' own language choice. [#56121]
 - Tiled Gallery block: Only render image action overlays for selected images so clicking small tiles selects them reliably. [#55451]
 - Uninstall: Keep the site logo when Jetpack is deleted or when its options are reset. [#56051]
+- VaultPress: Keep backup configuration private.
+- VideoPress: Count a private video as part of a page only when the page itself displays it.
 - VideoPress: Fix core Video blocks with wide or full alignment not displaying wider in the editor when Jetpack is active. [#56196]
+- VideoPress: Harden Paid Content plan checks for private videos.
 - Widget Visibility: Keep the "Include children" setting when a rule is added or removed. [#55727]
 - WordPress.com Reader: Turn on the Reader link for new sites that another plugin, such as WooCommerce, connected to WordPress.com before Jetpack was installed. [#55926]
 - WordPress.com REST API: Load posts faster when the author belongs to many sites. [#56035]
@@ -126,6 +152,7 @@
 - Premium Analytics: Point the Visitor consent notice's Learn more link at the visitor consent setup guide. [#56063]
 - Update package dependencies. [#55217] [#55889]
 - VideoPress: the settings banner names the free plan of 5 videos. [#56093]
+- WP-CLI: Deprecate the partner_provision and partner_cancel commands.
 
 ## 16.5 - 2026-12-09
 ### Major Enhancements

@@ -26,14 +26,14 @@ class Plan_Window {
 	/**
 	 * Filter that returned the day the window started applying.
 	 *
-	 * @deprecated $$next-version$$ WordPress.com decides which sites keep full history, through the `stats-full-history` feature.
+	 * @deprecated 0.28.0 WordPress.com decides which sites keep full history, through the `stats-full-history` feature.
 	 */
 	const START_FILTER = 'jetpack_stats_plan_window_start';
 
 	/**
 	 * Features of a plan that kept full history.
 	 *
-	 * @deprecated $$next-version$$ Full history follows the `stats-full-history` feature alone.
+	 * @deprecated 0.28.0 Full history follows the `stats-full-history` feature alone.
 	 */
 	const PAID_FEATURES = array( 'stats-paid', 'stats-commercial' );
 
@@ -52,11 +52,11 @@ class Plan_Window {
 		 * The day free sites created from then on started seeing the last 30 days of Stats.
 		 *
 		 * @since 0.27.0
-		 * @deprecated $$next-version$$ WordPress.com decides which sites keep full history, through the `stats-full-history` feature.
+		 * @deprecated 0.28.0 WordPress.com decides which sites keep full history, through the `stats-full-history` feature.
 		 *
 		 * @param string|null $start Ignored.
 		 */
-		apply_filters_deprecated( 'jetpack_stats_plan_window_start', array( null ), 'jetpack-stats-$$next-version$$', '', 'WordPress.com decides which sites keep full history.' );
+		apply_filters_deprecated( 'jetpack_stats_plan_window_start', array( null ), 'jetpack-stats-0.28.0', '', 'WordPress.com decides which sites keep full history.' );
 
 		return self::has_full_history() ? null : self::DAYS;
 	}

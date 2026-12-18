@@ -308,6 +308,7 @@ const BarWithLabel = ( {
  * @param props.valueFormatter   - Custom formatter for values
  * @param props.deltaFormatter   - Custom formatter for delta values
  * @param props.figureColumns    - Columns of further figures, drawn after the value
+ * @param props.headings         - Column headings, drawn as the first row of the grid
  * @param props.loading          - Whether the chart is in loading state
  * @param props.fitRows          - Whether to show only the rows that fit the chart's height
  * @param props.getOverflowEntry - Builds the row standing in for the rows `fitRows` hides
@@ -335,6 +336,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 	valueFormatter = defaultValueFormatter,
 	deltaFormatter = defaultDeltaFormatter,
 	figureColumns,
+	headings,
 	animation,
 	loading = false,
 	fitRows = false,
@@ -626,6 +628,33 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 									: undefined
 							}
 						>
+							{ headings && (
+								<div
+									aria-hidden="true"
+									data-leaderboard-headings
+									data-testid="leaderboard-chart-headings"
+									className={ clsx( styles.row, styles.headings, {
+										[ styles[ 'headings--overlay' ] ]: withOverlayLabel,
+										[ styles[ 'headings--comparison' ] ]: hasDeltaColumn,
+									} ) }
+								>
+									<Text variant="heading-sm" className={ styles.headingLabel }>
+										{ headings.label }
+									</Text>
+									<Text variant="heading-sm" className={ styles.heading }>
+										{ headings.value }
+									</Text>
+									{ shownFigureColumns.map( column => (
+										<Text
+											key={ column.id }
+											variant="heading-sm"
+											className={ clsx( styles.heading, styles.figureHeading ) }
+										>
+											{ column.label }
+										</Text>
+									) ) }
+								</div>
+							) }
 							{ rowSequence.map( rowIndex => {
 								const entry = resolvedData[ rowIndex ];
 								// visibility, not clipping: hidden rows keep their geometry (so a

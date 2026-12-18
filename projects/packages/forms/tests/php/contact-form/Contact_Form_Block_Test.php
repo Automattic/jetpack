@@ -986,6 +986,27 @@ class Contact_Form_Block_Test extends BaseTestCase {
 	}
 
 	/**
+	 * The email renderer skips its own block gap for blocks with a render_email_callback.
+	 * Isolated because the stub defines the WooCommerce class for the rest of the process.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_render_email_keeps_the_email_block_gap() {
+		require_once __DIR__ . '/../fixtures/class-table-wrapper-helper.php';
+		$parsed_block = array(
+			'attrs'       => array(),
+			'email_attrs' => array( 'margin-top' => '20px' ),
+		);
+
+		$result = Contact_Form_Block::render_email( '', $parsed_block, (object) array() );
+
+		$this->assertStringStartsWith( '<table style="margin-top:20px; border-collapse: separate;"><tbody><tr><td><div class="wp-block-jetpack-contact-form">', $result );
+	}
+
+	/**
 	 * Test that ::disable_field_visibility_support turns off the visibility
 	 * support on every field, input, and choice/option block, and leaves the
 	 * label and non-forms blocks untouched. See FORMS-694.

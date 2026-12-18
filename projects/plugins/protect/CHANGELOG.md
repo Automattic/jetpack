@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 8.1.0 - 2026-12-17
+### Security
+- Firewall: Harden handling of automatic rules. [#56328]
+
+### Added
+- Add abilities that let AI agents check scan results, list threats, start a scan, and ignore or unignore threats. [#55991]
+
+### Changed
+- Account Protection: After a correct verification code, ask the user to log in again. [#56328]
+- Admin menu: Draw a smaller Jetpack menu icon on WordPress 7.2 and later, so it sits better beside the new line icons, and center it vertically in the folded and mobile menus. [#55594]
+- Connection: Let any connected administrator transfer connection ownership, not only the current owner. [#55900]
+- My Jetpack: Compare free and paid Social features alongside Jetpack Pro when available. [#56157]
+- Update package dependencies. [#55217]
+
+### Fixed
+- Account Protection: Fix the login verification page not being found when the WordPress Address and Site Address are different. [#56205]
+- Connection: Improve the security of requests to WordPress.com. [#56328]
+- Firewall: Create the block log table with the site's database charset and collation. [#55371]
+- Firewall: Improve how the log of blocked requests is stored, and remove the log file left by earlier versions. [#56328]
+- Login protection: Tighten how saved login attempts are handled after a block. [#56328]
+- My Jetpack: Show an error with a Reload button when the Overview can't load the site's features. [#56182]
+- My Jetpack: Show Jetpack Pro alongside Scan in the pricing table and keep the "Popular upgrade" label readable. [#56154]
+- Pricing: Fix discounts that appeared one percentage point too low and show the correct introductory offer period. [#56254]
+- Pricing table: Line up the purchase button with the free plan's button on Protect's own pricing page when prices cannot be loaded. [#56015]
+- Show a threat as fixed in the report opened from an alert email, instead of as no longer detected. [#56251]
+
 ## 8.0.0 - 2026-12-10
 ### Added
 - Connection: Tell administrators when the connection owner is no longer an administrator, and let them take over the connection where the site allows it. [#55726]

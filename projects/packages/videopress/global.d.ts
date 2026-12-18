@@ -36,6 +36,11 @@ declare global {
 					chaptersEditor: boolean;
 					trimCut?: boolean;
 				};
+				// Per-user preferences from user meta. Optional so payloads rendered
+				// before this existed still typecheck.
+				currentUser?: {
+					onboardingSeen: boolean;
+				};
 				// Authoritative accepted-upload map (extension => mimetype) from the
 				// server's `Admin_UI::get_allowed_video_extensions()`.
 				allowedVideoExtensions: Record< string, string >;

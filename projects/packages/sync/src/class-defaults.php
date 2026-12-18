@@ -229,6 +229,27 @@ class Defaults {
 	);
 
 	/**
+	 * Options that must never sync, even when a filter adds them.
+	 *
+	 * @var string[]
+	 */
+	private static $private_options = array(
+		'vaultpress', // Older VaultPress versions add their secrets to the whitelist.
+	);
+
+	/**
+	 * Remove the options that must never sync from a whitelist.
+	 *
+	 * @since 5.9.1
+	 *
+	 * @param string[] $options Option names.
+	 * @return string[] Option names that may sync.
+	 */
+	public static function remove_private_options( $options ) {
+		return array_values( array_diff( $options, self::$private_options ) );
+	}
+
+	/**
 	 * Return options whitelist filtered.
 	 *
 	 * @return array Options whitelist.
@@ -246,7 +267,7 @@ class Defaults {
 		 *
 		 * @param array The default list of options.
 		 */
-		return apply_filters( 'jetpack_sync_options_whitelist', $options_whitelist );
+		return self::remove_private_options( apply_filters( 'jetpack_sync_options_whitelist', $options_whitelist ) );
 	}
 
 	/**
