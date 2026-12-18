@@ -346,7 +346,7 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	 * @param string         $size    `interval`, or `limit` for a list.
 	 * @return array|WP_Error `after`, `before`, the size and `date_type`, or a 400.
 	 */
-	private static function to_core_query( Report_Request $request, $size ) {
+	protected static function to_core_query( Report_Request $request, $size ) {
 		$params = $request->params;
 		foreach ( array( 'from', 'to', $size ) as $name ) {
 			if ( ! isset( $params[ $name ] ) ) {
