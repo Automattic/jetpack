@@ -993,16 +993,9 @@ async function buildProject( t ) {
 	if ( composerJson.extra?.autorelease ) {
 		await copyDirectory( '.github/files/gh-autorelease', npath.join( buildDir, '.github' ) );
 		if ( composerJson.extra.autorelease[ 'rolling-release' ] ) {
-			// Rolling releases run on a schedule rather than on every trunk push.
 			const file = npath.join( buildDir, '.github/workflows/autorelease.yml' );
 			const contents = await fs.readFile( file, 'utf8' );
-			await fs.writeFile(
-				file,
-				contents.replace(
-					"    branches:\n      - 'trunk'\n",
-					"  schedule:\n    - cron: '17 * * * *'\n"
-				)
-			);
+			await fs.writeFile( file, contents.replace( '\n  # schedule:', '\n  schedule:' ) );
 		}
 	}
 	if ( composerJson.extra?.[ 'wp-svn-autopublish' ] ) {
