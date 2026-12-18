@@ -3,10 +3,6 @@
 	"description": "Jetpack Connection Component.",
 	"license": "GPL-2.0-or-later",
 	"require": {},
-	"scripts": {
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
 	"repositories": [
 		{
 			"type": "path",
@@ -17,11 +13,15 @@
 		}
 	],
 	"extra": {
-		"mirror-repo": "Automattic/jetpack-connection-js",
-		"textdomain": "jetpack-connection-js",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-connection-js/compare/v${old}...v${new}"
 		},
-		"npmjs-autopublish": true
+		"mirror-repo": "Automattic/jetpack-connection-js",
+		"npmjs-autopublish": true,
+		"textdomain": "jetpack-connection-js"
+	},
+	"scripts": {
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	}
 }

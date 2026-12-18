@@ -1,16 +1,9 @@
 {
 	"name": "automattic/test-results-to-slack",
 	"description": "GitHub Action to send Slack notifications with test results",
-	"type": "project",
 	"license": "GPL-2.0-or-later",
+	"type": "project",
 	"require": {},
-	"scripts": {
-		"build-development": [
-			"pnpm run build"
-		],
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
 	"repositories": [
 		{
 			"type": "path",
@@ -21,13 +14,20 @@
 		}
 	],
 	"extra": {
+		"autorelease": true,
 		"autotagger": {
 			"major": true
 		},
-		"autorelease": true,
-		"mirror-repo": "Automattic/action-test-results-to-slack",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/action-test-results-to-slack/compare/v${old}...v${new}"
-		}
+		},
+		"mirror-repo": "Automattic/action-test-results-to-slack"
+	},
+	"scripts": {
+		"build-development": [
+			"pnpm run build"
+		],
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	}
 }

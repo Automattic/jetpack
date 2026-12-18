@@ -1,13 +1,9 @@
 {
 	"name": "automattic/jetpack-scan",
 	"description": "A JS client for consuming Jetpack Scan services",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
+	"type": "library",
 	"require": {},
-	"scripts": {
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
 	"repositories": [
 		{
 			"type": "path",
@@ -20,11 +16,15 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"mirror-repo": "Automattic/jetpack-scan",
-		"textdomain": "jetpack-scan",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-scan/compare/v${old}...v${new}"
 		},
-		"npmjs-autopublish": true
+		"mirror-repo": "Automattic/jetpack-scan",
+		"npmjs-autopublish": true,
+		"textdomain": "jetpack-scan"
+	},
+	"scripts": {
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	}
 }

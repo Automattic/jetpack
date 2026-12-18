@@ -1,9 +1,9 @@
 {
 	"name": "automattic/jetpack-beta",
 	"description": "Serves beta and PR branches of Jetpack to a WordPress install near you!",
-	"homepage": "https://jetpack.com/",
-	"type": "wordpress-plugin",
 	"license": "GPL-2.0-or-later",
+	"type": "wordpress-plugin",
+	"homepage": "https://jetpack.com/",
 	"support": {
 		"issues": "https://github.com/Automattic/jetpack/issues"
 	},
@@ -14,12 +14,6 @@
 		"automattic/jetpack-redirect": "@dev",
 		"composer/semver": "3.4.3",
 		"erusev/parsedown": "1.8.0"
-	},
-	"scripts": {},
-	"autoload": {
-		"classmap": [
-			"src/"
-		]
 	},
 	"repositories": [
 		{
@@ -32,6 +26,11 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"autoload": {
+		"classmap": [
+			"src/"
+		]
+	},
 	"config": {
 		"allow-plugins": {
 			"automattic/jetpack-autoloader": true
@@ -43,11 +42,12 @@
 		"autorelease": {
 			"titlefmt": "Jetpack Beta %s"
 		},
+		"beta-plugin-slug": "jetpack-beta",
 		"mirror-repo": "Automattic/jetpack-beta",
 		"release-branch-prefix": "jetpack-beta",
 		"version-constants": {
 			"JPBETA_VERSION": "jetpack-beta.php"
-		},
-		"beta-plugin-slug": "jetpack-beta"
-	}
+		}
+	},
+	"scripts": {}
 }

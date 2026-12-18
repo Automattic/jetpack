@@ -1,8 +1,8 @@
 {
 	"name": "automattic/jetpack-base-styles",
 	"description": "Jetpack components Base Styles",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
+	"type": "library",
 	"require": {},
 	"repositories": [
 		{
@@ -16,10 +16,10 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"npmjs-autopublish": true,
-		"mirror-repo": "Automattic/jetpack-base-styles",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-base-styles/compare/${old}...${new}"
-		}
+		},
+		"mirror-repo": "Automattic/jetpack-base-styles",
+		"npmjs-autopublish": true
 	}
 }

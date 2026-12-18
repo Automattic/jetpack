@@ -1,13 +1,9 @@
 {
 	"name": "automattic/jetpack-analytics",
 	"description": "Jetpack Analytics library",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
+	"type": "library",
 	"require": {},
-	"scripts": {
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
 	"repositories": [
 		{
 			"type": "path",
@@ -20,10 +16,14 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"mirror-repo": "Automattic/jetpack-analytics",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-analytics/compare/v${old}...v${new}"
 		},
+		"mirror-repo": "Automattic/jetpack-analytics",
 		"npmjs-autopublish": true
+	},
+	"scripts": {
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	}
 }

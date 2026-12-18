@@ -1,8 +1,8 @@
 {
 	"name": "automattic/jetpack-premium-analytics-sdk",
 	"description": "The SDK the Premium Analytics dashboard provides to plugins that extend it.",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
+	"type": "library",
 	"require": {},
 	"repositories": [
 		{

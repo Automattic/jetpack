@@ -1,10 +1,9 @@
 {
 	"name": "automattic/jetpack-webpack-config",
 	"description": "Library of pieces for webpack config in Jetpack projects.",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
+	"type": "library",
 	"require": {},
-	"scripts": {},
 	"repositories": [
 		{
 			"type": "path",
@@ -15,5 +14,6 @@
 		}
 	],
 	"minimum-stability": "dev",
-	"prefer-stable": true
+	"prefer-stable": true,
+	"scripts": {}
 }

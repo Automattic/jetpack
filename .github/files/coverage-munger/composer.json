@@ -1,6 +1,6 @@
 {
 	"require-dev": {
-		"yoast/phpunit-polyfills": "^4.0.0",
-		"phpunit/phpcov": "*"
+		"phpunit/phpcov": "*",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	}
 }

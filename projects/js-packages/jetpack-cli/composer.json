@@ -1,8 +1,8 @@
 {
 	"name": "automattic/jetpack-cli",
 	"description": "Development tools for the Jetpack monorepo",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
+	"type": "library",
 	"require": {},
 	"repositories": [
 		{

@@ -1,8 +1,8 @@
 {
 	"name": "automattic/js-announcements",
 	"description": "What a page imports to show the Jetpack Announcements surface.",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
+	"type": "library",
 	"require": {},
 	"repositories": [
 		{

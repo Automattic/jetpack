@@ -3,10 +3,6 @@
 	"description": "description",
 	"license": "GPL-2.0-or-later",
 	"require": {},
-	"scripts": {
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
 	"repositories": [
 		{
 			"type": "path",
@@ -19,13 +15,17 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"npmjs-autopublish": true,
-		"mirror-repo": "Automattic/eslint-changed",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/eslint-changed/compare/${old}...${new}"
 		},
+		"mirror-repo": "Automattic/eslint-changed",
+		"npmjs-autopublish": true,
 		"version-constants": {
 			"::APP_VERSION": "src/cli.js"
 		}
+	},
+	"scripts": {
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	}
 }
