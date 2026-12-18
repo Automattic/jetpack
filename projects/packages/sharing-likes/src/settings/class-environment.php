@@ -168,15 +168,6 @@ final class Environment {
 	}
 
 	/**
-	 * Whether the Likes module is on, read without `Modules::get_available()`, which can rewrite its cache. Always on Simple.
-	 *
-	 * @since $$next-version$$
-	 */
-	public static function likes_module_active_read_only(): bool {
-		return self::is_simple_site() || ( new Modules() )->is_active( 'likes', false );
-	}
-
-	/**
 	 * Whether Simple's posts show neither a Like nor a Reblog button, bar those that opted in individually.
 	 *
 	 * Both count because the legacy widget renders for either. Jetpack and Atomic never

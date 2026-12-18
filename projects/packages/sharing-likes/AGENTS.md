@@ -116,12 +116,10 @@ together. It leaves out that method's publish check, since callers ask about
 published posts, and its `sharing_show` and `wpl_is_likes_visible` filters,
 which read the front-end request. The answer is exact on Simple. On Jetpack and
 Atomic, switching to the Like block turns the Likes module off, so the legacy
-half reads it from `jetpack_active_modules` with
-`Environment::likes_module_active_read_only()`, skipping
+half reads it with `Modules::is_active( 'likes', false )`, skipping
 `Modules::get_available()`, which can rewrite its cache. That check only runs
 when the helper is called on the site itself: on WordPress.com, `IS_WPCOM` makes
-both `is_simple_site()` and `Modules::is_active()` true, so it never reads a
-Jetpack site's modules there. It reads the option alone, so a module left listed
+`Modules::is_active()` true, so it never reads a Jetpack site's modules there. It reads the option alone, so a module left listed
 after a disconnect, in offline mode, or with the plugin removed still counts as
 on; the Like block isn't registered on those sites either, so that is a limit of
 the whole answer. Elsewhere, every filter comes from the calling request, not

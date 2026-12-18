@@ -9,6 +9,7 @@ declare( strict_types = 1 );
 
 namespace Automattic\Jetpack\Sharing_Likes;
 
+use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Sharing_Likes\Hooked_Blocks\Hooked_Blocks;
 use Automattic\Jetpack\Sharing_Likes\Settings\Environment;
 use Automattic\Jetpack\Sharing_Likes\Settings\Likes_Options;
@@ -123,8 +124,8 @@ final class Post_Likes_Switch {
 	 * @param \WP_Post $post The post.
 	 */
 	private static function legacy_like_button_shows( \WP_Post $post ): bool {
-		// Jetpack and Atomic switch to the Like block by turning the module off.
-		if ( ! Environment::likes_module_active_read_only() || ! Likes_Options::likes_shown_on_post( $post ) ) {
+		// Jetpack and Atomic switch to the Like block by turning the module off. `false` skips get_available(), which can write.
+		if ( ! ( new Modules() )->is_active( 'likes', false ) || ! Likes_Options::likes_shown_on_post( $post ) ) {
 			return false;
 		}
 

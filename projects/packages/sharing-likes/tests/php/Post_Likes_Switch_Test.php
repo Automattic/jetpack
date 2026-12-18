@@ -286,6 +286,8 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 		$this->given_block_theme();
 		if ( self::SIMPLE === $site ) {
 			Constants::set_constant( 'IS_WPCOM', true );
+			// Modules::is_active() is true under the real IS_WPCOM, which the Constants override doesn't reach.
+			$this->given_modules( array( 'likes' ) );
 		} elseif ( self::JETPACK_LIKES === $site ) {
 			$this->given_modules( array( 'likes' ) );
 		} elseif ( self::JETPACK_BLOCKS === $site ) {
