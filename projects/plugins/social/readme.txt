@@ -109,16 +109,18 @@ The easiest way is to use the Custom Message option in the publishing options bo
 6. Managing Social media accounts in the post editor
 
 == Changelog ==
-### 11.0.0 - 2026-12-10
+### 11.1.0 - 2026-12-18
 #### Changed
-- General: Update minimum WordPress version to 7.1, tested up to 7.2.
-- My Jetpack: When deactivating features in bulk, name the plugins that were deactivated with them.
-- Update package dependencies.
+- Admin menu: Draw a smaller Jetpack menu icon on WordPress 7.2 and later, so it sits better beside the new line icons, and center it vertically in the folded and mobile menus.
+- Compare free and paid features and show Jetpack Pro when available.
+- Connection: Let any connected administrator transfer connection ownership, not only the current owner.
 
 #### Fixed
-- Check media with no recorded file size against each network's limits, instead of asking to upload it again.
-- Open Graph: Avoid leaving a partial HTML entity at the end of a shortened description, which showed up as "&#8217" in share previews.
-- Social Notes: Fix share titles that ended in a partial HTML entity, or came out broken for long notes in languages such as Japanese.
+- Connection: Improve the security of requests to WordPress.com.
+- My Jetpack: Keep the "Popular upgrade" label white when other styles change paragraph colors.
+- My Jetpack: Show an error with a Reload button when the Overview can't load the site's features.
+- My Jetpack: Show consistent discount percentages and billing periods when comparing upgrade offers.
+- Show a warning in the dashboard on private WordPress.com sites.
 
 == Upgrade Notice ==
 
