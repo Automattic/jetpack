@@ -23,7 +23,7 @@ class Dashboard {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.30.5';
+	const PACKAGE_VERSION = '0.31.0';
 
 	/**
 	 * List of dependencies needed to render the dashboard in wp-admin.
@@ -195,7 +195,7 @@ class Dashboard {
 	/**
 	 * Mark the page's body, so the dashboard's layout styles apply whatever menu the page sits under.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.31.0
 	 *
 	 * @param string $classes Space-separated body classes.
 	 * @return string
@@ -207,7 +207,7 @@ class Dashboard {
 	/**
 	 * Whether the bundled wp-build dashboard was built.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.31.0
 	 *
 	 * @return bool
 	 */
@@ -218,7 +218,7 @@ class Dashboard {
 	/**
 	 * Require the generated wp-build entry, register its script modules, and the polyfills its boot bundle needs on older WordPress.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.31.0
 	 *
 	 * @return void
 	 */
@@ -272,7 +272,7 @@ class Dashboard {
 	/**
 	 * Alias the current screen ID to the wp-build page slug, so wp-build's generated enqueue check matches.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.31.0
 	 *
 	 * @return void
 	 */
@@ -289,7 +289,7 @@ class Dashboard {
 	/**
 	 * Undo alias_screen_id_for_wp_build().
 	 *
-	 * @since $$next-version$$
+	 * @since 0.31.0
 	 *
 	 * @return void
 	 */
@@ -306,7 +306,7 @@ class Dashboard {
 	/**
 	 * Print the dashboard config and load the Tracks transport and Jetpack's i18n loader.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.31.0
 	 *
 	 * @return void
 	 */
@@ -338,7 +338,7 @@ class Dashboard {
 	/**
 	 * Admin shell member for this dashboard, so it can open without a page load from other Jetpack dashboards.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.31.0
 	 *
 	 * @param string $title Menu title.
 	 * @return array|null Member, or null when the bundled build is missing.

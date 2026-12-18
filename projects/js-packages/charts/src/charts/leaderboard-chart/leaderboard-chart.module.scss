@@ -170,8 +170,12 @@ $hover-reserve: var(--wpds-dimension-gap-2xl);
 }
 
 // Set apart from the pair before it, so the columns read as separate figures.
-.figureValue {
+.figureValue,
+.figureHeading {
 	margin-inline-start: var(--wpds-dimension-gap-md);
+}
+
+.figureValue {
 	font-variant-numeric: tabular-nums;
 }
 
@@ -206,6 +210,30 @@ $hover-reserve: var(--wpds-dimension-gap-2xl);
 // not a custom property: a compile-time constant scoped to this module, so it
 // needs no runtime cascade and never lands on the DOM as an unprefixed var.
 $focus-ring-width: var(--wpds-border-width-focus);
+
+.headings {
+	color: var(--a8c-charts-color-label-secondary);
+	white-space: nowrap;
+
+	&--overlay .headingLabel {
+		padding-inline-start: var(--a8c-charts-dimension-leaderboard-label-inset);
+	}
+
+	// A heading covers its value and the change after it.
+	&--comparison .heading {
+		grid-column: span 2;
+	}
+}
+
+.headingLabel {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.heading {
+	justify-self: end;
+}
 
 .rowItem {
 	display: grid;

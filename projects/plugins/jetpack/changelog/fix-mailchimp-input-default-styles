@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Mailchimp block: Give the email field default padding and a border on themes that don't style form inputs.

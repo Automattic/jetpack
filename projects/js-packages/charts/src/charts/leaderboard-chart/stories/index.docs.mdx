@@ -162,6 +162,8 @@ Pass `figureColumns` to draw further figures in columns after the value, each wi
 
 A column's `label` is read out before its figure and its change, so `format` should return the figure without its name.
 
+Pass `headings` to name the columns in the first row of the grid. `label` heads the labels and bars, `value` heads the values, and each figure column is headed by its `label`. The headings share the grid's tracks, so each one ends where its figures end.
+
 <Canvas of={ LeaderboardChartStories.WithFigureColumns } />
 
 <Source
@@ -172,6 +174,7 @@ A column's `label` is read out before its figure and its change, so `format` sho
 		] }
 		withComparison
 		figureColumns={ [ { id: 'blocked', label: 'Blocked' } ] }
+		headings={ { label: 'Sources', value: 'Visitors' } }
 	/>` }
 />
 

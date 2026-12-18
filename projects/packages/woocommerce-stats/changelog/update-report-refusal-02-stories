@@ -1,5 +1,0 @@
-Significance: patch
-Type: changed
-Comment: Storybook: Let the stories of a mocked site follow its connection, and answer a refused report as the proxy does.
-
-

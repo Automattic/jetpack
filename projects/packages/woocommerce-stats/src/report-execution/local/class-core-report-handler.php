@@ -16,7 +16,7 @@ use WP_REST_Response;
 /**
  * Runs a core stats route in-process as the current user, so core's own capability check applies,
  * and maps its totals and intervals into `summary` and `data` rows. A subclass names the route,
- * the controller and the field map.
+ * the controller, the field map and any params a field needs.
  *
  * @internal
  *
@@ -70,6 +70,13 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	protected $fields = array();
 
 	/**
+	 * Contract field => core params of its own, such as a `customer_type`. Fields with the same params share a run of the route.
+	 *
+	 * @var array<string, array<string, mixed>>
+	 */
+	protected $field_params = array();
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function get_capability() {
@@ -106,7 +113,10 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 		return new WP_Error(
 			'local_unavailable',
 			__( 'This version of WooCommerce does not provide this report.', 'jetpack-woocommerce-stats-pkg' ),
-			array( 'status' => 503 )
+			array(
+				'status'  => 503,
+				'refusal' => Report_Refusal::SOURCE,
+			)
 		);
 	}
 
@@ -134,6 +144,74 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 			$query['force_cache_refresh'] = true;
 		}
 
+		$summary = array();
+		$rows    = array();
+		foreach ( $this->get_runs( $request->get_requested_fields() ) as $run ) {
+			$report = $this->fetch_report( $run['params'] + $query );
+			if ( is_wp_error( $report ) ) {
+				return $report;
+			}
+
+			$summary += self::map_fields( $report['totals'], $run['fields'] );
+			foreach ( $report['intervals'] as $interval ) {
+				// By id, not position: core can list the repeated hour of a clock change once in one run and twice in another.
+				$id          = $interval['interval'];
+				$rows[ $id ] = ( $rows[ $id ] ?? array(
+					'time_interval' => $id,
+					'date_start'    => self::to_site_iso( $interval['date_start'] ),
+					'date_end'      => self::to_site_iso( $interval['date_end'] ),
+				) ) + self::map_fields( $interval['subtotals'] ?? array(), $run['fields'] );
+			}
+		}
+
+		return array(
+			'data'    => array(
+				'summary' => $summary + array(
+					'date_start' => $query['after'],
+					'date_end'   => $query['before'],
+				),
+				'data'    => array_values( $rows ),
+			),
+			'status'  => 200,
+			'headers' => array(),
+		);
+	}
+
+	/**
+	 * The runs of the core route that the requested fields need, each with every field it can produce.
+	 *
+	 * @param string[] $requested Contract fields asked for.
+	 * @return array<string, array{params: array<string, mixed>, fields: array<string, string|string[]>}>
+	 */
+	private function get_runs( array $requested ) {
+		$runs = array();
+		foreach ( $this->fields as $field => $source ) {
+			$params = $this->field_params[ $field ] ?? array();
+			$key    = (string) wp_json_encode( $params, JSON_UNESCAPED_SLASHES );
+
+			$runs[ $key ] ??= array(
+				'params' => $params,
+				'fields' => array(),
+			);
+
+			$runs[ $key ]['fields'][ $field ] = $source;
+		}
+
+		return array_filter(
+			$runs,
+			static function ( $run ) use ( $requested ) {
+				return (bool) array_intersect( $requested, array_keys( $run['fields'] ) );
+			}
+		);
+	}
+
+	/**
+	 * Run the core route page by page.
+	 *
+	 * @param array $query Query params, without the page.
+	 * @return array{totals: array, intervals: array[]}|WP_Error
+	 */
+	private function fetch_report( array $query ) {
 		$totals    = null;
 		$intervals = array();
 		$page      = 1;
@@ -153,25 +231,9 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 			}
 		} while ( ++$page <= $pages );
 
-		$data = array();
-		foreach ( $intervals as $interval ) {
-			$data[] = array(
-				'time_interval' => $interval['interval'],
-				'date_start'    => self::to_site_iso( $interval['date_start'] ),
-				'date_end'      => self::to_site_iso( $interval['date_end'] ),
-			) + $this->map_fields( $interval['subtotals'] ?? array() );
-		}
-
 		return array(
-			'data'    => array(
-				'summary' => $this->map_fields( $totals ) + array(
-					'date_start' => $query['after'],
-					'date_end'   => $query['before'],
-				),
-				'data'    => $data,
-			),
-			'status'  => 200,
-			'headers' => array(),
+			'totals'    => $totals,
+			'intervals' => $intervals,
 		);
 	}
 
@@ -268,12 +330,13 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	/**
 	 * A core row in contract fields, as the strings WordPress.com sends. A field core lacks stays absent.
 	 *
-	 * @param array $row Core totals or interval subtotals.
+	 * @param array                          $row    Core totals or interval subtotals.
+	 * @param array<string, string|string[]> $fields The fields to map, as in `$fields`.
 	 * @return array
 	 */
-	private function map_fields( array $row ) {
+	private static function map_fields( array $row, array $fields ) {
 		$mapped = array();
-		foreach ( $this->fields as $field => $source ) {
+		foreach ( $fields as $field => $source ) {
 			list( $core_field, $count_field ) = (array) $source + array( 1 => null );
 			if ( ! array_key_exists( $core_field, $row ) ) {
 				continue;
@@ -331,7 +394,10 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 			'too_many_intervals',
 			/* translators: %d: the most intervals allowed. */
 			sprintf( __( 'This range needs more than %d intervals. Pick a shorter range or a larger interval.', 'jetpack-woocommerce-stats-pkg' ), self::MAX_INTERVALS ),
-			array( 'status' => 422 )
+			array(
+				'status'  => 422,
+				'refusal' => Report_Refusal::SOURCE,
+			)
 		);
 	}
 
@@ -354,7 +420,14 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	private function core_request( array $query ) {
 		$request = new WP_REST_Request( 'GET', $this->core_route );
 		$request->set_query_params( $query );
+
+		// Core's orders/stats route drops `date_type`, though its data store applies it; the revenue route passes it on.
+		$set_date_type = static function ( $args ) use ( $query ) {
+			return is_array( $args ) ? array( 'date_type' => $query['date_type'] ) + $args : $args;
+		};
+		add_filter( 'woocommerce_analytics_orders_stats_query_args', $set_date_type );
 		$response = rest_do_request( $request );
+		remove_filter( 'woocommerce_analytics_orders_stats_query_args', $set_date_type );
 
 		if ( ! $response->is_error() ) {
 			return $response;
@@ -365,7 +438,10 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 			return new WP_Error(
 				'local_unavailable',
 				__( 'WooCommerce does not serve this report on this site.', 'jetpack-woocommerce-stats-pkg' ),
-				array( 'status' => 503 )
+				array(
+					'status'  => 503,
+					'refusal' => Report_Refusal::SOURCE,
+				)
 			);
 		}
 

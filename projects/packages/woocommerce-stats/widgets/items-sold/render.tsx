@@ -12,7 +12,7 @@ import { __, _n } from '@wordpress/i18n';
  * Internal dependencies
  */
 import { ReportMetricChart } from '../../src/components/report-metric-chart';
-import { useReportOrders } from '../../src/reports';
+import { ORDERS_CHART_REQUEST, useReportOrders } from '../../src/reports';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 
 /**
@@ -40,7 +40,7 @@ function ItemsSold( { chartType }: { chartType?: ChartDisplayChartType } ) {
 
 	return (
 		<ReportMetricChart
-			report={ useReportOrders( reportParams ) }
+			report={ useReportOrders( reportParams, ORDERS_CHART_REQUEST ) }
 			chartType={ chartType }
 			field="total_items"
 			label={ __( 'Items sold', 'jetpack-woocommerce-stats-pkg' ) }

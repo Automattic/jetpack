@@ -106,6 +106,30 @@ Simple loads that `sharing.php` too, but neither Likes module, so
 there. The `jetpack_post_likes_*` and `jetpack_post_sharing_*` functions those
 files still define are deprecated wrappers around these classes.
 
+`Post_Likes_Switch::post_shows_like_button()` says whether a visitor to a post
+sees a Like button at all, legacy or block, which WordPress.com's post API and
+Reader read. Its legacy half copies `Jetpack_Likes_Settings::is_post_likeable()`
+and the placement part of `is_likes_module_enabled()` for the page that shows
+the post alone (`Likes_Options::likes_shown_on_post()`, where a static front page
+follows the `index` setting), which this package cannot call, so change them
+together. It leaves out that method's publish check, since callers ask about
+published posts, and its `sharing_show` and `wpl_is_likes_visible` filters,
+which read the front-end request. The answer is exact on Simple. On Jetpack and
+Atomic, switching to the Like block turns the Likes module off, so the legacy
+half reads it with `Modules::is_active( 'likes', false )`, skipping
+`Modules::get_available()`, which can rewrite its cache. That check only runs
+when the helper is called on the site itself: on WordPress.com, `IS_WPCOM` makes
+`Modules::is_active()` true, so it never reads a Jetpack site's modules there. It reads the option alone, so a module left listed
+after a disconnect, in offline mode, or with the plugin removed still counts as
+on; the Like block isn't registered on those sites either, so that is a limit of
+the whole answer. Elsewhere, every filter comes from the calling request, not
+from the site. Its hooked-block
+half asks `Hooked_Blocks::adds_block_to_post()`, which applies the hook's own
+gates but reads no template, so a template saved in the Site Editor can make it
+wrong. It runs on Reader requests across many blogs, so it reads the sitewide
+setting with `Likes_Options::likes_enabled_sitewide_read_only()`, never with
+`likes_enabled_sitewide()`, which adds a missing option.
+
 They are namespaced classes rather than a file both environments include because
 WordPress.com Simple defines same-named global Likes functions in
 `wp-content/mu-plugins/likes/jetpack-likes.php`; a shared file of functions would
@@ -381,9 +405,13 @@ posts and pages, `Jetpack_Likes_Settings::get_options()` adds public commentable
 CPTs behind `jetpack_likes_default_post_types`. Read it raw and the checkboxes
 render unchecked on a site where the buttons are live — and since the next save
 posts those checkboxes back, a save the owner thinks is a no-op turns the feature
-off. `Placement_Section::selected_post_types()` is the one way in; it also maps
-the older scalar form (`posts`, `index`, `posts-index`), which is still live
-data rather than history.
+off. There are two ways in, and both map the older scalar form (`posts`,
+`index`, `posts-index`, in `Placement_Section::LEGACY_SHOW`), which is still live
+data rather than history. The settings screen reads
+`Placement_Section::selected_post_types()`. `Likes_Options::likes_shown_on_post()`
+copies `Jetpack_Likes_Settings::get_options()` exactly, filters and loose keyword
+matching included, because `post_shows_like_button()` has to agree with what the
+legacy button does on the site; don't use it for the screen.
 
 ## Testing
 

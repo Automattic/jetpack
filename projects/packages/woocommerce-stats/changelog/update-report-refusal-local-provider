@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Reports: Name why the store's own data cannot serve a report in the error, under `refusal`.

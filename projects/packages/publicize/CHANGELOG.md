@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.91.5] - 2026-12-18
+### Changed
+- Update dependencies. [#56335]
+
 ## [0.91.4] - 2026-12-16
 ### Changed
 - Compare free and paid features and show Jetpack Pro when available. [#56157]
@@ -1811,6 +1815,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated package dependencies.
 - Update package.json metadata.
 
+[0.91.5]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.4...v0.91.5
 [0.91.4]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.3...v0.91.4
 [0.91.3]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.2...v0.91.3
 [0.91.2]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.1...v0.91.2

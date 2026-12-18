@@ -1580,7 +1580,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/premium-analytics",
-                "reference": "276656e67b61fbc81eeb7987fac3dea8acf1191f"
+                "reference": "a80b8da087273beebcaf68d131093a3bef655210"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1612,7 +1612,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-premium-analytics/compare/${old}...${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.22.x-dev"
+                    "dev-trunk": "0.23.x-dev"
                 }
             },
             "autoload": {
@@ -1900,7 +1900,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/stats",
-                "reference": "320d25a303d3fc639c706a545bf87cae6334741c"
+                "reference": "071f45fdd66ff86410f6e8e2e3daba391f2b8942"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -1929,7 +1929,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-stats/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.27.x-dev"
+                    "dev-trunk": "0.28.x-dev"
                 },
                 "textdomain": "jetpack-stats-pkg"
             },
@@ -2178,7 +2178,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/woocommerce-stats",
-                "reference": "9974e587632a066dd99ed4fd8ee29d882c4d97b4"
+                "reference": "dc53faad7c187fd6fe96d261507385493e0f4db2"
             },
             "require": {
                 "automattic/jetpack-config": "@dev",
@@ -2202,7 +2202,7 @@
                 "autorelease": true,
                 "mirror-repo": "Automattic/jetpack-woocommerce-stats",
                 "branch-alias": {
-                    "dev-trunk": "0.8.x-dev"
+                    "dev-trunk": "0.9.x-dev"
                 },
                 "textdomain": "jetpack-woocommerce-stats-pkg",
                 "version-constants": {

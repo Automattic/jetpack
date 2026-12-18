@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Stop the onboarding modal from reopening in new browsers after it is dismissed.

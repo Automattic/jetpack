@@ -87,10 +87,18 @@ export function trackConnectionEvent(
 }
 
 /**
- * Where on a page a connection surface sits, sent as `placement`. Closed so Tracks data keeps
- * one spelling per place: register a new placement here before passing it.
+ * Where a connection surface sits, sent as `placement`: a spot on the page, or the full-page view
+ * the flow fills. Closed so Tracks data keeps one spelling per place: register new ones here.
  */
-export type ConnectionPlacement = 'header' | 'connection_card' | 'page_notice' | 'page_modal';
+export type ConnectionPlacement =
+	| 'header'
+	| 'connection_card'
+	| 'page_notice'
+	| 'page_modal'
+	| 'product_card'
+	| 'onboarding'
+	| 'product_interstitial'
+	| 'connection_screen';
 
 /**
  * The `placement` property for a payload, or nothing when the host gave none.
