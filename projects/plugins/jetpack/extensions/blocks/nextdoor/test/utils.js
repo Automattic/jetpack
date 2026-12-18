@@ -44,5 +44,11 @@ describe( 'Test parseUrl', () => {
 				'https://nextdoor.com/embed/PC6hdR84L-S6'
 			);
 		} );
+
+		test( 'URL with trailing slash', () => {
+			expect( parseUrl( 'https://nextdoor.com/p/PC6hdR84L-S6/' ) ).toBe(
+				'https://nextdoor.com/embed/PC6hdR84L-S6'
+			);
+		} );
 	} );
 } );
