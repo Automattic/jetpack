@@ -43,13 +43,13 @@ add_action( 'init', __NAMESPACE__ . '\register_block' );
  * @return string
  */
 function load_assets( $attr, $content ) {
-	global $wp;
-
 	/*
 	 * Enqueue necessary scripts and styles.
 	 */
 	Jetpack_Gutenberg::load_assets_as_required( __DIR__ );
-	$current_location = home_url( $wp->request );
+	// Keep in sync with Jetpack_Subscriptions_Widget::get_form_source_url(), a class that may not be loaded here.
+	$current_location = is_singular() ? get_permalink( get_queried_object_id() ) : false;
+	$current_location = esc_url( $current_location ? $current_location : home_url( '/' ) );
 	$is_wpcom         = ( defined( 'IS_WPCOM' ) && IS_WPCOM );
 
 	$form_content = <<<HTML

@@ -66,7 +66,8 @@ const ConnectionControl: FC< ConnectionControlProps > = ( { trackingContext } ) 
 	const state = useConnectionState();
 	const { apiRoot, apiNonce, isUserConnected, connectedPlugins, userConnectionData } =
 		useMyJetpackConnection();
-	const trackingCallback = useConnectionErrorTracking();
+	const { recordEvent } = useAnalytics();
+	const trackingCallback = useConnectionErrorTracking( recordEvent );
 	const { errorGroups, showSupportLink, connectionErrorMessage, actions, restoreConnectionError } =
 		useConnectionErrorNotice( {
 			trackingCallback,
@@ -78,7 +79,6 @@ const ConnectionControl: FC< ConnectionControlProps > = ( { trackingContext } ) 
 			reconnectRedirectUrl: window.location.href,
 		} );
 	const [ isOpen, setIsOpen ] = useState( false );
-	const { recordEvent } = useAnalytics();
 	const context = trackingContext || null;
 	const tracksProperties = useMemo(
 		() => ( { context, connection_state: state.id } ),

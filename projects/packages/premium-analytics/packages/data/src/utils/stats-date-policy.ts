@@ -184,16 +184,6 @@ export function isPlanDateLimitedSection( section: string | undefined ): boolean
 }
 
 /**
- * The policy a dashboard section, or a page under it, follows.
- *
- * @param section - The section slug.
- * @return The site's policy for a limited section, else `OPEN_DATE_POLICY`.
- */
-export function getSectionDatePolicy( section: string | undefined ): StatsDatePolicy {
-	return isPlanDateLimitedSection( section ) ? getStatsDatePolicy() : OPEN_DATE_POLICY;
-}
-
-/**
  * Whether a policy limits anything: the window, a bucket, or the comparison.
  *
  * @param policy - The policy.

@@ -34,9 +34,16 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 				),
 				'paid_feature'    => 'full-activity-log',
 			),
+			'backup'        => array(
+				'paid_highlights' => array( 'Real-time backups of your files, database and WooCommerce orders', 'One-click restores, even from the Jetpack mobile app', 'Move your site to any host without a developer' ),
+			),
 			'boost'         => array(
 				'name'         => 'Boost',
 				'paid_feature' => '',
+			),
+			'jetpack-ai'    => array(
+				'free_highlights' => array( 'Generate, rewrite and translate in the editor' ),
+				'paid_highlights' => array( 'Generate a logo for your site', 'Priority support' ),
 			),
 			'jetpack-forms' => array(
 				'description'      => 'From quick contact forms to multistep surveys, everything you need is included.',
@@ -58,6 +65,17 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 				'paid_feature'    => '',
 			),
 			'podcast'       => array( 'paid_feature' => '' ),
+			'search'        => array(
+				'paid_highlights'     => array( 'AI Answers' ),
+				'included_highlights' => array( 'Results as visitors type', 'AI Answers' ),
+			),
+			'social'        => array(
+				'paid_highlights' => array( 'Tailor the message and media for each network' ),
+			),
+			'videopress'    => array(
+				'free_highlights' => array( 'Host one video', 'Ad-free playback up to 4K', 'Match the player to your brand' ),
+				'paid_highlights' => array( 'Host unlimited videos', 'Up to 1TB of video storage' ),
+			),
 		);
 	}
 
@@ -72,13 +90,34 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 				'activity-log',
 				array( 'paid_highlights' => array( 'Filter events by activity type and date range' ) ),
 			),
+			'backup'           => array(
+				'backup',
+				array(
+					'description'               => 'Automatic backups of your site, stored off-site.',
+					'long_description'          => 'Back up your site automatically and keep the copies off-site, safe if anything goes wrong. Higher plans also let you restore your site or download a copy of your backup.',
+					'included_long_description' => 'Your site is backed up automatically and stored off-site.',
+					'included_highlights'       => array( 'Automatic backups of your site' ),
+					'paid_highlights'           => array( 'Automatic backups of your site, stored off-site' ),
+				),
+			),
+			'jetpack-ai'       => array(
+				'jetpack-ai',
+				array( 'included_highlights' => array( 'Generate, rewrite and translate in the editor', 'Generate a logo for your site' ) ),
+			),
 			'jetpack-forms'    => array(
 				'jetpack-forms',
 				array(
-					'description'      => 'Build contact forms and get every response by email and in your dashboard.',
-					'long_description' => 'Get every response by email and in your dashboard, with no limit on responses. Upgrade your plan to add file uploads, multi-step forms, conditional logic and integrations.',
-					'free_highlights'  => array( 'Unlimited responses, by email and in your dashboard' ),
-					'paid_highlights'  => array(
+					'description'               => 'Build contact forms and get every response by email and in your dashboard.',
+					'long_description'          => 'Get every response by email and in your dashboard, with no limit on responses. Upgrade your plan to add file uploads, multi-step forms, conditional logic and integrations.',
+					'included_long_description' => 'Get every response by email and in your dashboard, with no limit on responses. Your plan includes file uploads, multi-step forms and integrations.',
+					'included_highlights'       => array(
+						'Unlimited responses, by email and in your dashboard',
+						'Secure file uploads that keep harmful files off your server',
+						'Multi-step forms with a progress bar',
+						'Send responses to Google Sheets, Salesforce and other apps',
+					),
+					'free_highlights'           => array( 'Unlimited responses, by email and in your dashboard' ),
+					'paid_highlights'           => array(
 						'Secure file uploads that keep harmful files off your server',
 						'Multi-step forms with a progress bar',
 						'Fields that show or hide based on earlier answers',
@@ -90,17 +129,31 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 			'newsletter'       => array(
 				'newsletter',
 				array(
-					'free_highlights' => array(
+					'free_highlights'     => array(
 						'No limit on subscribers or email sends',
 						'Import up to 100 subscribers',
 						'Subscribe forms and pop-ups to collect subscribers on your site',
 						'New subscribers from the WordPress.com Reader',
 					),
-					'paid_highlights' => array( 'Import as many subscribers as you like' ),
-					'paid_feature'    => 'recurring-payments',
+					'paid_highlights'     => array( 'Import as many subscribers as you like' ),
+					'included_highlights' => array(
+						'No limit on subscribers or email sends',
+						'Subscribe forms and pop-ups to collect subscribers on your site',
+						'New subscribers from the WordPress.com Reader',
+					),
+					'paid_feature'        => 'recurring-payments',
 				),
 			),
 			'podcast'          => array( 'podcast', array( 'paid_feature' => 'podcasting' ) ),
+			'search'           => array( 'search', array( 'included_highlights' => array() ) ),
+			'social'           => array(
+				'social',
+				array( 'included_highlights' => array( 'Unlimited shares', 'Automatic sharing when you publish', 'Facebook, Instagram, Threads, Bluesky, LinkedIn and more' ) ),
+			),
+			'videopress'       => array(
+				'videopress',
+				array( 'included_highlights' => array( 'Host unlimited videos', 'Ad-free playback up to 4K', 'Match the player to your brand' ) ),
+			),
 			'boost, unchanged' => array( 'boost', array() ),
 		);
 	}

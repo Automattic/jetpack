@@ -4,8 +4,8 @@ import { DateIntervalDropdown } from '../date-interval-dropdown';
 
 const LOCK_UPSELL = {
 	description: 'Upgrade to group by week.',
-	supportUrl: '',
-	upgradeUrl: 'https://example.com/plans',
+	linkUrl: '',
+	action: { label: 'Upgrade', url: 'https://example.com/plans' },
 };
 
 const UNAVAILABLE_HINT = 'Switch to the line chart to see each day.';

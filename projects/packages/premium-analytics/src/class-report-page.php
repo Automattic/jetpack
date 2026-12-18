@@ -98,7 +98,7 @@ abstract class Report_Page {
 	 * What the data of the page's reports allows: a report data policy, a callable returning
 	 * one, or null for no limit.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.22.0
 	 * @var array|callable|null
 	 */
 	protected $data_policy = null;
@@ -106,7 +106,7 @@ abstract class Report_Page {
 	/**
 	 * The copy beside what the policy locks, by dimension, or a callable returning it.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.22.0
 	 * @var array|callable|null
 	 */
 	protected $policy_message = null;
@@ -204,7 +204,7 @@ abstract class Report_Page {
 	/**
 	 * The page's report data policy, resolved for this request.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.22.0
 	 *
 	 * @return array|null The policy the client reads, or null when the page sets no limit.
 	 */
@@ -215,7 +215,7 @@ abstract class Report_Page {
 	/**
 	 * The copy beside what the page's policy locks, resolved for this request.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.22.0
 	 *
 	 * @return array|null The copy by dimension, or null when there is none.
 	 */

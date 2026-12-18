@@ -251,3 +251,50 @@ it( 'preserves annual legacy bundle checkout without the new term controls', asy
 	await userEvent.click( screen.getByRole( 'button', { name: 'Get Security' } ) );
 	expect( mockCheckout ).toHaveBeenCalledWith( 'jetpack_security_t1_yearly' );
 } );
+
+it.each( [
+	[ 0, 1, 0, /trial for the first month/ ],
+	[ 1, 1, 1, /trial for the first month/ ],
+	[ 10, 1, 10, /for 1 month/ ],
+	[ 30, 6, 5, /for 6 months .*\$30.*upfront/ ],
+] )(
+	'shows a $%i introductory payment for %i months separately from the annual term',
+	( discountPrice, intervalCount, monthlyPrice, caption ) => {
+		const term = {
+			...terms[ 0 ],
+			fullPrice: 120,
+			fullPricePerMonth: 10,
+			discountPrice,
+			introductoryOffer: { intervalUnit: 'month', intervalCount },
+		};
+		useProduct.mockReturnValue( {
+			detail: { ...detail, pricingForUi: { ...term, terms: [ term, terms[ 1 ] ] } },
+		} );
+		render( <ProductDetailCard slug="pro" onClick={ onClick } /> );
+		expect( screen.getByText( String( monthlyPrice ), { selector: 'p' } ) ).toBeInTheDocument();
+		expect( screen.getByText( caption ) ).toBeInTheDocument();
+		expect( screen.queryByText( /billed per term/ ) ).not.toBeInTheDocument();
+	}
+);
+
+it.each( [
+	[ '60', '$60.00' ],
+	[ 119.99, '$119.99' ],
+] )( 'bills the exact introductory year price of %p', ( discountPrice, expected ) => {
+	const term = {
+		available: true,
+		wpcom_product_slug: 'jetpack_pro_yearly',
+		product_term: 'year',
+		currency_code: 'USD',
+		full_price: '120',
+		discount_price: discountPrice,
+		introductory_offer: { interval_unit: 'year', interval_count: 1 },
+	};
+	const { pricingForUi } = prepareProductData( {
+		pricing_for_ui: { ...term, terms: [ term ] },
+	} );
+	useProduct.mockReturnValue( { detail: { ...detail, pricingForUi } } );
+	render( <ProductDetailCard slug="pro" onClick={ onClick } /> );
+	expect( screen.getByText( expected + ' billed per term' ) ).toBeInTheDocument();
+	expect( screen.getByText( '/month for the first year, billed yearly' ) ).toBeInTheDocument();
+} );
