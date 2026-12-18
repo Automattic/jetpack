@@ -125,29 +125,31 @@ class WPCOM_REST_API_V2_Endpoint_MCP_Settings extends WP_REST_Controller {
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
 
 		$http_status = (int) wp_remote_retrieve_response_code( $response );
-		if ( in_array( $http_status, array( 401, 403 ), true ) ) {
-			return new WP_Error(
-				'rest_forbidden',
-				__( 'Your connected WordPress.com account does not have permission to manage MCP settings for this site.', 'jetpack' ),
-				array( 'status' => $http_status )
-			);
-		}
+		$is_success  = $http_status >= 200 && $http_status < 300;
 
-		// Older WordPress.com builds may use HTTP 402 to report a missing plan.
-		if ( 402 !== $http_status && ( $http_status < 200 || $http_status >= 300 ) ) {
-			return new WP_Error(
-				'mcp_settings_unavailable',
-				__( 'Failed to load MCP settings from WordPress.com.', 'jetpack' ),
-				array( 'status' => 502 )
-			);
-		}
-
-		if ( 402 === $http_status || false === ( $body['has_mcp_plan'] ?? null ) ) {
+		// Older WordPress.com builds may return 402 or an explicit plan denial with 403.
+		if ( 402 === $http_status || ( ( $is_success || 403 === $http_status ) && false === ( $body['has_mcp_plan'] ?? null ) ) ) {
 			return rest_ensure_response(
 				array(
 					'has_mcp_access' => false,
 					'mcp_abilities'  => array(),
 				)
+			);
+		}
+
+		if ( in_array( $http_status, array( 401, 403 ), true ) ) {
+			return new WP_Error(
+				'rest_forbidden',
+				__( 'Your connected WordPress.com account does not have permission to manage MCP settings for this site.', 'jetpack' ),
+				array( 'status' => rest_authorization_required_code() )
+			);
+		}
+
+		if ( ! $is_success ) {
+			return new WP_Error(
+				'mcp_settings_unavailable',
+				__( 'Failed to load MCP settings from WordPress.com.', 'jetpack' ),
+				array( 'status' => 502 )
 			);
 		}
 
