@@ -152,7 +152,7 @@ export default function PlayerUI( { id, slides, metadata, disabled } ) {
 	if ( disabled ) {
 		role = 'presentation';
 	} else {
-		role = fullscreen ? 'dialog' : 'button';
+		role = fullscreen ? 'dialog' : 'region';
 	}
 
 	/* eslint-disable jsx-a11y/click-events-have-key-events */
