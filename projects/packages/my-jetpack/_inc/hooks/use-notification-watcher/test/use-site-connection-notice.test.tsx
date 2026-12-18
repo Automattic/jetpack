@@ -116,6 +116,7 @@ describe( 'useSiteConnectionNotice', () => {
 				properties: { from: siteFrom },
 			},
 			from: siteFrom,
+			trackingPlacement: 'page_notice',
 		} );
 	} );
 } );

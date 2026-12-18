@@ -35,6 +35,7 @@ const useSiteConnectionNotice: NoticeHookType = ( redBubbleAlerts, isLoading ) =
 			properties: { from: siteFrom },
 		},
 		from: siteFrom,
+		trackingPlacement: 'page_notice',
 	} );
 
 	const { refetch: refetchOwnershipData } = useProductsByOwnership();
