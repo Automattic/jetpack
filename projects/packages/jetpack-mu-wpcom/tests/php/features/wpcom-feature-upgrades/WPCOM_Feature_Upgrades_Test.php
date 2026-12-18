@@ -92,6 +92,7 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 			'Monetize page, agency site'  => array( 'is_fully_managed_agency_site', 'filter_monetize_upgrade', WPCOM_Feature_Upgrades::MONETIZE_SLUG, '' ),
 			'Backup, staging site'        => array( 'wpcom_is_staging_site', 'filter_feature_upgrade', 'backup', '' ),
 			'Social, agency site'         => array( 'is_fully_managed_agency_site', 'filter_feature_upgrade', 'social', '' ),
+			'Search, staging site'        => array( 'wpcom_is_staging_site', 'filter_feature_upgrade', 'search', '' ),
 			'Boost, staging site'         => array( 'wpcom_is_staging_site', 'filter_feature_upgrade', 'boost', null ),
 		);
 	}
@@ -142,6 +143,53 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 			'VideoPress'                => array( 'videopress', 'videopress' ),
 			// Settings' Google Analytics upsell names no source, so checkout gets none.
 			'Settings Google Analytics' => array( 'google-analytics', 'google-analytics', null ),
+		);
+	}
+
+	/**
+	 * A feature WordPress.com sells on its own goes to its checkout, which comes back to the page the link was on.
+	 *
+	 * @dataProvider provide_product_checkouts
+	 *
+	 * @param string      $back_url The page the link is on, `admin:` prefixing a wp-admin path.
+	 * @param string      $expected The wp-admin path checkout comes back to.
+	 * @param string|null $source   The source the caller names, or null when it names none.
+	 */
+	#[DataProvider( 'provide_product_checkouts' )]
+	public function test_feature_upgrade_goes_to_the_product_checkout( $back_url, $expected, $source ) {
+		if ( str_starts_with( $back_url, 'admin:' ) ) {
+			$back_url = admin_url( substr( $back_url, 6 ) );
+		}
+
+		$upgrade = WPCOM_Feature_Upgrades::filter_feature_upgrade(
+			array(
+				'path'     => '/add-search',
+				'name'     => 'Jetpack',
+				'back_url' => $back_url,
+			) + ( null === $source ? array() : array( 'source' => $source ) ),
+			'search',
+			false
+		);
+		parse_str( (string) wp_parse_url( $upgrade['url'], PHP_URL_QUERY ), $query );
+
+		$this->assertSame( '', $upgrade['path'] );
+		$this->assertSame( 'Jetpack Search', $upgrade['name'] );
+		$this->assertStringStartsWith( 'https://wordpress.com/checkout/' . wpcom_get_site_slug() . '/wpcom_search?', $upgrade['url'] );
+		$this->assertSame( admin_url( $expected ), $query['redirect_to'] );
+		$this->assertSame( admin_url( $expected ), $query['checkoutBackUrl'] );
+		$this->assertSame( $source, $query['source'] ?? null );
+	}
+
+	/**
+	 * Data provider for test_feature_upgrade_goes_to_the_product_checkout.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_product_checkouts() {
+		return array(
+			'from Features'    => array( 'admin:admin.php?page=my-jetpack#/features', 'admin.php?page=my-jetpack#/features', 'my-jetpack' ),
+			'no source'        => array( 'admin:admin.php?page=my-jetpack', 'admin.php?page=my-jetpack', null ),
+			'off-site back to' => array( 'https://example.net/wp-admin/', 'admin.php?page=my-jetpack', 'my-jetpack' ),
 		);
 	}
 
