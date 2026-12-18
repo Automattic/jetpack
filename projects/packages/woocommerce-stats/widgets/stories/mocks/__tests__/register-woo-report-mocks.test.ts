@@ -940,6 +940,16 @@ describe( 'withMockedSite', () => {
 			],
 			[ 'a site set to local', { siteDataSource: 'local' }, AUTO_VISITORS, null, 'source' ],
 			[
+				'a site set to local',
+				{ siteDataSource: 'local' },
+				addQueryArgs( `${ productsPath( COMPARISON_WINDOW ) }&provider=auto`, {
+					report_fields: 'product_id,product_name,product_net_revenue',
+					filters: [ PHYSICAL_PRODUCTS_FILTER ],
+				} ),
+				'local',
+				null,
+			],
+			[
 				'a request without a provider',
 				{ siteDataSource: 'local' },
 				ordersPath( COMPARISON_WINDOW ) + LOCAL_FIELDS,
