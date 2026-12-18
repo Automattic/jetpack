@@ -415,7 +415,7 @@ class REST_Controller {
 
 		// AI Answers cannot be turned on while the host or the site-wide Jetpack AI
 		// switch has AI off. Turning it off stays allowed, so a saved choice can still be cleared.
-		if ( true === $ai_answers_enabled && ! $this->is_ai_master_enabled() ) {
+		if ( true === $ai_answers_enabled && ! AI_Answers::is_master_enabled() ) {
 			return new WP_Error(
 				'rest_invalid_arguments',
 				esc_html__( 'AI Answers cannot be enabled while Jetpack AI is turned off for this site.', 'jetpack-search-pkg' ),
@@ -495,15 +495,6 @@ class REST_Controller {
 		return true;
 	}
 
-	/**
-	 * Whether AI Answers can be on, combining the host's AI opt-out with the Jetpack AI master switch.
-	 *
-	 * @return bool
-	 */
-	protected function is_ai_master_enabled() {
-		return AI_Answers::host_allows_ai() && AI_Answers::is_master_enabled();
-	}
-
 		/**
 		 *     GET `jetpack/v4/search/settings`
 		 */
@@ -515,7 +506,7 @@ class REST_Controller {
 			'experience'                           => $this->search_module->get_experience(),
 			'ai_answers_enabled'                   => AI_Answers::is_enabled(),
 			'ai_answers_saved'                     => AI_Answers::is_saved_on(),
-			'ai_master_enabled'                    => $this->is_ai_master_enabled(),
+			'ai_master_enabled'                    => AI_Answers::is_master_enabled(),
 			'search_suggestions_enabled'           => (bool) get_option( 'jetpack_search_suggestions_enabled', false ),
 			'override_woocommerce_search_template' => Search_Blocks::woocommerce_search_template_override_enabled(),
 		);

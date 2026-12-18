@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-AI Answers: Keep the setting off and unavailable in the dashboard when the host has turned AI off.
+AI Answers: Stop showing answers in search results, and keep the setting unavailable, when the host has turned AI off.
