@@ -1,0 +1,4 @@
+Significance: patch
+Type: removed
+
+Remove the Jetpack AI page's connect link for unregistered sites, which no one could use.
