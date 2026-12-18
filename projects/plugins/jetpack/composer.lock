@@ -4475,12 +4475,13 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/videopress",
-                "reference": "0383b5cc6d3a8844ce275bc0b3768f9b23f0ab15"
+                "reference": "39699017e31b6741d4f59e30ef725250d2c14fab"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
                 "automattic/jetpack-assets": "@dev",
                 "automattic/jetpack-connection": "@dev",
+                "automattic/jetpack-feature-flags": "@dev",
                 "automattic/jetpack-my-jetpack": "@dev",
                 "automattic/jetpack-plans": "@dev",
                 "automattic/jetpack-status": "@dev",

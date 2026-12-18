@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\VideoPress;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\Tokens;
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 use WorDBless\Users as WorDBless_Users;
@@ -1708,6 +1709,48 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Until the feature flag is on, the editor must hear that the feature is
+	 * off, and no request may reach WordPress.com: a POST would start a job.
+	 */
+	public function test_chapter_suggestions_are_off_by_default() {
+		$guid    = 'cHaPtEr4';
+		$user_id = $this->login_as( 'administrator' );
+		$this->mock_connection( $user_id );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PUBLIC, $user_id );
+		Initializer::register_feature_flags();
+
+		$sent = array();
+		$seen = array();
+		foreach ( array( 'GET', 'POST', 'DELETE' ) as $method ) {
+			$response        = $this->dispatch_chapter_suggestions( $method, $guid, 200, '{"enabled":true,"status":"pending"}', $sent, false );
+			$seen[ $method ] = array( $response->get_status(), $response->get_data() );
+		}
+		Feature_Flags::reset();
+
+		$off = array(
+			200,
+			array(
+				'enabled' => false,
+				'status'  => 'none',
+			),
+		);
+		$this->assertSame(
+			array(
+				'seen' => array(
+					'GET'    => $off,
+					'POST'   => $off,
+					'DELETE' => $off,
+				),
+				'sent' => array(),
+			),
+			array(
+				'seen' => $seen,
+				'sent' => $sent,
+			)
+		);
+	}
+
+	/**
 	 * Dispatch a chapter suggestions request, answering the WordPress.com request it makes.
 	 *
 	 * @param string $method          The HTTP method.
@@ -1715,9 +1758,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	 * @param int    $upstream_status The status WordPress.com answers with.
 	 * @param string $upstream_body   The body WordPress.com answers with.
 	 * @param array  $sent            Collects the method and URL of each WordPress.com request.
+	 * @param bool   $force_flag      Whether to turn the feature flag on, or leave its default.
 	 * @return \WP_REST_Response
 	 */
-	private function dispatch_chapter_suggestions( $method, $guid, $upstream_status, $upstream_body, array &$sent ) {
+	private function dispatch_chapter_suggestions( $method, $guid, $upstream_status, $upstream_body, array &$sent, $force_flag = true ) {
 		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
 		$reply = static function ( $preempt, $args, $url ) use ( &$sent, $upstream_status, $upstream_body ) {
 			$sent[] = array( $args['method'], $url );
@@ -1732,9 +1776,14 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 			);
 		};
 
+		$flag_filter = 'jetpack_feature_flag_enabled_' . Initializer::CHAPTER_SUGGESTIONS_FLAG;
+		if ( $force_flag ) {
+			add_filter( $flag_filter, '__return_true' );
+		}
 		add_filter( 'pre_http_request', $reply, 10, 3 );
 		$response = rest_get_server()->dispatch( new \WP_REST_Request( $method, '/wpcom/v2/videopress/' . $guid . '/chapter-suggestions' ) );
 		remove_filter( 'pre_http_request', $reply, 10 );
+		remove_filter( $flag_filter, '__return_true' );
 		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
 
 		return $response;
