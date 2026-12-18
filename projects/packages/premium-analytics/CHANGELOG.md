@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.0] - 2026-12-18
+### Added
+- Report data policy: Apply the policy a dashboard section or a single-report page declares to its date controls and its URLs. [#55989]
+
+### Changed
+- AI tab: Stop checking the stats-ai-tab-opt-out feature. WordPress.com now opts a site out by withholding the stats-ai-tab feature. [#56259]
+- Unlock UTM, device, and region and city stats for free sites connected after the new Stats pricing launches. [#56292]
+
+## [0.22.0] - 2026-12-16
+### Added
+- AI tab: Hide the AI and bot traffic surfaces on sites that WordPress.com opts out with the stats-ai-tab-opt-out feature. [#56192]
+- AI tab: Turn the tab on for sites that WordPress.com grants the stats-ai-tab feature, so a beta list can be kept on WordPress.com. [#56020]
+- Post highlights: Add AI bots and Other bots to the post page behind the AI tab feature flag, and let plugins add their own metrics through the `jetpack.premiumAnalytics.postHighlights.metrics` filter. [#56086]
+- Record which tabs, report pages and detail pages readers open, and which widget rows they drill into or follow. [#56012]
+- Report data policy: Let a dashboard section or a report page declare one when it registers. [#55986]
+- Widgets toolkit: Let a metric of the metric tabs chart show a message in place of its data: an icon, a title, a badge, a description and an action. [#56072]
+
+### Changed
+- Point the Visitor consent notice's Learn more link at the visitor consent setup guide. [#56063]
+- Stats links: Open the report page of the post type, so a page opens on its own report. [#55899]
+- Traffic summary: Keep the admin bar's Stats chart in step with the chosen chart type, right away and after a reload. [#56068]
+- Update dependencies. [#56033]
+- Update package dependencies. [#55217]
+
+### Fixed
+- AI tab: Compare against the full previous period on ranges that end today. [#56026]
+- Referrers: Keep the message about marking a site as spam from showing on another Jetpack page. [#56099]
+- Reports: Use DataViews' native title ellipsis and hide dual-CSS row fade gutters. [#56162]
+- Stats: Leave posts the user cannot open out of Stats lists, such as top posts and top authors. [#55924]
+
 ## [0.21.1] - 2026-12-10
 ### Added
 - Post page: Add the Requests by source widget for the post, behind the AI tab feature flag. [#55937]
@@ -940,6 +970,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VideoPress: Add a video detail page with plays leaderboard, video highlights, and embed locations. [#50311] [#50536]
 - WordAds: Add widgets for ads served, average CPM and revenue over time, all-time earnings highlights, and earnings, sponsored content and adjustments history. [#50314] [#50490]
 
+[0.23.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.22.0...0.23.0
+[0.22.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.21.1...0.22.0
 [0.21.1]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.21.0...0.21.1
 [0.21.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.20.0...0.21.0
 [0.20.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.19.0...0.20.0

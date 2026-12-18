@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Copy Post: Copy Jetpack SEO metadata (title, description, noindex, and schema type) when duplicating a post.

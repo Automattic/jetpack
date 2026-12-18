@@ -15,7 +15,7 @@ use Automattic\Jetpack\Status\Host;
  * Class Account_Protection
  */
 class Account_Protection {
-	const PACKAGE_VERSION                = '0.4.6';
+	const PACKAGE_VERSION                = '0.4.8';
 	const ACCOUNT_PROTECTION_MODULE_NAME = 'account-protection';
 
 	/**
@@ -181,6 +181,8 @@ class Account_Protection {
 		$password_detection = $this->get_password_detection();
 		add_action( 'wp_authenticate_user', array( $password_detection, 'login_form_password_detection' ), 10, 2 );
 		add_action( 'login_form_password-detection', array( $password_detection, 'render_page' ), 10, 2 );
+		add_action( 'wp_login', array( $password_detection, 'complete_verified_login' ), 10, 2 );
+		add_filter( 'wp_login_errors', array( $password_detection, 'add_verified_login_message' ) );
 		add_action( 'wp_enqueue_scripts', array( $password_detection, 'enqueue_styles' ) );
 	}
 

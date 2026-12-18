@@ -34,10 +34,10 @@ const renderState = ( state: LcpState | undefined ) => {
 };
 
 test.each( [
-	[ 'not_analyzed', "Click the optimize button to start optimizing your Cornerstone Page's LCP." ],
-	[ 'pending', "Jetpack Boost is optimizing your Cornerstone Page's LCP…" ],
+	[ 'not_analyzed', 'Click the optimize button to start optimizing your Cornerstone Pages’ LCP.' ],
+	[ 'pending', 'Jetpack Boost is optimizing your Cornerstone Pages’ LCP…' ],
 	[ 'analyzed', /Last optimized/ ],
-	[ 'error', "An error occurred while optimizing your Cornerstone Page's LCP. Please try again." ],
+	[ 'error', 'An error occurred while optimizing your Cornerstone Pages’ LCP. Please try again.' ],
 ] as const )( 'shows %s in the status well and preserves the Optimize action', ( status, text ) => {
 	mutate.mockClear();
 	renderState( { status, pages: [], updated: 1 } );

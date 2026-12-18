@@ -9,7 +9,7 @@ $features-colors: (
 );
 
 @mixin properties( $feature, $color, $properties, $opacity: false ) {
-	&[data-breve-type='#{$feature}'] {
+	&[data-breve-type="#{$feature}"] {
 
 		@each $property in $properties {
 

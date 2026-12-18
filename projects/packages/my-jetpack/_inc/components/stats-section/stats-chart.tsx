@@ -2,13 +2,13 @@ import { BarChart, DataPointDate, LineChart } from '@automattic/charts';
 import '@automattic/charts/style.css';
 import { __ } from '@wordpress/i18n';
 import { Icon, info } from '@wordpress/icons';
-import { Link } from '@wordpress/ui';
+import clsx from 'clsx';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import formatNumber from '../../utils/format-number';
 import LoadingBlock from '../loading-block';
 import StatsChartTooltip from './stats-chart-tooltip';
 import styles from './stats-chart.module.scss';
-import type { ReactElement, FC } from 'react';
+import type { ReactElement, FC, MouseEvent } from 'react';
 
 interface ChartDataPoint {
 	date: Date;
@@ -66,7 +66,7 @@ const StatsChart: FC< StatsChartProps > = ( {
 	fitTicks = false,
 	variant = 'bar',
 } ) => {
-	const containerRef = useRef< HTMLAnchorElement >( null );
+	const containerRef = useRef< HTMLDivElement >( null );
 	const [ width, setWidth ] = useState( 0 );
 	useEffect( () => {
 		const container = containerRef.current;
@@ -113,14 +113,38 @@ const StatsChart: FC< StatsChartProps > = ( {
 		[ metricIcon ]
 	);
 
+	// Opens the detailed stats for a left or middle click, in a new tab when a link would.
+	const handleClick = useCallback(
+		( event: MouseEvent< HTMLDivElement > ) => {
+			// A drag that selected text ends in a click too.
+			if (
+				! href ||
+				event.button > 1 ||
+				event.currentTarget.ownerDocument.getSelection()?.toString()
+			) {
+				return;
+			}
+			onClick();
+			if ( event.button === 1 || event.metaKey || event.ctrlKey || event.shiftKey ) {
+				window.open( href, '_blank', 'noopener' );
+			} else {
+				window.open( href, '_self' );
+			}
+		},
+		[ href, onClick ]
+	);
+
+	/*
+	 * Not a link: it would wrap the chart's own focusable element, and the axis text it shows
+	 * can't be in its name. Keyboard and screen reader users reach the same page from the card's link.
+	 */
 	return (
-		<Link
+		// eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Pointer shortcut only; see above.
+		<div
 			ref={ containerRef }
-			variant="unstyled"
-			className={ styles[ 'chart-container' ] }
-			href={ href }
-			onClick={ href ? onClick : undefined }
-			aria-label={ __( 'View detailed stats', 'jetpack-my-jetpack' ) }
+			className={ clsx( styles[ 'chart-container' ], { [ styles[ 'is-clickable' ] ]: href } ) }
+			onClick={ handleClick }
+			onAuxClick={ handleClick }
 		>
 			{ isEmpty && (
 				<div className={ styles[ 'chart-empty' ] }>
@@ -208,7 +232,7 @@ const StatsChart: FC< StatsChartProps > = ( {
 					) }
 				</Suspense>
 			) }
-		</Link>
+		</div>
 	);
 };
 

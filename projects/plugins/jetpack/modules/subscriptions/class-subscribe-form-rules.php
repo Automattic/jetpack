@@ -17,7 +17,7 @@ use WP_Term;
 /**
  * Each form keeps its rules in one array option. The defaults reproduce the form's fixed behaviour.
  *
- * @since $$next-version$$
+ * @since 16.5.1
  */
 class Subscribe_Form_Rules {
 
@@ -42,9 +42,10 @@ class Subscribe_Form_Rules {
 	 * The rule groups a form can take, by the fields that make them up. A form has a group when its defaults hold its fields.
 	 */
 	const GROUPS = array(
-		'timing'  => array( 'delay', 'scroll' ),
-		'dismiss' => array( 'dismiss_wait' ),
-		'where'   => array( 'terms' ),
+		'timing'      => array( 'delay', 'scroll' ),
+		'dismiss'     => array( 'dismiss_wait' ),
+		'where'       => array( 'terms' ),
+		'other_pages' => array( 'show_on_other_pages' ),
 	);
 
 	/**
@@ -77,10 +78,9 @@ class Subscribe_Form_Rules {
 			// A pop-up every page load of a session would be too much.
 			'waits'    => array( 'day', 'week', 'month', 'forever' ),
 		),
-		// Always on screen with no close control, so only "where" applies.
 		'floating_button' => array(
 			'option'   => 'jetpack_subscribe_floating_button_rules',
-			'defaults' => self::WHERE_DEFAULTS,
+			'defaults' => self::WHERE_DEFAULTS + array( 'show_on_other_pages' => false ),
 		),
 	);
 
@@ -271,9 +271,14 @@ class Subscribe_Form_Rules {
 			return true;
 		}
 
+		$rules   = self::get_effective( $form );
 		$post_id = is_singular( 'post' ) ? (int) get_queried_object_id() : 0;
+		if ( ! $post_id && ! empty( $rules['show_on_other_pages'] ) && ! is_search() && ! is_404()
+			&& ( is_front_page() || is_home() || is_page() || is_archive() ) ) {
+			return true;
+		}
 
-		return self::post_matches( self::get_effective( $form ), $post_id );
+		return self::post_matches( $rules, $post_id );
 	}
 
 	/**
@@ -286,17 +291,13 @@ class Subscribe_Form_Rules {
 	public static function post_matches( array $rules, $post_id ) {
 		foreach ( $rules['terms'] as $rule ) {
 			// A rule on a taxonomy that is no longer registered, say after its plugin was switched off, sets no limit.
-			if ( ! taxonomy_exists( $rule['taxonomy'] ) ) {
+			if ( ! $rule['ids'] || ! taxonomy_exists( $rule['taxonomy'] ) ) {
 				continue;
 			}
 
-			// Deleted terms drop out, so an Include rule whose terms are all gone sets no limit rather than matching nothing.
-			$ids = self::existing_term_ids( $rule['taxonomy'], $rule['ids'] );
-			if ( ! $ids ) {
-				continue;
-			}
-
-			$has_term = $post_id && has_term( self::with_children( $rule['taxonomy'], $ids ), $rule['taxonomy'], $post_id );
+			// An empty list means "any term" to has_term(), but deleted terms match no post.
+			$ids      = self::existing_term_ids( $rule['taxonomy'], $rule['ids'] );
+			$has_term = $ids && $post_id && has_term( self::with_children( $rule['taxonomy'], $ids ), $rule['taxonomy'], $post_id );
 			if ( ( 'include' === $rule['mode'] ) !== $has_term ) {
 				return false;
 			}
@@ -342,9 +343,12 @@ class Subscribe_Form_Rules {
 					return new WP_Error( 'invalid_param', esc_html( sprintf( __( 'The rules cannot use the taxonomy %s: it must be public and used by posts.', 'jetpack' ), $rule['taxonomy'] ) ) );
 				}
 
-				// Deleted terms are dropped; a taxonomy that is gone keeps its IDs, since they cannot be checked.
 				if ( taxonomy_exists( $rule['taxonomy'] ) ) {
-					$rules['terms'][ $i ]['ids'] = self::existing_term_ids( $rule['taxonomy'], $rule['ids'] );
+					$ids = self::existing_term_ids( $rule['taxonomy'], $rule['ids'] );
+					// Dropping the last deleted Include ID would turn a restriction into an unrestricted rule.
+					if ( $ids || 'exclude' === $rule['mode'] ) {
+						$rules['terms'][ $i ]['ids'] = $ids;
+					}
 				}
 			}
 		}
@@ -371,7 +375,7 @@ class Subscribe_Form_Rules {
 		/**
 		 * Whether the site can change when the subscribe forms open and how long they stay away.
 		 *
-		 * @since $$next-version$$
+		 * @since 16.5.1
 		 *
 		 * @param bool $supported Whether the site's plan includes the rules.
 		 */
@@ -475,6 +479,10 @@ class Subscribe_Form_Rules {
 				return new WP_Error( 'invalid_param', esc_html__( 'Each term rule needs a taxonomy, a mode of include or exclude, and a list of term IDs, with one rule per taxonomy.', 'jetpack' ) );
 			}
 			$rules['terms'] = $terms;
+		}
+
+		if ( array_key_exists( 'show_on_other_pages', $rules ) ) {
+			$rules['show_on_other_pages'] = in_array( $rules['show_on_other_pages'], array( true, 1, '1', 'true' ), true );
 		}
 
 		return $rules;

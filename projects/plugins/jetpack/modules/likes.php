@@ -531,3 +531,8 @@ function jetpack_post_likes_register_rest_field() {
 Post_Likes_Switch::init();
 
 Jetpack_Likes::init();
+
+if ( class_exists( \Automattic\Jetpack\Sharing_Likes\Settings\Sharing_Options::class ) ) {
+	require_once __DIR__ . '/sharedaddy/abilities/class-sharing-abilities.php';
+	\Automattic\Jetpack\Plugin\Abilities\Sharing_Abilities::init();
+}

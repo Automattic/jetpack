@@ -14,11 +14,13 @@ import { z } from 'zod';
  * @param domain
  * @param isUserConnected
  * @param blogID
+ * @param checkoutBackUrl - Where checkout's Back button goes: the Boost screen that started checkout.
  */
 export function getUpgradeURL(
 	domain: string,
 	isUserConnected = false,
-	blogID: string | null = null
+	blogID: string | null = null,
+	checkoutBackUrl: string | null = null
 ) {
 	const product = 'jetpack_boost_yearly';
 
@@ -34,6 +36,11 @@ export function getUpgradeURL(
 
 	// Add site to query string.
 	checkoutProductUrl.searchParams.set( 'site', domain );
+
+	// Without a Back URL, checkout's Back opens Jetpack's pricing page, which the person never visited.
+	if ( checkoutBackUrl ) {
+		checkoutProductUrl.searchParams.set( 'checkoutBackUrl', checkoutBackUrl );
+	}
 
 	// If not connected, add unlinked=1 to query string to tell wpcom to connect the site.
 	if ( ! isUserConnected ) {

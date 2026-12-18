@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Responses: On multisite, return each site's own response when two sites have a response with the same ID.

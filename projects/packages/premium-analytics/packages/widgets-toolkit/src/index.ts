@@ -26,8 +26,6 @@ export {
 	MetricTabsChart,
 	MetricTabsChartSkeleton,
 	type MetricTab,
-	type MetricTabDatum,
-	type MetricTabsChartProps,
 	type MetricTabsChartType,
 	ChartsProvider,
 	WidgetRoot,
@@ -380,7 +378,7 @@ export {
 /**
  * Types
  */
-export type { CountLabel, DataFormat, WidgetStatus } from './types';
+export type { CountLabel, DataFormat, MetricMessage, WidgetStatus } from './types';
 
 /**
  * Charts passthrough. Widgets must import chart components from here, never

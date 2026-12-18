@@ -1,4 +1,0 @@
-Significance: patch
-Type: enhancement
-
-Search: Describe the results by their sort order, instead of always as "popular", when the search box is empty. Products sorted by relevance are still shown as popular.

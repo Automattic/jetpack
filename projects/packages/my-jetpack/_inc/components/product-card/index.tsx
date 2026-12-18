@@ -119,6 +119,7 @@ const ProductCard: FC< ProductCardProps > = props => {
 			properties: { from: connectFrom },
 		},
 		from: connectFrom,
+		trackingPlacement: 'product_card',
 	} );
 	const isLoading =
 		isActionLoading || ( siteIsRegistering && status === PRODUCT_STATUSES.SITE_CONNECTION_ERROR );

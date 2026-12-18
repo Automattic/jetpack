@@ -2,6 +2,7 @@ import analytics from '@automattic/jetpack-analytics';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
+import { FREE_TIER_AT_LIMIT_MESSAGE } from '../../../src/dashboard/components/free-tier-notice/constants';
 import { makeLibraryItem } from '../../../src/dashboard/test-utils/library-item';
 import { makeVideoFile } from '../../../src/dashboard/test-utils/video-file';
 import { stage as Stage } from '../stage';
@@ -127,7 +128,14 @@ jest.mock( '../../../src/dashboard/hooks/use-delete-video', () => ( {
 	...jest.requireActual( '../../../src/dashboard/hooks/use-delete-video' ),
 	useDeleteVideo: () => ( { mutateAsync: jest.fn() } ),
 } ) );
-let mockFreeTier = {
+let mockFreeTier: {
+	isAtLimit: boolean;
+	isIneligible?: boolean;
+	isFree: boolean;
+	isUnlimited: boolean;
+	videoCount: number;
+	limit: number;
+} = {
 	isAtLimit: false,
 	isFree: false,
 	isUnlimited: true,
@@ -336,6 +344,37 @@ describe( 'library stage empty state', () => {
 
 		// The dropzone's copy follows `allowMultiple`, which follows the plan.
 		expect( screen.getByText( 'Drag and drop your video here' ) ).toBeInTheDocument();
+	} );
+
+	it( 'offers a multi-file picker on a free tier that hosts several videos', () => {
+		mockLibraryTotal = 0;
+		mockFreeTier = { isAtLimit: false, isFree: true, isUnlimited: false, videoCount: 0, limit: 5 };
+
+		render( <Stage /> );
+
+		expect( screen.getByText( 'Drag and drop your videos here' ) ).toBeInTheDocument();
+		expect( screen.queryByText( /^Add one video\./ ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'says the plan lacks VideoPress, not the free limit, on an ineligible empty library', async () => {
+		mockLibraryTotal = 0;
+		mockFreeTier = {
+			isAtLimit: false,
+			isIneligible: true,
+			isFree: true,
+			isUnlimited: false,
+			videoCount: 0,
+			limit: 5,
+		};
+		render( <Stage /> );
+		expect(
+			screen.getByText( 'VideoPress isn’t included in your plan. Upgrade to add videos.' )
+		).toBeInTheDocument();
+		expect( screen.queryByText( FREE_TIER_AT_LIMIT_MESSAGE ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Select videos to upload' } ) ).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
 	} );
 
 	it( 'attributes the at-limit library notice to the library', async () => {

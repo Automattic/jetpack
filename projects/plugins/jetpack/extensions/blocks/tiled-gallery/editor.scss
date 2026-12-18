@@ -167,10 +167,6 @@
 		display: inline-flex;
 		z-index: 20;
 
-		.components-button {
-			color: transparent;
-		}
-
 		@include mixins.break-small() {
 			// Use smaller buttons to fit when there are many columns.
 			.columns-7 &,

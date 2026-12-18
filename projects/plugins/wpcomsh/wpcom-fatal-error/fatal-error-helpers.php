@@ -167,11 +167,6 @@ function wpcomsh_fatal_log_deactivate( $plugin_basename ) {
  * @return array{kind:string,path:string,method:string}
  */
 function wpcomsh_fatal_request_context() {
-	static $cached = null;
-	if ( null !== $cached ) {
-		return $cached;
-	}
-
 	// REQUEST_URI is fed only to wp_parse_url for path extraction; the raw
 	// value is never echoed, rendered, or stored. sanitize_text_field would
 	// drop legitimate path bytes via wp_check_invalid_utf8.
@@ -217,12 +212,11 @@ function wpcomsh_fatal_request_context() {
 		}
 	}
 
-	$cached = array(
+	return array(
 		'kind'   => $kind,
 		'path'   => '' === $path ? '/' : $path,
 		'method' => $method,
 	);
-	return $cached;
 }
 
 /**

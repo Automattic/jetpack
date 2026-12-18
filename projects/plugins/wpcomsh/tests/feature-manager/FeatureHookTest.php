@@ -5,6 +5,10 @@
  * @package wpcomsh
  */
 
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+
 /**
  * Class FeatureHookTest.
  */
@@ -62,5 +66,90 @@ class FeatureHookTest extends WP_UnitTestCase {
 		$plugin_caps  = wpcomsh_map_feature_cap( $input_caps, 'activate_plugins' );
 		$input_caps[] = 'do_not_allow';
 		$this->assertSame( $input_caps, $plugin_caps );
+	}
+
+	/**
+	 * Tests which plugins a WooCommerce onboarding request can manage on an ecommerce trial,
+	 * whose plan leaves out INSTALL_PLUGINS.
+	 *
+	 * @dataProvider provide_woocommerce_onboarding_plugin_requests
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param int    $expected_status Expected response status.
+	 * @param array  $body            JSON body parameters.
+	 * @param array  $query           Query string parameters.
+	 * @param string $action          Endpoint: install or activate.
+	 * @param string $referer         Admin page the request comes from.
+	 */
+	#[DataProvider( 'provide_woocommerce_onboarding_plugin_requests' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_woocommerce_onboarding_plugin_requests_on_trial( $expected_status, $body, $query = array(), $action = 'install', $referer = 'admin.php?page=wc-admin&task=payments' ) {
+		define( 'REST_REQUEST', true );
+
+		Atomic_Persistent_Data::set(
+			'WPCOM_PURCHASES',
+			wp_json_encode(
+				array(
+					array(
+						'product_slug'    => 'ecommerce-trial-bundle-monthly',
+						'product_id'      => 1052,
+						'product_type'    => 'bundle',
+						'subscribed_date' => '2021-10-12T19:12:28+00:00',
+						'expiry_date'     => '2022-10-12T00:00:00+00:00',
+					),
+				),
+				JSON_UNESCAPED_SLASHES
+			)
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		// Stands in for the WooCommerce endpoint, which checks the same capability.
+		$route = '/wc-admin/plugins/' . $action;
+		rest_get_server();
+		register_rest_route(
+			'wc-admin',
+			'/plugins/' . $action,
+			array(
+				'methods'             => WP_REST_Server::EDITABLE,
+				'callback'            => '__return_empty_array',
+				'permission_callback' => static fn () => current_user_can( 'install_plugins' ),
+			),
+			true
+		);
+
+		$_SERVER['REQUEST_METHOD']               = 'POST';
+		$_SERVER['HTTP_REFERER']                 = admin_url( $referer );
+		$GLOBALS['wp']->query_vars['rest_route'] = $route;
+
+		$request = new WP_REST_Request( 'POST', $route );
+		$request->set_header( 'Content-Type', 'application/json' );
+		$request->set_body( wp_json_encode( $body, JSON_UNESCAPED_SLASHES ) );
+		$request->set_query_params( $query );
+
+		$this->assertSame( $expected_status, rest_do_request( $request )->get_status() );
+	}
+
+	/**
+	 * Data provider for test_woocommerce_onboarding_plugin_requests_on_trial.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_woocommerce_onboarding_plugin_requests() {
+		return array(
+			'onboarding plugin'                   => array( 200, array( 'plugins' => 'woocommerce-payments' ) ),
+			'several onboarding plugins'          => array( 200, array( 'plugins' => 'jetpack,woocommerce-services' ) ),
+			'activating an onboarding plugin'     => array( 200, array( 'plugins' => 'woocommerce-payments' ), array(), 'activate' ),
+			'list in the query string'            => array( 200, array(), array( 'plugins' => 'woocommerce-payments' ) ),
+			'other plugin'                        => array( 403, array( 'plugins' => 'hello-dolly' ) ),
+			'activating another plugin'           => array( 403, array( 'plugins' => 'hello-dolly' ), array(), 'activate' ),
+			'other plugin after onboarding one'   => array( 403, array( 'plugins' => 'woocommerce-payments,hello-dolly' ) ),
+			'body overrides the query string'     => array( 403, array( 'plugins' => 'hello-dolly' ), array( 'plugins' => 'woocommerce-payments' ) ),
+			'plugin file instead of a slug'       => array( 403, array( 'plugins' => 'woocommerce-payments/other.php' ) ),
+			'array of plugins'                    => array( 403, array( 'plugins' => array( 'woocommerce-payments' ) ) ),
+			'no plugins'                          => array( 403, array() ),
+			'onboarding plugin from another page' => array( 403, array( 'plugins' => 'woocommerce-payments' ), array(), 'install', 'plugins.php' ),
+		);
 	}
 }

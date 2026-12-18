@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.9.2] - 2026-12-17
+### Fixed
+- Full Sync and checksums: Select users by role instead of user level, and include users hidden from user queries. [#56212]
+
+## [5.9.1] - 2026-12-17
+### Security
+- Limit object lookups to the meta Sync sends for the current site's own content and, on multisite networks, to the current site's users.
+
+### Fixed
+- Keep VaultPress settings out of Sync data.
+
+## [5.9.0] - 2026-12-16
+### Added
+- Sync: Add the subheadline and newspack_post_subtitle post meta keys to the allowlist. [#56133]
+- Sync: Add the woocommerce_store_id option to the WooCommerce options allowlist. [#56221]
+- Sync the wpcom_subscription_emails_only_track_if_allowed option. [#56132]
+
+### Changed
+- Sync: Add more taxonomies to the default taxonomies blacklist. [#56256]
+
+### Fixed
+- Sync the site's configured language as its locale, not the language a multilingual plugin picks for the current request, and compare user locales against it. [#56121]
+
 ## [5.8.0] - 2026-12-10
 ### Fixed
 - WooCommerce Analytics: Sync order dates with the site's UTC offset on that date, not today's, so dates across a daylight saving change keep their local time. [#55902]
@@ -1936,6 +1959,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Packages: Move sync to a classmapped package
 
+[5.9.2]: https://github.com/Automattic/jetpack-sync/compare/v5.9.1...v5.9.2
+[5.9.1]: https://github.com/Automattic/jetpack-sync/compare/v5.9.0...v5.9.1
+[5.9.0]: https://github.com/Automattic/jetpack-sync/compare/v5.8.0...v5.9.0
 [5.8.0]: https://github.com/Automattic/jetpack-sync/compare/v5.7.4...v5.8.0
 [5.7.4]: https://github.com/Automattic/jetpack-sync/compare/v5.7.3...v5.7.4
 [5.7.3]: https://github.com/Automattic/jetpack-sync/compare/v5.7.2...v5.7.3
