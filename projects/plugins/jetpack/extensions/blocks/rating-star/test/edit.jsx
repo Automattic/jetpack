@@ -36,4 +36,13 @@ describe( 'Rating', () => {
 		expect( setRatingMock.mock.calls[ 0 ][ 0 ] ).toBe( defaultProps.id );
 		expect( setRatingMock.mock.calls[ 1 ][ 0 ] ).toBe( defaultProps.id );
 	} );
+
+	test( 'sets the rating when Space is pressed', async () => {
+		const user = userEvent.setup();
+		render( <Rating { ...defaultProps } /> );
+		await user.tab();
+		await user.keyboard( ' ' );
+		expect( setRatingMock ).toHaveBeenCalledTimes( 1 );
+		expect( setRatingMock ).toHaveBeenCalledWith( defaultProps.id );
+	} );
 } );
