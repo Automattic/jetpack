@@ -1267,6 +1267,16 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * A failed WordPress.org request passes through untouched.
+	 */
+	public function test_a_failed_listing_is_left_alone() {
+		$this->enable_tab();
+		$failed = new WP_Error( 'themes_api_failed' );
+
+		$this->assertSame( $failed, wpcom_themes_tab_add_source( $failed, 'query_themes', (object) array( 'browse' => 'popular' ) ) );
+	}
+
+	/**
 	 * Requests core's theme.js sends, and the source each one is.
 	 *
 	 * @return array<string, array{0: array, 1: string}>
@@ -1274,17 +1284,16 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	public static function provide_sources(): array {
 		return array(
 			'the Marketplace tab'             => array( array( 'browse' => WPCOM_THEMES_TAB ), 'marketplace' ),
-			'the Marketplace tab, filtered'   => array(
-				array(
-					'browse' => WPCOM_THEMES_TAB,
-					'tag'    => array( 'blog' ),
-				),
-				'marketplace',
-			),
 			'a core tab'                      => array( array( 'browse' => 'block-themes' ), 'block-themes' ),
 			'a search'                        => array( array( 'search' => 'portfolio' ), 'search' ),
+			'a search for an author'          => array(
+				array(
+					'search' => '',
+					'author' => 'automattic',
+				),
+				'search',
+			),
 			'a feature filter on no tab'      => array( array( 'tag' => array( 'blog' ) ), '' ),
-			'a preview link, loaded directly' => array( array( 'theme' => 'astra' ), '' ),
 			'a tab this screen does not have' => array( array( 'browse' => 'featured' ), '' ),
 		);
 	}

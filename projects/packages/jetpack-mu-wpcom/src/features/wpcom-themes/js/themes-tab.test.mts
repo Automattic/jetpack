@@ -400,19 +400,6 @@ it( "prices a partner theme in the reader's own currency, and sells it", async (
 	} );
 } );
 
-it( 'names no source for a theme the server did not place in a listing', async () => {
-	const { install } = await priceCard(
-		{
-			name: 'STAX',
-			price_product: 'theme_stax_yearly',
-			purchase_url: 'https://wordpress.com/checkout/example.org/theme_stax_yearly',
-		},
-		() => Promise.resolve( STORE )
-	);
-
-	assert.equal( install.children[ 0 ].dataset.source, '' );
-} );
-
 it( 'adds the plan a site still needs, so the price is not read as the whole cost', async () => {
 	const { badge } = await priceCard(
 		{

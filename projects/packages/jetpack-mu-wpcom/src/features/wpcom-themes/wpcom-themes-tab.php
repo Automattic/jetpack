@@ -641,7 +641,14 @@ function wpcom_themes_tab_source( $args ) {
 		return $browse;
 	}
 
-	return isset( $args->search ) && is_string( $args->search ) && '' !== $args->search ? 'search' : '';
+	// Core's search box sends `author:` terms as `author`, with an empty `search`.
+	foreach ( array( 'search', 'author' ) as $typed ) {
+		if ( isset( $args->$typed ) && is_string( $args->$typed ) && '' !== $args->$typed ) {
+			return 'search';
+		}
+	}
+
+	return '';
 }
 
 /**

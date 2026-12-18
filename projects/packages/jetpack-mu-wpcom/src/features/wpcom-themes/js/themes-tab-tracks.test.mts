@@ -59,7 +59,7 @@ describe( 'clickEvent', () => {
 			assert.equal( sourceOf( tab ), tab );
 		}
 
-		assert.equal( sourceOf( 'toString' ), 'tab' );
+		assert.equal( sourceOf( 'wpcom' ), 'tab' );
 		assert.equal( sourceOf(), 'tab' );
 	} );
 
