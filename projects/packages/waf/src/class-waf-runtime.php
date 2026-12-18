@@ -308,10 +308,10 @@ class Waf_Runtime {
 	/**
 	 * Block.
 	 *
-	 * @param string $action Action.
-	 * @param string $rule_id Rule id.
-	 * @param string $reason Block reason.
-	 * @param int    $status_code Http status code.
+	 * @param string     $action Action.
+	 * @param int|string $rule_id Rule id.
+	 * @param string     $reason Block reason.
+	 * @param int        $status_code Http status code.
 	 */
 	public function block( $action, $rule_id, $reason, $status_code = 403 ) {
 		// The recovery flow needs transients, `wp_salt()` and `$pagenow`, so it cannot run in
@@ -330,6 +330,9 @@ class Waf_Runtime {
 			}
 		}
 
+		if ( ! is_int( $rule_id ) ) {
+			$rule_id = $this->sanitize_output( (string) $rule_id );
+		}
 		if ( ! $reason ) {
 			$reason = "rule $rule_id";
 		} else {
@@ -696,8 +699,8 @@ class Waf_Runtime {
 					continue 2;
 
 				default:
-					var_dump( 'Unknown target', $k, $v );
-					exit( 0 );
+					// An unknown target has no values to match.
+					continue 2;
 			}
 			$return[] = array(
 				'name'   => $k,

@@ -182,7 +182,7 @@ class Logo {
 	/**
 	 * Whether WordPress draws its admin menu icons in the line style that 7.2 introduced.
 	 *
-	 * @since $$next-version$$
+	 * @since 4.0.3
 	 *
 	 * @return bool
 	 */
@@ -196,7 +196,7 @@ class Logo {
 	/**
 	 * Return a base64 encoded SVG of the Jetpack mark on core's 24px icon grid, drawn about 13px wide in the menu.
 	 *
-	 * @since $$next-version$$
+	 * @since 4.0.3
 	 *
 	 * @param string $color The color of the logo.
 	 *
@@ -213,7 +213,7 @@ class Logo {
 	 *
 	 * Core shrinks the box of data URI menu icons to 30px there, while its other icons stay centered in 34px.
 	 *
-	 * @since $$next-version$$
+	 * @since 4.0.3
 	 *
 	 * @return void
 	 */

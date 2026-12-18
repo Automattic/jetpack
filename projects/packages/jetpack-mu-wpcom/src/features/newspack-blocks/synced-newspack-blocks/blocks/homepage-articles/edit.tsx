@@ -1,4 +1,4 @@
-/* eslint-disable jsx-a11y/anchor-is-valid, @typescript-eslint/no-explicit-any */
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
  * Internal dependencies
@@ -6,6 +6,7 @@
 import QueryControls from '../../components/query-controls';
 import { postsBlockSelector, postsBlockDispatch, isBlogPrivate, shouldReflow } from './utils';
 import { getBylineHTML, formatSponsorLogos, formatSponsorByline, getPostStatusLabel } from '../../shared/js/utils';
+import { preventPreviewNavigation } from '../../shared/js/inert-preview';
 import { PostTypesPanel, PostStatusesPanel } from '../../components/editor-panels';
 
 /**
@@ -16,7 +17,7 @@ import classNames from 'classnames';
 /**
  * Newspack dependencies
  */
-import { aspectLandscape, aspectPortrait, aspectSquare } from 'newspack-icons';
+import { aspectPortrait, aspectSquare } from 'newspack-icons';
 
 /**
  * WordPress dependencies
@@ -40,7 +41,18 @@ import {
 import { withDispatch, withSelect } from '@wordpress/data';
 import { compose } from '@wordpress/compose';
 import { decodeEntities } from '@wordpress/html-entities';
-import { fullscreen, grid, image, list, postFeaturedImage, pullLeft, pullRight, sidesAll, textColor as typeScaleIcon } from '@wordpress/icons';
+import {
+	aspectRatio,
+	fullscreen,
+	grid,
+	image,
+	list,
+	postFeaturedImage,
+	pullLeft,
+	pullRight,
+	sidesAll,
+	textColor as typeScaleIcon,
+} from '@wordpress/icons';
 
 let IS_SUBTITLE_SUPPORTED_IN_THEME: boolean;
 if ( typeof window === 'object' && window.newspack_blocks_data && window.newspack_blocks_data.post_subtitle ) {
@@ -84,17 +96,24 @@ class Edit extends Component< HomepageArticlesProps > {
 		);
 
 		const postTitle = this.titleForPost( post );
+		// post_link is empty when the post has no public URL, and the front end
+		// renders the title and thumbnail unlinked in that case
+		// (templates/article.php). Mirror it here rather than emitting an anchor
+		// with no destination.
+		const featuredImage = post.newspack_featured_image_src ? (
+			<Fragment>
+				{ imageShape === 'landscape' && <img src={ post.newspack_featured_image_src.landscape } alt="" /> }
+				{ imageShape === 'portrait' && <img src={ post.newspack_featured_image_src.portrait } alt="" /> }
+				{ imageShape === 'square' && <img src={ post.newspack_featured_image_src.square } alt="" /> }
+				{ imageShape === 'uncropped' && <img src={ post.newspack_featured_image_src.uncropped } alt="" /> }
+			</Fragment>
+		) : null;
 		return (
 			<article className={ postClasses } key={ post.id } style={ styles }>
 				{ getPostStatusLabel( post ) }
 				{ showImage && post.newspack_featured_image_src && (
 					<figure className="post-thumbnail" key="thumbnail">
-						<a href="#">
-							{ imageShape === 'landscape' && <img src={ post.newspack_featured_image_src.landscape } alt="" /> }
-							{ imageShape === 'portrait' && <img src={ post.newspack_featured_image_src.portrait } alt="" /> }
-							{ imageShape === 'square' && <img src={ post.newspack_featured_image_src.square } alt="" /> }
-							{ imageShape === 'uncropped' && <img src={ post.newspack_featured_image_src.uncropped } alt="" /> }
-						</a>
+						{ post.post_link ? <a href={ post.post_link }>{ featuredImage }</a> : featuredImage }
 						{ ( showCaption || showCredit ) && (
 							<div
 								dangerouslySetInnerHTML={ {
@@ -115,14 +134,14 @@ class Edit extends Component< HomepageArticlesProps > {
 						</div>
 					) }{ ' ' }
 					{ showTagLabels && post.newspack_tag_labels && (
-						<div className="tag-labels">
+						<div className="newspack-tag-labels tag-labels">
 							{ post.newspack_tag_labels.map( ( newspack_tag_label, index ) => {
 								return newspack_tag_label.link ? (
-									<a key={ index } href="#" className="tag-label flag">
+									<a key={ index } href={ newspack_tag_label.link } className="newspack-tag-label tag-label flag">
 										{ newspack_tag_label.flag }
 									</a>
 								) : (
-									<span key={ index } className="tag-label flag">
+									<span key={ index } className="newspack-tag-label tag-label flag">
 										{ newspack_tag_label.flag }
 									</span>
 								);
@@ -131,11 +150,11 @@ class Edit extends Component< HomepageArticlesProps > {
 					) }
 					{ RichText.isEmpty( sectionHeader ) ? (
 						<h2 className="entry-title" key="title">
-							<a href="#">{ postTitle }</a>
+							{ post.post_link ? <a href={ post.post_link }>{ postTitle }</a> : postTitle }
 						</h2>
 					) : (
 						<h3 className="entry-title" key="title">
-							<a href="#">{ postTitle }</a>
+							{ post.post_link ? <a href={ post.post_link }>{ postTitle }</a> : postTitle }
 						</h3>
 					) }
 					{ IS_SUBTITLE_SUPPORTED_IN_THEME && showSubtitle && (
@@ -154,7 +173,7 @@ class Edit extends Component< HomepageArticlesProps > {
 						</RawHTML>
 					) }
 					{ showReadMore && post.post_link && (
-						<a href="#" key="readmore" className="more-link">
+						<a href={ post.post_link } key="readmore" className="more-link">
 							{ readMoreLabel }
 						</a>
 					) }
@@ -302,6 +321,7 @@ class Edit extends Component< HomepageArticlesProps > {
 						customTaxonomyExclusions={ customTaxonomyExclusions }
 						onCustomTaxonomyExclusionsChange={ handleAttributeChange( 'customTaxonomyExclusions' ) }
 						postType={ postType }
+						includedPostStatuses={ attributes.includedPostStatuses }
 						allowDedupeCurrentValue={ ! attributes.deduplicate }
 						onAllowDedupeChange={ ( value: boolean ) => setAttributes( { deduplicate: ! value } ) }
 					/>
@@ -649,7 +669,7 @@ class Edit extends Component< HomepageArticlesProps > {
 
 		const blockControlsImageShape = [
 			{
-				icon: aspectLandscape,
+				icon: aspectRatio,
 				title: __( 'Landscape image shape', 'jetpack-mu-wpcom' ),
 				isActive: imageShape === 'landscape',
 				onClick: () => setAttributes( { imageShape: 'landscape' } ),
@@ -694,6 +714,7 @@ class Edit extends Component< HomepageArticlesProps > {
 				<div
 					{ ...blockProps }
 					className={ classes }
+					onClickCapture={ preventPreviewNavigation }
 					style={ {
 						color: textColor.color,
 					} }

@@ -16,6 +16,7 @@ require_once __DIR__ . '/json-api-config.php';
 require_once __DIR__ . '/sal/class.json-api-links.php';
 require_once __DIR__ . '/sal/class.json-api-metadata.php';
 require_once __DIR__ . '/sal/class.json-api-date.php';
+require_once __DIR__ . '/_inc/lib/class-jetpack-upload-limits.php';
 
 /**
  * Endpoint.
@@ -2659,7 +2660,7 @@ abstract class WPCOM_JSON_API_Endpoint {
 			return false;
 		}
 
-		$tmp = download_url( $url );
+		$tmp = Jetpack_Upload_Limits::download_within_limits( $url );
 		if ( is_wp_error( $tmp ) ) {
 			return $tmp;
 		}

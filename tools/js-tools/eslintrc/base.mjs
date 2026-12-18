@@ -32,7 +32,7 @@ import eslintPluginYouDontNeedLodashUnderscore from 'eslint-plugin-you-dont-need
 import { glob } from 'glob';
 import globals from 'globals';
 import typescriptEslint from 'typescript-eslint';
-import loadIgnorePatterns from '../load-eslint-ignore.js';
+import loadIgnorePatterns from '../load-ignore-patterns.js';
 import { javascriptFiles, jsonFiles, typescriptFiles, jestFiles } from './files.mjs';
 import jestConfig from './jest.mjs';
 import makeReactConfig from './react.mjs';
@@ -165,8 +165,20 @@ export function makeBaseConfig( configurl, opts = {} ) {
 		path.join( rootdir, 'projects/js-packages/storybook/storybook/main.js' )
 	);
 
+	const ignorePatterns = loadIgnorePatterns( basedir, [ '.gitignore', '.eslintignore' ] );
+	if ( process.env.ESLINT_IGNORE_REQUIRED ) {
+		for ( const file of JSON.parse(
+			fs.readFileSync( path.join( rootdir, 'tools/eslint-excludelist.json' ) )
+		) ) {
+			const f = path.relative( basedir, path.resolve( rootdir, file ) );
+			if ( ! f.startsWith( '../' ) ) {
+				ignorePatterns.push( f );
+			}
+		}
+	}
+
 	return defineConfig(
-		globalIgnores( loadIgnorePatterns( basedir ) ),
+		globalIgnores( ignorePatterns ),
 
 		// Extended configs.
 		{
