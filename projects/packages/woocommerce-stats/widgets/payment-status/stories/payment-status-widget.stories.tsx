@@ -148,6 +148,14 @@ export const ErrorRetryable: Story = {
 	...forceWooReportState( ORDERS_REPORT_PATH, 'error-retryable' ),
 };
 
+export const NeedsConnection: Story = {
+	render: renderPaymentStatusWidget,
+	args: { withComparison: false },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	...forceWooReportState( ORDERS_REPORT_PATH, 'needs-connection' ),
+};
+
 export const WidgetDashboardWithWidget: DashboardStory = {
 	tags: [ 'widget-dashboard' ],
 	render: args => <PaymentStatusDashboardStory { ...args } />,

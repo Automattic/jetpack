@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Payment status: Read paid and unpaid sales from the site's report source, the store's own database included, and show a report the source refuses as unavailable instead of an error.

@@ -940,6 +940,15 @@ describe( 'withMockedSite', () => {
 			],
 			[ 'a site set to local', { siteDataSource: 'local' }, AUTO_VISITORS, null, 'source' ],
 			[
+				'a filter the store applies',
+				{ siteDataSource: 'local' },
+				addQueryArgs( `${ AUTO_ORDERS }&report_fields=paid_net_sales,unpaid_net_sales`, {
+					filters: PAYMENT_STATUS_FILTERS,
+				} ),
+				'local',
+				null,
+			],
+			[
 				'a request without a provider',
 				{ siteDataSource: 'local' },
 				ordersPath( COMPARISON_WINDOW ) + LOCAL_FIELDS,

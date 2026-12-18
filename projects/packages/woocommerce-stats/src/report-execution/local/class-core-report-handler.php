@@ -16,7 +16,7 @@ use WP_REST_Response;
 /**
  * Runs a core stats route in-process as the current user, so core's own capability check applies,
  * and maps its totals and intervals into `summary` and `data` rows. A subclass names the route,
- * the controller, the field map and any params a field needs.
+ * the controller, the field map, any params or route a field needs, and the filters each route applies.
  *
  * @internal
  *
@@ -77,12 +77,26 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	protected $field_params = array();
 
 	/**
+	 * Contract field => core route of its own, when `$core_route` cannot produce it.
+	 *
+	 * @var array<string, string>
+	 */
+	protected $field_routes = array();
+
+	/**
+	 * Core route => report filter key => the core param that applies it there. Any other filter is refused.
+	 *
+	 * @var array<string, array<string, string>>
+	 */
+	protected $route_filters = array();
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function get_capability() {
 		return array(
 			'fields' => array_keys( $this->fields ),
-			'params' => array( 'from', 'to', 'interval', 'date_type' ),
+			'params' => $this->route_filters ? array( 'from', 'to', 'interval', 'date_type', 'filters' ) : array( 'from', 'to', 'interval', 'date_type' ),
 		);
 	}
 
@@ -95,6 +109,11 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 		$query = self::to_core_query( $request );
 		if ( is_wp_error( $query ) ) {
 			return $query;
+		}
+
+		$runs = $this->get_runs( $request );
+		if ( $runs instanceof WP_Error ) {
+			return $runs;
 		}
 
 		$count = self::count_intervals( $query['after'], $query['before'], $query['interval'] );
@@ -131,6 +150,11 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 			return $query;
 		}
 
+		$runs = $this->get_runs( $request );
+		if ( $runs instanceof WP_Error ) {
+			return $runs;
+		}
+
 		$bounds = $query;
 		$query  = array(
 			'after'  => $bounds['after']->format( 'c' ),
@@ -146,8 +170,8 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 
 		$summary = array();
 		$rows    = array();
-		foreach ( $this->get_runs( $request->get_requested_fields() ) as $run ) {
-			$report = $this->fetch_report( $run['params'] + $query );
+		foreach ( $runs as $run ) {
+			$report = $this->fetch_report( $run['route'], $run['params'] + $query );
 			if ( is_wp_error( $report ) ) {
 				return $report;
 			}
@@ -178,18 +202,27 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	}
 
 	/**
-	 * The runs of the core route that the requested fields need, each with every field it can produce.
+	 * The runs of core routes that the requested fields need, each with every field it can produce
+	 * and the request's filters applied.
 	 *
-	 * @param string[] $requested Contract fields asked for.
-	 * @return array<string, array{params: array<string, mixed>, fields: array<string, string|string[]>}>
+	 * @param Report_Request $request The request.
+	 * @return array<string, array{route: string, params: array<string, mixed>, fields: array<string, string|string[]>}>|WP_Error A 422 for a filter a run cannot apply.
 	 */
-	private function get_runs( array $requested ) {
-		$runs = array();
+	private function get_runs( Report_Request $request ) {
+		$filters = self::to_filter_values( $request->params['filters'] ?? array() );
+		if ( null === $filters ) {
+			return self::unsupported_filters();
+		}
+
+		$requested = $request->get_requested_fields();
+		$runs      = array();
 		foreach ( $this->fields as $field => $source ) {
+			$route  = $this->field_routes[ $field ] ?? $this->core_route;
 			$params = $this->field_params[ $field ] ?? array();
-			$key    = (string) wp_json_encode( $params, JSON_UNESCAPED_SLASHES );
+			$key    = $route . (string) wp_json_encode( $params, JSON_UNESCAPED_SLASHES );
 
 			$runs[ $key ] ??= array(
+				'route'  => $route,
 				'params' => $params,
 				'fields' => array(),
 			);
@@ -197,26 +230,136 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 			$runs[ $key ]['fields'][ $field ] = $source;
 		}
 
-		return array_filter(
+		$runs = array_filter(
 			$runs,
 			static function ( $run ) use ( $requested ) {
 				return (bool) array_intersect( $requested, array_keys( $run['fields'] ) );
 			}
 		);
+
+		foreach ( $runs as $key => $run ) {
+			$params = $this->narrow_run_params( $run['route'], $run['params'], $filters );
+			if ( null === $params ) {
+				return self::unsupported_filters();
+			}
+			$runs[ $key ]['params'] = $params;
+		}
+
+		return $runs;
 	}
 
 	/**
-	 * Run the core route page by page.
+	 * A run's core params with the request's filters applied: values a field already limits are narrowed to both.
 	 *
-	 * @param array $query Query params, without the page.
+	 * @param string                  $route   Core route of the run.
+	 * @param array<string, mixed>    $params  The run's own core params.
+	 * @param array<string, string[]> $filters Filter values by key, from `to_filter_values()`.
+	 * @return array<string, mixed>|null Null when the route cannot apply a filter, or a status list ends up empty.
+	 */
+	private function narrow_run_params( $route, array $params, array $filters ) {
+		foreach ( $filters as $key => $values ) {
+			$name = $this->route_filters[ $route ][ $key ] ?? null;
+			if ( null === $name ) {
+				return null;
+			}
+
+			$params[ $name ] = isset( $params[ $name ] ) ? array_values( array_intersect( (array) $params[ $name ], $values ) ) : $values;
+		}
+
+		// A field's own statuses replace core's default exclusion, so leave out what the store excludes unless a filter names statuses.
+		if ( isset( $params['status_is'] ) && ! isset( $filters['status'] ) ) {
+			$params['status_is'] = array_values( array_diff( (array) $params['status_is'], self::get_excluded_statuses() ) );
+		}
+
+		return isset( $params['status_is'] ) && ! $params['status_is'] ? null : $params;
+	}
+
+	/**
+	 * The request's filters as values by key, in core's terms: a status without its `wc-` prefix.
+	 * Only `status` filters with `IN` or `=` are read, as WordPress.com applies them; filters on the same key narrow each other.
+	 *
+	 * @param mixed $filters The `filters` param.
+	 * @return array<string, string[]>|null Null for a filter this handler cannot read.
+	 */
+	private static function to_filter_values( $filters ) {
+		if ( ! is_array( $filters ) ) {
+			return null;
+		}
+
+		$values = array();
+		foreach ( $filters as $filter ) {
+			if ( ! is_array( $filter ) || 'status' !== ( $filter['key'] ?? null ) ) {
+				return null;
+			}
+
+			$compare = $filter['compare'] ?? '=';
+			$value   = $filter['value'] ?? null;
+			if ( 'IN' === $compare && is_array( $value ) ) {
+				$statuses = $value;
+			} elseif ( '=' === $compare && is_string( $value ) ) {
+				$statuses = array( $value );
+			} else {
+				return null;
+			}
+
+			foreach ( $statuses as $index => $status ) {
+				if ( ! is_string( $status ) || ! preg_match( '/^wc-([a-z0-9_-]+)$/D', $status, $match ) ) {
+					return null;
+				}
+				$statuses[ $index ] = $match[1];
+			}
+			if ( ! $statuses ) {
+				return null;
+			}
+
+			$values['status'] = isset( $values['status'] ) ? array_values( array_intersect( $values['status'], $statuses ) ) : array_values( $statuses );
+		}
+
+		return $values;
+	}
+
+	/**
+	 * The statuses the store leaves out of its reports, read as WordPress.com reads them.
+	 *
+	 * @return string[]
+	 */
+	private static function get_excluded_statuses() {
+		$default  = array( 'pending', 'failed', 'cancelled' );
+		$excluded = get_option( 'woocommerce_excluded_report_order_statuses', $default );
+
+		return is_array( $excluded ) ? $excluded : $default;
+	}
+
+	/**
+	 * The refusal of filters this handler cannot apply.
+	 *
+	 * @return WP_Error
+	 */
+	private static function unsupported_filters() {
+		return new WP_Error(
+			'unsupported_parameter',
+			/* translators: %s: query param name. */
+			sprintf( __( 'This provider cannot apply: %s.', 'jetpack-woocommerce-stats-pkg' ), 'filters' ),
+			array(
+				'status'  => 422,
+				'refusal' => Report_Refusal::SOURCE,
+			)
+		);
+	}
+
+	/**
+	 * Run a core route page by page.
+	 *
+	 * @param string $route Core REST route.
+	 * @param array  $query Query params, without the page.
 	 * @return array{totals: array, intervals: array[]}|WP_Error
 	 */
-	private function fetch_report( array $query ) {
+	private function fetch_report( $route, array $query ) {
 		$totals    = null;
 		$intervals = array();
 		$page      = 1;
 		do {
-			$response = $this->core_request( $query + array( 'page' => $page ) );
+			$response = $this->core_request( $route, $query + array( 'page' => $page ) );
 			if ( is_wp_error( $response ) ) {
 				return $response;
 			}
@@ -412,13 +555,14 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	}
 
 	/**
-	 * Run the core route in-process as the current user.
+	 * Run a core route in-process as the current user.
 	 *
-	 * @param array $query Query params.
+	 * @param string $route Core REST route.
+	 * @param array  $query Query params.
 	 * @return WP_REST_Response|WP_Error Core's response, or its error with core's status.
 	 */
-	private function core_request( array $query ) {
-		$request = new WP_REST_Request( 'GET', $this->core_route );
+	private function core_request( $route, array $query ) {
+		$request = new WP_REST_Request( 'GET', $route );
 		$request->set_query_params( $query );
 
 		// Core's orders/stats route drops `date_type`, though its data store applies it; the revenue route passes it on.
