@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 11.1.0 - 2026-12-18
+### Changed
+- Admin menu: Draw a smaller Jetpack menu icon on WordPress 7.2 and later, so it sits better beside the new line icons, and center it vertically in the folded and mobile menus. [#55594]
+- Compare free and paid features and show Jetpack Pro when available. [#56157]
+- Connection: Let any connected administrator transfer connection ownership, not only the current owner. [#55900]
+
+### Fixed
+- Connection: Improve the security of requests to WordPress.com. [#56328]
+- My Jetpack: Keep the "Popular upgrade" label white when other styles change paragraph colors. [#56154]
+- My Jetpack: Show an error with a Reload button when the Overview can't load the site's features. [#56182]
+- My Jetpack: Show consistent discount percentages and billing periods when comparing upgrade offers. [#56253]
+- Show a warning in the dashboard on private WordPress.com sites. [#56024]
+
 ## 11.0.0 - 2026-12-10
 ### Changed
 - General: Update minimum WordPress version to 7.1, tested up to 7.2. [#55960]
