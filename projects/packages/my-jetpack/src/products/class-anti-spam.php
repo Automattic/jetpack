@@ -140,19 +140,21 @@ class Anti_Spam extends Product {
 	}
 
 	/**
-	 * Whether the site pays for Anti-spam.
+	 * Whether a site feature shows the site pays for Anti-spam.
 	 *
 	 * WordPress.com grants `antispam` only from Business up, though every plan gets the full Akismet service.
 	 * Off WordPress.com a free Akismet key grants `akismet` too, so there it proves nothing.
 	 *
+	 * @since $$next-version$$
+	 *
 	 * @return boolean
 	 */
-	public static function has_paid_plan_for_product() {
+	public static function has_paid_plan_from_site_feature() {
 		if ( ( new Host() )->is_wpcom_platform() && static::does_site_have_feature( 'akismet' ) ) {
 			return true;
 		}
 
-		return parent::has_paid_plan_for_product();
+		return parent::has_paid_plan_from_site_feature();
 	}
 
 	/**

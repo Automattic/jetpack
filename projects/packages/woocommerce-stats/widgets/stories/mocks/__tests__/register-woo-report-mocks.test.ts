@@ -2,6 +2,7 @@
  * External dependencies
  */
 import apiFetch from '@wordpress/api-fetch';
+import { addQueryArgs } from '@wordpress/url';
 /**
  * Internal dependencies
  */
@@ -874,13 +875,120 @@ describe( 'withMockedSite', () => {
 		'refuses %s as the proxy does on a site without a connection',
 		async ( _name, path, refusal ) => {
 			restore = withMockedSite( {
-				globals: { siteConnection: 'disconnected' },
+				globals: { siteConnection: 'disconnected', siteDataSource: 'wpcom' },
 				viewMode: 'story',
 			} );
 
 			await expect( request( path ) ).rejects.toEqual( refusal );
 		}
 	);
+
+	describe( 'the data source', () => {
+		const channel = { emit: jest.fn() };
+		const scope = globalThis as { __STORYBOOK_ADDONS_CHANNEL__?: typeof channel };
+		const LOCAL_FIELDS = '&report_fields=orders_no,total_sales';
+		const AUTO_ORDERS = `${ ordersPath( COMPARISON_WINDOW ) }&provider=auto`;
+		const AUTO_VISITORS = `${ visitorsPath( COMPARISON_WINDOW ) }&provider=auto`;
+
+		beforeEach( () => {
+			scope.__STORYBOOK_ADDONS_CHANNEL__ = channel;
+		} );
+
+		afterEach( () => {
+			delete scope.__STORYBOOK_ADDONS_CHANNEL__;
+		} );
+
+		it.each( [
+			[ 'a paid, connected site', {}, AUTO_ORDERS + LOCAL_FIELDS, 'wpcom', null ],
+			[ 'a free site', { sitePlan: 'free' }, AUTO_ORDERS + LOCAL_FIELDS, 'local', null ],
+			[ 'a free site', { sitePlan: 'free' }, AUTO_VISITORS, 'wpcom', 'plan' ],
+			[
+				'a disconnected site',
+				{ siteConnection: 'disconnected' },
+				AUTO_ORDERS + LOCAL_FIELDS,
+				'local',
+				null,
+			],
+			[
+				'a disconnected site',
+				{ siteConnection: 'disconnected' },
+				AUTO_VISITORS,
+				'wpcom',
+				'connection',
+			],
+			[
+				'a field the store lacks',
+				{ sitePlan: 'free' },
+				`${ AUTO_ORDERS }${ LOCAL_FIELDS },total_items_refunded`,
+				'wpcom',
+				null,
+			],
+			[ 'a whole report', { sitePlan: 'free' }, AUTO_ORDERS, 'wpcom', null ],
+			[
+				'a param the store lacks',
+				{ sitePlan: 'free' },
+				`${ AUTO_ORDERS }${ LOCAL_FIELDS }&status=completed`,
+				'wpcom',
+				null,
+			],
+			[
+				'a site set to local',
+				{ siteDataSource: 'local' },
+				AUTO_ORDERS + LOCAL_FIELDS,
+				'local',
+				null,
+			],
+			[ 'a site set to local', { siteDataSource: 'local' }, AUTO_VISITORS, null, 'source' ],
+			[
+				'a request without a provider',
+				{ siteDataSource: 'local' },
+				ordersPath( COMPARISON_WINDOW ) + LOCAL_FIELDS,
+				'wpcom',
+				null,
+			],
+		] )( 'of %s with %j: %s', async ( _name, globals, path, provider, refusal ) => {
+			restore = withMockedSite( { id: path, globals, viewMode: 'story' } );
+
+			await request( path ).catch( () => {} );
+
+			expect( channel.emit ).toHaveBeenLastCalledWith( expect.any( String ), [
+				expect.objectContaining( { provider, refusal } ),
+			] );
+		} );
+
+		it( 'lists two requests for one report and period apart', async () => {
+			const local = AUTO_ORDERS + LOCAL_FIELDS;
+			const remote = `${ AUTO_ORDERS }&report_fields=total_items_refunded`;
+			restore = withMockedSite( {
+				id: 'two-requests',
+				globals: { sitePlan: 'free' },
+				viewMode: 'story',
+			} );
+
+			await request( local );
+			await request( remote );
+
+			expect( channel.emit ).toHaveBeenLastCalledWith( expect.any( String ), [
+				expect.objectContaining( { fields: 'orders_no, total_sales', provider: 'local' } ),
+				expect.objectContaining( { fields: 'total_items_refunded', provider: 'wpcom' } ),
+			] );
+		} );
+
+		it( 'lists the filter that tells two requests for one report and period apart', async () => {
+			const interval = `interval=${ STORY_PARAMS.interval }`;
+			restore = withMockedSite( { id: 'two-filters', globals: {}, viewMode: 'story' } );
+
+			await request( addQueryArgs( AUTO_ORDERS, { filters: [ FULFILLED_ORDERS_FILTER ] } ) );
+			await request( addQueryArgs( AUTO_ORDERS, { filters: [ UNFULFILLED_ORDERS_FILTER ] } ) );
+
+			expect( channel.emit ).toHaveBeenLastCalledWith( expect.any( String ), [
+				expect.objectContaining( { params: [ interval, 'fulfillment_status = fulfilled' ] } ),
+				expect.objectContaining( {
+					params: [ interval, 'fulfillment_status IN unfulfilled, no_fulfillments' ],
+				} ),
+			] );
+		} );
+	} );
 } );
 
 describe( 'withRealToday', () => {

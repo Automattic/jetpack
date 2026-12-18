@@ -85,6 +85,33 @@ class Copy_Post_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test that copying a post preserves Jetpack SEO metadata (title, description, noindex, schema type).
+	 */
+	public function test_copy_post_copies_seo_meta() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+
+		$source_post_id = self::factory()->post->create(
+			array(
+				'post_title'   => 'Original Post',
+				'post_content' => '<p>Body</p>',
+				'post_status'  => 'publish',
+			)
+		);
+		update_post_meta( $source_post_id, 'jetpack_seo_html_title', 'Sample SEO title' );
+		update_post_meta( $source_post_id, 'advanced_seo_description', 'Sample SEO description' );
+		update_post_meta( $source_post_id, 'jetpack_seo_noindex', '1' );
+		update_post_meta( $source_post_id, 'jetpack_seo_schema_type', 'article' );
+
+		$draft_id = ( new Jetpack_Copy_Post() )->copy_to_draft( get_post( $source_post_id ) );
+
+		$this->assertIsInt( $draft_id );
+		$this->assertSame( 'Sample SEO title', get_post_meta( $draft_id, 'jetpack_seo_html_title', true ) );
+		$this->assertSame( 'Sample SEO description', get_post_meta( $draft_id, 'advanced_seo_description', true ) );
+		$this->assertSame( '1', get_post_meta( $draft_id, 'jetpack_seo_noindex', true ) );
+		$this->assertSame( 'article', get_post_meta( $draft_id, 'jetpack_seo_schema_type', true ) );
+	}
+
+	/**
 	 * Test that copy_to_draft returns an error, and leaves no post behind, when the content can't be copied.
 	 */
 	public function test_copy_to_draft_fails_when_the_content_copy_fails() {

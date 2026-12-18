@@ -50,14 +50,41 @@ class WPCOM_Feature_Definitions {
 					__( 'Filter events by activity type and date range', 'jetpack-mu-wpcom' ),
 				),
 			),
+			// Personal and Premium back up daily, and restores, downloads and moves need `backups-self-serve`, which starts at Pro.
+			'backup'        => array(
+				'description'               => __( 'Automatic backups of your site, stored off-site.', 'jetpack-mu-wpcom' ),
+				'long_description'          => __( 'Back up your site automatically and keep the copies off-site, safe if anything goes wrong. Higher plans also let you restore your site or download a copy of your backup.', 'jetpack-mu-wpcom' ),
+				'included_long_description' => __( 'Your site is backed up automatically and stored off-site.', 'jetpack-mu-wpcom' ),
+				'included_highlights'       => array(
+					__( 'Automatic backups of your site', 'jetpack-mu-wpcom' ),
+				),
+				'paid_highlights'           => array(
+					__( 'Automatic backups of your site, stored off-site', 'jetpack-mu-wpcom' ),
+				),
+			),
+			// Every paid plan includes AI, but only Business and up include priority support.
+			'jetpack-ai'    => array(
+				'included_highlights' => array(
+					__( 'Generate, rewrite and translate in the editor', 'jetpack-mu-wpcom' ),
+					__( 'Generate a logo for your site', 'jetpack-mu-wpcom' ),
+				),
+			),
 			// WordPress.com plans sell the multi-step forms, conditional logic and integrations that self-hosted Jetpack gives away.
 			'jetpack-forms' => array(
-				'description'      => __( 'Build contact forms and get every response by email and in your dashboard.', 'jetpack-mu-wpcom' ),
-				'long_description' => __( 'Get every response by email and in your dashboard, with no limit on responses. Upgrade your plan to add file uploads, multi-step forms, conditional logic and integrations.', 'jetpack-mu-wpcom' ),
-				'free_highlights'  => array(
+				'description'               => __( 'Build contact forms and get every response by email and in your dashboard.', 'jetpack-mu-wpcom' ),
+				'long_description'          => __( 'Get every response by email and in your dashboard, with no limit on responses. Upgrade your plan to add file uploads, multi-step forms, conditional logic and integrations.', 'jetpack-mu-wpcom' ),
+				// File uploads also make Forms paid on Pro and older Personal and Premium sites, which lack conditional logic and webhooks.
+				'included_long_description' => __( 'Get every response by email and in your dashboard, with no limit on responses. Your plan includes file uploads, multi-step forms and integrations.', 'jetpack-mu-wpcom' ),
+				'included_highlights'       => array(
+					__( 'Unlimited responses, by email and in your dashboard', 'jetpack-mu-wpcom' ),
+					__( 'Secure file uploads that keep harmful files off your server', 'jetpack-mu-wpcom' ),
+					__( 'Multi-step forms with a progress bar', 'jetpack-mu-wpcom' ),
+					__( 'Send responses to Google Sheets, Salesforce and other apps', 'jetpack-mu-wpcom' ),
+				),
+				'free_highlights'           => array(
 					__( 'Unlimited responses, by email and in your dashboard', 'jetpack-mu-wpcom' ),
 				),
-				'paid_highlights'  => array(
+				'paid_highlights'           => array(
 					__( 'Secure file uploads that keep harmful files off your server', 'jetpack-mu-wpcom' ),
 					__( 'Multi-step forms with a progress bar', 'jetpack-mu-wpcom' ),
 					__( 'Fields that show or hide based on earlier answers', 'jetpack-mu-wpcom' ),
@@ -70,20 +97,46 @@ class WPCOM_Feature_Definitions {
 			),
 			// Every WordPress.com plan can run a paid newsletter, and the plan sets the fee, so no line names one.
 			'newsletter'    => array(
-				'paid_feature'    => 'recurring-payments',
-				'free_highlights' => array(
+				'paid_feature'        => 'recurring-payments',
+				'free_highlights'     => array(
 					__( 'No limit on subscribers or email sends', 'jetpack-mu-wpcom' ),
 					__( 'Import up to 100 subscribers', 'jetpack-mu-wpcom' ),
 					__( 'Subscribe forms and pop-ups to collect subscribers on your site', 'jetpack-mu-wpcom' ),
 					__( 'New subscribers from the WordPress.com Reader', 'jetpack-mu-wpcom' ),
 				),
-				'paid_highlights' => array(
+				'paid_highlights'     => array(
 					__( 'Import as many subscribers as you like', 'jetpack-mu-wpcom' ),
+				),
+				// Trial plans count as paying but keep the 100-subscriber import cap, so no import line.
+				'included_highlights' => array(
+					__( 'No limit on subscribers or email sends', 'jetpack-mu-wpcom' ),
+					__( 'Subscribe forms and pop-ups to collect subscribers on your site', 'jetpack-mu-wpcom' ),
+					__( 'New subscribers from the WordPress.com Reader', 'jetpack-mu-wpcom' ),
 				),
 			),
 			// The WordPress.com site feature Podcast_Gate::has_product_access() checks.
 			'podcast'       => array(
 				'paid_feature' => 'podcasting',
+			),
+			// Plans include Classic Search, while the catalog's lines describe Instant Search, so list none.
+			'search'        => array(
+				'included_highlights' => array(),
+			),
+			// Custom messages, templates and share images start at Business, so list only what every plan shares.
+			'social'        => array(
+				'included_highlights' => array(
+					__( 'Unlimited shares', 'jetpack-mu-wpcom' ),
+					__( 'Automatic sharing when you publish', 'jetpack-mu-wpcom' ),
+					__( 'Facebook, Instagram, Threads, Bluesky, LinkedIn and more', 'jetpack-mu-wpcom' ),
+				),
+			),
+			// Videos share the plan's storage, which is far below a terabyte.
+			'videopress'    => array(
+				'included_highlights' => array(
+					__( 'Host unlimited videos', 'jetpack-mu-wpcom' ),
+					__( 'Ad-free playback up to 4K', 'jetpack-mu-wpcom' ),
+					__( 'Match the player to your brand', 'jetpack-mu-wpcom' ),
+				),
 			),
 		);
 	}

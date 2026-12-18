@@ -11,8 +11,10 @@ use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\WP_JS_Data_Sync\Data_Sync;
 use Automattic\Jetpack_Boost\Lib\Cornerstone\Cornerstone_Utils;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\Lcp;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\LCP_Analyzer;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\LCP_Invalidator;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\LCP_State;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\Optimize_LCP_Endpoint;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 
@@ -31,9 +33,9 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	private $url = 'https://example.org/cornerstone/';
 
 	/**
-	 * The HTTP status the cloud answers LCP requests with.
+	 * The HTTP status the cloud answers LCP requests with, or the code of an error without a message.
 	 *
-	 * @var int
+	 * @var int|string
 	 */
 	private $cloud_status = 200;
 
@@ -43,6 +45,13 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	 * @var int
 	 */
 	private $lcp_requests = 0;
+
+	/**
+	 * The URLs in the last LCP request.
+	 *
+	 * @var string[]
+	 */
+	private $requested_urls = array();
 
 	/**
 	 * Set up test environment
@@ -100,6 +109,12 @@ class LCP_Invalidator_Test extends BaseTestCase {
 		}
 
 		++$this->lcp_requests;
+		$body                 = json_decode( $args['body'], true );
+		$this->requested_urls = array_column( $body['pages'] ?? array(), 'url' );
+
+		if ( is_string( $this->cloud_status ) ) {
+			return new \WP_Error( $this->cloud_status );
+		}
 
 		return array(
 			'response' => array( 'code' => $this->cloud_status ),
@@ -268,11 +283,156 @@ class LCP_Invalidator_Test extends BaseTestCase {
 		$pending  = LCP_State::ANALYSIS_STATES['pending'];
 
 		return array(
-			'analysed: its pages go pending'           => array( $analyzed, 60, 200, $pending, 1, false ),
-			'the cloud refuses: an error, not pending' => array( $analyzed, 60, 429, LCP_State::ANALYSIS_STATES['error'], 1, false ),
+			'analysed: its pages go pending'             => array( $analyzed, 60, 200, $pending, 1, false ),
+			'the cloud refuses: an error, not pending'   => array( $analyzed, 60, 429, LCP_State::ANALYSIS_STATES['error'], 1, false ),
+			'an error without a message: still an error' => array( $analyzed, 60, 'tokens_locked', LCP_State::ANALYSIS_STATES['error'], 1, false ),
 			'an analysis already running: tried again later' => array( $pending, 60, 200, $pending, 0, true ),
-			'pending for over an hour: runs anyway'    => array( $pending, 2 * HOUR_IN_SECONDS, 200, $pending, 1, false ),
-			'never analysed: left alone'               => array( null, 0, 200, LCP_State::ANALYSIS_STATES['not_analyzed'], 0, false ),
+			'pending for over an hour: runs anyway'      => array( $pending, 2 * HOUR_IN_SECONDS, 200, $pending, 1, false ),
+			'never analysed: left alone'                 => array( null, 0, 200, LCP_State::ANALYSIS_STATES['not_analyzed'], 0, false ),
 		);
+	}
+
+	/**
+	 * @dataProvider optimize_cases
+	 */
+	#[DataProvider( 'optimize_cases' )]
+	public function test_optimize_starts_unless_an_analysis_is_running( $seeded_age, $cloud_status, $expected_status, $requests ) {
+		update_option( 'jetpack_boost_status_lcp', true );
+		jetpack_boost_ds_set(
+			'lcp_state',
+			array(
+				'status'  => LCP_State::ANALYSIS_STATES['pending'],
+				'pages'   => array( array_merge( Cornerstone_Utils::prepare_provider_data( $this->url ), array( 'status' => LCP_State::PAGE_STATES['pending'] ) ) ),
+				'created' => 1.0,
+				'updated' => microtime( true ) - $seeded_age,
+			)
+		);
+		$this->cloud_status = $cloud_status;
+
+		$result = ( new Optimize_LCP_Endpoint() )->handle( null, new \WP_REST_Request() );
+
+		$this->assertTrue( $result['success'] );
+		$this->assertSame( $expected_status, $result['state']['status'] );
+		$this->assertSame( $requests, $this->lcp_requests );
+	}
+
+	/**
+	 * Age in seconds of the pending state, the cloud's answer, then the expected status and requests.
+	 *
+	 * @return array[]
+	 */
+	public static function optimize_cases() {
+		$pending = LCP_State::ANALYSIS_STATES['pending'];
+
+		return array(
+			'already running: no new request'      => array( 60, 200, $pending, 0 ),
+			'pending for over an hour: runs again' => array( 2 * HOUR_IN_SECONDS, 200, $pending, 1 ),
+			'the cloud refuses: an error'          => array( 2 * HOUR_IN_SECONDS, 429, LCP_State::ANALYSIS_STATES['error'], 1 ),
+		);
+	}
+
+	public function test_a_stale_pending_state_reads_as_an_error() {
+		$state = array(
+			'status'  => LCP_State::ANALYSIS_STATES['pending'],
+			'pages'   => array(),
+			'created' => 1.0,
+			'updated' => microtime( true ) - 60,
+		);
+		jetpack_boost_ds_set( 'lcp_state', $state );
+		$this->assertSame( 'pending', ( new LCP_State() )->get()['status'] );
+
+		$state['updated'] -= HOUR_IN_SECONDS;
+		jetpack_boost_ds_set( 'lcp_state', $state );
+		$this->assertSame( 'error', ( new LCP_State() )->get()['status'] );
+	}
+
+	/**
+	 * @dataProvider partial_analysis_cases
+	 */
+	#[DataProvider( 'partial_analysis_cases' )]
+	public function test_a_partial_analysis_adds_pages_a_stopped_run_left_pending( $seeded_age, $error, $requested_urls ) {
+		$pages = $this->seed_a_run_with_two_pages_left( $seeded_age, $error );
+
+		( new LCP_Analyzer() )->start_partial_analysis( array( $pages[0] ) );
+
+		$this->assertSame( $requested_urls, $this->requested_urls );
+	}
+
+	/**
+	 * Age in seconds of the earlier run, its error, then the URLs to request.
+	 *
+	 * @return array[]
+	 */
+	public static function partial_analysis_cases() {
+		$saved_page = 'https://example.org/a/';
+		$left_page  = 'https://example.org/b/';
+
+		return array(
+			'refused: the leftover page too'   => array( 60, 'Too Many Requests', array( $saved_page, $left_page ) ),
+			'timed out: the leftover page too' => array( 2 * HOUR_IN_SECONDS, null, array( $saved_page, $left_page ) ),
+		);
+	}
+
+	public function test_a_cornerstone_save_during_a_run_waits_for_a_reanalysis() {
+		$post_id   = wp_insert_post(
+			array(
+				'post_status' => 'publish',
+				'post_title'  => 'Cornerstone',
+			)
+		);
+		$this->url = get_permalink( $post_id );
+		$this->seed_a_run_with_two_pages_left( 60, null );
+		$before = ( new LCP_State() )->get();
+
+		LCP_Invalidator::handle_post_update( $post_id );
+
+		$this->assertSame( 0, $this->lcp_requests );
+		$this->assertSame( $before, ( new LCP_State() )->get() );
+		$this->assertNotFalse( wp_next_scheduled( LCP_Invalidator::STYLE_REANALYSIS_HOOK ) );
+	}
+
+	/**
+	 * @dataProvider late_result_cases
+	 */
+	#[DataProvider( 'late_result_cases' )]
+	public function test_a_late_result_resumes_a_timed_out_run_only( $seeded_age, $error, $expected_status ) {
+		$pages = $this->seed_a_run_with_two_pages_left( $seeded_age, $error );
+
+		$state = new LCP_State();
+		$state->set_page_success( $pages[0]['key'] );
+		$state->save();
+
+		$this->assertSame( $expected_status, ( new LCP_State() )->get()['status'] );
+	}
+
+	/**
+	 * Age in seconds of the run, its error, then the expected status.
+	 *
+	 * @return array[]
+	 */
+	public static function late_result_cases() {
+		return array(
+			'timed out: pending again' => array( 2 * HOUR_IN_SECONDS, null, LCP_State::ANALYSIS_STATES['pending'] ),
+			'refused: still an error'  => array( 60, 'Too Many Requests', LCP_State::ANALYSIS_STATES['error'] ),
+		);
+	}
+
+	/**
+	 * Seed a three-page run where only the last page has finished.
+	 *
+	 * @param int         $age   The run's age in seconds.
+	 * @param string|null $error The error that stopped the run, if any.
+	 * @return array The run's pages.
+	 */
+	private function seed_a_run_with_two_pages_left( $age, $error ) {
+		$pages = array_map( array( Cornerstone_Utils::class, 'prepare_provider_data' ), array( 'https://example.org/a/', 'https://example.org/b/', 'https://example.org/c/' ) );
+		$state = new LCP_State();
+		$state->prepare_request()->set_pages( $pages );
+		$state->set_page_success( $pages[2]['key'] );
+		$state->set_error( $error );
+		$state->state['updated'] = microtime( true ) - $age;
+		jetpack_boost_ds_set( 'lcp_state', $state->state );
+
+		return $pages;
 	}
 }

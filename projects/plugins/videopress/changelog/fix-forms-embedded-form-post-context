@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Private videos: Count a video as part of a page only when the page itself displays it.

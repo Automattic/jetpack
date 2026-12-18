@@ -65,6 +65,7 @@ const preview = {
 		// Set by the toolbar controls in manager.mjs, read by the stories tagged `mocked-site`.
 		sitePlan: 'paid',
 		siteConnection: 'connected',
+		siteDataSource: 'auto',
 	},
 	decorators: [
 		Story => (

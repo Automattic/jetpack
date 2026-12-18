@@ -1,6 +1,6 @@
 import jetpackAnalytics from '@automattic/jetpack-analytics';
 import { getSiteType } from '@automattic/jetpack-script-data';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import useMyJetpackConnection from '../use-my-jetpack-connection';
 
@@ -10,7 +10,7 @@ export type TracksProperties = Record< Lowercase< string >, unknown >; // Define
 // `getSiteType()` names the self-hosted case `jetpack`; Tracks reports it as `self-hosted`.
 const SITE_TYPES = { simple: 'simple', woa: 'atomic', jetpack: 'self-hosted' } as const;
 
-type TracksRecordEvent = ( event: TracksEvent, properties?: TracksProperties ) => void;
+export type TracksRecordEvent = ( event: TracksEvent, properties?: TracksProperties ) => void;
 
 const useAnalytics = () => {
 	const {
@@ -44,6 +44,10 @@ const useAnalytics = () => {
 		.join( ',' )
 		.replaceAll( 'jetpack-', '' );
 
+	// Read when an event fires: `recordEvent` stays stable, but the connection can change while mounted.
+	const connection = useRef( { isSiteConnected, isUserConnected, connectedPluginsSlugs } );
+	connection.current = { isSiteConnected, isUserConnected, connectedPluginsSlugs };
+
 	/**
 	 * Like tracks.recordEvent but provides specifics to My Jetpack
 	 *
@@ -53,9 +57,9 @@ const useAnalytics = () => {
 	const recordEvent = useCallback< TracksRecordEvent >( ( event, properties ) => {
 		jetpackAnalytics.tracks.recordEvent( event, {
 			version: myJetpackVersion,
-			is_site_connected: isSiteConnected,
-			is_user_connected: isUserConnected,
-			referring_plugins: connectedPluginsSlugs,
+			is_site_connected: connection.current.isSiteConnected,
+			is_user_connected: connection.current.isUserConnected,
+			referring_plugins: connection.current.connectedPluginsSlugs,
 			plan: planSlug,
 			site_type: siteType,
 			is_a11n: tracks?.isA11n ?? false,

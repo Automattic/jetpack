@@ -364,7 +364,7 @@ class Licensing {
 		if ( $query_string ) {
 			parse_str( $query_string, $query_args );
 
-			if ( $query_args['redirect_to']
+			if ( isset( $query_args['redirect_to'] ) && is_string( $query_args['redirect_to'] )
 				&& preg_match( '/^admin\.php\?page=(jetpack-\w+)/i', $query_args['redirect_to'], $matches )
 			) {
 				$plugin_slug = $matches[1];

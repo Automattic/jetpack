@@ -8,6 +8,7 @@ import { render } from '@testing-library/react';
 import AverageItemsPerOrder from '../../../../widgets/average-items-per-order/render';
 import AverageOrderValue from '../../../../widgets/average-order-value/render';
 import GrossSalesOverTime from '../../../../widgets/gross-sales-over-time/render';
+import ItemsSold from '../../../../widgets/items-sold/render';
 import NetSalesOverTime from '../../../../widgets/net-sales-over-time/render';
 import OrdersOverTime from '../../../../widgets/orders-over-time/render';
 import TotalReturns from '../../../../widgets/total-returns/render';
@@ -52,6 +53,7 @@ it.each< [ string, Widget ] >( [
 	[ 'Average items per order', AverageItemsPerOrder ],
 	[ 'Average order value', AverageOrderValue ],
 	[ 'Gross sales over time', GrossSalesOverTime ],
+	[ 'Items sold', ItemsSold ],
 	[ 'Net sales over time', NetSalesOverTime ],
 	[ 'Orders over time', OrdersOverTime ],
 	[ 'Total returns', TotalReturns ],

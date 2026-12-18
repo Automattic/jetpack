@@ -7,7 +7,7 @@ import chalk from 'chalk';
 import { glob } from 'glob';
 import ignore from 'ignore';
 import { javascriptFiles, jsonFiles } from '../eslintrc/files.mjs';
-import loadIgnorePatterns from '../load-eslint-ignore.js';
+import loadIgnorePatterns from '../load-ignore-patterns.js';
 import isJetpackDraftMode from './jetpack-draft.mjs';
 
 let phpcsExcludelist = null;
@@ -56,7 +56,9 @@ function applyEslintIgnore( files ) {
 		return files;
 	}
 	if ( eslintIgnore === null ) {
-		eslintIgnore = ignore().add( loadIgnorePatterns( __dirname + '../../../..' ) );
+		eslintIgnore = ignore().add(
+			loadIgnorePatterns( __dirname + '../../../..', [ '.gitignore', '.eslintignore' ] )
+		);
 	}
 	return eslintIgnore.filter( files );
 }
