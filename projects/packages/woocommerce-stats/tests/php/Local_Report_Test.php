@@ -86,6 +86,34 @@ class Local_Report_Test extends BaseTestCase {
 	private $core_pages = array();
 
 	/**
+	 * What core's products report would run for each request: its query args, clauses and cache checks.
+	 *
+	 * @var array[]
+	 */
+	private $core_sql = array();
+
+	/**
+	 * Core's joins on the products subquery: the order stats, for the excluded statuses.
+	 *
+	 * @var string[]
+	 */
+	private $core_joins = array( 'JOIN wp_wc_order_stats ON wp_wc_order_product_lookup.order_id = wp_wc_order_stats.order_id' );
+
+	/**
+	 * Core's period bound on the lookup table, `%1$s` the comparison and `%2$s` the date.
+	 *
+	 * @var string
+	 */
+	private $core_bound = 'AND wp_wc_order_product_lookup.`date_created` %1$s \'%2$s\'';
+
+	/**
+	 * Comparison of core's lower period bound.
+	 *
+	 * @var string
+	 */
+	private $core_after = '>=';
+
+	/**
 	 * Requests that reached WordPress.com.
 	 *
 	 * @var string[]
@@ -690,6 +718,120 @@ class Local_Report_Test extends BaseTestCase {
 		);
 	}
 
+	/**
+	 * @dataProvider data_product_date_types
+	 *
+	 * @param string|null $option Stored `woocommerce_date_type`, null when unset.
+	 * @param array       $params Params of the request.
+	 * @param array       $joins  Core's joins before the filter.
+	 * @param string      $column Order stats column the period bounds expected, or the lookup's date_created.
+	 * @param array       $sql    Clauses core should run: `join` and `where`.
+	 */
+	#[DataProvider( 'data_product_date_types' )]
+	public function test_bounds_the_products_by_the_date_type_on_the_order_stats( $option, array $params, array $joins, $column, array $sql ) {
+		if ( null !== $option ) {
+			update_option( 'woocommerce_date_type', $option );
+		}
+		$this->core_pages = array( $this->products_page( 1, array( array( 2, 'simple', 'Mug', 8 ) ) ) );
+
+		$response = $this->get_products( $params, $joins );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( $sql['join'], $this->core_sql[0]['join'] );
+		$this->assertSame(
+			array(
+				'AND ( wp_wc_order_stats.status NOT IN ( \'wc-pending\' ) )',
+				"AND {$column} <= '2026-10-31 23:59:59'",
+				"AND {$column} >= '2026-10-01 00:00:00'",
+			),
+			$this->core_sql[0]['where']
+		);
+		$this->assertSame( $sql['date_type'], $this->core_sql[0]['args']['jetpack_woocommerce_stats_order_date'] ?? null );
+		$this->assertSame( array( true, true ), $this->core_sql[0]['cache'] );
+		$this->assertFalse( has_filter( 'woocommerce_analytics_clauses_where_products_subquery' ) );
+		$this->assertFalse( has_filter( 'woocommerce_analytics_products_query_args' ) );
+		$this->assertFalse( has_filter( 'woocommerce_analytics_report_should_use_cache' ) );
+	}
+
+	/**
+	 * @return array<string, array{0: string|null, 1: array, 2: array, 3: string, 4: array}>
+	 */
+	public static function data_product_date_types() {
+		$stats_join = array( 'JOIN wp_wc_order_stats ON wp_wc_order_product_lookup.order_id = wp_wc_order_stats.order_id' );
+
+		return array(
+			'date created stays core\'s'     => array(
+				'date_created',
+				array(),
+				$stats_join,
+				'wp_wc_order_product_lookup.`date_created`',
+				array(
+					'join'      => $stats_join,
+					'date_type' => null,
+				),
+			),
+			'date paid, the default'         => array(
+				null,
+				array(),
+				$stats_join,
+				'wp_wc_order_stats.`date_paid`',
+				array(
+					'join'      => $stats_join,
+					'date_type' => 'date_paid',
+				),
+			),
+			'date completed by the request'  => array(
+				'date_created',
+				array( 'date_type' => 'completed' ),
+				$stats_join,
+				'wp_wc_order_stats.`date_completed`',
+				array(
+					'join'      => $stats_join,
+					'date_type' => 'date_completed',
+				),
+			),
+			'date paid without core\'s join' => array(
+				'date_paid',
+				array(),
+				array(),
+				'wp_wc_order_stats.`date_paid`',
+				array(
+					'join'      => $stats_join,
+					'date_type' => 'date_paid',
+				),
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider data_other_core_bounds
+	 *
+	 * @param string $bound Core's period bound, `%1$s` the comparison and `%2$s` the date.
+	 * @param string $after Comparison of the lower bound.
+	 */
+	#[DataProvider( 'data_other_core_bounds' )]
+	public function test_refuses_a_paid_date_list_when_core_bounds_the_period_another_way( $bound, $after ) {
+		$this->core_bound = $bound;
+		$this->core_after = $after;
+		$this->core_pages = array( $this->products_page( 1, array( array( 2, 'simple', 'Mug', 8 ) ) ) );
+
+		$response = $this->get_products();
+
+		$this->assertSame( 503, $response->get_status() );
+		$this->assertSame( 'local_unavailable', $response->get_data()['code'] );
+		$this->assertSame( array( true, false ), $this->core_sql[0]['cache'] );
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public static function data_other_core_bounds() {
+		return array(
+			'another clause'   => array( 'AND DATE( wp_wc_order_product_lookup.date_created ) %1$s \'%2$s\'', '>=' ),
+			'two upper bounds' => array( 'AND wp_wc_order_product_lookup.`date_created` %1$s \'%2$s\'', '<=' ),
+		);
+	}
+
 	public function test_refuses_rather_than_list_fewer_products_than_the_rows_past_500_could_add() {
 		$subscriptions    = array_map( static fn( $id ) => array( $id, 'subscription', 'Box', 9 ), range( 100, 124 ) );
 		$this->core_pages = array_map( fn( $products ) => $this->products_page( 21, $products ), array_fill( 0, 21, $subscriptions ) );
@@ -802,6 +944,23 @@ class Local_Report_Test extends BaseTestCase {
 	public function answer_as_core_products( WP_REST_Request $request ) {
 		$this->core_queries[] = $request->get_query_params();
 		$page                 = $this->core_pages[ count( $this->core_queries ) - 1 ];
+
+		// As core: the query args filtered, the cache read, the clauses filtered as the SQL is built, then the cache written.
+		$args             = apply_filters( 'woocommerce_analytics_products_query_args', array( 'per_page' => 25 ) );
+		$read             = apply_filters( 'woocommerce_analytics_report_should_use_cache', true, 'products' );
+		$this->core_sql[] = array(
+			'args'  => $args,
+			'join'  => apply_filters( 'woocommerce_analytics_clauses_join_products_subquery', $this->core_joins ),
+			'where' => apply_filters(
+				'woocommerce_analytics_clauses_where_products_subquery',
+				array(
+					'AND ( wp_wc_order_stats.status NOT IN ( \'wc-pending\' ) )',
+					sprintf( $this->core_bound, '<=', '2026-10-31 23:59:59' ),
+					sprintf( $this->core_bound, $this->core_after, '2026-10-01 00:00:00' ),
+				)
+			),
+			'cache' => array( $read, apply_filters( 'woocommerce_analytics_report_should_use_cache', true, 'products' ) ),
+		);
 
 		$response = new WP_REST_Response( $page['products'] );
 		$response->header( 'X-WP-TotalPages', (string) $page['pages'] );
@@ -990,10 +1149,13 @@ class Local_Report_Test extends BaseTestCase {
 	/**
 	 * Read the products the Top performing products widget lists, from the local provider, unless replaced.
 	 *
-	 * @param array $params Params replacing the defaults; null removes one.
+	 * @param array      $params Params replacing the defaults; null removes one.
+	 * @param array|null $joins  Core's joins on the products subquery, when not the order stats one.
 	 * @return WP_REST_Response
 	 */
-	private function get_products( array $params = array() ) {
+	private function get_products( array $params = array(), ?array $joins = null ) {
+		$this->core_joins = $joins ?? $this->core_joins;
+
 		return $this->get_report(
 			$params + array(
 				'provider'      => 'local',
