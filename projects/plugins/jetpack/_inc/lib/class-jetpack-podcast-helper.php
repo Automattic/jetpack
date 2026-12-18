@@ -457,7 +457,7 @@ class Jetpack_Podcast_Helper {
 			return self::$loaded_feed[ $this->feed ];
 		}
 
-		// Keep only one feed, and drop it before fetching: holding several could exhaust memory on its own.
+		// Keep only one feed at a time: holding several could exhaust memory on its own.
 		self::$loaded_feed = array();
 		self::$loaded_feed = array( $this->feed => $this->fetch_and_parse_feed( $force_refresh ) );
 
