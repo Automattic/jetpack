@@ -39,6 +39,24 @@ class Password_Strength_Meter_Test extends BaseTestCase {
 		$this->password_strength_meter->validate_password_ajax();
 	}
 
+	public function test_validate_password_ajax_password_not_a_string() {
+		$_POST = array(
+			'password' => array( 'securepassword' ),
+			'nonce'    => 'valid_nonce',
+		);
+
+		$this->password_strength_meter->method( 'verify_nonce' )->willReturn( true );
+
+		$this->validation_service->expects( $this->never() )
+			->method( 'get_validation_state' );
+
+		$this->password_strength_meter->expects( $this->once() )
+			->method( 'send_json_error' )
+			->with( 'No password provided.' );
+
+		$this->password_strength_meter->validate_password_ajax();
+	}
+
 	public function test_validate_password_ajax_invalid_nonce() {
 		$_POST = array(
 			'password' => 'securepassword',
