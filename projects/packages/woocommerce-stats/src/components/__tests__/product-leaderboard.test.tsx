@@ -9,6 +9,7 @@ import { useProductDetails } from '../../reports';
 import { ProductLeaderboard } from '../product-leaderboard';
 
 const mockLeaderboard = jest.fn();
+const mockUseReportProducts = jest.fn();
 
 jest.mock( '@automattic/jetpack-premium-analytics-sdk', () => ( {
 	Leaderboard: ( props: unknown ) => {
@@ -21,24 +22,28 @@ jest.mock( '@automattic/jetpack-premium-analytics-sdk', () => ( {
 
 jest.mock( '../../reports', () => ( {
 	useProductDetails: jest.fn(),
-	useReportProducts: () => ( {
-		primary: {
-			data: {
-				data: [
-					{ product_id: 20, product_name: 'Hoodie', product_net_revenue: 50 },
-					{ product_id: 31, product_name: 'Gone', product_net_revenue: 10 },
-				],
+	useReportProducts: ( ...args: unknown[] ) => {
+		mockUseReportProducts( ...args );
+
+		return {
+			primary: {
+				data: {
+					data: [
+						{ product_id: 20, product_name: 'Hoodie', product_net_revenue: 50 },
+						{ product_id: 31, product_name: 'Gone', product_net_revenue: 10 },
+					],
+				},
 			},
-		},
-		comparison: { data: undefined },
-		hasComparison: false,
-		isLoading: false,
-		isFetching: false,
-		hasData: true,
-		isError: false,
-		error: null,
-		refetch: jest.fn(),
-	} ),
+			comparison: { data: undefined },
+			hasComparison: false,
+			isLoading: false,
+			isFetching: false,
+			hasData: true,
+			isError: false,
+			error: null,
+			refetch: jest.fn(),
+		};
+	},
 } ) );
 
 const mockUseProductDetails = useProductDetails as jest.Mock;
@@ -79,6 +84,12 @@ it( 'shows each thumbnail it found, named after its product when the store gave 
 		{ kind: 'thumbnail', url: 'hoodie.jpg', alt: 'Hoodie' },
 		{ kind: 'thumbnail', url: undefined, alt: 'Gone' },
 	] );
+} );
+
+it( 'reads WordPress.com unless the widget names a source', () => {
+	renderRows( { data: undefined, isError: false } );
+
+	expect( mockUseReportProducts.mock.lastCall[ 2 ] ).toBeUndefined();
 } );
 
 it( 'keeps the widget out of its error state when only the products request failed', () => {

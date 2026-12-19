@@ -16,5 +16,9 @@
 			"total_items"
 		],
 		"params": [ "from", "to", "interval", "date_type" ]
+	},
+	"products": {
+		"fields": [ "product_id", "product_name", "product_net_revenue" ],
+		"params": [ "from", "to", "limit", "date_type", "filters" ]
 	}
 }

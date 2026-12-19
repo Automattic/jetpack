@@ -36,7 +36,7 @@ class Report_Request {
 	public $params;
 
 	/**
-	 * Summary fields the caller reads, or null when it named none and reads the whole contract.
+	 * Contract fields the caller reads, or null when it named none and reads the whole contract.
 	 *
 	 * @var string[]|null
 	 */
@@ -56,7 +56,7 @@ class Report_Request {
 	 * @param string            $route         The route as requested.
 	 * @param array             $params        The report's query params, as sent.
 	 * @param bool              $force_refresh Whether to skip caches.
-	 * @param string[]|null     $fields        Summary fields the caller reads, or null.
+	 * @param string[]|null     $fields        Contract fields the caller reads, or null.
 	 */
 	public function __construct( Report_Definition $definition, $route, array $params, $force_refresh = false, $fields = null ) {
 		$this->definition    = $definition;
@@ -67,7 +67,7 @@ class Report_Request {
 	}
 
 	/**
-	 * The summary fields the request asks for: those named, or every field of the contract.
+	 * The contract fields the request asks for: those named, or every field of the contract.
 	 *
 	 * @return string[]
 	 */

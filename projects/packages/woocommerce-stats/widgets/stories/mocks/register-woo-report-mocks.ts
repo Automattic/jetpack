@@ -250,9 +250,10 @@ function isCoveredLocally( requestPath: string ): boolean {
 		!! capability &&
 		!! fields &&
 		fields.every( field => capability.fields.includes( field ) ) &&
-		[ ...query.keys() ].every(
-			param => PROXY_PARAMS.includes( param ) || capability.params.includes( param )
-		)
+		[ ...query.keys() ]
+			// The filters arrive as `filters[0][key]`; the store declares them as `filters`.
+			.map( param => ( param.startsWith( 'filters[' ) ? 'filters' : param ) )
+			.every( param => PROXY_PARAMS.includes( param ) || capability.params.includes( param ) )
 	);
 }
 

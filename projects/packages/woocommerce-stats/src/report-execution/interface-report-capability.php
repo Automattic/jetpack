@@ -20,7 +20,7 @@ interface Report_Capability {
 	/**
 	 * What the handler serves. A forced provider whose handler covers less is refused.
 	 *
-	 * @return array{fields: string[]|string, params: string[]|string} Summary fields and query params, each a list or `*` for all.
+	 * @return array{fields: string[]|string, params: string[]|string} Contract fields and query params, each a list or `*` for all.
 	 */
 	public function get_capability();
 }
