@@ -451,10 +451,10 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	 * exercised without performing a signed remote request.
 	 *
 	 * Besides producing the Site Health result, this also keeps the Error_Handler
-	 * state for `xmlrpc_request_blocked` and `wpcom_ssl_verification_failed` in sync: a
-	 * result carrying one of those codes reports the matching error (making it
-	 * visible on Error_Handler surfaces such as admin notices and the dashboard),
-	 * and a connected result clears both. Runs from every entry point of the test:
+	 * state for `xmlrpc_request_blocked`, `wpcom_ssl_verification_failed` and
+	 * `xmlrpc_response_invalid` in sync: a result carrying one of those codes reports
+	 * the matching error (making it visible on Error_Handler surfaces such as admin
+	 * notices and the dashboard), and a connected result clears all three. Runs from every entry point of the test:
 	 * Site Health page loads, Core's weekly Site Health cron, and the daily
 	 * connection check on the heartbeat cron.
 	 *
@@ -468,6 +468,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 		if ( ! empty( $result->connected ) ) {
 			$this->clear_blocked_request_error();
 			$this->clear_ssl_verification_error();
+			$this->clear_invalid_response_error();
 			return self::passing_test( array( 'name' => $name ) );
 		}
 
@@ -486,6 +487,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 			// A 4xx/5xx from the site means WP.com completed the TLS handshake to get
 			// it, so a lingering SSL-verification error is provably stale.
 			$this->clear_ssl_verification_error();
+			$this->clear_invalid_response_error();
 
 			return $this->blocked_request_failing_test( $name, $site_http_status );
 		}
@@ -502,6 +504,19 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 			return $this->ssl_verification_failing_test( $name );
 		}
 
+		// The site answered 200 with a body that is not XML-RPC: a maintenance or
+		// coming-soon page, a cache, a security challenge page, or PHP output printed
+		// before Jetpack's response. Reconnecting would get the same answer.
+		if ( isset( $result->error_code ) && 'xmlrpc_response_invalid' === $result->error_code ) {
+			$this->report_connection_state_error( 'xmlrpc_response_invalid', 'WordPress.com received an invalid response from the site' );
+
+			// The site answered, so neither the TLS handshake nor the request was refused.
+			$this->clear_blocked_request_error();
+			$this->clear_ssl_verification_error();
+
+			return $this->invalid_response_failing_test( $name );
+		}
+
 		// An explicit `connected` property (falsy here, past the pass branch) proves
 		// WP.com actually ran its test and did not report a blockage or a certificate
 		// failure — a definitive other failure, so a lingering blocked or SSL error is
@@ -515,6 +530,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 		if ( is_object( $result ) && property_exists( $result, 'connected' ) && empty( $result->inconclusive ) ) {
 			$this->clear_blocked_request_error();
 			$this->clear_ssl_verification_error();
+			$this->clear_invalid_response_error();
 		}
 
 		// WP.com could not complete the test (a transport failure it could not classify — e.g.
@@ -623,6 +639,20 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	}
 
 	/**
+	 * Clears a stored `xmlrpc_response_invalid` error, when the loaded Error_Handler supports it.
+	 *
+	 * As with clear_blocked_request_error(), state sync is best-effort and skipped when a
+	 * stale Error_Handler predating the method is loaded mid-plugin-update.
+	 *
+	 * @since $$next-version$$
+	 */
+	private function clear_invalid_response_error() {
+		if ( method_exists( Error_Handler::class, 'delete_error_by_code' ) ) {
+			Error_Handler::get_instance()->delete_error_by_code( 'xmlrpc_response_invalid' );
+		}
+	}
+
+	/**
 	 * Builds a failing result for the case where the site is blocking WordPress.com's
 	 * connection test (e.g. firewall/WAF/security plugin).
 	 *
@@ -683,6 +713,31 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	}
 
 	/**
+	 * Builds a failing result for the case where the site answered WordPress.com's
+	 * connection test with something other than a valid XML-RPC response.
+	 *
+	 * No reconnect action is offered because a reconnect would get the same answer.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $name The test name.
+	 *
+	 * @return array Test results.
+	 */
+	protected function invalid_response_failing_test( $name ) {
+		$connection_error = __( 'WordPress.com reached your site, but received a page or output that isn\'t a valid Jetpack response. This is usually caused by a maintenance or coming-soon mode, a caching plugin or server cache, a security challenge page, or PHP errors printed before the response.', 'jetpack-connection' );
+
+		$recommendation = __( 'Make sure your site\'s xmlrpc.php file is excluded from caching and maintenance mode, and that it doesn\'t print PHP errors. Reconnecting will not resolve this. If you need further help, contact Jetpack support.', 'jetpack-connection' );
+
+		return $this->connection_state_failing_test(
+			$name,
+			$connection_error,
+			$recommendation,
+			__( 'WordPress.com received an unexpected response from your site', 'jetpack-connection' )
+		);
+	}
+
+	/**
 	 * Builds a failing result for a connection-state failure that reconnecting cannot fix.
 	 *
 	 * No reconnect action is offered; contacting support is the only CTA.
@@ -692,14 +747,15 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	 * @param string $name             The test name.
 	 * @param string $connection_error The connection-specific error copy.
 	 * @param string $recommendation   The recommendation for resolving it.
+	 * @param string $label            The test label; defaults to the blocked-request label.
 	 *
 	 * @return array Test results.
 	 */
-	protected function connection_state_failing_test( $name, $connection_error, $recommendation ) {
+	protected function connection_state_failing_test( $name, $connection_error, $recommendation, $label = '' ) {
 		return self::failing_test(
 			array(
 				'name'              => $name,
-				'label'             => __( 'Your site is blocking requests from WordPress.com', 'jetpack-connection' ),
+				'label'             => $label ? $label : __( 'Your site is blocking requests from WordPress.com', 'jetpack-connection' ),
 				'short_description' => $connection_error,
 				'long_description'  => self::helper_get_reconnect_long_description( $connection_error, $recommendation ),
 				'action_label'      => $this->helper_get_support_text(),

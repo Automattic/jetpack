@@ -206,7 +206,7 @@ return self::connection_failing_test(
 The framework and individual tests are covered by PHPUnit tests in `tests/php/`:
 
 - **`Connection_Health_Test_Base_Test.php`** — Tests the base framework: test registration, execution, result helpers, output methods, encryption, filters, and the subclass extension pattern.
-- **`Connection_Health_Tests_Test.php`** — Tests individual health test methods: verifies skipped/pass/fail paths for each built-in test using partial mocks for helper methods, including the reporting/clearing of the `xmlrpc_request_blocked` and `wpcom_ssl_verification_failed` connection errors by the WP.com connection test.
+- **`Connection_Health_Tests_Test.php`** — Tests individual health test methods: verifies skipped/pass/fail paths for each built-in test using partial mocks for helper methods, including the reporting/clearing of the `xmlrpc_request_blocked`, `wpcom_ssl_verification_failed` and `xmlrpc_response_invalid` connection errors by the WP.com connection test.
 - **`Debug_Data_Test.php`** — Tests the Info tab section: deferral to the legacy Jetpack callback, token keys reported without their secret, and the `jetpack_connection_debug_data` filter, including its non-array fallback.
 - **`Site_Health_Test.php`** — Tests Site Health integration: registration, legacy Jetpack detection, direct test callback invocation, AJAX action registration, and the daily heartbeat check wiring.
 
