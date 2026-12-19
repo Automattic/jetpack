@@ -24,23 +24,26 @@ require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-admin-menu/wpcom-ad
 class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 
 	public function test_module_management_availability_follows_the_host_route() {
+		wpcom_register_my_jetpack_all_atomic_plans_flag();
+		$flag_filter = 'jetpack_feature_flag_enabled_' . WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG;
+
 		foreach ( array(
-			'personal-bundle' => false,
-			'value_bundle'    => false,
-			'business-bundle' => true,
-		) as $slug => $available ) {
-			\Automattic\Jetpack\Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => $slug ) ) );
-			$this->assertSame( $available, apply_filters( 'jetpack_my_jetpack_modules_management_available', true ), $slug );
+			'default'         => array( true, true, true ),
+			'flag forced off' => array( false, false, true ),
+		) as $state => $expected ) {
+			remove_all_filters( $flag_filter );
+			if ( 'flag forced off' === $state ) {
+				add_filter( $flag_filter, '__return_false' );
+			}
+			foreach ( array( 'personal-bundle', 'value_bundle', 'business-bundle' ) as $i => $slug ) {
+				\Automattic\Jetpack\Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => $slug ) ) );
+				$this->assertSame( $expected[ $i ], apply_filters( 'jetpack_my_jetpack_modules_management_available', true ), "$slug, $state" );
+			}
 		}
 
-		$flag_filter = 'jetpack_feature_flag_enabled_' . WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG;
 		$resolutions = did_filter( $flag_filter );
 		apply_filters( 'jetpack_my_jetpack_modules_management_available', true );
 		$this->assertSame( $resolutions, did_filter( $flag_filter ), 'business-bundle must not resolve the flag' );
-
-		add_filter( $flag_filter, '__return_true' );
-		\Automattic\Jetpack\Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => 'personal-bundle' ) ) );
-		$this->assertTrue( apply_filters( 'jetpack_my_jetpack_modules_management_available', true ), 'personal-bundle with the flag on' );
 	}
 
 	/**
