@@ -231,27 +231,46 @@ class WPCOM_Agents_Manager_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * A plan that includes the WordPress Agent loads the chat on admin screens, even with the WordPress Agent off.
+	 * While the experiment is on, a site with the WordPress Agent on loads the chat on admin screens.
 	 */
-	public function test_should_load_with_the_plan_even_when_the_wordpress_agent_is_off() {
+	public function test_should_load_while_the_experiment_is_on() {
 		set_current_screen( 'tools' );
 		$this->log_in_as( 'author' );
-		$this->give_the_site_the_wordpress_agent_plan();
+		$this->turn_on_the_wordpress_agent();
 		$this->switch_agents_everywhere( 'on' );
-		update_option( 'big_sky_enable', '0' );
 
 		$this->assertTrue( wpcom_agents_manager_should_load_on_admin_screens( false ) );
 	}
 
 	/**
-	 * While the experiment is off, the plan and the WordPress Agent setting don't load the chat.
+	 * A site that turned the WordPress Agent off gets no chat, and never asks for the switch file.
+	 */
+	public function test_should_load_respects_the_wordpress_agent_setting() {
+		set_current_screen( 'tools' );
+		$this->log_in_as( 'author' );
+		$this->turn_on_the_wordpress_agent();
+		update_option( 'big_sky_enable', '0' );
+		$requests = 0;
+		add_filter(
+			'pre_http_request',
+			function () use ( &$requests ) {
+				++$requests;
+				return array( 'body' => '{ "enabled": true }' );
+			}
+		);
+
+		$this->assertFalse( wpcom_agents_manager_should_load_on_admin_screens( false ) );
+		$this->assertSame( 0, $requests );
+	}
+
+	/**
+	 * While the experiment is off, the WordPress Agent alone doesn't load the chat.
 	 */
 	public function test_should_load_stays_off_while_the_experiment_is_off() {
 		set_current_screen( 'tools' );
 		$this->log_in_as( 'author' );
-		$this->give_the_site_the_wordpress_agent_plan();
+		$this->turn_on_the_wordpress_agent();
 		$this->switch_agents_everywhere( 'off' );
-		update_option( 'big_sky_enable', '1' );
 
 		$this->assertFalse( wpcom_agents_manager_should_load_on_admin_screens( false ) );
 	}
@@ -274,7 +293,7 @@ class WPCOM_Agents_Manager_Test extends \WorDBless\BaseTestCase {
 	public function test_should_load_stays_off_for_a_subscriber() {
 		set_current_screen( 'tools' );
 		$this->log_in_as( 'subscriber' );
-		$this->give_the_site_the_wordpress_agent_plan();
+		$this->turn_on_the_wordpress_agent();
 		$this->switch_agents_everywhere( 'on' );
 
 		$this->assertFalse( wpcom_agents_manager_should_load_on_admin_screens( false ) );
@@ -295,7 +314,7 @@ class WPCOM_Agents_Manager_Test extends \WorDBless\BaseTestCase {
 			Constants::set_constant( 'IFRAME_REQUEST', true );
 		}
 		$this->log_in_as( 'author' );
-		$this->give_the_site_the_wordpress_agent_plan();
+		$this->turn_on_the_wordpress_agent();
 		$this->switch_agents_everywhere( 'on' );
 
 		$this->assertFalse( wpcom_agents_manager_should_load_on_admin_screens( false ) );
@@ -378,18 +397,20 @@ class WPCOM_Agents_Manager_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The chat's node is marked for Calypso only while the experiment is on, and keeps its own class.
+	 * The chat's node is marked for Calypso only while the experiment and the WordPress Agent are on, and keeps its own class.
 	 *
-	 * @dataProvider provide_switch_states
+	 * @dataProvider provide_node_classes
 	 *
-	 * @param string $state The state of the experiment.
-	 * @param string $class The node's expected class.
+	 * @param string $state   The state of the experiment.
+	 * @param string $setting The WordPress Agent setting.
+	 * @param string $class   The node's expected class.
 	 */
-	#[DataProvider( 'provide_switch_states' )]
-	public function test_marks_the_chat_node( $state, $class ) {
+	#[DataProvider( 'provide_node_classes' )]
+	public function test_marks_the_chat_node( $state, $setting, $class ) {
 		require_once ABSPATH . WPINC . '/class-wp-admin-bar.php';
 		$this->log_in_as( 'author' );
-		$this->give_the_site_the_wordpress_agent_plan();
+		$this->turn_on_the_wordpress_agent();
+		update_option( 'big_sky_enable', $setting );
 		$this->switch_agents_everywhere( $state );
 		$admin_bar = new WP_Admin_Bar();
 		$admin_bar->add_node(
@@ -412,10 +433,11 @@ class WPCOM_Agents_Manager_Test extends \WorDBless\BaseTestCase {
 	 *
 	 * @return array
 	 */
-	public static function provide_switch_states() {
+	public static function provide_node_classes() {
 		return array(
-			'on'  => array( 'on', 'is-chat-visible is-agents-everywhere' ),
-			'off' => array( 'off', 'is-chat-visible' ),
+			'both on'        => array( 'on', '1', 'is-chat-visible is-agents-everywhere' ),
+			'experiment off' => array( 'off', '1', 'is-chat-visible' ),
+			'agent off'      => array( 'on', '0', 'is-chat-visible' ),
 		);
 	}
 
@@ -425,7 +447,7 @@ class WPCOM_Agents_Manager_Test extends \WorDBless\BaseTestCase {
 	public function test_marking_does_not_add_the_chat_node() {
 		require_once ABSPATH . WPINC . '/class-wp-admin-bar.php';
 		$this->log_in_as( 'author' );
-		$this->give_the_site_the_wordpress_agent_plan();
+		$this->turn_on_the_wordpress_agent();
 		$this->switch_agents_everywhere( 'on' );
 		$admin_bar = new WP_Admin_Bar();
 
@@ -461,9 +483,10 @@ class WPCOM_Agents_Manager_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Give the site a plan that includes the WordPress Agent, the way Jetpack records it off Simple.
+	 * Turn the WordPress Agent on, with a plan that includes it, the way they're recorded off Simple.
 	 */
-	private function give_the_site_the_wordpress_agent_plan() {
+	private function turn_on_the_wordpress_agent() {
+		update_option( 'big_sky_enable', '1' );
 		Current_Plan::update_from_site_record(
 			array(
 				'plan' => array(

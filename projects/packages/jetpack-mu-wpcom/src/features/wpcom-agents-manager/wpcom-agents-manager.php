@@ -64,8 +64,8 @@ function wpcom_is_agents_everywhere_on(): bool {
 function wpcom_user_has_agents_everywhere(): bool {
 	// The chat's token endpoint on Atomic (`/jetpack/v4/jetpack-ai-jwt`) requires `edit_posts`.
 	return current_user_can( 'edit_posts' )
-		&& wpcom_is_agents_everywhere_on()
-		&& wpcom_site_has_wordpress_agent_plan();
+		&& wpcom_is_wordpress_agent_enabled()
+		&& wpcom_is_agents_everywhere_on();
 }
 
 /**
@@ -97,10 +97,10 @@ function wpcom_agents_manager_should_load_on_admin_screens( $should_load ): bool
 add_filter( 'agents_manager_should_load', 'wpcom_agents_manager_should_load_on_admin_screens', 20 );
 
 /**
- * Mark the chat's admin bar node while the Agents Everywhere experiment is on.
+ * Mark the chat's admin bar node for users who get the chat from the Agents Everywhere experiment.
  *
  * Calypso shows the chat on a site's pages only when its node has this class. The node alone isn't
- * enough, since WooCommerce AI adds it on its stores whether or not the experiment is on.
+ * enough, since WooCommerce AI always adds it on its stores.
  *
  * @param WP_Admin_Bar $wp_admin_bar The admin bar.
  */
