@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Jetpack AI: Show a permissions error when WordPress.com denies access to MCP settings.
