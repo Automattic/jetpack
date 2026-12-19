@@ -92,7 +92,7 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 		remove_all_filters( 'plugin_install_action_links' );
 		remove_all_filters( 'plugin_install_description' );
 		remove_action( 'admin_enqueue_scripts', 'wpcom_marketplace_card_assets' );
-		unset( $_REQUEST['s'], $_REQUEST['plugin'], $_GET['paged'], $_SERVER['HTTP_REFERER'] );
+		unset( $_REQUEST['s'], $_REQUEST['plugin'], $_GET['paged'], $_GET[ Marketplace_Catalog::PURCHASED_PARAM ], $_SERVER['HTTP_REFERER'] );
 
 		parent::tear_down();
 	}
@@ -418,6 +418,21 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * The page waits after a purchase only for a product in the catalog, by its name.
+	 */
+	public function test_the_wait_after_a_purchase_is_for_a_catalog_product() {
+		$_GET[ Marketplace_Catalog::PURCHASED_PARAM ] = 'not-ours';
+		$this->assertNull( wpcom_marketplace_purchased() );
+
+		$_GET[ Marketplace_Catalog::PURCHASED_PARAM ] = 'yoast';
+		$purchased                                    = wpcom_marketplace_purchased();
+
+		$this->assertSame( 'yoast', $purchased['slug'] ?? null );
+		$this->assertFalse( $purchased['moving'] ?? null );
+		$this->assertStringContainsString( 'Yoast SEO Premium', $purchased['installing'] ?? '' );
+	}
+
+	/**
 	 * An installed plugin's strip keeps core's right column but drops the price, as Calypso does.
 	 */
 	public function test_an_installed_plugins_strip_is_empty() {
@@ -644,7 +659,7 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 		$this->assertStringStartsWith( '<template id="wpcom-marketplace-details-footer"><div class="wpcom-marketplace-details" data-plugin="usps" data-saas="false" data-needs-plan="false">', $footer );
 		$this->assertStringContainsString( '$109.00', $footer );
 		$this->assertStringContainsString(
-			'<a target="_parent" class="button button-primary" href="https://wordpress.com/checkout/example.org/usps_yearly?checkoutBackUrl=' . rawurlencode( $discover ) . '#step2" data-wpcom-marketplace-track="purchase"',
+			'<a target="_parent" class="button button-primary" href="https://wordpress.com/checkout/example.org/usps_yearly?checkoutBackUrl=' . rawurlencode( $discover ) . '&#038;redirect_to=' . rawurlencode( $discover . '&wpcom-marketplace-purchased=usps' ) . '#step2" data-wpcom-marketplace-track="purchase"',
 			$footer
 		);
 	}
