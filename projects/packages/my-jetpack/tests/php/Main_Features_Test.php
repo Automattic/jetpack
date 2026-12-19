@@ -1205,6 +1205,82 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
+	 * A site that pays for daily backups reads daily copy in Backup's included list and details; any other keeps real-time copy.
+	 *
+	 * @dataProvider provide_backup_cadence
+	 *
+	 * @param string[] $purchases     Product slugs the site owns.
+	 * @param string[] $site_features Active site features.
+	 * @param bool     $daily         Whether the copy should be the daily copy.
+	 * @param bool     $included      Whether the site gets an included list.
+	 * @param string   $expiry        The purchases' expiry status.
+	 */
+	#[DataProvider( 'provide_backup_cadence' )]
+	public function test_backup_copy_follows_backup_cadence( $purchases, $site_features, $daily, $included = true, $expiry = 'active' ) {
+		$this->own( $purchases, $expiry );
+		set_transient( Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY, array( 'active' => $site_features ), HOUR_IN_SECONDS );
+
+		$backup   = array_column( Main_Features::get_features(), null, 'slug' )['backup'];
+		$realtime = 'Real-time backups of your files, database and WooCommerce orders';
+
+		$this->assertSame( $realtime, $backup['paid_highlights'][0] );
+		$this->assertSame( $daily, str_starts_with( $backup['long_description'], 'Your site is saved off-site every day' ) );
+		if ( ! $included ) {
+			$this->assertArrayNotHasKey( 'included_highlights', $backup );
+			return;
+		}
+		$this->assertSame( $daily ? 'Daily backups of your files, database and WooCommerce orders' : $realtime, $backup['included_highlights'][0] );
+	}
+
+	/**
+	 * Data provider for test_backup_copy_follows_backup_cadence.
+	 *
+	 * @return array
+	 */
+	public static function provide_backup_cadence() {
+		$daily    = array( 'backups', 'backups-daily' );
+		$realtime = array( 'backups', 'real-time-backups' );
+		return array(
+			'backup daily'         => array( array( 'jetpack_backup_daily' ), $daily, true ),
+			'security daily'       => array( array( 'jetpack_security_daily' ), $daily, true ),
+			'legacy personal'      => array( array(), $daily, true ),
+			'backup real-time'     => array( array( 'jetpack_backup_realtime' ), $realtime, false ),
+			'backup t1'            => array( array( 'jetpack_backup_t1_yearly' ), $realtime, false ),
+			'security t1'          => array( array( 'jetpack_security_t1_yearly' ), $realtime, false ),
+			'complete'             => array( array( 'jetpack_complete' ), $realtime, false ),
+			'daily and real-time'  => array( array( 'jetpack_backup_daily', 'jetpack_backup_realtime' ), array_merge( $daily, $realtime ), false ),
+			'features unavailable' => array( array( 'jetpack_backup_daily' ), array(), false ),
+			'no backup'            => array( array(), array(), false, false ),
+			'lapsed daily'         => array( array( 'jetpack_backup_daily' ), array(), false, false, 'expired' ),
+		);
+	}
+
+	/**
+	 * A host's own Backup copy reaches a daily site unchanged.
+	 */
+	public function test_backup_daily_copy_keeps_host_copy() {
+		$this->own( array( 'jetpack_backup_daily' ) );
+		set_transient( Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY, array( 'active' => array( 'backups', 'backups-daily' ) ), HOUR_IN_SECONDS );
+		$host   = static function ( $definitions ) {
+			$definitions['backup']['paid_highlights']  = array( 'Host line' );
+			$definitions['backup']['long_description'] = 'Host description';
+			return $definitions;
+		};
+		$backup = $this->in_fresh_locale(
+			'host_keeps_backup_copy',
+			static function () use ( $host ) {
+				add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+				$backup = array_column( Main_Features::get_features(), null, 'slug' )['backup'];
+				remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+				return $backup;
+			}
+		);
+
+		$this->assertSame( array( 'Host line' ), $backup['included_highlights'] );
+		$this->assertSame( 'Host description', $backup['long_description'] );
+	}
+
+	/**
 	 * Protect's heading names Jetpack Scan, the product a site buys, not the free Protect plugin.
 	 */
 	public function test_protect_is_included_with_scan() {
