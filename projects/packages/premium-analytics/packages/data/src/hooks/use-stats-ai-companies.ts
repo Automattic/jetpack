@@ -1,8 +1,13 @@
 /**
+ * External dependencies
+ */
+import { useCallback } from 'react';
+/**
  * Internal dependencies
  */
 import { mergeStatsAiCompaniesComparisonRows } from '../processing/stats';
 import { statsAiCompaniesQuery } from '../queries/stats-ai-companies-query';
+import { useEdgeDataStart } from './use-edge-data-start';
 import { useEdgeScope, withEdgeScope } from './use-edge-scope';
 import { useStatsReport } from './use-stats-report';
 import type { UseStatsOptions } from './use-stats-report';
@@ -12,6 +17,16 @@ import type { ReportParams } from '../utils/search';
 
 export function useStatsAiCompanies( params: ReportParams, options?: UseStatsOptions ) {
 	const scope = useEdgeScope( params );
+	const { comparisonCoverage } = useEdgeDataStart( params, options?.enabled !== false );
+	// A comparison period the logs do not cover from its first day has no change to show.
+	const mergeComparisonRows = useCallback< typeof mergeStatsAiCompaniesComparisonRows >(
+		( primary, comparison ) =>
+			mergeStatsAiCompaniesComparisonRows(
+				primary,
+				comparisonCoverage === 'covered' ? comparison : undefined
+			),
+		[ comparisonCoverage ]
+	);
 	const report = useStatsReport<
 		StatsReportParams,
 		StatsAiCompaniesReport,
@@ -19,7 +34,7 @@ export function useStatsAiCompanies( params: ReportParams, options?: UseStatsOpt
 	>( statsAiCompaniesQuery, scope.params, 'ai-companies', {
 		...options,
 		enabled: options?.enabled !== false && scope.isReady,
-		mergeComparisonRows: mergeStatsAiCompaniesComparisonRows,
+		mergeComparisonRows,
 	} );
 
 	return withEdgeScope( report, scope );
