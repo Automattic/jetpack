@@ -1053,6 +1053,40 @@ class Proposals_Test extends Proposals_TestCase {
 		$this->assertNotSame( $proposal['hash'], $revised['proposal']['hash'] );
 	}
 
+	/**
+	 * The limit keeps every pending proposal within the stale scan, so reopening a stale or rejected one is refused too.
+	 */
+	public function test_a_site_holds_at_most_its_limit_of_pending_proposals(): void {
+		add_filter( 'jetpack_proposals_max_pending', static fn() => 2 );
+		$page_id  = $this->create_post();
+		$item     = static function ( string $title ) use ( $page_id ): array {
+			return array(
+				array(
+					'post_id' => $page_id,
+					'title'   => $title,
+				),
+			);
+		};
+		$rejected = $this->create_proposal( $item( 'Rejected' ) );
+		$this->assert_not_wp_error( Proposals::reject( $rejected['id'], $rejected['hash'] ) );
+		$applied = $this->create_proposal( $item( 'Applied' ) );
+		$stale   = $this->create_proposal( $item( 'Stale' ) );
+
+		$this->assert_wp_error_code( 'proposal_limit_reached', Proposals::create( 'Third', $item( 'Third' ) ), 'two pending proposals fill the limit' );
+
+		$this->assert_not_wp_error( Proposals::apply( $applied['id'], $applied['hash'] ) );
+		$this->assertSame( 'stale', $this->stored( $stale['id'] )['status'] );
+		$first = $this->create_proposal( $item( 'First' ) );
+		$this->create_proposal( $item( 'Second' ) );
+		$this->assert_wp_error_code( 'proposal_limit_reached', Proposals::create( 'Third', $item( 'Third' ) ) );
+		$this->assert_wp_error_code( 'proposal_limit_reached', Proposals::update( $stale['id'], null, $item( 'Revised' ) ), 'revising a stale proposal reopens it' );
+		$this->assert_wp_error_code( 'proposal_limit_reached', Proposals::update( $rejected['id'], null, $item( 'Revised' ) ), 'revising a rejected proposal reopens it' );
+		$this->assertSame( array( 'stale', 'rejected' ), array( $this->stored( $stale['id'] )['status'], $this->stored( $rejected['id'] )['status'] ) );
+
+		$this->assert_not_wp_error( Proposals::discard( $first['id'] ) );
+		$this->assert_not_wp_error( Proposals::update( $rejected['id'], null, $item( 'Revised' ) ) );
+	}
+
 	public function test_applied_proposals_cannot_be_applied_again_discarded_or_revised(): void {
 		$proposal = $this->create_proposal(
 			array(
