@@ -17,6 +17,7 @@ import { ALLOWED_MEDIA_TYPES, LAYOUT_STYLES } from './constants';
 import { TiledGalleryBlockControls, TiledGalleryInspectorControls } from './controls';
 import Layout from './layout';
 import { hasSameColumnShape } from './layout/utils';
+import { pruneCaptions } from './transforms';
 
 const DEFAULT_COLUMNS_COUNT = 3;
 
@@ -43,6 +44,7 @@ const TiledGalleryEdit = ( {
 } ) => {
 	const {
 		align,
+		captions,
 		columns = defaultColumnsNumber( attributes ),
 		imageFilter,
 		images,
@@ -104,7 +106,10 @@ const TiledGalleryEdit = ( {
 		setChanged( true );
 
 		setImages( filteredImages );
-		setAttributes( { columns: columns ? Math.min( filteredImages.length, columns ) : columns } );
+		setAttributes( {
+			columns: columns ? Math.min( filteredImages.length, columns ) : columns,
+			...( captions !== undefined && { captions: pruneCaptions( filteredImages, captions ) } ),
+		} );
 	};
 
 	const onSelectImage = index => () => {
@@ -134,7 +139,10 @@ const TiledGalleryEdit = ( {
 		} );
 
 		setImages( newImages );
-		setAttributes( { columns: columns ? Math.min( files.length, columns ) : columns } );
+		setAttributes( {
+			columns: columns ? Math.min( files.length, columns ) : columns,
+			...( captions !== undefined && { captions: pruneCaptions( newImages, captions ) } ),
+		} );
 
 		setChanged( true );
 	};
