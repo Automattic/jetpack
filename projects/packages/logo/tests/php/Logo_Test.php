@@ -143,7 +143,7 @@ class Logo_Test extends TestCase {
 	}
 
 	/**
-	 * Ensure only WordPress 7.2 and later, pre-releases included, get the core-size menu icon.
+	 * Ensure only WordPress 7.2 and later, pre-releases included, get the outline menu icon.
 	 *
 	 * @dataProvider provide_wp_versions_for_admin_menu_logo
 	 *
@@ -151,7 +151,7 @@ class Logo_Test extends TestCase {
 	 * @param string      $expected_viewbox The viewBox the menu icon should use.
 	 */
 	#[DataProvider( 'provide_wp_versions_for_admin_menu_logo' )]
-	public function test_get_base64_admin_menu_logo_size_follows_wp_version( $wp_version, $expected_viewbox ) {
+	public function test_get_base64_admin_menu_logo_style_follows_wp_version( $wp_version, $expected_viewbox ) {
 		$GLOBALS['_wp_admin_css_colors'] = array(
 			'modern' => (object) array(
 				'icon_colors' => array( 'base' => '#f3f1f1' ),
@@ -180,12 +180,12 @@ class Logo_Test extends TestCase {
 			'7.1'           => array( '7.1.2', '-4 -5 41 41' ),
 			'7.2 alpha'     => array( '7.2-alpha-61234-src', '-4 -5 41 41' ),
 			'no version'    => array( null, '-4 -5 41 41' ),
-			'7.2 beta'      => array( '7.2-beta1', '0 0 24 24' ),
-			'7.2 beta src'  => array( '7.2-beta3-61500-src', '0 0 24 24' ),
-			'7.2 RC'        => array( '7.2-RC1', '0 0 24 24' ),
-			'7.2'           => array( '7.2', '0 0 24 24' ),
-			'7.2 minor'     => array( '7.2.1', '0 0 24 24' ),
-			'later release' => array( '7.3', '0 0 24 24' ),
+			'7.2 beta'      => array( '7.2-beta1', '2 2 20 20' ),
+			'7.2 beta src'  => array( '7.2-beta3-61500-src', '2 2 20 20' ),
+			'7.2 RC'        => array( '7.2-RC1', '2 2 20 20' ),
+			'7.2'           => array( '7.2', '2 2 20 20' ),
+			'7.2 minor'     => array( '7.2.1', '2 2 20 20' ),
+			'later release' => array( '7.3', '2 2 20 20' ),
 		);
 	}
 
