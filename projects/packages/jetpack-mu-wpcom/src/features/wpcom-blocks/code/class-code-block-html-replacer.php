@@ -24,12 +24,12 @@ class Code_Block_HTML_Replacer extends WP_HTML_Processor {
 	 * contents are checked to ensure safety.
 	 *
 	 * @param string      $html The HTML string containing the code block.
-	 * @param array       $tokenized_code_data The tokenized code data.
+	 * @param array|null  $tokenized_code_data The tokenized code data, or null to render the code's lines unhighlighted.
 	 * @param string|null $language_name The language name, if any.
-	 * @return null|array{0: string, 1: string} Null on failure, or array with original code string
-	 *                                          and the tokenized HTML markup.
+	 * @return null|array{0: string, 1: string, 2: int} Null on failure, or array with original code string,
+	 *                                                  the tokenized HTML markup, and the number of lines.
 	 */
-	public static function get_updated_html_with_replaced_content( string $html, array $tokenized_code_data, ?string $language_name ): ?array {
+	public static function get_updated_html_with_replaced_content( string $html, ?array $tokenized_code_data, ?string $language_name ): ?array {
 		$processor = self::create_fragment( $html );
 
 		// Skip leading whitespace
@@ -102,6 +102,14 @@ class Code_Block_HTML_Replacer extends WP_HTML_Processor {
 			! isset( $processor->bookmarks['_code_content_end'] )
 		) {
 			return null;
+		}
+
+		if ( null === $tokenized_code_data ) {
+			$tokenized_code_data = array_map(
+				// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+				fn( $line ) => array( array( base64_encode( $line ) ) ),
+				preg_split( '/\r\n?|\n/', $code_string )
+			);
 		}
 
 		$replacement_code_html = array();
@@ -190,6 +198,6 @@ class Code_Block_HTML_Replacer extends WP_HTML_Processor {
 			return null;
 		}
 
-		return array( $code_string, $html );
+		return array( $code_string, $html, \count( $tokenized_code_data ) );
 	}
 }

@@ -187,6 +187,30 @@ abstract class Code_Block {
 	}
 
 	/**
+	 * Enqueue the script module that highlights blocks saved without tokens.
+	 */
+	private static function enqueue_highlight_assets() {
+		static $done = false;
+		if ( $done ) {
+			return;
+		}
+		$done = true;
+
+		$asset_path = Jetpack_Mu_Wpcom::BASE_DIR . 'build-module/wpcom-blocks-code-highlight/wpcom-blocks-code-highlight.asset.php';
+		if ( ! is_readable( $asset_path ) ) {
+			return;
+		}
+
+		$asset_file = include $asset_path;
+		wp_enqueue_script_module(
+			self::MODULE_PREFIX . 'block-highlight',
+			plugins_url( 'build-module/wpcom-blocks-code-highlight/wpcom-blocks-code-highlight.js', Jetpack_Mu_Wpcom::BASE_FILE ),
+			$asset_file['dependencies'],
+			$asset_file['version']
+		);
+	}
+
+	/**
 	 * Get the module asset data.
 	 *
 	 * @return array
@@ -468,18 +492,29 @@ abstract class Code_Block {
 	 * @param string $content The block content.
 	 */
 	public static function render_block( array $attributes, string $content ): string {
-		if ( empty( $attributes['tokenizedLines'] ) || ! \is_array( $attributes['tokenizedLines'] ) ) {
+		$tokenized_lines = ! empty( $attributes['tokenizedLines'] ) && \is_array( $attributes['tokenizedLines'] )
+			? $attributes['tokenizedLines']
+			: null;
+
+		// Blocks saved outside the editor have a language but no tokens; the browser highlights them.
+		$needs_highlighting = null === $tokenized_lines && ! empty( $attributes['language'] ) && \is_string( $attributes['language'] );
+		if ( null === $tokenized_lines && ! $needs_highlighting ) {
 			return $content;
 		}
 
-		$processed_content = Code_Block_HTML_Replacer::get_updated_html_with_replaced_content( $content, $attributes['tokenizedLines'], $attributes['language'] );
+		$processed_content = Code_Block_HTML_Replacer::get_updated_html_with_replaced_content( $content, $tokenized_lines, $attributes['language'] );
 		if ( null === $processed_content ) {
 			return $content;
 		}
-		list( $code_string, $replaced_content ) = $processed_content;
+		list( $code_string, $replaced_content, $line_count ) = $processed_content;
 
 		$extra_attrs      = array();
 		$style_properties = array();
+
+		if ( $needs_highlighting ) {
+			$extra_attrs['data-highlight-language'] = $attributes['language'];
+			self::enqueue_highlight_assets();
+		}
 
 		if ( $attributes['showCopyButton'] ?? false ) {
 			self::enqueue_view_assets();
@@ -493,7 +528,7 @@ abstract class Code_Block {
 				: 1;
 
 			$max_line_number_width = floor(
-				log10( $line_numbers_start_at + \count( $attributes['tokenizedLines'] ) - 1 )
+				log10( $line_numbers_start_at + $line_count - 1 )
 			) + 1;
 
 			if ( $line_numbers_start_at !== 1 ) {
