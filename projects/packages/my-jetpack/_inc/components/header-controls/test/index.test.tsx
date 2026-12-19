@@ -4,7 +4,11 @@ import { render as rtlRender, screen, waitFor, within } from '@testing-library/r
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import HeaderControls, { getHeaderControls } from '../';
-import { QUERY_PURCHASES_KEY, REST_API_SITE_PURCHASES_ENDPOINT } from '../../../data/constants';
+import {
+	QUERY_PURCHASES_KEY,
+	REST_API_AI_USAGE_ENDPOINT,
+	REST_API_SITE_PURCHASES_ENDPOINT,
+} from '../../../data/constants';
 import { getSimpleQueryKey } from '../../../data/use-simple-query';
 import useAnalytics from '../../../hooks/use-analytics';
 import { useConnectionState } from '../../../hooks/use-connection-state';
@@ -71,15 +75,18 @@ const render = ( ui: ReactElement, queryClient = new QueryClient() ) =>
 	} );
 
 const mockApiFetch = apiFetch as jest.MockedFunction< typeof apiFetch >;
+const purchasesRequests = () =>
+	mockApiFetch.mock.calls.filter(
+		( [ options ] ) => options.path === REST_API_SITE_PURCHASES_ENDPOINT
+	);
+const mockUseMyJetpackConnection = useMyJetpackConnection as jest.MockedFunction<
+	typeof useMyJetpackConnection
+>;
 const mockRecordEvent = jest.fn();
 const mockUseAnalytics = useAnalytics as jest.MockedFunction< typeof useAnalytics >;
 const mockUseConnectionState = useConnectionState as jest.MockedFunction<
 	typeof useConnectionState
 >;
-const mockUseMyJetpackConnection = useMyJetpackConnection as jest.MockedFunction<
-	typeof useMyJetpackConnection
->;
-
 const stateWith = ( overrides: Partial< ConnectionState > ): ConnectionState => ( {
 	id: 'connected',
 	label: 'Site and account connected',
@@ -91,8 +98,21 @@ const stateWith = ( overrides: Partial< ConnectionState > ): ConnectionState => 
 const setPageState = ( myJetpackFlags: Record< string, boolean > = {} ) => {
 	window.myJetpackInitialState = {
 		userIsAdmin: false,
+		isJetpackPluginActive: true,
 		myJetpackFlags,
 	} as unknown as typeof window.myJetpackInitialState;
+};
+
+const mockAiUsage = ( usage: object, { isUserConnected = true, hostAllowsAi = true } = {} ) => {
+	setPageState( { hostAllowsAi } );
+	mockUseMyJetpackConnection.mockReturnValue( {
+		isSiteConnected: true,
+		isUserConnected,
+		userConnectionData: {},
+	} as ReturnType< typeof useMyJetpackConnection > );
+	mockApiFetch.mockImplementation( ( { path } ) =>
+		Promise.resolve( path === REST_API_AI_USAGE_ENDPOINT ? usage : [] )
+	);
 };
 
 const openControl = async () => {
@@ -423,6 +443,72 @@ describe( 'HeaderControls', () => {
 		expect( opens ).toHaveLength( 2 );
 	} );
 
+	it.each( [
+		[
+			'the free plan',
+			{ 'current-tier': { value: 0 }, 'requests-count': 17, 'requests-limit': 20 },
+			[ 'Available AI requests', '3 of 20' ],
+		],
+		[
+			'a tiered plan',
+			{
+				'current-tier': { value: 1000, limit: 1000 },
+				'requests-count': 5000,
+				'usage-period': { 'requests-count': 132, 'next-start': '2027-01-01 00:00:00' },
+			},
+			[ '868 of 1,000', 'Resets Jan 1' ],
+		],
+		[
+			'a tiered plan whose reset date carries an offset',
+			{
+				'current-tier': { value: 1000, limit: 1000 },
+				'usage-period': { 'requests-count': 132, 'next-start': '2027-01-01T00:00:00Z' },
+			},
+			[ 'Resets Jan 1' ],
+		],
+	] )( 'meters the AI requests of %s', async ( _, usage, lines ) => {
+		mockAiUsage( usage );
+		render( <HeaderControls trackingContext="my-jetpack" /> );
+
+		const dialog = await openControl();
+
+		for ( const line of lines ) {
+			await expect( within( dialog ).findByText( line ) ).resolves.toBeInTheDocument();
+		}
+	} );
+
+	it( 'shows no AI requests on an unlimited plan', async () => {
+		mockAiUsage( { 'current-tier': { value: 1 }, 'requests-count': 132, 'requests-limit': 20 } );
+		render( <HeaderControls trackingContext="my-jetpack" /> );
+
+		const dialog = await openControl();
+		await expect(
+			within( dialog ).findByText( /Jetpack Essentials/ )
+		).resolves.toBeInTheDocument();
+
+		expect( within( dialog ).queryByText( 'Available AI requests' ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		[ 'a user whose account is not connected', { isUserConnected: false } ],
+		[ 'a host that turns AI off', { hostAllowsAi: false } ],
+	] )( 'does not request AI usage for %s', async ( _, gates ) => {
+		mockAiUsage(
+			{ 'current-tier': { value: 0 }, 'requests-count': 17, 'requests-limit': 20 },
+			gates
+		);
+		render( <HeaderControls trackingContext="my-jetpack" /> );
+
+		const dialog = await openControl();
+		await expect(
+			within( dialog ).findByText( /Jetpack Essentials/ )
+		).resolves.toBeInTheDocument();
+
+		expect( mockApiFetch ).not.toHaveBeenCalledWith(
+			expect.objectContaining( { path: REST_API_AI_USAGE_ENDPOINT } )
+		);
+	} );
+
 	it( 'loads the plan once, on first open', async () => {
 		render( <HeaderControls trackingContext="my-jetpack" /> );
 
@@ -434,7 +520,7 @@ describe( 'HeaderControls', () => {
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		await openControl();
 
-		expect( mockApiFetch ).toHaveBeenCalledTimes( 1 );
+		expect( purchasesRequests() ).toHaveLength( 1 );
 	} );
 
 	it( 'reuses purchases the page has already loaded', async () => {
@@ -451,7 +537,7 @@ describe( 'HeaderControls', () => {
 		await openControl();
 
 		await expect( screen.findByText( /Jetpack Essentials/ ) ).resolves.toBeInTheDocument();
-		expect( mockApiFetch ).not.toHaveBeenCalled();
+		expect( purchasesRequests() ).toHaveLength( 0 );
 	} );
 
 	it( "tags the plan links' Tracks events with the header and its host page", async () => {
