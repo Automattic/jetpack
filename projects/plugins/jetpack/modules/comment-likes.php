@@ -179,11 +179,25 @@ class Jetpack_Comment_Likes {
 			return;
 		}
 
-		if ( ! wp_style_is( 'open-sans', 'registered' ) ) {
-			wp_register_style( 'open-sans', 'https://fonts.googleapis.com/css?family=Open+Sans', array(), JETPACK__VERSION );
-		}
-		wp_enqueue_style( 'jetpack_likes', plugins_url( 'likes/style.css', __FILE__ ), array( 'open-sans' ), JETPACK__VERSION );
-		wp_enqueue_script( 'jetpack_likes_queuehandler', plugins_url( 'likes/queuehandler.js', __FILE__ ), array(), JETPACK__VERSION, true );
+		// Same handles and files as the Likes module, so whichever registers first is reused.
+		$style_url = Assets::get_file_url_for_environment(
+			'_inc/build/likes/style.min.css',
+			'modules/likes/style.css'
+		);
+		wp_enqueue_style( 'jetpack_likes', $style_url, array(), JETPACK__VERSION );
+		/** This filter is documented in projects/plugins/jetpack/load-jetpack.php */
+		$style_path = JETPACK__PLUGIN_DIR . ( apply_filters( 'jetpack_should_use_minified_assets', true ) ? '_inc/build/likes/style.min.css' : 'modules/likes/style.css' );
+		wp_style_add_data( 'jetpack_likes', 'path', $style_path );
+		wp_register_script(
+			'jetpack_likes_queuehandler',
+			Assets::get_file_url_for_environment(
+				'_inc/build/likes/queuehandler.min.js',
+				'modules/likes/queuehandler.js'
+			),
+			array(),
+			JETPACK__VERSION,
+			true
+		);
 	}
 
 	/**
@@ -219,6 +233,8 @@ class Jetpack_Comment_Likes {
 		if ( false === has_action( 'wp_footer', 'jetpack_likes_master_iframe' ) ) {
 			add_action( 'wp_footer', 'jetpack_likes_master_iframe', 21 );
 		}
+
+		wp_enqueue_script( 'jetpack_likes_queuehandler' );
 
 		$uniqid = uniqid();
 
