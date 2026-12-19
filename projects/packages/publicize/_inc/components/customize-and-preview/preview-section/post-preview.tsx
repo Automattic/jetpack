@@ -24,8 +24,7 @@ export type PostPreviewProps = {
 };
 
 /**
- * Combines title and excerpt, removing internal line breaks from the excerpt.
- * Social networks display title on a separate line, then the excerpt without internal line breaks.
+ * Combines title and excerpt, keeping the excerpt's paragraph breaks.
  *
  * @param {string} title   - The title text.
  * @param {string} excerpt - The excerpt text.
@@ -33,8 +32,8 @@ export type PostPreviewProps = {
  * @return {string} - Combined text with title and excerpt separated by double newline.
  */
 function getCombinedText( title: string, excerpt: string ): string {
-	const excerptWithoutLineBreaks = excerpt.replace( /\n+/g, ' ' );
-	return `${ title }\n\n${ excerptWithoutLineBreaks }`;
+	const normalizedExcerpt = excerpt.replace( /\r\n?/g, '\n' ).replace( /\n{3,}/g, '\n\n' );
+	return `${ title }\n\n${ normalizedExcerpt }`;
 }
 
 /**
@@ -95,9 +94,7 @@ export function PostPreview( { connection, previewData }: PostPreviewProps ) {
 						address: user.externalName,
 						displayName: user.displayName,
 					} }
-					customText={ decodeEntities(
-						message || `${ title }\n\n${ excerpt.replaceAll( /[\s\n]/g, ' ' ) }`
-					) }
+					customText={ decodeEntities( message || getCombinedText( title, excerpt ) ) }
 					customImage={ customImage }
 				/>
 			);
