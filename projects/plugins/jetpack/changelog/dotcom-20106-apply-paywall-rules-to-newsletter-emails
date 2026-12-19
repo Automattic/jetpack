@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: Apply paywall rules to newsletter email eligibility behind the disabled newsletter-paywall-rules feature flag.
+
+
