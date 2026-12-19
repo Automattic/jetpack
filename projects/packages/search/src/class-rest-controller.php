@@ -413,8 +413,8 @@ class REST_Controller {
 			);
 		}
 
-		// AI Answers cannot be turned on while the site-wide Jetpack AI switch is
-		// off. Turning it off stays allowed, so a saved choice can still be cleared.
+		// AI Answers cannot be turned on while the host or the site-wide Jetpack AI
+		// switch has AI off. Turning it off stays allowed, so a saved choice can still be cleared.
 		if ( true === $ai_answers_enabled && ! AI_Answers::is_master_enabled() ) {
 			return new WP_Error(
 				'rest_invalid_arguments',
