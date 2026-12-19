@@ -345,19 +345,35 @@ export const applyUpdateEnv = ( filePath, conflicts ) => {
 };
 
 /**
- * Whether the hybrid tools/docker/.env parallel-instance machinery (reading keys as a base
- * layer, conflict warnings, append-on-`up --name` persistence) applies to this invocation.
+ * Whether the flag/.env conflict warnings and append-on-`up --name` persistence apply to this
+ * invocation.
  *
  * Scoped to `up` on `type === 'dev'`. The e2e flow runs `docker --type e2e --name t1 up`,
- * which sets argv.name but manages its own fixed ports and project name — it must neither
- * read parallel keys from nor write them to the shared .env. Keeping the gate here (rather
- * than only inline at the call sites) mirrors resolveDevCloneSource being "correct on its
- * own terms" and makes the e2e exclusion unit-testable.
+ * which sets argv.name but manages its own fixed ports and project name — it must not write
+ * parallel keys to the shared .env. Keeping the gate here (rather than only inline at the call
+ * sites) mirrors resolveDevCloneSource being "correct on its own terms" and makes the e2e
+ * exclusion unit-testable.
  *
  * @param {object} argv - Yargs argv.
- * @return {boolean} true when parallel-env reads/writes should run.
+ * @return {boolean} true when parallel-env conflict checks and writes should run.
  */
 export const shouldManageParallelEnv = argv => argv.type === 'dev' && argv._[ 1 ] === 'up';
+
+/**
+ * Fill unset flags from tools/docker/.env, so every command reaches the instance `up` started
+ * from this checkout rather than jetpack_dev. Skipped for e2e, which keeps its own name and ports.
+ *
+ * @param {object} argv - Yargs argv (mutated in place).
+ * @return {object} Parsed .env contents, or an empty object when not read.
+ */
+export const loadEnvFileDefaults = argv => {
+	if ( argv.type === 'e2e' ) {
+		return {};
+	}
+	const fileEnv = readEnvFile();
+	augmentArgvFromEnvFile( argv, fileEnv );
+	return fileEnv;
+};
 
 /**
  * Decides which source instance to clone the DB from when bringing up a dev container, if any.
@@ -832,17 +848,13 @@ const hasConnection = async () => {
 const defaultDockerCmdHandler = async argv => {
 	printPreCmdMsg( argv );
 
-	// Hybrid .env handling for `up`: read .env as a base layer (flags still win),
+	// Hybrid .env handling: read .env as a base layer (flags still win); on `up`, also
 	// surface conflicts as warnings (or rewrite when --update-env is set), and persist
 	// parallel-instance keys after a successful `up --name`. See tools/docker/README.md
 	// § "Parallel development environments" for the full precedence + semantics.
-	// Scoped via shouldManageParallelEnv (`up` + `type === 'dev'`): the e2e flow runs with a
-	// fixed `--name t1` and manages its own ports, so it must neither read parallel keys from
-	// nor write them to the shared tools/docker/.env.
+	const flagSnapshot = snapshotFlagArgv( argv );
+	const fileEnv = loadEnvFileDefaults( argv );
 	if ( shouldManageParallelEnv( argv ) ) {
-		const flagSnapshot = snapshotFlagArgv( argv );
-		const fileEnv = readEnvFile();
-		augmentArgvFromEnvFile( argv, fileEnv );
 		const conflicts = detectEnvConflicts( flagSnapshot, fileEnv );
 		if ( conflicts.length ) {
 			if ( argv.updateEnv ) {
@@ -1072,16 +1084,28 @@ export const buildExecCmd = argv => {
 };
 
 /**
+ * Compose args that fetch the WordPress PHPUnit suite into the container if it's missing.
+ *
+ * @return {Array} Array of shell arguments
+ */
+const wpTestsSetupCmd = () =>
+	buildComposeFiles().concat( [ 'exec', '-T', 'wordpress', '/var/scripts/setup-wp-tests.sh' ] );
+
+/**
  * Execution handler for `... exec wordpress` commands
  *
  * @param {object} argv - Yargs object
  */
 const execDockerCmdHandler = argv => {
+	loadEnvFileDefaults( argv );
 	printPreCmdMsg( argv );
 
 	const envOpts = buildEnv( argv );
 	const opts = buildExecCmd( argv );
 
+	if ( argv._[ 1 ] === 'phpunit' ) {
+		composeExecutor( argv, wpTestsSetupCmd(), envOpts );
+	}
 	composeExecutor( argv, opts, envOpts );
 };
 
@@ -1433,6 +1457,8 @@ export function dockerDefine( yargs ) {
 							array: true,
 						} ),
 					handler: argv => {
+						loadEnvFileDefaults( argv );
+						composeExecutor( argv, wpTestsSetupCmd(), buildEnv( argv ) );
 						// Get all the commands to run
 						const allCmds = buildExecCmd( argv );
 						let hasFailure = false;

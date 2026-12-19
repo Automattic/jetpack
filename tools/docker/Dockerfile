@@ -121,11 +121,12 @@ COPY ./config/wp-tests-config.php /var/lib/jetpack-config/wp-tests-config.php
 # Copy a default set of settings for SMTP.
 COPY ./config/ssmtp.conf /etc/ssmtp/ssmtp.conf
 
-# Copy our cmd bash script.
+# Copy our cmd bash script, and the test-suite setup it runs.
 COPY ./bin/run.sh /usr/local/bin/run
+COPY ./bin/setup-wp-tests.sh /usr/local/bin/setup-wp-tests
 
-# Make our cmd script be executable.
-RUN chmod +x /usr/local/bin/run
+# Make our cmd scripts be executable.
+RUN chmod +x /usr/local/bin/run /usr/local/bin/setup-wp-tests
 
 # Set the working directory for the next commands.
 WORKDIR /var/www/html

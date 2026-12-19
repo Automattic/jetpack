@@ -164,7 +164,7 @@ To avoid that, seed the worktree's `.env` once:
 tools/docker/bin/seed-worktree-env.sh
 ```
 
-This writes a unique `COMPOSE_PROJECT_NAME` (derived from git's worktree id — fixed when the worktree was created, not the current folder name — e.g. `jetpack_<id>`) plus a free set of host ports that avoid the primary instance and every other worktree. Ports are allocated as the first free value at or above a per-service base — `8080` (WordPress), `8282` (phpMyAdmin), `1180` (inbox), `2525` (SMTP), `2222` (SFTP) — so the values that land in `.env` are predictable. After that, a bare `jetpack docker up -d` brings up an isolated instance for this worktree, and subsequent `up`s are stable. The script is:
+This writes a unique `COMPOSE_PROJECT_NAME` (derived from git's worktree id — fixed when the worktree was created, not the current folder name — e.g. `jetpack_<id>`) plus a free set of host ports that avoid the primary instance and every other worktree. Ports are allocated as the first free value at or above a per-service base — `8080` (WordPress), `8282` (phpMyAdmin), `1180` (inbox), `2525` (SMTP), `2222` (SFTP) — so the values that land in `.env` are predictable. After that, a bare `jetpack docker up -d` brings up an isolated instance for this worktree, and subsequent `up`s are stable. The other `jetpack docker` commands run from the worktree (`install`, `phpunit`, `wp`, `sh`, `down`, …) read the same `.env`, so they reach this worktree's instance too. The script is:
 
 - **host-only** — run it on your machine, not inside the container;
 - **idempotent** — it only fills in the keys that are missing (so it also backfills ports for a name-only `.env` left by `up --name`) and is a no-op once fully configured, so it's safe to run before every `up`;
@@ -231,9 +231,9 @@ jetpack docker install --name clean --port 8090
 
 #### How `.env` is used
 
-The CLI treats the worktree's `tools/docker/.env` as a per-instance config file, in addition to (not instead of) the CLI flags. This means a worktree configured once can be brought back up with bare `jetpack docker up` afterwards — the flag set above is only needed on the first invocation.
+The CLI treats the worktree's `tools/docker/.env` as a per-instance config file, in addition to (not instead of) the CLI flags. This means a worktree configured once can be brought back up with bare `jetpack docker up` afterwards, and bare `jetpack docker install`, `phpunit`, `down` and so on reach the same instance — the flag set above is only needed on the first invocation.
 
-**Read precedence on `up`** (last wins):
+**Read precedence** (last wins), for every command except `--type e2e`:
 
 `tools/docker/default.env` → worktree's `tools/docker/.env` → CLI flags → `process.env`
 
@@ -288,7 +288,7 @@ jetpack docker clean --name feature
 git worktree remove ../jetpack-feature
 ```
 
-Each of the above needs the same `--name` you used when bringing the instance up. The primary `jetpack_dev` instance is untouched.
+From the worktree whose `.env` names the instance, the bare commands are enough; anywhere else, pass the same `--name` you used when bringing the instance up. The primary `jetpack_dev` instance is untouched.
 
 #### Notes & gotchas
 
@@ -298,7 +298,7 @@ Each of the above needs the same `--name` you used when bringing the instance up
 
 ### Running unit tests
 
-These commands require the WordPress container to be running.
+These commands require the WordPress container to be running. If the instance doesn't have the WordPress PHPUnit test suite yet, `phpunit` fetches the one matching its WordPress version into `tools/docker/wordpress-develop` first. The primary `jetpack_dev` instance also fetches it at start.
 
 ```sh
 jetpack docker phpunit jetpack
