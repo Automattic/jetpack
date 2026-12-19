@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+AI tab: Show requests for ranges longer than a year, counting the last two years the edge data keeps, instead of asking for a shorter period.

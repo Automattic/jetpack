@@ -37,35 +37,17 @@ type AiCompanySummaryProps = WidgetRenderProps< AiCompanySummaryRenderAttributes
 
 function AiCompanySummaryInner( { chartType }: { chartType: MetricTabsChartType } ) {
 	const { reportParams } = useWidgetRootContext();
-	const {
-		metrics,
-		period,
-		isLoading,
-		isFetching,
-		isError,
-		isEmpty,
-		hasCompany,
-		isRangeTooLong,
-		error,
-		refetch,
-	} = useCompanyRequests( reportParams );
+	const { metrics, period, isLoading, isFetching, isError, isEmpty, hasCompany, error, refetch } =
+		useCompanyRequests( reportParams );
 
-	let empty;
-	if ( ! hasCompany ) {
-		empty = {
-			description: __(
-				'Open an AI company to see its requests here.',
-				'jetpack-premium-analytics-pkg'
-			),
-		};
-	} else if ( isRangeTooLong ) {
-		empty = {
-			description: __(
-				'Requests are available for up to a year at a time. Choose a shorter period.',
-				'jetpack-premium-analytics-pkg'
-			),
-		};
-	}
+	const empty = hasCompany
+		? undefined
+		: {
+				description: __(
+					'Open an AI company to see its requests here.',
+					'jetpack-premium-analytics-pkg'
+				),
+			};
 
 	return (
 		<Stack direction="column" className={ styles.root }>

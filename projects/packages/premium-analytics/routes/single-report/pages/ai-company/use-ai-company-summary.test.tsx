@@ -105,27 +105,27 @@ describe( 'useAiCompanySummary', () => {
 			wrapper: AnalyticsQueryClientProvider,
 		} );
 
-		expect( siteDay( result.current.allTimeStart ) ).toBe( '2025-12-02' );
+		expect( siteDay( result.current.allTimeStart ) ).toBe( '2024-12-02' );
 
 		await act( async () => {
 			jest.advanceTimersByTime( 60 * 1000 );
 		} );
 
-		expect( siteDay( result.current.allTimeStart ) ).toBe( '2025-12-03' );
+		expect( siteDay( result.current.allTimeStart ) ).toBe( '2024-12-03' );
 	} );
 
-	it( 'starts All time 365 site days back when a daylight saving change falls in the year', () => {
+	it( 'starts All time 730 site days back when a daylight saving change falls in the window', () => {
 		setSettings( {
 			...DEFAULT_SETTINGS,
 			timezone: { offset: -4, offsetFormatted: '-4', string: 'America/New_York', abbr: '' },
 		} );
-		// 00:30 on March 9 in New York; a year back that wall time is on standard time.
+		// 00:30 on March 9 in New York; two years back that wall time is on standard time.
 		jest.setSystemTime( new Date( '2026-03-09T04:30:00Z' ) );
 
 		const { result } = renderHook( () => useAiCompanySummary( 'openai' ), {
 			wrapper: AnalyticsQueryClientProvider,
 		} );
 
-		expect( siteDay( result.current.allTimeStart ) ).toBe( '2025-03-09' );
+		expect( siteDay( result.current.allTimeStart ) ).toBe( '2024-03-09' );
 	} );
 } );

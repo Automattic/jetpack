@@ -189,14 +189,4 @@ describe( 'RequestsBySource', () => {
 		expect( screen.getByText( 'We couldn’t find results for this time period.' ) ).toBeVisible();
 		expect( screen.queryByRole( 'listitem' ) ).not.toBeInTheDocument();
 	} );
-
-	it( 'asks for a shorter period when the range is longer than the edge data serves', () => {
-		mockUseStatsEdgeBotRequests.mockReturnValue(
-			requestsResult( { human: 0, ai: 0, other: 0, blocked: 0 } )
-		);
-
-		renderWidget( { from: '2023-11-08', to: '2026-11-07', interval: 'month' } );
-
-		expect( screen.getByText( /Choose a shorter period\./ ) ).toBeVisible();
-	} );
 } );

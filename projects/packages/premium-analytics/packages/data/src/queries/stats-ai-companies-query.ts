@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { edgeWindow, isEdgeWindowTooLong, type EdgeScopeParams } from './edge-window';
+import { edgeWindow, type EdgeScopeParams } from './edge-window';
 import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 
 /** The template's most companies; past it the rest come summed, with no company to open. */
@@ -30,7 +30,7 @@ export const statsAiCompaniesQuery = (
 			...( params.url ? { url: params.url } : {} ),
 		},
 		sanitizer: 'aiCompanies',
-		enabled: !! ( start && end ) && ! isEdgeWindowTooLong( params ),
+		enabled: !! ( start && end ),
 		windowEnd: params.to || null,
 	} );
 };

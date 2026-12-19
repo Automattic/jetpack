@@ -1,11 +1,7 @@
 /**
  * External dependencies
  */
-import {
-	getDefaultQueryParams,
-	queryClient,
-	type ReportParams,
-} from '@jetpack-premium-analytics/data';
+import { getDefaultQueryParams, queryClient } from '@jetpack-premium-analytics/data';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -215,35 +211,6 @@ describe( 'TopAiPages', () => {
 		await expect(
 			screen.findByText( 'We couldn’t find results for this time period.' )
 		).resolves.toBeInTheDocument();
-	} );
-
-	it( 'asks for a shorter period instead of a request the table refuses', () => {
-		// No preset: the widget root would read the range back from it.
-		renderWidget( { from: '2023-11-08', to: '2026-11-07', interval: 'month' } as ReportParams );
-
-		expect( screen.getByText( /Choose a shorter period\./ ) ).toBeVisible();
-		expect( mockApiFetch ).not.toHaveBeenCalled();
-	} );
-
-	it( 'drops the previous pages when the period grows past what the table serves', async () => {
-		const { rerender } = renderWidget( {
-			from: '2026-11-01',
-			to: '2026-11-07',
-			interval: 'day',
-		} as ReportParams );
-		await expect( screen.findByText( '/robots.txt' ) ).resolves.toBeInTheDocument();
-
-		rerender(
-			<TopAiPages
-				attributes={ {
-					reportParams: { from: '2023-11-08', to: '2026-11-07', interval: 'month' } as ReportParams,
-				} }
-			/>
-		);
-
-		await expect( screen.findByText( /Choose a shorter period\./ ) ).resolves.toBeVisible();
-		expect( screen.queryByText( '/robots.txt' ) ).not.toBeInTheDocument();
-		expect( mockApiFetch ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'keeps the pages on screen when a refetch fails', async () => {
