@@ -4,6 +4,7 @@ jest.mock( '@wordpress/data', () => ( {
 		callback( () => ( {
 			supportsSearch: () => mockPlan.supportsSearch,
 			isFreePlan: () => mockPlan.isFreePlan,
+			isReaderChatAvailable: () => true,
 		} ) ),
 } ) );
 jest.mock( 'store', () => ( { STORE_ID: 'search' } ) );
@@ -49,6 +50,8 @@ jest.mock( '@wordpress/ui', () => ( {
 			{ children }
 		</span>
 	),
+	Link: ( { children, href } ) => <a href={ href }>{ children }</a>,
+	Text: ( { children } ) => <p>{ children }</p>,
 } ) );
 
 jest.mock(
@@ -97,6 +100,14 @@ describe( 'ReaderChatControl', () => {
 		render( <ReaderChatControl { ...defaultProps } isEnabled updateOptions={ updateOptions } /> );
 		fireEvent.click( screen.getByRole( 'checkbox', { name: /Enable Site Chat/i } ) );
 		expect( updateOptions ).toHaveBeenCalledWith( { reader_chat: false } );
+	} );
+
+	test( 'links AI Answers to its tab', () => {
+		render( <ReaderChatControl { ...defaultProps } /> );
+		expect( screen.getByRole( 'link', { name: 'AI Answers' } ) ).toHaveAttribute(
+			'href',
+			'#/ai-answers'
+		);
 	} );
 
 	test( 'renders nothing when the setting is not available', () => {

@@ -1,0 +1,6 @@
+// Keep links clickable when the settings are gated or under an overlay.
+.jp-search-ai-features-note a {
+	position: relative;
+	z-index: 1;
+	pointer-events: auto;
+}

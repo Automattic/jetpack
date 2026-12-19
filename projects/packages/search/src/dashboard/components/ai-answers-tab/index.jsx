@@ -4,6 +4,7 @@ import { TextareaControl, ToggleControl } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { Button, Notice, Stack } from '@wordpress/ui';
+import AiFeaturesNote from 'components/ai-features-note';
 import useAiAnswersSettings, { DEFAULT_PERSONALITY } from 'hooks/use-ai-answers-settings';
 import useProductCheckoutWorkflow from 'hooks/use-product-checkout-workflow';
 import useSearchSettings from 'hooks/use-search-settings';
@@ -144,6 +145,7 @@ export default function AiAnswersTab() {
 								className="jp-search-dashboard-toggle lg-col-span-12 md-col-span-8 sm-col-span-4"
 								disabled={ isToggleDisabled }
 							/>
+							<AiFeaturesNote feature="ai-answers" />
 
 							{ ! isLoading && ! isUnavailable && (
 								<>

@@ -3,12 +3,8 @@ import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { Badge } from '@wordpress/ui';
 import { useCallback } from 'react';
+import AiFeaturesNote from 'components/ai-features-note';
 import { STORE_ID } from 'store';
-
-const READER_CHAT_DESCRIPTION = __(
-	'Let visitors ask your site questions and get answers from your content.',
-	'jetpack-search-pkg'
-);
 
 /**
  * Reader Chat opt-in control. Reads and writes the reader_chat option
@@ -66,9 +62,7 @@ export default function ReaderChatControl( {
 			</div>
 			<div className="jp-search-dashboard-row">
 				<div className="jp-form-search-settings-group__toggle-description lg-col-span-12 md-col-span-8 sm-col-span-4">
-					<p className="jp-form-search-settings-group__toggle-explanation">
-						{ READER_CHAT_DESCRIPTION }
-					</p>
+					<AiFeaturesNote feature="site-chat" />
 					{ ! supportsPaidSearch && (
 						<p>
 							{ __( 'Site Chat requires a paid Jetpack Search plan.', 'jetpack-search-pkg' ) }{ ' ' }

@@ -36,8 +36,12 @@
 	padding: 2.5em 0;
 
 	&.jp-search-ai-answers-tab__settings--gated {
-		opacity: 0.5;
 		pointer-events: none;
+
+		// Dim the children, not the block, so the AI features note stays opaque.
+		.jp-search-ai-answers-tab__settings-inner > :not(.jp-search-ai-features-note) {
+			opacity: 0.5;
+		}
 	}
 }
 
