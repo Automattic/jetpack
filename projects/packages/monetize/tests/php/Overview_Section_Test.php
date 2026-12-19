@@ -116,7 +116,7 @@ class Overview_Section_Test extends BaseTestCase {
 	 * @param bool  $expected          Expected isWpcomStaging value.
 	 */
 	#[DataProvider( 'provide_is_wpcom_staging' )]
-	public function test_is_wpcom_staging( $constants, $is_staging_option, $expected ) {
+	public function test_reports_wpcom_staging_only_on_wpcom_with_staging_option( $constants, $is_staging_option, $expected ) {
 		foreach ( $constants as $name => $value ) {
 			Constants::set_constant( $name, $value );
 		}

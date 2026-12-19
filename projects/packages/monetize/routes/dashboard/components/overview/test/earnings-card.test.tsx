@@ -6,17 +6,15 @@ import { wpcomFetch } from '../../../data/wpcom-fetch';
 import EarningsCard, { CommissionFees } from '../earnings-card';
 
 let mockFeeUpgradeUrl = '';
-let mockIsWpcomStaging = false;
+let mockIsWpcomStaging: boolean | undefined;
 
-jest.mock( '../state', () => ( {
-	getOverviewState: () => ( {
-		upgradeCommission: 0.02,
-		feeUpgradeUrl: mockFeeUpgradeUrl,
-		isWpcomStaging: mockIsWpcomStaging,
-	} ),
-} ) );
 jest.mock( '../../../data/state', () => ( {
 	getPageData: () => ( { upgradeUrl: 'https://example.com/upgrade', tracks: true } ),
+	getSectionState: () => ( {
+		upgradeCommission: 0.02,
+		feeUpgradeUrl: mockFeeUpgradeUrl,
+		...( mockIsWpcomStaging !== undefined ? { isWpcomStaging: mockIsWpcomStaging } : {} ),
+	} ),
 } ) );
 jest.mock( '../../../data/wpcom-fetch', () => ( { wpcomFetch: jest.fn() } ) );
 jest.mock( '../../../data/tracking' );
@@ -49,14 +47,14 @@ describe( 'EarningsCard', () => {
 
 describe( 'CommissionFees', () => {
 	beforeEach( () => {
-		mockIsWpcomStaging = false;
+		mockIsWpcomStaging = undefined;
 	} );
 
 	it( 'hides the fee notice on a WordPress.com staging site', () => {
 		mockIsWpcomStaging = true;
-		render( <CommissionFees commission={ 0.1 } tab="overview" /> );
+		const { container } = render( <CommissionFees commission={ 0.1 } tab="overview" /> );
 
-		expect( screen.queryByText( /transaction fee for payments/ ) ).not.toBeInTheDocument();
+		expect( container ).toBeEmptyDOMElement();
 	} );
 
 	it.each( [
