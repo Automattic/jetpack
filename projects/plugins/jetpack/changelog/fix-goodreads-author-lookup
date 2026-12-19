@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Goodreads block: Make embedding author profile links more reliable on slower connections.
