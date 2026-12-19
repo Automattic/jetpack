@@ -124,7 +124,27 @@ class Odyssey_Config_Data_Test extends Stats_TestCase {
 		$this->assertTrue( $site['options']['has_stats_settings'] );
 		$this->assertFalse( $site['capabilities']['view_stats'] );
 		$this->assertArrayHasKey( 'manage_options', $site['capabilities'] );
+		$this->assertArrayHasKey( 'install_plugins', $site['capabilities'] );
 		$this->assertStringContainsString( '"meta":{}', wp_json_encode( $site, JSON_UNESCAPED_SLASHES ) );
+	}
+
+	/**
+	 * Installing is gated on `install_plugins`, which core maps to `do_not_allow` when file
+	 * modifications are disallowed, while `activate_plugins` stays allowed. The widget needs
+	 * both values to tell Install apart from Activate. See #54188.
+	 */
+	public function test_config_data_reports_install_plugins_separately_from_activate_plugins() {
+		wp_set_current_user( $this->admin_id );
+		add_filter( 'file_mod_allowed', '__return_false' );
+
+		try {
+			$site = ( new Odyssey_Config_Data() )->get_data()['intial_state']['sites']['items']['999'];
+
+			$this->assertTrue( $site['capabilities']['activate_plugins'] );
+			$this->assertFalse( $site['capabilities']['install_plugins'] );
+		} finally {
+			remove_filter( 'file_mod_allowed', '__return_false' );
+		}
 	}
 
 	public function test_config_data_keeps_the_seeded_site_when_wpcom_fails() {
