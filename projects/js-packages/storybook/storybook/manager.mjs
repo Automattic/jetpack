@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import { Button, PopoverProvider, Select } from 'storybook/internal/components';
+import { STORY_CHANGED } from 'storybook/internal/core-events';
 import {
 	addons,
 	types,
@@ -259,4 +260,21 @@ addons.register( SERVED_REPORTS_ID, api => {
 		match: ( { viewMode, tabId } ) => viewMode === 'story' && ! tabId,
 		render: ServedReportsTool,
 	} );
+} );
+
+// Both shared with `with-story-location.tsx` of the Premium Analytics story helpers.
+const STORY_LOCATION_ID = 'jetpack/story-location';
+const STORY_LOCATION_PARAM = 'storyLocation';
+
+addons.register( STORY_LOCATION_ID, api => {
+	// Emitted by a story that keeps the location of its router in the URL, already safe to write as is.
+	api.on( STORY_LOCATION_ID, ( { storyId, location } ) => {
+		if ( storyId === api.getUrlState().storyId ) {
+			api.applyQueryParams( { [ STORY_LOCATION_PARAM ]: location }, { replace: true } );
+		}
+	} );
+	// The location belongs to the story that set it.
+	api.on( STORY_CHANGED, () =>
+		api.applyQueryParams( { [ STORY_LOCATION_PARAM ]: null }, { replace: true } )
+	);
 } );
