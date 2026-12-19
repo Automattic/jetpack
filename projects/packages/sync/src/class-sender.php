@@ -469,11 +469,12 @@ class Sender {
 		}
 
 		// Return early if we've gotten a retry-after header response.
-		$retry_time = get_option( Actions::RETRY_AFTER_PREFIX . $queue->id );
+		// Raw option, so a stale object cache copy can't block sending once it has expired.
+		$retry_time = \Jetpack_Options::get_raw_option( Actions::RETRY_AFTER_PREFIX . $queue->id );
 		if ( $retry_time ) {
-			// If expired update to false but don't send. Send will occurr in new request to avoid race conditions.
+			// If expired delete it but don't send. Send will occur in new request to avoid race conditions.
 			if ( microtime( true ) > $retry_time ) {
-				update_option( Actions::RETRY_AFTER_PREFIX . $queue->id, false, false );
+				\Jetpack_Options::delete_raw_option( Actions::RETRY_AFTER_PREFIX . $queue->id );
 			}
 			return new WP_Error( 'retry_after' );
 		}
