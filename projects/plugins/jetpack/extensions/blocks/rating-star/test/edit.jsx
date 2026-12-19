@@ -27,13 +27,20 @@ describe( 'Rating', () => {
 		expect( setRatingMock ).toHaveBeenCalledWith( defaultProps.id );
 	} );
 
-	test( 'fires keydown event handler callbacks', async () => {
+	test.each( [ '{Enter}', ' ' ] )( 'sets the rating when %p is pressed', async key => {
 		const user = userEvent.setup();
 		render( <Rating { ...defaultProps } /> );
-		await user.type( screen.getByRole( 'button' ), '{enter}' );
-		// A focused keypress event fires both keydown and click so we expect two executions
-		expect( setRatingMock ).toHaveBeenCalledTimes( 2 );
-		expect( setRatingMock.mock.calls[ 0 ][ 0 ] ).toBe( defaultProps.id );
-		expect( setRatingMock.mock.calls[ 1 ][ 0 ] ).toBe( defaultProps.id );
+		await user.tab();
+		await user.keyboard( key );
+		expect( setRatingMock ).toHaveBeenCalledTimes( 1 );
+		expect( setRatingMock ).toHaveBeenCalledWith( defaultProps.id );
+	} );
+
+	test( 'ignores other keys', async () => {
+		const user = userEvent.setup();
+		render( <Rating { ...defaultProps } /> );
+		await user.tab();
+		await user.keyboard( 'a' );
+		expect( setRatingMock ).not.toHaveBeenCalled();
 	} );
 } );
