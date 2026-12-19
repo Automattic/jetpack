@@ -17,6 +17,12 @@ describe( 'isEmailRateKnown', () => {
 		expect( isEmailRateKnown( { total: 0, unique: 0, sends: 0 } ) ).toBe( false );
 		expect( isEmailRateKnown( { total: 12, unique: 10, sends: 0 } ) ).toBe( false );
 	} );
+
+	it( 'is unknown when tracking was disabled for the email', () => {
+		expect( isEmailRateKnown( { total: 0, unique: 0, sends: 100, trackingDisabled: true } ) ).toBe(
+			false
+		);
+	} );
 } );
 
 describe( 'getKnownEmailRate', () => {
@@ -39,5 +45,11 @@ describe( 'formatEmailRate', () => {
 	it( 'shows an em dash when the rate is unknown', () => {
 		expect( formatEmailRate( 0, { total: 12, unique: 0, sends: 1000 } ) ).toBe( '—' );
 		expect( formatEmailRate( 0, { total: 0, unique: 0, sends: 0 } ) ).toBe( '—' );
+	} );
+
+	it( 'shows Tracking off when tracking was disabled for the email', () => {
+		expect(
+			formatEmailRate( 0, { total: 0, unique: 0, sends: 1000, trackingDisabled: true } )
+		).toBe( 'Tracking off' );
 	} );
 } );

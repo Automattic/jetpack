@@ -222,6 +222,20 @@ describe( 'all-time report exporters', () => {
 				unique_clicks: 0,
 				total_sends: 0,
 			},
+			// Emails sent with tracking disabled leave opens, clicks, and rates blank.
+			{
+				id: 4,
+				label: 'Tracking off email',
+				date: '2026-03-01',
+				opens: 0,
+				opens_rate: 0,
+				clicks: 0,
+				clicks_rate: 0,
+				unique_opens: 0,
+				unique_clicks: 0,
+				total_sends: 100,
+				tracking_disabled: true,
+			},
 		] as unknown as StatsEmailSummaryItem[];
 		jest.mocked( fetchStatsEmailSummaryRows ).mockResolvedValue( items );
 
@@ -229,6 +243,7 @@ describe( 'all-time report exporters', () => {
 		expect( fetchStatsEmailSummaryRows ).toHaveBeenCalledWith( { quantity: 30 } );
 		expect( toCsvTable( emailsCsvExporter, items ) ).toEqual( [
 			[ 'Email', 'Sent', 'Opens', 'Open rate', 'Clicks', 'Click rate' ],
+			[ 'Tracking off email', '2026-03-01', undefined, undefined, undefined, undefined ],
 			[ 'Second email', '2026-02-01', 20, 40, 4, undefined ],
 			[ 'First email', '2026-01-01', 10, 20, 2, 4 ],
 			[ 'Legacy email', '2025-12-01', 120, undefined, 5, undefined ],
