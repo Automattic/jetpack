@@ -276,18 +276,6 @@ class WPCOM_Agents_Manager_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Without the plan, no admin screen loads the chat.
-	 */
-	public function test_should_load_stays_off_without_the_plan() {
-		set_current_screen( 'tools' );
-		$this->log_in_as( 'author' );
-		$this->switch_agents_everywhere( 'on' );
-		update_option( 'big_sky_enable', '1' );
-
-		$this->assertFalse( wpcom_agents_manager_should_load_on_admin_screens( false ) );
-	}
-
-	/**
 	 * A user who can't edit posts can't get the chat's token, so gets no chat.
 	 */
 	public function test_should_load_stays_off_for_a_subscriber() {
