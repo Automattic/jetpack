@@ -466,6 +466,31 @@ class Jetpack_Premium_Content_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A subscriber token cookie sent in array form is ignored instead of reaching JWT::decode().
+	 *
+	 * @return void
+	 */
+	public function test_get_and_set_token_from_request_ignores_cookie_that_is_not_a_string() {
+		$cookie_name     = Abstract_Token_Subscription_Service::JWT_AUTH_TOKEN_COOKIE_NAME;
+		$had_cookie      = array_key_exists( $cookie_name, $_COOKIE );
+		$original_cookie = $_COOKIE[ $cookie_name ] ?? null;
+		$service         = subscription_service();
+
+		$_COOKIE[ $cookie_name ] = array( 'a' => 'x' );
+		try {
+			$token = $service->get_and_set_token_from_request();
+			$this->assertNull( $token );
+			$this->assertFalse( $service->decode_token( $token ) );
+		} finally {
+			if ( $had_cookie ) {
+				$_COOKIE[ $cookie_name ] = $original_cookie;
+			} else {
+				unset( $_COOKIE[ $cookie_name ] );
+			}
+		}
+	}
+
+	/**
 	 * A stale wpcom_user_id (e.g. left over from a previous WordPress.com account that
 	 * used to own this email) must be corrected to match the freshly-verified token, not
 	 * left alone just because some value was already present.
