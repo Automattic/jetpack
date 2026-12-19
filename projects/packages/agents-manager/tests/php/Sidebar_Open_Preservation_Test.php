@@ -84,6 +84,7 @@ class Sidebar_Open_Preservation_Test extends \WorDBless\BaseTestCase {
 		// Clean up filters tests may add.
 		remove_all_filters( 'agents_manager_should_load' );
 		remove_all_filters( 'agents_manager_variant' );
+		remove_all_filters( 'agents_manager_should_pre_render_sidebar' );
 
 		// Restore any filesystem global a test stubbed out.
 		if ( $this->stubbed_filesystem ) {
@@ -326,9 +327,12 @@ class Sidebar_Open_Preservation_Test extends \WorDBless\BaseTestCase {
 		require_once ABSPATH . 'wp-admin/includes/screen.php';
 		set_current_screen( 'dashboard' );
 		$this->cache_open_state( true );
+		$filtered = did_filter( 'agents_manager_should_pre_render_sidebar' );
 
 		// No integration requests the shell, so there is no active variant.
 		$this->assertSame( 'foo bar', $this->preservation->add_preopen_body_classes( 'foo bar' ) );
+		// Without a variant the pre-render filter is not applied at all.
+		$this->assertSame( $filtered, did_filter( 'agents_manager_should_pre_render_sidebar' ) );
 	}
 
 	/**
@@ -349,6 +353,73 @@ class Sidebar_Open_Preservation_Test extends \WorDBless\BaseTestCase {
 		$result = $this->preservation->add_preopen_body_classes( 'foo bar' );
 
 		$this->assertStringContainsString( self::SIDEBAR_OPEN_CLASS, $result );
+	}
+
+	/**
+	 * Tests that preservation runs for a variant an integration forces without enabling the
+	 * app, unless the integration turns it off.
+	 */
+	public function test_add_preopen_body_classes_runs_for_a_forced_variant_by_default() {
+		require_once ABSPATH . 'wp-admin/includes/screen.php';
+		set_current_screen( 'dashboard' );
+		$this->cache_open_state( true );
+
+		add_filter(
+			'agents_manager_variant',
+			static function () {
+				return 'gutenberg-teaser';
+			}
+		);
+
+		$this->assertStringContainsString( self::SIDEBAR_OPEN_CLASS, $this->preservation->add_preopen_body_classes( 'foo bar' ) );
+	}
+
+	/**
+	 * Tests that the pre-render filter is handed the active variant.
+	 */
+	public function test_pre_render_filter_receives_the_active_variant() {
+		$this->enable_preservation();
+		$this->cache_open_state( true );
+
+		add_filter(
+			'agents_manager_variant',
+			static function () {
+				return 'gutenberg-disconnected';
+			}
+		);
+		$received = array();
+		add_filter(
+			'agents_manager_should_pre_render_sidebar',
+			static function ( $should_pre_render, $variant ) use ( &$received ) {
+				$received[] = $variant;
+				return $should_pre_render;
+			},
+			10,
+			2
+		);
+
+		$this->preservation->add_preopen_body_classes( 'foo bar' );
+
+		$this->assertSame( array( 'gutenberg-disconnected' ), $received );
+	}
+
+	/**
+	 * Tests that an integration whose variant mounts no app can turn the pre-render off: no
+	 * body classes and no docking-gate script.
+	 */
+	public function test_pre_render_can_be_turned_off() {
+		$this->enable_preservation();
+		$this->cache_open_state( true );
+
+		$this->stub_filesystem( '/* gate */', dirname( __DIR__, 2 ) . '/src/../build/sidebar-docking-gate.js' );
+
+		add_filter( 'agents_manager_should_pre_render_sidebar', '__return_false' );
+
+		$this->assertSame( 'foo bar', $this->preservation->add_preopen_body_classes( 'foo bar' ) );
+
+		ob_start();
+		$this->preservation->print_sidebar_docking_gate_script();
+		$this->assertSame( '', ob_get_clean() );
 	}
 
 	/**
