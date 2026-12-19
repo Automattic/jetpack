@@ -3,6 +3,7 @@ import { Stack, Text } from '@wordpress/ui';
 import { getExtensionCounts } from './labels';
 import { useLastScannedTime } from './last-scanned';
 import type { ScanState } from './types';
+import './style.scss';
 import type { CSSProperties } from 'react';
 
 const SHIELD_PATH =
