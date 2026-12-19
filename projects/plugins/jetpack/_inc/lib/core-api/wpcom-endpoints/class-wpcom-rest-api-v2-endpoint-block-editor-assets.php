@@ -45,6 +45,15 @@ class WPCOM_REST_API_V2_Endpoint_Block_Editor_Assets extends WP_REST_Controller 
 	);
 
 	/**
+	 * List of allowed plugin handles that match no allowed prefix.
+	 *
+	 * @var array
+	 */
+	const ALLOWED_PLUGIN_HANDLES = array(
+		'media-video-jwt-bridge', // VideoPress token bridge, required to play private videos.
+	);
+
+	/**
 	 * List of core-provided handles that should never be unregistered.
 	 *
 	 * @var array
@@ -1014,6 +1023,10 @@ class WPCOM_REST_API_V2_Endpoint_Block_Editor_Assets extends WP_REST_Controller 
 	private function is_allowed_plugin_handle( $handle ) {
 		if ( ! is_string( $handle ) || empty( $handle ) ) {
 			return false;
+		}
+
+		if ( in_array( $handle, self::ALLOWED_PLUGIN_HANDLES, true ) ) {
+			return true;
 		}
 
 		foreach ( self::ALLOWED_PLUGIN_HANDLE_PREFIXES as $allowed_prefix ) {
