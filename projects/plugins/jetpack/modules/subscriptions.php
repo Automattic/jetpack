@@ -652,16 +652,22 @@ class Jetpack_Subscriptions {
 			$redirect_fragment = 'subscribe-blog';
 		}
 
+		$extra_data = array(
+			'source'         => 'widget',
+			'widget-in-use'  => is_active_widget( false, false, 'blog_subscription', true ) ? 'yes' : 'no',
+			'comment_status' => '',
+			'server_data'    => jetpack_subscriptions_cherry_pick_server_data(),
+		);
+		$post_id    = isset( $_REQUEST['post_id'] ) ? absint( $_REQUEST['post_id'] ) : 0;
+		if ( $post_id > 0 && is_post_publicly_viewable( $post_id ) ) {
+			$extra_data['post_id'] = $post_id;
+		}
+
 		$subscribe = self::subscribe(
 			isset( $_REQUEST['email'] ) ? wp_unslash( $_REQUEST['email'] ) : null, // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated inside self::subscribe().
 			0,
 			false,
-			array(
-				'source'         => 'widget',
-				'widget-in-use'  => is_active_widget( false, false, 'blog_subscription', true ) ? 'yes' : 'no',
-				'comment_status' => '',
-				'server_data'    => jetpack_subscriptions_cherry_pick_server_data(),
-			)
+			$extra_data
 		);
 
 		if ( is_wp_error( $subscribe ) ) {
@@ -852,16 +858,21 @@ class Jetpack_Subscriptions {
 			$post_ids[] = 0;
 		}
 
+		$extra_data = array(
+			'source'         => 'comment-form',
+			'widget-in-use'  => is_active_widget( false, false, 'blog_subscription', true ) ? 'yes' : 'no',
+			'comment_status' => $approved,
+			'server_data'    => jetpack_subscriptions_cherry_pick_server_data(),
+		);
+		if ( (int) $comment->comment_post_ID > 0 ) {
+			$extra_data['post_id'] = (int) $comment->comment_post_ID;
+		}
+
 		$result = self::subscribe(
 			$comment->comment_author_email,
 			$post_ids,
 			true,
-			array(
-				'source'         => 'comment-form',
-				'widget-in-use'  => is_active_widget( false, false, 'blog_subscription', true ) ? 'yes' : 'no',
-				'comment_status' => $approved,
-				'server_data'    => jetpack_subscriptions_cherry_pick_server_data(),
-			)
+			$extra_data
 		);
 
 		/**
