@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Hide backup and scan events and restore actions on WordPress.com plans that don't include backups, such as Personal and Premium sites on WP Cloud.
