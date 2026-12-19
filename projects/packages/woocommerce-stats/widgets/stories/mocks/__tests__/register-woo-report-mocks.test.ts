@@ -940,6 +940,15 @@ describe( 'withMockedSite', () => {
 			],
 			[ 'a site set to local', { siteDataSource: 'local' }, AUTO_VISITORS, null, 'source' ],
 			[
+				'the payment status, which only WordPress.com reports',
+				{ siteDataSource: 'local' },
+				addQueryArgs( `${ AUTO_ORDERS }&report_fields=paid_net_sales,unpaid_net_sales`, {
+					filters: PAYMENT_STATUS_FILTERS,
+				} ),
+				null,
+				'source',
+			],
+			[
 				'a request without a provider',
 				{ siteDataSource: 'local' },
 				ordersPath( COMPARISON_WINDOW ) + LOCAL_FIELDS,
