@@ -31,6 +31,7 @@ import {
 	EmailDefaultsSection,
 	EmailSenderSettingsSection,
 	EmailReplyToSettingsSection,
+	EmailTrackingSection,
 	LegacySubscriptionsSection,
 	NewsletterCategoriesSection,
 	NewsletterSection,
@@ -412,6 +413,11 @@ export function NewsletterSettingsBody( {
 			handleAutoSave( updates, __( 'Reply-to settings saved', 'jetpack-newsletter' ) ),
 		[ handleAutoSave ]
 	);
+	const autoSaveEmailTracking = useCallback(
+		( updates: Partial< NewsletterSettings > ) =>
+			handleAutoSave( updates, __( 'Email tracking saved', 'jetpack-newsletter' ) ),
+		[ handleAutoSave ]
+	);
 
 	// Handle sender name changes (staged, not auto-saved).
 	const handleSenderNameChange = useCallback( ( updates: Partial< NewsletterSettings > ) => {
@@ -740,6 +746,12 @@ export function NewsletterSettingsBody( {
 									isNewsletterEnabled={ data.subscriptions }
 								/>
 
+								<EmailTrackingSection
+									data={ data }
+									onChange={ autoSaveEmailTracking }
+									isNewsletterEnabled={ data.subscriptions }
+								/>
+
 								<WelcomeEmailSection
 									data={ data }
 									onChange={ handleWelcomeEmailChange }
@@ -828,6 +840,12 @@ export function NewsletterSettingsBody( {
 									<EmailReplyToSettingsSection
 										data={ data }
 										onChange={ autoSaveReplyToSettings }
+										isNewsletterEnabled={ data.subscriptions }
+									/>
+
+									<EmailTrackingSection
+										data={ data }
+										onChange={ autoSaveEmailTracking }
 										isNewsletterEnabled={ data.subscriptions }
 									/>
 
