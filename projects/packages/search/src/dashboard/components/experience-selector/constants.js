@@ -19,6 +19,40 @@ export const EXPERIENCE = Object.freeze( {
 } );
 
 /**
+ * Whether an experience can show AI Answers, matching `Module_Control::can_show_ai_answers()`.
+ *
+ * @param {string}  experience                    - One of the EXPERIENCE values.
+ * @param {object}  filters                       - Server filter states.
+ * @param {boolean} filters.isSearchBlocksEnabled - Whether the search blocks filter is on.
+ * @param {boolean} filters.isBlockOverlayEnabled - Whether the blocks overlay filter is on.
+ * @return {boolean} Whether AI Answers can show.
+ */
+export const canShowAiAnswers = (
+	experience,
+	{ isSearchBlocksEnabled, isBlockOverlayEnabled }
+) => {
+	if ( experience === EXPERIENCE.OVERLAY ) {
+		return true;
+	}
+	if ( ! isSearchBlocksEnabled ) {
+		return false;
+	}
+	return (
+		experience === EXPERIENCE.EMBEDDED ||
+		( experience === EXPERIENCE.OVERLAY_BLOCKS && isBlockOverlayEnabled )
+	);
+};
+
+// Site Editor template IDs are `<stylesheet>//<slug>`, even for plugin templates.
+// Falls back to the Templates list without a stylesheet.
+export const buildSearchTemplateUrl = stylesheet =>
+	stylesheet
+		? `site-editor.php?p=%2Fwp_template%2F${ encodeURIComponent(
+				stylesheet
+			) }%2F%2Fjetpack-search&canvas=edit`
+		: 'site-editor.php?p=%2Ftemplate';
+
+/**
  * Display order on the dashboard. Embedded leads (BETA), then the
  * preact Overlay (the mature choice), then the blocks-powered Overlay
  * (BETA) as a sibling — both overlays are first-class peers, not

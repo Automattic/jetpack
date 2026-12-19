@@ -2,8 +2,13 @@ import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { getSiteFragment } from '@automattic/jetpack-shared-extension-utils';
 import { TextareaControl, ToggleControl } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { Button, Notice, Stack } from '@wordpress/ui';
+import {
+	EXPERIENCE,
+	buildSearchTemplateUrl,
+	getExperienceLabel,
+} from 'components/experience-selector/constants';
 import useAiAnswersSettings, { DEFAULT_PERSONALITY } from 'hooks/use-ai-answers-settings';
 import useProductCheckoutWorkflow from 'hooks/use-product-checkout-workflow';
 import useSearchSettings from 'hooks/use-search-settings';
@@ -23,10 +28,22 @@ export default function AiAnswersTab() {
 	const isFreePlan = useSelect( select => select( STORE_ID ).isFreePlan(), [] );
 	const blogID = useSelect( select => select( STORE_ID ).getBlogId(), [] );
 	const siteAdminUrl = useSelect( select => select( STORE_ID ).getSiteAdminUrl(), [] );
+	const { isBlockTheme, activeThemeStylesheet, searchTemplateEditorUrl, overlayTemplateEditorUrl } =
+		useSelect(
+			select => ( {
+				isBlockTheme: select( STORE_ID ).isBlockTheme(),
+				activeThemeStylesheet: select( STORE_ID ).getActiveThemeStylesheet(),
+				searchTemplateEditorUrl: select( STORE_ID ).getSearchTemplateConfig().editorUrl,
+				overlayTemplateEditorUrl: select( STORE_ID ).getBlockTemplateOverlayConfig().editorUrl,
+			} ),
+			[]
+		);
 
 	const {
 		isAiAnswersEnabled,
-		isInstantSearchEnabled,
+		activeExperience,
+		canShowAiAnswers,
+		isSearchBlocksEnabled,
 		isAiMasterEnabled,
 		isAiAnswersSaved,
 		setAiAnswersEnabled,
@@ -37,11 +54,28 @@ export default function AiAnswersTab() {
 	const isToggleChecked = isAiMasterEnabled ? isAiAnswersEnabled : isAiAnswersSaved;
 
 	// Locked while the master is off, matching the AI Features view: the saved
-	// choice is shown but not editable. With the master on but Instant Search
-	// off, the toggle stays usable only to turn an already-enabled feature off.
-	const isToggleDisabled =
-		! isAiMasterEnabled || ( ! isInstantSearchEnabled && ! isAiAnswersEnabled );
-	const isAiAnswersActive = isAiMasterEnabled && isAiAnswersEnabled && isInstantSearchEnabled;
+	// choice is shown but not editable. With the master on but an experience
+	// that can't show answers, the toggle stays usable only to turn it off.
+	const isToggleDisabled = ! isAiMasterEnabled || ( ! canShowAiAnswers && ! isAiAnswersEnabled );
+	const isAiAnswersActive = isAiMasterEnabled && isAiAnswersEnabled && canShowAiAnswers;
+
+	let templateLink = null;
+	if ( activeExperience === EXPERIENCE.OVERLAY_BLOCKS && canShowAiAnswers ) {
+		templateLink = {
+			label: __( 'Edit the Search overlay', 'jetpack-search-pkg' ),
+			href: overlayTemplateEditorUrl,
+		};
+	} else if ( activeExperience === EXPERIENCE.EMBEDDED && canShowAiAnswers ) {
+		templateLink = {
+			label: __( 'Edit search template', 'jetpack-search-pkg' ),
+			href: isBlockTheme
+				? buildSearchTemplateUrl( activeThemeStylesheet )
+				: searchTemplateEditorUrl,
+		};
+	}
+
+	const showBlockGuidance =
+		supportsInstantSearch && ! isFreePlan && isAiMasterEnabled && templateLink;
 
 	const { run: sendToCart } = useProductCheckoutWorkflow( {
 		productSlug: 'jetpack_search',
@@ -124,21 +158,61 @@ export default function AiAnswersTab() {
 									</Notice.Description>
 								</Notice.Root>
 							) }
-							{ supportsInstantSearch && isAiMasterEnabled && ! isInstantSearchEnabled && (
+							{ supportsInstantSearch && isAiMasterEnabled && ! canShowAiAnswers && (
 								<Notice.Root intent="warning">
 									<Notice.Title>
 										{ __(
-											'Instant Search must be enabled for AI Answers to work.',
+											'AI Answers are unavailable in your current search experience.',
 											'jetpack-search-pkg'
 										) }
 									</Notice.Title>
 									<Notice.Description>
-										{ __( 'Enable Instant Search on the Settings tab.', 'jetpack-search-pkg' ) }
+										{ isSearchBlocksEnabled
+											? sprintf(
+													/* translators: %1$s and %2$s are search experience names, e.g. "Embedded search" and "Overlay search". */
+													__( 'Select %1$s or %2$s on the Settings tab.', 'jetpack-search-pkg' ),
+													getExperienceLabel( EXPERIENCE.EMBEDDED ),
+													getExperienceLabel( EXPERIENCE.OVERLAY )
+												)
+											: __( 'Enable Instant Search on the Settings tab.', 'jetpack-search-pkg' ) }
 									</Notice.Description>
+								</Notice.Root>
+							) }
+							{ showBlockGuidance && (
+								<Notice.Root intent="info">
+									<Notice.Title>
+										{ __(
+											'Add the AI Answer block to your search template to show answers.',
+											'jetpack-search-pkg'
+										) }
+									</Notice.Title>
+									{ ! isAiAnswersEnabled && (
+										<Notice.Description>
+											{ __(
+												'Turn on AI Answers to set the Personality below.',
+												'jetpack-search-pkg'
+											) }
+										</Notice.Description>
+									) }
+									{ templateLink.href && (
+										<Notice.Actions>
+											<Notice.ActionLink href={ templateLink.href }>
+												{ templateLink.label }
+											</Notice.ActionLink>
+										</Notice.Actions>
+									) }
 								</Notice.Root>
 							) }
 							<ToggleControl
 								label={ __( 'Enable AI Answers', 'jetpack-search-pkg' ) }
+								help={
+									showBlockGuidance
+										? __(
+												'The AI Answer block shows answers wherever it is placed. Turn this on so the block uses your Personality. To stop answers, remove the block.',
+												'jetpack-search-pkg'
+											)
+										: undefined
+								}
 								checked={ isToggleChecked }
 								onChange={ setAiAnswersEnabled }
 								className="jp-search-dashboard-toggle lg-col-span-12 md-col-span-8 sm-col-span-4"
