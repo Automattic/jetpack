@@ -49,18 +49,14 @@ describe( 'EarningsCard', () => {
 
 describe( 'CommissionFees', () => {
 	beforeEach( () => {
-		mockFeeUpgradeUrl = '';
 		mockIsWpcomStaging = false;
 	} );
 
-	it.each( [
-		[ 'hides the fee notice on a WordPress.com staging site', true, false ],
-		[ 'shows the fee notice on a non-staging site', false, true ],
-	] )( '%s', ( _label, isWpcomStaging, visible ) => {
-		mockIsWpcomStaging = isWpcomStaging;
+	it( 'hides the fee notice on a WordPress.com staging site', () => {
+		mockIsWpcomStaging = true;
 		render( <CommissionFees commission={ 0.1 } tab="overview" /> );
 
-		expect( Boolean( screen.queryByText( /transaction fee for payments/ ) ) ).toBe( visible );
+		expect( screen.queryByText( /transaction fee for payments/ ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [

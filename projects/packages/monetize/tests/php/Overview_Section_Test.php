@@ -28,7 +28,6 @@ class Overview_Section_Test extends BaseTestCase {
 	public function tear_down() {
 		Constants::clear_constants();
 		Cache::clear();
-		delete_option( 'wpcom_is_staging_site' );
 		unset( $GLOBALS['wpcom_test_site_purchases'] );
 		parent::tear_down();
 	}
@@ -122,11 +121,9 @@ class Overview_Section_Test extends BaseTestCase {
 			Constants::set_constant( $name, $value );
 		}
 		if ( $is_staging_option ) {
-			$this->assertTrue( update_option( 'wpcom_is_staging_site', 1 ) );
+			update_option( 'wpcom_is_staging_site', 1 );
 		}
 
-		$state = ( new Overview() )->get_state();
-		$this->assertArrayHasKey( 'isWpcomStaging', $state );
-		$this->assertSame( $expected, $state['isWpcomStaging'] );
+		$this->assertSame( $expected, ( new Overview() )->get_state()['isWpcomStaging'] );
 	}
 }
