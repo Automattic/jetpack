@@ -1,13 +1,11 @@
 /* global jetpackSlideshowSettings */
 
 /**
- * Turn a gallery caption into the plain text it is meant to be.
+ * Turn a caption, title or alt, which PHP sends with HTML entities, into plain text; any markup is
+ * dropped.
  *
- * A caption is meant to read as text, but wptexturize() leaves HTML entities behind, so it needs
- * decoding before it can be set as one.
- *
- * @param {*} caption - Caption value from the gallery data.
- * @return {string} The decoded caption, as text.
+ * @param {*} caption - Caption, title or alt value from the gallery data.
+ * @return {string} The decoded text.
  */
 function jetpackSlideshowCaptionText( caption ) {
 	if ( typeof caption !== 'string' || '' === caption ) {
@@ -63,8 +61,8 @@ JetpackSlideshow.prototype.init = function () {
 		var imageInfo = this.images[ i ];
 		var img = document.createElement( 'img' );
 		img.src = imageInfo.src;
-		img.title = typeof imageInfo.title !== 'undefined' ? imageInfo.title : '';
-		img.alt = typeof imageInfo.alt !== 'undefined' ? imageInfo.alt : '';
+		img.title = jetpackSlideshowCaptionText( imageInfo.title );
+		img.alt = jetpackSlideshowCaptionText( imageInfo.alt );
 		img.setAttribute( 'itemprop', 'image' );
 		img.nopin = 'nopin';
 		var caption = document.createElement( 'div' );
