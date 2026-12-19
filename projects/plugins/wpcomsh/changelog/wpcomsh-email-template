@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Emails: Send WordPress's own site emails and the critical error email in the WordPress.com email template.
