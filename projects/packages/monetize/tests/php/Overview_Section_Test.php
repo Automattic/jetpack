@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\Monetize\Sections;
 
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Monetize\Dashboard;
+use Automattic\Jetpack\Status\Cache;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
@@ -26,6 +27,8 @@ class Overview_Section_Test extends BaseTestCase {
 	 */
 	public function tear_down() {
 		Constants::clear_constants();
+		Cache::clear();
+		delete_option( 'wpcom_is_staging_site' );
 		unset( $GLOBALS['wpcom_test_site_purchases'] );
 		parent::tear_down();
 	}
@@ -70,5 +73,60 @@ class Overview_Section_Test extends BaseTestCase {
 		$GLOBALS['wpcom_test_site_purchases'] = array( (object) array( 'product_slug' => $plan ) );
 
 		$this->assertSame( $commission, ( new Overview() )->get_state()['upgradeCommission'] );
+	}
+
+	/**
+	 * Host constants, staging option state, and expected isWpcomStaging flag.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_is_wpcom_staging() {
+		return array(
+			'on WordPress.com Simple staging'           => array(
+				array( 'IS_WPCOM' => true ),
+				true,
+				true,
+			),
+			'on WordPress.com WoA staging'              => array(
+				array(
+					'ATOMIC_SITE_ID'       => 1,
+					'ATOMIC_CLIENT_ID'     => 2,
+					'WPCOMSH__PLUGIN_FILE' => 'wpcomsh.php',
+				),
+				true,
+				true,
+			),
+			'on WordPress.com production'               => array(
+				array( 'IS_WPCOM' => true ),
+				false,
+				false,
+			),
+			'off WordPress.com with staging option set' => array(
+				array(),
+				true,
+				false,
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_is_wpcom_staging
+	 *
+	 * @param array $constants         Host constants to define.
+	 * @param bool  $is_staging_option Whether wpcom_is_staging_site is truthy.
+	 * @param bool  $expected          Expected isWpcomStaging value.
+	 */
+	#[DataProvider( 'provide_is_wpcom_staging' )]
+	public function test_is_wpcom_staging( $constants, $is_staging_option, $expected ) {
+		foreach ( $constants as $name => $value ) {
+			Constants::set_constant( $name, $value );
+		}
+		if ( $is_staging_option ) {
+			$this->assertTrue( update_option( 'wpcom_is_staging_site', 1 ) );
+		}
+
+		$state = ( new Overview() )->get_state();
+		$this->assertArrayHasKey( 'isWpcomStaging', $state );
+		$this->assertSame( $expected, $state['isWpcomStaging'] );
 	}
 }

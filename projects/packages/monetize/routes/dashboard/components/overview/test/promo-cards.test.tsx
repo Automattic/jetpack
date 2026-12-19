@@ -31,6 +31,7 @@ const base: OverviewState = {
 	hasSimplePayments: true,
 	upgradeCommission: 0.02,
 	feeUpgradeUrl: '',
+	isWpcomStaging: false,
 };
 
 /**
