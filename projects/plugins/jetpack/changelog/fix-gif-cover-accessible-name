@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+GIF block: Label the button for changing a GIF, show its keyboard focus, and prevent unrelated key presses from moving focus to the search field.
