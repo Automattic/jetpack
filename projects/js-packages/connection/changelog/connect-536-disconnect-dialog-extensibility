@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Disconnect dialog: Add a `showSurvey` prop, and read the viewer and site ID from the store.
