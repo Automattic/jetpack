@@ -602,6 +602,14 @@ class WPCOM_JSON_API_Update_Post_v1_2_Endpoint extends WPCOM_JSON_API_Update_Pos
 		$block_publicize = static function () {
 			return false;
 		};
+
+		$after_metadata = $this->defer_newsletter_publish( $insert, $post ?? null, $block_publicize_flag ? $block_publicize : null, $metadata );
+		if ( $after_metadata instanceof WP_Error ) {
+			return $after_metadata;
+		}
+		// A duplicate publish still writes the same metadata, but must not repeat the hooks.
+		$newsletter_publish = (bool) $after_metadata;
+
 		if ( $block_publicize_flag ) {
 			add_filter( 'publicize_should_publicize_published_post', $block_publicize, PHP_INT_MAX );
 		}
@@ -642,7 +650,9 @@ class WPCOM_JSON_API_Update_Post_v1_2_Endpoint extends WPCOM_JSON_API_Update_Pos
 
 			$post_id = $this->post_exists( $insert['post_title'], $insert['post_content'], $insert['post_date'], $post_type->name );
 			if ( 0 === $post_id ) {
-				$post_id = wp_insert_post( add_magic_quotes( $insert ), true );
+				$post_id = wp_insert_post( add_magic_quotes( $insert ), true, ! $after_metadata );
+			} else {
+				$after_metadata = null;
 			}
 		} else {
 			// @phan-suppress-next-line PhanPossiblyUndeclaredVariable -- $post is set and validated several blocks earlier if $new (only set once) is falsy.
@@ -663,7 +673,7 @@ class WPCOM_JSON_API_Update_Post_v1_2_Endpoint extends WPCOM_JSON_API_Update_Pos
 				// now call wp_trash_post so post_meta gets set and any filters get called.
 				wp_trash_post( $post_id );
 			} else {
-				$post_id = wp_update_post( (object) $insert );
+				$post_id = wp_update_post( (object) $insert, false, ! $after_metadata );
 			}
 		}
 
@@ -682,6 +692,9 @@ class WPCOM_JSON_API_Update_Post_v1_2_Endpoint extends WPCOM_JSON_API_Update_Pos
 		// make sure this post actually exists and is not an error of some kind (ie, trying to load media in the posts endpoint).
 		$post_check = $this->get_post_by( 'ID', $post_id, $args['context'] );
 		if ( is_wp_error( $post_check ) ) {
+			if ( $after_metadata ) {
+				$after_metadata( $post_id, false );
+			}
 			return $post_check;
 		}
 
@@ -803,29 +816,16 @@ class WPCOM_JSON_API_Update_Post_v1_2_Endpoint extends WPCOM_JSON_API_Update_Pos
 
 		if ( ! empty( $metadata ) ) {
 			foreach ( (array) $metadata as $meta ) {
-
-				$meta = (object) $meta;
-
-				if (
-					in_array( $meta->key, Jetpack_SEO_Posts::POST_META_KEYS_ARRAY, true ) &&
-					! Jetpack_SEO_Utils::is_enabled_jetpack_seo()
-				) {
-					return new WP_Error( 'unauthorized', __( 'SEO tools are not enabled for this site.', 'jetpack' ), 403 );
+				$meta  = (object) $meta;
+				$error = $this->prepare_post_metadata_item( $meta, $newsletter_publish );
+				if ( $error ) {
+					return $error;
 				}
 
 				$existing_meta_item = new stdClass();
 
 				if ( empty( $meta->operation ) ) {
 					$meta->operation = 'update';
-				}
-
-				if ( ! empty( $meta->value ) ) {
-					if ( 'true' == $meta->value ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual
-						$meta->value = true;
-					}
-					if ( 'false' == $meta->value ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual
-						$meta->value = false;
-					}
 				}
 
 				if ( ! empty( $meta->id ) ) {
@@ -883,6 +883,10 @@ class WPCOM_JSON_API_Update_Post_v1_2_Endpoint extends WPCOM_JSON_API_Update_Pos
 						break;
 				}
 			}
+		}
+
+		if ( $after_metadata ) {
+			$after_metadata( $post_id );
 		}
 
 		/** This action is documented in json-endpoints/class.wpcom-json-api-update-post-endpoint.php */
