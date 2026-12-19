@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Add an opt-in Live Chat view and visitor widget for hosts that supply a messaging endpoint.
