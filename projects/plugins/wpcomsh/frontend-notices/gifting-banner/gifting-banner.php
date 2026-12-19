@@ -66,6 +66,8 @@ class Gifting_Banner {
 	public function should_display_expiring_plan_notice() {
 		if ( function_exists( 'is_automattic' ) && is_automattic() ) {
 			return false;
+		} elseif ( $this->has_hide_sticker() ) {
+			return false;
 		}
 
 		$this->current_plan = static::get_plan_purchase();
@@ -104,6 +106,15 @@ class Gifting_Banner {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether WordPress.com has stickered the site to never show the banner, as it does for mature and brown-flagged sites.
+	 *
+	 * @return bool
+	 */
+	private function has_hide_sticker() {
+		return function_exists( 'wpcomsh_is_site_sticker_active' ) && wpcomsh_is_site_sticker_active( 'hide-gifting-banner' );
 	}
 
 	/**
