@@ -319,11 +319,10 @@ function check_subscription_plan_access( $selected_plan_ids, $post_id, $require_
 	// Callers outside the block render can get here first; this also defines the constants the paywall reads.
 	require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
 
-	$can_view     = false;
-	$paywall      = subscription_service();
-	$access_level = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS; // Only paid subscribers should be granted access to the premium content
-	$tier_ids     = \Jetpack_Memberships::get_all_newsletter_plan_ids();
-	$tier_ids     = array_intersect( $tier_ids, $selected_plan_ids );
+	$can_view = false;
+	$paywall  = subscription_service();
+	$tier_ids = \Jetpack_Memberships::get_all_newsletter_plan_ids();
+	$tier_ids = array_intersect( $tier_ids, $selected_plan_ids );
 	if ( ! empty( $tier_ids ) ) {
 		// If the selected plan is a tier, we want to check directly if user has a higher "tier".
 		// This is to prevent situation where the user upgrades and lose access to premium-gated content
@@ -378,13 +377,17 @@ function check_subscription_plan_access( $selected_plan_ids, $post_id, $require_
 
 	$non_tier_ids = array_diff( $selected_plan_ids, $tier_ids );
 	if ( ! $can_view ) {
+		// A block's own plans are independent of newsletter rules on the embedding post.
+		$access_level = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS;
+		if ( $paywall instanceof Abstract_Token_Subscription_Service && null !== \Jetpack_Memberships::get_post_access( $post_id )['rule_id'] ) {
+			$access_level = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS_ALL_TIERS;
+		}
 		if ( $require_entitlement ) {
 			// Older or external services without the entitlement check deny.
 			$can_view = is_callable( array( $paywall, 'visitor_has_subscription_access' ) )
 				&& $paywall->visitor_has_subscription_access( $non_tier_ids, $access_level, $post_id );
 		} else {
 			// For selected plans that are not tiers, we want to check if the user has any of the selected plans.
-			// @phan-suppress-next-line PhanParamTooMany -- Concrete services accept the optional $post_id; interface omits it on purpose.
 			$can_view = $paywall->visitor_can_view_content( $non_tier_ids, $access_level, $post_id );
 		}
 	}

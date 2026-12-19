@@ -315,6 +315,19 @@ class Content_Gate {
 	 * @return string
 	 */
 	private static function access_level( $post_id ) {
+		// Partial Jetpack bootstraps can reach a preview before the subscriptions block loads.
+		if ( ! class_exists( 'Jetpack_Memberships' ) && defined( 'JETPACK__PLUGIN_DIR' ) ) {
+			$memberships = JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+			if ( is_readable( $memberships ) ) {
+				require_once $memberships;
+			}
+		}
+		$resolve = array( 'Jetpack_Memberships', 'get_post_access' );
+		if ( is_callable( $resolve ) ) {
+			return $resolve( $post_id )['access_level'];
+		}
+
+		// Standalone SEO installations and older Jetpack versions only have the saved setting.
 		$access_level = get_post_meta( $post_id, self::META_NEWSLETTER_ACCESS, true );
 
 		if ( empty( $access_level ) || ! is_string( $access_level ) ) {

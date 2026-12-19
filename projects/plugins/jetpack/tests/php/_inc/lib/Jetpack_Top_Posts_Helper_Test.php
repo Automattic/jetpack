@@ -31,7 +31,7 @@ class Jetpack_Top_Posts_Helper_Test extends WP_UnitTestCase {
 	const BLOG_ID = 1234;
 
 	/**
-	 * Published posts shared by every test; the tests only read them.
+	 * Published posts shared by every test.
 	 *
 	 * @var int[]
 	 */
@@ -65,6 +65,14 @@ class Jetpack_Top_Posts_Helper_Test extends WP_UnitTestCase {
 	 */
 	public static function wpSetUpBeforeClass( $factory ) {
 		self::$post_pool = $factory->post->create_many( 100 );
+	}
+
+	public function set_up() {
+		parent::set_up();
+		// The shared posts keep their IDs when WordPress rolls back each test's metadata changes.
+		if ( class_exists( 'Jetpack_Memberships', false ) ) {
+			Jetpack_Memberships::clear_post_access_level_cache();
+		}
 	}
 
 	/**

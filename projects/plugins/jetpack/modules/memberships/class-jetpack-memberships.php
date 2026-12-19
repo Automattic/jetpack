@@ -748,6 +748,8 @@ class Jetpack_Memberships {
 	 * }
 	 */
 	public static function get_post_access( $post_id = null ) {
+		require_once __DIR__ . '/../../extensions/blocks/premium-content/_inc/subscription-service/include.php';
+
 		if ( ! $post_id ) {
 			$post_id = get_the_ID();
 		}
@@ -921,13 +923,12 @@ class Jetpack_Memberships {
 			return null;
 		}
 
-		$access       = self::get_post_access( $post_id );
-		$post_tier_id = null === $access['rule_id'] ? get_post_meta( $post_id, self::$post_access_tier_meta_name, true ) : $access['tier_id'];
-		if ( empty( $post_tier_id ) ) {
+		$access = self::get_post_access( $post_id );
+		if ( $access['conflict'] || ! $access['tier_id'] ) {
 			return null;
 		}
 
-		return get_post( $post_tier_id );
+		return get_post( $access['tier_id'] );
 	}
 
 	/**
@@ -987,8 +988,12 @@ class Jetpack_Memberships {
 			if ( empty( $valid_plan_ids ) ) {
 				$valid_plan_ids = self::get_all_newsletter_plan_ids();
 			}
-			$paywall            = \Automattic\Jetpack\Extensions\Premium_Content\subscription_service( $user_id );
-			$is_paid_subscriber = $paywall->visitor_can_view_content( $valid_plan_ids, Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS );
+			$paywall = \Automattic\Jetpack\Extensions\Premium_Content\subscription_service( $user_id );
+			// A newsletter rule can require an upgrade even though this reader already pays.
+			$level              = null !== self::get_post_access()['rule_id']
+				? Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS_ALL_TIERS
+				: Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS;
+			$is_paid_subscriber = $paywall->visitor_can_view_content( $valid_plan_ids, $level );
 			self::$user_is_paid_subscriber_cache[ $cache_key ] = $is_paid_subscriber;
 		}
 		return self::$user_is_paid_subscriber_cache[ $cache_key ];
@@ -1058,35 +1063,35 @@ class Jetpack_Memberships {
 			return self::$user_can_view_post_cache[ $cache_key ];
 		}
 
-		$post_access_level = self::get_post_access_level( $post_id );
+		$access            = self::get_post_access( $post_id );
+		$post_access_level = $access['access_level'];
 		if ( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === $post_access_level ) {
 			self::$user_can_view_post_cache[ $cache_key ] = true;
 			return true;
 		}
 
-		// we are sending the post to subscribers so the user is a subscriber
-		if ( $allow_editor_access && defined( 'WPCOM_SENDING_POST_TO_SUBSCRIBERS' ) && WPCOM_SENDING_POST_TO_SUBSCRIBERS && Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS === $post_access_level ) {
+		$sending_email = defined( 'WPCOM_SENDING_POST_TO_SUBSCRIBERS' ) && WPCOM_SENDING_POST_TO_SUBSCRIBERS;
+		if ( $allow_editor_access && $sending_email && Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS === $post_access_level ) {
 			self::$user_can_view_post_cache[ $cache_key ] = true;
 			return true;
 		}
 
-		$paywall = \Automattic\Jetpack\Extensions\Premium_Content\subscription_service();
-
 		$all_newsletters_plan_ids = self::get_all_newsletter_plan_ids();
-
-		if ( self::get_post_access( $post_id )['conflict'] ) {
-			// With no plan to match, only people who can edit the post get in.
-			$all_newsletters_plan_ids = array();
-		} elseif ( 0 === count( $all_newsletters_plan_ids ) &&
-			(
-				Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS === $post_access_level ||
-				Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS_ALL_TIERS === $post_access_level
-			)
-		) {
-			// The post is paywalled but there is no newsletter plans on the site.
-			// We downgrade the post level to subscribers-only
+		$requires_payment         = in_array(
+			$post_access_level,
+			array( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS, Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS_ALL_TIERS ),
+			true
+		);
+		if ( $access['conflict'] || ( $requires_payment && ! $all_newsletters_plan_ids && null !== $access['rule_id'] ) ) {
+			// Only the signed-in editor can preview an unresolved rule, never a subscriber token.
+			return $allow_editor_access && ! $sending_email && ! is_feed() && current_user_can( 'edit_post', $post_id );
+		}
+		if ( $requires_payment && ! $all_newsletters_plan_ids ) {
+			// Preserve the legacy fallback for a saved paid setting when the site has no plans.
 			$post_access_level = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS;
 		}
+
+		$paywall = \Automattic\Jetpack\Extensions\Premium_Content\subscription_service();
 
 		// Pass the post explicitly: callers outside the loop have no get_the_ID() to fall back on.
 		if ( $allow_editor_access ) {

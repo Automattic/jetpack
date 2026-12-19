@@ -11,7 +11,6 @@ namespace Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service;
 use Automattic\Jetpack\Extensions\Premium_Content\JWT;
 use WP_Error;
 use WP_Post;
-use const Automattic\Jetpack\Extensions\Subscriptions\META_NAME_FOR_POST_TIER_ID_SETTINGS;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -456,15 +455,16 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 	 * @return bool
 	 */
 	private function maybe_gate_access_for_user_if_post_tier( $post_id, $user_abbreviated_subscriptions ) {
-		$tier_id = intval(
-			get_post_meta( $post_id, META_NAME_FOR_POST_TIER_ID_SETTINGS, true )
-		);
-
-		if ( ! $tier_id ) {
-			return false;
+		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+		$access = \Jetpack_Memberships::get_post_access( $post_id );
+		if ( $access['conflict'] || ! $access['tier_id'] ) {
+			return $access['conflict'];
 		}
 
-		return $this->maybe_gate_access_for_user_if_tier( $tier_id, $user_abbreviated_subscriptions );
+		if ( null === $access['rule_id'] ) {
+			return $this->maybe_gate_access_for_user_if_tier( $access['tier_id'], $user_abbreviated_subscriptions );
+		}
+		return $this->should_gate_tier( $access['tier_id'], $user_abbreviated_subscriptions, true );
 	}
 
 	/**
@@ -590,41 +590,66 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 	 * @return bool
 	 */
 	public function maybe_gate_access_for_user_if_tier( $tier_id, $user_abbreviated_subscriptions ) {
+		return $this->should_gate_tier( $tier_id, $user_abbreviated_subscriptions, false );
+	}
 
+	/**
+	 * Missing plan data denies a rule match but preserves the fallback for saved tiers.
+	 *
+	 * @param int   $tier_id Newsletter tier ID.
+	 * @param array $user_abbreviated_subscriptions Subscriptions by product ID.
+	 * @param bool  $from_rule Whether a missing tier must deny access.
+	 * @return bool
+	 */
+	private function should_gate_tier( $tier_id, $user_abbreviated_subscriptions, $from_rule ) {
 		$plan_ids = \Jetpack_Memberships::get_all_newsletter_plan_ids();
-
+		if ( $from_rule ) {
+			$plan_ids = array_map( 'intval', $plan_ids );
+		}
 		if ( ! in_array( $tier_id, $plan_ids, true ) ) {
-			// If the tier is not in the plans, we bail
-			return false;
+			return $from_rule;
 		}
 
-		// We now need the tier price and currency, and the same for the annual price (if available)
 		$all_plans = \Jetpack_Memberships::get_all_plans();
-		$tier      = null;
+		if ( ! is_array( $all_plans ) ) {
+			return $from_rule;
+		}
+
+		// A separate Paid Content purchase must not satisfy a newsletter rule by price or comp.
+		if ( $from_rule ) {
+			$newsletter = array_fill_keys( $plan_ids, true );
+			$all_plans  = array_filter(
+				$all_plans,
+				static function ( $plan ) use ( $newsletter ) {
+					return isset( $newsletter[ $plan->ID ] );
+				}
+			);
+		}
+
+		$tier = null;
 		foreach ( $all_plans as $post ) {
-			if ( $post->ID === $tier_id ) {
+			if ( $post->ID === $tier_id || ( $from_rule && (int) $post->ID === $tier_id ) ) {
 				$tier = $post;
 				break;
 			}
 		}
 
-		if ( $tier === null ) {
-			return false;
+		if ( null === $tier ) {
+			return $from_rule;
 		}
 
-		$tier_price        = self::find_metadata( $tier, 'jetpack_memberships_price' );
-		$tier_currency     = self::find_metadata( $tier, 'jetpack_memberships_currency' );
-		$tier_product_id   = self::find_metadata( $tier, 'jetpack_memberships_product_id' );
-		$annual_tier_price = $tier_price * 12;
-
-		if ( $tier_price === null || $tier_currency === null || $tier_product_id === null ) {
-			// There is an issue with the meta
-			return false;
+		$tier_price      = self::find_metadata( $tier, 'jetpack_memberships_price' );
+		$tier_currency   = self::find_metadata( $tier, 'jetpack_memberships_currency' );
+		$tier_product_id = self::find_metadata( $tier, 'jetpack_memberships_product_id' );
+		if ( null === $tier_price || null === $tier_currency || null === $tier_product_id ) {
+			return $from_rule;
+		}
+		if ( $from_rule && ( ! is_numeric( $tier_price ) || empty( $tier_currency ) || ! (int) $tier_product_id ) ) {
+			return true;
 		}
 
 		$tier_price = floatval( $tier_price );
 
-		// At this point we know the post is
 		$annual_tier_id = null;
 		$annual_tier    = null;
 		foreach ( $all_plans as $plan ) {
@@ -636,8 +661,11 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 
 		$annual_tier_price = null;
 		if ( ! empty( $annual_tier ) ) {
-			$annual_tier_id    = $annual_tier->ID;
-			$annual_tier_price = floatval( self::find_metadata( $annual_tier, 'jetpack_memberships_price' ) );
+			$annual_tier_id = $annual_tier->ID;
+			$price          = self::find_metadata( $annual_tier, 'jetpack_memberships_price' );
+			if ( ! $from_rule || is_numeric( $price ) ) {
+				$annual_tier_price = floatval( $price );
+			}
 		}
 
 		foreach ( $user_abbreviated_subscriptions as $subscription_plan_id => $details ) {
