@@ -701,6 +701,14 @@ function get_element_styles_from_attributes( $attributes ) {
 	$submit_button_styles .= $style;
 	$email_field_styles   .= $style;
 
+	$email_field_background_slug = get_attribute( $attributes, 'emailFieldBackgroundColor', '' );
+	if ( is_string( $email_field_background_slug ) && '' !== $email_field_background_slug ) {
+		$email_field_text_color = get_readable_text_color( (string) get_color_from_slug( $email_field_background_slug ) );
+		if ( $email_field_text_color ) {
+			$email_field_styles .= sprintf( 'color: %s;', $email_field_text_color );
+		}
+	}
+
 	if ( ! $is_button_only_style ) {
 		$button_spacing = get_attribute( $attributes, 'spacing', DEFAULT_SPACING_VALUE );
 		if ( true === get_attribute( $attributes, 'buttonOnNewLine' ) ) {
@@ -816,6 +824,40 @@ function get_color_from_slug( $slug ) {
 	}
 
 	return null;
+}
+
+/**
+ * Pick black or white for the higher WCAG contrast against a hex background color.
+ *
+ * @since $$next-version$$
+ *
+ * @param string $color Background color in #rgb or #rrggbb hex format.
+ *
+ * @return string|null '#000000', '#ffffff', or null when the color is not a plain hex value.
+ */
+function get_readable_text_color( $color ) {
+	if ( ! is_string( $color ) || ! preg_match( '/^#([0-9a-f]{3}|[0-9a-f]{6})$/i', trim( $color ), $matches ) ) {
+		return null;
+	}
+
+	$hex = $matches[1];
+	if ( 3 === strlen( $hex ) ) {
+		$hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+	}
+
+	$channels = array_map(
+		static function ( $pair ) {
+			$channel = hexdec( $pair ) / 255;
+			return $channel <= 0.04045
+				? $channel / 12.92
+				: ( ( $channel + 0.055 ) / 1.055 ) ** 2.4;
+		},
+		str_split( $hex, 2 )
+	);
+
+	$luminance = 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2];
+
+	return $luminance > 0.179 ? '#000000' : '#ffffff';
 }
 
 /**

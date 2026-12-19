@@ -15,8 +15,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 /**
  * Tests for website rendering accessibility in the Subscribe block.
  *
+ * @covers ::Automattic\Jetpack\Extensions\Subscriptions\get_element_styles_from_attributes
+ * @covers ::Automattic\Jetpack\Extensions\Subscriptions\get_readable_text_color
  * @covers ::Automattic\Jetpack\Extensions\Subscriptions\render_for_website
  */
+#[CoversFunction( 'Automattic\Jetpack\Extensions\Subscriptions\get_element_styles_from_attributes' )]
+#[CoversFunction( 'Automattic\Jetpack\Extensions\Subscriptions\get_readable_text_color' )]
 #[CoversFunction( 'Automattic\Jetpack\Extensions\Subscriptions\render_for_website' )]
 class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
@@ -263,5 +267,37 @@ class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 		$this->assertNotSame( $first_id, $second_id );
 		$this->assertSame( 1, $first_xpath->query( '//*[@id="' . $first_id . '"]' )->length );
 		$this->assertSame( 1, $second_xpath->query( '//*[@id="' . $second_id . '"]' )->length );
+	}
+
+	/**
+	 * Saved email field background color presets emit a contrasting inline text color, while default fields omit it.
+	 *
+	 * @dataProvider provide_email_field_background_colors
+	 *
+	 * @param array       $attributes     Block attributes passed to get_element_styles_from_attributes().
+	 * @param string|null $expected_color Expected inline color declaration, or null when none should be emitted.
+	 */
+	#[DataProvider( 'provide_email_field_background_colors' )]
+	public function test_email_field_text_color_contrasts_with_saved_background( $attributes, $expected_color ) {
+		$styles = \Automattic\Jetpack\Extensions\Subscriptions\get_element_styles_from_attributes( $attributes );
+
+		if ( null === $expected_color ) {
+			$this->assertStringNotContainsString( 'color:', $styles['email_field'] );
+		} else {
+			$this->assertStringContainsString( sprintf( 'color: %s;', $expected_color ), $styles['email_field'] );
+		}
+	}
+
+	/**
+	 * Data provider for email field background presets and expected contrasting text colors.
+	 *
+	 * @return array
+	 */
+	public static function provide_email_field_background_colors() {
+		return array(
+			'dark preset background'  => array( array( 'emailFieldBackgroundColor' => 'black' ), '#ffffff' ),
+			'light preset background' => array( array( 'emailFieldBackgroundColor' => 'white' ), '#000000' ),
+			'no background preset'    => array( array(), null ),
+		);
 	}
 }
