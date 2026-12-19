@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Media: Apply an image edit that is retried after a failed first attempt, instead of restoring the original image.
