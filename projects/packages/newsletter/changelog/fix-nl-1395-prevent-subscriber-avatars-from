@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Subscribers: Prevent subscriber avatars from shrinking on rows with long email addresses.
