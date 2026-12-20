@@ -1,7 +1,14 @@
 import { render, screen, fireEvent } from '@testing-library/react';
+import { createBlock } from '@wordpress/blocks';
 import { PanelControls } from '../controls';
 import isSafeLink from '../is-safe-link';
 import Slideshow from '../slideshow';
+import transforms from '../transforms';
+
+jest.mock( '@wordpress/blocks', () => ( {
+	...jest.requireActual( '@wordpress/blocks' ),
+	createBlock: jest.fn(),
+} ) );
 
 const images = [
 	{ alt: 'Tree 1', id: '1', url: 'http://localhost/tree1.jpeg' },
@@ -71,4 +78,61 @@ describe( 'Slide links', () => {
 			images: [ images[ 0 ], { ...images[ 1 ], customLink: '/about' } ],
 		} );
 	} );
+} );
+
+test( 'leaves draggable out of the saved markup, where KSES would strip it', () => {
+	const slideshow = new Slideshow( {
+		effect: 'slide',
+		images: [ { ...images[ 0 ], customLink: '/about' } ],
+	} );
+	const { container } = render( slideshow.render() );
+
+	expect( container.querySelector( '.wp-block-jetpack-slideshow_link' ) ).not.toHaveAttribute(
+		'draggable'
+	);
+} );
+
+test( 'adds https to a www link when the field loses focus', () => {
+	const setAttributes = jest.fn();
+	render(
+		<PanelControls
+			attributes={ { images: [ { ...images[ 0 ], customLink: 'www.example.com' } ] } }
+			imageSizeOptions={ [] }
+			onChangeImageSize={ jest.fn() }
+			setAttributes={ setAttributes }
+		/>
+	);
+	fireEvent.click( screen.getByRole( 'button', { name: 'Links' } ) );
+	fireEvent.blur( screen.getByLabelText( 'Link for slide 1' ) );
+
+	expect( setAttributes ).toHaveBeenCalledWith( {
+		images: [ { ...images[ 0 ], customLink: 'https://www.example.com' } ],
+	} );
+} );
+
+test( 'does not rebuild Swiper when only a link changes', () => {
+	const slideshow = new Slideshow( {
+		effect: 'slide',
+		images: [ { ...images[ 0 ], customLink: '/about' } ],
+	} );
+	slideshow.swiperInstance = { destroy: jest.fn(), update: jest.fn(), slides: [] };
+
+	slideshow.componentDidUpdate( { ...slideshow.props, images: [ images[ 0 ] ] } );
+
+	expect( slideshow.swiperInstance.destroy ).not.toHaveBeenCalled();
+} );
+
+test( 'keeps custom links when Image blocks are turned into a slideshow', () => {
+	createBlock.mockClear();
+	const [ { transform } ] = transforms.from;
+	transform( [
+		{ ...images[ 0 ], href: '/about', linkDestination: 'custom' },
+		{ ...images[ 1 ], href: images[ 1 ].url, linkDestination: 'media' },
+	] );
+	const [ , attributes ] = createBlock.mock.calls[ 0 ];
+
+	expect( attributes.images.map( ( { customLink } ) => customLink ) ).toEqual( [
+		'/about',
+		undefined,
+	] );
 } );

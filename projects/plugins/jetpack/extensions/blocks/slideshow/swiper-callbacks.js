@@ -125,6 +125,9 @@ function swiperApplyAria( swiper ) {
 		// Links in hidden slides must not receive keyboard focus.
 		const link = slide.querySelector( '.wp-block-jetpack-slideshow_link' );
 		if ( link ) {
+			// A native link drag would block swiping with a mouse. Set here rather than in the
+			// saved markup, where KSES strips the attribute and invalidates the block.
+			link.draggable = false;
 			if ( index === swiper.activeIndex ) {
 				link.removeAttribute( 'tabindex' );
 			} else {

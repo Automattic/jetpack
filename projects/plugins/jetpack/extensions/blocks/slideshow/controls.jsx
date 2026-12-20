@@ -29,6 +29,11 @@ export function PanelControls( {
 		{ label: _x( 'Fade', 'Slideshow transition effect', 'jetpack' ), value: 'fade' },
 	];
 
+	const setLink = ( index, customLink ) =>
+		setAttributes( {
+			images: images.map( ( image, i ) => ( i === index ? { ...image, customLink } : image ) ),
+		} );
+
 	return (
 		<Fragment>
 			<PanelBody title={ __( 'Autoplay', 'jetpack' ) }>
@@ -106,12 +111,12 @@ export function PanelControls( {
 									: undefined
 							}
 							value={ customLink || '' }
-							onChange={ value => {
-								setAttributes( {
-									images: images.map( ( image, i ) =>
-										i === index ? { ...image, customLink: value } : image
-									),
-								} );
+							onChange={ value => setLink( index, value ) }
+							onBlur={ () => {
+								// Without a scheme, "www.example.com" would be a relative URL.
+								if ( /^www\./i.test( customLink?.trim() ) ) {
+									setLink( index, `https://${ customLink.trim() }` );
+								}
 							} }
 						/>
 					) ) }

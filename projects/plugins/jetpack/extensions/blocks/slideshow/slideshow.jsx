@@ -7,7 +7,7 @@ import { Spinner } from '@wordpress/components';
 import { Component, createRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import clsx from 'clsx';
-import { isEqual } from 'lodash';
+import { isEqual, omit } from 'lodash';
 import ResizeObserver from 'resize-observer-polyfill';
 /**
  * Internal dependencies
@@ -62,12 +62,21 @@ class Slideshow extends Component {
 		if ( align !== prevProps.align || ! isEqual( images, prevProps.images ) ) {
 			this.swiperInstance && this.swiperInstance.update();
 		}
+		// Editing a slide link must not rebuild Swiper, which would jump back to the first slide.
+		const withoutLinks = list => list?.map( image => omit( image, 'customLink' ) );
+		const imagesChanged =
+			images !== prevProps.images &&
+			! isEqual( withoutLinks( images ), withoutLinks( prevProps.images ) );
+		if ( ! imagesChanged && images !== prevProps.images && this.swiperInstance ) {
+			swiperApplyAria( this.swiperInstance );
+		}
+
 		/* A change in effect requires a full rebuild */
 		if (
 			effect !== prevProps.effect ||
 			autoplay !== prevProps.autoplay ||
 			delay !== prevProps.delay ||
-			images !== prevProps.images
+			imagesChanged
 		) {
 			let realIndex;
 			if ( ! this.swiperIndex ) {
@@ -164,7 +173,6 @@ class Slideshow extends Component {
 										{ isSafeLink( customLink ) ? (
 											<a
 												className="wp-block-jetpack-slideshow_link"
-												draggable="false"
 												href={ customLink }
 												aria-label={ alt ? undefined : customLink }
 											>
