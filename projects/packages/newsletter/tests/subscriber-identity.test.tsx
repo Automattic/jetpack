@@ -34,4 +34,22 @@ describe( 'SubscriberIdentity (avatar fallback)', () => {
 		expect( url.searchParams.get( 'd' ) ).toBe( 'initials' );
 		expect( url.searchParams.get( 'name' ) ).toBe( 'henridevtest' );
 	} );
+
+	it( 'marks the aria-hidden avatar wrapper so flex layout does not shrink it on long email rows', () => {
+		render(
+			<SubscriberIdentity
+				subscriber={ {
+					...subscriber,
+					display_name: 'a-very-long-subscriber-name-for-testing',
+					email_address:
+						'subscriber.with.a.very.long.email.address.for.testing.avatar.shrinking@example.com',
+				} }
+			/>
+		);
+
+		const img = screen.getByRole( 'img', { hidden: true } );
+		expect( img ).toHaveClass( 'jetpack-newsletter__identity-avatar' );
+		expect( img.parentElement ).toHaveAttribute( 'aria-hidden', 'true' );
+		expect( img.parentElement ).toHaveClass( 'jetpack-newsletter__identity-avatar-wrapper' );
+	} );
 } );

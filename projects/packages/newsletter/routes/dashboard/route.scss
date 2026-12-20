@@ -8,10 +8,16 @@
 	color: var(--wpds-color-foreground-content-neutral-weak);
 }
 
-// Inline avatar in the identity cell — keep it circular and prevent the
-// design-system Stack from squashing it inside narrow rows.
+// Inline avatar in the identity cell — the aria-hidden wrapper is the direct
+// flex child of the row Stack, and `max-width: none` prevents global
+// `img { max-width: 100% }` rules from shrinking it inside narrow table cells.
+.jetpack-newsletter__identity-avatar-wrapper {
+	flex-shrink: 0;
+}
+
 .jetpack-newsletter__identity-avatar {
 	flex-shrink: 0;
+	max-width: none;
 }
 
 // Inspector panel chrome.
