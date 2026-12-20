@@ -524,7 +524,7 @@ class Comment_Form {
 					// The dialog's shadow root links it again; page styles stop at that boundary.
 					// Decoded: WordPress.com's static-file filter joins its query with &amp;.
 					'styleUrl'               => $style ? html_entity_decode( (string) add_query_arg( 'ver', $style->ver, $style->src ), ENT_QUOTES ) : '',
-					'requireNameEmail'       => $require_name_email,
+					'requireNameEmail'       => (bool) get_option( 'require_name_email' ),
 					'mustLogIn'              => (bool) get_option( 'comment_registration' ) && ! is_user_logged_in(),
 					'site'                   => array(
 						'name'    => self::site_name(),
