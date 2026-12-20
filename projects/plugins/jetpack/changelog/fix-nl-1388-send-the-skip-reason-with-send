@@ -1,0 +1,4 @@
+Significance: patch
+Type: other
+
+Subscriptions: Include the skip reason in published post sync flags when a post is not emailed to subscribers.

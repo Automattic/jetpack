@@ -133,6 +133,7 @@ class Jetpack_Subscriptions {
 		add_action( 'transition_post_status', array( $this, 'maybe_send_subscription_email' ), 10, 3 );
 
 		add_filter( 'jetpack_published_post_flags', array( $this, 'set_post_flags' ), 10, 2 );
+		add_filter( 'jetpack_published_post_flags', array( $this, 'finalize_post_flags' ), PHP_INT_MAX );
 
 		add_action( 'init', array( 'Jetpack_Newsletter_Send_Default', 'register' ), 9 );
 
@@ -272,24 +273,26 @@ class Jetpack_Subscriptions {
 	}
 
 	/**
-	 * Determine if a post should notifiy subscribers via email.
+	 * Determine why a post should not notify subscribers via email.
+	 *
+	 * @since $$next-version$$
 	 *
 	 * @param object $post The post.
+	 * @return string|null Skip reason slug, or null when the post should be emailed.
 	 */
-	public function should_email_post_to_subscribers( $post ) {
-		$should_email = true;
+	public function get_skip_email_reason( $post ) {
 		if ( Jetpack_Newsletter_Send_Default::is_post_excluded( $post->ID ) ) {
-			return false;
+			return 'dont_email_post_to_subs';
 		}
 
 		// Only posts are currently supported.
 		if ( 'post' !== $post->post_type ) {
-			return false;
+			return 'post_type_not_post';
 		}
 
 		// Private posts are not sent to subscribers.
 		if ( 'private' === $post->post_status ) {
-			return false;
+			return 'private_post';
 		}
 
 		/**
@@ -307,7 +310,7 @@ class Jetpack_Subscriptions {
 
 		// Never email posts from these categories.
 		if ( ! empty( $excluded_categories ) && in_category( $excluded_categories, $post->ID ) ) {
-			$should_email = false;
+			return 'excluded_category';
 		}
 
 		/**
@@ -324,11 +327,17 @@ class Jetpack_Subscriptions {
 		$only_these_categories = apply_filters( 'jetpack_subscriptions_exclude_all_categories_except', array() );
 
 		// Only emails posts from these categories.
-		if ( ! empty( $only_these_categories ) && ! in_category( $only_these_categories, $post->ID ) ) {
-			$should_email = false;
-		}
+		return ! empty( $only_these_categories ) && ! in_category( $only_these_categories, $post->ID ) ? 'not_in_allowed_categories' : null;
+	}
 
-		return $should_email;
+	/**
+	 * Determine if a post should notify subscribers via email.
+	 *
+	 * @param object $post The post.
+	 * @return bool
+	 */
+	public function should_email_post_to_subscribers( $post ) {
+		return null === $this->get_skip_email_reason( $post );
 	}
 
 	/**
@@ -336,10 +345,40 @@ class Jetpack_Subscriptions {
 	 *
 	 * @param array  $flags Flags to be added.
 	 * @param object $post A post object.
+	 * @return array
 	 */
 	public function set_post_flags( $flags, $post ) {
-		$flags['send_subscription'] = $this->should_email_post_to_subscribers( $post );
+		$skip_reason                = $this->get_skip_email_reason( $post );
+		$flags['send_subscription'] = null === $skip_reason;
+		if ( null !== $skip_reason ) {
+			$flags['send_subscription_skip_reason'] = $skip_reason;
+		}
 		Jetpack_Newsletter_Send_Default::store_default_exclusion( $post );
+		return $flags;
+	}
+
+	/**
+	 * Reconcile the subscription skip reason with the final send_subscription flag.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param mixed $flags Flags to be added.
+	 * @return mixed
+	 */
+	public function finalize_post_flags( $flags ) {
+		if ( ! is_array( $flags ) ) {
+			return $flags;
+		}
+
+		if ( ! array_key_exists( 'send_subscription', $flags ) || $flags['send_subscription'] ) {
+			unset( $flags['send_subscription_skip_reason'] );
+			return $flags;
+		}
+
+		if ( empty( $flags['send_subscription_skip_reason'] ) ) {
+			$flags['send_subscription_skip_reason'] = 'changed_by_filter';
+		}
+
 		return $flags;
 	}
 
