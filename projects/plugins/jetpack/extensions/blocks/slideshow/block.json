@@ -57,6 +57,11 @@
 					"selector": "img",
 					"attribute": "src"
 				},
+				"customLink": {
+					"source": "attribute",
+					"selector": ".wp-block-jetpack-slideshow_link",
+					"attribute": "href"
+				},
 				"aspectRatio": {
 					"source": "attribute",
 					"selector": "img",

@@ -4,13 +4,15 @@ import {
 	PanelBody,
 	RangeControl,
 	SelectControl,
+	TextControl,
 	ToggleControl,
 	ToolbarGroup,
 	ToolbarItem,
 } from '@wordpress/components';
 import { Fragment } from '@wordpress/element';
-import { __, _x } from '@wordpress/i18n';
+import { __, _x, sprintf } from '@wordpress/i18n';
 import { isEmpty } from 'lodash';
+import isSafeLink from './is-safe-link';
 
 export function PanelControls( {
 	attributes: { autoplay, delay, effect, images, sizeSlug },
@@ -83,6 +85,36 @@ export function PanelControls( {
 						options={ imageSizeOptions }
 						onChange={ size => onChangeImageSize( size ) }
 					/>
+				</PanelBody>
+			) }
+			{ ! isEmpty( images ) && (
+				<PanelBody title={ __( 'Links', 'jetpack' ) } initialOpen={ false }>
+					{ images.map( ( { id, url, customLink }, index ) => (
+						<TextControl
+							__nextHasNoMarginBottom={ true }
+							__next40pxDefaultSize={ true }
+							key={ `${ id || url }-${ index }` }
+							type="url"
+							label={ sprintf(
+								/* translators: %d: Slide number. */
+								__( 'Link for slide %d', 'jetpack' ),
+								index + 1
+							) }
+							help={
+								customLink && ! isSafeLink( customLink )
+									? __( 'This link type is not allowed.', 'jetpack' )
+									: undefined
+							}
+							value={ customLink || '' }
+							onChange={ value => {
+								setAttributes( {
+									images: images.map( ( image, i ) =>
+										i === index ? { ...image, customLink: value } : image
+									),
+								} );
+							} }
+						/>
+					) ) }
 				</PanelBody>
 			) }
 		</Fragment>

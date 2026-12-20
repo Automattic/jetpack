@@ -41,6 +41,8 @@ if ( typeof window !== 'undefined' ) {
 					init: true,
 					initialSlide: 0,
 					loop: false,
+					// Keep a swipe over a linked slide from following the link.
+					preventClicks: true,
 					keyboard: {
 						enabled: true,
 						onlyInViewport: true,

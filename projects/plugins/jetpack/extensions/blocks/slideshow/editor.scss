@@ -61,6 +61,11 @@
 		margin-left: -9px;
 	}
 
+	// Clicking a slide in the editor must not leave the page.
+	.wp-block-jetpack-slideshow_link {
+		pointer-events: none;
+	}
+
 	&.is-transient img {
 		opacity: 0.3;
 	}

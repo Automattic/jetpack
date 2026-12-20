@@ -102,7 +102,17 @@ export const SlideshowEdit = ( {
 			addFiles( imgs );
 			return;
 		}
-		setImages( imgs.map( image => pickRelevantMediaFiles( image, sizeSlug ) ) );
+		// The media library does not know about slide links, so carry them over by attachment ID.
+		const links = new Map( images.map( ( { id, customLink } ) => [ Number( id ), customLink ] ) );
+		setImages(
+			imgs.map( image => {
+				const customLink = links.get( Number( image.id ) );
+				return {
+					...pickRelevantMediaFiles( image, sizeSlug ),
+					...( customLink && { customLink } ),
+				};
+			} )
+		);
 	};
 
 	const uploadFromFiles = event => addFiles( event.target.files );

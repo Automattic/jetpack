@@ -122,6 +122,15 @@ function swiperApplyAria( swiper ) {
 		} else {
 			slide.removeAttribute( 'tabindex' );
 		}
+		// Links in hidden slides must not receive keyboard focus.
+		const link = slide.querySelector( '.wp-block-jetpack-slideshow_link' );
+		if ( link ) {
+			if ( index === swiper.activeIndex ) {
+				link.removeAttribute( 'tabindex' );
+			} else {
+				link.setAttribute( 'tabindex', '-1' );
+			}
+		}
 	} );
 	announceCurrentSlide( swiper );
 }

@@ -72,8 +72,14 @@ const transforms = {
 			blocks: [ 'core/image' ],
 			transform: ( { images } ) => {
 				if ( images.length > 0 ) {
-					return images.map( ( { id, url, alt, caption } ) =>
-						createBlock( 'core/image', { id, url, alt, caption } )
+					return images.map( ( { id, url, alt, caption, customLink } ) =>
+						createBlock( 'core/image', {
+							id,
+							url,
+							alt,
+							caption,
+							...( customLink && { href: customLink, linkDestination: 'custom' } ),
+						} )
 					);
 				}
 				return createBlock( 'core/image' );
