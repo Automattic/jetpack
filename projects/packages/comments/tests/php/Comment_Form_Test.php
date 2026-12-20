@@ -137,23 +137,23 @@ class Comment_Form_Test extends BaseTestCase {
 	#[DataProvider( 'provide_guest_strings_follow_require_name_email' )]
 	public function test_guest_strings_follow_require_name_email( $option, $expected ) {
 		update_option( 'require_name_email', $option );
-		$this->assertSame( $option, get_option( 'require_name_email' ) );
-		$this->assertTrue( wp_register_script( Comment_Form::HANDLE, '', array(), '1.0', true ) );
+		wp_register_script( Comment_Form::HANDLE, '', array(), '1.0', true );
 
 		$captured = null;
-		/** @return never */
-		$capture = function ( $strings ) use ( &$captured ) {
-			$captured = $strings;
-			throw new RuntimeException( 'stop-after-strings' );
-		};
-		add_filter( 'jetpack_comments_strings', $capture );
+		add_filter(
+			'jetpack_comments_strings',
+			/** @return never */
+			function ( $strings ) use ( &$captured ) {
+				$captured = $strings;
+				throw new RuntimeException( 'stop-after-strings' );
+			}
+		);
 
 		try {
 			Comment_Form::init()->enqueue_assets();
 		} catch ( RuntimeException $e ) {
 			$this->assertSame( 'stop-after-strings', $e->getMessage() );
 		} finally {
-			remove_filter( 'jetpack_comments_strings', $capture );
 			wp_deregister_script( Comment_Form::HANDLE );
 		}
 
