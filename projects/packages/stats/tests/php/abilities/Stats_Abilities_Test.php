@@ -2142,10 +2142,10 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				'earliest_date' => '2026-11-22',
 			)
 		);
-		$requests = array();
+		$requests = new \ArrayObject();
 		$stub     = $this->createStub( WPCOM_Stats::class );
 		$stub->method( 'get_visits' )->willReturnCallback(
-			static function ( array $args ) use ( &$requests, $refusal ) {
+			static function ( array $args ) use ( $requests, $refusal ) {
 				$requests[] = $args;
 				return 1 === count( $requests ) ? $refusal : array(
 					'fields' => array( 'period', 'views' ),
