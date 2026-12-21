@@ -122,7 +122,17 @@ export default function WriteMissing( { placement, canUseJetpackAi, written } ) 
 						) }
 					</Badge>
 					<Text
-						render={ <Link render={ <Button variant="unstyled" onClick={ written.undo } /> } /> }
+						render={
+							<Link
+								render={
+									<Button
+										variant="unstyled"
+										className="jetpack-seo-panel__undo"
+										onClick={ written.undo }
+									/>
+								}
+							/>
+						}
 					>
 						{ __( 'Undo', 'jetpack' ) }
 					</Text>

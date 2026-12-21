@@ -2,6 +2,7 @@ import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
 import { __, sprintf } from '@wordpress/i18n';
 import { chevronDown } from '@wordpress/icons';
 import { Button, IconButton, Menu, VisuallyHidden } from '@wordpress/ui';
+import { useRef } from 'react';
 import AgentIcon from './agent-icon';
 import UnsavedChangesDialog from './unsaved-changes-dialog';
 import useAgentAction from './use-agent-action';
@@ -55,6 +56,7 @@ export default function AgentSplitButton( {
 	...options
 }: AgentSplitButtonProps ): JSX.Element {
 	const { tracks } = useAnalytics();
+	const ref = useRef< HTMLDivElement >( null );
 	const { choice, choices, setChoice, run, isDisabled, opensNewTab, unsavedChanges } =
 		useAgentAction( options );
 	const { placement } = options;
@@ -66,7 +68,7 @@ export default function AgentSplitButton( {
 
 	return (
 		<>
-			<div className="jetpack-ai-agent-split-button" role="group" aria-label={ label }>
+			<div ref={ ref } className="jetpack-ai-agent-split-button" role="group" aria-label={ label }>
 				<Button
 					className="jetpack-ai-agent-split-button__action"
 					variant="outline"
@@ -105,7 +107,7 @@ export default function AgentSplitButton( {
 						}
 					/>
 					<Menu.Popup
-						positioner={ <Menu.Positioner align="end" /> }
+						positioner={ <Menu.Positioner anchor={ ref } align="start" /> }
 						className="jetpack-ai-agent-menu"
 					>
 						<Menu.RadioGroup value={ choice } onValueChange={ choose }>

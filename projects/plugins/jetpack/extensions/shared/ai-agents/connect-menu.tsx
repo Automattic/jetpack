@@ -43,7 +43,10 @@ export default function ConnectMenu( {
 				{ __( 'Connect', 'jetpack' ) }
 				<Icon icon={ chevronDown } size={ 24 } />
 			</Menu.Trigger>
-			<Menu.Popup className="jetpack-ai-agent-menu">
+			<Menu.Popup
+				positioner={ <Menu.Positioner align="start" collisionAvoidance={ { align: 'shift' } } /> }
+				className="jetpack-ai-agent-menu"
+			>
 				{ AGENTS.map( agent => (
 					<Menu.LinkItem
 						key={ agent }

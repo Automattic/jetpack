@@ -28,6 +28,12 @@
 	color: var(--wpds-color-foreground-content-neutral-weak);
 }
 
+// The unstyled button takes the link's underline away.
+.jetpack-seo-panel__undo.jetpack-seo-panel__undo {
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+
 .jetpack-seo-panel__file-name {
 	overflow-wrap: anywhere;
 }
