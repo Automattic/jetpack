@@ -81,7 +81,10 @@ class Update_LCP implements Endpoint {
 		$update_errors = array();
 		$applied       = 0;
 		foreach ( $pages as $entry ) {
-			if ( $entry['success'] ) {
+			if ( ! in_array( $entry['key'], $known_keys, true ) ) {
+				// Its report wasn't stored, even if a new run has added the page since.
+				$result = new \WP_Error( 'invalid_page_key', 'Unknown page key' );
+			} elseif ( $entry['success'] ) {
 				$result = $state->set_page_success( $entry['key'] );
 			} else {
 				$errors = array();

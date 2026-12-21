@@ -253,6 +253,54 @@ class LCP_Storage_Test extends BaseTestCase {
 	public function test_overlapping_callbacks_keep_each_others_pages() {
 		$this->save_pending_pages( array( 'page_a', 'page_b' ) );
 
+		$state = $this->send_overlapped_callback(
+			array( 'page_a' ),
+			static function ( $database ) {
+				$database['pages'][1]['status'] = 'success';
+				return $database;
+			}
+		);
+
+		$this->assertSame( array( 'success', 'success' ), array_column( $state['pages'], 'status' ) );
+		$this->assertSame( 'analyzed', $state['status'] );
+	}
+
+	public function test_a_page_added_during_a_callback_stays_pending_without_its_report() {
+		$this->save_pending_pages( array( 'page_a' ) );
+
+		$state = $this->send_overlapped_callback(
+			array( 'page_a', 'page_b' ),
+			static function ( $database ) {
+				$database['pages'][] = array(
+					'key'    => 'page_b',
+					'url'    => 'https://example.com/page_b',
+					'status' => 'pending',
+				);
+				return $database;
+			}
+		);
+
+		$this->assertSame( array( 'success', 'pending' ), array_column( $state['pages'], 'status' ) );
+		$this->assertSame( array( 'page_a' ), $this->get_stored_keys() );
+	}
+
+	public function test_a_callback_stores_reports_only_for_pages_in_the_state() {
+		$this->save_pending_pages( array( 'page_a' ) );
+
+		$this->send_callback( array( 'page_a' ) );
+		$this->send_callback( array( 'removed_page' ) );
+
+		$this->assertSame( array( 'page_a' ), $this->get_stored_keys() );
+	}
+
+	/**
+	 * Send a callback while another request changes the stored state.
+	 *
+	 * @param string[] $keys   The keys of the pages the cloud analyzed.
+	 * @param callable $change Receives the stored state and returns the changed one.
+	 * @return array The final state.
+	 */
+	private function send_overlapped_callback( $keys, $change ) {
 		// WorDBless never serves a stale option, so read this one through core's cache and a stand-in database row.
 		$option   = 'jetpack_boost_ds_lcp_state';
 		$database = get_option( $option );
@@ -261,37 +309,28 @@ class LCP_Storage_Test extends BaseTestCase {
 				? array( (object) array( 'option_value' => maybe_serialize( $database ) ) )
 				: $results;
 		};
+		$overlap  = static function () use ( $change, &$database ) {
+			$database = $change( $database );
+		};
 		$options  = \WorDBless\Options::init();
 		remove_filter( 'alloptions', array( $options, 'get_all_options' ), 10 );
 		add_filter( 'wordbless_wpdb_query_results', $query, 10, 2 );
-
-		// Another request saves page_b while this one stores page_a.
-		$overlap = static function () use ( &$database ) {
-			$database['pages'][1]['status'] = 'success';
-		};
 		add_action( 'save_post_jb_store_lcp', $overlap );
 
-		$this->send_callback( 'page_a' );
+		$this->send_callback( $keys );
 
 		remove_action( 'save_post_jb_store_lcp', $overlap );
 		remove_filter( 'wordbless_wpdb_query_results', $query, 10 );
 		add_filter( 'alloptions', array( $options, 'get_all_options' ), 10 );
 
-		$state = ( new LCP_State() )->get();
-		$this->assertSame( array( 'success', 'success' ), array_column( $state['pages'], 'status' ) );
-		$this->assertSame( 'analyzed', $state['status'] );
+		return ( new LCP_State() )->get();
 	}
 
-	public function test_a_callback_stores_reports_only_for_pages_in_the_state() {
-		$this->save_pending_pages( array( 'page_a' ) );
-
-		$this->send_callback( 'page_a' );
-		// The endpoint logs a rejected key, which PHPUnit would report as output.
-		$error_log = ini_set( 'error_log', '/dev/null' ); // phpcs:ignore WordPress.PHP.IniSet.Risky
-		$this->send_callback( 'removed_page' );
-		ini_set( 'error_log', $error_log ); // phpcs:ignore WordPress.PHP.IniSet.Risky
-
-		$this->assertSame( array( 'page_a' ), array_values( wp_list_pluck( \WorDBless\Posts::init()->posts, 'post_name' ) ) );
+	/**
+	 * @return string[] The keys of the pages with a stored report.
+	 */
+	private function get_stored_keys() {
+		return array_values( wp_list_pluck( \WorDBless\Posts::init()->posts, 'post_name' ) );
 	}
 
 	/**
@@ -311,22 +350,28 @@ class LCP_Storage_Test extends BaseTestCase {
 	}
 
 	/**
-	 * @param string $key The key of the page the cloud analyzed.
+	 * @param string[] $keys The keys of the pages the cloud analyzed.
 	 */
-	private function send_callback( $key ) {
+	private function send_callback( $keys ) {
+		$data = array();
+		foreach ( $keys as $key ) {
+			$data[] = array(
+				'key'     => $key,
+				'success' => true,
+				'reports' => array( array( 'type' => 'img' ) ),
+			);
+		}
 		$request = new \WP_REST_Request( 'POST' );
 		$request->set_body_params(
 			array(
 				'success' => true,
-				'data'    => array(
-					array(
-						'key'     => $key,
-						'success' => true,
-						'reports' => array( array( 'type' => 'img' ) ),
-					),
-				),
+				'data'    => $data,
 			)
 		);
+
+		// The endpoint logs a rejected key, which PHPUnit would report as output.
+		$error_log = ini_set( 'error_log', '/dev/null' ); // phpcs:ignore WordPress.PHP.IniSet.Risky
 		( new Update_LCP() )->response( $request );
+		ini_set( 'error_log', $error_log ); // phpcs:ignore WordPress.PHP.IniSet.Risky
 	}
 }
