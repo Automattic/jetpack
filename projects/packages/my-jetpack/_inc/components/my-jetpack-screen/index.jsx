@@ -13,6 +13,7 @@ import { useLocation, useParams } from 'react-router';
  * Internal dependencies
  */
 import { NoticeContext } from '../../context/notices/noticeContext';
+import { PageViewContext } from '../../context/page-view-context';
 import useEvaluationRecommendations from '../../data/evaluation-recommendations/use-evaluation-recommendations';
 import useUpdateHistoricallyActiveModules from '../../data/products/use-update-historically-active-modules';
 import useRedBubbleQuery from '../../data/use-red-bubble-query';
@@ -203,24 +204,26 @@ export default function MyJetpackScreen() {
 			<h1 className="screen-reader-text">{ __( 'My Jetpack', 'jetpack-my-jetpack' ) }</h1>
 
 			<IDCModal />
-			{ isSectionVisible && userIsAdmin && <EvaluationRecommendations /> }
+			<PageViewContext.Provider value={ ! isRedBubbleAlertsLoading }>
+				{ isSectionVisible && userIsAdmin && <EvaluationRecommendations /> }
 
-			{ isRedirectingFromOnboarding && <OnboardingTour /> }
+				{ isRedirectingFromOnboarding && <OnboardingTour /> }
 
-			<MyJetpackTabPanel
-				beforeContent={
-					<>
-						{ ! isNewUser && <JitmSlot /> }
-						{ noticeMessage && (
-							<GlobalNotice
-								message={ noticeMessage }
-								title={ noticeTitle }
-								options={ noticeOptions }
-							/>
-						) }
-					</>
-				}
-			/>
+				<MyJetpackTabPanel
+					beforeContent={
+						<>
+							{ ! isNewUser && <JitmSlot /> }
+							{ noticeMessage && (
+								<GlobalNotice
+									message={ noticeMessage }
+									title={ noticeTitle }
+									options={ noticeOptions }
+								/>
+							) }
+						</>
+					}
+				/>
+			</PageViewContext.Provider>
 		</AdminPage>
 	);
 }
