@@ -14,14 +14,14 @@ require_once __DIR__ . '/class-jetpack-memberships-paywall-rules.php';
 /**
  * Shared paywall rules API operations.
  *
- * @since $$next-version$$
+ * @since 16.6
  */
 class Jetpack_Memberships_Paywall_Rules_Settings {
 
 	/**
 	 * Read the current rules and their currency conflicts.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.6
 	 * @return array|WP_Error Stored rules, revision and conflict pairs, or a read error.
 	 */
 	public static function get() {
@@ -36,7 +36,7 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 	/**
 	 * Validate the original JSON before associative decoding can turn an empty object into a deletion.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.6
 	 * @param array  $input Unfiltered settings.
 	 * @param string $body  Original JSON body, or an empty string for other content types.
 	 * @return array|WP_Error
@@ -64,7 +64,7 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 	/**
 	 * Check the JSON shape of rule and term lists.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.6
 	 * @param mixed $rules Rules decoded with JSON objects intact.
 	 * @return bool
 	 */
@@ -83,7 +83,7 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 	/**
 	 * Replace the rules if the revision and plan permit the change.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.6
 	 * @param string $revision Revision being replaced.
 	 * @param array  $rules    Submitted rules.
 	 * @return array|WP_Error

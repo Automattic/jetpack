@@ -105,7 +105,7 @@ final class Hooked_Blocks {
 	 *
 	 * Reads no template, so a template saved in the Site Editor that moved or dropped the block still counts.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.7.0
 	 *
 	 * @param string   $block `Block_Names::SHARING_BUTTONS` or `Block_Names::LIKE`.
 	 * @param \WP_Post $post  The post.

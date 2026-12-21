@@ -637,7 +637,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	 * already be in memory while this file is the new version on disk. State sync is
 	 * best-effort and must never fatal such a request, so it is skipped in that window.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.24.0
 	 *
 	 * @param string $error_code The error code to clear.
 	 */
@@ -650,7 +650,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	/**
 	 * Whether a request failed before reaching WordPress.com, as opposed to failing to sign.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.24.0
 	 *
 	 * @param \WP_Error $error The error from the request.
 	 *
@@ -663,7 +663,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	/**
 	 * Whether a failed request died because the site could not verify WordPress.com's SSL certificate.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.24.0
 	 *
 	 * @param \WP_Error $error The error from the request.
 	 *
@@ -762,7 +762,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	 * No reconnect action is offered because a reconnect would fail certificate
 	 * verification the same way.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.24.0
 	 *
 	 * @param string $name          The test name.
 	 * @param string $error_message The transport error, e.g. "cURL error 60: SSL certificate problem: …".
@@ -792,7 +792,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	 *
 	 * No reconnect action is offered because a reconnect would make the same request.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.24.0
 	 *
 	 * @param string $name             The test name.
 	 * @param string $connection_error The connection-specific error copy.
@@ -816,7 +816,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	 * No reconnect action is offered; contacting support is the only CTA.
 	 *
 	 * @since 9.3.0
-	 * @since $$next-version$$ Added the `$label` parameter.
+	 * @since 9.24.0 Added the `$label` parameter.
 	 *
 	 * @param string $name             The test name.
 	 * @param string $connection_error The connection-specific error copy.

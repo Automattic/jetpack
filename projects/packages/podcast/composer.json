@@ -64,7 +64,7 @@
 		"autorelease": true,
 		"mirror-repo": "Automattic/jetpack-podcast",
 		"branch-alias": {
-			"dev-trunk": "2.3.x-dev"
+			"dev-trunk": "2.4.x-dev"
 		},
 		"textdomain": "jetpack-podcast",
 		"version-constants": {

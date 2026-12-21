@@ -173,7 +173,7 @@ class Jetpack_Memberships {
 	/**
 	 * Forget the resolved audience and all viewers’ decisions for one post.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.6
 	 * @param int          $post_id Post whose content, terms or access settings changed.
 	 * @param WP_Post|null $post    Updated post from clean_post_cache.
 	 */

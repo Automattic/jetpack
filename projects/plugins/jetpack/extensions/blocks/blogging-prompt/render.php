@@ -40,7 +40,7 @@ function render_implementation( $attr, $content ) {
  * text in a quote block, with the "View all responses" link as the quote's
  * citation when responses are shown. Gravatars are omitted.
  *
- * @since $$next-version$$
+ * @since 16.6
  *
  * @param string $block_content     The original block HTML content.
  * @param array  $parsed_block      The parsed block data including attributes.
@@ -158,7 +158,7 @@ function render_email_implementation( $block_content, array $parsed_block, $rend
  * Carry supported color and padding attributes from the Writing Prompt block
  * onto the synthesized core/quote block for email rendering.
  *
- * @since $$next-version$$
+ * @since 16.6
  *
  * @param array $attrs Writing Prompt block attributes.
  * @return array{attrs: array, has_solid_background: bool, has_gradient: bool, has_text_color: bool}
@@ -217,7 +217,7 @@ function build_email_quote_attrs( array $attrs ) {
  * These attributes are sourced from the saved HTML in block.json, so parse_blocks()
  * leaves them in the markup rather than in $parsed_block['attrs'].
  *
- * @since $$next-version$$
+ * @since 16.6
  *
  * @param string $block_content Saved block HTML.
  * @return array{label: ?string, text: ?string, answers_link: ?string, answers_link_text: ?string}
@@ -283,7 +283,7 @@ function extract_email_prompt_fields( $block_content ) {
 /**
  * Normalize extracted prompt text: turn non-breaking spaces into spaces and trim.
  *
- * @since $$next-version$$
+ * @since 16.6
  *
  * @param mixed $value Decoded plain text.
  * @return string

@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * They read through the Firewall section of the Protect page and save through its settings route, so agents and the page always agree.
  *
- * @since $$next-version$$
+ * @since 0.9.0
  */
 class Firewall_Abilities extends Registrar {
 
