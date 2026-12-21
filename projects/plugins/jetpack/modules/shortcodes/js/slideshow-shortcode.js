@@ -1,8 +1,7 @@
 /* global jetpackSlideshowSettings */
 
 /**
- * Turn a caption, title or alt, which PHP sends with HTML entities, into plain text; any markup is
- * dropped.
+ * Turn a caption, title or alt, which PHP can send with HTML entities, into plain text.
  *
  * @param {*} caption - Caption, title or alt value from the gallery data.
  * @return {string} The decoded text.
