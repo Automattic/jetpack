@@ -1,0 +1,4 @@
+Significance: patch
+Type: removed
+
+Stop registering the REST endpoints the Help Center no longer calls on WoA sites, keeping the ones that load and rate support guides.

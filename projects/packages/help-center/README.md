@@ -82,6 +82,7 @@ Standalone consumers may instead pass the client directly to `Help_Center::init(
 - Adds the Help Center entry point to the WordPress admin bar.
 - Provides connected and disconnected variants based on Jetpack connection state.
 - Registers the `/help-center` REST namespace used by the frontend, including anonymous proxy requests for logged-out users.
+- On WoA sites, where the Help Center runs on WordPress.com, registers only the routes that load and rate support guides.
 - Limits persisted Help Center router history to 50 entries.
 
 ## Development

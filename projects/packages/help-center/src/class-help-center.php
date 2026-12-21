@@ -117,7 +117,6 @@ class Help_Center {
 		$this->is_forum_site   = defined( 'WPCOM_FORUM_BLOG_IDS' ) && in_array( $blog_id, (array) WPCOM_FORUM_BLOG_IDS, true );
 		$this->is_support_site = ( defined( 'WPCOM_SUPPORT_BLOG_IDS' ) && in_array( $blog_id, (array) WPCOM_SUPPORT_BLOG_IDS, true ) ) || $this->is_forum_site;
 
-		// Always register REST API endpoints.
 		add_action( 'rest_api_init', array( $this, 'register_rest_api' ) );
 		add_filter( 'calypso_preferences_update', array( $this, 'calypso_preferences_update' ) );
 
@@ -603,6 +602,20 @@ class Help_Center {
 	 * Register the Help Center endpoints.
 	 */
 	public function register_rest_api() {
+		// Agents Manager, the AI chat in wp-admin, loads and rates support guides through these two on every site.
+		require_once __DIR__ . '/class-wp-rest-help-center-fetch-post.php';
+		$controller = new WP_REST_Help_Center_Fetch_Post( $this->wpcom_request_client );
+		$controller->register_rest_route();
+
+		require_once __DIR__ . '/class-wp-rest-help-center-article-rating.php';
+		$controller = new WP_REST_Help_Center_Article_Rating( $this->wpcom_request_client );
+		$controller->register_rest_route();
+
+		// Where the Help Center runs on WordPress.com, nothing on the site calls the rest.
+		if ( $this->is_embed_site() ) {
+			return;
+		}
+
 		require_once __DIR__ . '/class-wp-rest-help-center-authenticate.php';
 		$controller = new WP_REST_Help_Center_Authenticate( $this->wpcom_request_client );
 		$controller->register_rest_route();
@@ -625,14 +638,6 @@ class Help_Center {
 
 		require_once __DIR__ . '/class-wp-rest-help-center-jetpack-connection-health.php';
 		$controller = new WP_REST_Help_Center_Jetpack_Connection_Health( $this->wpcom_request_client );
-		$controller->register_rest_route();
-
-		require_once __DIR__ . '/class-wp-rest-help-center-fetch-post.php';
-		$controller = new WP_REST_Help_Center_Fetch_Post( $this->wpcom_request_client );
-		$controller->register_rest_route();
-
-		require_once __DIR__ . '/class-wp-rest-help-center-article-rating.php';
-		$controller = new WP_REST_Help_Center_Article_Rating( $this->wpcom_request_client );
 		$controller->register_rest_route();
 
 		require_once __DIR__ . '/class-wp-rest-help-center-ticket.php';
@@ -773,9 +778,16 @@ class Help_Center {
 	 * @return bool
 	 */
 	public function uses_embed() {
-		return ! $this->is_support_site
-			&& ( new Host() )->is_woa_site()
-			&& ! $this->is_jetpack_disconnected();
+		return $this->is_embed_site() && ! $this->is_jetpack_disconnected();
+	}
+
+	/**
+	 * Whether the site's Help Center runs on WordPress.com, whoever the user is.
+	 *
+	 * @return bool
+	 */
+	private function is_embed_site() {
+		return ! $this->is_support_site && ( new Host() )->is_woa_site();
 	}
 
 	/**

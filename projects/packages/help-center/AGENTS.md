@@ -5,7 +5,7 @@
 This package is the backend for the Help Center. It is consumed by `jetpack-mu-wpcom` and may also be used by other WordPress plugins. It is responsible for:
 
 1. **Loading the Help Center UI** — enqueues the webpack bundles (built in `wp-calypso/apps/help-center/`) from `widgets.wp.com` into wp-admin, the block editor, the customizer, CIAB, `/support`, and `/forums`.
-2. **Registering REST API endpoints** — all under the `/help-center/` namespace. These are used by the frontend on Atomic sites when `canAccessWpcomApis()` returns `false`. Every endpoint proxies to a WPcom REST API through the configured `Wpcom_Request_Client`; the default adapter uses `Client::wpcom_json_api_request_as_user()`.
+2. **Registering REST API endpoints** — all under the `/help-center/` namespace. The in-place Help Center calls them where `canAccessWpcomApis()` returns `false`. WoA sites, whose Help Center runs on WordPress.com, register only the support guide routes (see below). Every endpoint proxies to a WPcom REST API through the configured `Wpcom_Request_Client`; the default adapter uses `Client::wpcom_json_api_request_as_user()`.
 
 Consumers may replace the default Jetpack Connection authentication and transport by implementing `Wpcom_Request_Client` and using the `jetpack_help_center_wpcom_request_client` filter before `Help_Center::init()` runs.
 
@@ -39,6 +39,8 @@ For connected variants, it injects `helpCenterData` as inline JS containing user
 ## REST API Endpoints
 
 All routes are registered under the `help-center` namespace (`/wp-json/help-center/...`). Every endpoint proxies to a WPcom REST API.
+
+WoA sites register only `/fetch-post`, `/articles` and `/article-rating`: Agents Manager, the AI chat in wp-admin, loads and rates support guides through them (`@automattic/support-articles` in wp-calypso). A new route that anything but the in-place Help Center calls belongs with those in `Help_Center::register_rest_api()`.
 
 | Route                                                 | Method | Controller                  | Proxies to                                    | Description                           |
 | ----------------------------------------------------- | ------ | --------------------------- | --------------------------------------------- | ------------------------------------- |
@@ -79,7 +81,7 @@ All routes are registered under the `help-center` namespace (`/wp-json/help-cent
 - **Admin bar icon**: The `wp-admin` and `wp-admin-disconnected` variants add a Help Center icon to the WordPress admin bar with a notification dot SVG.
 - **Logged-out support**: On support sites, logged-out users see the Help Center.
 - **Disconnected fallback**: When the user is not connected via Jetpack, the Help Center icon links to `wordpress.com/help` instead of opening the in-app experience.
-- **Embedded from WordPress.com (WoA sites only)**: The Help Center runs on a WordPress.com page (`wordpress.com/widgets/help-center/`, built in `wp-calypso/apps/help-center/` with the bundles) instead of in place, so it uses the visitor's own WordPress.com session and none of the REST endpoints above. The site's page loads only a light `*-embed` bundle, which shows that page in a frame, or in a small separate window when the browser keeps WordPress.com's cookies from the frame. The inline `window.helpCenterEmbed` (`url`, `fallbackUrl`, `siteId`, `sectionName`, `strings`) configures it. Users who aren't connected keep the `*-disconnected` link. To test a build of the page or the bundles before it deploys, sync it to a sandbox and sandbox `wordpress.com` and `widgets.wp.com`.
+- **Embedded from WordPress.com (WoA sites only)**: The Help Center runs on a WordPress.com page (`wordpress.com/widgets/help-center/`, built in `wp-calypso/apps/help-center/` with the bundles) instead of in place, so it uses the visitor's own WordPress.com session and none of the REST endpoints above, which is why these sites don't register them. The site's page loads only a light `*-embed` bundle, which shows that page in a frame, or in a small separate window when the browser keeps WordPress.com's cookies from the frame. The inline `window.helpCenterEmbed` (`url`, `fallbackUrl`, `siteId`, `sectionName`, `strings`) configures it. Users who aren't connected keep the `*-disconnected` link. To test a build of the page or the bundles before it deploys, sync it to a sandbox and sandbox `wordpress.com` and `widgets.wp.com`.
 
 ## Development
 

@@ -485,6 +485,32 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 		}
 	}
 
+	public function test_woa_sites_only_register_the_routes_for_support_guides() {
+		Status_Cache::set( 'is_woa_site', true );
+
+		$this->assertEqualsCanonicalizing(
+			array( '/help-center', '/help-center/fetch-post', '/help-center/articles', '/help-center/article-rating' ),
+			$this->get_help_center_routes()
+		);
+	}
+
+	public function test_other_sites_register_the_routes_their_help_center_calls() {
+		$this->assertContains( '/help-center/support-interactions', $this->get_help_center_routes() );
+	}
+
+	/**
+	 * @return string[] The Help Center's routes on a REST server that starts now.
+	 */
+	private function get_help_center_routes(): array {
+		$GLOBALS['wp_rest_server'] = null;
+
+		try {
+			return array_keys( rest_get_server()->get_routes( 'help-center' ) );
+		} finally {
+			$GLOBALS['wp_rest_server'] = null;
+		}
+	}
+
 	public function test_init_uses_filtered_wpcom_request_client() {
 		$wpcom_request_client = new class() implements Wpcom_Request_Client {
 			public function is_user_connected() {
