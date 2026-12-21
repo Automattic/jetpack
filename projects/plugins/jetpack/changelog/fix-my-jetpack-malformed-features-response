@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+My Jetpack: Prevent a fatal error when WordPress.com sends an empty or malformed list of site features.
