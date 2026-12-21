@@ -1,3 +1,4 @@
+import { TermsOfService } from '@automattic/jetpack-components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { info } from '@wordpress/icons';
@@ -148,7 +149,10 @@ export function FeatureDelivery( { state }: FeatureDeliveryProps ) {
 			? getFeatureUnavailableReason( state )
 			: '';
 
-	if ( ! accountNote && ! note && ! setupNote ) {
+	// Start for free creates a WordPress.com subscription, so its terms stand where the install note would.
+	const showsTerms = ! isSettled && state.control.kind === 'free-product';
+
+	if ( ! accountNote && ! note && ! setupNote && ! showsTerms ) {
 		return null;
 	}
 
@@ -171,6 +175,12 @@ export function FeatureDelivery( { state }: FeatureDeliveryProps ) {
 					</Text>
 				) : null }
 				{ setupNote ? <Text variant="body-sm">{ setupNote }</Text> : null }
+				{ showsTerms ? (
+					<TermsOfService
+						variant="body-sm"
+						agreeButtonLabel={ __( 'Start for free', 'jetpack-my-jetpack' ) }
+					/>
+				) : null }
 			</Stack>
 		</Stack>
 	);

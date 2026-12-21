@@ -437,10 +437,15 @@ describe( 'offersFreeProduct', () => {
 		[
 			'Search with its plan',
 			hostUrl,
-			{ ...searchProduct, status: PRODUCT_STATUSES.ACTIVE },
+			{ ...searchProduct, status: PRODUCT_STATUSES.ACTIVE } as ProductCamelCase,
 			false,
 		],
-		[ 'another product with a free product', hostUrl, { ...searchProduct, slug: 'stats' }, false ],
+		[
+			'another product with a free product',
+			hostUrl,
+			{ ...searchProduct, slug: 'stats' } as ProductCamelCase,
+			false,
+		],
 		[ 'a product not loaded yet', hostUrl, undefined, false ],
 	] )( 'answers for %s', ( _name, url, product, expected ) => {
 		expect( offersFreeProduct( url, product ) ).toBe( expected );
