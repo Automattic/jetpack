@@ -2,8 +2,10 @@ import { PRODUCT_STATUSES } from '../../../../constants';
 import {
 	getFeatureManageUrl,
 	getForcedReason,
+	isPlanLocked,
 	isProductPlanLocked,
 	offersConnect,
+	offersFreeProduct,
 	resolveFeatureState,
 } from '../feature-state';
 import { PRODUCT_MODULES } from '../mappings';
@@ -33,6 +35,16 @@ const resolve = (
 	jetpack: MainFeaturePluginStatus,
 	modules: Record< string, MyJetpackModule > = {}
 ) => resolveFeatureState( feature, jetpack, undefined, modules, {} );
+
+const hostUrl = 'https://wordpress.com/checkout/example.com/jetpack_search';
+
+const searchProduct = {
+	slug: 'search',
+	status: PRODUCT_STATUSES.NEEDS_PLAN,
+	pricingForUi: { wpcomFreeProductSlug: 'jetpack_search_free' },
+	hasFreePlanForProduct: false,
+	hasPaidPlanForProduct: false,
+} as ProductCamelCase;
 
 describe( 'resolveFeatureState', () => {
 	describe( 'with Jetpack active', () => {
@@ -386,15 +398,52 @@ describe( 'resolveFeatureState, for a module the plan does not cover', () => {
 		}
 	);
 
-	it( 'still offers the plugin when nothing forced the module', () => {
-		const unforced = {
-			search: buildModule( { module: 'search', available: false, activated: false } ),
-		};
+	const unforced = {
+		search: buildModule( { module: 'search', available: false, activated: false } ),
+	};
 
+	const searchSoldByHost = {
+		...search,
+		upgrade: { path: '', name: 'Jetpack Search', url: hostUrl },
+	} as MainFeature;
+
+	it( 'still offers the plugin when nothing forced the module', () => {
 		const state = resolve( search, 'active', unforced );
 		expect( state.control ).toEqual( { kind: 'install-plugin', plugin: 'jetpack-search' } );
 		expect( state.moduleUnavailableReason ).toBe( 'Unavailable' );
 		expect( getForcedReason( state ) ).toBeNull();
+	} );
+
+	it( 'offers Start for free in place of Install, unlocked', () => {
+		const state = resolveFeatureState( searchSoldByHost, 'active', searchProduct, unforced, {} );
+		expect( state.control ).toEqual( { kind: 'free-product' } );
+		expect( state.status ).toBe( 'inactive' );
+		expect( isPlanLocked( state ) ).toBe( false );
+	} );
+
+	it( 'waits for the product before choosing', () => {
+		const state = resolveFeatureState( searchSoldByHost, 'active', undefined, unforced, {} );
+		expect( state.pending ).toBe( true );
+	} );
+} );
+
+describe( 'offersFreeProduct', () => {
+	it.each( [
+		[ 'Search without a plan where the host sells it', hostUrl, searchProduct, true ],
+		[ 'a host that sells nothing here', '', searchProduct, false ],
+		[ 'no host', null, searchProduct, false ],
+		[ 'a site on free Search', hostUrl, { ...searchProduct, hasFreePlanForProduct: true }, false ],
+		[ 'a site on paid Search', hostUrl, { ...searchProduct, hasPaidPlanForProduct: true }, false ],
+		[
+			'Search with its plan',
+			hostUrl,
+			{ ...searchProduct, status: PRODUCT_STATUSES.ACTIVE },
+			false,
+		],
+		[ 'another product with a free product', hostUrl, { ...searchProduct, slug: 'stats' }, false ],
+		[ 'a product not loaded yet', hostUrl, undefined, false ],
+	] )( 'answers for %s', ( _name, url, product, expected ) => {
+		expect( offersFreeProduct( url, product ) ).toBe( expected );
 	} );
 } );
 

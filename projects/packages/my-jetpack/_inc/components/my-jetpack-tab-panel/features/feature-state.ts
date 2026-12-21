@@ -5,6 +5,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { getQueryArg } from '@wordpress/url';
 import { useMemo } from 'react';
 import { PRODUCT_STATUSES } from '../../../constants';
+import { PRODUCT_SLUGS } from '../../../data/constants';
 import { useAllProducts } from '../../../data/products/use-all-products';
 import {
 	moduleSwitchKey,
@@ -53,6 +54,8 @@ export type FeatureControl =
 	| { kind: 'plugin'; plugin: string; override?: 'active' | 'inactive' }
 	| { kind: 'install-plugin'; plugin: string; runsWithoutPlugin?: true; blocked?: InstallBlock }
 	| { kind: 'install-jetpack'; installed: boolean; blocked?: InstallBlock }
+	// The host sells the paid tier, and a free WordPress.com product would let the plan run the module.
+	| { kind: 'free-product' }
 	| { kind: 'none'; override?: 'active' | 'inactive' };
 
 type ConnectionStore = {
@@ -168,6 +171,34 @@ const MODULE_LOCK_STATUSES: string[] = [
 ];
 
 type PlanLockProduct = Pick< ProductCamelCase, 'status' | 'hostPurchaseUrl' > | undefined;
+
+type FreeOfferProduct =
+	| Pick<
+			ProductCamelCase,
+			'slug' | 'status' | 'pricingForUi' | 'hasFreePlanForProduct' | 'hasPaidPlanForProduct'
+	  >
+	| undefined;
+
+/**
+ * Whether to offer Search's free tier, which the site can grant itself, beside the paid tier the host sells.
+ *
+ * @param hostUrl - Where the host sells the upgrade: null when no host answered, '' when it sells nothing here.
+ * @param product - The product, once loaded.
+ * @return True when the site has no Search product and the host sells one.
+ */
+export function offersFreeProduct(
+	hostUrl: string | null | undefined,
+	product: FreeOfferProduct
+): boolean {
+	return (
+		Boolean( hostUrl ) &&
+		product?.slug === PRODUCT_SLUGS.SEARCH &&
+		Boolean( product.pricingForUi?.wpcomFreeProductSlug ) &&
+		! product.hasFreePlanForProduct &&
+		! product.hasPaidPlanForProduct &&
+		product.status === PRODUCT_STATUSES.NEEDS_PLAN
+	);
+}
 
 /**
  * Whether the product's module decides if the plan locks it: a host answered, and the status is one a module lock covers.
@@ -481,6 +512,22 @@ function resolveMechanism(
 	}
 
 	if ( feature.plugin ) {
+		if ( jetpack === 'active' && offersFreeProduct( getHostUpgradeUrl( feature ), product ) ) {
+			return { feature, product, status: 'inactive', control: { kind: 'free-product' } };
+		}
+
+		// Until the product arrives, Install or a locked switch would show and then flip to Start for free.
+		if (
+			jetpack === 'active' &&
+			! product &&
+			feature.product === PRODUCT_SLUGS.SEARCH &&
+			getHostUpgradeUrl( feature ) &&
+			$module &&
+			isModulePlanLocked( $module )
+		) {
+			return { feature, product, pending: true, status: 'inactive', control: { kind: 'none' } };
+		}
+
 		// Read for status even where a plugin is the switch: the wp-admin sidebar counts a
 		// Hybrid product as on when either its plugin or its module is, and a card that
 		// disagreed with the sidebar would be wrong on any Jetpack site running the module.
