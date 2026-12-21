@@ -19,7 +19,7 @@ require_once __DIR__ . '/../wpcom-hosting-feature-page/class-wpcom-hosting-featu
 class WPCOM_Scan extends WPCOM_Hosting_Feature_Page {
 
 	/**
-	 * The slug the Jetpack plugin is expected to serve Protect from on WoA once Scan is live.
+	 * The slug the Jetpack plugin's Protect dashboard serves on WoA.
 	 */
 	const MENU_SLUG = 'jetpack-protect';
 
@@ -161,7 +161,7 @@ class WPCOM_Scan extends WPCOM_Hosting_Feature_Page {
 		}
 
 		$modules = new Modules();
-		// Unavailable without the Jetpack plugin or beside the standalone Protect plugin, so it is retried once offered.
+		// Unavailable without the Jetpack plugin, beside the standalone Protect plugin, or while a purchase arrives, so it is retried once offered.
 		if ( ! in_array( self::DASHBOARD_MODULE, $modules->get_available(), true ) ) {
 			return;
 		}
