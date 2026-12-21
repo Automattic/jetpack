@@ -555,10 +555,10 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 		}
 
 		// An explicit `connected` property (falsy here, past the pass branch) proves
-		// WP.com actually ran its test and did not report a blockage or a certificate
-		// failure — a definitive other failure, so a lingering blocked or SSL error is
-		// stale and its suppressed-reconnect presentation would be wrong for this
-		// failure. The exception is a result WP.com marked `inconclusive` (a transport
+		// WP.com actually ran its test and did not report a blockage, a certificate
+		// failure or an invalid response — a definitive other failure, so a lingering
+		// blocked, SSL or invalid-response error is stale and its suppressed-reconnect
+		// presentation would be wrong for this failure. The exception is a result WP.com marked `inconclusive` (a transport
 		// failure it could not classify, e.g. a timeout): that neither confirms nor
 		// disproves a stored error, so preserve it — clearing would flap the notice
 		// for a broken site that is also occasionally slow. Malformed bodies and
