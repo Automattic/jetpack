@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Align chart legend values and the date range inputs correctly in right-to-left languages.
+Align chart legend values to the correct side in right-to-left languages.

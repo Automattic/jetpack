@@ -7,7 +7,10 @@
 		input[type="date"] {
 			// Removes extra spaces for the calendar icon.
 			width: fit-content;
-			padding-inline-end: 0;
+			// Chromium keeps date inputs LTR in RTL pages, so the
+			// hidden picker is always on the right.
+			// stylelint-disable-next-line property-disallowed-list
+			padding-right: 0;
 
 			appearance: none;
 			-webkit-appearance: none;
