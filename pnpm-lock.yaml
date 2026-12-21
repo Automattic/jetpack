@@ -2387,8 +2387,8 @@ importers:
         specifier: 2.1.1
         version: 2.1.1
       cookie:
-        specifier: 1.0.2
-        version: 1.0.2
+        specifier: 2.0.2
+        version: 2.0.2
       moment:
         specifier: 2.31.0
         version: 2.31.0
@@ -2736,8 +2736,8 @@ importers:
         specifier: 5.2.0
         version: 5.2.0
       cookie:
-        specifier: 1.0.2
-        version: 1.0.2
+        specifier: 2.0.2
+        version: 2.0.2
       debug:
         specifier: 4.4.3
         version: 4.4.3(supports-color@10.2.2)
@@ -6588,8 +6588,8 @@ importers:
         specifier: 2.1.1
         version: 2.1.1
       cookie:
-        specifier: 1.0.2
-        version: 1.0.2
+        specifier: 2.0.2
+        version: 2.0.2
       date-fns:
         specifier: 4.4.0
         version: 4.4.0
@@ -13238,6 +13238,10 @@ packages:
   cookie@1.0.2:
     resolution: {integrity: sha512-9Kr/j4O16ISv8zBBhJoi4bXOYNTkFLOqSL3UDB0njXxCXNezjeyVrJyGOWtgfs/q2km1gwBcfH8q1yEGoMYunA==}
     engines: {node: '>=18'}
+
+  cookie@2.0.2:
+    resolution: {integrity: sha512-SL0cVuEdETEp7pN0FuZb01toc3vnODEfVUCooxG1SJN0yIirh7JMb9X9bvfCFf0vzzbT68RdbKDHYTiWy7a7iw==}
+    engines: {node: '>=22'}
 
   core-js-compat@3.51.0:
     resolution: {integrity: sha512-52r6fkXgxv4GLMjmFcMWRx7X9bw071xTTdrDcdyPGRqU2oE+9pCG0bAOMifSBdLw0JRBZKEF0q3B55qPlLuE8g==}
@@ -25406,6 +25410,8 @@ snapshots:
   cookie@0.7.2: {}
 
   cookie@1.0.2: {}
+
+  cookie@2.0.2: {}
 
   core-js-compat@3.51.0:
     dependencies:
