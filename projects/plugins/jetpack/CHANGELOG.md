@@ -2,6 +2,11 @@
 
 ### This is a list detailing changes for all Jetpack releases.
 
+## 16.5.2 - 2026-12-21
+### Bug fixes
+- Backup: Stop asking WordPress.com for the site's plan each time abilities load, which sent repeated requests on sites using plugins like Elementor.
+- My Jetpack: Prevent a fatal error when WordPress.com sends an empty or malformed list of site features.
+
 ## 16.5.1 - 2026-12-17
 ### Enhancements
 - Abilities: Let AI agents list the site's Jetpack products and their status. [#55826]

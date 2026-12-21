@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.23.4.1] - 2026-12-21
+### Added
+- Backup: Let callers check the stored plan for a current Backup plan only.
+
+### Fixed
+- Keep the stored plan current on sites without the Jetpack plugin.
+- Prevent a fatal error when WordPress.com sends an empty or malformed list of site features.
+
 ## [6.23.4] - 2026-12-16
 ### Changed
 - Social: Compare Free, Social and Jetpack Pro in one table when Pro is available. [#56157]
@@ -3462,6 +3470,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created package
 
+[6.23.4.1]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.4...6.23.4.1
 [6.23.4]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.3...6.23.4
 [6.23.3]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.2...6.23.3
 [6.23.2]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.1...6.23.2

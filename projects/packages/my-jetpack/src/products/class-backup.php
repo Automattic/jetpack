@@ -706,7 +706,7 @@ class Backup extends Hybrid_Product {
 	 * Whether the site's stored plan or products include Backup, without asking WordPress.com.
 	 *
 	 * @since 6.13.0
-	 * @since $$next-version$$ Added the `$include_expired` parameter.
+	 * @since 6.23.4.1 Added the `$include_expired` parameter.
 	 *
 	 * @param bool $include_expired Whether an expired Backup plan or product counts.
 	 * @return bool

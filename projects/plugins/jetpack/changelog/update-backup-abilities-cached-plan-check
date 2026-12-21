@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Backup: Stop asking WordPress.com for the site's plan each time abilities load, which sent repeated requests on sites using plugins like Elementor.
