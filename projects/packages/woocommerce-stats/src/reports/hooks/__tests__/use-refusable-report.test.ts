@@ -6,7 +6,8 @@ import { renderHook } from '@testing-library/react';
 /**
  * Internal dependencies
  */
-import { usePlanLimitedReport } from '../use-plan-limited-report';
+import refusals from '../../../../tests/fixtures/report-refusals.json';
+import { useRefusableReport } from '../use-refusable-report';
 import { useReportConversionRate } from '../use-report-conversion-rate';
 import { useReportVisitors } from '../use-report-visitors';
 
@@ -26,7 +27,7 @@ const refusal = ( data: Record< string, unknown > = {} ) => ( {
 	},
 } );
 
-describe( 'usePlanLimitedReport', () => {
+describe( 'useRefusableReport', () => {
 	it.each( [
 		[
 			'from the first day the plan covers',
@@ -39,7 +40,7 @@ describe( 'usePlanLimitedReport', () => {
 			"Your plan doesn't include this data. Upgrade to access it.",
 		],
 	] )( 'words a refusal %s', ( _case, data, description ) => {
-		const { result } = renderHook( () => usePlanLimitedReport( refusal( data ) ) );
+		const { result } = renderHook( () => useRefusableReport( refusal( data ) ) );
 
 		expect( result.current.message ).toEqual( {
 			icon: 'jpa/lock',
@@ -49,17 +50,43 @@ describe( 'usePlanLimitedReport', () => {
 		} );
 	} );
 
-	it( 'leaves any other refusal without a message', () => {
+	it.each( [
+		[
+			'no_connection',
+			{
+				icon: 'jpa/lock',
+				badge: 'Connect',
+				description: 'Connect Jetpack to WordPress.com to see this data.',
+			},
+		],
+		[
+			'needs_connection',
+			{
+				icon: 'jpa/lock',
+				badge: 'Connect',
+				description: 'Connect Jetpack to WordPress.com to see this data.',
+			},
+		],
+		[ 'unsupported_provider', { description: 'This data isn’t available for your store.' } ],
+	] as const )( 'words a %s refusal', ( code, message ) => {
+		const refused = { isError: true, error: refusals[ code ] };
+
+		const { result } = renderHook( () => useRefusableReport( refused ) );
+
+		expect( result.current.message ).toEqual( message );
+	} );
+
+	it( 'leaves any other error without a message', () => {
 		const forbidden = { isError: true, error: { code: 'rest_forbidden', data: { status: 403 } } };
 
-		const { result } = renderHook( () => usePlanLimitedReport( forbidden ) );
+		const { result } = renderHook( () => useRefusableReport( forbidden ) );
 
 		expect( result.current.message ).toBeUndefined();
 	} );
 
 	it( 'keeps one message while the refusal stands', () => {
 		const refused = refusal();
-		const { result, rerender } = renderHook( () => usePlanLimitedReport( { ...refused } ) );
+		const { result, rerender } = renderHook( () => useRefusableReport( { ...refused } ) );
 		const { message } = result.current;
 
 		rerender();

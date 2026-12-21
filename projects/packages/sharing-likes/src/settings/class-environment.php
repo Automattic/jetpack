@@ -175,7 +175,7 @@ final class Environment {
 	 */
 	public static function legacy_likes_switched_off(): bool {
 		return self::is_simple_site()
-			&& ! Likes_Options::likes_enabled_sitewide()
+			&& ! Likes_Options::likes_enabled_sitewide_read_only()
 			&& ! Likes_Options::reblogs_enabled_sitewide();
 	}
 

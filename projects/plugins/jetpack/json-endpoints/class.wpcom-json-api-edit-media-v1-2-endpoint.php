@@ -427,13 +427,6 @@ class WPCOM_JSON_API_Edit_Media_v1_2_Endpoint extends WPCOM_JSON_API_Update_Medi
 
 			$has_original_media = Jetpack_Media::get_original_media( $media_id );
 
-			if ( ! $has_original_media ) {
-				// The first time that the media is updated
-				// the original media is stored into the revision_history.
-				$snapshot = $this->get_snapshot( $media_item );
-				add_post_meta( $media_id, Jetpack_Media::WP_ORIGINAL_MEDIA, $snapshot, true );
-			}
-
 			// edited media is sent as $media_file and restored media is sent as $media_url
 			$should_restore = isset( $media_url ) && ! isset( $media_file ) && $has_original_media;
 
@@ -456,6 +449,11 @@ class WPCOM_JSON_API_Edit_Media_v1_2_Endpoint extends WPCOM_JSON_API_Update_Medi
 				return $uploaded_file;
 			}
 
+			// Store it only now: a snapshot left by a failed edit would turn a `media_url` retry into a restore.
+			if ( ! $has_original_media ) {
+				add_post_meta( $media_id, Jetpack_Media::WP_ORIGINAL_MEDIA, $this->get_snapshot( $media_item ), true );
+			}
+
 			// revision_history control.
 			$this->register_revision( $media_item, $uploaded_file, $has_original_media );
 
@@ -476,6 +474,22 @@ class WPCOM_JSON_API_Edit_Media_v1_2_Endpoint extends WPCOM_JSON_API_Update_Medi
 						'post_mime_type' => $udpated_mime_type,
 					)
 				);
+			} else {
+				// Nothing changed, so remove the snapshot or revision added above.
+				delete_post_meta(
+					$media_id,
+					$has_original_media ? Jetpack_Media::WP_REVISION_HISTORY : Jetpack_Media::WP_ORIGINAL_MEDIA,
+					$this->get_snapshot( $media_item )
+				);
+
+				// The update also returns false when restoring an item that already uses its original file.
+				if ( get_attached_file( $media_id ) !== $uploaded_path ) {
+					if ( ! $should_restore ) {
+						wp_delete_file( $uploaded_path );
+					}
+
+					return new WP_Error( 'update_error', 'Media update error', 500 );
+				}
 			}
 
 			unset( $input['media'] );

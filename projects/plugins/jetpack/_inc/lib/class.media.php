@@ -448,19 +448,16 @@ class Jetpack_Media {
 		$media_item         = get_post( $media_id );
 		$has_original_media = self::get_original_media( $media_id );
 
-		if ( ! $has_original_media ) {
-
-			// The first time that the media is updated
-			// the original media is stored into the revision_history.
-			$snapshot = self::get_snapshot( $media_item );
-			add_post_meta( $media_id, self::WP_ORIGINAL_MEDIA, $snapshot, true );
-		}
-
 		// Save temporary file in the correct location.
 		$uploaded_file = self::save_temporary_file( $file_array, $media_id );
 
 		if ( is_wp_error( $uploaded_file ) ) {
 			return $uploaded_file;
+		}
+
+		// Store it only now, so a failed upload doesn't leave a snapshot behind.
+		if ( ! $has_original_media ) {
+			add_post_meta( $media_id, self::WP_ORIGINAL_MEDIA, self::get_snapshot( $media_item ), true );
 		}
 
 		// Revision_history control.
@@ -471,6 +468,14 @@ class Jetpack_Media {
 		$was_updated       = update_attached_file( $media_id, $uploaded_path );
 
 		if ( ! $was_updated ) {
+			// Remove the snapshot or revision added above, and the file that ended up unused.
+			delete_post_meta(
+				$media_id,
+				$has_original_media ? self::WP_REVISION_HISTORY : self::WP_ORIGINAL_MEDIA,
+				self::get_snapshot( $media_item )
+			);
+			wp_delete_file( $uploaded_path );
+
 			return new WP_Error( 'update_error', 'Media update error' );
 		}
 

@@ -114,7 +114,7 @@
 		"sass-loader": "16.0.5",
 		"storybook": "10.6.3",
 		"typescript": "6.0.3",
-		"webpack": "5.113.0",
+		"webpack": "5.114.1",
 		"webpack-cli": "7.2.1"
 	},
 	"wpPlugin": {

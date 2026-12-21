@@ -1,0 +1,4 @@
+Significance: minor
+Type: enhancement
+
+Connection: Warn when the site cannot verify WordPress.com's SSL certificate, and stop recommending a reconnect that cannot fix a failed request.

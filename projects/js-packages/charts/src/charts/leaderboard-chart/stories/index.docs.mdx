@@ -442,6 +442,25 @@ Position labels on top of bars for a more compact display:
 	/>` }
 />
 
+### Sections
+
+Mark an entry `heading: true` to start a section. The heading draws its label, value and change without a bar, and the bars of the rows after it, up to the next heading, scale against the largest of them:
+
+<Canvas of={ LeaderboardChartStories.WithSections } />
+
+<Source
+	language="tsx"
+	code={ `<LeaderboardChart
+		data={[
+			{ id: 'ai', label: 'AI', currentValue: 1252, heading: true },
+			{ id: 'ai-search', label: 'AI search', currentValue: 1100 },
+			{ id: 'other', label: 'Other', currentValue: 34700, heading: true },
+			{ id: 'identified', label: 'Identified bots', currentValue: 22700 },
+		]}
+		withOverlayLabel={true}
+	/>` }
+/>
+
 ### Advanced Overlay Styling
 
 Combine overlay labels with custom styling, transparent colors and clamped negative bars. The Email row is negative, so it draws an empty bar under its label:
