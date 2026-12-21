@@ -1321,13 +1321,17 @@ class Stats_Abilities extends Registrar {
 		);
 		return array(
 			'label'               => __( 'Download site traffic history', 'jetpack-stats-pkg' ),
-			'description'         => 'Download the site\'s traffic history as raw rows: views, visitors, likes and comments for each day, week, month, quarter or year from `from` to `to`. Every plan gets the site\'s whole history here, including plans whose other Stats tools cover only the last 30 days; the rows carry no comparisons, rankings or breakdowns. `from` defaults to the day the site was created and `to` to today, in the site\'s timezone. `series` has one row per period, oldest first, at most 366 rows per call. `to` is the last day the rows cover. When periods remain after it, `next_from` is the `from` that returns them with the same `to` input; otherwise it is null. Each row\'s `date` is the first day of its period (weeks start on Monday), so the first row can start before `from`; a value WordPress.com did not report is null. Returns `jetpack_stats_invalid_date` when `from` is after `to`, or when `from` is missing and the site\'s creation day is unknown. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric in the response. Precondition: the site must be connected to WordPress.com.',
+			'description'         => 'Download the site\'s traffic history as raw rows: views, visitors, likes and comments for each day, week, month, quarter or year from `from` to `to`. The rows carry no comparisons, rankings or breakdowns. `from` defaults to the day the site was created and `to` to today, in the site\'s timezone. `series` has one row per period, oldest first, at most 366 rows per call. `to` is the last day the rows cover. When periods remain after it, `next_from` is the `from` that returns them with the same `to` input; otherwise it is null. Each row\'s `date` is the first day of its period (weeks start on Monday), so the first row can start before `from`; a value WordPress.com did not report is null. Returns `jetpack_stats_invalid_date` when `from` is after `to`, or when `from` is missing and the site\'s creation day is unknown. On a site whose plan covers only the last 30 days, `period` defaults to day and `from` to the first day the plan covers, and rows that start earlier return `jetpack_stats_requires_plan`, naming that day. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric in the response. Precondition: the site must be connected to WordPress.com.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'default'              => array(),
 				'properties'           => array(
-					'period' => array( 'default' => 'month' ) + self::period_schema( self::SERIES_PERIODS ),
-					'from'   => $date + array( 'description' => 'First day (YYYY-MM-DD). Defaults to the day the site was created.' ),
+					'period' => array(
+						'type'        => 'string',
+						'description' => 'Aggregation period. Defaults to month, or to day on a site whose plan covers only the last 30 days.',
+						'enum'        => self::SERIES_PERIODS,
+					),
+					'from'   => $date + array( 'description' => 'First day (YYYY-MM-DD). Defaults to the day the site was created, or to the first day the plan covers when that is later.' ),
 					'to'     => $date + array( 'description' => 'Last day (YYYY-MM-DD). Defaults to today.' ),
 				),
 				'additionalProperties' => false,
@@ -2847,8 +2851,10 @@ class Stats_Abilities extends Registrar {
 	 * @return array|WP_Error
 	 */
 	public static function download_history( $input = null ) {
-		$input  = is_array( $input ) ? $input : array();
-		$period = self::pick_period( $input['period'] ?? 'month', self::SERIES_PERIODS );
+		$input    = is_array( $input ) ? $input : array();
+		$earliest = self::plan_earliest_day();
+		// The month the plan's window starts in usually starts before the window does.
+		$period = self::pick_period( $input['period'] ?? ( null === $earliest ? 'month' : 'day' ), self::SERIES_PERIODS );
 		$to     = self::resolve_date( $input['to'] ?? null, 'to' );
 		if ( is_wp_error( $to ) ) {
 			return $to;
@@ -2856,12 +2862,12 @@ class Stats_Abilities extends Registrar {
 		if ( isset( $input['from'] ) && '' !== $input['from'] ) {
 			$from = self::resolve_date( $input['from'], 'from' );
 		} else {
-			$created = Plan_Window::get_site_created();
+			$created = Plan_Window::get_site_created() ?? $earliest;
 			// The creation day is in UTC and `to` in the site's timezone, so a site created today can look created tomorrow.
 			$from = null === $created ? new WP_Error(
 				self::ERROR_PREFIX . 'invalid_date',
 				__( 'This site\'s creation day is unknown, so `from` is needed.', 'jetpack-stats-pkg' )
-			) : min( $created, $to );
+			) : min( max( $created, (string) $earliest ), $to );
 		}
 		if ( is_wp_error( $from ) ) {
 			return $from;
@@ -2873,6 +2879,10 @@ class Stats_Abilities extends Registrar {
 				self::ERROR_PREFIX . 'invalid_date',
 				__( 'The `from` day must be on or before the `to` day.', 'jetpack-stats-pkg' )
 			);
+		}
+		$outside = self::check_plan_window( $first->format( 'Y-m-d' ) );
+		if ( $outside instanceof WP_Error ) {
+			return $outside;
 		}
 
 		$rows      = self::periods_between( $first, $last, $period ) + 1;
@@ -4056,18 +4066,24 @@ class Stats_Abilities extends Registrar {
 	}
 
 	/**
+	 * The first day the site's plan covers.
+	 *
+	 * @return string|null YYYY-MM-DD, or null when the plan covers the full history.
+	 */
+	private static function plan_earliest_day(): ?string {
+		$days = Plan_Window::get_days();
+		return null === $days ? null : gmdate( 'Y-m-d', strtotime( self::today() . ' -' . ( $days - 1 ) . ' days' ) );
+	}
+
+	/**
 	 * Refuse a request that starts before the days the site's plan covers.
 	 *
 	 * @param string $first_day YYYY-MM-DD, the earliest day the request reads.
 	 * @return WP_Error|null jetpack_stats_requires_plan, or null when the plan covers the day.
 	 */
 	private static function check_plan_window( string $first_day ): ?WP_Error {
-		$days = Plan_Window::get_days();
-		if ( null === $days ) {
-			return null;
-		}
-		$earliest = gmdate( 'Y-m-d', strtotime( self::today() . ' -' . ( $days - 1 ) . ' days' ) );
-		if ( $first_day >= $earliest ) {
+		$earliest = self::plan_earliest_day();
+		if ( null === $earliest || $first_day >= $earliest ) {
 			return null;
 		}
 		return self::requires_plan_error( 'history', $earliest );

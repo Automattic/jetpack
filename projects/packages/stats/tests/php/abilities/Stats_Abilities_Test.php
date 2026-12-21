@@ -2002,6 +2002,70 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	/**
+	 * Download-history inputs on a site limited to the last 30 days, which start 29 days ago.
+	 *
+	 * @return array<string, array{0: array<string, int|string>, 1: int, 2: ?int}> Input with days as days ago, the age of the site in days, and the days it reads or null when refused.
+	 */
+	public static function limited_download_history_cases(): array {
+		$cases = array(
+			'defaults'                    => array( array(), 900, 30 ),
+			'defaults on a week-old site' => array( array(), 7, 8 ),
+			'from the first day covered'  => array( array( 'from' => 29 ), 900, 30 ),
+			'from the day before'         => array( array( 'from' => 30 ), 900, null ),
+			'to a day before the window'  => array( array( 'to' => 40 ), 900, null ),
+		);
+		// Once a year the window starts on January 1, so the year does not start before it.
+		if ( '01-01' !== gmdate( 'm-d', strtotime( '-29 days' ) ) ) {
+			$cases['a year that starts before it'] = array(
+				array(
+					'period' => 'year',
+					'from'   => 29,
+				),
+				900,
+				null,
+			);
+		}
+		return $cases;
+	}
+
+	/**
+	 * @dataProvider limited_download_history_cases
+	 */
+	#[DataProvider( 'limited_download_history_cases' )]
+	public function test_download_history_follows_the_plan_window( array $input, int $site_age, ?int $days ): void {
+		$ago = static function ( int $n ): string {
+			return gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . " -$n days" ) );
+		};
+		foreach ( array_intersect_key( $input, array_flip( array( 'from', 'to' ) ) ) as $name => $n ) {
+			$input[ $name ] = $ago( $n );
+		}
+		set_transient( 'jetpack_assumed_site_creation_date', $ago( $site_age ) . ' 10:00:00' );
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( 'akismet' ) ) ) ) );
+		$requests = $this->filter_wpcom_stats(
+			array(
+				'get_visits' => array(
+					'fields' => array( 'period', 'views' ),
+					'data'   => array(),
+				),
+			)
+		);
+
+		$result = Stats_Abilities::download_history( $input );
+
+		delete_transient( 'jetpack_assumed_site_creation_date' );
+		delete_option( 'jetpack_active_plan' );
+		if ( null === $days ) {
+			$this->assertInstanceOf( \WP_Error::class, $result );
+			$this->assertSame( 'jetpack_stats_requires_plan', $result->get_error_code() );
+			$this->assertSame( $ago( 29 ), $result->get_error_data()['earliest_date'] );
+			$this->assertArrayNotHasKey( 'get_visits', $requests );
+			return;
+		}
+		$this->assertSame( array( 'day', $days ), array( $requests['get_visits']['unit'], $requests['get_visits']['quantity'] ) );
+		$this->assertSame( array( $ago( $days - 1 ), $ago( 0 ) ), array( $result['from'], $result['to'] ) );
+	}
+
+	/**
 	 * Download-history inputs, with the WordPress.com read and the page each one returns.
 	 *
 	 * @return array<string, array{0: array, 1: array, 2: string, 3: string, 4: ?string}> Input, get_visits args, `from`, `to`, `next_from`.
@@ -2073,10 +2137,9 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 * @dataProvider download_history_cases
 	 */
 	#[DataProvider( 'download_history_cases' )]
-	public function test_download_history_pages_the_whole_history_on_a_limited_plan( array $input, array $read, string $from, string $to, ?string $next_from ): void {
-		// A site without full history, which the other readers limit to the last 30 days.
+	public function test_download_history_pages_the_whole_history( array $input, array $read, string $from, string $to, ?string $next_from ): void {
 		set_transient( 'jetpack_assumed_site_creation_date', '2020-03-15 10:00:00' );
-		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( 'akismet' ) ) ) ) );
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( 'akismet', 'stats-full-history' ) ) ) ) );
 		$requests = $this->filter_wpcom_stats(
 			array(
 				'get_visits' => array(
