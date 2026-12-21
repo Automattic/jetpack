@@ -23,7 +23,9 @@ class Cloud_CSS_Followup {
 	}
 
 	/**
-	 * Retry a request that failed, or that has been pending for an hour without an update.
+	 * Retry a request that failed or stalled.
+	 *
+	 * Boost Cloud sends each result as soon as it is ready, so after an hour without one, the rest are probably lost.
 	 */
 	public static function run() {
 		$state      = new Critical_CSS_State();
