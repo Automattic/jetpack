@@ -74,6 +74,23 @@ function wpcom_site_has_free_plan(): bool {
 }
 
 /**
+ * Whether the user's interface language is English, in Calypso's slug format.
+ *
+ * WordPress.com stores slugs such as `en` and `en-gb`; core stores `en_US` and `en_GB`. Both map
+ * onto Calypso's englishLocales, where `en` is US English.
+ *
+ * @return bool
+ */
+function wpcom_is_english_user(): bool {
+	$slug = str_replace( '_', '-', strtolower( (string) get_user_locale() ) );
+	if ( 'en-us' === $slug ) {
+		$slug = 'en';
+	}
+
+	return in_array( $slug, array( 'en', 'en-gb' ), true );
+}
+
+/**
  * Whether the site is fully managed agency site.
  *
  * @return bool True if the site is fully managed agency site.

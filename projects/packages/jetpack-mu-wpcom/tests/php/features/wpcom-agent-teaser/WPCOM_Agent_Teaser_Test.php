@@ -31,11 +31,13 @@ require_once ABSPATH . 'wp-includes/class-wp-admin-bar.php';
  *
  * @covers \WPCOM_Agent_Teaser
  * @covers ::wpcom_site_has_free_plan
+ * @covers ::wpcom_is_english_user
  * @runTestsInSeparateProcesses
  * @preserveGlobalState disabled
  */
 #[CoversClass( WPCOM_Agent_Teaser::class )]
 #[CoversFunction( 'wpcom_site_has_free_plan' )]
+#[CoversFunction( 'wpcom_is_english_user' )]
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState( false )]
 class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
@@ -65,10 +67,10 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 	/**
 	 * Stubs an administrator of an eligible site, with the given parts replaced. ExPlat is left to each test.
 	 *
-	 * The default is a Free Simple site, not staging and not agency-managed, that has never had the agent
-	 * and uses a block theme.
+	 * The default is an English-language administrator of a Free Simple site, not staging and not
+	 * agency-managed, that has never had the agent and uses a block theme.
 	 *
-	 * @param array $overrides Any of: is_simple, role, purchases, lookup_skipped, staging, agency, big_sky,
+	 * @param array $overrides Any of: is_simple, role, locale, purchases, lookup_skipped, staging, agency, big_sky,
 	 *                         big_sky_enable, block_theme. A null big_sky leaves big_sky_is_enabled() undefined;
 	 *                         a null big_sky_enable leaves the option unset.
 	 */
@@ -77,6 +79,7 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 			array(
 				'is_simple'      => true,
 				'role'           => 'administrator',
+				'locale'         => '',
 				'purchases'      => array(),
 				'lookup_skipped' => false,
 				'staging'        => false,
@@ -93,7 +96,7 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 		}
 
 		Constants::set_constant( 'IS_WPCOM', $state['is_simple'] );
-		$this->log_in_as( (string) $state['role'] );
+		$this->log_in_as( (string) $state['role'], (string) $state['locale'] );
 		$GLOBALS['wpcom_get_site_purchases_test_value'] = $state['purchases'];
 
 		if ( $state['lookup_skipped'] ) {
@@ -204,6 +207,16 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * British English counts as English.
+	 */
+	public function test_british_english_admin_is_assigned() {
+		$this->stub_eligible( array( 'locale' => 'en_GB' ) );
+		Functions\expect( 'ExPlat\assign_current_user' )->once()->andReturn( 'wp_agent_promotion' );
+
+		$this->assertTrue( WPCOM_Agent_Teaser::is_treatment() );
+	}
+
+	/**
 	 * After a switch of site or user in the same request, each site and user gets its own answer.
 	 */
 	public function test_each_site_and_user_gets_its_own_answer() {
@@ -249,6 +262,7 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 		return array(
 			'not a Simple site'                  => array( array( 'is_simple' => false ) ),
 			'an Editor, not an admin'            => array( array( 'role' => 'editor' ) ),
+			'a language other than English'      => array( array( 'locale' => 'de_DE' ) ),
 			'a Personal plan'                    => array( array( 'purchases' => array( self::plan( 'personal-bundle' ) ) ) ),
 			'a purchase lookup that was skipped' => array( array( 'lookup_skipped' => true ) ),
 			'a staging site'                     => array( array( 'staging' => true ) ),
@@ -293,9 +307,10 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 	 * @return array
 	 */
 	public static function overrides() {
-		// A paid Atomic site that fails every other rule too.
+		// A paid Atomic site, for a German user, that fails every other rule too.
 		$ineligible_site = array(
 			'is_simple'   => false,
+			'locale'      => 'de_DE',
 			'purchases'   => array( self::plan( 'business-bundle' ) ),
 			'staging'     => true,
 			'agency'      => true,

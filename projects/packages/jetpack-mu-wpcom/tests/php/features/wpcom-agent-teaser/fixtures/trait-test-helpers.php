@@ -11,17 +11,19 @@
 trait WPCOM_Agent_Teaser_Test_Helpers {
 
 	/**
-	 * Logs in a new user with the given role.
+	 * Logs in a new user with the given role and interface language.
 	 *
-	 * @param string $role The user's role.
+	 * @param string $role   The user's role.
+	 * @param string $locale The user's locale. Empty for the site's, which is US English.
 	 */
-	private function log_in_as( $role ) {
+	private function log_in_as( $role, $locale = '' ) {
 		wp_set_current_user(
 			wp_insert_user(
 				array(
 					'user_login' => 'agent_teaser_' . $role,
 					'user_pass'  => 'dummy_pass',
 					'role'       => $role,
+					'locale'     => $locale,
 				)
 			)
 		);

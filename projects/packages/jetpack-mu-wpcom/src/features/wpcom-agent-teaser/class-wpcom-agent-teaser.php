@@ -95,17 +95,18 @@ class WPCOM_Agent_Teaser {
 		/**
 		 * Overrides the WordPress Agent teaser experiment assignment, for testing.
 		 *
-		 * Unlike the assignment, the override skips the site checks, so the teaser can be tested
+		 * Unlike the assignment, the override skips the language and site checks, so the teaser can be tested
 		 * on a site with no plan data. Only an administrator is affected.
 		 *
-		 * @param bool|null $override True to force the treatment, false to force control, or null to check the site and ask ExPlat.
+		 * @param bool|null $override True to force the treatment, false to force control, or null to check the language and site and ask ExPlat.
 		 */
 		$override = apply_filters( 'wpcom_agent_teaser_override_is_treatment', null );
 		if ( null !== $override ) {
 			return (bool) $override;
 		}
 
-		if ( ! self::is_eligible_site() || ! function_exists( '\ExPlat\assign_current_user' ) ) {
+		// The teaser's copy is in English only.
+		if ( ! wpcom_is_english_user() || ! self::is_eligible_site() || ! function_exists( '\ExPlat\assign_current_user' ) ) {
 			return false;
 		}
 
