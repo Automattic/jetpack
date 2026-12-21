@@ -17,9 +17,12 @@ describe( 'leaveAfterSiteDisconnect', () => {
 			0,
 		],
 		[ 'reloads without one', '', [], 1 ],
+		[ 'reloads without any initial state', undefined, [], 1 ],
 	] )( '%s', ( _, adminUrl, leaveCalls, reloads ) => {
-		// Only the field the helper reads.
-		window.myJetpackInitialState = { adminUrl } as unknown as Window[ 'myJetpackInitialState' ];
+		if ( adminUrl !== undefined ) {
+			// Only the field the helper reads.
+			window.myJetpackInitialState = { adminUrl } as unknown as Window[ 'myJetpackInitialState' ];
+		}
 
 		leaveAfterSiteDisconnect();
 
