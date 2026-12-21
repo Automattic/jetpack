@@ -10,6 +10,7 @@ import {
 	MetricTabsChartSkeleton,
 	WidgetRoot,
 	WidgetState,
+	describeError,
 	metricTabsToCsv,
 	useReportActions,
 	useOpenChartBucket,
@@ -77,6 +78,7 @@ function TrafficChartInner( { chartType, interval }: TrafficChartInnerProps ) {
 		isLoading,
 		isFetching,
 		isError,
+		error,
 		csvIsError,
 		csvIsPlaceholderData,
 		timezone,
@@ -126,13 +128,13 @@ function TrafficChartInner( { chartType, interval }: TrafficChartInnerProps ) {
 				// `useTrafficChart` already gates `isError` per query on that query
 				// having no rows, so a transient refetch failure keeps the chart.
 				isError={ isError }
-				error={ {
-					description: __(
+				error={ describeError( error, {
+					retryDescription: __(
 						"We couldn't load traffic data. Please try again in a moment.",
 						'jetpack-premium-analytics-pkg'
 					),
-					actions: [ { label: __( 'Retry', 'jetpack-premium-analytics-pkg' ), onClick: refetch } ],
-				} }
+					onRetry: refetch,
+				} ) }
 				renderLoading={ <MetricTabsChartSkeleton /> }
 			>
 				<MetricTabsChart
