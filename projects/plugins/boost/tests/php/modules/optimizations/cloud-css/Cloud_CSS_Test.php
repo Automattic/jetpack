@@ -378,20 +378,24 @@ class Cloud_CSS_Test extends BaseTestCase {
 
 	public function test_the_next_check_survives_a_crash_during_the_retry() {
 		$this->save_pending_state( time() - HOUR_IN_SECONDS );
+		$sent = false;
 		/** @return never */
-		$crash = static function () {
+		$crash = static function () use ( &$sent ) {
+			$sent = true;
 			throw new \RuntimeException( 'PHP stopped' );
 		};
 		add_filter( 'pre_http_request', $crash, 5 );
 
 		try {
 			do_action( Cloud_CSS_Followup::SCHEDULER_HOOK );
-			$this->fail( 'The retry should have been sent.' );
 		} catch ( \RuntimeException $e ) {
-			$this->assertNotFalse( wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ) );
+			unset( $e );
 		} finally {
 			remove_filter( 'pre_http_request', $crash, 5 );
 		}
+
+		$this->assertTrue( $sent );
+		$this->assertNotFalse( wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ) );
 	}
 
 	/**
