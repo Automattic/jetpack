@@ -392,6 +392,38 @@ class WPCOM_Agent_Teaser_AI_Editor_Page_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * The generated wp-build enqueue, at the default priority, loads a page's script only for a screen ID of the
+	 * page's name on admin.php. The menu item's link is on themes.php, so both are aliased for that pass alone.
+	 */
+	public function test_its_menu_link_passes_wp_builds_enqueue_check() {
+		$this->stub_eligible();
+		Functions\expect( 'ExPlat\assign_current_user' )->once()->andReturn( 'wp_agent_promotion' );
+		$this->use_build();
+		file_put_contents( $this->build_dir . '/build.php', '<?php function ' . Test_Agent_Teaser_AI_Editor_Page::get_render_callback() . '() {}' );
+		$this->set_up_appearance_menu(
+			array(
+				5 => array( 'Themes', 'switch_themes', 'themes.php' ),
+				7 => array( 'Editor', 'edit_theme_options', 'site-editor.php' ),
+			)
+		);
+		$this->set_admin_request_to( Test_Agent_Teaser_AI_Editor_Page::get_page_url() );
+		Test_Agent_Teaser_AI_Editor_Page::init();
+		Test_Agent_Teaser_AI_Editor_Page::register_page();
+
+		$seen = array();
+		add_action(
+			'admin_enqueue_scripts',
+			static function () use ( &$seen ) {
+				$seen = array( get_current_screen()->id, $GLOBALS['pagenow'] );
+			}
+		);
+		do_action( 'admin_enqueue_scripts', Test_Agent_Teaser_AI_Editor_Page::get_screen_id() );
+
+		$this->assertSame( array( Test_Agent_Teaser_AI_Editor_Page::WP_BUILD_PAGE, 'admin.php' ), $seen );
+		$this->assertSame( array( 'dashboard', 'themes.php' ), array( get_current_screen()->id, $GLOBALS['pagenow'] ) );
+	}
+
+	/**
 	 * A visit the page can no longer serve, such as Back to it right after an upgrade, goes to the Site Editor
 	 * instead of core's "not allowed" screen, and does not enter the user in the experiment.
 	 *

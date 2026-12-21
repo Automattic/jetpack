@@ -46,6 +46,13 @@ class WPCOM_Agent_Teaser_AI_Editor_Page extends WPCOM_WP_Build_Page {
 	const SOURCE = 'agent-discovery-ai-editor';
 
 	/**
+	 * The `$pagenow` displaced by alias_screen_id().
+	 *
+	 * @var string|null
+	 */
+	private static $displaced_pagenow = null;
+
+	/**
 	 * Whether the page registers: on a wp-admin request, with the page built, for a user in the treatment.
 	 *
 	 * The Appearance item is itself a touchpoint, so the experiment, checked last, assigns an eligible administrator
@@ -76,6 +83,36 @@ class WPCOM_Agent_Teaser_AI_Editor_Page extends WPCOM_WP_Build_Page {
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing check; no form data is processed.
 		return isset( $_GET['page'] ) && static::MENU_SLUG === sanitize_text_field( wp_unslash( $_GET['page'] ) );
+	}
+
+	/**
+	 * Make wp-build's enqueue check pass on the menu item's address. The check also wants the request on
+	 * admin.php, where Jetpack serves its pages, and core links an Appearance item to themes.php, so `$pagenow`
+	 * is aliased for the same pass as the screen ID.
+	 *
+	 * @return void
+	 */
+	public static function alias_screen_id() {
+		parent::alias_screen_id();
+
+		if ( static::owns_page() && static::PARENT_SLUG === ( $GLOBALS['pagenow'] ?? '' ) ) {
+			self::$displaced_pagenow = $GLOBALS['pagenow'];
+			$GLOBALS['pagenow']      = 'admin.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Put back in restore_screen_id().
+		}
+	}
+
+	/**
+	 * Put back the `$pagenow` displaced by alias_screen_id().
+	 *
+	 * @return void
+	 */
+	public static function restore_screen_id() {
+		parent::restore_screen_id();
+
+		if ( null !== self::$displaced_pagenow ) {
+			$GLOBALS['pagenow']      = self::$displaced_pagenow; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The request's own value.
+			self::$displaced_pagenow = null;
+		}
 	}
 
 	/**
