@@ -67,6 +67,11 @@
 - Comments API: Include WordPress.com user ID and login for synced Jetpack comments when author_wpcom_data is requested on WordPress.com. [#56275]
 - Update package dependencies. [#56457] [#56459]
 
+## 16.5.2 - 2026-12-21
+### Bug fixes
+- Backup: Stop asking WordPress.com for the site's plan each time abilities load, which sent repeated requests on sites using plugins like Elementor. [#56485]
+- My Jetpack: Prevent a fatal error when WordPress.com sends an empty or malformed list of site features. [#56491]
+
 ## 16.5.1 - 2026-12-17
 ### Enhancements
 - Abilities: Let AI agents list the site's Jetpack products and their status. [#55826]
