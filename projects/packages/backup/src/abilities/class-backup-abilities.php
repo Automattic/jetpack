@@ -105,8 +105,9 @@ class Backup_Abilities extends Registrar {
 	 *
 	 * True when a plugin that ships Backup is active and the site has a Backup plan. Deliberately
 	 * not `My_Jetpack\Products\Backup::is_active()`: next to an older Jetpack plugin that still
-	 * follows the backup module, while backups keep running on WordPress.com. The plan comes from
-	 * what My Jetpack stored, since this runs whenever anything loads the abilities registry.
+	 * follows the backup module, while backups keep running on WordPress.com. The plan comes from the
+	 * plan and products stored on the site, since this runs whenever anything loads the abilities registry,
+	 * so a purchase or expiry shows here once the stored plan is next refreshed.
 	 *
 	 * The `jetpack_backup_abilities_should_load` filter lets consumers and
 	 * tests override the answer without round-tripping through the My

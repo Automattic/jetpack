@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Abilities: Decide whether to register the Backup abilities from the plan stored on the site, without asking WordPress.com.
+Abilities: Stop asking WordPress.com for the site's plan each time the abilities load.
