@@ -1,4 +1,4 @@
-Significance: minor
+Significance: patch
 Type: changed
 
-Stats abilities: Limit `jetpack-stats/download-history` to the last 30 days on sites without the stats-full-history feature.
+Stats abilities: Start `jetpack-stats/download-history` at the first day the plan covers when WordPress.com refuses to return earlier days.
