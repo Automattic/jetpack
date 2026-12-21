@@ -73,7 +73,8 @@ export function sanitizeStatsBotActivityResponse( response: unknown ): StatsBotA
  *
  * Groups match on their key and bots on their name, within their group. A bot the comparison
  * period did not return among its top bots has no previous value, even if it had requests.
- * A group only the comparison period has follows the others at no requests, so totals count it.
+ * A group only the comparison period has follows the others at no requests, so totals count it,
+ * unless the selected period has no groups, which keeps the empty state.
  *
  * @param primaryReport    - The selected period.
  * @param comparisonReport - The comparison period, if one was fetched.
@@ -115,7 +116,7 @@ export function mergeStatsBotActivityComparisonRows(
 			};
 		},
 	} );
-	if ( ! primaryReport ) {
+	if ( ! primaryReport?.data.length ) {
 		return merged;
 	}
 

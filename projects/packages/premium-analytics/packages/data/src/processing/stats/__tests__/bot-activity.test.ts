@@ -93,4 +93,12 @@ describe( 'mergeStatsBotActivityComparisonRows', () => {
 			},
 		] );
 	} );
+	it( 'adds no gone groups when the selected period has none', () => {
+		const merged = mergeStatsBotActivityComparisonRows(
+			{ data: [] },
+			{ data: [ { key: 'ai_search', requests: 9, bots: [ { name: 'Applebot', requests: 9 } ] } ] }
+		);
+
+		expect( merged.rows ).toEqual( [] );
+	} );
 } );
