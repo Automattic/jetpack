@@ -57,7 +57,7 @@
 		"@wordpress/ui": "0.27.0",
 		"@wordpress/url": "5.2.0",
 		"clsx": "2.1.1",
-		"cookie": "1.0.2",
+		"cookie": "2.0.2",
 		"moment": "2.31.0",
 		"react": "19.3.0",
 		"react-dom": "19.3.0",
