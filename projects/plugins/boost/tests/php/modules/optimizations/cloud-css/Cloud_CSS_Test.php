@@ -10,6 +10,8 @@ namespace Automattic\Jetpack_Boost\Tests\Modules\Optimizations\Cloud_CSS;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_State;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Data_Sync\Data_Sync_Schema;
+use Automattic\Jetpack_Boost\Lib\Critical_CSS\Data_Sync_Actions\Regenerate_CSS;
+use Automattic\Jetpack_Boost\Lib\Status;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Cloud_CSS\Cloud_CSS;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Cloud_CSS\Cloud_CSS_Followup;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -30,9 +32,9 @@ class Cloud_CSS_Test extends BaseTestCase {
 	private $requests = array();
 
 	/**
-	 * The HTTP status the cloud answers Cloud CSS requests with.
+	 * The HTTP status the cloud answers Cloud CSS requests with, or the code of an error without a message.
 	 *
-	 * @var int
+	 * @var int|string
 	 */
 	private $cloud_status = 200;
 
@@ -44,16 +46,25 @@ class Cloud_CSS_Test extends BaseTestCase {
 	private $cloud_css;
 
 	/**
+	 * How many times the saved CSS were cleared.
+	 *
+	 * @var int
+	 */
+	private $storage_clears = 0;
+
+	/**
 	 * Set up test environment
 	 */
 	public function set_up() {
 		parent::set_up();
 
 		jetpack_boost_register_option( 'critical_css_state', Data_Sync_Schema::critical_css_state() );
+		jetpack_boost_register_option( 'critical_css_suggest_regenerate', Data_Sync_Schema::critical_css_suggest_regenerate() );
 		$this->cloud_css = new Cloud_CSS();
 		$this->cloud_css->setup();
 
 		add_filter( 'pre_http_request', array( $this, 'answer_as_cloud' ), 10, 3 );
+		add_filter( 'wordbless_wpdb_delete', array( $this, 'count_storage_clears' ), 10, 3 );
 
 		// The client sends nothing without a blog token.
 		update_option( 'jetpack_options', array( 'id' => 1234 ) );
@@ -73,12 +84,31 @@ class Cloud_CSS_Test extends BaseTestCase {
 		remove_all_actions( 'wp' );
 		remove_all_actions( Cloud_CSS::STYLE_REGENERATION_HOOK );
 		remove_filter( 'pre_http_request', array( $this, 'answer_as_cloud' ), 10 );
+		remove_filter( 'wordbless_wpdb_delete', array( $this, 'count_storage_clears' ), 10 );
+		remove_all_filters( 'jetpack_boost_critical_css_providers' );
+		remove_filter( 'jetpack_boost_has_feature_cloud-critical-css', '__return_true' );
+		delete_option( Status::get_option_name( Cloud_CSS::get_slug() ) );
 		delete_option( 'jetpack_options' );
 		delete_option( 'jetpack_private_options' );
 		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
 		( new Critical_CSS_State() )->clear();
 		\WorDBless\Posts::init()->clear_all_posts();
 		parent::tear_down();
+	}
+
+	/**
+	 * Record each time the Critical CSS store is cleared. WorDBless runs no SQL, so the rows can't show it.
+	 *
+	 * @param int|false $result The delete's result.
+	 * @param string    $table  The table.
+	 * @param array     $where  The rows to delete.
+	 * @return int|false
+	 */
+	public function count_storage_clears( $result, $table, $where ) {
+		if ( array( 'post_type' => 'jb_store_css' ) === $where ) {
+			++$this->storage_clears;
+		}
+		return $result;
 	}
 
 	/**
@@ -93,6 +123,10 @@ class Cloud_CSS_Test extends BaseTestCase {
 		}
 
 		$this->requests[] = json_decode( $args['body'], true );
+
+		if ( is_string( $this->cloud_status ) ) {
+			return new \WP_Error( $this->cloud_status );
+		}
 
 		return array(
 			'response' => array( 'code' => $this->cloud_status ),
@@ -232,5 +266,69 @@ class Cloud_CSS_Test extends BaseTestCase {
 		do_action( Cloud_CSS_Followup::SCHEDULER_HOOK );
 
 		$this->assertSame( array( Cloud_CSS::REGENERATE_REASON_INVALIDATED, Cloud_CSS::REGENERATE_REASON_FOLLOWUP ), array_column( $this->requests, 'reason' ) );
+	}
+
+	/**
+	 * @dataProvider regenerate_cases
+	 */
+	#[DataProvider( 'regenerate_cases' )]
+	public function test_regenerate_clears_the_saved_css_unless_the_cloud_refuses( $cloud_css_on, $cloud_status, $status, $error, $clears ) {
+		add_filter( 'jetpack_boost_has_feature_cloud-critical-css', '__return_true' );
+		update_option( Status::get_option_name( Cloud_CSS::get_slug() ), $cloud_css_on );
+		$this->cloud_status = $cloud_status;
+
+		$result = ( new Regenerate_CSS() )->handle( null, new \WP_REST_Request() );
+
+		$this->assertCount( $cloud_css_on ? 1 : 0, $this->requests );
+		$this->assertSame( '' === $error, $result['success'] );
+		$this->assertSame( $status, $result['state']['status'] );
+		$this->assertSame( $error, $result['error'] );
+		$this->assertSame( $clears, $this->storage_clears );
+	}
+
+	/**
+	 * Whether Cloud CSS is on, the cloud's answer, then the expected status, error and storage clears.
+	 *
+	 * @return array[]
+	 */
+	public static function regenerate_cases() {
+		return array(
+			'the cloud accepts'            => array( true, 200, 'pending', '', 1 ),
+			'the cloud refuses'            => array( true, 500, 'error', 'Internal Server Error', 0 ),
+			'an error without a message'   => array( true, 'tokens_locked', 'error', 'tokens_locked', 0 ),
+			'CSS generated in the browser' => array( false, 200, 'pending', '', 1 ),
+		);
+	}
+
+	public function test_a_refused_post_save_is_retried_until_the_cloud_accepts() {
+		$post_id = wp_insert_post(
+			array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+				'post_title'  => 'Saved',
+			)
+		);
+		add_filter(
+			'jetpack_boost_critical_css_providers',
+			static function ( $providers ) use ( $post_id ) {
+				$providers[0]['urls'][] = get_permalink( $post_id );
+				return $providers;
+			}
+		);
+		$this->cloud_status = 500;
+
+		do_action( 'save_post', $post_id, get_post( $post_id ), true );
+		$this->assertSame( array( Cloud_CSS::REGENERATE_REASON_SAVE_POST ), array_column( $this->requests, 'reason' ) );
+		$this->assertNotFalse( wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ) );
+
+		// WP-Cron removes an event before running it.
+		wp_clear_scheduled_hook( Cloud_CSS_Followup::SCHEDULER_HOOK );
+		do_action( Cloud_CSS_Followup::SCHEDULER_HOOK );
+		$this->assertNotFalse( wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ) );
+
+		$this->cloud_status = 200;
+		wp_clear_scheduled_hook( Cloud_CSS_Followup::SCHEDULER_HOOK );
+		do_action( Cloud_CSS_Followup::SCHEDULER_HOOK );
+		$this->assertFalse( wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ) );
 	}
 }

@@ -54,6 +54,13 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	private $requested_urls = array();
 
 	/**
+	 * How many times the saved results were cleared.
+	 *
+	 * @var int
+	 */
+	private $storage_clears = 0;
+
+	/**
 	 * Set up test environment
 	 */
 	public function set_up() {
@@ -64,6 +71,7 @@ class LCP_Invalidator_Test extends BaseTestCase {
 
 		add_filter( 'jetpack_boost_cornerstone_pages_list_complete', array( $this, 'get_cornerstone_pages' ) );
 		add_filter( 'pre_http_request', array( $this, 'answer_as_cloud' ), 10, 3 );
+		add_filter( 'wordbless_wpdb_delete', array( $this, 'count_storage_clears' ), 10, 3 );
 
 		// The client sends nothing without a blog token.
 		update_option( 'jetpack_options', array( 'id' => 1234 ) );
@@ -82,6 +90,7 @@ class LCP_Invalidator_Test extends BaseTestCase {
 		remove_all_actions( LCP_Invalidator::STYLE_REANALYSIS_HOOK );
 		remove_filter( 'jetpack_boost_cornerstone_pages_list_complete', array( $this, 'get_cornerstone_pages' ) );
 		remove_filter( 'pre_http_request', array( $this, 'answer_as_cloud' ), 10 );
+		remove_filter( 'wordbless_wpdb_delete', array( $this, 'count_storage_clears' ), 10 );
 		delete_option( 'jetpack_options' );
 		delete_option( 'jetpack_private_options' );
 		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
@@ -95,6 +104,21 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	 */
 	public function get_cornerstone_pages() {
 		return array( $this->url );
+	}
+
+	/**
+	 * Record each time the LCP store is cleared. WorDBless runs no SQL, so the rows can't show it.
+	 *
+	 * @param int|false $result The delete's result.
+	 * @param string    $table  The table.
+	 * @param array     $where  The rows to delete.
+	 * @return int|false
+	 */
+	public function count_storage_clears( $result, $table, $where ) {
+		if ( array( 'post_type' => 'jb_store_lcp' ) === $where ) {
+			++$this->storage_clears;
+		}
+		return $result;
 	}
 
 	/**
@@ -296,7 +320,7 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	 * @dataProvider optimize_cases
 	 */
 	#[DataProvider( 'optimize_cases' )]
-	public function test_optimize_starts_unless_an_analysis_is_running( $seeded_age, $cloud_status, $expected_status, $requests ) {
+	public function test_optimize_starts_unless_an_analysis_is_running( $seeded_age, $cloud_status, $expected_status, $requests, $clears ) {
 		update_option( 'jetpack_boost_status_lcp', true );
 		jetpack_boost_ds_set(
 			'lcp_state',
@@ -314,10 +338,11 @@ class LCP_Invalidator_Test extends BaseTestCase {
 		$this->assertTrue( $result['success'] );
 		$this->assertSame( $expected_status, $result['state']['status'] );
 		$this->assertSame( $requests, $this->lcp_requests );
+		$this->assertSame( $clears, $this->storage_clears );
 	}
 
 	/**
-	 * Age in seconds of the pending state, the cloud's answer, then the expected status and requests.
+	 * Age in seconds of the pending state, the cloud's answer, then the expected status, requests and storage clears.
 	 *
 	 * @return array[]
 	 */
@@ -325,9 +350,9 @@ class LCP_Invalidator_Test extends BaseTestCase {
 		$pending = LCP_State::ANALYSIS_STATES['pending'];
 
 		return array(
-			'already running: no new request'      => array( 60, 200, $pending, 0 ),
-			'pending for over an hour: runs again' => array( 2 * HOUR_IN_SECONDS, 200, $pending, 1 ),
-			'the cloud refuses: an error'          => array( 2 * HOUR_IN_SECONDS, 429, LCP_State::ANALYSIS_STATES['error'], 1 ),
+			'already running: no new request'           => array( 60, 200, $pending, 0, 0 ),
+			'pending for over an hour: runs again'      => array( 2 * HOUR_IN_SECONDS, 200, $pending, 1, 1 ),
+			'the cloud refuses: an error, results kept' => array( 2 * HOUR_IN_SECONDS, 429, LCP_State::ANALYSIS_STATES['error'], 1, 0 ),
 		);
 	}
 
