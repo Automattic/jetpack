@@ -1,13 +1,20 @@
-// The picture is a 9:5 still of the demo, so it keeps that ratio instead of
-// the DIFM card's crop: at the DIFM card's width on a narrow banner, and at
-// the prototype's 180px on a wide one. The breakpoint is the DIFM card's, so
-// the two cards switch layout together.
-.ai-launchpad-agent-teaser .ai-launchpad-difm-offer__image {
-	height: auto;
-	aspect-ratio: 9 / 5;
+// The design system's notice, with the demo's still where its icon would be:
+// in the first column, beside the title, the description and the button.
+.ai-launchpad-agent-teaser__image {
+	grid-column: 1;
+	grid-row: 1 / span 3;
+	width: 126px;
+	height: 88px;
+	margin-inline-end: var(--wpds-dimension-gap-md);
+	border-radius: var(--wpds-border-radius-md);
+	// The still is 9:5. Cover crops it to the box without distortion.
+	object-fit: cover;
 
-	@container ( min-width: 480px ) {
-		width: 180px;
+	// The notice is its own container. In a narrow one the text keeps most
+	// of the width.
+	@container ( max-width: 480px ) {
+		width: 91px;
+		height: 64px;
 	}
 }
 
