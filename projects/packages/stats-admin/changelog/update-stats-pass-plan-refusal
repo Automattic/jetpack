@@ -1,4 +1,4 @@
 Significance: patch
 Type: changed
 
-REST API: Pass on the details WordPress.com sends with an error, such as the earliest day the plan covers.
+REST API: Pass on the details WordPress.com sends with an error, such as the earliest day the plan covers, and keep its HTTP status when it sends no JSON.

@@ -138,7 +138,8 @@ class WPCOM_Client {
 		if ( $error_code !== null || $response_code !== 200 ) {
 			$error_data = is_array( $response_body['data'] ?? null ) ? $response_body['data'] : array();
 			return new WP_Error(
-				$error_code,
+				// A gateway error page has no code, and WP_Error drops the status when the code is empty.
+				$error_code ?? 'stats_error',
 				$response_body['message'] ?? 'unknown remote error',
 				array_merge( $error_data, array( 'status' => $response_code ) )
 			);

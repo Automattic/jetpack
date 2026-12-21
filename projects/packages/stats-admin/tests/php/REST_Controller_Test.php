@@ -391,6 +391,9 @@ class REST_Controller_Test extends Stats_TestCase {
 			),
 			$error->get_error_data()
 		);
+
+		$error = $get_wp_error->invoke( null, null, 502 );
+		$this->assertSame( array( 'status' => 502 ), $error->get_error_data() );
 	}
 
 	public function test_settings_read_returns_the_values_and_the_site_roles() {
