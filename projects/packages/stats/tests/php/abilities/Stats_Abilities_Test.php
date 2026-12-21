@@ -2073,8 +2073,8 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 * @dataProvider download_history_cases
 	 */
 	#[DataProvider( 'download_history_cases' )]
-	public function test_download_history_pages_the_whole_history_on_a_limited_plan( array $input, array $read, string $from, string $to, ?string $next_from ): void {
-		// A site without full history, which the other readers limit to the last 30 days.
+	public function test_download_history_leaves_the_plan_limit_to_wpcom( array $input, array $read, string $from, string $to, ?string $next_from ): void {
+		// Without full history, the other readers refuse days before the last 30 themselves.
 		set_transient( 'jetpack_assumed_site_creation_date', '2020-03-15 10:00:00' );
 		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( 'akismet' ) ) ) ) );
 		$requests = $this->filter_wpcom_stats(
@@ -2111,6 +2111,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			$result['series'][0]
 		);
 	}
+
 	/**
 	 * Download-history inputs up to 2026-12-21 that WordPress.com refuses, as the plan covers days from 2026-11-22.
 	 *

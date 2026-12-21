@@ -1321,14 +1321,14 @@ class Stats_Abilities extends Registrar {
 		);
 		return array(
 			'label'               => __( 'Download site traffic history', 'jetpack-stats-pkg' ),
-			'description'         => 'Download the site\'s traffic history as raw rows: views, visitors, likes and comments for each day, week, month, quarter or year from `from` to `to`. The rows carry no comparisons, rankings or breakdowns. `from` defaults to the day the site was created and `to` to today, in the site\'s timezone. When the site\'s plan does not cover its whole history, `from` defaults to the first whole period the plan covers and `period` to day. `series` has one row per period, oldest first, at most 366 rows per call. `to` is the last day the rows cover. When periods remain after it, `next_from` is the `from` that returns them with the same `to` input; otherwise it is null. Each row\'s `date` is the first day of its period (weeks start on Monday), so the first row can start before `from`; a value WordPress.com did not report is null. Returns `jetpack_stats_invalid_date` when `from` is after `to`, or when `from` is missing and the site\'s creation day is unknown, and `jetpack_stats_requires_plan` when the rows would start before the days the plan covers. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric in the response. Precondition: the site must be connected to WordPress.com.',
+			'description'         => 'Download the site\'s traffic history as raw rows: views, visitors, likes and comments for each day, week, month, quarter or year from `from` to `to`. The rows carry no comparisons, rankings or breakdowns. `from` defaults to the day the site was created and `to` to today, in the site\'s timezone. When the site\'s plan does not cover that default, `from` defaults to the first whole period the plan covers and `period` to day. `series` has one row per period, oldest first, at most 366 rows per call. `to` is the last day the rows cover. When periods remain after it, `next_from` is the `from` that returns them with the same `to` input and the returned `period`; otherwise it is null. Each row\'s `date` is the first day of its period (weeks start on Monday), so the first row can start before `from`; a value WordPress.com did not report is null. Returns `jetpack_stats_invalid_date` when `from` is after `to`, or when `from` is missing and the site\'s creation day is unknown, and `jetpack_stats_requires_plan` when the rows would start before the days the plan covers; to read from the `earliest_date` it names, pass that as `from` with `period` day. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric in the response. Precondition: the site must be connected to WordPress.com.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'default'              => array(),
 				'properties'           => array(
 					'period' => array(
 						'type'        => 'string',
-						'description' => 'Aggregation period. Defaults to month, or to day when `from` is missing and the plan does not cover the whole history.',
+						'description' => 'Aggregation period. Defaults to month, or to day when `from` is missing and the plan does not cover its default.',
 						'enum'        => self::SERIES_PERIODS,
 					),
 					'from'   => $date + array( 'description' => 'First day (YYYY-MM-DD). Defaults to the day the site was created, or to the first whole period the plan covers.' ),
@@ -2911,6 +2911,7 @@ class Stats_Abilities extends Registrar {
 			'definitions' => self::definitions( array_merge( array( 'series' ), self::VISIT_FIELDS ) ),
 		);
 	}
+
 	/**
 	 * The `download-history` input that starts at the first whole period the plan covers.
 	 *
@@ -2920,8 +2921,11 @@ class Stats_Abilities extends Registrar {
 	 * @return array|null Input with a `from`, or null when the error is no plan refusal or the plan covers no whole period.
 	 */
 	private static function covered_history_input( WP_Error $error, array $input, string $created ): ?array {
+		if ( self::ERROR_PREFIX . 'requires_plan' !== $error->get_error_code() ) {
+			return null;
+		}
 		$earliest = $error->get_error_data()['earliest_date'] ?? null;
-		if ( self::ERROR_PREFIX . 'requires_plan' !== $error->get_error_code() || ! is_string( $earliest ) ) {
+		if ( ! is_string( $earliest ) ) {
 			return null;
 		}
 
