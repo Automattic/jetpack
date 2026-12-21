@@ -21,7 +21,7 @@ final class AI_Traffic {
 	const FLAG = 'jetpack-stats-ai-tab';
 
 	/**
-	 * WordPress.com feature that turns the AI tab on for a site, so a beta list can live on WordPress.com.
+	 * WordPress.com feature that turns the AI tab on for a site; WordPress.com withholds it from a site that opted out.
 	 */
 	const FEATURE = 'stats-ai-tab';
 

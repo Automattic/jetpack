@@ -43,12 +43,6 @@ class WPCOM_Features {
 	public const STICKER_WOO_BUNDLE_EXPERIMENT = 'woo-bundle-experiment';
 
 	/**
-	 * Sticker marking a site on the beta list for the AI tab in Jetpack Stats. Nothing else grants
-	 * that feature.
-	 */
-	public const STICKER_STATS_AI_TAB_BETA = 'stats-ai-tab-beta';
-
-	/**
 	 * Sticker opting a site out of the AI tab in Jetpack Stats. It withholds the stats-ai-tab
 	 * feature whatever else grants it.
 	 */
@@ -1573,10 +1567,9 @@ class WPCOM_Features {
 			),
 			self::WPCOM_FLEX_CACHE_SITE_FREE_PLANS,
 		),
-		// Beta list for the AI tab in Jetpack Stats; VIP sites read it from /sites/%d. Only the stickers decide, no plan does.
+		// AI tab in Jetpack Stats, for every site that hasn't opted out; VIP sites read it from /sites/%d. Jetpack shows the tab only where there is edge data.
 		self::STATS_AI_TAB                      => array(
 			array(
-				'required_sticker'    => self::STICKER_STATS_AI_TAB_BETA,
 				'sticker_not_present' => self::STICKER_STATS_AI_TAB_DISABLED,
 				self::JETPACK_ALL_SITES,
 				self::WPCOM_ALL_SITES,
