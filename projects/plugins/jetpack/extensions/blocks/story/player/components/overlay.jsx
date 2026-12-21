@@ -8,6 +8,7 @@ import { DecoratedButton } from './button';
 import { NavigateBeforeIcon, NavigateNextIcon } from './icons';
 
 export default function Overlay( {
+	showPlayStory,
 	ended,
 	hasPrevious,
 	onNextSlide,
@@ -40,6 +41,14 @@ export default function Overlay( {
 
 	return (
 		<div className="wp-story-overlay">
+			{ /* No click handler: the click bubbles up to the container, which starts the story. */ }
+			{ showPlayStory && (
+				<button
+					type="button"
+					className="wp-story-play-story"
+					aria-label={ __( 'Play story', 'jetpack' ) }
+				/>
+			) }
 			{ showSlideCount && (
 				<div className="wp-story-embed-icon">
 					{ icon }

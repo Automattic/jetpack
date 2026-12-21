@@ -145,7 +145,7 @@ export default function PlayerUI( { id, slides, metadata, disabled } ) {
 			__( 'Press escape to exit.', 'jetpack' ),
 		].join( ' ' );
 	} else {
-		label = __( 'Play story', 'jetpack' );
+		label = __( 'Story', 'jetpack' );
 	}
 
 	let role;
@@ -155,13 +155,15 @@ export default function PlayerUI( { id, slides, metadata, disabled } ) {
 		role = fullscreen ? 'dialog' : 'region';
 	}
 
+	const showPlayStory = ! disabled && ! fullscreen && ! playing && settings.playInFullscreen;
+
 	/* eslint-disable jsx-a11y/click-events-have-key-events */
 	return (
 		<div className="wp-story-display-contents">
 			<div
 				role={ role }
 				aria-label={ label }
-				tabIndex={ fullscreen ? -1 : 0 }
+				tabIndex={ fullscreen || showPlayStory ? -1 : 0 }
 				className={ clsx( 'wp-story-container', {
 					'wp-story-with-controls': ! disabled && ! fullscreen && ! settings.playInFullscreen,
 					'wp-story-fullscreen': fullscreen,
@@ -193,6 +195,7 @@ export default function PlayerUI( { id, slides, metadata, disabled } ) {
 					icon={ icon }
 					slideCount={ slides.length }
 					showSlideCount={ settings.showSlideCount }
+					showPlayStory={ showPlayStory }
 					ended={ ended }
 					hasPrevious={ currentSlideIndex > 0 }
 					onPreviousSlide={ tryPreviousSlide }

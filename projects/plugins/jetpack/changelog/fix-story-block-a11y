@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-Story block: Expose player controls and slide tabs to assistive technologies instead of nesting them inside a button role.
+Story block: Expose the play button, player controls and slide tabs to assistive technologies, and stop hiding the rest of the page from them.
