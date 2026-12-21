@@ -5,6 +5,7 @@
 	"license": "GPL-2.0-or-later",
 	"require": {
 		"php": ">=7.4",
+		"ext-tokenizer": "*",
 		"automattic/jetpack-connection": "@dev",
 		"automattic/jetpack-constants": "@dev",
 		"automattic/jetpack-ip": "@dev",
@@ -62,12 +63,7 @@
 			"link-template": "https://github.com/Automattic/jetpack-waf/compare/v${old}...v${new}"
 		},
 		"branch-alias": {
-			"dev-trunk": "0.32.x-dev"
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
+			"dev-trunk": "0.33.x-dev"
 		}
 	}
 }

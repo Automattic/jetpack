@@ -1,36 +1,50 @@
 /*
- * A stand-in for a page's header, drawn the moment the page is opened and removed once its app
- * renders the real one. Each page's header, and the CSS it uses, is saved whenever it is on
- * screen: the dashboards add most of their CSS from JavaScript, which hasn't run yet.
+ * A stand-in for a page, drawn the moment the page is opened and removed once its app renders:
+ * its saved header and tabs, or another page's header with its title and subtitle. Each page's
+ * header, and the CSS it uses, is saved whenever it is on screen: the dashboards add most of their
+ * CSS from JavaScript, which hasn't run yet.
  */
 import { log } from './debug';
 
 const KEY_ROOT = 'jetpack-admin-shell-header:';
 // The longest a stand-in stays up: an app showing no page heading would otherwise stay hidden.
-const STAND_IN_TIMEOUT = 3000;
+const STAND_IN_TIMEOUT = 8000;
 
-let keyPrefix = KEY_ROOT;
-const storageKey = slug => keyPrefix + slug;
+// Saved CSS names the page by this, not its body class, so another page can borrow it.
+const PAGE_CLASS = 'jetpack-admin-shell-page';
+
+let storageKey = KEY_ROOT;
+let bodyClassOf = () => null;
 
 /**
- * Set where headers are saved, and drop the ones an earlier release saved for this site and user.
+ * Set where headers are saved, and drop the saved headers nothing will show again.
  *
- * @param {string} prefix - `jetpack-admin-shell-header:<blog>:<user>:<version>:`.
+ * @param {string} prefix  - `jetpack-admin-shell-header:<blog>:<user>:<version>:<session>:`.
+ * @param {object} members - Member config keyed by slug, for each page's body class.
  */
-export function configureHeaders( prefix ) {
-	keyPrefix = prefix;
-	const scope = prefix.split( ':' ).slice( 0, 3 ).join( ':' ) + ':';
+export function configureHeaders( prefix, members = {} ) {
+	storageKey = prefix;
+	bodyClassOf = slug => members[ slug ]?.bodyClass;
+	const drop = ( area, keep ) =>
+		Object.keys( area )
+			.filter( key => key.startsWith( KEY_ROOT ) && key !== keep )
+			.forEach( key => area.removeItem( key ) );
 	try {
-		for ( const key of Object.keys( localStorage ) ) {
-			const stale = key.startsWith( scope ) && ! key.startsWith( prefix );
-			// Keys from before headers were saved per site and user have no blog ID.
-			const unscoped = key.startsWith( KEY_ROOT ) && ! /^\d+:/.test( key.slice( KEY_ROOT.length ) );
-			if ( stale || unscoped ) {
-				localStorage.removeItem( key );
-			}
-		}
+		// Earlier releases saved headers in localStorage, where nothing would clear them.
+		// @todo Remove after 2027-02-25, once browsers that ran those releases have loaded this one.
+		drop( localStorage );
+		// This tab's headers from another site, release or login.
+		drop( sessionStorage, prefix );
 	} catch {
 		// Blocked storage: nothing was saved either.
+	}
+	if ( Object.keys( members ).length ) {
+		const store = readStore();
+		const gone = Object.keys( store.pages ).filter( slug => ! Object.hasOwn( members, slug ) );
+		gone.forEach( slug => delete store.pages[ slug ] );
+		if ( gone.length ) {
+			write( store );
+		}
 	}
 }
 
@@ -62,15 +76,75 @@ export function removeHeader( slug ) {
 	}
 }
 
-// The app's page wrappers, empty, around a copy of its header.
+const isObject = value => value && typeof value === 'object' && ! Array.isArray( value );
+const isPage = page =>
+	isObject( page ) &&
+	typeof page.html === 'string' &&
+	Array.isArray( page.css ) &&
+	Array.isArray( page.styles );
+
+/*
+ * All pages are saved under one key, with each CSS rule and style attribute value saved once as a
+ * piece: the dashboards share most of them. Anything not in this shape is dropped as unsaved.
+ */
+const readStore = () => {
+	let stored;
+	try {
+		stored = JSON.parse( sessionStorage.getItem( storageKey ) );
+	} catch {
+		// Blocked storage, or not JSON: nothing is saved.
+	}
+	const pick = ( value, keep ) =>
+		Object.fromEntries( Object.entries( isObject( value ) ? value : {} ).filter( keep ) );
+	return {
+		pieces: pick( stored?.pieces, ( [ , text ] ) => typeof text === 'string' ),
+		pages: pick( stored?.pages, ( [ , page ] ) => isPage( page ) ),
+	};
+};
+
+// Name each piece by the id the same text already has, or a new one.
+const namer = pieces => {
+	const ids = new Map( Object.entries( pieces ).map( ( [ id, text ] ) => [ text, id ] ) );
+	const taken = Object.keys( pieces )
+		.map( id => parseInt( id, 36 ) )
+		.filter( Number.isFinite );
+	let next = Math.max( -1, ...taken ) + 1;
+	return text => {
+		let id = ids.get( text );
+		if ( id === undefined ) {
+			id = ( next++ ).toString( 36 );
+			ids.set( text, id );
+			pieces[ id ] = text;
+		}
+		return id;
+	};
+};
+
+// A copy of the parts of `node` that hold one of `keep`, and of each kept element whole.
+const pruned = ( node, keep ) => {
+	const copy = node.cloneNode( false );
+	for ( const child of node.children ) {
+		if ( keep.includes( child ) ) {
+			copy.append( child.cloneNode( true ) );
+		} else if ( keep.some( kept => child.contains( kept ) ) ) {
+			copy.append( pruned( child, keep ) );
+		}
+	}
+	return copy;
+};
+
+// The app's page wrappers, empty, around a copy of its header and tab bar.
 const frameOf = el => {
 	const h1 = el.querySelector( 'h1' );
 	const page = h1?.closest( '.admin-ui-navigable-region' );
-	if ( ! page || ! el.contains( page ) ) {
+	// A screen that hides its header, such as Boost's Getting Started, would lend other pages an invisible one.
+	if ( ! page || ! el.contains( page ) || h1.checkVisibility?.() === false ) {
 		return null;
 	}
-	let frame = [ ...page.children ].find( child => child.contains( h1 ) ).cloneNode( true );
-	for ( let node = page; node !== el; node = node.parentElement ) {
+	const header = [ ...page.children ].find( child => child.contains( h1 ) );
+	const keep = [ header, page.querySelector( '[role="tablist"]' ) ].filter( Boolean );
+	let frame = pruned( page, keep );
+	for ( let node = page.parentElement; node !== el; node = node.parentElement ) {
 		const wrapper = node.cloneNode( false );
 		wrapper.append( frame );
 		frame = wrapper;
@@ -96,47 +170,89 @@ const inertCopy = html => {
 	return template.content;
 };
 
-// Every rule that styles one of these classes, or defines design tokens, in grouping rules too.
+/*
+ * Every rule that styles one of these classes, or defines design tokens, each inside its own copy of
+ * its grouping rules so pages that share it save the same text.
+ */
 const rulesFor = classNames => {
 	const selectors = [ ...classNames ].map( name => `.${ CSS.escape( name ) }` );
-	const pick = ( rules, fromStyleTag ) => {
-		let css = '';
+	const found = [];
+	const pick = ( rules, wrap, fromStyleTag, into ) => {
 		for ( const rule of rules ) {
 			if ( rule instanceof CSSStyleRule ) {
 				const styled = selectors.some( selector => rule.selectorText.includes( selector ) );
 				const definesTokens =
 					fromStyleTag && [ ...rule.style ].some( name => name.startsWith( '--wpds-' ) );
 				if ( styled || definesTokens ) {
-					css += rule.cssText;
+					into.push( wrap( rule.cssText ) );
 				}
 			} else if ( rule.cssRules ) {
-				const inner = pick( rule.cssRules, fromStyleTag );
-				if ( inner ) {
-					css += `${ rule.cssText.slice( 0, rule.cssText.indexOf( '{' ) ) }{${ inner }}`;
+				const head = rule.cssText.slice( 0, rule.cssText.indexOf( '{' ) );
+				// Each anonymous `@layer` block is a layer of its own, so its rules stay in one.
+				if ( head.trim() === '@layer' ) {
+					const inner = [];
+					pick( rule.cssRules, css => css, fromStyleTag, inner );
+					if ( inner.length ) {
+						into.push( wrap( `${ head }{${ inner.join( '' ) }}` ) );
+					}
+				} else {
+					pick( rule.cssRules, css => wrap( `${ head }{${ css }}` ), fromStyleTag, into );
 				}
 			}
 		}
-		return css;
 	};
-	let css = '';
 	for ( const sheet of document.styleSheets ) {
 		try {
-			css += pick( sheet.cssRules, sheet.ownerNode?.tagName === 'STYLE' );
+			pick( sheet.cssRules, css => css, sheet.ownerNode?.tagName === 'STYLE', found );
 		} catch {
 			// A cross-origin stylesheet can't be read; it is a <link> that loads with the page anyway.
 		}
 	}
-	return css;
+	return found;
 };
 
 // The header HTML last saved for each page in this document, so a check doesn't parse storage.
 const savedHtml = new Map();
 
-const readSaved = slug => {
-	try {
-		return JSON.parse( localStorage.getItem( storageKey( slug ) ) );
-	} catch {
+// A page's saved header with its pieces filled in.
+const readSaved = ( slug, { pieces, pages } = readStore() ) => {
+	const page = pages[ slug ];
+	if ( ! page ) {
 		return null;
+	}
+	const template = document.createElement( 'template' );
+	template.innerHTML = page.html;
+	for ( const node of template.content.querySelectorAll( '[style]' ) ) {
+		node.setAttribute( 'style', pieces[ node.getAttribute( 'style' ) ] ?? '' );
+	}
+	return { html: template.innerHTML, css: page.css.map( id => pieces[ id ] ?? '' ).join( '' ) };
+};
+
+// A header frame as it is saved: each style attribute's value replaced by its piece id.
+const withPieceIds = ( frame, add ) => {
+	const copy = frame.cloneNode( true );
+	const styles = [ copy, ...copy.querySelectorAll( '[style]' ) ]
+		.filter( node => node.hasAttribute( 'style' ) )
+		.map( node => {
+			const id = add( node.getAttribute( 'style' ) );
+			node.setAttribute( 'style', id );
+			return id;
+		} );
+	return { html: copy.outerHTML, styles };
+};
+
+// Save the pages, keeping only the pieces some page uses.
+const write = ( { pieces, pages } ) => {
+	const used = {};
+	for ( const { css, styles } of Object.values( pages ) ) {
+		for ( const id of [ ...css, ...styles ] ) {
+			used[ id ] = pieces[ id ];
+		}
+	}
+	try {
+		sessionStorage.setItem( storageKey, JSON.stringify( { pieces: used, pages } ) );
+	} catch {
+		// Storage full or blocked: the next opening shows no stand-in.
 	}
 };
 
@@ -153,7 +269,13 @@ export function rememberHeader( slug, el ) {
 	}
 	const html = frame.outerHTML;
 	if ( ! savedHtml.has( slug ) ) {
-		savedHtml.set( slug, readSaved( slug )?.html );
+		const { pieces, pages } = readStore();
+		const page = pages[ slug ];
+		// Compared as saved, so markup the HTML parser would rearrange still matches.
+		const same =
+			page?.html === withPieceIds( frame, namer( { ...pieces } ) ).html &&
+			[ ...page.css, ...page.styles ].every( id => Object.hasOwn( pieces, id ) );
+		savedHtml.set( slug, same ? html : undefined );
 	}
 	if ( savedHtml.get( slug ) === html ) {
 		return;
@@ -164,30 +286,141 @@ export function rememberHeader( slug, el ) {
 		const classNames = new Set(
 			[ frame, ...frame.querySelectorAll( '[class]' ) ].flatMap( node => [ ...node.classList ] )
 		);
-		const css = rulesFor( classNames );
-		log( 'header', `saved ${ slug }'s header with ${ Math.round( css.length / 1024 ) }KB of CSS` );
-		try {
-			localStorage.setItem( storageKey( slug ), JSON.stringify( { html, css } ) );
-		} catch {
-			// Storage full or blocked: the next opening shows no stand-in.
-		}
+		const bodyClass = bodyClassOf( slug );
+		// Dashboards scope their page layout to WordPress's per-page body class.
+		const pageScoped = bodyClass && new RegExp( `\\b${ bodyClass }(?![\\w-])`, 'g' );
+		const rules = rulesFor( classNames ).map( rule =>
+			pageScoped ? rule.replace( pageScoped, PAGE_CLASS ) : rule
+		);
+		const store = readStore();
+		const add = namer( store.pieces );
+		const { html: savedAs, styles } = withPieceIds( frame, add );
+		const css = rules.map( add );
+		log( 'header', `saved ${ slug }'s header with ${ css.length } CSS rules` );
+		store.pages[ slug ] = { html: savedAs, css, styles };
+		write( store );
 	} );
 }
 
+// A saved standard page header: a custom one's styles don't survive having parts taken out.
+const donor = store => {
+	const entries = Object.entries( store.pages )
+		.sort( ( [ a ], [ b ] ) => ( a < b ? -1 : 1 ) )
+		// The markup only: the saved CSS names classes the markup may not use.
+		.filter( ( [ , { html } ] ) => html.includes( '__header-title' ) );
+	const has = ( ...marks ) =>
+		entries.find( ( [ , { html } ] ) => marks.every( mark => html.includes( mark ) ) );
+	// `JetpackLogo` as it last rendered, so this file needs no copy of it, best with a subtitle row.
+	const [ slug ] =
+		has( 'jetpack-logo', '__header-subtitle' ) ?? has( 'jetpack-logo' ) ?? entries[ 0 ] ?? [];
+	return slug ? readSaved( slug, store ) : null;
+};
+
+// CSS modules hash only a class name's prefix; these are found by their `__<name>` ending.
+const ROW_CLASSES = [ 'header-subtitle', 'body-md' ];
+let rowClasses = null;
+
+// The classes of a subtitle row, from the styles on the page: one walk, then remembered.
+const findRowClasses = () => {
+	const pattern = new RegExp( `\\.([\\w-]+__(${ ROW_CLASSES.join( '|' ) }))(?![\\w-])`, 'g' );
+	const found = {};
+	const search = rules => {
+		for ( const rule of rules ) {
+			for ( const [ , name, suffix ] of rule.selectorText?.matchAll( pattern ) ?? [] ) {
+				found[ suffix ] ??= name;
+			}
+			if ( rule.cssRules ) {
+				search( rule.cssRules );
+			}
+		}
+	};
+	for ( const sheet of document.styleSheets ) {
+		try {
+			search( sheet.cssRules );
+		} catch {
+			// A cross-origin stylesheet can't be read.
+		}
+	}
+	// Not remembered when missing: the styles may still be on their way.
+	const all = ROW_CLASSES.map( suffix => found[ suffix ] );
+	return all.includes( undefined ) ? null : all;
+};
+
+/*
+ * A subtitle row as admin-ui's Page renders it, for a copy saved without one. Any page header on
+ * screen has added its styles, with or without a subtitle; before that, there is no row.
+ */
+const subtitleRow = copy => {
+	const content = copy.querySelector( '[class*="__header-content"]' );
+	rowClasses ??= content && findRowClasses();
+	if ( ! content || ! rowClasses ) {
+		return null;
+	}
+	// The heading's text and element-reset classes, without its size and role.
+	const shared = [ ...copy.querySelector( 'h1' ).classList ].filter(
+		name => ! /__(heading-\w+|header-title)$/.test( name )
+	);
+	const row = document.createElement( 'p' );
+	row.className = [ ...shared, ...rowClasses ].join( ' ' );
+	content.after( row );
+	return row;
+};
+
+// Give a header copy this page's title, and its subtitle or none.
+const retitle = ( copy, { title, subtitle }, own ) => {
+	copy.querySelector( 'h1' ).textContent = title;
+	const row = copy.querySelector( '[class*="__header-subtitle"]' );
+	// Picked as the page renders: keep the page's own row, or hold a blank line for it.
+	if ( subtitle === null ) {
+		if ( ! ( own && row ) ) {
+			( row ?? subtitleRow( copy ) )?.replaceChildren( '\u00a0' );
+		}
+		return;
+	}
+	if ( ! subtitle ) {
+		row?.remove();
+		return;
+	}
+	// The page's own row may follow the subtitle with more, such as Forms' help link: keep it.
+	if ( own && row?.textContent.startsWith( subtitle ) ) {
+		return;
+	}
+	const target = row ?? subtitleRow( copy );
+	if ( target ) {
+		target.textContent = subtitle;
+	}
+};
+
 /**
- * Show a page's saved header in front of its app until the app renders.
+ * Show a stand-in for a page in front of its app until the app renders.
  *
- * @param {string}      slug - Page being opened.
- * @param {HTMLElement} el   - Its mount element; the stand-in goes right before it.
+ * @param {string}      slug     - Page being opened.
+ * @param {HTMLElement} el       - Its mount element; the stand-in goes right before it.
+ * @param {string}      title    - Page heading, for a borrowed header.
+ * @param {object|null} declared - `title` and `subtitle` of the view being opened, when the page
+ *                               declares them: they replace those of any header shown. A null
+ *                               `subtitle` keeps a line for one the page picks as it renders.
  * @return {Function} Removes the stand-in.
  */
-export function showHeader( slug, el ) {
-	const { html, css } = readSaved( slug ) ?? {};
-	// No borrowing another page's header: its title and layout differ, so the real one would jump.
-	if ( ! html ) {
+export function showHeader( slug, el, title, declared = null ) {
+	const store = readStore();
+	const own = readSaved( slug, store );
+	const saved = own ?? ( title ? donor( store ) : null );
+	if ( ! saved?.html ) {
 		log( 'header', `no saved header for ${ slug }` );
 		return () => {};
 	}
+	const copy = inertCopy( saved.html );
+	if ( ! own ) {
+		// Another page's: only its icon and layout are this page's too.
+		copy
+			.querySelectorAll( '[role="tablist"], [class*="__header-actions"]' )
+			.forEach( node => node.remove() );
+	}
+	if ( ! own || declared ) {
+		retitle( copy, declared ?? { title }, !! own );
+	}
+	const css = saved.css.replaceAll( PAGE_CLASS, bodyClassOf( slug ) ?? PAGE_CLASS );
 
 	// A section for the same reason the guest containers are one (see bootGuest in index.js).
 	const standIn = document.createElement( 'section' );
@@ -195,7 +428,7 @@ export function showHeader( slug, el ) {
 	standIn.dataset.shellHeader = slug;
 	standIn.inert = true;
 	standIn.setAttribute( 'aria-hidden', 'true' );
-	standIn.append( inertCopy( html ) );
+	standIn.append( copy );
 	if ( css ) {
 		const style = document.createElement( 'style' );
 		style.textContent = css;
@@ -204,7 +437,7 @@ export function showHeader( slug, el ) {
 	el.before( standIn );
 	// The empty mount can be styled as a blank page that would cover the stand-in.
 	el.style.visibility = 'hidden';
-	log( 'header', `showing the saved header for ${ slug }` );
+	log( 'header', `showing ${ own ? 'its saved' : 'a borrowed' } header for ${ slug }` );
 
 	removeHeader( slug );
 	const entry = { standIn, el, timer: 0 };

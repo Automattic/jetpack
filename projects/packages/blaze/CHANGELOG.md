@@ -5,6 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.31.0] - 2026-12-18
+### Changed
+- Dashboard: Ship the Blaze Ads dashboard with the package as a wp-build page instead of loading it from WordPress.com. [#55566]
+
+## [0.30.5] - 2026-12-16
+### Changed
+- Update package dependencies. [#55217]
+
+## [0.30.4] - 2026-12-11
+### Changed
+- Update dependencies. [#56033]
+
+## [0.30.3] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [0.30.2] - 2026-12-07
+### Changed
+- Update package dependencies. [#55595] [#55619] [#55621]
+
+## [0.30.1] - 2026-11-30
+### Changed
+- Update dependencies. [#55587]
+
+## [0.30.0] - 2026-11-23
+### Changed
+- Update dependencies. [#55058]
+
+### Removed
+- Remove the temporary "Blaze Ads has moved" notice at the old Tools > Advertising location and the jetpack_blaze_show_migration_notice filter. [#53784]
+
+## [0.29.16] - 2026-11-16
+### Changed
+- Update package dependencies. [#54703]
+
 ## [0.29.15] - 2026-11-09
 ### Changed
 - Update package dependencies. [#54391] [#54512]
@@ -970,6 +1005,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Updated package dependencies. [#27906]
 
+[0.31.0]: https://github.com/automattic/jetpack-blaze/compare/v0.30.5...v0.31.0
+[0.30.5]: https://github.com/automattic/jetpack-blaze/compare/v0.30.4...v0.30.5
+[0.30.4]: https://github.com/automattic/jetpack-blaze/compare/v0.30.3...v0.30.4
+[0.30.3]: https://github.com/automattic/jetpack-blaze/compare/v0.30.2...v0.30.3
+[0.30.2]: https://github.com/automattic/jetpack-blaze/compare/v0.30.1...v0.30.2
+[0.30.1]: https://github.com/automattic/jetpack-blaze/compare/v0.30.0...v0.30.1
+[0.30.0]: https://github.com/automattic/jetpack-blaze/compare/v0.29.16...v0.30.0
+[0.29.16]: https://github.com/automattic/jetpack-blaze/compare/v0.29.15...v0.29.16
 [0.29.15]: https://github.com/automattic/jetpack-blaze/compare/v0.29.14...v0.29.15
 [0.29.14]: https://github.com/automattic/jetpack-blaze/compare/v0.29.13...v0.29.14
 [0.29.13]: https://github.com/automattic/jetpack-blaze/compare/v0.29.12...v0.29.13

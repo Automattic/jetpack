@@ -17,6 +17,7 @@ jest.mock( '@automattic/jetpack-analytics', () => ( {
 } ) );
 
 jest.mock( '../src/settings/api', () => ( {
+	fetchCategories: jest.fn().mockResolvedValue( [] ),
 	fetchSettings: jest.fn(),
 	updateSettings: jest.fn(),
 } ) );

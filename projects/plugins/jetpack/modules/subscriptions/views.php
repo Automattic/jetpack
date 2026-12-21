@@ -8,6 +8,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
+require_once __DIR__ . '/class-jetpack-subscriber-data.php';
+
 /**
  * Jetpack_Subscriptions_Widget main view class.
  */
@@ -341,9 +343,6 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 				case 'pending':
 					$message = __( 'It seems you already tried to subscribe. We just sent you another email so you can confirm the subscription.', 'jetpack' );
 					break;
-				case 'confirmed':
-					$message = __( 'Cool! You are now subscribed. Now you can check your email for more details and how to manage the subscription.', 'jetpack' );
-					break;
 			}
 
 			$border_color = isset( $themecolors['border'] ) ? " #{$themecolors['border']}" : '';
@@ -385,7 +384,7 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 		$subscribe_text               = empty( $instance['show_only_email_and_button'] ) ?
 			wp_kses_post( stripslashes( $instance['subscribe_text'] ) ) :
 			false;
-		$referer                      = esc_url_raw( ( is_ssl() ? 'https' : 'http' ) . '://' . ( isset( $_SERVER['HTTP_HOST'] ) ? wp_unslash( $_SERVER['HTTP_HOST'] ) : '' ) . ( isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '' ) );
+		$referer                      = self::get_form_source_url();
 		$source                       = 'widget';
 		$widget_id                    = ! empty( $args['widget_id'] ) ? $args['widget_id'] : self::$instance_count;
 		$subscribe_button             = ! empty( $instance['submit_button_text'] ) ? $instance['submit_button_text'] : $instance['subscribe_button'];
@@ -401,7 +400,8 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 		$post_access_level = \Jetpack_Memberships::get_post_access_level();
 
-		if ( self::is_wpcom() && ! self::wpcom_has_status_message() ) {
+		// After ?blogsub=confirmed the toast shows the message, so the form stays hidden.
+		if ( self::is_wpcom() && ! self::wpcom_has_status_message() && ! Jetpack_Subscribe_Confirmation_Toast::is_blogsub_confirmed() ) {
 			global $current_blog;
 
 			$url     = defined( 'SUBSCRIBE_BLOG_URL' ) ? SUBSCRIBE_BLOG_URL : '';
@@ -413,7 +413,7 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 				action="<?php echo esc_url( $url ); ?>"
 				method="post"
 				accept-charset="utf-8"
-				data-blog="<?php echo esc_attr( get_current_blog_id() ); ?>"
+				data-blog="<?php echo esc_attr( get_current_blog_id() ); // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version. ?>"
 				data-post_access_level="<?php echo esc_attr( $post_access_level ); ?>"
 				id="<?php echo esc_attr( $form_id ); ?>"
 			>
@@ -559,7 +559,7 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 						<input type="hidden" name="source" value="<?php echo esc_url( $referer ); ?>"/>
 						<input type="hidden" name="sub-type" value="<?php echo esc_attr( $source ); ?>"/>
 						<input type="hidden" name="redirect_fragment" value="<?php echo esc_attr( $form_id ); ?>"/>
-						<?php wp_nonce_field( 'blogsub_subscribe_' . \Jetpack_Options::get_option( 'id' ) ); ?>
+						<?php wp_nonce_field( 'blogsub_subscribe_' . \Jetpack_Options::get_option( 'id' ), '_wpnonce', false ); ?>
 						<button type="submit"
 							<?php if ( ! empty( $submit_button_classes ) ) { ?>
 								class="<?php echo esc_attr( $submit_button_classes ); ?>"
@@ -641,7 +641,6 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 					'spammed',
 					'subscribed',
 					'pending',
-					'confirmed',
 				),
 				true
 			);
@@ -653,37 +652,22 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 	 * @return int
 	 */
 	public static function fetch_subscriber_count() {
-		$subs_count = 0;
-		if ( self::is_jetpack() ) {
-			$cache_key  = 'wpcom_subscribers_total';
-			$subs_count = get_transient( $cache_key );
-			if ( false === $subs_count || 'failed' === $subs_count['status'] ) {
-				$xml = new Jetpack_IXR_Client();
-				$xml->query( 'jetpack.fetchSubscriberCount' );
+		return Jetpack_Subscriber_Data::get_count();
+	}
 
-				if ( $xml->isError() ) { // If we get an error from .com, set the status to failed so that we will try again next time the data is requested.
+	/**
+	 * URL a subscription form sends as `source`, so a signup can return to the post it came from.
+	 *
+	 * Built from the queried object, not the request.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return string
+	 */
+	public static function get_form_source_url() {
+		$url = is_singular() ? get_permalink( get_queried_object_id() ) : false;
 
-					$subs_count = array(
-						'status'  => 'failed',
-						'code'    => $xml->getErrorCode(),
-						'message' => $xml->getErrorMessage(),
-						'value'   => $subs_count['value'] ?? 0,
-					);
-				} else {
-					$subs_count = array(
-						'status' => 'success',
-						'value'  => $xml->getResponse(),
-					);
-				}
-				set_transient( $cache_key, $subs_count, 3600 ); // Try to cache the result for at least 1 hour.
-			}
-			return $subs_count['value'];
-		}
-
-		if ( self::is_wpcom() ) {
-			$subs_count = wpcom_reach_total_for_blog();
-			return $subs_count;
-		}
+		return $url ? $url : home_url( '/' );
 	}
 
 	/**
@@ -1079,3 +1063,6 @@ function subscription_options_fallback( $default, $option, $passed_default ) {
 }
 
 add_filter( 'default_option_subscription_options', 'subscription_options_fallback', 10, 3 );
+
+// Loaded here so WordPress.com Simple (which requires views.php directly) also renders the confirmation toast.
+require_once __DIR__ . '/subscribe-confirmation-toast/class-jetpack-subscribe-confirmation-toast.php';

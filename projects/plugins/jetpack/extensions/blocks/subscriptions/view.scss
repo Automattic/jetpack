@@ -68,7 +68,6 @@
 			 */
 			white-space: nowrap !important;
 			min-width: auto !important;
-			cursor: pointer;
 		}
 
 		input[type="email"]::placeholder,
@@ -81,6 +80,7 @@
 		button {
 			border-style: solid;
 			border-color: transparent;
+			cursor: pointer;
 		}
 
 		.wp-block-jetpack-subscriptions__textfield,

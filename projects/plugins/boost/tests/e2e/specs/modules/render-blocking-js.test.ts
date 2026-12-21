@@ -22,7 +22,7 @@ test.describe( 'Render Blocking JS module', () => {
 		await boostUtils.deactivateBoostModule( 'render_blocking_js' );
 
 		await page.goto( '/' );
-		await page.getByRole( 'link', { name: testPostTitle } ).click();
+		await page.getByRole( 'link', { name: testPostTitle, exact: true } ).click();
 		// For this test we are checking if the JavaScript from the test content is still inside its original parent element
 		// which has the "render-blocking-js" class.
 		await expect( page.locator( '#blockingScript' ).locator( 'xpath=..' ) ).toHaveClass(
@@ -42,7 +42,7 @@ test.describe( 'Render Blocking JS module', () => {
 		await boostUtils.activateBoostModule( 'render_blocking_js' );
 
 		await page.goto( '/' );
-		await page.getByRole( 'link', { name: testPostTitle } ).click();
+		await page.getByRole( 'link', { name: testPostTitle, exact: true } ).click();
 		await expect( page.locator( '#blockingScript' ).locator( 'xpath=..' ) ).not.toHaveClass(
 			/render-blocking-js/
 		);

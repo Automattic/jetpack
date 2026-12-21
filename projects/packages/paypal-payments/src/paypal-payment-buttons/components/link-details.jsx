@@ -19,6 +19,7 @@ import { linkPrice } from '../utils/link-price';
  * @param {object}       props.attributes    - Block attributes.
  * @param {Element|null} props.notices       - Notices about the link itself, shown above the name.
  * @param {Function}     props.onEdit        - Open the form.
+ * @param {boolean}      props.canEdit       - Whether Edit can run: PayPal is connected.
  * @param {Function}     props.onChangeLink  - Open the picker of the account's other links.
  * @param {boolean}      props.canChangeLink - Whether there is another link to switch to, or the
  *                                           list is still being read.
@@ -30,6 +31,7 @@ export default function LinkDetails( {
 	attributes,
 	notices,
 	onEdit,
+	canEdit,
 	onChangeLink,
 	canChangeLink,
 	onDelete,
@@ -54,6 +56,7 @@ export default function LinkDetails( {
 							title: __( 'Edit', 'jetpack-paypal-payments' ),
 							icon: pencil,
 							onClick: onEdit,
+							isDisabled: ! canEdit,
 						},
 						{
 							title: __( 'Change item', 'jetpack-paypal-payments' ),

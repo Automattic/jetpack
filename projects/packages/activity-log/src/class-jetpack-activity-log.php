@@ -34,7 +34,6 @@ use function is_multisite;
 use function sanitize_text_field;
 use function wp_add_inline_script;
 use function wp_enqueue_script;
-use function wp_json_encode;
 use function wp_register_script;
 use function wp_unslash;
 use function wp_verify_nonce;
@@ -114,6 +113,13 @@ class Jetpack_Activity_Log {
 	 * @var string|null
 	 */
 	private static $jitm_opt_out_screen_id = null;
+
+	/**
+	 * Whether activate_standalone_default() has run in this request.
+	 *
+	 * @var bool
+	 */
+	private static $standalone_default_attempted = false;
 
 	/**
 	 * Entry point. Idempotent: safe to call from multiple bootstraps.
@@ -203,6 +209,12 @@ class Jetpack_Activity_Log {
 	 * @return void
 	 */
 	public static function activate_standalone_default() {
+		// initialize() calls back into here, so the option alone cannot stop the cycle if it fails to read back.
+		if ( self::$standalone_default_attempted ) {
+			return;
+		}
+		self::$standalone_default_attempted = true;
+
 		if ( class_exists( 'Jetpack' ) || Jetpack_Options::get_option( self::DEFAULT_ACTIVATED_OPTION ) ) {
 			return;
 		}
@@ -211,7 +223,6 @@ class Jetpack_Activity_Log {
 			return;
 		}
 
-		// Record before re-entering initialize(), which calls back into here.
 		Jetpack_Options::update_option( self::DEFAULT_ACTIVATED_OPTION, true );
 
 		// initialize() ran before this and found the module off, so wire up now
@@ -268,7 +279,10 @@ class Jetpack_Activity_Log {
 				'Activity Log',
 				'manage_options',
 				self::PAGE_SLUG,
-				$render_callback
+				$render_callback,
+				null,
+				// The admin shell reads this to check the module is still on each time the page is opened.
+				array( 'module' => 'activity-log' )
 			);
 		}
 
@@ -285,7 +299,7 @@ class Jetpack_Activity_Log {
 	/**
 	 * Register the Activity Log with the admin shell, which switches between Jetpack dashboards without a page load.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.7.5
 	 *
 	 * @param array $members Shell members keyed by admin page slug.
 	 * @return array
@@ -301,6 +315,10 @@ class Jetpack_Activity_Log {
 			'init_modules' => array( '@jetpack-activity-log/init' ),
 			/** "Activity Log" is a product name, do not translate. */
 			'title'        => 'Activity Log',
+			'header'       => array(
+				'title'    => __( 'Activity Log', 'jetpack-activity-log' ),
+				'subtitle' => __( 'Every change made to your site, in one searchable timeline.', 'jetpack-activity-log' ),
+			),
 			'capability'   => 'manage_options',
 			'handles'      => array( self::DATA_SCRIPT_HANDLE, 'jetpack-script-data', 'jp-tracks', 'wp-jp-i18n-loader' ),
 			'load'         => array( __CLASS__, 'load_as_admin_shell_guest' ),
@@ -311,7 +329,7 @@ class Jetpack_Activity_Log {
 	/**
 	 * Ready the Activity Log routes and page data while another dashboard's page is open, without the screen ID alias.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.7.5
 	 *
 	 * @return void
 	 */
@@ -403,6 +421,13 @@ class Jetpack_Activity_Log {
 			array_merge(
 				WP_Build_Polyfills::SCRIPT_HANDLES,
 				WP_Build_Polyfills::MODULE_IDS
+			),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_activity_log',
+					'slug'   => self::WP_BUILD_PAGE_SLUG,
+				),
 			)
 		);
 	}
@@ -522,8 +547,6 @@ class Jetpack_Activity_Log {
 		wp_register_script( self::DATA_SCRIPT_HANDLE, false, array(), Package_Version::PACKAGE_VERSION, true );
 		wp_enqueue_script( self::DATA_SCRIPT_HANDLE );
 
-		// wp-build has no `jetpackConfig` external, so @automattic/jetpack-config (via AdminPage) reads this global.
-		wp_add_inline_script( self::DATA_SCRIPT_HANDLE, 'window.jetpackConfig = ' . wp_json_encode( array( 'consumer_slug' => self::PAGE_SLUG ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ';', 'before' );
 		wp_add_inline_script( self::DATA_SCRIPT_HANDLE, ( new Activity_Log_Initial_State() )->render(), 'before' );
 
 		// Simple has no Jetpack connection to describe; the app treats a missing state as no connection errors.

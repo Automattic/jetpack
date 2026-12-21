@@ -7,6 +7,8 @@
 
 namespace Automattic\Jetpack\PremiumAnalytics;
 
+require_once __DIR__ . '/class-report-data-policy.php';
+
 /**
  * Represents a dashboard section.
  *
@@ -127,6 +129,15 @@ final class Dashboard_Section {
 	public $requires_sync = false;
 
 	/**
+	 * Whether the section needs the site's Jetpack connection. On a disconnected site, a section that
+	 * does not keeps working, and the others show a prompt to connect it.
+	 *
+	 * @since 0.20.0
+	 * @var bool
+	 */
+	public $requires_connection = true;
+
+	/**
 	 * Whether the plan's Stats date limits apply to the section's window.
 	 *
 	 * @since 0.14.0
@@ -141,6 +152,23 @@ final class Dashboard_Section {
 	 * @var string|callable|null
 	 */
 	private $notice = null;
+
+	/**
+	 * What the data of the section's reports allows: a report data policy, a callable returning
+	 * one, or null for no limit.
+	 *
+	 * @since 0.22.0
+	 * @var array|callable|null
+	 */
+	private $data_policy = null;
+
+	/**
+	 * The copy beside what the policy locks, by dimension, or a callable returning it.
+	 *
+	 * @since 0.22.0
+	 * @var array|callable|null
+	 */
+	private $policy_message = null;
 
 	/**
 	 * Availability flag or callback; null when the registration declared none.
@@ -254,6 +282,28 @@ final class Dashboard_Section {
 	}
 
 	/**
+	 * Returns the section's report data policy, resolved for this request.
+	 *
+	 * @since 0.22.0
+	 *
+	 * @return array|null The policy the client reads, or null when the section sets no limit.
+	 */
+	public function get_data_policy() {
+		return Report_Data_Policy::resolve( $this->data_policy, $this );
+	}
+
+	/**
+	 * Returns the copy beside what the section's policy locks, resolved for this request.
+	 *
+	 * @since 0.22.0
+	 *
+	 * @return array|null The copy by dimension, or null when there is none.
+	 */
+	public function get_policy_message() {
+		return Report_Data_Policy::resolve_message( $this->policy_message, $this );
+	}
+
+	/**
 	 * Returns the widget types the section's inserter offers on top of its default layout, run
 	 * through the insertable-types filter.
 	 *
@@ -348,12 +398,24 @@ final class Dashboard_Section {
 			$this->requires_sync = (bool) $args['requires_sync'];
 		}
 
+		if ( isset( $args['requires_connection'] ) ) {
+			$this->requires_connection = (bool) $args['requires_connection'];
+		}
+
 		if ( isset( $args['follows_plan_date_limits'] ) ) {
 			$this->follows_plan_date_limits = (bool) $args['follows_plan_date_limits'];
 		}
 
 		if ( array_key_exists( 'notice', $args ) ) {
 			$this->notice = $args['notice'];
+		}
+
+		if ( array_key_exists( 'data_policy', $args ) ) {
+			$this->data_policy = $args['data_policy'];
+		}
+
+		if ( array_key_exists( 'policy_message', $args ) ) {
+			$this->policy_message = $args['policy_message'];
 		}
 
 		if ( array_key_exists( 'is_available', $args ) ) {

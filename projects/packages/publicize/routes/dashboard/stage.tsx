@@ -1,18 +1,21 @@
 import analytics from '@automattic/jetpack-analytics';
-import { currentUserCan, getScriptData } from '@automattic/jetpack-script-data';
+import AdminPage from '@automattic/jetpack-components/admin-page';
+import { currentUserCan, getAdminUrl, getScriptData } from '@automattic/jetpack-script-data';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useDispatch, useSelect } from '@wordpress/data';
-import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import { useCallback, useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { useSearch } from '@wordpress/route';
-import { Button, Tabs } from '@wordpress/ui';
+import { Button, Notice, Tabs } from '@wordpress/ui';
 import OverviewTab from '../../_inc/components/overview-tab';
 import SettingsTab from '../../_inc/components/settings-tab';
 import { TurnOnSocialProvider } from '../../_inc/components/settings-tab/turn-on-social-context';
 import SocialPage, { type SocialTab } from '../../_inc/components/social-page';
+import useTabView from '../../_inc/hooks/use-tab-view';
 import { store as socialStore } from '../../_inc/social-store';
 import { canToggleSocialModule } from '../../_inc/utils/misc';
-import { hasAdminUiV2 } from '../../_inc/utils/script-data';
+import { getSocialScriptData, hasAdminUiV2 } from '../../_inc/utils/script-data';
+import type { SocialScriptData, UnavailableSocialScriptData } from '../../_inc/types';
 
 type StageSearch = Record< string, unknown > & {
 	tab?: string;
@@ -61,7 +64,7 @@ const AddAccountAction = () => {
  *
  * @return Stage content.
  */
-const Stage = () => {
+const Dashboard = () => {
 	const search = useSearch( {
 		from: '/' as unknown as never,
 		strict: false,
@@ -100,8 +103,12 @@ const Stage = () => {
 
 	const socialOff = canToggleSocialModule() && ( ! isModuleActive || isEnabling );
 
-	const activeTab: SocialTab =
-		socialOff || ( canManageOptions && search.tab === 'settings' ) ? 'settings' : 'overview';
+	const resolveTab = useCallback(
+		( tab: unknown ): SocialTab =>
+			socialOff || ( canManageOptions && tab === 'settings' ) ? 'settings' : 'overview',
+		[ socialOff, canManageOptions ]
+	);
+	const activeTab = resolveTab( search.tab );
 
 	const actions = activeTab === 'overview' ? <AddAccountAction /> : null;
 
@@ -114,20 +121,7 @@ const Stage = () => {
 		}
 	}, [] );
 
-	// Record a tab-view event on initial mount and whenever the active tab
-	// changes. The `lastTrackedTab` ref dedupes React 18 StrictMode's
-	// dev-only mount/cleanup/remount cycle — refs persist across the
-	// simulated remount, so the second setup invocation finds the current
-	// tab already recorded and bails out. Production sees one fire per tab
-	// change either way.
-	const lastTrackedTab = useRef< SocialTab | null >( null );
-	useEffect( () => {
-		if ( lastTrackedTab.current === activeTab ) {
-			return;
-		}
-		lastTrackedTab.current = activeTab;
-		analytics.tracks.recordEvent( 'jetpack_social_tab_view', { tab: activeTab } );
-	}, [ activeTab ] );
+	useTabView( activeTab, resolveTab );
 
 	// Social off → the lone turn-on surface; admins → the two tab panels;
 	// non-admins → the bare Overview (connection management) the shell hands us.
@@ -157,6 +151,38 @@ const Stage = () => {
 				</SocialPage>
 			</TurnOnSocialProvider>
 		</QueryClientProvider>
+	);
+};
+
+const Stage = () => {
+	const social: SocialScriptData | UnavailableSocialScriptData | undefined = getSocialScriptData();
+	if ( ! social || ! ( 'unavailable' in social ) ) {
+		return <Dashboard />;
+	}
+
+	const isPrivate = social.unavailable === 'private';
+	return (
+		<AdminPage title="Social">
+			<div className="jetpack-social-page__content--padded">
+				<Notice.Root intent="warning">
+					<Notice.Description>
+						{ isPrivate
+							? __(
+									'Jetpack Social is unavailable while your site is private. Make your site public to share posts to social media.',
+									'jetpack-publicize-pkg'
+								)
+							: __( 'Jetpack Social is unavailable on this site.', 'jetpack-publicize-pkg' ) }
+					</Notice.Description>
+					{ isPrivate && currentUserCan( 'manage_options' ) && (
+						<Notice.Actions>
+							<Notice.ActionLink href={ getAdminUrl( 'options-reading.php' ) }>
+								{ __( 'Review site visibility settings', 'jetpack-publicize-pkg' ) }
+							</Notice.ActionLink>
+						</Notice.Actions>
+					) }
+				</Notice.Root>
+			</div>
+		</AdminPage>
 	);
 };
 

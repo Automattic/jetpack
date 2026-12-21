@@ -1,11 +1,18 @@
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import useAnalytics from '../../../../hooks/use-analytics';
 import { FirewallStatus } from '../firewall-status';
 
 const mockUseProduct = jest.fn();
+const mockIsWpcomPlatformSite = jest.fn( () => false );
 const mockConnection = { isSiteConnected: true };
-const mockRecordEvent = jest.fn();
+const mockRecordEvent = jest.mocked( jest.mocked( useAnalytics )().recordEvent );
+
+jest.mock( '@automattic/jetpack-script-data', () => ( {
+	...jest.requireActual( '@automattic/jetpack-script-data' ),
+	isWpcomPlatformSite: () => mockIsWpcomPlatformSite(),
+} ) );
 
 jest.mock( '../../../../data/products/use-product', () => ( {
 	__esModule: true,
@@ -16,11 +23,6 @@ jest.mock( '../../../../hooks/use-my-jetpack-connection', () => ( {
 	__esModule: true,
 	default: () => mockConnection,
 } ) );
-
-jest.mock( '../../../../hooks/use-analytics', () => {
-	const result = { recordEvent: ( ...args ) => mockRecordEvent( ...args ) };
-	return { __esModule: true, default: () => result };
-} );
 
 jest.mock( '../../../../data/utils/get-my-jetpack-window-state', () => ( {
 	getMyJetpackWindowInitialState: () => ( { plugins: {}, themes: {} } ),
@@ -46,6 +48,7 @@ describe( 'FirewallStatus', () => {
 	beforeEach( () => {
 		mockConnection.isSiteConnected = true;
 		mockRecordEvent.mockClear();
+		mockIsWpcomPlatformSite.mockReturnValue( false );
 	} );
 
 	it.each( [
@@ -73,12 +76,30 @@ describe( 'FirewallStatus', () => {
 			'a host that provides its own firewall',
 			false,
 			{ waf_supported: false, waf_enabled: false, waf_provided_by_host: true },
-			'runs a firewall for your site',
+			'Your host provides a firewall for your site',
 			'host',
+		],
+		[
+			'On',
+			'a WordPress.com site, whose host provides the firewall',
+			false,
+			{ waf_supported: false, waf_enabled: false, waf_provided_by_host: true },
+			'WordPress.com provides a firewall for your site',
+			'host',
+			true,
 		],
 	] )(
 		'shows %s for %s',
-		async ( status, _, hasPaidPlanForProduct, overrides, explanation, tracksStatus ) => {
+		async (
+			status,
+			_,
+			hasPaidPlanForProduct,
+			overrides,
+			explanation,
+			tracksStatus,
+			isWpcomPlatform = false
+		) => {
+			mockIsWpcomPlatformSite.mockReturnValue( isWpcomPlatform );
 			mockUseProduct.mockReturnValue( { detail: { isPluginActive: true, hasPaidPlanForProduct } } );
 			render( <FirewallStatus data={ wafConfig( overrides ) } /> );
 

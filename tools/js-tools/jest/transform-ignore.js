@@ -10,12 +10,12 @@ const TRANSFORMED_NODE_MODULES = [
 	// esm-only
 	'marked/',
 	'uuid/',
+	'cookie/',
 	'@wordpress/theme/',
 	// loaded as ESM through jest-resolver.js; remove with its forceEsmPackages
 	'@wordpress/components/',
 	'@wordpress/block-editor/',
 	// stylesheets imported by components
-	'uplot/.*\\.css',
 	'@wordpress/admin-ui/.*\\.css',
 	'@gravatar-com/.*\\.css',
 ];

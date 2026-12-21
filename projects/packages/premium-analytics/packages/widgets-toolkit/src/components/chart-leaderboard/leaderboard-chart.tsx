@@ -11,23 +11,26 @@ import {
 	Stack,
 } from '@jetpack-premium-analytics/externals';
 import clsx from 'clsx';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 /**
  * Internal dependencies
  */
 import {
 	formatListMetricCount,
 	getListMetricLabel,
+	isListMetricAlarming,
 	type ListMetric,
 } from '../../helpers/list-metrics';
 import { useChartName } from '../../hooks/use-chart-name';
+import { linkDestination, useTrackWidgetEvent } from '../../hooks/use-widget-tracking';
 import { AbbreviatedValue } from '../abbreviated-value';
 import { ChartEmptyState } from '../chart-empty-state';
 import styles from './leaderboard-chart.module.scss';
 import type { DataFormat } from '../../types';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 
 type LeaderboardChartData = ComponentProps< typeof BaseLeaderboardChart >[ 'data' ];
+type LeaderboardChartEntry = LeaderboardChartData[ number ];
 
 export type { LeaderboardChartData };
 
@@ -36,11 +39,13 @@ export type LegendLabels = {
 	comparison: string;
 };
 
-/** What the rows are and what their values count, named in a header above them. */
+/** What the rows are and what their values count, named in the chart's headings row. */
 export type LeaderboardColumns = {
 	/** The rows, e.g. "Pages". */
 	label: string;
 	metric: ListMetric;
+	/** Further figures after the value, each in a column of its own, in this order. */
+	figures?: ListMetric[];
 };
 
 export type LeaderboardChartProps = {
@@ -83,6 +88,9 @@ export type LeaderboardChartProps = {
 
 	/** What the chart shows, when that is not the widget title; the chart is named "Chart: <title>". */
 	chartTitle?: string;
+
+	/** Builds the row standing in for the rows hidden for lack of room. */
+	getOverflowEntry?: ComponentProps< typeof BaseLeaderboardChart >[ 'getOverflowEntry' ];
 };
 
 /**
@@ -107,11 +115,13 @@ export function LeaderboardChart( {
 	fitRows = true,
 	columns,
 	chartTitle,
+	getOverflowEntry,
 }: LeaderboardChartProps ) {
 	const chartName = useChartName( chartTitle );
 	const { getElementStyles } = useGlobalChartsContext();
 
 	const metric = columns?.metric;
+	const figureMetrics = columns?.figures;
 	const valueFormatter = useMemo(
 		() => ( value: number ) => (
 			<AbbreviatedValue
@@ -124,6 +134,25 @@ export function LeaderboardChart( {
 		),
 		[ dataFormat, metric ]
 	);
+	const headings = useMemo(
+		() => columns && { label: columns.label, value: getListMetricLabel( columns.metric ) },
+		[ columns ]
+	);
+	const figureColumns = useMemo(
+		() =>
+			figureMetrics?.map( figureMetric => ( {
+				id: figureMetric,
+				label: getListMetricLabel( figureMetric ),
+				format: ( value: number ) => (
+					<span
+						className={ clsx( isListMetricAlarming( figureMetric, value ) && styles.alarmFigure ) }
+					>
+						<AbbreviatedValue value={ value } dataFormat={ dataFormat } />
+					</span>
+				),
+			} ) ),
+		[ dataFormat, figureMetrics ]
+	);
 
 	// A translucent `primaryColor` would not survive `getElementStyles`, which strips
 	// the alpha channel, so pre-blend with white to the opaque equivalent of an 8% fill.
@@ -135,6 +164,56 @@ export function LeaderboardChart( {
 		return lightenHexColor( normalizeColorToHex( primaryColor ), 0.92 );
 	}, [ withOverlayLabel, getElementStyles ] );
 
+	// Only a drill-down row is a button, so its click is a drill-down, whichever widget built it.
+	const trackWidgetEvent = useTrackWidgetEvent();
+	const withDrillDownTracking = useCallback(
+		(
+			entry: LeaderboardChartEntry,
+			properties?: Record< string, unknown >
+		): LeaderboardChartEntry => {
+			const { onClick } = entry;
+			return onClick
+				? {
+						...entry,
+						onClick: ( ...args: Parameters< typeof onClick > ) => {
+							trackWidgetEvent( 'jetpack_premium_analytics_widget_drill_down', properties );
+							onClick( ...args );
+						},
+					}
+				: entry;
+		},
+		[ trackWidgetEvent ]
+	);
+	const trackedData = useMemo(
+		() => data?.map( entry => withDrillDownTracking( entry ) ),
+		[ data, withDrillDownTracking ]
+	);
+	const trackedOverflowEntry = useMemo(
+		() =>
+			getOverflowEntry &&
+			( ( ...args: Parameters< typeof getOverflowEntry > ) => {
+				const entry = getOverflowEntry( ...args );
+				// Told apart from a real row's drill-down, so the folded rows can be counted on their own.
+				return entry && withDrillDownTracking( entry, { overflow: true } );
+			} ),
+		[ getOverflowEntry, withDrillDownTracking ]
+	);
+	// The chart draws the row links, so they are caught on their way up; a middle click opens a tab.
+	const trackLinkClick = useCallback(
+		( event: MouseEvent< HTMLElement > ) => {
+			if ( event.type === 'auxclick' && event.button !== 1 ) {
+				return;
+			}
+			const link = ( event.target as Element ).closest?.( 'a[href]' ) as HTMLAnchorElement | null;
+			if ( link ) {
+				trackWidgetEvent( 'jetpack_premium_analytics_widget_link_click', {
+					destination: linkDestination( link.href ),
+				} );
+			}
+		},
+		[ trackWidgetEvent ]
+	);
+
 	const isEmptyData = ! data || data.length === 0;
 
 	if ( isEmptyData ) {
@@ -145,21 +224,18 @@ export function LeaderboardChart( {
 		<Stack
 			direction="column"
 			justify="space-between"
-			gap={ columns ? 'sm' : 'lg' }
 			className={ clsx( styles.container, columns && styles.hasColumns, className ) }
+			onClickCapture={ trackLinkClick }
+			onAuxClickCapture={ trackLinkClick }
 		>
-			{ columns && (
-				<div className={ styles.columns }>
-					<span className={ styles.columnsLabel }>{ columns.label }</span>
-					<span className={ styles.columnsMetric }>{ getListMetricLabel( columns.metric ) }</span>
-				</div>
-			) }
 			<BaseLeaderboardChart
-				data={ data }
+				data={ trackedData }
 				ariaLabel={ chartName }
 				loading={ loading }
 				withComparison={ withComparison }
 				valueFormatter={ valueFormatter }
+				figureColumns={ figureColumns }
+				headings={ headings }
 				legendLabels={ legendLabels }
 				primaryColor={ barColor }
 				withOverlayLabel={ withOverlayLabel }
@@ -167,6 +243,7 @@ export function LeaderboardChart( {
 				negativeBars={ withOverlayLabel ? 'clamp' : 'diverge' }
 				showLegend={ false }
 				fitRows={ fitRows }
+				getOverflowEntry={ trackedOverflowEntry }
 				style={ style }
 				className={ styles.chart }
 			>

@@ -8,16 +8,17 @@ import { PaidBlockContext } from './components';
 export default createHigherOrderComponent(
 	CoreMediaPlaceholder => props => {
 		const { name } = useBlockEditContext();
+		const paidBlockContext = useContext( PaidBlockContext );
 		const usableBlocksProps = getUsableBlockProps( name );
 
-		if ( ! usableBlocksProps?.mediaPlaceholder || ! isUpgradable( name ) ) {
+		// Without the upgrade banner wrapper there is no banner to show, so keep the core placeholder.
+		if ( ! paidBlockContext || ! usableBlocksProps?.mediaPlaceholder || ! isUpgradable( name ) ) {
 			return <CoreMediaPlaceholder { ...props } />;
 		}
 
 		const { fileType } = usableBlocksProps;
 		const { onError } = props;
-
-		const { onBannerVisibilityChange } = useContext( PaidBlockContext );
+		const { onBannerVisibilityChange } = paidBlockContext;
 
 		const checkUploadingVideoFiles = useCallback(
 			files => onBannerVisibilityChange( files?.length && isFileOfType( files[ 0 ], fileType ) ),

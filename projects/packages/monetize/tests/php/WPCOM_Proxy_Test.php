@@ -41,8 +41,9 @@ class WPCOM_Proxy_Test extends BaseTestCase {
 		$wp_rest_server = new WP_REST_Server();
 		$register       = static function () {
 			WPCOM_Proxy::register_route( 'wpcom/v2', 'memberships/coupons', 'GET', array( 'type' => array( 'sanitize_callback' => 'sanitize_key' ) ) );
-			WPCOM_Proxy::register_route( 'wpcom/v2', 'memberships/coupon/(?P<id>\d+)', 'DELETE' );
+			WPCOM_Proxy::register_route( 'wpcom/v2', 'memberships/coupon/(?P<id>\d+)', 'DELETE', array( 'cancel_subscriptions' => array( 'type' => 'boolean' ) ) );
 			WPCOM_Proxy::register_route( 'rest/v1.1', 'wordads/settings', 'POST', array( 'paypal' => array( 'sanitize_callback' => 'sanitize_email' ) ) );
+			( new Sections\Ads() )->register_routes();
 		};
 		add_action( 'rest_api_init', $register );
 		do_action( 'rest_api_init', $wp_rest_server );
@@ -88,6 +89,7 @@ class WPCOM_Proxy_Test extends BaseTestCase {
 				null,
 			),
 			'v2 with an ID'    => array( 'DELETE', '/jetpack/v4/monetize/wpcom/v2/memberships/coupon/7', array( 'force' => 1 ), null, 'DELETE', '/wpcom/v2/sites/999/memberships/coupon/7', null ),
+			'v2 DELETE body'   => array( 'DELETE', '/jetpack/v4/monetize/wpcom/v2/memberships/coupon/7', array(), '{"cancel_subscriptions":true}', 'DELETE', '/wpcom/v2/sites/999/memberships/coupon/7?cancel_subscriptions=1', null ),
 			'v1.1 with a body' => array( 'POST', '/jetpack/v4/monetize/rest/v1.1/wordads/settings', array(), '{"paypal":"a@example.com<>","tos":"signed"}', 'POST', '/rest/v1.1/sites/999/wordads/settings', '{"paypal":"a@example.com"}' ),
 		);
 	}
@@ -153,6 +155,41 @@ class WPCOM_Proxy_Test extends BaseTestCase {
 		$this->assertCount( 0, $this->sent );
 	}
 
+	/**
+	 * Routes, whether the admin has a WordPress.com token, and whose token each should send.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_token_owners() {
+		return array(
+			'user route'                               => array( '/jetpack/v4/monetize/wpcom/v2/memberships/coupons', true, 'user' ),
+			'Ads account, admin connected'             => array( '/jetpack/v4/monetize/rest/v1.1/wordads/account', true, 'blog' ),
+			'Ads account, admin without WordPress.com' => array( '/jetpack/v4/monetize/rest/v1.1/wordads/account', false, 'blog' ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_token_owners
+	 *
+	 * @param string $route     Local route.
+	 * @param bool   $connected Whether the admin has a WordPress.com token.
+	 * @param string $owner     'user' or 'blog'.
+	 */
+	#[DataProvider( 'provide_token_owners' )]
+	public function test_routes_sign_with_their_token( $route, $connected, $owner ) {
+		$this->arrange_wpcom( array( 'ok' => true ) );
+		if ( ! $connected ) {
+			add_filter( 'jetpack_options', array( $this, 'drop_user_tokens' ), 20, 2 );
+		}
+
+		$response = $this->dispatch( 'GET', $route );
+		remove_filter( 'jetpack_options', array( $this, 'drop_user_tokens' ), 20 );
+
+		$this->assertSame( 200, $response->get_status() );
+		// The token key ends with the WordPress.com user ID, which is 0 for the site's token.
+		$this->assertMatchesRegularExpression( 'blog' === $owner ? '/token="test:\d+:0"/' : '/token="token\d+:\d+:[1-9]\d*"/', $this->sent[0]['auth'] );
+	}
+
 	public function test_routes_relay_the_wpcom_error_status() {
 		$this->arrange_wpcom(
 			array(
@@ -202,6 +239,7 @@ class WPCOM_Proxy_Test extends BaseTestCase {
 					'url'    => remove_query_arg( array( 'token', 'timestamp', 'nonce', 'body-hash', 'signature' ), (string) $url ),
 					'method' => $args['method'],
 					'body'   => $args['body'] ?? null,
+					'auth'   => $args['headers']['Authorization'] ?? '',
 				);
 				return array(
 					'headers'  => array(),

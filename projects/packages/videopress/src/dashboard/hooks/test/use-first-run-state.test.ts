@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react';
+import apiFetch from '@wordpress/api-fetch';
 import {
 	getScopedStorageKey,
 	hasEstablishedLibrary,
@@ -14,6 +15,8 @@ import {
 } from '../use-first-run-state';
 import { useLibrary } from '../use-library';
 import { useOnboardingCounts } from '../use-onboarding-counts';
+
+jest.mock( '@wordpress/api-fetch', () => jest.fn( () => Promise.resolve( {} ) ) );
 
 jest.mock( '../use-library', () => ( {
 	useLibrary: jest.fn(),
@@ -104,12 +107,19 @@ describe( 'first-run storage helpers', () => {
 	// The onboarding modal and the first-run redirect both read this flag, so
 	// moving it out of the modal must not change its behaviour.
 	it( 'reports the onboarding modal as unseen until it is dismissed', () => {
+		( window as unknown as { JPVIDEOPRESS_INITIAL_STATE: unknown } ).JPVIDEOPRESS_INITIAL_STATE = {
+			currentUser: { onboardingSeen: false },
+		};
 		expect( hasSeenOnboarding() ).toBe( false );
 
 		saveDismissal();
 
 		expect( hasSeenOnboarding() ).toBe( true );
-		expect( window.localStorage.getItem( 'jetpack-videopress-onboarding-seen-123-7' ) ).toBe( '1' );
+		expect( apiFetch ).toHaveBeenCalledWith( {
+			path: '/videopress/v1/onboarding',
+			method: 'POST',
+			data: { seen: true },
+		} );
 	} );
 
 	// The two flags answer different questions and must not share a key:
@@ -264,6 +274,24 @@ describe( 'useObserveFirstRunSignals', () => {
 
 		expect( hasEstablishedLibrary() ).toBe( false );
 		expect( hasPublishedVideo() ).toBe( false );
+	} );
+
+	it.each( [
+		[ 'requests the library count until a library is remembered', false, true ],
+		[ 'skips the library count once a library is remembered', true, false ],
+	] )( '%s', ( _label, established, countEnabled ) => {
+		if ( established ) {
+			markEstablishedLibrary();
+		}
+		mockLibraryCount( { totalItems: 3, isLoading: false } );
+
+		renderHook( () => useObserveFirstRunSignals() );
+
+		expect( useLibrary ).toHaveBeenCalledWith( expect.anything(), {
+			poll: false,
+			enabled: countEnabled,
+		} );
+		expect( useOnboardingCounts ).toHaveBeenCalledWith( { includeLocal: false } );
 	} );
 } );
 

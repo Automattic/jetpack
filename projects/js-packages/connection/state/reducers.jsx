@@ -5,6 +5,7 @@ import {
 	SET_SITE_IS_REGISTERING,
 	SET_USER_IS_CONNECTING,
 	DISCONNECT_USER_SUCCESS,
+	DISCONNECT_SITE_SUCCESS,
 	CLEAR_REGISTRATION_ERROR,
 	SET_REGISTRATION_ERROR,
 	CLEAR_USER_CONNECTION_ERROR,
@@ -14,6 +15,8 @@ import {
 	SET_CONNECTION_ERRORS,
 	SET_IS_OFFLINE_MODE,
 	SET_CONNECTION_OWNER,
+	SET_IDENTITY_CRISIS_DISCONNECTED,
+	SET_IDENTITY_CRISIS_RESOLVED,
 } from './actions';
 
 const connectionStatus = ( state = {}, action ) => {
@@ -21,12 +24,21 @@ const connectionStatus = ( state = {}, action ) => {
 		case SET_CONNECTION_STATUS:
 			return { ...state, ...action.connectionStatus };
 		case DISCONNECT_USER_SUCCESS:
-			// A non-owner's unlink leaves the owner's token alone. `isActive` is the deprecated
-			// spelling of `hasConnectedOwner` and the endpoint reports the same value for both.
+			// A non-owner's unlink leaves the owner's token alone. `isActive` is approximate: the
+			// Jetpack plugin filters it to whether the site is registered, which an unlink keeps.
 			return {
 				...state,
 				isUserConnected: false,
 				...( action.wasConnectionOwner ? { hasConnectedOwner: false, isActive: false } : {} ),
+			};
+		case DISCONNECT_SITE_SUCCESS:
+			return {
+				...state,
+				isActive: false,
+				isRegistered: false,
+				isUserConnected: false,
+				hasConnectedOwner: false,
+				registrationFailure: null,
 			};
 	}
 
@@ -95,32 +107,48 @@ const authorizationUrl = ( state, action ) => {
 	switch ( action.type ) {
 		case SET_AUTHORIZATION_URL:
 			return action.authorizationUrl;
+		case DISCONNECT_SITE_SUCCESS:
+			return false;
 		default:
 			return state;
 	}
 };
 
+/**
+ * The viewer's connection data once their token is gone, as the endpoint then reports it: no
+ * WordPress.com identity to show, and no mismatch to report about a user who is no longer connected.
+ *
+ * @param {object}  state   - The current userConnectionData.
+ * @param {boolean} isOwner - Whether the viewer's token was the owner's.
+ * @return {object} The new userConnectionData.
+ */
+const withoutViewerToken = ( state, isOwner ) => ( {
+	...state,
+	currentUser: {
+		...state?.currentUser,
+		isConnected: false,
+		wpcomUser: { avatar: false },
+		possibleAccountErrors: {},
+		...( isOwner ? { isMaster: false } : {} ),
+	},
+	...( isOwner ? { connectionOwner: null } : {} ),
+} );
+
 const userConnectionData = ( state, action ) => {
 	switch ( action.type ) {
 		case DISCONNECT_USER_SUCCESS:
-			// Matches what the endpoint reports once the token is gone: no WordPress.com identity
-			// to show, and no mismatch to report about a user who is no longer connected.
+			return withoutViewerToken( state, action.wasConnectionOwner );
+		case DISCONNECT_SITE_SUCCESS:
+			// Every token goes, but the local user and the blog ID the survey reports stay.
+			return { ...withoutViewerToken( state, true ), isRegistered: false };
+		case SET_CONNECTION_OWNER:
+			// Any admin can transfer, including to themselves, so the viewer is the owner only if they were chosen.
 			return {
 				...state,
 				currentUser: {
 					...state?.currentUser,
-					isConnected: false,
-					wpcomUser: { avatar: false },
-					possibleAccountErrors: {},
-					...( action.wasConnectionOwner ? { isMaster: false } : {} ),
+					isMaster: action.owner.id === state?.currentUser?.id,
 				},
-				...( action.wasConnectionOwner ? { connectionOwner: null } : {} ),
-			};
-		case SET_CONNECTION_OWNER:
-			// Whoever transferred is no longer the owner: handing it to yourself is refused.
-			return {
-				...state,
-				currentUser: { ...state?.currentUser, isMaster: false },
 				connectionOwner: action.owner.displayName,
 			};
 		default:
@@ -133,6 +161,8 @@ const connectionOwner = ( state = null, action ) => {
 		case DISCONNECT_USER_SUCCESS:
 			// The owner's unlink deletes the master_user option, so there is no owner of record.
 			return action.wasConnectionOwner ? null : state;
+		case DISCONNECT_SITE_SUCCESS:
+			return null;
 		case SET_CONNECTION_OWNER:
 			return { id: action.owner.id, displayName: action.owner.displayName };
 		default:
@@ -152,6 +182,9 @@ const hasProtectedOwner = ( state = null, action ) => {
 	switch ( action.type ) {
 		case SET_CONNECTION_OWNER:
 			return null;
+		case DISCONNECT_SITE_SUCCESS:
+			// The disconnect deletes the protected owner anchor.
+			return null === state ? null : false;
 		default:
 			return state;
 	}
@@ -161,10 +194,34 @@ const requiresProtectedOwner = ( state = null ) => state;
 
 const useDefaultProtectedOwnerUi = ( state = null ) => state;
 
+// Server-decided too, so a pass-through for the same reason, except that a disconnect empties the slot.
+const canTakeOwnerSlot = ( state = null, action ) => {
+	switch ( action.type ) {
+		case DISCONNECT_SITE_SUCCESS:
+			return null === state ? null : action.canConnect;
+		default:
+			return state;
+	}
+};
+const canChangeOwner = ( state = null ) => state;
+// `useIdentityCrisisActions()` marks how a fresh connection ended here, so a remounted screen still knows.
+const identityCrisis = ( state = null, action ) => {
+	switch ( action.type ) {
+		case SET_IDENTITY_CRISIS_DISCONNECTED:
+			return state && ! state.isDisconnected ? { ...state, isDisconnected: true } : state;
+		case SET_IDENTITY_CRISIS_RESOLVED:
+			return state && ! state.isResolved ? { ...state, isResolved: true } : state;
+		default:
+			return state;
+	}
+};
+
 const connectionErrors = ( state = {}, action ) => {
 	switch ( action.type ) {
 		case SET_CONNECTION_ERRORS:
 			return action.connectionErrors;
+		case DISCONNECT_SITE_SUCCESS:
+			return {};
 	}
 
 	return state;
@@ -193,6 +250,9 @@ const reducers = combineReducers( {
 	hasProtectedOwner,
 	requiresProtectedOwner,
 	useDefaultProtectedOwnerUi,
+	canTakeOwnerSlot,
+	canChangeOwner,
+	identityCrisis,
 	connectionErrors,
 	isOfflineMode,
 } );

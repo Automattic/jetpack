@@ -8,7 +8,9 @@
 
 import {
 	getSubpage,
+	isBoostPage,
 	LOCATION_CHANGE_EVENT,
+	LOCATION_EVENTS,
 	splitHash,
 } from '../../../../../../_inc/runtime-contract';
 import type { Subpage, Tab } from '../../../../../../_inc/runtime-contract';
@@ -125,14 +127,14 @@ export function notifyLocationChange(): void {
 }
 
 /**
- * Navigate to a URL without a reload.
+ * Navigate to a URL without a reload. Does nothing while the current URL is another admin page's.
  *
  * @param url             - Destination.
  * @param options         - Navigation options.
  * @param options.replace - Replace the current entry instead of pushing one.
  */
 export function navigateTo( url: string, options: { replace?: boolean } = {} ): void {
-	if ( url === window.location.href ) {
+	if ( url === window.location.href || ! isBoostPage() ) {
 		return;
 	}
 
@@ -143,4 +145,76 @@ export function navigateTo( url: string, options: { replace?: boolean } = {} ): 
 	}
 
 	notifyLocationChange();
+}
+
+/** The admin shell dispatches this once a dashboard is on screen at its own URL. */
+const PAGE_SHOWN_EVENT = 'jetpack-admin-shell:page-shown';
+
+/**
+ * Run now on Boost's page, or once the admin shell shows Boost's page again if another dashboard is showing.
+ *
+ * Waits on `page-shown` too: a popstate listener added while another dashboard mounts only hears that dashboard's.
+ *
+ * @param run        - Runs once, on Boost's page.
+ * @param stillWants - Whether a run that waited still applies to the route Boost came back on.
+ * @return Cancels a run that is still waiting.
+ */
+export function onBoostPage( run: () => void, stillWants: () => boolean = () => true ): () => void {
+	if ( isBoostPage() ) {
+		run();
+		return () => {};
+	}
+	// A signal, as removeEventListener() in the shell misses page-shown for a listener it gates for popstate.
+	const controller = new AbortController();
+	const stop = () => controller.abort();
+	const retry = () => {
+		if ( isBoostPage() ) {
+			stop();
+			if ( stillWants() ) {
+				run();
+			}
+		}
+	};
+
+	[ ...LOCATION_EVENTS, PAGE_SHOWN_EVENT ].forEach( event =>
+		window.addEventListener( event, retry, { signal: controller.signal } )
+	);
+	return stop;
+}
+
+/**
+ * Navigate now, or once the admin shell shows Boost's page again if another dashboard is showing.
+ *
+ * @param url                - Builds the destination; called on Boost's page, as the URL helpers read the current one.
+ * @param options            - Navigation options.
+ * @param options.replace    - Replace the current entry instead of pushing one.
+ * @param options.stillWants - Whether a navigation that waited still applies to the route Boost came back on.
+ * @return Cancels a navigation that is still waiting.
+ */
+export function navigateOnBoostPage(
+	url: () => string,
+	options: { replace?: boolean; stillWants?: () => boolean } = {}
+): () => void {
+	if ( isBoostPage() ) {
+		navigateTo( url(), options );
+		return () => {};
+	}
+	// Replace: pushing from Back's popstate would drop the Forward entries.
+	return onBoostPage( () => navigateTo( url(), { replace: true } ), options.stillWants );
+}
+
+/**
+ * Boost's admin page URL: the current one, or Boost's page at the current path while another dashboard shows.
+ *
+ * @return The URL.
+ */
+export function boostPageUrl(): string {
+	if ( isBoostPage() ) {
+		return window.location.href;
+	}
+	const url = new URL( window.location.href );
+	url.search = '?page=jetpack-boost';
+	url.hash = '';
+
+	return url.toString();
 }

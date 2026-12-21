@@ -6,6 +6,8 @@ export type ScanThreat = Omit< Threat, 'extension' | 'severity' > & {
 	/** Null when the free vulnerability check reports no severity. */
 	severity?: number | null;
 	source?: string | null;
+	/** The id a fixed threat had while it was active; null when Scan didn't keep it. */
+	originalId?: number | null;
 	context?: { line: number; code: string }[];
 	vulnerabilities?: { id?: string; title?: string; source?: string }[];
 	/** The table and row a database threat was found in. */
@@ -49,8 +51,12 @@ export type ScanState = {
 	lastScanFailed?: boolean;
 	/** How far a running scan has got, as a percentage, when Scan reports it. */
 	progress?: number | null;
+	/** Plugins and themes the last check covered at their installed version. */
 	pluginsChecked?: number;
 	themesChecked?: number;
+	/** Every plugin and theme installed now, which a scan about to run will check. */
+	pluginsInstalled?: number;
+	themesInstalled?: number;
 	threats?: ScanThreat[];
 	/** Threats the site ignored, once fetched from Scan history. */
 	ignored?: ScanThreat[];

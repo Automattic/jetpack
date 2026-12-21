@@ -5,6 +5,50 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.43.1 - 2026-12-18
+### Changed
+- Update dependencies. [#56353]
+
+## 0.43.0 - 2026-12-16
+### Changed
+- Admin bar: Draw the 7-day chart as bars or a line, following the chart type picked on the Stats traffic chart. [#56068]
+- Admin bar: Show a 7-day views chart, with views and visitors on hover, instead of the 48-hour chart. [#56017]
+- Update package dependencies. [#55217]
+
+### Fixed
+- Leave pages the user cannot open out of the pages a video was played on. [#55985]
+- Leave posts the user cannot open out of Stats lists, such as top posts and top authors. [#55924]
+
+## 0.42.0 - 2026-12-10
+### Added
+- Admin bar: Add the 7-day chart's length and Traffic link to the admin bar data, so the WordPress.com toolbar can show the same chart. [#55978]
+- Admin bar: Let a host such as WordPress.com show the 7-day chart with the views and visitors it supplies. [#55979]
+
+## 0.41.2 - 2026-12-07
+### Changed
+- Update package dependencies. [#55595] [#55619]
+
+### Fixed
+- Only forward a request for one post's email stats when the user can open that post on the site. [#55846]
+- Only forward a request for one post's or video's stats when the user can open that post on the site. [#55668]
+- Only return a post's details to a user who can open that post on the site. [#55631]
+
+## 0.41.1 - 2026-11-30
+### Changed
+- Update dependencies. [#55587]
+
+## 0.41.0 - 2026-11-23
+### Changed
+- Admin bar: Let the browser reuse the views chart image for five minutes instead of fetching it on every page view. [#55208]
+- Load the Stats page faster by including the WordPress.com site details in the page instead of fetching them first. [#55211]
+
+### Removed
+- Settings: Stop offering the WordPress.com Reader post views setting on the Stats settings route. [#54987]
+
+## 0.40.1 - 2026-11-16
+### Changed
+- Update package dependencies. [#54703]
+
 ## 0.40.0 - 2026-11-09
 ### Added
 - Admin bar: Add a 7-day views chart with views and visitors on hover, off by default behind a feature flag. [#54234]

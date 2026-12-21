@@ -10,7 +10,7 @@
  * (Premium Analytics, the standalone WooCommerce Analytics plugin); treat them as a public contract.
  *
  * This module is NOT registered by default. Consumers own its registration,
- * WooCommerce runtime guard, full-sync policy, and any additional Sync data
+ * WooCommerce runtime guard ({@see self::is_woocommerce_supported()}), full-sync policy, and any additional Sync data
  * configuration. The module provides the minimum option and post meta requirements.
  *
  * WooCommerce is a runtime (not composer) dependency. The WC classes
@@ -24,7 +24,6 @@ namespace Automattic\Jetpack\Sync\Modules;
 
 use Automattic\WooCommerce\Admin\API\Reports\Coupons\DataStore as CouponsDataStore;
 use Automattic\WooCommerce\Admin\API\Reports\Orders\Stats\DataStore as OrderStatsDataStore;
-use Automattic\WooCommerce\Internal\Fulfillments\FulfillmentUtils;
 use Automattic\WooCommerce\Utilities\FeaturesUtil;
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use DateTimeZone;
@@ -44,6 +43,51 @@ if ( ! defined( 'ABSPATH' ) ) {
  * WooCommerce Analytics Module class.
  */
 class WooCommerce_Analytics extends Module {
+
+	/**
+	 * Oldest supported WooCommerce: older versions do not store paid and completed dates.
+	 *
+	 * @var string
+	 */
+	private const MIN_WOOCOMMERCE_VERSION = '7.5';
+
+	/**
+	 * Order stats columns sent to WordPress.com. Others, such as ones a plugin adds to core's row, stay on the site.
+	 *
+	 * @var string[]
+	 */
+	private const SYNCED_ORDER_STATS_COLUMNS = array(
+		'order_id',
+		'parent_id',
+		'date_created',
+		'date_created_gmt',
+		'date_paid',
+		'date_completed',
+		'num_items_sold',
+		'total_sales',
+		'tax_total',
+		'total_fees',
+		'total_fees_tax',
+		'shipping_total',
+		'shipping_tax',
+		'discount_total',
+		'discount_tax',
+		'net_total',
+		'returning_customer',
+		'status',
+		'customer_id',
+		'payment_method',
+		'fulfillment_status',
+	);
+
+	/**
+	 * Whether the active WooCommerce is one consumers may register this module on.
+	 *
+	 * @return bool
+	 */
+	public static function is_woocommerce_supported(): bool {
+		return defined( 'WC_VERSION' ) && version_compare( WC_VERSION, self::MIN_WOOCOMMERCE_VERSION, '>=' );
+	}
 
 	/**
 	 * Options required by WooCommerce Analytics Sync.
@@ -145,7 +189,7 @@ class WooCommerce_Analytics extends Module {
 
 		// In WooCommerce 10.3+ the new action is available.
 		if ( defined( 'WC_VERSION' ) && version_compare( WC_VERSION, '10.3', '>=' ) ) {
-			add_action( 'woocommerce_order_scheduler_after_import_order', array( $this, 'sync_analytics_reports_data' ) );
+			add_action( 'woocommerce_order_scheduler_after_import_order', array( $this, 'sync_imported_analytics_reports_data' ) );
 		} else {
 			add_action( 'woocommerce_analytics_update_order_stats', array( $this, 'sync_analytics_reports_data' ) );
 		}
@@ -244,14 +288,15 @@ class WooCommerce_Analytics extends Module {
 		foreach ( $orders as $order ) {
 			$order_id          = $order->get_id();
 			$found_order_ids[] = $order_id;
+			// Check first: the fix it triggers rewrites a refund's stored status, which the payload reads.
+			if ( isset( $order_stats_data[ $order_id ] ) ) {
+				$this->do_order_status_discrepancy_check( $order, $order_stats_data[ $order_id ] );
+			}
 			if ( 'order' === $object_type ) {
 				// Sync everything if the object type is order.
 				$orders_data[ $order_id ] = $this->build_woocommerce_analytics_reports_data( $order );
 			} else {
 				$orders_data[ $order_id ] = $this->build_woocommerce_analytics_reports_lookup_data( $order, $object_type );
-			}
-			if ( isset( $order_stats_data[ $order_id ] ) ) {
-				$this->do_order_status_discrepancy_check( $order, $order_stats_data[ $order_id ] );
 			}
 		}
 
@@ -488,6 +533,39 @@ class WooCommerce_Analytics extends Module {
 	}
 
 	/**
+	 * Sync a record WooCommerce has just imported, plus an imported order's refunds.
+	 *
+	 * Importing an order rewrites its refunds' stats rows, but fires the action only once, for the order.
+	 *
+	 * @param int $order_id The imported order or refund ID.
+	 * @return void
+	 */
+	public function sync_imported_analytics_reports_data( $order_id ) {
+		$this->sync_analytics_reports_data( $order_id );
+
+		$order = wc_get_order( $order_id );
+		if ( ! $order instanceof WC_Order ) {
+			return;
+		}
+
+		$refund_ids = array_map(
+			static function ( $refund ) {
+				return $refund->get_id();
+			},
+			$order->get_refunds()
+		);
+		if ( ! $refund_ids ) {
+			return;
+		}
+
+		// A refund the import excluded or deleted has no row, and resending it would add one core does not have.
+		$stored_ids = array_map( 'intval', wp_list_pluck( (array) $this->get_order_stats_items( $refund_ids ), 'order_id' ) );
+		foreach ( array_intersect( $refund_ids, $stored_ids ) as $refund_id ) {
+			$this->sync_analytics_reports_data( $refund_id );
+		}
+	}
+
+	/**
 	 * Handle syncing of analytics deletion data.
 	 *
 	 * @param int $order_id The order ID.
@@ -679,15 +757,25 @@ class WooCommerce_Analytics extends Module {
 			return $order_stats_data_from_db;
 		}
 
+		$core_row = self::get_core_order_stats_row( $order );
+		if ( $core_row ) {
+			return $this->build_order_stats_data_from_core_row( $order, $core_row );
+		}
+		if ( false === $core_row ) {
+			// Core builds no row now, but one stored earlier (e.g. a test order imported before core
+			// excluded them) is still in the local table the checksum compares against.
+			$stored = $this->get_order_stats_data_from_db( $order->get_id() );
+			return $stored ? self::add_hosted_only_columns( $order, $stored ) : $stored;
+		}
+
 		$order_stats_item         = null;
 		$order_fulfillment_status = null;
 		// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Guarded by is_callable(); absent from the older WooCommerce stubs used by the "old Woo" Phan job.
 		if ( is_callable( array( OrderStatsDataStore::class, 'has_fulfillment_status_column' ) ) && OrderStatsDataStore::has_fulfillment_status_column() ) {
 			$order_stats_item         = $this->get_order_stats_item( $order->get_id() );
 			$order_fulfillment_status = $order_stats_item['fulfillment_status'] ?? null;
-		} elseif ( is_callable( array( FulfillmentUtils::class, 'get_order_fulfillment_status' ) ) && $order instanceof WC_Order ) {
-			$fulfillment_status       = FulfillmentUtils::get_order_fulfillment_status( $order );
-			$order_fulfillment_status = 'no_fulfillments' !== $fulfillment_status ? $fulfillment_status : null;
+		} elseif ( $order instanceof WC_Order ) {
+			$order_fulfillment_status = self::get_order_fulfillment_status( $order );
 		}
 
 		$order_stats_data = array(
@@ -700,7 +788,7 @@ class WooCommerce_Analytics extends Module {
 			'num_items_sold'     => self::get_num_items_sold( $order ),
 			'total_sales'        => $order->get_total(),
 			'tax_total'          => $order->get_total_tax(),
-			'total_fees'         => $order->get_total_fees(),
+			'total_fees'         => self::get_total_fees( $order ),
 			'total_fees_tax'     => self::get_total_fees_tax( $order ),
 			'shipping_total'     => $order->get_shipping_total(),
 			'shipping_tax'       => $order->get_shipping_tax(),
@@ -749,8 +837,8 @@ class WooCommerce_Analytics extends Module {
 			// Follow core's stored row when there is one: rows an older WooCommerce wrote keep their dates, and the checksum compares both.
 			$order_stats_item ??= $this->get_order_stats_item( $order->get_id() );
 			if ( $order_stats_item ) {
-				$has_date_completed = null !== $order_stats_item['date_completed'];
-				$has_date_paid      = null !== $order_stats_item['date_paid'];
+				$has_date_completed = isset( $order_stats_item['date_completed'] );
+				$has_date_paid      = isset( $order_stats_item['date_paid'] );
 			} else {
 				$dates_follow_parent = $parent_order instanceof WC_Order && self::refund_dates_follow_parent();
 				$has_date_completed  = ! $dates_follow_parent || $parent_order->get_date_completed();
@@ -761,6 +849,113 @@ class WooCommerce_Analytics extends Module {
 		}
 
 		return $order_stats_data;
+	}
+
+	/**
+	 * Get the wc_order_stats row WooCommerce would store for the order.
+	 *
+	 * @param WC_Abstract_Order $order Order or refund.
+	 * @return array|false|null The row, false when WooCommerce builds none for it, or null when WooCommerce cannot build it.
+	 */
+	private static function get_core_order_stats_row( $order ) {
+		$callback = array( OrderStatsDataStore::class, 'get_order_stats_row_data' );
+		if ( ! is_callable( $callback ) ) {
+			return null;
+		}
+
+		// @phan-suppress-next-line PhanUndeclaredStaticMethodInCallable -- Guarded by is_callable(); added in WooCommerce 11.5, so absent from the WooCommerce stubs.
+		$row = call_user_func( $callback, $order );
+		return is_array( $row ) ? $row : false;
+	}
+
+	/**
+	 * Build the sync payload from core's row, adding the columns only the hosted table has.
+	 *
+	 * @param WC_Abstract_Order $order Order or refund.
+	 * @param array             $row   Row from get_order_stats_row_data().
+	 * @return array
+	 */
+	private function build_order_stats_data_from_core_row( $order, array $row ) {
+		$data = array_merge(
+			self::only_synced_order_stats_columns( $row ),
+			array(
+				'date_created'   => self::row_date_to_object( $row['date_created'], $order->get_date_created() ),
+				'date_paid'      => self::row_date_to_object( $row['date_paid'], $order instanceof WC_Order ? $order->get_date_paid() : $order->get_date_created() ),
+				'date_completed' => self::row_date_to_object( $row['date_completed'], $order instanceof WC_Order ? $order->get_date_completed() : $order->get_date_created() ),
+			)
+		);
+		$data = self::add_hosted_only_columns( $order, $data );
+
+		// Follow the stored refund row: the Analytics plugin rewrites its status, and rows from older WooCommerce keep dates the parent lacks.
+		if ( 'shop_order_refund' === $order->get_type() ) {
+			$stored = $this->get_order_stats_item( $order->get_id() );
+			if ( $stored ) {
+				$data['status']         = $stored['status'];
+				$data['date_paid']      = null !== $stored['date_paid'] ? $data['date_created'] : null;
+				$data['date_completed'] = null !== $stored['date_completed'] ? $data['date_created'] : null;
+			}
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Keep only the order stats columns sent to WordPress.com.
+	 *
+	 * @param array $row Order stats row.
+	 * @return array
+	 */
+	private static function only_synced_order_stats_columns( array $row ) {
+		return array_intersect_key( $row, array_flip( self::SYNCED_ORDER_STATS_COLUMNS ) );
+	}
+
+	/**
+	 * Add the columns only the hosted table has to a row from core or from the local table.
+	 *
+	 * @param WC_Abstract_Order $order Order or refund.
+	 * @param array             $row   Order stats row.
+	 * @return array
+	 */
+	private static function add_hosted_only_columns( $order, array $row ) {
+		$row = array_merge(
+			$row,
+			array(
+				'total_fees'     => self::get_total_fees( $order ),
+				'total_fees_tax' => self::get_total_fees_tax( $order ),
+				'shipping_tax'   => $order->get_shipping_tax(),
+				'discount_total' => $order->get_discount_total(),
+				'discount_tax'   => $order->get_discount_tax(),
+			)
+		);
+
+		// Core omits it unless the column exists, fulfillments are on and the order is not a refund.
+		if ( ! array_key_exists( 'fulfillment_status', $row ) ) {
+			$row['fulfillment_status'] = $order instanceof WC_Order ? self::get_order_fulfillment_status( $order ) : null;
+		}
+
+		return $row;
+	}
+
+	/**
+	 * Convert a site-local date from core's row to an object for encoding.
+	 *
+	 * Uses the order's own date when the row holds it unchanged, because a local time inside the hour a DST
+	 * change repeats does not say which instant it was.
+	 *
+	 * @param string|null      $date       Date as 'Y-m-d H:i:s' in the site's timezone.
+	 * @param WC_DateTime|null $order_date The order's date the row was built from.
+	 * @return object|null
+	 */
+	private static function row_date_to_object( $date, $order_date ) {
+		if ( ! $date ) {
+			return null;
+		}
+
+		if ( $order_date instanceof WC_DateTime && $order_date->date( 'Y-m-d H:i:s' ) === $date ) {
+			return self::datetime_to_object( clone $order_date );
+		}
+
+		return self::datetime_to_object( $date );
 	}
 
 	/**
@@ -798,6 +993,32 @@ class WooCommerce_Analytics extends Module {
 		$order_total  = wc_format_decimal( (float) $parent_order->get_total() );
 
 		return $refund_total === $order_total;
+	}
+
+	/**
+	 * Get the fulfillment status WooCommerce would store for the order, or null for none.
+	 *
+	 * @param WC_Order $order The order.
+	 * @return string|null
+	 */
+	private static function get_order_fulfillment_status( $order ) {
+		if ( ! FeaturesUtil::feature_is_enabled( 'fulfillments' ) ) {
+			return null;
+		}
+
+		// FulfillmentUtils moved namespace in WooCommerce 10.7.
+		$classes = array(
+			'Automattic\WooCommerce\Admin\Features\Fulfillments\FulfillmentUtils',
+			'Automattic\WooCommerce\Internal\Fulfillments\FulfillmentUtils',
+		);
+		foreach ( $classes as $class ) {
+			if ( is_callable( array( $class, 'get_order_fulfillment_status' ) ) ) {
+				$status = call_user_func( array( $class, 'get_order_fulfillment_status' ), $order );
+				return 'no_fulfillments' !== $status ? $status : null;
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -847,9 +1068,30 @@ class WooCommerce_Analytics extends Module {
 	}
 
 	/**
+	 * Get the total fees from an order.
+	 *
+	 * @param WC_Abstract_Order $order Order or refund.
+	 * @return float
+	 */
+	protected static function get_total_fees( $order ) {
+		// Added in WooCommerce 4.0; the fallback mirrors WC_Abstract_Order::get_total_fees().
+		if ( method_exists( $order, 'get_total_fees' ) ) {
+			return $order->get_total_fees();
+		}
+
+		return array_reduce(
+			$order->get_fees(),
+			function ( $carry, $item ) {
+				return $carry + (float) $item->get_total();
+			},
+			0.0
+		);
+	}
+
+	/**
 	 * Get the total fees tax from an order.
 	 *
-	 * @param WC_Order $order WC_Order object.
+	 * @param WC_Abstract_Order $order Order or refund.
 	 * @return float
 	 */
 	protected static function get_total_fees_tax( $order ) {
@@ -1325,11 +1567,12 @@ class WooCommerce_Analytics extends Module {
 		if ( ! $order_stats_data ) {
 			return false;
 		}
+		$order_stats_data = self::only_synced_order_stats_columns( $order_stats_data );
 
 		// Convert date strings to datetime objects.
 		$order_stats_data['date_created']   = self::datetime_to_object( $order_stats_data['date_created'] );
-		$order_stats_data['date_completed'] = self::datetime_to_object( $order_stats_data['date_completed'] );
-		$order_stats_data['date_paid']      = self::datetime_to_object( $order_stats_data['date_paid'] );
+		$order_stats_data['date_completed'] = self::datetime_to_object( $order_stats_data['date_completed'] ?? null );
+		$order_stats_data['date_paid']      = self::datetime_to_object( $order_stats_data['date_paid'] ?? null );
 
 		return $order_stats_data;
 	}
@@ -1389,6 +1632,8 @@ class WooCommerce_Analytics extends Module {
 
 		if ( $wc_datetime instanceof \WC_DateTime ) {
 			$wc_datetime->setTimezone( self::get_site_datetimezone() );
+			// The receiver expects a fixed offset (timezone_type 1), and a zone name plus local time is ambiguous in a repeated DST hour.
+			$wc_datetime->setTimezone( new DateTimeZone( self::format_utc_offset( $wc_datetime->getOffset() ) ) );
 			$date_properties = (array) $wc_datetime;
 
 			// Remove protected properties, whose NUL-prefixed names cannot be processed by the receiver.
@@ -1417,11 +1662,11 @@ class WooCommerce_Analytics extends Module {
 	}
 
 	/**
-	 * Get the site timezone as a fixed offset.
+	 * Get the site timezone: the named zone when one is set, so each date gets its own DST offset.
 	 *
 	 * @return DateTimeZone The site timezone.
 	 */
 	protected static function get_site_datetimezone() {
-		return new DateTimeZone( self::format_utc_offset( wc_timezone_offset() ) );
+		return wp_timezone();
 	}
 }

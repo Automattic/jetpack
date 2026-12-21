@@ -949,6 +949,11 @@ function sharing_process_requests() {
 
 	// Only process if: single post and share=X defined
 	if ( $post instanceof WP_Post && ( is_page() || is_single() ) && isset( $_GET['share'] ) && is_string( $_GET['share'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		// Like sharing_display(), offer nothing to share until the visitor unlocks the post.
+		if ( post_password_required( $post ) ) {
+			return;
+		}
+
 		$sharer = new Sharing_Service();
 
 		$service = $sharer->get_service( sanitize_text_field( wp_unslash( $_GET['share'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -1178,7 +1183,7 @@ function sharing_display( $text = '', $echo = false ) {
 				} else {
 					$expand = __( 'Share', 'jetpack' );
 				}
-				$parts[] = '<li><a href="#" class="sharing-anchor sd-button share-more"><span>' . $expand . '</span></a></li>';
+				$parts[] = '<li><a href="#" class="sharing-anchor sd-button share-more" role="button" aria-expanded="false"><span>' . $expand . '</span></a></li>';
 			}
 
 			if ( 'rtl' === $dir ) {

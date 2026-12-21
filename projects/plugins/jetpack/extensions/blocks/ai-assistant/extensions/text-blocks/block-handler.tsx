@@ -2,12 +2,12 @@
  * External dependencies
  */
 import { renderMarkdownFromHTML, renderHTMLFromMarkdown } from '@automattic/jetpack-ai-client';
+import { store as blockEditorStore } from '@wordpress/block-editor';
 import { rawHandler, getBlockContent } from '@wordpress/blocks';
 import { select, dispatch } from '@wordpress/data';
 /**
  * Types
  */
-import type { BlockEditorDispatch, BlockEditorSelect } from './types';
 import type { BlockBehavior } from '../types';
 import type { Block, RenderHTMLRules } from '@automattic/jetpack-ai-client';
 import type { Block as WPBlock } from '@wordpress/blocks';
@@ -38,7 +38,7 @@ export class BlockHandler {
 	}
 
 	public getBlock(): Block {
-		const { getBlock } = select( 'core/block-editor' ) as BlockEditorSelect;
+		const { getBlock } = select( blockEditorStore );
 
 		return getBlock( this.clientId );
 	}
@@ -78,7 +78,7 @@ export class BlockHandler {
 		}
 
 		const { updateBlockAttributes, replaceInnerBlocks, __unstableMarkNextChangeAsNotPersistent } =
-			dispatch( 'core/block-editor' ) as BlockEditorDispatch;
+			dispatch( blockEditorStore );
 
 		// Do not mark the very first change as not persistent.
 		if ( this.firstUpdate ) {

@@ -34,6 +34,7 @@ function slideshare_shortcode( $atts ) {
 
 	$params = shortcode_new_to_old_params( $atts );
 	parse_str( $params, $arguments );
+	$arguments = array_filter( $arguments, 'is_scalar' );
 
 	if ( empty( $arguments ) ) {
 		return '<!-- SlideShare error: no arguments -->';

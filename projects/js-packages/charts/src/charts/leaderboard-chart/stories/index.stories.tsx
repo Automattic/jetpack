@@ -180,12 +180,67 @@ export const WithoutComparison: Story = {
 	},
 };
 
+const blockedBySource: Record< string, [ number, number ] > = {
+	direct: [ 62, 21 ],
+	social: [ 26700, 2444 ],
+	search: [ 0, 0 ],
+	email: [ 5, 1 ],
+};
+
+export const WithFigureColumns: Story = {
+	args: {
+		...Default.args,
+		data: sampleData.map( entry => {
+			const [ value, previousValue ] = blockedBySource[ entry.id ] ?? [];
+			return value === undefined
+				? entry
+				: { ...entry, figures: { blocked: { value, previousValue } } };
+		} ),
+		figureColumns: [ { id: 'blocked', label: 'Blocked' } ],
+		headings: { label: 'Sources', value: 'Visitors' },
+	},
+	parameters: {
+		docs: {
+			description: {
+				story:
+					'A `figureColumns` entry draws the figure each row carries under its `id` in a column after the value, and its change after that when comparing. "Referral" carries none, so its cells stay blank. `headings` names the columns in the first row of the grid, where the `Blocked` heading comes from the column\'s `label`.',
+			},
+		},
+	},
+};
+
 export const WithOverlayLabel: Story = {
 	args: {
 		data: sampleData,
 		withOverlayLabel: true,
 	},
 	render: args => <LeaderboardChartWithOverlayLabel { ...args } />,
+};
+
+const sectionData: LeaderboardEntry[] = [
+	{ id: 'ai', label: 'AI', currentValue: 1252, previousValue: 1300, heading: true },
+	{ id: 'ai-search', label: 'AI search', currentValue: 1100, previousValue: 1068 },
+	{ id: 'ai-agents', label: 'AI assistants & agents', currentValue: 151, previousValue: 148 },
+	{ id: 'other', label: 'Other', currentValue: 34700, previousValue: 31300, heading: true },
+	{ id: 'identified', label: 'Identified bots', currentValue: 22700, previousValue: 18760 },
+	{ id: 'search-engines', label: 'Search engines', currentValue: 9400, previousValue: 9400 },
+];
+
+export const WithSections: Story = {
+	args: {
+		data: sectionData,
+		withComparison: true,
+		withOverlayLabel: true,
+	},
+	render: args => <LeaderboardChartWithOverlayLabel { ...args } />,
+	parameters: {
+		docs: {
+			description: {
+				story:
+					'An entry with `heading: true` starts a section. It draws its label, value and change without a bar, and the bars after it scale against the largest row of their own section.',
+			},
+		},
+	},
 };
 
 const zeroChangeData: LeaderboardEntry[] = sampleData.map( ( entry, index ) =>
@@ -911,6 +966,53 @@ export const WithCompositionLegend: Story = {
 		},
 	},
 };
+const aiCompanies: LeaderboardEntry[] = [
+	[ 'OpenAI', 1600 ],
+	[ 'Anthropic', 869 ],
+	[ 'Meta', 723 ],
+	[ 'ByteDance', 356 ],
+	[ 'Amazon', 335 ],
+	[ 'Perplexity', 218 ],
+	[ 'Google', 163 ],
+	[ 'Apple', 119 ],
+].map( ( [ label, currentValue ]: [ string, number ] ) => ( {
+	id: label.toLowerCase(),
+	label,
+	currentValue,
+} ) );
+
+const getOtherCompanies = ( hidden: LeaderboardEntry[] ): LeaderboardEntry => ( {
+	id: 'other',
+	label: `Other companies (${ hidden.length })`,
+	currentValue: hidden.reduce( ( sum, entry ) => sum + entry.currentValue, 0 ),
+} );
+
+export const FitRowsWithOverflowRow: Story = {
+	render: args => (
+		<LeaderboardChartUnresponsive { ...args } fitRows getOverflowEntry={ getOtherCompanies } />
+	),
+	args: {
+		data: [
+			...aiCompanies,
+			{ id: 'unattributed', label: 'Unattributed', currentValue: 130, pinned: 'end' },
+		],
+		withComparison: false,
+		loading: false,
+		containerWidth: '360px',
+		containerHeight: '220px',
+		withPadding: false,
+		resize: 'vertical',
+	},
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"With `getOverflowEntry`, the rows `fitRows` hides are handed to the caller, and the row it returns stands in for them. A row marked `pinned: 'end'` is kept after it. Drag the resize handle: rows move in and out of the overflow row as the height changes.",
+			},
+		},
+	},
+};
+
 export const FitRows: Story = {
 	render: args => <LeaderboardChartUnresponsive { ...args } fitRows />,
 	args: {

@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Search package general information
  */
 class Package {
-	const VERSION = '8.4.2';
+	const VERSION = '8.6.0';
 	const SLUG    = 'search';
 
 	/**

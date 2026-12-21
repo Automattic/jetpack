@@ -1224,15 +1224,35 @@ class Scan implements Dashboard_Section {
 			&& ! ( $has_plan && 'idle' === $status->status );
 
 		return array(
-			'error'          => false,
-			'checksEnabled'  => true,
-			'scanning'       => $is_initializing || in_array( $status->status, self::SCANNING_STATUSES, true ),
-			'lastChecked'    => $status->last_checked,
-			'lastScanFailed' => ! empty( $status->last_scan_failed ),
-			'progress'       => isset( $status->current_progress ) ? (int) $status->current_progress : null,
-			'pluginsChecked' => count( get_plugins() ),
-			'themesChecked'  => count( wp_get_themes() ),
-			'threats'        => Dashboard_Threats::format_all( Dashboard_Threats::without_resolved( $status->threats, Dashboard_Threats::get_scanned_at( $status ) ) ),
+			'error'            => false,
+			'checksEnabled'    => true,
+			'scanning'         => $is_initializing || in_array( $status->status, self::SCANNING_STATUSES, true ),
+			'lastChecked'      => $status->last_checked,
+			'lastScanFailed'   => ! empty( $status->last_scan_failed ),
+			'progress'         => isset( $status->current_progress ) ? (int) $status->current_progress : null,
+			'pluginsChecked'   => self::count_checked( $status->plugins ), // @phan-suppress-current-line PhanDeprecatedProperty -- The report's only record of what it checked.
+			'themesChecked'    => self::count_checked( $status->themes ), // @phan-suppress-current-line PhanDeprecatedProperty -- The report's only record of what it checked.
+			// What a scan about to run will check, which the last one may not have covered.
+			'pluginsInstalled' => count( (array) $status->plugins ), // @phan-suppress-current-line PhanDeprecatedProperty -- Every installed plugin, checked or not.
+			'themesInstalled'  => count( (array) $status->themes ), // @phan-suppress-current-line PhanDeprecatedProperty -- Every installed theme, checked or not.
+			'threats'          => Dashboard_Threats::format_all( Dashboard_Threats::without_resolved( $status->threats, Dashboard_Threats::get_scanned_at( $status ) ) ),
+		);
+	}
+
+	/**
+	 * How many of a report's plugins or themes its last check covered at their installed version.
+	 *
+	 * @param array $extensions Extension_Model objects from the report.
+	 * @return int
+	 */
+	private static function count_checked( $extensions ) {
+		return count(
+			array_filter(
+				(array) $extensions,
+				function ( $extension ) {
+					return ! empty( $extension->checked );
+				}
+			)
 		);
 	}
 }

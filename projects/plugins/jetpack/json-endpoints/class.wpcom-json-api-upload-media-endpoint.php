@@ -105,6 +105,12 @@ class WPCOM_JSON_API_Upload_Media_Endpoint extends WPCOM_JSON_API_Endpoint {
 				$id = $this->handle_media_sideload( $url );
 				if ( ! empty( $id ) && is_int( $id ) ) {
 					$media_ids[] = $id;
+				} elseif ( is_wp_error( $id ) ) {
+					$errors[] = array(
+						'file'    => $url,
+						'error'   => $id->get_error_code(),
+						'message' => $id->get_error_message(),
+					);
 				}
 			}
 		}

@@ -105,6 +105,20 @@ class Block_Scanner_Test extends TestCase {
 					'block_type' => 'core/image',
 				),
 			),
+			'after bad JSON comment'           => array(
+				'<!-- wp:a {x <!-- wp:b /--><!-- wp:c /-->',
+				array(
+					'type'       => Block_Scanner::VOID,
+					'block_type' => 'core/c',
+				),
+			),
+			'dashes in attributes'             => array(
+				'<!-- wp:a {"k":"x--y"} -->',
+				array(
+					'type'       => Block_Scanner::OPENER,
+					'block_type' => 'core/a',
+				),
+			),
 		);
 	}
 
@@ -135,6 +149,9 @@ class Block_Scanner_Test extends TestCase {
 			'incomplete input'                  => array( '<!-- wp:paragraph', Block_Scanner::INCOMPLETE_INPUT ),
 			'incomplete input with partial wp'  => array( '<!-- wp:', Block_Scanner::INCOMPLETE_INPUT ),
 			'incomplete input with block name'  => array( '<!-- wp:paragraph', Block_Scanner::INCOMPLETE_INPUT ),
+			'spans a --!> comment end'          => array( '<!-- wp:a {"k":"x --!><!-- y"} -->', null ),
+			'no JSON, spans a --!> end'         => array( '<!-- wp:a --!><!-- "} -->', null ),
+			'ends with --!>'                    => array( '<!-- wp:a {"k":"x --!>', null ),
 		);
 	}
 
@@ -726,6 +743,46 @@ class Block_Scanner_Test extends TestCase {
 	}
 
 	/**
+	 * Malformed comments must not make scanning quadratic in the length of the text.
+	 *
+	 * @dataProvider provideMalformedCommentFloods
+	 * @group performance
+	 *
+	 * @param string $text Input that took tens of seconds when a rejected comment was rescanned.
+	 */
+	#[DataProvider( 'provideMalformedCommentFloods' )]
+	#[Group( 'performance' )]
+	public function test_malformed_comments_scan_in_linear_time( string $text ): void {
+		$started = microtime( true );
+		$scanner = Block_Scanner::create( $text );
+		while ( $scanner->next_delimiter() ) {
+			continue;
+		}
+		$at           = 0;
+		$match_at     = 0;
+		$match_length = 0;
+		while ( null !== Block_Delimiter::next_delimiter( $text, $at, $match_at, $match_length ) ) {
+			$at = $match_at + $match_length;
+		}
+
+		$this->assertLessThan( 1.0, microtime( true ) - $started );
+	}
+
+	/**
+	 * Data provider.
+	 *
+	 * @return array[]
+	 */
+	public static function provideMalformedCommentFloods(): array {
+		return array(
+			'bad trailing JSON' => array( str_repeat( '<!-- wp:a {x ', 5000 ) . ' -->' ),
+			'bang closers'      => array( str_repeat( '<!-- wp:a {x--!>', 20000 ) . ' -->' ),
+			'stray dashes'      => array( '<!-- x ' . str_repeat( 'a', 1000000 ) . '--a -->' ),
+			'long dash run'     => array( '<!-- x ' . str_repeat( '-', 400000 ) . 'a -->' ),
+		);
+	}
+
+	/**
 	 * Test performance regression detection between parse_blocks and Block_Scanner.
 	 *
 	 * Ensures Block_Scanner performance doesn't significantly regress compared to parse_blocks.
@@ -884,5 +941,90 @@ class Block_Scanner_Test extends TestCase {
 
 		// Verify correctness only
 		$this->assert_same_results( $scanner_result, $parse_blocks_result );
+	}
+
+	/**
+	 * Test that remove_blocks() drops every block of one type and keeps the rest.
+	 *
+	 * @dataProvider provide_documents_with_blocks_to_remove
+	 *
+	 * @param string $source_text Input document.
+	 * @param string $expected    Expected document.
+	 * @param string $block_type  Block type to remove.
+	 */
+	#[DataProvider( 'provide_documents_with_blocks_to_remove' )]
+	public function test_remove_blocks( string $source_text, string $expected, string $block_type = 'query' ): void {
+		$this->assertSame( $expected, Block_Scanner::remove_blocks( $source_text, $block_type ) );
+	}
+
+	/**
+	 * Data provider.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_documents_with_blocks_to_remove(): array {
+		return array(
+			'block between text'             => array(
+				'Before. <!-- wp:query {"queryId":49} -->
+<div class="wp-block-query"><!-- wp:post-template -->
+<!-- wp:post-title /-->
+<!-- /wp:post-template --></div>
+<!-- /wp:query --> After.',
+				'Before.  After.',
+			),
+			'nested blocks of the type'      => array(
+				'Before. <!-- wp:query {"queryId":1} -->
+<div class="wp-block-query">
+<!-- wp:query {"queryId":2} -->
+<div class="wp-block-query">Nested content</div>
+<!-- /wp:query -->
+</div>
+<!-- /wp:query --> After.',
+				'Before.  After.',
+			),
+			'void block inside removed'      => array(
+				'Before. <!-- wp:query --><!-- wp:query /-->Inner<!-- /wp:query --> After.',
+				'Before.  After.',
+			),
+			'other blocks are kept'          => array(
+				'<!-- wp:paragraph -->
+<p>Kept.</p>
+<!-- /wp:paragraph -->
+<!-- wp:query {"queryId":1} -->
+<div class="wp-block-query">Removed.</div>
+<!-- /wp:query -->
+<!-- wp:heading -->
+<h2>Kept too.</h2>
+<!-- /wp:heading -->',
+				'<!-- wp:paragraph -->
+<p>Kept.</p>
+<!-- /wp:paragraph -->
+<!-- wp:heading -->
+<h2>Kept too.</h2>
+<!-- /wp:heading -->',
+			),
+			'void block'                     => array(
+				'Before. <!-- wp:query {"queryId":1} /--> After.',
+				'Before.  After.',
+			),
+			'namespaced lookalike kept'      => array(
+				'<!-- wp:acme/query -->Kept.<!-- /wp:acme/query -->',
+				'<!-- wp:acme/query -->Kept.<!-- /wp:acme/query -->',
+			),
+			'no blocks of the type'          => array(
+				'<!-- wp:paragraph --><p>Kept.</p><!-- /wp:paragraph -->',
+				'<!-- wp:paragraph --><p>Kept.</p><!-- /wp:paragraph -->',
+			),
+			'core-prefixed type name'        => array( 'A <!-- wp:query /--> B', 'A  B', 'core/query' ),
+			'core-prefixed markup'           => array( 'A <!-- wp:core/query /--> B', 'A  B' ),
+			'namespaced type'                => array( 'A <!-- wp:acme/list -->x<!-- /wp:acme/list --> B', 'A  B', 'acme/list' ),
+			'stray closer is kept'           => array(
+				'<!-- /wp:query --> A <!-- wp:query -->x<!-- /wp:query --> B',
+				'<!-- /wp:query --> A  B',
+			),
+			'unclosed opener drops the rest' => array( 'Intro <!-- wp:query --><div>list', 'Intro ' ),
+			'plain text'                     => array( 'Plain text.', 'Plain text.' ),
+			'empty string'                   => array( '', '' ),
+		);
 	}
 }

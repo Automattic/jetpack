@@ -31,6 +31,14 @@ class Feedback_Data_Integrity_Test extends BaseTestCase {
 	const HEX_ESCAPED_LT = '\\u003C';
 
 	/**
+	 * Remove the probe shortcode even when a test fails before its own cleanup.
+	 */
+	protected function tear_down() {
+		remove_shortcode( 'forms_test_probe' );
+		parent::tear_down();
+	}
+
+	/**
 	 *
 	 * Test file uploads in feedback
 	 */
@@ -1265,5 +1273,46 @@ class Feedback_Data_Integrity_Test extends BaseTestCase {
 		foreach ( $expected as $word ) {
 			$this->assertStringContainsString( $word, $text );
 		}
+	}
+
+	/**
+	 * Request details an anonymous submitter controls must not reach post_content as live shortcodes.
+	 */
+	public function test_anonymous_submission_stores_brackets_inert_and_round_trips_them() {
+		$this->set_up_anonymous_submitter();
+		add_shortcode( 'forms_test_probe', fn() => 'PROBE_RAN' );
+		$original_user_agent        = $_SERVER['HTTP_USER_AGENT'] ?? null;
+		$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 [forms_test_probe]';
+		$post_id                    = 0;
+
+		try {
+			$current_post = get_post(
+				wp_insert_post(
+					array(
+						'post_title'   => 'Search [forms_test_probe]',
+						'post_content' => 'POST CONTENT',
+						'post_status'  => 'publish',
+					)
+				)
+			);
+			$form         = new Contact_Form( array(), "[contact-field id='name' label='Name' type='name' required='1'/]" );
+			$post_id      = Feedback::from_submission( array( 'name' => 'Jane [forms_test_probe]' ), $form, $current_post )->save();
+		} finally {
+			if ( null === $original_user_agent ) {
+				unset( $_SERVER['HTTP_USER_AGENT'] );
+			} else {
+				$_SERVER['HTTP_USER_AGENT'] = $original_user_agent;
+			}
+		}
+
+		$stored = get_post( $post_id )->post_content;
+		$this->assertStringNotContainsString( '[forms_test_probe]', $stored, 'No raw bracket may reach the database inside a stored value.' );
+		$this->assertStringNotContainsString( 'PROBE_RAN', do_shortcode( $stored ) );
+		$this->assertNotNull( json_decode( stripslashes( trim( $stored ) ), true ), 'The stored payload must still decode after KSES has run.' );
+
+		$saved = Feedback::get( $post_id );
+		$this->assertSame( 'Mozilla/5.0 [forms_test_probe]', $saved->get_user_agent() );
+		$this->assertSame( 'Search [forms_test_probe]', $saved->get_entry_title() );
+		$this->assertSame( 'Jane [forms_test_probe]', array_values( $saved->get_fields() )[0]->get_value() );
 	}
 }

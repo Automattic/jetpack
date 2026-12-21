@@ -126,6 +126,7 @@ class Tracks_Test extends BaseTestCase {
 		$this->assertCount( 1, $events );
 		$this->assertSame( $post->ID, $events[0]['properties']['post_id'] );
 		$this->assertTrue( $events[0]['properties']['is_first_episode_for_site'] );
+		$this->assertEmpty( $this->events_named( 'wpcom_podcast_episode_missing_media' ) );
 		$this->assertSame( array( 'published', 'show-launched' ), $this->stats_in_group( 'wpcom-podcast-episodes' ) );
 	}
 
@@ -168,10 +169,11 @@ class Tracks_Test extends BaseTestCase {
 		);
 		wp_cache_set( 99, $other_term, 'terms' );
 
-		$post = $this->insert_post_in_category( 99 );
+		$post = $this->insert_post_in_category( 99, 'publish', 'No audio in this post.' );
 		Tracks::record_episode_published( $post->ID, $post, false, null );
 
 		$this->assertEmpty( $this->events_named( 'wpcom_podcast_episode_published' ) );
+		$this->assertEmpty( $this->events_named( 'wpcom_podcast_episode_missing_media' ) );
 	}
 
 	public function test_episode_published_skips_when_no_category_configured() {
@@ -196,6 +198,19 @@ class Tracks_Test extends BaseTestCase {
 		Tracks::record_episode_published( $post->ID, $post, false, null );
 
 		$this->assertEmpty( $this->events_named( 'wpcom_podcast_episode_published' ) );
+	}
+
+	public function test_missing_media_emits_for_post_without_podcast_media() {
+		$cat_id = $this->configure_podcast_category();
+		$post   = $this->insert_post_in_category( $cat_id, 'publish', 'No audio in this post.' );
+
+		Tracks::record_episode_published( $post->ID, $post, false, null );
+
+		$events = $this->events_named( 'wpcom_podcast_episode_missing_media' );
+		$this->assertCount( 1, $events );
+		$this->assertSame( $post->ID, $events[0]['properties']['post_id'] );
+		$this->assertTrue( $events[0]['properties']['is_first_episode_for_site'] );
+		$this->assertEmpty( $this->events_named( 'wpcom_podcast_show_launched' ) );
 	}
 
 	public function test_episode_published_emits_for_podcast_episode_block_with_external_media() {

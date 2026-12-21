@@ -183,7 +183,7 @@ class Comment_Form {
 
 		$greeting = get_option( 'highlander_comment_form_prompt' );
 		if ( is_string( $greeting ) && $greeting !== '' ) {
-			$defaults['title_reply'] = $greeting;
+			$defaults['title_reply'] = esc_html( $greeting );
 		}
 
 		$this->defaults = array_merge( (array) $args, $defaults );
@@ -235,7 +235,7 @@ class Comment_Form {
 			'subscribe_blog'     => sprintf(
 				/* translators: %s is the site's name. */
 				__( 'Subscribe to keep up with %s.', 'jetpack-comments' ),
-				get_bloginfo( 'name' )
+				self::site_name()
 			),
 		);
 
@@ -399,6 +399,18 @@ class Comment_Form {
 	}
 
 	/**
+	 * The site's name, as plain text for the app to render.
+	 *
+	 * The option is saved through esc_html(), and the app renders text as written, entities and all.
+	 * Decoded as core decodes it for its emails, so only what esc_html() encodes.
+	 *
+	 * @return string
+	 */
+	private static function site_name() {
+		return wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+	}
+
+	/**
 	 * Register the bundle, and the stylesheet on a singular view.
 	 *
 	 * @return void
@@ -447,7 +459,8 @@ class Comment_Form {
 		$this->register_assets();
 
 		if ( ! $this->settings_printed ) {
-			$strings = array(
+			$require_name_email = (bool) get_option( 'require_name_email' );
+			$strings            = array(
 				'reply'               => _x( 'Reply', 'verb', 'jetpack-comments' ),
 				'commentLabel'        => _x( 'Comment', 'noun', 'jetpack-comments' ),
 				'replyLabel'          => _x( 'Reply', 'noun', 'jetpack-comments' ),
@@ -455,12 +468,12 @@ class Comment_Form {
 				'placeholder'         => __( 'Write a comment...', 'jetpack-comments' ),
 				/* translators: The empty reply box's placeholder. */
 				'replyPlaceholder'    => __( 'Write a reply...', 'jetpack-comments' ),
-				'name'                => __( 'Name', 'jetpack-comments' ),
-				'email'               => __( 'Email', 'jetpack-comments' ),
+				'name'                => $require_name_email ? __( 'Name', 'jetpack-comments' ) : __( 'Name (optional)', 'jetpack-comments' ),
+				'email'               => $require_name_email ? __( 'Email', 'jetpack-comments' ) : __( 'Email (optional)', 'jetpack-comments' ),
 				'emailHint'           => __( 'Address never made public', 'jetpack-comments' ),
 				'emailHasAccount'     => __( 'That email belongs to a WordPress.com account. Log in with WordPress.com to use it, or enter a different email.', 'jetpack-comments' ),
 				'website'             => __( 'Website (optional)', 'jetpack-comments' ),
-				'intro'               => __( 'Enter your name and email to comment.', 'jetpack-comments' ),
+				'intro'               => $require_name_email ? __( 'Enter your name and email to comment.', 'jetpack-comments' ) : __( 'Enter your name and email, or leave them blank.', 'jetpack-comments' ),
 				'continueAsGuest'     => __( 'Continue as a guest', 'jetpack-comments' ),
 				'postWithoutSaving'   => __( 'No, thanks. I just want to post a comment', 'jetpack-comments' ),
 				'save'                => __( 'Save', 'jetpack-comments' ),
@@ -514,7 +527,7 @@ class Comment_Form {
 					'requireNameEmail'       => (bool) get_option( 'require_name_email' ),
 					'mustLogIn'              => (bool) get_option( 'comment_registration' ) && ! is_user_logged_in(),
 					'site'                   => array(
-						'name'    => get_bloginfo( 'name' ),
+						'name'    => self::site_name(),
 						'iconUrl' => (string) get_site_icon_url( 64 ),
 					),
 					'manageSubscriptionsUrl' => $manage,

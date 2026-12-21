@@ -31,6 +31,13 @@ class Shortlinks_Abilities extends Registrar {
 	const MAX_POST_IDS = 100;
 
 	/**
+	 * {@inheritDoc}
+	 */
+	protected static function enabled_by_default(): bool {
+		return true;
+	}
+
+	/**
 	 * Returns the category slug this registrar owns.
 	 *
 	 * @return string
@@ -48,7 +55,7 @@ class Shortlinks_Abilities extends Registrar {
 		return array(
 			// "Jetpack" is a product name and should not be translated.
 			'label'       => 'Jetpack WP.me Shortlinks',
-			'description' => __( 'Abilities for retrieving wp.me shortlinks for posts, pages, attachments, and the site homepage.', 'jetpack' ),
+			'description' => 'Abilities for retrieving wp.me shortlinks for posts, pages, attachments, and the site homepage.',
 		);
 	}
 
@@ -63,20 +70,20 @@ class Shortlinks_Abilities extends Registrar {
 			'properties' => array(
 				'post_id'    => array(
 					'type'        => 'integer',
-					'description' => __( '0 for the site homepage entry; otherwise the WordPress post ID.', 'jetpack' ),
+					'description' => '0 for the site homepage entry; otherwise the WordPress post ID.',
 				),
 				'post_title' => array( 'type' => 'string' ),
 				'post_type'  => array(
 					'type'        => 'string',
-					'description' => __( '"blog" for the homepage entry; otherwise the WordPress post type slug (post, page, attachment, or a CPT that supports shortlinks).', 'jetpack' ),
+					'description' => '"blog" for the homepage entry; otherwise the WordPress post type slug (post, page, attachment, or a CPT that supports shortlinks).',
 				),
 				'shortlink'  => array(
 					'type'        => 'string',
-					'description' => __( 'The wp.me URL.', 'jetpack' ),
+					'description' => 'The wp.me URL.',
 				),
 				'target_url' => array(
 					'type'        => 'string',
-					'description' => __( 'The canonical permalink the shortlink resolves to.', 'jetpack' ),
+					'description' => 'The canonical permalink the shortlink resolves to.',
 				),
 			),
 		);
@@ -84,14 +91,14 @@ class Shortlinks_Abilities extends Registrar {
 		return array(
 			'jetpack-shortlinks/get-shortlinks' => array(
 				'label'               => __( 'Get wp.me shortlinks', 'jetpack' ),
-				'description'         => __( 'Return wp.me shortlinks for the given posts and (optionally) the site homepage. Each result is a { post_id, post_title, post_type, shortlink, target_url } object — post_id is 0 for the homepage entry, post_type is "blog". IDs that do not exist, are unreadable to the current user, or belong to a post type without shortlinks support are silently omitted (returns a shorter array, not WP_Error). Caps post_ids at 100 per call. Requires the WP.me Shortlinks Jetpack module (slug: shortlinks) to be active and the site to be connected; an unconnected site returns jetpack_shortlinks_blog_id_unavailable. Use jetpack/get-modules to verify the module is on, jetpack/set-module-status to activate it.', 'jetpack' ),
+				'description'         => 'Return wp.me shortlinks for the given posts and (optionally) the site homepage. Each result is a { post_id, post_title, post_type, shortlink, target_url } object — post_id is 0 for the homepage entry, post_type is "blog". IDs that do not exist, are unreadable to the current user, or belong to a post type without shortlinks support are silently omitted (returns a shorter array, not WP_Error). Caps post_ids at 100 per call. Requires the WP.me Shortlinks Jetpack module (slug: shortlinks) to be active and the site to be connected; an unconnected site returns jetpack_shortlinks_blog_id_unavailable. Use jetpack/get-modules to verify the module is on, jetpack/set-module-status to activate it.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
 					'properties'           => array(
 						'post_ids'     => array(
 							'type'        => 'array',
-							'description' => __( 'Up to 100 post IDs to fetch shortlinks for. Order is preserved in the response. Defaults to an empty list.', 'jetpack' ),
+							'description' => 'Up to 100 post IDs to fetch shortlinks for. Order is preserved in the response. Defaults to an empty list.',
 							'maxItems'    => self::MAX_POST_IDS,
 							'items'       => array(
 								'type'    => 'integer',
@@ -100,7 +107,7 @@ class Shortlinks_Abilities extends Registrar {
 						),
 						'include_blog' => array(
 							'type'        => 'boolean',
-							'description' => __( 'When true, prepend a single entry for the site homepage (post_id 0, post_type "blog") to the response.', 'jetpack' ),
+							'description' => 'When true, prepend a single entry for the site homepage (post_id 0, post_type "blog") to the response.',
 							'default'     => false,
 						),
 					),
@@ -118,6 +125,7 @@ class Shortlinks_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'show_in_rest' => true,
 					'mcp'          => array(
 						'public' => true,

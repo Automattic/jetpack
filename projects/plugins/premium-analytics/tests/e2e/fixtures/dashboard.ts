@@ -9,6 +9,7 @@ export type SiteState = {
 	timezone?: string;
 	tier?: 'free' | 'legacy-basic';
 	rememberedPreset?: 'last-30-days' | 'year-to-date';
+	classicStatsRetired?: boolean;
 };
 
 export type HistoryWrites = { push: number; replace: number };
@@ -33,6 +34,24 @@ const isOwn = ( text: string ) => OWN_URL_PARTS.some( part => text.includes( par
 const isStatsRequest = ( request: Request ) =>
 	decodeURIComponent( request.url() ).includes( '/jetpack-premium-analytics/v1/proxy/' );
 
+// A `proxy/batch` POST carries its reads in the body, as paths below `proxy`.
+const statsReadUrls = ( request: Request ): URL[] => {
+	const url = new URL( decodeURIComponent( request.url() ) );
+	if (
+		! url.pathname.endsWith( '/proxy/batch' ) &&
+		! url.searchParams.get( 'rest_route' )?.endsWith( '/proxy/batch' )
+	) {
+		return [ url ];
+	}
+	const items: string[] = request.postDataJSON()?.requests ?? [];
+	return items.map(
+		item =>
+			new URL(
+				`${ url.origin }/wp-json/jetpack-premium-analytics/v1/proxy${ decodeURIComponent( item ) }`
+			)
+	);
+};
+
 // The app writes `p` encoded once more than `open()` does.
 export const route = ( url: URL ) => decodeURIComponent( url.searchParams.get( 'p' ) ?? '' );
 
@@ -44,16 +63,21 @@ export const routeParam = ( url: URL, name: string ) =>
  * Puts the site in one dashboard state from scratch, so no spec depends on the one before it.
  *
  * @param testUtils - e2e-commons test utilities.
- * @param state     - Opt-in option, the modules that gate sections, the site timezone (UTC by default), a forced Stats tier and the remembered preset.
+ * @param state     - Opt-in option, the modules that gate sections, the site timezone (UTC by default), a forced Stats tier, the remembered preset and the classic Stats retirement flag (on by default).
  */
 export async function setSiteState( testUtils: TestUtils, state: SiteState ) {
-	const { rememberedPreset, ...rest } = state;
+	const { rememberedPreset, classicStatsRetired = true, ...rest } = state;
 	// Do not reorder: the helper's plan refresh reads the mocked plan.
 	await testUtils.setMockPlanData( state.wordads ? 'jetpack_complete' : 'jetpack_free' );
 	await testUtils.requestUtils.rest( {
 		method: 'POST',
 		path: '/e2e-premium-analytics/v1/site-state',
-		data: { ...rest, timezone: state.timezone ?? 'UTC', remembered_preset: rememberedPreset },
+		data: {
+			...rest,
+			timezone: state.timezone ?? 'UTC',
+			remembered_preset: rememberedPreset,
+			classic_stats_retired: classicStatsRetired,
+		},
 	} );
 }
 
@@ -113,7 +137,7 @@ export class Dashboard {
 		page.on( 'response', response => {
 			const type = response.request().resourceType();
 			const url = decodeURIComponent( response.url() );
-			// The opted-out case expects a 403 page, and a broken page fails the specs' own assertions.
+			// The opted-out case expects a 403 or 404 page, and a broken page fails the specs' own assertions.
 			if ( type === 'document' || ! isOwn( url ) ) {
 				return;
 			}
@@ -143,7 +167,7 @@ export class Dashboard {
 			if ( ! isStatsRequest( request ) ) {
 				return;
 			}
-			this.statsRequests.push( new URL( decodeURIComponent( request.url() ) ) );
+			this.statsRequests.push( ...statsReadUrls( request ) );
 			this.statsInFlight++;
 			this.lastStatsActivity = Date.now();
 		} );

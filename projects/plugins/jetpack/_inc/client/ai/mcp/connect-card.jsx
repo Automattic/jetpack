@@ -1,5 +1,5 @@
 /**
- * "Connect an external AI agent" card shown at the top of the MCP hub.
+ * "Connect an external AI agent" card that leads the Settings tab.
  * Ported from client/dashboard/me/mcp/connect-card.tsx in wp-calypso.
  */
 
@@ -262,31 +262,31 @@ function CopyFallback( { failure } ) {
 /**
  * Warning shown while MCP access is off.
  *
- * @param {object}   props             - Component props.
- * @param {Function} props.onTurnOn    - Turns MCP access on.
- * @param {boolean}  props.isTurningOn - Whether turning it on is in progress.
+ * @param {object}  props             - Component props.
+ * @param {object}  props.action      - The notice's action: a Notice.ActionButton or Notice.ActionLink.
+ * @param {string}  [props.className] - Extra class for the notice.
+ * @param {boolean} [props.announce]  - Whether to announce the warning when it appears.
  * @return {object} Component markup.
  */
-function AccessOffNotice( { onTurnOn, isTurningOn } ) {
+export function AccessOffNotice( { action, className, announce = false } ) {
+	const title = __( 'MCP access is off', 'jetpack' );
+	const description = __(
+		'External agents can still connect, but they can’t read or change this site until you turn it on.',
+		'jetpack'
+	);
+
+	// A lone Notice.Root has no live region, so nothing else would announce it.
+	useEffect( () => {
+		if ( announce ) {
+			speak( `${ title }. ${ description }`, 'polite' );
+		}
+	}, [ announce, title, description ] );
+
 	return (
-		<Notice.Root intent="warning">
-			<Notice.Title>{ __( 'MCP access is off', 'jetpack' ) }</Notice.Title>
-			<Notice.Description>
-				{ __(
-					'Agents can still connect, but they can’t read or change this site until you turn it on.',
-					'jetpack'
-				) }
-			</Notice.Description>
-			<Notice.Actions>
-				<Notice.ActionButton
-					variant="outline"
-					onClick={ onTurnOn }
-					loading={ isTurningOn }
-					loadingAnnouncement={ __( 'Turning on MCP access', 'jetpack' ) }
-				>
-					{ __( 'Turn on MCP access', 'jetpack' ) }
-				</Notice.ActionButton>
-			</Notice.Actions>
+		<Notice.Root intent="warning" className={ className }>
+			<Notice.Title>{ title }</Notice.Title>
+			<Notice.Description>{ description }</Notice.Description>
+			<Notice.Actions>{ action }</Notice.Actions>
 		</Notice.Root>
 	);
 }
@@ -337,20 +337,33 @@ export default function McpConnectCard( { mcpEnabled, onTurnOn, isTurningOn, onN
 	return (
 		<Card.Root>
 			<Card.Header>
-				<Card.Title render={ <h2 /> }>
-					{ __( 'Connect an external AI agent', 'jetpack' ) }
-				</Card.Title>
-			</Card.Header>
-			<Card.Content>
-				<Stack direction="column" gap="lg">
-					<Text render={ <p /> } className="jetpack-ai-mcp__muted">
+				<Stack direction="column" gap="xs">
+					<Card.Title render={ <h2 /> }>
+						{ __( 'Connect an external AI agent', 'jetpack' ) }
+					</Card.Title>
+					<Text render={ <p /> } className="jetpack-ai-mcp__connect-description">
 						{ __(
 							'Add this site to your agent, then sign in with your WordPress.com account to approve the connection.',
 							'jetpack'
 						) }
 					</Text>
+				</Stack>
+			</Card.Header>
+			<Card.Content>
+				<Stack direction="column" gap="lg">
 					{ ! mcpEnabled && (
-						<AccessOffNotice onTurnOn={ handleTurnOn } isTurningOn={ isTurningOn } />
+						<AccessOffNotice
+							action={
+								<Notice.ActionButton
+									variant="outline"
+									onClick={ handleTurnOn }
+									loading={ isTurningOn }
+									loadingAnnouncement={ __( 'Turning on MCP access', 'jetpack' ) }
+								>
+									{ __( 'Turn on MCP access', 'jetpack' ) }
+								</Notice.ActionButton>
+							}
+						/>
 					) }
 					<ul ref={ gridRef } className="jetpack-ai-mcp__connect-grid">
 						{ getConnectAgents().map( agent => (
