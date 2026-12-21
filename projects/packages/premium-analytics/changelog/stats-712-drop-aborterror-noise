@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Error reporting: Stop logging the cancellation of a data request as an error.
