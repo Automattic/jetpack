@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Backup: Stop the Backup abilities from asking WordPress.com for the site's plan on every abilities load.

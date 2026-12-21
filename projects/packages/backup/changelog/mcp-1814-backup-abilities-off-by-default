@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Abilities: Turn off Backup abilities by default so loading abilities no longer asks WordPress.com for the site's plan.

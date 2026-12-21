@@ -523,6 +523,18 @@ class Backup_Abilities_Test extends BaseTestCase {
 		);
 	}
 
+	public function test_init_registers_nothing_by_default(): void {
+		remove_action( 'wp_abilities_api_categories_init', array( Backup_Abilities::class, 'register_category' ) );
+		remove_action( 'wp_abilities_api_init', array( Backup_Abilities::class, 'register_abilities' ) );
+		remove_filter( 'jetpack_wp_abilities_enabled', '__return_true' );
+
+		Backup_Abilities::init();
+
+		$this->assertFalse(
+			has_action( 'wp_abilities_api_init', array( Backup_Abilities::class, 'register_abilities' ) )
+		);
+	}
+
 	public function test_init_hooks_lifecycle_actions_when_gate_is_true(): void {
 		Backup_Abilities::init();
 
