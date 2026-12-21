@@ -79,6 +79,7 @@ class Proposals {
 			array(
 				Post_Fields_Handler::TYPE   => new Post_Fields_Handler(),
 				Site_Settings_Handler::TYPE => new Site_Settings_Handler(),
+				Global_Styles_Handler::TYPE => new Global_Styles_Handler(),
 			)
 		);
 	}

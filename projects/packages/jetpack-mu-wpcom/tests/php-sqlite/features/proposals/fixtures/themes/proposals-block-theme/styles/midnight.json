@@ -1,0 +1,16 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/theme.json",
+	"version": 3,
+	"title": "Midnight",
+	"settings": {
+		"color": {
+			"palette": [
+				{ "slug": "primary", "name": "Primary", "color": "#e5e7eb" },
+				{ "slug": "base", "name": "Base", "color": "#0b1020" }
+			]
+		}
+	},
+	"styles": {
+		"color": { "text": "var:preset|color|primary" }
+	}
+}
