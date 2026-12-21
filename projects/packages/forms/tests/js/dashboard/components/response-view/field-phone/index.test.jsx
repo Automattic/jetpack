@@ -27,15 +27,14 @@ await jest.unstable_mockModule(
 // Mock libphonenumber-js
 const mockParsePhoneNumber = jest.fn();
 
-await jest.unstable_mockModule( 'libphonenumber-js', () => ( {
+await jest.unstable_mockModule( 'libphonenumber-js/min/es6', () => ( {
 	__esModule: true,
 	parsePhoneNumber: mockParsePhoneNumber,
 } ) );
 
 // Import component after mocks are set up
-const { default: FieldPhone } = await import(
-	'../../../../../../src/dashboard/components/inspector/response-fields/field-phone/index.tsx'
-);
+const { default: FieldPhone } =
+	await import( '../../../../../../src/dashboard/components/inspector/response-fields/field-phone/index.tsx' );
 
 describe( 'FieldPhone', () => {
 	beforeEach( () => {

@@ -6,46 +6,123 @@
  */
 
 /**
- * Calculate the maximum width of an image in the Homepage Posts block.
+ * Fraction of its article's width that a thumbnail fills, per breakpoint.
+ *
+ * Mirrors the image position and image scale rules in view.scss. Below 600px a
+ * left or right thumbnail stays beside the text at a third of the article
+ * (a quarter at the smallest scale) unless "Stack on mobile" is on.
+ *
+ * @param array $attributes Block attributes.
+ * @return array{desktop: float, tablet: float, mobile: float}
  */
-function newspack_blocks_hpb_maximum_image_width() {
-	$max_width = 0;
-
-	global $newspack_blocks_hpb_rendering_context;
-	if ( isset( $newspack_blocks_hpb_rendering_context['attrs'] ) ) {
-		$attributes = $newspack_blocks_hpb_rendering_context['attrs'];
-		if ( empty( $attributes ) ) {
-			return $max_width;
-		}
-		if ( isset( $attributes['align'] ) && in_array( $attributes['align'], [ 'full', 'wide' ], true ) ) {
-			// For full and wide alignments, the image width is more than 100% of the content width
-			// and depends on site width. Can't make assumptions about the site width.
-			return $max_width;
-		}
-		$site_content_width  = 1200;
-		$is_image_half_width = in_array( $attributes['mediaPosition'], [ 'left', 'right' ], true );
-		if ( 'grid' === $attributes['postLayout'] ) {
-			$columns = absint( $attributes['columns'] );
-			if ( $is_image_half_width ) {
-				// If the media position is on left or right, the image is 50% of the column width.
-				$columns = $columns * 2;
-			}
-			return $site_content_width / $columns;
-		} elseif ( 'list' === $attributes['postLayout'] && $is_image_half_width ) {
-			return $site_content_width / 2;
-		}
+function newspack_blocks_hpb_image_fraction_of_article( array $attributes ): array {
+	if ( ! in_array( $attributes['mediaPosition'], [ 'left', 'right' ], true ) ) {
+		return [
+			'desktop' => 1.0,
+			'tablet'  => 1.0,
+			'mobile'  => 1.0,
+		];
 	}
-	return $max_width;
+	// A scale with no `is-N` rule keeps the base 33% at every width.
+	$scale_fractions = [
+		1 => 0.25,
+		2 => 1 / 3,
+		3 => 0.5,
+		4 => 0.75,
+	];
+	$image_scale     = absint( $attributes['imageScale'] ?? 3 );
+	$fraction        = $scale_fractions[ $image_scale ] ?? 1 / 3;
+	if ( ! empty( $attributes['mobileStack'] ) ) {
+		$mobile_fraction = 1.0;
+	} else {
+		$mobile_fraction = min( $fraction, 1 / 3 );
+	}
+	return [
+		'desktop' => $fraction,
+		'tablet'  => $fraction,
+		'mobile'  => $mobile_fraction,
+	];
 }
 
 /**
- * Set image `sizes` attribute based on the maximum image width.
+ * Fraction of the content width that one article fills, per breakpoint.
  *
- * @param array $sizes Sizes for the sizes attribute.
+ * Mirrors the grid column rules in view.scss: between 600px and 782px, three-
+ * and six-column grids show three columns and the others show two; below
+ * 600px every article is full width. The last article of a five-column grid
+ * spans the full row between 600px and 782px, but `sizes` can't single it out,
+ * so that one image may be soft at those widths.
+ *
+ * @param array $attributes Block attributes.
+ * @return array{desktop: float, tablet: float, mobile: float}
+ */
+function newspack_blocks_hpb_article_fraction_of_content( array $attributes ): array {
+	$columns = 'grid' === $attributes['postLayout'] ? max( 1, absint( $attributes['columns'] ) ) : 1;
+	if ( 1 === $columns ) {
+		$tablet_columns = 1;
+	} else {
+		$tablet_columns = in_array( $columns, [ 3, 6 ], true ) ? 3 : 2;
+	}
+	return [
+		'desktop' => 1 / $columns,
+		'tablet'  => 1 / $tablet_columns,
+		'mobile'  => 1.0,
+	];
+}
+
+/**
+ * Width of the thumbnail slot in the Homepage Posts block being rendered.
+ *
+ * The desktop width assumes a 1200px content area; below 782px the content
+ * area is assumed to be 90vw (5% side padding on each side).
+ *
+ * @return array{desktop: float, tablet: float, mobile: float}|null Desktop in px, tablet and mobile in vw;
+ *                                                                  null when the width can't be derived.
+ */
+function newspack_blocks_hpb_image_slot_widths(): ?array {
+	global $newspack_blocks_hpb_rendering_context;
+	if ( empty( $newspack_blocks_hpb_rendering_context['attrs'] ) ) {
+		return null;
+	}
+	$attributes = $newspack_blocks_hpb_rendering_context['attrs'];
+	if ( isset( $attributes['align'] ) && in_array( $attributes['align'], [ 'full', 'wide' ], true ) ) {
+		// For full and wide alignments, the image width is more than 100% of the content width
+		// and depends on site width. Can't make assumptions about the site width.
+		return null;
+	}
+	$is_image_beside_text = in_array( $attributes['mediaPosition'], [ 'left', 'right' ], true );
+	if ( 'grid' !== $attributes['postLayout'] && ! $is_image_beside_text ) {
+		// A list with full-width images: the WordPress default `sizes` already fits.
+		return null;
+	}
+	$article_fraction = newspack_blocks_hpb_article_fraction_of_content( $attributes );
+	$image_fraction   = newspack_blocks_hpb_image_fraction_of_article( $attributes );
+	return [
+		'desktop' => 1200 * $article_fraction['desktop'] * $image_fraction['desktop'],
+		'tablet'  => 90 * $article_fraction['tablet'] * $image_fraction['tablet'],
+		'mobile'  => 90 * $article_fraction['mobile'] * $image_fraction['mobile'],
+	];
+}
+
+/**
+ * Set image `sizes` attribute based on the thumbnail's width in the layout.
+ *
+ * @param string $sizes Value for the sizes attribute.
  */
 function newspack_blocks_filter_hpb_sizes( $sizes ) {
+	/**
+	 * Disables automatic image sizes optimization for Homepage Posts Block.
+	 * By default, Newspack optimizes the 'sizes' attribute based on the
+	 * computed maximum image width. Set to true to use default WordPress behavior.
+	 *
+	 * @constant NEWSPACK_DISABLE_HPB_IMAGE_OPTIMISATION
+	 * @type     bool
+	 * @default  Image optimization enabled
+	 * @status   draft
+	 *
+	 * @example define( 'NEWSPACK_DISABLE_HPB_IMAGE_OPTIMISATION', true );
+	 */
 	if ( defined( 'NEWSPACK_DISABLE_HPB_IMAGE_OPTIMISATION' ) && NEWSPACK_DISABLE_HPB_IMAGE_OPTIMISATION ) {
-		// Allow disabling the image optimisation per-site.
 		return $sizes;
 	}
 	global $newspack_blocks_hpb_current_theme;
@@ -56,18 +133,16 @@ function newspack_blocks_filter_hpb_sizes( $sizes ) {
 		// Bail if not using a Newspack theme – assumptions about the site content width can't be made then.
 		return $sizes;
 	}
-	$max_width = newspack_blocks_hpb_maximum_image_width();
-	if ( 0 !== $max_width ) {
-		// >=782px is the desktop size – set width as computed.
-		$sizes = '(min-width: 782px) ' . $max_width . 'px';
-		// Between 600-782px is the tablet size – all columns will collapse to two-column layout
-		// (assuming 5% padding on each side and between columns).
-		$sizes .= ', (min-width: 600px) 42.5vw';
-		// <=600px is the mobile size – columns will stack to full width
-		// (assumming 5% side padding on each side).
-		$sizes .= ', 90vw';
+	$slot_widths = newspack_blocks_hpb_image_slot_widths();
+	if ( ! $slot_widths ) {
+		return $sizes;
 	}
-	return $sizes;
+	return sprintf(
+		'(min-width: 782px) %spx, (min-width: 600px) %svw, %svw',
+		round( $slot_widths['desktop'] ),
+		round( $slot_widths['tablet'], 2 ),
+		round( $slot_widths['mobile'], 2 )
+	);
 }
 
 /**
@@ -214,6 +289,25 @@ function newspack_blocks_get_homepage_articles_css_string( $attrs ) {
 }
 
 /**
+ * Gather all Homepage Articles blocks on the page and output only the needed CSS.
+ */
+function newspack_blocks_enqueue_block_homepage_articles_styles() {
+	global $newspack_blocks_hpb_all_blocks;
+	if ( ! is_array( $newspack_blocks_hpb_all_blocks ) ) {
+		$block_name = apply_filters( 'newspack_blocks_block_name', 'newspack-blocks/homepage-articles' );
+		$newspack_blocks_hpb_all_blocks = newspack_blocks_retrieve_homepage_articles_blocks(
+			parse_blocks( get_the_content() ),
+			$block_name
+		);
+		$all_used_attrs = newspack_blocks_collect_all_attribute_values( array_column( $newspack_blocks_hpb_all_blocks, 'attrs' ) );
+		$css_string = newspack_blocks_get_homepage_articles_css_string( $all_used_attrs );
+		wp_register_style( 'newspack-blocks-homepage-articles-inline', false, [], \NEWSPACK_BLOCKS__VERSION );
+		wp_enqueue_style( 'newspack-blocks-homepage-articles-inline' );
+		wp_add_inline_style( 'newspack-blocks-homepage-articles-inline', $css_string );
+	}
+}
+
+/**
  * Renders the `newspack-blocks/homepage-posts` block on server.
  *
  * @param array $attributes The block attributes.
@@ -226,29 +320,31 @@ function newspack_blocks_render_block_homepage_articles( $attributes ) {
 		return;
 	}
 
+	// Skip the query when a revision or autosave is being prepared for the REST
+	// API: the output is never shown, and the query is costly on large sites.
+	if ( Newspack_Blocks::is_rest_revision_or_autosave_render() ) {
+		return '';
+	}
+
 	$block_name = apply_filters( 'newspack_blocks_block_name', 'newspack-blocks/homepage-articles' );
 	$article_query = new WP_Query( Newspack_Blocks::build_articles_query( $attributes, $block_name ) );
 	if ( ! $article_query->have_posts() ) {
 		return;
 	}
 
-	// Gather all Homepage Articles blocks on the page and output only the needed CSS.
-	// This CSS will be printed along with the first found block markup.
-	global $newspack_blocks_hpb_all_blocks;
-	$inline_style_html = '';
-	if ( ! is_array( $newspack_blocks_hpb_all_blocks ) ) {
-		$newspack_blocks_hpb_all_blocks = newspack_blocks_retrieve_homepage_articles_blocks(
-			parse_blocks( get_the_content() ),
-			$block_name
-		);
-		$all_used_attrs                 = newspack_blocks_collect_all_attribute_values( array_column( $newspack_blocks_hpb_all_blocks, 'attrs' ) );
-		$css_string                     = newspack_blocks_get_homepage_articles_css_string( $all_used_attrs );
-		ob_start();
-		?>
-			<style id="newspack-blocks-inline-css" type="text/css"><?php echo esc_html( $css_string ); ?></style>
-		<?php
-		$inline_style_html = ob_get_clean();
-	}
+	// If the block is rendered in wp_kses_post() call, ensure the `time` tag is allowed.
+	\add_filter(
+		'wp_kses_allowed_html',
+		function( $tags ) {
+			$tags['time'] = [
+				'class'    => true,
+				'datetime' => true,
+			];
+			return $tags;
+		}
+	);
+
+	newspack_blocks_enqueue_block_homepage_articles_styles();
 
 	// This will let the FSE plugin know we need CSS/JS now.
 	do_action( 'newspack_blocks_render_homepage_articles' );
@@ -308,19 +404,6 @@ function newspack_blocks_render_block_homepage_articles( $attributes ) {
 		$styles = 'color: ' . $attributes['customTextColor'] . ';';
 	}
 
-	// Handle custom taxonomies.
-	if ( isset( $attributes['customTaxonomies'] ) ) {
-		$custom_taxes = $attributes['customTaxonomies'];
-		unset( $attributes['customTaxonomies'] );
-		if ( is_array( $custom_taxes ) && ! empty( $custom_taxes ) ) {
-			foreach ( $custom_taxes as $tax ) {
-				if ( ! empty( $tax['slug'] ) && ! empty( $tax['terms'] ) ) {
-					$attributes[ $tax['slug'] ] = $tax['terms'];
-				}
-			}
-		}
-	}
-
 	$articles_rest_url = add_query_arg(
 		array_merge(
 			map_deep(
@@ -362,7 +445,6 @@ function newspack_blocks_render_block_homepage_articles( $attributes ) {
 		class="<?php echo esc_attr( $classes ); ?>"
 		style="<?php echo esc_attr( $styles ); ?>"
 		>
-		<?php echo $inline_style_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 		<div data-posts data-current-post-id="<?php the_ID(); ?>">
 			<?php if ( '' !== $attributes['sectionHeader'] ) : ?>
 				<h2 class="article-section-title">
@@ -410,7 +492,7 @@ function newspack_blocks_render_block_homepage_articles( $attributes ) {
 	<?php
 
 	$content = ob_get_clean();
-	Newspack_Blocks::enqueue_view_assets( 'homepage-articles' );
+	Newspack_Blocks::enqueue_view_assets( 'homepage-articles', 'defer' );
 
 	return $content;
 }
@@ -428,6 +510,7 @@ function newspack_blocks_register_homepage_articles() {
 		apply_filters(
 			'newspack_blocks_block_args',
 			array(
+				'api_version'     => $block['apiVersion'],
 				'attributes'      => $block['attributes'],
 				'render_callback' => 'newspack_blocks_render_block_homepage_articles',
 				'supports'        => [],

@@ -5,6 +5,154 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.9] - 2026-12-18
+### Changed
+- Internal updates.
+
+## [3.4.8] - 2026-12-16
+### Changed
+- Update package dependencies. [#55217] [#56164]
+
+## [3.4.7] - 2026-12-10
+### Changed
+- Update dependencies. [#56025]
+- Update package dependencies. [#56042]
+
+## [3.4.6] - 2026-12-04
+### Changed
+- Update dependencies. [#55644]
+- Update package dependencies. [#55621]
+
+## [3.4.5] - 2026-11-23
+### Changed
+- Update dependencies.
+
+## [3.4.4] - 2026-11-16
+### Changed
+- Update package dependencies. [#54704]
+
+## [3.4.3] - 2026-11-09
+### Changed
+- Update dependencies. [#54497]
+- Update package dependencies. [#54512]
+
+## [3.4.2] - 2026-11-02
+### Changed
+- Update package dependencies. [#53869]
+
+## [3.4.1] - 2026-10-28
+### Changed
+- Update dependencies.
+
+## [3.4.0] - 2026-10-26
+### Added
+- Support React 19. [#53882]
+
+## [3.3.17] - 2026-10-19
+### Changed
+- Update package dependencies. [#53004] [#53678] [#53806]
+
+## [3.3.16] - 2026-10-14
+### Changed
+- Update dependencies. [#53618]
+
+## [3.3.15] - 2026-10-12
+### Changed
+- Update dependencies.
+
+## [3.3.14] - 2026-10-05
+### Changed
+- Update dependencies.
+
+## [3.3.13] - 2026-09-28
+### Changed
+- Use logical CSS properties so layouts mirror in right-to-left languages. [#52749]
+
+## [3.3.12] - 2026-09-21
+### Changed
+- Update package dependencies. [#52187]
+
+## [3.3.11] - 2026-09-15
+### Changed
+- Update dependencies. [#52269]
+- Update package dependencies. [#52297]
+
+## [3.3.10] - 2026-09-08
+### Changed
+- Update package dependencies. [#51701]
+
+## [3.3.9] - 2026-09-01
+### Changed
+- Update package dependencies. [#51665] [#51802]
+
+## [3.3.8] - 2026-08-10
+### Changed
+- Internal updates.
+
+## [3.3.7] - 2026-07-27
+### Changed
+- Update dependencies. [#50719]
+
+## [3.3.6] - 2026-07-20
+### Changed
+- Update package dependencies. [#50510] [#50529]
+
+## [3.3.5] - 2026-07-13
+### Changed
+- Update dependencies. [#50360]
+
+## [3.3.4] - 2026-07-06
+### Changed
+- Update package dependencies. [#50097] [#50183]
+
+## [3.3.3] - 2026-06-29
+### Changed
+- Update dependencies. [#50004]
+
+## [3.3.2] - 2026-06-26
+### Changed
+- Update dependencies.
+
+## [3.3.1] - 2026-06-23
+### Changed
+- Internal updates.
+
+## [3.3.0] - 2026-06-22
+### Added
+- Render an image focal point in the link previews via object-position. [#49687]
+
+### Changed
+- Update package dependencies. [#49594] [#49631] [#49691] [#49757]
+
+### Fixed
+- Use the caption/custom text as the source of truth for Bluesky, Facebook, Instagram, Mastodon and Nextdoor previews instead of appending the post URL. [#49745]
+
+## [3.2.5] - 2026-06-15
+### Changed
+- Update package dependencies. [#49273]
+
+### Fixed
+- Render hyperlinks as clickable links in Bluesky and Tumblr previews. [#49483]
+
+## [3.2.4] - 2026-06-08
+### Changed
+- Update dependencies. [#49354]
+
+### Fixed
+- Avoid having the Mastodon share preview show post URL twice when the custom message already includes it. [#49338]
+
+## [3.2.3] - 2026-05-25
+### Changed
+- Update package dependencies. [#48405] [#49012]
+
+## [3.2.2] - 2026-05-19
+### Changed
+- Update dependencies. [#48778]
+
+## [3.2.1] - 2026-05-11
+### Changed
+- Update dependencies.
+
 ## [3.2.0] - 2026-05-04
 ### Changed
 - Align per-network preview body char limits with each platform's actual limit. [#48413]
@@ -181,6 +329,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release after extracting from Calypso.
 
+[3.4.9]: https://github.com/Automattic/social-previews/compare/v3.4.8...v3.4.9
+[3.4.8]: https://github.com/Automattic/social-previews/compare/v3.4.7...v3.4.8
+[3.4.7]: https://github.com/Automattic/social-previews/compare/v3.4.6...v3.4.7
+[3.4.6]: https://github.com/Automattic/social-previews/compare/v3.4.5...v3.4.6
+[3.4.5]: https://github.com/Automattic/social-previews/compare/v3.4.4...v3.4.5
+[3.4.4]: https://github.com/Automattic/social-previews/compare/v3.4.3...v3.4.4
+[3.4.3]: https://github.com/Automattic/social-previews/compare/v3.4.2...v3.4.3
+[3.4.2]: https://github.com/Automattic/social-previews/compare/v3.4.1...v3.4.2
+[3.4.1]: https://github.com/Automattic/social-previews/compare/v3.4.0...v3.4.1
+[3.4.0]: https://github.com/Automattic/social-previews/compare/v3.3.17...v3.4.0
+[3.3.17]: https://github.com/Automattic/social-previews/compare/v3.3.16...v3.3.17
+[3.3.16]: https://github.com/Automattic/social-previews/compare/v3.3.15...v3.3.16
+[3.3.15]: https://github.com/Automattic/social-previews/compare/v3.3.14...v3.3.15
+[3.3.14]: https://github.com/Automattic/social-previews/compare/v3.3.13...v3.3.14
+[3.3.13]: https://github.com/Automattic/social-previews/compare/v3.3.12...v3.3.13
+[3.3.12]: https://github.com/Automattic/social-previews/compare/v3.3.11...v3.3.12
+[3.3.11]: https://github.com/Automattic/social-previews/compare/v3.3.10...v3.3.11
+[3.3.10]: https://github.com/Automattic/social-previews/compare/v3.3.9...v3.3.10
+[3.3.9]: https://github.com/Automattic/social-previews/compare/v3.3.8...v3.3.9
+[3.3.8]: https://github.com/Automattic/social-previews/compare/v3.3.7...v3.3.8
+[3.3.7]: https://github.com/Automattic/social-previews/compare/v3.3.6...v3.3.7
+[3.3.6]: https://github.com/Automattic/social-previews/compare/v3.3.5...v3.3.6
+[3.3.5]: https://github.com/Automattic/social-previews/compare/v3.3.4...v3.3.5
+[3.3.4]: https://github.com/Automattic/social-previews/compare/v3.3.3...v3.3.4
+[3.3.3]: https://github.com/Automattic/social-previews/compare/v3.3.2...v3.3.3
+[3.3.2]: https://github.com/Automattic/social-previews/compare/v3.3.1...v3.3.2
+[3.3.1]: https://github.com/Automattic/social-previews/compare/v3.3.0...v3.3.1
+[3.3.0]: https://github.com/Automattic/social-previews/compare/v3.2.5...v3.3.0
+[3.2.5]: https://github.com/Automattic/social-previews/compare/v3.2.4...v3.2.5
+[3.2.4]: https://github.com/Automattic/social-previews/compare/v3.2.3...v3.2.4
+[3.2.3]: https://github.com/Automattic/social-previews/compare/v3.2.2...v3.2.3
+[3.2.2]: https://github.com/Automattic/social-previews/compare/v3.2.1...v3.2.2
+[3.2.1]: https://github.com/Automattic/social-previews/compare/v3.2.0...v3.2.1
 [3.2.0]: https://github.com/Automattic/social-previews/compare/v3.1.4...v3.2.0
 [3.1.4]: https://github.com/Automattic/social-previews/compare/v3.1.3...v3.1.4
 [3.1.3]: https://github.com/Automattic/social-previews/compare/v3.1.2...v3.1.3

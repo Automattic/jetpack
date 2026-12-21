@@ -1,15 +1,4 @@
-/**
- * Renders the structured tokens produced by the parser.
- *
- * Ported (simplified) from Calypso's logs-activity-formatted-block. Calypso
- * links entities into its own routes (/reader/blogs/…, /people/edit/…,
- * /plugins/…); in wp-admin we link into the equivalent core screens
- * (post.php, user-edit.php, plugins.php, themes.php, comment.php) via
- * `buildAdminLink`. Entities without a wp-admin equivalent (site, backup)
- * fall through to plain strong text. Direct URL ranges (release notes,
- * docs) still render as external links.
- */
-import { ExternalLink } from '@wordpress/components';
+import { Link } from '@wordpress/ui';
 import { Fragment, type MouseEvent, type ReactNode } from 'react';
 import { buildAdminLink } from '../admin-links';
 import type { ActivityBlockContent, ActivityBlockMeta, ActivityBlockNode } from './types';
@@ -44,7 +33,7 @@ const FilePath = ( { children }: { children: ReactNode } ) => (
 const isWordPressDotComUrl = ( url?: string | null ): boolean =>
 	!! url && url.startsWith( 'https://wordpress.com/' );
 
-const Link: BlockRenderer = ( { content, children, onClick, meta } ) => {
+const AnchorBlock: BlockRenderer = ( { content, children, onClick, meta } ) => {
 	const { url, activity, section, intent } = content;
 
 	if ( ! url ) {
@@ -73,7 +62,8 @@ const Link: BlockRenderer = ( { content, children, onClick, meta } ) => {
 	}
 
 	return (
-		<ExternalLink
+		<Link
+			openInNewTab
 			href={ url }
 			onClick={ onClick }
 			data-activity={ activity ?? meta.activity }
@@ -81,8 +71,32 @@ const Link: BlockRenderer = ( { content, children, onClick, meta } ) => {
 			data-intent={ intent ?? meta.intent }
 		>
 			{ children }
-		</ExternalLink>
+		</Link>
 	);
+};
+
+interface InitialStateWithBackupUrl {
+	jetpackStatus?: { backupUrlTemplate?: string };
+}
+
+declare const JPACTIVITYLOG_INITIAL_STATE: InitialStateWithBackupUrl | undefined;
+
+// The Backup dashboard's view of one backup, with `{rewindId}` to fill in; empty when it can't show one.
+const backupUrlTemplate: string =
+	( typeof JPACTIVITYLOG_INITIAL_STATE !== 'undefined'
+		? JPACTIVITYLOG_INITIAL_STATE?.jetpackStatus?.backupUrlTemplate
+		: undefined ) ?? '';
+
+const REWIND_ID = /^\d+(\.\d+)?$/;
+
+// A backup token opens that backup in the Backup dashboard, when there is one to open it in.
+const BackupLink: BlockRenderer = ( { content, children } ) => {
+	if ( ! backupUrlTemplate || ! REWIND_ID.test( content.rewindId ?? '' ) ) {
+		return <Fragment>{ children }</Fragment>;
+	}
+	// Encoded twice: the template puts the id inside the already-encoded `p` query arg.
+	const rewindId = encodeURIComponent( encodeURIComponent( content.rewindId as string ) );
+	return <a href={ backupUrlTemplate.replace( '{rewindId}', rewindId ) }>{ children }</a>;
 };
 
 // Resolve a token's wp-admin destination (if any). Entities without a
@@ -102,18 +116,17 @@ const blockTypeMapping: Record< string, BlockRenderer > = {
 	i: ( { children } ) => <Emphasis>{ children }</Emphasis>,
 	em: ( { children } ) => <Emphasis>{ children }</Emphasis>,
 	pre: ( { children } ) => <Preformatted>{ children }</Preformatted>,
-	a: Link,
-	link: Link,
+	a: AnchorBlock,
+	link: AnchorBlock,
 	filepath: ( { children } ) => <FilePath>{ children }</FilePath>,
 	post: EntityLink,
 	comment: EntityLink,
 	person: EntityLink,
 	plugin: EntityLink,
 	theme: EntityLink,
-	// site (we're already on it) and backup (needs the Backup plugin's own
-	// route) have no generic wp-admin target — render as plain text.
+	// site has no wp-admin target (we're already on it) — render as plain text.
 	site: ( { children } ) => <Fragment>{ children }</Fragment>,
-	backup: ( { children } ) => <Fragment>{ children }</Fragment>,
+	backup: BackupLink,
 };
 
 export const createFormattedBlock = ( mapping: Record< string, BlockRenderer > ) => {

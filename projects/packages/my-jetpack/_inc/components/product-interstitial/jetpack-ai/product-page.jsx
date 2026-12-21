@@ -1,30 +1,26 @@
 /**
  * External dependencies
  */
-import {
-	AdminPage,
-	Col,
-	Container,
-	JetpackLogo,
-	AiIcon,
-	getRedirectUrl,
-	Notice,
-} from '@automattic/jetpack-components';
-import { Button, Card, ExternalLink } from '@wordpress/components';
+import { AdminPage, Col, Container, AiIcon, getRedirectUrl } from '@automattic/jetpack-components';
+import { Button, Card } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Icon, plus, help, check } from '@wordpress/icons';
+import { Link, Notice } from '@wordpress/ui';
 import clsx from 'clsx';
 import debugFactory from 'debug';
 import { useCallback, useState, useEffect } from 'react';
 /**
  * Internal dependencies
  */
+import { MyJetpackRoutes } from '../../../constants';
 import useProduct from '../../../data/products/use-product';
+import useAdminShellScreenReturn from '../../../hooks/use-admin-shell-screen-return';
 import useAnalytics from '../../../hooks/use-analytics';
 import { useGoBack } from '../../../hooks/use-go-back';
 import useMyJetpackConnection from '../../../hooks/use-my-jetpack-connection';
 import useMyJetpackNavigate from '../../../hooks/use-my-jetpack-navigate';
+import { connectionScreenRoute, productsFrom } from '../../../utils/connect-url';
 import GoBackLink from '../../go-back-link';
 import LoadingBlock from '../../loading-block';
 import { ProductInterstitialMyJetpack } from '../../product-interstitial-modal';
@@ -37,14 +33,17 @@ const debug = debugFactory( 'my-jetpack:product-interstitial:jetpack-ai-product-
  * @return {object} React component for the product page
  */
 export default function () {
-	const { onClickGoBack } = useGoBack( { slug: 'jetpack-ai', fallback: '/products' } );
+	const { onClickGoBack, backTo } = useGoBack( {
+		slug: 'jetpack-ai',
+		fallback: MyJetpackRoutes.Features,
+	} );
 	const { detail, isLoading } = useProduct( 'jetpack-ai' );
 	const { description, aiAssistantFeature } = detail;
 	const [ showNotice, setShowNotice ] = useState( false );
 	const { isRegistered } = useMyJetpackConnection();
 
 	const videoTitleContentGeneration = __(
-		'Generate and edit content faster with Jetpack AI Assistant',
+		'Generate and edit content faster with Jetpack AI',
 		'jetpack-my-jetpack'
 	);
 	const videoTitleFeaturedImages = __(
@@ -89,7 +88,7 @@ export default function () {
 	// isRegistered works as a flag to know if the page can link to a post creation or not
 	const ctaURL = isRegistered
 		? 'post-new.php?use_ai_block=1&_wpnonce=' + window?.jetpackAi?.nonce
-		: '#/connection';
+		: '#' + connectionScreenRoute( productsFrom( 'jetpack-ai' ) );
 	const newPostCta = __( 'Create new post', 'jetpack-my-jetpack' );
 	const installCta = __(
 		'Connect to Jetpack to start using the AI Assistant',
@@ -188,12 +187,14 @@ export default function () {
 
 	const onNoticeClose = useCallback( () => setShowNotice( false ), [] );
 
-	useEffect( () => {
+	const recordView = useCallback( () => {
 		recordEvent( 'jetpack_ai_myjetpack_product_page_view', {
 			current_tier_slug: currentTier?.slug || '',
 			requests_count: allTimeRequests,
 		} );
 	}, [ allTimeRequests, currentTier?.slug, recordEvent ] );
+	useEffect( recordView, [ recordView ] );
+	useAdminShellScreenReturn( recordView );
 
 	useEffect( () => {
 		setShowNotice( showRenewalNotice || showUpgradeNotice );
@@ -205,25 +206,12 @@ export default function () {
 			breadcrumbs={
 				<GoBackLink
 					onClick={ onClickGoBack }
-					to="/products"
+					to={ backTo }
 					label={ __( 'My Jetpack', 'jetpack-my-jetpack' ) }
 				/>
 			}
 		>
 			<Container fluid horizontalSpacing={ 3 } horizontalGap={ 2 }>
-				<Col className={ clsx( styles[ 'product-interstitial__section' ] ) }>
-					<div
-						className={ clsx(
-							styles[ 'product-interstitial__section-wrapper-wide' ],
-							styles[ 'product-interstitial__product-header' ]
-						) }
-					>
-						<JetpackLogo />
-						<div className={ styles[ 'product-interstitial__product-header-name' ] }>
-							{ __( 'AI Assistant', 'jetpack-my-jetpack' ) }
-						</div>
-					</div>
-				</Col>
 				<Col className={ clsx( styles[ 'product-interstitial__section' ] ) }>
 					<div className={ styles[ 'product-interstitial__hero-section' ] }>
 						<div className={ styles[ 'product-interstitial__hero-content' ] }>
@@ -324,22 +312,22 @@ export default function () {
 					<div className={ styles[ 'product-interstitial__section-wrapper' ] }>
 						{ showNotice && (
 							<div className={ styles[ 'product-interstitial__ai-notice' ] }>
-								<Notice
-									actions={
-										tierPlansEnabled
-											? [
-													<Button key="upgrade" isPrimary onClick={ upgradeClickHandler }>
-														{ showRenewalNotice ? renewalNoticeCta : upgradeNoticeCta }
-													</Button>,
-											  ]
-											: {}
-									}
-									onClose={ onNoticeClose }
-									level={ showRenewalNotice ? 'warning' : 'error' }
-									title={ showRenewalNotice ? renewalNoticeTitle : upgradeNoticeTitle }
-								>
-									{ showRenewalNotice ? renewalNoticeBody : upgradeNoticeBody }
-								</Notice>
+								<Notice.Root intent={ showRenewalNotice ? 'warning' : 'error' }>
+									<Notice.Title>
+										{ showRenewalNotice ? renewalNoticeTitle : upgradeNoticeTitle }
+									</Notice.Title>
+									<Notice.Description>
+										{ showRenewalNotice ? renewalNoticeBody : upgradeNoticeBody }
+									</Notice.Description>
+									{ tierPlansEnabled && (
+										<Notice.Actions>
+											<Button key="upgrade" isPrimary onClick={ upgradeClickHandler }>
+												{ showRenewalNotice ? renewalNoticeCta : upgradeNoticeCta }
+											</Button>
+										</Notice.Actions>
+									) }
+									<Notice.CloseIconButton onClick={ onNoticeClose } />
+								</Notice.Root>
 							</div>
 						) }
 						<h2 className={ styles[ 'product-interstitial__section-heading' ] }>
@@ -526,9 +514,9 @@ export default function () {
 								'Help us improving the accuracy of our results and feel free to give us ideas for future implementations and improvements.',
 								'jetpack-my-jetpack'
 							) }{ ' ' }
-							<ExternalLink href={ feedbackURL }>
+							<Link openInNewTab href={ feedbackURL }>
 								{ __( 'Share your feedback!', 'jetpack-my-jetpack' ) }
-							</ExternalLink>
+							</Link>
 						</p>
 					</div>
 				</Col>

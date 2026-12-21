@@ -135,8 +135,8 @@ class LCP_State {
 	}
 
 	/**
-	 * Set the state to analyzed if all pages are done. Should be called wherever
-	 * a page's state is updated.
+	 * Set the state to analyzed if all pages are done, or keep it pending if not.
+	 * Should be called wherever a page's state is updated.
 	 */
 	private function maybe_set_analyzed() {
 		if ( empty( $this->state['pages'] ) ) {
@@ -148,6 +148,9 @@ class LCP_State {
 
 		if ( $is_done ) {
 			$this->state['status'] = self::ANALYSIS_STATES['analyzed'];
+		} elseif ( empty( $this->state['status_error'] ) ) {
+			// A late result shows that a run read as timed out is still going.
+			$this->state['status'] = self::ANALYSIS_STATES['pending'];
 		}
 	}
 
@@ -194,7 +197,19 @@ class LCP_State {
 	 * @since 4.0.0
 	 */
 	public function set_pages( $pages ) {
-		$this->state['pages'] = $pages;
+		// Guarantee every page carries a status. Entries from prepare_provider_data() only have
+		// `key` and `url`; set_pending_pages() normally supplies the status, but it marks each key
+		// only once, so a duplicate key would otherwise land here with no status and fail the
+		// lcp_state schema on write. Existing statuses (e.g. from a prior run) are preserved.
+		$this->state['pages'] = array_map(
+			function ( $page ) {
+				if ( ! isset( $page['status'] ) ) {
+					$page['status'] = self::PAGE_STATES['pending'];
+				}
+				return $page;
+			},
+			$pages
+		);
 		return $this;
 	}
 

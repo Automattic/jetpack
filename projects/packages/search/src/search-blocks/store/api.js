@@ -2,36 +2,54 @@ import { flatten } from 'q-flat';
 import { encode } from 'qss';
 
 /**
- * Fields to request from the v1.3 Jetpack Search API. Without an explicit
- * `fields[]` list the API only returns `date` / `post_id`, so result cards
- * render blank.
- *
- * Image alt text is intentionally omitted — the result card's `<img>` is
- * decorative (the surrounding anchor is `aria-hidden` with the title link as
- * the accessible target), so `alt=""` is correct and requesting alt text
- * would only add response bytes.
+ * Fields to request from the v1.3 search API. Without an explicit `fields[]`
+ * the API returns only `date`/`post_id`. Alt text is deliberately omitted —
+ * the result card's `<img>` is decorative (`alt=""`). WC fields are always
+ * requested; the store fetches once per page and any block can render the
+ * product layout.
  */
 export const SEARCH_FIELDS = [
+	'author',
 	'date',
 	'permalink.url.raw',
 	'post_type',
 	'title.default',
 	'has.image',
 	'image.url.raw',
+	'wc.formatted_price',
+	'wc.formatted_regular_price',
+	'wc.formatted_sale_price',
+	'meta._wc_average_rating.double',
+	'meta._wc_review_count.long',
 ];
 
 export const HIGHLIGHT_FIELDS = [ 'title', 'content' ];
 
 /**
- * Maps Search 3.0 sort UI values to the v1.3 API `sort` parameter. Keep the
- * UI keys aligned with src/instant-search/lib/constants.js SORT_OPTIONS so
- * the two surfaces stay interoperable.
+ * Sort UI key → v1.3 API `sort` value. Mirrors instant-search's
+ * `mapSortToApiValue`. Only keys that differ are listed; product-format keys
+ * pass through verbatim.
  */
 const SORT_QUERY_MAP = {
 	newest: 'date_desc',
 	oldest: 'date_asc',
 	relevance: 'score_default',
 };
+
+const SORT_PASSTHROUGH = new Set( [ 'rating_desc', 'price_asc', 'price_desc' ] );
+
+/**
+ * Translate store `sortOrder` to API `sort`.
+ *
+ * @param {string} sortOrder - UI-side sort key.
+ * @return {string} API value.
+ */
+function mapSortToApiValue( sortOrder ) {
+	if ( SORT_PASSTHROUGH.has( sortOrder ) ) {
+		return sortOrder;
+	}
+	return SORT_QUERY_MAP[ sortOrder ] ?? 'score_default';
+}
 
 // Mirrors Filter_Date::ALLOWED_INTERVALS. Doubles as the gate in
 // buildAggregations — ES 400s on unknown intervals.
@@ -47,20 +65,20 @@ const DATE_AGG_ORDERS = {
 };
 
 /**
- * Resolve ES field names and bucket format for a given filterConfig.
+ * Resolve ES field names and bucket format for a filterConfig.
  *
- * Mirrors src/instant-search/lib/api.js so deep links round-trip between
- * the instant-search overlay and Search 3.0 blocks: filter keys, aggregation
- * fields, and ES term fields must match exactly. Aggregations use the
- * `slug_slash_name` variants so each bucket carries both the slug (used as
- * the stored filter value) and the display label — no extra WP lookup on
- * the client.
+ * Mirrors `src/instant-search/lib/api.js` so deep links round-trip between
+ * the overlay and Search 3.0. Aggregations use `slug_slash_name` so each
+ * bucket carries both slug and label — no extra WP lookup.
  *
- * `bucketFormat`: `slash` splits on the first `/`, `plain` uses the key as
- * both value and label, `date` uses the bucket's `key_as_string` and a
- * locale-aware label from `formatDateBucketLabel`.
+ * `bucketFormat`: `slash` splits on first `/`, `plain` uses key for both,
+ * `date` uses `key_as_string` + `formatDateBucketLabel`.
  *
- * @param {object} config - FilterConfig entry from the store.
+ * Custom taxonomies routed through a reserved slot arrive with
+ * `effectiveSlug` pre-resolved server-side (`Filter_Checkbox::build_config()`),
+ * keeping this function pure. See `aggregationKeyFor` for the request-key swap.
+ *
+ * @param {object} config - FilterConfig entry.
  * @return {{ aggField: string|null, filterField: string|null, bucketFormat: 'slash'|'plain'|'date' }} Resolved fields.
  */
 export function resolveFilterFields( config ) {
@@ -87,9 +105,12 @@ export function resolveFilterFields( config ) {
 			if ( ! taxonomy ) {
 				return { aggField: null, filterField: null, bucketFormat: 'slash' };
 			}
+			// `effectiveSlug` pre-resolved server-side; falls back to
+			// `taxonomy` for older saved blocks that pre-date the field.
+			const effectiveSlug = config.effectiveSlug || taxonomy;
 			return {
-				aggField: `taxonomy.${ taxonomy }.slug_slash_name`,
-				filterField: `taxonomy.${ taxonomy }.slug`,
+				aggField: `taxonomy.${ effectiveSlug }.slug_slash_name`,
+				filterField: `taxonomy.${ effectiveSlug }.slug`,
 				bucketFormat: 'slash',
 			};
 		}
@@ -102,98 +123,101 @@ export function resolveFilterFields( config ) {
 				bucketFormat: 'slash',
 			};
 		case 'wc_stock_status':
-			// Reads WooCommerce-populated postmeta indexed under
-			// `meta._stock_status.value` with a `.raw` keyword subfield via
-			// the `meta_str_template` dynamic mapping. The terms-aggs
-			// whitelist (`meta\..*\.value\.raw` in
-			// class-wpcom-search-engine.php) admits this exact path. The
-			// `wc_*` prefix on the filterType marks the dependency on
-			// WC-populated meta even though no WC-side code is involved at
-			// query time.
+			// WC `product_visibility` taxonomy: presence of `outofstock` term
+			// means out-of-stock. Two-state only — backorder lives in
+			// `_stock_status` postmeta that the indexer drops. `buildAggregations`
+			// / `buildFilterClause` special-case the include + must_not.
 			return {
-				aggField: 'meta._stock_status.value.raw',
-				filterField: 'meta._stock_status.value.raw',
+				aggField: 'taxonomy.product_visibility.slug',
+				filterField: 'taxonomy.product_visibility.slug',
 				bucketFormat: 'plain',
 			};
 		case 'wc_rating':
-			// Reads WC's per-product `_wc_average_rating` meta. Aggregation
-			// uses a histogram (range aggs aren't whitelisted on the
-			// WPCOM v1.3 search API — `[aggs:range] is not whitelisted`)
-			// with `interval: 1, offset: 0.5` so bucket boundaries fall on
-			// half-integers, mirroring WC's `ROUND(avg_rating, 0)` star
-			// cutoffs from FilterData::get_rating_counts. Filter clauses
-			// use `range` per selected star, OR'd via `bool.should`.
-			// `buildAggregations` and `buildFilterClause` special-case this
-			// filterType because the standard `terms` agg / `term` clause
-			// don't apply.
+			// Reads `_wc_average_rating` meta via histogram (range aggs aren't
+			// whitelisted on v1.3). `interval=1, offset=0.5` puts buckets on
+			// half-integers, mirroring WC's `ROUND(avg_rating, 0)`.
 			return {
 				aggField: 'meta._wc_average_rating.double',
 				filterField: 'meta._wc_average_rating.double',
 				bucketFormat: 'plain',
 			};
 		case 'date':
-			// WPCOM v1.3 only whitelists `date` for date_histogram + range.
+			// v1.3 whitelists `date` only for date_histogram + range.
 			return { aggField: 'date', filterField: 'date', bucketFormat: 'date' };
 	}
 	return { aggField: null, filterField: null, bucketFormat: 'plain' };
 }
 
 /**
- * Star buckets for `wc_rating` filter clauses. Mirrors WC's
- * `ROUND(avg_rating, 0)` semantics: star=5 covers avg ∈ [4.5, ∞),
- * star=4 covers [3.5, 4.5), down to star=1 covering [0.5, 1.5).
- *
- * Products with `_wc_average_rating` < 0.5 fall into a histogram
- * bucket at -0.5 with no corresponding star entry — they're returned
- * in unfiltered results but cannot be selected via the rating filter.
- * This matches WC's own `ROUND(avg_rating, 0)` filter UI which has
- * no "0-star" option either; when the front-end filter block lands
- * (DSGWOO-equivalent on the Search 3.0 side) it will surface only the
- * 1–5 entries here.
- *
- * Aggregation uses a histogram (range aggs aren't whitelisted on the
- * WPCOM v1.3 search API). `histogramKey` is the bucket key the
- * histogram emits for that star band when called with `interval: 1`
- * and `offset: 0.5` — useful for response-side bucket → star
- * projection.
+ * Lower bounds for the rating filter. `?rating_filter[]=N` matches
+ * `avg ≥ N − 0.5` — half-integers mirror WC's `ROUND(avg_rating, 0)` so
+ * "4★ & up" is a true superset of higher-star rows. Single-bound by design
+ * (Amazon/Etsy/Wayfair convention). Avg < 0.5 has no star entry — matches WC's UI.
  */
 export const WC_RATING_RANGES = [
-	{ key: '1', from: 0.5, to: 1.5, histogramKey: 0.5 },
-	{ key: '2', from: 1.5, to: 2.5, histogramKey: 1.5 },
-	{ key: '3', from: 2.5, to: 3.5, histogramKey: 2.5 },
-	{ key: '4', from: 3.5, to: 4.5, histogramKey: 3.5 },
-	{ key: '5', from: 4.5, histogramKey: 4.5 },
+	{ key: '1', from: 0.5 },
+	{ key: '2', from: 1.5 },
+	{ key: '3', from: 2.5 },
+	{ key: '4', from: 3.5 },
+	{ key: '5', from: 4.5 },
 ];
 
 /**
- * Build ES aggregation requests from the filterConfigs registered by each
- * filter block's render.php.
+ * Aggregation request key. Mapped custom taxonomies aggregate under their
+ * slot slug — the WPCOM proxy validates agg names against indexable
+ * taxonomies (a non-indexed user slug silently returns nothing).
+ * `remapAggregationsToFilterKeys` in `store/index.js` reverses this for downstream consumers.
  *
- * `terms` for filter-checkbox: `alpha` → `_key: asc` is just a hint; the
- * shared store's `checkboxFilterItems` resorts by visible label so slug
- * and display name can diverge (e.g. `food-news` → "Restaurant Reviews").
+ * @param {string} filterKey - User-facing filter key.
+ * @param {object} config    - FilterConfig entry.
+ * @return {string} Agg request key.
+ */
+export function aggregationKeyFor( filterKey, config ) {
+	const slug = config?.effectiveSlug;
+	if ( slug && config?.taxonomy && slug !== config.taxonomy ) {
+		return slug;
+	}
+	return filterKey;
+}
+
+/**
+ * Build ES aggregation requests from registered filterConfigs.
  *
- * `date_histogram` for filter-date: format request makes `key_as_string`
- * match the URL slug. No `size`; the client slices to `maxItems`.
+ * `terms` ordering by `alpha` is a hint only — `checkboxFilterItems` resorts
+ * by visible label so slug and label can diverge (`food-news` → "Restaurant Reviews").
+ * `date_histogram` `format` makes `key_as_string` match the URL slug; no
+ * `size`, client slices to `maxItems`.
  *
  * @param {object} filterConfigs - { [filterKey]: FilterConfig } map.
- * @return {object} Aggregations payload for the v1.3 search API.
+ * @return {object} Aggregations payload.
  */
 export function buildAggregations( filterConfigs ) {
 	const aggregations = {};
 	for ( const [ filterKey, config ] of Object.entries( filterConfigs ?? {} ) ) {
-		// Rating gets a histogram aggregation. `range` aggs aren't
-		// whitelisted on the v1.3 API; histogram interval=1 with offset=0.5
-		// produces buckets keyed at .5 boundaries, mirroring WC's
-		// ROUND(avg_rating) star buckets.
+		const aggKey = aggregationKeyFor( filterKey, config );
+		// Histogram instead of `range` (not whitelisted on v1.3).
 		if ( config?.filterType === 'wc_rating' ) {
 			const { aggField: ratingField } = resolveFilterFields( config );
-			aggregations[ filterKey ] = {
+			aggregations[ aggKey ] = {
 				histogram: {
 					field: ratingField,
 					interval: 1,
 					offset: 0.5,
 					min_doc_count: 0,
+				},
+			};
+			continue;
+		}
+
+		// Probe only `outofstock` (in-stock = `total - outofstock`); `include`
+		// keeps `featured` / `rated-N` / etc. out of the response.
+		if ( config?.filterType === 'wc_stock_status' ) {
+			const { aggField: stockField } = resolveFilterFields( config );
+			aggregations[ aggKey ] = {
+				terms: {
+					field: stockField,
+					include: [ 'outofstock' ],
+					size: 1,
 				},
 			};
 			continue;
@@ -206,7 +230,7 @@ export function buildAggregations( filterConfigs ) {
 		if ( config?.filterType === 'date' ) {
 			const interval = DATE_HISTOGRAM_FORMATS[ config.interval ] ? config.interval : 'year';
 			const order = DATE_AGG_ORDERS[ config.bucketSortOrder ] ?? DATE_AGG_ORDERS.newest;
-			aggregations[ filterKey ] = {
+			aggregations[ aggKey ] = {
 				date_histogram: {
 					field: aggField,
 					calendar_interval: interval,
@@ -218,7 +242,7 @@ export function buildAggregations( filterConfigs ) {
 			continue;
 		}
 		const order = config?.bucketSortOrder === 'alpha' ? { _key: 'asc' } : { _count: 'desc' };
-		aggregations[ filterKey ] = {
+		aggregations[ aggKey ] = {
 			terms: {
 				field: aggField,
 				size: Math.max( 1, config.maxItems ?? 10 ),
@@ -272,14 +296,16 @@ function dateRangeFromSlug( value, interval ) {
 /**
  * Build the ES filter clause from active selections.
  *
- * OR within a single filter key (`bool.should`); AND across keys
- * (`bool.must`). Diverges from the legacy instant-search overlay which ANDs
- * multi-value selections — Search 3.0 follows the broaden-on-click UX of
- * modern faceted search.
+ * Default: OR within a key (`bool.should`), AND across keys (`bool.must`).
+ * Diverges from the legacy overlay's all-AND — Search 3.0 follows
+ * modern faceted-search broaden-on-click UX.
+ *
+ * Taxonomy filters can opt into AND via `config.queryType === 'and'` (the
+ * filter-checkbox Logic inspector). See `Filter_Checkbox::normalize_query_type()`.
  *
  * @param {object} activeFilters - { [filterKey]: string[] } selections.
  * @param {object} filterConfigs - { [filterKey]: FilterConfig } map.
- * @return {object|undefined} `{ bool: { must: [...] } }` or undefined when nothing selected.
+ * @return {object|undefined} `{ bool: { must: [...] } }` or undefined.
  */
 export function buildFilterClause( activeFilters, filterConfigs ) {
 	const must = [];
@@ -289,20 +315,29 @@ export function buildFilterClause( activeFilters, filterConfigs ) {
 		}
 		const config = filterConfigs?.[ filterKey ];
 
-		// Rating: each selected star level maps to a range clause on
-		// the rating field resolved from the config; multiple selections OR.
+		// Two-state: `outofstock` narrows; `instock` is `must_not outofstock`.
+		// Both selected = no constraint (term + must_not would zero results).
+		if ( config?.filterType === 'wc_stock_status' ) {
+			const set = new Set( values.map( v => String( v ) ) );
+			const wantsOut = set.has( 'outofstock' );
+			const wantsIn = set.has( 'instock' );
+			if ( wantsOut === wantsIn ) {
+				continue;
+			}
+			const { filterField: stockField } = resolveFilterFields( config );
+			const term = { term: { [ stockField ]: 'outofstock' } };
+			must.push( wantsOut ? term : { bool: { must_not: [ term ] } } );
+			continue;
+		}
+
+		// Each star → `≥ N − 0.5` range. Block is single-select; multi-value
+		// URLs OR to the lowest threshold (harmless for stale deep links).
 		if ( config?.filterType === 'wc_rating' ) {
 			const { filterField: ratingField } = resolveFilterFields( config );
 			const ranges = values
 				.map( value => WC_RATING_RANGES.find( r => r.key === String( value ) ) )
 				.filter( Boolean )
-				.map( r => {
-					const range = { gte: r.from };
-					if ( r.to !== undefined ) {
-						range.lt = r.to;
-					}
-					return { range: { [ ratingField ]: range } };
-				} );
+				.map( r => ( { range: { [ ratingField ]: { gte: r.from } } } ) );
 			if ( ranges.length === 0 ) {
 				continue;
 			}
@@ -329,13 +364,40 @@ export function buildFilterClause( activeFilters, filterConfigs ) {
 		if ( clauses.length === 0 ) {
 			continue;
 		}
-		must.push( clauses.length === 1 ? clauses[ 0 ] : { bool: { should: clauses } } );
+		// AND applies to taxonomy filters only (see header). Single-clause
+		// short-circuit covers both branches.
+		if ( clauses.length === 1 ) {
+			must.push( clauses[ 0 ] );
+		} else if ( config?.queryType === 'and' && config?.filterType === 'taxonomy' ) {
+			must.push( ...clauses );
+		} else {
+			must.push( { bool: { should: clauses } } );
+		}
 	}
 	return must.length ? { bool: { must } } : undefined;
 }
 
-// Memoized: `filterItems` re-runs on every state read and may invoke
-// `formatDateBucketLabel` once per bucket.
+/**
+ * `term` clauses for single-select static filters (`filter-static`). The
+ * `filter_id` is used directly as the ES field name. Mirrors the legacy
+ * overlay at `src/instant-search/store/effects.js`.
+ *
+ * @param {object} selections    - { [filterKey]: string } single-select values.
+ * @param {object} filterConfigs - { [filterKey]: FilterConfig } map.
+ * @return {Array<object>} `must` clauses; empty when nothing selected.
+ */
+export function buildStaticFilterClauses( selections, filterConfigs ) {
+	const clauses = [];
+	for ( const [ filterKey, value ] of Object.entries( selections ?? {} ) ) {
+		if ( ! value || filterConfigs?.[ filterKey ]?.kind !== 'static' ) {
+			continue;
+		}
+		clauses.push( { term: { [ filterKey ]: value } } );
+	}
+	return clauses;
+}
+
+// Memoized — `filterItems` re-runs on every state read.
 const monthLabelFormatters = new Map();
 
 /**
@@ -395,26 +457,99 @@ function getMonthLabelFormatter( locale ) {
 }
 
 /**
- * Build the full search API URL with query params.
- * Mirrors the 3-path routing in src/instant-search/lib/api.js.
+ * `bool.must` clauses for the page-level post-type scope set on the
+ * `search-results` block. Includes → `bool.should`, excludes →
+ * `bool.must_not`. Single-slug include emits a bare `term` (shorter URL);
+ * excludes always wrap because ES has no bare-term negation.
  *
- * @param {object}      opts                 - Options.
- * @param {number}      opts.siteId          - Site ID.
- * @param {string}      opts.searchQuery     - Search query string.
- * @param {string}      opts.sortOrder       - 'relevance' | 'newest' | 'oldest'.
- * @param {string|null} opts.pageHandle      - Cursor for pagination.
- * @param {boolean}     opts.isPrivateSite   - Whether the site is private.
- * @param {boolean}     opts.isWpcom         - Whether the site runs on WordPress.com.
- * @param {string}      opts.apiRoot         - WordPress REST API root URL.
- * @param {object}      [opts.activeFilters] - { [filterKey]: string[] } selected filters.
- * @param {object}      [opts.filterConfigs] - { [filterKey]: FilterConfig } registered filters.
- * @param {string}      [opts.homeUrl]       - Home URL; required for private WPcom sites.
- * @param {object|null} [opts.priceRange]    - `{ min, max }` numeric range against the
- *                                           `wc.price` ES field. Either bound may be null
- *                                           for a half-open range. Read by future product
- *                                           filter blocks driven by `min_price` / `max_price`
- *                                           URL params.
- * @return {string} Full URL to call.
+ * @param {object|null} staticPostTypes - `{ include, exclude }` slug lists.
+ * @return {Array<object>} ES filter clauses, possibly empty.
+ */
+export function buildStaticPostTypeClauses( staticPostTypes ) {
+	if ( ! staticPostTypes ) {
+		return [];
+	}
+	const clauses = [];
+	const include = Array.isArray( staticPostTypes.include ) ? staticPostTypes.include : [];
+	const exclude = Array.isArray( staticPostTypes.exclude ) ? staticPostTypes.exclude : [];
+
+	if ( include.length > 0 ) {
+		const should = include.map( slug => ( { term: { post_type: slug } } ) );
+		clauses.push( should.length === 1 ? should[ 0 ] : { bool: { should } } );
+	}
+	if ( exclude.length > 0 ) {
+		clauses.push( {
+			bool: {
+				must_not: exclude.map( slug => ( { term: { post_type: slug } } ) ),
+			},
+		} );
+	}
+	return clauses;
+}
+
+/**
+ * Resolve `custom_results` post IDs for the current query.
+ * Mirrors Instant Search's exact / `regex:` pattern matching.
+ *
+ * @param {string} searchQuery   - Current search query.
+ * @param {Array}  customResults - `{ pattern, ids }[]` from Instant Search options.
+ * @return {Array|null} Matching post IDs, or null when none apply.
+ */
+export function resolveCustomResults( searchQuery, customResults ) {
+	if ( ! Array.isArray( customResults ) || customResults.length === 0 ) {
+		return null;
+	}
+	const query = searchQuery || '';
+	for ( const rule of customResults ) {
+		if ( ! rule || typeof rule.pattern !== 'string' || ! Array.isArray( rule.ids ) ) {
+			continue;
+		}
+		let pattern = rule.pattern;
+		if ( pattern.startsWith( 'regex:' ) ) {
+			pattern = '^' + pattern.replace( 'regex:', '' ) + '$';
+			let matches;
+			try {
+				matches = query.match( pattern );
+			} catch {
+				// Invalid regex is skipped, not fatal — matches the PHP helper.
+				continue;
+			}
+			if ( matches ) {
+				return rule.ids;
+			}
+		} else if ( query === pattern ) {
+			return rule.ids;
+		}
+	}
+	return null;
+}
+
+/**
+ * Build the full search API URL. Mirrors the 3-path routing in
+ * `src/instant-search/lib/api.js`.
+ *
+ * @param {object}               opts                            - Options.
+ * @param {number}               opts.siteId                     - Site ID.
+ * @param {string}               opts.searchQuery                - Query string.
+ * @param {string}               opts.sortOrder                  - Sort key (Woo adds rating_desc/price_*).
+ * @param {string|null}          opts.pageHandle                 - Pagination cursor.
+ * @param {boolean}              opts.isPrivateSite              - Private site flag.
+ * @param {boolean}              opts.isWpcom                    - WPCOM flag.
+ * @param {string}               opts.apiRoot                    - WP REST API root.
+ * @param {object}               [opts.activeFilters]            - { [filterKey]: string[] }.
+ * @param {object}               [opts.filterConfigs]            - { [filterKey]: FilterConfig }.
+ * @param {string}               [opts.homeUrl]                  - Required for private WPcom sites.
+ * @param {object|null}          [opts.priceRange]               - `{ min, max }` against `wc.price`.
+ * @param {object|null}          [opts.staticPostTypes]          - `{include, exclude}` page-level scope from search-results.
+ * @param {object}               [opts.staticFilterSelections]   - { [filterKey]: string } static-filter values.
+ * @param {number}               [opts.size]                     - Results per page, resolved server-side from `search-results`' `resultsPerPage`.
+ * @param {boolean}              [opts.highlightPhraseOnly]      - Forward `highlight_phrase_only` from Instant Search options.
+ * @param {string[]}             [opts.highlightFilterStopwords] - Forward `highlight_filter_stopwords` from Instant Search options.
+ * @param {string[]|null}        [opts.highlightFields]          - Override default `highlight_fields` from Instant Search options.
+ * @param {Array<number|string>} [opts.additionalBlogIds]        - Forward `additional_blog_ids` from Instant Search options.
+ * @param {object|null}          [opts.adminQueryFilter]         - Extra ES clause from Instant Search options.
+ * @param {Array}                [opts.customResults]            - `{ pattern, ids }[]` from Instant Search options.
+ * @return {string} Full URL.
  */
 export function buildSearchUrl( {
 	siteId,
@@ -428,18 +563,27 @@ export function buildSearchUrl( {
 	filterConfigs = {},
 	homeUrl = '',
 	priceRange = null,
+	staticPostTypes = null,
+	staticFilterSelections = {},
+	size = 10,
+	highlightPhraseOnly = false,
+	highlightFilterStopwords = [],
+	highlightFields = null,
+	additionalBlogIds = [],
+	adminQueryFilter = null,
+	customResults = [],
 } ) {
-	// `qss.encode()` runs `encodeURIComponent` on every value, so we pass the
-	// raw query here. The instant-search code double-encodes (pre-encodes
-	// before handing to qss), which works today only because the v1.3 API
-	// silently tolerates it — queries with `&`, `+`, or non-ASCII characters
-	// would otherwise search for the wrong string.
+	// `qss.encode()` encodes every value, so we pass the raw query. The
+	// overlay double-encodes; v1.3 tolerates it today but breaks on `&`/`+`/non-ASCII.
 	const params = {
 		query: searchQuery || '',
-		sort: SORT_QUERY_MAP[ sortOrder ] ?? 'score_default',
-		size: 10,
-		fields: SEARCH_FIELDS,
-		highlight_fields: HIGHLIGHT_FIELDS,
+		sort: mapSortToApiValue( sortOrder ),
+		size,
+		fields: [ ...SEARCH_FIELDS ],
+		highlight_fields:
+			Array.isArray( highlightFields ) && highlightFields.length > 0
+				? highlightFields
+				: HIGHLIGHT_FIELDS,
 	};
 
 	const aggregations = buildAggregations( filterConfigs );
@@ -447,9 +591,20 @@ export function buildSearchUrl( {
 		params.aggregations = aggregations;
 	}
 
-	// `buildFilterClause` returns either `{ bool: { must: [...] } }` or
-	// `undefined` — the spread below relies on that shape contract.
+	// `buildFilterClause` returns `{ bool: { must: [...] } }` or `undefined`.
 	let filter = buildFilterClause( activeFilters, filterConfigs );
+	const staticPostTypeClauses = buildStaticPostTypeClauses( staticPostTypes );
+	if ( staticPostTypeClauses.length > 0 ) {
+		filter = filter
+			? { bool: { must: [ ...filter.bool.must, ...staticPostTypeClauses ] } }
+			: { bool: { must: [ ...staticPostTypeClauses ] } };
+	}
+	const staticFilterClauses = buildStaticFilterClauses( staticFilterSelections, filterConfigs );
+	if ( staticFilterClauses.length > 0 ) {
+		filter = filter
+			? { bool: { must: [ ...filter.bool.must, ...staticFilterClauses ] } }
+			: { bool: { must: [ ...staticFilterClauses ] } };
+	}
 	if ( priceRange && ( priceRange.min != null || priceRange.max != null ) ) {
 		const range = {};
 		if ( priceRange.min != null ) {
@@ -459,16 +614,39 @@ export function buildSearchUrl( {
 			range.lte = priceRange.max;
 		}
 		const rangeClause = { range: { 'wc.price': range } };
-		// Build a fresh wrapper rather than mutating the object returned by
-		// `buildFilterClause` — safe today because that helper always returns
-		// a freshly constructed object, but the non-mutating shape stays
-		// correct if memoisation or caching is added later.
+		// Build a fresh wrapper — keeps the shape correct if `buildFilterClause`
+		// ever memoizes its return.
 		filter = filter
 			? { bool: { must: [ ...filter.bool.must, rangeClause ] } }
 			: { bool: { must: [ rangeClause ] } };
 	}
+	if ( adminQueryFilter ) {
+		filter = filter
+			? { bool: { must: [ ...filter.bool.must, adminQueryFilter ] } }
+			: { bool: { must: [ adminQueryFilter ] } };
+	}
 	if ( filter ) {
 		params.filter = filter;
+	}
+
+	if ( highlightPhraseOnly ) {
+		params.highlight_phrase_only = true;
+	}
+
+	if ( Array.isArray( highlightFilterStopwords ) && highlightFilterStopwords.length > 0 ) {
+		params.highlight_filter_stopwords = highlightFilterStopwords;
+	}
+
+	if ( Array.isArray( additionalBlogIds ) && additionalBlogIds.length > 0 ) {
+		params.additional_blog_ids = additionalBlogIds;
+		params.fields = [
+			...new Set( [ ...params.fields, 'author', 'blog_name', 'blog_icon_url', 'blog_id' ] ),
+		];
+	}
+
+	const matchedCustomResults = resolveCustomResults( searchQuery, customResults );
+	if ( matchedCustomResults ) {
+		params.custom_results = matchedCustomResults;
 	}
 
 	if ( pageHandle ) {

@@ -1,22 +1,32 @@
 import {
 	CheckmarkIcon,
 	getIconBySlug,
-	Text,
-	H3,
+	getRedirectUrl,
+	PricingTableHeader,
+	Text as JetpackText,
 	TermsOfService,
 } from '@automattic/jetpack-components';
+import {
+	BundleCardHeader,
+	BundlePricingHeader,
+	ComparisonPrice,
+	getPriceDescription,
+} from '@automattic/jetpack-components/bundle-pricing-table';
+import { getProductPrice } from '@automattic/jetpack-components/product-price';
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
-import { getCurrencyObject } from '@automattic/number-formatters';
-import { ExternalLink, Notice } from '@wordpress/components';
+import { formatCurrency, getCurrencyObject } from '@automattic/number-formatters';
 import { __, sprintf } from '@wordpress/i18n';
-import { Icon, check, plus, starFilled } from '@wordpress/icons';
+import { Icon, check, plus } from '@wordpress/icons';
+import { Link, Notice, SelectControl, Text } from '@wordpress/ui';
 import clsx from 'clsx';
-import { useCallback, useState, useEffect } from 'react';
+import { Fragment, useCallback, useState, useEffect } from 'react';
 import useProduct from '../../data/products/use-product';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import useAnalytics from '../../hooks/use-analytics';
 import { useRedirectToReferrer } from '../../hooks/use-redirect-to-referrer';
+import CantInstallPluginNotice, { isPluginInstallBlocked } from '../cant-install-plugin-notice';
 import LoadingBlock from '../loading-block';
+import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
 import ProductDetailButton from '../product-detail-button';
 import styles from './style.module.scss';
 
@@ -30,7 +40,7 @@ import styles from './style.module.scss';
  * @return {object}                Price react component.
  */
 function Price( { value, currency, isOld } ) {
-	if ( ! value || ! currency ) {
+	if ( value == null || ! currency ) {
 		return null;
 	}
 
@@ -40,17 +50,16 @@ function Price( { value, currency, isOld } ) {
 		[ styles[ 'is-old' ] ]: isOld,
 	} );
 
-	return (
-		<Text className={ classNames } variant="headline-medium" component="p">
-			<Text component="sup" variant="title-medium">
-				{ priceObject.symbol }
-			</Text>
+	const SupSymbol = <sup>{ priceObject.symbol }</sup>;
+	const SupFraction = <sup>{ priceObject.fraction }</sup>;
+	const PriceTag = (
+		<p>
+			<Text render={ SupSymbol } variant="heading-xl"></Text>
 			{ priceObject.integer }
-			<Text component="sup" variant="title-medium">
-				{ priceObject.fraction }
-			</Text>
-		</Text>
+			<Text render={ SupFraction } variant="heading-xl"></Text>
+		</p>
 	);
+	return <Text className={ classNames } variant="heading-2xl" render={ PriceTag }></Text>;
 }
 
 /**
@@ -70,6 +79,8 @@ function Price( { value, currency, isOld } ) {
  * @param {boolean}                   [props.isFetching]           - Whether the product is being activated
  * @param {boolean}                   [props.isFetchingSuccess]    - Whether the product was activated successfully
  * @param {boolean}                   [props.isUpsell]             - Whether the product is an upsell
+ * @param {boolean}                   [props.asPricingHeader]      - Render the purchase controls in a pricing table.
+ * @param {string}                    [props.checkoutBackUrl]      - Where checkout's Back button goes
  * @return {object}                               ProductDetailCard react component.
  */
 const ProductDetailCard = ( {
@@ -86,6 +97,8 @@ const ProductDetailCard = ( {
 	isFetching = false,
 	isFetchingSuccess = false,
 	isUpsell = false,
+	asPricingHeader = false,
+	checkoutBackUrl,
 } ) => {
 	const {
 		fileSystemWriteAccess = 'no',
@@ -95,6 +108,11 @@ const ProductDetailCard = ( {
 	} = getMyJetpackWindowInitialState();
 
 	const { detail, isLoading: isProductLoading } = useProduct( slug );
+	const { detail: proDetail } = useProduct( 'pro' );
+	const isProExperience =
+		slug === 'pro' ||
+		proDetail?.pricingForUi?.catalogAvailable === true ||
+		( detail?.isBundle && detail?.pricingForUi?.available === false );
 
 	const {
 		name,
@@ -109,22 +127,31 @@ const ProductDetailCard = ( {
 		status,
 		pluginSlug,
 		postCheckoutUrl,
+		managePaidPlanPurchaseUrl,
 	} = detail;
 
-	const isBundleUpsell = isBundle && isUpsell;
-	const cantInstallPlugin = status === 'plugin_absent' && 'no' === fileSystemWriteAccess;
+	const [ selectedTerm, setSelectedTerm ] = useState( '' );
+	const handleTermChange = useCallback( term => setSelectedTerm( term?.value ?? '' ), [] );
+	const availableTerms = asPricingHeader
+		? []
+		: pricingForUi?.terms?.filter( term => term.available === true ) || [];
+	const selectedPricing =
+		availableTerms.find( term => term.wpcomProductSlug === selectedTerm ) ||
+		availableTerms[ 0 ] ||
+		pricingForUi;
+	const bundleUnavailable =
+		isBundle && isProExperience && ! hasPaidPlanForProduct && selectedPricing?.available !== true;
+	const manageBundle = isBundle && hasPaidPlanForProduct && isProExperience;
+	const termLabels = {
+		year: __( 'Yearly', 'jetpack-my-jetpack' ),
+		'two years': __( 'Every two years', 'jetpack-my-jetpack' ),
+		month: __( 'Monthly', 'jetpack-my-jetpack' ),
+	};
 
-	const {
-		isFree,
-		trialAvailable,
-		fullPricePerMonth: price,
-		currencyCode,
-		discountPricePerMonth: discountPrice,
-		wpcomProductSlug,
-		wpcomFreeProductSlug,
-		introductoryOffer,
-		productTerm,
-	} = pricingForUi || {};
+	const isBundleUpsell = isBundle && isUpsell;
+
+	const { isFree, trialAvailable, currencyCode, wpcomProductSlug, wpcomFreeProductSlug } =
+		selectedPricing || {};
 
 	const { recordEvent } = useAnalytics();
 
@@ -145,6 +172,7 @@ const ProductDetailCard = ( {
 	 * Function to handle the redirect URL selection.
 	 * - postCheckoutUrl is the URL provided by the product API and is the preferred URL
 	 * - referrerURL is the referrer URL, in case the redirect_to_referrer flag was provided
+	 * - the feature's details, when the pricing page was opened from one
 	 * - myJetpackCheckoutUri is the default URL
 	 */
 	const getCheckoutRedirectUrl = useCallback( () => {
@@ -156,7 +184,7 @@ const ProductDetailCard = ( {
 			return referrerURL;
 		}
 
-		return myJetpackCheckoutUri;
+		return getFeatureCheckoutReturnUrl() || myJetpackCheckoutUri;
 	}, [ postCheckoutUrl, referrerURL, myJetpackCheckoutUri ] );
 
 	const checkoutRedirectUrl = getCheckoutRedirectUrl();
@@ -171,6 +199,7 @@ const ProductDetailCard = ( {
 			from: 'my-jetpack',
 			quantity,
 			useBlogIdSuffix: true,
+			checkoutBackUrl,
 		} );
 
 	const { run: trialCheckoutRedirect, hasCheckoutStarted: hasTrialCheckoutStarted } =
@@ -183,46 +212,24 @@ const ProductDetailCard = ( {
 			from: 'my-jetpack',
 			quantity,
 			useBlogIdSuffix: true,
+			checkoutBackUrl,
 		} );
 
 	// Suppported products icons.
 	const icons = isBundleUpsell
 		? supportedProducts
-				.join( '_plus_' )
-				.split( '_' )
-				.map( ( iconSlug, i ) => {
-					if ( iconSlug === 'plus' ) {
-						return (
-							<Icon
-								className={ styles[ 'plus-icon' ] }
-								key={ `icon-plugs${ i }` }
-								icon={ plus }
-								size={ 14 }
-							/>
-						);
-					}
-
-					const SupportedProductIcon = getIconBySlug( iconSlug );
-					return <SupportedProductIcon key={ iconSlug } size={ 24 } />;
-				} )
+				.map( iconSlug => [
+					iconSlug,
+					getIconBySlug( iconSlug === 'jetpack-ai' ? 'ai' : iconSlug ),
+				] )
+				.filter( ( [ , SupportedProductIcon ] ) => SupportedProductIcon )
+				.map( ( [ iconSlug, SupportedProductIcon ], i ) => (
+					<span key={ iconSlug } className={ styles[ 'product-bundle-icon-item' ] }>
+						{ i > 0 && <Icon className={ styles[ 'plus-icon' ] } icon={ plus } size={ 14 } /> }
+						<SupportedProductIcon size={ 24 } />
+					</span>
+				) )
 		: null;
-
-	let priceDescription;
-	if ( introductoryOffer?.intervalUnit === 'month' && introductoryOffer?.intervalCount === 1 ) {
-		priceDescription = sprintf(
-			// translators: %s is the monthly price for a product
-			__( 'trial for the first month, then $%s /month, billed yearly', 'jetpack-my-jetpack' ),
-			price
-		);
-	} else if ( productTerm === 'year' ) {
-		priceDescription = __( '/month, paid yearly', 'jetpack-my-jetpack' );
-	} else {
-		priceDescription = __(
-			'/month',
-			'jetpack-my-jetpack',
-			/* dummy arg to avoid bad minification */ 0
-		);
-	}
 
 	const disclaimerClickHandler = useCallback(
 		id => {
@@ -244,7 +251,7 @@ const ProductDetailCard = ( {
 	 * @return {object}            Icon Product component.
 	 */
 	function ProductIcon( { slug: iconSlug } ) {
-		const ProIcon = getIconBySlug( iconSlug );
+		const ProIcon = getIconBySlug( iconSlug === 'pro' ? 'jetpack' : iconSlug );
 		if ( ! ProIcon ) {
 			return null;
 		}
@@ -267,25 +274,241 @@ const ProductDetailCard = ( {
 					/* translators: %s: product name. */
 					__( 'Install %s', 'jetpack-my-jetpack' ),
 					productMoniker
-			  )
+				)
 			: sprintf(
 					/* translators: %s: the product name. */
 					__( 'Get %s', 'jetpack-my-jetpack' ),
 					productMoniker
-			  );
-	const ctaLabel = ctaButtonLabel || defaultCtaLabel;
+				);
+	const ctaLabel = manageBundle
+		? __( 'Manage plan', 'jetpack-my-jetpack' )
+		: ctaButtonLabel || defaultCtaLabel;
 
 	const clickHandler = useCallback( () => {
 		trackButtonClick( { cta_text: ctaLabel } );
-		onClick?.( mainCheckoutRedirect, detail );
-	}, [ onClick, trackButtonClick, mainCheckoutRedirect, detail, ctaLabel ] );
+		if ( bundleUnavailable ) {
+			return;
+		}
+		if ( manageBundle ) {
+			window.location.href = managePaidPlanPurchaseUrl;
+			return;
+		}
+		onClick?.( mainCheckoutRedirect, { ...detail, pricingForUi: selectedPricing } );
+	}, [
+		onClick,
+		trackButtonClick,
+		mainCheckoutRedirect,
+		detail,
+		ctaLabel,
+		bundleUnavailable,
+		manageBundle,
+		managePaidPlanPurchaseUrl,
+		selectedPricing,
+	] );
 
 	const trialClickHandler = useCallback( () => {
 		trackButtonClick( { custom_slug: wpcomFreeProductSlug, cta_text: 'Start for free' } );
 		onClick?.( trialCheckoutRedirect, detail );
 	}, [ onClick, trackButtonClick, trialCheckoutRedirect, wpcomFreeProductSlug, detail ] );
 
-	const productPrice = introductoryOffer?.reason ? price : discountPrice;
+	const display = getProductPrice( selectedPricing || {} );
+	const { price, offPrice, introMonths, firstYear } = display;
+	const productPrice = offPrice ?? price;
+
+	if ( isBundleUpsell && bundleUnavailable ) {
+		return null;
+	}
+	const cantInstallPlugin = isPluginInstallBlocked( status, fileSystemWriteAccess );
+	const termOptions = availableTerms.map( term => ( {
+		label: termLabels[ term.productTerm ],
+		value: term.wpcomProductSlug,
+	} ) );
+
+	const purchaseControls = (
+		<>
+			{ isProductLoading && <LoadingBlock width="100%" height="70px" spaceBelow /> }
+			{ asPricingHeader && needsPurchase && ! bundleUnavailable && productPrice != null && (
+				<ComparisonPrice pricing={ selectedPricing } />
+			) }
+
+			{ isBundle && needsPurchase && availableTerms.length > 0 && (
+				<SelectControl
+					label={ __( 'Billing term', 'jetpack-my-jetpack' ) }
+					value={ termOptions.find( term => term.value === selectedPricing.wpcomProductSlug ) }
+					items={ termOptions }
+					onValueChange={ handleTermChange }
+				/>
+			) }
+			{ bundleUnavailable && (
+				<Notice.Root intent="info" role="status">
+					<Notice.Description>
+						{ pricingForUi?.requiresSupport
+							? __(
+									'This plan change requires assistance from our support team.',
+									'jetpack-my-jetpack'
+								)
+							: __(
+									'This plan is currently unavailable for purchase.',
+									'jetpack-my-jetpack'
+								) }{ ' ' }
+						<Link href={ getRedirectUrl( 'jetpack-contact-support' ) } openInNewTab>
+							{ __( 'Contact support', 'jetpack-my-jetpack' ) }
+						</Link>
+					</Notice.Description>
+				</Notice.Root>
+			) }
+			{ ! asPricingHeader && needsPurchase && ! bundleUnavailable && productPrice != null && (
+				<>
+					{ isBundle && availableTerms.length > 0 && ( ! introMonths || firstYear ) && (
+						<p>
+							{ sprintf(
+								/* translators: %s: the total price charged for the billing term. */
+								__( '%s billed per term', 'jetpack-my-jetpack' ),
+								formatCurrency( display.termPrice, currencyCode )
+							) }
+						</p>
+					) }
+
+					<div className={ styles[ 'price-container' ] }>
+						<Price value={ productPrice } currency={ currencyCode } isOld={ false } />
+						{ productPrice < price && (
+							<Price value={ price } currency={ currencyCode } isOld={ true } />
+						) }
+					</div>
+					<Text
+						className={ styles[ 'price-description' ] }
+						variant="body-lg"
+						style={ {
+							margin: '0 0 var(--wpds-dimension-gap-xl, 24px)',
+						} }
+						render={ <p>{ getPriceDescription( selectedPricing, display ) }</p> }
+					></Text>
+				</>
+			) }
+
+			{ isFree && (
+				<>
+					<Text
+						variant="heading-2xl"
+						style={ {
+							margin: '0 0 var(--wpds-dimension-gap-xl, 24px)',
+						} }
+						render={ <h2>{ __( 'Free', 'jetpack-my-jetpack' ) }</h2> }
+					></Text>
+				</>
+			) }
+
+			{ cantInstallPlugin && (
+				<CantInstallPluginNotice productName={ productMoniker } pluginSlug={ pluginSlug } />
+			) }
+
+			{ ! hideTOS && ! bundleUnavailable && ! manageBundle && (
+				<div className={ styles[ 'tos-container' ] }>
+					<TermsOfService
+						agreeButtonLabel={
+							hasTrialButton
+								? sprintf(
+										/* translators: %s: the call-to-action label. */
+										__( '%s or Start for free', 'jetpack-my-jetpack' ),
+										ctaLabel
+									)
+								: ctaLabel
+						}
+					/>
+				</div>
+			) }
+
+			{ ( ! isBundleUpsell || ( isBundleUpsell && ! hasPaidPlanForProduct ) ) && (
+				<ProductDetailCardButton
+					component={ ProductDetailButton }
+					onClick={ clickHandler }
+					hasMainCheckoutStarted={ hasMainCheckoutStarted }
+					isFetching={ isFetching }
+					isFetchingSuccess={ isFetchingSuccess }
+					cantInstallPlugin={
+						( cantInstallPlugin && ! ( isBundle && isProExperience ) ) ||
+						bundleUnavailable ||
+						( isProductLoading && isProExperience ) ||
+						( manageBundle && ! managePaidPlanPurchaseUrl )
+					}
+					isPrimary={ ! isBundleUpsell }
+					className={ styles[ 'checkout-button' ] }
+					label={ ctaLabel }
+				/>
+			) }
+
+			{ ! isBundleUpsell && trialAvailable && ! hasPaidPlanForProduct && (
+				<ProductDetailCardButton
+					component={ ProductDetailButton }
+					onClick={ trialClickHandler }
+					hasMainCheckoutStarted={ hasTrialCheckoutStarted }
+					isFetching={ isFetching }
+					isFetchingSuccess={ isFetchingSuccess }
+					cantInstallPlugin={ cantInstallPlugin }
+					isPrimary={ false }
+					className={ [ styles[ 'checkout-button' ], styles[ 'free-product-checkout-button' ] ] }
+					label={ __( 'Start for free', 'jetpack-my-jetpack' ) }
+				/>
+			) }
+
+			{ disclaimers.length > 0 && (
+				<div className={ styles.disclaimers }>
+					{ disclaimers.map( ( disclaimer, id ) => {
+						const { text, link_text = null, url = null } = disclaimer;
+
+						const disclaimerBody = (
+							<>
+								{ `${ text } ` }
+								{ url && link_text && (
+									<Link
+										openInNewTab
+										// Ignoring rule so I can pass ID to analytics in order to tell which disclaimer was clicked if there is more than one
+										/* eslint-disable react/jsx-no-bind */
+										onClick={ () => disclaimerClickHandler( id ) }
+										href={ url }
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										{ link_text }
+									</Link>
+								) }
+							</>
+						);
+
+						return (
+							<Fragment key={ `disclaimer-${ id }` }>
+								<Text
+									variant="body-sm"
+									style={ {
+										margin: 0,
+									} }
+									render={ <p>{ disclaimerBody }</p> }
+								></Text>
+							</Fragment>
+						);
+					} ) }
+				</div>
+			) }
+
+			{ isBundleUpsell && hasPaidPlanForProduct && (
+				<div className={ styles[ 'product-has-required-plan' ] }>
+					<CheckmarkIcon size={ 36 } />
+					<Text
+						variant="body-lg"
+						style={ { margin: 0 } }
+						render={ <p>{ __( 'Active on your site', 'jetpack-my-jetpack' ) }</p> }
+					></Text>
+				</div>
+			) }
+		</>
+	);
+
+	if ( asPricingHeader ) {
+		const header = (
+			<PricingTableHeader title={ productMoniker }>{ purchaseControls }</PricingTableHeader>
+		);
+		return isBundleUpsell ? <BundlePricingHeader>{ header }</BundlePricingHeader> : header;
+	}
 
 	return (
 		<div
@@ -293,22 +516,31 @@ const ProductDetailCard = ( {
 				[ styles[ 'is-bundle-card' ] ]: isBundleUpsell,
 			} ) }
 		>
-			{ isBundleUpsell && (
-				<div className={ styles[ 'card-header' ] }>
-					<Icon icon={ starFilled } className={ styles[ 'product-bundle-icon' ] } size={ 16 } />
-					<Text variant="label">{ __( 'Popular upgrade', 'jetpack-my-jetpack' ) }</Text>
-				</div>
-			) }
-
+			{ isBundleUpsell && <BundleCardHeader /> }
 			<div className={ styles.container }>
 				{ isBundleUpsell && <div className={ styles[ 'product-bundle-icons' ] }>{ icons }</div> }
 				<ProductIcon slug={ slug } />
 
-				<H3>{ productMoniker }</H3>
+				<Text
+					variant="heading-2xl"
+					style={ {
+						margin: '0 0 var(--wpds-dimension-gap-xl, 24px)',
+					} }
+					render={ <h2>{ productMoniker }</h2> }
+				></Text>
 				{ isProductLoading ? (
 					<LoadingBlock width="100%" height="75px" spaceBelow />
 				) : (
-					<Text mb={ 3 }>{ longDescription }</Text>
+					<>
+						<Text
+							variant="body-lg"
+							style={ {
+								margin: 0,
+								marginBottom: 'var(--wpds-dimension-gap-xl, 24px)',
+							} }
+							render={ <p>{ longDescription }</p> }
+						></Text>
+					</>
 				) }
 
 				{ isProductLoading ? (
@@ -320,130 +552,36 @@ const ProductDetailCard = ( {
 						} ) }
 					>
 						{ features.map( ( feature, id ) => (
-							<Text component="li" key={ `feature-${ id }` } variant="body">
-								<Icon icon={ check } size={ 24 } />
-								{ feature }
-							</Text>
+							<Fragment key={ `feature-${ id }` }>
+								{ /* Inline bottom margin rather than the `.features li` rule: an inline
+								   style on Text wins over the stylesheet class, so the row gap lives here. */ }
+								<Text
+									variant="body-lg"
+									style={ {
+										margin: '0 0 var(--wpds-dimension-gap-sm, 8px)',
+									} }
+									render={
+										<li>
+											<Icon icon={ check } size={ 24 } />
+											{ feature }
+										</li>
+									}
+								></Text>
+							</Fragment>
 						) ) }
 					</ul>
 				) }
 
-				{ isProductLoading && <LoadingBlock width="100%" height="70px" spaceBelow /> }
-
-				{ needsPurchase && productPrice && (
-					<>
-						<div className={ styles[ 'price-container' ] }>
-							<Price value={ productPrice } currency={ currencyCode } isOld={ false } />
-							{ productPrice < price && (
-								<Price value={ price } currency={ currencyCode } isOld={ true } />
-							) }
-						</div>
-						<Text className={ styles[ 'price-description' ] }>{ priceDescription }</Text>
-					</>
-				) }
-
-				{ isFree && <H3>{ __( 'Free', 'jetpack-my-jetpack' ) }</H3> }
-
-				{ cantInstallPlugin && (
-					<Notice status="warning" isDismissible={ false }>
-						<Text>
-							{ sprintf(
-								// translators: %s is the plugin name.
-								__(
-									"Due to your server settings, we can't automatically install the plugin for you. Please manually install the %s plugin.",
-									'jetpack-my-jetpack'
-								),
-								productMoniker
-							) }
-							&nbsp;
-							<ExternalLink href={ `https://wordpress.org/plugins/${ pluginSlug }` }>
-								{ __( 'Get plugin', 'jetpack-my-jetpack' ) }
-							</ExternalLink>
-						</Text>
-					</Notice>
-				) }
-
-				{ ! hideTOS && (
-					<div className={ styles[ 'tos-container' ] }>
-						<TermsOfService
-							agreeButtonLabel={
-								hasTrialButton
-									? sprintf(
-											/* translators: %s: the call-to-action label. */
-											__( '%s or Start for free', 'jetpack-my-jetpack' ),
-											ctaLabel
-									  )
-									: ctaLabel
-							}
-						/>
-					</div>
-				) }
-
-				{ ( ! isBundleUpsell || ( isBundleUpsell && ! hasPaidPlanForProduct ) ) && (
-					<ProductDetailCardButton
-						component={ ProductDetailButton }
-						onClick={ clickHandler }
-						hasMainCheckoutStarted={ hasMainCheckoutStarted }
-						isFetching={ isFetching }
-						isFetchingSuccess={ isFetchingSuccess }
-						cantInstallPlugin={ cantInstallPlugin }
-						isPrimary={ ! isBundleUpsell }
-						className={ styles[ 'checkout-button' ] }
-						label={ ctaLabel }
-					/>
-				) }
-
-				{ ! isBundleUpsell && trialAvailable && ! hasPaidPlanForProduct && (
-					<ProductDetailCardButton
-						component={ ProductDetailButton }
-						onClick={ trialClickHandler }
-						hasMainCheckoutStarted={ hasTrialCheckoutStarted }
-						isFetching={ isFetching }
-						isFetchingSuccess={ isFetchingSuccess }
-						cantInstallPlugin={ cantInstallPlugin }
-						isPrimary={ false }
-						className={ [ styles[ 'checkout-button' ], styles[ 'free-product-checkout-button' ] ] }
-						label={ __( 'Start for free', 'jetpack-my-jetpack' ) }
-					/>
-				) }
-
-				{ disclaimers.length > 0 && (
-					<div className={ styles.disclaimers }>
-						{ disclaimers.map( ( disclaimer, id ) => {
-							const { text, link_text = null, url = null } = disclaimer;
-
-							return (
-								<Text key={ `disclaimer-${ id }` } component="p" variant="body-small">
-									{ `${ text } ` }
-									{ url && link_text && (
-										<ExternalLink
-											// Ignoring rule so I can pass ID to analytics in order to tell which disclaimer was clicked if there is more than one
-											/* eslint-disable react/jsx-no-bind */
-											onClick={ () => disclaimerClickHandler( id ) }
-											href={ url }
-											target="_blank"
-											rel="noopener noreferrer"
-										>
-											{ link_text }
-										</ExternalLink>
-									) }
-								</Text>
-							);
-						} ) }
-					</div>
-				) }
-
-				{ isBundleUpsell && hasPaidPlanForProduct && (
-					<div className={ styles[ 'product-has-required-plan' ] }>
-						<CheckmarkIcon size={ 36 } />
-						<Text>{ __( 'Active on your site', 'jetpack-my-jetpack' ) }</Text>
-					</div>
-				) }
-
+				{ purchaseControls }
 				{ supportingInfo && (
-					<Text className={ styles[ 'supporting-info' ] } variant="body-extra-small">
-						{ supportingInfo }
-					</Text>
+					<>
+						<Text
+							className={ styles[ 'supporting-info' ] }
+							variant="body-sm"
+							style={ { margin: 0 } }
+							render={ <p>{ supportingInfo }</p> }
+						></Text>
+					</>
 				) }
 			</div>
 		</div>
@@ -483,8 +621,14 @@ const ProductDetailCardButton = ( {
 		onClick();
 	};
 
+	// NOTE: intentionally NOT migrated to @wordpress/ui Text. This is not a
+	// typography use — Text is overloaded here as a render-passthrough that
+	// forwards button props (onClick, isLoading, disabled, isPrimary) to the
+	// `component` (ProductDetailButton). @wordpress/ui Text's `render` prop
+	// does not forward arbitrary props to the rendered element, so this site
+	// belongs to the Button migration track, not the Text one.
 	return (
-		<Text
+		<JetpackText
 			component={ component }
 			onClick={ handleClick }
 			isLoading={ shouldShowLoadingState }
@@ -494,7 +638,7 @@ const ProductDetailCardButton = ( {
 			variant="body"
 		>
 			{ label }
-		</Text>
+		</JetpackText>
 	);
 };
 

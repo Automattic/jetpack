@@ -1,10 +1,10 @@
 === Jetpack Social  ===
 Contributors: automattic, pabline, siddarthan, gmjuhasz, manzoorwanijk
 Tags: social media automation, social media scheduling, auto share, social sharing, social media marketing
-Requires at least: 6.8
-Requires PHP: 7.2
-Tested up to: 7.0
-Stable tag: 8.0.1
+Requires at least: 7.1
+Requires PHP: 7.4
+Tested up to: 7.2
+Stable tag: 11.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -72,7 +72,6 @@ You can connect to any of the following networks:
 * Mastodon
 * Instagram Business
 * Nextdoor
-* Mastodon
 * Threads
 * Bluesky
 
@@ -83,6 +82,12 @@ To make the connection available to all users, check the box labeled "Mark the c
 = To which social media platforms can I post using Jetpack Social? =
 
 You can post to Facebook, Bluesky, Threads, Instagram Business, Tumblr, Mastodon, Linkedin, and Nextdoor. We are working hard to increase our social share integrations.
+
+= Is Jetpack Social free? =
+
+Yes, and there is no limit on how many posts you can share. The free plan automatically shares your posts with their featured image to all your connected accounts. It also includes post previews, re-sharing and scheduling of published posts, and Social Notes.
+
+The paid Jetpack Social plan lets you upload a custom image or video for each share, write a custom message for each network, and create images with the Social Image Generator.
 
 = How do I share a post on social media using Jetpack Social? =
 
@@ -104,12 +109,18 @@ The easiest way is to use the Custom Message option in the publishing options bo
 6. Managing Social media accounts in the post editor
 
 == Changelog ==
-### 8.0.1 - 2026-02-19
-#### Added
-- Add visual dot to active connection in preview modal.
-
+### 11.1.0 - 2026-12-18
 #### Changed
-- Disable AI image option in the media UI when Jetpack plugin is not active.
+- Admin menu: Draw a smaller Jetpack menu icon on WordPress 7.2 and later, so it sits better beside the new line icons, and center it vertically in the folded and mobile menus.
+- Compare free and paid features and show Jetpack Pro when available.
+- Connection: Let any connected administrator transfer connection ownership, not only the current owner.
+
+#### Fixed
+- Connection: Improve the security of requests to WordPress.com.
+- My Jetpack: Keep the "Popular upgrade" label white when other styles change paragraph colors.
+- My Jetpack: Show an error with a Reload button when the Overview can't load the site's features.
+- My Jetpack: Show consistent discount percentages and billing periods when comparing upgrade offers.
+- Show a warning in the dashboard on private WordPress.com sites.
 
 == Upgrade Notice ==
 

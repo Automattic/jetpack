@@ -9,7 +9,8 @@ import {
 	ActivityEventIcon,
 	ActivityEventTitle,
 } from './ActivityEvent';
-import type { Activity, ActivityLogGroupCountResponse } from './types';
+import { getActorElements } from './actor-elements';
+import type { Activity, ActivityLogGroupCountResponse, ActorSummary } from './types';
 import type { Field, Operator } from '@wordpress/dataviews';
 
 export type ActivityLogTypeOption = {
@@ -21,6 +22,8 @@ type UseActivityFieldsArgs = {
 	timezoneString?: string;
 	gmtOffset?: number;
 	activityLogTypes?: ActivityLogGroupCountResponse[ 'groups' ] | undefined;
+	actors?: ActorSummary[];
+	isAllAiAgentsActive?: boolean;
 };
 
 /**
@@ -159,18 +162,23 @@ const formatDateCell = ( {
  * Build the DataViews `fields` array for the Activity Log table: the
  * Date & time column (optionally paired with a UTC column when the site
  * isn't already on UTC), the Event cell, the User cell, and the hidden
- * `activity_type` field that powers the filter dropdown.
+ * `activity_type` / `actor` fields that power the filter dropdowns.
  *
- * @param args                  - Hook options.
- * @param args.timezoneString   - IANA timezone (e.g. "Europe/London").
- * @param args.gmtOffset        - Decimal hour offset from UTC.
- * @param args.activityLogTypes - Group map from /activity-log/count/group.
+ * @param args                     - Hook options.
+ * @param args.timezoneString      - IANA timezone (e.g. "Europe/London").
+ * @param args.gmtOffset           - Decimal hour offset from UTC.
+ * @param args.activityLogTypes    - Group map from /activity-log/count/group.
+ * @param args.actors              - Distinct actors from /activity-log/actors,
+ *                                 used to populate the "Performed by" dropdown.
+ * @param args.isAllAiAgentsActive - Whether the current filter includes "All AI agents".
  * @return The fields array passed to `<DataViews fields=… />`.
  */
 export function useActivityFields( {
 	timezoneString,
 	gmtOffset,
 	activityLogTypes,
+	actors,
+	isAllAiAgentsActive,
 }: UseActivityFieldsArgs ): Field< Activity >[] {
 	const isLargeScreen = useViewportMatch( 'huge', '>=' );
 	const dateTimeLabel = getDateTimeLabel( { timezoneString, gmtOffset, isLargeScreen } );
@@ -187,6 +195,11 @@ export function useActivityFields( {
 			} ) )
 			.sort( ( a, b ) => a.label.localeCompare( b.label ) );
 	}, [ activityLogTypes ] );
+
+	const actorElements = useMemo(
+		() => getActorElements( actors, isAllAiAgentsActive ),
+		[ actors, isAllAiAgentsActive ]
+	);
 
 	return useMemo( () => {
 		const fields: Field< Activity >[] = [
@@ -337,6 +350,21 @@ export function useActivityFields( {
 				elements: activityLogTypeElements,
 				isVisible: () => false,
 				filterBy: { operators: [ 'isAny' as Operator ] },
+			},
+			{
+				// Hidden field that powers the "Performed by" filter
+				// dropdown. Elements are seeded from /activity-log/actors,
+				// so each entry matches a distinct actor across the date
+				// window. The actual filtering happens server-side via
+				// `actor[]` on the list endpoint — `getValue` is wired up
+				// only so the filter pill can render the selected label.
+				id: 'actor',
+				type: 'text',
+				label: __( 'Performed by', 'jetpack-activity-log' ),
+				getValue: ( { item } ) => item.activityActor?.actorId ?? '',
+				elements: actorElements,
+				isVisible: () => false,
+				filterBy: { operators: [ 'isAny' as Operator ] },
 			}
 		);
 
@@ -347,6 +375,7 @@ export function useActivityFields( {
 		dateTimeLabel,
 		activityLogTypeElements,
 		activityLogTypes,
+		actorElements,
 		localIsUTC,
 	] );
 }

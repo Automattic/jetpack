@@ -7,6 +7,7 @@ use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack_Boost\Admin\Config;
 use Brain\Monkey\Functions;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
@@ -18,10 +19,16 @@ use PHPUnit\Framework\TestCase;
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState( false )]
 class Config_Test extends TestCase {
+	private $registered_pages;
+
 	protected function setUp(): void {
 		parent::setUp();
 		\Brain\Monkey\setUp();
 		Functions\when( 'get_current_blog_id' )->justReturn( 1 );
+		Functions\when( 'get_plugin_page_hookname' )->justReturn( 'jetpack_page_my-jetpack' );
+		Functions\when( 'current_user_can' )->justReturn( true );
+		$this->registered_pages                                  = $GLOBALS['_registered_pages'] ?? null;
+		$GLOBALS['_registered_pages']['jetpack_page_my-jetpack'] = true;
 
 		// Define required constants if they're not already defined
 		if ( ! defined( 'JETPACK_BOOST_VERSION' ) ) {
@@ -42,6 +49,7 @@ class Config_Test extends TestCase {
 	}
 
 	protected function tearDown(): void {
+		$GLOBALS['_registered_pages'] = $this->registered_pages;
 		Mockery::close();
 		\Brain\Monkey\tearDown();
 		parent::tearDown();
@@ -94,7 +102,11 @@ class Config_Test extends TestCase {
 		$status->shouldReceive( 'is_private_site' )->andReturn( false );
 	}
 
-	public function test_constants() {
+	/**
+	 * @dataProvider my_jetpack_states
+	 */
+	#[DataProvider( 'my_jetpack_states' )]
+	public function test_constants( $my_jetpack_available ) {
 		$this->setupCommonMocks();
 
 		// Set up filter expectations in correct order
@@ -114,6 +126,8 @@ class Config_Test extends TestCase {
 				}
 			);
 
+		Functions\when( 'did_action' )->justReturn( (int) $my_jetpack_available );
+
 		// Mock Host class for this specific test
 		$host = Mockery::mock( 'overload:' . Host::class );
 		$host->shouldReceive( 'is_woa_site' )->andReturn( false );
@@ -128,6 +142,14 @@ class Config_Test extends TestCase {
 		$this->assertEquals( 'http://example.com', $result['site']['url'] );
 		$this->assertEquals( 'atomic', $result['site']['host'] );
 		$this->assertTrue( $result['site']['online'] );
+		$this->assertSame( $my_jetpack_available, $result['site']['myJetpack'] );
+	}
+
+	public static function my_jetpack_states() {
+		return array(
+			'available'   => array( true ),
+			'unavailable' => array( false ),
+		);
 	}
 
 	public function test_constants_private_site() {
@@ -177,6 +199,8 @@ class Config_Test extends TestCase {
 				}
 			);
 
+		Functions\when( 'did_action' )->justReturn( 1 );
+
 		// Create a fresh Status mock for private site
 		$status = Mockery::mock( 'overload:' . Status::class );
 		$status->shouldReceive( 'get_site_suffix' )->andReturn( 'example.com' );
@@ -199,6 +223,21 @@ class Config_Test extends TestCase {
 			$result['site']['online'],
 			'Site should be offline when Status::is_private_site() returns true'
 		);
+	}
+
+	public function test_my_jetpack_unavailable_when_not_initialized() {
+		Functions\expect( 'did_action' )->once()->with( 'my_jetpack_init' )->andReturn( 0 );
+
+		$this->assertFalse( Config::is_my_jetpack_available() );
+	}
+
+	public function test_my_jetpack_availability_tracks_registered_page() {
+		Functions\when( 'did_action' )->justReturn( 1 );
+		unset( $GLOBALS['_registered_pages']['jetpack_page_my-jetpack'] );
+
+		$this->assertFalse( Config::is_my_jetpack_available() );
+		$GLOBALS['_registered_pages']['jetpack_page_my-jetpack'] = true;
+		$this->assertTrue( Config::is_my_jetpack_available() );
 	}
 
 	public function test_get_hosting_provider_woa() {
@@ -259,7 +298,7 @@ class Config_Test extends TestCase {
 			$method->setAccessible( true );
 		}
 
-		$result = $method->invokeArgs( new Config(), array() );
+		$result = $method->invokeArgs( null, array() );
 
 		$this->assertIsArray( $result );
 		$this->assertArrayNotHasKey( 'attachment', $result );

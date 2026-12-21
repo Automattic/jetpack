@@ -5,6 +5,53 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-11-17
+### Changed
+- Internal updates.
+
+## [0.3.0] - 2026-11-06
+### Added
+- Support React 19.
+
+### Changed
+- Update package dependencies.
+
+## [0.2.2] - 2026-09-28
+### Changed
+- Update package dependencies. [#52297]
+
+## [0.2.1] - 2026-09-14
+### Changed
+- Update package dependencies. [#52200]
+
+## [0.2.0] - 2026-08-14
+### Changed
+- Build with tsgo instead of webpack. The package no longer bundles its dependencies: react and zod are now peer dependencies, and @tanstack/react-query is a regular dependency. [#50526]
+- Update dependencies. [#50235]
+- Update package dependencies. [#50510] [#50582]
+
+## [0.1.35] - 2026-06-26
+### Changed
+- Internal updates.
+
+## [0.1.34] - 2026-06-24
+### Changed
+- Update dependencies. [#49641]
+- Update package dependencies. [#49831]
+
+## [0.1.33] - 2026-06-10
+### Changed
+- Update dependencies. [#49488]
+
+## [0.1.32] - 2026-06-08
+### Changed
+- Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency. [#48225]
+- Update dependencies. [#48210]
+- Update package dependencies. [#49012]
+
+### Fixed
+- Remove the React Query devtools from DataSyncProvider so the TanStack debugger no longer renders in consuming apps. [#49280]
+
 ## [0.1.31] - 2026-04-13
 ### Changed
 - Update dependencies. [#47600]
@@ -33,8 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.1.25] - 2025-11-25
 ### Changed
-- Update package dependencies. [#45932]
-- Update package dependencies. [#45958]
+- Update package dependencies. [#45932] [#45958]
 
 ## [0.1.24] - 2025-10-28
 ### Changed
@@ -46,8 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.1.22] - 2025-09-17
 ### Changed
-- Update package dependencies. [#44901]
-- Update package dependencies. [#45097]
+- Update package dependencies. [#44901] [#45097]
 
 ## [0.1.21] - 2025-08-21
 ### Added
@@ -169,6 +214,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Added default param for callbacks to prevent crashes when none provided [#34910]
 
+[0.3.1]: https://github.com/Automattic/jetpack-react-data-sync-client/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/Automattic/jetpack-react-data-sync-client/compare/v0.2.2...v0.3.0
+[0.2.2]: https://github.com/Automattic/jetpack-react-data-sync-client/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/Automattic/jetpack-react-data-sync-client/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/Automattic/jetpack-react-data-sync-client/compare/v0.1.35...v0.2.0
+[0.1.35]: https://github.com/Automattic/jetpack-react-data-sync-client/compare/v0.1.34...v0.1.35
+[0.1.34]: https://github.com/Automattic/jetpack-react-data-sync-client/compare/v0.1.33...v0.1.34
+[0.1.33]: https://github.com/Automattic/jetpack-react-data-sync-client/compare/v0.1.32...v0.1.33
+[0.1.32]: https://github.com/Automattic/jetpack-react-data-sync-client/compare/v0.1.31...v0.1.32
 [0.1.31]: https://github.com/Automattic/jetpack-react-data-sync-client/compare/v0.1.30...v0.1.31
 [0.1.30]: https://github.com/Automattic/jetpack-react-data-sync-client/compare/v0.1.29...v0.1.30
 [0.1.29]: https://github.com/Automattic/jetpack-react-data-sync-client/compare/v0.1.28...v0.1.29

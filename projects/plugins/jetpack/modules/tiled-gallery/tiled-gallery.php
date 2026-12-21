@@ -72,7 +72,7 @@ class Jetpack_Tiled_Gallery {
 			array(
 				'order'     => 'ASC',
 				'orderby'   => 'menu_order ID',
-				'id'        => isset( $post->ID ) ? $post->ID : 0,
+				'id'        => $post->ID ?? 0,
 				'include'   => '',
 				'exclude'   => '',
 				'type'      => '',
@@ -370,7 +370,7 @@ class Jetpack_Tiled_Gallery {
 		}
 
 		add_settings_field( 'tiled_galleries', __( 'Tiled Galleries', 'jetpack' ), array( $this, 'setting_html' ), 'media', $section );
-		register_setting( 'media', 'tiled_galleries', 'esc_attr' );
+		register_setting( 'media', 'tiled_galleries', array( 'sanitize_callback' => 'esc_attr' ) );
 	}
 
 	/**

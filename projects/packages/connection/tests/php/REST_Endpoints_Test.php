@@ -13,6 +13,7 @@ use Automattic\Jetpack\Status\Cache as StatusCache;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 use WorDBless\Options as WorDBless_Options;
 use WorDBless\Users as WorDBless_Users;
 use WP_REST_Request;
@@ -190,12 +191,14 @@ class REST_Endpoints_Test extends TestCase {
 
 		WorDBless_Options::init()->clear_options();
 		WorDBless_Users::init()->clear_all_users();
+		remove_all_filters( 'jetpack_connection_requires_protected_owner' );
 
 		unset( $_SERVER['REQUEST_METHOD'] );
 		$_GET = array();
 
 		Connection_Rest_Authentication::init()->reset_saved_auth_state();
 		$this->reset_connection_status();
+		$this->reset_plugin_storage();
 
 		// Clean up user meta and options
 		global $wpdb;
@@ -218,6 +221,34 @@ class REST_Endpoints_Test extends TestCase {
 			$manager = new \Automattic\Jetpack\Connection\Manager();
 		}
 		$manager->reset_connection_status();
+	}
+
+	/**
+	 * Reset the private static state of `Plugin_Storage` so tests that seed it
+	 * (or don't) start from a clean slate. We deliberately keep `configured`
+	 * set to `true` here: in production it flips to `true` once on
+	 * `plugins_loaded` and stays that way, and leaving it `false` would make
+	 * `Plugin_Storage::get_all()` return a `WP_Error` object that downstream
+	 * code (e.g. `Manager::register()` on PHP 8.5) feeds into the WP HTTP
+	 * Requests library, where iterating an object backing for `ArrayIterator`
+	 * is now deprecated and trips `failOnDeprecation` in PHPUnit.
+	 */
+	public function reset_plugin_storage() {
+		$reflection = new ReflectionClass( Connection_Plugin_Storage::class );
+		try {
+			$reflection->setStaticPropertyValue( 'configured', true );
+			$reflection->setStaticPropertyValue( 'plugins', array() );
+			$reflection->setStaticPropertyValue( 'current_blog_id', null );
+		} catch ( \ReflectionException $e ) { // PHP <7.4.9 compat fallback.
+			foreach ( array( 'configured', 'plugins', 'current_blog_id' ) as $name ) {
+				$prop = $reflection->getProperty( $name );
+				// @todo Remove this call once we no longer need to support PHP <8.1.
+				if ( PHP_VERSION_ID < 80100 ) {
+					$prop->setAccessible( true );
+				}
+				$prop->setValue( null, 'plugins' === $name ? array() : ( 'configured' === $name ? true : null ) );
+			}
+		}
 	}
 
 	/**
@@ -248,9 +279,14 @@ class REST_Endpoints_Test extends TestCase {
 		$request->set_header( 'Content-Type', 'application/json' );
 		$request->set_body( '{ "state": "' . self::$user_id . '", "secret": "' . $secret_1 . '", "redirect_uri": "https://example.org", "code": "54321" }' );
 
+		// `authorize()` checks `jetpack_connect`, which needs the meta-cap map this bootstrap doesn't wire.
+		$manager = new Manager();
+		add_filter( 'map_meta_cap', array( $manager, 'jetpack_connection_custom_caps' ), 1, 4 );
+
 		$response = $this->server->dispatch( $request );
 		$data     = $response->get_data();
 
+		remove_filter( 'map_meta_cap', array( $manager, 'jetpack_connection_custom_caps' ), 1 );
 		remove_filter( 'pre_option_' . Secrets::LEGACY_SECRETS_OPTION_NAME, $options_filter );
 		remove_filter( 'pre_http_request', array( $this, 'intercept_auth_token_request' ) );
 		remove_filter( 'jetpack_options', array( $this, 'mock_jetpack_site_connection_options' ) );
@@ -273,6 +309,7 @@ class REST_Endpoints_Test extends TestCase {
 
 			$this->assertFalse( $data['isActive'] );
 			$this->assertFalse( $data['isRegistered'] );
+			$this->assertFalse( $data['isInSafeMode'] );
 			$this->assertTrue( $data['offlineMode']['isActive'] );
 		} finally {
 			remove_filter( 'jetpack_offline_mode', '__return_true' );
@@ -452,6 +489,275 @@ class REST_Endpoints_Test extends TestCase {
 	}
 
 	/**
+	 * `restore()` with no current user (cron, WP-CLI) still restores the whole site.
+	 */
+	public function test_restore_without_current_user_restores_site() {
+		wp_set_current_user( 0 );
+		add_filter( 'jetpack_options', array( $this, 'mock_jetpack_site_connection_options' ), 10, 2 );
+		add_filter( 'jetpack_connection_disconnect_site_wpcom', '__return_false' );
+		add_filter( 'pre_http_request', array( static::class, 'intercept_register_request' ), 10, 3 );
+
+		$result = ( new Manager() )->restore();
+
+		remove_filter( 'pre_http_request', array( static::class, 'intercept_register_request' ), 10 );
+		remove_filter( 'jetpack_connection_disconnect_site_wpcom', '__return_false' );
+		remove_filter( 'jetpack_options', array( $this, 'mock_jetpack_site_connection_options' ) );
+
+		$this->assertTrue( $result );
+	}
+
+	/**
+	 * A failed check of the registration endpoint during restore leaves the existing site connection in place.
+	 *
+	 * @dataProvider provide_failed_restore_preflights
+	 *
+	 * @param array|\WP_Error $reply         The reply to the check.
+	 * @param string          $expected_code The error code restore must return.
+	 */
+	#[DataProvider( 'provide_failed_restore_preflights' )]
+	public function test_site_restore_checks_registration_before_disconnecting( $reply, $expected_code ) {
+		Jetpack_Options::update_options(
+			array(
+				'id'                           => self::BLOG_ID,
+				'blog_token'                   => self::BLOG_TOKEN,
+				'fallback_no_verify_ssl_certs' => 1,
+			)
+		);
+		Jetpack_Options::delete_option( array( 'master_user', 'user_tokens' ) );
+		$this->reset_connection_status();
+		$attempts = array();
+		$respond  = static function ( $response, $args ) use ( &$attempts, $reply ) {
+			$attempts[] = array( $args['method'], $args['sslverify'], $args['timeout'] );
+			return $reply;
+		};
+		add_filter( 'pre_http_request', $respond, 10, 2 );
+		add_filter( 'jetpack_connection_disconnect_site_wpcom_offline_mode', '__return_true' );
+		try {
+			$result = ( new Manager() )->restore();
+		} finally {
+			remove_filter( 'pre_http_request', $respond );
+			remove_filter( 'jetpack_connection_disconnect_site_wpcom_offline_mode', '__return_true' );
+		}
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( $expected_code, $result->get_error_code() );
+		$this->assertSame( self::BLOG_ID, Jetpack_Options::get_option( 'id' ) );
+		$this->assertSame( self::BLOG_TOKEN, Jetpack_Options::get_option( 'blog_token' ) );
+		$this->assertSame( array( array( 'HEAD', true, 15 ) ), $attempts );
+	}
+
+	/**
+	 * Replies to the restore check that must stop restore, and the error each returns.
+	 *
+	 * @return array
+	 */
+	public static function provide_failed_restore_preflights() {
+		return array(
+			'transport error'     => array( new \WP_Error( 'http_request_failed', 'Certificate verification failed.' ), 'register_http_request_failed' ),
+			'service unavailable' => array(
+				array(
+					'headers'  => array(),
+					'body'     => '',
+					'response' => array( 'code' => 503 ),
+				),
+				'wpcom_5??',
+			),
+			'rate limited'        => array(
+				array(
+					'headers'  => array(),
+					'body'     => '',
+					'response' => array( 'code' => 429 ),
+				),
+				'wpcom_bad_response',
+			),
+			'no status'           => array(
+				array(
+					'headers'  => array(),
+					'body'     => '',
+					'response' => array( 'code' => false ),
+				),
+				'wpcom_bad_response',
+			),
+		);
+	}
+
+	/**
+	 * A non-admin without `jetpack_connect_user` still cannot use `connection/reconnect`.
+	 */
+	public function test_connection_reconnect_rejects_non_admin_without_connect_user() {
+		wp_set_current_user( self::$non_admin_user_id );
+
+		$response = $this->server->dispatch( $this->build_reconnect_request() );
+
+		$this->assertEquals( 403, $response->get_status() );
+	}
+
+	/**
+	 * A non-admin with a healthy blog token gets their own token refreshed, and nothing else.
+	 */
+	public function test_connection_reconnect_non_admin_refreshes_only_own_token() {
+		$unlinked = $this->dispatch_non_admin_reconnect( true );
+
+		$this->assertEquals( 200, $unlinked['response']->get_status() );
+		$this->assertEquals( 'in_progress', $unlinked['response']->get_data()['status'] );
+		$this->assertSame( array( self::$non_admin_user_id ), $unlinked['users'] );
+		$this->assertSame( 0, $unlinked['site_disconnects'] );
+	}
+
+	/**
+	 * A non-admin is sent to an administrator when the blog token is unhealthy, before anything is unlinked.
+	 */
+	public function test_connection_reconnect_non_admin_with_broken_blog_token() {
+		$unlinked = $this->dispatch_non_admin_reconnect( false );
+
+		$this->assertEquals( 409, $unlinked['response']->get_status() );
+		$this->assertEquals( 'restore_requires_administrator', $unlinked['response']->get_data()['code'] );
+		$this->assertSame( array(), $unlinked['users'] );
+		$this->assertSame( 0, $unlinked['site_disconnects'] );
+	}
+
+	/**
+	 * A non-admin is asked to retry, before anything is unlinked, when the blog token check cannot run.
+	 */
+	public function test_connection_reconnect_non_admin_when_blog_token_check_fails() {
+		$unlinked = $this->dispatch_non_admin_reconnect( null );
+
+		$this->assertEquals( 503, $unlinked['response']->get_status() );
+		$this->assertEquals( 'restore_check_failed', $unlinked['response']->get_data()['code'] );
+		$this->assertSame( array(), $unlinked['users'] );
+		$this->assertSame( 0, $unlinked['site_disconnects'] );
+	}
+
+	/**
+	 * A failed WordPress.com unlink leaves the non-admin's local token alone instead of stranding them.
+	 */
+	public function test_connection_reconnect_non_admin_keeps_token_when_unlink_fails() {
+		$unlinked = $this->dispatch_non_admin_reconnect( true, 'mock_xmlrpc_failure' );
+
+		$this->assertEquals( 502, $unlinked['response']->get_status() );
+		$this->assertEquals( 'restore_unlink_failed', $unlinked['response']->get_data()['code'] );
+		$this->assertSame( array(), $unlinked['users'] );
+		$this->assertSame( 0, $unlinked['site_disconnects'] );
+	}
+
+	/**
+	 * A non-admin with no stored token goes straight to authorize.
+	 */
+	public function test_connection_reconnect_non_admin_without_token_skips_unlink() {
+		$unlinked = $this->dispatch_non_admin_reconnect( true, 'mock_xmlrpc_success', 'mock_jetpack_options_broken_owner_token' );
+
+		$this->assertEquals( 200, $unlinked['response']->get_status() );
+		$this->assertEquals( 'in_progress', $unlinked['response']->get_data()['status'] );
+		$this->assertSame( array(), $unlinked['users'] );
+		$this->assertSame( 0, $unlinked['site_disconnects'] );
+	}
+
+	/**
+	 * A non-admin connection owner is refused: unlinking them would leave the site without an owner.
+	 */
+	public function test_connection_reconnect_non_admin_owner_is_refused() {
+		$owner_is_non_admin = static function ( $value, $name ) {
+			return 'master_user' === $name ? self::$non_admin_user_id : $value;
+		};
+		add_filter( 'jetpack_options', $owner_is_non_admin, 11, 2 );
+
+		$unlinked = $this->dispatch_non_admin_reconnect( true );
+
+		remove_filter( 'jetpack_options', $owner_is_non_admin, 11 );
+
+		$this->assertEquals( 403, $unlinked['response']->get_status() );
+		$this->assertEquals( 'restore_requires_administrator', $unlinked['response']->get_data()['code'] );
+		$this->assertSame( array(), $unlinked['users'] );
+		$this->assertSame( 0, $unlinked['site_disconnects'] );
+	}
+
+	/**
+	 * A non-admin on a site-only connection is refused rather than re-registering the site.
+	 */
+	public function test_connection_reconnect_non_admin_site_connection_is_refused() {
+		$non_admin = get_user_by( 'id', self::$non_admin_user_id );
+		$non_admin->add_cap( 'jetpack_connect_user' );
+		wp_set_current_user( self::$non_admin_user_id );
+		add_filter( 'jetpack_options', array( $this, 'mock_jetpack_site_connection_options' ), 10, 2 );
+		$this->reset_connection_status();
+
+		$response = $this->server->dispatch( $this->build_reconnect_request() );
+
+		remove_filter( 'jetpack_options', array( $this, 'mock_jetpack_site_connection_options' ) );
+
+		$this->assertEquals( 403, $response->get_status() );
+		$this->assertEquals( 'restore_requires_administrator', $response->get_data()['code'] );
+	}
+
+	/**
+	 * Dispatch `connection/reconnect` as a non-admin holding `jetpack_connect_user`.
+	 *
+	 * @param bool|null $blog_token_healthy What the blog token health check reports, or null for a failed check.
+	 * @param string    $xmlrpc_mock        The method mocking the WordPress.com unlink response.
+	 * @param string    $options_mock       The method mocking the connection options.
+	 * @return array The response, the IDs passed to `jetpack_unlinked_user`, and the site disconnect count.
+	 */
+	private function dispatch_non_admin_reconnect( $blog_token_healthy, $xmlrpc_mock = 'mock_xmlrpc_success', $options_mock = 'mock_jetpack_options' ) {
+		$non_admin = get_user_by( 'id', self::$non_admin_user_id );
+		$non_admin->add_cap( 'jetpack_connect_user' );
+		wp_set_current_user( self::$non_admin_user_id );
+
+		$users            = array();
+		$site_disconnects = 0;
+		$record_unlink    = static function ( $user_id ) use ( &$users ) {
+			$users[] = $user_id;
+		};
+		$record_site      = static function ( $check ) use ( &$site_disconnects ) {
+			++$site_disconnects;
+			return $check;
+		};
+		$blog_token_check = static function ( $response, $args, $url ) use ( $blog_token_healthy ) {
+			if ( ! str_contains( $url, 'jetpack-token-health/blog' ) ) {
+				return $response;
+			}
+
+			if ( null === $blog_token_healthy ) {
+				return array(
+					'body'     => '',
+					'response' => array(
+						'code'    => 500,
+						'message' => 'failed',
+					),
+				);
+			}
+
+			return array(
+				'body'     => wp_json_encode( array( 'is_healthy' => $blog_token_healthy ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ),
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+			);
+		};
+
+		add_action( 'jetpack_unlinked_user', $record_unlink );
+		add_filter( 'jetpack_connection_disconnect_site_wpcom', $record_site );
+		add_filter( 'pre_http_request', $blog_token_check, 10, 3 );
+		add_filter( 'pre_http_request', array( $this, $xmlrpc_mock ), 10, 3 );
+		add_filter( 'jetpack_options', array( $this, $options_mock ), 10, 2 );
+		$this->reset_connection_status();
+
+		$response = $this->server->dispatch( $this->build_reconnect_request() );
+
+		remove_filter( 'jetpack_options', array( $this, $options_mock ) );
+		remove_filter( 'pre_http_request', array( $this, $xmlrpc_mock ), 10 );
+		remove_filter( 'pre_http_request', $blog_token_check, 10 );
+		remove_filter( 'jetpack_connection_disconnect_site_wpcom', $record_site );
+		remove_action( 'jetpack_unlinked_user', $record_unlink );
+
+		return array(
+			'response'         => $response,
+			'users'            => $users,
+			'site_disconnects' => $site_disconnects,
+		);
+	}
+
+	/**
 	 * Testing the `connection/register` endpoint.
 	 */
 	public function test_connection_register() {
@@ -479,10 +785,15 @@ class REST_Endpoints_Test extends TestCase {
 
 	/**
 	 * Testing the `connection/register` endpoint forwards the `from` param into
-	 * the authorize URL builder, and appends `plugins` as a query arg on the
-	 * returned authorize URL.
+	 * the authorize URL builder, and that the returned authorize URL includes
+	 * the comma-separated list of connection-using plugin slugs that
+	 * `Plugin_Storage` knows about.
 	 */
-	public function test_connection_register_forwards_from_and_plugins() {
+	public function test_connection_register_forwards_from_and_includes_plugins_from_storage() {
+		( new Connection_Plugin( 'jetpack' ) )->add( 'Jetpack' );
+		( new Connection_Plugin( 'woocommerce' ) )->add( 'WooCommerce' );
+		Connection_Plugin_Storage::configure();
+
 		add_filter( 'pre_http_request', array( static::class, 'intercept_register_request' ), 10, 3 );
 
 		$request = new WP_REST_Request( 'POST', '/jetpack/v4/connection/register' );
@@ -492,7 +803,6 @@ class REST_Endpoints_Test extends TestCase {
 				array(
 					'registration_nonce' => wp_create_nonce( 'jetpack-registration-nonce' ),
 					'from'               => 'jetpack-connector',
-					'plugins'            => 'jetpack,woocommerce',
 				),
 				JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
 			)
@@ -505,12 +815,14 @@ class REST_Endpoints_Test extends TestCase {
 
 		$this->assertEquals( 200, $response->get_status() );
 		$this->assertStringContainsString( 'from=jetpack-connector', $data['authorizeUrl'] );
-		$this->assertStringContainsString( 'plugins=jetpack,woocommerce', $data['authorizeUrl'] );
+		// The comma in the slug list is URL-encoded once by `urlencode_deep` inside `get_authorization_url`.
+		$this->assertStringContainsString( 'plugins=jetpack%2Cwoocommerce', $data['authorizeUrl'] );
 	}
 
 	/**
-	 * Testing the `connection/register` endpoint without the new `from` /
-	 * `plugins` params — older callers should keep working unchanged.
+	 * Testing the `connection/register` endpoint without `from` and with no
+	 * connection-using plugins seeded in `Plugin_Storage` — neither query arg
+	 * should appear on the resulting authorize URL.
 	 */
 	public function test_connection_register_without_from_or_plugins() {
 		add_filter( 'pre_http_request', array( static::class, 'intercept_register_request' ), 10, 3 );
@@ -536,28 +848,28 @@ class REST_Endpoints_Test extends TestCase {
 
 	/**
 	 * Testing the `connection/authorize_url` endpoint forwards `from` to the
-	 * underlying authorization URL builder and appends `plugins` as a query arg.
+	 * underlying authorization URL builder and that the URL includes the
+	 * comma-separated list of plugins from `Plugin_Storage`.
 	 */
-	public function test_connection_authorize_url_with_from_and_plugins() {
+	public function test_connection_authorize_url_with_from_and_includes_plugins_from_storage() {
+		( new Connection_Plugin( 'jetpack' ) )->add( 'Jetpack' );
+		( new Connection_Plugin( 'woocommerce' ) )->add( 'WooCommerce' );
+		Connection_Plugin_Storage::configure();
+
 		$request = new WP_REST_Request( 'GET', '/jetpack/v4/connection/authorize_url' );
-		$request->set_query_params(
-			array(
-				'from'    => 'jetpack-connector',
-				'plugins' => 'jetpack,woocommerce',
-			)
-		);
+		$request->set_query_params( array( 'from' => 'jetpack-connector' ) );
 
 		$response = $this->server->dispatch( $request );
 		$data     = $response->get_data();
 
 		$this->assertEquals( 200, $response->get_status() );
 		$this->assertStringContainsString( 'from=jetpack-connector', $data['authorizeUrl'] );
-		$this->assertStringContainsString( 'plugins=jetpack,woocommerce', $data['authorizeUrl'] );
+		$this->assertStringContainsString( 'plugins=jetpack%2Cwoocommerce', $data['authorizeUrl'] );
 	}
 
 	/**
-	 * Testing the `connection/authorize_url` endpoint without the new params —
-	 * older callers should not see `from` or `plugins` injected.
+	 * Testing the `connection/authorize_url` endpoint without `from` and with
+	 * no plugins seeded — neither query arg should be injected.
 	 */
 	public function test_connection_authorize_url_without_from_or_plugins() {
 		$request  = new WP_REST_Request( 'GET', '/jetpack/v4/connection/authorize_url' );
@@ -729,6 +1041,404 @@ class REST_Endpoints_Test extends TestCase {
 
 		$this->assertEquals( 200, $response->get_status() );
 		$this->assertEquals( self::$secondary_user_id, Jetpack_Options::get_option( 'master_user' ), 'Connection owner should be updated.' );
+	}
+
+	/* ── connection/owner/candidates ───────────────────────────── */
+
+	/**
+	 * Dispatch the candidates endpoint and return its data.
+	 *
+	 * @return array
+	 */
+	private function get_owner_candidates() {
+		$response = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/connection/owner/candidates' ) );
+
+		$this->assertSame( 200, $response->get_status() );
+
+		return $response->get_data();
+	}
+
+	/**
+	 * Connected administrators other than the current owner can take the connection over.
+	 */
+	public function test_owner_candidates_lists_connected_admins_except_the_owner() {
+		Jetpack_Options::update_option( 'id', self::BLOG_ID );
+		Jetpack_Options::update_option( 'blog_token', 'blogkey.private' );
+		Jetpack_Options::update_option( 'master_user', self::$user_id );
+		Jetpack_Options::update_option(
+			'user_tokens',
+			array(
+				self::$user_id           => 'ownerkey.private.' . self::$user_id,
+				self::$secondary_user_id => 'secondkey.private.' . self::$secondary_user_id,
+			)
+		);
+
+		$candidates = $this->get_owner_candidates();
+
+		$this->assertCount( 1, $candidates, 'The current owner is not a candidate for their own role.' );
+		$this->assertSame( self::$secondary_user_id, $candidates[0]['id'] );
+		$this->assertArrayHasKey( 'login', $candidates[0] );
+		$this->assertArrayHasKey( 'displayName', $candidates[0] );
+		$this->assertArrayHasKey( 'email', $candidates[0] );
+		$this->assertArrayHasKey( 'avatar', $candidates[0] );
+	}
+
+	/**
+	 * A connected editor cannot be handed the connection, so it is not offered.
+	 *
+	 * Matches update_connection_owner(), which refuses a new owner who is not an administrator.
+	 */
+	public function test_owner_candidates_skips_connected_non_admins() {
+		Jetpack_Options::update_option( 'id', self::BLOG_ID );
+		Jetpack_Options::update_option( 'blog_token', 'blogkey.private' );
+		Jetpack_Options::update_option( 'master_user', self::$user_id );
+		Jetpack_Options::update_option(
+			'user_tokens',
+			array(
+				self::$user_id           => 'ownerkey.private.' . self::$user_id,
+				self::$non_admin_user_id => 'editorkey.private.' . self::$non_admin_user_id,
+			)
+		);
+
+		$this->assertSame( array(), $this->get_owner_candidates() );
+	}
+
+	/**
+	 * An administrator who has not linked an account cannot be handed the connection either.
+	 */
+	public function test_owner_candidates_skips_admins_without_a_token() {
+		Jetpack_Options::update_option( 'id', self::BLOG_ID );
+		Jetpack_Options::update_option( 'blog_token', 'blogkey.private' );
+		Jetpack_Options::update_option( 'master_user', self::$user_id );
+		Jetpack_Options::update_option(
+			'user_tokens',
+			array( self::$user_id => 'ownerkey.private.' . self::$user_id )
+		);
+
+		$this->assertSame( array(), $this->get_owner_candidates() );
+	}
+
+	/**
+	 * A logged-out request must not reach the list at all.
+	 */
+	public function test_owner_candidates_rejects_a_logged_out_request() {
+		wp_set_current_user( 0 );
+
+		$response = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/connection/owner/candidates' ) );
+
+		$this->assertSame( 401, $response->get_status() );
+		$this->assertSame( 'invalid_user_permission_list_connection_owner_candidates', $response->get_data()['code'] );
+	}
+
+	/**
+	 * Any administrator may read the list, not only the current owner.
+	 *
+	 * They are the ones offered the transfer once ownership moves to them.
+	 */
+	public function test_owner_candidates_allows_an_admin_who_is_not_the_owner() {
+		$secondary = get_user_by( 'id', self::$secondary_user_id );
+		$secondary->add_cap( 'jetpack_disconnect' );
+		wp_set_current_user( self::$secondary_user_id );
+
+		\Jetpack_Options::update_option(
+			'user_tokens',
+			array(
+				self::$user_id           => 'ownerkey.private.' . self::$user_id,
+				self::$secondary_user_id => 'secondkey.private.' . self::$secondary_user_id,
+			)
+		);
+
+		$response = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/connection/owner/candidates' ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$secondary->remove_cap( 'jetpack_disconnect' );
+	}
+
+	/**
+	 * The list carries logins and email addresses, so it needs the same capability as the change.
+	 */
+	public function test_owner_candidates_requires_the_disconnect_capability() {
+		wp_set_current_user( self::$non_admin_user_id );
+
+		$response = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/connection/owner/candidates' ) );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'invalid_user_permission_list_connection_owner_candidates', $response->get_data()['code'] );
+	}
+
+	/**
+	 * A connected administrator who is not the connection owner may confirm a protected owner.
+	 */
+	public function test_protect_owner_accepts_a_connected_admin_who_is_not_the_owner() {
+		add_filter( 'jetpack_connection_requires_protected_owner', '__return_true' );
+		$this->act_as_connected_admin( self::$secondary_user_id, self::$user_id );
+		$answer = $this->answer_protected_owner_claim(
+			array(
+				'status'        => 'recorded',
+				'wpcom_user_id' => 4242,
+			)
+		);
+
+		$response = $this->server->dispatch( new WP_REST_Request( 'POST', '/jetpack/v4/connection/owner/protect' ) );
+
+		remove_filter( 'pre_http_request', $answer, 10 );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'success', $response->get_data()['code'] );
+		$this->assertSame( self::$secondary_user_id, (int) Jetpack_Options::get_option( 'master_user' ) );
+		$this->assertSame( 4242, Protected_Owner::get()['wpcom_user_id'] ?? null );
+	}
+
+	/**
+	 * WordPress.com already having a different protected owner is the support path, and nothing is stored.
+	 */
+	public function test_protect_owner_rejects_a_claim_someone_else_holds() {
+		add_filter( 'jetpack_connection_requires_protected_owner', '__return_true' );
+		$this->act_as_connected_admin( self::$secondary_user_id, self::$user_id );
+		$answer = $this->answer_protected_owner_claim(
+			array(
+				'status' => 'locked_to_other',
+			)
+		);
+
+		$response = $this->server->dispatch( new WP_REST_Request( 'POST', '/jetpack/v4/connection/owner/protect' ) );
+		$data     = $response->get_data();
+
+		remove_filter( 'pre_http_request', $answer, 10 );
+
+		$this->assertSame( 409, $response->get_status() );
+		$this->assertSame( 'protected_owner_claimed_by_other', $data['code'] );
+		$this->assertStringContainsString( 'Contact support', $data['message'] );
+		$this->assertSame( self::$user_id, (int) Jetpack_Options::get_option( 'master_user' ) );
+		$this->assertNull( Protected_Owner::get() );
+	}
+
+	/**
+	 * An editor cannot confirm, even with the connect capability and a user token.
+	 */
+	public function test_protect_owner_requires_an_administrator() {
+		add_filter( 'jetpack_connection_requires_protected_owner', '__return_true' );
+		$editor = get_user_by( 'id', self::$non_admin_user_id );
+		$editor->add_cap( 'jetpack_connect' );
+		$this->act_as_connected_admin( self::$non_admin_user_id, self::$user_id );
+
+		$response = $this->server->dispatch( new WP_REST_Request( 'POST', '/jetpack/v4/connection/owner/protect' ) );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'invalid_user_permission_protect_owner', $response->get_data()['code'] );
+		$this->assertNull( Protected_Owner::get() );
+	}
+
+	/**
+	 * An administrator who has not connected their own account cannot confirm.
+	 */
+	public function test_protect_owner_requires_a_connected_user() {
+		add_filter( 'jetpack_connection_requires_protected_owner', '__return_true' );
+		$response = $this->server->dispatch( new WP_REST_Request( 'POST', '/jetpack/v4/connection/owner/protect' ) );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'invalid_user_permission_protect_owner', $response->get_data()['code'] );
+	}
+
+	/**
+	 * The connect capability is required on top of being an administrator.
+	 */
+	public function test_protect_owner_requires_the_connect_capability() {
+		add_filter( 'jetpack_connection_requires_protected_owner', '__return_true' );
+		wp_get_current_user()->remove_cap( 'jetpack_connect' );
+		$this->connect_user_for_protect( self::$user_id, self::$user_id );
+
+		$response = $this->server->dispatch( new WP_REST_Request( 'POST', '/jetpack/v4/connection/owner/protect' ) );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'invalid_user_permission_protect_owner', $response->get_data()['code'] );
+	}
+
+	/**
+	 * The route stays closed until a consumer asks for a protected owner.
+	 */
+	public function test_protect_owner_requires_a_consumer_request() {
+		$this->act_as_connected_admin( self::$secondary_user_id, self::$user_id );
+
+		$response = $this->server->dispatch( new WP_REST_Request( 'POST', '/jetpack/v4/connection/owner/protect' ) );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'invalid_user_permission_protect_owner', $response->get_data()['code'] );
+		$this->assertNull( Protected_Owner::get() );
+		$this->assertSame( self::$user_id, (int) Jetpack_Options::get_option( 'master_user' ) );
+	}
+
+	/**
+	 * The confirmed owner releases the lock, and no consumer has to be asking for one.
+	 */
+	public function test_release_owner_accepts_the_confirmed_owner() {
+		$this->act_as_confirmed_protected_owner();
+		$answer = $this->answer_protected_owner_claim( array( 'status' => 'released' ) );
+
+		$response = $this->server->dispatch( new WP_REST_Request( 'POST', '/jetpack/v4/connection/owner/release' ) );
+
+		remove_filter( 'pre_http_request', $answer, 10 );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'success', $response->get_data()['code'] );
+		$this->assertNull( Protected_Owner::get() );
+	}
+
+	/**
+	 * Releasing unlocks ownership without handing the connection to anybody else.
+	 */
+	public function test_release_owner_leaves_the_connection_owner_alone() {
+		$this->act_as_confirmed_protected_owner();
+		$answer = $this->answer_protected_owner_claim( array( 'status' => 'released' ) );
+
+		$this->server->dispatch( new WP_REST_Request( 'POST', '/jetpack/v4/connection/owner/release' ) );
+
+		remove_filter( 'pre_http_request', $answer, 10 );
+
+		$this->assertSame( self::$user_id, (int) Jetpack_Options::get_option( 'master_user' ) );
+	}
+
+	/**
+	 * A connected administrator who is not the anchored identity cannot release.
+	 */
+	public function test_release_owner_rejects_an_admin_who_is_not_the_confirmed_owner() {
+		$this->act_as_connected_admin( self::$secondary_user_id, self::$user_id );
+		Utils::set_wpcom_user_id( self::$user_id, 4242 );
+		Utils::set_wpcom_user_id( self::$secondary_user_id, 7777 );
+		Protected_Owner::set( 4242, self::$user_id );
+
+		$response = $this->server->dispatch( new WP_REST_Request( 'POST', '/jetpack/v4/connection/owner/release' ) );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'invalid_user_permission_release_owner', $response->get_data()['code'] );
+		$this->assertNotNull( Protected_Owner::get(), 'The lock is still in place.' );
+	}
+
+	/**
+	 * A matching binding is not an identity: `Utils::set_wpcom_user_id()` clears the previous
+	 * holder, but Premium Content writes the same key directly, so two local users can carry one
+	 * WordPress.com ID. Only the user holding the connection is the owner the anchor names.
+	 */
+	public function test_release_owner_rejects_an_admin_sharing_the_anchored_id() {
+		$this->act_as_connected_admin( self::$secondary_user_id, self::$user_id );
+		// Both hold tokens, or the owner's missing one settles this before the identity check.
+		Jetpack_Options::update_option(
+			'user_tokens',
+			array(
+				self::$user_id           => 'ownerkey.private.' . self::$user_id,
+				self::$secondary_user_id => 'ownerkey.private.' . self::$secondary_user_id,
+			)
+		);
+		update_user_meta( self::$user_id, 'wpcom_user_id', 4242 );
+		update_user_meta( self::$secondary_user_id, 'wpcom_user_id', 4242 );
+		Protected_Owner::set( 4242, self::$user_id );
+
+		$state = ( new Manager() )->resolve_protected_owner_state();
+		$this->assertSame( Manager::PO_STATE_RE_EVALUATE, $state['status'], 'Test setup: the site is settled.' );
+		$this->assertTrue( $state['is_current_user_the_po'], 'Test setup: the binding alone would admit them.' );
+
+		$response = $this->server->dispatch( new WP_REST_Request( 'POST', '/jetpack/v4/connection/owner/release' ) );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'invalid_user_permission_release_owner', $response->get_data()['code'] );
+		$this->assertNotNull( Protected_Owner::get(), 'The lock is still in place.' );
+	}
+
+	/**
+	 * There is nothing to release on a site that was never locked, so the route stays closed.
+	 */
+	public function test_release_owner_requires_an_anchored_owner() {
+		$this->act_as_connected_admin( self::$user_id, self::$user_id );
+
+		$response = $this->server->dispatch( new WP_REST_Request( 'POST', '/jetpack/v4/connection/owner/release' ) );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'invalid_user_permission_release_owner', $response->get_data()['code'] );
+	}
+
+	/**
+	 * WordPress.com refusing leaves the lock exactly as it was.
+	 */
+	public function test_release_owner_keeps_the_lock_when_wpcom_refuses() {
+		$this->act_as_confirmed_protected_owner();
+		$answer = $this->answer_protected_owner_claim( array( 'status' => 'not_owner' ) );
+
+		$response = $this->server->dispatch( new WP_REST_Request( 'POST', '/jetpack/v4/connection/owner/release' ) );
+
+		remove_filter( 'pre_http_request', $answer, 10 );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'protected_owner_not_owner', $response->get_data()['code'] );
+		$this->assertNotNull( Protected_Owner::get(), 'The lock is still in place.' );
+	}
+
+	/**
+	 * Sign in as the connected administrator the anchor names, on a locked site.
+	 */
+	private function act_as_confirmed_protected_owner() {
+		$this->act_as_connected_admin( self::$user_id, self::$user_id );
+		Utils::set_wpcom_user_id( self::$user_id, 4242 );
+		Protected_Owner::set( 4242, self::$user_id );
+	}
+
+	/**
+	 * Sign the current user in as a connected administrator, optionally leaving someone else as owner.
+	 *
+	 * @param int $user_id        Local user who will make the request.
+	 * @param int $master_user_id Local user who holds the connection owner slot.
+	 */
+	private function act_as_connected_admin( $user_id, $master_user_id ) {
+		$user = get_user_by( 'id', $user_id );
+		$user->add_cap( 'jetpack_connect' );
+		wp_set_current_user( $user_id );
+		$this->connect_user_for_protect( $user_id, $master_user_id );
+	}
+
+	/**
+	 * Store the tokens a signed protected-owner claim needs.
+	 *
+	 * @param int $user_id        Local user the token belongs to.
+	 * @param int $master_user_id Local user recorded as the connection owner.
+	 */
+	private function connect_user_for_protect( $user_id, $master_user_id ) {
+		Jetpack_Options::update_option( 'id', self::BLOG_ID );
+		Jetpack_Options::update_option( 'blog_token', 'blogkey.private' );
+		Jetpack_Options::update_option( 'master_user', $master_user_id );
+		Jetpack_Options::update_option(
+			'user_tokens',
+			array( $user_id => 'ownerkey.private.' . $user_id )
+		);
+	}
+
+	/**
+	 * Answer the protected-owner claim WordPress.com would make.
+	 *
+	 * @param array $record The JSON body to answer with.
+	 * @return callable The filter callback, so the test can remove it.
+	 */
+	private function answer_protected_owner_claim( $record ) {
+		$answer = static function ( $response, $args, $url ) use ( $record ) {
+			unset( $args );
+
+			if ( false === strpos( (string) $url, 'public-api.wordpress.com' ) ) {
+				return $response;
+			}
+
+			return array(
+				'headers'  => array(),
+				'body'     => wp_json_encode( $record, JSON_UNESCAPED_SLASHES ),
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+				'cookies'  => array(),
+				'filename' => null,
+			);
+		};
+
+		add_filter( 'pre_http_request', $answer, 10, 3 );
+
+		return $answer;
 	}
 
 	/**
@@ -995,6 +1705,8 @@ class REST_Endpoints_Test extends TestCase {
 				'isMaster'              => false,
 				'username'              => $user->user_login,
 				'id'                    => $user->ID,
+				'displayName'           => $user->display_name,
+				'email'                 => $user->user_email,
 				'blogId'                => false,
 				'wpcomUser'             => array(
 					'avatar' => false,
@@ -1042,6 +1754,8 @@ class REST_Endpoints_Test extends TestCase {
 				'isMaster'              => false,
 				'username'              => $user->user_login,
 				'id'                    => $user->ID,
+				'displayName'           => $user->display_name,
+				'email'                 => $user->user_email,
 				'blogId'                => self::BLOG_ID,
 				'wpcomUser'             => array(
 					'avatar' => false,
@@ -1098,6 +1812,8 @@ class REST_Endpoints_Test extends TestCase {
 				'isMaster'              => true,
 				'username'              => $user->user_login,
 				'id'                    => $user->ID,
+				'displayName'           => $user->display_name,
+				'email'                 => $user->user_email,
 				'blogId'                => self::BLOG_ID,
 				'wpcomUser'             => $dummy_wpcom_user_data,
 				'permissions'           => array(
@@ -1118,6 +1834,31 @@ class REST_Endpoints_Test extends TestCase {
 		unset( $response_data['currentUser']['gravatar'] );
 		unset( $response_data['currentUser']['wpcomUser']['avatar'] );
 		$this->assertSame( $expected, $response_data );
+	}
+
+	/**
+	 * Testing the `connection/data` endpoint when the owner's token is broken.
+	 *
+	 * `connectionOwner` and `isMaster` describe the *connected* owner, so they must go
+	 * null/false when the owner has no valid token, even though the master_user option
+	 * still names an owner. Record-based ownership identity is exposed separately via
+	 * the connection initial state.
+	 */
+	public function test_get_user_connection_data_with_broken_owner_token() {
+		// Full connection, but no token stored for the master user.
+		add_filter( 'jetpack_options', array( $this, 'mock_jetpack_options_broken_owner_token' ), 10, 2 );
+
+		$request = new WP_REST_Request( 'GET', '/jetpack/v4/connection/data' );
+
+		$response = $this->server->dispatch( $request );
+
+		remove_filter( 'jetpack_options', array( $this, 'mock_jetpack_options_broken_owner_token' ), 10 );
+
+		$this->assertEquals( 200, $response->get_status() );
+
+		$response_data = $response->get_data();
+		$this->assertNull( $response_data['connectionOwner'] );
+		$this->assertFalse( $response_data['currentUser']['isMaster'] );
 	}
 
 	/**
@@ -1428,6 +2169,18 @@ class REST_Endpoints_Test extends TestCase {
 			return $response;
 		}
 
+		// WordPress.com answers a HEAD request to the registration endpoint with 405.
+		if ( 'HEAD' === $args['method'] ) {
+			return array(
+				'headers'  => new CaseInsensitiveDictionary( array( 'allow' => 'POST' ) ),
+				'body'     => '',
+				'response' => array(
+					'code'    => 405,
+					'message' => 'Method Not Allowed',
+				),
+			);
+		}
+
 		return self::get_register_request_mock_response();
 	}
 
@@ -1675,9 +2428,10 @@ class REST_Endpoints_Test extends TestCase {
 			'headers'  => new CaseInsensitiveDictionary( array( 'content-type' => 'application/json' ) ),
 			'body'     => wp_json_encode(
 				array(
-					'access_token' => 'mock.token',
-					'token_type'   => 'X_JETPACK',
-					'scope'        => ( new Manager() )->sign_role( 'administrator' ),
+					'access_token'     => 'mock.token',
+					'token_type'       => 'X_JETPACK',
+					'scope'            => ( new Manager() )->sign_role( 'administrator' ),
+					'connection_owner' => true,
 				),
 				JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
 			),
@@ -1784,6 +2538,32 @@ class REST_Endpoints_Test extends TestCase {
 					self::$user_id           => 'new.usertoken.' . self::$user_id,
 					self::$secondary_user_id => 'new2.secondarytoken.' . self::$secondary_user_id,
 					self::$non_admin_user_id => 'new3.nonadmintoken.' . self::$non_admin_user_id,
+				);
+		}
+
+		return $value;
+	}
+
+	/**
+	 * Intercept the `Jetpack_Options` call and mock the values.
+	 * Full connection set-up, but the master user has no token (broken owner token).
+	 *
+	 * @param mixed  $value The current option value.
+	 * @param string $name Option name.
+	 *
+	 * @return mixed
+	 */
+	public function mock_jetpack_options_broken_owner_token( $value, $name ) {
+		switch ( $name ) {
+			case 'blog_token':
+				return self::BLOG_TOKEN;
+			case 'id':
+				return self::BLOG_ID;
+			case 'master_user':
+				return self::$user_id;
+			case 'user_tokens':
+				return array(
+					self::$secondary_user_id => 'new2.secondarytoken.' . self::$secondary_user_id,
 				);
 		}
 
@@ -1944,32 +2724,122 @@ class REST_Endpoints_Test extends TestCase {
 
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 
-		$_GET['_for']      = 'jetpack';
-		$_GET['token']     = $token;
-		$_GET['timestamp'] = $timestamp;
-		$_GET['nonce']     = $nonce;
-		$_GET['body-hash'] = $body_hash;
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					$data  = array(
-						$token,
-						$timestamp,
-						$nonce,
-						$body_hash,
-						'POST',
-						'anything.example',
-						'80',
-						'',
-					)
-				) . "\n",
-				'blogtoken',
-				true
-			)
-		);
+		$_GET['_for']            = 'jetpack';
+		$_GET['token']           = $token;
+		$_GET['timestamp']       = $timestamp;
+		$_GET['nonce']           = $nonce;
+		$_GET['body-hash']       = $body_hash;
+		$_SERVER['HTTP_HOST']    = 'anything.example';
+		$_SERVER['REQUEST_URI']  = '/?' . http_build_query( array_diff_key( $_GET, array( 'signature' => true ) ) );
+		$_GET['signature']       = ( new \Jetpack_Signature( strtok( $_GET['token'], ':' ) . '.blogtoken', 0 ) )->sign_request( $_GET['token'], (int) $_GET['timestamp'], $_GET['nonce'], $_GET['body-hash'], 'POST', 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'], null, false );
+		$_SERVER['REQUEST_URI'] .= '&signature=' . rawurlencode( $_GET['signature'] );
 
 		Connection_Rest_Authentication::init()->wp_rest_authenticate( false );
+	}
+
+	// ---- Connection test endpoints ----
+
+	/**
+	 * Testing the `/jetpack/v4/connection/test` endpoint without authentication.
+	 */
+	public function test_connection_test_unauthenticated() {
+		wp_set_current_user( 0 );
+
+		$request  = new WP_REST_Request( 'GET', '/jetpack/v4/connection/test' );
+		$response = $this->server->dispatch( $request );
+
+		$this->assertEquals( 401, $response->get_status() );
+	}
+
+	/**
+	 * Testing the `/jetpack/v4/connection/test` endpoint with an editor (no manage_options).
+	 */
+	public function test_connection_test_insufficient_permissions() {
+		wp_set_current_user( self::$non_admin_user_id );
+
+		$request  = new WP_REST_Request( 'GET', '/jetpack/v4/connection/test' );
+		$response = $this->server->dispatch( $request );
+
+		$this->assertEquals( 403, $response->get_status() );
+		$data = $response->get_data();
+		$this->assertEquals( 'invalid_user_permission_manage_options', $data['code'] );
+	}
+
+	/**
+	 * Testing the `/jetpack/v4/connection/test` callback includes tests_run in the response.
+	 * Called directly to avoid auth dispatch and to deterministically control the test outcome.
+	 */
+	public function test_connection_test_returns_tests_run() {
+		// Remove all default health tests so pass() returns true deterministically.
+		add_action(
+			'jetpack_connection_tests_loaded',
+			function ( $cxntests ) {
+				$reflection = new \ReflectionClass( $cxntests );
+				$prop       = $reflection->getProperty( 'tests' );
+				// @todo Remove this call once we no longer need to support PHP <8.1.
+				if ( PHP_VERSION_ID < 80100 ) {
+					$prop->setAccessible( true );
+				}
+				$prop->setValue( $cxntests, array() );
+			},
+			PHP_INT_MAX
+		);
+
+		$connector = new REST_Connector( new Manager() );
+		$response  = $connector->connection_test();
+		$data      = $response->get_data();
+
+		$this->assertEquals( 200, $response->get_status() );
+		$this->assertEquals( 'success', $data['code'] );
+		$this->assertArrayHasKey( 'tests_run', $data );
+		$this->assertIsArray( $data['tests_run'] );
+	}
+
+	/**
+	 * Testing the `/jetpack/v4/connection/test-wpcom` endpoint without signature params.
+	 */
+	public function test_connection_test_wpcom_missing_signature() {
+		$request  = new WP_REST_Request( 'GET', '/jetpack/v4/connection/test-wpcom' );
+		$response = $this->server->dispatch( $request );
+
+		$this->assertEquals( 403, $response->get_status() );
+	}
+
+	/**
+	 * Testing the `/jetpack/v4/connection/test-wpcom` callback directly.
+	 * We call the method on the REST_Connector instance rather than dispatching through
+	 * the REST server, because the permission check requires a real keypair signature
+	 * that can't be easily mocked (the public key is a class constant).
+	 */
+	public function test_connection_test_for_external_returns_response() {
+		$connector = new REST_Connector( new Manager() );
+		$response  = $connector->connection_test_for_external();
+		$data      = $response->get_data();
+
+		$this->assertArrayHasKey( 'code', $data );
+		// Without OpenSSL seal support the endpoint returns 'action_required';
+		// with it, the encrypted result is returned as 'response'.
+		$this->assertContains( $data['code'], array( 'response', 'action_required' ) );
+
+		if ( 'response' === $data['code'] ) {
+			$this->assertArrayHasKey( 'debug', $data );
+			$this->assertIsArray( $data['debug'] );
+		}
+	}
+
+	/**
+	 * Testing the `/jetpack/v4/connection/test-wpcom` endpoint with an expired timestamp.
+	 */
+	public function test_connection_test_wpcom_expired_signature() {
+		$expired_timestamp  = time() - 600; // 10 minutes ago, limit is 5.
+		$_GET['signature']  = base64_encode( 'fake-signature' );
+		$_GET['timestamp']  = (string) $expired_timestamp;
+		$_GET['url']        = 'https://example.org';
+		$_GET['rest_route'] = '/jetpack/v4/connection/test-wpcom';
+
+		$request  = new WP_REST_Request( 'GET', '/jetpack/v4/connection/test-wpcom' );
+		$response = $this->server->dispatch( $request );
+
+		$this->assertEquals( 403, $response->get_status() );
 	}
 }

@@ -5,6 +5,8 @@ use Automattic\Jetpack\Connection\Rest_Authentication as Connection_Rest_Authent
 use Automattic\Jetpack\Connection\SSO\Helpers;
 use Automattic\Jetpack\Connection\Urls;
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Plugin\Theme_Styles_Sync;
+use Automattic\Jetpack\Status\Cache as Status_Cache;
 use Automattic\Jetpack\Sync\Defaults;
 use Automattic\Jetpack\Sync\Functions;
 use Automattic\Jetpack\Sync\Modules;
@@ -127,12 +129,13 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 			'get_plugins_action_links'          => Functions::get_plugins_action_links(),
 			'active_modules'                    => Jetpack::get_active_modules(),
 			'hosting_provider'                  => Functions::get_hosting_provider(),
-			'locale'                            => get_locale(),
+			'locale'                            => Functions::get_site_locale(),
 			'site_icon_url'                     => Functions::site_icon_url(),
 			'shortcodes'                        => Functions::get_shortcodes(),
 			'roles'                             => Functions::roles(),
 			'timezone'                          => Functions::get_timezone(),
 			'available_jetpack_blocks'          => Jetpack_Gutenberg::get_availability(),
+			'theme_styles'                      => Theme_Styles_Sync::get_theme_styles(),
 			'paused_themes'                     => Functions::get_paused_themes(),
 			'paused_plugins'                    => Functions::get_paused_plugins(),
 			'main_network_site_wpcom_id'        => Functions::main_network_site_wpcom_id(),
@@ -144,6 +147,7 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 			'jetpack_connection_active_plugins' => Functions::get_jetpack_connection_active_plugins(),
 			'jetpack_sync_active_modules'       => Functions::get_jetpack_sync_active_modules(),
 			'jetpack_package_versions'          => Functions::get_jetpack_package_versions(),
+			'jetpack_site_visibility'           => Functions::get_site_visibility(),
 		);
 
 		if ( function_exists( 'wp_cache_is_enabled' ) ) {
@@ -192,6 +196,23 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 
 	public function assertCallableIsSynced( $name, $value ) {
 		$this->assertEqualsObject( $value, $this->server_replica_storage->get_callable( $name ), 'Function ' . $name . ' didn\'t have the expected value of ' . json_encode( $value, JSON_UNESCAPED_SLASHES ) );
+	}
+
+	/**
+	 * Multilingual plugins filter `locale` per request; Sync must still report the site's configured locale.
+	 */
+	public function test_locale_callable_ignores_locale_filter() {
+		update_option( 'WPLANG', 'es_ES' );
+		add_filter(
+			'locale',
+			function () {
+				return 'de_DE';
+			}
+		);
+
+		$this->sender->do_sync();
+
+		$this->assertSame( 'es_ES', $this->server_replica_storage->get_callable( 'locale' ) );
 	}
 
 	public function test_white_listed_callables_doesnt_get_synced_twice() {
@@ -287,6 +308,56 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 
 		$synced_value = $this->server_replica_storage->get_callable( 'active_modules' );
 		$this->assertEquals( array( 'json-api' ), $synced_value );
+	}
+
+	public function test_sync_always_sync_changes_to_site_visibility_right_away() {
+		update_option( 'blog_public', '1' );
+		$this->sender->do_sync();
+		$this->assertSame( 1, $this->server_replica_storage->get_callable( 'jetpack_site_visibility' ) );
+
+		$this->server_replica_storage->reset();
+
+		// No timeout reset here: the option change alone has to unlock the callable.
+		update_option( 'blog_public', '0' );
+		$this->sender->do_sync();
+		$this->assertSame( 0, $this->server_replica_storage->get_callable( 'jetpack_site_visibility' ) );
+	}
+
+	public function test_site_visibility_is_sent_on_non_admin_requests() {
+		update_option( 'blog_public', '1' );
+		$this->sender->do_sync();
+		$this->server_replica_storage->reset();
+
+		// Off the admin, only the always-sent callables go out.
+		set_current_screen( 'front' );
+		Constants::set_constant( 'WP_CLI', true );
+
+		update_option( 'blog_public', '0' );
+		$this->sender->do_sync();
+
+		Constants::set_constant( 'WP_CLI', false );
+
+		$this->assertSame( 0, $this->server_replica_storage->get_callable( 'jetpack_site_visibility' ) );
+	}
+
+	public function test_site_visibility_resyncs_when_private_site_filter_changes() {
+		update_option( 'blog_public', '1' );
+		Status_Cache::clear();
+		$this->sender->do_sync();
+		$this->assertSame( 1, $this->server_replica_storage->get_callable( 'jetpack_site_visibility' ) );
+
+		add_filter( 'jetpack_is_private_site', '__return_true' );
+		Status_Cache::clear();
+		$this->resetCallableAndConstantTimeouts();
+		$this->sender->do_sync();
+		$this->assertSame( -1, $this->server_replica_storage->get_callable( 'jetpack_site_visibility' ) );
+		$this->assertSame( 1, (int) get_option( 'blog_public' ) );
+
+		remove_filter( 'jetpack_is_private_site', '__return_true' );
+		Status_Cache::clear();
+		$this->resetCallableAndConstantTimeouts();
+		$this->sender->do_sync();
+		$this->assertSame( 1, $this->server_replica_storage->get_callable( 'jetpack_site_visibility' ) );
 	}
 
 	public function test_sync_always_sync_changes_to_home_siteurl_right_away() {
@@ -731,9 +802,9 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 		$this->assertTrue( $sanitized->exclude_from_search );
 		$this->assertTrue( $sanitized->can_export );
 		$this->assertTrue( $sanitized->map_meta_cap );
-		$this->assertTrue( is_object( $sanitized->labels ) );
+		$this->assertIsObject( $sanitized->labels );
 		$this->assertIsArray( $sanitized->rewrite );
-		$this->assertTrue( is_object( $sanitized->cap ) );
+		$this->assertIsObject( $sanitized->cap );
 	}
 
 	public function test_sanitize_sync_post_type_method_all_values_set() {
@@ -913,14 +984,11 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 				'fun 😀' => admin_url( 'fun.php' ),
 			),
 			'jetpack/jetpack.php' => array(
-				'settings' => admin_url( 'settings.php' ),
-				'support'  => 'https://jetpack.com/support',
+				'settings'   => admin_url( 'settings.php' ),
+				'support'    => 'https://jetpack.com/support',
+				'My Jetpack' => admin_url( 'admin.php?page=my-jetpack' ),
 			),
 		);
-
-		if ( ! defined( 'IS_ATOMIC' ) || ! IS_ATOMIC ) {
-			$expected_array['jetpack/jetpack.php']['My Jetpack'] = admin_url( 'admin.php?page=my-jetpack' );
-		}
 
 		$this->assertEquals( $expected_array, $this->extract_plugins_we_are_testing( $plugins_action_links ) );
 
@@ -957,12 +1025,12 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 	public function extract_plugins_we_are_testing( $plugins_action_links ) {
 		$only_plugins_we_care_about = array();
 		if ( isset( $plugins_action_links['hello.php'] ) ) {
-			$only_plugins_we_care_about['hello.php'] = isset( $plugins_action_links['hello.php'] ) ? $plugins_action_links['hello.php'] : '';
+			$only_plugins_we_care_about['hello.php'] = $plugins_action_links['hello.php'] ?? '';
 		} else {
-			$only_plugins_we_care_about['hello.php'] = isset( $plugins_action_links['hello-dolly/hello.php'] ) ? $plugins_action_links['hello-dolly/hello.php'] : '';
+			$only_plugins_we_care_about['hello.php'] = $plugins_action_links['hello-dolly/hello.php'] ?? '';
 		}
 
-		$only_plugins_we_care_about['jetpack/jetpack.php'] = isset( $plugins_action_links['jetpack/jetpack.php'] ) ? $plugins_action_links['jetpack/jetpack.php'] : '';
+		$only_plugins_we_care_about['jetpack/jetpack.php'] = $plugins_action_links['jetpack/jetpack.php'] ?? '';
 		return $only_plugins_we_care_about;
 	}
 
@@ -1096,6 +1164,38 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 	}
 
 	/**
+	 * Test that deleting a plugin forces a callable sync.
+	 *
+	 * Deleting an inactive plugin fires neither 'upgrader_process_complete' nor
+	 * 'update_option_active_plugins', so the 'deleted_plugin' action must unlock
+	 * callables on its own to keep the synced get_plugins list fresh.
+	 */
+	public function test_force_sync_callable_on_plugin_delete() {
+		// fake the cron so that we really prevent the callables from being called.
+		Settings::$is_doing_cron = true;
+
+		$this->callable_module->set_callable_whitelist( array( 'jetpack_foo' => 'jetpack_foo_is_callable_random' ) );
+		$this->sender->do_sync();
+		$this->server_replica_storage->get_callable( 'jetpack_foo' );
+
+		$this->server_replica_storage->reset();
+
+		$synced_value2 = $this->server_replica_storage->get_callable( 'jetpack_foo' );
+		$this->assertEmpty( $synced_value2 );
+
+		// WordPress fires 'delete_plugin' before 'deleted_plugin'; the former
+		// captures the plugin info that the latter reads, so fire both to mirror
+		// real deletion and avoid an "undefined array key" warning.
+		do_action( 'delete_plugin', 'the/the.php' );
+		do_action( 'deleted_plugin', 'the/the.php', true );
+
+		$this->sender->do_sync();
+		$synced_value3           = $this->server_replica_storage->get_callable( 'jetpack_foo' );
+		Settings::$is_doing_cron = false;
+		$this->assertNotEmpty( $synced_value3, 'value is empty!' );
+	}
+
+	/**
 	 * Test "xml_rpc_request_callables_has_actor".
 	 */
 	public function test_xml_rpc_request_callables_has_actor() {
@@ -1121,7 +1221,7 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 	 * Mock authenticated XML RPC.
 	 */
 	public function mock_authenticated_xml_rpc() {
-		self::$admin_id  = self::factory()->user->create(
+		self::$admin_id  = (int) self::factory()->user->create(
 			array(
 				'role' => 'administrator',
 			)
@@ -1476,7 +1576,7 @@ class ABC_FOO_TEST_Taxonomy_Example {
 			'posts',
 			array(
 				'meta_box_cb'           => 'bob',
-				'update_count_callback' => array( $this, 'callback_update_count_callback_tags' ), // phpcs:ignore WordPress.Arrays.CommaAfterArrayItem.NoComma
+				'update_count_callback' => array( $this, 'callback_update_count_callback_tags' ),
 				'rest_controller_class' => 'tom',
 			)
 		);

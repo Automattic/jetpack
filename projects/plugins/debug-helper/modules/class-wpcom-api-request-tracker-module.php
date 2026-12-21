@@ -1,4 +1,4 @@
-<?php // phpcs:disable WordPress.PHP.DevelopmentFunctions.error_log_print_r
+<?php
 /**
  * Plugin Name: WPCOM API Request Tracker
  * Description: Displays the number of requests to WPCOM API endpoints for the current page request.
@@ -69,7 +69,7 @@ class WPCOM_API_Request_Tracker_Module {
 		$requests = WPCOM_API_Request_Tracker::init()->get_requests();
 
 		?>
-		<script>var wpcom_api_request_tracker_count = <?php echo intval( array_sum( $requests ) ); ?>;</script>
+		<script>var wpcom_api_request_tracker_count = <?php echo (int) array_sum( $requests ); ?>;</script>
 		<div id='wpcom-api-request-tracker'>
 
 			<div id="wpcom-api-request-tracker-actions">
@@ -79,7 +79,7 @@ class WPCOM_API_Request_Tracker_Module {
 			</div>
 
 			<div id='wpcom-api-request-tracker-info'>
-				<p>Request Count: <?php echo esc_html( array_sum( $requests ) ); ?></p>
+				<p>Request Count: <?php echo (int) array_sum( $requests ); ?></p>
 				<p>Request URLs:</p>
 				<ul>
 					<?php foreach ( $requests as $request => $count ) : ?>
@@ -94,4 +94,3 @@ class WPCOM_API_Request_Tracker_Module {
 
 new WPCOM_API_Request_Tracker_Module();
 
-// phpcs:enable

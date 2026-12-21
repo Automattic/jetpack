@@ -50,7 +50,7 @@ function wpcomsh_is_marketplace_plugin( $plugin_file ) {
 		return false;
 	}
 
-	$persistent_data     = new Atomic_Persistent_Data();
+	$persistent_data     = wpcomsh_get_atomic_persistent_data();
 	$marketplace_plugins = array();
 
 	if ( ! empty( $persistent_data->WPCOM_MARKETPLACE ) ) { // phpcs:ignore WordPress.NamingConventions
@@ -244,6 +244,28 @@ function wpcomsh_ensure_critical_plugins_active( $value ) {
 add_filter( 'pre_update_option_active_plugins', 'wpcomsh_ensure_critical_plugins_active', 10, 2 );
 
 /**
+ * Keep Akismet in the active plugins on read too, which is how My Jetpack knows the host forces it on.
+ *
+ * Not for Jetpack: the Jetpack Beta plugin drops `jetpack/jetpack.php` to run its own copy.
+ *
+ * @param mixed $value The active plugins.
+ * @return mixed The active plugins, with Akismet if it is installed.
+ */
+function wpcomsh_force_akismet_active( $value ) {
+	if (
+		is_array( $value )
+		&& ! in_array( 'akismet/akismet.php', $value, true )
+		&& file_exists( WP_PLUGIN_DIR . '/akismet/akismet.php' )
+	) {
+		$value[] = 'akismet/akismet.php';
+	}
+
+	return $value;
+}
+// Early, so a later filter can still unload Akismet for one request, as Health Check's troubleshooting mode does.
+add_filter( 'option_active_plugins', 'wpcomsh_force_akismet_active', 0 );
+
+/**
  * Hide the Jetpack version number from the plugin list.
  * That version is managed by the Atomic platform.
  *
@@ -290,7 +312,7 @@ function wpcomsh_show_plugin_auto_managed_notice( $file, $plugin_data ) {
 		$message = __( 'This plugin was installed by WordPress.com and provides features offered in your plan subscription.', 'wpcomsh' );
 	}
 
-	echo '<tr class="plugin-update-tr' . esc_attr( $active ) . '">' .
+	echo '<tr class="plugin-update-tr wpcomsh-managed-plugin-notice' . esc_attr( $active ) . '">' .
 			'<td colspan="4" class="plugin-update colspanchange">' .
 				'<div class="notice inline notice-success notice-alt">' .
 					'<p>' . esc_html( $message ) . '</p>' .

@@ -28,7 +28,7 @@ export function getVideoPressConfig(): ProductConfig {
 		features: [
 			{
 				name: __( 'Video Storage', 'jetpack-my-jetpack' ),
-				free: { included: true, label: __( 'One video', 'jetpack-my-jetpack' ) },
+				free: { included: true, label: __( '5 videos', 'jetpack-my-jetpack' ) },
 				paid: { included: true, label: __( '1TB of storage', 'jetpack-my-jetpack' ) },
 				bundle: { included: true, label: __( 'All VideoPress features', 'jetpack-my-jetpack' ) },
 			},
@@ -43,7 +43,7 @@ export function getVideoPressConfig(): ProductConfig {
 			},
 			{
 				name: __( 'Ad-free and customizable player', 'jetpack-my-jetpack' ),
-				free: { included: false, label: NOT_INCLUDED },
+				free: { included: true, label: INCLUDED },
 				paid: { included: true, label: INCLUDED },
 				bundle: {
 					included: true,

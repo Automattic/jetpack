@@ -31,6 +31,7 @@ path to deactivate the offending plugin.
 | `fatal-error-helpers.php` | Pure helpers: viewer detection, plugin identification, signed-form/recovery URL builders. Testable in isolation. |
 | `fatal-error-screen.css` | Styles, inlined into the page at render time. |
 | `fatal-plugin-deactivator.php` | Early-running endpoint that validates the signed deactivation POST, persists the change, and redirects. |
+| `fatal-recovery-redirect.php` | Early-running endpoint behind the screen's "Enter recovery mode" link: logs `wpcomsh_fatal_recovery` and 302s to a fresh core recovery URL. |
 
 ## Architecture notes
 
@@ -41,6 +42,25 @@ re-implement core's recovery-mode email, locale resolution, and styling. The
 `wp_php_error_message` filter lets us return rich HTML without reinventing
 any of that. Trade-off: we can't replace core's outer `<body>` chrome, only
 the inner message.
+
+### Not OOMing while rendering the screen
+
+Building the screen allocates — CSS read, output buffer, plugin-header reads,
+user bootstrap. When the request is already near its memory ceiling, that
+allocation itself exhausts memory and throws a *second* fatal, which masks the
+real error: the log ends up pointing at `fatal-error-screen.php` (e.g. the CSS
+`file_get_contents`) instead of whatever actually broke. The original error
+need not be an OOM — any fatal on a request that's near the limit hits this.
+
+So `wpcomsh_customize_fatal_error_message()` first calls
+`wpcomsh_fatal_ensure_render_memory()`, which checks the free headroom
+(`memory_limit` − `memory_get_usage()`) and, if it's short, raises the limit
+enough to render. The decision is based on *available memory*, not the error
+type. If the platform refuses the raise (some hosts cap `ini_set`), it returns
+core's lighter default screen (PHP still logs the real fatal) rather than
+re-fataling. A direct `ini_set` is used rather than `wp_raise_memory_limit()`,
+which runs filters in the fatal path and no-ops when the limit is already high
+(as on Atomic).
 
 ### Why helpers bootstrap WP manually
 

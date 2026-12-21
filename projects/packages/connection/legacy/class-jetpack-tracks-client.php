@@ -114,7 +114,7 @@ class Jetpack_Tracks_Client {
 			return $response;
 		}
 
-		$code = isset( $response['response']['code'] ) ? $response['response']['code'] : 0;
+		$code = $response['response']['code'] ?? 0;
 
 		if ( 200 !== $code ) {
 			return new WP_Error( 'request_failed', 'Tracks pixel request failed', $code );
@@ -181,8 +181,8 @@ class Jetpack_Tracks_Client {
 
 		if ( ! isset( $anon_id ) ) {
 
-			// Did the browser send us a cookie?
-			if ( isset( $_COOKIE['tk_ai'] ) && preg_match( '#^[a-z]+:[A-Za-z0-9+/=]{24}$#', $_COOKIE['tk_ai'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- This is validating.
+			// Did the browser send us a cookie? The prefix is optional, since client-side Tracks writes the ID without one.
+			if ( isset( $_COOKIE['tk_ai'] ) && preg_match( '#^([a-z]+:)?[A-Za-z0-9+/=]{24}$#', $_COOKIE['tk_ai'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- This is validating.
 				$anon_id = $_COOKIE['tk_ai']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- This is validating.
 			} else {
 

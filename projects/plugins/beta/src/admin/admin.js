@@ -23,7 +23,7 @@
 		hide( element );
 		element.querySelector( '.activate-branch' ).setAttribute( 'data-index', index );
 		pr_index[ index ] = {
-			header: element.querySelector( '.branch-card-header' ).textContent,
+			header: element.querySelector( '.branch-card-version' ).textContent,
 			key: element.getAttribute( 'data-pr' ),
 			element: element,
 		};
@@ -34,7 +34,7 @@
 		hide( element );
 		element.querySelector( '.activate-branch' ).setAttribute( 'data-index', index );
 		release_index[ index ] = {
-			header: element.querySelector( '.branch-card-header' ).textContent,
+			header: element.querySelector( '.branch-card-version' ).textContent,
 			key: element.getAttribute( 'data-release' ),
 			element: element,
 		};
@@ -93,7 +93,7 @@
 	function show_found( search_for, section, found ) {
 		const element = found.element;
 		const header_text = /^ *[0-9]+ *$/.test( search_for ) ? `${ found.key }` : found.header;
-		const class_selector = '.branch-card-header';
+		const class_selector = '.branch-card-version';
 
 		const found_position = header_text.toLowerCase().indexOf( search_for.toLowerCase() );
 		if ( -1 === found_position ) {
@@ -101,7 +101,10 @@
 			return;
 		}
 
-		element.querySelector( class_selector ).innerHTML = highlight_word( search_for, header_text );
+		// Build nodes, not HTML: `header_text` is decoded text and may contain markup from a branch name.
+		element
+			.querySelector( class_selector )
+			.replaceChildren( ...highlight_word( search_for, header_text ) );
 		show( element );
 	}
 
@@ -218,16 +221,21 @@
 	 *
 	 * @param {string} word   - The search input term.
 	 * @param {string} phrase - The full pr/release header text.
-	 * @return {string} Search result with span wrapping matching word (search input) for styling.
+	 * @return {Array} The phrase, with matches wrapped in highlight spans.
 	 */
 	function highlight_word( word, phrase ) {
 		// Escape special regex characters in the search word
 		const escapedWord = word.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' );
-		// Create a case-insensitive regex to find all occurrences in the phrase
-		const regex = new RegExp( escapedWord, 'gi' );
-		// Replace with the matched text (preserving original case) wrapped in a span
-		return phrase.replace( regex, function ( match ) {
-			return '<span class="highlight">' + match + '</span>';
+		// Splitting on a capture group puts each match at an odd index.
+		const parts = phrase.split( new RegExp( `(${ escapedWord })`, 'gi' ) );
+		return parts.map( ( part, i ) => {
+			if ( i % 2 === 0 ) {
+				return part;
+			}
+			const span = document.createElement( 'span' );
+			span.className = 'highlight';
+			span.textContent = part;
+			return span;
 		} );
 	}
 

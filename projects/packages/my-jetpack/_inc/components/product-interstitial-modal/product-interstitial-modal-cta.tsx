@@ -1,11 +1,11 @@
-import { Button } from '@automattic/jetpack-components';
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
 import { __ } from '@wordpress/i18n';
+import { Button, ButtonLink } from '@wordpress/ui';
 import { useCallback, type FC } from 'react';
 import useProduct from '../../data/products/use-product';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import { useRedirectToReferrer } from '../../hooks/use-redirect-to-referrer';
-import styles from './style.module.scss';
+import { hostSellsNothing } from '../../utils/host-sells-nothing';
 
 interface ProductInterstitialModalCtaProps {
 	slug: string;
@@ -33,7 +33,7 @@ const ProductInterstitialModalCta: FC< ProductInterstitialModalCtaProps > = ( {
 
 	const { detail, isLoading: isProductLoading } = useProduct( slug );
 
-	const { pricingForUi, postCheckoutUrl } = detail;
+	const { pricingForUi, postCheckoutUrl, hostPurchaseUrl } = detail;
 
 	const { wpcomProductSlug, tiers } = pricingForUi || {};
 	// Boost pricing information is stored in the `tiers` object
@@ -74,17 +74,44 @@ const ProductInterstitialModalCta: FC< ProductInterstitialModalCtaProps > = ( {
 			useBlogIdSuffix: true,
 		} );
 
+	const isDisabled = disabled || isProductLoading;
+	const isLoading = isProductLoading || hasMainCheckoutStarted;
+	const label = buttonLabel || __( 'Upgrade', 'jetpack-my-jetpack' );
+
+	if ( hostSellsNothing( hostPurchaseUrl ) ) {
+		return null;
+	}
+
+	// A host that sells the product takes the place of Jetpack's checkout.
+	if ( hostPurchaseUrl && ! isDisabled && ! isLoading ) {
+		return (
+			<ButtonLink variant="solid" href={ hostPurchaseUrl }>
+				{ label }
+			</ButtonLink>
+		);
+	}
+
+	if ( href && ! isDisabled && ! isLoading ) {
+		return (
+			<ButtonLink
+				variant="solid"
+				href={ href }
+				openInNewTab={ isExternalLink }
+				onClick={ mainCheckoutRedirect }
+			>
+				{ label }
+			</ButtonLink>
+		);
+	}
+
 	return (
 		<Button
-			variant="primary"
-			className={ styles[ 'action-button' ] }
-			isLoading={ isProductLoading || hasMainCheckoutStarted }
+			variant="solid"
+			loading={ isLoading }
 			onClick={ mainCheckoutRedirect }
-			isExternalLink={ isExternalLink }
-			href={ href }
-			disabled={ disabled || isProductLoading }
+			disabled={ isDisabled }
 		>
-			{ buttonLabel || __( 'Upgrade', 'jetpack-my-jetpack' ) }
+			{ label }
 		</Button>
 	);
 };

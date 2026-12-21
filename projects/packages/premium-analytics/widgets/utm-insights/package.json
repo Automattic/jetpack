@@ -1,0 +1,5 @@
+{
+	"name": "@automattic/jetpack-premium-analytics-widget-utm-insights",
+	"private": true,
+	"type": "module"
+}

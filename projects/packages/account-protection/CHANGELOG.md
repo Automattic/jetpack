@@ -5,6 +5,67 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.8] - 2026-12-17
+### Changed
+- After a correct verification code, ask the user to log in again.
+
+## [0.4.7] - 2026-12-16
+### Fixed
+- Fix the login verification page not being found when the WordPress Address and Site Address are different. [#56205]
+
+## [0.4.6] - 2026-12-10
+### Fixed
+- Login verification: Accept the correct verification code on sites whose database cannot store the verification lock, and say when a code could not be checked instead of calling it wrong. [#55324]
+
+## [0.4.5] - 2026-12-09
+### Changed
+- Run login checks after a correct verification code, and explain when one of them stops the login.
+
+## [0.4.4] - 2026-11-30
+### Fixed
+- Handle various PHP deprecation notices. [#55168]
+
+## [0.4.3] - 2026-11-16
+### Changed
+- Internal updates.
+
+## [0.4.2] - 2026-10-26
+### Changed
+- Internal updates.
+
+## [0.4.1] - 2026-10-12
+### Changed
+- Improve login verification. [#53240]
+- Update the breached password notice so it no longer says the feature was activated automatically. [#52993]
+
+## [0.4.0] - 2026-09-01
+### Removed
+- Minimum supported PHP version is now 7.4. [#51515]
+
+## [0.3.7] - 2026-07-20
+### Fixed
+- Default the login form password detection callback's password argument to null so other plugins hooking into the authenticate filter without a password do not trigger a fatal error. [#50539]
+
+## [0.3.6] - 2026-07-13
+### Added
+- Add additional context to Verify your identity page to reduce user confusion. [#50338]
+
+## [0.3.5] - 2026-06-25
+### Changed
+- Defer loading the password feature classes until the Account Protection module is active, reducing the per-request PHP/opcache footprint. [#49806]
+
+## [0.3.4] - 2026-06-15
+### Added
+- Add `jetpack_account_protection_validation_min_length` and `jetpack_account_protection_validation_max_length` filters. [#49500]
+
+## [0.3.3] - 2026-06-08
+### Changed
+- Internal updates.
+
+## [0.3.2] - 2026-05-19
+### Changed
+- Internal updates.
+
 ## [0.3.1] - 2026-05-04
 ### Changed
 - Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency. [#48225]
@@ -77,6 +138,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Use jetpack-config package for Account Protection initialization. [#40925]
 - Use jetpack-logo package for Account Protection logos. [#40925]
 
+[0.4.8]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.7...v0.4.8
+[0.4.7]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.6...v0.4.7
+[0.4.6]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.5...v0.4.6
+[0.4.5]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.4...v0.4.5
+[0.4.4]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.3...v0.4.4
+[0.4.3]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.2...v0.4.3
+[0.4.2]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.1...v0.4.2
+[0.4.1]: https://github.com/Automattic/jetpack-account-protection/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/Automattic/jetpack-account-protection/compare/v0.3.7...v0.4.0
+[0.3.7]: https://github.com/Automattic/jetpack-account-protection/compare/v0.3.6...v0.3.7
+[0.3.6]: https://github.com/Automattic/jetpack-account-protection/compare/v0.3.5...v0.3.6
+[0.3.5]: https://github.com/Automattic/jetpack-account-protection/compare/v0.3.4...v0.3.5
+[0.3.4]: https://github.com/Automattic/jetpack-account-protection/compare/v0.3.3...v0.3.4
+[0.3.3]: https://github.com/Automattic/jetpack-account-protection/compare/v0.3.2...v0.3.3
+[0.3.2]: https://github.com/Automattic/jetpack-account-protection/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/Automattic/jetpack-account-protection/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Automattic/jetpack-account-protection/compare/v0.2.12...v0.3.0
 [0.2.12]: https://github.com/Automattic/jetpack-account-protection/compare/v0.2.11...v0.2.12

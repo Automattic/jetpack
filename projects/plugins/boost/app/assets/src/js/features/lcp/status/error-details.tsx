@@ -1,10 +1,9 @@
 import FoldingElement from '$features/critical-css/folding-element/folding-element';
 import { recordBoostEvent } from '$lib/utils/analytics';
 import { getRedirectUrl } from '@automattic/jetpack-components';
-import { ExternalLink } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { Notice } from '@wordpress/ui';
+import { Notice, Link } from '@wordpress/ui';
 import { useLcpState } from '../lib/stores/lcp-state';
 import { LcpErrorDetails } from '../lib/stores/lcp-state-types';
 import styles from './error-details.module.scss';
@@ -29,6 +28,13 @@ const PageError = ( { url, error }: PageErrorProps ) => {
 				{
 					b: <strong />,
 				}
+			);
+		}
+
+		if ( type === 'load-failed' ) {
+			return __(
+				'Boost could not load this page. Please make sure it loads correctly in incognito mode, and try again.',
+				'jetpack-boost'
 			);
 		}
 
@@ -71,6 +77,25 @@ const PageError = ( { url, error }: PageErrorProps ) => {
 			);
 		}
 
+		if ( type === 'page-navigated' ) {
+			return meta?.finalUrl
+				? createInterpolateElement(
+						/* translators: <url /> is replaced with the URL the page redirected to. */
+						__(
+							'This page redirected to <url /> during analysis, so Boost could not measure its LCP. Remove it from your Cornerstone Pages, or make sure it loads without redirecting.',
+							'jetpack-boost'
+						),
+						// Pass finalUrl as a React text child, not interpolated into the markup string,
+						// so a redirect target containing `<`/`>` renders as inert text instead of
+						// corrupting the createInterpolateElement token structure.
+						{ url: <strong>{ meta.finalUrl }</strong> }
+					)
+				: __(
+						'This page redirected during analysis, so Boost could not measure its LCP. Remove it from your Cornerstone Pages, or make sure it loads without redirecting.',
+						'jetpack-boost'
+					);
+		}
+
 		return sprintf(
 			/* translators: %s is the error type */
 			__(
@@ -83,19 +108,20 @@ const PageError = ( { url, error }: PageErrorProps ) => {
 
 	return (
 		<li className={ styles.summary__row }>
-			{ getErrorLabel( error ) } ({ url }){ ' ' }
-			<ExternalLink
+			{ getErrorLabel( error ) }({ url }){ ' ' }
+			<Link
+				openInNewTab
 				href={ getRedirectUrl( 'jetpack-boost-lcp-errors', {
-					anchor: error?.type,
+					anchor: error.type === 'load-failed' ? 'check-page-availability' : error.type,
 				} ) }
 				onClick={ () => {
 					recordBoostEvent( 'lcp_learn_more', {
-						error_type: error?.type,
+						error_type: error.type,
 					} );
 				} }
 			>
 				{ __( 'Learn more', 'jetpack-boost' ) }
-			</ExternalLink>
+			</Link>
 		</li>
 	);
 };
@@ -123,7 +149,7 @@ export const ErrorDetails = () => {
 	);
 
 	return (
-		<Notice.Root intent="warning">
+		<Notice.Root intent="warning" className={ styles.notice }>
 			<Notice.Title>{ __( 'LCP Optimization issues', 'jetpack-boost' ) }</Notice.Title>
 			<Notice.Description>
 				<div className={ styles.summary }>

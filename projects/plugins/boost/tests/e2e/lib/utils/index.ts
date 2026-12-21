@@ -1,4 +1,4 @@
-import { TestUtils } from '_jetpack-e2e-commons/utils/index';
+import { TestUtils } from '@automattic/_jetpack-e2e-commons/utils/index';
 import {
 	executeJetpackBoostCommand,
 	activateBoostModule,
@@ -14,6 +14,8 @@ import {
 	mockConnection,
 	unMockConnection,
 	resetEnvironment,
+	setDashboardJitm,
+	resetDashboardJitm,
 } from './boost-utils';
 
 class BoostUtils extends TestUtils {
@@ -31,6 +33,8 @@ class BoostUtils extends TestUtils {
 	mockConnection: typeof mockConnection = mockConnection;
 	unMockConnection: typeof unMockConnection = unMockConnection;
 	resetEnvironment: typeof resetEnvironment = resetEnvironment;
+	setDashboardJitm: typeof setDashboardJitm = setDashboardJitm;
+	resetDashboardJitm: typeof resetDashboardJitm = resetDashboardJitm;
 }
 
 export { BoostUtils };

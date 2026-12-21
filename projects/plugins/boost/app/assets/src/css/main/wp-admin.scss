@@ -1,7 +1,8 @@
 @use "variables";
 
 // Style everything with border box turned on
-#jb-dashboard * {
+.jb-modern-settings *,
+.jb-modern-settings-popovers * {
 	box-sizing: border-box;
 }
 
@@ -9,8 +10,12 @@ p {
 	font-size: 16px;
 	color: variables.$gray_80;
 }
-// Override WordPress component styles
-.jb-dashboard {
+// Tokens the shared Jetpack components read, declared on every root the plugin
+// mounts a dashboard under. The modern chassis root rather than its content
+// div, because sub-pages mount in a sibling slot; a component that misses the
+// tokens gets an invalid padding declaration, not merely an unstyled one.
+.jb-modern-settings,
+.jetpack-boost-page {
 	--font-headline-medium: 48px;
 	--font-title-medium: 24px;
 	--font-body-small: 14px;
@@ -19,55 +24,33 @@ p {
 	--font-body-extra-small: 14px;
 
 	--spacing-base: 8px;
+}
 
+// Settings inside the modern chassis, which frames the page itself. The
+// popover slot is a sibling of the content, so it needs the same scope.
+// WordPress leaves the admin link colour undefined here, so fall back to brand.
+.jb-modern-settings,
+.jb-modern-settings-popovers {
+	$link-color: var(--wp-admin-theme-link-color, var(--wpds-color-foreground-interactive-brand));
 	font-size: 16px;
-	min-height: calc(100vh - 60px);
-	display: flex;
-	flex-direction: column;
-	position: relative;
-	background-color: #f9f9f6;
-	clear: both;
 
+	// Unscoped specificity, so @wordpress/ui links keep their own tone.
+	@at-root :where(#{&}) a {
+		color: $link-color;
 
-	&--main {
-		background-color: variables.$primary-white;
-	}
+		// Undo WordPress's darker a:focus text colour; its focus ring stays.
+		&:focus {
+			color: $link-color;
+		}
 
-	a {
-		color: var(--wp-admin-theme-link-color);
+		&:hover,
+		&:active {
+			color: var(--wpds-color-foreground-interactive-brand-active);
+		}
 	}
 
 	.components-button.is-link:not(:disabled) {
-		color: var(--wp-admin-theme-link-color);
-	}
-
-	h1,
-	h2,
-	h3,
-	h4,
-	h5,
-	h6 {
-		margin: 0;
-		color: variables.$primary-black;
-		line-height: 1.3;
-		font-weight: 500;
-		outline-color: transparent;
-		outline-style: none;
-	}
-
-	h1 {
-		font-size: 36px;
-		font-weight: 700;
-		line-height: 40px;
-	}
-
-	h2 {
-		font-size: 36px;
-		line-height: 1.1;
-	}
-
-	h3 {
-		font-size: 24px;
+		color: $link-color;
 	}
 
 	// Override WP styles for panel header.
@@ -82,15 +65,9 @@ p {
 	}
 }
 
-// Reset WP-Admin styles for boost dashboard
-.jetpack_page_jetpack-boost #wpcontent {
-	min-height: 100vh;
-}
-
-.jetpack_page_jetpack-boost #jb-admin-settings {
-	background: #fff;
-}
-
-.jetpack_page_jetpack-boost #dolly {
-	background: #fff;
+// Undo the bare `p` rule above, which otherwise overrides design-system
+// text such as notices.
+:where(.jb-modern-settings, .jb-modern-settings-popovers) p {
+	font-size: inherit;
+	color: inherit;
 }

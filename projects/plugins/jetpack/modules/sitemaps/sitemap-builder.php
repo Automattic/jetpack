@@ -7,6 +7,8 @@
  * @author Automattic
  */
 
+use Automattic\Jetpack\SEO\Content_Gate;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
@@ -56,12 +58,11 @@ class Jetpack_Sitemap_Buffer_Empty extends Jetpack_Sitemap_Buffer {
 			$this->doc->createComment( 'Jetpack_Sitemap_Buffer_Empty' )
 		);
 
-		$this->doc->appendChild(
-			$this->doc->createProcessingInstruction(
-				'xml-stylesheet',
-				'type="text/xsl" href="' . $this->finder->construct_sitemap_url( 'sitemap-index.xsl' ) . '"'
-			)
-		);
+		foreach ( Jetpack_Sitemap_Stylist::sitemap_stylesheet_urls() as $url ) {
+			$this->doc->appendChild(
+				$this->doc->createProcessingInstruction( 'xml-stylesheet', 'type="text/css" href="' . esc_xml( $url ) . '"' )
+			);
+		}
 	}
 
 	/**
@@ -88,6 +89,22 @@ class Jetpack_Sitemap_Buffer_Empty extends Jetpack_Sitemap_Buffer {
  * @since 4.8.0
  */
 class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound,Generic.Classes.OpeningBraceSameLine.ContentAfterBrace
+
+	/**
+	 * Returned by the master sitemap builders when the entries do not fit in one
+	 * buffer, so the flat listing has to give way to the nested indexes.
+	 *
+	 * @since 16.2
+	 */
+	const MASTER_OVERFLOW = 'overflow';
+
+	/**
+	 * Returned by the master sitemap builders when a sitemap file they would link
+	 * is missing, so any master built now would reach fewer URLs than the last one.
+	 *
+	 * @since 16.2
+	 */
+	const MASTER_INCOMPLETE = 'incomplete';
 
 	/**
 	 * Librarian object for storing and retrieving sitemap data.
@@ -494,92 +511,70 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 	/**
 	 * Builds the master sitemap index.
 	 *
+	 * A sitemap index file may not list other sitemap index files, so with the
+	 * `jetpack_sitemap_flat_master_index` filter on, the master lists every
+	 * individual sitemap file directly whenever they all fit in one buffer. They
+	 * no longer fit somewhere north of a million URLs, and only then does it fall
+	 * back to linking the per-type `*-sitemap-index-N.xml` files. With the filter
+	 * off, which is still the default, it always links them.
+	 *
+	 * Either way the buffer is only stored once every sitemap this generation
+	 * cycle recorded is accounted for. If one is missing, the master the previous
+	 * cycle stored is left in place: it reaches more URLs than anything that
+	 * could be built right now.
+	 *
+	 * @link https://www.sitemaps.org/protocol.html#index
+	 *
 	 * @param array $max Array of sitemap types with max index and datetime.
 	 *
 	 * @since 4.8.0
 	 */
 	private function build_master_sitemap( $max ) {
-		$page  = array();
-		$image = array();
-		$video = array();
 		if ( $this->logger ) {
 			$this->logger->report( '-- Building Master Sitemap.' );
 		}
 
-		$buffer = Jetpack_Sitemap_Buffer_Factory::create(
-			'master',
-			JP_SITEMAP_MAX_ITEMS,
-			JP_SITEMAP_MAX_BYTES
+		$sitemap_types = array(
+			JP_PAGE_SITEMAP_TYPE,
+			JP_IMAGE_SITEMAP_TYPE,
+			JP_VIDEO_SITEMAP_TYPE,
 		);
 
-		if ( ! $buffer ) {
+		$buffer = null;
+
+		/**
+		 * Whether the master sitemap lists each individual sitemap file directly.
+		 *
+		 * A sitemap index file may not list other sitemap index files, and Google
+		 * Search Console reports the nested layout as "Nested indexing". Listing
+		 * the files directly is what fixes that.
+		 *
+		 * Off by default so the flat layout can be rolled out a site at a time.
+		 * The default is expected to flip once it has been verified in production,
+		 * at which point this filter goes away.
+		 *
+		 * @module sitemaps
+		 *
+		 * @since 16.2
+		 *
+		 * @param bool $flat_master_index Whether to list sitemap files directly. Default false.
+		 */
+		if ( apply_filters( 'jetpack_sitemap_flat_master_index', false ) ) {
+			$buffer = $this->build_flat_master_buffer( $sitemap_types, $max );
+		}
+
+		if ( null === $buffer || self::MASTER_OVERFLOW === $buffer ) {
+			/*
+			 * Either the flat layout is off, or the files did not fit in one
+			 * buffer. Nesting is invalid and Google flags it, but a complete
+			 * invalid tree beats a valid one that drops URLs, and a sitemap
+			 * index cannot be paginated to make the flat layout scale further.
+			 */
+			$buffer = $this->build_nested_master_buffer( $sitemap_types, $max );
+		}
+
+		if ( ! is_object( $buffer ) ) {
 			return;
-		}
-
-		if ( isset( $max[ JP_PAGE_SITEMAP_TYPE ] ) && 0 < $max[ JP_PAGE_SITEMAP_TYPE ]['number'] ) {
-			if ( 1 === $max[ JP_PAGE_SITEMAP_TYPE ]['number'] ) {
-				$page['filename']      = jp_sitemap_filename( JP_PAGE_SITEMAP_TYPE, 1 );
-				$page['last_modified'] = jp_sitemap_datetime( $max[ JP_PAGE_SITEMAP_TYPE ]['lastmod'] );
-			} else {
-				$page['filename']      = jp_sitemap_filename(
-					JP_PAGE_SITEMAP_INDEX_TYPE,
-					$max[ JP_PAGE_SITEMAP_INDEX_TYPE ]['number']
-				);
-				$page['last_modified'] = jp_sitemap_datetime( $max[ JP_PAGE_SITEMAP_INDEX_TYPE ]['lastmod'] );
-			}
-
-			$buffer->append(
-				array(
-					'sitemap' => array(
-						'loc'     => $this->finder->construct_sitemap_url( $page['filename'] ),
-						'lastmod' => $page['last_modified'],
-					),
-				)
-			);
-		}
-
-		if ( isset( $max[ JP_IMAGE_SITEMAP_TYPE ] ) && 0 < $max[ JP_IMAGE_SITEMAP_TYPE ]['number'] ) {
-			if ( 1 === $max[ JP_IMAGE_SITEMAP_TYPE ]['number'] ) {
-				$image['filename']      = jp_sitemap_filename( JP_IMAGE_SITEMAP_TYPE, 1 );
-				$image['last_modified'] = jp_sitemap_datetime( $max[ JP_IMAGE_SITEMAP_TYPE ]['lastmod'] );
-			} else {
-				$image['filename']      = jp_sitemap_filename(
-					JP_IMAGE_SITEMAP_INDEX_TYPE,
-					$max[ JP_IMAGE_SITEMAP_INDEX_TYPE ]['number']
-				);
-				$image['last_modified'] = jp_sitemap_datetime( $max[ JP_IMAGE_SITEMAP_INDEX_TYPE ]['lastmod'] );
-			}
-
-			$buffer->append(
-				array(
-					'sitemap' => array(
-						'loc'     => $this->finder->construct_sitemap_url( $image['filename'] ),
-						'lastmod' => $image['last_modified'],
-					),
-				)
-			);
-		}
-
-		if ( isset( $max[ JP_VIDEO_SITEMAP_TYPE ] ) && 0 < $max[ JP_VIDEO_SITEMAP_TYPE ]['number'] ) {
-			if ( 1 === $max[ JP_VIDEO_SITEMAP_TYPE ]['number'] ) {
-				$video['filename']      = jp_sitemap_filename( JP_VIDEO_SITEMAP_TYPE, 1 );
-				$video['last_modified'] = jp_sitemap_datetime( $max[ JP_VIDEO_SITEMAP_TYPE ]['lastmod'] );
-			} else {
-				$video['filename']      = jp_sitemap_filename(
-					JP_VIDEO_SITEMAP_INDEX_TYPE,
-					$max[ JP_VIDEO_SITEMAP_INDEX_TYPE ]['number']
-				);
-				$video['last_modified'] = jp_sitemap_datetime( $max[ JP_VIDEO_SITEMAP_INDEX_TYPE ]['lastmod'] );
-			}
-
-			$buffer->append(
-				array(
-					'sitemap' => array(
-						'loc'     => $this->finder->construct_sitemap_url( $video['filename'] ),
-						'lastmod' => $video['last_modified'],
-					),
-				)
-			);
 		}
 
 		$this->librarian->store_sitemap_data(
@@ -587,6 +582,231 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 			JP_MASTER_SITEMAP_TYPE,
 			$buffer->contents(),
 			''
+		);
+	}
+
+	/**
+	 * Create the buffer a master sitemap is assembled in.
+	 *
+	 * Extracted as a protected seam so a test can hand back a buffer small
+	 * enough to overflow without generating a million URLs.
+	 *
+	 * @access protected
+	 * @since 16.2
+	 *
+	 * @return Jetpack_Sitemap_Buffer|Jetpack_Sitemap_Buffer_XMLWriter|false The buffer, or false if one cannot be created.
+	 */
+	protected function create_master_buffer() {
+		return Jetpack_Sitemap_Buffer_Factory::create(
+			'master',
+			JP_SITEMAP_MAX_ITEMS,
+			JP_SITEMAP_MAX_BYTES
+		);
+	}
+
+	/**
+	 * Build a master sitemap buffer listing every individual sitemap file.
+	 *
+	 * The buffer's item and byte limits can both stop this short, and how soon
+	 * the byte limit bites depends on how long this site's URLs are, so the
+	 * partial buffer is discarded and MASTER_OVERFLOW returned rather than
+	 * storing a master that omits sitemaps. Every type is still checked over
+	 * once the buffer overflows, so a missing file is reported as
+	 * MASTER_INCOMPLETE instead of sending the caller off to build a nested
+	 * master out of the same broken state.
+	 *
+	 * @access private
+	 * @since 16.2
+	 *
+	 * @param array $sitemap_types The sitemap types to list, in order.
+	 * @param array $max           Array of sitemap types with max index and datetime.
+	 *
+	 * @return Jetpack_Sitemap_Buffer|Jetpack_Sitemap_Buffer_XMLWriter|string The buffer, or MASTER_OVERFLOW / MASTER_INCOMPLETE.
+	 */
+	private function build_flat_master_buffer( $sitemap_types, $max ) {
+		$buffer = $this->create_master_buffer();
+
+		if ( ! $buffer ) {
+			return self::MASTER_INCOMPLETE;
+		}
+
+		$overflowed = false;
+
+		foreach ( $sitemap_types as $sitemap_type ) {
+			$expected = $this->sitemap_count_of( $max, $sitemap_type );
+
+			if ( $expected < 1 ) {
+				continue;
+			}
+
+			$timestamps = $this->stored_sitemap_timestamps( $sitemap_type, $expected );
+
+			if ( false === $timestamps ) {
+				return self::MASTER_INCOMPLETE;
+			}
+
+			if ( $overflowed ) {
+				continue;
+			}
+
+			for ( $number = 1; $number <= $expected; $number++ ) {
+				$filename = jp_sitemap_filename( $sitemap_type, $number );
+
+				if ( ! $this->append_sitemap_to_master( $buffer, $filename, $timestamps[ $filename ] ) ) {
+					if ( $this->logger ) {
+						$this->logger->report( '-- Master Sitemap is full; falling back to nested indexes.' );
+					}
+
+					$overflowed = true;
+					break;
+				}
+			}
+		}
+
+		return $overflowed ? self::MASTER_OVERFLOW : $buffer;
+	}
+
+	/**
+	 * Build a master sitemap buffer linking one file per sitemap type: the single
+	 * sitemap when there is only one, otherwise that type's newest index file.
+	 *
+	 * Only used when the individual files do not all fit. The whole index chain
+	 * has to be intact, because the newest index reaches the older ones only by
+	 * linking back through them, so every index of a type is checked and not just
+	 * the one the master names.
+	 *
+	 * @access private
+	 * @since 16.2
+	 *
+	 * @param array $sitemap_types The sitemap types to list, in order.
+	 * @param array $max           Array of sitemap types with max index and datetime.
+	 *
+	 * @return Jetpack_Sitemap_Buffer|Jetpack_Sitemap_Buffer_XMLWriter|string The buffer, or MASTER_INCOMPLETE.
+	 */
+	private function build_nested_master_buffer( $sitemap_types, $max ) {
+		$buffer = $this->create_master_buffer();
+
+		if ( ! $buffer ) {
+			return self::MASTER_INCOMPLETE;
+		}
+
+		foreach ( $sitemap_types as $sitemap_type ) {
+			$expected = $this->sitemap_count_of( $max, $sitemap_type );
+
+			if ( $expected < 1 ) {
+				continue;
+			}
+
+			// The files reached through the index still have to be there.
+			$timestamps = $this->stored_sitemap_timestamps( $sitemap_type, $expected );
+
+			if ( false === $timestamps ) {
+				return self::MASTER_INCOMPLETE;
+			}
+
+			$linked_type  = $sitemap_type;
+			$linked_count = $expected;
+
+			if ( 1 !== $expected ) {
+				// Only a type with a single sitemap has no index to link.
+				$linked_type  = jp_sitemap_index_type_of( $sitemap_type );
+				$linked_count = $this->sitemap_count_of( $max, $linked_type );
+				$timestamps   = $this->stored_sitemap_timestamps( $linked_type, $linked_count );
+
+				if ( $linked_count < 1 || false === $timestamps ) {
+					if ( $this->logger ) {
+						$this->logger->report( "-- No usable index for $sitemap_type; keeping the previous Master Sitemap." );
+					}
+
+					return self::MASTER_INCOMPLETE;
+				}
+			}
+
+			$linked_name = jp_sitemap_filename( $linked_type, $linked_count );
+
+			if ( ! $this->append_sitemap_to_master( $buffer, $linked_name, $timestamps[ $linked_name ] ) ) {
+				if ( $this->logger ) {
+					$this->logger->report( "-- No room for $linked_name; keeping the previous Master Sitemap." );
+				}
+
+				return self::MASTER_INCOMPLETE;
+			}
+		}
+
+		return $buffer;
+	}
+
+	/**
+	 * The number of sitemap files of a type the current generation cycle recorded.
+	 *
+	 * @access private
+	 * @since 16.2
+	 *
+	 * @param array  $max  Array of sitemap types with max index and datetime.
+	 * @param string $type A sitemap or sitemap index type.
+	 *
+	 * @return int The count, or 0 if the type produced nothing.
+	 */
+	private function sitemap_count_of( $max, $type ) {
+		return isset( $max[ $type ]['number'] ) ? (int) $max[ $type ]['number'] : 0;
+	}
+
+	/**
+	 * Look up the timestamps of files 1..$count of a sitemap type, by filename.
+	 *
+	 * Filenames rather than row order, because a row rewritten by an interrupted
+	 * cleanup no longer sorts where its number says it should.
+	 *
+	 * @access private
+	 * @since 16.2
+	 *
+	 * @param string $type  A sitemap or sitemap index type.
+	 * @param int    $count How many files of that type to expect.
+	 *
+	 * @return array|false Map of filename to timestamp, or false if any is missing.
+	 */
+	private function stored_sitemap_timestamps( $type, $count ) {
+		$names = array();
+
+		for ( $number = 1; $number <= $count; $number++ ) {
+			$names[] = jp_sitemap_filename( $type, $number );
+		}
+
+		$timestamps = $this->librarian->query_sitemap_timestamps( $type, $names );
+
+		foreach ( $names as $name ) {
+			if ( ! isset( $timestamps[ $name ] ) ) {
+				if ( $this->logger ) {
+					$this->logger->report( "-- $name is missing; keeping the previous Master Sitemap." );
+				}
+
+				return false;
+			}
+		}
+
+		return $timestamps;
+	}
+
+	/**
+	 * Append one <sitemap> entry to a master sitemap buffer.
+	 *
+	 * @access private
+	 * @since 16.2
+	 *
+	 * @param Jetpack_Sitemap_Buffer|Jetpack_Sitemap_Buffer_XMLWriter $buffer   The master sitemap buffer.
+	 * @param string                                                  $filename The sitemap filename to link.
+	 * @param string                                                  $lastmod  Its timestamp, in 'YYYY-MM-DD hh:mm:ss' format.
+	 *
+	 * @return bool Whether the entry fit.
+	 */
+	private function append_sitemap_to_master( $buffer, $filename, $lastmod ) {
+		return true === $buffer->append(
+			array(
+				'sitemap' => array(
+					'loc'     => $this->finder->construct_sitemap_url( $filename ),
+					'lastmod' => jp_sitemap_datetime( $lastmod ),
+				),
+			)
 		);
 	}
 
@@ -674,7 +894,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 		}
 
 		// Handle other page sitemap URLs.
-		if ( false === $any_posts_left || $last_post_id < 0 ) {
+		if ( ! $any_posts_left || $last_post_id < 0 ) {
 			// Negative IDs are used to track URL indexes.
 			$last_post_id   = min( 0, $last_post_id );
 			$any_posts_left = true; // Reinitialize.
@@ -698,11 +918,11 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 
 			// Add as many items to the buffer as possible.
 			while ( false === $buffer->is_full() ) {
-				$last_post_id_index       = abs( $last_post_id );
-				$start_from_post_id_index = $last_post_id_index ? $last_post_id_index + 1 : 0;
-				$urls                     = array_slice(
+				// The URLs are keyed from 1, so the last key written is also the offset of the next URL.
+				$last_post_id_index = abs( $last_post_id );
+				$urls               = array_slice(
 					$other_urls,
-					$start_from_post_id_index,
+					$last_post_id_index,
 					JP_SITEMAP_BATCH_SIZE,
 					true
 				);
@@ -1101,7 +1321,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 
 	/**
 	 * Build and return the news sitemap xml. Note that the result of this
-	 * function is cached in the transient 'jetpack_news_sitemap_xml'.
+	 * function is cached in the transient 'jetpack_news_sitemap_xml_v2'.
 	 *
 	 * @access public
 	 * @since 4.8.0
@@ -1119,7 +1339,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 			return '';
 		}
 
-		$the_stored_news_sitemap = get_transient( 'jetpack_news_sitemap_xml' );
+		$the_stored_news_sitemap = get_transient( 'jetpack_news_sitemap_xml_v2' );
 
 		if ( false === $the_stored_news_sitemap ) {
 
@@ -1141,17 +1361,17 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 				JP_NEWS_SITEMAP_MAX_ITEMS
 			);
 
-			$posts = $this->librarian->query_most_recent_posts( $item_limit );
-			if ( empty( $posts ) ) {
-				$buffer->append( array( 'url' => array( 'loc' => home_url( '/' ) ) ) );
-			} else {
-				foreach ( $posts as $post ) {
-					$current_item = $this->post_to_news_sitemap_item( $post );
-
-					if ( $current_item['xml'] !== null && false === $buffer->append( $current_item['xml'] ) ) {
-						break;
-					}
+			$expires_at = time() + JP_NEWS_SITEMAP_INTERVAL;
+			$posts      = $this->librarian->query_most_recent_posts( $item_limit );
+			foreach ( (array) $posts as $post ) {
+				$current_item = $this->post_to_news_sitemap_item( $post );
+				if ( null === $current_item['xml'] ) {
+					continue;
 				}
+				if ( false === $buffer->append( $current_item['xml'] ) ) {
+					break;
+				}
+				$expires_at = min( $expires_at, strtotime( $post->post_date_gmt . ' UTC' ) + 2 * DAY_IN_SECONDS );
 			}
 
 			if ( $this->logger ) {
@@ -1161,9 +1381,9 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 			$the_stored_news_sitemap = $buffer->contents();
 
 			set_transient(
-				'jetpack_news_sitemap_xml',
+				'jetpack_news_sitemap_xml_v2',
 				$the_stored_news_sitemap,
-				JP_NEWS_SITEMAP_INTERVAL
+				max( 1, $expires_at - time() )
 			);
 		} // End if.
 
@@ -1250,6 +1470,48 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 	}
 
 	/**
+	 * Percent-encode the bytes of a URL that XML can't hold, so it stays valid and still points at the real file.
+	 *
+	 * Covers control characters, bytes that aren't valid UTF-8 (e.g. a Latin-1 file name) and U+FFFE/U+FFFF.
+	 * Valid UTF-8 is kept as is. Stripping or scrubbing these instead would point the URL at a missing file.
+	 *
+	 * @since 16.5
+	 *
+	 * @param string|false $url URL to encode.
+	 * @return string
+	 */
+	private static function encode_url_invalid_xml_bytes( $url ) {
+		// Valid multibyte UTF-8 sequences match first; any byte left over is a control or stray byte.
+		$pattern = '/[\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]'
+			. '|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2}|[\x00-\x1F\x7F-\xFF]/';
+
+		return preg_replace_callback(
+			$pattern,
+			static function ( $matches ) {
+				if ( strlen( $matches[0] ) > 1 && "\xEF\xBF\xBE" !== $matches[0] && "\xEF\xBF\xBF" !== $matches[0] ) {
+					return $matches[0];
+				}
+				return implode( '', array_map( 'rawurlencode', str_split( $matches[0] ) ) );
+			},
+			(string) $url
+		);
+	}
+
+	/**
+	 * Whether a media item is attached to a post whose body is withheld from visitors.
+	 *
+	 * @since 16.5.1
+	 *
+	 * @param WP_Post $post The attachment.
+	 * @return bool
+	 */
+	private static function has_gated_parent( $post ) {
+		return $post->post_parent > 0
+			&& class_exists( Content_Gate::class )
+			&& Content_Gate::is_gated( (int) $post->post_parent );
+	}
+
+	/**
 	 * Construct the image sitemap url entry for a WP_Post of image type.
 	 *
 	 * @link https://www.sitemaps.org/protocol.html#urldef
@@ -1286,7 +1548,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 
 		// Do not include the image if the attached parent is not published.
 		// Unattached will be published. Otherwise, will inherit parent status.
-		if ( 'publish' !== get_post_status( $post ) ) {
+		if ( 'publish' !== get_post_status( $post ) || self::has_gated_parent( $post ) ) {
 			return array(
 				'xml'           => null,
 				'last_modified' => null,
@@ -1303,7 +1565,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 				'loc'         => $parent_url,
 				'lastmod'     => jp_sitemap_datetime( $post->post_modified_gmt ),
 				'image:image' => array(
-					'image:loc' => $url,
+					'image:loc' => self::encode_url_invalid_xml_bytes( $url ),
 				),
 			),
 		);
@@ -1367,7 +1629,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 
 		// Do not include the video if the attached parent is not published.
 		// Unattached will be published. Otherwise, will inherit parent status.
-		if ( 'publish' !== get_post_status( $post ) ) {
+		if ( 'publish' !== get_post_status( $post ) || self::has_gated_parent( $post ) ) {
 			return array(
 				'xml'           => null,
 				'last_modified' => null,
@@ -1408,9 +1670,9 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 				'video:video' => array(
 					/** This filter is already documented in core/wp-includes/feed.php */
 					'video:title'         => apply_filters( 'the_title_rss', $post->post_title ),
-					'video:thumbnail_loc' => esc_url( $video_thumbnail_url ),
+					'video:thumbnail_loc' => esc_url( self::encode_url_invalid_xml_bytes( $video_thumbnail_url ) ),
 					'video:description'   => $content,
-					'video:content_loc'   => esc_url( wp_get_attachment_url( $post->ID ) ),
+					'video:content_loc'   => esc_url( self::encode_url_invalid_xml_bytes( wp_get_attachment_url( $post->ID ) ) ),
 				),
 			),
 		);

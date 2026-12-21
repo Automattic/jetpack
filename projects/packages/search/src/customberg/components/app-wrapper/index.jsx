@@ -6,20 +6,27 @@ import SearchApp from 'instant-search/components/search-app';
 import { buildFilterAggregations } from 'instant-search/lib/api';
 import { SERVER_OBJECT_NAME } from 'instant-search/lib/constants';
 import { getThemeOptions } from 'instant-search/lib/dom';
+import { normalizeWidgets } from 'instant-search/lib/widgets';
 import store from 'instant-search/store';
+import { disableQueryStringIntegration } from 'instant-search/store/actions';
 import './styles.scss';
 
 // eslint-disable-next-line no-undef
 __webpack_public_path__ = window.JetpackInstantSearchOptions.webpackPublicPath;
 
+// Customberg never syncs to the query string. Dispatched here rather than from a
+// component so nothing writes to the store during the render phase.
+store.dispatch( disableQueryStringIntegration() );
+
+const widgets = normalizeWidgets( window[ SERVER_OBJECT_NAME ].widgets );
+const widgetsOutsideOverlay = normalizeWidgets(
+	window[ SERVER_OBJECT_NAME ].widgetsOutsideOverlay
+);
+
 const PROPS_FROM_WINDOW = {
-	aggregations: buildFilterAggregations( [
-		...window[ SERVER_OBJECT_NAME ].widgets,
-		...window[ SERVER_OBJECT_NAME ].widgetsOutsideOverlay,
-	] ),
+	aggregations: buildFilterAggregations( [ ...widgets, ...widgetsOutsideOverlay ] ),
 	defaultSort: window[ SERVER_OBJECT_NAME ].defaultSort,
 	hasOverlayWidgets: !! window[ SERVER_OBJECT_NAME ].hasOverlayWidgets,
-	options: window[ SERVER_OBJECT_NAME ],
 	themeOptions: getThemeOptions( window[ SERVER_OBJECT_NAME ] ),
 };
 
@@ -30,6 +37,7 @@ const PROPS_FROM_WINDOW = {
  */
 export default function AppWrapper() {
 	const {
+		aiAnswersEnabled,
 		color,
 		excludedPostTypes,
 		infiniteScroll,
@@ -37,6 +45,7 @@ export default function AppWrapper() {
 		postDate,
 		productPrice,
 		resultFormat,
+		searchSuggestionsEnabled,
 		showLogo,
 		sort,
 		sortEnabled,
@@ -64,6 +73,24 @@ export default function AppWrapper() {
 			} ).filter( ( [ , v ] ) => typeof v !== 'undefined' )
 		),
 	};
+
+	// aiAnswersEnabled + searchSuggestionsEnabled live at the top level of the
+	// options object; overridden here so the preview reacts to the sidebar. While
+	// the master is off a saved choice persists unenforced — preview gets false.
+	const { aiMasterEnabled = true, aiAnswersEnabled: savedAiAnswersEnabled } =
+		window[ SERVER_OBJECT_NAME ];
+	const options = {
+		...window[ SERVER_OBJECT_NAME ],
+		...Object.fromEntries(
+			Object.entries( {
+				aiAnswersEnabled: aiMasterEnabled ? ( aiAnswersEnabled ?? savedAiAnswersEnabled ) : false,
+				searchSuggestionsEnabled,
+			} ).filter( ( [ , v ] ) => typeof v !== 'undefined' )
+		),
+		widgets,
+		widgetsOutsideOverlay,
+	};
+
 	const { isLoading } = useSiteLoadingState();
 
 	return (
@@ -90,6 +117,7 @@ export default function AppWrapper() {
 						initialIsVisible={ true }
 						initialShowResults={ true }
 						isInCustomizer={ false }
+						options={ options }
 						overlayOptions={ overlayOptions }
 						shouldCreatePortal={ false }
 						shouldIntegrateWithDom={ false }

@@ -16,12 +16,15 @@
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\PremiumAnalytics\Classic_Stats;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Stats\Main as Stats;
 use Automattic\Jetpack\Stats\Options as Stats_Options;
+use Automattic\Jetpack\Stats\Post_Access;
 use Automattic\Jetpack\Stats\Tracking_Pixel as Stats_Tracking_Pixel;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
 use Automattic\Jetpack\Stats\XMLRPC_Provider as Stats_XMLRPC;
+use Automattic\Jetpack\Stats_Admin\Admin_Bar as Stats_Admin_Bar;
 use Automattic\Jetpack\Stats_Admin\Admin_Post_List_Column;
 use Automattic\Jetpack\Stats_Admin\Dashboard as Stats_Dashboard;
 use Automattic\Jetpack\Stats_Admin\Main as Stats_Main;
@@ -56,17 +59,13 @@ add_action( 'jetpack_modules_loaded', 'stats_load' );
 function stats_load() {
 	Jetpack::enable_module_configurable( __FILE__ );
 
-	// Only run the callback for those who can see the stats.
-	if ( is_user_logged_in() && current_user_can( 'view_stats' ) ) {
-		add_action( 'admin_head', 'stats_admin_bar_head', 100 );
-		add_action( 'wp_head', 'stats_admin_bar_head', 100 );
-	}
-
+	Stats_Admin_Bar::init();
 	Admin_Post_List_Column::register();
 
-	add_action( 'jetpack_admin_menu', 'stats_admin_menu' );
-
-	add_filter( 'pre_option_db_version', 'stats_ignore_db_version' );
+	// Keep the classic page unless Stats v2 can take over; old links then open it via Stats_Links::open_retired_stats_page().
+	if ( ! class_exists( Classic_Stats::class ) || ! Classic_Stats::is_retired() || ! Jetpack::is_premium_analytics_enabled() ) {
+		add_action( 'jetpack_admin_menu', 'stats_admin_menu' );
+	}
 
 	// Filter for adding the Jetpack plugin version to tracking stats.
 	add_filter( 'stats_array', 'filter_stats_array_add_jp_version' );
@@ -88,22 +87,16 @@ function jetpack_is_dnt_enabled() {
 
 /**
  * Prevent sparkline img requests being redirected to upgrade.php.
- * See wp-admin/admin.php where it checks $wp_db_version.
+ *
+ * @deprecated 16.3
  *
  * @access public
  * @param mixed $version Version.
  * @return string $version.
  */
 function stats_ignore_db_version( $version ) {
-	if (
-		is_admin() &&
-		isset( $_GET['page'] ) && 'stats' === $_GET['page'] && // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		isset( $_GET['chart'] ) && strpos( $_GET['chart'], 'admin-bar-hours' ) === 0 // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput
-	) {
-		global $wp_db_version;
-		return $wp_db_version;
-	}
-	return $version;
+	_deprecated_function( __FUNCTION__, 'jetpack-16.3', 'Automattic\Jetpack\Stats_Admin\Admin_Bar::ignore_db_version' );
+	return Stats_Admin_Bar::ignore_db_version( $version );
 }
 
 /**
@@ -248,7 +241,18 @@ function stats_admin_menu() {
 		// Show old Jetpack Stats interface for:
 		// - When the "enable_odyssey_stats" option is disabled.
 		// - When being shown in the adminbar outside of wp-admin.
-		$hook = Admin_Menu::add_menu( __( 'Stats', 'jetpack' ), __( 'Stats', 'jetpack' ), 'view_stats', 'stats', 'jetpack_admin_ui_stats_report_page_wrapper' );
+		$hook = Admin_Menu::add_menu(
+			__( 'Stats', 'jetpack' ),
+			__( 'Stats', 'jetpack' ),
+			'view_stats',
+			'stats',
+			'jetpack_admin_ui_stats_report_page_wrapper',
+			null,
+			array(
+				'product' => 'stats',
+				'key'     => 'jetpack-stats',
+			)
+		);
 		add_action( "load-$hook", 'stats_reports_load' );
 	} else {
 		// Enable the new Odyssey Stats experience.
@@ -496,7 +500,7 @@ function stats_reports_page( $main_chart_only = false ) {
 				?>
 				<a
 					style="font-size:13px;"
-					href="<?php echo esc_url( admin_url( 'admin.php?page=jetpack#/settings?term=' . rawurlencode( $i18n_headers['name'] ) ) ); ?>"
+					href="<?php echo esc_url( admin_url( 'admin.php?page=jetpack-settings#/settings?term=' . rawurlencode( $i18n_headers['name'] ?? '' ) ) ); ?>"
 				>
 				<?php esc_html_e( 'Configure', 'jetpack' ); ?>
 				</a>
@@ -696,6 +700,25 @@ function stats_convert_post_titles( $html ) {
 }
 
 /**
+ * Whether the current user may open a post, so Stats can name it to them.
+ *
+ * @access private
+ * @since 16.5.1
+ *
+ * @param WP_Post|int $post The post or its ID.
+ * @return bool
+ */
+function _jetpack_stats_can_open_post( $post ) {
+	$post = get_post( $post );
+	// An older jetpack-stats loaded by another plugin has no shared check.
+	if ( ! method_exists( Post_Access::class, 'can_open' ) ) {
+		return $post instanceof WP_Post && current_user_can( 'read_post', $post->ID );
+	}
+
+	return Post_Access::can_open( $post );
+}
+
+/**
  * Stats Convert Post Title Matches.
  *
  * @access public
@@ -706,7 +729,7 @@ function stats_convert_post_title( $matches ) {
 	global $stats_posts;
 	$post_id = $matches[1];
 	if ( isset( $stats_posts[ $post_id ] ) ) {
-		return '<a href="' . get_permalink( $post_id ) . '" target="_blank">' . get_the_title( $post_id ) . '</a>';
+		return '<a href="' . esc_url( get_permalink( $post_id ) ) . '" target="_blank">' . esc_html( get_the_title( $post_id ) ) . '</a>';
 	}
 	return $matches[0];
 }
@@ -727,66 +750,33 @@ function stats_hide_smile_css() {
 /**
  * Stats Admin Bar Head.
  *
+ * @deprecated 16.3
+ *
  * @access public
  * @return void
  */
 function stats_admin_bar_head() {
-	// Let's not show the stats admin bar to users who are not logged in.
-	if ( ! is_user_logged_in() ) {
-		return;
-	}
-
-	if ( ! Stats_Options::get_option( 'admin_bar' ) ) {
-		return;
-	}
-
-	if ( ! current_user_can( 'view_stats' ) ) {
-		return;
-	}
-
-	if ( ! is_admin_bar_showing() ) {
-		return;
-	}
-
-	add_action( 'admin_bar_menu', 'stats_admin_bar_menu', 100 );
-	?>
-
-<style data-ampdevmode type='text/css'>
-#wpadminbar .quicklinks li#wp-admin-bar-stats {
-	height: 32px;
-}
-#wpadminbar .quicklinks li#wp-admin-bar-stats a {
-	height: 32px;
-	padding: 0;
-}
-#wpadminbar .quicklinks li#wp-admin-bar-stats a div {
-	height: 32px;
-	width: 95px;
-	overflow: hidden;
-	margin: 0 10px;
-}
-#wpadminbar .quicklinks li#wp-admin-bar-stats a:hover div {
-	width: auto;
-	margin: 0 8px 0 10px;
-}
-#wpadminbar .quicklinks li#wp-admin-bar-stats a img {
-	height: 24px;
-	margin: 4px 0;
-	max-width: none;
-	border: none;
-}
-</style>
-	<?php
+	_deprecated_function( __FUNCTION__, 'jetpack-16.3', 'Automattic\Jetpack\Stats_Admin\Admin_Bar::maybe_add_chart' );
+	Stats_Admin_Bar::maybe_add_chart();
 }
 
 /**
  * Gets the image source of the given stats chart.
+ *
+ * @deprecated 16.3
  *
  * @param string $chart Name of the chart.
  * @param array  $args Extra list of argument to use in the image source.
  * @return string An image source.
  */
 function stats_get_image_chart_src( $chart, $args = array() ) {
+	_deprecated_function( __FUNCTION__, 'jetpack-16.3', 'Automattic\Jetpack\Stats_Admin\Admin_Bar::get_chart_src' );
+
+	// The admin bar chart handler takes no extra arguments, so `$args` is dropped for these charts.
+	if ( in_array( $chart, Stats_Admin_Bar::CHARTS, true ) ) {
+		return Stats_Admin_Bar::get_chart_src( $chart );
+	}
+
 	$url = add_query_arg( 'page', 'stats', admin_url( 'admin.php' ) );
 
 	return add_query_arg(
@@ -805,23 +795,28 @@ function stats_get_image_chart_src( $chart, $args = array() ) {
 /**
  * Stats AdminBar.
  *
+ * @deprecated 16.3
+ *
  * @access public
  * @param mixed $wp_admin_bar WPAdminBar.
  * @return void
  */
 function stats_admin_bar_menu( &$wp_admin_bar ) {
-	$img_src    = esc_attr( stats_get_image_chart_src( 'admin-bar-hours-scale' ) );
-	$img_src_2x = esc_attr( stats_get_image_chart_src( 'admin-bar-hours-scale-2x' ) );
-	$alt        = esc_attr( __( 'Stats', 'jetpack' ) );
-	$title      = esc_attr( __( 'Views over 48 hours. Click for more Jetpack Stats.', 'jetpack' ) );
+	_deprecated_function( __FUNCTION__, 'jetpack-16.3', 'Automattic\Jetpack\Stats_Admin\Admin_Bar::add_chart_node' );
+	Stats_Admin_Bar::add_chart_node( $wp_admin_bar );
+}
 
-	$menu = array(
-		'id'    => 'stats',
-		'href'  => add_query_arg( 'page', 'stats', admin_url( 'admin.php' ) ), // no menu_page_url() blog-side.
-		'title' => "<div><img fetchpriority='low' loading='lazy' decoding='async' src='$img_src' srcset='$img_src 1x, $img_src_2x 2x' width='112' height='24' alt='$alt' title='$title'></div>",
-	);
-
-	$wp_admin_bar->add_menu( $menu );
+/**
+ * Adds a Stats link to the site-name admin bar submenu, alongside Dashboard.
+ *
+ * @deprecated 16.3
+ *
+ * @access public
+ * @return void
+ */
+function stats_add_link_to_admin_bar_site_menu() {
+	_deprecated_function( __FUNCTION__, 'jetpack-16.3', 'Automattic\Jetpack\Stats_Admin\Admin_Bar::add_site_menu_link' );
+	Stats_Admin_Bar::add_site_menu_link();
 }
 
 /**
@@ -982,12 +977,13 @@ function stats_dashboard_widget_controls_html( $intervals, $periods, $options ) 
 /**
  * Jetpack Stats Dashboard Widget.
  *
- * TODO: This should be moved into class-jetpack-stats-dashboard-widget.php.
+ * @deprecated 16.5 The dashboard widget renders WP_Dashboard_Odyssey_Widget::render() instead.
  *
  * @access public
  * @return void
  */
 function stats_jetpack_dashboard_widget() {
+	_deprecated_function( __FUNCTION__, 'jetpack-16.5', 'Automattic\\Jetpack\\Stats_Admin\\WP_Dashboard_Odyssey_Widget::render' );
 	?>
 	<form id="stats_dashboard_widget_control" action="<?php echo esc_url( admin_url() ); ?>" method="post">
 		<?php stats_dashboard_widget_control(); ?>
@@ -1083,6 +1079,14 @@ function stats_dashboard_widget_content() {
 	// Cache.
 	get_posts( array( 'include' => implode( ',', array_unique( $post_ids ) ) ) );
 
+	// Before the empty check, so a reader shown none gets "nothing to report".
+	$top_posts = array_filter(
+		$top_posts,
+		static function ( $post ) {
+			return _jetpack_stats_can_open_post( $post['post_id'] );
+		}
+	);
+
 	$searches     = array();
 	$search_terms = stats_get_csv( 'searchterms', "days=$options[search]$csv_args[search]" );
 	foreach ( $search_terms as $search_term ) {
@@ -1114,9 +1118,6 @@ function stats_dashboard_widget_content() {
 					<?php
 				} else {
 					foreach ( $top_posts as $post ) {
-						if ( ! get_post( $post['post_id'] ) ) {
-							continue;
-						}
 						?>
 						<p>
 						<?php
@@ -1213,7 +1214,7 @@ function stats_print_wp_remote_error( $get, $url ) {
 			$content_length = strlen( wp_remote_retrieve_body( $get ) );
 			?>
 				Response code: "<?php print esc_html( $get_code ); ?>"
-				Content length: "<?php print esc_html( $content_length ); ?>"
+				Content length: "<?php print (int) $content_length; // @phan-suppress-current-line PhanRedundantCondition -- Redundant cast to make phpcs happy. ?>"
 			<?php
 		}
 		?>
@@ -1355,8 +1356,7 @@ function stats_str_getcsv( $csv ) {
 	$lines = explode( "\n", rtrim( $csv, "\n" ) );
 	return array_map(
 		function ( $line ) {
-			// @todo When we drop support for PHP <7.4, consider passing empty-string for `$escape` here for better spec compatibility.
-			return str_getcsv( $line, ',', '"', '\\' );
+			return str_getcsv( $line, ',', '"', '' );
 		},
 		$lines
 	);

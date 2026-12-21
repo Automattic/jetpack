@@ -10,11 +10,11 @@ const MinifyJs = () => {
 	return (
 		<Module
 			slug="minify_js"
-			title={ __( 'Concatenate JS', 'jetpack-boost' ) }
+			title={ __( 'Concatenate JavaScript', 'jetpack-boost' ) }
 			description={
 				<p>
 					{ __(
-						'Scripts are grouped by their original placement, concatenated and minified to reduce site loading time and reduce the number of requests.',
+						'Combines and minifies JavaScript files to reduce the number of scripts your site needs to load.',
 						'jetpack-boost'
 					) }
 				</p>
@@ -23,7 +23,6 @@ const MinifyJs = () => {
 		>
 			<MinifyMeta
 				datasyncKey="minify_js_excludes"
-				buttonText={ __( 'Exclude JS handles', 'jetpack-boost' ) }
 				placeholder={ __( 'Comma-separated list of JS handles to exclude', 'jetpack-boost' ) }
 			/>
 			{ showMinifyLegacy?.data && <MinifyLegacyNotice /> }

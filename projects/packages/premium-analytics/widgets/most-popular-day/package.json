@@ -1,0 +1,5 @@
+{
+	"name": "@automattic/jetpack-premium-analytics-widget-most-popular-day",
+	"private": true,
+	"type": "module"
+}

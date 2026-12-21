@@ -12,7 +12,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 /**
  * Request test suite.
  */
-#[AllowMockObjectsWithoutExpectations /* Mocks created in setUp, some tests add expectations and others don't. */ ]
+#[AllowMockObjectsWithoutExpectations /* Mocks created in setUp, some tests add expectations and others don't. */]
 class WafRequestTest extends PHPUnit\Framework\TestCase {
 
 	/**
@@ -350,7 +350,7 @@ class WafRequestTest extends PHPUnit\Framework\TestCase {
 						array(
 							'str' => 'value',
 							'arr' => array( 'a', 'b', 'c' ),
-							'obj' => (object) array( 'foo' => 'bar' ),
+							'obj' => array( 'foo' => 'bar' ),
 						)
 					)
 				),
@@ -421,7 +421,7 @@ class WafRequestTest extends PHPUnit\Framework\TestCase {
 						array(
 							'str' => 'value',
 							'arr' => array( 'a', 'b', 'c' ),
-							'obj' => (object) array( 'foo' => 'bar' ),
+							'obj' => array( 'foo' => 'bar' ),
 						)
 					)
 				),

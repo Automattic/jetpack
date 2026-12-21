@@ -1,10 +1,9 @@
 import { getRedirectUrl } from '@automattic/jetpack-components';
 import { DisconnectDialog } from '@automattic/jetpack-connection';
 import { isWoASite } from '@automattic/jetpack-script-data';
-import { ExternalLink } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { getFragment } from '@wordpress/url';
+import { Link } from '@wordpress/ui';
 import PropTypes from 'prop-types';
 import { Component } from 'react';
 import { connect } from 'react-redux';
@@ -55,7 +54,6 @@ export class ConnectButton extends Component {
 		connectLegend: PropTypes.string,
 		connectInPlace: PropTypes.bool,
 		customConnect: PropTypes.func,
-		autoOpenInDisconnectRoute: PropTypes.bool,
 		rna: PropTypes.bool,
 		compact: PropTypes.bool,
 		isConnectionOwner: PropTypes.bool,
@@ -66,7 +64,6 @@ export class ConnectButton extends Component {
 		from: '',
 		asLink: false,
 		connectInPlace: true,
-		autoOpenInDisconnectRoute: false,
 		rna: false,
 		compact: false,
 		isConnectionOwner: false,
@@ -75,8 +72,7 @@ export class ConnectButton extends Component {
 	constructor( props ) {
 		super( props );
 		this.state = {
-			showModal:
-				props.autoOpenInDisconnectRoute && '#/disconnect' === getFragment( window.location.href ),
+			showModal: false,
 			showOwnerDisconnectDialog: false,
 		};
 	}
@@ -264,9 +260,10 @@ export class ConnectButton extends Component {
 								'jetpack'
 							),
 							{
-								tosLink: <ExternalLink href={ getRedirectUrl( 'wpcom-tos' ) } />,
+								tosLink: <Link openInNewTab href={ getRedirectUrl( 'wpcom-tos' ) } />,
 								shareDetailsLink: (
-									<ExternalLink
+									<Link
+										openInNewTab
 										href={ getRedirectUrl( 'jetpack-support-what-data-does-jetpack-sync' ) }
 									/>
 								),

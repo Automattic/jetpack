@@ -1,9 +1,10 @@
-import { TestUtils } from '_jetpack-e2e-commons/utils/index';
+import { TestUtils } from '@automattic/_jetpack-e2e-commons/utils/index';
 import {
 	clearSearchPlanInfo,
 	disableInstantSearch,
 	enableInstantSearch,
 	searchAutoConfig,
+	seedSearchPlanInfo,
 	setDefaultSort,
 	setHighlightColor,
 	setResultFormat,
@@ -19,6 +20,7 @@ class SearchUtils extends TestUtils {
 	setDefaultSort: typeof setDefaultSort = setDefaultSort;
 	searchAutoConfig: typeof searchAutoConfig = searchAutoConfig;
 	clearSearchPlanInfo: typeof clearSearchPlanInfo = clearSearchPlanInfo;
+	seedSearchPlanInfo: typeof seedSearchPlanInfo = seedSearchPlanInfo;
 }
 
 export { SearchUtils };

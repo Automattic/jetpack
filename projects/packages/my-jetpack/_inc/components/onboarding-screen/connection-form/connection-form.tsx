@@ -1,29 +1,43 @@
 import { JetpackLogo, TermsOfService, Text } from '@automattic/jetpack-components';
-import { useConnection } from '@automattic/jetpack-connection';
+import {
+	getRegistrationErrorCode,
+	getRegistrationErrorDisplay,
+	useConnection,
+} from '@automattic/jetpack-connection';
 import { Button, Spinner, Notice } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect } from 'react';
 import useAnalytics from '../../../hooks/use-analytics';
+import { useMyJetpackConnectionTracking } from '../../../hooks/use-connection-error-tracking';
 import preventWidows from '../../../utils/prevent-widows';
 import styles from './styles.module.scss';
 
 const ConnectionForm = () => {
+	const { recordEvent } = useAnalytics();
+	const tracking = useMyJetpackConnectionTracking( recordEvent );
 	const { userIsConnecting, siteIsRegistering, handleRegisterSite, registrationError } =
-		useConnection( { from: 'jetpack-onboarding' } );
+		useConnection( {
+			from: 'jetpack-onboarding',
+			...tracking,
+			trackingPlacement: 'onboarding',
+		} );
 
 	const isConnecting = userIsConnecting || siteIsRegistering;
-
-	const { recordEvent } = useAnalytics();
 
 	const onClickConnect = useCallback( () => {
 		recordEvent( 'jetpack_my_jetpack_onboarding_click' );
 		handleRegisterSite();
 	}, [ recordEvent, handleRegisterSite ] );
 
+	const errorDisplay = getRegistrationErrorDisplay( registrationError );
+
 	useEffect( () => {
 		if ( registrationError ) {
 			recordEvent( 'jetpack_my_jetpack_onboarding_error', {
 				error: registrationError,
+				// Not `unknown` or `unknown_error`: both are real registration error codes.
+				error_code: getRegistrationErrorCode( registrationError ) ?? 'no_error_code',
+				error_status: registrationError.status ?? null,
 			} );
 		}
 	}, [ registrationError, recordEvent ] );
@@ -63,13 +77,19 @@ const ConnectionForm = () => {
 
 			{ registrationError ? (
 				<Notice status="error" isDismissible={ false }>
-					{ registrationError.message ||
-						__( 'An error occurred. Please try again.', 'jetpack-my-jetpack' ) }
+					<p className={ styles[ 'error-message' ] }>
+						{ errorDisplay.message ||
+							__( 'An error occurred. Please try again.', 'jetpack-my-jetpack' ) }
+					</p>
+					{ errorDisplay.detail && (
+						<p className={ styles[ 'error-detail' ] }>{ errorDisplay.detail }</p>
+					) }
 				</Notice>
 			) : null }
 
 			<TermsOfService
 				className={ styles.tos }
+				variant="body-md"
 				agreeButtonLabel={ __( 'Supercharge my site', 'jetpack-my-jetpack' ) }
 			/>
 		</div>

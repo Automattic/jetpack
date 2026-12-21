@@ -2,17 +2,21 @@ import { getScriptData } from '@automattic/jetpack-script-data';
 import { useCallback, useEffect, useState } from 'react';
 import { JETPACK_PRODUCTS_NOT_FOR_MULTISITE } from '../../constants';
 import useProductsByOwnership from '../../data/products/use-products-by-ownership';
-import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
+import {
+	getHiddenFeatures,
+	getMyJetpackWindowInitialState,
+} from '../../data/utils/get-my-jetpack-window-state';
 
 /**
  * Hook for loading and filtering Jetpack products.
  *
- * @return {object} Object containing filtered products and loading state
+ * @return {object} Object containing filtered products, loading state and whether the products failed to load
  */
 const useFilteredProducts = () => {
 	const {
 		data: { ownedProducts, unownedProducts },
 		isLoading,
+		isLoadingError,
 	} = useProductsByOwnership();
 
 	const [ isLoadingProducts, setIsLoadingProducts ] = useState( true );
@@ -51,6 +55,8 @@ const useFilteredProducts = () => {
 				productsWithNoCard.push( 'stats' );
 			}
 
+			productsWithNoCard.push( ...getHiddenFeatures() );
+
 			// If on multisite, filter out products that are not supported
 			if ( getScriptData().site.is_multisite ) {
 				productsWithNoCard.push( ...JETPACK_PRODUCTS_NOT_FOR_MULTISITE );
@@ -70,6 +76,7 @@ const useFilteredProducts = () => {
 		filteredOwnedProducts,
 		filteredUnownedProducts,
 		isLoading: isLoading || isLoadingProducts,
+		isLoadingError,
 	};
 };
 

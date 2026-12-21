@@ -1,31 +1,9 @@
 :global {
 
-	// Hello Dolly compatibility fix
-	body.jetpack_page_my-jetpack p#dolly {
-		position: absolute;
-		inset-inline-end: 0;
-		z-index: 2;
-
-		@media (max-width: 782px) {
-			padding-inline-end: 10px;
-		}
-	}
-
+	// The onboarding takeover's container. The dashboard's layout
+	// lives in routes/dashboard/route.scss.
 	#my-jetpack-container {
 		height: 100%;
-
-		&:has(.my-jetpack-deprecate-notice-title) {
-
-			.jetpack-deprecation-notice-link {
-				color: inherit;
-				font-weight: 600;
-				padding-right: 5px;
-			}
-		}
-
-		.my-jetpack-deprecate-notice-title {
-			font-weight: 600;
-		}
 	}
 
 	#wpbody-content {
@@ -76,6 +54,23 @@
 
 		p#dolly { // Hide Hello Dolly
 			display: none;
+		}
+	}
+
+	// The wizard's sheet scrolls inside itself, so it takes exactly the window.
+	// Only the wizard: the single-screen flow needs the page to scroll.
+	.jetpack-admin-full-screen.jetpack-onboarding-wizard {
+		block-size: 100vh;
+		block-size: 100dvh;
+		overflow: hidden;
+
+		#wpwrap,
+		#wpcontent,
+		#wpbody,
+		#wpbody-content,
+		#my-jetpack-container > * {
+			block-size: 100%;
+			min-block-size: 0 !important;
 		}
 	}
 }

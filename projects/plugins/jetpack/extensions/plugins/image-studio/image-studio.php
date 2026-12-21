@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\Extensions\ImageStudio;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
+use Automattic\Jetpack\Status\Visitor;
 use function Automattic\Jetpack\Extensions\Shared\determine_iso_639_locale;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -17,6 +18,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once __DIR__ . '/../../shared/cdn-locale.php';
+// Required directly rather than relying on the plugin bootstrap: on
+// WordPress.com Simple the extension files load through wpcom's own loader
+// and load-jetpack.php never runs.
+require_once __DIR__ . '/../../../_inc/lib/class-jetpack-ai-settings.php';
 
 const FEATURE_NAME           = 'image-studio';
 const ASSET_BASE_PATH        = 'widgets.wp.com/agents-manager/';
@@ -29,23 +34,64 @@ const ASSET_TRANSLATIONS_URL = 'https://' . ASSET_BASE_PATH . 'languages/';
 const ASSET_TRANSIENT        = 'jetpack_image_studio_asset';
 
 /**
- * Check if Image Studio is enabled.
- *
- * Enabled when AI features are available and either the request is from an
- * Automattician or the Big Sky plugin is active and enabled.
+ * Whether the environment offers Image Studio at all: the host and master
+ * gates plus the platform checks, with no per-feature toggles.
  *
  * @return bool
  */
-function is_image_studio_enabled() {
+function is_image_studio_environment_available() {
+	// The host and master switches win over every environment-based enable
+	// below: off must mean Jetpack loads nothing, even in Big Sky or CIAB.
+	if ( ! \Jetpack_AI_Settings::apply_master_gates( true ) ) {
+		return false;
+	}
+
 	if ( is_ciab_environment() || is_big_sky_enabled() ) {
 		return true;
 	}
 
-	if ( ! has_jetpack_ai_features() ) {
-		return false;
+	return has_jetpack_ai_features();
+}
+
+/**
+ * Check whether Image Studio's image surfaces are offered on this site.
+ *
+ * This is a site-level ownership check and intentionally does not consider the
+ * current user's connection (see is_current_user_connected() for that). It
+ * drives the Big Sky stand-down signal and the suppression of the legacy AI
+ * image extensions, so it must stay true for the whole site even when a given
+ * visitor can't use the feature.
+ *
+ * @return bool
+ */
+function is_image_studio_enabled() {
+	// The image editor toggle on the AI settings page wins over every
+	// environment-based enable: off must mean no Jetpack image surfaces,
+	// even when Big Sky or CIAB would otherwise turn Image Studio on.
+	return \Jetpack_AI_Settings::is_feature_enabled( 'image_editor' )
+		&& is_image_studio_environment_available();
+}
+
+/**
+ * Whether the current user may load Image Studio's editor assets.
+ *
+ * True on WordPress.com Simple, which has no per-user Jetpack connection, so the
+ * current user is always treated as connected. Atomic (WoA), self-hosted and VIP
+ * all have per-user connections, so there the current user must have connected
+ * their own WordPress.com account — a user who has disconnected is correctly
+ * treated as not connected. Gates the asset enqueue and the media-library entry
+ * point so non-connected users aren't shown tools that would only error out.
+ *
+ * @return bool
+ */
+function is_current_user_connected() {
+	// Simple has no per-user connection; Atomic/WoA does, so it uses the real
+	// per-user check like self-hosted and VIP rather than short-circuiting.
+	if ( ( new Host() )->is_wpcom_simple() ) {
+		return true;
 	}
 
-	return true;
+	return ( new Connection_Manager( 'jetpack' ) )->is_user_connected();
 }
 
 /**
@@ -102,7 +148,7 @@ function has_jetpack_ai_features() {
 
 	return ( new Connection_Manager( 'jetpack' ) )->has_connected_owner()
 		&& ! ( new Status() )->is_offline_mode()
-		&& apply_filters( 'jetpack_ai_enabled', true );
+		&& \Jetpack_AI_Settings::is_ai_enabled();
 }
 
 /**
@@ -235,12 +281,61 @@ function get_asset_data_from_remote() {
 }
 
 /**
+ * Get the current site's WordPress.com blog ID for tracking.
+ *
+ * @return int The WordPress.com blog ID, or 0 when unavailable.
+ */
+function get_tracking_blog_id() {
+	$blog_id = ( new Host() )->get_wpcom_site_id();
+
+	return $blog_id ? absint( $blog_id ) : 0;
+}
+
+/**
+ * Get the current site type for Image Studio tracking.
+ *
+ * @return string The site type: simple, atomic, or jetpack.
+ */
+function get_tracking_site_type() {
+	$host = new Host();
+
+	if ( $host->is_wpcom_simple() ) {
+		return 'simple';
+	}
+
+	if ( $host->is_woa_site() ) {
+		return 'atomic';
+	}
+
+	return 'jetpack';
+}
+
+/**
+ * Check whether the current visitor should be treated as an Automattician.
+ *
+ * @return bool True when the current visitor is an Automattician.
+ */
+function is_tracking_automattician() {
+	$visitor = new Visitor();
+
+	// Another plugin can supply an older copy of jetpack-status through its own
+	// autoloader, where this method does not exist yet.
+	if ( ! method_exists( $visitor, 'is_tracking_automattician' ) ) {
+		return ( function_exists( 'is_automattician' ) && \is_automattician() )
+			|| ( function_exists( 'wpcom_is_proxied_request' ) && \wpcom_is_proxied_request() )
+			|| ( defined( 'AT_PROXIED_REQUEST' ) && AT_PROXIED_REQUEST );
+	}
+
+	return $visitor->is_tracking_automattician();
+}
+
+/**
  * Enqueue Image Studio script and style assets.
  *
  * @return void
  */
 function do_enqueue_assets() {
-	if ( ! is_image_studio_enabled() ) {
+	if ( ! is_image_studio_enabled() || ! is_current_user_connected() ) {
 		return;
 	}
 
@@ -254,16 +349,18 @@ function do_enqueue_assets() {
 	$locale       = determine_iso_639_locale();
 
 	if ( 'en' !== $locale ) {
-		// Load translations from widgets.wp.com.
+		// Shared handle with the Agents Manager package, which enqueues the same
+		// file. Both register it, so WordPress de-duplicates when both load and
+		// each still works on its own.
 		wp_enqueue_script(
-			'image-studio-translations',
+			'agents-manager-translations',
 			ASSET_TRANSLATIONS_URL . $locale . '-v1.js',
 			array( 'wp-i18n' ),
 			$version,
 			true
 		);
 
-		$dependencies[] = 'image-studio-translations';
+		$dependencies[] = 'agents-manager-translations';
 	}
 
 	wp_enqueue_script(
@@ -277,6 +374,9 @@ function do_enqueue_assets() {
 	$image_studio_data = array(
 		'enabled'   => true,
 		'version'   => '1.0',
+		'blogId'    => get_tracking_blog_id(),
+		'siteType'  => get_tracking_site_type(),
+		'isA11n'    => is_tracking_automattician(),
 		'isDevMode' => jetpack_is_internal_testing_environment(),
 	);
 
@@ -379,7 +479,7 @@ function add_image_studio_row_action( $actions, $post ) {
  * @return void
  */
 function register_row_action() {
-	if ( ! is_image_studio_enabled() || ! is_media_library() ) {
+	if ( ! is_image_studio_enabled() || ! is_current_user_connected() || ! is_media_library() ) {
 		return;
 	}
 
@@ -420,3 +520,15 @@ function disable_jetpack_ai_image_extensions() {
 }
 // Priority 99 ensures this runs after all AI extensions are registered at default priority.
 add_action( 'jetpack_register_gutenberg_extensions', __NAMESPACE__ . '\disable_jetpack_ai_image_extensions', 99 );
+
+/**
+ * Check whether the video clip generation flow can run on the current site.
+ *
+ * @deprecated 16.5.1 Video clip generation was removed.
+ *
+ * @return bool Always false.
+ */
+function image_studio_can_generate_video_clips() {
+	_deprecated_function( __FUNCTION__, 'jetpack-16.5.1' );
+	return false;
+}

@@ -7,8 +7,6 @@ const WebpackRTLWebpackPlugin = require( '@automattic/webpack-rtl-plugin' );
 const DuplicatePackageCheckerWebpackPlugin = require( '@cerner/duplicate-package-checker-webpack-plugin' );
 const ReactRefreshWebpackPlugin = require( '@pmmmwh/react-refresh-webpack-plugin' );
 const DependencyExtractionWebpackPlugin = require( '@wordpress/dependency-extraction-webpack-plugin' );
-const CssMinimizerWebpackPlugin = require( 'css-minimizer-webpack-plugin' );
-const ForkTSCheckerWebpackPlugin = require( 'fork-ts-checker-webpack-plugin' );
 const MiniCssExtractWebpackPlugin = require( 'mini-css-extract-plugin' );
 const webpack = require( 'webpack' );
 const BundledWpPkgsTranspileRules = require( './webpack/bundled-wp-pkgs-transpile-rules' );
@@ -17,16 +15,15 @@ const DevServer = require( './webpack/dev-server' );
 const FileRule = require( './webpack/file-rule' );
 const loadTextDomainFromComposerJson = require( './webpack/load-textdomain-from-composer-json.js' );
 const MiniCSSWithRTLWebpackPlugin = require( './webpack/mini-css-with-rtl' );
-const PnpmDeterministicModuleIdsWebpackPlugin = require( './webpack/pnpm-deterministic-ids.js' );
-const TerserPlugin = require( './webpack/terser' );
+const MinimizerPlugin = require( './webpack/minimizer' );
+const PnpmDeterministicChunkIdsWebpackPlugin = require( './webpack/pnpm-deterministic-chunk-ids.js' );
+const PnpmDeterministicModuleIdsWebpackPlugin = require( './webpack/pnpm-deterministic-module-ids.js' );
 const TranspileRule = require( './webpack/transpile-rule' );
-
-const CssMinimizerPlugin = options => new CssMinimizerWebpackPlugin( options );
 
 /****** Functions ******/
 
 const i18nFilterFunction = file => {
-	if ( ! /\.(?:jsx?|tsx?|cjs|mjs|svelte)$/.test( file ) ) {
+	if ( ! /\.(?:jsx?|tsx?|cjs|mjs)$/.test( file ) ) {
 		return false;
 	}
 	const i = file.lastIndexOf( '/node_modules/' ) + 14;
@@ -77,23 +74,45 @@ const output = {
 };
 const optimization = {
 	minimize: isProduction,
-	minimizer: [ TerserPlugin(), CssMinimizerPlugin() ],
+	minimizer: [ MinimizerPlugin() ],
 	mangleExports: false,
 	concatenateModules: false,
+	chunkIds: isProduction ? false : 'named',
 	moduleIds: isProduction ? false : 'named',
 	emitOnErrors: true,
 };
 const resolve = {
 	extensions: [ '.js', '.jsx', '.ts', '.tsx', '...' ],
-	conditionNames: [
-		...( process.env.npm_config_jetpack_webpack_config_resolve_conditions
-			? process.env.npm_config_jetpack_webpack_config_resolve_conditions.split( ',' )
-			: [] ),
-		'...',
-	],
+	conditionNames: [ 'jetpack:src', '...' ],
 };
 const watchOptions = {
 	ignored: [ '**/node_modules', '**/dist', '**/vendor' ],
+};
+
+/**
+ * Generate filesystem cache configuration.
+ *
+ * @param {string} configFile - Config file being processed, for proper invalidation.
+ *                            Generally, you'll pass `__filename` or `import.meta.filename`.
+ * @return {object|undefined} Cache configuration. Returns undefined in CI.
+ */
+const cache = configFile => {
+	if ( process.env.CI ) {
+		return undefined;
+	}
+	return {
+		type: 'filesystem',
+		cacheDirectory: path.resolve(
+			process.cwd(),
+			'.cache/webpack',
+			// Split cache on config filename to avoid collisions with parallel builds (e.g. plugins/jetpack).
+			path.basename( configFile, path.extname( configFile ) )
+		),
+		store: 'pack',
+		buildDependencies: {
+			config: [ configFile ],
+		},
+	};
 };
 
 /****** Plugins ******/
@@ -115,16 +134,39 @@ const defaultRequestMap = {
 		external: 'JetpackConnection',
 		handle: 'jetpack-connection',
 	},
-	// Bundle admin-ui CSS with our assets. The JS side is already handled by the
-	// DependencyExtractionPlugin's BUNDLED_PACKAGES list, but the CSS subpath import
-	// doesn't match that exact-match check and would be incorrectly externalized.
-	'@wordpress/admin-ui/build-style/style.css': {
-		external: false,
+	// The shared data stores are externalized into a single bundle so they
+	// register exactly once. The package exposes only its barrel entry, so a
+	// single mapping covers every consumer.
+	'@automattic/jetpack-shared-stores': {
+		external: 'JetpackSharedStores',
+		handle: 'jetpack-shared-stores',
 	},
 };
 
-const DependencyExtractionPlugin = ( { requestMap, ...options } = {} ) => {
-	const finalRequestMap = { ...defaultRequestMap, ...requestMap };
+// A bundled @wordpress/private-apis unlocks only what its own bundle locked. So never bundle it
+// without @wordpress/theme, or in an entry that unlocks private APIs of an external wp-* script.
+const wpUiRequestMap = {
+	'@wordpress/theme': { external: false },
+	'@wordpress/private-apis': { external: false },
+};
+
+/**
+ * Build the DependencyExtractionWebpackPlugin.
+ *
+ * @param {object}  options                - Plugin options, passed through except for the two below.
+ * @param {object}  options.requestMap     - Per-request `{ external, handle }` overrides. Wins over every default.
+ * @param {boolean} options.bundleWpUiDeps - Bundle `@wordpress/theme` and `@wordpress/private-apis` instead of
+ *                                         externalizing them. Off by default. For an entry that bundles
+ *                                         `@wordpress/ui`, which is built against a newer `@wordpress/theme`
+ *                                         than core's `wp-theme`.
+ * @return {object[]} The plugin.
+ */
+const DependencyExtractionPlugin = ( { requestMap, bundleWpUiDeps = false, ...options } = {} ) => {
+	const finalRequestMap = {
+		...defaultRequestMap,
+		...( bundleWpUiDeps ? wpUiRequestMap : {} ),
+		...requestMap,
+	};
 
 	const requestToExternal = request => {
 		return finalRequestMap[ request ]?.external;
@@ -145,21 +187,6 @@ const DependencyExtractionPlugin = ( { requestMap, ...options } = {} ) => {
 
 const DuplicatePackageCheckerPlugin = options => [
 	new DuplicatePackageCheckerWebpackPlugin( options ),
-];
-
-const ForkTSCheckerPlugin = options => [
-	new ForkTSCheckerWebpackPlugin( {
-		typescript: {
-			mode: 'write-dts',
-			diagnosticOptions: {
-				semantic: true,
-				syntactic: true,
-				...options?.typescript?.diagnosticOptions,
-			},
-			...options?.typescript,
-		},
-		...options,
-	} ),
 ];
 
 const I18nCheckPlugin = options => {
@@ -217,6 +244,10 @@ const MomentLocaleIgnorePlugin = () => [
 	} ),
 ];
 
+const PnpmDeterministicChunkIdsPlugin = options => [
+	new PnpmDeterministicChunkIdsWebpackPlugin( options ),
+];
+
 const PnpmDeterministicModuleIdsPlugin = options => [
 	new PnpmDeterministicModuleIdsWebpackPlugin( options ),
 ];
@@ -224,14 +255,14 @@ const PnpmDeterministicModuleIdsPlugin = options => [
 const WebpackRtlPlugin = options => [ new WebpackRTLWebpackPlugin( options ) ];
 
 const StandardPlugins = ( options = {} ) => {
-	if ( typeof options.ForkTSCheckerPlugin === 'undefined' ) {
-		options.ForkTSCheckerPlugin = false;
-	}
 	if ( typeof options.I18nCheckPlugin === 'undefined' && isDevelopment ) {
 		options.I18nCheckPlugin = false;
 	}
 	if ( typeof options.I18nSafeMangleExportsPlugin === 'undefined' && isDevelopment ) {
 		options.I18nSafeMangleExportsPlugin = false;
+	}
+	if ( typeof options.PnpmDeterministicChunkIdsPlugin === 'undefined' && isDevelopment ) {
+		options.PnpmDeterministicChunkIdsPlugin = false;
 	}
 	if ( typeof options.PnpmDeterministicModuleIdsPlugin === 'undefined' && isDevelopment ) {
 		options.PnpmDeterministicModuleIdsPlugin = false;
@@ -245,9 +276,6 @@ const StandardPlugins = ( options = {} ) => {
 		...( options.DuplicatePackageCheckerPlugin === false
 			? []
 			: DuplicatePackageCheckerPlugin( options.DuplicatePackageCheckerPlugin ) ),
-		...( options.ForkTSCheckerPlugin === false
-			? []
-			: ForkTSCheckerPlugin( options.ForkTSCheckerPlugin ) ),
 		...( options.I18nCheckPlugin === false ? [] : I18nCheckPlugin( options.I18nCheckPlugin ) ),
 		...( options.I18nLoaderPlugin === false ? [] : I18nLoaderPlugin( options.I18nLoaderPlugin ) ),
 		...( options.I18nSafeMangleExportsPlugin === false
@@ -262,6 +290,9 @@ const StandardPlugins = ( options = {} ) => {
 		...( options.MomentLocaleIgnorePlugin === false
 			? []
 			: MomentLocaleIgnorePlugin( options.MomentLocaleIgnorePlugin ) ),
+		...( options.PnpmDeterministicChunkIdsPlugin === false
+			? []
+			: PnpmDeterministicChunkIdsPlugin( options.PnpmDeterministicChunkIdsPlugin ) ),
 		...( options.PnpmDeterministicModuleIdsPlugin === false
 			? []
 			: PnpmDeterministicModuleIdsPlugin( options.PnpmDeterministicModuleIdsPlugin ) ),
@@ -288,23 +319,23 @@ module.exports = {
 	devtool,
 	output,
 	optimization,
-	TerserPlugin,
-	CssMinimizerPlugin,
+	MinimizerPlugin,
 	resolve,
 	watchOptions,
+	cache,
 	DevServer,
 	// Plugins.
 	StandardPlugins,
 	DefinePlugin,
 	DependencyExtractionPlugin,
 	DuplicatePackageCheckerPlugin,
-	ForkTSCheckerPlugin,
 	I18nCheckPlugin,
 	I18nLoaderPlugin,
 	I18nSafeMangleExportsPlugin,
 	MiniCssExtractPlugin,
 	MiniCssWithRtlPlugin,
 	MomentLocaleIgnorePlugin,
+	PnpmDeterministicChunkIdsPlugin,
 	PnpmDeterministicModuleIdsPlugin,
 	WebpackRtlPlugin,
 	ReactRefreshWebpackPlugin,

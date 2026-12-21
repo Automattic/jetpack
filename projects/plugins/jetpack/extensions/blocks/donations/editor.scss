@@ -1,4 +1,4 @@
-@use "@automattic/jetpack-base-styles/gutenberg-base-styles" as gb;
+@use "@wordpress/base-styles/colors";
 @use "common";
 
 .editor-styles-wrapper .wp-block-jetpack-donations {
@@ -7,7 +7,9 @@
 		cursor: text;
 
 		&.has-focus {
-			box-shadow: 0 0 0 1px gb.$white, 0 0 0 3px var(--wp-admin-theme-color);
+			box-shadow:
+				0 0 0 1px colors.$white,
+				0 0 0 3px var(--wp-admin-theme-color);
 			outline: 2px solid transparent;
 			outline-offset: -2px;
 		}
@@ -29,12 +31,12 @@
 	}
 
 	.donations__amount [data-rich-text-placeholder]::after {
-		color: gb.$gray-400;
+		color: colors.$gray-400;
 		opacity: 1;
 	}
 
 	.donations__custom-amount .donations__amount-value {
-		color: gb.$gray-400;
+		color: colors.$gray-400;
 	}
 
 	.donations__donate-button-wrapper:not(.alignleft):not(.alignright) {
@@ -43,6 +45,27 @@
 
 	.jetpack-block-nudge {
 		max-width: none;
+	}
+
+	.donations__loading-error-detail {
+		flex-basis: 100%;
+		margin: 0;
+		color: colors.$gray-700;
+		font-size: 12px;
+	}
+
+	// Trigger button preview (pop-up display mode).
+	.donations__trigger-button {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		cursor: default;
+		pointer-events: none;
+	}
+
+	.donations__trigger-icon {
+		flex-shrink: 0;
+		fill: currentColor;
 	}
 }
 
@@ -55,4 +78,81 @@
 
 .jetpack-donations__currency-popover .components-popover__content {
 	min-width: 130px;
+}
+
+// Spacing between sibling sections inside our panels. The first non-title
+// child (e.g. the first ToolsPanel) sits flush; subsequent siblings get a
+// consistent gap.
+.jp-donations-style-panel.components-panel__body > :nth-child(n + 3) {
+	margin-block-start: 24px;
+}
+
+// Icon picker grid in the Display panel.
+.jetpack-donations__icon-picker {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 4px;
+	margin-block-start: 4px;
+
+	.jetpack-donations__icon-option {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		min-height: 36px;
+		padding: 4px;
+		border: 1px solid #ddd;
+		border-radius: 4px;
+		background: transparent;
+		cursor: pointer;
+
+		&:hover {
+			border-color: #1e1e1e;
+		}
+
+		&.is-pressed,
+		&.is-pressed:hover {
+			border-color: var(--wp-components-color-foreground, #1e1e1e);
+		}
+
+		svg {
+			display: block;
+		}
+	}
+}
+
+// Make labels inside our custom style panels inherit text color from the
+// inspector sidebar (`.interface-complementary-area`) instead of the
+// component default grey, matching the auto-rendered supports panels.
+.jp-donations-style-panel.components-panel__body {
+
+	.components-base-control__label,
+	.components-input-control__label,
+	.components-toggle-group-control__label,
+	.components-box-control__label,
+	.components-border-box-control__label,
+	.components-border-control__label {
+		color: inherit;
+	}
+
+	// The parent PanelBody title already labels the whole section.
+	.components-tools-panel-header {
+		display: none;
+	}
+
+	// Right-align the panel-level Reset button in the bottom PanelRow.
+	.components-panel__row {
+		justify-content: flex-end;
+	}
+
+	// The PanelBody already provides the outer padding and dividers.
+	.components-tools-panel {
+		padding: 0;
+		border-block-start: 0;
+	}
+
+	// Core cuts off names that don't fit. Let longer translations wrap.
+	.block-editor-panel-color-gradient-settings__color-name {
+		white-space: normal;
+	}
 }

@@ -5,6 +5,401 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.91.5] - 2026-12-18
+### Changed
+- Update dependencies. [#56335]
+
+## [0.91.4] - 2026-12-16
+### Changed
+- Compare free and paid features and show Jetpack Pro when available. [#56157]
+- Update package dependencies. [#55217]
+
+### Fixed
+- Pricing: Show the same discount percentage for Social and Pro as in My Jetpack. [#56253]
+- Show a warning in the dashboard on private WordPress.com sites. [#56024]
+
+## [0.91.3] - 2026-12-10
+### Changed
+- Update dependencies. [#56025]
+
+## [0.91.2] - 2026-12-09
+### Security
+- Scheduled shares: Check that the user can share to the connection before editing or deleting a scheduled share.
+
+## [0.91.1] - 2026-12-07
+### Fixed
+- Check media with no recorded file size against each network's limits, instead of asking to upload it again. [#55831]
+
+## [0.91.0] - 2026-12-04
+### Added
+- Abilities: Add Jetpack Social abilities to list a post's share history and the site's scheduled shares. [#55706]
+
+### Changed
+- Abilities: write ability and schema descriptions as plain English for agents, and keep only labels translated. [#55611]
+- Update package dependencies. [#55595] [#55619] [#55621] [#55736]
+
+### Fixed
+- Abilities: Share the post when the share-post ability is called with no connections to skip. [#55572]
+- Fix a false "File too big" warning that disabled sharing when media had no recorded file size or a generated image was attached. [#55830]
+- Keep untouched share messages in sync with message templates, and add a link to reset an edited message to its template. [#55755]
+- Show the Classic editor custom message placeholder as an example when connection templates apply. [#55825]
+- Use connection templates when the Classic editor's custom share message is left empty. [#55751]
+
+## [0.90.1] - 2026-11-30
+### Changed
+- Admin shell: Decide whether the dashboard joins the shell with the same check that registers its page. [#55310]
+- Admin shell: Pass the dashboard page data through the shell member `data` key. [#55309]
+
+## [0.90.0] - 2026-11-23
+### Added
+- Social: Add abilities to list connections, share a published post and delete a connection. [#54547]
+
+### Changed
+- Abilities: Mark abilities as public with the `meta.public` flag. [#55104]
+- Abilities: Register the Jetpack Social abilities by default when sharing is on, and leave their output shape and the other abilities out of their descriptions. [#53563]
+- Admin shell: Let Social join the shell on WordPress.com Simple sites too. [#55084]
+- Admin shell: Record one tab view, not two, when the shell reopens Social at another tab. [#55089]
+- Admin shell: Record the tab view again when the shell shows the Social page again. [#55078]
+- Dashboard: Load the media library when the default image picker opens it, instead of on every page load. [#55123]
+- Update dependencies. [#55058]
+
+## [0.89.0] - 2026-11-16
+### Added
+- Admin shell: Join the admin shell, loading the dashboard's page data from a new REST endpoint when it opens from another Jetpack dashboard, so switching between dashboards skips the page load when the admin shell flag is on. [#54821]
+- Block editor: Add a "Social preview" item to the Preview dropdown that opens the link preview. [#54636]
+
+### Changed
+- Admin shell: Declare the page title and subtitle shown while the dashboard opens, when the admin shell flag is on. [#54945]
+- Replace the deprecated ResponsiveWrapper component in the media picker. [#54743]
+- Social Image Generator: Allow WebP background images. [#54733]
+- Update package dependencies. [#54703]
+
+### Fixed
+- Fix the missing icon on the remove button of the default image picker. [#54743]
+
+## [0.88.10] - 2026-11-09
+### Changed
+- Connections list: Use the design system switch for the connection toggles. [#54512]
+- Sharing activity: Use the design system tooltip for share times. [#54512]
+- Update package dependencies. [#54391] [#54512]
+
+## [0.88.9] - 2026-11-02
+### Changed
+- Overview: Replace the traffic chart's date range dropdown with a menu button. [#54203]
+- Update package dependencies. [#53869]
+
+### Fixed
+- Prevent PHP errors by limiting direct access to files. [#54244]
+- Sharing activity: Focus Cancel first in the Delete confirmation for a scheduled share, so pressing Enter no longer deletes it. [#54408]
+
+## [0.88.8] - 2026-10-28
+### Changed
+- Update package dependencies. [#54118]
+
+## [0.88.7] - 2026-10-26
+### Changed
+- Update package dependencies. [#53951]
+
+### Fixed
+- Social: Explain why connecting the site failed instead of always showing a generic error. [#53289]
+
+## [0.88.6] - 2026-10-19
+### Changed
+- Update package dependencies. [#53004] [#53806]
+
+## [0.88.5] - 2026-10-14
+### Changed
+- Update dependencies. [#53618]
+
+### Fixed
+- Fix low-contrast placeholder chips in the share message help text and the available placeholders list. [#53615]
+
+## [0.88.4] - 2026-10-12
+### Changed
+- Internal updates.
+
+## [0.88.3] - 2026-10-12
+### Changed
+- Update dependencies.
+
+## [0.88.2] - 2026-10-05
+### Changed
+- Update package dependencies. [#52999]
+
+### Fixed
+- Connections: Let a Facebook or Instagram connection with no Page or account saved pick one when reconnecting. [#52963]
+- Fix post updates failing when Social post meta has duplicate rows. [#52910]
+
+## [0.88.1] - 2026-09-29
+### Changed
+- Use core SnackbarNotices instead of Jetpack GlobalNotices. [#52193]
+
+### Fixed
+- Dashboard: Stop logging a console error about missing Jetpack configuration. [#52809]
+
+## [0.88.0] - 2026-09-28
+### Changed
+- Keyring: Stop passing Settings > Sharing as the return page of a connection request. [#52658]
+- Load admin script data on the new Jetpack Settings page. [#52589]
+- Show the Jetpack in-dashboard message above the tabs, from the shared slot. [#52641]
+- Use the shared wp-build-polyfills helper to order the screen-ID alias around wp-build's generated enqueue check. [#52583]
+
+### Deprecated
+- Deprecate `Publicize::admin_page_load()` and `Publicize::display_connection_error()`. [#52658]
+- Deprecate `Publicize::force_user_connection()` and `Publicize::admin_page_warning()`, which backed the account-linking notice on Settings > Sharing. [#52407]
+- Deprecate `Publicize_Base::get_available_service_data()`, which now always returns an empty array; services and their connect URLs come from the `publicize/services` REST endpoint. [#52697]
+
+### Removed
+- Remove the connection-error notice from Settings > Sharing. [#52658]
+- Remove the retired Publicize services from `Keyring_Helper::SERVICES`, leaving Google Site Verification as the only service connected from the site. [#52658]
+- Remove the unreachable connection-completed branch of the Keyring request handler. [#52658]
+- Remove the WordPress.com account-linking notice from Settings > Sharing. [#52407]
+- Remove the `Publicize_UI` methods deprecated in 0.42.3: `sharing_menu()`, `wrapper_admin_page()`, `management_page()`, `load_assets()` and `admin_page()`. [#52697]
+- Services: Remove the legacy `ID`, `connect_URL`, `external_users_only` and `multiple_external_user_ID_support` fields from the services list on Jetpack sites. [#52697]
+
+### Fixed
+- Exclude `build/assets/index.d.ts` from published package. [#52650]
+- Footer: Hide Products and Help links when My Jetpack is unavailable. [#52557]
+
+## [0.87.1] - 2026-09-21
+### Changed
+- Connections: Open the Instagram Business help link as the WordPress.com support doc inside the Help Center on WordPress.com sites. [#52436]
+- Exclude source map files from the distributed package. [#52304]
+- Update package dependencies. [#52187]
+
+### Fixed
+- Bluesky: Pre-fill the handle field when reconnecting an account. [#52187]
+- Dashboard: Target contextual messages at the Social screen again, and show them on every tab. [#52471]
+
+## [0.87.0] - 2026-09-15
+### Added
+- Connections: Add a REST endpoint to receive updated connections from WordPress.com. [#52128]
+
+### Changed
+- Hide the Social sidebar item when Social is not active. [#52156]
+- Update package dependencies. [#52200] [#52297]
+
+### Fixed
+- Link preview: Remove Nextdoor and keep the remaining service icons on one row. [#52082]
+
+## [0.86.2] - 2026-09-09
+### Changed
+- Sidebar: Sort Jetpack menu items alphabetically, pinning My Jetpack to the top and external links and Settings to the bottom. [#52003]
+
+## [0.86.1] - 2026-09-08
+### Changed
+- Update package dependencies. [#51701]
+
+## [0.86.0] - 2026-09-01
+### Changed
+- Sharing activity: Update status badges. [#51601]
+- Update package dependencies. [#51303] [#51727] [#51802]
+
+### Removed
+- Minimum supported PHP version is now 7.4. [#51515]
+
+## [0.85.1] - 2026-08-25
+### Changed
+- Only include social connection data in the script data for users who can access Publicize. [#51483]
+- Update dependencies. [#51456]
+
+## [0.85.0] - 2026-08-20
+### Added
+- Connections: Explain why an Instagram Business connection found no accounts to choose from. [#51282]
+
+### Changed
+- Update dependencies. [#51190]
+- Update package dependencies. [#51399]
+
+## [0.84.4] - 2026-08-10
+### Added
+- Add the platform-specific input step for the new connection flow. [#50804]
+
+### Changed
+- Update package dependencies. [#50509] [#51008]
+
+### Fixed
+- Fix the social sharing sidebar failing to load in the editor on WordPress 6.9. [#50509]
+- Prevent unrelated editor hyperlinks from appearing in custom social messages. [#50994]
+
+## [0.84.3] - 2026-08-03
+### Changed
+- Surface a visible error when fetching the keyring result fails during a connection, instead of failing silently. [#50822]
+
+### Fixed
+- Load JS translation catalogs and stamp the package text domain on the wp-build dashboard bundle. [#50762]
+- Social Image Generator: Share the current generated image after changing the template. [#50903]
+
+## [0.84.2] - 2026-07-27
+### Security
+- REST API: Require the `edit_others_posts` capability to create a shared connection, matching the update check. [#50722]
+
+### Added
+- Add a connection-flow state machine to the social store. [#50772]
+- Add the admin UI v2 feature flag. [#50733]
+- Add the connection-flow modal and open it from the Social dashboard behind the admin UI v2 flag. [#50775]
+- Add the platform picker step for the new connection flow. [#50773]
+
+### Changed
+- Update package dependencies. [#50683] [#50751] [#50753]
+- Use the same connection management UI in the block editor sidebar as on the Social admin page. [#50731]
+
+## [0.84.1] - 2026-07-20
+### Changed
+- Update package dependencies. [#50510] [#50529] [#50582]
+
+### Fixed
+- Prevent previews from showing raw message-template placeholders while rendering is pending. [#50164]
+
+## [0.84.0] - 2026-07-13
+### Changed
+- Social: Enable or disable the Social module directly from the Social dashboard, so it can be turned back on where Jetpack Settings is unreachable (e.g. WordPress.com Atomic sites). [#50376]
+- Social: Enable the modernized wp-admin dashboard for all sites by default. [#50092]
+- Update package dependencies. [#49272]
+- Update WPDS design tokens to the @wordpress/theme 0.16/0.17 names (see https://github.com/WordPress/gutenberg/blob/trunk/packages/theme/CHANGELOG.md#0160-2026-06-24 ). [#49272]
+
+### Fixed
+- Post-publish sharing panel: Add missing space between sentence and link. [#50399]
+- Social: Render message-template placeholders in the manual sharing buttons instead of leaking raw {title}/{excerpt}/{url}/{author} tokens. [#50290]
+
+## [0.83.5] - 2026-07-06
+### Added
+- Social Image Generator: Add new filter to allow disabling the text overlay in the feature. [#50029]
+
+### Changed
+- Remove the connection refresh on tab focus, which was legacy Calypso behavior no longer needed now that connection management lives in the editor. [#50118]
+- Update package dependencies. [#50097] [#50183] [#50212]
+
+### Removed
+- Remove unused store selector and utility functions. [#49528]
+
+### Fixed
+- Avoid the "This connection is added by a site administrator" fallback from flickering for editors while the current user record is still resolving. [#50162]
+- Fix a Base UI `nativeButton` console warning on the settings tab's "Create a note" button. [#50106]
+- Load Publicize connections via a store resolver so the modern admin page fetches them even when there are no connections, and avoid a duplicate request. [#50115]
+- Update REST API status schema to use `oneOf` for Gemini compatibility while preserving null support. [#50030]
+
+## [0.83.4] - 2026-06-29
+### Changed
+- Internal updates.
+
+## [0.83.3] - 2026-06-26
+### Changed
+- Update package dependencies. [#49271]
+
+## [0.83.2] - 2026-06-25
+### Changed
+- Internal updates.
+
+## [0.83.1] - 2026-06-24
+### Changed
+- Defer REST controller instantiation so the controller classes only load on REST API requests. [#49803]
+
+### Fixed
+- Fix the Social admin page rendering blank, and restore the editor sharing panel, on WordPress 6.9. [#49859]
+
+## [0.83.0] - 2026-06-23
+### Added
+- Crop Open Graph images around the selected image focal point. [#49746]
+
+### Changed
+- Connection management: Mark the `inert` attribute on the wrapper for the upcoming React 19 migration. [#49231]
+- Update package dependencies. [#49831]
+
+### Fixed
+- Align share-button, service-row and dashboard tab-panel props with the `@wordpress/ui` 0.15 API: render the share `Button` as an anchor (it is a link), match the `Collapsible.Trigger` ref type, and drop the unsupported `focusable` prop on `Tabs.Panel`. [#49798]
+- Fix Jetpack Social admin page rendering blank on WordPress 6.9.x. [#49654]
+- Social: Contain errors in the post-publish sharing status panel so they no longer crash the editor. [#49823]
+
+## [0.82.0] - 2026-06-22
+### Added
+- Add focal point data model and picker in the media section. [#49580]
+- Apply the stored image focal point to the social link previews. [#49687]
+
+### Changed
+- Social: Reconnect accounts in place instead of disconnecting and recreating them, retaining connection settings. [#49695]
+- Update package dependencies. [#49631] [#49691] [#49732] [#49757]
+
+### Fixed
+- Fix connecting Meta accounts (Facebook, Instagram, Threads) by returning the connection result through a same-origin BroadcastChannel instead of window.opener, which Meta severs via COOP. [#49615]
+- Honor a disabled connection when publishing a brand new post via the REST API, not only when updating an existing post. [#49784]
+- Social: Detect when the browser blocks the connection popup and notify the user. [#49688]
+- Social Previews: Remove the misleading URL from captions when it is not a part of it. [#49745]
+
+## [0.81.4] - 2026-06-15
+### Changed
+- Update package dependencies. [#49273] [#49492]
+
+### Removed
+- Remove the unused `getFailedConnections` selector in favor of its duplicate `getBrokenConnections`. [#49515]
+- Remove unused scheduled posts components left behind after the old social post modal was replaced by the unified modal. [#49516]
+
+### Fixed
+- Render content hyperlinks as clickable links in Bluesky and Tumblr social previews. [#49483]
+
+## [0.81.3] - 2026-06-08
+### Removed
+- Revert the Jetpack-side changes that re-enabled X (Twitter) sharing in Jetpack Social. [#49309]
+
+### Fixed
+- Include the routes directory in the TypeScript config so route files type-check correctly. [#49368]
+- Request a full width and height size for attached media images so WordPress core no longer reads an undefined array index, removing PHP "Undefined array key 1" warnings on posts shared with the no link option. [#49372]
+- Social: Refine connection card spacing and accessibility, add breathing room to the connection confirmation modal, and rename the Social Notes settings card. [#49313]
+- Social Image Generator: Pre-warm the generated image cache after publish so freshly published posts shared on X get a preview thumbnail without waiting on a cold render. [#49390]
+
+## [0.81.2] - 2026-06-01
+### Added
+- Settings tab on the modernized chassis with WPDS cards for the default share message, Social Notes, image generation, and link UTM parameters; gated behind the modernization flag. [#48860]
+- Track Overview/Settings tab switches on the Social dashboard via a `jetpack_social_tab_view` Tracks event. [#49240]
+
+### Changed
+- Social: Render connection and pricing gating inside the modernized dashboard (behind the rsm_jetpack_ui_modernization_social flag), so it no longer falls back to the legacy UI. [#49260]
+- Update package dependencies. [#48404] [#49152] [#49153]
+
+### Fixed
+- Publicize: Avoid flagging a non-post for publicize. [#49291]
+- Social: Surface an error notice when saving dashboard settings fails, and show the "first year" caveat on the upgrade screen's intro-offer price. [#49279]
+
+## [0.81.1] - 2026-05-25
+### Changed
+- Replace internal `ContextualUpgradeTrigger` upgrade prompts with `@wordpress/ui` `Notice` composition. [#48909]
+- Update package dependencies. [#48405] [#49012]
+
+### Fixed
+- Phan: Address `PhanPluginDuplicateConditionalNullCoalescing` violations. [#48887]
+- SIG: Prevent PHP warning when setting key doesn't exist. [#48873]
+
+## [0.81.0] - 2026-05-19
+### Added
+- Social: Expose the canonical message-template placeholder catalog via a REST endpoint. [#48769]
+
+### Changed
+- Social: Simplify preview render API by using the connection id as the source of truth. [#48827]
+- Update package dependencies. [#48695] [#48696] [#48910]
+
+### Fixed
+- Social Previews: Update template placeholders when editing the post title or content. [#48635]
+- Social: Avoid disabling connection rows while saving per-connection message templates. [#48641]
+- Social: Enable per-network customization by default when a custom connection template exists. [#48785]
+
+## [0.80.0] - 2026-05-11
+### Added
+- Social: Add a global message template editor to the Social admin page. [#48560]
+- Social: Add a per-connection message template editor in the connections list and the connection-confirmation modal. [#48564]
+- Social: Add support for global and per-connection message templates via REST API. [#48522]
+
+### Changed
+- Components: Use Link from `@wordpress/ui` instead of ExternalLink. [#48529]
+- Internal: Extract PlaceholdersHelp to a shared location and add a MessageTemplateEditor scaffold consumed by the upcoming template editor surfaces. [#48560]
+- Per-Network Customization: Replace forced attachment toggle with a Default media option that lets the post-level link preview decide. [#48573]
+- Social: Show a preview skeleton while message templates render. [#48576]
+- Social: Show per-connection template fallback help and prefill per-network editor messages from connection templates. [#48568]
+
+### Fixed
+- Social: Default the share-message post meta and per-connection message to the saved template on the server side. [#48634]
+- Social: Fall back to the site-wide social message template when no per-post share message is set, so the editor preview and customization field reflect the template configured on the Social admin page. [#48606]
+- Social: Honor per-connection message templates in the per-network preview pipeline and stop overwriting them when toggling per-network mode. [#48603]
+
 ## [0.79.0] - 2026-05-04
 ### Added
 - Custom message field: Surface available placeholders for Message Templates feature. [#48480]
@@ -118,7 +513,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.73.1] - 2026-03-02
 ### Changed
-- Update dependencies. [#46383]
+- Update dependencies.
 
 ## [0.73.0] - 2026-02-26
 ### Added
@@ -264,7 +659,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.67.6] - 2025-11-24
 ### Changed
-- Update dependencies. [#45745]
+- Update dependencies.
 
 ## [0.67.5] - 2025-11-21
 ### Fixed
@@ -272,11 +667,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.67.4] - 2025-11-19
 ### Changed
-- Update dependencies. [#45745]
+- Update dependencies.
 
 ## [0.67.3] - 2025-11-18
 ### Changed
-- Update dependencies. [#45745]
+- Update dependencies.
 
 ## [0.67.2] - 2025-11-17
 ### Changed
@@ -293,7 +688,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.66.19] - 2025-10-27
 ### Changed
-- Update dependencies. [#44736]
+- Update dependencies.
 
 ## [0.66.18] - 2025-10-20
 ### Fixed
@@ -301,7 +696,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.66.17] - 2025-10-10
 ### Changed
-- Update dependencies. [#44736]
+- Update dependencies.
 
 ## [0.66.16] - 2025-10-06
 ### Changed
@@ -309,11 +704,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.66.15] - 2025-09-29
 ### Changed
-- Update dependencies. [#44736]
+- Update dependencies.
 
 ## [0.66.14] - 2025-09-22
 ### Changed
-- Update dependencies. [#44736]
+- Update dependencies.
 
 ## [0.66.13] - 2025-09-19
 ### Changed
@@ -340,7 +735,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.66.8] - 2025-08-18
 ### Changed
-- Update dependencies. [#44736]
+- Update dependencies.
 
 ## [0.66.7] - 2025-08-14
 ### Changed
@@ -390,11 +785,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.65.7] - 2025-06-30
 ### Changed
-- Update dependencies. [#44061]
+- Update dependencies.
 
 ## [0.65.6] - 2025-06-24
 ### Changed
-- Update dependencies. [#44061]
+- Update dependencies.
 
 ## [0.65.5] - 2025-06-23
 ### Changed
@@ -403,7 +798,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.65.4] - 2025-06-16
 ### Changed
-- Update dependencies. [#42943]
+- Update dependencies.
 
 ## [0.65.3] - 2025-06-05
 ### Changed
@@ -1420,6 +1815,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated package dependencies.
 - Update package.json metadata.
 
+[0.91.5]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.4...v0.91.5
+[0.91.4]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.3...v0.91.4
+[0.91.3]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.2...v0.91.3
+[0.91.2]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.1...v0.91.2
+[0.91.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.0...v0.91.1
+[0.91.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.90.1...v0.91.0
+[0.90.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.90.0...v0.90.1
+[0.90.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.89.0...v0.90.0
+[0.89.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.10...v0.89.0
+[0.88.10]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.9...v0.88.10
+[0.88.9]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.8...v0.88.9
+[0.88.8]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.7...v0.88.8
+[0.88.7]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.6...v0.88.7
+[0.88.6]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.5...v0.88.6
+[0.88.5]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.4...v0.88.5
+[0.88.4]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.3...v0.88.4
+[0.88.3]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.2...v0.88.3
+[0.88.2]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.1...v0.88.2
+[0.88.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.0...v0.88.1
+[0.88.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.87.1...v0.88.0
+[0.87.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.87.0...v0.87.1
+[0.87.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.86.2...v0.87.0
+[0.86.2]: https://github.com/Automattic/jetpack-publicize/compare/v0.86.1...v0.86.2
+[0.86.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.86.0...v0.86.1
+[0.86.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.85.1...v0.86.0
+[0.85.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.85.0...v0.85.1
+[0.85.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.84.4...v0.85.0
+[0.84.4]: https://github.com/Automattic/jetpack-publicize/compare/v0.84.3...v0.84.4
+[0.84.3]: https://github.com/Automattic/jetpack-publicize/compare/v0.84.2...v0.84.3
+[0.84.2]: https://github.com/Automattic/jetpack-publicize/compare/v0.84.1...v0.84.2
+[0.84.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.84.0...v0.84.1
+[0.84.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.83.5...v0.84.0
+[0.83.5]: https://github.com/Automattic/jetpack-publicize/compare/v0.83.4...v0.83.5
+[0.83.4]: https://github.com/Automattic/jetpack-publicize/compare/v0.83.3...v0.83.4
+[0.83.3]: https://github.com/Automattic/jetpack-publicize/compare/v0.83.2...v0.83.3
+[0.83.2]: https://github.com/Automattic/jetpack-publicize/compare/v0.83.1...v0.83.2
+[0.83.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.83.0...v0.83.1
+[0.83.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.82.0...v0.83.0
+[0.82.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.81.4...v0.82.0
+[0.81.4]: https://github.com/Automattic/jetpack-publicize/compare/v0.81.3...v0.81.4
+[0.81.3]: https://github.com/Automattic/jetpack-publicize/compare/v0.81.2...v0.81.3
+[0.81.2]: https://github.com/Automattic/jetpack-publicize/compare/v0.81.1...v0.81.2
+[0.81.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.81.0...v0.81.1
+[0.81.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.80.0...v0.81.0
+[0.80.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.79.0...v0.80.0
 [0.79.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.78.2...v0.79.0
 [0.78.2]: https://github.com/Automattic/jetpack-publicize/compare/v0.78.1...v0.78.2
 [0.78.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.78.0...v0.78.1

@@ -1,7 +1,7 @@
 import { getRedirectUrl } from '@automattic/jetpack-components';
-import { ExternalLink } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _x } from '@wordpress/i18n';
+import { Link } from '@wordpress/ui';
 import PropTypes from 'prop-types';
 import { Component } from 'react';
 import { connect } from 'react-redux';
@@ -10,6 +10,7 @@ import { withModuleSettingsFormHelpers } from 'components/module-settings/with-m
 import SettingsCard from 'components/settings-card';
 import SettingsGroup from 'components/settings-group';
 import analytics from 'lib/analytics';
+import { searchFindsPrivacy } from 'lib/settings-consolidation';
 import { getSettings } from 'state/settings';
 import { fetchTrackingSettings, updateTrackingSettings } from 'state/tracking/actions';
 import {
@@ -56,32 +57,14 @@ class Privacy extends Component {
 		active: false,
 	};
 
-	isPrivacyFound = () => {
-		if ( this.props.searchTerm ) {
-			return (
-				[
-					_x( 'privacy', 'Search term.', 'jetpack' ),
-					_x( 'tracks', 'Search term.', 'jetpack' ),
-					_x( 'data', 'Search term.', 'jetpack' ),
-					_x( 'gdpr', 'Search term.', 'jetpack' ),
-					_x( 'tos', 'Search term.', 'jetpack' ),
-					_x( 'terms of service', 'Search term.', 'jetpack' ),
-				]
-					.join( ' ' )
-					.toLowerCase()
-					.indexOf( this.props.searchTerm.toLowerCase() ) > -1
-			);
-		}
-
-		return true;
-	};
+	isPrivacyFound = () => ! this.props.searchTerm || searchFindsPrivacy( this.props.searchTerm );
 
 	togglePrivacy = () => {
 		const current = this.props.trackingSettings.tracks_opt_out;
 		this.props.setTrackingSettings( ! current );
 	};
 
-	UNSAFE_componentWillMount() {
+	componentDidMount() {
 		this.props.fetchTrackingSettings();
 	}
 
@@ -120,7 +103,8 @@ class Privacy extends Component {
 										),
 										{
 											cookiePolicyLink: (
-												<ExternalLink
+												<Link
+													openInNewTab
 													href={ getRedirectUrl( 'a8c-cookies' ) }
 													onClick={ trackCookiePolicyView }
 													rel="noopener noreferrer"
@@ -138,7 +122,8 @@ class Privacy extends Component {
 									),
 									{
 										pp: (
-											<ExternalLink
+											<Link
+												openInNewTab
 												href={ getRedirectUrl( 'a8c-privacy' ) }
 												onClick={ trackPrivacyPolicyView }
 												rel="noopener noreferrer"
@@ -155,7 +140,8 @@ class Privacy extends Component {
 									),
 									{
 										cookiePolicyLink: (
-											<ExternalLink
+											<Link
+												openInNewTab
 												href={ getRedirectUrl( 'a8c-cookies' ) }
 												onClick={ trackCookiePolicyView }
 												rel="noopener noreferrer"
@@ -172,7 +158,8 @@ class Privacy extends Component {
 									),
 									{
 										privacyCenterLink: (
-											<ExternalLink
+											<Link
+												openInNewTab
 												href={ getRedirectUrl( 'jetpack-support-privacy' ) }
 												onClick={ trackPrivacyCenterView }
 												rel="noopener noreferrer"

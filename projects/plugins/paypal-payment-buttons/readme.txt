@@ -1,12 +1,12 @@
 === PayPal Payment Buttons ===
 Contributors: paypal,automattic,woocommerce
-Tags: paypal, payments, ecommerce, blocks, checkout
-Requires at least: 6.8
-Requires PHP: 7.2
-Tested up to: 7.0
-Stable tag: 0.4.0
+Tags: paypal, payments, buy now, payment buttons, ecommerce
+Requires at least: 7.1
+Requires PHP: 7.4
+Tested up to: 7.2
+Stable tag: 0.7.0
 License: GPLv2 or later
-License URI: http://www.gnu.org/licenses/gpl-2.0.html
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Easily showcase products/services, upload images, manage variants, set pricing options, and simplify checkout with shipping and taxes.
 
@@ -80,21 +80,11 @@ By repeating the process above, you can add as many PayPal Payment Buttons block
 It is possible to perform test payments with the PayPal Payment Buttons block. To get started you would need to create a [PayPal Developer account](https://developer.paypal.com/home/). Once you are logged into your PayPal developer account, you can access or create new sandbox accounts. You will need to make note of your sandbox business account and personal account email addresses and passwords. Once you have this information, you would login to the [PayPal Sandbox site](https://www.sandbox.paypal.com/) with the sandbox business account. Create a [payment button on the PayPal sandbox site](https://www.sandbox.paypal.com/ncp/buttons/create?utm_source=wp&at_code=wp). Follow the instructions above to add the payment button code to your PayPal Payment Buttons block. Publish the post or page that contains the block. Then use the sandbox personal account to complete the purchase. All successful test payments will show up in the business sandbox account on the PayPal Sandbox.
 
 == Changelog ==
-### 0.4.0 - 2026-04-11
-#### Added
-- IDC: Add revalidation for IDCs.
+### 0.7.0 - 2026-12-17
+#### Security
+- Validate the hosted button ID before rendering a legacy button.
 
 #### Changed
-- Dependencies: Update lock file to keep root requirements in sync.
-- Remove header border-bottom from the admin page for a cleaner unified header appearance.
-- Update dependencies.
-- Update design of the sidebar upsell.
+- Connection: Let any connected administrator transfer connection ownership, not only the current owner.
 - Update package dependencies.
-
-#### Removed
-- General: Update minimum WordPress version to 6.8.
-
-#### Fixed
-- Admin Page: Restore border on header component.
-- PayPal Payments Button: Fix escaping issue for stacked payments buttons.
 

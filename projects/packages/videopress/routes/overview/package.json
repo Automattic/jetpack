@@ -1,0 +1,7 @@
+{
+	"private": true,
+	"route": {
+		"path": "/stats",
+		"page": "jetpack-videopress-dashboard"
+	}
+}

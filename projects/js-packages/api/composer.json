@@ -4,12 +4,8 @@
 	"license": "GPL-2.0-or-later",
 	"require": {},
 	"scripts": {
-		"test-js": [
-			"pnpm run test"
-		],
-		"test-coverage": [
-			"pnpm run test-coverage"
-		]
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	},
 	"repositories": [
 		{
@@ -25,7 +21,6 @@
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-api/compare/v${old}...v${new}"
 		},
-		"autotagger": true,
 		"npmjs-autopublish": true
 	}
 }

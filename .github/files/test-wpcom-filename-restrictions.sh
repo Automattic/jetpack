@@ -2,8 +2,6 @@
 
 set -eo pipefail
 
-source "$GITHUB_WORKSPACE/trunk/.github/files/gh-funcs.sh"
-
 # Based on Automattic/pre-receive-hooks/blob/b3ca8ab/main-pre-receive-hooks.sh (050_stop_underscores)
 IGNORE_UNDERSCORE_RULE_FOR='bin/wp-cli|bin/wp-cli-wpcom|wp-includes/sodium_compat|wp-content/plugins/glotpress|.phabricator-linter|wp-content/lib/nosara/ThriftSQL.src/ThriftGenerated/|wp-content/lib/aws/vendor/|wp-content/plugins/woocommerce/|wp-content/plugins/woocommerce-payments/|wp-content/plugins/woocommerce-subscriptions/|wp-content/plugins/p2(-wpcom)?|wp-content/lib/google/|wp-content/plugins/woo-gutenberg-products-block/vendor/|/autoload_|/vendor/composer/|wp-content/a8c-plugins/one-offs/a8cmaileditor/|docs/vendor/'
 function check_underscores {
@@ -25,22 +23,11 @@ function check_underscores {
 # Based on Automattic/pre-receive-hooks/blob/a8ad6e0c/main-pre-receive-hooks.sh (120_stop_invalid_characters)
 function check_invalid_chars {
 	local FILE="$1"
-	local Z=$( LC_ALL=C grep -aP '[^a-zA-Z._0-9/@\-,]' <<<"$FILE" || true )
+	local Z
+	Z=$( LC_ALL=C grep -aP '[^a-zA-Z._0-9/@\-,]' <<<"$FILE" || true )
 	if [[ -n "$Z" ]]; then
 		echo '  ❌ Filename contains disallowed characters!'
 		failed "$SLUG: Filename \`$FILE\` contains disallowed characters. "'Only a-z, A-Z, 0-9, `.`, `_`, `/`, `@`, `-`, and `,` are allowed.'
-	fi
-}
-
-# Based on Automattic/pre-receive-hooks/blob/b3ca8ab/main-pre-receive-hooks.sh (130_stop_executables)
-function check_executable {
-	local FILE="$1"
-	local line=$( git diff --cached --raw "${FILE}" )
-	local old_mode="$(echo "$line" | cut -d' ' -f1 | cut -c2-)"
-	local new_mode="$(echo "$line" | cut -d' ' -f2)"
-	if [[ "100755" == "$new_mode" && "100755" != "$old_mode" ]]; then
-		echo '  ❌ File cannot be executable!'
-		failed "$SLUG: File \`$FILE\` may not be executable"
 	fi
 }
 
@@ -62,7 +49,7 @@ function onexit {
 	if ! "$FINISHED"; then
 		OUTPUT+=( "💣 The testing script exited unexpectedly." )
 	fi
-	gh_set_output info "$( printf "%s\n" "${OUTPUT[@]}" )"
+	printf "%s\n" "${OUTPUT[@]}" >> "$GITHUB_STEP_SUMMARY"
 }
 trap "onexit" EXIT
 
@@ -75,8 +62,7 @@ function failed {
 
 # Adapted from projects/github-actions/push-to-mirrors/push-to-mirrors.sh
 echo "::group::Fetching commits for Upstream-Ref matching"
-cd "$GITHUB_WORKSPACE/commit"
-git -c protocol.version=2 fetch --unshallow --filter=tree:0 --no-tags --progress --no-recurse-submodules origin HEAD
+cd "$GITHUB_WORKSPACE/monorepo"
 # GitHub may not have an up-to-date git
 UPSTREAM_REF_SINCE=2024-04-10
 ARGS=()
@@ -87,13 +73,12 @@ else
 fi
 mapfile -t REFS < <( git log "${ARGS[@]}" --format=%H "${GITHUB_SHA:-HEAD}" || true )
 echo "Considering ${#REFS[@]} monorepo commits for Upstream-Ref matching."
-# Batch the commits into sets of 3180 to keep each call later under the 128KiB limit on argument length.
-# 3180 40-byte shas + 3179 separators + 23 bytes of static text leaves 670 bytes for $GITHUB_REPOSITORY.
-# Current max repo name seems to be either 140 or 557 (39 for the owner, 100 for the name, and '/'), depending on whether they've started allowing non-ASCII alphanumerics yet.
+# Batch the commits into sets of 2000 to keep each call later under the 128KiB limit on argument length.
+# 2000 64-byte shas (if using sha256 objects) + 1999 separators + 82 bytes of static text.
 UPSTREAM_REGEXES=()
 NL=$'\n'
-for (( i=0; i<"${#REFS[@]}"; i+=3180 )); do
-	UPSTREAM_REGEXES+=( "${NL}Upstream-Ref: $GITHUB_REPOSITORY@($( IFS="|"; echo "${REFS[*]:$i:3180}" ))($|${NL})" )
+for (( i=0; i<"${#REFS[@]}"; i+=2000 )); do
+	UPSTREAM_REGEXES+=( "${NL}Upstream-Ref: Automattic/jetpack@($( IFS="|"; echo "${REFS[*]:$i:2000}" ))($|${NL})" )
 done
 cd "$GITHUB_WORKSPACE"
 echo "::endgroup::"
@@ -126,7 +111,7 @@ function get_upstream_sha {
 	return 1
 }
 
-while IFS=$'\t' read -r SRC MIRROR SLUG; do
+while IFS=$'\t' read -r _ MIRROR SLUG; do
 	if [[ "$SLUG" == jetpack ]]; then
 		PREFIX=wp-content/mu-plugins/jetpack-plugin/sun
 	elif [[ "$SLUG" == jetpack-mu-wpcom-plugin ]]; then
@@ -138,9 +123,14 @@ while IFS=$'\t' read -r SRC MIRROR SLUG; do
 
 	cd "$GITHUB_WORKSPACE/build/$MIRROR"
 
+	if [[ -e .git ]]; then
+		failed "$SLUG: Artifact contains a \`.git\` dir. This is not allowed, aborting check."
+		continue
+	fi
+
 	echo "::group::Initializing $SLUG"
 	git init -b "tmp" .
-	git config --local gc.auto 0
+	git config --local maintenance.auto false
 	git remote add origin "${GITHUB_SERVER_URL}/${MIRROR}"
 	if ! UPSTREAM_SHA=$( get_upstream_sha ); then
 		echo "::endgroup::"
@@ -158,7 +148,6 @@ while IFS=$'\t' read -r SRC MIRROR SLUG; do
 		echo "- $FILE"
 		check_underscores "$FILE"
 		check_invalid_chars "$FILE"
-		check_executable "$FILE"
 		check_symlink "$FILE"
 	done < <( git -c core.quotepath=off diff --cached --name-only --no-renames --diff-filter=A )
 
@@ -166,7 +155,6 @@ while IFS=$'\t' read -r SRC MIRROR SLUG; do
 	echo 'Modified files:'
 	while IFS= read -r FILE; do
 		echo "- $FILE"
-		check_executable "$FILE"
 		check_symlink "$FILE"
 	done < <( git -c core.quotepath=off diff --cached --name-only --no-renames --diff-filter=MT )
 

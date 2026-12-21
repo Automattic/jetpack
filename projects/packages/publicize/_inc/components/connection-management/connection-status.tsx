@@ -1,8 +1,8 @@
 import { getRedirectUrl } from '@automattic/jetpack-components';
-import { ExternalLink } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _x, sprintf } from '@wordpress/i18n';
+import { Link } from '@wordpress/ui';
 import { store as socialStore } from '../../social-store';
 import { Connection } from '../../social-store/types';
 import { SupportedService } from '../services/types';
@@ -59,7 +59,8 @@ export function ConnectionStatus( { connection, service }: ConnectionStatusProps
 							),
 							{
 								link: (
-									<ExternalLink
+									<Link
+										openInNewTab
 										href={ getRedirectUrl( 'jetpack-social-manual-sharing-help' ) }
 										children={ null }
 									/>
@@ -73,15 +74,15 @@ export function ConnectionStatus( { connection, service }: ConnectionStatusProps
 								'There is an issue with this connection.',
 								'This notice is shown when a social media connection is broken.',
 								'jetpack-publicize-pkg'
-						  )
+							)
 						: _x(
 								'To keep sharing with this connection, please reconnect it.',
 								'This notice is shown when a social media connection needs to be reconnected.',
 								'jetpack-publicize-pkg'
-						  );
+							);
 				} )( isUnsupported, connection.status ) }
 			</span>
-			&nbsp;
+			{ '\u00A0' }
 			{ ! isUnsupported && service ? (
 				<Reconnect connection={ connection } service={ service } />
 			) : (

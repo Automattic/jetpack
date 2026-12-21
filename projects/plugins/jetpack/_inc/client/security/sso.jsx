@@ -1,9 +1,11 @@
-import { getRedirectUrl, Gridicon } from '@automattic/jetpack-components';
+import { getRedirectUrl } from '@automattic/jetpack-components';
 import { useConnection } from '@automattic/jetpack-connection';
-import { Button, ExternalLink, ToggleControl } from '@wordpress/components';
+import { Button, ToggleControl } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _x } from '@wordpress/i18n';
-import * as cookie from 'cookie';
+import { close } from '@wordpress/icons';
+import { Link } from '@wordpress/ui';
+import { parseCookie, stringifySetCookie } from 'cookie';
 import { useState, Component } from 'react';
 import ReactDOM from 'react-dom';
 import { FormFieldset } from 'components/forms';
@@ -18,11 +20,13 @@ const SSOSurveyNotice = () => {
 	const userId = userConnectionData?.currentUser?.wpcomUser?.ID;
 	const href = `https://wordpressdotcom.survey.fm/disable-sso-survey?initiated-from=jetpack&user-id=${ userId }`;
 	const [ hideNotice, setHideNotice ] = useState(
-		'dismissed' === cookie.parse( document.cookie )?.sso_disable
+		'dismissed' === parseCookie( document.cookie )?.sso_disable
 	);
 
 	const setSSOSurveyCookie = ( value, maxAge ) => {
-		document.cookie = cookie.serialize( 'sso_disable', value, {
+		document.cookie = stringifySetCookie( {
+			name: 'sso_disable',
+			value,
 			path: '/',
 			maxAge,
 		} );
@@ -46,10 +50,13 @@ const SSOSurveyNotice = () => {
 					<div className="modal-survey-notice__popup-head-title">
 						{ __( 'SSO Survey', 'jetpack' ) }
 					</div>
-					{ /* eslint-disable-next-line react/jsx-no-bind */ }
-					<Button onClick={ onClose } className="modal-survey-notice__popup-head-close">
-						<Gridicon icon="cross" size={ 16 } />
-					</Button>
+					<Button
+						onClick={ onClose } // eslint-disable-line react/jsx-no-bind
+						className="modal-survey-notice__popup-head-close"
+						icon={ close }
+						iconSize={ 16 }
+						label={ __( 'Close', 'jetpack' ) }
+					/>
 				</div>
 				<div className="modal-survey-notice__popup-content">
 					<div className="modal-survey-notice__popup-content-title">
@@ -132,6 +139,8 @@ export const SSO = withModuleSettingsFormHelpers(
 			const unavailableInOfflineMode = this.props.isUnavailableInOfflineMode( 'sso' );
 			const isTwoStepEnforced =
 				!! this.props.getModule( 'sso' )?.options?.jetpack_sso_require_two_step?.default;
+			const isMatchByEmailLocked =
+				!! this.props.getModule( 'sso' )?.options?.jetpack_sso_match_by_email?.locked;
 
 			return (
 				<>
@@ -153,6 +162,7 @@ export const SSO = withModuleSettingsFormHelpers(
 									'jetpack'
 								),
 								link: getRedirectUrl( 'jetpack-support-sso' ),
+								wpcomLink: 'https://wordpress.com/support/wordpress-com-secure-sign-on-sso/',
 							} }
 						>
 							<p>
@@ -191,6 +201,7 @@ export const SSO = withModuleSettingsFormHelpers(
 									disabled={
 										! isSSOActive ||
 										unavailableInOfflineMode ||
+										isMatchByEmailLocked ||
 										this.props.isSavingAnyOption( [ 'sso' ] )
 									}
 									onChange={ this.handleMatchByEmailToggleChange }
@@ -198,6 +209,17 @@ export const SSO = withModuleSettingsFormHelpers(
 										<span className="jp-form-toggle-explanation">
 											{ __( 'Match accounts using email addresses', 'jetpack' ) }
 										</span>
+									}
+									help={
+										isMatchByEmailLocked
+											? createInterpolateElement(
+													__(
+														'This setting is controlled by the <code>WPCC_MATCH_BY_EMAIL</code> constant or the <code>jetpack_sso_match_by_email</code> filter on this site.',
+														'jetpack'
+													),
+													{ code: <code /> }
+												)
+											: null
 									}
 								/>
 								<ToggleControl
@@ -231,13 +253,14 @@ export const SSO = withModuleSettingsFormHelpers(
 													),
 													{
 														link: (
-															<ExternalLink
+															<Link
+																openInNewTab
 																href={ getRedirectUrl( 'jetpack-support-force-2fa' ) }
 															/>
 														),
 														code: <code />,
 													}
-											  )
+												)
 											: null
 									}
 								/>

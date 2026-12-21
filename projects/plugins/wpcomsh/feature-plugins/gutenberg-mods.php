@@ -15,18 +15,145 @@
 add_filter( 'default_option_gutenberg-experiments', 'wpcomsh_filter_gutenberg_experiments' );
 add_filter( 'option_gutenberg-experiments', 'wpcomsh_filter_gutenberg_experiments' );
 
+// Ignore the Gutenberg plugin when it is older than the version bundled in core, on beta-track sites.
+add_action( 'muplugins_loaded', 'wpcomsh_register_ignore_outdated_gutenberg_plugin' );
+
+/**
+ * Minimum Gutenberg version bundled in each WordPress major release.
+ *
+ * @see https://developer.wordpress.org/block-editor/contributors/versions-in-wordpress/
+ */
+const WPCOMSH_CORE_BUNDLED_GUTENBERG_VERSIONS = array(
+	'7.1' => '23.6.0',
+	'7.2' => '24.3.0',
+);
+
+/**
+ * Attach the active-plugins filter only while core loads plugins, and only on the beta track.
+ *
+ * The filter is registered on `muplugins_loaded` and removed on `plugins_loaded`, so it only
+ * affects the read that core makes to load plugins. Outside that window the stored option is
+ * returned untouched, so the trimmed list can never be read and saved back to the database
+ * (which would deactivate the plugin permanently).
+ */
+function wpcomsh_register_ignore_outdated_gutenberg_plugin() {
+	if ( ! wpcomsh_is_wp_beta_version() ) {
+		return;
+	}
+
+	add_filter( 'option_active_plugins', 'wpcomsh_ignore_outdated_gutenberg_plugin' );
+	add_action(
+		'plugins_loaded',
+		static function () {
+			remove_filter( 'option_active_plugins', 'wpcomsh_ignore_outdated_gutenberg_plugin' );
+		},
+		0
+	);
+}
+
+/**
+ * Whether the site is running a pre-release (alpha/beta/RC) build of WordPress core.
+ *
+ * @return bool
+ */
+function wpcomsh_is_wp_beta_version() {
+	global $wp_version;
+
+	return is_string( $wp_version ) && (bool) preg_match( '/-(alpha|beta|RC)/i', $wp_version );
+}
+
+/**
+ * Returns the minimum Gutenberg version bundled in the running WordPress core, or null if unknown.
+ *
+ * @return string|null
+ */
+function wpcomsh_get_core_bundled_gutenberg_version() {
+	global $wp_version;
+
+	if ( ! is_string( $wp_version ) || ! preg_match( '/^(\d+\.\d+)/', $wp_version, $matches ) ) {
+		return null;
+	}
+
+	return WPCOMSH_CORE_BUNDLED_GUTENBERG_VERSIONS[ $matches[1] ] ?? null;
+}
+
+/**
+ * Returns the installed Gutenberg plugin version, or null if it can't be read.
+ *
+ * Reads the plugin header, as this runs before the plugin (and GUTENBERG_VERSION) loads.
+ *
+ * @return string|null
+ */
+function wpcomsh_get_installed_gutenberg_plugin_version() {
+	$plugin_file = WP_PLUGIN_DIR . '/gutenberg/gutenberg.php';
+
+	if ( ! is_readable( $plugin_file ) ) {
+		return null;
+	}
+
+	$data = get_file_data( $plugin_file, array( 'Version' => 'Version' ) );
+
+	return empty( $data['Version'] ) ? null : $data['Version'];
+}
+
+/**
+ * Whether the plugin should be ignored: the site is on the beta track and the installed
+ * plugin is older than core's bundle (both versions must be known).
+ *
+ * @param string|null $plugin_version      Installed Gutenberg plugin version.
+ * @param string|null $min_bundled_version Minimum Gutenberg version bundled in the running core.
+ * @return bool
+ */
+function wpcomsh_should_ignore_gutenberg_plugin( $plugin_version, $min_bundled_version ) {
+	if ( ! wpcomsh_is_wp_beta_version() || null === $plugin_version || null === $min_bundled_version ) {
+		return false;
+	}
+
+	return version_compare( $plugin_version, $min_bundled_version, '<' );
+}
+
+/**
+ * Whether the installed Gutenberg plugin is being ignored in favor of core's bundled Gutenberg.
+ *
+ * @return bool
+ */
+function wpcomsh_is_gutenberg_plugin_ignored() {
+	return wpcomsh_should_ignore_gutenberg_plugin(
+		wpcomsh_get_installed_gutenberg_plugin_version(),
+		wpcomsh_get_core_bundled_gutenberg_version()
+	);
+}
+
+/**
+ * Drop the Gutenberg plugin from the active plugins list when it is older than core's bundle.
+ *
+ * The stored option is left untouched, so the plugin returns once it is updated past the bundle.
+ *
+ * @param mixed $plugins Value of the active_plugins option.
+ * @return mixed
+ */
+function wpcomsh_ignore_outdated_gutenberg_plugin( $plugins ) {
+	if ( ! is_array( $plugins ) ) {
+		return $plugins;
+	}
+
+	$key = array_search( 'gutenberg/gutenberg.php', $plugins, true );
+	if ( false === $key || ! wpcomsh_is_gutenberg_plugin_ignored() ) {
+		return $plugins;
+	}
+
+	unset( $plugins[ $key ] );
+
+	return array_values( $plugins );
+}
+
 /**
  * Disable all Gutenberg experiments except explicitly allowed ones.
  *
  * @see https://github.com/WordPress/gutenberg/blob/e6d8284b03799136915495654e821ca6212ae6d8/lib/load.php#L22
  */
 function wpcomsh_remove_gutenberg_experiments() {
-	$jetpack_options = get_option( 'jetpack_options' );
-	if ( is_array( $jetpack_options ) && isset( $jetpack_options['id'] ) ) {
-		$blog_id = (int) $jetpack_options['id'];
-	} else {
-		$blog_id = get_current_blog_id();
-	}
+	$blog_id = (int) _wpcom_get_current_blog_id();
 
 	$allowed_blogs = array(
 		211453162, // wpmovies.dev
@@ -51,8 +178,7 @@ add_action( 'init', 'wpcomsh_remove_gutenberg_experiments' );
  */
 function wpcomsh_filter_gutenberg_experiments() {
 	return array(
-		'gutenberg-content-guidelines' => true,
-		'gutenberg-guidelines'         => true,
+		'gutenberg-guidelines' => true,
 	);
 }
 
@@ -60,8 +186,31 @@ function wpcomsh_filter_gutenberg_experiments() {
  * Remove Gutenberg's Experiments submenu item.
  */
 function wpcomsh_remove_gutenberg_experimental_menu() {
-	remove_submenu_page( 'gutenberg', 'gutenberg-experiments' );
+	remove_submenu_page( 'options-general.php', 'experiments-wp-admin' );
 }
+
+/**
+ * Enable wp-admin JS error reporting on Atomic sites in the React 19 rollout,
+ * so that errors caused by the upgrade are captured.
+ *
+ * Reporting is enabled only for WP.com-connected users, who have accepted the WP.com
+ * terms of service and privacy policy. Local users have made no such agreement.
+ *
+ * @param bool $is_enabled Whether error reporting is enabled.
+ * @return bool
+ */
+function wpcomsh_enable_error_reporting_for_react_19( $is_enabled ) {
+	if ( $is_enabled ) {
+		return true;
+	}
+
+	if ( ! function_exists( 'is_user_connected' ) || ! is_user_connected( get_current_user_id() ) ) {
+		return false;
+	}
+
+	return true;
+}
+add_filter( 'a8c_enable_error_reporting', 'wpcomsh_enable_error_reporting_for_react_19' );
 
 /**
  * Hotfix a Gutenberg bug that inadvertently loads wp-reset-editor-syles stylesheet in the
@@ -161,13 +310,14 @@ add_filter( 'gutenberg_use_widgets_block_editor', '__return_false', 100 );
 function wpcom_safecss_filter_attr_allow_css_rgba( $allow_css, $css_test_string ) {
 	if ( false === $allow_css ) {
 		// Allow rgb and rgba values with numbers, commas, percents, dividers and decimal numbers in the following parenthesis only.
-		$css_test_string = preg_replace(
-			'/\b(?:rgb[a]?)\((?:[\.]?\d+[\.\s\,\%\/]*\d*){0,4}\)/',
-			'',
-			$css_test_string
-		);
+		$css_test_string = preg_replace( '/\brgba?\([\d.\s,%\/]*\)/', '', $css_test_string );
 
-		$allow_css = ! preg_match( '%[\\\(&=}]|/\*%', $css_test_string );
+		// On a PCRE error there is nothing to check, so keep core's decision.
+		if ( null === $css_test_string ) {
+			return $allow_css;
+		}
+
+		$allow_css = 0 === preg_match( '%[\\\(&=}]|/\*%', $css_test_string );
 	}
 
 	return $allow_css;

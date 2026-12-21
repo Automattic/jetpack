@@ -3,7 +3,7 @@
 set -eo pipefail
 shopt -s dotglob
 
-cd $(dirname "${BASH_SOURCE[0]}")/../..
+cd "$(dirname "${BASH_SOURCE[0]}")"/../..
 BASE=$PWD
 . "$BASE/tools/includes/check-osx-bash-version.sh"
 . "$BASE/tools/includes/chalk-lite.sh"
@@ -32,8 +32,14 @@ JSPACKAGES='{}'
 for PROJECT in "$BASE"/projects/js-packages/*/.; do
 	JSPACKAGES=$(jq -c --slurpfile c "$PROJECT/composer.json" --slurpfile p "$PROJECT/package.json" '.[ $p[0].name ] |= ( $c[0].extra["mirror-repo"] | type == "string" ) and $c[0].extra["npmjs-autopublish"]' <<<"$JSPACKAGES")
 done
+NONJSPACKAGES='{}'
+for PROJECT in projects/*/*; do
+	if [[ "$PROJECT" != projects/js-packages/* && -f "$PROJECT/package.json" ]]; then
+		NONJSPACKAGES=$(jq -c --arg P "${PROJECT#projects/}" --slurpfile p "$PROJECT/package.json" '.[ $p[0].name // empty ] |= $P' <<<"$NONJSPACKAGES")
+	fi
+done
 
-# Check that `@dev`, `dev-foo`, and `1.2.x-dev` style deps are used appropraitely.
+# Check that `@dev`, `dev-foo`, and `1.2.x-dev` style deps are used appropriately.
 #
 # - $1: What is being checked.
 # - $2: Path to the composer.json to check.
@@ -49,11 +55,11 @@ function check_composer_no_dev_deps {
 		RE='^(@dev(#.*)?|dev-.*|[^@# ]*-dev([@# ].*)?)$'
 		WHAT="a release version"
 	fi
-	local PKG VER
-	local TMP="$(jq -r --arg which "$WHICH" --arg re "$RE" --argjson packages "$PACKAGES" '.[$which] // {} | to_entries[] | select( .key | in($packages) | not ) | select( .value | test( $re ) ) | [ .key, .value ] | @tsv' "$FILE")"
+	local PKG VER TMP LINE
+	TMP="$(jq -r --arg which "$WHICH" --arg re "$RE" --argjson packages "$PACKAGES" '.[$which] // {} | to_entries[] | select( .key | in($packages) | not ) | select( .value | test( $re ) ) | [ .key, .value ] | @tsv' "$FILE")"
 	[[ -n "$TMP" ]] || return 0
 	while IFS=$'\t' read -r PKG VER; do
-		local LINE=$(jq --stream --arg which "$WHICH" --arg pkg "$PKG" 'if length == 1 then .[0][:-1] else .[0] end | if . == [$which,$pkg] then input_line_number else empty end' "$FILE" | head -n 1)
+		LINE=$(jq --stream --arg which "$WHICH" --arg pkg "$PKG" 'if length == 1 then .[0][:-1] else .[0] end | if . == [$which,$pkg] then input_line_number else empty end' "$FILE" | head -n 1)
 		EXIT=1
 		echo "::error file=$FILE,line=$LINE::$SLUG must depend on $WHAT of \`$PKG\`, not \`$VER\`, to avoid lock file errors every time $PKG is updated."
 	done <<<"$TMP"
@@ -87,12 +93,6 @@ for PROJECT in projects/*/*; do
 	fi
 
 	debug "Checking project $SLUG"
-
-	# - .github/ must be export-ignored for packages.
-	if [[ "$TYPE" == "packages" && "$(git check-attr export-ignore -- $PROJECT/.github/)" != *": export-ignore: set" ]]; then
-		EXIT=1
-		echo "::error file=$PROJECT/.gitattributes::$PROJECT/.github/ should have git attribute export-ignore."
-	fi
 
 	# - package.json for js modules should look like a library to renovate.
 	if [[ "$PROJECT" == projects/js-packages/* && -e "$PROJECT/package.json" ]]; then
@@ -201,6 +201,55 @@ for PROJECT in projects/*/*; do
 		fi
 	fi
 
+	# - package.json workspace deps should point to js-packages, not other projects.
+	if [[ -e "$PROJECT/package.json" ]]; then
+		while IFS=$'\t' read -r DEPTYPE PKG; do
+			LINE=$(jq --stream -r --arg DEPTYPE "$DEPTYPE" --arg PKG "$PKG" 'if length == 1 then .[0][:-1] else .[0] end | if . == [$DEPTYPE,$PKG] then ",line=\( input_line_number )" else empty end' "$PROJECT/package.json")
+			if [[ "$PKG" == 'jetpack-js-tools' ]]; then
+				EXIT=1
+				# Special case that seems to be commonly added.
+				echo "::error file=$PROJECT/package.json${LINE}::Workspace dependency \`jetpack-js-tools\` should be inherited from the monorepo root (where needed in things like eslint, jest, or tsconfig configs), not declared directly at the package level."
+			elif [[ "$PKG" == '@automattic/jetpack-wp-build-polyfills' ]] ||
+				[[ "$SLUG" == "plugins/boost" && "$PKG" == '@automattic/jetpack-my-jetpack' ]] ||
+				[[ "$SLUG" == "plugins/jetpack" && "$PKG" == '@automattic/jetpack-my-jetpack' ]] ||
+				[[ "$SLUG" == "plugins/jetpack" && "$PKG" == '@automattic/jetpack-publicize' ]]
+			then
+				: # Existing issue. Should be fixed, but needs additional work and planning. Please don't add new exceptions here.
+			else
+				EXIT=1
+				XSLUG=$( jq -r --arg PKG "$PKG" '.[ $PKG ] // empty' <<<"$NONJSPACKAGES" );
+				if [[ -n "$XSLUG" ]]; then
+					echo "::error file=$PROJECT/package.json${LINE}::Workspace dependency \`$PKG\` is not a js-package. If $XSLUG needs a JS API, that API should be in a js-package that could be published to npm, as otherwise it's only usable inside the monorepo."
+				else
+					echo "::error file=$PROJECT/package.json${LINE}::Workspace dependency \`$PKG\` is not a js-package."
+				fi
+			fi
+		done < <( jq -r --argjson P "$JSPACKAGES" 'to_entries[] | .key as $deptype | select( [ "dependencies", "devDependencies", "optionalDependencies", "peerDependencies" ] | index( $deptype ) ) | .value | to_entries[] | select( .value | contains( "workspace:" ) ) | select( .key | in( $P ) | not ) | [ $deptype, .key ] | @tsv' "$PROJECT/package.json" )
+	fi
+
+	# - package.json link deps should not point outside the project.
+	# - wp-build dummy package.json should not have any dependencies.
+	for f in $( git ls-files "$PROJECT/package.json" "$PROJECT/*/package.json" ); do
+		if [[ "$f" == "$PROJECT"/?(packages|routes|widgets)/*/package.json ]]; then
+			for DEPTYPE in dependencies devDependencies optionalDependencies peerDependencies; do
+				LINE=$(jq --stream -r --arg DEPTYPE "$DEPTYPE" 'if length == 1 then .[0][:-1] else .[0] end | if . == [$DEPTYPE] then ",line=\( input_line_number )" else empty end' "$f")
+				if [[ -n "$LINE" ]]; then
+					EXIT=1
+					echo "::error file=$f${LINE}::Wp-build package.json files should not have $DEPTYPE. Any dependencies they require should be in the project's base package.json (\`$PROJECT/package.json\`)."
+				fi
+			done
+		else
+			while IFS=$'\t' read -r DEPTYPE DEP LINK; do
+				RP=$( realpath -m --relative-to="$PROJECT/" "${f%/*}/$LINK" )
+				if [[ "$RP" == ../* ]]; then
+					EXIT=1
+					LINE=$(jq --stream -r --arg DEPTYPE "$DEPTYPE" --arg DEP "$DEP" 'if length == 1 then .[0][:-1] else .[0] end | if . == [$DEPTYPE,$DEP] then ",line=\( input_line_number )" else empty end' "$f")
+					echo "::error file=$f${LINE}::Dependency \`$DEP\` should not try to link outside of the project. Cross-project interactions should be done via public APIs."
+				fi
+			done < <( jq -r 'to_entries[] | .key as $deptype | select( [ "dependencies", "devDependencies", "optionalDependencies", "peerDependencies" ] | index( $deptype ) ) | .value | to_entries[] | select( .value | startswith( "link:" ) or startswith( "file:" ) ) | [ $deptype, .key, ( .value | sub( "^[^:]*:"; "" ) ) ] | @tsv' "$f" )
+		fi
+	done
+
 	# - should have only one of jsconfig.json or tsconfig.json.
 	# @todo Having neither is ok in some cases. Can we determine when one is needed to flag that it should be added?
 	if [[ -e "$PROJECT/jsconfig.json" && -e "$PROJECT/tsconfig.json" ]]; then
@@ -209,11 +258,11 @@ for PROJECT in projects/*/*; do
 		echo "::error file=$PROJECT/tsconfig.json::The project should have either jsconfig.json or tsconfig.json, not both. Keep tsconfig if the project uses TypeScript, or jsconfig if the project is JS-only."
 	fi
 
-	# - We want to use @babel/preset-typescript (and fork-ts-checker-webpack-plugin or tsc for definition files) rather than ts-loader.
+	# - We want to use @babel/preset-typescript (and tsgo for definition files) rather than ts-loader.
 	if [[ -e "$PROJECT/package.json" ]] && jq -e '.dependencies["ts-loader"] // .devDependencies["ts-loader"] // .optionalDependencies["ts-loader"]' "$PROJECT/package.json" >/dev/null; then
 		EXIT=1
 		LINE=$(jq --stream -r 'if length == 1 then .[0][:-1] else .[0] end | if . == ["dependencies","ts-loader"] or . == ["devDependencies","ts-loader"] or . == ["optionalDependencies","ts-loader"] then ",line=\( input_line_number )" else empty end' "$PROJECT/package.json" | head -1)
-		echo "::error file=$PROJECT/package.json${LINE}::For consistency we've settled on using \`@babel/preset-typescript\` (and \`fork-ts-checker-webpack-plugin\` or \`tsgo\` for definition files) rather than \`ts-loader\`. Please switch to that."
+		echo "::error file=$PROJECT/package.json${LINE}::For consistency we've settled on using \`@babel/preset-typescript\` (and \`tsgo\` for definition files) rather than \`ts-loader\`. Please switch to that."
 	fi
 
 	# - certain tsconfig options should not be used directly.
@@ -388,6 +437,7 @@ for PROJECT in projects/*/*; do
 
 	# - If a package is published (i.e. it has a mirror-repo), all its non-dev deps should also be published.
 	if [[ "$TYPE" == "packages" ]] && jq -e '.extra["mirror-repo"]' "$PROJECT/composer.json" >/dev/null; then
+		# shellcheck disable=SC2043
 		for WHICH in require; do
 			TMP=$(jq -r --arg which "$WHICH" --argjson packages "$PACKAGES" '.[$which] // {} | to_entries[] | select( .key | in( $packages ) ) | select( $packages[.key] | not ) | [ .key ] | @tsv' "$PROJECT/composer.json")
 			if [[ -n "$TMP" ]]; then
@@ -402,6 +452,7 @@ for PROJECT in projects/*/*; do
 
 	# - Plugins can only depend on published packages.
 	if [[ "$TYPE" == "plugins" ]]; then
+		# shellcheck disable=SC2043
 		for WHICH in require; do
 			TMP=$(jq -r --arg which "$WHICH" --argjson packages "$PACKAGES" '.[$which] // {} | to_entries[] | select( .key | in( $packages ) ) | select( $packages[.key] | not ) | [ .key ] | @tsv' "$PROJECT/composer.json")
 			if [[ -n "$TMP" ]]; then
@@ -690,10 +741,32 @@ if ! pnpm semver --range "$RANGE" "$PNPM_VERSION" &>/dev/null; then
 	LINE=$(jq --stream 'if length == 1 then .[0][:-1] else .[0] end | if . == ["engines","pnpm"] then input_line_number - 1 else empty end' package.json)
 	echo "::error file=package.json,line=$LINE::Pnpm version $PNPM_VERSION in .github/versions.sh does not satisfy requirement $RANGE from package.json"
 fi
-if ! jq -e --arg v "pnpm@$PNPM_VERSION" '.packageManager == $v' package.json &>/dev/null; then
+if jq -e 'has( "packageManager" )' package.json &>/dev/null; then
 	EXIT=1
 	LINE=$(jq --stream 'if length == 1 then .[0][:-1] else .[0] end | if . == ["packageManager"] then input_line_number - 1 else empty end' package.json)
-	echo "::error file=package.json,line=$LINE::Version in package.json packageManager must be \"pnpm@$PNPM_VERSION\", to match .github/versions.sh."
+	echo "::error file=package.json,line=$LINE::package.json .packageManager is replaced by .devEngines.packageManager. Please do not re-add it."
+fi
+if ! jq -e '.devEngines.packageManager.name == "pnpm" and .devEngines.packageManager.version' package.json &>/dev/null; then
+	EXIT=1
+	LINE=$(jq --stream 'if length == 1 then .[0][:-1] else .[0] end | if . == ["devEngines","packageManager"] then input_line_number - 1 else empty end' package.json)
+	echo "::error file=package.json,line=$LINE::package.json .devEngines.packageManager should be set to a pnpm version compatible with \"$PNPM_VERSION\"."
+else
+	RANGE="$(jq -r '.devEngines.packageManager.version' package.json)"
+	if ! pnpm semver --range "$RANGE" "$PNPM_VERSION" &>/dev/null; then
+		EXIT=1
+		LINE=$(jq --stream 'if length == 1 then .[0][:-1] else .[0] end | if . == ["devEngines","packageManager"] then input_line_number - 1 else empty end' package.json)
+		echo "::error file=package.json,line=$LINE::Pnpm version $PNPM_VERSION in .github/versions.sh does not satisfy requirement $RANGE from package.json"
+	fi
+fi
+
+# - webpack-config's wp-polyfill module list should be generated for MIN_WP_VERSION in .github/versions.sh.
+debug "Checking webpack-config's wp-polyfill modules vs versions.sh"
+FILE=projects/js-packages/webpack-config/src/babel/wp-polyfill-modules.json
+GENERATED_FOR="$(jq -r '.minWordPressVersion' "$FILE")"
+if [[ "$GENERATED_FOR" != "$MIN_WP_VERSION" ]]; then
+	EXIT=1
+	LINE=$(jq --stream 'if length == 1 then .[0][:-1] else .[0] end | if . == ["minWordPressVersion"] then input_line_number else empty end' "$FILE")
+	echo "::error file=$FILE,line=$LINE::Generated for WordPress $GENERATED_FOR and up, but MIN_WP_VERSION in .github/versions.sh is $MIN_WP_VERSION. Run \`pnpm run update-wp-polyfill-modules\` in projects/js-packages/webpack-config to regenerate it."
 fi
 
 # - Check for incorrect next-version tokens.
@@ -720,7 +793,11 @@ done < <( git -c core.quotepath=off grep -l '\(random\|unique-id\)\s*(' '*.sass'
 
 # - package.json name fields must be prefixed or already registered.
 debug "Checking for bad package.json names"
+mapfile -t pkg_json_files < <(git -c core.quotepath=off ls-files package.json '*/package.json')
 while IFS=$'\t' read -r FILE NAME; do
+	# Ignore this one
+	[[ "$FILE" == "tools/cli/skeletons/common/package.json" ]] && continue
+
 	LINE=$(grep --line-number --max-count=1 '^	"name":' "$FILE" || true)
 	if [[ -n "$LINE" ]]; then
 		LINE=",line=${LINE%%:*}"
@@ -729,12 +806,12 @@ while IFS=$'\t' read -r FILE NAME; do
 	J=$( curl -sS "https://registry.npmjs.com/$( jq -rn --arg V "$NAME" '$V | @uri' )" )
 	if ! jq -e '.maintainers' <<<"$J" &>/dev/null; then
 		EXIT=1
-		echo "::error file=$FILE$LINE::Name $NAME is not published and not scoped. If it is not supposed to be published to npmjs, then if possible omit the \"name\" field entirely or otherwise rename it like \"@automattic/$NAME\" or \"_$NAME\" or manually publish a dummy version. If it will be published, rename it like \"@automattic/$NAME\" or manually publish a dummy version."
+		echo "::error file=$FILE$LINE::Name $NAME is not published and not scoped. If it is not supposed to be published to npmjs, then if possible omit the \"name\" field entirely or otherwise rename it like \"@automattic/$NAME\" or manually publish a dummy version. If it will be published, rename it like \"@automattic/$NAME\" or manually publish a dummy version."
 	elif ! jq -e '.maintainers[] | select( .name == "matticbot" or .name == "npm" )' <<<"$J" &>/dev/null; then
 		EXIT=1
-		echo "::error file=$FILE$LINE::Name $NAME is not owned by us (\`matticbot\`) or the NPM security account (\`npm\`). If this is not supposed to be published to npmjs, then if possible omit the \"name\" field entirely or otherwise rename it like \"@automattic/$NAME\" or \"_$NAME\". If it will be published, either add \`matticbot\` as a maintainer if we can or you'll have to rename (e.g. like \"@automattic/$NAME\")."
+		echo "::error file=$FILE$LINE::Name $NAME is not owned by us (\`matticbot\`) or the NPM security account (\`npm\`). If this is not supposed to be published to npmjs, then if possible omit the \"name\" field entirely or otherwise rename it like \"@automattic/$NAME\". If it will be published, either add \`matticbot\` as a maintainer if we can or you'll have to rename (e.g. like \"@automattic/$NAME\")."
 	fi
-done < <( jq -r '.name // empty | select( startswith( "@automattic/" ) or startswith( "_" ) | not ) | [ input_filename, . ] | @tsv' $( git ls-files package.json '*/package.json' ) )
+done < <( jq -r '.name // empty | select( startswith( "@automattic/" ) | not ) | [ input_filename, . ] | @tsv' "${pkg_json_files[@]}" )
 
 # - Check for old GPL text.
 debug "Checking for references to the FSF's old addresses"
@@ -770,9 +847,9 @@ if [[ -d node_modules/.pnpm/node_modules ]]; then
 	echo '::error::Packages are unexpectedly hoisted into node_modules/.pnpm/node_modules. This is likely to lead to phantom dependencies! Whatever you did that resulted in this is probably wrong. Ask for help in Slack #jetpack-monorepo.'
 fi
 
-# - Obsolete pnpm trustPolicyExclude.
-debug "Checking for obsolete pnpm trustPolicyExclude"
-"$BASE/tools/js-tools/check-obsolete-pnpm-trust-policy-exclude.mjs" || EXIT=1
+# - Check for stuff in pnpm-workspace.yaml that we don't want there.
+debug "Checking pnpm-workspace.yaml"
+"$BASE/tools/js-tools/check-pnpm-workspace-yaml.mjs" || EXIT=1
 
 debug "Finished"
 

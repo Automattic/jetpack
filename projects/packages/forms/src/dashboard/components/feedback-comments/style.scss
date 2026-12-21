@@ -17,6 +17,12 @@
 	}
 }
 
+// The notes panel draws a full-width top border; drop the last field's inset
+// one so the two don't stack into a double line.
+.jp-forms__inbox-response-data:has(+ .jp-forms__feedback-comments) .jp-forms__field-preview:last-child {
+	border-block-end: none;
+}
+
 .jp-forms__feedback-comments-heading {
 	font-size: 16px;
 	font-weight: 600;
@@ -50,7 +56,7 @@
 
 // Individual comment (item)
 .jp-forms__feedback-comments-comment {
-	background-color: var(--jp-forms-white-off, var(--wpds-color-bg-surface-neutral-weak, #e7e7e7));
+	background-color: var(--jp-forms-white-off, var(--wpds-color-background-surface-neutral-weak));
 	border-radius: var(--jp-forms-border-radius, 4px);
 	padding: 12px;
 
@@ -75,7 +81,7 @@
 	.jp-forms__feedback-comments-comment-author {
 		font-size: 14px;
 		font-weight: 600;
-		color: var(--jp-forms-color-darker-20, var(--wpds-color-fg-content-neutral, #1e1e1e));
+		color: var(--jp-forms-color-darker-20, var(--wpds-color-foreground-content-neutral));
 	}
 
 	.jp-forms__feedback-comments-comment-date {

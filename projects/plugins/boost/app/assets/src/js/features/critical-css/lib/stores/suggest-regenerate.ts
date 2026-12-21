@@ -9,6 +9,7 @@ const allowedSuggestions = [
 	'plugin_change',
 	'cornerstone_page_saved',
 	'cornerstone_pages_list_updated',
+	'styles_saved',
 ] as const;
 
 export type RegenerationReason = ( typeof allowedSuggestions )[ number ] | null;

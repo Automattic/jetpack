@@ -1,0 +1,8 @@
+{
+	"name": "@automattic/_strip-unminified-prod-fixture-dashboard-route",
+	"private": true,
+	"route": {
+		"path": "/",
+		"page": "strip-fixture-page"
+	}
+}

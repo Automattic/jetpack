@@ -1,0 +1,40 @@
+{
+	"name": "jpa/devices",
+	"icon": "jpa/mobile",
+	"title": "Devices",
+	"description": "Top device types and screen sizes for your visitors.",
+	"help": {
+		"content": "A breakdown of the device types your visitors used, sorted by views.",
+		"links": [
+			{
+				"label": "Learn more",
+				"href": "https://jetpack.com/support/jetpack-stats/"
+			}
+		]
+	},
+	"category": "traffic",
+	"presentation": "framed",
+	"attributes": [
+		{
+			"id": "chartInterval"
+		},
+		{
+			"id": "chartType",
+			"type": "jpa/toggle-group",
+			"label": "Chart type",
+			"relevance": "high",
+			"elements": [
+				{
+					"value": "half-ring",
+					"label": "Semi-circle chart",
+					"icon": "jpa/chart-half-ring"
+				},
+				{
+					"value": "bar",
+					"label": "Bar chart",
+					"icon": "jpa/chart-bar"
+				}
+			]
+		}
+	]
+}

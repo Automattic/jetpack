@@ -20,18 +20,11 @@ import tanstackEslintPluginQuery from '@tanstack/eslint-plugin-query';
 import wordpressEslintPlugin from '@wordpress/eslint-plugin';
 import makeDebug from 'debug';
 import { defineConfig, globalIgnores } from 'eslint/config';
-import {
-	defaultConditionNames,
-	defaultExtensions,
-	defaultExtensionAlias,
-	defaultMainFields,
-} from 'eslint-import-resolver-typescript';
-// @todo Remove use of eslint-json-compat-utils (and jsonc-eslint-parser) once https://github.com/JoshuaKGoldberg/eslint-plugin-package-json/issues/655 is fixed.
-import { toCompatPlugin as jsonToCompatPlugin } from 'eslint-json-compat-utils';
+import { defaultConditionNames } from 'eslint-import-resolver-typescript';
 import eslintPluginImport from 'eslint-plugin-import';
 import eslintPluginLodash from 'eslint-plugin-lodash';
 import eslintPluginN from 'eslint-plugin-n';
-import eslintPluginPackageJson from 'eslint-plugin-package-json';
+import eslintPluginPackageJson from 'eslint-plugin-package-json/experimental';
 import eslintPluginPrettier from 'eslint-plugin-prettier';
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 import eslintPluginStorybook from 'eslint-plugin-storybook';
@@ -39,7 +32,7 @@ import eslintPluginYouDontNeedLodashUnderscore from 'eslint-plugin-you-dont-need
 import { glob } from 'glob';
 import globals from 'globals';
 import typescriptEslint from 'typescript-eslint';
-import loadIgnorePatterns from '../load-eslint-ignore.js';
+import loadIgnorePatterns from '../load-ignore-patterns.js';
 import { javascriptFiles, jsonFiles, typescriptFiles, jestFiles } from './files.mjs';
 import jestConfig from './jest.mjs';
 import makeReactConfig from './react.mjs';
@@ -52,8 +45,6 @@ const debug = makeDebug( 'eslintrc/base' );
 const rootdir = fileURLToPath( new URL( '../../..', import.meta.url ) );
 
 const restrictedPaths = [
-	'lib/sites-list',
-	'lib/mixins/data-observe',
 	{
 		name: 'classnames',
 		message:
@@ -74,6 +65,7 @@ const restrictedPaths = [
 export function makeBaseConfig( configurl, opts = {} ) {
 	const basedir = path.dirname( fileURLToPath( configurl ) );
 
+	const extraCfgs = [];
 	let m;
 	if (
 		basedir.startsWith( rootdir ) &&
@@ -113,6 +105,33 @@ export function makeBaseConfig( configurl, opts = {} ) {
 				debug( `No auto-detected react for ${ configurl }: ${ e.message }` );
 			}
 		}
+
+		// Set `import/no-extraneous-dependencies` option `packageDir` for wp-build dirs with package.json files
+		extraCfgs.push(
+			...glob
+				.sync(
+					path.join(
+						rootdir,
+						'projects',
+						m.groups.slug,
+						'{packages,routes,widgets}/*/package.json'
+					)
+				)
+				.map( f => path.relative( basedir, path.dirname( f ) ) )
+				.filter( p => ! p.startsWith( '../' ) )
+				.map( p => ( {
+					files: javascriptFiles.map( v => [ p + '/**', v ] ),
+					rules: {
+						'import/no-extraneous-dependencies': [
+							'error',
+							{
+								packageDir: path.join( rootdir, 'projects', m.groups.slug ),
+								peerDependencies: true,
+							},
+						],
+					},
+				} ) )
+		);
 	}
 
 	let tsconfigPath = false;
@@ -127,8 +146,7 @@ export function makeBaseConfig( configurl, opts = {} ) {
 		}
 	}
 
-	const envConditionNames =
-		process.env.npm_config_jetpack_webpack_config_resolve_conditions?.split( ',' ) ?? [];
+	const envConditionNames = [ 'jetpack:src' ];
 
 	const jsPackageJsons = glob
 		.sync( path.join( rootdir, 'projects/js-packages/*/package.json' ) )
@@ -147,8 +165,20 @@ export function makeBaseConfig( configurl, opts = {} ) {
 		path.join( rootdir, 'projects/js-packages/storybook/storybook/main.js' )
 	);
 
+	const ignorePatterns = loadIgnorePatterns( basedir, [ '.gitignore', '.eslintignore' ] );
+	if ( process.env.ESLINT_IGNORE_REQUIRED ) {
+		for ( const file of JSON.parse(
+			fs.readFileSync( path.join( rootdir, 'tools/eslint-excludelist.json' ) )
+		) ) {
+			const f = path.relative( basedir, path.resolve( rootdir, file ) );
+			if ( ! f.startsWith( '../' ) ) {
+				ignorePatterns.push( f );
+			}
+		}
+	}
+
 	return defineConfig(
-		globalIgnores( loadIgnorePatterns( basedir ) ),
+		globalIgnores( ignorePatterns ),
 
 		// Extended configs.
 		{
@@ -228,7 +258,7 @@ export function makeBaseConfig( configurl, opts = {} ) {
 			name: 'Monorepo base config',
 			files: javascriptFiles,
 			plugins: {
-				import: eslintPluginImport,
+				import: fixupPluginRules( eslintPluginImport ), // https://github.com/import-js/eslint-plugin-import/issues/3227
 				lodash: eslintPluginLodash,
 				n: eslintPluginN,
 				'@typescript-eslint': typescriptEslint.plugin,
@@ -249,9 +279,7 @@ export function makeBaseConfig( configurl, opts = {} ) {
 				},
 			},
 			settings: {
-				'import/extensions': javascriptFiles
-					.map( v => v.replace( '**/*', '' ) )
-					.filter( v => v !== '.svelte' ),
+				'import/extensions': javascriptFiles.map( v => v.replace( '**/*', '' ) ),
 				'import/internal-regex': '^jetpack-js-tools/',
 				'import/resolver': {
 					typescript: {
@@ -260,7 +288,6 @@ export function makeBaseConfig( configurl, opts = {} ) {
 						alias: {
 							// These somehow confuse import/named (maybe they're outdated or incomplete?), alias them to nothing.
 							'@types/lodash': [ null ],
-							'@types/wordpress__block-editor': [ null ],
 						},
 					},
 				},
@@ -276,6 +303,8 @@ export function makeBaseConfig( configurl, opts = {} ) {
 				},
 			},
 			rules: {
+				'@wordpress/use-recommended-components': [ 'error', { allowUseWithCaution: true } ],
+
 				// Set domain from opts, with a bogus default in case it's omitted.
 				'@wordpress/i18n-text-domain': [
 					'error',
@@ -391,41 +420,6 @@ export function makeBaseConfig( configurl, opts = {} ) {
 			},
 		},
 
-		// React Native files need adjustments to the import plugin configuration.
-		{
-			name: 'React native overrides',
-			files: [ '**/*.native.[jt]s' ],
-			settings: {
-				'import/resolver': {
-					typescript: {
-						extensions: [ '.native.ts', '.native.js', ...defaultExtensions ],
-						extensionAlias: {
-							'.scss': [ '.native.scss', '.scss' ],
-							...Object.fromEntries(
-								Object.entries( defaultExtensionAlias ).map( ( [ k, v ] ) => [
-									k,
-									[ ...v, ...v.map( vv => '.native' + vv ) ],
-								] )
-							),
-						},
-						conditionNames: [ ...envConditionNames, 'react-native', ...defaultConditionNames ],
-						mainFields: [ 'react-native', ...defaultMainFields ],
-					},
-				},
-			},
-			rules: {
-				'import/no-unresolved': [
-					'error',
-					{
-						ignore: [
-							// Since we don't build React Native, we don't include these deps.
-							'^(react-native|@react-navigation/native|@wordpress/react-native-bridge)$',
-						],
-					},
-				],
-			},
-		},
-
 		// Allow commonjs globals in .js and .cjs files.
 		// (unfortunately we can't easily determine if any particular nested directory has `"type":"module"` or not)
 		{
@@ -505,7 +499,7 @@ export function makeBaseConfig( configurl, opts = {} ) {
 			name: 'Package.json - base',
 			files: [ '**/package.json' ],
 			plugins: {
-				'package-json': jsonToCompatPlugin( eslintPluginPackageJson ),
+				'package-json': eslintPluginPackageJson,
 			},
 			rules: {
 				...eslintPluginPackageJson.configs.recommended.rules,
@@ -536,6 +530,8 @@ export function makeBaseConfig( configurl, opts = {} ) {
 			rules: {
 				'package-json/require-description': 'off',
 				'package-json/require-version': 'off',
+				// Sometimes we need four-point versions, which semver (and thus this rule) disallows.
+				'package-json/valid-version': 'off',
 				'package-json/require-license': 'off',
 			},
 		},
@@ -544,7 +540,9 @@ export function makeBaseConfig( configurl, opts = {} ) {
 		{
 			files: jestFiles,
 			extends: [ jestConfig ],
-		}
+		},
+
+		extraCfgs
 	);
 }
 

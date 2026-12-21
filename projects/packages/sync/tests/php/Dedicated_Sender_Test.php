@@ -14,7 +14,7 @@ use WorDBless\Options as WorDBless_Options;
  *
  * @package automattic/jetpack-sync
  */
-#[AllowMockObjectsWithoutExpectations /* getStubBuilder() (for partial stubs) doesn't exist until PHPUnit 12.5. */ ]
+#[AllowMockObjectsWithoutExpectations /* getStubBuilder() (for partial stubs) doesn't exist until PHPUnit 12.5. */]
 #[CoversClass( Dedicated_Sender::class )]
 class Dedicated_Sender_Test extends BaseTestCase {
 	/**
@@ -343,16 +343,18 @@ class Dedicated_Sender_Test extends BaseTestCase {
 	 * @see Jetpack_Sync_Sender_Test for full coverage - Direct DB query in test_try_lock_spawn_request doesn't play well with WordDBLess
 	 */
 	public function test_try_lock_spawn_request_without_existing_locks() {
+		$before = microtime( true );
 		$result = Dedicated_Sender::try_lock_spawn_request();
+		$after  = microtime( true );
 
 		$this->assertNotFalse( $result );
 
-		$lock_option_name  = Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_OPTION_NAME;
-		$lock_expires_name = $lock_option_name . '_expires';
+		$lock_expires_value = (float) \Jetpack_Options::get_raw_option( Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_OPTION_NAME . '_expires' );
+		$ttl                = Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_TIMEOUT;
 
-		$lock_expires_value = \Jetpack_Options::get_raw_option( $lock_expires_name );
-
-		$this->assertEqualsWithDelta( microtime( true ) + Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_TIMEOUT, $lock_expires_value, 0.02 );
+		// Allow for rounding when the option stores the float as a string.
+		$this->assertGreaterThanOrEqual( $before + $ttl - 0.001, $lock_expires_value );
+		$this->assertLessThanOrEqual( $after + $ttl + 0.001, $lock_expires_value );
 	}
 
 	/**
@@ -391,7 +393,7 @@ class Dedicated_Sender_Test extends BaseTestCase {
 	 *
 	 * @return array
 	 */
-	public function pre_http_request_success( $preempt, $args, $url ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+	public function pre_http_request_success( $preempt, $args, $url ) {
 		$this->dedicated_sync_request_spawned = strpos( $url, 'spawn-sync' ) > 0;
 
 		return array(
@@ -413,7 +415,7 @@ class Dedicated_Sender_Test extends BaseTestCase {
 	 *
 	 * @return array
 	 */
-	public function pre_http_request_failure( $preempt, $args, $url ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+	public function pre_http_request_failure( $preempt, $args, $url ) {
 		$this->dedicated_sync_request_spawned = strpos( $url, 'spawn-sync' ) > 0;
 
 		return array(

@@ -61,6 +61,7 @@ module.exports = {
 In a babel.config.js, you might do something like this.
 ```js
 module.exports = {
+	targets: require( '@automattic/jetpack-webpack-config/targets' ),
 	presets: [
 		[ '@automattic/jetpack-webpack-config/babel/preset', { /* options */ } ],
 	],
@@ -70,6 +71,10 @@ module.exports = {
 ## Available "pieces"
 
 `@automattic/jetpack-webpack-config` returns an object with two members, `webpackConfig` and `babelConfig`. You may also access these by requiring `@automattic/jetpack-webpack-config/webpack` and `@automattic/jetpack-webpack-config/babel` directly.
+
+The babel configuration may be accessed as a preset via `@automattic/jetpack-webpack-config/babel/preset`.
+
+Standard browserslist targets may be accessed via `@automattic/jetpack-webpack-config/targets`. In the absence of other configuration, this defaults to `@wordpress/browserslist-config` rather than browserslist's own defaults.
 
 ### Webpack
 
@@ -108,41 +113,79 @@ Note if you're setting `output.library.name`, you may want to also set `output.u
 `optimization` is an object suitable for spreading some defaults into Webpack's `optimization` setting. It sets the following:
 
 * `minimize` is set based on the mode.
-* `minimizer` is configured with `TerserPlugin` and `CssMinimizerPlugin` configured as described below.
+* `minimizer` is an array with an instance of `MinimizerPlugin`, configured as described below.
 * `emitOnErrors` is set true to facilitate debugging.
 * `concatenateModules` is set to false as that setting [may mangle WordPress's i18n function names](https://github.com/Automattic/jetpack/issues/21204).
-* `moduleIds` is set to false in production mode, as `PnpmDeterministicModuleIdsPlugin` is intended to be used instead. The Webpack default 'name' is set in development mode.
+* `chunkIds` is set to false in production mode, as `PnpmDeterministicChunkIdsPlugin` is intended to be used instead. The Webpack default 'named' is set in development mode.
+* `moduleIds` is set to false in production mode, as `PnpmDeterministicModuleIdsPlugin` is intended to be used instead. The Webpack default 'named' is set in development mode.
 * `mangleExports` is set to false in production mode, as `I18nSafeMangleExportsPlugin` is intended to be used instead.
 
-#### `TerserPlugin( options )`
+#### `MinimizerPlugin( options )`
 
-This provides an instance of [terser-webpack-plugin](https://www.npmjs.com/package/terser-webpack-plugin) configured to preserve WordPress i18n methods and translator comments. Options are passed to the plugin.
+This provides an instance of [minimizer-webpack-plugin](https://www.npmjs.com/package/minimizer-webpack-plugin) configured to preserve WordPress i18n methods and translator comments. Options are passed to the plugin.
 
-The non-default options include:
+The default options set the following:
 
-- `terserOptions.ecma`, `terserOptions.safari10`, and `terserOptions.ie8` are set based on the browserslist config if available, otherwise based on [@wordpress/browserslist-config](https://www.npmjs.com/package/@wordpress/browserslist-config).
-- `terserOptions.mangle.reserved` is set to preserve the `wp-i18n` methods.
-- `terserOptions.format.comments` is set to preserve "translators" comments.
-- `extractComments` is set to extract the comments normally preserved by terser to a LICENSE.txt file.
+- `test` is set to `/\.([cm]?js|css)(\?.*)?$/i`, to minify both JS and CSS.
+- `extractComments` is set to a regex for extracting the comments normally preserved by terser to a LICENSE.txt file.
+- `minify` is set to an array of two objects:
+  - Index `0` configures JS minification using terser:
+    - `implementation` is set to `MinimizerPlugin.MinimizerPlugin.terserMinify`.
+    - `options.ecma`, `options.safari10`, and `options.ie8` are set based on the browserslist config if available, otherwise based on [@wordpress/browserslist-config](https://www.npmjs.com/package/@wordpress/browserslist-config).
+    - `options.mangle.reserved` is set to preserve the `wp-i18n` methods.
+    - `options.format.comments` is set to a regex to preserve "translators" comments.
+  - Index `1` configures CSS minification using cssnano:
+    - `implementation` is set to `MinimizerPlugin.MinimizerPlugin.cssnanoMinify`.
 
-The options used may be accessed as `TerserPlugin.defaultOptions`. The filter functions used for comments may be accessed as `TerserPlugin.isTranslatorsComment()` and `TerserPlugin.isSomeComments()`. If you want to actually use these to override the default configuration, you may want to look at the hack used in the default configuration to get it to work with terser-webpack-plugin's parallel processing (or disable `parallel`).
+The default options are provided at `MinimizerPlugin.defaultOptions`. The terser and cssnano configurations are additionally provided at `MinimizerPlugin.terserDefaultOptions` and `MinimizerPlugin.cssnanoDefaultOptions`.
 
-#### `CssMinimizerPlugin( options )`
+Note that a full `minify` array must be provided if overriding the default. To change just one terser option, for example, you'd need to do like this to keep the remaining options and cssnano config intact:
+```js
+jetpackWebpackConfig.MinimizerPlugin( {
+	minify: [
+		{
+			...jetpackWebpackConfig.MinimizerPlugin.terserDefaultOptions,
+			options: {
+				...jetpackWebpackConfig.MinimizerPlugin.terserDefaultOptions.options,
+				enclose: true,
+			},
+		},
+		jetpackWebpackConfig.MinimizerPlugin.cssnanoDefaultOptions,
+	],
+} ),
+```
 
-This provides an instance of [css-minimizer-webpack-plugin](https://www.npmjs.com/package/css-minimizer-webpack-plugin). Options are passed to the plugin.
+The raw [minimizer-webpack-plugin](https://www.npmjs.com/package/minimizer-webpack-plugin) package export is provided as `MinimizerPlugin.MinimizerPlugin`, should you need it.
 
 #### `resolve`
 
 This is an object suitable for spreading some defaults into Webpack's `resolve` setting.
 
 * For `extensions`, we add `.jsx`, `.ts`, and `.tsx` to Webpack's defaults.
-* If `npm_config_jetpack_webpack_config_resolve_conditions` is set in the environment (e.g. by setting `jetpack-webpack-config-resolve-conditions` in `.npmrc`), [`conditionNames`](https://webpack.js.org/configuration/resolve/#resolveconditionnames) will be set to add the values (comma-separated) to Webpack's defaults.
+* [`conditionNames`](https://webpack.js.org/configuration/resolve/#resolveconditionnames) will be set to add "jetpack:src" before Webpack's defaults.
 
 #### `watchOptions`
 
 `watchOptions` is an object suitable for spreading some defaults into Webpack's `watchOptions` setting. It sets the following:
 
 * `ignored`: `[ '**/node_modules', '**/dist', '**/vendor' ]`.
+
+#### `cache( configFile )`
+
+`cache` is a function returning an object suitable for use as Webpack's [`cache`](https://webpack.js.org/configuration/cache/) setting, enabling Webpack's filesystem cache scoped per consumer project.
+
+```js
+cache: jetpackWebpackConfig.cache( __filename ), // or `import.meta.filename` in ESM
+```
+
+It returns:
+
+* `type`: `'filesystem'`.
+* `cacheDirectory`: `path.resolve( process.cwd(), '.cache/webpack', <configFile basename> )` — namespaced by the config file so a project's multiple configs (some built concurrently) don't share, and clobber, a single cache pack.
+* `store`: `'pack'`.
+* `buildDependencies.config`: `[ configFile ]` — so the cache invalidates when your config file changes.
+
+The cache also invalidates on Webpack version change. It is disabled (returns `undefined`) when `process.env.CI` is set, since CI runs don't preserve the cache between builds. To force-invalidate manually, delete the project's `.cache/webpack/` directory.
 
 #### `DevServer( options )`
 
@@ -183,9 +226,7 @@ plugins: {
 }
 ```
 
-Note that I18nCheckPlugin, PnpmDeterministicModuleIdsPlugin, and I18nSafeMangleExportsPlugin are only included by default in production mode. They can be turned on in development mode by passing an options object.
-
-Note that ForkTSCheckerPlugin must be explicitly enabled by passing an options object.
+Note that I18nCheckPlugin, PnpmDeterministicChunkIdsPlugin,, PnpmDeterministicModuleIdsPlugin, and I18nSafeMangleExportsPlugin are only included by default in production mode. They can be turned on in development mode by passing an options object.
 
 ##### `DefinePlugin( defines )`
 
@@ -203,26 +244,16 @@ This provides an instance of [@wordpress/dependency-extraction-webpack-plugin](h
 By default, the following additional dependencies are extracted:
 - `@automattic/jetpack-script-data`: Handle `jetpack-script-data` provided by PHP package [automattic/jetpack-assets](https://packagist.org/packages/automattic/jetpack-assets).
 - `@automattic/jetpack-connection`: Handle `jetpack-connection` provided by PHP package [automattic/jetpack-connection](https://packagist.org/packages/automattic/jetpack-connection).
+- `@automattic/jetpack-shared-stores`: Handle `jetpack-shared-stores` provided by PHP package [automattic/jetpack-assets](https://packagist.org/packages/automattic/jetpack-assets). The shared data stores resolve to one externalized bundle so they register only once.
 
-One additional option is recognized:
+Two additional options are recognized:
 
 - `requestMap`: An easier way to specify additional dependencies to extract, rather than redefining `requestToHandle` and `requestToExternal`. Key is the dependency, value is an object with `handle` and `external` keys corresponding to the return values of `requestToHandle` and `requestToExternal`.
+- `bundleWpUiDeps`: Bundle `@wordpress/theme` and `@wordpress/private-apis` instead of externalizing them to the `wp-theme` and `wp-private-apis` script handles. Defaults to `false`. It is meant for entries that bundle `@wordpress/ui`, which is built against a newer `@wordpress/theme` than the one WordPress core registers. A bundled `@wordpress/private-apis` can only unlock private APIs that were locked inside the same bundle. So do not use this option on an entry that unlocks private APIs from an external `wp-*` script, for example bundled `@wordpress/dataviews` with an external `wp-components`. Your own `requestMap` still wins over it.
 
 ##### `DuplicatePackageCheckerPlugin( options )`
 
 This provides an instance of [@cerner/duplicate-package-checker-webpack-plugin](https://www.npmjs.com/package/@cerner/duplicate-package-checker-webpack-plugin). The `options` are passed to the plugin.
-
-##### `ForkTSCheckerPlugin( options )`
-
-This provides an instance of [fork-ts-checker-webpack-plugin](https://www.npmjs.com/package/fork-ts-checker-webpack-plugin) configured for use alongside `@babel/preset-typescript`. The `options` are passed to the plugin.
-
-The default configuration sets the following:
-
-- `typescript.mode` to "write-dts".
-- `typescript.diagnosticOptions.semantic` to true.
-- `typescript.diagnosticOptions.syntactic` to true.
-
-Note that the optional peer dependency on `typescript` must be satisfied for this plugin to work.
 
 ##### `I18nCheckPlugin( options )`
 
@@ -255,6 +286,10 @@ Options are:
 
 This provides an instance of Webpack's `IgnorePlugin` configured to ignore moment.js locale modules.
 
+##### `PnpmDeterministicChunkIdsPlugin( options )`
+
+This provides an slightly modified instance of Webpack's built-in DeterministicChunkIdsPlugin that does a better job of handling the paths produced by pnpm. The `options` are passed to the plugin.
+
 ##### `PnpmDeterministicModuleIdsPlugin( options )`
 
 This provides an slightly modified instance of Webpack's built-in DeterministicModuleIdsPlugin that does a better job of handling the paths produced by pnpm. The `options` are passed to the plugin.
@@ -281,7 +316,7 @@ Options are:
 - `include`: Filter modules to only include those matching this [condition](https://webpack.js.org/configuration/module/#condition).
 - `exclude`: Filter modules to exclude those matching this [condition](https://webpack.js.org/configuration/module/#condition).
 - `includeNodeModules`: An array of module name prefixes to transpile. Usually each name should end with a `/`, as just "foo" would match "foobar" too.
-- `threadOpts`: Options to pass to [thread-loader](https://webpack.js.org/loaders/thread-loader/).
+- `threadOpts`: Options to pass to [thread-loader](https://github.com/webpack/thread-loader).
 - `babelOpts`: Options to pass to [babel-loader](https://www.npmjs.com/package/babel-loader). Note that the following defaults are applied:
   - `babelrc`: `false`.
   - `cacheDirectory`: `path.resolve( '.cache/babel` )`.
@@ -345,17 +380,16 @@ The options passed to the preset allow you to exclude (by passing false) or amen
 
 The options and corresponding components are:
 
-- `targets`: Set targets for various plugins. Default is your browserslist config if available, otherwise [@wordpress/browserslist-config](https://www.npmjs.com/package/@wordpress/browserslist-config).
 - `autoWpPolyfill`: Set false to disable use of [babel-plugin-polyfill-corejs3](https://www.npmjs.com/package/babel-plugin-polyfill-corejs3) to produce magic `/* wp:polyfill */` comments that [@wordpress/dependency-extraction-webpack-plugin](https://www.npmjs.com/package/@wordpress/dependency-extraction-webpack-plugin) will use to add a dep on `wp-polyfill`.
 
+  We only add `wp-polyfill` for features that are polyfilled in at least one supported WordPress release, since there's no point including the script if it doesn't actually polyfill the feature we need.
+
   Options include:
-  - `exclude`: Core-js polyfills to ignore. Defaults to exclude 'es.array.push' and 'web.immediate'.
-  - `targets`: Override top-level `targets`.
+  - `exclude`: Core-js polyfills that `wp-polyfill` contains but that shouldn't add the dependency, e.g. `[ 'web.dom-exception.stack' ]`.
 - `presetEnv`: Corresponds to [@babel/preset-env](https://www.npmjs.com/package/@babel/preset-env).
 
   Note the following options that are different from `@babel/preset-env`'s defaults:
   - `exclude`: Set to `[ 'transform-typeof-symbol' ]`, as that [apparently makes all code slower](https://github.com/facebook/create-react-app/pull/5278).
-  - `targets`: Set based on top-level `targets`.
 - `presetReact`: Corresponds to [@babel/preset-react](https://www.npmjs.com/package/@babel/preset-react). Defaults to `{ runtime: 'automatic' }` if undefined.
 - `presetTypescript`: Corresponds to [@babel/preset-typescript](https://www.npmjs.com/package/@babel/preset-typescript).
 - `pluginReplaceTextdomain`: Corresponds to [@automattic/babel-plugin-replace-textdomain](https://www.npmjs.com/package/@automattic/babel-plugin-replace-textdomain).

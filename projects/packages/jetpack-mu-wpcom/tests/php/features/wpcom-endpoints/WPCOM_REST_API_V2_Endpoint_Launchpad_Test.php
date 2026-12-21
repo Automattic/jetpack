@@ -73,6 +73,61 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad_Test extends \WorDBless\BaseTestCase 
 	}
 
 	/**
+	 * A retired flow slug has no checklist, but clients still pass it explicitly
+	 * from stale site options. It must degrade to a complete, well-typed empty
+	 * response rather than a 400, so a strict client schema still decodes it.
+	 */
+	public function test_get_data_accepts_retired_checklist_slug() {
+		wp_set_current_user( $this->admin_id );
+
+		$request = new WP_REST_Request( Requests::GET, '/wpcom/v2/launchpad' );
+		$request->set_param( 'checklist_slug', 'start-writing' );
+		$result = rest_do_request( $request );
+		$data   = $result->get_data();
+
+		$this->assertEquals( 200, $result->get_status() );
+		$this->assertSame( array(), $data['checklist'] );
+		// is_enabled is a required boolean in the client type, never null.
+		$this->assertFalse( $data['is_enabled'] );
+		$this->assertFalse( $data['is_dismissed'] );
+		$this->assertFalse( $data['is_dismissible'] );
+	}
+
+	/**
+	 * Retired slugs are read-only compatibility. Dismissing one is a mutation and
+	 * must be rejected, so no dismissal is persisted for a checklist that is gone.
+	 */
+	public function test_dismissing_a_retired_checklist_slug_is_rejected() {
+		wp_set_current_user( $this->admin_id );
+
+		$result = $this->call_launchpad_api(
+			Requests::POST,
+			array(
+				'is_checklist_dismissed' => array(
+					'slug'         => 'start-writing',
+					'is_dismissed' => true,
+				),
+			)
+		);
+
+		$this->assertEquals( 400, $result->get_status() );
+	}
+
+	/**
+	 * Test that dismissing a checklist without a slug is rejected.
+	 */
+	public function test_dismissing_without_a_slug_is_rejected() {
+		wp_set_current_user( $this->admin_id );
+
+		$result = $this->call_launchpad_api(
+			Requests::POST,
+			array( 'is_checklist_dismissed' => array( 'is_dismissed' => true ) )
+		);
+
+		$this->assertEquals( 400, $result->get_status() );
+	}
+
+	/**
 	 * Test can_access.
 	 */
 	public function test_can_access() {
@@ -264,6 +319,98 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad_Test extends \WorDBless\BaseTestCase 
 	}
 
 	/**
+	 * Provide test cases for {@see test_update_rejects_undeclared_keys()}.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_undeclared_keys_test_cases() {
+		return array(
+			'Core option'                 => array( 'admin_email', 'attacker@example.com' ),
+			'Array option'                => array( 'active_plugins', array( 'evil/evil.php' ) ),
+			'Launchpad option, not a key' => array( 'launchpad_checklist_tasks_statuses', array( 'site_launched' => true ) ),
+			'Read-only response key'      => array( 'site_intent', 'build' ),
+		);
+	}
+
+	/**
+	 * A key the route doesn't declare must not be written as a site option.
+	 *
+	 * @dataProvider provide_undeclared_keys_test_cases()
+	 * @param string $key   The undeclared key to send.
+	 * @param mixed  $value The value to send for it.
+	 */
+	#[DataProvider( 'provide_undeclared_keys_test_cases' )]
+	public function test_update_rejects_undeclared_keys( $key, $value ) {
+		wp_set_current_user( $this->admin_id );
+
+		$initial_value = get_option( $key );
+
+		$result = $this->call_launchpad_api( Requests::POST, array( $key => $value ) );
+
+		$this->assertSame( 400, $result->get_status() );
+		$this->assertSame( 'rest_invalid_param', $result->get_data()['code'] );
+		$this->assertSame( $initial_value, get_option( $key ) );
+	}
+
+	/**
+	 * An undeclared key rejects the whole request, so the declared keys sent
+	 * alongside it are not applied either.
+	 */
+	public function test_update_with_undeclared_key_changes_nothing() {
+		wp_set_current_user( $this->admin_id );
+
+		$result = $this->call_launchpad_api(
+			Requests::POST,
+			array(
+				'launchpad_screen'   => 'off',
+				'checklist_statuses' => array( 'site_launched' => true ),
+				'admin_email'        => 'attacker@example.com',
+			)
+		);
+
+		$this->assertSame( 400, $result->get_status() );
+		$this->assertFalse( get_option( 'launchpad_screen' ) );
+		$this->assertFalse( get_option( 'launchpad_checklist_tasks_statuses' ) );
+		$this->assertNotSame( 'attacker@example.com', get_option( 'admin_email' ) );
+	}
+
+	/**
+	 * Provide test cases for {@see test_update_with_scalar_body_updates_nothing()}.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_scalar_body_test_cases() {
+		return array(
+			'String'  => array( 'abc' ),
+			'Integer' => array( 5 ),
+			'True'    => array( true ),
+			'False'   => array( false ),
+		);
+	}
+
+	/**
+	 * A JSON body that is not an object has no keys to update.
+	 *
+	 * @dataProvider provide_scalar_body_test_cases()
+	 * @param mixed $body The scalar to send as the JSON body.
+	 */
+	#[DataProvider( 'provide_scalar_body_test_cases' )]
+	public function test_update_with_scalar_body_updates_nothing( $body ) {
+		wp_set_current_user( $this->admin_id );
+
+		// WP_REST_Request::sanitize_params() raises a foreach warning on a scalar JSON body before the handler runs.
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler
+		set_error_handler( '__return_true', E_WARNING );
+		try {
+			$result = $this->call_launchpad_api( Requests::POST, $body );
+			$this->assertSame( 200, $result->get_status() );
+			$this->assertSame( array( 'updated' => array() ), $result->get_data() );
+		} finally {
+			restore_error_handler();
+		}
+	}
+
+	/**
 	 * Provide test cases for {@see test_set_hide_fse_next_steps_modal()}.
 	 *
 	 * @return array[]
@@ -410,7 +557,7 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad_Test extends \WorDBless\BaseTestCase 
 		update_option( 'site_goals', $site_goals );
 
 		$data = array(
-			'checklist_slug'             => 'start-writing', // This should get ignored, due to the use_goals flag.
+			'checklist_slug'             => 'design-first', // This should get ignored, due to the use_goals flag.
 			'launchpad_context'          => 'customer-home',
 			'use_goals'                  => true,
 			'enable_checklist_for_goals' => $enable_checklist_for_goals,

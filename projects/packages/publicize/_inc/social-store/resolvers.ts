@@ -1,11 +1,30 @@
+import { getScriptData, isSimpleSite } from '@automattic/jetpack-script-data';
 import apiFetch from '@wordpress/api-fetch';
 import { store as editorStore } from '@wordpress/editor';
-import { hashRenderItems, type RenderItem, type RenderResult } from '../utils/render-messages';
+import {
+	type RenderItem,
+	type RenderPostIntent,
+	type RenderResult,
+} from '../utils/render-messages';
 import { normalizeShareStatus } from '../utils/share-status';
-import { setConnections } from './actions/connection-data';
-import { receiveRenderedMessages } from './actions/rendered-messages';
+import { fetchConnections, setConnections } from './actions/connection-data';
+import {
+	finishRenderingMessages,
+	receiveRenderedMessages,
+	startRenderingMessages,
+} from './actions/rendered-messages';
 import { fetchPostShareStatus, receivePostShareStaus } from './actions/share-status';
-import { PostShareStatus, RenderedMessageBatch } from './types';
+import {
+	fetchTrafficReferrers,
+	receiveTrafficReferrers,
+	receiveTrafficReferrersError,
+} from './actions/traffic-stats';
+import {
+	PostShareStatus,
+	RenderedMessageBatch,
+	TrafficInterval,
+	TrafficReferrerDay,
+} from './types';
 
 /**
  * Resolves the connections from the post.
@@ -13,34 +32,37 @@ import { PostShareStatus, RenderedMessageBatch } from './types';
  * @return {Function} Resolver
  */
 export function getConnections() {
-	return function ( { dispatch, registry } ) {
+	return async function ( { dispatch, registry } ) {
 		const editor = registry.select( editorStore );
-		if ( ! editor.getCurrentPostId() ) {
-			return;
-		}
-		// Get the initial connections from the post meta
-		const connections = editor.getEditedPostAttribute( 'jetpack_publicize_connections' );
 
-		/**
-		 * If by any chance the REST meta validation fails,
-		 * the value can be in the following format:
-		 *
-		 * {
-		 * "errors": { "rest_invalid_type": [] },
-		 * "error_data": { "rest_invalid_type": { "param": "" } }
-		 * }
-		 *
-		 * It's because of https://github.com/Automattic/jetpack/blob/42a62f9821d4d5c89866e09813eafaad7648d243/projects/packages/publicize/src/class-connections-post-field.php#L224-L228
-		 *
-		 * So, we need to check if the value is actually an array or not.
-		 */
-		if ( ! Array.isArray( connections ) ) {
-			// eslint-disable-next-line no-console
-			console.error( 'Invalid connections data received from the post meta.', connections );
-			return;
+		// In the editor, seed the list from the post meta for a fast initial
+		// paint before the server fetch below merges in fresh test results.
+		if ( editor.getCurrentPostId() ) {
+			const connections = editor.getEditedPostAttribute( 'jetpack_publicize_connections' );
+
+			/**
+			 * If by any chance the REST meta validation fails,
+			 * the value can be in the following format:
+			 *
+			 * {
+			 * "errors": { "rest_invalid_type": [] },
+			 * "error_data": { "rest_invalid_type": { "param": "" } }
+			 * }
+			 *
+			 * It's because of https://github.com/Automattic/jetpack/blob/42a62f9821d4d5c89866e09813eafaad7648d243/projects/packages/publicize/src/class-connections-post-field.php#L224-L228
+			 *
+			 * So, we need to check if the value is actually an array or not.
+			 */
+			if ( Array.isArray( connections ) ) {
+				dispatch( setConnections( connections ) );
+			} else {
+				// eslint-disable-next-line no-console
+				console.error( 'Invalid connections data received from the post meta.', connections );
+			}
 		}
 
-		dispatch( setConnections( connections || [] ) );
+		// Fetch fresh connections (with test results) from the server.
+		await dispatch( fetchConnections( { test_connections: 1 } ) );
 	};
 }
 
@@ -79,24 +101,29 @@ export function getPostShareStatus( _postId ) {
  * Failures are swallowed so the consumer keeps showing whatever it had — same
  * "don't flash on error" behavior the per-network hook used to provide.
  *
- * @param  postId - Post being previewed.
- * @param  items  - The render items.
+ * @param  postId     - Post being previewed.
+ * @param  items      - The render items.
+ * @param  postIntent - Edited post fields being rendered.
  *
  * @return {Function} Resolver
  */
-export function getRenderedMessages( postId: number, items: RenderItem[] ) {
+export function getRenderedMessages(
+	postId: number,
+	items: RenderItem[],
+	postIntent: RenderPostIntent = {}
+) {
 	return async ( { dispatch } ) => {
 		if ( ! postId || items.length === 0 ) {
 			return;
 		}
 
-		const cacheKey = `${ postId }|${ hashRenderItems( items ) }`;
+		dispatch( startRenderingMessages( postId, items, postIntent ) );
 
 		try {
 			const records = await apiFetch< RenderResult[] >( {
 				path: '/wpcom/v2/publicize/render-messages',
 				method: 'POST',
-				data: { post_id: postId, items },
+				data: { post_id: postId, items, post_intent: postIntent },
 			} );
 
 			const batch: RenderedMessageBatch = {};
@@ -105,16 +132,67 @@ export function getRenderedMessages( postId: number, items: RenderItem[] ) {
 				if ( typeof record.rendered_message === 'string' ) {
 					slot.rendered_message = record.rendered_message;
 				}
+				if ( Array.isArray( record.hyperlinks ) ) {
+					slot.hyperlinks = record.hyperlinks;
+				}
 				if ( record.error ) {
 					slot.error = record.error;
 				}
-				batch[ record.id ] = slot;
+				batch[ record.connection_id ] = slot;
 			}
 
-			dispatch( receiveRenderedMessages( cacheKey, batch ) );
+			dispatch( receiveRenderedMessages( postId, items, batch, postIntent ) );
 		} catch {
-			// Keep the previous batch on error — preserves the "no flash on failure"
-			// behavior callers expect.
+			// Keep the previous batch on error — clear loading without overwriting
+			// items so the consumer keeps showing whatever it had.
+			dispatch( finishRenderingMessages( postId, items, postIntent ) );
+		}
+	};
+}
+
+type ReferrersResponse = {
+	days?: Record< string, TrafficReferrerDay >;
+};
+
+// Cap on referrers returned per day. The endpoint ranks referrers by
+// volume, so a small cap can push social hosts below the cut on sites
+// dominated by search/direct traffic. Keep it generous so social rows
+// survive the truncation.
+const MAX_REFERRERS = 100;
+
+/**
+ * Resolver for `getTrafficReferrers`. Reads the existing WPCOM stats
+ * `referrers` data and stores the per-day rows under the requested
+ * interval.
+ *
+ * The Jetpack-site route is registered with the real blog ID baked into
+ * its path (see `Automattic\Jetpack\Stats_Admin\REST_Controller`), so we
+ * must send the actual ID — a `0` placeholder matches no route and 404s.
+ * Simple sites read the same payload through the public `/rest/v1.1`
+ * namespace instead. Mirrors the path-building in the membership-products
+ * store resolver.
+ *
+ * @param interval - Number of days the chart should cover.
+ * @return Resolver thunk.
+ */
+export function getTrafficReferrers( interval: TrafficInterval = 30 ) {
+	return async ( { dispatch } ) => {
+		dispatch( fetchTrafficReferrers( interval ) );
+
+		const blogId = getScriptData()?.site?.wpcom?.blog_id;
+		if ( ! blogId ) {
+			dispatch( receiveTrafficReferrersError( interval ) );
+			return;
+		}
+
+		const base = isSimpleSite() ? '/rest/v1.1/sites' : '/jetpack/v4/stats-app/sites';
+		try {
+			const result = await apiFetch< ReferrersResponse >( {
+				path: `${ base }/${ blogId }/stats/referrers?period=day&num=${ interval }&max=${ MAX_REFERRERS }`,
+			} );
+			dispatch( receiveTrafficReferrers( interval, result?.days ?? {} ) );
+		} catch {
+			dispatch( receiveTrafficReferrersError( interval ) );
 		}
 	};
 }
@@ -123,4 +201,5 @@ export default {
 	getConnections,
 	getPostShareStatus,
 	getRenderedMessages,
+	getTrafficReferrers,
 };

@@ -5,6 +5,7 @@ import {
 	FILE_TYPE_ERROR,
 	VIDEO_LENGTH_TOO_LONG_ERROR,
 	VIDEO_LENGTH_TOO_SHORT_ERROR,
+	getErrorLabel,
 } from '../constants';
 import useMediaRestrictions from '../index';
 
@@ -70,6 +71,27 @@ describe( 'useMediaRestrictions hook', () => {
 		// Mocking attached media to allow validation
 		useAttachedMedia.mockReturnValue( { attachedMedia: [ 1 ] } );
 	} );
+
+	test.each( [
+		[ 'image/jpeg', undefined, 'Unknown file size', true ],
+		[ 'image/jpeg', 60_000_000, 'File too big', false ],
+		[ 'image/gif', undefined, 'Unknown file size', false ],
+		[ 'video/mp4', undefined, 'Unknown file size', false ],
+		[ 'video/mp4', 100_000_000, 'File too big', false ],
+	] )(
+		'reports the file size warning for %s with size %s',
+		( mime, fileSize, label, convertible ) => {
+			const media = {
+				metaData: { mime, fileSize, length: 10 },
+				mediaData: { width: 1280, height: 720 },
+			};
+			const connections = [ { service_name: 'mastodon', connection_id: 'mastodon' } ];
+			const { result } = renderHook( () => useMediaRestrictions( connections, media ) );
+
+			expect( getErrorLabel( result.current.validationErrors.mastodon ) ).toBe( label );
+			expect( result.current.isConvertible ).toBe( convertible );
+		}
+	);
 
 	test( 'Should not run validation if a connection does not require media or if attachedMedia is empty', () => {
 		// Mocking useAttachedMedia to return an empty array to simulate no attached media

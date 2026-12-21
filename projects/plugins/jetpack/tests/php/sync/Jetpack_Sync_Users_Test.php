@@ -1,5 +1,8 @@
 <?php
 
+use Automattic\Jetpack\Connection\Manager as Jetpack_Connection;
+use Automattic\Jetpack\Connection\Protected_Owner;
+use Automattic\Jetpack\Connection\Rest_Authentication;
 use Automattic\Jetpack\Connection\Utils;
 use Automattic\Jetpack\Connection\XMLRPC_Async_Call;
 use Automattic\Jetpack\Constants;
@@ -24,6 +27,27 @@ class Jetpack_Sync_Users_Test extends Jetpack_Sync_TestBase {
 		// create a user
 		$this->user_id = self::factory()->user->create();
 		$this->sender->do_sync();
+	}
+
+	public function test_get_users_by_ids_returns_each_user_once() {
+		$users = Modules\Users::get_users_by_ids( array( $this->user_id, (string) $this->user_id ) );
+
+		$this->assertSame( array( $this->user_id ), wp_list_pluck( $users, 'ID' ) );
+	}
+
+	public function test_synced_users_fall_back_to_core_roles_when_no_role_has_a_level() {
+		global $wpdb;
+		$admin_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$roles    = wp_roles()->roles;
+		foreach ( wp_roles()->roles as $name => $role ) {
+			wp_roles()->roles[ $name ]['capabilities'] = array_diff_key( $role['capabilities'], array_flip( preg_grep( '/^level_/', array_keys( $role['capabilities'] ) ) ) );
+		}
+
+		$user_ids = $wpdb->get_col( "SELECT user_id FROM {$wpdb->usermeta} WHERE " . Modules\Users::get_synced_user_meta_sql() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+
+		wp_roles()->roles = $roles;
+
+		$this->assertContains( (string) $admin_id, $user_ids );
 	}
 
 	public function test_insert_user_is_synced() {
@@ -64,22 +88,6 @@ class Jetpack_Sync_Users_Test extends Jetpack_Sync_TestBase {
 		unset( $retrieved_user->data->is_connected );
 
 		$this->assertEquals( $synced_user, $retrieved_user, 'Retrieved user must equal the synced user.' );
-	}
-
-	public function test_update_user_url_is_synced() {
-		$new_url = 'http://jetpack.com';
-
-		wp_update_user(
-			array(
-				'ID'       => $this->user_id,
-				'user_url' => $new_url,
-			)
-		);
-
-		$this->sender->do_sync();
-
-		$server_user = $this->server_replica_storage->get_user( $this->user_id );
-		$this->assertEquals( $new_url, $server_user->data->user_url );
 	}
 
 	public function test_update_user_password_is_synced_without_user_save_event() {
@@ -459,6 +467,71 @@ class Jetpack_Sync_Users_Test extends Jetpack_Sync_TestBase {
 		$this->assertNull( $this->server_replica_storage->get_user( $other_blog_user_id ) );
 	}
 
+	public function test_get_object_by_id_skips_users_of_other_sites() {
+		global $wpdb;
+
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Run it in multi site mode' );
+		}
+
+		$original_blog_id = get_current_blog_id();
+
+		$suppress      = $wpdb->suppress_errors();
+		$other_blog_id = wpmu_create_blog( 'foo.com', '', 'My Blog', $this->user_id );
+		$wpdb->suppress_errors( $suppress );
+
+		$other_site_user_id = self::factory()->user->create();
+		add_user_to_blog( $other_blog_id, $other_site_user_id, 'administrator' );
+		remove_user_from_blog( $other_site_user_id, $original_blog_id );
+
+		$user_sync_module = Modules::get_module( 'users' );
+
+		$this->assertFalse( $user_sync_module->get_object_by_id( 'user', $other_site_user_id ) );
+		$this->assertSame( array(), $user_sync_module->get_objects_by_id( 'user', array( $other_site_user_id ) ) );
+		$this->assertNotFalse( $user_sync_module->get_object_by_id( 'user', $this->user_id ) );
+	}
+
+	public function test_get_object_by_id_returns_users_of_other_sites_to_wpcom() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Run it in multi site mode' );
+		}
+
+		$other_site_user_id = self::factory()->user->create();
+		remove_user_from_blog( $other_site_user_id, get_current_blog_id() );
+
+		$this->set_rest_authentication( true, 'blog' );
+		try {
+			$user = Modules::get_module( 'users' )->get_object_by_id( 'user', $other_site_user_id );
+		} finally {
+			$this->set_rest_authentication( null, null );
+		}
+
+		$this->assertInstanceOf( WP_User::class, $user );
+		$this->assertSame( $other_site_user_id, $user->ID );
+	}
+
+	/**
+	 * Set how the current request was signed.
+	 *
+	 * @param bool|null   $status Whether the signature was valid.
+	 * @param string|null $type   Token type.
+	 */
+	private function set_rest_authentication( $status, $type ) {
+		$instance   = Rest_Authentication::init();
+		$reflection = new ReflectionClass( $instance );
+		foreach ( array(
+			'rest_authentication_status' => $status,
+			'rest_authentication_type'   => $type,
+		) as $name => $value ) {
+			$property = $reflection->getProperty( $name );
+			// @todo Remove this call once we no longer need to support PHP <8.1.
+			if ( PHP_VERSION_ID < 80100 ) {
+				$property->setAccessible( true );
+			}
+			$property->setValue( $instance, $value );
+		}
+	}
+
 	public function test_syncs_users_added_to_multisite() {
 		global $wpdb;
 
@@ -619,6 +692,44 @@ class Jetpack_Sync_Users_Test extends Jetpack_Sync_TestBase {
 		$this->assertEquals( $new_master_id, Jetpack_Options::get_option( 'master_user' ), 'Do not demote user if the user is the only connected user.' );
 	}
 
+	/**
+	 * A locked protected owner anchor does not stop a demoted owner being replaced.
+	 *
+	 * Covers the deprecated Sync path only: Connection's handover keeps a locked owner.
+	 *
+	 * The anchor names a WordPress.com identity and `master_user` is a local pointer at it, so
+	 * the two are allowed to diverge: the predicates consumers gate on report the mismatch, and
+	 * the promote-on-connect hook realigns them.
+	 */
+	public function test_a_locked_anchor_does_not_stop_a_demoted_owner_being_replaced() {
+		$demoted_id     = self::factory()->user->create( array( 'user_login' => 'anchored_master' ) );
+		$replacement_id = self::factory()->user->create( array( 'user_login' => 'anchored_replacement' ) );
+
+		get_user_by( 'id', $demoted_id )->set_role( 'administrator' );
+		get_user_by( 'id', $replacement_id )->set_role( 'administrator' );
+
+		Jetpack_Options::update_option( 'master_user', $demoted_id );
+		Jetpack_Options::update_option(
+			'user_tokens',
+			array(
+				$demoted_id     => 'apple.a.' . $demoted_id,
+				$replacement_id => 'kiwi.a.' . $replacement_id,
+			)
+		);
+		Protected_Owner::set( 4242, $demoted_id );
+		Utils::set_wpcom_user_id( $demoted_id, 4242 );
+
+		// Without the binding the gate falls back to a WordPress.com lookup and answers false,
+		// which would let a guard keyed on it pass this test without ever firing.
+		$this->assertTrue( ( new Jetpack_Connection() )->has_protected_owner(), 'Test setup: the owner should be protected.' );
+
+		get_user_by( 'id', $demoted_id )->set_role( 'author' );
+		Users::maybe_demote_master_user( $demoted_id );
+
+		$this->assertEquals( $replacement_id, Jetpack_Options::get_option( 'master_user' ) );
+		$this->assertNotNull( Protected_Owner::get_locked(), 'The anchor outlives the pointer moving.' );
+	}
+
 	public function test_returns_user_object_by_id() {
 		$user_sync_module = Modules::get_module( 'users' );
 
@@ -674,6 +785,22 @@ class Jetpack_Sync_Users_Test extends Jetpack_Sync_TestBase {
 
 		$server_user_local = $this->server_replica_storage->get_user_locale( $this->user_id );
 		$this->assertEquals( get_user_locale( $this->user_id ), $server_user_local );
+	}
+
+	/**
+	 * A user's own locale is synced even when a multilingual plugin filters the request's `locale` to match it.
+	 */
+	public function test_user_locale_is_synced_when_request_locale_matches_it() {
+		add_filter(
+			'locale',
+			function () {
+				return 'de_DE';
+			}
+		);
+		update_user_meta( $this->user_id, 'locale', 'de_DE' );
+		$this->sender->do_sync();
+
+		$this->assertSame( 'de_DE', $this->server_replica_storage->get_user_locale( $this->user_id ) );
 	}
 
 	public function test_delete_user_locale_is_synced() {

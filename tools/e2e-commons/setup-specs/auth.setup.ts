@@ -29,19 +29,26 @@ setup(
 				.not.toContain( 'wp-login.php' );
 			expect
 				.soft( await r.text(), 'User is redirected to profile page' )
-				.toContain( `Howdy, ${ localCredentials.username }` );
+				.toMatch(
+					new RegExp( `Howdy, <span[^>]*>${ RegExp.escape( localCredentials.username ) }</span>` )
+				);
 		} );
 
 		await setup.step( 'verify wordpress.com user authentication', async () => {
 			// use the browser to ensure JS routing is executed
 			const page = await authenticatedContext.newPage();
-			await page.goto( 'https://wordpress.com/me' );
+			await page.goto( 'https://wordpress.com/me', { waitUntil: 'load' } );
+
+			await expect
+				.soft( page, 'User remains on an authenticated WordPress.com page' )
+				.toHaveURL( /wordpress\.com\/me/ );
+
 			await expect
 				.soft(
-					page.getByRole( 'link', { name: `Howdy, ${ dotComCredentials.username }` } ),
-					'User is logged in and username is visible'
+					page.getByRole( 'link', { name: /log in/i } ),
+					'Login link should not be visible for authenticated user'
 				)
-				.toBeVisible();
+				.toHaveCount( 0 );
 		} );
 	}
 );

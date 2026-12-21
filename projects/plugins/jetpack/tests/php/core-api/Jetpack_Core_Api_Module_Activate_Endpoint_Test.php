@@ -7,9 +7,23 @@ require_once JETPACK__PLUGIN_DIR . '/tests/php/lib/Jetpack_REST_TestCase.php';
 
 /**
  * @covers \Jetpack_Core_Json_Api_Endpoints
+ * @covers \Jetpack_Core_API_Data
  */
 #[CoversClass( Jetpack_Core_Json_Api_Endpoints::class )]
+#[CoversClass( Jetpack_Core_API_Data::class )]
 class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCase {
+	/**
+	 * These tests call update_data() directly, bypassing the permission callback that
+	 * guards it in production. Writing settings requires an administrator.
+	 */
+	public function set_up() {
+		parent::set_up();
+
+		wp_set_current_user(
+			self::factory()->user->create( array( 'role' => 'administrator' ) )
+		);
+	}
+
 	/**
 	 * @author zinigor
 	 * @dataProvider api_routes
@@ -72,6 +86,60 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 	}
 
 	/**
+	 * Every `jetpack_waf_*` option, the Protect options carrying the same data, and the Akismet API key.
+	 *
+	 * `jetpack_protect_global_whitelist` is populated from `jetpack_waf_ip_allow_list`,
+	 * and `jetpack_protect_key` is a shared secret.
+	 */
+	public static function restricted_options() {
+		return array(
+			'automatic rules'    => array( 'jetpack_waf_automatic_rules' ),
+			'block list enabled' => array( 'jetpack_waf_ip_block_list_enabled' ),
+			'block list'         => array( 'jetpack_waf_ip_block_list' ),
+			'allow list enabled' => array( 'jetpack_waf_ip_allow_list_enabled' ),
+			'allow list'         => array( 'jetpack_waf_ip_allow_list' ),
+			'share data'         => array( 'jetpack_waf_share_data' ),
+			'share debug data'   => array( 'jetpack_waf_share_debug_data' ),
+			'protect key'        => array( 'jetpack_protect_key' ),
+			'protect allow list' => array( 'jetpack_protect_global_whitelist' ),
+			'akismet key'        => array( 'wordpress_api_key' ),
+		);
+	}
+
+	/**
+	 * Tests that restricted options are removed for users without `manage_options`.
+	 *
+	 * @dataProvider restricted_options
+	 *
+	 * @param string $option The option name.
+	 */
+	#[DataProvider( 'restricted_options' )]
+	public function test_restricted_options_hidden_from_non_admins( $option ) {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'contributor' ) ) );
+
+		$settings = ( new Jetpack_Core_API_Data() )->get_all_options()->get_data();
+
+		$this->assertArrayHasKey( 'ai_seo_enhancer_enabled', $settings );
+		$this->assertArrayNotHasKey( $option, $settings );
+	}
+
+	/**
+	 * Tests that restricted options are returned to administrators.
+	 *
+	 * @dataProvider restricted_options
+	 *
+	 * @param string $option The option name.
+	 */
+	#[DataProvider( 'restricted_options' )]
+	public function test_restricted_options_returned_to_admins( $option ) {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		$settings = ( new Jetpack_Core_API_Data() )->get_all_options()->get_data();
+
+		$this->assertArrayHasKey( $option, $settings );
+	}
+
+	/**
 	 * Tests updating an option that doesn't currently exist with a value of false.
 	 *
 	 * The Core function update_option will not work with the boolean false value, so it needs to be coerced
@@ -96,6 +164,46 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 		$this->assertSame( 200, $result->get_status() );
 		$this->assertSame( 'success', $result->get_data()['code'] );
 		$this->assertSame( 0, get_option( $option_name ) );
+	}
+
+	/**
+	 * On multisite, only a network administrator can change the allow list.
+	 */
+	private function use_network_administrator() {
+		if ( is_multisite() ) {
+			$user_id = self::factory()->user->create();
+			grant_super_admin( $user_id );
+			wp_set_current_user( $user_id );
+		}
+	}
+
+	public function test_update_protect_global_whitelist_is_deprecated_but_still_saves() {
+		$this->use_network_administrator();
+		$this->setExpectedDeprecated( 'jetpack/v4/settings' );
+
+		$request = new WP_REST_Request();
+		$request->set_body_params( array( 'jetpack_protect_global_whitelist' => '3.3.3.3' ) );
+
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+		$this->assertSame( 'success', $result->get_data()['code'] );
+		$this->assertSame( '3.3.3.3', get_option( 'jetpack_waf_ip_allow_list' ) );
+	}
+
+	public function test_update_protect_global_whitelist_reports_invalid_ip() {
+		$this->use_network_administrator();
+		$this->setExpectedDeprecated( 'jetpack/v4/settings' );
+		update_option( 'jetpack_waf_ip_allow_list', '1.1.1.1' );
+
+		$request = new WP_REST_Request();
+		$request->set_body_params( array( 'jetpack_protect_global_whitelist' => 'not-an-ip' ) );
+
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'some_updated', $result->get_error_code() );
+		$this->assertSame( 400, $result->get_error_data()['status'] );
+		$this->assertSame( '1.1.1.1', get_option( 'jetpack_waf_ip_allow_list' ) );
 	}
 
 	/**
@@ -164,6 +272,336 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 				'new_value'    => 0,
 				'option_value' => null,
 			),
+		);
+	}
+
+	// ──────────────────────────────────────────────────
+	// subscription_options write path
+	// ──────────────────────────────────────────────────
+
+	/**
+	 * Seed `subscription_options` with a known full set so each test can verify
+	 * merge / trim / allowlist behaviour against a deterministic baseline.
+	 */
+	private function seed_subscription_options() {
+		update_option(
+			'subscription_options',
+			array(
+				'invitation'              => 'Existing invitation',
+				'comment_follow'          => 'Existing comment follow',
+				'welcome'                 => 'Existing welcome',
+				'subscribe_modal_heading' => 'Existing heading',
+			)
+		);
+	}
+
+	public function test_update_data_subscription_options_strips_unknown_keys() {
+		$this->seed_subscription_options();
+
+		$request = new WP_REST_Request();
+		$request->set_body_params(
+			array(
+				'subscription_options' => array(
+					'subscribe_modal_heading' => 'Updated heading',
+					'evil_key'                => 'should be dropped',
+					'arbitrary'               => 'also dropped',
+				),
+			)
+		);
+
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+		$this->assertSame( 200, $result->get_status() );
+		$stored = get_option( 'subscription_options' );
+		$this->assertArrayNotHasKey( 'evil_key', $stored );
+		$this->assertArrayNotHasKey( 'arbitrary', $stored );
+		$this->assertSame( 'Updated heading', $stored['subscribe_modal_heading'] );
+	}
+
+	public function test_update_data_subscription_options_trims_whitespace_only_modal_heading() {
+		// Pre-seed with a non-empty heading so the post-trim '' is a meaningful
+		// change and survives the same-value short-circuit in the endpoint.
+		$this->seed_subscription_options();
+
+		$request = new WP_REST_Request();
+		$request->set_body_params(
+			array(
+				'subscription_options' => array(
+					'subscribe_modal_heading' => "   \n\t  ",
+				),
+			)
+		);
+
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+		$this->assertSame( 200, $result->get_status() );
+		$stored = get_option( 'subscription_options' );
+		$this->assertSame( '', $stored['subscribe_modal_heading'] );
+	}
+
+	public function test_update_data_subscription_options_merges_with_existing() {
+		$this->seed_subscription_options();
+
+		$request = new WP_REST_Request();
+		$request->set_body_params(
+			array(
+				'subscription_options' => array(
+					'subscribe_modal_heading' => 'Brand new heading',
+				),
+			)
+		);
+
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+		$this->assertSame( 200, $result->get_status() );
+		$stored = get_option( 'subscription_options' );
+		$this->assertSame( 'Brand new heading', $stored['subscribe_modal_heading'] );
+		$this->assertSame( 'Existing invitation', $stored['invitation'] );
+		$this->assertSame( 'Existing welcome', $stored['welcome'] );
+		$this->assertSame( 'Existing comment follow', $stored['comment_follow'] );
+	}
+
+	public function test_update_data_subscription_options_strips_disallowed_html() {
+		$this->seed_subscription_options();
+
+		$request = new WP_REST_Request();
+		$request->set_body_params(
+			array(
+				'subscription_options' => array(
+					// `<script>` is disallowed, but `wp_kses` only strips the
+					// tags — it keeps the text content. Use an empty-content
+					// `<iframe>` so the post-kses string is unambiguous.
+					'subscribe_modal_heading' => '<iframe src="evil"></iframe>Subscribe today',
+				),
+			)
+		);
+
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+		$this->assertSame( 200, $result->get_status() );
+		$stored = get_option( 'subscription_options' );
+		$this->assertStringNotContainsString( '<iframe', $stored['subscribe_modal_heading'] );
+		$this->assertSame( 'Subscribe today', $stored['subscribe_modal_heading'] );
+	}
+
+	public function test_update_data_subscription_options_free_tier_description_strips_html() {
+		$this->seed_subscription_options();
+
+		$request = new WP_REST_Request();
+		$request->set_body_params(
+			array(
+				'subscription_options' => array(
+					// The free tier description stores plain markdown source, so `wp_kses( ..., array() )` strips all tags.
+					'free_tier_description' => '<script>alert(1)</script>Just the **markdown** text',
+				),
+			)
+		);
+
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+		$this->assertSame( 200, $result->get_status() );
+		$stored = get_option( 'subscription_options' );
+		$this->assertStringNotContainsString( '<script', $stored['free_tier_description'] );
+		// @todo First option is WP <7.2, second is 7.2+. Change back to `assertSame()` when we drop support for WP 7.1.
+		$this->assertThat(
+			$stored['free_tier_description'],
+			$this->logicalOr(
+				$this->identicalTo( 'alert(1)Just the **markdown** text' ),
+				$this->identicalTo( 'Just the **markdown** text' )
+			)
+		);
+	}
+
+	/**
+	 * A non-scalar `free_tier_description` (e.g. an array from a malformed JSON
+	 * payload) must be dropped rather than passed to wp_kses()/mb_substr(), which
+	 * would fatal on PHP 8+.
+	 *
+	 * @return void
+	 */
+	public function test_update_data_subscription_options_free_tier_description_ignores_non_scalar() {
+		$this->seed_subscription_options();
+
+		$request = new WP_REST_Request();
+		$request->set_body_params(
+			array(
+				'subscription_options' => array(
+					'free_tier_description' => array( 'unexpected', 'array' ),
+				),
+			)
+		);
+
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+		$this->assertSame( 200, $result->get_status() );
+		$stored = get_option( 'subscription_options' );
+		$this->assertArrayNotHasKey( 'free_tier_description', $stored );
+	}
+
+	public function test_update_data_subscription_options_free_tier_description_is_length_capped() {
+		$this->seed_subscription_options();
+
+		$request = new WP_REST_Request();
+		$request->set_body_params(
+			array(
+				'subscription_options' => array(
+					'free_tier_description' => str_repeat( 'a', 600 ),
+				),
+			)
+		);
+
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+		$this->assertSame( 200, $result->get_status() );
+		$stored = get_option( 'subscription_options' );
+		$this->assertSame( 500, strlen( $stored['free_tier_description'] ) );
+	}
+
+	/**
+	 * @dataProvider provider_hide_free_tier_values
+	 *
+	 * @param mixed $input    The raw `hide_free_tier` value sent in the request.
+	 * @param bool  $expected The boolean value expected to be stored.
+	 */
+	#[DataProvider( 'provider_hide_free_tier_values' )]
+	public function test_update_data_subscription_options_hide_free_tier_is_boolean( $input, $expected ) {
+		$this->seed_subscription_options();
+
+		$request = new WP_REST_Request();
+		$request->set_body_params(
+			array(
+				'subscription_options' => array(
+					'hide_free_tier' => $input,
+				),
+			)
+		);
+
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+		$this->assertSame( 200, $result->get_status() );
+		$stored = get_option( 'subscription_options' );
+		$this->assertSame( $expected, $stored['hide_free_tier'] );
+	}
+
+	/**
+	 * Stringy booleans (e.g. "false", "0") must be interpreted by value, not by
+	 * truthiness — `rest_sanitize_boolean()` handles this. A plain `! empty()`
+	 * would incorrectly treat "false"/"0" as `true`.
+	 *
+	 * @return array[]
+	 */
+	public static function provider_hide_free_tier_values() {
+		return array(
+			'real true'    => array( true, true ),
+			'real false'   => array( false, false ),
+			'integer one'  => array( 1, true ),
+			'integer zero' => array( 0, false ),
+			'string true'  => array( 'true', true ),
+			'string false' => array( 'false', false ),
+			'string one'   => array( '1', true ),
+			'string zero'  => array( '0', false ),
+		);
+	}
+
+	/**
+	 * Front-page descriptions use the SEO utility so grandfathered sites keep
+	 * writing the legacy option and retain its 300-character contract.
+	 */
+	public function test_update_data_front_page_description_uses_seo_utility() {
+		add_filter( 'jetpack_disable_seo_tools', '__return_true' );
+		update_option( Jetpack_SEO_Utils::LEGACY_META_OPTION, 'Legacy description.' );
+		delete_option( Jetpack_SEO_Utils::FRONT_PAGE_META_OPTION );
+
+		try {
+			$description = str_repeat( 'a', 350 );
+			$request     = new WP_REST_Request();
+			$request->set_body_params(
+				array( Jetpack_SEO_Utils::FRONT_PAGE_META_OPTION => $description )
+			);
+
+			$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+			$this->assertSame( 200, $result->get_status() );
+			$this->assertSame( str_repeat( 'a', 300 ), get_option( Jetpack_SEO_Utils::LEGACY_META_OPTION ) );
+			$this->assertSame( false, get_option( Jetpack_SEO_Utils::FRONT_PAGE_META_OPTION ) );
+			$this->assertSame(
+				str_repeat( 'a', 300 ),
+				$result->get_data()[ Jetpack_SEO_Utils::FRONT_PAGE_META_OPTION ]
+			);
+
+			// Repeating the stored value and clearing it are both successful even
+			// though update_front_page_meta_description() returns '' for those cases.
+			foreach ( array( str_repeat( 'a', 300 ), '' ) as $value ) {
+				$request = new WP_REST_Request();
+				$request->set_body_params(
+					array( Jetpack_SEO_Utils::FRONT_PAGE_META_OPTION => $value )
+				);
+				$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+				$this->assertSame( 200, $result->get_status() );
+				$this->assertSame( $value, $result->get_data()[ Jetpack_SEO_Utils::FRONT_PAGE_META_OPTION ] );
+			}
+
+			$this->assertSame( '', get_option( Jetpack_SEO_Utils::LEGACY_META_OPTION ) );
+		} finally {
+			remove_filter( 'jetpack_disable_seo_tools', '__return_true' );
+			delete_option( Jetpack_SEO_Utils::LEGACY_META_OPTION );
+			delete_option( Jetpack_SEO_Utils::FRONT_PAGE_META_OPTION );
+		}
+	}
+
+	/**
+	 * The post-comment subscription modal option must be exposed on `/jetpack/v4/settings`
+	 * and default to true when unset.
+	 */
+	public function test_verbum_subscription_modal_defaults_to_true_in_settings_api() {
+		$option_name = 'jetpack_verbum_subscription_modal';
+		delete_option( $option_name );
+
+		$settings = ( new Jetpack_Core_API_Data() )->get_all_options()->get_data();
+
+		$this->assertArrayHasKey( $option_name, $settings );
+		$this->assertTrue( $settings[ $option_name ] );
+	}
+
+	/**
+	 * Updating `jetpack_verbum_subscription_modal` via `/jetpack/v4/settings` persists 0 or 1
+	 * (including first-time false when the option does not exist yet) and reads back as a boolean.
+	 *
+	 * @dataProvider provider_verbum_subscription_modal_updates
+	 *
+	 * @param int|null $initial           Existing option value, or null when unset.
+	 * @param bool     $new_value         Boolean value sent to update_data().
+	 * @param int      $expected_stored   Expected stored integer option value.
+	 * @param bool     $expected_returned Expected boolean read back from get_all_options().
+	 */
+	#[DataProvider( 'provider_verbum_subscription_modal_updates' )]
+	public function test_verbum_subscription_modal_updates_via_settings_api( $initial, $new_value, $expected_stored, $expected_returned ) {
+		$option_name = 'jetpack_verbum_subscription_modal';
+		delete_option( $option_name );
+		if ( null !== $initial ) {
+			update_option( $option_name, $initial );
+		}
+
+		$request = new WP_REST_Request();
+		$request->set_body_params( array( $option_name => $new_value ) );
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+		$this->assertInstanceOf( WP_REST_Response::class, $result );
+		$this->assertSame( 200, $result->get_status() );
+		$this->assertSame( $expected_stored, get_option( $option_name ) );
+		$this->assertSame( $expected_returned, ( new Jetpack_Core_API_Data() )->get_all_options()->get_data()[ $option_name ] );
+	}
+
+	/**
+	 * Cases for test_verbum_subscription_modal_updates_via_settings_api.
+	 *
+	 * @return array[]
+	 */
+	public static function provider_verbum_subscription_modal_updates() {
+		return array(
+			'unset option turned off'   => array( null, false, 0, false ),
+			'disabled option turned on' => array( 0, true, 1, true ),
 		);
 	}
 }

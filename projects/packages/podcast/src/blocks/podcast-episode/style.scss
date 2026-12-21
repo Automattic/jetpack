@@ -1,0 +1,252 @@
+/**
+ * Podcast Episode block shared styles (editor + front-end).
+ */
+@use "@wordpress/base-styles/colors";
+
+$jetpack-podcast-episode-radius: 6px;
+$jetpack-podcast-episode-gap: 16px;
+
+.wp-block-jetpack-podcast-episode {
+
+	.jetpack-podcast-episode {
+		display: flex;
+		gap: $jetpack-podcast-episode-gap;
+		align-items: flex-start;
+		padding: $jetpack-podcast-episode-gap;
+		border: 1px solid colors.$gray-200;
+		border-radius: $jetpack-podcast-episode-radius;
+		background-color: colors.$white;
+		color: colors.$gray-900;
+
+		@media (max-width: 600px) {
+			flex-direction: column;
+		}
+	}
+
+	.jetpack-podcast-episode__poster {
+		flex: 0 0 auto;
+		margin: 0;
+		inline-size: 160px;
+		max-inline-size: 40%;
+
+		// Square the poster so the editor preview and the front-end match
+		// what the feed serves (Photon center-crops covers to 1:1).
+		img {
+			inline-size: 100%;
+			block-size: auto;
+			aspect-ratio: 1;
+			object-fit: cover;
+			border-radius: calc(#{$jetpack-podcast-episode-radius} - 2px);
+			display: block;
+		}
+
+		@media (max-width: 600px) {
+			inline-size: 100%;
+			max-inline-size: 100%;
+		}
+	}
+
+	.jetpack-podcast-episode__body {
+		flex: 1 1 auto;
+		min-inline-size: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.jetpack-podcast-episode__meta-line {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin: 0;
+		font-size: 0.85em;
+		color: colors.$gray-700;
+		text-transform: uppercase;
+		letter-spacing: 0.03em;
+	}
+
+	.jetpack-podcast-episode__badge {
+		display: inline-flex;
+		align-items: center;
+		padding-inline: 8px;
+		padding-block: 2px;
+		font-size: 0.75em;
+		font-weight: 600;
+		line-height: 1.4;
+		border-radius: 999px;
+		background-color: colors.$gray-100;
+		color: colors.$gray-900;
+	}
+
+	.jetpack-podcast-episode__badge--trailer {
+		background-color: #e7f5ff;
+		color: #0073aa;
+	}
+
+	.jetpack-podcast-episode__badge--bonus {
+		background-color: #fff4e6;
+		color: #b35900;
+	}
+
+	.jetpack-podcast-episode__badge--explicit {
+		background-color: colors.$gray-900;
+		color: colors.$white;
+		font-family: monospace;
+	}
+
+	.jetpack-podcast-episode__title {
+		margin: 0;
+		font-size: 1.4em;
+		line-height: 1.3;
+		color: inherit;
+
+		a {
+			color: inherit;
+			text-decoration: none;
+
+			&:hover,
+			&:focus {
+				text-decoration: underline;
+			}
+		}
+	}
+
+	.jetpack-podcast-episode__byline {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		margin: 0;
+		font-size: 0.9em;
+		color: colors.$gray-700;
+	}
+
+	.jetpack-podcast-episode__player {
+		margin-block: 4px;
+
+		audio,
+		video {
+			inline-size: 100%;
+			max-inline-size: 100%;
+			display: block;
+		}
+
+		video {
+			border-radius: calc(#{$jetpack-podcast-episode-radius} - 2px);
+		}
+	}
+
+	.jetpack-podcast-episode__summary {
+		margin: 0;
+		font-weight: 500;
+	}
+
+	.jetpack-podcast-episode__description {
+		margin: 0;
+
+		p:last-child {
+			margin-block-end: 0;
+		}
+	}
+
+	.jetpack-podcast-episode__people {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+	}
+
+	.jetpack-podcast-episode__person {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 0.9em;
+
+		img {
+			inline-size: 28px;
+			block-size: 28px;
+			border-radius: 50%;
+			object-fit: cover;
+		}
+	}
+
+	.jetpack-podcast-episode__person-role {
+		color: colors.$gray-700;
+		font-size: 0.85em;
+	}
+
+	// Layout sits on the <li> so theme overrides that target these classes
+	// (rather than the inner button) keep working.
+	.jetpack-podcast-episode__soundbite {
+		display: flex;
+		gap: 12px;
+		align-items: baseline;
+	}
+
+	.jetpack-podcast-episode__soundbite-time {
+		flex: 0 0 auto;
+		font-variant-numeric: tabular-nums;
+		color: colors.$gray-700;
+	}
+
+	// Click-to-seek button wraps the row content. Reset the browser's default
+	// <button> chrome so it reads as a regular list row, then add a hover /
+	// focus affordance to signal interactivity. Inherits flex layout from the
+	// parent <li> to lay out the time and title inline.
+	.jetpack-podcast-episode__soundbite-button {
+		display: flex;
+		gap: 12px;
+		align-items: baseline;
+		width: 100%;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		text-align: inherit;
+		cursor: pointer;
+		border-radius: 2px;
+
+		&:hover .jetpack-podcast-episode__soundbite-title {
+			text-decoration: underline;
+		}
+
+		&:focus-visible {
+			outline: 2px solid currentColor;
+			outline-offset: 2px;
+		}
+	}
+
+	.jetpack-podcast-episode__links {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		font-size: 0.9em;
+	}
+}
+
+// The card is always white, so its links follow the card's dark text instead
+// of the theme's link color, which may be light on dark themes. The :where()
+// keeps these rules at the same weight as a selector like
+// `.jetpack-podcast-episode__links a`, so custom CSS aimed at the block's own
+// classes still overrides them.
+:where(.wp-block-jetpack-podcast-episode) .jetpack-podcast-episode a {
+	text-decoration-line: underline;
+
+	&,
+	&:visited,
+	&:hover,
+	&:focus,
+	&:active {
+		color: inherit;
+	}
+
+	&:hover,
+	&:focus {
+		text-decoration-thickness: 2px;
+	}
+}

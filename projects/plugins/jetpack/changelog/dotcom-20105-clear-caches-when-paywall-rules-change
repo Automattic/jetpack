@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: Invalidate cached paywall access when rules or post settings change behind the disabled newsletter-paywall-rules feature flag.
+
+

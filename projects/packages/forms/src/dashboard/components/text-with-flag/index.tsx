@@ -1,7 +1,7 @@
-import { Tooltip } from '@wordpress/components';
 import { Icon, globe } from '@wordpress/icons';
+import { Tooltip } from '@wordpress/ui';
 import { getTranslatedCountryName } from '../../../util/country-names-translated.js';
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 import './style.scss';
 
 type TextWithFlagProps = {
@@ -41,7 +41,7 @@ function getFlagEmoji( countryCode: string ): string {
  * @param {TextWithFlagProps} props              - The component props.
  * @param {string|undefined}  props.countryCode  - Two-letter ISO 3166-1 alpha-2 country code (e.g., "US") or undefined if unknown.
  * @param {boolean}           props.fallbackIcon - Whether to display a fallback icon if the country code is not provided.
- * @param {React.ReactNode}   props.children     - The text content to display after the flag. Can be a string or React elements (e.g., Tooltip, ExternalLink).
+ * @param {React.ReactNode}   props.children     - The text content to display after the flag. Can be a string or React elements (e.g., Tooltip, Link).
  * @return {JSX.Element} The TextWithFlag component
  */
 export default function TextWithFlag( {
@@ -60,11 +60,20 @@ export default function TextWithFlag( {
 		<span>
 			{ flag && (
 				<>
-					<Tooltip text={ countryName }>
-						<span aria-label={ countryName } role="img" className="jp-forms__text-with-flag-emoji">
+					<Tooltip.Root>
+						<Tooltip.Trigger
+							render={
+								<span
+									aria-label={ countryName }
+									role="img"
+									className="jp-forms__text-with-flag-emoji"
+								/>
+							}
+						>
 							{ flag }
-						</span>
-					</Tooltip>{ ' ' }
+						</Tooltip.Trigger>
+						<Tooltip.Popup>{ countryName }</Tooltip.Popup>
+					</Tooltip.Root>{ ' ' }
 				</>
 			) }
 			{ ! flag && fallbackIcon && (

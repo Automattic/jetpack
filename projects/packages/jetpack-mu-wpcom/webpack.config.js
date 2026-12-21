@@ -11,25 +11,30 @@ module.exports = async () => {
 		{
 			entry: {
 				'ai-assistant-banner': './src/features/ai-assistant-banner/js/ai-assistant-banner.js',
-				'a8c-posts-list': './src/features/wpcom-blocks/a8c-posts-list/blocks/posts-list/index.js',
-				'block-inserter-modifications': './src/features/block-inserter-modifications/index.js',
+				'a8c-posts-list': './src/features/wpcom-blocks/a8c-posts-list/blocks/posts-list/index.jsx',
+				'block-inserter-modifications': './src/features/block-inserter-modifications/index.jsx',
 				'core-customizer-css':
 					'./src/features/custom-css/custom-css/js/core-customizer-css.core-4.9.js',
 				'core-customizer-css-preview':
 					'./src/features/custom-css/custom-css/js/core-customizer-css-preview.js',
 				'customizer-control': './src/features/custom-css/custom-css/css/customizer-control.css',
 				'error-reporting': './src/features/error-reporting/index.js',
+				'expiry-notices-admin-banner': './src/features/expiry-notices/css/admin-banner.scss',
+				'expiry-notices-admin-modal': [
+					'./src/features/expiry-notices/js/admin-modal.tsx',
+					'./src/features/expiry-notices/css/admin-modal.scss',
+				],
+				'expiry-notices-banner': './src/features/expiry-notices/js/banner.ts',
+				'expiry-notices-editor-notice': './src/features/expiry-notices/js/editor-notice.tsx',
+				'expiry-notices-frontend-banner': './src/features/expiry-notices/css/frontend-banner.scss',
 				'holiday-snow': './src/features/holiday-snow/holiday-snow.scss',
+				'icann-verification-notice': './src/features/icann-verification-notice/js/notice.ts',
 				'html-block-restricted-tags':
 					'./src/features/html-block-restricted-tags/html-block-restricted-tags.tsx',
 				'jetpack-global-styles': './src/features/jetpack-global-styles/index.js',
 				'jetpack-global-styles-customizer-fonts':
 					'./src/features/jetpack-global-styles/customizer-fonts/index.js',
 				'mailerlite-subscriber-popup': './src/features/mailerlite/subscriber-popup.js',
-				marketing: [
-					'./src/features/marketing/marketing.js',
-					'./src/features/marketing/marketing.scss',
-				],
 				'newspack-blocks-blog-posts-editor': './src/features/newspack-blocks/blog-posts/editor.js',
 				'newspack-blocks-blog-posts-view': './src/features/newspack-blocks/blog-posts/view.js',
 				'newspack-blocks-carousel-editor': './src/features/newspack-blocks/carousel/editor.js',
@@ -38,8 +43,10 @@ module.exports = async () => {
 					'./src/features/override-preview-button-url/override-preview-button-url.js',
 				'paragraph-block-placeholder':
 					'./src/features/paragraph-block-placeholder/paragraph-block-placeholder.js',
-				'tags-education': './src/features/tags-education/tags-education.js',
+				'tags-education': './src/features/tags-education/tags-education.jsx',
 				'wpcom-admin-bar': './src/features/wpcom-admin-bar/wpcom-admin-bar.js',
+				'wpcom-admin-bar-support-session':
+					'./src/features/wpcom-admin-bar/wpcom-admin-bar-support-session.scss',
 				'wpcom-blocks-code-block-definition':
 					'./src/features/wpcom-blocks/code/block-definition/block-definition.tsx',
 				'wpcom-blocks-code-editor-style': './src/features/wpcom-blocks/code/editor.css',
@@ -56,14 +63,15 @@ module.exports = async () => {
 					'./src/features/wpcom-comments/wpcom-comment-like.css',
 				],
 				'wpcom-hotfixes-colors-modern': './src/features/wpcom-hotfixes/colors/modern/colors.css',
+				'wpcom-dashboard-tracks': './src/features/wpcom-dashboard-tracks/wpcom-dashboard-tracks.ts',
 				'wpcom-dashboard-widgets':
-					'./src/features/wpcom-dashboard-widgets/wpcom-dashboard-widgets.js',
-				'wpcom-global-styles-editor': './src/features/wpcom-global-styles/index.js',
+					'./src/features/wpcom-dashboard-widgets/wpcom-dashboard-widgets.jsx',
+				'wpcom-global-styles-editor': './src/features/wpcom-global-styles/index.jsx',
 				'wpcom-global-styles-frontend':
 					'./src/features/wpcom-global-styles/wpcom-global-styles-view.js',
 				'wpcom-documentation-links':
 					'./src/features/wpcom-documentation-links/wpcom-documentation-links.ts',
-				'wpcom-media-url-upload': './src/features/wpcom-media/wpcom-media-url-upload.js',
+				'wpcom-media-url-upload': './src/features/wpcom-media/wpcom-media-url-upload.jsx',
 				'wpcom-options-general': [
 					'./src/features/wpcom-options-general/options-general.ts',
 					'./src/features/wpcom-options-general/options-general.scss',
@@ -71,12 +79,16 @@ module.exports = async () => {
 				'wpcom-post-list-tracks': './src/features/wpcom-post-list/js/wpcom-post-list-tracks.ts',
 				'wpcom-plugins-banner': './src/features/wpcom-plugins/js/banner.js',
 				'wpcom-plugins-banner-style': './src/features/wpcom-plugins/css/banner.css',
+				'wpcom-marketplace-tab': './src/features/wpcom-plugins/js/marketplace-tab.ts',
+				'wpcom-marketplace-included-install':
+					'./src/features/wpcom-plugins/js/marketplace-included-install.ts',
+				'wpcom-themes-tab-tracks': './src/features/wpcom-themes/js/themes-tab-tracks-entry.ts',
 				'wpcom-profile-settings-link-to-wpcom':
 					'./src/features/wpcom-profile-settings/profile-settings-link-to-wpcom.ts',
 				'wpcom-replace-site-visibility':
 					'./src/features/replace-site-visibility/replace-site-visibility.tsx',
 				'wpcom-sidebar-notice': './src/features/wpcom-sidebar-notice/wpcom-sidebar-notice.js',
-				'adminbar-launch-button': './src/features/launch-button/index.js',
+				'adminbar-launch-button': './src/features/launch-button/index.jsx',
 			},
 			mode: jetpackWebpackConfig.mode,
 			devtool: jetpackWebpackConfig.devtool,
@@ -125,10 +137,51 @@ module.exports = async () => {
 						includeNodeModules: [ '@automattic/' ],
 					} ),
 
+					// newspack-icons ships untranspiled JSX in `.js` files, which our shared
+					// preset only applies `@babel/preset-react` to for `.jsx`/`.tsx`.
+					jetpackWebpackConfig.TranspileRule( {
+						includeNodeModules: [ 'newspack-icons/' ],
+						babelOpts: {
+							configFile: false,
+							targets: require( '@automattic/jetpack-webpack-config/targets' ),
+							presets: [
+								'@automattic/jetpack-webpack-config/babel/preset',
+								[ '@babel/preset-react', { runtime: 'automatic' } ],
+							],
+						},
+					} ),
+
+					// newspack-components has i18n calls.
+					jetpackWebpackConfig.TranspileRule( {
+						includeNodeModules: [ 'newspack-components/' ],
+						babelOpts: {
+							configFile: false,
+							plugins: [
+								[
+									require.resolve( '@automattic/babel-plugin-replace-textdomain' ),
+									{ textdomain: 'jetpack-mu-wpcom' },
+								],
+							],
+						},
+					} ),
+
+					// Workarounds for non-extracted `@wordpress/*` packages.
+					...jetpackWebpackConfig.BundledWpPkgsTranspileRules(),
+
 					// Handle CSS.
 					jetpackWebpackConfig.CssRule( {
 						extensions: [ 'css', 'scss' ],
-						extraLoaders: [ { loader: 'sass-loader', options: { api: 'modern-compiler' } } ],
+						extraLoaders: [
+							{
+								loader: 'postcss-loader',
+								options: {
+									postcssOptions: {
+										config: path.join( __dirname, 'postcss.config.js' ),
+									},
+								},
+							},
+							{ loader: 'sass-loader', options: { api: 'modern-compiler' } },
+						],
 					} ),
 
 					// Handle images.

@@ -85,20 +85,6 @@ class Jetpack_Notifications {
 			return;
 		}
 
-		// Do not show notifications in the Site Editor, which is always in fullscreen mode.
-		global $pagenow;
-
-		// Pre 13.7 pages that still need to be supported if < 13.7 is
-		// still installed.
-		$allowed_old_pages       = array( 'admin.php', 'themes.php' );
-		$is_old_site_editor_page = in_array( $pagenow, $allowed_old_pages, true ) && isset( $_GET['page'] ) && 'gutenberg-edit-site' === $_GET['page']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		// For Gutenberg > 13.7, the core `site-editor.php` route is used instead
-		$is_site_editor_page = 'site-editor.php' === $pagenow;
-
-		if ( $is_site_editor_page || $is_old_site_editor_page ) {
-			return;
-		}
-
 		add_action( 'admin_bar_menu', array( $this, 'admin_bar_menu' ), 120 );
 		add_action( 'wp_head', array( $this, 'styles_and_scripts' ), 120 );
 		add_action( 'admin_head', array( $this, 'styles_and_scripts' ) );
@@ -110,9 +96,6 @@ class Jetpack_Notifications {
 	 * @return void
 	 */
 	public function styles_and_scripts() {
-		if ( self::is_block_editor() ) {
-			return;
-		}
 		$is_rtl = is_rtl();
 
 		if ( ( new Host() )->is_woa_site() ) {
@@ -144,8 +127,14 @@ class Jetpack_Notifications {
 		wp_enqueue_script( 'wpcom-notes-admin-bar', $this->wpcom_static_url( '/wp-content/mu-plugins/notes/admin-bar-v2.js' ), array( 'wpcom-notes-common' ), JETPACK_NOTES__CACHE_BUSTER, true );
 		$script_handles[] = 'wpcom-notes-admin-bar';
 
-		$wp_notes_args = 'var wpNotesArgs = ' . wp_json_encode( array( 'cacheBuster' => JETPACK_NOTES__CACHE_BUSTER ), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ) . ';';
-		wp_add_inline_script( 'wpcom-notes-admin-bar', $wp_notes_args, 'before' );
+		$wp_notes_args = 'var wpNotesArgs = ' . wp_json_encode(
+			array(
+				'cacheBuster'     => JETPACK_NOTES__CACHE_BUSTER,
+				'queueEarlyClick' => is_admin(),
+			),
+			JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
+		) . ';';
+		wp_add_inline_script( 'wpcom-notes-common', $wp_notes_args, 'before' );
 
 		if ( class_exists( 'Jetpack_AMP_Support' ) && Jetpack_AMP_Support::is_amp_request() ) {
 			add_filter(
@@ -160,6 +149,11 @@ class Jetpack_Notifications {
 				2
 			);
 		}
+
+		// admin_head runs after WordPress has printed its queued head scripts.
+		if ( is_admin() ) {
+			wp_print_scripts( 'wpcom-notes-common' );
+		}
 	}
 
 	/**
@@ -171,10 +165,6 @@ class Jetpack_Notifications {
 		global $wp_admin_bar;
 
 		if ( ! is_object( $wp_admin_bar ) ) {
-			return;
-		}
-
-		if ( self::is_block_editor() ) {
 			return;
 		}
 
@@ -195,6 +185,8 @@ class Jetpack_Notifications {
 
 		$third_party_cookie_check_iframe = '<span style="display:none;"><iframe class="jetpack-notes-cookie-check" src="https://widgets.wp.com/3rd-party-cookie-check/index.html"></iframe></span>';
 
+		$panel_id = 'wpnt-notes-panel3';
+
 		$title = self::get_notes_markup();
 
 		// The default fallback is `en_US`. Remove underscore if present, noting that lang codes can be more than three chars.
@@ -204,9 +196,11 @@ class Jetpack_Notifications {
 			array(
 				'id'     => 'notes',
 				'title'  => $title,
+				'icon'   => 'core-admin/bell',
 				'meta'   => array(
-					'html'  => '<div id="wpnt-notes-panel2" class="intrinsic-ignore" style="display:none" lang="' . esc_attr( $user_locale ) . '" dir="' . ( is_rtl() ? 'rtl' : 'ltr' ) . '"><div class="wpnt-notes-panel-header"><span class="wpnt-notes-header">' . __( 'Notifications', 'jetpack' ) . '</span><span class="wpnt-notes-panel-link"></span></div></div>' . $third_party_cookie_check_iframe,
+					'html'  => '<div id="' . esc_attr( $panel_id ) . '" class="intrinsic-ignore" style="display:none" lang="' . esc_attr( $user_locale ) . '" dir="' . ( is_rtl() ? 'rtl' : 'ltr' ) . '"><div class="wpnt-notes-panel-header"><span class="wpnt-notes-header">' . __( 'Notifications', 'jetpack' ) . '</span><span class="wpnt-notes-panel-link"></span></div></div>' . $third_party_cookie_check_iframe,
 					'class' => 'menupop',
+					'title' => __( 'Manage your notifications', 'jetpack' ),
 				),
 				'parent' => 'top-secondary',
 				'href'   => 'https://wordpress.com/reader/notifications',

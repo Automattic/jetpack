@@ -156,28 +156,110 @@ class Post extends \WP_REST_Posts_Controller {
 	public function process_post_meta( $post_id, $request ) {
 		$metas = $request->get_param( 'meta' );
 
+		if ( ! is_array( $metas ) ) {
+			return;
+		}
+
+		// Without unfiltered_html, meta could carry markup that is printed raw, such as the `_oembed_*` cache.
+		$unfiltered_html = current_user_can( 'unfiltered_html' );
+		if ( ! $unfiltered_html ) {
+			$metas = array_filter(
+				$metas,
+				function ( $meta_value, $meta_key ) use ( $post_id ) {
+					if ( '_wp_page_template' === $meta_key ) {
+						return self::is_allowed_page_template( $post_id, $meta_value );
+					}
+					return current_user_can( 'add_post_meta', $post_id, $meta_key );
+				},
+				ARRAY_FILTER_USE_BOTH
+			);
+		}
+
 		if ( empty( $metas ) ) {
 			return;
 		}
 
-		$meta_keys_array = $this->filter_post_meta_keys( $metas );
-		// Adding it to the whitelist
-		Settings::update_settings( array( 'post_meta_whitelist' => $meta_keys_array ) );
+		Settings::update_settings( array( 'post_meta_whitelist' => $this->filter_post_meta_keys( $metas ) ) );
 
-		if ( is_array( $metas ) ) {
-			foreach ( $metas as $meta_key => $meta_value ) {
+		$kses_strings = static function ( $value ) {
+			return is_string( $value ) ? wp_kses_post( $value ) : $value;
+		};
 
-				$meta_value = maybe_unserialize( $meta_value );
-				if ( $meta_key === '_edit_last' ) {
-					update_post_meta( $post_id, $meta_key, $meta_value );
-				} else {
-					// Add the meta data to the post
-					add_post_meta( $post_id, $meta_key, $meta_value );
-				}
+		foreach ( $metas as $meta_key => $meta_value ) {
+			$meta_value = self::unserialize_no_objects( $meta_value );
+			if ( ! $unfiltered_html ) {
+				$meta_value = map_deep( $meta_value, $kses_strings );
+			}
 
-				do_action( 'import_post_meta', $post_id, $meta_key, $meta_value );
+			// The meta functions unslash, so slash to store the key that was checked and the value as sent.
+			if ( $meta_key === '_edit_last' ) {
+				update_post_meta( $post_id, wp_slash( $meta_key ), wp_slash( $meta_value ) );
+			} else {
+				add_post_meta( $post_id, wp_slash( $meta_key ), wp_slash( $meta_value ) );
+			}
+
+			do_action( 'import_post_meta', $post_id, $meta_key, $meta_value );
+		}
+	}
+
+	/**
+	 * Whether a value is a page template the post may use, as core checks when a post's template is set.
+	 *
+	 * @param int   $post_id The post ID.
+	 * @param mixed $value   The imported template.
+	 * @return bool
+	 */
+	private static function is_allowed_page_template( $post_id, $value ) {
+		$post = get_post( $post_id );
+		if ( ! $post || ! is_string( $value ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			return false;
+		}
+
+		return 'default' === $value || isset( wp_get_theme()->get_page_templates( $post, $post->post_type )[ $value ] );
+	}
+
+	/**
+	 * Restore an imported meta value as plain data.
+	 *
+	 * Imported meta is plain data (scalars and arrays), so serialized values are decoded without
+	 * class instantiation and any residual objects are dropped. This matches maybe_unserialize()
+	 * for non-serialized and object-free serialized values.
+	 *
+	 * @param mixed $value The raw meta value.
+	 * @return mixed A plain (object-free) value.
+	 */
+	private static function unserialize_no_objects( $value ) {
+		if ( ! is_string( $value ) || ! is_serialized( $value ) ) {
+			return $value;
+		}
+
+		// maybe_unserialize() decodes with no `allowed_classes`; call unserialize() directly with classes
+		// disallowed so meta is only ever restored as plain data. The is_serialized() guard above and the
+		// @ (warnings on malformed input) mirror maybe_unserialize()'s own behavior.
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- allowed_classes => false makes this decode safe.
+		$decoded = @unserialize( trim( $value ), array( 'allowed_classes' => false ) );
+
+		return self::strip_objects( $decoded );
+	}
+
+	/**
+	 * Recursively replace any objects in a decoded value with null.
+	 *
+	 * @param mixed $value Decoded value.
+	 * @return mixed The value with any objects removed.
+	 */
+	private static function strip_objects( $value ) {
+		if ( is_object( $value ) ) {
+			return null;
+		}
+
+		if ( is_array( $value ) ) {
+			foreach ( $value as $key => $item ) {
+				$value[ $key ] = self::strip_objects( $item );
 			}
 		}
+
+		return $value;
 	}
 
 	/**
@@ -210,7 +292,6 @@ class Post extends \WP_REST_Posts_Controller {
 	 * @return array                  Array of term IDs.
 	 */
 	protected function get_term_ids_from_slugs( $term_slugs, $taxonomy_name ) {
-		// @phan-suppress-next-line PhanAccessMethodInternal @phan-suppress-current-line UnusedSuppression -- Fixed in WP 6.9, but then we need a suppression for the WP 6.8 compat run. @todo Remove this suppression when we drop WP <6.9.
 		return get_terms(
 			array(
 				'fields'     => 'ids',

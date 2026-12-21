@@ -1,6 +1,7 @@
 import { constants as fsconstants, createReadStream } from 'fs';
 import fs from 'fs/promises';
 import { once } from 'node:events';
+import os from 'node:os';
 import { createInterface as rlcreateInterface } from 'node:readline';
 import npath from 'path';
 import chalk from 'chalk';
@@ -11,6 +12,12 @@ import ListrState from 'listr/lib/state.js';
 import SilentRenderer from 'listr-silent-renderer';
 import UpdateRenderer from 'listr-update-renderer';
 import pLimit from 'p-limit';
+import {
+	computeFingerprints,
+	canSkip,
+	invalidateManifest,
+	writeManifest,
+} from '../helpers/build-cache.js';
 import { getDependencies, filterDeps, getBuildOrder } from '../helpers/dependencyAnalysis.js';
 import formatDuration from '../helpers/format-duration.js';
 import { getInstallArgs, projectDir } from '../helpers/install.js';
@@ -20,6 +27,7 @@ import PrefixStream from '../helpers/prefix-stream.js';
 import { allProjects, allProjectsByType } from '../helpers/projectHelpers.js';
 import promptForProject from '../helpers/promptForProject.js';
 import { chalkJetpackGreen } from '../helpers/styling.js';
+import { printTimingSummary, buildTimingJson } from '../helpers/timing-summary.js';
 
 export const command = 'build [project...]';
 export const describe = 'Builds one or more monorepo projects';
@@ -43,7 +51,7 @@ export function builder( yargs ) {
 		.option( 'concurrency', {
 			type: 'number',
 			description: 'Maximum number of build tasks to run at once.',
-			default: Infinity,
+			default: os.availableParallelism(),
 			coerce: coerceConcurrency,
 		} )
 		.option( 'deps', {
@@ -69,7 +77,27 @@ export function builder( yargs ) {
 		} )
 		.option( 'timing', {
 			type: 'boolean',
-			description: 'Output timing information.',
+			description: 'Output per-line/per-task timing information during the build.',
+		} )
+		.option( 'timing-summary', {
+			type: 'boolean',
+			description: 'Print an aggregated phase-level timing summary table at the end of the build.',
+		} )
+		.option( 'use-uncommitted-composer-lock', { type: 'boolean', hidden: true } )
+		.option( 'no-use-uncommitted-composer-lock', {
+			type: 'boolean',
+			description: "Don't use uncommitted composer.lock files.",
+		} )
+		.option( 'ignore-cache', {
+			type: 'boolean',
+			description:
+				'Rebuild every project, even those whose inputs are unchanged since their last successful build.',
+		} )
+		.option( 'timing-output', {
+			type: 'string',
+			normalize: true,
+			description:
+				'Write machine-readable timing data (JSON) to the given file. Implies --timing-summary.',
 		} );
 }
 
@@ -88,7 +116,29 @@ export async function handler( argv ) {
 		process.exit( 1 );
 	}
 
+	argv.useUncommittedComposerLock = argv.useUncommittedComposerLock !== false;
+
+	// `--timing-output` writes JSON, which requires the timing data to be collected.
+	if ( argv.timingOutput ) {
+		argv.timingSummary = true;
+	}
+
 	let dependencies = await getDependencies( process.cwd(), 'build' );
+
+	// Fingerprint before `filterDeps` narrows the graph; see `computeFingerprints`.
+	// No persistent cache between CI runs, and mirror builds do extra work a skip would break.
+	let cacheFingerprints = null;
+	let cacheGraph = null;
+	if ( ! argv.forMirrors && ! process.env.CI ) {
+		try {
+			cacheFingerprints = await computeFingerprints( dependencies, argv );
+			cacheGraph = new Map( [ ...dependencies ].map( ( [ k, v ] ) => [ k, new Set( v ) ] ) );
+		} catch ( e ) {
+			console.warn(
+				chalk.yellow( `Building without the cache, fingerprinting failed: ${ e.message }` )
+			);
+		}
+	}
 	const listr = new Listr( [], {
 		renderer: argv.v ? SilentRenderer : UpdateRenderer,
 		concurrent: argv.concurrency > 1,
@@ -215,15 +265,44 @@ export async function handler( argv ) {
 		promises: {},
 		mirrorMutex: pLimit( 1 ),
 		versions: {},
+		cache: cacheFingerprints
+			? { fingerprints: cacheFingerprints, graph: cacheGraph, cached: 0, built: 0 }
+			: null,
+		// When `--timing-summary` is set, collect a flat list of phase timings to summarize at the end.
+		timings: argv.timingSummary ? { overallStart: Date.now(), entries: [], buildOrder } : null,
 	};
 	await listr
 		.run( ctx )
-		.finally( () => {
+		.finally( async () => {
 			if ( missing.size ) {
 				console.error( '' );
 				const wrap = argv.v ? v => v : chalk.red;
 				for ( const project of missing ) {
 					console.error( wrap( `Project ${ project } was ignored as it does not exist.` ) );
+				}
+			}
+
+			if ( ctx.cache ) {
+				console.log(
+					chalkJetpackGreen( `Cache: ${ ctx.cache.cached } skipped, ${ ctx.cache.built } built.` )
+				);
+			}
+
+			// Print the timing summary (and optionally dump JSON) on both success and failure.
+			// This runs before the `.catch` below, which may call `process.exit()`.
+			if ( ctx.timings ) {
+				printTimingSummary( ctx, argv );
+				if ( argv.timingOutput ) {
+					try {
+						await fs.writeFile(
+							argv.timingOutput,
+							JSON.stringify( buildTimingJson( ctx, argv ), null, 2 ) + '\n',
+							'utf8'
+						);
+						console.log( `Timing data written to ${ argv.timingOutput }` );
+					} catch ( e ) {
+						console.error( `Failed to write timing output: ${ e.message }` );
+					}
 				}
 			}
 		} )
@@ -379,16 +458,62 @@ function createBuildTask( project, argv, title, build ) {
 						return p;
 					};
 
+					// Time a named build phase, recording its duration into ctx.timings (if enabled).
+					// Returns the wrapped function's value, and records even when it throws.
+					t.time = async ( phase, fn ) => {
+						// No-op passthrough when timing is disabled, so the normal build path is untouched.
+						if ( ! ctx.timings ) {
+							return fn();
+						}
+						const start = Date.now();
+						const record = ok => {
+							const end = Date.now();
+							ctx.timings.entries.push( {
+								project,
+								phase,
+								start,
+								end,
+								duration: end - start,
+								ok,
+							} );
+						};
+						try {
+							const result = await fn();
+							record( true );
+							return result;
+						} catch ( e ) {
+							record( false );
+							throw e;
+						}
+					};
+
 					// Build!
 					const t0 = Date.now();
 					buildStarted = true;
+					let taskOk = true;
 					try {
 						await build( t );
 					} catch ( e ) {
+						// Record the failure so the `_task` total below (and the JSON `ok` field) reflect it,
+						// even when the failure happens outside a `t.time()`-wrapped phase (e.g. mirroring).
+						taskOk = false;
 						await t.output( `\nBuild failed: ${ e.stack }\n` );
 						throw e;
 					} finally {
-						await t.setStatus( argv.timing ? formatDuration( Date.now() - t0 ) + 's' : 'complete' );
+						const dur = Date.now() - t0;
+						if ( ctx.timings ) {
+							// The authoritative per-task total (also covers the shared pnpm/changelogger tasks).
+							ctx.timings.entries.push( {
+								project,
+								phase: '_task',
+								start: t0,
+								end: t0 + dur,
+								duration: dur,
+								ok: taskOk,
+							} );
+						}
+						const timedStatus = argv.timing ? formatDuration( dur ) + 's' : 'complete';
+						await t.setStatus( t.cached ? 'cached' : timedStatus );
 					}
 				} );
 			} )().then(
@@ -613,6 +738,19 @@ async function checkCollisions( basedir ) {
  * @param {object} t - Task object.
  */
 async function buildProject( t ) {
+	// Skip the whole project (install + build) when its inputs are unchanged and the outputs it
+	// produced last time are still present. `--ignore-cache` rebuilds but still refreshes the manifest.
+	if ( t.ctx.cache && ! t.argv.ignoreCache ) {
+		const fp = t.ctx.cache.fingerprints.get( t.project );
+		if ( fp && ( await canSkip( t.project, fp ) ) ) {
+			t.ctx.cache.cached++;
+			t.cached = true;
+			return;
+		}
+	}
+	// Even when the cache is off: this build rewrites outputs a previous cached run recorded.
+	await invalidateManifest( t.project );
+
 	await t.setStatus( 'installing' );
 
 	let composerJson = JSON.parse(
@@ -710,7 +848,11 @@ async function buildProject( t ) {
 		// Mirroring needs to munge the project's composer.json to point to the built files..
 		const idx = composerJson.repositories?.findIndex( r => r.options?.monorepo );
 		if ( typeof idx === 'number' && idx >= 0 ) {
-			// Extract only the versions this project actually depends on, in a consistent order,
+			t.output(
+				`\n=== Munging composer.json to fetch built packages and remove test-only deps ===\n\n`
+			);
+
+			// Point to the built copies of all (known) dependencies, in a consistent order,
 			// to avoid vendor/composer/installed.json changing randomly every build.
 			const deps = new Set( t.ctx.dependencies.get( t.project ) );
 			for ( const dep of deps ) {
@@ -718,51 +860,60 @@ async function buildProject( t ) {
 					deps.add( d );
 				}
 			}
-			const versions = {};
+			const versionedPkgs = [];
+			const allPkgs = [];
 			for ( const dep of [ ...deps ].sort() ) {
 				if ( t.ctx.versions[ dep ] ) {
-					versions[ t.ctx.versions[ dep ].name ] = t.ctx.versions[ dep ].runversion;
+					allPkgs.push( t.ctx.versions[ dep ].name );
+					if ( t.ctx.versions[ dep ].runversion === null ) {
+						delete composerJson[ 'require-dev' ]?.[ t.ctx.versions[ dep ].name ];
+					} else {
+						versionedPkgs.push( {
+							type: 'path',
+							url: t.ctx.versions[ dep ].path,
+							options: {
+								monorepo: true,
+								versions: {
+									[ t.ctx.versions[ dep ].name ]: t.ctx.versions[ dep ].runversion,
+								},
+							},
+						} );
+					}
+				}
+			}
+			if ( versionedPkgs.length > 0 ) {
+				composerJson.repositories.splice( idx, 0, ...versionedPkgs );
+			}
+
+			// Remove test-only deps. No need to install or publish them.
+			if ( composerJson.extra?.dependencies?.[ 'test-only' ]?.length > 0 ) {
+				for ( const dep of composerJson.extra.dependencies[ 'test-only' ] ) {
+					const depName = JSON.parse(
+						await fs.readFile( `projects/${ dep }/composer.json`, { encoding: 'utf8' } )
+					).name;
+					delete composerJson[ 'require-dev' ]?.[ depName ];
 				}
 			}
 
-			if (
-				Object.keys( versions ).length > 0 ||
-				composerJson.extra?.dependencies?.[ 'test-only' ]?.length > 0
-			) {
-				t.output(
-					`\n=== Munging composer.json to fetch built packages and/or remove test-only deps ===\n\n`
-				);
-				if ( Object.keys( versions ).length > 0 ) {
-					composerJson.repositories.splice( idx, 0, {
-						type: 'path',
-						url: t.argv.forMirrors + '/*/*',
-						options: {
-							monorepo: true,
-							versions,
-						},
-					} );
-				}
-				if ( composerJson.extra?.dependencies?.[ 'test-only' ]?.length > 0 ) {
-					for ( const dep of composerJson.extra.dependencies[ 'test-only' ] ) {
-						const depName = JSON.parse(
-							await fs.readFile( `projects/${ dep }/composer.json`, { encoding: 'utf8' } )
-						).name;
-						delete composerJson[ 'require-dev' ]?.[ depName ];
-					}
-				}
-				await writeFileAtomic(
-					`${ t.cwd }/composer.json`,
-					JSON.stringify( composerJson, null, '\t' ) + '\n',
-					{ encoding: 'utf8' }
-				);
-				// Update composer.lock too, if any and if we're installing.
-				if ( ! skipInstall && ( await fsExists( `${ t.cwd }/composer.lock` ) ) ) {
-					await t.execa( 'composer', [ 'update', '--no-install', ...Object.keys( versions ) ], {
-						cwd: t.cwd,
-						stdio: [ 'ignore', 'inherit', 'inherit' ],
-						buffer: false,
-					} );
-				}
+			// Remove the fallback to the unbuilt monorepo packages. Everything *should* already be handled above.
+			// Unknown indirect deps via a third-party package (e.g. automattic/woocommerce-analytics) will get
+			// resolved from Packagist.
+			composerJson.repositories = composerJson.repositories.filter(
+				r => ! r.options?.monorepo || r.options?.versions
+			);
+
+			await writeFileAtomic(
+				`${ t.cwd }/composer.json`,
+				JSON.stringify( composerJson, null, '\t' ) + '\n',
+				{ encoding: 'utf8' }
+			);
+			// Update composer.lock too, if any and if we're installing.
+			if ( ! skipInstall && allPkgs.length && ( await fsExists( `${ t.cwd }/composer.lock` ) ) ) {
+				await t.execa( 'composer', [ 'update', '--no-install', ...allPkgs ], {
+					cwd: t.cwd,
+					stdio: [ 'ignore', 'inherit', 'inherit' ],
+					buffer: false,
+				} );
 			}
 		}
 	}
@@ -771,11 +922,13 @@ async function buildProject( t ) {
 	if ( skipInstall ) {
 		await t.output( `Skipping composer install for CI build of non-plugin with no build script\n` );
 	} else {
-		await t.execa( 'composer', await getInstallArgs( t.project, 'composer', t.argv ), {
-			cwd: t.cwd,
-			stdio: [ 'ignore', 'inherit', 'inherit' ],
-			buffer: false,
-		} );
+		await t.time( 'install', async () =>
+			t.execa( 'composer', await getInstallArgs( t.project, 'composer', t.argv ), {
+				cwd: t.cwd,
+				stdio: [ 'ignore', 'inherit', 'inherit' ],
+				buffer: false,
+			} )
+		);
 	}
 
 	// Build.
@@ -783,15 +936,32 @@ async function buildProject( t ) {
 	if ( script === null ) {
 		await t.output( `No build scripts are defined for ${ t.project }\n` );
 	} else {
-		await t.execa( 'composer', [ 'run', '--timeout=0', script ], {
-			cwd: t.cwd,
-			stdio: [ 'ignore', 'inherit', 'inherit' ],
-			buffer: false,
-		} );
+		await t.time( 'build', async () =>
+			t.execa( 'composer', [ 'run', '--timeout=0', script ], {
+				cwd: t.cwd,
+				stdio: [ 'ignore', 'inherit', 'inherit' ],
+				buffer: false,
+			} )
+		);
 	}
 
 	// If we're not mirroring, the build is done. Mirroring has a bunch of stuff to do yet.
 	if ( ! t.argv.forMirrors ) {
+		if ( t.ctx.cache ) {
+			t.ctx.cache.built++;
+			const { fingerprints, graph } = t.ctx.cache;
+			const fp = fingerprints.get( t.project );
+			if ( fp ) {
+				const depFps = new Map(
+					[ ...( graph.get( t.project ) ?? [] ) ]
+						.filter( d => fingerprints.has( d ) )
+						.map( d => [ d, fingerprints.get( d ) ] )
+				);
+				await writeManifest( t.project, fp, depFps ).catch( e =>
+					t.output( `\nCould not write the build-cache manifest: ${ e.message }\n` )
+				);
+			}
+		}
 		return;
 	}
 
@@ -800,6 +970,13 @@ async function buildProject( t ) {
 	const gitSlug = composerJson.extra?.[ 'mirror-repo' ];
 	if ( typeof gitSlug !== 'string' || gitSlug === '' ) {
 		t.output( `No mirror repo is configured for ${ t.project }\n` );
+		t.ctx.versions[ t.project ] = {
+			name: composerJson.name,
+			jsName: undefined,
+			path: null,
+			version: null,
+			runversion: null,
+		};
 		return;
 	}
 	t.output( `Repo name: ${ gitSlug }\n` );
@@ -812,12 +989,14 @@ async function buildProject( t ) {
 	// Copy standard .github.
 	await copyDirectory( '.github/files/mirror-.github', npath.join( buildDir, '.github' ) );
 
-	// Copy autotagger, autorelease, wp-svn-autopublish, and/or npmjs-autopublisher if enabled.
-	if ( composerJson.extra?.autotagger ) {
-		await copyDirectory( '.github/files/gh-autotagger', npath.join( buildDir, '.github' ) );
-	}
+	// Copy autorelease, wp-svn-autopublish, and/or npmjs-autopublisher if enabled.
 	if ( composerJson.extra?.autorelease ) {
 		await copyDirectory( '.github/files/gh-autorelease', npath.join( buildDir, '.github' ) );
+		if ( composerJson.extra.autorelease[ 'rolling-release' ] ) {
+			const file = npath.join( buildDir, '.github/workflows/autorelease.yml' );
+			const contents = await fs.readFile( file, 'utf8' );
+			await fs.writeFile( file, contents.replace( '\n  # schedule:', '\n  schedule:' ) );
+		}
 	}
 	if ( composerJson.extra?.[ 'wp-svn-autopublish' ] ) {
 		await copyDirectory( '.github/files/gh-wp-svn-autopublish', npath.join( buildDir, '.github' ) );
@@ -899,29 +1078,35 @@ async function buildProject( t ) {
 	}
 
 	// Remove monorepo repos from composer.json.
-	if ( composerJson.repositories && composerJson.repositories.some( r => r.options?.monorepo ) ) {
-		composerJson.repositories = composerJson.repositories.filter( r => ! r.options?.monorepo );
-		if ( composerJson.repositories.length === 0 ) {
-			delete composerJson.repositories;
-		}
+	if ( composerJson.repositories ) {
+		if ( composerJson.repositories.some( r => r.options?.monorepo ) ) {
+			composerJson.repositories = composerJson.repositories.filter( r => ! r.options?.monorepo );
 
-		// Update '@dev' dependency version numbers in composer.json.
-		const composerDepTyes = [ 'require', 'require-dev' ];
-		for ( const key of composerDepTyes ) {
-			if ( composerJson[ key ] ) {
-				for ( const [ pkg, ver ] of Object.entries( composerJson[ key ] ) ) {
-					if ( ver === '@dev' ) {
-						for ( const ctxPkg of Object.values( t.ctx.versions ) ) {
-							if ( ctxPkg.name === pkg ) {
-								let massagedVer = ctxPkg.version;
-								massagedVer = `^${ massagedVer }`;
-								composerJson[ key ][ pkg ] = massagedVer;
-								break;
+			// Update '@dev' dependency version numbers in composer.json.
+			const composerDepTyes = [ 'require', 'require-dev' ];
+			for ( const key of composerDepTyes ) {
+				if ( composerJson[ key ] ) {
+					for ( const [ pkg, ver ] of Object.entries( composerJson[ key ] ) ) {
+						if ( ver === '@dev' ) {
+							for ( const ctxPkg of Object.values( t.ctx.versions ) ) {
+								if ( ctxPkg.name === pkg ) {
+									if ( key === 'require-dev' && ctxPkg.version === null ) {
+										delete composerJson[ key ][ pkg ];
+									} else {
+										let massagedVer = ctxPkg.version;
+										massagedVer = `^${ massagedVer }`;
+										composerJson[ key ][ pkg ] = massagedVer;
+									}
+									break;
+								}
 							}
 						}
 					}
 				}
 			}
+		}
+		if ( composerJson.repositories.length === 0 ) {
+			delete composerJson.repositories;
 		}
 
 		await writeFileAtomic(
@@ -1002,13 +1187,29 @@ async function buildProject( t ) {
 		await fs.writeFile( `${ buildDir }/.npmignore`, ignore, { encoding: 'utf8' } );
 	}
 
-	// If autorelease is active, flag .git files to be excluded from the archive.
-	if ( composerJson.extra?.autorelease ) {
+	// Flag .git* files to be excluded from the archive, and strip any production-exclude and production-include attributes.
+	{
 		let rules = '# Automatically generated rules.\n/.git*\texport-ignore\n';
 		if ( await fsExists( `${ buildDir }/.gitattributes` ) ) {
-			rules +=
-				'\n# Package attributes file.\n' +
-				( await fs.readFile( `${ buildDir }/.gitattributes`, { encoding: 'utf8' } ) );
+			const pkgrules = ( await fs.readFile( `${ buildDir }/.gitattributes`, { encoding: 'utf8' } ) )
+				.split( /(?<=\n)/ )
+				.reduce(
+					( [ kept, pending ], line ) => {
+						if ( /^\s*$|^#/.test( line ) ) {
+							pending += line;
+							return [ kept, pending ];
+						}
+						if ( ! /\sproduction-(?:include|exclude)\s*$/.test( line ) ) {
+							kept += pending + line;
+						}
+						return [ kept, '' ];
+					},
+					[ '', '' ]
+				)[ 0 ]
+				.replace( /\n\n+|\n*$/g, '\n' );
+			if ( ! pkgrules.match( /^\s*$/ ) ) {
+				rules += '\n# Package attributes file.\n' + pkgrules;
+			}
 		}
 		await fs.writeFile( `${ buildDir }/.gitattributes`, rules, { encoding: 'utf8' } );
 	}
@@ -1069,6 +1270,7 @@ async function buildProject( t ) {
 	t.ctx.versions[ t.project ] = {
 		name: composerJson.name,
 		jsName: packageJson?.name,
+		path: buildDir,
 		version: projectVersionNumber,
 		runversion: projectRunVersionNumber,
 	};

@@ -7,21 +7,36 @@
  * until #48236 lands.
  */
 import { AdminPage } from '@automattic/jetpack-components';
+// Deep imports (not the package barrel): wp-build's esbuild bundles the whole
+// re-export graph of a barrel, and the connection barrel pulls in the
+// disconnect-dialog's `.jpg` imports, which esbuild has no loader for.
+import useConnectionErrorNotice, {
+	ConnectionError,
+} from '@automattic/jetpack-connection/use-connection-error-notice';
 import { useQuery } from '@tanstack/react-query';
 import { DataViews } from '@wordpress/dataviews';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
+import { Notice } from '@wordpress/ui';
 import fastDeepEqual from 'fast-deep-equal/es6';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { activityLogQuery, activityLogGroupCountsQuery } from '../../hooks/use-activity-log';
+import { useCallback, useMemo, useState } from 'react';
+import { config } from '../../config';
+import {
+	activityLogQuery,
+	activityLogGroupCountsQuery,
+	activityLogActorsQuery,
+} from '../../hooks/use-activity-log';
 import { useAnalytics } from '../../hooks/use-analytics';
 import { usePersistentView } from '../../hooks/use-persistent-view';
-import { DateRangePicker } from '../DateRangePicker';
+import { usePresetFilters } from '../../hooks/use-preset-filters';
+import { DateRangePicker, DateRangePickerPlaceholder } from '../DateRangePicker';
 import { formatYmd, parseYmdLocal } from '../DateRangePicker/datetime';
+import { LockedDataViewsUI } from './LockedDataViewsUI';
 import { UpsellCallout } from './UpsellCallout';
 import { useActivityActions } from './actions';
 import { transformActivityLogEntry } from './activity-transformer';
+import { ALL_AI_AGENTS_ACTOR_ID } from './actor-elements';
 import { useActivityFields } from './fields';
-import { extractActivityLogTypeValues } from './filters';
+import { extractActivityLogTypeValues, extractActorIdValues } from './filters';
 import { DEFAULT_LAYOUTS, DEFAULT_VIEW } from './views';
 import type { Activity, ActivityLogParams } from './types';
 import type { Field, Filter, View } from '@wordpress/dataviews';
@@ -80,6 +95,76 @@ const readHasActivityLogsAccess = (): boolean => {
 	return JPACTIVITYLOG_INITIAL_STATE?.siteData?.hasActivityLogsAccess !== false;
 };
 
+type ErrorNoticeState = {
+	status: 'error' | 'warning';
+	message: string;
+};
+
+/**
+ * Pull a string message off whatever react-query handed us in `error`.
+ * Anything else falls back to an empty string so the caller can swap in
+ * the generic copy.
+ *
+ * @param error - Whatever value react-query stored in its `error` slot.
+ * @return The extracted message, or `''` when none is present.
+ */
+const extractErrorMessage = ( error: unknown ): string => {
+	if ( error && typeof error === 'object' && 'message' in error ) {
+		return typeof error.message === 'string' ? error.message : '';
+	}
+	return '';
+};
+
+/**
+ * Compute the error/warning notice to show above the DataViews table.
+ *
+ * @param isListError     - Whether the list query failed.
+ * @param listError       - The raw error value from the list query.
+ * @param hasAuxError     - Whether either the filters or actors query failed.
+ * @param hasExistingRows - Whether the table is currently displaying previously-loaded rows.
+ * @return The notice descriptor, or `null` when all queries succeeded.
+ */
+const buildErrorNotice = (
+	isListError: boolean,
+	listError: unknown,
+	hasAuxError: boolean,
+	hasExistingRows: boolean
+): ErrorNoticeState | null => {
+	if ( isListError ) {
+		// A failed refetch keeps the previous rows on screen, so a red error notice would contradict them.
+		if ( hasExistingRows ) {
+			return {
+				status: 'warning',
+				message: __(
+					'Couldn’t refresh the activity log. The events shown may be out of date.',
+					'jetpack-activity-log'
+				),
+			};
+		}
+		const rawMessage = extractErrorMessage( listError );
+		return {
+			status: 'error',
+			message: rawMessage
+				? sprintf(
+						/* translators: %s is the underlying error message returned by the server. */
+						__( 'Couldn’t load the activity log: %s', 'jetpack-activity-log' ),
+						rawMessage
+					)
+				: __( 'Couldn’t load the activity log. Try refreshing the page.', 'jetpack-activity-log' ),
+		};
+	}
+	if ( hasAuxError ) {
+		return {
+			status: 'warning',
+			message: __(
+				'Filter options are temporarily unavailable, but all events are loaded correctly.',
+				'jetpack-activity-log'
+			),
+		};
+	}
+	return null;
+};
+
 /**
  * The Activity Log admin page. Renders the DataViews table and drives
  * its dataset/filter/counts queries against /jetpack/v4/activity-log.
@@ -89,96 +174,12 @@ const readHasActivityLogsAccess = (): boolean => {
 export default function ActivityLog() {
 	const { gmtOffset, timezoneString, locale } = readSiteTimeContext();
 	const hasActivityLogsAccess = readHasActivityLogsAccess();
-	const { view, setView, resetView, isViewModified } = usePersistentView( DEFAULT_VIEW );
+	const presetFilters = usePresetFilters( hasActivityLogsAccess );
+	const { view, setView, resetView, isViewModified } = usePersistentView(
+		DEFAULT_VIEW,
+		presetFilters
+	);
 	const { tracks } = useAnalytics();
-	const wrapperRef = useRef< HTMLDivElement >( null );
-
-	// DataViews' `Action` API doesn't expose a tooltip prop, so the
-	// disabled "Manage backup" stub renders without any hint as to *why*
-	// it can't be clicked. Attach a `title` to those buttons after each
-	// render so users hovering get the "Coming soon" context — and
-	// screen readers pick it up too. The MutationObserver re-runs on
-	// pagination / filter changes, when DataViews swaps the row DOM.
-	//
-	// TODO(#48236): drop this whole effect. Once the Backup wp-admin
-	// page lands the action stops being a stub and the row will render
-	// as an enabled link, so this textContent-matching DOM hack — which
-	// is fragile across translations and re-fires on every DataViews
-	// mutation — won't be needed at all.
-	useEffect( () => {
-		const wrapper = wrapperRef.current;
-		if ( ! wrapper ) {
-			return;
-		}
-		const manageBackupLabel = __( 'Manage backup', 'jetpack-activity-log' );
-		const tooltipText = __( 'Coming soon', 'jetpack-activity-log' );
-		const apply = ( root: ParentNode ) => {
-			const buttons = root.querySelectorAll< HTMLButtonElement >(
-				'.dataviews-item-actions button[disabled]'
-			);
-			buttons.forEach( btn => {
-				if (
-					btn.textContent?.trim() === manageBackupLabel &&
-					btn.getAttribute( 'title' ) !== tooltipText
-				) {
-					btn.setAttribute( 'title', tooltipText );
-				}
-			} );
-		};
-		apply( wrapper );
-		const observer = new MutationObserver( () => apply( wrapper ) );
-		observer.observe( wrapper, { subtree: true, childList: true } );
-		return () => observer.disconnect();
-	}, [] );
-
-	// On free tier, neutralize DataViews' real search + filter cluster
-	// (the `.dataviews__search` Stack rendered by `DataViews`'s default
-	// UI). We let DataViews ship its own toolbar so the page tracks
-	// upstream changes for free, then attach: `aria-disabled` for
-	// assistive tech, a `title` attribute that surfaces the upgrade
-	// nudge as a native browser tooltip on hover, and `tabindex="-1"`
-	// on every focusable descendant so the cluster is unreachable via
-	// keyboard. Pointer-event blocking on the children is handled in
-	// CSS via the `[aria-disabled="true"]` rule.
-	// `MutationObserver` re-applies after DataViews remounts the
-	// toolbar / re-renders the input (e.g., on initial fetch resolution
-	// or layout switch) so React's render doesn't strip the attributes.
-	useEffect( () => {
-		if ( hasActivityLogsAccess ) {
-			return;
-		}
-
-		const wrapper = wrapperRef.current;
-		if ( ! wrapper ) {
-			return;
-		}
-
-		const tooltipText = __( 'Upgrade your plan to use this feature.', 'jetpack-activity-log' );
-
-		const apply = ( root: ParentNode ) => {
-			const cluster = root.querySelector< HTMLElement >( '.dataviews__search' );
-			if ( ! cluster ) {
-				return;
-			}
-
-			if ( cluster.getAttribute( 'aria-disabled' ) !== 'true' ) {
-				cluster.setAttribute( 'aria-disabled', 'true' );
-				cluster.setAttribute( 'title', tooltipText );
-			}
-
-			cluster.querySelectorAll< HTMLElement >( 'input, button, [tabindex]' ).forEach( el => {
-				if ( el.getAttribute( 'tabindex' ) !== '-1' ) {
-					el.setAttribute( 'tabindex', '-1' );
-				}
-			} );
-		};
-
-		apply( wrapper );
-		const observer = new MutationObserver( () => apply( wrapper ) );
-		observer.observe( wrapper, { subtree: true, childList: true } );
-
-		return () => observer.disconnect();
-	}, [ hasActivityLogsAccess ] );
 
 	// Date-range defaults to "Last 7 days" anchored at the site's calendar
 	// today (not the browser's) — matches Calypso's `getDefaultDateRange`.
@@ -197,6 +198,11 @@ export default function ActivityLog() {
 	const activityLogTypeValues = useMemo( () => {
 		const filters = ( view.filters as Filter[] | undefined ) ?? [];
 		return extractActivityLogTypeValues( filters );
+	}, [ view.filters ] );
+
+	const actorIdValues = useMemo( () => {
+		const filters = ( view.filters as Filter[] | undefined ) ?? [];
+		return extractActorIdValues( filters );
 	}, [ view.filters ] );
 
 	const searchTerm = view.search?.trim() ?? '';
@@ -224,11 +230,17 @@ export default function ActivityLog() {
 			after: afterIso,
 			before: beforeIso,
 		};
+		if ( config.hiddenGroups.length ) {
+			params.not_group = config.hiddenGroups;
+		}
 		if ( searchTerm ) {
 			params.text_search = searchTerm;
 		}
 		if ( activityLogTypeValues.length ) {
 			params.group = activityLogTypeValues;
+		}
+		if ( actorIdValues.length ) {
+			params.actor = actorIdValues;
 		}
 		return params;
 	}, [
@@ -237,6 +249,7 @@ export default function ActivityLog() {
 		view.page,
 		searchTerm,
 		activityLogTypeValues,
+		actorIdValues,
 		afterIso,
 		beforeIso,
 	] );
@@ -245,6 +258,8 @@ export default function ActivityLog() {
 		data: activityLogData,
 		isFetching: isFetchingData,
 		isLoading: isLoadingList,
+		isError: isListError,
+		error: listError,
 	} = useQuery( {
 		...activityLogQuery( listParams ),
 		select: data => ( {
@@ -257,15 +272,65 @@ export default function ActivityLog() {
 	// filter counts match what's displayed), but excludes `text_search`
 	// so the filter dropdown stays stable as users type (matches
 	// Calypso's behavior at logs-activity/dataviews/index.tsx:100-102).
-	const { data: groupCountsData, isFetching: isFetchingFilters } = useQuery(
+	const {
+		data: groupCountsData,
+		isFetching: isFetchingFilters,
+		isError: isFiltersError,
+	} = useQuery(
 		activityLogGroupCountsQuery( {
+			number: 1000,
+			after: afterIso,
+			before: beforeIso,
+			...( config.hiddenGroups.length && { not_group: config.hiddenGroups } ),
+		} )
+	);
+
+	// Actors query feeds the "Performed by" dropdown. Same date window as
+	// the list / counts queries so the available options match what's on
+	// screen, and intentionally independent of the current filter state so
+	// selections don't shrink the dropdown to themselves.
+	//
+	// `number: 1000` matches the upstream REST schema's max for events
+	// scanned. On very large windows where >1000 events exist, actors who
+	// only appear beyond the scan horizon won't surface in the dropdown
+	// — bumping that ceiling would need a coordinated change to the
+	// Jetpack proxy and the WPCOM endpoint.
+	const {
+		data: actorsData,
+		isFetching: isFetchingActors,
+		isError: isActorsError,
+	} = useQuery(
+		activityLogActorsQuery( {
 			number: 1000,
 			after: afterIso,
 			before: beforeIso,
 		} )
 	);
 
-	const isFetching = isFetchingData || isFetchingFilters;
+	const isFetching = isFetchingData || isFetchingFilters || isFetchingActors;
+
+	const logData = ( activityLogData?.activityLogs ?? [] ) as Activity[];
+
+	const { hasConnectionError } = useConnectionErrorNotice();
+
+	// Prefer the shared connection-error notice when a connection error is stored;
+	// the failure is likely caused by it.
+	const showConnectionError = isListError && hasConnectionError;
+	// Hold the generic notice until the list query settles, so the aux warning
+	// doesn't flash before the list errors.
+	const showGenericNotice = ! showConnectionError && ! isLoadingList;
+
+	// Surface request failures so a broken WPCOM round-trip doesn't read as "no events".
+	const errorNotice = useMemo< ErrorNoticeState | null >(
+		() =>
+			buildErrorNotice(
+				isListError,
+				listError,
+				isFiltersError || isActorsError,
+				logData.length > 0
+			),
+		[ isListError, listError, isFiltersError, isActorsError, logData.length ]
+	);
 
 	const paginationInfo = {
 		totalItems: activityLogData?.totalItems ?? 0,
@@ -273,16 +338,26 @@ export default function ActivityLog() {
 		// controls. The server-side clamp in REST_Controller already caps
 		// the returned set at FREE_TIER_ITEM_CAP; this just keeps the UI
 		// honest.
-		totalPages: hasActivityLogsAccess ? activityLogData?.totalPages ?? 0 : 0,
+		totalPages: hasActivityLogsAccess ? ( activityLogData?.totalPages ?? 0 ) : 0,
 	};
 
-	const fields = useActivityFields( {
+	const activityFields = useActivityFields( {
 		gmtOffset,
 		timezoneString,
 		activityLogTypes: groupCountsData?.groups,
+		actors: actorsData?.actors,
+		isAllAiAgentsActive: actorIdValues.includes( ALL_AI_AGENTS_ACTOR_ID ),
 	} );
+	// Without this, the table's column menus offer "Add filter" on the free tier too.
+	const fields = useMemo(
+		() =>
+			hasActivityLogsAccess
+				? activityFields
+				: activityFields.map( field => ( { ...field, filterBy: false as const } ) ),
+		[ activityFields, hasActivityLogsAccess ]
+	);
 
-	const actions = useActivityActions( { isLoading: isFetching } );
+	const actions = useActivityActions( { isLoading: isFetching, tracks } );
 
 	const onChangeView = useCallback(
 		( next: View ) => {
@@ -314,11 +389,13 @@ export default function ActivityLog() {
 				} );
 			}
 			if ( filtersChanged ) {
-				const activityTypes = extractActivityLogTypeValues(
-					( next.filters as Filter[] | undefined ) ?? []
-				);
+				const nextFilters = ( next.filters as Filter[] | undefined ) ?? [];
+				const activityTypes = extractActivityLogTypeValues( nextFilters );
+				const actorIds = extractActorIdValues( nextFilters );
 				const eventProps: Record< string, boolean | number > = {
 					num_groups_selected: activityTypes.length,
+					num_actors_selected: actorIds.length,
+					actor_filter_includes_mcp: actorIds.some( id => id.startsWith( 'mcp:' ) ),
 				};
 				let totalActivitiesSelected = 0;
 				Object.entries( groupCountsData?.groups ?? {} ).forEach( ( [ groupKey, { count } ] ) => {
@@ -373,14 +450,11 @@ export default function ActivityLog() {
 
 	const getItemId = useCallback( ( item: Activity ) => item.activityId.toString(), [] );
 
-	const logData = ( activityLogData?.activityLogs ?? [] ) as Activity[];
-
 	// Mounting the picker as an admin-ui `actions` slot places it in the
 	// AdminPage header alongside the title/subtitle — matches MSD's
-	// layout for the logs pages. On free tier the picker renders as a
-	// disabled upgrade affordance (no popover, hover tooltip), keeping
-	// the page surface visually consistent with the paid version.
-	const headerActions = (
+	// layout for the logs pages. The free tier ignores dates server-side,
+	// so it gets an empty, locked picker rather than a range.
+	const headerActions = hasActivityLogsAccess ? (
 		<DateRangePicker
 			start={ dateRange.start }
 			end={ dateRange.end }
@@ -388,9 +462,9 @@ export default function ActivityLog() {
 			timezoneString={ timezoneString }
 			gmtOffset={ gmtOffset }
 			locale={ locale }
-			disabled={ ! hasActivityLogsAccess }
-			disabledTooltipText={ __( 'Upgrade your plan to use this feature.', 'jetpack-activity-log' ) }
 		/>
+	) : (
+		<DateRangePickerPlaceholder />
 	);
 
 	return (
@@ -405,10 +479,10 @@ export default function ActivityLog() {
 			unwrapped
 		>
 			<div
-				ref={ wrapperRef }
 				className={
 					'jp-activity-log__dataviews-wrapper' +
-					( hasActivityLogsAccess ? '' : ' jp-activity-log__dataviews-wrapper--free-tier' )
+					( hasActivityLogsAccess ? '' : ' jp-activity-log__dataviews-wrapper--free-tier' ) +
+					( config.apiSource === 'wpcom' ? ' jp-activity-log__dataviews-wrapper--wpcom' : '' )
 				}
 			>
 				{ /*
@@ -422,6 +496,22 @@ export default function ActivityLog() {
 				 * overrides needed.
 				 */ }
 				<div className="jp-activity-log__inner">
+					{ showConnectionError ? (
+						<ConnectionError
+							trackingContext="activity-log"
+							context={ __(
+								'Your activity log couldn’t load because your site isn’t fully connected to WordPress.com.',
+								'jetpack-activity-log'
+							) }
+						/>
+					) : (
+						showGenericNotice &&
+						errorNotice && (
+							<Notice.Root intent={ errorNotice.status }>
+								<Notice.Description>{ errorNotice.message }</Notice.Description>
+							</Notice.Root>
+						)
+					) }
 					<DataViews< Activity >
 						data={ logData }
 						isLoading={ isFetching || isLoadingList }
@@ -448,15 +538,7 @@ export default function ActivityLog() {
 						defaultLayouts={ DEFAULT_LAYOUTS }
 						onChangeView={ onChangeView }
 						onReset={ isViewModified ? onResetView : false }
-						// On the free tier, lock the perPage selector to the
-						// capped size. DataViews keeps rendering its real
-						// toolbar (search + filter toggle + cog); the
-						// search/filter cluster is neutralized by the
-						// `aria-disabled` + `tabindex="-1"` overlay
-						// applied in the effect above — Calypso's
-						// equivalent switch at logs-activity/dataviews/
-						// index.tsx:201-208 hides them, but we want the
-						// upgrade affordance to be discoverable on hover.
+						// On the free tier, lock the perPage selector to the capped size.
 						config={
 							hasActivityLogsAccess
 								? undefined
@@ -469,7 +551,9 @@ export default function ActivityLog() {
 									: __( 'No activities', 'jetpack-activity-log' ) }
 							</p>
 						}
-					/>
+					>
+						{ hasActivityLogsAccess ? undefined : <LockedDataViewsUI /> }
+					</DataViews>
 					{ ! hasActivityLogsAccess && ! isFetching && logData.length > 0 && <UpsellCallout /> }
 				</div>
 			</div>

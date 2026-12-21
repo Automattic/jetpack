@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Sync: Stop the plugin and theme file editors from emptying a file when WordPress reverts a rejected edit.

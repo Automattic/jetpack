@@ -2,6 +2,390 @@
 
 ### This is a list detailing changes for the Jetpack RNA Components package releases.
 
+## [10.0.2] - 2026-12-17
+### Changed
+- Internal updates.
+
+## [10.0.1] - 2026-12-17
+### Changed
+- Update dependencies.
+
+## [10.0.0] - 2026-12-16
+### Added
+- Pricing table: Add a shared comparison for free, paid and bundle offers. [#56157]
+- ProductPrice: Allow callers to provide a discount percentage calculated from unrounded prices. [#56154]
+
+### Changed
+- Update package dependencies. [#55217]
+
+### Removed
+- CheckboxCard: Replace the `previewUrl` and `onPreviewClick` props with an `actions` slot, so each consumer renders its own links under the title. [#55909]
+
+### Fixed
+- Pricing: Show consistent discounts and billing periods when comparing plans. [#56253]
+- Pricing table: Place a header's only element at the bottom of the header, where a priced header puts its button. [#56015]
+
+## [9.0.2] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [9.0.1] - 2026-12-10
+### Added
+- HighlightBanner: Add an optional icon before the copy. [#53942]
+
+## [9.0.0] - 2026-12-10
+### Removed
+- Remove the unused `BoostScoreGraph` and `Popover` components, the `isFirstMonthTrial` helper, and the unexported `getSiteAdminUrl` tool. Use `Popover` from `@wordpress/ui` instead of the removed `Popover`. [#55951]
+- Remove the `AutomatticBylineLogo` export; the byline is now rendered directly by `JetpackFooter`. [#55952]
+
+## [8.0.3] - 2026-12-07
+### Changed
+- Update dependencies.
+
+## [8.0.2] - 2026-12-04
+### Changed
+- Update package dependencies. [#55619] [#55621]
+
+### Fixed
+- Pricing table: Line up the last feature row's name with its values. [#55688]
+
+## [8.0.1] - 2026-12-01
+### Changed
+- Update package dependencies. [#55595]
+
+## [8.0.0] - 2026-11-30
+### Added
+- Add an optional `closeOnClickOutsideExceptRef` prop to `IconTooltip`, for a caller's own field whose clicks shouldn't close the tooltip. Escape still closes the tooltip while focus is in that field. [#54943]
+- Footer: Add a `showFeaturesLink` prop so a page that already links to Features can leave it out of the footer. [#55266]
+
+### Removed
+- Remove the unused `H2` heading component; use `Text` with `variant="headline-medium"` instead. [#55439]
+
+### Fixed
+- Media library: Skip the scripts and styles the page already loaded, even when they were concatenated. [#55349]
+
+## [7.1.0] - 2026-11-23
+### Added
+- Add loadMediaLibrary(), which loads the WordPress media library when a dashboard first opens it. [#55120]
+
+### Fixed
+- JetpackFooter: Show the My Jetpack links on WordPress.com sites where the host shows My Jetpack. [#55174]
+- JitmSlot: Take the JITM container back when the admin shell shows the slot's dashboard again. [#55075]
+
+## [7.0.0] - 2026-11-17
+### Removed
+- Remove the deprecated `GlobalNotices` component, `useGlobalNotices` hook and `globalNoticesStore`; use `@wordpress/notices` directly. [#55007]
+
+## [6.3.0] - 2026-11-16
+### Added
+- Add a HighlightBanner component: Jetpack's dark green banner with gradient orbs, previously copied into the Jetpack plugin and My Jetpack. [#54518]
+
+### Changed
+- Update package dependencies. [#54703]
+
+## [6.2.1] - 2026-11-06
+### Fixed
+- Footer: Show the Features link to administrators only.
+
+## [6.2.0] - 2026-11-04
+### Added
+- Add a SidebarFooter component for actions pinned to the bottom of a sidebar. [#54229]
+
+### Changed
+- Gravatar Hovercards: Update @gravatar-com/hovercards to 0.17.0, which adds defensive escaping of Gravatar profile data. [#54379]
+- StatCard: Use the design system tooltip. [#54512]
+- Update package dependencies. [#54512]
+
+### Fixed
+- JetpackFooter: Keep the footer styles in production builds. [#54512]
+
+## [6.1.1] - 2026-11-02
+### Changed
+- Update package dependencies. [#53869]
+
+## [6.1.0] - 2026-10-28
+### Added
+- Add a PeriodSelector component: a dropdown of period presets with optional previous and next buttons. [#54149]
+- Add a RadioCard component. [#54212]
+- AdminPage: Add a `jp-admin-page__content` class to the content container. [#54105]
+- PeriodSelector: Add a disabled prop. [#54202]
+- Period Selector: Add a label that screen readers announce with the selected period. [#54209]
+
+### Changed
+- AutomatticIconLogo: Use the black Automattic symbol by default, without blue. [#54208]
+- Update package dependencies. [#54118]
+
+## [6.0.0] - 2026-10-26
+### Added
+- AdminPage: Add an ariaLabel prop that names the page region when the header shows breadcrumbs instead of a title. [#54055]
+- AdminPage: Add a page action button that shows only its icon on screens 480px wide or narrower. [#53921]
+- JetpackFooter: Add an entry without the stylesheet, and export the stylesheet on its own, so script-module builds can bundle the footer. [#53971]
+- Support React 19. [#53882]
+
+### Changed
+- TermsOfService: Render with Text from @wordpress/ui. The `variant` prop now takes a @wordpress/ui Text variant, and the legacy Text spacing and `component` props are removed. [#53892]
+- Update package dependencies. [#53951]
+
+### Removed
+- Remove the `NumberControl` component. Use `InputControl` from `@wordpress/ui` instead. [#54046]
+
+### Fixed
+- AdminPage: Stop clearing the shared REST API nonce and root when a page doesn't pass them. [#53397]
+
+## [5.0.1] - 2026-10-20
+### Changed
+- Internal updates.
+
+## [5.0.0] - 2026-10-19
+### Added
+- Add a CheckboxCard component. [#53733]
+- AdminPage: Add a `globalControls` slot for Jetpack-wide controls, shown after the page actions in the header. [#53631]
+
+### Changed
+- Gravatar: Use the WordPress Design System neutral surface color token for the placeholder background. [#53800]
+- Update package dependencies. [#53806]
+
+### Removed
+- Remove ProgressBar component. Use Progress or Meter from @wordpress/ui instead. [#53801]
+
+## [4.0.4] - 2026-10-15
+### Changed
+- Update package dependencies. [#53004]
+
+## [4.0.3] - 2026-10-14
+### Changed
+- Update dependencies.
+
+## [4.0.2] - 2026-10-12
+### Changed
+- Internal updates.
+
+## [4.0.1] - 2026-10-06
+### Changed
+- Jetpack Footer: Link to the My Jetpack Features tab instead of the retired Products tab. [#52778]
+
+## [4.0.0] - 2026-10-05
+### Changed
+- Update package dependencies. [#52999]
+
+### Removed
+- Remove the Notice component; use Notice from @wordpress/ui instead. [#52932]
+- Remove the unused ZendeskChat component. [#52074]
+
+## [3.3.0] - 2026-09-28
+### Added
+- Add a `JitmSlot` component that renders the Jetpack in-dashboard message slot and keeps the message across route changes. [#52641]
+- IconTooltip: Add a `label` prop to give the icon trigger an accessible name. [#52800]
+
+### Changed
+- IconTooltip: Keep focus on the trigger when a tooltip opens, and announce its content to screen readers. [#52736]
+- IconTooltip: Show the trigger's focus ring the way other WordPress buttons do. [#52736]
+- Use logical CSS properties so layouts mirror in right-to-left languages. [#52749]
+
+### Deprecated
+- Deprecate `GlobalNotices` and `useGlobalNotices`. Use `SnackbarNotices` from `@wordpress/notices` instead. [#52193]
+
+### Fixed
+- IconTooltip: Close a tooltip opened on hover when Escape is pressed, without moving focus. [#52799]
+
+## [3.2.0] - 2026-09-23
+### Added
+- IconTooltip: Add a `trigger` prop that renders a text trigger in place of the icon, and a `closeOnClickOutside` prop to keep a tooltip open while the visitor works elsewhere on the page. [#52704]
+
+### Fixed
+- Tooltips: Open info tooltips with Enter or Space, close them with Escape, and keep hover tooltips from taking focus. [#52661]
+- Tooltips: Resume tab order from the tooltip's trigger when focus leaves it. [#52661]
+
+## [3.1.2] - 2026-09-23
+### Fixed
+- DiffViewer: Fix some inefficient regular expressions. [#52582]
+- Footer: Hide Products and Help links when My Jetpack is unavailable. [#52557]
+
+## [3.1.1] - 2026-09-21
+### Changed
+- Update dependencies.
+
+## [3.1.0] - 2026-09-18
+### Added
+- IconTooltip: Add a `popoverClassName` prop to style the popover when it renders outside its wrapper. [#52465]
+
+### Changed
+- JetpackFooter: Link to the My Jetpack Features tab when it replaces the Products tab. [#52346]
+- Update package dependencies. [#52187]
+
+### Fixed
+- Notice, PricingTable: Keep the icons colored now that @wordpress/icons 16 draws them as strokes. [#52187]
+
+## [3.0.3] - 2026-09-15
+### Changed
+- Update package dependencies. [#52297]
+
+## [3.0.2] - 2026-09-14
+### Changed
+- Update dependencies.
+
+## [3.0.1] - 2026-09-09
+### Changed
+- Update dependencies.
+
+## [3.0.0] - 2026-09-08
+### Changed
+- Update package dependencies. [#51701]
+
+### Removed
+- Remove the deprecated Chip component in favor of Badge from @wordpress/ui. [#51927]
+- Remove unused components. [#51976]
+
+### Fixed
+- Admin page: Fix the page overlapping the admin menu in right-to-left languages. [#51963]
+
+## [2.3.0] - 2026-09-01
+### Added
+- Upsell Banner: Add an optional dismiss button. [#51441]
+
+### Changed
+- Update package dependencies. [#51303] [#51802]
+
+## [2.2.0] - 2026-08-19
+### Added
+- Gravatar: pick a stable Color Studio background color per email for initials identity avatars via bg_color [#50578]
+
+## [2.1.1] - 2026-08-06
+### Changed
+- Update package dependencies. [#50509]
+
+## [2.1.0] - 2026-08-03
+### Changed
+- Decorative card: Build on the shared Card component, inline the unlink glyph, and hide the card from assistive technology. [#50861]
+
+## [2.0.1] - 2026-07-27
+### Changed
+- Update package dependencies. [#50751]
+
+## [2.0.0] - 2026-07-22
+### Removed
+- Number Slider: remove the NumberSlider component. It wrapped the unmaintained react-slider dependency (which blocked React 19) and had a single consumer; use the WordPress RangeControl component from @wordpress/components directly instead. [#50289]
+
+## [1.12.17] - 2026-07-20
+### Changed
+- PricingTable: Add optional `breakpoint` prop to control the viewport width at which offers switch from columns to stacked blocks (defaults to 'large'). [#50567]
+- Update package dependencies. [#50510] [#50529]
+
+### Fixed
+- Jetpack Footer: Add explicit `display: flex` so the footer lays out horizontally on WordPress.com Simple sites instead of stacking vertically. [#50637]
+
+## [1.12.16] - 2026-07-13
+### Fixed
+- Pricing table: Align the highlighted column's gradient background to the right edge of the card. [#50346]
+
+## [1.12.15] - 2026-07-09
+### Changed
+- Update package dependencies. [#49272]
+- Update WPDS design tokens to the @wordpress/theme 0.16/0.17 names (see https://github.com/WordPress/gutenberg/blob/trunk/packages/theme/CHANGELOG.md#0160-2026-06-24 ). [#49272]
+
+## [1.12.14] - 2026-07-06
+### Changed
+- Update package dependencies. [#50097] [#50183] [#50212]
+
+## [1.12.13] - 2026-06-26
+### Changed
+- Internal updates.
+
+## [1.12.12] - 2026-06-25
+### Fixed
+- Icon tooltip: Type `iconCode` as `ReactElement` so it matches the `@wordpress/icons` Icon and `@wordpress/ui` 0.15 type definitions. [#49795]
+
+## [1.12.11] - 2026-06-24
+### Removed
+- Remove deprecated Spinner component. Use Spinner from @wordpress/components instead. [#49856]
+
+## [1.12.10] - 2026-06-23
+### Changed
+- Update package dependencies. [#49831]
+
+## [1.12.9] - 2026-06-22
+### Changed
+- Update package dependencies. [#49691] [#49757]
+
+## [1.12.8] - 2026-06-15
+### Changed
+- Update package dependencies. [#49631]
+
+## [1.12.7] - 2026-06-15
+### Changed
+- Internal updates.
+
+## [1.12.6] - 2026-06-09
+### Changed
+- Update package dependencies. [#49273]
+
+## [1.12.5] - 2026-06-08
+### Fixed
+- NavigatorModal: Keep the modal open when the control inside opens an external WP Modal. [#49389]
+
+## [1.12.4] - 2026-06-08
+### Changed
+- Internal updates.
+
+## [1.12.3] - 2026-06-03
+### Changed
+- Internal updates.
+
+## [1.12.2] - 2026-06-02
+### Changed
+- AdminPage: Ensure Hello Dolly doesn't require per-page overrides. [#48472]
+
+### Fixed
+- Pricing table: Render feature tooltips as a portal so they are no longer hidden behind the admin sidebar. [#49318]
+
+## [1.12.1] - 2026-06-01
+### Changed
+- Update package dependencies. [#48404]
+
+### Fixed
+- PricingCard: Render the CTA with the @wordpress/ui Button (solid variant) so it shows correct button styling instead of unstyled text. [#49197]
+
+## [1.12.0] - 2026-05-25
+### Added
+- Add subpath exports for `Button`, `PricingTable`, and `ProductPrice` so they can be imported directly from bundles that cannot import the package barrel. [#49063]
+
+### Changed
+- Replace self-imports via package name with relative imports to remove circular-dep risk. [#49096]
+
+### Fixed
+- AdminPage: Update the header-height tab-shift rule so it keeps matching after `@wordpress/admin-ui` 2.1 changed the page header element from `<header>` to `<div>`. [#49101]
+- AdminPage: Keep header height consistent across tabs so the tab strip no longer shifts vertically when switching tabs. [#49080]
+- AdminPage: Update the SCSS module's `> header` selectors to `> :first-child` so they keep matching after `@wordpress/admin-ui` 2.1 changed the page header element from `<header>` to `<div>`. [#49018]
+
+## [1.11.3] - 2026-05-21
+### Changed
+- Mark ContextualUpgradeTrigger as @deprecated. Use Notice from @wordpress/ui instead. The implementation is unchanged. [#48909]
+- Update package dependencies. [#48405] [#49012]
+
+## [1.11.2] - 2026-05-19
+### Changed
+- Deprecate Status; inline @wordpress/ui Text in consumers. [#48711]
+
+## [1.11.1] - 2026-05-14
+### Changed
+- Update package dependencies. [#48696]
+
+## [1.11.0] - 2026-05-11
+### Added
+- AdminPage: Add admin-page and jetpack-footer sub-path exports for use in wp-build dashboards. [#48510]
+- Global Notices: Add global-notices sub-path export for use in wp-build dashboards. [#48586]
+- Gravatar: Add a component with hovercard support at the `./gravatar` subpath, shared across products that render subscriber or response avatars. [#48581]
+
+### Changed
+- AdminPage: Update to @wordpress/admin-ui 2.0.0 and use the new `visual` prop to render the Jetpack logo alongside the page title. [#48410]
+- Components: Use Link from `@wordpress/ui` instead of ExternalLink. [#48529]
+
+### Removed
+- Components: Remove Gridicon component. [#48537]
+
+### Fixed
+- AdminPage: Pass a stable `jp-admin-page__page` className to admin-ui's Page so layout overrides survive admin-ui 2.0.0's switch to CSS Modules; pin the header heading level to `<h2>` and center the new `visual` slot to keep the Jetpack logo aligned with the title. [#48410]
+
 ## [1.10.0] - 2026-05-04
 ### Added
 - AdminPage: Add `unwrapped` prop to render children directly inside the admin-ui Page, skipping the default Container/Col grid wrap. Use for full-bleed pages (DataViews-based admin surfaces) that own their own scroll/layout model. [#48244]
@@ -1764,6 +2148,68 @@
 ### Changed
 - Update node version requirement to 14.16.1
 
+[10.0.2]: https://github.com/Automattic/jetpack-components/compare/10.0.1...10.0.2
+[10.0.1]: https://github.com/Automattic/jetpack-components/compare/10.0.0...10.0.1
+[10.0.0]: https://github.com/Automattic/jetpack-components/compare/9.0.2...10.0.0
+[9.0.2]: https://github.com/Automattic/jetpack-components/compare/9.0.1...9.0.2
+[9.0.1]: https://github.com/Automattic/jetpack-components/compare/9.0.0...9.0.1
+[9.0.0]: https://github.com/Automattic/jetpack-components/compare/8.0.3...9.0.0
+[8.0.3]: https://github.com/Automattic/jetpack-components/compare/8.0.2...8.0.3
+[8.0.2]: https://github.com/Automattic/jetpack-components/compare/8.0.1...8.0.2
+[8.0.1]: https://github.com/Automattic/jetpack-components/compare/8.0.0...8.0.1
+[8.0.0]: https://github.com/Automattic/jetpack-components/compare/7.1.0...8.0.0
+[7.1.0]: https://github.com/Automattic/jetpack-components/compare/7.0.0...7.1.0
+[7.0.0]: https://github.com/Automattic/jetpack-components/compare/6.3.0...7.0.0
+[6.3.0]: https://github.com/Automattic/jetpack-components/compare/6.2.1...6.3.0
+[6.2.1]: https://github.com/Automattic/jetpack-components/compare/6.2.0...6.2.1
+[6.2.0]: https://github.com/Automattic/jetpack-components/compare/6.1.1...6.2.0
+[6.1.1]: https://github.com/Automattic/jetpack-components/compare/6.1.0...6.1.1
+[6.1.0]: https://github.com/Automattic/jetpack-components/compare/6.0.0...6.1.0
+[6.0.0]: https://github.com/Automattic/jetpack-components/compare/5.0.1...6.0.0
+[5.0.1]: https://github.com/Automattic/jetpack-components/compare/5.0.0...5.0.1
+[5.0.0]: https://github.com/Automattic/jetpack-components/compare/4.0.4...5.0.0
+[4.0.4]: https://github.com/Automattic/jetpack-components/compare/4.0.3...4.0.4
+[4.0.3]: https://github.com/Automattic/jetpack-components/compare/4.0.2...4.0.3
+[4.0.2]: https://github.com/Automattic/jetpack-components/compare/4.0.1...4.0.2
+[4.0.1]: https://github.com/Automattic/jetpack-components/compare/4.0.0...4.0.1
+[4.0.0]: https://github.com/Automattic/jetpack-components/compare/3.3.0...4.0.0
+[3.3.0]: https://github.com/Automattic/jetpack-components/compare/3.2.0...3.3.0
+[3.2.0]: https://github.com/Automattic/jetpack-components/compare/3.1.2...3.2.0
+[3.1.2]: https://github.com/Automattic/jetpack-components/compare/3.1.1...3.1.2
+[3.1.1]: https://github.com/Automattic/jetpack-components/compare/3.1.0...3.1.1
+[3.1.0]: https://github.com/Automattic/jetpack-components/compare/3.0.3...3.1.0
+[3.0.3]: https://github.com/Automattic/jetpack-components/compare/3.0.2...3.0.3
+[3.0.2]: https://github.com/Automattic/jetpack-components/compare/3.0.1...3.0.2
+[3.0.1]: https://github.com/Automattic/jetpack-components/compare/3.0.0...3.0.1
+[3.0.0]: https://github.com/Automattic/jetpack-components/compare/2.3.0...3.0.0
+[2.3.0]: https://github.com/Automattic/jetpack-components/compare/2.2.0...2.3.0
+[2.2.0]: https://github.com/Automattic/jetpack-components/compare/2.1.1...2.2.0
+[2.1.1]: https://github.com/Automattic/jetpack-components/compare/2.1.0...2.1.1
+[2.1.0]: https://github.com/Automattic/jetpack-components/compare/2.0.1...2.1.0
+[2.0.1]: https://github.com/Automattic/jetpack-components/compare/2.0.0...2.0.1
+[2.0.0]: https://github.com/Automattic/jetpack-components/compare/1.12.17...2.0.0
+[1.12.17]: https://github.com/Automattic/jetpack-components/compare/1.12.16...1.12.17
+[1.12.16]: https://github.com/Automattic/jetpack-components/compare/1.12.15...1.12.16
+[1.12.15]: https://github.com/Automattic/jetpack-components/compare/1.12.14...1.12.15
+[1.12.14]: https://github.com/Automattic/jetpack-components/compare/1.12.13...1.12.14
+[1.12.13]: https://github.com/Automattic/jetpack-components/compare/1.12.12...1.12.13
+[1.12.12]: https://github.com/Automattic/jetpack-components/compare/1.12.11...1.12.12
+[1.12.11]: https://github.com/Automattic/jetpack-components/compare/1.12.10...1.12.11
+[1.12.10]: https://github.com/Automattic/jetpack-components/compare/1.12.9...1.12.10
+[1.12.9]: https://github.com/Automattic/jetpack-components/compare/1.12.8...1.12.9
+[1.12.8]: https://github.com/Automattic/jetpack-components/compare/1.12.7...1.12.8
+[1.12.7]: https://github.com/Automattic/jetpack-components/compare/1.12.6...1.12.7
+[1.12.6]: https://github.com/Automattic/jetpack-components/compare/1.12.5...1.12.6
+[1.12.5]: https://github.com/Automattic/jetpack-components/compare/1.12.4...1.12.5
+[1.12.4]: https://github.com/Automattic/jetpack-components/compare/1.12.3...1.12.4
+[1.12.3]: https://github.com/Automattic/jetpack-components/compare/1.12.2...1.12.3
+[1.12.2]: https://github.com/Automattic/jetpack-components/compare/1.12.1...1.12.2
+[1.12.1]: https://github.com/Automattic/jetpack-components/compare/1.12.0...1.12.1
+[1.12.0]: https://github.com/Automattic/jetpack-components/compare/1.11.3...1.12.0
+[1.11.3]: https://github.com/Automattic/jetpack-components/compare/1.11.2...1.11.3
+[1.11.2]: https://github.com/Automattic/jetpack-components/compare/1.11.1...1.11.2
+[1.11.1]: https://github.com/Automattic/jetpack-components/compare/1.11.0...1.11.1
+[1.11.0]: https://github.com/Automattic/jetpack-components/compare/1.10.0...1.11.0
 [1.10.0]: https://github.com/Automattic/jetpack-components/compare/1.9.0...1.10.0
 [1.9.0]: https://github.com/Automattic/jetpack-components/compare/1.8.3...1.9.0
 [1.8.3]: https://github.com/Automattic/jetpack-components/compare/1.8.2...1.8.3

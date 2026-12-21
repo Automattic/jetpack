@@ -9,7 +9,6 @@
 
 const { spawnSync } = require( 'child_process' );
 const fs = require( 'fs' );
-const glob = require( 'glob' ); // Add this line to import the 'glob' module
 
 const helperFilesDir = 'tests/helper_files/';
 const svgSrcDir = 'src/svg/';
@@ -52,17 +51,16 @@ function verifyOtherBuildFiles() {
 	console.log( 'Verifying other build files...' );
 
 	// Generate a list of expected SVG files.
-	const svgFiles = glob
-		.sync( '**', {
-			cwd: svgSrcDir,
-			nodir: true,
-		} )
+	const svgFiles = fs
+		.globSync( '**', { cwd: svgSrcDir } )
+		.filter( file => fs.statSync( svgSrcDir + file ).isFile() )
 		.map( file => 'svg-clean/' + file );
 
 	// Here lie all expected built files (without the build folder prefix).
 	const expectedBuildFiles = new Set(
 		[
 			'css/example.css',
+			'css/social-logo-colors.css',
 			'font/codepoints.json',
 			'font/social-logos.css',
 			'font/social-logos.woff2',
@@ -82,10 +80,7 @@ function verifyOtherBuildFiles() {
 	);
 
 	const actualBuildFiles = new Set(
-		glob.sync( '**', {
-			cwd: buildDir,
-			nodir: true,
-		} )
+		fs.globSync( '**', { cwd: buildDir } ).filter( file => fs.statSync( buildDir + file ).isFile() )
 	);
 
 	const problemFiles = actualBuildFiles.symmetricDifference( expectedBuildFiles );

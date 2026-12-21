@@ -7,10 +7,19 @@
 
 namespace Automattic\Jetpack\Forms\ContactForm;
 
+require_once __DIR__ . '/class-utility.php';
+
+use Automattic\Jetpack\Extensions\Contact_Form\Contact_Form_Block;
+use Automattic\Jetpack\Forms\Dashboard\Dashboard;
+use Automattic\Jetpack\Menu_Badges\Notification_Counts;
+use Closure;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WorDBless\BaseTestCase;
 use WP_Block;
+use WP_Block_Type_Registry;
 use WP_Error;
 
 // Load the Form_Submission_Error class for testing.
@@ -24,7 +33,20 @@ require_once __DIR__ . '/../../../src/contact-form/class-form-submission-error.p
 #[CoversClass( Contact_Form_Plugin::class )]
 class Contact_Form_Plugin_Test extends BaseTestCase {
 
-	private $get_current_user;
+	/**
+	 * The `$post` global as it was when the test started, restored in tearDown().
+	 *
+	 * @var \WP_Post|null
+	 */
+	private $post_global_backup;
+
+	/**
+	 * The `$_POST` superglobal as it was when the test started, restored in tearDown().
+	 *
+	 * @var array
+	 */
+	private $post_superglobal_backup;
+
 	/**
 	 * Test that ::revert_that_print works correctly
 	 *
@@ -260,6 +282,72 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$expected  = '[contact-field type="text" label="Label" requiredText="Do it" labelclasses="wp-block-jetpack-label has-text-color" labelstyles="color:caramel;font-size:24px" labelhiddenbyblockvisibility="" placeholder="hi!" min="1" max="10" inputclasses="wp-block-jetpack-input has-text-color has-border-color" inputstyles="color:toot;font-size:33rem;border-color:toot;border-width:1px" stylevariationattributes="{&quot;border&quot;:{&quot;color&quot;:&quot;toot&quot;&#044;&quot;width&quot;:&quot;1px&quot;}}" stylevariationclasses=" has-border-color" stylevariationstyles="border-color:toot;border-width:1px" fieldwrapperclasses="wp-block-jetpack-field-text"/]';
 
 		$this->assertEquals( $expected, $shortcode );
+	}
+
+	/**
+	 * Tests that gutenblock_render_field_file does not wrap its output in an extra element.
+	 *
+	 * The file field must render like every other gutenblock_render_field_* method - the
+	 * bare shortcode, with no extra wrapper. An extra wrapper demotes the field's own
+	 * `.grunion-field-wrap` shell from being the contact form's direct flex child, which
+	 * makes the field collapse to its content width on the front end instead of filling
+	 * the form.
+	 */
+	public function test_gutenblock_render_field_file_has_no_extra_wrapper() {
+		$block = array(
+			'blockName'   => 'jetpack/field-file',
+			'attrs'       => array(),
+			'innerBlocks' => array(
+				array(
+					'blockName' => 'jetpack/label',
+					'attrs'     => array( 'label' => 'Upload a file' ),
+				),
+				array(
+					'blockName' => 'jetpack/dropzone',
+					'attrs'     => array(),
+				),
+			),
+		);
+
+		$output = Contact_Form_Plugin::gutenblock_render_field_file( array(), '', new WP_Block( $block ) );
+
+		$this->assertStringNotContainsString( '<div class="jetpack-form-file-field">', $output );
+		$this->assertStringStartsWith( '[contact-field', trim( $output ) );
+		$this->assertStringContainsString( 'type="file"', $output );
+	}
+
+	/**
+	 * The block's `maxfiles` attribute has to survive the trip into the shortcode the field
+	 * renders as, or the editor setting silently does nothing.
+	 *
+	 * The name is lowercase to match the PHP side, where shortcode_atts() reads an all-lowercase
+	 * list of defaults. Camel case would survive this particular path anyway, because WordPress
+	 * lowercases attribute names as it parses the shortcode text back — so this pins the name as
+	 * much as the plumbing.
+	 */
+	public function test_gutenblock_render_field_file_carries_max_files() {
+		$block = array(
+			'blockName'   => 'jetpack/field-file',
+			'attrs'       => array( 'maxfiles' => 3 ),
+			'innerBlocks' => array(
+				array(
+					'blockName' => 'jetpack/label',
+					'attrs'     => array( 'label' => 'Attachments' ),
+				),
+				array(
+					'blockName' => 'jetpack/dropzone',
+					'attrs'     => array(),
+				),
+			),
+		);
+
+		$output = Contact_Form_Plugin::gutenblock_render_field_file(
+			array( 'maxfiles' => 3 ),
+			'',
+			new WP_Block( $block )
+		);
+
+		$this->assertStringContainsString( 'maxfiles="3"', $output );
 	}
 
 	/**
@@ -586,32 +674,78 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		);
 	}
 
+	/**
+	 * The constructor is what wires this package into WordPress, and the rest of
+	 * the suite leans on that wiring: the shortcodes the Contact_Form
+	 * constructor parses with, the feedback post type the REST routes hang off,
+	 * the spam and comment filters. tests/php/bootstrap.php runs it once for the
+	 * whole run, so assert here what it registered rather than leaving it to be
+	 * assumed.
+	 *
+	 * Contact_Form_Plugin::init() keeps its instance in a function static, so a
+	 * second one has to come from the constructor directly. The constructor is
+	 * protected, hence the closure bound to the class's scope - reflection would
+	 * need setAccessible(), which is required before PHP 8.1 and deprecated from
+	 * PHP 8.5. The duplicate hooks it adds go away with the rest of the test's
+	 * hooks when WorDBless tears down.
+	 */
+	public function test_construction_registers_the_wordpress_integration() {
+		$construct = Closure::bind(
+			static function () {
+				// @phan-suppress-next-line PhanAccessMethodProtected -- The closure is bound to the class's own scope below, which Phan does not model.
+				return new Contact_Form_Plugin();
+			},
+			null,
+			Contact_Form_Plugin::class
+		);
+		$plugin    = $construct();
+
+		$this->assertTrue( shortcode_exists( 'contact-form' ), 'The contact-form shortcode should be registered.' );
+		$this->assertTrue( shortcode_exists( 'contact-field' ), 'The contact-field shortcode should be registered.' );
+		$this->assertTrue( shortcode_exists( 'contact-field-option' ), 'The contact-field-option shortcode should be registered.' );
+
+		$this->assertTrue( post_type_exists( 'feedback' ), 'The feedback post type should be registered.' );
+
+		$this->assertNotFalse(
+			has_filter( 'jetpack_contact_form_is_spam', array( $plugin, 'is_spam_blocklist' ) ),
+			'Submissions should be run past the blocklist.'
+		);
+		$this->assertNotFalse(
+			has_filter( 'comments_open', array( $plugin, 'restrict_feedback_comments_to_logged_in' ) ),
+			'Feedback comments should be restricted to logged-in users.'
+		);
+		$this->assertNotFalse(
+			has_action( 'transition_post_status', array( $plugin, 'track_feedback_status_change' ) ),
+			'Feedback status changes should be tracked.'
+		);
+		$this->assertNotFalse(
+			has_filter( 'wp_privacy_personal_data_exporters', array( $plugin, 'register_personal_data_exporter' ) ),
+			'Feedback should be included in a personal data export.'
+		);
+	}
+
 	public function test_process_form_with_jwt() {
-		$previous_post = $this->setup_token_test( null, 'Test User' );
+		$this->setup_token_test( null, 'Test User' );
 
 		$plugin = Contact_Form_Plugin::init();
 		$result = $plugin->process_form_submission();
 
 		$this->assertInstanceOf( WP_Error::class, $result, 'Expected a WP_Error when processing the form submission.' );
 		$this->assertEquals( 'check_spam', $result->get_error_code(), 'Expected the error code to be "check_spam".' );
-
-		$this->teardown_post_for_test( $previous_post );
 	}
 
 	public function test_process_form_with_jwt_validation_error() {
-		$previous_post = $this->setup_token_test( null );
+		$this->setup_token_test( null );
 
 		$plugin = Contact_Form_Plugin::init();
 		$result = $plugin->process_form_submission();
 		$this->assertInstanceOf( Form_Submission_Error::class, $result, 'Expected a Form_Submission_Error when processing the form submission.' );
 		$this->assertEquals( 'Name field is required.', $result->get_error_message(), 'Expected the error message to be "Name field is required.".' );
 		$this->assertTrue( $result->is_validation_type(), 'Expected this to be a validation error.' );
-
-		$this->teardown_post_for_test( $previous_post );
 	}
 
 	public function test_process_form_with_fake_jwt() {
-		$previous_post = $this->setup_token_test( 'fake.jwt.token' );
+		$this->setup_token_test( 'fake.jwt.token' );
 
 		$plugin = Contact_Form_Plugin::init();
 		$result = $plugin->process_form_submission();
@@ -619,14 +753,292 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$this->assertInstanceOf( Form_Submission_Error::class, $result, 'Expected a Form_Submission_Error when processing the form submission with invalid JWT.' );
 		$this->assertEquals( 'invalid_jwt', $result->get_error_code(), 'Expected the error code to be "invalid_jwt".' );
 		$this->assertTrue( $result->is_system_type(), 'Expected this to be a system error.' );
+	}
 
-		$this->teardown_post_for_test( $previous_post );
+	public function test_process_form_rejects_zero_form_id_with_jwt() {
+		$this->setup_token_test( null, 'Test User' );
+
+		// A valid signed token, but the posted id does not identify the signed form.
+		$_POST['contact-form-id'] = '0';
+
+		$plugin = Contact_Form_Plugin::init();
+		$result = $plugin->process_form_submission();
+
+		$this->assertInstanceOf( Form_Submission_Error::class, $result, 'Expected a Form_Submission_Error when the posted id does not match the signed source.' );
+		$this->assertEquals( 'form_id_mismatch_post', $result->get_error_code(), 'Expected the error code to be "form_id_mismatch_post".' );
+		$this->assertTrue( $result->is_system_type(), 'Expected this to be a system error.' );
+	}
+
+	public function test_process_form_rejects_foreign_form_id_with_jwt() {
+		$this->setup_token_test( null, 'Test User' );
+
+		// Another real post is still not the source the token was signed for.
+		$other_post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Another Post',
+				'post_status' => 'publish',
+				'post_type'   => 'post',
+			)
+		);
+		$this->assertGreaterThan( 0, $other_post_id, 'Failed to create the second post the test relies on.' );
+		$_POST['contact-form-id'] = (string) $other_post_id;
+
+		$plugin = Contact_Form_Plugin::init();
+		$result = $plugin->process_form_submission();
+
+		$this->assertInstanceOf( Form_Submission_Error::class, $result, 'Expected a Form_Submission_Error for a form id that is not the signed source.' );
+		$this->assertEquals( 'form_id_mismatch_post', $result->get_error_code(), 'Expected the error code to be "form_id_mismatch_post".' );
+
+		wp_delete_post( $other_post_id, true );
+	}
+
+	public function test_process_form_accepts_no_post_context_with_jwt() {
+		/*
+		 * A form rendered with no post in scope signs a ('single', 0) source and
+		 * posts a non-numeric id ('jp-form'). The id gate must not treat that as a
+		 * mismatch -- there is no post to bind to. Mirrors validate_parent_post().
+		 *
+		 * setUp() has already nulled the $post global, and tearDown() restores the
+		 * $post global, $_POST and the current user, so there is nothing to save or
+		 * clean up here. Submit as a logged-out visitor, the way the JWT path runs.
+		 */
+		wp_set_current_user( 0 );
+
+		$form                              = new Contact_Form( array( 'to' => 'test@example.com' ), "[contact-field label='Name' type='name' required='1'/]" );
+		$_POST['jetpack_contact_form_jwt'] = $form->get_jwt();
+		$_POST['contact-form-hash']        = $form->hash;
+		$_POST['contact-form-id']          = 'jp-form';
+
+		$plugin = Contact_Form_Plugin::init();
+		$result = $plugin->process_form_submission();
+
+		// It should fall through to normal validation (Name is required and empty),
+		// not be rejected by the id gate.
+		$this->assertInstanceOf( Form_Submission_Error::class, $result );
+		$this->assertNotEquals( 'form_id_mismatch_post', $result->get_error_code(), 'A form with no post in scope must not be rejected by the id gate.' );
+	}
+
+	public function test_process_form_accepts_non_post_source_mismatch_with_jwt() {
+		/*
+		 * A widget (non-post) source is never bound to a post id, whatever the
+		 * posted contact-form-id is.
+		 *
+		 * setUp() has already nulled the $post global, and tearDown() restores the
+		 * $post global, $_POST and the current user, so there is nothing to save or
+		 * clean up here. Submit as a logged-out visitor, the way the JWT path runs.
+		 */
+		wp_set_current_user( 0 );
+
+		$form                              = new Contact_Form(
+			array(
+				'to'     => 'test@example.com',
+				'widget' => 'text-2',
+			),
+			"[contact-field label='Name' type='name' required='1'/]"
+		);
+		$_POST['jetpack_contact_form_jwt'] = $form->get_jwt();
+		$_POST['contact-form-hash']        = $form->hash;
+		$_POST['contact-form-id']          = 'widget-does-not-match';
+
+		$plugin = Contact_Form_Plugin::init();
+		$result = $plugin->process_form_submission();
+
+		$this->assertInstanceOf( Form_Submission_Error::class, $result );
+		$this->assertNotEquals( 'form_id_mismatch_post', $result->get_error_code(), 'A non-post source must not be bound to a post id.' );
+	}
+
+	/**
+	 * A submission without a token renders the post it names as that post, whatever page receives it.
+	 *
+	 * @dataProvider data_provider_submission_receiving_page
+	 *
+	 * @param string $receiver         'another' post's page, the requested post's 'own' page, or 'ajax' for admin-ajax.php.
+	 * @param bool   $page_in_url      Whether page 2 comes from the URL, as opposed to the submitted fields.
+	 * @param string $content          The requested post's content.
+	 * @param int    $expected_page    The page the content filters should run on.
+	 * @param string $expected_content The content they should receive.
+	 */
+	#[DataProvider( 'data_provider_submission_receiving_page' )]
+	public function test_process_form_without_jwt_renders_content_as_the_requested_post( $receiver, $page_in_url, $content, $expected_page, $expected_content ) {
+		global $post, $page, $wp_query;
+
+		wp_set_current_user( 0 );
+		$current_id   = $this->create_published_post( 'Current page.' );
+		$requested_id = $this->create_published_post( $content );
+		$receiver_id  = array(
+			'another' => $current_id,
+			'own'     => $requested_id,
+			'ajax'    => null,
+		)[ $receiver ];
+		$post         = $receiver_id ? get_post( $receiver_id ) : null;
+		$page         = null;
+
+		$seen = array();
+		add_filter(
+			'the_content',
+			function ( $content ) use ( &$seen ) {
+				$seen[] = array( get_the_ID(), $GLOBALS['page'], $content );
+				return $content;
+			},
+			1
+		);
+
+		$_POST      = array(
+			'contact-form-id'   => (string) $requested_id,
+			'contact-form-hash' => 'abcdef',
+		);
+		$main_query = $wp_query;
+		$wp_query   = new \WP_Query();
+		if ( $receiver_id ) {
+			$wp_query->is_single         = true;
+			$wp_query->is_singular       = true;
+			$wp_query->queried_object    = get_post( $receiver_id );
+			$wp_query->queried_object_id = $receiver_id;
+		}
+		if ( $page_in_url ) {
+			$wp_query->set( 'page', 2 );
+		} else {
+			$_POST['page'] = '2';
+		}
+		$loops    = did_action( 'the_post' );
+		$result   = Contact_Form_Plugin::init()->process_form_submission();
+		$wp_query = $main_query;
+
+		$this->assertSame( array( array( $requested_id, $expected_page, $expected_content ) ), $seen );
+		$this->assertSame( 'form_not_found', $result->get_error_code() );
+		$this->assertSame( $receiver_id, $post->ID ?? null, 'The current post should be restored.' );
+		$this->assertNull( $page, 'The current page number should be restored.' );
+		$this->assertSame( $loops, did_action( 'the_post' ), 'Core would read the restored, empty loop globals.' );
+	}
+
+	/**
+	 * Data provider for test_process_form_without_jwt_renders_content_as_the_requested_post.
+	 *
+	 * @return array
+	 */
+	public static function data_provider_submission_receiving_page() {
+		return array(
+			'another post, page submitted'        => array( 'another', false, 'First page.<!--nextpage-->Second page.', 2, 'Second page.' ),
+			'another post, its URL on page 2'     => array( 'another', true, 'First page.<!--nextpage-->Second page.', 1, 'First page.' ),
+			'its own post, URL on page 2'         => array( 'own', true, 'First page.<!--nextpage-->Second page.', 2, 'Second page.' ),
+			'its own unsplit post, URL on page 2' => array( 'own', true, 'Only page.', 1, 'Only page.' ),
+			'admin-ajax.php, page submitted'      => array( 'ajax', false, 'First page.<!--nextpage-->Second page.', 2, 'Second page.' ),
+		);
+	}
+
+	/**
+	 * A loop in the requested post's content leaves the current post's loop state usable afterwards.
+	 */
+	public function test_process_form_without_jwt_after_a_loop_in_the_content() {
+		global $post, $page, $wp_query;
+
+		wp_set_current_user( 0 );
+		$current_id   = $this->create_published_post( 'Current page.' );
+		$requested_id = $this->create_published_post( 'Requested post.' );
+		$listed_id    = $this->create_published_post( 'Listed post.' );
+		$post         = get_post( $current_id );
+		$page         = null;
+		$main_query   = $wp_query;
+		$wp_query     = new \WP_Query();
+
+		// What a Query Loop block does while it renders.
+		add_filter(
+			'the_content',
+			function ( $content ) use ( $listed_id ) {
+				setup_postdata( get_post( $listed_id ) );
+				return $content;
+			}
+		);
+
+		$_POST = array(
+			'contact-form-id'   => (string) $requested_id,
+			'contact-form-hash' => 'abcdef',
+		);
+		Contact_Form_Plugin::init()->process_form_submission();
+		$wp_query = $main_query;
+
+		$this->assertSame( $current_id, $post->ID );
+		$this->assertSame( 'Current page.', get_the_content() );
+	}
+
+	/**
+	 * A submission without a token reaches only the forms the requested post shows the visitor.
+	 *
+	 * @dataProvider data_provider_form_position
+	 *
+	 * @param string $content  The post content, where GATE marks the end of what the visitor may see.
+	 * @param string $expected The expected result code; check_spam means the form accepted the submission.
+	 */
+	#[DataProvider( 'data_provider_form_position' )]
+	public function test_process_form_without_jwt_respects_gated_content( $content, $expected ) {
+		global $post, $page;
+
+		wp_set_current_user( 0 );
+		$requested_id = $this->create_published_post( $content );
+		add_filter( 'jetpack_contact_form_is_spam', array( $this, 'return_error_for_test' ) );
+
+		// The form as a visitor with access loaded it.
+		$post                        = get_post( $requested_id );
+		$page                        = 1;
+		Contact_Form::$forms         = array();
+		Contact_Form::$forms_context = array();
+		apply_filters( 'the_content', $content );
+		$hash = array_key_first( Contact_Form::$forms );
+
+		Contact_Form::$forms         = array();
+		Contact_Form::$forms_context = array();
+		$post                        = null;
+		$page                        = null;
+		add_filter(
+			'the_content',
+			function ( $content ) use ( $requested_id ) {
+				return get_the_ID() === $requested_id ? strstr( $content, 'GATE', true ) : $content;
+			},
+			8
+		);
+
+		$_POST  = array(
+			'contact-form-id'       => (string) $requested_id,
+			'contact-form-hash'     => $hash,
+			"g{$requested_id}-name" => 'Test User',
+		);
+		$result = Contact_Form_Plugin::init()->process_form_submission();
+
+		$this->assertSame( $expected, $result->get_error_code() );
+	}
+
+	/**
+	 * Data provider for test_process_form_without_jwt_respects_gated_content.
+	 *
+	 * @return array
+	 */
+	public static function data_provider_form_position() {
+		$form = '[contact-form][contact-field label=Name type=name /][/contact-form]';
+
+		return array(
+			'form above the gate' => array( $form . 'GATE', 'check_spam' ),
+			'form below the gate' => array( 'GATE' . $form, 'form_not_found' ),
+		);
+	}
+
+	/**
+	 * Create a published post.
+	 *
+	 * @param string $content The post content.
+	 * @return int The post ID.
+	 */
+	private function create_published_post( $content ) {
+		return wp_insert_post(
+			array(
+				'post_title'   => 'Test post',
+				'post_content' => $content,
+				'post_status'  => 'publish',
+			)
+		);
 	}
 
 	public function test_process_form_with_deleted_parent_post() {
-		global $post;
-		$previous_post = $this->setup_token_test( null, 'Test User' );
-		$post_id       = $post->ID;
+		$post_id = $this->setup_token_test( null, 'Test User' );
 
 		// Delete the parent post after JWT is created
 		wp_delete_post( $post_id, true );
@@ -638,19 +1050,10 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$this->assertEquals( 'form_unavailable', $result->get_error_code(), 'Expected the error code to be "form_unavailable".' );
 		$this->assertEquals( 'This form is no longer available.', $result->get_error_message(), 'Expected appropriate error message.' );
 		$this->assertTrue( $result->is_system_type(), 'Expected this to be a system error.' );
-
-		$post = $previous_post; // Restore the previous post.
-		remove_filter( 'jetpack_contact_form_is_spam', array( $this, 'return_error_for_test' ) );
-		unset( $_POST['contact-form-hash'] );
-		unset( $_POST['jetpack_contact_form_jwt'] );
-		unset( $_POST['contact-form-id'] );
-		unset( $_POST[ 'g' . $post_id . '-name' ] );
 	}
 
 	public function test_process_form_with_trashed_parent_post() {
-		global $post;
-		$previous_post = $this->setup_token_test( null, 'Test User' );
-		$post_id       = $post->ID;
+		$post_id = $this->setup_token_test( null, 'Test User' );
 
 		// Move the parent post to trash after JWT is created
 		wp_trash_post( $post_id );
@@ -662,13 +1065,20 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$this->assertEquals( 'form_unavailable', $result->get_error_code(), 'Expected the error code to be "form_unavailable".' );
 		$this->assertEquals( 'This form is no longer available.', $result->get_error_message(), 'Expected appropriate error message.' );
 		$this->assertTrue( $result->is_system_type(), 'Expected this to be a system error.' );
-
-		$this->teardown_post_for_test( $previous_post );
 	}
 
+	/**
+	 * Publish a post holding a contact form and stage a submission for it in `$_POST`.
+	 *
+	 * The `$post` global, `$_POST` and the current user are all reset by
+	 * tearDown(), so callers don't have to clean up after themselves.
+	 *
+	 * @param string|null $token The JWT to submit. Defaults to a valid one for the form.
+	 * @param string|null $name  Value for the form's required Name field. Omit to submit it empty.
+	 * @return int The ID of the post holding the form.
+	 */
 	private function setup_token_test( $token = null, $name = null ) {
 		global $post;
-		$this->get_current_user = wp_get_current_user();
 		wp_set_current_user( 0 );
 		$post_id = wp_insert_post(
 			array(
@@ -679,8 +1089,7 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 			)
 		);
 
-		$previous_post = $post;
-		$post          = get_post( $post_id );
+		$post = get_post( $post_id );
 		// We do this because we don't currenly have a way to prevent the redirect to happen.
 		add_filter( 'jetpack_contact_form_is_spam', array( $this, 'return_error_for_test' ) );
 		$form                              = new Contact_Form( array( 'to' => 'test@example.com' ), "[contact-field label='Name' type='name' required='1'/]" );
@@ -692,19 +1101,7 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 			$_POST[ 'g' . $post_id . '-name' ] = $name;
 		}
 
-		return $previous_post;
-	}
-
-	private function teardown_post_for_test( $previous_post ) {
-		global $post;
-		wp_set_current_user( $this->get_current_user->ID );
-		wp_delete_post( $post->ID, true ); // Clean up the test post.
-		$post = $previous_post; // Restore the previous post.
-		remove_filter( 'jetpack_contact_form_is_spam', array( $this, 'return_error_for_test' ) );
-		unset( $_POST['contact-form-hash'] );
-		unset( $_POST['jetpack_contact_form_jwt'] );
-		unset( $_POST['contact-form-id'] );
-		unset( $_POST[ 'g' . $post->ID . '-name' ] );
+		return $post_id;
 	}
 
 	public function return_error_for_test() {
@@ -816,6 +1213,174 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$this->assertTrue( isset( $result['Phone'] ) );
 		$this->assertCount( 2, $result['Phone'] );
 		$this->assertEquals( array( '', '123-456-7890' ), $result['Phone'] );
+
+		Utility::destroy_post_context( $current_post );
+	}
+
+	public function test_write_export_csv_escapes_formulas_in_labels_and_responses() {
+		$current_post    = Utility::create_post_context();
+		$triggers        = array( '=', '+', '-', '@', "\t", "\r" );
+		$fields          = array( '1_Name' => 'Plain answer' );
+		$expected_header = array();
+		foreach ( $triggers as $i => $trigger ) {
+			// Labels are trimmed, so only answers can start with a tab or CR.
+			$label = trim( $trigger ) === '' ? "Label{$i}" : "{$trigger}Label{$i}";
+
+			$fields[ ( $i + 2 ) . "_{$label}" ] = "{$trigger}Answer{$i}";
+			$expected_header[ $i ]              = trim( $trigger ) === '' ? $label : "'{$label}";
+		}
+		$post_ids = array( Utility::create_legacy_feedback( $fields ) );
+
+		$plugin = Contact_Form_Plugin::init();
+		$output = fopen( 'php://memory', 'w+' );
+		$count  = $plugin->write_export_csv( $output, $plugin->get_export_rows( $post_ids ) );
+		rewind( $output );
+		$header = fgetcsv( $output, 0, ',', '"', '' );
+		$row    = fgetcsv( $output, 0, ',', '"', '' );
+		fclose( $output );
+
+		$this->assertSame( 1, $count );
+		$this->assertSame( 'Plain answer', $row[ array_search( 'Name', $header, true ) ] );
+		foreach ( $triggers as $i => $trigger ) {
+			$column = array_search( $expected_header[ $i ], $header, true );
+			$this->assertNotFalse( $column, 'Header has ' . wp_json_encode( $expected_header[ $i ], JSON_UNESCAPED_SLASHES ) . '.' );
+			$this->assertSame( "'{$trigger}Answer{$i}", $row[ $column ] );
+		}
+
+		Utility::destroy_post_context( $current_post );
+	}
+
+	/**
+	 * Runs isolated because it sends headers, which older PHPUnit refuses after printing output.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_stream_export_csv_writes_every_response_and_returns_the_count() {
+		$current_post = Utility::create_post_context();
+		$post_ids     = array(
+			Utility::create_legacy_feedback( array( '1_Name' => 'First' ) ),
+			Utility::create_legacy_feedback( array( '1_Name' => 'Second' ) ),
+		);
+
+		ob_start();
+		$count = Contact_Form_Plugin::init()->stream_export_csv( $post_ids, false );
+		$csv   = ob_get_clean();
+
+		$lines  = array_map(
+			static function ( $line ) {
+				return str_getcsv( $line, ',', '"', '' );
+			},
+			array_filter( explode( "\n", $csv ) )
+		);
+		$header = array_shift( $lines );
+		$column = array_search( 'Name', $header, true );
+
+		$this->assertSame( 2, $count );
+		$this->assertSame( array( 'First', 'Second' ), array_column( $lines, $column ) );
+
+		Utility::destroy_post_context( $current_post );
+	}
+
+	public function test_stream_export_csv_sends_nothing_when_no_response_qualifies() {
+		ob_start();
+		$count = Contact_Form_Plugin::init()->stream_export_csv( array(), false );
+		$csv   = ob_get_clean();
+
+		$this->assertSame( 0, $count );
+		$this->assertSame( '', $csv );
+	}
+
+	public function test_export_to_gdrive_escapes_formulas_in_labels_and_responses() {
+		$current_post = Utility::create_post_context();
+		$feedback_id  = Utility::create_legacy_feedback( array( '1_=Label' => '=Answer' ) );
+		$user_id      = wp_insert_user(
+			array(
+				'user_login' => 'gdrive-exporter',
+				'user_pass'  => 'pass',
+				'role'       => 'administrator',
+			)
+		);
+		wp_set_current_user( $user_id );
+		\Jetpack_Options::update_option( 'id', 1234 );
+		\Jetpack_Options::update_option( 'user_tokens', array( $user_id => "key.secret.{$user_id}" ) );
+		\Jetpack_Options::update_option( 'blog_token', 'blog.secret' );
+		\Automattic\Jetpack\Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$_POST    = array(
+			'feedback_export_nonce_gdrive' => wp_create_nonce( 'feedback_export' ),
+			'selected'                     => array( $feedback_id ),
+		);
+		$_REQUEST = $_POST;
+
+		$sent_rows = null;
+		$capture   = function ( $preempt, $args, $url ) use ( &$sent_rows ) {
+			if ( str_contains( $url, '/google-drive/sheets' ) ) {
+				$body      = json_decode( $args['body'], true );
+				$sent_rows = is_array( $body ) ? $body['rows'] : null;
+			}
+			return array(
+				'response' => array( 'code' => 500 ),
+				'body'     => '',
+			);
+		};
+		$ids       = function ( $posts, $query ) use ( $feedback_id ) {
+			return 'feedback' === $query->get( 'post_type' ) ? array( $feedback_id ) : $posts;
+		};
+		$die       = function () {
+			return /** @return never */ static function () {
+				throw new \RuntimeException( 'wp_die' );
+			};
+		};
+		add_filter( 'pre_http_request', $capture, 10, 3 );
+		add_filter( 'posts_pre_query', $ids, 10, 2 );
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter( 'wp_die_ajax_handler', $die );
+		try {
+			ob_start();
+			Contact_Form_Plugin::init()->export_to_gdrive();
+		} catch ( \RuntimeException $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- wp_send_json() ends the request.
+		} finally {
+			ob_end_clean();
+			remove_filter( 'pre_http_request', $capture, 10 );
+			remove_filter( 'posts_pre_query', $ids, 10 );
+			remove_filter( 'wp_doing_ajax', '__return_true' );
+			remove_filter( 'wp_die_ajax_handler', $die );
+			$_POST    = array();
+			$_REQUEST = array();
+			wp_set_current_user( 0 );
+			\Jetpack_Options::delete_option( array( 'id', 'user_tokens', 'blog_token' ) );
+			\Automattic\Jetpack\Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+			Utility::destroy_post_context( $current_post );
+		}
+
+		$this->assertIsArray( $sent_rows );
+		$column = array_search( "'=Label", $sent_rows[0], true );
+		$this->assertNotFalse( $column );
+		$this->assertSame( "'=Answer", $sent_rows[1][ $column ] );
+	}
+
+	public function test_get_export_feedback_data_includes_fields_first_seen_in_a_later_batch() {
+		$current_post = Utility::create_post_context();
+
+		$post_ids = array();
+		for ( $i = 0; $i < Contact_Form_Plugin::EXPORT_BATCH_SIZE; $i++ ) {
+			$post_ids[] = Utility::create_legacy_feedback( array( '1_Name' => "User $i" ) );
+		}
+		$post_ids[] = Utility::create_legacy_feedback(
+			array(
+				'1_Name'  => 'Late user',
+				'3_Phone' => '123-456-7890',
+			)
+		);
+
+		$result = Contact_Form_Plugin::init()->get_export_feedback_data( $post_ids );
+
+		$this->assertSameSize( $post_ids, $result['Name'] );
+		$this->assertSame( 'Late user', end( $result['Name'] ) );
+		$this->assertSame( '', $result['Phone'][0] );
+		$this->assertSame( '123-456-7890', end( $result['Phone'] ) );
 
 		Utility::destroy_post_context( $current_post );
 	}
@@ -1005,7 +1570,13 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		wp_delete_post( $test_id, true );
 	}
 
+	/**
+	 * A feedback whose source post has since been deleted exports the stored
+	 * entry title, flagged as deleted, and no source URL.
+	 */
 	public function test_interpersonal_data_exporter() {
+		// create_legacy_feedback() files the feedback under the `$post` global.
+		$source_post = Utility::create_post_context();
 
 		$post_id = Utility::create_legacy_feedback(
 			array(
@@ -1014,6 +1585,9 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 				'3_email' => 'hello@example.com',
 			)
 		);
+
+		// The feedback outlives the post the form was on.
+		Utility::destroy_post_context( $source_post );
 
 		$plugin   = Contact_Form_Plugin::init();
 		$exporter = $plugin->internal_personal_data_formater( array( $post_id ) );
@@ -1069,6 +1643,36 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$this->assertIsArray( $exporter, 'Expected the exporter to return an array.' );
 	}
 
+	/**
+	 * While the source post still exists, the exporter reports its current
+	 * title and permalink rather than the values stored with the feedback.
+	 */
+	public function test_interpersonal_data_exporter_with_existing_source_post() {
+		$source_post = Utility::create_post_context();
+
+		$post_id = Utility::create_legacy_feedback( array( '1_field' => 'value1' ) );
+
+		$plugin   = Contact_Form_Plugin::init();
+		$exporter = $plugin->internal_personal_data_formater( array( $post_id ) );
+
+		$this->assertContains(
+			array(
+				'name'  => 'Source Title',
+				'value' => $source_post->post_title,
+			),
+			$exporter[0]['data'],
+			'Expected the exporter to report the live source post title.'
+		);
+		$this->assertContains(
+			array(
+				'name'  => 'Source URL:',
+				'value' => get_permalink( $source_post->ID ),
+			),
+			$exporter[0]['data'],
+			'Expected the exporter to report the live source post permalink.'
+		);
+	}
+
 	public function test_personal_data_search_filter_v2_unicode_search() {
 
 		$email_with_emoji = 'test🎉@example.com';
@@ -1108,6 +1712,72 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$this->assertStringContainsString( '\\"value\\":\\"' . $test_email, $result, 'Should include JSON value pattern' );
 	}
 
+	/**
+	 * Data provider for test_personal_data_search_filter_matches_whole_email.
+	 *
+	 * @return array
+	 */
+	public static function provide_personal_data_search_emails() {
+		return array(
+			'same address'               => array( 'foo@example.com', true ),
+			'requested address + suffix' => array( 'foo@example.com.au', false ),
+		);
+	}
+
+	/**
+	 * Runs the generated LIKE clauses against a V3 feedback post_content as it is stored.
+	 *
+	 * @param string $stored_email   Email address saved in the feedback.
+	 * @param bool   $expected_match Whether a request for foo@example.com should find it.
+	 * @dataProvider provide_personal_data_search_emails
+	 */
+	#[DataProvider( 'provide_personal_data_search_emails' )]
+	public function test_personal_data_search_filter_matches_whole_email( $stored_email, $expected_match ) {
+		global $wpdb;
+
+		$plugin = Contact_Form_Plugin::init();
+		$plugin->set_pde_email_address( 'foo@example.com' );
+		$sql = $wpdb->remove_placeholder_escape( $plugin->personal_data_search_filter( '..PDE..AUTHOR EMAIL:..PDE..' ) );
+
+		$post_content = wp_json_encode(
+			array(
+				'fields' => array(
+					array(
+						'key'   => '1_Email',
+						'label' => 'Email',
+						'value' => $stored_email,
+						'type'  => 'email',
+					),
+				),
+			),
+			JSON_UNESCAPED_SLASHES | JSON_HEX_TAG
+		);
+
+		preg_match_all( "/LIKE '(.*?)'(?= OR | \))/s", $sql, $matches );
+		$this->assertNotEmpty( $matches[1] );
+
+		$matched = false;
+		foreach ( $matches[1] as $like ) {
+			// Translate the LIKE pattern: `\x` is a literal x, `%` any run, `_` any one character.
+			$regex   = preg_replace_callback(
+				'/\\\\(.)|%|_|[^\\\\%_]+/s',
+				function ( $token ) {
+					if ( isset( $token[1] ) && '' !== $token[1] ) {
+						return preg_quote( $token[1], '/' );
+					}
+					if ( '%' === $token[0] ) {
+						return '.*';
+					}
+					return '_' === $token[0] ? '.' : preg_quote( $token[0], '/' );
+				},
+				$like
+			);
+			$matched = $matched || (bool) preg_match( '/^' . $regex . '$/is', $post_content );
+		}
+
+		$this->assertSame( $expected_match, $matched );
+	}
+
 	public function test_get_unread_count_zero() {
 		delete_option( 'jetpack_feedback_unread_count' );
 		$this->assertIsInt( Contact_Form_Plugin::get_unread_count() );
@@ -1125,6 +1795,114 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$this->assertEquals( 5, Contact_Form_Plugin::get_unread_count() );
 		Contact_Form_Plugin::recalculate_unread_count();
 		$this->assertSame( 0, Contact_Form_Plugin::get_unread_count() );
+	}
+
+	/**
+	 * Give each test a clean `$post` and `$_POST` to work from, and reset the
+	 * menu-badges registry so entries left by other test classes in the same
+	 * PHPUnit process don't leak in. The previous values are put back in
+	 * tearDown() so this class doesn't disturb the rest of the suite either.
+	 */
+	public function setUp(): void {
+		parent::setUp();
+		global $post;
+		$this->post_global_backup      = $post;
+		$this->post_superglobal_backup = $_POST ?? array();
+		$post                          = null;
+		$_POST                         = array();
+		Notification_Counts::reset();
+
+		/*
+		 * The field blocks carry the color and typography supports that
+		 * gutenblock_render_field_*() turns into shortcode attributes. Register
+		 * them here rather than relying on another test class in the same
+		 * PHPUnit process having done it. (The feedback post type these tests
+		 * also need comes from the plugin, which tests/php/bootstrap.php brings
+		 * up for the whole run.)
+		 */
+		if ( ! WP_Block_Type_Registry::get_instance()->is_registered( 'jetpack/label' ) ) {
+			Contact_Form_Block::register_child_blocks();
+		}
+
+		/*
+		 * The recount is scheduled on shutdown by the plugin's
+		 * transition_post_status handler, so any test class that has already
+		 * saved an unread feedback has left it scheduled - and if that class was
+		 * one of the two that extend PHPUnit's TestCase rather than
+		 * WorDBless's, it is in the hook baseline WorDBless restores after every
+		 * test. The track_feedback_status_change tests assert on whether they
+		 * scheduled it, so start from not scheduled.
+		 */
+		remove_action( 'shutdown', array( Contact_Form_Plugin::class, 'recalculate_unread_count' ) );
+	}
+
+	/**
+	 * Restore the globals and clean up the menu-badges registry and options.
+	 *
+	 * This runs even when an assertion fails part-way through a test, so no
+	 * test can leave a stale `$post` or extra `$_POST` keys behind for the
+	 * next one. Posts, users, options and hooks are cleared for us by
+	 * WorDBless, which is why none of that is repeated here.
+	 */
+	public function tearDown(): void {
+		global $post;
+		$post  = $this->post_global_backup;
+		$_POST = $this->post_superglobal_backup;
+		Notification_Counts::reset();
+		delete_option( 'jetpack_feedback_unread_count' );
+		wp_set_current_user( 0 );
+		parent::tearDown();
+	}
+
+	/**
+	 * Helper: create an admin user (with edit_pages capability) and set as current user.
+	 *
+	 * @return int The user ID.
+	 */
+	private function create_admin_user() {
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'forms_test_admin_' . wp_rand(),
+				'user_pass'  => 'password',
+				'role'       => 'editor', // editors have edit_pages capability.
+			)
+		);
+		wp_set_current_user( $user_id );
+		return $user_id;
+	}
+
+	/**
+	 * Unread_count() should register the unread count with the central
+	 * menu-badges registry, under the Forms dashboard slug.
+	 */
+	public function test_unread_count_registers_with_menu_badges() {
+		$this->create_admin_user();
+		update_option( 'jetpack_feedback_unread_count', 3 );
+
+		Contact_Form_Plugin::init()->unread_count();
+
+		$this->assertSame( 3, Notification_Counts::get_for_menu( Dashboard::FORMS_WPBUILD_ADMIN_SLUG ) );
+	}
+
+	/**
+	 * When the current user lacks edit_pages capability, unread_count() should
+	 * not register anything with the menu-badges registry.
+	 */
+	public function test_unread_count_skips_for_user_without_edit_pages() {
+		// Create a subscriber (no edit_pages capability).
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'forms_test_subscriber_' . wp_rand(),
+				'user_pass'  => 'password',
+				'role'       => 'subscriber',
+			)
+		);
+		wp_set_current_user( $user_id );
+		update_option( 'jetpack_feedback_unread_count', 5 );
+
+		Contact_Form_Plugin::init()->unread_count();
+
+		$this->assertSame( 0, Notification_Counts::get_for_menu( Dashboard::FORMS_WPBUILD_ADMIN_SLUG ) );
 	}
 
 	/**
@@ -1420,7 +2198,8 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	public function test_comment_filter_only_affects_feedback_posts() {
 		$regular_post_id = wp_insert_post(
 			array(
-				'post_type' => 'post',
+				'post_type'  => 'post',
+				'post_title' => 'Regular Post',
 			)
 		);
 
@@ -1430,6 +2209,296 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$comments_open = $plugin->restrict_feedback_comments_to_logged_in( true, $regular_post_id );
 
 		$this->assertTrue( $comments_open, 'Comment filter should not affect non-feedback posts' );
+	}
+
+	/**
+	 * Notes on responses are always stored held, whatever core or Akismet decided.
+	 *
+	 * @dataProvider provide_note_approvals
+	 *
+	 * @param string     $post_type Post type the comment is left on.
+	 * @param int|string $approved  Approval status core computed.
+	 * @param int|string $expected  Approval status that should be stored.
+	 */
+	#[DataProvider( 'provide_note_approvals' )]
+	public function test_feedback_notes_are_held( $post_type, $approved, $expected ) {
+		Contact_Form_Plugin::init();
+		$post_id = wp_insert_post(
+			array(
+				'post_type'   => $post_type,
+				'post_status' => 'publish',
+			)
+		);
+
+		$result = apply_filters( 'pre_comment_approved', $approved, array( 'comment_post_ID' => $post_id ) );
+
+		$this->assertSame( $expected, $result );
+	}
+
+	/**
+	 * Post type, computed approval and the approval that should be stored.
+	 *
+	 * @return array
+	 */
+	public static function provide_note_approvals() {
+		return array(
+			'approved note is held'          => array( 'feedback', 1, 0 ),
+			'Akismet spam verdict is held'   => array( 'feedback', 'spam', 0 ),
+			'regular post comment untouched' => array( 'post', 1, 1 ),
+			'regular post spam untouched'    => array( 'post', 'spam', 'spam' ),
+		);
+	}
+
+	/**
+	 * Comments on responses get the note type, and stay held after Akismet's REST verdict.
+	 *
+	 * @dataProvider provide_note_type_cases
+	 *
+	 * @param string     $hook              Filter the comment data passes through.
+	 * @param string     $post_type         Post type the comment is left on.
+	 * @param string     $expected_type     Comment type that should be stored.
+	 * @param int|string $expected_approved Approval status that should be stored.
+	 */
+	#[DataProvider( 'provide_note_type_cases' )]
+	public function test_feedback_notes_get_note_type( $hook, $post_type, $expected_type, $expected_approved ) {
+		Contact_Form_Plugin::init();
+		$post_id = wp_insert_post(
+			array(
+				'post_type'   => $post_type,
+				'post_status' => 'publish',
+			)
+		);
+
+		$data = apply_filters(
+			$hook,
+			array(
+				'comment_post_ID'  => $post_id,
+				'comment_type'     => 'comment',
+				'comment_approved' => 'spam',
+			),
+			null
+		);
+
+		$this->assertSame( array( $expected_type, $expected_approved ), array( $data['comment_type'], $data['comment_approved'] ) );
+	}
+
+	/**
+	 * Hook, post type, and the comment type and approval that should be stored.
+	 *
+	 * @return array
+	 */
+	public static function provide_note_type_cases() {
+		return array(
+			'REST note'          => array( 'rest_pre_insert_comment', 'feedback', Feedback::NOTE_COMMENT_TYPE, 0 ),
+			'classic note'       => array( 'preprocess_comment', 'feedback', Feedback::NOTE_COMMENT_TYPE, 0 ),
+			'REST post comment'  => array( 'rest_pre_insert_comment', 'post', 'comment', 'spam' ),
+			'classic post reply' => array( 'preprocess_comment', 'post', 'comment', 'spam' ),
+		);
+	}
+
+	/**
+	 * Core stores `comment_type` in a varchar(20) column, and MySQL rejects the whole insert when it's longer.
+	 */
+	public function test_note_comment_type_fits_core_column() {
+		$this->assertLessThanOrEqual( 20, strlen( Feedback::NOTE_COMMENT_TYPE ) );
+	}
+
+	/**
+	 * Comment queries leave notes out unless they ask for them, and the Comments screen never lists them.
+	 *
+	 * @dataProvider provide_note_query_cases
+	 *
+	 * @param array $args            Comment query arguments.
+	 * @param bool  $excluded        Whether notes should be excluded.
+	 * @param bool  $comments_screen Whether the query comes from wp-admin's Comments screen.
+	 */
+	#[DataProvider( 'provide_note_query_cases' )]
+	public function test_comment_queries_exclude_feedback_notes( $args, $excluded, $comments_screen = false ) {
+		Contact_Form_Plugin::init();
+		if ( $comments_screen ) {
+			$args = apply_filters( 'comments_list_table_query_args', $args );
+		}
+		$query = new \WP_Comment_Query();
+		$query->parse_query( $args );
+
+		do_action_ref_array( 'pre_get_comments', array( &$query ) );
+
+		$this->assertSame( $excluded, in_array( Feedback::NOTE_COMMENT_TYPE, (array) $query->query_vars['type__not_in'], true ) );
+	}
+
+	/**
+	 * Query arguments and whether notes should be excluded.
+	 *
+	 * @return array
+	 */
+	public static function provide_note_query_cases() {
+		return array(
+			'default query'                        => array( array(), true ),
+			'pending comments count'               => array(
+				array(
+					'status' => 'hold',
+					'count'  => true,
+				),
+				true,
+			),
+			'other excluded types'                 => array( array( 'type__not_in' => array( 'pings' ) ), true ),
+			'notes requested by type'              => array( array( 'type' => Feedback::NOTE_COMMENT_TYPE ), false ),
+			'notes in type__in'                    => array( array( 'type__in' => array( Feedback::NOTE_COMMENT_TYPE ) ), false ),
+			'all types requested'                  => array( array( 'type' => 'all' ), false ),
+			'Comments screen URL asking for notes' => array( array( 'type' => Feedback::NOTE_COMMENT_TYPE ), true, true ),
+		);
+	}
+
+	/**
+	 * Cache a comment so get_comment() finds it without a database.
+	 *
+	 * @param int    $id   Comment ID.
+	 * @param string $type Comment type.
+	 * @return \WP_Comment
+	 */
+	private function cache_comment( $id, $type ) {
+		$comment = new \WP_Comment(
+			(object) array(
+				'comment_ID'       => $id,
+				'comment_post_ID'  => 1,
+				'comment_type'     => $type,
+				'comment_approved' => 'spam',
+			)
+		);
+		wp_cache_set( $id, $comment, 'comment' );
+
+		return $comment;
+	}
+
+	/**
+	 * A note marked as spam, e.g. by Akismet's bulk recheck, goes back on hold; other comments stay spam.
+	 *
+	 * @dataProvider provide_note_and_regular_comment
+	 *
+	 * @param string $type    Comment type.
+	 * @param bool   $is_note Whether the comment is a note.
+	 */
+	#[DataProvider( 'provide_note_and_regular_comment' )]
+	public function test_feedback_notes_are_kept_out_of_spam( $type, $is_note ) {
+		Contact_Form_Plugin::init();
+		$comment  = $this->cache_comment( 9001, $type );
+		$statuses = array();
+		// Report the write as failed so core stops before re-reading the comment from a database we don't have.
+		$spy = function ( $result, $table, $data ) use ( &$statuses ) {
+			$statuses[] = $data['comment_approved'] ?? null;
+			return false;
+		};
+		add_filter( 'wordbless_wpdb_update', $spy, 10, 3 );
+
+		do_action( 'transition_comment_status', 'spam', 'unapproved', $comment );
+		remove_filter( 'wordbless_wpdb_update', $spy, 10 );
+
+		$this->assertSame( $is_note ? array( '0' ) : array(), $statuses );
+	}
+
+	/**
+	 * A note and a regular comment.
+	 *
+	 * @return array
+	 */
+	public static function provide_note_and_regular_comment() {
+		return array(
+			'note'            => array( Feedback::NOTE_COMMENT_TYPE, true ),
+			'regular comment' => array( 'comment', false ),
+		);
+	}
+
+	/**
+	 * Moderators aren't emailed about held notes, but still are about other held comments.
+	 *
+	 * @dataProvider provide_note_and_regular_comment
+	 *
+	 * @param string $type    Comment type.
+	 * @param bool   $is_note Whether the comment is a note.
+	 */
+	#[DataProvider( 'provide_note_and_regular_comment' )]
+	public function test_moderators_are_not_emailed_about_feedback_notes( $type, $is_note ) {
+		Contact_Form_Plugin::init();
+		$this->cache_comment( 9002, $type );
+
+		$this->assertSame( ! $is_note, apply_filters( 'notify_moderator', true, 9002 ) );
+	}
+
+	/**
+	 * Only people who manage responses can read one; wp-admin's Comments screen shows a note to anyone who can.
+	 *
+	 * @dataProvider provide_response_readers
+	 *
+	 * @param string $role     Role of the user.
+	 * @param bool   $can_read Whether the user can read a published response.
+	 */
+	#[DataProvider( 'provide_response_readers' )]
+	public function test_only_response_managers_can_read_responses( $role, $can_read ) {
+		Contact_Form_Plugin::init();
+		$feedback_id = wp_insert_post(
+			array(
+				'post_type'   => 'feedback',
+				'post_status' => 'publish',
+			)
+		);
+		$user_id     = wp_insert_user(
+			array(
+				'user_login' => 'response_reader_' . $role,
+				'user_pass'  => 'password',
+				'role'       => $role,
+			)
+		);
+
+		$this->assertSame( $can_read, user_can( $user_id, 'read_post', $feedback_id ) );
+	}
+
+	/**
+	 * Roles and whether each can read a response.
+	 *
+	 * @return array
+	 */
+	public static function provide_response_readers() {
+		return array(
+			'contributor' => array( 'contributor', false ),
+			'author'      => array( 'author', false ),
+			'editor'      => array( 'editor', true ),
+		);
+	}
+
+	/**
+	 * The registered notes exporter and eraser run core's comment callbacks against notes only, and leave other queries alone after.
+	 *
+	 * @dataProvider provide_notes_privacy_callbacks
+	 *
+	 * @param string $register Contact_Form_Plugin method that registers the callback.
+	 */
+	#[DataProvider( 'provide_notes_privacy_callbacks' )]
+	public function test_notes_privacy_callbacks_query_notes_only( $register ) {
+		$plugin     = Contact_Form_Plugin::init();
+		$registered = $plugin->$register( array() );
+		$types      = array();
+		$probe      = function ( $query ) use ( &$types ) {
+			$types[] = $query->query_vars['type'];
+		};
+		add_action( 'pre_get_comments', $probe, 6 );
+
+		call_user_func( $registered['jetpack-feedback-notes']['callback'], 'someone@example.com', 1 );
+		get_comments( array( 'number' => 1 ) );
+		remove_action( 'pre_get_comments', $probe, 6 );
+
+		$this->assertSame( array( Feedback::NOTE_COMMENT_TYPE, '' ), $types );
+	}
+
+	/**
+	 * Privacy callbacks for notes.
+	 *
+	 * @return array
+	 */
+	public static function provide_notes_privacy_callbacks() {
+		return array(
+			'exporter' => array( 'register_personal_data_exporter' ),
+			'eraser'   => array( 'register_personal_data_eraser' ),
+		);
 	}
 
 	/**
@@ -1579,6 +2648,7 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$post_id = wp_insert_post(
 			array(
 				'post_type'   => 'post',
+				'post_title'  => 'Regular Post',
 				'post_status' => 'publish',
 			)
 		);
@@ -1619,6 +2689,7 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$post_id = wp_insert_post(
 			array(
 				'post_type'   => $post_type,
+				'post_title'  => 'Test Form',
 				'post_status' => $old_status,
 			)
 		);
@@ -1809,17 +2880,13 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$plugin = Contact_Form_Plugin::init();
 
 		$captured_query = null;
-		add_filter(
-			'wordbless_wpdb_query_results',
-			function ( $results, $query ) use ( &$captured_query ) {
-				if ( strpos( $query, 'source_meta' ) !== false ) {
-					$captured_query = $query;
-				}
-				return $results;
-			},
-			10,
-			2
-		);
+		$capture_query  = function ( $results, $query ) use ( &$captured_query ) {
+			if ( strpos( $query, 'source_meta' ) !== false ) {
+				$captured_query = $query;
+			}
+			return $results;
+		};
+		add_filter( 'wordbless_wpdb_query_results', $capture_query, 10, 2 );
 
 		$nonce                                 = wp_create_nonce( 'feedback_export' );
 		$_POST['feedback_export_nonce_csv']    = $nonce;
@@ -1834,7 +2901,7 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 			$this->assertStringContainsString( 'source_meta.meta_value', $captured_query, 'Export query should filter by source meta value' );
 			$this->assertStringContainsString( 'post_parent', $captured_query, 'Export query should include the post_parent fallback' );
 		} finally {
-			remove_all_filters( 'wordbless_wpdb_query_results' );
+			remove_filter( 'wordbless_wpdb_query_results', $capture_query, 10 );
 			$cleanup_cap();
 			unset(
 				$_POST['feedback_export_nonce_csv'],
@@ -1856,17 +2923,13 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$plugin = Contact_Form_Plugin::init();
 
 		$found_source_sql = false;
-		add_filter(
-			'wordbless_wpdb_query_results',
-			function ( $results, $query ) use ( &$found_source_sql ) {
-				if ( strpos( $query, 'source_meta' ) !== false ) {
-					$found_source_sql = true;
-				}
-				return $results;
-			},
-			10,
-			2
-		);
+		$capture_query    = function ( $results, $query ) use ( &$found_source_sql ) {
+			if ( strpos( $query, 'source_meta' ) !== false ) {
+				$found_source_sql = true;
+			}
+			return $results;
+		};
+		add_filter( 'wordbless_wpdb_query_results', $capture_query, 10, 2 );
 
 		$nonce                                 = wp_create_nonce( 'feedback_export' );
 		$_POST['feedback_export_nonce_csv']    = $nonce;
@@ -1877,7 +2940,7 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 
 			$this->assertFalse( $found_source_sql, 'Export query should not include source filter SQL when $_POST[source] is absent' );
 		} finally {
-			remove_all_filters( 'wordbless_wpdb_query_results' );
+			remove_filter( 'wordbless_wpdb_query_results', $capture_query, 10 );
 			$cleanup_cap();
 			unset(
 				$_POST['feedback_export_nonce_csv'],
@@ -1885,5 +2948,143 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 			);
 			wp_set_current_user( 0 );
 		}
+	}
+
+	/**
+	 * @dataProvider provide_posted_export_date_ranges
+	 *
+	 * @param string $after    Posted start of the range.
+	 * @param string $before   Posted end of the range.
+	 * @param array  $expected Date query the export runs.
+	 */
+	#[DataProvider( 'provide_posted_export_date_ranges' )]
+	public function test_export_applies_a_posted_date_range_only_when_it_is_in_order( $after, $before, $expected ) {
+		list( $admin_id, $cleanup_cap ) = self::create_export_capable_user( 'export_dates_admin' );
+		wp_set_current_user( $admin_id );
+
+		$date_query    = null;
+		$capture_query = function ( $posts, $query ) use ( &$date_query ) {
+			if ( Feedback::POST_TYPE !== $query->get( 'post_type' ) ) {
+				return $posts;
+			}
+			$date_query = $query->get( 'date_query' );
+			return array();
+		};
+		add_filter( 'posts_pre_query', $capture_query, 10, 2 );
+
+		$nonce                                 = wp_create_nonce( 'feedback_export' );
+		$_POST['feedback_export_nonce_csv']    = $nonce;
+		$_REQUEST['feedback_export_nonce_csv'] = $nonce;
+		$_POST['after']                        = $after;
+		$_POST['before']                       = $before;
+
+		try {
+			Contact_Form_Plugin::init()->get_feedback_entries_from_post();
+
+			$this->assertSame( $expected, $date_query );
+		} finally {
+			remove_filter( 'posts_pre_query', $capture_query, 10 );
+			$cleanup_cap();
+			unset(
+				$_POST['feedback_export_nonce_csv'],
+				$_REQUEST['feedback_export_nonce_csv'],
+				$_POST['after'],
+				$_POST['before']
+			);
+			wp_set_current_user( 0 );
+		}
+	}
+
+	/**
+	 * Posted date ranges and the date query each one gives the export.
+	 */
+	public static function provide_posted_export_date_ranges() {
+		return array(
+			'in order'   => array(
+				'2026-10-01T00:00:00',
+				'2026-11-01T00:00:00',
+				array(
+					'after'  => '2026-10-01 00:00:00',
+					'before' => '2026-11-01 00:00:00',
+				),
+			),
+			'reversed'   => array( '2026-11-01T00:00:00', '2026-10-01T00:00:00', array() ),
+			'unreadable' => array( 'not a date', '2026-11-01T00:00:00', array() ),
+		);
+	}
+
+	/**
+	 * Test that ::block_attributes_to_shortcode_attributes honors the label's
+	 * blockVisibility support: full-hide (blockVisibility === false) sets
+	 * labelhiddenbyblockvisibility, and per-viewport hide adds the matching
+	 * wp-block-hidden-{mobile,tablet,desktop} classes to the label. See FORMS-694.
+	 *
+	 * @dataProvider data_provider_label_block_visibility
+	 *
+	 * @param mixed $block_visibility   The label's metadata.blockVisibility value (null to omit).
+	 * @param bool  $expected_full_hide Whether labelhiddenbyblockvisibility should be truthy.
+	 * @param array $expected_hidden    The viewports expected to add a wp-block-hidden-* class.
+	 */
+	#[DataProvider( 'data_provider_label_block_visibility' )]
+	public function test_block_attributes_to_shortcode_attributes_label_block_visibility( $block_visibility, $expected_full_hide, $expected_hidden ) {
+		$label_attrs = array( 'label' => 'Name' );
+		if ( null !== $block_visibility ) {
+			$label_attrs['metadata'] = array( 'blockVisibility' => $block_visibility );
+		}
+		$block = array(
+			'blockName'   => 'jetpack/field-name',
+			'attrs'       => array( 'required' => false ),
+			'innerBlocks' => array(
+				array(
+					'blockName' => 'jetpack/label',
+					'attrs'     => $label_attrs,
+				),
+			),
+		);
+		$atts  = Contact_Form_Plugin::block_attributes_to_shortcode_attributes( array(), 'text', new WP_Block( $block ) );
+
+		$this->assertSame( $expected_full_hide, (bool) $atts['labelhiddenbyblockvisibility'] );
+
+		foreach ( array( 'mobile', 'tablet', 'desktop' ) as $viewport ) {
+			$class = 'wp-block-hidden-' . $viewport;
+			if ( in_array( $viewport, $expected_hidden, true ) ) {
+				$this->assertStringContainsString( $class, $atts['labelclasses'] );
+			} else {
+				$this->assertStringNotContainsString( $class, $atts['labelclasses'] );
+			}
+		}
+	}
+
+	/**
+	 * Data provider for test_block_attributes_to_shortcode_attributes_label_block_visibility.
+	 *
+	 * @return array
+	 */
+	public static function data_provider_label_block_visibility() {
+		return array(
+			'no visibility set'       => array( null, false, array() ),
+			'full hide (false)'       => array( false, true, array() ),
+			'hide on mobile'          => array( array( 'viewport' => array( 'mobile' => false ) ), false, array( 'mobile' ) ),
+			'hide on mobile + tablet' => array(
+				array(
+					'viewport' => array(
+						'mobile' => false,
+						'tablet' => false,
+					),
+				),
+				false,
+				array( 'mobile', 'tablet' ),
+			),
+			'viewport all visible'    => array(
+				array(
+					'viewport' => array(
+						'mobile' => true,
+						'tablet' => true,
+					),
+				),
+				false,
+				array(),
+			),
+		);
 	}
 }

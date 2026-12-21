@@ -93,26 +93,6 @@ export function createRegistryWithStores( postAttributes = {} ) {
 	return registry;
 }
 
-/**
- * Creates an array of active connections.
- *
- * @param {number} count - Number of active connections to create.
- *
- * @return {Array} Array of active connections.
- */
-export function createActiveConnections( count ) {
-	return [
-		{
-			enabled: false,
-		},
-		// create number of connections based on the count
-		...Array.from( { length: count }, () => ( { enabled: true } ) ),
-		{
-			enabled: false,
-		},
-	];
-}
-
 const getMethod = options =>
 	options.headers?.[ 'X-HTTP-Method-Override' ] || options.method || 'GET';
 
@@ -167,7 +147,9 @@ export function postPublishFetchHandler( postData ) {
 /**
  * Mocks JetpackScriptData with the provided data.
  *
- * @param {import('@automattic/jetpack-script-data').JetpackScriptData} data - The data
+ * Each key is merged over the defaults below, so a test spells out only what it needs.
+ *
+ * @param {Record<string, any>} data - Partial script data
  */
 export function mockScriptData( data = {} ) {
 	Object.defineProperty( global, 'JetpackScriptData', {
@@ -196,6 +178,7 @@ export function mockScriptData( data = {} ) {
 						config: {},
 					},
 					socialImageGenerator: {},
+					messageTemplate: '',
 					...data.social?.settings,
 				},
 				urls: {},

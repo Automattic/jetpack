@@ -1,11 +1,11 @@
-#loginform {
+#loginform:has(:where(#jetpack-sso-wrap)) {
 
 	/* We set !important because sometimes static is added inline */
 	position: relative !important;
 	padding-bottom: 92px;
 }
 
-.jetpack-sso-repositioned #loginform {
+.jetpack-sso-repositioned #loginform:has(:where(#jetpack-sso-wrap)) {
 	padding-bottom: 26px;
 }
 
@@ -78,8 +78,12 @@
 }
 
 
-.jetpack-sso-form-display #loginform > p,
-.jetpack-sso-form-display #loginform > div {
+/*
+ * Only hide the default fields on the form that carries the SSO block.
+ * Other plugins reuse #loginform (e.g. Two-Factor's code step).
+ */
+.jetpack-sso-form-display #loginform:has(:where(#jetpack-sso-wrap)) > p,
+.jetpack-sso-form-display #loginform:has(:where(#jetpack-sso-wrap)) > div {
 	display: none;
 }
 
@@ -87,17 +91,19 @@
 	display: block;
 }
 
-.jetpack-sso-form-display #loginform {
+.jetpack-sso-form-display #loginform:has(:where(#jetpack-sso-wrap)) {
 	padding: 26px 24px;
 }
 
-.jetpack-sso-or {
+.jetpack-sso-or,
+.jetpack-sso-then {
 	margin-bottom: 16px;
 	position: relative;
 	text-align: center;
 }
 
-.jetpack-sso-or::before {
+.jetpack-sso-or::before,
+.jetpack-sso-then::before {
 	background: #dcdcde;
 	content: "";
 	height: 1px;
@@ -107,7 +113,8 @@
 	width: 100%;
 }
 
-.jetpack-sso-or span {
+.jetpack-sso-or span,
+.jetpack-sso-then span {
 	background: #fff;
 	color: #777;
 	position: relative;
@@ -116,6 +123,10 @@
 }
 
 #jetpack-sso-wrap .button {
+
+	/* Core login.css floats .button-primary right, which pulls
+	   the next block up under the button. */
+	float: none;
 	display: flex;
 	justify-content: center;
 	align-items: center;
@@ -150,11 +161,12 @@
 	margin-bottom: 16px;
 }
 
-.jetpack-sso-form-display #nav {
+/* These sit outside #loginform, so check the body for the SSO block. */
+.jetpack-sso-form-display:has(:where(#jetpack-sso-wrap)) #nav {
 	display: none;
 }
 
-.jetpack-sso-form-display #backtoblog {
+.jetpack-sso-form-display:has(:where(#jetpack-sso-wrap)) #backtoblog {
 	margin: 24px 0 0;
 }
 

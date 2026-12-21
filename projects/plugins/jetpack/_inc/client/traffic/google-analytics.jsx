@@ -1,15 +1,18 @@
 import { getRedirectUrl } from '@automattic/jetpack-components';
-import { ExternalLink, ToggleControl } from '@wordpress/components';
+import { ToggleControl } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _x } from '@wordpress/i18n';
+import { Link } from '@wordpress/ui';
 import { Component } from 'react';
 import { FormFieldset, FormLabel } from 'components/forms';
 import { withModuleSettingsFormHelpers } from 'components/module-settings/with-module-settings-form-helpers';
 import SettingsCard from 'components/settings-card';
 import SettingsGroup from 'components/settings-group';
+import SupportLink from 'components/support-link';
 import TextInput from 'components/text-input';
 import analytics from 'lib/analytics';
 import { FEATURE_GOOGLE_ANALYTICS_JETPACK } from 'lib/plans/constants';
+import { getAnalyticsUrl } from '../../shared/analytics-url';
 
 // The Google Analytics options are JSON-serialized under the following option
 const OPTION_NAME = 'jetpack_wga';
@@ -21,8 +24,9 @@ export const GoogleAnalytics = withModuleSettingsFormHelpers(
 		}
 
 		getOptionValue = key => {
+			// Users who can't manage options don't get the setting.
 			const options = this.props.getOptionValue( OPTION_NAME );
-			return options[ key ];
+			return options?.[ key ];
 		};
 
 		updateOption = ( key, value ) => {
@@ -63,7 +67,7 @@ export const GoogleAnalytics = withModuleSettingsFormHelpers(
 
 		showForm = () => {
 			const options = this.props.getSettingCurrentValue( OPTION_NAME );
-			return options.is_active;
+			return options?.is_active;
 		};
 
 		render() {
@@ -82,6 +86,7 @@ export const GoogleAnalytics = withModuleSettingsFormHelpers(
 								'jetpack'
 							),
 							link: getRedirectUrl( 'wpcom-support-google-analytics' ),
+							wpcomLink: 'https://wordpress.com/support/google-analytics/',
 						} }
 					>
 						{ createInterpolateElement(
@@ -93,11 +98,12 @@ export const GoogleAnalytics = withModuleSettingsFormHelpers(
 								a: (
 									<a
 										href={
-											this.props.siteUsesWpAdminInterface
-												? this.props.siteAdminUrl + 'admin.php?page=jetpack#/stats'
+											getAnalyticsUrl( { view: 'dashboard' } ) ??
+											( this.props.siteUsesWpAdminInterface
+												? this.props.siteAdminUrl + 'admin.php?page=stats'
 												: getRedirectUrl( 'calypso-stats-day', {
 														site: this.props.siteRawUrl,
-												  } )
+													} ) )
 										}
 									/>
 								),
@@ -137,10 +143,11 @@ export const GoogleAnalytics = withModuleSettingsFormHelpers(
 												__( '<link>Learn more</link> to find your Measurement ID.', 'jetpack' ),
 												{
 													link: (
-														<ExternalLink
+														<SupportLink
 															href={ getRedirectUrl( 'wpcom-support-google-analytics', {
 																anchor: 'step-2-get-your-measurement-id',
 															} ) }
+															wpcomLink="https://wordpress.com/support/google-analytics/#get-your-measurement-id"
 														/>
 													),
 												}
@@ -167,7 +174,8 @@ export const GoogleAnalytics = withModuleSettingsFormHelpers(
 														),
 														{
 															link: (
-																<ExternalLink
+																<Link
+																	openInNewTab
 																	href={ getRedirectUrl(
 																		'wpcom-support-google-analytics-anonymize-ip'
 																	) }

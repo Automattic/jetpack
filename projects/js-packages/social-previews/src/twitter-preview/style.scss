@@ -96,7 +96,7 @@
 		}
 
 		.twitter-preview__media {
-			border-radius: 15px; /* stylelint-disable-line scales/radii */
+			border-radius: 15px;
 			overflow: hidden;
 			display: grid;
 			gap: 2px;
@@ -151,8 +151,8 @@
 			.twitter-preview__quote-tweet-overlay {
 				position: absolute;
 				top: 0;
-				left: 0;
-				right: 0;
+				inset-inline-start: 0;
+				inset-inline-end: 0;
 				bottom: 0;
 				opacity: 0;
 			}
@@ -163,7 +163,7 @@
 			margin-bottom: 12px;
 			overflow: hidden;
 			border: 1px solid #e1e8ed;
-			border-radius: 12px; /* stylelint-disable-line scales/radii */
+			border-radius: 12px;
 
 			.twitter-preview__card-summary {
 				display: grid;
@@ -174,7 +174,7 @@
 					grid-template-columns: 125px auto;
 
 					.twitter-preview__card-body {
-						border-left: 1px solid #e1e8ed;
+						border-inline-start: 1px solid #e1e8ed;
 						height: 100%;
 					}
 
@@ -201,8 +201,8 @@
 				padding: 0.75em;
 				text-decoration: none;
 				font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-				color: var(--studio-black);
-				text-align: left;
+				color: #000;
+				text-align: start;
 				overflow: hidden;
 				display: flex;
 				flex-direction: column;

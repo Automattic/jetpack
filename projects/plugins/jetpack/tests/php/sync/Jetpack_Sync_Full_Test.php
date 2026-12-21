@@ -19,7 +19,6 @@ class Jetpack_Sync_Full_Test extends Jetpack_Sync_TestBase {
 	/** @var \Automattic\Jetpack\Sync\Modules\Full_Sync */
 	private $full_sync;
 
-	private $full_sync_end_checksum;
 	private $full_sync_end_range;
 	private $full_sync_start_config;
 	private $synced_user_ids;
@@ -88,7 +87,6 @@ class Jetpack_Sync_Full_Test extends Jetpack_Sync_TestBase {
 		$post = self::factory()->post->create();
 		self::factory()->comment->create_post_comments( $post, 1 );
 
-		$this->full_sync->start();
 		$this->full_sync->start();
 		$this->sender->do_full_sync();
 		$start_event                    = $this->server_event_storage->get_most_recent_event( 'jetpack_full_sync_start' );
@@ -350,7 +348,6 @@ class Jetpack_Sync_Full_Test extends Jetpack_Sync_TestBase {
 		}
 
 		// 28
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$original_number_of_term_relationships = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->term_relationships" );
 		// ceil(28/4) = 7 phpcs:ignore Squiz.PHP.CommentedOutCode.Found
 		$total_items = (int) ceil( $original_number_of_term_relationships / $sync_item_size );
@@ -366,6 +363,7 @@ class Jetpack_Sync_Full_Test extends Jetpack_Sync_TestBase {
 		$this->assertNotTrue( $finished );
 
 		$this->full_sync->continue_enqueuing(); // try to enqueue $max_enqueue_full_sync items
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional to ensure we get everything.
 		$this->full_sync->continue_enqueuing(); // try to enqueue $max_enqueue_full_sync items
 
 		// hit $max_queue_size_full_sync limit
@@ -1104,28 +1102,15 @@ class Jetpack_Sync_Full_Test extends Jetpack_Sync_TestBase {
 		$this->assertEquals( $custom_config, $this->full_sync_start_config );
 	}
 
-	public function test_full_sync_end_sends_checksums() {
-		$this->markTestSkipped( "We don't send checksums in this version" );
-		// @phan-suppress-next-line PhanPluginUnreachableCode
-		add_action( 'jetpack_full_sync_end', array( $this, 'record_full_sync_end_checksum' ), 10, 1 );
-
-		$this->full_sync->start();
-		$this->sender->do_full_sync();
-		$this->sender->do_full_sync();
-		$this->sender->do_full_sync();
-
-		$this->assertTrue( isset( $this->full_sync_end_checksum ) );
-		$this->assertTrue( isset( $this->full_sync_end_checksum['posts'] ) );
-		$this->assertTrue( isset( $this->full_sync_end_checksum['comments'] ) );
-	}
-
 	public function test_full_sync_end_sends_range() {
 		$this->create_dummy_data_and_empty_the_queue();
 		add_action( 'jetpack_full_sync_end', array( $this, 'record_full_sync_end_checksum' ), 10, 2 );
 
 		$this->full_sync->start();
 		$this->sender->do_full_sync();
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional to ensure we get everything.
 		$this->sender->do_full_sync();
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional to ensure we get everything.
 		$this->sender->do_full_sync();
 
 		$this->assertTrue( isset( $this->full_sync_end_range ) );
@@ -1466,7 +1451,9 @@ class Jetpack_Sync_Full_Test extends Jetpack_Sync_TestBase {
 		$this->full_sync->start( array( 'users' => true ) );
 
 		$this->sender->do_full_sync();
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional to ensure we get everything.
 		$this->sender->do_full_sync();
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional to ensure we get everything.
 		$this->sender->do_full_sync();
 
 		$full_sync_status = $this->full_sync->get_status();
@@ -1495,7 +1482,9 @@ class Jetpack_Sync_Full_Test extends Jetpack_Sync_TestBase {
 		$this->assertSame( null, $full_sync_status['finished'] );
 
 		$this->sender->do_full_sync();
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional to ensure we get everything.
 		$this->sender->do_full_sync(); // juuuust in case
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional to ensure we get everything.
 		$this->sender->do_full_sync(); // juuuust in case - otherwise we use too many bytes for multisite
 
 		$full_sync_status = $this->full_sync->get_status();

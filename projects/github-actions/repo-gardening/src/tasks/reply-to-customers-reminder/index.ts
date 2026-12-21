@@ -3,6 +3,7 @@ import debug from '../../utils/debug.ts';
 import getComments from '../../utils/get-comments.ts';
 import getLabels from '../../utils/labels/get-labels.ts';
 import hasManySupportReferences from '../../utils/parse-content/has-many-support-references.ts';
+import escapeMrkdwn from '../../utils/slack/escape-mrkdwn.ts';
 import sendSlackMessage from '../../utils/slack/send-slack-message.ts';
 import type { OctokitClient, IssuesEvent } from '../../types.ts';
 
@@ -72,7 +73,7 @@ function formatSlackMessage( payload: IssuesEvent, channel: string, message: str
 				type: 'section',
 				text: {
 					type: 'mrkdwn',
-					text: `<${ html_url }|${ title }>`,
+					text: `<${ html_url }|${ escapeMrkdwn( title ) }>`,
 				},
 				accessory: {
 					type: 'button',
@@ -87,7 +88,7 @@ function formatSlackMessage( payload: IssuesEvent, channel: string, message: str
 				},
 			},
 		],
-		text: `${ message } -- <${ html_url }|${ title }>`, // Fallback text for display in notifications.
+		text: `${ message } -- <${ html_url }|${ escapeMrkdwn( title ) }>`, // Fallback text for display in notifications.
 		mrkdwn: true, // Formatting of the fallback text.
 		unfurl_links: false,
 		unfurl_media: false,
@@ -142,7 +143,7 @@ async function replyToCustomersReminder(
 	debug( `reply-to-customers-reminder: Sending in Slack message about #${ number }.` );
 	const message = `This high priority issue was recently closed. It is now time to send follow-up replies to all impacted customers.
 ${
-	full_name.match( /^Automattic\/(jetpack|zero-bs-crm|themes)$/i )
+	full_name.match( /^Automattic\/(jetpack|themes)$/i )
 		? `
 
 Before you send follow-up replies, you'll want to make sure the fix has been deployed to all customers. Check the Pull Request that closed the issue to see when the fix will be deployed to customers.`

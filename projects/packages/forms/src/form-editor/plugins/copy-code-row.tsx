@@ -3,14 +3,20 @@
  */
 import './copy-code-row.scss';
 import { Button, Popover } from '@wordpress/components';
-import { useCopyToClipboard } from '@wordpress/compose';
-import { useState, useEffect, useRef, useCallback } from '@wordpress/element';
+import { useInstanceId } from '@wordpress/compose';
+import { useRef, useCallback } from '@wordpress/element';
 import { __, isRTL, sprintf } from '@wordpress/i18n';
-import { copySmall, check } from '@wordpress/icons';
+import { copy, check } from '@wordpress/icons';
+/**
+ * Internal dependencies
+ */
+import useCopyConfirmation from '../../hooks/use-copy-confirmation';
+import type { JSX } from 'react';
 
 type CopyCodeRowProps = {
 	text: string;
 	label: string;
+	help?: string;
 };
 
 /**
@@ -19,10 +25,12 @@ type CopyCodeRowProps = {
  * @param {CopyCodeRowProps} props - The component props.
  * @return {JSX.Element} The copy code row component.
  */
-export const CopyCodeRow = ( { text, label }: CopyCodeRowProps ) => {
-	const [ showCopyConfirmation, setShowCopyConfirmation ] = useState( false );
-	const timeoutIdRef = useRef< number | null >( null );
+export const CopyCodeRow = ( { text, label, help }: CopyCodeRowProps ) => {
 	const textRef = useRef< HTMLSpanElement >( null );
+	const instanceId = useInstanceId( CopyCodeRow );
+	const labelId = `jetpack-form-embed-code__label-${ instanceId }`;
+	const helpId = `jetpack-form-embed-code__help-${ instanceId }`;
+	const { ref, copied: showCopyConfirmation } = useCopyConfirmation( text, 2000 );
 
 	const handleTextClick = useCallback( () => {
 		if ( ! textRef.current ) {
@@ -48,29 +56,11 @@ export const CopyCodeRow = ( { text, label }: CopyCodeRowProps ) => {
 		[ handleTextClick ]
 	);
 
-	const ref = useCopyToClipboard( text, () => {
-		setShowCopyConfirmation( true );
-		if ( timeoutIdRef.current ) {
-			clearTimeout( timeoutIdRef.current );
-		}
-		timeoutIdRef.current = setTimeout( () => {
-			setShowCopyConfirmation( false );
-		}, 2000 );
-	} );
-
-	useEffect( () => {
-		return () => {
-			if ( timeoutIdRef.current ) {
-				clearTimeout( timeoutIdRef.current );
-			}
-		};
-	}, [] );
-	/* translators: %s: label for the code row (e.g. "Embed code", "Shortcode") */
-	const buttonLabel = __( 'Copy %s', 'jetpack-forms' );
-
 	return (
 		<div className="jetpack-form-embed-code__row">
-			<span className="jetpack-form-embed-code__label">{ label }</span>
+			<span id={ labelId } className="jetpack-form-embed-code__label">
+				{ label }
+			</span>
 			<div className="jetpack-form-embed-code__container">
 				<span
 					ref={ textRef }
@@ -78,6 +68,8 @@ export const CopyCodeRow = ( { text, label }: CopyCodeRowProps ) => {
 					onClick={ handleTextClick }
 					role="textbox"
 					aria-readonly="true"
+					aria-labelledby={ labelId }
+					aria-describedby={ help ? helpId : undefined }
 					tabIndex={ 0 }
 					onKeyDown={ handleKeyDown }
 				>
@@ -102,12 +94,21 @@ export const CopyCodeRow = ( { text, label }: CopyCodeRowProps ) => {
 				) : (
 					<Button
 						ref={ ref }
-						icon={ copySmall }
+						icon={ copy }
 						size="compact"
-						label={ sprintf( buttonLabel, label.toLowerCase() ) }
+						label={ sprintf(
+							/* translators: %s: label for the code row (e.g. "Embed code", "Shortcode") */
+							__( 'Copy %s', 'jetpack-forms' ),
+							label.toLowerCase()
+						) }
 					/>
 				) }
 			</div>
+			{ help && (
+				<p id={ helpId } className="jetpack-form-embed-code__help">
+					{ help }
+				</p>
+			) }
 		</div>
 	);
 };

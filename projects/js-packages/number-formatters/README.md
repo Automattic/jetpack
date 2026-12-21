@@ -83,6 +83,10 @@ For currencies that include decimals, this will always return the amount with de
 
 Since rounding errors are common in floating point math, sometimes a price is provided as an integer in the smallest unit of a currency (eg: cents in USD or yen in JPY). Set the `isSmallestUnit` to change the function to operate on integer numbers instead. If this option is not set or false, the function will format the amount `1025` in `USD` as `$1,025.00`, but when the option is true, it will return `$10.25` instead.
 
+To show a fixed number of decimals instead of the currency's own (eg: a store's price decimals setting), pass `decimals`: `formatCurrency( 92, 'USD', { decimals: 0 } )` returns `$92`, and `formatCurrency( 92, 'JPY', { decimals: 2 } )` returns `¥92.00`. It takes an integer from 0 to 20 and ignores anything else, and it does not change how `isSmallestUnit` divides the amount. `getCurrencyObject()` takes the same option.
+
+When the user's locale is written right to left and the formatted amount has a sign (a negative number, or a positive one with `signForPositive`) but no direction marks, the result is wrapped in the invisible Unicode isolation characters U+2068 and U+2069. They work like `<bdi>`: without them a right-to-left page moves the sign to the other side of the digits. Most RTL locales, like `he` and `ar`, get direction marks from `Intl` and are returned unchanged. Some get none, eg: `ug`, or are formatted in a left-to-right fallback because the browser has no number data for them, eg: `ckb` in Chrome. Pass `isolateDirection: false` to always get the plain string, eg: when it will be parsed or compared rather than displayed.
+
 #### Notes
 
 - We always show `US$` for USD when the user's geolocation is not inside the US. This is important because other currencies use `$` for their currency and are surprised sometimes if they are actually charged in USD (which is the default for many users). We can't safely display `US$` for everyone because we've found that US users are confused by that style and it decreases confidence in the product.
@@ -107,6 +111,12 @@ The currency will define the properties to use for this formatting, but those pr
 For currencies that include decimals, this will always return the amount with decimals included, even if those decimals are zeros. To exclude the zeros, use the `stripZeros` option. For example, the function will normally format `10.00` in `USD` as `$10.00` but when this option is true, it will return `$10` instead. Alternatively, you can use the `hasNonZeroFraction` return value to decide if the decimal section should be displayed.
 
 Since rounding errors are common in floating point math, sometimes a price is provided as an integer in the smallest unit of a currency (eg: cents in USD or yen in JPY). Set the `isSmallestUnit` to change the function to operate on integer numbers instead. If this option is not set or false, the function will format the amount `1025` in `USD` as `$1,025.00`, but when the option is true, it will return `$10.25` instead.
+
+#### Notes on `sign` vs `localizedSign`
+
+`CurrencyObject` provides two properties representing the sign of the number:
+- `sign` (`'-' | '+' | ''`): The standard mathematical sign. This property is preserved for backwards compatibility and for programmatic checks (e.g., `if ( obj.sign === '-' )`).
+- `localizedSign` (`string`): The localized sign string formatted by `Intl.NumberFormat`. In Right-to-Left (RTL) locales such as Hebrew (`he`) or Arabic (`ar`), this property retains the Unicode Bidirectional control marks (such as RLM/LRM) emitted by CLDR so that the sign stays on the correct visual side of the number without flipping when rendered in HTML or text. Consumers rendering the visual sign should prefer `localizedSign`.
 
 ### setLocale()
 

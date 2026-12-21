@@ -1,12 +1,62 @@
 import apiFetch from '@wordpress/api-fetch';
 import domReady from '@wordpress/dom-ready';
 import { addQueryArgs } from '@wordpress/url';
+import { ICON_MARKUP, decodeAttributeValue, safeUrl, sanitizeMarkup } from './sanitize';
 import '../css/jetpack-admin-jitm.scss';
 
 domReady( function() {
 
     // Site ID will be automatically added to the request.
     const JITM_ENDPOINT_URL = `/wpcom/v3/jitm`;
+
+    /*
+     * The wpcom/v3 route above is served by WordPress.com on Simple sites and by the
+     * Jetpack plugin on connected self-hosted sites. Standalone Jetpack plugins ship
+     * this script but not that route, so they use the one this package registers
+     * for itself in Rest_Api_Endpoints.
+     */
+    const JITM_FALLBACK_ENDPOINT_URL = `/jetpack/v4/jitm`;
+
+    // Only an explicit "no" skips the wpcom route; a config without the flag keeps the old default.
+    const hasWpcomEndpoint = window.jitm_config?.has_wpcom_endpoint ?? true;
+
+    // The route in use, reused for dismissals and later fetches. A 404 still demotes it to the fallback.
+    let jitmEndpointUrl = hasWpcomEndpoint ? JITM_ENDPOINT_URL : JITM_FALLBACK_ENDPOINT_URL;
+
+    const isMissingRoute = function(error) {
+        return !!error && ('rest_no_route' === error.code || 404 === error?.data?.status);
+    };
+
+    const fetchJitms = function(queryArgs) {
+        const request = function(path) {
+            return apiFetch({
+                path: addQueryArgs(path, queryArgs),
+                method: 'GET',
+            });
+        };
+
+        return request(jitmEndpointUrl).catch(function(error) {
+            if (jitmEndpointUrl !== JITM_ENDPOINT_URL || !isMissingRoute(error)) {
+                throw error;
+            }
+
+            // Remember the working route so subsequent fetches skip the 404.
+            jitmEndpointUrl = JITM_FALLBACK_ENDPOINT_URL;
+
+            return request(jitmEndpointUrl);
+        });
+    };
+
+    const createElement = function(tag, attributes, ...children) {
+        const element = document.createElement(tag);
+        Object.entries(attributes).forEach(function([name, value]) {
+            if (null !== value && undefined !== value) {
+                element.setAttribute(name, decodeAttributeValue(String(value)));
+            }
+        });
+        element.append(...children);
+        return element;
+    };
 
     const templates = {
         default: function(envelope) {
@@ -25,77 +75,112 @@ domReady( function() {
                     </g>
                 </svg>`;
 
-            let html =
-                '<div class="jitm-card jitm-banner ' +
-                (envelope.CTA.message ? 'has-call-to-action' : '') +
-                ' is-upgrade-premium ' +
-                envelope.content.classes +
-                '" data-stats_url="' +
-                envelope.jitm_stats_url +
-                '">';
-            html += '<div class="jitm-banner__background"></div>';
-            html += '<div class="jitm-banner__content">';
-            html += '<div class="jitm-banner__icon-plan">' + envelope.content.icon + '</div>';
-            html += '<div class="jitm-banner__info">';
-            html += '<div class="jitm-banner__title">' + envelope.content.message + '</div>';
-            if (envelope.content.description && envelope.content.description !== '') {
-                html += '<div class="jitm-banner__description">' + envelope.content.description;
-                if (envelope.content.list.length > 0) {
-                    html += '<ul class="banner__list">';
-                    for (let i = 0; i < envelope.content.list.length; i++) {
-                        let text = envelope.content.list[i].item;
+            const checkmarkIcon = sanitizeMarkup(CHECKMARK_ICON, ICON_MARKUP);
+            const externalLinkIcon = sanitizeMarkup(EXTERNAL_LINK_ICON, ICON_MARKUP);
+            const content = envelope.content;
+            const card = createElement('div', {
+                class: 'jitm-card jitm-banner is-upgrade-premium',
+                'data-stats_url': envelope.jitm_stats_url,
+            });
+            if (envelope.CTA.message) {
+                card.classList.add('has-call-to-action');
+            }
+            card.classList.add(...String(content.classes ?? '').split(/\s+/).filter(Boolean));
 
-                        if (envelope.content.list[i].url) {
-                            text =
-                                '<a href="' +
-                                envelope.content.list[i].url +
-                                '" target="_blank" rel="noopener noreferrer" data-module="' +
-                                envelope.feature_class +
-                                '" data-jptracks-name="nudge_item_click" data-jptracks-prop="jitm-' +
-                                envelope.id +
-                                '">' +
-                                text +
-                                EXTERNAL_LINK_ICON +
-                                '</a>';
+            const info = createElement(
+                'div',
+                { class: 'jitm-banner__info' },
+                createElement('div', { class: 'jitm-banner__title' }, sanitizeMarkup(content.message))
+            );
+            if (content.description && content.description !== '') {
+                const description = createElement(
+                    'div',
+                    { class: 'jitm-banner__description' },
+                    sanitizeMarkup(content.description)
+                );
+                if (content.list.length > 0) {
+                    const list = createElement('ul', { class: 'banner__list' });
+                    content.list.forEach(function(entry) {
+                        let text = sanitizeMarkup(entry.item);
+
+                        if (entry.url) {
+                            text = createElement(
+                                'a',
+                                {
+                                    href: safeUrl(entry.url),
+                                    target: '_blank',
+                                    rel: 'noopener noreferrer',
+                                    'data-module': envelope.feature_class,
+                                    'data-jptracks-name': 'nudge_item_click',
+                                    'data-jptracks-prop': 'jitm-' + envelope.id,
+                                },
+                                text,
+                                externalLinkIcon.cloneNode(true)
+                            );
                         }
 
-                        html += '<li>' + CHECKMARK_ICON + text + '</li>';
-                    }
+                        list.append(createElement('li', {}, checkmarkIcon.cloneNode(true), text));
+                    });
+                    description.append(list);
                 }
-                html += '</div>';
+                info.append(description);
             }
-            html += '</div>';
-            html += '</div>';
 
-            html += '<div class="jitm-banner__buttons_container">';
+            card.append(
+                createElement('div', { class: 'jitm-banner__background' }),
+                createElement(
+                    'div',
+                    { class: 'jitm-banner__content' },
+                    createElement('div', { class: 'jitm-banner__icon-plan' }, sanitizeMarkup(content.icon, ICON_MARKUP)),
+                    info
+                )
+            );
+
+            const buttons = createElement('div', { class: 'jitm-banner__buttons_container' });
 
             if (envelope.activate_module) {
-                html += '<div class="jitm-banner__action" id="jitm-banner__activate">';
-                html +=
-                    '<a href="#" data-module="' +
-                    envelope.activate_module +
-                    '" data-settings_link="' +
-                    envelope.module_settings_link +
-                    '" type="button" class="jitm-button is-compact is-primary" data-jptracks-name="nudge_click" data-jptracks-prop="jitm-' +
-                    envelope.id +
-                    '-activate_module" data-jitm-path="' +
-                    envelope.message_path +
-                    '">' +
-                    window.jitm_config.activate_module_text +
-                    '</a>';
-                html += '</div>';
+                buttons.append(
+                    createElement(
+                        'div',
+                        { class: 'jitm-banner__action', id: 'jitm-banner__activate' },
+                        createElement(
+                            'a',
+                            {
+                                href: '#',
+                                'data-module': envelope.activate_module,
+                                'data-settings_link': envelope.module_settings_link || null,
+                                type: 'button',
+                                class: 'jitm-button is-compact is-primary',
+                                'data-jptracks-name': 'nudge_click',
+                                'data-jptracks-prop': 'jitm-' + envelope.id + '-activate_module',
+                                'data-jitm-path': envelope.message_path,
+                            },
+                            sanitizeMarkup(window.jitm_config.activate_module_text)
+                        )
+                    )
+                );
                 if (envelope.module_settings_link) {
-                    html +=
-                        '<div class="jitm-banner__action" id="jitm-banner__settings" style="display:none;">';
-                    html +=
-                        '<a href="' +
-                        envelope.module_settings_link +
-                        '" type="button" class="jitm-button is-compact is-primary" data-jptracks-name="nudge_click" data-jptracks-prop="jitm-' +
-                        envelope.id +
-                        '-settings_link">' +
-                        window.jitm_config.settings_module_text +
-                        '</a>';
-                    html += '</div>';
+                    buttons.append(
+                        createElement(
+                            'div',
+                            {
+                                class: 'jitm-banner__action',
+                                id: 'jitm-banner__settings',
+                                style: 'display:none;',
+                            },
+                            createElement(
+                                'a',
+                                {
+                                    href: safeUrl(envelope.module_settings_link),
+                                    type: 'button',
+                                    class: 'jitm-button is-compact is-primary',
+                                    'data-jptracks-name': 'nudge_click',
+                                    'data-jptracks-prop': 'jitm-' + envelope.id + '-settings_link',
+                                },
+                                sanitizeMarkup(window.jitm_config.settings_module_text)
+                            )
+                        )
+                    );
                 }
             }
             if (envelope.CTA.message) {
@@ -108,51 +193,67 @@ domReady( function() {
 
                 const ajaxAction = envelope.CTA.ajax_action;
                 const externalLink = envelope.CTA.newWindow && !ajaxAction;
-
-                html += '<div class="jitm-banner__action">';
-                html +=
-                    '<a href="' +
-                    (envelope.CTA.hasOwnProperty('link') && envelope.CTA.link.length
-                        ? envelope.CTA.link
-                        : envelope.url) +
-                    '" target="' +
-                    (externalLink ? '_blank' : '_self') +
-                    '" rel="noopener noreferrer" title="' +
-                    envelope.CTA.message +
-                    '" data-module="' +
-                    envelope.feature_class +
-                    '" type="button" class="' +
-                    ctaClasses +
-                    '" data-jptracks-name="nudge_click" data-jptracks-prop="jitm-' +
-                    envelope.id +
-                    '" data-jitm-path="' +
-                    envelope.message_path +
-                    '" ' +
-                    (ajaxAction ? 'data-ajax-action="' + ajaxAction + '"' : '') +
-                    '>' +
-                    envelope.CTA.message +
-                    (externalLink ? EXTERNAL_LINK_ICON : '') +
-                    '</a>';
-                html += '</div>';
+                const ctaLink = createElement(
+                    'a',
+                    {
+                        href: safeUrl(
+                            envelope.CTA.hasOwnProperty('link') && envelope.CTA.link.length
+                                ? envelope.CTA.link
+                                : envelope.url
+                        ),
+                        target: externalLink ? '_blank' : '_self',
+                        rel: 'noopener noreferrer',
+                        'data-module': envelope.feature_class,
+                        type: 'button',
+                        class: ctaClasses,
+                        'data-jptracks-name': 'nudge_click',
+                        'data-jptracks-prop': 'jitm-' + envelope.id,
+                        'data-jitm-path': envelope.message_path,
+                        'data-ajax-action': ajaxAction || null,
+                    },
+                    sanitizeMarkup(envelope.CTA.message),
+                    externalLink ? externalLinkIcon.cloneNode(true) : ''
+                );
+                ctaLink.setAttribute('title', ctaLink.textContent.trim());
+                buttons.append(createElement('div', { class: 'jitm-banner__action' }, ctaLink));
             }
 
-            html += '</div>';
+            card.append(buttons);
 
             if (envelope.is_dismissible) {
-                html +=
-                    '<a href="#" data-module="' +
-                    envelope.feature_class +
-                    '" class="jitm-banner__dismiss"></a>';
+                card.append(
+                    createElement('a', {
+                        href: '#',
+                        'data-module': envelope.feature_class,
+                        class: 'jitm-banner__dismiss',
+                    })
+                );
             }
-            html += '</div>';
 
-            const template = document.createElement('div');
-            template.innerHTML = html;
-            return template.firstChild;
+            return card;
         },
     };
 
-    const setJITMContent = function(el, response, redirect) {
+    // Calls back with #jp-admin-notices once it mounts, or with null after the timeout.
+    const waitForAdminNotices = function(findAdminNotices, callback) {
+        const observer = new MutationObserver(function() {
+            const adminNotices = findAdminNotices();
+            if (adminNotices) {
+                observer.disconnect();
+                clearTimeout(timeout);
+                callback(adminNotices);
+            }
+        });
+        const timeout = setTimeout(function() {
+            observer.disconnect();
+            callback(null);
+        }, 30000);
+
+        observer.observe(document.body, { childList: true, subtree: true });
+    };
+
+    // `app` is the admin shell app the card is for, when the shell switched to it.
+    const setJITMContent = function(el, response, redirect, app) {
         let template = response.template;
 
         // if we don't have a template for this version, just use the default template
@@ -172,31 +273,54 @@ domReady( function() {
                 templateEl.style.display = 'none';
 
                 apiFetch({
-                    path: JITM_ENDPOINT_URL,
+                    path: jitmEndpointUrl,
                     method: 'POST',
                     data: {
                         id: response.id,
                         feature_class: response.feature_class,
                     },
+                }).catch(function() {
+                    // The banner is already hidden locally, so a failed dismissal
+                    // is not worth surfacing to the user.
                 });
             });
         }
 
-        const adminNotices = document.getElementById('jp-admin-notices');
-        if (adminNotices) {
-            // Add to Jetpack notices within the Jetpack settings app
-
-            // If we already have a message, replace it
-            const existingCard = adminNotices.querySelector('.jitm-card');
-            if (existingCard) {
-                existingCard.replaceWith(templateEl);
-            } else {
-                // No existing JITM? Add ours to the top of the Jetpack admin notices
-                adminNotices.prepend(templateEl);
+        const placeCard = function(adminNotices) {
+            if (!adminNotices && app) {
+                // The placeholder belongs to the page the shell loaded, not to the app on screen.
+                return;
             }
+            if (adminNotices) {
+                // Add to Jetpack notices within the Jetpack settings app
+
+                // If we already have a message, replace it
+                const existingCard = adminNotices.querySelector('.jitm-card');
+                if (existingCard) {
+                    existingCard.replaceWith(templateEl);
+                } else {
+                    // No existing JITM? Add ours to the top of the Jetpack admin notices
+                    adminNotices.prepend(templateEl);
+                }
+            } else {
+                // Replace placeholder div on other pages
+                el.replaceWith(templateEl);
+            }
+        };
+
+        // Each shell app can render its own container, so look only in the one on screen.
+        const findAdminNotices = function() {
+            return app
+                ? app.querySelector('#jp-admin-notices')
+                : document.getElementById('jp-admin-notices');
+        };
+        const adminNotices = findAdminNotices();
+        if (adminNotices || (!app && el.getClientRects().length)) {
+            placeCard(adminNotices);
         } else {
-            // Replace placeholder div on other pages
-            el.replaceWith(templateEl);
+            // A hidden placeholder means the page's app renders the notices container later, as
+            // wp-build dashboards do; the placeholder's own spot would keep the card hidden.
+            waitForAdminNotices(findAdminNotices, placeCard);
         }
 
         // Handle Module activation button if it exists
@@ -214,7 +338,7 @@ domReady( function() {
                 fetch(
                     window.jitm_config.api_root +
                     'jetpack/v4/module/' +
-                    activateButton.dataset.module +
+                    encodeURIComponent(activateButton.dataset.module) +
                     '/active',
                     {
                         method: 'POST',
@@ -231,8 +355,8 @@ domReady( function() {
                         activateButton.setAttribute('disabled', true);
 
                         if (activateButton.dataset.settings_link) {
-                            const settingsEl = document.getElementById('jitm-banner__settings');
-                            const activateEl = document.getElementById('jitm-banner__activate');
+                            const settingsEl = templateEl.querySelector('.jitm-banner__buttons_container > #jitm-banner__settings');
+                            const activateEl = templateEl.querySelector('.jitm-banner__buttons_container > #jitm-banner__activate');
 
                             if (settingsEl) settingsEl.style.display = 'block';
                             if (activateEl) activateEl.style.display = 'none';
@@ -309,20 +433,57 @@ domReady( function() {
         });
     };
 
+    // My Jetpack keeps its route in the boot router's `?p=`; copies from before keep it in the hash.
+    const getMyJetpackRoute = function() {
+        const route = new URLSearchParams(location.search).get('p');
+        return route ? '#' + route : location.hash;
+    };
+    let myJetpackRoute = getMyJetpackRoute();
+
+    // Only the latest fetch places a card: an earlier one may be for a page no longer shown.
+    let fetches = 0;
+
+    // Kept from the page load: a card placed in a placeholder's spot replaces it.
+    const placeholders = Array.from(document.querySelectorAll('.jetpack-jitm-message'));
+
+    // The page the admin shell switched to, which JITMs are for in place of the page that was loaded.
+    let shown = null;
+
     const reFetch = function() {
-        document.querySelectorAll('.jetpack-jitm-message').forEach(function(el) {
+        const thisFetch = ++fetches;
+        myJetpackRoute = getMyJetpackRoute();
+
+        placeholders.forEach(function(el) {
             let message_path = el.dataset.messagePath;
-            const query = el.dataset.query;
-            const redirect = el.dataset.redirect;
+            let query = el.dataset.query;
+            let redirect = el.dataset.redirect;
             let hash = location.hash;
+
+            if (shown) {
+                // As the page's own load would print them: wp:<screen>:<hook>, its query and its URI.
+                const url = new URL(location.href);
+                message_path = message_path.replace(/^wp:[^:]*:/, 'wp:jetpack_page_' + shown.page + ':');
+                query = encodeURIComponent(
+                    Array.from(url.searchParams, function(param) {
+                        return encodeURIComponent(param[0]) + '=' + encodeURIComponent(param[1]);
+                    }).join(',')
+                );
+                redirect = encodeURIComponent(url.pathname + url.search);
+            }
 
             hash = hash.replace(/#\//, '_');
 
-            // We always include the hash if this is My Jetpack page
+            // We always include the route if this is My Jetpack page
             if (message_path.includes('jetpack_page_my-jetpack')) {
                 message_path = message_path.replace(
                     'jetpack_page_my-jetpack',
-                    'jetpack_page_my-jetpack' + hash
+                    'jetpack_page_my-jetpack' + myJetpackRoute.replace(/#\//, '_')
+                );
+            } else if (message_path.includes('jetpack_page_jetpack-settings:')) {
+                // wpcom's Settings rules still name the old page=jetpack screen.
+                message_path = message_path.replace(
+                    'jetpack_page_jetpack-settings:',
+                    'toplevel_page_jetpack' + (hash || '_settings') + ':'
                 );
             } else if ('_dashboard' !== hash) {
                 message_path = message_path.replace(
@@ -333,26 +494,75 @@ domReady( function() {
 
             const full_jp_logo_exists = document.querySelector('.jetpack-logo__masthead') ? true : false;
 
-            apiFetch({
-                path: addQueryArgs(JITM_ENDPOINT_URL, {
-                    message_path,
-                    query,
-                    full_jp_logo_exists,
-                }),
-                method: 'GET',
-            }).then(function(messages) {
-                const message = messages?.[0];
-                if (message?.content) {
-                    setJITMContent(el, message, redirect);
-                }
-            });
+            fetchJitms({
+                message_path,
+                query,
+                full_jp_logo_exists,
+            })
+                .then(function(messages) {
+                    const message = messages?.[0];
+                    if (thisFetch === fetches && message?.content) {
+                        setJITMContent(el, message, redirect, shown?.app);
+                    }
+                })
+                .catch(function() {
+                    // JITMs are non-essential. Swallow the failure rather than
+                    // leaving an unhandled rejection in the console.
+                });
         });
     };
 
     reFetch();
 
+    const refreshCard = function() {
+        const jitm_card = document.querySelector('.jitm-card');
+        if (jitm_card) {
+            jitm_card.remove();
+        }
+        reFetch();
+    };
+
+    // The admin shell shows another dashboard without a page load, so the card on screen is for the last one.
+    window.addEventListener('jetpack-admin-shell:page-shown', function(e) {
+        const { page, previous } = e.detail ?? {};
+        if (!previous) {
+            return;
+        }
+        const app = document.querySelector('[data-shell-page="' + CSS.escape(page) + '"]');
+        shown = app ? { page, app } : null;
+        document.querySelectorAll('.jitm-card').forEach(function(card) {
+            card.remove();
+        });
+        // Pages that keep JITMs off have nowhere to show one.
+        if (app && app.querySelector('#jp-admin-notices, .jp-jitm-slot')) {
+            reFetch();
+        } else {
+            ++fetches;
+        }
+    });
+
+    // Back and forward on the boot router fire no hashchange; like the hash router's pushes, its pushes refresh nothing.
+    window.navigation?.addEventListener('currententrychange', function(e) {
+        const params = new URLSearchParams(location.search);
+        if (
+            e.navigationType === 'traverse' &&
+            params.get('page') === 'my-jetpack' &&
+            params.has('p') &&
+            getMyJetpackRoute() !== myJetpackRoute
+        ) {
+            refreshCard();
+        }
+    });
+
     window.addEventListener('hashchange', function(e) {
         const newURL = e.newURL;
+        const params = new URL(newURL).searchParams;
+
+        // On the boot router My Jetpack's hash holds no route.
+        if (params.get('page') === 'my-jetpack' && params.has('p')) {
+            return;
+        }
+
         const isJetpackPage = [
             'jetpack',
             'my-jetpack',
@@ -365,11 +575,7 @@ domReady( function() {
         ].some(str => newURL.includes(`admin.php?page=${str}`));
 
         if (isJetpackPage) {
-            const jitm_card = document.querySelector('.jitm-card');
-            if (jitm_card) {
-                jitm_card.remove();
-            }
-            reFetch();
+            refreshCard();
         }
     });
 });

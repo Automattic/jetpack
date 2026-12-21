@@ -1,7 +1,7 @@
 import { getRedirectUrl } from '@automattic/jetpack-components';
-import { ExternalLink } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import { Link } from '@wordpress/ui';
 import { LICENSE_ERRORS } from './constants';
 
 type LicenseErrorKeysType = keyof typeof LICENSE_ERRORS;
@@ -19,9 +19,10 @@ export const useGetErrorContent = ( licenseError: string, errorType: LicenseErro
 		__( 'Need help? <a>Get in touch</a>.', 'jetpack-licensing' ),
 		{
 			a: (
-				<ExternalLink
-					href={ getRedirectUrl( 'jetpack-support-license-activation' ) }
+				<Link
+					openInNewTab
 					rel="noopener noreferrer"
+					href={ getRedirectUrl( 'jetpack-support-license-activation' ) }
 					children={ null }
 				/>
 			),
@@ -42,7 +43,8 @@ export const useGetErrorContent = ( licenseError: string, errorType: LicenseErro
 								__( 'Follow these <a>steps</a> to resolve it.', 'jetpack-licensing' ),
 								{
 									a: (
-										<ExternalLink
+										<Link
+											openInNewTab
 											rel="noopener noreferrer"
 											href={ getRedirectUrl( 'jetpack-support-activate-license', {
 												anchor: 'different-user',
@@ -88,7 +90,8 @@ export const useGetErrorContent = ( licenseError: string, errorType: LicenseErro
 								),
 								{
 									a: (
-										<ExternalLink
+										<Link
+											openInNewTab
 											rel="noopener noreferrer"
 											href={ getRedirectUrl( 'jetpack-support-license-activation' ) }
 											children={ null }
@@ -105,7 +108,8 @@ export const useGetErrorContent = ( licenseError: string, errorType: LicenseErro
 								),
 								{
 									a: (
-										<ExternalLink
+										<Link
+											openInNewTab
 											rel="noopener noreferrer"
 											href={ getRedirectUrl( 'my-jetpack-my-plans-purchase-no-site' ) }
 											children={ null }
@@ -141,6 +145,22 @@ export const useGetErrorContent = ( licenseError: string, errorType: LicenseErro
 						<p>{ needHelpGetInTouchLink }</p>
 					</>
 				),
+			};
+		case LICENSE_ERRORS.JETPACK_PRO_LOWER_LIMITS:
+			return {
+				errorMessage: __(
+					'This site has a Jetpack product that includes more than Jetpack Pro, so Pro can’t replace it. You can use this license on another site, or contact us.',
+					'jetpack-licensing'
+				),
+				errorInfo: <p>{ needHelpGetInTouchLink }</p>,
+			};
+		case LICENSE_ERRORS.JETPACK_PRO_OTHER_OWNER:
+			return {
+				errorMessage: __(
+					'A Jetpack product on this site belongs to another WordPress.com account, so Jetpack Pro can’t be activated here. Contact us and we’ll help you sort it out.',
+					'jetpack-licensing'
+				),
+				errorInfo: <p>{ needHelpGetInTouchLink }</p>,
 			};
 		case LICENSE_ERRORS.REVOKED_LICENSE:
 			return {

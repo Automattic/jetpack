@@ -1,7 +1,8 @@
-import { getRedirectUrl, Status } from '@automattic/jetpack-components';
-import { ExternalLink, ToggleControl } from '@wordpress/components';
+import { getRedirectUrl } from '@automattic/jetpack-components';
+import { ToggleControl } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _x, sprintf } from '@wordpress/i18n';
+import { Link, Text } from '@wordpress/ui';
 import { Component } from 'react';
 import { connect } from 'react-redux';
 import Button from 'components/button';
@@ -25,8 +26,7 @@ import InfoPopover from '../components/info-popover';
 import { ModuleToggle } from '../components/module-toggle';
 import PlanIcon from '../components/plans/plan-icon';
 import Textarea from '../components/textarea';
-import { getSiteAdminUrl } from '../state/initial-state';
-import { isPluginActive } from '../state/site/plugins';
+import { getSiteAdminUrl, isMultisite } from '../state/initial-state';
 import { updateWafSettings } from '../state/waf/actions';
 import {
 	getAutomaticRulesAvailable,
@@ -34,12 +34,7 @@ import {
 	isFetchingWafSettings,
 	isUpdatingWafSettings,
 } from '../state/waf/reducer';
-
-const PROTECT_PLUGIN_FILES = [
-	'protect/jetpack-protect.php',
-	'jetpack-protect/jetpack-protect.php',
-	'jetpack-protect-dev/jetpack-protect.php',
-];
+import { getProtectPluginUrl, isProtectPluginActive } from './protect-page';
 
 export const Waf = class extends Component {
 	/**
@@ -110,6 +105,7 @@ export const Waf = class extends Component {
 				this.props.removeNotice( 'module-setting-update' );
 				this.props.createNotice( 'is-success', __( 'Updated Settings.', 'jetpack' ), {
 					id: 'module-setting-update-success',
+					duration: 2000,
 				} );
 			} )
 			.catch( error => {
@@ -195,6 +191,9 @@ export const Waf = class extends Component {
 	render() {
 		const isWafActive = this.props.getOptionValue( 'waf' );
 		const unavailableInOfflineMode = this.props.isUnavailableInOfflineMode( 'waf' );
+		// Without a response, the switches would look like settings that are off.
+		const isUnavailable =
+			this.props.isMultisite && undefined === this.props.settings?.bootstrapPath;
 		const baseInputDisabledCase =
 			! isWafActive ||
 			unavailableInOfflineMode ||
@@ -205,11 +204,10 @@ export const Waf = class extends Component {
 			<div className="waf__header">
 				<span>{ _x( 'Firewall', 'Settings header', 'jetpack' ) }</span>
 				{ this.props.settings?.standaloneMode && (
-					<Status
-						className="waf__standalone__mode"
-						status="active"
-						label={ __( 'Standalone mode', 'jetpack' ) }
-					/>
+					<Text variant="body-sm" className="waf__standalone__mode">
+						<span className="waf__standalone__mode__indicator" />
+						<span>{ __( 'Standalone mode', 'jetpack' ) }</span>
+					</Text>
 				) }
 			</div>
 		);
@@ -259,12 +257,13 @@ export const Waf = class extends Component {
 							>
 								{ createInterpolateElement(
 									__(
-										'Allow Jetpack to collect basic data from blocked requests to improve firewall protection and accuracy. <ExternalLink>Learn more</ExternalLink> <hr /> <ExternalLink>Privacy Information</ExternalLink>',
+										'Allow Jetpack to collect basic data from blocked requests to improve firewall protection and accuracy. <Link>Learn more</Link> <hr /> <Link>Privacy Information</Link>',
 										'jetpack'
 									),
 									{
-										ExternalLink: (
-											<ExternalLink
+										Link: (
+											<Link
+												openInNewTab
 												href={ getRedirectUrl( 'jetpack-waf-settings-privacy-info' ) }
 											/>
 										),
@@ -297,12 +296,13 @@ export const Waf = class extends Component {
 							>
 								{ createInterpolateElement(
 									__(
-										'Allow Jetpack to collect detailed data from blocked requests to enhance firewall protection and accuracy. <ExternalLink>Learn more</ExternalLink> <hr /> <ExternalLink>Privacy Information</ExternalLink>',
+										'Allow Jetpack to collect detailed data from blocked requests to enhance firewall protection and accuracy. <Link>Learn more</Link> <hr /> <Link>Privacy Information</Link>',
 										'jetpack'
 									),
 									{
-										ExternalLink: (
-											<ExternalLink
+										Link: (
+											<Link
+												openInNewTab
 												href={ getRedirectUrl( 'jetpack-waf-settings-privacy-info' ) }
 											/>
 										),
@@ -367,7 +367,7 @@ export const Waf = class extends Component {
 									'Upgrade to keep your site secure with up-to-date firewall rules',
 									'jetpack',
 									/* dummy arg to avoid bad minification */ 0
-							  ) }
+								) }
 						<InfoPopover
 							position="right"
 							screenReaderText={ __( 'Learn more', 'jetpack' ) }
@@ -377,12 +377,12 @@ export const Waf = class extends Component {
 								? __(
 										'The free version of the firewall only allows for use of manual rules.',
 										'jetpack'
-								  )
+									)
 								: __(
 										'The free version of the firewall does not receive updates to automatic firewall rules.',
 										'jetpack',
 										/* dummy arg to avoid bad minification */ 0
-								  ) }
+									) }
 						</InfoPopover>
 					</>
 				}
@@ -505,7 +505,15 @@ export const Waf = class extends Component {
 							{ this.props.getModule( 'waf' ).description }
 						</span>
 					</ModuleToggle>
-					{ isWafActive && ! this.props.isFetchingWafSettings && (
+					{ isWafActive && ! this.props.isFetchingSettings && isUnavailable && (
+						<Text variant="body-md" render={ <p /> }>
+							{ __(
+								'These settings couldn’t be loaded. On multisite, only a network administrator can see them. They can change them on the main network’s main site.',
+								'jetpack'
+							) }
+						</Text>
+					) }
+					{ isWafActive && ! this.props.isFetchingWafSettings && ! isUnavailable && (
 						<FormFieldset className="waf__settings">
 							{ automaticRulesSettings }
 							{ ipBlockListSettings }
@@ -528,12 +536,11 @@ export default connect(
 		return {
 			automaticRulesAvailable: getAutomaticRulesAvailable( state ),
 			hasScan: siteHasFeature( state, 'scan' ),
-			protectAdminUrl: `${ getSiteAdminUrl( state ) }admin.php?page=jetpack-protect#/firewall`,
-			isProtectActive: PROTECT_PLUGIN_FILES.some( pluginFile =>
-				isPluginActive( state, pluginFile )
-			),
+			protectAdminUrl: `${ getProtectPluginUrl( getSiteAdminUrl( state ) ) }#/firewall`,
+			isProtectActive: isProtectPluginActive( state ),
 			getProtectUrl: `${ getSiteAdminUrl( state ) }admin.php?page=my-jetpack#/add-protect`,
 			isFetchingSettings: isFetchingWafSettings( state ),
+			isMultisite: isMultisite( state ),
 			isUpdatingWafSettings: isUpdatingWafSettings( state ),
 			settings: getWafSettings( state ),
 			scanUpgradeUrl: getProductDescriptionUrl( state, 'scan' ),

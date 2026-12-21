@@ -1,7 +1,9 @@
-import { __ } from '@wordpress/i18n';
+import { __, _x } from '@wordpress/i18n';
 import { Component } from 'react';
 import { connect } from 'react-redux';
 import QuerySite from 'components/data/query-site';
+import { FeaturesPointer } from 'components/pointer-card';
+import { isSettingsConsolidationEnabled } from 'lib/settings-consolidation';
 import {
 	isOfflineMode,
 	isUnavailableInOfflineMode,
@@ -25,7 +27,7 @@ import { Likes } from './likes';
 import { Publicize } from './publicize';
 import { ShareButtons } from './share-buttons';
 
-class Sharing extends Component {
+export class Sharing extends Component {
 	render() {
 		const commonProps = {
 			settings: this.props.settings,
@@ -48,11 +50,16 @@ class Sharing extends Component {
 			return null;
 		}
 
-		const foundPublicize = this.props.isModuleFound( 'publicize' ),
+		// Once settings move out, every card here gives way, for admins, to a Features pointer that only a search shows.
+		const inFeatures = isSettingsConsolidationEnabled() && this.props.userCanManageModules,
+			foundPublicize = this.props.isModuleFound( 'publicize' ),
 			foundSharing = this.props.isModuleFound( 'sharedaddy' ),
 			foundLikes = this.props.isModuleFound( 'likes' );
 
-		if ( ! foundPublicize && ! foundSharing && ! foundLikes ) {
+		if (
+			( inFeatures && ! this.props.searchTerm ) ||
+			( ! foundPublicize && ! foundSharing && ! foundLikes )
+		) {
 			return null;
 		}
 
@@ -60,17 +67,39 @@ class Sharing extends Component {
 			<div>
 				<QuerySite />
 				<h1 className="screen-reader-text">{ __( 'Jetpack Sharing Settings', 'jetpack' ) }</h1>
-				<h2 className="jp-settings__section-title">
-					{ this.props.searchTerm
-						? __( 'Sharing', 'jetpack' )
-						: __(
-								'Share your content to social media, reaching new audiences and increasing engagement.',
-								'jetpack'
-						  ) }
-				</h2>
-				{ foundPublicize && <Publicize { ...commonProps } /> }
-				{ foundSharing && <ShareButtons { ...commonProps } /> }
-				{ foundLikes && <Likes { ...commonProps } /> }
+				{ this.props.searchTerm && (
+					<h2 className="jp-settings__section-title">{ __( 'Sharing', 'jetpack' ) }</h2>
+				) }
+				{ foundPublicize &&
+					( inFeatures ? (
+						<FeaturesPointer
+							header={ _x( 'Jetpack Social', 'Settings header', 'jetpack' ) }
+							name="Jetpack Social"
+							search="social"
+						/>
+					) : (
+						<Publicize { ...commonProps } />
+					) ) }
+				{ foundSharing &&
+					( inFeatures ? (
+						<FeaturesPointer
+							header={ _x( 'Sharing buttons', 'Settings header', 'jetpack' ) }
+							name={ this.props.module( 'sharedaddy' ).name }
+							search="sharing"
+						/>
+					) : (
+						<ShareButtons { ...commonProps } />
+					) ) }
+				{ foundLikes &&
+					( inFeatures ? (
+						<FeaturesPointer
+							header={ _x( 'Like buttons', 'Settings header', 'jetpack' ) }
+							name={ this.props.module( 'likes' ).name }
+							search="likes"
+						/>
+					) : (
+						<Likes { ...commonProps } />
+					) ) }
 			</div>
 		);
 	}

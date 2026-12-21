@@ -5,36 +5,83 @@ import { useMemo } from 'react';
 import type { Activity } from './types';
 import type { Action } from '@wordpress/dataviews';
 
+interface InitialStateWithCalypsoSlug {
+	jetpackStatus?: { calypsoSlug?: string; restoreUrlTemplate?: string };
+}
+
+declare const JPACTIVITYLOG_INITIAL_STATE: InitialStateWithCalypsoSlug | undefined;
+
+// Read once at module load; the value doesn't change within a session.
+const calypsoSlug: string =
+	( typeof JPACTIVITYLOG_INITIAL_STATE !== 'undefined'
+		? JPACTIVITYLOG_INITIAL_STATE?.jetpackStatus?.calypsoSlug
+		: undefined ) ?? '';
+
+// The in-admin restore screen, with `{rewindId}` to fill in; empty when the Backup dashboard can't take it.
+const restoreUrlTemplate: string =
+	( typeof JPACTIVITYLOG_INITIAL_STATE !== 'undefined'
+		? JPACTIVITYLOG_INITIAL_STATE?.jetpackStatus?.restoreUrlTemplate
+		: undefined ) ?? '';
+
+type Tracks = { recordEvent: ( name: string, props?: Record< string, unknown > ) => void };
+
 type UseActivityActionsOptions = {
 	isLoading: boolean;
+	tracks?: Tracks;
 };
 
 /**
- * Row actions for the DataViews table. Phase 5 wires the "Manage backup"
- * action into the Backup package's admin page; for now the action is
- * present but disabled so the column space is preserved and the planned
- * feature is visible.
+ * Row actions for the DataViews table. "Restore backup" opens the in-admin
+ * Backup restore screen when the Backup dashboard provides one
+ * (`restoreUrlTemplate`), otherwise the Jetpack Cloud restore flow in a new tab.
  *
  * @param options           - Hook options.
  * @param options.isLoading - Whether the list is currently fetching. Kept
- *                          in the API so Phase 5 doesn't need to refactor
- *                          the call site.
+ *                          in the API for symmetry with the call site.
+ * @param options.tracks    - Optional analytics handle for the click event.
  * @return The actions array for `<DataViews actions=… />`.
  */
 export function useActivityActions( {
 	isLoading,
+	tracks,
 }: UseActivityActionsOptions ): Action< Activity >[] {
 	return useMemo( () => {
 		const backupAction: Action< Activity > = {
 			id: 'backup',
 			isPrimary: true,
-			label: __( 'Manage backup', 'jetpack-activity-log' ),
+			label: __( 'Restore backup', 'jetpack-activity-log' ),
 			icon: <Icon icon={ backup } />,
-			// Phase 5: enable and deep-link into the Backup package's admin page.
-			disabled: true,
-			isEligible: item => item.activityIsRewindable,
-			callback: async () => {
-				/* no-op until Phase 5 */
+			isEligible: item =>
+				Boolean(
+					item.activityIsRewindable && item.rewindId && ( restoreUrlTemplate || calypsoSlug )
+				),
+			callback: async items => {
+				const item = items[ 0 ];
+				if ( ! item?.rewindId ) {
+					return;
+				}
+				if ( restoreUrlTemplate ) {
+					tracks?.recordEvent( 'jetpack_activity_log_restore_backup_click', {
+						rewind_id: item.rewindId,
+						activity_name: item.activityName,
+						destination: 'wp-admin',
+					} );
+					window.location.assign(
+						restoreUrlTemplate.replace( '{rewindId}', encodeURIComponent( item.rewindId ) )
+					);
+					return;
+				}
+				if ( ! calypsoSlug ) {
+					return;
+				}
+				const url = `https://cloud.jetpack.com/backup/${ encodeURIComponent(
+					calypsoSlug
+				) }/restore/${ encodeURIComponent( item.rewindId ) }`;
+				tracks?.recordEvent( 'jetpack_activity_log_restore_backup_click', {
+					rewind_id: item.rewindId,
+					activity_name: item.activityName,
+				} );
+				window.open( url, '_blank', 'noopener,noreferrer' );
 			},
 		};
 
@@ -42,5 +89,5 @@ export function useActivityActions( {
 		void isLoading;
 
 		return [ backupAction ];
-	}, [ isLoading ] );
+	}, [ isLoading, tracks ] );
 }

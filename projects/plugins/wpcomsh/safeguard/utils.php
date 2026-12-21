@@ -26,12 +26,16 @@ const DOTORG_PLUGIN_INFO_ENDPOINT = DOTORG_PLUGINS_HOST . '/info/1.0/';
  * @return array|WP_Error
  */
 function search_plugin_info( $slug ) {
-	$request     = array(
+	$request  = array(
 		'action'  => 'plugin_information',
 		'timeout' => 15,
 	);
-	$response    = wp_remote_post( DOTORG_PLUGIN_INFO_ENDPOINT . $slug, array( 'body' => $request ) );
-	$plugin_info = maybe_unserialize( $response['body'] );
+	$response = wp_remote_post( DOTORG_PLUGIN_INFO_ENDPOINT . $slug, array( 'body' => $request ) );
+	if ( is_wp_error( $response ) ) {
+		return $response;
+	}
+
+	$plugin_info = maybe_unserialize( wp_remote_retrieve_body( $response ) );
 
 	if ( $plugin_info && property_exists( $plugin_info, 'error' ) ) {
 		return new WP_Error( 'search_plugin_error', $plugin_info->error );
@@ -116,20 +120,12 @@ function request_check_plugin( $slug, $body ) {
 }
 
 /**
- * Tries to decompress the package into a temporary folder.
+ * Tries to decompress the package into a new private temporary folder, which the caller must remove.
  *
  * @param string $package Plugin package.
  * @return string|WP_Error
  */
 function uncompress_package( $package ) {
-	$package_info     = pathinfo( $package );
-	$package_filename = $package_info['filename'];
-
-	$current_upload_folder = wp_upload_dir();
-	$path                  = $current_upload_folder['path'];
-
-	$tmp_package_folder = "{$path}/{$package_filename}";
-
 	// Try to unzip the file.
 	$zip_handler = new ZipArchive();
 	$was_opened  = $zip_handler->open( $package );
@@ -137,12 +133,21 @@ function uncompress_package( $package ) {
 		return new WP_Error( 'process_failed', 'The zip file could not be opened.' );
 	}
 
-	$was_uncompressed = $zip_handler->extractTo( $tmp_package_folder );
-	if ( ! $was_uncompressed ) {
-		return new WP_Error( 'process_failed', 'The zip file could not be decompressed.' );
+	// The name must be unguessable: get_temp_dir() can fall back to the public wp-content folder.
+	$tmp_package_folder = get_temp_dir() . 'safeguard-' . bin2hex( random_bytes( 16 ) );
+	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
+	if ( ! mkdir( $tmp_package_folder, 0700 ) ) {
+		$zip_handler->close();
+		return new WP_Error( 'process_failed', 'The temporary folder could not be created.' );
 	}
 
+	$was_uncompressed = $zip_handler->extractTo( $tmp_package_folder );
 	$zip_handler->close();
+
+	if ( ! $was_uncompressed ) {
+		clean_folder( $tmp_package_folder );
+		return new WP_Error( 'process_failed', 'The zip file could not be decompressed.' );
+	}
 
 	return $tmp_package_folder;
 }
@@ -198,12 +203,27 @@ function get_plugin_data_from_package( $package ) {
 		return new WP_Error( 'process_package_fails', 'Invalid plugin file.' );
 	}
 
-	$plugin_folder     = false;
 	$tmp_plugin_folder = uncompress_package( $package );
 	if ( is_wp_error( $tmp_plugin_folder ) ) {
 		return $tmp_plugin_folder;
 	}
 
+	try {
+		return get_plugin_data_from_folder( $tmp_plugin_folder, $package );
+	} finally {
+		clean_folder( $tmp_plugin_folder );
+	}
+}
+
+/**
+ * Gets the plugin data from the folder a package was decompressed into.
+ *
+ * @param string $tmp_plugin_folder Path of the decompressed package.
+ * @param string $package           Path of the package.
+ * @return array|WP_Error See get_plugin_data_from_package().
+ */
+function get_plugin_data_from_folder( $tmp_plugin_folder, $package ) {
+	$plugin_folder  = false;
 	$tmp_plugin_dir = @ opendir( $tmp_plugin_folder ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 	$plugin_files   = array();
 	if ( $tmp_plugin_dir ) {
@@ -287,9 +307,6 @@ function get_plugin_data_from_package( $package ) {
 	if ( array_key_exists( 'version', $result['header'] ) ) {
 		$result['version'] = $result['header']['version'];
 	}
-
-	// Clean temporary folder.
-	clean_folder( $tmp_plugin_folder );
 
 	return $result;
 }

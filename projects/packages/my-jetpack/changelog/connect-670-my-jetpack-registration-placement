@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Report the placement of connection registration failures.

@@ -5,6 +5,106 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.124] - 2026-12-16
+### Changed
+- Update package dependencies. [#55217]
+
+## [2.0.123] - 2026-12-01
+### Changed
+- Update package dependencies. [#55595]
+
+## [2.0.122] - 2026-11-23
+### Fixed
+- Use the compilation's `webpack` instance rather than requiring our own copy. This reduces the risk of duplicate classes and such with pnpm-style peer dependencies. [#54066]
+
+## [2.0.121] - 2026-11-04
+### Changed
+- Update package dependencies. [#54512]
+
+## [2.0.120] - 2026-11-02
+### Changed
+- Update package dependencies. [#53869]
+
+## [2.0.119] - 2026-10-28
+### Changed
+- Update package dependencies. [#54118]
+
+## [2.0.118] - 2026-10-20
+### Changed
+- Internal updates.
+
+## [2.0.117] - 2026-10-19
+### Changed
+- Update package dependencies. [#53806]
+
+## [2.0.116] - 2026-10-15
+### Changed
+- Update package dependencies. [#53004]
+
+## [2.0.115] - 2026-10-12
+### Changed
+- Internal updates.
+
+## [2.0.114] - 2026-10-05
+### Changed
+- Update package dependencies. [#52999]
+
+## [2.0.113] - 2026-09-18
+### Changed
+- Update package dependencies. [#52187]
+
+## [2.0.112] - 2026-09-15
+### Changed
+- Update package dependencies. [#52297]
+
+## [2.0.111] - 2026-09-04
+### Changed
+- Update package dependencies. [#51701]
+
+## [2.0.110] - 2026-09-01
+### Changed
+- Update package dependencies. [#51303]
+
+## [2.0.109] - 2026-07-27
+### Changed
+- Update package dependencies. [#50751]
+
+## [2.0.108] - 2026-07-20
+### Changed
+- Update package dependencies. [#50529]
+
+## [2.0.107] - 2026-07-06
+### Changed
+- Update package dependencies. [#50097] [#50183]
+
+## [2.0.106] - 2026-06-23
+### Changed
+- Update package dependencies. [#49831]
+
+## [2.0.105] - 2026-06-22
+### Changed
+- Update package dependencies. [#49691]
+
+## [2.0.104] - 2026-06-09
+### Changed
+- Update package dependencies. [#49273]
+
+## [2.0.103] - 2026-06-08
+### Changed
+- Internal updates.
+
+## [2.0.102] - 2026-06-03
+### Changed
+- Internal updates.
+
+## [2.0.101] - 2026-05-21
+### Changed
+- Update package dependencies. [#48405] [#49012]
+
+## [2.0.100] - 2026-05-19
+### Changed
+- Internal updates.
+
 ## [2.0.99] - 2026-05-04
 ### Changed
 - Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency. [#48225]
@@ -64,8 +164,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.0.85] - 2025-09-19
 ### Changed
-- Update package dependencies. [#45173]
-- Update package dependencies. [#45229]
+- Update package dependencies. [#45173] [#45229]
 
 ## [2.0.84] - 2025-09-08
 ### Changed
@@ -427,6 +526,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial release.
 
+[2.0.124]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.123...v2.0.124
+[2.0.123]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.122...v2.0.123
+[2.0.122]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.121...v2.0.122
+[2.0.121]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.120...v2.0.121
+[2.0.120]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.119...v2.0.120
+[2.0.119]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.118...v2.0.119
+[2.0.118]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.117...v2.0.118
+[2.0.117]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.116...v2.0.117
+[2.0.116]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.115...v2.0.116
+[2.0.115]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.114...v2.0.115
+[2.0.114]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.113...v2.0.114
+[2.0.113]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.112...v2.0.113
+[2.0.112]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.111...v2.0.112
+[2.0.111]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.110...v2.0.111
+[2.0.110]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.109...v2.0.110
+[2.0.109]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.108...v2.0.109
+[2.0.108]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.107...v2.0.108
+[2.0.107]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.106...v2.0.107
+[2.0.106]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.105...v2.0.106
+[2.0.105]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.104...v2.0.105
+[2.0.104]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.103...v2.0.104
+[2.0.103]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.102...v2.0.103
+[2.0.102]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.101...v2.0.102
+[2.0.101]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.100...v2.0.101
+[2.0.100]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.99...v2.0.100
 [2.0.99]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.98...v2.0.99
 [2.0.98]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.97...v2.0.98
 [2.0.97]: https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v2.0.96...v2.0.97

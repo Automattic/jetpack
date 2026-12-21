@@ -15,16 +15,19 @@ import {
 	Button as JetpackButton,
 	ThemeProvider,
 } from '@automattic/jetpack-components';
+import { getPriceDescription, getProductPrice } from '@automattic/jetpack-components/product-price';
 import { ConnectionError, useConnectionErrorNotice } from '@automattic/jetpack-connection';
 import { formatNumberCompact } from '@automattic/number-formatters';
 import { Button } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
+import NoticesList from 'components/global-notices';
 import Loading from 'components/loading';
 import Price from 'components/price';
 import SearchPromotionBlock from 'components/search-promotion';
+import useActivateSearchFree from 'hooks/use-activate-search-free';
 import useProductCheckoutWorkflow from 'hooks/use-product-checkout-workflow';
 import { STORE_ID } from 'store';
 
@@ -40,8 +43,10 @@ import './styles.scss';
 export default function UpsellPage( { isLoading = false } ) {
 	// Introduce the gate for new pricing with URL parameter `new_pricing_202208=1`
 	const APINonce = useSelect( select => select( STORE_ID ).getAPINonce(), [] );
+	const APIRoot = useSelect( select => select( STORE_ID ).getAPIRootUrl(), [] );
 	const isNewPricing = useSelect( select => select( STORE_ID ).isNewPricing202208(), [] );
 	const isWpcom = useSelect( select => select( STORE_ID ).isWpcom(), [] );
+	const canAddLicense = useSelect( select => select( STORE_ID ).canAddLicense(), [] );
 	const activateLicenseUrl = useSelect(
 		select => `${ select( STORE_ID ).getSiteAdminUrl() }admin.php?page=my-jetpack#/add-license`
 	);
@@ -53,7 +58,7 @@ export default function UpsellPage( { isLoading = false } ) {
 	const { fetchSearchPlanInfo } = useDispatch( STORE_ID );
 	const checkSiteHasSearchProduct = useCallback( () => {
 		restApi.setApiNonce( APINonce );
-		fetchSearchPlanInfo().then( response => response?.supports_search );
+		return fetchSearchPlanInfo().then( response => response?.supports_instant_search );
 	}, [ APINonce, fetchSearchPlanInfo ] );
 
 	const { run: sendToCartPaid, hasCheckoutStarted: hasCheckoutStartedPaid } =
@@ -80,14 +85,22 @@ export default function UpsellPage( { isLoading = false } ) {
 			isWpcom,
 		} );
 
+	const { run: activateFree, isActivating: isActivatingFree } = useActivateSearchFree( {
+		sendToCheckout: sendToCartFree,
+	} );
+
+	const notices = useSelect( select => select( STORE_ID ).getNotices(), [] );
+	const handleLocalNoticeDismissClick = useDispatch( STORE_ID ).removeNotice;
+
 	const isPageLoading = useSelect(
 		select =>
 			select( STORE_ID ).isResolving( 'getSearchPricing' ) ||
 			! select( STORE_ID ).hasStartedResolution( 'getSearchPricing' ) ||
 			hasCheckoutStartedPaid ||
 			hasCheckoutStartedFree ||
+			isActivatingFree ||
 			isLoading,
-		[ isLoading, hasCheckoutStartedPaid, hasCheckoutStartedFree ]
+		[ isLoading, hasCheckoutStartedPaid, hasCheckoutStartedFree, isActivatingFree ]
 	);
 
 	return (
@@ -95,29 +108,49 @@ export default function UpsellPage( { isLoading = false } ) {
 			{ isPageLoading && <Loading /> }
 			{ ! isPageLoading && (
 				<AdminPage
+					apiRoot={ APIRoot }
+					apiNonce={ APINonce }
 					title={ 'Search' /** "Search" is a product name, do not translate. */ }
 					subTitle={ __(
 						'Help your visitors find exactly what they are looking for.',
 						'jetpack-search-pkg'
 					) }
 					actions={
-						! isWpcom && (
+						! isWpcom &&
+						canAddLicense && (
 							<Button size="compact" variant="secondary" href={ activateLicenseUrl }>
 								{ __( 'Use license key', 'jetpack-search-pkg' ) }
 							</Button>
 						)
 					}
 				>
-					<AdminSectionHero>
-						{ isNewPricing ? (
-							<NewPricingComponent
-								sendToCartPaid={ sendToCartPaid }
-								sendToCartFree={ sendToCartFree }
-							/>
-						) : (
-							<OldPricingComponent sendToCart={ sendToCartPaid } />
-						) }
-					</AdminSectionHero>
+					<NoticesList
+						notices={ notices }
+						handleLocalNoticeDismissClick={ handleLocalNoticeDismissClick }
+					/>
+					{ /*
+					 * `<AdminSectionHero>` has `overflow: hidden` (BFC for margin
+					 * collapse), which under the shared admin-page-layout mixin's
+					 * flex chain resolves its `min-height: auto` to 0 and lets
+					 * flex shrink it past its content — clipping the pricing rows
+					 * at the footer line and starving the middle's `overflow:
+					 * auto` of any overflow to engage. The block-level wrapper
+					 * exits the flex chain so the inner content sizes to its
+					 * natural height. See `.jp-search-upsell-page-content` rule
+					 * + comment in styles.scss for full reasoning.
+					 */ }
+					<div className="jp-search-upsell-page-content">
+						<AdminSectionHero>
+							{ isNewPricing ? (
+								<NewPricingComponent
+									sendToCartPaid={ sendToCartPaid }
+									activateFree={ activateFree }
+								/>
+							) : (
+								<OldPricingComponent sendToCart={ sendToCartPaid } />
+							) }
+						</AdminSectionHero>
+					</div>
 				</AdminPage>
 			) }
 		</>
@@ -126,9 +159,8 @@ export default function UpsellPage( { isLoading = false } ) {
 
 const OldPricingComponent = ( { sendToCart } ) => {
 	// For old pricing card
-	const priceBefore = useSelect( select => select( STORE_ID ).getPriceBefore() / 12, [] );
-	const priceAfter = useSelect( select => select( STORE_ID ).getPriceAfter() / 12, [] );
-	const priceCurrencyCode = useSelect( select => select( STORE_ID ).getPriceCurrencyCode(), [] );
+	const pricing = useSelect( select => select( STORE_ID ).getProductPricing(), [] );
+	const { price, offPrice } = getProductPrice( pricing );
 	const basicInfoText = __( '14 day money back guarantee.', 'jetpack-search-pkg' );
 	const onSaleInfoText = __(
 		'Special introductory pricing, all renewals are at full price. 14 day money back guarantee.',
@@ -140,7 +172,7 @@ const OldPricingComponent = ( { sendToCart } ) => {
 		<Container horizontalSpacing={ 3 } horizontalGap={ 3 }>
 			{ hasConnectionError && (
 				<Col lg={ 12 } md={ 12 } sm={ 12 }>
-					<ConnectionError />
+					<ConnectionError trackingContext="search" />
 				</Col>
 			) }
 			<Col lg={ 6 } md={ 6 } sm={ 4 }>
@@ -152,11 +184,16 @@ const OldPricingComponent = ( { sendToCart } ) => {
 				<PricingCard
 					ctaText={ __( 'Get Jetpack Search', 'jetpack-search-pkg' ) }
 					icon="data:image/svg+xml,%3Csvg width='32' height='32' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M21 19l-5.154-5.154C16.574 12.742 17 11.42 17 10c0-3.866-3.134-7-7-7s-7 3.134-7 7 3.134 7 7 7c1.42 0 2.742-.426 3.846-1.154L19 21l2-2zM5 10c0-2.757 2.243-5 5-5s5 2.243 5 5-2.243 5-5 5-5-2.243-5-5z' fill='%23000'/%3E%3C/svg%3E"
-					infoText={ priceAfter === priceBefore ? basicInfoText : onSaleInfoText }
+					infoText={
+						offPrice == null || pricing.introductoryOffer?.transitionAfterRenewalCount
+							? basicInfoText
+							: onSaleInfoText
+					}
 					onCtaClick={ sendToCart }
-					priceAfter={ priceAfter }
-					priceBefore={ priceBefore }
-					currencyCode={ priceCurrencyCode }
+					priceAfter={ offPrice ?? price }
+					priceBefore={ price }
+					priceDetails={ getPriceDescription( pricing ) }
+					currencyCode={ pricing.currencyCode }
 					title={ __( 'Jetpack Search', 'jetpack-search-pkg' ) }
 				/>
 			</Col>
@@ -164,17 +201,30 @@ const OldPricingComponent = ( { sendToCart } ) => {
 	);
 };
 
-const NewPricingComponent = ( { sendToCartPaid, sendToCartFree } ) => {
+const NewPricingComponent = ( { sendToCartPaid, activateFree } ) => {
 	const siteDomain = useSelect( select => select( STORE_ID ).getCalypsoSlug(), [] );
 	const localeSlug = getUserLocale();
-	const priceBefore = useSelect( select => select( STORE_ID ).getPriceBefore() / 12, [] );
-	const priceAfter = useSelect( select => select( STORE_ID ).getPriceAfter() / 12, [] );
-	const priceCurrencyCode = useSelect( select => select( STORE_ID ).getPriceCurrencyCode(), [] );
-	const discountPercentage = useSelect(
-		select => select( STORE_ID ).getPricingDiscountPercentage(),
+	const pricing = useSelect( select => select( STORE_ID ).getProductPricing(), [] );
+	const priceCurrencyCode = pricing.currencyCode;
+	const display = getProductPrice( pricing );
+	const { hasConnectionError } = useConnectionErrorNotice();
+
+	const isSearchBlocksEnabled = useSelect(
+		select => select( STORE_ID ).isSearchBlocksEnabled(),
 		[]
 	);
-	const { hasConnectionError } = useConnectionErrorNotice();
+	const pricingArgs = useMemo( () => {
+		const baseItems = [ ...newPricingArgs.items ];
+		const prioritySupportIndex = baseItems.findIndex(
+			item => item.name === __( 'Priority support', 'jetpack-search-pkg' )
+		);
+		const insertAt = prioritySupportIndex === -1 ? baseItems.length : prioritySupportIndex;
+		baseItems.splice( insertAt, 0, ...aiAnswersPricingItems );
+		return {
+			...newPricingArgs,
+			items: [ ...baseItems, ...( isSearchBlocksEnabled ? searchBlocksPricingItems : [] ) ],
+		};
+	}, [ isSearchBlocksEnabled ] );
 
 	const paidRecordsLimitRaw = useSelect( select => select( STORE_ID ).getPaidRecordsLimit(), [] );
 	const paidRecordsLimit = new Intl.NumberFormat( localeSlug, {
@@ -190,7 +240,7 @@ const NewPricingComponent = ( { sendToCartPaid, sendToCartFree } ) => {
 		: new Intl.NumberFormat( localeSlug, {
 				notation: 'compact',
 				compactDisplay: 'short',
-		  } ).format( paidRequestsLimitRaw );
+			} ).format( paidRequestsLimitRaw );
 
 	const unitPrice = useSelect( select => select( STORE_ID ).getAdditionalUnitPrice(), [] );
 	const unitQuantityRaw = useSelect( select => select( STORE_ID ).getAdditionalUnitQuantity(), [] );
@@ -203,32 +253,26 @@ const NewPricingComponent = ( { sendToCartPaid, sendToCartFree } ) => {
 		<Container horizontalSpacing={ 8 } className="jp-search-upsell-container">
 			{ hasConnectionError && (
 				<Col lg={ 12 } md={ 12 } sm={ 12 }>
-					<ConnectionError />
+					<ConnectionError trackingContext="search" />
 				</Col>
 			) }
 
 			<Col lg={ 12 } md={ 12 } sm={ 12 }>
 				<ThemeProvider>
-					<PricingTable { ...newPricingArgs }>
+					<PricingTable { ...pricingArgs }>
 						<PricingTableColumn primary>
 							<PricingTableHeader>
-								<ProductPrice
-									price={ priceBefore }
-									offPrice={ discountPercentage > 0 ? priceAfter : null }
-									currency={ priceCurrencyCode }
-									legend=""
-									promoLabel={
-										discountPercentage > 0 &&
-										sprintf(
-											// translators: %s: the discount percentage (e.g. 50%).
-											__( '%s off', 'jetpack-search-pkg' ),
-											`${ discountPercentage }%`
-										)
-									}
-								>
+								{ display.introMonths > 0 && (
+									<span className="price-tip-text">
+										{ __( 'Starting price', 'jetpack-search-pkg' ) }
+									</span>
+								) }
+								<ProductPrice pricing={ pricing } hideDiscountLabel={ false }>
 									<div className="price-tip">
 										<span className="price-tip-text">
-											{ __( 'Starting price per month, billed yearly', 'jetpack-search-pkg' ) }
+											{ display.introMonths > 0
+												? getPriceDescription( pricing, display )
+												: __( 'Starting price per month, billed yearly', 'jetpack-search-pkg' ) }
 										</span>
 										<IconTooltip
 											placement={ 'bottom-end' }
@@ -296,11 +340,18 @@ const NewPricingComponent = ( { sendToCartPaid, sendToCartFree } ) => {
 								isIncluded={ true }
 								label={ __( 'Branding removed', 'jetpack-search-pkg' ) }
 							/>
+							{ aiAnswersPricingItems.map( item => (
+								<PricingTableItem key={ item.id } isIncluded={ true } />
+							) ) }
 							<PricingTableItem isIncluded={ true } />
 							<PricingTableItem isIncluded={ true } />
 							<PricingTableItem isIncluded={ true } />
 							<PricingTableItem isIncluded={ true } />
 							<PricingTableItem isIncluded={ true } />
+							<PricingTableItem isIncluded={ true } />
+							{ ( isSearchBlocksEnabled ? searchBlocksPricingItems : [] ).map( item => (
+								<PricingTableItem key={ item.id } isIncluded={ true } />
+							) ) }
 						</PricingTableColumn>
 						<PricingTableColumn>
 							<PricingTableHeader>
@@ -310,7 +361,7 @@ const NewPricingComponent = ( { sendToCartPaid, sendToCartFree } ) => {
 									currency={ priceCurrencyCode }
 									hidePriceFraction
 								/>
-								<JetpackButton onClick={ sendToCartFree } variant="secondary" fullWidth>
+								<JetpackButton onClick={ activateFree } variant="secondary" fullWidth>
 									{ __( 'Start for free', 'jetpack-search-pkg' ) }
 								</JetpackButton>
 							</PricingTableHeader>
@@ -382,11 +433,18 @@ const NewPricingComponent = ( { sendToCartPaid, sendToCartFree } ) => {
 								isIncluded={ false }
 								label={ __( 'Shows Jetpack logo', 'jetpack-search-pkg' ) }
 							/>
+							{ aiAnswersPricingItems.map( item => (
+								<PricingTableItem key={ item.id } isIncluded={ false } />
+							) ) }
 							<PricingTableItem isIncluded={ false } />
 							<PricingTableItem isIncluded={ true } />
 							<PricingTableItem isIncluded={ true } />
 							<PricingTableItem isIncluded={ true } />
 							<PricingTableItem isIncluded={ true } />
+							<PricingTableItem isIncluded={ true } />
+							{ ( isSearchBlocksEnabled ? searchBlocksPricingItems : [] ).map( item => (
+								<PricingTableItem key={ item.id } isIncluded={ true } />
+							) ) }
 						</PricingTableColumn>
 					</PricingTable>
 				</ThemeProvider>
@@ -483,5 +541,47 @@ const newPricingArgs = {
 				'jetpack-search-pkg'
 			),
 		},
+		{
+			name: __( 'Autocomplete', 'jetpack-search-pkg' ),
+			tooltipInfo: __(
+				'Suggest search queries as your visitors type, so they can find what they need faster and reach results in a single click.',
+				'jetpack-search-pkg'
+			),
+		},
 	],
 };
+
+// Rows gated behind the `jetpack_search_blocks_enabled` flag (mirrored to the
+// dashboard as `searchBlocksEnabled`), so the pricing table advertises the
+// Search blocks features only when the blocks themselves are registered.
+const searchBlocksPricingItems = [
+	{
+		id: 'search-blocks',
+		name: __( 'Jetpack Search blocks', 'jetpack-search-pkg' ),
+		tooltipInfo: __(
+			'Design your own search experience in the block editor. Drop in dedicated search, filtering, and sorting blocks to build a results page that matches your site — no code required.',
+			'jetpack-search-pkg'
+		),
+	},
+	{
+		id: 'embedded-search-page',
+		name: __( 'Embedded search page', 'jetpack-search-pkg' ),
+		tooltipInfo: __(
+			"Don't want to build one yourself? Enable the ready-made Jetpack Search template in a single click for a polished, fully featured search page right out of the box.",
+			'jetpack-search-pkg'
+		),
+	},
+];
+
+// Paid-only feature: advertised on the paid plan column only — the free plan
+// does not include AI Answers.
+const aiAnswersPricingItems = [
+	{
+		id: 'ai-answers',
+		name: __( 'AI Answers', 'jetpack-search-pkg' ),
+		tooltipInfo: __(
+			'Let visitors ask a question and get an instant, AI-generated answer drawn from your own content — right at the top of the search results.',
+			'jetpack-search-pkg'
+		),
+	},
+];

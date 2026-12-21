@@ -1,7 +1,7 @@
 import { getCurrencyObject } from '@automattic/number-formatters';
-import { Button } from '@wordpress/components';
 import { sprintf, __ } from '@wordpress/i18n';
-import { LoadingPlaceholder } from '@automattic/jetpack-components';
+import { Button } from '@wordpress/ui';
+import LoadingPlaceholder from '../loading-placeholder/index.tsx';
 import TermsOfService from '../terms-of-service/index.tsx';
 import type { PricingCardProps } from './types.ts';
 import type { CurrencyObject } from '@automattic/number-formatters';
@@ -32,6 +32,7 @@ const PricingCard: FC< PricingCardProps > = ( {
 	priceDetails = __( '/month, paid yearly', 'jetpack-components' ),
 	...props
 } ) => {
+	const isLoading = props.priceBefore === 0 && props.priceAfter === 0;
 	const currencyObjectBefore = getCurrencyObject( props.priceBefore, currencyCode );
 	const currencyObjectAfter = getCurrencyObject( props.priceAfter, currencyCode );
 
@@ -55,8 +56,8 @@ const PricingCard: FC< PricingCardProps > = ( {
 			) }
 			<h1 className="jp-components__pricing-card__title">{ props.title }</h1>
 			<div className="jp-components__pricing-card__pricing">
-				{ props.priceAfter === 0 && <LoadingPlaceholder width="100%" height={ 48 } /> }
-				{ props.priceBefore !== props.priceAfter && props.priceAfter > 0 && (
+				{ isLoading && <LoadingPlaceholder width="100%" height={ 48 } /> }
+				{ props.priceBefore > props.priceAfter && (
 					<div className="jp-components__pricing-card__price-before">
 						<span className="jp-components__pricing-card__currency">
 							{ currencyObjectBefore.symbol }
@@ -73,7 +74,7 @@ const PricingCard: FC< PricingCardProps > = ( {
 						<div className="jp-components__pricing-card__price-strikethrough"></div>
 					</div>
 				) }
-				{ props.priceAfter > 0 && (
+				{ ! isLoading && (
 					<>
 						<div className="jp-components__pricing-card__price-after">
 							<span className="jp-components__pricing-card__currency">
@@ -113,8 +114,8 @@ const PricingCard: FC< PricingCardProps > = ( {
 					) }
 					<div className="jp-components__pricing-card__cta">
 						<Button
+							variant="solid"
 							className="jp-components__pricing-card__button"
-							label={ props.ctaText }
 							onClick={ props.onCtaClick }
 						>
 							{ props.ctaText }

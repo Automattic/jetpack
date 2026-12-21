@@ -11,6 +11,7 @@ use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Status\Request;
+use const Automattic\Jetpack\Extensions\Subscriptions\META_NAME_FOR_POST_ACCESS_SET_BY_HAND;
 use const Automattic\Jetpack\Extensions\Subscriptions\META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS;
 use const Automattic\Jetpack\Extensions\Subscriptions\META_NAME_FOR_POST_TIER_ID_SETTINGS;
 
@@ -19,6 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once __DIR__ . '/../../extensions/blocks/subscriptions/constants.php';
+require_once __DIR__ . '/class-jetpack-memberships-paywall-rules.php';
 
 /**
  * Class Jetpack_Memberships
@@ -74,6 +76,13 @@ class Jetpack_Memberships {
 	public static $post_access_tier_meta_name = META_NAME_FOR_POST_TIER_ID_SETTINGS;
 
 	/**
+	 * Post meta marking an access level the creator picked by hand, which wins over paywall rules.
+	 *
+	 * @var string
+	 */
+	public static $post_access_set_by_hand_meta_name = META_NAME_FOR_POST_ACCESS_SET_BY_HAND;
+
+	/**
 	 * Button block type to use.
 	 *
 	 * @var string
@@ -86,6 +95,31 @@ class Jetpack_Memberships {
 	 * @var array
 	 */
 	private static $tags_allowed_in_the_button = array( 'br' => array() );
+
+	/**
+	 * Allowed HTML tags for a rendered tier description. Mirrors the wp.com
+	 * subscribe modal's allowlist so the rendered markdown stays consistent
+	 * across surfaces.
+	 *
+	 * @var array
+	 */
+	const TIER_DESCRIPTION_ALLOWED_HTML = array(
+		'p'          => array(),
+		'br'         => array(),
+		'ul'         => array(),
+		'ol'         => array(),
+		'li'         => array(),
+		'strong'     => array(),
+		'em'         => array(),
+		'del'        => array(),
+		'code'       => array(),
+		'blockquote' => array(),
+		'a'          => array(
+			'href'   => true,
+			'rel'    => true,
+			'target' => true,
+		),
+	);
 
 	/**
 	 * The minimum required plan for this Gutenberg block.
@@ -123,17 +157,35 @@ class Jetpack_Memberships {
 	private static $user_is_paid_subscriber_cache = array();
 
 	/**
-	 * Cached results of get_post_access_level method.
+	 * Cached results of get_post_access method.
 	 *
 	 * @var array
 	 */
 	private static $post_access_level_cache = array();
 
 	/**
-	 * Clear cached results of get_post_access_level method.
+	 * Clear cached results of get_post_access method.
 	 */
 	public static function clear_post_access_level_cache() {
 		self::$post_access_level_cache = array();
+	}
+
+	/**
+	 * Forget the resolved audience and all viewers’ decisions for one post.
+	 *
+	 * @since $$next-version$$
+	 * @param int          $post_id Post whose content, terms or access settings changed.
+	 * @param WP_Post|null $post    Updated post from clean_post_cache.
+	 */
+	public static function clear_post_access_cache( $post_id, $post = null ) {
+		// A synced pattern can change the Paywall block on any number of posts.
+		if ( $post instanceof WP_Post && 'wp_block' === $post->post_type ) {
+			self::$post_access_level_cache  = array();
+			self::$user_can_view_post_cache = array();
+			return;
+		}
+		$key = get_current_blog_id() . '_' . $post_id;
+		unset( self::$post_access_level_cache[ $key ], self::$user_can_view_post_cache[ $key ] );
 	}
 
 	/**
@@ -169,6 +221,7 @@ class Jetpack_Memberships {
 		'PHP' => 0,
 		'RUB' => 0,
 		'TRY' => 0,
+		'MYR' => 2.00,
 	);
 
 	/**
@@ -234,6 +287,7 @@ class Jetpack_Memberships {
 		add_action( 'jetpack_register_gutenberg_extensions', array( $this, 'register_gutenberg_block' ) );
 		// phpcs:ignore WPCUT.SwitchBlog.SwitchBlog -- wpcom flags **every** use of switch_blog, apparently expecting valid instances to ignore or suppress the sniff.
 		add_action( 'switch_blog', array( $this, 'clear_post_access_level_cache' ) );
+		add_action( 'clean_post_cache', array( __CLASS__, 'clear_post_access_cache' ), 10, 2 );
 	}
 
 	/**
@@ -242,6 +296,7 @@ class Jetpack_Memberships {
 	public function init_hook_action() {
 		add_filter( 'rest_api_allowed_post_types', array( $this, 'allow_rest_api_types' ) );
 		add_filter( 'jetpack_sync_post_meta_whitelist', array( $this, 'allow_sync_post_meta' ) );
+		add_filter( 'map_meta_cap', array( $this, 'map_plan_meta_cap' ), 10, 4 );
 		$this->setup_cpts();
 
 		if ( Jetpack::is_module_active( 'subscriptions' ) && Request::is_frontend() ) {
@@ -258,6 +313,52 @@ class Jetpack_Memberships {
 		}
 
 		Abstract_Token_Subscription_Service::clear_token_cookie();
+		Abstract_Token_Subscription_Service::pause_silent_subscriber_check();
+	}
+
+	/**
+	 * Require ownership before editing or deleting a plan or coupon.
+	 *
+	 * These post types register with `map_meta_cap => false`, so core maps `edit_post`/`delete_post`
+	 * to the flat `edit_posts`/`delete_posts` primitives with no author comparison, letting any
+	 * `edit_posts` role edit another author's plan (e.g. reprice an admin-owned tier). We can't flip
+	 * to `map_meta_cap => true` because code checks these types' meta caps without a post ID, which
+	 * trips core's 6.1 meta-cap `_doing_it_wrong` notice. Core rewrites the meta cap to its primitive
+	 * before this filter runs, so match the primitive and add the `_others_posts` cap for non-owners.
+	 *
+	 * @param string[] $caps    Primitive capabilities required of the user.
+	 * @param string   $cap     Capability being checked, already mapped to the post type's primitive.
+	 * @param int      $user_id User ID.
+	 * @param array    $args    Arguments; $args[0] is the post ID when checking a post capability.
+	 * @return string[]
+	 */
+	public function map_plan_meta_cap( $caps, $cap, $user_id, $args ) {
+		if ( empty( $args[0] ) ) {
+			return $caps;
+		}
+
+		// Bail before get_post(): for other caps $args[0] may be a comment, user or term ID, and missing posts are not cached.
+		if ( 'edit_posts' !== $cap && 'delete_posts' !== $cap ) {
+			return $caps;
+		}
+
+		$post = get_post( $args[0] );
+		if ( ! $post instanceof WP_Post || ! in_array( $post->post_type, array( self::$post_type_plan, self::$post_type_coupon ), true ) ) {
+			return $caps;
+		}
+
+		if ( (int) $post->post_author === (int) $user_id ) {
+			return $caps;
+		}
+
+		$post_type = get_post_type_object( $post->post_type );
+		if ( $cap === $post_type->cap->edit_post ) {
+			$caps[] = 'edit_others_posts';
+		} elseif ( $cap === $post_type->cap->delete_post ) {
+			$caps[] = 'delete_others_posts';
+		}
+
+		return $caps;
 	}
 
 	/**
@@ -582,9 +683,7 @@ class Jetpack_Memberships {
 	 * @return string
 	 */
 	public function deprecated_render_button_v1( $attrs, $plan_id ) {
-		$button_label = isset( $attrs['submitButtonText'] )
-			? $attrs['submitButtonText']
-			: __( 'Your contribution', 'jetpack' );
+		$button_label = $attrs['submitButtonText'] ?? __( 'Your contribution', 'jetpack' );
 
 		$button_styles = array();
 		if ( ! empty( $attrs['customBackgroundButtonColor'] ) ) {
@@ -653,20 +752,31 @@ class Jetpack_Memberships {
 	}
 
 	/**
-	 * Get the post access level
+	 * Resolve who can read a post: the creator's hand choice, then the strictest paywall rule, then the post's saved setting.
 	 *
 	 * If no ID is provided, the method tries to get it from the global post object.
 	 *
-	 * @param int|null $post_id The ID of the post. Default is null.
+	 * @since 16.5.1
 	 *
-	 * @return string the actual post access level (see projects/plugins/jetpack/extensions/blocks/subscriptions/constants.js for the values).
+	 * @param int|null $post_id The ID of the post. Default is null.
+	 * @return array {
+	 *     @type string      $access_level Access level (see projects/plugins/jetpack/extensions/blocks/subscriptions/constants.js for the values).
+	 *     @type int         $tier_id      Newsletter plan ID a paid reader needs, or 0 for any paid plan.
+	 *     @type string|null $rule_id      ID of the paywall rule that decided, or null.
+	 *     @type bool        $conflict     Whether incompatible currencies or unreadable rules restrict access to people who can edit the post.
+	 * }
 	 */
-	public static function get_post_access_level( $post_id = null ) {
+	public static function get_post_access( $post_id = null ) {
 		if ( ! $post_id ) {
 			$post_id = get_the_ID();
 		}
 		if ( ! $post_id ) {
-			return Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY;
+			return array(
+				'access_level' => Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY,
+				'tier_id'      => 0,
+				'rule_id'      => null,
+				'conflict'     => false,
+			);
 		}
 
 		$blog_id   = get_current_blog_id();
@@ -676,14 +786,141 @@ class Jetpack_Memberships {
 			return self::$post_access_level_cache[ $cache_key ];
 		}
 
-		$post_access_level = get_post_meta( $post_id, self::$post_access_level_meta_name, true );
-		if ( empty( $post_access_level ) ) {
-			$post_access_level = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY;
+		$rule = Jetpack_Memberships_Paywall_Rules::is_enabled() && ! get_post_meta( $post_id, self::$post_access_set_by_hand_meta_name, true )
+			? Jetpack_Memberships_Paywall_Rules::match( $post_id )
+			: null;
+
+		if ( $rule ) {
+			$access = array(
+				'access_level' => $rule['access'],
+				'tier_id'      => (int) $rule['tier_id'],
+				'rule_id'      => $rule['id'],
+				'conflict'     => $rule['conflict'],
+			);
+		} else {
+			$post_access_level = get_post_meta( $post_id, self::$post_access_level_meta_name, true );
+			// Defaults to "everybody" when unset, and also when the stored value is not a
+			// string. Corrupt rows (e.g. a serialized array like a:1:{i:0;s:0:"";}) can be
+			// persisted by non-REST write paths, and an array flows unchanged into the
+			// strict string-typed `earn_user_has_access` callback on WPCOM, fataling the
+			// render. Coercing here keeps this canonical accessor's documented string
+			// contract regardless of how the meta was written.
+			if ( empty( $post_access_level ) || ! is_string( $post_access_level ) ) {
+				$post_access_level = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY;
+			}
+			$access = array(
+				'access_level' => $post_access_level,
+				'tier_id'      => (int) get_post_meta( $post_id, self::$post_access_tier_meta_name, true ),
+				'rule_id'      => null,
+				'conflict'     => false,
+			);
 		}
 
-		self::$post_access_level_cache[ $cache_key ] = $post_access_level;
+		// Only the editor switches a Paywall post to subscribers; REST, WP-CLI and importer saves don't.
+		// The block's name constant isn't loaded everywhere this runs, hence the literal.
+		if (
+			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === $access['access_level']
+			&& self::post_has_block( 'jetpack/paywall', $post_id )
+		) {
+			$access['access_level'] = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS;
+		}
 
-		return $post_access_level;
+		self::$post_access_level_cache[ $cache_key ] = $access;
+
+		return $access;
+	}
+
+	/**
+	 * Get the post access level
+	 *
+	 * If no ID is provided, the method tries to get it from the global post object.
+	 *
+	 * @param int|null $post_id The ID of the post. Default is null.
+	 *
+	 * @return string the actual post access level (see projects/plugins/jetpack/extensions/blocks/subscriptions/constants.js for the values).
+	 */
+	public static function get_post_access_level( $post_id = null ) {
+		return self::get_post_access( $post_id )['access_level'];
+	}
+
+	/**
+	 * Whether a post contains a block, including inside the synced patterns it renders.
+	 *
+	 * Core's has_block() doesn't follow `core/block` references, so on its own it misses a Paywall saved in a pattern.
+	 *
+	 * @since 16.5.1
+	 *
+	 * @param string           $block_name Full block name, e.g. `jetpack/paywall`.
+	 * @param WP_Post|int|null $post       Post, post ID, or null for the global post.
+	 * @return bool
+	 */
+	public static function post_has_block( $block_name, $post = null ) {
+		$post = get_post( $post );
+		if ( ! $post instanceof WP_Post ) {
+			return false;
+		}
+		return self::content_has_block( $block_name, $post->post_content );
+	}
+
+	/**
+	 * Whether block markup contains a block, including inside the synced patterns it references.
+	 *
+	 * @since 16.5.1
+	 *
+	 * @param string $block_name Full block name, e.g. `jetpack/paywall`.
+	 * @param string $content    Block markup.
+	 * @param array  $visited    Pattern IDs already searched, keyed by ID, so reference loops end.
+	 * @return bool
+	 */
+	public static function content_has_block( $block_name, $content, &$visited = array() ) {
+		if ( has_block( $block_name, $content ) ) {
+			return true;
+		}
+		if ( ! has_block( 'core/block', $content ) ) {
+			return false;
+		}
+
+		return self::blocks_have_block( $block_name, parse_blocks( $content ), $visited );
+	}
+
+	/**
+	 * Whether parsed blocks contain a block, including inside the synced patterns they reference.
+	 *
+	 * @since 16.5.1
+	 *
+	 * @param string $block_name Full block name, e.g. `jetpack/paywall`.
+	 * @param array  $blocks     Parsed blocks.
+	 * @param array  $visited    Pattern IDs already searched, keyed by ID, so reference loops end.
+	 * @return bool
+	 */
+	public static function blocks_have_block( $block_name, $blocks, &$visited = array() ) {
+		foreach ( $blocks as $block ) {
+			if ( $block_name === $block['blockName'] ) {
+				return true;
+			}
+
+			if ( 'core/block' === $block['blockName'] && ! empty( $block['attrs']['ref'] ) ) {
+				$ref = (int) $block['attrs']['ref'];
+				if ( ! isset( $visited[ $ref ] ) ) {
+					$visited[ $ref ] = true;
+
+					$pattern = get_post( $ref );
+					if (
+						$pattern instanceof WP_Post
+						&& 'wp_block' === $pattern->post_type
+						&& self::content_has_block( $block_name, $pattern->post_content, $visited )
+					) {
+						return true;
+					}
+				}
+			}
+
+			if ( ! empty( $block['innerBlocks'] ) && self::blocks_have_block( $block_name, $block['innerBlocks'], $visited ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -699,12 +936,12 @@ class Jetpack_Memberships {
 		if ( ! $post_id ) {
 			$post_id = get_the_ID();
 		}
-
 		if ( ! $post_id ) {
 			return null;
 		}
 
-		$post_tier_id = get_post_meta( $post_id, self::$post_access_tier_meta_name, true );
+		$access       = self::get_post_access( $post_id );
+		$post_tier_id = null === $access['rule_id'] && ! $access['conflict'] ? get_post_meta( $post_id, self::$post_access_tier_meta_name, true ) : $access['tier_id'];
 		if ( empty( $post_tier_id ) ) {
 			return null;
 		}
@@ -719,7 +956,6 @@ class Jetpack_Memberships {
 	 */
 	public static function user_can_edit() {
 		$user = wp_get_current_user();
-		// phpcs:ignore ImportDetection.Imports.RequireImports.Symbol
 		return 0 !== $user->ID && current_user_can( 'edit_post', get_the_ID() );
 	}
 
@@ -735,8 +971,15 @@ class Jetpack_Memberships {
 			self::$user_can_view_post_cache      = array();
 			return;
 		}
-		unset( self::$user_is_paid_subscriber_cache[ $user_id ] );
-		unset( self::$user_can_view_post_cache[ $user_id ] );
+		$prefix = $user_id . '_';
+		foreach ( array_keys( self::$user_is_paid_subscriber_cache ) as $cache_key ) {
+			if ( str_starts_with( $cache_key, $prefix ) ) {
+				unset( self::$user_is_paid_subscriber_cache[ $cache_key ] );
+			}
+		}
+		foreach ( array_keys( self::$user_can_view_post_cache ) as $cache_key ) {
+			unset( self::$user_can_view_post_cache[ $cache_key ][ $user_id ] );
+		}
 	}
 
 	/**
@@ -755,7 +998,7 @@ class Jetpack_Memberships {
 		}
 		// sort and stringify sorted valid plan ids to use as a cache key
 		sort( $valid_plan_ids );
-		$cache_key = $user_id . '_' . implode( ',', $valid_plan_ids );
+		$cache_key = $user_id . '_' . get_current_blog_id() . '_' . implode( ',', $valid_plan_ids );
 		if ( ! isset( self::$user_is_paid_subscriber_cache[ $cache_key ] ) ) {
 			require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 			if ( empty( $valid_plan_ids ) ) {
@@ -788,6 +1031,29 @@ class Jetpack_Memberships {
 	 * @return bool Whether the post can be viewed
 	 */
 	public static function user_can_view_post( $post_id = null ) {
+		return self::check_post_access( $post_id, true );
+	}
+
+	/**
+	 * Check the post's subscription requirement without granting access for editing it.
+	 *
+	 * @since 16.4
+	 *
+	 * @param int|null $post_id Explicit post ID, or the loop post when omitted.
+	 * @return bool Whether the visitor meets the post's subscription requirement.
+	 */
+	public static function user_has_subscription_access( $post_id = null ) {
+		return self::check_post_access( $post_id, false );
+	}
+
+	/**
+	 * Evaluate and cache post access with or without the editorial exception.
+	 *
+	 * @param int|null $post_id             Post to check.
+	 * @param bool     $allow_editor_access Whether editing the post can grant access.
+	 * @return bool Whether access is granted.
+	 */
+	private static function check_post_access( $post_id, $allow_editor_access ) {
 		$user_id = get_current_user_id();
 		if ( null === $post_id ) {
 			$post_id = get_the_ID();
@@ -797,40 +1063,59 @@ class Jetpack_Memberships {
 			$post_id = 0;
 		}
 
-		$cache_key = sprintf( '%d_%d', $user_id, $post_id );
-		if ( isset( self::$user_can_view_post_cache[ $cache_key ] ) ) {
-			return self::$user_can_view_post_cache[ $cache_key ];
+		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
+
+		// Answered before the cache: it is keyed by user, and the same request still renders for that user afterwards.
+		if ( \Automattic\Jetpack\Extensions\Premium_Content\is_rendering_for_activitypub() ) {
+			return Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === self::get_post_access_level( $post_id );
+		}
+
+		$cache_key = get_current_blog_id() . '_' . $post_id;
+		$cached    = &self::$user_can_view_post_cache[ $cache_key ][ $user_id ][ (int) $allow_editor_access ];
+		if ( isset( $cached ) ) {
+			return $cached;
 		}
 
 		$post_access_level = self::get_post_access_level( $post_id );
 		if ( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === $post_access_level ) {
-			self::$user_can_view_post_cache[ $cache_key ] = true;
+			$cached = true;
 			return true;
 		}
 
 		// we are sending the post to subscribers so the user is a subscriber
-		if ( defined( 'WPCOM_SENDING_POST_TO_SUBSCRIBERS' ) && WPCOM_SENDING_POST_TO_SUBSCRIBERS && Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS === $post_access_level ) {
-			self::$user_can_view_post_cache[ $cache_key ] = true;
+		if ( $allow_editor_access && defined( 'WPCOM_SENDING_POST_TO_SUBSCRIBERS' ) && WPCOM_SENDING_POST_TO_SUBSCRIBERS && Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS === $post_access_level ) {
+			$cached = true;
 			return true;
 		}
 
-		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 		$paywall = \Automattic\Jetpack\Extensions\Premium_Content\subscription_service();
 
 		$all_newsletters_plan_ids = self::get_all_newsletter_plan_ids();
 
-		if ( 0 === count( $all_newsletters_plan_ids ) &&
-			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS === $post_access_level ||
-			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS_ALL_TIERS === $post_access_level
+		if ( self::get_post_access( $post_id )['conflict'] ) {
+			// With no plan to match, only people who can edit the post get in.
+			$all_newsletters_plan_ids = array();
+		} elseif ( 0 === count( $all_newsletters_plan_ids ) &&
+			(
+				Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS === $post_access_level ||
+				Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS_ALL_TIERS === $post_access_level
+			)
 		) {
 			// The post is paywalled but there is no newsletter plans on the site.
 			// We downgrade the post level to subscribers-only
 			$post_access_level = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS;
 		}
 
-		$can_view_post = $paywall->visitor_can_view_content( $all_newsletters_plan_ids, $post_access_level );
+		// Pass the post explicitly: callers outside the loop have no get_the_ID() to fall back on.
+		if ( $allow_editor_access ) {
+			// @phan-suppress-next-line PhanParamTooMany -- Concrete services accept the optional $post_id; interface omits it on purpose.
+			$can_view_post = $paywall->visitor_can_view_content( $all_newsletters_plan_ids, $post_access_level, $post_id );
+		} else {
+			$can_view_post = is_callable( array( $paywall, 'visitor_has_subscription_access' ) )
+				&& $paywall->visitor_has_subscription_access( $all_newsletters_plan_ids, $post_access_level, $post_id );
+		}
 
-		self::$user_can_view_post_cache[ $cache_key ] = $can_view_post;
+		$cached = $can_view_post;
 		return $can_view_post;
 	}
 
@@ -880,10 +1165,20 @@ class Jetpack_Memberships {
 			'posts_per_page' => 1,
 		);
 
-		// We want to see if user has any plan marked as a newsletter set up.
+		// Newsletter tiers or legacy mailing list plans.
 		if ( 'newsletter' === $type ) {
-			$query['meta_key']   = 'jetpack_memberships_site_subscriber';
-			$query['meta_value'] = true;
+			$query['meta_query'] = array(
+				// @phan-suppress-next-line PhanPluginMixedKeyNoKey
+				'relation' => 'OR',
+				array(
+					'key'   => 'jetpack_memberships_type',
+					'value' => self::$type_tier,
+				),
+				array(
+					'key'   => 'jetpack_memberships_site_subscriber',
+					'value' => '1',
+				),
+			);
 		}
 
 		$plans = get_posts( $query );
@@ -1013,24 +1308,63 @@ class Jetpack_Memberships {
 	}
 
 	/**
-	 * Transforms a number into it's short human-readable version.
+	 * Transforms a number into a human-readable join text string.
 	 *
-	 * @param int $subscribers_total The extrapolated excerpt string.
+	 * Supports short form (e.g. 45.8K), longer rounded format (e.g. 45,800), and raw count (e.g. 45,806)
+	 * via the `jetpack_memberships_subscriber_count_format` filter.
 	 *
-	 * @return string Human-readable version of the number. ie. 1.9 M.
+	 * @param int $subscribers_total Total number of subscribers.
+	 *
+	 * @return string Human-readable version of the number in context.
 	 */
 	public static function get_join_others_text( $subscribers_total ) {
-		if ( $subscribers_total >= 1000000 ) {
-			/* translators: %s: number of folks following the blog, millions(M) with one decimal. i.e. 1.1 */
-			return sprintf( __( 'Join %sM other subscribers', 'jetpack' ), floatval( number_format_i18n( $subscribers_total / 1000000, 1 ) ) );
-		}
-		if ( $subscribers_total >= 10000 ) {
-			/* translators: %s: number of folks following the blog, thousands(K) with one decimal. i.e. 1.1 */
-			return sprintf( __( 'Join %sK other subscribers', 'jetpack' ), floatval( number_format_i18n( $subscribers_total / 1000, 1 ) ) );
+		$subscribers_total = absint( $subscribers_total );
+
+		/**
+		 * Filter the format used for the subscriber count in the join others text.
+		 *
+		 * @since 16.4
+		 *
+		 * @param string $format            Subscriber count format: 'short', 'rounded', or 'raw'. Default 'short'.
+		 * @param int    $subscribers_total Total number of subscribers.
+		 */
+		$format = apply_filters( 'jetpack_memberships_subscriber_count_format', 'short', $subscribers_total );
+
+		switch ( strtolower( (string) $format ) ) {
+			case 'raw':
+				/* translators: %s: number of folks following the blog */
+				$text = sprintf( _n( 'Join %s other subscriber', 'Join %s other subscribers', $subscribers_total, 'jetpack' ), number_format_i18n( $subscribers_total ) );
+				break;
+
+			case 'rounded':
+				if ( $subscribers_total >= 1000000 ) {
+					$rounded_total = (int) round( round( $subscribers_total / 1000000, 1 ) * 1000000 );
+				} elseif ( $subscribers_total >= 10000 ) {
+					$rounded_total = (int) round( round( $subscribers_total / 1000, 1 ) * 1000 );
+				} else {
+					$rounded_total = $subscribers_total;
+				}
+
+				/* translators: %s: number of folks following the blog */
+				$text = sprintf( _n( 'Join %s other subscriber', 'Join %s other subscribers', $rounded_total, 'jetpack' ), number_format_i18n( $rounded_total ) );
+				break;
+
+			case 'short':
+			default:
+				if ( $subscribers_total >= 1000000 ) {
+					/* translators: %s: number of folks following the blog, millions(M) with one decimal. i.e. 1.1 */
+					$text = sprintf( __( 'Join %sM other subscribers', 'jetpack' ), floatval( number_format_i18n( $subscribers_total / 1000000, 1 ) ) );
+				} elseif ( $subscribers_total >= 10000 ) {
+					/* translators: %s: number of folks following the blog, thousands(K) with one decimal. i.e. 1.1 */
+					$text = sprintf( __( 'Join %sK other subscribers', 'jetpack' ), floatval( number_format_i18n( $subscribers_total / 1000, 1 ) ) );
+				} else {
+					/* translators: %s: number of folks following the blog */
+					$text = sprintf( _n( 'Join %s other subscriber', 'Join %s other subscribers', $subscribers_total, 'jetpack' ), number_format_i18n( $subscribers_total ) );
+				}
+				break;
 		}
 
-		/* translators: %s: number of folks following the blog */
-		return sprintf( _n( 'Join %s other subscriber', 'Join %s other subscribers', $subscribers_total, 'jetpack' ), number_format_i18n( $subscribers_total ) );
+		return $text;
 	}
 
 	/**
@@ -1053,6 +1387,44 @@ class Jetpack_Memberships {
 		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 		$subscription_service = \Automattic\Jetpack\Extensions\Premium_Content\subscription_service();
 		return $subscription_service->is_current_user_subscribed();
+	}
+
+	/**
+	 * Render a tier description (stored as markdown text) to safe HTML.
+	 *
+	 * Uses Jetpack's markdown parser, restores paragraph structure (the parser
+	 * strips <p> tags expecting wpautop to run later), forces links to open in a
+	 * new tab (descriptions are shown inside the subscribe modal's iframe), and
+	 * finally sanitizes the output to a small tag allowlist.
+	 *
+	 * @param mixed $description Raw tier description (markdown text). Non-scalar
+	 *                          values are treated as empty.
+	 * @return string Sanitized HTML, or an empty string for an empty description.
+	 */
+	public static function render_tier_description_html( $description ) {
+		if ( ! is_scalar( $description ) ) {
+			return '';
+		}
+		$description = (string) $description;
+		if ( '' === trim( $description ) ) {
+			return '';
+		}
+
+		if ( ! class_exists( 'WPCom_Markdown' ) ) {
+			require_once JETPACK__PLUGIN_DIR . 'modules/markdown/easy-markdown.php';
+		}
+
+		$html = WPCom_Markdown::get_instance()->transform(
+			$description,
+			array(
+				'unslash' => false,
+				'id'      => false,
+			)
+		);
+		$html = wpautop( $html );
+		$html = links_add_target( $html, '_blank' );
+
+		return wp_kses( $html, self::TIER_DESCRIPTION_ALLOWED_HTML );
 	}
 }
 Jetpack_Memberships::get_instance();

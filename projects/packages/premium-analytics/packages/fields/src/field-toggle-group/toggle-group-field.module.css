@@ -1,0 +1,69 @@
+/*
+ * The widget header's other controls are compact WPDS fields — a 32px box with
+ * a resting neutral border — while the core control is 40px and only draws its
+ * border when `isBlock`. Both are restated here so the toggle sits on the same
+ * line as its neighbours. The `[role]` qualifier outranks the component's own
+ * class, which is injected at runtime and would otherwise land last.
+ */
+.control[role="radiogroup"] {
+	block-size: var(--wpds-dimension-size-md);
+	border-color: var(--wpds-color-stroke-interactive-neutral);
+}
+
+/*
+ * Icon segments carry a fixed height instead of filling the control, and text
+ * labels stay on one line.
+ */
+.control[role="radiogroup"] button {
+	block-size: 100%;
+	white-space: nowrap;
+}
+
+/*
+ * A text segment keeps its own label's width. Core shares out the sum of the
+ * labels' widths equally instead, which leaves the longest one no padding.
+ */
+.text[role="radiogroup"] > * {
+	flex: 1 0 auto;
+}
+
+/*
+ * Segments of different widths: the indicator resizes as it slides, or it
+ * would take the new width at once and overshoot the control's edge.
+ * TODO: remove once ToggleGroupControl transitions the indicator's width
+ * (https://github.com/WordPress/gutenberg/pull/86830).
+ */
+@media not (prefers-reduced-motion) {
+
+	.text[role="radiogroup"][data-indicator-animated]::before {
+		transition-property: transform, width, border-radius;
+	}
+}
+
+/*
+ * Keep the widget title unclipped beside the toggle, so the header folds the
+ * toggle into its popover at the same width whichever way it is resized.
+ * TODO: remove once @wordpress/widget-dashboard reserves the full title width.
+ */
+:global([class*="__widget-header"]):has(.control[role="radiogroup"]) > :global([class*="__identity"]) {
+	flex-shrink: 0;
+}
+
+/*
+ * The selection indicator, which core positions and animates over the active
+ * segment. Filling it and inverting the glyph reads at a glance; core's own
+ * pale fill barely separates the two segments.
+ */
+.control[role="radiogroup"]::before {
+	background: var(--wpds-color-background-interactive-neutral-strong);
+	border-color: transparent;
+}
+
+/*
+ * The `:hover` twin outranks the component's own hover rule, which would
+ * otherwise repaint the glyph dark over the dark fill.
+ */
+.control[role="radiogroup"] button[aria-checked="true"],
+.control[role="radiogroup"] button[aria-checked="true"]:hover {
+	color: var(--wpds-color-foreground-interactive-neutral-strong);
+}

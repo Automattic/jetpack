@@ -5,6 +5,492 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.6.0] - 2026-12-18
+### Added
+- Instant Search: Let a group static filter offer a wider search scope when a scoped search finds nothing. [#56116]
+
+### Fixed
+- Pricing: Show the same discount percentage as the upgrade screen in My Jetpack. [#56254]
+
+## [8.5.1] - 2026-12-16
+### Changed
+- Instant Search: Describe the results by their sort order, instead of always as "popular", when the search box is empty. Products sorted by relevance are still shown as popular. [#55984]
+- Update dependencies. [#56045]
+- Update package dependencies. [#55217]
+
+## [8.5.0] - 2026-12-10
+### Added
+- Add abilities that let AI agents read and change the Search settings. [#55975]
+
+### Fixed
+- Customizer: Save the Excluded Post Types checkboxes when they change, and open the search overlay in the preview again. [#55981]
+
+## [8.4.7] - 2026-12-09
+### Security
+- Classic and Inline Search: Only search post types that are searchable when a search is filtered by post type.
+
+### Fixed
+- Suggestions: Only show and follow search suggestions that link to an http(s) URL.
+
+## [8.4.6] - 2026-12-07
+### Changed
+- Update package dependencies. [#55595] [#55619] [#55621]
+
+## [8.4.5] - 2026-11-30
+### Changed
+- Admin shell: Open Search on WordPress.com Simple sites from the Jetpack menu without a page load. [#55521]
+
+## [8.4.4] - 2026-11-23
+### Changed
+- Admin shell: Record the page view again when the shell shows the Search page again. [#55079]
+- Dashboard: Load settings and stats alongside the plan request for sites with a Search plan, and skip the pricing request they never see. [#55194]
+- Reduce database queries when loading Instant Search on sites without a persistent object cache. [#55053]
+- Update dependencies. [#55058]
+
+### Fixed
+- Dashboard: Hide the "Use license key" link where My Jetpack's add-license screen is turned off, such as in Offline Mode. [#55240]
+- Dashboard: Stop creating the purchase token when the admin shell readies the page on a menu hover. [#55128]
+- Load the Search block styles only on pages that show the blocks, on sites that turn off on-demand block assets. [#54912]
+
+## [8.4.3] - 2026-11-16
+### Added
+- Join the admin shell, so switching to and from other Jetpack dashboards skips the page load when the admin shell flag is on. [#54829]
+
+### Changed
+- Admin shell: Declare the page title and subtitle shown while the dashboard opens, when the admin shell flag is on. [#54945]
+- Remove the strip dependency in favor of an inline helper. [#54936]
+- Update package dependencies. [#54703]
+
+## [8.4.2] - 2026-11-09
+### Changed
+- Update dependencies. [#54609]
+
+## [8.4.1] - 2026-11-04
+### Changed
+- Update package dependencies. [#54391] [#54512]
+
+## [8.4.0] - 2026-11-02
+### Changed
+- Update package dependencies. [#53869]
+
+### Removed
+- Search Dashboard: Remove the AI Agent Access toggle. [#53734]
+
+## [8.3.5] - 2026-10-28
+### Changed
+- Update package dependencies. [#54118]
+
+## [8.3.4] - 2026-10-26
+### Changed
+- Update package dependencies. [#53951]
+
+### Fixed
+- Dashboard: Activate free Search in place from "Start for free" instead of falling back to the $0 checkout. [#53397]
+- Instant Search: Open the filters panel below the results header on small screens, so the Filters toggle stays visible. [#53474]
+
+## [8.3.3] - 2026-10-19
+### Changed
+- Update dependencies. [#53618]
+- Update package dependencies. [#53004] [#53806]
+
+## [8.3.2] - 2026-10-12
+### Changed
+- Update dependencies. [#53250]
+
+### Fixed
+- Avoid requesting the Search plan in offline mode. [#53241]
+
+## [8.3.1] - 2026-10-12
+### Changed
+- Update dependencies.
+
+## [8.3.0] - 2026-10-05
+### Changed
+- Activate the free Search plan from the dashboard instead of sending you through a $0 checkout. [#52655]
+- Update package dependencies. [#52999]
+
+### Fixed
+- AI Answer: Show the disabled notice when the host turns off AI, and hide the block from the inserter whenever Jetpack AI is off. [#51971]
+- Dashboard: Start the experience switch and Restore default confirmations on Cancel, so pressing Enter no longer switches the search experience or deletes a customized template. [#53033]
+
+## [8.2.1] - 2026-09-29
+### Fixed
+- Dashboard: Show the connection error at the top of the page on every tab. [#52820]
+
+## [8.2.0] - 2026-09-28
+### Changed
+- Show the dashboard in the new rounded admin page frame. [#52506]
+- Use the shared wp-build-polyfills helper to order the screen-ID alias around wp-build's generated enqueue check. [#52583]
+
+### Fixed
+- AI Answers: Keep the preview hidden when answers are turned off. [#52753]
+- AI Answers: Turn off answers when the `jetpack_ai_enabled` filter returns false. [#52748]
+- Blocks: Stop offering Search blocks in the Overlay search sidebar's widget inserter, and flag any already there. [#52670]
+- Footer: Hide Products and Help links when My Jetpack is unavailable. [#52557]
+- Show Jetpack in-dashboard messages on every Search tab, not just Overview. [#52641]
+- Site Chat: Require a paid Search plan to enable and display chat. [#52386]
+
+## [8.1.3] - 2026-09-21
+### Changed
+- No Results block: Show each empty-state message as it will appear to visitors while editing, and tell the messages apart by name when browsing the page structure. [#51530]
+- Update package dependencies. [#52187]
+
+## [8.1.2] - 2026-09-15
+### Changed
+- Hide the Search sidebar item when the Search module is not active. [#52156]
+- Update package dependencies. [#52297]
+
+### Fixed
+- Instant Search: Fix a leaked scroll handler that could trigger stray page loads after several searches. [#51913]
+- Prevent a malformed WordPress.com request on unregistered sites that could record a spurious connection error. [#52264]
+
+## [8.1.1] - 2026-09-09
+### Changed
+- Sidebar: Sort Jetpack menu items alphabetically, pinning My Jetpack to the top and external links and Settings to the bottom. [#52003]
+
+## [8.1.0] - 2026-09-08
+### Changed
+- AI Answers: Apply the site-wide Jetpack AI switch on self-hosted sites. [#51909]
+- Dashboard: Drop the Preview label from AI Answers. [#51891]
+- Update package dependencies. [#51701]
+- Update react-redux to 9.3.0 and redux to 5.0.1. [#51912]
+
+### Fixed
+- Instant Search: Fix a crash on mount when the localized widget configuration is missing or incomplete, which could leave the whole page blank. [#51511]
+
+## [8.0.0] - 2026-09-01
+### Changed
+- AI Answers: Follow the Jetpack AI master switch in the search overlay and the AI Answer block — live on WordPress.com Simple, internal testing environments elsewhere ahead of release. [#50884]
+- AI Answers: Report the saved choice and the site-wide AI state in settings, disable the controls while AI is off, and honor the host AI opt-out in the AI Answer block. Require Instant Search to enable AI Answers. The master-state reporting follows the rollout: live on WordPress.com Simple, internal testing environments elsewhere. [#51538]
+- Update package dependencies. [#51303] [#51802]
+
+### Removed
+- Minimum supported PHP version is now 7.4. [#51515]
+
+### Fixed
+- Only load the Jetpack plugin compatibility layer when the Jetpack plugin is actually present. [#49066]
+
+## [7.4.1] - 2026-08-20
+### Changed
+- Update package dependencies. [#51399]
+
+### Fixed
+- Classic Search: Don't override a query already restricted by `post__in` once its search term has been cleared. [#51284]
+- Input block: Fix the editor settings panel not being translated. [#51322]
+
+## [7.4.0] - 2026-08-13
+### Added
+- Search Blocks: Add a No Results block so empty states can contain links, images, buttons, and other blocks instead of plain text. Continue rendering existing Results List messages while deprecating their settings. [#51164]
+
+### Changed
+- Update package dependencies. [#50509] [#51008]
+
+### Fixed
+- Search: Avoid a brief "No results found" flash before a search starts. [#50925]
+- Search: Apply highlighting, query filtering, custom results, and cross-site search settings consistently across Embedded, Overlay Blocks, and Theme search experiences. [#50920]
+
+## [7.3.3] - 2026-08-03
+### Changed
+- Rename the Reader Chat setting to Site Chat, and describe it as answering visitor questions about the site. [#50854]
+
+### Fixed
+- Blocks: Avoid parsing post content for filter blocks when none are present, preventing out-of-memory errors on large posts. [#50895]
+- Blocks: Fix `is_search()` being called before the main query runs during block render, which caused a `_doing_it_wrong()` notice. [#51001]
+- Check supports_instant_search, not the Atomic-unreliable supports_search, when deciding whether a site already has the Search product -- fixes Start for free/Get Search silently skipping checkout on Atomic sites that have a bundled classic-search entitlement. [#50843]
+- Inline Search: Insert the corrected-query notice as text so search terms are not parsed as HTML. [#51001]
+- Stop printing the theme-token-sampler script once the Search module is disabled. [#50896]
+
+## [7.3.2] - 2026-07-27
+### Added
+- Add highlightPhraseOnly and highlightFilterStopwords Instant Search options for highlight API params. [#50738]
+
+### Changed
+- Update package dependencies. [#50751] [#50753]
+
+### Fixed
+- Blocks: Resize result images through Photon in the Embedded search layout to improve performance. [#50710]
+- Fix uncaught error when a malformed query string parameter (invalid percent-encoding) crashed Instant Search initialization. [#50806]
+
+## [7.3.1] - 2026-07-22
+### Changed
+- Internal updates.
+
+## [7.3.0] - 2026-07-20
+### Added
+- Add a results-per-page setting to the Search Results block, falling back to the site's Reading setting when unset. [#50652]
+
+### Changed
+- Update package dependencies. [#50529]
+
+### Fixed
+- Fix checkout for unregistered sites getting stuck or redirected to the site selector instead of completing the purchase. [#50474]
+- Fix the Search upsell page's product-availability check not returning its promise, which caused checkout to always run even when the site already had the Search product. [#50474]
+- Overlay/embedded templates: Keep the Collapsible Filters panel in sync with the sidebar Filters block, locking it read-only in the editor when both coexist. [#50653]
+- Overlay/embedded templates: Mark where a new filter belongs when adding it to the Filters (or Product Filters) block in the editor. [#50655]
+
+## [7.2.8] - 2026-07-13
+### Changed
+- Update package dependencies. [#49272]
+- Update WPDS design tokens to the @wordpress/theme 0.16/0.17 names (see https://github.com/WordPress/gutenberg/blob/trunk/packages/theme/CHANGELOG.md#0160-2026-06-24 ). [#49272]
+
+## [7.2.7] - 2026-07-06
+### Changed
+- Update package dependencies. [#50097] [#50183] [#50212]
+
+## [7.2.6] - 2026-06-29
+### Changed
+- Internal updates.
+
+## [7.2.5] - 2026-06-25
+### Changed
+- Defer Search REST controller instantiation so it is only built when its REST routes are requested. [#49803]
+- Update package dependencies. [#49831]
+
+### Fixed
+- Search Blocks: Fix deep-link searches (?s=) rendering no results or filter buckets. [#49944]
+- Search Blocks: Fix result and filter lists rendering after results load. [#49876]
+
+## [7.2.4] - 2026-06-22
+### Changed
+- Update package dependencies. [#49631] [#49691] [#49757]
+
+### Fixed
+- Search blocks: Use the default editor color for block icons. [#49756]
+
+## [7.2.3] - 2026-06-15
+### Changed
+- Internal updates.
+
+## [7.2.2] - 2026-06-10
+### Changed
+- Update package dependencies. [#49273] [#49492]
+
+## [7.2.1] - 2026-06-08
+### Changed
+- Update dependencies. [#49354]
+
+## [7.2.0] - 2026-06-01
+### Added
+- Search Blocks: Add a Width control (px / %) to the Search Input Block inspector. [#49210]
+- Search Blocks: Add a WooCommerce Product Search Page pattern. [#49270]
+- Search Blocks: Fire the TrainTracks render/interact analytics events from the blocks search path (embedded and overlay). [#49253]
+- Search Blocks: Render product results and filters from a dedicated product overlay template on WooCommerce product searches. [#49262]
+
+### Changed
+- AI Agent Access: Show the opt-in toggle on public sites. [#49103]
+- General: Exclude the search-blocks AGENTS.md and CLAUDE.md contributor docs from the production build. [#49269]
+- Search Blocks: Collapse the filter sidebar at narrow widths on the `jetpack-search` and `jetpack-search-product-results` page templates. [#49181]
+- Search Blocks: Default the checkbox-filter Custom Taxonomy label to the taxonomy's display name. [#49187]
+- Search Blocks: Derive the Blog Search Page pattern from the shared search layout template. [#49270]
+- Search Blocks: Drive the sidebar/popover responsive flip from a container query against the columns row. [#49227]
+- Search Blocks: Drop the dedicated Search Layout wrapper block. [#49261]
+- Search Blocks: Drop the filters-popover responsive display mode. [#49252]
+- Search Blocks: Drop the stale embedded→inline fallback for non-block themes. [#49142]
+- Search Blocks: Drop the `jetpack-search/clear-filters` block from the default content of the `filters`, `filters-popover`, and `filters-product` containers, the two bundled patterns (`blog-search`, `compact-search`), and the three page templates (`jetpack-search.html`, `jetpack-search-overlay.html`, `jetpack-search-product-results.html`). [#49182]
+- Search Blocks: Hide the image column in the expanded Results List layout for results that have no image. [#49225]
+- Search Blocks: Polish the no-results, error, and filters-empty messages with a consistent muted-scale typography across the overlay. [#49213]
+- Search Blocks: Sample the active theme's body color and background at page load and feed them to the overlay card, filters popover, sort menu, and search-input suggestions surfaces. [#49212]
+- Search Blocks: Stretch the filters sidebar to the full row height. [#49254]
+- Search Blocks: Unify rating-star color contract and align suggestions / price-slider surfaces with the 3-tier theme-token fallback chain. [#49208]
+- Search Blocks: Use the price slider variation of filter-wc-price in the product-results template. [#49217]
+- Search Blocks: Focus the search input and place the caret at the end on search page render with existing query. [#49215]
+- Search Blocks: Collapse the Overlay filter sidebar below 992px and dock a filters-popover trigger next to Sort By. [#49177]
+- Search Blocks: Derive the Overlay card elevation shadow from the theme ink so it lifts off the scrim on dark themes. [#49265]
+- Search Blocks: Separate the Overlay modal card from the dim scrim on dark themes. [#49207]
+- Update package dependencies. [#48404]
+
+### Removed
+- Search Blocks: Remove the standalone "Post Type Scope" (filter-post-type) block. [#49209]
+- Search Blocks: Remove the automatic switch to the Product layout for product-scoped searches, along with the per-block "Auto-switch to Product view" toggle. [#49257]
+
+### Fixed
+- Search Blocks: Make blocks-powered Overlay card wide on viewports ≥992px. [#49143]
+- Search Blocks: Honor the legacy --background / --foreground theme color tokens in blocks-powered Overlay shell. [#49138]
+- Search Blocks: Do not dismiss the blocks-powered Overlay on clicking a search suggestion. [#49137]
+- Search Blocks: Strip the search/filter params from the URL and reload when closing the blocks-powered Overlay. [#49145]
+- Search Blocks: Run the initial search when deep-linking to `/?s=` (empty value) on the blocks-powered Overlay instead of latching the "Searching…" skeleton on forever. [#49151]
+- Search Blocks: Drop nested same-namespace `data-wp-interactive` on active-filters and filter-checkbox when rendered inside the collapsible filters popover. [#49185]
+- Search Blocks: Render a solid background in filters-popover panel and results-sort menu on themes that don't define `--wp--preset--color--base`. [#49180]
+- Search Blocks: Fix results-header text collapsing into vertical columns when the filters popover is open. [#49287]
+- Search Blocks: Fix the visible seam in the blocks-powered Overlay's header underline at the close-button boundary, and bind the close button's hover surface to the resolved theme tokens. [#49179]
+- Search Blocks: Give active-filter pills a theme-tracking keyboard focus ring. [#49259]
+- Search Blocks: Keep view-module URLs same-origin so blocks load on Multisite mapped domains, www-vs-non-www mismatches, and CDN setups without CORS headers. [#49141]
+- Search Blocks: Register singleton template CPTs synchronously when init() is invoked from inside an init action. [#49144]
+- Search Blocks: Render active-filter pills as theme-tracking outline chips (matching the filter chips) instead of solid buttons. [#49255]
+- Search Blocks: Render the product-results body (filters-product, results-list layout=product, WC-only filters) on classic themes when "Use Jetpack Search for product search results" is enabled. [#49176]
+- Search Blocks: Route the Restore Default action through jetpack/v4. [#49150]
+- Search Blocks: Show the loading skeleton during the initial client-side search. [#49264]
+- Search Blocks: Strip the scalar `post_type` alias when closing the blocks Overlay. [#49275]
+- Search Blocks: Surface the "No filters available" empty state in the embedded and overlay templates. [#49146]
+- Search Blocks: Restore header hairline + button-hover affordances on themes without --wp--preset--color--base / --contrast tokens in Overlay. [#49184]
+
+## [7.1.0] - 2026-05-25
+### Added
+- Experience Selector: Add a new "Overlay search" card backed by the experimental blocks-powered overlay; the legacy preact Overlay is renamed to "Overlay search (legacy)" when the new card is visible. [#48994]
+- Experience Selector: Release the blocks-powered Overlay as an experimental option, surfaced as an "Overlay search (blocks)" card with a Beta badge alongside the preact Overlay. [#49118]
+- Search Blocks: Add a "Post types" setting to the Search Input block so authors can scope a search to specific post types directly on the input. [#49078]
+- Search Blocks: Add an opt-in "Load on scroll" mode to the Load More block. [#49046]
+- Search Blocks: Add classic-theme support to the Embedded search experience, with an "Edit search template" link that opens the bundled template in the block editor. [#49117]
+- Search Blocks: Show a "No filters available" empty state in the Filters and Product Filters containers when a search returns no facets. [#49089]
+- Search Blocks overlay: Add an "Edit the Search overlay" entry point in the Jetpack Search dashboard that opens the experimental overlay template in the block editor. A "Restore default" link reverts to the bundled template. [#49028]
+
+### Changed
+- Internal: Recognize `kind: 'static'` flag in `filterConfig` entries to improve selections via `?filter_id=value` URL params. [#49038]
+- Search Blocks: Add a small top gap between the Search Input header and the first row of results inside the blocks-powered Overlay. [#49120]
+- Search Blocks: Add horizontal gutters and a content-width cap to the Embedded search page on classic themes. Honors `--wp--style--global--wide-size` when a classic theme ships `theme.json`. [#49127]
+- Search Blocks: Default the "Clear Filters" button to the Compact style in the Filters and Product Filters compositions. [#49087]
+- Search Blocks: Enable the Interactivity-API Search blocks by default. The `jetpack_search_blocks_enabled` filter is retained as a kill-switch. [#49037]
+- Search Blocks: Add an opt-in responsive `displayMode` to the Filters popover — inline filters on wider screens that collapse to the popover trigger on narrow ones. [#49045]
+- Search Blocks: Gate the AI Answer block behind a paid Search plan. [#49033]
+- Search Blocks: Skip the server-side search query in the Embedded and blocks Overlay experiences, where results are fetched client-side. [#49074]
+- Search Blocks: Require WooCommerce 6.5 or newer for the WooCommerce-only filter blocks to register. [#49091]
+- Search Blocks: Register the WooCommerce filter blocks (product attribute, price, rating, and stock-status) based on WooCommerce's active state instead of force-disabling them; the `jetpack_search_woocommerce_blocks_enabled` filter still overrides the gate. [#49085]
+- Search Dashboard: Rename the "Plan & Usage" tab to "Overview". [#49041]
+- Search Dashboard: Route tabs via the URL hash (`#/<slug>`) instead of the `?tab=<slug>` query parameter. Existing `?tab=<slug>` URLs are normalized on mount. [#49042]
+
+### Fixed
+- Instant Search: Scope the search suggestions dropdown to the overlay box input, stopping it from leaking onto the WP Admin bar search. [#49090]
+- Search Blocks: Hide the Load More button while the "Loading…" indicator is showing. [#49044]
+- Search Blocks: Overlay shell honors theme color tokens, so the modal stays readable on dark block themes. [#49125]
+- Search Blocks: Render the active theme's header/footer template parts on the search page instead of the hardcoded `header` / `footer` slugs. [#49026]
+- Search Blocks: Render the Search Input suggestions panel cleanly on top of the results and filters area in the blocks-powered Overlay. [#49124]
+- Search Blocks: Auto-open on initial page load when the URL contains `?s=` or `?q=`. [#49073]
+- Search Dashboard: Gate Reader Chat controls by Search plan support and usage status, and show a Preview badge beside the Reader Chat toggle. [#48890]
+- Search Dashboard: Improve Overview tab responsiveness at tablet widths. [#49128]
+- Search dashboard: Mirror the `jetpack_search_blocks_enabled` server default in the React initial state so the Experience Selector renders on stock sites. [#49116]
+- Search Dashboard: Route sites without instant search support (including Atomic) to the pricing upsell page instead of showing the Overview tab's mocked-only state. [#49119]
+
+## [7.0.0] - 2026-05-21
+### Added
+- Search: Add a "Compact" block style to the Clear Filters block and stop it inheriting the core Button block styling that rendered oversized on some themes — the default now uses the theme's lighter button baseline. [#48946]
+- Search: add an AI Answer block (`jetpack-search/ai-answer`) so authors can surface the AI Answers panel inside the embedded search template — previously only the instant-search overlay could render it. [#48986]
+- Search: Make the Load More block match the theme's regular core/button look and add a "Compact" block style so authors can right-size it without custom CSS. [#48984]
+- Search: surface the "Enable search suggestions" and "Enable AI Answers" toggles in the search customizer's Additional settings panel, alongside their existing home on the search dashboard. [#48990]
+- Search Blocks: Add experimental opt-in to replace the legacy instant-search overlay with the server-rendered Search blocks template; gated behind the `jetpack_search_overlay_block_template_enabled` filter (default false). [#48987]
+- Search Blocks: add optional autocomplete suggestions dropdown to the Search Input block — query, taxonomy, and post suggestions powered by the WPCOM search-suggestions endpoint. Authors opt in per block via the new "Show search suggestions" inspector toggle. Taxonomy picks apply as an inline filter when a matching filter block is on the page, otherwise navigate to the archive URL. [#48985]
+- Search dashboard: add a "WooCommerce Product Search" control that, when enabled, serves product searches from a dedicated Site-Editor-editable Jetpack Search template instead of WooCommerce's default product search template. [#48936]
+- Search Dashboard: add an "Additional settings" heading above the feature toggles in the search-blocks settings view. The heading only renders when at least one of those settings is available, so it never appears orphaned. [#48948]
+
+### Changed
+- Build: collapse the per-directory `production-exclude` rules for `src/**/*.js` into a single broad exclude with an explicit carve-out for `src/widgets/**/*.js` (which has no build step and must ship). [#48983]
+- Replace internal ContextualUpgradeTrigger upgrade prompts with @wordpress/ui Notice composition. Internal refactor with a Notice-style visual refresh. [#48909]
+- Search: Normalize page tabs onto shared minimal variant + jp-admin-page-tabs--minimal wrapper modifier. Bump @wordpress/ui to 0.13.0. [#48964]
+- Search: the AI Answer block (`jetpack-search/ai-answer`) no longer gates on the site-wide `jetpack_search_ai_answers_enabled` option — block presence in post content is the only switch. The option still governs the instant-search overlay. [#48993]
+- Search Blocks: let authors pick which suggestion sections appear in the Search Input dropdown (query completions, categories & tags, post titles) via a new per-block suggestionTypes attribute. Existing blocks default to all three. [#48991]
+- Update package dependencies. [#48405] [#49012]
+
+### Fixed
+- AI Answers: Fix the answer panel colors in dark mode. [#49019]
+- Instant Search: Prevent the search modal from triggering on third-party form submissions. Forms embedding an input named "s" (e.g. ActiveCampaign sign-up widgets) would incorrectly open the search overlay and block the submission. The fix checks that the form's action URL shares the same origin as the site before intercepting. [#48958]
+- Phan: Address PhanPluginDuplicateConditionalNullCoalescing violations. [#48887]
+- Search: reject experience requests combined with ai_answers_enabled or search_suggestions_enabled instead of silently dropping them, and gate the WooCommerce product-search template override on the active experience so a stale option can't keep rerouting after a switch away from a server-rendered experience. [#48956]
+- Search Blocks: cap the filter-checkbox list at its configured "Maximum items" even after the session has retained options across multiple searches. [#48989]
+- Search Dashboard: Hide the AI Agent Access toggle for private sites and improve related settings spacing. [#48912]
+- Search dashboard: let the toggle description text span the full settings card width instead of wrapping in a narrow 7-column band. [#48944]
+
+## [0.60.0] - 2026-05-19
+### Added
+- Add a `wp jetpack-search backfill_taxonomy_slot_mapping [--mode=mirror|rebuild]` command for backfilling custom-taxonomy slot mappings. [#48849]
+- Add auto-complete search suggestions feature. [#48473]
+- AI Answers: Add a customization dashboard for AI Answers behavior. [#48592]
+- AI Answers: Add a streaming AI answers panel to the instant-search overlay, available on all paid plans. [#48592]
+- REST API: Add a `search_experience` parameter (`overlay` | `inline` | `embedded`) to `/jetpack/v4/search/plan/activate`. [#48848]
+- Search Blocks: Add a `rebuild` mode for custom-taxonomy slot backfills. [#48708]
+- Search Blocks: Add an "Auto-switch to Product view" toggle on Results List blocks to opt out per block. [#48943]
+- Search Blocks: Add automatic Results List switching to the Product layout when the URL scopes search to the `product` post type. [#48943]
+- Search Blocks: Add Custom Taxonomy filter support for mapped taxonomies in Jetpack Search's index. [#48684]
+- Search Dashboard: Add a 2x2 experience selector with previews and customization actions on the Settings tab. [#48563]
+- Search Dashboard: Add AI Agent Access opt-in toggle. [#48362]
+
+### Changed
+- Dashboard: Add "Autocomplete" to the pricing comparison grid, shown as included on both the free and paid plans. [#48899]
+- Dashboard: Add "Jetpack Search blocks" and "Embedded search page" to the pricing comparison grid, shown as included on both the free and paid plans. [#48891]
+- Dashboard: Add an "AI Answers (Preview)" row to the pricing comparison grid, included on the paid plan only. [#48896]
+- Dashboard: Show pricing rows for Jetpack Search blocks and Embedded search only when Search blocks are enabled. [#48893]
+- Exclude development files from production builds. [#47365]
+- Search 3.0: Honor the site's date format setting in result cards. [#48763]
+- Search 3.0: Show the post author before the date in expanded result cards. [#48751]
+- Search Blocks: Hide Search 3.0 blocks from the editor on disconnected sites and sites without a Search plan. [#48818]
+- Search Blocks: Rename the WooCommerce gate consistently across the PHP and JS layers. [#48749]
+- Search Dashboard: Polish the Settings experience selector. [#48819]
+- Update package dependencies. [#48695] [#48696]
+
+### Fixed
+- Dashboard: Persist the active Search dashboard tab in the URL across page refreshes. [#48752]
+- Dashboard: Update the AI Answers Instant Search notice to point to the Settings tab. [#48822]
+- Keep Search experience changes synced for overlay, inline, embedded, and freshly installed sites. [#48745]
+- Search 3.0: Fall back to Theme search when the Embedded experience is configured on a non-block theme. [#48941]
+- Search Blocks: Only register the Jetpack Search block template and prepend it to the search template hierarchy on block themes during an actual search request. [#48935]
+- Search Blocks: Show results for explicit empty searches (`?s=`) instead of leaving the results area empty. [#48707]
+- Search Dashboard: Avoid crashes when the WordPress.com plan response is missing usage or current-plan fields. [#48660]
+- Search Dashboard: Block switching to Embedded search on classic themes and explain that Embedded search requires the Site Editor. [#48942]
+- Search Dashboard: Fix the AI Answers disable toggle so turning it off actually disables the feature. [#48777]
+- Search Dashboard: Keep autocomplete suggestions settings available when the Search blocks experience is enabled. [#48898]
+- Search Dashboard: Keep the Reader Chat toggle reachable in the experience selector when Search blocks are enabled. [#48816]
+- Search Dashboard: Open Embedded experience links in the Jetpack Search template view and filtered patterns library. [#48851]
+- Search Dashboard: Record Reader Chat toggle events immediately after settings save, and move the Reader Chat setting after the Instant Search setting. [#48724]
+- Search Dashboard: Restore the visible space between "AI Answers" and "(Preview)" in the dashboard tab label. [#48850]
+
+## [0.59.0] - 2026-05-11
+### Added
+- Search 3.0: Add "Matches content" / "Matches comments" hint badge to the product layout result card when a non-title field matches but the title does not. [#48518]
+- Search 3.0: Add a "Slider" variation to `jetpack-search/filter-wc-price`. Toggling `showSlider` reveals a dual-thumb single-track slider above the existing min/max inputs — mirroring WooCommerce Blocks' `product-filter-price-slider` pattern. [#48670]
+- Search 3.0: Add a per-block "Logic" toggle to `jetpack-search/filter-checkbox` taxonomy filters. [#48685]
+- Search 3.0: Add the `jetpack-search/filter-wc-attribute` block for filtering by a single WooCommerce product attribute. [#48450]
+- Search 3.0: Add the `jetpack-search/filter-wc-price` block with min/max number inputs bound to the shared price range state. [#48449]
+- Search 3.0: Add the `jetpack-search/filter-wc-rating` block with rating-bucket filtering. [#48448]
+- Search 3.0: Add the `jetpack-search/filters-product` parent block for grouping product filter children. [#48454]
+- Search 3.0: Add `jetpack-search/filter-wc-stock-status` block — a single "In stock" toggle that excludes WooCommerce out-of-stock products via the `product_visibility` taxonomy. [#48447]
+- Search 3.0: Extract the "Clear filters" affordance from `jetpack-search/active-filters` into a standalone `jetpack-search/clear-filters` block. [#48452]
+- Search 3.0: Register WooCommerce product Category, Tag, and Brand as inserter-visible variations on the existing jetpack-search/filter-checkbox block. [#48629]
+- Search 3.0: Restore product-format sort keys on the results-sort block when WooCommerce is active. [#48671]
+- Search: Add backend support for the `experience` field in the search settings REST endpoint. `POST /jetpack/v4/search/settings` accepts `experience` (`embedded`, `overlay`, `inline`, or `off`) and updates the package state in lockstep. `GET /jetpack/v4/search/settings` returns the active `experience`, derived from the legacy settings for sites that have not yet saved via the new UI. [#48540]
+- Search: Add Reader Chat opt-in card to the dashboard so site owners can enable or disable Reader Chat without writing PHP. [#48144]
+- Search Blocks: Add 'product' layout to the search-results block, alongside an Inspector control to switch between compact / expanded / product. [#48509]
+- Search Blocks: Add a "Powered by Jetpack" block (`jetpack/powered-by`) to the results-panel default template, patterns, and search template. [#48548]
+- Search Blocks: Add a chips display style option to the Checkbox Filter block. [#48678]
+- Search Blocks: Add a hidden Post Type Scope block that constrains results to an include/exclude post-type list. [#48501]
+- Search Blocks: Add foundation data-plane primitives for the upcoming WooCommerce product filter blocks. [#48446]
+- Search Blocks: Add jetpack/results-panel container block bundling the result-display stack. [#48504]
+- Search Blocks: Extend the chips display style option to the Date and Product Attribute filter blocks. [#48680]
+- Search Blocks: Render highlighted content snippet under the result title in the expanded card layout. [#48516]
+- Search Dashboard: Add new feature-selection UI gated behind the jetpack_search_blocks_enabled filter. [#48500]
+- Search Dashboard: Add Storybook stories for feature-selector components (ExperienceOption and FeatureSelector). [#48624]
+
+### Changed
+- Components: Replace Gridicon with Icon and named icon exports from `@wordpress/icons`. [#48537]
+- Components: Use Link from `@wordpress/ui` instead of ExternalLink. [#48529]
+- Search 3.0: Consolidate icons across all Search blocks so they read as one branded family in the inserter, breadcrumb, and toolbar. [#48686]
+- Search 3.0: Extend the `jetpack-search/active-filters` block to render product-aware chips. [#48453]
+- Search 3.0: Extract the rating filter's cumulative bucket projection into its own module and add unit tests for the threshold semantics. [#48630]
+- Search 3.0: Hide WooCommerce-only blocks, filter variations, layouts, and price-range URL params on sites without WooCommerce active. [#48675]
+- Search 3.0: Include `jetpack-search/clear-filters` in the `jetpack-search/filters-product` allowed list and seed it in the default template. [#48672]
+- Search 3.0: Only override the theme's search template when the saved experience is `embedded`. [#48562]
+- Search 3.0: Redesign `jetpack-search/filter-wc-rating` as the industry-standard "X stars & up" threshold filter. [#48628]
+- Search 3.0: Rename the default filter composition block from `jetpack-search/filters-stack` to `jetpack-search/filters`. [#48674]
+- Search: Migrate dashboard notices to the @wordpress/ui Notice component. [#48550]
+- Search Blocks: Align all 13 blocks under three predictable naming patterns and move them to a dedicated jetpack-search/* namespace. [#48590]
+- Search Blocks: Allow the Post Type Scope block to be inserted inside the Filters container. [#48511]
+- Search Blocks: Convert createElement/h calls to JSX in editor preview components for readability. [#48502]
+- Search Blocks: Differentiate result path and content text styles in the expanded layout. [#48587]
+- Search Blocks: Fold the no-results and search-error blocks into jetpack/search-results so the editor exposes one block with three states. [#48513]
+- Search Blocks: Keep previously-seen checkbox filter options visible and uncheckable across searches. [#48593]
+- Search Blocks: Keep selected filter-checkbox and filter-date buckets visible in the list so visitors can untick them in place. [#48591]
+- Search Blocks: Render skeleton placeholders pre-hydration so deep-linked search pages don't flash blank columns before the JS view bundle loads. [#48505]
+- Search Blocks: Render WooCommerce formatted prices and post titles as plain text. [#48549]
+- Search Dashboard: Hide the Off row of the new feature-selector on WordPress.com. [#48558]
+
+### Fixed
+- Search 3.0: Prevent 404 when refreshing a singular page that hosts inline search blocks. [#48436]
+- Search 3.0: Stop showing the "Matches content" badge on result cards when the visitor has only applied filters without typing a search query. [#48687]
+- Search: Bundle @wordpress/theme and @wordpress/private-apis inline in the dashboard build so it does not silently fail to load when those packages are not registered as WP script handles. [#48550]
+- Search Blocks: Add pre-hydration skeleton to the WooCommerce attribute filter block. [#48677]
+- Search Blocks: Category, Tag, Post Type, Author, and Custom Taxonomy filter presets now appear in the block inserter. [#48589]
+- Search Blocks: Clear the previous query's results, total count, and aggregation buckets when a search request errors out. [#48541]
+- Search Blocks: Fix block-validation error on results-panel, filter-popover, and common-filters when inserted via patterns. [#48545]
+- Search Blocks: Fix pre-hydration skeleton shape for the product layout. [#48514]
+- Search Dashboard: Fix the upsell page clipping its pricing rows at the footer line under the shared `jetpack-admin-page-layout` mixin. [#48623]
+
 ## [0.58.0] - 2026-05-04
 ### Added
 - Search 3.0: Add common-filters block — Group-like container for stacking filter blocks (active filters, taxonomy/author/post-type checkboxes, date). [#48478]
@@ -179,7 +665,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.54.4] - 2025-11-18
 ### Changed
-- Update dependencies. [#45745]
+- Update dependencies.
 
 ## [0.54.3] - 2025-11-17
 ### Changed
@@ -229,11 +715,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.52.20] - 2025-09-29
 ### Changed
-- Update dependencies. [#44615]
+- Update dependencies.
 
 ## [0.52.19] - 2025-09-22
 ### Changed
-- Update dependencies. [#44615]
+- Update dependencies.
 
 ## [0.52.18] - 2025-09-19
 ### Changed
@@ -249,7 +735,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.52.15] - 2025-09-01
 ### Changed
-- Update dependencies. [#44615]
+- Update dependencies.
 
 ## [0.52.14] - 2025-08-25
 ### Fixed
@@ -258,7 +744,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.52.13] - 2025-08-18
 ### Changed
-- Update dependencies. [#44615]
+- Update dependencies.
 
 ## [0.52.12] - 2025-08-14
 ### Changed
@@ -301,7 +787,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.52.4] - 2025-06-24
 ### Changed
-- Update dependencies. [#42919]
+- Update dependencies.
 
 ## [0.52.3] - 2025-06-23
 ### Changed
@@ -309,11 +795,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.52.2] - 2025-06-16
 ### Changed
-- Update dependencies. [#42919]
+- Update dependencies.
 
 ## [0.52.1] - 2025-06-10
 ### Changed
-- Update dependencies. [#42919]
+- Update dependencies.
 
 ## [0.52.0] - 2025-06-09
 ### Fixed
@@ -437,11 +923,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.47.11] - 2025-02-17
 ### Changed
-- Update dependencies. [#39855]
+- Update dependencies.
 
 ## [0.47.10] - 2025-02-11
 ### Changed
-- Update dependencies. [#39855]
+- Update dependencies.
 
 ## [0.47.9] - 2025-02-10
 ### Changed
@@ -477,7 +963,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.47.2] - 2024-11-26
 ### Changed
-- Update dependencies. [#39855]
+- Update dependencies.
 
 ## [0.47.1] - 2024-11-25
 ### Changed
@@ -576,7 +1062,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.44.15] - 2024-08-19
 ### Changed
-- Update dependencies. [#38861] [#38662]
+- Update dependencies. [#38662] [#38861]
 
 ### Fixed
 - Fix incorrect next-version tokens in php `@since` and/or `@deprecated` docs. [#38869]
@@ -608,7 +1094,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.44.8] - 2024-05-27
 ### Changed
-- Update dependencies. [#37356]
+- Update dependencies.
 
 ## [0.44.7] - 2024-05-20
 ### Changed
@@ -667,8 +1153,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.43.5] - 2024-03-12
 ### Changed
 - Updated package dependencies. [#36325]
-- Update to the most recent version of the @automattic/calypso-color-schemes package. [#36187]
-- Update to the most recent version of the @automattic/calypso-color-schemes package. [#36227]
+- Update to the most recent version of the @automattic/calypso-color-schemes package. [#36187] [#36227]
 
 ## [0.43.4] - 2024-03-04
 ### Changed
@@ -677,7 +1162,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.43.3] - 2024-02-27
 ### Changed
-- Update dependencies. [#35170]
+- Update dependencies.
 
 ## [0.43.2] - 2024-02-19
 ### Changed
@@ -694,7 +1179,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.42.1] - 2024-01-29
 ### Changed
-- Update dependencies. [#35170]
+- Update dependencies.
 
 ## [0.42.0] - 2024-01-25
 ### Added
@@ -1302,7 +1787,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Search: refactored Settings to expose the settings array for sync [#24167]
-- Updated package dependencies. [#24189] [#24204] [#24302] [#24276] [#24296] [#24301]
+- Updated package dependencies. [#24189] [#24204] [#24276] [#24296] [#24301] [#24302]
 
 ### Fixed
 - Search: Fix left padding for upsell page [#24285]
@@ -1314,7 +1799,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Remove use of `pnpx` in preparation for pnpm 7.0. [#24210]
-- Updated package dependencies. [#24095] [#24230] [#24198] [#24228]
+- Updated package dependencies. [#24095] [#24198] [#24228] [#24230]
 
 ### Deprecated
 - Moved the options class into Connection. [#24095]
@@ -1562,6 +2047,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated package dependencies.
 - Update PHPUnit configs to include just what needs coverage rather than include everything then try to exclude stuff that doesn't.
 
+[8.6.0]: https://github.com/Automattic/jetpack-search/compare/v8.5.1...v8.6.0
+[8.5.1]: https://github.com/Automattic/jetpack-search/compare/v8.5.0...v8.5.1
+[8.5.0]: https://github.com/Automattic/jetpack-search/compare/v8.4.7...v8.5.0
+[8.4.7]: https://github.com/Automattic/jetpack-search/compare/v8.4.6...v8.4.7
+[8.4.6]: https://github.com/Automattic/jetpack-search/compare/v8.4.5...v8.4.6
+[8.4.5]: https://github.com/Automattic/jetpack-search/compare/v8.4.4...v8.4.5
+[8.4.4]: https://github.com/Automattic/jetpack-search/compare/v8.4.3...v8.4.4
+[8.4.3]: https://github.com/Automattic/jetpack-search/compare/v8.4.2...v8.4.3
+[8.4.2]: https://github.com/Automattic/jetpack-search/compare/v8.4.1...v8.4.2
+[8.4.1]: https://github.com/Automattic/jetpack-search/compare/v8.4.0...v8.4.1
+[8.4.0]: https://github.com/Automattic/jetpack-search/compare/v8.3.5...v8.4.0
+[8.3.5]: https://github.com/Automattic/jetpack-search/compare/v8.3.4...v8.3.5
+[8.3.4]: https://github.com/Automattic/jetpack-search/compare/v8.3.3...v8.3.4
+[8.3.3]: https://github.com/Automattic/jetpack-search/compare/v8.3.2...v8.3.3
+[8.3.2]: https://github.com/Automattic/jetpack-search/compare/v8.3.1...v8.3.2
+[8.3.1]: https://github.com/Automattic/jetpack-search/compare/v8.3.0...v8.3.1
+[8.3.0]: https://github.com/Automattic/jetpack-search/compare/v8.2.1...v8.3.0
+[8.2.1]: https://github.com/Automattic/jetpack-search/compare/v8.2.0...v8.2.1
+[8.2.0]: https://github.com/Automattic/jetpack-search/compare/v8.1.3...v8.2.0
+[8.1.3]: https://github.com/Automattic/jetpack-search/compare/v8.1.2...v8.1.3
+[8.1.2]: https://github.com/Automattic/jetpack-search/compare/v8.1.1...v8.1.2
+[8.1.1]: https://github.com/Automattic/jetpack-search/compare/v8.1.0...v8.1.1
+[8.1.0]: https://github.com/Automattic/jetpack-search/compare/v8.0.0...v8.1.0
+[8.0.0]: https://github.com/Automattic/jetpack-search/compare/v7.4.1...v8.0.0
+[7.4.1]: https://github.com/Automattic/jetpack-search/compare/v7.4.0...v7.4.1
+[7.4.0]: https://github.com/Automattic/jetpack-search/compare/v7.3.3...v7.4.0
+[7.3.3]: https://github.com/Automattic/jetpack-search/compare/v7.3.2...v7.3.3
+[7.3.2]: https://github.com/Automattic/jetpack-search/compare/v7.3.1...v7.3.2
+[7.3.1]: https://github.com/Automattic/jetpack-search/compare/v7.3.0...v7.3.1
+[7.3.0]: https://github.com/Automattic/jetpack-search/compare/v7.2.8...v7.3.0
+[7.2.8]: https://github.com/Automattic/jetpack-search/compare/v7.2.7...v7.2.8
+[7.2.7]: https://github.com/Automattic/jetpack-search/compare/v7.2.6...v7.2.7
+[7.2.6]: https://github.com/Automattic/jetpack-search/compare/v7.2.5...v7.2.6
+[7.2.5]: https://github.com/Automattic/jetpack-search/compare/v7.2.4...v7.2.5
+[7.2.4]: https://github.com/Automattic/jetpack-search/compare/v7.2.3...v7.2.4
+[7.2.3]: https://github.com/Automattic/jetpack-search/compare/v7.2.2...v7.2.3
+[7.2.2]: https://github.com/Automattic/jetpack-search/compare/v7.2.1...v7.2.2
+[7.2.1]: https://github.com/Automattic/jetpack-search/compare/v7.2.0...v7.2.1
+[7.2.0]: https://github.com/Automattic/jetpack-search/compare/v7.1.0...v7.2.0
+[7.1.0]: https://github.com/Automattic/jetpack-search/compare/v7.0.0...v7.1.0
+[7.0.0]: https://github.com/Automattic/jetpack-search/compare/v0.60.0...v7.0.0
+[0.60.0]: https://github.com/Automattic/jetpack-search/compare/v0.59.0...v0.60.0
+[0.59.0]: https://github.com/Automattic/jetpack-search/compare/v0.58.0...v0.59.0
 [0.58.0]: https://github.com/Automattic/jetpack-search/compare/v0.57.0...v0.58.0
 [0.57.0]: https://github.com/Automattic/jetpack-search/compare/v0.56.10...v0.57.0
 [0.56.10]: https://github.com/Automattic/jetpack-search/compare/v0.56.9...v0.56.10

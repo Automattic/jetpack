@@ -21,6 +21,13 @@ use Jetpack_Gutenberg;
  */
 class Blocks {
 	/**
+	 * Names of blocks registered through jetpack_register_block() that have a front-end `style`, as keys.
+	 *
+	 * @var array<string, true>
+	 */
+	private static $blocks_with_style = array();
+
+	/**
 	 * Wrapper function to safely register a Gutenberg block type
 	 *
 	 * @see register_block_type
@@ -77,6 +84,7 @@ class Blocks {
 			if ( ! empty( $args['plan_check'] ) ) {
 				$existing_attributes = array();
 				$gated_blocks        = array(
+					'jetpack/calendly',
 					'jetpack/donations',
 					'jetpack/payment-buttons',
 					'jetpack/paypal-payment-buttons',
@@ -131,7 +139,49 @@ class Blocks {
 			}
 		}
 
-		return register_block_type( $block_type, $args );
+		$registered = register_block_type( $block_type, $args );
+
+		if ( $registered instanceof \WP_Block_Type && ! empty( $registered->style_handles ) ) {
+			self::$blocks_with_style[ $registered->name ] = true;
+			add_action( 'wp_enqueue_scripts', array( __CLASS__, 'load_styles_only_where_blocks_render' ), 9 );
+		}
+
+		return $registered;
+	}
+
+	/**
+	 * On a site that turned off on-demand block assets, load our blocks' `style` only where they render.
+	 *
+	 * Core enqueues every block's `style` on every page there, but only enqueues a `viewStyle` at render. Running
+	 * before wp_common_block_scripts_and_styles() keeps on-demand sites, and core's placement of these styles, as is.
+	 *
+	 * @since 4.0.2
+	 */
+	public static function load_styles_only_where_blocks_render() {
+		if ( wp_should_load_block_assets_on_demand() ) {
+			return;
+		}
+
+		$registry = \WP_Block_Type_Registry::get_instance();
+		foreach ( array_keys( self::$blocks_with_style ) as $name ) {
+			$block_type = $registry->get_registered( $name );
+			if ( ! $block_type || empty( $block_type->style_handles ) ) {
+				continue;
+			}
+			self::load_style_only_where_rendered( $block_type );
+		}
+	}
+
+	/**
+	 * Move a block type's styles to its view styles, so they load only on pages where the block renders.
+	 *
+	 * @since 4.0.2
+	 *
+	 * @param \WP_Block_Type $block_type Block type to update.
+	 */
+	public static function load_style_only_where_rendered( \WP_Block_Type $block_type ) {
+		$block_type->view_style_handles = array_values( array_unique( array_merge( $block_type->style_handles, $block_type->view_style_handles ) ) );
+		$block_type->style_handles      = array();
 	}
 
 	/**
@@ -155,7 +205,7 @@ class Blocks {
 			}
 		}
 
-		return isset( $metadata ) ? $metadata : array();
+		return $metadata ?? array();
 	}
 
 	/**
@@ -470,8 +520,19 @@ class Blocks {
 	 */
 	public static function get_path_to_block_metadata( $block_src_dir, $package_dist_dir = '' ) {
 		$dir       = basename( $block_src_dir );
-		$dist_path = empty( $package_dist_dir ) ? dirname( Jetpack_Constants::get_constant( 'JETPACK__PLUGIN_FILE' ) ) . '/_inc/blocks' : $package_dist_dir;
-		$result    = realpath( "$dist_path/$dir" );
+		$dist_path = $package_dist_dir;
+
+		if ( empty( $dist_path ) ) {
+			$plugin_file = Jetpack_Constants::get_constant( 'JETPACK__PLUGIN_FILE' );
+			// Guard against strange situations where JETPACK__PLUGIN_FILE is undefined.
+			if ( empty( $plugin_file ) ) {
+				return $block_src_dir;
+			}
+
+			$dist_path = dirname( $plugin_file ) . '/_inc/blocks';
+		}
+
+		$result = realpath( "$dist_path/$dir" );
 
 		return false === $result ? $block_src_dir : $result;
 	}

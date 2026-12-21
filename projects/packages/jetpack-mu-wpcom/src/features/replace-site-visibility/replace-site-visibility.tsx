@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
-import LaunchCelebrationModal from './launch-celebration-modal';
 import LaunchSite from './launch-site';
 import SiteVisibility from './site-visibility';
 import type { SitePreviewLinkObject } from './site-preview-link';
@@ -21,7 +20,7 @@ declare global {
 			wpcomPublicComingSoon: number;
 			wpcomDataSharingOptOut: boolean;
 			siteDomain: string;
-			sitePlan?: { product_slug: string };
+			sitePlan?: { product_slug: string; product_name?: string };
 			hasCustomDomain: boolean;
 		};
 	}
@@ -41,12 +40,7 @@ document.addEventListener( 'DOMContentLoaded', function () {
 				</QueryClientProvider>
 			);
 		} else {
-			root.render(
-				<>
-					<SiteVisibility { ...props } />
-					<LaunchCelebrationModal { ...props } />
-				</>
-			);
+			root.render( <SiteVisibility { ...props } /> );
 		}
 	}
 } );

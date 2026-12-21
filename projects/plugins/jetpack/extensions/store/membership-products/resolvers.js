@@ -1,4 +1,5 @@
 import { isSimpleSite } from '@automattic/jetpack-script-data';
+import { isCurrentUserConnected } from '@automattic/jetpack-shared-extension-utils';
 import apiFetch from '@wordpress/api-fetch';
 import { store as editorStore } from '@wordpress/editor';
 import { addQueryArgs, getQueryArg } from '@wordpress/url';
@@ -19,7 +20,7 @@ import {
 	setPostEmailSentState,
 } from './actions';
 import { API_STATE_CONNECTED, API_STATE_NOTCONNECTED } from './constants';
-import { onError } from './utils';
+import { canManageProducts, onError } from './utils';
 
 const EXECUTION_KEY = 'membership-products-resolver-getProducts';
 const SUBSCRIBER_COUNT_EXECUTION_KEY = 'membership-products-resolver-getSubscriberCounts';
@@ -201,7 +202,7 @@ const createDefaultProduct = async (
 };
 
 const shouldCreateDefaultProduct = response =>
-	! response.products.length && response.connected_account_id;
+	! response.products.length && response.connected_account_id && canManageProducts();
 
 const setDefaultProductIfNeeded = ( selectedProductIds, setSelectedProductIds, select ) => {
 	if ( selectedProductIds.length > 0 ) {
@@ -227,6 +228,13 @@ export const getProducts =
 		shouldDisplayProductCreationNotice = true
 	) =>
 	async ( { dispatch, registry, select } ) => {
+		// The memberships, categories and email-sent requests need the user's own WordPress.com connection.
+		if ( ! isCurrentUserConnected() ) {
+			dispatch( setConnectUrl( null ) );
+			dispatch( setApiState( API_STATE_NOTCONNECTED ) );
+			return;
+		}
+
 		await executionLock.blockExecution( EXECUTION_KEY );
 		if ( hydratedFromAPI ) {
 			setDefaultProductIfNeeded( selectedProductIds, setSelectedProductIds, select );
@@ -274,6 +282,8 @@ export const getSubscriberCounts =
 					socialFollowers: response.counts.social_followers,
 					emailSubscribers: response.counts.email_subscribers,
 					paidSubscribers: response.counts.paid_subscribers,
+					paidNewsletterSubscribers: response.counts.paid_newsletter_subscribers ?? null,
+					paidSubscribersByTier: response.counts.paid_subscribers_by_tier ?? null,
 				} )
 			);
 		} catch ( error ) {
@@ -307,6 +317,11 @@ export const getTotalEmailsSentCount =
 export const getNewsletterCategories =
 	() =>
 	async ( { dispatch, registry } ) => {
+		if ( ! isCurrentUserConnected() ) {
+			dispatch( setApiState( API_STATE_NOTCONNECTED ) );
+			return;
+		}
+
 		await executionLock.blockExecution( GET_NEWSLETTER_CATEGORIES_EXECUTION_KEY );
 
 		const lock = executionLock.acquire( GET_NEWSLETTER_CATEGORIES_EXECUTION_KEY );
@@ -330,7 +345,7 @@ export const getNewsletterCategories =
 export const getPostEmailSentState =
 	postId =>
 	async ( { dispatch, registry } ) => {
-		if ( ! postId ) {
+		if ( ! postId || ! isCurrentUserConnected() ) {
 			return;
 		}
 

@@ -8,7 +8,7 @@
 namespace Automattic\Jetpack\Forms\Dashboard;
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
-use Automattic\Jetpack\Assets;
+use Automattic\Jetpack\Admin_UI\Admin_Shell;
 use Automattic\Jetpack\Connection\Initial_State as Connection_Initial_State;
 use Automattic\Jetpack\Forms\ContactForm\Contact_Form;
 use Automattic\Jetpack\Forms\ContactForm\Contact_Form_Plugin;
@@ -43,7 +43,7 @@ class Dashboard {
 			return;
 		}
 
-		$wp_build_index = dirname( __DIR__, 2 ) . '/build/build.php';
+		$wp_build_index = self::wp_build_index_path();
 
 		if ( file_exists( $wp_build_index ) ) {
 			require_once $wp_build_index;
@@ -54,93 +54,94 @@ class Dashboard {
 			return;
 		}
 
-		// When no route path is specified, redirect to the default view
-		// so the client-side router doesn't need a catch-all root route.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( ! isset( $_GET['p'] ) ) {
-			$default_tab = Contact_Form_Plugin::has_editor_feature_flag( 'central-form-management' )
-				? 'forms'
-				: 'inbox';
-
-			wp_safe_redirect( self::get_forms_admin_url( $default_tab ) );
-
-			exit;
-		}
-
 		// Register polyfills for WP < 7.0 (must run before enqueue).
 		WP_Build_Polyfills::register(
 			'jetpack-forms',
 			array_merge(
 				WP_Build_Polyfills::SCRIPT_HANDLES,
 				WP_Build_Polyfills::MODULE_IDS
+			),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_forms',
+					'slug'   => 'jetpack-forms-responses',
+				),
 			)
 		);
+
+		add_filter( 'jetpack-forms-responses-wp-admin_boot_dependencies', array( __CLASS__, 'preload_landing_route' ) );
 	}
 
 	/**
-	 * Fix import map ordering for the wp-build boot script.
+	 * Makes the opening route's code a static boot dependency, so it is modulepreloaded with the page.
 	 *
-	 * In wp-admin, _wp_footer_scripts (classic scripts) and print_import_map
-	 * both hook into admin_print_footer_scripts at priority 10, but
-	 * _wp_footer_scripts is registered first. This causes the inline
-	 * import("@wordpress/boot") to execute before the import map exists.
+	 * Otherwise the browser asks for it only after the app boots. Other routes stay dynamic.
 	 *
-	 * This fix moves the import() call from the classic inline script to a
-	 * <script type="module"> printed at priority 20 (after the import map).
+	 * @since 8.4.1
 	 *
-	 * @todo Remove once @wordpress/build ships with the loader.js fix upstream
-	 *       (WordPress/gutenberg#76870) and Jetpack updates the dependency.
+	 * @param array $dependencies Boot script-module dependencies, each with an `id` and an `import` type.
+	 * @return array
 	 */
-	public static function fix_boot_import_map_ordering() {
-		$handle = self::FORMS_WPBUILD_ADMIN_SLUG . '-prerequisites';
+	public static function preload_landing_route( $dependencies ) {
+		if ( ! is_array( $dependencies ) ) {
+			return $dependencies;
+		}
 
-		add_action(
-			'admin_enqueue_scripts',
-			static function () use ( $handle ) {
-				if ( ! Dashboard::is_jetpack_forms_admin_page() ) {
-					return;
-				}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$path = isset( $_GET['p'] ) ? sanitize_text_field( wp_unslash( $_GET['p'] ) ) : '/';
 
-				$data = wp_scripts()->get_data( $handle, 'after' );
-				if ( empty( $data ) ) {
-					return;
-				}
+		if ( preg_match( '#^/(forms|responses|response)(/|$)#', $path, $matches ) ) {
+			$route = $matches[1];
+		} elseif ( '/' === $path || '' === $path ) {
+			$route = 'forms' === self::landing_tab() ? 'forms' : 'responses';
+		} else {
+			return $dependencies;
+		}
 
-				// Find and extract the import("@wordpress/boot") inline script.
-				$boot_script = null;
-				$remaining   = array();
-				foreach ( $data as $line ) {
-					if ( strpos( $line, '@wordpress/boot' ) !== false ) {
-						$boot_script = $line;
-					} else {
-						$remaining[] = $line;
-					}
-				}
+		// Matches the handle prefix the wp-build routes registration generates.
+		$module = 'jetpack-forms/routes/' . $route . '/content';
 
-				if ( $boot_script === null ) {
-					return;
-				}
+		foreach ( $dependencies as $key => $dependency ) {
+			if ( is_array( $dependency ) && ( $dependency['id'] ?? null ) === $module ) {
+				$dependencies[ $key ]['import'] = 'static';
+			}
+		}
 
-				// Remove from the classic script handle.
-				wp_scripts()->add_data( $handle, 'after', $remaining );
+		return $dependencies;
+	}
 
-				// Re-emit as a module script after the import map.
-				add_action(
-					'admin_print_footer_scripts',
-					static function () use ( $boot_script ) {
-						wp_print_inline_script_tag( $boot_script, array( 'type' => 'module' ) );
-					},
-					20
-				);
-			},
-			PHP_INT_MAX
-		);
+	/**
+	 * Overrides the generated entry point path. Test seam, null in production.
+	 *
+	 * Private with no setter: tests reach it by reflection, so nothing outside the
+	 * package can point the dashboard at another file.
+	 *
+	 * @var string|null
+	 */
+	private static $wp_build_index = null;
+
+	/**
+	 * Whether the admin shell's hover request is readying Forms behind another dashboard, where nothing may be saved.
+	 *
+	 * @var bool
+	 */
+	private static $is_admin_shell_guest = false;
+
+	/**
+	 * Absolute path to the entry point generated by the WP build script.
+	 *
+	 * @return string
+	 */
+	private static function wp_build_index_path() {
+		return self::$wp_build_index ?? dirname( __DIR__, 2 ) . '/build/build.php';
 	}
 
 	/**
 	 * Script handle for the JS file we enqueue in the Feedback admin page.
 	 *
 	 * @var string
+	 * @deprecated 8.2.0 The legacy dashboard bundle was removed.
 	 */
 	const SCRIPT_HANDLE = 'jp-forms-dashboard';
 
@@ -156,6 +157,11 @@ class Dashboard {
 	const FORMS_WPBUILD_ADMIN_SLUG = 'jetpack-forms-responses-wp-admin';
 
 	/**
+	 * Cookie holding the top tab the user last chose, written by src/dashboard/last-tab-cookie.ts.
+	 */
+	const LAST_TAB_COOKIE = 'jetpack_forms_last_tab';
+
+	/**
 	 * Priority for the dashboard menu.
 	 * Needs to be high enough for us to be able to unregister the default edit.php menu item.
 	 *
@@ -169,97 +175,145 @@ class Dashboard {
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'add_admin_submenu' ), self::MENU_PRIORITY );
 		add_action( 'admin_menu', array( __CLASS__, 'redirect_dashboard_url_cross_variant' ), 1 );
+		add_action( 'admin_notices', array( __CLASS__, 'announce_retired_filter' ) );
 
-		/**
-		 * Filter to enable or disable the wp-build-based Forms dashboard.
-		 *
-		 * Enabled by default since Central Forms Management is now available for all sites.
-		 * Can be disabled by returning false from this filter.
-		 *
-		 * @since 7.18.0
-		 *
-		 * @param bool $enabled Whether the wp-build dashboard is enabled. Default true.
-		 */
-		$is_wp_build_enabled = apply_filters( 'jetpack_forms_alpha', true );
-
-		if ( $is_wp_build_enabled ) {
-			self::load_wp_build();
-			self::fix_boot_import_map_ordering();
-		}
+		self::load_wp_build();
 
 		add_action( 'admin_enqueue_scripts', array( $this, 'load_admin_scripts' ) );
 
-		// Removed all admin notices on the Jetpack Forms admin page.
-		if ( self::get_admin_query_page() === self::ADMIN_SLUG ) {
-			remove_all_actions( 'admin_notices' );
+		if ( class_exists( Admin_Shell::class ) ) {
+			add_filter( 'jetpack_admin_shell_members', array( __CLASS__, 'add_admin_shell_member' ) );
 		}
 	}
 
 	/**
-	 * Redirect dashboard URLs when the wp-build flag has changed since the link was generated.
+	 * Register Forms with the admin shell, which switches between Jetpack dashboards without a page load.
 	 *
-	 * Email links may point to the legacy or wp-build dashboard. If the flag has toggled,
-	 * the requested page may not exist. This redirects to the correct variant.
+	 * @since 8.4.0
+	 *
+	 * @param array $members Shell members keyed by admin page slug.
+	 * @return array
+	 */
+	public static function add_admin_shell_member( $members ) {
+		if ( ! file_exists( self::wp_build_index_path() ) ) {
+			return $members;
+		}
+
+		$members[ self::FORMS_WPBUILD_ADMIN_SLUG ] = array(
+			'build_prefix' => 'jetpack_forms',
+			'build_page'   => 'jetpack-forms-responses',
+			'init_modules' => array( '@jetpack-forms/init' ),
+			/** "Jetpack Forms" is a product name, do not translate. */
+			'title'        => 'Jetpack Forms',
+			'header'       => array(
+				/** "Forms" is a product name, do not translate. */
+				'title'    => 'Forms',
+				'subtitle' => self::landing_subtitle(),
+			),
+			'capability'   => 'edit_pages',
+			// The connection initial state and REST preload are inline scripts on wp-api-fetch.
+			'handles'      => array( 'jetpack-forms-layout', 'jetpack-script-data', 'wp-api-fetch', 'wp-jp-i18n-loader', 'jp-tracks-functions' ),
+			'load'         => array( __CLASS__, 'load_as_admin_shell_guest' ),
+		);
+		return $members;
+	}
+
+	/**
+	 * The subtitle of the tab a bare dashboard URL opens, as the dashboard renders it.
+	 *
+	 * @return string
+	 */
+	private static function landing_subtitle() {
+		if ( 'forms' !== self::landing_tab() ) {
+			return __( 'View and manage all your form responses in one place.', 'jetpack-forms' );
+		}
+		// Read, not detected: the members filter must not query or write. Unset shows the long message.
+		if ( self::CLASSIC_FORMS_STATE_CLASSIC === get_option( self::CLASSIC_FORMS_OPTION ) ) {
+			return __( 'View and manage all your forms.', 'jetpack-forms' );
+		}
+		return __( 'View and manage all your forms in one place.', 'jetpack-forms' );
+	}
+
+	/**
+	 * Ready the Forms routes while another dashboard's page is open.
+	 *
+	 * @since 8.4.0
+	 *
+	 * @return void
+	 */
+	public static function load_as_admin_shell_guest() {
+		// The shell also runs this on other dashboards' pages, to ready Forms for a switch.
+		self::$is_admin_shell_guest = self::is_admin_shell_guest_request();
+
+		$wp_build_index = self::wp_build_index_path();
+		require_once $wp_build_index;
+
+		// The generated registration runs on wp_default_scripts, which has already fired.
+		if ( function_exists( 'jetpack_forms_register_script_modules' ) ) {
+			jetpack_forms_register_script_modules(); // @phan-suppress-current-line PhanUndeclaredFunction -- Defined in the generated build/modules.php.
+		}
+	}
+
+	/**
+	 * Whether this is the admin shell's hover request, which readies Forms behind another dashboard.
+	 *
+	 * @return bool
+	 */
+	private static function is_admin_shell_guest_request() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared only; the shell checks the nonce.
+		return wp_doing_ajax() && isset( $_GET['action'] ) && Admin_Shell::GUEST_ACTION === wp_unslash( $_GET['action'] );
+	}
+
+	/**
+	 * Tell anyone still filtering `jetpack_forms_alpha` that it no longer does anything.
+	 *
+	 * The filter gated the wp-build dashboard while it was in development. That dashboard
+	 * is now the only one, so a `false` return has nothing left to select and is ignored.
+	 *
+	 * Announced rather than applied: _deprecated_hook() reports the hook without honoring
+	 * it, where apply_filters_deprecated() would return a `false` this code can no longer
+	 * act on. Guarded by has_filter() so sites that never used it stay silent.
+	 *
+	 * Hooked to `admin_notices` rather than called from init(). This class loads at
+	 * `after_setup_theme` priority -2, so with WP_DEBUG display on the notice would print
+	 * — and send headers — before load_wp_build() and redirect_dashboard_url_cross_variant()
+	 * get to redirect, leaving both on "headers already sent" and a blank page.
+	 *
+	 * That hook also fires only while an admin screen renders, so the notice stays out of
+	 * admin-ajax and admin-post responses, which `is_admin()` would have let through. And
+	 * it runs late enough that has_filter() sees callbacks registered on `init`, not just
+	 * those added at file scope.
+	 *
+	 * @since 8.1.0
+	 */
+	public static function announce_retired_filter() {
+		if ( ! has_filter( 'jetpack_forms_alpha' ) ) {
+			return;
+		}
+
+		// Kept on one line: replace-next-version-tag.sh only recognizes the token in a
+		// single-line deprecation call, and errors the build out otherwise.
+		_deprecated_hook( 'jetpack_forms_alpha', 'jetpack-forms-8.1.0', '', 'The legacy Forms dashboard has been removed, so this filter no longer selects anything.' );
+	}
+
+	/**
+	 * Send legacy dashboard URLs to the wp-build dashboard.
+	 *
+	 * Load-bearing, not a courtesy for stale links: Creative Mail's JITMs and post-install
+	 * redirect, and My Jetpack's fallback URL, still emit the legacy slug today. Keep it.
 	 */
 	public static function redirect_dashboard_url_cross_variant() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
 
-		if ( $page !== self::ADMIN_SLUG && $page !== self::FORMS_WPBUILD_ADMIN_SLUG ) {
+		if ( $page !== self::ADMIN_SLUG ) {
 			return;
 		}
 
-		/** This filter is documented in class-dashboard.php::init */
-		$is_wp_build_enabled = apply_filters( 'jetpack_forms_alpha', true );
-
-		// Legacy URL requested but wp-build is now active → redirect to wp-build.
-		if ( $page === self::ADMIN_SLUG && $is_wp_build_enabled ) {
-			// The hash is never sent to the server. "inbox" used as default tab so we end up specifically in the responses
-			// route, where the client-side router will handle the redirect to the correct status in its beforeLoad hook.
-			$redirect = self::get_forms_admin_url( 'inbox' );
-			wp_safe_redirect( $redirect );
-			exit;
-		}
-
-		// WP-Build URL requested but legacy is now active → redirect to legacy.
-		if ( $page === self::FORMS_WPBUILD_ADMIN_SLUG && ! $is_wp_build_enabled ) {
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$p                = isset( $_GET['p'] ) ? rawurldecode( sanitize_text_field( wp_unslash( $_GET['p'] ) ) ) : '';
-			$tab              = 'inbox';
-			$post_id          = null;
-			$has_mark_as_spam = false;
-
-			// Check if mark_as_spam is a separate query parameter (old email format).
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( isset( $_GET['mark_as_spam'] ) ) {
-				$has_mark_as_spam = true;
-			}
-
-			if ( $p !== '' ) {
-				// Parse path like /responses/inbox?responseIds=["2879"] or /responses/inbox?responseIds=["2879"]&mark_as_spam or /forms.
-				if ( preg_match( '#^/responses/(inbox|spam|trash)(?:\?responseIds=\["(\d+)"\])?(.*)$#', $p, $m ) ) {
-					$tab     = $m[1];
-					$post_id = ! empty( $m[2] ) ? absint( $m[2] ) : null;
-
-					// Check if mark_as_spam parameter is present inside the path.
-					if ( ! empty( $m[3] ) && strpos( $m[3], 'mark_as_spam' ) !== false ) {
-						$has_mark_as_spam = true;
-					}
-				} elseif ( preg_match( '#^/forms#', $p ) ) {
-					$tab = 'forms';
-				}
-			}
-
-			$redirect = self::get_forms_admin_url( $tab, $post_id );
-
-			// Add mark_as_spam parameter if it was present in the original URL (either format).
-			if ( $has_mark_as_spam ) {
-				$redirect .= '&mark_as_spam';
-			}
-
-			wp_safe_redirect( $redirect );
-			exit;
-		}
+		// The hash is never sent to the server. "inbox" used as default tab so we end up specifically in the responses
+		// route, where the client-side router will handle the redirect to the correct status in its beforeLoad hook.
+		wp_safe_redirect( self::get_forms_admin_url( 'inbox' ) );
+		exit;
 	}
 
 	/**
@@ -280,23 +334,25 @@ class Dashboard {
 			return;
 		}
 
-		Assets::register_script(
-			self::SCRIPT_HANDLE,
-			'../../dist/dashboard/jetpack-forms-dashboard.js',
-			__FILE__,
-			array(
-				'in_footer'  => true,
-				'textdomain' => 'jetpack-forms',
-				'enqueue'    => true,
-			)
-		);
+		// Attach the shared inline data (connection initial state + REST preload) to
+		// wp-api-fetch, which is always on the page.
+		$inline_handle    = 'wp-api-fetch';
+		$preload_position = 'after';
+
+		// The i18n loader is registered on every admin page by jetpack-assets but
+		// only enqueued when depended on; the esbuild bundles don't pull it in.
+		// Enqueue it so the wp-build dashboard's init module can download its JS
+		// translation catalogs.
+		if ( wp_script_is( 'wp-jp-i18n-loader', 'registered' ) ) {
+			wp_enqueue_script( 'wp-jp-i18n-loader' );
+		}
 
 		if ( Contact_Form_Plugin::can_use_analytics() ) {
 			Tracking::register_tracks_functions_scripts( true );
 		}
 
 		// Adds Connection package initial state.
-		Connection_Initial_State::render_script( self::SCRIPT_HANDLE );
+		Connection_Initial_State::render_script( $inline_handle );
 
 		// Preload Forms endpoints needed in dashboard context.
 		// Pre-fetch the first inbox page so the UI renders instantly on first load.
@@ -364,58 +420,101 @@ class Dashboard {
 		}
 
 		wp_add_inline_script(
-			self::SCRIPT_HANDLE,
+			$inline_handle,
 			sprintf(
 				'wp.apiFetch.use( wp.apiFetch.createPreloadingMiddleware( %s ) );',
 				wp_json_encode( $preload_data, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP )
 			),
-			'before'
+			$preload_position
 		);
+	}
+
+	/**
+	 * Whether the current request targets the Forms dashboard page.
+	 *
+	 * @return bool
+	 */
+	public static function is_wp_build_dashboard_page() {
+		return self::get_admin_query_page() === self::FORMS_WPBUILD_ADMIN_SLUG;
 	}
 
 	/**
 	 * Register the dashboard admin submenu Forms under Jetpack menu.
 	 */
 	public function add_admin_submenu() {
-
-		/** This filter is documented in class-dashboard.php::init */
-		if ( apply_filters( 'jetpack_forms_alpha', true ) ) {
-
-			// `jetpack_forms_jetpack_forms_responses_wp_admin_render_page` is the callback generated by WP build script.
-			$callback = function_exists( 'jetpack_forms_jetpack_forms_responses_wp_admin_render_page' )
-				? 'jetpack_forms_jetpack_forms_responses_wp_admin_render_page'
-				: array( $this, 'render_dashboard' );
-
-			Admin_Menu::add_menu(
-				/** "Jetpack Forms" and "Forms" are product names, do not translate. */
-				'Jetpack Forms',
-				'Forms',
-				'edit_pages',
-				self::FORMS_WPBUILD_ADMIN_SLUG,
-				$callback,
-				10
+		// Report a missing build here rather than only on the page itself, so a partial
+		// deploy shows up on the first admin request instead of waiting for someone to
+		// open Forms. Keyed on the file and not on the generated callback: load_wp_build()
+		// only requires build.php on the Forms page, so the callback is legitimately
+		// absent on every other admin screen, which runs this method too.
+		if ( ! file_exists( self::wp_build_index_path() ) ) {
+			_doing_it_wrong(
+				__METHOD__,
+				'The Jetpack Forms build output is missing: build/build.php is absent, so the dashboard has nothing to render. The package build did not run for this deploy.',
+				''
 			);
-
-			return;
 		}
 
+		// `jetpack_forms_jetpack_forms_responses_wp_admin_render_page` is the callback generated
+		// by the WP build script, named after the page slug. It only exists once `build/build.php`
+		// is loaded. Without it the page has nothing to render, so show an explanation.
+		$callback = function_exists( 'jetpack_forms_jetpack_forms_responses_wp_admin_render_page' )
+			? 'jetpack_forms_jetpack_forms_responses_wp_admin_render_page'
+			: array( $this, 'render_wp_build_unavailable' );
+
 		Admin_Menu::add_menu(
-			/** "Jetpack Forms" and "Forms" are Product names, do not translate. */
+			/** "Jetpack Forms" and "Forms" are product names, do not translate. */
 			'Jetpack Forms',
 			'Forms',
 			'edit_pages',
-			self::ADMIN_SLUG,
-			array( $this, 'render_dashboard' ),
-			10
+			self::FORMS_WPBUILD_ADMIN_SLUG,
+			$callback,
+			null,
+			// The key is not the slug: the page's URL still reads
+			// jetpack-forms-responses-wp-admin, which FORMS-795 tracks separately.
+			array(
+				'product' => 'jetpack-forms',
+				'key'     => 'jetpack-forms',
+			)
 		);
 	}
 
 	/**
-	 * Render the dashboard.
+	 * Render the legacy dashboard mount point.
+	 *
+	 * Nothing registers this any more — the legacy dashboard was retired and its bundle
+	 * is no longer enqueued, so the container it prints stays empty. Kept, and left
+	 * printing the same markup, so any caller outside this package behaves as before.
+	 *
+	 * @deprecated 8.1.0 The legacy dashboard was retired.
 	 */
 	public function render_dashboard() {
+		_deprecated_function( __METHOD__, 'jetpack-forms-8.1.0' );
 		?>
 		<div id="jp-forms-dashboard"></div>
+		<?php
+	}
+
+	/**
+	 * Render an error notice when the wp-build dashboard cannot render.
+	 *
+	 * The wp-build dashboard renders through a callback generated into `build/build.php`.
+	 * That file is missing when the package ships without a complete build, and it is
+	 * never loaded when a host application filters `jetpack_forms_load_wp_build` to false.
+	 * So report the problem instead of rendering a blank page.
+	 *
+	 * @since 7.25.0
+	 */
+	public function render_wp_build_unavailable() {
+		?>
+		<div class="wrap">
+			<?php /* "Jetpack Forms" is a product name, do not translate. */ ?>
+			<h1>Jetpack Forms</h1>
+			<div class="notice notice-error">
+				<p><?php esc_html_e( 'The Forms dashboard is missing the files it needs to load.', 'jetpack-forms' ); ?></p>
+				<p><?php esc_html_e( 'Reinstalling or updating the plugin usually fixes this. If this site is configured not to load the Forms dashboard, contact your site administrator or host.', 'jetpack-forms' ); ?></p>
+			</div>
+		</div>
 		<?php
 	}
 
@@ -483,7 +582,10 @@ class Dashboard {
 		}
 
 		$state = $this->detect_classic_forms();
-		update_option( self::CLASSIC_FORMS_OPTION, $state, false );
+		// A menu hover readies the page through the admin shell; the page's own load saves the state.
+		if ( ! self::$is_admin_shell_guest ) {
+			update_option( self::CLASSIC_FORMS_OPTION, $state, false );
+		}
 
 		return $state;
 	}
@@ -564,24 +666,9 @@ class Dashboard {
 	 * @return string
 	 */
 	public static function get_forms_admin_url( $tab = null, $post_id = null ) {
-		/** This filter is documented in class-dashboard.php::init */
-		$is_wp_build_enabled = apply_filters( 'jetpack_forms_alpha', true );
-		$url                 = admin_url( 'admin.php' );
-
-		$url .= $is_wp_build_enabled
-			? '?page=' . self::FORMS_WPBUILD_ADMIN_SLUG
-			: '?page=' . self::ADMIN_SLUG;
-
-		if ( $is_wp_build_enabled ) {
-			$path = self::get_forms_admin_path_wp_build( $tab, $post_id );
-			$url .= '&p=' . rawurlencode( $path );
-		} else {
-			$suffix = self::get_forms_admin_suffix_legacy( $tab, $post_id );
-
-			if ( $suffix !== '' ) {
-				$url .= $suffix;
-			}
-		}
+		$url  = admin_url( 'admin.php' );
+		$url .= '?page=' . self::FORMS_WPBUILD_ADMIN_SLUG;
+		$url .= '&p=' . rawurlencode( self::get_forms_admin_path_wp_build( $tab, $post_id ) );
 
 		/**
 		 * Filters the Forms admin page URL.
@@ -599,6 +686,54 @@ class Dashboard {
 	}
 
 	/**
+	 * Returns the URL of the standalone single response page for a given response.
+	 *
+	 * The standalone page is a wp-build route (`/response/<id>`). A missing or empty
+	 * post ID falls back to the responses list.
+	 *
+	 * @since 7.25.0
+	 *
+	 * @param int|null $post_id Post ID of the response to open.
+	 *
+	 * @return string
+	 */
+	public static function get_single_response_admin_url( $post_id = null ) {
+		$post_id = ! empty( $post_id ) ? absint( $post_id ) : null;
+
+		return self::get_forms_admin_url( $post_id ? 'response' : 'inbox', $post_id );
+	}
+
+	/**
+	 * The tab the standalone Forms page opens on when the URL names no route.
+	 *
+	 * @deprecated 8.3.5 The dashboard's root route picks the tab client-side now.
+	 *
+	 * @return string Tab slug understood by get_forms_admin_url().
+	 */
+	public static function get_default_tab() {
+		_deprecated_function( __METHOD__, 'package-8.3.5' );
+
+		return self::landing_tab();
+	}
+
+	/**
+	 * The tab a bare dashboard URL opens: the remembered one, as the dashboard's root route picks it.
+	 *
+	 * @return string `forms`, `responses` or `inbox`.
+	 */
+	private static function landing_tab() {
+		if ( ! Contact_Form_Plugin::has_editor_feature_flag( 'central-form-management' ) ) {
+			// The Forms tab is not rendered at all here, so honouring a stored 'forms'
+			// would strand the user on a tab they cannot leave.
+			return 'inbox';
+		}
+
+		$remembered = sanitize_key( wp_unslash( $_COOKIE[ self::LAST_TAB_COOKIE ] ?? '' ) );
+
+		return in_array( $remembered, array( 'forms', 'responses' ), true ) ? $remembered : 'forms';
+	}
+
+	/**
 	 * WP-Build path for the forms admin URL.
 	 *
 	 * @param string|null $tab    Tab to open.
@@ -609,11 +744,18 @@ class Dashboard {
 		$post_id      = ! empty( $post_id ) ? absint( $post_id ) : null;
 		$response_ids = ! empty( $post_id ) ? '?responseIds=["' . $post_id . '"]' : '';
 
+		// The standalone single response page, which addresses the response by path
+		// rather than selecting it in a list.
+		if ( $tab === 'response' && ! empty( $post_id ) ) {
+			return '/response/' . $post_id;
+		}
+
 		$path_map = array(
 			'inbox'           => '/responses/inbox',
 			'spam'            => '/responses/spam',
 			'trash'           => '/responses/trash',
 			'forms'           => '/forms',
+			'responses'       => '/responses/inbox',
 			'responses/inbox' => '/responses/inbox',
 		);
 
@@ -626,33 +768,6 @@ class Dashboard {
 		}
 
 		return '/responses/inbox';
-	}
-
-	/**
-	 * Legacy (hash-based) URL suffix for the forms admin page.
-	 *
-	 * @param string|null $tab    Tab to open.
-	 * @param int|null    $post_id Post ID of response.
-	 * @return string URL suffix (e.g. '#/responses?status=inbox&r=123', or '#/forms').
-	 */
-	private static function get_forms_admin_suffix_legacy( $tab, $post_id ) {
-		$post_id    = ! empty( $post_id ) ? absint( $post_id ) : null;
-		$valid_tabs = array( 'spam', 'inbox', 'trash' );
-		$r_param    = ! empty( $post_id ) ? '&r=' . $post_id : '';
-
-		if ( in_array( $tab, $valid_tabs, true ) ) {
-			return '#/responses?status=' . $tab . $r_param;
-		}
-
-		if ( $tab === 'forms' ) {
-			return '#/forms';
-		}
-
-		if ( ! empty( $post_id ) ) {
-			return '#/responses?status=inbox' . $r_param;
-		}
-
-		return '';
 	}
 
 	/**
@@ -671,12 +786,7 @@ class Dashboard {
 			return false;
 		}
 
-		$forms_admin_screens = array(
-			'jetpack_page_' . self::ADMIN_SLUG,
-			'jetpack_page_' . self::FORMS_WPBUILD_ADMIN_SLUG,
-		);
-
-		return in_array( $screen->id, $forms_admin_screens, true );
+		return $screen->id === 'jetpack_page_' . self::FORMS_WPBUILD_ADMIN_SLUG;
 	}
 
 	/**

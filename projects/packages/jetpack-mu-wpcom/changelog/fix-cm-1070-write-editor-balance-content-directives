@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Write: Prevent malformed post markup from triggering editor actions.

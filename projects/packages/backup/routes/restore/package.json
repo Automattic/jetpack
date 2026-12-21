@@ -1,0 +1,7 @@
+{
+	"private": true,
+	"route": {
+		"path": "/restore/$rewindId",
+		"page": "jetpack-backup-dashboard"
+	}
+}

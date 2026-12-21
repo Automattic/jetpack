@@ -1,3 +1,6 @@
+@use "sass:math";
+@use "newspack-colors" as np-colors;
+@use "newspack-motion" as motion;
 @use "../../shared/sass/variables";
 @use "../../shared/sass/mixins";
 @use "../../shared/sass/preview";
@@ -42,6 +45,29 @@
 
 		&:last-of-type {
 			margin-bottom: 0;
+		}
+
+		&.is-entering {
+			transition:
+				opacity motion.$duration-reveal motion.$ease-out calc(var(--wpnbha-enter-index, 0) * #{math.div(motion.$duration-reveal, 5)}),
+				transform motion.$duration-reveal motion.$ease-out calc(var(--wpnbha-enter-index, 0) * #{math.div(motion.$duration-reveal, 5)});
+
+			@starting-style {
+				opacity: 0;
+				transform: translateY(motion.$enter-offset);
+			}
+
+			&:focus-within {
+				transition: none;
+			}
+
+			@include motion.reduced-motion {
+				transition: opacity motion.$duration-reveal motion.$ease-out;
+
+				@starting-style {
+					transform: none;
+				}
+			}
 		}
 	}
 
@@ -250,6 +276,12 @@
 				display: block;
 			}
 		}
+
+		// Shown in place of the publish date; outranks the `.updated` rule above
+		// and themes that hide `.updated`.
+		.updated-date .updated {
+			display: inline;
+		}
 	}
 
 	.avatar {
@@ -270,11 +302,9 @@
 		.cat-links,
 		.cat-links a,
 		.cat-links a:visited,
+		.newspack-tag-labels,
 		figcaption {
 			color: inherit;
-		}
-		.entry-meta span:not(.avatar) {
-			opacity: 0.8;
 		}
 	}
 
@@ -299,7 +329,7 @@
 				}
 
 				&::after {
-					background: rgba(0, 0, 0, 0.5);
+					background: np-colors.$overlay-500;
 					content: "";
 					inset: 0;
 					position: absolute;
@@ -323,7 +353,7 @@
 			.entry-meta,
 			.entry-meta .byline a,
 			.cat-links a {
-				color: #fff;
+				color: np-colors.$neutral-000;
 			}
 		}
 
@@ -331,7 +361,7 @@
 			bottom: 1em;
 			/* autoprefixer: ignore next */
 			-webkit-box-orient: vertical;
-			color: rgba(white, 0.9);
+			color: rgba(np-colors.$neutral-000, 0.9);
 			display: -webkit-box;
 			font-style: italic;
 			left: 0;
@@ -348,7 +378,7 @@
 
 			a,
 			a:visited {
-				color: #fff;
+				color: np-colors.$neutral-000;
 			}
 
 			@include mixins.media( desktop ) {
@@ -428,7 +458,8 @@
 	&.has-text-align-center {
 		.cat-links,
 		.entry-meta,
-		.entry-sponsors {
+		.entry-sponsors,
+		.newspack-tag-labels {
 			justify-content: center;
 		}
 
@@ -443,7 +474,8 @@
 		.cat-links,
 		.entry-meta,
 		.entry-sponsors,
-		.sponsor-logos {
+		.sponsor-logos,
+		.newspack-tag-labels {
 			justify-content: flex-end;
 			text-align: right;
 		}
@@ -462,7 +494,12 @@
 	}
 
 	/* Article meta */
-	.cat-links {
+	// `.newspack-tag-labels` shares this rule rather than repeating it, so an
+	// edit to one cannot silently diverge from the other. The wrapper never carries
+	// `cat-links`, which is what keeps a publisher's per-section `.cat-links a`
+	// rule from reaching a tag label; sharing layout here does not give that back.
+	.cat-links,
+	.newspack-tag-labels {
 		display: flex;
 		flex-wrap: wrap;
 		font-size: variables.$font__size-xxs;
@@ -506,6 +543,30 @@
 		flex-wrap: wrap;
 		gap: 0.5em;
 		line-height: 1;
+	}
+}
+
+[dir="rtl"] {
+	.wpnbha {
+		&.has-text-align-right {
+			.cat-links,
+			.entry-meta,
+			.entry-sponsors,
+			.sponsor-logos,
+			.newspack-tag-labels {
+				justify-content: flex-start;
+			}
+		}
+
+		&.has-text-align-left {
+			.cat-links,
+			.entry-meta,
+			.entry-sponsors,
+			.sponsor-logos,
+			.newspack-tag-labels {
+				justify-content: flex-end;
+			}
+		}
 	}
 }
 
@@ -690,7 +751,7 @@
 
 .wpnbha.is-style-borders {
 	article {
-		border: solid rgba(0, 0, 0, 0.2);
+		border: solid rgba(np-colors.$neutral-1000, 0.2);
 		border-width: 0 0 1px;
 		box-sizing: content-box;
 		padding-bottom: 1em;

@@ -1,6 +1,9 @@
+import logger from '@automattic/_jetpack-e2e-commons/logger';
+import {
+	executeJetpackCommand,
+	executeWpCommand,
+} from '@automattic/_jetpack-e2e-commons/utils/cli';
 import { expect, type Page } from '@playwright/test';
-import logger from '_jetpack-e2e-commons/logger';
-import { executeJetpackCommand, executeWpCommand } from '_jetpack-e2e-commons/utils/cli';
 import { JetpackBoostPage } from '../pages/index';
 
 /**
@@ -69,7 +72,7 @@ export async function connectIfNeeded( page: Page ): Promise< void > {
 		logger.debug( 'Connecting Jetpack Boost...' );
 		const jetpackBoostPage = new JetpackBoostPage( page );
 		await jetpackBoostPage.visit();
-		await jetpackBoostPage.connect();
+		await jetpackBoostPage.chooseFreePlan();
 	} else {
 		logger.debug( 'Jetpack Boost is already connected.' );
 	}
@@ -183,10 +186,36 @@ export async function createTestPosts( testPostTitles: string[] ): Promise< void
 }
 
 /**
+ * Configure the targeted dashboard message fixture.
+ * @param enabled - Whether to inject the message.
+ */
+export async function setDashboardJitm( enabled: boolean ) {
+	await executeWpCommand( 'plugin activate e2e-dashboard-jitm' );
+	await executeWpCommand( [
+		'option',
+		'update',
+		'e2e_boost_dashboard_jitm',
+		JSON.stringify( enabled ),
+		'--format=json',
+	] );
+}
+
+/**
+ * Deactivate the message fixture and remove its option.
+ */
+export async function resetDashboardJitm() {
+	await executeWpCommand( [
+		'eval',
+		"if ( is_plugin_active( 'e2e-dashboard-jitm.php' ) ) { deactivate_plugins( 'e2e-dashboard-jitm.php' ); } delete_option( 'e2e_boost_dashboard_jitm' );",
+	] );
+}
+
+/**
  * Reset the environment.
  */
 export async function resetEnvironment() {
 	logger.debug( 'Resetting Jetpack Boost' );
+	await resetDashboardJitm();
 	await executeWpCommand( 'plugin activate jetpack-boost' );
 	await disconnect();
 	await unMockConnection();

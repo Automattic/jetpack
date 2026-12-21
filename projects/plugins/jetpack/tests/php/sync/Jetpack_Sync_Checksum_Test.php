@@ -6,6 +6,8 @@
  */
 
 use Automattic\Jetpack\Sync\Replicastore\Table_Checksum;
+use Automattic\Jetpack\Sync\Replicastore\Table_Checksum_Usermeta;
+use Automattic\Jetpack\Sync\Replicastore\Table_Checksum_Users;
 use Automattic\Jetpack\Sync\Settings;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -567,6 +569,10 @@ class Jetpack_Sync_Checksum_Test extends WP_UnitTestCase {
 			$max_range_expected = $post_id; // update last post_id.
 		}
 
+		// Make Phan happy.
+		$this->assertNotNull( $min_range_expected );
+		$this->assertNotNull( $max_range_expected );
+
 		// Update offsets.
 		$range_from = null;
 		$range_to   = null;
@@ -610,6 +616,10 @@ class Jetpack_Sync_Checksum_Test extends WP_UnitTestCase {
 			}
 			$max_range_expected = $post_id; // update last post_id.
 		}
+
+		// Make Phan happy.
+		$this->assertNotNull( $min_range_expected );
+		$this->assertNotNull( $max_range_expected );
 
 		// Calculate Checksum.
 		$tc              = new Table_Checksum( 'posts' );
@@ -781,7 +791,6 @@ class Jetpack_Sync_Checksum_Test extends WP_UnitTestCase {
 		}
 
 		// Delete all posts via SQL to leave orphaned postmeta rows.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$wpdb->query( "DELETE FROM {$wpdb->posts}" );
 
 		Table_Checksum::reset_range_edges_cache();
@@ -833,7 +842,6 @@ class Jetpack_Sync_Checksum_Test extends WP_UnitTestCase {
 
 		// item_count must reflect the actual distinct post_ids in this sub-range,
 		// not the total posts count. The sub-range has at most 5 distinct post_ids.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$actual_distinct = (int) $wpdb->get_var(
 			$wpdb->prepare(
 				"SELECT COUNT(DISTINCT post_id) FROM {$wpdb->postmeta} WHERE post_id >= %d AND post_id <= %d",
@@ -878,7 +886,6 @@ class Jetpack_Sync_Checksum_Test extends WP_UnitTestCase {
 		$meta_tc    = new Table_Checksum( 'postmeta' );
 		$meta_range = $meta_tc->get_range_edges();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$full_posts_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts}" );
 
 		// item_count should equal the full posts count, not the sub-range count.
@@ -915,6 +922,32 @@ class Jetpack_Sync_Checksum_Test extends WP_UnitTestCase {
 
 		// And item_count should match the posts count from the cached result.
 		$this->assertEquals( (int) $posts_range['item_count'], (int) $meta_range['item_count'] );
+	}
+
+	public function test_user_checksums_cover_users_without_user_level() {
+		global $wpdb;
+		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		delete_user_meta( $user_id, $wpdb->prefix . 'user_level' );
+
+		$users    = ( new Table_Checksum_Users( 'users' ) )->calculate_checksum( null, null, null, true );
+		$usermeta = ( new Table_Checksum_Usermeta( 'usermeta' ) )->calculate_checksum( null, null, null, true );
+
+		$this->assertArrayHasKey( $user_id, $users );
+		$this->assertArrayHasKey( $user_id, $usermeta );
+	}
+
+	public function test_usermeta_checksum_covers_users_hidden_from_user_queries() {
+		global $wpdb;
+		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$hide    = static function ( $query ) use ( $wpdb, $user_id ) {
+			$query->query_where .= $wpdb->prepare( " AND {$wpdb->users}.ID != %d", $user_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		};
+		add_action( 'pre_user_query', $hide );
+
+		$usermeta = ( new Table_Checksum_Usermeta( 'usermeta' ) )->calculate_checksum( null, null, null, true );
+		remove_action( 'pre_user_query', $hide );
+
+		$this->assertArrayHasKey( $user_id, $usermeta );
 	}
 
 	/**

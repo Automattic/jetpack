@@ -1,3 +1,4 @@
-// Display-only block. View module pulls in the shared store so
-// state.showNoResults is defined on pages that only use this block.
-import '../../store';
+// Intentionally empty: this block is fully declarative.
+// Importing the store registers the shared actions/state on pages with this block.
+import 'jetpack-search/store';
+import './style.scss';

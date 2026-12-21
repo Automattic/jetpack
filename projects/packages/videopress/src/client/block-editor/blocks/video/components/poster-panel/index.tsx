@@ -39,7 +39,7 @@ import './style.scss';
  */
 import type { AdminAjaxQueryAttachmentsResponseItemProps } from '../../../../../types';
 import type { PosterDataProps, PosterPanelProps, VideoControlProps, VideoGUID } from '../../types';
-import type { MutableRefObject, ReactElement } from 'react';
+import type { ReactElement, RefObject } from 'react';
 
 const MIN_LOOP_DURATION = 3 * 1000;
 const MAX_LOOP_DURATION = 10 * 1000;
@@ -144,7 +144,6 @@ export function PosterDropdown( {
 	return (
 		<Dropdown
 			contentClassName="poster-panel__dropdown"
-			placement="top left"
 			renderToggle={ ( { isOpen, onToggle } ) => (
 				<Button
 					ref={ buttonRef }
@@ -185,11 +184,11 @@ export function PosterDropdown( {
 														/* translators: %s: an image URL. */
 														__( 'The current poster image url is %s', 'jetpack-videopress-pkg' ),
 														poster
-												  )
+													)
 												: __(
 														'There is no poster image currently selected',
 														'jetpack-videopress-pkg'
-												  ) }
+													) }
 										</p>
 									</MenuItem>
 								) }
@@ -206,12 +205,10 @@ export function PosterDropdown( {
  * Return the (content) Window object of the iframe,
  * given the iframe's ref.
  *
- * @param {MutableRefObject< HTMLDivElement >} iFrameRef - iframe ref
+ * @param {RefObject< HTMLDivElement >} iFrameRef - iframe ref
  * @return {Window | null} Window object of the iframe
  */
-export const getIframeWindowFromRef = (
-	iFrameRef: MutableRefObject< HTMLDivElement >
-): Window | null => {
+export const getIframeWindowFromRef = ( iFrameRef: RefObject< HTMLDivElement > ): Window | null => {
 	const iFrame: HTMLIFrameElement = iFrameRef?.current?.querySelector(
 		'iframe.components-sandbox'
 	);
@@ -364,8 +361,8 @@ export function VideoHoverPreviewControl( {
 		sprintf(
 			/* translators: %1$s, %2$s: the minimum and maximum lapse duration for the previewOnHover, in seconds */
 			__( 'Minimum: <em>%1$ss</em>. Maximum: <em>%2$ss</em>.', 'jetpack-videopress-pkg' ),
-			Math.min( MIN_LOOP_DURATION / 1000, maxLoopDurationSeconds ),
-			maxLoopDurationSeconds
+			String( Math.min( MIN_LOOP_DURATION / 1000, maxLoopDurationSeconds ) ),
+			String( maxLoopDurationSeconds )
 		),
 		{
 			em: <em />,
@@ -442,6 +439,8 @@ export default function PosterPanel( {
 	attributes,
 	setAttributes,
 	isGeneratingPoster,
+	posterError,
+	onRetryPoster,
 	videoBelongToSite,
 }: PosterPanelProps ): ReactElement {
 	const { poster, posterData } = attributes;
@@ -550,6 +549,16 @@ export default function PosterPanel( {
 
 	return (
 		<PanelBody title={ panelTitle } className="poster-panel" initialOpen={ false }>
+			{ pickPosterFromFrame && posterError && (
+				<Notice
+					status="error"
+					className="poster-panel__notice"
+					isDismissible={ false }
+					actions={ [ { label: __( 'Retry', 'jetpack-videopress-pkg' ), onClick: onRetryPoster } ] }
+				>
+					{ posterError }
+				</Notice>
+			) }
 			<ToggleControl
 				label={ __( 'Pick from video frame', 'jetpack-videopress-pkg' ) }
 				checked={ pickPosterFromFrame && videoBelongToSite }
@@ -582,7 +591,13 @@ export default function PosterPanel( {
 				<VideoPosterCard poster={ poster } className="poster-panel-card" />
 
 				{ poster && (
-					<MenuItem onClick={ onRemovePoster } icon={ linkOff } isDestructive variant="tertiary">
+					<MenuItem
+						onClick={ onRemovePoster }
+						icon={ linkOff }
+						isDestructive
+						// @ts-expect-error MenuItem forwards variant to the underlying Button at runtime.
+						variant="tertiary"
+					>
 						{ __( 'Remove and use default', 'jetpack-videopress-pkg' ) }
 					</MenuItem>
 				) }

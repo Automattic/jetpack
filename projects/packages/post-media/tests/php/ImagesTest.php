@@ -321,6 +321,81 @@ class ImagesTest extends BaseTestCase {
 	}
 
 	/**
+	 * Test if WooCommerce product gallery images are extracted from product meta.
+	 *
+	 * @since 0.1.4
+	 */
+	public function test_from_gallery_includes_woocommerce_product_gallery_images() {
+		$img_dimensions = array(
+			'width'  => 300,
+			'height' => 250,
+		);
+		$alt_text       = 'An image in a WooCommerce product gallery';
+
+		$post_id  = $this->create_post(
+			array(
+				'post_type' => 'product',
+			)
+		);
+		$img_urls = array();
+
+		foreach ( array( 'product-gallery-image.jpg', 'product-gallery-image-2.jpg' ) as $img_name ) {
+			$attachment_id = $this->create_attachment(
+				$img_name,
+				$post_id,
+				array(
+					'post_mime_type' => 'image/jpeg',
+				)
+			);
+			wp_update_attachment_metadata( $attachment_id, $img_dimensions );
+			update_post_meta( $attachment_id, '_wp_attachment_image_alt', $alt_text );
+
+			$img_urls[ $attachment_id ] = wp_get_attachment_url( $attachment_id );
+		}
+
+		update_post_meta( $post_id, '_product_image_gallery', implode( ',', array_keys( $img_urls ) ) );
+
+		$images = Images::from_gallery( $post_id );
+
+		$this->assertCount( 2, $images );
+		$img_urls = array_values( $img_urls );
+		$this->assertEquals( $img_urls[0], $images[0]['src'] );
+		$this->assertEquals( 300, $images[0]['src_width'] );
+		$this->assertEquals( 250, $images[0]['src_height'] );
+		$this->assertEquals( $alt_text, $images[0]['alt_text'] );
+		$this->assertEquals( $img_urls[1], $images[1]['src'] );
+		$this->assertEquals( 300, $images[1]['src_width'] );
+		$this->assertEquals( 250, $images[1]['src_height'] );
+	}
+
+	/**
+	 * Test if WooCommerce product gallery meta is ignored for non-product posts.
+	 *
+	 * @since 0.1.4
+	 */
+	public function test_from_gallery_ignores_woocommerce_product_gallery_meta_for_non_products() {
+		$post_id       = $this->create_post();
+		$attachment_id = $this->create_attachment(
+			'post-gallery-image.jpg',
+			$post_id,
+			array(
+				'post_mime_type' => 'image/jpeg',
+			)
+		);
+
+		wp_update_attachment_metadata(
+			$attachment_id,
+			array(
+				'width'  => 300,
+				'height' => 250,
+			)
+		);
+		update_post_meta( $post_id, '_product_image_gallery', (string) $attachment_id );
+
+		$this->assertEmpty( Images::from_gallery( $post_id ) );
+	}
+
+	/**
 	 * @author scotchfield
 	 * @author Alda Vigdís <alda.vigdis@automattic.com>
 	 * @since jetpack-3.2
@@ -422,6 +497,64 @@ class ImagesTest extends BaseTestCase {
 			'post_id'  => $second_post_id,
 			'img_url'  => $img_url,
 			'alt_text' => $alt_text,
+		);
+	}
+
+	/**
+	 * A gated post offers only its featured image, never an image from its body.
+	 *
+	 * @dataProvider provide_body_image_gates
+	 *
+	 * @param callable $gate     Gates the post.
+	 * @param bool     $expected Whether the body image is offered.
+	 */
+	#[DataProvider( 'provide_body_image_gates' )]
+	public function test_get_images_withholds_body_images_of_gated_posts( $gate, $expected ) {
+		$post_info = $this->get_post_with_image_block();
+		$gate( $post_info['post_id'] );
+
+		$featured_id = $this->create_attachment( 'featured.jpg', 0 );
+		wp_update_attachment_metadata(
+			$featured_id,
+			array(
+				'width'  => 300,
+				'height' => 250,
+			)
+		);
+		$srcs = wp_list_pluck( Images::get_images( $post_info['post_id'] ), 'src' );
+		$this->assertSame( $expected, in_array( $post_info['img_url'], $srcs, true ) );
+
+		set_post_thumbnail( $post_info['post_id'], $featured_id );
+		$srcs = wp_list_pluck( Images::get_images( $post_info['post_id'] ), 'src' );
+		$this->assertContains( wp_get_attachment_url( $featured_id ), $srcs );
+	}
+
+	/**
+	 * Data provider for test_get_images_withholds_body_images_of_gated_posts().
+	 *
+	 * @return array
+	 */
+	public static function provide_body_image_gates() {
+		return array(
+			'ungated'            => array( '__return_null', true ),
+			'subscribers access' => array(
+				static function ( $post_id ) {
+					update_post_meta( $post_id, '_jetpack_newsletter_access', 'subscribers' );
+				},
+				false,
+			),
+			'paywall block'      => array(
+				static function ( $post_id ) {
+					$post = get_post( $post_id );
+					wp_update_post(
+						array(
+							'ID'           => $post_id,
+							'post_content' => '<!-- wp:paragraph --><p>Teaser</p><!-- /wp:paragraph --><!-- wp:jetpack/paywall /-->' . $post->post_content,
+						)
+					);
+				},
+				false,
+			),
 		);
 	}
 

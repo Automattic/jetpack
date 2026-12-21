@@ -3,57 +3,28 @@ import { ConnectScreen } from '@automattic/jetpack-connection';
 import { VisuallyHidden } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { Icon, external } from '@wordpress/icons';
-import connectImage from './connect.webp';
+import { assetUrl } from '../../assets/url';
 import styles from './styles.module.scss';
-import type { FC, ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 
-// This is copied from the connection package.
-// The connection package main file is not TypeScript currently and therefore cannot export types.
-// Doing this here to avoid editing the connection package too much as it is widely used.
-interface ConnectScreenProps {
-	// API root
-	apiRoot: string;
-	// API nonce
-	apiNonce: string;
-	// Registration nonce
-	registrationNonce: string;
-	// The redirect admin UR
-	redirectUri: string;
-	// Additional page elements to show before the call to action
-	children?: ReactNode;
-	// The Title
-	title?: string;
-	// The Connect Button label
-	buttonLabel?: string;
-	// The text read by screen readers when connecting
-	loadingLabel?: string;
-	// Where the connection request is coming from
-	from?: string;
-	// Whether to initiate the connection process automatically upon rendering the component
-	autoTrigger?: boolean;
-	// Images to display on the right side
-	images?: string[];
-	// The assets base URL
-	assetBaseUrl?: string;
-	// Whether to not require a user connection and just redirect after site connection
-	skipUserConnection?: boolean;
-	// Whether to skip the pricing page after the connection screen
-	skipPricingPage?: boolean;
-	// Additional page elements to show after the call to action
-	footer?: ReactNode;
-	// The logo to display at the top of the component
-	logo?: ReactNode;
-}
+const connectImage = assetUrl( 'components/connection-screen/connect.webp' );
 
-const ConnectionScreenBody: FC< ConnectScreenProps > = props => {
+type ConnectScreenProps = ComponentProps< typeof ConnectScreen >;
+
+/**
+ * The My Jetpack connection screen: `ConnectScreen` with My Jetpack's copy and image.
+ *
+ * @param props - `ConnectScreen` props, passed through.
+ * @return The connection screen.
+ */
+function ConnectionScreenBody( props: ConnectScreenProps ) {
 	const { title } = props;
 
 	return (
 		<ConnectScreen
 			buttonLabel={ __( 'Connect your user account', 'jetpack-my-jetpack' ) }
 			loadingLabel={ __( 'Connecting your account…', 'jetpack-my-jetpack' ) }
-			images={ [ connectImage ] }
-			from="my-jetpack"
+			images={ connectImage ? [ connectImage ] : [] }
 			{ ...props }
 			title={
 				title ||
@@ -94,6 +65,6 @@ const ConnectionScreenBody: FC< ConnectScreenProps > = props => {
 			</ul>
 		</ConnectScreen>
 	);
-};
+}
 
 export default ConnectionScreenBody;

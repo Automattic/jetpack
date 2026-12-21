@@ -2527,6 +2527,11 @@ class lessc_parser {
 				$block = null; // Rector.
 			}
 
+			if ($this->env === null) {
+				$this->seek($s);
+				$this->throwError("unexpected '}'");
+			}
+
 			$hidden = false;
 			if (is_null($block->type)) {
 				$hidden = true;
@@ -3686,6 +3691,8 @@ class lessc_formatter_classic {
 	public $breakSelectors = false;
 
 	public $compressColors = false;
+
+	public $indentLevel;
 
 	public function __construct() {
 		$this->indentLevel = 0;

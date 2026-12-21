@@ -1,0 +1,7 @@
+{
+	"private": true,
+	"route": {
+		"path": "/settings",
+		"page": "jetpack-seo-dashboard"
+	}
+}

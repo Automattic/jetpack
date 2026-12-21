@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.2] - 2026-11-23
+### Fixed
+- Don't install a plugin for a user who can't install plugins, such as when plugin installs are turned off. [#55295]
+
+## [0.6.1] - 2026-10-20
+### Changed
+- Internal updates.
+
+## [0.6.0] - 2026-08-26
+### Removed
+- Minimum supported PHP version is now 7.4. [#51515]
+
+## [0.5.11] - 2026-06-08
+### Changed
+- Internal updates.
+
+## [0.5.10] - 2026-06-05
+### Changed
+- Internal updates.
+
+## [0.5.9] - 2026-05-19
+### Changed
+- Internal updates.
+
 ## [0.5.8] - 2026-05-04
 ### Changed
 - Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency. [#48225]
@@ -138,6 +162,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Fix method logic
 
+[0.6.2]: https://github.com/Automattic/jetpack-plugins-installer/compare/v0.6.1...v0.6.2
+[0.6.1]: https://github.com/Automattic/jetpack-plugins-installer/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/Automattic/jetpack-plugins-installer/compare/v0.5.11...v0.6.0
+[0.5.11]: https://github.com/Automattic/jetpack-plugins-installer/compare/v0.5.10...v0.5.11
+[0.5.10]: https://github.com/Automattic/jetpack-plugins-installer/compare/v0.5.9...v0.5.10
+[0.5.9]: https://github.com/Automattic/jetpack-plugins-installer/compare/v0.5.8...v0.5.9
 [0.5.8]: https://github.com/Automattic/jetpack-plugins-installer/compare/v0.5.7...v0.5.8
 [0.5.7]: https://github.com/Automattic/jetpack-plugins-installer/compare/v0.5.6...v0.5.7
 [0.5.6]: https://github.com/Automattic/jetpack-plugins-installer/compare/v0.5.5...v0.5.6

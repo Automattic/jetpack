@@ -1,13 +1,7 @@
 /**
  * External dependencies
  */
-import {
-	Icon,
-	cautionFilled as warning,
-	info,
-	cancelCircleFilled as error,
-	check as success,
-} from '@wordpress/icons';
+import { Icon, caution as warning, info, close as error, check as success } from '@wordpress/icons';
 /**
  * Types
  */
@@ -53,7 +47,9 @@ export default function Message( {
 }: MessageProps ): ReactElement {
 	return (
 		<div className="jetpack-ai-assistant__message">
-			{ ( severity || icon ) && <Icon icon={ messageIconsMap[ severity ] || icon } /> }
+			{ ( severity || icon ) && (
+				<Icon icon={ ( messageIconsMap[ severity ] || icon ) as ReactElement } />
+			) }
 			<div className="jetpack-ai-assistant__message-content">{ children }</div>
 		</div>
 	);

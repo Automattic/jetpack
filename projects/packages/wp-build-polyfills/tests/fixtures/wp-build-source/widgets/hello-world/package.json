@@ -1,0 +1,5 @@
+{
+	"name": "@automattic/_strip-unminified-prod-fixture-widget-hello-world",
+	"private": true,
+	"type": "module"
+}

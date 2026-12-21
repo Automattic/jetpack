@@ -67,7 +67,8 @@ export default function runBlockFixtureTests( blockName, blocks, fixturesPath ) 
 							"File '%s' does not match expected value:\n\n%s",
 							parsedJSONFixtureFileName,
 							err.message
-						)
+						),
+						{ cause: err }
 					);
 				}
 
@@ -134,7 +135,8 @@ export default function runBlockFixtureTests( blockName, blocks, fixturesPath ) 
 							"File '%s' does not match expected value:\n\n%s",
 							jsonFixtureFileName,
 							err.message
-						)
+						),
+						{ cause: err }
 					);
 				}
 
@@ -162,7 +164,8 @@ export default function runBlockFixtureTests( blockName, blocks, fixturesPath ) 
 							"File '%s' does not match expected value:\n\n%s",
 							serializedHTMLFileName,
 							err.message
-						)
+						),
+						{ cause: err }
 					);
 				}
 			} );
@@ -208,7 +211,7 @@ function gatherValidationIssues( blocks ) {
 						__( issue.args[ 0 ], 'jetpack-paypal-payments' ),
 						...issue.args.slice( 1 )
 					)
-			  )
+				)
 			: [];
 		return {
 			name: block.name || 'unknown',

@@ -1,0 +1,5 @@
+{
+	"name": "@automattic/jetpack-premium-analytics-widget-locations",
+	"private": true,
+	"type": "module"
+}

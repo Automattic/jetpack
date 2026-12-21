@@ -7,11 +7,23 @@
 
 namespace Automattic\Jetpack\Forms\ContactForm;
 
+use Automattic\Jetpack\Status\Host;
+
 /**
  * This class serves as a container for what previously were standalone grunion functions.
  * In the long term we should aim to move things to other classes and gradually get rid of this rather than adding more.
  */
 class Util {
+
+	/**
+	 * Saved values of the block_template global while core/post-content blocks render.
+	 *
+	 * A stack so nested or sequential post-content renders (e.g. a query loop) restore
+	 * correctly. @see grunion_contact_form_suspend_block_template_id_in_post_content().
+	 *
+	 * @var array
+	 */
+	private static $block_template_id_suspended = array();
 
 	/**
 	 * Registers all relevant actions and filters for this class.
@@ -29,12 +41,13 @@ class Util {
 		add_filter( 'render_block', '\Automattic\Jetpack\Forms\ContactForm\Util::grunion_contact_form_unset_block_template_part_id_global', 10, 2 );
 		add_filter( 'widget_block_content', '\Automattic\Jetpack\Forms\ContactForm\Util::grunion_contact_form_filter_widget_block_content', 1, 3 );
 
-		// Register the default for the `central-form-management` feature flag at bootstrap
-		// so that early callers of Contact_Form_Plugin::has_editor_feature_flag() — such as
-		// the Forms dashboard default-tab redirect, which runs before the `init` hook fires —
-		// see the correct value. Only the lightweight default is registered here; paid-plan
-		// flags stay in Contact_Form_Block::register_feature(), hooked later from
-		// Contact_Form_Block::register_block() on `init` priority 9.
+		// Suspend the block_template global while core/post-content renders, so forms in the post
+		// body are attributed to the post (and gated on the author), not to the template.
+		add_filter( 'pre_render_block', '\Automattic\Jetpack\Forms\ContactForm\Util::grunion_contact_form_suspend_block_template_id_in_post_content', 10, 2 );
+		add_filter( 'render_block', '\Automattic\Jetpack\Forms\ContactForm\Util::grunion_contact_form_restore_block_template_id_after_post_content', 10, 2 );
+
+		// Registered at bootstrap, not on `init`, so has_editor_feature_flag() is right for callers
+		// that run earlier (#48080). Paid-plan flags stay in Contact_Form_Block::register_feature().
 		add_filter( 'jetpack_block_editor_feature_flags', '\Automattic\Jetpack\Extensions\Contact_Form\Contact_Form_Block::register_central_form_management_default' );
 
 		add_action( 'init', '\Automattic\Jetpack\Forms\ContactForm\Contact_Form_Plugin::init', 9 );
@@ -171,6 +184,17 @@ class Util {
 			),
 		);
 
+		/*
+		 * The Lead Capture pattern is the twin of the 'lead-capture-form' block variation, which is
+		 * hidden on WordPress.com Simple and WoA sites: there the Subscribe block owns newsletter
+		 * signups, and a form with a Subscribe button subscribes nobody. Drop the pattern on those
+		 * hosts too, so it isn't the last remaining route into a form that looks like a signup and
+		 * silently isn't one.
+		 */
+		if ( ( new Host() )->is_wpcom_platform() ) {
+			unset( $patterns['newsletter-form'] );
+		}
+
 		foreach ( $patterns as $name => $pattern ) {
 			register_block_pattern( $name, $pattern );
 		}
@@ -201,6 +225,14 @@ class Util {
 					'block_template' => 'canvas',
 				)
 			);
+
+			// Mark that we are rendering a block template, so forms in the template chrome are
+			// attributed to it. This global is the trusted signal Feedback_Source::get_current()
+			// uses for the block_template source type (the content attribute is not trusted). It
+			// is suspended while core/post-content renders so a form in the post body is not
+			// mistaken for a template-authored form.
+			global $_wp_current_template_id;
+			$GLOBALS['grunion_block_template_id'] = ! empty( $_wp_current_template_id ) ? $_wp_current_template_id : 'canvas';
 		}
 		return $template;
 	}
@@ -229,6 +261,50 @@ class Util {
 			&& 'core/template-part' === $block['blockName']
 			&& isset( $GLOBALS['grunion_block_template_part_id'] ) ) {
 			unset( $GLOBALS['grunion_block_template_part_id'] );
+		}
+		return $content;
+	}
+
+	/**
+	 * Suspends the block_template global while a core/post-content block renders.
+	 *
+	 * The core/post-content block renders the post body, which may contain a contact form
+	 * authored by a user without edit_theme_options. Such a form must be attributed to the post
+	 * (and gated on the post author), not to the surrounding template, so the trusted
+	 * block_template signal is removed for the duration of the render and restored afterwards.
+	 *
+	 * Hooked on `pre_render_block`; returns its first argument unchanged so rendering proceeds.
+	 *
+	 * @param string|null $pre_render   The pre-rendered content. Default null.
+	 * @param array       $parsed_block The block being rendered.
+	 * @return string|null Unchanged $pre_render.
+	 */
+	public static function grunion_contact_form_suspend_block_template_id_in_post_content( $pre_render, $parsed_block ) {
+		if ( isset( $parsed_block['blockName'] ) && 'core/post-content' === $parsed_block['blockName'] ) {
+			self::$block_template_id_suspended[] = $GLOBALS['grunion_block_template_id'] ?? null;
+			unset( $GLOBALS['grunion_block_template_id'] );
+		}
+		return $pre_render;
+	}
+
+	/**
+	 * Restores the block_template global once a core/post-content block has finished rendering.
+	 *
+	 * Counterpart to grunion_contact_form_suspend_block_template_id_in_post_content(). Hooked on
+	 * `render_block`; returns the block content unchanged.
+	 *
+	 * @param string $content Rendered block content.
+	 * @param array  $block   The full block, including name and attributes.
+	 * @return string Unchanged $content.
+	 */
+	public static function grunion_contact_form_restore_block_template_id_after_post_content( $content, $block ) {
+		if ( isset( $block['blockName'] )
+			&& 'core/post-content' === $block['blockName']
+			&& ! empty( self::$block_template_id_suspended ) ) {
+			$restored = array_pop( self::$block_template_id_suspended );
+			if ( null !== $restored ) {
+				$GLOBALS['grunion_block_template_id'] = $restored;
+			}
 		}
 		return $content;
 	}
@@ -387,16 +463,20 @@ class Util {
 			$context = 'template_part';
 		}
 
-		$plugin = Contact_Form_Plugin::init();
+		$plugin      = Contact_Form_Plugin::init();
+		$event_props = array(
+			'post_id'     => $post_id,
+			'form_type'   => $form_type,
+			'context'     => $context,
+			'has_consent' => empty( $all_values['email_marketing_consent'] ) ? 0 : 1,
+		);
 
-		$plugin->record_tracks_event(
-			'jetpack_forms_message_sent',
-			array(
-				'post_id'     => $post_id,
-				'form_type'   => $form_type,
-				'context'     => $context,
-				'has_consent' => empty( $all_values['email_marketing_consent'] ) ? 0 : 1,
-			)
+		// Tracks fires a blocking pixel request, so keep it off the visitor's submission request.
+		add_action(
+			'shutdown',
+			static function () use ( $plugin, $event_props ) {
+				$plugin->record_tracks_event( 'jetpack_forms_message_sent', $event_props );
+			}
 		);
 	}
 
@@ -476,6 +556,20 @@ class Util {
 				sanitize_file_name( get_bloginfo( 'name' ) ),
 				sanitize_file_name( html_entity_decode( $source, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) )
 			);
+	}
+
+	/**
+	 * Encode `[` and `]` so the_content's do_shortcode() can't run shortcodes in visitor input.
+	 *
+	 * Safe in text and attribute values, where browsers and the HTML API decode the entities back; not in `<style>`.
+	 *
+	 * @since 8.6.0
+	 *
+	 * @param string $html HTML that may hold submitted values.
+	 * @return string
+	 */
+	public static function escape_shortcode_brackets( $html ) {
+		return str_replace( array( '[', ']' ), array( '&#x5b;', '&#x5d;' ), (string) $html );
 	}
 
 	/**

@@ -1,10 +1,14 @@
 import { __ } from '@wordpress/i18n';
-import { ExternalLink, ToggleControl } from '@wordpress/components';
 import styles from './prerender.module.scss';
 import { recordBoostEvent } from '$lib/utils/analytics';
-import { createInterpolateElement, useState } from '@wordpress/element';
+import { createInterpolateElement } from '@wordpress/element';
+
+import { Link } from '@wordpress/ui';
+
 import { getRedirectUrl, IconTooltip } from '@automattic/jetpack-components';
 import { useSingleModuleState } from '$features/module/lib/stores';
+import ModuleRow from '$features/module/module-row';
+import { tooltipLayer } from '$features/module/tooltip-layer';
 import { useNotices } from '$features/notice/context';
 const unsafeSpeculationRulesLink = getRedirectUrl( 'jetpack-boost-unsafe-speculation-rules' );
 import type { ReactNode } from 'react';
@@ -29,29 +33,24 @@ const Prerender = () => {
 		recordBoostEvent( 'cornerstone_pages_prerender_toggle', { enabled: Number( value ) } );
 	};
 
+	const title = __( 'Prerender Cornerstone Pages', 'jetpack-boost' );
+	const description = createInterpolateElement(
+		__(
+			'Prerender these pages to improve their loading performance, but <help>be mindful</help> of potential drawbacks.',
+			'jetpack-boost'
+		),
+		{
+			help: <PrerenderWarningMessage />,
+		}
+	);
+
 	return (
-		<div className={ styles.wrapper }>
-			<div className={ styles.title } data-testid="prerender-cornerstone-pages-title">
-				<h4>{ __( 'Prerender Cornerstone Pages', 'jetpack-boost' ) }</h4>
-				<ToggleControl
-					className={ styles[ 'toggle-control' ] }
-					checked={ speculationRulesEnabled }
-					onChange={ handleToggle }
-					__nextHasNoMarginBottom={ true }
-				/>
-			</div>
-			<div className={ styles.description }>
-				{ createInterpolateElement(
-					__(
-						'Prerender these pages to improve their loading performance, but <help>be mindful</help> of potential drawbacks.',
-						'jetpack-boost'
-					),
-					{
-						help: <PrerenderWarningMessage />,
-					}
-				) }
-			</div>
-		</div>
+		<ModuleRow
+			testId="prerender-cornerstone-pages-title"
+			label={ title }
+			description={ description }
+			toggle={ { checked: speculationRulesEnabled, onChange: handleToggle } }
+		/>
 	);
 };
 
@@ -60,43 +59,28 @@ type BypassPatternsExampleProps = {
 };
 
 const PrerenderWarningMessage = ( { children }: BypassPatternsExampleProps ) => {
-	const [ show, setShow ] = useState( false );
-
 	return (
-		<div className={ styles[ 'warning-wrapper' ] }>
-			{ /* eslint-disable-next-line jsx-a11y/anchor-is-valid */ }
-			<a
-				href="#"
-				className={ styles[ 'warning-button' ] }
-				onClick={ e => {
-					recordBoostEvent( 'prerender_warning_message_clicked', {} );
-					e.preventDefault();
-					setShow( ! show );
-				} }
-			>
-				{ children }
-			</a>
-			<div className={ styles[ 'warning-tooltip-wrapper' ] }>
-				<IconTooltip
-					placement="bottom-end"
-					popoverAnchorStyle="wrapper"
-					forceShow={ show }
-					offset={ -10 }
-					className={ styles[ 'warning-tooltip' ] }
-				>
-					<strong>{ __( 'Warning', 'jetpack-boost' ) }</strong>
-					<br />
-					{ __(
-						'Prerendering pages can be unsafe if the pages are not properly configured. JavaScript will execute on the prerendered page. This can lead to unexpected behavior if not handled correctly.',
-						'jetpack-boost'
-					) }
-					<br />
-					{ createInterpolateElement( __( '<link>Learn more</link>', 'jetpack-boost' ), {
-						link: <ExternalLink href={ unsafeSpeculationRulesLink } />,
-					} ) }
-				</IconTooltip>
-			</div>
-		</div>
+		<IconTooltip
+			trigger={ children }
+			className={ styles[ 'warning-trigger' ] }
+			onTriggerClick={ () => recordBoostEvent( 'prerender_warning_message_clicked', {} ) }
+			placement="bottom-end"
+			popoverAnchorStyle="wrapper"
+			offset={ -10 }
+			popoverClassName={ styles[ 'warning-tooltip' ] }
+			{ ...tooltipLayer }
+		>
+			<strong>{ __( 'Warning', 'jetpack-boost' ) }</strong>
+			<br />
+			{ __(
+				'Prerendering pages can be unsafe if the pages are not properly configured. JavaScript will execute on the prerendered page. This can lead to unexpected behavior if not handled correctly.',
+				'jetpack-boost'
+			) }
+			<br />
+			{ createInterpolateElement( __( '<link>Learn more</link>', 'jetpack-boost' ), {
+				link: <Link openInNewTab href={ unsafeSpeculationRulesLink } />,
+			} ) }
+		</IconTooltip>
 	);
 };
 

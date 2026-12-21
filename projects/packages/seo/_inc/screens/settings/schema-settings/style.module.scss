@@ -1,0 +1,180 @@
+.muted {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+}
+
+// Group labels match control labels (the rows below hide their own labels).
+.fieldLabel {
+	color: var(--wpds-color-foreground-content-neutral);
+}
+
+// The URL input in a Social profiles row takes the remaining width so the
+// Remove button keeps to the right.
+.profileInput {
+	flex: 1 1 auto;
+	min-inline-size: 0;
+}
+
+// The control's description is its only `p`.
+.profileError p,
+.fieldError p {
+	color: var(--wpds-color-foreground-content-error-weak);
+}
+
+// Keep paired controls on one row and place their shared validation message
+// beneath both fields so helper text cannot change either control's width.
+.pairedFields {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--wpds-dimension-gap-sm);
+	min-inline-size: 0;
+}
+
+.pairedField {
+	min-inline-size: 0;
+}
+
+.pairError {
+	grid-column: 1 / -1;
+	color: var(--wpds-color-foreground-content-error-weak);
+}
+
+.openingHoursRow {
+	display: grid;
+	grid-template-columns: 84px minmax(0, 1fr);
+	gap: var(--wpds-dimension-gap-sm);
+	align-items: start;
+}
+
+// Name, bio, website and avatar a WordPress.com account owns, set apart
+// from the editable fields below by the same hairline as `.entityGroup`.
+.accountProfile {
+	display: flex;
+	flex-direction: column;
+	gap: var(--wpds-dimension-gap-md);
+	padding-block-end: var(--wpds-dimension-gap-lg);
+	border-block-end:
+		var(--wpds-border-width-xs) solid
+		var(--wpds-color-stroke-surface-neutral-weak);
+}
+
+.accountProfileList {
+	display: flex;
+	flex-direction: column;
+	gap: var(--wpds-dimension-gap-md);
+	margin: 0;
+
+	> div {
+		display: flex;
+		flex-direction: column;
+		gap: var(--wpds-dimension-gap-xs);
+		min-inline-size: 0;
+	}
+
+	dd {
+		margin: 0;
+		overflow-wrap: anywhere;
+		white-space: pre-line;
+	}
+}
+
+.avatar {
+
+	img {
+		inline-size: 48px;
+		block-size: 48px;
+		border-radius: 50%;
+	}
+}
+
+.dayLabel {
+	min-inline-size: 84px;
+	min-block-size: 40px;
+}
+
+// Site-entity selector: two selectable cards (Organization / Person) driven by
+// native radios so the platform provides radiogroup keyboard + a11y semantics.
+.entityGrid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--wpds-dimension-gap-md);
+
+	@media ( max-width: 600px ) {
+		grid-template-columns: 1fr;
+	}
+}
+
+.entity {
+	display: flex;
+	gap: var(--wpds-dimension-gap-sm);
+	align-items: flex-start;
+	padding: var(--wpds-dimension-gap-md);
+	border: var(--wpds-border-width-xs) solid var(--wpds-color-stroke-surface-neutral);
+	border-radius: var(--wpds-border-radius-md);
+	cursor: pointer;
+
+	&:hover {
+		border-color: var(--wpds-color-stroke-interactive-brand);
+	}
+
+	// The radio itself is hidden; the label card carries the visible state, so
+	// surface keyboard focus on the whole card instead.
+	&:focus-within {
+		outline: 2px solid var(--wpds-color-stroke-interactive-brand);
+		outline-offset: 2px;
+	}
+}
+
+.entitySelected {
+	border-color: var(--wpds-color-stroke-interactive-brand);
+	background: var(--wpds-color-background-surface-brand);
+}
+
+// Visually hidden but still focusable and in the tab/arrow-key order.
+.entityRadio {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+.entityIcon {
+	display: inline-flex;
+	flex: none;
+	color: var(--wpds-color-foreground-content-neutral-weak);
+
+	.entitySelected & {
+		color: var(--wpds-color-foreground-interactive-brand);
+	}
+}
+
+.entityBody {
+	display: flex;
+	flex-direction: column;
+	gap: var(--wpds-dimension-gap-xs);
+}
+
+.entityTitle {
+	font-weight: 600;
+}
+
+// Keep the selector and its fields beneath one visual separator.
+.entityGroup {
+	padding-block-start: var(--wpds-dimension-gap-lg);
+	border-block-start:
+		var(--wpds-border-width-xs) solid
+		var(--wpds-color-stroke-surface-neutral-weak);
+}
+
+// Override the fieldset's intrinsic minimum so its grid can shrink.
+.entityFieldset {
+	min-inline-size: 0;
+}
+
+.saveError {
+	color: var(--wpds-color-foreground-content-error-weak);
+}

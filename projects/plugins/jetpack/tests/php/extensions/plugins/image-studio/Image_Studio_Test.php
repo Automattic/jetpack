@@ -7,6 +7,8 @@
 
 use Automattic\Jetpack\Extensions\ImageStudio;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 require_once JETPACK__PLUGIN_DIR . '/extensions/plugins/image-studio/image-studio.php';
 require_once JETPACK__PLUGIN_DIR . '/extensions/plugins/ai-assistant-plugin/ai-assistant-plugin.php';
@@ -16,6 +18,7 @@ require_once JETPACK__PLUGIN_DIR . '/extensions/plugins/ai-assistant-plugin/ai-a
  */
 class Image_Studio_Test extends \WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
+	use \Activates_Ai_Module;
 
 	/**
 	 * Get the AI image extensions list from the source function.
@@ -61,6 +64,11 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
+		// The AI controls only take effect on internal testing environments while
+		// they are unlaunched. These tests are about what the toggles do, so put
+		// the suite where they apply; the scoping itself is pinned in
+		// Jetpack_AI_Settings_Test.
+		$this->force_master_enforcement_for_test();
 		delete_transient( ImageStudio\ASSET_TRANSIENT );
 		$this->saved_wp_scripts = $GLOBALS['wp_scripts'] ?? null;
 		$this->saved_wp_styles  = $GLOBALS['wp_styles'] ?? null;
@@ -68,6 +76,9 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 		$GLOBALS['wp_styles']   = new WP_Styles();
 		$this->reset_availability();
 		$this->simulate_connected_owner();
+		// Off-Simple the `ai` module is the AI master switch, so activate it to put
+		// the master on. The PHPUnit env never runs activate_default_modules().
+		$this->activate_ai_module_for_test();
 		// Ensure Big Sky is disabled by default so tests aren't affected by the
 		// Big_Sky class persisting across tests once simulate_big_sky_class() runs.
 		update_option( 'big_sky_enable', '0' );
@@ -79,12 +90,18 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 	 * Tear down after each test.
 	 */
 	public function tear_down() {
+		unset( $_SERVER['A8C_PROXIED_REQUEST'] );
+		$this->deactivate_ai_module_for_test();
+		unset( $_SERVER['A8C_PROXIED_REQUEST'] );
 		delete_transient( ImageStudio\ASSET_TRANSIENT );
 		remove_all_filters( 'jetpack_image_studio_enabled' );
 		remove_all_filters( 'pre_http_request' );
 		remove_all_filters( 'locale' );
 		remove_all_filters( 'jetpack_ai_enabled' );
+		remove_filter( 'jetpack_active_modules', array( 'Jetpack_AI_Settings', 'drop_ai_module' ), 100 );
+		delete_option( 'jetpack_ai_enabled' );
 		( new \Automattic\Jetpack\Connection\Manager( 'jetpack' ) )->reset_connection_status();
+		\Jetpack_Options::delete_option( array( 'id', 'blog_token' ) );
 		delete_option( 'big_sky_enable' );
 		update_option( 'siteurl', $this->saved_siteurl );
 		$GLOBALS['current_screen'] = $this->saved_screen;
@@ -106,14 +123,18 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 	/**
 	 * Simulate a connected Jetpack owner so has_jetpack_ai_features() returns true.
 	 *
-	 * Called in set_up() so every test starts with AI features available.
-	 * Tests that need AI features off should use disable_ai_features() instead.
+	 * Called in set_up() so every test starts with AI features available and the
+	 * current user connected (Image Studio gates on the current user's own
+	 * connection). Tests that need AI features off should use disable_ai_features(),
+	 * and tests that need a non-connected or different current user should override
+	 * with wp_set_current_user().
 	 */
 	private function simulate_connected_owner() {
 		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		\Jetpack_Options::update_option( 'master_user', $user_id );
 		\Jetpack_Options::update_option( 'user_tokens', array( $user_id => 'token.secret.' . $user_id ) );
 		( new \Automattic\Jetpack\Connection\Manager( 'jetpack' ) )->reset_connection_status();
+		wp_set_current_user( $user_id );
 	}
 
 	/**
@@ -132,7 +153,6 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 	 */
 	private function simulate_big_sky_class() {
 		if ( ! class_exists( 'Big_Sky' ) ) {
-			// phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound, Generic.Classes.DuplicateClassName.Found
 			eval( 'class Big_Sky {}' ); // @codingStandardsIgnoreLine — minimal stub for unit test isolation.
 		}
 	}
@@ -205,6 +225,33 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 		ImageStudio\register_plugin();
 		set_transient( ImageStudio\ASSET_TRANSIENT, $asset_data, HOUR_IN_SECONDS );
 		ImageStudio\enqueue_image_studio_admin();
+	}
+
+	/**
+	 * Get Image Studio inline script data.
+	 *
+	 * @return array|null The decoded imageStudioData array, or null if missing.
+	 */
+	private function get_image_studio_inline_data() {
+		$inline = $GLOBALS['wp_scripts']->get_data( ImageStudio\FEATURE_NAME, 'before' );
+
+		if ( ! is_array( $inline ) ) {
+			return null;
+		}
+
+		foreach ( $inline as $line ) {
+			if ( ! is_string( $line ) || false === strpos( $line, 'imageStudioData' ) ) {
+				continue;
+			}
+
+			$matches = array();
+			if ( preg_match( '/window\.imageStudioData = (\{.*\}); \}$/', $line, $matches ) ) {
+				$data = json_decode( $matches[1], true );
+				return is_array( $data ) ? $data : null;
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -284,6 +331,65 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 	public function test_is_not_enabled_when_ai_features_disabled() {
 		$this->disable_ai_features();
 		$this->assertFalse( ImageStudio\is_image_studio_enabled() );
+	}
+
+	/**
+	 * Site-level enablement stays true even when the current user is not
+	 * connected. It drives the Big Sky stand-down signal and the suppression of
+	 * the legacy AI image extensions, so it must not depend on the visitor;
+	 * per-user gating happens at asset-load time instead.
+	 */
+	public function test_is_enabled_at_site_level_regardless_of_user_connection() {
+		$non_connected_admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $non_connected_admin );
+
+		$this->assertTrue( ImageStudio\is_image_studio_enabled() );
+		$this->assertFalse( ImageStudio\is_current_user_connected() );
+	}
+
+	/**
+	 * Editor assets are not enqueued for a user who has not connected their own
+	 * WordPress.com account, even though the site offers Image Studio.
+	 */
+	public function test_assets_not_enqueued_when_current_user_not_connected() {
+		$this->enable_big_sky();
+		$this->set_block_editor_screen();
+		set_transient(
+			ImageStudio\ASSET_TRANSIENT,
+			array(
+				'version'      => '1.0.0',
+				'dependencies' => array(),
+			),
+			HOUR_IN_SECONDS
+		);
+
+		$non_connected_admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $non_connected_admin );
+
+		ImageStudio\enqueue_image_studio();
+
+		$this->assertFalse( wp_script_is( ImageStudio\FEATURE_NAME, 'enqueued' ) );
+	}
+
+	/**
+	 * Editor assets are enqueued when the current user is connected.
+	 */
+	public function test_assets_enqueued_when_current_user_connected() {
+		// set_up() connects an owner and acts as them.
+		$this->enable_big_sky();
+		$this->set_block_editor_screen();
+		set_transient(
+			ImageStudio\ASSET_TRANSIENT,
+			array(
+				'version'      => '1.0.0',
+				'dependencies' => array(),
+			),
+			HOUR_IN_SECONDS
+		);
+
+		ImageStudio\enqueue_image_studio();
+
+		$this->assertTrue( wp_script_is( ImageStudio\FEATURE_NAME, 'enqueued' ) );
 	}
 
 	// -------------------------------------------------------------------------
@@ -403,6 +509,97 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * Test that the image editor toggle from the AI settings page wins over every
+	 * environment-based enable: off must mean off even when Big Sky would turn
+	 * Image Studio on.
+	 */
+	public function test_image_editor_toggle_off_disables_image_studio() {
+		$this->enable_big_sky();
+		update_option( 'jetpack_ai_image_editor_enabled', 0 );
+
+		$this->assertFalse( ImageStudio\is_image_studio_enabled() );
+
+		ImageStudio\register_plugin();
+		$this->assertFalse( \Jetpack_Gutenberg::is_available( ImageStudio\FEATURE_NAME ) );
+
+		delete_option( 'jetpack_ai_image_editor_enabled' );
+	}
+
+	/**
+	 * Test that the AI master switch option disables Image Studio outside
+	 * Big Sky/CIAB environments (it flows through the jetpack_ai_enabled filter).
+	 */
+	public function test_master_option_off_disables_image_studio() {
+		// Off-Simple the master is the `ai` module; turn it off there.
+		$this->force_master_enforcement_for_test();
+		$this->deactivate_ai_module_for_test();
+
+		$this->assertFalse( ImageStudio\is_image_studio_enabled() );
+	}
+
+	/**
+	 * Test that the AI master switch also wins over Big Sky's environment gate.
+	 */
+	public function test_master_option_off_disables_image_studio_in_big_sky() {
+		$this->enable_big_sky();
+		$this->assertTrue( ImageStudio\is_image_studio_enabled() );
+
+		// Off-Simple the master is the `ai` module; turn it off there.
+		$this->force_master_enforcement_for_test();
+		$this->deactivate_ai_module_for_test();
+		$this->set_block_editor_screen();
+		ImageStudio\register_plugin();
+		set_transient(
+			ImageStudio\ASSET_TRANSIENT,
+			array(
+				'version'      => '1.0.0',
+				'dependencies' => array(),
+			),
+			HOUR_IN_SECONDS
+		);
+		ImageStudio\enqueue_image_studio();
+
+		$this->assertFalse( ImageStudio\is_image_studio_enabled() );
+		$this->assertFalse( \Jetpack_Gutenberg::is_available( ImageStudio\FEATURE_NAME ) );
+		$this->assertFalse( wp_script_is( ImageStudio\FEATURE_NAME, 'enqueued' ) );
+		$this->assertFalse( wp_style_is( ImageStudio\FEATURE_NAME . '-style', 'enqueued' ) );
+	}
+
+	/**
+	 * Test that a later jetpack_ai_enabled filter cannot re-enable Image Studio
+	 * once the master switch is off — the contract's "off must stay off" state
+	 * test. This is why the environment gate calls apply_master_gates() directly
+	 * instead of re-applying the filter: apply_filters() would let any
+	 * later-priority callback overturn the master switch.
+	 */
+	public function test_master_off_cannot_be_reenabled_by_late_filter() {
+		$this->enable_big_sky();
+		// Off-Simple the master is the `ai` module; turn it off there.
+		$this->force_master_enforcement_for_test();
+		$this->deactivate_ai_module_for_test();
+		add_filter( 'jetpack_ai_enabled', '__return_true', 99 );
+
+		$this->assertFalse( ImageStudio\is_image_studio_environment_available() );
+		$this->assertFalse( ImageStudio\is_image_studio_enabled() );
+	}
+
+	/**
+	 * Same as test_master_option_off_disables_image_studio_in_big_sky(), through the filter route.
+	 */
+	public function test_ai_enabled_filter_off_disables_image_studio_in_big_sky() {
+		$this->enable_big_sky();
+		$this->assertTrue( ImageStudio\is_image_studio_environment_available() );
+		$this->assertTrue( ImageStudio\is_image_studio_enabled() );
+
+		add_filter( 'jetpack_ai_enabled', '__return_false' );
+
+		\Jetpack_AI_Settings::hold_module_off_when_ai_is_off();
+
+		$this->assertFalse( ImageStudio\is_image_studio_environment_available() );
+		$this->assertFalse( ImageStudio\is_image_studio_enabled() );
+	}
+
+	/**
 	 * Test that register_plugin registers unconditionally regardless of screen.
 	 *
 	 * Screen-level gating happens at enqueue time, not registration.
@@ -514,22 +711,60 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Test inline script includes isDevMode property.
+	 * Test inline script sets tracking context data.
 	 */
-	public function test_inline_script_includes_is_dev_mode() {
+	public function test_inline_script_sets_tracking_context_data() {
+		\Jetpack_Options::update_option( 'id', 1234 );
+		\Jetpack_Options::update_option( 'blog_token', 'asd.qwe.1' );
+		( new \Automattic\Jetpack\Connection\Manager( 'jetpack' ) )->reset_connection_status();
+
 		$this->enable_and_enqueue_block_editor();
 
-		$inline = $GLOBALS['wp_scripts']->get_data( ImageStudio\FEATURE_NAME, 'before' );
+		$data = $this->get_image_studio_inline_data();
 
-		$this->assertIsArray( $inline );
-		$found = false;
-		foreach ( $inline as $line ) {
-			if ( is_string( $line ) && strpos( $line, 'imageStudioData' ) !== false ) {
-				$found = true;
-				$this->assertStringContainsString( '"isDevMode":', $line );
+		$this->assertIsArray( $data );
+		$this->assertSame( 1234, $data['blogId'] );
+		$this->assertSame( 'jetpack', $data['siteType'] );
+		$this->assertFalse( $data['isA11n'] );
+		$this->assertArrayHasKey( 'isDevMode', $data );
+		$this->assertArrayNotHasKey( 'canGenerateVideoClips', $data );
+	}
+
+	/**
+	 * Test that the WordPress.com-only helpers drive the tracking signal.
+	 *
+	 * Isolated: it defines global functions that cannot be undefined. Each stub returns
+	 * a $GLOBALS entry, so one process covers every case.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_wpcom_helpers_drive_tracking() {
+		foreach ( array( 'is_automattician', 'wpcom_is_proxied_request' ) as $function ) {
+			if ( function_exists( $function ) ) {
+				$this->markTestSkipped( "$function already defined; cannot stub." );
 			}
 		}
-		$this->assertTrue( $found, 'Inline script with imageStudioData not found.' );
+
+		$GLOBALS['image_studio_test_wpcom'] = array(
+			'is_automattician' => false,
+			'is_proxied'       => false,
+		);
+		// @codingStandardsIgnoreStart -- process-isolated stubs.
+		eval( 'function is_automattician() { return $GLOBALS["image_studio_test_wpcom"]["is_automattician"]; }' );
+		eval( 'function wpcom_is_proxied_request() { return $GLOBALS["image_studio_test_wpcom"]["is_proxied"]; }' );
+		// @codingStandardsIgnoreEnd
+
+		$this->assertFalse( ImageStudio\is_tracking_automattician(), 'An ordinary request is not Automattician traffic.' );
+
+		$GLOBALS['image_studio_test_wpcom']['is_automattician'] = true;
+		$this->assertTrue( ImageStudio\is_tracking_automattician(), 'An identified employee is Automattician traffic.' );
+
+		$GLOBALS['image_studio_test_wpcom']['is_automattician'] = false;
+		$GLOBALS['image_studio_test_wpcom']['is_proxied']       = true;
+		$this->assertTrue( ImageStudio\is_tracking_automattician(), 'A proxied request is Automattician traffic.' );
 	}
 
 	/**
@@ -733,6 +968,7 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 			if ( is_string( $line ) && strpos( $line, 'imageStudioData' ) !== false ) {
 				$found = true;
 				$this->assertStringContainsString( '"enabled":true', $line );
+				$this->assertStringNotContainsString( 'canGenerateVideoClips', $line );
 			}
 		}
 		$this->assertTrue( $found, 'Inline script with imageStudioData not found on Media Library.' );
@@ -1022,13 +1258,11 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 
 		// Create directory and file.
 		wp_mkdir_p( $dir );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		file_put_contents( $local_path, wp_json_encode( $asset_data, JSON_UNESCAPED_SLASHES ) );
 
 		$result = ImageStudio\get_asset_data_from_file();
 
 		// Clean up.
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
 		unlink( $local_path );
 
 		$this->assertEquals( $asset_data, $result );
@@ -1042,12 +1276,10 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 		$dir        = dirname( $local_path );
 
 		wp_mkdir_p( $dir );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		file_put_contents( $local_path, 'not valid json{{{' );
 
 		$result = ImageStudio\get_asset_data_from_file();
 
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
 		unlink( $local_path );
 
 		$this->assertFalse( $result );
@@ -1061,12 +1293,10 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 		$dir        = dirname( $local_path );
 
 		wp_mkdir_p( $dir );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		file_put_contents( $local_path, '"just a string"' );
 
 		$result = ImageStudio\get_asset_data_from_file();
 
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
 		unlink( $local_path );
 
 		$this->assertFalse( $result );
@@ -1089,14 +1319,12 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 		$dir        = dirname( $local_path );
 
 		wp_mkdir_p( $dir );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		file_put_contents( $local_path, wp_json_encode( $local_data, JSON_UNESCAPED_SLASHES ) );
 
 		$this->mock_remote_asset( $remote_data );
 
 		$result = ImageStudio\get_asset_data();
 
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
 		unlink( $local_path );
 
 		$this->assertEquals( $local_data, $result );
@@ -1204,18 +1432,6 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 	}
 
 	// -------------------------------------------------------------------------
-	// get_ai_image_extensions() tests
-	// -------------------------------------------------------------------------
-
-	/**
-	 * Test get_ai_image_extensions returns all expected extensions.
-	 */
-	public function test_get_ai_image_extensions_returns_expected_list() {
-		$extensions = ImageStudio\get_ai_image_extensions();
-		$this->assertEquals( self::get_ai_image_extensions(), $extensions );
-	}
-
-	// -------------------------------------------------------------------------
 	// determine_iso_639_locale() tests
 	// -------------------------------------------------------------------------
 
@@ -1273,10 +1489,10 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 		);
 		$this->enable_and_enqueue_block_editor();
 
-		$this->assertFalse( wp_script_is( 'image-studio-translations', 'enqueued' ) );
+		$this->assertFalse( wp_script_is( 'agents-manager-translations', 'enqueued' ) );
 
 		$script = $GLOBALS['wp_scripts']->registered[ ImageStudio\FEATURE_NAME ];
-		$this->assertNotContains( 'image-studio-translations', $script->deps );
+		$this->assertNotContains( 'agents-manager-translations', $script->deps );
 	}
 
 	/**
@@ -1292,14 +1508,14 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 		);
 		$this->enable_and_enqueue_block_editor();
 
-		$this->assertTrue( wp_script_is( 'image-studio-translations', 'enqueued' ) );
+		$this->assertTrue( wp_script_is( 'agents-manager-translations', 'enqueued' ) );
 
-		$tr_script = $GLOBALS['wp_scripts']->registered['image-studio-translations'];
+		$tr_script = $GLOBALS['wp_scripts']->registered['agents-manager-translations'];
 		$this->assertStringContainsString( 'languages/fr-v1.js', $tr_script->src );
 		$this->assertContains( 'wp-i18n', $tr_script->deps );
 
 		$main_script = $GLOBALS['wp_scripts']->registered[ ImageStudio\FEATURE_NAME ];
-		$this->assertContains( 'image-studio-translations', $main_script->deps );
+		$this->assertContains( 'agents-manager-translations', $main_script->deps );
 	}
 
 	/**
@@ -1314,7 +1530,7 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 		);
 		$this->enable_and_enqueue_block_editor();
 
-		$script = $GLOBALS['wp_scripts']->registered['image-studio-translations'];
+		$script = $GLOBALS['wp_scripts']->registered['agents-manager-translations'];
 		$this->assertStringContainsString( 'languages/pt-br-v1.js', $script->src );
 	}
 
@@ -1500,6 +1716,23 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'edit-with-ai', $actions );
 	}
 
+	/**
+	 * The "Edit with AI" row action is not registered for a user who has not
+	 * connected their own WordPress.com account.
+	 */
+	public function test_row_action_not_registered_when_current_user_not_connected() {
+		$callback = 'Automattic\\Jetpack\\Extensions\\ImageStudio\\add_image_studio_row_action';
+
+		$non_connected_admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $non_connected_admin );
+		$this->set_media_library_screen();
+		remove_filter( 'media_row_actions', $callback, 10 );
+
+		ImageStudio\register_row_action();
+
+		$this->assertFalse( has_filter( 'media_row_actions', $callback ) );
+	}
+
 	// -------------------------------------------------------------------------
 	// is_big_sky_enabled() tests
 	// -------------------------------------------------------------------------
@@ -1619,6 +1852,30 @@ class Image_Studio_Test extends \WP_UnitTestCase {
 	 */
 	public function test_asset_transient_constant() {
 		$this->assertEquals( 'jetpack_image_studio_asset', ImageStudio\ASSET_TRANSIENT );
+	}
+
+	// -------------------------------------------------------------------------
+	// Deprecated video clip API
+	// -------------------------------------------------------------------------
+
+	/**
+	 * The video clip capability check is deprecated and always false.
+	 */
+	public function test_can_generate_video_clips_is_deprecated() {
+		$this->setExpectedDeprecated( 'Automattic\Jetpack\Extensions\ImageStudio\image_studio_can_generate_video_clips' );
+
+		// @phan-suppress-next-line PhanDeprecatedFunction -- The deprecated wrapper is the subject under test.
+		$this->assertFalse( ImageStudio\image_studio_can_generate_video_clips() );
+	}
+
+	/**
+	 * The removed video clip filter is in Jetpack's deprecated hooks list.
+	 */
+	public function test_video_clips_filter_is_deprecated() {
+		$this->setExpectedDeprecated( 'jetpack_image_studio_can_generate_video_clips' );
+		add_filter( 'jetpack_image_studio_can_generate_video_clips', '__return_true' );
+		\Jetpack::init()->deprecated_hooks();
+		remove_filter( 'jetpack_image_studio_can_generate_video_clips', '__return_true' );
 	}
 
 	// -------------------------------------------------------------------------

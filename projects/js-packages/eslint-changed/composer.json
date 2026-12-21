@@ -4,12 +4,8 @@
 	"license": "GPL-2.0-or-later",
 	"require": {},
 	"scripts": {
-		"test-coverage": [
-			"pnpm run test-coverage"
-		],
-		"test-js": [
-			"pnpm run test"
-		]
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	},
 	"repositories": [
 		{
@@ -23,7 +19,6 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"autotagger": true,
 		"npmjs-autopublish": true,
 		"mirror-repo": "Automattic/eslint-changed",
 		"changelogger": {

@@ -1,11 +1,12 @@
 /**
  * External dependencies
  */
-import { Text } from '@automattic/jetpack-components';
-import { useEffect } from 'react';
+import { Text } from '@wordpress/ui';
+import { useEffect, useRef } from 'react';
 /**
  * Internal dependencies
  */
+import { PRODUCT_STATUSES } from '../../constants';
 import useProduct from '../../data/products/use-product';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import preventWidows from '../../utils/prevent-widows';
@@ -30,6 +31,11 @@ interface ConnectedProductCardProps {
 	customLoadTracks?: Record< Lowercase< string >, unknown >;
 	variant?: 'default' | 'slim';
 }
+
+const CONNECTION_STATUSES: string[] = [
+	PRODUCT_STATUSES.NEEDS_FIRST_SITE_CONNECTION,
+	PRODUCT_STATUSES.SITE_CONNECTION_ERROR,
+];
 
 const ConnectedProductCard: FC< ConnectedProductCardProps > = ( {
 	admin,
@@ -56,17 +62,22 @@ const ConnectedProductCard: FC< ConnectedProductCardProps > = ( {
 		const cardDescription = preventWidows( defaultDescription );
 
 		return (
-			<Text variant="body-small" style={ { flexGrow: 1, marginBottom: '1rem' } }>
+			<Text variant="body-sm" style={ { flexGrow: 1, marginBottom: '1rem' } }>
 				{ cardDescription }
 			</Text>
 		);
 	};
 
+	// Refetch only when the site connects after load, or a card mounts with a status that predates
+	// the connection; on load the products query already agrees with the connection.
+	const wasRegistered = useRef( isRegistered );
+	const awaitsConnection = CONNECTION_STATUSES.includes( status );
 	useEffect( () => {
-		if ( isRegistered ) {
+		if ( isRegistered && ( ! wasRegistered.current || awaitsConnection ) ) {
 			refetch();
 		}
-	}, [ isRegistered, status, refetch ] );
+		wasRegistered.current = isRegistered;
+	}, [ isRegistered, awaitsConnection, refetch ] );
 
 	return (
 		<ProductCard

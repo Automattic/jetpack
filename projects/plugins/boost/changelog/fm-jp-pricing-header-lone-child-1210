@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Getting Started: Show the plan buttons at the bottom of their pricing headers when prices cannot be loaded, as they are when prices load.

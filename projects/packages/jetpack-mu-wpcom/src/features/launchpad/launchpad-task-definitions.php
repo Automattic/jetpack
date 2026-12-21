@@ -21,6 +21,22 @@ function wpcom_launchpad_should_use_wp_admin_link() {
 }
 
 /**
+ * Where a Monetize task leads: the Monetize page where it loaded, or WordPress.com's Earn page.
+ *
+ * @param string $tab       The Monetize tab, 'overview' or 'payments'.
+ * @param string $site_slug The site's encoded slug, for the Earn page.
+ * @param string $hash      A hash both pages read, like `#add-new-payment-plan`.
+ * @return string
+ */
+function wpcom_launchpad_get_monetize_path( $tab, $site_slug, $hash = '' ) {
+	$url = wpcom_get_monetize_url( $tab );
+	if ( '' === $url ) {
+		$url = ( 'payments' === $tab ? '/earn/payments/' : '/earn/' ) . $site_slug;
+	}
+	return $url . $hash;
+}
+
+/**
  * Returns whether the site was created through the onboarding flow.
  *
  * @return bool
@@ -126,15 +142,6 @@ function wpcom_launchpad_get_task_definitions() {
 				return admin_url( 'post-new.php' );
 			},
 		),
-		'generate_content'                => array(
-			'get_title'            => function () {
-				return __( 'Customize content with AI', 'jetpack-mu-wpcom' );
-			},
-			'is_complete_callback' => 'wpcom_launchpad_is_task_option_completed',
-			'get_calypso_path'     => function ( $task, $default, $data ) {
-				return '/setup/readymade-template/generateContent?siteSlug=' . $data['site_slug_encoded'];
-			},
-		),
 		'plan_completed'                  => array(
 			'get_title'            => function () {
 				return __( 'Choose a plan', 'jetpack-mu-wpcom' );
@@ -208,7 +215,7 @@ function wpcom_launchpad_get_task_definitions() {
 			},
 			'is_visible_callback' => 'wpcom_launchpad_has_goal_paid_subscribers',
 			'get_calypso_path'    => function ( $task, $default, $data ) {
-				return '/earn/payments/' . $data['site_slug_encoded'] . '#add-newsletter-payment-plan';
+				return wpcom_launchpad_get_monetize_path( 'payments', $data['site_slug_encoded'], '#add-newsletter-payment-plan' );
 			},
 		),
 		'setup_newsletter'                => array(
@@ -235,7 +242,7 @@ function wpcom_launchpad_get_task_definitions() {
 						? get_memberships_connected_account_redirect( $user_id, $blog_id, $source )
 						: get_memberships_connected_account_redirect( $user_id, $blog_id );
 				}
-				return '/earn/payments/' . $data['site_slug_encoded'];
+				return wpcom_launchpad_get_monetize_path( 'payments', $data['site_slug_encoded'] );
 			},
 		),
 		'subscribers_added'               => array(
@@ -463,7 +470,7 @@ function wpcom_launchpad_get_task_definitions() {
 			},
 			'is_complete_callback' => 'wpcom_launchpad_is_task_option_completed',
 			'get_calypso_path'     => function ( $task, $default, $data ) {
-				return '/earn/' . $data['site_slug_encoded'];
+				return wpcom_launchpad_get_monetize_path( 'overview', $data['site_slug_encoded'] );
 			},
 		),
 
@@ -472,18 +479,14 @@ function wpcom_launchpad_get_task_definitions() {
 				return __( 'Write a welcome message', 'jetpack-mu-wpcom' );
 			},
 			'is_complete_callback' => 'wpcom_launchpad_is_task_option_completed',
-			'get_calypso_path'     => function () {
-				return \Automattic\Jetpack\Newsletter\Urls::get_newsletter_settings_url();
-			},
+			'get_calypso_path'     => 'wpcom_launchpad_get_newsletter_settings_url',
 		),
 		'enable_subscribers_modal'        => array(
 			'get_title'            => function () {
 				return __( 'Enable subscribers modal', 'jetpack-mu-wpcom' );
 			},
 			'is_complete_callback' => 'wpcom_launchpad_is_task_option_completed',
-			'get_calypso_path'     => function () {
-				return \Automattic\Jetpack\Newsletter\Urls::get_newsletter_settings_url();
-			},
+			'get_calypso_path'     => 'wpcom_launchpad_get_newsletter_settings_url',
 		),
 		'add_10_email_subscribers'        => array(
 			'get_title'                 => function () {
@@ -532,7 +535,7 @@ function wpcom_launchpad_get_task_definitions() {
 			'is_complete_callback' => 'wpcom_launchpad_is_task_option_completed',
 			'is_visible_callback'  => 'wpcom_launchpad_has_goal_paid_subscribers',
 			'get_calypso_path'     => function ( $task, $default, $data ) {
-				return '/earn/payments/' . $data['site_slug_encoded'];
+				return wpcom_launchpad_get_monetize_path( 'payments', $data['site_slug_encoded'] );
 			},
 		),
 		'add_about_page'                  => array(
@@ -561,7 +564,7 @@ function wpcom_launchpad_get_task_definitions() {
 						'earn-launchpad'
 					);
 				}
-				return '/earn/payments/' . $data['site_slug_encoded'];
+				return wpcom_launchpad_get_monetize_path( 'payments', $data['site_slug_encoded'] );
 			},
 		),
 		'paid_offer_created'              => array(
@@ -571,7 +574,7 @@ function wpcom_launchpad_get_task_definitions() {
 			'is_complete_callback' => 'wpcom_launchpad_has_paid_membership_plans',
 			'is_visible_callback'  => '__return_true',
 			'get_calypso_path'     => function ( $task, $default, $data ) {
-				return '/earn/payments/' . $data['site_slug_encoded'] . '#add-new-payment-plan';
+				return wpcom_launchpad_get_monetize_path( 'payments', $data['site_slug_encoded'], '#add-new-payment-plan' );
 			},
 		),
 
@@ -635,9 +638,7 @@ function wpcom_launchpad_get_task_definitions() {
 			},
 			'is_complete_callback' => 'wpcom_launchpad_has_added_subscribe_block',
 			'is_visible_callback'  => 'wpcom_launchpad_is_add_subscribe_block_visible',
-			'get_calypso_path'     => function () {
-				return \Automattic\Jetpack\Newsletter\Urls::get_newsletter_settings_url();
-			},
+			'get_calypso_path'     => 'wpcom_launchpad_get_newsletter_settings_url',
 		),
 		'mobile_app_installed'            => array(
 			'get_title'            => function () {
@@ -771,7 +772,7 @@ function wpcom_launchpad_get_task_definitions() {
 			'is_complete_callback' => 'wpcom_launchpad_is_woocommerce_task_completed',
 			'is_visible_callback'  => 'wpcom_launchpad_is_woocommerce_setup_visible',
 			'get_calypso_path'     => function () {
-				return site_url( '/wp-admin/admin.php?page=wc-admin&task=launch_site' );
+				return site_url( '/wp-admin/admin.php?page=wc-admin&path=%2Flaunch-your-store' );
 			},
 		),
 		'migrating_site'                  => array(
@@ -1714,6 +1715,21 @@ function wpcom_launchpad_get_write_3_posts_repetition_count( $task ) {
 }
 
 /**
+ * Resolve the Newsletter Settings page URL, falling back to the canonical wp-admin path
+ * if the Newsletter package isn't autoloaded (e.g. if the host plugin has been unloaded).
+ *
+ * @return string
+ */
+function wpcom_launchpad_get_newsletter_settings_url() {
+	if ( class_exists( '\Automattic\Jetpack\Newsletter\Urls' ) ) {
+		// @phan-suppress-next-line PhanUndeclaredClassMethod -- class_exists guarded above; provided by sibling autoloader.
+		return \Automattic\Jetpack\Newsletter\Urls::get_newsletter_settings_url();
+	}
+
+	return admin_url( 'admin.php?page=jetpack-newsletter&p=' . rawurlencode( '/?tab=settings' ) );
+}
+
+/**
  * Returns the option value for a task and false if no option exists.
  *
  * @param Task $task The task data.
@@ -1790,8 +1806,9 @@ function wpcom_launchpad_get_plan_selected_subtitle() {
 	}
 
 	return wpcom_global_styles_in_use() && wpcom_should_limit_global_styles()
+		/* translators: Launchpad task subtitle. Site styles are the sitewide changes made in the Styles panel (Global Styles). Visitors only see them on a paid plan. */
 		? __(
-			'Your site contains premium styles. Upgrade now to publish them and unlock tons of other features.',
+			'Upgrade now to publish your sitewide styles and unlock tons of other features.',
 			'jetpack-mu-wpcom'
 		) : '';
 }
@@ -1824,9 +1841,9 @@ function wpcom_track_site_launch_task() {
 	wpcom_launchpad_mark_launchpad_task_complete_if_active( 'videopress_launched' );
 	wpcom_launchpad_mark_launchpad_task_complete_if_active( 'blog_launched' );
 
-	// Remove site intent for blog onboarding flows and disable launchpad.
+	// Remove site intent for the blog onboarding flow and disable launchpad.
 	$site_intent = get_option( 'site_intent' );
-	if ( in_array( $site_intent, array( 'start-writing', 'design-first' ), true ) ) {
+	if ( 'design-first' === $site_intent ) {
 		update_option( 'site_intent', '' );
 		update_option( 'launchpad_screen', 'off' );
 	}
@@ -1983,15 +2000,6 @@ function wpcom_launchpad_is_blog_launched_task_disabled() {
 		if ( wpcom_is_checklist_task_complete( 'plan_completed' )
 			&& wpcom_is_checklist_task_complete( 'domain_upsell' )
 			&& wpcom_is_checklist_task_complete( 'setup_blog' ) ) {
-			return false;
-		}
-		return true;
-	}
-	if ( 'start-writing' === get_option( 'site_intent' ) ) {
-		if ( wpcom_is_checklist_task_complete( 'plan_completed' )
-			&& wpcom_is_checklist_task_complete( 'domain_upsell' )
-			&& wpcom_is_checklist_task_complete( 'setup_blog' )
-			&& wpcom_is_checklist_task_complete( 'first_post_published' ) ) {
 			return false;
 		}
 		return true;
@@ -2810,7 +2818,7 @@ function wpcom_trigger_email_campaign() {
 		return;
 	}
 
-	if ( ! in_array( $site_intent, array( 'start-writing', 'design-first' ), true ) ) {
+	if ( 'design-first' !== $site_intent ) {
 		return;
 	}
 

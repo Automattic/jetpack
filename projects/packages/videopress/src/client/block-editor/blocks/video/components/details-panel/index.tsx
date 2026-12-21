@@ -1,15 +1,10 @@
 /**
  * External dependencies
  */
-import {
-	PanelBody,
-	TextareaControl,
-	TextControl,
-	Notice,
-	ExternalLink,
-} from '@wordpress/components';
+import { PanelBody, TextareaControl, TextControl, Notice } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import { Link } from '@wordpress/ui';
 /**
  * Internal dependencies
  */
@@ -42,7 +37,7 @@ export default function DetailsPanel( {
 	videoBelongToSite,
 }: DetailsPanelProps ) {
 	const { title, description } = attributes;
-	const { hasIncompleteChapters } = useChaptersLiveParsing( description );
+	const { hasIncompleteChapters, chapterValidationIssues } = useChaptersLiveParsing( description );
 
 	// Expands the description textarea to accommodate the description
 	const minRows = 4;
@@ -62,7 +57,7 @@ export default function DetailsPanel( {
 
 	return (
 		<PanelBody title={ __( 'Details', 'jetpack-videopress-pkg' ) }>
-			{ ! videoBelongToSite && (
+			{ videoBelongToSite === false && (
 				<Notice status="warning" isDismissible={ false } className="not-belong-to-site-notice">
 					{ __(
 						'This video is not owned by this site. You can still embed it and customize the player, but you won’t be able to edit the video.',
@@ -70,7 +65,6 @@ export default function DetailsPanel( {
 					) }
 				</Notice>
 			) }
-
 			<TextControl
 				label={ __( 'Title', 'jetpack-videopress-pkg' ) }
 				value={ title }
@@ -82,7 +76,6 @@ export default function DetailsPanel( {
 				__nextHasNoMarginBottom={ true }
 				__next40pxDefaultSize={ true }
 			/>
-
 			<TextareaControl
 				label={ __( 'Description', 'jetpack-videopress-pkg' ) }
 				value={ description }
@@ -93,11 +86,12 @@ export default function DetailsPanel( {
 				help={ descriptionHelp }
 				__nextHasNoMarginBottom={ true }
 			/>
-
 			{ ! hasUploadedChapters && hasIncompleteChapters && (
-				<IncompleteChaptersNotice className="incomplete-chapters-notice" />
+				<IncompleteChaptersNotice
+					className="incomplete-chapters-notice"
+					issues={ chapterValidationIssues }
+				/>
 			) }
-
 			{ hasUploadedChapters && (
 				<Notice status="success" className="learn-how-notice" isDismissible={ false }>
 					<p className="learn-how-notice__message">
@@ -108,14 +102,16 @@ export default function DetailsPanel( {
 							),
 							{
 								link: (
-									<ExternalLink href="https://jetpack.com/support/jetpack-videopress/jetpack-videopress-customizing-your-videos/#adding-subtitles-captions-or-chapters-within-a-video" />
+									<Link
+										openInNewTab
+										href="https://jetpack.com/support/jetpack-videopress/jetpack-videopress-customizing-your-videos/#adding-subtitles-captions-or-chapters-within-a-video"
+									/>
 								),
 							}
 						) }
 					</p>
 				</Notice>
 			) }
-
 			{ !! updateError && (
 				<Notice status="error" className="details-panel__error" isDismissible={ false }>
 					{ __( 'Error updating the video details.', 'jetpack-videopress-pkg' ) }

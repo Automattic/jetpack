@@ -226,7 +226,7 @@ class Sender {
 			&& $verified_user
 		) {
 			$old_user       = wp_get_current_user();
-			$this->old_user = isset( $old_user->ID ) ? $old_user->ID : 0;
+			$this->old_user = $old_user->ID ?? 0;
 			wp_set_current_user( $verified_user['user_id'] );
 		}
 	}
@@ -777,7 +777,14 @@ class Sender {
 		$sync_module = Modules::get_module( $module_name );
 		$codec       = $this->get_codec();
 
-		return $codec->encode( $sync_module->get_object_by_id( $object_type, $id ) );
+		// Flagged like the other sends, so readers that hide content from visitors return the object.
+		$was_syncing = Settings::$is_syncing;
+		Settings::set_is_syncing( true );
+		try {
+			return $codec->encode( $sync_module->get_object_by_id( $object_type, $id ) );
+		} finally {
+			Settings::set_is_syncing( $was_syncing );
+		}
 	}
 
 	/**

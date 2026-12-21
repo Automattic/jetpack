@@ -1,6 +1,6 @@
 import { getRedirectUrl } from '@automattic/jetpack-components';
-import { ExternalLink } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
+import { Link } from '@wordpress/ui';
 import PropTypes from 'prop-types';
 import { getProductGroup } from '../../activation-screen/utils';
 
@@ -33,18 +33,22 @@ const ProductLink = props => {
 		default: null,
 	};
 
+	productLinkMap.jetpack_pro = productLinkMap.jetpack_complete;
+
 	const productGroup = getProductGroup( productId );
 
 	const productLink = productLinkMap[ productGroup ];
 	return (
 		<>
 			{ productLink && (
-				<ExternalLink
+				<Link
+					openInNewTab
+					rel="noopener noreferrer"
 					className="jp-license-activation-screen-success-info--external-link"
 					href={ getRedirectUrl( productLink.redirectSource, { site: siteRawUrl } ) }
 				>
 					{ productLink.text }
-				</ExternalLink>
+				</Link>
 			) }
 		</>
 	);

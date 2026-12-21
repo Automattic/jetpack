@@ -70,7 +70,7 @@ class Full_Sync_Immediately extends Module {
 	 */
 	public function start( $full_sync_config = null, $context = null ) {
 		// Check if there was a full sync in progress already before resetting the data.
-		$should_process_cancelled_action = $this->get_status()['start_action_processed'] && ! $this->is_finished() ? true : false;
+		$should_process_cancelled_action = $this->get_status()['start_action_processed'] && ! $this->is_finished();
 		// Remove all evidence of previous full sync items and status.
 		$this->reset_data();
 
@@ -281,7 +281,7 @@ class Full_Sync_Immediately extends Module {
 			if ( ! $module ) {
 				continue;
 			}
-			if ( true === isset( $config ) && $config ) {
+			if ( $config ) {
 				$range[ $module_name ] = $this->get_range( $module_name );
 			}
 		}
@@ -376,7 +376,22 @@ class Full_Sync_Immediately extends Module {
 	 * @access public
 	 */
 	public function send() {
+		// Flagged like the Sender's sends, so readers that hide content from visitors read everything.
+		$was_syncing = Settings::$is_syncing;
+		Settings::set_is_syncing( true );
+		try {
+			return $this->send_remaining_modules();
+		} finally {
+			Settings::set_is_syncing( $was_syncing );
+		}
+	}
 
+	/**
+	 * Send the next items of the modules that haven't finished.
+	 *
+	 * @return bool
+	 */
+	private function send_remaining_modules() {
 		if ( ! $this->maybe_send_cancelled_action() ) {
 			return false;
 		}

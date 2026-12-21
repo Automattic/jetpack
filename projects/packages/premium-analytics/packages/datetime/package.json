@@ -1,0 +1,8 @@
+{
+	"name": "@automattic/jetpack-premium-analytics-datetime",
+	"private": true,
+	"type": "module",
+	"main": "src/index.ts",
+	"types": "src/index.ts",
+	"sideEffects": false
+}

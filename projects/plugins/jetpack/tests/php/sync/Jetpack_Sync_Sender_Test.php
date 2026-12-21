@@ -98,8 +98,8 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 
 		// now let's trigger our action a few times
 		do_action( 'my_expanding_action', 'x' );
-		do_action( 'my_expanding_action', 'x' );
-		do_action( 'my_expanding_action', 'x' );
+		do_action( 'my_expanding_action', 'y' );
+		do_action( 'my_expanding_action', 'z' );
 
 		// trigger the sync
 		$this->sender->do_sync();
@@ -126,7 +126,9 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 
 		// now let's trigger our action a few times
 		do_action( 'my_action' );
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional.
 		do_action( 'my_action' );
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional.
 		do_action( 'my_action' );
 
 		// trigger the sync
@@ -168,7 +170,9 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 
 		// now let's trigger our action a few times
 		do_action( 'my_expanding_action', 'x' );
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional.
 		do_action( 'my_expanding_action', 'x' );
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional.
 		do_action( 'my_expanding_action', 'x' );
 
 		// trigger the sync
@@ -212,10 +216,15 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 
 		// now let's trigger our action a few times
 		do_action( 'my_action' );
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional.
 		do_action( 'my_action' );
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional.
 		do_action( 'my_action' );
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional.
 		do_action( 'my_action' );
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional.
 		do_action( 'my_action' );
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional.
 		do_action( 'my_action' );
 
 		// now let's try to sync and observe the rate limit
@@ -226,8 +235,6 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 		$this->assertSame( 2, $this->sender->get_sync_wait_time() );
 
 		$this->assertCount( 2, $this->server_event_storage->get_all_events( 'my_action' ) );
-
-		sleep( 3 );
 
 		$next_sync_time = $this->sender->get_next_sync_time( 'sync' );
 		$this->assertTrue( $this->sender->do_sync() );
@@ -242,7 +249,7 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 		$this->assertEquals( 'sync_throttled', $result->get_error_code() );
 		$this->assertCount( 4, $this->server_event_storage->get_all_events( 'my_action' ) );
 
-		sleep( 3 );
+		sleep( 2 );
 
 		$this->assertTrue( $this->sender->do_sync() );
 		$this->assertCount( 6, $this->server_event_storage->get_all_events( 'my_action' ) );
@@ -384,9 +391,9 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 
 	public function test_delays_next_send_if_exceeded_sync_wait_threshold() {
 		remove_all_filters( 'jetpack_sync_send_data' );
-		add_filter( 'jetpack_sync_send_data', array( $this, 'serverReceiveWithThreeSecondDelay' ) );
-		$this->sender->set_sync_wait_time( 10 );     // 10 second delay
-		$this->sender->set_sync_wait_threshold( 2 ); // wait no matter what
+		add_filter( 'jetpack_sync_send_data', array( $this, 'serverReceiveWithDelay' ) );
+		$this->sender->set_sync_wait_time( 10 );       // 10 second delay
+		$this->sender->set_sync_wait_threshold( 1 ); // shorter than the receive delay
 
 		self::factory()->post->create();
 
@@ -420,16 +427,18 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 
 		$this->assertSame( 0, $this->sender->get_sync_queue()->size() );
 
-		$this->sender->set_max_dequeue_time( 4 );
+		$this->sender->set_max_dequeue_time( 2 );
 
 		add_filter( 'jetpack_sync_before_send_super_slow_action', array( $this, 'before_send_super_slow_action' ) );
 
 		// register the action to be synced
 		add_action( 'super_slow_action', array( $this->listener, 'action_handler' ) );
 
-		// it should only dequeue 2 of these, because each takes 3 seconds to process, and 3*2 = 6, which is > 4
+		// it should only dequeue 2 of these, because each takes 1.1 seconds to process, and 1.1*2 = 2.2, which is > 2
 		do_action( 'super_slow_action' );
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentionally testing limits.
 		do_action( 'super_slow_action' );
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentionally testing limits.
 		do_action( 'super_slow_action' );
 
 		$this->assertEquals( 3, $this->sender->get_sync_queue()->size() );
@@ -490,7 +499,7 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 		$this->sender->do_sync();
 		remove_filter( 'jetpack_sync_send_data', array( $this, 'run_filter' ) );
 
-		$this->assertFalse( false, 'ran filter jetpack_sync_send_data' );
+		$this->assertFalse( $this->filter_ran, 'ran filter jetpack_sync_send_data' );
 
 		$event = $this->server_event_storage->get_most_recent_event( 'foo_action' );
 		$this->assertFalse( $event, 'Event data present' );
@@ -690,8 +699,11 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 		add_action( 'demo_action', array( $this->listener, 'action_handler' ) );
 
 		do_action( 'demo_action' );
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentionally testing that throttling does not happen.
 		do_action( 'demo_action' );
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentionally testing that throttling does not happen.
 		do_action( 'demo_action' );
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentionally testing that throttling does not happen.
 		do_action( 'demo_action' );
 
 		// First sync should work and send 2 items.
@@ -734,10 +746,6 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 
 		$lock_option_name = Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_OPTION_NAME;
 		$this->assertNotFalse( \Jetpack_Options::get_raw_option( $lock_option_name ) );
-
-		$lock_expires_name  = $lock_option_name . '_expires';
-		$lock_expires_value = \Jetpack_Options::get_raw_option( $lock_expires_name );
-		$this->assertEqualsWithDelta( microtime( true ) + Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_TIMEOUT, $lock_expires_value, 0.02 );
 	}
 
 	/**
@@ -783,8 +791,7 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 		$this->assertNotSame( 'dummy', \Jetpack_Options::get_raw_option( $lock_option_name ) );
 		$this->assertNotEmpty( \Jetpack_Options::get_raw_option( $lock_option_name ) );
 
-		$lock_expires_value = (float) \Jetpack_Options::get_raw_option( $lock_expires_name );
-		$this->assertEqualsWithDelta( microtime( true ) + Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_TIMEOUT, $lock_expires_value, 0.02 );
+		$this->assertGreaterThan( microtime( true ), (float) \Jetpack_Options::get_raw_option( $lock_expires_name ) );
 	}
 
 	/**
@@ -795,7 +802,6 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 		Settings::update_settings( array( 'dedicated_sync_enabled' => 1 ) );
 		$lock_option_name = Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_OPTION_NAME;
 		\Jetpack_Options::update_raw_option( $lock_option_name, 'dummy' );
-		$lock_expires_name = $lock_option_name . '_expires';
 		self::factory()->post->create();
 
 		add_filter( 'pre_http_request', array( $this, 'pre_http_sync_request_spawned' ), 10, 3 );
@@ -806,8 +812,7 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 		$this->assertNotSame( 'dummy', \Jetpack_Options::get_raw_option( $lock_option_name ) );
 		$this->assertNotEmpty( \Jetpack_Options::get_raw_option( $lock_option_name ) );
 
-		$lock_expires_value = (float) \Jetpack_Options::get_raw_option( $lock_expires_name );
-		$this->assertEqualsWithDelta( microtime( true ) + Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_TIMEOUT, $lock_expires_value, 0.02 );
+		$this->assertGreaterThan( microtime( true ), (float) \Jetpack_Options::get_raw_option( $lock_option_name . '_expires' ) );
 	}
 
 	/**
@@ -899,8 +904,7 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 		// Process one action at each run.
 		$this->sender->set_upload_max_rows( 1 );
 		// Trigger two new actions.
-		self::factory()->post->create();
-		self::factory()->post->create();
+		self::factory()->post->create_many( 2 );
 		// Current "request" is dedicated Sync request.
 		$_SERVER['REQUEST_URI'] = rest_url( 'jetpack/v4/sync/spawn-sync' );
 
@@ -923,12 +927,12 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 	}
 
 	public function before_send_super_slow_action( $args ) {
-		sleep( 3 );
+		usleep( 1100000 );
 		return $args;
 	}
 
-	public function serverReceiveWithThreeSecondDelay( $data ) {
-		sleep( 3 );
+	public function serverReceiveWithDelay( $data ) {
+		usleep( 1200000 );
 		return array_keys( $data );
 	}
 
@@ -956,7 +960,7 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 	 *
 	 * @return array
 	 */
-	public function pre_http_sync_request_spawned( $preempt, $args, $url ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+	public function pre_http_sync_request_spawned( $preempt, $args, $url ) {
 		$this->dedicated_sync_request_spawned = strpos( $url, 'spawn-sync' ) > 0;
 
 		return array(

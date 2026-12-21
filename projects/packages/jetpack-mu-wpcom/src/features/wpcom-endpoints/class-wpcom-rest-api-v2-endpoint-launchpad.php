@@ -43,7 +43,7 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad extends WP_REST_Controller {
 						'checklist_slug'             => array(
 							'description' => 'Checklist slug',
 							'type'        => 'string',
-							'enum'        => $this->get_checklist_slug_enums(),
+							'enum'        => $this->get_readable_checklist_slug_enums(),
 						),
 						'launchpad_context'          => array(
 							'description' => 'Screen where Launchpand instance is loaded.',
@@ -88,6 +88,7 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad extends WP_REST_Controller {
 									'description' => 'Checklist slug',
 									'type'        => 'string',
 									'enum'        => $this->get_checklist_slug_enums(),
+									'required'    => true,
 								),
 								'is_dismissed' => array(
 									'type'     => 'boolean',
@@ -120,6 +121,21 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad extends WP_REST_Controller {
 	public function get_checklist_slug_enums() {
 		$checklists = wpcom_launchpad_checklists()->get_all_task_lists();
 		return array_keys( $checklists );
+	}
+
+	/**
+	 * Returns the checklist slugs a read request may reference.
+	 *
+	 * Retired flow slugs are included so a stale client request degrades to an
+	 * empty checklist rather than a 400. Read-only: mutations use the registered
+	 * slugs from get_checklist_slug_enums() so they cannot act on a retired slug.
+	 *
+	 * @return array Array of checklist slugs.
+	 */
+	public function get_readable_checklist_slug_enums() {
+		return array_values(
+			array_unique( array_merge( $this->get_checklist_slug_enums(), wpcom_launchpad_get_retired_site_intents() ) )
+		);
 	}
 
 	/**
@@ -173,12 +189,10 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad extends WP_REST_Controller {
 			$switched_locale = switch_to_locale( $locale );
 		}
 
-		$checklist_slug = isset( $request['checklist_slug'] ) ? $request['checklist_slug'] : get_option( 'site_intent' );
-		$use_goals      = isset( $request['use_goals'] ) ? $request['use_goals'] : false;
+		$checklist_slug = $request['checklist_slug'] ?? get_option( 'site_intent' );
+		$use_goals      = $request['use_goals'] ?? false;
 
-		$launchpad_context = isset( $request['launchpad_context'] )
-			? $request['launchpad_context']
-			: null;
+		$launchpad_context = $request['launchpad_context'] ?? null;
 
 		if ( $use_goals ) {
 			// The user must be part of a cohort which should deterine which checklist to show soley on
@@ -192,7 +206,7 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad extends WP_REST_Controller {
 			'launchpad_screen'   => get_option( 'launchpad_screen' ),
 			'checklist_statuses' => get_option( 'launchpad_checklist_tasks_statuses', array() ),
 			'checklist'          => wpcom_get_launchpad_checklist_by_checklist_slug( $checklist_slug, $launchpad_context ),
-			'is_enabled'         => wpcom_get_launchpad_task_list_is_enabled( $checklist_slug ),
+			'is_enabled'         => (bool) wpcom_get_launchpad_task_list_is_enabled( $checklist_slug ),
 			'is_dismissed'       => wpcom_launchpad_is_task_list_dismissed( $checklist_slug ),
 			'is_dismissible'     => wpcom_launchpad_is_task_list_dismissible( $checklist_slug ),
 			'title'              => wpcom_get_launchpad_checklist_title_by_checklist_slug( $checklist_slug ),
@@ -222,14 +236,32 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad extends WP_REST_Controller {
 	 * Updates Launchpad-related options and returns the result
 	 *
 	 * @param WP_REST_Request $request Request object.
-	 * @return array Associative array with updated site options.
+	 * @return array|WP_Error Associative array with updated site options, or an
+	 *                        error if the request has a key the route doesn't declare.
 	 */
 	public function update_site_options( $request ) {
 		$updated = array();
 		$input   = $request->get_json_params();
+		$input   = is_array( $input ) ? $input : array();
+
+		$undeclared_keys = array_keys( array_diff_key( $input, $request->get_attributes()['args'] ?? array() ) );
+		if ( $undeclared_keys ) {
+			return new WP_Error(
+				'rest_invalid_param',
+				/* translators: %s: List of invalid parameters. */
+				sprintf( __( 'Invalid parameter(s): %s', 'jetpack-mu-wpcom' ), implode( ', ', $undeclared_keys ) ),
+				array( 'status' => 400 )
+			);
+		}
 
 		foreach ( $input as $key => $value ) {
 			switch ( $key ) {
+				case 'launchpad_screen':
+					if ( update_option( 'launchpad_screen', $value ) ) {
+						$updated[ $key ] = $value;
+					}
+					break;
+
 				case 'checklist_statuses':
 					$updated[ $key ] = wpcom_launchpad_update_task_status( $value );
 
@@ -239,7 +271,7 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad extends WP_REST_Controller {
 
 				case 'is_checklist_dismissed':
 					$checklist_slug  = $value['slug'];
-					$is_dismissed    = isset( $value['is_dismissed'] ) ? $value['is_dismissed'] : false;
+					$is_dismissed    = $value['is_dismissed'] ?? false;
 					$dismissed_until = isset( $value['dismiss_by'] ) ? $this->parse_relative_date( $value['dismiss_by'] ) : null;
 
 					wpcom_launchpad_set_task_list_dismissed( $checklist_slug, $is_dismissed, $dismissed_until );
@@ -248,12 +280,6 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad extends WP_REST_Controller {
 				case 'hide_fse_next_steps_modal':
 					$value = (bool) $value;
 					if ( wpcom_launchpad_set_fse_next_steps_modal_hidden( $value ) ) {
-						$updated[ $key ] = $value;
-					}
-					break;
-
-				default:
-					if ( update_option( $key, $value ) ) {
 						$updated[ $key ] = $value;
 					}
 					break;

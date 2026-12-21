@@ -4,7 +4,7 @@
  * `bin/teamcity-builds/jetpack-stubs/stub-defs.php` and regenerate the stubs
  * by triggering the Jetpack Staging → Update WPCOM Stubs job in TeamCity.
  *
- * Stubs automatically generated from WordPress.com commit 0079ea4c26d955b4cfca4d3eb035a2ec06f0bd68.
+ * Stubs automatically generated from WordPress.com commit 277af46b485d4c2b28b31616588717705daafc6e.
  */
 
 namespace {
@@ -52,6 +52,12 @@ namespace {
         public static function localize_url($url, $the_locale = \null)
         {
         }
+    }
+    /**
+     * @phan-return mixed
+     */
+    function wpcom_is_locale_rtl($locale)
+    {
     }
     /**
      * @return bool
@@ -157,7 +163,7 @@ namespace {
         {
         }
         /**
-         * @deprecated 
+         * @deprecated
          * @param int $user_id
          * @param int $blog_id
          * @param false $ids_only
@@ -270,6 +276,29 @@ namespace {
     function wp_get_abilities(): array
     {
     }
+    /**
+     * @param int $blog_id
+     * @param bool $non_error
+     * @return object|WP_Error
+     */
+    function woa_get_latest_transfer($blog_id, $non_error = \false)
+    {
+    }
+    /**
+     * @param int $transfer_id
+     * @param string $meta_key
+     * @return mixed|WP_Error
+     */
+    function woa_get_transfer_meta($transfer_id, $meta_key = \null)
+    {
+    }
+    /**
+     * @param integer $transfer_id
+     * @return boolean
+     */
+    function woa_is_revert_for_expired_plan($transfer_id)
+    {
+    }
     class WPCOM_External_Connections
     {
         /**
@@ -278,6 +307,12 @@ namespace {
         static function init()
         {
         }
+        /**
+         * @param int $keyring_token_id
+         * @param bool $force_external_users_refetch
+         * @param bool $force_connection_test
+         * @return array|false
+         */
         public function get_keyring_connection_item($keyring_token_id, $force_external_users_refetch = \false, $force_connection_test = \false)
         {
         }
@@ -289,15 +324,40 @@ namespace {
         public function get_external_services_list($type = \false, $blog_id = \false)
         {
         }
+        /**
+         * @param string $service
+         * @return array|false
+         */
         public function get_external_service_item($service)
         {
         }
         public function delete_keyring_connection($keyring_connection_id)
         {
         }
+        /**
+         * @param int $keyring_token_id
+         * @return bool
+         */
+        public function has_failing_cached_connection_test($keyring_token_id)
+        {
+        }
+        /**
+         * @param string $request_id
+         * @param int|null $blog_id
+         * @param bool $delete
+         * @return array|false
+         */
+        public function get_last_keyring_token_details($request_id, $blog_id = \null, $delete = \true)
+        {
+        }
     }
     abstract class ExternalMediaService
     {
+        /**
+         * @param string $service_name
+         * @param int $user_id
+         * @return Keyring_Access_Token|string|false
+         */
         public static function get_service_token($service_name, $user_id)
         {
         }
@@ -400,6 +460,12 @@ namespace {
          * @return bool
          */
         public static function start_tailored_use_case_new_site_workflows_if_eligible(int $user_id, int $blog_id, string $site_intent): bool
+        {
+        }
+    }
+    class Marketing_Survey
+    {
+        public static function submit_survey($blog_id, $user_id, $survey_id, $survey_responses)
         {
         }
     }
@@ -519,6 +585,21 @@ namespace {
         {
         }
     }
+    /**
+     * @return array{quota: int, used: int, remaining: int, resetsAt: string}
+     */
+    function posts_to_podcast_get_usage(int $blog_id, ?int $now = \null): array
+    {
+    }
+    /**
+     * @return array{id:int, queued_at:int}|null
+     */
+    function posts_to_podcast_get_active_job_record(int $blog_id): ?array
+    {
+    }
+    function posts_to_podcast_get_job_result(int $job_id): ?int
+    {
+    }
     class Publicize_Actions
     {
         /**
@@ -619,9 +700,10 @@ namespace {
     /**
      * @param int $user
      * @param bool $ignore_user_blogs
+     * @param bool $include_feeds
      * @return array
      */
-    function get_user_followed_blogs($user, $ignore_user_blogs)
+    function get_user_followed_blogs($user, $ignore_user_blogs, $include_feeds = \false)
     {
     }
     /**
@@ -692,7 +774,12 @@ namespace {
     function wpcom_is_vip_theme($stylesheet = '', $ignore_partner_themes = \false)
     {
     }
-    function wpcom_actionbar_enqueue_scripts()
+    /**
+     * @param int|array $job_id
+     * @param string $prefix
+     * @return string|array|false
+     */
+    function get_job_status($job_id, $prefix = 'wpj_')
     {
     }
     /**
@@ -732,6 +819,12 @@ namespace {
      * @return array{string, string}|false
      */
     function wpcom_get_avatar_url($id_or_email, $size = '96', $default = '', $force_display = \false, $force_default = \false)
+    {
+    }
+    /**
+     * @phan-return mixed
+     */
+    function get_blavatar($url, $size = '96', $default = \false)
     {
     }
     /**
@@ -875,6 +968,16 @@ namespace {
     function is_simple_site_redirect($blog_id = 0)
     {
     }
+    class Email_Preview_Guard
+    {
+        /**
+         * @param string $email
+         * @return true|WP_Error
+         */
+        public static function check($email)
+        {
+        }
+    }
     class Subscription_Mailer extends \WordPressMailer
     {
         public function __construct(\Blog_Subscriber $subscriber, $use_wp = \true, $locale_type = self::USER_LOCALE, $woocommerce_email_renderer = \null)
@@ -882,9 +985,13 @@ namespace {
         }
         /**
          * @param mixed $my_posts
+         * @param Blog_Subscription|null $subscription
+         * @param string $extra_text
+         * @param bool $automattcher
+         * @param array $send_args
          * @return void
          **/
-        public function send_post($my_posts, ?\Blog_Subscription $subscription = \null, $extra_text = '', $automattcher = \false)
+        public function send_post($my_posts, ?\Blog_Subscription $subscription = \null, $extra_text = '', $automattcher = \false, array $send_args = [])
         {
         }
     }
@@ -952,6 +1059,12 @@ namespace {
     function wpcom_enhanced_excerpt_extract_excerpt($args)
     {
     }
+    class FeedBag
+    {
+        public static function get_feed_id_for_blog_id($blog_id)
+        {
+        }
+    }
     function add_jetpack_submenu()
     {
     }
@@ -994,6 +1107,7 @@ namespace {
     {
         var $name = \false;
         var $meta = array();
+        var $unique_id = \false;
         /**
          * @param int $window
          * @return bool
@@ -1089,7 +1203,7 @@ namespace {
     /**
      * @param  string $url
      * @return string
-     * @internal 
+     * @internal
      */
     function staticize_subdomain($url)
     {
@@ -1128,6 +1242,21 @@ namespace {
     function get_count_private_blog_users($blog_id)
     {
     }
+    /**
+     * @param int $blog_id
+     * @param int $post_id
+     * @param bool $allow_atomic
+     * @phan-return mixed
+     */
+    function wpr_can_reblog_post($blog_id, $post_id, $allow_atomic = \false)
+    {
+    }
+    /**
+     * @return boolean
+     */
+    function wpcom_can_user_make_a_reblog()
+    {
+    }
     class WPCOM_RelatedPosts extends \Jetpack_RelatedPosts
     {
         /**
@@ -1159,7 +1288,7 @@ namespace {
     {
     }
     /**
-     * @deprecated 
+     * @deprecated
      * @return bool
     */
     function wpcom_is_jetpack_search_supported($blog_id)
@@ -1178,7 +1307,17 @@ namespace {
     {
     }
     /**
-     * @phan-return mixed
+     * @param int|false $site_id
+     * @param int $blog_id
+     * @param string $table
+     * @param string $field
+     * @param string|false $end_date
+     * @param int $num_days
+     * @param string $and
+     * @param int $limit
+     * @param bool $summarize
+     * @param bool $rollup
+     * @return array
      */
     function stats_get_daily_history($site_id, $blog_id, $table, $field, $end_date = \false, $num_days = 1, $and = '', $limit = 0, $summarize = \false, $rollup = \false)
     {
@@ -1243,12 +1382,34 @@ namespace {
     {
     }
     /**
+     * @return string
+     */
+    function wpcom_subs_get_subscription_delivery_email_default()
+    {
+    }
+    /**
+     * @param mixed $site
+     * @return string
+     */
+    function wpcom_is_theme_demo_site($site = \null)
+    {
+    }
+    /**
      * @return boolean
      */
     function wpcom_is_child_theme()
     {
     }
     function queue_publish_post($post_id, $post = \null, $old_post_status = \null)
+    {
+    }
+    /**
+     * @param int $user_id
+     * @param string $meta_key
+     * @param mixed $meta_value
+     * @return bool
+     */
+    function delete_user_attribute($user_id, $meta_key, $meta_value = '')
     {
     }
     /**
@@ -1425,7 +1586,6 @@ namespace {
     }
     class WPCOM_Feature_Flags
     {
-        const GLOBAL_STYLES_ON_PERSONAL_PLAN = 'GLOBAL_STYLES_ON_PERSONAL_PLAN';
         public static function get_features(): array
         {
         }
@@ -1443,6 +1603,12 @@ namespace {
      * @phan-return mixed
      */
     function is_graylisted($_blog_id = \NULL)
+    {
+    }
+    /**
+     * @phan-return mixed
+     */
+    function is_suspended($_blog_id = \NULL)
     {
     }
     /**
@@ -1477,6 +1643,13 @@ namespace {
      * @return bool
      */
     function wpcom_is_premium_theme($stylesheet = '')
+    {
+    }
+    /**
+     * @param string $stylesheet
+     * @return string
+     */
+    function wpcom_get_theme_showcase_url($stylesheet = '')
     {
     }
     class Jetpack_Fonts_Typekit
@@ -1544,6 +1717,14 @@ namespace {
     {
     }
     /**
+     * @param int $user_id
+     * @param bool $fallback_to_blog
+     * @return bool|string
+     */
+    function wpcom_switch_to_user_locale($user_id = \null, $fallback_to_blog = \true)
+    {
+    }
+    /**
      * @param int $blog_id
      * @return bool|string
      */
@@ -1558,10 +1739,44 @@ namespace {
     {
     }
     /**
+     * @param $unload_locale
+     * @return bool|string
+     */
+    function wpcom_restore_current_locale($unload_locale = \false)
+    {
+    }
+    /**
      * @param string $lang_code
      * @return int|false
      */
     function get_lang_id_by_code($lang_code)
+    {
+    }
+}
+namespace A8C\Atomic {
+    /**
+     * @param  int $blog_id
+     * @param  bool $include_incomplete
+     * @return bool
+     */
+    function is_wpcom_atomic($blog_id, $include_incomplete = false)
+    {
+    }
+    /**
+     * @param int $blog_id
+     * @return bool
+     */
+    function has_site_pending_automated_transfer($blog_id)
+    {
+    }
+}
+namespace A8C\Atomic\Eligibility {
+    /**
+     * @param int $blog_id
+     * @param int $user_id
+     * @return array
+     */
+    function get_status_for_site($blog_id, $user_id)
     {
     }
 }
@@ -1702,29 +1917,25 @@ namespace Publicize {
     {
     }
     /**
+     * @param int $blog_id
+     * @return bool
+     */
+    function can_use_per_connection_templates($blog_id = 0): bool
+    {
+    }
+    /**
      * @param \WP_Post $post
-     * @param array<int, array{id?: string, network: string, message?: string, is_social_post?: bool}> $items
+     * @param array $items
+     * @param array $post_intent
      * @return array<int, array<string, mixed>>
      */
-    function render_messages_for_networks(\WP_Post $post, array $items): array
+    function render_messages(\WP_Post $post, array $items, array $post_intent = array()): array
     {
     }
     /**
-     * @param \WP_Post $post
-     * @param string $network
-     * @param string|null $template
-     * @param int|null $char_limit
-     * @param bool $is_social_post
-     * @return string|null
+     * @return array<string, array{title:string}>
      */
-    function render_message_for_network(\WP_Post $post, string $network, ?string $template = null, ?int $char_limit = null, bool $is_social_post = false): ?string
-    {
-    }
-    /**
-     * @param int $blog_id
-     * @return array
-     */
-    function get_x_usage(int $blog_id = 0): array
+    function get_supported_placeholders(): array
     {
     }
 }
@@ -1846,7 +2057,12 @@ namespace WPCOM\Jetpack_AI\Usage {
         public static function get_costs()
         {
         }
-        public static function get_upgrade_url($blog_id)
+        /**
+         * @param int $blog_id
+         * @param string $source
+         * @return string|null
+         */
+        public static function get_upgrade_url($blog_id, string $source = '')
         {
         }
     }

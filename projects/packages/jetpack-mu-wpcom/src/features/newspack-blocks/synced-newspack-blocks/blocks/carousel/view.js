@@ -11,9 +11,7 @@ import './view.scss';
 
 if ( typeof window !== 'undefined' ) {
 	domReady( () => {
-		const blocksArray = Array.from(
-			document.querySelectorAll( '.wp-block-newspack-blocks-carousel' )
-		);
+		const blocksArray = Array.from( document.querySelectorAll( '.wp-block-newspack-blocks-carousel' ) );
 		blocksArray.forEach( block => {
 			// Initialize Swiper only when the carousel becomes visible.
 			const observer = new IntersectionObserver(
@@ -22,7 +20,7 @@ if ( typeof window !== 'undefined' ) {
 						if ( entry.isIntersecting ) {
 							const slidesPerView = parseInt( block.dataset.slidesPerView );
 							const slideCount = parseInt( block.dataset.slideCount );
-							createSwiper(
+							const swiper = createSwiper(
 								{
 									block,
 									container: block.querySelector( '.swiper' ),
@@ -40,6 +38,9 @@ if ( typeof window !== 'undefined' ) {
 									spaceBetween: 16,
 								}
 							);
+							if ( swiper ) {
+								observer.unobserve( block );
+							}
 						}
 					} );
 				},

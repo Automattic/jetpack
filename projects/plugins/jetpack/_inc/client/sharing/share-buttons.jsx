@@ -2,7 +2,7 @@ import { getRedirectUrl } from '@automattic/jetpack-components';
 import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { __, _x } from '@wordpress/i18n';
 import { Component } from 'react';
-import BlockThemeNotice from 'components/block-theme-notice';
+import Button from 'components/button';
 import Card from 'components/card';
 import { withModuleSettingsFormHelpers } from 'components/module-settings/with-module-settings-form-helpers';
 import { ModuleToggle } from 'components/module-toggle';
@@ -20,6 +20,21 @@ export const ShareButtons = withModuleSettingsFormHelpers(
 			} );
 		}
 
+		switchToSharingBlock = () => {
+			analytics.tracks.recordEvent( 'jetpack_wpa_module_toggle', {
+				module: 'sharedaddy',
+				toggled: 'off',
+			} );
+
+			this.props.updateOptions(
+				{ sharedaddy: false },
+				{
+					progress: __( 'Deactivating legacy sharing…', 'jetpack' ),
+					success: __( 'Sharing has been deactivated.', 'jetpack' ),
+				}
+			);
+		};
+
 		render() {
 			const siteAdminUrl = this.props.siteAdminUrl,
 				hasSharingBlock = this.props.hasSharingBlock,
@@ -27,48 +42,37 @@ export const ShareButtons = withModuleSettingsFormHelpers(
 				isActive = this.props.getOptionValue( 'sharedaddy' );
 
 			const shouldShowSharingBlock = isBlockTheme && hasSharingBlock;
+			const isForcedActive =
+				isActive && this.props.getModule?.( 'sharedaddy' )?.override === 'active';
+			let description = __(
+				'Add sharing buttons so visitors can share your posts and pages on social media with a couple of quick clicks.',
+				'jetpack'
+			);
+			if ( shouldShowSharingBlock ) {
+				description = isActive
+					? __( 'Legacy sharing buttons cannot be customized on block themes.', 'jetpack' )
+					: _x(
+							'Choose where the Sharing Buttons block goes on your posts and pages.',
+							'Sharing block migration instruction',
+							'jetpack'
+						);
+			}
 
 			const sharingModuleSupportUrl = getRedirectUrl( 'jetpack-support-sharing' );
 
-			/**
-			 * Sharing configuration link.
-			 *
-			 * This link can be different depending on your site setup:
-			 * - Do you use a block-based theme and is the sharing block available?
-			 * - Is the site connected to WordPress.com?
-			 * - Is the site in offline mode?
-			 * - Is the site using the classic admin interface?
-			 *
-			 * @return {import('react').ReactNode} A card with the sharing configuration link.
-			 */
-			const configCard = () => {
-				const cardProps = {
-					compact: true,
-					className: 'jp-settings-card__configure-link',
-					href: `${ siteAdminUrl }options-general.php?page=sharing`,
-					onClick: this.trackClickConfigure,
-				};
-
-				if ( shouldShowSharingBlock ) {
-					cardProps.href = `${ siteAdminUrl }site-editor.php?path=%2Fwp_template`;
-				}
-
-				return <Card { ...cardProps }>{ __( 'Configure your sharing buttons', 'jetpack' ) }</Card>;
-			};
+			// Settings > Sharing configures legacy sharing while it is on, and the block's placement once it is off.
+			const showConfigCard = shouldShowSharingBlock ? ! isActive : isActive;
 
 			/**
-			 * Sharing module toggle, and suggestion to use the sharing block.
+			 * Use the legacy toggle where needed; otherwise offer block themes the switch to the Sharing Buttons block.
 			 *
-			 * If the sharing block is available,
-			 * we suggest to use it instead of the legacy module.
-			 *
-			 * @return {import('react').ReactNode} A module toggle.
+			 * @return {import('react').ReactNode} The sharing module action, if any.
 			 */
-			const moduleToggle = () => {
+			const moduleAction = () => {
 				const toggle = (
 					<ModuleToggle
 						slug="sharedaddy"
-						disabled={ this.props.isSavingAnyOption( 'sharedaddy' ) }
+						disabled={ isForcedActive || this.props.isSavingAnyOption( 'sharedaddy' ) }
 						activated={ isActive }
 						toggleModule={ this.props.toggleModuleNow }
 					>
@@ -78,22 +82,22 @@ export const ShareButtons = withModuleSettingsFormHelpers(
 					</ModuleToggle>
 				);
 
-				// If the sharing block is not available,
-				// only display the legacy module toggle.
-				if ( ! shouldShowSharingBlock ) {
+				if ( ! shouldShowSharingBlock || isForcedActive ) {
 					return toggle;
 				}
 
-				// If the sharing block is available,
-				// Let's suggest the sharing block as an alternative.
+				if ( ! isActive ) {
+					return null;
+				}
+
+				const isSwitching = this.props.isSavingAnyOption( 'sharedaddy' );
+
 				return (
-					<>
-						{ toggle }
-						<BlockThemeNotice
-							isModuleActive={ isActive }
-							redirectSlug="jetpack-support-sharing-block"
-						/>
-					</>
+					<Button rna compact disabled={ isSwitching } onClick={ this.switchToSharingBlock }>
+						{ isSwitching
+							? _x( 'Switching…', 'Button caption', 'jetpack' )
+							: __( 'Switch to Sharing Buttons block', 'jetpack' ) }
+					</Button>
 				);
 			};
 
@@ -115,18 +119,23 @@ export const ShareButtons = withModuleSettingsFormHelpers(
 							link: shouldShowSharingBlock
 								? getRedirectUrl( 'jetpack-support-sharing-block' )
 								: sharingModuleSupportUrl,
+							wpcomLink: 'https://wordpress.com/support/sharing/',
 						} }
 					>
-						<p>
-							{ __(
-								'Add sharing buttons so visitors can share your posts and pages on social media with a couple of quick clicks.',
-								'jetpack'
-							) }
-						</p>
-						{ moduleToggle() }
+						<p>{ description }</p>
+						{ moduleAction() }
 					</SettingsGroup>
 
-					{ ( isActive || shouldShowSharingBlock ) && configCard() }
+					{ showConfigCard && (
+						<Card
+							compact
+							className="jp-settings-card__configure-link"
+							href={ `${ siteAdminUrl }options-general.php?page=sharing` }
+							onClick={ this.trackClickConfigure }
+						>
+							{ __( 'Configure your sharing buttons', 'jetpack' ) }
+						</Card>
+					) }
 				</SettingsCard>
 			);
 		}

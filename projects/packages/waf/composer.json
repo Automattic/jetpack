@@ -4,7 +4,8 @@
 	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
 	"require": {
-		"php": ">=7.2",
+		"php": ">=7.4",
+		"ext-tokenizer": "*",
 		"automattic/jetpack-connection": "@dev",
 		"automattic/jetpack-constants": "@dev",
 		"automattic/jetpack-ip": "@dev",
@@ -32,7 +33,6 @@
 			"phpunit-select-config tests/php/integration/phpunit.#.xml.dist --colors=always",
 			"phpunit-select-config tests/php/unit/phpunit.#.xml.dist --colors=always"
 		],
-		"test-coverage": "tests/action-test-coverage.sh",
 		"test-coverage-html": [
 			"php -dpcov.directory=. ./vendor/bin/phpunit-select-config tests/php/integration/phpunit.#.xml.dist --coverage-html ./coverage",
 			"php -dpcov.directory=. ./vendor/bin/phpunit-select-config tests/php/unit/phpunit.#.xml.dist --coverage-html ./coverage"
@@ -41,12 +41,9 @@
 			"@test-php-integration",
 			"@test-php-unit"
 		],
-		"test-php-unit": [
-			"phpunit-select-config tests/php/unit/phpunit.#.xml.dist --colors=always"
-		],
-		"test-php-integration": [
-			"phpunit-select-config tests/php/integration/phpunit.#.xml.dist --colors=always"
-		]
+		"test-php-coverage": "tests/action-test-coverage.sh",
+		"test-php-integration": "phpunit-select-config tests/php/integration/phpunit.#.xml.dist --colors=always",
+		"test-php-unit": "phpunit-select-config tests/php/unit/phpunit.#.xml.dist --colors=always"
 	},
 	"repositories": [
 		{
@@ -60,19 +57,13 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"autotagger": true,
 		"mirror-repo": "Automattic/jetpack-waf",
 		"textdomain": "jetpack-waf",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-waf/compare/v${old}...v${new}"
 		},
 		"branch-alias": {
-			"dev-trunk": "0.28.x-dev"
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
+			"dev-trunk": "0.33.x-dev"
 		}
 	}
 }

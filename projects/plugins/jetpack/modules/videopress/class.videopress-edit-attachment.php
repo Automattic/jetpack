@@ -40,7 +40,39 @@ class VideoPress_Edit_Attachment {
 		add_filter( 'wp_ajax_save-attachment', array( $this, 'save_fields' ), -1 );
 		add_filter( 'wp_ajax_save-attachment-compat', array( $this, 'save_fields' ), -1 );
 
+		add_action( 'admin_notices', array( $this, 'show_save_error_notice' ) );
+
 		add_action( 'add_meta_boxes', array( $this, 'configure_meta_boxes' ), 10, 2 );
+	}
+
+	/**
+	 * The transient that holds a failed save's message for the current user.
+	 *
+	 * @return string
+	 */
+	private static function save_error_transient_key() {
+		return 'videopress_attachment_save_error_' . get_current_user_id();
+	}
+
+	/**
+	 * Show the message of a failed WordPress.com save once, on the attachment's edit screen.
+	 *
+	 * @return void
+	 */
+	public function show_save_error_notice() {
+		$key     = self::save_error_transient_key();
+		$message = get_transient( $key );
+
+		if ( false === $message ) {
+			return;
+		}
+
+		delete_transient( $key );
+
+		printf(
+			'<div class="notice notice-error is-dismissible"><p>%s</p></div>',
+			esc_html( (string) $message )
+		);
 	}
 
 	/**
@@ -92,10 +124,10 @@ class VideoPress_Edit_Attachment {
 
 		$post_title      = isset( $_POST['post_title'] ) ? sanitize_text_field( wp_unslash( $_POST['post_title'] ) ) : null;
 		$post_excerpt    = isset( $_POST['post_excerpt'] ) ? sanitize_textarea_field( wp_unslash( $_POST['post_excerpt'] ) ) : null;
-		$rating          = isset( $attachment['rating'] ) ? $attachment['rating'] : null;
-		$display_embed   = isset( $attachment['display_embed'] ) ? $attachment['display_embed'] : 0;
-		$allow_download  = isset( $attachment['allow_download'] ) ? $attachment['allow_download'] : 0;
-		$privacy_setting = isset( $attachment['privacy_setting'] ) ? $attachment['privacy_setting'] : VIDEOPRESS_PRIVACY::SITE_DEFAULT;
+		$rating          = $attachment['rating'] ?? null;
+		$display_embed   = $attachment['display_embed'] ?? 0;
+		$allow_download  = $attachment['allow_download'] ?? 0;
+		$privacy_setting = $attachment['privacy_setting'] ?? VIDEOPRESS_PRIVACY::SITE_DEFAULT;
 
 		$result = Videopress_Attachment_Metadata::persist_metadata(
 			$post['ID'],
@@ -111,6 +143,11 @@ class VideoPress_Edit_Attachment {
 
 		if ( is_wp_error( $result ) ) {
 			$post['errors']['videopress']['errors'][] = $result->get_error_message();
+
+			// The media modal reads the response, so only the regular form save needs the redirect and notice.
+			if ( ! wp_doing_ajax() ) {
+				set_transient( self::save_error_transient_key(), $result->get_error_message(), MINUTE_IN_SECONDS );
+			}
 			return $post;
 		}
 
@@ -162,7 +199,7 @@ class VideoPress_Edit_Attachment {
 		}
 
 		$info          = (object) $meta['videopress'];
-		$file_statuses = isset( $meta['file_statuses'] ) ? $meta['file_statuses'] : array();
+		$file_statuses = $meta['file_statuses'] ?? array();
 
 		$guid = get_post_meta( $post_id, 'videopress_guid', true );
 
@@ -250,7 +287,8 @@ class VideoPress_Edit_Attachment {
 		$meta = wp_get_attachment_metadata( $post_id );
 		$info = (object) $meta['videopress'];
 
-		$is_public = VIDEOPRESS_PRIVACY::IS_PUBLIC === $info->privacy_setting || ( VIDEOPRESS_PRIVACY::SITE_DEFAULT === $info->privacy_setting && ! ( new Status() )->is_private_site() );
+		$privacy_setting = $info->privacy_setting ?? VIDEOPRESS_PRIVACY::SITE_DEFAULT;
+		$is_public       = VIDEOPRESS_PRIVACY::IS_PUBLIC === $privacy_setting || ( VIDEOPRESS_PRIVACY::SITE_DEFAULT === $privacy_setting && ! ( new Status() )->is_private_site() );
 		/* Translators: %s is the video title */
 		$alt_text = sprintf( __( 'Poster image for video: %s', 'jetpack' ), get_the_title( $post_id ) );
 		?>
@@ -351,7 +389,7 @@ class VideoPress_Edit_Attachment {
 			"attachments-{$info->post_id}-displayembed",
 			"attachments[{$info->post_id}][display_embed]",
 			__( 'Display share menu and allow viewers to copy a link or embed this video', 'jetpack' ),
-			isset( $info->display_embed ) ? $info->display_embed : 0
+			$info->display_embed ?? 0
 		);
 	}
 
@@ -384,7 +422,7 @@ class VideoPress_Edit_Attachment {
 			VIDEOPRESS_PRIVACY::IS_PRIVATE   => __( 'Private', 'jetpack' ),
 		);
 
-		$displayed_privacy_setting = intval( isset( $info->privacy_setting ) ? $info->privacy_setting : VIDEOPRESS_PRIVACY::SITE_DEFAULT );
+		$displayed_privacy_setting = intval( $info->privacy_setting ?? VIDEOPRESS_PRIVACY::SITE_DEFAULT );
 
 		$out = "<select name='attachments[{$info->post_id}][privacy_setting]'>";
 		foreach ( $privacy_settings as $r => $label ) {
@@ -416,7 +454,7 @@ class VideoPress_Edit_Attachment {
 			'R-17'  => 'R',
 		);
 
-		$displayed_rating = isset( $info->rating ) ? $info->rating : null;
+		$displayed_rating = $info->rating ?? null;
 
 		// X-18 was previously supported but is now removed to better comply with our TOS.
 		if ( 'X-18' === $displayed_rating ) {

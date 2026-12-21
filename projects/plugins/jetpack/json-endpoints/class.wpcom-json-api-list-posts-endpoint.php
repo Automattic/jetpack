@@ -21,7 +21,7 @@ new WPCOM_JSON_API_List_Posts_Endpoint(
 			'$site' => '(int|string) Site ID or domain',
 		),
 		'rest_route'                           => '/posts',
-		'rest_min_jp_version'                  => '14.5-a.2',
+		'rest_min_jp_version'                  => '15.9',
 
 		'allow_fallback_to_jetpack_blog_token' => true,
 
@@ -163,7 +163,7 @@ class WPCOM_JSON_API_List_Posts_Endpoint extends WPCOM_JSON_API_Post_Endpoint {
 		}
 
 		// let's be explicit about defaulting to 'post'.
-		$args['type'] = isset( $args['type'] ) ? $args['type'] : 'post';
+		$args['type'] ??= 'post';
 
 		// make sure the user can read or edit the requested post type(s).
 		if ( is_array( $args['type'] ) ) {
@@ -188,13 +188,21 @@ class WPCOM_JSON_API_List_Posts_Endpoint extends WPCOM_JSON_API_Post_Endpoint {
 			);
 		}
 
+		$status = $this->filter_readable_post_statuses( $status, $args['type'] );
+		if ( null === $status ) {
+			return array(
+				'found' => 0,
+				'posts' => array(),
+			);
+		}
+
 		$query = array(
 			'posts_per_page' => $args['number'],
 			'order'          => $args['order'],
 			'orderby'        => $args['order_by'],
 			'post_type'      => $args['type'],
 			'post_status'    => $status,
-			'post_parent'    => isset( $args['parent_id'] ) ? $args['parent_id'] : null,
+			'post_parent'    => $args['parent_id'] ?? null,
 			'author'         => isset( $args['author'] ) && 0 < $args['author'] ? $args['author'] : null,
 			's'              => isset( $args['search'] ) && '' !== $args['search'] ? $args['search'] : null,
 			'fields'         => 'ids',
@@ -230,13 +238,10 @@ class WPCOM_JSON_API_List_Posts_Endpoint extends WPCOM_JSON_API_Post_Endpoint {
 		}
 
 		$sticky = get_option( 'sticky_posts' );
-		if (
-			isset( $args['sticky'] )
-		&&
-			$sticky
-		&&
-			is_array( $sticky )
-		) {
+		if ( ! is_array( $sticky ) ) {
+			$sticky = array();
+		}
+		if ( isset( $args['sticky'] ) && $sticky ) {
 			if ( $args['sticky'] ) {
 				$query['post__in'] = isset( $args['include'] ) ? array_merge( $query['post__in'], $sticky ) : $sticky;
 			} else {
@@ -249,7 +254,7 @@ class WPCOM_JSON_API_List_Posts_Endpoint extends WPCOM_JSON_API_Post_Endpoint {
 		}
 
 		if ( isset( $args['exclude'] ) ) {
-			$query['post__not_in'] = array_merge( $query['post__not_in'], (array) $args['exclude'] );
+			$query['post__not_in'] = isset( $query['post__not_in'] ) ? array_merge( $query['post__not_in'], (array) $args['exclude'] ) : (array) $args['exclude'];
 		}
 
 		if ( isset( $args['exclude_tree'] ) && is_post_type_hierarchical( $args['type'] ) ) {
@@ -335,7 +340,9 @@ class WPCOM_JSON_API_List_Posts_Endpoint extends WPCOM_JSON_API_Post_Endpoint {
 			$query['column'] = $args['column'];
 		}
 
+		$this->limit_private_posts_to_readable( $query );
 		$wp_query = new WP_Query( $query );
+		$this->remove_private_posts_limit();
 		if ( $this->date_range ) {
 			remove_filter( 'posts_where', array( $this, 'handle_date_range' ) );
 			$this->date_range = array();
