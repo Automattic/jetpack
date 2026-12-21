@@ -24,6 +24,7 @@
 .metricContainer {
 	position: absolute;
 	top: 50%;
+	/* stylelint-disable-next-line property-disallowed-list -- Centers with the translate below in either direction. */
 	left: 50%;
 	transform: translate(-50%, -50%);
 	pointer-events: none;
