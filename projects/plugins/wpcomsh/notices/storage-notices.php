@@ -6,6 +6,42 @@
  */
 
 /**
+ * Whether WordPress.com records that this site is paired with a staging site (`WPCOM_HAS_STAGING_SITE`).
+ *
+ * @return bool
+ */
+function wpcomsh_has_staging_site() {
+	$value = wpcomsh_get_atomic_persistent_data()->WPCOM_HAS_STAGING_SITE; // phpcs:ignore WordPress.NamingConventions.ValidVariableName
+
+	return $value !== null && (bool) json_decode( $value );
+}
+
+/**
+ * Appends a note that the plan's storage is split evenly between the production and staging sites.
+ *
+ * @param string $message The storage usage message.
+ *
+ * @return string
+ */
+function wpcomsh_add_staging_storage_note( $message ) {
+	if ( get_option( 'wpcom_is_staging_site' ) ) {
+		$note = __( 'This staging site and its production site split your plan’s storage in half.', 'wpcomsh' );
+	} elseif ( wpcomsh_has_staging_site() ) {
+		$note = __( 'This site and its staging site split your plan’s storage in half.', 'wpcomsh' );
+	} else {
+		return $message;
+	}
+
+	return sprintf(
+		'%1$s %2$s <a href="%3$s" target="_blank" rel="noopener noreferrer">%4$s</a>',
+		$message,
+		$note,
+		esc_url( 'https://wordpress.com/support/how-to-create-a-staging-site/' ),
+		esc_html__( 'Learn more', 'wpcomsh' )
+	);
+}
+
+/**
  * Appends a note that VideoPress videos don't count toward the upload limit, when VideoPress is active.
  *
  * @param string $message The storage usage message.
@@ -66,6 +102,7 @@ function wpcomsh_storage_notices() {
 		size_format( $space_quota, 1 ),
 		number_format_i18n( ( $space_used / $space_quota ) * 100.0 )
 	);
+	$message = wpcomsh_add_staging_storage_note( $message );
 	$message = wpcomsh_add_videopress_storage_note( $message );
 
 	printf(
@@ -107,6 +144,7 @@ function wpcomsh_display_disk_space_usage() {
 		size_format( $space_quota, 1 ),
 		number_format_i18n( ( $space_used / $space_quota ) * 100.0 )
 	);
+	$message = wpcomsh_add_staging_storage_note( $message );
 	$message = wpcomsh_add_videopress_storage_note( $message );
 
 	printf( '<p>%s</p>', wp_kses_post( $message ) );
