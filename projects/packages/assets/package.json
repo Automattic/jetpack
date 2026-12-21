@@ -23,7 +23,7 @@
 		"concurrently": "10.0.5",
 		"jest": "30.5.2",
 		"md5": "2.3.0",
-		"webpack": "5.113.0",
+		"webpack": "5.114.1",
 		"webpack-cli": "7.2.1"
 	}
 }
