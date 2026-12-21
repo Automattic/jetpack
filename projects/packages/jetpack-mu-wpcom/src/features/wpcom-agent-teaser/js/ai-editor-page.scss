@@ -20,9 +20,10 @@
 	// `Text` brings against WP Admin's styles.
 	& &__title {
 		font-family: wpcom-agent-teaser-recoleta, Georgia, serif;
-		font-size: 44px;
+		// The design's 44px over 52px, down to 32px on a narrow screen.
+		font-size: clamp(32px, 7vw, 44px);
 		font-weight: var(--wpds-typography-font-weight-default);
-		line-height: 52px;
+		line-height: calc(52 / 44);
 		letter-spacing: 0.2px;
 		text-wrap: balance;
 	}
