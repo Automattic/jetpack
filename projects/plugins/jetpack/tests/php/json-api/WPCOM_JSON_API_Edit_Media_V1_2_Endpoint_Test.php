@@ -177,4 +177,128 @@ class WPCOM_JSON_API_Edit_Media_V1_2_Endpoint_Test extends WP_UnitTestCase {
 		$this->assertWPError( $result );
 		$this->assertSame( array(), Jetpack_Media::get_original_media( $this->attachment_id ) );
 	}
+
+	/**
+	 * Run a callback while the attached file can't be updated.
+	 *
+	 * @param callable $callback Callback to run.
+	 * @return mixed The callback's return value.
+	 */
+	private function with_failing_attached_file_update( $callback ) {
+		$fail = function ( $check, $object_id, $meta_key ) {
+			return '_wp_attached_file' === $meta_key ? false : $check;
+		};
+
+		add_filter( 'update_post_metadata', $fail, 10, 3 );
+		$result = $callback();
+		remove_filter( 'update_post_metadata', $fail );
+
+		return $result;
+	}
+
+	/**
+	 * List the files in the attachment's folder.
+	 *
+	 * @return array
+	 */
+	private function list_files() {
+		return scandir( dirname( get_attached_file( $this->attachment_id ) ) );
+	}
+
+	/**
+	 * A first edit that can't update the attached file must fail and leave nothing behind, so its retry is applied.
+	 */
+	public function test_failed_attached_file_update_leaves_nothing_behind() {
+		$image         = file_get_contents( __DIR__ . '/../files/jetpack.jpg' );
+		$original_file = get_attached_file( $this->attachment_id );
+		$files         = $this->list_files();
+
+		$result = $this->with_failing_attached_file_update(
+			function () use ( $image ) {
+				return $this->edit_by_url( $image );
+			}
+		);
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'update_error', $result->get_error_code() );
+		$this->assertSame( array(), Jetpack_Media::get_original_media( $this->attachment_id ) );
+		$this->assertSame( $files, $this->list_files() );
+
+		$this->assertNotWPError( $this->edit_by_url( $image ) );
+		$this->assertNotSame( $original_file, get_attached_file( $this->attachment_id ) );
+	}
+
+	/**
+	 * A restore that can't update the attached file must fail, but keep the snapshot and the original file.
+	 */
+	public function test_failed_restore_keeps_the_original() {
+		$image         = file_get_contents( __DIR__ . '/../files/jetpack.jpg' );
+		$original_file = get_attached_file( $this->attachment_id );
+
+		$this->assertNotWPError( $this->edit_by_url( $image ) );
+		$snapshot = Jetpack_Media::get_original_media( $this->attachment_id );
+
+		$result = $this->with_failing_attached_file_update(
+			function () use ( $image ) {
+				return $this->edit_by_url( $image );
+			}
+		);
+
+		$this->assertWPError( $result );
+		$this->assertEquals( $snapshot, Jetpack_Media::get_original_media( $this->attachment_id ) );
+		$this->assertSame( array(), Jetpack_Media::get_revision_history( $this->attachment_id ) );
+		$this->assertFileExists( $original_file );
+	}
+
+	/**
+	 * Restoring an item that already uses its original file is not a failure, although no meta changes.
+	 */
+	public function test_restoring_the_current_original_succeeds() {
+		$image         = file_get_contents( __DIR__ . '/../files/jetpack.jpg' );
+		$original_file = get_attached_file( $this->attachment_id );
+
+		$this->assertNotWPError( $this->edit_by_url( $image ) );
+		$this->assertNotSame( $original_file, get_attached_file( $this->attachment_id ) );
+
+		$this->assertNotWPError( $this->edit_by_url( $image ) );
+		$this->assertSame( $original_file, get_attached_file( $this->attachment_id ) );
+
+		$this->assertNotWPError( $this->edit_by_url( $image ) );
+		$this->assertSame( $original_file, get_attached_file( $this->attachment_id ) );
+		$this->assertSame( array(), Jetpack_Media::get_revision_history( $this->attachment_id ) );
+		$this->assertFileExists( $original_file );
+	}
+
+	/**
+	 * `edit_media_file()` must only remove the snapshot and the files its own failed edit added.
+	 */
+	public function test_edit_media_file_failed_update_leaves_nothing_behind() {
+		$new_file = dirname( get_attached_file( $this->attachment_id ) ) . '/new-upload.jpg';
+		$handle   = \Patchwork\redefine(
+			'Jetpack_Media::save_temporary_file',
+			function () use ( $new_file ) {
+				copy( __DIR__ . '/../files/jetpack.jpg', $new_file );
+				return array(
+					'file' => $new_file,
+					'type' => 'image/jpeg',
+				);
+			}
+		);
+		$edit     = function () {
+			return Jetpack_Media::edit_media_file( $this->attachment_id, array() );
+		};
+
+		$this->assertWPError( $this->with_failing_attached_file_update( $edit ) );
+		$this->assertSame( array(), Jetpack_Media::get_original_media( $this->attachment_id ) );
+		$this->assertFileDoesNotExist( $new_file );
+
+		$snapshot = Jetpack_Media::get_snapshot( get_post( $this->attachment_id ) );
+		add_post_meta( $this->attachment_id, Jetpack_Media::WP_ORIGINAL_MEDIA, $snapshot, true );
+
+		$this->assertWPError( $this->with_failing_attached_file_update( $edit ) );
+		$this->assertEquals( $snapshot, Jetpack_Media::get_original_media( $this->attachment_id ) );
+		$this->assertSame( array(), Jetpack_Media::get_revision_history( $this->attachment_id ) );
+
+		\Patchwork\restore( $handle ); // @phan-suppress-current-line PhanTypeMismatchArgumentNullable -- redefine() returns a handle here.
+	}
 }
