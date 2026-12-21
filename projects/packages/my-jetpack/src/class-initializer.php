@@ -330,6 +330,8 @@ class Initializer {
 			add_action( $hook, array( __CLASS__, 'forget_held_module' ) );
 		}
 		add_action( 'jetpack_site_disconnected', array( __CLASS__, 'forget_held_modules' ) );
+		// Stored purchases belong to the site as connected, and must not answer for it reconnected elsewhere.
+		add_action( 'jetpack_site_disconnected', array( Wpcom_Products::class, 'reset_purchases_cache' ) );
 
 		/**
 		 * Fires after the My Jetpack package is initialized

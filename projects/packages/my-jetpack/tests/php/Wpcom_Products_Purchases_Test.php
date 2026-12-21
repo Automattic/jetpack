@@ -155,6 +155,23 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 	}
 
 	/**
+	 * A fetch stores what it fetched for requests that miss the lock, and resetting the cache forgets it.
+	 */
+	public function test_fetch_stores_the_purchases_until_the_cache_is_reset() {
+		add_filter( 'pre_http_request', array( $this, 'succeed_http_request' ) );
+
+		Wpcom_Products::get_site_current_purchases();
+		$stored = get_option( Wpcom_Products::PURCHASES_LAST_FETCHED_OPTION );
+
+		$this->assertSame( array( 'jetpack_complete' ), $this->product_slugs( $stored['purchases'] ?? null ) );
+		$this->assertEqualsWithDelta( time(), $stored['fetched_at'] ?? 0, 5 );
+
+		Wpcom_Products::reset_purchases_cache();
+
+		$this->assertFalse( get_option( Wpcom_Products::PURCHASES_LAST_FETCHED_OPTION ) );
+	}
+
+	/**
 	 * Requests that miss the cache together ask WPCOM once, while the others serve the last fetch.
 	 *
 	 * @param string   $lock             The lock row: free, held by another request, or stale.
@@ -282,11 +299,12 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 	 */
 	public static function concurrent_refresh_data() {
 		return array(
-			'lock held, last fetch served'          => array( 'held', 600, 0 ),
-			'lock held, nothing stored, fetched'    => array( 'held', null, 1 ),
-			'lock taken just after another fetch'   => array( 'free', 0, 0 ),
-			'lock taken, last fetch too old, fetch' => array( 'free', 600, 1 ),
-			'stale lock taken over, fetched'        => array( 'stale', null, 1 ),
+			'lock held, recent fetch served'           => array( 'held', 30, 0 ),
+			'lock held, fetch over a minute old'       => array( 'held', 600, 1 ),
+			'lock held, nothing stored, fetched'       => array( 'held', null, 1 ),
+			'lock taken just after another fetch'      => array( 'free', 0, 0 ),
+			'lock taken, last fetch too old, fetch'    => array( 'free', 30, 1 ),
+			'abandoned lock taken over, then released' => array( 'stale', null, 1 ),
 		);
 	}
 }

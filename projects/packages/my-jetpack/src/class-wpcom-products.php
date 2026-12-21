@@ -51,6 +51,13 @@ class Wpcom_Products {
 	const PURCHASES_LAST_FETCHED_OPTION = 'my_jetpack_purchases_last_fetched';
 
 	/**
+	 * How old, in seconds, the stored purchases may be and still answer while another request refreshes them
+	 *
+	 * @var int
+	 */
+	const PURCHASES_LAST_FETCHED_MAX_AGE = 60;
+
+	/**
 	 * The option row that lets only one request at a time fetch the purchases from WPCOM
 	 *
 	 * @var string
@@ -413,7 +420,8 @@ class Wpcom_Products {
 		$lock = self::acquire_purchases_refresh_lock();
 
 		try {
-			$stored = self::get_last_fetched_purchases( null !== $lock );
+			// The lock holder reuses only a fetch from moments ago; the others serve one up to a minute old instead of asking WPCOM too.
+			$stored = self::get_last_fetched_purchases( null !== $lock ? self::MY_JETPACK_PURCHASES_CACHE_DURATION : self::PURCHASES_LAST_FETCHED_MAX_AGE );
 			if ( null === $stored ) {
 				return self::fetch_site_current_purchases();
 			}
@@ -472,10 +480,10 @@ class Wpcom_Products {
 	/**
 	 * Gets the purchases another request stored, read from the database rather than this request's option cache.
 	 *
-	 * @param bool $fresh_only Whether to return them only when fetched within the cache duration.
+	 * @param int $max_age How old, in seconds, they may be.
 	 * @return mixed|null Null when none are stored, or when they are older than allowed.
 	 */
-	private static function get_last_fetched_purchases( $fresh_only ) {
+	private static function get_last_fetched_purchases( $max_age ) {
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- get_option() still holds what this request loaded before another one stored a refresh.
@@ -485,7 +493,7 @@ class Wpcom_Products {
 			return null;
 		}
 
-		if ( $fresh_only && time() - (int) $stored['fetched_at'] >= self::MY_JETPACK_PURCHASES_CACHE_DURATION ) {
+		if ( time() - (int) $stored['fetched_at'] >= $max_age ) {
 			return null;
 		}
 
