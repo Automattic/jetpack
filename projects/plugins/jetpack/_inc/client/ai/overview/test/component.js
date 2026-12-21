@@ -53,17 +53,19 @@ describe( 'normalizeUsage', () => {
 		expect( usage.requestsAvailable ).toBe( 0 );
 	} );
 
-	test( 'paid: no numbers, no upgrade', () => {
+	test( 'paid without a fair-usage limit: keeps the period count and reset date, no limit, no upgrade', () => {
 		const usage = normalizeUsage( paidPayload() );
 
 		expect( usage.isFree ).toBe( false );
-		expect( usage.requestsCount ).toBeNull();
+		expect( usage.isUnlimited ).toBe( true );
+		expect( usage.requestsCount ).toBe( 340 );
 		expect( usage.requestsLimit ).toBeNull();
 		expect( usage.requestsAvailable ).toBeNull();
+		expect( usage.resetsOn ).toBe( '2026-09-01' );
 		expect( usage.showUpgrade ).toBe( false );
 	} );
 
-	test( 'fixed tier: treated as paid — no numbers, no upgrade', () => {
+	test( 'fixed tier: no numbers, no upgrade', () => {
 		const usage = normalizeUsage( tieredPayload() );
 
 		expect( usage.isFree ).toBe( false );
