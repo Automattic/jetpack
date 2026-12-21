@@ -1,7 +1,6 @@
 const webpack = require( 'webpack' );
 const path = require( 'path' );
 const jetpackWebpackConfig = require( '@automattic/jetpack-webpack-config/webpack' );
-const CopyPlugin = require( 'copy-webpack-plugin' );
 
 const imageGuideCopyPatterns = [
 	{
@@ -9,6 +8,10 @@ const imageGuideCopyPatterns = [
 			path.dirname( require.resolve( '@automattic/jetpack-image-guide' ) ),
 			'guide.css'
 		),
+		// Emit as `.min.css` so the concatenation serving path treats it as already
+		// minified and skips re-minification (consistent with guide.min.js). The file is
+		// already minified at build time, so re-minifying it is redundant.
+		filename: 'guide.min.css',
 	},
 ];
 
@@ -18,7 +21,7 @@ module.exports = [
 	 */
 	{
 		entry: {
-			index: './app/assets/src/js/index.tsx',
+			index: [ './app/assets/src/js/index.tsx', './app/assets/src/js/modern-overview-upgrade.tsx' ],
 		},
 		mode: jetpackWebpackConfig.mode,
 		devtool: jetpackWebpackConfig.devtool,
@@ -29,19 +32,6 @@ module.exports = [
 		},
 		optimization: {
 			...jetpackWebpackConfig.optimization,
-			minimizer: [
-				/**
-				 * mck89/peast (used by wp i18n make-pot) can't correctly parse a ParenthesizedExpression generated from react-router.
-				 * Somehow, setting this causes that code from react-router to be tree-shaken out.
-				 */
-				jetpackWebpackConfig.TerserPlugin( {
-					terserOptions: {
-						enclose: true,
-					},
-				} ),
-				jetpackWebpackConfig.CssMinimizerPlugin(),
-			],
-
 			splitChunks: {
 				minChunks: 2,
 			},
@@ -79,13 +69,7 @@ module.exports = [
 					filename: 'jetpack-boost.css',
 				},
 				DependencyExtractionPlugin: {
-					requestMap: {
-						// Bundle @wordpress/theme and @wordpress/private-apis inline —
-						// they're transitive deps of @wordpress/ui but aren't registered
-						// as script handles in WP core, so externalizing them breaks enqueue.
-						'@wordpress/theme': { external: false },
-						'@wordpress/private-apis': { external: false },
-					},
+					bundleWpUiDeps: true,
 				},
 			} ),
 			new webpack.ProvidePlugin( {
@@ -111,7 +95,17 @@ module.exports = [
 				// Handle CSS.
 				jetpackWebpackConfig.CssRule( {
 					extensions: [ 'css', 'sass', 'scss' ],
-					extraLoaders: [ { loader: 'sass-loader', options: { api: 'modern-compiler' } } ],
+					extraLoaders: [
+						{
+							loader: 'postcss-loader',
+							options: {
+								postcssOptions: {
+									config: path.join( __dirname, 'postcss.config.js' ),
+								},
+							},
+						},
+						{ loader: 'sass-loader', options: { api: 'modern-compiler' } },
+					],
 				} ),
 
 				// Handle images.
@@ -137,7 +131,10 @@ module.exports = [
 		devtool: jetpackWebpackConfig.devtool,
 		output: {
 			path: path.resolve( './app/modules/image-guide/dist' ),
-			filename: 'guide.js',
+			clean: true,
+			// The .min.js name bypasses Boost's ES5-era PHP minifier, which corrupts modern syntax.
+			filename: 'guide.min.js',
+			copy: imageGuideCopyPatterns,
 		},
 		optimization: {
 			...jetpackWebpackConfig.optimization,
@@ -150,10 +147,7 @@ module.exports = [
 			},
 		},
 		node: false,
-		plugins: [
-			...jetpackWebpackConfig.StandardPlugins(),
-			new CopyPlugin( { patterns: imageGuideCopyPatterns } ),
-		],
+		plugins: [ ...jetpackWebpackConfig.StandardPlugins() ],
 		module: {
 			strictExportPresence: true,
 			rules: [

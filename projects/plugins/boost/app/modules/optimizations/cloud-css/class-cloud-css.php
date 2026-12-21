@@ -10,7 +10,6 @@ use Automattic\Jetpack_Boost\Contracts\Needs_To_Be_Ready;
 use Automattic\Jetpack_Boost\Contracts\Needs_Website_To_Be_Public;
 use Automattic\Jetpack_Boost\Contracts\Optimization;
 use Automattic\Jetpack_Boost\Lib\Cornerstone\Cornerstone_Utils;
-use Automattic\Jetpack_Boost\Lib\Critical_CSS\Admin_Bar_Compatibility;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_Invalidator;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_State;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_Storage;
@@ -18,6 +17,7 @@ use Automattic\Jetpack_Boost\Lib\Critical_CSS\Display_Critical_CSS;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Generator;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Regenerate;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Source_Providers\Source_Providers;
+use Automattic\Jetpack_Boost\Lib\Environment_Change_Detector;
 use Automattic\Jetpack_Boost\Lib\Premium_Features;
 use Automattic\Jetpack_Boost\REST_API\Contracts\Has_Always_Available_Endpoints;
 use Automattic\Jetpack_Boost\REST_API\Endpoints\Update_Cloud_CSS;
@@ -38,6 +38,8 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 
 	/** Requesting a regeneration because the previous request had failed and this is a followup attempt to regenerate Critical CSS. */
 	const REGENERATE_REASON_FOLLOWUP = 'followup';
+
+	const STYLE_REGENERATION_HOOK = 'jetpack_boost_cloud_css_style_regeneration';
 
 	/**
 	 * Critical CSS storage class instance.
@@ -61,6 +63,10 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 	public function setup() {
 		add_action( 'wp', array( $this, 'display_critical_css' ) );
 		add_action( 'save_post', array( $this, 'handle_save_post' ), 10, 2 );
+		add_action( 'save_post', array( $this, 'handle_style_save' ), 10, 3 );
+		add_action( 'deleted_post', array( $this, 'handle_template_reset' ), 10, 2 );
+		add_action( 'transition_post_status', array( $this, 'handle_template_unpublish' ), 10, 3 );
+		add_action( self::STYLE_REGENERATION_HOOK, array( $this, 'regenerate_after_style_save' ) );
 		add_action( 'jetpack_boost_critical_css_invalidated', array( $this, 'handle_critical_css_invalidated' ) );
 		add_filter( 'jetpack_boost_total_problem_count', array( $this, 'update_total_problem_count' ) );
 
@@ -133,22 +139,13 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 			// If Cloud CSS is still generating and the user is logged in, render the status information in a comment.
 			if ( $pending && is_user_logged_in() ) {
 				$display = new Display_Critical_CSS( '/* ' . __( 'Jetpack Boost is currently generating critical css for this page', 'jetpack-boost' ) . ' */' );
-				add_action( 'wp_head', array( $display, 'display_critical_css' ), 0 );
+				add_action( 'wp_head', array( $display, 'display_critical_css' ), Display_Critical_CSS::HEAD_PRIORITY );
 			}
 			return;
 		}
 
-		if ( defined( 'WP_DEBUG' ) && WP_DEBUG === true ) {
-			$critical_css = "/* Critical CSS Key: {$this->paths->get_current_critical_css_key()} */\n" . $critical_css;
-		}
-
-		$display = new Display_Critical_CSS( $critical_css );
-		add_action( 'wp_head', array( $display, 'display_critical_css' ), 0 );
-		add_filter( 'style_loader_tag', array( $display, 'asynchronize_stylesheets' ), 10, 4 );
-		add_action( 'wp_footer', array( $display, 'onload_flip_stylesheets' ) );
-
-		// Ensure admin bar compatibility.
-		Admin_Bar_Compatibility::init();
+		$display = new Display_Critical_CSS( $critical_css, $this->paths->get_current_critical_css_key() );
+		$display->register_hooks();
 	}
 
 	/**
@@ -185,7 +182,7 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 	/**
 	 * Handle regeneration of Cloud CSS when a post is saved.
 	 */
-	public function handle_save_post( $post_id, $post ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+	public function handle_save_post( $post_id, $post ) {
 		if ( ! $post || ! isset( $post->post_type ) || ! is_post_publicly_viewable( $post ) ) {
 			return;
 		}
@@ -204,11 +201,90 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 		}
 	}
 
+	/**
+	 * Schedule a regeneration of every provider after a template or site-wide style is saved.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param int      $post_id The ID of the saved post.
+	 * @param \WP_Post $post    The saved post.
+	 * @param bool     $update  Whether this is an update of an existing post.
+	 * @return void
+	 */
+	public function handle_style_save( $post_id, $post, $update = true ) {
+		if ( ! Environment_Change_Detector::is_site_style_save( $post, $update ) ) {
+			return;
+		}
+
+		$this->schedule_style_regeneration();
+	}
+
+	/**
+	 * Treat a template reset as a save, as Environment_Change_Detector::handle_template_reset() does.
+	 *
+	 * @since $$next-version$$
+	 * @param int           $post_id The deleted post's ID.
+	 * @param \WP_Post|null $post    The deleted post.
+	 * @return void
+	 */
+	public function handle_template_reset( $post_id, $post = null ) {
+		if ( $post instanceof \WP_Post && in_array( $post->post_type, Environment_Change_Detector::TEMPLATE_POST_TYPES, true ) ) {
+			$this->handle_style_save( $post_id, $post );
+		}
+	}
+
+	/**
+	 * Treat trashing or unpublishing a template as a reset, as Environment_Change_Detector::handle_template_unpublish() does.
+	 *
+	 * @since $$next-version$$
+	 * @param string   $new_status The post's new status.
+	 * @param string   $old_status The post's previous status.
+	 * @param \WP_Post $post       The post.
+	 * @return void
+	 */
+	public function handle_template_unpublish( $new_status, $old_status, $post ) {
+		if ( Environment_Change_Detector::is_template_unpublish( $new_status, $old_status, $post ) ) {
+			$this->schedule_style_regeneration();
+		}
+	}
+
+	/**
+	 * Schedule a regeneration of every provider five minutes from now, replacing any already scheduled.
+	 *
+	 * @return void
+	 */
+	private function schedule_style_regeneration() {
+		// One Site Editor save writes several of these posts, so wait for the last.
+		wp_clear_scheduled_hook( self::STYLE_REGENERATION_HOOK );
+		wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, self::STYLE_REGENERATION_HOOK );
+	}
+
+	/**
+	 * Regenerate every provider, serving the current Cloud CSS until the new one arrives.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return void
+	 */
+	public function regenerate_after_style_save() {
+		// Boost Cloud batches `save_post` requests for hours but runs this one promptly.
+		$this->regenerate_cloud_css( self::REGENERATE_REASON_INVALIDATED, $this->get_all_providers() );
+		Cloud_CSS_Followup::schedule();
+	}
+
 	public function regenerate_cloud_css( $reason, $providers ) {
 		$result = $this->generate_cloud_css( $reason, $providers );
 		if ( is_wp_error( $result ) ) {
-			$state = new Critical_CSS_State();
-			$state->set_error( $result->get_error_message() )->save();
+			// Some connection errors, such as `tokens_locked`, have no message.
+			$message = $result->get_error_message();
+			$state   = new Critical_CSS_State();
+			$state->set_error( $message ? $message : $result->get_error_code() )->save();
+
+			// Follow-ups also run through here, so any refused request is retried hourly until the cloud accepts.
+			Cloud_CSS_Followup::schedule();
+		} elseif ( in_array( $reason, array( self::REGENERATE_REASON_USER_REQUEST, self::REGENERATE_REASON_INVALIDATED, self::REGENERATE_REASON_CORNERSTONE_UPDATE ), true ) ) {
+			// These send every current provider, so a pending style regeneration is redundant. A follow-up resends only the stored ones.
+			wp_clear_scheduled_hook( self::STYLE_REGENERATION_HOOK );
 		}
 		return $result;
 	}

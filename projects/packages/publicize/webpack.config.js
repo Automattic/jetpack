@@ -7,6 +7,21 @@ const socialWebpackConfig = {
 	output: {
 		...jetpackWebpackConfig.output,
 		path: path.resolve( './build' ),
+		// Service-walkthrough illustrations referenced by
+		// `_inc/components/services/utils.tsx` via runtime URLs (so the
+		// chassis esbuild pipeline, which doesn't configure a binary
+		// loader, can consume them too). Copy them verbatim into the
+		// shared `build/assets/` directory; both bundlers resolve via
+		// `JetpackScriptData.social.assets_url + 'assets/<file>'`.
+		copy: [
+			{
+				from: path.resolve( __dirname, '_inc/assets' ),
+				to: 'assets',
+				globOptions: {
+					ignore: [ '**/*.ts' ],
+				},
+			},
+		],
 	},
 	optimization: {
 		...jetpackWebpackConfig.optimization,
@@ -68,7 +83,6 @@ module.exports = [
 	{
 		...socialWebpackConfig,
 		entry: {
-			'social-admin-page': './_inc/entry-points/social-admin-page.tsx',
 			'block-editor-jetpack': './_inc/entry-points/block-editor-jetpack.tsx',
 			'block-editor-social': './_inc/entry-points/block-editor-social.tsx',
 		},

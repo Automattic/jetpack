@@ -1,10 +1,10 @@
 === Jetpack Starter Plugin ===
 Contributors: automattic,
 Tags: jetpack, stuff
-Requires at least: 6.8
-Requires PHP: 7.2
-Tested up to: 7.0
-Stable tag: 0.10.0
+Requires at least: 7.1
+Requires PHP: 7.4
+Tested up to: 7.2
+Stable tag: 0.12.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,26 +33,10 @@ directory take precedence. For example, `/assets/screenshot-1.png` would win ove
 2. This is the second screen shot
 
 == Changelog ==
-### 0.10.0 - 2026-04-10
-#### Added
-- Add Jetpack Protect details page for users without the dedicated Jetpack Protect plugin.
-
+### 0.12.0 - 2026-12-10
 #### Changed
-- Dependencies: Update lock file to keep root requirements in sync.
-- My Jetpack: Check red bubble notification async when cache is not available.
-- Remove header border-bottom from the admin page for a cleaner unified header appearance.
-- Switch to Native TypeScript compiler based on Go.
-- Update admin page footer design.
-- Update composer.lock.
-- Update dependencies.
-- Update design of the sidebar upsell.
+- General: Update minimum WordPress version to 7.1, tested up to 7.2.
 - Update package dependencies.
-
-#### Removed
-- General: Update minimum WordPress version to 6.8.
-
-#### Fixed
-- Admin Page: Restore border on header component.
 
 == Arbitrary section ==
 

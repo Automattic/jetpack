@@ -15,7 +15,7 @@ add_action( 'admin_notices', 'pcg_guard_render_block_notice' );
  * plugin being activated and redirects with a notice on any failure.
  */
 function pcg_guard_maybe_block_activation() {
-	if ( ! apply_filters( 'pcg_guard_activation', false ) ) {
+	if ( ! apply_filters( 'pcg_guard_activation', true ) ) {
 		return;
 	}
 	if ( ! current_user_can( 'activate_plugins' ) ) {
@@ -29,6 +29,9 @@ function pcg_guard_maybe_block_activation() {
 		$action = sanitize_text_field( wp_unslash( $_REQUEST['action2'] ?? '' ) );
 	}
 	if ( ! in_array( $action, array( 'activate', 'activate-plugin', 'activate-selected' ), true ) ) {
+		return;
+	}
+	if ( pcg_force_override_active( 'activate_plugins' ) ) {
 		return;
 	}
 
@@ -114,21 +117,48 @@ function pcg_guard_evaluate_plugins( $plugins ) {
 
 	$blocked_plugin = pcg_guard_get_blocked_plugin( $result, $paths );
 	if ( '' !== $blocked_plugin ) {
-		return array(
+		$blocked = array(
 			$blocked_plugin => pcg_guard_format_block_reason( $result ),
 		);
+	} else {
+		// Verdict didn't pin a specific plugin (e.g. probe terminated without a
+		// JSON body, or the captured `file` was outside any candidate's tree).
+		// Surface a batch-level message so we don't blame an arbitrary plugin.
+		$reason = sprintf(
+			/* translators: 1: locale-formatted list of plugin basenames; 2: probe verdict reason. */
+			__( 'One of these plugins caused a fatal during the pre-flight check: %1$s. Reason: %2$s', 'jetpack-mu-wpcom' ),
+			wp_sprintf_l( '%l', array_keys( $paths ) ),
+			pcg_guard_format_block_reason( $result )
+		);
+		$blocked = array( '' => $reason );
 	}
 
-	// Verdict didn't pin a specific plugin (e.g. probe terminated without a
-	// JSON body, or the captured `file` was outside any candidate's tree).
-	// Surface a batch-level message so we don't blame an arbitrary plugin.
-	$reason = sprintf(
-		/* translators: 1: locale-formatted list of plugin basenames; 2: probe verdict reason. */
-		__( 'One of these plugins caused a fatal during the pre-flight check: %1$s. Reason: %2$s', 'jetpack-mu-wpcom' ),
-		wp_sprintf_l( '%l', array_keys( $paths ) ),
-		pcg_guard_format_block_reason( $result )
+	pcg_guard_log_blocked_activation( array_keys( $paths ), $blocked, $result );
+
+	return $blocked;
+}
+
+/**
+ * Log an activation block to logstash. Best-effort.
+ *
+ * @param string[]             $checked Probe batch as basenames.
+ * @param array<string,string> $blocked Map of basename => admin-notice reason. Empty-string key = batch-level fallback.
+ * @param array                $result  Probe verdict from PCG_Load_Tester::test().
+ * @return void
+ */
+function pcg_guard_log_blocked_activation( array $checked, array $blocked, array $result ) {
+	pcg_log_event(
+		'Activation blocked',
+		array(
+			'checked' => $checked,
+			'blocked' => array_keys( $blocked ),
+			'status'  => (string) ( $result['status'] ?? '' ),
+			// Basename only — absolute paths leak install layout.
+			'file'    => isset( $result['file'] ) ? basename( (string) $result['file'] ) : '',
+			'line'    => (int) ( $result['line'] ?? 0 ),
+			'reason'  => (string) ( $result['message'] ?? '' ),
+		)
 	);
-	return array( '' => $reason );
 }
 
 /**
@@ -224,6 +254,25 @@ function pcg_guard_format_block_reason( $result ) {
 }
 
 /**
+ * Look up a plugin's human-readable Name header. Returns '' when the
+ * file is unreadable or the header is empty.
+ *
+ * @param string $basename Plugin basename (e.g. "akismet/akismet.php").
+ * @return string
+ */
+function pcg_guard_plugin_display_name( $basename ) {
+	$path = WP_PLUGIN_DIR . '/' . ltrim( $basename, '/' );
+	if ( ! is_file( $path ) ) {
+		return '';
+	}
+	if ( ! function_exists( 'get_plugin_data' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+	}
+	$data = get_plugin_data( $path, false, false );
+	return isset( $data['Name'] ) ? (string) $data['Name'] : '';
+}
+
+/**
  * Render the admin notice. Messages are pulled from a per-user transient
  * set by the guard before the redirect.
  */
@@ -252,7 +301,44 @@ function pcg_guard_render_block_notice() {
 				</li>
 			<?php endforeach; ?>
 		</ul>
-		<p><?php esc_html_e( 'No plugins were activated to prevent a site crash. Investigate the error before trying again.', 'jetpack-mu-wpcom' ); ?></p>
+		<p><?php esc_html_e( 'No plugins were activated to prevent a site crash. Investigate the error before trying again, or:', 'jetpack-mu-wpcom' ); ?></p>
+		<ul style="list-style:disc;padding-inline-start:24px;margin-block-end:0;">
+			<?php foreach ( $messages as $plugin => $reason ) : ?>
+				<?php
+				if ( '' === (string) $plugin ) {
+					continue;
+				}
+				$retry_url   = wp_nonce_url(
+					add_query_arg(
+						array(
+							'action'    => 'activate',
+							'plugin'    => $plugin,
+							'pcg_force' => '1',
+						),
+						self_admin_url( 'plugins.php' )
+					),
+					'activate-plugin_' . $plugin
+				);
+				$plugin_name = pcg_guard_plugin_display_name( $plugin );
+				?>
+				<li>
+					<a href="<?php echo esc_url( $retry_url ); ?>" class="button-link">
+						<?php
+						if ( '' !== $plugin_name ) {
+							printf(
+								/* translators: %s: plugin display name. */
+								esc_html__( 'Activate %s anyway', 'jetpack-mu-wpcom' ),
+								esc_html( $plugin_name )
+							);
+						} else {
+							esc_html_e( 'Activate anyway', 'jetpack-mu-wpcom' );
+						}
+						?>
+					</a>
+				</li>
+			<?php endforeach; ?>
+			<li><?php pcg_force_render_bypass_form(); ?></li>
+		</ul>
 	</div>
 	<?php
 }

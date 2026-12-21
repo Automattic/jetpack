@@ -1,0 +1,5 @@
+{
+	"name": "@automattic/jetpack-premium-analytics-widget-devices",
+	"private": true,
+	"type": "module"
+}

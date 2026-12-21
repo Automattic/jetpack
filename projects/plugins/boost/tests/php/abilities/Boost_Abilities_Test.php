@@ -9,12 +9,12 @@
  * @package automattic/jetpack-boost
  */
 
-// @phan-file-suppress PhanUndeclaredFunction, PhanUndeclaredClassMethod @phan-suppress-current-line UnusedSuppression -- Abilities API added in WP 6.9.
-
 namespace Automattic\Jetpack_Boost\Tests\Abilities;
 
 use Automattic\Jetpack\WP_Abilities\Registrar;
 use Automattic\Jetpack_Boost\Abilities\Boost_Abilities;
+use Automattic\Jetpack_Boost\Lib\Status;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Page_Cache_Setup;
 use PHPUnit\Framework\Attributes\CoversClass;
 use WorDBless\BaseTestCase;
 
@@ -116,15 +116,25 @@ class Boost_Abilities_Test extends BaseTestCase {
 	}
 
 	public function test_every_spec_has_required_keys(): void {
-		$required = array( 'label', 'description', 'input_schema', 'execute_callback', 'permission_callback', 'meta' );
+		$required = array( 'label', 'description', 'input_schema', 'output_schema', 'execute_callback', 'permission_callback', 'meta' );
 		foreach ( Boost_Abilities::get_abilities() as $slug => $spec ) {
 			foreach ( $required as $key ) {
 				$this->assertArrayHasKey( $key, $spec, "Ability {$slug} missing key {$key}." );
 			}
 			$this->assertArrayHasKey( 'annotations', $spec['meta'] );
+			$this->assertArrayHasKey( 'public', $spec['meta'] );
+			$this->assertTrue( $spec['meta']['public'], "Ability {$slug} must set meta.public=true." );
 			$this->assertArrayHasKey( 'show_in_rest', $spec['meta'] );
+			$this->assertTrue( $spec['meta']['show_in_rest'], "Ability {$slug} must be visible in REST." );
 			$this->assertArrayHasKey( 'additionalProperties', $spec['input_schema'] );
 			$this->assertFalse( $spec['input_schema']['additionalProperties'], "Ability {$slug} input_schema must set additionalProperties: false." );
+		}
+	}
+
+	public function test_every_spec_declares_an_output_schema_shape(): void {
+		foreach ( Boost_Abilities::get_abilities() as $slug => $spec ) {
+			$this->assertArrayHasKey( 'type', $spec['output_schema'], "Ability {$slug} output_schema must declare a type." );
+			$this->assertContains( $spec['output_schema']['type'], array( 'array', 'object' ), "Ability {$slug} output_schema must return a structured value." );
 		}
 	}
 
@@ -146,6 +156,133 @@ class Boost_Abilities_Test extends BaseTestCase {
 		$abilities = Boost_Abilities::get_abilities();
 		$this->assertTrue( $abilities['jetpack-boost/get-modules']['meta']['annotations']['readonly'] );
 		$this->assertTrue( $abilities['jetpack-boost/get-speed-score']['meta']['annotations']['readonly'] );
+	}
+
+	public function test_get_modules_public_read_contract_does_not_drift(): void {
+		$ability = Boost_Abilities::get_abilities()['jetpack-boost/get-modules'];
+
+		$this->assertSame( array( Boost_Abilities::class, 'can_view_modules' ), $ability['permission_callback'] );
+		$this->assertSame(
+			array(
+				'readonly'    => true,
+				'destructive' => false,
+				'idempotent'  => true,
+			),
+			$ability['meta']['annotations']
+		);
+
+		$this->assertSame( 'object', $ability['input_schema']['type'] );
+		$this->assertSame( array(), $ability['input_schema']['default'] );
+		$this->assertFalse( $ability['input_schema']['additionalProperties'] );
+		$this->assertSame( array( 'slug', 'status', 'search' ), array_keys( $ability['input_schema']['properties'] ) );
+		$this->assertSame( 'string', $ability['input_schema']['properties']['slug']['type'] );
+		$this->assertSame( 1, $ability['input_schema']['properties']['slug']['minLength'] );
+		$this->assertSame( array( 'active', 'inactive', 'available', 'optimizing' ), $ability['input_schema']['properties']['status']['enum'] );
+		$this->assertSame( 'string', $ability['input_schema']['properties']['search']['type'] );
+		$this->assertSame( 1, $ability['input_schema']['properties']['search']['minLength'] );
+
+		$this->assertSame( 'array', $ability['output_schema']['type'] );
+		$this->assertSame( 'object', $ability['output_schema']['items']['type'] );
+		$this->assertSame( array( 'slug', 'active', 'available', 'optimizing' ), array_keys( $ability['output_schema']['items']['properties'] ) );
+		$this->assertSame( 'string', $ability['output_schema']['items']['properties']['slug']['type'] );
+		$this->assertSame( 'boolean', $ability['output_schema']['items']['properties']['active']['type'] );
+		$this->assertSame( 'boolean', $ability['output_schema']['items']['properties']['available']['type'] );
+		$this->assertSame( 'boolean', $ability['output_schema']['items']['properties']['optimizing']['type'] );
+	}
+
+	public function test_get_speed_score_public_read_contract_does_not_drift(): void {
+		$ability = Boost_Abilities::get_abilities()['jetpack-boost/get-speed-score'];
+
+		$this->assertSame( array( Boost_Abilities::class, 'can_view_modules' ), $ability['permission_callback'] );
+		$this->assertSame(
+			array(
+				'readonly'    => true,
+				'destructive' => false,
+				'idempotent'  => true,
+			),
+			$ability['meta']['annotations']
+		);
+
+		$this->assertSame( 'object', $ability['input_schema']['type'] );
+		$this->assertSame( array(), $ability['input_schema']['default'] );
+		$this->assertSame( array(), $ability['input_schema']['properties'] );
+		$this->assertFalse( $ability['input_schema']['additionalProperties'] );
+
+		$this->assertSame( 'object', $ability['output_schema']['type'] );
+		$this->assertSame( array( 'mobile', 'desktop', 'timestamp', 'is_stale', 'has_history' ), array_keys( $ability['output_schema']['properties'] ) );
+		$this->assertSame( array( 'integer', 'null' ), $ability['output_schema']['properties']['mobile']['type'] );
+		$this->assertSame( array( 'integer', 'null' ), $ability['output_schema']['properties']['desktop']['type'] );
+		$this->assertSame( array( 'integer', 'null' ), $ability['output_schema']['properties']['timestamp']['type'] );
+		$this->assertSame( 'boolean', $ability['output_schema']['properties']['is_stale']['type'] );
+		$this->assertSame( 'boolean', $ability['output_schema']['properties']['has_history']['type'] );
+	}
+
+	public function test_set_module_status_public_write_contract_does_not_drift(): void {
+		$ability = Boost_Abilities::get_abilities()['jetpack-boost/set-module-status'];
+
+		$this->assertSame( array( Boost_Abilities::class, 'can_manage_modules' ), $ability['permission_callback'] );
+		$this->assertSame(
+			array(
+				'readonly'    => false,
+				'destructive' => false,
+				'idempotent'  => true,
+			),
+			$ability['meta']['annotations']
+		);
+		$this->assertTrue( $ability['meta']['show_in_rest'] );
+		$this->assertSame(
+			array(
+				'public' => true,
+				'type'   => 'tool',
+			),
+			$ability['meta']['mcp']
+		);
+
+		$this->assertSame( 'object', $ability['input_schema']['type'] );
+		$this->assertSame( array( 'slug', 'active' ), $ability['input_schema']['required'] );
+		$this->assertFalse( $ability['input_schema']['additionalProperties'] );
+		$this->assertSame( array( 'slug', 'active' ), array_keys( $ability['input_schema']['properties'] ) );
+		$this->assertSame( 'string', $ability['input_schema']['properties']['slug']['type'] );
+		$this->assertSame( 1, $ability['input_schema']['properties']['slug']['minLength'] );
+		$this->assertSame( 'boolean', $ability['input_schema']['properties']['active']['type'] );
+
+		$this->assertSame( 'object', $ability['output_schema']['type'] );
+		$this->assertSame( array( 'slug', 'active', 'changed', 'notices' ), array_keys( $ability['output_schema']['properties'] ) );
+		$this->assertSame( 'string', $ability['output_schema']['properties']['slug']['type'] );
+		$this->assertSame( 'boolean', $ability['output_schema']['properties']['active']['type'] );
+		$this->assertSame( 'boolean', $ability['output_schema']['properties']['changed']['type'] );
+	}
+
+	public function test_clear_page_cache_public_write_contract_does_not_drift(): void {
+		$ability = Boost_Abilities::get_abilities()['jetpack-boost/clear-page-cache'];
+
+		$this->assertSame( array( Boost_Abilities::class, 'can_manage_modules' ), $ability['permission_callback'] );
+		$this->assertSame(
+			array(
+				'readonly'    => false,
+				'destructive' => false,
+				'idempotent'  => true,
+			),
+			$ability['meta']['annotations']
+		);
+		$this->assertTrue( $ability['meta']['show_in_rest'] );
+		$this->assertSame(
+			array(
+				'public' => true,
+				'type'   => 'tool',
+			),
+			$ability['meta']['mcp']
+		);
+
+		$this->assertSame( 'object', $ability['input_schema']['type'] );
+		$this->assertSame( array(), $ability['input_schema']['default'] );
+		$this->assertSame( array(), $ability['input_schema']['properties'] );
+		$this->assertFalse( $ability['input_schema']['additionalProperties'] );
+
+		$this->assertSame( 'object', $ability['output_schema']['type'] );
+		$this->assertSame( array( 'cleared', 'message' ), array_keys( $ability['output_schema']['properties'] ) );
+		$this->assertSame( 'boolean', $ability['output_schema']['properties']['cleared']['type'] );
+		$this->assertSame( 'string', $ability['output_schema']['properties']['message']['type'] );
 	}
 
 	/** -------------------- Registrar wiring -------------------- */
@@ -174,49 +311,7 @@ class Boost_Abilities_Test extends BaseTestCase {
 		);
 	}
 
-	public function test_init_registers_directly_when_lifecycle_actions_already_fired(): void {
-		// Spy assertions key off should_register(), which Registrar guards behind
-		// function_exists() checks for the WP 6.9+ Abilities API surface.
-		if ( ! function_exists( 'wp_register_ability_category' ) || ! function_exists( 'wp_register_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available (WP < 6.9).' );
-		}
-
-		// Simulate a late-loading deployment: the lifecycle actions ran before our init().
-		do_action( Registrar::CATEGORIES_INIT_ACTION );
-		do_action( Registrar::ABILITIES_INIT_ACTION );
-
-		// Spy on the shared registration filter — Registrar calls it once per category and once per ability,
-		// so a non-zero call count proves register_category()/register_abilities() ran synchronously.
-		$invocations = array();
-		$spy         = function ( $enabled, $type, $slug ) use ( &$invocations ) {
-			$invocations[] = array( $type, $slug );
-			return $enabled;
-		};
-		add_filter( 'jetpack_wp_abilities_should_register', $spy, 10, 3 );
-
-		Boost_Abilities::init();
-
-		remove_filter( 'jetpack_wp_abilities_should_register', $spy, 10 );
-
-		// The synchronous branch must NOT add hooks for actions that already fired.
-		$this->assertFalse(
-			has_action( Registrar::CATEGORIES_INIT_ACTION, array( Boost_Abilities::class, 'register_category' ) ),
-			'Late-load path should call register_category() directly, not hook the already-fired action.'
-		);
-		$this->assertFalse(
-			has_action( Registrar::ABILITIES_INIT_ACTION, array( Boost_Abilities::class, 'register_abilities' ) )
-		);
-
-		$types = array_column( $invocations, 0 );
-		$this->assertContains( 'category', $types, 'register_category() must run synchronously when CATEGORIES_INIT_ACTION already fired.' );
-		$this->assertContains( 'ability', $types, 'register_abilities() must run synchronously when ABILITIES_INIT_ACTION already fired.' );
-	}
-
 	public function test_register_abilities_registers_every_slug(): void {
-		if ( ! function_exists( 'wp_get_abilities' ) || ! function_exists( 'wp_register_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available (WP < 6.9).' );
-		}
-
 		// `wp_register_ability_category` and `wp_register_ability` only run inside their
 		// respective lifecycle actions; firing them directly mirrors what core does.
 		Boost_Abilities::init();
@@ -232,10 +327,6 @@ class Boost_Abilities_Test extends BaseTestCase {
 	}
 
 	public function test_register_abilities_injects_category_on_specs_that_omit_it(): void {
-		if ( ! function_exists( 'wp_get_abilities' ) || ! function_exists( 'wp_register_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available (WP < 6.9).' );
-		}
-
 		Boost_Abilities::init();
 		do_action( Registrar::CATEGORIES_INIT_ACTION );
 		do_action( Registrar::ABILITIES_INIT_ACTION );
@@ -248,10 +339,6 @@ class Boost_Abilities_Test extends BaseTestCase {
 	}
 
 	public function test_per_ability_allow_list_filter_is_respected(): void {
-		if ( ! function_exists( 'wp_get_abilities' ) || ! function_exists( 'wp_register_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available (WP < 6.9).' );
-		}
-
 		add_filter(
 			'jetpack_wp_abilities_should_register',
 			static function ( $enabled, $type, $_slug ) {
@@ -484,6 +571,78 @@ class Boost_Abilities_Test extends BaseTestCase {
 		$this->assertFalse( $second['changed'], 'Second call with the same desired state must be a no-op.' );
 
 		delete_option( $option_name );
+	}
+
+	public function test_set_module_status_runs_page_cache_setup_and_reports_its_failure(): void {
+		$option_name = 'jetpack_boost_status_page-cache';
+		delete_option( $option_name );
+		// Plain permalinks fail verification, before any setup step writes.
+		update_option( 'permalink_structure', '' );
+
+		$result = Boost_Abilities::set_module_status(
+			array(
+				'slug'   => 'page_cache',
+				'active' => true,
+			)
+		);
+
+		$stays_on = ( new Status( 'page_cache' ) )->get();
+		delete_option( $option_name );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_boost_page_cache_setup_failed', $result->get_error_code() );
+		$this->assertStringContainsString( 'not-using-permalinks', $result->get_error_message() );
+		$this->assertTrue( (bool) $stays_on, 'Page Cache must stay on when its setup fails.' );
+		$this->assertSame( array( 'notices' => array() ), $result->get_error_data() );
+	}
+
+	public function test_set_module_status_passes_on_page_cache_setup_notices(): void {
+		$option_name = 'jetpack_boost_status_page-cache';
+		delete_option( $option_name );
+		update_option( 'permalink_structure', '' );
+		// Stands in for the notice setup adds when it switches off WP Super Cache, which needs its config on disk.
+		$notice  = array(
+			'title'   => 'WP Super Cache Has Been Deactivated',
+			'message' => 'Only one caching system can be used at a time.',
+		);
+		$notices = new \ReflectionProperty( Page_Cache_Setup::class, 'notices' );
+		// @todo Remove this call once we no longer need to support PHP <8.1.
+		if ( PHP_VERSION_ID < 80100 ) {
+			$notices->setAccessible( true );
+		}
+		$notices->setValue( null, array( $notice ) );
+
+		$result = Boost_Abilities::set_module_status(
+			array(
+				'slug'   => 'page_cache',
+				'active' => true,
+			)
+		);
+
+		$notices->setValue( null, array() );
+		delete_option( $option_name );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( array( 'notices' => array( $notice ) ), $result->get_error_data() );
+	}
+
+	public function test_set_module_status_treats_a_saved_on_status_as_unchanged(): void {
+		$option_name = 'jetpack_boost_status_minify-css';
+		// update_option() stores true as "1", which is what a later read returns.
+		update_option( $option_name, '1' );
+
+		$result = Boost_Abilities::set_module_status(
+			array(
+				'slug'   => 'minify_css',
+				'active' => true,
+			)
+		);
+
+		delete_option( $option_name );
+
+		$this->assertIsArray( $result );
+		$this->assertTrue( $result['active'] );
+		$this->assertFalse( $result['changed'] );
 	}
 
 	public function test_set_module_status_returns_error_when_update_option_fails(): void {

@@ -1,164 +1,207 @@
-import { Col, Text } from '@automattic/jetpack-components';
-import { useConnectionErrorNotice, useRestoreConnection } from '@automattic/jetpack-connection';
-import { __, sprintf } from '@wordpress/i18n';
-import { useContext, useEffect, useCallback } from 'react';
+import {
+	CONNECTION_FROM,
+	ConnectionErrorSupportLink,
+	formatConnectionErrorDetailLine,
+	getReconnectErrorMessage,
+	useConnectionErrorNotice,
+	type ConnectionErrorNoticeLink,
+	type ConnectionErrorObject,
+} from '@automattic/jetpack-connection';
+import { getMyJetpackUrl } from '@automattic/jetpack-script-data';
+import { Link, Stack, Text } from '@wordpress/ui';
+import { useContext, useEffect, useCallback, useMemo } from 'react';
 import { NOTICE_PRIORITY_HIGH } from '../../context/constants';
 import { NoticeContext } from '../../context/notices/noticeContext';
 import useAnalytics from '../use-analytics';
+import { useMyJetpackConnectionTracking } from '../use-connection-error-tracking';
 import { assignLocation } from './assignLocation';
 import type { NoticeOptions, NoticeButtonAction } from '../../context/notices/types';
-import type { ReactElement } from 'react';
 
-const useConnectionErrorsNotice = ( actionHandlers = {} ) => {
+/**
+ * Default for the optional `actionHandlers` argument.
+ *
+ * A `= {}` default would hand the connection package a new object on every
+ * render, and it memoizes the resolved CTA actions on that identity — which
+ * would then rebuild every render and re-fire the effect below.
+ */
+const NO_ACTION_HANDLERS: Record< string, ( error: ConnectionErrorObject ) => void > = {};
+
+/**
+ * One notice-body link with its click handler bound to the link, so the list
+ * passes a stable reference instead of a per-item arrow (`react/jsx-no-bind`).
+ *
+ * @param {object}                    props         - Component props.
+ * @param {ConnectionErrorNoticeLink} props.link    - The link to render.
+ * @param {Function}                  props.onClick - Optional click handler.
+ * @return {React.ReactElement} The rendered link.
+ */
+const NoticeLink = ( {
+	link,
+	onClick,
+}: {
+	link: ConnectionErrorNoticeLink;
+	// Optional so that during a Jetpack update, an older shared jetpack-connection
+	// copy whose hook predates `trackNoticeLinkClick` degrades to no tracking
+	// rather than a TypeError on click.
+	onClick?: ( link: ConnectionErrorNoticeLink ) => void;
+} ) => {
+	const handleClick = useCallback( () => onClick?.( link ), [ link, onClick ] );
+
+	return (
+		<Text>
+			<Link href={ link.url } onClick={ handleClick } children={ link.label } />
+		</Text>
+	);
+};
+
+const useConnectionErrorsNotice = (
+	actionHandlers: Record< string, ( error: ConnectionErrorObject ) => void > = NO_ACTION_HANDLERS
+) => {
 	const { setNotice } = useContext( NoticeContext );
-	const { hasConnectionError, connectionError } = useConnectionErrorNotice();
-	const { restoreConnection, isRestoringConnection, restoreConnectionError } =
-		useRestoreConnection();
 	const { recordEvent } = useAnalytics();
+	const tracking = useMyJetpackConnectionTracking( recordEvent );
 
-	// Generic handler for custom actions based on error data
-	const handleCustomAction = useCallback(
-		( actionUrl: string, trackingEvent?: string ) => {
-			// Track the action if tracking event is provided and follows expected pattern
-			if ( trackingEvent && trackingEvent.startsWith( 'jetpack_' ) ) {
-				recordEvent( trackingEvent as `jetpack_${ string }`, {} );
-			}
+	// Detection, copy and action resolution are owned by the connection package;
+	// we only map what it derived into a My Jetpack notice and re-attach our own
+	// tracking event for the reconnect CTA.
+	const {
+		hasConnectionError,
+		severity,
+		connectionError,
+		displayableErrors,
+		errorTitle,
+		errorGroups,
+		showSupportLink,
+		actions,
+		trackNoticeLinkClick,
+		trackSupportLinkClick,
+		isRestoringConnection,
+		restoreConnectionError,
+	} = useConnectionErrorNotice( {
+		actionHandlers,
+		...tracking,
+		trackingPlacement: 'page_notice',
+		navigate: assignLocation,
+		// `?.` for the older shared copy `NoticeLink` guards against; its reconnect then sends `my-jetpack`.
+		reconnectFrom: CONNECTION_FROM?.myJetpackNoticeReconnect,
+		reconnectRedirectUrl: getMyJetpackUrl(),
+	} );
 
-			// Navigate to the action URL
-			assignLocation( actionUrl );
-		},
-		[ recordEvent ]
+	// Report the error the CTA belongs to rather than whichever came first in the
+	// map — unless that error is one the package filtered out, in which case
+	// reporting it would describe something the viewer was never shown. Matched by
+	// error code + user ID (the store's own keying) rather than object identity,
+	// since `displayableErrors` isn't guaranteed to hold the same references
+	// `connectionError` came from.
+	const trackedErrorKey = `${ connectionError?.error_code }:${ connectionError?.user_id ?? '' }`;
+	const trackedError =
+		connectionError &&
+		displayableErrors.some(
+			error => `${ error.error_code }:${ error.user_id ?? '' }` === trackedErrorKey
+		)
+			? connectionError
+			: displayableErrors[ 0 ];
+
+	// `GlobalNotice` fires its view event from an effect that depends on
+	// `tracksArgs` by identity, so a fresh literal on every `setNotice` would
+	// report a second view of the same notice. The notice is re-set at a higher
+	// priority when a reconnect starts, which is exactly that case — so hold one
+	// object and rebuild it only when what it reports actually changes. The deps
+	// are all primitives on purpose: `trackedError` gets a new identity whenever
+	// the store re-emits, and that churn must not reach this object.
+	const tracksArgs = useMemo(
+		() => ( {
+			error_count: displayableErrors.length,
+			// The payload comes from the server, so the declared type is a promise the
+			// data cannot keep. Report a code only when it really is one, rather than
+			// sending Tracks whatever arrived.
+			error_code: typeof trackedError?.error_code === 'string' ? trackedError.error_code : null,
+			audience: trackedError?.audience ?? 'site',
+		} ),
+		[ displayableErrors.length, trackedError?.error_code, trackedError?.audience ]
 	);
 
 	useEffect( () => {
-		if ( ! hasConnectionError || ! connectionError ) {
+		if ( ! hasConnectionError || ! errorGroups.length ) {
 			return;
 		}
 
-		// Use the error message provided by the backend
-		let errorMessage: string | ReactElement = connectionError.error_message;
-
-		if ( restoreConnectionError ) {
-			errorMessage = (
-				<Col>
-					<Text mb={ 2 }>
-						{ sprintf(
-							/* translators: %s: the error. */
-							__( 'There was an error reconnecting Jetpack. Error: %s', 'jetpack-my-jetpack' ),
-							restoreConnectionError
+		// A hand-built copy of the package's `ConnectionErrorDetails`, kept until My Jetpack
+		// renders the package's `<ConnectionError />` directly. Don't extend it.
+		const errorMessage = (
+			<Stack direction="column" gap="md">
+				{ restoreConnectionError && (
+					<Text render={ <p /> }>{ getReconnectErrorMessage( restoreConnectionError ) }</Text>
+				) }
+				{ errorGroups.map( group => (
+					<Stack key={ group.message } direction="column" gap="xs">
+						<Text render={ <p /> }>{ group.message }</Text>
+						{ group.detailLines.length > 0 && (
+							<Stack
+								render={ <ul /> }
+								direction="column"
+								gap="xs"
+								style={ { paddingInlineStart: 0 } }
+							>
+								{ group.detailLines.map( line => (
+									<Text render={ <li /> } key={ line.key } variant="body-sm">
+										{ formatConnectionErrorDetailLine( line ) }
+									</Text>
+								) ) }
+							</Stack>
 						) }
+						{ group.noticeLinks.map( link => (
+							<NoticeLink key={ link.url } link={ link } onClick={ trackNoticeLinkClick } />
+						) ) }
+					</Stack>
+				) ) }
+				{ showSupportLink && (
+					// The copy and the destination are the connection package's, shared with
+					// its own notice so a translator sees one string and the two cannot drift.
+					<Text>
+						<ConnectionErrorSupportLink onClick={ trackSupportLinkClick } />
 					</Text>
-					<Text mb={ 2 }>{ connectionError.error_message }</Text>
-				</Col>
-			);
-		}
+				) }
+			</Stack>
+		);
 
-		// Build actions based on error data
-		let noticeActions: NoticeButtonAction[] = [];
+		// `actions` is mapped over below, so a malformed value would throw inside the
+		// effect and cost the user the error message along with the CTA.
+		const baseActions = Array.isArray( actions ) ? actions : [];
 
-		// Get action info from error data
-		const errorData = connectionError?.error_data || {};
-		const suggestedAction = errorData.action;
-		const actionHandler = actionHandlers[ suggestedAction ];
-		const actionUrl = errorData.action_url;
-		const actionLabel = errorData.action_label;
-		const trackingEvent = errorData.tracking_event;
-
-		if ( suggestedAction && actionHandler ) {
-			// Custom action handler provided (function call)
-			noticeActions = [
-				{
-					label: actionLabel || __( 'Take Action', 'jetpack-my-jetpack' ),
-					onClick: () => {
-						if ( trackingEvent && trackingEvent.startsWith( 'jetpack_' ) ) {
-							recordEvent( trackingEvent as `jetpack_${ string }`, {} );
-						}
-						actionHandler( connectionError );
-					},
-					noDefaultClasses: true,
-				},
-			];
-		} else if ( actionUrl && actionLabel ) {
-			// Custom URL action provided (navigation)
-			noticeActions = [
-				{
-					label: actionLabel,
-					onClick: () => handleCustomAction( actionUrl, trackingEvent ),
-					noDefaultClasses: true,
-				},
-			];
-		} else {
-			// Default action - restore connection
-			const onCtaClick = () => {
-				restoreConnection();
-				recordEvent( 'jetpack_my_jetpack_connection_error_notice_reconnect_cta_click' );
-			};
-
-			noticeActions = [
-				{
-					label: __( 'Restore Connection', 'jetpack-my-jetpack' ),
-					onClick: onCtaClick,
-					isLoading: isRestoringConnection,
-					loadingText: __( 'Reconnecting Jetpack…', 'jetpack-my-jetpack' ),
-					noDefaultClasses: true,
-				},
-			];
-		}
-
-		// Add secondary action if available (only for custom errors, not default restore)
-		if ( noticeActions.length > 0 && ( suggestedAction || actionUrl ) ) {
-			const secondaryAction = errorData.secondary_action;
-			const secondaryActionHandler = actionHandlers[ secondaryAction ];
-			const secondaryActionUrl = errorData.secondary_action_url;
-			const secondaryActionLabel = errorData.secondary_action_label;
-			const secondaryTrackingEvent = errorData.secondary_tracking_event;
-
-			// Secondary action with handler
-			if ( secondaryAction && secondaryActionHandler && secondaryActionLabel ) {
-				noticeActions.push( {
-					label: secondaryActionLabel,
-					onClick: () => {
-						if ( secondaryTrackingEvent && secondaryTrackingEvent.startsWith( 'jetpack_' ) ) {
-							recordEvent( secondaryTrackingEvent as `jetpack_${ string }`, {} );
-						}
-						secondaryActionHandler( connectionError );
-					},
-					noDefaultClasses: true,
-					variant: 'secondary',
-				} );
-			}
-			// Secondary action with URL (requires both URL and label)
-			else if ( secondaryActionUrl && secondaryActionLabel ) {
-				noticeActions.push( {
-					label: secondaryActionLabel,
-					onClick: () => handleCustomAction( secondaryActionUrl, secondaryTrackingEvent ),
-					noDefaultClasses: true,
-					variant: 'secondary',
-				} );
-			}
-		}
+		const noticeActions: NoticeButtonAction[] = baseActions.map( action => ( {
+			...action,
+			noDefaultClasses: true,
+		} ) );
 
 		const noticeOptions: NoticeOptions = {
 			id: 'connection-error-notice',
-			level: 'error',
+			// The package rates the break for this viewer; a broken owner token is a
+			// warning to everybody but the owner, who is the only one who can fix it.
+			level: severity ?? 'error',
 			actions: noticeActions,
 			priority: NOTICE_PRIORITY_HIGH + ( isRestoringConnection ? 1 : 0 ),
+			tracksArgs,
 		};
 
 		setNotice( {
 			message: errorMessage,
+			title: errorTitle,
 			options: noticeOptions,
 		} );
 	}, [
 		setNotice,
-		recordEvent,
 		hasConnectionError,
-		connectionError,
-		restoreConnection,
+		severity,
+		tracksArgs,
+		errorGroups,
+		errorTitle,
+		showSupportLink,
+		actions,
+		trackNoticeLinkClick,
+		trackSupportLinkClick,
 		isRestoringConnection,
 		restoreConnectionError,
-		handleCustomAction,
-		actionHandlers,
 	] );
 };
 

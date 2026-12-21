@@ -8,10 +8,13 @@ import { sprintf, __ } from '@wordpress/i18n';
 import clsx from 'clsx';
 import { Fragment, useCallback } from 'react';
 import Card from 'components/card';
+import ReaderChatControl from 'components/reader-chat-control';
+import SearchSuggestionsControl from 'components/search-suggestions-control';
 import InstantSearchUpsellNudge from 'components/upsell-nudge';
+import useActivateSearchFree from 'hooks/use-activate-search-free';
 import { STORE_ID } from 'store';
 
-import 'scss/rna-styles.scss';
+import '../../scss/rna-styles.scss';
 import './style.scss';
 
 const SEARCH_DESCRIPTION = __(
@@ -38,11 +41,15 @@ const WIDGETS_EDITOR_URL = 'widgets.php';
  * @param {boolean}  props.isModuleEnabled                - true if Search module is enabled.
  * @param {boolean}  props.isInstantSearchEnabled         - true if Instant Search is enabled.
  * @param {boolean}  props.isInstantSearchPromotionActive - true if search promotion is active.
+ * @param {boolean}  props.isReaderChatAvailable          - true if the Reader Chat setting is available.
+ * @param {boolean}  props.isReaderChatEnabled            - true if Reader Chat is enabled.
  * @param {boolean}  props.supportsOnlyClassicSearch      - true if site has plan that supports only Classic Search.
  * @param {boolean}  props.supportsSearch                 - true if site has plan that supports either Classic or Instant Search.
  * @param {boolean}  props.supportsInstantSearch          - true if site has plan that supports Instant Search.
  * @param {boolean}  props.isTogglingModule               - true if toggling Search module.
  * @param {boolean}  props.isTogglingInstantSearch        - true if toggling Instant Search option.
+ * @param {string}   props.readerChatGuidelinesUrl        - Guidelines admin URL, when available.
+ * @param {boolean}  props.isSearchSuggestionsEnabled     - true if search suggestions (autocomplete) is enabled.
  * @return {import('react').Component} Search settings component.
  */
 export default function SearchModuleControl( {
@@ -54,11 +61,15 @@ export default function SearchModuleControl( {
 	isModuleEnabled,
 	isInstantSearchEnabled,
 	isInstantSearchPromotionActive,
+	isReaderChatAvailable,
+	isReaderChatEnabled,
 	supportsOnlyClassicSearch,
 	supportsSearch,
 	supportsInstantSearch,
 	isTogglingModule,
 	isTogglingInstantSearch,
+	readerChatGuidelinesUrl,
+	isSearchSuggestionsEnabled,
 } ) {
 	const { isUserConnected } = useConnection( {
 		redirectUri: 'admin.php?page=jetpack-search',
@@ -71,6 +82,13 @@ export default function SearchModuleControl( {
 		`admin.php?page=jetpack-search`,
 		isUserConnected || isWpcom
 	);
+	const sendToCheckout = useCallback( () => {
+		window.location.href = upgradeUrl;
+	}, [ upgradeUrl ] );
+	const { run: activateFree, isActivating: isActivatingFree } = useActivateSearchFree( {
+		sendToCheckout,
+	} );
+	const isReaderChatControlAvailable = isReaderChatAvailable && supportsSearch;
 
 	const toggleSearchModule = useCallback( () => {
 		if ( isDisabledFromOverLimit ) {
@@ -141,7 +159,28 @@ export default function SearchModuleControl( {
 						supportsOnlyClassicSearch={ supportsOnlyClassicSearch }
 						toggleInstantSearch={ toggleInstantSearch }
 						upgradeUrl={ upgradeUrl }
+						activateFree={ activateFree }
+						isActivatingFree={ isActivatingFree }
 						isDisabledFromOverLimit={ isDisabledFromOverLimit }
+					/>
+
+					<ReaderChatControl
+						isAvailable={ isReaderChatControlAvailable }
+						isEnabled={ isReaderChatEnabled }
+						isSaving={
+							isSavingEitherOption || ( isDisabledFromOverLimit && ! isReaderChatEnabled )
+						}
+						guidelinesUrl={ readerChatGuidelinesUrl }
+						updateOptions={ updateOptions }
+					/>
+
+					<SearchSuggestionsControl
+						isEnabled={ isSearchSuggestionsEnabled }
+						isInstantSearchEnabled={ isInstantSearchEnabled }
+						supportsInstantSearch={ supportsInstantSearch }
+						isSaving={ isSavingEitherOption }
+						isDisabledFromOverLimit={ isDisabledFromOverLimit }
+						updateOptions={ updateOptions }
 					/>
 				</div>
 			</Card>
@@ -160,6 +199,8 @@ const InstantSearchToggle = ( {
 	supportsOnlyClassicSearch,
 	toggleInstantSearch,
 	upgradeUrl,
+	activateFree,
+	isActivatingFree,
 	isDisabledFromOverLimit,
 } ) => {
 	const isInstantSearchToggleChecked =
@@ -198,7 +239,7 @@ const InstantSearchToggle = ( {
 				/>
 			</div>
 			<div className="jp-search-dashboard-row">
-				<div className="jp-form-search-settings-group__toggle-description lg-col-span-7 md-col-span-5 sm-col-span-4">
+				<div className="jp-form-search-settings-group__toggle-description lg-col-span-12 md-col-span-8 sm-col-span-4">
 					{ supportsInstantSearch && (
 						<Fragment>
 							<p className="jp-form-search-settings-group__toggle-explanation">
@@ -207,7 +248,12 @@ const InstantSearchToggle = ( {
 						</Fragment>
 					) }
 					{ ! supportsInstantSearch && isInstantSearchPromotionActive && (
-						<InstantSearchUpsellNudge href={ upgradeUrl } upgrade={ supportsOnlyClassicSearch } />
+						<InstantSearchUpsellNudge
+							href={ upgradeUrl }
+							onClick={ activateFree }
+							isBusy={ isActivatingFree }
+							upgrade={ supportsOnlyClassicSearch }
+						/>
 					) }
 				</div>
 			</div>
@@ -288,7 +334,7 @@ const SearchToggle = ( {
 				</div>
 			) }
 			<div className="jp-search-dashboard-row">
-				<div className="jp-form-search-settings-group__toggle-description lg-col-span-7 md-col-span-5 sm-col-span-4">
+				<div className="jp-form-search-settings-group__toggle-description lg-col-span-12 md-col-span-8 sm-col-span-4">
 					<p className="jp-form-search-settings-group__toggle-explanation">
 						{ SEARCH_DESCRIPTION }
 					</p>

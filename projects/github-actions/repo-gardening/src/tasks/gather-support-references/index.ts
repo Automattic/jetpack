@@ -2,9 +2,9 @@ import { getInput } from '@actions/core';
 import debug from '../../utils/debug.ts';
 import getComments from '../../utils/get-comments.ts';
 import getLabels from '../../utils/labels/get-labels.ts';
+import escapeMrkdwn from '../../utils/slack/escape-mrkdwn.ts';
 import sendSlackMessage from '../../utils/slack/send-slack-message.ts';
-import type { OctokitClient, IssuesEvent, IssueCommentEvent } from '../../types.ts';
-import type { IssueComment } from '@octokit/webhooks-types';
+import type { OctokitClient, IssuesEvent, IssueComment, IssueCommentEvent } from '../../types.ts';
 
 /**
  * Represents the info extracted from a previous bot comment.
@@ -27,7 +27,7 @@ async function getListComment( issueComments: IssueComment[] ): Promise< ListCom
 
 	for ( const comment of issueComments ) {
 		if (
-			comment.user.login === 'github-actions[bot]' &&
+			comment.user?.login === 'github-actions[bot]' &&
 			comment.body.includes( '**Support References**' )
 		) {
 			commentInfo = {
@@ -87,7 +87,7 @@ async function getIssueReferences(
 	debug( `gather-support-references: Getting references from comments.` );
 	for ( const comment of issueComments ) {
 		if (
-			comment.user.login !== 'github-actions[bot]' ||
+			comment.user?.login !== 'github-actions[bot]' ||
 			! comment.body.includes( '**Support References**' )
 		) {
 			ticketReferences.push( ...comment.body.matchAll( referencesRegexP ) );
@@ -192,11 +192,11 @@ function formatSlackMessage(
 				type: 'section',
 				text: {
 					type: 'mrkdwn',
-					text: `<${ html_url }|${ title }>`,
+					text: `<${ html_url }|${ escapeMrkdwn( title ) }>`,
 				},
 			},
 		],
-		text: `${ dris } ${ message } -- <${ html_url }|${ title }>`, // Fallback text for display in notifications.
+		text: `${ dris } ${ message } -- <${ html_url }|${ escapeMrkdwn( title ) }>`, // Fallback text for display in notifications.
 		mrkdwn: true, // Formatting of the fallback text.
 		unfurl_links: false,
 		unfurl_media: false,

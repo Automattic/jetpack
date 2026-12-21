@@ -4,14 +4,17 @@
 	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
 	"require": {
-		"php": ">=7.2",
+		"php": ">=7.4",
 		"automattic/jetpack-connection": "@dev",
 		"automattic/jetpack-assets": "@dev",
+		"automattic/jetpack-blocks": "@dev",
 		"automattic/jetpack-constants": "@dev",
 		"automattic/jetpack-status": "@dev",
 		"automattic/jetpack-config": "@dev",
 		"automattic/jetpack-my-jetpack": "@dev",
-		"automattic/jetpack-sync": "@dev"
+		"automattic/jetpack-sync": "@dev",
+		"automattic/jetpack-wp-abilities": "@dev",
+		"automattic/jetpack-wp-build-polyfills": "@dev"
 	},
 	"require-dev": {
 		"yoast/phpunit-polyfills": "^4.0.0",
@@ -40,13 +43,10 @@
 		"phpunit": [
 			"phpunit-select-config phpunit.#.xml.dist --colors=always"
 		],
-		"test-coverage": "pnpm concurrently --names php,js-dashboard,js-url 'php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\"' 'pnpm:test-scripts --coverage' 'pnpm:test-url-tests --coverage'",
-		"test-js": [
-			"pnpm run test"
-		],
-		"test-php": [
-			"@composer phpunit"
-		],
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm concurrently --names dashboard,url 'pnpm:test-scripts --coverage' 'pnpm:test-url-tests --coverage'",
+		"test-php": "@composer phpunit",
+		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\"",
 		"watch": [
 			"Composer\\Config::disableProcessTimeout",
 			"pnpm run watch"
@@ -64,22 +64,16 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"autotagger": true,
 		"mirror-repo": "Automattic/jetpack-search",
 		"textdomain": "jetpack-search-pkg",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-search/compare/v${old}...v${new}"
 		},
 		"branch-alias": {
-			"dev-trunk": "0.58.x-dev"
+			"dev-trunk": "8.6.x-dev"
 		},
 		"version-constants": {
 			"::VERSION": "src/class-package.php"
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
 		}
 	}
 }

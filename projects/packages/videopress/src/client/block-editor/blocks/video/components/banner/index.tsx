@@ -1,8 +1,10 @@
 /**
  * External dependencies
  */
+// eslint-disable-next-line @wordpress/use-recommended-components -- Only the icon import changed here; moving the spinner is out of scope.
 import { Spinner } from '@wordpress/components';
-import { Icon, cautionFilled as warning } from '@wordpress/icons';
+import { Icon, caution as warning } from '@wordpress/icons';
+import { isValidElement } from 'react';
 /**
  * Types
  */
@@ -34,7 +36,7 @@ export default function BlockBanner( {
 }: BlockBannerProps ): ReactElement {
 	return (
 		<div className="block-banner">
-			{ icon && <Icon icon={ icon } /> }
+			{ isValidElement( icon ) && <Icon icon={ icon } /> }
 			<div className="block-banner__content">{ children }</div>
 			{ isLoading && <Spinner /> }
 			{ action && <div className="block-banner__action">{ action }</div> }

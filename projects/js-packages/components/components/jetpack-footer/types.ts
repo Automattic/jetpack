@@ -4,7 +4,6 @@ export type JetpackFooterMenuItem = {
 	onClick?: () => void;
 	onKeyDown?: () => void;
 	title?: string;
-	role?: string;
 };
 
 export type JetpackFooterProps = {
@@ -17,4 +16,9 @@ export type JetpackFooterProps = {
 	 * Additional links to display in the footer.
 	 */
 	menu?: JetpackFooterMenuItem[];
+
+	/**
+	 * Whether to link to Features. Defaults to true.
+	 */
+	showFeaturesLink?: boolean;
 };

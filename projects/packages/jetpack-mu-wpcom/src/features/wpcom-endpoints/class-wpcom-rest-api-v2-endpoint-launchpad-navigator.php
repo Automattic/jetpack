@@ -50,7 +50,7 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad_Navigator extends WP_REST_Controller 
 						'remove_checklist_slug' => array(
 							'description' => 'The slug of the checklist to remove from the active list.',
 							'type'        => 'string',
-							'enum'        => $this->get_checklist_slug_enums(),
+							'enum'        => $this->get_readable_checklist_slug_enums(),
 						),
 					),
 				),
@@ -61,7 +61,7 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad_Navigator extends WP_REST_Controller 
 	/**
 	 * Validates that the argument sent to the active_checklist_slug parameter is a valid checklist slug or empty.
 	 *
-	 * @param string $value The value of the active_checklist_slug parameter.
+	 * @param string|null $value The value of the active_checklist_slug parameter.
 	 * @return bool
 	 */
 	public function validate_checklist_slug_param( $value ) {
@@ -84,6 +84,21 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad_Navigator extends WP_REST_Controller 
 	}
 
 	/**
+	 * Returns the checklist slugs a read or removal request may reference.
+	 *
+	 * Retired flow slugs are included so a stale client can still read or remove
+	 * one. Setting a retired slug as active still uses the registered slugs from
+	 * get_checklist_slug_enums(), so it is rejected at the boundary.
+	 *
+	 * @return array Array of checklist slugs.
+	 */
+	public function get_readable_checklist_slug_enums() {
+		return array_values(
+			array_unique( array_merge( $this->get_checklist_slug_enums(), wpcom_launchpad_get_retired_site_intents() ) )
+		);
+	}
+
+	/**
 	 * Updates Launchpad navigator-related options and returns the result
 	 *
 	 * @param WP_REST_Request $request Request object.
@@ -96,10 +111,10 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad_Navigator extends WP_REST_Controller 
 		foreach ( $input as $key => $value ) {
 			switch ( $key ) {
 				case 'active_checklist_slug':
-					$updated[ $key ] = wpcom_launchpad_set_current_active_checklist( $input['active_checklist_slug'] );
+					$updated[ $key ] = wpcom_launchpad_set_current_active_checklist( $value );
 					break;
 				case 'remove_checklist_slug':
-					$removal_result  = wpcom_launchpad_navigator_remove_checklist( $input['remove_checklist_slug'] );
+					$removal_result  = wpcom_launchpad_navigator_remove_checklist( $value );
 					$updated[ $key ] = $removal_result['updated'];
 
 					$extra_response_params['new_active_checklist'] = $removal_result['new_active_checklist'];

@@ -1,4 +1,5 @@
 import { AdminPage as JetpackAdminPage } from '@automattic/jetpack-components';
+import JitmSlot from '@automattic/jetpack-components/jitm-slot';
 import { useConnection } from '@automattic/jetpack-connection';
 import { __, sprintf } from '@wordpress/i18n';
 import { Tabs } from '@wordpress/ui';
@@ -6,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import useNotices from '../../hooks/use-notices';
 import useProtectData from '../../hooks/use-protect-data';
+import useThreatCountSync from '../../hooks/use-threat-count-sync';
 import Notice from '../notice';
 
 /**
@@ -39,6 +41,8 @@ const ProtectApp = () => {
 			current: { threats: numThreats },
 		},
 	} = useProtectData();
+
+	useThreatCountSync( numThreats );
 
 	// Redirect to the setup page if the site is not registered.
 	useEffect( () => {
@@ -84,7 +88,7 @@ const ProtectApp = () => {
 					// translators: %d is the number of threats found.
 					__( 'Scan (%d)', 'jetpack-protect' ),
 					numThreats
-			  )
+				)
 			: __( 'Scan', 'jetpack-protect' );
 
 	return (
@@ -94,24 +98,24 @@ const ProtectApp = () => {
 		>
 			{ notice && <Notice floating={ true } dismissable={ true } { ...notice } /> }
 			<Tabs.Root ref={ tabsRootRef } value={ activeTab } onValueChange={ onValueChange }>
-				<div className="jp-admin-page-tabs">
-					<Tabs.List>
+				<div className="jp-admin-page-tabs jp-admin-page-tabs--minimal">
+					<Tabs.List variant="minimal">
 						<Tabs.Tab value="scan">{ scanLabel }</Tabs.Tab>
 						<Tabs.Tab value="firewall">{ __( 'Firewall', 'jetpack-protect' ) }</Tabs.Tab>
 						<Tabs.Tab value="settings">{ __( 'Settings', 'jetpack-protect' ) }</Tabs.Tab>
 					</Tabs.List>
 				</div>
-				{ /* @wordpress/ui Tabs.Panel unmounts inactive panels by default, so only the
-				     active panel's <Outlet /> mounts and the matched route renders once. */ }
-				<Tabs.Panel value="scan">
-					<Outlet />
-				</Tabs.Panel>
-				<Tabs.Panel value="firewall">
-					<Outlet />
-				</Tabs.Panel>
-				<Tabs.Panel value="settings">
-					<Outlet />
-				</Tabs.Panel>
+				<JitmSlot inset />
+				{ /* Every tab panel shares the same react-router <Outlet />, which always
+				     renders the active route. Tabs.Panel (via @base-ui/react) keeps the
+				     outgoing panel mounted until its close transition completes, so
+				     rendering the Outlet unconditionally would duplicate the active route's
+				     content into any panel still mounted during a tab transition (a
+				     transient, hidden + inert copy — including duplicate element ids). Gate
+				     each Outlet on the active tab so the matched route renders exactly once. */ }
+				<Tabs.Panel value="scan">{ activeTab === 'scan' && <Outlet /> }</Tabs.Panel>
+				<Tabs.Panel value="firewall">{ activeTab === 'firewall' && <Outlet /> }</Tabs.Panel>
+				<Tabs.Panel value="settings">{ activeTab === 'settings' && <Outlet /> }</Tabs.Panel>
 			</Tabs.Root>
 		</JetpackAdminPage>
 	);

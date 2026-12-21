@@ -1,0 +1,41 @@
+.root {
+
+	input:disabled:not([type="checkbox"], [type="radio"]),
+	textarea:disabled {
+		color: var(--wpds-color-foreground-interactive-neutral-disabled);
+		background-color: var(--wpds-color-background-surface-neutral-weak);
+		border-color: var(--wpds-color-stroke-surface-neutral-weak);
+		opacity: 1;
+		cursor: not-allowed;
+	}
+}
+
+// Deep-link target wrapper. `scroll-margin-block-start` clears the fixed
+// header + sticky tabs strip so the scrolled-to section's title stays visible.
+.section {
+	scroll-margin-block-start: 64px;
+}
+
+// Align a link under a toggle with its label and description rather than the
+// switch. 40px matches SwitchControl's 32px switch plus its 8px gap.
+.toggleLink {
+	align-self: flex-start;
+	margin-inline-start: 40px;
+}
+
+// Live character count in the front-page description footer, paired with that
+// section's Save button (the same footer shape the title-structure rows use).
+// Tabular figures so the width doesn't jitter while typing.
+.charCount {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+	font-variant-numeric: tabular-nums;
+}
+
+// Past what search displays, then at the field's cap.
+.charCountWarn {
+	color: var(--wpds-color-foreground-content-warning-weak);
+}
+
+.charCountMax {
+	color: var(--wpds-color-foreground-content-error-weak);
+}

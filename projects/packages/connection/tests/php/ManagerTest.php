@@ -12,6 +12,8 @@ use Automattic\Jetpack\Status\Cache as StatusCache;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use WorDBless\Options as WorDBless_Options;
 use WorDBless\Users as WorDBless_Users;
@@ -20,7 +22,7 @@ use WP_Error;
 /**
  * Connection Manager functionality testing.
  */
-#[AllowMockObjectsWithoutExpectations /* Mocks created in setUp, some tests add expectations and others don't. Plus getStubBuilder() (for partial stubs) doesn't exist until PHPUnit 12.5. */ ]
+#[AllowMockObjectsWithoutExpectations /* Mocks created in setUp, some tests add expectations and others don't. Plus getStubBuilder() (for partial stubs) doesn't exist until PHPUnit 12.5. */]
 class ManagerTest extends TestCase {
 
 	/**
@@ -103,6 +105,7 @@ class ManagerTest extends TestCase {
 		unset( $this->manager );
 		unset( $this->tokens );
 		Constants::clear_constants();
+		remove_all_filters( 'pre_http_request' );
 	}
 
 	/**
@@ -129,6 +132,236 @@ class ManagerTest extends TestCase {
 			->willReturn( false );
 
 		$this->assertFalse( $this->manager->is_active() );
+	}
+
+	/**
+	 * Ownership is transferable by default.
+	 */
+	public function test_is_ownership_transferable_default() {
+		$this->assertTrue( ( new Manager() )->is_ownership_transferable() );
+	}
+
+	/**
+	 * The deprecated filter still locks ownership until it is removed, and says it is deprecated.
+	 */
+	public function test_is_ownership_transferable_deprecated_filter_still_locks() {
+		$deprecated = array();
+		$record     = function ( $hook ) use ( &$deprecated ) {
+			$deprecated[] = $hook;
+		};
+		add_action( 'deprecated_hook_run', $record );
+		add_filter( 'deprecated_hook_trigger_error', '__return_false' );
+		add_filter( 'jetpack_connection_ownership_transferable', '__return_false' );
+
+		$transferable = ( new Manager() )->is_ownership_transferable();
+
+		remove_filter( 'jetpack_connection_ownership_transferable', '__return_false' );
+		remove_filter( 'deprecated_hook_trigger_error', '__return_false' );
+		remove_action( 'deprecated_hook_run', $record );
+
+		$this->assertFalse( $transferable );
+		$this->assertSame( array( 'jetpack_connection_ownership_transferable' ), $deprecated );
+	}
+
+	/**
+	 * `Manager::configure()` registers the package version tracker on `shutdown` when the site is connected.
+	 *
+	 * This intentionally invokes the full `configure()` because it builds its own
+	 * `new self()` internally, so the connection state must be driven through the
+	 * real `is_connected()` path rather than the test's mock. `configure()` registers
+	 * many hooks and schedules cron events as side effects, so the test runs in a
+	 * separate process to avoid polluting global state for sibling tests.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_configure_registers_package_version_shutdown_callback_when_connected() {
+		Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
+		Jetpack_Options::update_option( 'id', 1234 );
+		( new Manager() )->reset_connection_status();
+		$this->assertTrue( ( new Manager() )->is_connected(), 'Test setup failed: site should be connected.' );
+
+		remove_all_filters( 'shutdown' );
+
+		Manager::configure();
+
+		$this->assertSame(
+			10,
+			has_filter( 'shutdown', array( Package_Version_Tracker::class, 'update_on_shutdown' ) ),
+			'configure() should register the package version tracker on shutdown when connected.'
+		);
+
+		remove_all_filters( 'shutdown' );
+		( new Manager() )->reset_connection_status();
+	}
+
+	/**
+	 * `Manager::configure()` does not register the package version tracker on `shutdown` when disconnected.
+	 *
+	 * Runs in a separate process for the same reason as the connected case: `configure()`
+	 * registers many hooks and schedules cron events as side effects.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_configure_does_not_register_package_version_shutdown_callback_when_disconnected() {
+		Jetpack_Options::delete_option( 'blog_token' );
+		( new Manager() )->reset_connection_status();
+		$this->assertFalse( ( new Manager() )->is_connected(), 'Test setup failed: site should be disconnected.' );
+
+		remove_all_filters( 'shutdown' );
+
+		Manager::configure();
+
+		$this->assertFalse(
+			has_filter( 'shutdown', array( Package_Version_Tracker::class, 'update_on_shutdown' ) ),
+			'configure() should not register the package version tracker on shutdown when disconnected.'
+		);
+
+		remove_all_filters( 'shutdown' );
+	}
+
+	/**
+	 * `add_stats_to_heartbeat()` reports the missing connection owner stat when connected.
+	 */
+	public function test_add_stats_to_heartbeat_reports_missing_owner() {
+		$manager = $this->getMockBuilder( Manager::class )
+			->onlyMethods( array( 'is_connected', 'is_missing_connection_owner' ) )
+			->getMock();
+		$manager->method( 'is_connected' )->willReturn( true );
+		$manager->method( 'is_missing_connection_owner' )->willReturn( true );
+
+		// `add_stats_to_heartbeat()` reads the connected plugins list, which requires Plugin_Storage to be configured.
+		Plugin_Storage::configure();
+		// Avoid a network request for the `ssl` environment stat.
+		set_transient( 'jetpack_https_test', 1 );
+
+		$stats = $manager->add_stats_to_heartbeat( array() );
+
+		$this->assertArrayHasKey( 'missing-owner', $stats );
+		$this->assertTrue( $stats['missing-owner'] );
+		// Site environment stats are merged in from the Connection Heartbeat.
+		$this->assertArrayHasKey( 'wp-version', $stats );
+	}
+
+	/**
+	 * A parse error from WordPress.com gets its own code when the site's PHP has no XML extension.
+	 */
+	public function test_validate_remote_register_response_names_a_missing_xml_extension() {
+		$error = $this->validate_parse_error_response( false );
+
+		$this->assertInstanceOf( WP_Error::class, $error );
+		$this->assertSame( 'xml_extension_missing', $error->get_error_code() );
+		$this->assertStringContainsString( "PHP's XML extension is not available", $error->get_error_message() );
+	}
+
+	/**
+	 * A parse error from WordPress.com keeps its code and text when the XML extension is available.
+	 */
+	public function test_validate_remote_register_response_keeps_a_parse_error_with_the_xml_extension() {
+		$error = $this->validate_parse_error_response( true );
+
+		$this->assertInstanceOf( WP_Error::class, $error );
+		$this->assertSame( 'xml_rpc-32700', $error->get_error_code() );
+		$this->assertSame( 'Server text.', $error->get_error_message() );
+	}
+
+	/**
+	 * Run `validate_remote_register_response()` on WordPress.com's `xml_rpc-32700` reply.
+	 *
+	 * @param bool $has_xml_extension Whether the site's PHP has the XML extension.
+	 * @return mixed The validation result.
+	 */
+	private function validate_parse_error_response( $has_xml_extension ) {
+		$manager = $this->getMockBuilder( Manager::class )
+			->onlyMethods( array( 'is_xml_extension_available' ) )
+			->getMock();
+		$manager->method( 'is_xml_extension_available' )->willReturn( $has_xml_extension );
+
+		$method = new \ReflectionMethod( Manager::class, 'validate_remote_register_response' );
+		// @todo Remove this call once we no longer need to support PHP <8.1.
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+
+		return $method->invoke(
+			$manager,
+			array(
+				'headers'  => array(),
+				'body'     => wp_json_encode(
+					array(
+						'error'             => 'xml_rpc-32700',
+						'error_description' => 'Server text.',
+					),
+					JSON_UNESCAPED_SLASHES
+				),
+				'response' => array(
+					'code'    => 400,
+					'message' => 'Bad Request',
+				),
+			)
+		);
+	}
+
+	/**
+	 * `add_stats_to_heartbeat()` does not add any stats when the site is not connected.
+	 */
+	public function test_add_stats_to_heartbeat_skips_when_not_connected() {
+		$manager = $this->getMockBuilder( Manager::class )
+			->onlyMethods( array( 'is_connected' ) )
+			->getMock();
+		$manager->method( 'is_connected' )->willReturn( false );
+
+		$this->assertSame( array(), $manager->add_stats_to_heartbeat( array() ) );
+	}
+
+	/**
+	 * `add_stats_to_heartbeat()` reports the stored XML-RPC errors and clears the option afterwards.
+	 */
+	public function test_add_stats_to_heartbeat_reports_and_clears_xmlrpc_errors() {
+		$manager = $this->getMockBuilder( Manager::class )
+			->onlyMethods( array( 'is_connected', 'is_missing_connection_owner' ) )
+			->getMock();
+		$manager->method( 'is_connected' )->willReturn( true );
+		$manager->method( 'is_missing_connection_owner' )->willReturn( false );
+
+		// `add_stats_to_heartbeat()` reads the connected plugins list, which requires Plugin_Storage to be configured.
+		Plugin_Storage::configure();
+		// Avoid a network request for the `ssl` environment stat.
+		set_transient( 'jetpack_https_test', 1 );
+
+		Jetpack_Options::update_option( 'xmlrpc_errors', array( 'malformed_token' => true ) );
+
+		$stats = $manager->add_stats_to_heartbeat( array() );
+
+		$this->assertSame( 'malformed_token', $stats['xmlrpc-errors'] );
+		$this->assertFalse( Jetpack_Options::get_option( 'xmlrpc_errors' ), 'The xmlrpc_errors option should be cleared after reporting.' );
+	}
+
+	/**
+	 * `track_xmlrpc_error()` stores the error code in the `xmlrpc_errors` option.
+	 */
+	public function test_track_xmlrpc_error_records_error_code() {
+		Jetpack_Options::delete_option( 'xmlrpc_errors' );
+
+		$this->manager->track_xmlrpc_error( new WP_Error( 'malformed_token', 'Malformed token.' ) );
+
+		$this->assertSame( array( 'malformed_token' => true ), Jetpack_Options::get_option( 'xmlrpc_errors' ) );
+	}
+
+	/**
+	 * `track_xmlrpc_error()` does not duplicate an already-recorded error code.
+	 */
+	public function test_track_xmlrpc_error_does_not_duplicate_existing_code() {
+		Jetpack_Options::update_option( 'xmlrpc_errors', array( 'malformed_token' => true ) );
+
+		$this->manager->track_xmlrpc_error( new WP_Error( 'malformed_token', 'Malformed token.' ) );
+
+		$this->assertSame( array( 'malformed_token' => true ), Jetpack_Options::get_option( 'xmlrpc_errors' ) );
 	}
 
 	/**
@@ -283,6 +516,359 @@ class ManagerTest extends TestCase {
 	}
 
 	/**
+	 * Test that `authorize` deletes cached connected user data, so a cached
+	 * `error` sentinel from a previously broken token does not linger after
+	 * the user reconnects.
+	 */
+	public function test_authorize_deletes_cached_connected_user_data() {
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'test_authorize_deletes_cached_user_data',
+				'user_pass'  => '123',
+				'role'       => 'administrator',
+			)
+		);
+		wp_set_current_user( $user_id );
+
+		set_transient( "jetpack_connected_user_data_$user_id", 'error', 5 * MINUTE_IN_SECONDS );
+
+		$tokens = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Tokens' )
+			->onlyMethods( array( 'get', 'update_user_token' ) )
+			->getMock();
+		$tokens->method( 'get' )->willReturn( 'usertoken.secret' );
+		$tokens->method( 'update_user_token' )->willReturn( true );
+
+		$manager = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Manager' )
+			->onlyMethods( array( 'get_tokens', 'get_connection_owner_id' ) )
+			->getMock();
+		$manager->method( 'get_tokens' )->willReturn( $tokens );
+		$manager->method( 'get_connection_owner_id' )->willReturn( 123 );
+
+		$result = $manager->authorize(
+			array(
+				'state' => (string) $user_id,
+				'code'  => 'authorization_code',
+			)
+		);
+
+		$cached = get_transient( "jetpack_connected_user_data_$user_id" );
+
+		$this->assertSame( 'linked', $result );
+		$this->assertFalse( $cached );
+	}
+
+	/**
+	 * Test that `authorize` rejects an administrator without `manage_options` before requesting a token.
+	 */
+	public function test_authorize_rejects_role_without_cap_before_token_request() {
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'test_authorize_rejects_role_without_cap',
+				'user_pass'  => '123',
+				'role'       => 'administrator',
+			)
+		);
+		wp_set_current_user( $user_id );
+
+		$tokens = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Tokens' )
+			->onlyMethods( array( 'get' ) )
+			->getMock();
+		$tokens->expects( $this->never() )->method( 'get' );
+
+		$manager = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Manager' )
+			->onlyMethods( array( 'get_tokens' ) )
+			->getMock();
+		$manager->method( 'get_tokens' )->willReturn( $tokens );
+
+		$remove_manage_options = static function ( $allcaps ) {
+			$allcaps['manage_options'] = false;
+			return $allcaps;
+		};
+		add_filter( 'user_has_cap', $remove_manage_options );
+
+		try {
+			$result = $manager->authorize(
+				array(
+					'state' => (string) $user_id,
+					'code'  => 'authorization_code',
+				)
+			);
+		} finally {
+			remove_filter( 'user_has_cap', $remove_manage_options );
+		}
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'current_user_cannot', $result->get_error_code() );
+	}
+
+	/**
+	 * Test who takes an owner slot with no connected owner in `authorize`.
+	 *
+	 * @param string    $role            The authorizing user's role.
+	 * @param bool      $expected_master Whether the token should be stored as the connection owner's.
+	 * @param string    $expected_result The expected `authorize` result.
+	 * @param array     $disconnect_cap  Value for the `jetpack_disconnect_cap` filter, which `jetpack_connect` resolves through.
+	 * @param string    $recorded_owner  Who `master_user` names: `none`, `other`, `self`, or `deleted`. Their token is missing either way.
+	 * @param bool      $locked          Whether connection ownership is locked.
+	 * @param bool|null $wpcom_owner  The response's `connection_owner`; null leaves the field out.
+	 * @param bool      $sends_claim     Whether the token request should carry an owner claim.
+	 * @dataProvider provide_authorize_vacant_owner_slot
+	 */
+	#[DataProvider( 'provide_authorize_vacant_owner_slot' )]
+	public function test_authorize_vacant_owner_slot( $role, $expected_master, $expected_result, $disconnect_cap = array( 'manage_options' ), $recorded_owner = 'none', $locked = false, $wpcom_owner = true, $sends_claim = true ) {
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => "test_authorize_vacant_owner_slot_$role",
+				'user_pass'  => '123',
+				'role'       => $role,
+			)
+		);
+		wp_set_current_user( $user_id );
+
+		$recorded_owner_ids = array(
+			'none'    => 0,
+			'self'    => $user_id,
+			'deleted' => 4242,
+		);
+		$recorded_owner_id  = $recorded_owner_ids[ $recorded_owner ] ?? wp_insert_user(
+			array(
+				'user_login' => 'test_authorize_recorded_owner',
+				'user_pass'  => '123',
+				'role'       => 'administrator',
+			)
+		);
+		\Jetpack_Options::update_option( 'master_user', $recorded_owner_id );
+
+		$tokens     = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Tokens' )
+			->onlyMethods( array( 'get', 'update_user_token' ) )
+			->getMock();
+		$sent_claim = array();
+		$tokens->method( 'get' )->willReturnCallback(
+			// The by-reference `$token_details` is the fourth parameter, so the first three must be declared.
+			static function ( $data, $url, $extra, &$token_details = null ) use ( $wpcom_owner, &$sent_claim ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+				$sent_claim = $extra;
+				if ( null !== $wpcom_owner ) {
+					$token_details = array( 'connection_owner' => $wpcom_owner );
+				}
+				return 'usertoken.secret';
+			}
+		);
+		$tokens->expects( $this->once() )
+			->method( 'update_user_token' )
+			->with( $user_id, "usertoken.secret.$user_id", $expected_master )
+			->willReturn( true );
+
+		$manager = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Manager' )
+			->onlyMethods( array( 'get_tokens', 'get_connection_owner_id', 'is_ownership_transferable' ) )
+			->getMock();
+		$manager->method( 'get_tokens' )->willReturn( $tokens );
+		$manager->method( 'get_connection_owner_id' )->willReturn( false );
+		$manager->method( 'is_ownership_transferable' )->willReturn( ! $locked );
+
+		// Resolve `jetpack_connect` through the real meta-cap map, which this bootstrap doesn't wire.
+		add_filter( 'map_meta_cap', array( $manager, 'jetpack_connection_custom_caps' ), 1, 4 );
+		$filter_disconnect_cap = static function () use ( $disconnect_cap ) {
+			return $disconnect_cap;
+		};
+		add_filter( 'jetpack_disconnect_cap', $filter_disconnect_cap );
+
+		$memo = new \ReflectionProperty( Manager::class, 'connection_owner_id' );
+		// @todo Remove this call once we no longer need to support PHP <8.1.
+		if ( PHP_VERSION_ID < 80100 ) {
+			$memo->setAccessible( true );
+		}
+		$memo->setValue( null, 999 );
+
+		try {
+			$result = $manager->authorize(
+				array(
+					'state' => (string) $user_id,
+					'code'  => 'authorization_code',
+				)
+			);
+		} finally {
+			remove_filter( 'map_meta_cap', array( $manager, 'jetpack_connection_custom_caps' ), 1 );
+			remove_filter( 'jetpack_disconnect_cap', $filter_disconnect_cap );
+			\Jetpack_Options::delete_option( 'master_user' );
+		}
+
+		$memo_after = $memo->getValue();
+		$memo->setValue( null, null );
+
+		$this->assertSame( $expected_result, $result );
+		// Whoever decided it, a replaced recorded owner must not linger in the memoized owner ID.
+		$this->assertSame( $expected_master && in_array( $recorded_owner, array( 'other', 'deleted' ), true ) ? null : 999, $memo_after );
+		// No connected owner, so any claim must tell WordPress.com the slot is unusable.
+		$this->assertSame(
+			$sends_claim ? array(
+				'owner_claim'          => 1,
+				'local_owner_unusable' => 1,
+			) : array(),
+			$sent_claim
+		);
+	}
+
+	/**
+	 * Data provider for test_authorize_vacant_owner_slot.
+	 *
+	 * @return array
+	 */
+	public static function provide_authorize_vacant_owner_slot() {
+		return array(
+			'administrator takes the slot'                => array( 'administrator', true, 'authorized' ),
+			'editor links as secondary'                   => array( 'editor', false, 'linked', array( 'manage_options' ), 'none', false, true, false ),
+			'editor granted connection rights takes the slot' => array( 'editor', true, 'authorized', array( 'edit_others_posts' ) ),
+			'locked empty slot is taken'                  => array( 'administrator', true, 'authorized', array( 'manage_options' ), 'none', true, true, false ),
+			'locked tokenless owner stays'                => array( 'administrator', false, 'linked', array( 'manage_options' ), 'other', true, true, false ),
+			'transferable tokenless owner is replaced'    => array( 'administrator', true, 'authorized', array( 'manage_options' ), 'other' ),
+			'locked tokenless owner reconnects'           => array( 'administrator', true, 'authorized', array( 'manage_options' ), 'self', true, true, false ),
+			'locked deleted owner is replaced'            => array( 'administrator', true, 'authorized', array( 'manage_options' ), 'deleted', true, true, false ),
+			'locked site ignores a wpcom no'              => array( 'administrator', true, 'authorized', array( 'manage_options' ), 'none', true, false, false ),
+			'blocked claim falls back to the vacant slot' => array( 'administrator', true, 'authorized', array( 'manage_options' ), 'other', false, null ),
+		);
+	}
+
+	/**
+	 * Test that `authorize` claims a broken owner's slot and follows WordPress.com's `connection_owner` answer.
+	 *
+	 * @param string    $role            The authorizing user's role.
+	 * @param bool      $locked          Whether connection ownership is locked.
+	 * @param bool      $owner_error     Whether an owner-scoped error is on record.
+	 * @param bool|null $wpcom_owner     The response's `connection_owner`; null leaves the field out.
+	 * @param array     $expected_claim  The owner fields expected in the token request body.
+	 * @param bool      $expected_master Whether the token should be stored as the connection owner's.
+	 * @param bool      $user_is_owner   Whether the authorizing user is the recorded owner themselves.
+	 * @dataProvider provide_authorize_occupied_owner_slot
+	 */
+	#[DataProvider( 'provide_authorize_occupied_owner_slot' )]
+	public function test_authorize_occupied_owner_slot( $role, $locked, $owner_error, $wpcom_owner, $expected_claim, $expected_master, $user_is_owner = false ) {
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'test_authorize_occupied_owner_slot',
+				'user_pass'  => '123',
+				'role'       => $role,
+			)
+		);
+		wp_set_current_user( $user_id );
+
+		// A real user: a deleted owner's slot counts as vacant even while locked.
+		$owner_id = $user_is_owner ? $user_id : wp_insert_user(
+			array(
+				'user_login' => 'test_authorize_occupied_owner',
+				'user_pass'  => '123',
+				'role'       => 'administrator',
+			)
+		);
+		\Jetpack_Options::update_option( 'master_user', $owner_id );
+		\Jetpack_Options::update_option( 'id', 1234 );
+
+		if ( $owner_error ) {
+			update_option(
+				Error_Handler::STORED_VERIFIED_ERRORS_OPTION,
+				array(
+					'invalid_token' => array(
+						(string) $owner_id => array(
+							'error_code'      => 'invalid_token',
+							'user_id'         => (string) $owner_id,
+							'error_message'   => 'Test message',
+							'error_data'      => array(),
+							'timestamp'       => time(),
+							'nonce'           => 'test_nonce',
+							'error_type'      => 'xmlrpc',
+							'error_direction' => 'outgoing',
+						),
+					),
+				)
+			);
+		}
+
+		// The real Tokens::get() runs, so the request body and the response parsing are both covered.
+		$tokens = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Tokens' )
+			->onlyMethods( array( 'get_access_token', 'update_user_token' ) )
+			->getMock();
+		$tokens->method( 'get_access_token' )->willReturn( (object) array( 'secret' => 'blogsecret' ) );
+		$tokens->expects( $this->once() )
+			->method( 'update_user_token' )
+			->with( $user_id, "usertoken.secret.$user_id", $expected_master )
+			->willReturn( true );
+
+		$manager = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Manager' )
+			->onlyMethods( array( 'get_tokens', 'get_connection_owner_id', 'is_ownership_transferable' ) )
+			->getMock();
+		$manager->method( 'get_tokens' )->willReturn( $tokens );
+		$manager->method( 'get_connection_owner_id' )->willReturn( $owner_id );
+		$manager->method( 'is_ownership_transferable' )->willReturn( ! $locked );
+
+		$sent_body = array();
+		$response  = array(
+			'access_token' => 'usertoken.secret',
+			'token_type'   => 'X_JETPACK',
+			'scope'        => $tokens->sign_role( 'administrator' === $role ? 'administrator' : 'editor', $user_id ),
+		);
+		if ( null !== $wpcom_owner ) {
+			$response['connection_owner'] = $wpcom_owner;
+		}
+		$intercept = static function ( $preempt, $args ) use ( &$sent_body, $response ) {
+			$sent_body = $args['body'];
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => wp_json_encode( $response, JSON_UNESCAPED_SLASHES ),
+			);
+		};
+
+		add_filter( 'map_meta_cap', array( $manager, 'jetpack_connection_custom_caps' ), 1, 4 );
+		add_filter( 'pre_http_request', $intercept, 10, 2 );
+
+		try {
+			$result = $manager->authorize(
+				array(
+					'state'        => (string) $user_id,
+					'code'         => 'authorization_code',
+					'auth_type'    => 'calypso',
+					'redirect_uri' => 'https://example.org/',
+				)
+			);
+		} finally {
+			remove_filter( 'map_meta_cap', array( $manager, 'jetpack_connection_custom_caps' ), 1 );
+			remove_filter( 'pre_http_request', $intercept, 10 );
+			delete_option( Error_Handler::STORED_VERIFIED_ERRORS_OPTION );
+			\Jetpack_Options::delete_option( array( 'master_user', 'id' ) );
+		}
+
+		$this->assertSame(
+			$expected_claim,
+			array_intersect_key( $sent_body, array_flip( array( 'owner_claim', 'local_owner_unusable' ) ) )
+		);
+		$this->assertSame( $expected_master ? 'authorized' : 'linked', $result );
+	}
+
+	/**
+	 * Data provider for test_authorize_occupied_owner_slot.
+	 *
+	 * @return array
+	 */
+	public static function provide_authorize_occupied_owner_slot() {
+		$broken  = array(
+			'owner_claim'          => 1,
+			'local_owner_unusable' => 1,
+		);
+		$healthy = array(
+			'owner_claim'          => 1,
+			'local_owner_unusable' => 0,
+		);
+
+		return array(
+			'wpcom makes the admin the owner'     => array( 'administrator', false, true, true, $broken, true ),
+			'wpcom keeps the owner'               => array( 'administrator', false, true, false, $broken, false ),
+			'unanswered claim links as secondary' => array( 'administrator', false, true, null, $broken, false ),
+			'healthy owner still claims'          => array( 'administrator', false, false, false, $healthy, false ),
+			'locked ownership sends no claim'     => array( 'administrator', true, true, true, array(), false ),
+			'editor sends no claim'               => array( 'editor', false, true, true, array(), false ),
+			'owner reconnecting stays the owner'  => array( 'administrator', false, true, true, $broken, true, true ),
+		);
+	}
+
+	/**
 	 * Unit test for the "Delete all tokens" functionality.
 	 */
 	public function test_delete_all_connection_tokens() {
@@ -296,6 +882,49 @@ class ManagerTest extends TestCase {
 		$manager = ( new Manager() )->set_plugin_instance( $stub );
 
 		$this->assertFalse( $manager->delete_all_connection_tokens() );
+	}
+
+	/**
+	 * Deleting the tokens directly must invalidate the memoized connection status.
+	 *
+	 * `Tokens::delete_all()` is reachable without going through a disconnect — `get_access_token()`
+	 * calls it when the token lock names a different site URL — so it has to invalidate on its own.
+	 */
+	public function test_deleting_tokens_invalidates_memoized_connection_status() {
+		Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
+		Jetpack_Options::update_option( 'id', 1234 );
+		( new Manager() )->reset_connection_status();
+		$this->assertTrue( ( new Manager() )->is_connected(), 'Test setup failed: site should be connected.' );
+
+		( new Tokens() )->delete_all();
+
+		$this->assertFalse(
+			( new Manager() )->is_connected(),
+			'is_connected() should recompute after the tokens are deleted, without an explicit reset.'
+		);
+	}
+
+	/**
+	 * A failed re-registration must not leave `is_connected()` reporting the pre-teardown state.
+	 *
+	 * `Manager::register()` deletes the existing tokens before requesting new ones. When that
+	 * request fails the site is left with a blog ID and no tokens, and the memoized status has to
+	 * reflect that for the rest of the request.
+	 */
+	public function test_connection_status_is_invalidated_when_tokens_are_deleted_without_a_disconnect() {
+		Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
+		Jetpack_Options::update_option( 'id', 1234 );
+		( new Manager() )->reset_connection_status();
+		$this->assertTrue( ( new Manager() )->is_connected(), 'Test setup failed: site should be connected.' );
+
+		// The cleanup `register()` performs before it asks WordPress.com for new tokens.
+		( new Manager() )->delete_all_connection_tokens( true );
+
+		$this->assertSame( 1234, Jetpack_Options::get_option( 'id' ), 'Test setup failed: the blog ID should survive the token deletion.' );
+		$this->assertFalse(
+			( new Manager() )->is_connected(),
+			'is_connected() should be false once the tokens are gone, even though the blog ID remains.'
+		);
 	}
 
 	/**
@@ -586,9 +1215,38 @@ class ManagerTest extends TestCase {
 	}
 
 	/**
-	 * Test updating the connection owner when remote call to wpcom succeeds.
+	 * Who signs a connection owner change: the current user, or the site.
+	 *
+	 * @return array
 	 */
-	public function test_update_connection_owner_with_successful_wpcom_request() {
+	public static function provide_owner_change_signers() {
+		return array(
+			'current user' => array( null ),
+			'site'         => array( 0 ),
+		);
+	}
+
+	/**
+	 * Test updating the connection owner when remote call to wpcom succeeds, and the change is tracked.
+	 *
+	 * @dataProvider provide_owner_change_signers
+	 *
+	 * @param int|null $signer_id Who signs the change.
+	 */
+	#[DataProvider( 'provide_owner_change_signers' )]
+	public function test_update_connection_owner_with_successful_wpcom_request( $signer_id ) {
+		Jetpack_Options::update_option( 'tos_agreed', true );
+		$tracked = array();
+		add_filter(
+			'pre_http_request',
+			function ( $response, $args, $url ) use ( &$tracked ) {
+				$tracked[] = $url;
+				return array( 'response' => array( 'code' => 200 ) );
+			},
+			10,
+			3
+		);
+
 		$admin_id = wp_insert_user(
 			array(
 				'user_login' => 'admin',
@@ -612,9 +1270,10 @@ class ManagerTest extends TestCase {
 		$this->manager->method( 'update_connection_owner_wpcom' )
 			->willReturn( true );
 
-		$result = $this->manager->update_connection_owner( $admin_id );
+		$result = $this->manager->update_connection_owner( $admin_id, $signer_id );
 
 		$this->assertTrue( $result );
+		$this->assertCount( 1, preg_grep( '/set_connection_owner_success/', $tracked ) );
 	}
 
 	/**
@@ -810,7 +1469,7 @@ class ManagerTest extends TestCase {
 			array( 'abcde:1:aaa', 'bogus signature', 'malformed_user_id' ),
 			array( 'bogus token', 'bogus signature', 'malformed_token' ),
 			array( 'abcde:1:987', 'bogus signature', 'unknown_user' ),
-			array( 'abcde:1:0', 'bogus signature', 'unknown_token' ),
+			array( 'abcde:1:0', 'bogus signature', 'tokens_locked' ),
 		);
 	}
 	/**
@@ -1071,5 +1730,665 @@ class ManagerTest extends TestCase {
 
 		// Clean up
 		wp_delete_user( $user_id );
+	}
+
+	/**
+	 * `Manager::get_authorization_url()` should append a comma-separated
+	 * `plugins` query arg listing every plugin currently using the Jetpack
+	 * connection (sourced from `Plugin_Storage`). With no plugins seeded the
+	 * arg should be omitted entirely.
+	 *
+	 * The flow runs end-to-end: `Plugin::add()` -> `Plugin_Storage::upsert()` ->
+	 * `get_authorization_url()` -> `Plugin_Storage::get_all()`.
+	 */
+	public function test_get_authorization_url_includes_plugins_from_storage() {
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'authorize_url_test_user',
+				'user_pass'  => 'pass',
+				'user_email' => 'authorize-url@example.com',
+				'role'       => 'administrator',
+			)
+		);
+		wp_set_current_user( $user_id );
+
+		// Sign role / secrets need a blog token + site id; fake both.
+		Jetpack_Options::update_option( 'id', 1 );
+		Jetpack_Options::update_option( 'blog_token', 'fake.blogtoken' );
+
+		$tokens = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Tokens' )
+			->onlyMethods( array( 'get_access_token', 'sign_role' ) )
+			->getMock();
+		$tokens->method( 'get_access_token' )->willReturn( (object) array( 'secret' => 'fake.secret' ) );
+		$tokens->method( 'sign_role' )->willReturn( 'administrator:signed' );
+
+		$manager = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Manager' )
+			->onlyMethods( array( 'get_tokens', 'has_connected_owner', 'get_assumed_site_creation_date' ) )
+			->getMock();
+		$manager->method( 'get_tokens' )->willReturn( $tokens );
+		$manager->method( 'has_connected_owner' )->willReturn( true );
+		$manager->method( 'get_assumed_site_creation_date' )->willReturn( '2020-01-01 00:00:00' );
+
+		// No plugins seeded -> no `plugins` arg.
+		$this->reset_plugin_storage();
+
+		$url = $manager->get_authorization_url();
+		$this->assertStringNotContainsString( 'plugins=', $url );
+
+		// Seed two plugins -> URL should carry them as a single-encoded
+		// comma-separated list.
+		( new Plugin( 'jetpack' ) )->add( 'Jetpack' );
+		( new Plugin( 'woocommerce' ) )->add( 'WooCommerce' );
+
+		$url = $manager->get_authorization_url();
+		$this->assertStringContainsString( 'plugins=jetpack%2Cwoocommerce', $url );
+
+		// Cleanup.
+		$this->reset_plugin_storage();
+		wp_delete_user( $user_id );
+	}
+
+	/**
+	 * `Manager::get_authorization_url()` should include `has_connected_owner=1`
+	 * in the URL when the site already has a connection owner, and omit the
+	 * parameter entirely when it does not. Calypso uses this signal in the
+	 * `from=jetpack-connector` flow to render secondary-connection content
+	 * instead of blocking the user.
+	 */
+	public function test_get_authorization_url_includes_has_connected_owner_when_owner_connected() {
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'secondary_conn_test_user',
+				'user_pass'  => 'pass',
+				'user_email' => 'secondary-conn@example.com',
+				'role'       => 'administrator',
+			)
+		);
+		wp_set_current_user( $user_id );
+
+		Jetpack_Options::update_option( 'id', 1 );
+		Jetpack_Options::update_option( 'blog_token', 'fake.blogtoken' );
+
+		$tokens = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Tokens' )
+			->onlyMethods( array( 'get_access_token', 'sign_role' ) )
+			->getMock();
+		$tokens->method( 'get_access_token' )->willReturn( (object) array( 'secret' => 'fake.secret' ) );
+		$tokens->method( 'sign_role' )->willReturn( 'administrator:signed' );
+
+		$this->reset_plugin_storage();
+
+		// Owner connected -> has_connected_owner=1 should be present.
+		$manager_with_owner = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Manager' )
+			->onlyMethods( array( 'get_tokens', 'has_connected_owner', 'get_assumed_site_creation_date' ) )
+			->getMock();
+		$manager_with_owner->method( 'get_tokens' )->willReturn( $tokens );
+		$manager_with_owner->method( 'has_connected_owner' )->willReturn( true );
+		$manager_with_owner->method( 'get_assumed_site_creation_date' )->willReturn( '2020-01-01 00:00:00' );
+
+		$url = $manager_with_owner->get_authorization_url();
+		$this->assertStringContainsString( 'has_connected_owner=1', $url );
+
+		// No owner connected -> parameter should be omitted entirely.
+		$manager_without_owner = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Manager' )
+			->onlyMethods( array( 'get_tokens', 'has_connected_owner', 'get_assumed_site_creation_date' ) )
+			->getMock();
+		$manager_without_owner->method( 'get_tokens' )->willReturn( $tokens );
+		$manager_without_owner->method( 'has_connected_owner' )->willReturn( false );
+		$manager_without_owner->method( 'get_assumed_site_creation_date' )->willReturn( '2020-01-01 00:00:00' );
+
+		$url = $manager_without_owner->get_authorization_url();
+		$this->assertStringNotContainsString( 'has_connected_owner=', $url );
+
+		wp_delete_user( $user_id );
+	}
+
+	/**
+	 * Reset `Plugin_Storage` to a clean, "post-`plugins_loaded`" state for
+	 * tests: `configured = true`, no cached plugins. Setting `configured`
+	 * to `false` here would make `Plugin_Storage::get_all()` hand back a
+	 * `WP_Error` object, which on PHP 8.5 trips the deprecated
+	 * `ArrayIterator::__construct()` object-backing notice once that error
+	 * object is iterated by the WP HTTP Requests library downstream.
+	 *
+	 * Compatible with PHP <7.4.9 where `setStaticPropertyValue()` cannot reach
+	 * private static properties without `setAccessible(true)`.
+	 */
+	private function reset_plugin_storage() {
+		$reflection = new \ReflectionClass( Plugin_Storage::class );
+		try {
+			$reflection->setStaticPropertyValue( 'configured', true );
+			$reflection->setStaticPropertyValue( 'plugins', array() );
+		} catch ( \ReflectionException $e ) { // PHP <7.4.9: setStaticPropertyValue can only access public properties
+			$values = array(
+				'configured' => true,
+				'plugins'    => array(),
+			);
+			foreach ( $values as $name => $value ) {
+				$prop = $reflection->getProperty( $name );
+				// @todo Remove this call once we no longer need to support PHP <8.1.
+				if ( PHP_VERSION_ID < 80100 ) {
+					$prop->setAccessible( true );
+				}
+				$prop->setValue( null, $value );
+			}
+		}
+	}
+
+	/**
+	 * Build a partial-mock Manager for restore(), wired to the given Tokens mock, with
+	 * reconnect()/refresh_* left as spies for the test to assert on.
+	 *
+	 * @param \PHPUnit\Framework\MockObject\MockObject $tokens A Tokens mock.
+	 * @return \PHPUnit\Framework\MockObject\MockObject&Manager
+	 */
+	private function restore_manager_with_tokens( $tokens ) {
+		$manager = $this->getMockBuilder( Manager::class )
+			->onlyMethods( array( 'is_site_connection', 'get_tokens', 'reconnect', 'refresh_blog_token', 'refresh_user_token' ) )
+			->getMock();
+		$manager->method( 'is_site_connection' )->willReturn( false );
+		$manager->method( 'get_tokens' )->willReturn( $tokens );
+
+		return $manager;
+	}
+
+	/**
+	 * Assert restore() invokes only $expected_method (stubbed to return true), never the
+	 * other two repair paths, and returns $expected_return.
+	 *
+	 * @param \PHPUnit\Framework\MockObject\MockObject&Manager $manager         The manager under test.
+	 * @param string                                           $expected_method reconnect|refresh_blog_token|refresh_user_token.
+	 * @param mixed                                            $expected_return The value restore() should return.
+	 */
+	private function assert_restore_routes( $manager, $expected_method, $expected_return ) {
+		foreach ( array( 'reconnect', 'refresh_blog_token', 'refresh_user_token' ) as $method ) {
+			$expectation = $manager->expects( $method === $expected_method ? $this->once() : $this->never() )->method( $method );
+			if ( $method === $expected_method ) {
+				$expectation->willReturn( true );
+			}
+		}
+
+		$this->assertSame( $expected_return, $manager->restore() );
+	}
+
+	/**
+	 * Conclusive validation flags route to the right repair path without ever making the
+	 * extra blog-token request.
+	 *
+	 * @dataProvider provider_restore_conclusive_flags
+	 *
+	 * @param array  $validate        What Tokens::validate() returns.
+	 * @param string $expected_method The repair path restore() should take.
+	 * @param mixed  $expected_return The value restore() should return.
+	 */
+	#[DataProvider( 'provider_restore_conclusive_flags' )]
+	public function test_restore_conclusive_flags_route_without_a_blog_token_check( $validate, $expected_method, $expected_return ) {
+		$tokens = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Tokens' )
+			->onlyMethods( array( 'validate', 'validate_blog_token' ) )
+			->getMock();
+		$tokens->method( 'validate' )->willReturn( $validate );
+		$tokens->expects( $this->never() )->method( 'validate_blog_token' );
+
+		$this->assert_restore_routes( $this->restore_manager_with_tokens( $tokens ), $expected_method, $expected_return );
+	}
+
+	/**
+	 * Data provider for conclusive validation flags.
+	 *
+	 * @return array<string, array{0: array, 1: string, 2: mixed}>
+	 */
+	public static function provider_restore_conclusive_flags() {
+		return array(
+			'both healthy'     => array(
+				array(
+					'blog_token' => array( 'is_healthy' => true ),
+					'user_token' => array( 'is_healthy' => true ),
+				),
+				'reconnect',
+				'authorize',
+			),
+			'both broken'      => array(
+				array(
+					'blog_token' => array( 'is_healthy' => false ),
+					'user_token' => array( 'is_healthy' => false ),
+				),
+				'reconnect',
+				'authorize',
+			),
+			'only blog broken' => array(
+				array(
+					'blog_token' => array( 'is_healthy' => false ),
+					'user_token' => array( 'is_healthy' => true ),
+				),
+				'refresh_blog_token',
+				true,
+			),
+			'only user broken' => array(
+				array(
+					'blog_token' => array( 'is_healthy' => true ),
+					'user_token' => array( 'is_healthy' => false ),
+				),
+				'refresh_user_token',
+				'authorize',
+			),
+		);
+	}
+
+	/**
+	 * CONNECT-455: when validation is inconclusive (any shape lacking paired health flags),
+	 * restore() decides on the blog token alone — refreshing only the user token when it is
+	 * confirmed healthy, and otherwise falling back to a full reconnect.
+	 *
+	 * @dataProvider provider_restore_inconclusive_validation
+	 *
+	 * @param mixed  $validate        What Tokens::validate() returns (a non-paired-flags result).
+	 * @param mixed  $blog_health     What Tokens::validate_blog_token() returns.
+	 * @param string $expected_method The repair path restore() should take.
+	 * @param mixed  $expected_return The value restore() should return.
+	 */
+	#[DataProvider( 'provider_restore_inconclusive_validation' )]
+	public function test_restore_inconclusive_validation_decides_on_the_blog_token( $validate, $blog_health, $expected_method, $expected_return ) {
+		$tokens = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Tokens' )
+			->onlyMethods( array( 'validate', 'validate_blog_token' ) )
+			->getMock();
+		$tokens->method( 'validate' )->willReturn( $validate );
+		$tokens->expects( $this->once() )->method( 'validate_blog_token' )->willReturn( $blog_health );
+
+		$this->assert_restore_routes( $this->restore_manager_with_tokens( $tokens ), $expected_method, $expected_return );
+	}
+
+	/**
+	 * Data provider for inconclusive validation, covering every shape that lacks paired
+	 * health flags (false, a WP_Error, a malformed array) against each blog-token verdict.
+	 *
+	 * @return array<string, array{0: mixed, 1: mixed, 2: string, 3: mixed}>
+	 */
+	public static function provider_restore_inconclusive_validation() {
+		return array(
+			// A confirmed-healthy blog token refreshes only the user token, whatever inconclusive shape validate() returned.
+			'false result, healthy blog'           => array( false, true, 'refresh_user_token', 'authorize' ),
+			'wp_error result, healthy blog'        => array( new \WP_Error( 'validate_failed' ), true, 'refresh_user_token', 'authorize' ),
+			'malformed array result, healthy blog' => array( array( 'blog_token' => array() ), true, 'refresh_user_token', 'authorize' ),
+			// Anything short of a confirmed-healthy blog token still tears down.
+			'false result, broken blog'            => array( false, false, 'reconnect', 'authorize' ),
+			'false result, unverifiable blog'      => array( false, new \WP_Error( 'blog_token_check_failed' ), 'reconnect', 'authorize' ),
+		);
+	}
+
+	/**
+	 * With both tokens healthy and an owner error on record, restore() relinks only the current user
+	 * when that would make them the owner, and otherwise falls back to a full reconnect.
+	 *
+	 * @dataProvider provider_restore_owner_error_with_healthy_tokens
+	 *
+	 * @param string $owner           Who `master_user` names: `self`, `other`, or `deleted`.
+	 * @param bool   $transferable    Whether ownership can be transferred.
+	 * @param string $direction       The owner error's `error_direction`.
+	 * @param string $expected_method The repair path restore() should take.
+	 */
+	#[DataProvider( 'provider_restore_owner_error_with_healthy_tokens' )]
+	public function test_restore_owner_error_with_healthy_tokens_relinks_only_the_user( $owner, $transferable, $direction, $expected_method ) {
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'test_restore_user',
+				'user_pass'  => '123',
+				'role'       => 'administrator',
+			)
+		);
+		wp_set_current_user( $user_id );
+		$owner_ids = array(
+			'self'    => $user_id,
+			'deleted' => 4242,
+		);
+		$owner_id  = $owner_ids[ $owner ] ?? wp_insert_user(
+			array(
+				'user_login' => 'test_restore_owner',
+				'user_pass'  => '123',
+				'role'       => 'administrator',
+			)
+		);
+		\Jetpack_Options::update_option( 'master_user', $owner_id );
+		update_option(
+			Error_Handler::STORED_VERIFIED_ERRORS_OPTION,
+			array(
+				'invalid_token' => array(
+					(string) $owner_id => array(
+						'error_code'      => 'invalid_token',
+						'user_id'         => (string) $owner_id,
+						'error_message'   => 'Test message',
+						'error_data'      => array(),
+						'timestamp'       => time(),
+						'nonce'           => 'test_nonce',
+						'error_type'      => 'xmlrpc',
+						'error_direction' => $direction,
+					),
+				),
+			)
+		);
+
+		$tokens = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Tokens' )
+			->onlyMethods( array( 'validate', 'validate_blog_token' ) )
+			->getMock();
+		$tokens->method( 'validate' )->willReturn(
+			array(
+				'blog_token' => array( 'is_healthy' => true ),
+				'user_token' => array( 'is_healthy' => true ),
+			)
+		);
+
+		$manager = $this->getMockBuilder( Manager::class )
+			->onlyMethods( array( 'is_site_connection', 'get_tokens', 'get_connection_owner_id', 'is_ownership_transferable', 'reconnect', 'refresh_blog_token', 'refresh_user_token' ) )
+			->getMock();
+		$manager->method( 'is_site_connection' )->willReturn( false );
+		$manager->method( 'get_tokens' )->willReturn( $tokens );
+		// A deleted owner resolves to no owner, as Manager::get_connection_owner() does.
+		$manager->method( 'get_connection_owner_id' )->willReturn( 'deleted' === $owner ? false : $owner_id );
+		$manager->method( 'is_ownership_transferable' )->willReturn( $transferable );
+		add_filter( 'map_meta_cap', array( $manager, 'jetpack_connection_custom_caps' ), 1, 4 );
+
+		try {
+			$this->assert_restore_routes( $manager, $expected_method, 'authorize' );
+		} finally {
+			remove_filter( 'map_meta_cap', array( $manager, 'jetpack_connection_custom_caps' ), 1 );
+			delete_option( Error_Handler::STORED_VERIFIED_ERRORS_OPTION );
+			\Jetpack_Options::delete_option( 'master_user' );
+		}
+	}
+
+	/**
+	 * Data provider for test_restore_owner_error_with_healthy_tokens_relinks_only_the_user.
+	 *
+	 * @return array<string, array{0: string, 1: bool, 2: string, 3: string}>
+	 */
+	public static function provider_restore_owner_error_with_healthy_tokens() {
+		return array(
+			'owner relinks'                       => array( 'self', false, 'outgoing', 'refresh_user_token' ),
+			'non-owner relinks to become owner'   => array( 'other', true, 'outgoing', 'refresh_user_token' ),
+			'non-owner with locked ownership'     => array( 'other', false, 'outgoing', 'reconnect' ),
+			'unproven owner error is not claimed' => array( 'other', true, 'incoming', 'reconnect' ),
+			'deleted owner, locked ownership'     => array( 'deleted', false, 'outgoing', 'refresh_user_token' ),
+		);
+	}
+
+	/**
+	 * Test whether connecting would make a user the connection owner.
+	 *
+	 * @param string $owner        Who `master_user` names: `none`, `self`, `deleted`, or `other`.
+	 * @param string $owner_state  For `other`: `healthy`, `rejected` (outgoing error), `unproven` (incoming error), or `missing` (no token).
+	 * @param bool   $transferable Whether ownership can be transferred.
+	 * @param string $role         The user's role.
+	 * @param bool   $atomic       Whether the site is on WordPress.com Atomic.
+	 * @param bool   $expected     Whether the user can take the slot.
+	 * @dataProvider provide_can_take_owner_slot
+	 */
+	#[DataProvider( 'provide_can_take_owner_slot' )]
+	public function test_can_take_owner_slot( $owner, $owner_state, $transferable, $role, $atomic, $expected ) {
+		$user_id   = wp_insert_user(
+			array(
+				'user_login' => 'test_take_slot_user',
+				'user_pass'  => '123',
+				'role'       => $role,
+			)
+		);
+		$owner_ids = array(
+			'none'    => 0,
+			'self'    => $user_id,
+			'deleted' => 4242,
+		);
+		$owner_id  = $owner_ids[ $owner ] ?? wp_insert_user(
+			array(
+				'user_login' => 'test_take_slot_owner',
+				'user_pass'  => '123',
+				'role'       => 'administrator',
+			)
+		);
+		\Jetpack_Options::update_option( 'master_user', $owner_id );
+
+		if ( in_array( $owner_state, array( 'rejected', 'unproven' ), true ) ) {
+			update_option(
+				Error_Handler::STORED_VERIFIED_ERRORS_OPTION,
+				array(
+					'invalid_token' => array(
+						(string) $owner_id => array(
+							'error_code'      => 'invalid_token',
+							'user_id'         => (string) $owner_id,
+							'timestamp'       => time(),
+							'error_direction' => 'rejected' === $owner_state ? 'outgoing' : 'incoming',
+						),
+					),
+				)
+			);
+		}
+
+		if ( $atomic ) {
+			Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
+			Constants::set_constant( 'ATOMIC_CLIENT_ID', 1 );
+			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', 'wpcomsh.php' );
+		}
+		StatusCache::clear();
+
+		$manager = $this->getMockBuilder( Manager::class )
+			->onlyMethods( array( 'get_connection_owner_id', 'is_ownership_transferable' ) )
+			->getMock();
+		$manager->method( 'get_connection_owner_id' )->willReturn( 'other' === $owner && 'missing' !== $owner_state ? $owner_id : false );
+		$manager->method( 'is_ownership_transferable' )->willReturn( $transferable );
+		add_filter( 'map_meta_cap', array( $manager, 'jetpack_connection_custom_caps' ), 1, 4 );
+		$filter_disconnect_cap = static function () {
+			return array( 'edit_others_posts' );
+		};
+		if ( 'editor' === $role ) {
+			add_filter( 'jetpack_disconnect_cap', $filter_disconnect_cap );
+		}
+
+		try {
+			$this->assertSame( $expected, $manager->can_take_owner_slot( $user_id ) );
+		} finally {
+			remove_filter( 'map_meta_cap', array( $manager, 'jetpack_connection_custom_caps' ), 1 );
+			remove_filter( 'jetpack_disconnect_cap', $filter_disconnect_cap );
+			Constants::clear_constants();
+			StatusCache::clear();
+			delete_option( Error_Handler::STORED_VERIFIED_ERRORS_OPTION );
+			\Jetpack_Options::delete_option( 'master_user' );
+		}
+	}
+
+	/**
+	 * Data provider for test_can_take_owner_slot.
+	 *
+	 * @return array
+	 */
+	public static function provide_can_take_owner_slot() {
+		return array(
+			'no owner recorded'              => array( 'none', '', false, 'administrator', false, true ),
+			'the owner themselves, locked'   => array( 'self', '', false, 'administrator', false, true ),
+			'deleted owner, locked'          => array( 'deleted', '', false, 'administrator', false, true ),
+			'healthy owner'                  => array( 'other', 'healthy', true, 'administrator', false, false ),
+			'rejected owner token'           => array( 'other', 'rejected', true, 'administrator', false, true ),
+			'unproven owner error'           => array( 'other', 'unproven', true, 'administrator', false, false ),
+			'rejected owner token, locked'   => array( 'other', 'rejected', false, 'administrator', false, false ),
+			'rejected owner token on Atomic' => array( 'other', 'rejected', true, 'administrator', true, false ),
+			'missing owner token on Atomic'  => array( 'other', 'missing', true, 'administrator', true, true ),
+			'rejected owner token, editor'   => array( 'other', 'rejected', true, 'editor', false, false ),
+			'missing owner token, editor'    => array( 'other', 'missing', true, 'editor', false, true ),
+			'user without jetpack_connect'   => array( 'none', '', true, 'author', false, false ),
+		);
+	}
+
+	/**
+	 * Test that a Restore relink still reports an unusable owner to `authorize()`, although the unlink clears the stored errors.
+	 *
+	 * @param string|null $change            What changes between the relink and the authorization: `owner`, `owner_token`, or nothing.
+	 * @param int         $expected_unusable The `local_owner_unusable` value the claim should send.
+	 * @dataProvider provide_restore_relink_remembers_unusable_owner
+	 */
+	#[DataProvider( 'provide_restore_relink_remembers_unusable_owner' )]
+	public function test_restore_relink_remembers_unusable_owner( $change, $expected_unusable ) {
+		$admin_id     = wp_insert_user(
+			array(
+				'user_login' => 'test_relink_admin',
+				'user_pass'  => '123',
+				'role'       => 'administrator',
+			)
+		);
+		$owner_id     = wp_insert_user(
+			array(
+				'user_login' => 'test_relink_owner',
+				'user_pass'  => '123',
+				'role'       => 'administrator',
+			)
+		);
+		$new_owner_id = wp_insert_user(
+			array(
+				'user_login' => 'test_relink_new_owner',
+				'user_pass'  => '123',
+				'role'       => 'administrator',
+			)
+		);
+		wp_set_current_user( $admin_id );
+		\Jetpack_Options::update_option( 'master_user', $owner_id );
+		\Jetpack_Options::update_option( 'id', 1234 );
+		\Jetpack_Options::update_option(
+			'user_tokens',
+			array(
+				$owner_id     => "key.secret.$owner_id",
+				$admin_id     => "key.secret.$admin_id",
+				$new_owner_id => "key.secret.$new_owner_id",
+			)
+		);
+		update_option(
+			Error_Handler::STORED_VERIFIED_ERRORS_OPTION,
+			array(
+				'invalid_token' => array(
+					(string) $owner_id => array(
+						'error_code'      => 'invalid_token',
+						'user_id'         => (string) $owner_id,
+						'error_message'   => 'Test message',
+						'error_data'      => array(),
+						'timestamp'       => time(),
+						'nonce'           => 'test_nonce',
+						'error_type'      => 'xmlrpc',
+						'error_direction' => 'outgoing',
+					),
+				),
+			)
+		);
+		// A static that would otherwise skip the unlink for a user ID an earlier test disconnected.
+		$disconnected = new \ReflectionProperty( Manager::class, 'disconnected_users' );
+		// @todo Remove this call once we no longer need to support PHP <8.1.
+		if ( PHP_VERSION_ID < 80100 ) {
+			$disconnected->setAccessible( true );
+		}
+		$disconnected->setValue( null, array() );
+		// A fresh instance re-adds the `jetpack_unlinked_user` cleanup that earlier tests may have unhooked.
+		( new \ReflectionProperty( Error_Handler::class, 'instance' ) )->setValue( null, null );
+		Error_Handler::get_instance();
+
+		$sent_claim = array();
+		$tokens     = $this->getMockBuilder( 'Automattic\Jetpack\Connection\Tokens' )
+			->onlyMethods( array( 'validate', 'get' ) )
+			->getMock();
+		$tokens->method( 'validate' )->willReturn(
+			array(
+				'blog_token' => array( 'is_healthy' => true ),
+				'user_token' => array( 'is_healthy' => true ),
+			)
+		);
+		$tokens->method( 'get' )->willReturnCallback(
+			static function ( $data, $url, $extra ) use ( &$sent_claim ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+				$sent_claim = $extra;
+				return 'usertoken.secret';
+			}
+		);
+
+		$manager = $this->getMockBuilder( Manager::class )
+			->onlyMethods( array( 'is_site_connection', 'get_tokens', 'get_connection_owner_id', 'is_ownership_transferable', 'unlink_user_from_wpcom', 'get_connected_user_data' ) )
+			->getMock();
+		$manager->method( 'is_site_connection' )->willReturn( false );
+		$manager->method( 'get_tokens' )->willReturn( $tokens );
+		// Follows master_user, without the memoized static that would outlive this test.
+		$manager->method( 'get_connection_owner_id' )->willReturnCallback(
+			static function () {
+				return (int) \Jetpack_Options::get_option( 'master_user' );
+			}
+		);
+		$manager->method( 'is_ownership_transferable' )->willReturn( true );
+		$manager->method( 'unlink_user_from_wpcom' )->willReturn( true );
+		$manager->method( 'get_connected_user_data' )->willReturn( false );
+
+		add_filter( 'map_meta_cap', array( $manager, 'jetpack_connection_custom_caps' ), 1, 4 );
+		add_filter( 'pre_http_request', array( $this, 'block_http_request' ) );
+
+		try {
+			$this->assertSame( 'authorize', $manager->restore() );
+			$this->assertFalse( Error_Handler::get_instance()->has_owner_token_rejection(), 'The unlink should have cleared the stored errors.' );
+
+			if ( 'owner' === $change ) {
+				\Jetpack_Options::update_option( 'master_user', $new_owner_id );
+			} elseif ( 'owner_token' === $change ) {
+				$user_tokens              = \Jetpack_Options::get_option( 'user_tokens' );
+				$user_tokens[ $owner_id ] = "key.newsecret.$owner_id";
+				\Jetpack_Options::update_option( 'user_tokens', $user_tokens );
+			}
+
+			$manager->authorize(
+				array(
+					'state' => (string) $admin_id,
+					'code'  => 'authorization_code',
+				)
+			);
+			$remembered = get_user_option( Manager::RELINK_OWNER_UNUSABLE_META, $admin_id );
+		} finally {
+			remove_filter( 'map_meta_cap', array( $manager, 'jetpack_connection_custom_caps' ), 1 );
+			remove_filter( 'pre_http_request', array( $this, 'block_http_request' ) );
+			delete_user_option( $admin_id, Manager::RELINK_OWNER_UNUSABLE_META );
+			delete_option( Error_Handler::STORED_VERIFIED_ERRORS_OPTION );
+			\Jetpack_Options::delete_option( array( 'master_user', 'id', 'user_tokens' ) );
+		}
+
+		$this->assertSame(
+			array(
+				'owner_claim'          => 1,
+				'local_owner_unusable' => $expected_unusable,
+			),
+			$sent_claim
+		);
+		$this->assertFalse( $remembered, 'A successful token write should clear the record.' );
+	}
+
+	/**
+	 * Data provider for test_restore_relink_remembers_unusable_owner.
+	 *
+	 * @return array
+	 */
+	public static function provide_restore_relink_remembers_unusable_owner() {
+		return array(
+			'same owner is still unusable'    => array( null, 1 ),
+			'owner changed since restore'     => array( 'owner', 0 ),
+			'owner reconnected since restore' => array( 'owner_token', 0 ),
+		);
+	}
+
+	/**
+	 * Short-circuits an HTTP request, such as a Tracks pixel, with an empty success.
+	 *
+	 * @return array
+	 */
+	public function block_http_request() {
+		return array(
+			'response' => array( 'code' => 200 ),
+			'body'     => '',
+		);
+	}
+
+	/**
+	 * A site (blog-only) connection reconnects directly, ahead of any token validation.
+	 */
+	public function test_restore_site_connection_reconnects() {
+		$manager = $this->getMockBuilder( Manager::class )
+			->onlyMethods( array( 'is_site_connection', 'reconnect' ) )
+			->getMock();
+		$manager->method( 'is_site_connection' )->willReturn( true );
+		$manager->expects( $this->once() )->method( 'reconnect' )->willReturn( true );
+
+		$this->assertTrue( $manager->restore() );
 	}
 }

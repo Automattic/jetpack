@@ -10,6 +10,10 @@
 
 namespace Automattic\Jetpack\Search;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 // phpcs:disable VariableAnalysis.CodeAnalysis.VariableAnalysis.UndefinedVariable
 
 // Phan flags `(array) $attributes` as an undeclared global even under a
@@ -42,36 +46,25 @@ wp_interactivity_state(
 	)
 );
 
-$view = Search_Blocks::pre_hydration_filter_view( $filter_key );
+$view          = Search_Blocks::pre_hydration_filter_view( $filter_key );
+$label         = $config['label'];
+$display_style = Filter_Checkbox::normalize_display_style( $attributes['displayStyle'] ?? null );
 
-// `allBucketsSelected` first-paint mirror: read the same seeded buckets +
-// activeFilters the JS getter consults so the list and the fallback message
-// come out pre-hidden in the right state and don't flicker on hydration.
-// `aggregations` is seeded as `stdClass` when empty — cast before subscripting.
-$seeded_state          = wp_interactivity_state( 'jetpack-search' );
-$seeded_aggs           = (array) ( $seeded_state['aggregations'] ?? array() );
-$seeded_buckets        = (array) ( $seeded_aggs[ $filter_key ]['buckets'] ?? array() );
-$seeded_active_filters = (array) ( $seeded_state['activeFilters'] ?? array() );
-$seeded_selected       = (array) ( $seeded_active_filters[ $filter_key ] ?? array() );
-$all_selected_on_paint = false;
-if ( $view['has_buckets'] && ! empty( $seeded_selected ) ) {
-	$all_selected_on_paint = true;
-	foreach ( $seeded_buckets as $bucket ) {
-		$raw_key   = (string) ( $bucket['key'] ?? '' );
-		$slash_idx = strpos( $raw_key, '/' );
-		$value     = false === $slash_idx ? $raw_key : substr( $raw_key, 0, $slash_idx );
-		if ( ! in_array( $value, $seeded_selected, true ) ) {
-			$all_selected_on_paint = false;
-			break;
-		}
-	}
-}
-
-$label = $config['label'];
+// Skip `data-wp-interactive` when an ancestor already owns the
+// `jetpack-search` interactive scope. Nesting two same-namespace interactive
+// scopes is the SEARCH-266 trigger — the Interactivity runtime re-runs its
+// `data-wp-each` pass against the inner scope and the first-rendered item's
+// `data-wp-text` / `data-wp-bind--hidden` bindings end up frozen. Inheriting
+// from the parent's scope keeps every directive resolving against a single
+// store hydration. The `instanceof` check narrows `$block`'s type for static
+// analysis — WP guarantees it's set to a `WP_Block` instance when render.php
+// is included from `WP_Block::render()`.
+$in_interactive_scope = isset( $block ) && $block instanceof \WP_Block
+	&& ! empty( $block->context['jetpack-search/inInteractiveScope'] );
 ?>
 <div
-	<?php echo wp_kses_data( get_block_wrapper_attributes() ); ?>
-	data-wp-interactive="jetpack-search"
+	<?php echo wp_kses_data( get_block_wrapper_attributes( array( 'data-display-style' => $display_style ) ) ); ?>
+	<?php echo $in_interactive_scope ? '' : 'data-wp-interactive="jetpack-search"'; ?>
 	<?php Search_Blocks::emit_filter_wrapper_context( $filter_key, $view['show_wrapper'] ); ?>
 	data-wp-bind--hidden="context.wrapperHidden"
 	data-wp-watch="callbacks.syncFilterWrapperVisibility"
@@ -80,16 +73,8 @@ $label = $config['label'];
 	<?php if ( '' !== $label ) : ?>
 		<h3 class="jetpack-search-filter__title"><?php echo esc_html( $label ); ?></h3>
 	<?php endif; ?>
-	<?php
-	if ( $view['is_initial_loading'] ) {
-		require __DIR__ . '/../filter-skeleton-partial.php';
-	}
-	?>
-	<ul
-		class="jetpack-search-filter__list"
-		data-wp-bind--hidden="state.allBucketsSelected"
-		<?php echo $all_selected_on_paint ? 'hidden' : ''; ?>
-	>
+	<?php require __DIR__ . '/../filter-skeleton-partial.php'; ?>
+	<ul class="jetpack-search-filter__list">
 		<template
 			data-wp-each--item="state.filterItems"
 			data-wp-each-key="context.item.value"
@@ -101,6 +86,7 @@ $label = $config['label'];
 					<input
 						type="checkbox"
 						data-wp-bind--value="context.item.value"
+						data-wp-bind--checked="context.item.checked"
 						data-wp-on--change="actions.onFilterChange"
 					/>
 					<span
@@ -116,11 +102,4 @@ $label = $config['label'];
 			</li>
 		</template>
 	</ul>
-	<p
-		class="jetpack-search-filter__all-selected"
-		data-wp-bind--hidden="!state.allBucketsSelected"
-		<?php echo $all_selected_on_paint ? '' : 'hidden'; ?>
-	>
-		<?php esc_html_e( 'All filters applied', 'jetpack-search-pkg' ); ?>
-	</p>
 </div>

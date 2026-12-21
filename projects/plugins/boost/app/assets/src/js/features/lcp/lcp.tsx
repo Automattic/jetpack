@@ -44,7 +44,7 @@ const Lcp = () => {
 			description={
 				<p>
 					{ __(
-						'Improve the Largest Contentful Paint (LCP) of your Cornerstone Pages, optimizing their key image, so users can enjoy a smoother experience.',
+						'Optimizes the main visible image used to calculate your Cornerstone Pages’ LCP scores.',
 						'jetpack-boost'
 					) }
 				</p>
@@ -52,7 +52,7 @@ const Lcp = () => {
 			onEnable={ handleEnable }
 			onBeforeToggle={ handleBeforeToggle }
 		>
-			<div className={ styles.status }>
+			<div className={ styles.well } data-testid="lcp-status-well">
 				<div className={ styles.summary }>
 					<Status />
 				</div>

@@ -1,5 +1,5 @@
 import { Editor } from '@wordpress/e2e-test-utils-playwright';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 export default class EditorPage extends Editor {
 	/**
@@ -33,6 +33,27 @@ export default class EditorPage extends Editor {
 	}
 
 	/**
+	 * Opens the post preview in a new tab and returns that page.
+	 *
+	 * Core still labels the menu item "Preview in new tab" while the upstream utility
+	 * (2.0.0) only knows the renamed "Preview (opens in a new tab)", so accept both.
+	 *
+	 * @return {Promise<Page>} The preview page.
+	 */
+	openPreviewPage = async (): Promise< Page > => {
+		await this.getEditorTopBar().getByRole( 'button', { name: 'View', exact: true } ).click();
+
+		const [ previewPage ] = await Promise.all( [
+			this.context.waitForEvent( 'page' ),
+			this.page
+				.getByRole( 'menuitem', { name: /^Preview (in new tab|\(opens in a new tab\))$/i } )
+				.click(),
+		] );
+
+		return previewPage;
+	};
+
+	/**
 	 * Given a Locator, determines whether the target button/toggle is
 	 * in an expanded state.
 	 *
@@ -64,7 +85,14 @@ export default class EditorPage extends Editor {
 		if ( target !== 'Settings' ) {
 			await this.openMoreOptionsMenu();
 
-			button = this.page.getByRole( 'menuitemcheckbox', { name: target } );
+			button = this.page.getByRole( 'menuitemcheckbox', { name: target, exact: true } );
+
+			// WordPress 7.2 moved plugin sidebars into a "Panels" submenu; older versions list them in the menu itself.
+			const panels = this.page.getByRole( 'menuitem', { name: 'Panels', exact: true } );
+			await panels.or( button ).first().waitFor();
+			if ( await panels.isVisible() ) {
+				await panels.click();
+			}
 		}
 
 		if ( await this.#targetIsOpen( button ) ) {

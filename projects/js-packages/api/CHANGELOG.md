@@ -2,6 +2,94 @@
 
 ### This is a list detailing changes for the Jetpack RNA Components package releases.
 
+## [2.2.8] - 2026-12-16
+### Changed
+- Update package dependencies. [#55217]
+
+## [2.2.7] - 2026-12-04
+### Changed
+- Add the HTTP status as `status` to every error thrown for a response. [#55634]
+
+## [2.2.6] - 2026-11-23
+### Added
+- Add an optional `from` argument to startIDCFresh(). [#55099]
+
+## [2.2.5] - 2026-11-04
+### Changed
+- Update package dependencies. [#54512]
+
+## [2.2.4] - 2026-11-02
+### Changed
+- Update package dependencies. [#53869]
+
+## [2.2.3] - 2026-10-20
+### Changed
+- Internal updates.
+
+## [2.2.2] - 2026-10-19
+### Changed
+- Update package dependencies. [#53806]
+
+## [2.2.1] - 2026-10-15
+### Changed
+- Update package dependencies. [#53004]
+
+## [2.2.0] - 2026-10-14
+### Added
+- Add methods to list connection owner candidates and set a new connection owner. [#53359]
+
+## [2.1.0] - 2026-10-05
+### Added
+- Search: Add an API method for activating the free Search product without a checkout. [#52655]
+
+## [2.0.0] - 2026-09-23
+### Removed
+- Remove methods only the retired Jetpack dashboard used. [#52513]
+
+## [1.0.35] - 2026-09-18
+### Changed
+- Update package dependencies. [#52187]
+
+## [1.0.34] - 2026-09-15
+### Changed
+- Update package dependencies. [#52297]
+
+## [1.0.33] - 2026-09-08
+### Changed
+- Update package dependencies. [#51701]
+
+## [1.0.32] - 2026-07-20
+### Changed
+- Update package dependencies. [#50529]
+
+## [1.0.31] - 2026-07-06
+### Changed
+- Update package dependencies. [#50097] [#50183]
+
+## [1.0.30] - 2026-06-22
+### Changed
+- Update package dependencies. [#49691]
+
+## [1.0.29] - 2026-06-09
+### Changed
+- Update package dependencies. [#49273]
+
+## [1.0.28] - 2026-06-08
+### Changed
+- Internal updates.
+
+## [1.0.27] - 2026-06-03
+### Changed
+- Internal updates.
+
+## [1.0.26] - 2026-05-21
+### Changed
+- Update package dependencies. [#48405] [#49012]
+
+## [1.0.25] - 2026-05-19
+### Changed
+- Internal updates.
+
 ## [1.0.24] - 2026-05-04
 ### Changed
 - Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency. [#48225]
@@ -518,6 +606,28 @@
 - Add the API methods left behind by the previous PR.
 - Initial release of jetpack-api package
 
+[2.2.8]: https://github.com/Automattic/jetpack-api/compare/v2.2.7...v2.2.8
+[2.2.7]: https://github.com/Automattic/jetpack-api/compare/v2.2.6...v2.2.7
+[2.2.6]: https://github.com/Automattic/jetpack-api/compare/v2.2.5...v2.2.6
+[2.2.5]: https://github.com/Automattic/jetpack-api/compare/v2.2.4...v2.2.5
+[2.2.4]: https://github.com/Automattic/jetpack-api/compare/v2.2.3...v2.2.4
+[2.2.3]: https://github.com/Automattic/jetpack-api/compare/v2.2.2...v2.2.3
+[2.2.2]: https://github.com/Automattic/jetpack-api/compare/v2.2.1...v2.2.2
+[2.2.1]: https://github.com/Automattic/jetpack-api/compare/v2.2.0...v2.2.1
+[2.2.0]: https://github.com/Automattic/jetpack-api/compare/v2.1.0...v2.2.0
+[2.1.0]: https://github.com/Automattic/jetpack-api/compare/v2.0.0...v2.1.0
+[2.0.0]: https://github.com/Automattic/jetpack-api/compare/v1.0.35...v2.0.0
+[1.0.35]: https://github.com/Automattic/jetpack-api/compare/v1.0.34...v1.0.35
+[1.0.34]: https://github.com/Automattic/jetpack-api/compare/v1.0.33...v1.0.34
+[1.0.33]: https://github.com/Automattic/jetpack-api/compare/v1.0.32...v1.0.33
+[1.0.32]: https://github.com/Automattic/jetpack-api/compare/v1.0.31...v1.0.32
+[1.0.31]: https://github.com/Automattic/jetpack-api/compare/v1.0.30...v1.0.31
+[1.0.30]: https://github.com/Automattic/jetpack-api/compare/v1.0.29...v1.0.30
+[1.0.29]: https://github.com/Automattic/jetpack-api/compare/v1.0.28...v1.0.29
+[1.0.28]: https://github.com/Automattic/jetpack-api/compare/v1.0.27...v1.0.28
+[1.0.27]: https://github.com/Automattic/jetpack-api/compare/v1.0.26...v1.0.27
+[1.0.26]: https://github.com/Automattic/jetpack-api/compare/v1.0.25...v1.0.26
+[1.0.25]: https://github.com/Automattic/jetpack-api/compare/v1.0.24...v1.0.25
 [1.0.24]: https://github.com/Automattic/jetpack-api/compare/v1.0.23...v1.0.24
 [1.0.23]: https://github.com/Automattic/jetpack-api/compare/v1.0.22...v1.0.23
 [1.0.22]: https://github.com/Automattic/jetpack-api/compare/v1.0.21...v1.0.22

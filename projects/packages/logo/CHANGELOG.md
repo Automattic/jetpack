@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.3] - 2026-12-17
+### Changed
+- Draw a smaller admin menu logo on WordPress 7.2 and later, so it sits better beside core's line icons, and keep it vertically centered in the folded and mobile menus. [#55594]
+
+## [4.0.2] - 2026-10-20
+### Changed
+- Internal updates.
+
+## [4.0.1] - 2026-09-14
+### Fixed
+- Logo: Add an admin menu variant that uses the active WordPress color scheme. [#52086]
+
+## [4.0.0] - 2026-08-26
+### Removed
+- Minimum supported PHP version is now 7.4. [#51515]
+
+## [3.0.9] - 2026-06-08
+### Changed
+- Internal updates.
+
+## [3.0.8] - 2026-06-03
+### Changed
+- Internal updates.
+
+## [3.0.7] - 2026-05-19
+### Changed
+- Internal updates.
+
 ## [3.0.6] - 2026-05-04
 ### Changed
 - Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency. [#48225]
@@ -214,6 +242,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Packages: Add a basic Jetpack Logo package
 
+[4.0.3]: https://github.com/Automattic/jetpack-logo/compare/v4.0.2...v4.0.3
+[4.0.2]: https://github.com/Automattic/jetpack-logo/compare/v4.0.1...v4.0.2
+[4.0.1]: https://github.com/Automattic/jetpack-logo/compare/v4.0.0...v4.0.1
+[4.0.0]: https://github.com/Automattic/jetpack-logo/compare/v3.0.9...v4.0.0
+[3.0.9]: https://github.com/Automattic/jetpack-logo/compare/v3.0.8...v3.0.9
+[3.0.8]: https://github.com/Automattic/jetpack-logo/compare/v3.0.7...v3.0.8
+[3.0.7]: https://github.com/Automattic/jetpack-logo/compare/v3.0.6...v3.0.7
 [3.0.6]: https://github.com/Automattic/jetpack-logo/compare/v3.0.5...v3.0.6
 [3.0.5]: https://github.com/Automattic/jetpack-logo/compare/v3.0.4...v3.0.5
 [3.0.4]: https://github.com/Automattic/jetpack-logo/compare/v3.0.3...v3.0.4

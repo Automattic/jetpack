@@ -6,15 +6,16 @@ type FooterMenuItem = {
 	onClick?: () => void;
 	onKeyDown?: ( event: KeyboardEvent ) => void;
 	title?: string;
-	role?: string;
 };
 
 type BuildOptionalMenuItemsArgs = {
 	adminUrl: string;
+	modulesManagementUrl?: string;
 	isDevVersion: boolean;
 	userIsAdmin: boolean;
 	isSiteConnected: boolean;
 	isJetpackPluginActive: boolean;
+	isSimpleSite: boolean;
 	onModulesClick: () => void;
 	onResetClick: () => void;
 	onResetKeyDown: ( event: KeyboardEvent ) => void;
@@ -22,17 +23,19 @@ type BuildOptionalMenuItemsArgs = {
 
 const buildOptionalMenuItems = ( {
 	adminUrl,
+	modulesManagementUrl,
 	isDevVersion,
 	userIsAdmin,
 	isSiteConnected,
 	isJetpackPluginActive,
+	isSimpleSite,
 	onModulesClick,
 	onResetClick,
 	onResetKeyDown,
 }: BuildOptionalMenuItemsArgs ): FooterMenuItem[] => {
 	const items: FooterMenuItem[] = [];
 
-	if ( userIsAdmin && isSiteConnected && isJetpackPluginActive ) {
+	if ( userIsAdmin && isSiteConnected && isJetpackPluginActive && ! isSimpleSite ) {
 		items.push( {
 			label: _x(
 				'Modules',
@@ -43,7 +46,7 @@ const buildOptionalMenuItems = ( {
 				'Access the full list of Jetpack modules available on your site.',
 				'jetpack-my-jetpack'
 			),
-			href: `${ adminUrl }admin.php?page=jetpack_modules`,
+			href: modulesManagementUrl || `${ adminUrl }admin.php?page=jetpack_modules`,
 			onClick: onModulesClick,
 		} );
 	}
@@ -51,7 +54,6 @@ const buildOptionalMenuItems = ( {
 	if ( isDevVersion && userIsAdmin ) {
 		items.push( {
 			label: 'Reset options (devs)',
-			role: 'button',
 			onClick: onResetClick,
 			onKeyDown: onResetKeyDown,
 		} );

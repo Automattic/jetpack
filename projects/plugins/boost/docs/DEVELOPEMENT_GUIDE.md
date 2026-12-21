@@ -7,9 +7,11 @@
 	* [Setting up your environment](#setting-up-your-environment)
 	* [Build the project](#build-the-project)
 	* [PHP unit tests](#php-unit-tests)
-	* [JavaScript unit tests and e2e tests](#javascript-e2e-tests)
+	* [JavaScript unit tests and e2e tests](#javascript-unit-tests-and-e2e-tests)
 	* [Linting Jetpack Boost's PHP code](#linting-jetpack-boost-php-code)
+	* [Typechecking the modern dashboard](#typechecking-the-modern-dashboard)
 	* [Linting Jetpack Boost's JavaScript code](#linting-jetpack-boost-javascript-code)
+* [Debugging Concatenate JS/CSS exclusions](#debugging-concatenate-jscss-exclusions)
 
 # Prerequisite
 
@@ -27,14 +29,16 @@ If not, you might need as a prerequisite to bypass the Jetpack connection.
 
 ## Build the project
 
-You may also need building the Image CDN Jetpack Package dependency using the following command:
+From the monorepo root, build Boost and its dependencies:
 
-  ```sh
-  jetpack build packages/image_cdn
-  ```
+```sh
+pnpm jetpack build plugins/boost --deps
+```
 
-You may need to do this only once.
-
+Add `--production` for a production build. The build produces both the webpack
+assets and the dashboard's wp-build assets. If the wp-build assets are missing,
+Boost's admin page shows an error notice instead; see
+[the admin loader](../app/admin/class-admin.php).
 
 ## PHP unit tests
 
@@ -51,7 +55,11 @@ Or you might also choose to run them inside Docker if you are using it as your d
 jetpack docker exec -- sh -c "composer -d wp-content/plugins/boost test-php"
 ```
 
-## JavaScript e2e tests
+## JavaScript unit tests and e2e tests
+
+From `projects/plugins/boost`, run `pnpm test` for JavaScript unit tests, including
+the modern dashboard. Test discovery is configured in
+[`tests/jest.config.cjs`](../tests/jest.config.cjs).
 
 Please refer to the Jetpack Boost e2e tests specific [documentation](../tests/e2e/README.md).
 
@@ -77,19 +85,37 @@ To check for PHP code compatibility run:
   composer phpcs:compatibility ./projects/plugins/boost
   ```
 
+## Typechecking the modern dashboard
+
+From `projects/plugins/boost`, run `pnpm typecheck` to check the modern dashboard TypeScript using
+[`tsconfig.dashboard.json`](../tsconfig.dashboard.json). It checks `_inc/`, `routes/`,
+`packages/init/` and `app/assets/src/js/lib/modern/`; the rest of `app/assets/src/js/` is checked
+only where the dashboard imports it.
+
 ## Linting Jetpack Boost JavaScript code
-The following commands need to be run from the `projects/plugins/boost` directory.
 
-To check syntax and style in the all the TypeScript and Svelte files that Jetpack Boost relies on, you can run:
+Run the monorepo's ESLint command from the monorepo root, scoped to Boost:
 
-  ```sh
-  pnpm lint
-  ``` 
+```sh
+pnpm run lint-file projects/plugins/boost
+```
 
+Append `--fix` to apply automatic fixes. See the
+[development environment guide](../../../../docs/development-environment.md#linting-jetpacks-javascript)
+for configuration guidance.
 
-To automatically fix some JavaScript related issues, you can run:
+# Debugging Concatenate JS/CSS exclusions
 
-  ```sh
-  pnpm lint:fix
-  ``` 
+When concatenation breaks a page, you can test whether excluding a specific script or style handle fixes it — without editing the saved exclude lists — by appending one of these GET parameters to the page URL:
 
+* `jb-minify-js-excludes` — comma-separated script handles to additionally exclude from JS concatenation for that request.
+* `jb-minify-css-excludes` — comma-separated style handles to additionally exclude from CSS concatenation for that request.
+
+For example: `https://example.com/some-page/?jb-minify-js-excludes=jquery-core,my-plugin-script`.
+
+Notes:
+
+* The parameters only work for logged-in users with the `manage_options` capability (administrators); for everyone else they are ignored.
+* Handles may only contain alphanumerics, dashes, underscores and dots; anything else is discarded. Case is preserved, so enter the handle exactly as registered (handles are matched case-sensitively).
+* Nothing is persisted — the merged exclude list only applies to the current request. To make an exclusion permanent, expand the relevant Concatenate module's **Except** panel, enter the handles, and click **Save**.
+* This does not interact with Boost's Page Cache: logged-in users are never served cached pages, nor are their page views written to the cache.

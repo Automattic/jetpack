@@ -3,16 +3,23 @@
  * Tests for WPCOM_REST_API_V2_Endpoint_Send_Email_Preview.
  * To run this test by itself use the following command:
  * jetpack docker phpunit jetpack -- --filter=WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test
+ *
+ * The wpcom-only Email_Verification class the endpoint calls is mocked from the
+ * test bootstrap (tests/php/lib/class-email-verification.php).
  */
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WpOrg\Requests\Requests;
 
 require_once dirname( __DIR__, 2 ) . '/lib/Jetpack_REST_TestCase.php';
-require_once __DIR__ . '/class-wpcom-rest-api-v2-endpoint-send-email-preview-test-stub.php';
 
 /**
  * Class WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test
+ *
+ * Only the branches that return before the wpcom-only
+ * subscriber/mailer classes are reached can run here; the successful-send path
+ * requires the wpcom runtime and is exercised end-to-end on wpcom.
  *
  * @covers \WPCOM_REST_API_V2_Endpoint_Send_Email_Preview
  */
@@ -20,315 +27,145 @@ require_once __DIR__ . '/class-wpcom-rest-api-v2-endpoint-send-email-preview-tes
 class WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test extends Jetpack_REST_TestCase {
 
 	/**
-	 * Mock user ID with editor permissions.
+	 * Editor user whose own email is the default recipient.
 	 *
 	 * @var int
 	 */
 	private static $user_id_editor = 0;
 
 	/**
-	 * Mock user ID with subscriber permissions.
-	 *
-	 * @var int
-	 */
-	private static $user_id_subscriber = 0;
-
-	/**
-	 * Route to endpoint.
-	 *
-	 * @var string
-	 */
-	private static $path = '';
-
-	/**
-	 * Mock post ID.
+	 * Post to preview.
 	 *
 	 * @var int
 	 */
 	private static $post_id = 0;
 
 	/**
-	 * Create 2 mock blog users and a mock blog post.
+	 * Set up test fixtures.
 	 */
 	public function set_up() {
 		parent::set_up();
 
-		static::$user_id_editor     = self::factory()->user->create( array( 'role' => 'editor' ) );
-		static::$user_id_subscriber = self::factory()->user->create( array( 'role' => 'subscriber' ) );
-
-		static::$path = '/wpcom/v2/send-email-preview';
+		static::$user_id_editor = self::factory()->user->create(
+			array(
+				'role'       => 'editor',
+				'user_email' => 'author@example.com',
+			)
+		);
 
 		wp_set_current_user( static::$user_id_editor );
+
 		static::$post_id = self::factory()->post->create(
 			array(
 				'post_status' => 'published',
 				'post_author' => (string) static::$user_id_editor,
 			)
 		);
-
-		add_filter( 'pre_option_jetpack_private_options', array( $this, 'mock_jetpack_private_options' ) );
 	}
 
 	/**
-	 * Reset the environment to its original state after the test.
+	 * Invoke the handler directly. Dispatching via the server would hit the proxy
+	 * callback, since the test environment is not is_wpcom_simple().
+	 *
+	 * @param array $params Request params.
+	 * @return WP_REST_Response|WP_Error
 	 */
-	public function tear_down() {
-		remove_filter( 'pre_option_jetpack_private_options', array( $this, 'mock_jetpack_private_options' ) );
+	private function send( array $params ) {
+		$request = new WP_REST_Request( Requests::POST, '/wpcom/v2/send-email-preview' );
+		foreach ( $params as $key => $value ) {
+			$request->set_param( $key, $value );
+		}
 
-		parent::tear_down();
+		$endpoint = new WPCOM_REST_API_V2_Endpoint_Send_Email_Preview();
+
+		return $endpoint->send_email_preview( $request );
 	}
 
 	/**
-	 * Mock the user's tokens.
+	 * The optional email argument is registered on the route.
+	 */
+	public function test_email_arg_is_registered() {
+		$routes = $this->server->get_routes();
+
+		$this->assertArrayHasKey( '/wpcom/v2/send-email-preview', $routes );
+
+		$args = $routes['/wpcom/v2/send-email-preview'][0]['args'];
+		$this->assertArrayHasKey( 'email', $args );
+		$this->assertSame( 'string', $args['email']['type'] );
+	}
+
+	/**
+	 * A malformed recipient address is rejected with a 400 before any send.
+	 */
+	public function test_invalid_recipient_is_rejected() {
+		$result = $this->send(
+			array(
+				'id'    => static::$post_id,
+				'email' => 'not-an-email',
+			)
+		);
+
+		$this->assertInstanceOf( 'WP_Error', $result );
+		$this->assertSame( 'invalid_email', $result->get_error_code() );
+		$this->assertSame( 400, $result->get_error_data()['status'] );
+	}
+
+	/**
+	 * A different (non-self) recipient is refused when the wpcom guard is not
+	 * available, rather than sending unguarded.
+	 */
+	public function test_non_self_recipient_without_guard_is_unavailable() {
+		$result = $this->send(
+			array(
+				'id'    => static::$post_id,
+				'email' => 'someone-else@example.com',
+			)
+		);
+
+		$this->assertInstanceOf( 'WP_Error', $result );
+		$this->assertSame( 'send_email_preview_guard_unavailable', $result->get_error_code() );
+		$this->assertSame( 503, $result->get_error_data()['status'] );
+	}
+
+	/**
+	 * A post that can't be loaded returns a 404 instead of reaching the mailer.
+	 *
+	 * @dataProvider provide_missing_post_cases
+	 *
+	 * @param string $missing_case Which kind of missing post to request.
+	 */
+	#[DataProvider( 'provide_missing_post_cases' )]
+	public function test_missing_post_returns_404( $missing_case ) {
+		$params = array();
+		if ( 'deleted' === $missing_case ) {
+			$params['id'] = self::factory()->post->create();
+			$this->assertInstanceOf( 'WP_Post', wp_delete_post( $params['id'], true ) );
+		} else {
+			// A global post must not stand in for a missing ID.
+			$GLOBALS['post'] = get_post( static::$post_id );
+			if ( 'zero' === $missing_case ) {
+				$params['id'] = 0;
+			}
+		}
+
+		$result = $this->send( $params );
+		unset( $GLOBALS['post'] );
+
+		$this->assertInstanceOf( 'WP_Error', $result );
+		$this->assertSame( 'rest_post_invalid_id', $result->get_error_code() );
+		$this->assertSame( 404, $result->get_error_data()['status'] );
+	}
+
+	/**
+	 * Data provider for test_missing_post_returns_404.
 	 *
 	 * @return array
 	 */
-	public function mock_jetpack_private_options() {
+	public static function provide_missing_post_cases() {
 		return array(
-			'user_tokens' => array(
-				static::$user_id_editor     => 'pretend_this_is_valid.secret.' . static::$user_id_editor,
-				static::$user_id_subscriber => 'pretend_this_is_valid.secret.' . static::$user_id_subscriber,
-			),
+			'deleted post' => array( 'deleted' ),
+			'zero ID'      => array( 'zero' ),
+			'omitted ID'   => array( 'omitted' ),
 		);
-	}
-
-	/**
-	 * Test that a non wp.com connected user shouldn't be able to use the endpoint.
-	 */
-	public function test_email_preview_permissions_check_wrong_user() {
-		wp_set_current_user( 0 );
-
-		$request = new WP_REST_Request( Requests::POST, static::$path );
-		$request->set_body_params(
-			array(
-				'id' => static::$post_id,
-			)
-		);
-		$response = $this->server->dispatch( $request );
-
-		$this->assertErrorResponse( 'rest_cannot_send_email_preview', $response, 401 );
-	}
-
-	/**
-	 * Test that a subscriber shouldn't be able to use the endpoint.
-	 */
-	public function test_email_preview_permissions_check_wrong_role() {
-		wp_set_current_user( static::$user_id_subscriber );
-
-		$request = new WP_REST_Request( Requests::POST, static::$path );
-		$request->set_body_params(
-			array(
-				'id' => static::$post_id,
-			)
-		);
-
-		$response = $this->server->dispatch( $request );
-
-		$this->assertErrorResponse( 'rest_forbidden_context', $response, 403 );
-	}
-
-	/**
-	 * Test that prepare_post_for_akismet() builds the expected payload from the post author.
-	 */
-	public function test_prepare_post_for_akismet_builds_expected_payload() {
-		$author_id = self::factory()->user->create(
-			array(
-				'role'         => 'editor',
-				'display_name' => 'Ada Example',
-				'user_email'   => 'ada@example.test',
-				'user_url'     => 'https://ada.example.test',
-			)
-		);
-		$post_id   = self::factory()->post->create(
-			array(
-				'post_title'   => 'Hello world',
-				'post_content' => 'Some draft content.',
-				'post_author'  => (string) $author_id,
-				'post_status'  => 'draft',
-			)
-		);
-
-		$controller = new WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test_Stub();
-		$payload    = $controller->prepare_post_for_akismet_public( get_post( $post_id ) );
-
-		$this->assertSame( 'blog-post-preview', $payload['comment_type'] );
-		$this->assertSame( "Hello world\n\nSome draft content.", $payload['comment_content'] );
-		$this->assertSame( 'Ada Example', $payload['comment_author'] );
-		$this->assertSame( 'ada@example.test', $payload['comment_author_email'] );
-		$this->assertSame( 'https://ada.example.test', $payload['comment_author_url'] );
-		$this->assertSame( get_permalink( $post_id ), $payload['permalink'] );
-		$this->assertSame( get_option( 'home' ), $payload['blog'] );
-		$this->assertSame( get_bloginfo( 'language' ), $payload['blog_lang'] );
-		$this->assertArrayHasKey( 'comment_date_gmt', $payload );
-	}
-
-	/**
-	 * Test that the jetpack_send_email_preview_akismet_values filter runs.
-	 */
-	public function test_prepare_post_for_akismet_applies_filter() {
-		$post_id = self::factory()->post->create(
-			array(
-				'post_title'  => 'x',
-				'post_author' => (string) static::$user_id_editor,
-			)
-		);
-
-		$called = false;
-		$filter = function ( $payload, $post ) use ( &$called, $post_id ) {
-			$called            = true;
-			$payload['custom'] = 'injected';
-			$this->assertSame( $post_id, $post->ID );
-			return $payload;
-		};
-		add_filter( 'jetpack_send_email_preview_akismet_values', $filter, 10, 2 );
-
-		$controller = new WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test_Stub();
-		$payload    = $controller->prepare_post_for_akismet_public( get_post( $post_id ) );
-
-		remove_filter( 'jetpack_send_email_preview_akismet_values', $filter, 10 );
-
-		$this->assertTrue( $called, 'Filter should have fired.' );
-		$this->assertSame( 'injected', $payload['custom'] );
-	}
-
-	/**
-	 * Test that send_email_preview() returns a 404 error when the post id resolves to null.
-	 *
-	 * Called directly on the endpoint rather than via REST dispatch because the route
-	 * only wires send_email_preview() as the callback on wpcom_simple hosts; in the
-	 * test environment the callback is proxy_request_to_wpcom_as_user.
-	 */
-	public function test_send_email_preview_returns_404_for_invalid_post_id() {
-		$controller = new WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test_Stub();
-
-		$request = new WP_REST_Request( Requests::POST, static::$path );
-		$request->set_param( 'id', 999999 );
-
-		$response = $controller->send_email_preview( $request );
-
-		$this->assertTrue( is_wp_error( $response ) );
-		$this->assertSame( 'rest_post_invalid_id', $response->get_error_code() );
-		$this->assertSame( 404, $response->get_error_data()['status'] );
-	}
-
-	/**
-	 * Test that a filter returning a non-array value falls back to the unfiltered payload.
-	 */
-	public function test_prepare_post_for_akismet_ignores_non_array_filter_return() {
-		$post_id = self::factory()->post->create(
-			array( 'post_author' => (string) static::$user_id_editor )
-		);
-
-		$filter = static function () {
-			return 'not-an-array';
-		};
-		add_filter( 'jetpack_send_email_preview_akismet_values', $filter );
-
-		$controller = new WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test_Stub();
-		$payload    = $controller->prepare_post_for_akismet_public( get_post( $post_id ) );
-
-		remove_filter( 'jetpack_send_email_preview_akismet_values', $filter );
-
-		$this->assertIsArray( $payload );
-		$this->assertArrayHasKey( 'comment_type', $payload );
-	}
-
-	/**
-	 * Test that check_post_for_spam() returns false when Akismet isn't available.
-	 */
-	public function test_check_post_for_spam_fails_open_when_akismet_unavailable() {
-		$post_id = self::factory()->post->create(
-			array( 'post_author' => (string) static::$user_id_editor )
-		);
-
-		$controller                         = new WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test_Stub();
-		$controller->mock_akismet_available = false;
-		$controller->mock_akismet_response  = array( array(), 'true' ); // would be spam, but unavailable wins
-
-		$this->assertFalse( $controller->check_post_for_spam_public( get_post( $post_id ) ) );
-	}
-
-	/**
-	 * Test that a 'false' body from Akismet means not spam.
-	 */
-	public function test_check_post_for_spam_returns_false_on_ham() {
-		$post_id = self::factory()->post->create(
-			array( 'post_author' => (string) static::$user_id_editor )
-		);
-
-		$controller                        = new WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test_Stub();
-		$controller->mock_akismet_response = array( array(), 'false' );
-
-		$this->assertFalse( $controller->check_post_for_spam_public( get_post( $post_id ) ) );
-	}
-
-	/**
-	 * Test that a 'true' body from Akismet means spam.
-	 */
-	public function test_check_post_for_spam_returns_true_on_spam() {
-		$post_id = self::factory()->post->create(
-			array( 'post_author' => (string) static::$user_id_editor )
-		);
-
-		$controller                        = new WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test_Stub();
-		$controller->mock_akismet_response = array( array(), 'true' );
-
-		$this->assertTrue( $controller->check_post_for_spam_public( get_post( $post_id ) ) );
-	}
-
-	/**
-	 * Test that a malformed or empty Akismet response leaves the send unblocked.
-	 */
-	public function test_check_post_for_spam_returns_false_on_malformed_response() {
-		$post_id = self::factory()->post->create(
-			array( 'post_author' => (string) static::$user_id_editor )
-		);
-
-		$controller                        = new WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test_Stub();
-		$controller->mock_akismet_response = array( array(), '' ); // empty body — nothing to parse
-
-		$this->assertFalse( $controller->check_post_for_spam_public( get_post( $post_id ) ) );
-	}
-
-	/**
-	 * Test that discard pro-tip + akismet_strictness=1 is treated as spam.
-	 */
-	public function test_check_post_for_spam_returns_true_on_strict_discard() {
-		$post_id = self::factory()->post->create(
-			array( 'post_author' => (string) static::$user_id_editor )
-		);
-
-		update_option( 'akismet_strictness', '1' );
-
-		$controller                        = new WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test_Stub();
-		$controller->mock_akismet_response = array(
-			array( 'x-akismet-pro-tip' => 'discard' ),
-			'false', // body says not spam, but strict-discard wins
-		);
-
-		$result = $controller->check_post_for_spam_public( get_post( $post_id ) );
-
-		delete_option( 'akismet_strictness' );
-
-		$this->assertTrue( $result );
-	}
-
-	/**
-	 * Test that discard pro-tip without strictness falls back to body evaluation.
-	 */
-	public function test_check_post_for_spam_ignores_discard_without_strictness() {
-		$post_id = self::factory()->post->create(
-			array( 'post_author' => (string) static::$user_id_editor )
-		);
-
-		delete_option( 'akismet_strictness' );
-
-		$controller                        = new WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test_Stub();
-		$controller->mock_akismet_response = array(
-			array( 'x-akismet-pro-tip' => 'discard' ),
-			'false',
-		);
-
-		$this->assertFalse( $controller->check_post_for_spam_public( get_post( $post_id ) ) );
 	}
 }

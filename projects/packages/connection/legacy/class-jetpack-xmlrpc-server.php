@@ -245,7 +245,7 @@ class Jetpack_XMLRPC_Server {
 
 		$verified = $this->verify_action( array( 'authorize', $request['secret'], $request['state'] ) );
 
-		if ( is_a( $verified, 'IXR_Error' ) ) {
+		if ( $verified instanceof \IXR_Error ) {
 			return $this->error( $verified, 'remote_authorize' );
 		}
 
@@ -286,7 +286,7 @@ class Jetpack_XMLRPC_Server {
 			);
 		}
 
-		if ( is_wp_error( $user ) || is_a( $user, 'IXR_Error' ) ) {
+		if ( is_wp_error( $user ) || $user instanceof \IXR_Error ) {
 			return $this->error( $user, 'remote_register' );
 		}
 
@@ -333,7 +333,7 @@ class Jetpack_XMLRPC_Server {
 			if ( isset( $request['from'] ) ) {
 				$this->connection->add_register_request_param( 'from', (string) $request['from'] );
 			}
-			$registered = $this->connection->try_registration();
+			$registered = $this->connection->try_registration( true, true );
 			if ( is_wp_error( $registered ) ) {
 				return $this->error( $registered, 'remote_register' );
 			} elseif ( ! $registered ) {
@@ -388,7 +388,7 @@ class Jetpack_XMLRPC_Server {
 			);
 		}
 
-		if ( is_wp_error( $user ) || is_a( $user, 'IXR_Error' ) ) {
+		if ( is_wp_error( $user ) || $user instanceof \IXR_Error ) {
 			return $this->error( $user, 'remote_provision' );
 		}
 
@@ -459,7 +459,7 @@ class Jetpack_XMLRPC_Server {
 
 		$user = $this->fetch_and_verify_local_user( $request );
 
-		if ( ! $user || is_wp_error( $user ) || is_a( $user, 'IXR_Error' ) ) {
+		if ( ! $user || is_wp_error( $user ) || $user instanceof \IXR_Error ) {
 			return $this->error(
 				new WP_Error(
 					'input_error',
@@ -588,9 +588,9 @@ class Jetpack_XMLRPC_Server {
 	 * @return \IXR_Error|string IXR_Error on failure, secret_2 on success.
 	 */
 	public function verify_action( $params ) {
-		$action        = isset( $params[0] ) ? $params[0] : '';
-		$verify_secret = isset( $params[1] ) ? $params[1] : '';
-		$state         = isset( $params[2] ) ? $params[2] : '';
+		$action        = $params[0] ?? '';
+		$verify_secret = $params[1] ?? '';
+		$state         = $params[2] ?? '';
 
 		$result = ( new Secrets() )->verify( $action, $verify_secret, $state );
 
@@ -654,7 +654,7 @@ class Jetpack_XMLRPC_Server {
 				require_once ABSPATH . WPINC . '/class-IXR.php';
 			}
 			return new \IXR_Error( $code, $message );
-		} elseif ( is_a( $this->error, 'IXR_Error' ) ) {
+		} elseif ( $this->error instanceof \IXR_Error ) {
 			return $this->error;
 		}
 

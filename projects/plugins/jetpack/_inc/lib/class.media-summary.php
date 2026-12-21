@@ -105,7 +105,12 @@ class Jetpack_Media_Summary {
 
 		$extract = Jetpack_Media_Meta_Extractor::extract( $blog_id, $post_id, Jetpack_Media_Meta_Extractor::ALL );
 
-		if ( empty( $extract['has'] ) ) {
+		$block_videos = array();
+		if ( $post instanceof WP_Post && has_blocks( $post->post_content ) ) {
+			$block_videos = self::get_block_videos( parse_blocks( $post->post_content ) );
+		}
+
+		if ( empty( $extract['has'] ) && empty( $block_videos ) ) {
 			if ( $switched ) {
 				restore_current_blog();
 			}
@@ -125,33 +130,11 @@ class Jetpack_Media_Summary {
 								break;
 							}
 
-							$guid       = $data['id'][0];
-							$video_info = videopress_get_video_details( $guid );
-
-							// Only add the video tags if the guid returns a valid videopress object.
-							if ( $video_info instanceof stdClass ) {
-								// Continue early if we can't find a Video slug.
-								if ( empty( $video_info->files->std->mp4 ) ) {
-									break;
-								}
-
-								$url = sprintf(
-									'https://videos.files.wordpress.com/%1$s/%2$s',
-									$guid,
-									$video_info->files->std->mp4
-								);
-
-								$thumbnail = $video_info->poster;
-								if ( ! empty( $thumbnail ) ) {
-									$return['image']           = $thumbnail;
-									$return['secure']['image'] = $thumbnail;
-								}
-
-								$return['type']            = 'video';
-								$return['video']           = esc_url_raw( $url );
-								$return['video_type']      = 'video/mp4';
-								$return['secure']['video'] = $return['video'];
+							$video = self::get_videopress_video( $data['id'][0] );
+							if ( null === $video ) {
+								break;
 							}
+							$return = self::set_video( $return, $video );
 						}
 						++$return['count']['video'];
 						break;
@@ -224,6 +207,25 @@ class Jetpack_Media_Summary {
 			}
 		}
 
+		$videopress_looked_up = false;
+		foreach ( $block_videos as $video ) {
+			if ( 0 === $return['count']['video'] ) {
+				// Each lookup can be a remote request, so only try the first VideoPress video.
+				if ( isset( $video['guid'] ) ) {
+					if ( $videopress_looked_up ) {
+						continue;
+					}
+					$videopress_looked_up = true;
+					$video                = self::get_videopress_video( $video['guid'] );
+					if ( null === $video ) {
+						continue;
+					}
+				}
+				$return = self::set_video( $return, $video );
+			}
+			++$return['count']['video'];
+		}
+
 		// Do we really want to make the video the primary focus of the post?
 		if ( 'video' === $return['type'] ) {
 			$content              = wpautop( wp_strip_all_tags( $post->post_content ) );
@@ -239,7 +241,7 @@ class Jetpack_Media_Summary {
 				++$number_of_paragraphs;
 			}
 
-			$number_of_paragraphs = $number_of_paragraphs - $return['count']['video']; // subtract amount for videos.
+			$number_of_paragraphs -= $return['count']['video']; // subtract amount for videos.
 
 			// More than 2 paragraph? The video is not the primary focus so we can do some more analysis.
 			if ( $number_of_paragraphs > 2 ) {
@@ -311,6 +313,118 @@ class Jetpack_Media_Summary {
 	}
 
 	/**
+	 * Set a video as the post's primary media.
+	 *
+	 * @param array $summary Media summary being built.
+	 * @param array $video   Video data with `video`, and optionally `video_type` and `image` keys.
+	 *
+	 * @return array Media summary.
+	 */
+	private static function set_video( $summary, $video ) {
+		$summary['type']            = 'video';
+		$summary['video']           = esc_url_raw( $video['video'] );
+		$summary['secure']['video'] = $summary['video'];
+		if ( ! empty( $video['video_type'] ) ) {
+			$summary['video_type'] = $video['video_type'];
+		}
+		if ( ! empty( $video['image'] ) ) {
+			$summary['image']           = $video['image'];
+			$summary['secure']['image'] = $video['image'];
+		}
+		return $summary;
+	}
+
+	/**
+	 * Get the MP4 file and poster of a VideoPress video.
+	 *
+	 * @param string $guid VideoPress video GUID.
+	 *
+	 * @return array|null Video data, or null if the video is private or has no MP4 file or poster.
+	 */
+	private static function get_videopress_video( $guid ) {
+		if ( ! function_exists( 'videopress_get_video_details' ) ) {
+			return null;
+		}
+
+		$video_info = videopress_get_video_details( $guid );
+		if ( ! $video_info instanceof stdClass
+			|| ! empty( $video_info->is_private )
+			|| empty( $video_info->files->std->mp4 )
+			|| empty( $video_info->poster )
+		) {
+			return null;
+		}
+
+		return array(
+			'video'      => sprintf( 'https://videos.files.wordpress.com/%1$s/%2$s', $guid, $video_info->files->std->mp4 ),
+			'video_type' => 'video/mp4',
+			'image'      => $video_info->poster,
+		);
+	}
+
+	/**
+	 * Find the videos in VideoPress and core Video blocks, including nested ones.
+	 *
+	 * @param array $blocks Parsed blocks.
+	 *
+	 * @return array[] A `guid` for each VideoPress video, or video data for each self-hosted one.
+	 */
+	private static function get_block_videos( $blocks ) {
+		$videos = array();
+		foreach ( $blocks as $block ) {
+			if ( in_array( $block['blockName'], array( 'videopress/video', 'core/video' ), true ) ) {
+				$guid = $block['attrs']['guid'] ?? '';
+				if ( is_string( $guid ) && '' !== $guid ) {
+					$videos[] = array( 'guid' => $guid );
+				} elseif ( 'core/video' === $block['blockName'] ) {
+					$video = self::get_core_video( $block['innerHTML'] );
+					if ( null !== $video ) {
+						$videos[] = $video;
+					}
+				}
+			}
+
+			if ( ! empty( $block['innerBlocks'] ) ) {
+				$videos = array_merge( $videos, self::get_block_videos( $block['innerBlocks'] ) );
+			}
+		}
+		return $videos;
+	}
+
+	/**
+	 * Get the file and poster of a self-hosted video from a core Video block.
+	 *
+	 * @param string $html The block's saved markup.
+	 *
+	 * @return array|null Video data, or null without a poster (share cards need an image) or a known video file type.
+	 */
+	private static function get_core_video( $html ) {
+		$tags = new WP_HTML_Tag_Processor( $html );
+		if ( ! $tags->next_tag( 'video' ) ) {
+			return null;
+		}
+
+		$src    = $tags->get_attribute( 'src' );
+		$poster = $tags->get_attribute( 'poster' );
+		if ( ! is_string( $src ) || '' === $src || ! is_string( $poster ) || '' === $poster ) {
+			return null;
+		}
+
+		// Check against all known types, not the upload allow-list, which hosts can restrict.
+		$filetype = wp_check_filetype( (string) wp_parse_url( $src, PHP_URL_PATH ), wp_get_mime_types() );
+		// Open Graph would otherwise label the file text/html.
+		if ( ! is_string( $filetype['type'] ) || ! str_starts_with( $filetype['type'], 'video/' ) ) {
+			return null;
+		}
+
+		return array(
+			'video'      => $src,
+			'video_type' => $filetype['type'],
+			'image'      => $poster,
+		);
+	}
+
+	/**
 	 * Converts http to https://
 	 *
 	 * @param string $str URL.
@@ -361,25 +475,18 @@ class Jetpack_Media_Summary {
 	 * Clean text of shortcodes and tags.
 	 *
 	 * @param string $text Dirty text.
+	 * @param bool   $preserve_urls When true, keep http(s) URLs in the text instead of stripping them. Default false.
 	 *
 	 * @return string Clean text.
 	 */
-	public static function clean_text( $text ) {
-		return trim(
-			preg_replace(
-				'/[\s]+/',
-				' ',
-				preg_replace(
-					'@https?://[\S]+@',
-					'',
-					strip_shortcodes(
-						wp_strip_all_tags(
-							$text
-						)
-					)
-				)
-			)
-		);
+	public static function clean_text( $text, $preserve_urls = false ) {
+		$text = strip_shortcodes( wp_strip_all_tags( $text ) );
+
+		if ( ! $preserve_urls ) {
+			$text = preg_replace( '@https?://[\S]+@', '', $text );
+		}
+
+		return trim( preg_replace( '/[\s]+/', ' ', $text ) );
 	}
 
 	/**
@@ -395,9 +502,10 @@ class Jetpack_Media_Summary {
 	 * @param  int     $max_words Maximum number of words for the excerpt. Used on wp.com. Default 16.
 	 * @param  int     $max_chars Maximum characters in the excerpt. Used on wp.com. Default 256.
 	 * @param  WP_Post $requested_post The post object.
+	 * @param  bool    $preserve_urls When true, keep http(s) URLs in the excerpt instead of stripping them. Default false.
 	 * @return string Post excerpt.
 	 **/
-	public static function get_excerpt( $post_content, $post_excerpt, $max_words = 16, $max_chars = 256, $requested_post = null ) {
+	public static function get_excerpt( $post_content, $post_excerpt, $max_words = 16, $max_chars = 256, $requested_post = null, $preserve_urls = false ) {
 		global $post;
 		$original_post = $post; // Saving the global for later use.
 		if ( empty( $post_excerpt ) && function_exists( 'wpcom_enhanced_excerpt_extract_excerpt' ) ) {
@@ -411,7 +519,8 @@ class Jetpack_Media_Summary {
 						'max_chars'           => $max_chars,
 						'read_more_threshold' => 25,
 					)
-				)
+				),
+				$preserve_urls
 			);
 		} elseif ( $requested_post instanceof WP_Post ) {
 			// @todo Refactor to not need to override the global.
@@ -423,7 +532,7 @@ class Jetpack_Media_Summary {
 			// phpcs:ignore: WordPress.WP.GlobalVariablesOverride.Prohibited
 			$post = $original_post; // wp_reset_postdata uses the $post global.
 			wp_reset_postdata();
-			return self::clean_text( $post_excerpt );
+			return self::clean_text( $post_excerpt, $preserve_urls );
 		}
 		return '';
 	}

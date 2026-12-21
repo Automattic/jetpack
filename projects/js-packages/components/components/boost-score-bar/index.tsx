@@ -1,10 +1,18 @@
+import { getScoreTier } from '@automattic/jetpack-boost-score-api';
 import { __ } from '@wordpress/i18n';
+import { Icon, desktop, mobile } from '@wordpress/icons';
 import clsx from 'clsx';
-import Gridicon from '../gridicon/index.tsx';
 import type { BoostScoreBarProps } from './types.ts';
+import type { ScoreTier } from '@automattic/jetpack-boost-score-api';
 import type { FunctionComponent } from 'react';
 
 import './style.scss';
+
+const TIER_FILLS: Record< ScoreTier, string > = {
+	good: 'fill-good',
+	medium: 'fill-mediocre',
+	poor: 'fill-bad',
+};
 
 export const BoostScoreBar: FunctionComponent< BoostScoreBarProps > = ( {
 	score,
@@ -25,10 +33,10 @@ export const BoostScoreBar: FunctionComponent< BoostScoreBarProps > = ( {
 
 	const getIcon = () => {
 		if ( scoreBarType === 'desktop' ) {
-			return <Gridicon icon="computer" size={ 24 } />;
+			return <Icon icon={ desktop } size={ 24 } />;
 		}
 
-		return <Gridicon icon="phone" size={ 24 } />;
+		return <Icon icon={ mobile } size={ 24 } />;
 	};
 
 	const getFillColor = () => {
@@ -38,15 +46,7 @@ export const BoostScoreBar: FunctionComponent< BoostScoreBarProps > = ( {
 			return 'fill-loading';
 		}
 
-		if ( score > 70 ) {
-			return 'fill-good';
-		}
-
-		if ( score > 50 ) {
-			return 'fill-mediocre';
-		}
-
-		return 'fill-bad';
+		return TIER_FILLS[ getScoreTier( score ) ];
 	};
 
 	return (

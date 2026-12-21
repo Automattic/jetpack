@@ -1,26 +1,24 @@
 import type { CompleteChartTheme } from '../../types';
 
 /**
- * Default theme configuration
+ * Default theme configuration: the shape and spacing a consumer can override.
+ *
+ * For a color, set the matching `--a8c-charts-color-*` role in CSS instead; the `var()`
+ * chains that deliver those live in `private/catalog-pointers.ts`.
  */
 const defaultTheme: CompleteChartTheme = {
-	backgroundColor: '#FFFFFF', // chart background color
-	labelBackgroundColor: 'transparent', // label background color (transparent by default)
-	labelTextColor: '#FFFFFF', // label text color (white to match original behavior)
-	colors: [ '#98C8DF', '#006DAB', '#A6DC80', '#1F9828', '#FF8C8F' ],
 	gridStyles: {
-		stroke: '#DCDCDE',
 		strokeWidth: 1,
 	},
 	tickLength: 4,
-	gridColor: '',
-	gridColorDark: '',
-	xTickLineStyles: { stroke: 'black' },
-	xAxisLineStyles: { stroke: '#DCDCDE', strokeWidth: 1 },
+	xTickLineStyles: {
+		strokeWidth: 1,
+	},
+	xAxisLineStyles: {
+		strokeWidth: 1,
+	},
 	legend: {
-		labelStyles: {
-			color: 'var(--jp-gray-80, #2c3338)',
-		},
+		labelStyles: {},
 		containerStyles: {},
 		shapeStyles: [],
 	},
@@ -31,35 +29,13 @@ const defaultTheme: CompleteChartTheme = {
 	// that `buildChartTheme` injects as an inline style on SVG `<text>`
 	// elements for axis labels and ticks. Setting `inherit` lets SVG text
 	// pick up the host application's font-family via normal CSS inheritance.
-	svgLabelSmall: { fill: 'var(--jp-gray-80, #2c3338)', fontFamily: 'inherit' },
+	svgLabelSmall: {
+		fontFamily: 'inherit',
+	},
 	svgLabelBig: { fontFamily: 'inherit' },
-	annotationStyles: {
-		label: {
-			anchorLineStroke: 'var(--jp-gray-80, #2c3338)',
-			backgroundFill: '#fff',
-		},
-		connector: {
-			stroke: 'var(--jp-gray-80, #2c3338)',
-		},
-		circleSubject: {
-			stroke: 'transparent',
-			fill: 'var(--jp-gray-80, #2c3338)',
-			radius: 5,
-		},
-	},
-	geoChart: {
-		featureFillColor: 'var(--jp-gray-0, #f6f7f7)',
-	},
+	annotationStyles: {},
 	leaderboardChart: {
-		rowGap: 12,
-		columnGap: 4,
-		labelSpacing: 1.5,
-		deltaColors: [ '#FF8C8F', '#757575', '#1F9828' ], // [negative, neutral, positive]
-	},
-	conversionFunnelChart: {
-		backgroundColor: '#F3F4F6',
-		positiveChangeColor: '#1F9828',
-		negativeChangeColor: '#FF8C8F',
+		labelSpacing: 'xs',
 	},
 	lineChart: {
 		lineStyles: {
@@ -69,9 +45,26 @@ const defaultTheme: CompleteChartTheme = {
 			},
 		},
 	},
+	barChart: {
+		barStyles: {
+			comparison: {
+				widthFactor: 1.5,
+			},
+		},
+	},
 	sparkline: {
 		margin: { top: 2, right: 2, bottom: 2, left: 2 },
 		strokeWidth: 1.5,
+	},
+	compactWhenShort: {
+		below: 140,
+		margin: { top: 2, right: 2, bottom: 2, left: 2 },
+	},
+	// The compact 11px square / 2px gap is the contribution-graph rhythm, which has no WPDS dimension.
+	heatmapChart: {
+		compactCellGap: 2,
+		compactCellSize: 11,
+		groupGap: 24,
 	},
 };
 

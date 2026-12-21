@@ -1,6 +1,15 @@
-@use "@automattic/jetpack-base-styles/gutenberg-base-styles" as gb;
 @use "../../shared/styles/jetpack-variables";
 @use "../../shared/styles/align";
+
+// Zero specificity lets theme input styles win; matches the Contact Form field.
+:where(.wp-block-jetpack-mailchimp input[type="email"]) {
+	padding: var(--wpds-dimension-padding-lg);
+	font: inherit;
+	border-width: var(--wpds-border-width-xs);
+	border-style: solid;
+	border-color: var(--wpds-color-stroke-interactive-neutral);
+	border-radius: 0;
+}
 
 .wp-block-jetpack-mailchimp {
 
@@ -29,7 +38,7 @@
 		outline: 1px;
 		outline-offset: -2px;
 		outline-style: auto;
-		outline-color: var(--color-error);
+		outline-color: var(--wpds-color-stroke-interactive-error);
 	}
 
 	.wp-block-jetpack-mailchimp_notification {
@@ -42,8 +51,8 @@
 		}
 
 		&.wp-block-jetpack-mailchimp_error {
-			background-color: var(--color-error);
-			color: gb.$white;
+			background-color: var(--wpds-color-background-surface-error);
+			color: var(--wpds-color-foreground-content-error);
 		}
 
 		&.wp-block-jetpack-mailchimp_processing {
@@ -51,8 +60,8 @@
 		}
 
 		&.wp-block-jetpack-mailchimp_success {
-			background-color: var(--color-success);
-			color: gb.$white;
+			background-color: var(--wpds-color-background-surface-success);
+			color: var(--wpds-color-foreground-content-success);
 		}
 	}
 

@@ -1,0 +1,7 @@
+{
+	"private": true,
+	"route": {
+		"path": "/video/$id/editor",
+		"page": "jetpack-videopress-dashboard"
+	}
+}

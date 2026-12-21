@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\Forms\ContactForm;
 
 use Automattic\Jetpack\Connection\Tokens;
 use Automattic\Jetpack\Forms\Dashboard\Dashboard as Forms_Dashboard;
+use Automattic\Jetpack\Forms\Jetpack_Forms;
 use Automattic\Jetpack\JWT;
 use Automattic\Jetpack\Sync\Settings;
 use PHPMailer\PHPMailer\PHPMailer;
@@ -52,6 +53,13 @@ class Contact_Form extends Contact_Form_Shortcode {
 	const SOURCE_META_KEY = '_jetpack_forms_source_post_id';
 
 	/**
+	 * Cipher name stored in tokens encrypted with sodium secretbox.
+	 *
+	 * @var string
+	 */
+	const SODIUM_CIPHER = 'sodium-secretbox';
+
+	/**
 	 *
 	 * Stores form submission errors.
 	 *
@@ -79,6 +87,13 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 * @var Contact_Form|null
 	 */
 	public static $current_form;
+
+	/**
+	 * Whether a form's content is being parsed right now, used to detect a nested [contact-form].
+	 *
+	 * @var bool
+	 */
+	private static $is_building_form = false;
 
 	/**
 	 * All found forms, indexed by hash.
@@ -138,6 +153,13 @@ class Contact_Form extends Contact_Form_Shortcode {
 	public $has_verified_jwt = false;
 
 	/**
+	 * Whether the form's source came from the submitted request rather than its signed JWT.
+	 *
+	 * @var bool
+	 */
+	public $has_unsigned_source = false;
+
+	/**
 	 * Whether the current submission originated from an authenticated form preview.
 	 *
 	 * When true, the resulting feedback is marked as a test submission — Akismet
@@ -154,6 +176,15 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 * @var Feedback_Source
 	 */
 	private $source;
+
+	/**
+	 * Cached map of field id to conditional-logic visibility for this submission.
+	 *
+	 * Null until resolved. Shared by validation and storage so the two cannot disagree.
+	 *
+	 * @var array|null
+	 */
+	private $resolved_field_visibility = null;
 
 	/**
 	 * The reference ID for the contact form.
@@ -346,6 +377,121 @@ class Contact_Form extends Contact_Form_Shortcode {
 	}
 
 	/**
+	 * Determine whether a form is configured to collect its responses anywhere.
+	 *
+	 * A form "collects responses" when submissions are delivered to at least one
+	 * destination: emailed to a recipient, saved to the responses dashboard, or
+	 * routed to an active data integration. When all three are off, submissions
+	 * are silently dropped.
+	 *
+	 * This must run on the RAW block attributes (as authored), not the values
+	 * merged with Contact_Form's runtime defaults — e.g. `jetpackCRM` defaults to
+	 * `true` at render time but is only "on" when explicitly enabled on the form.
+	 *
+	 * Keep this in sync with the JS helper `isCollectingResponses()` in
+	 * blocks/contact-form/util/is-collecting-responses.ts.
+	 *
+	 * @since 7.23.0
+	 *
+	 * @param mixed $attributes Raw contact-form block attributes. Non-arrays are
+	 *                          treated as collecting (no warning).
+	 * @return bool True when the form has at least one response destination.
+	 */
+	public static function is_collecting_responses( $attributes ) {
+		if ( ! is_array( $attributes ) ) {
+			return true;
+		}
+
+		// Email destination: on by default. A blank or invalid recipient is not a
+		// dead end — submissions fall back to the site admin email at send time —
+		// so email being on always counts as a real destination.
+		$email_active = self::attribute_is_truthy( $attributes, 'emailNotifications', true );
+
+		// Saving to the responses dashboard: on by default.
+		$saving_active = self::attribute_is_truthy( $attributes, 'saveResponses', true );
+
+		// Integrations that actually persist or route the submission. Akismet
+		// (spam filtering) and Google Drive (exports already-saved responses) are
+		// intentionally excluded — neither is an independent destination.
+		//
+		// Webhooks (`postToUrl`/`webhooks`) are also excluded: they only fire when
+		// the form author has `manage_options` (see
+		// Jetpack_Forms::should_honor_content_destinations()), so whether they're a
+		// real destination depends on author capability, not the attributes alone.
+		// This shared helper is intentionally context-free so PHP and JS agree, so
+		// counting them here would wrongly silence the warning for editor-authored
+		// forms whose webhook never runs.
+		$integration_active = self::attribute_is_truthy( $attributes, 'jetpackCRM', false )
+			|| ! empty( $attributes['mailpoet']['enabledForForm'] )
+			|| ! empty( $attributes['hostingerReach']['enabledForForm'] )
+			|| (
+				! empty( $attributes['salesforceData']['sendToSalesforce'] )
+				&& ! empty( $attributes['salesforceData']['organizationId'] )
+			);
+
+		return $email_active || $saving_active || $integration_active;
+	}
+
+	/**
+	 * Normalize a possibly-boolean-or-string block attribute to a boolean.
+	 *
+	 * Toggle attributes arrive as JS booleans from the editor but are persisted
+	 * as `'yes'`/`'no'` strings in some contexts, so both forms must be handled.
+	 *
+	 * @since 7.23.0
+	 *
+	 * @param array  $attributes Block attributes.
+	 * @param string $key        Attribute name.
+	 * @param bool   $default    Value to use when the attribute is absent.
+	 * @return bool
+	 */
+	private static function attribute_is_truthy( $attributes, $key, $default ) {
+		if ( ! array_key_exists( $key, $attributes ) ) {
+			return $default;
+		}
+
+		$value = $attributes[ $key ];
+
+		if ( is_bool( $value ) ) {
+			return $value;
+		}
+
+		if ( is_string( $value ) ) {
+			return ! in_array( strtolower( trim( $value ) ), array( '', 'no', 'false', '0' ), true );
+		}
+
+		return (bool) $value;
+	}
+
+	/**
+	 * Render an admin-only notice when a form isn't collecting responses.
+	 *
+	 * Shown on the live front-end form and in form previews, but only to users
+	 * who can manage forms (`edit_pages`) — never to visitors.
+	 *
+	 * @since 7.23.0
+	 *
+	 * @param array $attributes Raw contact-form block attributes.
+	 * @return string Notice HTML, or an empty string.
+	 */
+	private static function render_not_collecting_notice( $attributes ) {
+		if ( ! current_user_can( 'edit_pages' ) ) {
+			return '';
+		}
+
+		if ( self::is_collecting_responses( $attributes ) ) {
+			return '';
+		}
+
+		wp_enqueue_style( 'jetpack-form-status-notice' );
+
+		return sprintf(
+			'<div class="jetpack-form-status-notice jetpack-form-status-notice--warning jetpack-form-not-collecting-notice"><p>%s</p></div>',
+			esc_html__( 'Only you can see this. This form isn’t collecting responses. Turn on email notifications or response storage in form settings.', 'jetpack-forms' )
+		);
+	}
+
+	/**
 	 * Construction function.
 	 *
 	 * @param array  $attributes - the attributes.
@@ -434,7 +580,8 @@ class Contact_Form extends Contact_Form_Shortcode {
 			'formTitle'              => $attributes['formTitle'] ?? '',
 		);
 
-		$attributes = shortcode_atts( $this->defaults, $attributes, 'contact-form' );
+		$nested_attributes = $this->get_nested_form_attributes( $content, $attributes );
+		$attributes        = array_merge( shortcode_atts( $this->defaults, $attributes, 'contact-form' ), $nested_attributes );
 
 		// Transform boolean saveResponses to string for backend compatibility
 		if ( isset( $attributes['saveResponses'] ) && is_bool( $attributes['saveResponses'] ) ) {
@@ -449,29 +596,136 @@ class Contact_Form extends Contact_Form_Shortcode {
 		// We only enable the contact-field shortcode temporarily while processing the contact-form shortcode.
 		Contact_Form_Plugin::$using_contact_form_field = true;
 
+		self::$is_building_form = true;
 		parent::__construct( $attributes, $content );
+		self::$is_building_form = false;
 
 		// There were no fields in the contact form. The form was probably just [contact-form /]. Build a default form.
 		if ( empty( $this->fields ) ) {
-			// same as the original Grunion v1 form.
-			$default_form = '
-				[contact-field label="' . __( 'Name', 'jetpack-forms' ) . '" type="name"  required="true" /]
-				[contact-field label="' . __( 'Email', 'jetpack-forms' ) . '" type="email" required="true" /]
-				[contact-field label="' . __( 'Website', 'jetpack-forms' ) . '" type="url" /]';
-
-			if ( 'yes' === strtolower( $this->get_attribute( 'show_subject' ) ) ) {
-				$default_form .= '
-					[contact-field label="' . __( 'Subject', 'jetpack-forms' ) . '" type="subject" /]';
+			$default_form = '';
+			foreach ( self::get_default_fields( 'yes' === strtolower( (string) $this->get_attribute( 'show_subject' ) ) ) as $field ) {
+				$default_form .= '[contact-field label="' . $field['label'] . '" type="' . $field['type'] . '"' . ( $field['required'] ? ' required="true"' : '' ) . ' /]';
 			}
-
-			$default_form .= '
-				[contact-field label="' . __( 'Message', 'jetpack-forms' ) . '" type="textarea" /]';
-
 			$this->parse_content( $default_form );
 		}
 
 		// $this->body and $this->fields have been setup.  We no longer need the contact-field shortcode.
 		Contact_Form_Plugin::$using_contact_form_field = false;
+
+		$this->apply_initial_field_visibility();
+	}
+
+	/**
+	 * Attributes from [contact-form] shortcodes nested in this form's content that the form did not set itself.
+	 *
+	 * Resolved before fields are built, since fields read form attributes such as `subject` as they render.
+	 *
+	 * @param string|array|null $content             The form's inner content.
+	 * @param array             $explicit_attributes Attributes this form was given, before defaults were applied.
+	 * @return array
+	 */
+	private function get_nested_form_attributes( $content, $explicit_attributes ) {
+		if ( ! is_string( $content ) || ! preg_match_all( '/' . get_shortcode_regex( array( 'contact-form' ) ) . '/s', $content, $matches, PREG_SET_ORDER ) ) {
+			return array();
+		}
+
+		$nested_attributes = array();
+		foreach ( $matches as $match ) {
+			$attributes = shortcode_parse_atts( $match[3] );
+			// Skip escaped [[contact-form]], which renders as literal text.
+			if ( ( '[' !== $match[1] || ']' !== $match[6] ) && is_array( $attributes ) ) {
+				$nested_attributes += $attributes;
+			}
+		}
+
+		$internal_attributes = array_flip( array( 'id', 'ref', 'widget', 'block_template', 'block_template_part' ) );
+		return array_diff_key(
+			array_intersect_key( $nested_attributes, $this->defaults ),
+			$explicit_attributes,
+			$internal_attributes
+		);
+	}
+
+	/**
+	 * Whether the current request is submitting this form.
+	 *
+	 * Normal submissions are identified by their action, ID, and hash. JWT submissions omit
+	 * the action, but the plugin validates their token before constructing and validating the
+	 * form, so the matching ID and hash identify the submitted form here.
+	 *
+	 * @return bool
+	 */
+	public function is_current_submission() {
+		if ( ! isset( $_POST['contact-form-id'] ) || ! isset( $_POST['contact-form-hash'] ) || ! is_string( $_POST['contact-form-hash'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- no site changes.
+			return false;
+		}
+
+		$form_id   = sanitize_text_field( wp_unslash( $_POST['contact-form-id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- no site changes.
+		$form_hash = sanitize_text_field( wp_unslash( $_POST['contact-form-hash'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- no site changes.
+
+		if ( (string) $this->get_attribute( 'id' ) !== $form_id || ! hash_equals( $this->hash, $form_hash ) ) {
+			return false;
+		}
+
+		if ( isset( $_POST['jetpack_contact_form_jwt'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- JWT validation happens before form validation.
+			return true;
+		}
+
+		return isset( $_POST['action'] ) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- no site changes.
+			&& 'grunion-contact-form' === sanitize_text_field( wp_unslash( $_POST['action'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- no site changes.
+	}
+
+	/**
+	 * Mark conditionally hidden fields as hidden in the rendered markup.
+	 *
+	 * Without this the server sends every field visible and the browser hides them once the
+	 * interactivity store hydrates, so the visitor sees the hidden fields flash on screen
+	 * first. The class applied here is the same one the client toggles, so the first paint
+	 * already matches what the client will compute and nothing moves.
+	 *
+	 * This runs after the whole form is parsed. It cannot happen while fields render: they
+	 * are parsed one at a time, so a rule referring to a field further down the form would be
+	 * resolved against a form that does not exist yet.
+	 *
+	 * Public so it can be exercised directly; it is idempotent and safe to call again.
+	 *
+	 * @return void
+	 */
+	public function apply_initial_field_visibility() {
+		if ( empty( $this->body ) || ! $this->conditional_logic_applies() ) {
+			return;
+		}
+
+		// Deliberately not get_resolved_field_visibility(): that caches for the submission, and
+		// this runs while the form is still being built. Seeding the cache here would hand a
+		// render-time answer to validation and storage later on.
+		$visibility = $this->compute_field_visibility();
+		$hidden     = array();
+
+		foreach ( $visibility as $field_id => $is_visible ) {
+			if ( false === $is_visible ) {
+				$hidden[ $field_id ] = true;
+			}
+		}
+
+		if ( empty( $hidden ) ) {
+			return;
+		}
+
+		$processor = new \WP_HTML_Tag_Processor( $this->body );
+
+		// Matches the element the runtime hides, which is not always the one carrying
+		// data-jp-field-id: an inset label puts the width class on an outer wrapper, and
+		// hiding the inner div there leaves the wrapper holding its slot in the row.
+		while ( $processor->next_tag( array( 'tag_name' => 'DIV' ) ) ) {
+			$field_id = $processor->get_attribute( 'data-jp-visibility-root' );
+
+			if ( null !== $field_id && isset( $hidden[ $field_id ] ) ) {
+				$processor->add_class( 'jetpack-field--conditionally-hidden' );
+			}
+		}
+
+		$this->body = $processor->get_updated_html();
 	}
 	/**
 	 * Get the instance of the contact form from a JWT token.
@@ -488,6 +742,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 		// Derive separate keys using HKDF for proper key separation and context binding
 		$jwt_signing_key = hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-jwt-hmac-v2' );
 		$encryption_key  = hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-aes-gcm-v2' );
+		$sodium_key      = hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-secretbox-v2' );
 
 		try {
 			$data = JWT::decode( $jwt_token, $jwt_signing_key, array( 'HS256' ), true );
@@ -539,42 +794,11 @@ class Contact_Form extends Contact_Form_Shortcode {
 			}
 
 			// Determine which cipher was used (stored in JWT or default to GCM)
-			$cipher = isset( $data['cipher'] ) ? $data['cipher'] : 'aes-256-gcm';
+			$cipher = $data['cipher'] ?? 'aes-256-gcm';
 
-			// Check if the cipher is available on this server
-			$available_cipher_methods = array_map( 'strtolower', openssl_get_cipher_methods() );
-			if ( ! in_array( strtolower( $cipher ), $available_cipher_methods, true ) ) {
-				throw new \Exception( 'Required encryption cipher ' . $cipher . ' is not available on this server' );
-			}
-
-			// Determine IV and tag sizes based on cipher
-			$is_gcm = stripos( $cipher, 'gcm' ) !== false;
-			if ( $is_gcm ) {
-				// GCM: 12-byte IV + 16-byte tag + ciphertext
-				if ( strlen( $encrypted_blob ) < 29 ) { // 12 + 16 + at least 1 byte
-					throw new \Exception( 'Invalid encrypted data format - too short for GCM' );
-				}
-				$iv        = substr( $encrypted_blob, 0, 12 );  // 12-byte IV (96-bit)
-				$tag       = substr( $encrypted_blob, 12, 16 ); // 16-byte auth tag
-				$encrypted = substr( $encrypted_blob, 28 );     // Remaining ciphertext
-			} else {
-				// CBC: 16-byte IV + ciphertext (no tag)
-				if ( strlen( $encrypted_blob ) < 17 ) { // 16 + at least 1 byte
-					throw new \Exception( 'Invalid encrypted data format - too short for CBC' );
-				}
-				$iv        = substr( $encrypted_blob, 0, 16 );  // 16-byte IV (128-bit)
-				$tag       = null; // No tag for CBC
-				$encrypted = substr( $encrypted_blob, 16 );     // Remaining ciphertext
-			}
-
-			$decrypted = openssl_decrypt(
-				$encrypted,
-				$cipher,
-				$encryption_key,
-				OPENSSL_RAW_DATA, // Expect raw binary data
-				$iv,
-				$tag ?? ''
-			);
+			$decrypted = self::SODIUM_CIPHER === $cipher
+				? self::sodium_decrypt( $encrypted_blob, $sodium_key )
+				: self::openssl_decrypt_attributes( $encrypted_blob, $cipher, $encryption_key );
 
 			if ( $decrypted === false ) {
 				throw new \Exception( 'Decryption failed - invalid token' );
@@ -592,9 +816,11 @@ class Contact_Form extends Contact_Form_Shortcode {
 			throw new \Exception( 'Unsupported JWT version' );
 		}
 
-		$source = $data['source'] ?? array();
+		$source              = $data['source'] ?? array();
+		$has_unsigned_source = empty( $source );
 
-		if ( empty( $source ) ) {
+		// Legacy tokens carry no source, so it is rebuilt from the unsigned posted form id.
+		if ( $has_unsigned_source ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- check done by caller process_form_submission()
 			$source_post_id = ! empty( $_POST['contact-form-id'] ) && is_numeric( $_POST['contact-form-id'] ) ? absint( wp_unslash( $_POST['contact-form-id'] ) ) : 0;
 			$post           = get_post( $source_post_id );
@@ -615,6 +841,8 @@ class Contact_Form extends Contact_Form_Shortcode {
 		$form->source           = Feedback_Source::from_serialized( $source );
 		$form->hash             = $data['hash'];
 		$form->has_verified_jwt = true;
+
+		$form->has_unsigned_source = $has_unsigned_source;
 
 		return $form;
 	}
@@ -662,9 +890,9 @@ class Contact_Form extends Contact_Form_Shortcode {
 		if ( ! empty( $attributes['widget'] ) && $attributes['widget'] ) {
 			$context = 'widget-' . $attributes['widget'];
 		} elseif ( ! empty( $attributes['block_template'] ) && $attributes['block_template'] ) {
-			$context = 'block-template-' . $attributes['block_template'];
+			$context = 'block-template-' . sanitize_title( (string) $attributes['block_template'] );
 		} elseif ( ! empty( $attributes['block_template_part'] ) && $attributes['block_template_part'] ) {
-			$context = 'block-template-part-' . $attributes['block_template_part'];
+			$context = 'block-template-part-' . sanitize_title( (string) $attributes['block_template_part'] );
 		} elseif ( $post instanceof WP_Post ) {
 			$context = (string) $post->ID;
 		}
@@ -884,8 +1112,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 	/**
 	 * Get the JWT token for the contact form instance.
 	 *
-	 * @return string The JWT token.
-	 * @throws \Exception If encryption fails.
+	 * @return string The JWT token, or an empty string when the attributes cannot be encrypted.
 	 */
 	public function get_jwt() {
 		$secret = self::get_secret();
@@ -893,60 +1120,85 @@ class Contact_Form extends Contact_Form_Shortcode {
 		// Derive separate keys using HKDF for proper key separation and context binding
 		$jwt_signing_key = hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-jwt-hmac-v2' );
 		$encryption_key  = hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-aes-gcm-v2' );
+		$sodium_key      = hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-secretbox-v2' );
 
 		$attributes   = $this->attributes;
 		$this->source = Feedback_Source::get_current( $attributes );
 
 		// Only encrypt the attributes field as it contains sensitive information
 		// Content, hash, and source are not sensitive and can remain unencrypted
+		$plaintext = wp_json_encode( $attributes, JSON_UNESCAPED_SLASHES );
+		$encrypted = self::openssl_encrypt_attributes( $plaintext, $encryption_key ) ?? self::sodium_encrypt( $plaintext, $sodium_key );
 
-		// Check cipher availability with fallback support
-		$available_cipher_methods = openssl_get_cipher_methods();
-		$cipher                   = null;
-		$cipher_fallback          = null;
-		$use_encryption           = false;
-		$iv_length                = 12; // Default for GCM
-
-		// Try to find AES-256-GCM first (case-insensitive search)
-		foreach ( $available_cipher_methods as $method ) {
-			if ( strtolower( $method ) === 'aes-256-gcm' ) {
-				$cipher         = $method; // Use the actual name with original casing
-				$use_encryption = true;
-				// IV length already set to 12 (NIST recommended for AES-GCM)
-				break;
-			}
-			// If AES-256-GCM not found, try fallback to AES-256-CBC
-			if ( strtolower( $method ) === 'aes-256-cbc' ) {
-				$cipher_fallback = $method; // Use the actual name with original casing
-				$use_encryption  = true;
-			}
+		// Without encryption no token is issued, and submissions rebuild the form on the server.
+		if ( null === $encrypted ) {
+			do_action( 'jetpack_forms_log', 'jwt_encryption_unavailable' );
+			return '';
 		}
 
-		// Use the fallback cipher if the primary cipher is not available.
-		if ( $cipher === null && $cipher_fallback !== null ) {
-			$cipher    = $cipher_fallback;
-			$iv_length = 16; // 16-byte (128-bit) IV for AES-CBC
-		}
+		list( $cipher, $encrypted_blob ) = $encrypted;
 
-		// Lazy fallback payload in case encryption fails or is unavailable.
-		$unencrypted_payload = array(
-			'attributes' => $attributes,
-			'content'    => $this->content,
-			'hash'       => $this->hash,
-			'source'     => $this->source->serialize(),
-			// No version field = version 1 (unencrypted)
+		return JWT::encode(
+			array(
+				'encrypted_attributes' => base64_encode( $encrypted_blob ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Base64 encoding required for encrypted data storage
+				'content'              => $this->content,
+				'hash'                 => $this->hash,
+				'source'               => $this->source->serialize(),
+				'version'              => 2,
+				'cipher'               => $cipher, // Store which cipher was used
+			),
+			$jwt_signing_key
 		);
+	}
 
-		if ( $use_encryption ) {
+	/**
+	 * Encrypt with AES-256-GCM, or AES-256-CBC where GCM is unavailable.
+	 *
+	 * @param string $plaintext The data to encrypt.
+	 * @param string $key       The encryption key.
+	 * @return array{0: string, 1: string}|null The cipher and the encrypted blob, or null if OpenSSL is missing or cannot encrypt.
+	 */
+	private static function openssl_encrypt_attributes( $plaintext, $key ) {
+		if ( ! function_exists( 'openssl_get_cipher_methods' ) || ! function_exists( 'openssl_encrypt' ) ) {
+			return null;
+		}
+
+		try {
+			// Check cipher availability with fallback support
+			$available_cipher_methods = openssl_get_cipher_methods();
+			$cipher                   = null;
+			$cipher_fallback          = null;
+			$iv_length                = 12; // Default for GCM
+
+			// Try to find AES-256-GCM first (case-insensitive search)
+			foreach ( $available_cipher_methods as $method ) {
+				if ( strtolower( $method ) === 'aes-256-gcm' ) {
+					$cipher = $method; // Use the actual name with original casing
+					// IV length already set to 12 (NIST recommended for AES-GCM)
+					break;
+				}
+				// If AES-256-GCM not found, try fallback to AES-256-CBC
+				if ( strtolower( $method ) === 'aes-256-cbc' ) {
+					$cipher_fallback = $method; // Use the actual name with original casing
+				}
+			}
+
+			// Use the fallback cipher if the primary cipher is not available.
+			if ( $cipher === null && $cipher_fallback !== null ) {
+				$cipher    = $cipher_fallback;
+				$iv_length = 16; // 16-byte (128-bit) IV for AES-CBC
+			}
+
+			if ( null === $cipher ) {
+				return null;
+			}
+
 			$iv        = random_bytes( $iv_length );
 			$tag       = ''; // Will be populated by openssl_encrypt for GCM
 			$encrypted = openssl_encrypt(
-				wp_json_encode(
-					$attributes,
-					JSON_UNESCAPED_SLASHES
-				),
+				$plaintext,
 				$cipher,
-				$encryption_key,
+				$key,
 				OPENSSL_RAW_DATA, // Return raw binary data, not base64
 				$iv,
 				$tag
@@ -954,26 +1206,101 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 			if ( $encrypted === false ) {
 				do_action( 'jetpack_forms_log', 'jwt_encryption_failed', openssl_error_string() );
-				return JWT::encode( $unencrypted_payload, $jwt_signing_key );
+				return null;
 			}
-			// For GCM, include the authentication tag; for CBC, tag will be empty
-			$encrypted_blob = stripos( $cipher, 'GCM' ) !== false ? $iv . $tag . $encrypted : $iv . $encrypted;
 
-			return JWT::encode(
-				array(
-					'encrypted_attributes' => base64_encode( $encrypted_blob ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Base64 encoding required for encrypted data storage
-					'content'              => $this->content,
-					'hash'                 => $this->hash,
-					'source'               => $this->source->serialize(),
-					'version'              => 2,
-					'cipher'               => $cipher, // Store which cipher was used
-				),
-				$jwt_signing_key
-			);
+			// For GCM, include the authentication tag; for CBC, tag will be empty
+			return array( $cipher, stripos( $cipher, 'GCM' ) !== false ? $iv . $tag . $encrypted : $iv . $encrypted );
+		} catch ( \Throwable $e ) {
+			return null;
+		}
+	}
+
+	/**
+	 * Decrypt data produced by openssl_encrypt_attributes().
+	 *
+	 * @param string $encrypted_blob IV, GCM tag if any, then ciphertext.
+	 * @param string $cipher         The cipher stored in the token.
+	 * @param string $key            The encryption key.
+	 * @return string|false The plaintext, or false on failure.
+	 * @throws \Exception If the cipher is unavailable or the data is malformed.
+	 */
+	private static function openssl_decrypt_attributes( $encrypted_blob, $cipher, $key ) {
+		if ( ! function_exists( 'openssl_decrypt' ) ) {
+			throw new \Exception( 'OpenSSL is not available on this server' );
 		}
 
-		// No encryption available - fall back to version 1 format (unencrypted)
-		return JWT::encode( $unencrypted_payload, $jwt_signing_key );
+		// Check if the cipher is available on this server
+		$available_cipher_methods = array_map( 'strtolower', openssl_get_cipher_methods() );
+		if ( ! in_array( strtolower( $cipher ), $available_cipher_methods, true ) ) {
+			throw new \Exception( 'Required encryption cipher ' . $cipher . ' is not available on this server' );
+		}
+
+		// Determine IV and tag sizes based on cipher
+		$is_gcm = stripos( $cipher, 'gcm' ) !== false;
+		if ( $is_gcm ) {
+			// GCM: 12-byte IV + 16-byte tag + ciphertext
+			if ( strlen( $encrypted_blob ) < 29 ) { // 12 + 16 + at least 1 byte
+				throw new \Exception( 'Invalid encrypted data format - too short for GCM' );
+			}
+			$iv        = substr( $encrypted_blob, 0, 12 );  // 12-byte IV (96-bit)
+			$tag       = substr( $encrypted_blob, 12, 16 ); // 16-byte auth tag
+			$encrypted = substr( $encrypted_blob, 28 );     // Remaining ciphertext
+		} else {
+			// CBC: 16-byte IV + ciphertext (no tag)
+			if ( strlen( $encrypted_blob ) < 17 ) { // 16 + at least 1 byte
+				throw new \Exception( 'Invalid encrypted data format - too short for CBC' );
+			}
+			$iv        = substr( $encrypted_blob, 0, 16 );  // 16-byte IV (128-bit)
+			$tag       = null; // No tag for CBC
+			$encrypted = substr( $encrypted_blob, 16 );     // Remaining ciphertext
+		}
+
+		return openssl_decrypt(
+			$encrypted,
+			$cipher,
+			$key,
+			OPENSSL_RAW_DATA, // Expect raw binary data
+			$iv,
+			$tag ?? ''
+		);
+	}
+
+	/**
+	 * Encrypt with sodium secretbox, for servers where OpenSSL cannot encrypt.
+	 *
+	 * @param string $plaintext The data to encrypt.
+	 * @param string $key       The 32-byte sodium key.
+	 * @return array{0: string, 1: string}|null The cipher and the nonce followed by ciphertext, or null if sodium is unusable.
+	 */
+	private static function sodium_encrypt( $plaintext, $key ) {
+		try {
+			$nonce     = random_bytes( SODIUM_CRYPTO_SECRETBOX_NONCEBYTES );
+			$encrypted = $nonce . sodium_crypto_secretbox( $plaintext, $nonce, $key );
+			do_action( 'jetpack_forms_log', 'jwt_encrypted_with_sodium' );
+			return array( self::SODIUM_CIPHER, $encrypted );
+		} catch ( \Throwable $e ) {
+			return null;
+		}
+	}
+
+	/**
+	 * Decrypt data produced by sodium_encrypt().
+	 *
+	 * @param string $blob Nonce followed by ciphertext.
+	 * @param string $key  The 32-byte sodium key.
+	 * @return string|false The plaintext, or false on failure.
+	 */
+	private static function sodium_decrypt( $blob, $key ) {
+		try {
+			if ( strlen( $blob ) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES + SODIUM_CRYPTO_SECRETBOX_MACBYTES ) {
+				return false;
+			}
+
+			return sodium_crypto_secretbox_open( substr( $blob, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES ), substr( $blob, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES ), $key );
+		} catch ( \Throwable $e ) {
+			return false;
+		}
 	}
 
 	/**
@@ -1039,6 +1366,53 @@ class Contact_Form extends Contact_Form_Shortcode {
 	}
 
 	/**
+	 * Get the default recipient email address for the editor, together with the rule that produced it.
+	 *
+	 * The editor needs to explain why an address is being suggested, not merely what it is, so the
+	 * resolution branch is returned alongside the address instead of being discarded.
+	 *
+	 * @param mixed|null $post Optional post data (object or array).
+	 *
+	 * @return array{to: string, source: string} The address, and its source: 'post_author' or 'site_admin'.
+	 *
+	 * @since 7.24.0
+	 */
+	public static function get_default_to_with_source( $post = null ) {
+		$site_admin = array(
+			'to'     => get_option( 'admin_email' ),
+			'source' => 'site_admin',
+		);
+
+		if ( empty( $post ) ) {
+			return $site_admin;
+		}
+
+		$post_author_id = self::get_post_property( $post, 'post_author' );
+		$post_id        = self::get_post_property( $post, 'ID' );
+		$post_author    = get_user( $post_author_id );
+
+		// Check that the user has edit permissions for this blog and has an email address
+		if ( empty( $post_author ) || empty( $post_author->user_email ) ) {
+			return $site_admin;
+		}
+
+		// Check that the user is still a member of the blog.
+		if ( ! is_user_member_of_blog( $post_author_id ) ) {
+			return $site_admin;
+		}
+
+		// Check that the author can still edit the post or page.
+		if ( user_can( $post_author_id, 'edit_post', $post_id ) ) {
+			return array(
+				'to'     => $post_author->user_email,
+				'source' => 'post_author',
+			);
+		}
+
+		return $site_admin;
+	}
+
+	/**
 	 * Get the default recipient email address for the contact form based on post data.
 	 *
 	 * This is used when we load the post or page in the editor, and we don't have the post author ID directly.
@@ -1048,32 +1422,9 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 * @return string The default recipient email address.
 	 */
 	public static function get_default_to_for_editor( $post = null ) {
-		$default_to = get_option( 'admin_email' );
+		$resolved = self::get_default_to_with_source( $post );
 
-		if ( empty( $post ) ) {
-			return $default_to;
-		}
-
-		$post_author_id = self::get_post_property( $post, 'post_author' );
-		$post_id        = self::get_post_property( $post, 'ID' );
-		$post_author    = get_user( $post_author_id );
-
-		// Check that the user has edit permissions for this blog and has an email address
-		if ( empty( $post_author ) || empty( $post_author->user_email ) ) {
-			return $default_to;
-		}
-
-		// Check that the user is still a member of the blog.
-		if ( ! is_user_member_of_blog( $post_author_id ) ) {
-			return $default_to;
-		}
-
-		// Check that the author can still edit the post or page.
-		if ( user_can( $post_author_id, 'edit_post', $post_id ) ) {
-			return $post_author->user_email;
-		}
-
-		return $default_to;
+		return $resolved['to'];
 	}
 
 	/**
@@ -1137,7 +1488,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 	/**
 	 * Store shortcode content for recall later
-	 *  - used to receate shortcode when user uses do_shortcode
+	 *  - used to recreate shortcode when user uses apply_shortcodes
 	 *
 	 * @deprecated 5.0.0
 	 */
@@ -1195,6 +1546,26 @@ class Contact_Form extends Contact_Form_Shortcode {
 				),
 			)
 		);
+
+		// The icon SVG fills with currentColor. On desktop it inherits the item's full-brightness text color, so
+		// it renders brighter than the native admin bar icons -- core dims those to rgba(240,246,252,0.6) via
+		// `.ab-icon::before` rules our SVG can't match. Fade it to 0.6 opacity to match, and restore full opacity
+		// on hover/focus; using opacity (not a hardcoded color) keeps the hover state tracking the user's admin
+		// color scheme accent, like the native icons. On mobile (<=782px) core instead dims the item's own text
+		// color, which the SVG already inherits, so reset opacity to 1 there to avoid dimming the icon twice.
+		//
+		// The <=782px block also handles core hiding every non-allowlisted top-level item on mobile: re-show ours
+		// and size the icon to the native touch target (52px box, centered 28px glyph). The `.ab-icon` sizing uses
+		// !important because the SVG carries its desktop sizing in an inline style attribute that otherwise wins.
+		echo '<style>' .
+			'#wpadminbar #wp-admin-bar-jetpack-forms .ab-icon{opacity:0.6;}' .
+			'#wpadminbar #wp-admin-bar-jetpack-forms:hover .ab-icon,' .
+			'#wpadminbar #wp-admin-bar-jetpack-forms .ab-item:focus .ab-icon{opacity:1;}' .
+			'@media screen and (max-width: 782px){' .
+			'#wpadminbar li#wp-admin-bar-jetpack-forms{display:block;}' .
+			'#wpadminbar li#wp-admin-bar-jetpack-forms>.ab-item{display:flex;align-items:center;justify-content:center;width:52px;padding:0;}' .
+			'#wpadminbar li#wp-admin-bar-jetpack-forms .ab-icon{width:28px!important;height:28px!important;top:0!important;margin:0!important;opacity:1;}' .
+			'}</style>';
 	}
 
 	/**
@@ -1210,6 +1581,11 @@ class Contact_Form extends Contact_Form_Shortcode {
 		global $post, $page, $multipage; // $page is used in the contact-form submission redirect
 		if ( Settings::is_syncing() ) {
 			return '';
+		}
+
+		// A form nested in another form's content would reset the outer form's state; merge its fields into the outer form instead.
+		if ( self::$is_building_form ) {
+			return $content === null ? '' : apply_shortcodes( $content );
 		}
 
 		// Handle ref attribute - load form from jetpack_form post
@@ -1274,13 +1650,16 @@ class Contact_Form extends Contact_Form_Shortcode {
 		}
 
 		$config = array(
-			'error_types'    => array(
+			'error_types'     => array(
 				'is_required'        => __( 'This field is required.', 'jetpack-forms' ),
 				'invalid_form_empty' => __( 'The form you are trying to submit is empty.', 'jetpack-forms' ),
 				'invalid_form'       => __( 'Please fill out the form correctly.', 'jetpack-forms' ),
 				'network_error'      => __( 'Connection issue while submitting the form. Check that you are connected to the Internet and try again.', 'jetpack-forms' ),
 			),
-			'admin_ajax_url' => admin_url( 'admin-ajax.php' ),
+			'admin_ajax_url'  => admin_url( 'admin-ajax.php' ),
+			// Translated here because the interactivity module is a script module with no
+			// i18n dependency, and the string has to match what was rendered server-side.
+			'unchecked_label' => __( 'No', 'jetpack-forms' ),
 		);
 		wp_interactivity_config( 'jetpack/form', $config );
 		\wp_enqueue_script_module(
@@ -1310,7 +1689,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 		&& isset( $_GET['contact-form-sent'] )
 		&& isset( $_GET['contact-form-hash'] )
 		&& is_string( $_GET['contact-form-hash'] )
-		&& hash_equals( $form->hash, wp_unslash( $_GET['contact-form-hash'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		&& hash_equals( $form->hash, wp_unslash( $_GET['contact-form-hash'] ) );
 
 		$feedback_id           = 0;
 		$is_reload_nonce_valid = false;
@@ -1346,6 +1725,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 		$formatted_submission_data = $submission_data ? self::format_submission_data( $submission_data ) : array();
 		$submission_success        = $form->is_response_without_reload_enabled && $is_reload_after_success;
 		$has_custom_redirect       = $form->has_custom_redirect();
+		$jwt                       = $form->get_jwt();
 
 		$default_context = array(
 			'formId'                  => $id,
@@ -1354,7 +1734,8 @@ class Contact_Form extends Contact_Form_Shortcode {
 			'errors'                  => array(), // This should be a associative array.
 			'fields'                  => array(),
 			'isMultiStep'             => $is_multistep, // Whether the form is a multistep form.
-			'useAjax'                 => $form->is_response_without_reload_enabled && ! $has_custom_redirect,
+			// Without a token, block-template forms can only be rebuilt on a full-page submission.
+			'useAjax'                 => $form->is_response_without_reload_enabled && ! $has_custom_redirect && '' !== $jwt,
 			'submissionData'          => $submission_data,
 			'formattedSubmissionData' => $formatted_submission_data,
 			'submissionSuccess'       => $submission_success,
@@ -1362,11 +1743,12 @@ class Contact_Form extends Contact_Form_Shortcode {
 			'elementId'               => $element_id,
 			'isSingleInputForm'       => $is_single_input_form,
 			'isForcedHorizontal'      => $is_forced_horizontal,
+			'conditionalLogic'        => $form->get_conditional_logic_context(),
 		);
 
 		if ( $is_multistep ) {
 			$multistep_context = array(
-				'currentStep' => isset( $_GET[ $id . '-step' ] ) ? absint( $_GET[ $id . '-step' ] ) : 1, // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				'currentStep' => isset( $_GET[ $id . '-step' ] ) ? absint( $_GET[ $id . '-step' ] ) : 1,
 				'maxSteps'    => $max_steps,
 				'direction'   => 'forward', // Default direction for animations
 				'transition'  => $form->get_attribute( 'stepTransition' ) ? $form->get_attribute( 'stepTransition' ) : 'fade-slide', // Transition style for step animations
@@ -1382,9 +1764,10 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 		$r  = '';
 		$r .= "<div data-test='contact-form'
-			id='contact-form-$id'
+			id='contact-form-" . esc_attr( $id ) . "'
 			class='{$container_classes_string}'
-			data-wp-interactive='jetpack/form' " . wp_interactivity_data_wp_context( $context ) . "
+			data-wp-interactive='jetpack/form' " . Util::escape_shortcode_brackets( wp_interactivity_data_wp_context( $context ) ) . "
+			data-wp-on--focusin=\"actions.trackFirstInteraction\"
 			data-wp-watch--scroll-to-wrapper=\"callbacks.scrollToWrapper\"
 		>\n";
 
@@ -1457,11 +1840,12 @@ class Contact_Form extends Contact_Form_Shortcode {
 			$form_accessible_name = ! empty( $attributes['formTitle'] ) ? $attributes['formTitle'] : $post_title;
 			$form_aria_label      = isset( $form_accessible_name ) && ! empty( $form_accessible_name ) ? 'aria-label="' . esc_attr( $form_accessible_name ) . '"' : '';
 
-			$r .= "<form action='" . esc_url( $url ) . "'
+			$r .= "<form action='" . Util::escape_shortcode_brackets( esc_url( $url ) ) . "'
 				id='" . $element_id . "'
 				method='post'
 				class='" . esc_attr( $form_classes ) . "' $form_aria_label
 				data-wp-on--submit=\"actions.onFormSubmit\"
+				data-wp-init=\"callbacks.markFormReady\"
 				data-wp-on--reset=\"actions.onFormReset\"
 				data-wp-class--submission-success=\"context.submissionSuccess\"
 				data-wp-class--is-first-step=\"state.isFirstStep\"
@@ -1472,7 +1856,13 @@ class Contact_Form extends Contact_Form_Shortcode {
 			if ( $is_multistep ) { // This makes the "enter" key work in multi-step forms as expected.
 				$r .= '<input type="submit" style="display: none;" />';
 			}
-			$r .= "<input type='hidden' name='jetpack_contact_form_jwt' value='" . esc_attr( $form->get_jwt() ) . "' />\n";
+			if ( '' !== $jwt ) {
+				$r .= "<input type='hidden' name='jetpack_contact_form_jwt' value='" . esc_attr( $jwt ) . "' />\n";
+			}
+			// Left empty on purpose: the view script fills this in on submit. An empty
+			// value is stored as null so "never interacted with" stays distinguishable
+			// from "filled out in under a second".
+			$r .= "<input type='hidden' name='" . esc_attr( Feedback::FORM_FILL_DURATION_FIELD ) . "' value='' />\n";
 			$r .= $form->body;
 
 			if ( $is_multistep ) {
@@ -1543,13 +1933,13 @@ class Contact_Form extends Contact_Form_Shortcode {
 			}
 
 			if ( is_user_logged_in() ) {
-				$r .= "\t\t" . wp_nonce_field( 'contact-form_' . $id, '_wpnonce', true, false ) . "\n"; // nonce and referer
+				$r .= "\t\t" . Util::escape_shortcode_brackets( wp_nonce_field( 'contact-form_' . $id, '_wpnonce', true, false ) ) . "\n"; // nonce and referer
 			}
 
 			if ( isset( $attributes['hasFormSettingsSet'] ) && $attributes['hasFormSettingsSet'] ) {
 				$r .= "\t\t<input type='hidden' name='is_block' value='1' />\n";
 			}
-			$r .= "\t\t<input type='hidden' name='contact-form-id' value='$id' />\n";
+			$r .= "\t\t<input type='hidden' name='contact-form-id' value='" . esc_attr( $id ) . "' />\n";
 			$r .= "\t\t<input type='hidden' name='action' value='grunion-contact-form' />\n";
 			$r .= "\t\t<input type='hidden' name='contact-form-hash' value='" . esc_attr( $form->hash ) . "' />\n";
 
@@ -1561,6 +1951,9 @@ class Contact_Form extends Contact_Form_Shortcode {
 		}
 
 		$r .= '</div>';
+
+		// Surface an admin-only warning above the form when nothing will capture its responses.
+		$r = self::render_not_collecting_notice( $attributes ) . $r;
 
 		/**
 		 * Filter the contact form, allowing plugins to modify the HTML.
@@ -1617,7 +2010,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 * @return void
 	 */
 	public static function add_submit_button_interactivity_attributes( $processor ) {
-		if ( ! $processor || ! is_a( $processor, \WP_HTML_Tag_Processor::class ) ) {
+		if ( ! $processor || ! $processor instanceof \WP_HTML_Tag_Processor ) {
 			return;
 		}
 		$processor->set_attribute( 'data-wp-class--is-submitting', 'state.isSubmitting' );
@@ -1636,7 +2029,6 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 */
 	private static function render_noscript_success_message( $is_reload_nonce_valid, $feedback_id, $form ) {
 		$back_url        = remove_query_arg( array( 'contact-form-id', 'contact-form-sent', '_wpnonce', 'contact-form-hash' ) );
-		$contact_form_id = sanitize_text_field( wp_unslash( $_GET['contact-form-id'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$disable_go_back = $form->get_attribute( 'disableGoBack' );
 
 		$message = '';
@@ -1646,7 +2038,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 				display: none;
 			}
 
-			#contact-form-' . $contact_form_id . ' form.contact-form {
+			#contact-form-' . esc_attr( $form->get_attribute( 'id' ) ) . ' form.contact-form {
 				display: none;
 			}
 		</style>';
@@ -1655,7 +2047,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 		$success_message = '';
 
 		if ( ! $disable_go_back ) {
-			$success_message = '<p class="go-back-message"> <a class="link" href="' . esc_url( $back_url ) . '">' . esc_html__( '← Back', 'jetpack-forms' ) . '</a> </p>';
+			$success_message = '<p class="go-back-message"> <a class="link" href="' . Util::escape_shortcode_brackets( esc_url( $back_url ) ) . '">' . esc_html__( '← Back', 'jetpack-forms' ) . '</a> </p>';
 		}
 
 		$success_message .= '<h4 id="contact-form-success-header">' . esc_html( $form->get_attribute( 'customThankyouHeading' ) ) . "</h4>\n\n";
@@ -1695,11 +2087,16 @@ class Contact_Form extends Contact_Form_Shortcode {
 			$images = self::get_images( $field_data['value'] );
 			$files  = self::get_files( $field_data['value'] );
 			$rating = self::get_rating( $field_data['value'] );
-			$type   = isset( $field_data['type'] ) ? $field_data['type'] : 'text';
+			$type   = $field_data['type'] ?? 'text';
 
 			$formatted_submission_data[] = array(
 				'label'          => Util::maybe_add_colon_to_label( $field_data['label'] ),
-				'value'          => self::maybe_transform_value( $field_data['value'] ),
+				'value'          => self::get_submission_display_value( $field_data['value'], $type ),
+				// The submitted answer, kept beside the label the summary prints. The checkbox
+				// icon is chosen from it: `is_checked_value()` recognizes only the ASCII `no`
+				// sentinel, so a translated "No" would read as ticked in every locale whose
+				// word for it is not "no".
+				'rawValue'       => $field_data['value'],
 				'images'         => $images,
 				'url'            => $url,
 				'files'          => $files,
@@ -1710,6 +2107,30 @@ class Contact_Form extends Contact_Form_Shortcode {
 		}
 
 		return $formatted_submission_data;
+	}
+
+	/**
+	 * The value a submitted field shows in the confirmation summary.
+	 *
+	 * An unticked checkbox submits nothing, so it arrives empty and the summary drew the
+	 * label over a blank line. The email renderer has always said "No" here.
+	 *
+	 * Mirrored by `getSubmissionDisplayValue()` in src/modules/form/helpers.js, which formats
+	 * the same data for an AJAX submission; the two must produce the same string or the
+	 * summary changes as the Interactivity API hydrates it.
+	 *
+	 * @param mixed  $value The submitted value.
+	 * @param string $type  The field type.
+	 *
+	 * @return mixed The value to display.
+	 */
+	private static function get_submission_display_value( $value, $type ) {
+		if ( 'checkbox' === $type && ! Feedback_Field::is_checked_value( $value ) ) {
+			return __( 'No', 'jetpack-forms' );
+		}
+
+		// The summary prints this with esc_html() and data-wp-text, so it can hold the text as typed.
+		return Feedback::decode_special_chars( self::maybe_transform_value( $value ) );
 	}
 
 	/**
@@ -1746,7 +2167,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 		if ( is_array( $value ) && isset( $value['type'] ) && $value['type'] === 'rating' ) {
 			$rating     = isset( $value['rating'] ) ? (int) $value['rating'] : 0;
 			$max_rating = isset( $value['maxRating'] ) ? (int) $value['maxRating'] : 5;
-			$icon_style = isset( $value['iconStyle'] ) ? $value['iconStyle'] : 'stars';
+			$icon_style = $value['iconStyle'] ?? 'stars';
 
 			// Generate translated screen reader text.
 			$icon_label = 'hearts' === $icon_style
@@ -1765,13 +2186,37 @@ class Contact_Form extends Contact_Form_Shortcode {
 	}
 
 	/**
+	 * Get the icon key for a submitted field.
+	 *
+	 * Checkbox fields reflect the respondent's answer, so an unchecked box gets
+	 * the empty-square icon rather than the ticked one. Every other field type
+	 * keys off the type alone. Mirrors `getFieldTypeIconKey()` in
+	 * src/modules/form/field-type-icons.js, which must resolve to the same key
+	 * for AJAX submissions.
+	 *
+	 * @param string $field_type The field type.
+	 * @param mixed  $value      The submitted value.
+	 *
+	 * @return string The icon key.
+	 */
+	private static function get_field_type_icon_key( $field_type, $value = null ) {
+		if ( 'checkbox' === $field_type && ! Feedback_Field::is_checked_value( $value ) ) {
+			return 'checkbox:unchecked';
+		}
+
+		return $field_type;
+	}
+
+	/**
 	 * Get the SVG icon for a field type.
 	 *
 	 * @param string $field_type The field type.
+	 * @param mixed  $value      The submitted value, for field types whose icon
+	 *                           depends on the answer as well as the type.
 	 *
 	 * @return string The SVG icon HTML.
 	 */
-	private static function get_field_type_icon( $field_type ) {
+	private static function get_field_type_icon( $field_type, $value = null ) {
 		// Reject field types that don't fit the expected 'field-{type}' naming
 		// convention. Valid types are non-empty strings of lowercase letters,
 		// digits, and hyphens starting with a letter.
@@ -1789,11 +2234,18 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 		$block_dir = $type_exceptions[ $field_type ] ?? 'field-' . $field_type;
 
+		// State variants live alongside the base icon as 'icon-{variant}.svg'.
+		$icon_name = 'checkbox:unchecked' === self::get_field_type_icon_key( $field_type, $value )
+			? 'icon-unchecked'
+			: 'icon';
+
 		// Cache loaded SVG content to avoid re-reading files.
 		static $icon_cache = array();
 
-		if ( ! isset( $icon_cache[ $block_dir ] ) ) {
-			$svg_file = dirname( __DIR__ ) . '/blocks/' . $block_dir . '/icon.svg';
+		$cache_key = $block_dir . '/' . $icon_name;
+
+		if ( ! isset( $icon_cache[ $cache_key ] ) ) {
+			$svg_file = dirname( __DIR__ ) . '/blocks/' . $block_dir . '/' . $icon_name . '.svg';
 			$svg      = '';
 
 			if ( file_exists( $svg_file ) ) {
@@ -1803,13 +2255,13 @@ class Contact_Form extends Contact_Form_Shortcode {
 			if ( $svg ) {
 				$svg = trim( $svg );
 
-				$icon_cache[ $block_dir ] = $svg;
+				$icon_cache[ $cache_key ] = $svg;
 			} else {
-				$icon_cache[ $block_dir ] = '';
+				$icon_cache[ $cache_key ] = '';
 			}
 		}
 
-		return $icon_cache[ $block_dir ];
+		return $icon_cache[ $cache_key ];
 	}
 
 	/**
@@ -1863,7 +2315,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 		if ( ! $disable_go_back ) {
 			$html .= '<p class="go-back-message">';
-			$html .= '<a class="link" role="button" tabindex="0" data-wp-on--click="actions.goBack" href="' . esc_url( $back_url ) . '">' . esc_html__( '← Back', 'jetpack-forms' ) . '</a>';
+			$html .= '<a class="link" role="button" tabindex="0" data-wp-on--click="actions.goBack" href="' . Util::escape_shortcode_brackets( esc_url( $back_url ) ) . '">' . esc_html__( '← Back', 'jetpack-forms' ) . '</a>';
 			$html .= '</p>';
 		}
 
@@ -1910,8 +2362,8 @@ class Contact_Form extends Contact_Form_Shortcode {
 							<template data-wp-each--image="context.submission.images">
 								<div class="field-image-option" data-wp-class--is-empty="!context.image.src">
 									<figure class="field-image-option__image" data-wp-class--is-empty="!context.image.src">
-										<img data-wp-bind--src="context.image.src" data-wp-bind--hidden="!context.image.src" />
-										<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" data-wp-bind--hidden="context.image.src" />
+										<img alt="" data-wp-bind--src="context.image.src" data-wp-bind--hidden="!context.image.src" />
+										<img alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" data-wp-bind--hidden="context.image.src" />
 									</figure>
 									<div class="field-image-option__label-wrapper">
 										<span class="field-image-option__label-code" data-wp-text="context.image.letterCode"></span>
@@ -1935,6 +2387,9 @@ class Contact_Form extends Contact_Form_Shortcode {
 					</div>
 				</template>';
 
+				// Only markup after this offset gets its shortcode brackets escaped; keep owner content above it.
+				$summary_start = strlen( $html );
+
 				// For each entry in the submission data array, render a div with the label and value.
 				// Structure must match the template above for proper hydration.
 				foreach ( $formatted_submission_data as $submission ) {
@@ -1943,16 +2398,19 @@ class Contact_Form extends Contact_Form_Shortcode {
 					$has_files      = ! empty( $submission['files'] );
 					$has_rating     = ! empty( $submission['rating'] );
 					$show_plain_val = ! $has_url && ! $has_images && ! $has_files && ! $has_rating;
-					$field_type     = isset( $submission['type'] ) ? $submission['type'] : 'text';
+					$field_type     = $submission['type'] ?? 'text';
 
 					$html .= '<div data-wp-each-child class="jetpack_forms_contact-form-success-summary">';
 
 					// field-name-wrapper: contains icon and label.
 					$html .= '<div class="field-name-wrapper">';
-					// field-type-icon: rendered based on field type.
+					// field-type-icon: rendered based on field type and, for checkboxes, the answer.
 					// The data-rendered-type attribute enables hydration optimization by allowing
 					// the JS callback to skip re-rendering when the icon is already correct.
-					$html .= '<div class="field-type-icon" data-wp-watch="callbacks.watchFieldTypeIcon" data-rendered-type="' . esc_attr( $field_type ) . '">' . self::get_field_type_icon( $field_type ) . '</div>';
+					// The raw answer, not the printed label -- see `rawValue` above.
+					$field_value = $submission['rawValue'] ?? '';
+					$icon_key    = self::get_field_type_icon_key( $field_type, $field_value );
+					$html       .= '<div class="field-type-icon" data-wp-watch="callbacks.watchFieldTypeIcon" data-rendered-type="' . esc_attr( $icon_key ) . '">' . self::get_field_type_icon( $field_type, $field_value ) . '</div>';
 					// field-name: always present.
 					$html .= '<div class="field-name" data-wp-text="context.submission.label" data-wp-bind--hidden="!context.submission.label">' . esc_html( $submission['label'] ) . '</div>';
 					$html .= '</div>'; // Close field-name-wrapper.
@@ -1985,8 +2443,8 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 							$html .= '<div data-wp-each-child class="field-image-option ' . ( empty( $image_src ) ? 'is-empty' : '' ) . '" data-wp-class--is-empty="!context.image.src">';
 							$html .= '<figure class="field-image-option__image ' . ( empty( $image_src ) ? 'is-empty' : '' ) . '" data-wp-class--is-empty="!context.image.src">';
-							$html .= '<img data-wp-bind--src="context.image.src" src="' . esc_attr( $image_src ) . '" data-wp-bind--hidden="!context.image.src"' . ( empty( $image_src ) ? ' hidden' : '' ) . '/>';
-							$html .= '<img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" data-wp-bind--hidden="context.image.src"' . ( empty( $image_src ) ? '' : ' hidden' ) . '/>';
+							$html .= '<img alt="" data-wp-bind--src="context.image.src" src="' . esc_attr( $image_src ) . '" data-wp-bind--hidden="!context.image.src"' . ( empty( $image_src ) ? ' hidden' : '' ) . '/>';
+							$html .= '<img alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" data-wp-bind--hidden="context.image.src"' . ( empty( $image_src ) ? '' : ' hidden' ) . '/>';
 							$html .= '</figure>';
 							$html .= '<div class="field-image-option__label-wrapper">';
 							$html .= '<span class="field-image-option__label-code" data-wp-text="context.image.letterCode">' . esc_html( $image_letter_code ) . '</span>';
@@ -2033,6 +2491,8 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 					$html .= '</div></div>'; // Close field-files and summary.
 				}
+
+				$html = substr( $html, 0, $summary_start ) . Util::escape_shortcode_brackets( substr( $html, $summary_start ) );
 			}
 		}
 
@@ -2079,7 +2539,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 			if ( ! $disable_summary ) {
 				$compiled_form = self::get_compiled_form( $feedback_id );
 
-				$message .= '<div class="jetpack_forms_contact-form-success-summary"><p>' . implode( '</p><p>', $compiled_form ) . '</p></div>';
+				$message .= '<div class="jetpack_forms_contact-form-success-summary"><p>' . Util::escape_shortcode_brackets( implode( '</p><p>', $compiled_form ) ) . '</p></div>';
 			}
 		}
 
@@ -2212,7 +2672,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 			$file_links = array();
 			foreach ( $files as $file ) {
 				if ( ! empty( $file['file_id'] ) ) {
-					$file_name = isset( $file['name'] ) ? $file['name'] : __( 'Attached file', 'jetpack-forms' );
+					$file_name = $file['name'] ?? __( 'Attached file', 'jetpack-forms' );
 					$file_size = isset( $file['size'] ) ? size_format( $file['size'] ) : '';
 
 					$html = esc_html( $file_name );
@@ -2241,8 +2701,8 @@ class Contact_Form extends Contact_Form_Shortcode {
 			return implode( ', ', array_map( array( __CLASS__, 'escape_and_sanitize_field_value' ), $value ) );
 		}
 
-		$value = str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $value );
-		return nl2br( wp_kses( $value, array() ) );
+		$value = wp_kses( $value, array() );
+		return nl2br( Util::escape_shortcode_brackets( $value ) );
 	}
 
 	/**
@@ -2346,7 +2806,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 		// Don't try to parse contact form fields if not inside a contact form (????)
 		if ( ! Contact_Form_Plugin::$using_contact_form_field ) {
-			$type = isset( $attributes['type'] ) ? $attributes['type'] : null;
+			$type = $attributes['type'] ?? null;
 
 			if ( $type === 'checkbox-multiple' || $type === 'radio' ) {
 				preg_match_all( '/' . get_shortcode_regex() . '/s', $content, $matches );
@@ -2425,15 +2885,26 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 		if ( // phpcs:disable WordPress.Security.NonceVerification.Missing
 			! isset( $_POST['jetpack_contact_form_jwt'] )
-			&&
-			isset( $_POST['action'] ) && 'grunion-contact-form' === $_POST['action']
-			&&
-			isset( $_POST['contact-form-id'] ) && (string) $form->get_attribute( 'id' ) === $_POST['contact-form-id']
-			&&
-			isset( $_POST['contact-form-hash'] ) && is_string( $_POST['contact-form-hash'] ) && hash_equals( $form->hash, wp_unslash( $_POST['contact-form-hash'] ) )
+			&& $form->is_current_submission()
 		) { // phpcs:enable
 			// If we're processing a POST submission for this contact form, validate the field value so we can show errors as necessary.
-			$field->validate();
+			//
+			// A field carrying conditional logic is skipped here. Whether it is visible depends
+			// on the answers to other fields, and fields are appended to $form->fields as they
+			// parse — at this point the form is still incomplete, so the question cannot be
+			// answered correctly. Validating anyway records an error against a field the visitor
+			// may never see, which leaves the form permanently unsubmittable: the error is real
+			// to has_errors(), but invisible on screen and impossible to clear.
+			//
+			// Contact_Form::validate() re-validates every field once the form is fully parsed,
+			// and skips the ones conditional logic resolves as hidden, so nothing is lost by
+			// deferring: a visible field still gets its error, just a moment later.
+			$defer_to_full_form_validation = $field->has_conditional_logic()
+				&& Jetpack_Forms::is_conditional_logic_enabled();
+
+			if ( ! $defer_to_full_form_validation ) {
+				$field->validate();
+			}
 		}
 
 		// Output HTML
@@ -2731,6 +3202,12 @@ class Contact_Form extends Contact_Form_Shortcode {
 		$spam           = '';
 		$akismet_values = $plugin->prepare_for_akismet( $akismet_vars );
 
+		/*
+		 * The disallowed-list filter below runs even for a test submission, so clear the
+		 * previous submission's verdict whether or not the spam filters run.
+		 */
+		$plugin->reset_spam_verdict_source();
+
 		// Is it spam? Test submissions (from form preview) skip Akismet entirely —
 		// the form owner is explicitly running a test and we don't want Akismet
 		// to learn from synthetic data or bounce the submission.
@@ -2880,6 +3357,23 @@ class Contact_Form extends Contact_Form_Shortcode {
 		}
 		$response->set_status( $feedback_status );
 
+		/*
+		 * Which check rejected the submission. Both checks feed one boolean, and a
+		 * disallowed-list hit is stored as trash while an Akismet hit is stored as spam,
+		 * so neither the boolean nor the status can answer "why" on its own.
+		 */
+		$spam_verdict = '';
+		if ( $in_comment_disallowed_list || $is_spam ) {
+			$spam_verdict = $plugin->get_spam_verdict_source();
+			if ( '' === $spam_verdict ) {
+				$spam_verdict = 'filter';
+			}
+		}
+
+		if ( '' !== $spam_verdict ) {
+			do_action( 'jetpack_forms_log', 'submission_rejected_as_spam', $spam_verdict );
+		}
+
 		foreach ( (array) $akismet_values as $av_key => $av_value ) {
 			$akismet_values[ $av_key ] = Contact_Form_Plugin::strip_tags( $av_value );
 		}
@@ -2932,12 +3426,27 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 		update_post_meta( $post_id, '_feedback_extra_fields', $this->addslashes_deep( $extra_values ) );
 
+		if ( '' !== $spam_verdict ) {
+			update_post_meta( $post_id, '_feedback_spam_verdict', $spam_verdict );
+		}
+
 		if ( 'publish' === $feedback_status ) {
 			Contact_Form_Plugin::recalculate_unread_count();
 		}
 
 		if ( defined( 'AKISMET_VERSION' ) ) {
 			update_post_meta( $post_id, '_feedback_akismet_values', $this->addslashes_deep( $akismet_values ) );
+		}
+
+		// Integrations must not see a field the visitor was never shown. MailPoet in
+		// particular reads this payload directly for explicit consent and the subscriber's
+		// email, so a forged POST naming a hidden consent field could otherwise subscribe
+		// someone off a question that was never on screen.
+		$visible_fields = $this->fields;
+		foreach ( $this->get_resolved_field_visibility() as $field_id => $is_visible ) {
+			if ( false === $is_visible ) {
+				unset( $visible_fields[ $field_id ] );
+			}
 		}
 
 		/**
@@ -2948,11 +3457,12 @@ class Contact_Form extends Contact_Form_Shortcode {
 		 * @since 8.6.0
 		 *
 		 * @param integer $post_id The post id that contains the contact form data.
-		 * @param array   $this->fields An array containg the form's Contact_Form_Field objects.
+		 * @param array   $visible_fields The form's Contact_Form_Field objects, less any that
+		 *                                conditional logic hid from the visitor.
 		 * @param boolean $is_spam Whether the form submission has been identified as spam.
 		 * @param array   $entry_values The feedback entry values.
 		 */
-		do_action( 'grunion_after_feedback_post_inserted', $post_id, $this->fields, $is_spam, $entry_values );
+		do_action( 'grunion_after_feedback_post_inserted', $post_id, $visible_fields, $is_spam, $entry_values );
 
 		// Build the complete email content via the renderer.
 		$context_data = array(
@@ -3043,7 +3553,8 @@ class Contact_Form extends Contact_Form_Shortcode {
 			 */
 			do_action( 'grunion_pre_message_sent', $post_id, $all_values, $extra_values );
 
-			self::wp_mail( $to, "{$spam}{$subject}", $message, $headers );
+			// A mail header is plain text, so the subject can read as typed.
+			self::wp_mail( $to, Feedback::decode_special_chars( "{$spam}{$subject}" ), $message, $headers );
 		}
 
 		// Schedule deletes of old spam feedbacks.
@@ -3423,12 +3934,12 @@ class Contact_Form extends Contact_Form_Shortcode {
 		// For URL fields, extract the display text value (original user input without auto-added protocol).
 		if ( is_array( $value ) && isset( $value['type'] ) && $value['type'] === 'url' ) {
 			// Prefer displayValue (raw input) over url (which may have https:// prepended).
-			return isset( $value['displayValue'] ) ? $value['displayValue'] : ( isset( $value['url'] ) ? $value['url'] : '' );
+			return $value['displayValue'] ?? ( $value['url'] ?? '' );
 		}
 
 		// For rating fields, return the displayValue (e.g., "3/5") for text fallback.
 		if ( is_array( $value ) && isset( $value['type'] ) && $value['type'] === 'rating' ) {
-			return isset( $value['displayValue'] ) ? $value['displayValue'] : '';
+			return $value['displayValue'] ?? '';
 		}
 
 		// For file upload fields, we want to show the file name and size
@@ -3609,8 +4120,17 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 */
 	public function validate() {
 		$has_value = false;
+		// A field hidden by conditional logic was never shown to the visitor, so validating it
+		// would block submission on an error they cannot see or clear — most visibly when the
+		// hidden field is also required.
+		$visibility = $this->get_resolved_field_visibility();
+
 		// Validate the form fields before processing the form.
-		foreach ( $this->fields as $field ) {
+		foreach ( $this->fields as $field_id => $field ) {
+			if ( isset( $visibility[ $field_id ] ) && false === $visibility[ $field_id ] ) {
+				continue;
+			}
+
 			$field->validate();
 			if ( ! $has_value && $field->has_value() ) {
 				$has_value = true;
@@ -3625,6 +4145,125 @@ class Contact_Form extends Contact_Form_Shortcode {
 		if ( ! empty( $ref_id ) ) {
 			$this->validate_ref( $ref_id );
 		}
+	}
+
+	/**
+	 * Build the form-level conditional-logic context handed to the front end.
+	 *
+	 * Two maps rather than one: `types` covers every field, because any of them may be the
+	 * subject of a rule, while `logic` covers only the few that carry conditions. Emitting
+	 * types solely for fields that have logic would leave the evaluator unable to resolve the
+	 * subject of most rules, and it ignores rules whose subject it cannot type.
+	 *
+	 * Returns an empty array when no field uses conditional logic, so the common case adds
+	 * nothing to the page.
+	 *
+	 * @return array Either an empty array or `array( 'types' => ..., 'logic' => ... )`.
+	 */
+	public function get_conditional_logic_context() {
+		$types   = array();
+		$logic   = array();
+		$formats = array();
+
+		foreach ( $this->fields as $field_id => $field ) {
+			$types[ $field_id ] = $field->get_attribute( 'type' );
+
+			$date_format = $field->get_attribute( 'dateformat' );
+			if ( ! empty( $date_format ) ) {
+				$formats[ $field_id ] = $date_format;
+			}
+
+			if ( $field->has_conditional_logic() ) {
+				$logic[ $field_id ] = $field->get_attribute( 'conditionallogic' );
+			}
+		}
+
+		if ( empty( $logic ) || ! Jetpack_Forms::is_conditional_logic_enabled() ) {
+			return array();
+		}
+
+		return array(
+			'types'   => $types,
+			'logic'   => $logic,
+			// Only date fields appear here; everything else compares without a format.
+			'formats' => $formats,
+		);
+	}
+
+	/**
+	 * Resolve which fields are visible for the current submission.
+	 *
+	 * Computed once and cached: validation and storage both consult it, and letting them
+	 * resolve separately would risk them disagreeing about whether a field was shown.
+	 *
+	 * @return array Map of field id to bool visibility.
+	 */
+	public function get_resolved_field_visibility() {
+		if ( null !== $this->resolved_field_visibility ) {
+			return $this->resolved_field_visibility;
+		}
+
+		// Without applicable conditions every field is visible, so validation and storage behave
+		// exactly as they did before conditional logic existed; callers need no checks of their own.
+		if ( ! $this->conditional_logic_applies() ) {
+			$this->resolved_field_visibility = array();
+
+			return $this->resolved_field_visibility;
+		}
+
+		$this->resolved_field_visibility = $this->compute_field_visibility();
+
+		return $this->resolved_field_visibility;
+	}
+
+	/**
+	 * Whether any field carries conditions and the site's plan includes the feature.
+	 *
+	 * The field scan runs first because it is cheaper than the plan check.
+	 *
+	 * @return bool
+	 */
+	private function conditional_logic_applies() {
+		foreach ( (array) $this->fields as $field ) {
+			if ( $field->has_conditional_logic() ) {
+				return Jetpack_Forms::is_conditional_logic_enabled();
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Resolve which fields are visible, without caching.
+	 *
+	 * @return array Map of field id to bool visibility.
+	 */
+	private function compute_field_visibility() {
+		if ( ! is_array( $this->fields ) || empty( $this->fields ) ) {
+			return array();
+		}
+
+		$descriptors = array();
+		$values      = array();
+
+		foreach ( $this->fields as $field_id => $field ) {
+			$descriptors[ $field_id ] = array(
+				'logic'  => $field->get_attribute( 'conditionallogic' ),
+				'type'   => $field->get_attribute( 'type' ),
+				// A date field's value is written in its own format, and the comparison has
+				// to read it the same way the datepicker wrote it.
+				'format' => $field->get_attribute( 'dateformat' ),
+			);
+
+			// Resolve the value exactly as the field itself does when rendering: submitted
+			// value first, then a `?field_id=value` query parameter, then the configured
+			// default, then the logged-in user's details. Reading $_POST alone would make a
+			// prefilled form resolve against an empty one, so a field the visitor can already
+			// see satisfying a condition would render hidden and then flash into view.
+			$values[ $field_id ] = $field->get_conditional_logic_value();
+		}
+
+		return Conditional_Logic::resolve_visibility( $descriptors, $values );
 	}
 
 	/**
@@ -3713,6 +4352,47 @@ class Contact_Form extends Contact_Form_Shortcode {
 		}
 
 		return $this->get_attribute( 'confirmationType' );
+	}
+
+	/**
+	 * The fields a form with no fields of its own shows, the same as the original Grunion v1 form.
+	 *
+	 * @since 8.6.0
+	 *
+	 * @param bool $show_subject Whether to include a Subject field.
+	 * @return array[] Each field's `type`, `label` and `required`.
+	 */
+	public static function get_default_fields( $show_subject = false ) {
+		$fields = array(
+			array(
+				'type'     => 'name',
+				'label'    => __( 'Name', 'jetpack-forms' ),
+				'required' => true,
+			),
+			array(
+				'type'     => 'email',
+				'label'    => __( 'Email', 'jetpack-forms' ),
+				'required' => true,
+			),
+			array(
+				'type'     => 'url',
+				'label'    => __( 'Website', 'jetpack-forms' ),
+				'required' => false,
+			),
+		);
+		if ( $show_subject ) {
+			$fields[] = array(
+				'type'     => 'subject',
+				'label'    => __( 'Subject', 'jetpack-forms' ),
+				'required' => false,
+			);
+		}
+		$fields[] = array(
+			'type'     => 'textarea',
+			'label'    => __( 'Message', 'jetpack-forms' ),
+			'required' => false,
+		);
+		return $fields;
 	}
 
 	/**

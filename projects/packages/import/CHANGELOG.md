@@ -5,13 +5,49 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.4] - 2026-12-17
+### Security
+- Require the edit_css capability to import custom CSS.
+- Skip protected meta keys and filter meta values for users without the unfiltered_html capability.
+
+## [0.10.3] - 2026-12-07
+### Changed
+- Internal updates.
+
+## [0.10.2] - 2026-11-16
+### Changed
+- Internal updates.
+
+## [0.10.1] - 2026-10-26
+### Changed
+- Internal updates.
+
+## [0.10.0] - 2026-09-01
+### Security
+- Harden post meta handling so imported values are only restored as plain data. [#51830]
+
+### Removed
+- Minimum supported PHP version is now 7.4. [#51515]
+
+## [0.9.19] - 2026-06-08
+### Changed
+- Internal updates.
+
+## [0.9.18] - 2026-06-01
+### Changed
+- Internal updates.
+
+## [0.9.17] - 2026-05-19
+### Changed
+- Internal updates.
+
 ## [0.9.16] - 2026-05-04
 ### Changed
 - Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency. [#48225]
 
 ## [0.9.15] - 2026-02-23
 ### Changed
-- Update dependencies. [#39303]
+- Update dependencies.
 
 ## [0.9.14] - 2026-02-02
 ### Changed
@@ -83,7 +119,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.9] - 2024-09-23
 ### Changed
-- Update dependencies. [#39303]
+- Update dependencies.
 
 ## [0.8.8] - 2024-09-09
 ### Changed
@@ -190,6 +226,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Fixed various imported resources hierarchies [#29012]
 
+[0.10.4]: https://github.com/Automattic/jetpack-import/compare/v0.10.3...v0.10.4
+[0.10.3]: https://github.com/Automattic/jetpack-import/compare/v0.10.2...v0.10.3
+[0.10.2]: https://github.com/Automattic/jetpack-import/compare/v0.10.1...v0.10.2
+[0.10.1]: https://github.com/Automattic/jetpack-import/compare/v0.10.0...v0.10.1
+[0.10.0]: https://github.com/Automattic/jetpack-import/compare/v0.9.19...v0.10.0
+[0.9.19]: https://github.com/Automattic/jetpack-import/compare/v0.9.18...v0.9.19
+[0.9.18]: https://github.com/Automattic/jetpack-import/compare/v0.9.17...v0.9.18
+[0.9.17]: https://github.com/Automattic/jetpack-import/compare/v0.9.16...v0.9.17
 [0.9.16]: https://github.com/Automattic/jetpack-import/compare/v0.9.15...v0.9.16
 [0.9.15]: https://github.com/Automattic/jetpack-import/compare/v0.9.14...v0.9.15
 [0.9.14]: https://github.com/Automattic/jetpack-import/compare/v0.9.13...v0.9.14

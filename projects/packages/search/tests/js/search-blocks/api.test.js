@@ -1,18 +1,23 @@
 import {
 	SEARCH_FIELDS,
 	WC_RATING_RANGES,
+	aggregationKeyFor,
 	buildAggregations,
 	buildFilterClause,
 	buildSearchUrl,
+	buildStaticFilterClauses,
 	buildStaticPostTypeClauses,
 	formatDateBucketLabel,
+	resolveCustomResults,
 	resolveFilterFields,
 } from '../../../src/search-blocks/store/api';
 
 describe( 'SEARCH_FIELDS', () => {
-	it( 'does not request author fields for result cards', () => {
-		expect( SEARCH_FIELDS ).not.toContain( 'author.name' );
-		expect( SEARCH_FIELDS ).not.toContain( 'author' );
+	it( 'requests the bare `author` field for the expanded result card', () => {
+		// The expanded results-list layout renders the post author in the meta
+		// row. Without `author` in the requested fields list, the v1.3 API
+		// would omit it entirely (default response is just date / post_id).
+		expect( SEARCH_FIELDS ).toContain( 'author' );
 	} );
 
 	it( 'requests WooCommerce price and rating fields for the product layout', () => {
@@ -96,6 +101,27 @@ describe( 'buildSearchUrl', () => {
 		} );
 		expect( url ).toContain( 'sort=date_asc' );
 	} );
+
+	it.each( [ 'rating_desc', 'price_asc', 'price_desc' ] )(
+		'passes the product-format sort key %s through to the API verbatim (RSM-1082)',
+		key => {
+			// Mirrors instant-search/lib/api.js → mapSortToApiValue: the v1.3
+			// API accepts these three keys unchanged. Without the pass-through
+			// they'd hit the SORT_QUERY_MAP fallback and silently sort by
+			// relevance, leaving deep links broken on WC sites.
+			const url = buildSearchUrl( {
+				siteId: 12345,
+				searchQuery: 'shirt',
+				sortOrder: key,
+				pageHandle: null,
+				isPrivateSite: false,
+				isWpcom: false,
+				apiRoot: 'https://example.com/wp-json/',
+			} );
+			expect( url ).toContain( 'sort=' + key );
+			expect( url ).not.toContain( 'sort=score_default' );
+		}
+	);
 
 	it( 'single-encodes special characters in the search query', () => {
 		// `qss.encode` already runs encodeURIComponent, so the string we pass
@@ -181,6 +207,49 @@ describe( 'buildSearchUrl', () => {
 		expect( url ).toContain( 'aggregations%5Bauthors%5D%5Bterms%5D%5Border%5D%5B_key%5D=asc' );
 	} );
 
+	it( 'rewrites a mapped custom taxonomy onto the slot in both aggregations and the filter clause', () => {
+		// End-to-end pin: a filter-checkbox block authored against `genre`
+		// with a slot mapping must aggregate against the slot field AND
+		// send the aggregation under the slot key — the WPCOM search proxy
+		// validates the agg name against indexable taxonomies, so
+		// `aggregations[genre]` against a non-indexed slug silently returns
+		// nothing. Filter clauses also target the slot field. The response
+		// is remapped back to `genre` (the filterKey) in `store/index.js`
+		// before downstream consumers see it, so URL params, the in-store
+		// `activeFilters` shape, and the active-filters pill list all stay
+		// user-facing.
+		const url = buildSearchUrl( {
+			siteId: 12345,
+			searchQuery: 'paperback',
+			sortOrder: 'relevance',
+			pageHandle: null,
+			isPrivateSite: false,
+			isWpcom: false,
+			apiRoot: 'https://example.com/wp-json/',
+			filterConfigs: {
+				genre: {
+					filterType: 'taxonomy',
+					taxonomy: 'genre',
+					effectiveSlug: 'jetpack-search-tag1',
+					maxItems: 10,
+				},
+			},
+			activeFilters: { genre: [ 'fiction' ] },
+		} );
+		const decoded = decodeURIComponent( url );
+		// Aggregation key and field path both swap to the slot.
+		expect( decoded ).toContain(
+			'aggregations[jetpack-search-tag1][terms][field]=taxonomy.jetpack-search-tag1.slug_slash_name'
+		);
+		// Filter clause similarly targets the slot field rather than `taxonomy.genre.*`.
+		expect( decoded ).toContain(
+			'filter[bool][must][0][term][taxonomy.jetpack-search-tag1.slug]=fiction'
+		);
+		// And we never leak the user-facing slug into the API surface.
+		expect( decoded ).not.toContain( 'aggregations[genre]' );
+		expect( decoded ).not.toContain( 'taxonomy.genre.slug_slash_name' );
+	} );
+
 	it( 'omits aggregations and filter when no configs or selections are supplied', () => {
 		const url = buildSearchUrl( {
 			siteId: 12345,
@@ -217,6 +286,67 @@ describe( 'resolveFilterFields', () => {
 		expect( resolveFilterFields( { filterType: 'taxonomy', taxonomy: 'genre' } ) ).toEqual( {
 			aggField: 'taxonomy.genre.slug_slash_name',
 			filterField: 'taxonomy.genre.slug',
+			bucketFormat: 'slash',
+		} );
+	} );
+
+	it( 'rewrites a mapped custom taxonomy onto the reserved jetpack-search-tagN slot via effectiveSlug', () => {
+		// `jetpack_search_custom_taxonomy_map` is the supported escape
+		// hatch for taxonomies that aren't natively indexed by Jetpack
+		// Search. PHP `Filter_Checkbox::build_config()` pre-resolves the
+		// slot into the filterConfig's `effectiveSlug` field at config-
+		// build time, so this function stays a pure transform — no global
+		// map argument and no need for response-side normalization.
+		expect(
+			resolveFilterFields( {
+				filterType: 'taxonomy',
+				taxonomy: 'genre',
+				effectiveSlug: 'jetpack-search-tag1',
+			} )
+		).toEqual( {
+			aggField: 'taxonomy.jetpack-search-tag1.slug_slash_name',
+			filterField: 'taxonomy.jetpack-search-tag1.slug',
+			bucketFormat: 'slash',
+		} );
+	} );
+
+	it( 'falls back to the raw taxonomy slug when effectiveSlug is absent', () => {
+		// Older saved filterConfigs may predate the `effectiveSlug` field;
+		// new configs always set it (equal to `taxonomy` for unmapped
+		// slugs). Pin the defensive fallback so the front-end still
+		// renders a working request shape.
+		expect( resolveFilterFields( { filterType: 'taxonomy', taxonomy: 'genre' } ) ).toEqual( {
+			aggField: 'taxonomy.genre.slug_slash_name',
+			filterField: 'taxonomy.genre.slug',
+			bucketFormat: 'slash',
+		} );
+	} );
+
+	it( 'pins built-in taxonomies on their canonical fields regardless of effectiveSlug', () => {
+		// Server-side `Search_Blocks::resolve_taxonomy_slot()` never
+		// returns a slot for a built-in slug. Pin the JS-side defense
+		// anyway so a hand-rolled filterConfig (or a future server-side
+		// bug) can't silently redirect a built-in filter onto a slot.
+		expect(
+			resolveFilterFields( {
+				filterType: 'taxonomy',
+				taxonomy: 'category',
+				effectiveSlug: 'jetpack-search-tag1',
+			} )
+		).toEqual( {
+			aggField: 'category.slug_slash_name',
+			filterField: 'category.slug',
+			bucketFormat: 'slash',
+		} );
+		expect(
+			resolveFilterFields( {
+				filterType: 'taxonomy',
+				taxonomy: 'post_tag',
+				effectiveSlug: 'jetpack-search-tag2',
+			} )
+		).toEqual( {
+			aggField: 'tag.slug_slash_name',
+			filterField: 'tag.slug',
 			bucketFormat: 'slash',
 		} );
 	} );
@@ -261,6 +391,53 @@ describe( 'resolveFilterFields', () => {
 			filterField: 'date',
 			bucketFormat: 'date',
 		} );
+	} );
+} );
+
+describe( 'aggregationKeyFor', () => {
+	// Pure-function pin for the request-side agg key. Built-ins and
+	// unmapped customs key by `filterKey`; mapped customs key by the slot
+	// so the WPCOM search proxy's taxonomy-name validation accepts the
+	// aggregation.
+	it( 'returns the slot when effectiveSlug differs from taxonomy', () => {
+		expect(
+			aggregationKeyFor( 'genre', {
+				filterType: 'taxonomy',
+				taxonomy: 'genre',
+				effectiveSlug: 'jetpack-search-tag1',
+			} )
+		).toBe( 'jetpack-search-tag1' );
+	} );
+
+	it( 'returns the filterKey for unmapped custom taxonomies', () => {
+		expect(
+			aggregationKeyFor( 'mood', {
+				filterType: 'taxonomy',
+				taxonomy: 'mood',
+				effectiveSlug: 'mood',
+			} )
+		).toBe( 'mood' );
+	} );
+
+	it( 'returns the filterKey for built-in taxonomies', () => {
+		expect(
+			aggregationKeyFor( 'category', {
+				filterType: 'taxonomy',
+				taxonomy: 'category',
+				effectiveSlug: 'category',
+			} )
+		).toBe( 'category' );
+	} );
+
+	it( 'returns the filterKey for non-taxonomy filterTypes', () => {
+		// `effectiveSlug` is the empty string for non-taxonomy filterTypes
+		// (per `Filter_Checkbox::build_config()`), and a missing `taxonomy`
+		// must never produce a slot routing — only mapped *taxonomy*
+		// filters get rerouted.
+		expect(
+			aggregationKeyFor( 'post_types', { filterType: 'post_type', effectiveSlug: '' } )
+		).toBe( 'post_types' );
+		expect( aggregationKeyFor( 'authors', { filterType: 'author' } ) ).toBe( 'authors' );
 	} );
 } );
 
@@ -423,6 +600,46 @@ describe( 'buildFilterClause', () => {
 		expect( buildFilterClause( {}, {} ) ).toBeUndefined();
 	} );
 
+	it( 'wraps multi-value taxonomy selections in flat `must` clauses when queryType is `and`', () => {
+		const clause = buildFilterClause(
+			{ category: [ 'news', 'sports' ] },
+			{ category: { filterType: 'taxonomy', taxonomy: 'category', queryType: 'and' } }
+		);
+		expect( clause ).toEqual( {
+			bool: {
+				must: [ { term: { 'category.slug': 'news' } }, { term: { 'category.slug': 'sports' } } ],
+			},
+		} );
+	} );
+
+	it( 'keeps single-value taxonomy selections as a bare `term` clause even under queryType `and`', () => {
+		const clause = buildFilterClause(
+			{ category: [ 'news' ] },
+			{ category: { filterType: 'taxonomy', taxonomy: 'category', queryType: 'and' } }
+		);
+		expect( clause ).toEqual( {
+			bool: { must: [ { term: { 'category.slug': 'news' } } ] },
+		} );
+	} );
+
+	it( 'ignores queryType `and` for non-taxonomy filters (defensive — post_type is single-valued per doc)', () => {
+		const clause = buildFilterClause(
+			{ post_types: [ 'post', 'page' ] },
+			{ post_types: { filterType: 'post_type', queryType: 'and' } }
+		);
+		expect( clause ).toEqual( {
+			bool: {
+				must: [
+					{
+						bool: {
+							should: [ { term: { post_type: 'post' } }, { term: { post_type: 'page' } } ],
+						},
+					},
+				],
+			},
+		} );
+	} );
+
 	it( 'emits a half-open `range` clause for a single year selection', () => {
 		const clause = buildFilterClause(
 			{ post_date: [ '2024' ] },
@@ -526,10 +743,14 @@ describe( 'formatDateBucketLabel', () => {
 
 describe( 'product-shaped filter helpers', () => {
 	describe( 'resolveFilterFields', () => {
-		it( 'maps wc_stock_status to the indexed meta keyword field', () => {
+		it( 'maps wc_stock_status to the product_visibility taxonomy slug', () => {
+			// `_stock_status` postmeta isn't carried by the WPCOM-side ES
+			// indexer (sync sends it, the indexer drops it). The
+			// `outofstock` term on `product_visibility` IS carried, so
+			// stock-status filters route through that taxonomy instead.
 			expect( resolveFilterFields( { filterType: 'wc_stock_status' } ) ).toEqual( {
-				aggField: 'meta._stock_status.value.raw',
-				filterField: 'meta._stock_status.value.raw',
+				aggField: 'taxonomy.product_visibility.slug',
+				filterField: 'taxonomy.product_visibility.slug',
 				bucketFormat: 'plain',
 			} );
 		} );
@@ -544,15 +765,19 @@ describe( 'product-shaped filter helpers', () => {
 	} );
 
 	describe( 'buildAggregations', () => {
-		it( 'emits a terms agg for wc_stock_status', () => {
+		it( 'probes only the outofstock bucket on product_visibility for wc_stock_status', () => {
+			// The taxonomy carries other unrelated terms (`featured`,
+			// `rated-N`, `exclude-from-catalog`); `include` keeps them out
+			// of the response so the read side only has to look at one
+			// bucket. `size: 1` matches the include cardinality.
 			const aggs = buildAggregations( {
 				filter_stock_status: { filterType: 'wc_stock_status', maxItems: 10 },
 			} );
 			expect( aggs.filter_stock_status ).toEqual( {
 				terms: {
-					field: 'meta._stock_status.value.raw',
-					size: 10,
-					order: { _count: 'desc' },
+					field: 'taxonomy.product_visibility.slug',
+					include: [ 'outofstock' ],
+					size: 1,
 				},
 			} );
 		} );
@@ -570,22 +795,33 @@ describe( 'product-shaped filter helpers', () => {
 		} );
 	} );
 
-	describe( 'buildFilterClause: wc_rating range branch', () => {
-		it( 'emits a single range clause for one star selection', () => {
+	describe( 'buildFilterClause: wc_rating threshold branch', () => {
+		it( 'emits a single `gte` range clause for the picked star (no upper bound)', () => {
 			const clause = buildFilterClause(
-				{ rating_filter: [ '5' ] },
+				{ rating_filter: [ '4' ] },
 				{ rating_filter: { filterType: 'wc_rating' } }
 			);
 			expect( clause ).toEqual( {
 				bool: {
-					must: [ { range: { 'meta._wc_average_rating.double': { gte: 4.5 } } } ],
+					must: [ { range: { 'meta._wc_average_rating.double': { gte: 3.5 } } } ],
 				},
 			} );
 		} );
 
-		it( 'wraps multi-star selections in bool.should (OR within rating filter)', () => {
+		it( 'all star thresholds are single-bound (gte only) — no `lt` cap', () => {
+			for ( const r of WC_RATING_RANGES ) {
+				expect( r.to ).toBeUndefined();
+				expect( typeof r.from ).toBe( 'number' );
+			}
+		} );
+
+		it( 'tolerates a stale multi-value URL by OR-ing the thresholds', () => {
+			// Block UI is single-select, but a deep link from the prior
+			// exact-bucket era could still carry two values. OR-ing them
+			// collapses to the lowest threshold under "& up" semantics —
+			// harmless and avoids breaking old bookmarks.
 			const clause = buildFilterClause(
-				{ rating_filter: [ '4', '5' ] },
+				{ rating_filter: [ '3', '5' ] },
 				{ rating_filter: { filterType: 'wc_rating' } }
 			);
 			expect( clause ).toEqual( {
@@ -594,7 +830,7 @@ describe( 'product-shaped filter helpers', () => {
 						{
 							bool: {
 								should: [
-									{ range: { 'meta._wc_average_rating.double': { gte: 3.5, lt: 4.5 } } },
+									{ range: { 'meta._wc_average_rating.double': { gte: 2.5 } } },
 									{ range: { 'meta._wc_average_rating.double': { gte: 4.5 } } },
 								],
 							},
@@ -602,12 +838,6 @@ describe( 'product-shaped filter helpers', () => {
 					],
 				},
 			} );
-		} );
-
-		it( 'gives star=5 an open upper bound (no `lt`) so 5.0 ratings count', () => {
-			const five = WC_RATING_RANGES.find( r => r.key === '5' );
-			expect( five.to ).toBeUndefined();
-			expect( five.from ).toBe( 4.5 );
 		} );
 
 		it( 'drops unknown star values', () => {
@@ -619,26 +849,30 @@ describe( 'product-shaped filter helpers', () => {
 		} );
 	} );
 
-	describe( 'buildFilterClause: wc_stock_status uses the standard term branch', () => {
-		it( 'OR-joins multiple stock-status selections within the filter', () => {
-			const clause = buildFilterClause(
-				{ filter_stock_status: [ 'instock', 'outofstock' ] },
-				{ filter_stock_status: { filterType: 'wc_stock_status', urlFormat: 'scalar' } }
-			);
-			expect( clause ).toEqual( {
-				bool: {
-					must: [
-						{
-							bool: {
-								should: [
-									{ term: { 'meta._stock_status.value.raw': 'instock' } },
-									{ term: { 'meta._stock_status.value.raw': 'outofstock' } },
-								],
-							},
-						},
-					],
-				},
+	describe( 'buildFilterClause: wc_stock_status routes through product_visibility', () => {
+		const config = { filter_stock_status: { filterType: 'wc_stock_status' } };
+		const term = { term: { 'taxonomy.product_visibility.slug': 'outofstock' } };
+
+		it( 'emits a positive term clause when only outofstock is selected', () => {
+			expect( buildFilterClause( { filter_stock_status: [ 'outofstock' ] }, config ) ).toEqual( {
+				bool: { must: [ term ] },
 			} );
+		} );
+
+		it( 'emits a must_not clause when only instock is selected (taxonomy has no positive in-stock term)', () => {
+			expect( buildFilterClause( { filter_stock_status: [ 'instock' ] }, config ) ).toEqual( {
+				bool: { must: [ { bool: { must_not: [ term ] } } ] },
+			} );
+		} );
+
+		it( 'drops the clause when both options are selected — they would otherwise contradict and zero the result set', () => {
+			expect(
+				buildFilterClause( { filter_stock_status: [ 'instock', 'outofstock' ] }, config )
+			).toBeUndefined();
+		} );
+
+		it( 'ignores unknown stock-status slugs', () => {
+			expect( buildFilterClause( { filter_stock_status: [ 'mystery' ] }, config ) ).toBeUndefined();
 		} );
 	} );
 
@@ -682,6 +916,28 @@ describe( 'product-shaped filter helpers', () => {
 			const decoded = decodeURIComponent( url );
 			expect( decoded ).toContain( 'filter[bool][must][0][term][category.slug]=news' );
 			expect( decoded ).toContain( 'filter[bool][must][1][range][wc.price][gte]=10' );
+		} );
+	} );
+
+	describe( 'buildSearchUrl: size', () => {
+		const baseOpts = {
+			siteId: 1,
+			searchQuery: '',
+			sortOrder: 'relevance',
+			pageHandle: null,
+			isPrivateSite: false,
+			isWpcom: false,
+			apiRoot: '',
+		};
+
+		it( 'defaults to 10 when omitted', () => {
+			const url = buildSearchUrl( baseOpts );
+			expect( decodeURIComponent( url ) ).toContain( 'size=10' );
+		} );
+
+		it( 'uses the resolved per-page value from search-results when provided', () => {
+			const url = buildSearchUrl( { ...baseOpts, size: 30 } );
+			expect( decodeURIComponent( url ) ).toContain( 'size=30' );
 		} );
 	} );
 
@@ -800,5 +1056,307 @@ describe( 'product-shaped filter helpers', () => {
 				'filter[bool][must][2][bool][must_not][0][term][post_type]=product'
 			);
 		} );
+	} );
+
+	describe( 'buildSearchUrl: queryType `and`', () => {
+		const baseOpts = {
+			siteId: 1,
+			searchQuery: '',
+			sortOrder: 'relevance',
+			pageHandle: null,
+			isPrivateSite: false,
+			isWpcom: false,
+			apiRoot: '',
+		};
+
+		it( 'encodes flat `must` clauses for an AND-mode taxonomy filter', () => {
+			const url = buildSearchUrl( {
+				...baseOpts,
+				activeFilters: { category: [ 'news', 'sports' ] },
+				filterConfigs: {
+					category: { filterType: 'taxonomy', taxonomy: 'category', queryType: 'and' },
+				},
+			} );
+			const decoded = decodeURIComponent( url );
+			expect( decoded ).toContain( 'filter[bool][must][0][term][category.slug]=news' );
+			expect( decoded ).toContain( 'filter[bool][must][1][term][category.slug]=sports' );
+			expect( decoded ).not.toContain( 'filter[bool][must][0][bool][should]' );
+		} );
+
+		it( 'keeps the legacy `bool.should` wrapper for the default OR mode', () => {
+			const url = buildSearchUrl( {
+				...baseOpts,
+				activeFilters: { category: [ 'news', 'sports' ] },
+				filterConfigs: { category: { filterType: 'taxonomy', taxonomy: 'category' } },
+			} );
+			const decoded = decodeURIComponent( url );
+			expect( decoded ).toContain(
+				'filter[bool][must][0][bool][should][0][term][category.slug]=news'
+			);
+			expect( decoded ).toContain(
+				'filter[bool][must][0][bool][should][1][term][category.slug]=sports'
+			);
+		} );
+	} );
+} );
+
+describe( 'buildStaticFilterClauses', () => {
+	it( 'emits one `term` clause per non-empty static-filter selection, keyed by the filter id', () => {
+		// Static filters target a flat ES field whose name equals the filter
+		// key — `?section=guides` ⇒ `{ term: { section: 'guides' } }`. Mirrors
+		// the legacy instant-search overlay's static-filter URL → ES mapping.
+		const clauses = buildStaticFilterClauses(
+			{ section: 'guides', audience: 'dev' },
+			{
+				section: { filterKey: 'section', kind: 'static' },
+				audience: { filterKey: 'audience', kind: 'static' },
+			}
+		);
+		expect( clauses ).toEqual( [ { term: { section: 'guides' } }, { term: { audience: 'dev' } } ] );
+	} );
+
+	it( 'gates on kind === "static" so a stray entry with a non-static config is dropped', () => {
+		// Belt-and-suspenders: even if a stale `staticFilterSelections` entry
+		// somehow names a dynamic filter, the gate prevents it from generating
+		// an ES clause that would target the wrong field.
+		const clauses = buildStaticFilterClauses(
+			{ category: 'news' },
+			{ category: { filterKey: 'category', filterType: 'taxonomy' } }
+		);
+		expect( clauses ).toEqual( [] );
+	} );
+
+	it( 'drops empty-value entries', () => {
+		// An empty string means "no selection" — equivalent to no entry.
+		// A `{ term: { section: '' } }` clause would match zero documents
+		// and silently zero the result set; drop it before the URL builder
+		// sees it.
+		const clauses = buildStaticFilterClauses(
+			{ section: '' },
+			{ section: { filterKey: 'section', kind: 'static' } }
+		);
+		expect( clauses ).toEqual( [] );
+	} );
+
+	it( 'returns an empty array when nothing is selected', () => {
+		expect( buildStaticFilterClauses( {}, {} ) ).toEqual( [] );
+		expect( buildStaticFilterClauses( undefined, {} ) ).toEqual( [] );
+	} );
+} );
+
+describe( 'buildSearchUrl: static filter selections', () => {
+	const baseOpts = {
+		siteId: 1,
+		searchQuery: '',
+		sortOrder: 'relevance',
+		pageHandle: null,
+		isPrivateSite: false,
+		isWpcom: false,
+		apiRoot: '',
+	};
+
+	it( 'folds static-filter term clauses into the existing bool.must pipeline', () => {
+		// A static filter alone should produce a single-clause bool.must.
+		const url = buildSearchUrl( {
+			...baseOpts,
+			staticFilterSelections: { section: 'guides' },
+			filterConfigs: { section: { filterKey: 'section', kind: 'static' } },
+		} );
+		const decoded = decodeURIComponent( url );
+		expect( decoded ).toContain( 'filter[bool][must][0][term][section]=guides' );
+	} );
+
+	it( 'combines static-filter clauses with active dynamic filters under one bool.must', () => {
+		// Dynamic + static together: bool.must accumulates both. The static
+		// clause appends after the dynamic clauses so the ES request keeps a
+		// flat must array rather than nested bool wrappers.
+		const url = buildSearchUrl( {
+			...baseOpts,
+			activeFilters: { category: [ 'news' ] },
+			staticFilterSelections: { section: 'guides' },
+			filterConfigs: {
+				category: { filterType: 'taxonomy', taxonomy: 'category' },
+				section: { filterKey: 'section', kind: 'static' },
+			},
+		} );
+		const decoded = decodeURIComponent( url );
+		expect( decoded ).toContain( 'filter[bool][must][0][term][category.slug]=news' );
+		expect( decoded ).toContain( 'filter[bool][must][1][term][section]=guides' );
+	} );
+} );
+
+describe( 'buildSearchUrl: Instant Search query options', () => {
+	const baseOpts = {
+		siteId: 1,
+		searchQuery: 'the search',
+		sortOrder: 'relevance',
+		pageHandle: null,
+		isPrivateSite: false,
+		isWpcom: false,
+		apiRoot: '',
+	};
+
+	it( 'includes highlight_phrase_only when highlightPhraseOnly is true', () => {
+		const url = buildSearchUrl( { ...baseOpts, highlightPhraseOnly: true } );
+		expect( url ).toContain( 'highlight_phrase_only=true' );
+	} );
+
+	it( 'omits highlight_phrase_only when highlightPhraseOnly is false', () => {
+		const url = buildSearchUrl( { ...baseOpts, highlightPhraseOnly: false } );
+		expect( url ).not.toContain( 'highlight_phrase_only' );
+	} );
+
+	it( 'includes highlight_filter_stopwords when set', () => {
+		const url = buildSearchUrl( {
+			...baseOpts,
+			highlightFilterStopwords: [ 'the', 'a' ],
+		} );
+		expect( decodeURIComponent( url ) ).toContain( 'highlight_filter_stopwords[0]=the' );
+		expect( decodeURIComponent( url ) ).toContain( 'highlight_filter_stopwords[1]=a' );
+	} );
+
+	it( 'omits highlight_filter_stopwords when empty', () => {
+		const url = buildSearchUrl( { ...baseOpts, highlightFilterStopwords: [] } );
+		expect( url ).not.toContain( 'highlight_filter_stopwords' );
+	} );
+
+	it( 'folds adminQueryFilter into bool.must', () => {
+		const url = buildSearchUrl( {
+			...baseOpts,
+			adminQueryFilter: { term: { post_type: 'post' } },
+		} );
+		expect( decodeURIComponent( url ) ).toContain( 'filter[bool][must][0][term][post_type]=post' );
+	} );
+
+	it( 'combines adminQueryFilter with active filters under one bool.must', () => {
+		const url = buildSearchUrl( {
+			...baseOpts,
+			activeFilters: { category: [ 'news' ] },
+			filterConfigs: { category: { filterType: 'taxonomy', taxonomy: 'category' } },
+			adminQueryFilter: { term: { post_type: 'post' } },
+		} );
+		const decoded = decodeURIComponent( url );
+		expect( decoded ).toContain( 'filter[bool][must][0][term][category.slug]=news' );
+		expect( decoded ).toContain( 'filter[bool][must][1][term][post_type]=post' );
+	} );
+
+	it( 'includes custom_results when query exactly matches a pattern', () => {
+		const url = buildSearchUrl( {
+			...baseOpts,
+			searchQuery: 'hello',
+			customResults: [ { pattern: 'hello', ids: [ 11, 22 ] } ],
+		} );
+		expect( decodeURIComponent( url ) ).toContain( 'custom_results[0]=11' );
+		expect( decodeURIComponent( url ) ).toContain( 'custom_results[1]=22' );
+	} );
+
+	it( 'includes custom_results when query matches a regex: pattern', () => {
+		const url = buildSearchUrl( {
+			...baseOpts,
+			searchQuery: 'hello world',
+			customResults: [ { pattern: 'regex:hello.*', ids: [ 99 ] } ],
+		} );
+		expect( decodeURIComponent( url ) ).toContain( 'custom_results[0]=99' );
+	} );
+
+	it( 'omits custom_results when no pattern matches', () => {
+		const url = buildSearchUrl( {
+			...baseOpts,
+			searchQuery: 'nope',
+			customResults: [ { pattern: 'hello', ids: [ 11 ] } ],
+		} );
+		expect( url ).not.toContain( 'custom_results' );
+	} );
+
+	it( 'uses highlightFields when set', () => {
+		const url = buildSearchUrl( {
+			...baseOpts,
+			highlightFields: [ 'title', 'comments' ],
+		} );
+		expect( decodeURIComponent( url ) ).toContain( 'highlight_fields[0]=title' );
+		expect( decodeURIComponent( url ) ).toContain( 'highlight_fields[1]=comments' );
+	} );
+
+	it( 'falls back to default highlight fields when highlightFields is null', () => {
+		const url = buildSearchUrl( { ...baseOpts, highlightFields: null } );
+		expect( decodeURIComponent( url ) ).toContain( 'highlight_fields[0]=title' );
+		expect( decodeURIComponent( url ) ).toContain( 'highlight_fields[1]=content' );
+	} );
+
+	it( 'falls back to default highlight fields when highlightFields is empty', () => {
+		const url = buildSearchUrl( { ...baseOpts, highlightFields: [] } );
+		expect( decodeURIComponent( url ) ).toContain( 'highlight_fields[0]=title' );
+		expect( decodeURIComponent( url ) ).toContain( 'highlight_fields[1]=content' );
+	} );
+
+	it( 'omits highlight_filter_stopwords when not an array', () => {
+		const url = buildSearchUrl( { ...baseOpts, highlightFilterStopwords: 'the' } );
+		expect( url ).not.toContain( 'highlight_filter_stopwords' );
+	} );
+
+	it( 'includes additional_blog_ids and multisite fields when additionalBlogIds is set', () => {
+		const url = buildSearchUrl( {
+			...baseOpts,
+			additionalBlogIds: [ 123, 456 ],
+		} );
+		const decoded = decodeURIComponent( url );
+		expect( decoded ).toContain( 'additional_blog_ids[0]=123' );
+		expect( decoded ).toContain( 'additional_blog_ids[1]=456' );
+		expect( decoded ).toContain( 'fields' );
+		expect( decoded ).toContain( 'blog_name' );
+		expect( decoded ).toContain( 'blog_id' );
+	} );
+
+	it( 'omits additional_blog_ids when not an array', () => {
+		const url = buildSearchUrl( { ...baseOpts, additionalBlogIds: 123 } );
+		expect( url ).not.toContain( 'additional_blog_ids' );
+	} );
+} );
+
+describe( 'resolveCustomResults', () => {
+	it( 'returns null for empty rules', () => {
+		expect( resolveCustomResults( 'hello', [] ) ).toBeNull();
+		expect( resolveCustomResults( 'hello', null ) ).toBeNull();
+	} );
+
+	it( 'matches exact patterns before later rules', () => {
+		expect(
+			resolveCustomResults( 'hello', [
+				{ pattern: 'hello', ids: [ 1 ] },
+				{ pattern: 'hello', ids: [ 2 ] },
+			] )
+		).toEqual( [ 1 ] );
+	} );
+
+	it( 'skips invalid rules and treats a falsy query as empty string', () => {
+		expect(
+			resolveCustomResults( null, [
+				null,
+				{ pattern: 123, ids: [ 1 ] },
+				{ pattern: 'hello', ids: 'not-array' },
+				{ pattern: '', ids: [ 5 ] },
+			] )
+		).toEqual( [ 5 ] );
+	} );
+
+	it( 'returns null when regex rules do not match', () => {
+		expect(
+			resolveCustomResults( 'nope', [ { pattern: 'regex:^hello.*', ids: [ 9 ] } ] )
+		).toBeNull();
+	} );
+
+	it( 'matches regex: patterns', () => {
+		expect(
+			resolveCustomResults( 'hello world', [ { pattern: 'regex:hello.*', ids: [ 99 ] } ] )
+		).toEqual( [ 99 ] );
+	} );
+
+	it( 'skips invalid regex: patterns instead of throwing', () => {
+		expect(
+			resolveCustomResults( 'hello', [
+				{ pattern: 'regex:[invalid', ids: [ 1 ] },
+				{ pattern: 'hello', ids: [ 2 ] },
+			] )
+		).toEqual( [ 2 ] );
 	} );
 } );

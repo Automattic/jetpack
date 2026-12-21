@@ -1,4 +1,4 @@
-import { Status, Text } from '@automattic/jetpack-components';
+import { Text } from '@automattic/jetpack-components';
 import { __, _x } from '@wordpress/i18n';
 import { useMemo } from 'react';
 import AdminSectionHero from '../../components/admin-section-hero';
@@ -39,7 +39,7 @@ const FirewallAdminSectionHero = () => {
 		if ( status === 'on' ) {
 			return (
 				<>
-					{ ! wafSupported && __( 'Brute force protection is active', 'jetpack-protect' ) }
+					{ ! wafSupported && __( 'Login protection is active', 'jetpack-protect' ) }
 					{ wafSupported &&
 						( jetpackWafAutomaticRules
 							? __( 'Automatic firewall is on', 'jetpack-protect' )
@@ -47,7 +47,7 @@ const FirewallAdminSectionHero = () => {
 									'Firewall is on',
 									'Explanatory text for firewall on status',
 									'jetpack-protect'
-							  ) ) }
+								) ) }
 				</>
 			);
 		}
@@ -55,7 +55,7 @@ const FirewallAdminSectionHero = () => {
 		if ( status === 'off' ) {
 			return (
 				<>
-					{ ! wafSupported && __( 'Brute force protection is disabled', 'jetpack-protect' ) }
+					{ ! wafSupported && __( 'Login protection is disabled', 'jetpack-protect' ) }
 					{ wafSupported &&
 						( automaticRulesAvailable
 							? __( 'Automatic firewall is off', 'jetpack-protect' )
@@ -63,7 +63,7 @@ const FirewallAdminSectionHero = () => {
 									'Firewall is off',
 									'Explanatory text for firewall off status',
 									'jetpack-protect'
-							  ) ) }
+								) ) }
 				</>
 			);
 		}
@@ -83,11 +83,13 @@ const FirewallAdminSectionHero = () => {
 		return <FirewallSubheading />;
 	}, [ status ] );
 
+	const indicatorStatus = 'on' === status ? 'active' : 'inactive';
+
 	return (
 		<AdminSectionHero
 			main={
 				<>
-					<Status status={ 'on' === status ? 'active' : 'inactive' } label={ statusLabel } />
+					<AdminSectionHero.StatusIndicator status={ indicatorStatus } label={ statusLabel } />
 					<AdminSectionHero.Heading>{ heading }</AdminSectionHero.Heading>
 					<AdminSectionHero.Subheading>{ subheading }</AdminSectionHero.Subheading>
 				</>

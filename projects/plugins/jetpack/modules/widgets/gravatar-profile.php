@@ -329,9 +329,9 @@ class Jetpack_Gravatar_Profile_Widget extends WP_Widget {
 	 * @return string|void
 	 */
 	public function form( $instance ) {
-		$title               = isset( $instance['title'] ) ? $instance['title'] : '';
-		$email               = isset( $instance['email'] ) ? $instance['email'] : '';
-		$email_user          = isset( $instance['email_user'] ) ? $instance['email_user'] : get_current_user_id();
+		$title               = $instance['title'] ?? '';
+		$email               = $instance['email'] ?? '';
+		$email_user          = $instance['email_user'] ?? get_current_user_id();
 		$show_personal_links = isset( $instance['show_personal_links'] ) ? (bool) $instance['show_personal_links'] : '';
 		$show_account_links  = isset( $instance['show_account_links'] ) ? (bool) $instance['show_account_links'] : '';
 		$profile_url         = 'https://gravatar.com/profile/edit';
@@ -436,8 +436,12 @@ class Jetpack_Gravatar_Profile_Widget extends WP_Widget {
 		$instance['show_account_links']  = isset( $new_instance['show_account_links'] ) ? (bool) $new_instance['show_account_links'] : false;
 
 		if ( $instance['email_user'] > 0 ) {
-			$user              = get_userdata( $instance['email_user'] );
-			$instance['email'] = $user->user_email;
+			// Only accept users the dropdown offers.
+			if ( is_user_member_of_blog( $instance['email_user'] ) ) {
+				$instance['email'] = get_userdata( $instance['email_user'] )->user_email;
+			} else {
+				$instance['email_user'] = -1;
+			}
 		}
 
 		$hashed_email = md5( strtolower( trim( $instance['email'] ) ) );

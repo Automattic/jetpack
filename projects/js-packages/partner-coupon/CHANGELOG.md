@@ -5,13 +5,207 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.2.17 - 2026-12-17
+### Changed
+- Update dependencies. [#56346]
+
+## 1.2.16 - 2026-12-17
+### Changed
+- Update dependencies. [#56335]
+
+## 1.2.15 - 2026-12-16
+### Changed
+- Update package dependencies. [#55217]
+
+## 1.2.14 - 2026-12-10
+### Changed
+- Update dependencies.
+
+## 1.2.13 - 2026-12-10
+### Changed
+- Update dependencies.
+
+## 1.2.12 - 2026-12-10
+### Changed
+- Update dependencies.
+
+## 1.2.11 - 2026-12-07
+### Changed
+- Update dependencies.
+
+## 1.2.10 - 2026-12-04
+### Changed
+- Update package dependencies. [#55619] [#55621]
+
+## 1.2.9 - 2026-12-01
+### Changed
+- Update dependencies.
+
+## 1.2.8 - 2026-11-30
+### Changed
+- Update dependencies.
+
+## 1.2.7 - 2026-11-23
+### Changed
+- Update dependencies.
+
+## 1.2.6 - 2026-11-17
+### Changed
+- Update dependencies.
+
+## 1.2.5 - 2026-11-16
+### Changed
+- Update package dependencies. [#54703]
+
+## 1.2.4 - 2026-11-06
+### Changed
+- Update dependencies.
+
+## 1.2.3 - 2026-11-04
+### Changed
+- Update package dependencies. [#54512]
+
+## 1.2.2 - 2026-11-02
+### Changed
+- Update package dependencies. [#53869]
+
+## 1.2.1 - 2026-10-28
+### Changed
+- Update dependencies.
+
+## 1.2.0 - 2026-10-26
+### Added
+- Support React 19. [#53882]
+
+## 1.1.9 - 2026-10-20
+### Changed
+- Update dependencies.
+
+## 1.1.8 - 2026-10-19
+### Changed
+- Update package dependencies. [#53004] [#53806]
+
+## 1.1.7 - 2026-10-14
+### Changed
+- Update dependencies. [#53618]
+
+## 1.1.6 - 2026-10-12
+### Changed
+- Update dependencies.
+
+## 1.1.5 - 2026-10-07
+### Changed
+- Update dependencies. [#53250]
+
+## 1.1.4 - 2026-10-05
+### Changed
+- Update dependencies.
+
+## 1.1.3 - 2026-09-29
+### Changed
+- Update dependencies.
+
+## 1.1.2 - 2026-09-28
+### Changed
+- Update dependencies.
+
+## 1.1.1 - 2026-09-23
+### Changed
+- Update dependencies.
+
+## 1.1.0 - 2026-09-23
+### Changed
+- Return to My Jetpack after connecting, and let hosts react to "Remind me later". [#52514]
+
+## 1.0.69 - 2026-09-21
+### Changed
+- Update package dependencies. [#52187]
+
+## 1.0.68 - 2026-09-15
+### Changed
+- Update dependencies. [#52269]
+- Update package dependencies. [#52297]
+
+## 1.0.67 - 2026-09-09
+### Changed
+- Update dependencies.
+
+## 1.0.66 - 2026-09-08
+### Changed
+- Update package dependencies. [#51701]
+
+## 1.0.65 - 2026-09-01
+### Changed
+- Update package dependencies. [#51303] [#51802]
+
+## 1.0.64 - 2026-08-20
+### Changed
+- Update package dependencies. [#50509]
+
+## 1.0.63 - 2026-08-03
+### Changed
+- Update dependencies.
+
+## 1.0.62 - 2026-07-27
+### Changed
+- Update dependencies. [#50719]
+
+## 1.0.61 - 2026-07-20
+### Changed
+- Update package dependencies. [#50510] [#50529]
+
+## 1.0.60 - 2026-07-13
+### Changed
+- Update package dependencies. [#49272]
+
+## 1.0.59 - 2026-07-06
+### Changed
+- Update package dependencies. [#50097] [#50183]
+
+## 1.0.58 - 2026-06-29
+### Changed
+- Internal updates.
+
+## 1.0.57 - 2026-06-25
+### Changed
+- Update dependencies. [#49857]
+
+## 1.0.56 - 2026-06-22
+### Changed
+- Update package dependencies. [#49631] [#49691] [#49757]
+
+## 1.0.55 - 2026-06-15
+### Changed
+- Update package dependencies. [#49273]
+
+## 1.0.54 - 2026-06-08
+### Changed
+- Update dependencies. [#49354]
+
+## 1.0.53 - 2026-06-01
+### Changed
+- Update package dependencies. [#48404]
+
+## 1.0.52 - 2026-05-25
+### Changed
+- Migrate `ActionButton` to `@wordpress/ui` `Button`. [#49098]
+- Update package dependencies. [#48405] [#49012]
+
+## 1.0.51 - 2026-05-19
+### Changed
+- Update dependencies. [#48834]
+
+## 1.0.50 - 2026-05-11
+### Changed
+- Update dependencies.
+
 ## 1.0.49 - 2026-05-04
 ### Changed
 - Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency. [#48225]
 
 ## 1.0.48 - 2026-04-27
 ### Changed
-- Update dependencies. [#47272]
+- Update dependencies.
 
 ## 1.0.47 - 2026-04-20
 ### Changed
@@ -19,7 +213,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 1.0.46 - 2026-04-15
 ### Changed
-- Update dependencies. [#47272]
+- Update dependencies.
 
 ## 1.0.45 - 2026-04-13
 ### Changed
@@ -27,7 +221,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 1.0.44 - 2026-04-06
 ### Changed
-- Update dependencies. [#47272]
+- Update dependencies.
 
 ## 1.0.43 - 2026-03-30
 ### Changed
@@ -47,7 +241,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 1.0.39 - 2026-03-02
 ### Changed
-- Update dependencies. [#47272]
+- Update dependencies.
 
 ## 1.0.38 - 2026-02-26
 ### Changed
@@ -83,7 +277,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 1.0.30 - 2025-12-22
 ### Changed
-- Update dependencies. [#46063]
+- Update dependencies.
 
 ## 1.0.29 - 2025-12-15
 ### Changed
@@ -91,7 +285,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 1.0.28 - 2025-12-08
 ### Changed
-- Update dependencies. [#46063]
+- Update dependencies.
 
 ## 1.0.27 - 2025-12-01
 ### Changed
@@ -103,7 +297,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 1.0.25 - 2025-11-18
 ### Changed
-- Update dependencies. [#45745]
+- Update dependencies.
 
 ## 1.0.24 - 2025-11-17
 ### Changed
@@ -111,7 +305,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 1.0.23 - 2025-11-10
 ### Changed
-- Update dependencies. [#45745]
+- Update dependencies.
 
 ## 1.0.22 - 2025-11-03
 ### Changed
@@ -127,7 +321,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 1.0.19 - 2025-09-22
 ### Changed
-- Update dependencies. [#44940]
+- Update dependencies.
 
 ## 1.0.18 - 2025-09-19
 ### Changed
@@ -135,7 +329,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 1.0.17 - 2025-09-15
 ### Changed
-- Update dependencies. [#44940]
+- Update dependencies.
 
 ## 1.0.16 - 2025-09-08
 ### Changed
@@ -143,7 +337,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 1.0.15 - 2025-09-01
 ### Changed
-- Update dependencies. [#44940]
+- Update dependencies.
 
 ## 1.0.14 - 2025-08-25
 ### Changed
@@ -151,7 +345,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 1.0.13 - 2025-08-18
 ### Changed
-- Update dependencies. [#44615]
+- Update dependencies.
 
 ## 1.0.12 - 2025-08-14
 ### Changed
@@ -183,11 +377,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 1.0.5 - 2025-06-30
 ### Changed
-- Update dependencies. [#43971]
+- Update dependencies.
 
 ## 1.0.4 - 2025-06-24
 ### Changed
-- Update dependencies. [#43971]
+- Update dependencies.
 
 ## 1.0.3 - 2025-06-23
 ### Changed
@@ -215,11 +409,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.3.20 - 2025-05-19
 ### Changed
-- Update dependencies. [#42943]
+- Update dependencies.
 
 ## 0.3.19 - 2025-05-12
 ### Changed
-- Update dependencies. [#42943]
+- Update dependencies.
 
 ## 0.3.18 - 2025-05-05
 ### Changed
@@ -227,7 +421,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.3.17 - 2025-04-28
 ### Changed
-- Update dependencies. [#42943]
+- Update dependencies.
 
 ## 0.3.16 - 2025-04-14
 ### Fixed
@@ -245,7 +439,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.3.13 - 2025-03-24
 ### Changed
-- Update dependencies. [#42328]
+- Update dependencies.
 
 ## 0.3.12 - 2025-03-18
 ### Changed
@@ -253,11 +447,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.3.11 - 2025-03-17
 ### Changed
-- Update dependencies. [#42328]
+- Update dependencies.
 
 ## 0.3.10 - 2025-03-12
 ### Changed
-- Update dependencies. [#42328]
+- Update dependencies.
 
 ## 0.3.9 - 2025-03-10
 ### Changed
@@ -269,15 +463,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.3.7 - 2025-02-24
 ### Changed
-- Update dependencies. [#40231]
+- Update dependencies.
 
 ## 0.3.6 - 2025-02-17
 ### Changed
-- Update dependencies. [#40231]
+- Update dependencies.
 
 ## 0.3.5 - 2025-02-11
 ### Changed
-- Update dependencies. [#40231]
+- Update dependencies.
 
 ## 0.3.4 - 2025-02-10
 ### Changed
@@ -302,7 +496,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.2.98 - 2024-11-26
 ### Changed
-- Update dependencies. [#40231]
+- Update dependencies.
 
 ## 0.2.97 - 2024-11-25
 ### Changed
@@ -421,7 +615,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.2.70 - 2024-02-27
 ### Changed
-- Update dependencies. [#35170]
+- Update dependencies.
 
 ## 0.2.69 - 2024-02-13
 ### Changed
@@ -433,7 +627,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.2.67 - 2024-01-29
 ### Changed
-- Update dependencies. [#35170]
+- Update dependencies.
 
 ## 0.2.66 - 2024-01-22
 ### Changed

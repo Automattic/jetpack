@@ -62,6 +62,15 @@ class Module {
 	}
 
 	/**
+	 * Name of the wp_options option that stores this module's status.
+	 *
+	 * @return string
+	 */
+	public function get_status_option_name() {
+		return Status::get_option_name( $this->get_slug() );
+	}
+
+	/**
 	 * If the module has any submodules, this method will return an array of Module instances for each submodule.
 	 */
 	public function get_submodules() {
@@ -198,7 +207,7 @@ class Module {
 		$slug = $this->feature::get_slug();
 
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended
-		if ( ! empty( $_GET[ self::DISABLE_MODULE_QUERY_VAR ] ) ) {
+		if ( ! empty( $_GET[ self::DISABLE_MODULE_QUERY_VAR ] ) && is_string( $_GET[ self::DISABLE_MODULE_QUERY_VAR ] ) ) {
 			// phpcs:disable WordPress.Security.NonceVerification.Recommended
 			// phpcs:disable WordPress.Security.ValidatedSanitizedInput.MissingUnslash
 			// phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized

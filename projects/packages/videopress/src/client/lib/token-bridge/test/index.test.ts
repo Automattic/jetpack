@@ -18,10 +18,13 @@ window.videopressAjax = {
 	bridgeUrl: '/bridge.js',
 	post_id: 42,
 	context: 'test',
-};
+} as unknown as typeof window.videopressAjax;
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- require() is intentional: the module captures window.videopressAjax at load time, and ES imports are hoisted above the assignment.
-const { tokenBridgeHandler } = require( '../index' );
+declare const require: ( id: string ) => unknown;
+
+const { tokenBridgeHandler } = require( '../index' ) as {
+	tokenBridgeHandler: ( event: MessageEvent ) => Promise< void >;
+};
 
 /**
  * Create a synthetic MessageEvent for testing.
@@ -93,6 +96,25 @@ describe( 'tokenBridgeHandler', () => {
 
 		expect( source.postMessage ).not.toHaveBeenCalled();
 		expect( mockGetMediaToken ).not.toHaveBeenCalled();
+	} );
+
+	it( 'accepts a same-window request from an inline player on the page origin', async () => {
+		mockGetMediaToken.mockResolvedValue( { token: 'jwt-inline' } );
+		const postMessage = jest.spyOn( window, 'postMessage' ).mockImplementation( () => {} );
+		const event = createMessageEvent( {
+			data: validData,
+			origin: window.location.origin,
+			source: window as unknown as { postMessage: jest.Mock },
+		} );
+
+		await tokenBridgeHandler( event );
+
+		expect( mockGetMediaToken ).toHaveBeenCalled();
+		expect( postMessage ).toHaveBeenCalledWith(
+			expect.objectContaining( { event: 'videopress_token_received', jwt: 'jwt-inline' } ),
+			{ targetOrigin: window.location.origin }
+		);
+		postMessage.mockRestore();
 	} );
 
 	it( 'rejects messages missing guid', async () => {

@@ -1,5 +1,5 @@
 .site-activity-logs__event {
-	color: var(--wpds-color-fg-content-neutral, #1e1e1e);
+	color: var(--wpds-color-foreground-content-neutral);
 
 	// Event row icon — fixed 32×32 tile inside the Table layout's composite
 	// cell so the row alignment is stable regardless of surrounding
@@ -16,20 +16,33 @@
 		min-width: 32px;
 		padding: 4px;
 		border-radius: 2px;
-		fill: var(--wpds-color-fg-content-neutral-weak, #757575);
-		background-color: var(--wpds-color-bg-surface-neutral-weak, #f0f0f1);
+		color: var(--wpds-color-foreground-content-neutral-weak);
+		background-color: var(--wpds-color-background-surface-neutral-weak);
 	}
 }
 
 .site-activity-logs__event-content {
 	flex: 1 0 0;
 	flex-wrap: wrap;
+	white-space: normal;
 
 	> span {
-		color: var(--wpds-color-fg-content-neutral-weak, #50575e);
+		color: var(--wpds-color-foreground-content-neutral-weak);
+	}
+
+	// The row's gap already spaces it from the event text.
+	> .site-activity-logs__event-badge {
+		flex-basis: 100%;
+		margin-block-start: 0;
 	}
 }
 
 .site-activity-logs__event-title {
 	font-weight: 500;
+}
+
+// Below the event text, so the title and description keep their line.
+.site-activity-logs__event-badge {
+	display: flex;
+	margin-block-start: var(--wpds-dimension-gap-xs);
 }

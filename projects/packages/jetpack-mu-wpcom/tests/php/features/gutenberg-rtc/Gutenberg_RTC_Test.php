@@ -8,9 +8,11 @@
 declare( strict_types = 1 );
 
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
+use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversFunction;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
-// phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/gutenberg-rtc/gutenberg-rtc.php';
 
 /**
@@ -43,6 +45,7 @@ class Gutenberg_RTC_Test extends \WorDBless\BaseTestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
+		\Brain\Monkey\setUp();
 		$this->original_user_agent = $_SERVER['HTTP_USER_AGENT'] ?? null;
 	}
 
@@ -59,6 +62,8 @@ class Gutenberg_RTC_Test extends \WorDBless\BaseTestCase {
 
 		remove_all_filters( 'jetpack_rtc_enabled' );
 		remove_all_filters( 'jetpack_rtc_providers' );
+
+		\Brain\Monkey\tearDown();
 
 		parent::tear_down();
 	}
@@ -126,6 +131,70 @@ class Gutenberg_RTC_Test extends \WorDBless\BaseTestCase {
 		$this->assertFalse( wpcom_enable_rtc() );
 	}
 
+	/**
+	 * Tests that RTC is disabled on WordPress 7.0+ when Gutenberg is not available.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_enable_rtc_returns_false_on_wp_7_without_gutenberg() {
+		define( 'IS_WPCOM', true );
+
+		global $wp_version;
+		$wp_version = '7.0';
+
+		$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 Chrome/120.0.0.0';
+
+		Functions\expect( 'wpcom_site_has_feature' )->andReturn( true );
+
+		$this->assertFalse( wpcom_enable_rtc() );
+	}
+
+	/**
+	 * Tests that RTC stays off even when the site has the RTC feature and Gutenberg is available.
+	 *
+	 * The rollout is switched off on WordPress.com (DOTCOM-18664).
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_enable_rtc_returns_false_with_rtc_feature_and_gutenberg() {
+		define( 'IS_WPCOM', true );
+		define( 'GUTENBERG_VERSION', '22.7.0' );
+
+		$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 Chrome/120.0.0.0';
+
+		Functions\expect( 'wpcom_site_has_feature' )->andReturn( true );
+
+		$this->assertFalse( wpcom_enable_rtc() );
+	}
+
+	/**
+	 * Tests that the rollout can be restored through the filter, with the original gating intact.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_enable_rtc_returns_true_when_rollout_filter_is_enabled() {
+		define( 'IS_WPCOM', true );
+		define( 'GUTENBERG_VERSION', '22.7.0' );
+
+		$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 Chrome/120.0.0.0';
+
+		Functions\expect( 'wpcom_site_has_feature' )->andReturn( true );
+		add_filter( 'wpcom_rtc_rollout_enabled', '__return_true' );
+
+		$this->assertTrue( wpcom_enable_rtc() );
+
+		remove_filter( 'wpcom_rtc_rollout_enabled', '__return_true' );
+	}
+
 	// ─── wpcom_is_rtc_http_polling_rollout ───────────────────────────
 
 	/**
@@ -151,8 +220,8 @@ class Gutenberg_RTC_Test extends \WorDBless\BaseTestCase {
 	/**
 	 * Tests that features edge sticker returns false without wpcom functions.
 	 *
-	 * Neither `wpcomsh_is_site_sticker_active` nor `has_blog_sticker` exist
-	 * in the test environment.
+	 * `has_blog_sticker` does not exist in the test environment, and the
+	 * `wpcomsh_is_site_sticker_active` stub reports no stickers.
 	 */
 	public function test_features_edge_sticker_returns_false_without_wpcom_functions() {
 		$this->assertFalse( wpcom_has_features_edge_sticker() );

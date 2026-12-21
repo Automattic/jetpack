@@ -1,6 +1,7 @@
 import { Text, Button, ThemeProvider, Col, Container } from '@automattic/jetpack-components';
 import { Modal } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
+import { Link } from '@wordpress/ui';
 import clsx from 'clsx';
 import { useCallback, useState, cloneElement } from 'react';
 import LoadingBlock from '../loading-block';
@@ -19,7 +20,7 @@ interface BaseProductInterstitialModalProps {
 	/**
 	 * Custom trigger component to replace default button. It also handles the onOpen callback like the regular button.
 	 */
-	customModalTrigger?: ReactElement;
+	customModalTrigger?: ReactElement< { onClick?: () => void } >;
 	/**
 	 * Trigger button of the modal
 	 */
@@ -86,7 +87,13 @@ type WithMainCTAButton = BaseProductInterstitialModalProps & {
 	/**
 	 * Main button of the modal
 	 */
-	modalMainButton: ReactElement;
+	modalMainButton: ReactElement< {
+		onClick?: () => void;
+		buttonLabel?: string;
+		disabled?: boolean;
+		isExternalLink?: boolean;
+		href?: string;
+	} >;
 	/**
 	 * Href of the CTA button in the modal
 	 */
@@ -234,13 +241,12 @@ const ProductInterstitialModal: FC< ProductInterstitialModalProps > = props => {
 								</div>
 								<div className={ styles[ 'primary-footer' ] }>
 									{ PrimaryButton }
-									<Button
-										variant="link"
-										isExternalLink={ secondaryButtonHasExternalLink }
+									<Link
+										openInNewTab={ secondaryButtonHasExternalLink }
 										href={ secondaryButtonHref }
 									>
 										{ __( 'Learn more', 'jetpack-my-jetpack' ) }
-									</Button>
+									</Link>
 								</div>
 							</Col>
 							{

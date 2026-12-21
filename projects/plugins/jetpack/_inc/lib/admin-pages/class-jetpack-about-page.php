@@ -56,9 +56,16 @@ class Jetpack_About_Page extends Jetpack_Admin_Page {
 	 * @param string $hook Hook of current page.
 	 */
 	public function add_page_actions( $hook ) {
-		if ( 'admin_page_jetpack_about' === $hook ) {
-			$this->a8c_data = $this->fetch_a8c_data();
-		}
+		add_action( "load-$hook", array( $this, 'load_a8c_data' ) );
+	}
+
+	/**
+	 * Load the A12s data when the About page loads, so other admin pages never fetch it.
+	 *
+	 * @since 16.5
+	 */
+	public function load_a8c_data() {
+		$this->a8c_data = $this->fetch_a8c_data();
 	}
 
 	/**
@@ -95,12 +102,6 @@ class Jetpack_About_Page extends Jetpack_Admin_Page {
 		?>
 		<div class="jp-lower">
 			<h1 class="screen-reader-text"><?php esc_html_e( 'About Jetpack', 'jetpack' ); ?></h1>
-			<div class="jetpack-about__link-back">
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=jetpack' ) ); ?>">
-					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="0" fill="none" width="24" height="24"/><g><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></g></svg>
-					<?php esc_html_e( 'Back to Jetpack Dashboard', 'jetpack' ); ?>
-				</a>
-			</div>
 			<div class="jetpack-about__main">
 				<div class="jetpack-about__logo">
 					<svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 800 96" style="enable-background:new 0 0 800 96;" xml:space="preserve">
@@ -553,7 +554,7 @@ class Jetpack_About_Page extends Jetpack_Admin_Page {
 			if ( ! empty( $data ) && is_array( $data ) ) {
 				set_transient( 'jetpack_a8c_data', $data, WEEK_IN_SECONDS );
 			} else {
-				// Fallback if everything fails.
+				// Fallback if everything fails, cached briefly so an outage costs one request an hour.
 				$data = array(
 					'a12s'             => 888,
 					'countries'        => 69,
@@ -565,6 +566,7 @@ class Jetpack_About_Page extends Jetpack_Admin_Page {
 						'wp-super-cache',
 					),
 				);
+				set_transient( 'jetpack_a8c_data', $data, HOUR_IN_SECONDS );
 			}
 		}
 		return $data;

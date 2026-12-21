@@ -18,28 +18,32 @@
 //   <AdminPage> root:        .jp-admin-page   (added unconditionally by the
 //                                              <AdminPage> component from
 //                                              @automattic/jetpack-components)
-//   @wordpress/admin-ui:     .admin-ui-page, .admin-ui-page__header
+//   admin-ui's <Page>:       .jp-admin-page__page   (className passed through
+//                                                    by <AdminPage>; admin-ui
+//                                                    2.0.0 forwards it onto
+//                                                    the page's outer node)
+//   <AdminPage> content:     .jp-admin-page__content   (the container that
+//                                                       scrolls between the
+//                                                       header and footer;
+//                                                       absent when
+//                                                       `unwrapped`)
+//   admin-ui's header:       <header> element rendered by admin-ui's <Page>
+//                            inside `.jp-admin-page__page` (no class hooks —
+//                            we anchor structurally to the HTML5 element)
 //   <JetpackFooter>:         .jetpack-footer
 //   Tabs wrapper convention: .jp-admin-page-tabs   (consumer-applied div that
 //                                                   wraps `@wordpress/ui`
 //                                                   `Tabs.List`; see the
 //                                                   "Tabs strip" section
 //                                                   below)
+//   Tabs marker:             .jp-admin-page-has-tabs (see "Tabs strip" below)
 
-// Implementation note — `postcss-custom-properties` with `preserve: false`:
-// several consumer packages in this monorepo (publicize, videopress, search,
-// jetpack plugin) resolve `var()` to its fallback at build time. That rules
-// out *runtime-toggled* custom properties (you can't use a CSS var to flip
-// `<AdminPage>`'s margin between the legacy and the new layout, because the
-// fallback wins before the override can reach it). It does NOT rule out
-// `var(--name, <fallback>)` used purely for readability and forward-
-// compatibility on size values — the compiled output is identical to
-// inlining the fallback. This mixin uses `var(--wp-admin-bar-height, …)`
-// (mirroring `projects/packages/forms/src/dashboard/inbox/style.scss`) so
-// the intent stays legible, and so packages that don't run the `preserve:
-// false` plugin can override the var at runtime. Immutable sizes (sidebar
-// widths, viewport breakpoints) use SCSS variables — they can't change at
-// runtime and there's no need to pay the custom-property indirection.
+// Implementation note — custom properties:
+// Consumer PostCSS setups inject fallbacks for design tokens (`--wpds-*`,
+// `--color-*`, `--studio-*`) but leave other `var()` calls alone. This mixin
+// uses `var(--wp-admin-bar-height, …)` so the height can still be overridden
+// at runtime. Immutable sizes (sidebar widths, breakpoints) stay as SCSS
+// variables.
 
 // wp-admin chrome constants (see wp-admin.css).
 $jp-sidebar-width-expanded: 160px;             // default sidebar
@@ -47,6 +51,7 @@ $jp-sidebar-width-folded: 36px;                // .folded preference OR .auto-fo
 $jp-sidebar-width-nav-unification: 272px;      // body.is-nav-unification (WP.com wp-admin)
 $jp-admin-bar-height-desktop: 32px;
 $jp-admin-bar-height-mobile: 46px;
+$jp-overlay-scrollbar-reserve: 15px;           // room for an overlay window scrollbar
 
 // Viewport breakpoints WP itself uses:
 //   ≤ 960px → WP toggles `.auto-fold` on <body>, narrows the sidebar to 36px
@@ -60,10 +65,27 @@ $jp-admin-bar-height-mobile: 46px;
 $jp-breakpoint-auto-fold: 960px;
 $jp-breakpoint-mobile: 782px;
 
+// Include on admin-ui's <Page> node. Keeps the header the same height whatever
+// its actions slot holds, and centers the 20px JetpackLogo in its 24px slot.
+// admin-ui has no class hooks here: the header is the page's first child,
+// and its visual slot is a `<div aria-hidden="true">`.
+@mixin jetpack-admin-page-header {
+
+	> :first-child [aria-hidden="true"] {
+		place-items: center;
+	}
+
+	// admin-ui's own floor is 32px, so the row follows its tallest control.
+	> :first-child > div:has([aria-hidden="true"]) {
+		min-block-size: 40px;
+		align-items: center;
+	}
+}
+
 @mixin jetpack-admin-page-layout {
 	// ── wp-admin chrome resets ────────────────────────────────────────
 	#wpcontent {
-		padding-left: 0;
+		padding-inline-start: 0;
 	}
 
 	// wp-admin's footer floats at the very bottom via `position: absolute`;
@@ -102,13 +124,13 @@ $jp-breakpoint-mobile: 782px;
 		box-sizing: border-box;
 		position: fixed;
 		top: var(--wp-admin-bar-height, #{$jp-admin-bar-height-desktop});
-		left: $jp-sidebar-width-expanded;
-		right: 0;
+		inset-inline-start: $jp-sidebar-width-expanded;
+		inset-inline-end: 0;
 		bottom: 0;
 		// wp-admin core sets `width: 100%` on #wpbody-content (common.css).
-		// With `position: fixed`, that resolves to 100% of the viewport and
-		// overrides `right: 0`, making the column extend past the viewport
-		// by the sidebar width. `width: auto` lets left+right size it.
+		// Under `position: fixed` that resolves to the viewport width and
+		// overrides `inset-inline-end: 0`, pushing the column past it by the
+		// sidebar width; `width: auto` lets the inline insets size it instead.
 		width: auto;
 		padding-bottom: 0;          // wp-admin default is 65px (clears #wpfooter).
 		overflow: hidden;
@@ -119,7 +141,7 @@ $jp-breakpoint-mobile: 782px;
 	// `.folded` is the user's persistent "Collapse menu" preference; WP
 	// keeps it set at every viewport width, so we match it unconditionally.
 	&.folded #wpbody-content {
-		left: $jp-sidebar-width-folded;
+		inset-inline-start: $jp-sidebar-width-folded;
 	}
 
 	// `.auto-fold` is WP JS state, gated to narrow-desktop widths. Scope
@@ -130,7 +152,7 @@ $jp-breakpoint-mobile: 782px;
 	@media (max-width: #{$jp-breakpoint-auto-fold}) {
 
 		&.auto-fold #wpbody-content {
-			left: $jp-sidebar-width-folded;
+			inset-inline-start: $jp-sidebar-width-folded;
 		}
 	}
 
@@ -145,23 +167,37 @@ $jp-breakpoint-mobile: 782px;
 	@media (min-width: #{$jp-breakpoint-auto-fold + 1px}) {
 
 		&.is-nav-unification:not(.folded) #wpbody-content {
-			left: $jp-sidebar-width-nav-unification;
+			inset-inline-start: $jp-sidebar-width-nav-unification;
 		}
 	}
 
-	// Every ancestor of <AdminPage> inside #wpbody-content must participate
-	// in the flex chain, or the column collapses at the first non-flex
-	// wrapper. Some pages mount their React tree with an extra wrapper in
-	// between (e.g. ThemeProvider from @automattic/jetpack-components adds
-	// a `display: block` div); `:has()` targets the whole chain regardless
-	// of depth. `min-width: 0` + `min-height: 0` let flex items shrink on
-	// both axes (defaults to content size which can cause overflow).
-	#wpbody-content :has(.jp-admin-page) {
+	// A sidebar taller than the viewport makes core drop `.sticky-menu` and
+	// scroll the window, whose overlay scrollbar would cover this column's.
+	// `100vw - 100%` is a classic window scrollbar's width; it is 0 with an
+	// overlay scrollbar or when the window doesn't scroll.
+	@media (min-width: #{$jp-breakpoint-mobile + 1px}) {
+
+		&:not(.sticky-menu) #wpbody-content {
+			inset-inline-end: max(0px, #{$jp-overlay-scrollbar-reserve} - (100vw - 100%));
+		}
+	}
+
+	// Flex AdminPage's ancestors up to Boot's stage without stacking its
+	// outer layout. Only stages containing AdminPage count: a video preview
+	// inside the page must not break the flex chain.
+	// Stage class names are pinned by wp-build-polyfills' tests.
+	#wpbody-content :has(.jp-admin-page):not(:has(.boot-layout__stage .jp-admin-page, [class*="__stage"] .jp-admin-page)) {
 		flex: 1 1 auto;
 		min-height: 0;
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
+
+		// The stage shares Boot's row with the inspector: keep Boot's zero basis,
+		// or the stage takes its content's width and starves the inspector.
+		&:is(.boot-layout__stage, [class*="__stage"]) {
+			flex-basis: 0%;
+		}
 	}
 
 	// ── <AdminPage> root ──────────────────────────────────────────────
@@ -183,7 +219,7 @@ $jp-breakpoint-mobile: 782px;
 	// hidden` boundary, so consumer-side horizontal clipping isn't needed
 	// at this level.
 	.jp-admin-page {
-		margin-left: 0;
+		margin-inline-start: 0;
 		display: flex;
 		flex-direction: column;
 		flex: 1 1 auto;
@@ -193,10 +229,22 @@ $jp-breakpoint-mobile: 782px;
 	}
 
 	// ── admin-ui Page internals ───────────────────────────────────────
-	// admin-ui ships `.admin-ui-page` with `height: 100%`, which fills its
+	// admin-ui ships its page node with `height: 100%`, which fills its
 	// parent's computed height. Paired with our flex chain, the element
 	// becomes a viewport-fitted flex column.
-	.admin-ui-page {
+
+	// admin-ui 2.0.0 moved internals to CSS Modules (no `.admin-ui-page*`
+	// class hooks anymore). We pass `className="jp-admin-page__page"` from
+	// <AdminPage>; admin-ui forwards it onto the page's outer node. The
+	// page's <Header> is always rendered as the first child of that node, so
+	// we anchor structurally to `> :first-child` instead of a class. We used
+	// to target `> header`, but @wordpress/admin-ui 2.1.0 (Gutenberg PR
+	// WordPress/gutenberg#78001, "Fix nested landmark in header") removed
+	// `render={ <header /> }` from the page header's Stack so the rendered
+	// element changed from `<header>` to `<div>`. `:first-child` matches
+	// regardless of element type, keeping us forward-compatible with 2.1+
+	// AND backward-compatible with 2.0's `<header>`.
+	.jp-admin-page__page {
 		flex: 1 1 auto;
 		min-height: 0;
 		min-width: 0;
@@ -204,23 +252,26 @@ $jp-breakpoint-mobile: 782px;
 		flex-direction: column;
 	}
 
-	.admin-ui-page__header {
+	.jp-admin-page__page > :first-child {
 		flex-shrink: 0;              // pinned at top of the flex column.
 	}
 
-	// When the page hosts a tabs strip, drop the header's bottom border AND
-	// its bottom padding so the strip sits flush against the header. The
-	// strip's own hairline becomes the only divider between header and tab
-	// content. Same `:has()` pattern used elsewhere in this mixin to react
-	// to the page's content shape.
-	.admin-ui-page:has(.jp-admin-page-tabs) .admin-ui-page__header {
+	.jp-admin-page__page {
+
+		@include jetpack-admin-page-header;
+	}
+
+	// When the page hosts a tabs strip, drop the header's bottom border so the
+	// strip's own hairline is the only divider. Leave its padding: removing that
+	// spaced these pages differently from the rest. `.jp-admin-page-has-tabs` is
+	// the style-free marker for a strip that is not `.jp-admin-page-tabs`.
+	.jp-admin-page__page:has(.jp-admin-page-tabs, .jp-admin-page-has-tabs) > :first-child {
 		border-bottom: none;
-		padding-bottom: 0;
 	}
 
 	// The scrollable middle. <AdminPage> does not pass `hasPadding` to
-	// admin-ui's <Page>, so `.admin-ui-page__content` is not rendered —
-	// children drop in as direct descendants of `.admin-ui-page`. Target
+	// admin-ui's <Page>, so admin-ui's content wrapper is not rendered —
+	// children drop in as direct descendants of the page node. Target
 	// anything that isn't the header or the footer.
 
 	// `overflow: auto` (both axes) lets any child wider than the column
@@ -241,7 +292,11 @@ $jp-breakpoint-mobile: 782px;
 	// fill their bounded slot. Form-style pages keep working: their
 	// children stay content-sized (default `flex: 0 1 auto`) and any
 	// overflow still falls back to Container's `overflow: auto`.
-	.admin-ui-page > :not(.admin-ui-page__header):not(.jetpack-footer) {
+	// The JITM slot is chrome, not the middle: excluded so it is not made the
+	// scrollable area, which would force its card into a column.
+	// Zero-specificity defaults: any consumer class rule in the same `body` scope
+	// overrides them, so adding an exclusion here can't break a consumer.
+	:where(.jp-admin-page__page > :not(:first-child):not(.jetpack-footer):not(.jp-jitm-slot)) {
 		flex: 1 1 auto;
 		min-height: 0;
 		min-width: 0;
@@ -272,49 +327,163 @@ $jp-breakpoint-mobile: 782px;
 	// width of the panel area, so the hairline spans the column.
 
 	// `position: sticky` pins the strip to the top of the scrollable middle
-	// (`.admin-ui-page > :not(.admin-ui-page__header):not(.jetpack-footer)`),
+	// (the scrollable-middle rule above),
 	// which is the local opt-in equivalent of admin-ui's native sticky
 	// header — disabled globally by `<AdminPage>` per JETPACK-1386. Pinning
 	// the tabs strip here keeps cross-section navigation accessible while
 	// content scrolls underneath.
 
 	// Surface + hairline use the same `--wpds-*` design tokens that
-	// `@wordpress/admin-ui` applies to `.admin-ui-page__header`, so the
-	// tabs strip reads as a visual continuation of the page header and
-	// tracks any future token (theme/dark-mode) changes automatically.
+	// `@wordpress/admin-ui` applies to its page header, so the tabs strip
+	// reads as a visual continuation of the page header and tracks any
+	// future token (theme/dark-mode) changes automatically.
 	.jp-admin-page-tabs {
 		position: sticky;
 		top: 0;
 		z-index: 10;
-		background: var(--wpds-color-bg-surface-neutral-strong);
+		background: var(--wpds-color-background-surface-neutral-strong);
 		border-bottom: var(--wpds-border-width-xs) solid var(--wpds-color-stroke-surface-neutral-weak);
 
-		// Align tab buttons' inline padding with the page header's
-		// horizontal padding (admin-ui ships `.admin-ui-page__header`
-		// at `padding-inline: var(--wpds-dimension-padding-2xl)`).
-		// `@wordpress/ui` Tabs default the buttons to `padding-inline:
-		// var(--wpds-dimension-padding-lg)`; bump them to 2xl so the
-		// first tab's start edge lines up under the page title.
-		[role="tab"] {
-			padding-inline: var(--wpds-dimension-padding-2xl, 24px);
-		}
+		// Align the first tab's start edge with the page header's title.
+		// admin-ui's page header sits at `padding-inline: 2xl` (24px); the
+		// `@wordpress/ui` tab buttons ship with their own `padding-inline:
+		// lg` (16px). Add the `sm` (8px) difference here on the wrapper so
+		// `lg + sm = 2xl` at the button's content edge — without touching
+		// the tab button's own padding.
+		padding-inline: var(--wpds-dimension-padding-sm);
+	}
+
+	// Opt-in modifier for hosts that render `<Tabs.List variant="minimal">`.
+	// Minimal tabs ship with `padding-inline: 0`, so the wrapper has to
+	// provide the full 2xl itself to keep the first tab flush with the
+	// header start.
+	.jp-admin-page-tabs--minimal {
+		padding-inline: var(--wpds-dimension-padding-2xl);
+	}
+
+	// Re-apply `--wpds-typography-font-size-md` from an unlayered selector.
+	// `@wordpress/ui` declares the token inside `@layer wp-ui-components`,
+	// but wp-admin core ships an unlayered `button { font-size: inherit }`
+	// reset that always wins layered rules. Remove once upstream wires
+	// `Tabs.Tab` into `@wordpress/ui`'s `global-css-defense` module.
+	.jp-admin-page-tabs [role="tab"] {
+		font-size: var(--wpds-typography-font-size-md);
 	}
 
 	// ── Mobile: admin bar grows to 46px; sidebar goes off-canvas ─────
 	// Match `.folded` and `.auto-fold` explicitly: both outrank the bare
 	// `#wpbody-content` selector on specificity, so the media query needs
-	// equal specificity for `left: 0` to win over the desktop fold rules.
+	// equal specificity for the reset to win over the desktop fold rules.
 	@media (max-width: #{$jp-breakpoint-mobile}) {
 
 		#wpbody-content,
 		&.folded #wpbody-content,
 		&.auto-fold #wpbody-content {
 			top: var(--wp-admin-bar-height, #{$jp-admin-bar-height-mobile});
-			left: 0;                 // sidebar slides out of flow at this width.
+			inset-inline-start: 0;   // sidebar slides out of flow at this width.
 		}
 
 		.jp-admin-page {
-			margin-left: 0;          // override legacy -10px @ ≤782px too.
+			margin-inline-start: 0;  // override AdminPage's own -10px @ ≤782px.
+		}
+	}
+}
+
+// Same chrome as `jetpack-admin-page-layout` plus defensive resets for
+// wp-admin globals that leak into the modernized wp-build dashboards.
+
+// Why a separate mixin: every dashboard that uses `jetpack-admin-page-layout`
+// today predates the wp-build pipeline, hosts its UI in legacy markup, and
+// silently depends on wp-admin's global rules (`ul li { margin-bottom }`,
+// `a { text-decoration: underline }`). wp-build dashboards mount
+// `@wordpress/admin-ui` 2.x components — including `<Breadcrumbs>` —
+// whose semantic markup (`<nav aria-label="Breadcrumbs"><ul><li><a>…`)
+// collides with those defaults. Layering the resets into the existing
+// mixin would silently change every non-wp-build dashboard's rendering;
+// keeping the resets in a wp-build-only mixin contains the blast radius
+// while still letting every wp-build dashboard share a single fix.
+
+// Usage:
+
+//   @use "@automattic/jetpack-base-styles/admin-page-layout" as *;
+//   :global {
+//     body.jetpack_page_my-jetpack {
+//       @include jetpack-admin-page-layout-wp-build;
+//     }
+//   }
+@mixin jetpack-admin-page-layout-wp-build {
+
+	@include jetpack-admin-page-layout;
+
+	// Boot's stage scrolls, but this layout scrolls the page's middle. Clip
+	// the stage like `#wpbody-content`, or absolute content anchored above the
+	// middle adds a second scrollbar. `clip`, not `hidden`: a `hidden` stage
+	// still scrolls to focused content.
+	#wpbody-content :is(.boot-layout__stage, [class*="__stage"]):has(.jp-admin-page) {
+		overflow: clip;
+	}
+
+	// Boot pins its snackbars across the whole viewport, so they center
+	// left of the page. Give them the content column's insets.
+	#wpbody-content .components-snackbar-list {
+		inset-inline-start: $jp-sidebar-width-expanded;
+		inset-inline-end: 0;
+		width: auto;
+	}
+
+	&.folded #wpbody-content .components-snackbar-list {
+		inset-inline-start: $jp-sidebar-width-folded;
+	}
+
+	@media (max-width: #{$jp-breakpoint-auto-fold}) {
+
+		&.auto-fold #wpbody-content .components-snackbar-list {
+			inset-inline-start: $jp-sidebar-width-folded;
+		}
+	}
+
+	@media (min-width: #{$jp-breakpoint-auto-fold + 1px}) {
+
+		&.is-nav-unification:not(.folded) #wpbody-content .components-snackbar-list {
+			inset-inline-start: $jp-sidebar-width-nav-unification;
+		}
+	}
+
+	@media (max-width: #{$jp-breakpoint-mobile}) {
+
+		#wpbody-content .components-snackbar-list,
+		&.folded #wpbody-content .components-snackbar-list,
+		&.auto-fold #wpbody-content .components-snackbar-list {
+			inset-inline-start: 0;
+		}
+	}
+
+	// admin-ui's `<Breadcrumbs>` renders semantic `<ul>/<li>/<a>` so it
+	// inherits two wp-admin globals that misbehave inside the header:
+	//   `ul li { margin-bottom: 6px }` inflates the breadcrumb `<ul>`'s
+	//     box ~3px below the text baseline; the `header-content` Stack
+	//     in admin-ui's `<Page>` then centers the visual slot
+	//     (JetpackLogo) to the `<ul>`'s geometric midpoint, so the logo
+	//     ends up sitting below the breadcrumbs label.
+	//   `a { text-decoration: underline }` forces an always-on underline
+	//     on the linked parent breadcrumb, contradicting admin-ui's
+	//     `<Link tone="neutral">` which is designed to render plain at
+	//     rest and underline only on hover/focus.
+	// Scope to the breadcrumbs nav so the surrounding admin page's
+	// other lists / anchors keep wp-admin's defaults.
+	nav[aria-label="Breadcrumbs"] {
+
+		li {
+			margin: 0;
+		}
+
+		a {
+			text-decoration: none;
+		}
+
+		a:hover,
+		a:focus-visible {
+			text-decoration: underline;
 		}
 	}
 }

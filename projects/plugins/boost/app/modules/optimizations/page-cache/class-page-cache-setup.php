@@ -8,7 +8,6 @@ use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boos
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache_Settings;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Filesystem_Utils;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Logger;
-use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Path_Actions\Simple_Delete;
 
 class Page_Cache_Setup {
 
@@ -64,6 +63,26 @@ class Page_Cache_Setup {
 		if ( $changes_made ) {
 			Analytics::record_user_event( 'page_cache_setup_succeeded' );
 		}
+		return true;
+	}
+
+	/**
+	 * Runs setup, then turns caching on and schedules its garbage collection.
+	 *
+	 * This is what turning Page Cache on means, from the settings screen, WP-CLI or an ability.
+	 * It does not check the current user, because WP-CLI calls it with no one logged in;
+	 * other callers check Page_Cache::current_user_can_manage() first.
+	 *
+	 * @return true|\WP_Error
+	 */
+	public static function enable() {
+		$setup_result = self::run_setup();
+		if ( is_wp_error( $setup_result ) ) {
+			return $setup_result;
+		}
+
+		Garbage_Collection::activate();
+		Boost_Cache_Settings::get_instance()->set( array( 'enabled' => true ) );
 		return true;
 	}
 
@@ -176,8 +195,7 @@ class Page_Cache_Setup {
 				// advanced-cache.php is already in use by WP Super Cache.
 
 				if ( Super_Cache_Config_Compatibility::is_compatible() ) {
-					$deactivation = new Data_Sync_Actions\Deactivate_WPSC();
-					$deactivation->handle();
+					Data_Sync_Actions\Deactivate_WPSC::deactivate_super_cache();
 					self::add_notice(
 						__( 'WP Super Cache Has Been Deactivated', 'jetpack-boost' ),
 						__( 'To ensure optimal performance, WP Super Cache has been automatically deactivated because Jetpack Boost\'s Cache is now active. Only one caching system can be used at a time.', 'jetpack-boost' )
@@ -314,7 +332,7 @@ define( \'WP_CACHE\', true ); // ' . Page_Cache::ADVANCED_CACHE_SIGNATURE,
 		self::deactivate();
 		// Call the Cache Preload module deactivation here to ensure it's cleaned up properly.
 		Cache_Preload::deactivate();
-		$result = Filesystem_Utils::iterate_directory( WP_CONTENT_DIR . '/boost-cache', new Simple_Delete() );
+		$result = Filesystem_Utils::delete_directory( WP_CONTENT_DIR . '/boost-cache' );
 		if ( $result instanceof Boost_Cache_Error ) {
 			return $result->to_wp_error();
 		}
@@ -370,7 +388,7 @@ define( \'WP_CACHE\', true ); // ' . Page_Cache::ADVANCED_CACHE_SIGNATURE,
 			return;
 		}
 		$content = implode( '', $lines );
-		Filesystem_Utils::write_to_file( $config_file, $content );
+		self::write_to_file_direct( $config_file, $content );
 		self::clear_opcache( $config_file );
 	}
 
@@ -397,7 +415,7 @@ define( \'WP_CACHE\', true ); // ' . Page_Cache::ADVANCED_CACHE_SIGNATURE,
 			return;
 		}
 		$content = implode( '', $lines );
-		Filesystem_Utils::write_to_file( $config_file, $content );
+		self::write_to_file_direct( $config_file, $content );
 		self::clear_opcache( $config_file );
 	}
 

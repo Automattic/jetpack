@@ -50,7 +50,7 @@ class Slideshow_Block_Email_Test extends WP_UnitTestCase {
 		$test_ids = $this->test_attachment_ids;
 		add_filter(
 			'wp_get_attachment_image_url',
-			function ( $url, $attachment_id ) use ( $test_ids ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+			function ( $url, $attachment_id ) use ( $test_ids ) {
 				if ( ! empty( $test_ids ) && in_array( $attachment_id, $test_ids, true ) ) {
 					$test_urls = array(
 						$test_ids[0] => 'http://example.com/wp-content/uploads/test-image-1.jpg',
@@ -465,25 +465,5 @@ class Slideshow_Block_Email_Test extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '<script>', $result );
 		$this->assertStringNotContainsString( '</script>', $result );
 		// The gallery renderer sanitizes HTML, so script tags are removed but text may remain
-	}
-
-	/**
-	 * Test render_email returns empty when WooCommerce Email Editor gallery renderer class is missing.
-	 */
-	public function test_render_email_returns_empty_when_gallery_renderer_missing() {
-		// Test that the function returns empty when gallery renderer class doesn't exist
-		// This test verifies the upfront class checking behavior
-		$parsed_block = $this->create_parsed_block_with_images();
-		$mock_context = $this->create_rendering_context_mock();
-
-		// Verify that with mocked class, the function works
-		$result_with_mocks = \Automattic\Jetpack\Extensions\Slideshow\render_email( '', $parsed_block, $mock_context );
-		$this->assertNotEmpty( $result_with_mocks );
-
-		// Test the class existence check logic directly
-		$gallery_renderer_exists = class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Gallery' );
-
-		// Gallery renderer class should exist due to our mock
-		$this->assertTrue( $gallery_renderer_exists, 'Gallery renderer class should be mocked and available' );
 	}
 }

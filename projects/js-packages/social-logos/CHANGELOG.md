@@ -1,3 +1,50 @@
+## [3.4.5] - 2026-12-16
+### Changed
+- Clean up build dependencies. [#56177]
+
+## [3.4.4] - 2026-12-04
+### Changed
+- Update package dependencies. [#55621] [#55623]
+
+## [3.4.3] - 2026-11-02
+### Changed
+- Update package dependencies. [#54382]
+
+## [3.4.2] - 2026-10-26
+### Changed
+- Internal updates.
+
+## [3.4.1] - 2026-10-20
+### Changed
+- Internal updates.
+
+## [3.4.0] - 2026-09-28
+### Changed
+- Expand peer dependencies to support React 19. [#52883]
+
+### Fixed
+- Ensure `colors.css` export is available in production builds. [#52886]
+
+## [3.3.19] - 2026-09-01
+### Changed
+- Update package dependencies. [#51802]
+
+## [3.3.18] - 2026-07-20
+### Changed
+- Update package dependencies. [#50510]
+
+## [3.3.17] - 2026-07-13
+### Changed
+- Update package dependencies. [#50375]
+
+## [3.3.16] - 2026-05-25
+### Added
+- Expose `social-logo-colors.css` via a `colors.css` sub-path export, and define the missing `--color-bluesky` brand variable. [#48829]
+
+## [3.3.15] - 2026-05-19
+### Changed
+- Internal updates.
+
 ## [3.3.14] - 2026-05-04
 ### Changed
 - Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency. [#48225]
@@ -332,6 +379,17 @@
 
 - Build: Refactored (aligned build system with Gridicons).
 
+[3.4.5]: https://github.com/Automattic/social-logos/compare/v3.4.4...v3.4.5
+[3.4.4]: https://github.com/Automattic/social-logos/compare/v3.4.3...v3.4.4
+[3.4.3]: https://github.com/Automattic/social-logos/compare/v3.4.2...v3.4.3
+[3.4.2]: https://github.com/Automattic/social-logos/compare/v3.4.1...v3.4.2
+[3.4.1]: https://github.com/Automattic/social-logos/compare/v3.4.0...v3.4.1
+[3.4.0]: https://github.com/Automattic/social-logos/compare/v3.3.19...v3.4.0
+[3.3.19]: https://github.com/Automattic/social-logos/compare/v3.3.18...v3.3.19
+[3.3.18]: https://github.com/Automattic/social-logos/compare/v3.3.17...v3.3.18
+[3.3.17]: https://github.com/Automattic/social-logos/compare/v3.3.16...v3.3.17
+[3.3.16]: https://github.com/Automattic/social-logos/compare/v3.3.15...v3.3.16
+[3.3.15]: https://github.com/Automattic/social-logos/compare/v3.3.14...v3.3.15
 [3.3.14]: https://github.com/Automattic/social-logos/compare/v3.3.13...v3.3.14
 [3.3.13]: https://github.com/Automattic/social-logos/compare/v3.3.12...v3.3.13
 [3.3.12]: https://github.com/Automattic/social-logos/compare/v3.3.11...v3.3.12

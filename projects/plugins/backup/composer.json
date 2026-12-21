@@ -4,6 +4,7 @@
 	"type": "library",
 	"license": "GPL-2.0-or-later",
 	"require": {
+		"automattic/jetpack-activity-log": "@dev",
 		"automattic/jetpack-autoloader": "@dev",
 		"automattic/jetpack-backup": "@dev",
 		"automattic/jetpack-composer-plugin": "@dev",
@@ -34,11 +35,11 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"config": {
-		"autoloader-suffix": "9559eef123208b7d1b9c15b978567267_backupⓥ3_8",
 		"allow-plugins": {
 			"automattic/jetpack-autoloader": true,
 			"automattic/jetpack-composer-plugin": true
-		}
+		},
+		"autoloader-suffix": "9559eef123208b7d1b9c15b978567267_backupⓥ4_2"
 	},
 	"extra": {
 		"mirror-repo": "Automattic/jetpack-backup-plugin",
@@ -50,10 +51,7 @@
 			"link-template": "https://github.com/Automattic/jetpack-backup-plugin/compare/${old}...${new}",
 			"versioning": "wordpress"
 		},
-		"release-branch-prefix": [
-			"backup",
-			"monthly"
-		],
+		"release-branch-prefix": "backup",
 		"wp-plugin-slug": "jetpack-backup",
 		"wp-svn-autopublish": true
 	}

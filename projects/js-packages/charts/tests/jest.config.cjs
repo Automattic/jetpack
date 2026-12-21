@@ -1,5 +1,6 @@
 const path = require( 'path' );
 const baseConfig = require( 'jetpack-js-tools/jest/config.base.js' );
+const { transformIgnorePattern } = require( 'jetpack-js-tools/jest/transform-ignore.js' );
 
 module.exports = {
 	...baseConfig,
@@ -10,15 +11,15 @@ module.exports = {
 	},
 	transform: {
 		...baseConfig.transform,
-		'\\.[jt]sx?$': require( 'jetpack-js-tools/jest/babel-jest-config-factory.js' )(
+		'\\.m?[jt]sx?$': require( 'jetpack-js-tools/jest/babel-jest-config-factory.js' )(
 			require.resolve
 		),
 	},
-	// Transform d3-* ESM packages (pattern accounts for pnpm .pnpm directory structure)
-	transformIgnorePatterns: [ '/node_modules/(?!(\\.pnpm/(d3-|internmap)|d3-|internmap))' ],
+	// d3-* and internmap are esm-only.
+	transformIgnorePatterns: [ transformIgnorePattern( [ 'd3-', 'internmap/' ] ) ],
 	setupFilesAfterEnv: [
 		...( baseConfig.setupFilesAfterEnv || [] ),
 		path.join( __dirname, 'setup-element-size-mock.js' ),
-		path.join( __dirname, 'setup-visx-tooltip-mock.js' ),
+		path.join( __dirname, 'setup-text-measurement.js' ),
 	],
 };

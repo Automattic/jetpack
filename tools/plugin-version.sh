@@ -2,7 +2,7 @@
 
 set -eo pipefail
 
-BASE=$(cd $(dirname "${BASH_SOURCE[0]}")/.. && pwd)
+BASE=$(cd "$(dirname "${BASH_SOURCE[0]}")"/.. && pwd)
 . "$BASE/tools/includes/check-osx-bash-version.sh"
 . "$BASE/tools/includes/chalk-lite.sh"
 . "$BASE/tools/includes/normalize-version.sh"
@@ -13,7 +13,7 @@ function usage {
 	cat <<-EOH
 		usage: $0 <plugin>
 
-		  Print the version from the plguin's header. The <plugin> may be either
+		  Print the version from the plugin's header. The <plugin> may be either
 		  the name of a directory in projects/plugins/, or a path to a plugin
 		  directorty or file.
 
@@ -35,12 +35,12 @@ if [[ $# -eq 0 ]]; then
 fi
 
 # Sets options.
-OP=get
+OP="get"
 while getopts ":v:n:h" opt; do
 	case ${opt} in
 		v)
 			VERSION_RAW=$OPTARG
-			OP=set
+			OP="set"
 			;;
 		n)
 			NORMALIZE_COUNT=$OPTARG

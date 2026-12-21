@@ -11,7 +11,6 @@ use Automattic\Jetpack_Boost\Contracts\Has_Data_Sync;
 use Automattic\Jetpack_Boost\Contracts\Needs_To_Be_Ready;
 use Automattic\Jetpack_Boost\Contracts\Optimization;
 use Automattic\Jetpack_Boost\Data_Sync\Critical_CSS_Meta_Entry;
-use Automattic\Jetpack_Boost\Lib\Critical_CSS\Admin_Bar_Compatibility;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_Invalidator;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_State;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_Storage;
@@ -24,6 +23,8 @@ use Automattic\Jetpack_Boost\Lib\Critical_CSS\Display_Critical_CSS;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Generator;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Source_Providers\Source_Providers;
 use Automattic\Jetpack_Boost\Lib\Premium_Features;
+use Automattic\Jetpack_Boost\Lib\Status;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Cloud_CSS\Cloud_CSS;
 
 class Critical_CSS implements Feature, Changes_Output_After_Activation, Optimization, Has_Data_Sync, Needs_To_Be_Ready {
 
@@ -68,7 +69,12 @@ class Critical_CSS implements Feature, Changes_Output_After_Activation, Optimiza
 	}
 
 	public static function is_available() {
-		return true !== Premium_Features::has_feature( Premium_Features::CLOUD_CSS );
+		// A site Boost first saw on the free plan keeps manual Critical CSS after an upgrade until Cloud CSS
+		// has a saved choice, which Boost's own page saves when it turns Cloud CSS on.
+		// Read the saved choice first: it is autoloaded and the baseline is not, so a paid site with a saved choice skips the baseline query.
+		return true !== Premium_Features::has_feature( Premium_Features::CLOUD_CSS )
+			|| ( null === get_option( Status::get_option_name( Cloud_CSS::get_slug() ), null )
+				&& 'free' === get_option( Premium_Features::CLOUD_CSS_BASELINE_OPTION ) );
 	}
 
 	/**
@@ -123,17 +129,8 @@ class Critical_CSS implements Feature, Changes_Output_After_Activation, Optimiza
 			return;
 		}
 
-		if ( defined( 'WP_DEBUG' ) && WP_DEBUG === true ) {
-			$critical_css = "/* Critical CSS Key: {$this->paths->get_current_critical_css_key()} */\n" . $critical_css;
-		}
-
-		$display = new Display_Critical_CSS( $critical_css );
-		add_action( 'wp_head', array( $display, 'display_critical_css' ), 0 );
-		add_filter( 'style_loader_tag', array( $display, 'asynchronize_stylesheets' ), 10, 4 );
-		add_action( 'wp_footer', array( $display, 'onload_flip_stylesheets' ) );
-
-		// Ensure admin bar compatibility.
-		Admin_Bar_Compatibility::init();
+		$display = new Display_Critical_CSS( $critical_css, $this->paths->get_current_critical_css_key() );
+		$display->register_hooks();
 	}
 
 	public function update_total_problem_count( $count ) {

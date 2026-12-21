@@ -5,6 +5,205 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 6.0.1 - 2026-12-16
+### Changed
+- Update package dependencies. [#55217]
+
+## 6.0.0 - 2026-12-10
+### Changed
+- Update babel/wp-polyfill-modules.json for WP 7.2, dropping 7.0. [#55960]
+
+## 5.0.4 - 2026-12-04
+### Changed
+- Update package dependencies. [#55735] [#55736]
+
+## 5.0.3 - 2026-12-02
+### Changed
+- Update package dependencies. [#55619]
+
+## 5.0.2 - 2026-12-01
+### Changed
+- Update package dependencies. [#55595]
+
+## 5.0.1 - 2026-11-23
+### Fixed
+- Use the compilation's `webpack` instance in internal plugins, rather than requiring our own copy. This reduces the risk of duplicate classes and such with pnpm-style peer dependencies. [#54066]
+
+## 5.0.0 - 2026-11-16
+### Changed
+- Replace `TerserPlugin` and `CssMinimizerPlugin` with `MinimizerPlugin`, following corresponding changes to the upstream packages. [#54895]
+- Update package dependencies. [#54703]
+
+## 4.3.4 - 2026-11-04
+### Changed
+- Update package dependencies. [#54512]
+
+## 4.3.3 - 2026-11-03
+### Changed
+- Update package dependencies. [#54391]
+
+## 4.3.2 - 2026-11-02
+### Changed
+- Update package dependencies. [#53869]
+
+## 4.3.1 - 2026-10-28
+### Changed
+- Update package dependencies. [#54118]
+
+## 4.3.0 - 2026-10-26
+### Changed
+- Babel preset: Only add a dependency on `wp-polyfill` for polyfills that the supported WordPress releases include in it. This replaces the previously hardcoded default `autoWpPolyfill.exclude` list, which is now empty. [#53613]
+
+## 4.2.6 - 2026-10-20
+### Changed
+- Update dependencies.
+
+## 4.2.5 - 2026-10-19
+### Changed
+- Update dependencies.
+
+## 4.2.4 - 2026-10-15
+### Changed
+- Update package dependencies. [#53004]
+
+## 4.2.3 - 2026-10-14
+### Changed
+- Internal updates.
+
+## 4.2.2 - 2026-10-12
+### Changed
+- Internal updates.
+
+## 4.2.1 - 2026-10-05
+### Changed
+- Update package dependencies. [#52999]
+
+## 4.2.0 - 2026-09-18
+### Added
+- DependencyExtractionPlugin: Add a `bundleWpUiDeps` option to bundle `@wordpress/theme` and `@wordpress/private-apis`. [#52207]
+
+### Changed
+- Update package dependencies. [#52187]
+
+## 4.1.6 - 2026-09-15
+### Changed
+- Update dependencies.
+
+## 4.1.5 - 2026-09-14
+### Changed
+- Update package dependencies. [#52162]
+
+## 4.1.4 - 2026-09-04
+### Changed
+- Update package dependencies. [#51701] [#51853]
+
+### Fixed
+- Bundled WP packages: rewrite the text domain of `@wordpress/admin-ui` i18n calls too, so webpack builds that bundle it pass the i18n check. [#51701]
+
+## 4.1.3 - 2026-09-01
+### Changed
+- Update package dependencies. [#51724] [#51727]
+
+### Fixed
+- Update @wordpress/dependency-extraction-webpack-plugin, which bundles @wordpress/kebab-case instead of externalizing it to a script handle WordPress does not register. [#51303]
+
+## 4.1.2 - 2026-08-06
+### Changed
+- Update dependencies.
+
+## 4.1.1 - 2026-07-31
+### Changed
+- Update dependencies.
+
+## 4.1.0 - 2026-07-27
+### Added
+- Add `PnpmDeterministicChunkIds` plugin. [#50758]
+
+### Changed
+- Update package dependencies. [#50751]
+
+## 4.0.1 - 2026-07-22
+### Changed
+- Update package dependencies. [#50683]
+
+## 4.0.0 - 2026-07-20
+### Changed
+- Update package dependencies. [#50529]
+
+### Removed
+- Remove ForkTSCheckerPlugin and the fork-ts-checker-webpack-plugin dependency. Use tsgo or tsdown to build TypeScript packages instead. [#50526]
+
+## 3.11.4 - 2026-07-15
+### Changed
+- Update package dependencies. [#50510]
+
+## 3.11.3 - 2026-07-13
+### Changed
+- Internal updates.
+
+## 3.11.2 - 2026-07-09
+### Changed
+- Update package dependencies. [#50236]
+
+## 3.11.1 - 2026-07-06
+### Changed
+- Update package dependencies. [#50097] [#50183]
+
+## 3.11.0 - 2026-06-26
+### Added
+- Add `/targets` entry point, which returns the configured browserslist targets, defaulting to `@wordpress/browserslist-config` rather than browserslist's own defaults. [#49977]
+
+### Changed
+- Update babel configurations in preparation for v8. The biggest visible change is that consumers should be sure to set `targets` at the top level of their config if not configuring `browserslist` already. [#49977]
+
+## 3.10.1 - 2026-06-23
+### Changed
+- Update package dependencies. [#49831]
+
+## 3.10.0 - 2026-06-22
+### Added
+- Add webpack cache setup function. [#49174]
+- Externalize the `jetpack-shared-stores` package so the shared data stores resolve to a single bundle. [#49494]
+
+### Changed
+- Update package dependencies. [#49691] [#49732] [#49757]
+
+## 3.9.4 - 2026-06-15
+### Changed
+- Update package dependencies. [#49631]
+
+## 3.9.3 - 2026-06-09
+### Changed
+- Update package dependencies. [#49273]
+
+## 3.9.2 - 2026-06-08
+### Changed
+- Update dependencies.
+
+## 3.9.1 - 2026-06-03
+### Changed
+- Update dependencies.
+
+## 3.9.0 - 2026-06-02
+### Changed
+- Remove use of `.npmrc` environment variable for setting condition names. The "jetpack:src" condition is now always added. [#49314]
+
+## 3.8.7 - 2026-05-21
+### Changed
+- Update package dependencies. [#48405]
+
+## 3.8.6 - 2026-05-19
+### Changed
+- Update package dependencies. [#48910]
+
+## 3.8.5 - 2026-05-13
+### Changed
+- Remove the generateI18nVariants helper from replace-textdomain Babel config. [#48355]
+
+## 3.8.4 - 2026-05-11
+### Changed
+- Build: Remove the @wordpress/admin-ui CSS bundle workaround from the default request map. [#48410]
+
 ## 3.8.3 - 2026-05-04
 ### Changed
 - Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency. [#48225]
@@ -123,8 +322,7 @@ Add `watchOptions` to shared config. [#45235]
 
 ## 3.7.8 - 2025-09-19
 ### Changed
-- Update package dependencies. [#45173]
-- Update package dependencies. [#45229]
+- Update package dependencies. [#45173] [#45229]
 
 ## 3.7.7 - 2025-09-08
 ### Changed

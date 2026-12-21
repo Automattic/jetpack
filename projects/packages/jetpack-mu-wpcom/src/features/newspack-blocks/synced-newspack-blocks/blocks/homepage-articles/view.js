@@ -17,10 +17,7 @@ const fetchRetryCount = 3;
  *
  * @see https://developer.mozilla.org/en-US/docs/Web/API/NodeList
  */
-Array.prototype.forEach.call(
-	document.querySelectorAll( '.wp-block-newspack-blocks-homepage-articles.has-more-button' ),
-	buildLoadMoreHandler
-);
+Array.prototype.forEach.call( document.querySelectorAll( '.wp-block-newspack-blocks-homepage-articles.has-more-button' ), buildLoadMoreHandler );
 
 /**
  * Builds a function to handle clicks on the load more button.
@@ -61,8 +58,7 @@ function buildLoadMoreHandler( blockWrapperEl ) {
 		blockWrapperEl.classList.add( 'is-loading' );
 
 		// Set currently rendered posts' IDs as a query param (e.g. exclude_ids=1,2,3)
-		const requestURL =
-			btnEl.getAttribute( 'data-next' ) + '&exclude_ids=' + getRenderedPostsIds().join( ',' );
+		const requestURL = btnEl.getAttribute( 'data-next' ) + '&exclude_ids=' + getRenderedPostsIds().join( ',' );
 
 		// If there's already a fetch in progress, queue this one to run after it ends.
 		if ( window.newspackBlocksIsFetching ) {
@@ -75,6 +71,34 @@ function buildLoadMoreHandler( blockWrapperEl ) {
 	};
 
 	/**
+	 * Removes the entering state once the fade finishes, or at once when no fade runs.
+	 *
+	 * @param {Element} articleEl Article element.
+	 */
+	function settleEntering( articleEl ) {
+		const clear = () => {
+			articleEl.classList.remove( 'is-entering' );
+			articleEl.style.removeProperty( '--wpnbha-enter-index' );
+			articleEl.removeEventListener( 'transitionend', handleEnd );
+			articleEl.removeEventListener( 'transitioncancel', handleEnd );
+		};
+		const handleEnd = event => {
+			if ( event.target === articleEl && 'opacity' === event.propertyName ) {
+				clear();
+			}
+		};
+		articleEl.addEventListener( 'transitionend', handleEnd );
+		articleEl.addEventListener( 'transitioncancel', handleEnd );
+		requestAnimationFrame( () =>
+			requestAnimationFrame( () => {
+				if ( ! articleEl.getAnimations().length && articleEl.classList.contains( 'is-entering' ) ) {
+					clear();
+				}
+			} )
+		);
+	}
+
+	/**
 	 * @param {Object} data Post data
 	 */
 	function onSuccess( data ) {
@@ -85,8 +109,17 @@ function buildLoadMoreHandler( blockWrapperEl ) {
 
 		if ( data.items.length ) {
 			// Render posts' HTML from string.
-			const postsHTML = data.items.map( item => item.html ).join( '' );
-			postsContainerEl.insertAdjacentHTML( 'beforeend', postsHTML );
+			const template = document.createElement( 'template' );
+			template.innerHTML = data.items.map( item => item.html ).join( '' );
+			// Mark new posts before they enter the DOM, so @starting-style applies to their first style.
+			Array.from( template.content.children )
+				.filter( el => el.matches( 'article' ) )
+				.forEach( ( articleEl, index ) => {
+					articleEl.classList.add( 'is-entering' );
+					articleEl.style.setProperty( '--wpnbha-enter-index', String( Math.min( index, 5 ) ) );
+					settleEntering( articleEl );
+				} );
+			postsContainerEl.append( template.content );
 		}
 
 		if ( data.next ) {
@@ -153,9 +186,7 @@ function getRenderedPostsIds() {
 	const postEls = document.querySelectorAll( "[class^='wp-block-newspack-blocks'] [data-post-id]" );
 	const postIds = Array.from( postEls ).map( el => el.getAttribute( 'data-post-id' ) );
 
-	postIds.push(
-		document.querySelector( 'div[data-current-post-id]' ).getAttribute( 'data-current-post-id' )
-	);
+	postIds.push( document.querySelector( 'div[data-current-post-id]' ).getAttribute( 'data-current-post-id' ) );
 
 	return [ ...new Set( postIds ) ]; // Make values unique with Set
 }
@@ -226,19 +257,10 @@ function fetchWithRetry( options, n ) {
 function isPostsDataValid( data ) {
 	let isValid = false;
 
-	if (
-		data &&
-		hasOwnProp( data, 'items' ) &&
-		Array.isArray( data.items ) &&
-		hasOwnProp( data, 'next' ) &&
-		typeof data.next === 'string'
-	) {
+	if ( data && hasOwnProp( data, 'items' ) && Array.isArray( data.items ) && hasOwnProp( data, 'next' ) && typeof data.next === 'string' ) {
 		isValid = true;
 
-		if (
-			data.items.length &&
-			! ( hasOwnProp( data.items[ 0 ], 'html' ) && typeof data.items[ 0 ].html === 'string' )
-		) {
+		if ( data.items.length && ! ( hasOwnProp( data.items[ 0 ], 'html' ) && typeof data.items[ 0 ].html === 'string' ) ) {
 			isValid = false;
 		}
 	}

@@ -1,9 +1,9 @@
 === Jetpack Premium Analytics ===
 Contributors: automattic
 Tags: analytics, jetpack
-Requires at least: 6.6
-Requires PHP: 7.2
-Tested up to: 6.8
+Requires at least: 7.1
+Requires PHP: 7.4
+Tested up to: 7.2
 Stable tag: 0.1.0-alpha
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html

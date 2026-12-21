@@ -14,20 +14,25 @@
  */
 
 use Automattic\Jetpack\Assets;
+use Automattic\Jetpack\Comments\Comments;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
-Assets::add_resource_hint(
-	array(
-		'//jetpack.wordpress.com',
-		'//s0.wp.com',
-		'//public-api.wordpress.com',
-		'//secure.gravatar.com',
-	),
-	'dns-prefetch'
-);
+if ( Comments::is_enabled() ) {
+	Comments::init();
+} else {
+	Assets::add_resource_hint(
+		array(
+			'//jetpack.wordpress.com',
+			'//s0.wp.com',
+			'//public-api.wordpress.com',
+			'//secure.gravatar.com',
+		),
+		'dns-prefetch'
+	);
+}
 
 /*
  * Add the main commenting system.
@@ -50,3 +55,9 @@ function jetpack_comments_load() {
 }
 
 add_action( 'jetpack_modules_loaded', 'jetpack_comments_load' );
+
+// The abilities save through the jetpack/v4/settings route, which WordPress.com Simple sites lack.
+if ( ! ( new \Automattic\Jetpack\Status\Host() )->is_wpcom_simple() ) {
+	require_once __DIR__ . '/comments/abilities/class-comments-abilities.php';
+	\Automattic\Jetpack\Plugin\Abilities\Comments_Abilities::init();
+}

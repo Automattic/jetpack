@@ -1,8 +1,8 @@
 /**
  * Webpack configuration for wp-build-polyfills.
  *
- * Bundles `@wordpress` packages not available in WordPress Core < 7.0
- * as both classic scripts (IIFE) and script modules (ESM).
+ * Bundles the `@wordpress` packages `WP_Build_Polyfills` registers, as both
+ * classic scripts (IIFE) and script modules (ESM).
  *
  * IIFE builds use `@wordpress/dependency-extraction-webpack-plugin` (via
  * jetpack-webpack-config's StandardPlugins) for externals and .asset.php.
@@ -20,7 +20,12 @@ const jetpackWebpackConfig = require( '@automattic/jetpack-webpack-config/webpac
 const packageRoot = __dirname;
 const localRequire = require;
 
-const outputBase = path.join( packageRoot, 'build' );
+// Allow the regression test (or any external driver) to redirect the
+// emitted output base without clobbering the normal `build/` tree, e.g.
+// for asserting against a freshly-rebuilt production bundle in parallel.
+const outputBase = process.env.WP_BUILD_POLYFILLS_OUTPUT_BASE
+	? path.resolve( process.env.WP_BUILD_POLYFILLS_OUTPUT_BASE )
+	: path.join( packageRoot, 'build' );
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -92,7 +97,55 @@ function resolveEntry( packageName, subEntry = null ) {
 	return path.join( pkgDir, pkg.module || pkg.main );
 }
 
+/**
+ * Read the version of a bundled package.
+ *
+ * @param {string} packageName - npm package name.
+ * @return {string} The package.json version.
+ */
+function resolvePackageVersion( packageName ) {
+	const pkgPath = localRequire.resolve( `${ packageName }/package.json` );
+	return JSON.parse( readFileSync( pkgPath, 'utf8' ) ).version;
+}
+
 // ── Shared config ───────────────────────────────────────────────────────────
+
+// Files inside upstream @wordpress packages that import a helper from
+// `@wordpress/data` that is not guaranteed to exist on the runtime
+// `window.wp.data` (i.e. older WordPress Core's bundled `@wordpress/data`).
+// For these specific files, rewrite the `keyedReducer` named import to come
+// from a local copy bundled with the polyfill, so the helper resolves
+// against the inlined implementation instead of the external global. Other
+// `@wordpress/data` symbols (`createReduxStore`, `register`, `useSelect`,
+// `useDispatch`) remain externalized via the DEP plugin's standard path so
+// the notices store registers in the shared `window.wp.data` registry.
+//
+// A custom loader (rather than `Rule.resolve.alias`) is required because the
+// DEP plugin's `externals` callback runs before module resolution, so an
+// alias on `@wordpress/data` is bypassed for the externalized request.
+//
+// Currently only `keyedReducer` is affected — added to `@wordpress/data`
+// 10.45.0 alongside a `@wordpress/notices` 5.45.0 / `@wordpress/core-data`
+// 7.45.0 refactor that consolidated a local copy (see WordPress/gutenberg#77364).
+//
+// The rule's `test` is intentionally restricted to upstream files known to
+// import `keyedReducer` from `@wordpress/data`: `notices` ships it in
+// `store/reducer.{mjs,cjs}`, and `core-data` ships it in
+// `queried-data/reducer.{mjs,cjs}`. The loader itself is also defensive — it
+// is a no-op for files that do not import `keyedReducer` — so the worst-case
+// failure mode on a too-broad path match is a small perf hit, not incorrect
+// rewrites. If a future polyfill addition pulls in another upstream package
+// that imports `keyedReducer` from `@wordpress/data`, extend this `test`
+// regex (and the regression test below) accordingly.
+const wpDataKeyedReducerRule = {
+	test: [
+		// `@wordpress/notices` >= 5.45.0 `store/reducer.{mjs,cjs}`.
+		// `@wordpress/core-data` >= 7.45.0 `queried-data/reducer.{mjs,cjs}`.
+		/[\\/]@wordpress[\\/](?:notices[\\/](?:build|build-module)[\\/]store|core-data[\\/](?:build|build-module)[\\/]queried-data)[\\/]reducer\.(?:m?js|cjs)$/,
+	],
+	enforce: 'pre',
+	loader: path.resolve( packageRoot, 'wp-data-keyed-reducer-loader.js' ),
+};
 
 const sharedConfig = {
 	mode: jetpackWebpackConfig.mode,
@@ -106,6 +159,7 @@ const sharedConfig = {
 	},
 	module: {
 		rules: [
+			wpDataKeyedReducerRule,
 			// Transpile @wordpress/* packages from node_modules.
 			jetpackWebpackConfig.TranspileRule( {
 				includeNodeModules: [ '@wordpress/' ],
@@ -115,8 +169,8 @@ const sharedConfig = {
 };
 
 // Plugins disabled for all polyfill builds: no CSS is bundled, and the i18n
-// loader/checker are unnecessary since Core doesn't provide translations for
-// these packages (they aren't shipped with Core in the first place).
+// loader/checker serve this package's own text domain, which the bundles never
+// use — their strings are upstream ones in Core's `default` domain.
 const disabledPlugins = {
 	MiniCssExtractPlugin: false,
 	MiniCssWithRtlPlugin: false,
@@ -137,6 +191,21 @@ const classicPolyfills = [
 		name: 'private-apis',
 		packageName: '@wordpress/private-apis',
 		library: [ 'wp', 'privateApis' ],
+		// Re-allows the Core modules that the WordPress versions this polyfill
+		// replaces private-apis on still opt in with; see the wrapper.
+		entry: path.join( packageRoot, 'src', 'js', 'private-apis.mjs' ),
+	},
+	{
+		name: 'rich-text',
+		packageName: '@wordpress/rich-text',
+		library: [ 'wp', 'richText' ],
+		// rich-text unlocks `privateApis` from @wordpress/compose at module
+		// scope, and Core versions this polyfill targets ship compose without
+		// that export — externalizing compose would make the polyfill throw
+		// the very "Cannot unlock an undefined object" it exists to fix.
+		// Core's compose does not opt into private-apis at all, so the
+		// bundled copy's opt-in cannot collide with it.
+		bundlePackages: [ '@wordpress/compose' ],
 	},
 	{
 		name: 'theme',
@@ -159,6 +228,7 @@ const modulePolyfills = [
 		// a11y's wpScriptModuleExports points to a separate module entry.
 		subEntry: 'build-module/module/index.mjs',
 	},
+	{ name: 'widget-primitives', packageName: '@wordpress/widget-primitives' },
 ];
 
 // ── IIFE configs (classic scripts) ──────────────────────────────────────────
@@ -171,7 +241,7 @@ const iifeConfigs = classicPolyfills.map( polyfill => ( {
 	name: `script-${ polyfill.name }`,
 	...sharedConfig,
 	entry: {
-		index: resolveEntry( polyfill.packageName ),
+		index: polyfill.entry ?? resolveEntry( polyfill.packageName ),
 	},
 	output: {
 		...jetpackWebpackConfig.output,
@@ -184,9 +254,12 @@ const iifeConfigs = classicPolyfills.map( polyfill => ( {
 	plugins: [
 		...jetpackWebpackConfig.StandardPlugins( {
 			DependencyExtractionPlugin: {
-				requestMap: {
-					[ polyfill.packageName ]: { external: false },
-				},
+				requestMap: Object.fromEntries(
+					[ polyfill.packageName, ...( polyfill.bundlePackages ?? [] ) ].map( pkg => [
+						pkg,
+						{ external: false },
+					] )
+				),
 			},
 			...disabledPlugins,
 		} ),
@@ -216,8 +289,9 @@ const VENDOR_EXTERNALS = {
 };
 
 class PolyfillModulePlugin {
-	constructor( { skipPackage } ) {
+	constructor( { skipPackage, packageVersion } ) {
 		this.skipPackage = skipPackage;
+		this.packageVersion = packageVersion;
 	}
 
 	apply( compiler ) {
@@ -340,6 +414,9 @@ class PolyfillModulePlugin {
 								parts.push( `'module_dependencies' => array(${ modDepsPhp })` );
 							}
 							parts.push( `'version' => '${ hash }'` );
+							if ( this.packageVersion ) {
+								parts.push( `'package_version' => '${ this.packageVersion }'` );
+							}
 
 							const assetContent = `<?php return array(${ parts.join( ', ' ) });\n`;
 							const assetFilename = jsFile.replace( /\.m?js$/i, '.asset.php' );
@@ -384,15 +461,15 @@ const esmConfigs = modulePolyfills.map( polyfill => ( {
 		environment: { module: true },
 		library: { type: 'module' },
 	},
-	experiments: {
-		outputModule: true,
-	},
 	plugins: [
 		...jetpackWebpackConfig.StandardPlugins( {
 			DependencyExtractionPlugin: false,
 			...disabledPlugins,
 		} ),
-		new PolyfillModulePlugin( { skipPackage: polyfill.packageName } ),
+		new PolyfillModulePlugin( {
+			skipPackage: polyfill.packageName,
+			packageVersion: resolvePackageVersion( polyfill.packageName ),
+		} ),
 	],
 } ) );
 

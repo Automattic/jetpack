@@ -96,7 +96,7 @@ await jest.unstable_mockModule( '../../../src/blocks/shared/util/constants.js', 
 	FORM_POST_TYPE: 'jetpack_form',
 } ) );
 
-await jest.unstable_mockModule( '../../../src/blocks/contact-form/variations.js', () => ( {
+await jest.unstable_mockModule( '../../../src/blocks/contact-form/variations.jsx', () => ( {
 	default: [
 		{
 			name: 'contact-form',
@@ -111,9 +111,8 @@ await jest.unstable_mockModule( '../../../src/blocks/contact-form/variations.js'
 	],
 } ) );
 
-const { useCreateSyncedFormOnInsertion } = await import(
-	'../../../src/blocks/contact-form/hooks/use-create-synced-form-on-insertion.ts'
-);
+const { useCreateSyncedFormOnInsertion } =
+	await import( '../../../src/blocks/contact-form/hooks/use-create-synced-form-on-insertion.ts' );
 
 describe( 'useCreateSyncedFormOnInsertion', () => {
 	const defaultProps = {

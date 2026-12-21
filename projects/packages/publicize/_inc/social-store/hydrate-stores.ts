@@ -7,9 +7,14 @@ import { getSocialScriptData } from '../utils';
  * Hydrate the data stores
  */
 export async function hydrateStores() {
+	const data = getSocialScriptData();
+	if ( ! data?.api_paths ) {
+		return;
+	}
+
 	const { addEntities, receiveEntityRecords, finishResolution } = dispatch( coreStore );
 
-	const socialToggleBase = getSocialScriptData()?.api_paths?.socialToggleBase;
+	const { socialToggleBase } = data.api_paths;
 
 	const jetpackEntities = select( coreStore ).getEntitiesConfig( 'jetpack/v4' );
 	if ( ! jetpackEntities.some( ( { name } ) => name === socialToggleBase ) ) {
@@ -22,12 +27,9 @@ export async function hydrateStores() {
 			},
 		] );
 
-		await receiveEntityRecords(
-			'jetpack/v4',
-			socialToggleBase,
-			{ publicize: getSocialScriptData()?.is_publicize_enabled },
-			true
-		);
+		await receiveEntityRecords( 'jetpack/v4', socialToggleBase, {
+			publicize: data.is_publicize_enabled,
+		} );
 
 		await finishResolution( 'getEntityRecord', [ 'jetpack/v4', socialToggleBase ] );
 	}
@@ -44,12 +46,8 @@ export async function hydrateStores() {
 			},
 		] );
 
-		await receiveEntityRecords(
-			'wpcom/v2',
-			'publicize/services',
-			getSocialScriptData()?.supported_services,
-			true
-		);
+		// The empty query files the list under the key a bare getEntityRecords( kind, name ) reads.
+		await receiveEntityRecords( 'wpcom/v2', 'publicize/services', data.supported_services, {} );
 
 		await finishResolution( 'getEntityRecords', [ 'wpcom/v2', 'publicize/services' ] );
 	}
@@ -74,18 +72,6 @@ export async function hydrateStores() {
 				name: 'publicize/social-image-generator/font-options',
 				baseURL: '/wpcom/v2/publicize/social-image-generator/font-options',
 				label: __( 'Publicize font options', 'jetpack-publicize-pkg' ),
-			},
-		] );
-	}
-
-	if ( ! wpcomEntities.some( ( { name } ) => name === 'publicize/x-usage' ) ) {
-		await addEntities( [
-			{
-				kind: 'wpcom/v2',
-				name: 'publicize/x-usage',
-				baseURL: '/wpcom/v2/publicize/x-usage',
-				label: __( 'Publicize X Usage', 'jetpack-publicize-pkg' ),
-				key: 'period',
 			},
 		] );
 	}

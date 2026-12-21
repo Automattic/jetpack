@@ -51,12 +51,35 @@ class Protect_Status extends Status {
 	const OPTION_TIMESTAMP_NAME = 'jetpack_protect_status_time';
 
 	/**
+	 * Name of the option where the site owner turns the daily vulnerability check on or off.
+	 *
+	 * @since 0.11.0
+	 *
+	 * @var string
+	 */
+	const CHECKS_OPTION_NAME = 'jetpack_protect_vulnerability_checks';
+
+	/**
+	 * The report status while the site owner has the daily vulnerability check off.
+	 *
+	 * @since 0.11.0
+	 *
+	 * @var string
+	 */
+	const STATUS_DISABLED = 'disabled';
+
+	/**
 	 * Gets the current status of the Jetpack Protect checks
 	 *
 	 * @param bool $refresh_from_wpcom Refresh the local plan and status cache from wpcom.
 	 * @return Status_Model
 	 */
 	public static function get_status( $refresh_from_wpcom = false ) {
+		if ( ! self::are_checks_enabled() ) {
+			self::$status = new Status_Model( array( 'status' => self::STATUS_DISABLED ) );
+			return self::$status;
+		}
+
 		if ( self::$status !== null ) {
 			return self::$status;
 		}
@@ -81,6 +104,32 @@ class Protect_Status extends Status {
 
 		self::$status = $status;
 		return $status;
+	}
+
+	/**
+	 * Gets the last Protect report stored on the site, even if it has expired, without asking WordPress.com.
+	 *
+	 * @since 0.9.0
+	 *
+	 * @return Status_Model|null Null when no report has been stored yet.
+	 */
+	public static function get_cached_status() {
+		if ( ! self::are_checks_enabled() ) {
+			return self::get_status();
+		}
+		$report_data = self::get_from_options();
+		return is_object( $report_data ) ? self::normalize_protect_report_data( $report_data ) : null;
+	}
+
+	/**
+	 * Whether the site owner lets Jetpack check the site every day for known vulnerabilities; always on with a Scan plan.
+	 *
+	 * @since 0.11.0
+	 *
+	 * @return bool
+	 */
+	public static function are_checks_enabled() {
+		return (bool) get_option( self::CHECKS_OPTION_NAME, true ) || Plan::has_required_plan();
 	}
 
 	/**
@@ -147,11 +196,11 @@ class Protect_Status extends Status {
 		$status->data_source = 'protect_report';
 
 		// map report data properties directly into the Status_Model
-		$status->status              = isset( $report_data->status ) ? $report_data->status : null;
-		$status->last_checked        = isset( $report_data->last_checked ) ? $report_data->last_checked : null;
-		$status->num_threats         = isset( $report_data->num_vulnerabilities ) ? $report_data->num_vulnerabilities : null;
-		$status->num_themes_threats  = isset( $report_data->num_themes_vulnerabilities ) ? $report_data->num_themes_vulnerabilities : null;
-		$status->num_plugins_threats = isset( $report_data->num_plugins_vulnerabilities ) ? $report_data->num_plugins_vulnerabilities : null;
+		$status->status              = $report_data->status ?? null;
+		$status->last_checked        = $report_data->last_checked ?? null;
+		$status->num_threats         = $report_data->num_vulnerabilities ?? null;
+		$status->num_themes_threats  = $report_data->num_themes_vulnerabilities ?? null;
+		$status->num_plugins_threats = $report_data->num_plugins_vulnerabilities ?? null;
 		$status->has_unchecked_items = false;
 
 		// normalize extension information
@@ -183,7 +232,7 @@ class Protect_Status extends Status {
 		}
 
 		$installed_extensions = 'plugins' === $extension_type ? Plugins_Installer::get_plugins() : Sync_Functions::get_themes();
-		$checked_extensions   = isset( $report_data->{ $extension_type } ) ? $report_data->{ $extension_type } : new \stdClass();
+		$checked_extensions   = $report_data->{ $extension_type } ?? new \stdClass();
 
 		/**
 		 * Extension slug <=> threats data map.

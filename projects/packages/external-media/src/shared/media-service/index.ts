@@ -92,6 +92,7 @@ declare global {
 		wpCookies: {
 			set: ( name: string, value: string, expires: number, path: string, domain?: string ) => void;
 			get: ( name: string ) => string | null;
+			remove: ( name: string, path: string, domain?: string ) => void;
 		};
 	}
 }
@@ -162,7 +163,7 @@ const buildMediaCategory = (
 					.filter( wpcomMediaItem => wpcomMediaItem.type === WpcomMediaItemType.Image )
 					.map( mapWpcomMediaToMedia );
 				jetpackAnalytics.tracks.recordEvent( 'jetpack_editor_media_inserter_external_source', {
-					mediaSource: source.toString(),
+					media_source: source.toString(),
 					results: mediaItems.length,
 					search:
 						mediaCategorySearch?.search === '' ? defaultSearch.search : mediaCategorySearch.search,
@@ -217,9 +218,6 @@ const isInserterOpened = (): boolean => {
 };
 
 const registerInInserter = ( mediaCategoryProvider: () => object ) =>
-	// Remove as soon @types/wordpress__block-editor is up to date
-	// eslint-disable-next-line
-	// @ts-ignore
 	dispatch( 'core/block-editor' )?.registerInserterMediaCategory?.( mediaCategoryProvider() );
 
 /**
@@ -291,31 +289,35 @@ export const setGooglePhotosPickerSession = ( session: PickerSession ) => {
 };
 
 /**
- * Get Google Photos Picker session
- * @return {PickerSession} Media URL.
- */
-export const getGooglePhotosPickerSession = () => {
-	return select( mediaStore ).mediaPhotosPickerSession();
-};
-
-/**
  * Set Google Photos Picker session id to cookies
  * @param {string|null} sessionId - Session id
  */
 export const setGooglePhotosPickeCachedSessionId = ( sessionId: string | null ) => {
+	const domain = `.${ window.location.hostname.split( '.' ).slice( -2 ).join( '.' ) }`;
+
+	if ( ! sessionId ) {
+		wpCookies.remove( GOOGLE_PHOTOS_PICKER_SESSION, '/', domain );
+		return;
+	}
+
 	wpCookies.set(
 		GOOGLE_PHOTOS_PICKER_SESSION,
 		sessionId,
 		604800, // 7 days
 		'/',
-		`.${ window.location.hostname.split( '.' ).slice( -2 ).join( '.' ) }`
+		domain
 	);
 };
 
+// Google picker session ids are opaque `[A-Za-z0-9_-]` tokens; ignore anything else.
+const isValidPickerSessionId = ( sessionId: string | null ): sessionId is string =>
+	!! sessionId && /^[A-Za-z0-9_-]+$/.test( sessionId );
+
 /**
  * Get Google Photos Picker session id from cookies
- * @return {string | null} Google Photos Picker session id
+ * @return {string | null} Google Photos Picker session id, or null if missing or malformed.
  */
 export const getGooglePhotosPickerCachedSessionId = () => {
-	return wpCookies.get( GOOGLE_PHOTOS_PICKER_SESSION );
+	const sessionId = wpCookies.get( GOOGLE_PHOTOS_PICKER_SESSION );
+	return isValidPickerSessionId( sessionId ) ? sessionId : null;
 };

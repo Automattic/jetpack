@@ -2,10 +2,12 @@
  * WordPress dependencies
  */
 import { useEffect, useState } from '@wordpress/element';
+import { Link } from '@wordpress/ui';
 /**
  * Internal dependencies
  */
 import TextWithFlag from '../../../text-with-flag/index.tsx';
+import type { JSX } from 'react';
 
 type PhoneDisplayInfo = {
 	formattedNumber: string;
@@ -37,7 +39,7 @@ const FieldPhone = ( { phone }: FieldPhoneProps ) => {
 
 		const formatPhone = async () => {
 			try {
-				const { parsePhoneNumber } = await import( 'libphonenumber-js' );
+				const { parsePhoneNumber } = await import( 'libphonenumber-js/min/es6' );
 				if ( cancelled ) {
 					return;
 				}
@@ -65,7 +67,7 @@ const FieldPhone = ( { phone }: FieldPhoneProps ) => {
 
 	return (
 		<TextWithFlag countryCode={ countryCode }>
-			<a href={ `tel:${ phone }` }>{ formattedNumber }</a>
+			<Link href={ `tel:${ phone }` }>{ formattedNumber }</Link>
 		</TextWithFlag>
 	);
 };

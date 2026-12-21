@@ -85,7 +85,7 @@ const transformFromFile = {
 			);
 
 			// If a transform exists, apply it; otherwise, return an empty array.
-			return transformation ? transformation.transform( [ file ] ) : [];
+			return transformation?.type === 'files' ? transformation.transform( [ file ] ) : [];
 		} );
 
 		// Return all generated blocks (video + non-video) in the original file order.

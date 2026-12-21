@@ -1,0 +1,186 @@
+@use "../../styles/widget-container" as *;
+@use "./metric-tile-layouts";
+
+// Metrics are separated by a hairline rather than boxed: each tile draws the
+// rule on the edge it shares with the tile before it, and the outer edges stay
+// open. Same weak stroke as the card footer's rule.
+$metric-tile-grid-divider: var(--wpds-border-width-xs) solid
+	var(--wpds-color-stroke-surface-neutral-weak);
+
+/* In a list row the figure gives way before the label: the header keeps at
+ * least this much and the value box shrinks instead, clipping a figure that is
+ * too long, which a `preferExact` format then shows compact. */
+$metric-tile-list-header-min: 7rem;
+
+/* Size containment removes the container from auto sizing, so it must get its
+ * height from outside: flex stretching in a flex parent, or the 100% chain
+ * otherwise. Without either, the grid computes to 0x0 and renders nothing.
+ * That fixed box is also what the layout rules query. */
+.container {
+	container-type: size;
+	flex: 1 1 0;
+	block-size: 100%;
+	min-block-size: 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+}
+
+.grid {
+
+	@include metric-tile-layouts.layouts;
+
+	@include metric-tile-layouts.list {
+
+		.header {
+			min-inline-size: min(100%, #{$metric-tile-list-header-min});
+		}
+
+		.tile .value,
+		.tile .placeholder,
+		.comparison {
+			flex-shrink: 1;
+			min-inline-size: 0;
+		}
+
+		// One column, so the shared edge is the row above.
+		.tile + .tile {
+			border-block-start: $metric-tile-grid-divider;
+		}
+	}
+
+	@include metric-tile-layouts.compact {
+
+		.tile .value,
+		.tile .placeholder {
+			font-size: var(--wpds-typography-font-size-lg);
+		}
+	}
+
+	@include metric-tile-layouts.wide {
+
+		.header {
+			flex: 0 1 auto;
+			justify-content: center;
+			max-inline-size: 100%;
+		}
+
+		.label {
+			overflow: visible;
+			text-overflow: clip;
+			white-space: normal;
+		}
+	}
+
+	@include metric-tile-layouts.row {
+
+		// One row, so the shared edge is the tile's leading side.
+		.tile + .tile {
+			border-inline-start: $metric-tile-grid-divider;
+		}
+
+		// A height-1 body under the card footer is a few pixels shorter than a
+		// row tile, so shed the tile's block padding at the shared short threshold.
+		@container (max-block-size: #{$widget-short-max-block-size}) {
+
+			.tile {
+				padding-block: 0;
+			}
+		}
+	}
+
+	@include metric-tile-layouts.grid {
+
+		// Two columns: position decides the shared edge. Column two is always an
+		// even child and the first row is always the first two; counting children
+		// holds because the grid renders every tile in order and nothing else.
+		.tile:nth-child(even) {
+			border-inline-start: $metric-tile-grid-divider;
+		}
+
+		.tile:nth-child(n + 3) {
+			border-block-start: $metric-tile-grid-divider;
+		}
+	}
+}
+
+.tile {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--wpds-dimension-gap-md);
+	min-inline-size: 0;
+}
+
+.header {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: var(--wpds-dimension-gap-sm);
+	min-inline-size: 0;
+	color: var(--wpds-color-foreground-content-neutral);
+}
+
+.icon {
+	flex: 0 0 auto;
+	color: var(--wpds-color-foreground-content-neutral-weak);
+}
+
+.label {
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--wpds-color-foreground-content-neutral);
+	font-size: var(--wpds-typography-font-size-md);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tile .value,
+.tile .placeholder {
+	flex: 0 0 auto;
+	max-inline-size: 100%;
+	overflow: hidden;
+	color: var(--wpds-color-foreground-content-neutral);
+	font-size: var(--wpds-typography-font-size-2xl);
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Comparison tiles render value + delta through MetricWithComparison, which
+ * manages its own value font size, so this cell only handles placement. It
+ * hides its overflow so a `preferExact` figure clips here, not at the grid
+ * edge, and falls back to compact; the delta wraps under the figure first. */
+.comparison {
+	display: flex;
+	flex: 0 0 auto;
+	justify-content: center;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	overflow: hidden;
+}
+
+/* MetricValue emits the font-size token without a fallback, and the dashboard
+ * runtime does not always inject the WPDS typography tokens, so pin the metric
+ * total here with explicit fallbacks. */
+.comparison span {
+	font-size: var(--wpds-typography-font-size-xl);
+	line-height: var(--wpds-typography-line-height-xl);
+}
+
+.placeholder {
+	font-weight: var(--wpds-typography-font-weight-emphasis);
+}
+
+.tile .placeholder,
+.tile .message {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+}
+
+/* A figure's height, so a tile without one keeps its label in place. */
+.tile .figureSlot {
+	display: flex;
+	align-items: center;
+	min-block-size: 1em;
+	white-space: normal;
+}

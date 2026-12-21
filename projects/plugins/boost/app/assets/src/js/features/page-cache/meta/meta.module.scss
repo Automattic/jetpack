@@ -30,13 +30,6 @@
 				}
 			}
 
-			.title {
-				margin-bottom: 16px;
-				font-size: 16px;
-				line-height: 1;
-				font-weight: 600;
-			}
-
 			textarea {
 				display: block;
 				margin-bottom: 8px;
@@ -60,13 +53,13 @@
 				font-weight: 400;
 			}
 
-			label {
-				display: block;
-				font-size: 16px;
-				line-height: 1.5;
+			&[data-except-content] .description {
+				font-size: var(--wpds-typography-font-size-md);
+				line-height: var(--wpds-typography-line-height-sm);
 
-				&:not(:last-child) {
-					margin-bottom: 8px;
+				// Same specificity as the `.has-error` rule above, so keep the error red.
+				&:not(.error-message) {
+					color: var(--wpds-color-foreground-content-neutral-weak);
 				}
 			}
 		}
@@ -75,39 +68,13 @@
 			margin-top: 16px;
 		}
 	}
-
-	.see-logs-link {
-		font-size: 16px;
-		line-height: 1.5;
-	}
-
-	.logging-toggle {
-		margin-right: 1em;
-		float: left;
-	}
-
-	.clearfix {
-		clear: both;
-	}
 }
 
-.example-wrapper {
-	position: relative;
-	display: inline;
+.tooltip:global(.icon-tooltip-container) :global(.components-popover__content) {
+	width: 150px;
+	color: var(--jp-black);
+}
 
-	.example-button {
-		position: relative;
-		z-index: 10;
-	}
-
-	.tooltip-wrapper {
-		position: absolute;
-		top: 0;
-		left: -10px;
-		z-index: 9;
-
-		.tooltip :global(.icon-tooltip-container .components-popover__content) {
-			width: 150px;
-		}
-	}
+.example-trigger :global(.icon-tooltip-anchor) {
+	inset-inline-start: -10px;
 }

@@ -1,5 +1,5 @@
-import { test as baseTest, expect } from '_jetpack-e2e-commons/fixtures/base-test';
-import logger from '_jetpack-e2e-commons/logger';
+import { test as baseTest, expect } from '@automattic/_jetpack-e2e-commons/fixtures/base-test';
+import logger from '@automattic/_jetpack-e2e-commons/logger';
 import { SearchUtils } from '../utils/index';
 
 export const SEARCH_API_PATTERN =
@@ -399,14 +399,14 @@ const test = baseTest.extend< object, { searchUtils: SearchUtils } >( {
 			const tag = params.get( 'filter[bool][must][0][term][tag.slug]' );
 
 			if ( category ) {
-				body.results = body.results.filter(
-					( v: { categories?: string | string[] } ) => v?.categories?.includes( category )
+				body.results = body.results.filter( ( v: { categories?: string | string[] } ) =>
+					v?.categories?.includes( category )
 				);
 			}
 
 			if ( tag ) {
-				body.results = body.results.filter(
-					( v: { tags?: string | string[] } ) => v?.tags?.includes( tag )
+				body.results = body.results.filter( ( v: { tags?: string | string[] } ) =>
+					v?.tags?.includes( tag )
 				);
 			}
 

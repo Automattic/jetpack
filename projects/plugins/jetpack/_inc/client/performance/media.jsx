@@ -1,7 +1,8 @@
 import { getRedirectUrl } from '@automattic/jetpack-components';
-import { ProgressBar, ToggleControl } from '@wordpress/components';
+import { ToggleControl } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _x, sprintf } from '@wordpress/i18n';
+import { Progress } from '@wordpress/ui';
 import { Component } from 'react';
 import { connect } from 'react-redux';
 import { FormLegend, FormFieldset } from 'components/forms';
@@ -35,6 +36,20 @@ class Media extends Component {
 		} );
 	};
 
+	toggleShareMenuSetting = () => {
+		this.props.updateOptions( {
+			videopress_share_menu_disabled: ! this.props.getOptionValue(
+				'videopress_share_menu_disabled'
+			),
+		} );
+	};
+
+	toggleDownloadSetting = () => {
+		this.props.updateOptions( {
+			videopress_download_disabled: ! this.props.getOptionValue( 'videopress_download_disabled' ),
+		} );
+	};
+
 	render() {
 		const foundVideoPress = this.props.isModuleFound( 'videopress' );
 
@@ -56,17 +71,12 @@ class Media extends Component {
 		const shouldDisplayStorage =
 			hasVideoPressFeature && ! hasVideoPressUnlimitedStorage && null !== videoPressStorageUsed;
 
-		const bannerText =
-			! hasVideoPressFeature && null !== videoPressStorageUsed && 0 === videoPressStorageUsed
-				? __(
-						'1 free video available. Upgrade now to unlock more videos and 1TB of storage.',
-						'jetpack'
-				  )
-				: __(
-						'You have used your free video. Upgrade now to unlock more videos and 1TB of storage.',
-						'jetpack',
-						/* dummy arg to avoid bad minification */ 0
-				  );
+		// The free plan hosts 5 videos. The storage used can't tell how many of them are left, so
+		// the banner names the plan rather than a count.
+		const bannerText = __(
+			'The free plan includes 5 videos. Delete one to open a slot, or upgrade now to unlock more videos and 1TB of storage.',
+			'jetpack'
+		);
 
 		const videoPressSettings = (
 			<SettingsGroup
@@ -75,6 +85,7 @@ class Media extends Component {
 				module={ videoPress }
 				support={ {
 					link: getRedirectUrl( 'jetpack-support-videopress' ),
+					wpcomLink: 'https://wordpress.com/support/videopress/',
 				} }
 			>
 				<FormLegend className="jp-form-label-wide">{ __( 'VideoPress', 'jetpack' ) }</FormLegend>
@@ -87,7 +98,14 @@ class Media extends Component {
 				</p>
 				{ shouldDisplayStorage && (
 					<div className="media__videopress-storage">
-						<ProgressBar value={ Math.min( ( videoPressStorageUsed / 1000000 ) * 100, 100 ) } />
+						<Progress.Root
+							aria-label={ __( 'VideoPress storage', 'jetpack' ) }
+							value={ Math.min( ( videoPressStorageUsed / 1000000 ) * 100, 100 ) }
+						>
+							<Progress.Track className="media__videopress-storage-track">
+								<Progress.Indicator />
+							</Progress.Track>
+						</Progress.Root>
 						<span>
 							{ createInterpolateElement(
 								sprintf(
@@ -128,6 +146,36 @@ class Media extends Component {
 								label={
 									<span className="jp-form-toggle-explanation">
 										{ __( 'Video Privacy: Restrict views to members of this site', 'jetpack' ) }
+									</span>
+								}
+							/>
+							<ToggleControl
+								__nextHasNoMarginBottom
+								id="videopress-share-menu"
+								disabled={
+									! this.props.getOptionValue( 'videopress' ) ||
+									this.props.isSavingAnyOption( 'videopress_share_menu_disabled' )
+								}
+								checked={ ! this.props.getOptionValue( 'videopress_share_menu_disabled' ) }
+								onChange={ this.toggleShareMenuSetting }
+								label={
+									<span className="jp-form-toggle-explanation">
+										{ __( 'Video Sharing: Allow each video to show its share menu', 'jetpack' ) }
+									</span>
+								}
+							/>
+							<ToggleControl
+								__nextHasNoMarginBottom
+								id="videopress-download"
+								disabled={
+									! this.props.getOptionValue( 'videopress' ) ||
+									this.props.isSavingAnyOption( 'videopress_download_disabled' )
+								}
+								checked={ ! this.props.getOptionValue( 'videopress_download_disabled' ) }
+								onChange={ this.toggleDownloadSetting }
+								label={
+									<span className="jp-form-toggle-explanation">
+										{ __( 'Video Downloads: Allow each video to offer a download', 'jetpack' ) }
 									</span>
 								}
 							/>

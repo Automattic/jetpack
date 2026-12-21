@@ -1,5 +1,5 @@
 /**
- *WARNING: No ES6 modules here. Not transpiled! ****
+ * WARNING: No ES6 modules here. Not transpiled! ****
  */
 
 const fs = require( 'fs' );
@@ -7,7 +7,6 @@ const path = require( 'path' );
 const jetpackWebpackConfig = require( '@automattic/jetpack-webpack-config/webpack' );
 const webpack = jetpackWebpackConfig.webpack;
 const RemoveAssetWebpackPlugin = require( '@automattic/remove-asset-webpack-plugin' );
-const CopyWebpackPlugin = require( 'copy-webpack-plugin' );
 const jsdom = require( 'jsdom' );
 const CopyBlockEditorAssetsPlugin = require( './copy-block-editor-assets' );
 const StaticSiteGeneratorPlugin = require( './static-site-generator-webpack-plugin' );
@@ -20,6 +19,23 @@ const viewSetup = path.join( __dirname, '../extensions', 'view' );
 const blockEditorDirectories = [ 'plugins', 'blocks' ];
 
 /**
+ * Resolves a block script path to either a `.js` or `.jsx` file.
+ * Exactly one variant may exist.
+ *
+ * @param {...string} parts - Path segments of the script, without extension.
+ * @throws {Error} If both `.js` and `.jsx` variants exist for the same script.
+ * @return {?string} The resolved path, or null if neither variant exists.
+ */
+function resolveScript( ...parts ) {
+	const base = path.join( ...parts );
+	const found = [ '.js', '.jsx' ].map( ext => base + ext ).filter( fs.existsSync );
+	if ( found.length > 1 ) {
+		throw new Error( `Ambiguous script: both ${ found.join( ' and ' ) } exist. Pick one.` );
+	}
+	return found[ 0 ] || null;
+}
+
+/**
  * Filters block editor scripts
  *
  * @param {string} type         - script type
@@ -30,9 +46,9 @@ const blockEditorDirectories = [ 'plugins', 'blocks' ];
 function presetProductionExtensions( type, inputDir, presetBlocks ) {
 	return presetBlocks
 		.flatMap( block =>
-			blockEditorDirectories.map( dir => path.join( inputDir, dir, block, `${ type }.js` ) )
+			blockEditorDirectories.map( dir => resolveScript( inputDir, dir, block, type ) )
 		)
-		.filter( fs.existsSync );
+		.filter( Boolean );
 }
 
 const presetPath = path.join( __dirname, '../extensions', 'index.json' );
@@ -49,17 +65,17 @@ const presetBetaBlocks = [ ...presetExperimentalBlocks, ...( presetIndex.beta ||
 
 // Helps split up each block into its own folder view script
 const viewBlocksScripts = presetBetaBlocks.reduce( ( viewBlocks, block ) => {
-	const viewScriptPath = path.join( __dirname, '../extensions/blocks', block, 'view.js' );
-	if ( fs.existsSync( viewScriptPath ) ) {
-		viewBlocks[ block + '/view' ] = [ viewSetup, ...[ viewScriptPath ] ];
+	const viewScriptPath = resolveScript( __dirname, '../extensions/blocks', block, 'view' );
+	if ( viewScriptPath ) {
+		viewBlocks[ block + '/view' ] = [ viewSetup, viewScriptPath ];
 	}
 	return viewBlocks;
 }, {} );
 
 // Helps split up each block into its own folder admin script
 const adminBlocksScripts = presetBetaBlocks.reduce( ( adminBlocks, block ) => {
-	const adminScriptPath = path.join( __dirname, '../extensions/blocks', block, 'admin.js' );
-	if ( fs.existsSync( adminScriptPath ) ) {
+	const adminScriptPath = resolveScript( __dirname, '../extensions/blocks', block, 'admin' );
+	if ( adminScriptPath ) {
 		adminBlocks[ block + '/admin' ] = adminScriptPath;
 	}
 	return adminBlocks;
@@ -107,6 +123,7 @@ const editorNoPostEditorScript = [
 const sharedWebpackConfig = {
 	mode: jetpackWebpackConfig.mode,
 	devtool: jetpackWebpackConfig.devtool,
+	cache: jetpackWebpackConfig.cache( __filename ),
 	output: {
 		...jetpackWebpackConfig.output,
 		path: path.join( __dirname, '../_inc/blocks' ),
@@ -130,10 +147,12 @@ const sharedWebpackConfig = {
 					if ( oldTag ) {
 						oldTag.parentNode.insertBefore( linkTag, oldTag.nextSibling );
 					} else {
+						// eslint-disable-next-line no-undef -- It doesn't know that this part runs in a jsdom browser context.
 						document.head.appendChild( linkTag );
 					}
 
 					// Also insert into any editor-canvas iframes.
+					// eslint-disable-next-line no-undef -- It doesn't know that this part runs in a jsdom browser context.
 					for ( const iframe of document.querySelectorAll( 'iframe[name=editor-canvas]' ) ) {
 						try {
 							const iframeDoc = iframe.contentDocument;
@@ -208,51 +227,48 @@ module.exports = [
 			'editor-experimental': editorExperimentalScript,
 			'editor-beta': editorBetaScript,
 			'editor-no-post-editor': editorNoPostEditorScript,
+			'unavailable-blocks-notice': path.join(
+				__dirname,
+				'../extensions/shared/unavailable-blocks-notice/standalone.ts'
+			),
 			...viewBlocksScripts,
 			...adminBlocksScripts,
 		},
-		plugins: [
-			...sharedWebpackConfig.plugins,
-			new CopyWebpackPlugin( {
-				patterns: [
-					{
-						from: presetPath,
-						to: 'index.json',
+		output: {
+			...sharedWebpackConfig.output,
+			copy: [
+				{
+					from: presetPath,
+					filename: 'index.json',
+				},
+				{
+					from: '**/block.json',
+					filename: '[path][name][ext]',
+					context: path.join( __dirname, '../extensions/blocks' ),
+					// Automatically link scripts and styles
+					transform( content ) {
+						const metadata = JSON.parse( content.toString() );
+						const name = metadata.name.replace( 'jetpack/', '' );
+
+						if ( ! name ) {
+							return metadata;
+						}
+
+						// `editorScript` is required for block.json to be valid and WordPress.org to be able
+						// to parse it before building the page at https://wordpress.org/plugins/jetpack/.
+						// Don't add other scripts or styles while block assets are still enqueued manually
+						// in the backend.
+						const result = {
+							...metadata,
+							editorScript: `jetpack-blocks-editor`,
+						};
+
+						return JSON.stringify( result, null, 4 );
 					},
-				],
-			} ),
-			new CopyWebpackPlugin( {
-				patterns: [
-					{
-						from: '**/block.json',
-						to: '[path][name][ext]',
-						context: path.join( __dirname, '../extensions/blocks' ),
-						noErrorOnMissing: true,
-						// Automatically link scripts and styles
-						transform( content ) {
-							const metadata = JSON.parse( content.toString() );
-							const name = metadata.name.replace( 'jetpack/', '' );
-
-							if ( ! name ) {
-								return metadata;
-							}
-
-							// `editorScript` is required for block.json to be valid and WordPress.org to be able
-							// to parse it before building the page at https://wordpress.org/plugins/jetpack/.
-							// Don't add other scripts or styles while block assets are still enqueued manually
-							// in the backend.
-							const result = {
-								...metadata,
-								editorScript: `jetpack-blocks-editor`,
-							};
-
-							return JSON.stringify( result, null, 4 );
-						},
-					},
-				],
-			} ),
-			new CopyBlockEditorAssetsPlugin(),
-		],
+				},
+			],
+		},
+		plugins: [ ...sharedWebpackConfig.plugins, new CopyBlockEditorAssetsPlugin() ],
 	},
 	// Components configuration
 	{
@@ -278,7 +294,7 @@ module.exports = [
 					if ( ! resource.contextInfo.issuer.includes( 'extensions/shared/i18n-to-php' ) ) {
 						resource.request = path.join(
 							path.dirname( __dirname ),
-							'./extensions/shared/i18n-to-php.js'
+							'./extensions/shared/i18n-to-php.jsx'
 						);
 					}
 				}

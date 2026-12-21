@@ -1,6 +1,7 @@
 import { TextareaControl } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import PlaceholderToken from '../placeholder-token';
 import PlaceholdersHelp from '../placeholders-help';
 import styles from './styles.module.scss';
 import type { ReactNode } from 'react';
@@ -20,6 +21,8 @@ export type MessageTemplateEditorProps = {
 	disabled?: boolean;
 	/** Number of textarea rows. Defaults to 4. */
 	rows?: number;
+	/** Whether to render the placeholders dropdown. Defaults to true. */
+	showPlaceholders?: boolean;
 };
 
 const getDefaultPlaceholder = () =>
@@ -40,8 +43,8 @@ const getDefaultHelpText = () =>
 			'jetpack-publicize-pkg'
 		),
 		{
-			title: <code>{ '{title}' }</code>,
-			url: <code>{ '{url}' }</code>,
+			title: <PlaceholderToken>{ '{title}' }</PlaceholderToken>,
+			url: <PlaceholderToken>{ '{url}' }</PlaceholderToken>,
 		}
 	);
 
@@ -57,7 +60,16 @@ const getDefaultHelpText = () =>
  * @return Element.
  */
 export function MessageTemplateEditor( props: MessageTemplateEditorProps ) {
-	const { value, onChange, label, placeholder, helpText, disabled, rows = 4 } = props;
+	const {
+		value,
+		onChange,
+		label,
+		placeholder,
+		helpText,
+		disabled,
+		rows = 4,
+		showPlaceholders = true,
+	} = props;
 	const resolvedLabel = label ?? __( 'Message template', 'jetpack-publicize-pkg' );
 	const resolvedPlaceholder = placeholder ?? getDefaultPlaceholder();
 	const resolvedHelpText = helpText ?? getDefaultHelpText();
@@ -74,7 +86,7 @@ export function MessageTemplateEditor( props: MessageTemplateEditorProps ) {
 				help={ resolvedHelpText }
 				__nextHasNoMarginBottom={ true }
 			/>
-			<PlaceholdersHelp />
+			{ showPlaceholders && <PlaceholdersHelp /> }
 		</div>
 	);
 }

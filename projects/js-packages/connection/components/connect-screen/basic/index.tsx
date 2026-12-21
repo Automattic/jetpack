@@ -1,7 +1,12 @@
 import { __ } from '@wordpress/i18n';
+import {
+	getRegistrationErrorCode,
+	getRegistrationErrorDisplay,
+} from '../../../helpers/get-connect-screen-error-message';
 import useConnection from '../../use-connection';
 import ConnectScreenVisual from './visual';
-import type { FC, ReactNode } from 'react';
+import type { UseConnectionProps } from '../../use-connection/types';
+import type { ReactNode } from 'react';
 
 export type Props = {
 	// API root
@@ -13,7 +18,7 @@ export type Props = {
 	// The redirect admin UR
 	redirectUri: string;
 	// Additional page elements to show before the call to action
-	children: ReactNode;
+	children?: ReactNode;
 	// The Title
 	title?: string;
 	// The Connect Button label
@@ -36,12 +41,15 @@ export type Props = {
 	footer?: ReactNode;
 	// The logo to display at the top of the component
 	logo?: ReactNode;
-};
+} & Pick< UseConnectionProps, 'trackingContext' | 'trackingPlacement' | 'trackingCallback' >;
 
-/*
+/**
  * The Connection Screen component.
+ *
+ * @param {Props} props - The properties.
+ * @return {import('react').ReactNode} The Connection Screen component.
  */
-const ConnectScreen: FC< Props > = ( {
+function ConnectScreen( {
 	title,
 	buttonLabel,
 	loadingLabel,
@@ -58,27 +66,29 @@ const ConnectScreen: FC< Props > = ( {
 	skipUserConnection,
 	skipPricingPage,
 	logo,
-} ) => {
-	const {
-		handleRegisterSite,
-		siteIsRegistering,
-		userIsConnecting,
-		registrationError,
-		isOfflineMode,
-	} = useConnection( {
-		registrationNonce,
-		redirectUri,
-		apiRoot,
-		apiNonce,
-		autoTrigger,
-		from,
-		skipUserConnection,
-		skipPricingPage,
-	} );
+	trackingContext,
+	trackingPlacement,
+	trackingCallback,
+}: Props ) {
+	const { handleRegisterSite, siteIsRegistering, userIsConnecting, connectError, isOfflineMode } =
+		useConnection( {
+			registrationNonce,
+			redirectUri,
+			apiRoot,
+			apiNonce,
+			autoTrigger,
+			from,
+			skipUserConnection,
+			skipPricingPage,
+			trackingContext,
+			trackingPlacement,
+			trackingCallback,
+		} );
 
-	const displayButtonError = Boolean( registrationError );
+	const displayButtonError = Boolean( connectError );
 	const buttonIsLoading = siteIsRegistering || userIsConnecting;
-	const errorCode = registrationError ? registrationError.response?.code : undefined;
+	const errorCode = getRegistrationErrorCode( connectError );
+	const errorDisplay = getRegistrationErrorDisplay( connectError, isOfflineMode );
 
 	return (
 		<ConnectScreenVisual
@@ -93,6 +103,7 @@ const ConnectScreen: FC< Props > = ( {
 			handleButtonClick={ handleRegisterSite }
 			displayButtonError={ displayButtonError }
 			errorCode={ errorCode }
+			errorDisplay={ errorDisplay }
 			buttonIsLoading={ buttonIsLoading }
 			footer={ footer }
 			isOfflineMode={ isOfflineMode }
@@ -101,6 +112,6 @@ const ConnectScreen: FC< Props > = ( {
 			{ children }
 		</ConnectScreenVisual>
 	);
-};
+}
 
 export default ConnectScreen;

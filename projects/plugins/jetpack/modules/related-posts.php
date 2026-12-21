@@ -38,7 +38,7 @@ class Jetpack_RelatedPosts_Module {
 	 * @return object
 	 */
 	public static function instance() {
-		if ( ! is_a( self::$instance, 'Jetpack_RelatedPosts_Module' ) ) {
+		if ( ! self::$instance instanceof \Jetpack_RelatedPosts_Module ) {
 			self::$instance = new Jetpack_RelatedPosts_Module();
 		}
 
@@ -76,3 +76,6 @@ class Jetpack_RelatedPosts_Module {
 
 // Do it.
 Jetpack_RelatedPosts_Module::instance();
+
+require_once __DIR__ . '/related-posts/abilities/class-related-posts-abilities.php';
+\Automattic\Jetpack\Plugin\Abilities\Related_Posts_Abilities::init();

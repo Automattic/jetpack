@@ -5,9 +5,6 @@
  * @package wpcomsh
  */
 
-// Load Permalinks upsell screen for Atomic sites without the feature.
-require_once __DIR__ . '/permalinks/upsell-permalinks.php';
-
 /**
  * Disables theme and plugin related capabilities if the site doesn't have the required features.
  *
@@ -122,7 +119,7 @@ function wpcomsh_is_theme_install_request() {
 
 /**
  * Whether the current request is a REST API request from the WooCommerce onboarding tasks
- * trying to fetch a recommended payment gateway, or perform installation/activation of a plugin.
+ * trying to fetch a recommended payment gateway, or perform installation/activation of an onboarding plugin.
  *
  * @return bool
  */
@@ -137,6 +134,10 @@ function wpcomsh_is_woocommerce_onboarding_plugin_request() {
 	$editable_methods = wpcomsh_get_rest_methods_as_array( \WP_REST_Server::EDITABLE );
 
 	if ( ! wpcomsh_is_wp_rest_request_matching( '@^/' . $wp_json_prefix . '/wc-admin/plugins/install@', $editable_methods ) && ! wpcomsh_is_wp_rest_request_matching( '@^/' . $wp_json_prefix . '/wc-admin/plugins/activate@', $editable_methods ) ) {
+		return false;
+	}
+
+	if ( ! wpcomsh_has_only_woocommerce_onboarding_plugins( $GLOBALS['wpcomsh_woocommerce_plugins_request'] ?? null ) ) {
 		return false;
 	}
 
@@ -171,6 +172,46 @@ function wpcomsh_is_woocommerce_onboarding_plugin_request() {
 	}
 
 	return false;
+}
+
+/**
+ * Keeps the WooCommerce plugin install or activation request being dispatched, as capability checks can't see it.
+ *
+ * @param WP_REST_Response|WP_HTTP_Response|WP_Error|mixed $response Result to send to the client.
+ * @param array                                            $handler  Route handler used for the request.
+ * @param WP_REST_Request                                  $request  Request used to generate the response.
+ * @return WP_REST_Response|WP_HTTP_Response|WP_Error|mixed Unchanged $response.
+ */
+function wpcomsh_remember_woocommerce_plugins_request( $response, $handler, $request ) {
+	if ( preg_match( '@^/wc-admin/plugins/(install|activate)@', $request->get_route() ) ) {
+		$GLOBALS['wpcomsh_woocommerce_plugins_request'] = $request;
+	}
+
+	return $response;
+}
+add_filter( 'rest_request_before_callbacks', 'wpcomsh_remember_woocommerce_plugins_request', 10, 3 );
+
+/**
+ * Whether a WooCommerce plugin install or activation request names only onboarding plugins.
+ *
+ * @param WP_REST_Request|null $request The request.
+ * @return bool
+ */
+function wpcomsh_has_only_woocommerce_onboarding_plugins( $request ) {
+	$onboarding_plugins = array(
+		// Payments: the suggestions wc-calypso-bridge keeps on trials (WC_Calypso_Bridge_Free_Trial_Payment_Restrictions).
+		'woocommerce-gateway-stripe',
+		'woocommerce-payments',
+		'woocommerce-paypal-payments',
+		// Tax: AUTOMATION_PLUGINS in the wc-calypso-bridge tax task.
+		'jetpack',
+		'woocommerce-services',
+	);
+
+	// Read and split the list exactly as WooCommerce does, so both see the same plugins.
+	$plugins = $request ? $request['plugins'] : null;
+
+	return is_string( $plugins ) && ! array_diff( explode( ',', $plugins ), $onboarding_plugins );
 }
 
 /**
@@ -211,49 +252,6 @@ function wpcomsh_get_rest_methods_as_array( $method ) {
 		explode( ',', $method )
 	);
 }
-
-/**
- * If this site does NOT have the 'options-permalink' feature, remove the Settings > Permalinks submenu item.
- */
-function wpcomsh_maybe_remove_permalinks_menu_item() {
-	if ( wpcom_site_has_feature( WPCOM_Features::OPTIONS_PERMALINK ) ) {
-		return;
-	}
-	remove_submenu_page( 'options-general.php', 'options-permalink.php' );
-	// Add replacement upsell submenu on Atomic sites without the feature.
-	if ( function_exists( 'wpcomsh_permalinks_upsell_page_on_atomic_sites' ) ) {
-		wpcomsh_permalinks_upsell_page_on_atomic_sites();
-	}
-}
-add_action( 'admin_menu', 'wpcomsh_maybe_remove_permalinks_menu_item' );
-
-/**
- * If this site does NOT have the 'options-permalink' feature, disable the /wp-admin/options-permalink.php page.
- * But always allow proxied users to access the permalink options page.
- */
-function wpcomsh_maybe_disable_permalink_page() {
-	if ( wpcom_site_has_feature( WPCOM_Features::OPTIONS_PERMALINK ) ) {
-		return;
-	}
-	if ( ! ( defined( 'AT_PROXIED_REQUEST' ) && AT_PROXIED_REQUEST ) ) {
-		wp_die(
-			esc_html__( 'You do not have permission to access this page.', 'wpcomsh' ),
-			'',
-			array(
-				'back_link' => true,
-				'response'  => 403,
-			)
-		);
-	} else {
-		add_action(
-			'admin_notices',
-			function () {
-				echo '<div class="notice notice-warning"><p>' . esc_html__( 'Proxied only: You can see this because you are proxied. Do not use this if you don\'t know why you are here.', 'wpcomsh' ) . '</p></div>';
-			}
-		);
-	}
-}
-add_action( 'load-options-permalink.php', 'wpcomsh_maybe_disable_permalink_page' );
 
 /**
  * Restrict selectable files in the Media uploader by setting Plupload filters only.

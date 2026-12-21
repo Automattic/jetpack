@@ -2,308 +2,79 @@
 /**
  * Search Results block render.
  *
- * Renders three sibling regions inside a single block wrapper:
- *  - the results list (skeleton while loading, then live results),
- *  - the empty-state message (gated by `state.showNoResults`),
- *  - the error message (gated by `state.showError`).
+ * Group-like wrapper that emits `$content` (the serialized inner block
+ * markup). Each inner result block handles its own state via the
+ * Interactivity API store; this block contributes only the surrounding
+ * chrome (block-wrapper attrs derived from color/spacing/border/typography
+ * supports).
  *
- * The store's existing visibility flags ensure exactly one message is
- * visible at a time, so the regions can coexist without extra wiring.
+ * Free-plan attribution: the Jetpack colophon must appear on every
+ * free-plan results page. If an author has removed the
+ * `jetpack-search/powered-by` block from the panel (or never had one in
+ * their pattern), this renderer appends a canonical render of it on the
+ * way out so the attribution is structurally non-removable. Paid-plan
+ * sites are unaffected — authors can keep, hide, or delete the block
+ * freely.
  *
  * @package automattic/jetpack-search
  */
 
 namespace Automattic\Jetpack\Search;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 // phpcs:disable VariableAnalysis.CodeAnalysis.VariableAnalysis.UndefinedVariable
 
-/**
- * Per-layout feature flags driving the SSR template below. Edit.js renders
- * each layout as its own explicit JSX template (no shared feature-flag
- * map) — the JS preview prioritizes readability over DRY since each
- * sample list is short. PHP keeps the flag-table form because the
- * Interactivity-bound DOM is identical across layouts and only the
- * `<?php if ?>` gates around image / path / price / rating / date
- * sections differ.
- *
- * @param string $layout Layout key.
- * @return array{modifier:string, show_content:bool, show_date:bool, show_image:bool, show_path:bool, show_price:bool, show_rating:bool}
- */
-$resolve_layout = static function ( $layout ) {
-	$map = array(
-		'compact'  => array(
-			'modifier'     => 'compact',
-			'show_image'   => false,
-			'show_path'    => false,
-			'show_content' => false,
-			'show_date'    => true,
-			'show_price'   => false,
-			'show_rating'  => false,
-		),
-		'expanded' => array(
-			'modifier'     => 'expanded',
-			'show_image'   => true,
-			'show_path'    => true,
-			'show_content' => true,
-			'show_date'    => true,
-			'show_price'   => false,
-			'show_rating'  => false,
-		),
-		'product'  => array(
-			'modifier'     => 'product',
-			'show_image'   => true,
-			'show_path'    => false,
-			'show_content' => false,
-			'show_date'    => false,
-			'show_price'   => true,
-			'show_rating'  => true,
-		),
+// Author-set post-type scope for this search experience. The constraint
+// shape (`{ include: string[], exclude: string[] }`) round-trips through
+// `Filter_Post_Type::build_constraint()` for slug sanitization + the live
+// searchable-types allowlist, then seeds the `state.staticPostTypes` slot
+// the store reads in `fetchResults()`. One writer per page (a search-
+// results region is singular by design), so no merge — straight overwrite
+// of the slot's deep-merge entry. The block attribute is `postTypeMode`
+// (renamed from the helper's neutral `mode` prop to avoid colliding with
+// any future generic `mode` attribute on this block).
+$scope = Filter_Post_Type::build_constraint(
+	array(
+		'mode'      => ( $attributes['postTypeMode'] ?? 'exclude' ) === 'include' ? 'include' : 'exclude',
+		'postTypes' => $attributes['postTypes'] ?? array(),
+	)
+);
+if ( function_exists( 'wp_interactivity_state' ) && ( ! empty( $scope['include'] ) || ! empty( $scope['exclude'] ) ) ) {
+	wp_interactivity_state( 'jetpack-search', array( 'staticPostTypes' => $scope ) );
+}
+
+// Results-per-page: author override via `resultsPerPage`, falling back live
+// to the site's Reading setting so a later change to `posts_per_page` still
+// takes effect on pages that leave this unset.
+$results_per_page = Helper::resolve_results_per_page( (int) ( $attributes['resultsPerPage'] ?? 0 ) );
+if ( function_exists( 'wp_interactivity_state' ) ) {
+	wp_interactivity_state( 'jetpack-search', array( 'resultsPerPage' => $results_per_page ) );
+}
+
+// Load the WordPress.com Tracks consumer (drains `window._tkq`) so the
+// TrainTracks render/interact events the store pushes actually get sent.
+// Enqueuing here loads it exactly on pages where the Search blocks render,
+// across all blocks experiences. Skipped when tracking is suppressed.
+if ( ! Search_Blocks::is_tracking_disabled() ) {
+	Helper::enqueue_tracks_script();
+}
+
+$panel_content = $content; // @phan-suppress-current-line PhanUndeclaredGlobalVariable -- $content is provided by WP at block render.
+
+if ( Search_Blocks::is_free_plan() && false === strpos( $panel_content, 'wp-block-jetpack-search-powered-by' ) ) {
+	$panel_content .= render_block(
+		array(
+			'blockName' => 'jetpack-search/powered-by',
+			'attrs'     => array(),
+		)
 	);
-	return $map[ $layout ] ?? $map['expanded'];
-};
-
-// @phan-suppress-next-line PhanUndeclaredGlobalVariable
-$attrs  = (array) $attributes;
-$layout = $attrs['layout'] ?? 'expanded';
-// Pre-rename block markup used `card` for what is now `expanded`. Promote
-// the legacy value so saved content keeps rendering correctly instead of
-// falling through `$resolve_layout`'s unknown-layout fallback. Mirrors the
-// JS-side normalization in edit.js.
-if ( 'card' === $layout ) {
-	$layout = 'expanded';
-}
-$features      = $resolve_layout( $layout );
-$wrapper_class = 'jetpack-search-results--' . $features['modifier'];
-$wrapper_attrs = get_block_wrapper_attributes( array( 'class' => $wrapper_class ) );
-
-// Pre-hydration loading state. Skeleton items below render server-side only
-// when the URL carries a query/filter that will trigger an initial fetch on
-// hydration; otherwise emitting them would freeze placeholder rows on a bare
-// /search/ page where no fetch ever fires. Once JS hydrates,
-// `data-wp-bind--hidden="state.skeletonHidden"` takes over visibility.
-$is_initial_loading = Search_Blocks::is_initial_loading();
-$skeleton_count     = 'compact' === $layout ? 6 : 4;
-
-// `trim()` so a whitespace-only attribute (e.g. an author who saved spaces)
-// still falls back to the default copy instead of rendering a blank message.
-$no_results_message = trim( (string) ( $attrs['noResultsMessage'] ?? '' ) );
-if ( '' === $no_results_message ) {
-	$no_results_message = __( 'No results found. Try a different search.', 'jetpack-search-pkg' );
-}
-
-$error_message = trim( (string) ( $attrs['errorMessage'] ?? '' ) );
-if ( '' === $error_message ) {
-	$error_message = __( 'Something went wrong. Please try again.', 'jetpack-search-pkg' );
 }
 ?>
-<div
-	<?php echo wp_kses_data( $wrapper_attrs ); ?>
-	data-wp-interactive="jetpack-search"
-	data-wp-init="callbacks.initialize"
-	data-wp-bind--aria-busy="state.isLoading"
->
-	<ul
-		class="jetpack-search-results__list"
-		aria-live="polite"
-	>
-		<?php if ( $is_initial_loading ) : ?>
-			<?php for ( $i = 0; $i < $skeleton_count; $i++ ) : ?>
-				<li
-					class="jetpack-search-results__item jetpack-search-results__item--skeleton"
-					data-wp-bind--hidden="state.skeletonHidden"
-					aria-hidden="true"
-				>
-					<?php if ( 'product' === $layout ) : ?>
-						<div class="jetpack-search-skeleton jetpack-search-skeleton--product-image"></div>
-						<div class="jetpack-search-results__copy">
-							<div class="jetpack-search-skeleton jetpack-search-skeleton--title"></div>
-							<div class="jetpack-search-skeleton jetpack-search-skeleton--title-secondary"></div>
-						</div>
-					<?php elseif ( 'compact' === $layout ) : ?>
-						<div class="jetpack-search-results__copy">
-							<div class="jetpack-search-skeleton jetpack-search-skeleton--title"></div>
-						</div>
-					<?php else : ?>
-						<div class="jetpack-search-results__copy">
-							<div class="jetpack-search-skeleton jetpack-search-skeleton--title"></div>
-							<div class="jetpack-search-skeleton jetpack-search-skeleton--path"></div>
-							<div class="jetpack-search-skeleton jetpack-search-skeleton--meta"></div>
-						</div>
-						<div class="jetpack-search-skeleton jetpack-search-skeleton--image"></div>
-					<?php endif; ?>
-				</li>
-			<?php endfor; ?>
-		<?php endif; ?>
-		<template
-			data-wp-each--result="state.results"
-			data-wp-key="context.result.id"
-		>
-			<li class="jetpack-search-results__item">
-				<?php if ( $features['show_image'] && 'product' === $layout ) : ?>
-					<a
-						class="jetpack-search-results__product-image-link"
-						data-wp-bind--href="context.result.permalink"
-						tabindex="-1"
-						aria-hidden="true"
-					>
-						<span
-							class="jetpack-search-results__product-image"
-							data-wp-bind--hidden="!context.result.imageUrl"
-							data-wp-style--background-image="context.result.imageBackgroundImage"
-						></span>
-						<span
-							class="jetpack-search-results__product-image-placeholder"
-							data-wp-bind--hidden="context.result.imageUrl"
-						></span>
-					</a>
-				<?php endif; ?>
-				<div class="jetpack-search-results__copy">
-					<h3 class="jetpack-search-results__title">
-						<a
-							class="jetpack-search-results__title-link"
-							data-wp-bind--href="context.result.permalink"
-						>
-							<span
-								data-wp-bind--hidden="context.result.hasTitlePieces"
-								data-wp-text="context.result.title"
-							></span>
-							<template
-								data-wp-each--piece="context.result.titlePieces"
-								data-wp-key="context.piece.index"
-							>
-								<span
-									data-wp-text="context.piece.text"
-									data-wp-class--jetpack-search-results__highlight="context.piece.isHighlight"
-								></span>
-							</template>
-						</a>
-					</h3>
-					<?php if ( $features['show_content'] ) : ?>
-						<div
-							class="jetpack-search-results__content"
-							data-wp-bind--hidden="!context.result.hasContentPieces"
-						>
-							<template
-								data-wp-each--piece="context.result.contentPieces"
-								data-wp-key="context.piece.index"
-							>
-								<span
-									data-wp-text="context.piece.text"
-									data-wp-class--jetpack-search-results__highlight="context.piece.isHighlight"
-								></span>
-							</template>
-						</div>
-					<?php endif; ?>
-					<?php if ( $features['show_path'] ) : ?>
-						<div
-							class="jetpack-search-results__path"
-							data-wp-bind--hidden="!context.result.path"
-							data-wp-text="context.result.path"
-						></div>
-					<?php endif; ?>
-					<?php if ( $features['show_price'] ) : ?>
-						<div
-							class="jetpack-search-results__price"
-							data-wp-bind--hidden="!context.result.hasPrice"
-						>
-							<del
-								class="jetpack-search-results__price-regular"
-								data-wp-bind--hidden="!context.result.hasSalePrice"
-								data-wp-text="context.result.formattedRegularPrice"
-							></del>
-							<ins
-								class="jetpack-search-results__price-sale"
-								data-wp-bind--hidden="!context.result.hasSalePrice"
-								data-wp-text="context.result.formattedSalePrice"
-							></ins>
-							<span
-								class="jetpack-search-results__price-current"
-								data-wp-bind--hidden="context.result.hasSalePrice"
-								data-wp-text="context.result.formattedPrice"
-							></span>
-						</div>
-					<?php endif; ?>
-					<?php if ( $features['show_rating'] ) : ?>
-						<div
-							class="jetpack-search-results__rating"
-							role="img"
-							data-wp-bind--hidden="!context.result.hasRating"
-							data-wp-bind--aria-label="context.result.ratingAriaLabel"
-						>
-							<span class="jetpack-search-results__rating-stars" aria-hidden="true">
-								<span
-									class="jetpack-search-results__rating-fill"
-									data-wp-style--width="context.result.ratingPercent"
-								></span>
-							</span>
-							<span
-								class="jetpack-search-results__rating-count"
-								aria-hidden="true"
-								data-wp-text="context.result.reviewCountLabel"
-							></span>
-						</div>
-					<?php endif; ?>
-					<?php if ( 'product' === $layout ) : ?>
-						<div
-							class="jetpack-search-results__match-hint"
-							data-wp-bind--hidden="!context.result.matchHint"
-						>
-							<mark>
-								<span data-wp-bind--hidden="!context.result.matchHintIsComments">
-									<?php esc_html_e( 'Matches comments', 'jetpack-search-pkg' ); ?>
-								</span>
-								<span data-wp-bind--hidden="context.result.matchHintIsComments">
-									<?php esc_html_e( 'Matches content', 'jetpack-search-pkg' ); ?>
-								</span>
-							</mark>
-						</div>
-					<?php endif; ?>
-					<?php if ( $features['show_date'] ) : ?>
-						<div class="jetpack-search-results__meta">
-							<span
-								class="jetpack-search-results__date"
-								data-wp-bind--hidden="!context.result.dateLabel"
-								data-wp-text="context.result.dateLabel"
-							></span>
-						</div>
-					<?php endif; ?>
-				</div>
-				<?php if ( $features['show_image'] && 'product' !== $layout ) : ?>
-					<a
-						class="jetpack-search-results__image-link"
-						data-wp-bind--href="context.result.permalink"
-						tabindex="-1"
-						aria-hidden="true"
-					>
-						<img
-							class="jetpack-search-results__image"
-							data-wp-bind--src="context.result.imageUrl"
-							data-wp-bind--hidden="!context.result.imageUrl"
-							alt=""
-						/>
-						<span
-							class="jetpack-search-results__image-placeholder"
-							data-wp-bind--hidden="context.result.imageUrl"
-							aria-hidden="true"
-						></span>
-					</a>
-				<?php endif; ?>
-			</li>
-		</template>
-	</ul>
-	<div
-		class="jetpack-search-results__no-results"
-		data-wp-bind--hidden="!state.showNoResults"
-		hidden
-	>
-		<p><?php echo esc_html( $no_results_message ); ?></p>
-	</div>
-	<div
-		class="jetpack-search-results__error"
-		data-wp-bind--hidden="!state.showError"
-		role="alert"
-		hidden
-	>
-		<p><?php echo esc_html( $error_message ); ?></p>
-	</div>
+<div <?php echo wp_kses_data( get_block_wrapper_attributes( array( 'class' => 'jetpack-search-search-results' ) ) ); ?>>
+	<?php
+	echo $panel_content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Inner block HTML is already escaped by each child block's renderer; auto-injected powered-by output is rendered through render_block() and escaped by its own renderer.
+	?>
 </div>

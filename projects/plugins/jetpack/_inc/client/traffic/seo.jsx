@@ -19,11 +19,12 @@ import SimpleNotice from 'components/notice';
 import SettingsCard from 'components/settings-card';
 import SettingsGroup from 'components/settings-group';
 import analytics from 'lib/analytics';
-import { FEATURE_ADVANCED_SEO } from 'lib/plans/constants';
 import {
 	getSiteIcon,
 	isSeoEnhancerAvailable,
 	getSiteRepresentativeImage,
+	isAiEnabled,
+	isAiSeoEnabled,
 } from 'state/initial-state';
 import { siteHasFeature } from 'state/site';
 import { isFetchingPluginsData, isPluginActive } from 'state/site/plugins';
@@ -148,7 +149,7 @@ export const SEO = withModuleSettingsFormHelpers(
 								'Button caption',
 								'jetpack',
 								/* dummy arg to avoid bad minification */ 0
-						  ) }
+							) }
 				</Button>
 			);
 		};
@@ -158,9 +159,9 @@ export const SEO = withModuleSettingsFormHelpers(
 				hasSeoTools = !! seo.module,
 				isSeoActive = this.props.getOptionValue( seo.module ),
 				customSeoTitles = this.props.getOptionValue( 'advanced_seo_title_formats' ),
-				frontPageMetaDescription = this.props.getOptionValue(
-					'advanced_seo_front_page_description'
-				);
+				// Users who can't manage options don't get the setting.
+				frontPageMetaDescription =
+					this.props.getOptionValue( 'advanced_seo_front_page_description' ) ?? '';
 
 			const siteData = {
 				title: this.props.siteData.name || '',
@@ -189,17 +190,25 @@ export const SEO = withModuleSettingsFormHelpers(
 					frontPageMetaDescription.length < this.constants.frontPageMetaMaxLength,
 			} );
 
-			// Destructure feature out to ensure our explicit prop takes precedence
-			const { feature: _ignoredFeature, ...restProps } = this.props;
 			return (
 				<SettingsCard
-					{ ...restProps }
+					{ ...this.props }
 					header={ _x( 'Search engine optimization', 'Settings header', 'jetpack' ) }
-					feature={ FEATURE_ADVANCED_SEO }
 					module={ seo.module }
 					saveDisabled={ this.props.isSavingAnyOption( this.constants.moduleOptionsArray ) }
 					hideButton={ hasConflictingSeoPlugin || ! hasSeoTools }
 				>
+					{ hasSeoTools && hasConflictingSeoPlugin && (
+						<div className="jp-settings-card__notice">
+							<SimpleNotice showDismiss={ false }>
+								{ sprintf(
+									/* translators: %s is the name of conflicting SEO plugin */
+									__( 'Your SEO settings are managed by the following plugin: %s', 'jetpack' ),
+									conflictingSeoPlugins[ 0 ].name
+								) }
+							</SimpleNotice>
+						</div>
+					) }
 					{ hasSeoTools && (
 						<SettingsGroup
 							hasChild
@@ -211,17 +220,9 @@ export const SEO = withModuleSettingsFormHelpers(
 									'jetpack'
 								),
 								link: getRedirectUrl( 'jetpack-support-seo-tools' ),
+								wpcomLink: 'https://wordpress.com/support/seo/seo-tools/',
 							} }
 						>
-							{ hasConflictingSeoPlugin && (
-								<SimpleNotice showDismiss={ false }>
-									{ sprintf(
-										/* translators: %s is the name of conflicting SEO plugin */
-										__( 'Your SEO settings are managed by the following plugin: %s', 'jetpack' ),
-										conflictingSeoPlugins[ 0 ].name
-									) }
-								</SimpleNotice>
-							) }
 							<p>
 								{ __(
 									'Take control of the way search engines represent your site. With Jetpack’s SEO tools you can preview how your content will look on popular search engines and change items like your site name and tagline in seconds.',
@@ -249,7 +250,9 @@ export const SEO = withModuleSettingsFormHelpers(
 										__nextHasNoMarginBottom={ true }
 										id="seo-enhancer"
 										disabled={
-											! this.props.getOptionValue( 'seo-tools' ) || ! this.props.hasSeoEnhancer
+											! this.props.getOptionValue( 'seo-tools' ) ||
+											! this.props.hasSeoEnhancer ||
+											! this.props.aiSeoEnabled
 										}
 										checked={
 											this.props.hasSeoEnhancer &&
@@ -265,6 +268,19 @@ export const SEO = withModuleSettingsFormHelpers(
 											</span>
 										}
 									/>
+									{ this.props.getOptionValue( 'seo-tools' ) && ! this.props.aiSeoEnabled && (
+										<span className="jp-form-setting-explanation">
+											{ this.props.aiEnabled
+												? __(
+														'AI SEO is turned off for this site, so nothing is generated. Your choice is saved and applies again when AI SEO is turned back on.',
+														'jetpack'
+													)
+												: __(
+														'Jetpack AI is turned off for this site, so nothing is generated. Your choice is saved and applies again when Jetpack AI is turned back on.',
+														'jetpack'
+													) }
+										</span>
+									) }
 								</FormFieldset>
 							) }
 						</SettingsGroup>
@@ -277,6 +293,8 @@ export const SEO = withModuleSettingsFormHelpers(
 								'jetpack'
 							),
 							link: getRedirectUrl( 'jetpack-support-canonical-urls' ),
+							wpcomLink:
+								'https://wordpress.com/support/seo/seo-tools/#add-canonical-urls-to-archive-pages',
 						} }
 					>
 						<ModuleToggle
@@ -429,5 +447,12 @@ export default connect( state => {
 		seoEnhancerAvailable: isSeoEnhancerAvailable( state ),
 		state,
 		hasSeoEnhancer: siteHasFeature( state, 'ai-seo-enhancer' ),
+		// The server-composed AI gate chain: with it closed nothing generates,
+		// so the control says so rather than accepting a change that cannot
+		// take effect.
+		aiEnabled: isAiEnabled( state ),
+		// Automatic generation sits under the AI SEO feature, so the toggle
+		// follows it rather than the site-wide switch alone.
+		aiSeoEnabled: isAiSeoEnabled( state ),
 	};
 } )( SEO );

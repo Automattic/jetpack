@@ -1,17 +1,18 @@
-@use "@automattic/jetpack-base-styles/gutenberg-base-styles" as gb;
+@use "@wordpress/base-styles/colors";
+@use "@wordpress/base-styles/variables";
 
 .wp-block-premium-content-container .premium-content-tabs {
 	align-items: center;
-	background: gb.$white;
-	color: gb.$gray-700;
+	background: colors.$white;
+	color: colors.$gray-700;
 	display: flex;
 	flex-wrap: wrap;
-	font-family: gb.$default-font;
-	font-size: gb.$default-font-size;
+	font-family: variables.$default-font;
+	font-size: variables.$default-font-size;
 	position: relative;
 	margin: 0 0 0 -1px;
 	padding: 8px 14px;
-	border: 1px solid gb.$gray-900;
+	border: 1px solid colors.$gray-900;
 	border-radius: 2px;
 }
 
@@ -34,18 +35,6 @@
 	margin: 0;
 }
 
-.membership-button__disclaimer {
-	color: var(--color-gray-200);
-	flex-basis: 100%;
-	margin: 0;
-	font-style: italic;
-}
-
-.membership-button__disclaimer a {
-	color: var(--color-gray-400);
-	line-height: 36px;
-}
-
 /* Subscribe/Login buttons */
 
 .wp-block-buttons .wp-block[data-type="jetpack/recurring-payments"] {
@@ -65,7 +54,7 @@
 
 %button-outline-style {
 	background-color: unset;
-	color: gb.$gray-800;
+	color: colors.$gray-800;
 }
 
 .wp-block-premium-content-login-button,
@@ -95,4 +84,29 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
+}
+
+.wp-block-premium-content-container {
+
+	.wp-premium-content-logged-out-view:not([hidden]) {
+		background-color: color-mix(in sRGB, currentColor 5%, transparent);
+		border: 2px dashed color-mix(in sRGB, currentColor 35%, transparent);
+		border-radius: 4px;
+		padding-block: 0 16px;
+		padding-inline: 16px;
+	}
+
+	.wp-premium-content-logged-out-view__header {
+		background-color: color-mix(in sRGB, currentColor 8%, transparent);
+		border-block-end: 1px dashed color-mix(in sRGB, currentColor 25%, transparent);
+		font-family: variables.$default-font;
+		font-size: variables.$default-font-size;
+		font-weight: 600;
+		line-height: 1.4;
+		margin-block: 0 16px;
+		margin-inline: -16px;
+		padding-block: 8px;
+		padding-inline: 16px;
+		user-select: none;
+	}
 }

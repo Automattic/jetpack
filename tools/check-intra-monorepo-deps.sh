@@ -2,7 +2,7 @@
 
 set -eo pipefail
 
-cd $(dirname "${BASH_SOURCE[0]}")/..
+cd "$(dirname "${BASH_SOURCE[0]}")"/..
 BASE=$PWD
 . "$BASE/tools/includes/check-osx-bash-version.sh"
 . "$BASE/tools/includes/chalk-lite.sh"
@@ -41,7 +41,7 @@ AUTO_SUFFIX=false
 CL_FILENAME=
 RELEASEBRANCH=false
 DO_PNPM_LOCK=true
-while getopts ":uUvhHRPan:" opt; do
+while getopts ":uUvhRPan:" opt; do
 	case ${opt} in
 		u)
 			UPDATE=true
@@ -59,8 +59,7 @@ while getopts ":uUvhHRPan:" opt; do
 		v)
 			VERBOSE=true
 			;;
-		H|R)
-			# -H is an old name, kept for back compat.
+		R)
 			RELEASEBRANCH=true
 			;;
 		P)
@@ -98,7 +97,7 @@ if $RELEASEBRANCH; then
 	debug "Checking for release branch for -R"
 	BRANCH="$(git symbolic-ref --short HEAD)"
 	if [[ "$BRANCH" == */branch-* ]]; then
-		for k in $(jq -r --arg prefix "${BRANCH%%/*}" '.extra["release-branch-prefix"] | if type == "array" then . else [ . ] end | if index( $prefix ) then input_filename | capture( "projects/(?<s>[^/]+/[^/]+)/composer.json" ).s else empty end' projects/*/*/composer.json); do
+		for k in $(jq -r --arg prefix "${BRANCH%%/*}" 'if .extra["release-branch-prefix"] == $prefix then input_filename | capture( "projects/(?<s>[^/]+/[^/]+)/composer.json" ).s else empty end' projects/*/*/composer.json); do
 			debug "Release branch matches $k"
 			SKIPSLUGS[$k]=$k
 		done
@@ -118,13 +117,14 @@ spin
 debug "Fetching PHP package versions"
 
 init_changelogger
+# shellcheck disable=SC2120
 function get_packages {
 	local PKGS
 	if [[ -z "$1" ]]; then
 		PACKAGES='{}'
 		PKGS=( "$BASE"/projects/packages/*/composer.json )
 	elif [[ "$1" == packages/* ]]; then
-		PKGS=( "$BASE"/projects/$1/composer.json )
+		PKGS=( "$BASE/projects/$1/composer.json" )
 	else
 		PKGS=()
 	fi
@@ -301,7 +301,7 @@ while [[ ${#PIDS[@]} -gt 0 ]]; do
 	if ! wait -fn -p P "${!PIDS[@]}"; then
 		EXIT=1
 	fi
-	unset PIDS[$P]
+	unset "PIDS[$P]"
 done
 
 spinclear

@@ -1,6 +1,14 @@
 {
 	"extends": "jetpack-js-tools/tsconfig.base.json",
 	// List all sources and source-containing subdirs.
-	"include": [ "./src/client", "routes/**/*", "./declarations.d.ts" ],
-	"files": [ "./global.d.ts" ]
+	"include": [
+		"./src/client",
+		"./src/dashboard",
+		"routes/**/*",
+		"widgets/**/*",
+		"./declarations.d.ts",
+		"./wordpress-augmentations.d.ts"
+	],
+	// Overriding `files` drops the base list, so re-add the console matcher types tests rely on.
+	"files": [ "./global.d.ts", "../../../tools/js-tools/jest/setup-console.d.ts" ]
 }

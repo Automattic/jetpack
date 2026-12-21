@@ -1,19 +1,22 @@
+import ExceptPanel from './except-panel';
 import styles from './collapsible-meta.module.scss';
-import { Button } from '@automattic/jetpack-components';
-import { useState } from 'react';
+import { chevronDown, chevronUp } from '@wordpress/icons';
+import { IconButton } from '@wordpress/ui';
+import { useId, useState } from 'react';
+import clsx from 'clsx';
 import type { ReactNode } from 'react';
-import ChevronDown from '$svg/chevron-down';
-import ChevronUp from '$svg/chevron-up';
 import { recordBoostEvent } from '$lib/utils/analytics';
+import type { TracksEventProperties } from '$lib/utils/analytics';
 
 type CollapsibleMetaProps = {
 	children: ReactNode;
+	exceptions?: string[];
+	countExceptions?: boolean;
 	header?: ReactNode;
-	summary?: ReactNode;
-	toggleText: string;
-	headerText?: string;
+	toggleText?: string;
+	compactHeader?: boolean;
 	tracksEvent?: string;
-	extraButtons?: ReactNode;
+	tracksEventProps?: TracksEventProperties;
 	onToggleHandler?: ( isExpanded: boolean ) => void;
 };
 
@@ -22,15 +25,17 @@ type CollapsibleMetaProps = {
  */
 const CollapsibleMeta = ( {
 	children,
+	exceptions,
+	countExceptions = false,
 	header = null,
-	summary = null,
 	toggleText = '',
 	tracksEvent = '',
-	extraButtons = null,
-	headerText = '',
+	tracksEventProps = {},
+	compactHeader = false,
 	onToggleHandler = () => {},
 }: CollapsibleMetaProps ) => {
 	const [ isExpanded, setIsExpanded ] = useState( false );
+	const contentId = useId();
 
 	const onToggle = () => {
 		const newIsExpanded = ! isExpanded;
@@ -39,41 +44,56 @@ const CollapsibleMeta = ( {
 		if ( tracksEvent !== '' ) {
 			recordBoostEvent( tracksEvent, {
 				status: newIsExpanded ? 'open' : 'close',
+				...tracksEventProps,
 			} );
 		}
 	};
 
+	if ( exceptions ) {
+		return (
+			<ExceptPanel
+				exceptions={ exceptions }
+				countExceptions={ countExceptions }
+				isExpanded={ isExpanded }
+				onToggle={ onToggle }
+			>
+				{ children }
+			</ExceptPanel>
+		);
+	}
+
 	/*
 	 * The header of the collapsible meta section.
-	 * It displays the header, extra buttons and the toggle button.
+	 * It displays the header and the toggle button.
 	 */
 	const sectionHeader = (
-		<div className={ styles.header }>
-			{ header ? header : <div className={ styles.summary }>{ headerText }</div> }
+		<div className={ clsx( styles.header, { [ styles[ 'compact-header' ] ]: compactHeader } ) }>
+			{ header }
 			<div className={ styles.actions }>
-				{ extraButtons && extraButtons }{ ' ' }
-				<Button
-					variant="link"
+				<IconButton
+					icon={ isExpanded ? chevronUp : chevronDown }
+					label={ toggleText }
 					size="small"
-					weight="regular"
-					icon={ isExpanded ? <ChevronUp /> : <ChevronDown /> }
-					className={ styles[ 'edit-button' ] }
+					variant="minimal"
+					tone="neutral"
+					aria-expanded={ isExpanded }
+					aria-controls={ contentId }
 					onClick={ onToggle }
-				>
-					{ toggleText }
-				</Button>
+				/>
 			</div>
 		</div>
 	);
 
 	/*
 	 * The content of the collapsible meta section.
-	 * It displays the (toggle, extra) buttons, main content of the expanded section or the summary.
+	 * It displays the main content of the expanded section.
 	 */
 	return (
 		<div className={ styles[ 'collapsible-meta' ] }>
 			{ sectionHeader }
-			{ isExpanded ? children : summary && <div className={ styles.summary }>{ summary }</div> }
+			<div id={ contentId } hidden={ ! isExpanded }>
+				{ isExpanded && children }
+			</div>
 		</div>
 	);
 };

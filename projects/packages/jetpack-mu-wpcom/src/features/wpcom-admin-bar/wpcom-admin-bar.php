@@ -7,50 +7,24 @@
  * @package automattic/jetpack-mu-wpcom
  */
 
-use Automattic\Jetpack\Connection\Urls;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
+use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Status;
 
-// The $icon-color variable for admin color schemes.
-// See: https://github.com/WordPress/wordpress-develop/blob/679cc0c4a261a77bd8fdb140cd9b0b2ff80ebf37/src/wp-admin/css/colors/_variables.scss#L9
-// Only Core schemes are listed here. Calypso schemes all use #ffffff.
-const WPCOM_ADMIN_ICON_COLORS = array(
-	'blue'      => '#e5f8ff',
-	'coffee'    => '#f3f2f1',
-	'ectoplasm' => '#ece6f6',
-	'midnight'  => '#f3f2f1',
-	'fresh'     => '#a7aaad',
-	'ocean'     => '#f2fcff',
-	'light'     => '#999',
-	'modern'    => '#f3f1f1',
-	'sunrise'   => '#f3f1f1',
-);
-
 /**
- * Adds the origin_site_id query parameter to a URL.
+ * Whether the site is being viewed in a support session.
  *
- * @deprecated 6.10.0 Use Automattic\Jetpack\Connection\Urls::maybe_add_origin_site_id instead.
- *
- * @param string $url The URL to add the query param to.
- * @return string The URL with the origin_site_id query parameter maybe added.
+ * @return bool
  */
-function maybe_add_origin_site_id_to_url( $url ) {
-	_deprecated_function( __FUNCTION__, 'jetpack-mu-wpcom-6.10.0', 'Automattic\Jetpack\Connection\Urls::maybe_add_origin_site_id' );
-	return Urls::maybe_add_origin_site_id( $url );
-}
+function wpcom_is_support_session() {
+	if ( defined( 'WPCOM_SUPPORT_SESSION' ) && WPCOM_SUPPORT_SESSION ) {
+		return true;
+	}
 
-/**
- * Adds the origin_admin_bar query parameter to a URL.
- * Calypso can use this parameter to know that the user is coming from wp-admin
- * and to check whether it should do custom routing based on user preferences.
- * E.g. redirecting to my.wordpress.com depending on their preference.
- *
- * @param string $url The URL to add the query param to.
- * @return string The URL with the origin_admin_bar query parameter mey be added.
- */
-function add_origin_admin_bar_to_url( $url ) {
-	return add_query_arg( 'origin_admin_bar', 'wpcom', $url );
+	return defined( 'AT_PROXIED_REQUEST' ) && AT_PROXIED_REQUEST
+		&& class_exists( 'WPCOMSH_Support_Session_Detect' )
+		&& WPCOMSH_Support_Session_Detect::is_probably_support_session();
 }
 
 /**
@@ -77,6 +51,15 @@ function wpcom_enqueue_admin_bar_assets() {
 		$asset_file['version'] ?? filemtime( Jetpack_Mu_Wpcom::BASE_DIR . 'build/wpcom-admin-bar/wpcom-admin-bar.css' )
 	);
 
+	if ( wpcom_is_support_session() ) {
+		wp_enqueue_style(
+			'wpcom-admin-bar-support-session',
+			plugins_url( 'build/wpcom-admin-bar-support-session/wpcom-admin-bar-support-session.css', Jetpack_Mu_Wpcom::BASE_FILE ),
+			array( 'wpcom-admin-bar' ),
+			Jetpack_Mu_Wpcom::PACKAGE_VERSION
+		);
+	}
+
 	/**
 	 * Force the Atomic debug bar menu to be the first menu at the top-right.
 	 */
@@ -94,30 +77,6 @@ function wpcom_enqueue_admin_bar_assets() {
 CSS
 		);
 	}
-
-	$admin_color      = is_admin() ? get_user_option( 'admin_color' ) : 'fresh';
-	$admin_icon_color = WPCOM_ADMIN_ICON_COLORS[ $admin_color ] ?? '#ffffff';
-
-	// Force the icon colors to have desktop color even on mobile viewport.
-	wp_add_inline_style(
-		'wpcom-admin-bar',
-		<<<CSS
-			#wpadminbar.mobile .quicklinks li:not(#wpwrap.wp-responsive-open #wp-admin-bar-menu-toggle) .ab-icon::before,
-			#wpadminbar.mobile .quicklinks li:not(#wpwrap.wp-responsive-open #wp-admin-bar-menu-toggle) .ab-item::before {
-				color: $admin_icon_color !important;
-			}
-CSS
-	);
-
-	// Force wpcom icons to have consistent color.
-	wp_add_inline_style(
-		'wpcom-admin-bar',
-		<<<CSS
-			:where(#wpadminbar .ab-icon) {
-				color: $admin_icon_color;
-			}
-CSS
-	);
 }
 add_action( 'wp_enqueue_scripts', 'wpcom_enqueue_admin_bar_assets' );
 add_action( 'admin_enqueue_scripts', 'wpcom_enqueue_admin_bar_assets' );
@@ -163,11 +122,13 @@ function wpcom_replace_wp_logo_with_wpcom_logo_menu( $wp_admin_bar ) {
 	$wp_admin_bar->add_node(
 		array(
 			'id'    => 'wp-logo',
+			// WordPress 7.2+ renders the icon slot from `icon`; older versions ignore it and use the empty `.ab-icon` in the title.
+			'icon'  => 'core-admin/wordpress',
 			'title' => '<span class="ab-icon" aria-hidden="true"></span><span class="screen-reader-text">' .
 						/* translators: Hidden accessibility text. */
 						'WordPress.com' .
 						'</span>',
-			'href'  => add_origin_admin_bar_to_url( Urls::maybe_add_origin_site_id( 'https://wordpress.com/sites' ) ),
+			'href'  => 'https://my.wordpress.com/sites',
 			'meta'  => array(
 				'menu_title' => 'WordPress.com',
 			),
@@ -179,7 +140,7 @@ function wpcom_replace_wp_logo_with_wpcom_logo_menu( $wp_admin_bar ) {
 			'parent' => 'wp-logo',
 			'id'     => 'wpcom-sites',
 			'title'  => __( 'Sites', 'jetpack-mu-wpcom' ),
-			'href'   => add_origin_admin_bar_to_url( Urls::maybe_add_origin_site_id( 'https://wordpress.com/sites' ) ),
+			'href'   => 'https://my.wordpress.com/sites',
 		)
 	);
 
@@ -188,7 +149,25 @@ function wpcom_replace_wp_logo_with_wpcom_logo_menu( $wp_admin_bar ) {
 			'parent' => 'wp-logo',
 			'id'     => 'wpcom-domains',
 			'title'  => __( 'Domains', 'jetpack-mu-wpcom' ),
-			'href'   => add_origin_admin_bar_to_url( Urls::maybe_add_origin_site_id( 'https://wordpress.com/domains/manage' ) ),
+			'href'   => 'https://my.wordpress.com/domains',
+		)
+	);
+
+	$wp_admin_bar->add_node(
+		array(
+			'parent' => 'wp-logo',
+			'id'     => 'wpcom-emails',
+			'title'  => __( 'Emails', 'jetpack-mu-wpcom' ),
+			'href'   => 'https://my.wordpress.com/emails',
+		)
+	);
+
+	$wp_admin_bar->add_node(
+		array(
+			'parent' => 'wp-logo',
+			'id'     => 'wpcom-plugins',
+			'title'  => __( 'Plugins', 'jetpack-mu-wpcom' ),
+			'href'   => 'https://my.wordpress.com/plugins',
 		)
 	);
 
@@ -252,16 +231,18 @@ function wpcom_add_shopping_cart( $wp_admin_bar ) {
 		return;
 	}
 
+	$icon = function_exists( 'wp_is_valid_icon_name' ) ? 'core-admin/cart' : false;
+
 	// Add the cart menu item to the WordPress admin bar.
 	$wp_admin_bar->add_menu(
 		array(
 			'id'     => 'cart', // Unique ID for the cart menu item.
-			'title'  => '<span class="ab-item cart-icon" aria-hidden="true"></span>' .
-						'<div class="cart-icon__dot"></div>' .
+			'title'  => ( $icon ? '' : '<span class="ab-item cart-icon" aria-hidden="true"></span><div class="cart-icon__dot"></div>' ) .
 						'<span class="screen-reader-text">' .
 						/* translators: Hidden accessibility text. */
 						__( 'Cart', 'jetpack-mu-wpcom' ) .
 						'</span>',
+			'icon'   => $icon,
 			'href'   => 'https://wordpress.com/checkout/' . esc_attr( $calypso_site_slug ), // Link to the checkout page.
 			'meta'   => array(
 				'class' => 'wp-admin-bar-cart', // Custom class for styling the cart menu item.
@@ -275,7 +256,15 @@ function wpcom_add_shopping_cart( $wp_admin_bar ) {
 add_action( 'admin_bar_menu', 'wpcom_add_shopping_cart', 11 );
 
 // Add the reader icon to the admin bar before the help center icon.
-add_action( 'wp_loaded', array( 'Automattic\Jetpack\Newsletter\Reader_Link', 'init' ) );
+add_action(
+	'wp_loaded',
+	function () {
+		if ( class_exists( '\Automattic\Jetpack\Newsletter\Reader_Link' ) ) {
+			// @phan-suppress-next-line PhanUndeclaredClassMethod -- class_exists guarded above; provided by sibling autoloader.
+			\Automattic\Jetpack\Newsletter\Reader_Link::init();
+		}
+	}
+);
 
 /**
  * Points the "Edit Profile" and "Howdy,..." to /me if the user is not member of the blog.
@@ -289,13 +278,12 @@ function wpcom_replace_edit_profile_menu_to_me( $wp_admin_bar ) {
 
 	$edit_profile_node = $wp_admin_bar->get_node( 'user-info' );
 	if ( $edit_profile_node ) {
-		$edit_profile_node->href  = add_origin_admin_bar_to_url( Urls::maybe_add_origin_site_id( 'https://wordpress.com/me' ) );
-		$edit_profile_node->title = preg_replace( "/(<span class='display-name edit-profile'>)(.*?)(<\/span>)/", '$1' . __( 'My Profile', 'jetpack-mu-wpcom' ) . '$3', $edit_profile_node->title );
+		$edit_profile_node->href = 'https://my.wordpress.com/me/account';
 		$wp_admin_bar->add_node( (array) $edit_profile_node );
 	}
 	$my_account_node = $wp_admin_bar->get_node( 'my-account' );
 	if ( $my_account_node ) {
-		$my_account_node->href = add_origin_admin_bar_to_url( Urls::maybe_add_origin_site_id( 'https://wordpress.com/me' ) );
+		$my_account_node->href = 'https://my.wordpress.com/me/account';
 		$wp_admin_bar->add_node( (array) $my_account_node );
 	}
 }
@@ -326,7 +314,7 @@ function wpcom_add_my_wpcom_account_submenu( $wp_admin_bar ) {
 			'parent' => 'wpcom-account',
 			'id'     => 'my-wpcom-account',
 			'title'  => '<span class="button wpcom-button">' . $button_text . '</span>',
-			'href'   => add_origin_admin_bar_to_url( Urls::maybe_add_origin_site_id( 'https://wordpress.com/me/account' ) ),
+			'href'   => 'https://my.wordpress.com/me/account',
 		)
 	);
 }
@@ -432,9 +420,10 @@ function wpcom_add_site_badges_and_plan( $wp_admin_bar ) {
 		$plan_name = $current_plan['product_name_short'] ?? '';
 
 		if ( $plan_name ) {
-			$site_slug = method_exists( '\WPCOM_Masterbar', 'get_calypso_site_slug' )
-				? WPCOM_Masterbar::get_calypso_site_slug( get_current_blog_id() )
-				: '';
+			// wpcom_get_site_slug() resolves the Calypso slug on both Simple and
+			// Atomic (where \WPCOM_Masterbar is absent), falling back to the site
+			// URL so the link still renders.
+			$site_slug = wpcom_get_site_slug();
 
 			if ( $site_slug ) {
 				$plan_text = '<a class="wp-admin-bar__site-info" href="https://wordpress.com/plans/' . esc_attr( $site_slug ) . '">
@@ -486,3 +475,40 @@ function wpcom_add_site_badges_and_plan( $wp_admin_bar ) {
 	}
 }
 add_action( 'admin_bar_menu', 'wpcom_add_site_badges_and_plan', 35 );
+
+/**
+ * Adds a "Stats" link to the site-name submenu, alongside "Dashboard"/"Visit Site" (STATS-287).
+ *
+ * Hooks `admin_bar_menu` at priority 40, after core's `wp_admin_bar_site_menu`
+ * (priority 30) has added the `site-name` node and either `dashboard` (front end)
+ * or `view-site` (wp-admin), so this shows in both contexts.
+ *
+ * `view_stats` is not a proxy for the module being on: the Stats package registers
+ * its `map_meta_cap` handler on any wp-admin request, so an administrator keeps the
+ * capability after the module is switched off, while `admin.php?page=stats` stops
+ * being registered. Linking there then renders "Sorry, you are not allowed to access
+ * this page", so check the module too. `is_active()` short-circuits to true on Simple,
+ * where the module can't be switched off; it only narrows anything on Atomic.
+ *
+ * @param WP_Admin_Bar $wp_admin_bar Admin bar instance.
+ */
+function wpcom_add_stats_to_site_menu( $wp_admin_bar ) {
+	if (
+		( ! $wp_admin_bar->get_node( 'dashboard' ) && ! $wp_admin_bar->get_node( 'view-site' ) )
+		|| ! current_user_can( 'view_stats' )
+		|| ! ( new Modules() )->is_active( 'stats' )
+	) {
+		return;
+	}
+
+	$wp_admin_bar->add_node(
+		array(
+			'parent' => 'site-name',
+			'id'     => 'wpcom-stats',
+			'title'  => __( 'Stats', 'jetpack-mu-wpcom' ),
+			/** This filter is documented in projects/packages/stats-admin/src/class-admin-bar.php */
+			'href'   => apply_filters( 'jetpack_stats_url', admin_url( 'admin.php?page=stats' ), array( 'view' => 'dashboard' ) ),
+		)
+	);
+}
+add_action( 'admin_bar_menu', 'wpcom_add_stats_to_site_menu', 40 );

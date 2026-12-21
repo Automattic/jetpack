@@ -1,0 +1,13 @@
+{
+	"name": "@automattic/jetpack-premium-analytics-fields",
+	"private": true,
+	"type": "module",
+	"main": "src/index.ts",
+	"sideEffects": [
+		"*.scss",
+		"*.module.css"
+	],
+	"module": "build-module/index.mjs",
+	"wpScriptModuleExports": "./build-module/index.mjs",
+	"types": "src/index.ts"
+}

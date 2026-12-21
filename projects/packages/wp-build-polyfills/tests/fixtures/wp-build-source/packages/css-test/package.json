@@ -1,0 +1,6 @@
+{
+	"name": "@automattic/_strip-fixture-css-test",
+	"private": true,
+	"main": "src/index.ts",
+	"wpScript": true
+}

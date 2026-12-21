@@ -33,6 +33,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @param string $content Post or comment contents to markup.
  */
 function latex_markup( $content ) {
+	if ( stripos( $content, '$latex' ) === false ) {
+		return $content;
+	}
+
 	$textarr = wp_html_split( $content );
 
 	$regex = '%
@@ -97,7 +101,7 @@ function latex_src( $matches ) {
  */
 function latex_get_default_color( $color, $default_color = 'ffffff' ) {
 	global $themecolors;
-	return isset( $themecolors[ $color ] ) ? $themecolors[ $color ] : $default_color;
+	return $themecolors[ $color ] ?? $default_color;
 }
 
 /**

@@ -16,6 +16,7 @@
 		"automattic/jetpack-account-protection": "@dev",
 		"automattic/jetpack-activity-log": "@dev",
 		"automattic/jetpack-admin-ui": "@dev",
+		"automattic/jetpack-agents-manager": "@dev",
 		"automattic/jetpack-assets": "@dev",
 		"automattic/jetpack-autoloader": "@dev",
 		"automattic/jetpack-backup": "@dev",
@@ -23,6 +24,7 @@
 		"automattic/jetpack-blocks": "@dev",
 		"automattic/jetpack-boost-speed-score": "@dev",
 		"automattic/jetpack-classic-theme-helper": "@dev",
+		"automattic/jetpack-comments": "@dev",
 		"automattic/jetpack-compat": "@dev",
 		"automattic/jetpack-composer-plugin": "@dev",
 		"automattic/jetpack-config": "@dev",
@@ -32,14 +34,19 @@
 		"automattic/jetpack-error": "@dev",
 		"automattic/jetpack-external-connections": "@dev",
 		"automattic/jetpack-external-media": "@dev",
+		"automattic/jetpack-feature-flags": "@dev",
 		"automattic/jetpack-forms": "@dev",
 		"automattic/jetpack-image-cdn": "@dev",
 		"automattic/jetpack-import": "@dev",
 		"automattic/jetpack-ip": "@dev",
 		"automattic/jetpack-jitm": "@dev",
+		"automattic/jetpack-knowledge": "@dev",
 		"automattic/jetpack-licensing": "@dev",
 		"automattic/jetpack-logo": "@dev",
 		"automattic/jetpack-masterbar": "@dev",
+		"automattic/jetpack-menu-badges": "@dev",
+		"automattic/jetpack-monetize": "@dev",
+		"automattic/jetpack-monitor": "@dev",
 		"automattic/jetpack-my-jetpack": "@dev",
 		"automattic/jetpack-newsletter": "@dev",
 		"automattic/jetpack-paypal-payments": "@dev",
@@ -47,20 +54,26 @@
 		"automattic/jetpack-podcast": "@dev",
 		"automattic/jetpack-post-list": "@dev",
 		"automattic/jetpack-post-media": "@dev",
+		"automattic/jetpack-premium-analytics": "@dev",
+		"automattic/jetpack-protect": "@dev",
 		"automattic/jetpack-publicize": "@dev",
 		"automattic/jetpack-redirect": "@dev",
 		"automattic/jetpack-roles": "@dev",
-		"automattic/jetpack-scan-page": "@dev",
 		"automattic/jetpack-search": "@dev",
+		"automattic/jetpack-seo": "@dev",
+		"automattic/jetpack-sharing-likes": "@dev",
 		"automattic/jetpack-stats": "@dev",
 		"automattic/jetpack-stats-admin": "@dev",
 		"automattic/jetpack-status": "@dev",
-		"automattic/jetpack-subscribers-dashboard": "@dev",
 		"automattic/jetpack-sync": "@dev",
 		"automattic/jetpack-videopress": "@dev",
 		"automattic/jetpack-waf": "@dev",
+		"automattic/jetpack-woocommerce-stats": "@dev",
 		"automattic/jetpack-wp-abilities": "@dev",
-		"automattic/woocommerce-analytics": "^0.16"
+		"automattic/jetpack-ads": "@dev",
+		"automattic/jetpack-wp-build-polyfills": "@dev",
+		"automattic/woocommerce-analytics": "^0.19",
+		"wp-php-toolkit/reprint-server": "0.11.2"
 	},
 	"require-dev": {
 		"antecedent/patchwork": "^2.2",
@@ -78,16 +91,15 @@
 		"phpunit": [
 			"tests/action-phpunit.sh"
 		],
-		"test-coverage": [
-			"@php tools/build-module-headings-translations.php",
-			"tests/action-test-coverage.sh"
-		],
-		"test-js": [
-			"pnpm concurrently 'pnpm:test-adminpage' 'pnpm:test-extensions'"
-		],
+		"test-js": "tests/action-test-js.sh",
+		"test-js-coverage": "tests/action-test-js.sh --coverage",
 		"test-php": [
 			"@php tools/build-module-headings-translations.php",
 			"tests/action-test-php.sh"
+		],
+		"test-php-coverage": [
+			"@php tools/build-module-headings-translations.php",
+			"tests/action-test-php-coverage.sh"
 		],
 		"watch": [
 			"Composer\\Config::disableProcessTimeout",
@@ -111,23 +123,26 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"config": {
-		"sort-packages": true,
-		"platform": {
-			"ext-intl": "0.0.0"
-		},
-		"autoloader-suffix": "f11009ded9fc4592b6a05b61ce272b3c_jetpackⓥ15_8",
 		"allow-plugins": {
 			"automattic/jetpack-autoloader": true,
 			"automattic/jetpack-composer-plugin": true
-		}
+		},
+		"autoloader-suffix": "f11009ded9fc4592b6a05b61ce272b3c_jetpackⓥ16_5_1",
+		"platform": {
+			"ext-intl": "0.0.0"
+		},
+		"sort-packages": true
 	},
 	"extra": {
+		"autotagger": {
+			"v": false
+		},
+		"autorelease": {
+			"titlefmt": "Jetpack %s"
+		},
+		"wp-svn-autopublish": true,
 		"mirror-repo": "Automattic/jetpack-production",
-		"release-branch-prefix": [
-			"jetpack",
-			"weekly",
-			"monthly"
-		],
+		"release-branch-prefix": "jetpack",
 		"version-constants": {
 			"JETPACK__VERSION": "jetpack.php"
 		},

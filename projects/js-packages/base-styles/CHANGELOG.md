@@ -5,6 +5,127 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.3] - 2026-12-17
+### Changed
+- Admin page layout: make the scrolling middle's default flex rules zero-specificity, so consumer overrides always win. [#53366]
+
+## [2.0.2] - 2026-12-04
+### Fixed
+- Admin page layout: Keep the page's scrollbar clear of the window's overlay scrollbar when the admin menu is taller than the window. [#52985]
+
+## [2.0.1] - 2026-11-30
+### Fixed
+- Center snackbar notices over the content column of wp-build admin pages instead of the whole screen. [#55387]
+
+## [2.0.0] - 2026-11-02
+### Changed
+- Update package dependencies. [#53869]
+
+### Removed
+- Remove the `gutenberg-base-styles` export. Load the `@wordpress/base-styles` modules you need directly instead. [#54406]
+
+### Fixed
+- Admin page layout: Keep the inspector at full width beside the page. [#54296]
+
+## [1.2.20] - 2026-10-28
+### Changed
+- Internal updates.
+
+## [1.2.19] - 2026-10-20
+### Changed
+- Internal updates.
+
+## [1.2.18] - 2026-10-15
+### Changed
+- Update package dependencies. [#53004]
+
+## [1.2.17] - 2026-10-12
+### Added
+- Admin page layout: Add a header mixin that keeps the page header the same height on every screen and centers the logo. [#53435]
+
+### Fixed
+- Admin page layout: let consumers override the scrolling middle's children again, which the JITM slot exclusion had out-ranked. [#53365]
+
+## [1.2.16] - 2026-10-05
+### Added
+- Add missing Jetpack palette CSS custom properties from ThemeProvider. [#50108]
+
+## [1.2.15] - 2026-09-28
+### Fixed
+- Adjust the page header's bottom border and padding on dashboards with a tabs strip. [#52641]
+- Keep the Jetpack in-dashboard message slot out of the scrollable page middle. [#52641]
+
+## [1.2.14] - 2026-09-21
+### Fixed
+- Admin page layout: Clip the wp-build stage so content outside the scrolling area cannot add a second scrollbar. [#52507]
+
+## [1.2.13] - 2026-09-18
+### Changed
+- Update package dependencies. [#52187]
+
+### Fixed
+- Admin pages: Keep the footer at the bottom when page content includes a preview stage. [#52489]
+
+## [1.2.12] - 2026-09-09
+### Fixed
+- Admin page layout: Stop the flex chain at the boot stage again, so a dashboard's sidebar panel keeps its side-by-side layout on boot 0.21 and later. [#52096]
+
+## [1.2.11] - 2026-09-08
+### Changed
+- Update package dependencies. [#51701]
+
+### Fixed
+- Admin page layout: Fix admin screens overlapping the admin menu in right-to-left languages. [#51963]
+
+## [1.2.10] - 2026-07-20
+### Changed
+- Update package dependencies. [#50529]
+
+## [1.2.9] - 2026-07-09
+### Changed
+- Update WPDS design tokens to the @wordpress/theme 0.16/0.17 names (see https://github.com/WordPress/gutenberg/blob/trunk/packages/theme/CHANGELOG.md#0160-2026-06-24 ). [#49272]
+
+## [1.2.8] - 2026-07-06
+### Changed
+- Update package dependencies. [#50097] [#50183]
+
+## [1.2.7] - 2026-06-22
+### Changed
+- Update package dependencies. [#49691]
+
+## [1.2.6] - 2026-06-09
+### Changed
+- Update package dependencies. [#49273]
+
+## [1.2.5] - 2026-06-01
+### Fixed
+- Stop the admin-page-layout flex chain at the boot stage so a @wordpress/boot dashboard's inspector renders beside the page instead of below it. [#49199]
+
+## [1.2.4] - 2026-05-21
+### Changed
+- Update package dependencies. [#48405]
+
+### Fixed
+- Base styles: Update admin-page-layout mixin's header selector from `> header` to `> :first-child` so it keeps matching after @wordpress/admin-ui 2.1 changed the page header element from `<header>` to `<div>`. [#49006]
+
+## [1.2.3] - 2026-05-19
+### Changed
+- Admin page tabs: Add a minimal-tabs modifier and restore the intended tab font size in WP Admin. [#48908]
+
+## [1.2.2] - 2026-05-14
+### Added
+- admin-page-layout: add `jetpack-admin-page-layout-wp-build` mixin that layers defensive resets for wp-admin's `ul li { margin-bottom }` and `a { text-decoration: underline }` defaults onto the shared chrome, so wp-build dashboards rendering admin-ui `<Breadcrumbs>` don't inherit those globals. Non-wp-build dashboards continue using `jetpack-admin-page-layout` and stay untouched. [#48682]
+
+### Changed
+- Admin page mixin: move the tabs-strip horizontal padding from the tab buttons onto the `.jp-admin-page-tabs` wrapper, so we no longer override the @wordpress/ui tab button's own padding. [#48706]
+
+## [1.2.1] - 2026-05-11
+### Changed
+- Admin Page Layout: Explicitly set `overflow: visible` on `.jp-admin-page` so consumers can't accidentally turn the AdminPage root into a scroll container. [#48578]
+
+### Fixed
+- Admin Page Layout: Restore page-layout selectors after admin-ui 2.0.0 moved its `.admin-ui-page*` classes to CSS Modules. [#48410]
+
 ## [1.2.0] - 2026-05-04
 ### Added
 - admin-page-layout mixin: Use style hooks for `@wordpress/ui` Tabs hosted in an AdminPage (sticky `.jp-admin-page-tabs` wrapper, inline-padding alignment for tab buttons, header bottom-border/padding suppression when tabs are present). [#48277]
@@ -509,6 +630,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated package dependencies.
 - Use Node 16.7.0 in tooling. This shouldn't change the behavior of the code itself.
 
+[2.0.3]: https://github.com/Automattic/jetpack-base-styles/compare/2.0.2...2.0.3
+[2.0.2]: https://github.com/Automattic/jetpack-base-styles/compare/2.0.1...2.0.2
+[2.0.1]: https://github.com/Automattic/jetpack-base-styles/compare/2.0.0...2.0.1
+[2.0.0]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.20...2.0.0
+[1.2.20]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.19...1.2.20
+[1.2.19]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.18...1.2.19
+[1.2.18]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.17...1.2.18
+[1.2.17]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.16...1.2.17
+[1.2.16]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.15...1.2.16
+[1.2.15]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.14...1.2.15
+[1.2.14]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.13...1.2.14
+[1.2.13]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.12...1.2.13
+[1.2.12]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.11...1.2.12
+[1.2.11]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.10...1.2.11
+[1.2.10]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.9...1.2.10
+[1.2.9]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.8...1.2.9
+[1.2.8]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.7...1.2.8
+[1.2.7]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.6...1.2.7
+[1.2.6]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.5...1.2.6
+[1.2.5]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.4...1.2.5
+[1.2.4]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.3...1.2.4
+[1.2.3]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.2...1.2.3
+[1.2.2]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.1...1.2.2
+[1.2.1]: https://github.com/Automattic/jetpack-base-styles/compare/1.2.0...1.2.1
 [1.2.0]: https://github.com/Automattic/jetpack-base-styles/compare/1.1.0...1.2.0
 [1.1.0]: https://github.com/Automattic/jetpack-base-styles/compare/1.0.21...1.1.0
 [1.0.21]: https://github.com/Automattic/jetpack-base-styles/compare/1.0.20...1.0.21

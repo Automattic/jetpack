@@ -5,7 +5,8 @@ import { castToNumber } from '$lib/utils/cast-to-number';
 import { logPreCriticalCSSGeneration } from '$lib/utils/console';
 import { isSameOrigin } from '$lib/utils/is-same-origin';
 import { prepareAdminAjaxRequest } from '$lib/utils/make-admin-ajax-request';
-import { standardizeError } from '$lib/utils/standardize-error';
+import { describeRefusedReply } from './describe-refused-reply';
+import { standardizeError } from '@automattic/jetpack-boost-score-api';
 
 type Viewport = {
 	width: number;
@@ -43,7 +44,7 @@ interface ProviderCallbacks {
 
 interface GeneratorCallbacks extends ProviderCallbacks {
 	onError: ( error: Error ) => void; // Called when the generator fails with a critical error.
-	onFinished: () => void; // Called when the generator is finished, regardless of success or failure.
+	onFinished: ( succeeded: boolean ) => void; // Called when the generator is finished, regardless of success or failure.
 }
 
 class ProviderCssSaveError extends Error {
@@ -77,12 +78,14 @@ export function runLocalGenerator(
 ) {
 	const abort = new AbortController();
 
+	let succeeded = true;
 	generateCriticalCss( providers, viewports, proxyNonce, callbacks, abort.signal )
 		.catch( err => {
+			succeeded = false;
 			callbacks.onError( standardizeError( err ) );
 		} )
 		.finally( () => {
-			callbacks.onFinished();
+			callbacks.onFinished( succeeded );
 		} );
 
 	return abort;
@@ -143,15 +146,22 @@ async function generateCriticalCss(
 	}
 }
 
+// Set by the server when it ends a generation request that its login gate would have redirected.
+const LOGIN_REQUIRED_HEADER = 'x-jetpack-boost-generation-blocked';
+
 /**
  * Helper method to prepare a Browser Interface for Critical CSS generation.
  *
- * @param {Object} requestGetParameters - GET parameters to include with each request.
- * @param {string} proxyNonce           - Nonce to use when proxying CSS requests.
+ * @param {Object}      requestGetParameters - GET parameters to include with each request.
+ * @param {string}      proxyNonce           - Nonce to use when proxying CSS requests.
+ * @param {Set}         loginRequiredUrls    - Collects the URLs the site would only show to a logged-in visitor.
+ * @param {AbortSignal} signal               - Ends page loads and requests when generation is cancelled.
  */
 async function createBrowserInterface(
 	requestGetParameters: Record< string, string >,
-	proxyNonce: string
+	proxyNonce: string,
+	loginRequiredUrls: Set< string >,
+	signal: AbortSignal
 ) {
 	const CriticalCSSGenerator = await criticalCssGenerator();
 	return new ( class extends CriticalCSSGenerator.BrowserInterfaceIframe {
@@ -160,26 +170,46 @@ async function createBrowserInterface(
 				requestGetParameters,
 				verifyPage,
 				allowScripts: false,
+				signal,
 			} );
 		}
 
-		fetch( url: string, options: RequestInit, context?: string ) {
+		async fetch( url: string, options: RequestInit, context?: string ) {
 			if ( context === 'css' && ! isSameOrigin( url ) ) {
-				return prepareAdminAjaxRequest( {
-					action: 'boost_proxy_css',
-					proxy_url: url,
-					nonce: proxyNonce,
-				} );
+				return prepareAdminAjaxRequest(
+					{
+						action: 'boost_proxy_css',
+						proxy_url: url,
+						nonce: proxyNonce,
+					},
+					undefined,
+					{ signal }
+				);
 			}
 
-			return fetch( url, options );
+			const response = await fetch( url, { signal, ...options } );
+			if ( response.headers.get( LOGIN_REQUIRED_HEADER ) === 'login-required' ) {
+				loginRequiredUrls.add( pageUrlKey( url, requestGetParameters ) );
+			}
+
+			return response;
 		}
 	} )();
 }
 
 /**
  * Generate Critical CSS for the specified Provider Keys, sending each block
- * to the server. Throws on error or cancellation.
+ * to the server. Per-provider generation errors are recorded against the
+ * offending provider and do not stop the remaining providers from generating.
+ *
+ * Throws only on failures that aren't tied to a single provider's generation
+ * step, e.g. the generator library failing to load. A failure to persist a
+ * provider's CSS (setProviderCss rejecting) is caught and recorded as that
+ * provider's error, so the run continues. By contrast, the setProviderErrors
+ * calls are awaited without a local catch: if recording a provider's error
+ * itself rejects (e.g. the data-sync REST call fails), the rejection
+ * propagates and aborts the whole run. That is deliberate -- when Boost can't
+ * even persist the error state, failing loudly beats silently dropping it.
  *
  * @param {Object}      providers            - Set of URLs to use for each provider key
  * @param {Viewport[]}  viewports            - Viewports to use when generating Critical CSS.
@@ -196,6 +226,7 @@ async function generateForKeys(
 	callbacks: ProviderCallbacks,
 	signal: AbortSignal
 ): Promise< void > {
+	const loginRequiredUrls = new Set< string >();
 	const CriticalCSSGenerator = await criticalCssGenerator();
 	try {
 		CriticalCSSGeneratorSchema.parse( CriticalCSSGenerator );
@@ -217,6 +248,10 @@ async function generateForKeys(
 	let stepsFailed = 0;
 	let maxSize = 0;
 
+	// Track provider index for monotonic progress calculation.
+	const totalProviders = providers.length;
+	let providerIndex = 0;
+
 	// Run through each set of URLs.
 	for ( const { urls, success_ratio, key } of providers ) {
 		if ( signal.aborted ) {
@@ -225,11 +260,17 @@ async function generateForKeys(
 
 		try {
 			const [ css ] = await CriticalCSSGenerator.generateCriticalCSS( {
-				browserInterface: await createBrowserInterface( requestGetParameters, proxyNonce ),
+				browserInterface: await createBrowserInterface(
+					requestGetParameters,
+					proxyNonce,
+					loginRequiredUrls,
+					signal
+				),
 				urls,
 				viewports,
 				progressCallback: ( step: number, total: number ) => {
-					callbacks.setProviderProgress( step / total );
+					// Use absolute progress across all providers to prevent backward jumps.
+					callbacks.setProviderProgress( ( providerIndex + step / total ) / totalProviders );
 				},
 				filters: {
 					atRules: keepAtRule,
@@ -239,10 +280,20 @@ async function generateForKeys(
 				maxPages: 10,
 			} );
 
+			// A run cancelled while the pages were loading built this CSS from fewer pages; do not keep it.
+			if ( signal.aborted ) {
+				return;
+			}
+
 			let providerFailed: unknown | Error | null = null;
 
 			try {
-				await callbacks.setProviderCss( key, css );
+				const result = await callbacks.setProviderCss( key, css );
+				if ( result === false ) {
+					// The server already recorded the provider error; keep it and exclude rejected bytes.
+					stepsFailed++;
+					continue;
+				}
 
 				totalSize += css.length;
 				maxSize = css.length > maxSize ? css.length : maxSize;
@@ -251,13 +302,17 @@ async function generateForKeys(
 				providerFailed = err;
 			}
 
-			// Reset local progress whenever a provider is finished to prevent progress bar jank.
-			callbacks.setProviderProgress( 0 );
-
 			if ( providerFailed instanceof Error ) {
-				throw new ProviderCssSaveError( providerFailed.message );
+				throw new ProviderCssSaveError(
+					( await describeRefusedReply( providerFailed ) ) ?? providerFailed.message
+				);
 			}
 		} catch ( err ) {
+			// A cancelled run's page errors describe the cancellation, not the site.
+			if ( signal.aborted ) {
+				return;
+			}
+
 			if ( err instanceof ProviderCssSaveError ) {
 				stepsFailed++;
 				await callbacks.setProviderErrors(
@@ -277,12 +332,15 @@ async function generateForKeys(
 				stepsFailed++;
 
 				// Rearrange errors from CriticalCssGen from {url:details} to [{url:details:}].
-				const errors = Object.entries( err.urlErrors ).map(
-					( [ url, details ] ) =>
-						( {
+				const errors = Object.entries( err.urlErrors ).map( ( [ url, details ] ) =>
+					markLoginRequired(
+						{
 							url,
 							...details,
-						} ) as CriticalCssErrorDetails
+						} as CriticalCssErrorDetails,
+						loginRequiredUrls,
+						requestGetParameters
+					)
 				);
 
 				await callbacks.setProviderErrors( key, errors );
@@ -308,11 +366,17 @@ async function generateForKeys(
 					recordBoostEvent( 'critical_css_url_error', eventProps );
 				}
 			} else {
+				// Swallow errors caused by cancelling the process.
+				if ( signal.aborted ) {
+					return;
+				}
+
+				stepsFailed++;
 				const stdError = standardizeError( err );
 				const type =
 					( 'type' in stdError && typeof stdError.type === 'string' && stdError.type ) || 'unknown';
 
-				// Track showstopper Critical CSS generation error.
+				// Track unexpected per-provider Critical CSS generation error.
 				const eventProps = {
 					time: Date.now() - startTime,
 					provider_key: key,
@@ -322,8 +386,26 @@ async function generateForKeys(
 
 				recordBoostEvent( 'critical_css_failure', eventProps );
 
-				throw err;
+				// Record the error against this provider, and continue generating
+				// Critical CSS for the remaining providers. The stored type is the
+				// catch-all 'UnknownError' (a valid CriticalCssErrorType) rather than
+				// the analytics `type` above, which may be 'unknown' or some other
+				// value that isn't a recognized member.
+				await callbacks.setProviderErrors(
+					key,
+					urls.map( url => ( {
+						url,
+						message: stdError.message,
+						type: 'UnknownError',
+						meta: {},
+					} ) )
+				);
 			}
+		} finally {
+			// Always increment provider index and update boundary progress,
+			// even when the provider encountered errors.
+			providerIndex++;
+			callbacks.setProviderProgress( providerIndex / totalProviders );
 		}
 	}
 
@@ -346,6 +428,45 @@ async function generateForKeys(
 		};
 		recordBoostEvent( 'critical_css_success', eventProps );
 	}
+}
+
+/**
+ * Reduce a fetched URL to the page it was fetched for, so it can be compared to an error's URL.
+ *
+ * @param {string} url                  - URL to reduce.
+ * @param {Object} requestGetParameters - GET parameters generation appends to each request.
+ */
+function pageUrlKey( url: string, requestGetParameters: Record< string, string > ): string {
+	try {
+		const parsed = new URL( url, window.location.href );
+		for ( const parameter of Object.keys( requestGetParameters ) ) {
+			parsed.searchParams.delete( parameter );
+		}
+
+		return parsed.toString();
+	} catch {
+		return url;
+	}
+}
+
+/**
+ * Flag an error the site raised because the page is only shown to a logged-in visitor, so the
+ * dashboard can name that cause instead of describing a bare HTTP error.
+ *
+ * @param {Object} error                - The error to check.
+ * @param {Set}    loginRequiredUrls    - Pages the site answered with the login-required marker.
+ * @param {Object} requestGetParameters - GET parameters generation appends to each request.
+ */
+function markLoginRequired(
+	error: CriticalCssErrorDetails,
+	loginRequiredUrls: Set< string >,
+	requestGetParameters: Record< string, string >
+): CriticalCssErrorDetails {
+	if ( ! loginRequiredUrls.has( pageUrlKey( error.url, requestGetParameters ) ) ) {
+		return error;
+	}
+
+	return { ...error, meta: { ...error.meta, login_required: true } };
 }
 
 /**

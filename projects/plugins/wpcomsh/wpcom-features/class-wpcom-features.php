@@ -18,6 +18,56 @@ class WPCOM_Features {
 	 */
 	public const EXCLUDE_PLANS = 'exclude_plans';
 
+	/**
+	 * Sticker marking a site that has switched from legacy features to 2026 feature gating
+	 * after plan upgrade/downgrade. One-way change.
+	 */
+	public const STICKER_FEATURE_GATING_2026 = 'feature-gating-2026';
+
+	/**
+	 * Sticker marking a site that stays on the pre-2026 feature gating regardless of its blog ID.
+	 * Only needed for staging sites since they could be created after the cutoff.
+	 */
+	public const STICKER_PRE_FEATURE_GATING_2026 = 'pre-feature-gating-2026';
+
+	/**
+	 * The original pricing-differentiation sticker. Used for identifying sites with new features
+	 * which were created before the cutoff, as part of an experiment.
+	 */
+	public const STICKER_GATING_BUSINESS_Q1 = 'gating-business-q1';
+
+	/**
+	 * Sticker marking a site in the Woo bundle pricing experiment. Its paid Business or Commerce
+	 * plan then includes the bundled Woo extensions.
+	 */
+	public const STICKER_WOO_BUNDLE_EXPERIMENT = 'woo-bundle-experiment';
+
+	/**
+	 * Sticker marking a site on the beta list for the AI tab in Jetpack Stats. Nothing else grants
+	 * that feature.
+	 */
+	public const STICKER_STATS_AI_TAB_BETA = 'stats-ai-tab-beta';
+
+	/**
+	 * Sticker opting a site out of the AI tab in Jetpack Stats. It withholds the stats-ai-tab
+	 * feature whatever else grants it.
+	 */
+	public const STICKER_STATS_AI_TAB_DISABLED = 'stats-ai-tab-disabled';
+
+	/**
+	 * First blog ID guaranteed to carry `gating-business-q1` from creation, after the universal
+	 * creation hook was deployed. Using blog ID since we can't get
+	 * the blog creation date on WPCloud sites.
+	 */
+	public const FEATURE_GATING_2026_CUTOFF_BLOG_ID = 256966305;
+
+	/**
+	 * Free sites registered before this day keep full Stats history. From this day on, free sites get
+	 * a limited window and self-hosted sites get the advanced modules. A far-future placeholder until
+	 * the launch date is set.
+	 */
+	public const STATS_FREE_LIMITS_CUTOFF_DATE = '2099-01-01';
+
 	/*
 	 * Private const for every mapped purchase, sorted by product_id.
 	 */
@@ -37,6 +87,10 @@ class WPCOM_Features {
 	private const GAPPS_UNLIMITED                             = 'gapps_unlimited'; // 70
 	private const WP_TITAN_MAIL_MONTHLY                       = 'wp_titan_mail_monthly'; // 400
 	private const WP_TITAN_MAIL_YEARLY                        = 'wp_titan_mail_yearly'; // 401
+	private const WP_TITAN_MAIL_PREMIUM_MONTHLY               = 'wp_titan_mail_premium_monthly'; // 402
+	private const WP_TITAN_MAIL_PREMIUM_YEARLY                = 'wp_titan_mail_premium_yearly'; // 403
+	private const WP_TITAN_MAIL_ULTRA_MONTHLY                 = 'wp_titan_mail_ultra_monthly'; // 404
+	private const WP_TITAN_MAIL_ULTRA_YEARLY                  = 'wp_titan_mail_ultra_yearly'; // 405
 	private const WP_GOOGLE_WORKSPACE_BUSINESS_STARTER_YEARLY = 'wp_google_workspace_business_starter_yearly'; // 690
 	private const WPCOM_SEARCH                                = 'wpcom_search'; // 800
 	private const WPCOM_SEARCH_MONTHLY                        = 'wpcom_search_monthly'; // 801
@@ -72,14 +126,11 @@ class WPCOM_Features {
 	private const WPCOM_WOOEXPRESS_MEDIUM_BUNDLE_YEARLY       = 'wooexpress-medium-bundle-yearly'; // 1055
 	private const WPCOM_WOOEXPRESS_SMALL_BUNDLE_MONTHLY       = 'wooexpress-small-bundle-monthly'; // 1054
 	private const WPCOM_WOOEXPRESS_SMALL_BUNDLE_YEARLY        = 'wooexpress-small-bundle-yearly'; // 1056
-	private const WOO_HOSTED_BASIC_PLAN_MONTHLY               = 'woo_hosted_basic_plan_monthly'; // 4001
-	private const WOO_HOSTED_BASIC_PLAN_YEARLY                = 'woo_hosted_basic_plan_yearly'; // 4002
-	private const WOO_HOSTED_PRO_PLAN_MONTHLY                 = 'woo_hosted_pro_plan_monthly'; // 4003
-	private const WOO_HOSTED_PRO_PLAN_YEARLY                  = 'woo_hosted_pro_plan_yearly'; // 4004
 	private const WPCOM_MIGRATION_TRIAL_BUNDLE_MONTHLY        = 'wp_bundle_migration_trial_monthly'; // 1057
 	private const WPCOM_HOSTING_TRIAL_BUNDLE_MONTHLY          = 'wp_bundle_hosting_trial_monthly'; // 1058
 	private const WPCOM_STAGING_PRODUCT                       = 'wp_staging_site_lifetime'; // 1060
 	private const WPCOM_HUNDRED_YEAR_BUNDLE                   = 'wp_com_hundred_year_bundle_centennially'; // 1061
+	private const STUDENT_BUNDLE                              = 'wp_bundle_student_yearly'; // 1090
 	private const JETPACK_PREMIUM                             = 'jetpack_premium'; // 2000
 	private const JETPACK_BUSINESS                            = 'jetpack_business'; // 2001
 	private const JETPACK_FREE                                = 'jetpack_free'; // 2002
@@ -97,6 +148,11 @@ class WPCOM_Features {
 	private const JETPACK_COMPLETE_BI_YEARLY                  = 'jetpack_complete_bi_yearly'; // 2035
 	private const JETPACK_COMPLETE                            = 'jetpack_complete'; // 2014
 	private const JETPACK_COMPLETE_MONTHLY                    = 'jetpack_complete_monthly'; // 2015
+	private const JETPACK_PRO_BI_YEARLY                       = 'jetpack_pro_bi_yearly'; // 2026
+	private const JETPACK_PRO_YEARLY                          = 'jetpack_pro_yearly'; // 2025
+	private const JETPACK_PRO_MONTHLY                         = 'jetpack_pro_monthly'; // 2024
+	private const JETPACK_SECURITY_T0_YEARLY                  = 'jetpack_security_t0_yearly'; // 10237
+	private const JETPACK_SECURITY_T0_MONTHLY                 = 'jetpack_security_t0_monthly'; // 10238
 	private const JETPACK_SECURITY_T1_BI_YEARLY               = 'jetpack_security_t1_bi_yearly'; // 2034
 	private const JETPACK_SECURITY_T1_YEARLY                  = 'jetpack_security_t1_yearly'; // 2016
 	private const JETPACK_SECURITY_T1_MONTHLY                 = 'jetpack_security_t1_monthly'; // 2017
@@ -231,6 +287,10 @@ class WPCOM_Features {
 	private const A4A_JETPACK_SOCIAL_V1_MONTHLY               = 'a4a_jetpack_social_v1_monthly'; // 3339
 	private const A4A_JETPACK_CREATOR_YEARLY                  = 'a4a_jetpack_creator_yearly'; // 3340
 	private const A4A_JETPACK_CREATOR_MONTHLY                 = 'a4a_jetpack_creator_monthly'; // 3341
+	private const WOO_HOSTED_BASIC_PLAN_MONTHLY               = 'woo_hosted_basic_plan_monthly'; // 4001
+	private const WOO_HOSTED_BASIC_PLAN_YEARLY                = 'woo_hosted_basic_plan_yearly'; // 4002
+	private const WOO_HOSTED_PRO_PLAN_MONTHLY                 = 'woo_hosted_pro_plan_monthly'; // 4003
+	private const WOO_HOSTED_PRO_PLAN_YEARLY                  = 'woo_hosted_pro_plan_yearly'; // 4004
 
 	// WPCOM "Level 2": Groups of level 1s.
 	private const WPCOM_BLOGGER_PLANS           = array( self::BLOGGER_BUNDLE, self::BLOGGER_BUNDLE_2Y );
@@ -240,7 +300,8 @@ class WPCOM_Features {
 	private const WPCOM_PRO_PLANS               = array( self::PRO_PLAN, self::PRO_PLAN_MONTHLY, self::PRO_PLAN_2Y );
 	private const WPCOM_MIGRATION_TRIAL_PLANS   = array( self::WPCOM_MIGRATION_TRIAL_BUNDLE_MONTHLY );
 	private const WPCOM_HOSTING_TRIAL_PLANS     = array( self::WPCOM_HOSTING_TRIAL_BUNDLE_MONTHLY );
-	private const WPCOM_BUSINESS_PLANS          = array( self::BUSINESS_BUNDLE, self::BUSINESS_BUNDLE_MONTHLY, self::BUSINESS_BUNDLE_2Y, self::BUSINESS_BUNDLE_3Y, self::WPCOM_MIGRATION_TRIAL_PLANS, self::WPCOM_HUNDRED_YEAR_BUNDLE, self::WPCOM_HOSTING_TRIAL_BUNDLE_MONTHLY, self::A4A_WPCOM_BUSINESS_BUNDLE_YEARLY, self::A4A_WPCOM_BUSINESS_BUNDLE_MONTHLY );
+	private const WPCOM_STUDENT_PLANS           = array( self::STUDENT_BUNDLE );
+	private const WPCOM_BUSINESS_PLANS          = array( self::BUSINESS_BUNDLE, self::BUSINESS_BUNDLE_MONTHLY, self::BUSINESS_BUNDLE_2Y, self::BUSINESS_BUNDLE_3Y, self::WPCOM_MIGRATION_TRIAL_PLANS, self::WPCOM_HUNDRED_YEAR_BUNDLE, self::WPCOM_HOSTING_TRIAL_BUNDLE_MONTHLY, self::A4A_WPCOM_BUSINESS_BUNDLE_YEARLY, self::A4A_WPCOM_BUSINESS_BUNDLE_MONTHLY, self::WPCOM_STUDENT_PLANS );
 	private const WPCOM_ECOMMERCE_PLANS         = array( self::ECOMMERCE_BUNDLE, self::ECOMMERCE_BUNDLE_MONTHLY, self::ECOMMERCE_BUNDLE_2Y, self::ECOMMERCE_BUNDLE_3Y );
 	private const WPCOM_ECOMMERCE_TRIAL_PLANS   = array( self::ECOMMERCE_TRIAL_BUNDLE_MONTHLY );
 	private const WPCOM_WOOEXPRESS_MEDIUM_PLANS = array( self::WPCOM_WOOEXPRESS_MEDIUM_BUNDLE_MONTHLY, self::WPCOM_WOOEXPRESS_MEDIUM_BUNDLE_YEARLY );
@@ -248,7 +309,7 @@ class WPCOM_Features {
 	private const WOO_HOSTED_PLANS              = array( self::WOO_HOSTED_BASIC_PLAN_MONTHLY, self::WOO_HOSTED_BASIC_PLAN_YEARLY, self::WOO_HOSTED_PRO_PLAN_MONTHLY, self::WOO_HOSTED_PRO_PLAN_YEARLY );
 	private const GOOGLE_WORKSPACE_PRODUCTS     = array( self::WP_GOOGLE_WORKSPACE_BUSINESS_STARTER_YEARLY );
 	private const GSUITE_PRODUCTS               = array( self::GAPPS, self::GAPPS_UNLIMITED );
-	private const WPCOM_TITAN_MAIL_PRODUCTS     = array( self::WP_TITAN_MAIL_MONTHLY, self::WP_TITAN_MAIL_YEARLY );
+	private const WPCOM_TITAN_MAIL_PRODUCTS     = array( self::WP_TITAN_MAIL_MONTHLY, self::WP_TITAN_MAIL_YEARLY, self::WP_TITAN_MAIL_PREMIUM_MONTHLY, self::WP_TITAN_MAIL_PREMIUM_YEARLY, self::WP_TITAN_MAIL_ULTRA_MONTHLY, self::WP_TITAN_MAIL_ULTRA_YEARLY );
 
 	private const WPCOM_PERSONAL_AND_PREMIUM_PLANS = array( self::WPCOM_PERSONAL_PLANS, self::WPCOM_PREMIUM_PLANS );
 	// Unlock Business-gated features for sites with the flex-cache-site sticker via the free plan.
@@ -264,6 +325,8 @@ class WPCOM_Features {
 	private const WPCOM_PREMIUM_AND_HIGHER_PLANS  = array( self::WPCOM_PREMIUM_PLANS, self::WPCOM_PRO_PLANS, self::WPCOM_BUSINESS_PLANS, self::WPCOM_ECOMMERCE_PLANS, self::WPCOM_ECOMMERCE_TRIAL_PLANS, self::WPCOM_WOOEXPRESS_PLANS );
 	private const WPCOM_BUSINESS_AND_HIGHER_PLANS = array( self::WPCOM_BUSINESS_PLANS, self::WPCOM_ECOMMERCE_PLANS, self::WPCOM_ECOMMERCE_TRIAL_PLANS, self::WPCOM_WOOEXPRESS_PLANS );
 	private const WPCOM_WOOEXPRESS_PLANS          = array( self::WPCOM_WOOEXPRESS_MEDIUM_PLANS, self::WPCOM_WOOEXPRESS_SMALL_PLANS );
+	// Business terms are listed one by one because WPCOM_BUSINESS_PLANS also nests the trial, Student, A4A and hundred-year plans.
+	private const WPCOM_PAID_BUSINESS_AND_COMMERCE_PLANS = array( self::BUSINESS_BUNDLE, self::BUSINESS_BUNDLE_MONTHLY, self::BUSINESS_BUNDLE_2Y, self::BUSINESS_BUNDLE_3Y, self::WPCOM_ECOMMERCE_PLANS );
 
 	// WPCOM "Level 3" C: Misc product groupings unrelated to free plan trials.
 	private const WPCOM_EMAIL_PRODUCTS = array( self::GOOGLE_WORKSPACE_PRODUCTS, self::GSUITE_PRODUCTS, self::WPCOM_TITAN_MAIL_PRODUCTS );
@@ -275,9 +338,11 @@ class WPCOM_Features {
 	private const JETPACK_GROWTH_PLANS   = array( self::JETPACK_GROWTH_BI_YEARLY, self::JETPACK_GROWTH_YEARLY, self::JETPACK_GROWTH_MONTHLY );
 	private const JETPACK_COMPLETE_PLANS = array( self::JETPACK_COMPLETE_BI_YEARLY, self::JETPACK_COMPLETE, self::JETPACK_COMPLETE_MONTHLY, self::A4A_JETPACK_COMPLETE_YEARLY, self::A4A_JETPACK_COMPLETE_MONTHLY );
 	private const JETPACK_STARTER_PLANS  = array( self::JETPACK_STARTER_YEARLY, self::JETPACK_STARTER_MONTHLY );
+	private const JETPACK_PRO_PLANS      = array( self::JETPACK_PRO_BI_YEARLY, self::JETPACK_PRO_YEARLY, self::JETPACK_PRO_MONTHLY );
 
 	private const JETPACK_SECURITY_DAILY_PLANS    = array( self::JETPACK_SECURITY_DAILY, self::JETPACK_SECURITY_DAILY_MONTHLY );
 	private const JETPACK_SECURITY_REALTIME_PLANS = array( self::JETPACK_SECURITY_REALTIME, self::JETPACK_SECURITY_REALTIME_MONTHLY );
+	private const JETPACK_SECURITY_T0_PLANS       = array( self::JETPACK_SECURITY_T0_MONTHLY, self::JETPACK_SECURITY_T0_YEARLY );
 	private const JETPACK_SECURITY_T1_PLANS       = array( self::JETPACK_SECURITY_T1_MONTHLY, self::JETPACK_SECURITY_T1_YEARLY, self::JETPACK_SECURITY_T1_BI_YEARLY, self::A4A_JETPACK_SECURITY_TIER_1_MONTHLY, self::A4A_JETPACK_SECURITY_TIER_1_YEARLY );
 	private const JETPACK_SECURITY_T2_PLANS       = array( self::JETPACK_SECURITY_T2_MONTHLY, self::JETPACK_SECURITY_T2_YEARLY, self::A4A_JETPACK_SECURITY_TIER_2_MONTHLY, self::A4A_JETPACK_SECURITY_TIER_2_YEARLY );
 
@@ -311,8 +376,10 @@ class WPCOM_Features {
 		self::JETPACK_PREMIUM_PLANS,
 		self::JETPACK_BUSINESS_PLANS,
 		self::JETPACK_COMPLETE_PLANS,
+		self::JETPACK_PRO_PLANS,
 		self::JETPACK_SECURITY_DAILY_PLANS,
 		self::JETPACK_SECURITY_REALTIME_PLANS,
+		self::JETPACK_SECURITY_T0_PLANS,
 		self::JETPACK_SECURITY_T1_PLANS,
 		self::JETPACK_SECURITY_T2_PLANS,
 		self::JETPACK_STARTER_PLANS,
@@ -321,8 +388,10 @@ class WPCOM_Features {
 		self::JETPACK_PREMIUM_PLANS,
 		self::JETPACK_BUSINESS_PLANS,
 		self::JETPACK_COMPLETE_PLANS,
+		self::JETPACK_PRO_PLANS,
 		self::JETPACK_SECURITY_DAILY_PLANS,
 		self::JETPACK_SECURITY_REALTIME_PLANS,
+		self::JETPACK_SECURITY_T0_PLANS,
 		self::JETPACK_SECURITY_T1_PLANS,
 		self::JETPACK_SECURITY_T2_PLANS,
 	);
@@ -364,6 +433,22 @@ class WPCOM_Features {
 		self::AKISMET_ENTERPRISE_25K_BI_YEARLY,
 	);
 
+	private const STATS_PAID_PLANS = array(
+		self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
+		self::WP_P2_PLUS_MONTHLY,
+		self::JETPACK_STATS_PWYW,
+		self::JETPACK_STATS_MONTHLY,
+		self::JETPACK_STATS_BI_YEARLY,
+		self::JETPACK_STATS_YEARLY,
+		self::JETPACK_COMPLETE_PLANS,
+		self::JETPACK_PRO_PLANS,
+		self::JETPACK_BUSINESS_PLANS,
+		self::JETPACK_GROWTH_PLANS,
+		// A4A Jetpack Stats plans
+		self::A4A_JETPACK_STATS_MONTHLY,
+		self::A4A_JETPACK_STATS_YEARLY,
+	);
+
 	// Features automatically granted to all sites regardless of their purchases are mapped to these constants.
 	private const WPCOM_ALL_SITES   = 'wpcom-all-sites';
 	private const JETPACK_ALL_SITES = 'jetpack-all-sites';
@@ -372,6 +457,10 @@ class WPCOM_Features {
 	 * Public const for every mapped feature, sorted alphabetically.
 	 */
 	public const AI_ASSISTANT                      = 'ai-assistant';
+	public const AI_CREDITS_WPCOM_BUSINESS         = 'ai-credits-wpcom-business';
+	public const AI_CREDITS_WPCOM_COMMERCE         = 'ai-credits-wpcom-commerce';
+	public const AI_CREDITS_WPCOM_PERSONAL         = 'ai-credits-wpcom-personal';
+	public const AI_CREDITS_WPCOM_PREMIUM          = 'ai-credits-wpcom-premium';
 	public const AI_SEO_ENHANCER                   = 'ai-seo-enhancer';
 	public const AD_CREDIT_VOUCHERS                = 'ad-credit';
 	public const ADVANCED_SEO                      = 'advanced-seo';
@@ -382,10 +471,9 @@ class WPCOM_Features {
 	public const BACKUPS                           = 'backups';
 	public const BACKUPS_DAILY                     = 'backups-daily';
 	public const BACKUPS_RESTORE                   = 'restore';
+	public const BIG_SKY                           = 'big-sky';
 	public const BACKUPS_SELF_SERVE                = 'backups-self-serve';
 	public const BACKUP_ONE_TIME                   = 'backup-one-time';
-	public const BIG_SKY                           = 'big-sky';
-	public const BIG_SKY_EXISTING_SITE             = 'big-sky-existing-site';
 	public const BLAZE_CREDITS_VOUCHER             = 'blaze-credits-voucher';
 	public const BLOG_DOMAIN_ONLY                  = 'blog-domain-only';
 	public const CALENDLY                          = 'calendly';
@@ -410,12 +498,14 @@ class WPCOM_Features {
 	public const ECOMMERCE_MANAGED_PLUGINS_SMALL   = 'ecommerce-managed-plugins-small';
 	public const ECOMMERCE_MANAGED_PLUGINS_MEDIUM  = 'ecommerce-managed-plugins-medium';
 	public const ECOMMERCE_MANAGED_PLUGINS_TRIAL   = 'ecommerce-managed-plugins-trial';
+	public const EDGE_RULES                        = 'edge-rules';
 	public const EDIT_PLUGINS                      = 'edit-plugins';
 	public const EDIT_THEMES                       = 'edit-themes';
 	public const EMAIL_PROFESSIONAL                = 'email-professional';
 	public const EMAIL_SUBSCRIPTION                = 'email-subscription';
 	public const EMAIL_FORWARDS_EXTENDED_LIMIT     = 'email-forwards-extended-limit';
 	public const FIELD_FILE                        = 'field-file';
+	public const FORM_CONDITIONAL_LOGIC            = 'form-conditional-logic';
 	public const FORM_INTEGRATIONS                 = 'form-integrations';
 	public const FORM_WEBHOOKS                     = 'form-webhooks';
 	public const FREE_BLOG                         = 'free-blog';
@@ -448,13 +538,17 @@ class WPCOM_Features {
 	public const NO_ADVERTS_NO_ADVERTS_PHP         = 'no-adverts/no-adverts.php';
 	public const NO_WPCOM_BRANDING                 = 'no-wpcom-branding';
 	public const OPENTABLE                         = 'opentable';
-	public const OPTIONS_PERMALINK                 = 'options-permalink';
 	public const PAYMENTS                          = 'payments';
 	public const PAYMENT_BUTTONS                   = 'payment-buttons';
 	public const PAYPAL_PAYMENT_BUTTONS            = 'paypal-payment-buttons';
+	public const PAYWALL_RULES                     = 'paywall-rules';
 	public const PERFORMANCE                       = 'performance';
 	public const PERFORMANCE_HISTORY               = 'performance-history';
+	public const PODCASTING                        = 'podcasting';
 	public const POLLDADDY                         = 'polldaddy';
+	public const POSTS_TO_PODCAST_TIER_1           = 'posts-to-podcast-tier-1';
+	public const POSTS_TO_PODCAST_TIER_2           = 'posts-to-podcast-tier-2';
+	public const POSTS_TO_PODCAST_TIER_3           = 'posts-to-podcast-tier-3';
 	public const PREMIUM_CONTENT_CONTAINER         = 'premium-content/container';
 	public const PERSONAL_THEMES                   = 'personal-themes';
 	public const PREMIUM_THEMES                    = 'premium-themes';
@@ -474,27 +568,33 @@ class WPCOM_Features {
 	public const SCAN_SELF_SERVE                   = 'scan-self-serve';
 	public const SCHEDULED_UPDATES                 = 'scheduled-updates';
 	public const SECURITY_SETTINGS                 = 'security-settings';
+	public const SEO_ADMIN_UI                      = 'seo-admin-ui';
 	public const SEO_PREVIEW_TOOLS                 = 'seo-preview-tools';
 	public const SEND_A_MESSAGE                    = 'send-a-message';
 	public const SET_PRIMARY_CUSTOM_DOMAIN         = 'set-primary-custom-domain';
 	public const SFTP                              = 'sftp';
 	public const SIMPLE_PAYMENTS                   = 'simple-payments';
 	public const SITE_PREVIEW_LINKS                = 'site-preview-links';
+	public const SOCIAL_ADMIN_UI_V2                = 'social-admin-ui-v2';
+	public const SOCIAL_IMAGE_FOCAL_POINT          = 'social-image-focal-point';
 	public const SOCIAL_IMAGE_GENERATOR            = 'social-image-generator';
+	public const SOCIAL_MESSAGE_TEMPLATES          = 'social-message-templates';
 	public const SOCIAL_SHARES_1000                = 'social-shares-1000';
 	public const SOCIAL_ENHANCED_PUBLISHING        = 'social-enhanced-publishing';
 	public const SOCIAL_IMAGE_AUTO_CONVERT         = 'social-image-auto-convert';
-	public const SOCIAL_UNIFIED_UI_V1              = 'social-unified-ui-v1';
-	public const SOCIAL_X_CONNECTION               = 'social-x-connection';
 	public const SPACE                             = 'space';
 	public const SPACE_UPGRADED_STORAGE            = 'space-upgraded-storage';
 	public const SSH                               = 'ssh';
 	public const STAGING_SITES                     = 'staging-sites';
+	public const STATS_ADVANCED_MODULES            = 'stats-advanced-modules';
+	public const STATS_AI_TAB                      = 'stats-ai-tab';
 	public const STATS_BASIC_TEMP                  = 'stats-basic';
 	public const STATS_COMMERCIAL                  = 'stats-commercial';
 	public const STATS_FREE                        = 'stats-free';
+	public const STATS_FULL_HISTORY                = 'stats-full-history';
 	public const STATS_PAID                        = 'stats-paid';
 	public const STUDIO_SYNC                       = 'studio-sync';
+	public const SUBSCRIBE_FORM_RULES              = 'subscribe-form-rules';
 	public const SUBSCRIBER_UNLIMITED_IMPORTS      = 'subscriber-unlimited-imports';
 	public const SUBSCRIPTION_GIFTING              = 'subscription-gifting';
 	public const SUPPORT                           = 'support';
@@ -523,6 +623,7 @@ class WPCOM_Features {
 	public const VIDEOPRESS_VIDEO                  = 'videopress/video';
 	public const VIDEOPRESS_UNLIMITED_STORAGE      = 'videopress-unlimited-storage';
 	public const WHATSAPP_BUTTON                   = 'whatsapp-button';
+	public const WOO_BUNDLE_EXTENSIONS             = 'woo-bundle-extensions';
 	public const WOOP                              = 'woop';
 	public const WORDADS                           = 'wordads';
 	public const WORDADS_JETPACK                   = 'wordads-jetpack';
@@ -535,14 +636,33 @@ class WPCOM_Features {
 			self::JETPACK_AI_PLANS,
 			self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
+		),
+		// AI_CREDITS_WPCOM_* - the WordPress Agent's monthly AI credit allowance tier. Trials get no credits.
+		self::AI_CREDITS_WPCOM_BUSINESS         => array(
+			self::WPCOM_BUSINESS_PLANS,
+			self::EXCLUDE_PLANS => array(
+				self::WPCOM_MIGRATION_TRIAL_PLANS,
+				self::WPCOM_HOSTING_TRIAL_PLANS,
+			),
+		),
+		self::AI_CREDITS_WPCOM_COMMERCE         => array(
+			self::WPCOM_ECOMMERCE_PLANS,
+		),
+		self::AI_CREDITS_WPCOM_PERSONAL         => array(
+			self::WPCOM_BLOGGER_PLANS,
+			self::WPCOM_PERSONAL_PLANS,
+			self::WPCOM_STARTER_PLANS,
+		),
+		self::AI_CREDITS_WPCOM_PREMIUM          => array(
+			self::WPCOM_PREMIUM_PLANS,
+			self::WPCOM_PRO_PLANS,
 		),
 		self::AI_SEO_ENHANCER                   => array(
+			self::WPCOM_PREMIUM_PLANS,
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
-			array(
-				'required_sticker' => 'gating-business-q1',
-				self::WPCOM_PREMIUM_PLANS,
-			),
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::AD_CREDIT_VOUCHERS                => array(
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
@@ -553,17 +673,12 @@ class WPCOM_Features {
 		 * ADVANCED_SEO - Called seo-tools in Jetpack.
 		 *
 		 * Active for:
-		 * - Simple and Atomic sites with Business or up plan.
+		 * - Simple and Atomic sites with Premium or up plan.
 		 * - Jetpack sites with any plan.
 		 * - Not VIP sites.
 		 */
 		self::ADVANCED_SEO                      => array(
-			array(
-				'required_sticker' => 'gating-business-q1',
-				self::WPCOM_PREMIUM_PLANS,
-			),
-			self::WPCOM_PRO_PLANS,
-			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
 			self::JETPACK_ALL_SITES,
 		),
 		self::AKISMET                           => array(
@@ -603,6 +718,7 @@ class WPCOM_Features {
 			self::JETPACK_BACKUP_T1_PLANS,
 			self::JETPACK_BACKUP_T2_PLANS,
 			self::JETPACK_PERSONAL_AND_HIGHER,
+			self::JETPACK_PRO_PLANS,
 			self::JETPACK_GOLDEN_TOKEN,
 			self::WPCOM_PRO_PLANS,
 			self::WPCOM_STAGING_PRODUCT,
@@ -628,6 +744,7 @@ class WPCOM_Features {
 			self::JETPACK_BACKUP_T1_PLANS,
 			self::JETPACK_BACKUP_T2_PLANS,
 			self::JETPACK_PERSONAL_AND_HIGHER,
+			self::JETPACK_PRO_PLANS,
 			self::JETPACK_GOLDEN_TOKEN,
 			self::WPCOM_PRO_PLANS,
 			self::WPCOM_STAGING_PRODUCT,
@@ -644,26 +761,21 @@ class WPCOM_Features {
 		self::BACKUP_ONE_TIME                   => array(
 			self::JETPACK_BACKUP_ONE_TIME,
 		),
-		// Free trials can upgrade to any plan level.
+		// Plans that grant unlimited Big Sky usage and exit the Big Sky free trial.
 		self::BIG_SKY                           => array(
-			self::WPCOM_PERSONAL_PLANS,
-			self::WPCOM_BUSINESS_PLANS,
-			self::WPCOM_PREMIUM_PLANS,
-			self::WPCOM_ECOMMERCE_PLANS,
-		),
-		// Existing sites can only enable it if they have a business or higher plan.
-		self::BIG_SKY_EXISTING_SITE             => array(
-			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+			self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
+			self::WPCOM_BLOGGER_PLANS,
 		),
 		self::BLAZE_CREDITS_VOUCHER             => array(
 			array(
-				'required_sticker' => 'gating-business-q1',
-				// Business (Excluding Monthly).
+				// Business.
 				self::BUSINESS_BUNDLE,
+				self::BUSINESS_BUNDLE_MONTHLY,
 				self::BUSINESS_BUNDLE_2Y,
 				self::BUSINESS_BUNDLE_3Y,
-				// Ecommerce (Excluding Monthly).
+				// Ecommerce.
 				self::ECOMMERCE_BUNDLE,
+				self::ECOMMERCE_BUNDLE_MONTHLY,
 				self::ECOMMERCE_BUNDLE_2Y,
 				self::ECOMMERCE_BUNDLE_3Y,
 			),
@@ -688,6 +800,7 @@ class WPCOM_Features {
 			self::WPCOM_PRO_PLANS,
 			self::JETPACK_SEARCH_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 			self::JETPACK_BUSINESS_PLANS,
 			self::WPCOM_SEARCH,
 			self::WPCOM_SEARCH_MONTHLY,
@@ -696,10 +809,12 @@ class WPCOM_Features {
 		self::CLOUD_CRITICAL_CSS                => array(
 			self::JETPACK_BOOST_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::CORNERSTONE_TEN_PAGES             => array(
 			self::JETPACK_BOOST_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::CLOUDFLARE_ANALYTICS              => array(
 			self::JETPACK_PREMIUM_AND_HIGHER,
@@ -719,8 +834,15 @@ class WPCOM_Features {
 			self::WPCOM_BUSINESS_PLANS,
 		),
 		self::COPY_SITE                         => array(
-			self::WPCOM_BUSINESS_PLANS,
-			self::WPCOM_ECOMMERCE_PLANS,
+			self::WPCOM_PRO_PLANS,
+			self::EXCLUDE_PLANS => array(
+				self::WPCOM_ECOMMERCE_TRIAL_PLANS,
+			),
+			// Copy a site requires an Atomic site, so this mirrors the plans that can be
+			// Atomic: Personal, Premium, and Business or higher plans (not all paid plans).
+			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+			self::WPCOM_PERSONAL_AND_PREMIUM_PLANS,
+			self::WPCOM_FLEX_CACHE_SITE_FREE_PLANS,
 		),
 		// CORE_AUDIO - core/audio requires a paid plan for uploading audio files.
 		self::CORE_AUDIO                        => array(
@@ -763,11 +885,11 @@ class WPCOM_Features {
 		),
 		self::DONATIONS                         => array(
 			array(
-				'sticker_not_present' => 'gating-business-q1',
+				'before_feature_gating_2026' => true,
 				self::WPCOM_ALL_SITES,
 			),
 			array(
-				'sticker_not_present' => 'gating-business-q1',
+				'before_feature_gating_2026' => true,
 				self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
 			),
 			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
@@ -791,6 +913,9 @@ class WPCOM_Features {
 		// ECOMMERCE_MANAGED_PLUGINS_TRIAL - Can install the plugin bundle that comes with eCommerce Trial plans.
 		self::ECOMMERCE_MANAGED_PLUGINS_TRIAL   => array(
 			self::WPCOM_ECOMMERCE_TRIAL_PLANS,
+		),
+		self::EDGE_RULES                        => array(
+			self::WPCOM_PAID_BUSINESS_AND_COMMERCE_PLANS,
 		),
 		// EDIT_PLUGINS - Provides the edit_plugins capability on atomic sites, does nothing on simple sites.
 		self::EDIT_PLUGINS                      => array(
@@ -827,17 +952,22 @@ class WPCOM_Features {
 		// See: https://github.com/Automattic/jetpack/pull/43177 / https://github.a8c.com/Automattic/wpcom/pull/179247
 		self::FIELD_FILE                        => array(
 			array(
-				'sticker_not_present' => 'gating-business-q1',
+				'before_feature_gating_2026' => true,
 				self::WPCOM_PERSONAL_PLANS,
 				self::WPCOM_PREMIUM_PLANS,
 			),
 			self::WPCOM_PRO_PLANS,
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
+		),
+		self::FORM_CONDITIONAL_LOGIC            => array(
+			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+			self::JETPACK_ALL_SITES,
 		),
 		self::FORM_INTEGRATIONS                 => array(
 			array(
-				'sticker_not_present' => 'gating-business-q1',
+				'before_feature_gating_2026' => true,
 				self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
 			),
 			self::WPCOM_PRO_PLANS,
@@ -864,12 +994,15 @@ class WPCOM_Features {
 		),
 		self::GITHUB_DEPLOYMENTS                => array(
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+			self::WPCOM_PERSONAL_AND_PREMIUM_PLANS,
+			self::WPCOM_PRO_PLANS,
 			self::EXCLUDE_PLANS => array(
 				self::WPCOM_ECOMMERCE_TRIAL_PLANS,
 			),
 		),
 		self::GLOBAL_STYLES                     => array(
-			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
+			self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
+			self::WPCOM_BLOGGER_PLANS,
 		),
 		self::GOOGLE_ANALYTICS                  => array(
 			self::JETPACK_PREMIUM_AND_HIGHER,
@@ -881,20 +1014,24 @@ class WPCOM_Features {
 			self::JETPACK_BUSINESS_PLANS,
 			self::JETPACK_SECURITY_REALTIME_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 			self::JETPACK_SECURITY_T1_PLANS,
 			self::JETPACK_SECURITY_T2_PLANS,
 		),
 		self::IMAGE_CDN_LIAR                    => array(
 			self::JETPACK_BOOST_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::IMAGE_CDN_QUALITY                 => array(
 			self::JETPACK_BOOST_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::IMAGE_SIZE_ANALYSIS               => array(
 			self::JETPACK_BOOST_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::INSTALL_PLUGINS                   => array(
 			self::WPCOM_PRO_PLANS,
@@ -931,6 +1068,7 @@ class WPCOM_Features {
 			self::WP_P2_PLUS_MONTHLY,
 			self::JETPACK_SEARCH_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::JETPACK_DASHBOARD                 => array(
 			self::WPCOM_PRO_PLANS,
@@ -962,6 +1100,8 @@ class WPCOM_Features {
 			self::BUSINESS_BUNDLE,
 			self::BUSINESS_BUNDLE_2Y,
 			self::BUSINESS_BUNDLE_3Y,
+			// Student (yearly).
+			self::STUDENT_BUNDLE,
 			// Ecommerce (Excluding Monthly).
 			self::ECOMMERCE_BUNDLE,
 			self::ECOMMERCE_BUNDLE_2Y,
@@ -978,12 +1118,11 @@ class WPCOM_Features {
 		self::LOGS                              => array(
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
 			self::WPCOM_PRO_PLANS,
+			self::WPCOM_PERSONAL_AND_PREMIUM_PLANS,
+			self::WPCOM_FLEX_CACHE_SITE_FREE_PLANS,
 		),
 		self::MAILPOET_BUSINESS                 => array(
-			array(
-				'required_sticker' => 'gating-business-q1',
-				self::WPCOM_BUSINESS_PLANS,
-			),
+			self::WPCOM_BUSINESS_PLANS,
 			self::WPCOM_ECOMMERCE_PLANS,
 			self::WPCOM_WOOEXPRESS_PLANS,
 			self::WOO_HOSTED_PLANS,
@@ -1025,7 +1164,7 @@ class WPCOM_Features {
 		),
 		self::MULTISTEP_FORM                    => array(
 			array(
-				'sticker_not_present' => 'gating-business-q1',
+				'before_feature_gating_2026' => true,
 				self::WPCOM_PERSONAL_PLANS,
 				self::WPCOM_PREMIUM_PLANS,
 			),
@@ -1051,15 +1190,9 @@ class WPCOM_Features {
 			self::JETPACK_BUSINESS_PLANS,
 			self::JETPACK_PREMIUM_PLANS,
 		),
-		// OPTIONS_PERMALINK - Atomic only feature. Enables Settings -> Permalinks menu item & options-permalink page.
-		self::OPTIONS_PERMALINK                 => array(
-			self::WPCOM_PRO_PLANS,
-			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
-			self::WPCOM_FLEX_CACHE_SITE_FREE_PLANS,
-		),
 		self::PAYMENTS                          => array(
 			array(
-				'sticker_not_present' => 'gating-business-q1',
+				'before_feature_gating_2026' => true,
 				self::WPCOM_PERSONAL_PLANS,
 			),
 			self::WPCOM_STARTER_PLANS,
@@ -1067,11 +1200,11 @@ class WPCOM_Features {
 		),
 		self::PAYMENT_BUTTONS                   => array(
 			array(
-				'sticker_not_present' => 'gating-business-q1',
+				'before_feature_gating_2026' => true,
 				self::WPCOM_ALL_SITES,
 			),
 			array(
-				'sticker_not_present' => 'gating-business-q1',
+				'before_feature_gating_2026' => true,
 				self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
 			),
 			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
@@ -1079,15 +1212,18 @@ class WPCOM_Features {
 		),
 		self::PAYPAL_PAYMENT_BUTTONS            => array(
 			array(
-				'sticker_not_present' => 'gating-business-q1',
+				'before_feature_gating_2026' => true,
 				self::WPCOM_ALL_SITES,
 			),
 			array(
-				'sticker_not_present' => 'gating-business-q1',
+				'before_feature_gating_2026' => true,
 				self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
 			),
 			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
 			self::JETPACK_ALL_SITES,
+		),
+		self::PAYWALL_RULES                     => array(
+			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
 		),
 		self::PERFORMANCE                       => array(
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
@@ -1096,9 +1232,27 @@ class WPCOM_Features {
 		self::PERFORMANCE_HISTORY               => array(
 			self::JETPACK_BOOST_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
+		),
+		self::PODCASTING                        => array(
+			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
+			self::JETPACK_ALL_SITES,
 		),
 		self::POLLDADDY                         => array(
 			self::JETPACK_BUSINESS_PLANS,
+		),
+		// POSTS_TO_PODCAST_TIER_{1,2,3} — generates a podcast-style episode
+		// from recent posts. Monthly quotas: TIER_1 = 5, TIER_2 = 10,
+		// TIER_3 = 20. Sites accumulate tiers via the _AND_HIGHER cascades;
+		// the lib's quota helper takes the highest tier present.
+		self::POSTS_TO_PODCAST_TIER_1           => array(
+			self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
+		),
+		self::POSTS_TO_PODCAST_TIER_2           => array(
+			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
+		),
+		self::POSTS_TO_PODCAST_TIER_3           => array(
+			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
 		),
 		// PREMIUM_CONTENT_CONTAINER - premium-content requires a paid wpcom plan.
 		self::PREMIUM_CONTENT_CONTAINER         => array(
@@ -1116,11 +1270,13 @@ class WPCOM_Features {
 			self::WPCOM_UNLIMITED_THEMES,
 			self::BUNDLE_ENTERPRISE,
 			self::WPCOM_PRO_PLANS,
-			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
+			self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
 			self::JETPACK_BUSINESS_PLANS,
 		),
 		self::PARTNER_THEMES                    => array(
+			// We do not want all paid plans to have the feature, just Personal, Premium, and Business or higher plans.
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+			self::WPCOM_PERSONAL_AND_PREMIUM_PLANS,
 			self::WPCOM_PRO_PLANS,
 			self::EXCLUDE_PLANS => array(
 				self::WPCOM_ECOMMERCE_TRIAL_PLANS,
@@ -1167,7 +1323,9 @@ class WPCOM_Features {
 			self::JETPACK_BACKUP_T2_PLANS,
 			self::JETPACK_BUSINESS_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 			self::JETPACK_SECURITY_REALTIME_PLANS,
+			self::JETPACK_SECURITY_T0_PLANS,
 			self::JETPACK_SECURITY_T1_PLANS,
 			self::JETPACK_SECURITY_T2_PLANS,
 			self::JETPACK_STARTER_PLANS,
@@ -1182,10 +1340,7 @@ class WPCOM_Features {
 		),
 
 		self::RECURRING_PAYMENTS                => array(
-			array(
-				'sticker_not_present' => 'gating-business-q1',
-				self::WPCOM_ALL_SITES,
-			),
+			self::WPCOM_ALL_SITES,
 			self::WPCOM_STARTER_PLANS,
 			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
 			self::JETPACK_ALL_SITES,
@@ -1269,15 +1424,17 @@ class WPCOM_Features {
 			self::JETPACK_ALL_SITES,
 			self::WPCOM_FLEX_CACHE_SITE_FREE_PLANS,
 		),
-		self::SEO_PREVIEW_TOOLS                 => array(
+		self::SEO_ADMIN_UI                      => array(
+			// For now, this is controlled via a blog sticker in Store_Product_List.
 			array(
-				'required_sticker' => 'gating-business-q1',
-				self::WPCOM_PREMIUM_PLANS,
+				'before' => '2004-12-12',
+				self::WPCOM_ALL_SITES,
 			),
+		),
+		self::SEO_PREVIEW_TOOLS                 => array(
+			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
 			self::BUNDLE_ENTERPRISE,
 			self::JETPACK_ALL_SITES,
-			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
-			self::WPCOM_PRO_PLANS,
 			self::WPCOM_FLEX_CACHE_SITE_FREE_PLANS,
 		),
 		self::SEND_A_MESSAGE                    => array(
@@ -1300,6 +1457,7 @@ class WPCOM_Features {
 		// Hosting Configuration.
 		self::SFTP                              => array(
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+			self::WPCOM_PERSONAL_AND_PREMIUM_PLANS,
 			self::WPCOM_PRO_PLANS,
 			self::EXCLUDE_PLANS => array(
 				self::WPCOM_ECOMMERCE_TRIAL_PLANS,
@@ -1309,6 +1467,8 @@ class WPCOM_Features {
 
 		self::SSH                               => array(
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+			self::WPCOM_PERSONAL_AND_PREMIUM_PLANS,
+			self::WPCOM_PRO_PLANS,
 			self::EXCLUDE_PLANS => array(
 				self::WPCOM_ECOMMERCE_TRIAL_PLANS,
 			),
@@ -1336,31 +1496,47 @@ class WPCOM_Features {
 		self::SOCIAL_ENHANCED_PUBLISHING        => array(
 			self::JETPACK_SOCIAL_ADVANCED_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 			self::BUNDLE_ENTERPRISE,
 			self::JETPACK_SOCIAL_V1_PLANS,
 			self::JETPACK_SOCIAL_PLANS,
 			self::JETPACK_GROWTH_PLANS,
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
 		),
-		self::SOCIAL_IMAGE_GENERATOR            => array(
-			self::JETPACK_SOCIAL_ADVANCED_PLANS,
-			self::JETPACK_COMPLETE_PLANS,
-			self::BUNDLE_ENTERPRISE,
-			self::JETPACK_SOCIAL_V1_PLANS,
-			self::JETPACK_SOCIAL_PLANS,
-			self::JETPACK_GROWTH_PLANS,
-			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
-		),
-		self::SOCIAL_UNIFIED_UI_V1              => array(
-			self::WPCOM_ALL_SITES,
-			// For Jetpack sites, the feature is controlled in Store_Product_List.
-		),
-		self::SOCIAL_X_CONNECTION               => array(
+		self::SOCIAL_ADMIN_UI_V2                => array(
 			// For now, this is controlled via a blog sticker in Store_Product_List.
 			array(
 				'before' => '2004-12-12',
 				self::WPCOM_ALL_SITES,
 			),
+		),
+		self::SOCIAL_IMAGE_FOCAL_POINT          => array(
+			// For now, this is controlled via a blog sticker in Store_Product_List.
+			array(
+				'before' => '2004-12-12',
+				self::WPCOM_ALL_SITES,
+			),
+		),
+		self::SOCIAL_IMAGE_GENERATOR            => array(
+			self::JETPACK_SOCIAL_ADVANCED_PLANS,
+			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
+			self::BUNDLE_ENTERPRISE,
+			self::JETPACK_SOCIAL_V1_PLANS,
+			self::JETPACK_SOCIAL_PLANS,
+			self::JETPACK_GROWTH_PLANS,
+			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+		),
+		self::SOCIAL_MESSAGE_TEMPLATES          => array(
+			// Gated on the paid social plans, matching SOCIAL_ENHANCED_PUBLISHING.
+			self::JETPACK_SOCIAL_ADVANCED_PLANS,
+			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
+			self::BUNDLE_ENTERPRISE,
+			self::JETPACK_SOCIAL_V1_PLANS,
+			self::JETPACK_SOCIAL_PLANS,
+			self::JETPACK_GROWTH_PLANS,
+			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
 		),
 		self::SOCIAL_IMAGE_AUTO_CONVERT         => array(
 			self::WPCOM_ALL_SITES,
@@ -1397,6 +1573,15 @@ class WPCOM_Features {
 			),
 			self::WPCOM_FLEX_CACHE_SITE_FREE_PLANS,
 		),
+		// Beta list for the AI tab in Jetpack Stats; VIP sites read it from /sites/%d. Only the stickers decide, no plan does.
+		self::STATS_AI_TAB                      => array(
+			array(
+				'required_sticker'    => self::STICKER_STATS_AI_TAB_BETA,
+				'sticker_not_present' => self::STICKER_STATS_AI_TAB_DISABLED,
+				self::JETPACK_ALL_SITES,
+				self::WPCOM_ALL_SITES,
+			),
+		),
 		// Gives near full access to all stats features. All features except new commercial level modules like UTM and device stats.
 		self::STATS_FREE                        => array(
 			self::JETPACK_STATS_PLANS,
@@ -1420,17 +1605,7 @@ class WPCOM_Features {
 		),
 		// Provides personal sites and higher access to all stats features except commercial level modules.
 		// Features: Posts/Locations/Emails/File downloads/Referrers/Clicks
-		self::STATS_PAID                        => array(
-			self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
-			self::WP_P2_PLUS_MONTHLY,
-			self::JETPACK_STATS_PWYW,
-			self::JETPACK_STATS_MONTHLY,
-			self::JETPACK_STATS_BI_YEARLY,
-			self::JETPACK_STATS_YEARLY,
-			self::JETPACK_COMPLETE_PLANS,
-			self::JETPACK_BUSINESS_PLANS,
-			self::JETPACK_GROWTH_PLANS,
-		),
+		self::STATS_PAID                        => self::STATS_PAID_PLANS,
 		// Provides premium sites and higher access to all stats features.
 		// Features: STATS_PAID + UTM & Devices modules
 		self::STATS_COMMERCIAL                  => array(
@@ -1439,17 +1614,41 @@ class WPCOM_Features {
 			self::JETPACK_STATS_BI_YEARLY,
 			self::JETPACK_STATS_YEARLY,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 			self::JETPACK_BUSINESS_PLANS,
 			self::JETPACK_GROWTH_PLANS,
 			// A4A Jetpack Stats plans
 			self::A4A_JETPACK_STATS_MONTHLY,
 			self::A4A_JETPACK_STATS_YEARLY,
 		),
+		// Sites without it get a limited Stats date window. The free Stats product doesn't grant it.
+		self::STATS_FULL_HISTORY                => array(
+			self::STATS_PAID_PLANS,
+			array(
+				// `before` includes the given time, so end a second early: midnight on the cutoff day counts as new.
+				'before' => self::STATS_FREE_LIMITS_CUTOFF_DATE . ' -1 second',
+				self::JETPACK_ALL_SITES,
+				self::WPCOM_ALL_SITES,
+			),
+		),
+		// UTM, devices and regions/cities for self-hosted sites registered from the cutoff on, whatever
+		// their plan. Other sites keep reaching those modules through stats-paid / stats-commercial.
+		self::STATS_ADVANCED_MODULES            => array(
+			array(
+				'after' => self::STATS_FREE_LIMITS_CUTOFF_DATE,
+				self::JETPACK_ALL_SITES,
+			),
+		),
 		self::STUDIO_SYNC                       => array(
 			self::WPCOM_PRO_PLANS,
 			self::WPCOM_PERSONAL_AND_PREMIUM_PLANS,
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
 			self::WPCOM_FLEX_CACHE_SITE_FREE_PLANS,
+		),
+
+		self::SUBSCRIBE_FORM_RULES              => array(
+			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+			self::JETPACK_ALL_SITES,
 		),
 
 		// Importing subscribers to the site without limits.
@@ -1488,9 +1687,15 @@ class WPCOM_Features {
 		),
 		self::TITAN_MAIL_1YEAR_TRIAL            => array(
 			array(
-				'required_sticker' => 'gating-business-q1',
 				self::WPCOM_BUSINESS_PLANS,
 				self::WPCOM_ECOMMERCE_PLANS,
+			),
+			self::EXCLUDE_PLANS => array(
+				self::BUSINESS_BUNDLE_MONTHLY,
+				self::ECOMMERCE_BUNDLE_MONTHLY,
+				self::A4A_WPCOM_BUSINESS_BUNDLE_MONTHLY,
+				self::WPCOM_MIGRATION_TRIAL_PLANS,
+				self::WPCOM_HOSTING_TRIAL_PLANS,
 			),
 		),
 		self::UPGRADED_UPLOAD_FILETYPES         => array(
@@ -1605,7 +1810,7 @@ class WPCOM_Features {
 		 */
 		self::VIDEO_HOSTING                     => array(
 			array(
-				'sticker_not_present' => 'gating-business-q1',
+				'before_feature_gating_2026' => true,
 				self::WPCOM_PREMIUM_PLANS,
 			),
 			self::WPCOM_PRO_PLANS,
@@ -1618,11 +1823,17 @@ class WPCOM_Features {
 		self::VIDEOPRESS                        => array(
 			self::JETPACK_BUSINESS_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 			self::JETPACK_PERSONAL_PLANS,
 			self::JETPACK_PREMIUM_PLANS,
 			self::JETPACK_VIDEOPRESS_PLANS,
 			array(
-				'sticker_not_present' => 'gating-business-q1',
+				'before_feature_gating_2026' => true,
+				self::WPCOM_PREMIUM_PLANS,
+			),
+			// Provisioned VideoPress channels keep VideoPress on current Premium plans.
+			array(
+				'required_sticker' => 'videopress-channel',
 				self::WPCOM_PREMIUM_PLANS,
 			),
 			self::WPCOM_PRO_PLANS,
@@ -1634,6 +1845,7 @@ class WPCOM_Features {
 				'before' => '2021-10-07',
 				self::JETPACK_SECURITY_DAILY_PLANS,
 				self::JETPACK_SECURITY_REALTIME_PLANS,
+				self::JETPACK_SECURITY_T0_PLANS,
 				self::JETPACK_SECURITY_T1_PLANS,
 				self::JETPACK_SECURITY_T2_PLANS,
 			),
@@ -1651,6 +1863,7 @@ class WPCOM_Features {
 		self::VIDEOPRESS_1TB_STORAGE            => array(
 			array(
 				self::JETPACK_COMPLETE_PLANS,
+				self::JETPACK_PRO_PLANS,
 				self::JETPACK_VIDEOPRESS_PLANS,
 				self::JETPACK_PREMIUM_PLANS,
 				self::JETPACK_BUSINESS_PLANS,
@@ -1660,7 +1873,7 @@ class WPCOM_Features {
 		self::VIDEOPRESS_VIDEO                  => array(
 			self::WP_P2_PLUS_MONTHLY,
 			array(
-				'sticker_not_present' => 'gating-business-q1',
+				'before_feature_gating_2026' => true,
 				self::WPCOM_PREMIUM_PLANS,
 			),
 			self::WPCOM_PRO_PLANS,
@@ -1677,6 +1890,7 @@ class WPCOM_Features {
 				self::JETPACK_COMPLETE_PLANS,
 				self::JETPACK_SECURITY_DAILY_PLANS,
 				self::JETPACK_SECURITY_REALTIME_PLANS,
+				self::JETPACK_SECURITY_T0_PLANS,
 				self::JETPACK_SECURITY_T1_PLANS,
 				self::JETPACK_SECURITY_T2_PLANS,
 				self::JETPACK_PREMIUM_PLANS,
@@ -1686,6 +1900,13 @@ class WPCOM_Features {
 		self::WHATSAPP_BUTTON                   => array(
 			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
 			self::JETPACK_ALL_SITES,
+		),
+		// Woo bundle pricing experiment: the sticker is required on every plan, Commerce included.
+		self::WOO_BUNDLE_EXTENSIONS             => array(
+			array(
+				'required_sticker' => self::STICKER_WOO_BUNDLE_EXPERIMENT,
+				self::WPCOM_PAID_BUSINESS_AND_COMMERCE_PLANS,
+			),
 		),
 
 		/*
@@ -1810,14 +2031,15 @@ class WPCOM_Features {
 	 *
 	 * Use the function wpcom_site_has_feature( $feature ) to determine if a site has access to a certain feature.
 	 *
-	 * @param string $feature   A singular feature.
-	 * @param array  $purchases A collection of purchases.
-	 * @param string $site_type Site type to check. Can be 'wpcom' or 'jetpack'. Default empty string.
-	 * @param int    $blog_id   The blog ID to check. Default null.
+	 * @param string    $feature       A singular feature.
+	 * @param array     $purchases     A collection of purchases.
+	 * @param string    $site_type     Site type to check. Can be 'wpcom' or 'jetpack'. Default empty string.
+	 * @param int|null  $blog_id       The blog ID to check. Default null.
+	 * @param bool|null $assume_legacy Cohort to assume instead of the site's own; null reads it from the site.
 	 *
 	 * @return bool Is the feature included in one of the purchases.
 	 */
-	public static function has_feature( $feature, $purchases, $site_type = '', $blog_id = null ) {
+	public static function has_feature( $feature, $purchases, $site_type = '', $blog_id = null, $assume_legacy = null ) {
 		if ( ! self::feature_exists( $feature ) ) {
 			return false;
 		}
@@ -1833,7 +2055,7 @@ class WPCOM_Features {
 		}
 
 		foreach ( $purchases as $purchase ) {
-			if ( self::purchase_in_products_map( $purchase, $products_map, $blog_id ) ) {
+			if ( self::purchase_in_products_map( $purchase, $products_map, $blog_id, $assume_legacy ) ) {
 				return true;
 			}
 		}
@@ -1857,6 +2079,181 @@ class WPCOM_Features {
 	}
 
 	/**
+	 * Resolve the WordPress.com blog ID to check stickers and the gating cutoff against.
+	 *
+	 * @param int|null $blog_id Blog ID, or null to resolve from the environment.
+	 *
+	 * @return int
+	 */
+	private static function resolve_blog_id( $blog_id = null ) {
+		if ( null !== $blog_id ) {
+			return (int) $blog_id;
+		}
+
+		if ( function_exists( '_wpcom_get_current_blog_id' ) ) {
+			return (int) _wpcom_get_current_blog_id();
+		}
+
+		return (int) get_current_blog_id();
+	}
+
+	/**
+	 * Whether a site carries a blog sticker, on Simple or in WPCOMSH.
+	 *
+	 * `$blog_id` is ignored on WoW, WPCOMSH reads Atomic Persistent Data, there is no way to read
+	 * another site's from there. A caller that needs a specific site's stickers has to establish
+	 * that it is the current site first, e.g `is_legacy_gating_site()`.
+	 *
+	 * @param string   $sticker Sticker slug.
+	 * @param int|null $blog_id Blog ID, or null to resolve from the environment. Ignored on Atomic.
+	 *
+	 * @return bool
+	 */
+	private static function site_has_sticker( $sticker, $blog_id = null ) {
+		if ( defined( 'IS_ATOMIC' ) && IS_ATOMIC && function_exists( 'wpcomsh_is_site_sticker_active' ) ) {
+			return (bool) wpcomsh_is_site_sticker_active( $sticker );
+		}
+
+		if ( function_exists( 'has_blog_sticker' ) ) {
+			return (bool) has_blog_sticker( $sticker, self::resolve_blog_id( $blog_id ) );
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether a site is still on the pre-2026 feature gating.
+	 *
+	 * 1. A legacy site that switches to new features is never legacy again.
+	 * 2. `pre-feature-gating-2026` wins over `gating-business-q1`, because a staging site cloned
+	 *    from a legacy production site could have both: the creation hook stickers every new blog,
+	 *    and the staging hook then marks it as mirroring a legacy site.
+	 * 3. `gating-business-q1` covers the ~2.0M sites below the cutoff that are already on the new
+	 *    gating -- the Jan-Jun experiment cohort plus everything `POST /sites/new` stickered
+	 *    between June and August 2026. "No sticker" is not the same as "old site".
+	 * 4. Otherwise the blog ID decides.
+	 *
+	 * @param int $blog_id Blog ID. Required: pass the site being asked about, never a guess.
+	 *
+	 * @return bool
+	 */
+	public static function is_legacy_gating_site( $blog_id ) {
+		$blog_id = (int) $blog_id;
+
+		// On WoW the sticker checks read the current site's persistent data.
+		if ( defined( 'IS_ATOMIC' ) && IS_ATOMIC && $blog_id !== self::resolve_blog_id() ) {
+			if ( function_exists( '_doing_it_wrong' ) ) {
+				_doing_it_wrong(
+					__METHOD__,
+					'Atomic sites cannot resolve stickers for a site other than the current one.',
+					'' // No version.
+				);
+			}
+
+			return true;
+		}
+
+		if ( self::site_has_sticker( self::STICKER_FEATURE_GATING_2026, $blog_id ) ) {
+			return false;
+		}
+
+		if ( self::site_has_sticker( self::STICKER_PRE_FEATURE_GATING_2026, $blog_id ) ) {
+			return true;
+		}
+
+		if ( self::site_has_sticker( self::STICKER_GATING_BUSINESS_Q1, $blog_id ) ) {
+			return false;
+		}
+
+		return $blog_id < self::FEATURE_GATING_2026_CUTOFF_BLOG_ID;
+	}
+
+	/**
+	 * Every blog sticker the products map gates on, in a stable order.
+	 *
+	 * @return string[]
+	 */
+	private static function get_map_sticker_slugs() {
+		static $slugs = null;
+
+		if ( null !== $slugs ) {
+			return $slugs;
+		}
+
+		$found = array();
+		$walk  = static function ( $node ) use ( &$walk, &$found ) {
+			foreach ( $node as $key => $value ) {
+				if ( 'required_sticker' === $key || 'sticker_not_present' === $key ) {
+					foreach ( (array) $value as $slug ) {
+						$found[ $slug ] = true;
+					}
+				} elseif ( is_array( $value ) ) {
+					$walk( $value );
+				}
+			}
+		};
+		$walk( self::FEATURES_MAP );
+
+		$slugs = array_keys( $found );
+		sort( $slugs );
+
+		return $slugs;
+	}
+
+	/**
+	 * Features whose grant depends on which side of the 2026 flip a site is on.
+	 *
+	 * These are the only features a plan change can take away from a site still on the pre-2026
+	 * gating, so a caller comparing before and after only has to evaluate these. Derived from the map
+	 * so a new `before_feature_gating_2026` branch is covered without an edit here.
+	 *
+	 * @return string[]
+	 */
+	public static function get_cohort_sensitive_features() {
+		static $features = null;
+
+		if ( null !== $features ) {
+			return $features;
+		}
+
+		$features = array();
+
+		foreach ( self::FEATURES_MAP as $feature => $products_map ) {
+			foreach ( $products_map as $branch ) {
+				if ( is_array( $branch ) && isset( $branch['before_feature_gating_2026'] ) ) {
+					$features[] = $feature;
+					continue 2;
+				}
+			}
+		}
+
+		return $features;
+	}
+
+	/**
+	 * A cache-key fragment covering every per-site input the products map consults.
+	 *
+	 * Feature resolution for a given product is not the same for every site, so anything caching it
+	 * outside a per-site key has to vary on this. The inputs are: before_feature_gating_2026 and
+	 * required_sticker / sticker_not_present.
+	 *
+	 * @param int $blog_id Blog ID to describe.
+	 *
+	 * @return string
+	 */
+	public static function get_site_gating_cache_suffix( $blog_id ) {
+		$suffix = self::is_legacy_gating_site( $blog_id ) ? '_pre_gating_2026' : '_gating_2026';
+
+		foreach ( self::get_map_sticker_slugs() as $slug ) {
+			if ( self::site_has_sticker( $slug, $blog_id ) ) {
+				$suffix .= '_' . $slug;
+			}
+		}
+
+		return $suffix;
+	}
+
+	/**
 	 * The products definition array ($products_map) may contain 1st-level sub-arrays with 'before' and/or 'after' keys
 	 * used to restrict access to a feature based on when the purchase was made. If the $purchase is included in
 	 * $products_map, and it was purchased within the defined date range (if a date range is defined), return true.
@@ -1865,13 +2262,14 @@ class WPCOM_Features {
 	 * should be excluded from the feature. This is useful for when there are very specific exceptions that would
 	 * otherwise require a lot of configuration to be added. If a plan is excluded, no further checks will be done.
 	 *
-	 * @param object $purchase A single purchase.
-	 * @param array  $products_map A feature map definition array.
-	 * @param int    $blog_id The blog ID to check. Default null.
+	 * @param object    $purchase A single purchase.
+	 * @param array     $products_map A feature map definition array.
+	 * @param int|null  $blog_id The blog ID to check. Default null.
+	 * @param bool|null $assume_legacy Cohort to assume instead of the site's own; null reads it from the site.
 	 *
 	 * @return bool If the purchase is included in $products_map and meets any purchase date-range rules.
 	 */
-	public static function purchase_in_products_map( $purchase, $products_map, $blog_id = null ) {
+	public static function purchase_in_products_map( $purchase, $products_map, $blog_id = null, $assume_legacy = null ) {
 
 		// First check if the current purchase is excluded in the product definition.
 		if ( isset( $products_map[ self::EXCLUDE_PLANS ] ) ) {
@@ -1898,13 +2296,7 @@ class WPCOM_Features {
 			// Check if sticker requirement exists.
 			$required_sticker = $product_definition['required_sticker'] ?? null;
 			if ( $required_sticker ) {
-				if ( defined( 'IS_ATOMIC' ) && IS_ATOMIC && function_exists( 'wpcomsh_is_site_sticker_active' ) ) {
-					// Fallback for Atomic sites
-					$purchase_eligible_by_sticker = wpcomsh_is_site_sticker_active( $required_sticker );
-				} elseif ( function_exists( 'has_blog_sticker' ) ) {
-					$blog_id                    ??= get_current_blog_id();
-					$purchase_eligible_by_sticker = has_blog_sticker( $required_sticker, $blog_id );
-				}
+				$purchase_eligible_by_sticker = self::site_has_sticker( $required_sticker, $blog_id );
 				// Remove the sticker key so $product_definition is clean for in_array_recursive search.
 				unset( $product_definition['required_sticker'] );
 			} else {
@@ -1914,18 +2306,23 @@ class WPCOM_Features {
 			// Check if sticker_not_present requirement exists (feature only available when sticker is NOT present).
 			$sticker_not_present = $product_definition['sticker_not_present'] ?? null;
 			if ( $sticker_not_present ) {
-				$has_sticker = false;
-				if ( defined( 'IS_ATOMIC' ) && IS_ATOMIC && function_exists( 'wpcomsh_is_site_sticker_active' ) ) {
-					// Fallback for Atomic sites
-					$has_sticker = wpcomsh_is_site_sticker_active( $sticker_not_present );
-				} elseif ( function_exists( 'has_blog_sticker' ) ) {
-					$blog_id   ??= get_current_blog_id();
-					$has_sticker = has_blog_sticker( $sticker_not_present, $blog_id );
-				}
+				$has_sticker = self::site_has_sticker( $sticker_not_present, $blog_id );
 				// Only eligible if the sticker is NOT present.
 				$purchase_eligible_by_sticker = $purchase_eligible_by_sticker && ! $has_sticker;
 				// Remove the sticker key so $product_definition is clean for in_array_recursive search.
 				unset( $product_definition['sticker_not_present'] );
+			}
+
+			// Check if the site has legacy/current features, previously use gating-business-q1 sticker
+			if ( isset( $product_definition['before_feature_gating_2026'] ) ) {
+				$purchase_eligible_by_sticker = $purchase_eligible_by_sticker
+					&& (bool) $product_definition['before_feature_gating_2026'] === (
+						null === $assume_legacy
+							? self::is_legacy_gating_site( self::resolve_blog_id( $blog_id ) )
+							: (bool) $assume_legacy
+					);
+				// Remove the key so $product_definition is clean for in_array_recursive search.
+				unset( $product_definition['before_feature_gating_2026'] );
 			}
 
 			// If 'before' & 'after' are empty, this is not a legacy feature.

@@ -9,18 +9,14 @@
 			"pnpm run build"
 		],
 		"build-production": [
-			"NODE_ENV=production pnpm run build"
+			"NODE_ENV=production BABEL_ENV=production pnpm run build"
 		],
 		"watch": [
 			"Composer\\Config::disableProcessTimeout",
 			"pnpm run watch"
 		],
-		"test-js": [
-			"pnpm run test"
-		],
-		"test-coverage": [
-			"pnpm run test-coverage"
-		]
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	},
 	"repositories": [
 		{
@@ -39,7 +35,6 @@
 		"textdomain": "jetpack-image-guide",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-image-guide/compare/v${old}...v${new}"
-		},
-		"autotagger": true
+		}
 	}
 }

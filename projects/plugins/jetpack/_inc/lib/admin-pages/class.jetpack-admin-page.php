@@ -7,6 +7,8 @@
 
 use Automattic\Jetpack\Current_Plan as Jetpack_Plan;
 use Automattic\Jetpack\Identity_Crisis;
+use Automattic\Jetpack\Plugin\Admin_Chrome_Logo;
+use Automattic\Jetpack\Plugin\Footer_Links;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
@@ -55,14 +57,16 @@ abstract class Jetpack_Admin_Page {
 	public function additional_styles() {}
 
 	/**
-	 * Add common page actions and attach page-specific actions.
+	 * Whether add_actions() registers the page.
+	 *
+	 * @return bool
 	 */
-	public function add_actions() {
+	protected function should_add_page() {
 		$is_offline_mode = ( new Status() )->is_offline_mode();
 
 		// If user is not an admin and site is in Offline Mode or not connected yet then don't do anything.
 		if ( ! current_user_can( 'manage_options' ) && ( $is_offline_mode || ! Jetpack::is_connection_ready() ) ) {
-			return;
+			return false;
 		}
 
 		// Is Jetpack not connected and not offline?
@@ -71,7 +75,14 @@ abstract class Jetpack_Admin_Page {
 		$connectable = ! Jetpack::is_connection_ready() && ! $is_offline_mode;
 
 		// Don't add in the modules page unless modules are available!
-		if ( $this->dont_show_if_not_active && $connectable ) {
+		return ! ( $this->dont_show_if_not_active && $connectable );
+	}
+
+	/**
+	 * Add common page actions and attach page-specific actions.
+	 */
+	public function add_actions() {
+		if ( ! $this->should_add_page() ) {
 			return;
 		}
 
@@ -106,8 +117,8 @@ abstract class Jetpack_Admin_Page {
 			return;
 		}
 
-		// Check if we are looking at the main dashboard.
-		if ( isset( $_GET['page'] ) && 'jetpack' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- View logic.
+		// The Settings app draws its own header and footer.
+		if ( isset( $_GET['page'] ) && 'jetpack-settings' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- View logic.
 			$this->page_render();
 			return;
 		}
@@ -116,7 +127,8 @@ abstract class Jetpack_Admin_Page {
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( isset( $_GET['page'] ) && 'jetpack_modules' === $_GET['page'] ) {
-			$args['is-wide'] = true;
+			$args['is-wide']  = true;
+			$args['show-nav'] = false;
 		}
 
 		self::wrap_ui( array( $this, 'page_render' ), $args );
@@ -156,10 +168,40 @@ abstract class Jetpack_Admin_Page {
 	 * @return bool
 	 */
 	public function is_rest_api_enabled() {
-		return /** This filter is documented in wp-includes/rest-api/class-wp-rest-server.php */
-			apply_filters( 'rest_enabled', true ) &&
+		/** This filter is documented in wp-includes/rest-api/class-wp-rest-server.php */
+		if ( ! apply_filters( 'rest_enabled', true ) ) {
+			return false;
+		}
+		// Keep this probe from changing the admin user; see My Jetpack's Initializer::is_modules_rest_api_enabled().
+		$user = wp_get_current_user();
+		$auth = false;
+		try {
 			/** This filter is documented in wp-includes/rest-api/class-wp-rest-server.php */
-			apply_filters( 'rest_authentication_errors', true );
+			$auth = apply_filters( 'rest_authentication_errors', true );
+		} finally {
+			wp_set_current_user( $user->ID );
+		}
+		return $auth && ! is_wp_error( $auth );
+	}
+
+	/**
+	 * Fallback redirect meta tag if the REST API is disabled.
+	 *
+	 * @return void
+	 */
+	public function add_fallback_head_meta() {
+		echo '<meta http-equiv="refresh" content="0; url=?page=jetpack_modules">';
+	}
+
+	/**
+	 * Fallback meta tag wrapped in noscript tags for all browsers in case they have JavaScript disabled.
+	 *
+	 * @return void
+	 */
+	public function add_noscript_head_meta() {
+		echo '<noscript>';
+		$this->add_fallback_head_meta();
+		echo '</noscript>';
 	}
 
 	/**
@@ -178,6 +220,7 @@ abstract class Jetpack_Admin_Page {
 				$page->base,
 				array(
 					'toplevel_page_jetpack',
+					'jetpack_page_jetpack-settings',
 					'admin_page_jetpack_modules',
 					'jetpack_page_vaultpress',
 					'jetpack_page_stats',
@@ -230,7 +273,6 @@ abstract class Jetpack_Admin_Page {
 	 */
 	public static function load_wrapper_styles() {
 		$rtl = is_rtl() ? '.rtl' : '';
-		wp_enqueue_style( 'dops-css', plugins_url( "_inc/build/admin{$rtl}.css", JETPACK__PLUGIN_FILE ), array(), JETPACK__VERSION );
 		wp_enqueue_style( 'components-css', plugins_url( "_inc/build/style.min{$rtl}.css", JETPACK__PLUGIN_FILE ), array( 'wp-components' ), JETPACK__VERSION );
 	}
 
@@ -254,16 +296,13 @@ abstract class Jetpack_Admin_Page {
 		// If Jetpack is connected OR in offline mode, this will be false.
 		$connectable = ! Jetpack::is_connection_ready() && ! ( new Status() )->is_offline_mode();
 
-		$jetpack_admin_url = admin_url( 'admin.php?page=jetpack' );
+		$links_to_my_jetpack = Footer_Links::shows_my_jetpack_links();
+		$my_jetpack_url      = admin_url( 'admin.php?page=my-jetpack#/overview' );
+		$jetpack_logo        = Admin_Chrome_Logo::render( 20, '', __( 'Jetpack logo', 'jetpack' ) );
+
 		$jetpack_about_url = ! $connectable
 			? admin_url( 'admin.php?page=jetpack_about' )
 			: Redirect::get_url( 'jetpack' );
-
-		$jetpack_privacy_url = ! $connectable
-			? $jetpack_admin_url . '#/privacy'
-			: Redirect::get_url( 'a8c-privacy' );
-
-		$external_link_icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" class="jp-footer__menu-item__icon" aria-hidden="true" focusable="false"><path d="M18.2 17c0 .7-.6 1.2-1.2 1.2H7c-.7 0-1.2-.6-1.2-1.2V7c0-.7.6-1.2 1.2-1.2h3.2V4.2H7C5.5 4.2 4.2 5.5 4.2 7v10c0 1.5 1.2 2.8 2.8 2.8h10c1.5 0 2.8-1.2 2.8-2.8v-3.6h-1.5V17zM14.9 3v1.5h3.7l-6.4 6.4 1.1 1.1 6.4-6.4v3.7h1.5V3h-6.3z"></path></svg>';
 
 		?>
 		<div id="jp-plugin-container" class="
@@ -276,21 +315,42 @@ abstract class Jetpack_Admin_Page {
 			<header class="jp-masthead">
 				<div class="jp-masthead__inside-container">
 					<div class="jp-masthead__title-container">
-						<a class="jp-masthead__logo-link" href="<?php echo esc_url( $jetpack_admin_url ); ?>">
-							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" height="20" aria-label="<?php esc_attr_e( 'Jetpack logo', 'jetpack' ); ?>"><path fill="#069e08" d="M16,0C7.2,0,0,7.2,0,16s7.2,16,16,16s16-7.2,16-16S24.8,0,16,0z M15,19H7l8-16V19z M17,29V13h8L17,29z"></path></svg>
-						</a>
+						<?php if ( $links_to_my_jetpack ) : ?>
+							<a class="jp-masthead__logo-link" href="<?php echo esc_url( $my_jetpack_url ); ?>"><?php echo $jetpack_logo; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG built above. ?></a>
+						<?php else : ?>
+							<span class="jp-masthead__logo-link"><?php echo $jetpack_logo; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG built above. ?></span>
+						<?php endif; ?>
 						<h2 class="jp-masthead__title">
 							<?php
 							// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- View logic only.
-							$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
+							$page            = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
+							$is_offline_mode = ( new Status() )->is_offline_mode();
+							$current_label   = '';
 							if ( 'jetpack_modules' === $page ) {
-								esc_html_e( 'Modules', 'jetpack' );
+								$current_label = __( 'Modules', 'jetpack' );
 							} elseif ( 'jetpack_about' === $page ) {
-								esc_html_e( 'About', 'jetpack' );
-							} else {
-								echo 'Jetpack'; // "Jetpack" is a product name, do not translate.
+								$current_label = __( 'About', 'jetpack' );
+							} elseif ( 'jetpack-debugger' === $page ) {
+								$current_label = __( 'Debug', 'jetpack' );
 							}
+
+							// "Jetpack" is a product name, do not translate.
 							?>
+							<?php if ( $current_label ) : ?>
+								<?php if ( $links_to_my_jetpack ) : ?>
+									<a class="jp-masthead__title-link" href="<?php echo esc_url( $my_jetpack_url ); ?>">Jetpack</a>
+								<?php else : ?>
+									Jetpack
+								<?php endif; ?>
+								<span class="jp-masthead__title-separator" aria-hidden="true">/</span>
+								<?php if ( $is_offline_mode ) : ?>
+									<span class="jp-masthead__title-offline"><?php esc_html_e( 'Offline Mode', 'jetpack' ); ?></span>
+									<span class="jp-masthead__title-separator" aria-hidden="true">/</span>
+								<?php endif; ?>
+								<span class="jp-masthead__title-current"><?php echo esc_html( $current_label ); ?></span>
+							<?php else : ?>
+								Jetpack
+							<?php endif; ?>
 						</h2>
 					</div>
 					<?php
@@ -317,16 +377,9 @@ abstract class Jetpack_Admin_Page {
 									}
 									?>
 								</span>
-							<?php } else { ?>
+							<?php } elseif ( current_user_can( 'jetpack_manage_modules' ) ) { ?>
 								<span class="dops-button-group">
-									<a href="<?php echo esc_url( $jetpack_admin_url ); ?>" type="button" class="dops-button is-compact"><?php esc_html_e( 'Dashboard', 'jetpack' ); ?></a>
-														<?php
-														if ( current_user_can( 'jetpack_manage_modules' ) ) {
-															?>
-										<a href="<?php echo esc_url( $jetpack_admin_url . '#/settings' ); ?>" type="button" class="dops-button is-compact"><?php esc_html_e( 'Settings', 'jetpack' ); ?></a>
-															<?php
-														}
-														?>
+									<a href="<?php echo esc_url( admin_url( 'admin.php?page=jetpack-settings#/settings' ) ); ?>" type="button" class="dops-button is-compact"><?php esc_html_e( 'Settings', 'jetpack' ); ?></a>
 								</span>
 							<?php } ?>
 						</div>
@@ -369,39 +422,16 @@ abstract class Jetpack_Admin_Page {
 							</desc>
 							<path fill="#000" d="M16,0C7.2,0,0,7.2,0,16s7.2,16,16,16s16-7.2,16-16S24.8,0,16,0z M15,19H7l8-16V19z M17,29V13h8L17,29z"></path>
 						</svg>
-						<span class="jp-footer__module-name">
-							<a href="<?php echo esc_url( Redirect::get_url( 'jetpack' ) ); ?>" target="_blank" rel="noopener noreferrer" aria-label="Jetpack 12.2-a.0">
-								<?php esc_html_e( 'Jetpack', 'jetpack' ); ?>
-							</a>
-						</span>
+						<span class="jp-footer__module-name"><?php esc_html_e( 'Jetpack', 'jetpack' ); ?></span>
 					</div>
+					<?php if ( $links_to_my_jetpack ) : ?>
 					<div class="jp-footer__menu">
-						<a href="<?php echo esc_url( $jetpack_about_url ); ?>" title="<?php esc_attr__( 'About Jetpack', 'jetpack' ); ?>" class="jp-footer__menu-item">
-							<?php echo esc_html__( 'About', 'jetpack' ); ?>
-						</a>
-						<a href="<?php echo esc_url( $jetpack_privacy_url ); ?>" rel="noopener noreferrer" title="<?php esc_html_e( "Automattic's Privacy Policy", 'jetpack' ); ?>" class="jp-footer__menu-item <?php echo ! $connectable ? 'is-external' : ''; ?> ?>" target="<?php echo ! $connectable ? '_blank' : '_self'; ?>">
-							<?php echo esc_html_x( 'Privacy', 'Navigation item', 'jetpack' ); ?>
-							<?php echo ! $connectable ? $external_link_icon : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-						</a>
-						<a href="<?php echo esc_url( Redirect::get_url( 'wpcom-tos' ) ); ?>" target="_blank" rel="noopener noreferrer" title="<?php esc_html__( 'WordPress.com Terms of Service', 'jetpack' ); ?>" class="jp-footer__menu-item is-external">
-							<?php echo esc_html_x( 'Terms', 'Navigation item', 'jetpack' ); ?>
-							<?php echo $external_link_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-						</a>
-						<a href="<?php echo esc_url( Redirect::get_url( 'jetpack' ) ); ?>" target="_blank" rel="noopener noreferrer" aria-label="Jetpack 12.2-a.0" class="jp-footer__menu-item is-external">
-							Version <?php echo esc_html( JETPACK__VERSION ); ?>
-							<?php echo $external_link_icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-						</a>
-						<?php if ( is_multisite() && current_user_can( 'jetpack_network_sites_page' ) ) { ?>
-							<a href="<?php echo esc_url( network_admin_url( 'admin.php?page=jetpack' ) ); ?>" title="<?php esc_html_e( "Manage your network's Jetpack Sites.", 'jetpack' ); ?>" class="jp-footer__menu-item"><?php echo esc_html_x( 'Network Sites', 'Navigation item', 'jetpack' ); ?></a>
-						<?php } ?>
-						<?php if ( is_multisite() && current_user_can( 'jetpack_network_settings_page' ) ) { ?>
-							<a href="<?php echo esc_url( network_admin_url( 'admin.php?page=jetpack-settings' ) ); ?>" title="<?php esc_html_e( "Manage your network's Jetpack Sites.", 'jetpack' ); ?>" class="jp-footer__menu-item"><?php echo esc_html_x( 'Network Settings', 'Navigation item', 'jetpack' ); ?></a>
-						<?php } ?>
-						<?php if ( current_user_can( 'manage_options' ) ) { ?>
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=jetpack_modules' ) ); ?>" title="<?php esc_html_e( 'Access the full list of Jetpack modules available on your site.', 'jetpack' ); ?>" class="jp-footer__menu-item"><?php echo esc_html_x( 'Modules', 'Navigation item', 'jetpack' ); ?></a>
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=jetpack-debugger' ) ); ?>" title="<?php esc_html_e( "Test your site's compatibility with Jetpack.", 'jetpack' ); ?>" class="jp-footer__menu-item"><?php echo esc_html_x( 'Debug', 'Navigation item', 'jetpack' ); ?></a>
-						<?php } ?>
+						<?php if ( current_user_can( 'manage_options' ) ) : ?>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=my-jetpack#/features' ) ); ?>" class="jp-footer__menu-item"><?php echo esc_html_x( 'Features', 'Navigation item', 'jetpack' ); ?></a>
+						<?php endif; ?>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=my-jetpack#/help' ) ); ?>" class="jp-footer__menu-item"><?php echo esc_html_x( 'Help', 'Navigation item', 'jetpack' ); ?></a>
 					</div>
+					<?php endif; ?>
 					<a class="jp-footer__a8c-logo" href="<?php echo esc_url( $jetpack_about_url ); ?>" aria-label="<?php echo esc_attr__( 'An Automattic Airline', 'jetpack' ); ?>">
 						<svg role="img" x="0" y="0" viewBox="0 0 935 38.2" enable-background="new 0 0 935 38.2" aria-labelledby="jp-automattic-byline-logo-title" height="7" class="jp-automattic-byline-logo">
 							<desc id="jp-automattic-byline-logo-title">

@@ -1,0 +1,5 @@
+{
+	"name": "@automattic/jetpack-premium-analytics-widget-post-likes",
+	"private": true,
+	"type": "module"
+}

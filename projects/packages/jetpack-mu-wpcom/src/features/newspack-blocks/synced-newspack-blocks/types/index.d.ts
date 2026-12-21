@@ -13,6 +13,7 @@ declare global {
 			tier_amounts_template: string;
 			currency: string;
 		};
+		newspackIsBlockTheme?: boolean;
 		grecaptcha: any;
 		newspackReaderActivation: {
 			on: Function;
@@ -90,11 +91,13 @@ declare global {
 			flag: string;
 		}[]
 		| false;
+		newspack_tag_labels?: { flag: string; link: string }[] | false;
 		newspack_listings_hide_author?: boolean;
 		newspack_listings_hide_publish_date?: boolean;
 	};
 
 	type HomepageArticlesAttributes = {
+		includedPostStatuses: string[];
 		postsToShow: number;
 		authors: AuthorId[];
 		categories: CategoryId[];
@@ -130,6 +133,7 @@ declare global {
 		showAuthor: boolean;
 		showAvatar: boolean;
 		showCategory: boolean;
+		showTagLabels: boolean;
 		postLayout: string;
 		columns: integer;
 		colGap: integer;
@@ -164,6 +168,8 @@ declare global {
 		triggerReflow: () => void;
 		className: string;
 		isSelected: boolean;
+		// Injected by the EditWithBlockProps wrapper via useBlockProps().
+		blockProps: { className?: string; [key: string]: unknown };
 	};
 }
 

@@ -1,14 +1,11 @@
-import {
-	Container,
-	Col,
-	Title,
-	Button,
-	useBreakpointMatch,
-	Text,
-} from '@automattic/jetpack-components';
+import { Container, Col, Title, Button, Text } from '@automattic/jetpack-components';
+import { useViewportMatch } from '@wordpress/compose';
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useMemo, useState } from 'react';
-import useScanStatusQuery, { isScanInProgress } from '../../data/scan/use-scan-status-query';
+import useScanStatusQuery, {
+	isFirstScanNeeded,
+	isScanInProgress,
+} from '../../data/scan/use-scan-status-query';
 import useFixers from '../../hooks/use-fixers';
 import useModal from '../../hooks/use-modal';
 import usePlan from '../../hooks/use-plan';
@@ -24,7 +21,7 @@ import useThreatsList from './use-threats-list';
 const ThreatsList = () => {
 	const { hasPlan } = usePlan();
 	const { item, list, selected, setSelected } = useThreatsList();
-	const [ isSm ] = useBreakpointMatch( 'sm' );
+	const isSm = useViewportMatch( 'small', '<' );
 	const { isThreatFixInProgress, isThreatFixStale } = useFixers();
 
 	const { data: status } = useScanStatusQuery();
@@ -102,6 +99,11 @@ const ThreatsList = () => {
 				);
 		}
 	}, [ selected, list, item ] );
+
+	// Without a completed scan, the navigation's checkmarks would read as an all clear.
+	if ( isFirstScanNeeded( status ) || ( status?.lastScanFailed && ! status?.threats?.length ) ) {
+		return <EmptyList />;
+	}
 
 	return (
 		<Container fluid horizontalSpacing={ 0 } horizontalGap={ 3 }>

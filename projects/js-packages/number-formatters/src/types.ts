@@ -22,6 +22,19 @@ export interface NumberFormatParams {
 
 export interface CurrencyOverride {
 	symbol?: string;
+	/**
+	 * Smallest-unit exponent for this currency, used when the browser's ICU
+	 * `maximumFractionDigits` disagrees with the API's smallest-unit encoding,
+	 * or when this package's hard-coded fallback exponent (see
+	 * `SMALLEST_UNIT_EXPONENT_OVERRIDES` in `number-format-currency/index.ts`)
+	 * disagrees with the host application's source of truth.
+	 *
+	 * For example, modern browser ICU (Chrome / Node 24+) reports IDR as
+	 * 0-decimal, but this package's hard-coded fallback applies an exponent of
+	 * 2 for legacy compatibility. The WPCOM currencies endpoint can send
+	 * `{ "IDR": { "decimal": 0 } }` to override that hard-coded 2 back to 0.
+	 */
+	decimal?: number;
 }
 
 export interface NumberFormatCurrencyParams {
@@ -61,6 +74,13 @@ export interface NumberFormatCurrencyParams {
 	stripZeros?: boolean;
 
 	/**
+	 * Number of decimal places to show in place of the currency's own (eg: a store's price
+	 * decimals setting): an integer from 0 to 20, else ignored. It does not change the
+	 * `isSmallestUnit` divisor.
+	 */
+	decimals?: number;
+
+	/**
 	 * Changes function to treat number as an integer in the currency's smallest unit.
 	 *
 	 * Since rounding errors are common in floating point math, sometimes a price
@@ -76,6 +96,35 @@ export interface NumberFormatCurrencyParams {
 	 * sign (eg: `+$35.00`). Has no effect on negative numbers or 0.
 	 */
 	signForPositive?: boolean;
+
+	/**
+	 * Only used by `formatCurrency()`. When the result has a sign (`-` or `+`)
+	 * but no direction marks, and `textLocale` is right to left, it is wrapped
+	 * in Unicode bidi isolation characters (U+2068 FIRST STRONG ISOLATE ...
+	 * U+2069 POP DIRECTIONAL ISOLATE), the plain-text equivalent of `<bdi>`, so
+	 * a right-to-left page does not move the sign.
+	 *
+	 * Defaults to true. Set it to false where the string is not displayed as
+	 * text, eg: when it will be parsed or compared.
+	 */
+	isolateDirection?: boolean;
+
+	/**
+	 * The locale of the text around the amount, which `isolateDirection` checks.
+	 * Defaults to `browserSafeLocale`.
+	 */
+	textLocale?: string;
+
+	/**
+	 * Dynamic currency overrides, typically supplied by the host application
+	 * (eg: from a remote endpoint) via `setCurrencyOverrides`.
+	 *
+	 * When provided, entries here take precedence over the hard-coded defaults
+	 * baked into the package on a per-field basis. Anything not specified in
+	 * this map falls back to the hard-coded defaults, so passing a partial map
+	 * is safe.
+	 */
+	currencyOverrides?: Record< string, CurrencyOverride >;
 }
 
 export interface CurrencyObject {
@@ -84,6 +133,17 @@ export interface CurrencyObject {
 	 * if `signForPositive` is set.
 	 */
 	sign: '-' | '+' | '';
+
+	/**
+	 * The localized sign for the price, if it is negative, or the positive sign
+	 * if signForPositive is set.
+	 *
+	 * Unlike sign, this property preserves any Unicode Bidirectional control
+	 * marks emitted by the locale formatter (such as RLM or LRM in RTL locales
+	 * like Hebrew or Arabic) to ensure the sign stays on the correct visual side
+	 * when rendered in HTML or text.
+	 */
+	localizedSign: string;
 
 	/**
 	 * The currency symbol for the formatted price.
@@ -141,7 +201,7 @@ export type FormatCurrency = (
 	currency: string,
 	options?: Omit<
 		NumberFormatCurrencyParams,
-		'number' | 'currency' | 'browserSafeLocale' | 'geoLocation'
+		'number' | 'currency' | 'browserSafeLocale' | 'geoLocation' | 'currencyOverrides' | 'textLocale'
 	>
 ) => string;
 
@@ -150,6 +210,12 @@ export type GetCurrencyObject = (
 	currency: string,
 	options?: Omit<
 		NumberFormatCurrencyParams,
-		'number' | 'currency' | 'browserSafeLocale' | 'geoLocation'
+		| 'number'
+		| 'currency'
+		| 'browserSafeLocale'
+		| 'geoLocation'
+		| 'currencyOverrides'
+		| 'isolateDirection'
+		| 'textLocale'
 	>
 ) => CurrencyObject;

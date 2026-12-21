@@ -4,7 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import chalk from 'chalk';
 import enquirer from 'enquirer';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import pluralize from 'pluralize';
 import semver from 'semver';
 import { doesRepoExist } from '../helpers/github.js';
@@ -62,8 +62,9 @@ export function generateDefine( yargs ) {
 		yarg => {
 			yarg
 				.positional( 'type', {
-					describe: 'Type of project being worked on, e.g. package, plugin, etc',
+					describe: 'Type of project to create.',
 					type: 'string',
+					choices: projectTypes.map( type => pluralize.singular( type ) ),
 				} )
 				.options( 'name', {
 					alias: 'n',
@@ -496,7 +497,6 @@ function generatePlugin( answers, pluginDir ) {
 
 	// Update composer.json
 	const composerJson = readComposerJson( answers.project );
-	composerJson.extra.autotagger ??= true;
 	composerJson.extra.autorelease ??= true;
 	if ( answers.pluginOnWporg ) {
 		composerJson.extra[ 'wp-plugin-slug' ] = normalizeSlug( answers.name );
@@ -594,18 +594,9 @@ function generateJsPackage( answers, pkgDir ) {
 						jetpackWebpackConfig.FileRule(),
 					],
 				},
-				plugins: [${
-					ts
-						? `
-					...jetpackWebpackConfig.StandardPlugins( {
-						// Generate \`.d.ts\` files per tsconfig settings.
-						ForkTSCheckerPlugin: {},
-					} ),
-				`
-						: `
+				plugins: [
 					...jetpackWebpackConfig.StandardPlugins(),
-				`
-				}],
+				],
 			};
 			`.replace( /^\t\t\t/gm, '' )
 		);
@@ -652,7 +643,6 @@ function createSkeleton( type, dir, name ) {
 function createPackageJson( packageJson, answers ) {
 	packageJson.description = answers.description;
 	packageJson.name = `@automattic/jetpack-${ answers.name }`;
-	packageJson.version = '0.1.0-alpha';
 	packageJson.repository.directory = `projects/${ pluralize( answers.type ) }/${ answers.name }`;
 
 	if ( answers.type !== 'plugin' ) {
@@ -696,7 +686,10 @@ function createPackageJson( packageJson, answers ) {
 			packageJson.devDependencies[ 'webpack-cli' ] = findVersionFromPnpmLock( 'webpack-cli' );
 			packageJson.scripts = {
 				...packageJson.scripts,
-				build: 'pnpm run clean && pnpm exec webpack',
+				// For TS, generate `.d.ts` files with tsgo per tsconfig settings.
+				build: ts
+					? 'pnpm run clean && pnpm exec webpack && pnpm exec tsgo --pretty'
+					: 'pnpm run clean && pnpm exec webpack',
 				clean: 'rm -rf build/',
 			};
 			packageJson.exports = {
@@ -709,10 +702,12 @@ function createPackageJson( packageJson, answers ) {
 		}
 		if ( ts ) {
 			packageJson.devDependencies.typescript = findVersionFromPnpmLock( 'typescript' );
-			if ( answers.typescript === 'ts-tsc' ) {
+			if ( ! answers.typescript.endsWith( '-src' ) ) {
 				packageJson.devDependencies[ '@typescript/native-preview' ] = findVersionFromPnpmLock(
 					'@typescript/native-preview'
 				);
+			}
+			if ( answers.typescript === 'ts-tsc' ) {
 				packageJson.scripts = {
 					...packageJson.scripts,
 					build: 'pnpm run clean && pnpm exec tsgo --pretty',
@@ -780,7 +775,7 @@ async function createComposerJson( composerJson, answers ) {
 	switch ( answers.type ) {
 		case 'package':
 			composerJson.require = composerJson.require || {};
-			composerJson.require.php = '>=7.2';
+			composerJson.require.php = '>=7.4';
 			composerJson.extra = composerJson.extra || {};
 			composerJson.extra[ 'branch-alias' ] = composerJson.extra[ 'branch-alias' ] || {};
 			composerJson.extra[ 'branch-alias' ][ 'dev-trunk' ] = '0.1.x-dev';
@@ -804,7 +799,7 @@ async function createComposerJson( composerJson, answers ) {
 			delete composerJson[ 'require-dev' ][ 'yoast/phpunit-polyfills' ];
 			composerJson.scripts = {
 				'test-js': [ 'pnpm run test' ],
-				'test-coverage': [ 'pnpm run test-coverage' ],
+				'test-js-coverage': [ 'pnpm run test-coverage' ],
 			};
 			if ( ! answers.typescript.endsWith( '-src' ) ) {
 				composerJson.scripts = {
@@ -874,16 +869,6 @@ async function mirrorRepo( composerJson, name, type, org = 'Automattic' ) {
 			message: 'There is not an ' + repo + ' repo already. Shall I create one?',
 			skip: exists, // When the repo does not exist, do we want to ask to make it.
 		}, */
-
-		{
-			type: 'confirm',
-			name: 'autotagger',
-			initial: true,
-			message: 'Configure mirror repo to create new tags automatically (based on CHANGELOG.md)?',
-			skip() {
-				return type === 'plugin' || this.state.answers.newName;
-			},
-		},
 	] );
 
 	/*
@@ -895,38 +880,34 @@ async function mirrorRepo( composerJson, name, type, org = 'Automattic' ) {
 					name
 			)
 		);
-		await addMirrorRepo( composerJson, name, org, answers.autotagger );
+		await addMirrorRepo( composerJson, name, org );
 	*/
 	if ( answers.useExisting ) {
-		await addMirrorRepo( composerJson, name, org, answers.autotagger );
+		await addMirrorRepo( composerJson, name, org );
 	} else if ( answers.newName ) {
 		await mirrorRepo( composerJson, answers.newName, type, org ); // Rerun this function so we can check if the new name exists or not, etc.
 	} else {
-		await addMirrorRepo( composerJson, name, org, answers.autotagger );
+		await addMirrorRepo( composerJson, name, org );
 	}
 }
 
 /**
  * Add mirror repo to the composer.json
  *
- * @param {object}  composerJson - composer.json object.
- * @param {string}  name         - Repo name.
- * @param {string}  org          - Repo owner.
- * @param {boolean} autotagger   - if we want autotagger enabled.
+ * @param {object} composerJson - composer.json object.
+ * @param {string} name         - Repo name.
+ * @param {string} org          - Repo owner.
  */
-function addMirrorRepo( composerJson, name, org, autotagger ) {
+function addMirrorRepo( composerJson, name, org ) {
 	composerJson.extra = composerJson.extra || {};
 	composerJson.extra[ 'mirror-repo' ] = org + '/' + name;
 	composerJson.extra.changelogger = composerJson.extra.changelogger || {};
-	composerJson.extra.changelogger[
-		'link-template'
-	] = `https://github.com/${ org }/${ name }/compare/v\${old}...v\${new}`;
-	// Handle cases where we need more autotagger info for github action project types.
-	if ( autotagger && name.match( /^action-/ ) ) {
-		autotagger = { major: true };
+	composerJson.extra.changelogger[ 'link-template' ] =
+		`https://github.com/${ org }/${ name }/compare/v\${old}...v\${new}`;
+	// Default github action project types autotagger to `major: true`.
+	if ( name.match( /^action-/ ) ) {
+		composerJson.extra.autotagger = { major: true };
 	}
-	// Add autotagger option
-	composerJson.extra.autotagger = autotagger;
 }
 
 /**
@@ -1002,9 +983,9 @@ function createReadMeTxt( answers ) {
 		`=== Jetpack ${ answers.name } ===\n` +
 		'Contributors: automattic,\n' +
 		'Tags: jetpack, stuff\n' +
-		'Requires at least: 6.8\n' +
-		'Requires PHP: 7.2\n' +
-		'Tested up to: 7.0\n' +
+		'Requires at least: 7.1\n' +
+		'Requires PHP: 7.4\n' +
+		'Tested up to: 7.2\n' +
 		`Stable tag: ${ answers.version }\n` +
 		'License: GPLv2 or later\n' +
 		'License URI: http://www.gnu.org/licenses/gpl-2.0.html\n' +

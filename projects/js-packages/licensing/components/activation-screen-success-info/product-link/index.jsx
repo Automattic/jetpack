@@ -33,6 +33,8 @@ const ProductLink = props => {
 		default: null,
 	};
 
+	productLinkMap.jetpack_pro = productLinkMap.jetpack_complete;
+
 	const productGroup = getProductGroup( productId );
 
 	const productLink = productLinkMap[ productGroup ];
@@ -41,6 +43,7 @@ const ProductLink = props => {
 			{ productLink && (
 				<Link
 					openInNewTab
+					rel="noopener noreferrer"
 					className="jp-license-activation-screen-success-info--external-link"
 					href={ getRedirectUrl( productLink.redirectSource, { site: siteRawUrl } ) }
 				>

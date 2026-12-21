@@ -12,12 +12,11 @@
 // are installed, or in some other cases).
 namespace Automattic\Jetpack\Transport_Helper\V0005;
 
-use Automattic\Jetpack\Backup\V0005\Helper_Script_Manager;
+use Automattic\Jetpack\Backup\V0006\Helper_Script_Manager;
 use Automattic\Jetpack\Connection\Rest_Authentication;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Server;
-// phpcs:ignore WordPress.Utils.I18nTextDomainFixer.MissingArgs
 use function esc_html__;
 use function is_wp_error;
 use function register_rest_route;

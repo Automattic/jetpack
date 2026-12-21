@@ -62,6 +62,13 @@ class Contact_Form_Plugin {
 	public static $using_contact_form_field = false;
 
 	/**
+	 * Which built-in check flagged the submission currently being processed.
+	 *
+	 * @var string 'disallowed_list', 'akismet', or '' when neither has flagged it.
+	 */
+	private $spam_verdict_source = '';
+
+	/**
 	 *
 	 * The last Feedback Post ID Erased as part of the Personal Data Eraser.
 	 * Helps with pagination.
@@ -102,6 +109,13 @@ class Contact_Form_Plugin {
 		'entry_page'              => '',
 		'feedback_id'             => '',
 	);
+
+	/**
+	 * Number of responses loaded into memory at once while exporting.
+	 *
+	 * @var int
+	 */
+	const EXPORT_BATCH_SIZE = 100;
 
 	/**
 	 * GDrive export nonce field name
@@ -204,14 +218,6 @@ class Contact_Form_Plugin {
 		add_action( 'dynamic_sidebar_before', array( $this, 'track_current_widget_before' ) );
 		add_action( 'dynamic_sidebar_after', array( $this, 'track_current_widget_after' ) );
 
-		// If Text Widgets don't get shortcode processed, hack ours into place.
-		if (
-			version_compare( get_bloginfo( 'version' ), '4.9-z', '<=' )
-			&& ! has_filter( 'widget_text', 'do_shortcode' )
-		) {
-			add_filter( 'widget_text', array( $this, 'widget_shortcode_hack' ), 5 );
-		}
-
 		add_filter( 'jetpack_contact_form_is_spam', array( $this, 'is_spam_blocklist' ), 10, 2 );
 		add_filter( 'jetpack_contact_form_in_comment_disallowed_list', array( $this, 'is_in_disallowed_list' ), 10, 2 );
 		// Akismet to the rescue
@@ -235,9 +241,12 @@ class Contact_Form_Plugin {
 			add_action( 'wp_ajax_feedback_export', array( $this, 'download_feedback_as_csv' ) );
 			add_action( 'wp_ajax_create_new_form', array( $this, 'create_new_form' ) );
 			add_action( 'wp_ajax_grunion_export_to_gdrive', array( $this, 'export_to_gdrive' ) );
+			Response_Export_Link::init();
 		}
 		add_action( 'admin_menu', array( $this, 'admin_menu' ) );
-		add_action( 'current_screen', array( $this, 'unread_count' ) );
+		// Priority 1000: after Dashboard::add_admin_submenu() (999) registers the Forms submenu,
+		// but well before the menu-badges renderer (100000) reads the registry.
+		add_action( 'admin_menu', array( $this, 'unread_count' ), 1000 );
 		add_action( 'current_screen', array( $this, 'redirect_edit_feedback_to_jetpack_forms' ) );
 
 		add_filter( 'use_block_editor_for_post_type', array( $this, 'use_block_editor_for_post_type' ), 10, 2 );
@@ -245,6 +254,15 @@ class Contact_Form_Plugin {
 
 		// Restrict feedback comments to logged-in users only
 		add_filter( 'comments_open', array( $this, 'restrict_feedback_comments_to_logged_in' ), 10, 2 );
+		// Notes come in through REST and through wp_new_comment() (e.g. the WordPress.com v1.1 replies endpoint).
+		// Priority 20 so these run after Akismet's verdict at 1 and 10.
+		add_filter( 'pre_comment_approved', array( $this, 'hold_feedback_notes' ), 20, 2 );
+		add_filter( 'preprocess_comment', array( $this, 'prepare_feedback_note' ), 20 );
+		add_filter( 'rest_pre_insert_comment', array( $this, 'prepare_feedback_note' ), 20 );
+		add_action( 'transition_comment_status', array( $this, 'keep_feedback_notes_out_of_spam' ), 20, 3 );
+		add_action( 'pre_get_comments', array( $this, 'exclude_feedback_notes_from_comment_queries' ) );
+		add_filter( 'comments_list_table_query_args', array( $this, 'exclude_feedback_notes_from_comments_screen' ) );
+		add_filter( 'notify_moderator', array( $this, 'skip_moderation_email_for_feedback_notes' ), 10, 2 );
 
 		// custom post type we'll use to keep copies of the feedback items
 		register_post_type(
@@ -281,6 +299,8 @@ class Contact_Form_Plugin {
 					'edit_post'           => 'edit_page',
 					'delete_post'         => 'delete_page',
 					'read_post'           => 'read_page',
+					// Only people who manage responses may read them, or the notes on them.
+					'read'                => 'edit_pages',
 				),
 				'map_meta_cap'           => true,
 			)
@@ -352,6 +372,12 @@ class Contact_Form_Plugin {
 		wp_register_style( 'grunion.css', Jetpack_Forms::plugin_url() . '../dist/contact-form/css/grunion.css', array(), \JETPACK__VERSION );
 		wp_style_add_data( 'grunion.css', 'rtl', 'replace' );
 
+		/*
+		 * Late enough that the theme and Global Styles have been resolved, early enough
+		 * that grunion.css has not been printed yet.
+		 */
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'add_global_styles_label_css' ), 20 );
+
 		wp_register_style(
 			'jetpack-forms-layout',
 			Jetpack_Forms::plugin_url() . '../dist/contact-form/css/jetpack-forms-layout.css',
@@ -400,6 +426,115 @@ class Contact_Form_Plugin {
 			Form_Editor::init();
 			Form_Preview::init();
 		}
+	}
+
+	/**
+	 * Return the merged Global Styles for the `label` element, or an empty array.
+	 *
+	 * Not wp_get_global_styles(): core's resolver drops `label` before WP 7.1, and a missing
+	 * path returns the whole styles tree instead of nothing.
+	 *
+	 * @since 8.4.0
+	 *
+	 * @return array Style object for the label element, keyed as in theme.json.
+	 */
+	private static function get_global_styles_label_object() {
+		$resolver = class_exists( 'WP_Theme_JSON_Resolver_Gutenberg' )
+			? 'WP_Theme_JSON_Resolver_Gutenberg'
+			: 'WP_Theme_JSON_Resolver';
+
+		if ( ! class_exists( $resolver ) || ! method_exists( $resolver, 'get_merged_data' ) ) {
+			return array();
+		}
+
+		$data = $resolver::get_merged_data()->get_raw_data();
+
+		return isset( $data['styles']['elements']['label'] ) && is_array( $data['styles']['elements']['label'] )
+			? $data['styles']['elements']['label']
+			: array();
+	}
+
+	/**
+	 * Let Global Styles' `label` element reach form labels, and mirror it onto grouped fields.
+	 *
+	 * Global Styles emits `label { ... }` at (0,0,1), which loses to grunion.css at (0,1,0), so
+	 * the contested properties are re-asserted only when the site has set label styles.
+	 *
+	 * @since 8.4.0
+	 *
+	 * @return void
+	 */
+	public static function add_global_styles_label_css() {
+		$css = self::build_global_styles_label_css( self::get_global_styles_label_object() );
+
+		if ( '' === $css ) {
+			return;
+		}
+
+		wp_add_inline_style( 'grunion.css', $css );
+	}
+
+	/**
+	 * Build the label CSS for a Global Styles `label` style object.
+	 *
+	 * Every rule is (0,1,0) and printed after grunion.css, so source order decides each tie.
+	 *
+	 * @since 8.4.0
+	 *
+	 * @param array $label Style object for the label element, keyed as in theme.json.
+	 * @return string CSS, or an empty string when there is nothing to emit.
+	 */
+	private static function build_global_styles_label_css( $label ) {
+		if ( ! function_exists( 'wp_style_engine_get_styles' ) || empty( $label ) || ! is_array( $label ) ) {
+			return '';
+		}
+
+		// A grouped field's label is a <legend>, which `label { ... }` cannot match.
+		$mirror       = wp_style_engine_get_styles( $label, array( 'selector' => '.contact-form :where(legend.grunion-field-label)' ) );
+		$declarations = $mirror['declarations'] ?? array();
+		if ( empty( $declarations ) ) {
+			return '';
+		}
+
+		/*
+		 * Field labels in every style, minus the consent and option labels grunion.scss exempts.
+		 * Below-style labels use their own class, so they are listed separately.
+		 */
+		$field_labels = 'label.grunion-field-label:not(.consent):not(.checkbox):not(.checkbox-multiple):not(.radio),label.below-label__label,legend.grunion-field-label';
+
+		// What the generic `.contact-form :where(label)` rule in grunion.scss sets; keep in sync.
+		$contested = array( 'font-weight', 'margin', 'margin-bottom' );
+		$reassert  = array();
+		foreach ( $contested as $property ) {
+			// An unresolved `ref` stays an array; drop it as core's own CSS output does.
+			if ( isset( $declarations[ $property ] ) && is_scalar( $declarations[ $property ] ) ) {
+				/*
+				 * `declarations` is unfiltered theme.json, and safecss_filter_attr() keeps HTML, so
+				 * strip tags first or `600</style>` closes the inline style element early.
+				 */
+				$reassert[] = $property . ':' . wp_strip_all_tags( $declarations[ $property ], true );
+			}
+		}
+
+		$css = '';
+		if ( ! empty( $reassert ) ) {
+			$filtered = safecss_filter_attr( implode( ';', $reassert ) );
+			if ( '' !== $filtered ) {
+				$css .= '.contact-form :where(' . $field_labels . '){' . $filtered . '}';
+			}
+		}
+
+		if ( ! empty( $mirror['css'] ) ) {
+			$css .= $mirror['css'];
+		}
+
+		// Outlined and Animated own their label weight (300 and 700 in grunion.scss); restore it.
+		if ( isset( $declarations['font-weight'] ) ) {
+			$css .= '.contact-form :where(.is-style-outlined :is(' . $field_labels . ')){font-weight:300}';
+			$css .= '.contact-form :where(.is-style-animated :is(' . $field_labels . ')){font-weight:700}';
+		}
+
+		return $css;
 	}
 
 	/**
@@ -567,6 +702,33 @@ class Contact_Form_Plugin {
 			unset( $atts['defaultValue'] );
 		}
 
+		// Serialize the conditionalLogic object so it survives the shortcode roundtrip.
+		// Only emit when explicitly enabled to keep the shortcode and frontend context lean.
+		//
+		// JSON_HEX_TAG matters as much as JSON_HEX_AMP here: this lands in `post_content` as
+		// shortcode text and is decoded back in Contact_Form_Field, and KSES rewrites a bare
+		// `<` on the way in. A rule comparing against a value containing `<` would come back
+		// as unparseable JSON and silently drop the field's whole condition.
+		if ( isset( $atts['conditionalLogic'] ) ) {
+			$logic = $atts['conditionalLogic'];
+			if ( is_array( $logic ) && ! empty( $logic['enabled'] ) ) {
+				$json = \wp_json_encode( $logic, JSON_UNESCAPED_SLASHES | JSON_HEX_AMP | JSON_HEX_TAG );
+
+				// The rules are a JSON array, so the value contains `[` and `]`. WordPress's
+				// shortcode attribute pattern excludes both, so as shortcode text the value is
+				// cut short and the attribute is dropped entirely -- leaving a field that is
+				// still required but no longer conditional, which blocks submission on a
+				// question the visitor cannot see. Numeric entities survive the pattern and
+				// are turned back by the html_entity_decode() in Contact_Form_Field.
+				$atts['conditionallogic'] = str_replace(
+					array( '[', ']' ),
+					array( '&#91;', '&#93;' ),
+					(string) $json
+				);
+			}
+			unset( $atts['conditionalLogic'] );
+		}
+
 		// Process inner blocks to shortcode attributes.
 		if ( $block && ! empty( $block->parsed_block['innerBlocks'] ) ) {
 			// Only apply the block style classes to the field wrapper if the field is one of the new inner block types.
@@ -584,8 +746,22 @@ class Contact_Form_Plugin {
 					$atts['labelstyles']                      = $label_attrs['style'] ?? null;
 					$add_block_style_classes_to_field_wrapper = true;
 
-					// check if the block has been hidden by blockVisibility support
-					$atts['labelhiddenbyblockvisibility'] = isset( $inner_block['attrs']['metadata']['blockVisibility'] ) && false === $inner_block['attrs']['metadata']['blockVisibility'];
+					// Honor blockVisibility support on the label. Full-hide
+					// (blockVisibility === false) skips the label render; per-viewport
+					// hide gets the same wp-block-hidden-{mobile,tablet,desktop} classes
+					// Gutenberg would add — the matching media-query CSS is already
+					// registered by core's render_block visibility filter (the label
+					// keeps visibility support). See FORMS-694.
+					$block_visibility                     = $inner_block['attrs']['metadata']['blockVisibility'] ?? null;
+					$atts['labelhiddenbyblockvisibility'] = false === $block_visibility;
+
+					if ( is_array( $block_visibility ) && isset( $block_visibility['viewport'] ) && is_array( $block_visibility['viewport'] ) ) {
+						foreach ( array( 'mobile', 'tablet', 'desktop' ) as $viewport_size ) {
+							if ( isset( $block_visibility['viewport'][ $viewport_size ] ) && false === $block_visibility['viewport'][ $viewport_size ] ) {
+								$atts['labelclasses'] .= ' wp-block-hidden-' . $viewport_size;
+							}
+						}
+					}
 
 					continue;
 				}
@@ -616,10 +792,6 @@ class Contact_Form_Plugin {
 				// This input is exclusively used by the new telephone field.
 				if ( 'jetpack/phone-input' === $block_name ) {
 					$atts['placeholder'] = $inner_block['attrs']['placeholder'] ?? '';
-
-					if ( ! isset( $atts['showCountrySelector'] ) || ! $atts['showCountrySelector'] ) {
-						unset( $atts['default'] );
-					}
 
 					if ( ! isset( $atts['showCountrySelector'] ) || ! $atts['showCountrySelector'] ) {
 						unset( $atts['default'] );
@@ -796,7 +968,7 @@ class Contact_Form_Plugin {
 					$input_attrs          = self::get_block_support_classes_and_styles( $block_name, $inner_block['attrs'] );
 					$atts['inputclasses'] = isset( $input_attrs['class'] ) ? ' ' . $input_attrs['class'] : '';
 					$atts['inputstyles']  = $input_attrs['style'] ?? null;
-					$atts['iconStyle']    = $atts['iconStyle'] ?? $inner_block['attrs']['iconStyle'] ?? 'stars';
+					$atts['iconStyle']  ??= $inner_block['attrs']['iconStyle'] ?? 'stars';
 					continue;
 				}
 
@@ -886,33 +1058,29 @@ class Contact_Form_Plugin {
 		);
 
 		// Process content for marker classes and add interactivity
-		$processed_content = $content;
+		$blocks_content = do_blocks( $content );
+		$tags           = new \WP_HTML_Tag_Processor( $blocks_content );
 
-		// Only process if we have the WP_HTML_Tag_Processor
-		if ( class_exists( 'WP_HTML_Tag_Processor' ) ) {
-			$blocks_content = do_blocks( $content );
-			$tags           = new \WP_HTML_Tag_Processor( $blocks_content );
+		// Move to the first token so the bookmark has a valid span, then set the bookmark.
+		$tags->next_tag();
+		$tags->set_bookmark( 'start' );
 
-			// Move to the first token so the bookmark has a valid span, then set the bookmark.
-			$tags->next_tag();
-			$tags->set_bookmark( 'start' );
-
-			// Process blocks with the "next step" trigger
-			while ( $tags->next_tag( array( 'class_name' => 'trigger-next-step' ) ) ) {
-				// No need to set data-wp-interactive since the parent div already has it
-				$tags->set_attribute( 'data-wp-on--click', 'actions.nextStep' );
-			}
-
-			// Reset and process blocks with the "previous step" trigger
-			$tags->seek( 'start' );
-			while ( $tags->next_tag( array( 'class_name' => 'trigger-previous-step' ) ) ) {
-				$tags->set_attribute( 'data-wp-on--click', 'actions.previousStep' );
-			}
-
-			$processed_content = $tags->get_updated_html();
-		} else {
-			$processed_content = do_blocks( $content );
+		// Process blocks with the "next step" trigger
+		while ( $tags->next_tag( array( 'class_name' => 'trigger-next-step' ) ) ) {
+			// No need to set data-wp-interactive since the parent div already has it
+			$tags->set_attribute( 'data-wp-on--click', 'actions.nextStep' );
 		}
+
+		// Reset and process blocks with the "previous step" trigger
+		$tags->seek( 'start' );
+		while ( $tags->next_tag( array( 'class_name' => 'trigger-previous-step' ) ) ) {
+			$tags->set_attribute( 'data-wp-on--click', 'actions.previousStep' );
+		}
+
+		$processed_content = $tags->get_updated_html();
+
+		$processed_content = Contact_Form_Block::apply_background_support( $processed_content, $atts, Contact_Form_Block::STEP_BLOCK_CLASS );
+
 		$is_current_step_class = ( self::$step_count === 1 ? 'is-current-step' : '' );
 		return '<div data-wp-interactive="jetpack/form" class="jetpack-form-step ' . $is_current_step_class . ' " data-wp-class--is-before-current="state.isBeforeCurrent" data-wp-class--is-after-current="state.isAfterCurrent" data-wp-class--is-current-step="state.isCurrentStep" ' . wp_interactivity_data_wp_context( array( 'step' => self::$step_count ) ) . ' >'
 				. $processed_content
@@ -952,6 +1120,7 @@ class Contact_Form_Plugin {
 		$processor = new \WP_HTML_Tag_Processor( $button_blocks_html );
 
 		$processor->next_tag();
+		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentionally bumping cursor to next tag.
 		$processor->next_tag();
 
 		$processor->set_attribute( 'data-wp-interactive', 'jetpack/form' );
@@ -1052,7 +1221,7 @@ class Contact_Form_Plugin {
 			$version
 		);
 
-		$variant       = isset( $attributes['variant'] ) ? $attributes['variant'] : 'line';
+		$variant       = $attributes['variant'] ?? 'line';
 		$is_dots_style = $variant === 'dots';
 
 		// Build custom CSS variables for progress indicator colors
@@ -1169,7 +1338,7 @@ class Contact_Form_Plugin {
 		return array(
 			'stylevariationattributes' => isset( $picked_attributes['style'] ) ? \wp_json_encode( $picked_attributes['style'], JSON_UNESCAPED_SLASHES | JSON_HEX_AMP ) : '',
 			'stylevariationclasses'    => isset( $block_support_styles['class'] ) ? ' ' . $block_support_styles['class'] : '',
-			'stylevariationstyles'     => isset( $block_support_styles['style'] ) ? $block_support_styles['style'] : '',
+			'stylevariationstyles'     => $block_support_styles['style'] ?? '',
 		);
 	}
 
@@ -1374,15 +1543,7 @@ class Contact_Form_Plugin {
 	 */
 	public static function gutenblock_render_field_file( $atts, $content, $block ) {
 		$atts = self::block_attributes_to_shortcode_attributes( $atts, 'file', $block );
-		// Create wrapper div for the file field
-		$output = '<div class="jetpack-form-file-field">';
-
-		// Render the file field
-		$output .= Contact_Form::parse_contact_field( $atts, $content );
-
-		$output .= '</div>';
-
-		return $output;
+		return Contact_Form::parse_contact_field( $atts, $content );
 	}
 	/**
 	 * Render the dropzone field.
@@ -1488,7 +1649,7 @@ class Contact_Form_Plugin {
 				__( 'Feedback', 'jetpack-forms' ),
 				'edit_pages',
 				$slug,
-				null,
+				null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 				'dashicons-feedback',
 				45
 			);
@@ -1500,7 +1661,7 @@ class Contact_Form_Plugin {
 			__( 'Form Responses', 'jetpack-forms' ),
 			'edit_pages',
 			'edit.php?post_type=feedback',
-			null,
+			null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 			0
 		);
 
@@ -1527,54 +1688,24 @@ class Contact_Form_Plugin {
 	}
 
 	/**
-	 * Display the count of new feedback entries received. It's reset when user visits the Feedback screen.
+	 * Report the count of new feedback entries received to the central menu-badges
+	 * registry. It's reset when the user visits the Feedback screen.
 	 *
 	 * @since 4.1.0
 	 */
 	public function unread_count() {
-
-		global $submenu, $menu;
-		if ( current_user_can( 'edit_pages' ) ) {
-			// show the count on Jetpack and Jetpack → Forms
-			$unread = self::get_unread_count();
-
-			if ( isset( $submenu['jetpack'] ) && is_array( $submenu['jetpack'] ) && ! empty( $submenu['jetpack'] ) ) {
-				$forms_unread_count_tag = " <span class='jp-feedback-unread-counter count-{$unread} awaiting-mod'><span class='feedback-unread-counter'>" . number_format_i18n( $unread ) . '</span></span>';
-				$jetpack_badge_count    = $unread;
-
-				// Main menu entries
-				foreach ( $menu as $index => $main_menu_item ) {
-					if ( isset( $main_menu_item[1] ) && 'jetpack_admin_page' === $main_menu_item[1] ) {
-						// Parse the menu item
-						$jetpack_menu_item = $this->parse_menu_item( $menu[ $index ][0] );
-
-						if ( isset( $jetpack_menu_item['badge'] ) && is_numeric( $jetpack_menu_item['badge'] ) && intval( $jetpack_menu_item['badge'] ) ) {
-							$jetpack_badge_count += intval( $jetpack_menu_item['badge'] );
-						}
-
-						if ( isset( $jetpack_menu_item['count'] ) && is_numeric( $jetpack_menu_item['count'] ) && intval( $jetpack_menu_item['count'] ) ) {
-							$jetpack_badge_count += intval( $jetpack_menu_item['count'] );
-						}
-
-						$jetpack_unread_tag = " <span data-unread-diff='" . ( $jetpack_badge_count - $unread ) . "' class='jp-feedback-unread-counter count-{$jetpack_badge_count} awaiting-mod'><span class='feedback-unread-counter'>" . number_format_i18n( $jetpack_badge_count ) . '</span></span>';
-
-						// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-						$menu[ $index ][0] = $jetpack_menu_item['title'] . ' ' . $jetpack_unread_tag;
-					}
-				}
-
-				// Jetpack submenu entries
-				foreach ( $submenu['jetpack'] as $index => $menu_item ) {
-					/** This filter is documented in class-dashboard.php::init */
-					$admin_slug = apply_filters( 'jetpack_forms_alpha', true ) ? Dashboard::FORMS_WPBUILD_ADMIN_SLUG : Dashboard::ADMIN_SLUG;
-					if ( $admin_slug === $menu_item[2] ) {
-						// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-						$submenu['jetpack'][ $index ][0] .= $forms_unread_count_tag;
-					}
-				}
-			}
+		if ( ! current_user_can( 'edit_pages' ) ) {
 			return;
 		}
+		\Automattic\Jetpack\Menu_Badges\Menu_Badges::init(); // idempotent; wires the renderer.
+		\Automattic\Jetpack\Menu_Badges\Notification_Counts::register(
+			'jetpack-forms',
+			array(
+				'menu_slug' => Dashboard::FORMS_WPBUILD_ADMIN_SLUG,
+				'count'     => self::get_unread_count(),
+				'type'      => 'count',
+			)
+		);
 	}
 
 	/**
@@ -1610,11 +1741,9 @@ class Contact_Form_Plugin {
 		// Add a filter to replace tokens in the subject field with sanitized field values.
 		add_filter( 'contact_form_subject', array( $this, 'replace_tokens_with_input' ), 10, 2 );
 
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Checked below for logged-in users only, see https://plugins.trac.wordpress.org/ticket/1859
 		$id   = isset( $_POST['contact-form-id'] ) ? sanitize_text_field( wp_unslash( $_POST['contact-form-id'] ) ) : null;
 		$hash = isset( $_POST['contact-form-hash'] ) ? sanitize_text_field( wp_unslash( $_POST['contact-form-hash'] ) ) : null;
 		$hash = is_string( $hash ) ? preg_replace( '/[^\da-f]/i', '', $hash ) : $hash;
-		// phpcs:enable
 
 		if ( ! is_string( $id ) || ! is_string( $hash ) ) {
 			return Form_Submission_Error::system_error( 'invalid_form_id_or_hash', __( 'Invalid form ID or hash.', 'jetpack-forms' ) );
@@ -1647,6 +1776,25 @@ class Contact_Form_Plugin {
 				return $validation_error;
 			}
 
+			// Bind the posted `contact-form-id` to the form the JWT was signed for. The JWT
+			// authenticates the form's source, but the posted id is a separate, unsigned field;
+			// without this a submission could present one form's signed token while claiming a
+			// different id, leaving the two out of sync for anything downstream that reads the
+			// raw id. For a single-post form the posted id is the source post id (optionally
+			// suffixed for multiple forms on a page, e.g. `5-2`), so compare on the integer id.
+			//
+			// Only apply this when the source is an actual post: a form rendered with no post in
+			// scope has source id 0 (and a non-numeric posted id like `jp-form`), which is not a
+			// mismatch to reject. This mirrors validate_parent_post()'s `is_numeric && > 0` guard.
+			$source    = $form->get_source();
+			$source_id = $source->get_id();
+
+			if ( 'single' === $source->get_source_type() && is_numeric( $source_id ) && (int) $source_id > 0 ) {
+				if ( (int) $id !== (int) $source_id ) {
+					return Form_Submission_Error::system_error( 'form_id_mismatch_post', __( 'Form ID mismatch.', 'jetpack-forms' ) );
+				}
+			}
+
 			$form->validate();
 
 			if ( $form->has_errors() ) {
@@ -1657,15 +1805,10 @@ class Contact_Form_Plugin {
 				Post_To_Url::init();
 			}
 
-			// Deprecate postToUrl, migrate to webhooks in case someone put it to work.
-			if ( ! empty( $form->attributes['postToUrl'] ) ) {
-				// webhooks should be a collection.
-				// Turn postToUrl into a collection and merge with existing webhooks.
-				$form->attributes['webhooks'] = array_merge(
-					$form->attributes['webhooks'] ?? array(),
-					array( $form->attributes['postToUrl'] )
-				);
-			}
+			// Outbound destinations declared in the form content are only honored when the
+			// source post author is allowed to configure them. Filter-supplied webhooks
+			// (applied below) are exempt, so this runs before the filter.
+			$this->reconcile_content_destinations( $form );
 
 			/**
 			 * Filters the list of extra webhooks to be called when a form is submitted.
@@ -1739,7 +1882,7 @@ class Contact_Form_Plugin {
 			$sidebar = is_active_widget( false, $this->current_widget_id, $widget_type );
 
 			// This is lame - no core API for getting a widget by ID
-			$widget = isset( $GLOBALS['wp_registered_widgets'][ $this->current_widget_id ] ) ? $GLOBALS['wp_registered_widgets'][ $this->current_widget_id ] : false;
+			$widget = $GLOBALS['wp_registered_widgets'][ $this->current_widget_id ] ?? false;
 
 			if ( $sidebar && $widget && isset( $widget['callback'] ) ) {
 				// prevent PHP notices by populating widget args
@@ -1836,23 +1979,23 @@ class Contact_Form_Plugin {
 
 			// Process the content to populate Contact_Form::$last
 			if ( $post ) {
-				if ( str_contains( $post->post_content, '<!--nextpage-->' ) ) {
-					$postdata = generate_postdata( $post );
-					$page     = isset( $_POST['page'] ) ? absint( wp_unslash( $_POST['page'] ) ) : null; // phpcs:Ignore WordPress.Security.NonceVerification.Missing
-					$paged    = isset( $page ) ? $page : 1;
-					$content  = isset( $postdata['pages'][ $paged - 1 ] ) ? $postdata['pages'][ $paged - 1 ] : $post->post_content;
-				} else {
-					$content = $post->post_content;
+				$postdata = generate_postdata( $post );
+				if ( ! $postdata['multipage'] ) {
+					$postdata['page'] = 1;
+				} elseif ( isset( $_POST['page'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+					$postdata['page'] = max( 1, absint( wp_unslash( $_POST['page'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+				} elseif ( ! is_singular() || get_queried_object_id() !== $post->ID ) {
+					// The URL's page number belongs to whichever page received the submission.
+					$postdata['page'] = 1;
 				}
-				/** This filter is already documented in core. wp-includes/post-template.php */
-				apply_filters( 'the_content', $content );
+				$this->filter_post_content( $post, $postdata );
 			}
 		}
 
 		// In future version we will be able to skip this step.
-		$form = isset( Contact_Form::$forms[ $hash ] ) ? Contact_Form::$forms[ $hash ] : null;
+		$form = Contact_Form::$forms[ $hash ] ?? null;
 
-		// No form may mean user is using do_shortcode, grab the form using the stored post meta
+		// No form may mean user is using apply_shortcodes, grab the form using the stored post meta
 		if ( ! $form && is_numeric( $id ) && $hash ) {
 
 			// Get shortcode from post meta
@@ -1873,7 +2016,7 @@ class Contact_Form_Plugin {
 				}
 
 				$shortcode = '[contact-form' . $parameters . ']' . $shortcode . '[/contact-form]';
-				do_shortcode( $shortcode );
+				apply_shortcodes( $shortcode );
 
 				// Recreate form
 				$form = Contact_Form::$last;
@@ -1883,6 +2026,17 @@ class Contact_Form_Plugin {
 		if ( ! $form ) {
 			return Form_Submission_Error::system_error( 'form_not_found', __( 'Form not found.', 'jetpack-forms' ) );
 		}
+
+		// Conditional fields cannot be validated while the form is still being parsed: a rule's
+		// subject may not exist yet, so `parse_contact_field()` defers them. Something has to
+		// validate them once the whole form is known, and on this path nothing did -- the JWT
+		// branch calls `validate()` above, but this one went straight to `has_errors()`. A
+		// required conditional field left empty, an invalid email or an out-of-allow-list choice
+		// would all be stored unchecked.
+		//
+		// Fields that were validated at parse time early-return once `is_error()` is set, so
+		// this is idempotent for everything else.
+		$form->validate();
 
 		if ( $form->has_errors() ) {
 			return $form->errors;
@@ -1898,22 +2052,48 @@ class Contact_Form_Plugin {
 			Post_To_Url::init();
 		}
 
-		// Deprecate postToUrl, migrate to webhooks in case someone put it to work.
-		if ( ! empty( $form->attributes['postToUrl'] ) ) {
-			// webhooks should be a collection.
-			// Turn postToUrl into a collection and merge with existing webhooks.
-			$form->attributes['webhooks'] = array_merge(
-				$form->attributes['webhooks'] ?? array(),
-				array( $form->attributes['postToUrl'] )
-			);
-		}
+		// Outbound destinations declared in the form content are only honored when the
+		// source post author is allowed to configure them.
+		$this->reconcile_content_destinations( $form );
 
-		if ( ! empty( $form->attributes['webhooks'] ) ) {
+		if ( Jetpack_Forms::is_webhooks_enabled() && ! empty( $form->attributes['webhooks'] ) ) {
 			Form_Webhooks::init();
 		}
 
 		// Process the form
 		return $form->process_submission();
+	}
+
+	/**
+	 * Run the content filters on a page of a post with that post as the current one, then put the previous post back.
+	 *
+	 * Content filters such as the paywall read the current post and page, not the post the content came from.
+	 *
+	 * @param \WP_Post $source_post The post.
+	 * @param array    $postdata    The post's loop globals, from generate_postdata(), with the page to run the filters on.
+	 */
+	private function filter_post_content( $source_post, $postdata ) {
+		// Not setup_postdata(): it fires `the_post`, after which core trusts these globals even once they are put back.
+		$globals  = array( 'post' => $source_post ) + $postdata;
+		$previous = array();
+		foreach ( $globals as $name => $value ) {
+			$previous[ $name ] = $GLOBALS[ $name ] ?? null;
+			$GLOBALS[ $name ]  = $value; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
+		$loops = did_action( 'the_post' );
+
+		try {
+			/** This filter is already documented in core. wp-includes/post-template.php */
+			apply_filters( 'the_content', $postdata['pages'][ $postdata['page'] - 1 ] ?? $source_post->post_content );
+		} finally {
+			// A loop in the content, such as a Query Loop block, fires `the_post`, so set the previous post's globals up again.
+			if ( did_action( 'the_post' ) > $loops && $previous['post'] instanceof \WP_Post ) {
+				$previous = array_merge( $previous, generate_postdata( $previous['post'] ) );
+			}
+			foreach ( $previous as $name => $value ) {
+				$GLOBALS[ $name ] = $value; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			}
+		}
 	}
 
 	/**
@@ -1992,6 +2172,81 @@ class Contact_Form_Plugin {
 			)
 		);
 		die();
+	}
+
+	/**
+	 * Enforcement point for outbound-destination authorization on a submitted form.
+	 *
+	 * Destinations declared in the form content — webhooks, the legacy postToUrl attribute, the
+	 * Salesforce integration and the MailPoet / Hostinger Reach list targets — are kept only
+	 * when whoever placed the form had an administrator-level capability (an admin author for
+	 * post/page forms, or the `edit_theme_options` required to author block templates, template
+	 * parts and widgets); otherwise they are removed from the form attributes in place, before
+	 * the submission is processed and the services and integrations read those attributes. The
+	 * mutation is safe because nothing re-reads the original attribute values within the request
+	 * and the form attributes are not persisted after this point.
+	 *
+	 * They are also removed when a legacy JWT carried no source, since its source was then rebuilt
+	 * from the unsigned posted form id and its author says nothing about who placed the form.
+	 *
+	 * Webhooks supplied via the jetpack_forms_extra_webhooks filter (JWT submissions only) are
+	 * applied by the caller afterwards and are never affected here.
+	 *
+	 * @param Contact_Form $form The form whose attributes may be modified in place.
+	 */
+	private function reconcile_content_destinations( Contact_Form $form ) {
+		// Integration => attribute keys that pick which mailing list a subscriber joins.
+		$list_target_keys = array(
+			'mailpoet'       => array( 'listId', 'listName' ),
+			'hostingerReach' => array( 'groupName' ),
+		);
+
+		$has_list_target = false;
+		foreach ( $list_target_keys as $integration => $keys ) {
+			$settings = $form->attributes[ $integration ] ?? null;
+			if ( is_array( $settings ) && array_filter( array_intersect_key( $settings, array_flip( $keys ) ) ) ) {
+				$has_list_target = true;
+			}
+		}
+
+		if ( empty( $form->attributes['webhooks'] )
+			&& empty( $form->attributes['postToUrl'] )
+			&& empty( $form->attributes['salesforceData'] )
+			&& ! $has_list_target ) {
+			return;
+		}
+
+		$source = $form->get_source();
+		// A source rebuilt from the posted form id is submitter-chosen, so its author proves nothing.
+		if ( $form->has_unsigned_source || ! Jetpack_Forms::should_honor_content_destinations( $source->get_id(), $source->get_source_type() ) ) {
+			// Drop every content-configured destination before the services read them.
+			// postToUrl and salesforceData are read directly by Post_To_Url.
+			$form->attributes['webhooks']       = array();
+			$form->attributes['postToUrl']      = array();
+			$form->attributes['salesforceData'] = null;
+
+			// Keep the integration enabled, but let it fall back to its default list.
+			foreach ( $list_target_keys as $integration => $keys ) {
+				$settings = $form->attributes[ $integration ] ?? null;
+				if ( is_array( $settings ) ) {
+					$form->attributes[ $integration ] = array_diff_key( $settings, array_flip( $keys ) );
+				}
+			}
+
+			/** This action is documented already in this file. */
+			do_action( 'jetpack_forms_log', 'content_destinations_dropped', $form->has_unsigned_source ? 'source_unsigned' : 'author_unauthorized' );
+			return;
+		}
+
+		// Deprecate postToUrl, migrate to webhooks in case someone put it to work.
+		if ( ! empty( $form->attributes['postToUrl'] ) ) {
+			// webhooks should be a collection.
+			// Turn postToUrl into a collection and merge with existing webhooks.
+			$form->attributes['webhooks'] = array_merge(
+				$form->attributes['webhooks'] ?? array(),
+				array( $form->attributes['postToUrl'] )
+			);
+		}
 	}
 
 	/**
@@ -2145,7 +2400,7 @@ class Contact_Form_Plugin {
 	 * @param array $widget The widget data.
 	 */
 	public function track_current_widget( $widget ) {
-		$this->current_widget_id = isset( $widget['id'] ) ? $widget['id'] : '';
+		$this->current_widget_id = $widget['id'] ?? '';
 	}
 
 	/**
@@ -2203,8 +2458,12 @@ class Contact_Form_Plugin {
 	 * @param string $text The widget text.
 	 *
 	 * @return string The contact-form filtered widget text
+	 *
+	 * @deprecated 8.3.4 Core processes shortcodes in text widgets since WordPress 4.9.
 	 */
 	public function widget_shortcode_hack( $text ) {
+		_deprecated_function( __METHOD__, 'package-8.3.4' );
+
 		if ( ! preg_match( '/\[contact-form([^a-zA-Z_-])/', $text ) ) {
 			return $text;
 		}
@@ -2214,7 +2473,7 @@ class Contact_Form_Plugin {
 		self::$using_contact_form_field = true;
 		$this->add_shortcode();
 
-		$text = do_shortcode( $text );
+		$text = apply_shortcodes( $text );
 
 		self::$using_contact_form_field = false;
 		$GLOBALS['shortcode_tags']      = $old; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
@@ -2242,6 +2501,28 @@ class Contact_Form_Plugin {
 	}
 
 	/**
+	 * Which built-in check flagged the submission currently being processed.
+	 *
+	 * @internal Exists only so Contact_Form::process_submission() can tell the checks apart.
+	 *
+	 * @return string 'disallowed_list', 'akismet', or '' when neither has flagged it.
+	 */
+	public function get_spam_verdict_source() {
+		return $this->spam_verdict_source;
+	}
+
+	/**
+	 * Clear the recorded verdict source before a new submission is checked.
+	 *
+	 * @internal Exists only so Contact_Form::process_submission() can tell the checks apart.
+	 *
+	 * @return void
+	 */
+	public function reset_spam_verdict_source() {
+		$this->spam_verdict_source = '';
+	}
+
+	/**
 	 * Check if a submission matches the comment disallowed list.
 	 * Attached to `jetpack_contact_form_in_comment_disallowed_list`.
 	 *
@@ -2264,6 +2545,7 @@ class Contact_Form_Plugin {
 				$form['user_agent']
 			)
 		) {
+			$this->spam_verdict_source = 'disallowed_list';
 			return true;
 		}
 
@@ -2370,7 +2652,13 @@ class Contact_Form_Plugin {
 		 * @param WP_Error|bool $result Is the submitted feedback spam.
 		 * @param array|bool $form Submitted feedback.
 		 */
-		return apply_filters( 'contact_form_is_spam_akismet', $result, $form );
+		$result = apply_filters( 'contact_form_is_spam_akismet', $result, $form );
+
+		if ( true === $result ) {
+			$this->spam_verdict_source = 'akismet';
+		}
+
+		return $result;
 	}
 
 	/**
@@ -2442,13 +2730,13 @@ class Contact_Form_Plugin {
 	 */
 	public function get_post_meta_for_csv_export( $post_id, $has_json_data = false ) {
 		$content_fields = self::parse_fields_from_content( $post_id );
-		$all_fields     = isset( $content_fields['_feedback_all_fields'] ) ? $content_fields['_feedback_all_fields'] : array();
+		$all_fields     = $content_fields['_feedback_all_fields'] ?? array();
 		$md             = $has_json_data
 			? array_diff_key( $all_fields, array_flip( array_keys( self::NON_PRINTABLE_FIELDS ) ) )
 			: (array) get_post_meta( $post_id, '_feedback_extra_fields', true );
 
 		$md['-3_response_date'] = get_the_date( 'Y-m-d H:i:s', $post_id );
-		$md['93_ip_address']    = ( isset( $content_fields['_feedback_ip'] ) ) ? $content_fields['_feedback_ip'] : 0;
+		$md['93_ip_address']    = $content_fields['_feedback_ip'] ?? 0;
 
 		// add the email_marketing_consent to the post meta.
 		$md['90_consent'] = 0;
@@ -2566,6 +2854,11 @@ class Contact_Form_Plugin {
 			'callback'               => array( $this, 'personal_data_exporter' ),
 		);
 
+		$exporters['jetpack-feedback-notes'] = array(
+			'exporter_friendly_name' => __( 'Form response notes', 'jetpack-forms' ),
+			'callback'               => array( $this, 'personal_data_notes_exporter' ),
+		);
+
 		return $exporters;
 	}
 
@@ -2584,7 +2877,59 @@ class Contact_Form_Plugin {
 			'callback'             => array( $this, 'personal_data_eraser' ),
 		);
 
+		$erasers['jetpack-feedback-notes'] = array(
+			'eraser_friendly_name' => __( 'Form response notes', 'jetpack-forms' ),
+			'callback'             => array( $this, 'personal_data_notes_eraser' ),
+		);
+
 		return $erasers;
+	}
+
+	/**
+	 * Exports notes left on responses, which core's comment exporter skips because of their comment type.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param string $email Email address.
+	 * @param int    $page  Page to export.
+	 * @return array Associative array with keys expected by core.
+	 */
+	public function personal_data_notes_exporter( $email, $page = 1 ) {
+		return self::run_for_feedback_notes_only( 'wp_comments_personal_data_exporter', $email, $page );
+	}
+
+	/**
+	 * Anonymizes notes left on responses, which core's comment eraser skips because of their comment type.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param string $email Email address.
+	 * @param int    $page  Page to erase.
+	 * @return array Associative array with keys expected by core.
+	 */
+	public function personal_data_notes_eraser( $email, $page = 1 ) {
+		return self::run_for_feedback_notes_only( 'wp_comments_personal_data_eraser', $email, $page );
+	}
+
+	/**
+	 * Run a core comment privacy callback with its comment queries limited to response notes.
+	 *
+	 * @param callable $callback Core exporter or eraser.
+	 * @param string   $email    Email address.
+	 * @param int      $page     Page number.
+	 * @return array
+	 */
+	private static function run_for_feedback_notes_only( $callback, $email, $page ) {
+		$only_notes = static function ( $query ) {
+			$query->query_vars['type'] = Feedback::NOTE_COMMENT_TYPE;
+		};
+
+		add_action( 'pre_get_comments', $only_notes, 5 );
+		try {
+			return $callback( $email, $page );
+		} finally {
+			remove_action( 'pre_get_comments', $only_notes, 5 );
+		}
 	}
 
 	/**
@@ -2867,8 +3212,9 @@ class Contact_Form_Plugin {
 				// Handles both storage variants:
 				// - Pattern 3: double-escaped quotes (e.g. stored as \"value\":\" in JSON-encoded content).
 				// - Pattern 4: single-escaped quotes (e.g. stored as "value":" after one level of unescaping).
-				'%\\"value\\":\\"' . $wpdb->esc_like( $this->pde_email_address ) . '%',
-				'%\"value\":\"' . $wpdb->esc_like( $this->pde_email_address ) . '%',
+				// The closing quote stops foo@example.com from matching foo@example.com.au.
+				'%\\"value\\":\\"' . $wpdb->esc_like( $this->pde_email_address ) . '\\"%',
+				'%\"value\":\"' . $wpdb->esc_like( $this->pde_email_address ) . '\"%',
 			);
 
 			// V2 has a bug where emojis become malformed: 🎉 becomes ud83cudf89 instead of \ud83c\udf89.
@@ -2881,7 +3227,7 @@ class Contact_Form_Plugin {
 			$v2_corrupted_email = stripslashes( trim( wp_json_encode( $this->pde_email_address, JSON_UNESCAPED_SLASHES ), '"' ) );
 			if ( $v2_corrupted_email !== $this->pde_email_address ) {
 				// Email contains unicode - add pattern for V2's corrupted format.
-				$patterns[] = '%\"value\":\"' . $wpdb->esc_like( $v2_corrupted_email ) . '%';
+				$patterns[] = '%\"value\":\"' . $wpdb->esc_like( $v2_corrupted_email ) . '\"%';
 			}
 
 			// Build SQL with all patterns
@@ -2917,88 +3263,140 @@ class Contact_Form_Plugin {
 	 * @return array
 	 */
 	public function get_export_feedback_data( $feedback_ids, $include_test_responses = false ) {
-		$feedback_data   = array();
-		$all_field_names = array();
-
-		// Collect all feedback responses and their compiled fields
-		foreach ( $feedback_ids as $feedback_id ) {
-			$response = Feedback::get( $feedback_id );
-			if ( ! $response instanceof Feedback ) {
-				continue; // Skip if the feedback is not an instance of Feedback.
-			}
-
-			// Skip test responses from form preview unless explicitly requested.
-			if ( ! $include_test_responses && $response->is_test() ) {
+		$results = array();
+		$header  = null;
+		foreach ( $this->get_export_rows( $feedback_ids, $include_test_responses ) as $row ) {
+			if ( null === $header ) {
+				$header = $row;
 				continue;
 			}
-
-			// Get fields with automatic duplicate handling (label-value shape includes counts)
-			$compiled_fields = $response->get_compiled_fields( 'csv', 'label-value' );
-
-			$feedback_data[ $feedback_id ] = array(
-				'response' => $response,
-				'fields'   => $compiled_fields,
-			);
-
-			// Collect all unique field names across all responses
-			$all_field_names = array_merge( $all_field_names, array_keys( $compiled_fields ) );
+			foreach ( $row as $index => $value ) {
+				$results[ $header[ $index ] ][] = $value;
+			}
 		}
-
-		// Get unique field names (this preserves the incremented labels like "Name (2)")
-		$all_field_names = array_unique( $all_field_names );
-
-		return $this->format_feedback_data_for_csv( $feedback_data, $all_field_names );
+		return $results;
 	}
 
 	/**
-	 * Returns an array of feedback data for CSV export.
+	 * Yields the export header row, then one row per response.
 	 *
-	 * @param array $feedback_data Array of feedback data with 'response' and 'fields' keys.
-	 * @param array $field_names   Array of field names to include in the results.
+	 * @since 8.4.0
+	 *
+	 * @param int[] $feedback_ids           Feedback IDs to export.
+	 * @param bool  $include_test_responses Whether to include responses submitted from form preview.
+	 *
+	 * @return \Generator<array> Yields nothing when no response qualifies.
+	 */
+	public function get_export_rows( $feedback_ids, $include_test_responses = false ) {
+		yield from $this->get_prepared_export_rows( $this->prepare_export( $feedback_ids, $include_test_responses ) );
+	}
+
+	/**
+	 * Runs the export's first pass: which responses qualify, and every field column the header needs.
+	 *
+	 * @param int[] $feedback_ids           Feedback IDs to export.
+	 * @param bool  $include_test_responses Whether to include responses submitted from form preview.
+	 *
+	 * @return array{ids: int[], field_names: string[]}
+	 */
+	private function prepare_export( $feedback_ids, $include_test_responses ) {
+		$field_names = array();
+		$export_ids  = array();
+		foreach ( $this->get_export_feedback_batches( $feedback_ids, $include_test_responses ) as $feedback_id => $feedback ) {
+			$export_ids[] = $feedback_id;
+			// The label-value shape already de-duplicates labels, e.g. "Name (2)".
+			foreach ( array_keys( $feedback->get_compiled_fields( 'csv', 'label-value' ) ) as $field_name ) {
+				$field_names[ trim( $field_name ) ] = true;
+			}
+		}
+
+		return array(
+			'ids'         => $export_ids,
+			'field_names' => array_map( 'strval', array_keys( $field_names ) ),
+		);
+	}
+
+	/**
+	 * Yields the header row, then one row per response, for a prepare_export() result.
+	 *
+	 * @param array $export Result of prepare_export().
+	 *
+	 * @return \Generator<array> Yields nothing when no response qualifies.
+	 */
+	private function get_prepared_export_rows( $export ) {
+		$is_first_row = true;
+		foreach ( $this->get_export_feedback_batches( $export['ids'], true ) as $feedback_id => $feedback ) {
+			$row = $this->get_export_row( $feedback_id, $feedback, $export['field_names'] );
+			if ( $is_first_row ) {
+				$is_first_row = false;
+				yield array_keys( $row );
+			}
+			yield array_values( $row );
+		}
+	}
+
+	/**
+	 * Yields Feedback objects keyed by ID, dropping each batch from memory before loading the next.
+	 *
+	 * @param int[] $feedback_ids           Feedback IDs to load.
+	 * @param bool  $include_test_responses Whether to include responses submitted from form preview.
+	 *
+	 * @return \Generator<int, Feedback>
+	 */
+	private function get_export_feedback_batches( $feedback_ids, $include_test_responses ) {
+		foreach ( array_chunk( $feedback_ids, self::EXPORT_BATCH_SIZE ) as $batch ) {
+			_prime_post_caches( $batch, false, true );
+
+			foreach ( $batch as $feedback_id ) {
+				$feedback = Feedback::get( $feedback_id );
+				if ( ! $feedback instanceof Feedback ) {
+					continue;
+				}
+				if ( ! $include_test_responses && $feedback->is_test() ) {
+					continue;
+				}
+				yield $feedback_id => $feedback;
+			}
+
+			Feedback::clear_cache();
+			if ( function_exists( 'wp_cache_supports' ) && wp_cache_supports( 'flush_runtime' ) ) {
+				wp_cache_flush_runtime();
+			}
+		}
+	}
+
+	/**
+	 * Returns one response's export row, keyed by column name.
+	 *
+	 * @param int      $feedback_id Feedback ID.
+	 * @param Feedback $feedback    The response.
+	 * @param string[] $field_names Form field columns, in order; missing fields export as an empty string.
 	 *
 	 * @return array
 	 */
-	private function format_feedback_data_for_csv( $feedback_data, $field_names ) {
-		$results            = array();
+	private function get_export_row( $feedback_id, $feedback, $field_names ) {
+		$compiled_fields    = $feedback->get_compiled_fields( 'csv', 'label-value' );
 		$prefix_meta_fields = ' '; // Prefix all meta fields with a space to ensure that they don't clash with form field names.
-		foreach ( $feedback_data as $feedback_id => $data ) {
 
-			$feedback        = $data['response'];
-			$compiled_fields = $data['fields'];
+		$row = array(
+			$prefix_meta_fields . __( 'ID', 'jetpack-forms' )     => $feedback_id,
+			$prefix_meta_fields . __( 'Date', 'jetpack-forms' )   => $feedback->get_time(),
+			$prefix_meta_fields . __( 'Title', 'jetpack-forms' )  => $feedback->get_entry_title(),
+			$prefix_meta_fields . __( 'Source', 'jetpack-forms' ) => $feedback->get_entry_short_permalink(),
+		);
 
-			if ( ! $feedback instanceof Feedback ) {
-				continue; // Skip if the feedback is not an instance of Feedback.
-			}
-
-			$results[ $prefix_meta_fields . __( 'ID', 'jetpack-forms' ) ][]     = $feedback_id;
-			$results[ $prefix_meta_fields . __( 'Date', 'jetpack-forms' ) ][]   = $feedback->get_time();
-			$results[ $prefix_meta_fields . __( 'Title', 'jetpack-forms' ) ][]  = $feedback->get_entry_title();
-			$results[ $prefix_meta_fields . __( 'Source', 'jetpack-forms' ) ][] = $feedback->get_entry_short_permalink();
-			/**
-			 * Go through all the possible fields and check if the field is available
-			 * in the current feedback.
-			 *
-			 * If it is - add the data as a value.
-			 * If it is not - add an empty string, which is just a placeholder in the CSV.
-			 */
-			foreach ( $field_names as $single_field_name ) {
-				$trimmed_field_name = trim( $single_field_name );
-				if ( ! isset( $results[ $trimmed_field_name ] ) ) {
-					$results[ $trimmed_field_name ] = array();
-				}
-				// Use the compiled fields directly (which already have incremented labels)
-				$results[ $trimmed_field_name ][] = isset( $compiled_fields[ $trimmed_field_name ] ) ? $compiled_fields[ $trimmed_field_name ] : '';
-			}
-
-			$results[ $prefix_meta_fields . __( 'Consent', 'jetpack-forms' ) ][] = $feedback->has_consent() ? __( 'Yes', 'jetpack-forms' ) : __( 'No', 'jetpack-forms' );
-
-			// Convert null values to empty strings for proper CSV/export formatting.
-			$results[ $prefix_meta_fields . __( 'IP Address', 'jetpack-forms' ) ][]   = $feedback->get_ip_address() ?? '';
-			$results[ $prefix_meta_fields . __( 'Country code', 'jetpack-forms' ) ][] = $feedback->get_country_code() ?? '';
-			$results[ $prefix_meta_fields . __( 'Browser', 'jetpack-forms' ) ][]      = $feedback->get_browser() ?? '';
-
+		foreach ( $field_names as $field_name ) {
+			$row[ $field_name ] = $compiled_fields[ $field_name ] ?? '';
 		}
-		return $results;
+
+		$row[ $prefix_meta_fields . __( 'Consent', 'jetpack-forms' ) ] = $feedback->has_consent() ? __( 'Yes', 'jetpack-forms' ) : __( 'No', 'jetpack-forms' );
+
+		// Convert null values to empty strings for proper CSV/export formatting.
+		$row[ $prefix_meta_fields . __( 'IP Address', 'jetpack-forms' ) ]   = $feedback->get_ip_address() ?? '';
+		$row[ $prefix_meta_fields . __( 'Country code', 'jetpack-forms' ) ] = $feedback->get_country_code() ?? '';
+		$row[ $prefix_meta_fields . __( 'Browser', 'jetpack-forms' ) ]      = $feedback->get_browser() ?? '';
+
+		return $row;
 	}
 
 	/**
@@ -3042,66 +3440,199 @@ class Contact_Form_Plugin {
 
 	/**
 	 * Extracts feedback entries based on POST data.
+	 *
+	 * @return array|null Column name => values, or null when the request is not a permitted export.
 	 */
 	public function get_feedback_entries_from_post() {
+		$export = $this->get_export_feedback_ids_from_post();
+		if ( null === $export ) {
+			return null;
+		}
+		return $this->get_export_feedback_data( $export['ids'], $export['include_test_responses'] );
+	}
+
+	/**
+	 * Returns the export rows requested by POST data, header row first.
+	 *
+	 * @return \Generator<array>|null Null when the request is not a permitted export.
+	 */
+	private function get_export_rows_from_post() {
+		$export = $this->get_export_feedback_ids_from_post();
+		if ( null === $export ) {
+			return null;
+		}
+		return $this->get_export_rows( $export['ids'], $export['include_test_responses'] );
+	}
+
+	/**
+	 * Verifies an export request and returns the IDs of the responses it covers.
+	 *
+	 * @return array|null With 'ids' and 'include_test_responses' keys, or null when the request is not a permitted export.
+	 */
+	private function get_export_feedback_ids_from_post() {
 		if ( empty( $_POST['feedback_export_nonce_csv'] ) && empty( $_POST['feedback_export_nonce_gdrive'] ) ) {
-			return;
+			return null;
 		} elseif ( ! empty( $_POST['feedback_export_nonce_csv'] ) ) {
 			check_admin_referer( 'feedback_export', 'feedback_export_nonce_csv' );
 		} elseif ( ! empty( $_POST['feedback_export_nonce_gdrive'] ) ) {
 			check_admin_referer( 'feedback_export', 'feedback_export_nonce_gdrive' );
 		}
 
-		if ( ! current_user_can( 'export' ) ) {
-			return;
+		if ( ! self::user_can_export() ) {
+			return null;
 		}
 
-		$args = array(
-			'posts_per_page'   => -1,
-			'post_type'        => Feedback::POST_TYPE,
-			'post_status'      => array( 'publish', 'draft' ),
-			'order'            => 'ASC',
-			'fields'           => 'ids',
-			'suppress_filters' => false,
-			'date_query'       => array(),
+		$filters = array(
+			'status' => ! empty( $_POST['status'] ) ? sanitize_text_field( wp_unslash( $_POST['status'] ) ) : '',
+			'search' => ! empty( $_POST['search'] ) ? sanitize_text_field( wp_unslash( $_POST['search'] ) ) : '',
+			'source' => ! empty( $_POST['source'] ) ? absint( $_POST['source'] ) : 0,
 		);
 
 		// Check if we want to download all the feedbacks or just a certain contact form
 		if ( ! empty( $_POST['post'] ) && $_POST['post'] !== 'all' ) {
-			$args['post_parent'] = (int) $_POST['post'];
+			$filters['form'] = (int) $_POST['post'];
 		}
 
-		if ( ! empty( $_POST['status'] ) && in_array( $_POST['status'], array( 'spam', 'trash' ), true ) ) {
-			$args['post_status'] = sanitize_text_field( wp_unslash( $_POST['status'] ) );
-		}
-
-		if ( ! empty( $_POST['search'] ) ) {
-			$args['s'] = sanitize_text_field( wp_unslash( $_POST['search'] ) );
-		}
-
+		// The dashboard applies a date range only when both ends are set and in order.
 		if ( ! empty( $_POST['after'] ) && ! empty( $_POST['before'] ) ) {
-			$before = strtotime( sanitize_text_field( wp_unslash( $_POST['before'] ) ) );
-			$after  = strtotime( sanitize_text_field( wp_unslash( $_POST['after'] ) ) );
-			if ( $before && $after && $after < $before ) {
-				// date_query expects date strings/arrays, not timestamps.
-				$args['date_query']['after']  = gmdate( 'Y-m-d H:i:s', $after );
-				$args['date_query']['before'] = gmdate( 'Y-m-d H:i:s', $before );
+			$before      = sanitize_text_field( wp_unslash( $_POST['before'] ) );
+			$after       = sanitize_text_field( wp_unslash( $_POST['after'] ) );
+			$after_date  = self::parse_export_date( $after );
+			$before_date = self::parse_export_date( $before );
+			if ( $after_date && $before_date && $after_date < $before_date ) {
+				$filters['after']  = $after;
+				$filters['before'] = $before;
 			}
 		}
 
 		$has_explicit_selection = ! empty( $_POST['selected'] ) && is_array( $_POST['selected'] );
 		if ( $has_explicit_selection ) {
-			$args['include'] = array_filter(
-				array_map(
-					function ( $selected ) {
-						return intval( $selected );
-					},
-					$_POST['selected'] // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-				)
+			$filters['selected'] = array_map(
+				'intval',
+				$_POST['selected'] // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			);
 		}
 
-		$source_id = ! empty( $_POST['source'] ) ? absint( $_POST['source'] ) : 0;
+		// Bulk exports skip form-preview test responses; an explicit dashboard selection keeps them.
+		return array(
+			'ids'                    => $this->get_export_feedback_ids( $filters ),
+			'include_test_responses' => $has_explicit_selection,
+		);
+	}
+
+	/**
+	 * Whether a user may export responses, which hold the personal data of everyone who wrote in.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param int|null $user_id User to check. Defaults to the current user.
+	 *
+	 * @return bool
+	 */
+	public static function user_can_export( $user_id = null ) {
+		return null === $user_id ? current_user_can( 'export' ) : user_can( (int) $user_id, 'export' );
+	}
+
+	/**
+	 * Reads an export date filter in site time, unless the date names its own timezone.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param mixed $date Any format strtotime() accepts.
+	 *
+	 * @return \DateTime|false False when the date is empty or unreadable.
+	 */
+	public static function parse_export_date( $date ) {
+		return is_string( $date ) && '' !== $date ? date_create( $date, wp_timezone() ) : false;
+	}
+
+	/**
+	 * Returns the IDs of the responses an export covers, oldest first.
+	 *
+	 * Does no permission checks; callers must.
+	 *
+	 * @since 8.4.0
+	 *
+	 * @param array $filters {
+	 *     Optional. Filters to narrow the export.
+	 *
+	 *     @type int    $form     Only responses to the form on this post ID.
+	 *     @type string $status   'spam' or 'trash'; anything else exports the inbox.
+	 *     @type string $search   Search term.
+	 *     @type string $after    Only responses after this date; see parse_export_date().
+	 *     @type string $before   Only responses before this date; see parse_export_date().
+	 *     @type int[]  $selected Only these response IDs.
+	 *     @type int    $source   Only responses from this source post ID.
+	 *     @type bool   $exclude_test_responses Leave out responses flagged as form preview tests.
+	 * }
+	 *
+	 * @return int[]
+	 */
+	public function get_export_feedback_ids( $filters = array() ) {
+		return array_map( 'intval', $this->query_export_feedback( $filters )['posts'] );
+	}
+
+	/**
+	 * Runs the export's response query.
+	 *
+	 * @param array $filters   See get_export_feedback_ids().
+	 * @param array $overrides WP_Query arguments that replace the export's own.
+	 *
+	 * @return array{posts: array, found: int} The query's result, and how many rows match when the query counts them.
+	 */
+	private function query_export_feedback( $filters, $overrides = array() ) {
+		$args = array(
+			'posts_per_page'      => -1,
+			'post_type'           => Feedback::POST_TYPE,
+			'post_status'         => array( 'publish', 'draft' ),
+			'orderby'             => 'date',
+			'order'               => 'ASC',
+			'fields'              => 'ids',
+			'suppress_filters'    => false,
+			'ignore_sticky_posts' => true,
+			'no_found_rows'       => true,
+			// An export's ID list can be too large for one object cache entry.
+			'cache_results'       => false,
+			'date_query'          => array(),
+		);
+
+		if ( ! empty( $filters['form'] ) ) {
+			$args['post_parent'] = (int) $filters['form'];
+		}
+
+		if ( ! empty( $filters['status'] ) && in_array( $filters['status'], array( 'spam', 'trash' ), true ) ) {
+			$args['post_status'] = $filters['status'];
+		}
+
+		if ( ! empty( $filters['search'] ) ) {
+			$args['s'] = $filters['search'];
+		}
+
+		// date_query compares with post_date, which is in site time; a date with no timezone already is.
+		foreach ( array( 'after', 'before' ) as $bound ) {
+			$date = self::parse_export_date( $filters[ $bound ] ?? '' );
+			if ( $date ) {
+				$args['date_query'][ $bound ] = $date->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' );
+			}
+		}
+
+		$selected = ! empty( $filters['selected'] ) ? array_filter( array_map( 'intval', (array) $filters['selected'] ) ) : array();
+		if ( $selected ) {
+			$args['post__in'] = $selected;
+		}
+
+		if ( ! empty( $filters['exclude_test_responses'] ) ) {
+			$args['meta_query'] = array(
+				array(
+					'key'     => Feedback::IS_TEST_META_KEY,
+					'compare' => 'NOT EXISTS',
+				),
+			);
+		}
+
+		$args = array_merge( $args, $overrides );
+
+		$source_id = ! empty( $filters['source'] ) ? absint( $filters['source'] ) : 0;
 		$join_cb   = null;
 		$where_cb  = null;
 		$feedbacks = array();
@@ -3126,8 +3657,9 @@ class Contact_Form_Plugin {
 			add_filter( 'posts_where', $where_cb, 10, 2 );
 		}
 
+		$query = new \WP_Query();
 		try {
-			$feedbacks = get_posts( $args );
+			$feedbacks = $query->query( $args );
 		} finally {
 			if ( is_callable( $join_cb ) ) {
 				remove_filter( 'posts_join', $join_cb, 10 );
@@ -3137,89 +3669,132 @@ class Contact_Form_Plugin {
 			}
 		}
 
-		// Test responses from form preview are excluded from bulk exports by
-		// default. When the user has explicitly picked specific rows (via the
-		// dashboard selection UI), we trust their selection and include any
-		// test responses that landed in it.
-		return $this->get_export_feedback_data( $feedbacks, $has_explicit_selection );
+		return array(
+			'posts' => $feedbacks,
+			'found' => (int) $query->found_posts,
+		);
 	}
 
 	/**
 	 * Download exported data as CSV
 	 */
 	public function download_feedback_as_csv() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verification is done on get_feedback_entries_from_post function
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verification is done on get_export_feedback_ids_from_post function
 		$post_data = wp_unslash( $_POST );
-		$data      = $this->get_feedback_entries_from_post();
-
-		if ( empty( $data ) ) {
+		$request   = $this->get_export_feedback_ids_from_post();
+		if ( null === $request ) {
 			return;
 		}
 
-		// Check if we want to download all the feedbacks or just a certain contact form
-		if ( ! empty( $post_data['post'] ) && $post_data['post'] !== 'all' ) {
-			$filename = sprintf(
-				'%s - %s.csv',
-				Util::get_export_filename( get_the_title( (int) $post_data['post'] ) ),
-				gmdate( 'Y-m-d H:i' )
-			);
-		} else {
-			$filename = sprintf(
-				'%s - %s.csv',
-				Util::get_export_filename(),
-				gmdate( 'Y-m-d H:i' )
-			);
+		$form_id = ! empty( $post_data['post'] ) && $post_data['post'] !== 'all' ? (int) $post_data['post'] : 0;
+		if ( $this->stream_export_csv( $request['ids'], $request['include_test_responses'], $form_id ) ) {
+			exit( 0 );
+		}
+	}
+
+	/**
+	 * Sends responses to the browser as a CSV file download.
+	 *
+	 * Does no permission checks; callers must.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param int[] $feedback_ids           Feedback IDs to export.
+	 * @param bool  $include_test_responses Whether to include responses submitted from form preview.
+	 * @param int   $form_id                The post the form lives on, used to name the file. 0 for all forms.
+	 *
+	 * @return int Number of responses sent. Sends nothing when no response qualifies.
+	 */
+	public function stream_export_csv( $feedback_ids, $include_test_responses, $form_id = 0 ) {
+		$export = $this->prepare_export( $feedback_ids, $include_test_responses );
+		$rows   = $this->get_prepared_export_rows( $export );
+		if ( ! $rows->valid() ) {
+			return 0;
 		}
 
-		/**
-		 * Extract field names from `$data` for later use.
-		 */
-		$fields = array_keys( $data );
-
-		/**
-		 * Count how many rows will be exported.
-		 */
-		$row_count = count( reset( $data ) );
+		$filename = sprintf(
+			'%s - %s.csv',
+			$form_id ? Util::get_export_filename( get_the_title( $form_id ) ) : Util::get_export_filename(),
+			gmdate( 'Y-m-d H:i' )
+		);
 
 		// Forces the download of the CSV instead of echoing
 		header( 'Content-Disposition: attachment; filename=' . $filename );
 		header( 'Pragma: no-cache' );
 		header( 'Expires: 0' );
 		header( 'Content-Type: text/csv; charset=utf-8' );
+		// Lets the dashboard show a percentage, since a streamed file has no Content-Length.
+		header( 'X-Jetpack-Forms-Export-Count: ' . count( $export['ids'] ) );
 
 		$output = fopen( 'php://output', 'w' );
-
-		/**
-		 * Print CSV headers
-		 */
-		// @todo When we drop support for PHP <7.4, consider passing empty-string for `$escape` here for better spec compatibility.
-		fputcsv( $output, $fields, ',', '"', '\\' );
-
-		/**
-		 * Print rows to the output.
-		 */
-		for ( $i = 0; $i < $row_count; $i++ ) {
-
-			$current_row = array();
-
-			/**
-			 * Put all the fields in `$current_row` array.
-			 */
-			foreach ( $fields as $single_field_name ) {
-				$current_row[] = $this->esc_csv( $data[ $single_field_name ][ $i ] );
-			}
-
-			/**
-			 * Output the complete CSV row
-			 */
-			// @todo When we drop support for PHP <7.4, consider passing empty-string for `$escape` here for better spec compatibility.
-			fputcsv( $output, $current_row, ',', '"', '\\' );
-		}
-
+		$count  = $this->write_export_csv( $output, $rows );
 		fclose( $output ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 
 		$this->record_tracks_event( 'forms_export_responses', array( 'format' => 'csv' ) );
-		exit( 0 );
+		return $count;
+	}
+
+	/**
+	 * Counts the responses an export covers and lists the forms they came from.
+	 *
+	 * Does no permission checks; callers must.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param array $filters   See get_export_feedback_ids().
+	 * @param int   $max_forms Most form IDs to return.
+	 *
+	 * @return array{count: int, form_ids: int[], forms_total: int} Form IDs are the posts the forms live on.
+	 */
+	public function get_export_summary( $filters = array(), $max_forms = 50 ) {
+		$count = $this->query_export_feedback(
+			$filters,
+			array(
+				'posts_per_page' => 1,
+				'no_found_rows'  => false,
+				'orderby'        => 'none',
+			)
+		)['found'];
+		if ( 0 === $count ) {
+			return array(
+				'count'       => 0,
+				'form_ids'    => array(),
+				'forms_total' => 0,
+			);
+		}
+
+		$group_by_form = static function ( $groupby, $query ) {
+			global $wpdb;
+			return Feedback::POST_TYPE === $query->get( 'post_type' ) ? "{$wpdb->posts}.post_parent" : $groupby;
+		};
+		// Strict SQL modes refuse a selected column that is neither grouped nor aggregated.
+		$one_row_per_form = static function ( $fields, $query ) {
+			global $wpdb;
+			return Feedback::POST_TYPE === $query->get( 'post_type' ) ? "MIN({$wpdb->posts}.ID) AS ID, {$wpdb->posts}.post_parent" : $fields;
+		};
+		add_filter( 'posts_groupby', $group_by_form, 10, 2 );
+		add_filter( 'posts_fields', $one_row_per_form, 10, 2 );
+		try {
+			$forms = $this->query_export_feedback(
+				$filters,
+				array(
+					'fields'              => 'id=>parent',
+					'posts_per_page'      => (int) $max_forms,
+					'no_found_rows'       => false,
+					'post_parent__not_in' => array( 0 ),
+					'orderby'             => 'parent',
+				)
+			);
+		} finally {
+			remove_filter( 'posts_groupby', $group_by_form, 10 );
+			remove_filter( 'posts_fields', $one_row_per_form, 10 );
+		}
+
+		return array(
+			'count'       => $count,
+			'form_ids'    => array_values( array_unique( array_map( 'intval', $forms['posts'] ) ) ),
+			'forms_total' => $forms['found'],
+		);
 	}
 
 	/**
@@ -3256,10 +3831,12 @@ class Contact_Form_Plugin {
 													<!-- /wp:jetpack/contact-form -->';
 		}
 
+		$form_title = isset( $_POST['formTitle'] ) ? sanitize_text_field( wp_unslash( $_POST['formTitle'] ) ) : '';
+
 		$post_id = wp_insert_post(
 			array(
 				'post_type'    => 'page',
-				'post_title'   => '',
+				'post_title'   => $form_title,
 				'post_content' => $pattern_content,
 			)
 		);
@@ -3311,21 +3888,68 @@ class Contact_Form_Plugin {
 			require_lib( 'tracks/client' );
 			tracks_record_event( $event_user, $event_name, $event_props );
 		} else {
-			$user_connected = ( new \Automattic\Jetpack\Connection\Manager( 'jetpack-forms' ) )->is_user_connected( get_current_user_id() );
-			if ( ! $user_connected ) {
-				return;
-			}
+			$is_logged_out_visitor = empty( $event_user->ID );
 			// logged out visitor, record event with Jetpack master user.
-			if ( empty( $event_user->ID ) ) {
+			if ( $is_logged_out_visitor ) {
 				$master_user_id = Jetpack_Options::get_option( 'master_user' );
 				if ( ! empty( $master_user_id ) ) {
 					$event_user = get_userdata( $master_user_id );
 				}
 			}
 
+			/*
+			 * Check the user the event will be attributed to, not the visitor: a logged-out
+			 * form visitor is never connected, so checking them dropped every anonymous
+			 * submission before the master-user fallback above could be used.
+			 */
+			if ( ! $event_user instanceof \WP_User
+				|| ! ( new \Automattic\Jetpack\Connection\Manager( 'jetpack-forms' ) )->is_user_connected( $event_user->ID )
+			) {
+				return;
+			}
+
+			// Without a stored wpcom ID, Tracks resolves the master's identity remotely or from the visitor's cookie.
+			if ( $is_logged_out_visitor && ! get_user_meta( $event_user->ID, 'jetpack_tracks_wpcom_id', true ) ) {
+				return;
+			}
+
 			$tracking = new Tracking();
+
+			if ( $is_logged_out_visitor ) {
+				/*
+				 * Skip record_user_event(): it stamps the request's IP, user agent and language
+				 * onto the event, and those describe the visitor rather than the master user the
+				 * event is attributed to. Add by hand the props it would otherwise contribute.
+				 */
+				$event_props['blog_url']        = get_option( 'siteurl' );
+				$event_props['blog_id']         = Jetpack_Options::get_option( 'id' );
+				$event_props['jetpack_version'] = defined( 'JETPACK__VERSION' ) ? JETPACK__VERSION : '0';
+
+				$tracking->tracks_record_event( $event_user, 'jetpack_' . $event_name, $event_props );
+				return;
+			}
+
 			$tracking->record_user_event( $event_name, $event_props, $event_user );
 		}
+	}
+
+	/**
+	 * Writes export rows as CSV, every cell (field labels in the header row included) through esc_csv().
+	 *
+	 * @since 8.4.0
+	 *
+	 * @param resource   $output Writable stream.
+	 * @param \Generator $rows   Rows from get_export_rows(), header first.
+	 *
+	 * @return int Number of response rows written.
+	 */
+	public function write_export_csv( $output, $rows ) {
+		$count = -1; // The first row is the header.
+		foreach ( $rows as $row ) {
+			fputcsv( $output, array_map( array( $this, 'esc_csv' ), $row ), ',', '"', '' );
+			++$count;
+		}
+		return max( 0, $count );
 	}
 
 	/**
@@ -3343,7 +3967,7 @@ class Contact_Form_Plugin {
 	 * @return string
 	 */
 	public function esc_csv( $field ) {
-		$active_content_triggers = array( '=', '+', '-', '@' );
+		$active_content_triggers = array( '=', '+', '-', '@', "\t", "\r" );
 
 		if ( $field && in_array( mb_substr( $field, 0, 1 ), $active_content_triggers, true ) ) {
 			$field = "'" . $field;
@@ -3649,6 +4273,123 @@ class Contact_Form_Plugin {
 	}
 
 	/**
+	 * Whether a post ID belongs to a feedback post.
+	 *
+	 * @param mixed $post_id Post ID.
+	 * @return bool
+	 */
+	private static function is_feedback_post( $post_id ) {
+		return ! empty( $post_id ) && Feedback::POST_TYPE === get_post_type( (int) $post_id );
+	}
+
+	/**
+	 * Store notes on feedback posts held; reads are gated by the endpoint, not by this status.
+	 *
+	 * Only people who can manage responses can leave notes, so spam and trash verdicts don't apply.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param int|string|\WP_Error $approved    The approval status.
+	 * @param array                $commentdata Comment data.
+	 * @return int|string|\WP_Error
+	 */
+	public function hold_feedback_notes( $approved, $commentdata ) {
+		if ( is_wp_error( $approved ) || ! self::is_feedback_post( $commentdata['comment_post_ID'] ?? 0 ) ) {
+			return $approved;
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Give comments on feedback posts the note comment type, and keep them held.
+	 *
+	 * Core's REST API only accepts core types on create, and Akismet sets its REST verdict after the approval check.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param array|\WP_Error $commentdata Comment data.
+	 * @return array|\WP_Error
+	 */
+	public function prepare_feedback_note( $commentdata ) {
+		if ( ! is_array( $commentdata ) || ! self::is_feedback_post( $commentdata['comment_post_ID'] ?? 0 ) ) {
+			return $commentdata;
+		}
+
+		$commentdata['comment_type'] = Feedback::NOTE_COMMENT_TYPE;
+		if ( isset( $commentdata['comment_approved'] ) ) {
+			$commentdata['comment_approved'] = 0;
+		}
+
+		return $commentdata;
+	}
+
+	/**
+	 * Put a note back on hold when it's marked as spam, such as by Akismet's bulk recheck of held comments.
+	 *
+	 * Notes don't appear in wp-admin's Spam view, so Akismet would otherwise delete them unseen.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param string      $new_status New comment status.
+	 * @param string      $old_status Previous comment status.
+	 * @param \WP_Comment $comment    Comment object.
+	 */
+	public function keep_feedback_notes_out_of_spam( $new_status, $old_status, $comment ) { //phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		if ( 'spam' === $new_status && Feedback::NOTE_COMMENT_TYPE === $comment->comment_type ) {
+			wp_set_comment_status( $comment->comment_ID, 'hold' );
+		}
+	}
+
+	/**
+	 * Leave notes out of comment queries that don't ask for them, as core does for its `note` type.
+	 *
+	 * This keeps them out of the Comments screen, its counts, and the Activity dashboard widget.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param \WP_Comment_Query $query Comment query.
+	 */
+	public function exclude_feedback_notes_from_comment_queries( $query ) {
+		$requested = array_merge( (array) $query->query_vars['type'], (array) $query->query_vars['type__in'] );
+
+		if ( in_array( 'all', $requested, true ) || in_array( Feedback::NOTE_COMMENT_TYPE, $requested, true ) ) {
+			return;
+		}
+
+		$query->query_vars['type__not_in'] = array_merge( (array) $query->query_vars['type__not_in'], array( Feedback::NOTE_COMMENT_TYPE ) );
+	}
+
+	/**
+	 * Keep notes off the Comments screen even when its URL asks for their type, as core does for its `note` type.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param array $args Comments list table query arguments.
+	 * @return array
+	 */
+	public function exclude_feedback_notes_from_comments_screen( $args ) {
+		$args['type__not_in'] = array_merge( (array) ( $args['type__not_in'] ?? array() ), array( Feedback::NOTE_COMMENT_TYPE ) );
+
+		return $args;
+	}
+
+	/**
+	 * Don't email moderators about notes, which are held by design rather than awaiting review.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param bool $maybe_notify Whether to notify the moderators.
+	 * @param int  $comment_id   Comment ID.
+	 * @return bool
+	 */
+	public function skip_moderation_email_for_feedback_notes( $maybe_notify, $comment_id ) {
+		$comment = get_comment( $comment_id );
+
+		return $comment && Feedback::NOTE_COMMENT_TYPE === $comment->comment_type ? false : $maybe_notify;
+	}
+
+	/**
 	 * Kludge method: reverses the output of a standard print_r( $array ).
 	 * Sort of what unserialize does to a serialized object.
 	 * This is here while we work on a better data storage inside the posts. See:
@@ -3685,9 +4426,8 @@ class Contact_Form_Plugin {
 				}
 			}
 
-			array_shift( $lines ); // Array
-			array_shift( $lines ); // (
-			array_pop( $lines ); // )
+			array_splice( $lines, 0, 2 ); // Remove first two items: 'Array' and '('.
+			array_pop( $lines ); // Remove last item: ')'.
 			$print_r_output = implode( "\n", $lines );
 
 			// make sure we only match stuff with 4 preceding spaces (stuff for this array and not a nested one
@@ -3788,6 +4528,12 @@ class Contact_Form_Plugin {
 		}
 		$this->track_spam_status( $new_status, $old_status, $post->ID );
 		$this->track_recount_unread( $new_status, $old_status, $post );
+
+		// The recorded rejection reason no longer describes a response that is no longer rejected.
+		$rejected = array( 'spam', 'trash' );
+		if ( in_array( $old_status, $rejected, true ) && ! in_array( $new_status, $rejected, true ) ) {
+			delete_post_meta( $post->ID, '_feedback_spam_verdict' );
+		}
 	}
 
 	/**
@@ -3873,71 +4619,6 @@ class Contact_Form_Plugin {
 	}
 
 	/**
-	 * Jetpack menu item might have a count badge when there are updates available.
-	 * This method parses that information, removes the associated markup and adds it to the response.
-	 * Copied verbatim from WPCOM_REST_API_V2_Endpoint_Admin_Menu::prepare_menu_item.
-	 *
-	 * Also sanitizes the titles from remaining unexpected markup.
-	 *
-	 * @param string $title Title to parse.
-	 * @return array
-	 */
-	private function parse_menu_item( $title ) {
-		$item = array();
-
-		if (
-			str_contains( $title, 'count-' )
-			&& preg_match( '/<span class=".+\s?count-(\d*).+\s?<\/span><\/span>/', $title, $matches )
-		) {
-
-			$count = (int) ( $matches[1] );
-			if ( $count > 0 ) {
-				// Keep the counter in the item array.
-				$item['count'] = $count;
-			}
-
-			// Finally remove the markup.
-			$title = trim( str_replace( $matches[0], '', $title ) );
-		}
-
-		if (
-			str_contains( $title, 'inline-text' )
-			&& preg_match( '/<span class="inline-text".+\s?>(.+)<\/span>/', $title, $matches )
-		) {
-
-			$text = $matches[1];
-			if ( $text ) {
-				// Keep the text in the item array.
-				$item['inlineText'] = $text;
-			}
-
-			// Finally remove the markup.
-			$title = trim( str_replace( $matches[0], '', $title ) );
-		}
-
-		if (
-			str_contains( $title, 'awaiting-mod' )
-			&& preg_match( '/<span class="awaiting-mod">(.+)<\/span>/', $title, $matches )
-		) {
-
-			$text = $matches[1];
-			if ( $text ) {
-				// Keep the text in the item array.
-				$item['badge'] = $text;
-			}
-
-			// Finally remove the markup.
-			$title = trim( str_replace( $matches[0], '', $title ) );
-		}
-
-		// It's important we sanitize the title after parsing data to remove any unexpected markup but keep the content.
-		// We are also capitalizing the first letter in case there was a counter (now parsed) in front of the title.
-		$item['title'] = ucfirst( wp_strip_all_tags( $title ) );
-
-		return $item;
-	}
-
-	/**
 	 * Render the rating field.
 	 *
 	 * @param array    $atts - the block attributes.
@@ -3963,12 +4644,12 @@ class Contact_Form_Plugin {
 	public static function gutenblock_render_field_slider( $atts, $content, $block ) {
 		// Get min, max, and default from the parent block's attributes.
 		$parent_attrs     = $block->parsed_block['attrs'] ?? array();
-		$atts['min']      = isset( $parent_attrs['min'] ) ? $parent_attrs['min'] : 0;
-		$atts['max']      = isset( $parent_attrs['max'] ) ? $parent_attrs['max'] : 100;
-		$atts['default']  = isset( $parent_attrs['default'] ) ? $parent_attrs['default'] : 0;
-		$atts['step']     = isset( $parent_attrs['step'] ) ? $parent_attrs['step'] : 1;
-		$atts['minLabel'] = isset( $parent_attrs['minLabel'] ) ? $parent_attrs['minLabel'] : '';
-		$atts['maxLabel'] = isset( $parent_attrs['maxLabel'] ) ? $parent_attrs['maxLabel'] : '';
+		$atts['min']      = $parent_attrs['min'] ?? 0;
+		$atts['max']      = $parent_attrs['max'] ?? 100;
+		$atts['default']  = $parent_attrs['default'] ?? 0;
+		$atts['step']     = $parent_attrs['step'] ?? 1;
+		$atts['minLabel'] = $parent_attrs['minLabel'] ?? '';
+		$atts['maxLabel'] = $parent_attrs['maxLabel'] ?? '';
 
 		$atts = self::block_attributes_to_shortcode_attributes( $atts, 'slider', $block );
 		return Contact_Form::parse_contact_field( $atts, $content, $block );
@@ -3978,8 +4659,8 @@ class Contact_Form_Plugin {
 	 * Redirect users from the edit-feedback and edit-jetpack_form screens to the Jetpack Forms admin page.
 	 *
 	 * This method is hooked to 'current_screen' and redirects:
-	 * - edit-jetpack_form: to #/forms (legacy) or &p=/forms (wp-build)
-	 * - edit-feedback: to #/responses?status=inbox (legacy) or &p=/responses/inbox (wp-build)
+	 * - edit-jetpack_form: to &p=/forms
+	 * - edit-feedback: to &p=/responses/inbox
 	 *
 	 * @since 6.0.0
 	 */
@@ -4020,7 +4701,7 @@ class Contact_Form_Plugin {
 	 * @return bool True if the request is valid, false otherwise.
 	 */
 	public function validate_export_to_gdrive_request( $post_data ) {
-		if ( ! current_user_can( 'export' ) ) {
+		if ( ! self::user_can_export() ) {
 			return false;
 		}
 
@@ -4041,6 +4722,7 @@ class Contact_Form_Plugin {
 	 * Exports data to Google Drive, based on POST data.
 	 *
 	 * @see Contact_Form_Plugin::get_feedback_entries_from_post
+	 * @return never
 	 */
 	public function export_to_gdrive() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verification is done on validate_export_to_gdrive_request function
@@ -4052,33 +4734,38 @@ class Contact_Form_Plugin {
 				403,
 				JSON_UNESCAPED_SLASHES
 			);
-			return;
 		}
 
-		$grunion     = self::init();
-		$export_data = $grunion->get_feedback_entries_from_post();
+		$grunion = self::init();
+		$rows    = $grunion->get_export_rows_from_post();
 
-		$fields    = is_array( $export_data ) ? array_keys( $export_data ) : array();
-		$row_count = ! is_array( $export_data ) || empty( $export_data ) ? 0 : count( reset( $export_data ) );
+		// Google Sheets rejects the whole export if any cell is over 50,000 characters.
+		$esc_cell = function ( $value ) {
+			$value = $this->esc_csv( $value );
+			return is_string( $value ) && mb_strlen( $value ) > 50000 ? mb_substr( $value, 0, 50000 ) : $value;
+		};
 
-		$sheet_data = array( $fields );
-
-		for ( $i = 0; $i < $row_count; $i++ ) {
-
-			$current_row = array();
-
-			/**
-			 * Put all the fields in `$current_row` array.
-			 */
-			foreach ( $fields as $single_field_name ) {
-				if ( isset( $export_data[ $single_field_name ][ $i ] ) ) {
-					$current_row[] = $this->esc_csv( $export_data[ $single_field_name ][ $i ] );
-				} else {
-					$current_row[] = '';
-				}
+		// WordPress.com refuses Sheets requests of about 20 MB, so stop before building one.
+		$max_bytes  = 15 * MB_IN_BYTES;
+		$bytes      = 0;
+		$sheet_data = array();
+		foreach ( $rows ?? array() as $row ) {
+			$row    = array_map( $esc_cell, $row );
+			$bytes += strlen( (string) wp_json_encode( $row, JSON_UNESCAPED_SLASHES ) );
+			if ( $bytes > $max_bytes ) {
+				wp_send_json_error(
+					array(
+						'code'    => 'export_too_large',
+						'message' => __( 'This export is too large for Google Sheets. Export fewer responses, or download a CSV file instead.', 'jetpack-forms' ),
+					),
+					413,
+					JSON_UNESCAPED_SLASHES
+				);
 			}
-
-			$sheet_data[] = $current_row;
+			$sheet_data[] = $row;
+		}
+		if ( empty( $sheet_data ) ) {
+			$sheet_data[] = array();
 		}
 
 		$user_id = (int) get_current_user_id();

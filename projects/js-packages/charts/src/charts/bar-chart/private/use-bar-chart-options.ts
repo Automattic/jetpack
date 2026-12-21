@@ -1,16 +1,140 @@
 import { formatNumberCompact } from '@automattic/number-formatters';
+import { __, sprintf } from '@wordpress/i18n';
 import { useMemo } from 'react';
+import { useDeepMemo } from '../../../hooks';
+import { useChartFormatting } from '../../../providers';
+import { getBucketResolution } from '../../../utils/bucket-info';
+import { createDateFormatter } from '../../../utils/date-formatting';
+import { getBandTickValues, getFormatter } from '../../private/time-axis';
+import { getStackedValueDomain } from './stack-layout';
 import { TruncatedXTickComponent, TruncatedYTickComponent } from './truncated-tick-component';
-import type { EnhancedDataPoint } from '../../../hooks/use-zero-value-display';
-import type { DataPointDate, BaseChartProps, SeriesData } from '../../../types';
+import { getBarValue, getValueScaleDomain } from './value-domain';
+import type { StackLayout } from './stack-layout';
+import type {
+	DataPointDate,
+	BaseChartProps,
+	ChartFormatting,
+	SeriesData,
+	TickResolution,
+} from '../../../types';
 import type { TickFormatter } from '@visx/axis';
 
-const formatDateTick = ( timestamp: number ) => {
-	const date = new Date( timestamp );
-	return date.toLocaleDateString( undefined, {
-		month: 'short',
-		day: 'numeric',
-	} );
+/** Outer padding of the category band scale (space at the chart edges). */
+export const BASE_BAND_PADDING = 0.2;
+/** Inner padding of the category band scale (the base gap between ticks). */
+export const BASE_BAND_PADDING_INNER = 0.1;
+/** Ticks each axis carries unless the caller asks for a different count. */
+const DEFAULT_NUM_TICKS = 4;
+
+// A stable reference for callers that hide no series, so the memos below hold.
+const ALL_RENDERED = () => true;
+
+// The axis abbreviates to fit a tick; a tooltip has room to spell the same
+// bucket out in full.
+const TOOLTIP_FORMAT_BY_RESOLUTION: Record<
+	Exclude< TickResolution, 'week' >,
+	Intl.DateTimeFormatOptions
+> = {
+	hour: { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric' },
+	day: { year: 'numeric', month: 'long', day: 'numeric' },
+	month: { year: 'numeric', month: 'long' },
+	year: { year: 'numeric' },
+};
+
+/**
+ * Labels one bar's bucket, at the bucket's own granularity — finer than the
+ * ticks whenever the overall time span coarsens the axis.
+ *
+ * @param data           - Date-based series, already parsed and sorted by `useChartDataTransform`.
+ * @param tickResolution - Caller-declared bucket resolution, when known.
+ * @param formatting     - Host locale and time zone.
+ * @return Tooltip label formatter.
+ */
+const getTooltipFormatter = (
+	data: SeriesData[],
+	tickResolution: TickResolution | undefined,
+	formatting: ChartFormatting
+) => {
+	// Only a declared 'week' reaches this branch: seven-day spacing is
+	// indistinguishable from sparse daily data, so inference reports 'day'.
+	if ( tickResolution === 'week' ) {
+		const formatDay = createDateFormatter( TOOLTIP_FORMAT_BY_RESOLUTION.day, formatting );
+		return ( timestamp: number ) =>
+			sprintf(
+				/* translators: %s is the first day of the week the bar covers. */
+				__( 'Week of %s', 'jetpack-charts' ),
+				formatDay( timestamp )
+			);
+	}
+
+	// Fall back to the day format rather than empty options, which would print a
+	// bare numeric date for an unrecognized `tickResolution`.
+	const format =
+		TOOLTIP_FORMAT_BY_RESOLUTION[ getBucketResolution( data, tickResolution ) ] ??
+		TOOLTIP_FORMAT_BY_RESOLUTION.day;
+
+	return createDateFormatter( format, formatting );
+};
+
+const identity = ( label: string ) => label;
+
+// `hasLabels` only samples the first point of the first series, so a labelled
+// bucket can still reach a formatter that was chosen for timestamps. It arrives
+// as its own string; only a dated bucket has a timestamp to format.
+const byBucket =
+	( format: ( timestamp: number ) => string ) => ( bucket: Date | string | number ) =>
+		typeof bucket === 'string' ? bucket : format( Number( bucket ) );
+
+// Shared with the domain below so both read a bucket the same way.
+const bucketAccessor = ( d: DataPointDate ) => d?.label || d?.date;
+
+/**
+ * The buckets the band axis can put a tick on.
+ *
+ * Built from the accessor visx is given, over the same series in the same order,
+ * so that a tick value is a key the scale actually holds; `scaleBand` returns
+ * `undefined` for one it does not, which parks the tick at the origin. Null
+ * rather than a partial list when any bucket is labelled instead of dated.
+ *
+ * @param data             - Every series handed to the chart.
+ * @param isSeriesRendered - Whether visx mounts a series, i.e. the legend shows it.
+ * @return Bucket dates in axis order, or null if the axis cannot be ticked by date.
+ */
+const getBandDomain = (
+	data: SeriesData[],
+	isSeriesRendered: ( series: SeriesData ) => boolean
+): Date[] | null => {
+	// visx keys its data registry on the series label and reads it back with
+	// `Object.keys`, so a plain object reproduces both of the things that follow
+	// from that: two series sharing a label collapse to the later one, and an
+	// integer-like label sorts ahead of the rest whatever order it arrived in.
+	const registry: Record< string, SeriesData > = {};
+
+	for ( const series of data ) {
+		// Comparison series register nothing with visx — `comparison-bars.tsx` draws
+		// onto the scales the primary series established — and a hidden series is
+		// unmounted, so neither contributes a key to the band scale.
+		if ( series.options?.type === 'comparison' || ! isSeriesRendered( series ) ) {
+			continue;
+		}
+		registry[ series.label ] = series;
+	}
+
+	const byTimestamp = new Map< number, Date >();
+
+	for ( const key of Object.keys( registry ) ) {
+		for ( const point of registry[ key ].data ) {
+			const bucket = bucketAccessor( point as DataPointDate );
+			if ( ! ( bucket instanceof Date ) ) {
+				return null;
+			}
+			if ( ! byTimestamp.has( bucket.getTime() ) ) {
+				byTimestamp.set( bucket.getTime(), bucket );
+			}
+		}
+	}
+
+	return byTimestamp.size ? [ ...byTimestamp.values() ] : null;
 };
 
 /**
@@ -26,47 +150,108 @@ const getGroupPadding = ( scale: Record< string, unknown > ): number => {
 /**
  * Returns the merged options for the bar chart, including axis and scale configuration based on the orientation.
  *
- * @param data       - The data to be displayed in the chart.
- * @param horizontal - Whether the chart is horizontal or vertical.
- * @param options    - The options for the chart.
+ * @param data             - The data to be displayed in the chart.
+ * @param horizontal       - Whether the chart is horizontal or vertical.
+ * @param options          - The options for the chart.
+ * @param isSeriesRendered - Whether visx mounts a series, i.e. the legend shows it.
+ * @param stack            - The precomputed stack, when series share one bar.
  * @return The merged options for the chart.
  */
 export function useBarChartOptions(
 	data: SeriesData[],
 	horizontal: boolean,
-	options: BaseChartProps[ 'options' ] = {}
+	options: BaseChartProps[ 'options' ] = {},
+	isSeriesRendered: ( series: SeriesData ) => boolean = ALL_RENDERED,
+	stack?: StackLayout
 ) {
+	// Callers reasonably pass an object literal, which is a fresh reference every
+	// render and would defeat every memo below.
+	const stableOptions = useDeepMemo( options );
+	const formatting = useChartFormatting();
+	const isStacked = !! stack;
+
+	// `labelOverflow`, `tickResolution` and `tickDecimals` are consumed by this hook rather than
+	// forwarded — visx has an axis prop for none of them — and `tickFormat` is merged
+	// with the derived default explicitly, so an `undefined` passed by a caller
+	// cannot clobber it through the spread. They are split off the caller's axis
+	// options once, here, and only the rest reaches visx below.
+	const axisConfig = useMemo( () => {
+		const {
+			labelOverflow: xLabelOverflow,
+			tickResolution: xTickResolution,
+			tickFormat: xTickFormat,
+			tickDecimals: xTickDecimals,
+			...xAxisOptions
+		} = stableOptions.axis?.x || {};
+		const {
+			labelOverflow: yLabelOverflow,
+			tickResolution: yTickResolution,
+			tickFormat: yTickFormat,
+			tickDecimals: yTickDecimals,
+			...yAxisOptions
+		} = stableOptions.axis?.y || {};
+		const [ valueAxisOptions, valueTickDecimals ] = horizontal
+			? [ xAxisOptions, xTickDecimals ]
+			: [ yAxisOptions, yTickDecimals ];
+		const valueScaleType = isStacked
+			? 'linear'
+			: ( horizontal ? stableOptions.xScale : stableOptions.yScale )?.type;
+
+		return {
+			xLabelOverflow,
+			yLabelOverflow,
+			xTickFormat,
+			yTickFormat,
+			xAxisOptions,
+			yAxisOptions,
+			// The dates sit on the x axis normally, and on the y axis when the
+			// chart is horizontal, so the hint follows them.
+			tickResolution: horizontal ? yTickResolution : xTickResolution,
+			// A caller's own `tickValues` or a log scale turn `tickDecimals` off, domain widening included.
+			valueTickDecimals:
+				valueAxisOptions.tickValues || valueScaleType === 'log' ? undefined : valueTickDecimals,
+		};
+	}, [ stableOptions, horizontal, isStacked ] );
+	const { tickResolution } = axisConfig;
+
 	const defaultOptions = useMemo( () => {
 		const bandScale = {
 			type: 'band' as const,
-			padding: 0.2,
-			paddingInner: 0.1,
+			padding: BASE_BAND_PADDING,
+			paddingInner: BASE_BAND_PADDING_INNER,
 		};
 		const linearScale = {
 			type: 'linear' as const,
 			nice: true,
+			// XYChart defaults `zero` to true, which would stretch a caller's domain to 0.
 			zero: false,
 		};
 
-		const labelFormatter = data?.[ 0 ]?.data?.[ 0 ]?.label
-			? ( label: string ) => label
-			: formatDateTick;
+		// Ticks on a date-based series share the line/area charts' time-axis
+		// formatter, which narrows with the overall span as well as the bucket
+		// size; the tooltip stays at the bucket's own granularity.
+		const hasLabels = Boolean( data?.[ 0 ]?.data?.[ 0 ]?.label );
+		const timeTickFormatter = hasLabels ? null : getFormatter( data, tickResolution, formatting );
+		const labelFormatter = timeTickFormatter ? byBucket( timeTickFormatter ) : identity;
+		const tooltipDatumFormatter = hasLabels
+			? labelFormatter
+			: byBucket( getTooltipFormatter( data, tickResolution, formatting ) );
 		const valueFormatter = formatNumberCompact as TickFormatter< unknown >;
 
-		const labelAccessor = ( d: DataPointDate ) => d?.label || d?.date;
-		const valueAccessor = ( d: DataPointDate | EnhancedDataPoint ) => {
-			// Use visualValue for bar rendering if available (for zero values), otherwise use value
-			const enhancedPoint = d as EnhancedDataPoint;
-			return enhancedPoint?.visualValue !== undefined ? enhancedPoint.visualValue : d?.value;
-		};
+		const bandDomain = timeTickFormatter ? getBandDomain( data, isSeriesRendered ) : null;
 
 		return {
+			timeAxis: bandDomain &&
+				timeTickFormatter && {
+					domain: bandDomain,
+					tickFormatter: timeTickFormatter,
+				},
 			vertical: {
 				xTickFormat: labelFormatter,
 				yTickFormat: valueFormatter,
-				tooltipLabelFormatter: labelFormatter,
-				xAccessor: labelAccessor,
-				yAccessor: valueAccessor,
+				tooltipLabelFormatter: tooltipDatumFormatter,
+				xAccessor: bucketAccessor,
+				yAccessor: getBarValue,
 				gridVisibility: 'x',
 				xScale: bandScale,
 				yScale: linearScale,
@@ -74,21 +259,21 @@ export function useBarChartOptions(
 			horizontal: {
 				xTickFormat: valueFormatter,
 				yTickFormat: labelFormatter,
-				tooltipLabelFormatter: labelFormatter,
-				xAccessor: valueAccessor,
-				yAccessor: labelAccessor,
+				tooltipLabelFormatter: tooltipDatumFormatter,
+				xAccessor: getBarValue,
+				yAccessor: bucketAccessor,
 				gridVisibility: 'y',
 				xScale: linearScale,
 				yScale: bandScale,
 			},
 		};
-	}, [ data ] );
+	}, [ data, tickResolution, isSeriesRendered, formatting ] );
 
 	return useMemo( () => {
 		const orientationKey = horizontal ? 'horizontal' : 'vertical';
 		const {
-			xTickFormat,
-			yTickFormat,
+			xTickFormat: defaultXTickFormat,
+			yTickFormat: defaultYTickFormat,
 			tooltipLabelFormatter: defaultTooltipLabelFormatter,
 			xAccessor,
 			yAccessor,
@@ -97,14 +282,53 @@ export function useBarChartOptions(
 			yScale: baseYScale,
 		} = defaultOptions[ orientationKey ];
 
-		const xScale = { ...baseXScale, ...( options.xScale || {} ) };
-		const yScale = { ...baseYScale, ...( options.yScale || {} ) };
-		const providedToolTipLabelFormatter = horizontal
-			? options.axis?.y?.tickFormat
-			: options.axis?.x?.tickFormat;
+		const valueScaleOptions = horizontal ? stableOptions.xScale : stableOptions.yScale;
+		const hasComparisonSeries = data.some( s => s.options?.type === 'comparison' );
+		// Comparison shadows share the primary bars' scale, so they force zero even when the caller opted out.
+		const includeZero = hasComparisonSeries || valueScaleOptions?.zero !== false;
+		let domain: [ number, number ] | null = null;
+		if ( ! valueScaleOptions?.domain ) {
+			domain = stack
+				? getStackedValueDomain( stack, axisConfig.valueTickDecimals )
+				: getValueScaleDomain( data, includeZero, isSeriesRendered, axisConfig.valueTickDecimals );
+		}
+		// Every stack starts at zero, which a log scale cannot place.
+		const valueScaleOverride: { domain?: [ number, number ]; type?: 'linear' } = {
+			...( domain && { domain } ),
+			...( stack && { type: 'linear' as const } ),
+		};
 
-		const { labelOverflow: xLabelOverflow, ...xAxisOptions } = options.axis?.x || {};
-		const { labelOverflow: yLabelOverflow, ...yAxisOptions } = options.axis?.y || {};
+		const xScale = {
+			...baseXScale,
+			...( stableOptions.xScale || {} ),
+			...( horizontal ? valueScaleOverride : {} ),
+		};
+		const yScale = {
+			...baseYScale,
+			...( stableOptions.yScale || {} ),
+			...( ! horizontal ? valueScaleOverride : {} ),
+		};
+		const { xLabelOverflow, yLabelOverflow, xTickFormat, yTickFormat, xAxisOptions, yAxisOptions } =
+			axisConfig;
+		// The dates sit on the y axis of a horizontal chart, so the caller's format
+		// for them moves with the orientation. It also labels the tooltip.
+		const dateAxisTickFormat = horizontal ? yTickFormat : xTickFormat;
+
+		// A band scale has no ticks of its own for visx to ask for, so it samples
+		// the domain by index and can miss the tick that dates the day or names the
+		// year. Pick the values here instead. Only for our own formatter — a
+		// caller's `tickFormat` may not be the one these values were chosen for.
+		const { timeAxis } = defaultOptions;
+		const dateAxisOptions = horizontal ? yAxisOptions : xAxisOptions;
+		const bandTickValues =
+			timeAxis && ! dateAxisTickFormat
+				? getBandTickValues(
+						timeAxis.domain,
+						timeAxis.tickFormatter,
+						dateAxisOptions.numTicks ?? DEFAULT_NUM_TICKS
+					)
+				: null;
+		const dateAxisTickValues = bandTickValues ? { tickValues: bandTickValues } : {};
 
 		return {
 			gridVisibility,
@@ -117,15 +341,17 @@ export function useBarChartOptions(
 			axis: {
 				x: {
 					orientation: 'bottom' as const,
-					numTicks: 4,
-					tickFormat: xTickFormat,
+					numTicks: DEFAULT_NUM_TICKS,
+					tickFormat: xTickFormat || defaultXTickFormat,
+					...( horizontal ? {} : dateAxisTickValues ),
 					...( xLabelOverflow === 'ellipsis' ? { tickComponent: TruncatedXTickComponent } : {} ),
 					...xAxisOptions,
 				},
 				y: {
 					orientation: 'left' as const,
-					numTicks: 4,
-					tickFormat: yTickFormat,
+					numTicks: DEFAULT_NUM_TICKS,
+					tickFormat: yTickFormat || defaultYTickFormat,
+					...( horizontal ? dateAxisTickValues : {} ),
 					...( yLabelOverflow === 'ellipsis' ? { tickComponent: TruncatedYTickComponent } : {} ),
 					...yAxisOptions,
 				},
@@ -134,8 +360,9 @@ export function useBarChartOptions(
 				padding: getGroupPadding( horizontal ? yScale : xScale ),
 			},
 			tooltip: {
-				labelFormatter: providedToolTipLabelFormatter || defaultTooltipLabelFormatter,
+				labelFormatter: dateAxisTickFormat || defaultTooltipLabelFormatter,
 			},
+			valueTickDecimals: axisConfig.valueTickDecimals,
 		};
-	}, [ defaultOptions, options, horizontal ] );
+	}, [ defaultOptions, axisConfig, stableOptions, horizontal, data, isSeriesRendered, stack ] );
 }

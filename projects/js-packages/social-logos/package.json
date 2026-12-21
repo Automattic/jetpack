@@ -1,6 +1,6 @@
 {
 	"name": "social-logos",
-	"version": "3.3.14",
+	"version": "3.4.5",
 	"description": "A repository of all the social logos used on WordPress.com.",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/js-packages/social-logos/",
 	"author": "Automattic",
@@ -16,6 +16,10 @@
 		".": {
 			"jetpack:src": "./src/react/index.ts",
 			"default": "./build/react/index.js"
+		},
+		"./colors.css": {
+			"jetpack:src": "./src/social-logo-colors.css",
+			"default": "./build/css/social-logo-colors.css"
 		},
 		"./font/*": {
 			"default": "./build/font/*"
@@ -34,21 +38,19 @@
 		"prop-types": "^15.8.1"
 	},
 	"devDependencies": {
-		"@types/react": "18.3.28",
-		"@types/react-dom": "18.3.7",
-		"@typescript/native-preview": "7.0.0-dev.20260225.1",
-		"glob": "13.0.6",
-		"react": "^18.3.1",
-		"react-dom": "^18.3.1",
+		"@types/react": "19.3.3",
+		"@types/react-dom": "19.3.0",
+		"@typescript/native-preview": "7.0.0-dev.20260707.2",
+		"react": "^19.3.0",
+		"react-dom": "^19.3.0",
 		"svg2ttf": "^6.0.3",
-		"svgicons2svgfont": "^15.0.0",
+		"svgicons2svgfont": "^16.0.0",
 		"svgo": "^4.0.0",
-		"svgstore": "^3.0.1",
 		"wawoff2": "^2.0.1",
 		"xml2js": "^0.6.2"
 	},
 	"peerDependencies": {
-		"react": "^18.0.0",
-		"react-dom": "^18.0.0"
+		"react": "^18.0.0 || ^19.0.0",
+		"react-dom": "^18.0.0 || ^19.0.0"
 	}
 }

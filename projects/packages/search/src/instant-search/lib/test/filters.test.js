@@ -1,14 +1,27 @@
+import { SERVER_OBJECT_NAME } from '../constants';
 import {
 	FILTER_KEYS,
+	getAvailableStaticFilters,
 	getFilterKeys,
 	getSelectableFilterKeys,
+	getStaticFilterKeys,
 	getUnselectableFilterKeys,
+	getWidenScope,
 	mapFilterKeyToFilter,
 } from '../filters';
 
 describe( 'getFilterKeys', () => {
 	test( 'defaults to a fixed array when parameters are null-ish', () => {
 		expect( getFilterKeys( null, undefined ) ).toEqual( FILTER_KEYS );
+	} );
+
+	test( 'does not crash when the localized widgets value is malformed', () => {
+		try {
+			window[ SERVER_OBJECT_NAME ] = { widgets: {}, widgetsOutsideOverlay: 'nope' };
+			expect( getFilterKeys() ).toEqual( FILTER_KEYS );
+		} finally {
+			delete window[ SERVER_OBJECT_NAME ];
+		}
 	} );
 
 	test( 'includes taxonomies from widget configurations without duplicates', () => {
@@ -74,6 +87,15 @@ describe( 'getSelectableFilterKeys', () => {
 		expect( getSelectableFilterKeys( null ) ).toEqual( [] );
 		expect( getSelectableFilterKeys( undefined ) ).toEqual( [] );
 	} );
+
+	test( 'does not crash when the localized widgets value is malformed', () => {
+		try {
+			window[ SERVER_OBJECT_NAME ] = { widgets: 'nope' };
+			expect( getSelectableFilterKeys() ).toEqual( [] );
+		} finally {
+			delete window[ SERVER_OBJECT_NAME ];
+		}
+	} );
 	test( 'extracts filter keys from widgets inside the search overlay sidebar', () => {
 		const widgets = [
 			{ filters: [ { type: 'taxonomy', taxonomy: 'category' } ] },
@@ -96,6 +118,15 @@ describe( 'getUnselectableFilterKeys', () => {
 	test( 'defaults to getFilterKeys() value on nullish inputs', () => {
 		expect( getUnselectableFilterKeys( null ) ).toEqual( getFilterKeys( null, null ) );
 		expect( getUnselectableFilterKeys( undefined ) ).toEqual( getFilterKeys( null, null ) );
+	} );
+
+	test( 'does not crash when the localized widgets value is malformed', () => {
+		try {
+			window[ SERVER_OBJECT_NAME ] = { widgets: {} };
+			expect( getUnselectableFilterKeys() ).toEqual( FILTER_KEYS );
+		} finally {
+			delete window[ SERVER_OBJECT_NAME ];
+		}
 	} );
 	test( 'defaults to getFilterKeys() value on empty inputs', () => {
 		const widgets = [];
@@ -120,6 +151,44 @@ describe( 'getUnselectableFilterKeys', () => {
 			'year_post_modified',
 			'year_post_modified_gmt',
 		] );
+	} );
+} );
+
+describe( 'getAvailableStaticFilters', () => {
+	test( 'returns an empty array when the localized value is missing', () => {
+		expect( getAvailableStaticFilters() ).toEqual( [] );
+	} );
+
+	test( 'does not crash when the localized staticFilters value is a non-array', () => {
+		try {
+			window[ SERVER_OBJECT_NAME ] = { staticFilters: {} };
+			expect( getAvailableStaticFilters() ).toEqual( [] );
+			expect( getAvailableStaticFilters( 'sidebar' ) ).toEqual( [] );
+		} finally {
+			delete window[ SERVER_OBJECT_NAME ];
+		}
+	} );
+
+	test( 'drops malformed entries instead of crashing on a variation lookup', () => {
+		try {
+			window[ SERVER_OBJECT_NAME ] = {
+				staticFilters: [ null, { filter_id: 'group_id' } ],
+			};
+			expect( getAvailableStaticFilters( 'sidebar' ) ).toEqual( [ { filter_id: 'group_id' } ] );
+		} finally {
+			delete window[ SERVER_OBJECT_NAME ];
+		}
+	} );
+} );
+
+describe( 'getStaticFilterKeys', () => {
+	test( 'does not crash when the localized staticFilters value is malformed', () => {
+		try {
+			window[ SERVER_OBJECT_NAME ] = { staticFilters: 'nope' };
+			expect( getStaticFilterKeys() ).toEqual( [] );
+		} finally {
+			delete window[ SERVER_OBJECT_NAME ];
+		}
 	} );
 } );
 
@@ -210,5 +279,48 @@ describe( 'mapFilterKeyToFilter', () => {
 			type: 'product_attribute',
 			attribute: 'pa_material',
 		} );
+	} );
+} );
+
+describe( 'getWidenScope', () => {
+	const groupFilter = {
+		filter_id: 'group_id',
+		selected: 'team',
+		values: [
+			{ name: 'Team site', value: 'team' },
+			{ name: 'Everywhere', value: '__NO_GROUP__' },
+		],
+		widen_scope: { value: '__NO_GROUP__', label: 'Search everywhere' },
+	};
+
+	afterEach( () => {
+		delete window[ SERVER_OBJECT_NAME ];
+	} );
+
+	test( 'offers the wider value while the default scope is selected', () => {
+		window[ SERVER_OBJECT_NAME ] = { staticFilters: [ groupFilter ] };
+		expect( getWidenScope( {} ) ).toEqual( {
+			filterId: 'group_id',
+			value: '__NO_GROUP__',
+			label: 'Search everywhere',
+			currentName: 'Team site',
+		} );
+	} );
+
+	test.each( [
+		[ 'the filter has no widen_scope', { ...groupFilter, widen_scope: undefined }, {} ],
+		[ 'widen_scope has no label', { ...groupFilter, widen_scope: { value: '__NO_GROUP__' } }, {} ],
+		[ 'the filter is not group_id', { ...groupFilter, filter_id: 'post_types' }, {} ],
+		[ 'the filter is hidden', { ...groupFilter, visible: false }, {} ],
+		[ 'the wider value is already selected', groupFilter, { group_id: '__NO_GROUP__' } ],
+		[ 'the wider value is the default', { ...groupFilter, selected: '__NO_GROUP__' }, {} ],
+		[
+			'the wider value is not one of the filter values',
+			{ ...groupFilter, widen_scope: { value: 'other', label: 'Search everywhere' } },
+			{},
+		],
+	] )( 'returns null when %s', ( _, filter, selected ) => {
+		window[ SERVER_OBJECT_NAME ] = { staticFilters: [ filter ] };
+		expect( getWidenScope( selected ) ).toBeNull();
 	} );
 } );

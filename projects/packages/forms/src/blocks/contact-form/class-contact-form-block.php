@@ -8,9 +8,11 @@
 namespace Automattic\Jetpack\Extensions\Contact_Form;
 
 use Automattic\Jetpack\Assets;
+use Automattic\Jetpack\Assets\Shared_Stores_Assets;
 use Automattic\Jetpack\Blocks;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Forms\ContactForm\Contact_Form;
+use Automattic\Jetpack\Forms\ContactForm\Contact_Form_Field;
 use Automattic\Jetpack\Forms\ContactForm\Contact_Form_Plugin;
 use Automattic\Jetpack\Forms\ContactForm\Form_Preview;
 use Automattic\Jetpack\Forms\Dashboard\Dashboard as Forms_Dashboard;
@@ -24,6 +26,20 @@ use Jetpack;
  */
 class Contact_Form_Block {
 	/**
+	 * Class on the Form block's own element, the one carrying its style supports.
+	 *
+	 * @var string
+	 */
+	const FORM_BLOCK_CLASS = 'wp-block-jetpack-contact-form';
+
+	/**
+	 * Class on the Step block's own element, the one carrying its style supports.
+	 *
+	 * @var string
+	 */
+	const STEP_BLOCK_CLASS = 'wp-block-jetpack-form-step';
+
+	/**
 	 * Register the Contact Form block.
 	 * We are core block dependent only on whether the jetpack contact form plugin
 	 * is active or not. This is allowing us to make it more discoverable
@@ -36,6 +52,10 @@ class Contact_Form_Block {
 		 * However, since non-admins cannot activate modules, we do not display the empty block for them.
 		 */
 		if ( ! self::can_manage_block() ) {
+			// Lets the Jetpack plugin's editor say why.
+			if ( class_exists( 'Jetpack_Gutenberg' ) ) {
+				\Jetpack_Gutenberg::set_extension_unavailable( 'contact-form', 'missing_module', array( 'module' => 'contact-form' ) );
+			}
 			return;
 		}
 
@@ -45,6 +65,20 @@ class Contact_Form_Block {
 				'render_email_callback' => array( __CLASS__, 'render_email' ),
 				'render_callback'       => array( __CLASS__, 'gutenblock_render_form' ),
 				'supports'              => array(
+
+					/*
+					 * Deliberately not mirrored in block.json: serialization is skipped here so
+					 * self::apply_background_support() can put the image on the block's own
+					 * element, and skipping it in JS too would drop the editor preview.
+					 */
+					'background'           => array(
+						'backgroundImage'                 => true,
+						'backgroundSize'                  => true,
+						'__experimentalSkipSerialization' => true,
+						'__experimentalDefaultControls'   => array(
+							'backgroundImage' => true,
+						),
+					),
 					'layout'               => array(
 						'default'                => array(
 							'type'              => 'flex',
@@ -72,6 +106,7 @@ class Contact_Form_Block {
 							'width'  => true,
 						),
 					),
+					'listView'             => true,
 				),
 				'style_handles'         => array( 'jetpack-forms-layout' ),
 			)
@@ -82,6 +117,12 @@ class Contact_Form_Block {
 		add_filter( 'jetpack_block_editor_feature_flags', array( __CLASS__, 'register_feature' ) );
 		add_filter( 'pre_render_block', array( __CLASS__, 'pre_render_contact_form' ), 10, 3 );
 
+		if ( ! self::is_module_active() ) {
+			// Admins only see the "Activate Forms" placeholder, so skip the full Forms editor.
+			add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'load_inactive_editor_script' ), 9 );
+			return;
+		}
+
 		add_filter( 'block_editor_rest_api_preload_paths', array( __CLASS__, 'preload_endpoints' ) );
 
 		// Load scripts for the editing interface
@@ -90,6 +131,79 @@ class Contact_Form_Block {
 		// Load AI integration after Jetpack_Gutenberg registers extensions (priority 10)
 		add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'maybe_load_ai_integration' ), 11 );
 	}
+
+	/**
+	 * Disable the block "visibility" support on form field and input blocks.
+	 *
+	 * FORMS-694 (interim). The per-viewport "Hide on…" option is not honored in
+	 * the forms render pipeline — fields flatten to a shortcode and bypass core's
+	 * render_block class injection — and on a required field it cannot be made
+	 * safe (server- and client-side validation are both viewport-blind). "Hide
+	 * everywhere" does work for fields, but the control bundles both modes under
+	 * one boolean, so we disable it wholesale on fields, inputs, and choice/option
+	 * blocks as an interim. This mirrors the JS registration. The label is the
+	 * only block that keeps visibility support — it honors hiding (full-hide via
+	 * labelhiddenbyblockvisibility, per-viewport via wp-block-hidden-* classes)
+	 * and never affects validation or submission. Full field visibility is a
+	 * separate decision.
+	 *
+	 * @param array  $args       Block type registration args.
+	 * @param string $block_name Block name being registered.
+	 * @return array
+	 */
+	public static function disable_field_visibility_support( $args, $block_name ) {
+		// TODO: refactor into an array_merge'd shared supports array mirroring the JS defaultSettings, instead of this filter.
+		// Fields, incl. the deprecated field-option-* choice blocks.
+		$is_field = strpos( $block_name, 'jetpack/field-' ) === 0;
+		// All input variants: jetpack/input, input-range, input-rating,
+		// input-image-option, plus the differently-named phone-input and dropzone.
+		$is_input = strpos( $block_name, 'jetpack/input' ) === 0 || in_array( $block_name, array( 'jetpack/phone-input', 'jetpack/dropzone' ), true );
+		// Choice/option containers.
+		$is_option = in_array( $block_name, array( 'jetpack/option', 'jetpack/options', 'jetpack/fieldset-image-options' ), true );
+
+		if ( $is_input || $is_field || $is_option ) {
+			if ( ! isset( $args['supports'] ) || ! is_array( $args['supports'] ) ) {
+				$args['supports'] = array();
+			}
+			$args['supports']['visibility'] = false;
+		}
+
+		return $args;
+	}
+
+	/**
+	 * Drop a field that has been hidden everywhere via block visibility.
+	 *
+	 * FORMS-694. "Hide everywhere" (metadata.blockVisibility === false) must keep
+	 * working on fields even though we disable the visibility *support* on them
+	 * (see disable_field_visibility_support). We can't rely on core's render_block
+	 * visibility filter for this: on released WP it gates the full-hide branch
+	 * behind the support check, so once support is false the field would reappear
+	 * (the fix that reorders those — WordPress/gutenberg#78780 — is unreleased).
+	 *
+	 * Dropping the field's rendered output ('') before Contact_Form::parse() sees
+	 * it removes the [contact-field] shortcode entirely, so the field is never
+	 * parsed, rendered, or validated — which is what makes this required-safe (a
+	 * required hidden-everywhere field simply isn't in the form). This is a full
+	 * removal, not a CSS hide; the per-viewport "Hide on…" mode (which leaves the
+	 * field in place and only display:none's it) is intentionally not honored on
+	 * fields for exactly that reason.
+	 *
+	 * @param string $block_content Rendered block content.
+	 * @param array  $block         Parsed block.
+	 * @return string
+	 */
+	public static function drop_field_hidden_everywhere( $block_content, $block ) {
+		$block_name       = $block['blockName'] ?? '';
+		$block_visibility = $block['attrs']['metadata']['blockVisibility'] ?? null;
+
+		if ( false === $block_visibility && strpos( $block_name, 'jetpack/field-' ) === 0 ) {
+			return '';
+		}
+
+		return $block_content;
+	}
+
 	/**
 	 * Register the contact form block feature flag.
 	 *
@@ -102,17 +216,18 @@ class Contact_Form_Block {
 		$features['multistep-form'] = Current_Plan::supports( 'multistep-form' );
 		$features['form-webhooks']  = Current_Plan::supports( 'form-webhooks' );
 
+		// The same check the front end and submission handling use, so the editor never offers
+		// conditions the runtime would ignore.
+		$features[ Jetpack_Forms::CONDITIONAL_LOGIC_FEATURE ] = Jetpack_Forms::is_conditional_logic_enabled();
+
 		return self::register_central_form_management_default( $features );
 	}
 
 	/**
 	 * Lightweight bootstrap default for the `central-form-management` feature flag.
 	 *
-	 * Registered from Util::init() so that early callers of
-	 * Contact_Form_Plugin::has_editor_feature_flag() — such as the Forms dashboard
-	 * default-tab redirect, which runs before the WP `init` hook fires — see the
-	 * correct flag value. Kept separate from register_feature() so the early-boot
-	 * code path avoids the Current_Plan::supports() calls used by the paid-plan flags.
+	 * Registered early from Util::init(), which says why; kept apart from register_feature()
+	 * so that path skips the Current_Plan::supports() calls of the paid-plan flags.
 	 *
 	 * @param array $features - the features array.
 	 *
@@ -171,6 +286,15 @@ class Contact_Form_Block {
 			return;
 		}
 
+		// Keep the PHP-registered "visibility" support in sync with the JS
+		// registration (src/blocks/shared/settings/index.js and
+		// src/blocks/input/index.js), which disables it on fields and inputs.
+		add_filter( 'register_block_type_args', array( __CLASS__, 'disable_field_visibility_support' ), 10, 2 );
+
+		// Honor "hide everywhere" on fields ourselves, independent of core's
+		// version-dependent visibility filter. See drop_field_hidden_everywhere().
+		add_filter( 'render_block', array( __CLASS__, 'drop_field_hidden_everywhere' ), 10, 2 );
+
 		// Field inner block types.
 		Blocks::jetpack_register_block(
 			'jetpack/input',
@@ -209,12 +333,12 @@ class Contact_Form_Block {
 			'jetpack/label',
 			array(
 				'supports'     => array(
-					'color'           => array(
+					'color'      => array(
 						'text'       => true,
 						'background' => false,
 						'gradients'  => false,
 					),
-					'typography'      => array(
+					'typography' => array(
 						'fontSize'                     => true,
 						'lineHeight'                   => true,
 						'__experimentalFontFamily'     => true,
@@ -224,11 +348,13 @@ class Contact_Form_Block {
 						'__experimentalTextDecoration' => true,
 						'__experimentalLetterSpacing'  => true,
 					),
-					'blockVisibility' => true,
+					// The real support key is `visibility`, not `blockVisibility`
+					// (that's the per-instance saved attribute). The label is the
+					// only forms block that keeps the control — see FORMS-694.
+					'visibility' => true,
 				),
 				'uses_context' => array(
 					'jetpack/field-required',
-					'jetpack/field-date-format',
 				),
 			)
 		);
@@ -392,10 +518,7 @@ class Contact_Form_Block {
 			'jetpack/field-date',
 			array(
 				'render_callback'  => array( Contact_Form_Plugin::class, 'gutenblock_render_field_date' ),
-				'provides_context' => array(
-					'jetpack/field-required'    => 'required',
-					'jetpack/field-date-format' => 'dateFormat',
-				),
+				'provides_context' => array( 'jetpack/field-required' => 'required' ),
 			)
 		);
 		Blocks::jetpack_register_block(
@@ -576,6 +699,23 @@ class Contact_Form_Block {
 			'jetpack/form-step',
 			array(
 				'render_callback' => array( Contact_Form_Plugin::class, 'gutenblock_render_form_step' ),
+
+				/*
+				 * Deliberately not mirrored in the block's index.js: serialization is skipped
+				 * here so Contact_Form_Block::apply_background_support() can put the image on
+				 * the block's own element, and skipping it in JS too would drop the editor
+				 * preview.
+				 */
+				'supports'        => array(
+					'background' => array(
+						'backgroundImage'                 => true,
+						'backgroundSize'                  => true,
+						'__experimentalSkipSerialization' => true,
+						'__experimentalDefaultControls'   => array(
+							'backgroundImage' => true,
+						),
+					),
+				),
 			)
 		);
 
@@ -728,12 +868,22 @@ class Contact_Form_Block {
 		// Count and store form steps
 		self::$form_step_count = self::count_form_steps_in_block( $parsed_block );
 
+		// The fallback link skips this so it reaches render_block(), where email renderers lay it out.
+		$render_synced_form = isset( $parsed_block['attrs']['ref'] ) && ! self::renders_fallback();
+
+		if ( $render_synced_form || null === $pre_render ) {
+			// This happends only important for lagacy reasons and when code is programatically generated.
+			// Since it can include the previous jetpack button.
+			// Which by default renders as a link instead of a button resulting in the form not submitting.
+			add_filter( 'jetpack_button_default_element', array( __CLASS__, 'submit_button_element' ) );
+		}
+
 		// For ref (synced) forms, render here via pre_render_block to short-circuit
 		// render_block(). This prevents wp_render_layout_support_flag from adding
 		// layout classes to the outer ref block's container div. The synced form's
 		// inner jetpack/contact-form block renders through the normal pipeline and
 		// gets layout classes on the correct element (wp-block-jetpack-contact-form).
-		if ( isset( $parsed_block['attrs']['ref'] ) ) {
+		if ( $render_synced_form ) {
 			return self::gutenblock_render_form( $parsed_block['attrs'], '' );
 		}
 
@@ -772,6 +922,16 @@ class Contact_Form_Block {
 	}
 
 	/**
+	 * Whether the form renders as its fallback link: outside the frontend (feed, emails, API, etc.),
+	 * unless the form is being submitted or previewed.
+	 *
+	 * @return bool
+	 */
+	private static function renders_fallback() {
+		return ! Request::is_frontend() && ! isset( $_POST['contact-form-id'] ) && ! Form_Preview::is_preview_mode(); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+	}
+
+	/**
 	 * Render fallback for non-interactive contexts (email, feed, API, etc.).
 	 *
 	 * @param array $atts - the block attributes.
@@ -796,9 +956,7 @@ class Contact_Form_Block {
 	 *
 	 * Note: The $block_content and $rendering_context parameters are required by the
 	 * render_email_callback signature but are intentionally unused here. We only need the
-	 * block attributes from $parsed_block to generate the fallback HTML, and we don't need
-	 * to process the block content or use email-specific rendering context since we're
-	 * always returning a simple fallback.
+	 * block attributes and email_attrs from $parsed_block to generate the fallback HTML.
 	 *
 	 * @param string $block_content     The original block HTML content. Unused - we always return a fallback.
 	 * @param array  $parsed_block      The parsed block data including attributes.
@@ -807,9 +965,35 @@ class Contact_Form_Block {
 	 * @return string HTML fallback with link to submit the form on the website.
 	 */
 	public static function render_email( $block_content, array $parsed_block, $rendering_context ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		$atts = $parsed_block['attrs'] ?? array();
+		$atts     = $parsed_block['attrs'] ?? array();
+		$fallback = self::render_fallback( $atts );
 
-		return self::render_fallback( $atts );
+		if ( ! class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Utils\Table_Wrapper_Helper' ) ) {
+			return $fallback;
+		}
+
+		// The engine sets margin-top on every block after the first, but only its own renderers apply it.
+		$margin_style = (string) \WP_Style_Engine::compile_css( array_intersect_key( $parsed_block['email_attrs'] ?? array(), array_flip( array( 'margin-top' ) ) ), '' );
+
+		// @phan-suppress-next-line PhanUndeclaredClassMethod -- Optional WooCommerce dependency, checked with class_exists() above.
+		return \Automattic\WooCommerce\EmailEditor\Integrations\Utils\Table_Wrapper_Helper::render_table_wrapper(
+			$fallback,
+			array(
+				'width' => '100%',
+				'style' => trim( $margin_style . ' border-collapse: separate;' ),
+			)
+		);
+	}
+
+	/**
+	 * The element a Button block inside a form falls back to when it doesn't set one.
+	 *
+	 * Filters `jetpack_button_default_element` for the duration of a form's render.
+	 *
+	 * @return string
+	 */
+	public static function submit_button_element() {
+		return 'button';
 	}
 
 	/**
@@ -821,14 +1005,30 @@ class Contact_Form_Block {
 	 * @return string
 	 */
 	public static function gutenblock_render_form( $atts, $content ) {
+		$form = self::render_form( $atts, $content );
+
+		// The form and its buttons are rendered by now, so stop defaulting Button blocks
+		// to `button` — any further button on the page is not a submit button.
+		remove_filter( 'jetpack_button_default_element', array( __CLASS__, 'submit_button_element' ) );
+
+		return $form;
+	}
+
+	/**
+	 * Render the gutenblock form markup.
+	 *
+	 * @param array  $atts - the block attributes.
+	 * @param string $content - html content.
+	 *
+	 * @return string
+	 */
+	private static function render_form( $atts, $content ) {
 		// We should not render block if the module is disabled on a site using the Jetpack plugin.
 		// Exception: allow rendering in preview mode so form previews work.
-		if ( class_exists( 'Jetpack' ) && ! ( new Modules() )->is_active( 'contact-form' ) && ! Form_Preview::is_preview_mode() ) {
+		if ( ! self::is_module_active() && ! Form_Preview::is_preview_mode() ) {
 			return '';
 		}
-		// Render fallback in other contexts than frontend (i.e. feed, emails, API, etc.), unless the form is being submitted.
-		// Exception: allow rendering in preview mode.
-		if ( ! Request::is_frontend() && ! isset( $_POST['contact-form-id'] ) && ! Form_Preview::is_preview_mode() ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( self::renders_fallback() ) {
 			return self::render_fallback( $atts );
 		}
 
@@ -838,13 +1038,93 @@ class Contact_Form_Block {
 		if ( isset( $atts['ref'] ) ) {
 			$ref_id = absint( $atts['ref'] );
 			if ( $ref_id > 0 ) {
-				return Contact_Form::render_synced_form( $ref_id );
+				return self::apply_background_support( Contact_Form::render_synced_form( $ref_id ), $atts, self::FORM_BLOCK_CLASS );
 			} else {
 				return ''; // Invalid ref ID.
 			}
 		}
 
-		return Contact_Form::parse( $atts, do_blocks( $content ) );
+		return self::apply_background_support( Contact_Form::parse( $atts, do_blocks( $content ) ), $atts, self::FORM_BLOCK_CLASS );
+	}
+
+	/**
+	 * Apply a block's background image styles to the block's own element.
+	 *
+	 * Core's `wp_render_background_support()` targets the first tag of the rendered output.
+	 * Both form blocks wrap themselves at render time — the interactivity wrapper for a step,
+	 * the container div and any admin-only notices for a form — so the first tag is not the
+	 * element carrying the block's color, padding and radius, and for a synced form it varies
+	 * with who is viewing. Serialization is skipped in the block registration (PHP only: adding
+	 * it to block.json or index.js would kill the editor preview) and the styles are applied
+	 * here, on the element matching $target_class.
+	 *
+	 * Mirrors core's `wp_render_background_support()`, including its `cover` and `50% 50%`
+	 * defaults. Core 7.1 added gradient handling this does not implement, so `gradient` must
+	 * stay out of the JS supports until it is mirrored here too.
+	 *
+	 * @param string $html         Rendered HTML containing the block's own element.
+	 * @param array  $atts         Block attributes.
+	 * @param string $target_class Class of the element that should carry the background.
+	 *
+	 * @return string The HTML, with background styles applied when the block has an image.
+	 */
+	public static function apply_background_support( $html, $atts, $target_class ) {
+		$background = $atts['style']['background'] ?? null;
+
+		if ( ! is_array( $background ) || empty( $background['backgroundImage'] ) ) {
+			return $html;
+		}
+
+		$background_styles = array(
+			'backgroundImage'      => $background['backgroundImage'],
+			'backgroundSize'       => $background['backgroundSize'] ?? 'cover',
+			'backgroundPosition'   => $background['backgroundPosition'] ?? null,
+			'backgroundRepeat'     => $background['backgroundRepeat'] ?? null,
+			'backgroundAttachment' => $background['backgroundAttachment'] ?? null,
+		);
+
+		if ( 'contain' === $background_styles['backgroundSize'] && ! $background_styles['backgroundPosition'] ) {
+			$background_styles['backgroundPosition'] = '50% 50%';
+		}
+
+		// A step's styles are still ahead of the apply_shortcodes() pass in Contact_Form::parse(),
+		// so percent-encode the brackets that would otherwise make this URL look like a
+		// shortcode: unencoded they are stripped out of the attribute, taking the background
+		// with them, and the shortcode's side effects run.
+		if ( isset( $background_styles['backgroundImage']['url'] ) && is_string( $background_styles['backgroundImage']['url'] ) ) {
+			$background_styles['backgroundImage']['url'] = strtr(
+				$background_styles['backgroundImage']['url'],
+				array(
+					'[' => '%5B',
+					']' => '%5D',
+				)
+			);
+		}
+
+		$styles = wp_style_engine_get_styles( array( 'background' => $background_styles ) );
+
+		if ( empty( $styles['css'] ) ) {
+			return $html;
+		}
+
+		$tags = new \WP_HTML_Tag_Processor( $html );
+
+		if ( ! $tags->next_tag( array( 'class_name' => $target_class ) ) ) {
+			return $html;
+		}
+
+		$existing_style = $tags->get_attribute( 'style' );
+
+		if ( is_string( $existing_style ) && '' !== $existing_style ) {
+			$separator = str_ends_with( $existing_style, ';' ) ? '' : ';';
+			$tags->set_attribute( 'style', $existing_style . $separator . $styles['css'] );
+		} else {
+			$tags->set_attribute( 'style', $styles['css'] );
+		}
+
+		$tags->add_class( 'has-background' );
+
+		return $tags->get_updated_html();
 	}
 
 	/**
@@ -891,19 +1171,57 @@ class Contact_Form_Block {
 		$akismet_active_with_key = Jetpack::is_akismet_active();
 		$akismet_key_url         = admin_url( 'admin.php?page=akismet-key-config' );
 
+		$default_recipient = Contact_Form::get_default_to_with_source( $post );
+
 		$data = array(
 			'defaults' => array(
-				'to'                   => Contact_Form::get_default_to_for_editor( $post ),
-				'subject'              => Contact_Form::get_default_subject( array() ),
+				'to'                   => $default_recipient['to'],
+				'toSource'             => $default_recipient['source'],
+				// Decoded for display only: get_option( 'blogname' ) stores the site title HTML-encoded,
+				// which would otherwise surface raw entities such as &#039; in the editor's placeholder.
+				'subject'              => wp_specialchars_decode( Contact_Form::get_default_subject( array() ), ENT_QUOTES ),
 				'formsResponsesUrl'    => $form_responses_url,
 				'akismetActiveWithKey' => $akismet_active_with_key,
 				'akismetUrl'           => $akismet_key_url,
 				'assetsUrl'            => Jetpack_Forms::assets_url(),
 				'isMailPoetEnabled'    => Jetpack_Forms::is_mailpoet_enabled(),
+				// So the file field's "Maximum files" control offers exactly what the site will honour,
+				// including when a filter has raised the ceiling.
+				'maxFilesLimit'        => Contact_Form_Field::get_file_field_max_files_limit(),
 			),
 		);
 
 		wp_add_inline_script( $handle, 'window.jpFormsBlocks = ' . wp_json_encode( $data, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+	}
+
+	/**
+	 * Loads the placeholder-only Form block used while the Forms module is off.
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function load_inactive_editor_script() {
+		if ( ! self::can_manage_block() ) {
+			return;
+		}
+
+		// Shared stores: the modules store the placeholder activates Forms through. Blocks editor:
+		// the Form block's category.
+		$dependencies = array( Shared_Stores_Assets::SCRIPT_HANDLE );
+		if ( ( new Modules() )->is_active( 'blocks' ) ) {
+			$dependencies[] = 'jetpack-blocks-editor';
+		}
+
+		Assets::register_script(
+			'jp-forms-blocks-inactive',
+			'../../../dist/blocks/editor-inactive.js',
+			__FILE__,
+			array(
+				'dependencies' => $dependencies,
+				'in_footer'    => true,
+				'textdomain'   => 'jetpack-forms',
+				'enqueue'      => true,
+			)
+		);
 	}
 
 	/**
@@ -1015,9 +1333,9 @@ class Contact_Form_Block {
 		// - modules: the useModuleStatus hook reads this to decide whether to show the block
 		// or an "Activate Forms" placeholder.
 		// - feature_flags: hasFeatureFlag() reads this for central-form-management,
-		// form-webhooks, and multistep-form.
+		// form-webhooks, multistep-form, and form-conditional-logic.
 		wp_localize_script(
-			'jetpack-blocks-editor',
+			Shared_Stores_Assets::SCRIPT_HANDLE,
 			'Jetpack_Editor_Initial_State',
 			array(
 				'available_blocks' => array(
@@ -1029,6 +1347,15 @@ class Contact_Form_Block {
 				'feature_flags'    => apply_filters( 'jetpack_block_editor_feature_flags', array() ),
 			)
 		);
+	}
+
+	/**
+	 * Whether the Forms (contact-form) module is on. Always true outside the Jetpack plugin.
+	 *
+	 * @return bool
+	 */
+	private static function is_module_active() {
+		return ! class_exists( 'Jetpack' ) || ( new Modules() )->is_active( 'contact-form' );
 	}
 
 	/**
@@ -1059,10 +1386,6 @@ class Contact_Form_Block {
 			return true;
 		}
 
-		if ( ! class_exists( 'Jetpack' ) ) {
-			return true;
-		}
-
-		return ( new Modules() )->is_active( 'contact-form' ) || current_user_can( 'jetpack_activate_modules' );
+		return self::is_module_active() || current_user_can( 'jetpack_activate_modules' );
 	}
 }

@@ -21,6 +21,9 @@ class Main {
 	 * @action plugins_loaded
 	 */
 	public static function configure() {
+		// Activity Log custom events must register even when Sync is disabled, e.g. on WordPress.com Simple sites.
+		Activity_Log_Event::init();
+
 		if ( Actions::sync_allowed() ) {
 			add_action( 'plugins_loaded', array( __CLASS__, 'on_plugins_loaded_early' ), 5 );
 			add_action( 'plugins_loaded', array( __CLASS__, 'on_plugins_loaded_late' ), 90 );
@@ -37,6 +40,8 @@ class Main {
 
 		// Sync clean up, when Jetpack is disconnected.
 		add_action( 'jetpack_site_disconnected', array( __CLASS__, 'on_jetpack_site_disconnected' ), 1000 );
+
+		add_filter( 'jetpack_connection_debug_data', array( Debug_Data::class, 'add_fields' ) );
 
 		// Set up package version hook.
 		add_filter( 'jetpack_package_versions', __NAMESPACE__ . '\Package_Version::send_package_version_to_tracker' );

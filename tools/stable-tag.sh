@@ -126,8 +126,8 @@ if [[ "$SVN_LATEST" == "$GH_LATEST" ]] && version_compare "$SVN_LATEST" "$CURREN
 	svn -q checkout "https://plugins.svn.wordpress.org/$WPSLUG/" --depth=empty "$DIR"
 	success "Done!"
 
-	info "Checking out SVN trunk to $DIR/trunk"
-	svn -q up trunk
+	info "Checking out SVN trunk readme.txt to $DIR/trunk"
+	svn -q up --parents trunk/readme.txt
 	success "Done!"
 
 	# Update trunk to point to the last stable tag.
@@ -146,5 +146,5 @@ elif [[ "$SVN_LATEST" == "$CURRENT_STABLE_VERSION" && "$GH_LATEST" == "$CURRENT_
 	echo "All versions are the same. Nothing to update."
 	exit
 else
-	die "Something doesn’t look right with versions. Please make sure the release was creted on GH and pushed to SVN."
+	die "Something doesn’t look right with versions. Please make sure the release was created on GH and pushed to SVN."
 fi

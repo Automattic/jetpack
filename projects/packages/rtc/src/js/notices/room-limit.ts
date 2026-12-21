@@ -1,3 +1,4 @@
+import { recordBlocked } from '../tracking/track-blocked';
 import type { ProviderCreator, ProviderCreatorResult } from '@wordpress/sync';
 
 /*
@@ -68,15 +69,12 @@ export function withRoomLimit(
 			const config = window.jetpackRtcNotices;
 			if ( config && ! config.isAdmin && config.postId ) {
 				const wp = ( window as Record< string, unknown > ).wp as
-					| { apiFetch?: ( opts: Record< string, unknown > ) => Promise< unknown > }
-					| undefined;
-				wp
-					?.apiFetch?.( {
-						path: '/wpcom/v2/rtc-notices/join-request',
-						method: 'POST',
-						data: { post_id: config.postId },
-					} )
-					?.catch?.( () => {} );
+					{ apiFetch?: ( opts: Record< string, unknown > ) => Promise< unknown > } | undefined;
+				wp?.apiFetch?.( {
+					path: '/wpcom/v2/rtc-notices/join-request',
+					method: 'POST',
+					data: { post_id: config.postId },
+				} )?.catch?.( () => {} );
 			}
 
 			for ( const fn of teardowns ) {
@@ -140,6 +138,7 @@ export function withRoomLimit(
 
 			const overflow = sorted.slice( maxPeersPerRoom );
 			if ( overflow.some( c => c.clientId === awareness.clientID ) ) {
+				recordBlocked( awareness );
 				destroyAll();
 			}
 		}

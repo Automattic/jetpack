@@ -5,10 +5,18 @@ import PricingTable, {
 	PricingTableHeader,
 	PricingTableItem,
 } from '../index.tsx';
-import Logo from './logo.js';
+import Logo from './logo.jsx';
 import type { StoryFn, Meta } from '@storybook/react';
 
-const meta: Meta< typeof PricingTable > = {
+/**
+ * Story args extend the component props with story-only controls (e.g. a toggle
+ * forwarded to the nested ProductPrice).
+ */
+type StoryArgs = React.ComponentProps< typeof PricingTable > & {
+	hideDiscountLabel?: boolean;
+};
+
+const meta: Meta< StoryArgs > = {
 	title: 'JS Packages/Components/Pricing Table',
 	component: PricingTable,
 	subcomponents: { PricingTableColumn, PricingTableHeader, PricingTableItem },
@@ -16,7 +24,7 @@ const meta: Meta< typeof PricingTable > = {
 
 export default meta;
 
-const Template: StoryFn< typeof PricingTable > = args => {
+const Template: StoryFn< StoryArgs > = args => {
 	return (
 		<PricingTable { ...args }>
 			<PricingTableColumn primary>
@@ -109,7 +117,7 @@ const DefaultArgs = {
 export const _default = Template.bind( {} );
 _default.args = DefaultArgs;
 
-const WithLogoTemplate: StoryFn< typeof PricingTable > = args => {
+const WithLogoTemplate: StoryFn< StoryArgs > = args => {
 	return (
 		<PricingTable { ...args }>
 			<PricingTableColumn primary>
@@ -169,7 +177,7 @@ WithLogo.args = {
 	showIntroOfferDisclaimer: false,
 };
 
-const CustomLabelsTemplate: StoryFn< typeof PricingTable > = args => {
+const CustomLabelsTemplate: StoryFn< StoryArgs > = args => {
 	return (
 		<PricingTable { ...args }>
 			<PricingTableColumn>
@@ -203,7 +211,32 @@ WithCustomLabels.args = {
 	showIntroOfferDisclaimer: false,
 };
 
-const ThreeColumnsTemplate: StoryFn< typeof PricingTable > = args => {
+export const ColumnWithoutPrice: StoryFn< StoryArgs > = args => (
+	<PricingTable { ...args }>
+		<PricingTableColumn primary>
+			<PricingTableHeader>
+				<Button fullWidth>Get Premium</Button>
+			</PricingTableHeader>
+			<PricingTableItem isIncluded={ true } />
+		</PricingTableColumn>
+		<PricingTableColumn>
+			<PricingTableHeader>
+				<ProductPrice price={ 0 } legend="Free forever" currency="USD" hidePriceFraction />
+				<Button fullWidth variant="secondary">
+					Start for free
+				</Button>
+			</PricingTableHeader>
+			<PricingTableItem isIncluded={ false } />
+		</PricingTableColumn>
+	</PricingTable>
+);
+ColumnWithoutPrice.args = {
+	title: 'One column without a price',
+	items: [ { name: 'Feature A' } ],
+	showIntroOfferDisclaimer: false,
+};
+
+const ThreeColumnsTemplate: StoryFn< StoryArgs > = args => {
 	return (
 		<PricingTable { ...args }>
 			<PricingTableColumn>

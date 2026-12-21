@@ -1,11 +1,21 @@
-import { siteHasFeature } from '@automattic/jetpack-script-data';
+import { getRedirectUrl } from '@automattic/jetpack-components';
+import { getSiteFragment, useAnalytics } from '@automattic/jetpack-shared-extension-utils';
 import { useDebounce } from '@wordpress/compose';
 import { useDispatch, useSelect } from '@wordpress/data';
-import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import {
+	createInterpolateElement,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
+import { Link } from '@wordpress/ui';
 import { store as socialStore } from '../../../social-store';
 import { Connection } from '../../../social-store/types';
+import { hasSocialPaidFeatures } from '../../../utils';
 import { features } from '../../../utils/constants';
+import { getSimpleSiteUpgradeUrl, getUpgradePlanName } from '../../../utils/script-data';
 import { MessageTemplateEditor } from '../../message-template-editor';
 import styles from './style.module.scss';
 
@@ -25,27 +35,38 @@ const HELP_TEXT = __(
 	'jetpack-publicize-pkg'
 );
 
+const LABEL = __( 'Custom message for this connection', 'jetpack-publicize-pkg' );
+
+const NOOP = () => {};
+
 /**
  * Per-connection message template editor.
  *
- * Renders only when the site has the `social-message-templates` feature
- * AND the `social-enhanced-publishing` paid plan, AND the user can manage
- * the connection. Auto-saves through `updateConnectionById` after the user
- * pauses typing.
+ * Renders the live editor when the site has social paid features and the user
+ * can manage the connection. On plan tiers without paid features it renders a
+ * disabled-textarea variant with an Upgrade link showing the global default
+ * message.
  *
  * @param {ConnectionTemplateEditorProps} props - The component's props.
- * @return The rendered editor, or `null` when gated out.
+ * @return The rendered editor, its locked upsell variant, or null.
  */
 export function ConnectionTemplateEditor( props: ConnectionTemplateEditorProps ) {
 	const { connection } = props;
 
-	const featureEnabled = siteHasFeature( features.MESSAGE_TEMPLATES );
-	const planEnabled = siteHasFeature( features.ENHANCED_PUBLISHING );
-
-	const canManageConnection = useSelect(
-		select => select( socialStore ).canUserManageConnection( connection ),
+	const { canManageConnection, globalTemplate } = useSelect(
+		select => ( {
+			canManageConnection: select( socialStore ).canUserManageConnection( connection ),
+			// The upsell variant shows the site's default message.
+			globalTemplate: select( socialStore ).getSocialSettings().messageTemplate ?? '',
+		} ),
 		[ connection ]
 	);
+
+	const { recordEvent } = useAnalytics();
+
+	const onUpgradeClick = useCallback( () => {
+		recordEvent( 'jetpack_social_per_network_customization_upgrade_click' );
+	}, [ recordEvent ] );
 
 	const savedTemplate = connection.template ?? '';
 
@@ -68,7 +89,7 @@ export function ConnectionTemplateEditor( props: ConnectionTemplateEditorProps )
 	const persist = useCallback(
 		( value: string ) => {
 			lastSentRef.current = value;
-			updateConnectionById( connection.connection_id, { template: value } );
+			updateConnectionById( connection.connection_id, { template: value }, { silent: true } );
 		},
 		[ connection.connection_id, updateConnectionById ]
 	);
@@ -83,14 +104,63 @@ export function ConnectionTemplateEditor( props: ConnectionTemplateEditorProps )
 		[ debouncedSave ]
 	);
 
-	if ( ! featureEnabled || ! planEnabled || ! canManageConnection ) {
+	if ( ! canManageConnection ) {
 		return null;
+	}
+
+	if ( ! hasSocialPaidFeatures() ) {
+		// The site's plan tier lacks per-connection customization; surface the upgrade path.
+		const upgradeUrl =
+			getSimpleSiteUpgradeUrl( features.ENHANCED_PUBLISHING, window.location.href ) ??
+			getRedirectUrl( 'jetpack-social-per-connection-template-upsell', {
+				site: getSiteFragment() || '',
+				query: 'redirect_to=' + encodeURIComponent( window.location.href ),
+			} );
+
+		const planName = getUpgradePlanName();
+		const genericUpsellText = __(
+			'Showing your default share message. To customize it for this account, <a>upgrade your plan</a>.',
+			'jetpack-publicize-pkg'
+		);
+		const upsellText = planName
+			? sprintf(
+					/* translators: %s: name of the plan that unlocks the feature, e.g. "Business". */
+					__(
+						'Showing your default share message. To customize it for this account, <a>upgrade to the %s plan</a>.',
+						'jetpack-publicize-pkg'
+					),
+					planName
+				)
+			: genericUpsellText;
+
+		const upsellHelp = createInterpolateElement( upsellText, {
+			a: (
+				<Link href={ upgradeUrl } onClick={ onUpgradeClick } openInNewTab>
+					{ null }
+				</Link>
+			),
+		} );
+
+		return (
+			<div className={ styles.editor }>
+				<MessageTemplateEditor
+					label={ LABEL }
+					placeholder=""
+					helpText={ upsellHelp }
+					value={ globalTemplate }
+					onChange={ NOOP }
+					disabled
+					rows={ 3 }
+					showPlaceholders={ false }
+				/>
+			</div>
+		);
 	}
 
 	return (
 		<div className={ styles.editor }>
 			<MessageTemplateEditor
-				label={ __( 'Custom message for this connection', 'jetpack-publicize-pkg' ) }
+				label={ LABEL }
 				placeholder={ PLACEHOLDER_TEXT }
 				helpText={ HELP_TEXT }
 				value={ draft }

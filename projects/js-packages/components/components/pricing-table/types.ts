@@ -31,6 +31,15 @@ export type PricingTableProps = {
 	 * Whether to show the intro offer disclaimer text with the ToS.
 	 */
 	showIntroOfferDisclaimer?: boolean;
+
+	/**
+	 * Viewport breakpoint at or above which the table renders as columns
+	 * (below it, offers stack into blocks). Defaults to 'large' (960px).
+	 * Interstitials hosting 3 offers can pass 'xlarge' (1080px) to stack
+	 * earlier and avoid cramped columns. Accepts any `@wordpress/compose`
+	 * viewport-match breakpoint name.
+	 */
+	breakpoint?: 'mobile' | 'small' | 'medium' | 'large' | 'xlarge' | 'wide' | 'huge' | 'xhuge';
 };
 
 export type PricingTableColumnProps = {
@@ -42,7 +51,7 @@ export type PricingTableColumnProps = {
 	/**
 	 * Items to show in a column.
 	 */
-	children: ReactElement[];
+	children: ( ReactElement | ReactElement[] )[];
 
 	/**
 	 * Additional CSS class name to apply to the column.
@@ -57,7 +66,7 @@ export type PricingTableHeaderProps = {
 	title?: string;
 
 	/**
-	 * Items to show in a header.
+	 * Items to show in a header. If there is only one element, it sits at the bottom of the header.
 	 */
 	children: ReactNode;
 };

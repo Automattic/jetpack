@@ -118,6 +118,9 @@ function make_phan_config( $dir, $options = array() ) {
 					$extra_stubs[] = "$root/projects/plugins/wpcomsh/wpcom-themes/includes/class-wpcom-themes-service.php";
 				}
 				break;
+			case 'zero-bs-crm':
+				$stubs[] = "$root/.phan/stubs/zero-bs-crm-stubs.php";
+				break;
 			default:
 				throw new InvalidArgumentException( "Unknown stub '$stub'" );
 		}
@@ -167,6 +170,13 @@ function make_phan_config( $dir, $options = array() ) {
 		// Seems worthwhile to have these flagged for attention.
 		// Probably either the type inference is wrong or the code could be simplified.
 		'redundant_condition_detection'          => true,
+
+		// php-stubs/wordpress-tests-stubs uses some phpstan types in non-phpstan phpdoc annotations. Worse, Phan doesn't even parse them correctly.
+		// @todo Review when we do Phan 6, they added additional types.
+		'phpdoc_type_mapping'                    => array(
+			'positive' => '',
+			'non'      => '',
+		),
 
 		// Plugins to enable.
 		'plugins'                                => array(

@@ -27,6 +27,7 @@ describe( 'getCurrencyObject() default export', () => {
 			integer: '1,234',
 			fraction: '.57',
 			sign: '-',
+			localizedSign: '-',
 			hasNonZeroFraction: true,
 			floatValue: -1234.57,
 		} );
@@ -411,20 +412,26 @@ describe( 'numberFormatCurrency()', () => {
 			} );
 			expect( money ).toBe( 'R$ 9.800.900,32' );
 		} );
-		// Disabled temporarily due to the smallest unit being changed:
-		// https://unicode-org.atlassian.net/browse/CLDR-11586
-		// See also: p1773338482018929-slack-C034JEXD1RD
-		// eslint-disable-next-line jest/no-commented-out-tests
-		// it( 'IDR', () => {
-		// 	const money = numberFormatCurrency( {
-		// 		number: 107280000,
-		// 		currency: 'IDR',
-		// 		browserSafeLocale: 'in-ID',
-		// 		isSmallestUnit: true,
-		// 	} );
-		// eslint-disable-next-line no-irregular-whitespace
-		// 	expect( money ).toBe( 'Rp 1.072.800,00' );
-		// } );
+		it( 'IDR', () => {
+			const money = numberFormatCurrency( {
+				number: 107280000,
+				currency: 'IDR',
+				browserSafeLocale: 'in-ID',
+				isSmallestUnit: true,
+			} );
+
+			expect( money ).toBe( 'Rp 1.072.800' );
+		} );
+		it( 'HUF in smallest unit', () => {
+			const money = numberFormatCurrency( {
+				number: 99900,
+				currency: 'HUF',
+				browserSafeLocale: 'hu-HU',
+				isSmallestUnit: true,
+			} );
+
+			expect( money ).toBe( '999 Ft' );
+		} );
 	} );
 } );
 
@@ -441,6 +448,7 @@ describe( 'getCurrencyObject()', () => {
 			integer: '0',
 			fraction: '.00',
 			sign: '',
+			localizedSign: '',
 			hasNonZeroFraction: false,
 			floatValue: 0,
 		} );
@@ -458,6 +466,7 @@ describe( 'getCurrencyObject()', () => {
 			integer: '1,234',
 			fraction: '.57',
 			sign: '-',
+			localizedSign: '-',
 			hasNonZeroFraction: true,
 			floatValue: -1234.57,
 		} );
@@ -475,6 +484,7 @@ describe( 'getCurrencyObject()', () => {
 			integer: '10',
 			fraction: '.00',
 			sign: '',
+			localizedSign: '',
 			hasNonZeroFraction: false,
 			floatValue: 10,
 		} );
@@ -492,6 +502,7 @@ describe( 'getCurrencyObject()', () => {
 			integer: '9',
 			fraction: '.99',
 			sign: '',
+			localizedSign: '',
 			hasNonZeroFraction: true,
 			floatValue: 9.99,
 		} );
@@ -510,8 +521,28 @@ describe( 'getCurrencyObject()', () => {
 			integer: '99',
 			fraction: '.32',
 			sign: '',
+			localizedSign: '',
 			hasNonZeroFraction: true,
 			floatValue: 99.32,
+		} );
+	} );
+
+	it( 'handles IDR in smallest unit using ISO 4217 exponent', () => {
+		const money = getCurrencyObject( {
+			number: 24000000,
+			currency: 'IDR',
+			browserSafeLocale: 'in-ID',
+			isSmallestUnit: true,
+		} );
+		expect( money ).toEqual( {
+			symbol: 'Rp',
+			symbolPosition: 'before',
+			integer: '240.000',
+			fraction: '',
+			sign: '',
+			localizedSign: '',
+			hasNonZeroFraction: false,
+			floatValue: 240000,
 		} );
 	} );
 
@@ -528,6 +559,7 @@ describe( 'getCurrencyObject()', () => {
 			integer: '9,932',
 			fraction: '',
 			sign: '',
+			localizedSign: '',
 			hasNonZeroFraction: false,
 			floatValue: 9932,
 		} );
@@ -546,6 +578,7 @@ describe( 'getCurrencyObject()', () => {
 			integer: '99',
 			fraction: '.32',
 			sign: '',
+			localizedSign: '',
 			hasNonZeroFraction: true,
 			floatValue: 99.32,
 		} );
@@ -564,6 +597,7 @@ describe( 'getCurrencyObject()', () => {
 				integer: '9,800,900',
 				fraction: '.32',
 				sign: '',
+				localizedSign: '',
 				hasNonZeroFraction: true,
 				floatValue: 9800900.32,
 			} );
@@ -582,6 +616,7 @@ describe( 'getCurrencyObject()', () => {
 				integer: '9,800,900',
 				fraction: '.32',
 				sign: '+',
+				localizedSign: '+',
 				hasNonZeroFraction: true,
 				floatValue: 9800900.32,
 			} );
@@ -600,6 +635,7 @@ describe( 'getCurrencyObject()', () => {
 				integer: '9,800,900',
 				fraction: '.32',
 				sign: '-',
+				localizedSign: '-',
 				hasNonZeroFraction: true,
 				floatValue: -9800900.32,
 			} );
@@ -617,6 +653,7 @@ describe( 'getCurrencyObject()', () => {
 				integer: '9,800,900',
 				fraction: '.32',
 				sign: '',
+				localizedSign: '',
 				hasNonZeroFraction: true,
 				floatValue: 9800900.32,
 			} );
@@ -634,6 +671,7 @@ describe( 'getCurrencyObject()', () => {
 				integer: '9,800,900',
 				fraction: '.32',
 				sign: '',
+				localizedSign: '',
 				hasNonZeroFraction: true,
 				floatValue: 9800900.32,
 			} );
@@ -651,6 +689,7 @@ describe( 'getCurrencyObject()', () => {
 				integer: '9,800,900',
 				fraction: '.32',
 				sign: '',
+				localizedSign: '',
 				hasNonZeroFraction: true,
 				floatValue: 9800900.32,
 			} );
@@ -668,6 +707,7 @@ describe( 'getCurrencyObject()', () => {
 				integer: '9.800.900',
 				fraction: ',32',
 				sign: '',
+				localizedSign: '',
 				hasNonZeroFraction: true,
 				floatValue: 9800900.32,
 			} );
@@ -685,6 +725,7 @@ describe( 'getCurrencyObject()', () => {
 				integer: '9,800,900',
 				fraction: '.32',
 				sign: '',
+				localizedSign: '',
 				hasNonZeroFraction: true,
 				floatValue: 9800900.32,
 			} );
@@ -702,6 +743,7 @@ describe( 'getCurrencyObject()', () => {
 				integer: '9,800,900',
 				fraction: '',
 				sign: '',
+				localizedSign: '',
 				hasNonZeroFraction: false,
 				floatValue: 9800900,
 			} );
@@ -719,9 +761,91 @@ describe( 'getCurrencyObject()', () => {
 				integer: '9.800.900',
 				fraction: ',32',
 				sign: '',
+				localizedSign: '',
 				hasNonZeroFraction: true,
 				floatValue: 9800900.32,
 			} );
 		} );
+
+		describe( 'localizedSign in RTL locales', () => {
+			it( 'preserves Bidi marks in Hebrew (he)', () => {
+				const money = getCurrencyObject( {
+					number: -1234.56,
+					currency: 'ILS',
+					browserSafeLocale: 'he',
+				} );
+				expect( money.sign ).toBe( '-' );
+				expect( money.localizedSign ).toBe( '\u200F\u200E-' );
+			} );
+
+			it( 'preserves Bidi marks in Arabic (ar)', () => {
+				const money = getCurrencyObject( {
+					number: -140.5,
+					currency: 'USD',
+					browserSafeLocale: 'ar',
+				} );
+				expect( money.sign ).toBe( '-' );
+				expect( money.localizedSign ).toBe( '\u200F\u200E-' );
+			} );
+
+			it( 'preserves Bidi marks in Farsi (fa)', () => {
+				const money = getCurrencyObject( {
+					number: -140.5,
+					currency: 'USD',
+					browserSafeLocale: 'fa',
+				} );
+				expect( money.sign ).toBe( '-' );
+				expect( money.localizedSign ).toContain( '\u200E' );
+			} );
+
+			it( 'preserves Bidi marks in Urdu (ur)', () => {
+				const money = getCurrencyObject( {
+					number: -140.5,
+					currency: 'USD',
+					browserSafeLocale: 'ur',
+				} );
+				expect( money.sign ).toBe( '-' );
+				expect( money.localizedSign ).toBe( '\u200E-' );
+			} );
+
+			it( 'returns localizedSign with Bidi marks for positive number when signForPositive is true in Hebrew', () => {
+				const money = getCurrencyObject( {
+					number: 1234.56,
+					currency: 'ILS',
+					browserSafeLocale: 'he',
+					signForPositive: true,
+				} );
+				expect( money.sign ).toBe( '+' );
+				expect( money.localizedSign ).toBe( '\u200F\u200E+' );
+			} );
+
+			it( 'returns empty localizedSign for positive number without signForPositive in RTL', () => {
+				const money = getCurrencyObject( {
+					number: 1234.56,
+					currency: 'ILS',
+					browserSafeLocale: 'he',
+				} );
+				expect( money.sign ).toBe( '' );
+				expect( money.localizedSign ).toBe( '' );
+			} );
+		} );
 	} );
+} );
+
+describe( 'currency formatting with current ISO 4217 codes', () => {
+	it.each( [ 'BYN', 'MRU', 'SLE', 'SSP', 'STN', 'VES', 'XCG', 'ZWG' ] )(
+		'does not fall back to USD for %s',
+		currency => {
+			const money = getCurrencyObject( {
+				number: 1234.5,
+				currency,
+				browserSafeLocale,
+			} );
+			expect( money.symbol ).not.toBe( '$' );
+			expect( money.symbol ).not.toBe( 'US$' );
+			expect( numberFormatCurrency( { number: 1234.5, currency, browserSafeLocale } ) ).toContain(
+				'1,234.50'
+			);
+		}
+	);
 } );

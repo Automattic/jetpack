@@ -1,33 +1,5 @@
-// Packages we need to copy versions from for `@wordpress/dataviews/wp`.
-const wpPkgs = {
-	'@wordpress/components': [
-		'change-case',
-		'colord',
-		'date-fns',
-		'deepmerge',
-		'@emotion/cache',
-		'@emotion/css',
-		'@emotion/react',
-		'@emotion/styled',
-		'@emotion/utils',
-		'fast-deep-equal',
-		'@floating-ui/react-dom',
-		'framer-motion',
-		'highlight-words-core',
-		'is-plain-object',
-		'memize',
-		'@use-gesture/react',
-		'uuid',
-		'@wordpress/date',
-		'@wordpress/hooks',
-		'react-colorful',
-		'react-day-picker',
-	],
-	'@wordpress/element': [ 'react-dom' ],
-	'@wordpress/data': [ 'use-memo-one' ],
-	'@wordpress/ui': [ '@base-ui/react' ],
-};
-const wpPkgFetches = {};
+// CI hack. If you want to run tests against React 18 locally, you could set it to 18 and then run `pnpm dedupe` (just don't commit that change, or the resulting lockfile changes).
+const withReactVersion = undefined;
 
 /**
  * Fix package dependencies.
@@ -39,14 +11,11 @@ const wpPkgFetches = {};
  */
 async function fixDeps( pkg ) {
 	// Deps tend to get outdated due to a slow release cycle.
-	// So change `^` to `>=` and hope any breaking changes will not really break.
+	// So change `^` to `>=` to avoid many duplicate packages (most are dependency-extracted in the build anyway), and hope any breaking changes will not really break.
 	if (
-		pkg.name === '@automattic/api-core' ||
-		pkg.name === '@automattic/components' ||
-		pkg.name === '@automattic/data-stores' ||
 		pkg.name === '@automattic/i18n-utils' ||
 		pkg.name === '@automattic/launchpad' ||
-		pkg.name === '@automattic/ui'
+		pkg.name === '@automattic/site-launch-modals'
 	) {
 		for ( const [ dep, ver ] of Object.entries( pkg.dependencies ) ) {
 			if ( dep.startsWith( '@wordpress/' ) ) {
@@ -59,54 +28,32 @@ async function fixDeps( pkg ) {
 		}
 	}
 
-	// Breaking change in @wordpress/icons v11.
-	if (
-		pkg.name === '@automattic/components' &&
-		pkg.dependencies[ '@wordpress/icons' ]?.startsWith( '>=10' )
-	) {
-		pkg.dependencies[ '@wordpress/icons' ] += ' <11';
+	// Let's try just using the monorepo version.
+	if ( pkg.name === '@automattic/launchpad' && pkg.dependencies?.[ 'social-logos' ] ) {
+		pkg.dependencies[ 'social-logos' ] = 'workspace:*';
 	}
 
-	// Outdated dependency version causing dependabot warnings.
-	// Once we can drop @wordpress/icons v10 (see above), looks like this can go away.
-	// https://github.com/WordPress/gutenberg/issues/69557
-	if ( pkg.name === '@wordpress/icons' && pkg.dependencies?.[ '@babel/runtime' ] === '7.25.7' ) {
-		pkg.dependencies[ '@babel/runtime' ] = '^7.26.10';
+	// lock()/unlock() pair through a module-scoped registry, so a prerelease
+	// private-apis range would resolve a second copy beside the stable one the
+	// repo pins and throw. Collapse it onto the version premium-analytics
+	// declares; the rule stops matching once no manifest asks for a prerelease.
+	if ( pkg.dependencies?.[ '@wordpress/private-apis' ]?.includes( '-next' ) ) {
+		pkg.dependencies[ '@wordpress/private-apis' ] =
+			require( './projects/packages/premium-analytics/package.json' ).dependencies[
+				'@wordpress/private-apis'
+			];
 	}
 
-	// Missing dep or peer dep on react.
-	// https://github.com/WordPress/gutenberg/issues/73257 (fixed in @wordpress/icons v11, but see above)
-	if (
-		pkg.name === '@wordpress/icons' &&
-		! pkg.dependencies?.react &&
-		! pkg.peerDependencies?.react
-	) {
-		pkg.peerDependencies.react = '^18';
-	}
-
-	// We need to add the missing deps for `@wordpress/dataviews` because
-	// the build fails when using pnpm with hoisting.
-	// @see https://github.com/WordPress/gutenberg/issues/67864
-	if ( pkg.name === '@wordpress/dataviews' ) {
-		for ( const fromPkg of Object.keys( wpPkgs ) ) {
-			if ( ! pkg.dependencies[ fromPkg ] ) {
-				// Old version of dataviews lacks a new dep? We'll check in afterAllResolved for it being an old dep instead.
-				continue;
-			}
-
-			if ( ! wpPkgFetches[ fromPkg ] ) {
-				wpPkgFetches[ fromPkg ] = fetch( `https://registry.npmjs.org/${ fromPkg }` ).then( r =>
-					r.json()
-				);
-			}
-			const ver = pkg.dependencies[ fromPkg ].replace( /^\^/, '' ).replace( /\+[0-9a-f]+$/, '' );
-			const deps = ( await wpPkgFetches[ fromPkg ] ).versions[ ver ].dependencies;
-			for ( const dep of wpPkgs[ fromPkg ] ) {
-				if ( deps[ dep ] === undefined ) {
-					// prettier-ignore
-					throw new Error( `pnpmfile hack needs updating, ${ fromPkg } ${ ver } doesn't depend on ${ dep } anymore?` );
+	// WooCommerce packages pin `@wordpress/*` deps to versions from the lowest Core version the plugin supports.
+	// Change to `>=` to avoid many duplicate packages (most are dependency-extracted in the build anyway), and hope any breaking changes will not really break.
+	if ( pkg.name === '@woocommerce/email-editor' ) {
+		for ( const [ dep, ver ] of Object.entries( pkg.dependencies ) ) {
+			if ( dep.startsWith( '@wordpress/' ) ) {
+				if ( ver.startsWith( '^' ) ) {
+					pkg.dependencies[ dep ] = '>=' + ver.substring( 1 );
+				} else if ( ver.match( /^\d/ ) ) {
+					pkg.dependencies[ dep ] = '>=' + ver;
 				}
-				pkg.optionalDependencies[ dep ] = deps[ dep ];
 			}
 		}
 	}
@@ -120,70 +67,42 @@ async function fixDeps( pkg ) {
 				dep.endsWith( '/eslint-plugin' ) ||
 				dep.startsWith( 'eslint-config-' ) ||
 				dep.endsWith( '/eslint-config' ) ||
-				dep.startsWith( '@typescript-eslint/' )
+				dep.startsWith( '@typescript-eslint/' ) ||
+				dep === '@wordpress/theme'
 			) {
 				delete pkg.dependencies[ dep ];
 				pkg.peerDependencies[ dep ] = ver.replace( /^\^?/, '>=' );
 			}
 		}
-
-		// Doesn't really need these at all with eslint 9 and our config.
-		pkg.peerDependenciesMeta ??= {};
-		pkg.peerDependenciesMeta[ '@typescript-eslint/eslint-plugin' ] = { optional: true };
-		pkg.peerDependenciesMeta[ '@typescript-eslint/parser' ] = { optional: true };
 	}
 
-	// Unnecessarily explicit deps. I don't think we really even need @wordpress/babel-preset-default at all.
-	if ( pkg.name === '@wordpress/babel-preset-default' || pkg.name === '@wordpress/eslint-plugin' ) {
-		for ( const [ dep, ver ] of Object.entries( pkg.dependencies ) ) {
-			if ( dep.startsWith( '@babel/' ) && ! ver.startsWith( '^' ) && ! ver.startsWith( '>' ) ) {
-				pkg.dependencies[ dep ] = '^' + ver;
+	// Turn `@wordpress/stylelint-config` deps into peer deps too.
+	if ( pkg.name === '@wordpress/stylelint-config' ) {
+		for ( const [ dep, ver ] of Object.entries( pkg.peerDependencies ) ) {
+			if ( ! ver.startsWith( '>' ) ) {
+				pkg.peerDependencies[ dep ] = ver.replace( /^\^?/, '>=' );
 			}
+		}
+		for ( const [ dep, ver ] of Object.entries( pkg.dependencies ) ) {
+			delete pkg.dependencies[ dep ];
+			pkg.peerDependencies[ dep ] = ver.startsWith( '>' ) ? ver : ver.replace( /^\^?/, '>=' );
 		}
 	}
 
-	// Outdated dependency and unnecessarily explicit deps.
+	// Outdated dependencies
 	if ( pkg.name === '@wordpress/build' ) {
-		for ( const [ dep, ver ] of Object.entries( pkg.dependencies ) ) {
-			if ( ! ver.startsWith( '^' ) && ! ver.startsWith( '>' ) ) {
-				pkg.dependencies[ dep ] = '^' + ver;
-			}
-		}
 		if ( pkg.dependencies.cssnano === '^6.0.1' ) {
 			pkg.dependencies.cssnano = '^6 || ^7';
 		}
-	}
-
-	// Outdated dependency
-	if ( pkg.name === '@wordpress/jest-console' ) {
-		for ( const [ dep, ver ] of Object.entries( pkg.dependencies ) ) {
-			if ( dep.startsWith( 'jest-' ) && ver.startsWith( '^29.' ) ) {
-				pkg.dependencies[ dep ] = '>=' + ver.substring( 1 );
-			}
+		if ( pkg.dependencies.esbuild === '^0.27.2' ) {
+			pkg.dependencies.esbuild = '^0.27 || ^0.28';
 		}
 	}
 
-	// @wordpress/stylelint-config is still CJS, which caps how high we can upgrade.
-	// https://github.com/WordPress/gutenberg/issues/75047
-	if ( pkg.name === '@wordpress/stylelint-config' ) {
-		if ( pkg.dependencies?.[ '@stylistic/stylelint-plugin' ]?.startsWith( '^3.' ) ) {
-			pkg.dependencies[ '@stylistic/stylelint-plugin' ] = '^5';
-		}
-		if ( pkg.dependencies?.[ 'stylelint-config-recommended' ]?.startsWith( '^14.' ) ) {
-			pkg.dependencies[ 'stylelint-config-recommended' ] = '^17'; // 18 is ESM
-		}
-		if ( pkg.dependencies?.[ 'stylelint-config-recommended-scss' ]?.startsWith( '^14.' ) ) {
-			pkg.dependencies[ 'stylelint-config-recommended-scss' ] = '^16'; // 17 is ESM
-		}
-		if ( pkg.peerDependencies?.stylelint?.startsWith( '^16.' ) ) {
-			pkg.peerDependencies.stylelint = '^17';
-		}
-		if ( pkg.peerDependencies?.[ 'stylelint-scss' ]?.startsWith( '^6.' ) ) {
-			pkg.peerDependencies[ 'stylelint-scss' ] = '^7';
-		}
-	}
-	if ( pkg.name === '@wordpress/theme' && pkg.peerDependencies?.stylelint ) {
-		pkg.peerDependencies.stylelint = pkg.peerDependencies.stylelint.replace( /^(?:\^|>=)?/, '>=' );
+	// Rolldown 1.5+ starts reading `customConditions` from tsconfig, which breaks premium-analytics's wp-build build because it doesn't include the sass plugin for "bundling packages".
+	// p1797270496110489-slack-C0CFC7JLTRS
+	if ( pkg.name === '@wordpress/build' && pkg.dependencies?.rolldown ) {
+		pkg.dependencies.rolldown += ' <1.5.0';
 	}
 
 	// Update localtunnel axios dep to avoid CVE
@@ -202,29 +121,14 @@ async function fixDeps( pkg ) {
 		}
 	}
 
-	// Outdated dependency.
-	// https://github.com/jestjs/jest/issues/15236
-	if (
-		( pkg.name === 'babel-jest' || pkg.name === '@jest/transform' ) &&
-		pkg.dependencies[ 'babel-plugin-istanbul' ] === '^7.0.1'
-	) {
-		pkg.dependencies[ 'babel-plugin-istanbul' ] = '^8.0.0';
-	}
-
-	// Outdated dependency.
-	// https://github.com/egoist/rollup-plugin-postcss/issues/469
-	if ( pkg.name === 'rollup-plugin-postcss' && pkg.dependencies.cssnano === '^5.0.1' ) {
-		pkg.dependencies.cssnano = '^5.0.1 || ^6 || ^7';
-	}
-
-	// Missing dep or peer dep on @babel/runtime
-	// https://github.com/zillow/react-slider/issues/296
-	if (
-		pkg.name === 'react-slider' &&
-		! pkg.dependencies?.[ '@babel/runtime' ] &&
-		! pkg.peerDependencies?.[ '@babel/runtime' ]
-	) {
-		pkg.peerDependencies[ '@babel/runtime' ] = '^7';
+	// Update to avoid periodic CVEs. Upstream pins deps for "security" but doesn't respond all that quickly to new issues.
+	// https://github.com/open-cli-tools/concurrently/issues/598#issuecomment-4842564626
+	if ( pkg.name === 'concurrently' ) {
+		for ( const [ dep, ver ] of Object.entries( pkg.dependencies ) ) {
+			if ( ver.match( /^\d+(\.\d+)+$/ ) ) {
+				pkg.dependencies[ dep ] = '^' + ver;
+			}
+		}
 	}
 
 	// Apparently this package tried to switch from a dep to a peer dep, but screwed it up.
@@ -234,51 +138,61 @@ async function fixDeps( pkg ) {
 		delete pkg.peerDependenciesMeta?.ajv;
 	}
 
-	// Types packages have outdated deps. Reset all their `@wordpress/*` deps to star-version,
-	// which pnpm should 🤞 dedupe to match whatever is in use elsewhere in the monorepo.
-	// https://github.com/Automattic/jetpack/pull/35904#discussion_r1508681777
-	// Currently @types/wordpress__block-editor is the only one still in use; see also https://github.com/WordPress/gutenberg/issues/67691
-	if ( pkg.name.startsWith( '@types/wordpress__' ) && pkg.dependencies ) {
-		for ( const k of Object.keys( pkg.dependencies ) ) {
-			if ( k.startsWith( '@wordpress/' ) ) {
-				pkg.dependencies[ k ] = '*';
-			}
-		}
-	}
-
-	// Outdated, deprecated dependency.
-	// https://github.com/fontello/svg2ttf/issues/123
-	if ( pkg.name === 'svg2ttf' && pkg.dependencies?.[ '@xmldom/xmldom' ] === '^0.7.2' ) {
-		pkg.dependencies[ '@xmldom/xmldom' ] = '^0.9';
-	}
-
-	// Dependency on "latest" makes for many spurious updates. Leave it for the lockfile maintenance PRs.
-	// No upstream evident to report bugs to.
-	if ( pkg.name === '@paulirish/trace_engine' ) {
-		for ( const k of Object.keys( pkg.dependencies ) ) {
-			if ( pkg.dependencies[ k ] === 'latest' ) {
-				pkg.dependencies[ k ] = '*';
-			}
-		}
-	}
-
-	// Glob decided to deprecate everything <12, even though tons of stuff still depends on older versions.
-	// On the plus side, the net change from v10 to v13 is deleting the CLI from the package.
-	if ( pkg.dependencies?.glob?.match( /^\^1[0-2](?:\.\d+)*$/ ) ) {
-		pkg.dependencies.glob = '^13';
-	}
-	if ( pkg.peerDependencies?.glob?.match( /^\^1[0-2](?:\.\d+)*$/ ) ) {
-		pkg.dependencies.glob = '^13';
-	}
-
-	// `@base-ui/react` added a peer dependency on `date-fns`, but `@wordpress/ui` doesn't satisfy it.
-	// https://github.com/WordPress/gutenberg/issues/77395
+	// Outdated, vulnerable dep. Seems to work with the updated version.
+	// https://github.com/istanbuljs/load-nyc-config/issues/26
 	if (
-		( pkg.name === '@wordpress/ui' || pkg.name === '@wordpress/dataviews' ) &&
-		( ! pkg.dependencies?.[ 'date-fns' ] || ! pkg.dependencies?.[ '@date-fns/tz' ] )
+		pkg.name === '@istanbuljs/load-nyc-config' &&
+		pkg.dependencies?.[ 'js-yaml' ] === '^3.13.1'
 	) {
-		pkg.dependencies[ 'date-fns' ] ??= '^4.0.0';
-		pkg.dependencies[ '@date-fns/tz' ] ??= '^1.2.0';
+		pkg.dependencies[ 'js-yaml' ] = '^4.2.0';
+	}
+
+	// Outdated, overly strict dep. Already fixed upstream, but not yet released.
+	// https://github.com/socketio/socket.io/issues/5654
+	if ( pkg.name === 'engine.io-client' && pkg.dependencies?.ws === '~8.21.0' ) {
+		pkg.dependencies.ws = '^8.23.0';
+	}
+
+	// A one-off script (`projects/packages/jetpack-mu-wpcom/bin/sync-newspack-blocks.sh`) runs `jscodeshift`, which relies on
+	// outdated dependencies that fails our trust policy. Specifically, `jscodeshift` → `@babel/register` → really old `make-dir` v2 (to still support node <10.12) → `semver` v5.
+	if ( pkg.name === 'make-dir' && pkg.dependencies?.semver === '^5.6.0' ) {
+		pkg.dependencies.semver = '^7.7.3';
+	}
+
+	// Outdated dep with a deprecated sub-dep.
+	// https://github.com/istanbuljs/babel-plugin-istanbul/issues/337
+	if ( pkg.name === 'babel-plugin-istanbul' && pkg.dependencies[ 'test-exclude' ] === '^7.0.1' ) {
+		pkg.dependencies[ 'test-exclude' ] = '^8.0.0';
+	}
+
+	// Clear GHSA-3g3m-2fjr-6pw4 for various deps. Historically the process has taken a while.
+	// https://github.com/istanbuljs/test-exclude/issues/78
+	// https://github.com/jestjs/jest/issues/16529
+	// https://github.com/joshwooding/vite-plugin-react-docgen-typescript/issues/92
+	// (plus a few more upstreams with no report yet)
+	if ( pkg.dependencies?.glob?.startsWith( '^13' ) ) {
+		pkg.dependencies.glob += ' || ^14';
+	}
+
+	// Clear GHSA-g3hv-75wg-m249 for various deps. Historically the process has taken a while.
+	// https://github.com/eslint/eslint/issues/21463
+	// https://github.com/istanbuljs/test-exclude/issues/78
+	// https://github.com/typescript-eslint/typescript-eslint/issues/13125
+	if ( pkg.dependencies?.minimatch?.startsWith( '^10' ) ) {
+		pkg.dependencies.minimatch += ' || ^11';
+	}
+	// https://github.com/eslint-community/eslint-doc-generator/issues/1056
+	if (
+		pkg.name === 'eslint-doc-generator' &&
+		pkg.dependencies?.editorconfig?.startsWith( '^3.' )
+	) {
+		pkg.dependencies.editorconfig = '^4';
+	}
+
+	// We don't use this in our E2E runs, and it brings in a lot of extraneous deps (and CVE-2026-54285).
+	// (if you bring this back, do it by reverting the pnpmfile changes in commit e90548654eacfa7493388331dd644a6f927d16c5, don't just delete this bit).
+	if ( pkg.name === '@wordpress/e2e-test-utils-playwright' ) {
+		pkg.dependencies.lighthouse = 'workspace:@automattic/_jetpack-no-lighthouse@*';
 	}
 
 	return pkg;
@@ -293,10 +207,10 @@ async function fixDeps( pkg ) {
  * @return {object} Modified pkg.
  */
 function fixPeerDeps( pkg ) {
-	// Indirect deps that still depend on React <18.
+	// Deps that still depend on React <19.
 	const reactOldPkgs = new Set( [
-		// Still on 16.
-		'react-autosize-textarea', // @wordpress/block-editor <https://github.com/WordPress/gutenberg/issues/39619>
+		// Still on 18.
+		'@woocommerce/email-editor', // direct dep from plugins/jetpack
 	] );
 	if ( reactOldPkgs.has( pkg.name ) ) {
 		for ( const p of [ 'react', 'react-dom' ] ) {
@@ -305,18 +219,65 @@ function fixPeerDeps( pkg ) {
 			}
 
 			if (
-				pkg.peerDependencies[ p ].match( /(?:^|\|\|\s*)(?:\^16|16\.x)/ ) &&
-				! pkg.peerDependencies[ p ].match( /(?:^|\|\|\s*)(?:\^17|17\.x)/ )
+				pkg.peerDependencies[ p ].match( /(?:^|\|\|\s*)(?:\^18|18(?:\.\d+)?\.x)/ ) &&
+				! pkg.peerDependencies[ p ].match( /(?:^|\|\|\s*)(?:\^19|19(?:\.\d+)?\.x)/ )
 			) {
-				pkg.peerDependencies[ p ] += ' || ^17';
-			}
-			if (
-				pkg.peerDependencies[ p ].match( /(?:^|\|\|\s*)(?:\^17|17\.x)/ ) &&
-				! pkg.peerDependencies[ p ].match( /(?:^|\|\|\s*)(?:\^18|18\.x)/ )
-			) {
-				pkg.peerDependencies[ p ] += ' || ^18';
+				pkg.peerDependencies[ p ] += ' || ^19';
 			}
 		}
+	}
+
+	// Outdated eslint deps.
+	const eslintOldPkgs = new Set( [
+		'eslint-plugin-import', // https://github.com/import-js/eslint-plugin-import/issues/3227
+		'eslint-plugin-jsx-a11y', // https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/issues/1075
+		'eslint-plugin-react', // https://github.com/jsx-eslint/eslint-plugin-react/issues/3977
+	] );
+	if ( eslintOldPkgs.has( pkg.name ) ) {
+		for ( const p of [ 'eslint' ] ) {
+			if ( ! pkg.peerDependencies?.[ p ] ) {
+				continue;
+			}
+
+			if (
+				pkg.peerDependencies[ p ].match( /(?:^|\|\|\s*)(?:\^9|9\.x)/ ) &&
+				! pkg.peerDependencies[ p ].match( /(?:^|\|\|\s*)(?:\^10|10\.x)/ )
+			) {
+				pkg.peerDependencies[ p ] += ' || ^10';
+			}
+		}
+	}
+
+	// @wordpress/theme-build-tools includes plugins for various tools. Widen peer dependencies so it doesn't conflict.
+	// @see https://github.com/WordPress/gutenberg/pull/80267 for example
+	if ( pkg.name === '@wordpress/theme-build-tools' ) {
+		for ( const dep of [ 'esbuild', 'postcss', 'stylelint', 'vite' ] ) {
+			if ( pkg.peerDependencies[ dep ] && ! pkg.peerDependencies[ dep ].startsWith( '>' ) ) {
+				pkg.peerDependencies[ dep ] = pkg.peerDependencies[ dep ].replace( /^\^?/, '>=' );
+			}
+		}
+	}
+
+	// Bump problematic ranges for now; should be safe:
+	// p1792520152276519-slack-C05Q5HSS013
+	if (
+		pkg.name === '@automattic/launchpad' &&
+		pkg.peerDependencies?.[ '@wordpress/i18n' ] === '^6.21.0'
+	) {
+		pkg.peerDependencies[ '@wordpress/i18n' ] += ' || ^7.0.0';
+	}
+	if (
+		pkg.name === 'newspack-icons' &&
+		pkg.peerDependencies?.[ '@wordpress/primitives' ] === '^3.0.0 || ^4.0.0'
+	) {
+		pkg.peerDependencies[ '@wordpress/primitives' ] += ' || ^5.0.0';
+	}
+
+	// We use this under tsdown (Rolldown), not Rollup. The `rollup` peer is only used for one TypeScript type, and it being missing apparently makes no difference in our usage.
+	// @see https://github.com/mjeanroy/rollup-plugin-license/issues/2110
+	if ( pkg.name === 'rollup-plugin-license' ) {
+		pkg.peerDependenciesMeta ??= {};
+		pkg.peerDependenciesMeta.rollup = { optional: true };
 	}
 
 	// It assumes hoisting to find its plugins. Sigh. Add peer deps for the plugins we use.
@@ -326,23 +287,6 @@ function fixPeerDeps( pkg ) {
 		pkg.peerDependencies[ '@size-limit/file' ] = '*';
 		pkg.peerDependenciesMeta ??= {};
 		pkg.peerDependenciesMeta[ '@size-limit/file' ] = { optional: true };
-	}
-
-	// Override @automattic/launchpad peer dependency to use @wordpress/i18n v6 if it's on v5.
-	if (
-		pkg.name === '@automattic/launchpad' &&
-		pkg.peerDependencies?.[ '@wordpress/i18n' ] &&
-		pkg.peerDependencies?.[ '@wordpress/i18n' ].startsWith( '^5.' )
-	) {
-		pkg.peerDependencies[ '@wordpress/i18n' ] = '^6';
-	}
-
-	// Outdated peer dependency because Gutenberg is still on node 20.
-	if (
-		pkg.name === '@wordpress/e2e-test-utils-playwright' &&
-		! pkg.peerDependencies?.[ '@types/node' ]?.includes( '^24.' )
-	) {
-		pkg.peerDependencies[ '@types/node' ] += ' || ^24.0.0';
 	}
 
 	// Outdated dependency because Calypso is still on node 22.
@@ -359,26 +303,9 @@ function fixPeerDeps( pkg ) {
 		delete pkg.dependencies.sass;
 	}
 
-	// These packages went ESM-only in their latest versions, which breaks `@wordpress/stylelint-config`.
-	// So we need to keep older CJS versions for now, while bumping their stylelint peer deps.
-	// https://github.com/WordPress/gutenberg/issues/75047
-	if (
-		( pkg.name === 'stylelint-config-recommended' ||
-			pkg.name === 'stylelint-config-recommended-scss' ||
-			pkg.name === '@stylistic/stylelint-plugin' ||
-			pkg.name === 'stylelint-scss' ) &&
-		pkg.peerDependencies?.stylelint?.startsWith( '^16.' )
-	) {
-		pkg.peerDependencies.stylelint = '^17';
-	}
-
-	// 0.x versions treat `^` like `~`. Replace with `>=`.
-	if ( pkg.name === '@wordpress/build' && pkg.peerDependencies ) {
-		for ( const [ dep, ver ] of Object.entries( pkg.peerDependencies ) ) {
-			if ( ver.startsWith( '^0.' ) ) {
-				pkg.peerDependencies[ dep ] = '>=' + ver.substring( 1 );
-			}
-		}
+	// Having copies with and without the peer dep tends to break tests. So let's just make it non-optional.
+	if ( pkg.name === '@wordpress/data' ) {
+		delete pkg.peerDependenciesMeta?.[ '@types/react' ];
 	}
 
 	return pkg;
@@ -396,6 +323,22 @@ async function readPackage( pkg, context ) {
 	if ( pkg.name ) {
 		pkg = await fixDeps( pkg, context );
 		pkg = fixPeerDeps( pkg, context );
+
+		// CI hack.
+		if ( withReactVersion ) {
+			for ( const field of [
+				'dependencies',
+				'devDependencies',
+				'optionalDependencies',
+				'peerDependencies',
+			] ) {
+				for ( const dep of [ 'react', 'react-dom' ] ) {
+					if ( pkg[ field ]?.[ dep ] ) {
+						pkg[ field ][ dep ] = '^' + withReactVersion;
+					}
+				}
+			}
+		}
 	}
 	return pkg;
 }
@@ -405,20 +348,26 @@ async function readPackage( pkg, context ) {
  *
  * @see https://pnpm.io/pnpmfile#hooksafterallresolvedlockfile-context-lockfile--promiselockfile
  * @param {object} lockfile - Lockfile data.
- * @param {object} context  - Pnpm object of some sort.
  * @return {object} Modified lockfile.
  */
-function afterAllResolved( lockfile, context ) {
+function afterAllResolved( lockfile ) {
 	// If there's only one "importer", it's probably pnpx rather than the monorepo. Don't interfere.
 	if ( Object.keys( lockfile.importers ).length === 1 ) {
 		return lockfile;
 	}
 
-	for ( const [ k, v ] of Object.entries( lockfile.packages ) ) {
+	for ( const k of Object.keys( lockfile.packages ) ) {
 		// Forbid `@wordpress/scripts`. Brings in too many different versions of deps, like (as of March 2025) eslint 8 when we've already updated to eslint 9.
 		if ( k.startsWith( '@wordpress/scripts@' ) ) {
 			throw new Error(
 				"Please don't bring in `@wordpress/scripts`. It brings in different versions of a lot of dependencies, and we generally have our own way to do the things that it tries to do.\nFor example, instead of `wp-scripts build`, run `webpack` directly with a config based on our monorepo-internal `@automattic/jetpack-webpack-config` package."
+			);
+		}
+
+		// We want `@wordpress/i18n`, not `i18n-calypso`.
+		if ( k.startsWith( 'i18n-calypso@' ) ) {
+			throw new Error(
+				"Please don't bring in `i18n-calypso`. We use `@wordpress/i18n` for GlotPress compatibility."
 			);
 		}
 
@@ -438,19 +387,17 @@ function afterAllResolved( lockfile, context ) {
 			);
 		}
 
-		// Forbid installing webpack without webpack-cli. It results in lots of spurious lockfile changes.
-		// https://github.com/pnpm/pnpm/issues/3935
-		if ( k.startsWith( 'webpack@' ) && ! v.optionalDependencies?.[ 'webpack-cli' ] ) {
+		// Now that we've moved to React 19, prevent React 18 from being re-installed.
+		if (
+			! withReactVersion &&
+			( k.startsWith( 'react@18.' ) ||
+				k.startsWith( 'react-dom@18.' ) ||
+				k.startsWith( '@types/react@18.' ) ||
+				k.startsWith( '@types/react-dom@18.' ) )
+		) {
 			throw new Error(
-				"Something you've done is trying to add a dependency on webpack without webpack-cli.\nThis is not allowed, as it tends to result in pnpm lockfile flip-flopping.\nSee https://github.com/pnpm/pnpm/issues/3935 for the upstream bug report.\n"
-			);
-		}
-	}
-
-	for ( const fromPkg of Object.keys( wpPkgs ) ) {
-		if ( ! wpPkgFetches[ fromPkg ] ) {
-			context.log(
-				`pnpmfile hack needs updating: wpPkgs['${ fromPkg }'] was not used. Is it obsolete?`
+				// prettier-ignore
+				`We've moved to React 19. Something you've done has tried to install \`${ k }\`, which would be likely to cause problems.`
 			);
 		}
 	}

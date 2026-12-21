@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Plugin and theme editor: Stop emptying the edited file before core keeps its rollback copy.

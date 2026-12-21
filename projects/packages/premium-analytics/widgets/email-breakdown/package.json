@@ -1,0 +1,5 @@
+{
+	"name": "@automattic/jetpack-premium-analytics-widget-email-breakdown",
+	"private": true,
+	"type": "module"
+}

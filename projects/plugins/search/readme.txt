@@ -1,10 +1,10 @@
 === Jetpack Search ===
 Contributors: automattic, annamcphee, bluefuton, kangzj, jsnmoon, robfelty, gibrown, trakos, dognose24, a8ck3n
 Tags: search, filter, woocommerce search, ajax search, product search, free cloud-based search
-Requires at least: 6.8
-Requires PHP: 7.2
-Tested up to: 7.0
-Stable tag: 6.0.0
+Requires at least: 7.1
+Requires PHP: 7.4
+Tested up to: 7.2
+Stable tag: 9.1.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,29 +122,22 @@ If you are using the Jetpack Search free option, and you have more than 5000 rec
 5. Manage all of your Jetpack products, including Search, in a single place.
 
 == Changelog ==
-### 6.0.0 - 2026-04-10
+### 9.1.0 - 2026-12-18
 #### Added
-- Add Jetpack Protect details page for users without the dedicated Jetpack Protect plugin.
-- IDC: Add revalidation for IDCs.
+- Instant Search: Let a scoped search offer a wider scope when it finds nothing, for sites that configure one.
 
 #### Changed
-- Dependencies: Update lock file to keep root requirements in sync.
-- Instant Search: Show WooCommerce product filters in filter widget.
-- My Jetpack: Check red bubble notification async when cache is not available.
-- Remove header border-bottom from the admin page for a cleaner unified header appearance.
-- Search: Use the core WordPress spinner component for the dashboard loading state.
-- Switch to Native TypeScript compiler based on Go.
-- Update composer.lock.
-- Update design of the sidebar upsell.
-- Update package dependencies.
-
-#### Removed
-- General: Update minimum WordPress version to 6.8.
+- Admin menu: Draw a smaller Jetpack menu icon on WordPress 7.2 and later, so it sits better beside the new line icons, and center it vertically in the folded and mobile menus.
+- Connection: Let any connected administrator transfer connection ownership, not only the current owner.
+- Instant Search: Describe the results by their sort order, instead of always as "popular", when the search box is empty. Products sorted by relevance are still shown as popular.
+- My Jetpack: Compare free and paid Social features alongside Jetpack Pro when available.
+- Stats: Limit Stats abilities for AI agents to the last 30 days on sites without full Stats history.
 
 #### Fixed
-- Admin Page: Restore border on header component.
-- Fix TypeScript errors detected by tsgo.
-- Update e2e test selector for renamed footer CSS class.
+- Connection: Improve the security of requests to WordPress.com.
+- My Jetpack: Keep the "Popular upgrade" label white when other styles change paragraph colors.
+- My Jetpack: Show an error with a Reload button when the Overview can't load the site's features.
+- My Jetpack: Show consistent discount percentages and billing periods when comparing upgrade offers.
 
 == Testimonials ==
 

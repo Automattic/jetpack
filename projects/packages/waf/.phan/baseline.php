@@ -9,10 +9,8 @@
  */
 return [
     // # Issue statistics:
+    // PhanRedefineFunction : 5 occurrences
     // PhanTypeMismatchReturn : 5 occurrences
-    // PhanTypeMismatchReturnProbablyReal : 5 occurrences
-    // PhanPluginDuplicateConditionalNullCoalescing : 4 occurrences
-    // PhanRedefineFunction : 4 occurrences
     // PhanTypeMismatchArgument : 3 occurrences
     // PhanStaticCallToNonStatic : 2 occurrences
     // PhanTypeArraySuspiciousNullable : 2 occurrences
@@ -24,18 +22,19 @@ return [
     // PhanTypeMismatchArgumentNullableInternal : 1 occurrence
     // PhanTypeMismatchDefault : 1 occurrence
     // PhanTypeMismatchProperty : 1 occurrence
+    // PhanTypeMismatchReturnProbablyReal : 1 occurrence
     // PhanUndeclaredConstant : 1 occurrence
 
     // Currently, file_suppressions and directory_suppressions are the only supported suppressions
     'file_suppressions' => [
         'src/brute-force-protection/class-math-fallback.php' => ['PhanTypeMismatchArgument', 'PhanTypeMismatchDefault', 'PhanTypeMismatchProperty', 'PhanTypeMismatchReturnProbablyReal'],
-        'src/brute-force-protection/class-shared-functions.php' => ['PhanTypeComparisonToArray', 'PhanTypeMismatchReturnProbablyReal'],
+        'src/brute-force-protection/class-shared-functions.php' => ['PhanTypeComparisonToArray'],
         'src/class-brute-force-protection.php' => ['PhanStaticCallToNonStatic', 'PhanTypeMismatchArgumentNullable', 'PhanTypeMismatchReturn'],
         'src/class-compatibility.php' => ['PhanTypeMismatchArgument', 'PhanTypeMismatchArgumentNullableInternal'],
         'src/class-waf-constants.php' => ['PhanCoalescingNeverNull', 'PhanUndeclaredConstant'],
         'src/class-waf-operators.php' => ['PhanTypeMismatchReturn'],
         'src/class-waf-rules-manager.php' => ['PhanTypeMismatchArgument'],
-        'src/class-waf-runtime.php' => ['PhanPluginDuplicateConditionalNullCoalescing', 'PhanTypeArraySuspiciousNullable'],
+        'src/class-waf-runtime.php' => ['PhanTypeArraySuspiciousNullable'],
         'src/class-waf-transforms.php' => ['PhanPluginInvalidPregRegex', 'PhanTypeInvalidDimOffset'],
         'tests/php/unit/functions-wordpress.php' => ['PhanRedefineFunction'],
     ],

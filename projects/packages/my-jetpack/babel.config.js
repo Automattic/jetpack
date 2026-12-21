@@ -1,4 +1,7 @@
+import targets from '@automattic/jetpack-webpack-config/targets';
+
 const config = {
+	targets,
 	presets: [
 		[
 			'@automattic/jetpack-webpack-config/babel/preset',
@@ -7,4 +10,4 @@ const config = {
 	],
 };
 
-module.exports = config;
+export default config;

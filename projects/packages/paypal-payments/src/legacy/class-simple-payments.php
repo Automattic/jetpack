@@ -96,7 +96,7 @@ class Simple_Payments {
 		 *
 		 * @see https://developer.paypal.com/docs/integration/direct/express-checkout/integration-jsv4/add-paypal-button/
 		 */
-		wp_register_script( // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- Ignored here instead of on the $ver param line since wpcom isn't in sync with ruleset changes in: https://github.com/Automattic/jetpack/pull/28199
+		wp_register_script(
 			'paypal-checkout-js',
 			'https://www.paypalobjects.com/api/checkout.js',
 			array(),
@@ -129,6 +129,7 @@ class Simple_Payments {
 	private function register_init_hooks() {
 		add_action( 'init', array( $this, 'init_hook_action' ) );
 		add_action( 'rest_api_init', array( $this, 'register_meta_fields_in_rest_api' ) );
+		add_filter( 'rest_prepare_' . self::$post_type_product, array( $this, 'redact_spay_email_for_unauthorized' ), 10, 2 );
 	}
 
 	/**
@@ -148,6 +149,7 @@ class Simple_Payments {
 			$this->register_scripts_and_styles();
 		}
 		$this->register_shortcode();
+		add_filter( 'map_meta_cap', array( $this, 'map_ownership_meta_cap' ), 10, 4 );
 		$this->setup_cpts();
 
 		add_filter( 'the_content', array( $this, 'remove_auto_paragraph_from_product_description' ), 0 );
@@ -520,6 +522,35 @@ class Simple_Payments {
 	}
 
 	/**
+	 * Strip the seller's PayPal email (`spay_email`) from REST responses when the
+	 * requester cannot edit the product. The meta stays `show_in_rest => true` so
+	 * the block editor's read/write round-trip keeps working — but unauthenticated
+	 * or read-only callers no longer see the address in collection or single-item
+	 * responses for the `jp_pay_product` post type.
+	 *
+	 * @param mixed $response The response object (expected: \WP_REST_Response).
+	 * @param mixed $post     The product post (expected: \WP_Post).
+	 * @return mixed
+	 */
+	public function redact_spay_email_for_unauthorized( $response, $post ) {
+		if ( ! $response instanceof \WP_REST_Response || ! $post instanceof WP_Post ) {
+			return $response;
+		}
+
+		if ( current_user_can( 'edit_post', $post->ID ) ) {
+			return $response;
+		}
+
+		$data = $response->get_data();
+		if ( isset( $data['meta']['spay_email'] ) ) {
+			unset( $data['meta']['spay_email'] );
+			$response->set_data( $data );
+		}
+
+		return $response;
+	}
+
+	/**
 	 * Sanitize three-character ISO-4217 Simple payments currency
 	 *
 	 * List has to be in sync with list at the block's client side and widget's backend side:
@@ -585,6 +616,46 @@ class Simple_Payments {
 	}
 
 	/**
+	 * Require the `_others_posts` capability to edit or delete a product or order the user doesn't own.
+	 *
+	 * Core skips the author check because these post types register with `map_meta_cap` off; enabling it
+	 * would change `edit_posts` and `delete_posts` checks site-wide.
+	 *
+	 * @param string[] $caps    Primitive capabilities required of the user.
+	 * @param string   $cap     Capability being checked, already mapped to the post type's primitive.
+	 * @param int      $user_id User ID.
+	 * @param array    $args    Arguments; $args[0] is the post ID when checking a post capability.
+	 * @return string[]
+	 */
+	public function map_ownership_meta_cap( $caps, $cap, $user_id, $args ) {
+		if ( ! isset( $args[0] ) || ! in_array( $cap, array( 'edit_posts', 'delete_posts' ), true ) ) {
+			return $caps;
+		}
+
+		$post = get_post( $args[0] );
+		if ( ! $post instanceof WP_Post || ! in_array( $post->post_type, array( self::$post_type_product, self::$post_type_order ), true ) ) {
+			return $caps;
+		}
+
+		if ( (int) $post->post_author === (int) $user_id ) {
+			return $caps;
+		}
+
+		$post_type = get_post_type_object( $post->post_type );
+		if ( ! $post_type ) {
+			return $caps;
+		}
+
+		if ( $cap === $post_type->cap->edit_post ) {
+			$caps[] = 'edit_others_posts';
+		} elseif ( $cap === $post_type->cap->delete_post ) {
+			$caps[] = 'delete_others_posts';
+		}
+
+		return $caps;
+	}
+
+	/**
 	 * Sets up the custom post types for the module.
 	 */
 	public function setup_cpts() {
@@ -611,22 +682,23 @@ class Simple_Payments {
 			'read_private_posts' => 'read_private_posts',
 		);
 		$order_args         = array(
-			'label'               => esc_html_x( 'Order', 'noun: a quantity of goods or items purchased or sold', 'jetpack-paypal-payments' ),
-			'description'         => esc_html__( 'Simple Payments orders', 'jetpack-paypal-payments' ),
-			'supports'            => array( 'custom-fields', 'excerpt' ),
-			'hierarchical'        => false,
-			'public'              => false,
-			'show_ui'             => false,
-			'show_in_menu'        => false,
-			'show_in_admin_bar'   => false,
-			'show_in_nav_menus'   => false,
-			'can_export'          => true,
-			'has_archive'         => false,
-			'exclude_from_search' => true,
-			'publicly_queryable'  => false,
-			'rewrite'             => false,
-			'capabilities'        => $order_capabilities,
-			'show_in_rest'        => true,
+			'label'                 => esc_html_x( 'Order', 'noun: a quantity of goods or items purchased or sold', 'jetpack-paypal-payments' ),
+			'description'           => esc_html__( 'Simple Payments orders', 'jetpack-paypal-payments' ),
+			'supports'              => array( 'custom-fields', 'excerpt' ),
+			'hierarchical'          => false,
+			'public'                => false,
+			'show_ui'               => false,
+			'show_in_menu'          => false,
+			'show_in_admin_bar'     => false,
+			'show_in_nav_menus'     => false,
+			'can_export'            => true,
+			'has_archive'           => false,
+			'exclude_from_search'   => true,
+			'publicly_queryable'    => false,
+			'rewrite'               => false,
+			'capabilities'          => $order_capabilities,
+			'show_in_rest'          => true,
+			'rest_controller_class' => Order_REST_Controller::class,
 		);
 		register_post_type( self::$post_type_order, $order_args );
 

@@ -51,7 +51,7 @@ function jetpack_wpcom_maybe_convert_heif_to_jpg( $filename ) {
 	// Read the first 8 bytes of the file.
 	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 	$magic_bytes = file_get_contents( $filename, false, null, 4, 8 );
-	if ( false === in_array( $magic_bytes, $valid_magic_bytes, true ) ) {
+	if ( ! in_array( $magic_bytes, $valid_magic_bytes, true ) ) {
 		return false;
 	}
 
@@ -80,9 +80,18 @@ function jetpack_wpcom_maybe_convert_heif_to_jpg( $filename ) {
 		return false;
 	}
 
+	// photon-opencv drops a HEIC's metadata, so exiftool copies the AI marker across.
+	require_once __DIR__ . '/class-jetpack-wpcom-ai-marker.php';
+	$ai_marker           = new Jetpack_WPCOM_AI_Marker( 'heif2jpg_ai_marker' );
+	$digital_source_type = $ai_marker->read( $filename );
+
 	$img->setimageformat( 'jpg' );
 	// This should never fail
 	$img->writeimage( $filename );
+
+	if ( '' !== $digital_source_type ) {
+		$ai_marker->write( $filename, $digital_source_type );
+	}
 
 	return true;
 }
@@ -117,7 +126,7 @@ function jetpack_wpcom_maybe_log_heif_to_jpg( $params = array() ) {
  * @return array The file array.
  */
 function jetpack_wpcom_transparently_convert_heif_upload_to_jpg( $file ) {
-	if ( ! class_exists( 'Photon_OpenCV' ) ) {
+	if ( ! class_exists( 'Photon_OpenCV' ) || ! $file ) {
 		return $file;
 	}
 

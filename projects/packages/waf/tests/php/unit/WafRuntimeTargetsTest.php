@@ -11,12 +11,29 @@ use Automattic\Jetpack\Waf\Waf_Runtime;
 use Automattic\Jetpack\Waf\Waf_Transforms;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * Runtime test suite.
  */
-#[AllowMockObjectsWithoutExpectations /* getStubBuilder() (for partial stubs) doesn't exist until PHPUnit 12.5. */ ]
+#[AllowMockObjectsWithoutExpectations /* getStubBuilder() (for partial stubs) doesn't exist until PHPUnit 12.5. */]
 final class WafRuntimeTargetsTest extends PHPUnit\Framework\TestCase {
+
+	/**
+	 * An unknown target is skipped without output.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function testUnknownTargetIsSkipped() {
+		$runtime = new Waf_Runtime( new Waf_Transforms(), new Waf_Operators() );
+
+		$this->expectOutputString( '' );
+		$this->assertSame( array(), $runtime->normalize_targets( array( 'not_a_target' => array() ) ) );
+	}
 
 	/**
 	 * Test key/value targets  REQUEST_HEADERS, TX, IP, REQUEST_COOKIES, ARGS, ARGS_POST, ARGS_GET, FILES

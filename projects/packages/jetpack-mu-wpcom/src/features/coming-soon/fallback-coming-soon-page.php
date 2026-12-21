@@ -89,7 +89,31 @@ nocache_headers();
 		<meta charset="<?php esc_attr( bloginfo( 'charset' ) ); ?>" />
 		<meta name="description" content="<?php echo esc_attr( get_bloginfo( 'description' ) ); ?>" />
 		<meta name="viewport" content="width=device-width" />
-		<?php wp_head(); ?>
+		<?php
+		// A visitor who followed a link from a page opened with a share link has already been let in,
+		// but the link has no share code and the browser may not have sent the share cookie (cross-site
+		// frame, in-app browser, blocked cookies). Reload with the code from the referring page of this
+		// site; the server validates it. This runs in the browser so it also works when a page cache
+		// serves this page. A URL that already has a share code is left alone, so an invalid code does
+		// not loop.
+		wp_print_inline_script_tag(
+			'( function () {
+				var url = new URL( window.location.href );
+				var referrer;
+				try {
+					referrer = new URL( document.referrer );
+				} catch ( e ) {
+					return;
+				}
+				var share = referrer.searchParams.get( "share" );
+				if ( share && referrer.host === url.host && ! url.searchParams.has( "share" ) ) {
+					url.searchParams.set( "share", share );
+					window.location.replace( url.href );
+				}
+			} )();'
+		);
+		wp_head();
+		?>
 		<style type="text/css">
 			html {
 				/* No admin bar nor marketing bar on this page */

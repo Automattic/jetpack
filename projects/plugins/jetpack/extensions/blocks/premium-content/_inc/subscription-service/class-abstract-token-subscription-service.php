@@ -25,6 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 abstract class Abstract_Token_Subscription_Service implements Subscription_Service {
 
 	const JWT_AUTH_TOKEN_COOKIE_NAME                   = 'wp-jp-premium-content-session'; // wp prefix helps with skipping batcache
+	const SILENT_SUBSCRIBER_CHECK_COOKIE               = 'jp-sub-check';
 	const DECODE_EXCEPTION_FEATURE                     = 'memberships';
 	const DECODE_EXCEPTION_MESSAGE                     = 'Problem decoding provided token';
 	const REST_URL_ORIGIN                              = 'https://subscribe.wordpress.com/';
@@ -41,6 +42,13 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 	 * @var int|null
 	 */
 	protected $user_id = null;
+
+	/**
+	 * Whether editorial permissions satisfy subscription requirements.
+	 *
+	 * @var bool
+	 */
+	private $allow_editor_access = true;
 
 	/**
 	 * Constructor
@@ -70,11 +78,178 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 		$token = $this->token_from_request();
 		if ( null !== $token ) {
 			$this->set_token_cookie( $token );
+			$this->maybe_link_wpcom_user_id( $token );
 			return $token;
 		}
 
 		return $this->token_from_cookie();
 	}
+
+	/**
+	 * Self-heals the local user's wpcom_user_id meta from a freshly-verified magic-link
+	 * token, so future requests can resolve this visitor's subscriptions via the
+	 * authoritative filter (see get_subscriptions_for_logged_in_user() in access-check.php)
+	 * without needing another magic-link round trip once the token/cookie expires.
+	 *
+	 * Safe because the token's user_id was just verified by WordPress.com's own session
+	 * at subscribe.wordpress.com -- never read from anything stored locally. A local
+	 * account's email is not proof of identity by itself (anyone with admin access could
+	 * type in any email when creating a local user), so this additionally requires the
+	 * local account's own email to match the token's blog_subscriber email before linking,
+	 * to avoid mis-linking a local account to whichever WordPress.com session happens to
+	 * be active in the browser (e.g. a shared device) when the two aren't otherwise related.
+	 *
+	 * @param string $token The raw token string from the incoming request.
+	 * @return void
+	 */
+	private function maybe_link_wpcom_user_id( $token ) {
+		if ( ! is_user_logged_in() ) {
+			return;
+		}
+
+		$payload = $this->decode_token( $token );
+		if ( empty( $payload['user_id'] ) || empty( $payload['blog_subscriber'] ) ) {
+			return;
+		}
+
+		$local_user = wp_get_current_user();
+		if ( strcasecmp( $local_user->user_email, $payload['blog_subscriber'] ) !== 0 ) {
+			return;
+		}
+
+		if ( (int) get_user_meta( $local_user->ID, 'wpcom_user_id', true ) === (int) $payload['user_id'] ) {
+			return;
+		}
+
+		update_user_meta( $local_user->ID, 'wpcom_user_id', (int) $payload['user_id'] );
+	}
+
+	/**
+	 * Attempt to refresh the current token against the WordPress.com refresh endpoint
+	 * and, on success, persist the fresh token in the cookie and return the decoded
+	 * payload.
+	 *
+	 * This is called when a subscriber has a JWT token whose subscription data is
+	 * stale (e.g. the cookie contains an old end_date from before a Stripe renewal).
+	 * The refresh endpoint accepts the existing token, re-queries billing, and
+	 * returns a fresh token reflecting current subscription state.
+	 *
+	 * @return array|null Decoded fresh payload on success, null on any failure.
+	 */
+	public function refresh_token_payload() {
+		$current_token = $this->get_and_set_token_from_request();
+		if ( empty( $current_token ) ) {
+			return null;
+		}
+
+		$fresh_token = $this->fetch_refreshed_token( $current_token );
+		if ( empty( $fresh_token ) ) {
+			return null;
+		}
+
+		$fresh_payload = $this->decode_token( $fresh_token );
+		if ( empty( $fresh_payload ) ) {
+			return null;
+		}
+
+		$this->set_token_cookie( $fresh_token );
+		return $fresh_payload;
+	}
+
+	/**
+	 * POST the current token to the WordPress.com memberships token-refresh endpoint
+	 * and return a fresh JWT string, or null on any failure.
+	 *
+	 * Endpoint contract (POST /sites/<site_id>/memberships/token/refresh):
+	 *  - 200 + { success: true,  jwt_token: "<jwt>" } → fresh token; return it.
+	 *  - 200 + { success: false, ... }                → wpcom refused the refresh
+	 *    (token no longer eligible, or signature/site/user check failed).
+	 *    Deterministic; clear the cookie so the visitor is routed through the normal
+	 *    auth flow on the next page load.
+	 *  - Anything else (non-200, WP_Error, network timeout, malformed body) → transient;
+	 *    leave the cookie alone so a temporary outage does not mass-log-out subscribers.
+	 *
+	 * @param string $current_token The token to present for refresh.
+	 * @return string|null Fresh token string, or null on failure.
+	 */
+	protected function fetch_refreshed_token( $current_token ) {
+		$site_id = (int) $this->get_site_id();
+		if ( $site_id <= 0 ) {
+			return null;
+		}
+
+		$response = wp_remote_post(
+			sprintf(
+				'https://public-api.wordpress.com/rest/v1.1/sites/%d/memberships/token/refresh',
+				$site_id
+			),
+			array(
+				'timeout' => 5,
+				'headers' => array( 'Content-Type' => 'application/json' ),
+				'body'    => wp_json_encode(
+					array( 'jwt_token' => $current_token ),
+					JSON_UNESCAPED_SLASHES
+				),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return null;
+		}
+
+		if ( 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			return null;
+		}
+
+		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( ! is_array( $body ) || ! isset( $body['success'] ) ) {
+			return null;
+		}
+
+		if ( true === $body['success'] ) {
+			if ( ! empty( $body['jwt_token'] ) && is_string( $body['jwt_token'] ) ) {
+				return $body['jwt_token'];
+			}
+			// Malformed 200: success: true but no usable jwt_token. Treat as transient —
+			// leave the cookie alone rather than logging the visitor out over a response
+			// shape problem.
+			return null;
+		}
+
+		// success === false → deterministic auth failure. Clear cookie.
+		self::clear_token_cookie();
+		return null;
+	}
+
+	/**
+	 * Whether the token already carries a subscription whose product_id matches one of
+	 * the required plans. Used to gate the refresh path: combined with `validate_subscriptions`
+	 * having returned false, a match here implies the matching subscription's end_date is
+	 * in the past — the only case the refresh endpoint can help with.
+	 *
+	 * @param int[] $valid_plan_ids      Plan IDs required by the post.
+	 * @param array $token_subscriptions Subscriptions from the current token (keyed by product_id).
+	 * @return bool
+	 */
+	public function token_has_matching_product( array $valid_plan_ids, array $token_subscriptions ) {
+		if ( empty( $token_subscriptions ) ) {
+			return false;
+		}
+		foreach ( $valid_plan_ids as $plan_id ) {
+			$product_id = (int) get_post_meta( $plan_id, 'jetpack_memberships_product_id', true );
+			if ( $product_id > 0 && isset( $token_subscriptions[ $product_id ] ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Get the site ID for the current site.
+	 *
+	 * @return int
+	 */
+	abstract public function get_site_id();
 
 	/**
 	 * Get the token payload .
@@ -119,12 +294,13 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 	 *
 	 * @inheritDoc
 	 *
-	 * @param array $valid_plan_ids List of valid plan IDs.
-	 * @param array $access_level Access level for content.
+	 * @param array    $valid_plan_ids List of valid plan IDs.
+	 * @param string   $access_level Access level for content.
+	 * @param int|null $post_id Post to gate against. Defaults to the loop post, which is only right while rendering it.
 	 *
 	 * @return bool Whether the user can view the content
 	 */
-	public function visitor_can_view_content( $valid_plan_ids, $access_level ) {
+	public function visitor_can_view_content( $valid_plan_ids, $access_level, $post_id = null ) {
 		global $current_user;
 		$old_user = $current_user; // backup the current user so we can set the current user to the token user for paywall purposes
 
@@ -156,12 +332,51 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 			);
 			$subscriptions      = (array) $payload['subscriptions'];
 			$is_paid_subscriber = static::validate_subscriptions( $valid_plan_ids, $subscriptions );
+
+			// Only attempt a refresh in the specific stale-end_date case: the token already carries a
+			// subscription whose product_id matches one of the required plans, but validation failed
+			// (which, given the match, can only be because end_date is in the past). This excludes
+			// free subscribers, tier mismatches, and cancellations from triggering an HTTP call on
+			// every render.
+			if (
+				! $is_paid_subscriber
+				&& ! empty( $valid_plan_ids )
+				&& $this->token_has_matching_product( $valid_plan_ids, $subscriptions )
+			) {
+				$fresh_payload = $this->refresh_token_payload();
+				if ( ! empty( $fresh_payload ) ) {
+					$payload            = $fresh_payload;
+					$is_blog_subscriber = isset( $payload['blog_sub'] ) && self::BLOG_SUB_ACTIVE === $payload['blog_sub'];
+					$subscriptions      = isset( $payload['subscriptions'] ) ? (array) $payload['subscriptions'] : array();
+					$is_paid_subscriber = static::validate_subscriptions( $valid_plan_ids, $subscriptions );
+				}
+			}
 		}
 
-		$has_access = $this->user_has_access( $access_level, $is_blog_subscriber, $is_paid_subscriber, get_the_ID(), $subscriptions );
+		$has_access = $this->user_has_access( $access_level, $is_blog_subscriber, $is_paid_subscriber, null === $post_id ? get_the_ID() : $post_id, $subscriptions );
 		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		$current_user = $old_user;
 		return $has_access;
+	}
+
+	/**
+	 * Check subscription entitlement without granting access for editing the post.
+	 *
+	 * @since 16.4
+	 *
+	 * @param array    $valid_plan_ids Required subscription plan IDs.
+	 * @param string   $access_level   Required access level.
+	 * @param int|null $post_id        Post to check, or the loop post when omitted.
+	 * @return bool Whether the visitor meets the subscription requirement.
+	 */
+	public function visitor_has_subscription_access( $valid_plan_ids, $access_level, $post_id = null ) {
+		$allow_editor_access       = $this->allow_editor_access;
+		$this->allow_editor_access = false;
+		try {
+			return $this->visitor_can_view_content( $valid_plan_ids, $access_level, $post_id );
+		} finally {
+			$this->allow_editor_access = $allow_editor_access;
+		}
 	}
 
 	/**
@@ -206,7 +421,7 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 	 */
 	protected function user_has_access( $access_level, $is_blog_subscriber, $is_paid_subscriber, $post_id, $user_abbreviated_subscriptions ) {
 
-		if ( is_user_logged_in() && current_user_can( 'edit_post', $post_id ) ) {
+		if ( $this->allow_editor_access && is_user_logged_in() && current_user_can( 'edit_post', $post_id ) ) {
 			// Admin has access
 			$has_access = true;
 		} else {
@@ -428,9 +643,8 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 		foreach ( $user_abbreviated_subscriptions as $subscription_plan_id => $details ) {
 			$details = (array) $details;
 
-			$end = is_int( $details['end_date'] ) ? $details['end_date'] : strtotime( $details['end_date'] );
-			if ( $end < time() ) {
-				// subscription not active anymore
+			if ( ! self::subscription_grants_access( $details ) ) {
+				// Subscription not active anymore (its end_date day has fully passed).
 				continue;
 			}
 
@@ -556,37 +770,68 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 	/**
 	 * Store the auth cookie.
 	 *
+	 * Updates `$_COOKIE` in memory so subsequent code in the same request (e.g. another
+	 * Premium Content block on the same post) reads the new value and doesn't re-trigger
+	 * a refresh against a now-stale value. The Set-Cookie header is emitted via the
+	 * standard `setcookie()` — on Atomic / wpcom the response is output-buffered so this
+	 * still works during `the_content`; on stricter self-hosted setups the header may
+	 * silently be dropped after output starts, in which case the browser keeps the prior
+	 * cookie value and the refresh fires again on the next visit (correct degradation).
+	 *
 	 * @param  string $token Auth token.
 	 * @return void
 	 */
 	private function set_token_cookie( $token ) {
+		if ( empty( $token ) ) {
+			return;
+		}
+
+		$_COOKIE[ self::JWT_AUTH_TOKEN_COOKIE_NAME ] = $token;
+
 		if ( defined( 'TESTING_IN_JETPACK' ) && TESTING_IN_JETPACK ) {
 			return;
 		}
 
-		if ( ! empty( $token ) && ! headers_sent() ) {
+		if ( ! headers_sent() ) {
 			// phpcs:ignore Jetpack.Functions.SetCookie.FoundNonHTTPOnlyFalse
 			setcookie( self::JWT_AUTH_TOKEN_COOKIE_NAME, $token, strtotime( '+1 month' ), '/', '', is_ssl(), false );
 		}
 	}
 
 	/**
-	 * Clear the auth cookie.
+	 * Clear the auth cookie. Mirrors set_token_cookie(): updates `$_COOKIE` for
+	 * in-request consistency, then emits a clearing Set-Cookie header.
 	 */
 	public static function clear_token_cookie() {
+		unset( $_COOKIE[ self::JWT_AUTH_TOKEN_COOKIE_NAME ] );
+
 		if ( defined( 'TESTING_IN_JETPACK' ) && TESTING_IN_JETPACK ) {
 			return;
 		}
 
-		if ( ! self::has_token_from_cookie() ) {
-			return;
-		}
-
-		unset( $_COOKIE[ self::JWT_AUTH_TOKEN_COOKIE_NAME ] );
-
 		if ( ! headers_sent() ) {
 			// phpcs:ignore Jetpack.Functions.SetCookie.FoundNonHTTPOnlyFalse
 			setcookie( self::JWT_AUTH_TOKEN_COOKIE_NAME, '', 1, '/', '', is_ssl(), false );
+		}
+	}
+
+	/**
+	 * Pause the paywall's silent subscriber check for a month, so a subscriber who logs out
+	 * isn't signed straight back in from their WordPress.com session. The check's script
+	 * reads this cookie, so it can't be httponly.
+	 *
+	 * @since 16.5
+	 */
+	public static function pause_silent_subscriber_check() {
+		$_COOKIE[ self::SILENT_SUBSCRIBER_CHECK_COOKIE ] = '1';
+
+		if ( defined( 'TESTING_IN_JETPACK' ) && TESTING_IN_JETPACK ) {
+			return;
+		}
+
+		if ( ! headers_sent() ) {
+			// phpcs:ignore Jetpack.Functions.SetCookie.FoundNonHTTPOnlyFalse
+			setcookie( self::SILENT_SUBSCRIBER_CHECK_COOKIE, '1', strtotime( '+1 month' ), '/', '', is_ssl(), false );
 		}
 	}
 
@@ -609,11 +854,51 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 	}
 
 	/**
+	 * Return true if an abbreviated subscription currently grants access.
+	 *
+	 * Access is granted through the end of the subscription's end_date day
+	 * (23:59:59 UTC), not the exact end_date timestamp. Memberships store
+	 * end_date as the precise purchase timestamp, while billing renews via a
+	 * deferred day-0 job that can run several hours after that timestamp. Since
+	 * the wider platform already treats end-of-day as the formal expiration
+	 * time for subscriptions, expiring at EOD here keeps a same-day auto-renewal
+	 * from cutting off access before its renewal completes, and aligns Paid
+	 * Content with the rest of WordPress.com / Jetpack.
+	 *
+	 * Cancelled and otherwise inactive subscriptions never reach this check —
+	 * they are dropped by the `'active' === status` filter in
+	 * abbreviate_subscriptions() — so this only ever extends an already-active
+	 * subscription to the end of its final day.
+	 *
+	 * @param object|array $subscription Abbreviated subscription (see abbreviate_subscriptions()).
+	 *
+	 * @return bool
+	 */
+	protected static function subscription_grants_access( $subscription ) {
+		$subscription = (array) $subscription;
+		if ( empty( $subscription['end_date'] ) ) {
+			return false;
+		}
+
+		$end = is_int( $subscription['end_date'] ) ? $subscription['end_date'] : strtotime( $subscription['end_date'] );
+		if ( false === $end ) {
+			return false;
+		}
+
+		// Expire at the end of the end_date's day (UTC), matching the platform's
+		// formal expiration convention rather than the exact purchase timestamp.
+		$end_of_day = strtotime( gmdate( 'Y-m-d 23:59:59', $end ) . ' UTC' );
+
+		return $end_of_day >= time();
+	}
+
+	/**
 	 * Return true if any ID/date pairs are valid. Otherwise false.
 	 *
 	 * @param int[]    $valid_plan_ids List of valid plan IDs.
 	 * @param object[] $token_subscriptions : ID must exist in the provided <code>$valid_subscriptions</code> parameter.
-	 *                                                            The provided end date needs to be greater than <code>now()</code>.
+	 *                                                            The provided end date needs to fall on or after today,
+	 *                                                            i.e. access lasts through the end of the end_date day (UTC).
 	 *
 	 * @return bool
 	 */
@@ -629,8 +914,7 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 
 		foreach ( $token_subscriptions as $product_id => $token_subscription ) {
 			if ( in_array( intval( $product_id ), $product_ids, true ) ) {
-				$end = is_int( $token_subscription->end_date ) ? $token_subscription->end_date : strtotime( $token_subscription->end_date );
-				if ( $end > time() ) {
+				if ( static::subscription_grants_access( $token_subscription ) ) {
 					return true;
 				}
 			}

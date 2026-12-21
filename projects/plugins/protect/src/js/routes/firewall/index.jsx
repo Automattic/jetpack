@@ -1,13 +1,7 @@
-import {
-	Button,
-	Col,
-	Container,
-	Text,
-	ToggleControl,
-	ContextualUpgradeTrigger,
-	useBreakpointMatch,
-} from '@automattic/jetpack-components';
-import { Popover } from '@wordpress/components';
+import { Button, Col, Container, Text } from '@automattic/jetpack-components';
+import { speak } from '@wordpress/a11y';
+import { Popover, ToggleControl } from '@wordpress/components';
+import { useViewportMatch } from '@wordpress/compose';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Icon, closeSmall } from '@wordpress/icons';
@@ -15,6 +9,7 @@ import { Notice } from '@wordpress/ui';
 import moment from 'moment';
 import { useCallback, useEffect, useState, useMemo } from 'react';
 import Textarea from '../../components/textarea';
+import UpgradeNotice from '../../components/upgrade-notice';
 import { FREE_PLUGIN_SUPPORT_URL, PAID_PLUGIN_SUPPORT_URL } from '../../constants';
 import useWafUpgradeSeenMutation from '../../data/waf/use-waf-upgrade-seen-mutation';
 import useAnalyticsTracks from '../../hooks/use-analytics-tracks';
@@ -28,7 +23,7 @@ import styles from './styles.module.scss';
 const ADMIN_URL = window?.jetpackProtectInitialState?.adminUrl;
 
 const FirewallPage = () => {
-	const [ isSmall ] = useBreakpointMatch( [ 'sm', 'lg' ], [ null, '<' ] );
+	const isSmall = useViewportMatch( 'small', '<' );
 	const {
 		config: {
 			jetpackWafAutomaticRules,
@@ -53,7 +48,7 @@ const FirewallPage = () => {
 		toggleIpBlockList,
 		saveIpBlockList,
 		toggleBruteForceProtection,
-		toggleWaf,
+		enableWaf,
 	} = useWafData();
 	const { hasPlan } = usePlan();
 	const { upgradePlan } = usePlan( { redirectUrl: `${ ADMIN_URL }#/firewall` } );
@@ -217,6 +212,18 @@ const FirewallPage = () => {
 		},
 	} );
 
+	useEffect( () => {
+		if ( wafSupported && ! isWafModuleEnabled ) {
+			speak(
+				__(
+					'Jetpack Firewall is currently disabled. Re-enable the Firewall to continue.',
+					'jetpack-protect'
+				),
+				'assertive'
+			);
+		}
+	}, [ wafSupported, isWafModuleEnabled ] );
+
 	/**
 	 * Module Disabled Notice
 	 */
@@ -229,7 +236,7 @@ const FirewallPage = () => {
 				<Text>{ __( 'Re-enable the Firewall to continue.', 'jetpack-protect' ) }</Text>
 			</Notice.Description>
 			<Notice.Actions>
-				<Notice.ActionButton onClick={ toggleWaf } loading={ isToggling } disabled={ isToggling }>
+				<Notice.ActionButton onClick={ enableWaf } loading={ isToggling } disabled={ isToggling }>
 					{ __( 'Enable Firewall', 'jetpack-protect' ) }
 				</Notice.ActionButton>
 			</Notice.Actions>
@@ -251,6 +258,7 @@ const FirewallPage = () => {
 						checked={ canToggleAutomaticRules ? jetpackWafAutomaticRules : false }
 						onChange={ handleAutomaticRulesChange }
 						disabled={ ! canEditFirewallSettings || ! canToggleAutomaticRules || isUpdating }
+						__nextHasNoMarginBottom={ true }
 					/>
 					{ hasPlan && upgradeIsSeen === false && (
 						<Popover noArrow={ false } offset={ 8 } position={ 'top right' } inline={ true }>
@@ -350,7 +358,7 @@ const FirewallPage = () => {
 			</div>
 			{ ! hasPlan && (
 				<div className={ styles[ 'upgrade-trigger-section' ] }>
-					<ContextualUpgradeTrigger
+					<UpgradeNotice
 						className={ styles[ 'upgrade-trigger' ] }
 						description={
 							! canToggleAutomaticRules
@@ -359,7 +367,7 @@ const FirewallPage = () => {
 										'Your site is not receiving the latest updates to automatic rules',
 										'jetpack-protect',
 										/* dummy arg to avoid bad minification */ 0
-								  )
+									)
 						}
 						cta={
 							! canToggleAutomaticRules
@@ -368,7 +376,7 @@ const FirewallPage = () => {
 										'Upgrade to keep your site secure with up-to-date firewall rules',
 										'jetpack-protect',
 										/* dummy arg to avoid bad minification */ 0
-								  )
+									)
 						}
 						onClick={ getScan }
 					/>
@@ -384,12 +392,13 @@ const FirewallPage = () => {
 					checked={ isBruteForceModuleEnabled }
 					onChange={ toggleBruteForceProtection }
 					disabled={ isUpdating }
-					aria-label={ __( 'Brute force protection', 'jetpack-protect' ) }
+					aria-label={ __( 'Login protection', 'jetpack-protect' ) }
+					__nextHasNoMarginBottom={ true }
 				/>
 			</div>
 			<div className={ styles[ 'toggle-section__content' ] }>
 				<Text variant="title-medium" mb={ 2 }>
-					{ __( 'Brute force protection', 'jetpack-protect' ) }
+					{ __( 'Login protection', 'jetpack-protect' ) }
 				</Text>
 				<Text>
 					{ __(
@@ -413,6 +422,7 @@ const FirewallPage = () => {
 					onChange={ toggleIpBlockList }
 					disabled={ ! canEditFirewallSettings }
 					aria-label={ __( 'Block IP addresses', 'jetpack-protect' ) }
+					__nextHasNoMarginBottom={ true }
 				/>
 			</div>
 			<div className={ styles[ 'toggle-section__content' ] }>
@@ -469,6 +479,7 @@ const FirewallPage = () => {
 						onChange={ toggleIpAllowList }
 						disabled={ isUpdating }
 						aria-label={ __( 'Trusted IP addresses', 'jetpack-protect' ) }
+						__nextHasNoMarginBottom={ true }
 					/>
 				</div>
 				<div className={ styles[ 'toggle-section__content' ] }>
@@ -503,28 +514,32 @@ const FirewallPage = () => {
 					) }
 					{ jetpackWafIpAllowListEnabled && (
 						<div className={ styles[ 'allow-list-button-container' ] }>
-							<div>
-								<Text variant="body-small" className={ styles[ 'allow-list-current-ip' ] }>
-									{ createInterpolateElement(
-										sprintf(
-											// translators: %s: current IP address of the user
-											__( 'Your current IP: <strong>%s</strong>', 'jetpack-protect' ),
-											currentIp
-										),
-										{
-											strong: <strong />,
-										}
-									) }
-								</Text>
-								<Button
-									variant={ 'secondary' }
-									size={ 'small' }
-									onClick={ addCurrentIpToAllowList }
-									disabled={ ! canEditIpAllowList || isCurrentIpAllowed || isUpdating }
-								>
-									{ __( '+ Add to Allow List', 'jetpack-protect' ) }
-								</Button>
-							</div>
+							{ currentIp ? (
+								<div>
+									<Text variant="body-small" className={ styles[ 'allow-list-current-ip' ] }>
+										{ createInterpolateElement(
+											sprintf(
+												// translators: %s: current IP address of the user
+												__( 'Your current IP: <strong>%s</strong>', 'jetpack-protect' ),
+												currentIp
+											),
+											{
+												strong: <strong />,
+											}
+										) }
+									</Text>
+									<Button
+										variant={ 'secondary' }
+										size={ 'small' }
+										onClick={ addCurrentIpToAllowList }
+										disabled={ ! canEditIpAllowList || isCurrentIpAllowed || isUpdating }
+									>
+										{ __( '+ Add to Allow List', 'jetpack-protect' ) }
+									</Button>
+								</div>
+							) : (
+								<div />
+							) }
 							<Button
 								onClick={ saveIpAllowListChanges }
 								isLoading={ isUpdating }

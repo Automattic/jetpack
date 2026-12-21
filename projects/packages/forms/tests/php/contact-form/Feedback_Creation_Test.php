@@ -9,7 +9,7 @@
 
 namespace Automattic\Jetpack\Forms\ContactForm;
 
-require_once __DIR__ . '/class-utility.php'; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath
+require_once __DIR__ . '/class-utility.php';
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use WorDBless\BaseTestCase;
@@ -23,11 +23,32 @@ use WorDBless\BaseTestCase;
 class Feedback_Creation_Test extends BaseTestCase {
 
 	/**
+	 * Query stubs this test registered on `wordbless_wpdb_query_results`.
+	 *
+	 * @var callable[]
+	 */
+	private $query_stubs = array();
+
+	/**
 	 * Clean up after each test.
 	 */
 	protected function tear_down() {
+		$this->remove_query_stubs();
 		parent::tear_down();
-		remove_all_filters( 'wordbless_wpdb_query_results' );
+	}
+
+	/**
+	 * Remove the query stubs this test registered.
+	 *
+	 * Only the stubs registered here: `wordbless_wpdb_query_results` is how
+	 * WorDBless answers every query in the suite, so clearing the whole hook
+	 * takes its options, posts, users and meta down with it.
+	 */
+	private function remove_query_stubs() {
+		foreach ( $this->query_stubs as $stub ) {
+			remove_filter( 'wordbless_wpdb_query_results', $stub, 10 );
+		}
+		$this->query_stubs = array();
 	}
 
 	public function test_from_post_id_returns_null_for_invalid_post() {
@@ -47,6 +68,67 @@ class Feedback_Creation_Test extends BaseTestCase {
 		);
 		$response = Feedback::get( $post_id );
 		$this->assertInstanceOf( Feedback::class, $response );
+	}
+
+	/**
+	 * The suite is single site, so the test fakes a switch to another site by changing the
+	 * global blog ID and the post that ID loads.
+	 */
+	public function test_get_returns_the_current_sites_response_when_another_site_has_the_same_post_id() {
+		global $blog_id;
+
+		$post_id          = \wp_insert_post(
+			array(
+				'post_type'      => Feedback::POST_TYPE,
+				'post_status'    => 'publish',
+				'post_mime_type' => 'v3',
+				'post_content'   => \addslashes( $this->name_only_feedback_content( 'First Site Submitter' ) ),
+			)
+		);
+		$original_blog_id = $blog_id;
+		try {
+			$first_site_response = Feedback::get( $post_id );
+			$this->assertSame( 'First Site Submitter', $first_site_response->get_author() );
+
+			$other_site_post               = clone \get_post( $post_id );
+			$other_site_post->post_content = $this->name_only_feedback_content( 'Second Site Submitter' );
+			try {
+				// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Fakes the site switch, see the docblock.
+				$blog_id = $original_blog_id + 1;
+				\wp_cache_set( $post_id, $other_site_post, 'posts' );
+				$this->assertSame( 'Second Site Submitter', Feedback::get( $post_id )->get_author() );
+			} finally {
+				\wp_cache_delete( $post_id, 'posts' );
+				// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Ends the faked site switch.
+				$blog_id = $original_blog_id;
+			}
+
+			$this->assertSame( $first_site_response, Feedback::get( $post_id ), 'The first site keeps its cached response.' );
+		} finally {
+			Feedback::clear_cache();
+		}
+	}
+
+	/**
+	 * Post content for a v3 feedback post with a single name field.
+	 *
+	 * @param string $name The submitter's name.
+	 * @return string
+	 */
+	private function name_only_feedback_content( $name ) {
+		return \wp_json_encode(
+			array(
+				'fields' => array(
+					array(
+						'key'   => '1_Name',
+						'label' => 'Name',
+						'value' => $name,
+						'type'  => 'name',
+					),
+				),
+			),
+			JSON_UNESCAPED_SLASHES
+		);
 	}
 
 	public function test_from_submission_sets_fields_and_post_data() {
@@ -99,22 +181,20 @@ class Feedback_Creation_Test extends BaseTestCase {
 	 * @param array $source_ids The source IDs to return from the query.
 	 */
 	private function mock_source_ids_query( $source_ids ) {
-		add_filter(
-			'wordbless_wpdb_query_results',
-			function ( $results, $query ) use ( $source_ids ) {
-				if ( strpos( $query, 'SELECT DISTINCT source_id' ) !== false ) {
-					return array_map(
-						function ( $id ) {
-							return (object) array( 'source_id' => (string) $id );
-						},
-						$source_ids
-					);
-				}
-				return $results;
-			},
-			10,
-			2
-		);
+		$stub = function ( $results, $query ) use ( $source_ids ) {
+			if ( strpos( $query, 'SELECT DISTINCT source_id' ) !== false ) {
+				return array_map(
+					function ( $id ) {
+						return (object) array( 'source_id' => (string) $id );
+					},
+					$source_ids
+				);
+			}
+			return $results;
+		};
+
+		$this->query_stubs[] = $stub;
+		add_filter( 'wordbless_wpdb_query_results', $stub, 10, 2 );
 	}
 
 	/**
@@ -153,7 +233,7 @@ class Feedback_Creation_Test extends BaseTestCase {
 		$this->assertContains( 42, $first_result );
 
 		// Replace mock with different data — cache should still return old result.
-		remove_all_filters( 'wordbless_wpdb_query_results' );
+		$this->remove_query_stubs();
 		$this->mock_source_ids_query( array( 42, 99 ) );
 
 		$second_result = Feedback::get_all_source_post_ids();

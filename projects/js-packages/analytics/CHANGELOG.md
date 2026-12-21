@@ -2,6 +2,34 @@
 
 ### This is a list detailing changes for the Jetpack RNA Analytics package releases.
 
+## [1.0.18] - 2026-10-20
+### Changed
+- Internal updates.
+
+## [1.0.17] - 2026-10-19
+### Changed
+- Update package dependencies. [#53806]
+
+## [1.0.16] - 2026-09-15
+### Changed
+- Update package dependencies. [#52297]
+
+## [1.0.15] - 2026-06-08
+### Changed
+- Internal updates.
+
+## [1.0.14] - 2026-06-03
+### Changed
+- Internal updates.
+
+## [1.0.13] - 2026-05-21
+### Changed
+- Update package dependencies. [#49012]
+
+## [1.0.12] - 2026-05-19
+### Changed
+- Internal updates.
+
 ## [1.0.11] - 2026-05-04
 ### Changed
 - Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency. [#48225]
@@ -196,6 +224,13 @@
 ### Added
 - Initial release of jetpack-api package.
 
+[1.0.18]: https://github.com/Automattic/jetpack-analytics/compare/v1.0.17...v1.0.18
+[1.0.17]: https://github.com/Automattic/jetpack-analytics/compare/v1.0.16...v1.0.17
+[1.0.16]: https://github.com/Automattic/jetpack-analytics/compare/v1.0.15...v1.0.16
+[1.0.15]: https://github.com/Automattic/jetpack-analytics/compare/v1.0.14...v1.0.15
+[1.0.14]: https://github.com/Automattic/jetpack-analytics/compare/v1.0.13...v1.0.14
+[1.0.13]: https://github.com/Automattic/jetpack-analytics/compare/v1.0.12...v1.0.13
+[1.0.12]: https://github.com/Automattic/jetpack-analytics/compare/v1.0.11...v1.0.12
 [1.0.11]: https://github.com/Automattic/jetpack-analytics/compare/v1.0.10...v1.0.11
 [1.0.10]: https://github.com/Automattic/jetpack-analytics/compare/v1.0.9...v1.0.10
 [1.0.9]: https://github.com/Automattic/jetpack-analytics/compare/v1.0.8...v1.0.9
