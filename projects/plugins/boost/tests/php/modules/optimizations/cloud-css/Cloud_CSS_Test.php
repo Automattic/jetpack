@@ -367,6 +367,42 @@ class Cloud_CSS_Test extends BaseTestCase {
 		$this->assertSame( $checks_again, (bool) wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ) );
 	}
 
+	public function test_a_running_job_is_checked_an_hour_after_its_last_update() {
+		$updated = time() - 10 * MINUTE_IN_SECONDS;
+		$this->save_pending_state( $updated );
+
+		do_action( Cloud_CSS_Followup::SCHEDULER_HOOK );
+
+		$this->assertSame( $updated + HOUR_IN_SECONDS, wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ) );
+	}
+
+	public function test_the_next_check_survives_a_crash_during_the_retry() {
+		$this->save_pending_state( time() - HOUR_IN_SECONDS );
+		$crash = static function () {
+			throw new \RuntimeException( 'PHP stopped' );
+		};
+		add_filter( 'pre_http_request', $crash, 5 );
+
+		try {
+			do_action( Cloud_CSS_Followup::SCHEDULER_HOOK );
+			$this->fail( 'The retry should have been sent.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertNotFalse( wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ) );
+		} finally {
+			remove_filter( 'pre_http_request', $crash, 5 );
+		}
+	}
+
+	/**
+	 * @param int $updated When the state was last updated.
+	 */
+	private function save_pending_state( $updated ) {
+		( new Critical_CSS_State() )->prepare_request()->set_pending_providers( $this->cloud_css->get_all_providers() )->save();
+		$state            = jetpack_boost_ds_get( 'critical_css_state' );
+		$state['updated'] = (float) $updated;
+		jetpack_boost_ds_set( 'critical_css_state', $state );
+	}
+
 	/**
 	 * State and provider statuses, seconds since the last update, the cloud's answer, whether the follow-up retries, and whether it runs again.
 	 *
@@ -376,6 +412,9 @@ class Cloud_CSS_Test extends BaseTestCase {
 		return array(
 			'nothing arrived for an hour'       => array( 'pending', array( 'pending', 'pending' ), HOUR_IN_SECONDS, 200, true, true ),
 			'stalled halfway'                   => array( 'pending', array( 'success', 'pending' ), HOUR_IN_SECONDS, 200, true, true ),
+			'a retry stalled after a refusal'   => array( 'error', array( 'pending', 'pending' ), HOUR_IN_SECONDS, 200, true, true ),
+			'progressing after a refusal'       => array( 'error', array( 'success', 'pending' ), MINUTE_IN_SECONDS, 200, false, true ),
+			'no update for just under an hour'  => array( 'pending', array( 'success', 'pending' ), 59 * MINUTE_IN_SECONDS, 200, false, true ),
 			'stalled, and the retry is refused' => array( 'pending', array( 'pending' ), HOUR_IN_SECONDS, 500, true, true ),
 			'still progressing'                 => array( 'pending', array( 'success', 'pending' ), MINUTE_IN_SECONDS, 200, false, true ),
 			'progressing after a failed page'   => array( 'pending', array( 'error', 'pending' ), MINUTE_IN_SECONDS, 200, false, true ),
