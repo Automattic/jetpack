@@ -11,8 +11,8 @@
 	flex-direction: column;
 
 	/* Centers the totals once the chart is dropped; otherwise the chart
-	   fills the rest. */
-	justify-content: center;
+	   fills the rest. `safe` keeps totals taller than the tile top-aligned. */
+	justify-content: safe center;
 	gap: var(--wpds-dimension-gap-lg);
 	block-size: 100%;
 	min-block-size: 0;
