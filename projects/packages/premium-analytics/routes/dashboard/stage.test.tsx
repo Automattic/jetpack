@@ -173,6 +173,8 @@ jest.mock( '@jetpack-premium-analytics/ui', () => ( {
 	StatsBreadcrumbs: () => null,
 } ) );
 
+const mockTrackEvent = jest.fn();
+
 const mockTrackCustomize = {
 	start: jest.fn(),
 	layoutChange: jest.fn(),
@@ -194,6 +196,7 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 		<div data-testid="promo-card">{ promo.slug }</div>
 	),
 	useTrackCustomize: () => mockTrackCustomize,
+	useTrackEvent: () => mockTrackEvent,
 	useTrackView: ( ...args: unknown[] ) => mockUseTrackView( ...args ),
 	joinLayoutTypes: jest.requireActual(
 		'../../packages/widgets-toolkit/src/hooks/use-widget-tracking'
@@ -243,11 +246,6 @@ jest.mock( '@wordpress/admin-ui', () => ( {
 			{ children }
 		</div>
 	),
-} ) );
-
-jest.mock( '@wordpress/components', () => ( {
-	...jest.requireActual( '@wordpress/components' ),
-	Spinner: () => null,
 } ) );
 
 jest.mock( '@wordpress/core-data', () => ( { store: {} } ) );

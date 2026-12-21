@@ -10,11 +10,16 @@ import { useTrackEvent, type TrackingSurface } from './use-track-event';
 import type { DashboardWidget } from '@wordpress/widget-dashboard';
 import type { ReactNode } from 'react';
 
+type RecordWidgetEvent = ( eventName: string, properties?: Record< string, unknown > ) => void;
+
 type TrackingPage = {
 	surface: TrackingSurface;
 
 	/** The page's tab, when it has tabs. */
 	section?: string;
+
+	/** Records an event, with the widget type, page and tab already added. */
+	record: RecordWidgetEvent;
 };
 
 // Lives in this shared script module so the pages and every widget bundle read the same instances.
@@ -22,20 +27,22 @@ const TrackingPageContext = createContext< TrackingPage | undefined >( undefined
 const TrackedWidgetContext = createContext< string | undefined >( undefined );
 
 /**
- * Name the page a widget's Tracks events come from. Widgets outside one record nothing.
+ * Name the page a widget's Tracks events come from, and record them. Widgets outside one record nothing.
  *
  * @param props          - Provider props.
  * @param props.surface  - The page.
  * @param props.section  - The page's tab.
+ * @param props.record   - Records an event.
  * @param props.children - The page's widgets.
  * @return The provider.
  */
 export function TrackingPageProvider( {
 	surface,
 	section,
+	record,
 	children,
 }: TrackingPage & { children: ReactNode } ) {
-	const value = useMemo( () => ( { surface, section } ), [ surface, section ] );
+	const value = useMemo( () => ( { surface, section, record } ), [ surface, section, record ] );
 
 	return <TrackingPageContext.Provider value={ value }>{ children }</TrackingPageContext.Provider>;
 }
@@ -61,29 +68,25 @@ export function TrackedWidgetProvider( {
 }
 
 /**
- * Returns a callback recording a Tracks event with the widget type, page and tab it came from,
- * or doing nothing when no page names itself.
+ * Returns a callback handing a widget event to its page's `record`, with the widget type, page
+ * and tab it came from, or doing nothing when no page names itself.
  *
- * @return Callback recording a Tracks event by name, with optional properties.
+ * @return Callback recording an event by name, with optional properties.
  */
-export function useTrackWidgetEvent() {
-	const trackEvent = useTrackEvent();
+export function useTrackWidgetEvent(): RecordWidgetEvent {
 	const widgetType = useContext( TrackedWidgetContext );
 	const page = useContext( TrackingPageContext );
 
 	return useCallback(
-		( eventName: string, properties?: Record< string, unknown > ) => {
-			if ( ! page ) {
-				return;
-			}
-			trackEvent( eventName, {
+		( eventName, properties ) => {
+			page?.record( eventName, {
 				...( widgetType ? { widget_type: widgetType } : {} ),
 				surface: page.surface,
 				...( page.section ? { section: page.section } : {} ),
 				...properties,
 			} );
 		},
-		[ trackEvent, widgetType, page ]
+		[ widgetType, page ]
 	);
 }
 

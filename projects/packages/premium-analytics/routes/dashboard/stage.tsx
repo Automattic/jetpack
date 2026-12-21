@@ -8,7 +8,13 @@ import {
 } from '@jetpack-premium-analytics/data';
 import { PRESET_CUSTOM } from '@jetpack-premium-analytics/datetime';
 import { StatsErrorBoundary } from '@jetpack-premium-analytics/error-reporting';
-import { Icon, JetpackFooter, Stack, VisuallyHidden } from '@jetpack-premium-analytics/externals';
+import {
+	Icon,
+	JetpackFooter,
+	Spinner,
+	Stack,
+	VisuallyHidden,
+} from '@jetpack-premium-analytics/externals';
 import { jetpack } from '@jetpack-premium-analytics/icons';
 import {
 	DashboardWidgetHostProvider,
@@ -37,11 +43,11 @@ import {
 	usePromoSlot,
 	joinLayoutTypes,
 	useTrackCustomize,
+	useTrackEvent,
 	useTrackedDateRangeApply,
 	useTrackView,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { Page } from '@wordpress/admin-ui';
-import { Spinner } from '@wordpress/components';
 import { useViewportMatch } from '@wordpress/compose';
 import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
 import { WidgetDashboard } from '@wordpress/widget-dashboard';
@@ -214,6 +220,7 @@ function Dashboard(): JSX.Element {
 
 	const resolveWidgetModule = useWidgetModuleResolver( widgetModules );
 
+	const trackEvent = useTrackEvent();
 	const trackCustomize = useTrackCustomize( 'dashboard', activeSection );
 	// Every way into and out of edit mode arrives here: the menu below, the command
 	// palette, an empty layout, and the dashboard's own Cancel and Done.
@@ -678,7 +685,11 @@ function Dashboard(): JSX.Element {
 
 														{ ! isSectionLocked && <WidgetDashboard.NoWidgetsState /> }
 														<div ref={ setWidgetsFrame }>
-															<TrackingPageProvider surface="dashboard" section={ section.slug }>
+															<TrackingPageProvider
+																surface="dashboard"
+																section={ section.slug }
+																record={ trackEvent }
+															>
 																<WidgetDashboard.Widgets className={ styles.widgets } />
 															</TrackingPageProvider>
 														</div>
