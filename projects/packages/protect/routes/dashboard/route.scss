@@ -26,13 +26,11 @@ body.toplevel_page_jetpack-protect {
 }
 
 .jp-protect-dashboard__body {
-	$padding: 24px;
-
 	box-sizing: border-box;
 	inline-size: 100%;
-	max-inline-size: widths.$overview + 2 * $padding;
+	max-inline-size: 1184px;
 	margin-inline: auto;
-	padding: $padding;
+	padding: 24px;
 }
 
 .jp-protect-dashboard__notice {
@@ -43,6 +41,11 @@ body.toplevel_page_jetpack-protect {
 	display: flex;
 	flex-direction: column;
 	gap: var(--wpds-dimension-gap-lg);
+
+	&--overview {
+		max-inline-size: widths.$overview;
+		margin-inline: auto;
+	}
 
 	&--settings {
 		max-inline-size: widths.$settings;
