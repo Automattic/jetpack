@@ -16,7 +16,10 @@ Paths are relative to this directory.
 | `class-proposal-lock.php` | Locks held while a proposal changes |
 | `class-proposals-preview.php` | The front-end preview: routing, cache bypass and the preview bar |
 | `interface-proposal-handler.php` | The interface each type of change implements |
+| `interface-proposal-content-handler.php`, `interface-proposal-ref-handler.php` | Optional: types that create content other items can refer to, and types that can refer to it |
+| `class-proposal-refs.php` | Finding and describing ref values in a request |
 | `handlers/class-post-fields-handler.php` | Fields on existing published posts and pages |
+| `handlers/class-new-post-handler.php` | New pages and posts, as drafts until applied |
 | `handlers/class-site-settings-handler.php` | Site title, tagline, homepage, posts page, logo and icon |
 
 The classes are classmapped and side-effect free, so WordPress.com can call them after `switch_to_blog()`, where no loader has run. Post type registration is lazy for the same reason.
@@ -30,12 +33,21 @@ While the flag is off, `get()` and `get_by_uuid()` return null, the `current_use
 
 ## What a proposal can change
 
-There are two handlers:
+There are three handlers:
 
 - `post_fields`: up to 20 existing published posts or pages. For each post it can change the title, content, excerpt, slug, featured image, categories, tags and the meta keys in `Post_Fields_Handler::META_ALLOWLIST`, which includes Jetpack's SEO keys.
+- `new_post`: a new page or post, created as a draft when the proposal is stored and published when it is applied. The draft carries `_jetpack_proposal` meta (the proposal's uuid) and a "Proposal" label in wp-admin. Proposing needs the post type's `create_posts`; reviewing needs `edit_post` and `publish_post` on the draft. Editing, publishing or deleting the draft outside the proposal is a conflict. Discard trashes drafts; reject and stale keep them for a revision.
 - `site_settings`: one item with any of `title`, `tagline`, `homepage`, `posts_page`, `logo` and `icon` (`Site_Settings_Handler::KEYS`). Proposing and reviewing need `manage_options`. Options have no modified time, so conflicts compare live values. The preview overlays the options on any page, and links to the home page.
 
-Other types (templates, navigation, global styles) are each a new class implementing `Proposal_Handler`, registered through the `jetpack_proposals_handlers` filter. A type that creates content will need a way to refer to it from other items; none exists yet.
+Other types (templates, navigation, global styles) are each a new class implementing `Proposal_Handler`, registered through the `jetpack_proposals_handlers` filter.
+
+### Refs
+
+- An item that creates content may declare `"ref": "about"` (lowercase letters, digits and dashes). A later item refers to it with `{ "ref": "about" }` in place of an ID; `homepage` and `posts_page` take one to a new page.
+- A ref must be declared by an earlier item, so stored order is apply order and there are no cycles. Errors are `proposal_invalid_ref`.
+- Every item is built before anything is written. Then content items `prepare()` their drafts, and items that use refs get the IDs through `resolve_refs()`. If a later step fails, the drafts this call created are deleted.
+- On update, a ref of the same type reuses its draft, and drafts no longer used are trashed.
+- Stored items record `ref` and `requires` (the ids of the items they refer to). On apply, an item whose required item failed is skipped.
 
 ## The API
 

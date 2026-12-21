@@ -7,6 +7,7 @@
 
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
+use Automattic\Jetpack\Jetpack_Mu_Wpcom\Proposals\New_Post_Handler;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Proposals\Proposals;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Proposals\Proposals_Preview;
 
@@ -33,6 +34,9 @@ function jetpack_proposals_init(): void {
 	if ( ! Constants::is_true( 'IS_WPCOM' ) ) {
 		add_filter( 'option_jetpack_sync_settings_post_types_blacklist', array( Proposals::class, 'exclude_from_sync' ) );
 		add_filter( 'default_option_jetpack_sync_settings_post_types_blacklist', array( Proposals::class, 'exclude_from_sync' ) );
+	}
+	if ( is_admin() ) {
+		add_filter( 'display_post_states', array( New_Post_Handler::class, 'label_draft' ), 10, 2 );
 	}
 
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Presence check only.

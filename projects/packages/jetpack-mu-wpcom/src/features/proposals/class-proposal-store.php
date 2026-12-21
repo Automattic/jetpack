@@ -34,8 +34,8 @@ class Proposal_Store {
 	/** Who applied or rejected the proposal, and the outcome. */
 	const REVIEW_META = '_jetpack_proposal_review';
 
-	/** Keys a stored item may have. */
-	const ITEM_KEYS = array( 'id', 'type', 'target', 'base', 'change' );
+	/** Keys a stored item may have. ref and requires are optional. */
+	const ITEM_KEYS = array( 'id', 'type', 'target', 'base', 'change', 'ref', 'requires' );
 
 	/**
 	 * Register the post type and statuses, lazily, since WordPress.com calls this class after switch_to_blog().
@@ -184,6 +184,9 @@ class Proposal_Store {
 		$handlers = Proposals::handlers();
 		$ids      = array();
 		$targets  = array();
+		// Item id => whether it declares a ref, and the refs declared so far.
+		$declares = array();
+		$refs     = array();
 
 		foreach ( $items as $item ) {
 			if (
@@ -196,10 +199,11 @@ class Proposal_Store {
 				return false;
 			}
 			$handler = $handlers[ $item['type'] ];
-			if ( ! $handler->is_valid( $item ) ) {
+			if ( ! $handler->is_valid( $item ) || ! self::is_valid_refs( $item, $handler, $declares, $refs ) ) {
 				return false;
 			}
-			$ids[ $item['id'] ] = true;
+			$ids[ $item['id'] ]      = true;
+			$declares[ $item['id'] ] = isset( $item['ref'] );
 
 			foreach ( $handler->targets( $item ) as $target ) {
 				if ( ! is_string( $target ) || '' === $target || isset( $targets[ $target ] ) ) {
@@ -209,6 +213,36 @@ class Proposal_Store {
 			}
 		}
 
+		return true;
+	}
+
+	/**
+	 * Whether an item's ref and requires could have come from the engine: a ref only on content,
+	 * unique, and requires naming only earlier items that declare one.
+	 *
+	 * @param array               $item     Stored item.
+	 * @param Proposal_Handler    $handler  Its handler.
+	 * @param array<string, bool> $declares Earlier item ids => whether each declares a ref.
+	 * @param array<string, true> $refs     Refs declared by earlier items; this item's is added.
+	 */
+	private static function is_valid_refs( array $item, Proposal_Handler $handler, array $declares, array &$refs ): bool {
+		if ( array_key_exists( 'ref', $item ) ) {
+			if ( ! $handler instanceof Proposal_Content_Handler || ! Proposal_Refs::is_slug( $item['ref'] ) || isset( $refs[ $item['ref'] ] ) ) {
+				return false;
+			}
+			$refs[ $item['ref'] ] = true;
+		}
+		if ( array_key_exists( 'requires', $item ) ) {
+			$requires = $item['requires'];
+			if ( ! $handler instanceof Proposal_Ref_Handler || ! is_array( $requires ) || ! $requires || ! array_is_list( $requires ) ) {
+				return false;
+			}
+			foreach ( $requires as $id ) {
+				if ( ! is_string( $id ) || empty( $declares[ $id ] ) ) {
+					return false;
+				}
+			}
+		}
 		return true;
 	}
 
