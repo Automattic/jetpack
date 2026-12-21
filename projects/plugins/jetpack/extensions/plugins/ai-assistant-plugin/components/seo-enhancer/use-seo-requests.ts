@@ -315,7 +315,12 @@ export const useSeoRequests = () => {
 			if ( trigger === 'manual' && result.some( value => value === false ) ) {
 				const fallback = hasUpdates
 					? __( 'Jetpack AI couldn’t write some of these. Please try again.', 'jetpack' )
-					: __( 'Jetpack AI couldn’t write this. Please try again.', 'jetpack' );
+					: __(
+							'Jetpack AI couldn’t write this. Please try again.',
+							'jetpack',
+							// @ts-expect-error Dummy arg to avoid bad minification; ignored at runtime.
+							/* dummy arg to avoid bad minification */ 0
+						);
 				createErrorNotice( lastImageError.current ?? fallback, { type: 'snackbar' } );
 			}
 		},

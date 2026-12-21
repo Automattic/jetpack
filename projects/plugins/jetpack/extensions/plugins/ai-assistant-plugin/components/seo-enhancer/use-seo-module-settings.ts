@@ -49,7 +49,12 @@ export const useSeoModuleSettings = () => {
 				} );
 				createSuccessNotice(
 					! isEnabled
-						? __( 'Auto Generate is on for every post.', 'jetpack' )
+						? __(
+								'Auto Generate is on for every post.',
+								'jetpack',
+								// @ts-expect-error Dummy arg to avoid bad minification; ignored at runtime.
+								/* dummy arg to avoid bad minification */ 0
+							)
 						: __( 'Auto Generate is off for every post.', 'jetpack' ),
 					{ type: 'snackbar', id: 'jetpack-seo-auto-generate' }
 				);

@@ -21,8 +21,11 @@ export default function WrittenAltText( { clientId } ) {
 	}
 
 	const fileName = ( attributes.url ?? '' ).split( /[?#]/ )[ 0 ].split( '/' ).pop();
-	/* translators: %s: an image's file name, e.g. "harbour.jpg". */
-	const caption = sprintf( __( 'For %s', 'jetpack' ), fileName );
+	const caption = sprintf(
+		/* translators: %s: an image's file name, e.g. "harbour.jpg". */
+		__( 'For %s', 'jetpack' ),
+		fileName
+	);
 
 	return (
 		<Stack direction="column" gap="xs">
