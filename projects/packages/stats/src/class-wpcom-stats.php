@@ -394,6 +394,23 @@ class WPCOM_Stats {
 	}
 
 	/**
+	 * Get a page of the site's views, visitors, likes and comments since its first day.
+	 *
+	 * Unlike get_visits(), this takes no dates and is not limited by the site's plan.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $args Optional query parameters: `unit` and `page`.
+	 * @return array|WP_Error
+	 */
+	public function get_history( $args = array() ) {
+
+		$this->resource = 'history';
+
+		return $this->fetch_stats( $args );
+	}
+
+	/**
 	 * Get streaks for the site.
 	 *
 	 * @link https://developer.wordpress.com/docs/api/1.1/get/sites/%24site/stats/streak/
