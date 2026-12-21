@@ -36,6 +36,14 @@ final class Hooked_Blocks {
 	);
 
 	/**
+	 * Template placements feature for each block, in the order the blocks go after the content.
+	 */
+	private const FEATURES = array(
+		Block_Names::SHARING_BUTTONS => Template_Placements::FEATURE_SHARING,
+		Block_Names::LIKE            => Template_Placements::FEATURE_LIKES,
+	);
+
+	/**
 	 * Alignments `core/group` shares with `core/post-content`.
 	 */
 	private const ALIGNMENTS = array( 'wide', 'full' );
@@ -67,21 +75,21 @@ final class Hooked_Blocks {
 		$placement = self::POSITIONS[ $relative_position ];
 		$wanted    = array();
 
-		if ( in_array( $placement, Template_Placements::get( Template_Placements::FEATURE_SHARING ), true ) ) {
-			$wanted[] = Block_Names::SHARING_BUTTONS;
-		}
-		if ( in_array( $placement, Template_Placements::get( Template_Placements::FEATURE_LIKES ), true ) ) {
-			$wanted[] = Block_Names::LIKE;
+		foreach ( self::FEATURES as $block => $feature ) {
+			if ( in_array( $placement, Template_Placements::get( $feature ), true ) ) {
+				$wanted[] = $block;
+			}
 		}
 
-		if ( ! $wanted || ! self::is_single_view_context( $context, self::post_types() ) || ! self::blocks_can_load() ) {
+		if ( ! $wanted || ! self::is_single_view_context( $context, self::post_types() ) ) {
 			return $hooked_block_types;
 		}
 
+		$post = self::viewed_post();
+
 		foreach ( $wanted as $block ) {
 			if (
-				self::legacy_buttons_absent( $block )
-				&& ! self::viewed_post_declines( $block )
+				self::may_add( $block, $post )
 				&& ! self::already_placed( $block, $context )
 				&& ! in_array( $block, $hooked_block_types, true )
 			) {
@@ -90,6 +98,23 @@ final class Hooked_Blocks {
 		}
 
 		return $hooked_block_types;
+	}
+
+	/**
+	 * Whether the template placements add a block next to the content of a post's single view.
+	 *
+	 * Reads no template, so a template saved in the Site Editor that moved or dropped the block still counts.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string   $block `Block_Names::SHARING_BUTTONS` or `Block_Names::LIKE`.
+	 * @param \WP_Post $post  The post.
+	 */
+	public static function adds_block_to_post( string $block, \WP_Post $post ): bool {
+		return isset( self::FEATURES[ $block ] )
+			&& array() !== Template_Placements::get( self::FEATURES[ $block ] )
+			&& in_array( $post->post_type, self::post_types(), true )
+			&& self::may_add( $block, $post );
 	}
 
 	/**
@@ -306,16 +331,25 @@ final class Hooked_Blocks {
 	}
 
 	/**
-	 * Whether the post being viewed keeps the block out, as it would the legacy buttons.
+	 * Whether the block may go next to the content: it loads, the legacy buttons are gone, and the post doesn't keep it out.
+	 *
+	 * @param string        $block Block type.
+	 * @param \WP_Post|null $post  The post being shown, if known.
+	 */
+	private static function may_add( string $block, ?\WP_Post $post ): bool {
+		return self::blocks_can_load() && self::legacy_buttons_absent( $block ) && ! self::post_declines( $block, $post );
+	}
+
+	/**
+	 * Whether the post keeps the block out, as it would the legacy buttons.
 	 *
 	 * Its own switch can turn either off, Likes skip password-protected posts, and on Simple a post
 	 * that switched Likes on keeps the legacy button.
 	 *
-	 * @param string $block Block type.
+	 * @param string        $block Block type.
+	 * @param \WP_Post|null $post  The post being shown, if known.
 	 */
-	private static function viewed_post_declines( string $block ): bool {
-		$post = self::viewed_post();
-
+	private static function post_declines( string $block, ?\WP_Post $post ): bool {
 		if ( ! $post || ! $post->ID ) {
 			return false;
 		}

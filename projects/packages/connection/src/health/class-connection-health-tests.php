@@ -288,7 +288,18 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	 * @return array
 	 */
 	protected function test__connection_token_health() {
-		$name    = 'test__connection_token_health';
+		$name = 'test__connection_token_health';
+
+		// Not helper_is_connected(): a registered site with a missing blog token must still fail with Reconnect.
+		if ( ! Jetpack_Options::get_option( 'id' ) ) {
+			return self::skipped_test(
+				array(
+					'name'              => $name,
+					'short_description' => __( 'Your site is not connected to WordPress.com.', 'jetpack-connection' ),
+				)
+			);
+		}
+
 		$m       = new Manager();
 		$user_id = get_current_user_id();
 
@@ -315,13 +326,24 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	/**
 	 * Tests blog token against WP.com's check-token-health endpoint.
 	 *
+	 * Only an answer from WordPress.com says anything about the token, so any WP_Error skips the test.
+	 * The WordPress.com connection test reports why a request failed.
+	 *
 	 * @return array
 	 */
 	protected function check_blog_token_health() {
 		$name  = 'test__connection_token_health';
 		$valid = ( new Tokens() )->validate_blog_token();
 
-		// A WP_Error, meaning the check could not run, is truthy.
+		if ( is_wp_error( $valid ) ) {
+			return self::skipped_test(
+				array(
+					'name'              => $name,
+					'short_description' => __( 'The site token could not be reliably checked.', 'jetpack-connection' ),
+				)
+			);
+		}
+
 		if ( true !== $valid ) {
 			return self::connection_failing_test( $name, __( 'The site token used to authenticate with WordPress.com could not be validated.', 'jetpack-connection' ) );
 		}
@@ -411,10 +433,25 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 				);
 			}
 
+			if ( self::is_certificate_error( $response ) ) {
+				$this->report_connection_state_error( 'outbound_wpcom_ssl_verification_failed', 'The site cannot verify the SSL certificate of WordPress.com' );
+
+				return $this->outbound_ssl_verification_failing_test( $name, $response->get_error_message() );
+			}
+
 			/* translators: %1$s is the error code, %2$s is the error message */
 			$message = sprintf( __( 'Connection test failed (#%1$s: %2$s)', 'jetpack-connection' ), $response->get_error_code(), $response->get_error_message() );
+
+			// The request never reached WordPress.com, and a reconnect would travel the same way.
+			if ( self::is_transport_error( $response ) ) {
+				return $this->transport_failing_test( $name, $message );
+			}
+
 			return self::connection_failing_test( $name, $message );
 		}
+
+		// Any reply proves the site can verify WordPress.com's certificate.
+		$this->clear_connection_state_error( 'outbound_wpcom_ssl_verification_failed' );
 
 		$body = wp_remote_retrieve_body( $response );
 		if ( ! $body ) {
@@ -454,9 +491,9 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	 * state for `xmlrpc_request_blocked`, `wpcom_ssl_verification_failed` and
 	 * `xmlrpc_response_invalid` in sync: a result carrying one of those codes reports
 	 * the matching error (making it visible on Error_Handler surfaces such as admin
-	 * notices and the dashboard), and a connected result clears all three. Runs from every entry point of the test:
-	 * Site Health page loads, Core's weekly Site Health cron, and the daily
-	 * connection check on the heartbeat cron.
+	 * notices and the dashboard), and a connected result clears all three. Runs from
+	 * every entry point of the test: Site Health page loads, Core's weekly Site Health
+	 * cron, and the daily connection check on the heartbeat cron.
 	 *
 	 * @param string      $name        The test name.
 	 * @param object|null $result      The JSON-decoded response body; null when the body was not valid JSON.
@@ -466,9 +503,9 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	 */
 	public function evaluate_wpcom_connection_result( $name, $result, $status_code ) {
 		if ( ! empty( $result->connected ) ) {
-			$this->clear_blocked_request_error();
-			$this->clear_ssl_verification_error();
-			$this->clear_invalid_response_error();
+			$this->clear_connection_state_error( 'xmlrpc_request_blocked' );
+			$this->clear_connection_state_error( 'wpcom_ssl_verification_failed' );
+			$this->clear_connection_state_error( 'xmlrpc_response_invalid' );
 			return self::passing_test( array( 'name' => $name ) );
 		}
 
@@ -486,8 +523,8 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 
 			// A 4xx/5xx from the site means WP.com completed the TLS handshake to get
 			// it, so a lingering SSL-verification error is provably stale.
-			$this->clear_ssl_verification_error();
-			$this->clear_invalid_response_error();
+			$this->clear_connection_state_error( 'wpcom_ssl_verification_failed' );
+			$this->clear_connection_state_error( 'xmlrpc_response_invalid' );
 
 			return $this->blocked_request_failing_test( $name, $site_http_status );
 		}
@@ -511,8 +548,8 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 			$this->report_connection_state_error( 'xmlrpc_response_invalid', 'WordPress.com received an invalid response from the site' );
 
 			// The site answered, so neither the TLS handshake nor the request was refused.
-			$this->clear_blocked_request_error();
-			$this->clear_ssl_verification_error();
+			$this->clear_connection_state_error( 'xmlrpc_request_blocked' );
+			$this->clear_connection_state_error( 'wpcom_ssl_verification_failed' );
 
 			return $this->invalid_response_failing_test( $name );
 		}
@@ -528,9 +565,9 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 		// service-error envelopes (no `connected` property) are likewise preserved.
 		// A wrongly preserved error is bounded by ERROR_LIFE_TIME anyway.
 		if ( is_object( $result ) && property_exists( $result, 'connected' ) && empty( $result->inconclusive ) ) {
-			$this->clear_blocked_request_error();
-			$this->clear_ssl_verification_error();
-			$this->clear_invalid_response_error();
+			$this->clear_connection_state_error( 'xmlrpc_request_blocked' );
+			$this->clear_connection_state_error( 'wpcom_ssl_verification_failed' );
+			$this->clear_connection_state_error( 'xmlrpc_response_invalid' );
 		}
 
 		// WP.com could not complete the test (a transport failure it could not classify — e.g.
@@ -610,46 +647,58 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	}
 
 	/**
-	 * Clears a stored `xmlrpc_request_blocked` error, when the loaded Error_Handler supports it.
+	 * Clears a stored connection-state error, when the loaded Error_Handler supports it.
 	 *
 	 * During a plugin update, a stale Error_Handler predating `delete_error_by_code()` can
 	 * already be in memory while this file is the new version on disk. State sync is
 	 * best-effort and must never fatal such a request, so it is skipped in that window.
 	 *
-	 * @since 8.10.0
+	 * @since $$next-version$$
+	 *
+	 * @param string $error_code The error code to clear.
 	 */
-	private function clear_blocked_request_error() {
+	private function clear_connection_state_error( $error_code ) {
 		if ( method_exists( Error_Handler::class, 'delete_error_by_code' ) ) {
-			Error_Handler::get_instance()->delete_error_by_code( 'xmlrpc_request_blocked' );
+			Error_Handler::get_instance()->delete_error_by_code( $error_code );
 		}
 	}
 
 	/**
-	 * Clears a stored `wpcom_ssl_verification_failed` error, when the loaded Error_Handler supports it.
-	 *
-	 * As with clear_blocked_request_error(), state sync is best-effort and skipped when a
-	 * stale Error_Handler predating the method is loaded mid-plugin-update.
-	 *
-	 * @since 9.3.0
-	 */
-	private function clear_ssl_verification_error() {
-		if ( method_exists( Error_Handler::class, 'delete_error_by_code' ) ) {
-			Error_Handler::get_instance()->delete_error_by_code( 'wpcom_ssl_verification_failed' );
-		}
-	}
-
-	/**
-	 * Clears a stored `xmlrpc_response_invalid` error, when the loaded Error_Handler supports it.
-	 *
-	 * As with clear_blocked_request_error(), state sync is best-effort and skipped when a
-	 * stale Error_Handler predating the method is loaded mid-plugin-update.
+	 * Whether a request failed before reaching WordPress.com, as opposed to failing to sign.
 	 *
 	 * @since $$next-version$$
+	 *
+	 * @param \WP_Error $error The error from the request.
+	 *
+	 * @return bool
 	 */
-	private function clear_invalid_response_error() {
-		if ( method_exists( Error_Handler::class, 'delete_error_by_code' ) ) {
-			Error_Handler::get_instance()->delete_error_by_code( 'xmlrpc_response_invalid' );
+	private static function is_transport_error( $error ) {
+		return in_array( $error->get_error_code(), array( 'http_request_failed', 'http_request_not_executed' ), true );
+	}
+
+	/**
+	 * Whether a failed request died because the site could not verify WordPress.com's SSL certificate.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param \WP_Error $error The error from the request.
+	 *
+	 * @return bool
+	 */
+	private static function is_certificate_error( $error ) {
+		if ( 'http_request_failed' !== $error->get_error_code() ) {
+			return false;
 		}
+
+		// The last needle is OpenSSL's own wording, which the non-cURL transport reports.
+		$message = $error->get_error_message();
+		foreach ( array( 'cURL error 60:', 'cURL error 77:', 'SSL certificate problem', 'error setting certificate verify locations', 'certificate verify failed' ) as $needle ) {
+			if ( str_contains( $message, $needle ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -688,7 +737,12 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 			)
 		);
 
-		return $this->connection_state_failing_test( $name, $connection_error, $recommendation );
+		return $this->connection_state_failing_test(
+			$name,
+			$connection_error,
+			$recommendation,
+			__( 'Your site is blocking requests from WordPress.com', 'jetpack-connection' )
+		);
 	}
 
 	/**
@@ -709,7 +763,67 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 
 		$recommendation = __( 'Ask your hosting provider to renew your site\'s SSL certificate or complete its certificate chain. Reconnecting will not resolve this. If you need further help, contact Jetpack support.', 'jetpack-connection' );
 
-		return $this->connection_state_failing_test( $name, $connection_error, $recommendation );
+		return $this->connection_state_failing_test(
+			$name,
+			$connection_error,
+			$recommendation,
+			__( 'WordPress.com cannot verify your site\'s SSL certificate', 'jetpack-connection' )
+		);
+	}
+
+	/**
+	 * Builds a failing result for the case where the site could not verify WordPress.com's
+	 * SSL certificate, so its requests never reach WordPress.com.
+	 *
+	 * No reconnect action is offered because a reconnect would fail certificate
+	 * verification the same way.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $name          The test name.
+	 * @param string $error_message The transport error, e.g. "cURL error 60: SSL certificate problem: …".
+	 *
+	 * @return array Test results.
+	 */
+	protected function outbound_ssl_verification_failing_test( $name, $error_message ) {
+		$connection_error = sprintf(
+			/* translators: %s is the technical error message, e.g. "cURL error 60: SSL certificate problem: unable to get local issuer certificate". */
+			__( 'Your site could not make a secure connection to WordPress.com because it could not verify WordPress.com\'s SSL certificate (%s).', 'jetpack-connection' ),
+			esc_html( $error_message )
+		);
+
+		// WordPress verifies against its own certificate bundle, so an outdated system bundle is rarely the cause.
+		$recommendation = __( 'This is usually caused by the server\'s setup: a proxy or firewall that inspects secure traffic, an outdated OpenSSL library, or a wrong server clock. Ask your hosting provider to check it. Reconnecting will not resolve this. If you need further help, contact Jetpack support.', 'jetpack-connection' );
+
+		return $this->connection_state_failing_test(
+			$name,
+			$connection_error,
+			$recommendation,
+			__( 'Your site cannot verify WordPress.com\'s SSL certificate', 'jetpack-connection' )
+		);
+	}
+
+	/**
+	 * Builds a failing result for a request that never reached WordPress.com.
+	 *
+	 * No reconnect action is offered because a reconnect would make the same request.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $name             The test name.
+	 * @param string $connection_error The connection-specific error copy.
+	 *
+	 * @return array Test results.
+	 */
+	protected function transport_failing_test( $name, $connection_error ) {
+		$recommendation = __( 'Ask your hosting provider to allow outgoing connections from your site to WordPress.com. Reconnecting will not resolve this. If you need further help, contact Jetpack support.', 'jetpack-connection' );
+
+		return $this->connection_state_failing_test(
+			$name,
+			esc_html( $connection_error ),
+			$recommendation,
+			__( 'Your site cannot reach WordPress.com', 'jetpack-connection' )
+		);
 	}
 
 	/**
@@ -743,11 +857,12 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	 * No reconnect action is offered; contacting support is the only CTA.
 	 *
 	 * @since 9.3.0
+	 * @since $$next-version$$ Added the `$label` parameter.
 	 *
 	 * @param string $name             The test name.
 	 * @param string $connection_error The connection-specific error copy.
 	 * @param string $recommendation   The recommendation for resolving it.
-	 * @param string $label            The test label; defaults to the blocked-request label.
+	 * @param string $label            The Site Health heading; empty for the test's default heading.
 	 *
 	 * @return array Test results.
 	 */
@@ -755,7 +870,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 		return self::failing_test(
 			array(
 				'name'              => $name,
-				'label'             => $label ? $label : __( 'Your site is blocking requests from WordPress.com', 'jetpack-connection' ),
+				'label'             => $label,
 				'short_description' => $connection_error,
 				'long_description'  => self::helper_get_reconnect_long_description( $connection_error, $recommendation ),
 				'action_label'      => $this->helper_get_support_text(),

@@ -219,6 +219,7 @@ class Error_Handler {
 		'connection_owner_not_admin', // The connection owner is no longer an administrator.
 		'xmlrpc_request_blocked',    // WP.com reached the site but the request was rejected (firewall, WAF, or server rule).
 		'wpcom_ssl_verification_failed',   // WP.com could not verify the site's SSL certificate when connecting to it (expired, self-signed, or incomplete chain).
+		'outbound_wpcom_ssl_verification_failed', // The site could not verify WP.com's SSL certificate, so no request reaches WP.com.
 		'xmlrpc_response_invalid',   // WP.com reached the site but the response was not valid XML-RPC (maintenance mode, cache, challenge page, or PHP output).
 	);
 
@@ -600,6 +601,9 @@ class Error_Handler {
 	 *   Set it only for a code that is not a token problem, and so is not waiting on
 	 *   the owner's reconnect to become actionable. Setting it does not make the code
 	 *   trigger that reduction — it only exempts it from one.
+	 * - `blocks_relink` (bool): when true, this site-audience code stops a user relinking,
+	 *   even though it survives owner promotion. Set it for a code that means the site's
+	 *   own requests to WordPress.com fail, since relinking is one of them.
 	 * - `support_link` (bool): when true, `error_data['support_link']` is set on the
 	 *   displayable error, and My Jetpack's notice appends a "Contact Jetpack
 	 *   Support" link next to the reconnect CTA. Set it only where reconnecting is
@@ -647,58 +651,58 @@ class Error_Handler {
 		$configs = array(
 			// Attacker-controllable garbage in an incoming request. Nothing about this
 			// site's own connection is wrong.
-			'malformed_user_id'             => false,
+			'malformed_user_id'                      => false,
 			// Expected after a user is deleted, and the owner flavor is covered by
 			// invalid_connection_owner. Incoming reports also drive WP.com-side
 			// self-healing, so a notice would surface a problem already resolving itself.
-			'unknown_user'                  => false,
-			'malformed_token'               => array(),
+			'unknown_user'                           => false,
+			'malformed_token'                        => array(),
 			// Never connecting a WordPress.com account is expected, not broken. The owner
 			// flavor is covered by invalid_connection_owner.
-			'no_user_tokens'                => false,
+			'no_user_tokens'                         => false,
 			// Same, for a site that has never had an owner. invalid_connection_owner
 			// covers the case where there was one and it broke.
-			'empty_master_user_option'      => false,
+			'empty_master_user_option'               => false,
 			// As no_user_tokens, for a single requested user.
-			'no_token_for_user'             => false,
-			'token_malformed'               => array(),
+			'no_token_for_user'                      => false,
+			'token_malformed'                        => array(),
 			// Corrupt local token data, but for one user only, and the
 			// no_valid_user_token/token_malformed pair surfaces it when it actually
 			// blocks a request.
-			'user_id_mismatch'              => false,
-			'no_possible_tokens'            => array(),
-			'no_valid_user_token'           => array(),
-			'no_valid_blog_token'           => array(),
-			'unknown_token'                 => array(),
-			'could_not_sign'                => array(),
+			'user_id_mismatch'                       => false,
+			'no_possible_tokens'                     => array(),
+			'no_valid_user_token'                    => array(),
+			'no_valid_blog_token'                    => array(),
+			'unknown_token'                          => array(),
+			'could_not_sign'                         => array(),
 			// Both are about the URL being signed, not the connection: a code bug or an
 			// exotic site URL, which reconnecting does not change.
-			'invalid_scheme'                => false,
-			'unknown_scheme_port'           => false,
+			'invalid_scheme'                         => false,
+			'unknown_scheme_port'                    => false,
 			// Corrupt local token data like token_malformed above, caught at signing time
 			// rather than lookup time. Reconnect fixes it the same way.
-			'invalid_secret'                => array(),
-			'invalid_token'                 => array(),
-			'token_mismatch'                => array(),
+			'invalid_secret'                         => array(),
+			'invalid_token'                          => array(),
+			'token_mismatch'                         => array(),
 			// Per-request and transport-level, so unaffected by the state of the connection.
-			'invalid_body'                  => false,
+			'invalid_body'                           => false,
 			// Environmental in both directions — a malformed parameter or clock skew,
 			// neither of which a reconnect fixes.
-			'invalid_signature'             => false,
+			'invalid_signature'                      => false,
 			// Something altered the request in transit. Not a token problem.
-			'invalid_body_hash'             => false,
+			'invalid_body_hash'                      => false,
 			// A replay, or object-cache trouble. Self-resolving per request.
-			'invalid_nonce'                 => false,
+			'invalid_nonce'                          => false,
 			// The token key matched, so this is usually a proxy, CDN or firewall altering the request,
 			// which a reconnect doesn't fix. Hidden until it has an action of its own.
-			'signature_mismatch'            => false,
+			'signature_mismatch'                     => false,
 			// Two flavors with different remedies — see
 			// get_invalid_connection_owner_message().
-			'invalid_connection_owner'      => array(
+			'invalid_connection_owner'               => array(
 				'message_callback' => array( $this, 'get_invalid_connection_owner_message' ),
 			),
 			// The owner's token still works, so token errors stay actionable beside it.
-			'connection_owner_not_admin'    => array(
+			'connection_owner_not_admin'             => array(
 				'message_callback'         => array( $this, 'get_connection_owner_not_admin_message' ),
 				'survives_owner_promotion' => true,
 			),
@@ -708,7 +712,7 @@ class Error_Handler {
 			// Site Health holds the full diagnosis. Ships a default admin notice because
 			// no other detection path can see this — WP.com's requests never arrive. And
 			// it outlives a broken owner, whose reconnect the same rule would block.
-			'xmlrpc_request_blocked'        => array(
+			'xmlrpc_request_blocked'                 => array(
 				'message_callback'         => array( $this, 'get_blocked_request_message' ),
 				'default_admin_notice'     => true,
 				'survives_owner_promotion' => true,
@@ -722,7 +726,7 @@ class Error_Handler {
 			// reconnect CTA, and it outlives a broken owner. Ships a default admin notice
 			// for the same reason as the blocked error above: WP.com's requests never
 			// arrive, so no other detection path can see this.
-			'wpcom_ssl_verification_failed' => array(
+			'wpcom_ssl_verification_failed'          => array(
 				'message_callback'         => array( $this, 'get_wpcom_ssl_verification_failed_message' ),
 				'default_admin_notice'     => true,
 				'survives_owner_promotion' => true,
@@ -731,9 +735,21 @@ class Error_Handler {
 					'url'   => admin_url( 'site-health.php' ),
 				),
 			),
+			// The mirror image of the above: the site's own requests fail in the TLS handshake,
+			// so WP.com never sees them and a reconnect would fail the same way.
+			'outbound_wpcom_ssl_verification_failed' => array(
+				'message_callback'         => array( $this, 'get_outbound_wpcom_ssl_verification_failed_message' ),
+				'default_admin_notice'     => true,
+				'survives_owner_promotion' => true,
+				'blocks_relink'            => true,
+				'notice_link'              => array(
+					'label' => __( 'Visit Site Health', 'jetpack-connection' ),
+					'url'   => admin_url( 'site-health.php' ),
+				),
+			),
 			// Something other than Jetpack answered WP.com, or broke Jetpack's answer, so
-			// a reconnect would fail the same way. Same treatment as the two errors above.
-			'xmlrpc_response_invalid'       => array(
+			// a reconnect would fail the same way.
+			'xmlrpc_response_invalid'                => array(
 				'message_callback'         => array( $this, 'get_invalid_response_message' ),
 				'default_admin_notice'     => true,
 				'survives_owner_promotion' => true,
@@ -804,6 +820,21 @@ class Error_Handler {
 	}
 
 	/**
+	 * Builds the displayable message for the outbound SSL-verification-failed error.
+	 *
+	 * Deliberately brief: Site Health holds the transport detail and the resolution
+	 * steps, so the message only names the condition and points there.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $error The stored error array (unused; part of the message_callback contract).
+	 * @return string The message.
+	 */
+	private function get_outbound_wpcom_ssl_verification_failed_message( $error ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		return __( 'Your site cannot securely connect to WordPress.com because it could not verify WordPress.com\'s SSL certificate. See Site Health for details and next steps.', 'jetpack-connection' );
+	}
+
+	/**
 	 * Builds the displayable message for the invalid-response error.
 	 *
 	 * Deliberately brief: Site Health holds the likely causes and the resolution
@@ -853,8 +884,8 @@ class Error_Handler {
 	/**
 	 * Whether a displayable site-audience error is on record that would stop a user relinking.
 	 *
-	 * Codes that survive owner promotion are inbound failures (WordPress.com cannot reach or
-	 * verify the site), which leave the outbound, blog-token-signed relink working.
+	 * Codes that survive owner promotion are skipped unless they set `blocks_relink`: the rest
+	 * are inbound failures, which leave the outbound, blog-token-signed relink working.
 	 *
 	 * @since 9.8.0
 	 *
@@ -866,7 +897,11 @@ class Error_Handler {
 		foreach ( $verified_errors as $error_code => $users ) {
 			$display_config = $this->get_error_display_config( $error_code );
 
-			if ( null === $display_config || ! empty( $display_config['survives_owner_promotion'] ) || ! is_array( $users ) ) {
+			if ( null === $display_config || ! is_array( $users ) ) {
+				continue;
+			}
+
+			if ( ! empty( $display_config['survives_owner_promotion'] ) && empty( $display_config['blocks_relink'] ) ) {
 				continue;
 			}
 

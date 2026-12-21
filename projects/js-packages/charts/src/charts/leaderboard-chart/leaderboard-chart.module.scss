@@ -252,6 +252,26 @@ $focus-ring-width: var(--wpds-border-width-focus);
 	padding: $focus-ring-width;
 }
 
+// A section heading: bold, ruled off from its rows, and set apart from the
+// section before it.
+.headingRow {
+	border-block-end:
+		var(--wpds-border-width-xs) solid
+		var(--wpds-color-stroke-surface-neutral);
+	padding-block-end: var(--wpds-dimension-padding-sm);
+
+	&:not(:first-child) {
+		margin-block-start: var(--wpds-dimension-gap-lg);
+	}
+
+	// The label and value, not the change. Set on the text, which sets a
+	// weight of its own.
+	.label,
+	.valueContainer > :first-child {
+		font-weight: var(--wpds-typography-font-weight-emphasis);
+	}
+}
+
 .interactiveRow {
 	position: relative;
 

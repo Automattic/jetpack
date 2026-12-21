@@ -31,7 +31,7 @@ export default function SubscriberIdentity( { subscriber }: Props ): JSX.Element
 			     initials — without it a subscriber with no Gravatar gets a generic placeholder
 			     that doesn't match the detail view's initials tile. */ }
 			{ email_address ? (
-				<span aria-hidden="true">
+				<span aria-hidden="true" className="jetpack-newsletter__identity-avatar-wrapper">
 					<Gravatar
 						email={ email_address }
 						displayName={ display_name }
