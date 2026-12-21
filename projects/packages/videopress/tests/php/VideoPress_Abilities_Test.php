@@ -214,7 +214,7 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 	 * @return array|null
 	 */
 	public function find_embeds( $posts, $query ) {
-		if ( 'attachment' === $query->get( 'post_type' ) || '' === (string) $query->get( 's' ) ) {
+		if ( 'attachment' === $query->get( 'post_type' ) ) {
 			return $posts;
 		}
 		$this->queries[] = $query;
@@ -229,6 +229,7 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 						// As in WP_Query, the readable perm hides only other users' private posts.
 						&& ( 'readable' !== $query->get( 'perm' ) || 'private' !== $post->post_status || current_user_can( 'read_post', $id ) )
 						&& ( ! $query->get( 'author' ) || (int) $query->get( 'author' ) === (int) $post->post_author )
+						// As in WP_Query, an empty search matches every post.
 						&& false !== strpos( $post->post_content, $search );
 				}
 			)
@@ -1056,6 +1057,18 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 		$this->assertTrue( end( $this->queries )->get( 'no_found_rows' ) );
 		$this->assertInstanceOf( \WP_Post::class, get_post( $id ) );
 		$this->assertSame( array(), $this->requests );
+	}
+
+	public function test_delete_video_lists_no_embeds_for_a_video_without_a_guid(): void {
+		$id = $this->add_video();
+		update_post_meta( $id, 'videopress_guid', '' );
+		$this->add_post( 'Any post at all.' );
+
+		$result = self::run_ability( 'delete-video', array( 'id' => $id ) );
+
+		$this->assertFalse( $result['deleted'] );
+		$this->assertSame( array(), $result['embeds'] );
+		$this->assertFalse( $result['more_embeds'] );
 	}
 
 	public function test_delete_video_with_confirm_deletes_it_on_wordpress_com_and_the_site(): void {
