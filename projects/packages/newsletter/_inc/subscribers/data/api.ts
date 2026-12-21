@@ -18,6 +18,7 @@ import type {
 	SubscribersFilter,
 	SubscribersQueryParams,
 	SubscribersResponse,
+	WelcomeEmailDefault,
 } from './types';
 
 /**
@@ -174,18 +175,27 @@ export function sendBounceConfirmation(
  * an async job — no invitation email is sent; WP.com emails a "Subscriber import completed"
  * summary when the job finishes.
  *
- * @param emails     - Email addresses to import.
- * @param categories - Newsletter category ids to opt the imported subscribers into. Omitted from
- *                   the payload when empty, matching Calypso's behavior when the picker is off.
+ * @param emails           - Email addresses to import.
+ * @param categories       - Newsletter category ids to opt the imported subscribers into. Omitted
+ *                         from the payload when empty, matching Calypso's behavior when the picker
+ *                         is off.
+ * @param sendWelcomeEmail - Whether WP.com emails the new subscribers a welcome email. Omitted when
+ *                         undefined, so WP.com applies the site's default.
  * @return WP.com response carrying the import job id.
  */
 export function addSubscribers(
 	emails: string[],
-	categories: number[] = []
+	categories: number[] = [],
+	sendWelcomeEmail?: boolean
 ): Promise< AddSubscribersResponse > {
-	const data: { emails: string[]; categories?: number[] } = { emails };
+	const data: { emails: string[]; categories?: number[]; send_welcome_email?: boolean } = {
+		emails,
+	};
 	if ( categories.length > 0 ) {
 		data.categories = categories;
+	}
+	if ( sendWelcomeEmail !== undefined ) {
+		data.send_welcome_email = sendWelcomeEmail;
 	}
 
 	return apiFetch< AddSubscribersResponse >( {
@@ -206,6 +216,19 @@ export function addSubscribers(
 export function fetchNewsletterCategories(): Promise< NewsletterCategoriesData > {
 	return apiFetch< NewsletterCategoriesData >( {
 		path: '/wpcom/v2/newsletter-categories',
+		method: 'GET',
+	} );
+}
+
+/**
+ * Fetch whether adding subscribers sends them a welcome email by default, and why. WP.com turns it
+ * off for private, Coming Soon and staging sites.
+ *
+ * @return The default and its reason.
+ */
+export function fetchWelcomeEmailDefault(): Promise< WelcomeEmailDefault > {
+	return apiFetch< WelcomeEmailDefault >( {
+		path: '/wpcom/v2/subscribers/welcome-email-default',
 		method: 'GET',
 	} );
 }

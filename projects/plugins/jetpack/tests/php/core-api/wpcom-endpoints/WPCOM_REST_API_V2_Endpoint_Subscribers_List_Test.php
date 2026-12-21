@@ -274,8 +274,9 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 		$request->set_body(
 			wp_json_encode(
 				array(
-					'emails'     => array( 'reader@example.com' ),
-					'categories' => array( 12, 0, 34 ),
+					'emails'             => array( 'reader@example.com' ),
+					'categories'         => array( 12, 0, 34 ),
+					'send_welcome_email' => false,
 				),
 				JSON_UNESCAPED_SLASHES
 			)
@@ -290,11 +291,13 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 		$sent = (array) json_decode( (string) $captured_body, true );
 		$this->assertSame( array( 12, 34 ), $sent['categories'] );
 		$this->assertSame( array( 'reader@example.com' ), $sent['emails'] );
+		$this->assertFalse( $sent['send_welcome_email'] );
 	}
 
 	/**
 	 * A plain import (no categories selected) sends the exact payload it always did — no
 	 * `categories` key at all — so behavior on sites that don't use categories is untouched.
+	 * No `send_welcome_email` either, so WP.com applies the site's welcome email default.
 	 */
 	public function test_add_omits_categories_key_when_none_selected() {
 		$captured_body = '';
@@ -328,6 +331,7 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 
 		$sent = (array) json_decode( (string) $captured_body, true );
 		$this->assertArrayNotHasKey( 'categories', $sent );
+		$this->assertArrayNotHasKey( 'send_welcome_email', $sent );
 	}
 
 	/**
@@ -1029,12 +1033,14 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 	}
 
 	/**
-	 * A numeric identifier still forwards as the bare user id.
+	 * A numeric identifier still forwards as the bare user id, along with the welcome email choice.
 	 */
 	public function test_comp_forwards_user_id_as_upstream_identifier() {
-		$captured = '';
-		$filter   = function ( $preempt, $parsed_args, $url ) use ( &$captured ) {
-			$captured = $url;
+		$captured      = '';
+		$captured_body = null;
+		$filter        = function ( $preempt, $parsed_args, $url ) use ( &$captured, &$captured_body ) {
+			$captured      = $url;
+			$captured_body = $parsed_args['body'] ?? null;
 
 			return array(
 				'headers'  => array(),
@@ -1054,8 +1060,9 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 		$request->set_body(
 			wp_json_encode(
 				array(
-					'user_id' => 229907063,
-					'plan_id' => 51,
+					'user_id'            => 229907063,
+					'plan_id'            => 51,
+					'send_welcome_email' => false,
 				),
 				JSON_UNESCAPED_SLASHES
 			)
@@ -1067,6 +1074,7 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertStringContainsString( '/memberships/comps/229907063/51', $captured );
+		$this->assertSame( '{"send_welcome_email":false}', $captured_body );
 	}
 
 	/**
