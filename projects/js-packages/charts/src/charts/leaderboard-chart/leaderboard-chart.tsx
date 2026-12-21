@@ -162,23 +162,32 @@ function forwardCellClickToRowButton( event: MouseEvent< HTMLDivElement > ) {
 	event.currentTarget.querySelector< HTMLButtonElement >( ':scope > button' )?.click();
 }
 
+// Level 3 sits under the dashboard widget's own title, an h2.
+const headingProps = { role: 'heading', 'aria-level': 3 } as const;
+
 const BarLabel = ( {
 	label,
 	isInteractiveRow,
+	isHeading = false,
 }: {
 	label: LeaderboardEntry[ 'label' ];
 	isInteractiveRow: boolean;
-} ) => (
-	<>
-		{ typeof label === 'string' ? (
-			<Text className={ styles.label } title={ isInteractiveRow ? label : undefined }>
-				{ label }
-			</Text>
-		) : (
-			label
-		) }
-	</>
-);
+	isHeading?: boolean;
+} ) => {
+	if ( typeof label !== 'string' ) {
+		return isHeading ? <div { ...headingProps }>{ label }</div> : <>{ label }</>;
+	}
+
+	return (
+		<Text
+			className={ styles.label }
+			title={ isInteractiveRow ? label : undefined }
+			{ ...( isHeading ? headingProps : undefined ) }
+		>
+			{ label }
+		</Text>
+	);
+};
 
 /** The largest negative and positive share magnitudes, which size each side of zero. */
 type DivergingScale = { negative: number; positive: number };
@@ -285,7 +294,11 @@ const BarWithLabel = ( {
 			} ) }
 			data-testid={ divergingScale ? 'leaderboard-chart-diverging-row' : undefined }
 		>
-			<BarLabel label={ entry.label } isInteractiveRow={ Boolean( entry.onClick ) } />
+			<BarLabel
+				label={ entry.label }
+				isInteractiveRow={ Boolean( entry.onClick ) }
+				isHeading={ entry.heading }
+			/>
 			{ ! entry.heading && bars }
 		</div>
 	);

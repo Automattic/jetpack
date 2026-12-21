@@ -212,7 +212,7 @@ describe( 'LeaderboardChart', () => {
 		expect( screen.getAllByTestId( 'leaderboard-chart-bar' )[ 0 ].style.width ).toMatch( expected );
 	} );
 
-	it( 'draws a heading with its value and change but no bar', () => {
+	it( 'draws a heading with its value and change but no bar, named as a heading', () => {
 		const data = [
 			{ id: 'ai', label: 'AI', currentValue: 30, previousValue: 20, heading: true },
 			{ id: 'search', label: 'AI search', currentValue: 30, previousValue: 20 },
@@ -220,7 +220,10 @@ describe( 'LeaderboardChart', () => {
 		render( <LeaderboardChart data={ data } withComparison withOverlayLabel /> );
 
 		const [ heading, row ] = screen.getAllByRole( 'listitem' );
-		expect( within( heading ).getByText( 'AI' ) ).toBeInTheDocument();
+		expect(
+			within( heading ).getByRole( 'heading', { level: 3, name: 'AI' } )
+		).toBeInTheDocument();
+		expect( within( row ).queryByRole( 'heading' ) ).not.toBeInTheDocument();
 		expect( within( heading ).getByText( '+50%' ) ).toBeInTheDocument();
 		expect( within( heading ).queryByTestId( 'leaderboard-chart-bar' ) ).not.toBeInTheDocument();
 		expect( within( row ).getByTestId( 'leaderboard-chart-bar' ) ).toBeInTheDocument();
