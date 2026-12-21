@@ -377,10 +377,10 @@ export function FeatureAction( { state, describedby, origin = 'card' }: FeatureA
 
 		case 'free-product':
 			return (
-				<>
+				<span className={ styles[ 'stacked-actions' ] }>
 					<StartForFreeButton state={ state } origin={ origin } />
 					<UpgradeButton state={ state } asLink />
-				</>
+				</span>
 			);
 
 		default:
