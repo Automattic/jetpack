@@ -39,7 +39,7 @@ export type LegendLabels = {
 	comparison: string;
 };
 
-/** What the rows are and what their values count, named in a header above them. */
+/** What the rows are and what their values count, named in the chart's headings row. */
 export type LeaderboardColumns = {
 	/** The rows, e.g. "Pages". */
 	label: string;
@@ -134,6 +134,10 @@ export function LeaderboardChart( {
 		),
 		[ dataFormat, metric ]
 	);
+	const headings = useMemo(
+		() => columns && { label: columns.label, value: getListMetricLabel( columns.metric ) },
+		[ columns ]
+	);
 	const figureColumns = useMemo(
 		() =>
 			figureMetrics?.map( figureMetric => ( {
@@ -220,24 +224,10 @@ export function LeaderboardChart( {
 		<Stack
 			direction="column"
 			justify="space-between"
-			gap={ columns ? 'sm' : 'lg' }
 			className={ clsx( styles.container, columns && styles.hasColumns, className ) }
 			onClickCapture={ trackLinkClick }
 			onAuxClickCapture={ trackLinkClick }
 		>
-			{ columns && (
-				<div className={ styles.columns }>
-					<span className={ styles.columnsLabel }>{ columns.label }</span>
-					<span className={ styles.columnsMetric }>
-						{ getListMetricLabel( columns.metric ) }
-						{ columns.figures?.map( figureMetric => (
-							<span key={ figureMetric } className={ styles.columnsFigure }>
-								{ getListMetricLabel( figureMetric ) }
-							</span>
-						) ) }
-					</span>
-				</div>
-			) }
 			<BaseLeaderboardChart
 				data={ trackedData }
 				ariaLabel={ chartName }
@@ -245,6 +235,7 @@ export function LeaderboardChart( {
 				withComparison={ withComparison }
 				valueFormatter={ valueFormatter }
 				figureColumns={ figureColumns }
+				headings={ headings }
 				legendLabels={ legendLabels }
 				primaryColor={ barColor }
 				withOverlayLabel={ withOverlayLabel }

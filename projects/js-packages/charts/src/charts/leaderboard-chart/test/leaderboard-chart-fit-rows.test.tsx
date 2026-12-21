@@ -163,6 +163,19 @@ describe( 'LeaderboardChart fitRows', () => {
 		expect( screen.getByText( 'Row 0' ) ).not.toBeVisible();
 	} );
 
+	it( 'hides a heading whose rows are all hidden', () => {
+		// 160px fits four rows, the fourth being the second section's heading.
+		layout = mockLayout( 4 * ROW_HEIGHT );
+		const data = makeData( 5 ).map( ( entry, index ) =>
+			index === 0 || index === 3 ? { ...entry, heading: true } : entry
+		);
+
+		render( <LeaderboardChart data={ data } fitRows /> );
+
+		expect( screen.getByText( 'Row 2' ) ).toBeVisible();
+		expect( screen.getByText( 'Row 3' ) ).not.toBeVisible();
+	} );
+
 	it( 'leaves every row visible when fitRows is off', () => {
 		// Default behaviour: a standalone chart scrolls rather than dropping rows.
 		layout = mockLayout( 100 );

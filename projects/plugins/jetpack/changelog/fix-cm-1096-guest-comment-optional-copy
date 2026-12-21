@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Comments: Show optional labels and instructions in the guest comment dialog when name and email are not required.

@@ -992,6 +992,11 @@ async function buildProject( t ) {
 	// Copy autorelease, wp-svn-autopublish, and/or npmjs-autopublisher if enabled.
 	if ( composerJson.extra?.autorelease ) {
 		await copyDirectory( '.github/files/gh-autorelease', npath.join( buildDir, '.github' ) );
+		if ( composerJson.extra.autorelease[ 'rolling-release' ] ) {
+			const file = npath.join( buildDir, '.github/workflows/autorelease.yml' );
+			const contents = await fs.readFile( file, 'utf8' );
+			await fs.writeFile( file, contents.replace( '\n  # schedule:', '\n  schedule:' ) );
+		}
 	}
 	if ( composerJson.extra?.[ 'wp-svn-autopublish' ] ) {
 		await copyDirectory( '.github/files/gh-wp-svn-autopublish', npath.join( buildDir, '.github' ) );
