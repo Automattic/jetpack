@@ -9,7 +9,7 @@ class SeoTitlePanel extends Component {
 	};
 
 	render() {
-		const { metaValue, action } = this.props;
+		const { metaValue } = this.props;
 
 		return (
 			<CountedTextArea
@@ -17,7 +17,6 @@ class SeoTitlePanel extends Component {
 				onChange={ this.onTitleChange }
 				label={ __( 'SEO Title', 'jetpack' ) }
 				placeholder={ __( 'Enter a clear, keyword-focused title', 'jetpack' ) }
-				action={ action }
 				suggestedLimit={ 70 }
 				rows={ 2 }
 			/>

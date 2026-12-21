@@ -1,14 +1,15 @@
 import { LinkPreviewModalWithTrigger } from '@automattic/jetpack-publicize/link-preview';
 import { TextareaControl } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
+import MissingDot from './missing-dot';
 
-export const CountedTextArea = ( { suggestedLimit, value, label, action, ...inputProps } ) => (
+export const CountedTextArea = ( { suggestedLimit, value, label, ...inputProps } ) => (
 	<div className="jetpack-seo-field jetpack-seo-message-box">
 		<div className="jetpack-seo-field__header">
 			<span className="jetpack-seo-field__label" aria-hidden="true">
 				{ label }
 			</span>
-			{ action }
+			{ ! value && <MissingDot isAnnounced /> }
 		</div>
 		<TextareaControl
 			__nextHasNoMarginBottom={ true }

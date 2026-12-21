@@ -23,35 +23,35 @@
 	}
 }
 
-.jetpack-seo-generate-all {
+.jetpack-seo-write-missing {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 12px;
 
-	// Doubled selector outranks the button component's own size and colour.
-	.jetpack-ai-generate-menu__trigger.jetpack-ai-generate-menu__trigger {
-		justify-content: center;
-		inline-size: 100%;
-		min-block-size: 40px;
-		border-radius: 8px;
-		background: #eef1fd;
-	}
-
-	&__status {
-		font-size: 11px;
+	&__note {
+		margin: 0;
+		font-size: 12px;
 		line-height: 16px;
-		color: #787c82;
+		color: #757575;
 	}
 
-	[data-highlighted] &__status {
-		color: inherit;
-	}
-
-	&__group-label#{&}__group-label {
-		font-size: 11px;
-		font-weight: 500;
+	&__count {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 12px;
 		line-height: 16px;
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
-		color: #50575e;
+		color: #757575;
 	}
+}
+
+.jetpack-seo-missing-dot {
+	flex: none;
+	inline-size: 8px;
+	block-size: 8px;
+	border-radius: 50%;
+	background: #906200;
 }
 
 .jetpack-seo-field {
@@ -63,12 +63,11 @@
 	&__footer {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
 		gap: 8px;
 	}
 
-	&__header {
-		min-block-size: 28px;
+	&__footer {
+		justify-content: space-between;
 	}
 
 	&__label {

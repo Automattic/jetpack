@@ -2,16 +2,15 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { check } from '@wordpress/icons';
 import { Icon } from '@wordpress/ui';
 import clsx from 'clsx';
+import MissingDot from './missing-dot';
 import useSeoStatus from './use-seo-status';
 
 /**
  * One square per image in the post, filled when the image has alt text.
  *
- * @param {object} props        - Component props.
- * @param {object} props.action - The Generate menu, shown beside the label.
  * @return {object} The section.
  */
-export default function ImageAltText( { action } ) {
+export default function ImageAltText() {
 	const { images } = useSeoStatus();
 	const missing = images.filter( hasAlt => ! hasAlt ).length;
 
@@ -36,7 +35,7 @@ export default function ImageAltText( { action } ) {
 		<div className="jetpack-seo-field">
 			<div className="jetpack-seo-field__header">
 				<span className="jetpack-seo-field__label">{ __( 'Image alt text', 'jetpack' ) }</span>
-				{ action }
+				{ missing > 0 && <MissingDot isAnnounced /> }
 			</div>
 			<div className="jetpack-seo-alt-text">
 				{ images.length > 0 && (

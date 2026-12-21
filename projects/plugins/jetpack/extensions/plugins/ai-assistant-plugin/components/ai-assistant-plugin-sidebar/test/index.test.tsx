@@ -4,6 +4,12 @@ import { applyFilters } from '@wordpress/hooks';
 import AiAssistantPluginSidebar from '..';
 import { getFeatureAvailability } from '../../../../../blocks/ai-assistant/lib/utils/get-feature-availability';
 
+type ActionProps = {
+	label: string;
+	target?: string;
+	onGenerateWithJetpackAi?: () => void;
+	isJetpackAiDisabled?: boolean;
+};
 type TriggerProps = {
 	disabled?: boolean;
 	renderTrigger: ( start: () => void, isDisabled: boolean ) => React.ReactNode;
@@ -111,17 +117,19 @@ jest.mock( '../../../../../shared/ai-agents', () => ( {
 	ConnectAgentBox: ( { variant }: { variant: string } ) => (
 		<div data-testid="connect-agent-box" data-variant={ variant } />
 	),
-	GenerateMenu: ( {
-		ariaLabel,
+	AgentSplitButton: ( { label, onGenerateWithJetpackAi, isJetpackAiDisabled }: ActionProps ) => (
+		<button onClick={ onGenerateWithJetpackAi } disabled={ isJetpackAiDisabled }>
+			{ label }
+		</button>
+	),
+	AgentActionButton: ( {
+		label,
+		target,
 		onGenerateWithJetpackAi,
 		isJetpackAiDisabled,
-	}: {
-		ariaLabel: string;
-		onGenerateWithJetpackAi?: () => void;
-		isJetpackAiDisabled?: boolean;
-	} ) => (
+	}: ActionProps ) => (
 		<button onClick={ onGenerateWithJetpackAi } disabled={ isJetpackAiDisabled }>
-			{ ariaLabel }
+			{ `${ target }: ${ label }` }
 		</button>
 	),
 	hasWordPressAgent: () => mockHasAgent,
@@ -180,15 +188,11 @@ const ALL_FEATURES = [
 ];
 const withFeatures = ( features: string[] ) =>
 	jest.mocked( getFeatureAvailability ).mockImplementation( f => features.includes( f ) );
-const ROWS = [
-	'Generate: Optimize title',
-	'Generate: Featured Image',
-	'Generate: Excerpt',
-	'Generate: Get feedback',
-];
+const ROWS = [ 'Title: Improve', 'Featured image: Create', 'Excerpt: Write' ];
+const REVIEW = 'Review this post';
 const rowNames = ( panel: string ) =>
 	within( screen.getByTestId( panel ) )
-		.getAllByRole( 'button', { name: /^Generate: / } )
+		.getAllByRole( 'button', { name: /: / } )
 		.map( button => button.textContent );
 
 describe( 'AiAssistantPluginSidebar', () => {
@@ -237,11 +241,14 @@ describe( 'AiAssistantPluginSidebar', () => {
 
 	describe( 'Jetpack sidebar and pre-publish panel', () => {
 		it.each( [ 'jetpack-sidebar', 'pre-publish-panel' ] )(
-			'%s lists every task with a Generate menu',
+			'%s puts the review button above a row per task',
 			panel => {
 				render( <AiAssistantPluginSidebar /> );
 
 				expect( rowNames( panel ) ).toEqual( ROWS );
+				expect(
+					within( screen.getByTestId( panel ) ).getByRole( 'button', { name: REVIEW } )
+				).toBeInTheDocument();
 			}
 		);
 
@@ -249,13 +256,13 @@ describe( 'AiAssistantPluginSidebar', () => {
 			withFeatures( [ 'ai-assistant-usage-panel', 'ai-featured-image-generator' ] );
 			render( <AiAssistantPluginSidebar /> );
 
-			expect( rowNames( 'jetpack-sidebar' ) ).toEqual( [ 'Generate: Featured Image' ] );
+			expect( rowNames( 'jetpack-sidebar' ) ).toEqual( [ 'Featured image: Create' ] );
 		} );
 
 		it.each( [
-			[ 'title', 'Generate: Optimize title' ],
-			[ 'thumbnail', 'Generate: Featured Image' ],
-			[ 'excerpt', 'Generate: Excerpt' ],
+			[ 'title', 'Title: Improve' ],
+			[ 'thumbnail', 'Featured image: Create' ],
+			[ 'excerpt', 'Excerpt: Write' ],
 		] )( 'leaves a row out for a post type without %s support', ( support, row ) => {
 			mockSupports = { title: true, thumbnail: true, excerpt: true, [ support ]: false };
 			render( <AiAssistantPluginSidebar /> );
@@ -275,10 +282,10 @@ describe( 'AiAssistantPluginSidebar', () => {
 			render( <AiAssistantPluginSidebar /> );
 			const sidebar = within( screen.getByTestId( 'jetpack-sidebar' ) );
 
-			await user.click( sidebar.getByRole( 'button', { name: 'Generate: Optimize title' } ) );
-			await user.click( sidebar.getByRole( 'button', { name: 'Generate: Featured Image' } ) );
-			await user.click( sidebar.getByRole( 'button', { name: 'Generate: Excerpt' } ) );
-			await user.click( sidebar.getByRole( 'button', { name: 'Generate: Get feedback' } ) );
+			await user.click( sidebar.getByRole( 'button', { name: 'Title: Improve' } ) );
+			await user.click( sidebar.getByRole( 'button', { name: 'Featured image: Create' } ) );
+			await user.click( sidebar.getByRole( 'button', { name: 'Excerpt: Write' } ) );
+			await user.click( sidebar.getByRole( 'button', { name: REVIEW } ) );
 
 			expect( mockStartTitle ).toHaveBeenCalledTimes( 1 );
 			expect( mockOpenFeaturedImage ).toHaveBeenCalledTimes( 1 );
@@ -292,7 +299,7 @@ describe( 'AiAssistantPluginSidebar', () => {
 
 			for ( const button of within( screen.getByTestId( 'jetpack-sidebar' ) ).getAllByRole(
 				'button',
-				{ name: /^Generate: / }
+				{ name: /: / }
 			) ) {
 				expect( button ).toBeDisabled();
 			}
@@ -366,7 +373,7 @@ describe( 'AiAssistantPluginSidebar', () => {
 
 			await user.click(
 				within( screen.getByTestId( 'jetpack-sidebar' ) ).getByRole( 'button', {
-					name: 'Generate: Featured Image',
+					name: 'Featured image: Create',
 				} )
 			);
 

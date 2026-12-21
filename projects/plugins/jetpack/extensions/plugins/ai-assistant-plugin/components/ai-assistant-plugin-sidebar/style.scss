@@ -27,11 +27,6 @@
 		// Tighter than the mockup: the sidebar is 280px, not 320px.
 		padding-inline: 12px 4px;
 
-		.jetpack-ai-generate-menu__trigger.jetpack-ai-generate-menu__trigger {
-			min-block-size: 32px;
-			padding-inline: 2px;
-		}
-
 		& + & {
 			border-block-start: 1px solid #e0e0e0;
 		}

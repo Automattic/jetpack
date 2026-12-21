@@ -23,3 +23,6 @@ export type PromptContext = {
 	postId: number;
 	postTitle?: string;
 };
+
+/** What a user can pick as "their" agent. `copy` stands for any other one. */
+export type AgentChoice = 'wordpress-agent' | 'jetpack-ai' | ExternalAgentKey | 'copy';
