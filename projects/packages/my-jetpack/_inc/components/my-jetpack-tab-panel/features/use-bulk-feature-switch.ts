@@ -5,7 +5,7 @@ import { useDispatch } from '@wordpress/data';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import { useCallback, useState } from 'react';
-import { QUERY_PRODUCT_BY_OWNERSHIP_KEY } from '../../../data/constants';
+import { QUERY_MAIN_FEATURES_KEY, QUERY_PRODUCT_BY_OWNERSHIP_KEY } from '../../../data/constants';
 import { hasPlainSwitch } from '../../../data/module-switch';
 import { queueActivationRequest } from '../../../data/queue-activation-request';
 import {
@@ -16,7 +16,6 @@ import {
 } from '../../../data/requested-switch-state';
 import { syncPageStateWithFeatures } from '../../../data/utils/page-state-products';
 import { getModuleStatus } from './module-availability';
-import { QUERY_KEY } from './use-main-features';
 import type { FeatureState } from './feature-state';
 
 type BulkFailure = { type: 'module' | 'plugin'; slug: string; message: string };
@@ -128,7 +127,7 @@ export function useBulkFeatureSwitch() {
 			try {
 				const { state, failed } = await queueActivationRequest( async () => {
 					// See requestPluginSwitch() for why this waits for the request's turn.
-					await queryClient.cancelQueries( { queryKey: QUERY_KEY } );
+					await queryClient.cancelQueries( { queryKey: QUERY_MAIN_FEATURES_KEY } );
 					return apiFetch< BulkResponse >( {
 						path: '/wpcom/v2/my-jetpack/site/features/bulk',
 						method: 'POST',
@@ -136,7 +135,7 @@ export function useBulkFeatureSwitch() {
 					} );
 				} );
 
-				queryClient.setQueryData( QUERY_KEY, state );
+				queryClient.setQueryData( QUERY_MAIN_FEATURES_KEY, state );
 				syncPageStateWithFeatures( state );
 				// Modules are read from their own store, which has to catch up before the rows
 				// let go of the asked-for value, or they flicker back to the old one first.
@@ -227,7 +226,7 @@ export function useBulkFeatureSwitch() {
 					{ type: 'snackbar' }
 				);
 				// The run stays busy until this lands.
-				await queryClient.invalidateQueries( { queryKey: QUERY_KEY } );
+				await queryClient.invalidateQueries( { queryKey: QUERY_MAIN_FEATURES_KEY } );
 				await fetchModules();
 			} finally {
 				// Even a failed run may have switched some, which can move products between ownership groups.

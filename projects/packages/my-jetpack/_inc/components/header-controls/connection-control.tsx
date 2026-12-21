@@ -9,6 +9,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { Badge, Link, Popover, Stack, Text } from '@wordpress/ui';
 import clsx from 'clsx';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import useRefreshAfterUnlink from '../../data/use-refresh-after-unlink';
 import useSitePurchases from '../../data/use-site-purchases';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import useAnalytics from '../../hooks/use-analytics';
@@ -16,6 +17,7 @@ import useConnectionErrorTracking from '../../hooks/use-connection-error-trackin
 import { useConnectionState } from '../../hooks/use-connection-state';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import { assignLocation } from '../../hooks/use-notification-watcher/assignLocation';
+import { leaveAfterSiteDisconnect } from '../../utils/leave-after-site-disconnect';
 import { ConnectionOwnerInfo } from '../connection-status-card/connection-owner-info';
 import { ConnectionStatus } from '../connection-status-card/connection-status';
 import emptyAvatar from '../connection-status-card/empty-avatar.svg';
@@ -53,6 +55,8 @@ function getBadgeLabel( state: ConnectionState ): string {
 interface ConnectionControlProps {
 	/** The host page, e.g. 'my-jetpack' or 'boost', sent as `context` on connection Tracks events. */
 	trackingContext: string | undefined;
+	/** Called after an unlink instead of refreshing My Jetpack's queries in place. */
+	onUnlinked?: () => void;
 }
 
 /**
@@ -60,9 +64,10 @@ interface ConnectionControlProps {
  *
  * @param props                 - Component props.
  * @param props.trackingContext - The host page, for Tracks.
+ * @param props.onUnlinked      - Called after an unlink instead of the in-place refresh.
  * @return The control.
  */
-const ConnectionControl: FC< ConnectionControlProps > = ( { trackingContext } ) => {
+const ConnectionControl: FC< ConnectionControlProps > = ( { trackingContext, onUnlinked } ) => {
 	const state = useConnectionState();
 	const { apiRoot, apiNonce, isUserConnected, connectedPlugins, userConnectionData } =
 		useMyJetpackConnection();
@@ -147,10 +152,7 @@ const ConnectionControl: FC< ConnectionControlProps > = ( { trackingContext } ) 
 			triggerRef.current?.focus();
 		}
 	}, [ isDialogOpen ] );
-	const onDisconnected = useCallback( () => {
-		window.location.href = getMyJetpackWindowInitialState( 'adminUrl' ) || window.location.href;
-	}, [] );
-	const onUnlinked = useCallback( () => window.location.reload(), [] );
+	const refreshAfterUnlink = useRefreshAfterUnlink();
 
 	const badgeLabel = getBadgeLabel( state );
 	const avatar = userConnectionData?.currentUser?.wpcomUser?.avatar;
@@ -249,8 +251,8 @@ const ConnectionControl: FC< ConnectionControlProps > = ( { trackingContext } ) 
 				<ManageConnectionDialog
 					apiRoot={ apiRoot }
 					apiNonce={ apiNonce }
-					onDisconnected={ onDisconnected }
-					onUnlinked={ onUnlinked }
+					onDisconnected={ leaveAfterSiteDisconnect }
+					onUnlinked={ onUnlinked ?? refreshAfterUnlink }
 					connectedPlugins={ connectedPlugins as { name: string; slug: string }[] }
 					connectedUser={ userConnectionData }
 					isOpen={ isDialogOpen }

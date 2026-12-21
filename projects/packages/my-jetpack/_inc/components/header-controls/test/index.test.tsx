@@ -9,6 +9,7 @@ import { getSimpleQueryKey } from '../../../data/use-simple-query';
 import useAnalytics from '../../../hooks/use-analytics';
 import { useConnectionState } from '../../../hooks/use-connection-state';
 import useMyJetpackConnection from '../../../hooks/use-my-jetpack-connection';
+import { leavePageFor } from '../../../utils/reload-page';
 import { getHeaderControlsSlot } from '../slot';
 import type { ConnectionState } from '../../../hooks/use-connection-state';
 import type { ReactElement } from 'react';
@@ -16,6 +17,10 @@ import type { ReactElement } from 'react';
 jest.mock( '@wordpress/api-fetch' );
 jest.mock( '../../../hooks/use-connection-state' );
 jest.mock( '../../../hooks/use-my-jetpack-connection' );
+jest.mock( '../../../utils/reload-page', () => ( {
+	leavePageFor: jest.fn(),
+	reloadPage: jest.fn(),
+} ) );
 jest.mock( '../../../data/notices/use-fetching-error-notice', () => ( {
 	useFetchingErrorNotice: jest.fn(),
 } ) );
@@ -43,13 +48,17 @@ jest.mock( '@automattic/jetpack-connection', () => ( {
 	getReconnectErrorMessage: ( error: string ) =>
 		`There was an error reconnecting Jetpack. Error: ${ error }`,
 	getUserConnectionUrl: ( options?: unknown ) => mockGetUserConnectionUrl( options ),
-	ManageConnectionDialog: ( props: { isOpen: boolean; onClose: () => void } ) => {
+	ManageConnectionDialog: ( props: {
+		isOpen: boolean;
+		onClose: () => void;
+		onUnlinked: () => void;
+		onDisconnected: () => void;
+	} ) => {
 		mockManageConnectionDialog( props );
-		return props.isOpen ? (
-			<button type="button" onClick={ props.onClose }>
-				Close dialog
-			</button>
-		) : null;
+		const { FakeManageConnectionDialog } = jest.requireActual(
+			'../../connection-status-card/test/helpers/fake-manage-connection-dialog'
+		);
+		return <FakeManageConnectionDialog { ...props } />;
 	},
 	useConnectionErrorNotice: ( args: unknown ) => {
 		mockUseConnectionErrorNotice( args );
@@ -346,6 +355,45 @@ describe( 'HeaderControls', () => {
 		await waitFor( () =>
 			expect( screen.getByRole( 'button', { name: /^Jetpack Connection:/ } ) ).toHaveFocus()
 		);
+	} );
+
+	it.each( [
+		[ 'refreshes My Jetpack in place', false ],
+		[ 'leaves it to a host that takes over', true ],
+	] )( 'after an unlink, %s', async ( _, hostTakesOver ) => {
+		mockUseConnectionState.mockReturnValue( stateWith( { manageConnection: { type: 'dialog' } } ) );
+		const queryClient = new QueryClient();
+		const invalidateQueries = jest.spyOn( queryClient, 'invalidateQueries' );
+		const onUnlinked = jest.fn();
+		render(
+			<HeaderControls
+				trackingContext="boost"
+				onUnlinked={ hostTakesOver ? onUnlinked : undefined }
+			/>,
+			queryClient
+		);
+
+		const dialog = await openControl();
+		await userEvent.click( within( dialog ).getByRole( 'button', { name: 'Manage connection' } ) );
+		await userEvent.click( await screen.findByRole( 'button', { name: 'Unlink' } ) );
+
+		expect( onUnlinked ).toHaveBeenCalledTimes( hostTakesOver ? 1 : 0 );
+		expect( invalidateQueries.mock.calls.length > 0 ).toBe( ! hostTakesOver );
+		await waitFor( () =>
+			expect( screen.getByRole( 'button', { name: /^Jetpack Connection:/ } ) ).toHaveFocus()
+		);
+	} );
+
+	it( 'leaves for the admin URL after a site disconnect', async () => {
+		mockUseConnectionState.mockReturnValue( stateWith( { manageConnection: { type: 'dialog' } } ) );
+		window.myJetpackInitialState.adminUrl = 'https://example.org/wp-admin/';
+		render( <HeaderControls trackingContext="my-jetpack" /> );
+
+		const dialog = await openControl();
+		await userEvent.click( within( dialog ).getByRole( 'button', { name: 'Manage connection' } ) );
+		await userEvent.click( await screen.findByRole( 'button', { name: 'Disconnect site' } ) );
+
+		expect( leavePageFor ).toHaveBeenCalledWith( 'https://example.org/wp-admin/' );
 	} );
 
 	it( "tags its connection Tracks events with the host page and the header's placement", async () => {

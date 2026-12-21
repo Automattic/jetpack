@@ -2,10 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
 import { createElement } from 'react';
+import { QUERY_MAIN_FEATURES_KEY } from '../../../../data/constants';
 import { getForcedReason, useFeatureStates } from '../feature-state';
 import { useAllJetpackModules, withoutPluginForcedOverrides } from '../use-all-jetpack-modules';
 import { useBulkFeatureSwitch } from '../use-bulk-feature-switch';
-import { QUERY_KEY, useFeaturePlugin, useMainFeatures } from '../use-main-features';
+import { useFeaturePlugin, useMainFeatures } from '../use-main-features';
 import type { ProductCamelCase } from '../../../../data/types';
 import type { MyJetpackModule } from '../../../../types';
 import type { ReactNode } from 'react';
@@ -324,7 +325,7 @@ describe( 'plugin switch refresh ordering', () => {
 		const client = new QueryClient( {
 			defaultOptions: { queries: { retry: false, gcTime: Infinity } },
 		} );
-		client.setQueryData( QUERY_KEY, active );
+		client.setQueryData( QUERY_MAIN_FEATURES_KEY, active );
 		jest
 			.mocked( useMainFeatures )
 			.mockImplementation( jest.requireActual( '../use-main-features' ).useMainFeatures );
@@ -343,7 +344,8 @@ describe( 'plugin switch refresh ordering', () => {
 		const readWith: MainFeaturePluginStatus[] = [];
 		const deliverHostOverride = () => {
 			readWith.push(
-				client.getQueryData< MainFeaturesState >( QUERY_KEY )!.features[ 0 ].plugin_status
+				client.getQueryData< MainFeaturesState >( QUERY_MAIN_FEATURES_KEY )!.features[ 0 ]
+					.plugin_status
 			);
 			mockModules.current = {
 				videopress: { ...mod( 'videopress', 'active' ), available: false },
@@ -442,7 +444,7 @@ describe( 'plugin switch refresh ordering', () => {
 			await finish();
 			expect( result.current.plugin.isBusy ).toBe( false );
 			expect( mockFetchModules ).not.toHaveBeenCalled();
-			expect( client.getQueryData( QUERY_KEY ) ).toEqual( inactive );
+			expect( client.getQueryData( QUERY_MAIN_FEATURES_KEY ) ).toEqual( inactive );
 			unmount();
 			client.clear();
 		}

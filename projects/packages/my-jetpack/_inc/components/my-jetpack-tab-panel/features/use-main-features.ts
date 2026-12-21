@@ -11,7 +11,7 @@ import { useDispatch } from '@wordpress/data';
 import { __, sprintf } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import { useCallback, useMemo } from 'react';
-import { QUERY_PRODUCT_BY_OWNERSHIP_KEY } from '../../../data/constants';
+import { QUERY_MAIN_FEATURES_KEY, QUERY_PRODUCT_BY_OWNERSHIP_KEY } from '../../../data/constants';
 import { queueActivationRequest } from '../../../data/queue-activation-request';
 import {
 	clearRequestedSwitch,
@@ -25,8 +25,6 @@ import { syncPageStateWithFeatures } from '../../../data/utils/page-state-produc
 import { setPendingSuccessNotice } from '../../../utils/pending-notice';
 import { reloadPage } from '../../../utils/reload-page';
 import type { QueryClient } from '@tanstack/react-query';
-
-export const QUERY_KEY = [ 'my-jetpack-main-features' ];
 
 const EMPTY_STATE: MainFeaturesState = { jetpack: 'not-installed', features: [] };
 
@@ -58,7 +56,7 @@ export type PluginAction = 'install' | 'activate' | 'deactivate';
  */
 export function useMainFeatures(): MainFeaturesState & { isPlaceholderData: boolean } {
 	const { data, isError, isPlaceholderData } = useQuery( {
-		queryKey: QUERY_KEY,
+		queryKey: QUERY_MAIN_FEATURES_KEY,
 		queryFn: () => apiFetch< MainFeaturesState >( { path: '/wpcom/v2/my-jetpack/site/features' } ),
 		// The page's own copy renders the grid immediately; it is never cached, so a remount
 		// reads the site again rather than restoring a snapshot the site has moved past.
@@ -108,7 +106,7 @@ function requestPluginSwitch(
 	return queueActivationRequest( async () => {
 		// A read still in flight would land after this request and overwrite what it returns. Cancelled
 		// once this request's turn comes, because one queued ahead of it can start such a read.
-		await queryClient.cancelQueries( { queryKey: QUERY_KEY } );
+		await queryClient.cancelQueries( { queryKey: QUERY_MAIN_FEATURES_KEY } );
 		return apiFetch< MainFeaturesState >( {
 			path: '/wpcom/v2/my-jetpack/site/features/plugin',
 			method: 'POST',
@@ -116,7 +114,7 @@ function requestPluginSwitch(
 		} );
 	} )
 		.then( state => {
-			queryClient.setQueryData( QUERY_KEY, state );
+			queryClient.setQueryData( QUERY_MAIN_FEATURES_KEY, state );
 			syncPageStateWithFeatures( state );
 			return state;
 		} )
@@ -194,8 +192,11 @@ export function useFeaturePlugin( plugin: string, name: string ) {
 
 			// Read the site again: the plugin may have switched before whatever failed. The switch
 			// stays busy until this lands.
-			await queryClient.invalidateQueries( { queryKey: QUERY_KEY } );
-			if ( queryClient.getQueryData< MainFeaturesState >( QUERY_KEY )?.jetpack === 'active' ) {
+			await queryClient.invalidateQueries( { queryKey: QUERY_MAIN_FEATURES_KEY } );
+			if (
+				queryClient.getQueryData< MainFeaturesState >( QUERY_MAIN_FEATURES_KEY )?.jetpack ===
+				'active'
+			) {
 				await fetchModules();
 			}
 		},
