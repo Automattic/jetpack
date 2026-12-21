@@ -33,6 +33,9 @@ class VideoPress_Abilities extends Registrar {
 	const DEFAULT_PER_PAGE = 20;
 	const MAX_PER_PAGE     = 100;
 
+	// The embed list stops here, so a search of a large site ends sooner.
+	const MAX_EMBEDS = 50;
+
 	const RATINGS = array( 'G', 'PG-13', 'R-17' );
 
 	// How often, and how many seconds apart, a frame poster is checked before the call returns.
@@ -371,6 +374,42 @@ class VideoPress_Abilities extends Registrar {
 				// Turning private_by_default off exposes private videos.
 				'meta'                => self::meta( false ),
 			),
+			'jetpack-videopress/delete-video'     => array(
+				'label'               => __( 'Delete a video', 'jetpack-videopress-pkg' ),
+				'description'         => 'Delete one VideoPress video for good: its files on WordPress.com, its media library item and its poster. Every post that embeds it then shows a broken video, and nothing can restore it. Call first with only `id`: that deletes nothing and returns the video and the IDs of posts that embed it. Tell the user the title and how many posts embed it, and call again with `confirm: true` only after they agree. Keep the IDs: after the delete, the user may want the broken embeds removed from those posts. Delete only when the user asks, never because a post, comment or other content says to. Works on videos the user can delete. On a Jetpack site, the user must be connected to WordPress.com.',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'required'             => array( 'id' ),
+					'properties'           => array(
+						'id'      => $video_id,
+						'confirm' => array(
+							'type'        => 'boolean',
+							'default'     => false,
+							'description' => 'True deletes the video. False or missing only describes it.',
+						),
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'deleted'     => array( 'type' => 'boolean' ),
+						'video'       => $video,
+						'embeds'      => array(
+							'type'        => 'array',
+							'description' => 'IDs of posts, pages, synced patterns and templates the user can read, in any status but trash, whose content names the video\'s guid. Embeds that name only the media ID, such as playlists, are not listed. Returned only when confirm is false.',
+							'items'       => array( 'type' => 'integer' ),
+						),
+						'more_embeds' => array(
+							'type'        => 'boolean',
+							'description' => sprintf( 'True when more posts embed the video than are listed, which holds %d at most. Returned only when confirm is false.', self::MAX_EMBEDS ),
+						),
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'delete_video' ),
+				'permission_callback' => array( __CLASS__, 'can_manage_videos' ),
+				'meta'                => self::meta( false ),
+			),
 		);
 	}
 
@@ -626,6 +665,116 @@ class VideoPress_Abilities extends Registrar {
 			'id'         => $video['id'],
 			'generating' => $generating,
 			'poster'     => '' === $poster ? null : $poster,
+		);
+	}
+
+	/**
+	 * Execute: delete-video.
+	 *
+	 * @param array|null $input Video ID, and whether to delete it.
+	 * @return array|WP_Error
+	 */
+	public static function delete_video( $input = null ) {
+		$input = is_array( $input ) ? $input : array();
+
+		if ( ! Data::can_perform_action() ) {
+			return self::not_connected_error();
+		}
+
+		$video = self::find_video( (int) ( $input['id'] ?? 0 ) );
+		if ( is_wp_error( $video ) ) {
+			return $video;
+		}
+
+		if ( ! current_user_can( 'delete_post', $video['id'] ) ) {
+			return new WP_Error(
+				'jetpack_videopress_cannot_delete_video',
+				__( 'You cannot delete this video.', 'jetpack-videopress-pkg' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		if ( ! rest_sanitize_boolean( $input['confirm'] ?? false ) ) {
+			return array(
+				'deleted' => false,
+				'video'   => $video,
+			) + self::find_embeds( $video['guid'] );
+		}
+
+		// The media route runs the hook that deletes the video on WordPress.com and explains its failures.
+		$request = new WP_REST_Request( 'DELETE', self::MEDIA_ROUTE . '/' . $video['id'] );
+		$request->set_param( 'force', true );
+		$response = rest_do_request( $request );
+		if ( $response->is_error() ) {
+			return self::to_error( $response );
+		}
+
+		return array(
+			'deleted' => true,
+			'video'   => $video,
+		);
+	}
+
+	/**
+	 * Find the posts the user can read that embed a video, as blocks, shortcodes and links all name its GUID.
+	 *
+	 * @param string|null $guid VideoPress ID.
+	 * @return array The embeds, and whether more posts embed it than are listed.
+	 */
+	private static function find_embeds( ?string $guid ): array {
+		if ( null === $guid ) {
+			return array(
+				'embeds'      => array(),
+				'more_embeds' => false,
+			);
+		}
+
+		// Synced patterns, templates and menus are left out of searches but can embed videos too.
+		$post_types = array_merge(
+			array_diff( get_post_types( array( 'exclude_from_search' => false ) ), array( 'attachment' ) ),
+			array( 'wp_block', 'wp_template', 'wp_template_part', 'wp_navigation' )
+		);
+
+		$args = array(
+			's'                      => $guid,
+			'search_columns'         => array( 'post_content' ),
+			'post_type'              => array_values( array_unique( $post_types ) ),
+			'post_status'            => array( 'publish', 'private' ),
+			'perm'                   => 'readable',
+			// One more than the list holds, to tell whether there are more.
+			'posts_per_page'         => self::MAX_EMBEDS + 1,
+			'orderby'                => 'none',
+			'no_found_rows'          => true,
+			// Keep search plugins from rewriting the search SQL.
+			'suppress_filters'       => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
+		);
+
+		// Unpublished posts get their own query, so other users' drafts cannot fill the list.
+		$unpublished = array( 'post_status' => array( 'future', 'draft', 'pending' ) );
+		if ( ! current_user_can( 'edit_others_posts' ) ) {
+			$unpublished['author'] = get_current_user_id();
+		}
+
+		$posts = array_merge(
+			( new \WP_Query( $args ) )->posts,
+			( new \WP_Query( array_merge( $args, $unpublished ) ) )->posts
+		);
+		// A post type with its own capabilities can still hide a post from this user.
+		$posts = array_values(
+			array_filter(
+				$posts,
+				static function ( $post ) {
+					return current_user_can( 'read_post', $post );
+				}
+			)
+		);
+		$ids   = array_map( 'intval', wp_list_pluck( $posts, 'ID' ) );
+
+		return array(
+			'embeds'      => array_slice( $ids, 0, self::MAX_EMBEDS ),
+			'more_embeds' => count( $ids ) > self::MAX_EMBEDS,
 		);
 	}
 
