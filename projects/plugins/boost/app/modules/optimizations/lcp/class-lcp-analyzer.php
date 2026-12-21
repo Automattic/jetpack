@@ -3,6 +3,7 @@
 namespace Automattic\Jetpack_Boost\Modules\Optimizations\Lcp;
 
 use Automattic\Jetpack\Boost_Core\Lib\Boost_API;
+use Automattic\Jetpack_Boost\Lib\Connection;
 use Automattic\Jetpack_Boost\Lib\Cornerstone\Cornerstone_Utils;
 
 class LCP_Analyzer {
@@ -109,9 +110,7 @@ class LCP_Analyzer {
 
 		// No callback follows a refused request, so the pages would otherwise stay pending.
 		if ( is_wp_error( $response ) ) {
-			// Some connection errors, such as `tokens_locked`, have no message.
-			$message = $response->get_error_message();
-			$this->state->set_error( $message ? $message : $response->get_error_code() )->save();
+			$this->state->set_error( Connection::get_request_error_message( $response ) )->save();
 			return false;
 		}
 

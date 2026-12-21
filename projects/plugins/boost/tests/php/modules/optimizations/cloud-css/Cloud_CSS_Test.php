@@ -32,7 +32,7 @@ class Cloud_CSS_Test extends BaseTestCase {
 	private $requests = array();
 
 	/**
-	 * The HTTP status the cloud answers Cloud CSS requests with, or the code of an error without a message.
+	 * The HTTP status the cloud answers Cloud CSS requests with, or the code of a connection error.
 	 *
 	 * @var int|string
 	 */
@@ -125,7 +125,7 @@ class Cloud_CSS_Test extends BaseTestCase {
 		$this->requests[] = json_decode( $args['body'], true );
 
 		if ( is_string( $this->cloud_status ) ) {
-			return new \WP_Error( $this->cloud_status );
+			return new \WP_Error( $this->cloud_status, 'http_request_failed' === $this->cloud_status ? 'cURL error 28: Operation timed out' : '' );
 		}
 
 		return array(
@@ -296,6 +296,7 @@ class Cloud_CSS_Test extends BaseTestCase {
 			'the cloud accepts'            => array( true, 200, 'pending', '', 1 ),
 			'the cloud refuses'            => array( true, 500, 'error', 'Internal Server Error', 0 ),
 			'an error without a message'   => array( true, 'tokens_locked', 'error', 'tokens_locked', 0 ),
+			'the request times out'        => array( true, 'http_request_failed', 'error', "Boost couldn't confirm that the optimization started. Wait a few minutes, then try again if nothing has changed.", 0 ),
 			'CSS generated in the browser' => array( false, 200, 'pending', '', 1 ),
 		);
 	}

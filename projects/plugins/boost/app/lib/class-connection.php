@@ -97,6 +97,25 @@ class Connection {
 	}
 
 	/**
+	 * Get the text to show for a failed request to WordPress.com.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param \WP_Error $error The request's error.
+	 * @return string
+	 */
+	public static function get_request_error_message( $error ) {
+		// After a timeout the request may still have been accepted, so don't say it failed.
+		if ( 'http_request_failed' === $error->get_error_code() ) {
+			return __( "Boost couldn't confirm that the optimization started. Wait a few minutes, then try again if nothing has changed.", 'jetpack-boost' );
+		}
+
+		// Some connection errors, such as `tokens_locked`, have no message.
+		$message = $error->get_error_message();
+		return $message ? $message : (string) $error->get_error_code();
+	}
+
+	/**
 	 * True if the site is connected to WP.com.
 	 *
 	 * @return boolean

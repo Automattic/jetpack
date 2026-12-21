@@ -9,6 +9,7 @@ use Automattic\Jetpack_Boost\Contracts\Has_Activate;
 use Automattic\Jetpack_Boost\Contracts\Needs_To_Be_Ready;
 use Automattic\Jetpack_Boost\Contracts\Needs_Website_To_Be_Public;
 use Automattic\Jetpack_Boost\Contracts\Optimization;
+use Automattic\Jetpack_Boost\Lib\Connection;
 use Automattic\Jetpack_Boost\Lib\Cornerstone\Cornerstone_Utils;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_Invalidator;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_State;
@@ -275,10 +276,8 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 	public function regenerate_cloud_css( $reason, $providers ) {
 		$result = $this->generate_cloud_css( $reason, $providers );
 		if ( is_wp_error( $result ) ) {
-			// Some connection errors, such as `tokens_locked`, have no message.
-			$message = $result->get_error_message();
-			$state   = new Critical_CSS_State();
-			$state->set_error( $message ? $message : $result->get_error_code() )->save();
+			$state = new Critical_CSS_State();
+			$state->set_error( Connection::get_request_error_message( $result ) )->save();
 
 			// Follow-ups also run through here, so any refused request is retried hourly until the cloud accepts.
 			Cloud_CSS_Followup::schedule();

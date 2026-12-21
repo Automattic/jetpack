@@ -33,7 +33,7 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	private $url = 'https://example.org/cornerstone/';
 
 	/**
-	 * The HTTP status the cloud answers LCP requests with, or the code of an error without a message.
+	 * The HTTP status the cloud answers LCP requests with, or the code of a connection error.
 	 *
 	 * @var int|string
 	 */
@@ -137,7 +137,7 @@ class LCP_Invalidator_Test extends BaseTestCase {
 		$this->requested_urls = array_column( $body['pages'] ?? array(), 'url' );
 
 		if ( is_string( $this->cloud_status ) ) {
-			return new \WP_Error( $this->cloud_status );
+			return new \WP_Error( $this->cloud_status, 'http_request_failed' === $this->cloud_status ? 'cURL error 28: Operation timed out' : '' );
 		}
 
 		return array(
@@ -353,6 +353,30 @@ class LCP_Invalidator_Test extends BaseTestCase {
 			'already running: no new request'           => array( 60, 200, $pending, 0, 0 ),
 			'pending for over an hour: runs again'      => array( 2 * HOUR_IN_SECONDS, 200, $pending, 1, 1 ),
 			'the cloud refuses: an error, results kept' => array( 2 * HOUR_IN_SECONDS, 429, LCP_State::ANALYSIS_STATES['error'], 1, 0 ),
+		);
+	}
+
+	/**
+	 * @dataProvider error_cases
+	 */
+	#[DataProvider( 'error_cases' )]
+	public function test_a_refused_analysis_saves_a_readable_error( $cloud_status, $error ) {
+		$this->cloud_status = $cloud_status;
+
+		$state = ( new LCP_Analyzer() )->start();
+
+		$this->assertSame( $error, $state['status_error'] );
+	}
+
+	/**
+	 * The cloud's answer, then the expected error.
+	 *
+	 * @return array[]
+	 */
+	public static function error_cases() {
+		return array(
+			'the request times out: a plain message' => array( 'http_request_failed', "Boost couldn't confirm that the optimization started. Wait a few minutes, then try again if nothing has changed." ),
+			'the cloud refuses: its own message'     => array( 429, 'Too Many Requests' ),
 		);
 	}
 
