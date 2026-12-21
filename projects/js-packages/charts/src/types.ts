@@ -765,6 +765,17 @@ export interface CompactWhenShortProps {
 	compactWhenShort?: boolean;
 }
 
+/**
+ * A date before which a time-series chart has no data to show, such as the start of a plan's history window.
+ */
+export interface DateCutoffProps {
+	/**
+	 * Shade the plot before this date and draw a line at it. On a bar chart the line falls inside
+	 * the bucket the date cuts, as far along it as the date is. Horizontal bar charts ignore it.
+	 */
+	cutoffDate?: Date;
+}
+
 export interface SeriesEmphasisProps {
 	/**
 	 * Label of the primary series to bring out. Every other series dims to

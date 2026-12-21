@@ -405,6 +405,12 @@ Set a point's `value` to `null` when its bucket has no reading, such as the days
 
 <Canvas of={ BarChartStories.BucketsWithNoData } />
 
+### Cutoff Date
+
+Set `cutoffDate` when the range reaches back past the data a site keeps, such as a plan that holds the last 30 days. The plot is shaded before the date and a dashed line marks it. The line falls inside the bucket the date cuts, as far along it as the date is, and on a bucket's first day it sits in the gap before the bar. A date on or before the first bucket draws nothing, and a horizontal bar chart ignores it. The shade and the line pass pointer events through, so tooltips still open over them.
+
+<Canvas of={ BarChartStories.CutoffDate } />
+
 ## Zero Value Display
 
 ### Visual Enhancement for Zero Values

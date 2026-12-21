@@ -445,6 +445,12 @@ Set a point's `value` to `null` when its bucket has no reading, such as the days
 
 <Canvas of={ LineChartStories.BucketsWithNoData } />
 
+### Cutoff Date
+
+Set `cutoffDate` when the range reaches back past the data a site keeps, such as a plan that holds the last 30 days. The plot is shaded before the date and a dashed line marks it. A date on or before the start of the axis draws nothing. The shade and the line pass pointer events through, so tooltips still open over them.
+
+<Canvas of={ LineChartStories.CutoffDate } />
+
 ## Error Handling
 
 The chart gracefully handles various error states and edge cases:

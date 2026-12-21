@@ -82,6 +82,9 @@ export type ComparativeBarChartProps = {
 	 */
 	compactWhenShort?: boolean;
 
+	/** Shade the plot before this date and draw a line at it. Forwarded to `BarChart`. */
+	cutoffDate?: Date;
+
 	/** Draw the legend under the chart; false when the widget names the series itself. Defaults to true. */
 	showLegend?: boolean;
 
@@ -201,6 +204,7 @@ export function ComparativeBarChart( {
 	tickFormat: xTickFormatType,
 	tickResolution,
 	compactWhenShort = false,
+	cutoffDate,
 	showLegend = true,
 	maxWidth = Infinity,
 	defaultHiddenSeries,
@@ -531,6 +535,7 @@ export function ComparativeBarChart( {
 				legend={ legendConfig }
 				maxWidth={ maxWidth }
 				compactWhenShort={ compactWhenShort }
+				cutoffDate={ cutoffDate }
 				resizeDebounceTime={ RESIZE_DEBOUNCE_MS }
 				showLegend={ false }
 				withTooltips={ hasTooltipRows }

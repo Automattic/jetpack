@@ -768,6 +768,36 @@ BucketsWithNoData.parameters = {
 	},
 };
 
+// A site that keeps 30 days of history, read on Dec 20: nothing before Nov 20, and November holds only its last days.
+const thirtyDayWindow: SeriesData[] = [
+	{
+		label: 'Views',
+		data: Array.from( { length: 12 }, ( _, month ) => ( {
+			date: new Date( 2026, month, 1 ),
+			value: [ null, 340, 1180 ][ month - 9 ] ?? null,
+		} ) ),
+	},
+];
+
+export const CutoffDate: Story = {
+	args: {
+		...Default.args,
+		data: thirtyDayWindow,
+		cutoffDate: new Date( 2026, 10, 20 ),
+	},
+	argTypes: {
+		seriesCount: { table: { disable: true } },
+	},
+	parameters: {
+		docs: {
+			description: {
+				story:
+					'`cutoffDate` shades the plot before a date and draws a line at it, for a range that reaches back past the data a site keeps. On a bar chart the line falls inside the month it cuts, two thirds of the way through November here.',
+			},
+		},
+	},
+};
+
 export const SteadyValues: Story = {
 	args: {
 		...Default.args,
