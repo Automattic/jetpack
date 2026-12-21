@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Center the Requests by source totals when a short tile has no room for the chart, instead of leaving empty space under them.
