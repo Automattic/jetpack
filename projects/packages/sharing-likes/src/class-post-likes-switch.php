@@ -100,7 +100,7 @@ final class Post_Likes_Switch {
 	 *
 	 * Call it switched to the post's blog. It writes nothing, and reads no template saved in the Site Editor.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.7.0
 	 *
 	 * @param \WP_Post $post The post.
 	 */

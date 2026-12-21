@@ -554,7 +554,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "02a0882b7ff0f69be323a64187ab01261afacacb"
+                "reference": "23806e8c76ea67fbd3bf59664bc813e6d12a7f07"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -591,7 +591,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "9.23.x-dev"
+                    "dev-trunk": "9.24.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -1434,7 +1434,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/woocommerce-stats",
-                "reference": "dc53faad7c187fd6fe96d261507385493e0f4db2"
+                "reference": "c5813162eda689f6b6d201a0df352ce5b5384996"
             },
             "require": {
                 "automattic/jetpack-config": "@dev",
@@ -1458,7 +1458,7 @@
                 "autorelease": true,
                 "mirror-repo": "Automattic/jetpack-woocommerce-stats",
                 "branch-alias": {
-                    "dev-trunk": "0.9.x-dev"
+                    "dev-trunk": "0.10.x-dev"
                 },
                 "textdomain": "jetpack-woocommerce-stats-pkg",
                 "version-constants": {

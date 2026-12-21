@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Report the current connection status and connected plugins on Tracks events, rather than the values from when the page loaded.

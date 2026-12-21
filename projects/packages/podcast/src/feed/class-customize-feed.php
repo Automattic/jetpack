@@ -145,7 +145,7 @@ class Customize_Feed {
 	/**
 	 * Serve HTTP 301 on the podcast feed (hooked on `wp_headers` to preempt 304).
 	 *
-	 * @since $$next-version$$
+	 * @since 2.4.0
 	 * @param array<string, string> $headers HTTP headers about to be sent.
 	 * @return array<string, string>
 	 */

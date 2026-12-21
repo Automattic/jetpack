@@ -1520,7 +1520,7 @@ function maybe_close_comments( $default_comments_open, $post_id ) {
 /**
  * WP_Comment_Query queues comment metadata before get_comment() checks access, but primes posts afterwards.
  *
- * @since $$next-version$$
+ * @since 16.6
  * @param int[]  $ids  Queued object IDs.
  * @param string $type Object type.
  */

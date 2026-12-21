@@ -52,7 +52,7 @@ function load_assets( $attr, $content ) {
 /**
  * Render Blogging Prompt block for email.
  *
- * @since $$next-version$$
+ * @since 16.6
  *
  * @param string $block_content     The original block HTML content.
  * @param array  $parsed_block      The parsed block data including attributes.

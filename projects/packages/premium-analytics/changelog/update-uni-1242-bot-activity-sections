@@ -1,4 +1,0 @@
-Significance: patch
-Type: changed
-
-AI tab: Split Bot activity into AI and Other sections, each with its total and its groups sorted by requests, and rename Other known bots to Identified bots.

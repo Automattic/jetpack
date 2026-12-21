@@ -2,6 +2,71 @@
 
 ### This is a list detailing changes for all Jetpack releases.
 
+## 16.6-a.1 - 2026-12-21
+### Enhancements
+- Blaze: Load the Blaze Ads dashboard from Jetpack itself instead of WordPress.com. [#55566]
+- Connection: Show the site as disconnected on the Connectors card as soon as disconnecting it succeeds. [#55911]
+- Connection: Warn when the site cannot verify WordPress.com's SSL certificate, and stop recommending a reconnect that cannot fix a failed request. [#56301]
+- Connection: When the connection owner is no longer an administrator, hand the connection to another connected administrator where the site allows it. [#55840]
+- My Jetpack: Open Learn more links on WordPress.com pages, where one exists, for sites hosted on WordPress.com. [#56344]
+- My Jetpack: Show what your plan includes in a feature's details on the Features tab, instead of free and paid tiers, when you already pay for it. [#55691]
+- Newsletter: Allow administrators to manage paywall rules through the settings APIs. [#56229]
+- Newsletter: Show "Edit rules" links by default for the subscription overlay, pop-up and floating button. [#56217]
+- Podcast: Add a setting to redirect your podcast feed to a new host. [#56129]
+- Premium Analytics: Stop naming Arqam360 Cookie Consent Banner in the visitor consent card, now that it is closed on WordPress.org. [#56358]
+- Premium Analytics: Unlock UTM, device, and region and city stats for free sites connected after the new Stats pricing launches. [#56292]
+- Protect: Add abilities that let AI agents check and change the firewall settings, including the IP allow and block lists. [#56258]
+- Protect: Add abilities that let AI agents check scan results, list threats, start a scan, and ignore or unignore threats. [#55991]
+- Search: Let a scoped Instant Search offer a wider scope when it finds nothing, for sites that configure one. [#56116]
+- SEO: Add an optional Person identifier that several sites can share. [#56008]
+- Site Chat: Add the jetpack_site_chat_display_config filter so sites can customize the chat heading. [#52779]
+- Stats: Limit Stats abilities for AI agents to the last 30 days on sites without full Stats history. [#56143]
+- VideoPress: Add abilities that let AI agents read and update videos, set posters, and read and change the VideoPress settings. [#56243]
+
+### Improved compatibility
+- Admin menu: Draw the Jetpack menu icon as an outline on WordPress 7.2 and later, to match the new line icons, and center it vertically in the folded and mobile menus. [#56283]
+
+### Bug fixes
+- Carousel: Open galleries on a homepage built from a Front Page template when the site has no published posts. [#56260]
+- Comments: Show optional labels and instructions in the guest comment dialog when name and email are not required. [#56432]
+- Copy Post: Copy Jetpack SEO metadata (title, description, noindex, and schema type) when duplicating a post. [#56347]
+- External Media: Show a download error when a photo can't be downloaded from Google Photos, instead of saying the file type is not allowed. [#56252]
+- Firewall: Create the block log table with the site's database charset and collation. [#55371]
+- Forms: Add the standard gap above the form's link in newsletter emails. [#56286]
+- Forms: Keep the default rating or slider value while retyping the rating maximum or slider range, unless the new range no longer includes it. [#56227]
+- Forms: Stop loading the full Forms editor in the block editor while the Forms feature is off. [#56050]
+- Mailchimp block: Give the email field default padding and a border on themes that don't style form inputs. [#56360]
+- Media: Apply an image edit that is retried after a failed first attempt, instead of restoring the original image. [#56219]
+- Media: Return an error when an image edit can't be saved, so that retrying applies the edit. [#56454]
+- Monetize: Hide the transaction fee notice on WordPress.com staging sites. [#56426]
+- My Jetpack: Show an Upgrade link for Ads when a WordPress.com plan does not include it. [#56261]
+- My Jetpack: Stop Features from contacting WordPress.com about Backup and the Monitor notification setting in offline mode. [#56197]
+- Newsletter: Fix wide empty gap between the selection checkbox and Name column on the Subscribers screen. [#56417]
+- Newsletter: Keep paragraph breaks in Classic Editor posts when the end-of-post Subscribe block is enabled on classic themes. [#56270]
+- Newsletter: Keep the subscription pop-up and floating button off unrelated posts when the last included category or tag is deleted. Choose “All categories” or “All tags” to clear a restriction. [#56220]
+- Newsletter: Prevent subscriber avatars from shrinking on rows with long email addresses in the Subscribers list. [#56430]
+- Newsletter: Respect the "Email new posts to subscribers by default" setting in the editor on WordPress.com. [#55903]
+- Newsletter: Show "Tracking off" instead of 0% for open and click rates on posts sent with email tracking disabled. [#56304]
+- Nextdoor block: allow post URLs with trailing slashes. [#56356]
+- Paid Content block: Open in Subscriber View by default and visually distinguish Guest View with a header bar and border in the editor. [#56284]
+- PayPal Payment Buttons: Fix the editor on WordPress.com Simple sites and show the previous editor while PayPal is unavailable. [#55275]
+- Premium Analytics: Line the leaderboard column headings up with their figures. [#56264]
+- Protect: Show a threat as fixed in the report opened from an alert email, instead of as no longer detected. [#56251]
+- Shortcodes: Give the Google Maps embed an accessible title, and keep a title set on a pasted Google Maps iframe. [#56244]
+- Slideshow: Display special characters correctly in image titles and alt text. [#56416]
+- Star Rating block: Add accessible names to star buttons in the editor. [#56428]
+- Sync: Stop the plugin and theme file editors from emptying a file when WordPress reverts a rejected edit. [#56386]
+- VideoPress: Only show the "finish your video upload" notice when someone tries to save or publish during an upload, and stop "Save draft" from saving the post before the video is uploaded. [#56262]
+- VideoPress: Save a video's rating on the site when its details had no rating before. [#56243]
+- VideoPress: Split `useBlockAttributes` into separate `useSelect` calls to avoid returning new object references in the site editor. [#55452]
+- VideoPress: Stop the onboarding modal from reopening in new browsers after it is dismissed. [#56369]
+- Writing Prompt block: add the block to a new prompt answer on the server, so it no longer goes missing when the editor loads. [#55712]
+- Writing Prompt block: Render the prompt label as a heading and the prompt text as a quote in newsletter emails, with a link to all responses and no gravatars. [#56103]
+
+### Other changes <!-- Non-user-facing changes go here. This section will not be copied to readme.txt. -->
+- Comments API: Include WordPress.com user ID and login for synced Jetpack comments when author_wpcom_data is requested on WordPress.com. [#56275]
+- Update package dependencies. [#56457] [#56459]
+
 ## 16.5.1 - 2026-12-17
 ### Enhancements
 - Abilities: Let AI agents list the site's Jetpack products and their status. [#55826]

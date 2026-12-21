@@ -1423,7 +1423,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "02a0882b7ff0f69be323a64187ab01261afacacb"
+                "reference": "23806e8c76ea67fbd3bf59664bc813e6d12a7f07"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -1460,7 +1460,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "9.23.x-dev"
+                    "dev-trunk": "9.24.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -3241,7 +3241,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/podcast",
-                "reference": "d35632c5a492db5b2c46abed20ef90136daed883"
+                "reference": "ed6d472563b3220dc598997365c6ab343fc20440"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -3269,7 +3269,7 @@
                 "autorelease": true,
                 "mirror-repo": "Automattic/jetpack-podcast",
                 "branch-alias": {
-                    "dev-trunk": "2.3.x-dev"
+                    "dev-trunk": "2.4.x-dev"
                 },
                 "textdomain": "jetpack-podcast",
                 "version-constants": {
@@ -3539,7 +3539,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/protect",
-                "reference": "3d6c864db82f649d598b2b6625edb3b1b4aafe8c"
+                "reference": "059a3447ed7dceec9e0b5921c3adbd84e683e782"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -3567,7 +3567,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "0.8.x-dev"
+                    "dev-trunk": "0.9.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-protect/compare/v${old}...v${new}"
@@ -4120,7 +4120,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/sharing-likes",
-                "reference": "4359f6bdc994a136e6a10221802bbb14e83d64d1"
+                "reference": "79db272bf958b34dbac2f9ccbe0fca5405680593"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -4140,7 +4140,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "0.6.x-dev"
+                    "dev-trunk": "0.7.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-sharing-likes/compare/v${old}...v${new}"
@@ -4475,7 +4475,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/videopress",
-                "reference": "a0ebeec01f2759592db181502aec03699e184f4f"
+                "reference": "8897fe877d3ef2b4f55271079fc32a3418ddb5fd"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -4507,7 +4507,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-videopress/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.69.x-dev"
+                    "dev-trunk": "0.70.x-dev"
                 },
                 "version-constants": {
                     "::PACKAGE_VERSION": "src/class-package-version.php"
@@ -4640,7 +4640,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/woocommerce-stats",
-                "reference": "dc53faad7c187fd6fe96d261507385493e0f4db2"
+                "reference": "c5813162eda689f6b6d201a0df352ce5b5384996"
             },
             "require": {
                 "automattic/jetpack-config": "@dev",
@@ -4664,7 +4664,7 @@
                 "autorelease": true,
                 "mirror-repo": "Automattic/jetpack-woocommerce-stats",
                 "branch-alias": {
-                    "dev-trunk": "0.9.x-dev"
+                    "dev-trunk": "0.10.x-dev"
                 },
                 "textdomain": "jetpack-woocommerce-stats-pkg",
                 "version-constants": {

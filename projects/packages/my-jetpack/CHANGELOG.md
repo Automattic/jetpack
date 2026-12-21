@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.23.7] - 2026-12-21
+### Changed
+- Features: List everything a feature includes under the site's plan, instead of free and paid tiers, when the site already pays for it. [#55691]
+- Features: Open Learn more links on WordPress.com pages, where one exists, for sites hosted on WordPress.com. [#56344]
+- Report the placement of connection registration failures. [#56149]
+- Update package dependencies. [#56457]
+
+### Fixed
+- Boost: Return to the Boost pricing page when leaving checkout without buying, once your WordPress.com account is connected. [#56183]
+- Overview: Avoid duplicate product requests on page load. [#56137]
+- Report the current connection status and connected plugins on Tracks events, rather than the values from when the page loaded. [#56149]
+
 ## [6.23.6] - 2026-12-17
 ### Changed
 - Internal updates.
@@ -3472,6 +3484,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created package
 
+[6.23.7]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.6...6.23.7
 [6.23.6]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.5...6.23.6
 [6.23.5]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.4...6.23.5
 [6.23.4]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.3...6.23.4

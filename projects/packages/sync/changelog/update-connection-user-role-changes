@@ -1,4 +1,0 @@
-Significance: patch
-Type: deprecated
-
-Leave connected users' role changes to the Connection package, which now sends them itself.

@@ -408,7 +408,7 @@ JS;
 		 *
 		 * Only `emptyViewHeading` is supported: the plain-text heading of the empty chat.
 		 *
-		 * @since $$next-version$$
+		 * @since 16.6
 		 *
 		 * @param array $display Display overrides. Default empty.
 		 */
