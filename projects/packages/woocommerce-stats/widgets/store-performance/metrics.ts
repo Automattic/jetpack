@@ -20,35 +20,18 @@ import {
 	type StorePerformanceMetric,
 	type StorePerformanceReport,
 } from '../../src/store-performance/metric';
-import type { ReportRequestOptions } from '../../src/reports/fetch-report';
 import type { DataFormat } from '@automattic/jetpack-premium-analytics-sdk';
 
 const COUNT_FORMAT: DataFormat = { type: 'number', options: { useMultipliers: true, decimals: 0 } };
 
-// Apart from the orders charts' request: the store serves those fields itself, and not this one.
-const ITEMS_SOLD_REQUEST = {
-	provider: 'auto',
-	reportFields: [ 'total_items' ],
-} as const satisfies ReportRequestOptions;
-
 /**
- * The orders report Net sales and Orders read, shared with the orders charts.
+ * The orders report Net sales, Orders and Items sold read, shared with the orders charts.
  *
  * @param {ReportParams} params - The dashboard's report params.
  * @return {StorePerformanceReport} The report.
  */
 function useOrdersReport( params: ReportParams ): StorePerformanceReport {
 	return useRefusableReport( useReportOrders( params, ORDERS_CHART_REQUEST ) );
-}
-
-/**
- * The orders report Items sold reads.
- *
- * @param {ReportParams} params - The dashboard's report params.
- * @return {StorePerformanceReport} The report.
- */
-function useItemsSoldReport( params: ReportParams ): StorePerformanceReport {
-	return useRefusableReport( useReportOrders( params, ITEMS_SOLD_REQUEST ) );
 }
 
 /**
@@ -149,7 +132,7 @@ export const STORE_PERFORMANCE_METRICS: StorePerformanceMetric[] = [
 		countLabel: count =>
 			/* translators: %s: number of items sold. */
 			_n( '%s Item', '%s Items', count, 'jetpack-woocommerce-stats-pkg' ),
-		useReport: useItemsSoldReport,
+		useReport: useOrdersReport,
 	},
 ];
 
