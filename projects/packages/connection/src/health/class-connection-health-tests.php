@@ -339,7 +339,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 			return self::skipped_test(
 				array(
 					'name'              => $name,
-					'short_description' => __( 'The site token could not be checked because the request to WordPress.com failed.', 'jetpack-connection' ),
+					'short_description' => __( 'The site token could not be reliably checked.', 'jetpack-connection' ),
 				)
 			);
 		}
