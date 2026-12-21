@@ -55,6 +55,7 @@ interface LocationViewsState {
 	isFetching: boolean;
 	hasData: boolean;
 	isError: boolean;
+	error: unknown;
 	refetch: () => void;
 }
 
@@ -95,7 +96,7 @@ export default function useLocationViews( {
 		...getLocationsScopeParams( filter ),
 	};
 
-	const { comparisonRows, hasComparison, isLoading, isFetching, hasData, isError, refetch } =
+	const { comparisonRows, hasComparison, isLoading, isFetching, hasData, isError, error, refetch } =
 		useStatsLocations( statsParams, { maxRows: max } );
 
 	// Stable across renders, so the widget can hold a finished level by reference.
@@ -113,6 +114,7 @@ export default function useLocationViews( {
 		// `placeholderData` keeps the prior period's rows in `data` while `isError`
 		// flips true, so a transient refetch failure should not replace them.
 		isError: items.length === 0 && isError,
+		error,
 		refetch,
 	};
 }

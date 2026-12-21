@@ -12,12 +12,14 @@ import {
 	WidgetRoot,
 	WidgetState,
 	buildLeaderboardRow,
+	describeError,
 	formatLegendLabels,
 	useWidgetDrillDown,
 	useWidgetRootContext,
 	authorsCsvExporter,
 	type LeaderboardChartData,
 	type WidgetStateEmpty,
+	type WidgetStateError,
 	type LegendLabels,
 	type ReportParamsFieldAttributes,
 	useReportActions,
@@ -46,7 +48,7 @@ export type AuthorsLeaderboardProps = {
 	isLoading?: boolean;
 	isFetching?: boolean;
 	isError?: boolean;
-	refetch?: () => void;
+	error?: WidgetStateError;
 	withComparison?: boolean;
 	legendLabels?: LegendLabels;
 	empty?: WidgetStateEmpty;
@@ -62,7 +64,7 @@ export function AuthorsLeaderboard( {
 	isLoading = false,
 	isFetching = false,
 	isError = false,
-	refetch,
+	error,
 	withComparison = false,
 	legendLabels,
 	empty,
@@ -151,15 +153,7 @@ export function AuthorsLeaderboard( {
 				isFetching={ isFetching }
 				isError={ isError }
 				isEmpty={ chartData.length === 0 }
-				error={ {
-					description: __(
-						"We couldn't load authors. Please try again in a moment.",
-						'jetpack-premium-analytics-pkg'
-					),
-					actions: refetch
-						? [ { label: __( 'Retry', 'jetpack-premium-analytics-pkg' ), onClick: refetch } ]
-						: undefined,
-				} }
+				error={ error }
 				// The author row the reader drilled from had views, so "no results" would contradict it; say where the views are missing instead.
 				empty={
 					isDrilled
@@ -202,7 +196,7 @@ function AuthorsReport() {
 		[ reportParams ]
 	);
 
-	const { primary, comparisonRows, hasComparison, isLoading, isFetching, isError, refetch } =
+	const { primary, comparisonRows, hasComparison, isLoading, isFetching, isError, error, refetch } =
 		useStatsTopAuthors( statsParams, { maxRows: WIDGET_ROW_LIMIT } );
 
 	// `primary.isPending` also covers the brief window where the query is disabled
@@ -237,7 +231,13 @@ function AuthorsReport() {
 			// `placeholderData` keeps the prior period's rows on screen while `isError`
 			// flips true, so a transient refetch failure should not replace them.
 			isError={ rows.length === 0 && isError }
-			refetch={ refetch }
+			error={ describeError( error, {
+				retryDescription: __(
+					"We couldn't load authors. Please try again in a moment.",
+					'jetpack-premium-analytics-pkg'
+				),
+				onRetry: refetch,
+			} ) }
 			withComparison={ hasComparison }
 			legendLabels={ legendLabels }
 			empty={ emptyState.empty }
