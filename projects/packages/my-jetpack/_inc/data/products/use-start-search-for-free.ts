@@ -1,6 +1,7 @@
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
 import { store as modulesStore } from '@automattic/jetpack-shared-stores';
 import { useDispatch } from '@wordpress/data';
+import { __ } from '@wordpress/i18n';
 import { useCallback, useState } from 'react';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import { getModuleActivationMessage } from '../../utils/module-benefit-messages';
@@ -15,15 +16,16 @@ import useActivateSearchFreeProduct from './use-activate-search-free-product';
  *
  * Not product activation: that installs the standalone plugin beside Jetpack (JETPACK-4356).
  *
- * @return {{start: Function, isBusy: boolean}} The handler, and whether the grant or the switch is running.
+ * @return {{start: Function, isBusy: boolean}} The handler, and whether the grant, the switch or the fallback checkout is under way.
  */
 export default function useStartSearchForFree() {
 	const { isUserConnected } = useMyJetpackConnection();
 	const { myJetpackUrl, siteSuffix } = getMyJetpackWindowInitialState();
-	const { run: runFreeCheckout } = useProductCheckoutWorkflow( {
+	const { run: runFreeCheckout, hasCheckoutStarted } = useProductCheckoutWorkflow( {
 		from: 'my-jetpack',
 		productSlug: 'jetpack_search_free',
-		redirectUrl: myJetpackUrl,
+		// Back to Features, where Search is then a switch to turn on.
+		redirectUrl: `${ myJetpackUrl }#/features`,
 		connectAfterCheckout: ! isUserConnected,
 		siteSuffix,
 	} );
@@ -38,12 +40,14 @@ export default function useStartSearchForFree() {
 				setIsSwitching( true );
 				const switched = await requestModuleSwitch( updateJetpackModuleStatus, 'search', true );
 				if ( switched ) {
-					setPendingSuccessNotice( getModuleActivationMessage( 'search', 'Search' ) );
+					setPendingSuccessNotice(
+						getModuleActivationMessage( 'search', __( 'Search', 'jetpack-my-jetpack' ) )
+					);
 				}
 				reloadPage();
 			},
 		} );
 	}, [ run, updateJetpackModuleStatus ] );
 
-	return { start, isBusy: isPending || isSwitching };
+	return { start, isBusy: isPending || isSwitching || hasCheckoutStarted };
 }
