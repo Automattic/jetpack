@@ -1,7 +1,7 @@
 <?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName -- Feature entry file, named after the feature, also holds the WPCOM_Scan bootstrap class.
 /**
- * An in-wp-admin Protect page for WordPress.com Simple and WoA sites.
- * Prompts for a plan upgrade or activation of Scan.
+ * An in-wp-admin Protect page for WordPress.com Simple sites, prompting for a plan upgrade or activation of Scan.
+ * On WoA the Jetpack plugin's Protect dashboard serves the page, and this one only covers the waits before it can.
  *
  * @package automattic/jetpack-mu-wpcom
  */
@@ -65,16 +65,25 @@ class WPCOM_Scan extends WPCOM_Hosting_Feature_Page {
 	const REGISTER_PRIORITY = 99998;
 
 	/**
-	 * Also claim the slug on a WoA site whose plan includes Scan while its Protect dashboard waits for the connection.
+	 * On WoA, claim the slug only while the Protect dashboard waits for the connection or for a purchase to arrive.
 	 *
 	 * @return bool
 	 */
 	public static function should_register() {
-		if ( ! self::is_atomic() || ! self::has_feature() ) {
+		if ( ! self::is_atomic() ) {
 			return parent::should_register();
 		}
 
-		return is_admin() && self::is_awaiting_connection();
+		return is_admin() && ( self::is_awaiting_purchase() || self::is_awaiting_connection() );
+	}
+
+	/**
+	 * Whether a buyer just returned from checkout to this page, before the site has the self-serve Scan they bought.
+	 *
+	 * @return bool
+	 */
+	private static function is_awaiting_purchase() {
+		return self::is_page_request() && self::is_checkout_pending( self::STATE_UPGRADE ) && ! self::has_feature();
 	}
 
 	/**
@@ -103,7 +112,7 @@ class WPCOM_Scan extends WPCOM_Hosting_Feature_Page {
 	 * @return string One of the STATE_* constants.
 	 */
 	public static function get_state( $blog_id ) {
-		if ( self::is_atomic() && self::has_feature() && self::is_awaiting_connection() ) {
+		if ( self::is_atomic() && self::is_awaiting_connection() ) {
 			return self::STATE_IN_PROGRESS;
 		}
 
@@ -126,13 +135,13 @@ class WPCOM_Scan extends WPCOM_Hosting_Feature_Page {
 	}
 
 	/**
-	 * Keep the Jetpack plugin's Protect dashboard off a WoA site whose plan lacks Scan, so this page's upgrade prompt keeps the slug.
+	 * Hold the Jetpack plugin's Protect dashboard back while a purchase arrives, so this page's post-checkout screen gets the slug.
 	 *
 	 * @param array $modules Available modules, keyed by slug.
 	 * @return array
 	 */
 	public static function filter_available_modules( $modules ) {
-		if ( ! self::has_feature() ) {
+		if ( self::is_awaiting_purchase() ) {
 			unset( $modules[ self::DASHBOARD_MODULE ] );
 		}
 
@@ -152,7 +161,7 @@ class WPCOM_Scan extends WPCOM_Hosting_Feature_Page {
 		}
 
 		$modules = new Modules();
-		// Unavailable without the Jetpack plugin, without self-serve Scan, or beside the standalone Protect plugin, so it is retried once offered.
+		// Unavailable without the Jetpack plugin or beside the standalone Protect plugin, so it is retried once offered.
 		if ( ! in_array( self::DASHBOARD_MODULE, $modules->get_available(), true ) ) {
 			return;
 		}

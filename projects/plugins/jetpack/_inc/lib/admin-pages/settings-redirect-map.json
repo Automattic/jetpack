@@ -14,7 +14,7 @@
 		"host": "\"atomic\" for a WoA site.",
 		"moduleActive": "This Jetpack module is active.",
 		"protectPage": "did_action( 'jetpack_protect_dashboard_initialized' ) (siteData.hasProtectPage): the protect-dashboard module or the connected Jetpack Protect plugin registered the Protect page. Not Automattic\\Jetpack\\My_Jetpack\\Products\\Protect::has_protect_page(), which is also true while the plugin shows its own page.",
-		"protectDashboardAvailable": "The protect-dashboard module is in Jetpack::get_available_modules(). Three things remove it: WPCOM_Scan (jetpack-mu-wpcom) on Atomic plans without the Scan feature, such as Personal and Premium; and Jetpack_Protect_Dashboard_Feature_Flags on any host while the Jetpack Protect plugin is active (until it connects, protectPage is false) or while the jetpack-protect-dashboard flag is off.",
+		"protectDashboardAvailable": "The protect-dashboard module is in Jetpack::get_available_modules(). Three things remove it: WPCOM_Scan (jetpack-mu-wpcom) on Atomic, only on the Protect page right after checkout, until the purchase arrives; and Jetpack_Protect_Dashboard_Feature_Flags on any host while the Jetpack Protect plugin is active (until it connects, protectPage is false) or while the jetpack-protect-dashboard flag is off.",
 		"socialPage": "Publicize registered admin.php?page=jetpack-social for this user (siteData.hasSocialPage), which its host, connection and jetpack_publicize_should_load filter decide.",
 		"adsSettingsHome": "Jetpack_Ads_Settings_Home::is_moved_off_settings(): settings consolidation is on and the Monetize page shows the Ads settings.",
 		"seoSurfaceVisible": "Automattic\\Jetpack\\SEO\\Initializer::is_seo_surface_visible().",

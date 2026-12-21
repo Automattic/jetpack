@@ -294,7 +294,7 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Put a WoA admin request on a connected site whose plan includes Scan, with the Protect dashboard module in the given state.
+	 * Put a WoA admin request on a connected site whose plan lacks self-serve Scan, with the Protect dashboard module in the given state.
 	 *
 	 * @param bool $available Whether the Jetpack plugin offers the module.
 	 * @param bool $active    Whether the module is on.
@@ -302,7 +302,7 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	 */
 	private function set_up_protect_dashboard( $available, $active ) {
 		Constants::set_constant( 'IS_ATOMIC', true );
-		$this->grant_feature( \WPCOM_Features::SCAN_SELF_SERVE );
+		$this->grant_feature( \WPCOM_Features::SCAN );
 		$GLOBALS['current_screen'] = \WP_Screen::get( 'dashboard' );
 		if ( $available ) {
 			add_filter( 'jetpack_get_available_standalone_modules', fn( $modules ) => array_merge( $modules, array( 'protect-dashboard' ) ) );
@@ -377,17 +377,13 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Without the plan there is still an upgrade to offer on WoA.
-	 *
-	 * @param string $page Page class.
-	 *
-	 * @dataProvider provide_pages
+	 * Without the plan, WoA gets Backup's upgrade prompt, but Protect leaves the slug to the Protect dashboard.
 	 */
-	#[DataProvider( 'provide_pages' )]
-	public function test_page_registers_on_woa_without_the_plan( $page ) {
-		Constants::set_constant( 'IS_ATOMIC', true );
+	public function test_only_backup_registers_on_woa_without_the_plan() {
+		$this->set_up_protect_dashboard( true, true );
 
-		$this->assertTrue( $page::should_register() );
+		$this->assertTrue( WPCOM_Backup::should_register() );
+		$this->assertFalse( WPCOM_Scan::should_register() );
 	}
 
 	/**
@@ -456,31 +452,43 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The Protect dashboard module is offered only to a plan with Scan's UI.
+	 * Every WoA plan gets the Protect dashboard; only a buyer back from checkout waits for the purchase on this page first.
 	 *
-	 * @param string $granted  The feature the plan includes.
-	 * @param bool   $expected Whether the module stays available.
+	 * @param string      $granted  The feature the plan includes.
+	 * @param string      $page     The admin page requested.
+	 * @param string|null $checkout The `checkout` query arg, if any.
+	 * @param bool        $waits    Whether this page takes the slug and the module is held back.
 	 *
-	 * @dataProvider provide_protect_dashboard_plans
+	 * @dataProvider provide_protect_dashboard_requests
 	 */
-	#[DataProvider( 'provide_protect_dashboard_plans' )]
-	public function test_protect_dashboard_module_needs_self_serve_scan( $granted, $expected ) {
+	#[DataProvider( 'provide_protect_dashboard_requests' )]
+	public function test_protect_dashboard_is_held_back_only_while_a_purchase_arrives( $granted, $page, $checkout, $waits ) {
+		$this->set_up_protect_dashboard( true, true );
 		$this->grant_feature( $granted );
+		$GLOBALS['pagenow'] = 'admin.php';
+		$_GET['page']       = $page;
+		if ( null !== $checkout ) {
+			$_GET['checkout'] = $checkout;
+		}
 
 		$modules = WPCOM_Scan::filter_available_modules( array( 'protect-dashboard' => '16.4' ) );
 
-		$this->assertSame( $expected, isset( $modules['protect-dashboard'] ) );
+		$this->assertSame( ! $waits, isset( $modules['protect-dashboard'] ) );
+		$this->assertSame( $waits, WPCOM_Scan::should_register() );
 	}
 
 	/**
-	 * Data provider for test_protect_dashboard_module_needs_self_serve_scan.
+	 * Data provider for test_protect_dashboard_is_held_back_only_while_a_purchase_arrives.
 	 *
 	 * @return array
 	 */
-	public static function provide_protect_dashboard_plans() {
+	public static function provide_protect_dashboard_requests() {
 		return array(
-			'self-serve Scan' => array( \WPCOM_Features::SCAN_SELF_SERVE, true ),
-			'SCAN alone'      => array( \WPCOM_Features::SCAN, false ),
+			'self-serve Scan'                => array( \WPCOM_Features::SCAN_SELF_SERVE, 'jetpack-protect', null, false ),
+			'SCAN alone'                     => array( \WPCOM_Features::SCAN, 'jetpack-protect', null, false ),
+			'back from checkout'             => array( \WPCOM_Features::SCAN, 'jetpack-protect', 'complete', true ),
+			'back from checkout, plan ready' => array( \WPCOM_Features::SCAN_SELF_SERVE, 'jetpack-protect', 'complete', false ),
+			'checkout for another page'      => array( \WPCOM_Features::SCAN, 'jetpack-backup', 'complete', false ),
 		);
 	}
 
