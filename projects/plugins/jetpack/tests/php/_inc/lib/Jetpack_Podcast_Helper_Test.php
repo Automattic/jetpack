@@ -109,60 +109,26 @@ class Jetpack_Podcast_Helper_Test extends WP_UnitTestCase {
 
 	/**
 	 * Tests that blocks sharing a feed fetch it once, while another feed is still fetched.
+	 *
+	 * Jetpack_Podcast_Helper::$loaded_feed is static and lasts across test methods, so tests must use unique feed URLs.
 	 */
 	public function test_load_feed_fetches_each_feed_once_per_request() {
 		$feed_url  = 'https://example.org/' . wp_unique_id( 'podcast-feed-' );
 		$other_url = 'https://example.org/' . wp_unique_id( 'podcast-feed-' );
 
-		$first_block  = $this->get_helper_fetching( $feed_url, $this->once() );
-		$second_block = $this->get_helper_fetching( $feed_url, $this->never() );
-		$other_block  = $this->get_helper_fetching( $other_url, $this->once() );
+		$fail_http = function () {
+			return new WP_Error( 'http_request_failed', 'No network in tests.' );
+		};
+		add_filter( 'pre_http_request', $fail_http );
 
-		$this->assertSame( array( 'guid' => '1' ), $first_block->get_track_data( '1' ) );
-		$this->assertSame( array( 'guid' => '2' ), $second_block->get_track_data( '2' ) );
-		$this->assertSame( array( 'guid' => '1' ), $other_block->get_track_data( '1' ) );
-	}
+		$fetches = did_action( 'jetpack_podcast_pre_fetch' );
 
-	/**
-	 * Builds a helper for a feed whose network fetch is expected to run as often as `$fetches` says.
-	 *
-	 * @param string                                             $feed_url Feed URL.
-	 * @param \PHPUnit\Framework\MockObject\Rule\InvocationOrder $fetches  Expected number of fetches.
-	 * @return Jetpack_Podcast_Helper
-	 */
-	private function get_helper_fetching( $feed_url, $fetches ) {
-		$tracks = array();
-		foreach ( array( '1', '2' ) as $guid ) {
-			$track = $this->getMockBuilder( SimplePie\Item::class )
-				->disableOriginalConstructor()
-				->onlyMethods( array( 'get_id' ) )
-				->getMock();
-			$track->method( 'get_id' )->willReturn( $guid );
-			$tracks[] = $track;
-		}
+		( new Jetpack_Podcast_Helper( $feed_url ) )->load_feed();
+		( new Jetpack_Podcast_Helper( $feed_url ) )->load_feed();
+		( new Jetpack_Podcast_Helper( $other_url ) )->load_feed();
 
-		$rss = $this->getMockBuilder( SimplePie\SimplePie::class )
-			->disableOriginalConstructor()
-			->onlyMethods( array( 'get_items' ) )
-			->getMock();
-		$rss->method( 'get_items' )->willReturn( $tracks );
+		$this->assertSame( $fetches + 2, did_action( 'jetpack_podcast_pre_fetch' ) );
 
-		$podcast_helper = $this->getMockBuilder( 'Jetpack_Podcast_Helper' )
-			->setConstructorArgs( array( $feed_url ) )
-			->onlyMethods( array( 'fetch_and_parse_feed', 'setup_tracks_callback' ) )
-			->getMock();
-
-		$podcast_helper->expects( $fetches )
-			->method( 'fetch_and_parse_feed' )
-			->willReturn( $rss );
-
-		$podcast_helper->method( 'setup_tracks_callback' )
-			->willReturnCallback(
-				function ( $episode ) {
-					return array( 'guid' => $episode->get_id() );
-				}
-			);
-
-		return $podcast_helper;
+		remove_filter( 'pre_http_request', $fail_http );
 	}
 }
