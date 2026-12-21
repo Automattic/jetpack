@@ -1782,8 +1782,8 @@ importers:
         specifier: 2.9.4
         version: 2.9.4(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.114.1)
       minimizer-webpack-plugin:
-        specifier: 5.14.1
-        version: 5.14.1(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.114.1)
+        specifier: 5.16.2
+        version: 5.16.2(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.114.1)
       postcss:
         specifier: 8.5.23
         version: 8.5.23
@@ -15749,61 +15749,6 @@ packages:
   minimist@1.2.8:
     resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
 
-  minimizer-webpack-plugin@5.14.1:
-    resolution: {integrity: sha512-qsfTb5Ao4nre9krFweqj8k5bVU7KxgsP4WkLO/ITTuiJkbitCzYBY+Aum5KTKRhY0wDr8VJ1RILsTCSUtPd1kQ==}
-    engines: {node: '>= 10.13.0'}
-    peerDependencies:
-      '@minify-html/node': '*'
-      '@napi-rs/image': '*'
-      '@swc/core': '*'
-      '@swc/css': '*'
-      '@swc/html': '*'
-      clean-css: '*'
-      cssnano: '*'
-      csso: '*'
-      esbuild: '*'
-      html-minifier-terser: '*'
-      imagemin: '*'
-      lightningcss: '*'
-      postcss: '*'
-      sharp: '*'
-      svgo: '*'
-      uglify-js: '*'
-      webpack: ^5.1.0
-    peerDependenciesMeta:
-      '@minify-html/node':
-        optional: true
-      '@napi-rs/image':
-        optional: true
-      '@swc/core':
-        optional: true
-      '@swc/css':
-        optional: true
-      '@swc/html':
-        optional: true
-      clean-css:
-        optional: true
-      cssnano:
-        optional: true
-      csso:
-        optional: true
-      esbuild:
-        optional: true
-      html-minifier-terser:
-        optional: true
-      imagemin:
-        optional: true
-      lightningcss:
-        optional: true
-      postcss:
-        optional: true
-      sharp:
-        optional: true
-      svgo:
-        optional: true
-      uglify-js:
-        optional: true
-
   minimizer-webpack-plugin@5.16.2:
     resolution: {integrity: sha512-qmfj7mgZ5d70MBx5pzX9kFuOo2CKJl5Vsg+deZsVWtnAhNcxCEjhfVIDJlyNotDOcxFVdgaHjhAvjDG1/TuHSQ==}
     engines: {node: '>= 10.13.0'}
@@ -28632,26 +28577,6 @@ snapshots:
       brace-expansion: 1.1.22
 
   minimist@1.2.8: {}
-
-  minimizer-webpack-plugin@5.14.1(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.114.1):
-    dependencies:
-      jest-worker: 27.5.1
-      schema-utils: 4.8.7(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.114.1)
-      terser: 5.51.4
-      webpack: 5.114.1(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
-    optionalDependencies:
-      clean-css: 5.3.3
-      cssnano: 7.1.9(postcss@8.5.23)
-      csso: 5.0.5
-      esbuild: 0.28.2
-      lightningcss: 1.33.0
-      postcss: 8.5.23
-      sharp: 0.35.5(@types/node@24.19.4)
-      svgo: 4.1.0
-    transitivePeerDependencies:
-      - supports-color
-      - webpack-cli
-      - webpack-dev-server
 
   minimizer-webpack-plugin@5.16.2(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.114.1):
     dependencies:
