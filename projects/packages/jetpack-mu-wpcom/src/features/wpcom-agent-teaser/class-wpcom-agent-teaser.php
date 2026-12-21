@@ -48,6 +48,11 @@ class WPCOM_Agent_Teaser {
 	const TOUR_URL = 'https://www.youtube.com/watch?v=kkNxMbiA9iI';
 
 	/**
+	 * The query argument an upgrade's return link carries, for which the editor says the agent is ready.
+	 */
+	const READY_ARG = 'agent-ready';
+
+	/**
 	 * Whether each user is in the treatment on each site, once resolved in this request, keyed by blog and user ID.
 	 *
 	 * @var array<string, bool>
@@ -64,6 +69,8 @@ class WPCOM_Agent_Teaser {
 		// After the Agents Manager's own nodes, which use the same priority.
 		add_action( 'admin_bar_menu', array( __CLASS__, 'add_admin_bar_button' ), 100 );
 		add_filter( 'agents_manager_should_pre_render_sidebar', array( __CLASS__, 'filter_pre_render_sidebar' ), 10, 2 );
+		add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'add_ready_notice' ) );
+		add_filter( 'removable_query_args', array( __CLASS__, 'add_removable_query_arg' ) );
 	}
 
 	/**
@@ -231,7 +238,17 @@ class WPCOM_Agent_Teaser {
 
 		$inline_data['teaser'] = array(
 			// The agent opens its chat for `ai-open`, so the new customer lands in it.
-			'upgradeUrl' => self::get_upgrade_url( 'agent-discovery-editor', add_query_arg( 'ai-open', 'true', $return_url ), $return_url ),
+			'upgradeUrl' => self::get_upgrade_url(
+				'agent-discovery-editor',
+				add_query_arg(
+					array(
+						'ai-open'       => 'true',
+						self::READY_ARG => 'true',
+					),
+					$return_url
+				),
+				$return_url
+			),
 			'videoUrl'   => $content['video_url'],
 			'tourUrl'    => $content['tour_url'],
 			'posterUrl'  => $content['poster_url'],
@@ -297,6 +314,36 @@ class WPCOM_Agent_Teaser {
 	}
 
 	/**
+	 * Tells a customer back from an upgrade that the agent is on, with the editor's own snackbar.
+	 */
+	public static function add_ready_notice() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only shows a notice.
+		if ( ! isset( $_GET[ self::READY_ARG ] ) || ! wpcom_is_wordpress_agent_enabled() ) {
+			return;
+		}
+
+		wp_add_inline_script(
+			'wp-notices',
+			sprintf(
+				'wp.data.dispatch( "core/notices" ).createSuccessNotice( %s, { type: "snackbar" } );',
+				wp_json_encode( __( 'The WordPress Agent is ready on your site.', 'jetpack-mu-wpcom' ), JSON_HEX_TAG | JSON_HEX_AMP )
+			)
+		);
+	}
+
+	/**
+	 * Has WordPress take the notice's argument off the address, so a reload does not show the notice again.
+	 *
+	 * @param string[] $args The query arguments WordPress removes from the address.
+	 * @return string[]
+	 */
+	public static function add_removable_query_arg( $args ) {
+		$args[] = self::READY_ARG;
+
+		return $args;
+	}
+
+	/**
 	 * The link that starts an upgrade for the agent: the plans step, then checkout, then `$redirect_to`.
 	 *
 	 * @param string $source      Where the upgrade starts: `agent-discovery-` and the surface.
@@ -330,8 +377,9 @@ class WPCOM_Agent_Teaser {
 			$query_args['p'] = '/page/' . $front_page_id;
 		}
 
-		$query_args['easy-mode'] = 'true';
-		$query_args['ai-open']   = 'true';
+		$query_args['easy-mode']       = 'true';
+		$query_args['ai-open']         = 'true';
+		$query_args[ self::READY_ARG ] = 'true';
 
 		return add_query_arg( array_map( 'rawurlencode', $query_args ), admin_url( 'site-editor.php' ) );
 	}

@@ -59,7 +59,7 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 	public function tear_down() {
 		$this->restore_theme_directories();
 		Constants::clear_constants();
-		unset( $GLOBALS['wpcom_get_site_purchases_test_value'], $_GET['preview'] );
+		unset( $GLOBALS['wpcom_get_site_purchases_test_value'], $_GET['preview'], $_GET['agent-ready'] );
 		\Brain\Monkey\tearDown();
 		parent::tear_down();
 	}
@@ -434,9 +434,9 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function front_pages() {
 		return array(
-			'a static front page'            => array( 'page', 42, 'site-editor.php?canvas=edit&p=%2Fpage%2F42&easy-mode=true&ai-open=true' ),
-			'latest posts'                   => array( 'posts', 42, 'site-editor.php?canvas=edit&easy-mode=true&ai-open=true' ),
-			'a static front page not chosen' => array( 'page', 0, 'site-editor.php?canvas=edit&easy-mode=true&ai-open=true' ),
+			'a static front page'            => array( 'page', 42, 'site-editor.php?canvas=edit&p=%2Fpage%2F42&easy-mode=true&ai-open=true&agent-ready=true' ),
+			'latest posts'                   => array( 'posts', 42, 'site-editor.php?canvas=edit&easy-mode=true&ai-open=true&agent-ready=true' ),
+			'a static front page not chosen' => array( 'page', 0, 'site-editor.php?canvas=edit&easy-mode=true&ai-open=true&agent-ready=true' ),
 		);
 	}
 
@@ -452,7 +452,7 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 		$query = self::query_of( WPCOM_Agent_Teaser::add_inline_data( array() )['teaser']['upgradeUrl'] );
 
 		$this->assertSame( 'agent-discovery-editor', $query['source'] );
-		$this->assertSame( add_query_arg( 'ai-open', 'true', $edit_link ), $query['redirect_to'] );
+		$this->assertSame( $edit_link . '&ai-open=true&agent-ready=true', $query['redirect_to'] );
 		$this->assertSame( $edit_link, $query['cancel_to'] );
 	}
 
@@ -467,7 +467,7 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 
 		$query = self::query_of( WPCOM_Agent_Teaser::add_inline_data( array() )['teaser']['upgradeUrl'] );
 
-		$this->assertSame( 'http://example.org/wp-admin/post-new.php?ai-open=true', $query['redirect_to'] );
+		$this->assertSame( 'http://example.org/wp-admin/post-new.php?ai-open=true&agent-ready=true', $query['redirect_to'] );
 		$this->assertSame( 'http://example.org/wp-admin/post-new.php', $query['cancel_to'] );
 	}
 
@@ -483,8 +483,51 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 
 		$query = self::query_of( WPCOM_Agent_Teaser::add_inline_data( array() )['teaser']['upgradeUrl'] );
 
-		$this->assertSame( 'http://example.org/wp-admin/post.php?post=5&action=edit&ai-open=true', $query['redirect_to'] );
+		$this->assertSame( 'http://example.org/wp-admin/post.php?post=5&action=edit&ai-open=true&agent-ready=true', $query['redirect_to'] );
 		$this->assertSame( 'http://example.org/wp-admin/post.php?post=5&action=edit', $query['cancel_to'] );
+	}
+
+	/**
+	 * A customer back from an upgrade is told the agent is ready, and only once it is on.
+	 *
+	 * @dataProvider ready_notice_requests
+	 *
+	 * @param bool $has_argument Whether the address carries the notice's argument.
+	 * @param bool $agent_on     Whether the agent is on.
+	 * @param bool $expected     Whether the notice shows.
+	 */
+	#[DataProvider( 'ready_notice_requests' )]
+	public function test_ready_notice_shows_after_an_upgrade_that_turned_the_agent_on( $has_argument, $agent_on, $expected ) {
+		Functions\when( 'big_sky_is_enabled' )->justReturn( $agent_on );
+		Functions\when( 'big_sky_is_available_for_site' )->justReturn( true );
+		if ( $has_argument ) {
+			$_GET['agent-ready'] = 'true';
+		}
+
+		WPCOM_Agent_Teaser::add_ready_notice();
+
+		$script = implode( "\n", (array) wp_scripts()->get_data( 'wp-notices', 'after' ) );
+		$this->assertSame( $expected, str_contains( $script, 'The WordPress Agent is ready on your site.' ) );
+	}
+
+	/**
+	 * Data provider for test_ready_notice_shows_after_an_upgrade_that_turned_the_agent_on.
+	 *
+	 * @return array
+	 */
+	public static function ready_notice_requests() {
+		return array(
+			'back from an upgrade, agent on' => array( true, true, true ),
+			'back from an upgrade, no agent' => array( true, false, false ),
+			'any other editor visit'         => array( false, true, false ),
+		);
+	}
+
+	/**
+	 * WordPress takes the notice's argument off the address, so a reload does not show the notice again.
+	 */
+	public function test_ready_notice_argument_is_removed_from_the_address() {
+		$this->assertContains( 'agent-ready', wp_removable_query_args() );
 	}
 
 	/**
