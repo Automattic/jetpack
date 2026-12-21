@@ -137,8 +137,11 @@ export function FeatureDelivery( { state }: FeatureDeliveryProps ) {
 
 	const pluginName = feature.plugin_name || feature.name;
 	const note = isSettled ? '' : getNote( state, pluginName );
-	// A blocked install never reaches the next step, so naming it would only mislead.
-	const setupNote = getInstallBlockReason( state ) ? '' : feature.setup_note;
+	// Neither a blocked install nor Start for free reaches the plan choice it names, so it would only mislead.
+	const setupNote =
+		getInstallBlockReason( state ) || state.control.kind === 'free-product'
+			? ''
+			: feature.setup_note;
 	// Here rather than beside the buttons, where a long reason pushes Upgrade out of a phone-sized
 	// window. A host-forced feature already lists it beside its forced reason. An active feature
 	// gets it too, or its Connect would sit beside Deactivate with nothing saying why.

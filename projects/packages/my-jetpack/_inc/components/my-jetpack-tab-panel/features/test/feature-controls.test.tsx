@@ -1396,6 +1396,7 @@ describe( 'Search where the host sells its upgrade', () => {
 				name: 'Search',
 				plugin: 'jetpack-search',
 				plugin_name: 'Jetpack Search',
+				setup_note: 'To start using it, choose a plan next, including a free one.',
 				upgrade: { path: '', name: 'Jetpack Search', url: hostUrl },
 			} ),
 		}
@@ -1431,10 +1432,11 @@ describe( 'Search where the host sells its upgrade', () => {
 		);
 	} );
 
-	it( 'states the terms in the details window instead of the install note', () => {
+	it( 'states the terms in the details window instead of the install path’s notes', () => {
 		render( <FeatureDelivery state={ state } /> );
 
 		expect( screen.getByText( /you agree to our/i ) ).toBeInTheDocument();
 		expect( screen.queryByText( /Installing adds the free/ ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( /choose a plan next/ ) ).not.toBeInTheDocument();
 	} );
 } );
