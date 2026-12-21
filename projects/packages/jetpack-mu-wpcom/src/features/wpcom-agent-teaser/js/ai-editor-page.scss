@@ -1,0 +1,44 @@
+// The plugin and theme banners' Recoleta file, under a name of its own, so it
+// can't change which file other Recoleta text on the page uses.
+@font-face {
+	font-display: swap;
+	font-family: wpcom-agent-teaser-recoleta;
+	font-weight: 400;
+	src:
+		url(https://s1.wp.com/i/fonts/recoleta/400.woff2) format("woff2"),
+		url(https://s1.wp.com/i/fonts/recoleta/400.woff) format("woff");
+}
+
+// One centred column, as wide as the design's video.
+.wpcom-agent-teaser-ai-editor-page {
+	max-inline-size: 800px;
+	margin-inline: auto;
+	padding: min(88px, 10vh) var(--wpds-dimension-padding-2xl) var(--wpds-dimension-padding-2xl);
+	text-align: center;
+
+	// Nested, to outrank the unlayered heading and paragraph resets that
+	// `Text` brings against WP Admin's styles.
+	& &__title {
+		font-family: wpcom-agent-teaser-recoleta, Georgia, serif;
+		font-size: 44px;
+		font-weight: var(--wpds-typography-font-weight-default);
+		line-height: 52px;
+		letter-spacing: 0.2px;
+		text-wrap: balance;
+	}
+
+	& &__description {
+		max-inline-size: 653px;
+		color: var(--wpds-color-foreground-content-neutral-weak);
+		text-wrap: pretty;
+	}
+
+	& &__note {
+		color: var(--wpds-color-foreground-content-neutral-weak);
+	}
+
+	// The column centres its items, which would shrink the video to nothing.
+	.wpcom-agent-teaser-video {
+		inline-size: 100%;
+	}
+}
