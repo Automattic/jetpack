@@ -292,10 +292,13 @@ class Jetpack_Media {
 
 		$pathname = $dirname . '/' . $filename;
 
-		// remove thumbnails. Without the filter, WordPress would attach a scaled copy of a big image.
-		add_filter( 'big_image_size_threshold', '__return_false', PHP_INT_MAX );
+		$attached_file = get_post_meta( $media_id, '_wp_attached_file', true );
+
+		// remove thumbnails.
 		$metadata = wp_generate_attachment_metadata( $media_id, $pathname );
-		remove_filter( 'big_image_size_threshold', '__return_false', PHP_INT_MAX );
+
+		// If WordPress scaled, rotated or converted the image above, it also attached the result.
+		update_post_meta( $media_id, '_wp_attached_file', $attached_file );
 
 		if ( isset( $metadata ) && isset( $metadata['sizes'] ) ) {
 			foreach ( $metadata['sizes'] as $properties ) {

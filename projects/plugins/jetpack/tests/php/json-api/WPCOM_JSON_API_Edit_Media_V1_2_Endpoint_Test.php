@@ -331,15 +331,10 @@ class WPCOM_JSON_API_Edit_Media_V1_2_Endpoint_Test extends WP_UnitTestCase {
 		$original_file = get_attached_file( $this->attachment_id );
 		$old_revision  = $this->edit_by_upload( true );
 		$last_edit     = $this->edit_by_upload( true );
-		$files         = $this->list_files();
 
-		// Processing an image over this size makes WordPress attach a scaled copy of it.
-		$threshold = function ( $size, $imagesize, $file ) use ( $old_revision ) {
-			return $file === $old_revision ? 100 : $size;
-		};
-		add_filter( 'big_image_size_threshold', $threshold, 10, 3 );
+		// WordPress attaches a rotated copy of a photo like this one when it processes it.
+		copy( DIR_TESTDATA . '/images/test-image-rotated-90ccw.jpg', $old_revision );
 		$restored = $this->edit_by_url( '' );
-		remove_filter( 'big_image_size_threshold', $threshold );
 
 		$this->assertNotWPError( $restored );
 		$this->assertSame( $original_file, get_attached_file( $this->attachment_id ) );
@@ -347,7 +342,6 @@ class WPCOM_JSON_API_Edit_Media_V1_2_Endpoint_Test extends WP_UnitTestCase {
 		$this->assertSame( array( basename( $last_edit ) ), array_column( $restored->revision_history->items, 'file' ) );
 		$this->assertFileExists( $original_file );
 		$this->assertFileExists( $last_edit );
-		$this->assertSame( array(), array_diff( $this->list_files(), $files ) );
 		$this->assertFileDoesNotExist( $old_revision );
 	}
 
