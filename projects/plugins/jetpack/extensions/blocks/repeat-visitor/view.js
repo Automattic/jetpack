@@ -1,14 +1,16 @@
-import * as cookie from 'cookie';
+import { parseCookie, stringifySetCookie } from 'cookie';
 import { COOKIE_NAME, MAX_COOKIE_AGE } from './constants';
 
 function getViewCount() {
-	const cookies = cookie.parse( document.cookie );
+	const cookies = parseCookie( document.cookie );
 	const value = cookies[ COOKIE_NAME ] || 0;
 	return +value;
 }
 
 function setViewCount( value ) {
-	document.cookie = cookie.serialize( COOKIE_NAME, value, {
+	document.cookie = stringifySetCookie( {
+		name: COOKIE_NAME,
+		value,
 		path: window.location.pathname,
 		maxAge: MAX_COOKIE_AGE,
 	} );
