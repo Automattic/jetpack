@@ -24,9 +24,9 @@ class AI_Launchpad_Bring_Your_AI_Tool {
 	const TREATMENT = 'bring_your_ai_tool';
 
 	/**
-	 * When the experiment ends and every eligible English user gets the treatment: 2026-12-22 00:00:00 UTC.
+	 * When the experiment ends and every eligible English user gets the treatment: 2026-12-29 00:00:00 UTC.
 	 */
-	const TREATMENT_FOR_ALL_FROM = 1797897600;
+	const TREATMENT_FOR_ALL_FROM = 1798502400;
 
 	/**
 	 * The user's variation, or null for a user the experiment is not for.
