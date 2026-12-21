@@ -23,6 +23,7 @@ const renderModal = () => {
 			<AddSubscribersModal isOpen onClose={ jest.fn() } />
 		</QueryClientProvider>
 	);
+	return { queryClient };
 };
 
 const submit = async ( email: string ) => {
@@ -54,20 +55,24 @@ describe( 'AddSubscribersModal welcome email option', () => {
 		expect( mockAddSubscribers ).toHaveBeenCalledWith( [ 'reader@example.com' ], [], undefined );
 	} );
 
-	it( 'sends the choice once the user changes the checkbox', async () => {
+	it( 'sends an opt-out once the user unchecks a default-on checkbox', async () => {
+		mockFetchWelcomeEmailDefault.mockResolvedValue( { send_welcome_email: true, reason: 'live' } );
 		renderModal();
 
 		fireEvent.click( await screen.findByRole( 'checkbox', { name: 'Send a welcome email' } ) );
 
 		await submit( 'reader@example.com' );
-		expect( mockAddSubscribers ).toHaveBeenCalledWith( [ 'reader@example.com' ], [], true );
+		expect( mockAddSubscribers ).toHaveBeenCalledWith( [ 'reader@example.com' ], [], false );
 	} );
 
 	it( 'hides the checkbox when the default fails to load', async () => {
 		mockFetchWelcomeEmailDefault.mockRejectedValue( new Error( 'Not found' ) );
-		renderModal();
+		const { queryClient } = renderModal();
 
-		await waitFor( () => expect( mockFetchWelcomeEmailDefault ).toHaveBeenCalled() );
+		// Wait for the error state: the checkbox is also hidden while the default is loading.
+		await waitFor( () =>
+			expect( queryClient.getQueryState( [ 'welcome-email-default' ] )?.status ).toBe( 'error' )
+		);
 		await submit( 'reader@example.com' );
 		expect(
 			screen.queryByRole( 'checkbox', { name: 'Send a welcome email' } )
