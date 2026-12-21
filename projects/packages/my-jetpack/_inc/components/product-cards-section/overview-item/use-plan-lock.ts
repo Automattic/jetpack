@@ -9,16 +9,19 @@ import { getStatusWithoutAccount } from '../../../utils/status-without-account';
 import {
 	canModuleLockProduct,
 	isProductPlanLocked,
+	offersFreeProduct,
 } from '../../my-jetpack-tab-panel/features/feature-state';
 import { getProductModules } from '../../my-jetpack-tab-panel/features/mappings';
 import { getPlanLockedReason } from '../../my-jetpack-tab-panel/features/module-availability';
-import type { OverviewItemPlanLock } from '.';
+import type { OverviewItemLink, OverviewItemPlanLock } from '.';
 import type { MyJetpackModule } from '../../../types';
 
 type PlanLockState = {
 	lock: OverviewItemPlanLock | null;
 	// The module list that decides it is still loading.
 	isPending: boolean;
+	// The host's Upgrade, set where the free tier is offered beside it instead of a lock.
+	freeUpgrade: OverviewItemLink | null;
 };
 
 /**
@@ -26,7 +29,7 @@ type PlanLockState = {
  *
  * @param {JetpackModule} slug        - The product slug.
  * @param {string}        actionLabel - The label of the action that would switch the product on.
- * @return {PlanLockState} The lock, null when the plan does not keep the product off, and whether that is still unknown.
+ * @return {PlanLockState} The lock, null when the plan does not keep the product off, whether that is still unknown, and the Upgrade beside a free tier.
  */
 const usePlanLock = ( slug: JetpackModule, actionLabel: string ): PlanLockState => {
 	const { detail, isLoading: isProductLoading } = useProduct( slug );
@@ -64,24 +67,26 @@ const usePlanLock = ( slug: JetpackModule, actionLabel: string ): PlanLockState 
 	// The page's own product data says whether a host may sell it, but not what, until the products request answers.
 	const isPending = ( isProductLoading && Boolean( detail?.hostMaySell ) ) || isModulePending;
 
+	const upgrade: OverviewItemLink | undefined = hostUrl
+		? {
+				label: __( 'Upgrade', 'jetpack-my-jetpack' ),
+				href: hostUrl,
+				onClick: () => recordEvent( 'jetpack_myjetpack_product_card_add_click', { product: slug } ),
+			}
+		: undefined;
+
+	if ( ! isPending && upgrade && offersFreeProduct( hostUrl, lockProduct ) ) {
+		return { lock: null, isPending, freeUpgrade: upgrade };
+	}
+
 	if ( isPending || ! isProductPlanLocked( lockProduct, $module ) ) {
-		return { lock: null, isPending };
+		return { lock: null, isPending, freeUpgrade: null };
 	}
 
 	return {
-		lock: {
-			reason: getPlanLockedReason(),
-			actionLabel,
-			upgrade: hostUrl
-				? {
-						label: __( 'Upgrade', 'jetpack-my-jetpack' ),
-						href: hostUrl,
-						onClick: () =>
-							recordEvent( 'jetpack_myjetpack_product_card_add_click', { product: slug } ),
-					}
-				: undefined,
-		},
+		lock: { reason: getPlanLockedReason(), actionLabel, upgrade },
 		isPending: false,
+		freeUpgrade: null,
 	};
 };
 
