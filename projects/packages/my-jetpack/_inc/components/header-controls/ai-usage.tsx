@@ -20,7 +20,7 @@ const LOW_SHARE = 0.2;
 const BARE_DATE = /^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}:\d{2})?$/;
 
 /**
- * The day a tiered plan's count starts over, e.g. "Jan 1".
+ * The day a plan's count starts over, e.g. "Jan 1".
  *
  * @param resetsOn - The endpoint's date.
  * @return The formatted day, or null for a date that cannot be read.
@@ -33,23 +33,22 @@ function formatResetDay( resetsOn: string ): string | null {
 }
 
 /**
- * The line under the meter: when a tiered plan's count starts over, or that nothing is left.
+ * The line under the meter: when a paid plan's count starts over, or that nothing is left.
  *
  * @param usage - The requests available and allowed.
  * @return The line, or null where the count above says it all.
  */
 function getNote( usage: Usage ): string | null {
-	const { available, resetsOn, isFree } = usage;
-	const isEmpty = available <= 0;
+	const { isOverLimit, resetsOn, isFree } = usage;
 
 	if ( isFree ) {
-		return isEmpty ? __( 'No free requests left', 'jetpack-my-jetpack' ) : null;
+		return isOverLimit ? __( 'No free requests left', 'jetpack-my-jetpack' ) : null;
 	}
 	const day = resetsOn && formatResetDay( resetsOn );
 	if ( ! day ) {
-		return isEmpty ? __( 'Limit reached', 'jetpack-my-jetpack' ) : null;
+		return isOverLimit ? __( 'Limit reached', 'jetpack-my-jetpack' ) : null;
 	}
-	if ( isEmpty ) {
+	if ( isOverLimit ) {
 		return sprintf(
 			/* translators: %s is a short date, e.g. "Jan 1". */
 			__( 'Limit reached · resets %s', 'jetpack-my-jetpack' ),

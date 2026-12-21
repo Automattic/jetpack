@@ -1,3 +1,4 @@
+import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import useMyJetpackConnection from '../hooks/use-my-jetpack-connection';
 import { QUERY_AI_USAGE_KEY, REST_API_AI_USAGE_ENDPOINT } from './constants';
 import useSimpleQuery from './use-simple-query';
@@ -6,18 +7,25 @@ import { getMyJetpackWindowInitialState } from './utils/get-my-jetpack-window-st
 /** The parts of the `ai-assistant-feature` payload the meter reads. */
 interface AiAssistantFeature {
 	'current-tier'?: { value?: number; limit?: number } | null;
+	'is-over-limit'?: boolean;
 	'requests-count'?: number;
 	'requests-limit'?: number;
-	'usage-period'?: { 'requests-count'?: number; 'next-start'?: string } | null;
+	'usage-period'?: {
+		'requests-count'?: number;
+		'next-start'?: string;
+		'fair-usage-limit'?: number;
+	} | null;
 }
 
 export interface AiUsage {
-	/** Requests still available: of the one-time allowance on the free plan, of this period's on a tiered one. */
+	/** Requests still available: of the one-time allowance on the free plan, of this period's on a paid one. */
 	available: number;
 	limit: number;
-	/** When a tiered plan's count starts over; null on the free plan, whose requests never renew. */
+	/** When a paid plan's count starts over; null on the free plan, whose requests never renew. */
 	resetsOn: string | null;
 	isFree: boolean;
+	/** Whether no requests are left: the server's verdict on the unlimited tier, the count's on the others. */
+	isOverLimit: boolean;
 }
 
 // Tier values as `usePlanType()` in shared-extension-utils reads them.
@@ -25,15 +33,44 @@ const TIER_FREE = 0;
 const TIER_UNLIMITED = 1;
 
 /**
- * The requests available and allowed, or null where there is nothing to meter: an unlimited plan or an unreadable payload.
+ * A paid plan's requests this period against its fair-usage limit.
+ *
+ * @param data - The `ai-assistant-feature` payload.
+ * @return The usage, or null for a payload without the count or the limit.
+ */
+function normalizeFairUsage( data: AiAssistantFeature ): AiUsage | null {
+	const period = data[ 'usage-period' ];
+	const used = period?.[ 'requests-count' ];
+	const limit = period?.[ 'fair-usage-limit' ];
+	if ( typeof used !== 'number' || typeof limit !== 'number' || limit <= 0 ) {
+		return null;
+	}
+
+	const isOverLimit = data[ 'is-over-limit' ] === true;
+	return {
+		available: isOverLimit ? 0 : Math.min( Math.max( 0, limit - used ), limit ),
+		limit,
+		resetsOn: period?.[ 'next-start' ] || null,
+		isFree: false,
+		isOverLimit,
+	};
+}
+
+/**
+ * The requests available and allowed, or null where there is nothing to meter: an unreadable payload, a paid plan on
+ * WordPress.com, or a paid plan whose payload leaves out its limit.
  *
  * @param data - The `ai-assistant-feature` payload.
  * @return The usage, or null.
  */
 function normalizeAiUsage( data: AiAssistantFeature | null | undefined ): AiUsage | null {
 	const tier = data?.[ 'current-tier' ];
-	if ( ! tier || typeof tier.value !== 'number' || tier.value === TIER_UNLIMITED ) {
+	if ( ! tier || typeof tier.value !== 'number' ) {
 		return null;
+	}
+	if ( tier.value === TIER_UNLIMITED ) {
+		// On WordPress.com the count also covers work paid for with AI credits, which the limit does not block.
+		return isWpcomPlatformSite() ? null : normalizeFairUsage( data );
 	}
 
 	const isFree = tier.value === TIER_FREE;
@@ -45,11 +82,13 @@ function normalizeAiUsage( data: AiAssistantFeature | null | undefined ): AiUsag
 		return null;
 	}
 
+	const available = Math.min( Math.max( 0, limit - used ), limit );
 	return {
-		available: Math.min( Math.max( 0, limit - used ), limit ),
+		available,
 		limit,
 		resetsOn: ( ! isFree && period?.[ 'next-start' ] ) || null,
 		isFree,
+		isOverLimit: available <= 0,
 	};
 }
 
