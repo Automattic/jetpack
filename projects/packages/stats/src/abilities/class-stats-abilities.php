@@ -1321,7 +1321,7 @@ class Stats_Abilities extends Registrar {
 		);
 		return array(
 			'label'               => __( 'Download site traffic history', 'jetpack-stats-pkg' ),
-			'description'         => 'Download the site\'s traffic history as raw rows: views, visitors, likes and comments for each day, week, month, quarter or year from `from` to `to`. The rows carry no comparisons, rankings or breakdowns. `from` defaults to the day the site was created and `to` to today, in the site\'s timezone. `series` has one row per period, oldest first, at most 366 rows per call. `to` is the last day the rows cover. When periods remain after it, `next_from` is the `from` that returns them with the same `to` input; otherwise it is null. Each row\'s `date` is the first day of its period (weeks start on Monday), so the first row can start before `from`; a value WordPress.com did not report is null. Returns `jetpack_stats_invalid_date` when `from` is after `to`, or when `from` is missing and the creation day of a site with full history is unknown. On a site whose plan covers only the last 30 days, `period` defaults to day, `from` to the first whole period since the plan\'s first day or the site\'s creation, and a call whose first row starts before the plan\'s first day returns `jetpack_stats_requires_plan`, naming that day. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric in the response. Precondition: the site must be connected to WordPress.com.',
+			'description'         => 'Download the site\'s traffic history as raw rows: views, visitors, likes and comments for each day, week, month, quarter or year from `from` to `to`. The rows carry no comparisons, rankings or breakdowns. `from` defaults to the day the site was created and `to` to today, in the site\'s timezone. `series` has one row per period, oldest first, at most 366 rows per call. `to` is the last day the rows cover. When periods remain after it, `next_from` is the `from` that returns them with the same `to` input; otherwise it is null. Each row\'s `date` is the first day of its period (weeks start on Monday), so the first row can start before `from`; a value WordPress.com did not report is null. Returns `jetpack_stats_invalid_date` when `from` is after `to`, or when `from` is missing and the creation day of a site with full history is unknown. On a site whose plan covers only the last 30 days, `period` defaults to day, and `from` to the day the site was created or the first whole period the plan covers, whichever is later. A call whose first row starts before the plan\'s first day returns `jetpack_stats_requires_plan`, naming that day; with a month or longer `period`, that includes a call without `from` when the plan covers no whole period. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric in the response. Precondition: the site must be connected to WordPress.com.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'default'              => array(),
@@ -2851,14 +2851,14 @@ class Stats_Abilities extends Registrar {
 	 * @return array|WP_Error
 	 */
 	public static function download_history( $input = null ) {
-		$input    = is_array( $input ) ? $input : array();
-		$earliest = self::plan_earliest_day();
-		// The month the plan's window starts in usually starts before the window does.
-		$period = self::pick_period( $input['period'] ?? ( null === $earliest ? 'month' : 'day' ), self::SERIES_PERIODS );
-		$to     = self::resolve_date( $input['to'] ?? null, 'to' );
+		$input = is_array( $input ) ? $input : array();
+		$to    = self::resolve_date( $input['to'] ?? null, 'to' );
 		if ( is_wp_error( $to ) ) {
 			return $to;
 		}
+		$earliest = self::plan_earliest_day();
+		// The month the plan's window starts in usually starts before the window does.
+		$period = self::pick_period( $input['period'] ?? ( null === $earliest ? 'month' : 'day' ), self::SERIES_PERIODS );
 		if ( isset( $input['from'] ) && '' !== $input['from'] ) {
 			$from = self::resolve_date( $input['from'], 'from' );
 		} else {
