@@ -248,4 +248,17 @@ class LCP_State {
 	public function get() {
 		return $this->get_state( true );
 	}
+
+	/**
+	 * Re-read the state from the database, where another request may have changed it.
+	 *
+	 * @since $$next-version$$
+	 * @return array Current LCP state
+	 */
+	public function refresh() {
+		// get_option() would otherwise return the copy cached earlier in this request.
+		wp_cache_delete( 'jetpack_boost_ds_lcp_state', 'options' );
+
+		return $this->get_state( true );
+	}
 }
