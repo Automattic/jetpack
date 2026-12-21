@@ -637,8 +637,14 @@ function wpcom_themes_tab_source( $args ) {
 		return 'marketplace';
 	}
 
-	if ( in_array( $browse, array( 'popular', 'new', 'block-themes', 'favorites' ), true ) ) {
+	if ( in_array( $browse, array( 'popular', 'new', 'favorites' ), true ) ) {
 		return $browse;
+	}
+
+	// Core's Block Themes tab sends no `browse`, only this tag as a string. The Feature Filter and
+	// a `tag:` search term send their tags as an array.
+	if ( '' === $browse && isset( $args->tag ) && 'full-site-editing' === $args->tag ) {
+		return 'block-themes';
 	}
 
 	// Core's search box sends `author:` terms as `author`, with an empty `search`.

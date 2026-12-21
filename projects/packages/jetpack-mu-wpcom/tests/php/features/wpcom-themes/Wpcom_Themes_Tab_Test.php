@@ -1284,7 +1284,9 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	public static function provide_sources(): array {
 		return array(
 			'the Marketplace tab'             => array( array( 'browse' => WPCOM_THEMES_TAB ), 'marketplace' ),
-			'a core tab'                      => array( array( 'browse' => 'block-themes' ), 'block-themes' ),
+			'a core tab'                      => array( array( 'browse' => 'popular' ), 'popular' ),
+			'the Block Themes tab'            => array( array( 'tag' => 'full-site-editing' ), 'block-themes' ),
+			'the Site Editor feature filter'  => array( array( 'tag' => array( 'full-site-editing' ) ), '' ),
 			'a search'                        => array( array( 'search' => 'portfolio' ), 'search' ),
 			'a search for an author'          => array(
 				array(
