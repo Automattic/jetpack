@@ -28,11 +28,12 @@ class Cloud_CSS_Followup {
 	 * Boost Cloud sends each result as soon as it is ready, so after an hour without one, the rest are probably lost.
 	 */
 	public static function run() {
-		$state      = new Critical_CSS_State();
-		$is_pending = $state->is_requesting();
+		$state               = new Critical_CSS_State();
+		$is_pending          = $state->is_requesting();
+		$is_recently_updated = time() - (int) ( $state->state['updated'] ?? 0 ) < HOUR_IN_SECONDS;
 
 		// Each result updates the state, so a recent update means the job is still running.
-		if ( $is_pending && time() - (int) ( $state->state['updated'] ?? 0 ) < HOUR_IN_SECONDS ) {
+		if ( $is_pending && $is_recently_updated ) {
 			self::schedule();
 			return;
 		}
