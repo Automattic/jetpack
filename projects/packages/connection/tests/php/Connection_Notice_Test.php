@@ -23,6 +23,11 @@ class Connection_Notice_Test extends TestCase {
 	const OWNER_SCRIPT_HANDLE = 'jetpack-connection-delete-owner-notice';
 
 	/**
+	 * Handle of the script that shows the demote notice on a role change.
+	 */
+	const WATCHER_SCRIPT_HANDLE = 'jetpack-connection-owner-demote-watcher';
+
+	/**
 	 * The text of the body shown where the owner cannot be changed.
 	 */
 	const CANNOT_TRANSFER_TEXT = 'The connection owner cannot be changed from this page.';
@@ -217,7 +222,23 @@ class Connection_Notice_Test extends TestCase {
 		$this->assertStringContainsString( ' hidden data-owner-id="' . $this->fake_users[0] . '"', $output );
 		$this->assertMatchesRegularExpression( '#data-admin-roles="\[[^"]*&quot;administrator&quot;#', $output );
 		$this->assertStringContainsString( 'id="jetpack-delete-owner-notice-transfer"', $output );
+		$this->assertStringContainsString( 'id="jetpack-notice-switch-connection-owner-proceed"', $output );
+		$this->assertTrue( wp_script_is( self::WATCHER_SCRIPT_HANDLE, 'enqueued' ) );
 		$this->assertTrue( wp_script_is( self::OWNER_SCRIPT_HANDLE, 'enqueued' ) );
+	}
+
+	/**
+	 * A viewer who can't transfer gets only the watcher, not the transfer flow and its bundle.
+	 */
+	public function test_demote_user_notice_without_the_transfer_loads_only_the_watcher() {
+		$tokens = \Jetpack_Options::get_option( 'user_tokens' );
+		\Jetpack_Options::update_option( 'user_tokens', array_slice( $tokens, 0, 1, true ) );
+
+		$this->render_demote_notice( 'users', $this->fake_users[0] );
+
+		$this->assertTrue( wp_script_is( self::WATCHER_SCRIPT_HANDLE, 'enqueued' ) );
+		$this->assertFalse( wp_script_is( self::OWNER_SCRIPT_HANDLE, 'enqueued' ) );
+		$this->assertFalse( wp_script_is( 'jetpack-connection', 'enqueued' ) );
 	}
 
 	/**
@@ -227,10 +248,11 @@ class Connection_Notice_Test extends TestCase {
 	 */
 	public static function provide_demote_skips() {
 		return array(
-			'editing another user'        => array( 'user-edit', 'another_user' ),
-			'the owner on the Users list' => array( 'users', 'owner_viewing' ),
-			'a viewer who cannot promote' => array( 'users', 'editor_viewing' ),
-			'a site without an owner'     => array( 'users', 'no_owner' ),
+			'editing another user'         => array( 'user-edit', 'another_user' ),
+			'the owner on the Users list'  => array( 'users', 'owner_viewing' ),
+			'a viewer who cannot promote'  => array( 'users', 'editor_viewing' ),
+			'a site without an owner'      => array( 'users', 'no_owner' ),
+			'an owner who is not an admin' => array( 'user-edit', 'owner_not_admin' ),
 		);
 	}
 
@@ -264,6 +286,9 @@ class Connection_Notice_Test extends TestCase {
 				break;
 			case 'no_owner':
 				\Jetpack_Options::delete_option( 'master_user' );
+				break;
+			case 'owner_not_admin':
+				get_userdata( $this->fake_users[0] )->set_role( 'editor' );
 				break;
 		}
 
@@ -415,10 +440,11 @@ class Connection_Notice_Test extends TestCase {
 
 		global $current_screen;
 
-		foreach ( array( self::OWNER_SCRIPT_HANDLE, 'jetpack-connection', 'jp-tracks', 'jp-tracks-functions' ) as $handle ) {
+		foreach ( array( self::OWNER_SCRIPT_HANDLE, self::WATCHER_SCRIPT_HANDLE, 'jetpack-connection', 'jp-tracks', 'jp-tracks-functions' ) as $handle ) {
 			wp_dequeue_script( $handle );
 		}
 		wp_deregister_script( self::OWNER_SCRIPT_HANDLE );
+		wp_deregister_script( self::WATCHER_SCRIPT_HANDLE );
 		wp_dequeue_style( self::OWNER_SCRIPT_HANDLE );
 		wp_deregister_style( self::OWNER_SCRIPT_HANDLE );
 		wp_dequeue_style( 'jetpack-connection' );

@@ -9,8 +9,8 @@ jest.mock( '@automattic/jetpack-connection', () => ( {
 		return null;
 	},
 	initializeTracksIdentity: jest.fn(),
-	trackConnectionEvent: jest.fn(),
 } ) );
+jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ) );
 jest.mock( '@wordpress/data', () => ( {
 	select: () => ( {
 		getUserConnectionData: () => ( { currentUser: { id: currentUserId } } ),
@@ -29,8 +29,10 @@ function noticeHtml( demote ) {
 		: '';
 	return `
 		<div class="notice notice-warning" id="jetpack-notice-switch-connection-owner" ${ attributes }>
+			<h2>Important notice</h2>
 			<p class="jetpack-notice-switch-connection-owner__warning">Warning!</p>
 			<div id="jetpack-delete-owner-notice-transfer" data-exclude-candidates="[2,3]"></div>
+			${ demote ? '<button type="button" id="jetpack-notice-switch-connection-owner-proceed">Change role anyway</button>' : '' }
 		</div>`;
 }
 
@@ -75,25 +77,41 @@ describe( 'Connection owner notice', () => {
 	let listeners;
 	let submitted;
 	let act;
-	let trackConnectionEvent;
+	let speak;
 
 	/**
-	 * Load the script on a page with the given markup.
+	 * Load the scripts on a page with the given markup.
 	 *
-	 * @param {string} html - The page body.
+	 * @param {string}  html     - The page body.
+	 * @param {boolean} transfer - Whether the transfer flow loads too, as it does for a viewer who can transfer.
 	 */
-	function load( html ) {
+	function load( html, transfer = true ) {
 		document.body.innerHTML = html;
 		document.querySelector( 'form' )?.addEventListener( 'submit', event => {
 			submitted.push( ! event.defaultPrevented );
 			event.preventDefault();
 		} );
-		// The script reads the page when it loads, so each test loads it afresh, with React and the mocks it uses.
+		// The scripts read the page when they load, so each test loads them afresh, with React and the mocks they use.
 		jest.resetModules();
 		( { act } = require( 'react' ) );
-		( { trackConnectionEvent } = require( '@automattic/jetpack-connection' ) );
-		act( () => require( '../delete-owner-notice' ) );
+		( { speak } = require( '@wordpress/a11y' ) );
+		act( () => {
+			require( '../owner-demote-watcher' );
+			if ( transfer ) {
+				require( '../delete-owner-notice' );
+			}
+		} );
 	}
+
+	/**
+	 * The Tracks events the page queued.
+	 *
+	 * @return {Array} The queued `recordEvent` calls.
+	 */
+	const trackedEvents = () =>
+		( window._tkq ?? [] )
+			.filter( ( [ type ] ) => 'recordEvent' === type )
+			.map( ( [ , ...rest ] ) => rest );
 
 	/**
 	 * Submit the form with the given button, after setting its fields.
@@ -116,12 +134,22 @@ describe( 'Connection owner notice', () => {
 		return submitted.at( -1 );
 	}
 
+	/**
+	 * Click the notice's own "Change role anyway" button.
+	 *
+	 * @return {boolean} Whether the submit went through.
+	 */
+	function proceed() {
+		act( () =>
+			document.getElementById( 'jetpack-notice-switch-connection-owner-proceed' ).click()
+		);
+		return submitted.at( -1 );
+	}
+
 	const notice = () => document.getElementById( 'jetpack-notice-switch-connection-owner' );
 
 	beforeAll( () => {
 		globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-		// jsdom doesn't implement it.
-		Element.prototype.scrollIntoView = () => {};
 	} );
 
 	beforeEach( () => {
@@ -140,10 +168,8 @@ describe( 'Connection owner notice', () => {
 		jest.clearAllMocks();
 		document.body.innerHTML = '';
 		mockTransferProps = null;
-	} );
-
-	afterAll( () => {
-		delete Element.prototype.scrollIntoView;
+		delete window._tkq;
+		delete window.jpTracksContext;
 	} );
 
 	it.each( [
@@ -167,20 +193,26 @@ describe( 'Connection owner notice', () => {
 	] )(
 		'stops a demotion from %s and offers the transfer',
 		( _, html, buttonId, fields, checked, excluded ) => {
+			window.jpTracksContext = { blog_id: 12345 };
 			load( noticeHtml( true ) + html );
 			expect( mockTransferProps ).toBeNull();
 
 			expect( submit( buttonId, fields, checked ) ).toBe( false );
 
 			expect( notice() ).toBeVisible();
-			expect( notice() ).toHaveFocus();
+			expect( notice().querySelector( 'h2' ) ).toHaveFocus();
+			expect( speak ).toHaveBeenCalledWith(
+				expect.stringContaining( 'Role change paused' ),
+				'assertive'
+			);
 			expect( document.getElementById( buttonId ) ).toHaveValue( 'Change role anyway' );
 			expect( mockTransferProps.excludeCandidateIds ).toEqual( excluded );
-			expect( trackConnectionEvent ).toHaveBeenCalledWith(
-				'jetpack_demote_connection_owner_notice_view',
-				'users',
-				{ placement: 'page_notice' }
-			);
+			expect( trackedEvents() ).toEqual( [
+				[
+					'jetpack_demote_connection_owner_notice_view',
+					{ placement: 'page_notice', context: 'users', blog_id: 12345 },
+				],
+			] );
 		}
 	);
 
@@ -215,7 +247,7 @@ describe( 'Connection owner notice', () => {
 		expect( submit( buttonId, fields, checked ) ).toBe( true );
 
 		expect( notice() ).not.toBeVisible();
-		expect( trackConnectionEvent ).not.toHaveBeenCalled();
+		expect( trackedEvents() ).toEqual( [] );
 	} );
 
 	it( 'lets the second submit through and restores the button once the owner changes', () => {
@@ -227,7 +259,34 @@ describe( 'Connection owner notice', () => {
 		expect( notice() ).toHaveClass( 'notice-success' );
 		expect( notice() ).not.toHaveTextContent( 'Warning!' );
 		expect( document.getElementById( 'changeit' ) ).toHaveValue( 'Change' );
+		expect(
+			document.getElementById( 'jetpack-notice-switch-connection-owner-proceed' )
+		).toHaveTextContent( /^Change$/ );
 		expect( submit( 'changeit', {}, [ ownerId ] ) ).toBe( true );
+	} );
+
+	it.each( [
+		[ 'the top bulk action', usersScreen, 'changeit', { new_role: 'editor' }, [ ownerId ] ],
+		[ "the owner's profile", profileScreen(), 'submit', { role: 'editor' }, [] ],
+	] )( "submits %s from the notice's own button", ( _, html, buttonId, fields, checked ) => {
+		load( noticeHtml( true ) + html );
+		let submitter;
+		document.querySelector( 'form' ).addEventListener( 'submit', event => {
+			submitter = event.submitter;
+		} );
+		submit( buttonId, fields, checked );
+
+		expect( proceed() ).toBe( true );
+		expect( submitter ).toBe( document.getElementById( buttonId ) );
+	} );
+
+	it( 'still shows the notice for a viewer who cannot transfer', () => {
+		load( noticeHtml( true ) + usersScreen, false );
+
+		expect( submit( 'changeit', { new_role: 'editor' }, [ ownerId ] ) ).toBe( false );
+
+		expect( notice() ).toBeVisible();
+		expect( mockTransferProps ).toBeNull();
 	} );
 
 	it( 'offers the transfer straight away on the delete screen', () => {

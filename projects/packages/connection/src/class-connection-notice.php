@@ -159,10 +159,15 @@ class Connection_Notice {
 			$return_url = add_query_arg( 'user_id', $connection_owner_id, admin_url( 'user-edit.php' ) );
 		}
 
-		$admin_cap   = ( new Roles() )->translate_role_to_cap( 'administrator' );
+		// An owner who already lost administrator has nothing left to lose, and another notice covers that.
+		$admin_cap = ( new Roles() )->translate_role_to_cap( 'administrator' );
+		if ( ! $admin_cap || ! user_can( $connection_owner_id, $admin_cap ) ) {
+			return;
+		}
+
 		$admin_roles = array();
 		foreach ( wp_roles()->roles as $role => $details ) {
-			if ( $admin_cap && ! empty( $details['capabilities'][ $admin_cap ] ) ) {
+			if ( ! empty( $details['capabilities'][ $admin_cap ] ) ) {
 				$admin_roles[] = $role;
 			}
 		}
@@ -211,13 +216,14 @@ class Connection_Notice {
 			echo ' hidden data-owner-id="' . esc_attr( (string) $demote['owner'] ) . '" data-admin-roles="' . esc_attr( (string) wp_json_encode( $demote['admin_roles'], JSON_UNESCAPED_SLASHES ) ) . '"';
 		}
 		echo '>';
-		echo '<h2>' . esc_html__( 'Important notice about your Jetpack connection:', 'jetpack-connection' ) . '</h2>';
+		echo '<h2 id="jetpack-notice-switch-connection-owner-title">' . esc_html__( 'Important notice about your Jetpack connection:', 'jetpack-connection' ) . '</h2>';
 		echo '<p class="jetpack-notice-switch-connection-owner__warning">' . sprintf(
 			esc_html( $args['warning'] ),
 			esc_html( $user )
 		) . '</p>';
 
 		$may_change_owner = $connection_manager->current_user_may_change_owner();
+		$can_transfer     = $may_change_owner && $connection_manager->is_user_connected( get_current_user_id() );
 		$support_link     = '<a href="' . esc_url( Redirect::get_url( 'jetpack-contact-support' ) ) . '" target="_blank" rel="noopener noreferrer">';
 		$link_close       = '<span aria-hidden="true" style="display:inline-block">&nbsp;↗</span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'jetpack-connection' ) . '</span></a>';
 		$link_html        = array(
@@ -244,7 +250,7 @@ class Connection_Notice {
 				$link_html
 			);
 			echo '</p>';
-		} elseif ( ! $connection_manager->is_user_connected( get_current_user_id() ) ) {
+		} elseif ( ! $can_transfer ) {
 			echo '<p>' . esc_html( $args['connect'] ) . '</p>';
 			$connect_url = $connection_manager->get_authorization_url( null, $args['return_url'], $args['from'] );
 			echo "<a href='" . esc_url( $connect_url ) . "' class='button-primary'>" . esc_html__( 'Connect to WordPress.com', 'jetpack-connection' ) . '</a>';
@@ -253,8 +259,13 @@ class Connection_Notice {
 		}
 
 		// The demote notice stays hidden until its script shows it.
-		if ( $demote || ( $may_change_owner && $connection_manager->is_user_connected( get_current_user_id() ) ) ) {
-			$this->enqueue_transfer_script();
+		if ( $demote ) {
+			$this->enqueue_owner_script( 'jetpack-connection-owner-demote-watcher' );
+		}
+		if ( $can_transfer ) {
+			$this->enqueue_owner_script( 'jetpack-connection-delete-owner-notice' );
+			// Also loads the transfer flow's stylesheet, which a script dependency doesn't.
+			Assets::enqueue_script( 'jetpack-connection' );
 		}
 
 		echo '<p>';
@@ -283,25 +294,30 @@ class Connection_Notice {
 			);
 			echo '</p>';
 		}
+
+		if ( $demote ) {
+			echo '<p><button type="button" class="button" id="jetpack-notice-switch-connection-owner-proceed">' . esc_html__( 'Change role anyway', 'jetpack-connection' ) . '</button></p>';
+		}
 		echo '</div>';
 	}
 
 	/**
-	 * Enqueue the script that mounts the transfer flow into the notice.
+	 * Enqueue one of the notice's scripts: the transfer flow, or the watcher that shows the demote notice.
 	 *
 	 * The notice prints on `admin_notices`, after `admin_enqueue_scripts` has run, so the script goes in the footer.
 	 *
+	 * @param string $handle The script handle, which is also its file name in `dist`.
 	 * @return void
 	 */
-	private function enqueue_transfer_script() {
+	private function enqueue_owner_script( $handle ) {
 		if ( ( new Tracking() )->should_enable_tracking( new Terms_Of_Service(), new Status() ) ) {
 			Tracking::register_tracks_functions_scripts();
 			wp_enqueue_script( 'jp-tracks' );
 		}
 
 		Assets::register_script(
-			'jetpack-connection-delete-owner-notice',
-			'../dist/jetpack-connection-delete-owner-notice.js',
+			$handle,
+			"../dist/$handle.js",
 			__FILE__,
 			array(
 				'in_footer'  => true,
@@ -311,11 +327,9 @@ class Connection_Notice {
 		);
 		// The analytics package adds blog_id to every event from this global; same line as Initial_State::render().
 		wp_add_inline_script(
-			'jetpack-connection-delete-owner-notice',
+			$handle,
 			sprintf( 'window.jpTracksContext = window.jpTracksContext || {}; window.jpTracksContext.blog_id = %d;', \Jetpack_Options::get_option( 'id', 0 ) ),
 			'before'
 		);
-		// Also loads the transfer flow's stylesheet, which a script dependency doesn't.
-		Assets::enqueue_script( 'jetpack-connection' );
 	}
 }
