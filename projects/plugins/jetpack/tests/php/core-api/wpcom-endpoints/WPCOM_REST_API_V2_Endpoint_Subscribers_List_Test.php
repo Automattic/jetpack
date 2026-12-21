@@ -480,6 +480,35 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 	}
 
 	/**
+	 * `/subscribers/welcome-email-default` forwards to the wpcom
+	 * `/sites/{blog_id}/subscribers/welcome-email-default` (v2) endpoint and returns its body unchanged.
+	 */
+	public function test_welcome_email_default_forwards_to_wpcom() {
+		$body         = array(
+			'send_welcome_email' => false,
+			'reason'             => 'coming_soon',
+		);
+		$captured_url = '';
+		$filter       = function ( $preempt, $parsed_args, $url ) use ( &$captured_url, $body ) {
+			$captured_url = $url;
+
+			return $this->fake_wpcom_response( 200, $body );
+		};
+		add_filter( 'pre_http_request', $filter, 10, 3 );
+
+		$response = $this->server->dispatch( new WP_REST_Request( Requests::GET, '/wpcom/v2/subscribers/welcome-email-default' ) );
+
+		remove_filter( 'pre_http_request', $filter, 10 );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( $body, $response->get_data() );
+		$this->assertStringContainsString(
+			'/wpcom/v2/sites/' . static::$blog_id . '/subscribers/welcome-email-default',
+			$captured_url
+		);
+	}
+
+	/**
 	 * `/subscribers/bulk-remove` forwards the filters, search and expected count to the wpcom
 	 * `/sites/{blog_id}/subscribers/bulk-remove` (v2) endpoint as JSON, always asks it to cancel
 	 * paid subscriptions, and returns the started job unchanged.
