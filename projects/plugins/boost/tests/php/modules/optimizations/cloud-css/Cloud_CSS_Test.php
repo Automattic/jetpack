@@ -378,6 +378,7 @@ class Cloud_CSS_Test extends BaseTestCase {
 
 	public function test_the_next_check_survives_a_crash_during_the_retry() {
 		$this->save_pending_state( time() - HOUR_IN_SECONDS );
+		/** @return never */
 		$crash = static function () {
 			throw new \RuntimeException( 'PHP stopped' );
 		};
