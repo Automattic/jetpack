@@ -242,11 +242,6 @@ $focus-ring-width: var(--wpds-border-width-focus);
 	.valueContainer > :first-child {
 		font-weight: var(--wpds-typography-font-weight-emphasis);
 	}
-
-	// Flush with the bars below, not inset like a label drawn over one.
-	.barWithLabelContainer .label {
-		padding-inline-start: 0;
-	}
 }
 
 .interactiveRow {
