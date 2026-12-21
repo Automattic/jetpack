@@ -1,7 +1,7 @@
 <?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName -- Feature entry file, named after the feature, also holds the WPCOM_Scan bootstrap class.
 /**
  * An in-wp-admin Protect page for WordPress.com Simple sites, prompting for a plan upgrade or activation of Scan.
- * On WoA the Jetpack plugin's Protect dashboard serves the page, and this one only covers the waits before it can.
+ * On WoA it prompts for an upgrade until the Jetpack plugin's Protect dashboard is offered, then only covers the waits before the dashboard can serve the page.
  *
  * @package automattic/jetpack-mu-wpcom
  */
@@ -9,9 +9,11 @@
 namespace Automattic\Jetpack\Jetpack_Mu_Wpcom;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Modules;
 
 require_once __DIR__ . '/../wpcom-hosting-feature-page/class-wpcom-hosting-feature-page.php';
+require_once __DIR__ . '/../wpcom-feature-flags/my-jetpack-all-atomic-plans-flag.php';
 
 /**
  * Registers the Protect admin page and its wp-build assets.
@@ -65,16 +67,26 @@ class WPCOM_Scan extends WPCOM_Hosting_Feature_Page {
 	const REGISTER_PRIORITY = 99998;
 
 	/**
-	 * On WoA, claim the slug only while the Protect dashboard waits for the connection or for a purchase to arrive.
+	 * Once WoA offers the Protect dashboard, claim the slug only while it waits for the connection or for a purchase to arrive.
 	 *
 	 * @return bool
 	 */
 	public static function should_register() {
-		if ( ! self::is_atomic() ) {
+		if ( ! self::is_atomic() || ! self::offers_dashboard() ) {
 			return parent::should_register();
 		}
 
 		return is_admin() && ( self::is_awaiting_purchase() || self::is_awaiting_connection() );
+	}
+
+	/**
+	 * Whether WoA offers the Jetpack plugin's Protect dashboard: with self-serve Scan, or on any plan once My Jetpack's gate lifts.
+	 *
+	 * @return bool
+	 */
+	private static function offers_dashboard() {
+		// Plan first, so Business and Commerce never resolve the flag.
+		return self::has_feature() || Feature_Flags::is_enabled( \WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG );
 	}
 
 	/**
@@ -112,7 +124,7 @@ class WPCOM_Scan extends WPCOM_Hosting_Feature_Page {
 	 * @return string One of the STATE_* constants.
 	 */
 	public static function get_state( $blog_id ) {
-		if ( self::is_atomic() && self::is_awaiting_connection() ) {
+		if ( self::is_atomic() && self::offers_dashboard() && self::is_awaiting_connection() ) {
 			return self::STATE_IN_PROGRESS;
 		}
 
@@ -135,13 +147,13 @@ class WPCOM_Scan extends WPCOM_Hosting_Feature_Page {
 	}
 
 	/**
-	 * Hold the Jetpack plugin's Protect dashboard back while a purchase arrives, so this page's post-checkout screen gets the slug.
+	 * Keep the Jetpack plugin's Protect dashboard off where it isn't offered and while a purchase arrives, so this page gets the slug.
 	 *
 	 * @param array $modules Available modules, keyed by slug.
 	 * @return array
 	 */
 	public static function filter_available_modules( $modules ) {
-		if ( self::is_awaiting_purchase() ) {
+		if ( ! self::offers_dashboard() || self::is_awaiting_purchase() ) {
 			unset( $modules[ self::DASHBOARD_MODULE ] );
 		}
 
@@ -161,7 +173,7 @@ class WPCOM_Scan extends WPCOM_Hosting_Feature_Page {
 		}
 
 		$modules = new Modules();
-		// Unavailable without the Jetpack plugin, beside the standalone Protect plugin, or while a purchase arrives, so it is retried once offered.
+		// Unavailable without the Jetpack plugin, where it isn't offered, beside the standalone Protect plugin, or while a purchase arrives, so it is retried once offered.
 		if ( ! in_array( self::DASHBOARD_MODULE, $modules->get_available(), true ) ) {
 			return;
 		}

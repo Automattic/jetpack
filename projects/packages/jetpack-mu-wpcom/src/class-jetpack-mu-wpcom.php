@@ -57,6 +57,7 @@ class Jetpack_Mu_Wpcom {
 		 */
 		require_once __DIR__ . '/features/wpcom-feature-flags/class-wpcom-feature-flags.php';
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_Feature_Flags::init();
+		require_once __DIR__ . '/features/wpcom-feature-flags/my-jetpack-all-atomic-plans-flag.php';
 		require_once __DIR__ . '/features/wpcom-feature-flags/class-wpcom-admin-shell-rollout.php';
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_Admin_Shell_Rollout::init();
 		require_once __DIR__ . '/features/wpcom-feature-flags/class-wpcom-paypal-buttons-rollout.php';

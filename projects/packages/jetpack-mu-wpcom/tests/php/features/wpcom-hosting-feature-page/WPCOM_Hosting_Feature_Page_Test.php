@@ -294,7 +294,7 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Put a WoA admin request on a connected site whose plan lacks self-serve Scan, with the Protect dashboard module in the given state.
+	 * Put a WoA admin request on a connected site whose plan lacks self-serve Scan, after My Jetpack's gate lifts, with the Protect dashboard module in the given state.
 	 *
 	 * @param bool $available Whether the Jetpack plugin offers the module.
 	 * @param bool $active    Whether the module is on.
@@ -303,6 +303,7 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	private function set_up_protect_dashboard( $available, $active ) {
 		Constants::set_constant( 'IS_ATOMIC', true );
 		$this->grant_feature( \WPCOM_Features::SCAN );
+		add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG, '__return_true' );
 		$GLOBALS['current_screen'] = \WP_Screen::get( 'dashboard' );
 		if ( $available ) {
 			add_filter( 'jetpack_get_available_standalone_modules', fn( $modules ) => array_merge( $modules, array( 'protect-dashboard' ) ) );
@@ -452,9 +453,10 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Every WoA plan gets the Protect dashboard; only a buyer back from checkout waits for the purchase on this page first.
+	 * WoA offers the Protect dashboard with self-serve Scan or once My Jetpack's gate lifts; a buyer back from checkout waits for the purchase on this page first.
 	 *
 	 * @param string      $granted  The feature the plan includes.
+	 * @param bool        $lifted   Whether My Jetpack's gate is lifted.
 	 * @param string      $page     The admin page requested.
 	 * @param string|null $checkout The `checkout` query arg, if any.
 	 * @param bool        $waits    Whether this page takes the slug and the module is held back.
@@ -462,9 +464,12 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	 * @dataProvider provide_protect_dashboard_requests
 	 */
 	#[DataProvider( 'provide_protect_dashboard_requests' )]
-	public function test_protect_dashboard_is_held_back_only_while_a_purchase_arrives( $granted, $page, $checkout, $waits ) {
+	public function test_protect_dashboard_is_held_back_until_offered( $granted, $lifted, $page, $checkout, $waits ) {
 		$this->set_up_protect_dashboard( true, true );
 		$this->grant_feature( $granted );
+		if ( ! $lifted ) {
+			remove_all_filters( 'jetpack_feature_flag_enabled_' . WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG );
+		}
 		$GLOBALS['pagenow'] = 'admin.php';
 		$_GET['page']       = $page;
 		if ( null !== $checkout ) {
@@ -478,18 +483,35 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Data provider for test_protect_dashboard_is_held_back_only_while_a_purchase_arrives.
+	 * Data provider for test_protect_dashboard_is_held_back_until_offered.
 	 *
 	 * @return array
 	 */
 	public static function provide_protect_dashboard_requests() {
 		return array(
-			'self-serve Scan'                => array( \WPCOM_Features::SCAN_SELF_SERVE, 'jetpack-protect', null, false ),
-			'SCAN alone'                     => array( \WPCOM_Features::SCAN, 'jetpack-protect', null, false ),
-			'back from checkout'             => array( \WPCOM_Features::SCAN, 'jetpack-protect', 'complete', true ),
-			'back from checkout, plan ready' => array( \WPCOM_Features::SCAN_SELF_SERVE, 'jetpack-protect', 'complete', false ),
-			'checkout for another page'      => array( \WPCOM_Features::SCAN, 'jetpack-backup', 'complete', false ),
+			'self-serve Scan'                => array( \WPCOM_Features::SCAN_SELF_SERVE, true, 'jetpack-protect', null, false ),
+			'self-serve Scan, gate closed'   => array( \WPCOM_Features::SCAN_SELF_SERVE, false, 'jetpack-protect', null, false ),
+			'SCAN alone'                     => array( \WPCOM_Features::SCAN, true, 'jetpack-protect', null, false ),
+			'SCAN alone, gate closed'        => array( \WPCOM_Features::SCAN, false, 'jetpack-protect', null, true ),
+			'back from checkout'             => array( \WPCOM_Features::SCAN, true, 'jetpack-protect', 'complete', true ),
+			'back from checkout, plan ready' => array( \WPCOM_Features::SCAN_SELF_SERVE, true, 'jetpack-protect', 'complete', false ),
+			'checkout for another page'      => array( \WPCOM_Features::SCAN, true, 'jetpack-backup', 'complete', false ),
 		);
+	}
+
+	/**
+	 * Self-serve Scan offers the dashboard without asking My Jetpack's gate, as wpcom-admin-menu.php requires.
+	 */
+	public function test_self_serve_scan_never_resolves_the_gate() {
+		$this->set_up_protect_dashboard( true, true );
+		$this->grant_feature( \WPCOM_Features::SCAN_SELF_SERVE );
+		$flag_filter = 'jetpack_feature_flag_enabled_' . WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG;
+		$resolved    = did_filter( $flag_filter );
+
+		WPCOM_Scan::filter_available_modules( array( 'protect-dashboard' => '16.4' ) );
+		WPCOM_Scan::should_register();
+
+		$this->assertSame( $resolved, did_filter( $flag_filter ) );
 	}
 
 	/**

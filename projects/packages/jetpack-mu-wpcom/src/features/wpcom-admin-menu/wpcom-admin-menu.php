@@ -43,29 +43,7 @@ function wpcom_register_native_activity_log_flag() {
 }
 wpcom_register_native_activity_log_flag();
 
-/**
- * Feature flag showing My Jetpack on Atomic Personal and Premium plans.
- */
-const WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG = 'wpcom-my-jetpack-all-atomic-plans';
-
-/**
- * Registers the feature flag for My Jetpack on Atomic Personal and Premium plans as this file loads.
- *
- * @since 6.12.0
- *
- * @return void
- */
-function wpcom_register_my_jetpack_all_atomic_plans_flag() {
-	Feature_Flags::register(
-		WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG,
-		array(
-			'default'     => false,
-			'description' => 'Show My Jetpack and Jetpack Settings on Atomic Personal and Premium plans and drop the Calypso Traffic menu item, instead of redirecting My Jetpack to Stats.',
-			'owner'       => 'jetpack-mu-wpcom',
-		)
-	);
-}
-wpcom_register_my_jetpack_all_atomic_plans_flag();
+require_once __DIR__ . '/../wpcom-feature-flags/my-jetpack-all-atomic-plans-flag.php';
 
 /**
  * Checks if the current user has a WordPress.com account connected.
