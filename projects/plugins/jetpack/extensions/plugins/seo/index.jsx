@@ -37,6 +37,7 @@ import SeoNoindexPanel from './noindex-panel';
 import { HidePanelLink, ShowPanelLink } from './panel-visibility';
 import SeoSchemaPanel from './schema-panel';
 import SeoTitlePanel from './title-panel';
+import useWrittenSeo from './use-written-seo';
 import WriteMissing from './write-missing';
 import './editor.scss';
 
@@ -90,17 +91,22 @@ const SeoAutoEnhance = () => {
 // The same panel in every placement: generation first, then the fields it fills, then
 // the settings AI never touches.
 const SeoPanelContent = ( { placement } ) => {
+	const written = useWrittenSeo();
 	const canUseJetpackAi =
 		isSeoEnhancerAvailable && ! getRequiredPlan( 'ai-seo-enhancer' ) && isAiSeoFeatureEnabled;
 
 	return (
 		<div className="jetpack-seo-panel__content">
 			{ isAiSeoFeatureEnabled && (
-				<WriteMissing placement={ placement } canUseJetpackAi={ canUseJetpackAi } />
+				<WriteMissing
+					placement={ placement }
+					canUseJetpackAi={ canUseJetpackAi }
+					written={ written }
+				/>
 			) }
 			<SeoTitlePanel />
 			<SeoDescriptionPanel />
-			<ImageAltText />
+			<ImageAltText writtenIds={ written.images } />
 			{ canUseJetpackAi && canHaveAutoEnhance && <AutoGenerateBox placement={ placement } /> }
 			<SeoNoindexPanel />
 			<SeoSchemaPanel />

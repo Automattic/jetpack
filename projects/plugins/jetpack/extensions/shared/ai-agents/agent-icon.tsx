@@ -1,7 +1,6 @@
 import { JetpackLogo } from '@automattic/jetpack-components';
-import { copy } from '@wordpress/icons';
+import { copy, wordpress } from '@wordpress/icons';
 import { Icon } from '@wordpress/ui';
-import bigSkyIcon from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/big-sky-icon';
 import { getAgentLogoUrl } from './connect-agents';
 import { EXTERNAL_AGENTS } from './external-agents';
 import type { AgentChoice } from './types';
@@ -18,7 +17,7 @@ export default function AgentIcon( { agent }: { agent: AgentChoice } ): JSX.Elem
 	if ( agent === 'chatgpt' || agent === 'claude' ) {
 		return (
 			<img
-				className="jetpack-ai-agent-icon"
+				className="jetpack-ai-agent-icon jetpack-ai-agent-icon--logo"
 				src={ getAgentLogoUrl( EXTERNAL_AGENTS[ agent ].logo ) }
 				alt=""
 			/>
@@ -27,9 +26,9 @@ export default function AgentIcon( { agent }: { agent: AgentChoice } ): JSX.Elem
 	if ( agent === 'jetpack-ai' ) {
 		return (
 			<JetpackLogo
-				className="jetpack-ai-agent-icon"
-				height={ 16 }
-				width={ 16 }
+				className="jetpack-ai-agent-icon jetpack-ai-agent-icon--logo"
+				height={ 18 }
+				width={ 18 }
 				showText={ false }
 				aria-hidden="true"
 			/>
@@ -38,8 +37,8 @@ export default function AgentIcon( { agent }: { agent: AgentChoice } ): JSX.Elem
 	return (
 		<Icon
 			className="jetpack-ai-agent-icon"
-			icon={ agent === 'wordpress-agent' ? bigSkyIcon : copy }
-			size={ 16 }
+			icon={ agent === 'wordpress-agent' ? wordpress : copy }
+			size={ 24 }
 		/>
 	);
 }

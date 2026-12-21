@@ -133,7 +133,16 @@ describe( 'AgentSplitButton', () => {
 			await openMenu( user );
 
 			expect( menuNames() ).toEqual( names );
-			expect( screen.getByRole( 'menuitemradio', { name: names[ 0 ] } ) ).toBeChecked();
+			expect( screen.getByRole( 'menuitemradio', { name: 'ChatGPT' } ) ).toBeChecked();
+		} );
+
+		it( 'shows how many Jetpack AI requests are left, where they are counted', async () => {
+			const user = setupButton( { jetpackAiRequestsLeft: 14 } );
+			await openMenu( user );
+
+			expect( screen.getByRole( 'menuitemradio', { name: /Jetpack AI/ } ) ).toHaveTextContent(
+				'14 left'
+			);
 		} );
 
 		it( 'only switches: picking an agent saves it and starts nothing', async () => {
@@ -155,6 +164,7 @@ describe( 'AgentSplitButton', () => {
 		} );
 
 		it( 'changes every other AI button on the page', () => {
+			mockPreferences = { agentChoice: 'jetpack-ai' };
 			setupButton();
 			render(
 				<AgentActionButton
@@ -187,6 +197,7 @@ describe( 'AgentSplitButton', () => {
 
 	describe( 'the action', () => {
 		it( 'runs Jetpack AI in the editor', async () => {
+			mockPreferences = { agentChoice: 'jetpack-ai' };
 			const user = setupButton();
 
 			await user.click( actionButton() );
@@ -219,6 +230,7 @@ describe( 'AgentSplitButton', () => {
 
 		it( 'puts the prompt in the WordPress Agent', async () => {
 			mockHasAgent = true;
+			mockPreferences = { agentChoice: 'wordpress-agent' };
 			const user = setupButton();
 
 			await user.click( actionButton() );
@@ -229,6 +241,7 @@ describe( 'AgentSplitButton', () => {
 
 		it( 'says so when the WordPress Agent could not be opened', async () => {
 			mockHasAgent = true;
+			mockPreferences = { agentChoice: 'wordpress-agent' };
 			mockAskAgent = jest.fn( ( prompt: string ) => ! prompt );
 			const user = setupButton();
 
@@ -294,7 +307,7 @@ describe( 'AgentSplitButton', () => {
 		);
 
 		it( 'does not save for the WordPress Agent, which works in the editor', async () => {
-			mockPreferences = {};
+			mockPreferences = { agentChoice: 'wordpress-agent' };
 			mockHasAgent = true;
 			mockIsLive = true;
 			const user = setupButton();

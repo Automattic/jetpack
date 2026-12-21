@@ -16,9 +16,7 @@ class SeoTitlePanel extends Component {
 				value={ metaValue }
 				onChange={ this.onTitleChange }
 				label={ __( 'SEO Title', 'jetpack' ) }
-				placeholder={ __( 'Enter a clear, keyword-focused title', 'jetpack' ) }
 				suggestedLimit={ 70 }
-				rows={ 2 }
 			/>
 		);
 	}

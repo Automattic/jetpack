@@ -99,6 +99,7 @@ jest.mock( '../write-missing', () => props => {
 	mockWriteMissing( props );
 	return <span>Write missing</span>;
 } );
+jest.mock( '../use-written-seo', () => () => ( { count: 0, images: [] } ) );
 jest.mock( '../auto-generate-box', () => () => <span>Auto Generate box</span> );
 jest.mock( '../noindex-panel', () => () => null );
 jest.mock( '../panel-visibility', () => ( {

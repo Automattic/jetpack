@@ -14,6 +14,8 @@ type AgentSplitButtonProps = AgentActionOptions & {
 	/** The task, e.g. "Review this post". The logo says which agent does it. */
 	label: string;
 	isBusy?: boolean;
+	/** Shown beside Jetpack AI in the menu, on plans that count requests. */
+	jetpackAiRequestsLeft?: number;
 };
 
 /**
@@ -49,6 +51,7 @@ export function getAgentName( agent: AgentChoice ): string {
 export default function AgentSplitButton( {
 	label,
 	isBusy = false,
+	jetpackAiRequestsLeft,
 	...options
 }: AgentSplitButtonProps ): JSX.Element {
 	const { tracks } = useAnalytics();
@@ -103,7 +106,7 @@ export default function AgentSplitButton( {
 					/>
 					<Menu.Popup
 						positioner={ <Menu.Positioner align="end" /> }
-						className="jetpack-ai-agent-split-button__menu"
+						className="jetpack-ai-agent-menu"
 					>
 						<Menu.RadioGroup value={ choice } onValueChange={ choose }>
 							{ choices.map( agent => (
@@ -112,6 +115,15 @@ export default function AgentSplitButton( {
 									value={ agent }
 									closeOnClick
 									prefix={ <AgentIcon agent={ agent } /> }
+									suffix={
+										agent === 'jetpack-ai' && jetpackAiRequestsLeft !== undefined
+											? sprintf(
+													/* translators: %d: number of Jetpack AI requests the user can still make. */
+													__( '%d left', 'jetpack' ),
+													jetpackAiRequestsLeft
+												)
+											: undefined
+									}
 								>
 									<Menu.ItemLabel>{ getAgentName( agent ) }</Menu.ItemLabel>
 								</Menu.RadioItem>

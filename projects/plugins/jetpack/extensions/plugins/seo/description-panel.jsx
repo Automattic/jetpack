@@ -16,9 +16,7 @@ class SeoDescriptionPanel extends Component {
 				value={ metaValue }
 				onChange={ this.onMessageChange }
 				label={ __( 'SEO Description', 'jetpack' ) }
-				placeholder={ __( 'Add a summary that appears in search results', 'jetpack' ) }
 				suggestedLimit={ 156 }
-				rows={ 3 }
 			/>
 		);
 	}

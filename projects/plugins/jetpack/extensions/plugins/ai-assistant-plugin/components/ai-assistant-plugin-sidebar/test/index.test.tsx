@@ -95,6 +95,7 @@ jest.mock( '@wordpress/components', () => ( {
 
 jest.mock( '@wordpress/ui', () => ( {
 	Icon: () => null,
+	Text: ( { children }: { children: React.ReactNode } ) => <span>{ children }</span>,
 	Link: ( { children, href }: { children: React.ReactNode; href: string } ) => (
 		<a href={ href }>{ children }</a>
 	),

@@ -1,7 +1,8 @@
-import { useAICheckout } from '@automattic/jetpack-ai-client';
+import { useAICheckout, useAiFeature } from '@automattic/jetpack-ai-client';
+import { PLAN_TYPE_FREE, usePlanType } from '@automattic/jetpack-shared-extension-utils';
 import { useSelect } from '@wordpress/data';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { Link } from '@wordpress/ui';
+import { Badge, Button, Link, Stack, Text } from '@wordpress/ui';
 import { AgentSplitButton, previewRequireUpgrade } from '../../shared/ai-agents';
 import { store } from '../ai-assistant-plugin/components/seo-enhancer/store';
 import { useSeoRequests } from '../ai-assistant-plugin/components/seo-enhancer/use-seo-requests';
@@ -17,8 +18,10 @@ const AGENT_TASKS = {
 
 // Its own component because `useSeoRequests` reaches the AI feature endpoint, and a hook
 // cannot be called conditionally.
-const WithJetpackAi = ( { features, buttonProps } ) => {
+const WithJetpackAi = ( { features, buttonProps, written, count } ) => {
 	const { updateSeoData, isBusy, requireUpgrade: realRequireUpgrade } = useSeoRequests();
+	const { requestsCount, requestsLimit, currentTier } = useAiFeature();
+	const isFree = usePlanType( currentTier ) === PLAN_TYPE_FREE;
 	// TEMPORARY, remove before merge: the review switcher can force the plan state.
 	const requireUpgrade = previewRequireUpgrade( realRequireUpgrade );
 	const { checkoutUrl } = useAICheckout();
@@ -29,27 +32,32 @@ const WithJetpackAi = ( { features, buttonProps } ) => {
 
 	return (
 		<>
+			{ requireUpgrade && count }
 			{ requireUpgrade && (
-				<p className="jetpack-seo-write-missing__note">
+				<Text variant="body-sm" className="jetpack-seo-panel__secondary" render={ <p /> }>
 					{ __(
 						'You’ve used all your Jetpack AI requests. Your own AI can write these.',
 						'jetpack'
 					) }
-				</p>
+				</Text>
 			) }
 			<AgentSplitButton
 				{ ...buttonProps }
-				onGenerateWithJetpackAi={ () => updateSeoData( { trigger: 'manual', features } ) }
+				onGenerateWithJetpackAi={ () =>
+					written.track( () => updateSeoData( { trigger: 'manual', features } ) )
+				}
+				jetpackAiRequestsLeft={ isFree ? Math.max( 0, requestsLimit - requestsCount ) : undefined }
 				isJetpackAiDisabled={ isBusy }
 				needsJetpackAiUpgrade={ requireUpgrade }
 				isBusy={ isWriting }
 			/>
 			{ requireUpgrade && checkoutUrl && (
-				<Link openInNewTab href={ checkoutUrl }>
+				<Text render={ <Link openInNewTab href={ checkoutUrl } /> }>
 					{ /* translators: "Jetpack AI" is a product name. */ }
 					{ __( 'Upgrade Jetpack AI', 'jetpack' ) }
-				</Link>
+				</Text>
 			) }
+			{ ! requireUpgrade && count }
 		</>
 	);
 };
@@ -60,9 +68,10 @@ const WithJetpackAi = ( { features, buttonProps } ) => {
  * @param {object}  props                 - Component props.
  * @param {string}  props.placement       - Where the panel sits, for Tracks.
  * @param {boolean} props.canUseJetpackAi - Whether Jetpack AI can write them on this site.
- * @return {object} The button, and how many fields are missing.
+ * @param {object}  props.written         - What Jetpack AI added, from `useWrittenSeo`.
+ * @return {object} The button, and how many fields are missing or were added.
  */
-export default function WriteMissing( { placement, canUseJetpackAi } ) {
+export default function WriteMissing( { placement, canUseJetpackAi, written } ) {
 	const { hasTitle, hasDescription, images } = useSeoStatus();
 	const features = [
 		! hasTitle && 'seo-title',
@@ -75,24 +84,50 @@ export default function WriteMissing( { placement, canUseJetpackAi } ) {
 		placement,
 		disabled: features.length === 0,
 	};
+	const count = features.length > 0 && (
+		<Stack direction="row" align="center" gap="sm">
+			<MissingDot />
+			<Text variant="body-sm" className="jetpack-seo-panel__secondary">
+				{ sprintf(
+					/* translators: %d: number of SEO fields that are still empty. */
+					_n( '%d missing', '%d missing', features.length, 'jetpack' ),
+					features.length
+				) }
+			</Text>
+		</Stack>
+	);
 
 	return (
-		<div className="jetpack-seo-write-missing">
+		<Stack direction="column" align="flex-start" gap="lg">
 			{ canUseJetpackAi ? (
-				<WithJetpackAi features={ features } buttonProps={ buttonProps } />
+				<WithJetpackAi
+					features={ features }
+					buttonProps={ buttonProps }
+					written={ written }
+					count={ count }
+				/>
 			) : (
-				<AgentSplitButton { ...buttonProps } />
+				<>
+					<AgentSplitButton { ...buttonProps } />
+					{ count }
+				</>
 			) }
-			{ features.length > 0 && (
-				<span className="jetpack-seo-write-missing__count">
-					<MissingDot />
-					{ sprintf(
-						/* translators: %d: number of SEO fields that are still empty. */
-						_n( '%d missing', '%d missing', features.length, 'jetpack' ),
-						features.length
-					) }
-				</span>
+			{ written.count > 0 && (
+				<Stack direction="row" align="center" gap="sm" role="status">
+					<Badge intent="stable">
+						{ sprintf(
+							/* translators: %d: number of SEO fields Jetpack AI filled in. */
+							_n( '✓ %d added', '✓ %d added', written.count, 'jetpack' ),
+							written.count
+						) }
+					</Badge>
+					<Text
+						render={ <Link render={ <Button variant="unstyled" onClick={ written.undo } /> } /> }
+					>
+						{ __( 'Undo', 'jetpack' ) }
+					</Text>
+				</Stack>
 			) }
-		</div>
+		</Stack>
 	);
 }

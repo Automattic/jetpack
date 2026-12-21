@@ -10,6 +10,11 @@ const mockButton = jest.fn();
 jest.mock( '../use-seo-status', () => () => mockStatus );
 jest.mock( '@automattic/jetpack-ai-client', () => ( {
 	useAICheckout: () => ( { checkoutUrl: 'https://checkout.example.com' } ),
+	useAiFeature: () => ( { requestsCount: 6, requestsLimit: 20, currentTier: { value: 0 } } ),
+} ) );
+jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
+	PLAN_TYPE_FREE: 'free',
+	usePlanType: tier => ( tier.value === 0 ? 'free' : 'tiered' ),
 } ) );
 jest.mock( '@wordpress/data', () => ( {
 	useSelect: selector =>
@@ -39,8 +44,16 @@ jest.mock( '../../../shared/ai-agents', () => ( {
 	},
 } ) );
 
+const NOTHING_WRITTEN = { count: 0, images: [], track: write => write(), undo: jest.fn() };
 const renderBox = ( props = {} ) =>
-	render( <WriteMissing placement="jetpack-sidebar" canUseJetpackAi { ...props } /> );
+	render(
+		<WriteMissing
+			placement="jetpack-sidebar"
+			canUseJetpackAi
+			written={ NOTHING_WRITTEN }
+			{ ...props }
+		/>
+	);
 const lastButtonProps = () => mockButton.mock.calls.at( -1 )[ 0 ];
 
 describe( 'WriteMissing', () => {
@@ -86,6 +99,24 @@ describe( 'WriteMissing', () => {
 			'href',
 			'https://checkout.example.com'
 		);
+	} );
+
+	it( 'counts down the requests left', () => {
+		renderBox();
+
+		expect( lastButtonProps().jetpackAiRequestsLeft ).toBe( 14 );
+	} );
+
+	it( 'says what was added, and undoes it', async () => {
+		const user = userEvent.setup();
+		const undo = jest.fn();
+		mockStatus = { hasTitle: true, hasDescription: true, images: [ true ] };
+		renderBox( { written: { ...NOTHING_WRITTEN, count: 3, undo } } );
+
+		expect( screen.getByRole( 'status' ) ).toHaveTextContent( '3 added' );
+		await user.click( screen.getByRole( 'button', { name: 'Undo' } ) );
+
+		expect( undo ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'leaves Jetpack AI out where the site cannot use it', () => {

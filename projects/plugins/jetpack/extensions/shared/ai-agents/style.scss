@@ -1,26 +1,29 @@
-$jetpack-ai-agents-blue: var(--wp-admin-theme-color, #3858e9);
-// 40px in the 320px mockup; 36px leaves the same room beside the row at 280px.
-$jetpack-ai-agents-logo-size: 36px;
-
+// A 24px box, so a drawn icon and an image logo take the same room.
 .jetpack-ai-agent-icon {
 	display: block;
 	flex: none;
-	inline-size: 16px;
-	block-size: 16px;
+	box-sizing: border-box;
+	inline-size: var(--wpds-dimension-size-sm);
+	block-size: var(--wpds-dimension-size-sm);
 	// Icons drawn with currentColor stay dark, as the image logos do.
-	color: #1e1e1e;
+	color: var(--wpds-color-foreground-content-neutral);
+
+	// The logo files are cropped tight.
+	&--logo {
+		padding: 3px;
+	}
 }
 
-// The two buttons share one outline, with a short divider between them.
+// Two library buttons that share one outline, with a divider between them.
 // Doubled selectors outrank the component library's own single-class rules.
 .jetpack-ai-agent-split-button {
 	display: inline-flex;
 	max-inline-size: 100%;
 
 	&__action#{&}__action {
-		gap: 8px;
+		gap: var(--wpds-dimension-gap-xs);
 		min-inline-size: 0;
-		padding-inline: 10px;
+		padding-inline: var(--wpds-dimension-padding-sm) var(--wpds-dimension-padding-md);
 		border-inline-end: 0;
 		border-start-end-radius: 0;
 		border-end-end-radius: 0;
@@ -39,192 +42,105 @@ $jetpack-ai-agents-logo-size: 36px;
 			inset-block: 7px;
 			inset-inline-start: 0;
 			inline-size: 1px;
-			background: color-mix(in srgb, #{$jetpack-ai-agents-blue} 35%, transparent);
+			background: var(--wpds-color-stroke-surface-brand);
+		}
+	}
+}
+
+.jetpack-ai-agent-menu.jetpack-ai-agent-menu {
+	min-inline-size: 248px;
+
+	.jetpack-ai-agent-icon {
+		inline-size: var(--wpds-dimension-size-2xs);
+		block-size: var(--wpds-dimension-size-2xs);
+		margin-inline-end: var(--wpds-dimension-gap-xs);
+
+		&--logo {
+			padding: 2px;
 		}
 	}
 
-	&__menu#{&}__menu {
-		inline-size: max-content;
-		min-inline-size: 224px;
-		max-inline-size: 320px;
+	// The highlighted item is filled, so its icon turns white with the text.
+	[data-highlighted] .jetpack-ai-agent-icon {
+		filter: brightness(0) invert(1);
 	}
 }
 
 .jetpack-ai-agent-action-button.jetpack-ai-agent-action-button {
 	flex: none;
-	gap: 4px;
+	gap: var(--wpds-dimension-gap-xs);
 }
 
 .jetpack-ai-unsaved-changes__close.jetpack-ai-unsaved-changes__close {
 	position: absolute;
-	inset-block-start: 12px;
-	inset-inline-end: 12px;
+	inset-block-start: var(--wpds-dimension-padding-md);
+	inset-inline-end: var(--wpds-dimension-padding-md);
 }
 
 .jetpack-ai-connect-agent-box {
 	position: relative;
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
-	padding: 16px;
-	border-radius: 8px;
-	background: #eef1fd;
-	color: #1e1e1e;
+	align-items: flex-start;
+	gap: var(--wpds-dimension-gap-md);
+	padding: var(--wpds-dimension-padding-lg);
+	border-radius: var(--wpds-border-radius-lg);
+	background: var(--wpds-color-background-surface-info-weak);
 
 	&__dismiss {
 		position: absolute;
-		inset-block-start: 8px;
-		inset-inline-end: 8px;
+		inset-block-start: var(--wpds-dimension-padding-md);
+		inset-inline-end: var(--wpds-dimension-padding-md);
 	}
 
 	&__open-agent#{&}__open-agent {
+		align-self: stretch;
 		justify-content: center;
-		gap: 8px;
-		min-block-size: 44px;
-		padding-inline: 12px;
-		font-size: 14px;
-		font-weight: 500;
-		white-space: nowrap;
+	}
+
+	&__title,
+	&__text {
+		margin: 0;
+		text-wrap: pretty;
+	}
+
+	&__title {
+		// Sits beside the dismiss button.
+		padding-inline-end: var(--wpds-dimension-padding-3xl);
 	}
 
 	&__text {
-		margin: 0;
-		font-size: 14px;
-		line-height: 20px;
-		text-wrap: balance;
-
-		// Only the first line of text sits beside the dismiss button.
-		&:first-of-type {
-			padding-inline-end: 32px;
-		}
-	}
-
-	&__link {
-		align-self: flex-start;
-		font-size: 13px;
-		line-height: 20px;
+		color: var(--wpds-color-foreground-content-neutral-weak);
 	}
 }
 
-.jetpack-ai-agent-logos {
-	display: flex;
-	block-size: $jetpack-ai-agents-logo-size;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-
-	&__item {
-		margin: 0;
-		margin-inline-start: -13px;
-
-		&:first-child {
-			margin-inline-start: 0;
-		}
+.jetpack-ai-connect-menu {
+	&__trigger#{&}__trigger {
+		gap: var(--wpds-dimension-gap-xs);
+		padding-inline: var(--wpds-dimension-padding-sm);
+		background: var(--wpds-color-background-surface-neutral-strong);
 	}
 
-	&__link {
-		position: relative;
-		display: block;
-		padding: 0;
-		border: 0;
-		background: none;
-		cursor: pointer;
-		inline-size: $jetpack-ai-agents-logo-size;
-		block-size: $jetpack-ai-agents-logo-size;
-		text-decoration: none;
-
-		&:hover,
-		&:focus-visible {
-			z-index: 10;
-			outline: none;
-			box-shadow: none;
-		}
-
-		&:focus-visible {
-			--jetpack-ai-logo-scale: 1.28;
-			--jetpack-ai-logo-shadow: 0.18;
-		}
+	&__logos {
+		display: flex;
 	}
 
 	&__logo {
-		display: flex;
-		align-items: center;
-		justify-content: center;
 		box-sizing: border-box;
-		inline-size: $jetpack-ai-agents-logo-size;
-		block-size: $jetpack-ai-agents-logo-size;
-		overflow: hidden;
-		border: 1.5px solid #dcdcde;
+		inline-size: var(--wpds-dimension-size-sm);
+		block-size: var(--wpds-dimension-size-sm);
+		border: 1px solid var(--wpds-color-stroke-surface-neutral-weak);
 		border-radius: 50%;
-		background: #f5f6f5;
-		color: #1e1e1e;
-		transform: scale(var(--jetpack-ai-logo-scale, 1));
-		transform-origin: center bottom;
-		box-shadow: 0 4px 12px rgba(0, 0, 0, var(--jetpack-ai-logo-shadow, 0));
-		transition: transform 0.28s ease-out, box-shadow 0.28s ease-out;
+		background: var(--wpds-color-background-surface-neutral-strong);
 
-		// The logo files are cropped tight, so the mark takes half the circle.
-		img {
-			display: block;
-			inline-size: 18px;
-			block-size: 18px;
-			object-fit: contain;
-		}
-	}
-
-	&.is-following &__logo {
-		transition: transform 0.09s linear, box-shadow 0.2s ease;
-	}
-
-	&__link:focus-visible &__logo {
-		border-color: $jetpack-ai-agents-blue;
-	}
-
-	&__tip {
-		position: absolute;
-		inset-block-end: 54px;
-		inset-inline-start: 50%;
-		display: none;
-		padding: 6px 10px;
-		border-radius: 4px;
-		background: #1e1e1e;
-		color: #fff;
-		font-size: 12px;
-		line-height: 16px;
-		white-space: nowrap;
-		transform: translateX(-50%);
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-
-		strong {
-			display: block;
-			font-weight: 500;
+		& + & {
+			margin-inline-start: calc(-1 * var(--wpds-dimension-gap-sm));
 		}
 
-		span {
-			display: block;
-			color: #c3c4c7;
-		}
-
-		&--start {
-			inset-inline-start: 0;
-			transform: none;
-		}
-
-		&--end {
-			inset-inline: auto 0;
-			transform: none;
-		}
-	}
-
-	&__link:hover &__tip,
-	&__link:focus-visible &__tip {
-		display: block;
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-
-		&__logo {
-			transition: none;
+		.jetpack-ai-agent-icon {
+			inline-size: 100%;
+			block-size: 100%;
+			padding: 5px;
 		}
 	}
 }

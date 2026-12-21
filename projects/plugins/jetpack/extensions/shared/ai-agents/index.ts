@@ -1,5 +1,4 @@
 export { default as AgentActionButton } from './agent-action-button';
-export { default as AgentLogoRow } from './agent-logo-row';
 export { default as AgentSplitButton } from './agent-split-button';
 export {
 	default as ConnectAgentBox,

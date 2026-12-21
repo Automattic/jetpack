@@ -45,9 +45,9 @@ export default function useAgentChoice( canUseJetpackAi: boolean ) {
 	);
 
 	const choices = getAgentChoices( canUseJetpackAi );
-	// The saved agent may not be available here, e.g. Jetpack AI with no requests left.
-	// It stays saved, so it comes back once it is available again.
-	const choice = choices.find( key => key === saved ) ?? choices[ 0 ];
+	// ChatGPT until the user picks one, and whenever the saved agent cannot be used here,
+	// e.g. Jetpack AI with no requests left. That one stays saved, so it comes back.
+	const choice = choices.find( key => key === saved ) ?? 'chatgpt';
 
 	const setChoice = useCallback(
 		( next: AgentChoice ) => {

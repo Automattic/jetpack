@@ -25,7 +25,7 @@ import {
 import { applyFilters } from '@wordpress/hooks';
 import { __ } from '@wordpress/i18n';
 import { image, postExcerpt, title as titleIcon } from '@wordpress/icons';
-import { Icon, Link } from '@wordpress/ui';
+import { Icon, Link, Text } from '@wordpress/ui';
 import debugFactory from 'debug';
 import { ComponentType, useCallback, useEffect, useMemo, useState } from 'react';
 /**
@@ -97,8 +97,8 @@ const TaskRow = ( {
 	children: ReactNode;
 } ) => (
 	<li className="jetpack-ai-sidebar__task">
-		<Icon className="jetpack-ai-sidebar__task-icon" icon={ icon } size={ 20 } />
-		<span className="jetpack-ai-sidebar__task-label">{ label }</span>
+		<Icon className="jetpack-ai-sidebar__task-icon" icon={ icon } size={ 24 } />
+		<Text className="jetpack-ai-sidebar__task-label">{ label }</Text>
 		{ children }
 	</li>
 );
@@ -107,6 +107,7 @@ const ImproveWithAiContent = ( {
 	placement,
 	requireUpgrade,
 	upgradeType,
+	requestsLeft,
 	showUsagePanel,
 	showFairUsageNotice,
 }: JetpackSettingsContentProps ) => {
@@ -213,6 +214,7 @@ const ImproveWithAiContent = ( {
 					renderTrigger={ ( start, isDisabled ) => (
 						<AgentSplitButton
 							label={ __( 'Review this post', 'jetpack' ) }
+							jetpackAiRequestsLeft={ requestsLeft }
 							{ ...getActionProps( 'feedback', start, isDisabled ) }
 						/>
 					) }
@@ -303,6 +305,8 @@ export default function AiAssistantPluginSidebar() {
 		upgradeType,
 		currentTier,
 		isOverLimit,
+		requestsCount,
+		requestsLimit,
 	} = useAiFeature();
 	const { tracks } = useAnalytics();
 
@@ -354,6 +358,9 @@ export default function AiAssistantPluginSidebar() {
 		// TEMPORARY, remove before merge: the review switcher can force the plan state.
 		requireUpgrade: previewRequireUpgrade( realRequireUpgrade ),
 		upgradeType,
+		// Only the free plan has a fixed number of requests to count down.
+		requestsLeft:
+			planType === PLAN_TYPE_FREE ? Math.max( 0, requestsLimit - requestsCount ) : undefined,
 		showUsagePanel: planType === PLAN_TYPE_FREE,
 		showFairUsageNotice: planType === PLAN_TYPE_UNLIMITED && isOverLimit,
 	};
