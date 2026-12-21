@@ -2488,7 +2488,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 
 			// Stats.
 			'admin_bar'                                 => array(
-				'description'       => esc_html__( 'Include a small chart in your admin bar with a 48-hour traffic snapshot.', 'jetpack' ),
+				'description'       => esc_html__( 'Include a small chart in your admin bar with your daily views for the last 7 days.', 'jetpack' ),
 				'type'              => 'boolean',
 				'default'           => 1,
 				'validate_callback' => __CLASS__ . '::validate_boolean',
