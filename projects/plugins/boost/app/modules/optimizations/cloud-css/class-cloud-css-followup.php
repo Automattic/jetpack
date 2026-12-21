@@ -23,13 +23,26 @@ class Cloud_CSS_Followup {
 	}
 
 	/**
-	 * Run the cron job.
+	 * Retry a request that failed, or that has been pending for an hour without an update.
 	 */
 	public static function run() {
-		$state = new Critical_CSS_State();
-		if ( $state->has_errors() ) {
+		$state      = new Critical_CSS_State();
+		$is_pending = $state->is_requesting();
+
+		// Each result updates the state, so a recent update means the job is still running.
+		if ( $is_pending && time() - (int) ( $state->state['updated'] ?? 0 ) < HOUR_IN_SECONDS ) {
+			self::schedule();
+			return;
+		}
+
+		if ( $is_pending || $state->has_errors() ) {
 			$cloud_css = new Cloud_CSS();
 			$cloud_css->regenerate_cloud_css( Cloud_CSS::REGENERATE_REASON_FOLLOWUP, $cloud_css->get_existing_sources() );
+		}
+
+		// An accepted retry can stall too.
+		if ( $is_pending ) {
+			self::schedule();
 		}
 	}
 

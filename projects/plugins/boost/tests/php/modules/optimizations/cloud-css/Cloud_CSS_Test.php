@@ -331,4 +331,56 @@ class Cloud_CSS_Test extends BaseTestCase {
 		do_action( Cloud_CSS_Followup::SCHEDULER_HOOK );
 		$this->assertFalse( wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ) );
 	}
+
+	/**
+	 * @dataProvider followup_cases
+	 */
+	#[DataProvider( 'followup_cases' )]
+	public function test_the_followup_retries_stalled_requests_only( $status, $provider_statuses, $age, $cloud_status, $retries, $checks_again ) {
+		$providers = array();
+		foreach ( $provider_statuses as $index => $provider_status ) {
+			$providers[] = array(
+				'key'           => 'provider_' . $index,
+				'label'         => 'Provider',
+				'urls'          => array( 'https://example.com/' . $index ),
+				'success_ratio' => 0.5,
+				'status'        => $provider_status,
+			);
+		}
+		jetpack_boost_ds_set(
+			'critical_css_state',
+			array(
+				'providers' => $providers,
+				'status'    => $status,
+				'created'   => microtime( true ) - DAY_IN_SECONDS,
+				'updated'   => microtime( true ) - $age,
+			)
+		);
+		$this->cloud_status = $cloud_status;
+
+		do_action( Cloud_CSS_Followup::SCHEDULER_HOOK );
+
+		$this->assertSame(
+			$retries ? array( array_column( $providers, 'urls', 'key' ) ) : array(),
+			array_column( $this->requests, 'providers' )
+		);
+		$this->assertSame( $checks_again, (bool) wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ) );
+	}
+
+	/**
+	 * State and provider statuses, seconds since the last update, the cloud's answer, whether the follow-up retries, and whether it runs again.
+	 *
+	 * @return array[]
+	 */
+	public static function followup_cases() {
+		return array(
+			'nothing arrived for an hour'       => array( 'pending', array( 'pending', 'pending' ), HOUR_IN_SECONDS, 200, true, true ),
+			'stalled halfway'                   => array( 'pending', array( 'success', 'pending' ), HOUR_IN_SECONDS, 200, true, true ),
+			'stalled, and the retry is refused' => array( 'pending', array( 'pending' ), HOUR_IN_SECONDS, 500, true, true ),
+			'still progressing'                 => array( 'pending', array( 'success', 'pending' ), MINUTE_IN_SECONDS, 200, false, true ),
+			'progressing after a failed page'   => array( 'pending', array( 'error', 'pending' ), MINUTE_IN_SECONDS, 200, false, true ),
+			'finished with a failed page'       => array( 'generated', array( 'success', 'error' ), MINUTE_IN_SECONDS, 200, true, false ),
+			'finished'                          => array( 'generated', array( 'success' ), HOUR_IN_SECONDS, 200, false, false ),
+		);
+	}
 }
