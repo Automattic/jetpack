@@ -802,6 +802,63 @@ class Initializer_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A stale stored plan is refreshed from an admin's page load, never from a lesser user's or an AJAX request.
+	 *
+	 * @dataProvider provide_stale_plan_refreshers
+	 *
+	 * @param string $role             The current user's role.
+	 * @param bool   $ajax             Whether the request is an AJAX request.
+	 * @param int    $expected_fetches How many times WordPress.com should be asked for the plan.
+	 */
+	#[DataProvider( 'provide_stale_plan_refreshers' )]
+	public function test_maybe_refresh_stale_plan( $role, $ajax, $expected_fetches ) {
+		( new \Automattic\Jetpack\Connection\Tokens() )->update_blog_token( 'test.test' );
+		Jetpack_Options::update_option( 'id', 123 );
+		Utils::init_default_constants();
+		wp_set_current_user(
+			wp_insert_user(
+				array(
+					'user_login' => 'plan_refresher_' . $role,
+					'user_pass'  => 'pass',
+					'role'       => $role,
+				)
+			)
+		);
+
+		$fetches = 0;
+		$count   = static function ( $preempt, $args, $url ) use ( &$fetches ) {
+			if ( false !== strpos( $url, '/sites/123' ) ) {
+				++$fetches;
+			}
+			return new \WP_Error( 'http_request_failed', 'Not reaching WordPress.com in tests.' );
+		};
+		add_filter( 'pre_http_request', $count, 10, 3 );
+		add_filter( 'wp_doing_ajax', $ajax ? '__return_true' : '__return_false' );
+
+		try {
+			Initializer::maybe_refresh_stale_plan();
+		} finally {
+			remove_filter( 'pre_http_request', $count, 10 );
+			remove_filter( 'wp_doing_ajax', $ajax ? '__return_true' : '__return_false' );
+		}
+
+		$this->assertSame( $expected_fetches, $fetches );
+	}
+
+	/**
+	 * Data provider for test_maybe_refresh_stale_plan.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_stale_plan_refreshers() {
+		return array(
+			'an admin loading a page'  => array( 'administrator', false, 1 ),
+			'an admin over AJAX'       => array( 'administrator', true, 0 ),
+			'an editor loading a page' => array( 'editor', false, 0 ),
+		);
+	}
+
+	/**
 	 * How a site or request differs from a customer's production site, and the Tracks flags the state carries.
 	 *
 	 * @return array[]

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Abilities: Stop asking WordPress.com for the site's plan each time the abilities load.

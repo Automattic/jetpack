@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Backup: Let callers check the stored plan for a current Backup plan only.

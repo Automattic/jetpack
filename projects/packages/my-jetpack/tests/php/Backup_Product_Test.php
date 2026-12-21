@@ -158,16 +158,18 @@ class Backup_Product_Test extends TestCase {
 	 *
 	 * @dataProvider provide_stored_plans
 	 *
-	 * @param array $plan     The stored plan.
-	 * @param array $products The stored products.
-	 * @param bool  $expected Whether a Backup plan is on record.
+	 * @param array $plan             The stored plan.
+	 * @param array $products         The stored products.
+	 * @param bool  $expected         Whether a Backup plan, current or expired, is on record.
+	 * @param bool  $expected_current Whether a current Backup plan is on record.
 	 */
 	#[DataProvider( 'provide_stored_plans' )]
-	public function test_has_plan_on_record( $plan, $products, $expected ) {
+	public function test_has_plan_on_record( $plan, $products, $expected, $expected_current ) {
 		update_option( 'jetpack_active_plan', $plan );
 		update_option( 'jetpack_site_products', $products );
 
 		$this->assertSame( $expected, Backup::has_plan_on_record() );
+		$this->assertSame( $expected_current, Backup::has_plan_on_record( false ) );
 	}
 
 	/**
@@ -199,8 +201,9 @@ class Backup_Product_Test extends TestCase {
 		);
 
 		return array(
-			'nothing'                     => array( $free, array(), false ),
-			'a feature of a current plan' => array( array( 'features' => array( 'active' => array( 'backups' ) ) ), array(), true ),
+			'nothing'                     => array( $free, array(), false, false ),
+			'a feature of a current plan' => array( array( 'features' => array( 'active' => array( 'backups' ) ) ), array(), true, true ),
+			'a current Backup product'    => array( $free, array( array( 'product_slug' => 'jetpack_backup_t1_yearly' ) ), true, true ),
 			'an expired Backup product'   => array(
 				$free,
 				array(
@@ -210,15 +213,16 @@ class Backup_Product_Test extends TestCase {
 					),
 				),
 				true,
+				false,
 			),
-			'an expired Security bundle'  => array( self::expired_bundle( 'jetpack_security_t1_yearly' ), array(), true ),
-			'an expired Starter bundle'   => array( self::expired_bundle( 'jetpack_starter_yearly' ), array(), true ),
-			'an expired t0 Security plan' => array( self::expired_bundle( 'jetpack_security_t0_yearly' ), array(), true ),
-			'an expired yearly Pro'       => array( self::expired_bundle( 'jetpack_pro_yearly' ), array(), true ),
-			'an expired two-year Pro'     => array( self::expired_bundle( 'jetpack_pro_bi_yearly' ), array(), true ),
-			'an expired legacy plan'      => array( self::expired_bundle( 'jetpack_business_monthly' ), array(), true ),
-			'an expired Growth bundle'    => array( self::expired_bundle( 'jetpack_growth_yearly' ), array(), false ),
-			'another product'             => array( $free, array( array( 'product_slug' => 'jetpack_scan' ) ), false ),
+			'an expired Security bundle'  => array( self::expired_bundle( 'jetpack_security_t1_yearly' ), array(), true, false ),
+			'an expired Starter bundle'   => array( self::expired_bundle( 'jetpack_starter_yearly' ), array(), true, false ),
+			'an expired t0 Security plan' => array( self::expired_bundle( 'jetpack_security_t0_yearly' ), array(), true, false ),
+			'an expired yearly Pro'       => array( self::expired_bundle( 'jetpack_pro_yearly' ), array(), true, false ),
+			'an expired two-year Pro'     => array( self::expired_bundle( 'jetpack_pro_bi_yearly' ), array(), true, false ),
+			'an expired legacy plan'      => array( self::expired_bundle( 'jetpack_business_monthly' ), array(), true, false ),
+			'an expired Growth bundle'    => array( self::expired_bundle( 'jetpack_growth_yearly' ), array(), false, false ),
+			'another product'             => array( $free, array( array( 'product_slug' => 'jetpack_scan' ) ), false, false ),
 		);
 	}
 
