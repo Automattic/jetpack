@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "43c7bd340c509c0dd13d7b866b169ec4",
+    "content-hash": "e76282c5ebe8cef77677c1efd1017764",
     "packages": [
         {
             "name": "automattic/block-delimiter",
@@ -412,16 +412,16 @@
         },
         {
             "name": "automattic/jetpack-announcements",
-            "version": "v0.2.3",
+            "version": "v0.2.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/jetpack-announcements.git",
-                "reference": "248bc2525cc60d304b54a87a1adae0e8dceff072"
+                "reference": "244fc68c6beb94ba12d5008198802535a9686e17"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/jetpack-announcements/zipball/248bc2525cc60d304b54a87a1adae0e8dceff072",
-                "reference": "248bc2525cc60d304b54a87a1adae0e8dceff072",
+                "url": "https://api.github.com/repos/Automattic/jetpack-announcements/zipball/244fc68c6beb94ba12d5008198802535a9686e17",
+                "reference": "244fc68c6beb94ba12d5008198802535a9686e17",
                 "shasum": ""
             },
             "require": {
@@ -462,10 +462,10 @@
             ],
             "description": "A product-agnostic channel to tell Jetpack users what is new.",
             "support": {
-                "source": "https://github.com/Automattic/jetpack-announcements/tree/v0.2.3"
+                "source": "https://github.com/Automattic/jetpack-announcements/tree/v0.2.4"
             },
-            "time": "2026-12-16T16:57:41+00:00",
-            "published-time": "2026-12-16T16:57:56+00:00"
+            "time": "2026-12-21T18:29:22+00:00",
+            "published-time": "2026-12-21T18:29:40+00:00"
         },
         {
             "name": "automattic/jetpack-assets",
@@ -591,16 +591,16 @@
         },
         {
             "name": "automattic/jetpack-backup",
-            "version": "v5.4.1",
+            "version": "v5.4.1.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/jetpack-backup.git",
-                "reference": "92f10614ad4f6378776410e77c232bf5ad7f7edc"
+                "reference": "3b7160af0bb5711285daf43e992dec7ebebfd1ad"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/jetpack-backup/zipball/92f10614ad4f6378776410e77c232bf5ad7f7edc",
-                "reference": "92f10614ad4f6378776410e77c232bf5ad7f7edc",
+                "url": "https://api.github.com/repos/Automattic/jetpack-backup/zipball/3b7160af0bb5711285daf43e992dec7ebebfd1ad",
+                "reference": "3b7160af0bb5711285daf43e992dec7ebebfd1ad",
                 "shasum": ""
             },
             "require": {
@@ -610,12 +610,12 @@
                 "automattic/jetpack-backup-helper-script-manager": "^0.4.3",
                 "automattic/jetpack-composer-plugin": "^5.0.1",
                 "automattic/jetpack-config": "^4.0.1",
-                "automattic/jetpack-connection": "^9.22.0",
+                "automattic/jetpack-connection": "^9.23.0",
                 "automattic/jetpack-constants": "^4.0.1",
-                "automattic/jetpack-jitm": "^5.1.16",
-                "automattic/jetpack-my-jetpack": "^6.23.4",
+                "automattic/jetpack-jitm": "^5.1.17",
+                "automattic/jetpack-my-jetpack": "^6.23.4.1",
                 "automattic/jetpack-status": "^7.1.4",
-                "automattic/jetpack-sync": "^5.9.0",
+                "automattic/jetpack-sync": "^5.9.1",
                 "automattic/jetpack-wp-abilities": "^0.3.2",
                 "automattic/jetpack-wp-build-polyfills": "^0.8.4",
                 "php": ">=7.4"
@@ -655,10 +655,10 @@
             ],
             "description": "Tools to assist with backing up Jetpack sites.",
             "support": {
-                "source": "https://github.com/Automattic/jetpack-backup/tree/v5.4.1"
+                "source": "https://github.com/Automattic/jetpack-backup/tree/v5.4.1.1"
             },
-            "time": "2026-12-16T17:00:24+00:00",
-            "published-time": "2026-12-16T17:00:42+00:00"
+            "time": "2026-12-21T23:26:40+00:00",
+            "published-time": "2026-12-21T23:26:59+00:00"
         },
         {
             "name": "automattic/jetpack-backup-helper-script-manager",
@@ -2417,27 +2417,27 @@
         },
         {
             "name": "automattic/jetpack-my-jetpack",
-            "version": "v6.23.4",
+            "version": "v6.23.4.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/jetpack-my-jetpack.git",
-                "reference": "250f3b483ba3f6d190b22939ee81652649aa1c23"
+                "reference": "5a8905109bda0a71a89a13ec02bb3d1725999fd6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/jetpack-my-jetpack/zipball/250f3b483ba3f6d190b22939ee81652649aa1c23",
-                "reference": "250f3b483ba3f6d190b22939ee81652649aa1c23",
+                "url": "https://api.github.com/repos/Automattic/jetpack-my-jetpack/zipball/5a8905109bda0a71a89a13ec02bb3d1725999fd6",
+                "reference": "5a8905109bda0a71a89a13ec02bb3d1725999fd6",
                 "shasum": ""
             },
             "require": {
                 "automattic/jetpack-admin-ui": "^0.18.1",
                 "automattic/jetpack-assets": "^5.0.26",
                 "automattic/jetpack-boost-speed-score": "^0.7.0",
-                "automattic/jetpack-connection": "^9.22.0",
+                "automattic/jetpack-connection": "^9.23.0",
                 "automattic/jetpack-constants": "^4.0.1",
                 "automattic/jetpack-explat": "^0.6.10",
                 "automattic/jetpack-feature-flags": "^0.2.1",
-                "automattic/jetpack-jitm": "^5.1.16",
+                "automattic/jetpack-jitm": "^5.1.17",
                 "automattic/jetpack-licensing": "^4.1.2",
                 "automattic/jetpack-menu-badges": "^0.2.5",
                 "automattic/jetpack-plans": "^0.17.0",
@@ -2445,7 +2445,7 @@
                 "automattic/jetpack-protect-status": "^0.11.4",
                 "automattic/jetpack-redirect": "^4.0.1",
                 "automattic/jetpack-status": "^7.1.4",
-                "automattic/jetpack-sync": "^5.9.0",
+                "automattic/jetpack-sync": "^5.9.1",
                 "automattic/jetpack-wp-build-polyfills": "^0.8.4",
                 "php": ">=7.4"
             },
@@ -2491,10 +2491,10 @@
             ],
             "description": "WP Admin page with information and configuration shared among all Jetpack stand-alone plugins",
             "support": {
-                "source": "https://github.com/Automattic/jetpack-my-jetpack/tree/v6.23.4"
+                "source": "https://github.com/Automattic/jetpack-my-jetpack/tree/v6.23.4.1"
             },
-            "time": "2026-12-16T16:59:59+00:00",
-            "published-time": "2026-12-16T17:00:22+00:00"
+            "time": "2026-12-21T23:26:21+00:00",
+            "published-time": "2026-12-21T23:26:40+00:00"
         },
         {
             "name": "automattic/jetpack-newsletter",
