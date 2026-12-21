@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Settings: Correct the Security tab description so it no longer implies that protection and notifications are always active.
