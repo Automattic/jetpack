@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+WhatsApp Button: Keep the default country code out of the undo history so Undo can remove a newly added button.
