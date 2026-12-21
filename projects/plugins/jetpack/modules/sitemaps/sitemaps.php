@@ -187,8 +187,15 @@ class Jetpack_Sitemap_Manager {
 			return;
 		}
 
+		// Core also maps /sitemap.xml to sitemap=index and would redirect it back to /wp-sitemap.xml.
+		$target = jetpack_sitemap_uri();
+		if ( isset( $_SERVER['REQUEST_URI'] ) && wp_make_link_relative( $target ) === sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) ) {
+			remove_action( 'template_redirect', 'redirect_canonical' );
+			return;
+		}
+
 		$this->prevent_caching();
-		wp_safe_redirect( jetpack_sitemap_uri(), 301, 'Jetpack' );
+		wp_safe_redirect( $target, 301, 'Jetpack' );
 		exit;
 	}
 

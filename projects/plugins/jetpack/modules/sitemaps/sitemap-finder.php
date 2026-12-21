@@ -100,16 +100,19 @@ class Jetpack_Sitemap_Finder {
 		// The path+query where sitemaps are served.
 		$sitemap_path = $this->the_jetpack_sitemap_path_and_query_prefix();
 
-		// A regex which detects $sitemap_path at the beginning of a string.
-		$path_regex = '/^' . preg_quote( $sitemap_path, '/' ) . '/';
-
-		// Check that the request URI begins with the sitemap path.
-		if ( preg_match( $path_regex, $raw_uri ) ) {
-			// Strip off the $sitemap_path and any trailing slash.
-			$stripped_uri = preg_replace( $path_regex, '', rtrim( $raw_uri, '/' ) );
-		} else {
-			$stripped_uri = '';
+		// Language plugins can give the bare home URL a different path from the published sitemap URLs.
+		if ( ! str_starts_with( $raw_uri, $sitemap_path ) && str_contains( $raw_uri, 'sitemap' ) ) {
+			$index = wp_make_link_relative( jetpack_sitemap_uri() );
+			if ( str_ends_with( $index, 'sitemap.xml' ) ) {
+				$sitemap_path = substr( $index, 0, -strlen( 'sitemap.xml' ) );
+			}
 		}
+
+		if ( ! str_starts_with( $raw_uri, $sitemap_path ) ) {
+			return array( 'sitemap_name' => null );
+		}
+
+		$stripped_uri = rtrim( substr( $raw_uri, strlen( $sitemap_path ) ), '/' );
 
 		// Check that the stripped uri begins with one of the sitemap prefixes.
 		if ( preg_match( '/^sitemap|^image-s|^news-s|^video-s/', $stripped_uri ) ) {

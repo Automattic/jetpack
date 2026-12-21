@@ -42,6 +42,27 @@ class Jetpack_Sitemap_Finder_Test extends WP_UnitTestCase {
 
 		$this->assertEquals( 'sitemap.xml', $result['sitemap_name'] );
 	}
+
+	public function test_recognizes_published_sitemaps_when_only_the_homepage_has_a_language_prefix() {
+		global $wp_rewrite;
+		$original = $wp_rewrite->permalink_structure;
+		$filter   = static function ( $url, $path ) {
+			return '' === $path ? $url . '/en/' : $url;
+		};
+		$wp_rewrite->set_permalink_structure( '/%postname%/' );
+		add_filter( 'home_url', $filter, 10, 2 );
+		try {
+			$finder = new Jetpack_Sitemap_Finder();
+			foreach ( array( 'sitemap.xml', 'sitemap-1.xml', 'news-sitemap.xml' ) as $file ) {
+				$this->assertSame( $file, $finder->recognize_sitemap_uri( '/' . $file )['sitemap_name'] );
+			}
+			$this->assertNull( $finder->recognize_sitemap_uri( '/other/sitemap.xml' )['sitemap_name'] );
+		} finally {
+			remove_filter( 'home_url', $filter );
+			$wp_rewrite->set_permalink_structure( $original );
+		}
+	}
+
 	/** @dataProvider label_routes */
 	#[DataProvider( 'label_routes' )]
 	public function test_label_query_bypasses_permalink_and_custom_location_routes( $permalinks, $uri, $expected ) {

@@ -50,6 +50,27 @@ class Jetpack_Sitemap_Manager_Test extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_core_index_does_not_redirect_the_jetpack_url_to_itself() {
+		$librarian = new Jetpack_Sitemap_Librarian();
+		$librarian->store_sitemap_data( '0', JP_MASTER_SITEMAP_TYPE, '<sitemapindex/>', '' );
+		$original = $_SERVER['REQUEST_URI'];
+		$redirect = static function ( $location ) {
+			self::fail( 'Unexpected redirect to ' . $location );
+		};
+		add_filter( 'wp_sitemaps_enabled', '__return_true' );
+		add_filter( 'wp_redirect', $redirect );
+		try {
+			$_SERVER['REQUEST_URI'] = wp_make_link_relative( jetpack_sitemap_uri() );
+			set_query_var( 'sitemap', 'index' );
+			$this->manager->callback_redirect_core_index();
+			$this->assertFalse( has_action( 'template_redirect', 'redirect_canonical' ) );
+		} finally {
+			$_SERVER['REQUEST_URI'] = $original;
+			remove_filter( 'wp_redirect', $redirect );
+			remove_filter( 'wp_sitemaps_enabled', '__return_true' );
+		}
+	}
+
 	public function test_core_fallback_honors_noindex_before_pagination_and_preserves_other_queries() {
 		$visible = self::factory()->post->create( array( 'post_status' => 'publish' ) );
 		$hidden  = self::factory()->post->create( array( 'post_status' => 'publish' ) );
