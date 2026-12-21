@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Store performance: Show the sales and orders a store without a connection can serve itself, and what the other metrics need.

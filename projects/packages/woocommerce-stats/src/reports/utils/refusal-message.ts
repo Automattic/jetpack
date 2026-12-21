@@ -45,13 +45,50 @@ function describePlanRefusal( error: Record< string, unknown > ): string {
 }
 
 /**
- * What a report the site's plan refused shows in place of its data.
+ * What to tell the reader about a report that needs a connection.
+ *
+ * @return The copy.
+ */
+export function describeConnectionRefusal(): string {
+	return __(
+		'Connect Jetpack to WordPress.com to see this data.',
+		'jetpack-woocommerce-stats-pkg'
+	);
+}
+
+/**
+ * What to tell the reader about a report no source of the site serves.
+ *
+ * @return The copy.
+ */
+export function describeSourceRefusal(): string {
+	return __( 'This data isn’t available for your store.', 'jetpack-woocommerce-stats-pkg' );
+}
+
+/**
+ * What a report the site refused shows in place of its data.
  *
  * @param error - The error a report request threw.
- * @return The message, or `undefined` when the plan did not refuse the request.
+ * @return The message, or `undefined` when the request failed for any other reason.
  */
-export function planRefusalMessage( error: unknown ): ReportMessage | undefined {
-	if ( ! isRecord( error ) || error.code !== PLAN_REQUIRED_CODE ) {
+export function refusalMessage( error: unknown ): ReportMessage | undefined {
+	if ( ! isRecord( error ) ) {
+		return undefined;
+	}
+
+	const refusal = isRecord( error.data ) ? error.data.refusal : undefined;
+
+	if ( refusal === 'connection' ) {
+		return {
+			icon: 'jpa/lock',
+			badge: __( 'Connect', 'jetpack-woocommerce-stats-pkg' ),
+			description: describeConnectionRefusal(),
+		};
+	}
+	if ( refusal === 'source' ) {
+		return { description: describeSourceRefusal() };
+	}
+	if ( error.code !== PLAN_REQUIRED_CODE ) {
 		return undefined;
 	}
 
