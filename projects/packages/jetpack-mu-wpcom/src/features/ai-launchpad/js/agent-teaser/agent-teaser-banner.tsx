@@ -1,8 +1,7 @@
 import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useMemo, useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { closeSmall } from '@wordpress/icons';
-import { Button, ButtonLink, Dialog, IconButton, Stack, Text } from '@wordpress/ui';
+import { ButtonLink, Dialog, Notice, Stack, Text } from '@wordpress/ui';
 import {
 	AgentTeaserVideo,
 	recordTeaserEvent,
@@ -17,7 +16,6 @@ import {
 import { agentTeaserBannerTracksProps, agentTeaserDismissalRequest } from './tracks.ts';
 import type { RefObject } from 'react';
 
-import '../difm-offer/style.scss';
 import './style.scss';
 
 /** The offer the server returns in `agent_teaser` when the banner may show. */
@@ -142,30 +140,22 @@ export function AgentTeaserBanner( { offer, onDismiss }: Props ) {
 	};
 
 	return (
-		<div className="ai-launchpad-difm-offer ai-launchpad-agent-teaser">
-			<div className="ai-launchpad-difm-offer__content">
-				<img className="ai-launchpad-difm-offer__image" src={ offer.image_url } alt="" />
-				<div className="ai-launchpad-difm-offer__body">
-					<h2 className="ai-launchpad-difm-offer__title">
-						{ __( 'Your dream site is just a prompt away', 'jetpack-mu-wpcom' ) }
-					</h2>
-					<p className="ai-launchpad-difm-offer__description">
-						{ __(
-							'Describe your site idea and watch it build, customize, and launch your site. Included in every paid plan.',
-							'jetpack-mu-wpcom'
-						) }
-					</p>
-				</div>
+		// The picture takes the place of the notice's icon.
+		<Notice.Root className="ai-launchpad-agent-teaser" icon={ null }>
+			<img className="ai-launchpad-agent-teaser__image" src={ offer.image_url } alt="" />
+			<Notice.Title>
+				{ __( 'Your dream site is just a prompt away', 'jetpack-mu-wpcom' ) }
+			</Notice.Title>
+			<Notice.Description>
+				{ __(
+					'Describe your site idea and watch it build, customize, and launch your site. Included in every paid plan.',
+					'jetpack-mu-wpcom'
+				) }
+			</Notice.Description>
+			<Notice.Actions>
 				<Dialog.Root>
 					<Dialog.Trigger
-						render={
-							<Button
-								className="ai-launchpad-difm-offer__cta"
-								variant="outline"
-								tone="neutral"
-								size="compact"
-							/>
-						}
+						render={ <Notice.ActionButton variant="outline" /> }
 						onClick={ () => recordDifmOfferEvent( CLICK_EVENT, tracksProps ) }
 					>
 						{ __( 'Explore the AI Website Builder', 'jetpack-mu-wpcom' ) }
@@ -179,16 +169,8 @@ export function AgentTeaserBanner( { offer, onDismiss }: Props ) {
 						<AgentTeaserDialog offer={ offer } titleRef={ titleRef } />
 					</Dialog.Popup>
 				</Dialog.Root>
-			</div>
-			<IconButton
-				className="ai-launchpad-difm-offer__dismiss"
-				variant="minimal"
-				tone="neutral"
-				size="small"
-				icon={ closeSmall }
-				label={ __( 'Dismiss', 'jetpack-mu-wpcom' ) }
-				onClick={ handleDismiss }
-			/>
-		</div>
+			</Notice.Actions>
+			<Notice.CloseIconButton onClick={ handleDismiss } />
+		</Notice.Root>
 	);
 }
