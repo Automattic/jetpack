@@ -28,12 +28,17 @@ const attributes = { reportParams: getDefaultQueryParams( false, 'last-7-days' )
 
 describe( 'Widgets the plan refuses dates to', () => {
 	beforeEach( () => {
+		jest.useFakeTimers();
 		queryClient.clear();
 		( apiFetch as unknown as jest.Mock ).mockRejectedValue( {
 			error: 'jetpack_stats_requires_plan',
 			message: "This site's plan includes Stats from 2026-11-21.",
 			data: { status: 403, feature: 'history', earliest_date: '2026-11-21' },
 		} );
+	} );
+
+	afterEach( () => {
+		jest.useRealTimers();
 	} );
 
 	it.each( [
