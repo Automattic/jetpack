@@ -1537,10 +1537,17 @@ function DisconnectSite( { isSafeMode = false } ) {
  * @param {boolean}  props.isSafeMode       - Opened from the Safe Mode screen, so its success records Safe Mode's event.
  * @param {object}   props.connectedUser    - The viewer's Tracks identity when the dialog opened.
  * @param {Array}    props.connectedPlugins - The connected plugins when the dialog opened.
+ * @param {Function} props.onDisconnected   - Called once the site is disconnected and the dialog is left.
  * @param {Function} props.onClose          - Called when the dialog closes.
  * @return {object} React element.
  */
-function SiteDisconnectDialog( { isSafeMode, connectedUser, connectedPlugins, onClose } ) {
+function SiteDisconnectDialog( {
+	isSafeMode,
+	connectedUser,
+	connectedPlugins,
+	onDisconnected,
+	onClose,
+} ) {
 	return createElement( DisconnectDialog, {
 		apiRoot,
 		apiNonce,
@@ -1549,14 +1556,14 @@ function SiteDisconnectDialog( { isSafeMode, connectedUser, connectedPlugins, on
 		connectedUser,
 		context: TRACKING_CONTEXT,
 		isOpen: true,
-		// The dialog disconnects on its first step; the reload waits for its closing steps.
+		// The dialog disconnects on its first step, and calls this only when it is left.
 		onDisconnected: () => {
 			if ( isSafeMode && typeof trackIdentityCrisisEvent === 'function' ) {
 				trackIdentityCrisisEvent( CONNECTION_EVENTS.idcDisconnectSite, TRACKING_CONTEXT, {
 					use_beacon: true,
 				} );
 			}
-			window.location.reload();
+			onDisconnected();
 		},
 		onClose,
 	} );
@@ -1916,6 +1923,7 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 	const [ connectError, setConnectError ] = useState(
 		data.authError ? { message: data.authError, detail: null } : null
 	);
+	const connectButtonRef = useRef( null );
 	const errorNotice = useConnectionErrorNotice( {
 		trackingContext: TRACKING_CONTEXT,
 		reconnectRedirectUrl: connectorsUrl,
@@ -2084,6 +2092,7 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 		actionArea = createElement(
 			Button,
 			{
+				ref: connectButtonRef,
 				variant: 'secondary',
 				size: 'compact',
 				onClick: handleConnect,
@@ -2136,9 +2145,19 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 					isSafeMode: disconnectDialog.isSafeMode,
 					connectedUser: disconnectDialog.connectedUser,
 					connectedPlugins: disconnectDialog.connectedPlugins,
+					onDisconnected: () => {
+						// Reload in Safe Mode, whose admin bar button only goes on the next load, or if an older
+						// shared bundle left the disconnect out of the store. Otherwise the store already shows it.
+						if ( disconnectDialog.isSafeMode || isSiteRegistered ) {
+							window.location.reload();
+							return;
+						}
+						setConnectError( null );
+					},
 					onClose: () => {
 						setDisconnectDialog( null );
-						focusWhenReady( disconnectDialog.returnFocusTo.current );
+						// After a disconnect the opening button is gone, and Connect stands in its place.
+						focusWhenReady( disconnectDialog.returnFocusTo.current ?? connectButtonRef.current );
 					},
 				} )
 			: null

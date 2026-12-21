@@ -532,8 +532,11 @@ describe( 'Connectors card', () => {
 			expect( console ).not.toHaveErrored();
 		} );
 
-		it( 'keeps the disconnect-site dialog open once the store records the disconnect', async () => {
-			const { user, connection } = renderCard( { search: '?connector=wordpress_com' } );
+		it( 'updates in place once the disconnect-site dialog is left, with focus on Connect', async () => {
+			const { user, connection } = renderCard( {
+				data: { apiRoot: '/wp-json/', authError: 'Authorization was cancelled.' },
+				search: '?connector=wordpress_com',
+			} );
 			await user.click( screen.getByRole( 'button', { name: 'Disconnect site' } ) );
 
 			const { dispatch } = require( '@wordpress/data' );
@@ -542,6 +545,30 @@ describe( 'Connectors card', () => {
 			} );
 
 			expect( screen.getByTestId( 'disconnect-dialog' ) ).toBeInTheDocument();
+			const props = connection.DisconnectDialog.mock.lastCall[ 0 ];
+			act( () => {
+				props.onDisconnected();
+				props.onClose();
+			} );
+
+			expect( screen.queryByTestId( 'disconnect-dialog' ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( 'Authorization was cancelled.' ) ).not.toBeInTheDocument();
+			expect( screen.getByRole( 'button', { name: 'Connect' } ) ).toHaveFocus();
+
+			respondWith( { authorizeUrl: AUTH_URL } );
+			await user.click( screen.getByRole( 'button', { name: 'Connect' } ) );
+			expect( window.fetch ).toHaveBeenCalledWith(
+				expect.stringContaining( '/wp-json/jetpack/v4/connection/register' ),
+				expect.any( Object )
+			);
+			await expectNavigation();
+		} );
+
+		// eslint-disable-next-line jest/expect-expect -- expectNavigation() asserts.
+		it( 'reloads when an older shared dialog did not record the disconnect', async () => {
+			const { user, connection } = renderCard( { search: '?connector=wordpress_com' } );
+			await user.click( screen.getByRole( 'button', { name: 'Disconnect site' } ) );
+
 			act( () => connection.DisconnectDialog.mock.lastCall[ 0 ].onDisconnected() );
 			await expectNavigation();
 		} );
@@ -928,7 +955,7 @@ describe( 'Connectors card', () => {
 			expect( screen.getByRole( 'button', { name: 'Resolve' } ) ).toBeInTheDocument();
 		} );
 
-		it( "opens the card's own disconnect dialog, and records a Safe Mode disconnect once it succeeds", async () => {
+		it( "opens the card's own disconnect dialog, records a Safe Mode disconnect once it succeeds, then reloads", async () => {
 			const { user, connection } = await openScreen();
 			const {
 				CONNECTION_EVENTS,
@@ -947,7 +974,11 @@ describe( 'Connectors card', () => {
 			);
 			expect( trackIdentityCrisisEvent ).not.toHaveBeenCalled();
 
-			act( () => DisconnectDialog.mock.calls.at( -1 )[ 0 ].onDisconnected() );
+			const { dispatch } = require( '@wordpress/data' );
+			act( () => {
+				dispatch( connection.CONNECTION_STORE_ID ).disconnectSiteSuccess();
+				DisconnectDialog.mock.calls.at( -1 )[ 0 ].onDisconnected();
+			} );
 
 			expect( trackIdentityCrisisEvent ).toHaveBeenCalledWith(
 				CONNECTION_EVENTS.idcDisconnectSite,
