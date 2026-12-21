@@ -32,7 +32,7 @@ import eslintPluginYouDontNeedLodashUnderscore from 'eslint-plugin-you-dont-need
 import { glob } from 'glob';
 import globals from 'globals';
 import typescriptEslint from 'typescript-eslint';
-import loadIgnorePatterns from '../load-eslint-ignore.js';
+import loadIgnorePatterns from '../load-ignore-patterns.js';
 import { javascriptFiles, jsonFiles, typescriptFiles, jestFiles } from './files.mjs';
 import jestConfig from './jest.mjs';
 import makeReactConfig from './react.mjs';
@@ -45,8 +45,6 @@ const debug = makeDebug( 'eslintrc/base' );
 const rootdir = fileURLToPath( new URL( '../../..', import.meta.url ) );
 
 const restrictedPaths = [
-	'lib/sites-list',
-	'lib/mixins/data-observe',
 	{
 		name: 'classnames',
 		message:
@@ -167,8 +165,20 @@ export function makeBaseConfig( configurl, opts = {} ) {
 		path.join( rootdir, 'projects/js-packages/storybook/storybook/main.js' )
 	);
 
+	const ignorePatterns = loadIgnorePatterns( basedir, [ '.gitignore', '.eslintignore' ] );
+	if ( process.env.ESLINT_IGNORE_REQUIRED ) {
+		for ( const file of JSON.parse(
+			fs.readFileSync( path.join( rootdir, 'tools/eslint-excludelist.json' ) )
+		) ) {
+			const f = path.relative( basedir, path.resolve( rootdir, file ) );
+			if ( ! f.startsWith( '../' ) ) {
+				ignorePatterns.push( f );
+			}
+		}
+	}
+
 	return defineConfig(
-		globalIgnores( loadIgnorePatterns( basedir ) ),
+		globalIgnores( ignorePatterns ),
 
 		// Extended configs.
 		{
@@ -278,7 +288,6 @@ export function makeBaseConfig( configurl, opts = {} ) {
 						alias: {
 							// These somehow confuse import/named (maybe they're outdated or incomplete?), alias them to nothing.
 							'@types/lodash': [ null ],
-							'@types/wordpress__block-editor': [ null ],
 						},
 					},
 				},
@@ -521,6 +530,8 @@ export function makeBaseConfig( configurl, opts = {} ) {
 			rules: {
 				'package-json/require-description': 'off',
 				'package-json/require-version': 'off',
+				// Sometimes we need four-point versions, which semver (and thus this rule) disallows.
+				'package-json/valid-version': 'off',
 				'package-json/require-license': 'off',
 			},
 		},

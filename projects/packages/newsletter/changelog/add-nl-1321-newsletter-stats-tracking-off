@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Show "Tracking off" instead of 0% for open and click rates on newsletter posts sent with email tracking disabled, and exclude untracked sends from aggregate rates.

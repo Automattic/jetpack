@@ -174,8 +174,7 @@ class Checkpoint {
 	 * @return array|WP_Error site_commenter_id, name, email, avatar, wpcom_user_id.
 	 */
 	public static function exchange( $code ) {
-		// The client stops verifying certificates for good on a host whose first request failed to.
-		// An identity must never arrive over a connection anyone on the path could have answered.
+		// Kept so that an older Connection package, which can skip certificate checks, still verifies this request.
 		add_filter( 'jetpack_client_verify_ssl_certs', '__return_true', 999 );
 
 		$response = Client::wpcom_json_api_request_as_blog(
@@ -233,7 +232,7 @@ class Checkpoint {
 	 * @return void
 	 */
 	public function admit( $comment_post_id = 0 ) {
-		if ( ! Comment_Form::enabled_for_post_type( $comment_post_id ) || is_user_logged_in() ) {
+		if ( ! Comment_Form::enabled_for_post_type( $comment_post_id ) ) {
 			return;
 		}
 
@@ -241,6 +240,20 @@ class Checkpoint {
 		$code        = isset( $_POST[ self::CODE_FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ self::CODE_FIELD ] ) ) : '';
 		$on_passport = ! empty( $_POST[ self::PASSPORT_FIELD ] );
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		// Simple's remote login can land between the popup and submit, and dies with the WordPress.com
+		// session. Host-only: on *.wordpress.com the passport would span every site and skip Batcache.
+		if ( is_user_logged_in() ) {
+			if ( '' !== $code && ! COOKIE_DOMAIN && self::is_same_site_request() ) {
+				$identity = self::exchange( $code );
+
+				if ( ! is_wp_error( $identity ) ) {
+					Passport::issue( $identity );
+				}
+			}
+
+			return;
+		}
 
 		if ( '' === $code && ! $on_passport ) {
 			return;
@@ -259,6 +272,7 @@ class Checkpoint {
 				self::refuse( $identity );
 			}
 
+			// Ahead of core's checks. The code is spent, so a rejected comment must not cost the sign-in.
 			Passport::issue( $identity );
 		} else {
 			$identity = Passport::read();
@@ -268,6 +282,16 @@ class Checkpoint {
 			if ( null === $identity ) {
 				self::refuse( new WP_Error( 'code_expired', '', array( 'status' => 403 ) ) );
 			}
+
+			// Core fires this only once the submitted comment saves, so the passport lapses after LIFETIME without one.
+			add_action(
+				'set_comment_cookies',
+				static function ( $comment ) use ( $identity ) {
+					if ( $comment instanceof \WP_Comment && ! in_array( $comment->comment_approved, array( 'spam', 'trash' ), true ) ) {
+						Passport::issue( $identity );
+					}
+				}
+			);
 		}
 
 		$this->identity = $identity;
@@ -334,7 +358,7 @@ class Checkpoint {
 	 * Turn the comment away. Does not return.
 	 *
 	 * @param WP_Error $error From exchange().
-	 * @return void
+	 * @return never
 	 */
 	private static function refuse( WP_Error $error ) {
 		$data   = (array) $error->get_error_data();

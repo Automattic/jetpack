@@ -98,6 +98,24 @@ export interface NumberFormatCurrencyParams {
 	signForPositive?: boolean;
 
 	/**
+	 * Only used by `formatCurrency()`. When the result has a sign (`-` or `+`)
+	 * but no direction marks, and `textLocale` is right to left, it is wrapped
+	 * in Unicode bidi isolation characters (U+2068 FIRST STRONG ISOLATE ...
+	 * U+2069 POP DIRECTIONAL ISOLATE), the plain-text equivalent of `<bdi>`, so
+	 * a right-to-left page does not move the sign.
+	 *
+	 * Defaults to true. Set it to false where the string is not displayed as
+	 * text, eg: when it will be parsed or compared.
+	 */
+	isolateDirection?: boolean;
+
+	/**
+	 * The locale of the text around the amount, which `isolateDirection` checks.
+	 * Defaults to `browserSafeLocale`.
+	 */
+	textLocale?: string;
+
+	/**
 	 * Dynamic currency overrides, typically supplied by the host application
 	 * (eg: from a remote endpoint) via `setCurrencyOverrides`.
 	 *
@@ -115,6 +133,17 @@ export interface CurrencyObject {
 	 * if `signForPositive` is set.
 	 */
 	sign: '-' | '+' | '';
+
+	/**
+	 * The localized sign for the price, if it is negative, or the positive sign
+	 * if signForPositive is set.
+	 *
+	 * Unlike sign, this property preserves any Unicode Bidirectional control
+	 * marks emitted by the locale formatter (such as RLM or LRM in RTL locales
+	 * like Hebrew or Arabic) to ensure the sign stays on the correct visual side
+	 * when rendered in HTML or text.
+	 */
+	localizedSign: string;
 
 	/**
 	 * The currency symbol for the formatted price.
@@ -172,7 +201,7 @@ export type FormatCurrency = (
 	currency: string,
 	options?: Omit<
 		NumberFormatCurrencyParams,
-		'number' | 'currency' | 'browserSafeLocale' | 'geoLocation' | 'currencyOverrides'
+		'number' | 'currency' | 'browserSafeLocale' | 'geoLocation' | 'currencyOverrides' | 'textLocale'
 	>
 ) => string;
 
@@ -181,6 +210,12 @@ export type GetCurrencyObject = (
 	currency: string,
 	options?: Omit<
 		NumberFormatCurrencyParams,
-		'number' | 'currency' | 'browserSafeLocale' | 'geoLocation' | 'currencyOverrides'
+		| 'number'
+		| 'currency'
+		| 'browserSafeLocale'
+		| 'geoLocation'
+		| 'currencyOverrides'
+		| 'isolateDirection'
+		| 'textLocale'
 	>
 ) => CurrencyObject;

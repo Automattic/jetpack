@@ -58,7 +58,7 @@ function wpcom_themes_tab_register_flag() {
 	Feature_Flags::register(
 		WPCOM_THEMES_TAB_FLAG,
 		array(
-			'default'     => false,
+			'default'     => true,
 			'description' => 'Show WordPress.com themes as a tab on the Add Themes screen.',
 			'owner'       => 'jetpack-mu-wpcom',
 		)
@@ -116,17 +116,22 @@ function wpcom_themes_tab_enqueue_script() {
 			'allPlans'       => __( 'All plans', 'jetpack-mu-wpcom' ),
 			'included'       => WPCOM_THEMES_TAB_INCLUDED,
 			'includedLabel'  => __( 'Included with my plan', 'jetpack-mu-wpcom' ),
+			'searchLabel'    => __( 'Search Themes', 'jetpack-mu-wpcom' ),
 			'products'       => WPCom_Themes_Store::PRODUCTS_URL,
 			/* translators: %s: Price per month, for example $7.20. */
 			'price'          => __( '%s/mo, billed annually', 'jetpack-mu-wpcom' ),
 			/* translators: 1: Price per month, for example $7.20. 2: Plan name, for example Personal plan. */
 			'priceWithPlan'  => __( '%1$s/mo, billed annually + %2$s', 'jetpack-mu-wpcom' ),
+			'previewDemo'    => __( 'Preview demo site', 'jetpack-mu-wpcom' ),
+			'newTab'         => __( '(opens in a new tab)', 'jetpack-mu-wpcom' ),
+			/* translators: %s: Theme name. */
+			'screenshotAlt'  => __( 'Screenshot of the %s theme', 'jetpack-mu-wpcom' ),
 		)
 	);
 	wp_enqueue_style(
 		'wpcom-themes-tab',
 		plugins_url( 'css/themes-tab.css', __FILE__ ),
-		array(),
+		array( 'wp-admin' ),
 		(string) filemtime( __DIR__ . '/css/themes-tab.css' )
 	);
 
@@ -268,9 +273,16 @@ function wpcom_themes_tab_add_subscription( $theme ) {
 	$slug         = (string) ( $theme->slug ?? '' );
 	$subscription = wpcom_themes_tab_subscription( $slug );
 
-	// A theme already paid for is core's to install, and one the store does not sell is not ours
-	// to sell. Both are left to core's own button, which a partner theme still defeats. DOTCOM-18722.
-	if ( array() === $subscription || $subscription['owned'] ) {
+	// A theme the store does not sell, or that a failed lookup hides, is not ours to sell.
+	if ( array() === $subscription ) {
+		return $theme;
+	}
+
+	// A theme already paid for is core's to install. wpcom reads the flag to offer Install, because
+	// a missing purchase_url alone cannot tell owned from unsold. DOTCOM-18722.
+	if ( $subscription['owned'] ) {
+		$theme->wpcom_owned = true;
+
 		return $theme;
 	}
 
@@ -429,8 +441,22 @@ function wpcom_themes_tab_serve_themes_api( $result, $action, $args ) {
 		);
 	}
 
-	$page   = isset( $args->page ) ? max( 1, (int) $args->page ) : 1;
 	$mapper = wpcom_themes_tab_mapper();
+
+	// Core's Feature Filter: as on WordPress.org, a theme has to carry every tag asked for.
+	$tags = isset( $args->tag ) ? array_filter( (array) $args->tag, 'is_string' ) : array();
+	if ( array() !== $tags ) {
+		$themes = array_values(
+			array_filter(
+				$themes,
+				static function ( $theme ) use ( $mapper, $tags ) {
+					return array() === array_diff( $tags, $mapper->build_theme_tags( $theme ) );
+				}
+			)
+		);
+	}
+
+	$page = isset( $args->page ) ? max( 1, (int) $args->page ) : 1;
 
 	// Only the page core asked for is mapped: mapping reads each theme from disk to say whether it
 	// is installed.
@@ -597,3 +623,71 @@ function wpcom_themes_tab_prefer_wpcom_copies( $result, $action ) {
 	return $result;
 }
 add_filter( 'themes_api_result', 'wpcom_themes_tab_prefer_wpcom_copies', 10, 2 );
+
+/**
+ * Where a query's themes are listed, which a purchase click sends as its `source`.
+ *
+ * @param object $args Themes API arguments.
+ * @return string A tab, `search`, or empty for a listing that is neither.
+ */
+function wpcom_themes_tab_source( $args ) {
+	$browse = isset( $args->browse ) && is_string( $args->browse ) ? $args->browse : '';
+
+	if ( WPCOM_THEMES_TAB === $browse ) {
+		return 'marketplace';
+	}
+
+	if ( in_array( $browse, array( 'popular', 'new', 'favorites' ), true ) ) {
+		return $browse;
+	}
+
+	// Core's Block Themes tab sends no `browse`, only this tag as a string. The Feature Filter and
+	// a `tag:` search term send their tags as an array.
+	if ( '' === $browse && isset( $args->tag ) && 'full-site-editing' === $args->tag ) {
+		return 'block-themes';
+	}
+
+	// Core's search box sends `author:` terms as `author`, with an empty `search`.
+	foreach ( array( 'search', 'author' ) as $typed ) {
+		if ( isset( $args->$typed ) && is_string( $args->$typed ) && '' !== $args->$typed ) {
+			return 'search';
+		}
+	}
+
+	return '';
+}
+
+/**
+ * Tells every listed theme where it is listed.
+ *
+ * WordPress.com's Add Themes screen on Simple prints the same field on the links it draws itself.
+ *
+ * @param object|WP_Error $result Themes API response.
+ * @param string          $action Themes API action.
+ * @param object          $args   Themes API arguments.
+ * @return object|WP_Error
+ */
+function wpcom_themes_tab_add_source( $result, $action, $args ) {
+	if (
+		'query_themes' !== $action
+		|| ! is_object( $result )
+		|| ! isset( $result->themes )
+		|| ! is_array( $result->themes )
+		|| ! is_object( $args )
+		|| ! wpcom_themes_tab_enabled()
+	) {
+		return $result;
+	}
+
+	$source = wpcom_themes_tab_source( $args );
+
+	foreach ( $result->themes as $theme ) {
+		if ( is_object( $theme ) ) {
+			$theme->wpcom_source = $source;
+		}
+	}
+
+	return $result;
+}
+// Late, so the themes other filters add are marked too.
+add_filter( 'themes_api_result', 'wpcom_themes_tab_add_source', 100, 3 );

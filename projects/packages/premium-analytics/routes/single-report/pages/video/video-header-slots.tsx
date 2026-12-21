@@ -2,18 +2,21 @@
  * External dependencies
  */
 import { Icon, Skeleton, VisuallyHidden } from '@jetpack-premium-analytics/externals';
-import { DETAIL_HEADER_GLYPH_SIZE } from '@jetpack-premium-analytics/widgets-toolkit';
 import { useCallback, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { video } from '@wordpress/icons';
 /**
  * Internal dependencies
  */
-import { formatPublishedDate, performanceSentence } from '../../../detail-header';
-import placeholders from '../../../detail-header.module.scss';
+import {
+	DETAIL_HEADER_GLYPH_SIZE,
+	formatPublishedDate,
+	performanceSentence,
+} from '../../detail-header';
+import placeholders from '../../detail-header.module.scss';
 import styles from './video-header-slots.module.scss';
 import type { VideoSummary } from './use-video-summary';
-import type { HeaderContext, SingleReportHeaderSlots } from '../adapter';
+import type { HeaderContext, ReportPageHeaderSlots } from '../../../components';
 
 /**
  * The video's poster. Poster URLs can be tokenless and 404 for private videos,
@@ -46,14 +49,15 @@ function VideoPoster( { posterUrl }: { posterUrl?: string } ) {
  * the video resolves or fails.
  *
  * @param summary                  - The video summary, in any state.
- * @param context                  - What the page knows: the committed report date range.
+ * @param context                  - What the page knows: the title it states and the committed report date range.
+ * @param context.title            - The title the page states: the video's, or "Untitled video".
  * @param context.performanceRange - The committed report date range.
  * @return The header slots for this video.
  */
 export function videoHeaderSlots(
 	summary: VideoSummary,
-	{ performanceRange }: HeaderContext
-): SingleReportHeaderSlots {
+	{ title, performanceRange }: HeaderContext
+): ReportPageHeaderSlots {
 	const glyph = <Icon icon={ video } size={ DETAIL_HEADER_GLYPH_SIZE } />;
 
 	// The title lands on its own request, so the header would otherwise read as
@@ -99,7 +103,7 @@ export function videoHeaderSlots(
 
 	return {
 		visual: <VideoPoster posterUrl={ summary.posterUrl } />,
-		title: summary.title?.trim() || __( 'Untitled video', 'jetpack-premium-analytics-pkg' ),
+		title,
 		subTitle: subtitle || undefined,
 	};
 }

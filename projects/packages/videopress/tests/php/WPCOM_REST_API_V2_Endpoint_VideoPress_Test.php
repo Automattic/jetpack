@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\VideoPress;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\Tokens;
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 use WorDBless\Users as WorDBless_Users;
@@ -30,6 +31,14 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	private const ROUTE_PLAYBACK_JWT    = '/wpcom/v2/videopress/playback-jwt/(?P<video_guid>[A-Za-z0-9]{8})';
 	private const ROUTE_SETTINGS        = '/wpcom/v2/videopress/settings';
 	private const ROUTE_PROMOTE         = '/wpcom/v2/videopress/promote/(?P<attachment_id>\d+)';
+	private const ROUTE_CHAPTERS        = '/wpcom/v2/videopress/(?P<video_guid>[A-Za-z0-9]{8})/chapter-suggestions';
+
+	/**
+	 * The attachment send_meta_update() last updated.
+	 *
+	 * @var int
+	 */
+	private $meta_post_id = 0;
 
 	/**
 	 * Set up the test environment.
@@ -110,6 +119,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 		$this->assertArrayHasKey( self::ROUTE_PLAYBACK_JWT, $routes );
 		$this->assertArrayHasKey( self::ROUTE_SETTINGS, $routes );
 		$this->assertArrayHasKey( self::ROUTE_PROMOTE, $routes );
+		$this->assertArrayHasKey( self::ROUTE_CHAPTERS, $routes );
 	}
 
 	/**
@@ -904,6 +914,118 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Data provider for test_meta_update_reports_unconfirmed_upstream_replies.
+	 *
+	 * @return array<string, array{int, string, string, int}>
+	 */
+	public static function provide_unconfirmed_upstream_replies() {
+		return array(
+			'HTML error page' => array( 503, '<html>Service Unavailable</html>', 'videopress_meta_update_failed', 502 ),
+			'false body'      => array( 200, 'false', 'videopress_meta_update_failed', 502 ),
+			'REST error'      => array( 400, '{"code":"invalid_guid","message":"Bad guid","data":{"status":400}}', 'invalid_guid', 400 ),
+			'bare status'     => array( 500, '{"code":"unknown_media","message":"Not found","data":404}', 'unknown_media', 404 ),
+		);
+	}
+
+	/**
+	 * An upstream reply that does not confirm the update must reach the dashboard as an error with a code.
+	 *
+	 * @param int    $upstream_status HTTP status WordPress.com answers with.
+	 * @param string $upstream_body   Body WordPress.com answers with.
+	 * @param string $code            Expected REST error code.
+	 * @param int    $status          Expected HTTP status.
+	 * @dataProvider provide_unconfirmed_upstream_replies
+	 */
+	#[DataProvider( 'provide_unconfirmed_upstream_replies' )]
+	public function test_meta_update_reports_unconfirmed_upstream_replies( $upstream_status, $upstream_body, $code, $status ) {
+		$user_id = $this->login_as( 'administrator' );
+		$this->mock_connection( $user_id );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$attachment_id = $this->create_attachment_owned_by( $user_id );
+		update_post_meta( $attachment_id, 'videopress_guid', 'aBcDeFgH' );
+
+		$reply = function () use ( $upstream_status, $upstream_body ) {
+			return array(
+				'headers'  => array(),
+				'body'     => $upstream_body,
+				'response' => array(
+					'code'    => $upstream_status,
+					'message' => '',
+				),
+				'cookies'  => array(),
+			);
+		};
+		add_filter( 'pre_http_request', $reply );
+		$response = $this->dispatch_meta_update( $attachment_id );
+		remove_filter( 'pre_http_request', $reply );
+		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+
+		$this->assertSame( $status, $response->get_status() );
+		$this->assertSame( $code, $response->get_data()['code'] );
+	}
+
+	/**
+	 * Data provider for test_meta_update_checks_the_guid_when_sent.
+	 *
+	 * @return array<string, array{?string, int}>
+	 */
+	public static function provide_meta_update_guids() {
+		return array(
+			'no guid'                  => array( null, 200 ),
+			'matching guid'            => array( 'aBcDeFgH', 200 ),
+			'another video guid'       => array( 'zYxWvU98', 400 ),
+			'same guid, other letters' => array( 'abcdefgh', 400 ),
+		);
+	}
+
+	/**
+	 * A guid sent with a meta update must be the attachment's own; an update without one still goes through.
+	 *
+	 * @param string|null $guid   Guid to send, or null to send none.
+	 * @param int         $status Expected HTTP status.
+	 * @dataProvider provide_meta_update_guids
+	 */
+	#[DataProvider( 'provide_meta_update_guids' )]
+	public function test_meta_update_checks_the_guid_when_sent( $guid, $status ) {
+		$user_id = $this->login_as( 'administrator' );
+		$this->mock_connection( $user_id );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$attachment_id = $this->create_videopress_attachment( 'aBcDeFgH', \VIDEOPRESS_PRIVACY::IS_PRIVATE, $user_id );
+
+		$sent   = false;
+		$reply  = function () use ( &$sent ) {
+			$sent = true;
+			return array(
+				'headers'  => array(),
+				'body'     => 'true',
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+				'cookies'  => array(),
+			);
+		};
+		$params = array(
+			'id'              => $attachment_id,
+			'privacy_setting' => \VIDEOPRESS_PRIVACY::IS_PUBLIC,
+		);
+		if ( null !== $guid ) {
+			$params['guid'] = $guid;
+		}
+		$request = new \WP_REST_Request( 'POST', self::ROUTE_META );
+		$request->set_header( 'content-type', 'application/json' );
+		$request->set_body( wp_json_encode( $params, JSON_UNESCAPED_SLASHES ) );
+
+		add_filter( 'pre_http_request', $reply );
+		$response = rest_get_server()->dispatch( $request );
+		remove_filter( 'pre_http_request', $reply );
+		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+
+		$this->assertSame( $status, $response->get_status() );
+		$this->assertSame( 200 === $status, $sent, 'Only an accepted update may reach WordPress.com.' );
+	}
+
+	/**
 	 * The poster read must stay closed to logged-out visitors.
 	 *
 	 * Per-video authorization alone does not close this route to anonymous
@@ -1357,6 +1479,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 		);
 		update_post_meta( $post_id, 'videopress_guid', 'abcDEF12' );
 		wp_update_attachment_metadata( $post_id, array( 'videopress' => array( 'display_embed' => true ) ) );
+		$this->meta_post_id = $post_id;
 
 		$sent    = null;
 		$capture = function ( $preempt, $args ) use ( &$sent ) {
@@ -1381,6 +1504,16 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
 		$this->assertIsArray( $sent, 'The meta update was not sent to WordPress.com.' );
 		return (array) $sent;
+	}
+
+	/**
+	 * A rating saves on the site even when the video's metadata has none yet.
+	 */
+	public function test_update_meta_saves_a_rating_the_metadata_lacks() {
+		$this->send_meta_update( array( 'rating' => 'PG-13' ) );
+
+		$this->assertSame( 'PG-13', wp_get_attachment_metadata( $this->meta_post_id )['videopress']['rating'] );
+		$this->assertSame( 'PG-13', get_post_meta( $this->meta_post_id, 'videopress_rating', true ) );
 	}
 
 	/**
@@ -1422,5 +1555,237 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 		$sent = $this->send_meta_update( array( 'display_embed' => true ) );
 
 		$this->assertTrue( $sent['display_embed'] );
+	}
+
+	/**
+	 * Test that a video can't allow downloads while the site setting turns them off.
+	 */
+	public function test_update_meta_drops_allow_download_on_while_site_disables_downloads() {
+		update_option( 'videopress_download_disabled', true );
+
+		$sent = $this->send_meta_update(
+			array(
+				'allow_download' => true,
+				'title'          => 'Renamed',
+			)
+		);
+
+		$this->assertArrayNotHasKey( 'allow_download', $sent );
+		$this->assertSame( 'Renamed', $sent['title'] );
+		delete_option( 'videopress_download_disabled' );
+	}
+
+	/**
+	 * Test that each video controls its own downloads while the site allows them.
+	 */
+	public function test_update_meta_sends_allow_download_on_while_site_allows_downloads() {
+		delete_option( 'videopress_download_disabled' );
+
+		$sent = $this->send_meta_update( array( 'allow_download' => true ) );
+
+		$this->assertTrue( $sent['allow_download'] );
+	}
+
+	/**
+	 * Each method reaches the WordPress.com endpoint as the same method, and its
+	 * answer comes back as is: the editor reads the status and chapters from it.
+	 */
+	public function test_chapter_suggestions_forward_each_method_to_wordpress_com() {
+		$guid    = 'cHaPtEr1';
+		$user_id = $this->login_as( 'administrator' );
+		$this->mock_connection( $user_id );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PUBLIC, $user_id );
+		$answer = array(
+			'enabled'  => true,
+			'status'   => 'available',
+			'chapters' => array(
+				array(
+					'start' => 0,
+					'title' => 'Introduction',
+				),
+			),
+		);
+
+		$sent = array();
+		$seen = array();
+		foreach ( array( 'GET', 'POST', 'DELETE' ) as $method ) {
+			$response        = $this->dispatch_chapter_suggestions( $method, $guid, 200, wp_json_encode( $answer, JSON_UNESCAPED_SLASHES ), $sent );
+			$seen[ $method ] = array( $response->get_status(), $response->get_data() );
+		}
+
+		$url = 'https://public-api.wordpress.com/wpcom/v2/videos/' . $guid . '/chapter-suggestions';
+		$this->assertSame(
+			array(
+				'sent' => array(
+					array( 'GET', $url ),
+					array( 'POST', $url ),
+					array( 'DELETE', $url ),
+				),
+				'seen' => array(
+					'GET'    => array( 200, $answer ),
+					'POST'   => array( 200, $answer ),
+					'DELETE' => array( 200, $answer ),
+				),
+			),
+			array(
+				'sent' => array_map( static fn( $request ) => array( $request[0], strtok( $request[1], '?' ) ), $sent ),
+				'seen' => $seen,
+			)
+		);
+	}
+
+	/**
+	 * A refusal from WordPress.com keeps its code and status, so the editor can
+	 * tell a site without the feature from a failure. A body that isn't JSON
+	 * is a bad gateway, not a success.
+	 *
+	 * @dataProvider chapter_suggestion_upstream_failures
+	 * @param int    $upstream_status The status WordPress.com answers with.
+	 * @param string $upstream_body   The body WordPress.com answers with.
+	 * @param int    $status          The status the editor should get.
+	 * @param string $code            The error code the editor should get.
+	 */
+	#[DataProvider( 'chapter_suggestion_upstream_failures' )]
+	public function test_chapter_suggestions_pass_on_wordpress_com_failures( $upstream_status, $upstream_body, $status, $code ) {
+		$guid    = 'cHaPtEr2';
+		$user_id = $this->login_as( 'administrator' );
+		$this->mock_connection( $user_id );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PUBLIC, $user_id );
+
+		$sent     = array();
+		$response = $this->dispatch_chapter_suggestions( 'POST', $guid, $upstream_status, $upstream_body, $sent );
+
+		$this->assertSame( array( $status, $code ), array( $response->get_status(), $response->get_data()['code'] ?? null ) );
+	}
+
+	/**
+	 * Upstream failures and what the editor should get for them.
+	 *
+	 * @return array
+	 */
+	public static function chapter_suggestion_upstream_failures() {
+		return array(
+			'feature off for the site' => array(
+				403,
+				'{"code":"videopress_chapters_disabled","message":"Chapter suggestions aren\u2019t available for this site.","data":{"status":403}}',
+				403,
+				'videopress_chapters_disabled',
+			),
+			'not json'                 => array( 503, '<html>Service Unavailable</html>', 502, 'videopress_chapter_suggestions_failed' ),
+		);
+	}
+
+	/**
+	 * Suggestions are an editing tool: an author must not read, ask for or
+	 * dismiss them for another user's video, and the request must not reach
+	 * WordPress.com.
+	 */
+	public function test_chapter_suggestions_reject_author_for_another_users_video() {
+		$guid    = 'cHaPtEr3';
+		$user_id = $this->login_as( 'author' );
+		$this->mock_connection( $user_id );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PUBLIC, $user_id + 1000 );
+
+		$sent     = array();
+		$statuses = array();
+		foreach ( array( 'GET', 'POST', 'DELETE' ) as $method ) {
+			$statuses[ $method ] = $this->dispatch_chapter_suggestions( $method, $guid, 200, '{}', $sent )->get_status();
+		}
+
+		$this->assertSame(
+			array(
+				'statuses' => array(
+					'GET'    => 403,
+					'POST'   => 403,
+					'DELETE' => 403,
+				),
+				'sent'     => array(),
+			),
+			array(
+				'statuses' => $statuses,
+				'sent'     => $sent,
+			)
+		);
+	}
+
+	/**
+	 * Until the feature flag is on, the editor must hear that the feature is
+	 * off, and no request may reach WordPress.com: a POST would start a job.
+	 */
+	public function test_chapter_suggestions_are_off_by_default() {
+		$guid    = 'cHaPtEr4';
+		$user_id = $this->login_as( 'administrator' );
+		$this->mock_connection( $user_id );
+		$this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PUBLIC, $user_id );
+		Initializer::register_feature_flags();
+
+		$sent = array();
+		$seen = array();
+		foreach ( array( 'GET', 'POST', 'DELETE' ) as $method ) {
+			$response        = $this->dispatch_chapter_suggestions( $method, $guid, 200, '{"enabled":true,"status":"pending"}', $sent, false );
+			$seen[ $method ] = array( $response->get_status(), $response->get_data() );
+		}
+		Feature_Flags::reset();
+
+		$off = array(
+			200,
+			array(
+				'enabled' => false,
+				'status'  => 'none',
+			),
+		);
+		$this->assertSame(
+			array(
+				'seen' => array(
+					'GET'    => $off,
+					'POST'   => $off,
+					'DELETE' => $off,
+				),
+				'sent' => array(),
+			),
+			array(
+				'seen' => $seen,
+				'sent' => $sent,
+			)
+		);
+	}
+
+	/**
+	 * Dispatch a chapter suggestions request, answering the WordPress.com request it makes.
+	 *
+	 * @param string $method          The HTTP method.
+	 * @param string $guid            The video guid.
+	 * @param int    $upstream_status The status WordPress.com answers with.
+	 * @param string $upstream_body   The body WordPress.com answers with.
+	 * @param array  $sent            Collects the method and URL of each WordPress.com request.
+	 * @param bool   $force_flag      Whether to turn the feature flag on, or leave its default.
+	 * @return \WP_REST_Response
+	 */
+	private function dispatch_chapter_suggestions( $method, $guid, $upstream_status, $upstream_body, array &$sent, $force_flag = true ) {
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$reply = static function ( $preempt, $args, $url ) use ( &$sent, $upstream_status, $upstream_body ) {
+			$sent[] = array( $args['method'], $url );
+			return array(
+				'headers'  => array(),
+				'body'     => $upstream_body,
+				'response' => array(
+					'code'    => $upstream_status,
+					'message' => '',
+				),
+				'cookies'  => array(),
+			);
+		};
+
+		$flag_filter = 'jetpack_feature_flag_enabled_' . Initializer::CHAPTER_SUGGESTIONS_FLAG;
+		if ( $force_flag ) {
+			add_filter( $flag_filter, '__return_true' );
+		}
+		add_filter( 'pre_http_request', $reply, 10, 3 );
+		$response = rest_get_server()->dispatch( new \WP_REST_Request( $method, '/wpcom/v2/videopress/' . $guid . '/chapter-suggestions' ) );
+		remove_filter( 'pre_http_request', $reply, 10 );
+		remove_filter( $flag_filter, '__return_true' );
+		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+
+		return $response;
 	}
 }

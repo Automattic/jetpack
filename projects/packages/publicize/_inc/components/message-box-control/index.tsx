@@ -28,6 +28,18 @@ export const getTemplatesPlaceholderText = () =>
 
 export const getDefaultLabel = () => __( 'Message', 'jetpack-publicize-pkg' );
 
+export const getPlaceholdersHelp = () =>
+	createInterpolateElement(
+		__(
+			'Supports placeholders like <title/> and <url/>. See the list below for all the options.',
+			'jetpack-publicize-pkg'
+		),
+		{
+			title: <PlaceholderToken>{ '{title}' }</PlaceholderToken>,
+			url: <PlaceholderToken>{ '{url}' }</PlaceholderToken>,
+		}
+	);
+
 export type MessageBoxControlProps = {
 	/** The label for the message box */
 	label: string;
@@ -103,16 +115,7 @@ export default function MessageBoxControl( {
 	const help =
 		helpProp ??
 		( templatesEnabled
-			? createInterpolateElement(
-					__(
-						'Supports placeholders like <title/> and <url/>. See the list below for all the options.',
-						'jetpack-publicize-pkg'
-					),
-					{
-						title: <PlaceholderToken>{ '{title}' }</PlaceholderToken>,
-						url: <PlaceholderToken>{ '{url}' }</PlaceholderToken>,
-					}
-				)
+			? getPlaceholdersHelp()
 			: sprintf(
 					/* translators: %d: the number of characters remaining. */
 					_n(

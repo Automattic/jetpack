@@ -207,7 +207,7 @@ class Module {
 		$slug = $this->feature::get_slug();
 
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended
-		if ( ! empty( $_GET[ self::DISABLE_MODULE_QUERY_VAR ] ) ) {
+		if ( ! empty( $_GET[ self::DISABLE_MODULE_QUERY_VAR ] ) && is_string( $_GET[ self::DISABLE_MODULE_QUERY_VAR ] ) ) {
 			// phpcs:disable WordPress.Security.NonceVerification.Recommended
 			// phpcs:disable WordPress.Security.ValidatedSanitizedInput.MissingUnslash
 			// phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized

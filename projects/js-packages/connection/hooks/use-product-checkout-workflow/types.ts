@@ -9,7 +9,7 @@ export interface UseProductCheckoutWorkflowProps {
 	adminUrl?: string;
 	/** Whether or not to connect after checkout if not connected (default false - connect before). */
 	connectAfterCheckout?: boolean;
-	/** The function used to check whether the site already has the requested product. This will be checked after registration and the checkout page will be skipped if the promise returned resolves true. */
+	/** The function used to check whether the site already has the requested product. This will be checked after registration and the checkout page will be skipped if the promise returned resolves true. A rejection or a throw stops the workflow and sets `checkoutError`. */
 	siteProductAvailabilityHandler?: ( () => Promise< boolean > | boolean ) | null;
 	/** The plugin slug that initiated the flow. */
 	from: string;
@@ -17,4 +17,6 @@ export interface UseProductCheckoutWorkflowProps {
 	quantity?: number | null;
 	/** Use blog ID instead of site suffix in the checkout URL. */
 	useBlogIdSuffix?: boolean;
+	/** Checkout Back destination; see Readme.md#checkoutbackurl-optional for restrictions and defaults. */
+	checkoutBackUrl?: string;
 }

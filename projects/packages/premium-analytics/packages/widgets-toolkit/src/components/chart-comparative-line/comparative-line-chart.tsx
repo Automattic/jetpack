@@ -36,7 +36,7 @@ import type {
 	TooltipExtraSeries,
 	ComparativeDatePointDate,
 } from './types';
-import type { BucketResolution, ChartBaseline } from '../../helpers';
+import type { BucketResolution, ChartBaseline, TooltipDateForm } from '../../helpers';
 import type { DataFormat } from '../../types';
 
 /** Series styles, with the explicit `styles` prop taking priority over `series[].options`. */
@@ -192,8 +192,8 @@ export function ComparativeLineChart( {
 	);
 
 	const formatTooltipBucket = useCallback(
-		( point: ComparativeDatePointDate ) =>
-			formatBucketTooltipDate( point, displayResolution, tickResolution ),
+		( point: ComparativeDatePointDate, form?: TooltipDateForm ) =>
+			formatBucketTooltipDate( point, displayResolution, tickResolution, form ),
 		[ displayResolution, tickResolution ]
 	);
 
@@ -238,15 +238,16 @@ export function ComparativeLineChart( {
 	);
 
 	// A percentage metric or an all-zero period pins its own axis; otherwise a
-	// padded baseline pads what the legend leaves visible. Null lets the chart fit
-	// the data above zero.
+	// padded baseline pads the data. Both read what the legend leaves visible.
+	// Null lets the chart fit the data above zero.
 	const pinnedYAxis = useMemo( () => {
-		const fixedYAxis = getFixedYAxis( dataFormat.type, isEmptyData );
+		const hiddenSeries = getHiddenSeries( resolvedChartId );
+		const visibleSeries = styledSeries.filter( s => ! hiddenSeries.has( s.label ) );
+		const fixedYAxis = getFixedYAxis( dataFormat.type, isEmptyData, visibleSeries );
 		if ( fixedYAxis || baseline !== 'padded' ) {
 			return fixedYAxis;
 		}
-		const hiddenSeries = getHiddenSeries( resolvedChartId );
-		return getPaddedYAxis( styledSeries.filter( s => ! hiddenSeries.has( s.label ) ) );
+		return getPaddedYAxis( visibleSeries );
 	}, [ dataFormat.type, isEmptyData, baseline, styledSeries, getHiddenSeries, resolvedChartId ] );
 
 	// Pinned ticks let the label format see exactly what the axis draws.

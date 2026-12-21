@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { moduleSwitchKey, useRequestedSwitches } from '../../../data/requested-switch-state';
 import { getHiddenFeatures } from '../../../data/utils/get-my-jetpack-window-state';
 import { getFeatureModuleSlug, useFeaturesNeedsAccount, withAccountNeeded } from './feature-state';
-import { PRODUCT_MODULES } from './mappings';
+import { MODULE_UPGRADE_FEATURES, PRODUCT_MODULES } from './mappings';
 import { getFeatureUnavailableReason, getModuleAvailability } from './module-availability';
 import { compareModulesByName, hasSearch, moduleFields, rankBy, searchTerms } from './search';
 import { useAllJetpackModules } from './use-all-jetpack-modules';
@@ -27,13 +27,15 @@ export type MoreFeaturesGroup = {
  * @param requested    - Switch key to the value asked of it, for a switch still in flight.
  * @param needsAccount - Whether the site has no connected owner and the current admin is not linked.
  * @param groups       - The filter pills its heading puts it under, such as Security.
+ * @param upgrade      - Where the plan that includes the module is sold, when a main feature sells it.
  * @return The module's state.
  */
 export function getModuleFeatureState(
 	$module: MyJetpackModule,
 	requested: Record< string, boolean >,
 	needsAccount = false,
-	groups: string[] = []
+	groups: string[] = [],
+	upgrade?: MainFeature[ 'upgrade' ]
 ): FeatureState {
 	const asked = requested[ moduleSwitchKey( $module.module ) ];
 
@@ -45,6 +47,7 @@ export function getModuleFeatureState(
 			plans: [],
 			groups,
 			essential: false,
+			...( upgrade && { upgrade } ),
 		} as MainFeature,
 		status: ( asked ?? $module.activated ) ? 'active' : 'inactive',
 		isSwitching: asked !== undefined,
@@ -60,6 +63,42 @@ export function getModuleFeatureState(
 		return { ...withAccountNeeded( state, $module ), status: state.status };
 	}
 	return getFeatureUnavailableReason( state ) ? { ...state, status: 'inactive' } : state;
+}
+
+/**
+ * A settings entry as a feature row: no switch, its status from the setting, and Configure to open its
+ * panel, disabled beside Upgrade where the plan lacks the setting.
+ *
+ * @param entry  - The settings entry.
+ * @param groups - The filter pills its heading puts it under.
+ * @return The entry's state.
+ */
+export function getSettingsEntryFeatureState(
+	entry: MainFeatureSettingsEntry,
+	groups: string[] = []
+): FeatureState {
+	const feature = {
+		slug: entry.slug,
+		name: entry.name,
+		description: entry.description,
+		plans: [],
+		groups,
+		essential: false,
+		...( entry.upgrade && { upgrade: entry.upgrade } ),
+	} as MainFeature;
+
+	// Sold like a plan-driven feature, and with no panel to open until the plan includes it.
+	if ( entry.upgrade ) {
+		return { feature, status: 'inactive', control: { kind: 'plan' }, settingsEntry: true };
+	}
+
+	return {
+		feature,
+		status: entry.status === 'inactive' ? 'inactive' : 'active',
+		control: { kind: 'none' },
+		settingsEntry: true,
+		...( entry.status === 'needs-setup' && { needsSetup: true as const } ),
+	};
 }
 
 /**
@@ -84,6 +123,7 @@ function getStateModule( state: FeatureState ): MyJetpackModule | null {
  * @param requested      - Switch key to the value asked of it.
  * @param hidden         - Modules that do not apply to the site, left out entirely.
  * @param needsAccount   - Whether the site has no connected owner and the current admin is not linked.
+ * @param entries        - Settings entries the site has, each listed under the heading that names it.
  * @return Non-empty groups by label, each sorted by name, with eligible ungrouped modules under Other, last.
  */
 export function groupMoreFeatures(
@@ -93,7 +133,8 @@ export function groupMoreFeatures(
 	productModules: Record< string, string >,
 	requested: Record< string, boolean >,
 	hidden: ReadonlySet< string > = new Set(),
-	needsAccount = false
+	needsAccount = false,
+	entries: MainFeatureSettingsEntry[] = []
 ): MoreFeaturesGroup[] {
 	const groupOf = new Map(
 		groups.flatMap( ( group, index ) => group.modules.map( slug => [ slug, index ] as const ) )
@@ -122,10 +163,18 @@ export function groupMoreFeatures(
 				$module,
 				requested,
 				needsAccount,
-				index === undefined ? undefined : groups[ index ].groups
+				index === undefined ? undefined : groups[ index ].groups,
+				features.find( ( { slug } ) => slug === MODULE_UPGRADE_FEATURES[ $module.module ] )?.upgrade
 			)
 		);
 	}
+	for ( const entry of entries ) {
+		const index = groups.findIndex( group => group.settings?.includes( entry.slug ) );
+		const target = index === -1 ? other : grouped[ index ].states;
+		target.push( getSettingsEntryFeatureState( entry, groups[ index ]?.groups ) );
+		target.sort( ( a, b ) => a.feature.name.localeCompare( b.feature.name ) );
+	}
+
 	// Sorted on the translated label, so the order holds in every locale.
 	grouped.sort( ( a, b ) => a.label.localeCompare( b.label ) );
 
@@ -234,7 +283,8 @@ export function useMoreFeatures( state: MainFeaturesState ): MoreFeaturesGroup[]
 							...getHiddenModules( modules ),
 							...( state.hidden_modules ?? getHiddenFeatures() ),
 						] ),
-						needsAccount
+						needsAccount,
+						state.settings_entries
 					)
 				: [],
 		[ state, modules, requested, needsAccount ]

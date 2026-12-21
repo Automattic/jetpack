@@ -11,6 +11,7 @@
 
 use Automattic\Jetpack\Assets;
 use Automattic\Jetpack\Device_Detection;
+use Automattic\Jetpack\Status;
 
 if ( ! class_exists( 'Jetpack_Custom_CSS_Enhancements' ) ) {
 	/**
@@ -23,6 +24,8 @@ if ( ! class_exists( 'Jetpack_Custom_CSS_Enhancements' ) ) {
 		 */
 		public static function add_hooks() {
 			add_action( 'init', array( __CLASS__, 'init' ) );
+			// Runs last, so that access checks such as the private site one can refuse the request first.
+			add_action( 'parse_request', array( __CLASS__, 'maybe_print_linked_custom_css' ), PHP_INT_MAX );
 			add_action( 'customize_controls_enqueue_scripts', array( __CLASS__, 'customize_controls_enqueue_scripts' ) );
 			add_action( 'customize_register', array( __CLASS__, 'customize_register' ) );
 			add_filter( 'map_meta_cap', array( __CLASS__, 'map_meta_cap' ), 20, 2 );
@@ -58,7 +61,14 @@ if ( ! class_exists( 'Jetpack_Custom_CSS_Enhancements' ) ) {
 			remove_action( 'wp_head', 'wp_custom_css_cb', 11 ); // 4.7.0 had it at 11, 4.7.1 moved it to 101.
 			remove_action( 'wp_head', 'wp_custom_css_cb', 101 );
 			add_action( 'wp_head', array( __CLASS__, 'wp_custom_css_cb' ), 101 );
+		}
 
+		/**
+		 * Print the linked stylesheet when the request asks for it.
+		 *
+		 * @since $$next-version$$
+		 */
+		public static function maybe_print_linked_custom_css() {
 			if ( isset( $_GET['custom-css'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- no changes made to the site.
 				self::print_linked_custom_css();
 			}
@@ -79,10 +89,13 @@ if ( ! class_exists( 'Jetpack_Custom_CSS_Enhancements' ) ) {
 		public static function print_linked_custom_css() {
 			$css = wp_get_custom_css();
 
+			// Shared caches must not keep a private site's stylesheet.
+			$cache_scope = ( new Status() )->is_private_site() ? 'private' : 'public';
+
 			// Ensure that route is cacheable by overriding potential decisions of other plugins
 			header_remove( 'Set-Cookie' );
 			header_remove( 'Pragma' );
-			header( 'Cache-Control: public, max-age=' . YEAR_IN_SECONDS );
+			header( 'Cache-Control: ' . $cache_scope . ', max-age=' . YEAR_IN_SECONDS );
 			header( 'Content-type: text/css' );
 			header( 'Expires: ' . gmdate( 'D, d M Y H:i:s', time() + YEAR_IN_SECONDS ) . ' GMT' );
 			echo $css; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -120,7 +133,7 @@ if ( ! class_exists( 'Jetpack_Custom_CSS_Enhancements' ) ) {
 		 *
 		 * @return array $fields Modified array to include post_content_filtered.
 		 */
-		public static function wp_post_revision_fields( $fields, $post ) {
+		public static function wp_post_revision_fields( $fields, $post = array() ) {
 			// None of the fields in $post are required to be passed in this filter.
 			if ( ! isset( $post['post_type'] ) || ! isset( $post['ID'] ) ) {
 				return $fields;

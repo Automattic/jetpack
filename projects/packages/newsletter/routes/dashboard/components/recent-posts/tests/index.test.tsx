@@ -102,6 +102,33 @@ describe( 'RecentPosts', () => {
 		);
 	} );
 
+	it( 'renders Tracking off for opens and clicks while keeping recipients and tracked rows intact', () => {
+		render(
+			<RecentPosts
+				{ ...defaultProps }
+				posts={ [
+					posts[ 0 ],
+					{
+						...posts[ 0 ],
+						id: 3,
+						title: 'Untracked newsletter',
+						recipients: 80,
+						openRatePercent: null,
+						clickRatePercent: null,
+						trackingDisabled: true,
+					},
+				] }
+			/>
+		);
+
+		expect( screen.getByText( '58%' ) ).toBeInTheDocument();
+		expect( screen.getByText( '21%' ) ).toBeInTheDocument();
+		expect( screen.getByText( '80' ) ).toBeInTheDocument();
+		expect( screen.getAllByText( 'Tracking off' ) ).toHaveLength( 2 );
+		expect( screen.queryByText( '—' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( '0%' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'decodes HTML entities in the post title and its link label', () => {
 		render(
 			<RecentPosts

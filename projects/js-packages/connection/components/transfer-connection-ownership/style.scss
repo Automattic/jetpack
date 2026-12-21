@@ -4,6 +4,11 @@
 	flex-shrink: 0;
 }
 
+// Not Stack's `justify`: that is an inline style no host could override.
+.jp-connection__transfer-ownership__actions {
+	justify-content: flex-end;
+}
+
 .jp-connection__transfer-ownership {
 	flex-shrink: 0;
 	text-align: start;

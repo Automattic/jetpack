@@ -19,9 +19,6 @@ let mockResolved = true;
 let mockFailed = false;
 
 jest.mock( '@wordpress/api-fetch' );
-jest.mock( '@automattic/jetpack-components', () => ( {
-	useGlobalNotices: () => ( { createSuccessNotice: jest.fn(), createErrorNotice: jest.fn() } ),
-} ) );
 jest.mock( '@wordpress/notices', () => ( { store: 'core/notices' } ) );
 jest.mock( '@automattic/jetpack-script-data', () => ( {
 	getScriptData: () => ( { myJetpack: { offlineFeatures: mockOfflineSeed.current } } ),
@@ -36,6 +33,8 @@ jest.mock( '@automattic/jetpack-connection/use-connection-error-notice', () => (
 jest.mock( '@wordpress/data', () => ( {
 	useDispatch: () => ( {
 		fetchModules: mockFetchModules,
+		createSuccessNotice: jest.fn(),
+		createErrorNotice: jest.fn(),
 	} ),
 	useSelect: ( selector: ( select: unknown ) => unknown ) =>
 		selector( () => ( {
@@ -78,7 +77,7 @@ describe( 'withoutPluginForcedOverrides', () => {
 			videopress: product( 'videopress', true ),
 		} );
 
-		expect( result.videopress.override ).toBe( false );
+		expect( result.videopress ).toMatchObject( { override: false, forcedOnByPlugin: true } );
 	} );
 
 	it( 'keeps the override while that plugin is not active, so a host forcing it still shows', () => {
@@ -101,20 +100,12 @@ describe( 'withoutPluginForcedOverrides', () => {
 		expect( result.videopress.override ).toBe( 'inactive' );
 	} );
 
-	it( 'follows a product to the module it runs when the slugs differ', () => {
+	it( 'keeps the override on Social, whose plugin never forces its module on', () => {
 		const modules = { publicize: mod( 'publicize', 'active' ) };
 
 		const result = withoutPluginForcedOverrides( modules, { social: product( 'social', true ) } );
 
-		expect( result.publicize.override ).toBe( false );
-	} );
-
-	it( 'leaves a module with no standalone plugin alone', () => {
-		const modules = { stats: mod( 'stats', 'active' ) };
-
-		const result = withoutPluginForcedOverrides( modules, { stats: product( 'stats', false ) } );
-
-		expect( result.stats ).toBe( modules.stats );
+		expect( result.publicize ).toBe( modules.publicize );
 	} );
 } );
 

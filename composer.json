@@ -15,9 +15,9 @@
 		"phan/phan": "5.5.2",
 		"php-parallel-lint/php-parallel-lint": "^1.4.0",
 		"php-stubs/woocommerce-stubs": ">=7.0",
-		"php-stubs/wordpress-stubs": ">=7.0",
-		"php-stubs/wordpress-tests-stubs": ">=7.0",
-		"php-stubs/wp-cli-stubs": "^2.10 || dev-master",
+		"php-stubs/wordpress-stubs": ">=7.1",
+		"php-stubs/wordpress-tests-stubs": ">=7.1",
+		"php-stubs/wp-cli-stubs": "^2.10",
 		"phpcompatibility/phpcompatibility-wp": "^2.1",
 		"sirbrillig/phpcs-changed": "^3.1.0",
 		"squizlabs/php_codesniffer": "^3.6.2 || ^4.0.0"
@@ -72,7 +72,8 @@
 		"test-js": [
 			"cd tools/cli && pnpm test",
 			"cd tools/performance && pnpm test:unit",
-			"cd tools/port-verification && pnpm test"
+			"cd tools/port-verification && pnpm test",
+			"node --test tools/partner-scripts.test.mjs"
 		],
 		"post-install-cmd": [
 			"cd tools/php-test-env && composer install"
@@ -111,11 +112,11 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"config": {
-		"use-github-api": false,
-		"sort-packages": true,
 		"allow-plugins": {
 			"dealerdirect/phpcodesniffer-composer-installer": true
-		}
+		},
+		"sort-packages": true,
+		"use-github-api": false
 	},
 	"require": {
 		"ext-json": "*"

@@ -7,22 +7,63 @@ import { __, _n } from '@wordpress/i18n';
  * Internal dependencies
  */
 import {
+	ORDERS_CHART_REQUEST,
+	useRefusableReport,
 	useReportConversionRate,
 	useReportCustomersByDate,
 	useReportOrders,
 	useReportVisitors,
+	type ReportParams,
 } from '../../src/reports';
 import {
 	STORE_PERFORMANCE_METRICS_FILTER,
 	type StorePerformanceMetric,
+	type StorePerformanceReport,
 } from '../../src/store-performance/metric';
+import type { ReportRequestOptions } from '../../src/reports/fetch-report';
 import type { DataFormat } from '@automattic/jetpack-premium-analytics-sdk';
 
 const COUNT_FORMAT: DataFormat = { type: 'number', options: { useMultipliers: true, decimals: 0 } };
 
+// Apart from the orders charts' request: the store serves those fields itself, and not this one.
+const ITEMS_SOLD_REQUEST = {
+	provider: 'auto',
+	reportFields: [ 'total_items' ],
+} as const satisfies ReportRequestOptions;
+
 /**
- * The metrics the widget owns, in tab order. Net sales and Orders read the same report, which the
- * query client runs once.
+ * The orders report Net sales and Orders read, shared with the orders charts.
+ *
+ * @param {ReportParams} params - The dashboard's report params.
+ * @return {StorePerformanceReport} The report.
+ */
+function useOrdersReport( params: ReportParams ): StorePerformanceReport {
+	return useRefusableReport( useReportOrders( params, ORDERS_CHART_REQUEST ) );
+}
+
+/**
+ * The orders report Items sold reads.
+ *
+ * @param {ReportParams} params - The dashboard's report params.
+ * @return {StorePerformanceReport} The report.
+ */
+function useItemsSoldReport( params: ReportParams ): StorePerformanceReport {
+	return useRefusableReport( useReportOrders( params, ITEMS_SOLD_REQUEST ) );
+}
+
+/**
+ * The report Customers reads.
+ *
+ * @param {ReportParams} params - The dashboard's report params.
+ * @return {StorePerformanceReport} The report.
+ */
+function useCustomersReport( params: ReportParams ): StorePerformanceReport {
+	return useRefusableReport( useReportCustomersByDate( params ) );
+}
+
+/**
+ * The metrics the widget owns, in tab order. Each one's report names its own source, so a store can
+ * serve some itself while WordPress.com refuses the others.
  */
 export const STORE_PERFORMANCE_METRICS: StorePerformanceMetric[] = [
 	{
@@ -35,7 +76,7 @@ export const STORE_PERFORMANCE_METRICS: StorePerformanceMetric[] = [
 		),
 		field: 'orders_value_net',
 		dataFormat: { type: 'currency', options: { useMultipliers: true } },
-		useReport: useReportOrders,
+		useReport: useOrdersReport,
 	},
 	{
 		id: 'orders',
@@ -50,7 +91,7 @@ export const STORE_PERFORMANCE_METRICS: StorePerformanceMetric[] = [
 		countLabel: count =>
 			/* translators: %s: number of orders. */
 			_n( '%s Order', '%s Orders', count, 'jetpack-woocommerce-stats-pkg' ),
-		useReport: useReportOrders,
+		useReport: useOrdersReport,
 	},
 	{
 		id: 'visitors',
@@ -93,7 +134,22 @@ export const STORE_PERFORMANCE_METRICS: StorePerformanceMetric[] = [
 		countLabel: count =>
 			/* translators: %s: number of customers. */
 			_n( '%s Customer', '%s Customers', count, 'jetpack-woocommerce-stats-pkg' ),
-		useReport: useReportCustomersByDate,
+		useReport: useCustomersReport,
+	},
+	{
+		id: 'items-sold',
+		order: 60,
+		label: __( 'Items sold', 'jetpack-woocommerce-stats-pkg' ),
+		description: __(
+			'Track how many items your store sells over time, to see which periods move the most stock.',
+			'jetpack-woocommerce-stats-pkg'
+		),
+		field: 'total_items',
+		dataFormat: COUNT_FORMAT,
+		countLabel: count =>
+			/* translators: %s: number of items sold. */
+			_n( '%s Item', '%s Items', count, 'jetpack-woocommerce-stats-pkg' ),
+		useReport: useItemsSoldReport,
 	},
 ];
 

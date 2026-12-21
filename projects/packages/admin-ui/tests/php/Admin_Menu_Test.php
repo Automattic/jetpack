@@ -122,8 +122,6 @@ class Admin_Menu_Test extends TestCase {
 		wp_deregister_script( 'jetpack-admin-ui-upgrade-menu' );
 		wp_dequeue_style( Admin_Menu::HIDE_CORE_NOTICES_HANDLE );
 		wp_deregister_style( Admin_Menu::HIDE_CORE_NOTICES_HANDLE );
-		wp_dequeue_style( Admin_Menu::DESIGN_TOKENS_HANDLE );
-		wp_deregister_style( Admin_Menu::DESIGN_TOKENS_HANDLE );
 		wp_dequeue_script( 'wp-theme' );
 		wp_deregister_script( 'wp-theme' );
 	}
@@ -229,7 +227,6 @@ class Admin_Menu_Test extends TestCase {
 	public function test_add_menu_covers_the_admin_page_fallback_hook() {
 		wp_set_current_user( self::$editor_user_id );
 		wp_dequeue_style( 'wp-theme' );
-		wp_deregister_style( 'wp-theme' );
 
 		Admin_Menu::add_menu( 'Test', 'Test', 'edit_posts', 'fallback_menu', '__return_null' );
 		$wp_suffix = add_submenu_page( 'jetpack', 'Test', 'Test', 'edit_posts', 'fallback_menu', '__return_null' );
@@ -237,7 +234,7 @@ class Admin_Menu_Test extends TestCase {
 		$this->assertSame( 'admin_page_fallback_menu', $wp_suffix );
 		$this->assertNotFalse( has_action( 'load-' . $wp_suffix, array( Admin_Menu::class, 'hide_core_admin_notices' ) ) );
 		Admin_Menu::maybe_enqueue_design_tokens( $wp_suffix );
-		$this->assertTrue( wp_style_is( Admin_Menu::DESIGN_TOKENS_HANDLE, 'enqueued' ) );
+		$this->assertTrue( wp_style_is( 'wp-theme', 'enqueued' ) );
 	}
 
 	/**
@@ -724,37 +721,6 @@ class Admin_Menu_Test extends TestCase {
 	}
 
 	/**
-	 * Bundled tokens enqueue when Core has not registered the wp-theme style.
-	 *
-	 * @return void
-	 */
-	public function test_enqueue_design_tokens_falls_back_when_wp_theme_style_is_unregistered() {
-		wp_dequeue_style( 'wp-theme' );
-		wp_deregister_style( 'wp-theme' );
-
-		Admin_Menu::enqueue_design_tokens();
-
-		$this->assertTrue( wp_style_is( Admin_Menu::DESIGN_TOKENS_HANDLE, 'enqueued' ) );
-		$this->assertFalse( wp_style_is( 'wp-theme', 'registered' ) );
-	}
-
-	/**
-	 * Core/Gutenberg's wp-theme style is used when that handle is registered.
-	 *
-	 * @return void
-	 */
-	public function test_enqueue_design_tokens_uses_wp_theme_when_registered() {
-		if ( ! wp_style_is( 'wp-theme', 'registered' ) ) {
-			wp_register_style( 'wp-theme', 'https://example.com/wp-theme.css', array(), '7.1' );
-		}
-
-		Admin_Menu::enqueue_design_tokens();
-
-		$this->assertTrue( wp_style_is( 'wp-theme', 'enqueued' ) );
-		$this->assertFalse( wp_style_is( Admin_Menu::DESIGN_TOKENS_HANDLE, 'enqueued' ) );
-	}
-
-	/**
 	 * Upgrade menu stylesheet is enqueued for a free-plan site.
 	 *
 	 * The sidebar is visible everywhere in wp-admin, so styles must load globally.
@@ -973,6 +939,29 @@ class Admin_Menu_Test extends TestCase {
 		$this->render_menu();
 
 		$this->assertNotContains( 'gate-off', $this->get_submenu_slugs() );
+	}
+
+	/**
+	 * A page reads back the gate its menu item declared, and nothing for an item without one.
+	 */
+	public function test_get_feature_gate() {
+		Admin_Menu::add_menu(
+			'Gated',
+			'Gated',
+			'manage_options',
+			'gate-module',
+			'__return_null',
+			null,
+			array(
+				'module' => 'seo-tools',
+				'key'    => 'jetpack-seo',
+			)
+		);
+		Admin_Menu::add_menu( 'Ungated', 'Ungated', 'manage_options', 'gate-none', '__return_null', null, array( 'key' => 'none' ) );
+
+		$this->assertSame( array( 'module' => 'seo-tools' ), Admin_Menu::get_feature_gate( 'gate-module' ) );
+		$this->assertNull( Admin_Menu::get_feature_gate( 'gate-none' ) );
+		$this->assertNull( Admin_Menu::get_feature_gate( 'not-registered' ) );
 	}
 
 	/**
@@ -1641,18 +1630,6 @@ class Admin_Menu_Test extends TestCase {
 		Admin_Menu::add_top_level_menu( 'Quiet', 'Quiet', 'manage_options', 'top-notices', '__return_null' );
 
 		$this->assertFalse( has_action( 'load-toplevel_page_top-notices', array( Admin_Menu::class, 'hide_core_admin_notices' ) ) );
-	}
-
-	/**
-	 * Registering a top-level item does not opt its page into the design tokens.
-	 */
-	public function test_add_top_level_menu_does_not_enqueue_design_tokens() {
-		wp_set_current_user( self::$admin_user_id );
-
-		Admin_Menu::add_top_level_menu( 'Tokens', 'Tokens', 'manage_options', 'top-tokens', '__return_null' );
-		Admin_Menu::maybe_enqueue_design_tokens( 'toplevel_page_top-tokens' );
-
-		$this->assertFalse( wp_style_is( Admin_Menu::DESIGN_TOKENS_HANDLE, 'enqueued' ) );
 	}
 
 	/**

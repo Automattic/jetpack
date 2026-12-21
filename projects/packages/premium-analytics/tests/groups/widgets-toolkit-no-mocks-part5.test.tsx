@@ -2,6 +2,7 @@
 
 import '../../packages/widgets-toolkit/src/components/external-link/__tests__/external-link.test';
 import '../../packages/widgets-toolkit/src/components/widget-data-table/__tests__/widget-data-table.test';
+import '../../packages/widgets-toolkit/src/report-exports/__tests__/ai-companies.test';
 import '../../packages/widgets-toolkit/src/report-exports/__tests__/authors-aggregate.test';
 import '../../packages/widgets-toolkit/src/report-exports/__tests__/clicks-aggregate.test';
 import '../../packages/widgets-toolkit/src/report-exports/__tests__/clicks-csv-group.test';
