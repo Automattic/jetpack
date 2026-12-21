@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { store as blockEditorStore } from '@wordpress/block-editor';
 import { createBlock, getBlockType, registerBlockType } from '@wordpress/blocks';
-import { createRegistry, RegistryProvider, useDispatch, useSelect } from '@wordpress/data';
+import { dispatch, select, subscribe, useDispatch, useSelect } from '@wordpress/data';
 import WhatsAppButtonEdit from '../edit';
 
 const defaultAttributes = {
@@ -42,12 +42,13 @@ test( 'assigns colorClass attribute to the block wrapper', () => {
 } );
 
 describe( 'automatic country code', () => {
-	let registry;
+	const originalFetch = global.fetch;
 	let persistentChanges;
+	let unsubscribe;
 
 	const ConnectedEdit = ( { clientId } ) => {
 		const attributes = useSelect(
-			select => select( blockEditorStore ).getBlockAttributes( clientId ),
+			registrySelect => registrySelect( blockEditorStore ).getBlockAttributes( clientId ),
 			[ clientId ]
 		);
 		const { updateBlockAttributes } = useDispatch( blockEditorStore );
@@ -62,29 +63,25 @@ describe( 'automatic country code', () => {
 
 	const insertButton = () => {
 		const block = createBlock( 'jetpack/whatsapp-button' );
-		registry.dispatch( blockEditorStore ).insertBlock( block );
+		dispatch( blockEditorStore ).insertBlock( block );
 
-		let lastBlocks = registry.select( blockEditorStore ).getBlocks();
-		registry.subscribe( () => {
-			const blocks = registry.select( blockEditorStore ).getBlocks();
+		let lastBlocks = select( blockEditorStore ).getBlocks();
+		unsubscribe = subscribe( () => {
+			const blocks = select( blockEditorStore ).getBlocks();
 			if ( blocks !== lastBlocks ) {
 				lastBlocks = blocks;
-				if ( registry.select( blockEditorStore ).isLastBlockChangePersistent() ) {
+				if ( select( blockEditorStore ).isLastBlockChangePersistent() ) {
 					persistentChanges.push( blocks );
 				}
 			}
 		} );
 
-		render(
-			<RegistryProvider value={ registry }>
-				<ConnectedEdit clientId={ block.clientId } />
-			</RegistryProvider>
-		);
+		render( <ConnectedEdit clientId={ block.clientId } /> );
 		return block.clientId;
 	};
 
 	const getCountryCode = clientId =>
-		registry.select( blockEditorStore ).getBlockAttributes( clientId ).countryCode;
+		select( blockEditorStore ).getBlockAttributes( clientId ).countryCode;
 
 	beforeAll( () => {
 		if ( ! getBlockType( 'jetpack/whatsapp-button' ) ) {
@@ -102,8 +99,7 @@ describe( 'automatic country code', () => {
 	} );
 
 	beforeEach( () => {
-		registry = createRegistry();
-		registry.register( blockEditorStore );
+		dispatch( blockEditorStore ).resetBlocks( [] );
 		persistentChanges = [];
 		global.fetch = jest.fn().mockResolvedValue( {
 			ok: true,
@@ -112,7 +108,8 @@ describe( 'automatic country code', () => {
 	} );
 
 	afterEach( () => {
-		delete global.fetch;
+		unsubscribe();
+		global.fetch = originalFetch;
 	} );
 
 	test( 'sets the detected country code without adding undo steps after insertion', async () => {
@@ -127,9 +124,7 @@ describe( 'automatic country code', () => {
 		await waitFor( () => expect( getCountryCode( clientId ) ).toBe( '44GB' ) );
 
 		await act( async () => {
-			registry
-				.dispatch( blockEditorStore )
-				.updateBlockAttributes( clientId, { countryCode: undefined } );
+			dispatch( blockEditorStore ).updateBlockAttributes( clientId, { countryCode: undefined } );
 		} );
 
 		expect( getCountryCode( clientId ) ).toBeUndefined();
