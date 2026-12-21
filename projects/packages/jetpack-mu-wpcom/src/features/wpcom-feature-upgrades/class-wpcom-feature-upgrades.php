@@ -46,7 +46,7 @@ class WPCOM_Feature_Upgrades {
 	 */
 	const PRODUCTS = array(
 		'search' => array(
-			'slug' => 'wpcom_search',
+			'slug' => 'jetpack_search',
 			'name' => 'Jetpack Search', // Product name, do not translate.
 		),
 	);

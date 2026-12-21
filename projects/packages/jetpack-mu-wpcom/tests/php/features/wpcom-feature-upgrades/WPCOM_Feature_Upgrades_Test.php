@@ -174,7 +174,7 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertSame( '', $upgrade['path'] );
 		$this->assertSame( 'Jetpack Search', $upgrade['name'] );
-		$this->assertStringStartsWith( 'https://wordpress.com/checkout/' . wpcom_get_site_slug() . '/wpcom_search?', $upgrade['url'] );
+		$this->assertStringStartsWith( 'https://wordpress.com/checkout/' . wpcom_get_site_slug() . '/jetpack_search?', $upgrade['url'] );
 		$this->assertSame( admin_url( $expected ), $query['redirect_to'] );
 		$this->assertSame( admin_url( $expected ), $query['checkoutBackUrl'] );
 		$this->assertSame( $source, $query['source'] ?? null );
