@@ -164,6 +164,24 @@ describe( 'resolveLeaderboardEntries', () => {
 		expect( result.map( ( { currentShare } ) => currentShare ) ).toEqual( [ 100, 50, 20, 10 ] );
 	} );
 
+	it( 'sizes each section against its own rows, and gives a heading no bar', () => {
+		const result = resolveLeaderboardEntries(
+			toEntries( [
+				{ currentValue: 60, heading: true },
+				{ currentValue: 40 },
+				{ currentValue: 20 },
+				{ currentValue: 900, heading: true },
+				{ currentValue: 800 },
+				{ currentValue: 100 },
+			] ),
+			{ includePrevious: false }
+		);
+
+		expect( result.map( ( { currentShare } ) => currentShare ) ).toEqual( [
+			0, 100, 50, 0, 100, 12.5,
+		] );
+	} );
+
 	it( 'sizes an entry past scaledCount against the others, up to a full bar', () => {
 		const result = resolveLeaderboardEntries(
 			toEntries( [ { currentValue: 40 }, { currentValue: 10 }, { currentValue: 90 } ] ),

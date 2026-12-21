@@ -459,7 +459,8 @@ class Comment_Form {
 		$this->register_assets();
 
 		if ( ! $this->settings_printed ) {
-			$strings = array(
+			$require_name_email = (bool) get_option( 'require_name_email' );
+			$strings            = array(
 				'reply'               => _x( 'Reply', 'verb', 'jetpack-comments' ),
 				'commentLabel'        => _x( 'Comment', 'noun', 'jetpack-comments' ),
 				'replyLabel'          => _x( 'Reply', 'noun', 'jetpack-comments' ),
@@ -467,12 +468,12 @@ class Comment_Form {
 				'placeholder'         => __( 'Write a comment...', 'jetpack-comments' ),
 				/* translators: The empty reply box's placeholder. */
 				'replyPlaceholder'    => __( 'Write a reply...', 'jetpack-comments' ),
-				'name'                => __( 'Name', 'jetpack-comments' ),
-				'email'               => __( 'Email', 'jetpack-comments' ),
+				'name'                => $require_name_email ? __( 'Name', 'jetpack-comments' ) : __( 'Name (optional)', 'jetpack-comments' ),
+				'email'               => $require_name_email ? __( 'Email', 'jetpack-comments' ) : __( 'Email (optional)', 'jetpack-comments' ),
 				'emailHint'           => __( 'Address never made public', 'jetpack-comments' ),
 				'emailHasAccount'     => __( 'That email belongs to a WordPress.com account. Log in with WordPress.com to use it, or enter a different email.', 'jetpack-comments' ),
 				'website'             => __( 'Website (optional)', 'jetpack-comments' ),
-				'intro'               => __( 'Enter your name and email to comment.', 'jetpack-comments' ),
+				'intro'               => $require_name_email ? __( 'Enter your name and email to comment.', 'jetpack-comments' ) : __( 'Enter your name and email, or leave them blank.', 'jetpack-comments' ),
 				'continueAsGuest'     => __( 'Continue as a guest', 'jetpack-comments' ),
 				'postWithoutSaving'   => __( 'No, thanks. I just want to post a comment', 'jetpack-comments' ),
 				'save'                => __( 'Save', 'jetpack-comments' ),

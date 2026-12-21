@@ -424,9 +424,11 @@ class Subscriber_Stats_Controller_Test extends BaseTestCase {
 		$this->assertSame( 122, $by_id[ $matched_id ]['recipients'] );
 		$this->assertSame( 58.0, $by_id[ $matched_id ]['openRatePercent'] );
 		$this->assertSame( 21.0, $by_id[ $matched_id ]['clickRatePercent'] );
+		$this->assertFalse( $by_id[ $matched_id ]['trackingDisabled'] );
 		$this->assertNull( $by_id[ $unmatched_id ]['recipients'] );
 		$this->assertNull( $by_id[ $unmatched_id ]['openRatePercent'] );
 		$this->assertNull( $by_id[ $unmatched_id ]['clickRatePercent'] );
+		$this->assertFalse( $by_id[ $unmatched_id ]['trackingDisabled'] );
 		$this->assertSame( get_permalink( $matched_id ), $by_id[ $matched_id ]['url'] );
 		$this->assertSame( get_permalink( $unmatched_id ), $by_id[ $unmatched_id ]['url'] );
 		$this->assertSame( '(no title)', $by_id[ $unmatched_id ]['title'] );
@@ -506,6 +508,58 @@ class Subscriber_Stats_Controller_Test extends BaseTestCase {
 		$this->assertSame( 5, $response['posts'][0]['recipients'] );
 		$this->assertNull( $response['posts'][0]['openRatePercent'] );
 		$this->assertNull( $response['posts'][0]['clickRatePercent'] );
+	}
+
+	public function test_marks_tracking_disabled_posts_and_excludes_them_from_email_totals() {
+		$tracked_id   = $this->insert_post( 'Tracked post', 'publish', gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) );
+		$untracked_id = $this->insert_post( 'Untracked post', 'publish', gmdate( 'Y-m-d H:i:s', time() - ( 2 * DAY_IN_SECONDS ) ) );
+		$this->set_query_posts( array( $tracked_id, $untracked_id ) );
+		$this->set_email_summary_response(
+			array(
+				'posts' => array(
+					array(
+						'id'                => $tracked_id,
+						'total_sends'       => 100,
+						'opens_rate'        => 50,
+						'clicks_rate'       => 20,
+						'unique_opens'      => 50,
+						'unique_clicks'     => 20,
+						'tracking_disabled' => false,
+					),
+					array(
+						'id'                => $untracked_id,
+						'total_sends'       => 80,
+						'opens_rate'        => 12,
+						'clicks_rate'       => 4,
+						'unique_opens'      => 10,
+						'unique_clicks'     => 3,
+						'tracking_disabled' => true,
+					),
+				),
+			)
+		);
+
+		$response = $this->controller->get_recent_posts();
+		$by_id    = array_column( $response['posts'], null, 'id' );
+
+		$this->assertSame( 100, $by_id[ $tracked_id ]['recipients'] );
+		$this->assertSame( 50.0, $by_id[ $tracked_id ]['openRatePercent'] );
+		$this->assertSame( 20.0, $by_id[ $tracked_id ]['clickRatePercent'] );
+		$this->assertFalse( $by_id[ $tracked_id ]['trackingDisabled'] );
+
+		$this->assertSame( 80, $by_id[ $untracked_id ]['recipients'] );
+		$this->assertNull( $by_id[ $untracked_id ]['openRatePercent'] );
+		$this->assertNull( $by_id[ $untracked_id ]['clickRatePercent'] );
+		$this->assertTrue( $by_id[ $untracked_id ]['trackingDisabled'] );
+
+		$this->assertSame(
+			array(
+				'sends'        => 100,
+				'uniqueOpens'  => 50,
+				'uniqueClicks' => 20,
+			),
+			$response['emailTotals']
+		);
 	}
 
 	public function test_returns_local_posts_when_email_summary_fails() {

@@ -98,4 +98,37 @@ body.jetpack_page_jetpack-newsletter {
 			padding-block-end: calc(#{$jetpack-newsletter-inset} * 4);
 		}
 	}
+
+	// Temporary: WordPress/gutenberg#86829 fade cells shift colgroup widths beside
+	// inlined DataViews 22.1.0 CSS. Remove once @wordpress/dataviews >= 22.2.0
+	// ships (Automattic/jetpack#56166).
+	.dataviews-view-table:not(:has(> colgroup > col.dataviews-view-table__col-scroll-fade)) {
+
+		tr::before,
+		tr::after {
+			content: none;
+			display: none;
+		}
+
+		tbody tr > * {
+			background-image: none;
+		}
+
+		tbody tr {
+			border-block-start-color: var(--wpds-color-stroke-surface-neutral-weak);
+		}
+
+		tbody tr.is-selected,
+		tbody tr.is-selected + tr {
+			border-block-start-color: var(--wpds-color-stroke-surface-brand);
+		}
+
+		tr > :first-child {
+			padding-inline-start: $jetpack-newsletter-inset;
+		}
+
+		tr > :last-child {
+			padding-inline-end: $jetpack-newsletter-inset;
+		}
+	}
 }

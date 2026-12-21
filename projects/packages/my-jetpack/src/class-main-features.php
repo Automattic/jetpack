@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\My_Jetpack;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Plugins_Installer;
+use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 
@@ -125,7 +126,6 @@ class Main_Features {
 
 		$definitions[ $locale ] = array(
 			'activity-log'      => array(
-				'info_url'            => 'https://jetpack.com/security/activity-log/',
 				'docs_url'            => 'https://jetpack.com/support/activity-log/',
 				'name'                => __( 'Activity Log', 'jetpack-my-jetpack' ),
 				'description'         => __( 'See what changed on your site, when it happened, and who did it.', 'jetpack-my-jetpack' ),
@@ -158,7 +158,6 @@ class Main_Features {
 				'paid_feature'        => 'full-activity-log',
 			),
 			'anti-spam'         => array(
-				'info_url'            => 'https://akismet.com/',
 				'docs_url'            => 'https://akismet.com/support/',
 				'name'                => __( 'Akismet Anti-spam', 'jetpack-my-jetpack' ),
 				'description'         => __( 'Stop comment and form spam without making visitors solve CAPTCHAs.', 'jetpack-my-jetpack' ),
@@ -194,7 +193,6 @@ class Main_Features {
 				'paid_product'        => __( 'Jetpack Akismet Anti-spam', 'jetpack-my-jetpack' ),
 			),
 			'backup'            => array(
-				'info_url'         => 'https://jetpack.com/backup/',
 				'docs_url'         => 'https://jetpack.com/support/backup/',
 				'name'             => __( 'VaultPress Backup', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Get your site back online in one click if anything goes wrong.', 'jetpack-my-jetpack' ),
@@ -222,7 +220,6 @@ class Main_Features {
 				'paid_product'     => __( 'Jetpack VaultPress Backup', 'jetpack-my-jetpack' ),
 			),
 			'blaze'             => array(
-				'info_url'         => 'https://jetpack.com/blaze/',
 				'docs_url'         => 'https://jetpack.com/support/blaze/',
 				'name'             => __( 'Blaze Ads', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Put your best posts in front of new readers on WordPress.com and Tumblr.', 'jetpack-my-jetpack' ),
@@ -245,7 +242,6 @@ class Main_Features {
 				),
 			),
 			'boost'             => array(
-				'info_url'         => 'https://jetpack.com/boost/',
 				'docs_url'         => 'https://jetpack.com/support/jetpack-boost/',
 				'name'             => __( 'Boost', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Make your site load faster in a few clicks, no developer required.', 'jetpack-my-jetpack' ),
@@ -275,7 +271,6 @@ class Main_Features {
 				'paid_product'     => __( 'Jetpack Boost', 'jetpack-my-jetpack' ),
 			),
 			'crm'               => array(
-				'info_url'         => 'https://jetpackcrm.com/',
 				'docs_url'         => 'https://kb.jetpackcrm.com/article-categories/getting-started/',
 				'name'             => __( 'Jetpack CRM', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Keep every lead and customer in one place, right inside WordPress.', 'jetpack-my-jetpack' ),
@@ -304,7 +299,6 @@ class Main_Features {
 				'paid_product'     => __( 'Jetpack CRM Entrepreneur', 'jetpack-my-jetpack' ),
 			),
 			'jetpack-ai'        => array(
-				'info_url'            => 'https://jetpack.com/ai/',
 				'docs_url'            => 'https://jetpack.com/support/create-better-content-with-jetpack-ai/',
 				'name'                => __( 'Jetpack AI', 'jetpack-my-jetpack' ),
 				'description'         => self::get_ai_description(),
@@ -339,7 +333,6 @@ class Main_Features {
 				'paid_product'        => __( 'Jetpack AI', 'jetpack-my-jetpack' ),
 			),
 			'jetpack-forms'     => array(
-				'info_url'                  => 'https://jetpack.com/forms/',
 				'docs_url'                  => 'https://jetpack.com/support/jetpack-blocks/contact-form/',
 				'name'                      => __( 'Forms', 'jetpack-my-jetpack' ),
 				'description'               => __( 'From quick contact forms to multistep surveys, everything you need is included.', 'jetpack-my-jetpack' ),
@@ -369,7 +362,6 @@ class Main_Features {
 				'paid_feature'              => 'field-file',
 			),
 			'monetize'          => array(
-				'info_url'         => 'https://jetpack.com/growth/',
 				'docs_url'         => 'https://jetpack.com/support/features-earn/',
 				'name'             => __( 'Monetize', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Earn from your site with paid subscriptions, donations, and ads.', 'jetpack-my-jetpack' ),
@@ -397,7 +389,6 @@ class Main_Features {
 				'also_included_in' => array( 'creator', 'growth' ),
 			),
 			'newsletter'        => array(
-				'info_url'            => 'https://jetpack.com/newsletter/',
 				'docs_url'            => 'https://jetpack.com/support/newsletter/',
 				'name'                => __( 'Newsletter', 'jetpack-my-jetpack' ),
 				'description'         => __( 'Build your subscriber list and email your newsletter automatically.', 'jetpack-my-jetpack' ),
@@ -436,7 +427,6 @@ class Main_Features {
 				'plans'               => array( 'growth', 'pro', 'complete' ),
 			),
 			'podcast'           => array(
-				'info_url'         => 'https://jetpack.com/podcast/',
 				'docs_url'         => 'https://jetpack.com/support/jetpack-podcast/',
 				'name'             => __( 'Podcast', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Start a podcast on your own site and reach listeners on every major app.', 'jetpack-my-jetpack' ),
@@ -464,7 +454,6 @@ class Main_Features {
 				'plans'            => array( 'growth', 'pro', 'complete' ),
 			),
 			'protect-dashboard' => array(
-				'info_url'         => 'https://jetpack.com/protect/',
 				'docs_url'         => 'https://jetpack.com/support/jetpack-protect/',
 				'name'             => __( 'Protect', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Get warned about vulnerable plugins and stop login attacks on your site.', 'jetpack-my-jetpack' ),
@@ -498,7 +487,6 @@ class Main_Features {
 				'paid_product'     => __( 'Jetpack Scan', 'jetpack-my-jetpack' ),
 			),
 			'search'            => array(
-				'info_url'            => 'https://jetpack.com/search/',
 				'docs_url'            => 'https://jetpack.com/support/search/',
 				'name'                => __( 'Search', 'jetpack-my-jetpack' ),
 				'description'         => __( 'Help your visitors find the right post or product as they type.', 'jetpack-my-jetpack' ),
@@ -535,7 +523,6 @@ class Main_Features {
 				'paid_product'        => __( 'Jetpack Search', 'jetpack-my-jetpack' ),
 			),
 			'seo'               => array(
-				'info_url'         => 'https://jetpack.com/support/seo-tools/',
 				'docs_url'         => 'https://jetpack.com/support/seo-tools/',
 				'name'             => __( 'SEO', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Control how your site appears in search results, social shares, and AI tools.', 'jetpack-my-jetpack' ),
@@ -559,7 +546,6 @@ class Main_Features {
 				'plans'            => array(),
 			),
 			'social'            => array(
-				'info_url'         => 'https://jetpack.com/social/',
 				'docs_url'         => 'https://jetpack.com/support/jetpack-social/',
 				'name'             => __( 'Social', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Share your posts to your social networks automatically when you publish.', 'jetpack-my-jetpack' ),
@@ -590,7 +576,6 @@ class Main_Features {
 				'paid_product'     => __( 'Jetpack Social', 'jetpack-my-jetpack' ),
 			),
 			'stats'             => array(
-				'info_url'         => 'https://jetpack.com/stats/',
 				'docs_url'         => 'https://jetpack.com/support/jetpack-stats/',
 				'name'             => __( 'Stats', 'jetpack-my-jetpack' ),
 				'description'      => __( 'See how many people visit your site and which posts they read.', 'jetpack-my-jetpack' ),
@@ -620,7 +605,6 @@ class Main_Features {
 				'paid_product'     => __( 'Jetpack Stats', 'jetpack-my-jetpack' ),
 			),
 			'videopress'        => array(
-				'info_url'            => 'https://jetpack.com/videopress/',
 				'docs_url'            => 'https://jetpack.com/support/jetpack-videopress/',
 				'name'                => __( 'VideoPress', 'jetpack-my-jetpack' ),
 				'description'         => __( 'Share ad-free, high-quality video that keeps visitors on your site.', 'jetpack-my-jetpack' ),
@@ -814,6 +798,20 @@ class Main_Features {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Where a feature's "Learn more" link goes: a Jetpack redirect, with its own source on WordPress.com.
+	 *
+	 * Add both sources to the redirects manager before adding a feature: an unknown source opens the Jetpack connection page.
+	 *
+	 * @param string $slug The My Jetpack feature slug.
+	 * @return string
+	 */
+	private static function get_info_url( $slug ) {
+		$prefix = ( new Host() )->is_wpcom_platform() ? 'my-jetpack-learn-more-wpcom-' : 'my-jetpack-learn-more-';
+
+		return Redirect::get_url( $prefix . $slug );
 	}
 
 	/**
@@ -1544,7 +1542,7 @@ class Main_Features {
 				'plans'            => self::get_plan_badges( $definition, $local ),
 				// The filter pills' categories, kept when those bundles go off sale and drop out of `plans`.
 				'groups'           => array_values( array_intersect( array_merge( $definition['plans'] ?? array(), $definition['also_included_in'] ?? array() ), self::FILTER_GROUPS ) ),
-				'info_url'         => $definition['info_url'],
+				'info_url'         => self::get_info_url( $slug ),
 				'docs_url'         => self::filter_docs_url( $definition['docs_url'], $slug ),
 				// Join keys: the UI reads live state from the module and plugin it names,
 				// so the catalog never ships a status of its own.

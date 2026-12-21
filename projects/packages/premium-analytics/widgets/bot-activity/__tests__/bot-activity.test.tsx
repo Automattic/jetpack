@@ -72,7 +72,7 @@ describe( 'BotActivity', () => {
 		jest.useRealTimers();
 	} );
 
-	it( 'lists the groups in the order the template gives them', async () => {
+	it( 'lists the AI groups first, then the rest by requests', async () => {
 		renderWidget();
 
 		await expect(
@@ -80,8 +80,8 @@ describe( 'BotActivity', () => {
 		).resolves.toBeInTheDocument();
 		expect( groupRows() ).toEqual( [
 			'View the bots in AI training',
+			'View the bots in Identified bots',
 			'View the bots in Search engines',
-			'View the bots in Other known bots',
 		] );
 	} );
 
