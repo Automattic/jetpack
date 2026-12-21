@@ -2004,12 +2004,13 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	/**
 	 * Download-history inputs on a site limited to the last 30 days, which start 29 days ago.
 	 *
-	 * @return array<string, array{0: array<string, int|string>, 1: int, 2: ?int}> Input with days as days ago, the age of the site in days, and the days it reads or null when refused.
+	 * @return array<string, array{0: array<string, int|string>, 1: ?int, 2: ?int}> Input with days as days ago, the age of the site in days or null when unknown, and the days it reads or null when refused.
 	 */
 	public static function limited_download_history_cases(): array {
 		$cases = array(
 			'defaults'                    => array( array(), 900, 30 ),
 			'defaults on a week-old site' => array( array(), 7, 8 ),
+			'defaults, creation unknown'  => array( array(), null, 30 ),
 			'from the first day covered'  => array( array( 'from' => 29 ), 900, 30 ),
 			'from the day before'         => array( array( 'from' => 30 ), 900, null ),
 			'to a day before the window'  => array( array( 'to' => 40 ), 900, null ),
@@ -2032,14 +2033,14 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 * @dataProvider limited_download_history_cases
 	 */
 	#[DataProvider( 'limited_download_history_cases' )]
-	public function test_download_history_follows_the_plan_window( array $input, int $site_age, ?int $days ): void {
+	public function test_download_history_follows_the_plan_window( array $input, ?int $site_age, ?int $days ): void {
 		$ago = static function ( int $n ): string {
 			return gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . " -$n days" ) );
 		};
 		foreach ( array_intersect_key( $input, array_flip( array( 'from', 'to' ) ) ) as $name => $n ) {
 			$input[ $name ] = $ago( $n );
 		}
-		set_transient( 'jetpack_assumed_site_creation_date', $ago( $site_age ) . ' 10:00:00' );
+		set_transient( 'jetpack_assumed_site_creation_date', null === $site_age ? 'unknown' : $ago( $site_age ) . ' 10:00:00' );
 		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( 'akismet' ) ) ) ) );
 		$requests = $this->filter_wpcom_stats(
 			array(
@@ -2063,6 +2064,27 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		}
 		$this->assertSame( array( 'day', $days ), array( $requests['get_visits']['unit'], $requests['get_visits']['quantity'] ) );
 		$this->assertSame( array( $ago( $days - 1 ), $ago( 0 ) ), array( $result['from'], $result['to'] ) );
+	}
+
+	public function test_download_history_by_week_starts_at_the_first_whole_week_of_a_limited_plan(): void {
+		set_transient( 'jetpack_assumed_site_creation_date', '2020-03-15 10:00:00' );
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( 'akismet' ) ) ) ) );
+		$this->filter_wpcom_stats(
+			array(
+				'get_visits' => array(
+					'fields' => array( 'period', 'views' ),
+					'data'   => array(),
+				),
+			)
+		);
+
+		$result = Stats_Abilities::download_history( array( 'period' => 'week' ) );
+
+		delete_transient( 'jetpack_assumed_site_creation_date' );
+		delete_option( 'jetpack_active_plan' );
+		$earliest = strtotime( current_time( 'Y-m-d' ) . ' -29 days' );
+		$this->assertIsArray( $result );
+		$this->assertSame( gmdate( 'Y-m-d', strtotime( 'monday', $earliest ) ), $result['from'] );
 	}
 
 	/**
