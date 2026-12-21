@@ -50,17 +50,13 @@ class WPCOM_Feature_Definitions {
 					__( 'Filter events by activity type and date range', 'jetpack-mu-wpcom' ),
 				),
 			),
-			// Only Business and Commerce include self-serve backups, so the copy names them: My Jetpack
-			// still counts Backup as included on Personal and Premium (JETPACK-4176).
+			// Only Business and Commerce include self-serve backups, so the copy names them and lists nothing as
+			// included: My Jetpack still counts Backup as included on Personal and Premium (JETPACK-4176).
 			'backup'        => array(
-				'description'               => __( 'Real-time backups and one-click restores, with the Business and Commerce plans.', 'jetpack-mu-wpcom' ),
-				'long_description'          => __( 'Every change to your site is backed up as it happens, plus a full daily backup. Restore to any point in one click, or download a backup. Comes with the Business and Commerce plans.', 'jetpack-mu-wpcom' ),
-				'included_long_description' => __( 'Business and Commerce plans back up every change as it happens, plus a full daily backup. Restore to any point in one click, or download a backup.', 'jetpack-mu-wpcom' ),
-				'included_highlights'       => array(
-					__( 'Real-time backups of every change, plus a full daily backup', 'jetpack-mu-wpcom' ),
-					__( 'Restore to any point in one click, or download a backup', 'jetpack-mu-wpcom' ),
-				),
-				'paid_highlights'           => array(
+				'description'         => __( 'Real-time backups and one-click restores, with the Business and Commerce plans.', 'jetpack-mu-wpcom' ),
+				'long_description'    => __( 'Business and Commerce plans back up every change as it happens, plus a full daily backup. Restore to any point in one click, or download a backup.', 'jetpack-mu-wpcom' ),
+				'included_highlights' => array(),
+				'paid_highlights'     => array(
 					__( 'Real-time backups of every change, plus a full daily backup', 'jetpack-mu-wpcom' ),
 					__( 'Restore to any point in one click, or download a backup', 'jetpack-mu-wpcom' ),
 				),

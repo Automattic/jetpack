@@ -93,11 +93,10 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 			'backup'           => array(
 				'backup',
 				array(
-					'description'               => 'Real-time backups and one-click restores, with the Business and Commerce plans.',
-					'long_description'          => 'Every change to your site is backed up as it happens, plus a full daily backup. Restore to any point in one click, or download a backup. Comes with the Business and Commerce plans.',
-					'included_long_description' => 'Business and Commerce plans back up every change as it happens, plus a full daily backup. Restore to any point in one click, or download a backup.',
-					'included_highlights'       => array( 'Real-time backups of every change, plus a full daily backup', 'Restore to any point in one click, or download a backup' ),
-					'paid_highlights'           => array( 'Real-time backups of every change, plus a full daily backup', 'Restore to any point in one click, or download a backup' ),
+					'description'         => 'Real-time backups and one-click restores, with the Business and Commerce plans.',
+					'long_description'    => 'Business and Commerce plans back up every change as it happens, plus a full daily backup. Restore to any point in one click, or download a backup.',
+					'included_highlights' => array(),
+					'paid_highlights'     => array( 'Real-time backups of every change, plus a full daily backup', 'Restore to any point in one click, or download a backup' ),
 				),
 			),
 			'jetpack-ai'       => array(
