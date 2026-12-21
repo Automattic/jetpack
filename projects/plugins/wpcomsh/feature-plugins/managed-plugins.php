@@ -523,6 +523,23 @@ function wpcomsh_symlinked_plugins_url( $url, $path, $plugin ) {
 add_filter( 'plugins_url', 'wpcomsh_symlinked_plugins_url', 0, 3 );
 
 /**
+ * Exclude managed plugins from the Auto-updates Disabled view.
+ *
+ * @param array $plugins Plugins grouped by list table view.
+ * @return array
+ */
+function wpcomsh_exclude_managed_plugins_from_auto_update_disabled( $plugins ) {
+	foreach ( array_keys( $plugins['auto-update-disabled'] ?? array() ) as $plugin_file ) {
+		if ( wpcomsh_is_managed_plugin( $plugin_file ) ) {
+			unset( $plugins['auto-update-disabled'][ $plugin_file ] );
+		}
+	}
+
+	return $plugins;
+}
+add_filter( 'plugins_list', 'wpcomsh_exclude_managed_plugins_from_auto_update_disabled' );
+
+/**
  * Get atomic managed plugin row auto update label
  *
  * @return string
