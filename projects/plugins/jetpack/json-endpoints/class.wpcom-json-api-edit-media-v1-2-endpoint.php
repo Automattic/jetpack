@@ -474,6 +474,22 @@ class WPCOM_JSON_API_Edit_Media_v1_2_Endpoint extends WPCOM_JSON_API_Update_Medi
 						'post_mime_type' => $udpated_mime_type,
 					)
 				);
+			} else {
+				// Nothing changed, so remove the snapshot or revision added above.
+				delete_post_meta(
+					$media_id,
+					$has_original_media ? Jetpack_Media::WP_REVISION_HISTORY : Jetpack_Media::WP_ORIGINAL_MEDIA,
+					$this->get_snapshot( $media_item )
+				);
+
+				// The update also returns false when restoring an item that already uses its original file.
+				if ( get_attached_file( $media_id ) !== $uploaded_path ) {
+					if ( ! $should_restore ) {
+						wp_delete_file( $uploaded_path );
+					}
+
+					return new WP_Error( 'update_error', 'Media update error', 500 );
+				}
 			}
 
 			unset( $input['media'] );

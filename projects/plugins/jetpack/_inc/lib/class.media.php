@@ -468,6 +468,14 @@ class Jetpack_Media {
 		$was_updated       = update_attached_file( $media_id, $uploaded_path );
 
 		if ( ! $was_updated ) {
+			// Remove the snapshot or revision added above, and the file that ended up unused.
+			delete_post_meta(
+				$media_id,
+				$has_original_media ? self::WP_REVISION_HISTORY : self::WP_ORIGINAL_MEDIA,
+				self::get_snapshot( $media_item )
+			);
+			wp_delete_file( $uploaded_path );
+
 			return new WP_Error( 'update_error', 'Media update error' );
 		}
 
