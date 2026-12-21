@@ -254,6 +254,8 @@ class New_Post_Handler implements Proposal_Content_Handler {
 			$this->previewed[ (int) $item['target']['post_id'] ] = true;
 		}
 		add_filter( 'posts_results', array( $this, 'filter_posts_results' ), 10, 1 );
+		// Menu links skip unpublished posts, which would hide a link to a new page.
+		add_filter( 'render_block_core_navigation_link_allowed_post_status', array( $this, 'allow_draft_links' ), 10, 2 );
 
 		// The drafts keep their IDs, so anything that saves them during the preview would change the proposal.
 		add_filter( 'wp_insert_post_empty_content', array( $this, 'block_post_write' ), PHP_INT_MAX, 2 );
@@ -277,6 +279,17 @@ class New_Post_Handler implements Proposal_Content_Handler {
 			}
 		}
 		return $posts;
+	}
+
+	/**
+	 * Let a menu link to a previewed draft render.
+	 *
+	 * @param string[] $statuses   Allowed post statuses.
+	 * @param array    $attributes Link block attributes.
+	 * @return string[]
+	 */
+	public function allow_draft_links( $statuses, $attributes ) {
+		return isset( $this->previewed[ (int) ( $attributes['id'] ?? 0 ) ] ) ? array_merge( (array) $statuses, array( 'draft' ) ) : $statuses;
 	}
 
 	/**

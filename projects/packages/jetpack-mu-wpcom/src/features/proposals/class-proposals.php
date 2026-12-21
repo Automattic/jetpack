@@ -80,6 +80,8 @@ class Proposals {
 				Post_Fields_Handler::TYPE   => new Post_Fields_Handler(),
 				New_Post_Handler::TYPE      => new New_Post_Handler(),
 				Site_Settings_Handler::TYPE => new Site_Settings_Handler(),
+				Template_Handler::TYPE      => new Template_Handler(),
+				Navigation_Handler::TYPE    => new Navigation_Handler(),
 			)
 		);
 	}
