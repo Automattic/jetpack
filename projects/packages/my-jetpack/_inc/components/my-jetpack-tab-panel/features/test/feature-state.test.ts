@@ -421,9 +421,29 @@ describe( 'resolveFeatureState, for a module the plan does not cover', () => {
 		expect( isPlanLocked( state ) ).toBe( false );
 	} );
 
-	it( 'waits for the product before choosing', () => {
-		const state = resolveFeatureState( searchSoldByHost, 'active', undefined, unforced, {} );
-		expect( state.pending ).toBe( true );
+	// The page seeds every product from its initial state, which has no status or pricing yet.
+	const seededSearch = {
+		slug: 'search',
+		name: 'Search',
+		hasFreeOffering: true,
+		hostMaySell: true,
+	} as ProductCamelCase;
+
+	it.each( [
+		[ 'waits while the products load', true, true ],
+		[ 'falls back to the locked row once they fail', false, false ],
+	] )( '%s', ( _name, productsLoading, pending ) => {
+		const state = resolveFeatureState(
+			searchSoldByHost,
+			'active',
+			seededSearch,
+			unforced,
+			{},
+			false,
+			false,
+			productsLoading
+		);
+		expect( Boolean( state.pending ) ).toBe( pending );
 	} );
 } );
 

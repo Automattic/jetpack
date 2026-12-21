@@ -375,13 +375,14 @@ export function getFeatureModuleSlug(
 /**
  * Resolve one feature's state.
  *
- * @param feature        - The feature, from the map-backed catalog.
- * @param jetpack        - The Jetpack plugin's status.
- * @param product        - The product behind the feature, if any.
- * @param modules        - Every Jetpack module on the site.
- * @param productModules - Product slug to module slug, where the two differ.
- * @param modulesLoading - Whether the module list is still being fetched.
- * @param needsAccount   - Whether the site has no connected owner and the current admin is not linked.
+ * @param feature         - The feature, from the map-backed catalog.
+ * @param jetpack         - The Jetpack plugin's status.
+ * @param product         - The product behind the feature, if any.
+ * @param modules         - Every Jetpack module on the site.
+ * @param productModules  - Product slug to module slug, where the two differ.
+ * @param modulesLoading  - Whether the module list is still being fetched.
+ * @param needsAccount    - Whether the site has no connected owner and the current admin is not linked.
+ * @param productsLoading - Whether the products request is still running, so each product holds only its seed.
  * @return The feature's state.
  */
 export function resolveFeatureState(
@@ -391,7 +392,8 @@ export function resolveFeatureState(
 	modules: Record< string, MyJetpackModule > | undefined,
 	productModules: Record< string, string >,
 	modulesLoading = false,
-	needsAccount = false
+	needsAccount = false,
+	productsLoading = false
 ): FeatureState {
 	// Wait for the module list: without it, a feature Jetpack already runs would offer a plugin
 	// install, and the account check cannot see host overrides or multisite blocks.
@@ -402,6 +404,17 @@ export function resolveFeatureState(
 	const moduleSlug = getFeatureModuleSlug( feature, productModules );
 	const $module =
 		moduleSlug && jetpack === 'active' ? modules?.[ moduleSlug as JetpackModuleSlug ] : undefined;
+
+	// The seeded product has no status yet, so a locked switch would show and then flip to Start for free.
+	if (
+		productsLoading &&
+		feature.product === PRODUCT_SLUGS.SEARCH &&
+		getHostUpgradeUrl( feature ) &&
+		$module &&
+		isModulePlanLocked( $module )
+	) {
+		return { feature, product, pending: true, status: 'inactive', control: { kind: 'none' } };
+	}
 
 	// The AI gate hides the switch, not the reason the module cannot run.
 	const ungatedSlug = PRODUCT_MODULES[ feature.product as keyof typeof PRODUCT_MODULES ];
@@ -516,18 +529,6 @@ function resolveMechanism(
 			return { feature, product, status: 'inactive', control: { kind: 'free-product' } };
 		}
 
-		// Until the product arrives, Install or a locked switch would show and then flip to Start for free.
-		if (
-			jetpack === 'active' &&
-			! product &&
-			feature.product === PRODUCT_SLUGS.SEARCH &&
-			getHostUpgradeUrl( feature ) &&
-			$module &&
-			isModulePlanLocked( $module )
-		) {
-			return { feature, product, pending: true, status: 'inactive', control: { kind: 'none' } };
-		}
-
 		// Read for status even where a plugin is the switch: the wp-admin sidebar counts a
 		// Hybrid product as on when either its plugin or its module is, and a card that
 		// disagreed with the sidebar would be wrong on any Jetpack site running the module.
@@ -600,7 +601,7 @@ export function useFeatureStates( state: MainFeaturesState ): {
 	states: FeatureState[];
 	isLoading: boolean;
 } {
-	const { data: products } = useAllProducts();
+	const { data: products, isLoading: isLoadingProducts } = useAllProducts();
 	const { modules } = useAllJetpackModules();
 	const productModules = getProductModules();
 	const needsAccount = useFeaturesNeedsAccount();
@@ -628,7 +629,8 @@ export function useFeatureStates( state: MainFeaturesState ): {
 						modules,
 						productModules,
 						isLoadingModules,
-						needsAccount
+						needsAccount,
+						isLoadingProducts
 					)
 				)
 				.map( resolved => applyRequestedModule( resolved, requested ) )
@@ -639,7 +641,7 @@ export function useFeatureStates( state: MainFeaturesState ): {
 						: { ...resolved, isSwitching: true }
 				),
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- productModules is rebuilt each render from a constant map.
-		[ state, products, modules, isLoadingModules, requested, needsAccount ]
+		[ state, products, modules, isLoadingModules, requested, needsAccount, isLoadingProducts ]
 	);
 
 	return { states, isLoading: isLoadingModules };
