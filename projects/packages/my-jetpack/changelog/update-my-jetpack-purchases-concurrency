@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Ask WordPress.com for the site's purchases once when several requests need them at the same time.

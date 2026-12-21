@@ -5,6 +5,7 @@ namespace Automattic\Jetpack\My_Jetpack;
 use Automattic\Jetpack\Connection\Tokens;
 use Automattic\Jetpack\Constants;
 use Jetpack_Options;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use WorDBless\Options as WorDBless_Options;
 use WP_Error;
@@ -151,5 +152,141 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 		$purchases = Wpcom_Products::get_site_current_purchases();
 
 		$this->assertSame( array( 'jetpack_security_t1' ), $this->product_slugs( $purchases ) );
+	}
+
+	/**
+	 * Requests that miss the cache together ask WPCOM once, while the others serve the last fetch.
+	 *
+	 * @param string   $lock             The lock row: free, held by another request, or stale.
+	 * @param int|null $fetched_ago      Seconds since another request stored a fetch, or null when none is stored.
+	 * @param int      $expected_fetches How many times WPCOM should be asked.
+	 *
+	 * @dataProvider concurrent_refresh_data
+	 */
+	#[DataProvider( 'concurrent_refresh_data' )]
+	public function test_lookup_while_another_request_refreshes( $lock, $fetched_ago, $expected_fetches ) {
+		global $wpdb;
+
+		add_filter( 'pre_http_request', array( $this, 'succeed_http_request' ) );
+
+		$stored_row = null === $fetched_ago ? null : serialize( // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize
+			array(
+				'purchases'  => array( (object) array( 'product_slug' => 'jetpack_complete' ) ),
+				'fetched_at' => time() - $fetched_ago,
+			)
+		);
+
+		// No real database here, so stand in one holding what the other request wrote.
+		$original_wpdb = $wpdb;
+		$wpdb          = new class( $lock, $stored_row ) extends \Db_Less_Wpdb { // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			/**
+			 * The lock row.
+			 *
+			 * @var string
+			 */
+			private $lock;
+
+			/**
+			 * The last fetch as stored, when another request stored one.
+			 *
+			 * @var string|null
+			 */
+			private $stored_row;
+
+			/**
+			 * Lock values this request deleted.
+			 *
+			 * @var string[]
+			 */
+			public $released = array();
+
+			/**
+			 * Constructor.
+			 *
+			 * @param string      $lock       The lock row.
+			 * @param string|null $stored_row The last fetch as stored.
+			 */
+			public function __construct( $lock, $stored_row ) {
+				parent::__construct();
+				$this->lock       = $lock;
+				$this->stored_row = $stored_row;
+			}
+
+			/**
+			 * Answer the lock queries.
+			 *
+			 * @param string $query The SQL query.
+			 * @return int|bool
+			 */
+			public function query( $query ) {
+				if ( false === strpos( $query, Wpcom_Products::PURCHASES_REFRESH_LOCK_NAME ) ) {
+					return parent::query( $query );
+				}
+				if ( 0 === strpos( $query, 'INSERT' ) ) {
+					return 'free' === $this->lock ? 1 : 0;
+				}
+				return 'stale' === $this->lock ? 1 : 0;
+			}
+
+			/**
+			 * Return the last fetch another request stored.
+			 *
+			 * @param string|null $query The SQL query.
+			 * @param int         $x     Column.
+			 * @param int         $y     Row.
+			 * @return string|null
+			 */
+			public function get_var( $query = null, $x = 0, $y = 0 ) {
+				if ( false === strpos( (string) $query, Wpcom_Products::PURCHASES_LAST_FETCHED_OPTION ) ) {
+					return parent::get_var( $query, $x, $y );
+				}
+				return $this->stored_row;
+			}
+
+			/**
+			 * Record a released lock.
+			 *
+			 * @param string       $table        Table name.
+			 * @param array        $where        Columns to match.
+			 * @param array|string $where_format Formats.
+			 * @return int|false
+			 */
+			public function delete( $table, $where, $where_format = null ) {
+				if ( isset( $where['option_name'] ) && Wpcom_Products::PURCHASES_REFRESH_LOCK_NAME === $where['option_name'] ) {
+					$this->released[] = $where['option_value'];
+					return 1;
+				}
+				return parent::delete( $table, $where, $where_format );
+			}
+		};
+		$wpdb->set_prefix( $original_wpdb->base_prefix );
+
+		$purchases = null;
+		$released  = array();
+		try {
+			$purchases = Wpcom_Products::get_site_current_purchases();
+			$released  = $wpdb->released;
+		} finally {
+			$wpdb = $original_wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
+
+		$this->assertSame( $expected_fetches, $this->http_calls );
+		$this->assertSame( array( 'jetpack_complete' ), $this->product_slugs( $purchases ) );
+		$this->assertCount( 'held' === $lock ? 0 : 1, $released, 'Only a lock this request took is released.' );
+	}
+
+	/**
+	 * Data provider for test_lookup_while_another_request_refreshes.
+	 *
+	 * @return array
+	 */
+	public static function concurrent_refresh_data() {
+		return array(
+			'lock held, last fetch served'          => array( 'held', 600, 0 ),
+			'lock held, nothing stored, fetched'    => array( 'held', null, 1 ),
+			'lock taken just after another fetch'   => array( 'free', 0, 0 ),
+			'lock taken, last fetch too old, fetch' => array( 'free', 600, 1 ),
+			'stale lock taken over, fetched'        => array( 'stale', null, 1 ),
+		);
 	}
 }
