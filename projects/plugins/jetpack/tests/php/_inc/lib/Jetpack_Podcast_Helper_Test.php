@@ -116,19 +116,34 @@ class Jetpack_Podcast_Helper_Test extends WP_UnitTestCase {
 		$feed_url  = 'https://example.org/' . wp_unique_id( 'podcast-feed-' );
 		$other_url = 'https://example.org/' . wp_unique_id( 'podcast-feed-' );
 
-		$fail_http = function () {
-			return new WP_Error( 'http_request_failed', 'No network in tests.' );
-		};
-		add_filter( 'pre_http_request', $fail_http );
+		$rss       = $this->createMock( SimplePie\SimplePie::class );
+		$other_rss = $this->createMock( SimplePie\SimplePie::class );
 
-		$fetches = did_action( 'jetpack_podcast_pre_fetch' );
+		$first = $this->getMockBuilder( 'Jetpack_Podcast_Helper' )
+			->setConstructorArgs( array( $feed_url ) )
+			->onlyMethods( array( 'fetch_and_parse_feed' ) )
+			->getMock();
+		$first->expects( $this->once() )
+			->method( 'fetch_and_parse_feed' )
+			->willReturn( $rss );
 
-		( new Jetpack_Podcast_Helper( $feed_url ) )->load_feed();
-		( new Jetpack_Podcast_Helper( $feed_url ) )->load_feed();
-		( new Jetpack_Podcast_Helper( $other_url ) )->load_feed();
+		$second = $this->getMockBuilder( 'Jetpack_Podcast_Helper' )
+			->setConstructorArgs( array( $feed_url ) )
+			->onlyMethods( array( 'fetch_and_parse_feed' ) )
+			->getMock();
+		$second->expects( $this->never() )
+			->method( 'fetch_and_parse_feed' );
 
-		$this->assertSame( $fetches + 2, did_action( 'jetpack_podcast_pre_fetch' ) );
+		$other = $this->getMockBuilder( 'Jetpack_Podcast_Helper' )
+			->setConstructorArgs( array( $other_url ) )
+			->onlyMethods( array( 'fetch_and_parse_feed' ) )
+			->getMock();
+		$other->expects( $this->once() )
+			->method( 'fetch_and_parse_feed' )
+			->willReturn( $other_rss );
 
-		remove_filter( 'pre_http_request', $fail_http );
+		$this->assertSame( $rss, $first->load_feed() );
+		$this->assertSame( $rss, $second->load_feed() );
+		$this->assertSame( $other_rss, $other->load_feed() );
 	}
 }
