@@ -11,7 +11,7 @@ const config = {
 		// Physical directions break RTL; use the logical equivalents.
 		'property-disallowed-list': [
 			[
-				/^(margin|padding|border)-(left|right)/,
+				/^(scroll-)?(margin|padding|border)-(left|right)/,
 				/^border-(top|bottom)-(left|right)-radius$/,
 				'left',
 				'right',
