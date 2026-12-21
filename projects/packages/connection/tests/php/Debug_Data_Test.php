@@ -77,6 +77,17 @@ class Debug_Data_Test extends TestCase {
 	}
 
 	/**
+	 * Tests that a saved legacy SSL fallback flag is reported as not applied and due to be reset to 0.
+	 */
+	public function test_get_fields_reports_the_legacy_ssl_fallback_flag_as_not_applied() {
+		\Jetpack_Options::update_option( 'fallback_no_verify_ssl_certs', 1700000000 );
+
+		$fields = Debug_Data::get_fields();
+
+		$this->assertSame( 'Saved, not applied: reset to 0 on the next request to WordPress.com', $fields['ssl_cert']['value'] );
+	}
+
+	/**
 	 * Tests that failing tests sharing a name are all listed, and one with a non-scalar name is skipped.
 	 */
 	public function test_get_fields_lists_each_failing_test() {

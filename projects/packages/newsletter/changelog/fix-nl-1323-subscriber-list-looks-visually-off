@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Subscribers: Fix wide empty gap between the selection checkbox and Name column when newer Gutenberg table styles load on the page.

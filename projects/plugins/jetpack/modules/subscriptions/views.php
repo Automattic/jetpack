@@ -384,7 +384,7 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 		$subscribe_text               = empty( $instance['show_only_email_and_button'] ) ?
 			wp_kses_post( stripslashes( $instance['subscribe_text'] ) ) :
 			false;
-		$referer                      = esc_url_raw( ( is_ssl() ? 'https' : 'http' ) . '://' . ( isset( $_SERVER['HTTP_HOST'] ) ? wp_unslash( $_SERVER['HTTP_HOST'] ) : '' ) . ( isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '' ) );
+		$referer                      = self::get_form_source_url();
 		$source                       = 'widget';
 		$widget_id                    = ! empty( $args['widget_id'] ) ? $args['widget_id'] : self::$instance_count;
 		$subscribe_button             = ! empty( $instance['submit_button_text'] ) ? $instance['submit_button_text'] : $instance['subscribe_button'];
@@ -559,7 +559,7 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 						<input type="hidden" name="source" value="<?php echo esc_url( $referer ); ?>"/>
 						<input type="hidden" name="sub-type" value="<?php echo esc_attr( $source ); ?>"/>
 						<input type="hidden" name="redirect_fragment" value="<?php echo esc_attr( $form_id ); ?>"/>
-						<?php wp_nonce_field( 'blogsub_subscribe_' . \Jetpack_Options::get_option( 'id' ) ); ?>
+						<?php wp_nonce_field( 'blogsub_subscribe_' . \Jetpack_Options::get_option( 'id' ), '_wpnonce', false ); ?>
 						<button type="submit"
 							<?php if ( ! empty( $submit_button_classes ) ) { ?>
 								class="<?php echo esc_attr( $submit_button_classes ); ?>"
@@ -653,6 +653,21 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 	 */
 	public static function fetch_subscriber_count() {
 		return Jetpack_Subscriber_Data::get_count();
+	}
+
+	/**
+	 * URL a subscription form sends as `source`, so a signup can return to the post it came from.
+	 *
+	 * Built from the queried object, not the request.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return string
+	 */
+	public static function get_form_source_url() {
+		$url = is_singular() ? get_permalink( get_queried_object_id() ) : false;
+
+		return $url ? $url : home_url( '/' );
 	}
 
 	/**

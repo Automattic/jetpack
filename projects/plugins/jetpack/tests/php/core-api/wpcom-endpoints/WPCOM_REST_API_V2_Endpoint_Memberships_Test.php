@@ -327,7 +327,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Test extends Jetpack_REST_TestCase 
 		$request->set_body( wp_json_encode( $body, JSON_UNESCAPED_SLASHES ) );
 		$response = $this->server->dispatch( $request );
 
-		$this->assertErrorResponse( 'rest_unauthorized', $response, 403 );
+		$this->assertErrorResponse( 'rest_forbidden', $response, 403 );
 	}
 
 	/**

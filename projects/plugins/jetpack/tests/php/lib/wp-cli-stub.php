@@ -27,10 +27,12 @@ class WP_CLI {
 	}
 
 	/**
-	 * Ignore output.
+	 * Record output in $GLOBALS['wp_cli_stub_output'], as method name and message, instead of printing it.
 	 *
 	 * @param string $name Name.
 	 * @param array  $args Arguments.
 	 */
-	public static function __callStatic( $name, $args ) {}
+	public static function __callStatic( $name, $args ) {
+		$GLOBALS['wp_cli_stub_output'][] = array( $name, $args[0] ?? '' );
+	}
 }

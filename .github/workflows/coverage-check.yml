@@ -16,7 +16,6 @@ concurrency:
 permissions:
   # actions/checkout
   contents: read
-  # Everything else uses an app token, so no need for permissions.
 
 jobs:
   code-coverage-label:
@@ -26,16 +25,20 @@ jobs:
       ( github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.event.pull_request.base.repo.full_name ) &&
       ( github.event_name == 'workflow_dispatch' || github.event.label.name == 'I don''t care about code coverage for this PR' || github.event.label.name == 'Covered by non-unit tests' || github.event.label.name == 'Coverage tests to be added later' )
     timeout-minutes: 5  # 2025-11-20: Less than 30 seconds.
+    permissions:
+      # actions/checkout
+      contents: read
+      # .github/actions/jp-launch-control-token
+      id-token: write  # Required for OIDC
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Get token
         id: get_token
-        uses: $/.github/actions/gh-app-token
+        uses: $/.github/actions/jp-launch-control-token
         with:
-          app_id: ${{ secrets.JP_LAUNCH_CONTROL_ID }}
-          private_key: ${{ secrets.JP_LAUNCH_CONTROL_KEY }}
+          endpoint: ${{ vars.JP_LAUNCH_CONTROL_OIDC_URL }}
 
       - name: Post message
         env:

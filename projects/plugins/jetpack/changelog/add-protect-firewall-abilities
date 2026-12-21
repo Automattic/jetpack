@@ -1,0 +1,4 @@
+Significance: minor
+Type: enhancement
+
+Protect: Add abilities that let AI agents check and change the firewall settings, including the IP allow and block lists.

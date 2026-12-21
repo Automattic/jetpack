@@ -173,6 +173,8 @@ If a parent consumer for example, were to update their connection status using t
 Because we made this design decision, and to ensure a non-breaking UX, the `Modal` (see `wordpress/components/modal`) used by the `DisconnectDialog` will not close (as usual) using either ESC key or clicking outside of the Dialog.
 This way we ensure that `onDisconnected` will always be called via clicking the "Return to WordPress" button, after successfully disconnecting the site.
 
+The disconnect itself runs through the store's `disconnectSite` action, which records the result as soon as the request succeeds, before `onDisconnected`. A host that reads connection state from the store must therefore not unmount the dialog when the site stops being registered, or the success step and `onDisconnected` are lost with it.
+
 
 ### Basic Usage
 ```jsx
@@ -311,7 +313,7 @@ The screen is built from these, which hosts can also use directly. They take all
 The text and support link overrides that plugins send through the `jetpack_idc_consumers` filter don't apply: every plugin gets the same wording.
 
 ## Tracking connection events
-Failed `registerSite` and `connectUser` store actions record `jetpack_connection_registration_error` once per failed attempt. Both actions and `useConnection()` accept `trackingContext` for the page (or `null` when omitted), `trackingPlacement` for the spot on that page (omitted when unset), and `trackingCallback( event, props )` to replace the default Tracks dispatch with consumer analytics. The payload includes `error_code` from `getRegistrationErrorCode()` (or `'unknown'`), without error messages or raw error objects. `from` remains the connection entry point and does not set the event's context.
+Failed `registerSite` and `connectUser` store actions record `jetpack_connection_registration_error` once per failed attempt. Both actions and `useConnection()` accept `trackingContext` for the page (or `null` when omitted), `trackingPlacement` for the spot on that page or the full-page view the flow fills, such as `onboarding` (omitted when unset), and `trackingCallback( event, props )` to replace the default Tracks dispatch with consumer analytics. The payload includes `error_code` from `getRegistrationErrorCode()` (or `'unknown'`), without error messages or raw error objects. `ConnectScreen` takes the same three options as props and passes them to `useConnection()`. `from` remains the connection entry point and does not set the event's context.
 
 Failures that reach WordPress.com are also recorded there as `wpcom_jpc_register_fail`, with `from`. These events overlap with browser failures, so do not add their counts together.
 
