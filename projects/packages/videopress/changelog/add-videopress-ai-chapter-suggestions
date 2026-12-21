@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Add a feature flag for AI chapter suggestions in the chapters editor, off by default.
