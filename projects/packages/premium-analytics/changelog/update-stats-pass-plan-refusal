@@ -1,4 +1,4 @@
 Significance: patch
 Type: changed
 
-Widgets: Say from which day the plan includes the data when WordPress.com refuses an earlier one.
+Widgets: Say from which day the plan includes the data when WordPress.com refuses an earlier one, and stop offering a retry when it can't load the data.
