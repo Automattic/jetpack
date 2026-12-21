@@ -246,6 +246,9 @@ function register_block() {
 	} else {
 		Jetpack_Subscription_Site::init()->handle_subscribe_block_placements();
 	}
+
+	require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/bulk-edit/class-jetpack-subscriptions-bulk-edit.php';
+	\Jetpack_Subscriptions_Bulk_Edit::init();
 }
 add_action( 'init', __NAMESPACE__ . '\register_block', 9 );
 
