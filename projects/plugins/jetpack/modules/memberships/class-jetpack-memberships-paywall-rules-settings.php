@@ -19,10 +19,10 @@ require_once __DIR__ . '/class-jetpack-memberships-paywall-rules.php';
 class Jetpack_Memberships_Paywall_Rules_Settings {
 
 	/**
-	 * Read the current rules and their currency conflicts.
+	 * Read the current rules.
 	 *
 	 * @since 16.6
-	 * @return array|WP_Error Stored rules, revision and conflict pairs, or a read error.
+	 * @return array|WP_Error Stored rules and revision, or a read error.
 	 */
 	public static function get() {
 		self::load();
@@ -30,7 +30,7 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 		if ( is_wp_error( $rules ) ) {
 			return $rules;
 		}
-		return self::state( $rules, Jetpack_Memberships_Paywall_Rules::conflicts( $rules ) );
+		return self::state( $rules );
 	}
 
 	/**
@@ -118,24 +118,6 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 			);
 		}
 
-		$without_name = static fn( $rule ) => array_diff_key( $rule, array( 'name' => true ) );
-		$unchanged    = array_map( $without_name, $stored );
-		$conflicts    = Jetpack_Memberships_Paywall_Rules::conflicts( $rules );
-		foreach ( $conflicts as list( $a, $b ) ) {
-			if ( in_array( $without_name( $rules[ $a ] ), $unchanged, true ) && in_array( $without_name( $rules[ $b ] ), $unchanged, true ) ) {
-				continue;
-			}
-			return new WP_Error(
-				'paywall_rules_currency_conflict',
-				/* translators: 1, 2: names of paywall rules. */
-				sprintf( __( '"%1$s" and "%2$s" cover the same posts but name plans in different currencies. Change which posts they cover, or pick plans in one currency.', 'jetpack' ), $rules[ $a ]['name'], $rules[ $b ]['name'] ),
-				array(
-					'status' => 400,
-					'rules'  => array( $a, $b ),
-				)
-			);
-		}
-
 		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, $rules, false );
 		$saved = Jetpack_Memberships_Paywall_Rules::get();
 		if ( is_wp_error( $saved ) ) {
@@ -144,21 +126,21 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 		if ( $saved !== $rules ) {
 			return new WP_Error( 'paywall_rules_not_saved', __( 'The paywall rules could not be saved.', 'jetpack' ), array( 'status' => 500 ) );
 		}
-		return self::state( $rules, $conflicts );
+		return self::state( $rules );
 	}
 
 	/**
 	 * Build the state returned after a read or a successful write.
 	 *
-	 * @param array[] $rules     Rules read or verified for this response.
-	 * @param array[] $conflicts Pairs of conflicting rule positions.
+	 * @param array[] $rules Rules read or verified for this response.
 	 * @return array
 	 */
-	private static function state( $rules, $conflicts ) {
+	private static function state( $rules ) {
 		return array(
 			'revision'  => Jetpack_Memberships_Paywall_Rules::revision( $rules ),
 			'rules'     => $rules,
-			'conflicts' => $conflicts,
+			// Older clients expect a list even though currencies can now overlap.
+			'conflicts' => array(),
 		);
 	}
 

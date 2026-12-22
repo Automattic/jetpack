@@ -124,7 +124,7 @@ class Paywall_Rules_Settings_Test extends Jetpack_REST_TestCase {
 	}
 
 	public function test_settings_use_one_revision_during_an_overlapping_save() {
-		$rules = $this->conflicting_rules();
+		$rules = $this->mixed_currency_rules();
 		$reads = array( $rules, array(), array( self::RULE ) );
 		add_filter(
 			'pre_option_' . self::OPTION,
@@ -137,7 +137,7 @@ class Paywall_Rules_Settings_Test extends Jetpack_REST_TestCase {
 		$state = $this->request( 'v4' )[ self::OPTION ];
 		$this->assertSame( $rules, $state['rules'] );
 		$this->assertSame( md5( maybe_serialize( $rules ) ), $state['revision'] );
-		$this->assertSame( array( array( 0, 1 ) ), $state['conflicts'] );
+		$this->assertSame( array(), $state['conflicts'] );
 	}
 
 	/**
@@ -285,7 +285,7 @@ class Paywall_Rules_Settings_Test extends Jetpack_REST_TestCase {
 		$this->assertSame( array(), Jetpack_Memberships_Paywall_Rules::get() );
 	}
 
-	private function conflicting_rules() {
+	private function mixed_currency_rules() {
 		self::factory()->post->create();
 		$rules = array();
 		foreach ( array( 'USD', 'EUR' ) as $currency ) {
@@ -302,10 +302,43 @@ class Paywall_Rules_Settings_Test extends Jetpack_REST_TestCase {
 	 * @dataProvider apis
 	 */
 	#[DataProvider( 'apis' )]
-	public function test_conflict_returns_both_rule_indexes( $api ) {
-		$error = $this->request( $api, $this->payload( $this->conflicting_rules() ), 400 );
-		$this->assertSame( 'paywall_rules_currency_conflict', $error['code'] ?? $error['error'] );
-		$this->assertSame( array( 0, 1 ), $error['data']['rules'] );
-		$this->assertSame( array(), Jetpack_Memberships_Paywall_Rules::get() );
+	public function test_save_overlapping_rules_in_different_currencies( $api ) {
+		$saved = $this->request( $api, $this->payload( $this->mixed_currency_rules() ) )[ self::OPTION ];
+		$this->assertCount( 2, $saved['rules'] );
+		$this->assertSame( array(), $saved['conflicts'] );
+		$this->assertSame( $saved, $this->request( $api )[ self::OPTION ] );
+	}
+
+	public function test_settings_read_does_not_search_posts_for_currency_overlaps() {
+		global $wpdb;
+
+		$rules = array();
+		foreach ( $this->mixed_currency_rules() as $rule ) {
+			foreach ( self::factory()->tag->create_many( 10 ) as $tag ) {
+				$rule['tags'] = array(
+					'mode'  => 'include',
+					'terms' => array( $tag ),
+				);
+				$rules[]      = $rule;
+			}
+		}
+		$this->request( 'v4', $this->payload( $rules ) );
+		wp_cache_flush();
+
+		$searches = 0;
+		$count    = static function ( $sql ) use ( &$searches, $wpdb ) {
+			if ( str_contains( $sql, $wpdb->posts ) && str_contains( $sql, $wpdb->term_relationships ) ) {
+				++$searches;
+			}
+			return $sql;
+		};
+		add_filter( 'query', $count );
+		try {
+			$state = $this->request( 'v4' )[ self::OPTION ];
+		} finally {
+			remove_filter( 'query', $count );
+		}
+		$this->assertCount( 20, $state['rules'] );
+		$this->assertSame( 0, $searches );
 	}
 }

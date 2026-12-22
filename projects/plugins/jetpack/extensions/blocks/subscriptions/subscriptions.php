@@ -965,8 +965,17 @@ function render_for_website( $data, $classes, $styles ) {
 		$post_id = get_option( 'page_on_front' );
 	}
 
+	$access   = $post_id ? Jetpack_Memberships::get_post_access( $post_id ) : null;
+	$tier_ids = $access['tier_ids'] ?? array();
+	$tier_id  = count( $tier_ids ) === 1 ? $tier_ids[0] : 0;
+	if ( $tier_id && isset( $access['rule_id'] ) ) {
+		$active_tiers = array_map( 'intval', Jetpack_Memberships::get_all_newsletter_plan_ids( false ) );
+		if ( ! in_array( $tier_id, $active_tiers, true ) ) {
+			$tier_id = 0;
+		}
+	}
+
 	$subscribe_field_id    = apply_filters( 'subscribe_field_id', 'subscribe-field' . $widget_id_suffix, $data['widget_id'] );
-	$tier_id               = get_post_meta( $post_id, META_NAME_FOR_POST_TIER_ID_SETTINGS, true );
 	$is_subscribed         = Jetpack_Memberships::is_current_user_subscribed();
 	$button_text           = get_submit_button_text( $data );
 	$show_subscriber_count = $data['show_subscribers_total'] && $data['subscribers_total'] && ! $is_subscribed;

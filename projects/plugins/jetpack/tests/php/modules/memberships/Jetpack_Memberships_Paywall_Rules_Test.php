@@ -11,6 +11,7 @@ require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-membership
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service as Service;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Jetpack_Token_Subscription_Service;
+use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\WPCOM_Offline_Subscription_Service;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -122,6 +123,7 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 	 */
 	private function create_plan( $price, $currency = 'USD' ) {
 		$plan_id = self::factory()->post->create( array( 'post_type' => Jetpack_Memberships::$post_type_plan ) );
+		update_post_meta( $plan_id, 'jetpack_memberships_product_id', $plan_id + 100 );
 		update_post_meta( $plan_id, 'jetpack_memberships_type', Jetpack_Memberships::$type_tier );
 		update_post_meta( $plan_id, 'jetpack_memberships_price', $price );
 		update_post_meta( $plan_id, 'jetpack_memberships_currency', $currency );
@@ -220,6 +222,8 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 				'tier_id'      => 0,
 				'rule_id'      => null,
 				'conflict'     => false,
+				'rule_ids'     => array(),
+				'tier_ids'     => array(),
 			),
 			Jetpack_Memberships::get_post_access( $post_id )
 		);
@@ -277,6 +281,8 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 				'tier_id'      => $tier_id,
 				'rule_id'      => null,
 				'conflict'     => false,
+				'rule_ids'     => array(),
+				'tier_ids'     => array( $tier_id ),
 			),
 			Jetpack_Memberships::get_post_access( $post_id )
 		);
@@ -312,6 +318,8 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 				'tier_id'      => $expensive,
 				'rule_id'      => 'expensive',
 				'conflict'     => false,
+				'rule_ids'     => array( 'expensive', 'cheap', 'all_paid', 'subscribers' ),
+				'tier_ids'     => array( $expensive ),
 			),
 			Jetpack_Memberships::get_post_access( $this->create_post( array( 'news' ) ) )
 		);
@@ -347,24 +355,16 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		return $plans;
 	}
 
-	public function test_tagging_a_post_into_a_currency_conflict_locks_it_for_paying_readers() {
-		$plans    = $this->set_mixed_currency_rules();
-		$post_id  = $this->create_post( array( 'news' ) );
-		$products = array();
-		foreach ( $plans as $index => $plan_id ) {
-			update_post_meta( $plan_id, 'jetpack_memberships_product_id', 100 + $index );
-			$products[ 100 + $index ] = array( 'end_date' => time() + HOUR_IN_SECONDS );
-		}
-		$service       = new class( $products ) extends Jetpack_Token_Subscription_Service {
-			/**
-			 * Subscriptions by product ID.
-			 *
-			 * @var array
-			 */
-			private $products;
+	private function as_reader_of( ...$plan_ids ) {
+		Jetpack_Memberships::clear_cache();
+		$service = new class( $plan_ids ) extends Jetpack_Token_Subscription_Service {
+			/** @var array */
+			private $products = array();
 
-			public function __construct( $products ) {
-				$this->products = $products;
+			public function __construct( $plan_ids ) {
+				foreach ( $plan_ids as $plan_id ) {
+					$this->products[ $plan_id + 100 ] = array( 'end_date' => time() + HOUR_IN_SECONDS );
+				}
 			}
 
 			public function get_token_payload() {
@@ -374,23 +374,129 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 				);
 			}
 		};
-		$paying_reader = static function () use ( $service ) {
-			return $service;
-		};
-		add_filter( 'earn_premium_content_subscription_service', $paying_reader );
+		add_filter( 'earn_premium_content_subscription_service', static fn() => $service );
+	}
 
-		$this->assertTrue( Jetpack_Memberships::user_can_view_post( $post_id ) );
-
-		wp_set_object_terms( $post_id, array( $this->terms['hot'] ), 'post_tag' );
-
-		$this->assertTrue( Jetpack_Memberships::get_post_access( $post_id )['conflict'] );
+	public function test_any_currency_qualifies_only_at_its_strictest_tier() {
+		list( $usd, $eur ) = $this->set_mixed_currency_rules();
+		$cheap             = $this->create_plan( 5 );
+		$rules             = Jetpack_Memberships_Paywall_Rules::get();
+		$rules[]           = array_merge(
+			$rules[0],
+			array(
+				'id'      => 'cheap',
+				'tier_id' => $cheap,
+			)
+		);
+		$rules[]           = array_merge(
+			$rules[0],
+			array(
+				'id'      => 'paid',
+				'tier_id' => 0,
+			)
+		);
+		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, $rules );
+		$post_id = $this->create_post( array( 'local' ) );
+		$this->as_reader_of( $eur );
 		$this->assertFalse( Jetpack_Memberships::user_can_view_post( $post_id ) );
 
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		wp_set_object_terms( $post_id, array( $this->terms['hot'] ), 'post_tag' );
+		$access = Jetpack_Memberships::get_post_access( $post_id );
+		$this->assertSame( array( 'r1', 'r0', 'cheap', 'paid' ), $access['rule_ids'] );
+		$this->assertSame( array( $eur, $usd ), $access['tier_ids'] );
 		$this->assertTrue( Jetpack_Memberships::user_can_view_post( $post_id ) );
 
-		wp_set_current_user( 0 );
-		remove_filter( 'earn_premium_content_subscription_service', $paying_reader );
+		$annual = $this->create_plan( 90 );
+		update_post_meta( $annual, 'jetpack_memberships_interval', '1 year' );
+		update_post_meta( $annual, 'jetpack_memberships_tier', $usd );
+		foreach ( array( $usd, $annual, $this->create_plan( 15 ) ) as $qualifying ) {
+			$this->as_reader_of( $qualifying );
+			$this->assertTrue( Jetpack_Memberships::user_has_subscription_access( $post_id ) );
+		}
+		foreach ( array( $cheap, $this->create_plan( 19, 'EUR' ), $this->create_plan( 100, 'GBP' ) ) as $other ) {
+			$this->as_reader_of( $other );
+			$this->assertFalse( Jetpack_Memberships::user_can_view_post( $post_id ) );
+		}
+	}
+
+	public function test_a_recurring_payment_cannot_upgrade_a_cheaper_newsletter_tier() {
+		$this->set_mixed_currency_rules();
+		$payment = $this->create_plan( 50 );
+		update_post_meta( $payment, 'jetpack_memberships_type', 'payment' );
+		$this->as_reader_of( $this->create_plan( 5 ), $payment );
+		$this->assertFalse( Jetpack_Memberships::user_can_view_post( $this->create_post( array( 'news', 'hot' ) ) ) );
+	}
+
+	public function test_rule_tiers_replace_saved_tiers_until_a_manual_override() {
+		$paid      = Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS;
+		$cheap     = $this->create_plan( 5 );
+		$expensive = $this->create_plan( 20 );
+		$post_id   = $this->create_post(
+			array(),
+			array(
+				Jetpack_Memberships::$post_access_level_meta_name => $paid,
+				Jetpack_Memberships::$post_access_tier_meta_name => $expensive,
+			)
+		);
+		$this->as_reader_of( $cheap );
+		$this->set_rules( array( array( 'access' => $paid ) ) );
+		$this->assertTrue( Jetpack_Memberships::user_can_view_post( $post_id ) );
+		update_post_meta( $post_id, Jetpack_Memberships::$post_access_set_by_hand_meta_name, true );
+		$this->assertFalse( Jetpack_Memberships::user_can_view_post( $post_id ) );
+
+		delete_post_meta( $post_id, Jetpack_Memberships::$post_access_set_by_hand_meta_name );
+		update_post_meta( $post_id, Jetpack_Memberships::$post_access_tier_meta_name, $cheap );
+		$this->set_rules(
+			array(
+				array(
+					'access'  => $paid,
+					'tier_id' => $expensive,
+				),
+			)
+		);
+		$this->assertFalse( Jetpack_Memberships::user_can_view_post( $post_id ) );
+	}
+
+	public function test_site_subscription_is_independent_of_the_current_posts_tiers() {
+		$this->set_mixed_currency_rules();
+		$GLOBALS['post'] = get_post( $this->create_post( array( 'news', 'hot' ) ) );
+		$this->as_reader_of( $this->create_plan( 5 ) );
+		$this->assertFalse( Jetpack_Memberships::user_can_view_post() );
+		$this->assertTrue( Jetpack_Memberships::user_is_paid_subscriber( array(), self::factory()->user->create() ) );
+	}
+
+	public function test_newsletter_uses_the_same_currency_thresholds_as_the_post() {
+		list( , $eur ) = $this->set_mixed_currency_rules();
+		$post_id       = $this->create_post( array( 'news', 'hot' ) );
+		$user          = self::factory()->user->create();
+		$service       = new WPCOM_Offline_Subscription_Service();
+		$product_id    = $this->create_plan( 5 ) + 100;
+		add_filter(
+			'earn_get_user_subscriptions_for_site_id',
+			static function () use ( &$product_id ) {
+				return array(
+					array(
+						'product_id' => $product_id,
+						'status'     => 'active',
+					),
+				);
+			}
+		);
+		$this->assertFalse( $service->subscriber_can_receive_post_by_mail( $user, $post_id ) );
+		$product_id = $eur + 100;
+		$this->assertTrue( $service->subscriber_can_receive_post_by_mail( $user, $post_id ) );
+	}
+
+	public function test_newsletter_follows_subscriber_fallback_after_the_last_plan_is_removed() {
+		$plans   = $this->set_mixed_currency_rules();
+		$post_id = $this->create_post( array( 'news', 'hot' ) );
+		foreach ( $plans as $plan ) {
+			wp_delete_post( $plan, true );
+		}
+		$this->as_reader_of();
+		$this->assertTrue( Jetpack_Memberships::user_can_view_post( $post_id ) );
+		$service = new WPCOM_Offline_Subscription_Service();
+		$this->assertTrue( $service->subscriber_can_receive_post_by_mail( self::factory()->user->create(), $post_id ) );
 	}
 
 	public static function provide_conflicting_posts() {
@@ -411,21 +517,25 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 	 * @param array[]   $expected  Expected pairs of rule positions.
 	 */
 	#[DataProvider( 'provide_conflicting_posts' )]
-	public function test_conflicts_need_a_post_both_rules_cover( $terms, $hand_mark, $expected ) {
+	public function test_legacy_conflicts_need_a_post_both_rules_cover( $terms, $hand_mark, $expected ) {
 		$this->set_mixed_currency_rules();
 		$post_id = $this->create_post( $terms, null === $hand_mark ? array() : array( Jetpack_Memberships::$post_access_set_by_hand_meta_name => $hand_mark ) );
 
+		$this->setExpectedDeprecated( 'Jetpack_Memberships_Paywall_Rules::conflicts' );
+		// @phan-suppress-next-line PhanDeprecatedFunction -- This checks the legacy conflict lookup for existing callers.
 		$this->assertSame( $expected, Jetpack_Memberships_Paywall_Rules::conflicts( Jetpack_Memberships_Paywall_Rules::get() ) );
-		$this->assertSame( array() !== $expected, Jetpack_Memberships::get_post_access( $post_id )['conflict'] );
+		$this->assertFalse( Jetpack_Memberships::get_post_access( $post_id )['conflict'] );
 	}
 
-	public function test_a_rule_whose_plan_is_gone_never_conflicts() {
-		$plans = $this->set_mixed_currency_rules();
+	public function test_a_missing_plan_cannot_bypass_the_remaining_tier() {
+		$plans   = $this->set_mixed_currency_rules();
+		$post_id = $this->create_post( array( 'news', 'hot' ) );
+		$this->assertCount( 2, Jetpack_Memberships::get_post_access( $post_id )['tier_ids'] );
 		wp_delete_post( $plans[1], true );
-		$access = Jetpack_Memberships::get_post_access( $this->create_post( array( 'news', 'hot' ) ) );
-
-		$this->assertSame( 'r0', $access['rule_id'] );
-		$this->assertFalse( $access['conflict'] );
+		$this->as_reader_of( $this->create_plan( 5 ) );
+		$this->assertFalse( Jetpack_Memberships::user_can_view_post( $post_id ) );
+		Jetpack_Memberships_Paywall_Rules::flush();
+		$this->assertSame( array( $plans[0] ), Jetpack_Memberships::get_post_access( $post_id )['tier_ids'] );
 	}
 
 	public function test_paywall_block_still_upgrades_everybody_to_subscribers() {

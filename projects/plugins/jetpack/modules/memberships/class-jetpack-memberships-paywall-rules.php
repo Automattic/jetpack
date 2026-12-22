@@ -255,10 +255,10 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
-	 * The strictest rule covering a post.
+	 * Find all matching rules and the strictest tier in each currency.
 	 *
 	 * @param int $post_id Post ID.
-	 * @return array|null A rule or null. Unreadable rules and currency conflicts set `conflict` for editor-only access.
+	 * @return array|null A rule or null. Unreadable rules set `conflict` for editor-only access.
 	 */
 	public static function match( $post_id ) {
 		if ( 'post' !== get_post_type( $post_id ) ) {
@@ -271,6 +271,8 @@ class Jetpack_Memberships_Paywall_Rules {
 				'access'   => Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS,
 				'tier_id'  => 0,
 				'conflict' => true,
+				'rule_ids' => array(),
+				'tier_ids' => array(),
 			);
 		}
 		if ( ! $rules ) {
@@ -287,21 +289,32 @@ class Jetpack_Memberships_Paywall_Rules {
 			$post_terms[ $taxonomy ] = is_array( $terms ) ? array_flip( wp_list_pluck( $terms, 'term_id' ) ) : array();
 		}
 
-		$match = null;
+		$match    = null;
+		$rule_ids = array();
+		$tiers    = array();
 		foreach ( $rules as $rule ) {
 			if ( ! self::covers( $rule, $post_terms ) ) {
 				continue;
 			}
-			$match ??= $rule + array( 'conflict' => false );
-			if ( '' === $rule['currency'] ) {
-				break;
-			}
-			if ( $rule['currency'] !== $match['currency'] ) {
-				$match['conflict'] = true;
-				break;
+			$match    ??= $rule;
+			$rule_ids[] = $rule['id'];
+			if ( '' !== $rule['currency'] ) {
+				// Rules are sorted by descending price within each currency.
+				$tiers[ $rule['currency'] ] ??= $rule['tier_id'];
 			}
 		}
+		if ( ! $match ) {
+			return null;
+		}
+
+		// A single named tier needs no currency lookup.
+		if ( ! $tiers && $match['tier_id'] ) {
+			$tiers[] = $match['tier_id'];
+		}
 		unset( $match['sets'], $match['currency'] );
+		$match['rule_ids'] = $rule_ids;
+		$match['tier_ids'] = array_values( $tiers );
+		$match['conflict'] = false;
 		return $match;
 	}
 
@@ -449,10 +462,13 @@ class Jetpack_Memberships_Paywall_Rules {
 	/**
 	 * Pairs of rules that name plans in different currencies and cover at least one post in common.
 	 *
+	 * @deprecated $$next-version$$ Overlapping rules in different currencies are now supported.
 	 * @param array $rules Rules.
 	 * @return array[] Pairs of zero-based rule positions.
 	 */
 	public static function conflicts( $rules ) {
+		_deprecated_function( __METHOD__, 'jetpack-$$next-version$$' );
+
 		$plans = self::tier_plans( $rules );
 		$pairs = array();
 		foreach ( $rules as $a => $rule ) {
@@ -567,8 +583,7 @@ class Jetpack_Memberships_Paywall_Rules {
 		foreach ( $rules as $index => $rule ) {
 			$plan                        = $plans[ $rule['tier_id'] ] ?? null;
 			$rules[ $index ]['currency'] = $plan['currency'] ?? '';
-			// match() stops at the first rule without a known currency, so those sort after the ones with one.
-			$keys[ $index ] = array( self::level( $rule ), '' !== $rules[ $index ]['currency'], $plan['price'] ?? 0, -$index );
+			$keys[ $index ]              = array( self::level( $rule ), '' !== $rules[ $index ]['currency'], $plan['price'] ?? 0, -$index );
 		}
 		uksort(
 			$rules,

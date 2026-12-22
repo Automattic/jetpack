@@ -49,22 +49,32 @@ class WPCOM_Offline_Subscription_Service extends WPCOM_Online_Subscription_Servi
 			return false;
 		}
 
-		$previous_user = wp_get_current_user();
-		wp_set_current_user( $user_id );
-
-		$access_level = get_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, true );
-
+		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+		if ( \Jetpack_Memberships_Paywall_Rules::is_enabled() ) {
+			$access = \Jetpack_Memberships::get_post_access( $post_id );
+			if ( $access['conflict'] ) {
+				return false;
+			}
+			$access_level = $access['access_level'];
+		} else {
+			$access_level = get_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, true );
+		}
 		if ( ! $access_level || self::POST_ACCESS_LEVEL_EVERYBODY === $access_level ) {
-			// The post is not gated, we return early
 			return true;
 		}
 
-		$valid_plan_ids     = \Jetpack_Memberships::get_all_newsletter_plan_ids();
-		$is_blog_subscriber = true; // it is a subscriber as this is used in async when lopping through subscribers...
-		$allowed            = $this->user_can_view_content( $valid_plan_ids, $access_level, $is_blog_subscriber, $post_id );
+		$plan_ids = \Jetpack_Memberships::get_all_newsletter_plan_ids();
+		if ( ! $plan_ids && isset( $access['rule_id'] ) ) {
+			// Match the site's subscriber fallback when the last newsletter plan is gone.
+			$access_level = self::POST_ACCESS_LEVEL_SUBSCRIBERS;
+		}
 
-		wp_set_current_user( $previous_user->ID );
-
-		return $allowed;
+		$previous_user = wp_get_current_user();
+		wp_set_current_user( $user_id );
+		try {
+			return $this->user_can_view_content( $plan_ids, $access_level, true, $post_id );
+		} finally {
+			wp_set_current_user( $previous_user->ID );
+		}
 	}
 }
