@@ -146,8 +146,8 @@ class WPCOM_Agent_Teaser {
 	 * Whether the site has never had the agent. A Free site keeps the agent's sticker from a trial or a
 	 * downgrade, and its owner already knows the agent.
 	 *
-	 * The agent's setting must also be on, as wpcom_is_wordpress_agent_enabled() reads it: a purchase adds
-	 * the sticker but never turns the setting back on, so a site with it off would pay and get no agent.
+	 * The agent's setting must also be on, as wpcom_is_wordpress_agent_enabled() reads it: a site with it
+	 * off has switched the agent off, so it has had it.
 	 *
 	 * @return bool
 	 */
