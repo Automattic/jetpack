@@ -29,6 +29,7 @@ import {
 	EmailDesignSection,
 	EmailBylineSection,
 	EmailDefaultsSection,
+	EmailFooterSection,
 	EmailSenderSettingsSection,
 	EmailReplyToSettingsSection,
 	LegacySubscriptionsSection,
@@ -177,6 +178,10 @@ export function NewsletterSettingsBody( {
 	);
 	const [ isSavingSenderName, setIsSavingSenderName ] = useState( false );
 
+	// Email footer state (for manual save).
+	const [ footerChanges, setFooterChanges ] = useState< Partial< NewsletterSettings > >( {} );
+	const [ isSavingFooter, setIsSavingFooter ] = useState( false );
+
 	// Newsletter categories state (for manual save).
 	const [ newsletterCategoriesChanges, setNewsletterCategoriesChanges ] = useState<
 		Partial< NewsletterSettings >
@@ -200,6 +205,7 @@ export function NewsletterSettingsBody( {
 
 	const hasSubscriptionChanges = Object.keys( subscriptionChanges ).length > 0;
 	const hasSenderNameChanges = Object.keys( senderNameChanges ).length > 0;
+	const hasFooterChanges = Object.keys( footerChanges ).length > 0;
 	const hasNewsletterCategoriesChanges = Object.keys( newsletterCategoriesChanges ).length > 0;
 	const hasWelcomeEmailChanges = Object.keys( welcomeEmailChanges ).length > 0;
 	const hasSubscribeModalChanges = Object.keys( subscribeModalChanges ).length > 0;
@@ -207,6 +213,7 @@ export function NewsletterSettingsBody( {
 	const mayLoseChanges =
 		hasSubscriptionChanges ||
 		hasSenderNameChanges ||
+		hasFooterChanges ||
 		hasNewsletterCategoriesChanges ||
 		hasWelcomeEmailChanges ||
 		hasSubscribeModalChanges ||
@@ -238,6 +245,7 @@ export function NewsletterSettingsBody( {
 
 	// Get newsletter script data.
 	const newsletterScriptData = useMemo( () => getNewsletterScriptData(), [] );
+	const customEmailFooterSupported = !! newsletterScriptData?.customEmailFooterSupported;
 
 	// Snackbar notices via core data — `type: 'snackbar'` is required so
 	// both legacy and modernized surfaces render them in SnackbarNotices.
@@ -457,6 +465,43 @@ export function NewsletterSettingsBody( {
 				setIsSavingSenderName( false );
 			} );
 	}, [ createErrorNotice, createSuccessNotice, senderNameChanges, data ] );
+
+	// Handle email footer changes (staged, not auto-saved).
+	const handleFooterChange = useCallback( ( updates: Partial< NewsletterSettings > ) => {
+		setData( prev => ( { ...prev, ...updates } ) );
+		setFooterChanges( prev => ( { ...prev, ...updates } ) );
+	}, [] );
+
+	// Save the email footer.
+	const saveFooter = useCallback( () => {
+		const submittedFooterChanges = footerChanges;
+		setIsSavingFooter( true );
+
+		updateSettings( submittedFooterChanges )
+			.then( () => {
+				setSavedData( prev => ( { ...prev, ...submittedFooterChanges } ) );
+				// Keep anything typed while the save was in flight.
+				setFooterChanges(
+					currentChanges =>
+						Object.fromEntries(
+							Object.entries( currentChanges ).filter(
+								( [ key, value ] ) => submittedFooterChanges[ key ] !== value
+							)
+						) as Partial< NewsletterSettings >
+				);
+				createSuccessNotice( __( 'Email footer saved', 'jetpack-newsletter' ) );
+			} )
+			.catch( ( err: Error ) => {
+				// eslint-disable-next-line no-console
+				console.error( 'Newsletter email footer save error:', err );
+				createErrorNotice(
+					err.message || __( 'Failed to save email footer', 'jetpack-newsletter' )
+				);
+			} )
+			.finally( () => {
+				setIsSavingFooter( false );
+			} );
+	}, [ createErrorNotice, createSuccessNotice, footerChanges ] );
 
 	// Handle subscription settings changes (staged, not auto-saved).
 	const handleSubscriptionChange = useCallback( ( updates: Partial< NewsletterSettings > ) => {
@@ -734,6 +779,18 @@ export function NewsletterSettingsBody( {
 									isNewsletterEnabled={ data.subscriptions }
 								/>
 
+								{ customEmailFooterSupported && (
+									<EmailFooterSection
+										data={ data }
+										onChange={ handleFooterChange }
+										onSave={ saveFooter }
+										isSaving={ isSavingFooter }
+										hasChanges={ hasFooterChanges }
+										changedKeys={ Object.keys( footerChanges ) }
+										isNewsletterEnabled={ data.subscriptions }
+									/>
+								) }
+
 								<EmailReplyToSettingsSection
 									data={ data }
 									onChange={ autoSaveReplyToSettings }
@@ -824,6 +881,18 @@ export function NewsletterSettingsBody( {
 										changedKeys={ Object.keys( senderNameChanges ) }
 										isNewsletterEnabled={ data.subscriptions }
 									/>
+
+									{ customEmailFooterSupported && (
+										<EmailFooterSection
+											data={ data }
+											onChange={ handleFooterChange }
+											onSave={ saveFooter }
+											isSaving={ isSavingFooter }
+											hasChanges={ hasFooterChanges }
+											changedKeys={ Object.keys( footerChanges ) }
+											isNewsletterEnabled={ data.subscriptions }
+										/>
+									) }
 
 									<EmailReplyToSettingsSection
 										data={ data }

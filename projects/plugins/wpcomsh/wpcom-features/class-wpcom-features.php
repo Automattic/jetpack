@@ -492,6 +492,7 @@ class WPCOM_Features {
 	public const CREDIT_VOUCHERS                   = 'credit-vouchers';
 	public const CUSTOM_DESIGN                     = 'custom-design';
 	public const CUSTOM_DOMAIN                     = 'custom-domain';
+	public const CUSTOM_NEWSLETTER_EMAIL_FOOTER    = 'custom-newsletter-email-footer';
 	public const DOMAIN_MAPPING                    = 'domain-mapping';
 	public const DONATIONS                         = 'donations';
 	public const ECOMMERCE_MANAGED_PLUGINS         = 'ecommerce-managed-plugins';
@@ -877,6 +878,21 @@ class WPCOM_Features {
 		self::CUSTOM_DOMAIN                     => array(
 			self::WPCOM_BLOGGER_AND_HIGHER_PLANS,
 			self::WOO_HOSTED_PLANS,
+		),
+		// Newsletter emails show the owner's mailing address and copyright name.
+		self::CUSTOM_NEWSLETTER_EMAIL_FOOTER    => array(
+			self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
+			self::JETPACK_PERSONAL_AND_HIGHER,
+			self::JETPACK_SOCIAL_PLANS,
+			self::JETPACK_SOCIAL_ADVANCED_PLANS,
+			self::JETPACK_SOCIAL_V1_PLANS,
+			self::JETPACK_CREATOR_PLANS,
+			self::JETPACK_GROWTH_PLANS,
+			self::EXCLUDE_PLANS => array(
+				self::WPCOM_MIGRATION_TRIAL_PLANS,
+				self::WPCOM_HOSTING_TRIAL_PLANS,
+				self::WPCOM_ECOMMERCE_TRIAL_PLANS,
+			),
 		),
 		self::DOMAIN_MAPPING                    => array(
 			self::WPCOM_BLOGGER_AND_HIGHER_PLANS,

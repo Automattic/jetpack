@@ -58,6 +58,7 @@ const subscribeModalProps = { current: null };
 const emailBylineProps = { current: null };
 const emailContentProps = { current: null };
 const emailDefaultsProps = { current: null };
+const emailFooterProps = { current: null };
 const emailReplyToProps = { current: null };
 const senderSettingsProps = { current: null };
 const newsletterCategoriesProps = { current: null };
@@ -78,6 +79,10 @@ jest.mock( '../src/settings/sections', () => ( {
 	EmailDefaultsSection: props => {
 		emailDefaultsProps.current = props;
 		return <div data-testid="email-defaults-section" />;
+	},
+	EmailFooterSection: props => {
+		emailFooterProps.current = props;
+		return <div data-testid="email-footer-section" />;
 	},
 	EmailReplyToSettingsSection: props => {
 		emailReplyToProps.current = props;
@@ -116,6 +121,7 @@ jest.mock( '../src/settings/sections', () => ( {
 
 import analytics from '@automattic/jetpack-analytics';
 import { useConnection } from '@automattic/jetpack-connection';
+import { getScriptData } from '@automattic/jetpack-script-data';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { useAdminShellLeaveGuard } from '../_inc/hooks/use-admin-shell-leave-guard';
 import { NewsletterSettingsApp } from '../src/settings';
@@ -156,6 +162,7 @@ describe( 'NewsletterSettingsApp', () => {
 		emailBylineProps.current = null;
 		emailContentProps.current = null;
 		emailDefaultsProps.current = null;
+		emailFooterProps.current = null;
 		emailReplyToProps.current = null;
 		senderSettingsProps.current = null;
 		newsletterCategoriesProps.current = null;
@@ -749,6 +756,53 @@ describe( 'NewsletterSettingsApp', () => {
 			expect( updateSettings ).toHaveBeenNthCalledWith( 2, {
 				jetpack_subscriptions_from_name: 'Second sender',
 			} );
+		} );
+	} );
+
+	describe( 'EmailFooterSection wiring', () => {
+		beforeEach( () => {
+			useConnection.mockReturnValue( {
+				hasConnectedOwner: true,
+				isRegistered: true,
+				isUserConnected: true,
+			} );
+		} );
+
+		afterEach( () => getScriptData.mockReturnValue( { newsletter: undefined } ) );
+
+		it( 'hides the email footer card when the plan does not include it', async () => {
+			render( <NewsletterSettingsApp /> );
+
+			await expect(
+				screen.findByTestId( 'email-sender-settings-section' )
+			).resolves.toBeInTheDocument();
+			expect( screen.queryByTestId( 'email-footer-section' ) ).not.toBeInTheDocument();
+		} );
+
+		it.each( [
+			[ 'legacy', <NewsletterSettingsApp key="legacy" /> ],
+			[ 'modernized', <NewsletterSettingsBody key="modernized" isModernized /> ],
+		] )( 'saves the staged footer fields from the %s settings', async ( _layout, settings ) => {
+			getScriptData.mockReturnValue( { newsletter: { customEmailFooterSupported: true } } );
+			updateSettings.mockResolvedValue( {} );
+			render( settings );
+
+			await expect( screen.findByTestId( 'email-footer-section' ) ).resolves.toBeInTheDocument();
+			act( () => {
+				emailFooterProps.current.onChange( {
+					jetpack_subscriptions_mailing_address: '1 Main St\nSpringfield',
+				} );
+			} );
+			act( () => {
+				emailFooterProps.current.onChange( { jetpack_subscriptions_copyright: 'Pineapple Press' } );
+			} );
+			await act( async () => emailFooterProps.current.onSave() );
+
+			expect( updateSettings ).toHaveBeenCalledWith( {
+				jetpack_subscriptions_mailing_address: '1 Main St\nSpringfield',
+				jetpack_subscriptions_copyright: 'Pineapple Press',
+			} );
+			expect( emailFooterProps.current.hasChanges ).toBe( false );
 		} );
 	} );
 } );
