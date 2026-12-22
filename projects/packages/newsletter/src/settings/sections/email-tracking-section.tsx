@@ -33,11 +33,11 @@ export function EmailTrackingSection( {
 	const fields: Field< NewsletterSettings >[] = [
 		{
 			id: 'wpcom_subscription_emails_only_track_if_allowed',
-			label: __( 'Turn off open and click tracking', 'jetpack-newsletter' ),
+			label: __( 'Send newsletter emails without open and click tracking', 'jetpack-newsletter' ),
 			type: 'boolean' as const,
 			Edit: Toggle,
 			description: __(
-				"When on, opens and clicks won't appear in your newsletter stats.",
+				"Applies to all subscribers. Opens and clicks won't appear in your stats. Some privacy rules require subscribers' consent before tracking opens and clicks.",
 				'jetpack-newsletter'
 			),
 		},

@@ -87,10 +87,10 @@ describe( 'EmailTrackingSection', () => {
 			} );
 
 			const toggle = screen.getByRole( 'checkbox', {
-				name: 'Turn off open and click tracking',
+				name: 'Send newsletter emails without open and click tracking',
 				checked: initialValue,
 			} );
-			expect( screen.getByText( /won't appear in your newsletter stats/ ) ).toBeInTheDocument();
+			expect( screen.getByText( /Applies to all subscribers/ ) ).toBeInTheDocument();
 
 			// user-event is not a dependency of this package.
 			// eslint-disable-next-line testing-library/prefer-user-event
@@ -107,7 +107,7 @@ describe( 'EmailTrackingSection', () => {
 
 		expect(
 			screen.getByRole( 'checkbox', {
-				name: 'Turn off open and click tracking',
+				name: 'Send newsletter emails without open and click tracking',
 			} )
 		).toBeDisabled();
 	} );

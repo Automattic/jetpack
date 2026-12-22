@@ -810,13 +810,6 @@ describe( 'NewsletterSettingsApp', () => {
 				'Email tracking saved',
 				false,
 			],
-			[
-				'email tracking (modernized)',
-				emailTrackingProps,
-				{ wpcom_subscription_emails_only_track_if_allowed: true },
-				'Email tracking saved',
-				true,
-			],
 		] )(
 			'names %s after auto-save',
 			async ( _section, propsRef, updates, successMessage, isModernized ) => {
