@@ -206,7 +206,7 @@ export default function NewsletterOverview( {
 	return (
 		<div className="jetpack-newsletter-overview">
 			{ ! hasTitle && ! newsletterOverview.isEmailOff && (
-				// Outside a `Notice.List` this is silent; an alert is announced when the panel opens or email is turned on.
+				// A `Notice` outside a `Notice.List` is not announced, so mark it as an alert.
 				<Notice.Root intent="warning" icon={ null } role="alert">
 					<Notice.Title>{ __( 'This post has no title', 'jetpack' ) }</Notice.Title>
 					<Notice.Description>
