@@ -1,0 +1,86 @@
+@use "sass:list";
+
+/* Spacing mirrors `ConversionFunnelChart`, which tightens its gaps below a
+ * 180px body; the share-of-first-step heights stay literal. */
+$short-body-block-size: 180px;
+$rate-inline-size: 72px;
+$label-inline-size: 60%;
+$share-inline-size: 40%;
+$bar-block-sizes: 100%, 45%, 28%, 14%;
+
+/* Size containment, so the short-body query reads the widget body. A
+ * container query cannot restyle its container, hence margins, not gaps. */
+.shape {
+	container-type: size;
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-block-size: 0;
+	overflow: hidden;
+}
+
+.rate {
+	flex: none;
+	inline-size: $rate-inline-size;
+	block-size: var(--wpds-dimension-size-xs);
+	margin-block-end: var(--wpds-dimension-gap-xl);
+	border-radius: var(--wpds-border-radius-md);
+}
+
+.steps {
+	display: flex;
+	flex: 1 1 0;
+	gap: var(--wpds-dimension-gap-lg);
+	min-block-size: 0;
+}
+
+.step {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	gap: var(--wpds-dimension-gap-xs);
+	min-inline-size: 0;
+}
+
+.label,
+.share {
+	flex: none;
+	block-size: var(--wpds-dimension-size-4xs);
+	border-radius: var(--wpds-border-radius-md);
+}
+
+.label {
+	inline-size: $label-inline-size;
+}
+
+.share {
+	inline-size: $share-inline-size;
+	margin-block-end: var(--wpds-dimension-gap-xl);
+}
+
+.track {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	justify-content: flex-end;
+	min-block-size: 0;
+}
+
+.bar {
+	inline-size: 100%;
+	border-radius: var(--wpds-border-radius-sm) var(--wpds-border-radius-sm) 0 0;
+}
+
+@for $index from 1 through list.length($bar-block-sizes) {
+	.step:nth-child(#{$index}) .bar {
+		block-size: list.nth($bar-block-sizes, $index);
+	}
+}
+
+@container (height < #{$short-body-block-size}) {
+
+	.rate,
+	.share {
+		margin-block-end: var(--wpds-dimension-gap-sm);
+	}
+}
