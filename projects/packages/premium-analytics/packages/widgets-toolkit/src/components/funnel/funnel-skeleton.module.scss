@@ -9,7 +9,7 @@ $share-inline-size: 40%;
 $bar-block-sizes: 100%, 45%, 28%, 14%;
 
 /* Size containment, so the short-body query reads the widget body. A
- * container query cannot restyle its container, hence margins, not gaps. */
+ * container query cannot restyle its container, so the rate keeps a margin. */
 .shape {
 	container-type: size;
 	display: flex;
@@ -38,14 +38,22 @@ $bar-block-sizes: 100%, 45%, 28%, 14%;
 	display: flex;
 	flex: 1 1 0;
 	flex-direction: column;
-	gap: var(--wpds-dimension-gap-xs);
+	gap: var(--wpds-dimension-gap-xl);
 	min-inline-size: 0;
 }
 
+.text {
+	display: flex;
+	flex-direction: column;
+	gap: var(--wpds-dimension-gap-xs);
+}
+
+/* An 8px line centred in the 16px line box of the text it stands in for, so
+ * the bars start where the chart's do. */
 .label,
 .share {
-	flex: none;
 	block-size: var(--wpds-dimension-size-4xs);
+	margin-block: var(--wpds-dimension-size-5xs);
 	border-radius: var(--wpds-border-radius-md);
 }
 
@@ -55,7 +63,6 @@ $bar-block-sizes: 100%, 45%, 28%, 14%;
 
 .share {
 	inline-size: $share-inline-size;
-	margin-block-end: var(--wpds-dimension-gap-xl);
 }
 
 .track {
@@ -79,8 +86,11 @@ $bar-block-sizes: 100%, 45%, 28%, 14%;
 
 @container (height < #{$short-body-block-size}) {
 
-	.rate,
-	.share {
+	.rate {
 		margin-block-end: var(--wpds-dimension-gap-sm);
+	}
+
+	.step {
+		gap: var(--wpds-dimension-gap-sm);
 	}
 }

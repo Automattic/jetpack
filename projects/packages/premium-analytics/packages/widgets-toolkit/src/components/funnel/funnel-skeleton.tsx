@@ -30,8 +30,10 @@ export function FunnelSkeleton() {
 				<div className={ styles.steps }>
 					{ Array.from( { length: STEP_COUNT }, ( _, index ) => (
 						<div key={ index } className={ styles.step } data-testid="skeleton-funnel-step">
-							<Skeleton className={ styles.label } />
-							<Skeleton className={ styles.share } />
+							<div className={ styles.text }>
+								<Skeleton className={ styles.label } />
+								<Skeleton className={ styles.share } />
+							</div>
 							<div className={ styles.track }>
 								<Skeleton className={ styles.bar } />
 							</div>
