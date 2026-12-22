@@ -320,6 +320,15 @@ class ImagesTest extends BaseTestCase {
 		$this->assertEquals( 250, $images[1]['src_height'] );
 	}
 
+	public function test_from_gallery_does_not_break_get_post_galleries_html() {
+		$post_info = $this->get_post_with_gallery_shortcode();
+
+		Images::from_gallery( $post_info['post_id'] );
+
+		$this->assertFalse( has_filter( 'get_post_galleries', array( Images::class, 'filter_gallery_urls' ) ) );
+		$this->assertNotEmpty( get_post_galleries( $post_info['post_id'], true ) );
+	}
+
 	/**
 	 * Test if WooCommerce product gallery images are extracted from product meta.
 	 *
@@ -497,6 +506,64 @@ class ImagesTest extends BaseTestCase {
 			'post_id'  => $second_post_id,
 			'img_url'  => $img_url,
 			'alt_text' => $alt_text,
+		);
+	}
+
+	/**
+	 * A gated post offers only its featured image, never an image from its body.
+	 *
+	 * @dataProvider provide_body_image_gates
+	 *
+	 * @param callable $gate     Gates the post.
+	 * @param bool     $expected Whether the body image is offered.
+	 */
+	#[DataProvider( 'provide_body_image_gates' )]
+	public function test_get_images_withholds_body_images_of_gated_posts( $gate, $expected ) {
+		$post_info = $this->get_post_with_image_block();
+		$gate( $post_info['post_id'] );
+
+		$featured_id = $this->create_attachment( 'featured.jpg', 0 );
+		wp_update_attachment_metadata(
+			$featured_id,
+			array(
+				'width'  => 300,
+				'height' => 250,
+			)
+		);
+		$srcs = wp_list_pluck( Images::get_images( $post_info['post_id'] ), 'src' );
+		$this->assertSame( $expected, in_array( $post_info['img_url'], $srcs, true ) );
+
+		set_post_thumbnail( $post_info['post_id'], $featured_id );
+		$srcs = wp_list_pluck( Images::get_images( $post_info['post_id'] ), 'src' );
+		$this->assertContains( wp_get_attachment_url( $featured_id ), $srcs );
+	}
+
+	/**
+	 * Data provider for test_get_images_withholds_body_images_of_gated_posts().
+	 *
+	 * @return array
+	 */
+	public static function provide_body_image_gates() {
+		return array(
+			'ungated'            => array( '__return_null', true ),
+			'subscribers access' => array(
+				static function ( $post_id ) {
+					update_post_meta( $post_id, '_jetpack_newsletter_access', 'subscribers' );
+				},
+				false,
+			),
+			'paywall block'      => array(
+				static function ( $post_id ) {
+					$post = get_post( $post_id );
+					wp_update_post(
+						array(
+							'ID'           => $post_id,
+							'post_content' => '<!-- wp:paragraph --><p>Teaser</p><!-- /wp:paragraph --><!-- wp:jetpack/paywall /-->' . $post->post_content,
+						)
+					);
+				},
+				false,
+			),
 		);
 	}
 

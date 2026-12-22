@@ -5,9 +5,12 @@ namespace Automattic\Jetpack\My_Jetpack;
 use Automattic\Jetpack\Connection\Tokens;
 use Automattic\Jetpack\Constants;
 use Jetpack_Options;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use WorDBless\Options as WorDBless_Options;
 use WP_Error;
+
+require_once __DIR__ . '/stubs/wpcom-site-has-feature.php';
 
 /**
  * Unit tests for the caching in Product::get_site_features_from_wpcom().
@@ -49,6 +52,8 @@ class Product_Site_Features_Test extends TestCase {
 		remove_filter( 'pre_http_request', array( $this, 'succeed_http_request' ) );
 		remove_filter( 'pre_set_transient_' . Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY, '__return_false' );
 		Product::reset_site_features_cache();
+		Constants::clear_single_constant( 'IS_WPCOM' );
+		unset( $GLOBALS['my_jetpack_test_site_features'] );
 
 		WorDBless_Options::init()->clear_options();
 	}
@@ -152,5 +157,55 @@ class Product_Site_Features_Test extends TestCase {
 		$this->assertIsArray( $features );
 		$this->assertSame( array( 'backups' ), $features['active'] );
 		$this->assertTrue( Product::does_site_have_feature( 'backups' ) );
+	}
+
+	/**
+	 * Simple answers from WordPress.com's own feature check, without the API lookup that 404s there.
+	 */
+	public function test_simple_reads_its_own_features_without_a_request() {
+		Constants::set_constant( 'IS_WPCOM', true );
+		$GLOBALS['my_jetpack_test_site_features'] = array( 'social-enhanced-publishing' );
+		add_filter( 'pre_http_request', array( $this, 'fail_http_request' ) );
+
+		$this->assertTrue( Product::does_site_have_feature( 'social-enhanced-publishing' ) );
+		$this->assertFalse( Product::does_site_have_feature( 'backups' ) );
+		$this->assertSame( 0, $this->http_calls );
+	}
+
+	/**
+	 * 200 bodies without a list of active features.
+	 *
+	 * @return array
+	 */
+	public static function malformed_body_provider() {
+		return array(
+			'empty list'           => array( '[]' ),
+			'empty object'         => array( '{}' ),
+			'active is not a list' => array( '{"active":null}' ),
+			'not JSON'             => array( '<html>' ),
+		);
+	}
+
+	/**
+	 * A 200 without usable data counts as a failed lookup, not as an answer.
+	 *
+	 * @dataProvider malformed_body_provider
+	 * @param string $body The response body.
+	 */
+	#[DataProvider( 'malformed_body_provider' )]
+	public function test_malformed_success_is_a_failed_lookup( $body ) {
+		$respond = function () use ( $body ) {
+			++$this->http_calls;
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => $body,
+			);
+		};
+		add_filter( 'pre_http_request', $respond );
+		$this->assertFalse( Product::does_site_have_feature( 'backups' ) );
+		$this->assertInstanceOf( WP_Error::class, Product::get_site_features_from_wpcom() );
+		remove_filter( 'pre_http_request', $respond );
+
+		$this->assertSame( 1, $this->http_calls );
 	}
 }

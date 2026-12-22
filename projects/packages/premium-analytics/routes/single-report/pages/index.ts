@@ -1,34 +1,37 @@
 /**
  * Internal dependencies
  */
+import { aiCompanyAdapter } from './ai-company';
 import { authorAdapter } from './author';
+import { entityAdapter } from './entity';
+import { pageAdapter } from './page';
 import { postAdapter } from './post';
 import { videoAdapter } from './video';
-import type { SingleReportAdapter } from './adapter';
+import type { ReportPageAdapter } from '../../components';
+import type { SingleReportPageRecord } from '../registry';
 
-// The adapters by record `path`; a record without one renders from the record alone.
-const ADAPTERS: Record< string, SingleReportAdapter > = {
+// The adapters by record `path`.
+const ADAPTERS: Record< string, ReportPageAdapter > = {
+	'ai-company': aiCompanyAdapter,
 	author: authorAdapter,
+	page: pageAdapter,
 	post: postAdapter,
 	video: videoAdapter,
 };
 
 /**
- * The adapter of a registered page, if the route ships one.
+ * The adapter of a registered page: the one for its `path`, else the entity adapter for a
+ * page bound to an entity, which reads the record by the record convention.
  *
- * @param path - The record's `path`.
- * @return The adapter, or undefined.
+ * @param page - The page record.
+ * @return The adapter, or undefined for a page that renders from its record alone.
  */
-export function getSingleReportAdapter( path: string ): SingleReportAdapter | undefined {
-	return Object.prototype.hasOwnProperty.call( ADAPTERS, path ) ? ADAPTERS[ path ] : undefined;
-}
+export function getSingleReportAdapter(
+	page: Pick< SingleReportPageRecord, 'path' | 'entity' >
+): ReportPageAdapter | undefined {
+	if ( Object.prototype.hasOwnProperty.call( ADAPTERS, page.path ) ) {
+		return ADAPTERS[ page.path ];
+	}
 
-export type {
-	EntitySummary,
-	HeaderContext,
-	SectionScope,
-	SectionState,
-	SectionsContext,
-	SingleReportAdapter,
-	SingleReportHeaderSlots,
-} from './adapter';
+	return page.entity ? entityAdapter : undefined;
+}

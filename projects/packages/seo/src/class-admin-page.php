@@ -110,9 +110,9 @@ class Admin_Page {
 			self::MENU_SLUG,
 			$callback,
 			null,
-			// Hidden while seo-tools is off, like other Jetpack modules; My Jetpack turns it back on.
+			// Hidden while the SEO switch is off, like other Jetpack features; My Jetpack turns it back on.
 			array(
-				'module' => 'seo-tools',
+				'module' => Initializer::DASHBOARD_MODULE,
 				'key'    => 'jetpack-seo',
 			)
 		);
@@ -136,6 +136,7 @@ class Admin_Page {
 			return;
 		}
 
+		wp_enqueue_media();
 		self::load_wp_build_with_screen_alias();
 		self::register_page_data();
 	}
@@ -143,12 +144,13 @@ class Admin_Page {
 	/**
 	 * Hook the app's initial state and, when the site allows tracking, its Tracks transport and context.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.12.0
 	 *
 	 * @return void
 	 */
 	public static function register_page_data() {
 		add_filter( 'jetpack_admin_js_script_data', array( __CLASS__, 'inject_script_data' ) );
+		self::enqueue_runtime_config();
 
 		// Without the context the client records nothing, so another script's Tracks transport can't send our events.
 		if ( self::can_use_analytics() ) {
@@ -162,18 +164,18 @@ class Admin_Page {
 	 *
 	 * Only hooked once Initializer::init() has passed the checks that register the page itself.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.12.0
 	 *
 	 * @param array $members Shell members keyed by admin page slug.
 	 * @return array
 	 */
 	public static function add_admin_shell_member( $members ) {
-		if ( ( new Host() )->is_wpcom_simple() || ! file_exists( self::wp_build_index_path() ) ) {
+		if ( ! file_exists( self::wp_build_index_path() ) ) {
 			return $members;
 		}
 
-		// The menu item hides while seo-tools is off, so there is no link to switch to.
-		if ( ! ( new Modules() )->is_active( 'seo-tools' ) ) {
+		// The menu item hides while its module is off, so there is no link to switch to.
+		if ( ! ( new Modules() )->is_active( Initializer::DASHBOARD_MODULE ) ) {
 			return $members;
 		}
 
@@ -181,8 +183,12 @@ class Admin_Page {
 			'build_prefix' => 'jetpack_seo',
 			'build_page'   => self::WP_BUILD_SLUG,
 			'title'        => 'SEO',
+			'header'       => array(
+				'title'    => 'SEO',
+				'subtitle' => __( 'Make your site discoverable in search and social, and control AI access.', 'jetpack-seo' ),
+			),
 			'capability'   => 'manage_options',
-			'handles'      => array( 'jetpack-script-data', 'jp-tracks', 'wp-jp-i18n-loader' ),
+			'handles'      => array( 'jetpack-script-data', 'jetpack-seo-config', 'jp-tracks', 'wp-jp-i18n-loader' ),
 			'load'         => array( __CLASS__, 'load_as_admin_shell_guest' ),
 		);
 		return $members;
@@ -191,7 +197,7 @@ class Admin_Page {
 	/**
 	 * Ready the SEO routes and page data while another dashboard's page is open, without the screen ID alias.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.12.0
 	 *
 	 * @return void
 	 */
@@ -271,6 +277,18 @@ class Admin_Page {
 	}
 
 	/**
+	 * Supply the consumer identity used by wp-build's shared AdminPage dependencies.
+	 *
+	 * @return void
+	 */
+	private static function enqueue_runtime_config() {
+		wp_register_script( 'jetpack-seo-config', false, array(), Initializer::PACKAGE_VERSION, true );
+		wp_enqueue_script( 'jetpack-seo-config' );
+		$config = wp_json_encode( array( 'consumer_slug' => 'jetpack-seo' ), JSON_HEX_TAG | JSON_HEX_AMP );
+		wp_add_inline_script( 'jetpack-seo-config', 'window.jetpackConfig = Object.assign(' . $config . ', window.jetpackConfig || {});', 'before' );
+	}
+
+	/**
 	 * Load wp-build with the screen ID aliased across its generated enqueue check.
 	 *
 	 * @see WP_Build_Screen_Id::load_with_alias()
@@ -312,7 +330,14 @@ class Admin_Page {
 
 		WP_Build_Polyfills::register(
 			'jetpack-seo',
-			array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS )
+			array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS ),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_seo',
+					'slug'   => self::WP_BUILD_SLUG,
+				),
+			)
 		);
 	}
 
@@ -406,28 +431,25 @@ class Admin_Page {
 		// raw payloads, which the app read synchronously once and couldn't recover from
 		// when momentarily absent (the load-error dead-end). See Dashboard_Data::register_rest_reads()
 		// and the client readers `_inc/data/get-preloaded.ts` + `_inc/data/use-ensure-tab-data.ts`.
+		$indexnow_available = ! ( new Host() )->is_vip_site();
+		$preload_paths      = Dashboard_Data::rest_read_paths();
+		if ( $indexnow_available ) {
+			// Lets the notification toggle draw with the rest of the Settings form.
+			$preload_paths[] = '/jetpack/v4/seo/indexnow';
+		}
 		$data[ Initializer::SCRIPT_DATA_KEY ]['preload'] = array_reduce(
-			Dashboard_Data::rest_read_paths(),
+			$preload_paths,
 			'rest_preload_api_request',
 			array()
 		);
 
 		// Small synchronous reads used outside the per-tab data stores, and not part of
 		// the load-error path.
-		$data[ Initializer::SCRIPT_DATA_KEY ]['google_verify'] = Dashboard_Data::get_google_verify_data();
-		$data[ Initializer::SCRIPT_DATA_KEY ]['site']          = Dashboard_Data::get_site_data();
-		$data[ Initializer::SCRIPT_DATA_KEY ]['output']        = Dashboard_Data::get_output_data();
-
-		// Plan-gating signal for below-Premium WordPress.com sites: when gated, the
-		// dashboard reduces to a free subset and surfaces the upsell banner. Self-hosted
-		// is never gated (see Initializer::is_gated()). The upsell URL is only meaningful
-		// when gated, so it's built only then — every ungated and self-hosted admin load
-		// otherwise pays for a site-suffix lookup it never uses.
-		$is_gated                                       = Initializer::is_gated();
-		$data[ Initializer::SCRIPT_DATA_KEY ]['gating'] = array(
-			'is_gated'   => $is_gated,
-			'upsell_url' => $is_gated ? Initializer::get_upsell_url() : '',
-		);
+		$data[ Initializer::SCRIPT_DATA_KEY ]['google_verify']      = Dashboard_Data::get_google_verify_data();
+		$data[ Initializer::SCRIPT_DATA_KEY ]['bing_verify']        = Dashboard_Data::get_bing_verify_data();
+		$data[ Initializer::SCRIPT_DATA_KEY ]['site']               = Dashboard_Data::get_site_data();
+		$data[ Initializer::SCRIPT_DATA_KEY ]['output']             = Dashboard_Data::get_output_data();
+		$data[ Initializer::SCRIPT_DATA_KEY ]['indexnow_available'] = $indexnow_available;
 
 		return $data;
 	}

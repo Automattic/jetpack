@@ -19,7 +19,6 @@ import SimpleNotice from 'components/notice';
 import SettingsCard from 'components/settings-card';
 import SettingsGroup from 'components/settings-group';
 import analytics from 'lib/analytics';
-import { FEATURE_ADVANCED_SEO } from 'lib/plans/constants';
 import {
 	getSiteIcon,
 	isSeoEnhancerAvailable,
@@ -160,9 +159,9 @@ export const SEO = withModuleSettingsFormHelpers(
 				hasSeoTools = !! seo.module,
 				isSeoActive = this.props.getOptionValue( seo.module ),
 				customSeoTitles = this.props.getOptionValue( 'advanced_seo_title_formats' ),
-				frontPageMetaDescription = this.props.getOptionValue(
-					'advanced_seo_front_page_description'
-				);
+				// Users who can't manage options don't get the setting.
+				frontPageMetaDescription =
+					this.props.getOptionValue( 'advanced_seo_front_page_description' ) ?? '';
 
 			const siteData = {
 				title: this.props.siteData.name || '',
@@ -191,13 +190,10 @@ export const SEO = withModuleSettingsFormHelpers(
 					frontPageMetaDescription.length < this.constants.frontPageMetaMaxLength,
 			} );
 
-			// Destructure feature out to ensure our explicit prop takes precedence
-			const { feature: _ignoredFeature, ...restProps } = this.props;
 			return (
 				<SettingsCard
-					{ ...restProps }
+					{ ...this.props }
 					header={ _x( 'Search engine optimization', 'Settings header', 'jetpack' ) }
-					feature={ FEATURE_ADVANCED_SEO }
 					module={ seo.module }
 					saveDisabled={ this.props.isSavingAnyOption( this.constants.moduleOptionsArray ) }
 					hideButton={ hasConflictingSeoPlugin || ! hasSeoTools }

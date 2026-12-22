@@ -62,8 +62,9 @@ export function generateDefine( yargs ) {
 		yarg => {
 			yarg
 				.positional( 'type', {
-					describe: 'Type of project being worked on, e.g. package, plugin, etc',
+					describe: 'Type of project to create.',
 					type: 'string',
+					choices: projectTypes.map( type => pluralize.singular( type ) ),
 				} )
 				.options( 'name', {
 					alias: 'n',
@@ -642,7 +643,6 @@ function createSkeleton( type, dir, name ) {
 function createPackageJson( packageJson, answers ) {
 	packageJson.description = answers.description;
 	packageJson.name = `@automattic/jetpack-${ answers.name }`;
-	packageJson.version = '0.1.0-alpha';
 	packageJson.repository.directory = `projects/${ pluralize( answers.type ) }/${ answers.name }`;
 
 	if ( answers.type !== 'plugin' ) {
@@ -983,9 +983,9 @@ function createReadMeTxt( answers ) {
 		`=== Jetpack ${ answers.name } ===\n` +
 		'Contributors: automattic,\n' +
 		'Tags: jetpack, stuff\n' +
-		'Requires at least: 7.0\n' +
+		'Requires at least: 7.1\n' +
 		'Requires PHP: 7.4\n' +
-		'Tested up to: 7.1\n' +
+		'Tested up to: 7.2\n' +
 		`Stable tag: ${ answers.version }\n` +
 		'License: GPLv2 or later\n' +
 		'License URI: http://www.gnu.org/licenses/gpl-2.0.html\n' +

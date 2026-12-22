@@ -56,7 +56,8 @@ function RowCheckbox( { state, isSelected, onSelect }: RowCheckboxProps ) {
 		[ slug, onSelect ]
 	);
 
-	// Forced and plan-driven features have no switch, so no checkbox; the hidden one holds the column.
+	// Forced, plan-locked and plan-driven features have no working switch, so no checkbox; the
+	// hidden one holds the column.
 	if ( getForcedReason( state ) || state.control.kind === 'plan' ) {
 		return (
 			<span className={ styles[ 'row-checkbox-placeholder' ] } aria-hidden="true">

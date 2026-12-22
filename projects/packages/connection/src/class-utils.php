@@ -14,9 +14,10 @@ use Automattic\Jetpack\Tracking;
  */
 class Utils {
 
-	const DEFAULT_JETPACK__API_VERSION         = 1;
-	const DEFAULT_JETPACK__API_BASE            = 'https://jetpack.wordpress.com/jetpack.';
-	const DEFAULT_JETPACK__WPCOM_JSON_API_BASE = 'https://public-api.wordpress.com';
+	const DEFAULT_JETPACK__API_VERSION          = 1;
+	const DEFAULT_JETPACK__API_BASE             = 'https://jetpack.wordpress.com/jetpack.';
+	const DEFAULT_JETPACK__WPCOM_JSON_API_BASE  = 'https://public-api.wordpress.com';
+	const DEFAULT_JETPACK_CLIENT__AUTH_LOCATION = 'header';
 
 	/**
 	 * Enters a user token into the user_tokens option

@@ -11,6 +11,7 @@ import {
 	trackTaskSkipped,
 	trackViewed,
 	trackWizardBackClicked,
+	trackWizardBackToSetupChooser,
 	trackWizardBypassed,
 	trackWizardCompleted,
 	trackWizardGoalClicked,
@@ -18,6 +19,7 @@ import {
 	trackWizardMcpConnectedViewed,
 	trackWizardMcpGoToDashboardClicked,
 	trackWizardMcpLinkClicked,
+	trackWizardMcpOpenToolClicked,
 	trackWizardMcpPromptCopied,
 	trackWizardMcpReadOnlyViewed,
 	trackWizardMcpWaitingViewed,
@@ -121,12 +123,14 @@ describe( 'ai-launchpad tracks', () => {
 			'wizard_mcp_chatgpt_clicked',
 			fire( props => trackWizardMcpLinkClicked( 'chatgpt', props ), {
 				goals_variation: 'bring_your_ai_tool',
+				try_again: 'false' as const,
 			} ),
 		],
 		[
 			'wizard_mcp_claude_clicked',
 			fire( props => trackWizardMcpLinkClicked( 'claude', props ), {
 				goals_variation: 'bring_your_ai_tool',
+				try_again: 'true' as const,
 			} ),
 		],
 		[
@@ -151,6 +155,13 @@ describe( 'ai-launchpad tracks', () => {
 				goals_variation: 'bring_your_ai_tool',
 				integration: 'chatgpt',
 				result: 'settings_link',
+			} ),
+		],
+		[
+			'wizard_mcp_open_tool_clicked',
+			fire( trackWizardMcpOpenToolClicked, {
+				goals_variation: 'bring_your_ai_tool',
+				integration: 'chatgpt',
 			} ),
 		],
 		[
@@ -181,6 +192,15 @@ describe( 'ai-launchpad tracks', () => {
 			] );
 		} );
 	}
+
+	it( 'records Back to the setup chooser with use_beacon, since the page is leaving', () => {
+		trackWizardBackToSetupChooser();
+		assert.deepEqual( lastEvent(), [
+			'recordEvent',
+			'jetpack_ai_launchpad_wizard_back_clicked',
+			{ ...BOOTSTRAP.props, step: 'ai_tool', use_beacon: true },
+		] );
+	} );
 
 	it( 'lets a fresh tailor override the tailoring-scoped props', () => {
 		setTracksContext(

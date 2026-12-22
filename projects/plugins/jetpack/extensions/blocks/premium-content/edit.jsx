@@ -57,10 +57,13 @@ const BLOCK_NAME = 'premium-content';
  * @param    { Props }                                  props
  */
 
-function Edit( { clientId, isSelected, attributes, setAttributes } ) {
+function Edit( { clientId, isSelected, attributes, setAttributes, isInserterPreview } ) {
 	const { isPreview, selectedPlanIds } = attributes;
 
-	const [ selectedTab, selectTab ] = useState( tabs[ WALL_TAB ] );
+	// The inserter hover preview keeps Guest View so it shows the buttons preview template.
+	const [ selectedTab, selectTab ] = useState(
+		isInserterPreview ? tabs[ WALL_TAB ] : tabs[ CONTENT_TAB ]
+	);
 	const blockProps = useBlockProps();
 	const isUserConnected = useIsUserConnected();
 
@@ -169,6 +172,7 @@ export default function MaybeDisabledEdit( props ) {
 				return (
 					<Edit
 						{ ...props }
+						isInserterPreview={ !! props.attributes?.isPreview }
 						attributes={ {
 							...props.attributes,
 							isPreview: isDisabled || props.attributes?.isPreview,

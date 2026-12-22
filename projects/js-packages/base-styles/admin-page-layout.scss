@@ -51,6 +51,7 @@ $jp-sidebar-width-folded: 36px;                // .folded preference OR .auto-fo
 $jp-sidebar-width-nav-unification: 272px;      // body.is-nav-unification (WP.com wp-admin)
 $jp-admin-bar-height-desktop: 32px;
 $jp-admin-bar-height-mobile: 46px;
+$jp-overlay-scrollbar-reserve: 15px;           // room for an overlay window scrollbar
 
 // Viewport breakpoints WP itself uses:
 //   ≤ 960px → WP toggles `.auto-fold` on <body>, narrows the sidebar to 36px
@@ -170,6 +171,17 @@ $jp-breakpoint-mobile: 782px;
 		}
 	}
 
+	// A sidebar taller than the viewport makes core drop `.sticky-menu` and
+	// scroll the window, whose overlay scrollbar would cover this column's.
+	// `100vw - 100%` is a classic window scrollbar's width; it is 0 with an
+	// overlay scrollbar or when the window doesn't scroll.
+	@media (min-width: #{$jp-breakpoint-mobile + 1px}) {
+
+		&:not(.sticky-menu) #wpbody-content {
+			inset-inline-end: max(0px, #{$jp-overlay-scrollbar-reserve} - (100vw - 100%));
+		}
+	}
+
 	// Flex AdminPage's ancestors up to Boot's stage without stacking its
 	// outer layout. Only stages containing AdminPage count: a video preview
 	// inside the page must not break the flex chain.
@@ -281,9 +293,10 @@ $jp-breakpoint-mobile: 782px;
 	// children stay content-sized (default `flex: 0 1 auto`) and any
 	// overflow still falls back to Container's `overflow: auto`.
 	// The JITM slot is chrome, not the middle: excluded so it is not made the
-	// scrollable area, which would force its card into a column. Wrapped in
-	// `:where()` so it adds no specificity: consumer overrides of `> *` tie this.
-	.jp-admin-page__page > :not(:first-child):not(.jetpack-footer):where(:not(.jp-jitm-slot)) {
+	// scrollable area, which would force its card into a column.
+	// Zero-specificity defaults: any consumer class rule in the same `body` scope
+	// overrides them, so adding an exclusion here can't break a consumer.
+	:where(.jp-admin-page__page > :not(:first-child):not(.jetpack-footer):not(.jp-jitm-slot)) {
 		flex: 1 1 auto;
 		min-height: 0;
 		min-width: 0;
@@ -314,7 +327,7 @@ $jp-breakpoint-mobile: 782px;
 	// width of the panel area, so the hairline spans the column.
 
 	// `position: sticky` pins the strip to the top of the scrollable middle
-	// (`.jp-admin-page__page > :not(header):not(.jetpack-footer)`),
+	// (the scrollable-middle rule above),
 	// which is the local opt-in equivalent of admin-ui's native sticky
 	// header — disabled globally by `<AdminPage>` per JETPACK-1386. Pinning
 	// the tabs strip here keeps cross-section navigation accessible while
@@ -408,6 +421,41 @@ $jp-breakpoint-mobile: 782px;
 	// still scrolls to focused content.
 	#wpbody-content :is(.boot-layout__stage, [class*="__stage"]):has(.jp-admin-page) {
 		overflow: clip;
+	}
+
+	// Boot pins its snackbars across the whole viewport, so they center
+	// left of the page. Give them the content column's insets.
+	#wpbody-content .components-snackbar-list {
+		inset-inline-start: $jp-sidebar-width-expanded;
+		inset-inline-end: 0;
+		width: auto;
+	}
+
+	&.folded #wpbody-content .components-snackbar-list {
+		inset-inline-start: $jp-sidebar-width-folded;
+	}
+
+	@media (max-width: #{$jp-breakpoint-auto-fold}) {
+
+		&.auto-fold #wpbody-content .components-snackbar-list {
+			inset-inline-start: $jp-sidebar-width-folded;
+		}
+	}
+
+	@media (min-width: #{$jp-breakpoint-auto-fold + 1px}) {
+
+		&.is-nav-unification:not(.folded) #wpbody-content .components-snackbar-list {
+			inset-inline-start: $jp-sidebar-width-nav-unification;
+		}
+	}
+
+	@media (max-width: #{$jp-breakpoint-mobile}) {
+
+		#wpbody-content .components-snackbar-list,
+		&.folded #wpbody-content .components-snackbar-list,
+		&.auto-fold #wpbody-content .components-snackbar-list {
+			inset-inline-start: 0;
+		}
 	}
 
 	// admin-ui's `<Breadcrumbs>` renders semantic `<ul>/<li>/<a>` so it

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Proposals: Refuse a slug another post already uses, instead of applying it with a number added.

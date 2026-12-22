@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.10] - 2026-12-21
+### Changed
+- Update dependencies.
+
+## [3.4.9] - 2026-12-18
+### Changed
+- Internal updates.
+
+## [3.4.8] - 2026-12-16
+### Changed
+- Update package dependencies. [#55217] [#56164]
+
+## [3.4.7] - 2026-12-10
+### Changed
+- Update dependencies. [#56025]
+- Update package dependencies. [#56042]
+
+## [3.4.6] - 2026-12-04
+### Changed
+- Update dependencies. [#55644]
+- Update package dependencies. [#55621]
+
+## [3.4.5] - 2026-11-23
+### Changed
+- Update dependencies.
+
+## [3.4.4] - 2026-11-16
+### Changed
+- Update package dependencies. [#54704]
+
 ## [3.4.3] - 2026-11-09
 ### Changed
 - Update dependencies. [#54497]
@@ -303,6 +333,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release after extracting from Calypso.
 
+[3.4.10]: https://github.com/Automattic/social-previews/compare/v3.4.9...v3.4.10
+[3.4.9]: https://github.com/Automattic/social-previews/compare/v3.4.8...v3.4.9
+[3.4.8]: https://github.com/Automattic/social-previews/compare/v3.4.7...v3.4.8
+[3.4.7]: https://github.com/Automattic/social-previews/compare/v3.4.6...v3.4.7
+[3.4.6]: https://github.com/Automattic/social-previews/compare/v3.4.5...v3.4.6
+[3.4.5]: https://github.com/Automattic/social-previews/compare/v3.4.4...v3.4.5
+[3.4.4]: https://github.com/Automattic/social-previews/compare/v3.4.3...v3.4.4
 [3.4.3]: https://github.com/Automattic/social-previews/compare/v3.4.2...v3.4.3
 [3.4.2]: https://github.com/Automattic/social-previews/compare/v3.4.1...v3.4.2
 [3.4.1]: https://github.com/Automattic/social-previews/compare/v3.4.0...v3.4.1

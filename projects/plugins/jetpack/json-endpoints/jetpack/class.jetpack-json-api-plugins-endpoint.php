@@ -132,6 +132,11 @@ abstract class Jetpack_JSON_API_Plugins_Endpoint extends Jetpack_JSON_API_Endpoi
 			return $error;
 		}
 
+		$error = $this->validate_shared_plugin_changes();
+		if ( is_wp_error( $error ) ) {
+			return $error;
+		}
+
 		$error = $this->validate_scheduled_update();
 		if ( is_wp_error( $error ) ) {
 			return $error;
@@ -405,13 +410,43 @@ abstract class Jetpack_JSON_API_Plugins_Endpoint extends Jetpack_JSON_API_Endpoi
 			$this->network_wide = true;
 		}
 
-		// If this endpoint accepts site based authentication and a blog token is used, skip capabilities check.
 		if ( $this->accepts_site_based_authentication() ) {
+			// A site token speaks only for its own site, never for the whole network.
+			if ( $this->network_wide && is_multisite() ) {
+				return new WP_Error( 'unauthorized', __( 'Sorry, a site connection cannot manage plugins network wide.', 'jetpack' ), 403 );
+			}
 			return true;
 		}
 
 		if ( $this->network_wide && ! current_user_can( 'manage_network_plugins' ) ) {
 			return new WP_Error( 'unauthorized', __( 'This user is not authorized to manage plugins network wide.', 'jetpack' ), 403 );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Limit site-token changes to plugin files and network plugin settings to the main site of the main network.
+	 *
+	 * @return bool|WP_Error
+	 */
+	protected function validate_shared_plugin_changes() {
+		if ( ! is_multisite() || ! $this->accepts_site_based_authentication() ) {
+			return true;
+		}
+
+		if ( is_main_site() && is_main_network() ) {
+			return true;
+		}
+
+		$args = $this->input();
+
+		// The `auto_update_plugins` setting is a network option.
+		$changes_shared = in_array( $this->action, array( 'install', 'update', 'delete', 'update_translations' ), true )
+			|| ( is_array( $args ) && isset( $args['autoupdate'] ) );
+
+		if ( $changes_shared ) {
+			return new WP_Error( 'unauthorized', __( 'Sorry, plugin files and network plugin settings can only be changed from the main site.', 'jetpack' ), 403 );
 		}
 
 		return true;

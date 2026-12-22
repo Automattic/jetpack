@@ -72,7 +72,7 @@ export function useTrackEvent() {
 /**
  * The page a tracked event came from.
  */
-export type TrackingSurface = 'dashboard' | `${ string }_detail`;
+export type TrackingSurface = 'dashboard' | `${ string }_detail` | `${ string }_report`;
 
 /**
  * The widgets in one layout whose instances the other lacks, in layout order.
@@ -183,15 +183,18 @@ type DateRangeState = Pick<
 
 type OnChangeArgs = Parameters< ReportDateFilters[ 'onChange' ] >;
 
+/** The control that applied the range: the date picker unless the caller says otherwise. */
+export type DateRangeApplyTrigger = 'picker' | 'arrow' | 'widget' | 'zoom_out';
+
 /**
  * What `onChange` was called with, plus the interval the change committed when
- * the caller knows it: a step keeps the rendered interval where a preset pick
- * would reset it.
+ * the caller knows it (a step keeps the rendered interval where a preset pick
+ * would reset it) and the control that applied it.
  */
 type StagedRange = [
 	range?: OnChangeArgs[ 0 ],
 	presetId?: OnChangeArgs[ 1 ],
-	options?: OnChangeArgs[ 2 ] & { interval?: IntervalType },
+	options?: OnChangeArgs[ 2 ] & { interval?: IntervalType; trigger?: DateRangeApplyTrigger },
 ];
 
 /**
@@ -258,6 +261,7 @@ export function useTrackedDateRangeApply(
 					lockedIntervals
 				),
 			comparison: comparison ?? 'none',
+			trigger: options?.trigger ?? 'picker',
 		} );
 	}, [
 		presetId,

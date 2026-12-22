@@ -17,15 +17,14 @@ add_filter(
 	'block_editor_settings_all',
 	function ( $settings ) {
 		$calypso_origin       = wpcom_get_calypso_origin();
-		$wpcom_dashboard_link = esc_url_raw( wp_unslash( $_GET['wpcom_dashboard_link'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$wpcom_dashboard_link = $_GET['wpcom_dashboard_link'] ?? ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput
+		$wpcom_dashboard_link = is_string( $wpcom_dashboard_link ) ? esc_url_raw( wp_unslash( $wpcom_dashboard_link ) ) : '';
 
 		// Point the `<` link to the `wpcom_dashboard_link` if the relative path is provided.
-		if ( ! empty( $wpcom_dashboard_link ) ) {
-			$parsed_url = wp_parse_url( $wpcom_dashboard_link );
-			if ( ! isset( $parsed_url['host'] ) ) {
-				$settings['__experimentalDashboardLink'] = $calypso_origin . $wpcom_dashboard_link;
-				return $settings;
-			}
+		// Require a leading slash: the origin ends without one, so other values could change its host.
+		if ( preg_match( '#^/(?!/)#', $wpcom_dashboard_link ) ) {
+			$settings['__experimentalDashboardLink'] = $calypso_origin . $wpcom_dashboard_link;
+			return $settings;
 		}
 
 		// On sites with Classic view, don't override the dashboard link.

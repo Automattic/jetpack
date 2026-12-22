@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\Search;
 
+use Automattic\Jetpack\Blocks;
 use Automattic\Jetpack\Status;
 
 /**
@@ -133,6 +134,7 @@ class Search_Blocks {
 	 */
 	public static function init() {
 		add_action( 'init', array( static::class, 'register_blocks' ) );
+		add_action( 'wp_enqueue_scripts', array( static::class, 'load_block_styles_only_where_rendered' ), 9 );
 		add_filter( 'block_categories_all', array( static::class, 'register_block_category' ) );
 		add_action( 'enqueue_block_editor_assets', array( static::class, 'enqueue_editor_assets' ) );
 		add_action( 'wp_body_open', array( static::class, 'print_theme_token_sampler' ) );
@@ -760,6 +762,26 @@ class Search_Blocks {
 
 		add_filter( 'get_block_type_variations', array( static::class, 'inject_filter_checkbox_variations' ), 10, 2 );
 		static::register_patterns();
+	}
+
+	/**
+	 * On a site that turned off on-demand block assets, load the Search blocks' styles only where they render.
+	 *
+	 * The search page is skipped because a classic theme there can't hoist a late style.
+	 *
+	 * @since 8.4.4
+	 */
+	public static function load_block_styles_only_where_rendered() {
+		if ( wp_should_load_block_assets_on_demand() || is_search() ) {
+			return;
+		}
+
+		foreach ( \WP_Block_Type_Registry::get_instance()->get_all_registered() as $block_type ) {
+			if ( ! str_starts_with( $block_type->name, 'jetpack-search/' ) || empty( $block_type->style_handles ) ) {
+				continue;
+			}
+			Blocks::load_style_only_where_rendered( $block_type );
+		}
 	}
 
 	/**

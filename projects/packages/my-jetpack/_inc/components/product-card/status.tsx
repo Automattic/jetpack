@@ -11,6 +11,9 @@ interface StatusProps {
 	isInstallingStandalone: boolean;
 	isOwned: boolean;
 	suppressNeedsAttention?: boolean;
+	// Why the plan keeps the product off, shown in place of its status.
+	lockedReason?: string;
+	id?: string;
 }
 
 type StatusStateFunction = (
@@ -110,27 +113,25 @@ export const getStatusTone = (
 	}
 };
 
-const getStatusClassName: StatusStateFunction = ( status, isOwned, suppressNeedsAttention ) =>
-	styles[ getStatusTone( status, isOwned, suppressNeedsAttention ) ];
-
 const Status: FC< StatusProps > = ( {
 	status,
 	isFetching,
 	isInstallingStandalone,
 	isOwned,
 	suppressNeedsAttention = false,
+	lockedReason,
+	id,
 } ) => {
-	const flagLabel = getStatusLabel( status, isOwned, suppressNeedsAttention );
-	const statusClassName = clsx(
-		styles.status,
-		getStatusClassName( status, isOwned, suppressNeedsAttention ),
-		{
-			[ styles[ 'is-fetching' ] ]: isFetching || isInstallingStandalone,
-		}
-	);
+	const flagLabel = lockedReason ?? getStatusLabel( status, isOwned, suppressNeedsAttention );
+	const tone: StatusTone = lockedReason
+		? 'warning'
+		: getStatusTone( status, isOwned, suppressNeedsAttention );
+	const statusClassName = clsx( styles.status, styles[ tone ], {
+		[ styles[ 'is-fetching' ] ]: isFetching || isInstallingStandalone,
+	} );
 
 	return (
-		<Text variant="body-sm" className={ statusClassName }>
+		<Text id={ id } variant="body-sm" className={ statusClassName }>
 			{ flagLabel }
 		</Text>
 	);

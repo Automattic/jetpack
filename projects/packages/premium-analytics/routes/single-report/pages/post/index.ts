@@ -1,6 +1,7 @@
 /**
  * External dependencies
  */
+import { getPostTypeCopy } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
 /**
  * Internal dependencies
@@ -10,15 +11,16 @@ import { postHeaderSlots } from './post-header-slots';
 import { usePostWidgetTypes } from './post-type-titles';
 import { usePostSections } from './use-post-sections';
 import { usePostSummary } from './use-post-summary';
-import type { SingleReportAdapter } from '../adapter';
 import type { PostSummary } from './use-post-summary';
+import type { ReportPageAdapter } from '../../../components';
 
 /**
  * The post page: the post's identity from the Stats `post` payload and core-data, the View
  * post action, the email sections pinned to the send window, and the cards titled for the type.
  */
-export const postAdapter: SingleReportAdapter< PostSummary > = {
+export const postAdapter: ReportPageAdapter< PostSummary > = {
 	useSummary: usePostSummary,
+	untitledTitle: summary => getPostTypeCopy( summary.type ).untitled,
 	headerSlots: postHeaderSlots,
 	headerActions: postHeaderActions,
 	useSections: usePostSections,

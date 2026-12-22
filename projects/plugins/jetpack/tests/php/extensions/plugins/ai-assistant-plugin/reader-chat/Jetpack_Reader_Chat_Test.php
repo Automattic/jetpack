@@ -65,6 +65,7 @@ class Jetpack_Reader_Chat_Test extends WP_UnitTestCase {
 		remove_all_filters( 'jetpack_reader_chat_enqueue_enabled' );
 		remove_all_filters( 'jetpack_reader_chat_has_ai_features' );
 		remove_all_filters( 'jetpack_site_chat_query_filter' );
+		remove_all_filters( 'jetpack_site_chat_display_config' );
 		delete_option( 'reader_chat_query_filter' );
 		remove_all_filters( 'jetpack_reader_chat_has_search_plan_access' );
 		remove_all_filters( 'jetpack_reader_chat_load_strategy' );
@@ -862,6 +863,76 @@ class Jetpack_Reader_Chat_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test that the config carries the site locale, whatever the viewer's own locale is.
+	 */
+	public function test_config_locale_is_the_site_locale() {
+		$user_id = self::factory()->user->create( array( 'locale' => 'fr_FR' ) );
+		wp_set_current_user( $user_id );
+		$set_site_locale = function () {
+			return 'nl_NL';
+		};
+		add_filter( 'locale', $set_site_locale );
+
+		$config = $this->get_enqueued_config();
+
+		remove_filter( 'locale', $set_site_locale );
+		$this->assertSame( 'nl_NL', $config['locale'] );
+	}
+
+	/**
+	 * Test that only the supported display override reaches the config.
+	 */
+	public function test_config_display_contains_filtered_heading() {
+		add_filter(
+			'jetpack_site_chat_display_config',
+			function () {
+				return array(
+					'emptyViewHeading' => 'Ask me anything about this site.',
+					'unsupported'      => 'value',
+				);
+			}
+		);
+
+		$config = $this->get_enqueued_config();
+
+		$this->assertSame( array( 'emptyViewHeading' => 'Ask me anything about this site.' ), $config['display'] ?? null );
+	}
+
+	/**
+	 * Test that an invalid heading leaves display out of the config.
+	 *
+	 * @dataProvider provide_invalid_headings
+	 *
+	 * @param mixed $heading Heading returned by the filter.
+	 */
+	#[DataProvider( 'provide_invalid_headings' )]
+	public function test_config_has_no_display_when_heading_is_invalid( $heading ) {
+		add_filter(
+			'jetpack_site_chat_display_config',
+			function () use ( $heading ) {
+				return array( 'emptyViewHeading' => $heading );
+			}
+		);
+
+		$config = $this->get_enqueued_config();
+
+		$this->assertArrayNotHasKey( 'display', $config );
+	}
+
+	/**
+	 * Data provider for invalid headings.
+	 *
+	 * @return array
+	 */
+	public static function provide_invalid_headings() {
+		return array(
+			'array'  => array( array( 'Not a string' ) ),
+			'number' => array( 123 ),
+			'true'   => array( true ),
+		);
+	}
+
+	/**
 	 * Test that currentPost is NOT present on a non-singular view.
 	 */
 	public function test_config_has_no_current_post_on_non_singular() {
@@ -1027,6 +1098,59 @@ class Jetpack_Reader_Chat_Test extends WP_UnitTestCase {
 			'currentPost',
 			$config,
 			'currentPost should not be present when no post is available.'
+		);
+	}
+
+	/**
+	 * Test that gated posts do not put their body in the page config.
+	 *
+	 * @dataProvider provide_gated_posts
+	 *
+	 * @param array $post_args Extra wp_insert_post arguments.
+	 * @param array $meta      Post meta to set.
+	 */
+	#[DataProvider( 'provide_gated_posts' )]
+	public function test_config_no_current_post_for_gated_posts( array $post_args, array $meta = array() ) {
+		$post_id = self::factory()->post->create(
+			array_merge(
+				array(
+					'post_title'   => 'Gated post',
+					'post_content' => 'Subscriber-only body.',
+					'post_status'  => 'publish',
+				),
+				$post_args
+			)
+		);
+		foreach ( $meta as $key => $value ) {
+			update_post_meta( $post_id, $key, $value );
+		}
+
+		$this->go_to( get_permalink( $post_id ) );
+		$this->assertTrue( is_singular(), 'Should be on a singular view.' );
+
+		$config = $this->get_enqueued_config();
+
+		$this->assertArrayNotHasKey( 'currentPost', $config, 'currentPost should be omitted for gated posts.' );
+		$this->assertStringNotContainsString( 'Subscriber-only body', wp_json_encode( $config, JSON_UNESCAPED_SLASHES ) );
+	}
+
+	/**
+	 * Data provider for gated posts.
+	 *
+	 * @return array
+	 */
+	public static function provide_gated_posts() {
+		return array(
+			'subscribers'       => array( array(), array( '_jetpack_newsletter_access' => 'subscribers' ) ),
+			'paid_subscribers'  => array( array(), array( '_jetpack_newsletter_access' => 'paid_subscribers' ) ),
+			'paid_content'      => array( array(), array( '_jetpack_memberships_contains_paid_content' => '1' ) ),
+			'paywalled_content' => array( array(), array( '_jetpack_memberships_contains_paywalled_content' => '1' ) ),
+			'paywall_block'     => array(
+				array( 'post_content' => "Public teaser.\n<!-- wp:jetpack/paywall /-->\nSubscriber-only body." ),
+			),
+			'premium_content'   => array(
+				array( 'post_content' => "<!-- wp:premium-content/container -->\nSubscriber-only body.\n<!-- /wp:premium-content/container -->" ),
+			),
 		);
 	}
 

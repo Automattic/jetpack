@@ -8,6 +8,7 @@ namespace Automattic\Jetpack\Podcast\Tests\Feed;
 use Automattic\Jetpack\Podcast\Feed\Customize_Feed;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 use WP_Post;
 use WP_Term;
@@ -30,11 +31,14 @@ class Customize_Feed_Test extends BaseTestCase {
 
 	protected function tearDown(): void {
 		delete_option( 'podcasting_explicit' );
+		delete_option( 'podcasting_show_type' );
 		delete_option( 'podcasting_summary' );
 		delete_option( 'podcasting_title' );
 		delete_option( 'podcasting_category_id' );
 		delete_option( 'podcasting_archive' );
 		delete_option( 'podcasting_feed_limit' );
+		unset( $_GET['redirect'] );
+		$GLOBALS['wp_query'] = new \WP_Query();
 		remove_all_filters( 'pre_attachment_url_to_postid' );
 		remove_all_filters( 'wpcom_podcasting_enable_play_tracking' );
 		remove_all_filters( 'wpcom_podcasting_tracked_blog_id' );
@@ -79,6 +83,181 @@ class Customize_Feed_Test extends BaseTestCase {
 
 		update_option( 'podcasting_explicit', 'clean' ); // Legacy → not explicit.
 		$this->assertSame( 'false', Customize_Feed::explicit_string() );
+	}
+
+	public function test_channel_tags_emit_show_type() {
+		ob_start();
+		Customize_Feed::output_channel_tags();
+		$this->assertStringContainsString( '<itunes:type>episodic</itunes:type>', ob_get_clean() );
+
+		update_option( 'podcasting_show_type', 'serial' );
+		ob_start();
+		Customize_Feed::output_channel_tags();
+		$this->assertStringContainsString( '<itunes:type>serial</itunes:type>', ob_get_clean() );
+	}
+
+	/**
+	 * @dataProvider provide_new_feed_url_cases
+	 *
+	 * @param string|null $stored_url   Stored `podcasting_redirect_url` option, or null to leave unset.
+	 * @param string|null $expected_tag Expected `<itunes:new-feed-url>` tag, or null when omitted.
+	 */
+	#[DataProvider( 'provide_new_feed_url_cases' )]
+	public function test_channel_tags_emit_new_feed_url_only_when_valid_redirect_is_set( ?string $stored_url, ?string $expected_tag ) {
+		if ( null !== $stored_url ) {
+			update_option( 'podcasting_redirect_url', $stored_url );
+		}
+
+		ob_start();
+		Customize_Feed::output_channel_tags();
+		$xml = (string) ob_get_clean();
+
+		if ( null === $expected_tag ) {
+			$this->assertStringNotContainsString( '<itunes:new-feed-url>', $xml );
+		} else {
+			$this->assertStringContainsString( $expected_tag, $xml );
+		}
+	}
+
+	/**
+	 * Data provider for test_channel_tags_emit_new_feed_url_only_when_valid_redirect_is_set().
+	 *
+	 * @return array<string, array{0: string|null, 1: string|null}>
+	 */
+	public static function provide_new_feed_url_cases(): array {
+		return array(
+			'unset'                 => array( null, null ),
+			'valid URL with query'  => array(
+				'https://feeds.transistor.fm/my-show?a=1&b=2',
+				'<itunes:new-feed-url>https://feeds.transistor.fm/my-show?a=1&amp;b=2</itunes:new-feed-url>',
+			),
+			'invalid stored scheme' => array( 'javascript:alert(1)', null ),
+		);
+	}
+
+	/**
+	 * Configure the global `WP_Query` as a feed request for the given category
+	 * term so `is_feed()` and `is_category()` match `maybe_redirect_feed()`.
+	 *
+	 * @param int  $term_id Category term ID.
+	 * @param bool $is_feed Whether the query is a feed request.
+	 */
+	private function set_global_feed_query( int $term_id, bool $is_feed = true ): void {
+		$this->seed_category_term( $term_id );
+		$query                    = new \WP_Query();
+		$query->is_feed           = $is_feed;
+		$query->is_category       = true;
+		$query->queried_object    = get_term( $term_id, 'category' );
+		$query->queried_object_id = $term_id;
+		$GLOBALS['wp_query']      = $query;
+	}
+
+	public function test_maybe_redirect_feed_sends_301_via_wp_headers_for_podcast_feed() {
+		Customize_Feed::init();
+		$this->assertNotFalse( has_filter( 'wp_headers', array( Customize_Feed::class, 'maybe_redirect_feed' ) ) );
+
+		$this->set_global_feed_query( 17 );
+		update_option( 'podcasting_category_id', 17 );
+		update_option( 'podcasting_redirect_url', 'https://feeds.transistor.fm/my-show' );
+
+		$captured = null;
+		add_filter(
+			'wp_redirect',
+			/** @return never */
+			static function ( $location, $status ) use ( &$captured ) {
+				$captured = array( $location, $status );
+				throw new \RuntimeException( 'redirect_intercepted' );
+			},
+			10,
+			2
+		);
+
+		try {
+			apply_filters( 'wp_headers', array( 'ETag' => '"abc"' ) );
+			$this->fail( 'Expected wp_redirect() to be called.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'redirect_intercepted', $e->getMessage() );
+		}
+
+		$this->assertSame( array( 'https://feeds.transistor.fm/my-show', 301 ), $captured );
+	}
+
+	/**
+	 * @dataProvider provide_skipped_redirect_requests
+	 *
+	 * @param int         $queried_term Queried category ID.
+	 * @param bool        $is_feed      Whether the request is a feed.
+	 * @param string      $redirect_url Stored `podcasting_redirect_url`.
+	 * @param string|null $bypass_param Optional `?redirect=` query param value.
+	 * @param string|null $server_host  Optional `HTTP_HOST` override.
+	 * @param string|null $server_uri   Optional `REQUEST_URI` override.
+	 */
+	#[DataProvider( 'provide_skipped_redirect_requests' )]
+	public function test_maybe_redirect_feed_skips_non_matching_bypassed_and_self_loop_requests(
+		int $queried_term,
+		bool $is_feed,
+		string $redirect_url,
+		?string $bypass_param,
+		?string $server_host,
+		?string $server_uri
+	) {
+		$headers = array( 'ETag' => '"abc"' );
+		$called  = false;
+		add_filter(
+			'wp_redirect',
+			static function () use ( &$called ) {
+				$called = true;
+				return false;
+			}
+		);
+
+		$this->set_global_feed_query( $queried_term, $is_feed );
+		update_option( 'podcasting_category_id', 17 );
+		update_option( 'podcasting_redirect_url', $redirect_url );
+
+		if ( null !== $bypass_param ) {
+			$_GET['redirect'] = $bypass_param;
+		}
+
+		$prev_host = $_SERVER['HTTP_HOST'] ?? null;
+		$prev_uri  = $_SERVER['REQUEST_URI'] ?? null;
+		try {
+			if ( null !== $server_host ) {
+				$_SERVER['HTTP_HOST'] = $server_host;
+			}
+			if ( null !== $server_uri ) {
+				$_SERVER['REQUEST_URI'] = $server_uri;
+			}
+
+			$this->assertSame( $headers, Customize_Feed::maybe_redirect_feed( $headers ) );
+			$this->assertFalse( $called, 'Expected wp_redirect() not to fire.' );
+		} finally {
+			if ( null === $prev_host ) {
+				unset( $_SERVER['HTTP_HOST'] );
+			} else {
+				$_SERVER['HTTP_HOST'] = $prev_host;
+			}
+			if ( null === $prev_uri ) {
+				unset( $_SERVER['REQUEST_URI'] );
+			} else {
+				$_SERVER['REQUEST_URI'] = $prev_uri;
+			}
+		}
+	}
+
+	/**
+	 * Data provider for test_maybe_redirect_feed_skips_non_matching_bypassed_and_self_loop_requests().
+	 *
+	 * @return array<string, array{0: int, 1: bool, 2: string, 3: string|null, 4: string|null, 5: string|null}>
+	 */
+	public static function provide_skipped_redirect_requests(): array {
+		return array(
+			'non-feed category archive' => array( 17, false, 'https://feeds.transistor.fm/my-show', null, null, null ),
+			'other category feed'       => array( 99, true, 'https://feeds.transistor.fm/my-show', null, null, null ),
+			'explicit redirect=false'   => array( 17, true, 'https://feeds.transistor.fm/my-show', 'false', null, null ),
+			'invalid stored scheme'     => array( 17, true, 'javascript:alert(1)', null, null, null ),
+			'alias host self-loop'      => array( 17, true, 'https://alias.wordpress.com/category/podcast/feed/', null, 'alias.wordpress.com', '/category/podcast/feed/' ),
+		);
 	}
 
 	public function test_feed_description_replaces_only_description_field() {
@@ -516,6 +695,50 @@ class Customize_Feed_Test extends BaseTestCase {
 		delete_post_meta( 100, 'enclosure' );
 	}
 
+	/**
+	 * Feed items have no access check, so a gated episode is left out rather than listed with its audio.
+	 *
+	 * @dataProvider provide_gated_episodes
+	 *
+	 * @param string $content Episode content.
+	 * @param string $access  Newsletter access level.
+	 */
+	#[DataProvider( 'provide_gated_episodes' )]
+	public function test_filter_posts_with_enclosure_drops_gated_episodes( $content, $access ) {
+		$this->seed_category_term( 17 );
+		update_option( 'podcasting_category_id', 17 );
+
+		$posts = array();
+		foreach ( array( '', $content ) as $post_content ) {
+			$post_id = wp_insert_post(
+				array(
+					'post_title'   => 'Episode',
+					'post_status'  => 'publish',
+					'post_content' => $post_content,
+				)
+			);
+			add_post_meta( $post_id, 'enclosure', "https://example.com/ep-$post_id.mp3\n12345\naudio/mpeg" );
+			$posts[] = get_post( $post_id );
+		}
+		update_post_meta( $posts[1]->ID, '_jetpack_newsletter_access', $access );
+
+		$result = Customize_Feed::filter_posts_with_enclosure( $posts, $this->build_podcast_feed_query_mock( 17 ) );
+
+		$this->assertSame( array( $posts[0]->ID ), wp_list_pluck( $result, 'ID' ) );
+	}
+
+	/**
+	 * Data provider for test_filter_posts_with_enclosure_drops_gated_episodes().
+	 *
+	 * @return array
+	 */
+	public static function provide_gated_episodes() {
+		return array(
+			'subscribers access' => array( '', 'subscribers' ),
+			'paywall block'      => array( '<!-- wp:jetpack/paywall /-->', 'everybody' ),
+		);
+	}
+
 	public function test_constrain_feed_query_leaves_where_untouched_for_non_podcast_query() {
 		$where = ' AND 1=1';
 		$query = $this->build_podcast_feed_query_mock( 17, array( 'is_feed' => false ) );
@@ -833,6 +1056,37 @@ class Customize_Feed_Test extends BaseTestCase {
 		$this->assertSame(
 			$html,
 			Customize_Feed::skip_block_in_feed( $html, array( 'blockName' => null ) )
+		);
+	}
+
+	/**
+	 * @dataProvider provide_enclosure_touch_cases
+	 */
+	#[DataProvider( 'provide_enclosure_touch_cases' )]
+	public function test_touch_episode_on_enclosure( string $meta_key, string $status, int $post_category, bool $bumped ) {
+		$this->seed_category_term( 77 );
+		$this->seed_category_term( $post_category );
+		update_option( 'podcasting_category_id', 77 );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Episode',
+				'post_status' => $status,
+				'post_date'   => '2020-01-01 00:00:00',
+			)
+		);
+		wp_cache_set( $post_id, array( $post_category ), 'category_relationships' );
+
+		Customize_Feed::touch_episode_on_enclosure( 1, $post_id, $meta_key );
+
+		$this->assertSame( $bumped, '2020-01-01 00:00:00' !== get_post( $post_id )->post_modified );
+	}
+
+	public static function provide_enclosure_touch_cases() {
+		return array(
+			'published episode' => array( 'enclosure', 'publish', 77, true ),
+			'other meta key'    => array( '_encloseme', 'publish', 77, false ),
+			'draft episode'     => array( 'enclosure', 'draft', 77, false ),
+			'non-podcast post'  => array( 'enclosure', 'publish', 5, false ),
 		);
 	}
 }

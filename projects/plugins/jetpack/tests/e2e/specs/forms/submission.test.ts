@@ -1,5 +1,5 @@
 import { expect, test } from '@automattic/_jetpack-e2e-commons/fixtures/base-test';
-import { Response } from '@playwright/test';
+import { Locator, Response } from '@playwright/test';
 
 test.afterEach( async ( { requestUtils } ) => {
 	// List all feedback submissions.
@@ -28,6 +28,15 @@ test.afterEach( async ( { requestUtils } ) => {
 		)
 	);
 } );
+
+/**
+ * Waits until hydration has reset empty inputs before the test fills them.
+ *
+ * @param form - The form to wait on.
+ */
+async function waitForFormHydration( form: Locator ) {
+	await expect( form ).toHaveAttribute( 'data-jp-form-ready', 'true' );
+}
 
 /**
  * Checks whether the given response is a form submission response.
@@ -81,6 +90,7 @@ test.describe( 'Forms: Submission', () => {
 			const previewPage = await editor.openPreviewPage();
 
 			const form = previewPage.getByRole( 'form', { name: formTitle } );
+			await waitForFormHydration( form );
 			await form.getByRole( 'textbox', { name: 'Name' } ).fill( 'John Doe' );
 			await form.getByRole( 'textbox', { name: 'Email' } ).fill( 'john@doe.com' );
 			await form.getByRole( 'textbox', { name: 'Message' } ).fill( 'Hello, world!' );
@@ -167,6 +177,7 @@ test.describe( 'Forms: Submission', () => {
 			const previewPage = await editor.openPreviewPage();
 
 			const formToSubmit = previewPage.getByRole( 'form', { name: 'Submit this form' } );
+			await waitForFormHydration( formToSubmit );
 			// Get the form ID from the wrapping element, this will allow us to check the contents
 			// of the exact form that was submitted after submission.
 			const formId = await previewPage

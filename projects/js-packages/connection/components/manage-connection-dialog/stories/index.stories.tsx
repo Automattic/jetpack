@@ -1,10 +1,25 @@
+import { createReduxStore, createRegistry, RegistryProvider } from '@wordpress/data';
 import ManageConnectionDialog from '..';
+import { storeConfig, STORE_ID } from '../../../state/store.jsx';
 import type { JetpackScriptData, SiteData } from '@automattic/jetpack-script-data';
 import type { ComponentProps, ComponentType } from 'react';
 
 type Props = ComponentProps< typeof ManageConnectionDialog >;
 
 type SiteHost = SiteData[ 'host' ];
+
+// The dialog reads the viewer from the store: an admin who is connected but not the owner.
+const registry = createRegistry();
+registry.register(
+	createReduxStore( STORE_ID, {
+		...storeConfig,
+		initialState: {
+			userConnectionData: {
+				currentUser: { permissions: { manage_options: true }, isConnected: true, isMaster: false },
+			},
+		},
+	} )
+);
 
 export default {
 	title: 'JS Packages/Connection/Manage Connection Dialog',
@@ -21,6 +36,11 @@ export default {
 			} as JetpackScriptData;
 			return <Story />;
 		},
+		( Story: ComponentType ) => (
+			<RegistryProvider value={ registry }>
+				<Story />
+			</RegistryProvider>
+		),
 	],
 };
 
@@ -32,15 +52,6 @@ _default.args = {
 	apiNonce: 'test',
 	apiRoot: 'https://example.org/wp-json/',
 	title: 'Manage your Jetpack connection',
-	connectedUser: {
-		currentUser: {
-			permissions: {
-				manage_options: true,
-			},
-			isConnected: true,
-			isMaster: false,
-		},
-	},
 };
 
 export const WoASite = Template.bind( {} );

@@ -112,7 +112,7 @@ function normalizeTitleText( raw: string ): string {
  * @param n - 1-based chapter number.
  * @return The localized default title.
  */
-function defaultTitle( n: number ): string {
+export function defaultTitle( n: number ): string {
 	return sprintf(
 		/* translators: %d: 1-based chapter number. */
 		__( 'Chapter %d', 'jetpack-videopress-pkg' ),
