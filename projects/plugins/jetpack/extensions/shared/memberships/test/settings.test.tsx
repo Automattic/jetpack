@@ -5,6 +5,7 @@ import * as wpData from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
 import { store as membershipProductsStore } from '../../../store/membership-products';
 import {
+	MANUAL_ACCESS,
 	META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS,
 	META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS,
 	META_NAME_FOR_POST_TIER_ID_SETTINGS,
@@ -41,6 +42,7 @@ const mockUseSelect = jest.fn();
 const mockUseEntityProp = jest.fn();
 const mockUseEntityId = jest.fn();
 const mockSaveEditedEntityRecord = jest.fn();
+const mockSaveEntityRecord = jest.fn();
 
 jest.mock( '@wordpress/core-data', () => {
 	const actual = jest.requireActual( '@wordpress/core-data' );
@@ -358,7 +360,7 @@ describe( 'NewsletterAccessRadioButtons', () => {
 			await user.click( screen.getByRole( 'radio', { name: /^All paid subscribers/ } ) );
 
 			expect( mockSetPostMeta ).toHaveBeenCalledWith(
-				expect.objectContaining( { [ META_NAME_FOR_POST_TIER_ID_SETTINGS ]: null } )
+				expect.objectContaining( { [ META_NAME_FOR_POST_TIER_ID_SETTINGS ]: 0 } )
 			);
 		} );
 
@@ -651,6 +653,7 @@ describe( 'NewsletterEmailDocumentSettings', () => {
 		} );
 		jest.spyOn( wpData, 'useDispatch' ).mockReturnValue( {
 			saveEditedEntityRecord: mockSaveEditedEntityRecord,
+			saveEntityRecord: mockSaveEntityRecord,
 		} );
 	} );
 
@@ -676,6 +679,23 @@ describe( 'NewsletterEmailDocumentSettings', () => {
 		await expect(
 			screen.findByRole( 'checkbox', { name: 'Send this post to subscribers' } )
 		).resolves.toBeInTheDocument();
+	} );
+
+	test( 'does not resend saved access when only the email toggle changes', async () => {
+		const meta = {
+			[ MANUAL_ACCESS ]: false,
+			[ META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS ]: 'everybody',
+		};
+		mockUseEntityProp.mockReturnValue( [ meta, jest.fn(), meta ] );
+		mockUseSelect.mockImplementation( ( selector: Selector ) =>
+			selector( createMockSelect( { email_sent_at: null, stats_on_send: null } ) )
+		);
+		render( <NewsletterEmailDocumentSettings /> );
+		await userEvent.click( screen.getByRole( 'checkbox' ) );
+		expect( mockSaveEntityRecord ).toHaveBeenCalledWith( 'postType', 'post', {
+			id: 1,
+			meta: { [ META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS ]: true },
+		} );
 	} );
 
 	test( 'turning the toggle off stores "don’t email" in post meta and saves the post', async () => {

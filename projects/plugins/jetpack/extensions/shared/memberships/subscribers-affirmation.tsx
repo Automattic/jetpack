@@ -14,6 +14,7 @@ import {
 	META_NAME_FOR_POST_TIER_ID_SETTINGS,
 } from '../../shared/memberships/constants';
 import { store as membershipProductsStore } from '../../store/membership-products';
+import { usePaywallAccess } from './use-paywall-access';
 
 type PostMeta = Record< string, unknown >;
 
@@ -404,6 +405,7 @@ function SubscribersAffirmation( {
 	// The Stats deep link the affirmation copy points at (admin.php?page=stats)
 	// only exists while the Stats module is active. Track it so we can drop the
 	// link when it would lead nowhere. Simple sites always report it as active.
+	const { inherited, tier, message } = usePaywallAccess();
 	const { isModuleActive: isStatsModuleActive } = useModuleStatus( 'stats' );
 
 	const postHasPaywallBlock = useSelect( select =>
@@ -412,26 +414,34 @@ function SubscribersAffirmation( {
 			.some( block => block.name === paywallBlockMetadata.name )
 	);
 
-	const { isScheduledPost, postCategories, postId, postMeta, publishDate, status } = useSelect(
-		select => {
-			const { isCurrentPostScheduled, getEditedPostAttribute, getCurrentPost } =
-				select( editorStore );
-			const post = getCurrentPost() as { id?: number; status?: string; date?: string } | undefined;
-			const statusVal = post?.status;
-			const dateVal = post?.date;
-			const publishTime = dateVal ? new Date( dateVal ) : null;
+	const {
+		isScheduledPost,
+		postCategories,
+		postId,
+		postMeta: rawMeta,
+		publishDate,
+		status,
+	} = useSelect( select => {
+		const { isCurrentPostScheduled, getEditedPostAttribute, getCurrentPost } =
+			select( editorStore );
+		const post = getCurrentPost() as { id?: number; status?: string; date?: string } | undefined;
+		const statusVal = post?.status;
+		const dateVal = post?.date;
+		const publishTime = dateVal ? new Date( dateVal ) : null;
 
-			return {
-				isScheduledPost: isCurrentPostScheduled(),
-				postCategories: getEditedPostAttribute( 'categories' ),
-				postId: post?.id,
-				postMeta: getEditedPostAttribute( 'meta' ),
-				publishDate: publishTime,
-				status: statusVal,
-			};
-		}
-	);
+		return {
+			isScheduledPost: isCurrentPostScheduled(),
+			postCategories: getEditedPostAttribute( 'categories' ),
+			postId: post?.id,
+			postMeta: getEditedPostAttribute( 'meta' ),
+			publishDate: publishTime,
+			status: statusVal,
+		};
+	} );
 
+	const postMeta = inherited
+		? { ...rawMeta, [ META_NAME_FOR_POST_TIER_ID_SETTINGS ]: tier }
+		: rawMeta;
 	const isSendEmailEnabled = () => {
 		// Meta value is negated, "don't send", but toggle is truthy when enabled "send"
 		return ! postMeta?.[ META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS ];
@@ -564,6 +574,10 @@ function SubscribersAffirmation( {
 	let text: string;
 	let showWontResendMessage = false;
 
+	if ( message && ! isAlreadySent && ! isStatsOnlyFallback ) {
+		return <p>{ message }</p>;
+	}
+
 	if ( isAlreadySent ) {
 		text = getSentCopyLine( {
 			accessLabel: sentAccessLabel,
@@ -573,7 +587,7 @@ function SubscribersAffirmation( {
 			hasStatsLink,
 		} );
 
-		if ( isSendEmailEnabled() && emailSentAt !== null ) {
+		if ( ! message && isSendEmailEnabled() && emailSentAt !== null ) {
 			showWontResendMessage = shouldShowWontResendMessage( {
 				statsOnSend,
 				postMeta,
@@ -639,6 +653,7 @@ function SubscribersAffirmation( {
 					visibilityLink: <a href={ getSiteVisibilitySettingsLink() } />,
 				} ) }
 			</p>
+			{ message && <p>{ message }</p> }
 			{ showWontResendMessage && (
 				<p>
 					{ createInterpolateElement(
