@@ -102,8 +102,8 @@ function wpcomsh_storage_notices() {
 		size_format( $space_quota, 1 ),
 		number_format_i18n( ( $space_used / $space_quota ) * 100.0 )
 	);
-	$message = wpcomsh_add_staging_storage_note( $message );
 	$message = wpcomsh_add_videopress_storage_note( $message );
+	$message = wpcomsh_add_staging_storage_note( $message );
 
 	printf(
 		'<div class="notice notice-%s">
@@ -144,8 +144,8 @@ function wpcomsh_display_disk_space_usage() {
 		size_format( $space_quota, 1 ),
 		number_format_i18n( ( $space_used / $space_quota ) * 100.0 )
 	);
-	$message = wpcomsh_add_staging_storage_note( $message );
 	$message = wpcomsh_add_videopress_storage_note( $message );
+	$message = wpcomsh_add_staging_storage_note( $message );
 
 	printf( '<p>%s</p>', wp_kses_post( $message ) );
 }
