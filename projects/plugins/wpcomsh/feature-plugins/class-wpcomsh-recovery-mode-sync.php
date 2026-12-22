@@ -4,7 +4,7 @@
  * wpcom-side consumers can surface "needs recovery" / "in recovery" states
  * for the site.
  *
- * Three timestamps + a per-extension error list are POSTed to
+ * Four timestamps + a per-extension error list are POSTed to
  * `/sites/{blog_id}/recovery-mode-status`:
  *
  *   - `recovery_mode_email_last_sent`  — written by WP core each time a fatal
@@ -14,6 +14,9 @@
  *     recovery session by clicking the email link.
  *   - `recovery_session_exited_at`     — wpcomsh-managed; updated on deletion
  *     of `{session_id}_paused_extensions`, i.e. when the admin exits recovery.
+ *   - `recovery_mode_resolved_at`      — wpcomsh-managed; the first wpcom
+ *     request that finishes after a fatal, so fixes made outside a recovery
+ *     session (a restore, SFTP/SSH) are reported too. 0 while unresolved.
  *   - `recovery_session_errors`        — a list of `{kind, slug, version,
  *     errno, message, file, line}` records, so wpcom can surface what fataled
  *     rather than just that something fataled. Sourced from the live
@@ -29,6 +32,7 @@
  */
 
 use Automattic\Jetpack\Connection\Client as Jetpack_Connection_Client;
+use Automattic\Jetpack\Connection\Rest_Authentication;
 
 /**
  * Captures recovery-mode option writes and forwards a state snapshot to wpcom
@@ -39,7 +43,11 @@ class WPCOMSH_Recovery_Mode_Sync {
 	private const EMAIL_LAST_SENT_OPTION          = 'recovery_mode_email_last_sent';
 	private const ENTERED_AT_OPTION               = 'wpcomsh_recovery_session_entered_at';
 	private const EXITED_AT_OPTION                = 'wpcomsh_recovery_session_exited_at';
+	private const RESOLVED_AT_OPTION              = 'wpcomsh_recovery_mode_resolved_at';
+	private const RESOLVED_ATTEMPT_TRANSIENT      = 'wpcomsh_recovery_mode_resolved_attempt';
 	private const PAUSED_EXTENSIONS_OPTION_SUFFIX = '_paused_extensions';
+
+	private const FATAL_ERROR_TYPES = E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR;
 
 	/**
 	 * Pending state snapshot. Empty until the first capture this request —
@@ -73,6 +81,13 @@ class WPCOMSH_Recovery_Mode_Sync {
 		// other type; treating that as a new entry would clobber entered_at.
 		add_action( 'added_option', array( __CLASS__, 'capture_session_start' ), 10, 1 );
 		add_action( 'deleted_option', array( __CLASS__, 'capture_session_end' ), 10, 1 );
+
+		// Only requests from wpcom can resolve an error: front-end and login
+		// pages often keep working while wp-admin and Jetpack requests crash.
+		add_action( 'wpcom_json_api_output', array( __CLASS__, 'watch_wpcom_request' ), 10, 0 );
+		add_filter( 'rest_post_dispatch', array( __CLASS__, 'watch_signed_rest_request' ) );
+
+		add_filter( 'recovery_mode_email_rate_limit', array( __CLASS__, 'capture_unsent_fatal' ), PHP_INT_MAX );
 	}
 
 	/**
@@ -137,24 +152,117 @@ class WPCOMSH_Recovery_Mode_Sync {
 	}
 
 	/**
+	 * Check at the end of a wpcom request whether it resolves the last error.
+	 */
+	public static function watch_wpcom_request() {
+		if ( self::has_unresolved_error() ) {
+			add_action( 'shutdown', array( __CLASS__, 'capture_resolved' ) );
+		}
+	}
+
+	/**
+	 * Watch REST requests signed by wpcom.
+	 *
+	 * @param WP_REST_Response $response Response, returned unchanged.
+	 * @return WP_REST_Response
+	 */
+	public static function watch_signed_rest_request( $response ) {
+		if (
+			class_exists( Rest_Authentication::class )
+			&& ( Rest_Authentication::is_signed_with_blog_token() || Rest_Authentication::is_signed_with_user_token() )
+			&& $response instanceof WP_REST_Response
+			&& $response->get_status() < 500
+		) {
+			self::watch_wpcom_request();
+		}
+		return $response;
+	}
+
+	/**
+	 * Report the last error as resolved, unless this request crashed too.
+	 */
+	public static function capture_resolved() {
+		$error = error_get_last();
+		if ( is_array( $error ) && ( $error['type'] & self::FATAL_ERROR_TYPES ) ) {
+			return;
+		}
+		if ( ! self::has_unresolved_error() || get_transient( self::RESOLVED_ATTEMPT_TRANSIENT ) ) {
+			return;
+		}
+		set_transient( self::RESOLVED_ATTEMPT_TRANSIENT, 1, HOUR_IN_SECONDS );
+
+		$now = time();
+		self::snapshot();
+		self::$payload['recovery_mode_resolved_at'] = $now;
+		self::trace( 'captured resolved', array( 'resolved_at' => $now ) );
+		if ( self::send() ) {
+			update_option( self::RESOLVED_AT_OPTION, $now, false );
+		}
+	}
+
+	/**
+	 * Report a new fatal that core will not email about because it already sent
+	 * an email within the rate limit. Core also applies this filter while every
+	 * request starts, so requests without a fatal are ignored.
+	 *
+	 * @param int $rate_limit Seconds between emails, returned unchanged.
+	 * @return int
+	 */
+	public static function capture_unsent_fatal( $rate_limit ) {
+		self::capture_current_fatal();
+		if ( null === self::$transient_fatal ) {
+			return $rate_limit;
+		}
+
+		$last_sent   = (int) get_option( self::EMAIL_LAST_SENT_OPTION, 0 );
+		$resolved_at = (int) get_option( self::RESOLVED_AT_OPTION, 0 );
+		if ( $resolved_at > $last_sent && time() <= $last_sent + (int) $rate_limit ) {
+			self::snapshot();
+			self::$payload['recovery_mode_resolved_at'] = 0;
+			self::trace( 'captured unsent fatal' );
+			if ( self::send() ) {
+				update_option( self::RESOLVED_AT_OPTION, 0, false );
+			}
+		}
+		return $rate_limit;
+	}
+
+	/**
+	 * Whether the last fatal or recovery session is newer than the last time
+	 * the site was reported as resolved.
+	 *
+	 * @return bool
+	 */
+	private static function has_unresolved_error() {
+		$last_sent = (int) get_option( self::EMAIL_LAST_SENT_OPTION, 0 );
+		if ( ! $last_sent ) {
+			return false;
+		}
+		$last_event = max( $last_sent, (int) get_option( self::ENTERED_AT_OPTION, 0 ) );
+		return time() > $last_event && $last_event >= (int) get_option( self::RESOLVED_AT_OPTION, 0 );
+	}
+
+	/**
 	 * POST the current state snapshot to wpcom. Called synchronously from each
 	 * capture listener — we deliberately do *not* defer to a PHP shutdown
 	 * function because option writes that trigger a capture often happen from
 	 * inside WP's own fatal-handler shutdown callback, and shutdown callbacks
 	 * registered at that point (or even earlier) are not reliably invoked on
 	 * the dying request.
+	 *
+	 * @return bool Whether wpcom accepted the state.
 	 */
 	public static function send() {
 		if ( empty( self::$payload ) ) {
-			return;
+			return false;
 		}
 		if ( ! class_exists( Jetpack_Connection_Client::class ) ) {
 			self::trace( 'send() aborting: Jetpack Connection Client class missing' );
-			return;
+			return false;
 		}
 		if ( ! function_exists( '_wpcom_get_current_blog_id' ) ) {
 			self::trace( 'send() aborting: _wpcom_get_current_blog_id() not defined' );
-			return;
+			return false;
 		}
 
 		// The Connection Client signs requests with wp_rand() / wp_generate_password(),
@@ -169,14 +277,14 @@ class WPCOMSH_Recovery_Mode_Sync {
 		}
 		if ( ! function_exists( 'wp_rand' ) ) {
 			self::trace( 'send() aborting: wp_rand() unavailable' );
-			return;
+			return false;
 		}
 
 		try {
 			$wpcom_blog_id = _wpcom_get_current_blog_id();
 			if ( ! $wpcom_blog_id ) {
 				self::trace( 'send() aborting: blog_id is falsy', array( 'value' => $wpcom_blog_id ) );
-				return;
+				return false;
 			}
 
 			self::trace(
@@ -207,6 +315,8 @@ class WPCOMSH_Recovery_Mode_Sync {
 						'post returned non-2xx',
 						array( 'code' => $code )
 					);
+				} else {
+					return true;
 				}
 			}
 		} catch ( \Throwable $e ) {
@@ -215,6 +325,7 @@ class WPCOMSH_Recovery_Mode_Sync {
 				array( 'exception' => $e->getMessage() )
 			);
 		}
+		return false;
 	}
 
 	/**
@@ -230,6 +341,7 @@ class WPCOMSH_Recovery_Mode_Sync {
 			'recovery_mode_email_last_sent' => (int) get_option( self::EMAIL_LAST_SENT_OPTION, 0 ),
 			'recovery_session_entered_at'   => (int) get_option( self::ENTERED_AT_OPTION, 0 ),
 			'recovery_session_exited_at'    => (int) get_option( self::EXITED_AT_OPTION, 0 ),
+			'recovery_mode_resolved_at'     => (int) get_option( self::RESOLVED_AT_OPTION, 0 ),
 			'recovery_session_errors'       => self::current_session_errors(),
 		);
 	}
@@ -274,8 +386,7 @@ class WPCOMSH_Recovery_Mode_Sync {
 		if ( ! is_array( $err ) ) {
 			return;
 		}
-		$fatal_mask = E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR;
-		if ( ! ( (int) ( $err['type'] ?? 0 ) & $fatal_mask ) ) {
+		if ( ! ( (int) ( $err['type'] ?? 0 ) & self::FATAL_ERROR_TYPES ) ) {
 			return;
 		}
 		$file     = (string) ( $err['file'] ?? '' );
