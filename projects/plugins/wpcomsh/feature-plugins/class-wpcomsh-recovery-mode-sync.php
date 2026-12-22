@@ -298,8 +298,12 @@ class WPCOMSH_Recovery_Mode_Sync {
 			$response = Jetpack_Connection_Client::wpcom_json_api_request_as_blog(
 				sprintf( '/sites/%s/recovery-mode-status', $wpcom_blog_id ),
 				'v2',
-				array( 'method' => 'POST' ),
-				self::$payload,
+				array(
+					'method'  => 'POST',
+					'headers' => array( 'Content-Type' => 'application/json' ),
+				),
+				// A form-encoded body drops the empty error list, which breaks the request signature.
+				wp_json_encode( self::$payload, JSON_UNESCAPED_SLASHES ),
 				'wpcom'
 			);
 
