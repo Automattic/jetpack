@@ -6,6 +6,7 @@ import {
 	SETTINGS_SLOT_ID,
 	SUBPAGE_SLOT_ID,
 	SPEED_TEST_COMPLETE_EVENT,
+	TOP_NOTICE_SLOT_ID,
 } from '../../../../../../_inc/runtime-contract';
 import ModernApp from './modern-app';
 
@@ -29,6 +30,10 @@ jest.mock( '@automattic/jetpack-react-data-sync-client', () => ( {
 jest.mock( '$features/critical-css/critical-css-context/critical-css-context-provider', () => ( {
 	__esModule: true,
 	default: ( { children }: { children: React.ReactNode } ) => children,
+} ) );
+jest.mock( '$features/critical-css/regenerate-top-notice/regenerate-top-notice', () => ( {
+	__esModule: true,
+	default: () => <div data-testid="top-notice" />,
 } ) );
 jest.mock( './modern-settings', () => {
 	const NoticeManager = jest.requireActual( '$features/notice/manager' ).default;
@@ -74,14 +79,16 @@ const renderApp = () => {
 	const slots = {
 		settings: document.createElement( 'div' ),
 		subpage: document.createElement( 'div' ),
+		topNotice: document.createElement( 'div' ),
 	};
 	slots.settings.id = SETTINGS_SLOT_ID;
 	slots.subpage.id = SUBPAGE_SLOT_ID;
-	document.body.append( slots.settings, slots.subpage );
+	slots.topNotice.id = TOP_NOTICE_SLOT_ID;
+	document.body.append( slots.topNotice, slots.settings, slots.subpage );
 
 	return {
 		slots,
-		...render( <ModernApp subpageSlot={ slots.subpage } />, {
+		...render( <ModernApp subpageSlot={ slots.subpage } topNoticeSlot={ slots.topNotice } />, {
 			container: slots.settings,
 			reactStrictMode: true,
 		} ),
@@ -129,10 +136,11 @@ describe( 'ModernApp', () => {
 		}
 	} );
 
-	it( 'renders Settings in the slot it mounts into, leaving the sub-page slot empty', () => {
+	it( 'renders Settings and the top notice in their slots, leaving the sub-page slot empty', () => {
 		const { slots } = renderApp();
 
 		expect( within( slots.settings ).getByTestId( 'settings' ) ).toBeTruthy();
+		expect( within( slots.topNotice ).getByTestId( 'top-notice' ) ).toBeTruthy();
 		expect( within( slots.subpage ).queryByTestId( 'subpage' ) ).toBeNull();
 	} );
 
