@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Stop loading a plugin's files on the next request when its activation in wp-admin failed.
