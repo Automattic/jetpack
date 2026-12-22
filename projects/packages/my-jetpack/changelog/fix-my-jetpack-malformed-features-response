@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Prevent a fatal error when WordPress.com sends an empty or malformed list of site features.
