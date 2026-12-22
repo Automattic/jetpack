@@ -1,8 +1,7 @@
-// The plugin and theme banners' Recoleta file, under a name of its own, so it
-// can't change which file other Recoleta text on the page uses.
+// The plugin and theme banners' Recoleta file.
 @font-face {
 	font-display: swap;
-	font-family: wpcom-agent-teaser-recoleta;
+	font-family: Recoleta;
 	font-weight: 400;
 	src:
 		url(https://s1.wp.com/i/fonts/recoleta/400.woff2) format("woff2"),
@@ -19,7 +18,7 @@
 	// Nested, to outrank the unlayered heading reset that `Text` brings
 	// against WP Admin's styles.
 	& &__title {
-		font-family: wpcom-agent-teaser-recoleta, Georgia, serif;
+		font-family: Recoleta, Georgia, serif;
 		// The design's 44px over 52px, down to 32px on a narrow screen.
 		font-size: clamp(32px, 7vw, 44px);
 		font-weight: var(--wpds-typography-font-weight-default);
