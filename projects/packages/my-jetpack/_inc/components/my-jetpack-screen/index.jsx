@@ -1,18 +1,19 @@
 /*
  * External dependencies
  */
-import { ActionButton, AdminPage } from '@automattic/jetpack-components';
+import { AdminPage } from '@automattic/jetpack-components';
 import JitmSlot from '@automattic/jetpack-components/jitm-slot';
 import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { __ } from '@wordpress/i18n';
 import { Notice } from '@wordpress/ui';
 import clsx from 'clsx';
-import { useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import { useContext, useEffect } from 'react';
 import { useLocation, useParams } from 'react-router';
 /*
  * Internal dependencies
  */
 import { NoticeContext } from '../../context/notices/noticeContext';
+import { PageViewContext } from '../../context/page-view-context';
 import useEvaluationRecommendations from '../../data/evaluation-recommendations/use-evaluation-recommendations';
 import useUpdateHistoricallyActiveModules from '../../data/products/use-update-historically-active-modules';
 import useRedBubbleQuery from '../../data/use-red-bubble-query';
@@ -34,6 +35,7 @@ import { getModulesManagementUrl, resolveMyJetpackSection } from '../my-jetpack-
 import OnboardingTour from '../onboarding-tour';
 import buildOptionalMenuItems from './build-optional-menu-items';
 import styles from './styles.module.scss';
+import usePageView from './use-page-view';
 
 // Named export for testability: it has its own mount effect (Tracks view event) worth
 // covering without mounting the whole screen.
@@ -48,11 +50,29 @@ export const GlobalNotice = ( { message, title, options } ) => {
 		} );
 	}, [ options.id, recordEvent, options?.tracksArgs ] );
 
-	const actionButtons = options.actions?.map( action => {
-		return (
-			<ActionButton key={ action.key || action.label } customClass={ styles.cta } { ...action } />
-		);
-	} );
+	const actionButtons = options.actions?.map( action =>
+		action.isExternalLink ? (
+			<Notice.ActionLink
+				key={ action.key || action.label }
+				href={ action.url }
+				openInNewTab
+				onClick={ action.onClick }
+			>
+				{ action.label }
+			</Notice.ActionLink>
+		) : (
+			<Notice.ActionButton
+				key={ action.key || action.label }
+				variant={ action.variant === 'secondary' ? 'outline' : 'solid' }
+				onClick={ action.onClick }
+				disabled={ action.isDisabled }
+				loading={ action.isLoading }
+				loadingAnnouncement={ action.loadingText }
+			>
+				{ action.label }
+			</Notice.ActionButton>
+		)
+	);
 
 	// Watchers pass `hideCloseButton: false` plus `onClose` to override this default.
 	const hideCloseButton = options.hideCloseButton ?? true;
@@ -110,7 +130,9 @@ export default function MyJetpackScreen() {
 	const updateHistoricallyActiveModules = useUpdateHistoricallyActiveModules();
 
 	useEffect( () => {
-		updateHistoricallyActiveModules();
+		if ( getMyJetpackWindowInitialState( 'lifecycleStats' )?.historicallyActiveModulesRefreshDue ) {
+			updateHistoricallyActiveModules();
+		}
 	}, [ updateHistoricallyActiveModules ] );
 
 	const isNewUser = useIsJetpackUserNew();
@@ -118,39 +140,17 @@ export default function MyJetpackScreen() {
 	const { recordEvent } = useAnalytics();
 	const params = useParams();
 	const routeLocation = useLocation();
-	const previousTabRef = useRef( null );
 
-	// useLayoutEffect gets called before useEffect.
-	// We are using it here to ensure the `page_view` event gets triggered first.
 	// Determine current tab
 	const currentTab = resolveMyJetpackSection( params.section );
 
-	useLayoutEffect( () => {
-		let customTracksData = {};
-
-		if ( ! isRedBubbleAlertsError && Object.keys( redBubbleAlerts )?.length ) {
-			customTracksData = {
-				red_bubble_alerts: Object.keys( redBubbleAlerts ).join( ',' ),
-			};
-		}
-
-		if ( ! isRedBubbleAlertsLoading ) {
-			recordEvent( 'jetpack_myjetpack_page_view', {
-				...customTracksData,
-				tab_name: currentTab,
-				previous_tab: previousTabRef.current,
-			} );
-
-			// Update previous tab for next navigation
-			previousTabRef.current = currentTab;
-		}
-	}, [
-		recordEvent,
+	usePageView( currentTab, {
 		redBubbleAlerts,
-		isRedBubbleAlertsError,
 		isRedBubbleAlertsLoading,
-		currentTab,
-	] );
+		isRedBubbleAlertsError,
+	} );
+	// usePageView records the view in a layout effect, so it runs before the cards' load effects.
+	const isPageViewRecorded = ! isRedBubbleAlertsLoading;
 
 	const { pathname: routePath, search: routeSearch } = routeLocation;
 	const shouldReload = new URLSearchParams( routeSearch ).get( 'reload' ) === 'true';
@@ -199,30 +199,33 @@ export default function MyJetpackScreen() {
 			title="Jetpack"
 			globalControls={ getHeaderControls() }
 			optionalMenuItems={ optionalMenuItems }
+			showFooterFeaturesLink={ false }
 			className={ styles[ 'my-jetpack-screen' ] }
 			showBottomBorder={ false }
 		>
 			<h1 className="screen-reader-text">{ __( 'My Jetpack', 'jetpack-my-jetpack' ) }</h1>
 
 			<IDCModal />
-			{ isSectionVisible && userIsAdmin && <EvaluationRecommendations /> }
+			<PageViewContext.Provider value={ isPageViewRecorded }>
+				{ isSectionVisible && userIsAdmin && <EvaluationRecommendations /> }
 
-			{ isRedirectingFromOnboarding && <OnboardingTour /> }
+				{ isRedirectingFromOnboarding && <OnboardingTour /> }
 
-			<MyJetpackTabPanel
-				beforeContent={
-					<>
-						{ ! isNewUser && <JitmSlot /> }
-						{ noticeMessage && (
-							<GlobalNotice
-								message={ noticeMessage }
-								title={ noticeTitle }
-								options={ noticeOptions }
-							/>
-						) }
-					</>
-				}
-			/>
+				<MyJetpackTabPanel
+					beforeContent={
+						<>
+							{ ! isNewUser && <JitmSlot /> }
+							{ noticeMessage && (
+								<GlobalNotice
+									message={ noticeMessage }
+									title={ noticeTitle }
+									options={ noticeOptions }
+								/>
+							) }
+						</>
+					}
+				/>
+			</PageViewContext.Provider>
 		</AdminPage>
 	);
 }

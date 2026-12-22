@@ -16,6 +16,7 @@ require_once __DIR__ . '/json-api-config.php';
 require_once __DIR__ . '/sal/class.json-api-links.php';
 require_once __DIR__ . '/sal/class.json-api-metadata.php';
 require_once __DIR__ . '/sal/class.json-api-date.php';
+require_once __DIR__ . '/_inc/lib/class-jetpack-upload-limits.php';
 
 /**
  * Endpoint.
@@ -325,6 +326,13 @@ abstract class WPCOM_JSON_API_Endpoint {
 	 * @var array
 	 */
 	public $dropdown_page_object_format;
+
+	/**
+	 * Post types whose private posts the current user can read or edit, while a private posts limit is active.
+	 *
+	 * @var string[]|null
+	 */
+	private $readable_private_post_types = null;
 
 	/**
 	 * Constructor.
@@ -1024,6 +1032,9 @@ abstract class WPCOM_JSON_API_Endpoint {
 			case 'dropdown_page':
 				$return[ $key ] = (array) $this->cast_and_filter( $value, $this->dropdown_page_object_format, false, $for_output );
 				break;
+			case 'none':
+				// A field documented without a (type) prefix has nothing to cast to, so leave it out.
+				break;
 			default:
 				$method_name = $type['type'] . '_docs';
 				if ( method_exists( 'WPCOM_JSON_API_Jetpack_Overrides', $method_name ) ) {
@@ -1053,7 +1064,7 @@ abstract class WPCOM_JSON_API_Endpoint {
 	 */
 	public function parse_types( $text ) {
 		if ( ! preg_match( '#^\(([^)]+)\)#', ltrim( $text ), $matches ) ) {
-			return 'none';
+			return array( array( 'type' => 'none' ) );
 		}
 
 		$types  = explode( '|', strtolower( $matches[1] ) );
@@ -1310,11 +1321,6 @@ abstract class WPCOM_JSON_API_Endpoint {
 					$type    = array();
 					$default = '';
 
-					if ( 'none' === $types ) {
-						$types           = array();
-						$types[]['type'] = 'none';
-					}
-
 					foreach ( $types as $type_array ) {
 						$type[] = $type_array['type'];
 						if ( isset( $type_array['default'] ) ) {
@@ -1451,6 +1457,7 @@ abstract class WPCOM_JSON_API_Endpoint {
 		$url        = null;
 		$ip_address = $author->comment_author_IP ?? '';
 		$site_id    = -1;
+		$comment    = isset( $author->comment_author_email ) ? $author : null;
 
 		if ( isset( $author->comment_author_email ) ) {
 			$id         = empty( $author->user_id ) ? 0 : (int) $author->user_id;
@@ -1595,12 +1602,26 @@ abstract class WPCOM_JSON_API_Endpoint {
 		// Only include WordPress.com user data when author_wpcom_data is enabled.
 		$args = $this->query_args();
 
-		if ( ! empty( $id ) && ! empty( $args['author_wpcom_data'] ) ) {
+		if ( ! empty( $args['author_wpcom_data'] ) ) {
 			if ( ( new Host() )->is_wpcom_simple() ) {
-				$user                  = get_user_by( 'id', $id );
-				$author['wpcom_id']    = isset( $user->ID ) ? (int) $user->ID : null;
-				$author['wpcom_login'] = $user->user_login ?? '';
-			} else {
+				$wpcom_user_id = $id;
+				// Only synced Jetpack comments need the lookup: signed-in commenters on Simple sites already have a user_id.
+				if (
+					empty( $wpcom_user_id )
+					&& ! empty( $comment->comment_ID )
+					&& method_exists( 'Jetpack_Data', 'get_comment_author' )
+					/** This filter is documented in class.json-api-endpoints.php */
+					&& true === apply_filters( 'is_jetpack_site', false, get_current_blog_id() )
+				) {
+					// @phan-suppress-next-line PhanUndeclaredStaticMethod -- wpcom-only method, guarded by method_exists().
+					$wpcom_user_id = (int) Jetpack_Data::get_comment_author( get_current_blog_id(), $comment );
+				}
+				if ( ! empty( $wpcom_user_id ) ) {
+					$user                  = get_user_by( 'id', $wpcom_user_id );
+					$author['wpcom_id']    = isset( $user->ID ) ? (int) $user->ID : null;
+					$author['wpcom_login'] = $user->user_login ?? '';
+				}
+			} elseif ( ! empty( $id ) ) {
 				// If this is a Jetpack site, use the connection manager to get the user data.
 				$wpcom_user_data = ( new Manager() )->get_connected_user_data( $id );
 				if ( $wpcom_user_data && isset( $wpcom_user_data['ID'] ) ) {
@@ -2224,6 +2245,130 @@ abstract class WPCOM_JSON_API_Endpoint {
 	}
 
 	/**
+	 * Keep only the requested post statuses the current user can read on every given post type.
+	 *
+	 * @since 16.5.1
+	 *
+	 * @param string[]        $statuses   Requested post statuses. An empty list means WP_Query's default.
+	 * @param string|string[] $post_types Post types being queried.
+	 * @return string[]|null Statuses to query, an empty list for WP_Query's default, or null when none can be read.
+	 */
+	protected function filter_readable_post_statuses( $statuses, $post_types ) {
+		if ( empty( $statuses ) ) {
+			return $statuses;
+		}
+
+		$can_edit         = true;
+		$can_read_private = true;
+		foreach ( (array) $post_types as $post_type ) {
+			$post_type_object = get_post_type_object( $post_type );
+			if ( ! $post_type_object ) {
+				$can_edit         = false;
+				$can_read_private = false;
+				break;
+			}
+
+			if ( ! current_user_can( $post_type_object->cap->edit_posts ) ) {
+				$can_edit = false;
+				if ( ! current_user_can( $post_type_object->cap->read_private_posts ) ) {
+					$can_read_private = false;
+				}
+			}
+		}
+
+		if ( $can_edit ) {
+			return $statuses;
+		}
+
+		// WP_Query's default is published posts plus the private posts the user can read.
+		if ( in_array( 'any', $statuses, true ) ) {
+			return array();
+		}
+
+		$readable = $can_read_private ? array( 'publish', 'private' ) : array( 'publish' );
+		$statuses = array_values( array_intersect( $statuses, $readable ) );
+
+		return $statuses ? $statuses : null;
+	}
+
+	/**
+	 * Limit a posts list query to the private posts, and their revisions, the current user can read.
+	 *
+	 * Call remove_private_posts_limit() right after running the query.
+	 *
+	 * @since 16.5.1
+	 *
+	 * @param array $query WP_Query arguments.
+	 */
+	protected function limit_private_posts_to_readable( $query ) {
+		if ( ! is_user_logged_in() ) {
+			return;
+		}
+
+		// Skip when statuses are requested and none is a private status, `inherit` (revisions) or `any`.
+		$statuses = wp_parse_list( $query['post_status'] );
+		if ( $statuses && ! array_intersect( $statuses, array_merge( array( 'any', 'inherit' ), get_post_stati( array( 'private' => true ) ) ) ) ) {
+			return;
+		}
+
+		$post_types = (array) $query['post_type'];
+		$readable   = array();
+		foreach ( get_post_types() as $post_type ) {
+			$post_type_object = get_post_type_object( $post_type );
+			if (
+				current_user_can( $post_type_object->cap->read_private_posts )
+				|| (
+					current_user_can( $post_type_object->cap->edit_others_posts )
+					&& isset( $post_type_object->cap->edit_private_posts )
+					&& current_user_can( $post_type_object->cap->edit_private_posts )
+				)
+			) {
+				$readable[] = $post_type;
+			}
+		}
+
+		// A revision's parent can be of any type.
+		$checked = in_array( 'revision', $post_types, true ) ? get_post_types() : $post_types;
+		if ( array_diff( $checked, $readable ) ) {
+			$this->readable_private_post_types = $readable;
+			add_filter( 'posts_where', array( $this, 'handle_where_for_readable_private_posts' ) );
+		}
+	}
+
+	/**
+	 * Remove the WHERE clause that limit_private_posts_to_readable() may have added.
+	 *
+	 * @since 16.5.1
+	 */
+	protected function remove_private_posts_limit() {
+		remove_filter( 'posts_where', array( $this, 'handle_where_for_readable_private_posts' ) );
+		$this->readable_private_post_types = null;
+	}
+
+	/**
+	 * Keep private posts, and revisions of private posts, only when the current user wrote the post
+	 * or can read or edit other users' private posts of that type.
+	 *
+	 * @since 16.5.1
+	 *
+	 * @param string $where WHERE clause of the query.
+	 * @return string
+	 */
+	public function handle_where_for_readable_private_posts( $where ) {
+		global $wpdb;
+
+		$posts    = $wpdb->posts;
+		$user_id  = (int) get_current_user_id();
+		$private  = "'" . implode( "', '", esc_sql( get_post_stati( array( 'private' => true ) ) ) ) . "'";
+		$readable = "'" . implode( "', '", esc_sql( (array) $this->readable_private_post_types ) ) . "'";
+
+		return "$where AND ( $posts.post_status NOT IN ( $private ) OR $posts.post_author = $user_id OR $posts.post_type IN ( $readable ) )"
+			. " AND ( $posts.post_type <> 'revision' OR NOT EXISTS ( SELECT 1 FROM $posts AS jetpack_revision_parent"
+			. " WHERE jetpack_revision_parent.ID = $posts.post_parent AND jetpack_revision_parent.post_status IN ( $private )"
+			. " AND jetpack_revision_parent.post_author <> $user_id AND jetpack_revision_parent.post_type NOT IN ( $readable ) ) )";
+	}
+
+	/**
 	 * Is the post type allowed?
 	 *
 	 * @param string $post_type Post type.
@@ -2515,7 +2660,7 @@ abstract class WPCOM_JSON_API_Endpoint {
 			return false;
 		}
 
-		$tmp = download_url( $url );
+		$tmp = Jetpack_Upload_Limits::download_within_limits( $url );
 		if ( is_wp_error( $tmp ) ) {
 			return $tmp;
 		}

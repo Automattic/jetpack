@@ -1,8 +1,8 @@
 {
 	"name": "automattic/jetpack-mu-wpcom",
 	"description": "Enhances your site with features powered by WordPress.com",
-	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
+	"type": "jetpack-library",
 	"_comment": [
 		"Dependency on symfony/filesystem is so scssphp/scssphp doesn't bring in 7.x which requires PHP 8.2."
 	],
@@ -18,52 +18,35 @@
 		"automattic/jetpack-connection": "@dev",
 		"automattic/jetpack-constants": "@dev",
 		"automattic/jetpack-device-detection": "@dev",
+		"automattic/jetpack-explat": "@dev",
 		"automattic/jetpack-feature-flags": "@dev",
 		"automattic/jetpack-google-analytics": "@dev",
 		"automattic/jetpack-help-center": "@dev",
+		"automattic/jetpack-jwt": "@dev",
 		"automattic/jetpack-masterbar": "@dev",
 		"automattic/jetpack-redirect": "@dev",
 		"automattic/jetpack-rtc": "@dev",
 		"automattic/jetpack-stats-admin": "@dev",
 		"automattic/jetpack-status": "@dev",
+		"automattic/jetpack-wp-abilities": "@dev",
 		"automattic/jetpack-wp-build-polyfills": "@dev",
 		"automattic/scheduled-updates": "@dev",
 		"scssphp/scssphp": "2.1.0",
-		"symfony/filesystem": "^6.0.0",
-		"automattic/jetpack-explat": "@dev"
+		"symfony/filesystem": "^6.0.0"
 	},
 	"require-dev": {
-		"yoast/phpunit-polyfills": "^4.0.0",
-		"automattic/jetpack-test-environment": "@dev",
-		"automattic/jetpack-podcast": "@dev",
-		"brain/monkey": "^2.6.2",
-		"automattic/phpunit-select-config": "@dev",
-		"automattic/jetpack-premium-analytics": "@dev",
 		"automattic/jetpack-ads": "@dev",
-		"automattic/jetpack-videopress": "@dev"
+		"automattic/jetpack-monetize": "@dev",
+		"automattic/jetpack-podcast": "@dev",
+		"automattic/jetpack-premium-analytics": "@dev",
+		"automattic/jetpack-test-environment": "@dev",
+		"automattic/jetpack-videopress": "@dev",
+		"automattic/phpunit-select-config": "@dev",
+		"brain/monkey": "^2.6.2",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"suggest": {
 		"automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
-	},
-	"autoload": {
-		"classmap": [
-			"src/"
-		]
-	},
-	"scripts": {
-		"phpunit": [
-			"phpunit-select-config phpunit.#.xml.dist --colors=always"
-		],
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage",
-		"test-php": "@composer phpunit",
-		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\"",
-		"build-production": "pnpm run build-production-js",
-		"build-development": "pnpm run build-js",
-		"watch": [
-			"Composer\\Config::disableProcessTimeout",
-			"pnpm run watch"
-		]
 	},
 	"repositories": [
 		{
@@ -83,17 +66,17 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"autoload": {
+		"classmap": [
+			"src/"
+		]
+	},
 	"extra": {
-		"mirror-repo": "Automattic/jetpack-mu-wpcom",
+		"branch-alias": {
+			"dev-trunk": "6.12.x-dev"
+		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-mu-wpcom/compare/v${old}...v${new}"
-		},
-		"branch-alias": {
-			"dev-trunk": "6.11.x-dev"
-		},
-		"textdomain": "jetpack-mu-wpcom",
-		"version-constants": {
-			"::PACKAGE_VERSION": "src/class-jetpack-mu-wpcom.php"
 		},
 		"dependencies": {
 			"test-only": [
@@ -101,11 +84,35 @@
 				"packages/ads",
 				"packages/videopress"
 			]
+		},
+		"mirror-repo": "Automattic/jetpack-mu-wpcom",
+		"textdomain": "jetpack-mu-wpcom",
+		"version-constants": {
+			"::PACKAGE_VERSION": "src/class-jetpack-mu-wpcom.php"
 		}
 	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
-		}
+	"scripts": {
+		"build-development": "pnpm run build-js",
+		"build-production": "pnpm run build-production-js",
+		"phpunit": [
+			"phpunit-select-config phpunit.#.xml.dist --colors=always"
+		],
+		"phpunit-sqlite": [
+			"phpunit-select-config phpunit-sqlite.#.xml.dist --colors=always"
+		],
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage",
+		"test-php": [
+			"@composer phpunit",
+			"@composer phpunit-sqlite"
+		],
+		"test-php-coverage": [
+			"php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\"",
+			"php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit-sqlite.#.xml.dist --coverage-php \"$COVERAGE_DIR/php-sqlite.cov\""
+		],
+		"watch": [
+			"Composer\\Config::disableProcessTimeout",
+			"pnpm run watch"
+		]
 	}
 }

@@ -1,40 +1,48 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
 import { clearRequestedSwitch, setRequestedSwitch } from '../../../data/requested-switch-state';
+import useAnalytics from '../../../hooks/use-analytics';
 import { PostByEmailSettings } from '../post-by-email';
 import type { MyJetpackModule } from '../../../types';
+
+const mockRecordEvent = jest.mocked( jest.mocked( useAnalytics )().recordEvent );
 
 const mockFetchModules = jest.fn();
 const mockCreateErrorNotice = jest.fn();
 const mockCreateSuccessNotice = jest.fn();
 const mockCopyRef = jest.fn();
-const mockRecordEvent = jest.fn();
-const mockUseCopyToClipboard = jest.fn< typeof mockCopyRef, [ string, () => void ] >(
+const mockUseCopyToClipboard = jest.fn< typeof mockCopyRef, [ string, () => void, () => void ] >(
 	() => mockCopyRef
 );
 let mockAccountConnected = true;
 
+jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ) );
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
 jest.mock( '@automattic/jetpack-shared-stores', () => ( { store: {} } ) );
 jest.mock( '@wordpress/notices', () => ( { store: 'core/notices' } ) );
 jest.mock( '@wordpress/data', () => ( {
+	combineReducers: () => {},
+	createReduxStore: () => {},
+	createSelector: () => {},
+	register: () => {},
 	useDispatch: () => ( {
 		fetchModules: mockFetchModules,
 		createErrorNotice: mockCreateErrorNotice,
 		createSuccessNotice: mockCreateSuccessNotice,
 	} ),
 } ) );
-jest.mock( '@wordpress/compose', () => ( {
-	useCopyToClipboard: ( text: string, onSuccess: () => void ) =>
-		mockUseCopyToClipboard( text, onSuccess ),
-} ) );
+jest.mock( '@wordpress/compose', () => {
+	const actual = jest.requireActual( '@wordpress/compose' );
+	return {
+		...actual,
+		useCopyToClipboard: ( text: string, onSuccess: () => void, onError: () => void ) =>
+			mockUseCopyToClipboard( text, onSuccess, onError ),
+	};
+} );
 jest.mock( '../../my-jetpack-tab-panel/features/feature-state', () => ( {
 	useAccountConnected: () => mockAccountConnected,
-} ) );
-jest.mock( '../../../hooks/use-analytics', () => ( {
-	__esModule: true,
-	default: () => ( { recordEvent: mockRecordEvent } ),
 } ) );
 jest.mock( '../../module-toggle', () => ( {
 	ModuleToggle: ( {
@@ -94,8 +102,24 @@ describe( 'PostByEmailSettings', () => {
 			'aria-disabled',
 			'true'
 		);
-		expect( mockUseCopyToClipboard ).toHaveBeenLastCalledWith( ADDRESS, expect.any( Function ) );
+		expect( mockUseCopyToClipboard ).toHaveBeenLastCalledWith(
+			ADDRESS,
+			expect.any( Function ),
+			expect.any( Function )
+		);
 		expect( mockCopyRef ).toHaveBeenCalledWith( screen.getByRole( 'button', { name: 'Copy' } ) );
+	} );
+
+	it.each( [
+		[ 'success', 1, 'Copied to clipboard' ],
+		[ 'failure', 2, 'Couldn’t copy to clipboard.' ],
+	] as const )( 'announces a copy %s and keeps the button name', ( _result, callback, message ) => {
+		render( <PostByEmailSettings module={ build() } disabled={ false } /> );
+
+		act( () => mockUseCopyToClipboard.mock.lastCall?.[ callback ]() );
+
+		expect( speak ).toHaveBeenCalledWith( message );
+		expect( screen.getByRole( 'button', { name: 'Copy' } ) ).toBeInTheDocument();
 	} );
 
 	it.each( [ false, '1', null, 'NULL' ] )(
@@ -125,6 +149,11 @@ describe( 'PostByEmailSettings', () => {
 			path: '/jetpack/v4/settings',
 			method: 'POST',
 			data: { post_by_email_address: 'regenerate' },
+		} );
+		expect( mockRecordEvent ).toHaveBeenCalledWith( 'jetpack_wpa_click', {
+			target: 'pbe-regenerage-email',
+			origin: 'my-jetpack-settings-panel',
+			event_version: 1,
 		} );
 		expect( field() ).toHaveValue( ADDRESS );
 		expect( screen.getByRole( 'button', { name: 'Regenerate address' } ) ).toHaveAttribute(
@@ -179,6 +208,7 @@ describe( 'PostByEmailSettings', () => {
 			module: 'post-by-email',
 			toggled: 'on',
 			origin: 'my-jetpack-settings-panel',
+			event_version: 1,
 		} );
 	} );
 

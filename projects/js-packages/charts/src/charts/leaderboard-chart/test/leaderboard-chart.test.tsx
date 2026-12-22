@@ -5,6 +5,7 @@ import { useGlobalChartsContext } from '../../../providers/chart-context/hooks/u
 import LeaderboardChart from '../leaderboard-chart';
 import type { GlobalChartsContextValue } from '../../../providers/chart-context/types';
 import type { LeaderboardEntry } from '../../../types';
+import type { ComponentProps } from 'react';
 
 const mockDefaultParentSize = () => ( {
 	parentRef: { current: null },
@@ -209,6 +210,23 @@ describe( 'LeaderboardChart', () => {
 		);
 
 		expect( screen.getAllByTestId( 'leaderboard-chart-bar' )[ 0 ].style.width ).toMatch( expected );
+	} );
+
+	it( 'draws a heading with its value and change but no bar, named as a heading', () => {
+		const data = [
+			{ id: 'ai', label: 'AI', currentValue: 30, previousValue: 20, heading: true },
+			{ id: 'search', label: 'AI search', currentValue: 30, previousValue: 20 },
+		] as LeaderboardEntry[];
+		render( <LeaderboardChart data={ data } withComparison withOverlayLabel /> );
+
+		const [ heading, row ] = screen.getAllByRole( 'listitem' );
+		expect(
+			within( heading ).getByRole( 'heading', { level: 3, name: 'AI' } )
+		).toBeInTheDocument();
+		expect( within( row ).queryByRole( 'heading' ) ).not.toBeInTheDocument();
+		expect( within( heading ).getByText( '+50%' ) ).toBeInTheDocument();
+		expect( within( heading ).queryByTestId( 'leaderboard-chart-bar' ) ).not.toBeInTheDocument();
+		expect( within( row ).getByTestId( 'leaderboard-chart-bar' ) ).toBeInTheDocument();
 	} );
 
 	it( 'shows custom label when provided', () => {
@@ -802,18 +820,25 @@ describe( 'LeaderboardChart', () => {
 			);
 			expect( screen.getAllByRole( 'button' ) ).toHaveLength( 1 );
 		} );
+
+		it( 'titles only an interactive row’s string label with its full text', () => {
+			const [ interactive, inert ] = mockData;
+			render( <LeaderboardChart data={ [ { ...interactive, onClick: jest.fn() }, inert ] } /> );
+			expect( screen.getByText( String( interactive.label ) ) ).toHaveAttribute(
+				'title',
+				interactive.label
+			);
+			expect( screen.getByText( String( inert.label ) ) ).not.toHaveAttribute( 'title' );
+		} );
 	} );
 
-	describe( 'grid gaps', () => {
-		// eslint-disable-next-line testing-library/no-node-access -- The grid is rendered by `Grid` from @wordpress/components, which takes no test id.
-		const grid = () => document.querySelector< HTMLElement >( '[data-leaderboard-grid]' );
-		const templateColumns = () =>
-			grid().style.getPropertyValue( '--wp-components-grid-template-columns' );
+	describe( 'grid columns', () => {
+		const grid = () => screen.getByRole( 'list', { name: 'Leaderboard chart' } );
 
 		it( 'lays the rows out without a delta track when not comparing', () => {
 			render( <LeaderboardChart data={ mockData } withComparison={ false } /> );
 
-			expect( templateColumns() ).toBe( 'minmax(0, 1fr) auto' );
+			expect( grid() ).not.toHaveClass( 'grid--comparison' );
 		} );
 
 		it.each( [ [ 'Previous period' ], [ 'Current period' ] ] )(
@@ -829,24 +854,93 @@ describe( 'LeaderboardChart', () => {
 					/>
 				);
 
-				expect( templateColumns() ).toBe( 'minmax(0, 1fr) auto auto' );
+				expect( grid() ).toHaveClass( 'grid--comparison' );
 
 				await user.click( screen.getByRole( 'button', { name: new RegExp( legendItem ) } ) );
 
-				expect( templateColumns() ).toBe( 'minmax(0, 1fr) auto' );
+				expect( grid() ).not.toHaveClass( 'grid--comparison' );
 			}
 		);
+	} );
+	describe( 'figureColumns', () => {
+		const withFigures: LeaderboardEntry[] = [
+			{ ...mockData[ 0 ], figures: { blocked: { value: 62, previousValue: 21 } } },
+			{ ...mockData[ 1 ], figures: { blocked: { value: 6, delta: 40 } } },
+			{ id: 'referral', label: 'Referral', currentValue: 100, previousValue: 50 },
+		];
+		const grid = () => screen.getByRole( 'list' );
+		const chart = ( props: Partial< ComponentProps< typeof LeaderboardChart > > = {} ) => (
+			<GlobalChartsProvider>
+				<LeaderboardChart
+					data={ withFigures }
+					valueFormatter={ testValueFormatter }
+					figureColumns={ [ { id: 'blocked', label: 'Blocked' } ] }
+					{ ...props }
+				/>
+			</GlobalChartsProvider>
+		);
 
-		it( 'hands the catalog role to the grid', () => {
-			render( <LeaderboardChart data={ mockData } /> );
+		it( 'draws a figure and its change under the column name, and blank cells for a row without it', () => {
+			render( chart( { withComparison: true } ) );
 
-			// Grid writes its gaps into custom properties and reads them from a stylesheet.
-			expect( grid().style.getPropertyValue( '--wp-components-grid-row-gap' ) ).toBe(
-				'var(--a8c-charts-dimension-leaderboard-row-gap, 12px)'
+			expect( grid() ).toHaveClass( 'grid--comparison' );
+			expect( grid() ).toHaveStyle( { gridTemplateColumns: 'minmax(0, 1fr) repeat(4, auto)' } );
+			expect( screen.getByText( '62$' ) ).toHaveTextContent( 'Blocked 62$' );
+			expect( screen.getByText( '+195%' ) ).toHaveTextContent( 'Blocked +195%' );
+			expect( screen.getByText( '+195%' ) ).toHaveClass( 'deltaValue--up' );
+			// A passed delta needs a previous value to show, as the value's own does.
+			expect( screen.queryByText( '+40%' ) ).not.toBeInTheDocument();
+			// Only the row that has the figure and no previous one gets a placeholder.
+			expect( screen.getAllByText( 'No comparison data' ) ).toHaveLength( 1 );
+		} );
+
+		it( 'draws no change when not comparing, and formats a figure with its column over the value formatter', () => {
+			const { rerender } = render( chart() );
+
+			expect( grid() ).not.toHaveClass( 'grid--comparison' );
+			expect( grid() ).toHaveStyle( { gridTemplateColumns: 'minmax(0, 1fr) repeat(2, auto)' } );
+			expect( screen.getByText( '62$' ) ).toBeInTheDocument();
+			expect( screen.queryByText( '+195%' ) ).not.toBeInTheDocument();
+
+			rerender(
+				chart( {
+					figureColumns: [
+						{ id: 'blocked', label: 'Blocked', format: value => `${ value } hits` },
+					],
+				} )
 			);
-			expect( grid().style.getPropertyValue( '--wp-components-grid-column-gap' ) ).toBe(
-				'var(--a8c-charts-dimension-leaderboard-column-gap, 4px)'
-			);
+			expect( screen.getByText( '62 hits' ) ).toBeInTheDocument();
+			expect( screen.getByText( '12500$' ) ).toBeInTheDocument();
+		} );
+
+		it( 'drops the figure columns with the current period, so the rows keep two tracks', async () => {
+			const user = userEvent.setup();
+			render( chart( { withComparison: true, showLegend: true, legend: { interactive: true } } ) );
+
+			expect( grid() ).toHaveStyle( { gridTemplateColumns: 'minmax(0, 1fr) repeat(4, auto)' } );
+
+			await user.click( screen.getByRole( 'button', { name: /Current period/ } ) );
+
+			// React leaves an empty style attribute behind, so read the track rule itself.
+			expect( grid() ).not.toHaveStyle( { gridTemplateColumns: 'minmax(0, 1fr) repeat(4, auto)' } );
+			expect( screen.queryByText( '62$' ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( '+195%' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'heads the label, the value and each figure column inside the grid, hidden from assistive tech', () => {
+			render( chart( { headings: { label: 'Sources', value: 'Views' } } ) );
+
+			const headings = within( grid() ).getByTestId( 'leaderboard-chart-headings' );
+			expect( headings ).toHaveAttribute( 'aria-hidden', 'true' );
+			expect( headings ).toHaveTextContent( 'SourcesViewsBlocked' );
+		} );
+
+		it( 'draws no figure without a column for it', () => {
+			render( chart( { withComparison: true, figureColumns: undefined } ) );
+
+			expect( grid() ).toHaveClass( 'grid--comparison' );
+			expect( grid() ).not.toHaveAttribute( 'style' );
+			expect( screen.queryByText( '62$' ) ).not.toBeInTheDocument();
 		} );
 	} );
 } );

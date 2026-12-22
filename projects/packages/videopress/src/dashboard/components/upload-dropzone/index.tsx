@@ -17,6 +17,7 @@ import {
 	videoFileAccept,
 } from './video-files';
 import './style.scss';
+import type { UploadRefusal } from '../../utils/upload-refusal-analytics';
 import type { MouseEvent } from 'react';
 
 /**
@@ -41,22 +42,24 @@ import type { MouseEvent } from 'react';
  * out as the same error notice the Library's DropZone raises, from the one
  * place that sees every drop, click and pick.
  *
- * @param props               - Component props.
- * @param props.onFiles       - Called with the dropped/selected files, already
- *                            filtered to types the backend accepts.
- * @param props.disabled      - Whether the free-tier limit blocks uploading.
- * @param props.allowMultiple - Whether the picker input accepts several files.
- * @param props.copyVariant   - Copy override. Defaults to follow
- *                            `allowMultiple`; Home's emptied-library state
- *                            passes 'single' even on multi-file plans because
- *                            it is inviting the (new) first video.
- * @param props.subCopy       - Sub-copy override. The default sells the
- *                            product (captions, owned player) for /upload's
- *                            marketing shape; Home's emptied-library state
- *                            passes the quieter "it will show up here"
- *                            promise instead.
- * @param props.onUpgrade     - Starts the upgrade the at-limit notice offers.
- *                            Without it the notice carries no action.
+ * @param props                - Component props.
+ * @param props.onFiles        - Called with the dropped/selected files, already
+ *                             filtered to types the backend accepts.
+ * @param props.disabled       - Whether the free-tier limit blocks uploading.
+ * @param props.allowMultiple  - Whether the picker input accepts several files.
+ * @param props.copyVariant    - Copy override. Defaults to follow
+ *                             `allowMultiple`; Home's emptied-library state
+ *                             passes 'single' even on multi-file plans because
+ *                             it is inviting the (new) first video.
+ * @param props.subCopy        - Sub-copy override. The default sells the
+ *                             product (captions, owned player) for /upload's
+ *                             marketing shape; Home's emptied-library state
+ *                             passes the quieter "it will show up here"
+ *                             promise instead.
+ * @param props.onUpgrade      - Starts the upgrade the at-limit notice offers.
+ *                             Without it the notice carries no action.
+ * @param props.onRefused      - Receives refusals for consumers that measure them.
+ * @param props.blockedMessage - Copy for a refused drop. Defaults to the free-plan limit.
  * @return The dropzone element.
  */
 const UploadDropzone = ( {
@@ -66,6 +69,8 @@ const UploadDropzone = ( {
 	copyVariant,
 	subCopy,
 	onUpgrade,
+	onRefused,
+	blockedMessage = FREE_TIER_AT_LIMIT_MESSAGE,
 }: {
 	onFiles: ( files: File[] ) => void;
 	disabled?: boolean;
@@ -73,6 +78,8 @@ const UploadDropzone = ( {
 	copyVariant?: 'single' | 'multiple';
 	subCopy?: string;
 	onUpgrade?: () => void;
+	blockedMessage?: string;
+	onRefused?: ( refusal: UploadRefusal ) => void;
 } ) => {
 	const inputRef = useRef< HTMLInputElement >( null );
 	const [ dragging, setDragging ] = useState( false );
@@ -87,14 +94,14 @@ const UploadDropzone = ( {
 	// notice above the dropzone already offers. The stable id is what keeps a
 	// fourth blocked drop from stacking a fourth identical black bar.
 	const rejectAtLimit = useCallback( () => {
-		createErrorNotice( FREE_TIER_AT_LIMIT_MESSAGE, {
+		createErrorNotice( blockedMessage, {
 			id: FREE_TIER_AT_LIMIT_NOTICE_ID,
 			actions: onUpgrade
 				? [ { label: __( 'Upgrade', 'jetpack-videopress-pkg' ), onClick: onUpgrade } ]
 				: [],
 			type: 'snackbar',
 		} );
-	}, [ createErrorNotice, onUpgrade ] );
+	}, [ blockedMessage, createErrorNotice, onUpgrade ] );
 
 	// Everything that arrives as files — a drop, or the picker's change —
 	// lands here so the type filter and the limit are enforced once. Rejecting
@@ -116,6 +123,12 @@ const UploadDropzone = ( {
 			// fact about the plan standing in for the answer to a question about
 			// the file, which sent both testers off to check their plan.
 			const videos = await filterVideoFiles( files );
+			if ( videos.length < files.length ) {
+				onRefused?.( {
+					reason: 'file_validation',
+					counts: { attempted: files.length, skipped: files.length - videos.length },
+				} );
+			}
 			if ( ! videos.length ) {
 				// The message is derived, not fixed: a real `.webm` is a video we
 				// can't take, and saying "Only video files can be uploaded" to
@@ -127,21 +140,26 @@ const UploadDropzone = ( {
 				return;
 			}
 			if ( disabled ) {
+				onRefused?.( {
+					reason: 'plan_limit',
+					counts: { attempted: files.length, skipped: videos.length },
+				} );
 				rejectAtLimit();
 				return;
 			}
 			onFiles( videos );
 		},
-		[ createErrorNotice, disabled, onFiles, rejectAtLimit ]
+		[ createErrorNotice, disabled, onFiles, onRefused, rejectAtLimit ]
 	);
 
 	const openPicker = useCallback( () => {
 		if ( disabled ) {
+			onRefused?.( { reason: 'plan_limit' } );
 			rejectAtLimit();
 			return;
 		}
 		inputRef.current?.click();
-	}, [ disabled, rejectAtLimit ] );
+	}, [ disabled, onRefused, rejectAtLimit ] );
 
 	const onSurfaceClick = useCallback(
 		( event: MouseEvent< HTMLDivElement > ) => {
@@ -259,9 +277,13 @@ const UploadDropzone = ( {
 							? __( 'Select videos to upload', 'jetpack-videopress-pkg' )
 							: __( 'Select a video to upload', 'jetpack-videopress-pkg' ) }
 					</Tooltip.Trigger>
-					<Tooltip.Popup>{ FREE_TIER_AT_LIMIT_MESSAGE }</Tooltip.Popup>
+					<Tooltip.Popup>{ blockedMessage }</Tooltip.Popup>
 				</Tooltip.Root>
-				<RecordVideoButton onRecorded={ file => onFiles( [ file ] ) } disabled={ disabled } />
+				<RecordVideoButton
+					__next40pxDefaultSize
+					onRecorded={ file => onFiles( [ file ] ) }
+					disabled={ disabled }
+				/>
 			</div>
 			<input
 				ref={ inputRef }

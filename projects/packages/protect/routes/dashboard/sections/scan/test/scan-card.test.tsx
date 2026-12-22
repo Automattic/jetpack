@@ -3,7 +3,8 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import ScanCard from '../scan-card';
-import { setScan } from '../store';
+import { resetScan, setScan } from '../store';
+import { resetThreatActions } from '../threat-actions';
 import { LEVELS, getLevel } from '../threats-list';
 import type { ScanState } from '../types';
 
@@ -43,13 +44,18 @@ beforeEach( () => {
 	mockApiFetch.mockReset().mockResolvedValue( [] );
 } );
 
+afterEach( () => {
+	resetThreatActions();
+	resetScan();
+} );
+
 describe( 'ScanCard without Scan', () => {
 	const twoHoursAgo = checkedAgo( 2 * HOUR_IN_MS );
 
 	it.each( [
 		[
 			twoHoursAgo,
-			'Last scan 2 hours ago',
+			'Last checked 2 hours ago',
 			`${ twoHoursAgo.replace( ' ', 'T' ) }.000Z`,
 			expect.stringMatching( /^\w{3} \d{1,2}, \d{4} \d{1,2}:\d{2} [AP]M$/ ),
 		],
@@ -57,7 +63,8 @@ describe( 'ScanCard without Scan', () => {
 	] )( 'shows when the site was last scanned, from %s', ( lastChecked, text, dateTime, title ) => {
 		renderCard( { lastChecked } );
 
-		const badge = screen.queryByText( /^Last scan / );
+		// The all-clear message below says the same, ending with a period.
+		const badge = screen.queryByText( /^Last checked [^.]*$/ );
 		expect( badge?.textContent ?? null ).toBe( text );
 		expect( badge?.getAttribute( 'datetime' ) ?? null ).toBe( dateTime );
 		expect( badge?.getAttribute( 'title' ) ?? null ).toEqual( title );
@@ -72,6 +79,15 @@ describe( 'ScanCard without Scan', () => {
 		expect( screen.queryByText( 'View scan history' ) ).not.toBeInTheDocument();
 		expect( screen.getByText( 'Get the rest of your site’s protection' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: 'Upgrade' } ) ).toHaveAttribute( 'href', '#' );
+	} );
+
+	it( 'says the check is off and links to Settings instead of a result or an upsell', () => {
+		renderCard( { checksEnabled: false, lastChecked: null } );
+
+		expect( screen.getByText( 'Daily vulnerability checks are off' ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: 'Turn on in Settings' } ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Scan site' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: 'Upgrade' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'shows the failure instead of an all clear when the report fails', () => {
@@ -90,6 +106,7 @@ describe( 'ScanCard with Scan', () => {
 		renderCard( { hasPlan: true } );
 
 		expect( screen.getByText( 'No threats found' ) ).toBeInTheDocument();
+		expect( screen.getByText( /^Last scan / ) ).toBeInTheDocument();
 		await expect( screen.findByText( 'View scan history' ) ).resolves.toBeInTheDocument();
 		expect( screen.queryByRole( 'link', { name: 'Upgrade' } ) ).not.toBeInTheDocument();
 	} );
@@ -142,6 +159,21 @@ describe( 'ScanCard with Scan', () => {
 		expect( screen.getByRole( 'heading', { name: 'Scanning…' } ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'heading', { level: 2, name: 'Scan results' } ) ).toBeInTheDocument();
 		await expect( screen.findByText( 'View scan history' ) ).resolves.toBeInTheDocument();
+	} );
+
+	it( 'counts what is installed while a first check runs, not what the last one covered', () => {
+		renderCard( {
+			scanning: true,
+			lastChecked: null,
+			pluginsChecked: 0,
+			themesChecked: 0,
+			pluginsInstalled: 4,
+			themesInstalled: 1,
+		} );
+
+		expect(
+			screen.getByText( /Checking 4 plugins and 1 theme for vulnerabilities\./ )
+		).toBeInTheDocument();
 	} );
 } );
 
@@ -266,5 +298,19 @@ describe( 'Severity filter', () => {
 
 	it.each( [ undefined, null ] )( 'puts a threat whose severity is %p under Unknown', severity => {
 		expect( getLevel( { id: 1, severity } ) ).toBe( 'unknown' );
+	} );
+} );
+
+describe( 'ScanCard all clear', () => {
+	it.each( [
+		[ 'free', false, 'Last checked 2 hours ago.' ],
+		[ 'Scan', true, 'Last scanned 2 hours ago.' ],
+	] )( 'says when the site was last checked, %s', async ( _, hasPlan, text ) => {
+		renderCard( { hasPlan, lastChecked: checkedAgo( 2 * HOUR_IN_MS ) } );
+
+		await expect( screen.findByText( text ) ).resolves.toHaveAttribute(
+			'title',
+			expect.stringMatching( /^\w{3} \d{1,2}, \d{4} \d{1,2}:\d{2} [AP]M$/ )
+		);
 	} );
 } );

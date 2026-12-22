@@ -12,7 +12,6 @@ import {
 	applyStatsDatePolicy,
 	deriveStatsDatePolicy,
 	getPolicyDefaultPreset,
-	getSectionDatePolicy,
 	getStatsDatePolicy,
 	isPresetLockedByPolicy,
 	OPEN_DATE_POLICY,
@@ -162,36 +161,13 @@ describe( 'getStatsDatePolicy', () => {
 	} );
 } );
 
-describe( 'getSectionDatePolicy', () => {
-	it.each( [
-		[ 'traffic', [ 'traffic' ], 'recent-7-days' ],
-		[ 'insights', [ 'traffic' ], undefined ],
-		[ undefined, [ 'traffic' ], undefined ],
-		[ 'store', [ 'traffic', 'store' ], 'recent-7-days' ],
-		[ 'traffic', undefined, undefined ],
-	] )( 'gives %p, when the server limits %p, the plan limit %p', ( section, limited, feature ) => {
-		( getScriptData as jest.Mock ).mockReturnValue( {
-			premium_analytics: {
-				plan_date_limited_sections: limited,
-				plan_gates: {
-					locked_features: {
-						'recent-7-days': { description: '', support_url: '', upgrade_url: '' },
-					},
-					locked_widget_types: {},
-				},
-			},
-		} );
-
-		expect( getSectionDatePolicy( section ).feature ).toBe( feature );
-	} );
-} );
-
 describe( 'getPolicyDefaultPreset', () => {
 	it.each( [
 		[ 'an open plan', 'last-12-months', 'last-12-months', () => OPEN_DATE_POLICY ],
 		[ 'a free plan', 'yesterday', 'yesterday', free ],
 		[ 'a free plan', 'last-30-days', 'last-7-days', free ],
 		[ 'legacy basic', 'last-12-months', 'last-30-days', basic ],
+		[ 'legacy basic', 'last-3-years', 'last-30-days', basic ],
 	] as const )( 'on %s opens %s as %s', ( _name, preset, expected, policy ) => {
 		expect( getPolicyDefaultPreset( policy(), preset ) ).toBe( expected );
 	} );
@@ -207,6 +183,7 @@ describe( 'applyStatsDatePolicy', () => {
 		],
 		[ 'a locked preset', free, { preset: 'last-30-days' }, 'last-7-days' ],
 		[ 'a long preset', basic, { preset: 'last-90-days' }, 'last-30-days' ],
+		[ 'the three-year preset', basic, { preset: 'last-3-years' }, 'last-30-days' ],
 		// Last 30 days allows weeks, so only the plan's locks bring this one back to days.
 		[
 			'a long preset in weeks',

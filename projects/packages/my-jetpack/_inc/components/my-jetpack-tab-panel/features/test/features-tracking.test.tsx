@@ -19,16 +19,9 @@ const mockRun = jest.fn< Promise< boolean >, [ unknown ] >( () => Promise.resolv
 const mockSetModuleActive = jest.fn();
 const recordEvent = jest.fn();
 
-jest.mock( '../../../../hooks/use-analytics' );
 jest.mock( '../../../../utils/reload-page', () => ( {
 	reloadPage: jest.fn(),
 	leavePageFor: jest.fn(),
-} ) );
-
-// The Features tab sends no `from` yet (CONNECT-571), and the real helper warns about that.
-jest.mock( '@automattic/jetpack-connection', () => ( {
-	...jest.requireActual( '@automattic/jetpack-connection' ),
-	getUserConnectionUrl: jest.fn( () => '/wp-admin/admin.php?connect_url_redirect=1' ),
 } ) );
 
 jest.mock( '../use-all-jetpack-modules', () => ( {
@@ -73,13 +66,20 @@ const mockStates = [
 			name: 'Stats',
 			description: '',
 			plans: [ { slug: 'complete' } ],
+			groups: [],
 			essential: true,
 		},
 		status: 'active',
 		control: { kind: 'none' },
 	},
 	{
-		feature: { slug: 'boost', name: 'Boost', description: '', plans: [ { slug: 'complete' } ] },
+		feature: {
+			slug: 'boost',
+			name: 'Boost',
+			description: '',
+			plans: [ { slug: 'complete' } ],
+			groups: [],
+		},
 		status: 'inactive',
 		control: { kind: 'none' },
 	},
@@ -97,6 +97,8 @@ jest.mock( '../feature-state', () => ( {
 	} ),
 	// Nothing here is forced by a host, which is what leaves the switches on show.
 	getForcedReason: () => null,
+	isPlanLocked: () => false,
+	getHostUpgradeUrl: jest.requireActual( '../feature-state' ).getHostUpgradeUrl,
 	useAccountConnected: () => false,
 	isPlanExpired: () => false,
 	getFeatureManageUrl: ( state: FeatureState ) => state.feature.manage_url || '',
@@ -166,7 +168,7 @@ const buildState = ( control: FeatureState[ 'control' ], overrides = {} ): Featu
 // A row as the More Features section builds one: a module, carrying no plan.
 const moduleRow = ( slug: string, name: string ): FeatureState =>
 	( {
-		feature: { slug, name, description: '', plans: [], essential: false },
+		feature: { slug, name, description: '', plans: [], groups: [], essential: false },
 		status: 'inactive',
 		control: { kind: 'module', module: { module: slug, name, description: '' } },
 	} ) as unknown as FeatureState;
@@ -384,6 +386,7 @@ describe( 'Feature action tracking', () => {
 		expect( lastEvent( 'jetpack_myjetpack_feature_connection_start' ) ).toMatchObject( {
 			action,
 			origin,
+			from: 'my_jetpack_features_boost',
 			product: 'boost',
 			feature_slug: 'boost',
 			account_needed: true,
@@ -836,7 +839,7 @@ describe( 'A search left behind', () => {
 describe( 'Which list a module was switched from', () => {
 	const moduleState = () =>
 		( {
-			feature: { slug: 'monitor', name: 'Monitor', plans: [] },
+			feature: { slug: 'monitor', name: 'Monitor', plans: [], groups: [] },
 			status: 'inactive',
 			control: { kind: 'module', module: { module: 'monitor', activated: false } },
 		} ) as unknown as FeatureState;

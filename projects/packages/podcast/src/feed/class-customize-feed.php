@@ -12,6 +12,7 @@ namespace Automattic\Jetpack\Podcast\Feed;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Podcast\Settings;
+use Automattic\Jetpack\SEO\Content_Gate;
 use WP_Post;
 
 /**
@@ -22,11 +23,10 @@ use WP_Post;
 class Customize_Feed {
 
 	/**
-	 * Whether `init()` has wired its hooks.
-	 *
-	 * @var bool
+	 * Short Cache-Control TTL (in seconds) for the 301 feed redirect so mistakes
+	 * clear quickly from browsers and caches that don't receive edge purges.
 	 */
-	private static $registered = false;
+	const REDIRECT_CACHE_MAX_AGE = 60;
 
 	/**
 	 * Enclosure URLs already emitted in the current feed render, keyed by post
@@ -49,16 +49,13 @@ class Customize_Feed {
 	private static $item_summary = array( 0, '' );
 
 	/**
-	 * Wire the late-binding `wp` action that decides whether to register the
-	 * feed-modification hooks for this request. Idempotent.
+	 * Wire the feed hooks. Idempotent: every callback is named, so WordPress
+	 * dedupes repeat calls.
 	 */
 	public static function init() {
-		if ( self::$registered ) {
-			return;
-		}
-		self::$registered = true;
-
 		add_action( 'wp', array( __CLASS__, 'maybe_register_feed_hooks' ) );
+		// Hook `wp_headers` to preempt core's 304 Not Modified exit on conditional GETs.
+		add_filter( 'wp_headers', array( __CLASS__, 'maybe_redirect_feed' ) );
 
 		// These hooks fire during query execution — before the `wp` action — so
 		// they're registered up-front and self-gated to the podcast feed query,
@@ -74,6 +71,29 @@ class Customize_Feed {
 		add_action( 'pre_get_posts', array( __CLASS__, 'apply_feed_limit' ), PHP_INT_MAX );
 		add_filter( 'posts_where', array( __CLASS__, 'constrain_feed_query' ), 10, 2 );
 		add_filter( 'the_posts', array( __CLASS__, 'filter_posts_with_enclosure' ), 10, 2 );
+
+		add_action( 'added_post_meta', array( __CLASS__, 'touch_episode_on_enclosure' ), 10, 3 );
+	}
+
+	/**
+	 * Bump an episode's modified time when cron adds its enclosure. The feed
+	 * leaves the episode out until then, and its `Last-Modified` would otherwise
+	 * stay put, so podcast apps that fetched in between get 304s indefinitely.
+	 *
+	 * @param int    $meta_id  Meta ID.
+	 * @param int    $post_id  Post ID.
+	 * @param string $meta_key Meta key.
+	 */
+	public static function touch_episode_on_enclosure( $meta_id, $post_id, $meta_key ) {
+		if ( 'enclosure' !== $meta_key || 'publish' !== get_post_status( $post_id ) ) {
+			return;
+		}
+		$category_id = self::resolve_category_id();
+		if ( 0 === $category_id || ! has_category( $category_id, $post_id ) ) {
+			return;
+		}
+
+		wp_update_post( array( 'ID' => $post_id ) );
 	}
 
 	/**
@@ -120,6 +140,42 @@ class Customize_Feed {
 		remove_action( 'rss2_item', 'mrss_news_item' );
 
 		Feed_Detection::detect_and_record();
+	}
+
+	/**
+	 * Serve HTTP 301 on the podcast feed (hooked on `wp_headers` to preempt 304).
+	 *
+	 * @since 2.4.0
+	 * @param array<string, string> $headers HTTP headers about to be sent.
+	 * @return array<string, string>
+	 */
+	public static function maybe_redirect_feed( $headers = array() ) {
+		$category_id  = is_feed() ? self::resolve_category_id() : 0;
+		$redirect_url = $category_id > 0 && is_category( $category_id ) ? Settings::redirect_url() : '';
+		if ( '' === $redirect_url ) {
+			return $headers;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public query flag to inspect raw XML without following the 301.
+		if ( isset( $_GET['redirect'] ) && 'false' === sanitize_text_field( wp_unslash( $_GET['redirect'] ) ) ) {
+			return $headers;
+		}
+		if ( ! empty( $_SERVER['HTTP_HOST'] ) && ! empty( $_SERVER['REQUEST_URI'] ) ) {
+			$host = sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) );
+			$uri  = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) );
+			if ( '' !== $host && '' !== $uri && Settings::urls_match( $redirect_url, ( is_ssl() ? 'https://' : 'http://' ) . $host . $uri ) ) {
+				return $headers;
+			}
+		}
+		// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- External podcast host URL is validated by Settings::validate_redirect_url().
+		if ( wp_redirect( $redirect_url, 301, 'Jetpack Podcast' ) ) {
+			// @codeCoverageIgnoreStart -- tests unwind from the wp_redirect filter before exit.
+			if ( ! headers_sent() ) {
+				header( 'Cache-Control: public, max-age=' . self::REDIRECT_CACHE_MAX_AGE );
+			}
+			exit;
+			// @codeCoverageIgnoreEnd
+		}
+		return $headers;
 	}
 
 	/**
@@ -197,6 +253,8 @@ class Customize_Feed {
 		 */
 		echo '<itunes:explicit>' . esc_html( self::explicit_string() ) . "</itunes:explicit>\n";
 
+		echo '<itunes:type>' . esc_html( Settings::show_type() ) . "</itunes:type>\n";
+
 		$image = self::show_image_url();
 		if ( '' !== $image ) {
 			echo '<itunes:image href="' . esc_url( $image ) . '" />' . "\n";
@@ -205,6 +263,11 @@ class Customize_Feed {
 		echo self::category_tag( (string) get_option( 'podcasting_category_1', '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped XML fragment.
 		echo self::category_tag( (string) get_option( 'podcasting_category_2', '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped XML fragment.
 		echo self::category_tag( (string) get_option( 'podcasting_category_3', '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped XML fragment.
+
+		$redirect_url = Settings::redirect_url();
+		if ( '' !== $redirect_url ) {
+			echo '<itunes:new-feed-url>' . esc_xml( $redirect_url ) . "</itunes:new-feed-url>\n";
+		}
 	}
 
 	/**
@@ -442,7 +505,55 @@ class Customize_Feed {
 			'enclosure'
 		);
 
-		return $where;
+		return $where . self::ungated_episodes_clause();
+	}
+
+	/**
+	 * SQL keeping out the episodes whose whole body is gated, so they don't count toward the page either.
+	 *
+	 * An episode with Paid Content stays in when one of its enclosure URLs appears before its first Paid Content
+	 * block or after its last, for {@see self::filter_posts_with_enclosure()} to judge.
+	 *
+	 * @return string
+	 */
+	private static function ungated_episodes_clause() {
+		if ( ! class_exists( Content_Gate::class ) ) {
+			return '';
+		}
+
+		global $wpdb;
+
+		// Table names come from `$wpdb`; every value runs through `prepare()`.
+		return $wpdb->prepare(
+			" AND {$wpdb->posts}.post_password = ''
+			AND {$wpdb->posts}.post_content NOT LIKE %s
+			AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} WHERE {$wpdb->postmeta}.post_id = {$wpdb->posts}.ID AND (
+				( {$wpdb->postmeta}.meta_key = %s AND {$wpdb->postmeta}.meta_value NOT IN ( '', %s ) )
+				OR ( {$wpdb->postmeta}.meta_key = %s AND {$wpdb->postmeta}.meta_value NOT IN ( '', '0' ) )
+			) )
+			AND NOT (
+				( {$wpdb->posts}.post_content LIKE %s
+					OR EXISTS ( SELECT 1 FROM {$wpdb->postmeta} WHERE {$wpdb->postmeta}.post_id = {$wpdb->posts}.ID AND {$wpdb->postmeta}.meta_key = %s AND {$wpdb->postmeta}.meta_value NOT IN ( '', '0' ) ) )
+				AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} WHERE {$wpdb->postmeta}.post_id = {$wpdb->posts}.ID AND {$wpdb->postmeta}.meta_key = %s
+					AND TRIM( SUBSTRING_INDEX( {$wpdb->postmeta}.meta_value, %s, 1 ) ) <> ''
+					AND (
+						LOCATE( TRIM( SUBSTRING_INDEX( {$wpdb->postmeta}.meta_value, %s, 1 ) ), SUBSTRING_INDEX( {$wpdb->posts}.post_content, %s, 1 ) ) > 0
+						OR LOCATE( TRIM( SUBSTRING_INDEX( {$wpdb->postmeta}.meta_value, %s, 1 ) ), SUBSTRING_INDEX( {$wpdb->posts}.post_content, %s, -1 ) ) > 0
+					) )
+			)",
+			'%' . $wpdb->esc_like( '<!-- wp:' . Content_Gate::BLOCK_PAYWALL . ' ' ) . '%',
+			Content_Gate::META_NEWSLETTER_ACCESS,
+			Content_Gate::ACCESS_LEVEL_EVERYBODY,
+			Content_Gate::META_CONTAINS_PAYWALLED_CONTENT,
+			'%' . $wpdb->esc_like( '<!-- wp:' . Content_Gate::BLOCK_PREMIUM_CONTENT . ' ' ) . '%',
+			Content_Gate::META_CONTAINS_PAID_CONTENT,
+			'enclosure',
+			"\n",
+			"\n",
+			'<!-- wp:' . Content_Gate::BLOCK_PREMIUM_CONTENT,
+			"\n",
+			'<!-- /wp:' . Content_Gate::BLOCK_PREMIUM_CONTENT . ' -->'
+		);
 	}
 
 	/**
@@ -472,8 +583,32 @@ class Customize_Feed {
 			array_filter(
 				$posts,
 				static function ( $post ) {
-					return $post instanceof WP_Post
-						&& ! empty( get_post_meta( $post->ID, 'enclosure', false ) );
+					if ( ! $post instanceof WP_Post ) {
+						return false;
+					}
+
+					$enclosures = get_post_meta( $post->ID, 'enclosure', false );
+					if ( empty( $enclosures ) ) {
+						return false;
+					}
+
+					if ( ! class_exists( Content_Gate::class ) ) {
+						return true;
+					}
+
+					// A gated episode's audio is withheld, which would leave it without an enclosure.
+					if ( ! method_exists( Content_Gate::class, 'withholds_media' ) ) {
+						return ! Content_Gate::is_gated( $post );
+					}
+
+					foreach ( $enclosures as $enclosure ) {
+						$url = trim( strtok( (string) $enclosure, "\n" ) );
+						if ( ! Content_Gate::withholds_media( $post, $url ) ) {
+							return true;
+						}
+					}
+
+					return false;
 				}
 			)
 		);
@@ -550,30 +685,13 @@ class Customize_Feed {
 	}
 
 	/**
-	 * Resolve the configured podcast category ID. Prefers the numeric
-	 * `podcasting_category_id`, falling back to a slug lookup against the
-	 * legacy `podcasting_archive` option — older sites pre-date numeric
-	 * storage and only have the slug. Returns 0 when neither resolves.
+	 * Resolve the configured podcast category ID.
 	 *
-	 * A numeric ID whose term was deleted means "not configured" — the slug
-	 * is not consulted in that case.
-	 *
+	 * @see Settings::resolve_category_id()
 	 * @return int
 	 */
 	public static function resolve_category_id(): int {
-		$category_id = (int) get_option( 'podcasting_category_id', 0 );
-		if ( $category_id > 0 ) {
-			$category = get_category( $category_id );
-			return ( $category && ! is_wp_error( $category ) && isset( $category->term_id ) ) ? (int) $category->term_id : 0;
-		}
-
-		$slug = (string) get_option( 'podcasting_archive', '' );
-		if ( '' === $slug ) {
-			return 0;
-		}
-
-		$term = get_term_by( 'slug', $slug, 'category' );
-		return ( $term && ! is_wp_error( $term ) && isset( $term->term_id ) ) ? (int) $term->term_id : 0;
+		return Settings::resolve_category_id();
 	}
 
 	/**

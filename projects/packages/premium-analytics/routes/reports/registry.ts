@@ -14,6 +14,7 @@ import { resolveTabId as resolveCommentsTabId } from './comments/config/tabs';
 import { resolveSection as resolveEarningsSection } from './earnings/config/tabs';
 import { resolveSection as resolveLocationsSection } from './locations/config/tabs';
 import { resolveTabId } from './posts/config/tabs';
+import { resolveSection as resolveTagsSection } from './tags/config/tabs';
 import { resolveSection as resolveUtmSection } from './utm/config/tabs';
 import type { DashboardSectionSlug, StatsFeatureKey } from '@jetpack-premium-analytics/data';
 
@@ -26,7 +27,7 @@ import type { DashboardSectionSlug, StatsFeatureKey } from '@jetpack-premium-ana
 export type ReportDefinition = {
 	/**
 	 * Stable, URL-friendly identifier. Matches the `$report` path segment
-	 * (e.g. `/reports/posts`) and keys the lazy component in the stage.
+	 * (e.g. `/reports/posts`) and keys the component in the stage.
 	 */
 	id: string;
 
@@ -67,10 +68,20 @@ export type ReportDefinition = {
  * The report registry: one entry per report, keyed by its `id`.
  *
  * To add a report, drop a `<id>/` folder under `routes/reports/` that
- * default-exports its page component, add an entry here and its loader to
- * `report-page-loaders.ts`; no new route needed.
+ * default-exports its page component, add an entry here and its component to
+ * `report-pages.ts`; no new route needed.
  */
 export const REPORTS: Record< string, ReportDefinition > = {
+	'ai-companies': {
+		id: 'ai-companies',
+		dashboardSection: 'ai',
+		getLabel: () => __( 'AI companies', 'jetpack-premium-analytics-pkg' ),
+	},
+	'ai-pages': {
+		id: 'ai-pages',
+		dashboardSection: 'ai',
+		getLabel: () => __( 'Pages by AI bot requests', 'jetpack-premium-analytics-pkg' ),
+	},
 	'annual-insights': {
 		id: 'annual-insights',
 		feature: 'insights',
@@ -146,6 +157,7 @@ export const REPORTS: Record< string, ReportDefinition > = {
 		feature: 'tags',
 		dashboardSection: 'traffic',
 		getLabel: () => __( 'Tags & categories', 'jetpack-premium-analytics-pkg' ),
+		resolveSection: resolveTagsSection,
 	},
 	videos: {
 		id: 'videos',

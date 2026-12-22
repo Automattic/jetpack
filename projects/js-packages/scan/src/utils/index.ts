@@ -17,6 +17,25 @@ export const getThreatType = ( threat: Threat ) => {
 	return null;
 };
 
+/**
+ * Compares two threat severities for a DataViews `sort`, placing a missing one just above Low (below 3).
+ *
+ * @param a         - A severity, missing on the free vulnerability check.
+ * @param b         - Another severity.
+ * @param direction - The sort direction.
+ * @return A negative number when `a` sorts first, positive when `b` does, else 0.
+ */
+export const sortThreatSeverity = (
+	a: number | null | undefined,
+	b: number | null | undefined,
+	direction: 'asc' | 'desc'
+) => {
+	const key = ( severity: number | null | undefined ) =>
+		typeof severity === 'number' ? severity : 2.5;
+	const diff = key( a ) - key( b );
+	return direction === 'asc' ? diff : -diff;
+};
+
 export const fixerTimestampIsStale = ( lastUpdatedTimestamp: string ) => {
 	const now = new Date();
 	const lastUpdated = new Date( lastUpdatedTimestamp );
@@ -100,7 +119,8 @@ export const getDetailedFixerAction = ( threat: Threat ) => {
 };
 
 export const getFixerDescription = ( threat: Threat ) => {
-	switch ( threat.fixable && threat.fixable.fixer ) {
+	const fixable = threat.fixable || undefined;
+	switch ( fixable?.fixer ) {
 		case 'delete':
 			if ( threat.filename ) {
 				if ( threat.filename.endsWith( '/' ) ) {
@@ -122,16 +142,18 @@ export const getFixerDescription = ( threat: Threat ) => {
 				return __( 'Delete the theme directory to fix the threat.', 'jetpack-scan' );
 			}
 			break;
-		case 'update':
-			if ( threat.fixedIn && threat.extension.name ) {
+		case 'update': {
+			const version = fixable.target || threat.fixedIn;
+			if ( version && threat.extension?.name ) {
 				return sprintf(
-					/* translators: Translates to Updates to version. %1$s: Name. %2$s: Fixed version */
+					/* translators: %1$s: Plugin or theme name. %2$s: Update target version. */
 					__( 'Update %1$s to version %2$s', 'jetpack-scan' ),
 					threat.extension.name,
-					threat.fixedIn
+					version
 				);
 			}
 			return __( 'Upgrade the plugin or theme to a newer version.', 'jetpack-scan' );
+		}
 		case 'replace':
 		case 'rollback':
 			if ( threat.filename ) {

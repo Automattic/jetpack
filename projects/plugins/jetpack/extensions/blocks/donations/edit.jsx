@@ -67,9 +67,12 @@ const Edit = props => {
 		.filter( Boolean )
 		.join( ' ' );
 	const blockProps = useBlockProps( { className: wrapperClassName } );
-	const [ loadingError, setLoadingError ] = useState( '' );
-	const [ products, setProducts ] = useState( [] );
+	// An object, so a failure with no message still shows the error instead of a spinner.
+	const [ loadError, setLoadError ] = useState( null );
+	const [ loadAttempt, setLoadAttempt ] = useState( 0 );
 	const isUserConnected = useIsUserConnected();
+	const { getBlockAttributes } = useSelect( blockEditorStore );
+	const { updateBlockAttributes } = useDispatch( blockEditorStore );
 
 	// When the inserter renders this block as an example/preview (it declares
 	// `"example": {}` in block.json), Gutenberg mounts this Edit component inside
@@ -144,8 +147,14 @@ const Edit = props => {
 		}
 	}, [ currency, stripeDefaultCurrency, isPostSavingLocked, setAttributes ] );
 
-	const apiError = message => {
-		setLoadingError( message );
+	const showLoadError = detail => {
+		setLoadError( { detail: typeof detail === 'string' ? detail : '' } );
+	};
+
+	// Keeps the error on screen until the retry answers, so the Try again button keeps focus.
+	const retryLoad = () => {
+		setLoadError( error => ( { ...error, isRetrying: true } ) );
+		setLoadAttempt( attempt => attempt + 1 );
 	};
 
 	const hasRequiredProducts = productIdsPerInterval => {
@@ -163,7 +172,21 @@ const Edit = props => {
 			return;
 		}
 
-		lockPostSaving( 'donations' );
+		// One lock per block, so one block's response can't unlock saving for another.
+		const lockName = `donations-${ clientId }`;
+		lockPostSaving( lockName );
+
+		// Set when the effect re-runs or the block goes away: an outdated response must not
+		// unlock saving or write plans while a newer fetch is still in flight.
+		let isStale = false;
+
+		const onError = message => {
+			if ( isStale ) {
+				return;
+			}
+			unlockPostSaving( lockName );
+			showLoadError( message );
+		};
 
 		const filterProducts = productList =>
 			productList.reduce(
@@ -176,46 +199,80 @@ const Edit = props => {
 				{}
 			);
 
-		fetchStatus( 'donation' ).then( result => {
-			if ( ( ! result && typeof result !== 'object' ) || result.errors ) {
-				unlockPostSaving( 'donations' );
-				setLoadingError( __( 'Could not load data from WordPress.com.', 'jetpack' ) );
+		// Called before saving is unlocked, so a save can't go out without the plan IDs.
+		// Reads and writes through the store: the user may edit the block during the fetch,
+		// and setAttributes() writes to the multi-selection, if any, instead of this block.
+		const savePlanIds = productIdsPerInterval => {
+			const current = getBlockAttributes( clientId );
+			if ( ! current ) {
 				return;
 			}
-			setConnectUrl( getConnectUrl( post.id, result.connect_url ) );
-			setConnectedAccountDefaultCurrency(
-				result?.connected_account_default_currency?.toUpperCase()
-			);
-
-			const filteredProducts = filterProducts( result.products );
-
-			if ( hasRequiredProducts( filteredProducts ) ) {
-				setProducts( filteredProducts );
-				unlockPostSaving( 'donations' );
-				return;
+			const updates = {};
+			for ( const [ key, interval ] of [
+				[ 'oneTimeDonation', 'one-time' ],
+				[ 'monthlyDonation', '1 month' ],
+				[ 'annualDonation', '1 year' ],
+			] ) {
+				const planId = productIdsPerInterval[ interval ];
+				if ( planId && current[ key ]?.planId !== planId ) {
+					updates[ key ] = { ...current[ key ], planId };
+				}
 			}
-
-			// Set fake products when there is no connection to Stripe so users can still try the block in the editor.
-			if ( result.connect_url ) {
-				setProducts( {
-					'one-time': -1,
-					'1 month': -1,
-					'1 year': -1,
-				} );
-				unlockPostSaving( 'donations' );
-				return;
+			if ( Object.keys( updates ).length ) {
+				updateBlockAttributes( clientId, updates );
 			}
+		};
 
-			if ( currency ) {
-				// Only create products if we have the correct plan and stripe connection.
-				fetchDefaultProducts( currency ).then( defaultProducts => {
-					setProducts( filterProducts( defaultProducts ) );
-					unlockPostSaving( 'donations' );
-				}, apiError );
-			}
+		fetchStatus( 'donation' )
+			.then( result => {
+				if ( isStale ) {
+					return;
+				}
+				if ( ! result || typeof result !== 'object' || result.errors ) {
+					unlockPostSaving( lockName );
+					showLoadError( Object.values( result?.errors ?? {} )[ 0 ]?.[ 0 ] );
+					return;
+				}
+				setLoadError( null );
+				setConnectUrl( getConnectUrl( post.id, result.connect_url ) );
+				setConnectedAccountDefaultCurrency(
+					result?.connected_account_default_currency?.toUpperCase()
+				);
 
-			unlockPostSaving( 'donations' );
-		}, apiError );
+				const filteredProducts = filterProducts( result.products );
+
+				if ( hasRequiredProducts( filteredProducts ) ) {
+					savePlanIds( filteredProducts );
+					unlockPostSaving( lockName );
+					return;
+				}
+
+				// No Stripe connection yet: the block shows the connect nudge instead of the form.
+				if ( result.connect_url ) {
+					unlockPostSaving( lockName );
+					return;
+				}
+
+				if ( currency ) {
+					// Only create products if we have the correct plan and stripe connection.
+					return fetchDefaultProducts( currency ).then( defaultProducts => {
+						if ( isStale ) {
+							return;
+						}
+						savePlanIds( filterProducts( defaultProducts ) );
+						unlockPostSaving( lockName );
+					} );
+				}
+
+				unlockPostSaving( lockName );
+			} )
+			// Also catches a throw in the handlers above, which would otherwise leave saving locked.
+			.catch( onError );
+
+		return () => {
+			isStale = true;
+			unlockPostSaving( lockName );
+		};
 	}, [
 		lockPostSaving,
 		currency,
@@ -224,13 +281,14 @@ const Edit = props => {
 		setConnectedAccountDefaultCurrency,
 		unlockPostSaving,
 		isPreviewMode,
+		clientId,
+		getBlockAttributes,
+		updateBlockAttributes,
+		loadAttempt,
 	] );
 
 	// In preview/example mode the Stripe status fetch is skipped, so fall back to
-	// placeholder products and a valid currency to render a representative form
-	// rather than a perpetual spinner or a "connect Stripe" nudge.
-	const previewProducts = { 'one-time': -1, '1 month': -1, '1 year': -1 };
-	const effectiveProducts = isPreviewMode ? previewProducts : products;
+	// a valid currency to render a representative form.
 	const effectiveProps =
 		isPreviewMode && ! currency
 			? { ...props, attributes: { ...attributes, currency: 'USD' } }
@@ -245,8 +303,14 @@ const Edit = props => {
 				explanation={ __( 'Connect your WordPress.com account to enable donations.', 'jetpack' ) }
 			/>
 		);
-	} else if ( ! isPreviewMode && loadingError ) {
-		content = <LoadingError error={ loadingError } />;
+	} else if ( ! isPreviewMode && loadError ) {
+		content = (
+			<LoadingError
+				detail={ loadError.detail }
+				isRetrying={ !! loadError.isRetrying }
+				onRetry={ retryLoad }
+			/>
+		);
 	} else if ( ! isPreviewMode && stripeConnectUrl ) {
 		// Need to connect Stripe first
 		content = <StripeNudge blockName="donations" />;
@@ -272,7 +336,7 @@ const Edit = props => {
 			</>
 		);
 	} else {
-		content = <Tabs { ...effectiveProps } products={ effectiveProducts } />;
+		content = <Tabs { ...effectiveProps } />;
 	}
 
 	return (

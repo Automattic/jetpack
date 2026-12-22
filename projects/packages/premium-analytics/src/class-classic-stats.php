@@ -27,7 +27,7 @@ final class Classic_Stats {
 		Feature_Flags::register(
 			self::RETIRED_FLAG,
 			array(
-				'default'     => false,
+				'default'     => true,
 				'description' => 'Turn Stats v2 on for every site and stop registering the classic Stats page; old admin.php?page=stats links open Stats v2.',
 				'owner'       => 'jetpack-stats',
 			)
@@ -51,7 +51,7 @@ final class Classic_Stats {
 	 * Retired wins over the menu, since WordPress.com Simple still registers an older `index.php?page=stats`. Reads
 	 * the menu, not `$admin_page_hooks`, which keys top-level pages only and misses Jetpack's Stats submenu.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.17.0
 	 *
 	 * @return string|null
 	 */

@@ -1,4 +1,3 @@
-import { useGlobalNotices } from '@automattic/jetpack-components';
 import { store as modulesStore } from '@automattic/jetpack-shared-stores';
 import {
 	useIsMutating,
@@ -10,7 +9,9 @@ import {
 import apiFetch from '@wordpress/api-fetch';
 import { useDispatch } from '@wordpress/data';
 import { __, sprintf } from '@wordpress/i18n';
+import { store as noticesStore } from '@wordpress/notices';
 import { useCallback, useMemo } from 'react';
+import { QUERY_PRODUCT_BY_OWNERSHIP_KEY } from '../../../data/constants';
 import { queueActivationRequest } from '../../../data/queue-activation-request';
 import {
 	clearRequestedSwitch,
@@ -104,13 +105,16 @@ function requestPluginSwitch(
 	const key = pluginSwitchKey( plugin );
 	const token = action === 'install' ? null : setRequestedSwitch( key, action !== 'deactivate' );
 
-	return queueActivationRequest( () =>
-		apiFetch< MainFeaturesState >( {
+	return queueActivationRequest( async () => {
+		// A read still in flight would land after this request and overwrite what it returns. Cancelled
+		// once this request's turn comes, because one queued ahead of it can start such a read.
+		await queryClient.cancelQueries( { queryKey: QUERY_KEY } );
+		return apiFetch< MainFeaturesState >( {
 			path: '/wpcom/v2/my-jetpack/site/features/plugin',
 			method: 'POST',
 			data: { plugin, action },
-		} )
-	)
+		} );
+	} )
 		.then( state => {
 			queryClient.setQueryData( QUERY_KEY, state );
 			syncPageStateWithFeatures( state );
@@ -135,18 +139,13 @@ type PluginRequest = { action: PluginAction; leavesPage: boolean };
  */
 export function useFeaturePlugin( plugin: string, name: string ) {
 	const queryClient = useQueryClient();
-	const { createSuccessNotice, createErrorNotice } = useGlobalNotices();
+	const { createSuccessNotice, createErrorNotice } = useDispatch( noticesStore );
 	const { fetchModules } = useDispatch( modulesStore );
 
 	const mutationKey = pluginMutationKey( plugin );
 	const { mutateAsync } = useMutation( {
 		mutationKey,
-		mutationFn: async ( { action }: PluginRequest ) => {
-			// A read already in flight would land after this request and overwrite what it
-			// returns, with the asked-for value already cleared and nothing left to mask it.
-			await queryClient.cancelQueries( { queryKey: QUERY_KEY } );
-			return requestPluginSwitch( queryClient, plugin, action );
-		},
+		mutationFn: ( { action }: PluginRequest ) => requestPluginSwitch( queryClient, plugin, action ),
 		onSuccess: async ( state, { action, leavesPage } ) => {
 			// A product switches its Jetpack module along with its plugin, so the modules
 			// store More Features reads from is now behind.
@@ -176,7 +175,7 @@ export function useFeaturePlugin( plugin: string, name: string ) {
 				return;
 			}
 
-			createSuccessNotice( message );
+			createSuccessNotice( message, { type: 'snackbar' } );
 		},
 		onError: async ( error: { message?: string }, { action } ) => {
 			// A failed install is shown on the feature itself instead (see useInstallError).
@@ -188,7 +187,8 @@ export function useFeaturePlugin( plugin: string, name: string ) {
 							/* translators: %s is a plugin or feature name. */
 							__( 'Could not change %s. Please try again.', 'jetpack-my-jetpack' ),
 							name
-						)
+						),
+					{ type: 'snackbar' }
 				);
 			}
 
@@ -198,6 +198,10 @@ export function useFeaturePlugin( plugin: string, name: string ) {
 			if ( queryClient.getQueryData< MainFeaturesState >( QUERY_KEY )?.jetpack === 'active' ) {
 				await fetchModules();
 			}
+		},
+		onSettled: () => {
+			// Not awaited: the switch need not stay busy for it.
+			queryClient.invalidateQueries( { queryKey: [ QUERY_PRODUCT_BY_OWNERSHIP_KEY ] } );
 		},
 	} );
 

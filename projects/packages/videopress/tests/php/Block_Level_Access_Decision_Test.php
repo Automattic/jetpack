@@ -48,6 +48,7 @@ class Block_Level_Access_Decision_Test extends BaseTestCase {
 		unset( $GLOBALS['__vp_paywall_received'], $GLOBALS['__vp_paywall_held_plans'], $GLOBALS['__vp_block_gate_received'] );
 		unset( $_COOKIE[ 'wp-postpass_' . COOKIEHASH ] );
 		wp_set_current_user( 0 );
+		$GLOBALS['wp_query'] = $GLOBALS['wp_the_query'];
 		\WorDBless\Posts::init()->clear_all_posts();
 		\WorDBless\Options::init()->clear_options();
 	}
@@ -350,6 +351,146 @@ class Block_Level_Access_Decision_Test extends BaseTestCase {
 			)
 		);
 		wp_set_current_user( $user_id );
+	}
+
+	/**
+	 * A video a paywalled Latest Videos Playlist picked at render time needs the paywall's plan.
+	 *
+	 * @dataProvider provider_latest_videos_plan_holding
+	 *
+	 * @param int[]      $held_plans  Plans the subscriber holds.
+	 * @param int[]|null $other_plans Plans of a second paywalled Latest Videos Playlist after the first, if any.
+	 * @param bool       $expected    Whether playback is authorized.
+	 * @param bool       $in_pattern  Whether the first paywall sits in a synced pattern the post references.
+	 */
+	#[DataProvider( 'provider_latest_videos_plan_holding' )]
+	public function test_gate_applies_to_videos_picked_by_a_paywalled_latest_videos_playlist( $held_plans, $other_plans, $expected, $in_pattern = false ) {
+		$guid    = 'dEcIsN20';
+		$paywall = function ( $plan_ids ) {
+			return '<!-- wp:premium-content/container {"selectedPlanIds":[' . implode( ',', $plan_ids ) . ']} -->'
+				. '<!-- wp:premium-content/subscriber-view -->'
+				. '<!-- wp:videopress/latest-videos-playlist {"count":1,"orderBy":"oldest"} /-->'
+				. '<!-- /wp:premium-content/subscriber-view -->'
+				. '<!-- /wp:premium-content/container -->';
+		};
+		$first   = $paywall( array( 222 ) );
+		if ( $in_pattern ) {
+			$pattern_id = wp_insert_post(
+				array(
+					'post_title'   => 'Paywalled latest videos pattern',
+					'post_type'    => 'wp_block',
+					'post_content' => $first,
+					'post_status'  => 'publish',
+				)
+			);
+			$first      = '<!-- wp:block {"ref":' . $pattern_id . '} /-->';
+		}
+		$post_id = (int) wp_insert_post(
+			array(
+				'post_title'   => 'Paywalled latest videos',
+				'post_content' => $first . ( null === $other_plans ? '' : $paywall( $other_plans ) ),
+				'post_status'  => 'publish',
+			)
+		);
+		$this->create_private_videopress_attachment( $guid );
+		// What the playlist's render records for the video it picked, on the post's own page.
+		$this->serve( $post_id );
+		Access_Control::ensure_post_guids_cached( $post_id, $guid );
+		$this->assertContains( $guid, Access_Control::build_and_cache_post_guids( $post_id ) );
+		$this->set_current_user_role( 'subscriber' );
+
+		$GLOBALS['__vp_paywall_held_plans'] = $held_plans;
+
+		$this->assertSame( $expected, Access_Control::instance()->is_current_user_authed_for_video( $guid, $post_id, 0 ) );
+	}
+
+	/**
+	 * Make the current request a singular view of $post_id, the only page whose renders record GUIDs for it.
+	 *
+	 * @param int $post_id The post being served.
+	 */
+	private function serve( $post_id ) {
+		$GLOBALS['wp_query']                    = new \WP_Query();
+		$GLOBALS['wp_query']->is_singular       = true;
+		$GLOBALS['wp_query']->queried_object    = get_post( $post_id );
+		$GLOBALS['wp_query']->queried_object_id = $post_id;
+	}
+
+	/**
+	 * Plans held by the subscriber, a second paywall's plans, whether playback is authorized, and whether the first paywall is in a synced pattern.
+	 *
+	 * @return array<string, array{0: int[], 1: int[]|null, 2: bool, 3?: bool}>
+	 */
+	public static function provider_latest_videos_plan_holding() {
+		return array(
+			'without the plan'                             => array( array(), null, false ),
+			'with the plan'                                => array( array( 222 ), null, true ),
+			'with only the first of two paywalls\' plans'  => array( array( 222 ), array( 333 ), false ),
+			'with only the second of two paywalls\' plans' => array( array( 333 ), array( 333 ), false ),
+			'with both paywalls\' plans'                   => array( array( 222, 333 ), array( 333 ), true ),
+			'with the plan, second paywall configures no plans' => array( array( 222 ), array(), false ),
+			'without the plan, paywall in a synced pattern' => array( array(), null, false, true ),
+			'with the plan, paywall in a synced pattern'   => array( array( 222 ), null, true, true ),
+			'with only the post paywall\'s plan, other paywall in a synced pattern' => array( array( 333 ), array( 333 ), false, true ),
+		);
+	}
+
+	/**
+	 * A video inside nested paywalls needs every enclosing paywall's plan, as the page does.
+	 *
+	 * @dataProvider provider_nested_paywall_plan_holding
+	 *
+	 * @param int[] $held_plans Plans the subscriber holds.
+	 * @param bool  $in_pattern Whether the inner paywall sits in a synced pattern inside the outer one.
+	 * @param bool  $expected   Whether playback is authorized.
+	 */
+	#[DataProvider( 'provider_nested_paywall_plan_holding' )]
+	public function test_nested_paywalls_around_a_static_embed_need_every_plan( $held_plans, $in_pattern, $expected ) {
+		$guid    = 'nEsTdEc1';
+		$paywall = function ( $plan_id, $inner ) {
+			return '<!-- wp:premium-content/container {"selectedPlanIds":[' . $plan_id . ']} --><!-- wp:premium-content/subscriber-view -->'
+				. $inner . '<!-- /wp:premium-content/subscriber-view --><!-- /wp:premium-content/container -->';
+		};
+		$inner   = $paywall( 222, '<!-- wp:videopress/video {"guid":"' . $guid . '"} /-->' );
+		if ( $in_pattern ) {
+			$inner = '<!-- wp:block {"ref":' . wp_insert_post(
+				array(
+					'post_title'   => 'Inner paywall pattern',
+					'post_type'    => 'wp_block',
+					'post_content' => $inner,
+					'post_status'  => 'publish',
+				)
+			) . '} /-->';
+		}
+		$post_id = (int) wp_insert_post(
+			array(
+				'post_title'   => 'Nested paywalls',
+				'post_content' => $paywall( 111, $inner ),
+				'post_status'  => 'publish',
+			)
+		);
+		$this->create_private_videopress_attachment( $guid );
+		$this->set_current_user_role( 'subscriber' );
+
+		$GLOBALS['__vp_paywall_held_plans'] = $held_plans;
+
+		$this->assertSame( $expected, Access_Control::instance()->is_current_user_authed_for_video( $guid, $post_id, 0 ) );
+	}
+
+	/**
+	 * Plans held, whether the inner paywall is in a synced pattern, and whether playback is authorized.
+	 *
+	 * @return array<string, array{int[], bool, bool}>
+	 */
+	public static function provider_nested_paywall_plan_holding() {
+		return array(
+			'only the inner plan'                     => array( array( 222 ), false, false ),
+			'only the outer plan'                     => array( array( 111 ), false, false ),
+			'both plans'                              => array( array( 111, 222 ), false, true ),
+			'only the inner plan, inner in a pattern' => array( array( 222 ), true, false ),
+			'only the outer plan, inner in a pattern' => array( array( 111 ), true, false ),
+			'both plans, inner in a pattern'          => array( array( 111, 222 ), true, true ),
+		);
 	}
 
 	/**

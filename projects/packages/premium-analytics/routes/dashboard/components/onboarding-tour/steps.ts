@@ -12,7 +12,7 @@ export type OnboardingTourAnchors = {
 	/** The section header's date controls. */
 	dateControls: Element | null;
 
-	/** The page options menu trigger: Customize, feedback and the way back to classic Stats. */
+	/** The Stats options menu trigger: Customize, feedback and the way back to classic Stats. */
 	optionsMenu: Element | null;
 
 	/** The section tab bar. */
@@ -95,7 +95,7 @@ export function onboardingTourSteps(
 		...( flow === 'stats-and-store' ? [ tabsStep ] : [] ),
 		{
 			anchor: anchors.dateControls,
-			title: __( 'A better date picker', 'jetpack-premium-analytics-pkg' ),
+			title: __( 'Choose your dates', 'jetpack-premium-analytics-pkg' ),
 			description: withComparison
 				? __(
 						'Pick any period and compare it with the one before it.',

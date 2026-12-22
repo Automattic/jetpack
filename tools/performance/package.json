@@ -1,6 +1,5 @@
 {
 	"name": "@automattic/jetpack-performance-testing",
-	"version": "1.0.0",
 	"private": true,
 	"description": "Performance baseline testing for Jetpack using Playwright LCP measurements and CodeVitals",
 	"type": "module",
@@ -24,7 +23,7 @@
 	"dependencies": {
 		"@slack/web-api": "7.15.1",
 		"dotenv": "^16.3.1",
-		"playwright": "^1.48.0"
+		"playwright": "1.65.0"
 	},
 	"engines": {
 		"node": ">=20.11.0"

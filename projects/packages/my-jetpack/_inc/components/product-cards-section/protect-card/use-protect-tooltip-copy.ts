@@ -1,3 +1,4 @@
+import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { useCallback, useMemo, createElement, type ReactElement } from 'react';
@@ -24,6 +25,7 @@ export type TooltipContent = {
 export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 	const slug = PRODUCT_SLUGS.PROTECT;
 	const { detail } = useProduct( slug );
+	const isWpcomPlatform = isWpcomPlatformSite();
 	const {
 		standalonePluginInfo,
 		hasPaidPlanForProduct: hasProtectPaidPlan,
@@ -32,12 +34,8 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 	const { isStandaloneActive } = standalonePluginInfo || {};
 	const { recordEvent } = useAnalytics();
 	const { plugins, themes } = getMyJetpackWindowInitialState();
-	const {
-		plugins: fromScanPlugins,
-		themes: fromScanThemes,
-		num_threats: numThreats = 0,
-		threats = [],
-	} = data?.scanData || {};
+	const { plugins: fromScanPlugins, themes: fromScanThemes, threats = [] } = data?.scanData || {};
+	const numThreats = data?.threatCount ?? threats.length;
 	const {
 		jetpack_waf_automatic_rules: hasAutomaticRules,
 		blocked_logins: blockedLoginsCount,
@@ -48,10 +46,13 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 	const themesCount = fromScanThemes?.length || Object.keys( themes ).length;
 
 	const criticalThreatCount: number = useMemo( () => {
+		if ( typeof data?.criticalThreatCount === 'number' ) {
+			return data.criticalThreatCount;
+		}
 		return threats.length
 			? threats.reduce( ( accum, threat ) => ( threat.severity >= 5 ? accum + 1 : accum ), 0 )
 			: 0;
-	}, [ threats ] );
+	}, [ data?.criticalThreatCount, threats ] );
 
 	const settingsLink = useMemo( () => {
 		if ( isStandaloneActive ) {
@@ -101,21 +102,21 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 		if ( blockedLoginsCount === 0 ) {
 			if ( hasBruteForceProtection ) {
 				return {
-					title: __( 'Brute Force Protection: Active', 'jetpack-my-jetpack' ),
+					title: __( 'Login protection: Active', 'jetpack-my-jetpack' ),
 					text: __(
-						'Brute Force Protection is actively blocking malicious login attempts. The number of blocked login attempts will display here soon!',
+						'Login protection is actively blocking malicious login attempts. The number of blocked login attempts will display here soon!',
 						'jetpack-my-jetpack'
 					),
 				};
 			}
 			return {
-				title: __( 'Brute Force Protection: Inactive', 'jetpack-my-jetpack' ),
+				title: __( 'Login protection: Inactive', 'jetpack-my-jetpack' ),
 				text: loginSettingsLink
 					? createInterpolateElement(
 							sprintf(
 								/* translators: %s is the location/page where the settings are located: "Protect settings", "firewall settings" or "Jetpack settings". */
 								__(
-									'Brute Force Protection is disabled and not actively blocking malicious login attempts. Go to <a>%s</a> to activate it.',
+									'Login protection is disabled and not actively blocking malicious login attempts. Go to <a>%s</a> to activate it.',
 									'jetpack-my-jetpack'
 								),
 								loginSettingsName
@@ -128,7 +129,7 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 							}
 						)
 					: __(
-							'Brute Force Protection is disabled and not actively blocking malicious login attempts.',
+							'Login protection is disabled and not actively blocking malicious login attempts.',
 							'jetpack-my-jetpack'
 						),
 			};
@@ -137,21 +138,21 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 		if ( ! hasBruteForceProtection ) {
 			if ( ! isBruteForcePluginsActive ) {
 				return {
-					title: __( 'Brute Force Protection: Inactive', 'jetpack-my-jetpack' ),
+					title: __( 'Login protection: Inactive', 'jetpack-my-jetpack' ),
 					text: __(
-						'For Brute Force Protection, activate the Jetpack or Protect plugin and enable it in settings.',
+						'For login protection, activate the Jetpack or Protect plugin and enable it in settings.',
 						'jetpack-my-jetpack'
 					),
 				};
 			}
 			return {
-				title: __( 'Brute Force Protection: Inactive', 'jetpack-my-jetpack' ),
+				title: __( 'Login protection: Inactive', 'jetpack-my-jetpack' ),
 				text: loginSettingsLink
 					? createInterpolateElement(
 							sprintf(
 								/* translators: %s is the location/page where the settings are located: "Protect settings", "firewall settings" or "Jetpack settings". */
 								__(
-									'Brute Force Protection is disabled and not actively blocking malicious login attempts. Go to <a>%s</a> to activate it.',
+									'Login protection is disabled and not actively blocking malicious login attempts. Go to <a>%s</a> to activate it.',
 									'jetpack-my-jetpack'
 								),
 								loginSettingsName
@@ -164,7 +165,7 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 							}
 						)
 					: __(
-							'Brute Force Protection is disabled and not actively blocking malicious login attempts.',
+							'Login protection is disabled and not actively blocking malicious login attempts.',
 							'jetpack-my-jetpack'
 						),
 			};
@@ -215,10 +216,15 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 			active,
 			host: {
 				title: __( 'Firewall: On', 'jetpack-my-jetpack' ),
-				text: __(
-					'Your hosting provider runs a firewall for your site, so you’re all set.',
-					'jetpack-my-jetpack'
-				),
+				text: isWpcomPlatform
+					? __(
+							'WordPress.com provides a firewall for your site, so you’re all set.',
+							'jetpack-my-jetpack'
+						)
+					: __(
+							'Your host provides a firewall for your site, so you’re all set.',
+							'jetpack-my-jetpack'
+						),
 			},
 			inactive: {
 				title: __( 'Firewall: Inactive', 'jetpack-my-jetpack' ),
@@ -243,6 +249,7 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 		hasProtectPaidPlan,
 		firewallSettingsLink,
 		trackFirewallSettingsLinkClick,
+		isWpcomPlatform,
 	] );
 
 	return {

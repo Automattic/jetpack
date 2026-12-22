@@ -13,6 +13,7 @@ import { useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import {
 	WIDGET_ROW_LIMIT,
+	describeError,
 	fileDownloadsCsvExporter,
 	safeHttpUrl,
 	LeaderboardChart,
@@ -101,7 +102,6 @@ export function FileDownloadsLeaderboard( {
 }: FileDownloadsLeaderboardProps ) {
 	return (
 		<LeaderboardChart
-			chartTitle={ __( 'Top downloaded', 'jetpack-premium-analytics-pkg' ) }
 			data={ buildLeaderboardData( rows ) }
 			withComparison={ withComparison }
 			withOverlayLabel
@@ -114,7 +114,7 @@ export function FileDownloadsLeaderboard( {
 
 function FileDownloadsInner() {
 	const { reportParams } = useWidgetRootContext();
-	const { primary, comparisonRows, hasComparison, isLoading, isFetching, isError, refetch } =
+	const { primary, comparisonRows, hasComparison, isLoading, isFetching, isError, error, refetch } =
 		useStatsFileDownloads( reportParams as StatsReportParams, { maxRows: WIDGET_ROW_LIMIT } );
 
 	const rows = useMemo(
@@ -130,7 +130,7 @@ function FileDownloadsInner() {
 	useReportActions( {
 		csv: {
 			exporter: fileDownloadsCsvExporter,
-			status: { isLoading, isFetching, isError: primary.isError },
+			status: { isLoading, isError: primary.isError },
 			rowCount: rows.length,
 		},
 	} );
@@ -144,13 +144,13 @@ function FileDownloadsInner() {
 				// transient refetch failure should not replace them with an error.
 				isError={ rows.length === 0 && isError }
 				isEmpty={ rows.length === 0 }
-				error={ {
-					description: __(
+				error={ describeError( error, {
+					retryDescription: __(
 						"We couldn't load file downloads. Please try again in a moment.",
 						'jetpack-premium-analytics-pkg'
 					),
-					actions: [ { label: __( 'Retry', 'jetpack-premium-analytics-pkg' ), onClick: refetch } ],
-				} }
+					onRetry: refetch,
+				} ) }
 				empty={ emptyState.empty }
 				renderLoading={ <LeaderboardSkeleton rows={ WIDGET_ROW_LIMIT } /> }
 			>

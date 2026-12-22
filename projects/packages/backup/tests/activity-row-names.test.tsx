@@ -128,3 +128,28 @@ it( 'describes a backup with known threats by its badge and warning', async () =
 		} )
 	).not.toHaveAccessibleDescription( /Known threats/ );
 } );
+
+it( "leaves a new backup's badge off while the counts still name the backup before it", async () => {
+	const flagged = { malware: 3, database: 0, vulnerable: 0, ignored: 0, flagged: 3, fixed: 0 };
+	const newer = {
+		...row( '1786600060', '2026-08-20T10:01:00+00:00' ),
+		object: { backup_period: 1786600030 },
+	};
+	mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+		Promise.resolve(
+			path.includes( '/rewind/backups/known-threats' )
+				? {
+						// Cached before 1786600030 finished, so it isn't listed yet.
+						backups: [ { period: 1786600000, known_threats: flagged } ],
+						latest_without_known_threats: null,
+					}
+				: { ...PAGE, current: { orderedItems: [ PAGE.current.orderedItems[ 0 ], newer ] } }
+		)
+	);
+	renderList();
+
+	await expect( screen.findByText( 'Known threats (3)' ) ).resolves.toBeInTheDocument();
+	expect(
+		screen.getByRole( 'button', { name: `${ SUMMARY } ${ formatDateTime( newer.published ) }` } )
+	).not.toHaveAccessibleDescription( /Known threats/ );
+} );

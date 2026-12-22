@@ -1,10 +1,12 @@
 import {
+	CONNECTION_FROM,
 	CONNECTION_STORE_ID,
 	ConnectionErrorDetails,
 	getReconnectErrorMessage,
 	ManageConnectionDialog,
 	useConnectionErrorNotice,
 } from '@automattic/jetpack-connection';
+import { getMyJetpackUrl } from '@automattic/jetpack-script-data';
 import { Button } from '@wordpress/components';
 import { useDispatch } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
@@ -16,10 +18,12 @@ import { useAllProducts } from '../../data/products/use-all-products';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import getProductSlugsThatRequireUserConnection from '../../data/utils/get-product-slugs-that-require-user-connection';
 import useAnalytics from '../../hooks/use-analytics';
-import useConnectionErrorTracking from '../../hooks/use-connection-error-tracking';
+import { useMyJetpackConnectionTracking } from '../../hooks/use-connection-error-tracking';
 import { canManageConnection, useConnectionState } from '../../hooks/use-connection-state';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import { assignLocation } from '../../hooks/use-notification-watcher/assignLocation';
+import { getConnectUrl } from '../../utils/connect-url';
+import { leavePageFor } from '../../utils/reload-page';
 import { ConnectionOwnerInfo } from './connection-owner-info';
 import { ConnectionStatus } from './connection-status';
 import styles from './styles.module.scss';
@@ -35,16 +39,16 @@ const ConnectionStatusCard: ConnectionStatusCardType = ( {
 	onUnlinked,
 	connectedPlugins,
 	connectedSiteId,
-	onConnectUser = null,
 } ) => {
+	// An older shared jetpack-connection script may lack CONNECTION_FROM: its links then send `my-jetpack`.
+	const connectFrom = CONNECTION_FROM?.myJetpackConnectionCard ?? 'my-jetpack';
 	const { isRegistered, isUserConnected, userConnectionData } = useMyJetpackConnection( {
 		redirectUri,
 	} );
 	const { lifecycleStats } = getMyJetpackWindowInitialState();
 	const { recordEvent } = useAnalytics();
 	const [ isManageConnectionDialogOpen, setIsManageConnectionDialogOpen ] = useState( false );
-	const { setConnectionStatus, setUserIsConnecting } = useDispatch( CONNECTION_STORE_ID );
-	const connectUserFn = onConnectUser || setUserIsConnecting;
+	const { setConnectionStatus } = useDispatch( CONNECTION_STORE_ID );
 
 	const { brokenModules } = lifecycleStats || {};
 	const { data: products, isLoading, isError } = useAllProducts();
@@ -121,16 +125,19 @@ const ConnectionStatusCard: ConnectionStatusCardType = ( {
 	const handleConnectUser = useCallback(
 		( e: MouseEvent< HTMLButtonElement > ) => {
 			e && e.preventDefault();
-			recordEvent( 'jetpack_myjetpack_connection_connect_user_click', tracksEventData );
-			connectUserFn();
+			recordEvent( 'jetpack_myjetpack_connection_connect_user_click', {
+				...tracksEventData,
+				from: connectFrom,
+			} );
+			leavePageFor( getConnectUrl( connectFrom ) );
 		},
-		[ connectUserFn, recordEvent, tracksEventData ]
+		[ connectFrom, recordEvent, tracksEventData ]
 	);
 
 	// The same package data the My Jetpack connection error notice runs on, so the
 	// card describes a live error in the notice's words and offers its CTAs, rather
 	// than a second account of the same fault.
-	const connectionErrorTrackingCallback = useConnectionErrorTracking();
+	const tracking = useMyJetpackConnectionTracking( recordEvent );
 	const {
 		hasConnectionError,
 		connectionErrorMessage,
@@ -141,10 +148,11 @@ const ConnectionStatusCard: ConnectionStatusCardType = ( {
 		trackNoticeLinkClick,
 		trackSupportLinkClick,
 	} = useConnectionErrorNotice( {
-		trackingCallback: connectionErrorTrackingCallback,
-		trackingContext: 'my-jetpack',
+		...tracking,
 		trackingPlacement: 'connection_card',
 		navigate: assignLocation,
+		reconnectFrom: CONNECTION_FROM?.myJetpackConnectionCardReconnect,
+		reconnectRedirectUrl: getMyJetpackUrl(),
 	} );
 
 	// Show the connection itself during Safe Mode and offline mode.

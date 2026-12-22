@@ -14,8 +14,14 @@ import { useRef, useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import GridiconTrash from 'gridicons/dist/trash';
 import { getPriceStep } from '../utils/currency-symbols';
+import { getImageGroupIndex } from '../utils/images';
 import { turnGateOff } from '../utils/resource-sync';
-import { REQUIRED_FIELD_ERROR, validatePrice } from '../utils/validation';
+import {
+	MAX_CUSTOMER_NOTE_LABEL_LENGTH,
+	REQUIRED_FIELD_ERROR,
+	validatePrice,
+} from '../utils/validation';
+import { OptionImage } from './product-images';
 
 // Pre-extract translated strings used in ternaries to avoid i18n build errors.
 const helpVariants = __(
@@ -23,7 +29,7 @@ const helpVariants = __(
 	'jetpack-paypal-payments'
 );
 const helpPricingFirstGroup = __(
-	'You can only set the price for your first variant.',
+	'You can only set the image and price for your first variant.',
 	'jetpack-paypal-payments'
 );
 
@@ -196,6 +202,19 @@ export const VARIANT_ERROR_FIELDS = {
 };
 
 /**
+ * Whether a name turns up more than once in a list.
+ *
+ * PayPal rejects a repeat, and it ignores case, so "Red" and "red" are one name.
+ *
+ * @param {Array}  names - Trimmed, lowercased names.
+ * @param {string} name  - The name to look for.
+ * @return {boolean} True when it appears more than once.
+ */
+function isRepeated( names, name ) {
+	return names.indexOf( name ) !== names.lastIndexOf( name );
+}
+
+/**
  * Validate variant data.
  *
  * Errors carry the group and option they belong to so the builder can render each
@@ -212,14 +231,22 @@ export function validateVariants( enabled, variants, currencyCode = 'USD' ) {
 	}
 
 	const errors = [];
+	const names = variants.dimensions.map( dim => dim.name?.trim().toLowerCase() );
 
 	variants.dimensions.forEach( ( dim, i ) => {
-		if ( ! dim.name?.trim() ) {
+		if ( ! names[ i ] ) {
 			errors.push( {
 				group: i,
 				option: null,
 				field: VARIANT_ERROR_FIELDS.NAME,
 				message: __( 'Variant name is required.', 'jetpack-paypal-payments' ),
+			} );
+		} else if ( isRepeated( names, names[ i ] ) ) {
+			errors.push( {
+				group: i,
+				option: null,
+				field: VARIANT_ERROR_FIELDS.NAME,
+				message: __( 'That variant name is already in use.', 'jetpack-paypal-payments' ),
 			} );
 		}
 
@@ -234,13 +261,23 @@ export function validateVariants( enabled, variants, currencyCode = 'USD' ) {
 			} );
 		}
 
+		// Option names only need to differ within their own variant.
+		const labels = ( dim.options || [] ).map( opt => opt.label?.trim().toLowerCase() );
+
 		dim.options?.forEach( ( opt, j ) => {
-			if ( ! opt.label?.trim() ) {
+			if ( ! labels[ j ] ) {
 				errors.push( {
 					group: i,
 					option: j,
 					field: VARIANT_ERROR_FIELDS.LABEL,
 					message: __( 'Option name is required.', 'jetpack-paypal-payments' ),
+				} );
+			} else if ( isRepeated( labels, labels[ j ] ) ) {
+				errors.push( {
+					group: i,
+					option: j,
+					field: VARIANT_ERROR_FIELDS.LABEL,
+					message: __( 'That option name is already in use.', 'jetpack-paypal-payments' ),
 				} );
 			}
 
@@ -262,20 +299,38 @@ export function validateVariants( enabled, variants, currencyCode = 'USD' ) {
 /**
  * Validate the customer note rows a merchant has added.
  *
- * buildRequestData() drops a note with a blank label, so catch it here. Each error
- * comes back with its row index, so the editor can place the message on the right row.
+ * buildRequestData() drops a note with a blank label, and PayPal caps the label length,
+ * so catch both here. Each error comes back with its row index, so the editor can place
+ * the message on the right row.
  *
  * @param {Array} customerNotes - The customerNotes attribute.
- * @return {Array} Errors as { index, message }. Empty when every label is filled.
+ * @return {Array} Errors as { index, message }, at most one per row. Empty when every label is valid.
  */
 export function validateCustomerNotes( customerNotes ) {
 	if ( ! customerNotes?.length ) {
 		return [];
 	}
 
-	return customerNotes.flatMap( ( note, index ) =>
-		note.label?.trim() ? [] : [ { index, message: REQUIRED_FIELD_ERROR } ]
-	);
+	return customerNotes.flatMap( ( note, index ) => {
+		if ( ! note.label?.trim() ) {
+			return [ { index, message: REQUIRED_FIELD_ERROR } ];
+		}
+
+		if ( note.label.length > MAX_CUSTOMER_NOTE_LABEL_LENGTH ) {
+			return [
+				{
+					index,
+					message: sprintf(
+						/* translators: %d: maximum number of characters allowed for a customer note label */
+						__( 'Customer note label must be %d characters or fewer.', 'jetpack-paypal-payments' ),
+						MAX_CUSTOMER_NOTE_LABEL_LENGTH
+					),
+				},
+			];
+		}
+
+		return [];
+	} );
 }
 
 /**
@@ -292,6 +347,8 @@ export function validateCustomerNotes( customerNotes ) {
  * @param {Function} props.onChange     - Callback when group changes.
  * @param {Function} props.onRemove     - Callback to remove this group.
  * @param {boolean}  props.disabled     - Whether inputs are disabled.
+ * @param {boolean}  props.withImages   - Whether this is the group whose options carry images.
+ * @param {boolean}  props.hasPayment   - Whether the block points at a saved payment.
  * @return {Element} Group editor.
  */
 function GroupEditor( {
@@ -305,6 +362,8 @@ function GroupEditor( {
 	onChange,
 	onRemove,
 	disabled,
+	withImages,
+	hasPayment,
 } ) {
 	const lastOptionRef = useRef( null );
 	const [ focusNewOption, setFocusNewOption ] = useState( false );
@@ -457,6 +516,22 @@ function GroupEditor( {
 								}
 							/>
 						) }
+						{ withImages && (
+							<OptionImage
+								image={ option.images?.[ 0 ] || null }
+								onChange={ image => updateOption( optIndex, { images: image ? [ image ] : [] } ) }
+								disabled={ disabled }
+								hasPayment={ hasPayment }
+								optionLabel={
+									option.label ||
+									sprintf(
+										/* translators: %d: option number */
+										__( 'Option %d', 'jetpack-paypal-payments' ),
+										optIndex + 1
+									)
+								}
+							/>
+						) }
 						{ group.options.length > 1 && (
 							<Button
 								isSmall
@@ -518,6 +593,7 @@ function GroupEditor( {
  * @param {object}   props.touched      - The form's touched fields, keyed by field key.
  * @param {boolean}  props.showAll      - Show every error, whether or not its field was left.
  * @param {Function} props.onTouch      - Callback with a field key once it is left.
+ * @param {boolean}  props.hasPayment   - Whether the block points at a saved payment.
  * @return {Element} Variants builder.
  */
 export default function VariantBuilder( {
@@ -530,10 +606,13 @@ export default function VariantBuilder( {
 	touched = {},
 	showAll,
 	onTouch,
+	hasPayment,
 } ) {
 	const dimensions = variants?.dimensions || [];
 	const primaryIndex = getPrimaryIndex( dimensions );
 	const pricingOn = primaryIndex !== -1;
+	// PayPal takes option images on the group it prices, which is the first when none is.
+	const imageGroupIndex = getImageGroupIndex( variants );
 	const lastGroupRef = useRef( null );
 	const [ focusNewGroup, setFocusNewGroup ] = useState( false );
 
@@ -603,7 +682,7 @@ export default function VariantBuilder( {
 		primaryIndex > 0
 			? sprintf(
 					/* translators: %d: variant number */
-					__( 'Prices are set on variant %d.', 'jetpack-paypal-payments' ),
+					__( 'Images and prices are set on variant %d.', 'jetpack-paypal-payments' ),
 					primaryIndex + 1
 				)
 			: helpPricingFirstGroup;
@@ -667,6 +746,8 @@ export default function VariantBuilder( {
 								onChange={ newDim => updateDimension( dimIndex, newDim ) }
 								onRemove={ () => removeDimension( dimIndex ) }
 								disabled={ disabled }
+								withImages={ dimIndex === imageGroupIndex }
+								hasPayment={ hasPayment }
 							/>
 						</div>
 					) ) }

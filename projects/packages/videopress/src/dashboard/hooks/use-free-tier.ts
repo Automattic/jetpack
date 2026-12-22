@@ -10,12 +10,17 @@ export type FreeTierState = {
 	isAtomic: boolean;
 	isUnlimited: boolean;
 	videoCount: number;
+	knownVideoCount?: number;
 	videoCountKnown: boolean;
 	limit: number;
 	isAtLimit: boolean;
+	// True on WoA plans without VideoPress. Not a free-plan limit: nothing can be uploaded.
+	isIneligible: boolean;
 };
 
-const FREE_TIER_UPLOAD_LIMIT = 1;
+// The free plan hosts 5 VideoPress videos; deleting one opens a slot. WordPress.com
+// enforces it; the free-tier copy ( free-tier-notice ) names the number too.
+const FREE_TIER_UPLOAD_LIMIT = 5;
 
 // Minimal View used only to read totalItems from the listing query.
 // `perPage: 1` keeps the payload tiny. The `type: 'videopress'` filter
@@ -66,13 +71,23 @@ export function useFreeTier(): FreeTierState {
 	// uploads.
 	const isAtLimit = isFree === true && ! isUnlimited && videoCount >= FREE_TIER_UPLOAD_LIMIT;
 
+	// Checked separately from the free tier: an ineligible site is refused even with
+	// an empty library, and its copy must not claim a free-plan limit.
+	const isIneligible = siteData?.isVideoPressEligible === false;
+
 	return {
 		isFree,
 		isAtomic,
 		isUnlimited,
 		videoCount,
+		...( isSuccess &&
+		Number.isSafeInteger( paginationInfo?.totalItems ) &&
+		paginationInfo.totalItems >= 0
+			? { knownVideoCount: videoCount }
+			: {} ),
 		videoCountKnown: isSuccess && Number.isSafeInteger( videoCount ) && videoCount >= 0,
 		limit: FREE_TIER_UPLOAD_LIMIT,
 		isAtLimit,
+		isIneligible,
 	};
 }

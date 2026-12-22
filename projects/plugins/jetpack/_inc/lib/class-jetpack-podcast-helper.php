@@ -55,6 +55,13 @@ class Jetpack_Podcast_Helper {
 	protected $cache_timeout = HOUR_IN_SECONDS;
 
 	/**
+	 * The last feed loaded in this request, keyed by feed URL, so blocks sharing a feed parse it once.
+	 *
+	 * @var array<string, SimplePie\SimplePie|WP_Error>
+	 */
+	private static $loaded_feed = array();
+
+	/**
 	 * Initialize class.
 	 *
 	 * @param string $feed The RSS feed of the podcast.
@@ -440,12 +447,32 @@ class Jetpack_Podcast_Helper {
 	}
 
 	/**
-	 * Loads an RSS feed using `fetch_feed`.
+	 * Loads an RSS feed, reusing the one already loaded for this URL in the current request.
 	 *
 	 * @param boolean $force_refresh Clear the feed cache.
 	 * @return SimplePie\SimplePie|WP_Error The RSS object or error.
 	 */
 	public function load_feed( $force_refresh = false ) {
+		if ( ! $force_refresh && array_key_exists( $this->feed, self::$loaded_feed ) ) {
+			return self::$loaded_feed[ $this->feed ];
+		}
+
+		// Keep only one feed at a time: holding several could exhaust memory on its own.
+		self::$loaded_feed = array();
+		self::$loaded_feed = array( $this->feed => $this->fetch_and_parse_feed( $force_refresh ) );
+
+		return self::$loaded_feed[ $this->feed ];
+	}
+
+	/**
+	 * Fetches and parses an RSS feed using `fetch_feed`.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param boolean $force_refresh Clear the feed cache.
+	 * @return SimplePie\SimplePie|WP_Error The RSS object or error.
+	 */
+	protected function fetch_and_parse_feed( $force_refresh = false ) {
 		// Add action: clear the SimplePie Cache if $force_refresh param is true.
 		if ( true === $force_refresh ) {
 			add_action( 'wp_feed_options', array( __CLASS__, 'reset_simplepie_cache' ) );

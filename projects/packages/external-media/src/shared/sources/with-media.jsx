@@ -1,3 +1,4 @@
+import { isSimpleSite } from '@automattic/jetpack-script-data';
 import apiFetch from '@wordpress/api-fetch';
 import { withNotices, Modal } from '@wordpress/components';
 import { createHigherOrderComponent } from '@wordpress/compose';
@@ -11,6 +12,8 @@ import { PATH_RECENT } from '../constants';
 import { authenticateMediaSource } from '../media-service';
 import { MediaSource } from '../media-service/types';
 import './with-media.scss';
+
+const COPY_BATCH_SIZE = 10;
 
 /**
  * withMedia
@@ -41,6 +44,10 @@ export default function withMedia( mediaSource = MediaSource.Unknown, mediaOptio
 					path: { ID: PATH_RECENT },
 				};
 			}
+
+			copiedMedia = new Map();
+
+			copyInProgress = false;
 
 			contentRef = el => {
 				if ( el ) {
@@ -211,7 +218,11 @@ export default function withMedia( mediaSource = MediaSource.Unknown, mediaOptio
 					.catch( this.handleApiError );
 			};
 
-			copyMedia = ( items, apiUrl, source, shouldProxy = false ) => {
+			copyMedia = async ( items, apiUrl, source, shouldProxy = false ) => {
+				if ( this.copyInProgress ) {
+					return;
+				}
+				this.copyInProgress = true;
 				this.setState( { isCopying: items } );
 				this.props.noticeOperations.removeAllNotices();
 
@@ -221,25 +232,33 @@ export default function withMedia( mediaSource = MediaSource.Unknown, mediaOptio
 					this.modalElement.focus();
 				}
 
-				apiFetch( {
-					path: apiUrl,
-					method: 'POST',
-					data: {
-						external_ids: items.map( item => item.guid ), // WPCOM.
-						media: items.map( item => ( {
-							guid: item.guid,
-							caption: item.caption,
-							title: item.title,
-						} ) ),
-						service: source, // WPCOM.
-						post_id: this.props.postId,
-						should_proxy: shouldProxy,
-					},
-				} )
-					.then( result => {
-						// Convert response on Simple Sites.
-						if ( result.media ) {
-							result = result.media.map( image => ( {
+				const simpleSite = isSimpleSite();
+				// Simple sites return successes and errors separately, without a reliable per-item mapping.
+				const batchSize = simpleSite ? 1 : COPY_BATCH_SIZE;
+				const pending = items.filter( item => ! this.copiedMedia.has( item.ID ) );
+				try {
+					for ( let i = 0; i < pending.length; i += batchSize ) {
+						const batch = pending.slice( i, i + batchSize );
+						let result = await apiFetch( {
+							path: apiUrl,
+							method: 'POST',
+							data: {
+								external_ids: batch.map( item => item.guid ), // WPCOM.
+								media: batch.map( item => ( {
+									guid: item.guid,
+									caption: item.caption,
+									title: item.title,
+								} ) ),
+								service: source, // WPCOM.
+								post_id: this.props.postId,
+								should_proxy: shouldProxy,
+							},
+						} );
+
+						let simpleError;
+						if ( simpleSite ) {
+							simpleError = Object.values( result.errors ?? {} )[ 0 ];
+							result = ( result.media ?? [] ).map( image => ( {
 								alt: image.alt,
 								caption: image.caption,
 								id: image.ID,
@@ -248,21 +267,74 @@ export default function withMedia( mediaSource = MediaSource.Unknown, mediaOptio
 							} ) );
 						}
 
-						const itemWithErrors = result.find( item => item.errors );
+						if (
+							! Array.isArray( result ) ||
+							result.length > batch.length ||
+							( ! simpleError && result.length !== batch.length )
+						) {
+							throw { code: 'internal_server_error' };
+						}
+
+						// Keep confirmed uploads even when another item in the same batch fails.
+						result.forEach( ( media, index ) => {
+							if ( media?.id && ! media.errors ) {
+								this.copiedMedia.set( batch[ index ].ID, media );
+							}
+						} );
+
+						if ( simpleError ) {
+							throw { code: simpleError.error, message: simpleError.message };
+						}
+
+						const itemWithErrors = result.find( item => item?.errors );
 						if ( itemWithErrors ) {
 							const { errors } = itemWithErrors;
 							const firstErrorKey = Object.keys( errors )[ 0 ];
-							this.handleApiError( {
+							const message = errors[ firstErrorKey ];
+							throw {
 								code: firstErrorKey,
-								message: errors[ firstErrorKey ],
-							} );
-							return;
+								message: Array.isArray( message ) ? message[ 0 ] : message,
+							};
 						}
+						if ( result.some( media => ! media?.id ) ) {
+							throw { code: 'internal_server_error' };
+						}
+					}
+				} catch ( error ) {
+					this.handleApiError( error );
 
-						this.props.onClose();
-						this.props.onSelect( this.selectMediaForMode( result ) );
-					} )
-					.catch( this.handleApiError );
+					const copiedCount = items.filter( item => this.copiedMedia.has( item.ID ) ).length;
+					if ( copiedCount > 0 ) {
+						this.props.noticeOperations.createErrorNotice(
+							sprintf(
+								/* translators: 1: number of items imported, 2: number of items selected. */
+								__(
+									'%1$d of %2$d items were added to your media library before the import stopped.',
+									'jetpack-external-media'
+								),
+								copiedCount,
+								items.length
+							)
+						);
+					}
+					if ( [ 'fetch_error', 'invalid_json', 'internal_server_error' ].includes( error.code ) ) {
+						this.props.noticeOperations.createErrorNotice(
+							__(
+								'The last request may have added more items. Check your media library before retrying.',
+								'jetpack-external-media'
+							)
+						);
+					}
+					return;
+				} finally {
+					this.copyInProgress = false;
+					this.setState( { isCopying: false } );
+				}
+
+				const copied = items.map( item => this.copiedMedia.get( item.ID ) );
+				this.copiedMedia.clear();
+				this.props.onClose();
+				this.props.onSelect( this.selectMediaForMode( copied ) );
 			};
 
 			mapImageToResult = image => ( {

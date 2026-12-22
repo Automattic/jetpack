@@ -463,16 +463,20 @@ class Util {
 			$context = 'template_part';
 		}
 
-		$plugin = Contact_Form_Plugin::init();
+		$plugin      = Contact_Form_Plugin::init();
+		$event_props = array(
+			'post_id'     => $post_id,
+			'form_type'   => $form_type,
+			'context'     => $context,
+			'has_consent' => empty( $all_values['email_marketing_consent'] ) ? 0 : 1,
+		);
 
-		$plugin->record_tracks_event(
-			'jetpack_forms_message_sent',
-			array(
-				'post_id'     => $post_id,
-				'form_type'   => $form_type,
-				'context'     => $context,
-				'has_consent' => empty( $all_values['email_marketing_consent'] ) ? 0 : 1,
-			)
+		// Tracks fires a blocking pixel request, so keep it off the visitor's submission request.
+		add_action(
+			'shutdown',
+			static function () use ( $plugin, $event_props ) {
+				$plugin->record_tracks_event( 'jetpack_forms_message_sent', $event_props );
+			}
 		);
 	}
 
@@ -552,6 +556,20 @@ class Util {
 				sanitize_file_name( get_bloginfo( 'name' ) ),
 				sanitize_file_name( html_entity_decode( $source, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) )
 			);
+	}
+
+	/**
+	 * Encode `[` and `]` so the_content's do_shortcode() can't run shortcodes in visitor input.
+	 *
+	 * Safe in text and attribute values, where browsers and the HTML API decode the entities back; not in `<style>`.
+	 *
+	 * @since 8.6.0
+	 *
+	 * @param string $html HTML that may hold submitted values.
+	 * @return string
+	 */
+	public static function escape_shortcode_brackets( $html ) {
+		return str_replace( array( '[', ']' ), array( '&#x5b;', '&#x5d;' ), (string) $html );
 	}
 
 	/**

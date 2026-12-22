@@ -2,7 +2,9 @@ import restApi from '@automattic/jetpack-api';
 import { CONNECTION_STORE_ID } from '@automattic/jetpack-connection';
 import { act, renderHook } from '@testing-library/react';
 import { dispatch } from '@wordpress/data';
+import { NoticeContext } from '../../../context/notices/noticeContext';
 import { leavePageFor } from '../../../utils/reload-page';
+import useAnalytics from '../../use-analytics';
 import useConnectSite from '../index';
 
 jest.mock( '@automattic/jetpack-api', () => ( {
@@ -17,10 +19,6 @@ jest.mock( '../../../utils/reload-page' );
 jest.mock( '../../../data/products/use-products-by-ownership', () => ( {
 	__esModule: true,
 	default: () => ( { refetch: jest.fn() } ),
-} ) );
-jest.mock( '../../use-analytics', () => ( {
-	__esModule: true,
-	default: () => ( { recordEvent: jest.fn() } ),
 } ) );
 jest.mock( '../../../data/utils/get-my-jetpack-window-state', () => ( {
 	getMyJetpackWindowInitialState: () => ( {
@@ -37,6 +35,8 @@ jest.mock( '../../../data/utils/get-my-jetpack-window-state', () => ( {
 describe( 'useConnectSite', () => {
 	beforeEach( () => {
 		jest.clearAllMocks();
+		// jsdom doesn't implement scrollTo, which connectSite calls on a 100ms timer.
+		jest.spyOn( window, 'scrollTo' ).mockImplementation( () => {} );
 		( restApi.registerSite as jest.Mock ).mockResolvedValue( { authorizeUrl: 'x' } );
 		// The connection store is shared, and each registration marks the site registered.
 		(
@@ -75,5 +75,35 @@ describe( 'useConnectSite', () => {
 		} );
 
 		expect( restApi.registerSite ).toHaveBeenCalledWith( null, '', expected );
+	} );
+
+	it( "reports a failed registration through My Jetpack's analytics, with its placement", async () => {
+		jest.mocked( restApi.registerSite ).mockRejectedValue( new Error( 'failed' ) );
+		const noticeContext = { currentNotice: null, setNotice: jest.fn(), resetNotice: jest.fn() };
+		const { result } = renderHook(
+			() =>
+				useConnectSite( {
+					tracksInfo: { event: 'jetpack_test', properties: {} },
+					trackingPlacement: 'product_card',
+				} ),
+			{
+				wrapper: ( { children } ) => (
+					<NoticeContext.Provider value={ noticeContext }>{ children }</NoticeContext.Provider>
+				),
+			}
+		);
+
+		await act( async () => {
+			await result.current.connectSite( undefined );
+		} );
+
+		expect( jest.mocked( useAnalytics )().recordEvent ).toHaveBeenCalledWith(
+			'jetpack_connection_registration_error',
+			{
+				error_code: 'Error',
+				context: 'my-jetpack',
+				placement: 'product_card',
+			}
+		);
 	} );
 } );

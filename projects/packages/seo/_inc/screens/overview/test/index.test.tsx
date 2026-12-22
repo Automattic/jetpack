@@ -1,6 +1,8 @@
 import '@testing-library/jest-dom';
 import { jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react';
+import { dispatch } from '@wordpress/data';
+import { SEEDED_SETTINGS } from '../../../data/test/fixtures/store-fixtures';
 import type { OverviewResponse } from '../../../data/overview-types';
 import type { ReactNode } from 'react';
 
@@ -18,6 +20,7 @@ jest.unstable_mockModule( '@wordpress/route', () => ( {
 } ) );
 
 const { default: OverviewScreen } = await import( '../index' );
+const { settingsStore } = await import( '../../../data/settings-store' );
 
 /**
  * Build an Overview payload with SEO tools active.
@@ -45,10 +48,6 @@ const buildOverview = (): OverviewResponse => ( {
 		with_description: 5,
 		with_search_visible: 5,
 	},
-	plan: {
-		seo_enabled_for_site: true,
-	},
-	conflicting_seo_plugin: '',
 	verification_switchable: true,
 } );
 
@@ -65,18 +64,13 @@ describe( 'OverviewScreen', () => {
 		expect( screen.getByText( 'Site verification' ) ).toBeInTheDocument();
 	} );
 
-	it.each( [
-		[ 'names the plugin that owns the output', 'Yoast SEO', /^Yoast SEO is managing your SEO/ ],
-		[ 'falls back when no plugin is named', '', /^SEO tools are not enabled/ ],
-	] )( 'with SEO output off, %s', ( _, plugin, notice ) => {
-		getOverview.mockReturnValue( {
-			...buildOverview(),
-			plan: { seo_enabled_for_site: false },
-			conflicting_seo_plugin: plugin,
+	it( 'shows a code saved in Settings as set without a reload', () => {
+		dispatch( settingsStore ).setSettings( {
+			...SEEDED_SETTINGS,
+			verification: { ...SEEDED_SETTINGS.verification, google: 'abc' },
 		} );
-
 		render( <OverviewScreen /> );
 
-		expect( screen.getByText( notice ) ).toBeInTheDocument();
+		expect( screen.getByText( 'Set' ) ).toBeInTheDocument();
 	} );
 } );

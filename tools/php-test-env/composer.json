@@ -1,25 +1,25 @@
 {
 	"name": "automattic/jetpack-test-environment",
 	"description": "Jetpack Test Environment Helpers",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
+	"type": "library",
 	"require": {
 		"php": ">=7.4",
 		"automattic/wordbless": "^0.6.1",
 		"yoast/phpunit-polyfills": "^4.0.0"
 	},
-	"scripts": {
-		"post-install-cmd": "WorDBless\\Composer\\InstallDropin::copy",
-		"post-update-cmd": "WorDBless\\Composer\\InstallDropin::copy"
-	},
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"config": {
-		"sort-packages": true,
 		"allow-plugins": {
 			"roots/wordpress-core-installer": true
 		},
+		"lock": false,
 		"prepend-autoloader": false,
-		"lock": false
+		"sort-packages": true
+	},
+	"scripts": {
+		"post-install-cmd": "WorDBless\\Composer\\InstallDropin::copy",
+		"post-update-cmd": "WorDBless\\Composer\\InstallDropin::copy"
 	}
 }

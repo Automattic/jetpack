@@ -5,6 +5,51 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.37.3] - 2026-12-21
+### Changed
+- Update dependencies.
+
+## [0.37.2] - 2026-12-18
+### Changed
+- Update dependencies. [#56335]
+
+## [0.37.1] - 2026-12-16
+### Changed
+- Update package dependencies. [#55217]
+
+## [0.37.0] - 2026-12-10
+### Added
+- AI Client: Add Greek (`el`) to `LANGUAGE_MAP`. [#55459]
+
+## [0.36.1] - 2026-12-07
+### Changed
+- Update dependencies.
+
+## [0.36.0] - 2026-12-04
+### Changed
+- Update dependencies. [#55644]
+- Update package dependencies. [#55621]
+
+### Removed
+- TypeScript interface `BlockEditorStore` is no longer exported. Get appropriate typing from `@wordpress/block-editor` instead. [#55674]
+
+## [0.35.14] - 2026-11-30
+### Changed
+- Update dependencies. [#55587]
+
+## [0.35.13] - 2026-11-23
+### Changed
+- Update dependencies. [#55058]
+
+## [0.35.12] - 2026-11-16
+### Changed
+- Update dependencies.
+
+## [0.35.11] - 2026-11-09
+### Changed
+- Update package dependencies. [#54512]
+- Use the design system tooltip for the feedback buttons and the logo generator prompt. [#54512]
+
 ## [0.35.10] - 2026-11-02
 ### Changed
 - Update package dependencies. [#53869] [#54390]
@@ -1014,6 +1059,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AI Client: stop using smart document visibility handling on the fetchEventSource library, so it does not restart the completion when changing tabs. [#32004]
 - Updated package dependencies. [#31468] [#31659] [#31785]
 
+[0.37.3]: https://github.com/Automattic/jetpack-ai-client/compare/v0.37.2...v0.37.3
+[0.37.2]: https://github.com/Automattic/jetpack-ai-client/compare/v0.37.1...v0.37.2
+[0.37.1]: https://github.com/Automattic/jetpack-ai-client/compare/v0.37.0...v0.37.1
+[0.37.0]: https://github.com/Automattic/jetpack-ai-client/compare/v0.36.1...v0.37.0
+[0.36.1]: https://github.com/Automattic/jetpack-ai-client/compare/v0.36.0...v0.36.1
+[0.36.0]: https://github.com/Automattic/jetpack-ai-client/compare/v0.35.14...v0.36.0
+[0.35.14]: https://github.com/Automattic/jetpack-ai-client/compare/v0.35.13...v0.35.14
+[0.35.13]: https://github.com/Automattic/jetpack-ai-client/compare/v0.35.12...v0.35.13
+[0.35.12]: https://github.com/Automattic/jetpack-ai-client/compare/v0.35.11...v0.35.12
+[0.35.11]: https://github.com/Automattic/jetpack-ai-client/compare/v0.35.10...v0.35.11
 [0.35.10]: https://github.com/Automattic/jetpack-ai-client/compare/v0.35.9...v0.35.10
 [0.35.9]: https://github.com/Automattic/jetpack-ai-client/compare/v0.35.8...v0.35.9
 [0.35.8]: https://github.com/Automattic/jetpack-ai-client/compare/v0.35.7...v0.35.8

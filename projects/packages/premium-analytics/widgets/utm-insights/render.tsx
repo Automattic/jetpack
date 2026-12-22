@@ -181,7 +181,7 @@ function UtmInsightsInner( { utmDimension, showReportLink }: UtmInsightsInnerPro
 			section: reportSection,
 			csv: {
 				exporter: utmCsvExporters[ reportSection ],
-				status: { isLoading, isFetching, isError },
+				status: { isLoading, isError },
 				rowCount: data.length,
 			},
 		} ),
@@ -227,7 +227,6 @@ function UtmInsightsInner( { utmDimension, showReportLink }: UtmInsightsInnerPro
 					renderLoading={ <LeaderboardSkeleton rows={ WIDGET_ROW_LIMIT } /> }
 				>
 					<LeaderboardChart
-						chartTitle={ __( 'Top UTM', 'jetpack-premium-analytics-pkg' ) }
 						data={ leaderboardData }
 						withComparison={ withComparison }
 						withOverlayLabel

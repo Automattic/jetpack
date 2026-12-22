@@ -7,7 +7,6 @@
 
 use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\SEO\Dashboard_Data;
-use Automattic\Jetpack\SEO\Initializer as Jetpack_SEO_Initializer;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -31,7 +30,8 @@ class SEO_Module_State_Test extends WP_UnitTestCase {
 		update_option( 'jetpack_seo_canonical_urls_enabled', ! in_array( 'canonical-urls', $active_modules, true ) );
 		update_option( 'jetpack_seo_module_state_reconciled', true );
 		update_option( 'jetpack_seo_suppress_wp_sitemap', true );
-		update_option( Jetpack_SEO_Initializer::VISIBILITY_OPTION, true );
+		update_option( 'jetpack_seo_surface_visible', false );
+		update_option( 'jetpack_seo_surface_visible_v2', true );
 
 		$modules   = new Modules();
 		$sitemaps  = $modules->is_active( 'sitemaps' );
@@ -47,7 +47,8 @@ class SEO_Module_State_Test extends WP_UnitTestCase {
 			$this->assertSame( $sitemaps, $modules->is_active( 'sitemaps' ) );
 			$this->assertSame( $canonical, $modules->is_active( 'canonical-urls' ) );
 			$this->assertTrue( (bool) get_option( 'jetpack_seo_suppress_wp_sitemap' ) );
-			$this->assertTrue( (bool) get_option( Jetpack_SEO_Initializer::VISIBILITY_OPTION ) );
+			$this->assertNull( get_option( 'jetpack_seo_surface_visible', null ) );
+			$this->assertNull( get_option( 'jetpack_seo_surface_visible_v2', null ) );
 		}
 	}
 
@@ -108,6 +109,14 @@ class SEO_Module_State_Test extends WP_UnitTestCase {
 
 		$this->assertFalse( Dashboard_Data::get_settings_data()['canonical_active'] );
 		$this->assertTrue( Dashboard_Data::get_settings_data()['canonical_conflicted'] );
+		// The same always-loaded detection names the plugin for every tab's banner.
+		$this->assertSame(
+			array(
+				'paused'             => true,
+				'conflicting_plugin' => 'Yoast SEO',
+			),
+			Dashboard_Data::get_output_data()
+		);
 	}
 
 	/**

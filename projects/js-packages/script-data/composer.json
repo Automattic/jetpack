@@ -1,10 +1,8 @@
 {
 	"name": "automattic/jetpack-script-data",
 	"description": "A library to provide data for script handles and the corresponding utility functions for Jetpack.",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
-	"require": {},
-	"scripts": {},
+	"type": "library",
 	"repositories": [
 		{
 			"type": "path",
@@ -17,10 +15,10 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"mirror-repo": "Automattic/jetpack-script-data",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-script-data/compare/v${old}...v${new}"
 		},
+		"mirror-repo": "Automattic/jetpack-script-data",
 		"npmjs-autopublish": true
 	}
 }

@@ -2,6 +2,7 @@ import { PRODUCT_STATUSES } from '../../../../constants';
 import {
 	getFeatureManageUrl,
 	getForcedReason,
+	isProductPlanLocked,
 	offersConnect,
 	resolveFeatureState,
 } from '../feature-state';
@@ -57,6 +58,29 @@ describe( 'resolveFeatureState', () => {
 					.kind
 			).toBe( 'module' );
 		} );
+
+		// Inactive is the plugin turning off, before the modules list drops the flag.
+		it.each( [
+			[ 'active', 'active' ],
+			[ 'inactive', 'inactive' ],
+		] as const )(
+			'switches by the plugin, %s, when only that plugin forces the module on',
+			( pluginStatus, status ) => {
+				const feature = buildFeature( {
+					in_jetpack: true,
+					module: 'videopress',
+					plugin: 'jetpack-videopress',
+					plugin_status: pluginStatus,
+				} );
+				const state = resolve( feature, 'active', {
+					videopress: buildModule( { module: 'videopress', forcedOnByPlugin: true } ),
+				} );
+
+				expect( state.control ).toEqual( { kind: 'plugin', plugin: 'jetpack-videopress' } );
+				expect( state.status ).toBe( status );
+				expect( getForcedReason( state ) ).toBeNull();
+			}
+		);
 
 		it( 'offers Install for a feature only its standalone plugin provides', () => {
 			const state = resolve( buildFeature( { plugin: 'jetpack-protect' } ), 'active' );
@@ -775,4 +799,37 @@ describe( 'account-dependent features without an active Jetpack', () => {
 			expect( state.accountNeeded ).toBe( accountNeeded );
 		}
 	);
+} );
+
+describe( 'isProductPlanLocked', () => {
+	const notSupported = buildModule( {
+		module: 'videopress',
+		available: false,
+		activated: false,
+		unavailable_reason: 'Not supported by current plan',
+	} );
+
+	it.each( [
+		[ 'a product that needs a plan', PRODUCT_STATUSES.NEEDS_PLAN, undefined, true ],
+		[ 'an off module the plan cannot run', PRODUCT_STATUSES.MODULE_DISABLED, notSupported, true ],
+		[ 'an on module the plan cannot run', PRODUCT_STATUSES.CAN_UPGRADE, notSupported, true ],
+		[ 'a free tier the plan runs', PRODUCT_STATUSES.CAN_UPGRADE, buildModule(), false ],
+		[ 'a product with no module', PRODUCT_STATUSES.CAN_UPGRADE, undefined, false ],
+		[
+			'a module the host forced off',
+			PRODUCT_STATUSES.MODULE_DISABLED,
+			{ ...notSupported, override: 'inactive' as const },
+			false,
+		],
+		[ 'an expired plan', PRODUCT_STATUSES.EXPIRED, notSupported, false ],
+		[ 'a missing account', PRODUCT_STATUSES.USER_CONNECTION_ERROR, notSupported, false ],
+	] )( 'locks %s only where a host answers', ( _name, status, $module, locked ) => {
+		const answers = [ 'https://wordpress.com/setup/plan-upgrade', '', null, undefined ];
+
+		expect(
+			answers.map( hostPurchaseUrl =>
+				isProductPlanLocked( { status, hostPurchaseUrl } as ProductCamelCase, $module )
+			)
+		).toEqual( [ locked, locked, false, false ] );
+	} );
 } );

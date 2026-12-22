@@ -47,12 +47,6 @@ const ConnectedPricingTable = () => {
 	const { pricingForUi } = jetpackScan;
 	const { introductoryOffer, currencyCode: currency = 'USD' } = pricingForUi;
 
-	// Compute the price per month.
-	const price = pricingForUi.cost ? Math.ceil( ( pricingForUi.cost / 12 ) * 100 ) / 100 : null;
-	const offPrice = introductoryOffer?.costPerInterval
-		? Math.ceil( ( introductoryOffer.costPerInterval / 12 ) * 100 ) / 100
-		: null;
-
 	const getScan = useCallback( () => {
 		setHasCheckoutStarted( true );
 		recordEvent( 'jetpack_protect_pricing_table_get_scan_link_click' );
@@ -80,10 +74,10 @@ const ConnectedPricingTable = () => {
 				name: __( 'Daily automated scans', 'jetpack-protect' ),
 			},
 			{
-				name: __( 'Web Application Firewall', 'jetpack-protect' ),
+				name: __( 'Firewall', 'jetpack-protect' ),
 			},
 			{
-				name: __( 'Brute force protection', 'jetpack-protect' ),
+				name: __( 'Login protection', 'jetpack-protect' ),
 			},
 			{
 				name: __( 'Account protection', 'jetpack-protect' ),
@@ -120,10 +114,12 @@ const ConnectedPricingTable = () => {
 				<PricingTableColumn primary>
 					<PricingTableHeader>
 						<ProductPrice
-							price={ price }
-							offPrice={ offPrice }
-							leyend={ __( '/month, billed yearly', 'jetpack-protect' ) }
-							currency={ currency }
+							pricing={ {
+								fullPrice: pricingForUi.cost,
+								discountPrice: introductoryOffer?.costPerInterval,
+								currencyCode: currency,
+								introductoryOffer,
+							} }
 							hideDiscountLabel={ false }
 						/>
 						<Button
@@ -160,7 +156,7 @@ const ConnectedPricingTable = () => {
 					<PricingTableHeader>
 						<ProductPrice
 							price={ 0 }
-							leyend={ __( 'Free forever', 'jetpack-protect' ) }
+							legend={ __( 'Free forever', 'jetpack-protect' ) }
 							currency={ currency }
 							hidePriceFraction
 						/>

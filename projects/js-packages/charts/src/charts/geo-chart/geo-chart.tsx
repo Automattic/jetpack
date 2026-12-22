@@ -22,6 +22,7 @@ import { sanitizeHtml } from '../../utils/sanitize-html';
 import { Center } from '../private/center';
 import { withResponsive } from '../private/with-responsive';
 import styles from './geo-chart.module.scss';
+import { useLoaderRetry } from './private/use-loader-retry';
 import { useTooltipPosition } from './private/use-tooltip-position';
 import type { GeoChartError, GeoChartProps } from './types';
 
@@ -237,6 +238,7 @@ const GeoChartInternal: FC< GeoChartProps > = ( {
 	useTooltipPosition( containerRef );
 
 	const handleLoad = useCallback( () => setIsLoaded( true ), [] );
+	const { attempt, loaderUrl } = useLoaderRetry();
 
 	const loadingPlaceholder = (
 		<Center
@@ -351,6 +353,8 @@ const GeoChartInternal: FC< GeoChartProps > = ( {
 			{ /* Every `--wpds-*` read inside resolves for the dark tooltip; map colors must keep coming from scopeElement. */ }
 			<TooltipTheme>
 				<Chart
+					key={ attempt }
+					chartLoaderScriptUrl={ loaderUrl }
 					chartType="GeoChart"
 					chartPackages={ GEO_CHART_PACKAGES }
 					width={ width }

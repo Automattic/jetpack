@@ -15,6 +15,7 @@ import {
 	WidgetRoot,
 	WidgetState,
 	buildLeaderboardRow,
+	describeError,
 	resolveLeaderboardRowAction,
 	safeHttpUrl,
 	useWidgetDrillDown,
@@ -162,7 +163,6 @@ export function ClicksLeaderboard( {
 }: ClicksLeaderboardProps ) {
 	return (
 		<LeaderboardChart
-			chartTitle={ __( 'Top links clicked', 'jetpack-premium-analytics-pkg' ) }
 			data={ buildLeaderboardData( rows, onDrillDown ) }
 			withComparison={ withComparison }
 			withOverlayLabel
@@ -188,7 +188,7 @@ function ClicksInner() {
 		...reportParams,
 		max: WIDGET_ROW_LIMIT,
 	} as StatsReportParams;
-	const { primary, comparisonRows, hasComparison, isLoading, isFetching, isError, refetch } =
+	const { primary, comparisonRows, hasComparison, isLoading, isFetching, isError, error, refetch } =
 		useStatsClicks( statsParams, { maxRows: WIDGET_ROW_LIMIT } );
 
 	const rows = useMemo(
@@ -235,7 +235,7 @@ function ClicksInner() {
 	useReportActions( {
 		csv: {
 			exporter: clicksCsvExporter,
-			status: { isLoading, isFetching, isError: primary.isError },
+			status: { isLoading, isError: primary.isError },
 			rowCount: rows.length,
 		},
 	} );
@@ -250,13 +250,13 @@ function ClicksInner() {
 				// flips true, so a transient refetch failure should not replace them.
 				isError={ rows.length === 0 && isError }
 				isEmpty={ activeRows.length === 0 }
-				error={ {
-					description: __(
+				error={ describeError( error, {
+					retryDescription: __(
 						"We couldn't load clicks. Please try again in a moment.",
 						'jetpack-premium-analytics-pkg'
 					),
-					actions: [ { label: __( 'Retry', 'jetpack-premium-analytics-pkg' ), onClick: refetch } ],
-				} }
+					onRetry: refetch,
+				} ) }
 				empty={ emptyState.empty }
 				renderLoading={ <LeaderboardSkeleton rows={ WIDGET_ROW_LIMIT } /> }
 			>

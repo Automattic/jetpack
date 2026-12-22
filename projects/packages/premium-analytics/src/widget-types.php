@@ -45,7 +45,7 @@ const WIDGET_TYPES_FILTER = 'jetpack_premium_analytics_widget_types';
  *
  * @since 0.9.0
  */
-const WIDGET_API_VERSION = '2.2.0';
+const WIDGET_API_VERSION = '2.4.0';
 
 /**
  * Returns the i18n schema describing which widget metadata fields are
@@ -547,7 +547,7 @@ add_action( Widget_Type_Registry::REGISTER_ACTION, __NAMESPACE__ . '\\register_w
  * A layout instance carries only `type` and `attributes`, and the host titles a card by its type, so a
  * composition that places one implementation under several titles registers one type per title.
  *
- * @since $$next-version$$
+ * @since 0.17.0
  *
  * @return array<string, array{implementation: string, title: string, help?: string, icon?: string}> Types keyed by name.
  */
@@ -555,14 +555,14 @@ function get_detail_page_widget_types() {
 	return array(
 		'jpa/email-time-series--total-opens'    => array(
 			'implementation' => 'jpa/email-time-series',
-			'title'          => __( 'Opens, first 30 days', 'jetpack-premium-analytics-pkg' ),
-			'help'           => __( 'Daily opens for the 30 days after this email was sent. The totals above are all-time.', 'jetpack-premium-analytics-pkg' ),
+			'title'          => __( 'Opens over time', 'jetpack-premium-analytics-pkg' ),
+			'help'           => __( 'Opens since this email was sent, over the window chosen on this card: by the hour for the first 24 hours, by the day for the first week or 30 days, by the month for all time. The totals above are all-time.', 'jetpack-premium-analytics-pkg' ),
 			'icon'           => 'jpa/seen',
 		),
 		'jpa/email-time-series--total-clicks'   => array(
 			'implementation' => 'jpa/email-time-series',
-			'title'          => __( 'Clicks, first 30 days', 'jetpack-premium-analytics-pkg' ),
-			'help'           => __( 'Daily clicks for the 30 days after this email was sent. The totals above are all-time.', 'jetpack-premium-analytics-pkg' ),
+			'title'          => __( 'Clicks over time', 'jetpack-premium-analytics-pkg' ),
+			'help'           => __( 'Clicks since this email was sent, over the window chosen on this card: by the hour for the first 24 hours, by the day for the first week or 30 days, by the month for all time. The totals above are all-time.', 'jetpack-premium-analytics-pkg' ),
 			'icon'           => 'jpa/link',
 		),
 		'jpa/email-breakdown--location-opens'   => array(
@@ -603,6 +603,14 @@ function get_detail_page_widget_types() {
 			'title'          => __( 'UTM', 'jetpack-premium-analytics-pkg' ),
 			'icon'           => 'jpa/megaphone',
 		),
+		'jpa/post-detail-highlights--page'      => array(
+			'implementation' => 'jpa/post-detail-highlights',
+			'title'          => __( 'Page highlights', 'jetpack-premium-analytics-pkg' ),
+		),
+		'jpa/post-views--page'                  => array(
+			'implementation' => 'jpa/post-views',
+			'title'          => __( 'Page views', 'jetpack-premium-analytics-pkg' ),
+		),
 		'jpa/popular-post--author'              => array(
 			'implementation' => 'jpa/popular-post',
 			'title'          => __( 'Popular post', 'jetpack-premium-analytics-pkg' ),
@@ -612,6 +620,26 @@ function get_detail_page_widget_types() {
 			'implementation' => 'jpa/latest-post',
 			'title'          => __( 'Latest post', 'jetpack-premium-analytics-pkg' ),
 			'help'           => __( 'This author’s most recently published post, with its headline views, likes and comments.', 'jetpack-premium-analytics-pkg' ),
+		),
+		'ai-traffic/top-ai-pages--company'      => array(
+			'implementation' => 'ai-traffic/top-ai-pages',
+			'title'          => __( 'Top pages by AI bot requests', 'jetpack-premium-analytics-pkg' ),
+			'help'           => __( 'The pages this company’s bots requested most over the selected period.', 'jetpack-premium-analytics-pkg' ),
+		),
+		'ai-traffic/bot-activity--company'      => array(
+			'implementation' => 'ai-traffic/bot-activity',
+			'title'          => __( 'Top bots by type', 'jetpack-premium-analytics-pkg' ),
+			'help'           => __( 'A breakdown of this company’s bot requests by category. Expand one to see its bots.', 'jetpack-premium-analytics-pkg' ),
+		),
+		'ai-traffic/requests-by-source--post'   => array(
+			'implementation' => 'ai-traffic/requests-by-source',
+			'title'          => __( 'Requests by source', 'jetpack-premium-analytics-pkg' ),
+			'help'           => __( 'Every request this post or page received, split by who made it. These are requests, not views, so totals include bots and will be higher than its views. AI bots does not include search engine crawlers, such as Googlebot or Bingbot. They count as Other bots.', 'jetpack-premium-analytics-pkg' ),
+		),
+		'ai-traffic/top-ai-companies--post'     => array(
+			'implementation' => 'ai-traffic/top-ai-companies',
+			'title'          => __( 'Top AI companies', 'jetpack-premium-analytics-pkg' ),
+			'help'           => __( 'The AI companies whose bots were served the most requests for this post or page. Crawl requests count only the requests we served. Requests we blocked are shown separately, in red. Open a company to see its bots. Company totals include requests from the company’s search crawler, such as Googlebot or Bingbot, because the same crawl supplies its AI. Those requests are counted under Search engines in Bot activity and are not part of AI bot requests.', 'jetpack-premium-analytics-pkg' ),
 		),
 		'jpa/views-over-years--author'          => array(
 			'implementation' => 'jpa/views-over-years',
@@ -625,7 +653,7 @@ function get_detail_page_widget_types() {
  * Registers the detail page widget types whose implementation is registered: its modules,
  * attributes, actions and plan feature under the type's own name, title, help and icon.
  *
- * @since $$next-version$$
+ * @since 0.17.0
  *
  * @param Widget_Type_Registry|null $registry Optional. The registry being hydrated. Defaults to the main instance.
  * @return void

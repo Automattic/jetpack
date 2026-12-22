@@ -23,6 +23,7 @@ class SchemaNodeIdsTest extends TestCase {
 	 */
 	protected function tearDown(): void {
 		remove_all_filters( 'home_url' );
+		delete_option( Schema_Settings::OPTION_NAME );
 		parent::tearDown();
 	}
 
@@ -68,6 +69,32 @@ class SchemaNodeIdsTest extends TestCase {
 		);
 
 		$this->assertSame( Schema_Node_Ids::organization(), Schema_Node_Ids::organization() );
+	}
+
+	/**
+	 * The site Person uses its saved identifier unless a caller provides an override.
+	 */
+	public function test_site_person_id_uses_saved_identifier_with_site_root_fallback() {
+		add_filter(
+			'home_url',
+			static function () {
+				return 'https://example.test/';
+			}
+		);
+
+		$this->assertSame( 'https://example.test/#person', Schema_Node_Ids::site_person() );
+		$this->assertNotSame(
+			Schema_Node_Ids::site_person(),
+			Schema_Node_Ids::person( 123, 'jane-doe' )
+		);
+
+		Schema_Settings::update( array( 'person' => array( 'identifier' => 'https://jane.example/#person' ) ) );
+		$this->assertSame( 'https://jane.example/#person', Schema_Node_Ids::site_person() );
+		$this->assertSame( 'https://example.test/#person', Schema_Node_Ids::site_person( '' ) );
+		$this->assertSame( 'https://other.example/#person', Schema_Node_Ids::site_person( 'https://other.example/#person' ) );
+
+		Schema_Settings::update( array( 'person' => array( 'identifier' => '' ) ) );
+		$this->assertSame( 'https://example.test/#person', Schema_Node_Ids::site_person() );
 	}
 
 	/**

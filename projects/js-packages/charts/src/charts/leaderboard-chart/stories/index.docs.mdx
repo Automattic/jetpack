@@ -77,6 +77,7 @@ The simplest leaderboard chart requires only a `data` prop with leaderboard entr
 **State & Styling:**
 - **`loading`**: Whether the chart is in loading state - `false` by default
 - **`fitRows`**: Show only complete rows that fit a height-constrained container instead of scrolling - `false` by default
+- **`getOverflowEntry`**: With `fitRows`, builds the row that stands in for the hidden rows
 - **`className`**: Additional CSS class name for the chart container
 - **`style`**: Custom styling including CSS custom properties for border radius
 - **`width` / `height`**: Optional fixed chart container dimensions
@@ -155,6 +156,28 @@ Customize how values are displayed using the `valueFormatter` prop:
 	/>` }
 />
 
+### Figure Columns
+
+Pass `figureColumns` to draw further figures in columns after the value, each with its change when comparing. A column draws the figure every entry carries under the column's `id` in `figures`, and an entry without one leaves its cells blank. The columns line up on the grid like the value and delta.
+
+A column's `label` is read out before its figure and its change, so `format` should return the figure without its name.
+
+Pass `headings` to name the columns in the first row of the grid. `label` heads the labels and bars, `value` heads the values, and each figure column is headed by its `label`. The headings share the grid's tracks, so each one ends where its figures end.
+
+<Canvas of={ LeaderboardChartStories.WithFigureColumns } />
+
+<Source
+	language="tsx"
+	code={ `<LeaderboardChart
+		data={ [
+			{ id: 'google', label: 'Google', currentValue: 3200000, previousValue: 2540000, figures: { blocked: { value: 62, previousValue: 21 } } },
+		] }
+		withComparison
+		figureColumns={ [ { id: 'blocked', label: 'Blocked' } ] }
+		headings={ { label: 'Sources', value: 'Visitors' } }
+	/>` }
+/>
+
 ### Number Formatting
 
 For non-currency values, use number formatting:
@@ -213,7 +236,7 @@ By default the button's accessible name is derived from its rendered content (th
 
 A label can't hold its own link or button inside the row button, since interactive elements can't be nested. For a row that needs both, set `hasInteractiveLabel: true` with `onClick` and a required `ariaLabel`. The row button then sits behind the row's cells and wraps no text, so it takes its name only from `ariaLabel`; the label's links and buttons sit above it and stay clickable, and Tab reaches them before the row button:
 
-<Canvas of={ LeaderboardChartStories.InteractiveLabel } />
+<Canvas of={ LeaderboardChartStories.InteractiveOverlayLabelLink } />
 
 Configuring what happens on click — for example, drilling down into a sub-view — is the consumer's responsibility, not the chart's:
 
@@ -419,6 +442,25 @@ Position labels on top of bars for a more compact display:
 	/>` }
 />
 
+### Sections
+
+Mark an entry `heading: true` to start a section. The heading draws its label, value and change without a bar, and the bars of the rows after it, up to the next heading, scale against the largest of them:
+
+<Canvas of={ LeaderboardChartStories.WithSections } />
+
+<Source
+	language="tsx"
+	code={ `<LeaderboardChart
+		data={[
+			{ id: 'ai', label: 'AI', currentValue: 1252, heading: true },
+			{ id: 'ai-search', label: 'AI search', currentValue: 1100 },
+			{ id: 'other', label: 'Other', currentValue: 34700, heading: true },
+			{ id: 'identified', label: 'Identified bots', currentValue: 22700 },
+		]}
+		withOverlayLabel={true}
+	/>` }
+/>
+
 ### Advanced Overlay Styling
 
 Combine overlay labels with custom styling, transparent colors and clamped negative bars. The Email row is negative, so it draws an empty bar under its label:
@@ -527,6 +569,23 @@ By default, when content is taller than the available area, the content region s
 Hidden rows also leave the tab order and the accessibility tree, so keyboard focus only ever lands on a fully visible row — tab through the example below to verify:
 
 <Canvas of={ LeaderboardChartStories.FitRowsInteractive } />
+
+To keep the hidden rows' figures on screen, pass `getOverflowEntry`. The chart hands it the entries it hid and draws the entry it returns in their place, against the scale the other rows set. An entry marked `pinned: 'end'` stays last, after the overflow row. When keeping the pinned entries would leave no other row in view, they fold into the overflow row too, among the entries handed to `getOverflowEntry`, and other rows take the room they leave. When a single entry is hidden, return it as it is to keep its own label. The chart decides how many rows show, so the caller only describes the overflow row:
+
+<Canvas of={ LeaderboardChartStories.FitRowsWithOverflowRow } />
+
+<Source
+	language="tsx"
+	code={ `<LeaderboardChartUnresponsive
+		data={ [ ...companies, { id: 'unattributed', label: 'Unattributed', currentValue: 130, pinned: 'end' } ] }
+		fitRows
+		getOverflowEntry={ hidden => ( {
+			id: 'other',
+			label: 'Other companies',
+			currentValue: hidden.reduce( ( sum, entry ) => sum + entry.currentValue, 0 ),
+		} ) }
+	/>` }
+/>
 
 For more details on responsive behavior, see the [Responsive Design section](./?path=/docs/js-packages-charts-library-introduction--docs#responsive-design) in the introduction.
 

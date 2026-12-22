@@ -79,6 +79,28 @@ class Firewall_Section_Test extends BaseTestCase {
 				),
 				'',
 			),
+			'an IPv4-mapped address'                     => array( array( 'REMOTE_ADDR' => '::ffff:203.0.113.7' ), '' ),
+			'the same address forwarded as mapped'       => array(
+				array(
+					'REMOTE_ADDR'          => '203.0.113.7',
+					'HTTP_X_FORWARDED_FOR' => '::ffff:203.0.113.7',
+				),
+				'203.0.113.7',
+			),
+			'another address forwarded as mapped'        => array(
+				array(
+					'REMOTE_ADDR'          => '203.0.113.7',
+					'HTTP_X_FORWARDED_FOR' => '::ffff:198.51.100.2, 203.0.113.7',
+				),
+				'',
+			),
+			'an invalid mapped address forwarded'        => array(
+				array(
+					'REMOTE_ADDR'          => '203.0.113.7',
+					'HTTP_X_FORWARDED_FOR' => '::ffff:203.0.113',
+				),
+				'',
+			),
 			'one of several headers disagreeing'         => array(
 				array(
 					'REMOTE_ADDR'           => '203.0.113.7',
@@ -117,8 +139,24 @@ class Firewall_Section_Test extends BaseTestCase {
 	 */
 	public static function provide_block_lists() {
 		$visitor = array( 'REMOTE_ADDR' => '203.0.113.7' );
+		$mapped  = array( 'REMOTE_ADDR' => '::ffff:203.0.113.7' );
 
 		return array(
+			'itself forwarded as mapped'           => array( $visitor + array( 'HTTP_X_FORWARDED_FOR' => '::ffff:203.0.113.7' ), '203.0.113.7', true ),
+			'another forwarded as mapped'          => array( $visitor + array( 'HTTP_X_FORWARDED_FOR' => '::ffff:198.51.100.2, 203.0.113.7' ), '203.0.113.7', false ),
+			'mapped, its IPv4 address'             => array( $mapped, '203.0.113.7', true ),
+			'mapped, itself spelled in hex'        => array( $mapped, '::ffff:cb00:7107', true ),
+			'mapped, an IPv4 range'                => array( $mapped, '203.0.113.1-203.0.113.100', true ),
+			'mapped, an IPv4 CIDR block'           => array( $mapped, '203.0.113.0/24', true ),
+			'mapped, a mapped CIDR block'          => array( $mapped, '::ffff:203.0.113.0/120', true ),
+			'mapped in hex, an IPv4 CIDR block'    => array( array( 'REMOTE_ADDR' => '::ffff:cb00:7107' ), '203.0.113.0/24', true ),
+			'mapped, only other addresses'         => array( $mapped, '203.0.113.8, 203.0.114.0/24, 203.0.113.8-203.0.113.9', false ),
+			'mapped, an IPv6 range'                => array( $mapped, '::-2001:db8::', false ),
+			'mapped, an IPv6 CIDR on its bytes'    => array( $mapped, 'cb00:7100::/24', false ),
+			'mapped, forwarded as plain IPv4'      => array( $mapped + array( 'HTTP_X_FORWARDED_FOR' => '203.0.113.7' ), '203.0.113.7', true ),
+			'mapped, forwards someone else'        => array( $mapped + array( 'HTTP_X_FORWARDED_FOR' => '198.51.100.2' ), '203.0.113.7', false ),
+			'a private mapped address'             => array( array( 'REMOTE_ADDR' => '::ffff:10.0.0.5' ), '10.0.0.0/8', false ),
+			'a loopback mapped address in hex'     => array( array( 'REMOTE_ADDR' => '::ffff:7f00:1' ), '127.0.0.0/8', false ),
 			'the address itself'                   => array( $visitor, "198.51.100.1\n203.0.113.7", true ),
 			'a range that includes it'             => array( $visitor, '203.0.113.1-203.0.113.100', true ),
 			'a CIDR block that includes it'        => array( $visitor, '203.0.113.0/24', true ),
@@ -140,13 +178,14 @@ class Firewall_Section_Test extends BaseTestCase {
 	 *
 	 * @dataProvider provide_allow_list_states
 	 *
+	 * @param string $address            The visitor's address.
 	 * @param bool   $allow_list_enabled Whether the allow list is on.
 	 * @param string $code               The expected error code.
 	 */
 	#[DataProvider( 'provide_allow_list_states' )]
-	public function test_block_list_refusal_names_the_allow_list_only_when_it_applies( $allow_list_enabled, $code ) {
+	public function test_block_list_refusal_names_the_allow_list_only_when_it_applies( $address, $allow_list_enabled, $code ) {
 		$original               = $_SERVER;
-		$_SERVER['REMOTE_ADDR'] = '203.0.113.7';
+		$_SERVER['REMOTE_ADDR'] = $address;
 		update_option( Waf_Rules_Manager::IP_ALLOW_LIST_OPTION_NAME, '203.0.113.0/24' );
 		update_option( Waf_Rules_Manager::IP_ALLOW_LIST_ENABLED_OPTION_NAME, $allow_list_enabled );
 
@@ -154,6 +193,7 @@ class Firewall_Section_Test extends BaseTestCase {
 
 		$_SERVER = $original;
 		$this->assertSame( $code, $result->get_error_code() );
+		$this->assertStringContainsString( '(203.0.113.7)', $result->get_error_message() );
 	}
 
 	/**
@@ -163,8 +203,10 @@ class Firewall_Section_Test extends BaseTestCase {
 	 */
 	public static function provide_allow_list_states() {
 		return array(
-			'allow list on'  => array( true, 'ip_block_list_includes_allowed_ip' ),
-			'allow list off' => array( false, 'ip_block_list_includes_current_ip' ),
+			'allow list on'          => array( '203.0.113.7', true, 'ip_block_list_includes_allowed_ip' ),
+			'allow list off'         => array( '203.0.113.7', false, 'ip_block_list_includes_current_ip' ),
+			'allow list on, mapped'  => array( '::ffff:203.0.113.7', true, 'ip_block_list_includes_allowed_ip' ),
+			'allow list off, mapped' => array( '::ffff:203.0.113.7', false, 'ip_block_list_includes_current_ip' ),
 		);
 	}
 

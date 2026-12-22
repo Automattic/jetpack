@@ -127,8 +127,14 @@ class Jetpack_Notifications {
 		wp_enqueue_script( 'wpcom-notes-admin-bar', $this->wpcom_static_url( '/wp-content/mu-plugins/notes/admin-bar-v2.js' ), array( 'wpcom-notes-common' ), JETPACK_NOTES__CACHE_BUSTER, true );
 		$script_handles[] = 'wpcom-notes-admin-bar';
 
-		$wp_notes_args = 'var wpNotesArgs = ' . wp_json_encode( array( 'cacheBuster' => JETPACK_NOTES__CACHE_BUSTER ), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ) . ';';
-		wp_add_inline_script( 'wpcom-notes-admin-bar', $wp_notes_args, 'before' );
+		$wp_notes_args = 'var wpNotesArgs = ' . wp_json_encode(
+			array(
+				'cacheBuster'     => JETPACK_NOTES__CACHE_BUSTER,
+				'queueEarlyClick' => is_admin(),
+			),
+			JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
+		) . ';';
+		wp_add_inline_script( 'wpcom-notes-common', $wp_notes_args, 'before' );
 
 		if ( class_exists( 'Jetpack_AMP_Support' ) && Jetpack_AMP_Support::is_amp_request() ) {
 			add_filter(
@@ -142,6 +148,11 @@ class Jetpack_Notifications {
 				10,
 				2
 			);
+		}
+
+		// admin_head runs after WordPress has printed its queued head scripts.
+		if ( is_admin() ) {
+			wp_print_scripts( 'wpcom-notes-common' );
 		}
 	}
 
@@ -174,9 +185,7 @@ class Jetpack_Notifications {
 
 		$third_party_cookie_check_iframe = '<span style="display:none;"><iframe class="jetpack-notes-cookie-check" src="https://widgets.wp.com/3rd-party-cookie-check/index.html"></iframe></span>';
 
-		// Opt into the v3 notifications panel/iframe via the `notifications=v3` query parameter.
-		$notifications_version = sanitize_key( wp_unslash( $_GET['notifications'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$panel_id              = 'v3' === $notifications_version ? 'wpnt-notes-panel3' : 'wpnt-notes-panel2';
+		$panel_id = 'wpnt-notes-panel3';
 
 		$title = self::get_notes_markup();
 
@@ -187,9 +196,11 @@ class Jetpack_Notifications {
 			array(
 				'id'     => 'notes',
 				'title'  => $title,
+				'icon'   => 'core-admin/bell',
 				'meta'   => array(
 					'html'  => '<div id="' . esc_attr( $panel_id ) . '" class="intrinsic-ignore" style="display:none" lang="' . esc_attr( $user_locale ) . '" dir="' . ( is_rtl() ? 'rtl' : 'ltr' ) . '"><div class="wpnt-notes-panel-header"><span class="wpnt-notes-header">' . __( 'Notifications', 'jetpack' ) . '</span><span class="wpnt-notes-panel-link"></span></div></div>' . $third_party_cookie_check_iframe,
 					'class' => 'menupop',
+					'title' => __( 'Manage your notifications', 'jetpack' ),
 				),
 				'parent' => 'top-secondary',
 				'href'   => 'https://wordpress.com/reader/notifications',

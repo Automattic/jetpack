@@ -104,7 +104,7 @@ export default function BackupDetail( { item }: Props ) {
 	// would promise a scoped download over a link carrying nothing.
 	const [ selectedIds, setSelectedIds ] = useState< string[] >( [] );
 	const run = useBackupRuns( [ item ] )( item );
-	const knownThreats = useBackupKnownThreats( item.rewindId );
+	const knownThreats = useBackupKnownThreats( item.rewindId, item.backupPeriod );
 	const [ acknowledged, setAcknowledged ] = useState( false );
 	// A different restore point needs its own acknowledgement.
 	useEffect( () => setAcknowledged( false ), [ item.rewindId ] );
@@ -291,14 +291,15 @@ export default function BackupDetail( { item }: Props ) {
 /**
  * The known threats of the backup a restore point belongs to, or null when it has none.
  *
- * @param rewindId - The restore point's rewind id.
+ * @param rewindId     - The restore point's rewind id.
+ * @param backupPeriod - The backup's period from its row, or null when WordPress.com sent none.
  * @return The threats and the newest clean backup, or null.
  */
-function useBackupKnownThreats( rewindId: string ) {
+function useBackupKnownThreats( rewindId: string, backupPeriod: number | null ) {
 	const { data: backups, isPending } = useBackupsKnownThreats();
-	const backup = containingBackup( backups, rewindId );
-	// The counts cover only the newest 100 backups, so an older one, or one the counts
-	// couldn't be read for, is checked on its own, as the restore screen does.
+	const backup = containingBackup( backups, rewindId, backupPeriod );
+	// The counts cover only the newest 100 backups, so an older one, one they don't list yet,
+	// or one they couldn't be read for, is checked on its own, as the restore screen does.
 	const check = backup ? ( backup.knownThreats?.flagged ?? 0 ) > 0 : ! isPending;
 	const { data: threats } = useKnownThreats( rewindId, check );
 	const warns = check && !! threats && threats.summary.flagged > 0;

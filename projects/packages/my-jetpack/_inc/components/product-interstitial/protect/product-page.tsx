@@ -18,6 +18,7 @@ import { MyJetpackRoutes } from '../../../constants';
 import { QUERY_GET_PROTECT_DATA_KEY, REST_API_GET_PROTECT_DATA } from '../../../data/constants';
 import useProduct from '../../../data/products/use-product';
 import useSimpleQuery from '../../../data/use-simple-query';
+import useAdminShellScreenReturn from '../../../hooks/use-admin-shell-screen-return';
 import useAnalytics from '../../../hooks/use-analytics';
 import { useGoBack } from '../../../hooks/use-go-back';
 import useMyJetpackConnection from '../../../hooks/use-my-jetpack-connection';
@@ -63,14 +64,15 @@ export default function ProtectProductPage() {
 	const totalExtensionsChecked = plugins.length + themes.length;
 	const hasPaidPlan = detail?.hasPaidPlanForProduct || false;
 
-	// Track page view
-	useEffect( () => {
+	const recordView = useCallback( () => {
 		recordEvent( 'jetpack_protect_myjetpack_product_page_view', {
 			has_paid_plan: hasPaidPlan,
 			is_connected: isSiteConnected,
 		} );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] ); // track only on page load
+	}, [ recordEvent, hasPaidPlan, isSiteConnected ] );
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- Once on mount, as on a page load.
+	useEffect( recordView, [] );
+	useAdminShellScreenReturn( recordView );
 
 	const handleUpgradeClick = useCallback( () => {
 		recordEvent( 'jetpack_protect_upgrade_button', {
@@ -90,6 +92,26 @@ export default function ProtectProductPage() {
 	const securityFeaturesUrl = securityIsRetired
 		? getMyJetpackUrl( `#/add-${ replacement?.slug }` )
 		: getRedirectUrl( 'jetpack-security' );
+	const upsellDescription = securityIsRetired
+		? sprintf(
+				/* translators: %s is the name of an available Jetpack bundle. */
+				__(
+					'%s includes real-time backups, malware scanning, and spam protection.',
+					'jetpack-my-jetpack'
+				),
+				replacement?.title
+			)
+		: __(
+				'Jetpack Security provides easy-to-use, comprehensive WordPress site security, including real-time backups, a web application firewall, malware scanning, and spam protection.',
+				'jetpack-my-jetpack'
+			);
+	const upsellLinkLabel = securityIsRetired
+		? sprintf(
+				/* translators: %s is the name of an available Jetpack bundle. */
+				__( 'Learn more about %s', 'jetpack-my-jetpack' ),
+				replacement?.title
+			)
+		: __( 'Learn more about Jetpack Security', 'jetpack-my-jetpack' );
 
 	return (
 		<AdminPage
@@ -161,7 +183,7 @@ export default function ProtectProductPage() {
 									<Icon icon={ login } className={ styles[ 'stats-card-icon-check' ] } />
 									<div>
 										<div className={ styles[ 'product-interstitial__stats-card-text' ] }>
-											{ __( 'Logins blocked', 'jetpack-my-jetpack' ) }
+											{ __( 'Blocked login attempts', 'jetpack-my-jetpack' ) }
 										</div>
 										<div className={ styles[ 'product-interstitial__stats-card-value' ] }>
 											{ formatNumberCompact( blockedLogins ) }
@@ -203,7 +225,7 @@ export default function ProtectProductPage() {
 							<div className={ styles[ 'product-interstitial__feature-item' ] }>
 								<Icon icon={ check } className={ styles[ 'feature-icon' ] } />
 								<div>
-									<strong>{ __( 'Brute force protection', 'jetpack-my-jetpack' ) }</strong>
+									<strong>{ __( 'Login protection', 'jetpack-my-jetpack' ) }</strong>
 									<p>
 										{ __(
 											'Automatic blocking of malicious login attempts to keep hackers out of your site.',
@@ -225,7 +247,7 @@ export default function ProtectProductPage() {
 							<div className={ styles[ 'product-interstitial__feature-item' ] }>
 								<Icon icon={ check } className={ styles[ 'feature-icon' ] } />
 								<div>
-									<strong>{ __( 'Web Application Firewall', 'jetpack-my-jetpack' ) }</strong>
+									<strong>{ __( 'Firewall', 'jetpack-my-jetpack' ) }</strong>
 									<p>
 										{ __(
 											'Basic firewall protection with manual rules to filter malicious traffic.',
@@ -303,34 +325,28 @@ export default function ProtectProductPage() {
 							<h2 className={ styles[ 'product-interstitial__section-heading' ] }>
 								{ __( 'Want comprehensive protection?', 'jetpack-my-jetpack' ) }
 							</h2>
-							<p className={ styles[ 'product-interstitial__section-sub-heading' ] }>
-								{ securityIsRetired
-									? sprintf(
-											/* translators: %s is the name of an available Jetpack bundle. */
-											__(
-												'%s includes real-time backups, malware scanning, and spam protection.',
-												'jetpack-my-jetpack'
-											),
-											replacement.title
-										)
-									: __(
-											'Jetpack Security provides easy-to-use, comprehensive WordPress site security, including real-time backups, a web application firewall, malware scanning, and spam protection.',
-											'jetpack-my-jetpack'
-										) }
-							</p>
+							{ isLoadingProduct ? (
+								<div
+									className={ styles[ 'product-interstitial__section-sub-heading-placeholder' ] }
+								>
+									<LoadingBlock height="24px" width="100%" />
+								</div>
+							) : (
+								<p className={ styles[ 'product-interstitial__section-sub-heading' ] }>
+									{ upsellDescription }
+								</p>
+							) }
 							<div className={ styles[ 'product-interstitial__cta-buttons' ] }>
 								<Button variant="primary" onClick={ handleUpgradeClick }>
 									{ __( 'Secure your site', 'jetpack-my-jetpack' ) }
 								</Button>
-								<Link openInNewTab href={ securityFeaturesUrl }>
-									{ securityIsRetired
-										? sprintf(
-												/* translators: %s is the name of an available Jetpack bundle. */
-												__( 'Learn more about %s', 'jetpack-my-jetpack' ),
-												replacement.title
-											)
-										: __( 'Learn more about Jetpack Security', 'jetpack-my-jetpack' ) }
-								</Link>
+								{ isLoadingProduct ? (
+									<LoadingBlock height="24px" width="240px" />
+								) : (
+									<Link openInNewTab href={ securityFeaturesUrl }>
+										{ upsellLinkLabel }
+									</Link>
+								) }
 							</div>
 						</div>
 					</Col>

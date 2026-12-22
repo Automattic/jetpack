@@ -5,6 +5,51 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.3] - 2026-12-17
+### Fixed
+- WAF: Create the block log table with the site's database charset and collation. [#55371]
+
+## [0.33.2] - 2026-12-17
+### Security
+- Harden handling of automatic rules.
+
+### Fixed
+- Brute Force Protection: Tighten how saved login attempts are handled after a block.
+- Improve how the log of blocked requests is stored, and remove the log file left by earlier versions.
+- Improve the security of requests to WordPress.com.
+
+## [0.33.1] - 2026-12-16
+### Changed
+- Update Phan baseline. [#55968]
+
+## [0.33.0] - 2026-12-09
+### Changed
+- Multisite: Use each network's main site's allow list for logins on every site in a multisite network.
+- Multisite: Use the main site's firewall settings for the firewall files a multisite network shares.
+
+### Fixed
+- Match IPv4-mapped IPv6 addresses to IPv4 addresses and CIDR blocks in the allow and block lists.
+
+## [0.32.2] - 2026-12-07
+### Changed
+- Internal updates.
+
+## [0.32.1] - 2026-11-16
+### Changed
+- Update dependencies.
+
+## [0.32.0] - 2026-11-09
+### Added
+- Add a method that returns how many requests the firewall blocked on each day. [#54570]
+
+### Changed
+- Login protection: Use the "Login protection" name in notices and error messages. [#54592]
+
+### Fixed
+- Brute Force Protection: Honor CIDR ranges on the IP allow list, and accept them when saving the list. [#54570]
+- CLI: Make `wp jetpack-waf teardown` turn the Firewall module off and `wp jetpack-waf setup` turn it on, so the firewall's on/off state matches what the commands did. [#54570]
+- Record whether the firewall has blocked anything besides its own test, so the Protect dashboard can tell repeated tests from real blocks. [#54570]
+
 ## [0.31.0] - 2026-10-28
 ### Added
 - Add the `jetpack_protect_firewall_provided_by_host` filter, which lets a host report its own firewall as active where Jetpack's can't run. [#53954]
@@ -606,6 +651,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Core: do not ship .phpcs.dir.xml in production builds.
 
+[0.33.3]: https://github.com/Automattic/jetpack-waf/compare/v0.33.2...v0.33.3
+[0.33.2]: https://github.com/Automattic/jetpack-waf/compare/v0.33.1...v0.33.2
+[0.33.1]: https://github.com/Automattic/jetpack-waf/compare/v0.33.0...v0.33.1
+[0.33.0]: https://github.com/Automattic/jetpack-waf/compare/v0.32.2...v0.33.0
+[0.32.2]: https://github.com/Automattic/jetpack-waf/compare/v0.32.1...v0.32.2
+[0.32.1]: https://github.com/Automattic/jetpack-waf/compare/v0.32.0...v0.32.1
+[0.32.0]: https://github.com/Automattic/jetpack-waf/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/Automattic/jetpack-waf/compare/v0.30.1...v0.31.0
 [0.30.1]: https://github.com/Automattic/jetpack-waf/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/Automattic/jetpack-waf/compare/v0.29.3...v0.30.0

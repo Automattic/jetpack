@@ -559,7 +559,7 @@ add_action( 'init', 'wpcom_expiry_notices_maybe_load_surfaces' ); // @codeCovera
  * @return array
  */
 function wpcom_expiry_notices_my_jetpack_plan_alerts( $alerts ) {
-	// Non-admins never get these notices, and dropping their alert would also empty the admins' cached menu badge.
+	// Non-admins never get these notices, so their alert is left as My Jetpack computed it.
 	if ( ! is_array( $alerts ) || ! current_user_can( 'manage_options' ) || ! wpcom_expiry_notices_is_enabled_for_site() ) {
 		return $alerts;
 	}
@@ -602,6 +602,21 @@ function wpcom_expiry_notices_my_jetpack_plan_alerts( $alerts ) {
 }
 // After My Jetpack adds its alerts at the default priority.
 add_filter( 'my_jetpack_red_bubble_notification_slugs', 'wpcom_expiry_notices_my_jetpack_plan_alerts', 20 ); // @codeCoverageIgnore
+
+/**
+ * Key My Jetpack's cached alerts on the banner dismissal, which drops the plan alert above.
+ *
+ * @param array $state What My Jetpack's cached alerts are keyed on.
+ * @return array
+ */
+function wpcom_expiry_notices_my_jetpack_cache_key_state( $state ) {
+	if ( ! is_array( $state ) || ! wpcom_expiry_notices_is_enabled_for_site() ) {
+		return $state;
+	}
+	$state[] = get_user_meta( get_current_user_id(), Expiry_Notice_Dismiss::banner_meta_key(), true );
+	return $state;
+}
+add_filter( 'my_jetpack_red_bubble_cache_key_state', 'wpcom_expiry_notices_my_jetpack_cache_key_state' ); // @codeCoverageIgnore
 
 /**
  * Whether the front-end banner will render on this request.

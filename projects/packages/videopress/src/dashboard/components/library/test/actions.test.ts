@@ -16,6 +16,7 @@ jest.mock( '@wordpress/i18n', () => ( {
 
 const makeApi = () => ( {
 	promoteLocal: jest.fn(),
+	cancelUpload: jest.fn(),
 	retryUpload: jest.fn(),
 	deleteItems: jest.fn(),
 	setPrivacy: jest.fn(),
@@ -24,6 +25,67 @@ const makeApi = () => ( {
 } );
 
 describe( 'buildLibraryActions', () => {
+	it( 'offers Cancel only for uploads still sending bytes', () => {
+		const api = makeApi();
+		const action = buildLibraryActions( api ).find( candidate => candidate.id === 'cancel-upload' );
+		const queued = item( {
+			id: 'upload-1',
+			type: 'local',
+			upload: { status: 'uploading', progress: 0 },
+		} );
+		const sending = item( {
+			id: 'upload-2',
+			type: 'local',
+			upload: { status: 'uploading', progress: 99 },
+		} );
+		const finalizing = item( {
+			id: 'upload-3',
+			type: 'local',
+			upload: { status: 'uploading', progress: 100 },
+		} );
+		const failed = item( {
+			id: 'upload-4',
+			type: 'local',
+			upload: { status: 'failed', progress: 0 },
+		} );
+
+		expect( action?.label ).toBe( 'Cancel upload' );
+		expect( action?.isEligible?.( queued ) ).toBe( true );
+		expect( action?.isEligible?.( sending ) ).toBe( true );
+		expect( action?.isEligible?.( finalizing ) ).toBe( false );
+		expect( action?.isEligible?.( failed ) ).toBe( false );
+		expect(
+			action?.isEligible?.( item( { id: '7', upload: { status: 'idle', progress: 0 } } ) )
+		).toBe( false );
+
+		if ( action && 'callback' in action ) {
+			action.callback( [ queued, sending ], { registry: {} } );
+		}
+		expect( api.cancelUpload ).toHaveBeenCalledWith( 'upload-1' );
+		expect( api.cancelUpload ).toHaveBeenCalledWith( 'upload-2' );
+	} );
+
+	it( 'passes the previous privacy settings with the selected videos', () => {
+		const api = makeApi();
+		const action = buildLibraryActions( api ).find(
+			candidate => candidate.id === 'set-privacy-private'
+		);
+		const rows = [
+			item( { id: '11', privacy: 'public' } ),
+			item( { id: '12', privacy: 'site-default' } ),
+		];
+		if ( action && 'callback' in action ) {
+			action.callback( rows, { registry: {} } );
+		}
+		expect( api.setPrivacy ).toHaveBeenCalledWith(
+			[
+				{ id: '11', type: 'videopress', privacy: 'public' },
+				{ id: '12', type: 'videopress', privacy: 'site-default' },
+			],
+			'private'
+		);
+	} );
+
 	it( 'adds a Manage subtitles action for idle VideoPress items', () => {
 		const api = makeApi();
 		const actions = buildLibraryActions( api );
@@ -136,7 +198,7 @@ describe( 'buildLibraryActions', () => {
 		const rawAction = buildLibraryActions( api ).find(
 			a => a.id === 'delete'
 		) as Action< LibraryItem >;
-		const rows = [ item( { id: '11' } ), item( { id: '12' } ) ];
+		const rows = [ item( { id: '11', type: 'videopress' } ), item( { id: '12', type: 'local' } ) ];
 		const closeModal = jest.fn();
 
 		expect( 'RenderModal' in rawAction ).toBe( true );
@@ -153,7 +215,10 @@ describe( 'buildLibraryActions', () => {
 		expect( api.deleteItems ).not.toHaveBeenCalled();
 
 		await user.click( screen.getByRole( 'button', { name: 'Delete' } ) );
-		expect( api.deleteItems ).toHaveBeenCalledWith( [ '11', '12' ] );
+		expect( api.deleteItems ).toHaveBeenCalledWith( [
+			{ id: '11', type: 'videopress' },
+			{ id: '12', type: 'local' },
+		] );
 		expect( closeModal ).toHaveBeenCalledTimes( 2 );
 	} );
 } );

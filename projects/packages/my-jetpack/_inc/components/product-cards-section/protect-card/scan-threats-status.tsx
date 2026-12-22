@@ -1,13 +1,11 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { useMemo } from 'react';
-import {
-	protectCardShieldInactive as ShieldInactive,
-	protectCardShieldOff as ShieldOff,
-	protectCardShieldPartial as ShieldPartial,
-	protectCardShieldSuccess as ShieldSuccess,
-} from '../../../assets/inline-svgs';
 import useProduct from '../../../data/products/use-product';
 import useMyJetpackConnection from '../../../hooks/use-my-jetpack-connection';
+import ShieldInactive from './assets/shield-inactive.svg';
+import ShieldOff from './assets/shield-off.svg';
+import ShieldPartial from './assets/shield-partial.svg';
+import ShieldSuccess from './assets/shield-success.svg';
 import { ProtectInfoPopover } from './info-popover';
 import { useProtectTooltipCopy } from './use-protect-tooltip-copy';
 import type { FC } from 'react';
@@ -25,12 +23,17 @@ export const ScanAndThreatStatus: FC< ScanAndThreatStatusProps > = ( { data } ) 
 	const {
 		plugins,
 		themes,
-		num_threats: numThreats = 0,
+		threats = [],
 		last_scan_failed: lastScanFailed = false,
 		last_checked: lastChecked = null,
+		status: scanStatus,
 	} = data?.scanData || {};
+	const numThreats = data?.threatCount ?? threats.length;
 
 	const criticalScanThreatCount = useMemo( () => {
+		if ( typeof data?.criticalThreatCount === 'number' ) {
+			return data.criticalThreatCount;
+		}
 		const { core, database, files, num_plugins_threats, num_themes_threats } = data?.scanData || {};
 		const pluginsThreats = num_plugins_threats
 			? plugins.reduce( ( accum, plugin ) => accum.concat( plugin.threats ), [] )
@@ -49,7 +52,7 @@ export const ScanAndThreatStatus: FC< ScanAndThreatStatusProps > = ( { data } ) 
 			( accum, threat ) => ( threat.severity >= 5 ? accum + 1 : accum ),
 			0
 		);
-	}, [ plugins, themes, data?.scanData ] );
+	}, [ plugins, themes, data?.scanData, data?.criticalThreatCount ] );
 
 	if ( isPluginActive && isSiteConnected ) {
 		if ( hasProtectPaidPlan ) {
@@ -71,7 +74,7 @@ export const ScanAndThreatStatus: FC< ScanAndThreatStatusProps > = ( { data } ) 
 		return numThreats ? (
 			<ThreatStatus data={ data } numThreats={ numThreats } />
 		) : (
-			<ScanStatus data={ data } status="partial" />
+			<ScanStatus data={ data } status={ scanStatus === 'disabled' ? 'off' : 'partial' } />
 		);
 	}
 

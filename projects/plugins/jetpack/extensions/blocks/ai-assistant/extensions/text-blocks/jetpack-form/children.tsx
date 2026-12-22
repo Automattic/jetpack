@@ -1,12 +1,12 @@
 /*
  * External dependencies
  */
+import { store as blockEditorStore } from '@wordpress/block-editor';
 import { select, dispatch } from '@wordpress/data';
 /*
  * Internal dependencies
  */
 import { BlockHandler } from '../block-handler';
-import { BlockEditorDispatch } from '../types';
 
 export class JetpackChildrenFormHandler extends BlockHandler {
 	jetpackFormBlockName = 'jetpack/contact-form';
@@ -19,11 +19,9 @@ export class JetpackChildrenFormHandler extends BlockHandler {
 	}
 
 	handleBehavior = ( { context } ) => {
-		const blockEditorDispatch = dispatch( 'core/block-editor' ) as BlockEditorDispatch;
+		const blockEditorDispatch = dispatch( blockEditorStore );
 
-		const { getBlockParentsByBlockName } = select( 'core/block-editor' ) as unknown as {
-			getBlockParentsByBlockName: ( clientId: string, blockName: string ) => string[];
-		};
+		const { getBlockParentsByBlockName } = select( blockEditorStore );
 
 		const jetpackFormClientId = getBlockParentsByBlockName(
 			this.clientId,

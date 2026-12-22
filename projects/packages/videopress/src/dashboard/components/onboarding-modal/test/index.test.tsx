@@ -1,19 +1,32 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { markFirstPublish } from '../../../hooks/use-first-run-state';
+import { markFirstPublish, saveDismissal } from '../../../hooks/use-first-run-state';
 import { useOnboardingCounts } from '../../../hooks/use-onboarding-counts';
+import { useUploadIntake } from '../../../hooks/use-upload-intake';
 import OnboardingModal from '../index';
 
 jest.mock( '../../../hooks/use-onboarding-counts', () => ( {
 	useOnboardingCounts: jest.fn(),
 } ) );
 
+jest.mock( '@wordpress/api-fetch', () => jest.fn( () => Promise.resolve( {} ) ) );
+
+// The dismissal is read from the per-user boot payload, not localStorage.
+type BootWindow = { JPVIDEOPRESS_INITIAL_STATE: { currentUser: { onboardingSeen: boolean } } };
+const setBootOnboardingSeen = ( onboardingSeen: boolean ) => {
+	( window as unknown as BootWindow ).JPVIDEOPRESS_INITIAL_STATE = {
+		currentUser: { onboardingSeen },
+	} as BootWindow[ 'JPVIDEOPRESS_INITIAL_STATE' ];
+};
+const bootOnboardingSeen = () =>
+	( window as unknown as BootWindow ).JPVIDEOPRESS_INITIAL_STATE.currentUser.onboardingSeen;
+
 // The intake pipeline is the Library's own and tested with its hook; the
 // modal only feeds it files. The real hook would stand up a resumable
 // uploader and free-tier queries nothing here needs.
 const mockIntakeFiles = jest.fn( (): number => 1 );
 jest.mock( '../../../hooks/use-upload-intake', () => ( {
-	useUploadIntake: () => mockIntakeFiles,
+	useUploadIntake: jest.fn( () => mockIntakeFiles ),
 } ) );
 
 // Free-tier facts only size the picker's `multiple` here — the intake hook
@@ -106,6 +119,7 @@ type WelcomeWindow = Window & {
 describe( 'OnboardingModal', () => {
 	beforeEach( () => {
 		window.localStorage.clear();
+		setBootOnboardingSeen( false );
 		mockNavigate.mockClear();
 		mockIntakeFiles.mockClear();
 		mockUploadQueue = [];
@@ -126,6 +140,19 @@ describe( 'OnboardingModal', () => {
 		expect( screen.getByRole( 'dialog' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /learn more/i } ) ).toBeInTheDocument();
 		expect( screen.queryByRole( 'button', { name: /move/i } ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		[ 'requests the local count while the modal can still open', () => undefined, true ],
+		[ 'skips the local count once the modal was dismissed', () => saveDismissal(), false ],
+		[ 'skips the local count once VideoPress has been used', () => markFirstPublish(), false ],
+	] )( '%s', ( _label, arrange, includeLocal ) => {
+		arrange();
+		mockCounts( { videoPressCount: 0, localCount: 0, isSettled: true } );
+
+		render( <OnboardingModal /> );
+
+		expect( useOnboardingCounts ).toHaveBeenLastCalledWith( { includeLocal } );
 	} );
 
 	it( 'delivers the migration CTA with the real count when local videos exist', () => {
@@ -181,6 +208,7 @@ describe( 'OnboardingModal', () => {
 		await user.upload( getFilePicker(), file );
 
 		expect( mockIntakeFiles ).toHaveBeenCalledWith( [ file ] );
+		expect( useUploadIntake ).toHaveBeenCalledWith( 'onboarding_intake' );
 		expect( mockNavigate ).toHaveBeenCalledWith( { href: '/' } );
 		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 	} );
@@ -238,13 +266,13 @@ describe( 'OnboardingModal', () => {
 
 	it( 'welcome=1 reopens the modal past every gate and clears the dismissal', () => {
 		mockCounts( { videoPressCount: 4, localCount: 0, isSettled: true } );
-		window.localStorage.setItem( 'jetpack-videopress-onboarding-seen-123-7', '1' );
+		setBootOnboardingSeen( true );
 		mockSearch = { welcome: '1' };
 
 		render( <OnboardingModal /> );
 
 		expect( screen.getByRole( 'dialog' ) ).toBeInTheDocument();
-		expect( window.localStorage.getItem( 'jetpack-videopress-onboarding-seen-123-7' ) ).toBeNull();
+		expect( bootOnboardingSeen() ).toBe( false );
 	} );
 
 	it( 'consumes welcome=1 once per page load, so a dismissal sticks', async () => {
@@ -293,7 +321,7 @@ describe( 'OnboardingModal', () => {
 		// clear was skipped here, and welcome=1 opened nothing for exactly the
 		// reviewer who had dismissed the modal before.
 		mockCounts( { videoPressCount: 4, localCount: 0, isSettled: true } );
-		window.localStorage.setItem( 'jetpack-videopress-onboarding-seen-123-7', '1' );
+		setBootOnboardingSeen( true );
 		window.history.replaceState( {}, '', '/wp-admin/admin.php?page=jetpack-videopress&welcome=1' );
 
 		const Discarded = () => {
@@ -315,7 +343,7 @@ describe( 'OnboardingModal', () => {
 		render( <OnboardingModal /> );
 
 		expect( screen.getByRole( 'dialog' ) ).toBeInTheDocument();
-		expect( window.localStorage.getItem( 'jetpack-videopress-onboarding-seen-123-7' ) ).toBeNull();
+		expect( bootOnboardingSeen() ).toBe( false );
 	} );
 
 	it( 'strips welcome=1 from the URL so a manual reload behaves normally', () => {

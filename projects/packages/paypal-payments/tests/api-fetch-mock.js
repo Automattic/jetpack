@@ -3,5 +3,8 @@
  *
  * @package
  */
-const apiFetch = jest.fn( () => Promise.resolve( {} ) );
+const apiFetch = Object.assign(
+	jest.fn( () => Promise.resolve( {} ) ),
+	{ use: jest.fn() }
+);
 module.exports = apiFetch;
