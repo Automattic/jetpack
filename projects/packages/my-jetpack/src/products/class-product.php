@@ -671,7 +671,20 @@ abstract class Product {
 	 * @return boolean
 	 */
 	public static function has_paid_plan_from_site_feature() {
-		return static::$feature_identifying_paid_plan && static::does_site_have_feature( static::$feature_identifying_paid_plan );
+		$feature = static::get_paid_plan_site_feature();
+
+		return $feature && static::does_site_have_feature( $feature );
+	}
+
+	/**
+	 * The site feature that shows the site has the product's paid plan, which a product can vary by host.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return string
+	 */
+	protected static function get_paid_plan_site_feature() {
+		return static::$feature_identifying_paid_plan;
 	}
 
 	/**
@@ -758,14 +771,14 @@ abstract class Product {
 		if ( is_wp_error( $features ) ) {
 			return array();
 		}
-		$idendifying_feature = static::$feature_identifying_paid_plan;
+		$idendifying_feature = static::get_paid_plan_site_feature();
 		if ( empty( $features['available'] ) ) {
 			return array();
 		}
 		$paid_bundles   = $features['available']->$idendifying_feature ?? array();
 		$current_bundle = Wpcom_Products::get_site_current_plan( true );
 
-		if ( in_array( static::$feature_identifying_paid_plan, $current_bundle['features']['active'], true ) ) {
+		if ( in_array( $idendifying_feature, $current_bundle['features']['active'], true ) ) {
 			$paid_bundles[] = $current_bundle['product_slug'];
 		}
 

@@ -14,6 +14,7 @@ use Automattic\Jetpack\My_Jetpack\Hybrid_Product;
 use Automattic\Jetpack\My_Jetpack\Wpcom_Products;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Status;
+use Automattic\Jetpack\Status\Host;
 use WP_Error;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -122,6 +123,19 @@ class Backup extends Hybrid_Product {
 	 * @var string
 	 */
 	public static $feature_identifying_paid_plan = 'backups';
+
+	/**
+	 * On WordPress.com the feature that identifies a paid Backup plan is `backups-self-serve`.
+	 *
+	 * Personal and Premium have `backups`, but only Business and Commerce can restore and download on their own.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return string
+	 */
+	protected static function get_paid_plan_site_feature() {
+		return ( new Host() )->is_wpcom_platform() ? 'backups-self-serve' : static::$feature_identifying_paid_plan;
+	}
 
 	/**
 	 * Backup initialization
