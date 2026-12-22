@@ -808,7 +808,7 @@ describe( 'NewsletterSettingsApp', () => {
 				emailTrackingProps,
 				{ wpcom_subscription_emails_only_track_if_allowed: true },
 				'Email tracking saved',
-				false,
+				true,
 			],
 		] )(
 			'names %s after auto-save',
