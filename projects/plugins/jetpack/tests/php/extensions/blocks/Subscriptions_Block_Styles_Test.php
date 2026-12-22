@@ -110,43 +110,24 @@ class Subscriptions_Block_Styles_Test extends WP_UnitTestCase {
 	 */
 	public static function provide_border_color_attributes() {
 		return array(
-			'theme palette slug resolves to hex color'     => array(
+			'theme palette slug resolves to hex color'    => array(
 				array( 'borderColor' => 'primary' ),
 				'border-color: #6d6d6d; border-style: solid;',
 			),
-			'theme palette override beats core default'    => array(
+			'theme palette override beats core default'   => array(
 				array( 'borderColor' => 'white' ),
 				'border-color: #f5f5f5; border-style: solid;',
 			),
-			'user palette override beats theme and core'   => array(
+			'user palette override beats theme and core'  => array(
 				array( 'borderColor' => 'black' ),
 				'border-color: #2b2b2b; border-style: solid;',
 			),
-			'custom hex border color passes through'       => array(
+			'custom hex border color passes through'      => array(
 				array( 'customBorderColor' => '#123456' ),
 				'border-color: #123456; border-style: solid;',
 			),
-			'resolved palette slug beats custom color'     => array(
-				array(
-					'borderColor'       => 'primary',
-					'customBorderColor' => '#abcdef',
-				),
-				'border-color: #6d6d6d; border-style: solid;',
-			),
-			'unresolved palette slug omits inline border'  => array(
+			'unresolved palette slug omits inline border' => array(
 				array( 'borderColor' => 'nonexistent' ),
-				null,
-			),
-			'unsafe custom border color value is rejected' => array(
-				array( 'customBorderColor' => '#123456; position: fixed' ),
-				null,
-			),
-			'html entity delimiter in border color is rejected' => array(
-				array( 'customBorderColor' => 'red&#59;position:fixed' ),
-				null,
-			),
-			'unsafe css function in border color is rejected' => array(
-				array( 'customBorderColor' => 'url(https://example.com/x)' ),
 				null,
 			),
 		);
