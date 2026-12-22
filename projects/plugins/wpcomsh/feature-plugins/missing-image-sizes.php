@@ -39,7 +39,8 @@ function wpcomsh_add_missing_image_sizes( $data, $attachment_id ) {
 	$data['sizes'] = array();
 	foreach ( wp_get_registered_image_subsizes() as $name => $size ) {
 		$resized = image_resize_dimensions( $data['width'], $data['height'], $size['width'], $size['height'], $size['crop'] );
-		if ( ! $resized ) {
+		// Filters on `image_resize_dimensions` can return other shapes.
+		if ( ! is_array( $resized ) || empty( $resized[4] ) || empty( $resized[5] ) ) {
 			continue;
 		}
 

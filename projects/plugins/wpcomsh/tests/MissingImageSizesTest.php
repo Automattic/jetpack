@@ -47,6 +47,22 @@ class MissingImageSizesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A plugin filtering `image_resize_dimensions` triggered "Undefined array key 4" and wrote sizes without dimensions.
+	 */
+	public function test_unexpected_resize_dimensions_add_no_sizes() {
+		$this->skip_on_private_site();
+
+		add_filter(
+			'image_resize_dimensions',
+			function () {
+				return array( 0, 0, 0, 0 );
+			}
+		);
+
+		$this->assertSame( array(), wp_get_attachment_metadata( $this->create_image( array() ) )['sizes'] );
+	}
+
+	/**
 	 * Sizes recorded on upload can differ from the current settings, and their files are already in use.
 	 */
 	public function test_recorded_sizes_are_kept() {
