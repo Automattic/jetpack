@@ -1,4 +1,0 @@
-Significance: minor
-Type: changed
-
-Items sold widget: Read from the site's report source. The store's own data leaves out refunded items, while WordPress.com counts them.

@@ -15,6 +15,7 @@ import {
 	WidgetRoot,
 	WidgetState,
 	buildLeaderboardRow,
+	describeError,
 	getReferrerSpamDomain,
 	resolveLeaderboardRowAction,
 	safeHttpUrl,
@@ -175,7 +176,7 @@ function ReferrersInner() {
 
 	// Row matching (per level, so same-named rows at different drill levels can't
 	// cross-match), the row cap, and the comparison-overlap gate live in the merge helper.
-	const { primary, comparisonRows, hasComparison, isLoading, isFetching, isError, refetch } =
+	const { primary, comparisonRows, hasComparison, isLoading, isFetching, isError, error, refetch } =
 		useStatsReferrers( statsParams, { maxRows: WIDGET_ROW_LIMIT } );
 
 	// A domain marked from this widget hides at once; the refetch that marking
@@ -299,13 +300,13 @@ function ReferrersInner() {
 				// flips true, so a transient refetch failure should not replace them.
 				isError={ rows.length === 0 && isError }
 				isEmpty={ rows.length === 0 }
-				error={ {
-					description: __(
+				error={ describeError( error, {
+					retryDescription: __(
 						"We couldn't load referrers. Please try again in a moment.",
 						'jetpack-premium-analytics-pkg'
 					),
-					actions: [ { label: __( 'Retry', 'jetpack-premium-analytics-pkg' ), onClick: refetch } ],
-				} }
+					onRetry: refetch,
+				} ) }
 				empty={ emptyState.empty }
 				renderLoading={ <LeaderboardSkeleton rows={ WIDGET_ROW_LIMIT } /> }
 			>

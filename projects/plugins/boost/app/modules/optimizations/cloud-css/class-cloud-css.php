@@ -276,9 +276,11 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 		$result = $this->generate_cloud_css( $reason, $providers );
 		if ( is_wp_error( $result ) ) {
 			// Some connection errors, such as `tokens_locked`, have no message.
-			$message = $result->get_error_message();
+			// The dashboard recognizes `http_request_failed` and shows its own notice.
+			$code    = $result->get_error_code();
+			$message = 'http_request_failed' === $code ? $code : $result->get_error_message();
 			$state   = new Critical_CSS_State();
-			$state->set_error( $message ? $message : $result->get_error_code() )->save();
+			$state->set_error( $message ? $message : $code )->save();
 
 			// Follow-ups also run through here, so any refused request is retried hourly until the cloud accepts.
 			Cloud_CSS_Followup::schedule();

@@ -1,37 +1,19 @@
 {
 	"name": "automattic/jetpack-monitor",
 	"description": "Downtime monitoring for connected sites: the module's email alerts and status from WordPress.com.",
-	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
+	"type": "jetpack-library",
 	"require": {
 		"php": ">=7.4",
 		"automattic/jetpack-connection": "@dev"
 	},
 	"require-dev": {
-		"yoast/phpunit-polyfills": "^4.0.0",
 		"automattic/jetpack-test-environment": "@dev",
-		"automattic/phpunit-select-config": "@dev"
+		"automattic/phpunit-select-config": "@dev",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
-	"autoload": {
-		"classmap": [
-			"src/"
-		]
-	},
-	"autoload-dev": {
-		"psr-4": {
-			"Automattic\\Jetpack\\Monitor\\": "tests/php"
-		}
-	},
-	"scripts": {
-		"phpunit": [
-			"phpunit-select-config phpunit.#.xml.dist --colors=always"
-		],
-		"test-php": [
-			"@composer phpunit"
-		],
-		"test-php-coverage": [
-			"php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
-		]
+	"suggest": {
+		"automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
 	},
 	"repositories": [
 		{
@@ -44,6 +26,16 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"autoload": {
+		"classmap": [
+			"src/"
+		]
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"Automattic\\Jetpack\\Monitor\\": "tests/php"
+		}
+	},
 	"extra": {
 		"autotagger": true,
 		"branch-alias": {
@@ -58,7 +50,15 @@
 			"::PACKAGE_VERSION": "src/class-monitor.php"
 		}
 	},
-	"suggest": {
-		"automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
+	"scripts": {
+		"phpunit": [
+			"phpunit-select-config phpunit.#.xml.dist --colors=always"
+		],
+		"test-php": [
+			"@composer phpunit"
+		],
+		"test-php-coverage": [
+			"php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
+		]
 	}
 }

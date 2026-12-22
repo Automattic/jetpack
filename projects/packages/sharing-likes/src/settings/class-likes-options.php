@@ -35,7 +35,7 @@ final class Likes_Options {
 	 *
 	 * Use it where the read may run switched to another blog, such as WordPress.com building a Reader feed.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.7.0
 	 */
 	public static function likes_enabled_sitewide_read_only(): bool {
 		/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
@@ -45,7 +45,7 @@ final class Likes_Options {
 	/**
 	 * Whether the Likes display settings show the legacy button where the post shows alone, as `Jetpack_Likes_Settings` decides.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.7.0
 	 *
 	 * @param \WP_Post $post The post.
 	 */

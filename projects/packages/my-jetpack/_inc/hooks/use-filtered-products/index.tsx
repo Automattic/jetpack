@@ -14,7 +14,7 @@ import {
  */
 const useFilteredProducts = () => {
 	const {
-		data: { ownedProducts, unownedProducts },
+		data: { ownedProducts },
 		isLoading,
 		isLoadingError,
 	} = useProductsByOwnership();
@@ -70,11 +70,9 @@ const useFilteredProducts = () => {
 	);
 
 	const filteredOwnedProducts = filterProducts( ownedProducts );
-	const filteredUnownedProducts = filterProducts( unownedProducts );
 
 	return {
 		filteredOwnedProducts,
-		filteredUnownedProducts,
 		isLoading: isLoading || isLoadingProducts,
 		isLoadingError,
 	};

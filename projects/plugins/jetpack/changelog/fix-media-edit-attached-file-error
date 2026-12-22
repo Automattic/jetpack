@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Media: Return an error when an image edit can't be saved, so that retrying applies the edit.

@@ -6,6 +6,7 @@
  */
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 require_once JETPACK__PLUGIN_DIR . 'class.json-api.php';
@@ -117,11 +118,56 @@ class WPCOM_JSON_API_Edit_Media_V1_2_Endpoint_Test extends WP_UnitTestCase {
 	 * @return object|WP_Error
 	 */
 	private function edit_by_url( $download ) {
-		global $blog_id;
-
 		$this->download                      = $download;
 		WPCOM_JSON_API::init()->content_type = 'application/json';
 		WPCOM_JSON_API::init()->post_body    = wp_json_encode( array( 'media_url' => 'https://example.com/new.jpg' ), JSON_UNESCAPED_SLASHES );
+
+		return $this->send_edit();
+	}
+
+	/**
+	 * Upload a new file for the attachment, faking only the step that needs a real HTTP upload.
+	 *
+	 * @param bool $use_endpoint Whether to upload through the endpoint or `Jetpack_Media::edit_media_file()`.
+	 * @return string Path of the uploaded file.
+	 */
+	private function edit_by_upload( $use_endpoint ) {
+		$folder   = dirname( get_attached_file( $this->attachment_id ) );
+		$new_file = $folder . '/' . wp_unique_filename( $folder, 'upload.jpg' );
+		$handle   = \Patchwork\redefine(
+			( $use_endpoint ? 'WPCOM_JSON_API_Edit_Media_v1_2_Endpoint' : 'Jetpack_Media' ) . '::save_temporary_file',
+			function () use ( $new_file ) {
+				copy( __DIR__ . '/../files/jetpack.jpg', $new_file );
+				return array(
+					'file' => $new_file,
+					'type' => 'image/jpeg',
+				);
+			}
+		);
+
+		if ( $use_endpoint ) {
+			WPCOM_JSON_API::init()->content_type = 'application/json';
+			WPCOM_JSON_API::init()->post_body    = wp_json_encode( array( 'media' => array( 'name' => 'upload.jpg' ) ), JSON_UNESCAPED_SLASHES );
+			$result                              = $this->send_edit();
+		} else {
+			$result = Jetpack_Media::edit_media_file( $this->attachment_id, array() );
+		}
+
+		\Patchwork\restore( $handle ); // @phan-suppress-current-line PhanTypeMismatchArgumentNullable -- redefine() returns a handle here.
+
+		$this->assertNotWPError( $result );
+		$this->assertSame( $new_file, get_attached_file( $this->attachment_id ) );
+
+		return $new_file;
+	}
+
+	/**
+	 * Run the endpoint with the request prepared by the caller.
+	 *
+	 * @return object|WP_Error
+	 */
+	private function send_edit() {
+		global $blog_id;
 
 		$endpoint = new WPCOM_JSON_API_Edit_Media_v1_2_Endpoint(
 			array(
@@ -134,7 +180,10 @@ class WPCOM_JSON_API_Edit_Media_V1_2_Endpoint_Test extends WP_UnitTestCase {
 					'$site'     => '(int|string) Site ID or domain',
 					'$media_ID' => '(int) The ID of the media item',
 				),
-				'request_format' => array( 'media_url' => '(string) A URL to replace the media with.' ),
+				'request_format' => array(
+					'media'     => '(array) A file to replace the media with. The `media` type only accepts real HTTP uploads.',
+					'media_url' => '(string) A URL to replace the media with.',
+				),
 			)
 		);
 
@@ -229,14 +278,18 @@ class WPCOM_JSON_API_Edit_Media_V1_2_Endpoint_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A restore that can't update the attached file must fail, but keep the snapshot and the original file.
+	 * A restore that can't update the attached file must fail, but keep the snapshot, the revisions and their files.
 	 */
 	public function test_failed_restore_keeps_the_original() {
 		$image         = file_get_contents( __DIR__ . '/../files/jetpack.jpg' );
 		$original_file = get_attached_file( $this->attachment_id );
 
-		$this->assertNotWPError( $this->edit_by_url( $image ) );
-		$snapshot = Jetpack_Media::get_original_media( $this->attachment_id );
+		$first_edit = $this->edit_by_upload( true );
+		$this->edit_by_upload( true );
+		$snapshot  = Jetpack_Media::get_original_media( $this->attachment_id );
+		$revisions = Jetpack_Media::get_revision_history( $this->attachment_id );
+		$files     = $this->list_files();
+		$this->assertSame( array( basename( $first_edit ) ), array_column( $revisions, 'file' ) );
 
 		$result = $this->with_failing_attached_file_update(
 			function () use ( $image ) {
@@ -246,7 +299,8 @@ class WPCOM_JSON_API_Edit_Media_V1_2_Endpoint_Test extends WP_UnitTestCase {
 
 		$this->assertWPError( $result );
 		$this->assertEquals( $snapshot, Jetpack_Media::get_original_media( $this->attachment_id ) );
-		$this->assertSame( array(), Jetpack_Media::get_revision_history( $this->attachment_id ) );
+		$this->assertEquals( $revisions, Jetpack_Media::get_revision_history( $this->attachment_id ) );
+		$this->assertSame( $files, $this->list_files() );
 		$this->assertFileExists( $original_file );
 	}
 
@@ -267,6 +321,78 @@ class WPCOM_JSON_API_Edit_Media_V1_2_Endpoint_Test extends WP_UnitTestCase {
 		$this->assertSame( $original_file, get_attached_file( $this->attachment_id ) );
 		$this->assertSame( array(), Jetpack_Media::get_revision_history( $this->attachment_id ) );
 		$this->assertFileExists( $original_file );
+		$this->assertSame( basename( $original_file ), basename( wp_get_attachment_metadata( $this->attachment_id )['file'] ) );
+	}
+
+	/**
+	 * A restore deletes the older revisions and keeps the one it adds.
+	 */
+	public function test_restore_only_keeps_the_revision_it_adds() {
+		$original_file = get_attached_file( $this->attachment_id );
+		$old_revision  = $this->edit_by_upload( true );
+		$last_edit     = $this->edit_by_upload( true );
+
+		// WordPress attaches a rotated copy of a photo like this one when it processes it.
+		copy( DIR_TESTDATA . '/images/test-image-rotated-90ccw.jpg', $old_revision );
+		$restored = $this->edit_by_url( '' );
+
+		$this->assertNotWPError( $restored );
+		$this->assertSame( $original_file, get_attached_file( $this->attachment_id ) );
+		$this->assertSame( basename( $original_file ), basename( wp_get_attachment_metadata( $this->attachment_id )['file'] ) );
+		$this->assertSame( array( basename( $last_edit ) ), array_column( $restored->revision_history->items, 'file' ) );
+		$this->assertFileExists( $original_file );
+		$this->assertFileExists( $last_edit );
+		$this->assertFileDoesNotExist( $old_revision );
+	}
+
+	/**
+	 * Data provider for `test_edits_after_a_restore_keep_the_original()`.
+	 *
+	 * @return array
+	 */
+	public static function provide_edits_after_a_restore() {
+		return array(
+			'edit_media_file()'                 => array( false, 1 ),
+			'endpoint, over its revision limit' => array( true, 7 ),
+		);
+	}
+
+	/**
+	 * Cleaning up revisions must not delete the original file, which a restore adds to them. Deleting the item must.
+	 *
+	 * @dataProvider provide_edits_after_a_restore
+	 *
+	 * @param bool $use_endpoint Whether to upload through the endpoint.
+	 * @param int  $edits        Number of edits after the restore.
+	 */
+	#[DataProvider( 'provide_edits_after_a_restore' )]
+	public function test_edits_after_a_restore_keep_the_original( $use_endpoint, $edits ) {
+		$original_file = get_attached_file( $this->attachment_id );
+		$last_edit     = $this->edit_by_upload( $use_endpoint );
+		$created       = array( $original_file, $last_edit );
+
+		$this->assertNotWPError( $this->edit_by_url( '' ) );
+
+		for ( $i = 0; $i < $edits; $i++ ) {
+			$last_edit = $this->edit_by_upload( $use_endpoint );
+			$created[] = $last_edit;
+		}
+
+		$this->assertFileExists( $original_file );
+		$this->assertFileExists( str_replace( '.jpg', '-150x150.jpg', $original_file ) );
+		$this->assertNotContains( basename( $original_file ), array_column( Jetpack_Media::get_revision_history( $this->attachment_id ), 'file' ) );
+		$this->assertSame( basename( $last_edit ), basename( wp_get_attachment_metadata( $this->attachment_id )['file'] ) );
+
+		$this->assertNotWPError( $this->edit_by_url( '' ) );
+		$this->assertSame( $original_file, get_attached_file( $this->attachment_id ) );
+
+		$this->edit_by_upload( $use_endpoint );
+		wp_delete_attachment( $this->attachment_id, true );
+
+		foreach ( $created as $file ) {
+			$this->assertFileDoesNotExist( $file );
+			$this->assertFileDoesNotExist( str_replace( '.jpg', '-150x150.jpg', $file ) );
+		}
 	}
 
 	/**

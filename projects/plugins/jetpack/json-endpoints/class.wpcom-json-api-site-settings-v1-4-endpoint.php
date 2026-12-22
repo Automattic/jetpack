@@ -180,7 +180,7 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint extends WPCOM_JSON_API_Site_Set
 	/**
 	 * Include paywall rules for Simple sites.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.6
 	 * @return array
 	 */
 	public function get_settings_response() {
@@ -197,7 +197,7 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint extends WPCOM_JSON_API_Site_Set
 	/**
 	 * Save paywall rules independently so a stale revision cannot partially apply a settings update.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.6
 	 * @return array|WP_Error
 	 */
 	public function update_settings() {

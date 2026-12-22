@@ -667,7 +667,7 @@ class Main_Features {
 			 * Runs on every read of the catalog, so a callback should do no lookups. A read of My Jetpack's features or products from inside it gets the catalog as built.
 			 *
 			 * @since 6.22.0
-			 * @since $$next-version$$ Also reads `included_highlights` and `included_long_description`.
+			 * @since 6.23.7 Also reads `included_highlights` and `included_long_description`.
 			 *
 			 * @param array<string, array<string, mixed>> $definitions Feature definitions keyed by feature slug, as Main_Features::get_feature_definitions() describes them.
 			 */

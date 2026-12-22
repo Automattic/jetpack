@@ -195,7 +195,7 @@ class Jetpack_Memberships_Paywall_Rules {
 		/**
 		 * Invalidate copies of posts whose effective paywall access may have changed.
 		 *
-		 * @since $$next-version$$
+		 * @since 16.6
 		 * @param int $blog_id Site ID.
 		 * @param int $post_id Post ID or zero for the entire site.
 		 */

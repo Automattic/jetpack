@@ -145,7 +145,7 @@ class Anti_Spam extends Product {
 	 * WordPress.com grants `antispam` only from Business up, though every plan gets the full Akismet service.
 	 * Off WordPress.com a free Akismet key grants `akismet` too, so there it proves nothing.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.23.7
 	 *
 	 * @return boolean
 	 */

@@ -213,6 +213,10 @@ class Manager {
 		add_action( 'pre_update_jetpack_option_user_tokens', array( $manager, 'unbind_wpcom_user_ids_for_new_tokens' ), 10, 2 );
 		add_action( 'jetpack_user_authorized', array( $manager, 'reconcile_protected_owner' ) );
 
+		// While the owner still exists, so get_connection_owner_id() still finds them.
+		add_action( 'delete_user', array( $manager, 'maybe_replace_removed_owner' ), 9, 1 );
+		add_action( 'remove_user_from_blog', array( $manager, 'maybe_replace_removed_owner' ), 8, 1 );
+
 		// Unlink user before deleting the user from WP.com.
 		add_action( 'deleted_user', array( $manager, 'disconnect_user_force' ), 9, 1 );
 		add_action( 'remove_user_from_blog', array( $manager, 'disconnect_user_force' ), 9, 1 );
@@ -895,7 +899,7 @@ class Manager {
 	/**
 	 * The connected administrators other than the owner, who are the users update_connection_owner() accepts as a new owner.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.24.0
 	 *
 	 * @return WP_User[]
 	 */
@@ -2185,7 +2189,7 @@ class Manager {
 	 * @since 9.3.0 Refused while ownership is locked.
 	 * @since 9.9.0 The anchored owner passes the lock, and moving the site off them
 	 *                         releases the anchor.
-	 * @since $$next-version$$ Added the `$signer_id` parameter.
+	 * @since 9.24.0 Added the `$signer_id` parameter.
 	 *
 	 * @param int      $new_owner_id The ID of the user to become the connection owner.
 	 * @param int|null $signer_id    The user whose token signs the change, 0 for the blog token. Defaults to the current user.
@@ -2346,7 +2350,7 @@ class Manager {
 	 * @since 9.9.0 Returns what WordPress.com answered rather than casting it, so a
 	 *                         report of what the switch did can be read. Still falsy on failure.
 	 *
-	 * @since $$next-version$$ Added the `$signer_id` parameter.
+	 * @since 9.24.0 Added the `$signer_id` parameter.
 	 *
 	 * @param int      $new_owner_id The ID of the user to become the connection owner.
 	 * @param int|null $signer_id    The user whose token signs the request, 0 for the blog token. Defaults to the current user.
@@ -4208,7 +4212,7 @@ class Manager {
 	 * Runs before the capabilities meta is written, while get_userdata() still reads the old roles.
 	 *
 	 * @internal Hooked on `update_user_meta`.
-	 * @since $$next-version$$
+	 * @since 9.24.0
 	 *
 	 * @param int    $meta_id  The meta ID.
 	 * @param int    $user_id  The user whose meta is about to change.
@@ -4244,7 +4248,7 @@ class Manager {
 	 * Compared once the request is done, so a role taken away and given back, or a second role, sends nothing.
 	 *
 	 * @internal Hooked on `shutdown` by remember_user_role().
-	 * @since $$next-version$$
+	 * @since 9.24.0
 	 */
 	public function send_user_role_changes() {
 		foreach ( self::$user_roles_before as $blog_id => $roles_before ) {
@@ -4275,7 +4279,7 @@ class Manager {
 	 * Where it can't be handed on, the `connection_owner_not_admin` error tells the other administrators.
 	 *
 	 * @internal Hooked on `shutdown` by remember_user_role().
-	 * @since $$next-version$$
+	 * @since 9.24.0
 	 */
 	public function maybe_replace_demoted_owner() {
 		foreach ( self::$user_roles_before as $blog_id => $sent_roles ) {
@@ -4292,11 +4296,32 @@ class Manager {
 	}
 
 	/**
+	 * Hands the connection on when its owner is deleted or removed from the site, before disconnect_user_force() unlinks them.
+	 *
+	 * @internal Hooked on `delete_user` and `remove_user_from_blog`.
+	 * @since $$next-version$$
+	 *
+	 * @param int $user_id The user being deleted or removed.
+	 */
+	public function maybe_replace_removed_owner( $user_id ) {
+		if ( (int) $user_id !== (int) $this->get_connection_owner_id() ) {
+			return;
+		}
+
+		$status = new Status();
+		if ( $status->is_offline_mode() || $status->in_safe_mode() ) {
+			return;
+		}
+
+		$this->maybe_transfer_owner_to_another_admin();
+	}
+
+	/**
 	 * Hands the connection to the connected administrator with the lowest user ID other than its owner, as Sync used to pick.
 	 *
 	 * Where ownership is locked, the site is on VIP, nobody can take over, or the switch is refused, the owner stays.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.24.0
 	 */
 	public function maybe_transfer_owner_to_another_admin() {
 		// A protected owner locks ownership to the current owner, whatever their role or connection.

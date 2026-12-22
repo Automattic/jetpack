@@ -292,8 +292,13 @@ class Jetpack_Media {
 
 		$pathname = $dirname . '/' . $filename;
 
+		$attached_file = get_post_meta( $media_id, '_wp_attached_file', true );
+
 		// remove thumbnails.
 		$metadata = wp_generate_attachment_metadata( $media_id, $pathname );
+
+		// Generating metadata for a revision can attach its scaled, rotated or converted copy, so reattach the file it had before.
+		update_post_meta( $media_id, '_wp_attached_file', $attached_file );
 
 		if ( isset( $metadata ) && isset( $metadata['sizes'] ) ) {
 			foreach ( $metadata['sizes'] as $properties ) {
@@ -312,7 +317,7 @@ class Jetpack_Media {
 	 *   'to' =>   (int) <to>,
 	 * )
 	 *
-	 * Also, it removes the file defined in each item.
+	 * Also, it removes the file defined in each item, except the original media file.
 	 *
 	 * @param int   $media_id - media post ID.
 	 * @param array $criteria - criteria to remove the items.
@@ -325,6 +330,8 @@ class Jetpack_Media {
 			$revision_history = self::get_revision_history( $media_id );
 		}
 
+		$original = self::get_original_media( $media_id );
+
 		$from = $criteria['from'];
 		$to   = $criteria['to'] ? $criteria['to'] : ( $from + 1 );
 
@@ -335,7 +342,12 @@ class Jetpack_Media {
 			}
 
 			array_splice( $revision_history, $from, 1 );
-			self::delete_media_history_file( $media_id, $removed_item[0]->file );
+
+			// Keep a revision's file when it's the original's (the edit after a restore saves one), as "Restore original" needs it.
+			$is_original_file = $original && $original->file === $removed_item[0]->file;
+			if ( ! $is_original_file ) {
+				self::delete_media_history_file( $media_id, $removed_item[0]->file );
+			}
 		}
 
 		// override all history items.
@@ -409,24 +421,23 @@ class Jetpack_Media {
 	 * @return array results of removing these files
 	 */
 	public static function clean_revision_history( $media_id ) {
-		self::clean_original_media( $media_id );
-
 		$revision_history = self::get_revision_history( $media_id );
 		$total            = count( $revision_history );
 		$updated_history  = array();
 
-		if ( $total < 1 ) {
-			return $updated_history;
+		if ( $total > 0 ) {
+			$updated_history = self::remove_items_from_revision_history(
+				$media_id,
+				array(
+					'from' => 0,
+					'to'   => $total,
+				),
+				$revision_history
+			);
 		}
 
-		$updated_history = self::remove_items_from_revision_history(
-			$media_id,
-			array(
-				'from' => 0,
-				'to'   => $total,
-			),
-			$revision_history
-		);
+		// Do this last, or the original would be deleted twice when it's also a revision.
+		self::clean_original_media( $media_id );
 
 		return $updated_history;
 	}

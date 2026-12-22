@@ -16,7 +16,7 @@ namespace Automattic\Jetpack\Activity_Log;
  */
 class Package_Version {
 
-	const PACKAGE_VERSION = '0.7.16';
+	const PACKAGE_VERSION = '0.7.17';
 
 	const PACKAGE_SLUG = 'activity-log';
 
