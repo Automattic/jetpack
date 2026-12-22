@@ -51,7 +51,7 @@
 		"qrcode": "^1.5.4",
 		"react": "19.3.0",
 		"react-dom": "19.3.0",
-		"webpack": "5.113.0",
+		"webpack": "5.114.1",
 		"webpack-cli": "7.2.1"
 	},
 	"devDependencies": {

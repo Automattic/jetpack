@@ -4,7 +4,7 @@ Tags: jetpack, backup, restore
 Requires at least: 7.1
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 4.2
+Stable tag: 4.3
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -175,17 +175,19 @@ No, Jetpack VaultPress Backup does not currently support split site or split hom
 2. Your site backups are stored in multiple locations on our world-class cloud infrastructure so you can recover them at any moment.
 
 == Changelog ==
-### 4.2 - 2026-12-17
+### 4.3 - 2026-12-21
+#### Added
+- Connection: Warn when the site cannot verify WordPress.com's SSL certificate, and stop recommending a reconnect that cannot fix a failed request.
+
 #### Changed
-- Admin menu: Draw a smaller Jetpack menu icon on WordPress 7.2 and later, so it sits better beside the new line icons, and center it vertically in the folded and mobile menus.
-- Connection: Let any connected administrator transfer connection ownership, not only the current owner.
-- My Jetpack: Compare free and paid Social features alongside Jetpack Pro when available.
+- Admin menu: Draw the Jetpack menu icon on WordPress 7.2 and later as an outline with filled bolts, at the same size as the new line icons.
+- Connection: Show the site as disconnected on the Connectors card as soon as disconnecting it succeeds.
+- Connection: When the connection owner is no longer an administrator, hand the connection to another connected administrator where the site allows it.
+- My Jetpack: Show what your plan includes in a feature's details on the Features tab, instead of free and paid tiers, when you already pay for it.
 
 #### Fixed
-- Connection: Improve the security of requests to WordPress.com.
-- My Jetpack: Show an error with a Reload button when the Overview can't load the site's features.
-- My Jetpack: Show consistent discount percentages and billing periods when comparing upgrade offers.
-- My Jetpack: Show Jetpack Pro alongside Backup in the pricing table and keep the "Popular upgrade" label readable.
+- Abilities: Stop asking WordPress.com for the site's plan each time abilities load, which sent repeated requests on sites using plugins like Elementor.
+- Sync: Stop the plugin and theme file editors from emptying a file when WordPress reverts a rejected edit.
 
 --------
 

@@ -1,4 +1,0 @@
-Significance: minor
-Type: added
-
-Add a disconnectSite store action that records a site disconnect in the connection store, and use it in DisconnectDialog.

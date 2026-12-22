@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Newsletter: Prevent subscriber avatars from shrinking on rows with long email addresses in the Subscribers list.

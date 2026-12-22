@@ -11,6 +11,7 @@ export { useProductDetails } from './hooks/use-product-details';
 export { useReportSessionsByDevice } from './hooks/use-report-sessions-by-device';
 export { useReportVisitorsByLocation } from './hooks/use-report-visitors-by-location';
 export { useReportVisitors } from './hooks/use-report-visitors';
+export { useRefusableReport } from './hooks/use-refusable-report';
 export {
 	ORDER_ATTRIBUTION_VIEWS,
 	type OrderAttributionView,

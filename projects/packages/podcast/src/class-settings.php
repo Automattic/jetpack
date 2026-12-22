@@ -285,7 +285,7 @@ class Settings {
 	 * A numeric ID whose term was deleted means "not configured" — the slug
 	 * is not consulted in that case.
 	 *
-	 * @since $$next-version$$
+	 * @since 2.4.0
 	 * @return int
 	 */
 	public static function resolve_category_id(): int {
@@ -338,7 +338,7 @@ class Settings {
 	 * Podcast feed URLs (canonical and common WordPress feed variants) to purge
 	 * from page and edge caches when the feed redirect changes.
 	 *
-	 * @since $$next-version$$
+	 * @since 2.4.0
 	 * @param int|null $category_id Optional category ID; defaults to {@see self::resolve_category_id()}.
 	 * @return string[]
 	 */
@@ -373,7 +373,7 @@ class Settings {
 	/**
 	 * Purge cached podcast feed responses from Batcache and the host edge cache.
 	 *
-	 * @since $$next-version$$
+	 * @since 2.4.0
 	 * @param int|null $category_id Optional category ID; defaults to {@see self::resolve_category_id()}.
 	 * @return string[] Purged URLs.
 	 */
@@ -399,7 +399,7 @@ class Settings {
 		 *
 		 * Handled by the WP Cloud / Atomic edge-cache mu-plugin; a no-op where not hooked.
 		 *
-		 * @since $$next-version$$
+		 * @since 2.4.0
 		 * @param string[] $urls Podcast feed URLs to purge.
 		 */
 		do_action( 'edge_cache_purge_uris', $urls );
@@ -493,7 +493,7 @@ class Settings {
 	 * Validate a feed redirect URL without DNS lookups (HTTP/HTTPS, <= REDIRECT_URL_MAX_LENGTH,
 	 * dot-separated host, no credentials, and not pointing at this site's own podcast feed).
 	 *
-	 * @since $$next-version$$
+	 * @since 2.4.0
 	 * @param mixed $value Candidate URL.
 	 * @return string Sanitized URL, or `''` if invalid.
 	 */
@@ -520,7 +520,7 @@ class Settings {
 	 * Normalized hostnames belonging to this site (used to block redirect loops
 	 * through primary or alias domains).
 	 *
-	 * @since $$next-version$$
+	 * @since 2.4.0
 	 * @param string $current_feed Optional canonical podcast feed URL.
 	 * @return string[]
 	 */
@@ -545,7 +545,7 @@ class Settings {
 		 * after filtering. Hosting platforms with mapped domains or aliases (such as
 		 * WordPress.com) can append those hostnames here.
 		 *
-		 * @since $$next-version$$
+		 * @since 2.4.0
 		 * @param string[] $hosts        Hostnames belonging to the site.
 		 * @param string   $current_feed Canonical podcast feed URL.
 		 */
@@ -604,7 +604,7 @@ class Settings {
 	/**
 	 * Sanitize `podcasting_redirect_url` on write (empty clears; invalid preserves existing).
 	 *
-	 * @since $$next-version$$
+	 * @since 2.4.0
 	 * @param mixed $value Raw input.
 	 * @return string
 	 */
@@ -619,7 +619,7 @@ class Settings {
 	/**
 	 * Stored feed redirect URL, validated on read (Sync writes skip sanitizers).
 	 *
-	 * @since $$next-version$$
+	 * @since 2.4.0
 	 * @return string
 	 */
 	public static function redirect_url(): string {
@@ -629,7 +629,7 @@ class Settings {
 	/**
 	 * Whether two URLs match after normalizing scheme, `www.`, default ports, trailing slashes, and `redirect`.
 	 *
-	 * @since $$next-version$$
+	 * @since 2.4.0
 	 * @param string $url_a First URL.
 	 * @param string $url_b Second URL.
 	 * @return bool

@@ -16,7 +16,7 @@ use Automattic\Jetpack\Roles;
  *
  * Responsible for syncing user data changes.
  *
- * @deprecated $$next-version$$ Connection sends role changes itself; this only runs alongside a Connection package that predates it.
+ * @deprecated 5.9.3 Connection sends role changes itself; this only runs alongside a Connection package that predates it.
  */
 class Users {
 	/**
