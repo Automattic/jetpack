@@ -538,6 +538,7 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertSame( 'gutenberg', Agents_Manager::get_active_variant() );
 		$this->assertSame( array(), WPCOM_Agent_Teaser::add_inline_data( array() ) );
+		wp_enqueue_script( 'agents-manager', 'https://example.com/agents-manager.js', array(), '1', true );
 		$admin_bar = new \WP_Admin_Bar();
 		WPCOM_Agent_Teaser::add_admin_bar_button( $admin_bar );
 		$this->assertNull( $admin_bar->get_node( 'agents-manager-ai-chat' ) );

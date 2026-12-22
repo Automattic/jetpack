@@ -176,8 +176,8 @@ class WPCOM_Agent_Teaser {
 	/**
 	 * Asks the Agents Manager for the teaser bundle where it would load nothing.
 	 *
-	 * A variant that is already set is kept: the real agent, or another integration, is loading. The user is
-	 * assigned only here, after that check, so nobody enters the experiment where the teaser cannot show.
+	 * A variant that is already set is kept: the real agent, or another integration, is loading. Of this class's
+	 * editor hooks, only this one assigns the user, after that check, so none assigns where the teaser cannot load.
 	 *
 	 * @param string|null $variant The resolved variant, or null to not load.
 	 * @return string|null
