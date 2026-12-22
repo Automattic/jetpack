@@ -413,7 +413,9 @@ class Red_Bubble_Notifications {
 	 * @return void
 	 */
 	public static function record_purchases_fingerprint( $purchases ) {
-		$fingerprint = md5( (string) wp_json_encode( $purchases, JSON_UNESCAPED_SLASHES ) );
+		// Leave out display text WPCOM translates, so a change of language alone doesn't count as a purchase change.
+		$translated  = array_flip( array( 'product_name', 'expiry_message' ) );
+		$fingerprint = md5( (string) wp_json_encode( array_map( fn( $purchase ) => array_diff_key( (array) $purchase, $translated ), (array) $purchases ), JSON_UNESCAPED_SLASHES ) );
 		if ( get_option( self::PURCHASES_FINGERPRINT_OPTION ) !== $fingerprint ) {
 			update_option( self::PURCHASES_FINGERPRINT_OPTION, $fingerprint, true );
 		}
@@ -444,6 +446,8 @@ class Red_Bubble_Notifications {
 		$connection = new Connection_Manager();
 		$state      = array(
 			get_current_user_id(),
+			// Alerts other plugins add can carry text translated into the user's language.
+			get_user_locale(),
 			// Cast, since it reads as an int right after an update and as a string on later requests.
 			(int) get_option( self::CACHE_GENERATION_OPTION, 0 ),
 			get_option( self::PURCHASES_FINGERPRINT_OPTION, '' ),

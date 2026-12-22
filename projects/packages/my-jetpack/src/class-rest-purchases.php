@@ -7,7 +7,6 @@
 
 namespace Automattic\Jetpack\My_Jetpack;
 
-use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use WP_Error;
 
@@ -60,20 +59,18 @@ class REST_Purchases {
 	/**
 	 * Site purchases endpoint.
 	 *
-	 * @return array|WP_Error of site purchases.
+	 * Every admin shares one lookup, so product names aren't translated into each admin's language.
+	 *
+	 * @return \WP_REST_Response|WP_Error The site purchases.
 	 */
 	public static function get_site_current_purchases() {
-		$site_id           = \Jetpack_Options::get_option( 'id' );
-		$wpcom_endpoint    = sprintf( '/upgrades?site=%1$d&locale=%2$s', $site_id, get_user_locale() );
-		$wpcom_api_version = '1.2';
-		$response          = Client::wpcom_json_api_request_as_blog( $wpcom_endpoint, $wpcom_api_version );
-		$response_code     = wp_remote_retrieve_response_code( $response );
-		$body              = json_decode( wp_remote_retrieve_body( $response ) );
+		$purchases = Wpcom_Products::get_site_current_purchases();
 
-		if ( is_wp_error( $response ) || empty( $response['body'] ) || 200 !== $response_code ) {
-			return new WP_Error( 'site_data_fetch_failed', 'Site data fetch failed', array( 'status' => $response_code ? $response_code : 400 ) );
+		if ( ! is_array( $purchases ) ) {
+			$data = is_wp_error( $purchases ) ? $purchases->get_error_data() : null;
+			return new WP_Error( 'site_data_fetch_failed', 'Site data fetch failed', array( 'status' => $data['status'] ?? 400 ) );
 		}
 
-		return rest_ensure_response( $body );
+		return rest_ensure_response( $purchases );
 	}
 }

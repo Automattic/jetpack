@@ -612,4 +612,50 @@ class Red_Bubble_Notifications_Test extends TestCase {
 		$expires = (int) get_option( '_transient_timeout_' . Red_Bubble_Notifications::get_cache_key() );
 		$this->assertEqualsWithDelta( time() + $lifetime, $expires, 5 );
 	}
+
+	/**
+	 * Purchases that differ only in translated text keep the fingerprint; a change WPCOM reports does not.
+	 *
+	 * @param array $changed Fields that differ in the second lookup.
+	 * @param bool  $same    Whether the fingerprint stays the same.
+	 *
+	 * @dataProvider provide_purchase_changes
+	 */
+	#[DataProvider( 'provide_purchase_changes' )]
+	public function test_purchases_fingerprint_ignores_translated_text( $changed, $same ) {
+		$purchase = array(
+			'ID'             => '1',
+			'product_slug'   => 'jetpack_complete',
+			'product_name'   => 'Jetpack Complete',
+			'expiry_message' => 'Expires on January 1',
+			'expiry_date'    => '2027-01-01T00:00:00+00:00',
+			'expiry_status'  => 'active',
+		);
+
+		Red_Bubble_Notifications::record_purchases_fingerprint( array( (object) $purchase ) );
+		$before = get_option( 'my_jetpack_red_bubble_purchases_fingerprint' );
+		Red_Bubble_Notifications::record_purchases_fingerprint( array( (object) array_merge( $purchase, $changed ) ) );
+
+		$this->assertSame( $same, get_option( 'my_jetpack_red_bubble_purchases_fingerprint' ) === $before );
+	}
+
+	/**
+	 * Data provider for test_purchases_fingerprint_ignores_translated_text.
+	 *
+	 * @return array
+	 */
+	public static function provide_purchase_changes() {
+		return array(
+			'translated name and message' => array(
+				array(
+					'product_name'   => 'Jetpack Komplett',
+					'expiry_message' => 'Läuft am 1. Januar ab',
+				),
+				true,
+			),
+			'renewed'                     => array( array( 'expiry_date' => '2028-01-01T00:00:00+00:00' ), false ),
+			'expired'                     => array( array( 'expiry_status' => 'expired' ), false ),
+			'tier upgraded'               => array( array( 'current_price_tier_slug' => 'tier_2' ), false ),
+		);
+	}
 }
