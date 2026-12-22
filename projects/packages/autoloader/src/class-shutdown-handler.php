@@ -68,9 +68,9 @@ class Shutdown_Handler {
 			return;
 		}
 
-		// We don't want to waste time saving a cache that hasn't changed. An empty list is still saved when there
-		// is no cache, because WordPress queries the database for a missing transient on every request.
-		if ( $this->cached_plugins === $plugins && $this->plugins_handler->has_cache() ) {
+		// We don't want to waste time saving a cache that hasn't changed, or to undo its deletion. An empty list is still
+		// saved when there is no cache: without a persistent object cache, a missing transient costs a query per request.
+		if ( $this->cached_plugins === $plugins && ( ! empty( $plugins ) || $this->plugins_handler->has_cache() ) ) {
 			return;
 		}
 
