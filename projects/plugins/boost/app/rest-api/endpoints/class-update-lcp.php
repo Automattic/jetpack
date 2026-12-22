@@ -63,10 +63,28 @@ class Update_LCP implements Endpoint {
 			return $api_successful;
 		}
 
+		// Persist the raw LCP reports only for a key the state has. Storing any other key (a page
+		// removed from the cornerstone list, or a late/duplicate callback after a reset) would
+		// orphan reports in jb_store_lcp that the render path later serves with no matching
+		// lcp_state entry to gate them.
+		$known_keys = array_column( $state->state['pages'] ?? array(), 'key' );
+		foreach ( $pages as $entry ) {
+			if ( in_array( $entry['key'], $known_keys, true ) ) {
+				$storage->store_lcp( $entry['key'], $entry['reports'] );
+			}
+		}
+
+		// Another callback may have saved its pages during the writes above. This narrows that race
+		// but doesn't remove it, so keep slow work out of the lines between here and save().
+		$state->refresh();
+
 		$update_errors = array();
 		$applied       = 0;
 		foreach ( $pages as $entry ) {
-			if ( $entry['success'] ) {
+			if ( ! in_array( $entry['key'], $known_keys, true ) ) {
+				// Its report wasn't stored, even if a new run has added the page since.
+				$result = new \WP_Error( 'invalid_page_key', 'Unknown page key' );
+			} elseif ( $entry['success'] ) {
 				$result = $state->set_page_success( $entry['key'] );
 			} else {
 				$errors = array();
@@ -88,12 +106,6 @@ class Update_LCP implements Endpoint {
 			}
 
 			++$applied;
-
-			// Persist the raw LCP reports only for a key that actually applied to the state. Storing
-			// a rejected key (a page removed from the cornerstone list, or a late/duplicate callback
-			// after a reset) would orphan reports in jb_store_lcp that the render path later serves
-			// with no matching lcp_state entry to gate them.
-			$storage->store_lcp( $entry['key'], $entry['reports'] );
 
 			// Failures must have an array of urls.
 			// @TODO: figure out what to do with failures.
