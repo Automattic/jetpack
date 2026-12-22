@@ -64,7 +64,7 @@
 		}
 
 		&.is-selected {
-			outline: 4px solid var(--wpds-color-stroke-interactive-brand-active);
+			outline: 4px solid var(--wp-admin-theme-color);
 
 			// Disable filters when selected
 			filter: none;
