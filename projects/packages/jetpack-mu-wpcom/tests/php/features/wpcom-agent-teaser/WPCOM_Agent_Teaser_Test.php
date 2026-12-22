@@ -448,6 +448,21 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * A screen opened with the agent's open flag still gets it on the success link only, so the teaser
+	 * bundle can tell the success link's own arguments from the page's.
+	 */
+	public function test_editor_teaser_data_keeps_the_open_flag_off_the_cancel_link() {
+		$this->activate_teaser();
+		$GLOBALS['pagenow']     = 'site-editor.php';
+		$_SERVER['REQUEST_URI'] = '/wp-admin/site-editor.php?p=%2Fpage%2F10&canvas=edit&ai-open=true';
+
+		$query = self::query_of( WPCOM_Agent_Teaser::add_inline_data( array() )['teaser']['upgradeUrl'] );
+
+		$this->assertSame( 'http://example.org/wp-admin/site-editor.php?p=%2Fpage%2F10&canvas=edit&ai-open=true&agent-ready=true', $query['redirect_to'] );
+		$this->assertSame( 'http://example.org/wp-admin/site-editor.php?p=%2Fpage%2F10&canvas=edit', $query['cancel_to'] );
+	}
+
+	/**
 	 * A customer back from an upgrade is told the agent is ready, and only once it is on.
 	 *
 	 * @dataProvider ready_notice_requests

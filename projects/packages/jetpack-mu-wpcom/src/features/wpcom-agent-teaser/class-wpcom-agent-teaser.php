@@ -349,6 +349,9 @@ class WPCOM_Agent_Teaser {
 	 *
 	 * A new post comes back to its own edit screen: the new-post screen would start another draft.
 	 *
+	 * It never carries `ai-open`, which only the success link adds: the teaser bundle tells the success
+	 * link's own arguments from the page's by what the cancel link lacks.
+	 *
 	 * @return string
 	 */
 	private static function get_editor_return_url() {
@@ -361,7 +364,7 @@ class WPCOM_Agent_Teaser {
 			}
 		}
 
-		return wpcom_expiry_notices_current_url();
+		return remove_query_arg( 'ai-open', wpcom_expiry_notices_current_url() );
 	}
 }
 
