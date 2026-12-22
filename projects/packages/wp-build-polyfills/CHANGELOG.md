@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.5] - 2026-12-21
+### Changed
+- Update dependencies.
+
 ## [0.8.4] - 2026-12-16
 ### Changed
 - Update package dependencies. [#55217]
@@ -268,6 +272,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Add @wordpress/ui to devDependencies so the boot module bundles it instead of externalizing it as an unregistered wp-ui script handle, which caused a blank page at runtime. [#47727]
 
+[0.8.5]: https://github.com/Automattic/jetpack-wp-build-polyfills/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/Automattic/jetpack-wp-build-polyfills/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/Automattic/jetpack-wp-build-polyfills/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/Automattic/jetpack-wp-build-polyfills/compare/v0.8.1...v0.8.2

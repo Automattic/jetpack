@@ -187,8 +187,19 @@ class Jetpack_Sitemap_Manager {
 			return;
 		}
 
+		global $wp_rewrite;
+
+		$target  = jetpack_sitemap_uri();
+		$request = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
 		$this->prevent_caching();
-		wp_safe_redirect( jetpack_sitemap_uri(), 301, 'Jetpack' );
+
+		// Core also maps /sitemap.xml to sitemap=index, so redirecting it would loop. Let core render its index instead.
+		if ( $wp_rewrite->using_permalinks() && wp_parse_url( $target, PHP_URL_PATH ) === explode( '?', $request, 2 )[0] ) {
+			remove_action( 'template_redirect', 'redirect_canonical' );
+			return;
+		}
+
+		wp_safe_redirect( $target, 301, 'Jetpack' );
 		exit;
 	}
 
@@ -370,7 +381,6 @@ class Jetpack_Sitemap_Manager {
 	private function prevent_caching() {
 		nocache_headers();
 		if ( function_exists( 'batcache_cancel' ) ) {
-			// @phan-suppress-next-line PhanUndeclaredFunction -- Optional Batcache API, guarded above.
 			batcache_cancel();
 		}
 	}

@@ -40,6 +40,7 @@
 		"eslint": "10.17.0",
 		"eslint-config-prettier": "10.2.0",
 		"eslint-import-resolver-typescript": "4.4.6",
+		"eslint-plugin-composer-json": "workspace:*",
 		"eslint-plugin-es-x": "10.1.0",
 		"eslint-plugin-import": "2.32.0",
 		"eslint-plugin-jest": "29.17.5",

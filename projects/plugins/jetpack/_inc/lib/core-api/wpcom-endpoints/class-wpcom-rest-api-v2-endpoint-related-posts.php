@@ -84,8 +84,12 @@ class WPCOM_REST_API_V2_Endpoint_Related_Posts extends WP_REST_Controller {
 	 * - options: Array of options for Related Posts.
 	 */
 	public function get_options() {
-		$options = Jetpack_Options::get_option( 'relatedposts', array() );
-		$enabled = isset( $options['enabled'] ) ? (bool) $options['enabled'] : false;
+		if ( ! class_exists( 'Jetpack_RelatedPosts' ) ) {
+			require_once JETPACK__PLUGIN_DIR . 'modules/related-posts/jetpack-related-posts.php';
+		}
+		$options = \Jetpack_RelatedPosts::init()->get_options();
+		$options = is_array( $options ) ? $options : array();
+		$enabled = ! empty( $options['enabled'] );
 
 		return rest_ensure_response(
 			array(

@@ -10,6 +10,7 @@ const TRANSFORMED_NODE_MODULES = [
 	// esm-only
 	'marked/',
 	'uuid/',
+	'cookie/',
 	'@wordpress/theme/',
 	// loaded as ESM through jest-resolver.js; remove with its forceEsmPackages
 	'@wordpress/components/',

@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Shortcodes: Give the Google Maps embed an accessible title, and keep a title set on a pasted Google Maps iframe.

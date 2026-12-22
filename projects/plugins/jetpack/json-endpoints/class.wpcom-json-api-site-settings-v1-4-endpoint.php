@@ -180,13 +180,16 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint extends WPCOM_JSON_API_Site_Set
 	/**
 	 * Include paywall rules for Simple sites.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.6
 	 * @return array
 	 */
 	public function get_settings_response() {
 		$response = parent::get_settings_response();
 		if ( isset( $response['settings'] ) && $this->supports_paywall_rules() ) {
-			$response['settings']['jetpack_paywall_rules'] = Jetpack_Memberships_Paywall_Rules_Settings::get();
+			$rules = Jetpack_Memberships_Paywall_Rules_Settings::get();
+			if ( ! is_wp_error( $rules ) ) {
+				$response['settings']['jetpack_paywall_rules'] = $rules;
+			}
 		}
 		return $response;
 	}
@@ -194,7 +197,7 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint extends WPCOM_JSON_API_Site_Set
 	/**
 	 * Save paywall rules independently so a stale revision cannot partially apply a settings update.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.6
 	 * @return array|WP_Error
 	 */
 	public function update_settings() {

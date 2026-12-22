@@ -65,6 +65,18 @@ describe( 'Slideshow shortcode', () => {
 		expect( caption ).toHaveTextContent( /^The harbour’s best view$/ );
 	} );
 
+	it.each( [
+		[ 'title', 'Tom &#038; Jerry&#8217;s&nbsp;day', 'Tom & Jerry’s\u00a0day' ],
+		[ 'alt', 'Temp &lt; 5 &amp; &quot;cold&quot;', 'Temp < 5 & "cold"' ],
+	] )( 'decodes the entities in an image %s', ( attribute, encoded, expected ) => {
+		initSlideshow( [ { src: transparentGif, [ attribute ]: encoded } ] );
+
+		expect( document.querySelector( '.jetpack-slideshow-slide > img' ) ).toHaveAttribute(
+			attribute,
+			expected
+		);
+	} );
+
 	it( 'does not build elements out of markup in a caption', () => {
 		const caption = initSlideshow( [
 			{

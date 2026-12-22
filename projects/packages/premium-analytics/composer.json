@@ -1,8 +1,8 @@
 {
 	"name": "automattic/jetpack-premium-analytics",
 	"description": "Premium Analytics dashboard for Jetpack sites.",
-	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
+	"type": "jetpack-library",
 	"require": {
 		"php": ">=7.4",
 		"automattic/jetpack-admin-ui": "@dev",
@@ -18,33 +18,9 @@
 		"automattic/jetpack-wp-build-polyfills": "@dev"
 	},
 	"require-dev": {
-		"yoast/phpunit-polyfills": "^4.0.0",
+		"automattic/jetpack-test-environment": "@dev",
 		"automattic/phpunit-select-config": "@dev",
-		"automattic/jetpack-test-environment": "@dev"
-	},
-	"autoload": {
-		"classmap": [
-			"src/"
-		]
-	},
-	"scripts": {
-		"phpunit": [
-			"phpunit-select-config phpunit.#.xml.dist --colors=always"
-		],
-		"test-php": "@composer phpunit",
-		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\"",
-		"test-js": "pnpm run test && pnpm run test-tz",
-		"test-js-coverage": "pnpm run test-coverage",
-		"build-development": [
-			"pnpm run build"
-		],
-		"build-production": [
-			"pnpm run build-production"
-		],
-		"watch": [
-			"Composer\\Config::disableProcessTimeout",
-			"pnpm run watch"
-		]
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"repositories": [
 		{
@@ -64,17 +40,41 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"autoload": {
+		"classmap": [
+			"src/"
+		]
+	},
 	"extra": {
-		"mirror-repo": "Automattic/jetpack-premium-analytics",
-		"textdomain": "jetpack-premium-analytics-pkg",
-		"version-constants": {
-			"::PACKAGE_VERSION": "src/class-analytics.php"
+		"branch-alias": {
+			"dev-trunk": "0.23.x-dev"
 		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-premium-analytics/compare/${old}...${new}"
 		},
-		"branch-alias": {
-			"dev-trunk": "0.23.x-dev"
+		"mirror-repo": "Automattic/jetpack-premium-analytics",
+		"textdomain": "jetpack-premium-analytics-pkg",
+		"version-constants": {
+			"::PACKAGE_VERSION": "src/class-analytics.php"
 		}
+	},
+	"scripts": {
+		"build-development": [
+			"pnpm run build"
+		],
+		"build-production": [
+			"pnpm run build-production"
+		],
+		"phpunit": [
+			"phpunit-select-config phpunit.#.xml.dist --colors=always"
+		],
+		"test-js": "pnpm run test && pnpm run test-tz",
+		"test-js-coverage": "pnpm run test-coverage",
+		"test-php": "@composer phpunit",
+		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\"",
+		"watch": [
+			"Composer\\Config::disableProcessTimeout",
+			"pnpm run watch"
+		]
 	}
 }

@@ -66,6 +66,7 @@ module.exports = async () => {
 				'wpcom-dashboard-tracks': './src/features/wpcom-dashboard-tracks/wpcom-dashboard-tracks.ts',
 				'wpcom-dashboard-widgets':
 					'./src/features/wpcom-dashboard-widgets/wpcom-dashboard-widgets.jsx',
+				'wpcom-gift-banner': './src/features/wpcom-gift-banner/js/wpcom-gift-banner.js',
 				'wpcom-global-styles-editor': './src/features/wpcom-global-styles/index.jsx',
 				'wpcom-global-styles-frontend':
 					'./src/features/wpcom-global-styles/wpcom-global-styles-view.js',

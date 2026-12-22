@@ -1,4 +1,0 @@
-Significance: patch
-Type: other
-
-Comments API: Include WordPress.com user ID and login for synced Jetpack comments when author_wpcom_data is requested on WordPress.com.

@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\VideoPress;
 
+use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\VideoPress\Abilities\VideoPress_Abilities;
 
 /**
@@ -24,6 +25,8 @@ class Initializer {
 	const LATEST_VIDEOS_PLAYLIST_MAX_PAGED     = 48;
 
 	const JETPACK_VIDEOPRESS_IFRAME_API_HANDLER = 'jetpack-videopress-iframe-api';
+
+	const CHAPTER_SUGGESTIONS_FLAG = 'videopress-chapter-suggestions';
 
 	/**
 	 * Initialization optinos
@@ -92,6 +95,8 @@ class Initializer {
 	 * @return void
 	 */
 	private static function unconditional_initialization() {
+		self::register_feature_flags();
+
 		if ( self::should_include_utilities() ) {
 			require_once __DIR__ . '/utility-functions.php';
 		}
@@ -152,6 +157,35 @@ class Initializer {
 			require_once __DIR__ . '/class-block-replacement.php';
 			Block_Replacement::init();
 		}
+	}
+
+	/**
+	 * Registers the package's feature flags.
+	 *
+	 * @since 0.70.0
+	 *
+	 * @return void
+	 */
+	public static function register_feature_flags() {
+		Feature_Flags::register(
+			self::CHAPTER_SUGGESTIONS_FLAG,
+			array(
+				'default'     => false,
+				'description' => 'Suggest AI chapters in the VideoPress chapters editor. The site also needs the videopress-ai-chapters sticker on WordPress.com.',
+				'owner'       => 'jetpack-videopress',
+			)
+		);
+	}
+
+	/**
+	 * Whether the chapters editor may offer AI chapter suggestions.
+	 *
+	 * @since 0.70.0
+	 *
+	 * @return bool
+	 */
+	public static function is_chapter_suggestions_enabled() {
+		return Feature_Flags::is_enabled( self::CHAPTER_SUGGESTIONS_FLAG );
 	}
 
 	/**

@@ -51,6 +51,10 @@
 	"devDependencies": {
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@babel/core": "7.29.16",
+		"@testing-library/dom": "10.4.2",
+		"@testing-library/react": "16.3.3",
+		"@testing-library/user-event": "14.6.8",
+		"@types/jest": "30.0.0",
 		"@types/react": "19.3.3",
 		"@typescript/native-preview": "7.0.0-dev.20260707.2",
 		"@wordpress/theme": "5.0.0",
@@ -61,7 +65,7 @@
 		"postcss-loader": "8.2.0",
 		"sass-embedded": "1.97.3",
 		"sass-loader": "16.0.5",
-		"webpack": "5.113.0",
+		"webpack": "5.114.1",
 		"webpack-cli": "7.2.1"
 	}
 }

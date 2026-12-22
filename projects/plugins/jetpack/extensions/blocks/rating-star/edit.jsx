@@ -6,9 +6,9 @@ import {
 	useBlockProps,
 } from '@wordpress/block-editor';
 import { PanelBody, RangeControl } from '@wordpress/components';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
-export const Rating = ( { id, setRating, children } ) => {
+export const Rating = ( { id, maxRating = 5, setRating, children } ) => {
 	const setNewRating = newRating => () => setRating( newRating );
 	const maybeSetNewRating = newRating => event => {
 		if ( event.code === 'Enter' || event.code === 'Space' ) {
@@ -23,6 +23,12 @@ export const Rating = ( { id, setRating, children } ) => {
 			className="jetpack-ratings-button"
 			tabIndex={ 0 }
 			role="button"
+			aria-label={ sprintf(
+				/* translators: %1$d is the rating value, %2$d is the maximum possible rating. */
+				__( 'Rate %1$d out of %2$d', 'jetpack' ),
+				id,
+				maxRating
+			) }
 			onKeyDown={ maybeSetNewRating( id ) }
 			onClick={ setNewRating( id ) }
 		>
@@ -63,7 +69,12 @@ export default Symbol =>
 				</BlockControls>
 				<div style={ { textAlign: align } }>
 					{ Array.from( Array( Math.ceil( maxRating ) ), ( _, i ) => i + 1 ).map( position => (
-						<Rating key={ position } id={ position } setRating={ setNewRating }>
+						<Rating
+							key={ position }
+							id={ position }
+							maxRating={ Math.ceil( maxRating ) }
+							setRating={ setNewRating }
+						>
 							<span>
 								<Symbol
 									className={ rating >= position - 0.5 ? null : 'is-rating-unfilled' }
