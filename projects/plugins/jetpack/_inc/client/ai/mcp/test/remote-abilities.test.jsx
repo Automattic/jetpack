@@ -207,7 +207,10 @@ describe( 'remote_groups settings payload', () => {
 		],
 		[ undefined, undefined ],
 	] )( 'passes remote_defaults %j through', ( remoteDefaults, expected ) => {
-		const response = normalizeWpcomMcpSettings( { remote_defaults: remoteDefaults }, 1 );
+		const response = normalizeWpcomMcpSettings(
+			{ has_mcp_plan: true, remote_defaults: remoteDefaults },
+			1
+		);
 		expect( response.mcp_abilities.remote_defaults ).toEqual( expected );
 	} );
 } );
