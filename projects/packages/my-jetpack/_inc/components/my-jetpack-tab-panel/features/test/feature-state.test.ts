@@ -421,6 +421,11 @@ describe( 'resolveFeatureState, for a module the plan does not cover', () => {
 		expect( isPlanLocked( state ) ).toBe( false );
 	} );
 
+	it( 'offers the plugin, not Start for free, without Jetpack to answer the grant', () => {
+		const state = resolveFeatureState( searchSoldByHost, 'inactive', searchProduct, {}, {} );
+		expect( state.control.kind ).toBe( 'install-plugin' );
+	} );
+
 	// The page seeds every product from its initial state, which has no status or pricing yet.
 	const seededSearch = {
 		slug: 'search',
@@ -445,6 +450,23 @@ describe( 'resolveFeatureState, for a module the plan does not cover', () => {
 		);
 		expect( Boolean( state.pending ) ).toBe( pending );
 	} );
+
+	it.each( [
+		[ 'Search the plan already runs', 'search', true ],
+		[ 'another product the plan locks', 'videopress', false ],
+	] )( 'does not wait on the products for %s', ( _name, slug, available ) => {
+		const state = resolveFeatureState(
+			{ ...searchSoldByHost, slug, product: slug } as MainFeature,
+			'active',
+			{ ...seededSearch, slug } as ProductCamelCase,
+			{ [ slug ]: buildModule( { module: slug, available, activated: false } ) },
+			{},
+			false,
+			false,
+			true
+		);
+		expect( state.pending ).toBeUndefined();
+	} );
 } );
 
 describe( 'offersFreeProduct', () => {
@@ -464,6 +486,12 @@ describe( 'offersFreeProduct', () => {
 			'another product with a free product',
 			hostUrl,
 			{ ...searchProduct, slug: 'stats' } as ProductCamelCase,
+			false,
+		],
+		[
+			'Search with no free product to sell',
+			hostUrl,
+			{ ...searchProduct, pricingForUi: {} } as ProductCamelCase,
 			false,
 		],
 		[ 'a product not loaded yet', hostUrl, undefined, false ],

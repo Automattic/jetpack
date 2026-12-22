@@ -1426,10 +1426,9 @@ describe( 'Search where the host sells its upgrade', () => {
 		mockStartingForFree = true;
 		render( <FeatureAction state={ state } /> );
 
-		expect( screen.getByRole( 'button', { name: 'Activating…' } ) ).toHaveAttribute(
-			'aria-busy',
-			'true'
-		);
+		const button = screen.getByRole( 'button', { name: 'Activating…' } );
+		expect( button ).toHaveAttribute( 'aria-busy', 'true' );
+		expect( button ).toHaveAttribute( 'aria-disabled', 'true' );
 	} );
 
 	it( 'states the terms in the details window instead of the install path’s notes', () => {

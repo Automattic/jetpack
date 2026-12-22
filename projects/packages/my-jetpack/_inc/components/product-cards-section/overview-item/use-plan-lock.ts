@@ -75,8 +75,8 @@ const usePlanLock = ( slug: JetpackModule, actionLabel: string ): PlanLockState 
 			}
 		: undefined;
 
-	if ( ! isPending && upgrade && offersFreeProduct( hostUrl, lockProduct ) ) {
-		return { lock: null, isPending, freeUpgrade: upgrade };
+	if ( upgrade && offersFreeProduct( hostUrl, lockProduct ) ) {
+		return { lock: null, isPending: false, freeUpgrade: upgrade };
 	}
 
 	if ( isPending || ! isProductPlanLocked( lockProduct, $module ) ) {
