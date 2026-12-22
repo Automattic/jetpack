@@ -142,8 +142,7 @@ export const Default: Story = {
 
 /**
  * WithComparison — the previous-period comparison from the date range picker;
- * the Views tile carries a delta while comments and likes keep the comparison
- * layout without a fabricated delta.
+ * the Views tile carries a delta while comments and likes, lifetime totals, show none.
  */
 export const WithComparison: Story = {
 	render: renderPostDetailHighlights,
