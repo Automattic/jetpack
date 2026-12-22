@@ -479,7 +479,8 @@ class WPCOM_Agent_Teaser_AI_Editor_Page_Test extends \WorDBless\BaseTestCase {
 
 		$state = WPCOM_Agent_Teaser_AI_Editor_Page::get_initial_state();
 
-		$this->assertSame( array( 'upgradeUrl', 'videoUrl', 'posterUrl', 'tourUrl' ), array_keys( $state ) );
+		$this->assertSame( array( 'variation', 'upgradeUrl', 'videoUrl', 'posterUrl', 'tourUrl' ), array_keys( $state ) );
+		$this->assertSame( 'wp_agent_promotion', $state['variation'] );
 		$this->assertSame( '/setup/plan-upgrade', wp_parse_url( $state['upgradeUrl'], PHP_URL_PATH ) );
 
 		$query = self::query_of( $state['upgradeUrl'] );
