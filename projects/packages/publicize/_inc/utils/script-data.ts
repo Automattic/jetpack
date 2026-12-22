@@ -59,22 +59,34 @@ export function getUpgradePlanName(): string | null {
  * Build the upgrade URL for a WordPress.com site (Simple or Atomic).
  *
  * WordPress.com sites get Social's paid features from the Business plan and up,
- * so they go to the WordPress.com plans page, filtered to that feature, instead
- * of the standalone Jetpack Social plan. Only Simple sites get a plan
- * preselected: the server sends the plan slug for them alone.
+ * not from the standalone Jetpack Social plan. Atomic sites go to the WordPress.com
+ * upgrade flow, which offers only the plans that include the feature. Simple sites
+ * go to the plans page with the plan preselected: the server sends the plan slug
+ * for them alone.
  *
- * @param feature    - Feature slug, tagged onto the URL so the upsell is attributable.
- * @param redirectTo - Absolute URL to return to once the upgrade is done.
- * @return The plans page URL, or null when the site isn't a WordPress.com site.
+ * @param feature    - Feature slug the upgrade must unlock.
+ * @param redirectTo - Absolute URL to return to once the upgrade is done, or if it's abandoned.
+ * @return The upgrade URL, or null when the site isn't a WordPress.com site.
  */
 export function getWpcomUpgradeUrl( feature: string, redirectTo: string ): string | null {
 	if ( ! isSimpleSite() && ! isWoASite() ) {
 		return null;
 	}
 
+	const siteSuffix = getScriptData()?.site?.suffix;
+
+	// The upgrade flow needs the site; without it, fall back to the plans page.
+	if ( isWoASite() && siteSuffix ) {
+		return addQueryArgs( 'https://wordpress.com/setup/plan-upgrade', {
+			siteSlug: siteSuffix,
+			feature,
+			back_to: redirectTo,
+			redirect_to: redirectTo,
+		} );
+	}
+
 	const planSlug = getSocialUpgrade()?.plan_slug;
 	// Without a slug the plans page still works, where `plans/undefined` would 404.
-	const siteSuffix = getScriptData()?.site?.suffix;
 	const plansUrl = siteSuffix
 		? `https://wordpress.com/plans/${ siteSuffix }`
 		: 'https://wordpress.com/plans';

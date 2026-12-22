@@ -60,7 +60,7 @@ describe( 'getWpcomUpgradeUrl', () => {
 		).toBeNull();
 	} );
 
-	it( 'points a WoA site at the WordPress.com plans page without preselecting a plan', () => {
+	it( 'points a WoA site at the upgrade flow for the feature', () => {
 		setScriptData( {
 			site: { host: 'woa', suffix: 'example.com' },
 			social: {},
@@ -73,12 +73,25 @@ describe( 'getWpcomUpgradeUrl', () => {
 			)
 		);
 
-		expect( url.origin + url.pathname ).toBe( 'https://wordpress.com/plans/example.com' );
-		expect( url.searchParams.has( 'plan' ) ).toBe( false );
+		expect( url.origin + url.pathname ).toBe( 'https://wordpress.com/setup/plan-upgrade' );
+		expect( url.searchParams.get( 'siteSlug' ) ).toBe( 'example.com' );
 		expect( url.searchParams.get( 'feature' ) ).toBe( 'social-enhanced-publishing' );
+		expect( url.searchParams.get( 'back_to' ) ).toBe(
+			'https://example.com/wp-admin/admin.php?page=jetpack-social'
+		);
 		expect( url.searchParams.get( 'redirect_to' ) ).toBe(
 			'https://example.com/wp-admin/admin.php?page=jetpack-social'
 		);
+	} );
+
+	it( 'sends a WoA site to the plans page when its slug is unknown', () => {
+		setScriptData( { site: { host: 'woa' }, social: {} } as TestScriptData );
+
+		const url = new URL(
+			getWpcomUpgradeUrl( 'social-enhanced-publishing', 'https://example.com/wp-admin/' )
+		);
+
+		expect( url.origin + url.pathname ).toBe( 'https://wordpress.com/plans' );
 	} );
 
 	it( 'points a Simple site at the WordPress.com plans page for the required plan', () => {

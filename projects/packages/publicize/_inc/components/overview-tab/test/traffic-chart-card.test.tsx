@@ -103,7 +103,7 @@ describe( 'TrafficChartCard upgrade prompt', () => {
 		);
 	} );
 
-	it( 'sends a WoA site to the WordPress.com plans page and refreshes its plan on return', () => {
+	it( 'sends a WoA site to the upgrade flow and refreshes its plan on return', () => {
 		setupWoASite();
 
 		render( <TrafficChartCard /> );
@@ -112,8 +112,7 @@ describe( 'TrafficChartCard upgrade prompt', () => {
 			screen.getByRole( 'link', { name: 'Upgrade now' } ).getAttribute( 'href' )
 		);
 
-		expect( url.origin + url.pathname ).toBe( 'https://wordpress.com/plans/example.com' );
-		expect( url.searchParams.has( 'plan' ) ).toBe( false );
+		expect( url.origin + url.pathname ).toBe( 'https://wordpress.com/setup/plan-upgrade' );
 		expect( url.searchParams.get( 'feature' ) ).toBe( 'social-enhanced-publishing' );
 		expect( url.searchParams.get( 'redirect_to' ) ).toContain( 'refresh_plan_data=1' );
 	} );
