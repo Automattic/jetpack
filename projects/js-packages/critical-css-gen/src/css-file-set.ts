@@ -1,5 +1,6 @@
 import { BrowserInterface } from './browser-interface.ts';
 import { HttpError, UnknownError, UrlError } from './errors.ts';
+import { mergeOrders } from './merge-orders.ts';
 import { StyleAST } from './style-ast.ts';
 import { FilterSpec } from './types.ts';
 
@@ -21,12 +22,14 @@ type CSSFile = {
 export class CSSFileSet {
 	private knownUrls: { [ url: string ]: CSSFile | Error };
 	private cssFiles: CSSFile[];
+	private pageOrders: CSSFile[][];
 	private errors: Error[];
 	private internalStyles: { [ url: string ]: StyleAST } = {};
 
 	constructor( private browserInterface: BrowserInterface ) {
 		this.knownUrls = {};
 		this.cssFiles = [];
+		this.pageOrders = [];
 		this.errors = [];
 	}
 
@@ -38,7 +41,6 @@ export class CSSFileSet {
 	 */
 	async addMultiple( page: string, cssIncludes: { [ url: string ]: { media: string } } ) {
 		const urls = Object.keys( cssIncludes );
-		const earlierFiles = new Set( this.cssFiles );
 
 		await Promise.all( urls.map( url => this.add( page, url, cssIncludes[ url ] ) ) );
 
@@ -46,13 +48,13 @@ export class CSSFileSet {
 		const pageFiles = new Set< CSSFile >();
 		for ( const url of urls ) {
 			const file = this.knownUrls[ url ];
-			if ( file && ! ( file instanceof Error ) && ! earlierFiles.has( file ) ) {
+			if ( file && ! ( file instanceof Error ) ) {
 				pageFiles.delete( file );
 				pageFiles.add( file );
 			}
 		}
 
-		this.cssFiles = [ ...earlierFiles, ...pageFiles ];
+		this.pageOrders.push( [ ...pageFiles ] );
 	}
 
 	async addInternalStyles( page: string, internalStyles: string ) {
@@ -155,7 +157,7 @@ export class CSSFileSet {
 	 */
 	prunedAsts( usefulSelectors: Set< string > ): StyleAST[] {
 		// Perform basic pruning.
-		let asts = this.cssFiles.map( file => {
+		let asts = mergeOrders( this.pageOrders ).map( file => {
 			return file.ast.pruned( usefulSelectors );
 		} );
 

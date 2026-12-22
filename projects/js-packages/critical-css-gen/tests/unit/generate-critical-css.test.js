@@ -61,10 +61,8 @@ async function runTestSet( testSets ) {
 describe( 'Stylesheet order', () => {
 	const origin = 'https://example.test';
 	const firstPage = origin + '/first';
-	const secondPage = origin + '/second';
 	const base = '.top{font-size:16px}';
 	const theme = '.top{font-size:24px}';
-	const override = '.top{font-size:32px}';
 
 	let browserInterface;
 
@@ -135,23 +133,31 @@ describe( 'Stylesheet order', () => {
 		] );
 	} );
 
-	it( 'Keeps a shared stylesheet in its first position across pages', async () => {
-		const shared = theme + '.shared{margin:0}';
+	it.each( [
+		[ 'puts a stylesheet new to a later page where that page links it', [ 'ac', 'abc' ], 'abc' ],
+		[ 'follows a later page that relates two unrelated stylesheets', [ 'ac', 'bc', 'ba' ], 'bac' ],
+		[ 'falls back to first-seen order where pages disagree', [ 'ab', 'ba' ], 'ab' ],
+		[ 'keeps agreed positions around a disagreement', [ 'ab', 'ba', 'ca' ], 'cab' ],
+		[ 'lets agreed pages decide a disputed pair', [ 'ab', 'ba', 'bc', 'ca' ], 'bca' ],
+		[ 'survives pages that only disagree as a cycle', [ 'ab', 'bc', 'ca' ], 'abc' ],
+	] )( 'Merging page orders %s', async ( _case, pages, expected ) => {
+		const cssFor = name => `.top{order:${ name.charCodeAt( 0 ) }}`;
+		const names = [ ...expected ];
 		const result = generate(
-			{
-				[ firstPage ]: [ '/base.css', '/shared.css' ],
-				[ secondPage ]: [ '/override.css', '/shared.css' ],
-			},
-			{
-				'/base.css': { css: base, delay: 100 },
-				'/shared.css': { css: shared, delay: 10 },
-				'/override.css': { css: override, delay: 10 },
-			}
+			Object.fromEntries(
+				pages.map( ( page, i ) => [
+					`${ origin }/${ i }`,
+					[ ...page ].map( name => `/${ name }.css` ),
+				] )
+			),
+			Object.fromEntries(
+				names.map( name => [ `/${ name }.css`, { css: cssFor( name ), delay: 10 } ] )
+			)
 		);
 
 		await jest.runAllTimersAsync();
-		await expect( result ).resolves.toEqual( [ base + shared + override, [] ] );
-		expect( browserInterface.fetch ).toHaveBeenCalledTimes( 3 );
+		await expect( result ).resolves.toEqual( [ names.map( cssFor ).join( '' ), [] ] );
+		expect( browserInterface.fetch ).toHaveBeenCalledTimes( names.length );
 	} );
 
 	it.each( [
