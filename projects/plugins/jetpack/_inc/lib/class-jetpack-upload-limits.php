@@ -85,7 +85,7 @@ class Jetpack_Upload_Limits {
 	/**
 	 * Check whether the current site has any space left, before downloading a file of unknown size.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.6
 	 *
 	 * @return true|WP_Error
 	 */
@@ -100,7 +100,7 @@ class Jetpack_Upload_Limits {
 	 * It is one byte over the limit, so that check_upload_allowed() rejects a truncated file.
 	 * WordPress stops writing to disk there, but still reads the rest of the response.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.6
 	 *
 	 * @return int|null Size in bytes, or null when the network has no limits.
 	 */
@@ -115,7 +115,7 @@ class Jetpack_Upload_Limits {
 	/**
 	 * Check whether the network's limits allow the current site to store a temporary file.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.6
 	 *
 	 * @param string $path Path to the file.
 	 * @return true|WP_Error
@@ -130,7 +130,7 @@ class Jetpack_Upload_Limits {
 	/**
 	 * Download a URL like core's download_url(), within the network's upload limits.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.6
 	 *
 	 * @param string $url URL to download.
 	 * @return string|WP_Error Path to the temporary file, which the caller must delete or move.

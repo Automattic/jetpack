@@ -1,4 +1,0 @@
-Significance: minor
-Type: changed
-
-New vs returning customer: Read the customer counts from the site's report source, the store's own database included, and show data that source can't serve as unavailable instead of 0.

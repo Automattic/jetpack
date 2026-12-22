@@ -1197,13 +1197,13 @@ class Jetpack_CLI extends WP_CLI_Command {
 	 *
 	 * @synopsis <token_json> [--partner_tracking_id=<partner_tracking_id>]
 	 *
-	 * @deprecated $$next-version$$ Use tools/partner-cancel.sh from the Jetpack repository, which keeps the partner token out of WordPress.
+	 * @deprecated 16.6 Use tools/partner-cancel.sh from the Jetpack repository, which keeps the partner token out of WordPress.
 	 *
 	 * @param array $args Positional args.
 	 * @param array $named_args Named args.
 	 */
 	public function partner_cancel( $args, $named_args ) {
-		_deprecated_function( __METHOD__, 'jetpack-$$next-version$$' );
+		_deprecated_function( __METHOD__, 'jetpack-16.6' );
 		$this->warn_partner_command_deprecated( 'partner-cancel.sh' );
 
 		list( $token_json ) = $args;
@@ -1294,13 +1294,13 @@ class Jetpack_CLI extends WP_CLI_Command {
 	 *
 	 * @synopsis <token_json> [--wpcom_user_id=<user_id>] [--plan=<plan_name>] [--force_register=<register>] [--force_connect=<force_connect>] [--home_url=<home_url>] [--site_url=<site_url>] [--wpcom_user_email=<wpcom_user_email>] [--partner_tracking_id=<partner_tracking_id>]
 	 *
-	 * @deprecated $$next-version$$ Use tools/partner-provision.sh from the Jetpack repository, which keeps the partner token out of WordPress.
+	 * @deprecated 16.6 Use tools/partner-provision.sh from the Jetpack repository, which keeps the partner token out of WordPress.
 	 *
 	 * @param array $args Positional args.
 	 * @param array $named_args Named args.
 	 */
 	public function partner_provision( $args, $named_args ) {
-		_deprecated_function( __METHOD__, 'jetpack-$$next-version$$' );
+		_deprecated_function( __METHOD__, 'jetpack-16.6' );
 		$this->warn_partner_command_deprecated( 'partner-provision.sh' );
 
 		list( $token_json ) = $args;

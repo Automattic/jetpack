@@ -1,4 +1,0 @@
-Significance: minor
-Type: added
-
-Health tests: Report when the site cannot verify WordPress.com's SSL certificate, and only recommend reconnecting when it can fix the failure.

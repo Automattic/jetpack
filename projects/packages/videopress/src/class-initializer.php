@@ -162,7 +162,7 @@ class Initializer {
 	/**
 	 * Registers the package's feature flags.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.70.0
 	 *
 	 * @return void
 	 */
@@ -180,7 +180,7 @@ class Initializer {
 	/**
 	 * Whether the chapters editor may offer AI chapter suggestions.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.70.0
 	 *
 	 * @return bool
 	 */

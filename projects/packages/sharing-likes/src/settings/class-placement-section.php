@@ -23,7 +23,7 @@ final class Placement_Section {
 	/**
 	 * Older keyword values of `sharing-options['global']['show']`, as lists.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.7.0
 	 */
 	public const LEGACY_SHOW = array(
 		'posts'       => array( 'post', 'page' ),

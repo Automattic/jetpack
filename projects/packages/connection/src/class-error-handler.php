@@ -825,7 +825,7 @@ class Error_Handler {
 	 * Deliberately brief: Site Health holds the transport detail and the resolution
 	 * steps, so the message only names the condition and points there.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.24.0
 	 *
 	 * @param array $error The stored error array (unused; part of the message_callback contract).
 	 * @return string The message.

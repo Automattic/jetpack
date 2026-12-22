@@ -70,7 +70,7 @@ add_action( 'wp_insert_post', 'jetpack_setup_blogging_prompt_response' );
  *
  * Called on `default_content` filter.
  *
- * @since $$next-version$$
+ * @since 16.6
  *
  * @param string  $content Default post content.
  * @param WP_Post $post    Post object.
@@ -113,7 +113,7 @@ add_filter( 'default_content', 'jetpack_seed_blogging_prompt_block', 10, 2 );
  * outputs for these attributes, or the editor reports the block as invalid. The
  * block fetches the prompt text itself once it mounts.
  *
- * @since $$next-version$$
+ * @since 16.6
  *
  * @param int $prompt_id Prompt ID.
  * @return string Serialized blocks.

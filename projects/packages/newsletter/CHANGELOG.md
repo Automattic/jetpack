@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.1] - 2026-12-21
+### Changed
+- Settings: Show "Edit rules" links by default for the subscription overlay, pop-up and floating button. [#56217]
+- Update package dependencies. [#56457]
+
+### Fixed
+- Settings: Clarify how to clear category and tag rules for the subscription pop-up and floating button. [#56220]
+- Show "Tracking off" instead of 0% for open and click rates on newsletter posts sent with email tracking disabled, and exclude untracked sends from aggregate rates. [#56304]
+- Subscribers: Fix wide empty gap between the selection checkbox and Name column when newer Gutenberg table styles load on the page. [#56417]
+- Subscribers: Prevent subscriber avatars from shrinking on rows with long email addresses. [#56430]
+
 ## [0.21.0] - 2026-12-16
 ### Added
 - Add a toggle under Comments to enable or disable the post-comment subscription pop-up. [#56106]
@@ -546,6 +557,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Update package dependencies. [#46143]
 
+[0.21.1]: https://github.com/Automattic/jetpack-newsletter/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/Automattic/jetpack-newsletter/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/Automattic/jetpack-newsletter/compare/v0.19.2...v0.20.0
 [0.19.2]: https://github.com/Automattic/jetpack-newsletter/compare/v0.19.1...v0.19.2

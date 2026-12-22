@@ -1,9 +1,9 @@
 {
 	"name": "automattic/jetpack",
 	"description": "Jetpack supercharges your self‑hosted WordPress site with the awesome cloud power of WordPress.com",
-	"homepage": "https://jetpack.com/",
-	"type": "wordpress-plugin",
 	"license": "GPL-2.0-or-later",
+	"type": "wordpress-plugin",
+	"homepage": "https://jetpack.com/",
 	"support": {
 		"issues": "https://github.com/Automattic/jetpack/issues"
 	},
@@ -16,6 +16,7 @@
 		"automattic/jetpack-account-protection": "@dev",
 		"automattic/jetpack-activity-log": "@dev",
 		"automattic/jetpack-admin-ui": "@dev",
+		"automattic/jetpack-ads": "@dev",
 		"automattic/jetpack-agents-manager": "@dev",
 		"automattic/jetpack-assets": "@dev",
 		"automattic/jetpack-autoloader": "@dev",
@@ -70,7 +71,6 @@
 		"automattic/jetpack-waf": "@dev",
 		"automattic/jetpack-woocommerce-stats": "@dev",
 		"automattic/jetpack-wp-abilities": "@dev",
-		"automattic/jetpack-ads": "@dev",
 		"automattic/jetpack-wp-build-polyfills": "@dev",
 		"automattic/woocommerce-analytics": "^0.19",
 		"wp-php-toolkit/reprint-server": "0.11.2"
@@ -81,12 +81,66 @@
 		"automattic/phpunit-select-config": "@dev",
 		"yoast/phpunit-polyfills": "^4.0.0"
 	},
+	"repositories": [
+		{
+			"type": "path",
+			"url": "../../packages/*",
+			"options": {
+				"monorepo": true
+			}
+		}
+	],
+	"minimum-stability": "dev",
+	"prefer-stable": true,
+	"autoload": {
+		"classmap": [
+			"src"
+		]
+	},
+	"config": {
+		"allow-plugins": {
+			"automattic/jetpack-autoloader": true,
+			"automattic/jetpack-composer-plugin": true
+		},
+		"autoloader-suffix": "f11009ded9fc4592b6a05b61ce272b3c_jetpackⓥ16_6_a_1",
+		"platform": {
+			"ext-intl": "0.0.0"
+		},
+		"sort-packages": true
+	},
+	"extra": {
+		"autorelease": {
+			"titlefmt": "Jetpack %s"
+		},
+		"autotagger": {
+			"v": false
+		},
+		"changelogger": {
+			"versioning": "wordpress",
+			"types": {
+				"major": "Major Enhancements",
+				"enhancement": "Enhancements",
+				"compat": "Improved compatibility",
+				"bugfix": "Bug fixes",
+				"other": "Other changes <!-- Non-user-facing changes go here. This section will not be copied to readme.txt. -->"
+			}
+		},
+		"changelogger-default-type": "other",
+		"dev-releases": true,
+		"mirror-repo": "Automattic/jetpack-production",
+		"release-branch-prefix": "jetpack",
+		"version-constants": {
+			"JETPACK__VERSION": "jetpack.php"
+		},
+		"wp-plugin-slug": "jetpack",
+		"wp-svn-autopublish": true
+	},
 	"scripts": {
-		"build-production": [
-			"pnpm run build-production-concurrently"
-		],
 		"build-development": [
 			"pnpm run build-concurrently"
+		],
+		"build-production": [
+			"pnpm run build-production-concurrently"
 		],
 		"phpunit": [
 			"tests/action-phpunit.sh"
@@ -105,59 +159,5 @@
 			"Composer\\Config::disableProcessTimeout",
 			"pnpm run watch"
 		]
-	},
-	"repositories": [
-		{
-			"type": "path",
-			"url": "../../packages/*",
-			"options": {
-				"monorepo": true
-			}
-		}
-	],
-	"autoload": {
-		"classmap": [
-			"src"
-		]
-	},
-	"minimum-stability": "dev",
-	"prefer-stable": true,
-	"config": {
-		"allow-plugins": {
-			"automattic/jetpack-autoloader": true,
-			"automattic/jetpack-composer-plugin": true
-		},
-		"autoloader-suffix": "f11009ded9fc4592b6a05b61ce272b3c_jetpackⓥ16_5_1",
-		"platform": {
-			"ext-intl": "0.0.0"
-		},
-		"sort-packages": true
-	},
-	"extra": {
-		"autotagger": {
-			"v": false
-		},
-		"autorelease": {
-			"titlefmt": "Jetpack %s"
-		},
-		"wp-svn-autopublish": true,
-		"mirror-repo": "Automattic/jetpack-production",
-		"release-branch-prefix": "jetpack",
-		"version-constants": {
-			"JETPACK__VERSION": "jetpack.php"
-		},
-		"wp-plugin-slug": "jetpack",
-		"dev-releases": true,
-		"changelogger-default-type": "other",
-		"changelogger": {
-			"versioning": "wordpress",
-			"types": {
-				"major": "Major Enhancements",
-				"enhancement": "Enhancements",
-				"compat": "Improved compatibility",
-				"bugfix": "Bug fixes",
-				"other": "Other changes <!-- Non-user-facing changes go here. This section will not be copied to readme.txt. -->"
-			}
-		}
 	}
 }

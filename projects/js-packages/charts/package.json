@@ -1,6 +1,6 @@
 {
 	"name": "@automattic/charts",
-	"version": "4.19.5",
+	"version": "4.20.0",
 	"description": "Display charts within Automattic products.",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/js-packages/charts/#readme",
 	"bugs": {
@@ -121,7 +121,7 @@
 		"identity-obj-proxy": "^3.0.0",
 		"jest": "30.5.2",
 		"lightningcss": "^1.33.0",
-		"magic-string": "0.30.21",
+		"magic-string": "1.5.1",
 		"react": "19.3.0",
 		"react-dom": "19.3.0",
 		"sass-embedded": "1.97.3",
