@@ -90,8 +90,26 @@ class Plan_Test extends Search_TestCase {
 			static::$plan->get_plan_info();
 			$this->assertFalse( static::$plan->get_plan_info() );
 			$this->assertSame( 1, $requests );
+
+			static::$plan->get_plan_info( true );
+			$this->assertSame( 2, $requests, 'A forced refresh ignores the back-off.' );
+
+			delete_transient( Plan::JETPACK_SEARCH_PLAN_LOOKUP_FAILED );
+			static::$plan->get_plan_info();
+			$this->assertSame( 3, $requests, 'The lookup is retried once the back-off expires.' );
 		} finally {
 			remove_filter( 'pre_http_request', $failure, 20 );
+		}
+	}
+
+	public function test_unregistered_site_starts_no_back_off() {
+		remove_filter( 'jetpack_options', array( $this, 'mock_jetpack_site_connection_options' ), 10 );
+
+		try {
+			$this->assertFalse( static::$plan->get_plan_info() );
+			$this->assertFalse( get_transient( Plan::JETPACK_SEARCH_PLAN_LOOKUP_FAILED ) );
+		} finally {
+			add_filter( 'jetpack_options', array( $this, 'mock_jetpack_site_connection_options' ), 10, 2 );
 		}
 	}
 

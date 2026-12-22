@@ -88,8 +88,11 @@ class Plan {
 		$plan_info = get_option( self::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY );
 		// Initializer::init() calls this on every request, so a failed lookup waits a while before the next try.
 		if ( false === $plan_info && ! $force_refresh && ! get_transient( self::JETPACK_SEARCH_PLAN_LOOKUP_FAILED ) ) {
-			$plan_info = $this->get_plan_info( true );
-			if ( false === $plan_info ) {
+			$response  = $this->get_plan_info_from_wpcom();
+			$plan_info = get_option( self::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY );
+			// Offline and unregistered sites send no request, so connecting must not wait out a back-off.
+			$sent = ! is_wp_error( $response ) || ! in_array( $response->get_error_code(), array( 'site_offline', 'site_not_registered' ), true );
+			if ( false === $plan_info && $sent ) {
 				set_transient( self::JETPACK_SEARCH_PLAN_LOOKUP_FAILED, 1, 5 * MINUTE_IN_SECONDS );
 			}
 		}
