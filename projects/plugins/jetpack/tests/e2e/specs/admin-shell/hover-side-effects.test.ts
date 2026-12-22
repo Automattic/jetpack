@@ -65,13 +65,17 @@ test.describe( 'Admin shell: hover side effects', { tag: '@alone' }, () => {
 		await openMember( page, 'my-jetpack' );
 
 		for ( const slug of GUESTS ) {
-			// Read to the end: the plugin logs the writes as the request shuts down.
+			// The request the shell sends, read to the end: the plugin logs the writes as it shuts down.
 			const fetched = await page.evaluate(
 				async ( { member, configId } ) => {
 					const config = JSON.parse( document.getElementById( configId )?.textContent ?? '{}' );
 					const url = new URL( config.guestAssetsUrl, location.href );
 					url.searchParams.set( 'member', member );
-					const response = await fetch( url, { credentials: 'same-origin' } );
+					const response = await fetch( url, {
+						credentials: 'same-origin',
+						method: 'POST',
+						body: new URLSearchParams( { printed: JSON.stringify( config.printed ) } ),
+					} );
 					return response.ok && ( await response.json() ).success === true;
 				},
 				{ member: slug, configId: CONFIG_ID }

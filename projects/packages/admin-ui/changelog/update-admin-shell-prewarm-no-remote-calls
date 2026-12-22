@@ -1,4 +1,4 @@
 Significance: patch
 Type: changed
 
-Admin shell: Build a dashboard's page data when it is opened rather than when its menu link is hovered, since building it can call WordPress.com.
+Admin shell: Fetch a dashboard's page data when it is opened rather than when its menu link is hovered.

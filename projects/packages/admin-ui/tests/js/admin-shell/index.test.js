@@ -130,7 +130,7 @@ const open = slug => menuLink( slug ).click();
 const pointer = ( slug, type ) =>
 	menuLink( slug ).dispatchEvent( new Event( type, { bubbles: true } ) );
 
-// Rest the pointer on a menu link long enough for its dashboard to prewarm.
+// Rest the pointer on a menu link past the hover delay.
 const hover = slug => {
 	pointer( slug, 'pointerout' );
 	const faked = !! setTimeout.clock;
@@ -980,6 +980,26 @@ describe( 'admin shell live-app limit', () => {
 
 		expect( kept ).toBe( true );
 		expect( stateOf( 'host' ) ).toBe( 'visible' );
+	} );
+
+	it( 'switches in place at the limit to one left before it booted, reusing its page data', async () => {
+		click( A );
+		await settle();
+		click( '/wp-admin/admin.php?page=guest-b' );
+		click( '/wp-admin/admin.php?page=host' );
+		await settle();
+		expect( stateOf( 'guest-b' ) ).toBeUndefined();
+		// Its prewarm still holds a slot.
+		click( A2 );
+		await settle();
+		expect( kept ).toBe( false );
+
+		click( '/wp-admin/admin.php?page=guest-b' );
+		await settle();
+
+		expect( kept ).toBe( true );
+		expect( stateOf( 'guest-b' ) ).toBe( 'visible' );
+		expect( prewarmed() ).toEqual( [ 'guest-a', 'guest-b' ] );
 	} );
 
 	it( 'spends no slot on a hover', async () => {
