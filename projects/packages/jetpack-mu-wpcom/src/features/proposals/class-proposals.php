@@ -844,7 +844,12 @@ class Proposals {
 		 * @param array  $proposal The proposal, with its new status.
 		 * @param string $from     The previous status, or '' for a new proposal.
 		 */
-		do_action( 'jetpack_proposals_status_changed', $proposal, $from );
+		try {
+			do_action( 'jetpack_proposals_status_changed', $proposal, $from );
+		} catch ( \Throwable $e ) {
+			// Listeners run mid-operation, so one that throws must not stop an apply's stale scan.
+			error_log( 'Proposals: a jetpack_proposals_status_changed listener threw ' . get_class( $e ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+		}
 	}
 
 	/**

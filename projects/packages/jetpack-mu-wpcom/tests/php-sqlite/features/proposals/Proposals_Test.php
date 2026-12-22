@@ -1236,6 +1236,35 @@ class Proposals_Test extends Proposals_TestCase {
 		);
 	}
 
+	public function test_a_listener_that_throws_does_not_interrupt_an_apply(): void {
+		$throw   = static function () {
+			throw new RuntimeException( 'listener failed' );
+		};
+		$page_id = $this->create_post();
+		$applied = $this->create_proposal( array( array( 'post_id' => $page_id, 'title' => 'Applied' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$other   = $this->create_proposal( array( array( 'post_id' => $page_id, 'title' => 'Other' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		add_action( 'jetpack_proposals_status_changed', $throw );
+		$this->expectOutputRegex( '/listener threw RuntimeException/' );
+		try {
+			$result = Proposals::apply( $applied['id'], $applied['hash'] );
+		} finally {
+			remove_action( 'jetpack_proposals_status_changed', $throw );
+		}
+
+		$this->assertSame(
+			array(
+				'applied' => true,
+				'title'   => 'Applied',
+				'other'   => 'stale',
+			),
+			array(
+				'applied' => is_array( $result ),
+				'title'   => get_post( $page_id )->post_title,
+				'other'   => Proposals::get( $other['id'] )['status'] ?? null,
+			)
+		);
+	}
+
 	public function test_query_lists_visible_proposals_by_status_and_target_newest_first(): void {
 		$page_id  = $this->create_post();
 		$other_id = $this->create_post( array( 'post_title' => 'Other' ) );
