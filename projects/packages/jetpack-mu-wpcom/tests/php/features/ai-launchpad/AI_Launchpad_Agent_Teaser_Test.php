@@ -176,7 +176,7 @@ class AI_Launchpad_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 
 		$query = self::query_of( $offer['upgrade_url'] );
 		$this->assertSame( 'agent-discovery-site-setup', $query['source'] );
-		$this->assertSame( admin_url( 'site-editor.php?canvas=edit&easy-mode=true&ai-open=true' ), $query['redirect_to'] );
+		$this->assertSame( admin_url( 'site-editor.php?canvas=edit&easy-mode=true&ai-open=true&agent-ready=true' ), $query['redirect_to'] );
 		$this->assertSame( admin_url( 'admin.php?page=site-setup-wp-admin' ), $query['cancel_to'] );
 	}
 
