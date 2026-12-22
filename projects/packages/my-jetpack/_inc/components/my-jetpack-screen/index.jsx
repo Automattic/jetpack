@@ -149,6 +149,8 @@ export default function MyJetpackScreen() {
 		isRedBubbleAlertsLoading,
 		isRedBubbleAlertsError,
 	} );
+	// usePageView records the view in a layout effect, so it runs before the cards' load effects.
+	const isPageViewRecorded = ! isRedBubbleAlertsLoading;
 
 	const { pathname: routePath, search: routeSearch } = routeLocation;
 	const shouldReload = new URLSearchParams( routeSearch ).get( 'reload' ) === 'true';
@@ -204,7 +206,7 @@ export default function MyJetpackScreen() {
 			<h1 className="screen-reader-text">{ __( 'My Jetpack', 'jetpack-my-jetpack' ) }</h1>
 
 			<IDCModal />
-			<PageViewContext.Provider value={ ! isRedBubbleAlertsLoading }>
+			<PageViewContext.Provider value={ isPageViewRecorded }>
 				{ isSectionVisible && userIsAdmin && <EvaluationRecommendations /> }
 
 				{ isRedirectingFromOnboarding && <OnboardingTour /> }
