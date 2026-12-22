@@ -102,6 +102,11 @@ class Jetpack_Subscriptions_Bulk_Edit {
 					'changed_default' => $choice !== $default,
 				);
 				$record = static function () use ( $props ) {
+					// Atomic sites may not have the Jetpack terms option set, so Tracking alone would drop the event.
+					if ( function_exists( 'wpcomsh_record_tracks_event' ) ) {
+						wpcomsh_record_tracks_event( 'jetpack_newsletter_bulk_publish', $props );
+						return;
+					}
 					if ( ! ( new Host() )->is_wpcom_simple() ) {
 						( new Tracking() )->record_user_event( 'newsletter_bulk_publish', $props );
 						return;

@@ -104,6 +104,35 @@ class Jetpack_Subscriptions_Bulk_Edit_Test extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_bulk_publish_records_event_through_wpcomsh_on_atomic() {
+		if ( function_exists( 'wpcomsh_record_tracks_event' ) ) {
+			$this->markTestSkipped( 'The real wpcomsh recorder is loaded.' );
+		}
+		require_once JETPACK__PLUGIN_DIR . 'tests/php/files/mock-wpcomsh-tracks.php';
+		$GLOBALS['jetpack_test_wpcomsh_events'] = array();
+		// Leave only the callback added by the bulk edit; the base test case restores the rest.
+		remove_all_actions( 'shutdown' );
+
+		$this->run_bulk_edit( self::factory()->post->create_many( 2, array( 'post_status' => 'draft' ) ) );
+		do_action( 'shutdown' );
+
+		$events = $GLOBALS['jetpack_test_wpcomsh_events'];
+		unset( $GLOBALS['jetpack_test_wpcomsh_events'] );
+		$this->assertSame(
+			array(
+				array(
+					'jetpack_newsletter_bulk_publish',
+					array(
+						'post_count'      => 2,
+						'email_action'    => 'skipped',
+						'changed_default' => false,
+					),
+				),
+			),
+			$events
+		);
+	}
+
 	public function test_bulk_publish_marks_future_dated_pending_post() {
 		$future_date = gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS );
 		$draft_id    = self::factory()->post->create( array( 'post_status' => 'draft' ) );
