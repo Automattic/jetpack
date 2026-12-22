@@ -20,15 +20,10 @@ class AI_Launchpad_Agent_Teaser {
 	const DISMISSED_PREFERENCE = 'agent-discovery-site-setup-dismissed';
 
 	/**
-	 * Where the upgrade starts, for the upgrade link's `source`.
-	 */
-	const SOURCE_SITE_SETUP = 'agent-discovery-site-setup';
-
-	/**
 	 * The offer for the current user, or null when the banner must not show.
 	 *
-	 * The user is assigned to the experiment only after every other check passes, so a user who
-	 * dismissed the banner never enters it.
+	 * The user is assigned to the experiment only after every other check passes, so a host where
+	 * the dismissal cannot be read assigns no one.
 	 *
 	 * @return array{variation:string,image_url:string,upgrade_url:string,video_url:string,tour_url:string}|null
 	 */
@@ -48,7 +43,7 @@ class AI_Launchpad_Agent_Teaser {
 			'variation'   => WPCOM_Agent_Teaser::TREATMENT,
 			'image_url'   => $content['poster_url'],
 			'upgrade_url' => WPCOM_Agent_Teaser::get_upgrade_url(
-				self::SOURCE_SITE_SETUP,
+				'agent-discovery-site-setup',
 				WPCOM_Agent_Teaser::get_site_editor_return_url(),
 				admin_url( 'admin.php?page=' . \Automattic\Jetpack\Jetpack_Mu_Wpcom\AI_Launchpad::MENU_SLUG )
 			),

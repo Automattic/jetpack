@@ -53,7 +53,7 @@ The AI never sees or picks an id the site can't render: that is what `available-
 | `wizard/` | `Wizard`, the goal and details steps, and the experiment views (setup choice, "Which AI do you use?" with MCP connection polling). Pure helpers live in `wizard/lib.ts`. |
 | `tailored-list/` | `TailoredList`, `TaskCard`, `Layout`, `SitePreview`, `skeleton`. CTA logic and shared types are in `tailored-list/model.ts`. |
 | `difm-offer/` | The "do it for me" banner and its engagement tracking. |
-| `agent-teaser/` | The WordPress Agent banner, whose button opens a dialog with the WordPress Agent teaser: the demo video (`AgentTeaserVideo`, from `projects/packages/jetpack-mu-wpcom/src/features/wpcom-agent-teaser/js/`), the copy, the full tour and the upgrade. It borrows the DIFM banner's Tracks and dismissal helpers and card styles, and the wizard's portal class (see Gotchas). |
+| `agent-teaser/` | The WordPress Agent banner, whose button opens a dialog with the WordPress Agent teaser: the demo video (`AgentTeaserVideo`, from `projects/packages/jetpack-mu-wpcom/src/features/wpcom-agent-teaser/js/`), the copy, the full tour and the upgrade. It is built on the design system's `Notice` and `Dialog`, and borrows the DIFM banner's Tracks and dismissal helpers (see Gotchas). |
 | `lib/` | The tailoring pipeline (`tailor`, `jwt`, `prompts`, `fallback`, `schema-validator`, `commit-tailoring`, `orchestration`, `tailoring-watch`), Tracks, and the page builders below. |
 
 **Page builders** (`lib/first-post.ts`, `about-page.ts`, `gallery-page.ts`, `contact-page.ts`, `events-page.ts`, `video-page.ts`, `portfolio-piece.ts`) create a draft through `wp/v2`, tag it with a marker meta (`_wpcom_ai_launchpad_<task>`), and return a site-relative editor link. For the page builders, the matching PHP listener completes the task when that draft is first published; the first post is completed by the legacy catalog when any post is published. `AI_Launchpad_Markers_Test` keeps the JS and PHP marker keys in sync.
@@ -138,9 +138,9 @@ Reads need `edit_posts`, writes need `manage_options`, and both need eligibility
 - **The menu and REST differ on capability:** the menu needs `manage_options`, but REST reads need only `edit_posts`.
 - **Some listeners skip the eligibility check.** The page listeners check eligibility. The theme, About, subscribe-block, social and subscriber listeners only check that the AI selected the task.
 - **The annotated menu ships on every Site Setup view.** Splitting it into a lazy chunk hasn't been tried, because nobody has checked that dynamic `import()` works under wp-build's import-map loading in wp-admin.
-- **The WordPress Agent banner (`js/agent-teaser/`) leans on two other parts of the page.**
-  - It imports the DIFM banner's Tracks and dismissal helpers (`difm-offer/tracks.ts`) and card styles (`difm-offer/style.scss`), and its offer reads the dismissal with `AI_Launchpad_Difm_Offer::is_dismissed()`, so deleting the DIFM offer when that experiment ends breaks it. Move those pieces first.
-  - Its dialog sits above the admin bar and menu only through the wizard's portal class (`ai-launchpad-wizard__portal`, in `wizard/style.scss`). Renaming that class puts the dialog behind them.
+- **The WordPress Agent banner (`js/agent-teaser/`) leans on the DIFM offer and on `Notice`'s layout.**
+  - It imports the DIFM banner's Tracks and dismissal helpers (`difm-offer/tracks.ts`), and its offer reads the dismissal with `AI_Launchpad_Difm_Offer::is_dismissed()`, so deleting the DIFM offer when that experiment ends breaks it. Move those pieces first.
+  - Its picture sits in `Notice`'s icon column by grid position (`agent-teaser/style.scss`), which assumes the notice's three content rows. Check the banner after a `@wordpress/ui` update.
 
 ## Working on it
 

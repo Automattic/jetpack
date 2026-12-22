@@ -1,19 +1,19 @@
 import apiFetch from '@wordpress/api-fetch';
-import { useEffect, useMemo, useRef } from '@wordpress/element';
+import { useEffect, useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { ButtonLink, Dialog, Notice, Stack, Text } from '@wordpress/ui';
-import {
-	AgentTeaserVideo,
-	recordTeaserEvent,
-} from '../../../wpcom-agent-teaser/js/agent-teaser-video.tsx';
+import { AgentTeaserUpgradeLink } from '../../../wpcom-agent-teaser/js/agent-teaser-upgrade-link.tsx';
+import { AgentTeaserVideo } from '../../../wpcom-agent-teaser/js/agent-teaser-video.tsx';
+import { recordTeaserEvent } from '../../../wpcom-agent-teaser/js/tracks.ts';
 import {
 	CLICK_EVENT,
 	DISMISS_EVENT,
 	IMPRESSION_EVENT,
 	difmOfferDismissProps,
+	dismissalRequest,
 	recordDifmOfferEvent,
 } from '../difm-offer/tracks.ts';
-import { agentTeaserBannerTracksProps, agentTeaserDismissalRequest } from './tracks.ts';
+import { AGENT_TEASER_DISMISSED_PREFERENCE, agentTeaserBannerTracksProps } from './tracks.ts';
 import type { RefObject } from 'react';
 
 import './style.scss';
@@ -88,20 +88,11 @@ function AgentTeaserDialog( {
 				>
 					{ __( 'Watch the full tour', 'jetpack-mu-wpcom' ) }
 				</ButtonLink>
-				<ButtonLink
-					variant="solid"
+				<AgentTeaserUpgradeLink
 					href={ offer.upgrade_url }
-					// The link unloads the page, so the beacon sends the click with a keepalive fetch.
-					onClick={ () =>
-						recordTeaserEvent( 'calypso_agents_manager_teaser_upgrade_click', {
-							section: TEASER_SECTION,
-							variation: offer.variation,
-							use_beacon: true,
-						} )
-					}
-				>
-					{ __( 'Upgrade to use the WordPress Agent', 'jetpack-mu-wpcom' ) }
-				</ButtonLink>
+					section={ TEASER_SECTION }
+					variation={ offer.variation }
+				/>
 			</Dialog.Footer>
 		</>
 	);
@@ -124,23 +115,18 @@ interface Props {
  * @return The banner element.
  */
 export function AgentTeaserBanner( { offer, onDismiss }: Props ) {
-	// The variation is fixed for a page load, so the props, and the effect keyed on them, stay put.
-	const tracksProps = useMemo(
-		() => agentTeaserBannerTracksProps( offer.variation ),
-		[ offer.variation ]
-	);
-
+	const tracksProps = agentTeaserBannerTracksProps( offer.variation );
 	const titleRef = useRef< HTMLHeadingElement >( null );
 
 	useEffect( () => {
-		recordDifmOfferEvent( IMPRESSION_EVENT, tracksProps );
-	}, [ tracksProps ] );
+		recordDifmOfferEvent( IMPRESSION_EVENT, agentTeaserBannerTracksProps( offer.variation ) );
+	}, [ offer.variation ] );
 
 	const handleDismiss = () => {
 		recordDifmOfferEvent( DISMISS_EVENT, difmOfferDismissProps( tracksProps ) );
 		onDismiss();
 		// A failed write only means the offer can show again.
-		apiFetch( agentTeaserDismissalRequest( new Date() ) ).catch( () => {} );
+		apiFetch( dismissalRequest( new Date(), AGENT_TEASER_DISMISSED_PREFERENCE ) ).catch( () => {} );
 	};
 
 	return (

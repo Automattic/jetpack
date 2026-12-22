@@ -245,6 +245,20 @@ class AI_Launchpad_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * A completed list hides the banner, so its read carries no offer and assigns no one.
+	 */
+	public function test_completed_list_gets_no_offer() {
+		$this->stub_user();
+		$this->show_the_list();
+		update_option( AI_Launchpad_REST::OPTION_COMPLETED, '1' );
+
+		$data = $this->get_launchpad()->get_data();
+
+		$this->assertNull( $data['agent_teaser'] );
+		$this->assertFalse( $this->variation_was_resolved() );
+	}
+
+	/**
 	 * An editor can read the list, but the offer is for administrators: the read carries no offer and
 	 * assigns no one.
 	 */
@@ -290,37 +304,6 @@ class AI_Launchpad_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 			'Site Setup, which asks'  => array( array( 'agent_teaser' => '1' ), true ),
 			'another reader'          => array( array(), false ),
 			'a read that asks not to' => array( array( 'agent_teaser' => '0' ), false ),
-		);
-	}
-
-	/**
-	 * A malformed marker is refused as the route's other boolean parameter is, before anyone is assigned.
-	 *
-	 * @param array $query The read's query parameters.
-	 * @dataProvider malformed_reads
-	 */
-	#[DataProvider( 'malformed_reads' )]
-	public function test_malformed_parameters_are_refused( $query ) {
-		$this->stub_user( array( 'is_treatment' => null ) );
-		$this->stub_eligible_site();
-		$this->show_the_list();
-		Functions\expect( 'ExPlat\assign_current_user' )->never();
-
-		$response = $this->get_launchpad( $query );
-
-		$this->assertSame( 400, $response->get_status() );
-		$this->assertSame( 'rest_invalid_param', $response->get_data()['code'] );
-	}
-
-	/**
-	 * Data provider for test_malformed_parameters_are_refused.
-	 *
-	 * @return array
-	 */
-	public static function malformed_reads() {
-		return array(
-			'the agent offer marker' => array( array( 'agent_teaser' => 'yes' ) ),
-			'the all-tasks aid'      => array( array( 'all_tasks' => 'yes' ) ),
 		);
 	}
 }

@@ -4,7 +4,7 @@
  * records its own events.
  */
 
-import { dismissalRequest, type DifmOfferTracksProps } from '../difm-offer/tracks.ts';
+import type { DifmOfferTracksProps } from '../difm-offer/tracks.ts';
 
 const UPSELL_ID = 'site-setup-agent-discovery';
 
@@ -25,18 +25,7 @@ export function agentTeaserBannerTracksProps( variation: string ): DifmOfferTrac
 }
 
 /**
- * The preference the banner's dismissal writes. The server reads the same key in
- * AI_Launchpad_Agent_Teaser::DISMISSED_PREFERENCE.
+ * The preference the banner's dismissal writes, in place of the DIFM offer's. The server reads the
+ * same key in AI_Launchpad_Agent_Teaser::DISMISSED_PREFERENCE.
  */
-const AGENT_TEASER_DISMISSED_PREFERENCE = 'agent-discovery-site-setup-dismissed';
-
-/**
- * The request that stores the banner's dismissal. Without its own key, the DIFM default would hide
- * that offer instead.
- *
- * @param now - The dismissal time.
- * @return The apiFetch options.
- */
-export function agentTeaserDismissalRequest( now: Date ) {
-	return dismissalRequest( now, AGENT_TEASER_DISMISSED_PREFERENCE );
-}
+export const AGENT_TEASER_DISMISSED_PREFERENCE = 'agent-discovery-site-setup-dismissed';
