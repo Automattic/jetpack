@@ -8,11 +8,8 @@
 namespace Automattic\Jetpack\Masterbar;
 
 use Automattic\Jetpack\Status;
-use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\PreserveGlobalState;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use WorDBless\Options as WorDBless_Options;
 use WorDBless\Users as WorDBless_Users;
@@ -130,37 +127,6 @@ class Admin_Menu_Test extends TestCase {
 		static::$admin_menu->add_appearance_menu();
 
 		$this->assertSame( 'https://wordpress.com/themes/' . static::$domain, array_shift( $submenu['themes.php'] )[2] );
-	}
-
-	/**
-	 * Tests add_plugins_menu
-	 */
-	public function test_add_plugins_menu() {
-		global $menu, $submenu;
-
-		static::$admin_menu->add_plugins_menu();
-
-		$this->assertSame( 'https://wordpress.com/plugins/' . static::$domain, $menu[65][2] );
-		$this->assertFalse( self::$admin_menu->has_visible_items( $submenu['plugins.php'] ) );
-	}
-
-	/**
-	 * The Plugins menu stays in wp-admin when the site has the Add Plugins screen.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	#[RunInSeparateProcess]
-	#[PreserveGlobalState( false )]
-	public function test_add_plugins_menu_with_add_plugins_screen() {
-		global $menu, $submenu;
-
-		Functions\when( 'wpcom_marketplace_tab_enabled' )->justReturn( true );
-
-		static::$admin_menu->add_plugins_menu();
-
-		$this->assertSame( static::$menu_data[65], $menu[65] );
-		$this->assertSame( static::$submenu_data['plugins.php'], $submenu['plugins.php'] );
 	}
 
 	/**

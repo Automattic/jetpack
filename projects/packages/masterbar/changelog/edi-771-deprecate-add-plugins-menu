@@ -1,0 +1,4 @@
+Significance: patch
+Type: deprecated
+
+Admin menu: Deprecate Admin_Menu::add_plugins_menu(), as the Plugins menu stays in wp-admin.

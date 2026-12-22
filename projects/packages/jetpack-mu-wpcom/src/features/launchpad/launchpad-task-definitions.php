@@ -596,12 +596,8 @@ function wpcom_launchpad_get_task_definitions() {
 				return __( 'Install a custom plugin', 'jetpack-mu-wpcom' );
 			},
 			'is_complete_callback' => 'wpcom_launchpad_is_task_option_completed',
-			'get_calypso_path'     => function ( $task, $default, $data ) {
-				$has_add_plugins_screen = function_exists( 'wpcom_marketplace_tab_enabled' ) && wpcom_marketplace_tab_enabled();
-				if ( $has_add_plugins_screen || wpcom_launchpad_should_use_wp_admin_link() ) {
-					return admin_url( 'plugins.php' );
-				}
-				return '/plugins/' . $data['site_slug_encoded'] . '#install-plugin';
+			'get_calypso_path'     => function () {
+				return admin_url( 'plugins.php' );
 			},
 		),
 		'setup_ssh'                       => array(

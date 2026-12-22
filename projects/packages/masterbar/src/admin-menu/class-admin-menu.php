@@ -19,7 +19,6 @@ class Admin_Menu extends Base_Admin_Menu {
 	 */
 	public function reregister_menu_items() {
 		$this->add_appearance_menu();
-		$this->add_plugins_menu();
 		$this->add_users_menu();
 
 		// Remove Links Manager menu since its usage is discouraged. https://github.com/Automattic/wp-calypso/issues/51188.
@@ -127,29 +126,12 @@ class Admin_Menu extends Base_Admin_Menu {
 	}
 
 	/**
-	 * Whether wp-admin has the WordPress.com Add Plugins screen, so the Plugins menu doesn't need to lead to Calypso.
-	 *
-	 * @return bool
-	 */
-	protected function has_add_plugins_screen() {
-		return function_exists( 'wpcom_marketplace_tab_enabled' ) && \wpcom_marketplace_tab_enabled();
-	}
-
-	/**
 	 * Adds Plugins menu.
+	 *
+	 * @deprecated $$next-version$$ The Plugins menu stays in wp-admin.
 	 */
 	public function add_plugins_menu() {
-		if ( $this->has_add_plugins_screen() ) {
-			return;
-		}
-
-		if ( self::CLASSIC_VIEW === $this->get_preferred_view( 'plugins.php' ) ) {
-			return;
-		}
-		$this->hide_submenu_page( 'plugins.php', 'plugin-install.php' );
-		$this->hide_submenu_page( 'plugins.php', 'plugin-editor.php' );
-
-		$this->update_menu( 'plugins.php', 'https://wordpress.com/plugins/' . $this->domain );
+		_deprecated_function( __METHOD__, 'jetpack-masterbar-$$next-version$$' );
 	}
 
 	/**

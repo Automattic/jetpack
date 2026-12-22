@@ -8,10 +8,7 @@
 namespace Automattic\Jetpack\Masterbar;
 
 use Automattic\Jetpack\Status;
-use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\PreserveGlobalState;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use WorDBless\Options as WorDBless_Options;
 use WorDBless\Users as WorDBless_Users;
@@ -157,45 +154,5 @@ class Atomic_Admin_Menu_Test extends TestCase {
 
 		// Gutenberg plugin menu should not be visible.
 		$this->assertArrayNotHasKey( 101, $menu );
-	}
-
-	/**
-	 * Tests add_plugins_menu
-	 */
-	public function test_add_plugins_menu() {
-		global $submenu;
-		'@phan-var non-empty-array $submenu';
-		$this->assertSame( 'plugin-install.php', $submenu['plugins.php'][10][2] );
-
-		if ( ! is_multisite() ) {
-			static::$admin_menu->add_plugins_menu();
-
-			// Make sure that initial menu item is hidden.
-			$this->assertSame( 'hide-if-js', $submenu['plugins.php'][1][4] );
-			// Make sure that the new menu item is inserted.
-			$this->assertSame( 'https://wordpress.com/plugins/' . static::$domain, $submenu['plugins.php'][0][2] );
-			// Make sure that Installed Plugins menu item is still in place.
-			$this->assertSame( 'plugins.php', $submenu['plugins.php'][2][2] );
-		}
-	}
-
-	/**
-	 * With the Add Plugins screen, no site's Plugins menu leads to Calypso.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	#[RunInSeparateProcess]
-	#[PreserveGlobalState( false )]
-	public function test_add_plugins_menu_with_add_plugins_screen() {
-		global $menu, $submenu;
-
-		Functions\when( 'wpcom_marketplace_tab_enabled' )->justReturn( true );
-		$expected_menu = $menu;
-
-		static::$admin_menu->add_plugins_menu();
-
-		$this->assertSame( $expected_menu, $menu );
-		$this->assertSame( static::$submenu_data['plugins.php'], $submenu['plugins.php'] );
 	}
 }

@@ -823,7 +823,6 @@ function wpcom_keep_add_plugin_menu() {
 
 	if (
 		( defined( 'IS_WPCOM' ) && IS_WPCOM ) ||
-		! function_exists( 'wpcom_marketplace_tab_enabled' ) || ! wpcom_marketplace_tab_enabled() ||
 		! function_exists( 'wpcom_site_has_feature' ) || wpcom_site_has_feature( 'install-plugins' )
 	) {
 		return;
@@ -848,10 +847,8 @@ add_action( '_admin_menu', 'wpcom_keep_add_plugin_menu' );
  */
 function wpcom_add_plugins_menu() {
 	global $menu;
-	$is_simple_site          = defined( 'IS_WPCOM' ) && IS_WPCOM;
-	$is_atomic_site          = ! $is_simple_site;
-	$uses_wp_admin_interface = get_option( 'wpcom_admin_interface' ) === 'wp-admin';
-	$has_add_plugins_screen  = function_exists( 'wpcom_marketplace_tab_enabled' ) && wpcom_marketplace_tab_enabled();
+	$is_simple_site = defined( 'IS_WPCOM' ) && IS_WPCOM;
+	$is_atomic_site = ! $is_simple_site;
 
 	if ( $is_simple_site ) {
 		$has_plugins_menu = false;
@@ -884,26 +881,10 @@ function wpcom_add_plugins_menu() {
 				'wpcom-install-plugin',
 				'wpcom_plugins_display_marketplace'
 			);
-
-			if ( ! $uses_wp_admin_interface && ! $has_add_plugins_screen ) {
-				wpcom_hide_submenu_page( 'plugins.php', 'wpcom-install-plugin' );
-			}
 		}
 	}
 
 	$domain = wp_parse_url( home_url(), PHP_URL_HOST );
-	if ( $uses_wp_admin_interface && ! $has_add_plugins_screen ) {
-		add_submenu_page(
-			'plugins.php',
-			/* translators: Name of the Plugins submenu that links to the Plugins Marketplace */
-				__( 'Marketplace', 'jetpack-mu-wpcom' ),
-			/* translators: Name of the Plugins submenu that links to the Plugins Marketplace */
-				__( 'Marketplace', 'jetpack-mu-wpcom' ),
-			'manage_options', // Roughly means "is a site admin"
-			'https://wordpress.com/plugins/' . $domain,
-			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
-		);
-	}
 
 	if ( $is_atomic_site ) {
 		if (

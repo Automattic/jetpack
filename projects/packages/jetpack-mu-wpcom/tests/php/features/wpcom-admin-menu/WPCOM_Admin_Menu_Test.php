@@ -18,7 +18,6 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-backup/wpcom-backup.php';
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-scan/wpcom-scan.php';
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-admin-menu/wpcom-admin-menu.php';
-require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-plugins/wpcom-marketplace-tab.php';
 
 /**
  * Class WPCOM_Admin_Menu_Test
@@ -950,20 +949,18 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Every Simple site gets the same Plugins menu, unless the Add Plugins screen is off.
+	 * Every Simple site gets the same Plugins menu, whatever its admin interface.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 * @dataProvider provide_simple_plugins_menus
 	 *
-	 * @param string   $admin_interface The site's wpcom_admin_interface option.
-	 * @param bool     $tab_enabled     Whether the Marketplace tab flag is on.
-	 * @param string[] $expected        Titles of the visible submenu items.
+	 * @param string $admin_interface The site's wpcom_admin_interface option.
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
 	#[DataProvider( 'provide_simple_plugins_menus' )]
-	public function test_simple_plugins_menu( $admin_interface, $tab_enabled, $expected ) {
+	public function test_simple_plugins_menu( $admin_interface ) {
 		global $submenu;
 
 		define( 'IS_WPCOM', true );
@@ -979,7 +976,6 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 			)
 		);
 		update_option( 'wpcom_admin_interface', $admin_interface );
-		add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_MARKETPLACE_TAB_FLAG, $tab_enabled ? '__return_true' : '__return_false' );
 
 		wpcom_add_plugins_menu();
 
@@ -989,20 +985,19 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 				return ! str_contains( $item[4] ?? '', 'hide-if-js' );
 			}
 		);
-		$this->assertSame( $expected, array_column( $visible, 0 ) );
+		// Core repeats the parent item as "Plugins".
+		$this->assertSame( array( 'Plugins', 'Add Plugin' ), array_column( $visible, 0 ) );
 	}
 
 	/**
-	 * Data provider for test_simple_plugins_menu(). Core repeats the parent item as "Plugins".
+	 * Data provider for test_simple_plugins_menu().
 	 *
 	 * @return array
 	 */
 	public static function provide_simple_plugins_menus() {
 		return array(
-			'Default'               => array( 'calypso', true, array( 'Plugins', 'Add Plugin' ) ),
-			'Classic'               => array( 'wp-admin', true, array( 'Plugins', 'Add Plugin' ) ),
-			'Default, with tab off' => array( 'calypso', false, array( 'Plugins' ) ),
-			'Classic, with tab off' => array( 'wp-admin', false, array( 'Plugins', 'Add Plugin', 'Marketplace' ) ),
+			'Default' => array( 'calypso' ),
+			'Classic' => array( 'wp-admin' ),
 		);
 	}
 
@@ -1014,17 +1009,15 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	 * @dataProvider provide_plugin_plans
 	 *
 	 * @param bool   $can_install Whether the plan can install plugins.
-	 * @param bool   $tab_enabled Whether the Marketplace tab flag is on.
 	 * @param string $expected    Capability Add Plugin asks for.
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
 	#[DataProvider( 'provide_plugin_plans' )]
-	public function test_atomic_add_plugin_menu_without_plugins_in_the_plan( $can_install, $tab_enabled, $expected ) {
+	public function test_atomic_add_plugin_menu_without_plugins_in_the_plan( $can_install, $expected ) {
 		global $menu, $submenu;
 
 		Functions\when( 'wpcom_site_has_feature' )->justReturn( $can_install );
-		add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_MARKETPLACE_TAB_FLAG, $tab_enabled ? '__return_true' : '__return_false' );
 		$menu                   = array( 65 => array( 'Plugins', 'activate_plugins', 'plugins.php' ) );
 		$submenu['plugins.php'] = array(
 			5  => array( 'Installed Plugins', 'activate_plugins', 'plugins.php' ),
@@ -1044,9 +1037,8 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_plugin_plans() {
 		return array(
-			'plan without plugins'               => array( false, true, 'manage_options' ),
-			'plan with plugins'                  => array( true, true, 'install_plugins' ),
-			'plan without plugins, with tab off' => array( false, false, 'install_plugins' ),
+			'plan without plugins' => array( false, 'manage_options' ),
+			'plan with plugins'    => array( true, 'install_plugins' ),
 		);
 	}
 

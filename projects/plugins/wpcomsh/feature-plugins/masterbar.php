@@ -166,52 +166,28 @@ function wpcomsh_is_site_sticker_active( $sticker_name ) {
 }
 
 /**
- * Gets the Calypso Plugins marketplace URL to send a plugin-install.php request to.
+ * Got the Calypso Plugins marketplace URL to send a plugin-install.php request to.
  *
- * Only the bare page moves: themes open plugin-install.php?tab=plugin-information in a popup, which Calypso cannot load.
+ * @deprecated $$next-version$$ The Add Plugins screen stays in wp-admin.
  *
- * @param bool $has_query Whether the request has a query string.
- *
- * @return string|null The Calypso URL, or null to stay in wp-admin.
+ * @return null
  */
-function wpcomsh_get_plugin_install_calypso_url( $has_query ) {
-	if ( $has_query ) {
-		return null;
-	}
+function wpcomsh_get_plugin_install_calypso_url() {
+	_deprecated_function( __FUNCTION__, 'wpcomsh-$$next-version$$' );
 
-	// The site has the Add Plugins screen, which the Plugins menu leads to.
-	if ( function_exists( 'wpcom_marketplace_tab_enabled' ) && wpcom_marketplace_tab_enabled() ) {
-		return null;
-	}
-
-	if ( ! class_exists( 'Automattic\Jetpack\Status' ) || get_option( 'wpcom_admin_interface' ) === 'wp-admin' ) {
-		return null;
-	}
-
-	if ( ! class_exists( 'Jetpack' ) || ! Jetpack::is_module_active( 'sso' ) ) {
-		return null;
-	}
-
-	return 'https://wordpress.com/plugins/' . ( new Automattic\Jetpack\Status() )->get_site_suffix();
+	return null;
 }
 
 /**
- * Redirects the Add New plugin screen to the Calypso Plugins marketplace.
+ * Redirected the Add New plugin screen to the Calypso Plugins marketplace.
+ *
+ * @deprecated $$next-version$$ The Add Plugins screen stays in wp-admin.
  *
  * @return void
  */
 function wpcomsh_maybe_redirect_plugin_install_to_calypso() {
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only checks whether the request has a query.
-	$calypso_url = wpcomsh_get_plugin_install_calypso_url( ! empty( $_GET ) );
-
-	if ( null === $calypso_url ) {
-		return;
-	}
-
-	wp_safe_redirect( $calypso_url );
-	exit( 0 );
+	_deprecated_function( __FUNCTION__, 'wpcomsh-$$next-version$$' );
 }
-add_action( 'load-plugin-install.php', 'wpcomsh_maybe_redirect_plugin_install_to_calypso' );
 
 /**
  * Enable the mailbox in WPCOMSH sites.

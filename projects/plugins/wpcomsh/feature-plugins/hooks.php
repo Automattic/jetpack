@@ -111,8 +111,7 @@ add_filter( 'map_meta_cap', 'wpcomsh_map_feature_cap', 10, 2 );
  * @return bool
  */
 function wpcomsh_is_opening_add_plugins_screen() {
-	return function_exists( 'wpcom_marketplace_tab_enabled' ) && wpcom_marketplace_tab_enabled()
-		&& ( did_action( 'load-plugin-install.php' ) || doing_action( 'wp_ajax_search-install-plugins' ) )
+	return ( did_action( 'load-plugin-install.php' ) || doing_action( 'wp_ajax_search-install-plugins' ) )
 		&& ! did_filter( 'install_plugins_tabs' );
 }
 
@@ -356,38 +355,13 @@ function wpcomsh_maybe_restrict_mimetypes( $mimes ) {
 add_filter( 'upload_mimes', 'wpcomsh_maybe_restrict_mimetypes', PHP_INT_MAX );
 
 /**
- * Redirect plugin-install.php to its Calypso counterpart if this site doesn't have the MANAGE_PLUGINS feature,
- * unless Add Plugins sells the upgrade in wp-admin.
+ * Redirected plugin-install.php to Calypso on sites without the MANAGE_PLUGINS feature.
+ *
+ * @deprecated $$next-version$$ Add Plugins sells the upgrade in wp-admin.
  */
 function wpcomsh_maybe_redirect_to_calypso_plugin_pages() {
-	$request_uri = wp_unslash( $_SERVER['REQUEST_URI'] ); // phpcs:ignore
-	// Quick exit if on non-plugin page.
-	if ( false === strpos( $request_uri, '/wp-admin/plugin' ) ) {
-		return;
-	}
-
-	if ( wpcom_site_has_feature( WPCOM_Features::MANAGE_PLUGINS ) ) {
-		return;
-	}
-
-	if ( function_exists( 'wpcom_marketplace_tab_enabled' ) && wpcom_marketplace_tab_enabled() ) {
-		return;
-	}
-
-	if ( ! class_exists( 'Automattic\Jetpack\Status' ) ) {
-		return;
-	}
-
-	$site = ( new Automattic\Jetpack\Status() )->get_site_suffix();
-
-	// Redirect to calypso when user is trying to install plugin.
-	if ( 0 === strpos( $request_uri, '/wp-admin/plugin-install.php' ) ) {
-		wp_safe_redirect( 'https://wordpress.com/plugins/' . $site );
-		exit( 0 );
-	}
+	_deprecated_function( __FUNCTION__, 'wpcomsh-$$next-version$$' );
 }
-// After jetpack-mu-wpcom loads the Add Plugins tabs at the default priority.
-add_action( 'plugins_loaded', 'wpcomsh_maybe_redirect_to_calypso_plugin_pages', 11 );
 
 /**
  * This function manages the feature that allows the user to hide the "WP.com Footer Credit".

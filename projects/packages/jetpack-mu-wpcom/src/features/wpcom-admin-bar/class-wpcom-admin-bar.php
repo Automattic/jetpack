@@ -21,7 +21,6 @@ class WPCOM_Admin_Bar extends \WP_Admin_Bar {
 		 * Site menu
 		 */
 		'wp-admin/'             => 'https://wordpress.com/home/%home_url%',
-		'wp-admin/plugins.php'  => 'https://wordpress.com/plugins/%home_url%',
 		'wp-admin/themes.php'   => 'https://wordpress.com/themes/%home_url%',
 
 		/**
@@ -35,10 +34,6 @@ class WPCOM_Admin_Bar extends \WP_Admin_Bar {
 	 * Constructor.
 	 */
 	public function __construct() {
-		if ( function_exists( 'wpcom_marketplace_tab_enabled' ) && wpcom_marketplace_tab_enabled() ) {
-			unset( $this->map_wp_admin_url_to_calypso_url['wp-admin/plugins.php'] );
-		}
-
 		if ( ! wpcom_should_disable_calypso_links( 'upload.php' ) ) {
 			$this->map_wp_admin_url_to_calypso_url['wp-admin/media-new.php'] = 'https://wordpress.com/media/%home_url%';
 		}

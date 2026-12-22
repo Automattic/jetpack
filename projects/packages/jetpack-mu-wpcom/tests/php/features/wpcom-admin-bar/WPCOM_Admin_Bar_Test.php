@@ -7,11 +7,9 @@
 
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
-use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-admin-bar/wpcom-admin-bar.php';
 require_once ABSPATH . 'wp-includes/class-wp-admin-bar.php';
-require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-plugins/wpcom-marketplace-tab.php';
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-admin-interface/wpcom-admin-interface.php';
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-admin-bar/class-wpcom-admin-bar.php';
 
@@ -291,17 +289,9 @@ class WPCOM_Admin_Bar_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The Default interface's Plugins link only leads to Calypso without the Add Plugins screen.
-	 *
-	 * @dataProvider provide_plugins_link
-	 *
-	 * @param bool   $tab_enabled Whether the Marketplace tab flag is on.
-	 * @param string $expected    Expected link, before the site's domain is filled in.
+	 * The Plugins link stays in wp-admin on the Default interface.
 	 */
-	#[DataProvider( 'provide_plugins_link' )]
-	public function test_plugins_link( $tab_enabled, $expected ) {
-		add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_MARKETPLACE_TAB_FLAG, $tab_enabled ? '__return_true' : '__return_false' );
-
+	public function test_plugins_link() {
 		$admin_bar = new Jetpack_Mu_Wpcom\WPCOM_Admin_Bar();
 		$admin_bar->add_node(
 			array(
@@ -311,20 +301,6 @@ class WPCOM_Admin_Bar_Test extends \WorDBless\BaseTestCase {
 			)
 		);
 
-		remove_all_filters( 'jetpack_feature_flag_enabled_' . WPCOM_MARKETPLACE_TAB_FLAG );
-
-		$this->assertSame( str_replace( '%domain%', wp_parse_url( home_url(), PHP_URL_HOST ), $expected ), $admin_bar->get_node( 'plugins' )->href );
-	}
-
-	/**
-	 * Data provider for test_plugins_link().
-	 *
-	 * @return array
-	 */
-	public static function provide_plugins_link() {
-		return array(
-			'tab on'  => array( true, 'http://%domain%/wp-admin/plugins.php' ),
-			'tab off' => array( false, 'https://wordpress.com/plugins/%domain%' ),
-		);
+		$this->assertSame( home_url( '/wp-admin/plugins.php' ), $admin_bar->get_node( 'plugins' )->href );
 	}
 }

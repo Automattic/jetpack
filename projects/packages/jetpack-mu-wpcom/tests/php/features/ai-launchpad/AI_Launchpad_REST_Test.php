@@ -1358,48 +1358,24 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * On a Simple site, plugin CTAs (the WooCommerce install task's and a catalog task's) lead where its Plugins
-	 * menu does: Add Plugins, or Calypso on Default with the Marketplace tab off. Runs in a separate process so IS_WPCOM does not leak.
+	 * On a Simple site, plugin CTAs (the WooCommerce install task's and a catalog task's) lead to Add Plugins
+	 * on the Default interface too. Runs in a separate process so IS_WPCOM does not leak.
 	 *
-	 * @param string $admin_interface The `wpcom_admin_interface` option.
-	 * @param bool   $tab_enabled     Whether the Marketplace tab flag is on.
-	 * @param string $woocommerce     Expected WooCommerce CTA, with `{add_plugins}` and `{site}` placeholders.
-	 * @param string $custom_plugin   Expected install_custom_plugin CTA, with the same placeholders.
-	 * @dataProvider provide_simple_plugin_ctas
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
-	#[DataProvider( 'provide_simple_plugin_ctas' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_get_routes_plugin_ctas_by_admin_interface_on_simple( $admin_interface, $tab_enabled, $woocommerce, $custom_plugin ) {
+	public function test_get_routes_plugin_ctas_to_add_plugins_on_simple() {
 		define( 'IS_WPCOM', true );
-		require_once dirname( __DIR__, 4 ) . '/src/features/wpcom-plugins/wpcom-marketplace-tab.php';
-		add_filter( 'jetpack_feature_flag_enabled_wpcom-plugins-marketplace-tab', $tab_enabled ? '__return_true' : '__return_false' );
-		update_option( 'wpcom_admin_interface', $admin_interface );
+		update_option( 'wpcom_admin_interface', 'calypso' );
 		$this->seed_ai_output_with_tasks( array( 'install_custom_plugin', 'site_launched' ), 'sell' );
 
 		$paths = $this->rendered_paths();
 
-		$placeholders = array(
-			'{add_plugins}' => admin_url( 'plugins.php?page=wpcom-install-plugin' ),
-			'{site}'        => rawurlencode( wpcom_get_site_slug() ),
-		);
-		$this->assertSame( strtr( $woocommerce, $placeholders ), $paths['install_woocommerce'] );
-		$this->assertSame( strtr( $custom_plugin, $placeholders ), $paths['install_custom_plugin'] );
-	}
-
-	/**
-	 * Admin interfaces and their CTAs for test_get_routes_plugin_ctas_by_admin_interface_on_simple.
-	 *
-	 * @return array
-	 */
-	public static function provide_simple_plugin_ctas() {
-		return array(
-			'Classic, with tab off' => array( 'wp-admin', false, '{add_plugins}&s=woocommerce&tab=search&type=term', '{add_plugins}' ),
-			'Default'               => array( 'calypso', true, '{add_plugins}&s=woocommerce&tab=search&type=term', '{add_plugins}' ),
-			'Default, with tab off' => array( 'calypso', false, '/plugins/woocommerce/{site}', '/plugins/{site}#install-plugin' ),
-		);
+		$add_plugins = admin_url( 'plugins.php?page=wpcom-install-plugin' );
+		$this->assertSame( $add_plugins . '&s=woocommerce&tab=search&type=term', $paths['install_woocommerce'] );
+		$this->assertSame( $add_plugins, $paths['install_custom_plugin'] );
 	}
 
 	/**

@@ -77,7 +77,6 @@ class FeatureHookTest extends WP_UnitTestCase {
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
 	public function test_add_plugins_screen_opens_without_install_plugins() {
-		require_once dirname( __DIR__, 2 ) . '/jetpack_vendor/automattic/jetpack-mu-wpcom/src/features/wpcom-plugins/wpcom-marketplace-tab.php';
 		Atomic_Persistent_Data::delete( 'WPCOM_PURCHASES' );
 		$denied = array( 'install_plugins', 'do_not_allow' );
 

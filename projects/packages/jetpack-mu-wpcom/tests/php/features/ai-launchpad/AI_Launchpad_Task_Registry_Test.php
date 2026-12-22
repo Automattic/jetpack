@@ -402,41 +402,19 @@ class AI_Launchpad_Task_Registry_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * On a Simple site, which has no core plugin-install.php, the discovery CTA finds the plugin where the
-	 * Plugins menu leads. Runs in a separate process so IS_WPCOM does not leak.
+	 * On a Simple site, which has no core plugin-install.php, the discovery CTA finds the plugin in Add
+	 * Plugins, on the Default interface too. Runs in a separate process so IS_WPCOM does not leak.
 	 *
-	 * @param string $admin_interface The `wpcom_admin_interface` option.
-	 * @param bool   $tab_enabled     Whether the Marketplace tab flag is on.
-	 * @param bool   $add_plugins     Whether the CTA is wp-admin's Add Plugins search rather than Calypso.
-	 * @dataProvider provide_simple_admin_interfaces
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
-	#[DataProvider( 'provide_simple_admin_interfaces' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_plugin_discovery_ctas_follow_the_admin_interface_on_simple( $admin_interface, $tab_enabled, $add_plugins ) {
+	public function test_plugin_discovery_ctas_lead_to_add_plugins_on_simple() {
 		define( 'IS_WPCOM', true );
-		require_once dirname( __DIR__, 4 ) . '/src/features/wpcom-plugins/wpcom-marketplace-tab.php';
-		add_filter( 'jetpack_feature_flag_enabled_wpcom-plugins-marketplace-tab', $tab_enabled ? '__return_true' : '__return_false' );
-		update_option( 'wpcom_admin_interface', $admin_interface );
+		update_option( 'wpcom_admin_interface', 'calypso' );
 
-		$expected = $add_plugins
-			? admin_url( 'plugins.php?page=wpcom-install-plugin&s=sensei-lms&tab=search&type=term' )
-			: '/plugins/sensei-lms/' . rawurlencode( wpcom_get_site_slug() );
+		$expected = admin_url( 'plugins.php?page=wpcom-install-plugin&s=sensei-lms&tab=search&type=term' );
 		$this->assertSame( $expected, $this->build_card( 'install_sensei_lms', '' )['calypso_path'] );
-	}
-
-	/**
-	 * Admin interfaces for test_plugin_discovery_ctas_follow_the_admin_interface_on_simple.
-	 *
-	 * @return array
-	 */
-	public static function provide_simple_admin_interfaces() {
-		return array(
-			'Classic, with tab off: Add Plugins' => array( 'wp-admin', false, true ),
-			'Default: Add Plugins'               => array( 'calypso', true, true ),
-			'Default, with tab off: Calypso'     => array( 'calypso', false, false ),
-		);
 	}
 }
