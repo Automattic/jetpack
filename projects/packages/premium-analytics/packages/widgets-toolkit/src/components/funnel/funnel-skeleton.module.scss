@@ -75,7 +75,9 @@ $bar-block-sizes: 100%, 45%, 28%, 14%;
 
 .bar {
 	inline-size: 100%;
-	border-radius: var(--wpds-border-radius-sm) var(--wpds-border-radius-sm) 0 0;
+	border-radius: 0;
+	border-start-start-radius: var(--wpds-border-radius-md);
+	border-start-end-radius: var(--wpds-border-radius-md);
 }
 
 @for $index from 1 through list.length($bar-block-sizes) {
