@@ -2469,6 +2469,7 @@ class Manager {
 	 * Get what the site tells WordPress.com about itself when it registers, so a host can also register it from outside.
 	 *
 	 * Unlike `do_register()`, it holds no secrets or user data, deletes no tokens and sends nothing.
+	 * `active_connected_plugins` is a `WP_Error` until `Plugin_Storage` is configured, on `plugins_loaded` at priority 100.
 	 *
 	 * @since $$next-version$$
 	 *
