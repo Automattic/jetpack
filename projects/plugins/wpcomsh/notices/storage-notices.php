@@ -6,7 +6,7 @@
  */
 
 /**
- * Whether WordPress.com records that this site is paired with a staging site (`WPCOM_HAS_STAGING_SITE`).
+ * Whether WordPress.com records that this site is part of a production and staging pair (`WPCOM_HAS_STAGING_SITE`).
  *
  * @return bool
  */
@@ -24,13 +24,13 @@ function wpcomsh_has_staging_site() {
  * @return string
  */
 function wpcomsh_add_staging_storage_note( $message ) {
-	if ( get_option( 'wpcom_is_staging_site' ) ) {
-		$note = __( 'This staging site and its production site split your plan’s storage in half.', 'wpcomsh' );
-	} elseif ( wpcomsh_has_staging_site() ) {
-		$note = __( 'This site and its staging site split your plan’s storage in half.', 'wpcomsh' );
-	} else {
+	if ( ! wpcomsh_has_staging_site() ) {
 		return $message;
 	}
+
+	$note = get_option( 'wpcom_is_staging_site' )
+		? __( 'This staging site and its production site split your plan’s storage in half.', 'wpcomsh' )
+		: __( 'This site and its staging site split your plan’s storage in half.', 'wpcomsh' );
 
 	return sprintf(
 		'%1$s %2$s <a href="%3$s" target="_blank" rel="noopener noreferrer">%4$s</a>',

@@ -115,8 +115,8 @@ class StorageNoticesTest extends WP_UnitTestCase {
 			'production, malformed value'       => array( false, 'yes', null ),
 			'production, value not set'         => array( false, null, null ),
 			'staging with the value set'        => array( true, 'true', 'staging' ),
-			'staging with the value false'      => array( true, 'false', 'staging' ),
-			'staging, value not set'            => array( true, null, 'staging' ),
+			'staging with the value false'      => array( true, 'false', null ),
+			'staging, value not set'            => array( true, null, null ),
 		);
 	}
 }
