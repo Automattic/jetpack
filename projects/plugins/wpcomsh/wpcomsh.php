@@ -467,13 +467,6 @@ function wpcomsh_make_content_clickable( $content ) {
 		return $content;
 	}
 
-	if ( ! method_exists( 'WP_HTML_Tag_Processor', 'next_token' ) ) {
-		if ( function_exists( 'bump_stats_extras' ) ) {
-			bump_stats_extras( 'wpcomsh-make-content-clickable', 'skipped-no-html-api' );
-		}
-		return $content;
-	}
-
 	require_once __DIR__ . '/class-wpcomsh-html-linkifier.php';
 
 	return Wpcomsh_HTML_Linkifier::modify_raw_text_nodes(

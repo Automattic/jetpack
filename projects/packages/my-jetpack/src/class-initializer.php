@@ -1559,7 +1559,7 @@ class Initializer {
 			: array();
 
 		$data['myJetpack']['siteEditor'] = array(
-			'isBlockTheme'            => function_exists( 'wp_is_block_theme' ) && wp_is_block_theme(),
+			'isBlockTheme'            => wp_is_block_theme(),
 			'isSharingBlockAvailable' => isset( $block_availability['sharing-buttons'] )
 				&& $block_availability['sharing-buttons']['available'],
 			'isLikeBlockAvailable'    => isset( $block_availability['like'] )

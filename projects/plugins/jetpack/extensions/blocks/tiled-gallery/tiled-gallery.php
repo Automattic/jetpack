@@ -280,7 +280,7 @@ class Tiled_Gallery {
 		$email_attrs        = $parsed_block['email_attrs'] ?? array();
 		$table_margin_style = '';
 
-		if ( ! empty( $email_attrs ) && class_exists( '\WP_Style_Engine' ) ) {
+		if ( ! empty( $email_attrs ) ) {
 			// Get margin for table styling
 			$table_margin_style = \WP_Style_Engine::compile_css( array_intersect_key( $email_attrs, array_flip( array( 'margin' ) ) ), '' ) ?? '';
 		}
