@@ -1,9 +1,9 @@
 import { Tabs } from '@jetpack-premium-analytics/externals';
+import { SectionTabs } from '@jetpack-premium-analytics/ui';
 import { Page } from '@wordpress/admin-ui';
 import { useState } from '@wordpress/element';
 import { WidgetDashboard, type DashboardWidget } from '@wordpress/widget-dashboard';
-import { DashboardSections } from '../..';
-import styles from '../../../stage.module.scss';
+import styles from '../stage.module.scss';
 import type { Meta, StoryObj } from '@storybook/react';
 import type {
 	ResolveWidgetModule,
@@ -131,7 +131,7 @@ const storySections = [
  *
  * @return The story.
  */
-function DashboardSectionsGridStory() {
+function SectionsGridStory() {
 	const sections = storySections;
 	const [ activeSection, setActiveSection ] = useState( sections[ 0 ].slug );
 	const [ layout, setLayout ] = useState< DashboardWidget[] >( initialLayout );
@@ -140,10 +140,11 @@ function DashboardSectionsGridStory() {
 		// The page title comes from the breadcrumbs in product; the story passes it
 		// directly so it needs no router.
 		<Page title="Stats" className={ styles.dashboard }>
-			<DashboardSections
-				sections={ sections }
+			<SectionTabs
+				tabs={ sections.map( ( { slug, label } ) => ( { id: slug, label } ) ) }
 				value={ activeSection }
 				onChange={ setActiveSection }
+				rootClassName={ styles.sections }
 			>
 				{ sections.map( section => (
 					<Tabs.Panel key={ section.slug } value={ section.slug } className={ styles.content }>
@@ -163,14 +164,14 @@ function DashboardSectionsGridStory() {
 						) : null }
 					</Tabs.Panel>
 				) ) }
-			</DashboardSections>
+			</SectionTabs>
 		</Page>
 	);
 }
 
-const meta: Meta< typeof DashboardSectionsGridStory > = {
+const meta: Meta< typeof SectionsGridStory > = {
 	title: 'Packages/Premium Analytics/Routes/Dashboard/SectionsGrid',
-	component: DashboardSectionsGridStory,
+	component: SectionsGridStory,
 	tags: [ 'widget-dashboard' ],
 	decorators: [
 		Story => (
@@ -193,6 +194,6 @@ const meta: Meta< typeof DashboardSectionsGridStory > = {
 
 export default meta;
 
-type Story = StoryObj< typeof DashboardSectionsGridStory >;
+type Story = StoryObj< typeof SectionsGridStory >;
 
 export const Default: Story = {};

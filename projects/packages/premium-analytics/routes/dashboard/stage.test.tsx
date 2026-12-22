@@ -170,6 +170,11 @@ jest.mock( '@jetpack-premium-analytics/ui', () => ( {
 		( mockMountedSectionSlugs ?? [ mockActiveSectionSlug ] ).includes( value ) ? (
 			<div>{ children }</div>
 		) : null,
+	SectionTabs: ( { children, tabs }: { children: ReactNode; tabs: { id: string }[] } ) => (
+		<div data-testid="section-tabs" data-order={ tabs.map( tab => tab.id ).join( ' ' ) }>
+			{ children }
+		</div>
+	),
 	StatsBreadcrumbs: () => null,
 } ) );
 
@@ -411,20 +416,6 @@ jest.mock( '@wordpress/widget-dashboard', () => {
 } );
 
 jest.mock( './components', () => ( {
-	DashboardSections: ( {
-		children,
-		sections,
-	}: {
-		children: ReactNode;
-		sections: { slug: string }[];
-	} ) => (
-		<div
-			data-testid="dashboard-sections"
-			data-order={ sections.map( section => section.slug ).join( ' ' ) }
-		>
-			{ children }
-		</div>
-	),
 	// A marker, not the real banner, which owns its own preference. Covered
 	// here: which section the stage offers it on, and when.
 	FeedbackBanner: ( { enabled }: { enabled: boolean } ) =>
@@ -1089,7 +1080,7 @@ describe( 'Dashboard options menu', () => {
 		render( <Dashboard /> );
 		act( () => mockMenuTabs?.onPreview?.( [ 'insights', 'traffic' ] ) );
 
-		expect( screen.getByTestId( 'dashboard-sections' ) ).toHaveAttribute(
+		expect( screen.getByTestId( 'section-tabs' ) ).toHaveAttribute(
 			'data-order',
 			'insights traffic'
 		);
@@ -1097,7 +1088,7 @@ describe( 'Dashboard options menu', () => {
 
 		act( () => mockMenuTabs?.onPreview?.() );
 
-		expect( screen.getByTestId( 'dashboard-sections' ) ).toHaveAttribute(
+		expect( screen.getByTestId( 'section-tabs' ) ).toHaveAttribute(
 			'data-order',
 			'traffic insights'
 		);
