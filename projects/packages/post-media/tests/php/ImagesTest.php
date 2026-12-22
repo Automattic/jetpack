@@ -320,11 +320,6 @@ class ImagesTest extends BaseTestCase {
 		$this->assertEquals( 250, $images[1]['src_height'] );
 	}
 
-	/**
-	 * Test that from_gallery() does not leave its filter attached to get_post_galleries.
-	 *
-	 * @covers Automattic\Jetpack\Post_Media\Images::from_gallery
-	 */
 	public function test_from_gallery_does_not_break_get_post_galleries_html() {
 		$post_info = $this->get_post_with_gallery_shortcode();
 
