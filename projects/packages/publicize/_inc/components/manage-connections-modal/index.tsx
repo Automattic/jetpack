@@ -2,13 +2,22 @@ import { getRedirectUrl, ThemeProvider } from '@automattic/jetpack-components';
 import { useViewportMatch } from '@wordpress/compose';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useCallback } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { Dialog, Link, Text, Tooltip } from '@wordpress/ui';
 import { useUserCanShareConnection } from '../../hooks/use-user-can-share-connection';
 import { store } from '../../social-store';
 import { ServicesList } from '../services/services-list';
+import { useSupportedServices } from '../services/use-supported-services';
 import { ConfirmationForm } from './confirmation-form';
 import styles from './style.module.scss';
+
+/**
+ * The confirmation is a short form; the services list needs the room.
+ *
+ * @param confirming - Whether the confirmation shows.
+ * @return Dialog size.
+ */
+const sizeFor = ( confirming: boolean ) => ( confirming ? 'medium' : 'large' );
 
 export const ManageConnectionsModal = () => {
 	const { keyringResult } = useSelect( select => {
@@ -46,7 +55,13 @@ export const ManageConnectionsModal = () => {
 	// Picking inline (`cond ? __( 'A' ) : __( 'B' )`) lets the minifier fold both
 	// branches into a single `__( cond ? 'A' : 'B' )` call, which the i18n string
 	// extraction can no longer read.
-	const confirmationTitle = __( 'Connection confirmation', 'jetpack-publicize-pkg' );
+	const services = useSupportedServices();
+	const serviceLabel = services.find( item => item.id === keyringResult?.service )?.label;
+	let confirmationTitle: string = __( 'Connection confirmation', 'jetpack-publicize-pkg' );
+	if ( serviceLabel ) {
+		/* translators: %s: platform, such as Facebook. */
+		confirmationTitle = sprintf( __( 'Connect %s', 'jetpack-publicize-pkg' ), serviceLabel );
+	}
 	const manageTitle = __( 'Manage Jetpack Social connections', 'jetpack-publicize-pkg' );
 	const title = hasKeyringResult ? confirmationTitle : manageTitle;
 
@@ -71,7 +86,7 @@ export const ManageConnectionsModal = () => {
 				 * workaround section in style.module.scss.
 				 */ }
 				<Dialog.Popup
-					size={ isSmall ? 'full' : 'large' }
+					size={ isSmall ? 'full' : sizeFor( hasKeyringResult ) }
 					className={
 						isSmall ? undefined : styles[ hasKeyringResult ? 'menu-aware' : 'services-list' ]
 					}

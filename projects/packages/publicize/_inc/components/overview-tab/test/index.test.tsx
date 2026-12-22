@@ -1,5 +1,6 @@
 import { currentUserCan } from '@automattic/jetpack-script-data';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useSelect } from '@wordpress/data';
 import OverviewTab from '..';
 
@@ -24,6 +25,27 @@ jest.mock( '../../manage-connections-modal', () => ( {
 jest.mock( '../../connection-flow', () => ( {
 	ConnectionFlowModal: () => <div data-testid="connection-flow-modal" />,
 } ) );
+jest.mock( '../../connection-flow/platform-grid', () => ( {
+	PlatformGrid: ( { onSelect }: { onSelect: ( id: string ) => void } ) => (
+		// eslint-disable-next-line react/jsx-no-bind -- test stand-in.
+		<button value="facebook" onClick={ event => onSelect( event.currentTarget.value ) }>
+			Facebook
+		</button>
+	),
+} ) );
+const mockRequestAccess = jest.fn();
+jest.mock( '../../services/use-request-access', () => ( {
+	useRequestAccess: () => mockRequestAccess,
+} ) );
+jest.mock( '../../services/use-supported-services', () => ( {
+	useSupportedServices: () => [
+		{ id: 'facebook', needsCustomInputs: false },
+		{ id: 'bluesky', needsCustomInputs: true },
+	],
+} ) );
+jest.mock( '../../services/services-list', () => ( {
+	OpenServiceContext: jest.requireActual( 'react' ).createContext( null ),
+} ) );
 
 jest.mock( '@automattic/jetpack-connection/use-connection-error-notice', () => ( {
 	__esModule: true,
@@ -31,9 +53,12 @@ jest.mock( '@automattic/jetpack-connection/use-connection-error-notice', () => (
 	ConnectionError: () => <div data-testid="connection-error" />,
 } ) );
 
+const mockOpenConnectionsModal = jest.fn();
 jest.mock( '@wordpress/data', () => ( {
 	useSelect: jest.fn(),
-	useDispatch: () => ( { openConnectionsModal: jest.fn() } ),
+	useDispatch: () => ( {
+		openConnectionsModal: mockOpenConnectionsModal,
+	} ),
 } ) );
 
 jest.mock( '@automattic/jetpack-script-data', () => ( {
@@ -92,5 +117,17 @@ describe( 'OverviewTab', () => {
 
 		expect( screen.queryByTestId( 'traffic-chart-card' ) ).not.toBeInTheDocument();
 		expect( screen.getByTestId( 'connection-management' ) ).toBeInTheDocument();
+	} );
+
+	it( 'starts signing in to the platform picked from the empty state', async () => {
+		setup( { hasConnections: false } );
+
+		render( <OverviewTab /> );
+		await userEvent.click( screen.getByRole( 'button', { name: 'Facebook' } ) );
+
+		expect( mockOpenConnectionsModal ).toHaveBeenCalled();
+		expect( mockRequestAccess ).toHaveBeenCalledWith( expect.any( FormData ), {
+			service: expect.objectContaining( { id: 'facebook' } ),
+		} );
 	} );
 } );

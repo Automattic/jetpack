@@ -51,6 +51,11 @@
 	max-width: min(960px, calc(100dvw - var(--jetpack-social-admin-menu-width) - 2 * var(--wpds-dimension-padding-2xl)));
 }
 
+// The confirmation is a short form, so keep it narrow.
+.menu-aware {
+	max-width: min(640px, calc(100dvw - var(--jetpack-social-admin-menu-width) - 2 * var(--wpds-dimension-padding-2xl)));
+}
+
 // The sidebar width varies by environment and menu state; mirror the chassis
 // matrix exactly. Order matters — the ≤782px reset comes last so its `0`
 // outranks the equal-specificity folded/auto-fold rules above it.

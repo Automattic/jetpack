@@ -9,7 +9,8 @@ import { SupportedService } from './types';
 import { useConnectInputValidation } from './use-connect-input-validation';
 
 export type RequestAccessOptions = {
-	service: SupportedService;
+	/** The service to connect, unless a request names its own. */
+	service?: SupportedService;
 	onConfirm: ( requestId: string ) => void | Promise< void >;
 };
 
@@ -31,6 +32,10 @@ export type RequestAccessArgs = {
 	 * global notice would sit behind the dialog.
 	 */
 	onError?: ( message: string ) => void;
+	/**
+	 * The service to connect, for a caller that only knows it at click time.
+	 */
+	service?: SupportedService;
 };
 
 /**
@@ -51,17 +56,22 @@ export function useRequestAccess( { service, onConfirm }: RequestAccessOptions )
 	return useCallback(
 		// Resolves to true when the connect popup opened, false on any early failure.
 		async ( formData: FormData, options: RequestAccessArgs = {} ): Promise< boolean > => {
+			const target = options.service ?? service;
 			const reportError =
 				options.onError ??
 				( ( message: string ) => createErrorNotice( message, { type: 'snackbar' } ) );
 
-			let connectUrl = service.url;
+			if ( ! target ) {
+				return false;
+			}
+
+			let connectUrl = target.url;
 
 			if ( ! connectUrl ) {
 				// The connect URL is missing; refetch and read it once.
 				await refreshServicesList();
 
-				connectUrl = getService( service.id )?.url;
+				connectUrl = getService( target.id )?.url;
 
 				if ( ! connectUrl ) {
 					reportError(
@@ -82,7 +92,7 @@ export function useRequestAccess( { service, onConfirm }: RequestAccessOptions )
 			 * genuine duplicates from a fresh connect.
 			 */
 			const { values, error } = validateInputs(
-				service.id,
+				target.id,
 				Object.fromEntries(
 					Array.from( formData.entries(), ( [ key, value ] ) => [ key, value.toString() ] )
 				),

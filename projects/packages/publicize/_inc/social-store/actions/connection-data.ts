@@ -430,14 +430,17 @@ let uniqueId = 1;
  *
  * @param data           - The data for API call.
  * @param optimisticData - Optimistic data for the connection.
+ * @param options        - Options.
+ * @param options.silent - Skip the success notice, for a caller that shows its own.
  *
- * @return A thunk to create a connection.
+ * @return A thunk to create a connection, resolving to it, or undefined on failure.
  */
 export function createConnection(
 	data: Record< string, unknown >,
-	optimisticData: Partial< Connection > = {}
+	optimisticData: Partial< Connection > = {},
+	{ silent = false }: { silent?: boolean } = {}
 ) {
-	return async function ( { registry, dispatch } ) {
+	return async function ( { registry, dispatch } ): Promise< Connection | undefined > {
 		const { createErrorNotice, createSuccessNotice } = coreDispatch( noticesStore );
 
 		const tempId = `new-${ ++uniqueId }`;
@@ -469,22 +472,26 @@ export function createConnection(
 					} )
 				);
 
-				createSuccessNotice(
-					sprintf(
-						/* translators: %s is the name of the social media platform e.g. "Facebook" */
-						__( '%s account connected successfully.', 'jetpack-publicize-pkg' ),
-						connection.service_label
-					),
-					{
-						type: 'snackbar',
-						isDismissible: true,
-					}
-				);
+				if ( ! silent ) {
+					createSuccessNotice(
+						sprintf(
+							/* translators: %s is the name of the social media platform e.g. "Facebook" */
+							__( '%s account connected successfully.', 'jetpack-publicize-pkg' ),
+							connection.service_label
+						),
+						{
+							type: 'snackbar',
+							isDismissible: true,
+						}
+					);
+				}
 
 				// If we are on post editor, sync the connections to the post meta.
 				if ( registry.select( editorStore ).getCurrentPostId() ) {
 					dispatch( syncConnectionsToPostMeta() );
 				}
+
+				return connection;
 			}
 		} catch ( error ) {
 			let message: string = __( 'Error connecting account.', 'jetpack-publicize-pkg' );
@@ -499,6 +506,8 @@ export function createConnection(
 			// If the connection was not created, delete it.
 			dispatch( deleteConnection( tempId ) );
 		}
+
+		return undefined;
 	};
 }
 
