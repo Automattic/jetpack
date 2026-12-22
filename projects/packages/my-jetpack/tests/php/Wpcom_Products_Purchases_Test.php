@@ -27,6 +27,13 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 	private $http_calls = 0;
 
 	/**
+	 * The body answer_http_request_with_unreadable_body() responds with.
+	 *
+	 * @var string
+	 */
+	private $http_body = '';
+
+	/**
 	 * The real $wpdb, while the test runs against a recording one.
 	 *
 	 * @var \wpdb|null
@@ -128,7 +135,7 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 				'code'    => 200,
 				'message' => 'OK',
 			),
-			'body'     => '',
+			'body'     => $this->http_body,
 		);
 	}
 
@@ -517,5 +524,51 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 		$purchases = Wpcom_Products::get_site_current_purchases();
 
 		$this->assertSame( array( 'jetpack_security_t1' ), $this->product_slugs( $purchases ) );
+	}
+
+	/**
+	 * The purchases REST route serves the shared lookup instead of asking WPCOM itself.
+	 */
+	public function test_rest_route_serves_the_stored_purchases() {
+		add_filter( 'pre_http_request', array( $this, 'succeed_http_request' ) );
+		$this->store_purchases( 60 );
+
+		$response = REST_Purchases::get_site_current_purchases();
+
+		$this->assertSame( 0, $this->http_calls );
+		$this->assertSame( array( 'jetpack_security_t1' ), $this->product_slugs( $response->get_data() ) );
+	}
+
+	/**
+	 * A 200 whose body isn't a purchases list is a failed lookup: nothing is stored, and the route reports the failure.
+	 *
+	 * @param string $body The response body.
+	 *
+	 * @dataProvider provide_unreadable_bodies
+	 */
+	#[DataProvider( 'provide_unreadable_bodies' )]
+	public function test_unreadable_answer_is_a_failed_lookup( $body ) {
+		$this->http_body = $body;
+		add_filter( 'pre_http_request', array( $this, 'answer_http_request_with_unreadable_body' ) );
+
+		$response = REST_Purchases::get_site_current_purchases();
+
+		$this->assertInstanceOf( WP_Error::class, $response );
+		$this->assertSame( 'site_data_fetch_failed', $response->get_error_code() );
+		$this->assertSame( 400, $response->get_error_data()['status'] );
+		$this->assertFalse( get_option( Wpcom_Products::PURCHASES_LAST_FETCHED_OPTION ) );
+		$this->assertFalse( get_transient( Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY ) );
+	}
+
+	/**
+	 * Data provider for test_unreadable_answer_is_a_failed_lookup.
+	 *
+	 * @return array
+	 */
+	public static function provide_unreadable_bodies() {
+		return array(
+			'empty'        => array( '' ),
+			'error object' => array( '{"error":"unknown"}' ),
+		);
 	}
 }
