@@ -5,6 +5,8 @@
  * @package automattic/jetpack-autoloader
  */
 
+use Automattic\Jetpack\Autoloader\jpCurrent\Plugins_Handler;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -170,5 +172,136 @@ class CacheTest extends Acceptance_TestCase {
 		// The cache should be empty since the deactivating plugin was removed.
 		$this->assertAutoloaderCacheEmpty();
 		$this->assertAutoloaderProvidesClass( \Automattic\Jetpack\AutoloaderTesting\Current\UniqueTestClass::class );
+	}
+
+	/**
+	 * Tests that a plugin the options hold is never saved to the cache, where it would outlive its deactivation.
+	 *
+	 * @dataProvider provide_cached_before
+	 *
+	 * @param bool $cached   Whether the plugin is in the cache when the request starts.
+	 * @param bool $sitewide Whether the plugin is active for the whole network.
+	 */
+	#[DataProvider( 'provide_cached_before' )]
+	public function test_autoloader_does_not_cache_plugins_in_the_options( $cached, $sitewide ) {
+		set_test_is_multisite( $sitewide );
+		$this->activate_autoloader( Test_Plugin_Factory::CURRENT, $sitewide );
+		if ( $cached ) {
+			$this->cache_plugin( Test_Plugin_Factory::CURRENT );
+		}
+
+		$this->execute_autoloader_chain( array( self::CURRENT_MU, Test_Plugin_Factory::CURRENT ), true );
+
+		// The mu-plugin is in no option, so it still needs its entry.
+		$this->assertAutoloaderCacheEquals( self::CURRENT_MU );
+	}
+
+	/**
+	 * Provides the states a request can start from.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_cached_before() {
+		return array(
+			'no cache yet'                       => array( false, false ),
+			'cached by an older version'         => array( true, false ),
+			'network active, no cache yet'       => array( false, true ),
+			'network active, cached by an older' => array( true, true ),
+		);
+	}
+
+	/**
+	 * Tests that an empty list is saved, since WordPress queries the database for a missing transient on every request.
+	 */
+	public function test_autoloader_saves_empty_cache() {
+		$this->activate_autoloader( Test_Plugin_Factory::CURRENT );
+
+		$this->load_plugin_autoloader( Test_Plugin_Factory::CURRENT );
+		$this->trigger_shutdown( true );
+
+		$this->assertSame( array(), get_transient( Plugins_Handler::TRANSIENT_KEY ) );
+	}
+
+	/**
+	 * Tests that a plugin deactivated by code is not cached by the request that deactivated it.
+	 */
+	public function test_autoloader_does_not_cache_plugin_deactivated_by_code() {
+		$this->activate_autoloader( Test_Plugin_Factory::CURRENT );
+
+		$this->load_plugin_autoloader( Test_Plugin_Factory::CURRENT );
+		add_test_option( 'active_plugins', array() );
+		$this->trigger_shutdown( true );
+
+		$this->assertAutoloaderCacheEmpty();
+	}
+
+	/**
+	 * Tests that a plugin activated by code is not cached, since the next request finds it in the options.
+	 */
+	public function test_autoloader_does_not_cache_plugin_activated_by_code() {
+		$this->load_plugin_autoloader( Test_Plugin_Factory::CURRENT );
+		$this->assertAutoloaderFoundUnknown( Test_Plugin_Factory::CURRENT );
+		$this->activate_autoloader( Test_Plugin_Factory::CURRENT );
+		$this->trigger_shutdown( true );
+
+		$this->assertAutoloaderCacheEmpty();
+	}
+
+	/**
+	 * Tests that a plugin loaded by code is cached when only a filter marks it active, as the filter may be
+	 * added after the first autoloader has read the options.
+	 *
+	 * @dataProvider provide_options
+	 *
+	 * @param bool $sitewide Whether the filter is on the network option.
+	 */
+	#[DataProvider( 'provide_options' )]
+	public function test_autoloader_caches_plugin_added_to_the_options_by_a_filter( $sitewide ) {
+		set_test_is_multisite( $sitewide );
+		$this->load_plugin_autoloader( self::CURRENT_MU );
+
+		$slug = Test_Plugin_Factory::CURRENT . '/' . Test_Plugin_Factory::CURRENT . '.php';
+		add_filter(
+			$sitewide ? 'site_option_active_sitewide_plugins' : 'option_active_plugins',
+			function ( $plugins ) use ( $slug, $sitewide ) {
+				return array_merge( (array) $plugins, $sitewide ? array( $slug => 1 ) : array( $slug ) );
+			}
+		);
+		$this->load_plugin_autoloader( Test_Plugin_Factory::CURRENT );
+		$this->trigger_shutdown( true );
+
+		$this->assertAutoloaderNotFoundUnknown( Test_Plugin_Factory::CURRENT );
+		$this->assertAutoloaderCacheEquals( array( self::CURRENT_MU, Test_Plugin_Factory::CURRENT ) );
+	}
+
+	/**
+	 * Tests that a plugin loaded by code is cached when a filter hides it from the options.
+	 *
+	 * @dataProvider provide_options
+	 *
+	 * @param bool $sitewide Whether the filter is on the network option.
+	 */
+	#[DataProvider( 'provide_options' )]
+	public function test_autoloader_caches_loaded_plugin_hidden_from_the_options( $sitewide ) {
+		set_test_is_multisite( $sitewide );
+		$this->activate_autoloader( Test_Plugin_Factory::CURRENT, $sitewide );
+		add_filter( $sitewide ? 'site_option_active_sitewide_plugins' : 'option_active_plugins', fn() => array() );
+
+		$this->load_plugin_autoloader( Test_Plugin_Factory::CURRENT );
+		$this->trigger_shutdown( true );
+
+		$this->assertAutoloaderCacheEquals( Test_Plugin_Factory::CURRENT );
+	}
+
+	/**
+	 * Provides the options that hold active plugins.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_options() {
+		return array(
+			'site option'    => array( false ),
+			'network option' => array( true ),
+		);
 	}
 }

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Stop loading a plugin's files after it is deactivated: active plugins are no longer saved to the cached plugin list, where they could outlive their deactivation.

@@ -44,14 +44,14 @@ class Autoloader {
 		// due to it having the latest autoloader.
 		$active_plugins = $plugins_handler->get_active_plugins( true, ! $was_included_by_autoloader );
 
-		// The cached plugins are all of those that were active or discovered by the autoloader during a previous request.
-		// Note that it's possible this list will include plugins that have since been deactivated, but after a request
-		// the cache should be updated and the deactivated plugins will be removed.
+		// The cached plugins are those that a previous request loaded without them being stored in an option.
+		// Note that it's possible this list will include plugins that are no longer loaded, but after a request
+		// the cache should be updated and those plugins will be removed.
 		$cached_plugins = $plugins_handler->get_cached_plugins();
 
 		// We combine the active list and cached list to preemptively load classes for plugins that are
 		// presently unknown but will be loaded during the request. While this may result in us considering packages in
-		// deactivated plugins there shouldn't be any problems as a result and the eventual consistency is sufficient.
+		// removed mu-plugins there shouldn't be any problems as a result and the eventual consistency is sufficient.
 		// The current plugin is included to cover the case where it is the latest autoloader but unknown (and not
 		// cached). It goes ahead of the cached entries because manifests are read in order and ties go to the first
 		// read: a cached path can name a build a host just retired, which must not outrank the directory we are
@@ -75,7 +75,7 @@ class Autoloader {
 		$hook_manager = $container->get( Hook_Manager::class );
 
 		// Register a shutdown handler to clean up the autoloader.
-		$hook_manager->add_action( 'shutdown', new Shutdown_Handler( $plugins_handler, $cached_plugins, $was_included_by_autoloader ) );
+		$hook_manager->add_action( 'shutdown', new Shutdown_Handler( $plugins_handler, $cached_plugins ) );
 
 		// Register a plugins_loaded handler to check for conflicting autoloaders.
 		$hook_manager->add_action( 'plugins_loaded', array( $guard, 'check_for_conflicting_autoloaders' ), 1 );

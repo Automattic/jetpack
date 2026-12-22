@@ -108,6 +108,39 @@ class Plugins_Handler {
 	}
 
 	/**
+	 * Gets the plugins that the next request needs to find in the cache.
+	 *
+	 * Those are mu-plugins and plugins loaded by code, even if a filter then adds them to an option. A plugin stored
+	 * in an option must not be cached, or it would still be loaded after its deactivation.
+	 *
+	 * @return string[]
+	 */
+	public function get_plugins_to_cache() {
+		$stored_plugins = $this->plugin_locator->find_using_stored_option( 'active_plugins' );
+		if ( is_multisite() ) {
+			$stored_plugins = array_merge( $stored_plugins, $this->plugin_locator->find_using_stored_option( 'active_sitewide_plugins', true ) );
+		}
+
+		// Unknown plugins were recorded when they loaded. Recording here would bring back a current plugin
+		// that was deactivated during this request.
+		$plugins = array_diff( $this->get_active_plugins( false, false ), $stored_plugins );
+
+		// The paths should be sorted for easy comparisons with those loaded from the cache.
+		sort( $plugins );
+
+		return $plugins;
+	}
+
+	/**
+	 * Indicates whether or not there is a cached plugin list, even an empty one.
+	 *
+	 * @return bool
+	 */
+	public function has_cache() {
+		return is_array( get_transient( self::TRANSIENT_KEY ) );
+	}
+
+	/**
 	 * Gets all of the cached plugins if there are any.
 	 *
 	 * @return string[]

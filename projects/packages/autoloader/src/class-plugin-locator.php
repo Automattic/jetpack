@@ -60,6 +60,29 @@ class Plugin_Locator {
 	}
 
 	/**
+	 * Checks a given option for plugin paths, leaving out those that only a filter adds or that a filter removes.
+	 *
+	 * It reads the stored values from the caches that WordPress filled for this request, so it adds no database query.
+	 *
+	 * @param string $option_name  The option that we want to check for plugin information.
+	 * @param bool   $site_option  Indicates whether or not we want to check the site option.
+	 *
+	 * @return array $plugin_paths The list of absolute paths we've found.
+	 */
+	public function find_using_stored_option( $option_name, $site_option = false ) {
+		// The site option has the plugins as its keys, the option as its values.
+		if ( $site_option ) {
+			$stored  = wp_cache_get( get_current_network_id() . ':' . $option_name, 'site-options' );
+			$plugins = array_intersect_key( (array) maybe_unserialize( $stored ), (array) get_site_option( $option_name ) );
+		} else {
+			$stored  = wp_load_alloptions()[ $option_name ] ?? wp_cache_get( $option_name, 'options' );
+			$plugins = array_intersect( (array) maybe_unserialize( $stored ), (array) get_option( $option_name ) );
+		}
+
+		return $this->convert_plugins_to_paths( $plugins );
+	}
+
+	/**
 	 * Checks for plugins in the `action` request parameter.
 	 *
 	 * @param string[] $allowed_actions The actions that we're allowed to return plugins for.

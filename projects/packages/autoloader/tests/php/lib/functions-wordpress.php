@@ -87,11 +87,64 @@ if ( ! function_exists( 'get_option' ) ) {
 	function get_option( $option, $default = false ) {
 		global $test_options;
 
-		if ( isset( $test_options[ $option ] ) ) {
-			return $test_options[ $option ];
+		return apply_test_option_filters( "option_$option", $test_options[ $option ] ?? $default );
+	}
+
+	/**
+	 * Applies the filters added for an option, as WordPress does each time it reads one.
+	 *
+	 * @param string $tag   The name of the option's filter.
+	 * @param mixed  $value The stored value.
+	 * @return mixed The filtered value.
+	 */
+	function apply_test_option_filters( $tag, $value ) {
+		global $test_filters;
+		foreach ( $test_filters[ $tag ] ?? array() as $record ) {
+			$value = call_user_func( $record['callable'], $value );
 		}
 
-		return $default;
+		return $value;
+	}
+
+	/**
+	 * A drop-in for a WordPress core function.
+	 *
+	 * @return array The stored options, serialized and unfiltered.
+	 */
+	function wp_load_alloptions() {
+		global $test_options;
+		return array_map( 'serialize', (array) $test_options );
+	}
+
+	/**
+	 * A drop-in for a WordPress core function. Only network options are supported.
+	 *
+	 * @param string $key   The cache key.
+	 * @param string $group The cache group.
+	 * @return mixed The stored, unfiltered value, or false.
+	 */
+	function wp_cache_get( $key, $group = '' ) {
+		global $test_site_options;
+		return 'site-options' === $group ? $test_site_options[ substr( $key, strlen( '1:' ) ) ] ?? false : false;
+	}
+
+	/**
+	 * A drop-in for a WordPress core function.
+	 *
+	 * @return int
+	 */
+	function get_current_network_id() {
+		return 1;
+	}
+
+	/**
+	 * A drop-in for a WordPress core function.
+	 *
+	 * @param mixed $data The data to unserialize if needed.
+	 * @return mixed
+	 */
+	function maybe_unserialize( $data ) {
+		return is_string( $data ) ? unserialize( $data, array( 'allowed_classes' => false ) ) : $data;
 	}
 
 	/**
@@ -115,11 +168,7 @@ if ( ! function_exists( 'get_option' ) ) {
 	function get_site_option( $option, $default = false ) {
 		global $test_site_options;
 
-		if ( isset( $test_site_options[ $option ] ) ) {
-			return $test_site_options[ $option ];
-		}
-
-		return $default;
+		return apply_test_option_filters( "site_option_$option", $test_site_options[ $option ] ?? $default );
 	}
 
 	/**
