@@ -4,7 +4,11 @@ import { render as rtlRender, screen, waitFor, within } from '@testing-library/r
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import HeaderControls, { getHeaderControls } from '../';
-import { QUERY_PURCHASES_KEY, REST_API_SITE_PURCHASES_ENDPOINT } from '../../../data/constants';
+import {
+	QUERY_PRODUCT_KEY,
+	QUERY_PURCHASES_KEY,
+	REST_API_SITE_PURCHASES_ENDPOINT,
+} from '../../../data/constants';
 import { getSimpleQueryKey } from '../../../data/use-simple-query';
 import useAnalytics from '../../../hooks/use-analytics';
 import { useConnectionState } from '../../../hooks/use-connection-state';
@@ -378,7 +382,11 @@ describe( 'HeaderControls', () => {
 		await userEvent.click( await screen.findByRole( 'button', { name: 'Unlink' } ) );
 
 		expect( onUnlinked ).toHaveBeenCalledTimes( hostTakesOver ? 1 : 0 );
-		expect( invalidateQueries.mock.calls.length > 0 ).toBe( ! hostTakesOver );
+		const refreshedKeys = invalidateQueries.mock.calls.map(
+			( [ filters ] ) => filters?.queryKey?.[ 0 ]
+		);
+		expect( refreshedKeys.includes( QUERY_PRODUCT_KEY ) ).toBe( ! hostTakesOver );
+		expect( refreshedKeys.length > 0 ).toBe( ! hostTakesOver );
 		await waitFor( () =>
 			expect( screen.getByRole( 'button', { name: /^Jetpack Connection:/ } ) ).toHaveFocus()
 		);

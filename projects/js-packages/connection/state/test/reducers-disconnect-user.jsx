@@ -82,6 +82,23 @@ describe( 'disconnectUserSuccess', () => {
 		expect( select( id ).getUserConnectionData().connectionOwner ).toBeNull();
 	} );
 
+	it( 'clears every connection error, not only the one for the viewer', () => {
+		const id = storeWith(
+			{
+				...connectedState( false ),
+				connectionErrors: {
+					invalid_token: { 2: { error_code: 'invalid_token', user_id: 2 } },
+					invalid_connection_owner: { 1: { error_code: 'invalid_connection_owner', user_id: 1 } },
+				},
+			},
+			'test/unlink-clears-errors'
+		);
+
+		dispatch( id ).disconnectUserSuccess();
+
+		expect( select( id ).getConnectionErrors() ).toEqual( {} );
+	} );
+
 	// Registration is the site's blog token, which no user disconnect touches.
 	it( 'leaves the site registered', () => {
 		const id = storeWith( connectedState( true ), 'test/unlink-keeps-registration' );

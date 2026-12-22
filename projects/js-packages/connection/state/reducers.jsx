@@ -220,6 +220,8 @@ const connectionErrors = ( state = {}, action ) => {
 	switch ( action.type ) {
 		case SET_CONNECTION_ERRORS:
 			return action.connectionErrors;
+		// Either disconnect deletes every stored error on the server, not only the viewer's.
+		case DISCONNECT_USER_SUCCESS:
 		case DISCONNECT_SITE_SUCCESS:
 			return {};
 	}

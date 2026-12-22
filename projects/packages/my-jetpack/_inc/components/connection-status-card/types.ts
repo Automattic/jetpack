@@ -51,7 +51,7 @@ interface ConnectionStatusCardProps {
 	title?: string;
 	/** Called after the site is disconnected; the connection store already records it. */
 	onDisconnected?: () => void;
-	/** Called after the viewer unlinks their account, once the card has refreshed what depends on it. */
+	/** Called after the viewer unlinks their account, once the card has started refreshing what depends on it. */
 	onUnlinked?: () => void;
 	connectedPlugins?: {
 		name: string;

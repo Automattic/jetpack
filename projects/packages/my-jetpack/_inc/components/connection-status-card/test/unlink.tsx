@@ -2,7 +2,9 @@ import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
+	QUERY_GET_JETPACK_MANAGE_DATA_KEY,
 	QUERY_MAIN_FEATURES_KEY,
+	QUERY_PRODUCT_BY_OWNERSHIP_KEY,
 	QUERY_PRODUCT_KEY,
 	QUERY_RED_BUBBLE_ALERTS_KEY,
 } from '../../../data/constants';
@@ -69,6 +71,8 @@ const unlinkFromHeading = async ( onUnlinked = jest.fn() ) => {
 };
 
 beforeEach( () => {
+	// Providers shares one client, and cached products would change how they refresh.
+	queryClient.clear();
 	// Partial page and script data: just what the card and canManageConnection read.
 	window.myJetpackInitialState = {
 		lifecycleStats: { brokenModules: { needs_site_connection: [], needs_user_connection: [] } },
@@ -93,9 +97,15 @@ describe( 'ConnectionStatusCard after the viewer unlinks their account', () => {
 
 		expect( invalidateQueries.mock.calls.map( ( [ filters ] ) => filters?.queryKey ) ).toEqual( [
 			[ QUERY_PRODUCT_KEY ],
+			[ QUERY_PRODUCT_BY_OWNERSHIP_KEY ],
 			[ QUERY_RED_BUBBLE_ALERTS_KEY ],
 			QUERY_MAIN_FEATURES_KEY,
+			[ QUERY_GET_JETPACK_MANAGE_DATA_KEY ],
 		] );
+		expect( invalidateQueries ).toHaveBeenCalledWith( {
+			queryKey: [ QUERY_GET_JETPACK_MANAGE_DATA_KEY ],
+			refetchType: 'all',
+		} );
 		expect( onUnlinked ).toHaveBeenCalledTimes( 1 );
 	} );
 

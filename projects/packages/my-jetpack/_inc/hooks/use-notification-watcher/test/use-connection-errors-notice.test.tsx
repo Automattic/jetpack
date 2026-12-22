@@ -4,7 +4,8 @@ import {
 	useConnectionErrorNotice,
 } from '@automattic/jetpack-connection';
 import { render, renderHook, waitFor, within } from '@testing-library/react';
-import { NoticeContext } from '../../../context/notices/noticeContext';
+import { useContext } from 'react';
+import NoticeContextProvider, { NoticeContext } from '../../../context/notices/noticeContext';
 import useAnalytics from '../../use-analytics';
 import { assignLocation } from '../assignLocation';
 import useConnectionErrorsNotice from '../use-connection-errors-notice';
@@ -169,6 +170,41 @@ describe( 'useConnectionErrorsNotice', () => {
 	it( 'sets no notice when there is no connection error', () => {
 		renderWithNoticeContext();
 		expect( mockSetNotice ).not.toHaveBeenCalled();
+	} );
+
+	it( 'removes its notice once the connection error is gone', () => {
+		setHookResult( {
+			...noError,
+			hasConnectionError: true,
+			connectionError: { error_message: 'Connection failed' },
+		} );
+		const { result, rerender } = renderHook(
+			() => {
+				useConnectionErrorsNotice();
+				return useContext( NoticeContext ).currentNotice;
+			},
+			{ wrapper: NoticeContextProvider }
+		);
+		expect( result.current.options.id ).toBe( 'connection-error-notice' );
+
+		setHookResult( noError );
+		rerender();
+
+		expect( result.current.message ).toBe( '' );
+	} );
+
+	it( 'leaves the notice of another watcher in place when there is no connection error', () => {
+		const resetNotice = jest.fn();
+		renderWithNoticeContext( {
+			...mockNoticeContext,
+			resetNotice,
+			currentNotice: {
+				message: 'Backup failed',
+				options: { id: 'backup-failure', level: 'error', priority: 300 },
+			},
+		} );
+
+		expect( resetNotice ).not.toHaveBeenCalled();
 	} );
 
 	it( 'passes My Jetpack tracking, navigation and reconnect wiring to the owner hook', () => {
