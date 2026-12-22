@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Abilities: Stop asking WordPress.com for the Search plan each time the abilities load, and wait a few minutes before retrying a failed plan lookup.

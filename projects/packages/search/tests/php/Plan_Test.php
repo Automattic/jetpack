@@ -78,6 +78,23 @@ class Plan_Test extends Search_TestCase {
 		}
 	}
 
+	public function test_failed_lookup_is_not_retried_on_the_next_call() {
+		$requests = 0;
+		$failure  = function () use ( &$requests ) {
+			++$requests;
+			return new WP_Error( 'http_request_failed', 'WordPress.com is unreachable.' );
+		};
+		add_filter( 'pre_http_request', $failure, 20 );
+
+		try {
+			static::$plan->get_plan_info();
+			$this->assertFalse( static::$plan->get_plan_info() );
+			$this->assertSame( 1, $requests );
+		} finally {
+			remove_filter( 'pre_http_request', $failure, 20 );
+		}
+	}
+
 	/**
 	 * Test `get_plan_info`
 	 */

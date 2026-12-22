@@ -83,36 +83,49 @@ class Search_Abilities_Test extends Search_TestCase {
 
 	public static function provide_sites(): array {
 		return array(
-			'connected, plan with Search'     => array( true, true, true ),
-			'connected, plan without Search'  => array( true, false, false ),
-			'not connected, plan with Search' => array( false, true, false ),
+			'connected, plan with Search'     => array( true, array( 'supports_search' => true ), true ),
+			'connected, plan without Search'  => array( true, array( 'supports_search' => false ), false ),
+			'connected, no plan stored'       => array( true, false, false ),
+			'not connected, plan with Search' => array( false, array( 'supports_search' => true ), false ),
 		);
 	}
 
 	/**
 	 * @dataProvider provide_sites
 	 *
-	 * @param bool $connected       Whether the site is connected.
-	 * @param bool $supports_search Whether the plan includes Search.
-	 * @param bool $expected        Whether the abilities register.
+	 * @param bool       $connected Whether the site is connected.
+	 * @param array|bool $plan_info The stored plan, or false for none.
+	 * @param bool       $expected  Whether the abilities register.
 	 */
 	#[DataProvider( 'provide_sites' )]
-	public function test_abilities_register_on_connected_sites_whose_plan_includes_search_even_with_search_off( bool $connected, bool $supports_search, bool $expected ): void {
-		update_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY, array( 'supports_search' => $supports_search ) );
+	public function test_abilities_register_from_the_stored_plan_even_with_search_off( bool $connected, $plan_info, bool $expected ): void {
+		if ( false === $plan_info ) {
+			delete_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY );
+		} else {
+			update_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY, $plan_info );
+		}
 		$no_blog_id = function ( $value, $name ) {
 			return 'id' === $name ? false : $value;
 		};
 		if ( ! $connected ) {
 			add_filter( 'jetpack_options', $no_blog_id, 20, 2 );
 		}
+		$requests = 0;
+		$spy      = function ( $preempt ) use ( &$requests ) {
+			++$requests;
+			return $preempt;
+		};
+		add_filter( 'pre_http_request', $spy, 5 );
 		( new Connection_Manager() )->reset_connection_status();
 		$slugs = array_keys( Search_Abilities::get_abilities() );
 
 		self::register();
 		remove_filter( 'jetpack_options', $no_blog_id, 20 );
+		remove_filter( 'pre_http_request', $spy, 5 );
 
 		$this->assertFalse( ( new Module_Control() )->is_active() );
 		$this->assertSame( $expected ? $slugs : array(), array_values( array_filter( $slugs, 'wp_has_ability' ) ) );
+		$this->assertSame( 0, $requests, 'Registering must not ask WordPress.com.' );
 	}
 
 	public function test_only_administrators_can_manage_search(): void {
